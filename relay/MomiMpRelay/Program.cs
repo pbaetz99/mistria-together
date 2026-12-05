@@ -31,11 +31,12 @@ static class Program
         string? connectHost = null;
         string? joinCode = null;
         int port = DefaultPort;
+        int? portOverride = null; // an explicit --port wins over the port in mp_control.json (like --code)
 
         for (int i = firstIsFlag ? 0 : 1; i < args.Length; i++)
         {
             if (args[i] == "--port" && i + 1 < args.Length)
-                port = int.Parse(args[++i]);
+                portOverride = port = int.Parse(args[++i]);
             else if (args[i] == "--dir" && i + 1 < args.Length)
                 explicitDir = args[++i];
             else if (args[i] == "--code" && i + 1 < args.Length)
@@ -76,8 +77,8 @@ static class Program
         var host = new RelayHost(port, mpDir, outPath, remotePath, reporter, joinCode);
         var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter, joinCode);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
-            (modePort, code, token) => new RelayHost(modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token),
-            (hostName, modePort, code, token) => new RelayClient(hostName, modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token));
+            (modePort, code, token) => new RelayHost(portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token),
+            (hostName, modePort, code, token) => new RelayClient(hostName, portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token));
 
         int exitCode = 0;
         bool errored = false;
