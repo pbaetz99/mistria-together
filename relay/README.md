@@ -161,6 +161,7 @@ MomiMpRelay/
   Crash/
     CrashReporter.cs
     CrashReportStore.cs
+    IntervalGate.cs
   Models/
     RelayLimits.cs
     RelayMessages.cs
@@ -223,7 +224,7 @@ Snapshot data is sent in MTU-safe chunks. The receiver validates ordering, expec
 
 ### Crash reports
 
-The relay watches `error_log.json` in the game data directory (the parent of `momi_mp`) every 3 s. A crash newer than the one remembered in `momi_mp/crash_last.txt` is saved as `own-<yyyyMMdd-HHmmss>.json` and `.log.txt` in `momi_mp/crash_reports` and sent to the partner as one reliable packet (error part plus log tail, 256 KiB each). The partner relay saves it as `partner-<timestamp>` and logs `[CRASH] partner crash report saved: <path>`. The first run treats an existing `error_log.json` as already handled. With no partner connected the report is held and sent on the next connect; at most one is sent per minute and the newest wins. The newest 20 reports are kept. Received reports are only written to disk, never read or run, and travel only over the existing session. The report contains the Windows user name (in paths) and the game settings; it goes to the partner PC only.
+The relay watches `error_log.json` in the game data directory (the parent of `momi_mp`) every 3 s. A crash newer than the one remembered in `momi_mp/crash_last.txt` is saved as `own-<yyyyMMdd-HHmmss>.json` and `.log.txt` in `momi_mp/crash_reports` and sent to the partner as one reliable packet (error part plus log tail, 256 KiB each). The partner relay saves it as `partner-<timestamp>` and logs `[CRASH] partner crash report saved: <path>`. The first run treats an existing `error_log.json` as already handled. With no partner connected the report is held and sent on the next connect; at most one is sent per minute and the newest wins. A report counts as handled (`crash_last.txt`) only once it was sent; until then `crash_pending.txt` keeps it across relay restarts. Received reports are accepted only from a session that has sent its player state, at most one per minute per session and host-wide (extra ones are dropped, logged once a minute). The newest 20 `own-*` and 20 `partner-*` reports are kept, each pool on its own. Received reports are only written to disk, never read or run, and travel only over the existing session. The report contains the Windows user name (in paths) and the game settings; it goes to the partner PC only.
 
 ### Limits and peer validation
 

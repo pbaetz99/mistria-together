@@ -46,6 +46,7 @@ public sealed class RelayHost
         // Host-wide, so a reconnect does not reset it (there is only one remote slot).
         var snapshotGate = new SnapshotRequestGate(RelayLimits.SnapshotRequestMinInterval);
         var snapshotDropLogged = false;
+        var crashIntake = new CrashIntake();
         var hostToken = new object();
         string? hostPid = null;
         if (_key == RelayProtocol.ConnectionKey)
@@ -200,7 +201,8 @@ public sealed class RelayHost
         {
             if (packet.Kind == RelayPacketKind.CrashReport)
             {
-                CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+                if (crashIntake.Accept(session.CrashGate, session.PlayerId is not null, DateTime.UtcNow, session.Peer.Address.ToString()))
+                    CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
                 return;
             }
             if (packet.Kind != RelayPacketKind.Json)

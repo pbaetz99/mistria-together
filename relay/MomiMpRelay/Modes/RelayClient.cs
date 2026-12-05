@@ -14,7 +14,7 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayClient
 {
     const int PollMs = 50, MaxReconnectDelaySeconds = 10;
-    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key; readonly CrashReporter? _crash;
+    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key; readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null, CrashReporter? crash = null)
     {
         _crash = crash;
@@ -105,6 +105,7 @@ public sealed class RelayClient
 
     async Task SendLoop(NetPeer peer, CancellationToken ct)
     {
+        var stateSent = false;
         while (!ct.IsCancellationRequested)
         {
             try
@@ -122,8 +123,13 @@ public sealed class RelayClient
                 var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                 var state = raw is null ? null : PlayerState.Parse(raw);
                 if (state is not null)
+                {
                     RelayTransport.Send(peer, state, ct);
-                _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
+                    stateSent = true;
+                }
+                // The host drops a crash report from a session that has not sent its player state yet.
+                if (stateSent)
+                    _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
                 await Task.Delay(PollMs, ct);
             }
             catch (OperationCanceledException) { return; }
@@ -134,13 +140,15 @@ public sealed class RelayClient
     async Task ReceiveLoop(ChannelReader<RelayPacket> messages, CancellationToken ct)
     {
         using var snap = new SnapshotReceiver(_mpDir);
+        var crashGate = CrashIntake.NewSessionGate();
         try
         {
             await foreach (var packet in messages.ReadAllAsync(ct))
             {
                 if (packet.Kind == RelayPacketKind.CrashReport)
                 {
-                    CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+                    if (_crashIntake.Accept(crashGate, true, DateTime.UtcNow, "the host"))
+                        CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
                     continue;
                 }
                 if (packet.Kind == RelayPacketKind.SnapshotChunk)

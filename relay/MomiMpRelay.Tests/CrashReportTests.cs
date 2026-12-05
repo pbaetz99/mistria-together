@@ -63,17 +63,80 @@ public sealed class CrashReportTests : IDisposable
     }
 
     [Fact]
-    public async Task RestartDoesNotResendAHandledCrash()
+    public async Task RestartDoesNotResendACrashThatWasSent()
     {
         var first = NewReporter();
         await first.PollAsync(default); // first run, no crash yet
         WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
         Assert.True(await first.PollAsync(default));
+        Assert.True(first.TrySendPending(_ => true));
 
         var restarted = NewReporter();
 
         Assert.False(await restarted.PollAsync(default));
         Assert.False(restarted.TrySendPending(_ => true));
+        Assert.False(File.Exists(Path.Combine(_mpDir, "crash_pending.txt")));
+    }
+
+    [Fact]
+    public async Task ACrashNotSentBeforeARestartIsHeldAndSentAfterItWithoutASecondCopy()
+    {
+        var first = NewReporter();
+        await first.PollAsync(default);
+        var statePath = Path.Combine(_mpDir, "crash_last.txt");
+        var before = File.ReadAllText(statePath);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await first.PollAsync(default);
+        Assert.False(first.TrySendPending(_ => false));
+        Assert.Equal(before, File.ReadAllText(statePath)); // not handled until sent
+
+        var restarted = NewReporter();
+        Assert.False(await restarted.PollAsync(default)); // held, not detected anew
+        byte[]? sent = null;
+        Assert.True(restarted.TrySendPending(p => { sent = p; return true; }));
+
+        Assert.Equal("{\"report\":\"a\"}", Encoding.UTF8.GetString(Decode(sent!).Error));
+        Assert.Single(Directory.GetFiles(Path.Combine(_mpDir, CrashReportStore.DirectoryName), "own-*.json"));
+        Assert.NotEqual(before, File.ReadAllText(statePath));
+        Assert.False(await NewReporter().PollAsync(default));
+        Assert.False(NewReporter().TrySendPending(_ => true));
+    }
+
+    [Fact]
+    public async Task APendingCrashWhoseFilesAreGoneIsDetectedAgainFromErrorLog()
+    {
+        var first = NewReporter();
+        await first.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await first.PollAsync(default);
+        foreach (var f in Directory.GetFiles(Path.Combine(_mpDir, CrashReportStore.DirectoryName)))
+            File.Delete(f);
+
+        var restarted = NewReporter();
+
+        // The report on disk is gone, but error_log.json still holds the crash: it is not lost.
+        Assert.True(await restarted.PollAsync(default));
+        Assert.True(restarted.TrySendPending(_ => true));
+    }
+
+    [Fact]
+    public async Task ARepeatingSendErrorIsLoggedOncePerMinute()
+    {
+        var lines = new List<string>();
+        var reporter = new CrashReporter(_mpDir, () => _now, lines.Add);
+        await reporter.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await reporter.PollAsync(default);
+
+        for (var i = 0; i < 100; i++)
+        {
+            _now += TimeSpan.FromMilliseconds(50);
+            Assert.False(reporter.TrySendPending(_ => throw new IOException("boom")));
+        }
+        Assert.Single(lines);
+        _now += TimeSpan.FromMinutes(1);
+        reporter.TrySendPending(_ => throw new IOException("boom"));
+        Assert.Equal(2, lines.Count);
     }
 
     [Fact]
@@ -196,17 +259,68 @@ public sealed class CrashReportTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheNewestReportsAreKept()
+    public void OwnAndPartnerReportsArePrunedIndependently()
     {
         var start = new DateTime(2026, 12, 6, 12, 0, 0);
+        for (var i = 0; i < 3; i++)
+            CrashReportStore.Save(_mpDir, CrashReportStore.Own, [1], [2], start.AddMinutes(i));
+        // A flood of partner reports keeps its own 20 and never touches the own ones.
         for (var i = 0; i < RelayLimits.MaxKeptCrashReports + 5; i++)
-            CrashReportStore.Save(_mpDir, i % 2 == 0 ? CrashReportStore.Own : CrashReportStore.Partner, [1], [2], start.AddMinutes(i));
+            CrashReportStore.Save(_mpDir, CrashReportStore.Partner, [1], [2], start.AddMinutes(10 + i));
+        for (var i = 3; i < RelayLimits.MaxKeptCrashReports + 5; i++)
+            CrashReportStore.Save(_mpDir, CrashReportStore.Own, [1], [2], start.AddMinutes(i));
 
-        var names = Directory.GetFiles(Path.Combine(_mpDir, "crash_reports"), "*.json").Select(Path.GetFileName).ToList();
-        Assert.Equal(RelayLimits.MaxKeptCrashReports, names.Count);
-        Assert.Equal(RelayLimits.MaxKeptCrashReports, Directory.GetFiles(Path.Combine(_mpDir, "crash_reports"), "*.log.txt").Length);
-        Assert.DoesNotContain(names, n => Regex.IsMatch(n!, @"-20261206-12(0[0-4])00\.json"));
-        Assert.Contains(names, n => n!.EndsWith("-20261206-122400.json"));
+        var dir = Path.Combine(_mpDir, "crash_reports");
+        var own = Directory.GetFiles(dir, "own-*.json").Select(Path.GetFileName).ToList();
+        var partner = Directory.GetFiles(dir, "partner-*.json").Select(Path.GetFileName).ToList();
+        Assert.Equal(RelayLimits.MaxKeptCrashReports, own.Count);
+        Assert.Equal(RelayLimits.MaxKeptCrashReports, partner.Count);
+        Assert.DoesNotContain(own, n => n!.EndsWith("-20261206-120000.json")); // oldest own pruned
+        Assert.Contains(own, n => n!.EndsWith("-20261206-122400.json"));
+        Assert.Equal(2 * RelayLimits.MaxKeptCrashReports, Directory.GetFiles(dir, "*.log.txt").Length);
+    }
+
+    [Fact]
+    public void ALogWithoutItsJsonIsCleanedUp()
+    {
+        var dir = Path.Combine(_mpDir, "crash_reports");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "own-20261201-100000.log.txt"), "orphan");
+
+        CrashReportStore.Save(_mpDir, CrashReportStore.Partner, [1], [2], new DateTime(2026, 12, 6, 12, 0, 0));
+
+        Assert.False(File.Exists(Path.Combine(dir, "own-20261201-100000.log.txt")));
+        Assert.Single(Directory.GetFiles(dir, "*.log.txt"));
+    }
+
+    [Fact]
+    public void CrashIntakeDropsUnboundSessionsAndAllowsOnePerMinutePerSessionAndHostWide()
+    {
+        var lines = new List<string>();
+        var intake = new CrashIntake(lines.Add);
+        var a = CrashIntake.NewSessionGate();
+        var b = CrashIntake.NewSessionGate();
+
+        // Unbound: dropped, and it does not use up the slot of a later bound packet.
+        Assert.False(intake.Accept(a, false, _now, "x"));
+        Assert.True(intake.Accept(a, true, _now, "x"));
+        Assert.False(intake.Accept(a, true, _now.AddSeconds(30), "x")); // per session
+        Assert.False(intake.Accept(b, true, _now.AddSeconds(30), "y")); // host-wide, e.g. after a reconnect
+        Assert.True(intake.Accept(b, true, _now.AddSeconds(91), "y"));
+    }
+
+    [Fact]
+    public void CrashIntakeLogsDropsAtMostOncePerMinute()
+    {
+        var lines = new List<string>();
+        var intake = new CrashIntake(lines.Add);
+        var session = CrashIntake.NewSessionGate();
+
+        for (var i = 0; i < 50; i++)
+            intake.Accept(session, false, _now.AddSeconds(i), "x");
+        Assert.Single(lines);
+        intake.Accept(session, false, _now.AddSeconds(61), "x");
+        Assert.Equal(2, lines.Count);
     }
 
     [Fact]

@@ -34,6 +34,9 @@ public sealed class RelayIntegrationTests
         // Each side has its own game data dir (the parent of momi_mp) with its own error_log.json.
         var hostMp = workspace.CreateAdditionalDirectory(Path.Combine("hostdata", "momi_mp"));
         var clientMp = workspace.CreateAdditionalDirectory(Path.Combine("clientdata", "momi_mp"));
+        // A report only counts from a session that has bound its player, so both sides have a state.
+        await WriteStateAsync(hostMp, "host-player");
+        await WriteStateAsync(clientMp, "client-player");
         using var host = RelayProcess.Start("host", port, hostMp);
         using var client = RelayProcess.Start("join", port, clientMp, "127.0.0.1");
         Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(hostMp, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);

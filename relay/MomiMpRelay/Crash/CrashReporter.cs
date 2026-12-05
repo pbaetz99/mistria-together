@@ -7,30 +7,37 @@ namespace MomiMpRelay.Crash;
 /// <summary>
 /// Watches the game's error_log.json (next to the momi_mp dir). A new crash is saved as own-* and held
 /// until a session can send it to the partner, at most one per minute; the newest one wins.
+/// crash_last.txt holds the last crash that was sent (or the one present at first run); crash_pending.txt
+/// remembers an unsent one across restarts.
 /// </summary>
 public sealed class CrashReporter
 {
-    const string ErrorFile = "error_log.json", LogFile = "log.txt", StateFile = "crash_last.txt";
+    const string ErrorFile = "error_log.json", LogFile = "log.txt", StateFile = "crash_last.txt", PendingFile = "crash_pending.txt";
     static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     // The game may still be writing; a file touched a moment ago is read on a later poll.
     static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
 
-    readonly string _mpDir, _errorPath, _logPath, _statePath;
+    readonly string _mpDir, _errorPath, _logPath, _statePath, _pendingPath;
     readonly Func<DateTime> _utcNow;
     readonly object _gate = new();
     long? _handled;
+    readonly Action<string> _logError;
+    readonly IntervalGate _sendErrorLog = new(TimeSpan.FromMinutes(1));
     byte[]? _pending;
+    long _pendingTicks;
     DateTime? _lastSent;
 
-    public CrashReporter(string mpDir, Func<DateTime>? utcNow = null)
+    public CrashReporter(string mpDir, Func<DateTime>? utcNow = null, Action<string>? logError = null)
     {
         _mpDir = mpDir;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
+        _logError = logError ?? RelayLogger.Error;
         // A trailing separator on --dir would make GetParent return the mp dir itself.
         var dataDir = Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))?.FullName ?? mpDir;
         _errorPath = Path.Combine(dataDir, ErrorFile);
         _logPath = Path.Combine(dataDir, LogFile);
         _statePath = Path.Combine(mpDir, StateFile);
+        _pendingPath = Path.Combine(mpDir, PendingFile);
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -54,7 +61,7 @@ public sealed class CrashReporter
     /// <summary>One look at error_log.json. True when it held a crash not seen before.</summary>
     public async Task<bool> PollAsync(CancellationToken ct)
     {
-        var handled = _handled ??= ReadState() ?? InitState();
+        var handled = _handled ??= Startup();
         if (!File.Exists(_errorPath))
             return false;
         var written = File.GetLastWriteTimeUtc(_errorPath);
@@ -65,11 +72,15 @@ public sealed class CrashReporter
             return false; // still being written, or locked: next poll
         var log = LastLines(await ReadAsync(_logPath, tail: true, ct) ?? []);
         _handled = written.Ticks;
-        WriteState(written.Ticks);
         var path = CrashReportStore.Save(_mpDir, CrashReportStore.Own, error, log, _utcNow().ToLocalTime());
         RelayLogger.Info($"[CRASH] own crash report saved: {path}");
         lock (_gate)
+        {
             _pending = RelayPacketCodec.EncodeCrashReport(error, log);
+            _pendingTicks = written.Ticks;
+        }
+        // Not handled until sent: a restart before that picks it up again.
+        WritePending(written.Ticks, path);
         return true;
     }
 
@@ -88,14 +99,72 @@ public sealed class CrashReporter
             }
             catch (Exception ex)
             {
-                RelayLogger.Error($"[CRASH] Sending the crash report failed, will retry: {ex.Message}");
+                if (_sendErrorLog.TryPass(now))
+                    _logError($"[CRASH] Sending the crash report failed, will retry (further errors are not logged for a minute): {ex.Message}");
                 return false;
             }
             _pending = null;
             _lastSent = now;
+            WriteState(_pendingTicks);
+            TryDelete(_pendingPath);
         }
         RelayLogger.Info("[CRASH] own crash report sent to the partner.");
         return true;
+    }
+
+    /// <summary>The remembered state, plus a crash saved but not yet sent before the last stop (held again, not detected anew).</summary>
+    long Startup()
+    {
+        var handled = ReadState() ?? InitState();
+        if (ReadPending(handled) is not { } pending)
+            return handled;
+        lock (_gate)
+        {
+            _pending = pending.Packet;
+            _pendingTicks = pending.Ticks;
+        }
+        RelayLogger.Info("[CRASH] An own crash report from before the restart is still unsent; holding it.");
+        return pending.Ticks;
+    }
+
+    /// <summary>crash_pending.txt is the error_log.json time and the saved own report; null when absent, stale or its files are gone.</summary>
+    (long Ticks, byte[] Packet)? ReadPending(long handled)
+    {
+        try
+        {
+            var lines = File.ReadAllLines(_pendingPath);
+            if (lines.Length < 2 || !long.TryParse(lines[0], out var ticks) || ticks <= handled)
+                return null;
+            // Only the file name counts, whatever the file holds.
+            var json = Path.Combine(_mpDir, CrashReportStore.DirectoryName, Path.GetFileName(lines[1]));
+            var error = File.ReadAllBytes(json);
+            if (error.Length is 0 or > RelayLimits.MaxCrashPartBytes)
+                return null;
+            var logPath = json[..^".json".Length] + ".log.txt";
+            var log = File.Exists(logPath) ? File.ReadAllBytes(logPath) : [];
+            return log.Length > RelayLimits.MaxCrashPartBytes ? null : (ticks, RelayPacketCodec.EncodeCrashReport(error, log));
+        }
+        catch { return null; }
+    }
+
+    void WritePending(long ticks, string? savedJson)
+    {
+        if (savedJson is null)
+            return;
+        try
+        {
+            File.WriteAllLines(_pendingPath, [ticks.ToString(), Path.GetFileName(savedJson)]);
+        }
+        catch (Exception ex) { RelayLogger.Error($"[CRASH] Could not remember the unsent crash report: {ex.Message}"); }
+    }
+
+    static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch { }
     }
 
     /// <summary>The first run counts an existing error_log.json as already handled.</summary>

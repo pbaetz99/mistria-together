@@ -10,6 +10,7 @@ public static class CrashReportStore
     public const string DirectoryName = "crash_reports";
     public const string Own = "own";
     public const string Partner = "partner";
+    const string LogSuffix = ".log.txt";
     // Own saves (watcher) and partner saves (read loops) run on different threads; one at a time keeps the names unique.
     static readonly object Gate = new();
 
@@ -40,7 +41,7 @@ public static class CrashReportStore
         File.WriteAllBytes(Path.Combine(dir, name + ".log.txt"), log.ToArray());
         var path = Path.Combine(dir, name + ".json");
         File.WriteAllBytes(path, error.ToArray());
-        Prune(dir);
+        Prune(dir, prefix);
         return path;
     }
 
@@ -58,18 +59,28 @@ public static class CrashReportStore
         return path;
     }
 
-    static void Prune(string dir)
+    /// <summary>Keeps the newest reports of one prefix, so partner reports can never push out own ones; then removes logs left without a .json.</summary>
+    static void Prune(string dir, string prefix)
     {
-        // Names sort by their timestamp part, whatever the prefix.
-        var old = Directory.EnumerateFiles(dir, "*.json")
-            .OrderByDescending(f => Path.GetFileNameWithoutExtension(f)[(Path.GetFileNameWithoutExtension(f).IndexOf('-') + 1)..], StringComparer.Ordinal)
-            .Skip(RelayLimits.MaxKeptCrashReports);
+        // Same prefix: the names sort by their timestamp.
+        var old = Directory.EnumerateFiles(dir, prefix + "-*.json")
+            .OrderByDescending(f => Path.GetFileNameWithoutExtension(f), StringComparer.Ordinal)
+            .Skip(RelayLimits.MaxKeptCrashReports)
+            .ToList();
         foreach (var json in old)
-            foreach (var file in new[] { json, Path.ChangeExtension(json, ".log.txt") })
-                try
-                {
-                    File.Delete(file);
-                }
-                catch { }
+            TryDelete(json);
+        // Also takes the logs of the .json files just deleted. Safe under the save lock: a log whose .json is not written yet is never seen here.
+        foreach (var log in Directory.EnumerateFiles(dir, "*" + LogSuffix).ToList())
+            if (!File.Exists(log[..^LogSuffix.Length] + ".json"))
+                TryDelete(log);
+    }
+
+    static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch { }
     }
 }
