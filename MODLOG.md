@@ -101,3 +101,19 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 ### Paket für den zweiten PC
 - `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/MomiMpRelay.exe`, `dist/relay-linux/MomiMpRelay`
   (eigenständig, ohne .NET, je ~37 MB) + ANLEITUNG.md. dist/ ist nicht im Git.
+
+### Abend 05.12.2026: Freigabe und Labortrennung
+- Freigegeben für den Abend: Mod-Stand 42b507f (Paket auf Proton Drive „Mistria-Multiplayer-Windows“, gleicher Stand im
+  echten Spiel). Nicht mehr ändern, bis der Nutzer es freigibt.
+- Labor getrennt: eigene Spielkopie unter `~/.cache/mistria-lab/home` (`tools/deploy.sh` ohne `--prod` installiert nur
+  dorthin, MOMI läuft mit HOME=Laborordner und prüft „Guessed Location“), Labor-Relays auf Port 7778.
+- Laborspiele melden sich bei Steam als laufendes Spiel (SteamAppId) und blockieren den echten Start über Steam:
+  Labor nie laufen lassen, während der Nutzer spielt. Offen: ob das Spiel ohne SteamAppId startet.
+- Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MomiMpRelay`, auto).
+- Labortests: „Beide schlafen“ und „Versandkiste zahlt einmal“ bestanden (Gold 50 → 60 bei beiden); 36 offen.
+- Labor-Hinweise: Frühling 7 Nacht Haustier-Traum bei beiden (Auswahl mit gehaltenem Klick 547,347, dann `e`; sie
+  bekommt evtl. ein zweites Haustier, ungeprüft); Frühling 8 Haustier-Szene und Tutorial (Next 960,896 dann 1120,896);
+  `lab-up.sh`-`e` kann den Bett-Dialog öffnen (Escape); Uhr der Joinerin steht während der Schlaf-Szenen des Hosts,
+  `zz` wird erst mit dem Tagesende-Bild wahr; `shipping_bins()` meldet 9 Kisten; `mp_lab_farm` stellt beide an die Haustür.
+- In Arbeit (nicht im Spiel): Zweig feat/bed (eigenes Bett, Doppelbett, Schlafen abbrechen), feat/romance (Geschenk,
+  Kuss), Steam-Mehrspieler-Studie.
