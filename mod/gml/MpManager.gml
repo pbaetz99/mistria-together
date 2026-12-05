@@ -19,6 +19,13 @@ function mp_dir() {
     return _rt.dir_cache;
 }
 
+function mp_random_hex(_n) {
+    randomize();
+    var _out = "";
+    for (var _k = 0; _k < _n; _k++) { _out += string_char_at("0123456789abcdef", irandom(15) + 1); }
+    return _out;
+}
+
 // Opaque per-install id (16 hex chars), persisted next to the control files.
 function mp_client_id() {
     var _rt  = __deulo_multiplayer_runtime();
@@ -35,9 +42,7 @@ function mp_client_id() {
         if (string_pos(string_char_at(_id, _i), "0123456789abcdef") == 0) { _ok = false; }
     }
     if (!_ok) {
-        randomize();
-        _id = "";
-        for (var _k = 0; _k < 16; _k++) { _id += string_char_at("0123456789abcdef", irandom(15) + 1); }
+        _id = mp_random_hex(16);
         try { save_text_file(_path, _id); }
         catch (_e2) { show_debug_message("[MOMI-MP] could not persist client_id: " + string(_e2)); }
     }
@@ -96,6 +101,7 @@ function mp_tick() {
     mp_scan_animals();
     mp_write_state();
     mp_read_state();
+    mp_joiner_day_tick();
 }
 
 function mp_write_state() {
@@ -120,6 +126,7 @@ function mp_write_state() {
         att:         att,
         held:        mp_current_held(),
         evs:         global.mp_ev_queue,
+        evsess:      global.mp_ev_session,
         cal:         CALENDAR.time,
         clk:         CLOCK.time,
         whost:       mp_is_host(),
@@ -148,13 +155,10 @@ function mp_read_state() {
         for (var i = 0; i < array_length(players); i++) {
             var s = players[i];
             if s[$ "whost"] != true { continue; }
-            if s[$ "cal"] == undefined || s[$ "clk"] == undefined { break; }
-            if s.cal != CALENDAR.time {
-                CALENDAR.time = s.cal;
-                CLOCK.time    = s.clk;
-                mp_client_reset_watered();
-                mp_request_world_resync();
-            } else if CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
+            mp_day_remember_host(s);
+            // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
+            if global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined
+               && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
                 CLOCK.time = s.clk;
             }
             break;

@@ -115,6 +115,7 @@ function deulo_mp_apply_interval(_text) {
 
 function deulo_mp_write_control() {
     var _rt = __deulo_multiplayer_runtime();
+    mp_events_reset();
     _rt.control_seq = ((_rt[$ "control_seq"] == undefined) ? 0 : _rt.control_seq) + 1;
     var _ctrl = {
         mode: deulo_mp_role(),
@@ -146,6 +147,7 @@ function deulo_mp_set_role(_new_role) {
     }
 
     if (_new_role == "join") { global.mp_world_adopted = false; }
+    mp_day_forget();
 
     _rt.role            = _new_role;
     global.mp_last_weather = undefined;
@@ -546,5 +548,6 @@ function deulo_mp_on_menu_closed(_ctx) {
 function deulo_mp_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
+    if (_ctx[$ "key"] == "misc_local/mp_host_ends_day") { return deulo_mp_str("toast_host_ends_day"); }
     return undefined;
 }

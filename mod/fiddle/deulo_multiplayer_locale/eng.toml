@@ -37,6 +37,9 @@ note_instance          = "Instance: use p2 for a 2nd local game."
 # Join code value when empty
 join_code_empty        = "not set"
 
+# Message at the joiner's bed
+toast_host_ends_day    = "Only the host ends the day."
+
 # Mode values
 role_off               = "Off"
 role_host              = "Host"

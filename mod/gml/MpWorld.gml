@@ -88,6 +88,7 @@ function mp_world_serialize() {
         dyn_grids: dyn_grids,
         locations: locations,
         world_facts: mp_serialize_world_facts(),
+        scene_history: MIST.scene_history.keys(),
     };
 
     save_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, snapshot);
@@ -186,6 +187,18 @@ function mp_apply_world_facts(snapshot) {
         T2R.update();
         show_debug_message("[MOMI-MP] adopted host world facts (areas / milestones)");
     } catch (_e) { show_debug_message("[MOMI-MP] adopt world facts failed: " + string(_e)); }
+}
+
+// Host's played scenes count for her too (e.g. repaired bridge). Inserted straight into the
+// history, so no achievement refresh runs; her own scenes stay.
+function mp_apply_scene_history(snapshot) {
+    var _sh = snapshot[$ "scene_history"];
+    if !is_array(_sh) { return; }
+    try {
+        for (var _i = 0; _i < array_length(_sh); _i++) {
+            if !MIST.scene_history.contains(_sh[_i]) { MIST.scene_history.insert(_sh[_i]); }
+        }
+    } catch (_e) { show_debug_message("[MOMI-MP] adopt scene history failed: " + string(_e)); }
 }
 
 function mp_room_pos_has_object(_gx, _gy) {
@@ -296,6 +309,7 @@ function mp_world_apply(snapshot) {
     if farm_buffer != undefined { buffer_delete(farm_buffer); }
 
     mp_apply_world_facts(snapshot);
+    mp_apply_scene_history(snapshot);
 
     mp_strip_turn_in_boxes();
     mp_reinsert_turn_in_boxes(_turn_in_boxes);
@@ -321,6 +335,8 @@ function mp_world_apply(snapshot) {
     }
 
     GRID = GRIDS[CURRENT_LOCATION_ID];
+    mp_day_on_world_applied();
+    if global.mp_day_save_pending { global.mp_day_save_pending = false; mp_joiner_autosave(); }
 
     global.mp_grid_loc    = -1;
     global.mp_ev_queue    = [];
@@ -415,7 +431,8 @@ function mp_world_tick() {
         }
 
         var req = mp_dir() + "/mp_snap_request";
-        if file_exists(req) {
+        // Keep the request while the host is in the end-of-day screen (no player object): answer afterwards.
+        if file_exists(req) && instance_exists(obj_ari) {
             file_delete(req);
             mp_world_serialize();
             save_json_file(mp_dir() + "/mp_snap_ready", { ok: true });
@@ -425,7 +442,7 @@ function mp_world_tick() {
 
     var apply_trig = mp_dir() + "/mp_apply_world";
     if file_exists(apply_trig) {
-        if !instance_exists(obj_ari) { return; }
+        if mp_world_is_busy() { return; }
         file_delete(apply_trig);
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {

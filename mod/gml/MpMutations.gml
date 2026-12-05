@@ -4,7 +4,9 @@ global.mp_terr_prev_w  = undefined;
 global.mp_grid_loc     = -1;
 global.mp_ev_seq       = 0;
 global.mp_ev_queue     = [];
+global.mp_ev_session   = "";
 global.mp_evseq_by_pid = {};
+global.mp_evsess_by_pid = {};
 global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
@@ -171,6 +173,16 @@ function mp_scan_grid() {
     global.mp_grid_prev    = cur.nodes;
     global.mp_terr_prev_gk = cur.gk;
     global.mp_terr_prev_w  = cur.w;
+}
+
+// New event stream: counter restarts at 0 under a fresh session token, so peers
+// drop their stale high-water mark instead of skipping everything we send next.
+function mp_events_reset() {
+    global.mp_ev_seq        = 0;
+    global.mp_ev_queue      = [];
+    global.mp_ev_session    = mp_random_hex(8);
+    global.mp_evseq_by_pid  = {};
+    global.mp_evsess_by_pid = {};
 }
 
 function mp_emit_event(ev) {
@@ -351,6 +363,12 @@ function mp_apply_player_events(state) {
     if GRIDS == undefined { return; }
     var fallback_loc = state.location_id;
     var evs = state.evs;
+
+    var _sess = string(state[$ "evsess"] ?? "");
+    if global.mp_evsess_by_pid[$ pid] != _sess {
+        global.mp_evsess_by_pid[$ pid] = _sess;
+        global.mp_evseq_by_pid[$ pid]  = undefined;
+    }
 
     if global.mp_evseq_by_pid[$ pid] == undefined {
         var maxs = 0;
