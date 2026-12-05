@@ -159,3 +159,17 @@ function mp_joiner_day_tick() {
     global.mp_day_save_pending = true;
     mp_request_world_resync();
 }
+
+// Two players in one double bed: host on the left, joiner on the right. The game shifts sleepers only for a
+// spouse (Furniture.gml:1928-1932); without this both would lie on exactly the same spot.
+function mp_bed_side_tick() {
+    if !instance_exists(obj_ari) || ARI.has_spouse() { return; }
+    var _ba = obj_ari.par.base_animation();
+    if _ba != AnimationName.SleepLoop && _ba != AnimationName.SleepEnd { return; }
+    var _b = ARI.last_bed_used;
+    if _b == undefined || _b.location_id != CURRENT_LOCATION_ID { return; }
+    var _n = GRID.node_parent[_b.ni];
+    if _n == undefined || _n.prototype[$ "bed_kind"] != BedKind.Double { return; }
+    var _c = _n.top_left_x * 8 + bed_sleep_offset(_n.object_id).x;
+    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -10 : 10); }
+}
