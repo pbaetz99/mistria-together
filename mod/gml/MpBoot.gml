@@ -43,14 +43,7 @@ function deulo_multiplayer_install() {
 
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
-    // Back on the title screen (Game.gml:58, no restart): the next save loaded must not inherit this
-    // session's role and baselines. A role chosen on the title before loading still counts.
-    var _in = instance_exists(obj_ari);
-    if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
-        _rt.in_world = false;
-        global.mp_last_state = undefined;
-        if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
-    } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
+    if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
     if (deulo_mp_role() == "off") { return; }
 

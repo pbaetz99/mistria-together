@@ -650,6 +650,14 @@ function deulo_mp_menu_redraw_tick() {
 
 function deulo_mp_on_menu_opened(_ctx) {
     if (!is_struct(_ctx)) { return; }
+    // Back on the title screen (Game.gml:58, no restart): the frame does not run there, so the session ends here.
+    // The next save loaded must not inherit this session's role and baselines. A role chosen on the title
+    // afterwards (Settings, Co-op) still counts.
+    if (_ctx[$ "kind"] == Menu.Title) {
+        global.mp_last_state = undefined;
+        if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
+        return;
+    }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
 
     var _menu = _ctx[$ "menu"];
