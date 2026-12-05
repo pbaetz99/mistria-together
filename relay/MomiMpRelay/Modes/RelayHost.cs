@@ -224,6 +224,11 @@ public sealed class RelayHost
             {
                 case BindResult.Ok:
                     break;
+                case BindResult.Rebound:
+                    RelayLogger.Info($"[HOST] {session.Peer.Address} switched player_id '{RelayLogger.Untrusted(session.PlayerId)}' -> '{RelayLogger.Untrusted(state.PlayerId)}'.");
+                    if (session.PlayerId is { } old)
+                        states.TryRemove(old, out _);
+                    break;
                 case BindResult.Duplicate:
                     RelayLogger.Error($"[HOST] Rejected {session.Peer.Address}: player_id '{RelayLogger.Untrusted(state.PlayerId)}' is already in use.");
                     session.Peer.Disconnect();
@@ -232,7 +237,7 @@ public sealed class RelayHost
                     if (!session.MismatchLogged)
                     {
                         session.MismatchLogged = true;
-                        RelayLogger.Error($"[HOST] Dropping packets from {session.Peer.Address}: invalid player_id or not the one bound to this connection ('{RelayLogger.Untrusted(session.PlayerId)}').");
+                        RelayLogger.Error($"[HOST] Dropping packets from {session.Peer.Address}: invalid player_id or one held by another player (bound: '{RelayLogger.Untrusted(session.PlayerId)}').");
                     }
                     return;
             }

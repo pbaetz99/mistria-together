@@ -102,7 +102,7 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
-    public async Task HostBindsPlayerIdAndSurvivesMalformedState()
+    public async Task HostRebindsJoinerToAFreePlayerIdButRejectsOneInUse()
     {
         using var workspace = new TestWorkspace();
         var port = GetFreePort();
@@ -113,11 +113,12 @@ public sealed class RelayIntegrationTests
         await WriteStateAsync(workspace.ClientDirectory, "first-id");
         var remote = Path.Combine(workspace.HostDirectory, "remote.json");
         Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(remote, "first-id"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
-        await WriteStateAsync(workspace.ClientDirectory, "other-id");
+        await WriteStateAsync(workspace.ClientDirectory, "host-player");
         Assert.True(await WaitUntilAsync(() => host.Output.Contains("Dropping packets", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
-        await File.WriteAllTextAsync(Path.Combine(workspace.ClientDirectory, "out.json"), "{\"player_id\":\"first-id\",\"tick\":2,\"events\":[{\"k\":\"p_new\"}]}");
+        Assert.True(await ContainsPlayerAsync(remote, "first-id"));
+        await File.WriteAllTextAsync(Path.Combine(workspace.ClientDirectory, "out.json"), "{\"player_id\":\"other-id\",\"tick\":2,\"events\":[{\"k\":\"p_new\"}]}");
         Assert.True(await WaitUntilAsync(() => ContainsTextAsync(remote, "p_new"), TimeSpan.FromSeconds(15)), host.Output);
-        Assert.False(await ContainsPlayerAsync(remote, "other-id"));
+        Assert.False(await ContainsPlayerAsync(remote, "first-id"), host.Output);
         Assert.False(host.HasExited);
     }
 

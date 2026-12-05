@@ -5,12 +5,14 @@ namespace MomiMpRelay.Networking;
 public enum BindResult
 {
     Ok,
+    /// <summary>The connection moved from its old id to a free one; the old id is released.</summary>
+    Rebound,
     Invalid,
     Mismatch,
     Duplicate,
 }
 
-/// <summary>Binds each connection to the first player_id it sends. player_id is opaque.</summary>
+/// <summary>Binds each connection to one player_id at a time. player_id is opaque.</summary>
 public sealed class PlayerBindings
 {
     readonly object _gate = new();
@@ -23,19 +25,18 @@ public sealed class PlayerBindings
             return BindResult.Invalid;
         lock (_gate)
         {
-            if (_idByOwner.TryGetValue(owner, out var bound))
-            {
-                if (bound != playerId)
-                    return BindResult.Mismatch;
-                return ReferenceEquals(_ownerById.GetValueOrDefault(playerId), owner)
-                    ? BindResult.Ok
-                    : BindResult.Duplicate;
-            }
-            if (_ownerById.ContainsKey(playerId))
-                return BindResult.Duplicate;
+            var holder = _ownerById.GetValueOrDefault(playerId);
+            var hasBound = _idByOwner.TryGetValue(owner, out var bound);
+            if (hasBound && bound == playerId)
+                return ReferenceEquals(holder, owner) ? BindResult.Ok : BindResult.Duplicate;
+            // Someone else's id: a new connection is turned away, a bound one only loses this packet.
+            if (holder is not null)
+                return hasBound ? BindResult.Mismatch : BindResult.Duplicate;
+            // A free id. For a bound connection this replaces a stale one (e.g. a leftover out.json sent first).
+            var rebound = hasBound && ReleaseLocked(owner) is not null;
             _ownerById[playerId] = owner;
             _idByOwner[owner] = playerId;
-            return BindResult.Ok;
+            return rebound ? BindResult.Rebound : BindResult.Ok;
         }
     }
 

@@ -57,14 +57,46 @@ public sealed class HardeningTests
     }
 
     [Fact]
-    public void FirstStateBindsPlayerIdAndLaterMismatchIsRejected()
+    public void FirstStateBindsPlayerIdAndLaterIdHeldByAnotherOwnerIsRejected()
     {
         var bindings = new PlayerBindings();
+        var host = new object();
+        var other = new object();
         var peer = new object();
+        bindings.BindLocal(host, "host-id");
+        bindings.Bind(other, "other-id");
 
         Assert.Equal(BindResult.Ok, bindings.Bind(peer, "a1b2c3d4e5f60718"));
         Assert.Equal(BindResult.Ok, bindings.Bind(peer, "a1b2c3d4e5f60718"));
-        Assert.Equal(BindResult.Mismatch, bindings.Bind(peer, "someone-else"));
+        Assert.Equal(BindResult.Mismatch, bindings.Bind(peer, "host-id"));
+        Assert.Equal(BindResult.Mismatch, bindings.Bind(peer, "other-id"));
+        Assert.Equal(BindResult.Ok, bindings.Bind(peer, "a1b2c3d4e5f60718"));
+    }
+
+    [Fact]
+    public void LaterFreePlayerIdRebindsTheConnectionAndFreesTheOldId()
+    {
+        var bindings = new PlayerBindings();
+        var peer = new object();
+        bindings.Bind(peer, "stale-id");
+
+        Assert.Equal(BindResult.Rebound, bindings.Bind(peer, "real-id"));
+        Assert.Equal(BindResult.Ok, bindings.Bind(peer, "real-id"));
+        Assert.Equal(BindResult.Ok, bindings.Bind(new object(), "stale-id"));
+        Assert.Equal("real-id", bindings.Release(peer));
+    }
+
+    [Fact]
+    public void RebindAfterLosingIdToLocalPlayerIsAPlainBind()
+    {
+        var bindings = new PlayerBindings();
+        var host = new object();
+        var peer = new object();
+        bindings.Bind(peer, "shared-id");
+        bindings.BindLocal(host, "shared-id");
+
+        Assert.Equal(BindResult.Ok, bindings.Bind(peer, "own-id"));
+        Assert.Equal(BindResult.Duplicate, bindings.Bind(new object(), "shared-id"));
     }
 
     [Fact]
