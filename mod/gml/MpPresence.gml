@@ -127,12 +127,30 @@ function mp_presence_on_bye(_ev) {
 function mp_presence_closed_popup(_s) {
     if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
     _s.closed = false;
-    var _p = popup_creator(
-        ANCHOR.wrap_for_local(deulo_mp_tr("closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")])),
-        ANCHOR.wrap_for_local(deulo_mp_str("closed_body")));
     // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
-    _p.create_button(ANCHOR.wrap_for_local(deulo_mp_str("closed_back")), deulo_mp_title_exit);
-    _p.create_button(ANCHOR.wrap_for_local(deulo_mp_str("closed_alone")), deulo_mp_set_role, ["off"]);
+    mp_presence_popup(
+        deulo_mp_tr("closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
+        deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
+        deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+}
+
+// Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
+// then widen the plate and place the buttons by their real widths.
+function mp_presence_popup(_title, _body, _l, _lcb, _largs, _r, _rcb, _rargs) {
+    var _p = popup_creator();
+    var _wl = max(60, ANCHOR.width_for_text_container(_l, 18));
+    var _wr = max(60, ANCHOR.width_for_text_container(_r, 18));
+    var _wide = (_wl + _wr + 12 > 160);
+    if (_wide) { _p.backplate.set_width(max(180, _wl + _wr + 36)); }
+    _p.add_title(ANCHOR.wrap_for_local(_title));
+    _p.add_description(ANCHOR.wrap_for_local(_body));
+    var _bl = _p.create_button(ANCHOR.wrap_for_local(_l), _lcb, _largs);
+    var _br = _p.create_button(ANCHOR.wrap_for_local(_r), _rcb, _rargs);
+    if (_wide) {
+        var _half = (_wl + _wr + 6) / 2;
+        _bl.set_x(floor(_wl / 2 - _half));
+        _br.set_x(floor(_half - _wr / 2));
+    }
     _p.spawn();
 }
 
@@ -155,12 +173,10 @@ function mp_presence_say_bye(_host) {
 function mp_presence_title_tap() {
     if (deulo_mp_role() == "off" || !mp_partner_connected()) { deulo_mp_title_exit(); return; }
     if (deulo_mp_role() != "host") { mp_presence_say_bye(false); return; }
-    var _p = popup_creator(
-        ANCHOR.wrap_for_local(deulo_mp_str("quit_title")),
-        ANCHOR.wrap_for_local(deulo_mp_tr("quit_body", [deulo_mp_partner_name()])));
-    _p.create_button(ANCHOR.wrap_for_local(deulo_mp_str("quit_keep")));
-    _p.create_button(ANCHOR.wrap_for_local(deulo_mp_str("quit_close")), mp_presence_say_bye, [true]);
-    _p.spawn();
+    mp_presence_popup(
+        deulo_mp_str("quit_title"), deulo_mp_tr("quit_body", [deulo_mp_partner_name()]),
+        deulo_mp_str("quit_keep"), undefined, undefined,
+        deulo_mp_str("quit_close"), mp_presence_say_bye, [true]);
 }
 
 // Settings menu: the exit page builds its rows through a callback that is a local function of the menu.
