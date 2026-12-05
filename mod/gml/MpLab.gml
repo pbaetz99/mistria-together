@@ -90,6 +90,11 @@ function mp_lab_hearts(_i, _add) {
     return NPCS[_i].heart_points;
 }
 
+// How many of item _name the player carries.
+function mp_lab_count(_name) {
+    return ARI.inventory.item_id_quantity(string_to_item_id(_name));
+}
+
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -106,6 +111,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_chest_set", mp_lab_chest_set, { description: "set a chest slot" });
         mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
         mmapi_debug_register_fn("mp_lab_hearts", mp_lab_hearts, { description: "add/read NPC heart points" });
+        mmapi_debug_register_fn("mp_lab_count", mp_lab_count, { description: "count of an item in the inventory" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
