@@ -365,7 +365,7 @@ zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wa
 `mp_lab_rugs`, `mp_lab_table <cx> <cy>`. Änderungen am Haus mit `mp_lab_house <was> <wert>` (zahlt nichts, nimmt kein Material).
 
 ### HU1 Hausfassade
-- Schritte: a `mp_lab_house variant AdobeOne` (anderer Name als der aktuelle `variant` aus `mp_lab_flags`); 3 s warten; b `mp_lab_flags`.
+- Schritte: a `mp_lab_house variant adobe_one` (snake_case wie `variant` aus `mp_lab_flags`; anderer Name als der aktuelle); 3 s warten; b `mp_lab_flags`.
   b betritt danach das Haus und verlässt es; Screenshot b (`lab.sh shot b`) der Farm. Danach Tag schlafen lassen.
 - Erwartet: b `variant` gleich a, ein Hinweis bei b „{name} gave the house a new look.“ (genau einer); Fassade nach dem Wiederbetreten neu;
   nach dem Morgen unverändert. Ob die Fassade ohne Raumwechsel sofort neu gezeichnet wird: ungeprüft.
@@ -394,9 +394,9 @@ zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wa
 
 ### HU6 Teppich live
 - Schritte: a `lab.sh cmd a "add_item basic_area_rug_yellow 1"`, Teppich im Westflügel setzen (`mp_lab_use`), 3 s warten; b im selben Raum
-  `mp_lab_rugs`. Dann a hebt ihn auf (`mp_lab_rug_erase <cx> <cy>`), 3 s warten, `mp_lab_rugs` bei b und `mp_lab_ground_all` bei b.
+  `mp_lab_rugs`. Dann a entfernt ihn (`mp_lab_rug_erase <cx> <cy>`, gibt keinen Gegenstand zurück), 3 s warten, `mp_lab_rugs` bei b und `mp_lab_ground_all` bei b.
 - Erwartet: b sieht den Teppich ohne den Raum zu verlassen, `mp_lab_rugs` auf beiden gleich; nach dem Aufheben bei b weg, bei b kein Gegenstand am
-  Boden, bei a genau ein Teppich im Inventar. Lage des Teppichs (erste Zelle gleich der linken oberen) ungeprüft; Abweichung zeigt `mp_lab_rugs`.
+  Boden (a bekommt vom Helfer nichts zurück). Lage des Teppichs (erste Zelle gleich der linken oberen) ungeprüft; Abweichung zeigt `mp_lab_rugs`.
 
 ### HU7 Kein Echo
 - Schritte: nach HU6 stellt b einen Stuhl (`add_item`, `mp_lab_use`) und wartet 10 s; danach `mp_lab_rugs` auf beiden.
@@ -410,11 +410,12 @@ zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wa
   von b liegt das Ding sichtbar (`rendered` > 0): ungeprüft. Gleichzeitiges Bearbeiten desselben Tisches: der Letzte gewinnt.
 
 ### HU9 Tisch mit Inhalt neu gestellt
-- Schritte: a stellt einen Tisch mit zwei Dingen, hebt ihn auf, stellt ihn wieder (Möbel-Umstellen), b im Raum.
-- Erwartet: b sieht den Tisch samt Inhalt (über fspawn), keine Doppelungen, `mp_lab_table` auf beiden gleich.
+- Schritte: a stellt einen Tisch mit zwei Dingen, b im Raum sieht sie. a hebt den Tisch auf (Pick) und stellt ihn wieder hin.
+- Erwartet: beim Aufheben verschwinden Tisch und Dinge bei b (gone), bei b nichts am Boden (`mp_lab_ground_all`); die Dinge fallen bei a auf den
+  Boden, der neue Tisch ist bei beiden leer. Legt a sie wieder auf, kommen sie per csub bei b an; `mp_lab_table` auf beiden gleich, keine Doppelungen.
 
 ### HU10 Allein spielen
-- Schritte: `lab.sh` nur Instanz a, ohne Verbindung. `mp_lab_house variant AdobeOne`, Teppich setzen und aufheben, Tisch belegen.
+- Schritte: `lab.sh` nur Instanz a, ohne Verbindung. `mp_lab_house variant adobe_one`, Teppich setzen und aufheben, Tisch belegen.
 - Erwartet: Spiel wie ohne Mod: kein Hinweis, keine Schriftrolle, keine `failed`-Zeile; `mp_lab_rugs` zeigt die Teppiche des Raums.
 
 ### HU11 Speicherstand ohne Mod
