@@ -44,9 +44,10 @@ function Find-GameDir($steam) {
     throw 'Fields of Mistria ist über Steam nicht installiert (oder noch nicht fertig geladen). Bitte zuerst installieren und einmal starten.'
 }
 
+# Every MomiMpRelay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
+# the new relay would quit at once and the old version keep running.
 function Stop-OwnRelay {
-    Get-Process -Name 'MomiMpRelay' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -eq $RelayExe } | Stop-Process -Force
+    Get-Process -Name 'MomiMpRelay' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 500
 }
 
