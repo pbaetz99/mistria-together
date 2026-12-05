@@ -20,6 +20,20 @@ public sealed class RelayFileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task FileWrittenBeforeThisProcessStartedReadsAsMissing()
+    {
+        var path = Path.Combine(_directory, "out.json");
+        await File.WriteAllTextAsync(path, "{\"player_id\":\"old\"}");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+
+        Assert.Null(await RelayFileStore.ReadCurrentTextSharedAsync(path, CancellationToken.None));
+        Assert.Null(await RelayFileStore.ReadCurrentTextSharedAsync(Path.Combine(_directory, "missing"), CancellationToken.None));
+
+        await File.WriteAllTextAsync(path, "{\"player_id\":\"new\"}");
+        Assert.Equal("{\"player_id\":\"new\"}", await RelayFileStore.ReadCurrentTextSharedAsync(path, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task MissingFilesReturnNull()
     {
         var text = await RelayFileStore.ReadTextSharedAsync(Path.Combine(_directory, "missing"), CancellationToken.None);

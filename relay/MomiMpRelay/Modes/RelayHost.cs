@@ -118,7 +118,7 @@ public sealed class RelayHost
             {
                 try
                 {
-                    var raw = await RelayFileStore.ReadTextSharedAsync(_outPath, ct);
+                    var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                     if (raw is not null && raw != last)
                     {
                         last = raw;

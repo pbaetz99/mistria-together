@@ -140,6 +140,30 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task OutJsonFromBeforeRelayStartIsNeverPublished()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        await WriteStaleStateAsync(workspace.HostDirectory, "stale-host");
+        await WriteStaleStateAsync(workspace.ClientDirectory, "stale-client");
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await Task.Delay(1500);
+        var hostRemote = Path.Combine(workspace.HostDirectory, "remote.json");
+        var clientRemote = Path.Combine(workspace.ClientDirectory, "remote.json");
+        Assert.False(await ContainsPlayerAsync(hostRemote, "stale-client"), host.Output);
+        Assert.False(await ContainsPlayerAsync(clientRemote, "stale-host"), client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        await WriteStateAsync(workspace.ClientDirectory, "client-player");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(hostRemote, "client-player"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-player"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.False(await ContainsPlayerAsync(hostRemote, "stale-client"));
+        Assert.False(await ContainsPlayerAsync(clientRemote, "stale-host"));
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task HostSurvivesStateThatCannotBeReserialized()
     {
         using var workspace = new TestWorkspace();
@@ -265,6 +289,11 @@ public sealed class RelayIntegrationTests
     }
 
     static async Task WriteStateAsync(string directory, string playerId) => await File.WriteAllTextAsync(Path.Combine(directory, "out.json"), $"{{\"player_id\":\"{playerId}\",\"tick\":1}}");
+    static async Task WriteStaleStateAsync(string directory, string playerId)
+    {
+        await WriteStateAsync(directory, playerId);
+        File.SetLastWriteTimeUtc(Path.Combine(directory, "out.json"), DateTime.UtcNow.AddHours(-1));
+    }
     static int CountOf(string text, string value) => text.Split(value).Length - 1;
     static async Task CompleteEmptySnapshotAsync(string directory)
     {

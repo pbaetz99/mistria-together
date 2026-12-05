@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using MomiMpRelay.Logging;
 
@@ -5,6 +6,13 @@ namespace MomiMpRelay.FileSystem;
 
 public static class RelayFileStore
 {
+    // The grace absorbs the coarse clocks behind file times and process start; real leftovers are minutes to days old.
+    static readonly DateTime StaleBeforeUtc = Process.GetCurrentProcess().StartTime.ToUniversalTime() - TimeSpan.FromSeconds(2);
+
+    /// <summary>Like ReadTextSharedAsync, but a file last written before this relay started (a leftover from an earlier session) reads as missing.</summary>
+    public static Task<string?> ReadCurrentTextSharedAsync(string path, CancellationToken ct) =>
+        File.GetLastWriteTimeUtc(path) < StaleBeforeUtc ? Task.FromResult<string?>(null) : ReadTextSharedAsync(path, ct);
+
     public static async Task<string?> ReadTextSharedAsync(string path, CancellationToken ct)
     {
         for (int attempt = 0; attempt < 6; attempt++)

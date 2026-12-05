@@ -103,7 +103,7 @@ public sealed class RelayClient
                     catch { }
                     RelayTransport.Send(peer, new SnapshotRequest(), ct);
                 }
-                var raw = await RelayFileStore.ReadTextSharedAsync(_outPath, ct);
+                var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                 var state = raw is null ? null : PlayerState.Parse(raw);
                 if (state is not null)
                     RelayTransport.Send(peer, state, ct);
