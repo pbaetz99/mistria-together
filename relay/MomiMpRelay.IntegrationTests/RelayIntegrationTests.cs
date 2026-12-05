@@ -122,6 +122,23 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task HostDropsItsOldStateWhenItsPlayerIdChanges()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-old");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        await WriteStateAsync(workspace.ClientDirectory, "client-player");
+        var clientRemote = Path.Combine(workspace.ClientDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-old"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-new");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-new"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.False(await ContainsPlayerAsync(clientRemote, "host-old"), await File.ReadAllTextAsync(clientRemote));
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task HostSurvivesStateThatCannotBeReserialized()
     {
         using var workspace = new TestWorkspace();

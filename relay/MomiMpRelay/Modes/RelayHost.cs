@@ -125,6 +125,9 @@ public sealed class RelayHost
                         var state = PlayerState.Parse(raw);
                         if (state is not null)
                         {
+                            // A new local id (e.g. the game replacing an older mod's out.json) must not leave the old one as a ghost.
+                            if (hostPid is not null && hostPid != state.PlayerId)
+                                states.TryRemove(hostPid, out _);
                             hostPid = state.PlayerId;
                             bindings.BindLocal(hostToken, hostPid);
                             states[state.PlayerId] = state.Payload;
