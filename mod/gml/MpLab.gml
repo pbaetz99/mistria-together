@@ -542,9 +542,23 @@ function mp_lab_essence(_cx, _cy, _set) {
 // ---------------------------------------------------------------- session
 
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
+// Tick cost (µs): last tick, max and average since the previous call (both reset here).
 function mp_lab_session() {
     var _in = instance_exists(obj_ari);
+    var _rt = __deulo_multiplayer_runtime();
+    var _n  = _rt[$ "tick_n"] ?? 0;
+    var _perf = {
+        tick_us:     _rt[$ "tick_us"],
+        tick_us_max: _rt[$ "tick_us_max"],
+        tick_us_avg: (_n > 0) ? (_rt.tick_us_sum / _n) : undefined,
+        ticks:       _n,
+        interval:    deulo_mp_sync_interval(),
+    };
+    _rt.tick_us_max = 0;
+    _rt.tick_us_sum = 0;
+    _rt.tick_n      = 0;
     return {
+        perf:          _perf,
         role:          deulo_mp_role(),
         in_world:      _in,
         loc:           _in ? CURRENT_LOCATION_ID : undefined,

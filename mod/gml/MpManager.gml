@@ -55,6 +55,12 @@ function mp_is_host() {
     return deulo_mp_role() == "host";
 }
 
+// A period in frames as a number of mp ticks, so timers keep their real time at any "Sync interval"
+// (at the default interval 3 the old tick counts come out unchanged).
+function mp_ticks(_frames) {
+    return max(1, round(_frames / deulo_mp_sync_interval()));
+}
+
 function mp_sample() {
     if !instance_exists(obj_ari) { return; }
     array_push(global.mp_samples, {
@@ -144,12 +150,12 @@ function mp_write_state() {
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
     };
-    save_json_file(mp_dir() + "/out.json", state);
+    save_text_file(mp_dir() + "/out.json", json_stringify(state)); // compact: save_json_file pretty-prints
 }
 
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
-    save_json_file(mp_dir() + "/out.json", {
+    save_text_file(mp_dir() + "/out.json", json_stringify({
         player_id: mp_client_id(),
         name:      string(ARI.name),
         location_id: -1,
@@ -160,7 +166,7 @@ function mp_write_sleep_state() {
         clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
-    });
+    }));
 }
 
 function mp_read_state() {

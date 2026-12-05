@@ -4,12 +4,13 @@
 // mp_progress_apply_event, mp_progress_snapshot_build, mp_progress_snapshot_apply,
 // mp_progress_is_personal_fact.
 
-#macro MP_PROG_POLL_EVERY  20
-#macro MP_PROG_FACT_EVERY  60
-#macro MP_PROG_BCAST_EVERY 300
+// periods in frames, turned into ticks by mp_ticks()
+#macro MP_PROG_POLL_EVERY  60
+#macro MP_PROG_FACT_EVERY  180
+#macro MP_PROG_BCAST_EVERY 900
 #macro MP_PROG_FACT_CHUNK  40
 #macro MP_PROG_FLAP_LIMIT  6
-#macro MP_PROG_FLAP_WINDOW 600
+#macro MP_PROG_FLAP_WINDOW 1800
 
 function mp_prog_new_state() {
     return {
@@ -64,7 +65,18 @@ function mp_prog_sig(_v) {
 // ---------------------------------------------------------------- personal-fact filter
 
 // true = stays per player / per machine, never synced. Everything else is shared world state.
+// Remembered per name: the fact poll asks for every world fact and the rule below is ~30 string calls.
 function mp_progress_is_personal_fact(_name) {
+    if (global[$ "mp_prog_personal"] == undefined) { global.mp_prog_personal = {}; }
+    var _hit = global.mp_prog_personal[$ _name];
+    if (_hit == undefined) {
+        _hit = mp_prog_personal_rule(_name);
+        global.mp_prog_personal[$ _name] = _hit;
+    }
+    return _hit;
+}
+
+function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
                 "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
@@ -119,7 +131,7 @@ function mp_prog_num_tick(_k) {
     var _cur = mp_prog_num_get(_k);
     if (mp_is_host()) {
         var _sig = string(_cur) + "|" + json_stringify(_n.hlast);
-        if (_sig != _n.bsig || _st.tc % MP_PROG_BCAST_EVERY == 0) {
+        if (_sig != _n.bsig || _st.tc % mp_ticks(MP_PROG_BCAST_EVERY) == 0) {
             _n.bsig = _sig;
             mp_emit_event({ k: "p_nb", n: _k, b: _cur, ak: mp_prog_copy(_n.hlast) });
         }
@@ -131,7 +143,7 @@ function mp_prog_num_tick(_k) {
         array_push(_n.pend, { q: _n.seq, d: _cur - _n.last });
         _n.last = _cur;
         mp_prog_num_emit_client(_k);
-    } else if (array_length(_n.pend) > 0 && _st.tc % MP_PROG_BCAST_EVERY == 0) {
+    } else if (array_length(_n.pend) > 0 && _st.tc % mp_ticks(MP_PROG_BCAST_EVERY) == 0) {
         mp_prog_num_emit_client(_k);
     }
 }
@@ -452,7 +464,7 @@ function mp_prog_fact_poll() {
     var _prev = _st.facts;
     _st.facts = _cur.sigs;
     if (_prev == undefined) { return; }
-    if (_st.tc - _st.flap_t >= MP_PROG_FLAP_WINDOW) { _st.flap = {}; _st.flap_t = _st.tc; }
+    if (_st.tc - _st.flap_t >= mp_ticks(MP_PROG_FLAP_WINDOW)) { _st.flap = {}; _st.flap_t = _st.tc; }
     var _chunk = {};
     var _n = 0;
     var _names = struct_get_names(_cur.sigs);
@@ -888,7 +900,7 @@ function mp_progress_tick() {
     // Her rolled day (MpDay.gml:85) or own pass-out waits for the host world: its newborns, mangers and
     // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
     if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) { return; }
-    if (_st.tc % MP_PROG_POLL_EVERY == 0) {
+    if (_st.tc % mp_ticks(MP_PROG_POLL_EVERY) == 0) {
         mp_prog_guarded("quests", mp_prog_quest_poll);
         mp_prog_guarded("boxes", mp_prog_tib_poll);
         mp_prog_guarded("museum", mp_prog_museum_poll);
@@ -897,5 +909,6 @@ function mp_progress_tick() {
         mp_prog_guarded("animals", mp_prog_animal_poll);
         mp_prog_guarded("home", mp_prog_home_poll);
     }
-    if (_st.tc % MP_PROG_FACT_EVERY == 0) { mp_prog_guarded("facts", mp_prog_fact_poll); }
+    var _fe = mp_ticks(MP_PROG_FACT_EVERY);
+    if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_poll); } // half a period after the polls above
 }

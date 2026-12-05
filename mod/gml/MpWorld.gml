@@ -486,9 +486,7 @@ function mp_client_reset_watered() {
         }
         if instance_exists(obj_ari) && GRID != undefined {
             var _post = mp_grid_snapshot();
-            global.mp_grid_prev    = _post.nodes;
-            global.mp_terr_prev_gk = _post.gk;
-            global.mp_terr_prev_w  = _post.w;
+            global.mp_grid_base = _post;
             // new_day() changed crops/animals/stables locally; re-baseline so no stale absolute events go out
             mp_node_state_baseline_from(_post.nodes);
             global.mp_animal_prev = {};

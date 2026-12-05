@@ -55,9 +55,16 @@ function deulo_multiplayer_frame() {
     mp_sample();
     _rt.fc += 1;
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
+        var _t0 = get_timer();
         mp_progress_tick(); // MP_PROGRESS_HOOK
         mp_tick();
         mp_world_tick();
+        // cost of this tick in microseconds, for the lab (mp_lab_session reads and resets max/sum)
+        var _us = get_timer() - _t0;
+        _rt.tick_us     = _us;
+        _rt.tick_us_max = max(_rt[$ "tick_us_max"] ?? 0, _us);
+        _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
+        _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
     }
 }
 
