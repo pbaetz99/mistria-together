@@ -532,7 +532,8 @@ function mp_apply_player_events(state) {
         if is_nullish(edi) { edi = undefined; }
         var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
         if egrid == undefined || egrid.location_id != eloc { continue; }
-        var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX);
+        // A grid the room is not built on (the world copy's fresh one until the room restarts) has no tilemaps or renderers.
+        var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX && egrid == GRID);
 
         var did = mp_apply_event(egrid, ev, e_is_current);
         if e_is_current && did { applied_current = true; }
