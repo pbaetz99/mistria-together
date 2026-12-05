@@ -2,11 +2,41 @@ Fields of Mistria zu zweit – Einrichtung unter Windows
 =====================================================
 
 In diesem Ordner:
+- Setup.bat          = die Einrichtung: einmal doppelklicken, fertig
+- Uninstall.bat      = macht alles wieder rückgängig (deine Spielstände bleiben)
 - Multiplayer        = der Mod
 - MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation)
-- VERSION.txt        = Stand des Mods. Muss bei euch beiden gleich sein.
+- VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
-Dauer: etwa 15 Minuten.
+Dauer: etwa 5 Minuten.
+
+
+Der schnelle Weg: Setup.bat
+---------------------------
+1. Fields of Mistria über Steam installieren und einmal starten, bis das Titelbild kommt. Dann das Spiel beenden.
+2. Dieses Paket ganz entpacken (Rechtsklick auf das ZIP > "Alle extrahieren"), nicht aus dem ZIP heraus starten.
+3. Setup.bat doppelklicken. Es läuft in einem Fenster und erklärt jeden Schritt. Es
+   - sichert deine Spielstände (Kopie in %LOCALAPPDATA%\MistriaMultiplayer\backups),
+   - kopiert den Mod in den Spielordner,
+   - lädt MOMI (das Programm, das Mods ins Spiel einbaut, etwa 130 MB) von der offiziellen GitHub-Seite
+     und prüft die Datei mit einer festen Prüfsumme,
+   - baut den Mod ein,
+   - legt das Verbindungsprogramm in den Autostart und startet es.
+   Windows Defender, SmartScreen und die Firewall bleiben unberührt. Es wird nichts außerhalb deines
+   Benutzerkontos geändert.
+4. Am Ende steht "Fertig". Weiter mit Schritt 6 unten ("Im Spiel verbinden").
+
+Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
+Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklicken, bei euch beiden.
+
+Klappt Setup.bat nicht, steht im Fenster, woran es lag. Dann die Schritte von Hand (unten), oder schick mir
+die Datei %LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt.
+
+Wieder entfernen: Uninstall.bat doppelklicken.
+
+
+Von Hand (nur wenn Setup.bat nicht geht)
+========================================
 
 
 1. Spiel einmal starten
@@ -89,5 +119,5 @@ Wenn es nicht klappt
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
 - Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
-- VERSION.txt bei euch beiden vergleichen. Unterschiedlich: das neuere Paket nehmen,
-  den Ordner "Multiplayer" ersetzen, MOMI erneut ausführen.
+- Im Spiel erscheint "Your co-op mod doesn't match ...": Ihr habt verschiedene Mod-Stände. Das neuere Paket
+  auf beiden PCs installieren (Setup.bat). Gespielt werden kann trotzdem, aber manches stimmt dann nicht.

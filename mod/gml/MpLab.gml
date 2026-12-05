@@ -649,8 +649,15 @@ function mp_lab_to_title() {
     return "ok";
 }
 
+// Pretend to run another mod version ("" = the real one), to test the version notice without a second build.
+function mp_lab_fake_version(_v) {
+    global.mp_lab_mv = (string(_v) == "") ? undefined : string(_v);
+    return global.mp_lab_mv;
+}
+
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
         mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });

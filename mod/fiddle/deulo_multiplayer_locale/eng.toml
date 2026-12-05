@@ -74,6 +74,9 @@ status_error           = "Something went wrong. Choose your farm again."
 # Name when the other player's name has not arrived yet (used mid-sentence, so lower case)
 partner_unknown        = "your partner"
 
+# Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
+version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]

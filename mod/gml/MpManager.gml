@@ -1,6 +1,7 @@
 global.mp_seq             = 0;
 global.mp_samples         = [];
 global.mp_last_weather    = undefined;
+global.mp_ver_noted       = undefined;  // partner version we already warned about this session
 
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
@@ -137,6 +138,7 @@ function mp_write_state() {
     if ba == undefined { ba = -1; }
     var state = {
         player_id:   mp_client_id(),
+        mv:          global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION,  // mp_lab_mv: lab test only
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
         cs:          mp_scene_id(),
@@ -175,6 +177,7 @@ function mp_write_sleep_state() {
     }
     save_text_file(mp_dir() + "/out.json", json_stringify({
         player_id: mp_client_id(),
+        mv:        DEULO_MP_VERSION,
         name:      string(ARI.name),
         location_id: -1,
         x: 0, y: 0, path: [],
@@ -185,6 +188,19 @@ function mp_write_sleep_state() {
         whost:  mp_is_host(),
         zz:     mp_asleep(),
     }));
+}
+
+// A partner on another mod version (a build from before "mv" sends none) gets one toast per partner version and
+// session; play is never blocked. Without the toast menu nothing is marked, so the next tick tries again.
+function mp_version_check() {
+    var _p = global.mp_partner;
+    if _p == undefined { return; }
+    var _mv = string(_p[$ "mv"] ?? "");
+    if _mv == DEULO_MP_VERSION || global.mp_ver_noted == _mv { return; }
+    if ANCHOR.get_menu(Menu.InfoToasts) == undefined || !mp_partner_connected() { return; }
+    global.mp_ver_noted = _mv;
+    show_debug_message("[MOMI-MP] partner runs mod version '" + _mv + "', ours is " + DEULO_MP_VERSION);
+    create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("version_mismatch", [deulo_mp_partner_name()])));
 }
 
 function mp_read_state() {
@@ -202,6 +218,7 @@ function mp_read_state() {
         mp_update_ghost(players[i]);
         mp_apply_player_events(players[i]);
     }
+    mp_version_check();
 
     if !mp_is_host() {
         for (var i = 0; i < array_length(players); i++) {

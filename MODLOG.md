@@ -142,3 +142,29 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Labor-Hinweise: Wurf vom Bett nach Osten landet in der Haus-Truhe; Konsolenbefehle 3 s Abstand (sonst bleibt F2 offen);
   Escape zum Überspringen von `mist run` kann verschluckt werden (mp_lab_story prüfen, wiederholen, dann `e`).
   Hilfsskripte des Testagenten in ~/.cache/mistria-lab: m.sh, wz.sh, nextday.sh, shots.sh.
+
+### Einrichtung per Doppelklick und Versionsabgleich (Zweig feat/winsetup, 05.12.2026, PLAN-NATIVE Punkt 11)
+- Was: `tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1}` (UTF-8 mit BOM, CRLF per `.gitattributes`).
+  `tools/package.sh` legt sie in `Mistria-Multiplayer-Windows`; `docs/LIES-MICH-WINDOWS.txt` nennt `Setup.bat` zuerst, die
+  Handschritte bleiben als Rückfall.
+- Ablauf Setup: Spielordner über `HKCU\Software\Valve\Steam\SteamPath` + `libraryfolders.vdf` + `appmanifest_2142790.acf`
+  (nur lesen); Spielstände kopieren nach `%LOCALAPPDATA%\MistriaMultiplayer\backups\saves-<Datum>` (Originale unberührt);
+  `<Spiel>\mods\Multiplayer` ersetzen (nur dieser Ordner; MOMI nennt „mods“-Ordner im Spielordner als Ort); MOMI v0.18.0
+  Windows-CLI (`ModsOfMistriaInstaller-cli.exe`, 137 MB) vom offiziellen Release laden, SHA256 fest im Skript
+  (`db3351b4…76a9`, aus der GitHub-API `asset.digest`); MOMI mit umgeleiteter Eingabe laufen lassen, Zeilen wie `deploy.sh`
+  prüfen (`compile gate: OK`, `mod(s) installed`, `Guessed Location` muss unser Spielordner sein); Relay nach
+  `%LOCALAPPDATA%\MistriaMultiplayer\`, `Unblock-File` nur darauf, Autostart-Verknüpfung, einmal starten.
+  Nicht getan: Defender/SmartScreen, Firewall, Steam-Startoptionen, Registry schreiben. Die `.bat` ruft
+  `powershell -ExecutionPolicy Bypass -File` nur für diesen Prozess auf und endet mit `pause`.
+- Uninstall: Relay stoppen, Verknüpfung und Relay löschen, `mods\Multiplayer` löschen, MOMI noch einmal laufen lassen
+  (Spiel ohne Mod neu bauen), MOMI-Kopie löschen. Spielstände und `backups` bleiben.
+- Warum MOMI-CLI statt GUI: die Windows-CLI hat 137 MB statt 207 MB und läuft ohne Fenster; `win-x86` wäre 32 Bit, nicht gewählt.
+- Versionsabgleich: `DEULO_MP_VERSION` (MpBoot.gml, gleich `manifest.json`, `package.sh` bricht sonst ab) geht als Feld `mv`
+  in jeden `out.json`-Stand (MpManager.gml, `mp_write_state`/`mp_write_sleep_state`); das Relay reicht den Stand unverändert
+  weiter. `mp_version_check` (am Ende der Spielerschleife in `mp_read_state`, also im bestehenden Sync-Takt, nur ein
+  String-Vergleich) zeigt einmal je Partner-Version und Sitzung den Toast `version_mismatch` (eng.toml). Fehlt `mv` (altes
+  Paket), zählt das als Abweichung. Wartet ohne Toast-Menü oder ohne verbundenen Partner und versucht es im nächsten Tick;
+  blockiert nie etwas. Lab-Hilfe: `mp_lab_fake_version` (MpLab.gml) fälscht die gesendete Version.
+- Trockenlauf: PowerShell 7.7.0 (Linux, `~/.cache/pwsh`, SHA256 gegen GitHub-Digest geprüft). Syntax aller drei Skripte ok;
+  `Find-GameDir` mit nachgebauter Steam-Bibliothek, `Test-MomiLog`, Prüfsummenvergleich laufen. Nicht prüfbar ohne Windows:
+  Registry, Verknüpfung (COM), MOMI-Lauf, Startprozess. Labortests stehen in `tests/lab/TESTS.md` (V1–V5, W1–W3), alle noch offen.

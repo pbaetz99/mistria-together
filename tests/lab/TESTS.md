@@ -356,3 +356,64 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ### Szenen bleiben frei
 - Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
 - Erwartet: keine Blockade, Szene endet normal.
+
+## Einrichtung per Doppelklick und Versionsabgleich (Zweig feat/winsetup, PLAN-NATIVE Punkt 11)
+
+Alle Tests dieses Abschnitts: **noch nicht im Labor gelaufen.** Die Setup-Skripte wurden nur auf Linux mit PowerShell 7.7.0 auf
+Syntax geprüft und in ihren Windows-freien Teilen (Spielordner aus `libraryfolders.vdf`, MOMI-Erfolgszeilen, Prüfsumme)
+trocken gelaufen.
+
+### V1 Gleiche Version: kein Hinweis
+- Schritte: `tools/lab-up.sh` (a = Host, b = Joinerin, verbunden), 30 s warten. `tools/lab.sh log 200` auf a und b ansehen,
+  `lab.sh shot a` und `lab.sh shot b`. Danach `~/.cache/mistria-lab/a/data/FieldsOfMistria/momi_mp/remote.json` (b: dasselbe) prüfen.
+- Erwartet: `remote.json` jedes Spielers enthält beim Partner `"mv":"5.1.0"`. Kein Toast im Bild, im Log keine Zeile
+  „partner runs mod version“.
+
+### V2 Verschiedene Version: ein Hinweis je Seite, Spiel läuft weiter
+- Schritte: `tools/mmapi.py b mp_lab_fake_version 5.0.9` (b sendet jetzt 5.0.9, vergleicht aber mit der echten Konstante). 5 s warten.
+  `lab.sh shot a`, `lab.sh log 50` auf a. Dann 30 s warten, noch einmal `lab.sh shot a`, Logzeilen zählen. Dann
+  `tools/mmapi.py a mp_lab_fake_version 5.1.1`, 5 s warten, `lab.sh shot b` und Log b. Zum Schluss `tools/mmapi.py a mp_lab_where`
+  und `tools/mmapi.py b mp_lab_where` (Spiel reagiert, Uhr läuft).
+- Erwartet: Auf a erscheint genau einmal der Toast „Your co-op mod doesn't match <Name von b>'s. Install the same package on both
+  PCs.“ (in der Toast-Box im Spielstil, nicht abgeschnitten). Log a: genau eine Zeile „partner runs mod version '5.0.9', ours is 5.1.0“,
+  auch nach 30 s keine zweite. Auf b erscheint der Toast erst nach dem Fälschen auf a (a sendet 5.1.1), Log b: eine Zeile mit '5.1.1'.
+  Vorher (nur b gefälscht) kein Toast auf b, weil a die echte 5.1.0 sendet. Beide Spieler laufen und handeln weiter (kein Block).
+
+### V3 Zurück auf die echte Version: kein neuer Hinweis, später anderer Wert wieder ein Hinweis
+- Schritte: `tools/mmapi.py b mp_lab_fake_version ""` , 10 s warten, Log a prüfen. Dann `mp_lab_fake_version 5.0.8` auf b, 5 s warten.
+- Erwartet: Beim Zurücksetzen kein Toast. Bei 5.0.8 (anderer Wert) ein zweiter Toast auf a.
+
+### V4 Ältere Version ohne „mv“ (Partner sendet nichts)
+- Schritte: Nur mit einem alten Paket auf einer Seite prüfbar (es sendet kein „mv“). Dann auf der neuen Seite Log und Bild ansehen.
+- Erwartet: ungeprüft. Nach dem Code zählt ein fehlendes „mv“ als Abweichung (leerer Text ≠ „5.1.0“) und gibt den Toast und die
+  Logzeile „partner runs mod version ''“.
+
+### V5 Hinweis wartet auf das Toast-Fenster
+- Schritte: V2 wiederholen, aber `mp_lab_fake_version` setzen, während auf a ein Vollbildmenü offen ist (Esc, Journal).
+- Erwartet: Der Toast erscheint nach dem Schließen des Menüs (nicht verloren, nicht doppelt). Ob das Toast-Menü beim offenen
+  Journal fehlt, ist ungeprüft; sonst erscheint er sofort, und der Test zeigt nur „kein Absturz“.
+
+### W1 Setup.ps1 Trockenlauf auf Linux (Syntax und Teilfunktionen)
+- Schritte: `~/.cache/pwsh/7.7.0/pwsh -NoProfile -Command '$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("tools/windows/Setup.ps1",[ref]$t,[ref]$e);$e'` für Setup, Uninstall und Common.
+- Erwartet: keine Fehler. (Am 05.12.2026 bestanden, Linux, PowerShell 7.7.0.)
+
+### W2 Setup auf ihrem Windows-PC (nur dort möglich)
+- Schritte: Paket mit `tools/package.sh upload` bauen. Auf ihrem PC entpacken, Fields of Mistria einmal gestartet und beendet,
+  `Setup.bat` doppelklicken. Danach Spiel starten, Esc > Einstellungen > Co-op.
+- Erwartet: Fenster zeigt 6 Schritte, „Fertig“, bleibt bis zur Taste offen. Backup-Ordner unter
+  `%LOCALAPPDATA%\MistriaMultiplayer\backups\saves-<Datum>` mit den Spielständen. `<Spiel>\mods\Multiplayer` vorhanden.
+  `%LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt` enthält „Guessed Location: <Spielordner>“, „compile gate: OK“ und
+  „1 mod(s) installed“. `MomiMpRelay.exe` läuft ohne Fenster (Task-Manager), Verknüpfung „Mistria Co-op Helper“ im Autostart-Ordner
+  (`shell:startup`). Im Spiel gibt es den Reiter „Co-op“, Status nicht „Co-op helper isn't running“.
+  Ungeprüft (alles nur aus dem Code gelesen): ob die Windows-CLI von MOMI das Spiel selbst findet und ohne Tastenabfrage endet
+  (`Console.ReadKey` bei umgeleiteter Eingabe wirft wie unter Linux), ob der Prozess `FieldsOfMistria` heißt (Spiel-läuft-Prüfung),
+  ob die Zeile „Guessed Location“ unter Windows genauso ausgegeben wird, ob SmartScreen die Datei `MomiMpRelay.exe` trotz
+  `Unblock-File` beim Start prüft, ob ohne Firewall-Regel ihr Router mitspielt.
+- Zweiter Lauf: `Setup.bat` noch einmal doppelklicken. Erwartet: MOMI wird nicht erneut geladen (Prüfsumme passt), Ergebnis gleich,
+  kein zweites Relay, kein zweiter Autostart-Eintrag.
+- Fehlerfall: Spiel laufen lassen, `Setup.bat` doppelklicken. Erwartet: rote Meldung „Fields of Mistria läuft noch“, nichts verändert.
+
+### W3 Uninstall.bat auf ihrem Windows-PC
+- Schritte: nach W2 `Uninstall.bat` doppelklicken, danach Spiel starten.
+- Erwartet: Relay-Prozess weg, Autostart-Verknüpfung weg, `<Spiel>\mods\Multiplayer` weg, Reiter „Co-op“ nicht mehr im Spiel,
+  Spielstände und Ordner `backups` unberührt. Ungeprüft: ob MOMI ohne Mods das Spiel wirklich zurücksetzt (sonst: Steam „Spieldateien überprüfen“).

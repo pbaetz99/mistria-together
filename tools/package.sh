@@ -4,6 +4,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
+# The version the mod sends to the partner must be the one in manifest.json, or every pair would see a mismatch.
+MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
+grep -q "#macro DEULO_MP_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
+  || { echo "DEULO_MP_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
@@ -15,13 +19,15 @@ for rid in win-x64 linux-x64; do
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
-# Ordner für sie (Windows): Mod, Relay, Kurzanleitung, Versionsstand. MOMI lädt sie selbst (über 100 MB).
+# Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
 WIN="$DIST/Mistria-Multiplayer-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
 cp "$DIST/relay-windows/MomiMpRelay.exe" "$WIN/"
 cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
-printf 'Mod %s, Stand %s vom %s\n' "$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")" \
+# One-click setup (Setup.bat) and its undo; MOMI itself is downloaded by the script (over 100 MB).
+cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
+printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
   "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
 if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows (dort teilen)
   "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$WIN" /my-files

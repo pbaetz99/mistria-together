@@ -1,4 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
+#macro DEULO_MP_VERSION "5.1.0"  // same as manifest.json "version" (tools/package.sh checks); sent as "mv" with every state
 
 function __deulo_multiplayer_runtime() {
     if (global[$ "__deulo_multiplayer"] == undefined) {
@@ -89,6 +90,6 @@ function deulo_multiplayer_register_callbacks() {
     mp_lab_register();
 }
 
-mmapi_mod_declare("deulo_multiplayer", "5.1.0");
+mmapi_mod_declare("deulo_multiplayer", DEULO_MP_VERSION);
 deulo_multiplayer_register();
 deulo_multiplayer_register_callbacks();
