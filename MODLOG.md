@@ -154,3 +154,4 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
   nur aus Ziffern bestehen. Nie überschrieben, also kein Spielstand geht verloren.
 - Wo: `MpWorld.gml` (Ablauf), `MpDay.gml` (`mp_world_is_busy`), `MpBoot.gml` (Tick), `MpMenu.gml` (Sicherung), Tests J1 bis S2 in `tests/lab/TESTS.md`.
 - Ungeprüft: `file_exists` auf der Tresor-Datei, Text-Schlüssel mit `wrap_for_local` im Ladebild, Zeitpunkt des Raumwechsels, Szene mitten im Schwarzbild.
+- Nach Gegenprüfung: Unter dem Schwarzbild wird erneut geprüft, ob das Spiel frei ist (Menü, Tür, Szene); sonst bleibt es schwarz, bis frei oder 900 Frames um sind (dann wird der Auslöser neu angelegt). Der Ladetext wird neu erzeugt, wenn `LoadSequence.finish` seinen Knoten schon freigegeben hat (LoadSequence.gml:48). Marker nur, wenn die `.sav` nach `save_game` da ist.
