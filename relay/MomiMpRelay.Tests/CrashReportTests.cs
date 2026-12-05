@@ -208,4 +208,35 @@ public sealed class CrashReportTests : IDisposable
         Assert.DoesNotContain(names, n => Regex.IsMatch(n!, @"-20261206-12(0[0-4])00\.json"));
         Assert.Contains(names, n => n!.EndsWith("-20261206-122400.json"));
     }
+
+    [Fact]
+    public async Task AFailingSendKeepsTheReportAndDoesNotThrow()
+    {
+        var reporter = NewReporter();
+        await reporter.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await reporter.PollAsync(default);
+
+        Assert.False(reporter.TrySendPending(_ => throw new ObjectDisposedException("session")));
+        Assert.True(reporter.TrySendPending(_ => true));
+    }
+
+    [Fact]
+    public async Task ATrailingSeparatorOnTheMpDirStillFindsTheGamesErrorLog()
+    {
+        var reporter = new CrashReporter(_mpDir + Path.DirectorySeparatorChar, () => _now);
+        await reporter.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+
+        Assert.True(await reporter.PollAsync(default));
+    }
+
+    [Fact]
+    public void ParallelSavesNeverShareAName()
+    {
+        var at = new DateTime(2026, 12, 6, 12, 0, 0);
+        Parallel.For(0, 10, _ => CrashReportStore.Save(_mpDir, CrashReportStore.Partner, [1], [2], at));
+
+        Assert.Equal(10, Directory.GetFiles(Path.Combine(_mpDir, "crash_reports"), "*.json").Length);
+    }
 }

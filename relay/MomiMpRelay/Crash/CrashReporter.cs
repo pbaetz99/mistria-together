@@ -26,7 +26,8 @@ public sealed class CrashReporter
     {
         _mpDir = mpDir;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
-        var dataDir = Directory.GetParent(Path.GetFullPath(mpDir))?.FullName ?? mpDir;
+        // A trailing separator on --dir would make GetParent return the mp dir itself.
+        var dataDir = Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))?.FullName ?? mpDir;
         _errorPath = Path.Combine(dataDir, ErrorFile);
         _logPath = Path.Combine(dataDir, LogFile);
         _statePath = Path.Combine(mpDir, StateFile);
@@ -72,14 +73,24 @@ public sealed class CrashReporter
         return true;
     }
 
-    /// <summary>Hands the held report to <paramref name="send"/> (false = not connected, kept for later).</summary>
+    /// <summary>Hands the held report to <paramref name="send"/> (false = not connected, kept for later). A failing send never reaches the caller's loop.</summary>
     public bool TrySendPending(Func<byte[], bool> send)
     {
         lock (_gate)
         {
             var now = _utcNow();
-            if (_pending is null || (_lastSent is { } last && now - last < RelayLimits.CrashSendMinInterval) || !send(_pending))
+            if (_pending is null || (_lastSent is { } last && now - last < RelayLimits.CrashSendMinInterval))
                 return false;
+            try
+            {
+                if (!send(_pending))
+                    return false;
+            }
+            catch (Exception ex)
+            {
+                RelayLogger.Error($"[CRASH] Sending the crash report failed, will retry: {ex.Message}");
+                return false;
+            }
             _pending = null;
             _lastSent = now;
         }

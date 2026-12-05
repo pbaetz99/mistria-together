@@ -145,7 +145,7 @@ public sealed class RelayHost
                     RelayLogger.Error($"[HOST] Local state update failed: {ex.Message}");
                 }
                 foreach (var (session, _) in sessions)
-                    if (_crash?.TrySendPending(packet => RelayTransport.SendEncoded(session.Peer, packet)) == true)
+                    if (_crash?.TrySendPending(packet => RelayTransport.SendEncodedLocked(session, packet)) == true)
                         break;
                 await Task.Delay(PollMs, ct);
             }
