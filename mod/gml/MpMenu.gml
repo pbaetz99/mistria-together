@@ -368,11 +368,15 @@ function deulo_mp_hard_save(_reason, _role) {
         }
         ARI.save_position = new LocationPosition(
             CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
-        save_game(_path);
-        _ok = true;
-        if (!directory_exists(_dir)) { directory_create(_dir); }
-        save_json_file(_marker, { reason: string(_reason) });
-        mmapi_log_info(DEULO_MP_MOD, "hard save written (" + string(_reason) + ")");
+        save_game(_path); // does not report a failure (SaveGame.gml:279-291): the game shows its own popup
+        _ok = file_exists(_path); // no marker for a save that did not land, or the backup would never be retried
+        if (_ok) {
+            if (!directory_exists(_dir)) { directory_create(_dir); }
+            save_json_file(_marker, { reason: string(_reason) });
+            mmapi_log_info(DEULO_MP_MOD, "hard save written (" + string(_reason) + ")");
+        } else {
+            mmapi_log_warn(DEULO_MP_MOD, "hard save missing after save_game (" + string(_reason) + ")");
+        }
     } catch (_e) {
         mmapi_log_warn(DEULO_MP_MOD,
             "hard save failed (" + string(_reason) + "): " + string(_e));
