@@ -75,7 +75,7 @@ Gut zu wissen
 -------------
 - Die gemeinsame Welt liegt bei ihm. Du hast deine eigene Figur, dein Inventar und deine Werkzeuge.
 - Geld ist eine gemeinsame Kasse. Was einer verdient oder ausgibt, sieht der andere sofort.
-- Schlafen: Ihr geht beide ins Bett. Wer zuerst schläft, sieht beim Tagesende "Waiting..." und wartet
+- Schlafen: Ihr geht beide ins Bett. Wer zuerst schläft, sieht beim Tagesende "Waiting for <Name>..." und wartet
   auf den anderen. Wer um 2:00 Uhr noch wach ist, wird ohnmächtig (wie im normalen Spiel).
   Danach startet der neue Tag bei euch beiden.
 - Gegenstände am Boden bleiben über Nacht liegen.

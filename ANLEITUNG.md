@@ -104,8 +104,8 @@ Fremde im gleichen Netz ab, ersetzt aber kein VPN.
 
 ## 7. Schlafen und Tagesende
 
-Ihr geht beide schlafen. Wer zuerst im Bett liegt, sieht beim Tagesende „Waiting...“ statt „Next Day“ und wartet,
-bis der andere auch schläft. Wer um 2:00 Uhr noch wach ist, wird ohnmächtig und hat die üblichen Nachteile. Danach
+Ihr geht beide schlafen. Wer zuerst im Bett liegt, sieht beim Tagesende „Waiting for <Name>...“ statt „Next Day“ und wartet,
+bis der andere auch schläft. Wenn der andere sich hinlegt, kommt der Hinweis „<Name> went to bed.“. Wer um 2:00 Uhr noch wach ist, wird ohnmächtig und hat die üblichen Nachteile. Danach
 startet der neue Tag bei beiden, und ihre Welt wird durch deine ersetzt.
 
 - Ist einer nicht verbunden, wartet niemand.
@@ -113,6 +113,10 @@ startet der neue Tag bei beiden, und ihre Welt wird durch deine ersetzt.
 - Gegenstände am Boden bleiben über Nacht liegen, bei beiden.
 - Ihr Spielstand wird nach jedem Tageswechsel automatisch gespeichert. Er enthält ihre Figur und eine Kopie der
   gemeinsamen Welt.
+- Über dem anderen steht sein Name, solange ihr am selben Ort seid. Hinweise am Rand zeigen, wenn er kommt, geht
+  oder die Verbindung verliert („Back with <Name>.“, wenn sie zurück ist).
+- Der Host wird beim Zurückgehen zum Titelbild gefragt („Close the farm?“). Der Gast sieht „<Name> closed the farm.“
+  und wählt „Back to title“ oder „Keep playing alone“. Das Spiel per „Quit to desktop“ zu beenden fragt nicht.
 - Wer zum Titelbild zurückgeht, spielt danach erst einmal „Solo“. Beim Laden stellt der Spielstand die Rolle wieder her.
 
 **Achtung:** Spielt sie später allein, landet alles nur in ihrem Spielstand. Deine Welt bleibt unverändert. Ihr
