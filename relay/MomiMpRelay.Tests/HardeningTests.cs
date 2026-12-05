@@ -56,6 +56,29 @@ public sealed class HardeningTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Theory]
+    [InlineData(true, "momi-mp/right", null)]
+    [InlineData(true, "momi-mp/wrong", RejectReason.WrongCode)]
+    [InlineData(true, null, RejectReason.WrongCode)]
+    [InlineData(false, "momi-mp/right", RejectReason.SessionFull)]
+    [InlineData(false, "momi-mp/wrong", RejectReason.SessionFull)]
+    public void ConnectionRequestIsScreenedForRoomThenCode(bool hasRoom, string? key, RejectReason? expected) =>
+        Assert.Equal(expected, RelayListener.Screen(hasRoom, key, "momi-mp/right"));
+
+    [Theory]
+    [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, (byte)RejectReason.WrongCode, "wrong_code")]
+    [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, null, "wrong_code")]
+    [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, (byte)RejectReason.SessionFull, "session_full")]
+    [InlineData(LiteNetLib.DisconnectReason.RemoteConnectionClose, (byte)RejectReason.SessionFull, "session_full")]
+    [InlineData(LiteNetLib.DisconnectReason.ConnectionFailed, null, "unreachable")]
+    [InlineData(LiteNetLib.DisconnectReason.Timeout, null, "unreachable")]
+    [InlineData(LiteNetLib.DisconnectReason.HostUnreachable, null, "unreachable")]
+    [InlineData(LiteNetLib.DisconnectReason.UnknownHost, null, "unreachable")]
+    [InlineData(LiteNetLib.DisconnectReason.RemoteConnectionClose, null, null)]
+    [InlineData(LiteNetLib.DisconnectReason.DisconnectPeerCalled, null, null)]
+    public void DisconnectMapsToAFixedStatusKey(LiteNetLib.DisconnectReason reason, byte? code, string? expected) =>
+        Assert.Equal(expected, RelayListener.StatusKeyFor(reason, code));
+
     [Fact]
     public void FirstStateBindsPlayerIdAndLaterIdHeldByAnotherOwnerIsRejected()
     {

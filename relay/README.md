@@ -42,6 +42,8 @@ dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7
 
 Use `--dir <path>` to override the relay directory or `--instance <id>` to target an instance-specific directory.
 
+A host turns a joiner away with one reason byte (wrong code or session full). The joiner then reports `"state": "error"` with a fixed `detail` key in `mp_status.json` (`wrong_code`, `session_full` or `unreachable`) and keeps retrying, at most every 10 s; the mod shows the key as a sentence.
+
 Help is available through `help`, `-h`, `--help`, or `/?`.
 
 ## Test Projects

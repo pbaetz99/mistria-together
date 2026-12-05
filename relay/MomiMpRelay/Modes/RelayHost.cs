@@ -62,7 +62,7 @@ public sealed class RelayHost
                 if (sessions.Count >= RelayLimits.MaxRemotePeers)
                 {
                     RelayLogger.Error($"[HOST] Rejected {address}: session is full.");
-                    peer.Disconnect();
+                    peer.Disconnect([(byte)RejectReason.SessionFull]);
                     return;
                 }
                 var session = new ClientSession(peer);

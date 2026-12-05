@@ -61,6 +61,7 @@ public sealed class RelayIntegrationTests
         await WriteStateAsync(secondDirectory, "client-two");
         using var clientTwo = RelayProcess.Start("join", port, secondDirectory, "127.0.0.1");
         Assert.True(await WaitUntilAsync(() => host.Output.Contains("session is full", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
+        Assert.True(await WaitUntilAsync(() => StatusIsAsync(Path.Combine(secondDirectory, "mp_status.json"), "error", "session_full"), TimeSpan.FromSeconds(15)), clientTwo.Output);
         await Task.Delay(1000);
         Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1));
         Assert.False(await ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-two"));
@@ -79,9 +80,19 @@ public sealed class RelayIntegrationTests
             Assert.True(await WaitUntilAsync(() => host.Output.Split("wrong join code").Length > 2, TimeSpan.FromSeconds(15)), host.Output);
             Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 0));
             Assert.Contains("no join code set", none.Output);
+            // The reason byte reaches the joiner, who reports it for the game to show.
+            Assert.True(await WaitUntilAsync(() => StatusIsAsync(Path.Combine(workspace.ClientDirectory, "mp_status.json"), "error", "wrong_code"), TimeSpan.FromSeconds(15)), wrong.Output);
         }
         using var right = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "right");
         Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + right.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task ClientReportsUnreachableHost()
+    {
+        using var workspace = new TestWorkspace();
+        using var client = RelayProcess.Start("join", GetFreePort(), workspace.ClientDirectory, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => StatusIsAsync(Path.Combine(workspace.ClientDirectory, "mp_status.json"), "error", "unreachable"), TimeSpan.FromSeconds(30)), client.Output);
     }
 
     [Fact(Timeout = 60000)]
@@ -334,6 +345,19 @@ public sealed class RelayIntegrationTests
         try
         {
             return System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(path)).RootElement.GetProperty("peers").GetInt32() == peers;
+        }
+        catch { return false; }
+    }
+    static async Task<bool> StatusIsAsync(string path, string state, string? detail)
+    {
+        if (!File.Exists(path))
+            return false;
+        try
+        {
+            var root = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(path)).RootElement;
+            var actual = root.GetProperty("detail");
+            return root.GetProperty("state").GetString() == state
+                && (actual.ValueKind == System.Text.Json.JsonValueKind.Null ? null : actual.GetString()) == detail;
         }
         catch { return false; }
     }
