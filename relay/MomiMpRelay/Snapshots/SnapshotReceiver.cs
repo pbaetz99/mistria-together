@@ -30,7 +30,7 @@ public sealed class SnapshotReceiver : IDisposable
                         || (begin.Bytes == 0 && begin.Chunks != 0)
                         || (begin.Bytes > 0 && begin.Chunks == 0))
                     {
-                        RelayLogger.Error($"[CLIENT] Invalid snapshot metadata for {name}; ignoring.");
+                        RelayLogger.Error($"[CLIENT] Invalid snapshot metadata for {RelayLogger.Untrusted(name)}; ignoring.");
                         break;
                     }
                     CloseOne(name);
@@ -63,7 +63,7 @@ public sealed class SnapshotReceiver : IDisposable
                         !_receivedBytes.TryGetValue(name, out var receivedBytes) ||
                         receivedBytes != expectedBytes)
                     {
-                        RelayLogger.Error($"[CLIENT] Incomplete snapshot {name}; ignoring.");
+                        RelayLogger.Error($"[CLIENT] Incomplete snapshot {RelayLogger.Untrusted(name)}; ignoring.");
                         CloseOne(name, deletePart: true);
                         break;
                     }

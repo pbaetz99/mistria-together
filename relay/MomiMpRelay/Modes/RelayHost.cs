@@ -222,14 +222,14 @@ public sealed class RelayHost
                 case BindResult.Ok:
                     break;
                 case BindResult.Duplicate:
-                    RelayLogger.Error($"[HOST] Rejected {session.Peer.Address}: player_id '{state.PlayerId}' is already in use.");
+                    RelayLogger.Error($"[HOST] Rejected {session.Peer.Address}: player_id '{RelayLogger.Untrusted(state.PlayerId)}' is already in use.");
                     session.Peer.Disconnect();
                     return;
                 default:
                     if (!session.MismatchLogged)
                     {
                         session.MismatchLogged = true;
-                        RelayLogger.Error($"[HOST] Dropping packets from {session.Peer.Address}: invalid player_id or not the one bound to this connection ('{session.PlayerId}').");
+                        RelayLogger.Error($"[HOST] Dropping packets from {session.Peer.Address}: invalid player_id or not the one bound to this connection ('{RelayLogger.Untrusted(session.PlayerId)}').");
                     }
                     return;
             }

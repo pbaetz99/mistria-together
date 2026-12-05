@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
+using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
 using MomiMpRelay.Modes;
 using MomiMpRelay.Networking;
@@ -135,6 +136,18 @@ public sealed class HardeningTests
         Assert.False(gate.TryBegin(t0.AddSeconds(1)));
         Assert.False(gate.TryBegin(t0.AddSeconds(4.9)));
         Assert.True(gate.TryBegin(t0.AddSeconds(5)));
+    }
+
+    [Fact]
+    public void UntrustedLogTextHasNoControlCharsAndIsCapped()
+    {
+        var text = RelayLogger.Untrusted("evil\n[12:00:00] fake\u001b[31m" + new string('x', 200));
+
+        Assert.DoesNotContain(text, char.IsControl);
+        Assert.StartsWith("evil?[12:00:00] fake?[31m", text);
+        Assert.True(text.Length <= RelayLimits.MaxPlayerIdChars + 1, text);
+        Assert.Equal("", RelayLogger.Untrusted(null));
+        Assert.Equal("Name|Farm", RelayLogger.Untrusted("Name|Farm"));
     }
 
     [Fact]
