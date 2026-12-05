@@ -221,7 +221,7 @@ function mp_bed_wait_start(_node) {
 
 function mp_bed_wait_end() {
     global.mp_bed_wait = undefined;
-    if !instance_exists(obj_ari) { return; }
+    if !instance_exists(obj_ari) || obj_ari.fsm.current_state_id() != PlayerState.Dummy { return; }  // a scene may own the player now
     obj_ari.set_animation(AnimationName.Idle);
     obj_ari.fsm.change_state(PlayerState.Default);
 }

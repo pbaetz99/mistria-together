@@ -424,3 +424,10 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Zusatz Host: Host steht im Stall, wirft dort einen Gegenstand, b löst eine Kopie aus, b geht in denselben Stall.
 - Erwartet: b steht danach im selben Stall (nicht in einem leeren Stall derselben Art), Tiere und Bodengegenstände wie vor der Kopie; `mp_lab_ground_all` des Hosts zeigt den
   Gegenstand in der Liste dieses Stalls, nicht im Stall-Muster; Autosave von b legt die Position im Stall ab. Vorher: leerer Stall, Gegenstände im falschen Gitter.
+
+### H3 Rolle wechseln, während sie im Bett wartet
+- Schritte: a Host, b Joinerin verbunden. Host steht wach am Bett-Rand und schläft nicht. b geht zu ihrem Bett (`e`) und wählt „Sleep“ (Wartebild, sie liegt, `mp_lab_where` / Gesicht SleepLoop).
+  Währenddessen auf b `mmapi.py b mp_lab_role off` (entspricht Pause-Menü → Co-op → Solo).
+- Erwartet: sie steht sofort auf (Zustand Default, läuft mit den Pfeiltasten), kein Liegen ohne Ausgang; `global.mp_bed_wait` leer (`zw` in `out.json` false).
+  Danach `mp_lab_role join` und wieder ins Bett: Wartebild erscheint wie vorher. Vorher: sie blieb liegen, bis die Rolle wieder an war.
+  Gegenprobe: eine Szene hat sie übernommen (Zustand nicht Dummy): Rollenwechsel greift nicht in den Zustand ein.
