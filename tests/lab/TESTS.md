@@ -240,3 +240,16 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ### T6 Double gold when both pass out at 2:00
 - Schritte: Connected on the farm. 1) tools/mmapi.py a mp_lab_bin_add turnip 10 (returns bins and gold G; 10 x 40 = 400 bin value); sleep 3; tools/mmapi.py b mp_lab_where should show gold G. 2) tools/lab.sh cmd a "clock jump 1 55" (b follows the host clock). 3) sleep 15; both pass out. Step both end-of-day screens with tools/lab.sh key a e and tools/lab.sh key b e until both are back in-world (tools/lab.sh shot a and shot b), as in the 2:00 test of 05.12. 4) sleep 30 (snapshot plus the host's 15 s balance broadcast); tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_where.
 - Erwartet: Correct result: both gold == G + 400. Current code: G + 800 or more on both (the joiner's own bin sale sent as a delta; any extra beyond 800 comes from stale bins, see T1), which confirms the HIGH finding. After the fix: G + 400 on both.
+
+## Romanze (Zweig feat/romance, Version 5.1.0)
+
+### Geschenk an die Partnerin
+- Schritte: Zweig deployen, `tools/lab-up.sh`, beide `mmapi.py <a|b> mp_lab_farm`. `lab.sh cmd a "add_item coffee 1"`,
+  `mmapi.py b mp_lab_count coffee` merken (N), `mmapi.py a mp_lab_partner_give <slot mit Kaffee>`.
+- Erwartet: Rückgabe "coffee" (falscher Slot: "empty slot" oder "cannot give <item>"); bei a Kaffee 0 und ein Herz über
+  ihrer Figur; nach 3 s bei b Kaffee N+1 und zwei Hinweise („{name} gave you a gift!“ und die Aufheben-Meldung).
+
+### Kuss
+- Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
+- Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
+  kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
