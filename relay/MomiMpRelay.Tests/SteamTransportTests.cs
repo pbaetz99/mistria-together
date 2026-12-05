@@ -532,6 +532,27 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
+    public void HostPublicValueHasNoAlgebraicTellForTheRightCode()
+    {
+        // B = k*v + g^b. If g^b were always a square (g of order q), B - k*v would be a square for the right code only, and
+        // a few Hellos would let a friend sort a code list offline. With g a non-residue it is a square half the time either way.
+        var (n, g) = (SteamHandshake.Group.N, SteamHandshake.Group.G);
+        var k = Org.BouncyCastle.Crypto.Agreement.Srp.Srp6Utilities.CalculateK(new Org.BouncyCastle.Crypto.Digests.Sha256Digest(), n, g);
+        var generator = new Org.BouncyCastle.Crypto.Agreement.Srp.Srp6VerifierGenerator();
+        generator.Init(n, g, new Org.BouncyCastle.Crypto.Digests.Sha256Digest());
+        var nonSquares = 0;
+        for (var i = 0; i < 32; i++)
+        {
+            var host = new SteamHandshake.Host(Key, 2, 1, SteamHandshake.NewNonce());
+            var v = generator.GenerateVerifier(host.Salt, SteamHandshake.Identity(2, 1), System.Text.Encoding.UTF8.GetBytes(Key));
+            var b = new Org.BouncyCastle.Math.BigInteger(1, host.Public);
+            var isSquare = b.Subtract(k.Multiply(v)).Mod(n).ModPow(n.Subtract(Org.BouncyCastle.Math.BigInteger.One).ShiftRight(1), n).Equals(Org.BouncyCastle.Math.BigInteger.One);
+            nonSquares += isSquare ? 0 : 1;
+        }
+        Assert.InRange(nonSquares, 1, 31); // 2^-31 to miss either side by chance
+    }
+
+    [Fact]
     public async Task RecordedHandshakeConfirmsNoGuessOffline()
     {
         var pair = new Pair();

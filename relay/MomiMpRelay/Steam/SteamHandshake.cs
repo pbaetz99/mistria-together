@@ -23,7 +23,7 @@ namespace MomiMpRelay.Steam;
 static class SteamHandshake
 {
     public const int NonceBytes = 16, SaltBytes = 16, MacBytes = 32, ElementBytes = 256;
-    static readonly Srp6GroupParameters Group = Srp6StandardGroups.rfc5054_2048;
+    internal static readonly Srp6GroupParameters Group = Srp6StandardGroups.rfc5054_2048;
 
     public static byte[] NewNonce() => RandomNumberGenerator.GetBytes(NonceBytes);
 
@@ -42,7 +42,7 @@ static class SteamHandshake
     static SecureRandom Random() => new(new CryptoApiRandomGenerator());
 
     // The SteamIDs are part of the SRP identity too, so a verifier made for one pair is useless for any other.
-    static byte[] Identity(ulong joinerId, ulong hostId) => Encoding.ASCII.GetBytes($"momi-mp steam {joinerId}>{hostId}");
+    internal static byte[] Identity(ulong joinerId, ulong hostId) => Encoding.ASCII.GetBytes($"momi-mp steam {joinerId}>{hostId}");
 
     static byte[] Fixed(BigInteger value) => BigIntegers.AsUnsignedByteArray(ElementBytes, value);
 
