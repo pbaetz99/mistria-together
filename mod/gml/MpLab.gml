@@ -255,6 +255,19 @@ function mp_lab_ghost() {
     return _out;
 }
 
+// Presence state: debounced connection, toasts owed, name tag (shown or not, its text), pending leave.
+function mp_lab_presence() {
+    var _rt = __deulo_multiplayer_runtime();
+    var _s = _rt[$ "pres"];
+    var _t = _rt[$ "tag"];
+    return {
+        role: deulo_mp_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
+        bye: _s == undefined ? undefined : _s.bye, closed: _s == undefined ? undefined : _s.closed,
+        queued: _s == undefined ? 0 : array_length(_s.queue), name: _s == undefined ? undefined : _s.name,
+        tag: _t == undefined ? undefined : { on: _t.on, name: _t.name }, quit_at: _rt[$ "quit_at"], fc: _rt.fc,
+    };
+}
+
 // A trigger for scene _sc on the player's spot, like Mist.spawn_trigger (Mist.gml:307-318): asks for the scene
 // through the gate as soon as it overlaps the player.
 function mp_lab_trigger(_sc) {
@@ -670,6 +683,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
+        mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
         mmapi_debug_register_fn("mp_lab_trigger", mp_lab_trigger, { description: "arm a scene trigger on the player" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
         mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });

@@ -37,13 +37,29 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Invite code value when empty
 join_code_empty        = "not set"
 
-# "Next Day" button while the partner is still awake
-eod_waiting            = "Waiting..."
+# "Next Day" button while the partner is still awake ({} = their name)
+eod_waiting            = "Waiting for {}..."
 
 # Bed while the partner is still up (you can get up again)
 bed_wait               = "The night starts when you're both in bed."
 bed_waiting            = "Waiting for your partner... Press E or move to get up."
-partner_in_bed         = "Your partner is in bed."
+
+# Toasts when the partner comes, goes or drops out ({} = their name)
+toast_joined           = "{} joined your farm."
+toast_left             = "{} left the farm."
+toast_lost             = "Lost connection to {}. Reconnecting..."
+toast_back             = "Back with {}."
+toast_went_to_bed      = "{} went to bed."
+
+# Closing the farm: the host is asked, the guest is told ({} = the partner's name)
+quit_title             = "Close the farm?"
+quit_body              = "{} will be disconnected."
+quit_close             = "Close farm"
+quit_keep              = "Keep open"
+closed_title           = "{} closed the farm."
+closed_body            = "You can keep playing on your own."
+closed_back            = "Back to title"
+closed_alone           = "Keep playing alone"
 
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
@@ -73,6 +89,8 @@ status_session_full    = "This farm already has a guest. Only two can play toget
 status_error           = "Something went wrong. Choose your farm again."
 # Name when the other player's name has not arrived yet (used mid-sentence, so lower case)
 partner_unknown        = "your partner"
+# Same, at the start of a sentence
+partner_unknown_cap    = "Your partner"
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.

@@ -52,12 +52,13 @@ function deulo_multiplayer_frame() {
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
-    if (deulo_mp_role() == "off") { return; }
+    if (deulo_mp_role() == "off") { mp_presence_off(); return; }
 
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
     mp_bed_side_tick();
     mp_bed_wait_tick();
+    mp_nametag_tick();
     _rt.fc += 1;
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
@@ -72,7 +73,7 @@ function deulo_multiplayer_frame() {
         _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
         _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
     }
-    if (_rt.fc % DEULO_MP_UNFOCUS_FRAMES == 0) { deulo_mp_unfocus_tick(); }
+    if (_rt.fc % DEULO_MP_UNFOCUS_FRAMES == 0) { deulo_mp_unfocus_tick(); mp_presence_poll(); }
 }
 
 function deulo_multiplayer_register_callbacks() {

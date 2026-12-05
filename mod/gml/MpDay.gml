@@ -3,7 +3,7 @@
 // joiner takes over the host's world. Only if the partner is not connected does nobody wait.
 global.mp_partner        = undefined;   // latest state of the other player (remote.json)
 global.mp_sleep_locked   = false;       // we locked "Next Day" and have to unlock it
-global.mp_sleep_label    = undefined;   // original button text while we show "Waiting..."
+global.mp_sleep_label    = undefined;   // original button text while we show "Waiting for ..."
 global.mp_host_cal       = undefined;   // latest host calendar/clock seen by the joiner
 global.mp_host_clk       = undefined;
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
@@ -69,7 +69,7 @@ function mp_sleep_gate_tick() {
     _btn.lock();
     global.mp_sleep_locked = true;
     global.mp_sleep_label  = _btn.text_label.text;
-    _btn.text_label.set_text(deulo_mp_str("eod_waiting"));
+    _btn.text_label.set_text(deulo_mp_tr("eod_waiting", [deulo_mp_partner_name()]));
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
@@ -183,7 +183,7 @@ function mp_bed_side_tick() {
 #macro MP_BED_GRACE_FRAMES 30
 global.mp_bed_wait     = undefined;   // { node, f } while lying in bed and waiting
 global.mp_sleep_go     = false;       // lets one bed interaction through to the game's own sleep popup
-global.mp_partner_zw   = false;       // partner was in bed last frame (for the hint)
+global.mp_partner_zw   = false;       // partner was in bed or asleep last frame (for the toast)
 
 function mp_partner_lets_bed_go() {
     if !mp_partner_connected() { return true; }
@@ -228,12 +228,11 @@ function mp_bed_wait_end() {
 
 // Every frame: get up, or go to sleep for real once the partner is in bed too.
 function mp_bed_wait_tick() {
-    var _pzw = global.mp_partner != undefined && global.mp_partner[$ "zw"] == true;
+    var _pzw = global.mp_partner != undefined && (global.mp_partner[$ "zw"] == true || global.mp_partner[$ "zz"] == true);
     var _was = global.mp_partner_zw;
     global.mp_partner_zw = _pzw;
-    if _pzw && !_was && global.mp_bed_wait == undefined && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-        create_notification("misc_local/mp_partner_in_bed", 180);
-    }
+    // Not while we lie there too (the night starts anyway) or sit on our own end-of-day screen.
+    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep() { mp_presence_toast("toast_went_to_bed", true); }
 
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }
