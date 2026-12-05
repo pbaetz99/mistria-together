@@ -1,6 +1,4 @@
-global.mp_grid_prev    = undefined;
-global.mp_terr_prev_gk = undefined;
-global.mp_terr_prev_w  = undefined;
+global.mp_grid_base    = undefined;   // mp_grid_snapshot() of the last scan, kept up to date as the baseline
 global.mp_grid_loc     = -1;
 global.mp_ev_seq       = 0;
 global.mp_ev_queue     = [];
@@ -18,56 +16,115 @@ global.mp_store_tc     = 0;
 
 #macro MP_EV_HISTORY 320
 
+// Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
+// Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, gk: undefined, w: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
-    var wcells = GRID.dims.x;
-    var hcells = GRID.dims.y;
-    var n_len  = wcells * hcells;
+    var wcells  = GRID.dims.x;
+    var n_len   = wcells * GRID.dims.y;
     var oid_arr = GRID.node_object_id;
     var par_arr = GRID.node_parent;
-    var gk_arr  = GRID.node_terrain_ground_kind;
-    var wt_arr  = GRID.node_terrain_is_watered;
+    var nodes   = snap.nodes;
+    var last    = undefined;
 
-    var out_gk = array_create(n_len, undefined);
-    var out_w  = array_create(n_len, undefined);
-    var nodes  = {};
+    for (var ni = 0; ni < n_len; ni++) {
+        if oid_arr[ni] == undefined { continue; }
+        var p = par_arr[ni];
+        if p == undefined || p == last { continue; } // next cell of the object just seen: its key is done
+        last = p;
 
-    for (var yy = 0; yy < hcells; yy++) {
-        for (var xx = 0; xx < wcells; xx++) {
-            var ni = yy * wcells + xx;
-            out_gk[ni] = gk_arr[ni];
-            out_w[ni]  = wt_arr[ni];
+        // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
+        if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
 
-            if oid_arr[ni] == undefined { continue; }
-            var p = par_arr[ni];
-            if p == undefined { continue; }
-
-            // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
-            if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
-
-            var key = string(p.top_left_x) + ":" + string(p.top_left_y);
-            if nodes[$ key] == undefined {
-                var hp_val = p[$ "hitpoints"];
-                nodes[$ key] = {
-                    tlx:  p.top_left_x,
-                    tly:  p.top_left_y,
-                    cx:   xx,
-                    cy:   yy,
-                    oid:  p.object_id,
-                    hp:   hp_val,
-                    node: p,
-                };
-            }
+        var key = string(p.top_left_x) + ":" + string(p.top_left_y);
+        if nodes[$ key] == undefined {
+            var e = {
+                tlx:  p.top_left_x,
+                tly:  p.top_left_y,
+                cx:   ni mod wcells,
+                cy:   ni div wcells,
+                oid:  p.object_id,
+                hp:   p[$ "hitpoints"],
+                node: p,
+            };
+            nodes[$ key] = e;
+            if e.hp != undefined { array_push(snap.hps, e); }
+            if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
+            if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
         }
     }
 
-    snap.nodes = nodes;
-    snap.gk    = out_gk;
-    snap.w     = out_w;
+    snap.osig = json_stringify(oid_arr);
+    mp_grid_take_terrain(snap, false);
     return snap;
+}
+
+// No object came or went since snapshot _b: the same id in every cell and every watched node still in place.
+function mp_grid_nodes_kept(_b) {
+    if _b.osig == undefined || json_stringify(GRID.node_object_id) != _b.osig { return false; }
+    var _w   = GRID.dims.x;
+    var _par = GRID.node_parent;
+    var _ls  = [_b.hps, _b.chests, _b.crops];
+    for (var _l = 0; _l < array_length(_ls); _l++) {
+        var _a = _ls[_l];
+        for (var _i = 0; _i < array_length(_a); _i++) {
+            if _par[_a[_i].cy * _w + _a[_i].cx] != _a[_i].node { return false; }
+        }
+    }
+    return true;
+}
+
+// Terrain changed since snapshot _b (signature): send the changed cells if _emit, then copy it into _b.
+function mp_grid_take_terrain(_b, _emit) {
+    var _gk  = GRID.node_terrain_ground_kind;
+    var _wt  = GRID.node_terrain_is_watered;
+    var _sig = json_stringify([_gk, _wt]);
+    if _sig == _b.tsig { return; }
+    var _n   = array_length(_gk);
+    var _cgk = array_create(_n, undefined);
+    var _cw  = array_create(_n, undefined);
+    array_copy(_cgk, 0, _gk, 0, _n);
+    array_copy(_cw, 0, _wt, 0, _n);
+    if _emit { mp_terrain_diff(_b.gk, _b.w, _cgk, _cw); }
+    _b.gk   = _cgk;
+    _b.w    = _cw;
+    _b.tsig = _sig;
+}
+
+function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
+    var w_cells = GRID.dims.x;
+    var n_len   = array_length(cur_gk);
+    for (var ni = 0; ni < n_len; ni++) {
+        var new_gk = cur_gk[ni];
+        var old_gk = prev_gk[ni];
+        if new_gk != old_gk {
+            var cy = ni div w_cells;
+            var cx = ni - cy * w_cells;
+            mp_emit_event({ k: "tgk", cx: cx, cy: cy, gk: new_gk });
+        }
+        var new_w = cur_w[ni];
+        var old_w = prev_w[ni];
+        if new_w != old_w {
+            var cy = ni div w_cells;
+            var cx = ni - cy * w_cells;
+            mp_emit_event({ k: "tw", cx: cx, cy: cy, w: new_w });
+        }
+    }
+}
+
+// Remote events changed this grid right after our scan (mp_tick scans first): make them the baseline so
+// they are not sent back. Same result as a fresh snapshot, without the rebuild when no object came or went.
+function mp_grid_rebase() {
+    var _b = global.mp_grid_base;
+    if !instance_exists(obj_ari) || GRID == undefined || _b == undefined || _b.gk == undefined || !mp_grid_nodes_kept(_b) {
+        global.mp_grid_base = mp_grid_snapshot();
+        return;
+    }
+    for (var _i = 0; _i < array_length(_b.hps); _i++) { _b.hps[_i].hp = _b.hps[_i].node[$ "hitpoints"]; }
+    mp_grid_take_terrain(_b, false);
 }
 
 function mp_scan_grid() {
@@ -78,25 +135,36 @@ function mp_scan_grid() {
     var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
     if global.mp_grid_loc != _gl {
         global.mp_grid_loc = _gl;
-        var initial = mp_grid_snapshot();
-        global.mp_grid_prev    = initial.nodes;
-        global.mp_terr_prev_gk = initial.gk;
-        global.mp_terr_prev_w  = initial.w;
-        mp_node_state_baseline_from(initial.nodes);
+        global.mp_grid_base = mp_grid_snapshot();
+        mp_node_state_baseline_from(global.mp_grid_base.nodes);
         mp_items_reset_on_location_change();
         return;
     }
 
-    var cur = mp_grid_snapshot();
-    if global.mp_grid_prev == undefined {
-        global.mp_grid_prev    = cur.nodes;
-        global.mp_terr_prev_gk = cur.gk;
-        global.mp_terr_prev_w  = cur.w;
-        mp_node_state_baseline_from(cur.nodes);
+    var prev = global.mp_grid_base;
+    if prev == undefined || prev.gk == undefined {
+        global.mp_grid_base = mp_grid_snapshot();
+        mp_node_state_baseline_from(global.mp_grid_base.nodes);
         return;
     }
 
-    var prev_nodes = global.mp_grid_prev;
+    // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
+    if mp_grid_nodes_kept(prev) {
+        for (var i = 0; i < array_length(prev.hps); i++) {
+            var e = prev.hps[i];
+            var h = e.node[$ "hitpoints"];
+            if h != undefined && e.hp != undefined && e.hp > h {
+                mp_emit_event({ k: "hit", cx: e.cx, cy: e.cy, oid: e.oid, dmg: e.hp - h });
+            }
+            e.hp = h;
+        }
+        mp_scan_node_state(prev);
+        mp_grid_take_terrain(prev, true);
+        return;
+    }
+
+    var cur = mp_grid_snapshot();
+    var prev_nodes = prev.nodes;
     var prev_keys = struct_get_names(prev_nodes);
     for (var i = 0; i < array_length(prev_keys); i++) {
         var k = prev_keys[i];
@@ -122,14 +190,19 @@ function mp_scan_grid() {
         }
     }
 
-    for (var i = 0; i < array_length(cur_keys); i++) {
-        var cc = cur.nodes[$ cur_keys[i]];
+    mp_scan_node_state(cur);
+    if cur.tsig != prev.tsig { mp_terrain_diff(prev.gk, prev.w, cur.gk, cur.w); }
+    global.mp_grid_base = cur;
+}
+
+// Chest slots and crop states of the snapshot's nodes against their last signatures.
+function mp_scan_node_state(snap) {
+    for (var i = 0; i < array_length(snap.chests); i++) {
+        var cc = snap.chests[i];
         var np = cc.node;
-        if np == undefined { continue; }
-        if np[$ "inventory"] == undefined { continue; }
         var ckey = string(cc.tlx) + ":" + string(cc.tly);
         var slots = np.inventory.serialize();
-        var sigs  = mp_inventory_sigs(np.inventory);
+        var sigs  = mp_slot_sigs(slots);
         var prev  = global.mp_chest_prev[$ ckey];
         global.mp_chest_prev[$ ckey] = sigs;
         if prev == undefined || array_length(prev) != array_length(sigs) { continue; }
@@ -140,11 +213,9 @@ function mp_scan_grid() {
         }
     }
 
-    for (var i = 0; i < array_length(cur_keys); i++) {
-        var pc = cur.nodes[$ cur_keys[i]];
+    for (var i = 0; i < array_length(snap.crops); i++) {
+        var pc = snap.crops[i];
         var pn = pc.node;
-        if pn == undefined { continue; }
-        if object_id_to_object_category(pc.oid) != ObjectCategory.Crop { continue; }
         var pkey = string(pc.tlx) + ":" + string(pc.tly);
         var psig = mp_crop_sig(pn);
         if global.mp_crop_prev[$ pkey] != psig {
@@ -160,31 +231,6 @@ function mp_scan_grid() {
             });
         }
     }
-
-    var w_cells = GRID.dims.x;
-    var prev_gk = global.mp_terr_prev_gk;
-    var prev_w  = global.mp_terr_prev_w;
-    var n_len   = array_length(cur.gk);
-    for (var ni = 0; ni < n_len; ni++) {
-        var new_gk = cur.gk[ni];
-        var old_gk = prev_gk[ni];
-        if new_gk != old_gk {
-            var cy = ni div w_cells;
-            var cx = ni - cy * w_cells;
-            mp_emit_event({ k: "tgk", cx: cx, cy: cy, gk: new_gk });
-        }
-        var new_w = cur.w[ni];
-        var old_w = prev_w[ni];
-        if new_w != old_w {
-            var cy = ni div w_cells;
-            var cx = ni - cy * w_cells;
-            mp_emit_event({ k: "tw", cx: cx, cy: cy, w: new_w });
-        }
-    }
-
-    global.mp_grid_prev    = cur.nodes;
-    global.mp_terr_prev_gk = cur.gk;
-    global.mp_terr_prev_w  = cur.w;
 }
 
 // Grid of a registered chest: { loc } or { loc, di } for a building interior; undefined if in no grid.
@@ -320,7 +366,10 @@ function mp_inventory_sig(inv) {
 // One signature per slot so a chest edit travels as the touched slots only
 // and two players changing different slots both survive.
 function mp_inventory_sigs(inv) {
-    var arr = inv.serialize();
+    return mp_slot_sigs(inv.serialize());
+}
+
+function mp_slot_sigs(arr) {
     var out = array_create(array_length(arr), "");
     for (var i = 0; i < array_length(arr); i++) { out[i] = json_stringify(arr[i]); }
     return out;
@@ -484,12 +533,7 @@ function mp_apply_player_events(state) {
         if e_is_current && did { applied_current = true; }
     }
 
-    if applied_current {
-        var post = mp_grid_snapshot();
-        global.mp_grid_prev    = post.nodes;
-        global.mp_terr_prev_gk = post.gk;
-        global.mp_terr_prev_w  = post.w;
-    }
+    if applied_current { mp_grid_rebase(); }
 }
 
 function mp_apply_event(grid, ev, is_current) {
