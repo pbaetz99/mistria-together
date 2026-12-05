@@ -48,7 +48,11 @@ case "$cmd" in
     mkdir -p "$fom/mod_data/mmapi"; [[ -f "$fom/mod_data/mmapi/mmapi.json" ]] || echo '{"debug_enabled": true}' >"$fom/mod_data/mmapi/mmapi.json"
     rm -f "${dir:?}/gs.display" "${dir:?}/gs.wl"
     # --debug-tools=true schaltet die Spielkonsole (F2) frei, nur im Labor.
-    ( cd "$GAME" && exec env -u WAYLAND_DISPLAY XDG_DATA_HOME="$dir/data" SteamAppId=2142790 SteamGameId=2142790 \
+    # Laborspiel ohne Steam: das Spiel setzt seine AppID selbst; nur ein HOME ohne ~/.steam verhindert, dass Steam
+    # es als laufendes Spiel des Nutzers führt (gameprocess_log: "adding PID ... as a tracked process").
+    # MISTRIA_LAB_STEAM=1 meldet es wieder an (falls etwas ohne Steam fehlt).
+    steam_env=(-u SteamAppId -u SteamGameId HOME="$LAB/home"); [[ "${MISTRIA_LAB_STEAM:-0}" == 1 ]] && steam_env=(SteamAppId=2142790 SteamGameId=2142790)
+    ( cd "$GAME" && exec env -u WAYLAND_DISPLAY "${steam_env[@]}" XDG_DATA_HOME="$dir/data" \
         MISTRIA_GAME_ARGS="${MISTRIA_GAME_ARGS---debug-tools=true}" \
         gamescope --backend headless -W $W -H $H -w $W -h $H -- \
         sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria $MISTRIA_GAME_ARGS' \

@@ -107,8 +107,10 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
   echten Spiel). Nicht mehr ändern, bis der Nutzer es freigibt.
 - Labor getrennt: eigene Spielkopie unter `~/.cache/mistria-lab/home` (`tools/deploy.sh` ohne `--prod` installiert nur
   dorthin, MOMI läuft mit HOME=Laborordner und prüft „Guessed Location“), Labor-Relays auf Port 7778.
-- Laborspiele melden sich bei Steam als laufendes Spiel (SteamAppId) und blockieren den echten Start über Steam:
-  Labor nie laufen lassen, während der Nutzer spielt. Offen: ob das Spiel ohne SteamAppId startet.
+- Laborspiele meldeten sich bei Steam als laufendes Spiel und blockierten den echten Start. Das Spiel setzt seine AppID
+  selbst (Rust-steamworks), `SteamAppId` wegzulassen reicht nicht (gameprocess_log: „adding PID … as a tracked process“).
+  Lösung (05.12.2026): `lab.sh` startet das Laborspiel mit HOME=~/.cache/mistria-lab/home (dort kein ~/.steam) →
+  „Failed to initialize Steam“, das Spiel läuft trotzdem, Steam führt es nicht. `MISTRIA_LAB_STEAM=1` schaltet das ab.
 - Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MomiMpRelay`, auto).
 - Labortests: „Beide schlafen“ und „Versandkiste zahlt einmal“ bestanden (Gold 50 → 60 bei beiden); 36 offen.
 - Labor-Hinweise: Frühling 7 Nacht Haustier-Traum bei beiden (Auswahl mit gehaltenem Klick 547,347, dann `e`; sie
