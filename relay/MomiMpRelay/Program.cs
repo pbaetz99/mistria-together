@@ -16,6 +16,11 @@ static class Program
 
     static async Task<int> Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            RelayLogger.Error($"[MOMI-MP] Crashed: {(e.ExceptionObject as Exception)?.GetType().Name ?? "unknown error"}.");
+            RelayLogger.FileOnly(e.ExceptionObject.ToString() ?? "");
+        };
         bool noArgs = args.Length == 0;
         string firstArg = noArgs ? "" : args[0].ToLowerInvariant();
         if (firstArg is "help" or "-h" or "--help" or "/?")
@@ -50,12 +55,13 @@ static class Program
         string mpDir = explicitDir ?? (instanceId is not null
             ? RelayDirectories.InstanceDir(instanceId)
             : RelayDirectories.ResolveMpDir());
+        RelayLogger.AttachFile(mpDir);
         // One relay per game folder. A second one (autostart plus a double-click) would fight over the same files
         // and be turned away by the host as "session full"; it leaves quietly instead.
         var instance = AcquireSingleInstance(mpDir);
         if (instance is null)
         {
-            Console.WriteLine($"[MOMI-MP] A relay is already running for {mpDir}; exiting.");
+            RelayLogger.Info($"[MOMI-MP] A relay is already running for {mpDir}; exiting.");
             return 0;
         }
         Directory.CreateDirectory(mpDir);
@@ -71,6 +77,7 @@ static class Program
         Console.WriteLine($"│  dir  : {mpDir,-51}│");
         Console.WriteLine("└──────────────────────────────────────────────────────────┘");
         Console.WriteLine();
+        RelayLogger.FileOnly($"[MOMI-MP] Relay started: mode {mode}, port {port}, dir {mpDir}, pid {Environment.ProcessId}.");
 
         var reporter = new StatusReporter(mpDir);
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
@@ -94,7 +101,7 @@ static class Program
             };
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { errored = true; exitCode = 1; RelayLogger.Error($"Fatal: {ex.Message}"); }
+        catch (Exception ex) { errored = true; exitCode = 1; RelayLogger.Error($"Fatal: {ex.Message}"); RelayLogger.FileOnly(ex.ToString()); }
         finally
         {
             try
