@@ -30,6 +30,7 @@ function mp_prog_new_state() {
         animals: undefined,
         astat:  {},
         manger: {},
+        home:   undefined,
         errs:   {},
     };
 }
@@ -671,6 +672,37 @@ function mp_prog_on_manger(_ev) {
     mp_progress_state().manger[$ _ev.bk] = json_stringify(mp_prog_manger_ser(_s));
 }
 
+// ---------------------------------------------------------------- farm expansion, house upgrades, decor
+
+// Bought at Ryis (obj_ryis_store.gml:110-125, 303-311) or placed (Decor.gml): no grid object the scan sees.
+function mp_prog_home_state() {
+    return { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true,
+             wp: DECOR.serialize_wallpapers(), fl: DECOR.serialize_floorings() };
+}
+
+function mp_prog_home_poll() {
+    var _st = mp_progress_state();
+    var _sig = json_stringify(mp_prog_home_state());
+    if (_st.home != undefined && _st.home != _sig) {
+        var _h = mp_prog_home_state();
+        _h.k = "p_hm";
+        mp_emit_event(_h);
+    }
+    _st.home = _sig;
+}
+
+function mp_prog_on_home(_ev) {
+    if (_ev.fx && FARM_EXPANDED != true) {
+        expand_farm();
+        if (CURRENT_LOCATION_ID == LocationId.Farm) { CAMERA.room_view_bound_width = room_width(); }
+    }
+    if (_ev.hu > DECOR.size_upgrade) { DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], _ev.hu); }
+    if (_ev.uf) { DECOR.upper_floor = true; }
+    DECOR.wallpapers = deserialize_wallpapers(_ev.wp); // new looks show on the next room entry
+    DECOR.floorings = deserialize_floorings(_ev.fl);
+    mp_progress_state().home = json_stringify(mp_prog_home_state());
+}
+
 // ---------------------------------------------------------------- snapshot (host build / joiner apply)
 
 function mp_progress_snapshot_build(_snap) {
@@ -762,6 +794,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.animals = undefined;
         _st.astat = {};
         _st.manger = {};
+        _st.home = undefined;
         mp_prog_animal_poll();
     } catch (_e6) { mp_prog_err("snap_baseline", _e6); }
     _st.ready = true;
@@ -790,6 +823,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_ag")  { mp_prog_on_animal_gone(_ev); }
         else if (_k == "p_as")  { mp_prog_on_animal_care(_ev); }
         else if (_k == "p_am")  { mp_prog_on_manger(_ev); }
+        else if (_k == "p_hm")  { mp_prog_on_home(_ev); }
     } catch (_e) { mp_prog_err(_k, _e); }
     return true;
 }
@@ -821,6 +855,7 @@ function mp_progress_tick() {
         mp_prog_guarded("seals", mp_prog_seal_poll);
         mp_prog_guarded("npcs", mp_prog_npc_poll);
         mp_prog_guarded("animals", mp_prog_animal_poll);
+        mp_prog_guarded("home", mp_prog_home_poll);
     }
     if (_st.tc % MP_PROG_FACT_EVERY == 0) { mp_prog_guarded("facts", mp_prog_fact_poll); }
 }

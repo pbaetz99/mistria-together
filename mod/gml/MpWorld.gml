@@ -76,6 +76,7 @@ function mp_world_serialize() {
         clk:              CLOCK.time,
         farm_expanded:    FARM_EXPANDED,
         home_upgrade:     DECOR.size_upgrade,
+        upper_floor:      DECOR.upper_floor,
         floorings:        DECOR.serialize_floorings(),
         wallpapers:       DECOR.serialize_wallpapers(),
         has_farm_terrain: farm_terrain_saved,
@@ -356,6 +357,8 @@ function mp_world_apply(snapshot) {
             if header[$ "cal"] != undefined { CALENDAR.time = header.cal; }
             if header[$ "clk"] != undefined { CLOCK.time = header.clk; }
             if header[$ "farm_expanded"] != undefined { FARM_EXPANDED = header.farm_expanded; }
+            setup_expansion_blockers(GRIDS[LocationId.Farm]); // the rebuilt farm grid lacks them (Game.gml:339)
+            if header[$ "upper_floor"] != undefined { DECOR.upper_floor = header.upper_floor; }
 
             if header[$ "max_dungeon"] != undefined {
                 MAXIMUM_REACHED_DUNGEON_LEVEL = max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
