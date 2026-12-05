@@ -101,6 +101,462 @@ function mp_lab_where() {
     return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold };
 }
 
+// ---------------------------------------------------------------- story, letters, turn-in boxes
+
+// Story state ("" skips a field): scene in history and as fact, quest stage ("none" or a number), completed,
+// on the request board, spell learned, requirement alias passes.
+function mp_lab_story(_scene, _quest, _spell, _req) {
+    var _out = { gold: ARI.gold, renown: ARI.renown, mana_max: ARI.mana_max };
+    if _scene != "" {
+        _out.seen = MIST.scene_history.contains(_scene);
+        _out.fact = T2R.read("cutscene_seen_" + _scene);
+    }
+    if _quest != "" {
+        var _aq = QUEST_LOG.active.get(_quest);
+        _out.stage = (_aq == undefined) ? "none" : _aq.current_stage;
+        _out.done = QUEST_LOG.completed.contains(_quest);
+        _out.board = REQUEST_BOARD != undefined && REQUEST_BOARD.find_lazy(_quest) != undefined;
+    }
+    if _spell != "" { _out.spell = ARI.spells_learned[string_to_spell(_spell)]; }
+    if _req != "" { _out.req = requirements_pass(string_to_requirement(_req)); }
+    return _out;
+}
+
+// Read letter _name like a tap in the journal inbox (InboxMenu.gml:153-166; the start happens on close, 69-72).
+function mp_lab_read_letter(_name) {
+    var _c = ARI.inbox.contents;
+    for (var _i = 0; _i < _c.count(); _i++) {
+        var _e = _c.get(_i);
+        if _e.name != _name { continue; }
+        if _e.read { return "already read"; }
+        _e.read = true;
+        var _l = LETTERS.get(_name);
+        if _l.quest_to_progress != undefined {
+            var _aq = QUEST_LOG.active.get(_l.quest_to_progress);
+            if _aq != undefined { _aq.progress(); }
+        }
+        if _l.quest_to_start != undefined { QUEST_LOG.start(_l.quest_to_start); }
+        return "read";
+    }
+    return "no such letter";
+}
+
+// Put _count of _name into the turn-in box of quest _quest's current stage ("" only reads it).
+function mp_lab_box(_quest, _name, _count) {
+    var _aq = QUEST_LOG.active.get(_quest);
+    if _aq == undefined { return "quest not active"; }
+    var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
+    if array_length(_bs) == 0 { return "no box at this stage"; }
+    var _r = mp_prog_box_node(_bs[0]);
+    if _r == undefined { return "box missing"; }
+    if _name != "" { _r.node.inventory.add(string_to_item_id(_name), _count); }
+    return mp_lab_inv(_r.node.inventory);
+}
+
+function mp_lab_inv(_inv) {
+    var _out = [];
+    for (var _i = 0; _i < _inv.size(); _i++) {
+        var _sl = _inv.slot(_i);
+        if _sl.item != undefined { array_push(_out, item_id_to_string(_sl.item.item_id) + "x" + string(_sl.count)); }
+    }
+    return _out;
+}
+
+// ---------------------------------------------------------------- museum, seals, scenes
+
+function mp_lab_museum(_name) {
+    var _id = string_to_item_id(_name);
+    return {
+        donated: MUSEUM_PROGRESS[_id] == true,
+        carried: ARI.inventory.item_id_quantity(_id),
+        renown: ARI.renown,
+        pending: ARI.pending_renown_entries.count(),
+    };
+}
+
+// Open the museum donation menu (or reuse the open one) and move one _name into its basket, like a click.
+function mp_lab_museum_basket(_name) {
+    var _id = string_to_item_id(_name);
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m == undefined { _m = spawn_museum_donation_menu(); }
+    if _m.left.room_for_item(_id) < 1 { return "basket refuses"; }
+    if ARI.inventory.item_id_quantity(_id) < 1 { return "not carried"; }
+    ARI.inventory.remove(_id, 1);
+    _m.left.add(_id, 1);
+    return _m.left.item_id_quantity(_id);
+}
+
+// Press Donate on the open museum menu: the steps of its tap callback (MuseumDonationMenu.gml:32-47).
+function mp_lab_museum_donate() {
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m == undefined { return "no menu"; }
+    var _results = _m.left.drain().map(function(_it) { return donate_item_to_museum(_it.item_id); });
+    handle_donation_ui_for_results(_results);
+    refresh_achievements([Requirement.CompletedMuseum, Requirement.CompletedMuseumSet, Requirement.CompletedMuseumSetWithin]);
+    T2R.write("completed_museum", requirements_pass(ACHIEVEMENTS[Achievement.CelebratedCurator]));
+    _m.close();
+    var _types = [];
+    for (var _i = 0; _i < _results.count(); _i++) { array_push(_types, _results.get(_i).type); }
+    return _types;
+}
+
+// Seal offering storage _seal ("water", "earth", ...): add _count of _name as an offer does (obj_seal_tablet.gml:79); 0 reads.
+function mp_lab_seal(_seal, _name, _count) {
+    var _inv = SEAL_INVENTORIES[string_to_seal(_seal)];
+    if _count > 0 { _inv.add(string_to_item_id(_name), _count); }
+    return mp_lab_inv(_inv);
+}
+
+// Played-scene record, its fact (Mist.gml:1219-1222) and the post-seal personal rewards.
+function mp_lab_scene(_name) {
+    return {
+        history: MIST.scene_history.contains(_name),
+        fact: T2R.read("cutscene_seen_" + _name),
+        rain: ARI.spells_learned[string_to_spell("summon_rain")],
+        mana_max: ARI.mana_max,
+    };
+}
+
+// ---------------------------------------------------------------- animals
+
+// Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
+// clearing its footprint first. The host must stand on the farm so the build goes out as a bspawn event.
+function mp_lab_stable_build(_name, _cx, _cy) {
+    var _g = GRIDS[LocationId.Farm];
+    var _oid = string_to_object_id(_name);
+    var _sz = NODE_PROTOTYPES[_oid].size;
+    for (var _ox = 0; _ox < _sz.x; _ox++) {
+        for (var _oy = 0; _oy < _sz.y; _oy++) {
+            var _ni = _g.try_node_index_for_cell(_cx + _ox, _cy + _oy);
+            if _ni != undefined && _g.node_object_id[_ni] != undefined { erase_object_node(_g, _ni); }
+        }
+    }
+    var _n = _g.write_node(_cx, _cy, _oid, 0);
+    return _n == undefined ? "failed" : mp_prog_bkey(_n);
+}
+
+// Adopt an adult like the shop (AdoptionMenu.gml:171-189): pay _cost from the purse, register in stable _bk.
+function mp_lab_animal_buy(_bk, _kind, _sex, _cost) {
+    var _b = mp_prog_find_building(_bk);
+    if _b == undefined { return "no stable"; }
+    if _b.stable.availability() <= 0 { return "full"; }
+    var _k = string_to_animal_kind(_kind);
+    var _an = new PlayerAnimal(_k, ANIMAL_PROTOTYPES[_k].variants.keys()[0], string_to_sex(_sex));
+    _an.days_old = _an.prototype.breeding.days_until_adult;
+    ARI.modify_gold(-_cost);
+    initialize_new_animal_for_ari(_an);
+    _b.stable.register(_an);
+    return _an.idx;
+}
+
+// Act on animal _idx: "pet", "feed", "treat" (breeding treat eaten), "daycare" (DaycareMenu.gml:50-56),
+// "sell" (SellAnimalsMenu.gml:137-172).
+function mp_lab_animal_do(_idx, _what) {
+    var _a = find_animal(_idx, true);
+    if _a == undefined { return "no animal"; }
+    switch _what {
+        case "pet":   if _a.can_pet() { _a.pet(); } break;
+        case "feed":  _a.feed(_a.prototype.core.size == AnimalSize.Small ? ItemId.GrassSeed : ItemId.Hay); break;
+        case "treat": _a.ate_breeding_treat = true; break;
+        case "daycare":
+            _a.stable.deregister(_a);
+            DAYCARE.push(_a);
+            if _a.instance != undefined { instance_destroy(_a.instance); }
+            break;
+        case "sell":
+            _a.stable.deregister(_a);
+            if _a.instance != undefined { instance_destroy(_a.instance); }
+            ARI.modify_gold(_a.sell_value());
+            break;
+    }
+    return { pat: _a.has_been_pat, eat: _a.has_eaten, hp: _a.heart_points, ab: _a.ate_breeding_treat };
+}
+
+// A fetus born at the next new_day (Stable.gml:595-600), from the first female and male in stable _bk.
+function mp_lab_fetus(_bk) {
+    var _b = mp_prog_find_building(_bk);
+    if _b == undefined { return "no stable"; }
+    var _l = _b.stable.animals();
+    var _f = _l.find_value(function(_v) { return _v.sex == Sex.Female; });
+    var _m = _l.find_value(function(_v) { return _v.sex == Sex.Male; });
+    if _f == undefined || _m == undefined { return "needs a female and a male"; }
+    _b.stable.incubating_fetuses.push({
+        male_parent: _m.idx, female_parent: _f.idx,
+        days: _f.prototype.breeding.incubation_days - 1,
+        animal: roll_animal_breeding(_f.kind, _f, _m),
+    });
+    _f.is_incubating = true;
+    _m.is_incubating = true;
+    return _b.stable.incubating_fetuses.count();
+}
+
+// Stables with animals, manger feed (stable arrays and this room's manger objects), fetuses and uncollected
+// products (lost items of the barn grid); plus the daycare.
+function mp_lab_animals() {
+    var _cnt = function(_arr) {
+        var _c = 0;
+        for (var _i = 0; _i < array_length(_arr); _i++) { if _arr[_i] != undefined { _c++; } }
+        return _c;
+    };
+    var _room = 0;
+    with par_manger { _room += _cnt(self.inventory); }
+    var _out = { stables: [], daycare: [], room_manger: _room };
+    var _bs = mp_prog_stalls();
+    for (var _i = 0; _i < array_length(_bs); _i++) {
+        var _b = _bs[_i];
+        var _s = _b.stable;
+        var _ans = [];
+        var _l = _s.animals();
+        for (var _j = 0; _j < _l.count(); _j++) {
+            var _a = _l.get(_j);
+            array_push(_ans, { idx: _a.idx, kind: animal_kind_to_string(_a.kind), sex: sex_to_string(_a.sex),
+                baby: _a.is_baby(), hp: _a.heart_points, pat: _a.has_been_pat, eat: _a.has_eaten,
+                home: _a.is_home(), ab: _a.ate_breeding_treat, name: _a.name });
+        }
+        var _dg = DYNAMIC_GRIDS.try_get(_b.dyn_index);
+        array_push(_out.stables, {
+            bk: mp_prog_bkey(_b), dyn: _b.dyn_index, animals: _ans,
+            fetuses: _s.incubating_fetuses.count(),
+            manger: _s.building.prototype.double_manger ? _cnt(_s.left_inventory) + _cnt(_s.right_inventory) : _cnt(_s.inventory),
+            lost: (_dg == undefined) ? -1 : _dg.lost_items.count(),
+        });
+    }
+    for (var _d = 0; _d < DAYCARE.count(); _d++) { array_push(_out.daycare, DAYCARE.get(_d).idx); }
+    return _out;
+}
+
+// One feed item into the first free manger of this room, through the room object like the interaction (par_manger.gml:26).
+function mp_lab_manger_put() {
+    var _done = false;
+    with par_manger {
+        if _done { continue; }
+        var _slot = self.find_free_slot();
+        if _slot == undefined { continue; }
+        self.inventory[_slot] = new LiveItem(self.animal_feed_size == AnimalSize.Small ? ItemId.GrassSeed : ItemId.Hay);
+        _done = true;
+    }
+    return _done;
+}
+
+function mp_lab_enter(_bk) {
+    var _b = mp_prog_find_building(_bk);
+    if _b == undefined { return "no stable"; }
+    goto_dynamic_location(_b.dyn_index, true);
+    return _b.dyn_index;
+}
+
+function mp_lab_farm() {
+    goto_location_id(LocationId.Farm, true);
+    return "ok";
+}
+
+// Loose items in the room.
+function mp_lab_items() {
+    var _out = [];
+    with obj_item { array_push(_out, item_id_to_string(self.items.get(0).item_id) + "x" + string(self.items.count())); }
+    return _out;
+}
+
+// Stand on the first loose item in the room; the game's own pickup takes it.
+function mp_lab_take_item() {
+    if !instance_exists(obj_item) { return "none"; }
+    var _it = instance_find(obj_item, 0);
+    obj_ari.x = _it.final_x;
+    obj_ari.y = _it.final_y;
+    return item_id_to_string(_it.items.get(0).item_id);
+}
+
+// ---------------------------------------------------------------- villagers
+
+// Relationship state of NPC _name (lower-case id such as "adeline") as this game sees it.
+function mp_lab_npc(_name) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    return {
+        hp: _n.heart_points,
+        gift: _n.gift_flag,
+        talk: _n.talk_flag,
+        spoken: _n.times_spoken_today,
+        status: T2R.read(_name + "_status"),
+        fiance: ARI.fiance(),
+        spouse: ARI.spouse(),
+        wedding: ARI.wedding_date,
+        cal: CALENDAR.time,
+    };
+}
+
+// Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
+function mp_lab_gift(_name, _item) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    if !_n.gift_flag { return "no gift today"; }
+    _n.give_gift(new LiveItem(string_to_item_id(_item)));
+    return _n.heart_points;
+}
+
+// Daily talk as a finished conversation records it (T2r.gml:945 SpokeTo).
+function mp_lab_talk(_name) {
+    var _i = string_to_npc_id(_name);
+    process_t2_action(T2Action.SpokeTo(_i), _i);
+    return NPCS[_i].heart_points;
+}
+
+// Propose to NPC _name as the engagement scene does (Mist.gml:952). Opens the wedding calendar; close it with Escape.
+function mp_lab_propose(_name) {
+    process_proposal(string_to_npc_id(_name));
+    return ARI.wedding_date;
+}
+
+function mp_lab_fact(_name) {
+    return T2R.read(_name);
+}
+
+// ---------------------------------------------------------------- farm, chests, bins
+
+// How much of _name crafting can take from chests (Recipe.gml:240-246), and the registry sizes.
+function mp_lab_storage(_name) {
+    var _id = string_to_item_id(_name);
+    var _q = 0;
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _n = STORAGE_NODES.get(_i);
+        if _n.use_in_crafting { _q += _n.inventory.item_id_quantity(_id); }
+    }
+    return { nodes: STORAGE_NODES.count(), factories: FACTORIES.count(), qty: _q };
+}
+
+// Joiner: ask the host for its world now, the same request the day roll sends.
+function mp_lab_resync() {
+    if mp_is_host() { return "host"; }
+    mp_request_world_resync();
+    return "requested";
+}
+
+// Remove the object on a cell the way a pick-up does (Pick.gml:517): a chest drops its contents.
+function mp_lab_erase(_cx, _cy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined { return "no node"; }
+    erase_object_node(GRID, _ni);
+    return "erased";
+}
+
+// Units of _name on the ground here: obj_item stacks plus this location's lost items (GridUtils.gml:313).
+function mp_lab_ground(_name) {
+    var _id = string_to_item_id(_name);
+    var _n = 0;
+    with obj_item {
+        for (var _i = 0; _i < self.items.count(); _i++) { if self.items.get(_i).item_id == _id { _n += 1; } }
+    }
+    var _l = GRID.lost_items;
+    for (var _j = 0; _j < _l.count(); _j++) {
+        var _e = _l.get(_j);
+        for (var _k = 0; _k < _e.items.count(); _k++) { if _e.items.get(_k).item_id == _id { _n += 1; } }
+    }
+    return _n;
+}
+
+// Shipping bins (Ari.gml:1156): _name != "" sets slot 0 of the first bin to _count of _name.
+// Returns bin count, item units, their sale value (LiveItem.bin_value, EodMenu.gml:992) and the purse.
+function mp_lab_bin(_name, _count) {
+    var _bins = shipping_bins();
+    if _bins.count() == 0 { return "no bin"; }
+    if _name != "" {
+        var _sl = _bins.get(0).inventory.slot(0);
+        if _sl.count > 0 { _sl.remove(_sl.count); }
+        _sl.add(string_to_item_id(_name), _count);
+    }
+    var _out = { bins: _bins.count(), items: 0, value: 0, gold: ARI.gold };
+    for (var _i = 0; _i < _bins.count(); _i++) {
+        var _inv = _bins.get(_i).inventory;
+        for (var _s = 0; _s < _inv.size(); _s++) {
+            var _x = _inv.slot(_s);
+            if _x.item != undefined { _out.items += _x.count; _out.value += _x.item.bin_value() * _x.count; }
+        }
+    }
+    return _out;
+}
+
+function mp_lab_bin_add(_name, _count) {
+    return mp_lab_bin(_name, _count);
+}
+
+// Place the small coop blueprint on the nearest free spot within _r tiles, with the call the blueprint item
+// uses (use_item.gml:134). Returns its top-left cell and the turn-in box cell (offset 7,8, blueprints.toml).
+function mp_lab_blueprint(_r) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    if CURRENT_LOCATION_ID != LocationId.Farm { return "not on farm"; }
+    var _bp = string_to_blueprint("small_coop_in_progress");
+    var _cx = floor(obj_ari.x / 16), _cy = floor(obj_ari.y / 16);
+    for (var _d = 1; _d <= _r; _d++) {
+        for (var _dy = -_d; _dy <= _d; _dy++) {
+            for (var _dx = -_d; _dx <= _d; _dx++) {
+                if abs(_dx) != _d && abs(_dy) != _d { continue; }
+                var _x = (_cx + _dx) * 2, _y = (_cy + _dy) * 2;
+                if write_blueprint_to_location(GRID, _x, _y, _bp, "small_coop_red_blueprint") {
+                    return { loc: CURRENT_LOCATION_ID, cx: _x, cy: _y, box_cx: _x + 7, box_cy: _y + 8 };
+                }
+            }
+        }
+    }
+    return "no space";
+}
+
+// Farm and house state outside the grids (FarmExpansion.gml:1, Decor.gml:47-48).
+function mp_lab_flags() {
+    return {
+        farm_expanded: FARM_EXPANDED,
+        home: DECOR.size_upgrade,
+        upper: DECOR.upper_floor,
+        wallpapers: DECOR.serialize_wallpapers(),
+    };
+}
+
+// Essence machine (sprinkler, ocarina statue) within 2 cells of _cx,_cy: _set >= 0 sets its essence, -1 reads.
+function mp_lab_essence(_cx, _cy, _set) {
+    for (var _dy = -2; _dy <= 2; _dy++) {
+        for (var _dx = -2; _dx <= 2; _dx++) {
+            var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
+            if _ni == undefined { continue; }
+            var _n = GRID.node_parent[_ni];
+            if _n == undefined || _n.prototype[$ "essence_machine"] == undefined { continue; }
+            if _set >= 0 { _n.essence_supply = _set; }
+            return { cx: _n.top_left_x, cy: _n.top_left_y, es: _n.essence_supply };
+        }
+    }
+    return "none";
+}
+
+// ---------------------------------------------------------------- session
+
+// Role, calendars, day and save flags, event stream and registries (safe on the title screen).
+function mp_lab_session() {
+    var _in = instance_exists(obj_ari);
+    return {
+        role:          deulo_mp_role(),
+        in_world:      _in,
+        loc:           _in ? CURRENT_LOCATION_ID : undefined,
+        gold:          _in ? ARI.gold : undefined,
+        cal:           (CALENDAR != undefined) ? CALENDAR.time : undefined,
+        host_cal:      global.mp_host_cal,
+        synced_cal:    global.mp_synced_cal,
+        adopted:       global.mp_world_adopted,
+        save_pending:  global.mp_day_save_pending,
+        resync_wait:   global.mp_resync_wait,
+        apply_pending: file_exists(mp_dir() + "/mp_apply_world"),
+        busy:          mp_world_is_busy(),
+        evsess:        global.mp_ev_session,
+        evseq:         global.mp_ev_seq,
+        evq:           array_length(global.mp_ev_queue),
+        evq_bytes:     string_length(json_stringify(global.mp_ev_queue)),
+        hwm:           global.mp_evseq_by_pid,
+        storage_nodes: STORAGE_NODES.count(),
+        factories:     (FACTORIES != undefined) ? FACTORIES.count() : -1,
+    };
+}
+
+// Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
+function mp_lab_to_title() {
+    Game.exit_to_menu();
+    return "ok";
+}
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
@@ -112,6 +568,40 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
         mmapi_debug_register_fn("mp_lab_hearts", mp_lab_hearts, { description: "add/read NPC heart points" });
         mmapi_debug_register_fn("mp_lab_count", mp_lab_count, { description: "count of an item in the inventory" });
+        mmapi_debug_register_fn("mp_lab_story", mp_lab_story, { description: "scene/quest/spell/requirement state" });
+        mmapi_debug_register_fn("mp_lab_read_letter", mp_lab_read_letter, { description: "read an inbox letter like a tap" });
+        mmapi_debug_register_fn("mp_lab_box", mp_lab_box, { description: "fill/read a quest turn-in box" });
+        mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
+        mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
+        mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
+        mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
+        mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
+        mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
+        mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });
+        mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });
+        mmapi_debug_register_fn("mp_lab_fetus", mp_lab_fetus, { description: "fetus due next day" });
+        mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
+        mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
+        mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });
+        mmapi_debug_register_fn("mp_lab_farm", mp_lab_farm, { description: "go to the farm" });
+        mmapi_debug_register_fn("mp_lab_items", mp_lab_items, { description: "loose items in the room" });
+        mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
+        mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
+        mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
+        mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
+        mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });
+        mmapi_debug_register_fn("mp_lab_fact", mp_lab_fact, { description: "read a world fact" });
+        mmapi_debug_register_fn("mp_lab_storage", mp_lab_storage, { description: "chest registry size and craftable qty" });
+        mmapi_debug_register_fn("mp_lab_resync", mp_lab_resync, { description: "joiner: request the host world again" });
+        mmapi_debug_register_fn("mp_lab_erase", mp_lab_erase, { description: "erase the object on a cell" });
+        mmapi_debug_register_fn("mp_lab_ground", mp_lab_ground, { description: "units of an item on the ground here" });
+        mmapi_debug_register_fn("mp_lab_bin", mp_lab_bin, { description: "fill/read shipping bin, value, purse" });
+        mmapi_debug_register_fn("mp_lab_bin_add", mp_lab_bin_add, { description: "fill the shipping bin" });
+        mmapi_debug_register_fn("mp_lab_blueprint", mp_lab_blueprint, { description: "place the small coop blueprint nearby" });
+        mmapi_debug_register_fn("mp_lab_flags", mp_lab_flags, { description: "farm expansion and house state" });
+        mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
+        mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
+        mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
