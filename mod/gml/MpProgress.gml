@@ -256,6 +256,9 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
 function mp_prog_on_quest_start(_ev) {
     if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
     QUEST_LOG.start(_ev.q, 0);
+    // An accepted request leaves the board (Mist.gml:487-490), or accepting it here would restart it.
+    var _rb = (REQUEST_BOARD != undefined) ? REQUEST_BOARD.find_lazy(_ev.q) : undefined;
+    if (_rb != undefined) { REQUEST_BOARD.remove(_rb); }
     var _st = mp_progress_state();
     if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = 0; }
     if (_ev.st > 0) { mp_prog_on_quest_stage({ q: _ev.q, st: _ev.st }); }
