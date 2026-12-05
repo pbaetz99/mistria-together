@@ -184,16 +184,31 @@ function mp_apply_world_facts(snapshot) {
     } catch (_e) { show_debug_message("[MOMI-MP] adopt world facts failed: " + string(_e)); }
 }
 
-// Host's played scenes count for her too (e.g. repaired bridge). Inserted straight into the
-// history, so no achievement refresh runs; her own scenes stay.
+// Host's played scenes count for her too (e.g. repaired bridge); her own scenes stay.
 function mp_apply_scene_history(snapshot) {
     var _sh = snapshot[$ "scene_history"];
     if !is_array(_sh) { return; }
     try {
-        for (var _i = 0; _i < array_length(_sh); _i++) {
-            if !MIST.scene_history.contains(_sh[_i]) { MIST.scene_history.insert(_sh[_i]); }
-        }
+        for (var _i = 0; _i < array_length(_sh); _i++) { mp_adopt_scene(_sh[_i]); }
     } catch (_e) { show_debug_message("[MOMI-MP] adopt scene history failed: " + string(_e)); }
+}
+
+// Another player watched _id: count it here (unlocks read scene_history, Requirements.gml:246) and give this
+// player the personal part (Mist.gml:508-516, 1245). Quests, hearts, drops and ends_day sync elsewhere, not replayed.
+function mp_adopt_scene(_id) {
+    if MIST.scene_history.contains(_id) { return; }
+    var _c = CUTSCENES.get(_id);
+    if _c == undefined { return; }
+    if MIST.is_running() && MIST.active_cutscene.id == _id { return; } // playing it right now: vanilla grants
+    MIST.scene_history.insert(_id);
+    try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
+    catch (_e) { show_debug_message("[MOMI-MP] scene removals " + string(_id) + " failed: " + string(_e)); }
+    if _c.can_repeat { return; } // repeatable scenes play for each player anyway
+    if _c.spell_to_unlock != undefined { ARI.learn_spell(_c.spell_to_unlock); }
+    if _c.mana_to_set != undefined && ARI.mana_max < _c.mana_to_set { ARI.mana_max = _c.mana_to_set; ARI.set_mana(_c.mana_to_set); }
+    if instance_exists(obj_ari) {
+        mist_give_items_after_scene(_c.given_items, new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y)));
+    }
 }
 
 // Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).

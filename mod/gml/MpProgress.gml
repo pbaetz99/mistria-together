@@ -431,6 +431,8 @@ function mp_prog_on_facts(_ev) {
         var _v = _ev.f[$ _nm];
         if (is_nullish(_v)) { _v = undefined; }
         T2R.write(_nm, _v);
+        // the other player watched a scene (Mist.gml:1222): live scene history both ways
+        if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
     for (var _d = 0; _d < array_length(_ev.del); _d++) {
