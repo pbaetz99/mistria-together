@@ -6,8 +6,8 @@ using MomiMpRelay.Networking;
 namespace MomiMpRelay.Steam;
 
 /// <summary>
-/// The host's Steam door, next to UDP. A friend must prove the join code in the <see cref="SteamHandshake"/> (the code
-/// itself is never sent) before anything else of theirs is looked at; a wrong code or a full session is answered with the
+/// The host's Steam door, next to UDP. A friend must prove the join code in the <see cref="SteamHandshake"/> (a PAKE; the
+/// code itself is never sent and cannot be guessed offline) before anything else of theirs is looked at; a wrong code or a full session is answered with the
 /// same reason as on UDP. Owns the runtime.
 /// </summary>
 public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner = null, Func<long>? clock = null,
@@ -15,7 +15,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
 {
     const int PumpMs = 5, RecoverMs = 100, MaxMisses = 5;
     const long LockMs = 30_000;
-    sealed record Pending(byte[] JoinerNonce, byte[] HostNonce, long Since);
+    sealed record Pending(SteamHandshake.Host Handshake, long Since);
     /// <summary>Wrong Auths in a row from one friend; at <see cref="MaxMisses"/> their Hellos go unanswered for <see cref="LockMs"/>.</summary>
     readonly record struct Misses(int Count, long LockedUntil);
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
@@ -30,7 +30,6 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
         var peers = new ConcurrentDictionary<ulong, SteamPeer>();
         var pending = new Dictionary<ulong, Pending>(); // only the pump thread touches both
         var misses = new Dictionary<ulong, Misses>(); // at most one entry per friend
-        var secret = SteamHandshake.KeyFor(key);
         var inbound = new List<SteamInbound>();
         ISteamApi? api = null;
         var noPartnerLogged = false;
@@ -74,17 +73,16 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         Reject(steam, message.From, RejectReason.SessionFull, log: false);
                         return;
                     }
-                    var joinerNonce = data[1..];
-                    var hostNonce = SteamHandshake.NewNonce();
-                    pending[message.From] = new Pending(joinerNonce, hostNonce, _now());
-                    steam.Send(message.From, SteamHandshake.ChallengePacket(hostNonce,
-                        SteamHandshake.HostMac(secret, message.From, steam.MyId, joinerNonce, hostNonce)));
+                    var handshake = new SteamHandshake.Host(key, message.From, steam.MyId, data[1..]);
+                    pending[message.From] = new Pending(handshake, _now());
+                    steam.Send(message.From, SteamHandshake.ChallengePacket(handshake.Salt, handshake.Public));
                     break;
                 case SteamWire.Auth when SteamHandshake.IsAuth(data):
                     // One try per challenge: a replayed Auth finds nothing pending.
                     if (!pending.Remove(message.From, out var asked))
                         return;
-                    if (!SteamHandshake.Matches(SteamHandshake.JoinerMac(secret, message.From, steam.MyId, asked.JoinerNonce, asked.HostNonce), data.AsSpan(1)))
+                    var confirmation = asked.Handshake.Verify(data.AsSpan(1, SteamHandshake.ElementBytes), data.AsSpan(1 + SteamHandshake.ElementBytes));
+                    if (confirmation is null)
                     {
                         var count = misses.GetValueOrDefault(message.From).Count + 1;
                         misses[message.From] = count >= MaxMisses ? new Misses(0, _now() + LockMs) : new Misses(count, 0);
@@ -100,7 +98,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                     }
                     var added = new SteamPeer(steam, message.From, steam.NameOf(message.From), Closed, _now);
                     peers[message.From] = added;
-                    added.SendControl(SteamWire.Control(SteamWire.Accept));
+                    added.SendControl(SteamHandshake.AcceptPacket(confirmation));
                     events.Connected(added, added.Address);
                     break;
                 case SteamWire.Ping:

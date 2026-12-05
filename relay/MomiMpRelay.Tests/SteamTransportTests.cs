@@ -102,14 +102,22 @@ public sealed class SteamTransportTests
         /// <summary>Joiner side with the right (or any) key; the host's last word: Accept, Reject or null.</summary>
         public async Task<byte[]?> JoinAsync(string key, ulong me)
         {
-            var secret = SteamHandshake.KeyFor(key);
             var nonce = SteamHandshake.NewNonce();
+            var joiner = new SteamHandshake.Joiner(key, me, other, nonce);
             Send(SteamHandshake.HelloPacket(nonce));
             if (await NextAsync() is not { } challenge || challenge[0] != SteamWire.Challenge)
                 return null;
-            Send(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(secret, me, other, nonce, challenge[1..(1 + SteamHandshake.NonceBytes)])));
+            Send(joiner.Answer(challenge)!);
             return await NextAsync();
         }
+    }
+
+    /// <summary>An Auth with a valid-looking public value (2) and an all-zero proof.</summary>
+    static byte[] ForgedAuth(bool zeroPublic = false)
+    {
+        var a = new byte[SteamHandshake.ElementBytes];
+        a[^1] = (byte)(zeroPublic ? 0 : 2);
+        return SteamHandshake.AuthPacket(a, new byte[SteamHandshake.MacBytes]);
     }
 
     static byte[] Chunk(int sequence) => RelayPacketCodec.EncodeSnapshotChunk(SnapshotFileId.World, sequence, [1, 2, 3]);
@@ -118,7 +126,7 @@ public sealed class SteamTransportTests
     {
         Assert.NotEmpty(net.Wire);
         foreach (var key in keys)
-            foreach (var secret in new[] { System.Text.Encoding.UTF8.GetBytes(key), SteamHandshake.KeyFor(key) })
+            foreach (var secret in new[] { System.Text.Encoding.UTF8.GetBytes(key), System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)) })
                 Assert.DoesNotContain(net.Wire, w => w.Data.AsSpan().IndexOf(secret) >= 0);
     }
 
@@ -191,8 +199,12 @@ public sealed class SteamTransportTests
 
         raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
         Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
-        raw.Send(SteamHandshake.AuthPacket(new byte[SteamHandshake.MacBytes]));
+        raw.Send(ForgedAuth());
+        Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
 
+        raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce())); // and a public value that is no group element at all
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        raw.Send(ForgedAuth(zeroPublic: true));
         Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
         Assert.Empty(host.Connected);
     }
@@ -218,15 +230,15 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
-    public async Task ReplayedChallengeIsRefusedByTheJoiner()
+    public async Task ReplayedChallengeAndAcceptAreRefusedByTheJoiner()
     {
         var recorded = new Pair();
-        byte[] oldChallenge;
+        byte[] oldChallenge, oldAccept;
         await using (var host = new HostHarness(recorded.Host))
         {
             var raw = new RawPeer(recorded.Joiner, 1);
             await raw.JoinAsync(Key, 2);
-            oldChallenge = raw.Got[0];
+            (oldChallenge, oldAccept) = (raw.Got[0], raw.Got[1]);
         }
 
         var pair = new Pair(); // same ids and code, new session
@@ -236,10 +248,11 @@ public sealed class SteamTransportTests
         var connecting = link.ConnectAsync(CancellationToken.None);
         Assert.NotNull(await fakeHost.NextAsync());
         fakeHost.Send(oldChallenge);
+        Assert.Equal(SteamWire.Auth, (await fakeHost.NextAsync())![0]); // nobody can tell yet, but the host has to prove itself
+        fakeHost.Send(oldAccept);
 
         await Assert.ThrowsAsync<IOException>(() => connecting);
         Assert.Equal("wrong_code", link.Failure);
-        Assert.DoesNotContain(pair.Net.Wire, w => w.From == 2 && w.Data[0] == SteamWire.Auth);
     }
 
     [Fact]
@@ -265,23 +278,23 @@ public sealed class SteamTransportTests
     {
         var pair = new Pair();
         var fakeHost = new RawPeer(pair.Host, 2);
-        var secret = SteamHandshake.KeyFor(Key);
         await using var transport = Client(pair.Joiner);
         await using var link = transport.Open();
         var connecting = link.ConnectAsync(CancellationToken.None);
 
         var hello = (await fakeHost.NextAsync())!;
+        var handshake = new SteamHandshake.Host(Key, 2, 1, hello[1..]);
         fakeHost.Send(Chunk(1));                         // before the Challenge
         fakeHost.Send(SteamWire.Control(SteamWire.Accept)); // an Accept out of turn
-        var hostNonce = SteamHandshake.NewNonce();
-        fakeHost.Send(SteamHandshake.ChallengePacket(hostNonce, SteamHandshake.HostMac(secret, 2, 1, hello[1..], hostNonce)));
+        fakeHost.Send(SteamHandshake.ChallengePacket(handshake.Salt, handshake.Public));
         var auth = (await fakeHost.NextAsync())!;
         Assert.Equal(SteamWire.Auth, auth[0]);
-        Assert.True(SteamHandshake.Matches(SteamHandshake.JoinerMac(secret, 2, 1, hello[1..], hostNonce), auth.AsSpan(1)));
+        var confirmation = handshake.Verify(auth.AsSpan(1, SteamHandshake.ElementBytes), auth.AsSpan(1 + SteamHandshake.ElementBytes));
+        Assert.NotNull(confirmation);
         fakeHost.Send(Chunk(2));                         // before the Accept
         await Task.Delay(100);
         Assert.False(connecting.IsCompleted);
-        fakeHost.Send(SteamWire.Control(SteamWire.Accept));
+        fakeHost.Send(SteamHandshake.AcceptPacket(confirmation!));
         fakeHost.Send(Chunk(3));
 
         await connecting;
@@ -434,7 +447,7 @@ public sealed class SteamTransportTests
         {
             raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
             Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
-            raw.Send(SteamHandshake.AuthPacket(new byte[SteamHandshake.MacBytes]));
+            raw.Send(ForgedAuth());
             Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
         }
 
@@ -449,13 +462,78 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
-    public void JoinKeyIsStretchedAndDependsOnTheWholeCode()
+    public void ConfirmationsNeedTheSameCodeBothSteamIdsAndTheSameNonce()
     {
-        var key = SteamHandshake.KeyFor(Key);
-        Assert.Equal(SteamHandshake.MacBytes, key.Length);
-        Assert.Equal(key, SteamHandshake.KeyFor(Key));
-        Assert.NotEqual(key, SteamHandshake.KeyFor(Key + "x"));
-        Assert.NotEqual(key, System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key))); // not a bare hash
+        var nonce = SteamHandshake.NewNonce();
+        static byte[]? Run(SteamHandshake.Host host, SteamHandshake.Joiner joiner, out bool hostProved)
+        {
+            var auth = joiner.Answer(SteamHandshake.ChallengePacket(host.Salt, host.Public))!;
+            var accept = host.Verify(auth.AsSpan(1, SteamHandshake.ElementBytes), auth.AsSpan(1 + SteamHandshake.ElementBytes));
+            hostProved = accept is not null && joiner.HostProved(SteamHandshake.AcceptPacket(accept));
+            return accept;
+        }
+
+        Assert.NotNull(Run(new(Key, 2, 1, nonce), new(Key, 2, 1, nonce), out var proved));
+        Assert.True(proved);
+        Assert.Null(Run(new(Key, 2, 1, nonce), new(Key + "x", 2, 1, nonce), out proved));   // the code
+        Assert.Null(Run(new(Key, 2, 1, nonce), new(Key, 4, 1, nonce), out proved));        // the joiner's SteamID
+        Assert.Null(Run(new(Key, 2, 1, nonce), new(Key, 2, 5, nonce), out proved));        // the host's SteamID
+        Assert.Null(Run(new(Key, 2, 1, nonce), new(Key, 2, 1, SteamHandshake.NewNonce()), out proved)); // the Hello
+        Assert.False(proved);
+    }
+
+    [Fact]
+    public async Task HostChallengeLetsNoOneCheckAGuessOffline()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host);
+        var raw = new RawPeer(pair.Joiner, 1);
+        var nonce = SteamHandshake.NewNonce();
+        var wrong = new SteamHandshake.Joiner("momi-mp/wrong", 2, 1, nonce);
+        var right = new SteamHandshake.Joiner(Key, 2, 1, nonce);
+
+        raw.Send(SteamHandshake.HelloPacket(nonce));
+        var challenge = (await raw.NextAsync())!;
+        Assert.True(SteamHandshake.IsChallenge(challenge));
+        var wrongAuth = wrong.Answer(challenge)!;
+        Assert.NotNull(right.Answer(challenge));
+        // The host has said nothing but salt and a public value. For the right guess and the wrong one alike, none of it
+        // (nor any 32 bytes of it) is something that guess can check: no host proof is in the challenge to test against.
+        foreach (var guess in new[] { wrong, right })
+            for (var at = 1; at + SteamHandshake.MacBytes <= challenge.Length; at++)
+                Assert.False(guess.HostProved([SteamWire.Accept, .. challenge[at..(at + SteamHandshake.MacBytes)]]));
+
+        raw.Send(wrongAuth); // only when the joiner commits does the host answer, and a wrong guess learns nothing from it
+        Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+        Assert.Null(await raw.NextAsync(200));
+
+        raw.Send(SteamHandshake.HelloPacket(nonce)); // same Hello again: nothing of the host's side repeats
+        var again = (await raw.NextAsync())!;
+        Assert.NotEqual(challenge[1..(1 + SteamHandshake.SaltBytes)], again[1..(1 + SteamHandshake.SaltBytes)]);
+        Assert.NotEqual(challenge[(1 + SteamHandshake.SaltBytes)..], again[(1 + SteamHandshake.SaltBytes)..]);
+        raw.Send(new SteamHandshake.Joiner(Key, 2, 1, nonce).Answer(again)!);
+        Assert.Equal(SteamWire.Accept, (await raw.NextAsync())![0]);
+    }
+
+    [Fact]
+    public async Task RecordedHandshakeConfirmsNoGuessOffline()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host);
+        await using var transport = Client(pair.Joiner);
+        await using var link = transport.Open();
+        await link.ConnectAsync(CancellationToken.None);
+
+        byte[] Recorded(byte kind) => pair.Net.Wire.First(w => w.Data[0] == kind).Data;
+        var (hello, challenge, auth, accept) = (Recorded(SteamWire.Hello), Recorded(SteamWire.Challenge), Recorded(SteamWire.Auth), Recorded(SteamWire.Accept));
+        foreach (var guess in new[] { Key, "momi-mp/wrong" }) // a listener who has everything on the wire, and the right code too
+        {
+            var joiner = new SteamHandshake.Joiner(guess, 2, 1, hello[1..]);
+            var own = joiner.Answer(challenge)!;
+            Assert.NotEqual(auth, own);                     // the proof depends on the joiner's private value, which is not on the wire
+            Assert.False(joiner.HostProved(accept));         // so neither the recorded host proof checks out for any guess
+        }
+        AssertNoCodeOnWire(pair.Net, Key);
     }
 
     [Fact]

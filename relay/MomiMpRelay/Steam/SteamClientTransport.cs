@@ -8,15 +8,13 @@ namespace MomiMpRelay.Steam;
 
 /// <summary>
 /// The joiner's way over Steam: tries the friends who are playing the game one after another (the explicit or remembered
-/// partner first) and runs the <see cref="SteamHandshake"/> with each; only a host that proves the join code is trusted,
+/// partner first) and runs the <see cref="SteamHandshake"/> (a PAKE) with each; only a host that proves the join code is trusted,
 /// and the first one that does is remembered. Owns the runtime, so Steam is let go of when the session ends.
 /// </summary>
 public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinnedPartner = null,
     Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null) : IClientTransport
 {
-    readonly byte[] _secret = SteamHandshake.KeyFor(key); // stretched once, not on every reconnect
-
-    public IClientLink Open() => new SteamClientLink(runtime, _secret, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
+    public IClientLink Open() => new SteamClientLink(runtime, key, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
         connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin);
 
     public ValueTask DisposeAsync()
@@ -26,7 +24,7 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
     }
 }
 
-sealed class SteamClientLink(SteamRuntime runtime, byte[] secret, ISet<uint> appIds, ulong? pinned, Func<long> clock,
+sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinned, Func<long> clock,
     TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin) : IClientLink
 {
     enum Stage { Hello, Auth, Accepted }
@@ -39,7 +37,7 @@ sealed class SteamClientLink(SteamRuntime runtime, byte[] secret, ISet<uint> app
     SteamPeer? _peer;
     Stage _stage;
     long _nextFind;
-    byte[] _nonce = [];
+    SteamHandshake.Joiner? _handshake;
     readonly HashSet<ulong> _tried = [];
     string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
@@ -103,8 +101,9 @@ sealed class SteamClientLink(SteamRuntime runtime, byte[] secret, ISet<uint> app
                             RelayLogger.Info($"[STEAM] Connecting to {friend.Name}…");
                             _peer = new SteamPeer(api, friend.Id, friend.Name, (_, _) => { }, clock);
                             _stage = Stage.Hello;
-                            _nonce = SteamHandshake.NewNonce();
-                            _peer.SendControl(SteamHandshake.HelloPacket(_nonce));
+                            var nonce = SteamHandshake.NewNonce();
+                            _handshake = new SteamHandshake.Joiner(key, api.MyId, friend.Id, nonce);
+                            _peer.SendControl(SteamHandshake.HelloPacket(nonce));
                             deadline = now + connectMs;
                         }
                         else if (_bestFailure is not null)
@@ -173,17 +172,21 @@ sealed class SteamClientLink(SteamRuntime runtime, byte[] secret, ISet<uint> app
         switch (data[0])
         {
             case SteamWire.Challenge when _stage == Stage.Hello && SteamHandshake.IsChallenge(data):
-                var hostNonce = data[1..(1 + SteamHandshake.NonceBytes)];
-                var expected = SteamHandshake.HostMac(secret, api.MyId, peer.Id, _nonce, hostNonce);
-                if (!SteamHandshake.Matches(expected, data.AsSpan(1 + SteamHandshake.NonceBytes)))
+                if (_handshake!.Answer(data) is not { } auth)
+                {
+                    GiveUp("wrong_code", $"{peer.Address} sent nonsense instead of a challenge; not trusting it.");
+                    return true;
+                }
+                _stage = Stage.Auth;
+                peer.SendControl(auth);
+                return true;
+            case SteamWire.Accept when _stage == Stage.Auth:
+                // The host's own proof: only someone who used the join code can make it.
+                if (!_handshake!.HostProved(data))
                 {
                     GiveUp("wrong_code", $"{peer.Address} does not know our join code; not trusting it.");
                     return true;
                 }
-                _stage = Stage.Auth;
-                peer.SendControl(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(secret, api.MyId, peer.Id, _nonce, hostNonce)));
-                return true;
-            case SteamWire.Accept when _stage == Stage.Auth:
                 _stage = Stage.Accepted;
                 pin?.Save(peer.Id);
                 _connected.TrySetResult(peer);
