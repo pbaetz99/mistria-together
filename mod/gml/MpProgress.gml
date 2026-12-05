@@ -1,0 +1,791 @@
+// Shared progress (purse, renown, quests, turn-in boxes, museum, seals, world facts,
+// NPC relationships, animals). Host is authoritative; every event kind starts with "p_".
+// Entry points (hooked from other files, see MP_PROGRESS_HOOK): mp_progress_tick,
+// mp_progress_apply_event, mp_progress_snapshot_build, mp_progress_snapshot_apply,
+// mp_progress_is_personal_fact.
+
+#macro MP_PROG_POLL_EVERY  20
+#macro MP_PROG_FACT_EVERY  60
+#macro MP_PROG_BCAST_EVERY 300
+#macro MP_PROG_FACT_CHUNK  40
+#macro MP_PROG_FLAP_LIMIT  6
+#macro MP_PROG_FLAP_WINDOW 600
+
+function mp_prog_new_state() {
+    return {
+        role:   deulo_mp_role(),
+        tc:     0,
+        ready:  false,
+        sid:    string(irandom(2147483646)),
+        num:    { g: mp_prog_num_new(), r: mp_prog_num_new() },
+        quests: undefined,
+        museum: undefined,
+        seals:  undefined,
+        tib:    {},
+        npcs:   {},
+        facts:  undefined,
+        flap:   {},
+        flap_t: 0,
+        vol:    {},
+        animals: undefined,
+        astat:  {},
+        manger: {},
+        errs:   {},
+    };
+}
+
+function mp_progress_state() {
+    if (global[$ "mp_prog"] == undefined) { global.mp_prog = mp_prog_new_state(); }
+    return global.mp_prog;
+}
+
+function mp_prog_num_new() {
+    return { last: undefined, seq: 0, pend: [], hlast: {}, bsig: "" };
+}
+
+function mp_prog_copy(_v) {
+    return json_parse(json_stringify(_v));
+}
+
+function mp_prog_err(_where, _e) {
+    var _st = mp_progress_state();
+    var _n = (_st.errs[$ _where] == undefined) ? 0 : _st.errs[$ _where];
+    _st.errs[$ _where] = _n + 1;
+    if (_n < 3) { show_debug_message("[MOMI-MP] progress " + _where + " failed: " + string(_e)); }
+}
+
+function mp_prog_sig(_v) {
+    if (_v == undefined) { return "undefined"; }
+    if (is_struct(_v) || is_array(_v)) { return json_stringify(_v); }
+    return string(_v);
+}
+
+// ---------------------------------------------------------------- personal-fact filter
+
+// true = stays per player / per machine, never synced. Everything else is shared world state.
+function mp_progress_is_personal_fact(_name) {
+    if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
+                "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
+                "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
+                "has_ever_fainted")) { return true; }
+    if (string_copy(_name, 1, 4) == "rjt_") { return true; }
+    // NPC schedule simulation runs on each machine; do not overwrite it
+    return string_ends_with(_name, "_eating")
+        || string_ends_with(_name, "_drinking")
+        || string_ends_with(_name, "_can_drink")
+        || string_ends_with(_name, "_zone")
+        || string_ends_with(_name, "_routine")
+        || string_ends_with(_name, "_activity")
+        || string_ends_with(_name, "_activity_object")
+        || string_ends_with(_name, "_animation")
+        || string_ends_with(_name, "_location");
+}
+
+// ---------------------------------------------------------------- purse + renown
+
+function mp_prog_num_get(_k) { return (_k == "g") ? ARI.gold : ARI.renown; }
+
+function mp_prog_num_host_add(_k, _d) {
+    if (_k == "g") { ARI.modify_gold(_d); } else { ARI.modify_renown(_d); }
+}
+
+function mp_prog_num_client_set(_k, _v) {
+    if (_k == "g") { ARI.set_gold(_v); } else { ARI.set_renown(_v); }
+}
+
+function mp_prog_pend_sum(_n) {
+    var _s = 0;
+    for (var _i = 0; _i < array_length(_n.pend); _i++) { _s += _n.pend[_i].d; }
+    return _s;
+}
+
+function mp_prog_pend_ack(_n, _ack) {
+    var _keep = [];
+    for (var _i = 0; _i < array_length(_n.pend); _i++) {
+        if (_n.pend[_i].q > _ack) { array_push(_keep, _n.pend[_i]); }
+    }
+    _n.pend = _keep;
+}
+
+function mp_prog_num_emit_client(_k) {
+    var _st = mp_progress_state();
+    mp_emit_event({ k: "p_nd", n: _k, sid: _st.sid, it: mp_prog_copy(_st.num[$ _k].pend) });
+}
+
+function mp_prog_num_tick(_k) {
+    var _st = mp_progress_state();
+    var _n = _st.num[$ _k];
+    var _cur = mp_prog_num_get(_k);
+    if (mp_is_host()) {
+        var _sig = string(_cur) + "|" + json_stringify(_n.hlast);
+        if (_sig != _n.bsig || _st.tc % MP_PROG_BCAST_EVERY == 0) {
+            _n.bsig = _sig;
+            mp_emit_event({ k: "p_nb", n: _k, b: _cur, ak: mp_prog_copy(_n.hlast) });
+        }
+        return;
+    }
+    if (_n.last == undefined) { _n.last = _cur; return; }
+    if (_cur != _n.last) {
+        _n.seq += 1;
+        array_push(_n.pend, { q: _n.seq, d: _cur - _n.last });
+        _n.last = _cur;
+        mp_prog_num_emit_client(_k);
+    } else if (array_length(_n.pend) > 0 && _st.tc % MP_PROG_BCAST_EVERY == 0) {
+        mp_prog_num_emit_client(_k);
+    }
+}
+
+// host: apply joiner deltas once (per session id + sequence number)
+function mp_prog_on_num_delta(_ev) {
+    if (!mp_is_host()) { return; }
+    var _n = mp_progress_state().num[$ _ev.n];
+    if (_n == undefined) { return; }
+    var _last = (_n.hlast[$ _ev.sid] == undefined) ? 0 : _n.hlast[$ _ev.sid];
+    for (var _i = 0; _i < array_length(_ev.it); _i++) {
+        var _it = _ev.it[_i];
+        if (_it.q <= _last) { continue; }
+        mp_prog_num_host_add(_ev.n, _it.d);
+        _last = _it.q;
+    }
+    _n.hlast[$ _ev.sid] = _last;
+}
+
+// joiner: host balance plus the deltas the host has not acknowledged yet
+function mp_prog_on_num_balance(_ev) {
+    if (mp_is_host()) { return; }
+    var _st = mp_progress_state();
+    var _n = _st.num[$ _ev.n];
+    if (_n == undefined) { return; }
+    var _ack = (_ev.ak[$ _st.sid] == undefined) ? 0 : _ev.ak[$ _st.sid];
+    mp_prog_pend_ack(_n, _ack);
+    var _total = _ev.b + mp_prog_pend_sum(_n);
+    if (_total != mp_prog_num_get(_ev.n)) { mp_prog_num_client_set(_ev.n, _total); }
+    _n.last = mp_prog_num_get(_ev.n);
+}
+
+// ---------------------------------------------------------------- quests + turn-in boxes
+
+function mp_prog_quest_state() {
+    var _out = { active: {}, done: {} };
+    var _ks = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        _out.active[$ _ks[_i]] = QUEST_LOG.active.get(_ks[_i]).current_stage;
+    }
+    var _ds = QUEST_LOG.completed.keys();
+    for (var _j = 0; _j < array_length(_ds); _j++) { _out.done[$ _ds[_j]] = true; }
+    return _out;
+}
+
+function mp_prog_quest_poll() {
+    var _st = mp_progress_state();
+    var _cur = mp_prog_quest_state();
+    var _prev = _st.quests;
+    _st.quests = _cur;
+    if (_prev == undefined) { return; }
+    var _names = struct_get_names(_cur.active);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _q = _names[_i];
+        var _old = _prev.active[$ _q];
+        if (_old == undefined) {
+            mp_emit_event({ k: "p_qs", q: _q, st: _cur.active[$ _q] });
+        } else if (_cur.active[$ _q] > _old) {
+            mp_emit_event({ k: "p_qg", q: _q, st: _cur.active[$ _q] });
+        }
+    }
+    var _dn = struct_get_names(_cur.done);
+    for (var _j = 0; _j < array_length(_dn); _j++) {
+        if (_prev.done[$ _dn[_j]] == undefined) { mp_emit_event({ k: "p_qd", q: _dn[_j] }); }
+    }
+}
+
+// chest points of one quest stage that are turn-in boxes: [{loc, cx, cy}]
+function mp_prog_stage_boxes(_aq, _stage) {
+    var _out = [];
+    if (_stage >= _aq.quest.tasks.count()) { return _out; }
+    var _req = _aq.quest.tasks.get(_stage).requirements[Requirement.SuppliedItems];
+    if (_req == undefined) { return _out; }
+    for (var _j = 0; _j < array_length(_req); _j++) {
+        if (_req[_j].type != SupplyType.Chest) { continue; }
+        var _p = trellis_point_location_position(_req[_j].point);
+        array_push(_out, { loc: _p.location_id, cx: _p.pos.x div 8, cy: _p.pos.y div 8 });
+    }
+    return _out;
+}
+
+function mp_prog_box_node(_b) {
+    var _g = GRIDS[_b.loc];
+    if (_g == undefined) { return undefined; }
+    var _ni = _g.try_node_index_for_cell(_b.cx, _b.cy);
+    if (_ni == undefined || _g.node_object_id[_ni] != ObjectId.TurnInBox) { return undefined; }
+    return { grid: _g, ni: _ni, node: _g.node_parent[_ni] };
+}
+
+function mp_prog_erase_stage_boxes(_aq, _from, _to) {
+    for (var _s = _from; _s < _to; _s++) {
+        var _bs = mp_prog_stage_boxes(_aq, _s);
+        for (var _b = 0; _b < array_length(_bs); _b++) {
+            var _r = mp_prog_box_node(_bs[_b]);
+            if (_r != undefined) { erase_object_node(_r.grid, _r.ni); }
+        }
+    }
+}
+
+function mp_prog_on_quest_start(_ev) {
+    if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
+    QUEST_LOG.start(_ev.q, 0);
+    var _st = mp_progress_state();
+    if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = 0; }
+    if (_ev.st > 0) { mp_prog_on_quest_stage({ q: _ev.q, st: _ev.st }); }
+}
+
+// advance without rewards: the player who turned in already got them
+function mp_prog_on_quest_stage(_ev) {
+    var _aq = QUEST_LOG.active.get(_ev.q);
+    if (_aq == undefined) {
+        if (QUEST_LOG.completed.contains(_ev.q)) { return; }
+        mp_prog_on_quest_start({ q: _ev.q, st: 0 });
+        _aq = QUEST_LOG.active.get(_ev.q);
+        if (_aq == undefined) { return; }
+    }
+    if (_aq.current_stage >= _ev.st) { return; }
+    mp_prog_erase_stage_boxes(_aq, _aq.current_stage, _ev.st);
+    _aq.current_stage = _ev.st;
+    if (_ev.st < _aq.quest.tasks.count()) { _aq.initialize_requirements_on_task(_ev.st); }
+    var _st = mp_progress_state();
+    if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = _ev.st; }
+}
+
+// complete without rewards and without a renown entry (renown is synced as a number)
+function mp_prog_on_quest_done(_ev) {
+    var _q = _ev.q;
+    if (QUEST_LOG.completed.contains(_q)) { return; }
+    var _aq = QUEST_LOG.active.get(_q);
+    if (_aq != undefined) {
+        mp_prog_erase_stage_boxes(_aq, _aq.current_stage, _aq.quest.tasks.count());
+        QUEST_LOG.active.remove(_q);
+    }
+    T2R.write("quest_" + string(_q) + "_in_progress", false);
+    T2R.write("quest_" + string(_q) + "_complete", true);
+    QUEST_LOG.completed.insert(_q);
+    QUEST_LOG.completion_timestamps.insert(_q, CALENDAR.time);
+    REQUEST_BOARD_READ_ENTRIES.remove(_q);
+    refresh_achievements([Requirement.CompletedQuest, Requirement.CompletedQuestsInCategory]);
+    var _st = mp_progress_state();
+    if (_st.quests != undefined) {
+        struct_remove(_st.quests.active, _q);
+        _st.quests.done[$ _q] = true;
+    }
+}
+
+function mp_prog_tib_poll() {
+    var _st = mp_progress_state();
+    var _ks = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _aq = QUEST_LOG.active.get(_ks[_i]);
+        var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
+        for (var _b = 0; _b < array_length(_bs); _b++) {
+            var _r = mp_prog_box_node(_bs[_b]);
+            if (_r == undefined || _r.node[$ "inventory"] == undefined) { continue; }
+            var _key = string(_ks[_i]) + ":" + string(_b);
+            var _sig = mp_inventory_sig(_r.node.inventory);
+            if (_st.tib[$ _key] == undefined) {
+                _st.tib[$ _key] = _sig;
+            } else if (_st.tib[$ _key] != _sig) {
+                _st.tib[$ _key] = _sig;
+                mp_emit_event({ k: "p_tib", q: _ks[_i], j: _b, inv: _r.node.inventory.serialize() });
+            }
+        }
+    }
+}
+
+function mp_prog_on_tib(_ev) {
+    var _aq = QUEST_LOG.active.get(_ev.q);
+    if (_aq == undefined) { return; }
+    var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
+    if (_ev.j >= array_length(_bs)) { return; }
+    var _r = mp_prog_box_node(_bs[_ev.j]);
+    if (_r == undefined || _r.node[$ "inventory"] == undefined) { return; }
+    _r.node.inventory.deserialize(_ev.inv);
+    for (var _si = 0; _si < _r.node.inventory.size(); _si++) {
+        var _sl = _r.node.inventory.slot(_si);
+        if (_sl.item == undefined) { _sl.count = 0; }
+    }
+    mp_progress_state().tib[$ (string(_ev.q) + ":" + string(_ev.j))] = mp_inventory_sig(_r.node.inventory);
+}
+
+// ---------------------------------------------------------------- museum + seals
+
+function mp_prog_museum_copy() {
+    var _a = array_create(array_length(MUSEUM_PROGRESS), false);
+    for (var _i = 0; _i < array_length(_a); _i++) { _a[_i] = (MUSEUM_PROGRESS[_i] == true); }
+    return _a;
+}
+
+function mp_prog_museum_poll() {
+    var _st = mp_progress_state();
+    var _cur = mp_prog_museum_copy();
+    if (_st.museum != undefined) {
+        for (var _i = 0; _i < array_length(_cur); _i++) {
+            if (_cur[_i] && !_st.museum[_i]) { mp_emit_event({ k: "p_mu", i: _i }); }
+        }
+    }
+    _st.museum = _cur;
+}
+
+function mp_prog_on_museum(_ev) {
+    if (MUSEUM_PROGRESS[_ev.i] != true) { register_item_to_museum(_ev.i); }
+    var _st = mp_progress_state();
+    if (_st.museum != undefined) { _st.museum[_ev.i] = true; }
+}
+
+function mp_prog_seal_sigs() {
+    var _a = array_create(Seal.LEN, "");
+    for (var _i = 0; _i < Seal.LEN; _i++) { _a[_i] = mp_inventory_sig(SEAL_INVENTORIES[_i]); }
+    return _a;
+}
+
+function mp_prog_seal_poll() {
+    var _st = mp_progress_state();
+    var _cur = mp_prog_seal_sigs();
+    if (_st.seals != undefined) {
+        for (var _i = 0; _i < Seal.LEN; _i++) {
+            if (_cur[_i] != _st.seals[_i]) {
+                mp_emit_event({ k: "p_sl", s: _i, inv: SEAL_INVENTORIES[_i].serialize() });
+            }
+        }
+    }
+    _st.seals = _cur;
+}
+
+function mp_prog_on_seal(_ev) {
+    SEAL_INVENTORIES[_ev.s].deserialize(_ev.inv);
+    var _st = mp_progress_state();
+    if (_st.seals != undefined) { _st.seals[_ev.s] = mp_inventory_sig(SEAL_INVENTORIES[_ev.s]); }
+}
+
+// ---------------------------------------------------------------- live world facts
+
+function mp_prog_fact_sigs() {
+    var _facts = T2R.read_world();
+    var _out = { vals: {}, sigs: {} };
+    var _ks = struct_get_names(_facts);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (mp_progress_is_personal_fact(_ks[_i])) { continue; }
+        _out.vals[$ _ks[_i]] = _facts[$ _ks[_i]];
+        _out.sigs[$ _ks[_i]] = mp_prog_sig(_facts[$ _ks[_i]]);
+    }
+    return _out;
+}
+
+function mp_prog_flap_ok(_name) {
+    var _st = mp_progress_state();
+    if (_st.vol[$ _name] == true) { return false; }
+    var _c = (_st.flap[$ _name] == undefined) ? 0 : _st.flap[$ _name];
+    _st.flap[$ _name] = _c + 1;
+    if (_c + 1 > MP_PROG_FLAP_LIMIT) {
+        _st.vol[$ _name] = true;
+        show_debug_message("[MOMI-MP] progress: fact '" + string(_name) + "' changes too often, no longer synced");
+        return false;
+    }
+    return true;
+}
+
+function mp_prog_fact_poll() {
+    var _st = mp_progress_state();
+    var _cur = mp_prog_fact_sigs();
+    var _prev = _st.facts;
+    _st.facts = _cur.sigs;
+    if (_prev == undefined) { return; }
+    if (_st.tc - _st.flap_t >= MP_PROG_FLAP_WINDOW) { _st.flap = {}; _st.flap_t = _st.tc; }
+    var _chunk = {};
+    var _n = 0;
+    var _names = struct_get_names(_cur.sigs);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _nm = _names[_i];
+        if (_prev[$ _nm] == _cur.sigs[$ _nm]) { continue; }
+        if (!mp_prog_flap_ok(_nm)) { continue; }
+        _chunk[$ _nm] = _cur.vals[$ _nm];
+        _n += 1;
+        if (_n >= MP_PROG_FACT_CHUNK) {
+            mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] });
+            _chunk = {};
+            _n = 0;
+        }
+    }
+    var _del = [];
+    var _pn = struct_get_names(_prev);
+    for (var _d = 0; _d < array_length(_pn); _d++) {
+        if (_cur.sigs[$ _pn[_d]] == undefined && mp_prog_flap_ok(_pn[_d])) { array_push(_del, _pn[_d]); }
+    }
+    if (_n > 0 || array_length(_del) > 0) {
+        mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: _del });
+    }
+}
+
+function mp_prog_on_facts(_ev) {
+    var _st = mp_progress_state();
+    var _names = struct_get_names(_ev.f);
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _nm = _names[_i];
+        if (mp_progress_is_personal_fact(_nm)) { continue; }
+        var _v = _ev.f[$ _nm];
+        if (is_nullish(_v)) { _v = undefined; }
+        T2R.write(_nm, _v);
+        if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
+    }
+    for (var _d = 0; _d < array_length(_ev.del); _d++) {
+        if (mp_progress_is_personal_fact(_ev.del[_d])) { continue; }
+        T2R.write(_ev.del[_d], undefined);
+        if (_st.facts != undefined) { struct_remove(_st.facts, _ev.del[_d]); }
+    }
+}
+
+// ---------------------------------------------------------------- NPC relationships
+
+function mp_prog_npc_data(_i) {
+    var _n = NPCS[_i];
+    return {
+        n:  _i,
+        hp: _n.heart_points,
+        gf: _n.gift_flag,
+        ts: _n.times_spoken_today,
+        tf: _n.talk_flag,
+        gg: _n.gifts_given.keys(),
+        kp: _n.known_gift_preferences.keys(),
+    };
+}
+
+function mp_prog_npc_poll() {
+    var _st = mp_progress_state();
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _d = mp_prog_npc_data(_i);
+        var _sig = json_stringify(_d);
+        var _old = _st.npcs[$ string(_i)];
+        _st.npcs[$ string(_i)] = _sig;
+        if (_old != undefined && _old != _sig) {
+            _d.k = "p_np";
+            mp_emit_event(_d);
+        }
+    }
+}
+
+// exact = snapshot (host value wins); live = hearts only grow, flags last writer
+function mp_prog_npc_apply(_d, _exact) {
+    var _n = NPCS[_d.n];
+    var _old_hp = _n.heart_points;
+    _n.heart_points = _exact ? _d.hp : max(_n.heart_points, _d.hp);
+    _n.gift_flag = _d.gf;
+    _n.times_spoken_today = _d.ts;
+    _n.talk_flag = _d.tf;
+    for (var _a = 0; _a < array_length(_d.gg); _a++) { _n.gifts_given.insert(real(_d.gg[_a])); }
+    for (var _b = 0; _b < array_length(_d.kp); _b++) { _n.known_gift_preferences.insert(real(_d.kp[_b])); }
+    if (_n.heart_points != _old_hp) { _n.report_hearts(); }
+    mp_progress_state().npcs[$ string(_d.n)] = json_stringify(mp_prog_npc_data(_d.n));
+}
+
+// ---------------------------------------------------------------- animals (purchase, birth, care stats)
+
+function mp_prog_stalls() {
+    var _out = [];
+    var _bl = get_buildings();
+    for (var _bi = 0; _bi < _bl.count(); _bi++) {
+        var _b = _bl.get(_bi);
+        if (_b == undefined || _b[$ "stable"] == undefined) { continue; }
+        array_push(_out, _b);
+    }
+    return _out;
+}
+
+function mp_prog_bkey(_b) {
+    return string(_b.top_left_x) + ":" + string(_b.top_left_y) + ":" + string(_b.object_id);
+}
+
+function mp_prog_find_building(_bk) {
+    var _bs = mp_prog_stalls();
+    for (var _i = 0; _i < array_length(_bs); _i++) {
+        if (mp_prog_bkey(_bs[_i]) == _bk) { return _bs[_i]; }
+    }
+    return undefined;
+}
+
+function mp_prog_animal_care(_an) {
+    return {
+        idx: _an.idx, nm: _an.name, cs: _an.cosmetic, ud: _an.unhappy_days,
+        ab: _an.ate_breeding_treat, bw: _an.breeding_with, ft: _an.festival_tier,
+    };
+}
+
+function mp_prog_manger_ser(_stable) {
+    var _f = function(_arr) {
+        var _o = array_create(array_length(_arr), undefined);
+        for (var _i = 0; _i < array_length(_arr); _i++) {
+            if (_arr[_i] != undefined) { _o[_i] = _arr[_i].serialize(); }
+        }
+        return _o;
+    };
+    if (_stable.building.prototype.double_manger) {
+        return { l: _f(_stable.left_inventory), r: _f(_stable.right_inventory) };
+    }
+    return { i: _f(_stable.inventory) };
+}
+
+function mp_prog_manger_load(_arr) {
+    var _o = array_create(array_length(_arr), undefined);
+    for (var _i = 0; _i < array_length(_arr); _i++) {
+        if (!is_nullish(_arr[_i])) { _o[_i] = deserialize_live_item(_arr[_i]); }
+    }
+    return _o;
+}
+
+function mp_prog_animal_poll() {
+    var _st = mp_progress_state();
+    var _seen = {};
+    var _bs = mp_prog_stalls();
+    for (var _bi = 0; _bi < array_length(_bs); _bi++) {
+        var _b = _bs[_bi];
+        var _bk = mp_prog_bkey(_b);
+        for (var _si = 0; _si < _b.stable.stalls.count(); _si++) {
+            var _an = _b.stable.stalls.get(_si);
+            if (_an == undefined) { continue; }
+            var _key = string(_an.idx);
+            _seen[$ _key] = _bk;
+            var _care = json_stringify(mp_prog_animal_care(_an));
+            if (_st.animals != undefined && _st.animals[$ _key] != _bk) {
+                mp_emit_event({ k: "p_an", bk: _bk, a: _an.serialize() });
+                _st.astat[$ _key] = _care;
+            } else if (_st.astat[$ _key] != undefined && _st.astat[$ _key] != _care) {
+                var _c = mp_prog_animal_care(_an);
+                _c.k = "p_as";
+                mp_emit_event(_c);
+            }
+            _st.astat[$ _key] = _care;
+        }
+        var _msig = json_stringify(mp_prog_manger_ser(_b.stable));
+        if (_st.manger[$ _bk] != undefined && _st.manger[$ _bk] != _msig) {
+            var _m = mp_prog_manger_ser(_b.stable);
+            _m.k = "p_am";
+            _m.bk = _bk;
+            mp_emit_event(_m);
+        }
+        _st.manger[$ _bk] = _msig;
+    }
+    if (_st.animals != undefined) {
+        var _old = struct_get_names(_st.animals);
+        for (var _i = 0; _i < array_length(_old); _i++) {
+            if (_seen[$ _old[_i]] == undefined) {
+                // still findable with daycare included = sent to daycare, not removed
+                mp_emit_event({ k: "p_ag", idx: real(_old[_i]), dc: (find_animal(real(_old[_i]), true) != undefined) });
+            }
+        }
+    }
+    _st.animals = _seen;
+}
+
+function mp_prog_on_animal_new(_ev) {
+    var _b = mp_prog_find_building(_ev.bk);
+    if (_b == undefined) { return; }
+    var _have = find_animal(_ev.a.idx, true);
+    if (_have != undefined) {
+        if (!_have.in_daycare() && _have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
+        if (_b.stable.availability() <= 0) { return; }
+        if (_have.in_daycare()) { DAYCARE.remove(DAYCARE.find_lazy(_have)); }
+        else if (_have.stable != undefined) { _have.stable.deregister(_have); }
+    } else {
+        _have = new PlayerAnimal(string_to_animal_kind(_ev.a.kind), _ev.a.variant, string_to_sex(_ev.a.sex), true);
+        _have.deserialize(_ev.a);
+    }
+    if (_b.stable.availability() <= 0) { return; }
+    _b.stable.register(_have, true);
+    var _st = mp_progress_state();
+    if (_st.animals != undefined) { _st.animals[$ string(_have.idx)] = _ev.bk; }
+    _st.astat[$ string(_have.idx)] = json_stringify(mp_prog_animal_care(_have));
+}
+
+function mp_prog_on_animal_gone(_ev) {
+    var _an = find_animal(_ev.idx, true);
+    if (_an == undefined || _an.in_daycare() || _an.stable == undefined) { return; }
+    if (_an.instance != undefined) { instance_destroy(_an.instance); }
+    _an.stable.deregister(_an);
+    if (_ev[$ "dc"] == true) { DAYCARE.push(_an); }
+    var _st = mp_progress_state();
+    if (_st.animals != undefined) { struct_remove(_st.animals, string(_ev.idx)); }
+    struct_remove(_st.astat, string(_ev.idx));
+}
+
+function mp_prog_on_animal_care(_ev) {
+    var _an = find_animal(_ev.idx, true);
+    if (_an == undefined) { return; }
+    _an.name = _ev.nm;
+    _an.cosmetic = is_nullish(_ev.cs) ? undefined : _ev.cs;
+    _an.unhappy_days = _ev.ud;
+    _an.ate_breeding_treat = _ev.ab;
+    _an.breeding_with = is_nullish(_ev.bw) ? undefined : _ev.bw;
+    _an.festival_tier = is_nullish(_ev.ft) ? undefined : _ev.ft;
+    mp_progress_state().astat[$ string(_ev.idx)] = json_stringify(mp_prog_animal_care(_an));
+}
+
+function mp_prog_on_manger(_ev) {
+    var _b = mp_prog_find_building(_ev.bk);
+    if (_b == undefined) { return; }
+    var _s = _b.stable;
+    if (_s.building.prototype.double_manger) {
+        if (_ev[$ "l"] == undefined || _ev[$ "r"] == undefined) { return; }
+        _s.left_inventory = mp_prog_manger_load(_ev.l);
+        _s.right_inventory = mp_prog_manger_load(_ev.r);
+    } else {
+        if (_ev[$ "i"] == undefined) { return; }
+        _s.inventory = mp_prog_manger_load(_ev.i);
+    }
+    mp_progress_state().manger[$ _ev.bk] = json_stringify(mp_prog_manger_ser(_s));
+}
+
+// ---------------------------------------------------------------- snapshot (host build / joiner apply)
+
+function mp_progress_snapshot_build(_snap) {
+    try {
+        var _st = mp_progress_state();
+        var _qs = mp_prog_quest_state();
+        var _ts = {};
+        var _dn = struct_get_names(_qs.done);
+        for (var _i = 0; _i < array_length(_dn); _i++) {
+            _ts[$ _dn[_i]] = QUEST_LOG.completion_timestamps.get(_dn[_i]);
+        }
+        var _mus = [];
+        for (var _m = 0; _m < array_length(MUSEUM_PROGRESS); _m++) {
+            if (MUSEUM_PROGRESS[_m] == true) { array_push(_mus, _m); }
+        }
+        var _seals = [];
+        for (var _s = 0; _s < Seal.LEN; _s++) { array_push(_seals, SEAL_INVENTORIES[_s].serialize()); }
+        var _npcs = [];
+        for (var _n = 0; _n < NpcId.LEN; _n++) { array_push(_npcs, mp_prog_npc_data(_n)); }
+        _snap.progress = {
+            ver:     1,
+            gold:    ARI.gold,
+            renown:  ARI.renown,
+            acks:    { g: mp_prog_copy(_st.num.g.hlast), r: mp_prog_copy(_st.num.r.hlast) },
+            active:  _qs.active,
+            done:    struct_get_names(_qs.done),
+            done_ts: _ts,
+            museum:  _mus,
+            seals:   _seals,
+            boxes:   mp_collect_turn_in_boxes(),
+            npcs:    _npcs,
+        };
+    } catch (_e) { mp_prog_err("snapshot_build", _e); }
+}
+
+function mp_prog_snap_num(_k, _bal, _acks) {
+    var _st = mp_progress_state();
+    var _n = _st.num[$ _k];
+    var _ack = _acks[$ _st.sid];
+    if (_ack == undefined) { _n.pend = []; } else { mp_prog_pend_ack(_n, _ack); }
+    mp_prog_num_client_set(_k, _bal + mp_prog_pend_sum(_n));
+    _n.last = mp_prog_num_get(_k);
+}
+
+function mp_progress_snapshot_apply(_snap) {
+    var _p = _snap[$ "progress"];
+    if (_p == undefined || mp_is_host()) { return; }
+    var _st = mp_progress_state();
+    try { mp_prog_snap_num("g", _p.gold, _p.acks.g); } catch (_e1) { mp_prog_err("snap_gold", _e1); }
+    try { mp_prog_snap_num("r", _p.renown, _p.acks.r); } catch (_e2) { mp_prog_err("snap_renown", _e2); }
+    try {
+        mp_strip_turn_in_boxes(); // before start(): stale boxes would trip initialize_requirements_on_task asserts
+        QUEST_LOG.active.clear();
+        QUEST_LOG.completed.clear();
+        QUEST_LOG.completion_timestamps.clear();
+        for (var _d = 0; _d < array_length(_p.done); _d++) {
+            QUEST_LOG.completed.insert(_p.done[_d]);
+            QUEST_LOG.completion_timestamps.insert(_p.done[_d], _p.done_ts[$ _p.done[_d]]);
+        }
+        var _an = struct_get_names(_p.active);
+        for (var _a = 0; _a < array_length(_an); _a++) {
+            try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
+            catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
+        }
+        mp_strip_turn_in_boxes();
+        mp_reinsert_turn_in_boxes(_p.boxes);
+    } catch (_e3) { mp_prog_err("snap_quests", _e3); }
+    try {
+        for (var _m = 0; _m < array_length(_p.museum); _m++) {
+            if (MUSEUM_PROGRESS[_p.museum[_m]] != true) { register_item_to_museum(_p.museum[_m]); }
+        }
+        for (var _s = 0; _s < Seal.LEN; _s++) { SEAL_INVENTORIES[_s].deserialize(_p.seals[_s]); }
+    } catch (_e4) { mp_prog_err("snap_museum_seals", _e4); }
+    try {
+        for (var _n = 0; _n < array_length(_p.npcs); _n++) { mp_prog_npc_apply(_p.npcs[_n], true); }
+    } catch (_e5) { mp_prog_err("snap_npcs", _e5); }
+
+    // rebuild baselines so nothing adopted here is echoed back. Museum baseline = host list only,
+    // so donations the joiner already had are sent to the host on the next poll (union).
+    global.__buildings = undefined;
+    try {
+        _st.quests = mp_prog_quest_state();
+        var _hm = array_create(array_length(MUSEUM_PROGRESS), false);
+        for (var _h = 0; _h < array_length(_p.museum); _h++) { _hm[_p.museum[_h]] = true; }
+        _st.museum = _hm;
+        _st.seals = mp_prog_seal_sigs();
+        _st.tib = {};
+        _st.facts = mp_prog_fact_sigs().sigs;
+        _st.animals = undefined;
+        _st.astat = {};
+        _st.manger = {};
+        mp_prog_animal_poll();
+    } catch (_e6) { mp_prog_err("snap_baseline", _e6); }
+    _st.ready = true;
+}
+
+// ---------------------------------------------------------------- events + tick
+
+function mp_progress_apply_event(_ev) {
+    var _k = _ev[$ "k"];
+    if (!is_string(_k) || string_copy(_k, 1, 2) != "p_") { return false; }
+    var _st = mp_progress_state();
+    if (mp_is_host()) { _st.ready = true; }
+    if (!_st.ready) { return true; }
+    try {
+        if      (_k == "p_nd")  { mp_prog_on_num_delta(_ev); }
+        else if (_k == "p_nb")  { mp_prog_on_num_balance(_ev); }
+        else if (_k == "p_qs")  { mp_prog_on_quest_start(_ev); }
+        else if (_k == "p_qg")  { mp_prog_on_quest_stage(_ev); }
+        else if (_k == "p_qd")  { mp_prog_on_quest_done(_ev); }
+        else if (_k == "p_tib") { mp_prog_on_tib(_ev); }
+        else if (_k == "p_mu")  { mp_prog_on_museum(_ev); }
+        else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
+        else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
+        else if (_k == "p_np")  { mp_prog_npc_apply(_ev, false); }
+        else if (_k == "p_an")  { mp_prog_on_animal_new(_ev); }
+        else if (_k == "p_ag")  { mp_prog_on_animal_gone(_ev); }
+        else if (_k == "p_as")  { mp_prog_on_animal_care(_ev); }
+        else if (_k == "p_am")  { mp_prog_on_manger(_ev); }
+    } catch (_e) { mp_prog_err(_k, _e); }
+    return true;
+}
+
+function mp_prog_guarded(_name, _fn) {
+    try { _fn(); } catch (_e) { mp_prog_err(_name, _e); }
+}
+
+function mp_progress_tick() {
+    var _st = mp_progress_state();
+    if (_st.role != deulo_mp_role()) {
+        global.mp_prog = undefined;
+        _st = mp_progress_state();
+    }
+    if (!instance_exists(obj_ari) || QUEST_LOG == undefined || NPCS == undefined
+        || T2R == undefined || GRIDS == undefined) { return; }
+    if (mp_is_host()) { _st.ready = true; }
+    if (!_st.ready) { return; }
+    _st.tc += 1;
+    mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
+    mp_prog_guarded("renown", function() { mp_prog_num_tick("r"); });
+    if (_st.tc % MP_PROG_POLL_EVERY == 0) {
+        mp_prog_guarded("quests", mp_prog_quest_poll);
+        mp_prog_guarded("boxes", mp_prog_tib_poll);
+        mp_prog_guarded("museum", mp_prog_museum_poll);
+        mp_prog_guarded("seals", mp_prog_seal_poll);
+        mp_prog_guarded("npcs", mp_prog_npc_poll);
+        mp_prog_guarded("animals", mp_prog_animal_poll);
+    }
+    if (_st.tc % MP_PROG_FACT_EVERY == 0) { mp_prog_guarded("facts", mp_prog_fact_poll); }
+}

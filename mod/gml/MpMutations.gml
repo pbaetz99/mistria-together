@@ -402,6 +402,7 @@ function mp_apply_player_events(state) {
 
         if ev.k == "astate" { mp_apply_animal_state(ev); continue; }
         if ev.k == "bell"   { mp_apply_bell(ev); continue; }
+        if mp_progress_apply_event(ev) { continue; } // MP_PROGRESS_HOOK
 
         var eloc = (ev[$ "loc"] != undefined) ? ev.loc : fallback_loc;
         if eloc < 0 || eloc >= array_length(GRIDS) { continue; }
