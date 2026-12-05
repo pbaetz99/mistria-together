@@ -240,6 +240,20 @@ function mp_safe_room_position_near(_gx, _gy) {
     return undefined;
 }
 
+// The new grids registered their chests and machines on load; the game only resets these registries
+// on load (Game.gml:28/44), so the replaced grids' nodes would stay craftable, sellable and processed.
+function mp_forget_old_nodes(_old) {
+    var _keep = function(_n, _old) {
+        for (var _i = 0; _i < array_length(_old); _i++) {
+            var _ni = _old[_i].try_node_index_for_cell(_n.top_left_x, _n.top_left_y);
+            if _ni != undefined && _old[_i].node_parent[_ni] == _n { return false; }
+        }
+        return true;
+    };
+    STORAGE_NODES.retain(_keep, _old);
+    FACTORIES.retain(_keep, _old);
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
@@ -266,9 +280,13 @@ function mp_world_apply(snapshot) {
         if file_exists(tpath) { farm_buffer = buffer_load(tpath); }
     }
 
+    var _old_grids = [];
     if snapshot[$ "dyn_grids"] != undefined {
         var dgs    = snapshot.dyn_grids;
         var dcount = array_length(dgs);
+        for (var oi = 0; oi < DYNAMIC_GRIDS.count(); oi++) {
+            if DYNAMIC_GRIDS.get(oi) != undefined { array_push(_old_grids, DYNAMIC_GRIDS.get(oi)); }
+        }
         global.__dynamic_grids = ListFromArray(array_create(dcount, undefined));
         for (var i = 0; i < dcount; i++) {
             var dg = dgs[i];
@@ -315,6 +333,7 @@ function mp_world_apply(snapshot) {
             grid.load(data, tb);
             load_npc_farms(grid);
             grid.is_setup = true;
+            if GRIDS[i] != undefined { array_push(_old_grids, GRIDS[i]); }
             GRIDS[i] = grid;
             applied++;
         } catch (e) {
@@ -323,6 +342,7 @@ function mp_world_apply(snapshot) {
     }
 
     if farm_buffer != undefined { buffer_delete(farm_buffer); }
+    mp_forget_old_nodes(_old_grids);
 
     mp_apply_world_facts(snapshot);
     mp_apply_scene_history(snapshot);
