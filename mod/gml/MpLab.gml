@@ -601,6 +601,84 @@ function mp_lab_partner_kiss() {
     return mp_partner_kiss(_g) ? "walk" : "kiss";
 }
 
+// ---------------------------------------------------------------- marriage (MpMarriage.gml)
+
+// Bond, open questions, ring/scroll/recipe, and what the partner reports (mb/mwd/mv).
+function mp_lab_marriage() {
+    var _m = global.mp_mar;
+    var _p = global.mp_partner;
+    return {
+        bond: global.mp_bond,
+        day: mp_mar_day_of(CALENDAR.time),
+        out: _m.out, inq: _m.inq, cal: _m.cal, wed: _m.wed, cool: _m.cool,
+        idle: mp_mar_idle(), near: mp_mar_near(), npc_taken: mp_mar_npc_taken(),
+        ring: ARI.inventory.item_id_quantity(ItemId.EngagementRing),
+        scroll: ARI.inventory.item_id_quantity(ItemId.EngagementRingRecipeScroll),
+        recipe: ARI.recipe_unlocks[ItemId.EngagementRing],
+        wedding_date_game: ARI.wedding_date,
+        popup: ANCHOR.get_menu(Menu.Popup) != undefined,
+        calendar: ANCHOR.get_menu(Menu.Calendar) != undefined,
+        partner: (_p == undefined) ? undefined : { mb: _p[$ "mb"], mwd: _p[$ "mwd"], mv: _p[$ "mv"] },
+    };
+}
+
+// Set the bond on both sides in one step (test set-up). _days: wedding day = today + _days (engaged/married only).
+function mp_lab_bond(_b, _days) {
+    var _wd = (_b == "engaged" || _b == "married") ? mp_mar_day_of(CALENDAR.time) + real(_days) : -1;
+    var _v = global.mp_bond.v + 1;
+    mp_bond_apply(_b, _wd, _v);
+    var _pid = mp_mar_pid();
+    if _pid != undefined { mp_emit_event({ k: "mpb", to: _pid, b: _b, wd: _wd, v: _v }); }
+    return global.mp_bond;
+}
+
+// Back to "not together" with a new recipe scroll allowed. Run it on both sides to reset a lab run completely.
+function mp_lab_bond_reset() {
+    mp_lab_bond("none", 0);
+    global.mp_bond.sc = false;
+    global.mp_mar = mp_mar_new();
+    return global.mp_bond;
+}
+
+// Press Throw on the partner: _kind "a" = Ask Out (empty hand), "p" = Discuss (ring in toolbar slot _slot).
+function mp_lab_ask(_kind, _slot) {
+    var _g = mp_lab_partner();
+    if _g == undefined { return "no partner here"; }
+    ARI.held_item_index = real(_slot);
+    if _kind == "a" {
+        if !mp_marriage_can_ask_out(_g) { return "cannot ask out"; }
+        mp_marriage_ask_out(_g);
+    } else {
+        if !mp_marriage_can_propose(_g) { return "cannot propose"; }
+        mp_marriage_propose(_g);
+    }
+    return "asked";
+}
+
+// Tap a button of the open popup: "no" = first (Back), "yes" = last (Interact).
+function mp_lab_popup(_which) {
+    var _menu = ANCHOR.get_menu(Menu.Popup);
+    if _menu == undefined { return "no popup"; }
+    ANCHOR.tap_node(_which == "no" ? _menu.buttons.first() : _menu.buttons.last());
+    return "tapped " + _which;
+}
+
+// Pick today + _days in the open calendar as a tap would (then answer the confirmation with mp_lab_popup yes).
+function mp_lab_cal_pick(_days) {
+    var _ui = ANCHOR.get_menu(Menu.Calendar);
+    if _ui == undefined { return "no calendar"; }
+    var _t = CALENDAR.time + days(real(_days));
+    if !mp_mar_date_ok(_t) { return "filtered out"; }
+    _ui.time = _t;
+    _ui.select_callback(_ui);
+    return "picked";
+}
+
+function mp_lab_give(_item, _n) {
+    ARI.give_item(string_to_item_id(_item), real(_n));
+    return ARI.inventory.item_id_quantity(string_to_item_id(_item));
+}
+
 // ---------------------------------------------------------------- session
 
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
@@ -701,6 +779,13 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
+        mmapi_debug_register_fn("mp_lab_marriage", mp_lab_marriage, { description: "bond, questions, ring, scroll" });
+        mmapi_debug_register_fn("mp_lab_bond", mp_lab_bond, { description: "set the bond on both sides" });
+        mmapi_debug_register_fn("mp_lab_bond_reset", mp_lab_bond_reset, { description: "bond back to none (lab only)" });
+        mmapi_debug_register_fn("mp_lab_ask", mp_lab_ask, { description: "Ask Out / propose to the partner" });
+        mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
+        mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
+        mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }

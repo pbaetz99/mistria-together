@@ -74,6 +74,26 @@ status_error           = "Something went wrong. Choose your farm again."
 # Name when the other player's name has not arrived yet (used mid-sentence, so lower case)
 partner_unknown        = "your partner"
 
+# Marriage between the two players (MpMarriage.gml). {} is a name unless noted.
+ask_out         = "Ask Out"
+ask_out_q       = "{} would like to start dating you."
+propose_q       = "{} asks: Will you marry me?"
+not_ready       = "{} isn't ready yet."
+no_answer       = "{} didn't answer."
+dating_now      = "You and {} are dating now."
+wedding_on      = "Your wedding is on {}."  # {} is a date
+wedding_today   = "Today is your wedding day! Meet {}."
+vow_q           = "{} and you. Ready to say \"I do\"?"
+vow_yes         = "I do"
+vow_no          = "Not yet"
+married_now     = "You and {} are married!"
+morning_greet   = "Good morning, {}."
+row_bond        = "Partner"
+bond_none       = "Not together"
+bond_dating     = "Dating {}"
+bond_engaged    = "Engaged to {} (wedding {})"
+bond_married    = "Married to {}"
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]

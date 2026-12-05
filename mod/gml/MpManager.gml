@@ -154,6 +154,9 @@ function mp_write_state() {
         whost:       mp_is_host(),
         zz:          mp_asleep(),
         zw:          global.mp_bed_wait != undefined,
+        mb:          global.mp_bond.b,   // the bond, see MpMarriage.gml
+        mwd:         global.mp_bond.wd,
+        mv:          global.mp_bond.v,
         wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
@@ -169,6 +172,7 @@ function mp_write_sleep_state() {
     if _s != undefined {
         _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session;
         _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
+        _s.mb = global.mp_bond.b; _s.mwd = global.mp_bond.wd; _s.mv = global.mp_bond.v;
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         save_text_file(mp_dir() + "/out.json", json_stringify(_s));
         return;

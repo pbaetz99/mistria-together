@@ -13,7 +13,8 @@ function mp_partner_awake() {
 function mp_partner_can_give(_g) {
     if !_g.visible || !ari_can_talk() || !mp_partner_awake() { return false; }
     var _it = ARI.held_item();
-    return _it != undefined && _it.prototype.giftable; // par_NPC.gml:1283-1285
+    // The ring is for the proposal (MpMarriage.gml), not a gift.
+    return _it != undefined && _it.prototype.giftable && _it.item_id != ItemId.EngagementRing; // par_NPC.gml:1283-1285
 }
 
 // The held unit leaves the hand like a villager gift (par_NPC.gml:1266) and goes to the partner.
@@ -55,6 +56,20 @@ function mp_partner_start_kiss(_g, _card, _walk) {
     obj_ari.fsm.blackboard.insert("partner_old_cardinal", _old_card);
 }
 
+// The partner's kiss reaches us: kiss when standing next to the ghost, a heart over our head otherwise.
+function mp_partner_kiss_or_heart(_pid) {
+    var _g = mp_find_ghost(_pid);
+    var _near = _g != undefined && _g.visible
+        && point_distance(_g.x, _g.y, obj_ari.x, obj_ari.y) <= MP_KISS_REACH
+        && obj_ari.fsm.current_state_id() == PlayerState.Default;
+    if _near {
+        mp_partner_start_kiss(_g, (_g.x < obj_ari.x) ? Cardinal.East : Cardinal.West, false);
+    } else {
+        obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
+    }
+    return _near;
+}
+
 // true when _ev was a romance event (handled or not meant for us).
 function mp_partner_on_event(_ev, _pid) {
     if _ev.k != "mpg" && _ev.k != "mpk" { return false; }
@@ -66,15 +81,7 @@ function mp_partner_on_event(_ev, _pid) {
                 create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("gift_received", [_ev.from])));
             }
         } else if instance_exists(obj_ari) {
-            var _g = mp_find_ghost(_pid);
-            var _near = _g != undefined && _g.visible
-                && point_distance(_g.x, _g.y, obj_ari.x, obj_ari.y) <= MP_KISS_REACH
-                && obj_ari.fsm.current_state_id() == PlayerState.Default;
-            if _near {
-                mp_partner_start_kiss(_g, (_g.x < obj_ari.x) ? Cardinal.East : Cardinal.West, false);
-            } else {
-                obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
-            }
+            var _near = mp_partner_kiss_or_heart(_pid);
             show_debug_message("[MOMI-MP] partner kiss: " + (_near ? "kiss" : "heart"));
         }
     } catch (_e) {

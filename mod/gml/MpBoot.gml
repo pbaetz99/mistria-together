@@ -49,6 +49,7 @@ function deulo_multiplayer_frame() {
     if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
         _rt.in_world = false;
         global.mp_last_state = undefined;
+        mp_bond_load(undefined); // the next save brings its own bond (or none)
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
@@ -65,6 +66,7 @@ function deulo_multiplayer_frame() {
         mp_progress_tick(); // MP_PROGRESS_HOOK
         mp_tick();
         mp_world_tick();
+        mp_marriage_tick();
         // cost of this tick in microseconds, for the lab (mp_lab_session reads and resets max/sum)
         var _us = get_timer() - _t0;
         _rt.tick_us     = _us;
