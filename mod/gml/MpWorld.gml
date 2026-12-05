@@ -438,7 +438,10 @@ function mp_world_apply(snapshot) {
 
     var target_x = keep_x;
     var target_y = keep_y;
-    if mp_room_pos_has_object(keep_x, keep_y) && !mp_room_pos_is_bed(keep_x, keep_y) {
+    // Only a lying player (Dummy) may stay on a bed cell: walking there, the game's collision_check reads the fresh
+    // grid's missing node renderers (obj_ari.gml:417, bad object undefined) until the taxi below re-enters the room.
+    var _lying = mp_room_pos_is_bed(keep_x, keep_y) && obj_ari.fsm.current_state_id() != PlayerState.Default;
+    if mp_room_pos_has_object(keep_x, keep_y) && !_lying {
         var _moved = false;
         if snapshot[$ "host_pid"] != undefined {
             var _hg = mp_find_ghost(string(snapshot.host_pid));
