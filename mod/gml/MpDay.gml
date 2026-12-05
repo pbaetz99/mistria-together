@@ -1,4 +1,9 @@
-// Day end: only the host ends the day. The joiner follows the host's new day.
+// Day end: both players sleep. Whoever reaches the end-of-day screen first waits there ("Next Day"
+// locked) until the partner sleeps too or passes out at 2:00. Then each game starts its new day and the
+// joiner takes over the host's world. Only if the partner is not connected does nobody wait.
+global.mp_partner        = undefined;   // latest state of the other player (remote.json)
+global.mp_sleep_locked   = false;       // we locked "Next Day" and have to unlock it
+global.mp_sleep_label    = undefined;   // original button text while we show "Waiting..."
 global.mp_host_cal       = undefined;   // latest host calendar/clock seen by the joiner
 global.mp_host_clk       = undefined;
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
@@ -25,13 +30,54 @@ function mp_world_is_busy() {
     return false;
 }
 
-// Joiner's bed: show a hint instead of the sleep popup.
-function mp_day_bed_interact(_node) {
-    if !mp_joiner_active() { return undefined; }
-    var _proto = _node[$ "prototype"];
-    if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
-    create_notification("misc_local/mp_host_ends_day", 120);
-    return true;
+function mp_asleep() {
+    return ANCHOR.get_menu(Menu.Eod) != undefined;
+}
+
+// The relay reports a connected peer in mp_status.json.
+function mp_partner_connected() {
+    var _s = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
+    return is_struct(_s) && (_s[$ "peers"] ?? 0) > 0;
+}
+
+// The new day may start once the partner sleeps too, is already in the new day, or is not connected.
+function mp_partner_lets_day_end() {
+    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    var _p = global.mp_partner;
+    if _p == undefined || _p[$ "zz"] == true { return true; }
+    return _p[$ "cal"] != undefined && _p.cal > CALENDAR.time;
+}
+
+// Lock "Next Day" on the end-of-day screen until the partner sleeps too.
+function mp_sleep_gate_tick() {
+    var _eod = ANCHOR.get_menu(Menu.Eod);
+    if _eod == undefined { global.mp_sleep_locked = false; global.mp_sleep_label = undefined; return; }
+    var _btn = _eod[$ "next_day_button"];
+    if _btn == undefined { return; }
+    if mp_partner_lets_day_end() {
+        if global.mp_sleep_locked {
+            _btn.unlock();
+            if global.mp_sleep_label != undefined { _btn.text_label.set_text(global.mp_sleep_label); }
+            global.mp_sleep_locked = false;
+        }
+        return;
+    }
+    if global.mp_sleep_locked || !_btn.unlocked { return; }  // locked by the game itself = already tapped
+    _btn.lock();
+    global.mp_sleep_locked = true;
+    global.mp_sleep_label  = _btn.text_label.text;
+    _btn.text_label.set_text(deulo_mp_str("eod_waiting"));
+}
+
+// Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
+// end-of-day/new-day work on a local copy (growth, weeds, animals). The host does it himself and his
+// snapshot replaces hers, so none of it may be sent.
+function mp_local_only() {
+    if mp_asleep() { return true; }
+    if mp_is_host() { return false; }
+    return global.mp_resync_wait > 0
+        || (global.mp_synced_cal != undefined && CALENDAR.time != global.mp_synced_cal)
+        || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal);
 }
 
 function mp_day_remember_host(_s) {

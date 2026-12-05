@@ -557,6 +557,5 @@ function deulo_mp_on_menu_closed(_ctx) {
 function deulo_mp_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
-    if (_ctx[$ "key"] == "misc_local/mp_host_ends_day") { return deulo_mp_str("toast_host_ends_day"); }
     return undefined;
 }

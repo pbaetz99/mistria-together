@@ -95,6 +95,22 @@ function mp_lab_count(_name) {
     return ARI.inventory.item_id_quantity(string_to_item_id(_name));
 }
 
+// Items lying on the ground in the current room: "item_id x count" per stack.
+function mp_lab_ground_all() {
+    var _out = [];
+    with obj_item {
+        var _n = self.items.count();
+        array_push(_out, (_n > 0 ? item_id_to_string(self.items.get(0).item_id) : "?") + "x" + string(_n));
+    }
+    return _out;
+}
+
+// Set the multiplayer role like the menu does (off/host/join).
+function mp_lab_role(_r) {
+    deulo_mp_set_role(_r);
+    return deulo_mp_role();
+}
+
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -602,6 +618,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
+        mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
+        mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }

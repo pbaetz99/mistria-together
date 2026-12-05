@@ -677,8 +677,8 @@ function mp_apply_event(grid, ev, is_current) {
 
     if kind == "isp" {
         if !is_current {
-
-            if global.mp_picked_up[$ ev.g] != undefined { return false; }
+            // Ids repeat when an item lands on the same spot again: a new spawn ends an old pickup mark.
+            if global.mp_picked_up[$ ev.g] != undefined { global.mp_picked_up[$ ev.g] = undefined; }
             var llst = grid.lost_items;
             for (var li = 0; li < llst.count(); li++) {
                 var le = llst.get(li);
@@ -740,6 +740,11 @@ function mp_apply_event(grid, ev, is_current) {
         } else {
 
             global.mp_picked_up[$ ev.g] = true;
+            // Also out of that location's ground list, or the next world snapshot would bring it back.
+            var plst = grid.lost_items;
+            for (var pi = plst.count() - 1; pi >= 0; pi--) {
+                if plst.get(pi)[$ "mp_gid"] == ev.g { plst.remove(pi); }
+            }
         }
         return false;
     }

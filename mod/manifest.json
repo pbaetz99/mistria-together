@@ -7,7 +7,6 @@
     "requires_hooks": [
         "ui.menu_opened",
         "ui.menu_closed",
-        "local.missing",
-        "object.interact"
+        "local.missing"
     ]
 }
