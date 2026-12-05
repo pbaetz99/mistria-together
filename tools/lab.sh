@@ -85,13 +85,8 @@ case "$cmd" in
   cmd)   # lab.sh cmd a "add_item hoe" – Zeile in der Spielkonsole (F2) ausführen
     use_display; xdotool key F2 sleep 0.6 type --delay 25 "$*"; xdotool key Return sleep 0.6 key F2 ;;
   continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
-  role)  # lab.sh role a host|join – Journal → Zahnrad → Multiplayer (y 918 mit Konsole, 826 ohne: MP_ROW_Y) → Mode
-    n=1; [[ "${1:?host oder join}" == join ]] && n=2
-    use_display
-    xdotool key Escape sleep 1.2 mousemove 1756 912 sleep 0.2 click 1 sleep 1.2 mousemove 446 "${MP_ROW_Y:-918}" sleep 0.2 click 1 sleep 1.2
-    for _ in $(seq "$n"); do xdotool mousemove 1290 678 sleep 0.2 click 1 sleep 1.5; done
-    xdotool key Escape
-    ;;
+  role)  # lab.sh role a off|host|join – über den Debug-Agenten (die Zeile „Farm“ öffnet jetzt ein Auswahlfenster)
+    python3 -I "$(dirname "$0")/mmapi.py" "$inst" mp_lab_role "${1:?off, host oder join}" ;;
   relay) # lab.sh relay a host | lab.sh relay b join [ip]
     mode="${1:?host oder join}"
     if alive "$dir/relay.pid"; then echo "Relay läuft schon: $(cat "$dir/relay.pid")"; exit 0; fi
