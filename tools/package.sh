@@ -13,4 +13,15 @@ for rid in win-x64 linux-x64; do
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
+# Ordner für sie (Windows): Mod, Relay, Kurzanleitung, Versionsstand. MOMI lädt sie selbst (über 100 MB).
+WIN="$DIST/Mistria-Multiplayer-Windows"
+mkdir -p "$WIN/Multiplayer"
+cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
+cp "$DIST/relay-windows/MomiMpRelay.exe" "$WIN/"
+cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
+printf 'Mod %s, Stand %s vom %s\n' "$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")" \
+  "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
+if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows (dort teilen)
+  "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$WIN" /my-files
+fi
 du -sh "$DIST"/*

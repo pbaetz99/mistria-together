@@ -1,0 +1,86 @@
+Fields of Mistria zu zweit – Einrichtung unter Windows
+=====================================================
+
+In diesem Ordner:
+- Multiplayer        = der Mod
+- MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation)
+- VERSION.txt        = Stand des Mods. Muss bei euch beiden gleich sein.
+
+Dauer: etwa 15 Minuten.
+
+
+1. Spiel einmal starten
+-----------------------
+Fields of Mistria über Steam installieren, einmal starten, bis das Titelbild kommt, dann beenden.
+
+
+2. Spielstände sichern (nur beim ersten Mal)
+---------------------------------------------
+Windows-Taste + R drücken, eingeben:  %LOCALAPPDATA%\FieldsOfMistria
+Den Ordner "saves" an einen sicheren Ort kopieren (z. B. auf den Desktop).
+
+
+3. Mod in den Spielordner legen
+-------------------------------
+Steam > Bibliothek > Rechtsklick auf "Fields of Mistria" > Verwalten > Lokale Dateien durchsuchen.
+Im geöffneten Ordner einen neuen Ordner "mods" anlegen (falls es ihn noch nicht gibt).
+Den Ordner "Multiplayer" aus diesem Paket hinein kopieren.
+Ergebnis: ...\Fields of Mistria\mods\Multiplayer
+
+
+4. MOMI herunterladen und ausführen
+-----------------------------------
+MOMI ist das Programm, das Mods ins Spiel einbaut. Offizielle Seite:
+https://github.com/Garethp/Mods-of-Mistria-Installer/releases/tag/v0.18.0
+Dort unter "Assets" die Datei "ModsOfMistriaInstaller.exe" laden (ca. 200 MB).
+Starten. Meldet Windows "Der Computer wurde durch Windows geschützt":
+"Weitere Informationen" > "Trotzdem ausführen".
+In MOMI auf "Install" klicken und warten, bis es fertig meldet.
+Wichtig: Nach jedem Spiel-Update und nach jedem neuen Mod-Paket MOMI noch einmal ausführen.
+
+
+5. Verbindungsprogramm starten
+------------------------------
+MomiMpRelay.exe doppelklicken. Es öffnet sich ein schwarzes Fenster. Offen lassen, solange ihr spielt.
+Fragt die Windows-Firewall nach: "Zugriff zulassen".
+Auch hier kann "Windows hat den PC geschützt" kommen: "Weitere Informationen" > "Trotzdem ausführen".
+
+
+6. Im Spiel verbinden
+---------------------
+Spiel starten. Neues Spiel mit deiner eigenen Figur anlegen (oder deinen Spielstand laden).
+Dann: Esc > Zahnrad (Einstellungen) > "Multiplayer". Dort:
+- Host IP: anklicken und die Adresse eintragen, die er dir gibt
+  (gleiches WLAN: seine Heimnetz-Adresse; sonst seine Tailscale-Adresse, siehe unten). Bestätigen.
+- Join code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.
+- Mode: so oft anklicken, bis "Join" dasteht (Off > Host > Join).
+Oben steht dann "Connected (1 peer)". Seine Welt kommt nach spätestens 20 Sekunden.
+Mode wird nicht gespeichert: nach jedem Spielstart wieder auf "Join" stellen.
+Host IP und Join code bleiben gespeichert.
+
+
+Wenn ihr nicht im selben WLAN seid: Tailscale
+---------------------------------------------
+Tailscale verbindet eure Rechner sicher übers Internet.
+1. tailscale.com > Download für Windows, installieren, anmelden.
+2. Er gibt dir seinen PC in seinem Tailscale frei (Einladung oder "Share").
+3. Als Host IP seine Tailscale-Adresse eintragen (beginnt mit 100.).
+
+
+Gut zu wissen
+-------------
+- Die gemeinsame Welt liegt bei ihm. Du hast deine eigene Figur, dein Inventar und deine Werkzeuge.
+- Nur er beendet den Tag. Dein Bett zeigt dann "Only the host ends the day."
+  Schläft er, startet der neue Tag bei dir von selbst.
+- Bist du gerade in der Mine, startet dein neuer Tag, sobald du sie verlässt.
+- Spielst du später allein, ändert das nur deinen eigenen Spielstand, nicht die gemeinsame Welt.
+- Legt über Nacht nichts auf den Boden.
+
+
+Wenn es nicht klappt
+--------------------
+- "Not connected": Läuft MomiMpRelay.exe? Stimmt Host IP? Stimmt der Join code bei beiden genau?
+  Läuft bei ihm das Spiel mit Mode "Host" und sein Verbindungsprogramm?
+- Kein Mod im Spiel (kein Reiter "Multiplayer"): MOMI noch einmal ausführen.
+- VERSION.txt bei euch beiden vergleichen. Unterschiedlich: das neuere Paket nehmen,
+  den Ordner "Multiplayer" ersetzen, MOMI erneut ausführen.
