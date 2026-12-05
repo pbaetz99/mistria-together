@@ -39,29 +39,28 @@ In MOMI auf "Install" klicken und warten, bis es fertig meldet.
 Wichtig: Nach jedem Spiel-Update und nach jedem neuen Mod-Paket MOMI noch einmal ausführen.
 
 
-5. Verbindungsprogramm starten
-------------------------------
-MomiMpRelay.exe doppelklicken. Es öffnet sich ein schwarzes Fenster. Offen lassen, solange ihr spielt.
+5. Verbindungsprogramm in den Autostart legen (einmalig)
+--------------------------------------------------------
+Das Programm hat kein Fenster. Es läuft unsichtbar im Hintergrund und startet mit Windows.
+Rechtsklick auf MomiMpRelay.exe > "Verknüpfung erstellen". Dann Windows-Taste + R, eingeben:  shell:startup
+In den Ordner, der sich öffnet, die neue Verknüpfung ziehen.
+Dann die Verknüpfung dort einmal doppelklicken (oder Windows neu starten).
 Fragt die Windows-Firewall nach: "Zugriff zulassen".
 Auch hier kann "Windows hat den PC geschützt" kommen: "Weitere Informationen" > "Trotzdem ausführen".
-
-Damit es künftig von selbst startet (einmalig):
-Rechtsklick auf MomiMpRelay.exe > "Verknüpfung erstellen". Dann Windows-Taste + R, eingeben:  shell:startup
-In den Ordner, der sich öffnet, die neue Verknüpfung ziehen. Ab dann läuft das Programm nach jedem
-Windows-Start im Hintergrund, und du musst nur noch das Spiel starten.
+Ab dann musst du nur noch das Spiel starten. Ein zweiter Doppelklick schadet nicht: es läuft immer nur eins.
 
 
 6. Im Spiel verbinden
 ---------------------
 Spiel starten. Neues Spiel mit deiner eigenen Figur anlegen (oder deinen Spielstand laden).
-Dann: Esc > Zahnrad (Einstellungen) > "Multiplayer". Dort:
-- Host IP: anklicken und  192.168.178.28  eintragen (seine Adresse im gemeinsamen WLAN). Bestätigen.
+Dann: Esc > Zahnrad (Einstellungen) > "Co-op". Dort:
+- Farm: anklicken und "Join a farm" wählen.
+- Host's address: anklicken und  192.168.178.28  eintragen (seine Adresse im gemeinsamen WLAN). Bestätigen.
   Seid ihr nicht im selben WLAN: seine Tailscale-Adresse, siehe unten.
-- Join code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.
-- Mode: so oft anklicken, bis "Join" dasteht (Off > Host > Join).
-Oben steht dann "Connected (1 peer)". Seine Welt kommt nach spätestens 20 Sekunden.
-Mode wird nicht gespeichert: nach jedem Spielstart wieder auf "Join" stellen.
-Host IP und Join code bleiben gespeichert.
+- Invite code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.
+Oben unter "Status" steht dann "On ...'s farm" mit seinem Namen. Seine Welt kommt nach spätestens 20 Sekunden.
+Das alles merkt sich dein Spielstand. Ab dann reicht "Continue", die Verbindung kommt von selbst.
+Allein spielen: "Farm" auf "Solo" stellen.
 
 
 Wenn ihr nicht im selben WLAN seid: Tailscale
@@ -69,7 +68,7 @@ Wenn ihr nicht im selben WLAN seid: Tailscale
 Tailscale verbindet eure Rechner sicher übers Internet.
 1. tailscale.com > Download für Windows, installieren, anmelden.
 2. Er gibt dir seinen PC in seinem Tailscale frei (Einladung oder "Share").
-3. Als Host IP seine Tailscale-Adresse eintragen (beginnt mit 100.).
+3. Als Host's address seine Tailscale-Adresse eintragen (beginnt mit 100.).
 
 
 Gut zu wissen
@@ -81,13 +80,14 @@ Gut zu wissen
   Danach startet der neue Tag bei euch beiden.
 - Gegenstände am Boden bleiben über Nacht liegen.
 - Spielst du später allein, ändert das nur deinen eigenen Spielstand, nicht die gemeinsame Welt.
-- Gehst du zurück zum Titelbild, steht Mode wieder auf "Off".
+- Gehst du zurück zum Titelbild, bist du erst einmal "Solo". Beim Laden verbindet der Spielstand wieder.
 
 
 Wenn es nicht klappt
 --------------------
-- "Not connected": Läuft MomiMpRelay.exe? Stimmt Host IP? Stimmt der Join code bei beiden genau?
-  Läuft bei ihm das Spiel mit Mode "Host" und sein Verbindungsprogramm?
-- Kein Mod im Spiel (kein Reiter "Multiplayer"): MOMI noch einmal ausführen.
+- "Co-op helper isn't running": Die Verknüpfung im Autostart-Ordner doppelklicken (Schritt 5).
+- "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
+- "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
+- Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
 - VERSION.txt bei euch beiden vergleichen. Unterschiedlich: das neuere Paket nehmen,
   den Ordner "Multiplayer" ersetzen, MOMI erneut ausführen.

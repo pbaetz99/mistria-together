@@ -48,7 +48,10 @@ Das fertige Relay liegt im Paket `dist/`. Du brauchst dafür kein .NET.
 
 - Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./MomiMpRelay` eingeben. Startet es nicht, zuerst
   `chmod +x MomiMpRelay` eingeben.
-- Windows (nicht getestet): `dist\relay-windows\MomiMpRelay.exe` doppelklicken.
+- Windows (nicht getestet): `dist\relay-windows\MomiMpRelay.exe` doppelklicken. Es öffnet kein Fenster und läuft
+  im Hintergrund. Beenden über den Task-Manager.
+
+Ein zweiter Start (Autostart und Doppelklick) beendet sich gleich wieder still, es läuft immer nur ein Relay.
 
 Das Relay nutzt den Netzkanal UDP Port 7777.
 
@@ -58,27 +61,30 @@ Auf dem Host-PC (Linux) startet das Relay automatisch als Benutzerdienst `mistri
 legen.
 ## 5. Im Spiel einstellen
 
-Das musst du bei jedem Spielstart tun, auch nach dem Laden deines Spielstands. Der Modus wird nicht gespeichert.
-Den Verbindungscode dagegen speichert das Spiel.
+Das macht ihr einmal je Spielstand. Der Spielstand merkt sich „Farm“, „Invite code“ und „Host's address“. Beim
+nächsten Mal genügt „Continue“, die Verbindung kommt von selbst.
 
-Einstellungen, Reiter „Multiplayer“:
+Einstellungen, Reiter „Co-op“:
 
-- **Mode** (Modus): Jeder Klick schaltet weiter: Off, Host, Join, Off.
-  - Du: Host.
-  - Sie: Join.
-- **Host IP** (nur sie): die Adresse deines PCs. Im Heimnetz ist das die Adresse im lokalen Netz, übers Internet
-  die VPN-Adresse (siehe Abschnitt 6).
-- **Join code** (Verbindungscode, beide): Denselben Code eintragen und im Fenster bestätigen. Legt ihr euch
-  vorher fest.
+- **Farm**: anklicken und wählen.
+  - Du: „Open my farm“.
+  - Sie: „Join a farm“.
+  - Allein spielen: „Solo“.
+- **Host's address** (nur bei „Join a farm“): die Adresse deines PCs. Im Heimnetz ist das die Adresse im lokalen
+  Netz, übers Internet die VPN-Adresse (siehe Abschnitt 6).
+- **Invite code** (beide): Denselben Code eintragen und im Fenster bestätigen. Legt ihr euch vorher fest.
+- **Advanced**: zeigt Port und Sync interval. Normalerweise nicht nötig.
 
 So läuft eine Sitzung ab:
 
-1. Du: Relay starten, Spiel starten, deinen Spielstand laden, Modus auf Host stellen.
-2. Sie: Relay starten, Spiel starten, ihren Spielstand laden, Modus auf Join stellen, Host IP und Code eintragen.
+1. Du: Spiel starten, „Continue“. Beim ersten Mal „Farm“ auf „Open my farm“ stellen.
+2. Sie: Spiel starten, „Continue“. Beim ersten Mal „Farm“ auf „Join a farm“, dazu Host's address und Invite code.
 3. Sie bekommt deine Welt. Das dauert kurz. Ihre Figur, ihr Inventar, ihre Werkzeuge und Fertigkeiten bleiben ihre.
-4. Zum Schluss erst das Spiel schließen, dann das Relay.
 
-Falscher oder fehlender Code: Dein Relay schreibt „wrong join code“, und sie kommt nicht hinein.
+Solange ihr verbunden seid, läuft die Uhr weiter, wenn einer mit Alt+Tab ein anderes Fenster wählt. Öffnet einer
+ein Menü, bleibt die Uhr wie im Spiel allein bei beiden stehen.
+
+Falscher Code: Bei ihr steht „Invite code doesn't match…“, und sie kommt nicht hinein.
 
 ## 6. Netz
 
@@ -107,7 +113,7 @@ startet der neue Tag bei beiden, und ihre Welt wird durch deine ersetzt.
 - Gegenstände am Boden bleiben über Nacht liegen, bei beiden.
 - Ihr Spielstand wird nach jedem Tageswechsel automatisch gespeichert. Er enthält ihre Figur und eine Kopie der
   gemeinsamen Welt.
-- Wer zum Titelbild zurückgeht, hat danach wieder Mode „Off“.
+- Wer zum Titelbild zurückgeht, spielt danach erst einmal „Solo“. Beim Laden stellt der Spielstand die Rolle wieder her.
 
 **Achtung:** Spielt sie später allein, landet alles nur in ihrem Spielstand. Deine Welt bleibt unverändert. Ihr
 gemeinsamer Fortschritt steht im Spielstand des Hosts, also in deinem.
@@ -139,13 +145,14 @@ Alles, was hier nicht als getestet steht, ist nicht getestet.
 
 ## 9. Probleme
 
-- **Kein Reiter „Multiplayer“:** MOMI erneut starten (Abschnitt 3). Prüfen, dass der Ordner direkt `Multiplayer`
+- **Kein Reiter „Co-op“:** MOMI erneut starten (Abschnitt 3). Prüfen, dass der Ordner direkt `Multiplayer`
   heißt.
-- **Status zeigt „not connected“:** Läuft das Relay auf beiden PCs? Ist der Code gleich? Stimmt die Host IP?
-  Ist UDP 7777 in der Firewall offen?
-- **Die andere Figur (der Geist) fehlt:** Prüfe dasselbe wie oben. Hast du den Modus nach dem Start neu gesetzt?
+- **Status „Co-op helper isn't running“:** Das Relay läuft nicht (Abschnitt 4).
+- **Status „Can't reach the farm…“:** Stimmt Host's address? Läuft dein Spiel mit „Open my farm“? Ist UDP 7777 in
+  der Firewall offen?
+- **Die andere Figur fehlt:** Prüfe dasselbe wie oben.
 - **Sie hat keine Welt:** Bis zu 20 Sekunden warten. Das Spiel fragt von selbst noch einmal nach.
-- **Falscher Code:** Dein Relay schreibt „wrong join code“. Beide Codes vergleichen.
+- **Status „Invite code doesn't match…“:** Beide Codes vergleichen.
 - **Nach einem Spiel-Update ist der Mod weg:** MOMI erneut starten (Abschnitt 3).
 - **Steam hat Spielstände überschrieben:** Spiel vorher beenden. Dann die Sicherung aus Abschnitt 2 zurückkopieren.
   Linux: `cp -a ~/saves-sicherung/. ~/.local/share/FieldsOfMistria/saves/`. Windows (nicht getestet): den Ordner
