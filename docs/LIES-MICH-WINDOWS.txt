@@ -113,6 +113,14 @@ Gut zu wissen
 - Gehst du zurück zum Titelbild, bist du erst einmal "Solo". Beim Laden verbindet der Spielstand wieder.
 
 
+Absturzberichte
+---------------
+Stürzt das Spiel ab, schickt das Verbindungsprogramm den Fehlerbericht von allein an seinen PC, über eure
+eigene Verbindung (nichts geht ins Internet). Du musst nichts tun. Ist er gerade nicht verbunden, geht der
+Bericht beim nächsten Verbinden raus. Er enthält deinen Windows-Benutzernamen (in Dateipfaden) und deine
+Spieleinstellungen, und er bleibt auf euren beiden PCs.
+
+
 Wenn es nicht klappt
 --------------------
 - "Co-op helper isn't running": Die Verknüpfung im Autostart-Ordner doppelklicken (Schritt 5).

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MomiMpRelay.Configuration;
+using MomiMpRelay.Crash;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Modes;
@@ -74,11 +75,13 @@ static class Program
 
         var reporter = new StatusReporter(mpDir);
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
-        var host = new RelayHost(port, mpDir, outPath, remotePath, reporter, joinCode);
-        var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter, joinCode);
+        var crash = new CrashReporter(mpDir);
+        var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
+        var host = new RelayHost(port, mpDir, outPath, remotePath, reporter, joinCode, crash);
+        var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter, joinCode, crash);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
-            (modePort, code, token) => new RelayHost(portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token),
-            (hostName, modePort, code, token) => new RelayClient(hostName, portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token));
+            (modePort, code, token) => new RelayHost(portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code, crash).RunAsync(token),
+            (hostName, modePort, code, token) => new RelayClient(hostName, portOverride ?? modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code, crash).RunAsync(token));
 
         int exitCode = 0;
         bool errored = false;
@@ -105,7 +108,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await statusTask;
+                await Task.WhenAll(statusTask, crashTask);
             }
             catch { }
             reporter.TryDelete();

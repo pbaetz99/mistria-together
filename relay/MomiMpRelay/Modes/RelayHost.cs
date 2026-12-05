@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
 using LiteNetLib;
+using MomiMpRelay.Crash;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
@@ -22,9 +23,11 @@ public sealed class RelayHost
     readonly string _remotePath;
     readonly StatusReporter _reporter;
     readonly string _key;
+    readonly CrashReporter? _crash;
 
-    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
+    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null, CrashReporter? crash = null)
     {
+        _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
         _port = port;
         _mpDir = mpDir;
@@ -141,6 +144,9 @@ public sealed class RelayHost
                     // One bad state must never end the session.
                     RelayLogger.Error($"[HOST] Local state update failed: {ex.Message}");
                 }
+                foreach (var (session, _) in sessions)
+                    if (_crash?.TrySendPending(packet => RelayTransport.SendEncoded(session.Peer, packet)) == true)
+                        break;
                 await Task.Delay(PollMs, ct);
             }
         }
@@ -192,6 +198,11 @@ public sealed class RelayHost
         }
         async Task HandlePacket(ClientSession session, RelayPacket packet, CancellationToken token)
         {
+            if (packet.Kind == RelayPacketKind.CrashReport)
+            {
+                CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+                return;
+            }
             if (packet.Kind != RelayPacketKind.Json)
                 return;
             var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));

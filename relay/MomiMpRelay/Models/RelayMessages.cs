@@ -20,6 +20,8 @@ public enum RelayPacketKind : byte
 {
     Json = 1,
     SnapshotChunk = 2,
+    /// <summary>Crash report for the partner: int32 LE length of the error part, the error_log.json bytes, then the log tail.</summary>
+    CrashReport = 3,
 }
 
 public readonly record struct RelayPacket(RelayPacketKind Kind, byte[] Data);
@@ -31,6 +33,8 @@ public enum SnapshotFileId : byte
 }
 
 public readonly record struct SnapshotChunk(SnapshotFileId FileId, int Sequence, byte[] Data);
+
+public readonly record struct CrashReportData(byte[] Error, byte[] Log);
 
 [JsonConverter(typeof(RelayControlJsonConverter))]
 public sealed record RelayControl

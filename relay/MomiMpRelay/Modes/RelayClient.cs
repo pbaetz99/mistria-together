@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.Channels;
 using LiteNetLib;
+using MomiMpRelay.Crash;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
@@ -13,9 +14,10 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayClient
 {
     const int PollMs = 50, MaxReconnectDelaySeconds = 10;
-    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key;
-    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
+    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key; readonly CrashReporter? _crash;
+    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null, CrashReporter? crash = null)
     {
+        _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
         _host = host;
         _port = port;
@@ -121,6 +123,7 @@ public sealed class RelayClient
                 var state = raw is null ? null : PlayerState.Parse(raw);
                 if (state is not null)
                     RelayTransport.Send(peer, state, ct);
+                _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
                 await Task.Delay(PollMs, ct);
             }
             catch (OperationCanceledException) { return; }
@@ -135,6 +138,11 @@ public sealed class RelayClient
         {
             await foreach (var packet in messages.ReadAllAsync(ct))
             {
+                if (packet.Kind == RelayPacketKind.CrashReport)
+                {
+                    CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+                    continue;
+                }
                 if (packet.Kind == RelayPacketKind.SnapshotChunk)
                 {
                     if (RelayPacketCodec.TryDecodeSnapshotChunk(packet, out var chunk))

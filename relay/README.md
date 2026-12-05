@@ -158,6 +158,9 @@ MomiMpRelay/
     RelayFileStore.cs
   Logging/
     RelayLogger.cs
+  Crash/
+    CrashReporter.cs
+    CrashReportStore.cs
   Models/
     RelayLimits.cs
     RelayMessages.cs
@@ -214,8 +217,13 @@ LiteNetLib provides reliable ordered UDP delivery. Relay packets have a small bi
 
 - JSON packets contain typed relay messages encoded as UTF-8 JSON.
 - Snapshot packets contain a typed file ID, sequence number, and raw binary bytes.
+- Crash report packets contain the length of the error part, the game's `error_log.json` and the last 400 lines of `log.txt`.
 
 Snapshot data is sent in MTU-safe chunks. The receiver validates ordering, expected chunk counts, byte totals, and complete multi-file transfer state before creating `mp_apply_world`.
+
+### Crash reports
+
+The relay watches `error_log.json` in the game data directory (the parent of `momi_mp`) every 3 s. A crash newer than the one remembered in `momi_mp/crash_last.txt` is saved as `own-<yyyyMMdd-HHmmss>.json` and `.log.txt` in `momi_mp/crash_reports` and sent to the partner as one reliable packet (error part plus log tail, 256 KiB each). The partner relay saves it as `partner-<timestamp>` and logs `[CRASH] partner crash report saved: <path>`. The first run treats an existing `error_log.json` as already handled. With no partner connected the report is held and sent on the next connect; at most one is sent per minute and the newest wins. The newest 20 reports are kept. Received reports are only written to disk, never read or run, and travel only over the existing session. The report contains the Windows user name (in paths) and the game settings; it goes to the partner PC only.
 
 ### Limits and peer validation
 
@@ -228,6 +236,7 @@ All caps are named constants in `Models/RelayLimits.cs`; the identity and rate-l
 | JSON packet | 4 MiB | A state carries at most 320 events (tens to hundreds of KB). |
 | Snapshot chunk | 900 bytes sent, 1024 accepted | MTU-safe. |
 | Snapshot file | 64 MiB each | The world snapshot is about the size of a save (single-digit MB). |
+| Crash report | 256 KiB error part + 256 KiB log tail; 20 kept | Enough for a GML backtrace and context; bounds disk use. |
 | Snapshot requests | 1 per 5 s per host (a reconnect does not reset it), never two at once | Building a snapshot stalls the host game. A dropped request is logged once; the game asks again. |
 
 - Oversized or malformed packets are dropped and logged; they never reach the game files. The sender applies the same caps, so it never sends what the other side would reject.

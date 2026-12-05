@@ -19,6 +19,15 @@ static class RelayTransport
         peer.Send(packet, DeliveryMethod.ReliableOrdered);
     }
 
+    /// <summary>Sends an already encoded packet; false when the peer is not connected.</summary>
+    public static bool SendEncoded(NetPeer peer, byte[] packet)
+    {
+        if (peer.ConnectionState != ConnectionState.Connected)
+            return false;
+        peer.Send(packet, DeliveryMethod.ReliableOrdered);
+        return true;
+    }
+
     public static void SendSnapshotChunk(NetPeer peer, SnapshotFileId fileId, int sequence,
         byte[] bytes, int offset, int count, CancellationToken ct)
     {
