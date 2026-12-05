@@ -508,6 +508,11 @@ function mp_client_reset_watered() {
     } catch (_e) { show_debug_message("[MOMI-MP] reset watered retile failed: " + string(_e)); }
 }
 
+// The joiner's world copy is on its way: asked for and not applied yet, or the apply trigger is waiting.
+function mp_world_apply_pending() {
+    return mp_joiner_active() && (global.mp_resync_wait > 0 || file_exists(mp_dir() + "/mp_apply_world"));
+}
+
 function mp_world_tick() {
     if mp_is_host() {
 

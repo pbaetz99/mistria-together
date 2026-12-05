@@ -53,7 +53,7 @@ function deulo_multiplayer_frame() {
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
-    if (deulo_mp_role() == "off") { mp_mar_show_end(true); return; } // Solo in the middle of a ceremony: give the screen back
+    if (deulo_mp_role() == "off") { mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();

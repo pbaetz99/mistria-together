@@ -19,12 +19,17 @@ global.mp_gift_pool = ["rose_tea", "jasmine_tea", "cup_of_tea", "iced_coffee", "
 
 // ---------------------------------------------------------------- the ceremony
 
+// Fade and freeze of a show that ended under the game's own screen, still to give back (mp_mar_restore_tick).
+// Kept apart from global.mp_mar: a save change replaces that struct, the black screen would stay.
+global.mp_mar_restore = undefined;
+
 function mp_mar_show_active() { return global.mp_mar.show != undefined; }
 
 // Both said "I do": the show starts as soon as the player is free (the vow window is still closing).
 function mp_mar_show_start() {
     var _m = global.mp_mar;
     if _m.show != undefined { return; }
+    global.mp_mar_restore = undefined; // an older show's pending restore must not fade under this one
     var _fc = mp_mar_fc();
     _m.greet = mp_mar_day_of(CALENDAR.time); // no "Good morning" right after the vows
     _m.show = { ph: "wait", f: _fc, t0: _fc, frozen: false, faded: false, music: false, kissed: false, toasted: false, gone: -1 };
@@ -86,6 +91,35 @@ function mp_mar_music_on(_s) {
     }
 }
 
+// Gives the fade and the frozen player back. _r: { faded, frozen, abrupt } (the show itself or a pending restore).
+function mp_mar_restore_screen(_r) {
+    try {
+        if _r.faded && SCREEN_FADER != undefined && !SCREEN_FADER.is_in() {
+            if _r.abrupt { SCREEN_FADER.snap_in(); } else { SCREEN_FADER.fade_in(MP_SHOW_FADE_FRAMES); }
+        }
+    } catch (_e1) { show_debug_message("[MOMI-MP] ceremony fade restore failed: " + string(_e1)); }
+    try {
+        if _r.frozen && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
+            obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1115-1117)
+            obj_ari.par.set_animation(AnimationName.Idle);
+            obj_ari.par.set_base_loop();
+        }
+    } catch (_e2) { show_debug_message("[MOMI-MP] ceremony freeze restore failed: " + string(_e2)); }
+}
+
+// The show ended while a scene, trip or the end of day owned the screen: the fade and the freeze wait here and are
+// given back once the game is free (never under the game's own fades). Every sync tick, from mp_mar_show_tick.
+// A world apply (instant trip) may swap the room and the player; a fade left black is then the only thing to undo.
+function mp_mar_restore_tick() {
+    var _r = global.mp_mar_restore;
+    if _r == undefined { return; }
+    if !instance_exists(obj_ari) { global.mp_mar_restore = undefined; return; }
+    if mp_mar_game_owns_screen() { return; }
+    global.mp_mar_restore = undefined;
+    if _r.faded && SCREEN_FADER != undefined && !SCREEN_FADER.is_out() { _r.faded = false; } // the game faded in itself
+    mp_mar_restore_screen(_r);
+}
+
 // Gives everything back; safe to call at any time, also twice. _abrupt: no fade (disconnect, a new save).
 // Each step has its own try: one failing step must not leave the screen black or the player frozen.
 function mp_mar_show_end(_abrupt) {
@@ -96,18 +130,8 @@ function mp_mar_show_end(_abrupt) {
     _m.sready = -1;
     var _owned = false;
     try { _owned = instance_exists(obj_ari) && mp_mar_game_owns_screen(); } catch (_e0) { _owned = false; }
-    try {
-        if _s.faded && !_owned && SCREEN_FADER != undefined && !SCREEN_FADER.is_in() {
-            if _abrupt { SCREEN_FADER.snap_in(); } else { SCREEN_FADER.fade_in(MP_SHOW_FADE_FRAMES); }
-        }
-    } catch (_e1) { show_debug_message("[MOMI-MP] ceremony fade restore failed: " + string(_e1)); }
-    try {
-        if _s.frozen && !_owned && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
-            obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1115-1117)
-            obj_ari.par.set_animation(AnimationName.Idle);
-            obj_ari.par.set_base_loop();
-        }
-    } catch (_e2) { show_debug_message("[MOMI-MP] ceremony freeze restore failed: " + string(_e2)); }
+    var _r = { faded: _s.faded, frozen: _s.frozen, abrupt: _abrupt };
+    if _owned { global.mp_mar_restore = _r; } else { mp_mar_restore_screen(_r); }
     try {
         if _s.music && MUSIC_PLAYER != undefined { MUSIC_PLAYER.refresh(); }
     } catch (_e3) { show_debug_message("[MOMI-MP] ceremony music restore failed: " + string(_e3)); }
@@ -127,7 +151,7 @@ function mp_mar_show_fallback() {
 function mp_mar_show_tick() {
     var _m = global.mp_mar;
     var _s = _m.show;
-    if _s == undefined { return; }
+    if _s == undefined { mp_mar_restore_tick(); return; }
     var _fc = mp_mar_fc();
     if global.mp_partner == undefined {
         if _s.gone < 0 { _s.gone = _fc; }
@@ -147,7 +171,7 @@ function mp_mar_show_tick() {
     var _pid = mp_mar_pid();
     switch _s.ph {
         case "wait":
-            if mp_mar_idle() {
+            if mp_mar_idle() && !mp_world_apply_pending() { // a world copy on its way would swap room and player under the fade
                 obj_ari.fsm.change_state(PlayerState.Cutscene);
                 _s.frozen = true;
                 SCREEN_FADER.fade_out(MP_SHOW_FADE_FRAMES);
