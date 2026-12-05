@@ -1,6 +1,8 @@
-object_create("obj_mp_ghost", undefined, {
+// Parent par_interactable like obj_void_ari, so the partner gets the villager prompts (MpPartner.gml).
+object_create("obj_mp_ghost", object_reserve("par_interactable"), {
     sprite_index: spr_npc_mask,
     create: function() {
+        event_inherit(ObjectEvent.Create);
         mask_index = spr_npc_mask;
         z = 0;
         self.par = new PlayerAnimationRuntime();
@@ -31,6 +33,27 @@ object_create("obj_mp_ghost", undefined, {
         self.mp_render_fails      = 0;
         self.mp_use_offscreen     = (self.par[$ "render_offscreen"] != undefined);
         depth = get_instance_depth(self.y);
+
+        // Prompts as on a villager (par_NPC.gml:1263, 1476); the Kissing state treats the ghost as its partner
+        // and calls partner.me.set_animation/set_cardinality, kissing, anim_speed, bark_emitter (AriFsm.gml:1180-1272).
+        self.bark_emitter = new BarkEmitter(self, 0, -38);
+        self.kissing      = false;
+        self.anim_speed   = 1;
+        self.mp_kiss_pose = false;
+        self.mp_kiss_card = Cardinal.South;
+        self.me           = self;
+        function set_animation(_name) { self.mp_kiss_pose = (_name == "kiss"); }
+        function set_cardinality(_c) {
+            self.mp_kiss_card = _c;
+            self.image_xscale = (_c == Cardinal.West) ? -1 : 1; // kiss particle side, as par_NPC.gml:604
+        }
+        self.register_interaction(InputId.Throw, "misc_local/give_item",
+            function() { mp_partner_give(self); },
+            function() { return mp_partner_can_give(self); });
+        self.register_interaction(InputId.SecondaryInteract, "misc_local/kiss",
+            function() { mp_partner_kiss(self); },
+            function() { return mp_partner_can_kiss(self); },
+            false);
     },
     step: function() {
 
@@ -39,6 +62,7 @@ object_create("obj_mp_ghost", undefined, {
             instance_destroy();
             return;
         }
+        self.bark_emitter.on_step(self.z);
 
         var moved = false;
         var cur_c = self.cardinal;
@@ -99,6 +123,7 @@ object_create("obj_mp_ghost", undefined, {
             if ci == 1 { card = Cardinal.North; }
             if ci == 2 { card = Cardinal.West;  }
             if ci == 3 { card = Cardinal.South; }
+            if self.mp_kiss_pose { card = self.mp_kiss_card; } // a local Kissing state holds the pose
             if self.cardinal != card {
                 self.cardinal = card;
                 self.par.set_cardinal(card);
@@ -114,6 +139,7 @@ object_create("obj_mp_ghost", undefined, {
             var new_anim = is_move
                 ? (moved ? AnimationName.Walk : AnimationName.Idle)
                 : rba;
+            if self.mp_kiss_pose { new_anim = AnimationName.Kiss; }
             if self.mp_current_animation != new_anim {
                 self.par.set_animation(new_anim);
                 self.mp_current_animation = new_anim;

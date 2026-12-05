@@ -45,6 +45,9 @@ bed_wait               = "The night starts when you're both in bed."
 bed_waiting            = "Waiting for your partner... Press E or move to get up."
 partner_in_bed         = "Your partner is in bed."
 
+# Toast when the other player gives you an item ({} = their name)
+gift_received          = "{} gave you a gift!"
+
 # Mode values
 role_off               = "Off"
 role_host              = "Host"

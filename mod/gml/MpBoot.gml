@@ -84,6 +84,6 @@ function deulo_multiplayer_register_callbacks() {
     mp_lab_register();
 }
 
-mmapi_mod_declare("deulo_multiplayer", "5.0.0");
+mmapi_mod_declare("deulo_multiplayer", "5.1.0");
 deulo_multiplayer_register();
 deulo_multiplayer_register_callbacks();

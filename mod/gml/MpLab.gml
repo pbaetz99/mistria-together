@@ -539,6 +539,34 @@ function mp_lab_essence(_cx, _cy, _set) {
     return "none";
 }
 
+// ---------------------------------------------------------------- partner (gifts, kisses)
+
+function mp_lab_partner() {
+    var _g = undefined;
+    with obj_mp_ghost { if self.visible { _g = self; } }
+    return _g;
+}
+
+// Give the item in toolbar slot _slot to the partner through the prompt's own functions (MpPartner.gml).
+function mp_lab_partner_give(_slot) {
+    var _g = mp_lab_partner();
+    if _g == undefined { return "no partner here"; }
+    ARI.held_item_index = _slot;
+    var _it = ARI.held_item();
+    if _it == undefined { return "empty slot"; }
+    if !mp_partner_can_give(_g) { return "cannot give " + item_id_to_string(_it.item_id); }
+    return item_id_to_string(mp_partner_give(_g).item_id);
+}
+
+// Press Kiss on the partner: "walk" when the player walks over first, "kiss" when already beside her/him.
+function mp_lab_partner_kiss() {
+    var _g = mp_lab_partner();
+    if _g == undefined { return "no partner here"; }
+    if obj_ari.fsm.current_state_id() != PlayerState.Default { return "busy"; }
+    if !mp_partner_can_kiss(_g) { return "cannot kiss"; }
+    return mp_partner_kiss(_g) ? "walk" : "kiss";
+}
+
 // ---------------------------------------------------------------- session
 
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
@@ -634,6 +662,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
+        mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
+        mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
