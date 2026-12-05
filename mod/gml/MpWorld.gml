@@ -420,6 +420,9 @@ function mp_world_apply(snapshot) {
     var _di = _old_grid.dyn_index;
     var _here = (_di == undefined) ? undefined : DYNAMIC_GRIDS.try_get(_di);
     if _here != undefined && _here.location_id != _old_grid.location_id { _here = undefined; }
+    // The interior is gone from the host's world: its index is not in the new list, so the old grid cannot stay current
+    // (Game.gml room_end, barn/coop case, reads DYNAMIC_GRIDS.get(GRID.dyn_index)); the room restarts on the template then.
+    var _interior_gone = _old_grid.dyn_index != undefined && _here == undefined;
     if _here == undefined { _di = undefined; }
     GRID = _here ?? GRIDS[CURRENT_LOCATION_ID];
     // The host's list already holds the items lying here; drop the local copies before the room is
@@ -476,7 +479,7 @@ function mp_world_apply(snapshot) {
                       : "FAILED (no clear tile; kept original)"));
     }
 
-    GRID = _old_grid;
+    if !_interior_gone { GRID = _old_grid; }
     var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID), _di);
     itin.set_instant(true);
     itin.set_exact_position(target_x, target_y);
