@@ -148,6 +148,13 @@ function deulo_mp_set_role(_new_role) {
 
     if (_new_role == "join") { global.mp_world_adopted = false; }
     mp_day_forget();
+    // Sync baselines belong to the save and role they were taken in (same reset as mp_world_apply).
+    global.mp_prog        = undefined;
+    global.mp_grid_loc    = -1;
+    global.mp_items_prev  = undefined;
+    global.mp_recv_pickup = {};
+    global.mp_animal_prev = {};
+    global.mp_bldg_out    = {};
     // Ask again until a world arrives: the relay gives up after 20 s if the host is not hosting yet.
     if (_new_role == "join") { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
 
