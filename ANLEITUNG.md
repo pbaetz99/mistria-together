@@ -94,16 +94,16 @@ Fremde im gleichen Netz ab, ersetzt aber kein VPN.
 
 ## 7. Schlafen und Tagesende
 
-Nur der Host beendet den Tag. Ihr Bett zeigt dann: „Only the host ends the day.“ (So steht es im Spiel.)
+Ihr geht beide schlafen. Wer zuerst im Bett liegt, sieht beim Tagesende „Waiting...“ statt „Next Day“ und wartet,
+bis der andere auch schläft. Wer um 2:00 Uhr noch wach ist, wird ohnmächtig und hat die üblichen Nachteile. Danach
+startet der neue Tag bei beiden, und ihre Welt wird durch deine ersetzt.
 
-- Wenn du schläfst, oder wenn beide um 2:00 Uhr ohnmächtig werden, startet bei ihr der neue Tag. Post und Ausdauer
-  werden für sie neu berechnet. Ihre Welt wird durch deine ersetzt. Ihr seid am selben Datum, es gibt keinen
-  doppelten Tag.
+- Ist einer nicht verbunden, wartet niemand.
+- Die Versandkiste zahlt einmal, in die gemeinsame Kasse.
+- Gegenstände am Boden bleiben über Nacht liegen, bei beiden.
 - Ihr Spielstand wird nach jedem Tageswechsel automatisch gespeichert. Er enthält ihre Figur und eine Kopie der
   gemeinsamen Welt.
-- Ist sie gerade in der Mine, wenn du schläfst, spielt sie dort ihren Tag zu Ende. Der neue Tag startet bei ihr,
-  sobald sie die Mine verlässt (oder dort um 2:00 Uhr ohnmächtig wird).
-- Legt nichts über Nacht auf den Boden. Ob es den Tageswechsel übersteht, ist nicht getestet.
+- Wer zum Titelbild zurückgeht, hat danach wieder Mode „Off“.
 
 **Achtung:** Spielt sie später allein, landet alles nur in ihrem Spielstand. Deine Welt bleibt unverändert. Ihr
 gemeinsamer Fortschritt steht im Spielstand des Hosts, also in deinem.
@@ -123,7 +123,7 @@ Getestet (zwei Spiele auf einem PC):
 
 Pro Spieler (getestet): Inventar, Werkzeuge, Fertigkeiten.
 
-Pro Spieler (getestet): Mine. Jeder hat seine eigene, ihr seht euch dort nicht.
+Pro Spieler (getestet): Mine. Jeder hat seine eigene, ihr seht euch dort nicht. Der Tag wechselt erst, wenn beide schlafen.
 
 Nicht getestet:
 

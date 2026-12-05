@@ -63,7 +63,7 @@ im Test gelaufen.
 | Bodenitems | teilweise | getestet: kein Duplikat, Host behält | gemeinsam | S |
 | Uhr, Kalender, Wetter | ja, Host zu Joiner | Datum und Uhrzeit getestet, Wetter nicht | gemeinsam | – |
 | Gebäude bauen | teilweise, Gefahr doppelter ID | nicht getestet | gemeinsam | M |
-| Schlafen, Tageswechsel | ja, nur der Host beendet den Tag | getestet (Joinerin übernimmt Welt, kein doppelter Tag) | gemeinsam | – |
+| Schlafen, Tageswechsel | ja, beide schlafen (wer zuerst schläft, wartet; 2:00 = Ohnmacht) | getestet 05.12. (Warte-Knopf, gleicher Tag, Welt übernommen) | gemeinsam | – |
 | Pause bei Menü und Dialog | nein | nicht getestet | gemeinsam | M |
 | Gebiete freigeschaltet (Szenen-Historie) | ja | getestet | gemeinsam | – |
 | Weltfakten | nur im Schnappschuss | nicht getestet | gemeinsam | S |
