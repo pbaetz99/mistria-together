@@ -13,9 +13,10 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayClient
 {
     const int PollMs = 50, ReconnectDelayMs = 3000;
-    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter;
-    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter)
+    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key;
+    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
     {
+        _key = RelayProtocol.KeyFor(joinCode);
         _host = host;
         _port = port;
         _mpDir = mpDir;
@@ -26,7 +27,8 @@ public sealed class RelayClient
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
-        bool requestedSnapshot = false;
+        if (_key == RelayProtocol.ConnectionKey)
+            RelayLogger.Error("[CLIENT] Warning: no join code set; connecting with the default key.");
         var reconnectDelay = TimeSpan.FromSeconds(1);
         while (!ct.IsCancellationRequested)
         {
@@ -34,7 +36,7 @@ public sealed class RelayClient
             {
                 var incoming = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
                 var connected = new TaskCompletionSource<NetPeer>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var net = new NetManager(new RelayListener((peer, _) => connected.TrySetResult(peer), (peer, packet) => { if (!incoming.Writer.TryWrite(packet)) { RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer."); peer.Disconnect(); } }, (peer, disconnect) => { incoming.Writer.TryComplete(); connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {disconnect.Reason}.")); }));
+                var net = new NetManager(new RelayListener(_key, (peer, _) => connected.TrySetResult(peer), (peer, packet) => { if (!incoming.Writer.TryWrite(packet)) { RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer."); peer.Disconnect(); } }, (peer, disconnect) => { incoming.Writer.TryComplete(); connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {disconnect.Reason}.")); }));
                 using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 Task? poll = null;
                 try
@@ -42,18 +44,15 @@ public sealed class RelayClient
                     net.Start();
                     _reporter.Set("connecting", "join", 0);
                     RelayLogger.Info($"[CLIENT] Connecting to {_host}:{_port}…");
-                    net.Connect(_host, _port, RelayProtocol.ConnectionKey);
+                    net.Connect(_host, _port, _key);
                     poll = Task.Run(async () => { while (!pollCts.IsCancellationRequested) { net.PollEvents(); try { await Task.Delay(10, pollCts.Token); } catch (OperationCanceledException) { } } }, pollCts.Token);
                     var peer = await connected.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
                     _reporter.Set("connected", "join", 1);
                     RelayLogger.Info("[CLIENT] Connected!");
                     reconnectDelay = TimeSpan.FromSeconds(1);
                     using var link = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    if (!requestedSnapshot)
-                    {
-                        RelayTransport.Send(peer, new SnapshotRequest(), link.Token);
-                        requestedSnapshot = true;
-                    }
+                    // Every (re)connect needs a fresh world: events sent while we were away are lost.
+                    RelayTransport.Send(peer, new SnapshotRequest(), link.Token);
                     var send = SendLoop(peer, link.Token);
                     var receive = ReceiveLoop(incoming.Reader, link.Token);
                     await Task.WhenAny(send, receive);
@@ -104,7 +103,7 @@ public sealed class RelayClient
                     catch { }
                     RelayTransport.Send(peer, new SnapshotRequest(), ct);
                 }
-                var raw = await RelayFileStore.ReadTextSharedAsync(_outPath, ct);
+                var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                 var state = raw is null ? null : PlayerState.Parse(raw);
                 if (state is not null)
                     RelayTransport.Send(peer, state, ct);

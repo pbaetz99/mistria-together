@@ -33,6 +33,13 @@ Run a client explicitly:
 dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7777
 ```
 
+Use `--code <c>` to set the join code. Host and joiner must use the same code; a peer with a different (or no) code is rejected at the handshake. In automatic mode the code comes from the optional `join_code` string in `mp_control.json`, and `--code` overrides the file. Without a code the relay falls back to the shared default key and logs a warning. The code travels unencrypted, so it keeps strangers on the same network out but is not a substitute for the VPN.
+
+```text
+dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- host --port 7777 --code blue-heron
+dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7777 --code blue-heron
+```
+
 Use `--dir <path>` to override the relay directory or `--instance <id>` to target an instance-specific directory.
 
 Help is available through `help`, `-h`, `--help`, or `/?`.
@@ -74,7 +81,14 @@ These tests launch real relay processes and communicate over loopback UDP. They 
 - Bidirectional player-state exchange
 - Client disconnect and reconnect behavior
 - Complete raw-binary world and terrain snapshot transfer
-- Multiple connected clients
+- Player limit (a third player is rejected)
+- Join code accept and reject
+- Fresh snapshot request after a reconnect
+- Player-id binding, rebinding to a free id, and unknown event kinds passing through
+- A changed host player id replacing the old host state
+- `out.json` files older than the relay process being ignored
+- A disconnect with states still queued, and a state that cannot be re-serialized
+- Snapshot rate limit across reconnects, and snapshot jobs cancelled on disconnect
 - Host shutdown while a client is connected
 - Client shutdown during snapshot preparation
 - Rapid state updates converging to the final state
@@ -90,6 +104,8 @@ They are included in `MomiMpRelay.slnx` and therefore run with the normal soluti
 ### Stress Tests
 
 Project: `MomiMpRelay.StressTests`
+
+Note: these scenarios connect four or more clients and predate the two-player limit (`RelayLimits.MaxPlayers`); they fail until they are reduced to one client.
 
 Stress tests launch multiple real relay clients and apply sustained rapid state updates, repeated reconnects, and higher client counts. They are deliberately excluded from `MomiMpRelay.slnx` so routine builds and test runs remain fast and deterministic.
 
@@ -139,6 +155,7 @@ MomiMpRelay/
   Logging/
     RelayLogger.cs
   Models/
+    RelayLimits.cs
     RelayMessages.cs
   Modes/
     AutoRelay.cs
@@ -146,6 +163,7 @@ MomiMpRelay/
     RelayHost.cs
   Networking/
     ClientSession.cs
+    PeerGuards.cs
     RelayListener.cs
     RelayPacketCodec.cs
     RelayTransport.cs
@@ -194,6 +212,29 @@ LiteNetLib provides reliable ordered UDP delivery. Relay packets have a small bi
 - Snapshot packets contain a typed file ID, sequence number, and raw binary bytes.
 
 Snapshot data is sent in MTU-safe chunks. The receiver validates ordering, expected chunk counts, byte totals, and complete multi-file transfer state before creating `mp_apply_world`.
+
+### Limits and peer validation
+
+All caps are named constants in `Models/RelayLimits.cs`; the identity and rate-limit rules live in `Networking/PeerGuards.cs`.
+
+| Limit | Value | Why |
+|-------|-------|-----|
+| Players | 2 (host + 1 joiner) | Two-player co-op; further connections are rejected. |
+| `player_id` | 64 chars, opaque | Never parsed; any non-empty string up to the cap. |
+| JSON packet | 4 MiB | A state carries at most 320 events (tens to hundreds of KB). |
+| Snapshot chunk | 900 bytes sent, 1024 accepted | MTU-safe. |
+| Snapshot file | 64 MiB each | The world snapshot is about the size of a save (single-digit MB). |
+| Snapshot requests | 1 per 5 s per host (a reconnect does not reset it), never two at once | Building a snapshot stalls the host game. A dropped request is logged once; the game asks again. |
+
+- Oversized or malformed packets are dropped and logged; they never reach the game files. The sender applies the same caps, so it never sends what the other side would reject.
+- The first state a peer sends binds its `player_id` to that connection. A later state with another, free id moves the binding and removes the old id's state (for example when a leftover `out.json` was sent first). A state with an id held by another player (including the host) is dropped and logged. A second connection claiming an id that is already bound is disconnected.
+- A state that parses but cannot be written back as JSON (for example a lone surrogate) is rejected.
+- When the host's own `player_id` changes, its old state is removed.
+- An `out.json` last written before the relay process started is a leftover from an earlier session and is ignored on both sides.
+- A disconnect cancels that peer's snapshot job; packets still queued from it are discarded.
+- The relay does not interpret event kinds: the state object is forwarded as-is, so new kinds pass through unchanged.
+- A joiner requests a fresh world snapshot on every (re)connect, and again whenever the game writes `mp_resync`.
+- Snapshot data from the network is only ever written to `world_snapshot.json` and `world_farm_terrain.bin` inside the relay directory; any other file name is rejected.
 
 ### Code ownership
 

@@ -47,7 +47,7 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
-    public async Task HostTracksMultipleClients()
+    public async Task HostRejectsPlayersBeyondTheLimit()
     {
         using var workspace = new TestWorkspace();
         var port = GetFreePort();
@@ -55,19 +55,195 @@ public sealed class RelayIntegrationTests
         await WriteStateAsync(workspace.HostDirectory, "host-player");
         using var clientOne = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
         await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-        var secondDirectory = workspace.CreateAdditionalDirectory("client-two");
-        try
-        {
-            File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-        }
-        catch { }
-        using var clientTwo = RelayProcess.Start("join", port, secondDirectory, "127.0.0.1");
-        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-        await Task.WhenAll(
-            WriteStateAsync(workspace.ClientDirectory, "client-one"),
-            WriteStateAsync(secondDirectory, "client-two"));
+        await WriteStateAsync(workspace.ClientDirectory, "client-one");
         Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-one"), TimeSpan.FromSeconds(15)));
-        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-two"), TimeSpan.FromSeconds(15)));
+        var secondDirectory = workspace.CreateAdditionalDirectory("client-two");
+        await WriteStateAsync(secondDirectory, "client-two");
+        using var clientTwo = RelayProcess.Start("join", port, secondDirectory, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("session is full", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
+        await Task.Delay(1000);
+        Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1));
+        Assert.False(await ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-two"));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task JoinCodeMustMatch()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "right");
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using (var wrong = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "wrong"))
+        using (var none = RelayProcess.Start("join", port, workspace.CreateAdditionalDirectory("no-code"), "127.0.0.1"))
+        {
+            Assert.True(await WaitUntilAsync(() => host.Output.Split("wrong join code").Length > 2, TimeSpan.FromSeconds(15)), host.Output);
+            Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 0));
+            Assert.Contains("no join code set", none.Output);
+        }
+        using var right = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "right");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + right.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task ClientRequestsFreshSnapshotAfterReconnect()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        var request = Path.Combine(workspace.HostDirectory, "mp_snap_request");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        using (var host = RelayProcess.Start("host", port, workspace.HostDirectory))
+        {
+            await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+            Assert.True(await WaitUntilAsync(() => File.Exists(Path.Combine(workspace.ClientDirectory, "mp_apply_world")), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        }
+        File.Delete(request);
+        using var restartedHost = RelayProcess.Start("host", port, workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => File.Exists(request), TimeSpan.FromSeconds(40)), restartedHost.Output + client.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task HostRebindsJoinerToAFreePlayerIdButRejectsOneInUse()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        await WriteStateAsync(workspace.ClientDirectory, "first-id");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(remote, "first-id"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.ClientDirectory, "host-player");
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("Dropping packets", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
+        Assert.True(await ContainsPlayerAsync(remote, "first-id"));
+        await File.WriteAllTextAsync(Path.Combine(workspace.ClientDirectory, "out.json"), "{\"player_id\":\"other-id\",\"tick\":2,\"events\":[{\"k\":\"p_new\"}]}");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(remote, "p_new"), TimeSpan.FromSeconds(15)), host.Output);
+        Assert.False(await ContainsPlayerAsync(remote, "first-id"), host.Output);
+        Assert.False(host.HasExited);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task HostDropsItsOldStateWhenItsPlayerIdChanges()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-old");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        await WriteStateAsync(workspace.ClientDirectory, "client-player");
+        var clientRemote = Path.Combine(workspace.ClientDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-old"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-new");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-new"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.False(await ContainsPlayerAsync(clientRemote, "host-old"), await File.ReadAllTextAsync(clientRemote));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task OutJsonFromBeforeRelayStartIsNeverPublished()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        await WriteStaleStateAsync(workspace.HostDirectory, "stale-host");
+        await WriteStaleStateAsync(workspace.ClientDirectory, "stale-client");
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await Task.Delay(1500);
+        var hostRemote = Path.Combine(workspace.HostDirectory, "remote.json");
+        var clientRemote = Path.Combine(workspace.ClientDirectory, "remote.json");
+        Assert.False(await ContainsPlayerAsync(hostRemote, "stale-client"), host.Output);
+        Assert.False(await ContainsPlayerAsync(clientRemote, "stale-host"), client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        await WriteStateAsync(workspace.ClientDirectory, "client-player");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(hostRemote, "client-player"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-player"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.False(await ContainsPlayerAsync(hostRemote, "stale-client"));
+        Assert.False(await ContainsPlayerAsync(clientRemote, "stale-host"));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task HostSurvivesStateThatCannotBeReserialized()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "secret");
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var peer = await RawPeer.ConnectAsync(port, "momi-mp/secret");
+        peer.SendJson("{\"player_id\":\"j\",\"name\":\"\\ud800\"}");
+        await peer.PumpAsync(TimeSpan.FromMilliseconds(500));
+        // The host game writes its next frame: the main loop rebuilds remote.json from every stored state.
+        await File.WriteAllTextAsync(Path.Combine(workspace.HostDirectory, "out.json"), "{\"player_id\":\"host-player\",\"tick\":2}");
+        await peer.PumpAsync(TimeSpan.FromMilliseconds(1500));
+        Assert.False(host.HasExited, host.Output);
+        peer.SendJson("{\"player_id\":\"j\",\"tick\":3}");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(async () => { await peer.PumpAsync(TimeSpan.FromMilliseconds(20)); return await HasPlayerTickAsync(remote, "j", 3); }, TimeSpan.FromSeconds(10)), host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task DisconnectWithQueuedStatesNeverLocksOutThePlayerId()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        var padding = new string('x', 900);
+        // Each round leaves with a burst of states still queued in the host inbox (below its 256 cap).
+        for (var round = 0; round < 5; round++)
+        {
+            var disconnects = CountOf(host.Output, "Disconnected");
+            using (var peer = await RawPeer.ConnectAsync(port))
+            {
+                for (var tick = 0; tick < 200; tick++)
+                    peer.SendJson($"{{\"player_id\":\"joiner\",\"tick\":{tick},\"pad\":\"{padding}\"}}", LiteNetLib.DeliveryMethod.Unreliable);
+                peer.Flush();
+                await Task.Delay(5);
+            }
+            Assert.True(await WaitUntilAsync(() => CountOf(host.Output, "Disconnected") > disconnects, TimeSpan.FromSeconds(10)), host.Output);
+        }
+        using var last = await RawPeer.ConnectAsync(port);
+        last.SendJson("{\"player_id\":\"joiner\",\"tick\":999}");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(async () => { await last.PumpAsync(TimeSpan.FromMilliseconds(20)); return await HasPlayerTickAsync(remote, "joiner", 999); }, TimeSpan.FromSeconds(10)), host.Output);
+        Assert.DoesNotContain("already in use", host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task SnapshotRateLimitSurvivesReconnectAndDisconnectCancelsTheJob()
+    {
+        const string SnapRequest = "{\"mp_msg\":\"snap_req\"}";
+        const string DropLog = "of the last one; dropped";
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        var request = Path.Combine(workspace.HostDirectory, "mp_snap_request");
+        var ready = Path.Combine(workspace.HostDirectory, "mp_snap_ready");
+        using (var first = await RawPeer.ConnectAsync(port))
+        {
+            first.SendJson(SnapRequest);
+            Assert.True(await WaitUntilAsync(async () => { await first.PumpAsync(TimeSpan.FromMilliseconds(20)); return File.Exists(request); }, TimeSpan.FromSeconds(10)), host.Output);
+        }
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("Disconnected", StringComparison.Ordinal), TimeSpan.FromSeconds(10)), host.Output);
+        var disconnectedAt = DateTime.UtcNow;
+        File.Delete(request);
+        // The game finishes the snapshot late: a job whose peer is gone must not pick it up.
+        await File.WriteAllTextAsync(ready, "ready");
+        await Task.Delay(700);
+        Assert.True(File.Exists(ready), "a snapshot job outlived its connection:\n" + host.Output);
+        File.Delete(ready);
+
+        using var second = await RawPeer.ConnectAsync(port);
+        second.SendJson(SnapRequest);
+        second.SendJson(SnapRequest);
+        await second.PumpAsync(TimeSpan.FromMilliseconds(1000));
+        Assert.False(File.Exists(request), "reconnecting reset the snapshot rate limit:\n" + host.Output);
+        Assert.Equal(1, CountOf(host.Output, DropLog));
+
+        await second.PumpAsync(disconnectedAt + TimeSpan.FromSeconds(5.5) - DateTime.UtcNow);
+        second.SendJson(SnapRequest);
+        Assert.True(await WaitUntilAsync(async () => { await second.PumpAsync(TimeSpan.FromMilliseconds(20)); return File.Exists(request); }, TimeSpan.FromSeconds(10)), host.Output);
     }
 
     [Fact(Timeout = 60000)]
@@ -113,6 +289,12 @@ public sealed class RelayIntegrationTests
     }
 
     static async Task WriteStateAsync(string directory, string playerId) => await File.WriteAllTextAsync(Path.Combine(directory, "out.json"), $"{{\"player_id\":\"{playerId}\",\"tick\":1}}");
+    static async Task WriteStaleStateAsync(string directory, string playerId)
+    {
+        await WriteStateAsync(directory, playerId);
+        File.SetLastWriteTimeUtc(Path.Combine(directory, "out.json"), DateTime.UtcNow.AddHours(-1));
+    }
+    static int CountOf(string text, string value) => text.Split(value).Length - 1;
     static async Task CompleteEmptySnapshotAsync(string directory)
     {
         var request = Path.Combine(directory, "mp_snap_request");
@@ -231,7 +413,7 @@ public sealed class RelayIntegrationTests
             }
         }
         public bool HasExited => _process.HasExited;
-        public static RelayProcess Start(string mode, int port, string directory, string? host = null)
+        public static RelayProcess Start(string mode, int port, string directory, string? host = null, params string[] extra)
         {
             var process = new Process { StartInfo = new ProcessStartInfo { FileName = "dotnet", UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
             process.StartInfo.ArgumentList.Add(typeof(MomiMpRelay.Models.RelayPacket).Assembly.Location);
@@ -242,6 +424,8 @@ public sealed class RelayIntegrationTests
             process.StartInfo.ArgumentList.Add(port.ToString());
             process.StartInfo.ArgumentList.Add("--dir");
             process.StartInfo.ArgumentList.Add(directory);
+            foreach (var arg in extra)
+                process.StartInfo.ArgumentList.Add(arg);
             var relay = new RelayProcess(process);
             Assert.True(process.Start());
             process.BeginOutputReadLine();
@@ -260,5 +444,50 @@ public sealed class RelayIntegrationTests
             _process.WaitForExit(5000);
         }
         public void Dispose() => Stop();
+    }
+
+    /// <summary>A bare LiteNetLib peer that sends hand-made relay packets, like a hostile or crashing joiner.</summary>
+    sealed class RawPeer : IDisposable
+    {
+        readonly LiteNetLib.NetManager _net = new(new LiteNetLib.EventBasedNetListener());
+        LiteNetLib.NetPeer _peer = null!;
+
+        public static async Task<RawPeer> ConnectAsync(int port, string key = "momi-mp")
+        {
+            var raw = new RawPeer();
+            raw._net.Start();
+            raw._peer = raw._net.Connect("127.0.0.1", port, key);
+            Assert.True(await WaitUntilAsync(() =>
+            {
+                raw._net.PollEvents();
+                return raw._peer.ConnectionState == LiteNetLib.ConnectionState.Connected;
+            }, TimeSpan.FromSeconds(10)));
+            return raw;
+        }
+
+        public void SendJson(string json, LiteNetLib.DeliveryMethod method = LiteNetLib.DeliveryMethod.ReliableOrdered)
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            var packet = new byte[bytes.Length + 1];
+            packet[0] = 1; // RelayPacketKind.Json
+            bytes.CopyTo(packet, 1);
+            _peer.Send(packet, method);
+        }
+
+        public async Task PumpAsync(TimeSpan duration)
+        {
+            var end = DateTime.UtcNow + duration;
+            do
+            {
+                _net.PollEvents();
+                await Task.Delay(10);
+            }
+            while (DateTime.UtcNow < end);
+        }
+
+        public void Flush() => _net.TriggerUpdate();
+
+        // Stop sends a disconnect, so this is a graceful leave.
+        public void Dispose() => _net.Stop();
     }
 }

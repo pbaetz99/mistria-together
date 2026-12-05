@@ -27,6 +27,7 @@ static class Program
         string? explicitDir = null;
         string? instanceId = null;
         string? connectHost = null;
+        string? joinCode = null;
         int port = DefaultPort;
 
         for (int i = firstIsFlag ? 0 : 1; i < args.Length; i++)
@@ -35,6 +36,8 @@ static class Program
                 port = int.Parse(args[++i]);
             else if (args[i] == "--dir" && i + 1 < args.Length)
                 explicitDir = args[++i];
+            else if (args[i] == "--code" && i + 1 < args.Length)
+                joinCode = args[++i];
             else if (args[i] == "--instance" && i + 1 < args.Length)
                 instanceId = args[++i];
             else if (mode == "join" && connectHost is null && !args[i].StartsWith('-'))
@@ -60,11 +63,11 @@ static class Program
 
         var reporter = new StatusReporter(mpDir);
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
-        var host = new RelayHost(port, mpDir, outPath, remotePath, reporter);
-        var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter);
+        var host = new RelayHost(port, mpDir, outPath, remotePath, reporter, joinCode);
+        var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter, joinCode);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
-            (modePort, token) => new RelayHost(modePort, mpDir, outPath, remotePath, reporter).RunAsync(token),
-            (hostName, modePort, token) => new RelayClient(hostName, modePort, mpDir, outPath, remotePath, reporter).RunAsync(token));
+            (modePort, code, token) => new RelayHost(modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token),
+            (hostName, modePort, code, token) => new RelayClient(hostName, modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token));
 
         int exitCode = 0;
         bool errored = false;
@@ -124,6 +127,7 @@ static class Program
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }
             catch (JsonException) { return null; }
+            catch (InvalidOperationException) { return null; }
             catch (IOException) { await Task.Delay(15, ct); }
             catch (UnauthorizedAccessException) { await Task.Delay(15, ct); }
         }
@@ -134,9 +138,11 @@ static class Program
     {
         Console.WriteLine("Usage:");
         Console.WriteLine("  MomiMpRelay");
-        Console.WriteLine("  MomiMpRelay auto [--port N] [--dir <path>]");
-        Console.WriteLine("  MomiMpRelay host [--port N] [--dir <path>]");
-        Console.WriteLine("  MomiMpRelay join <ip> [--port N] [--dir <path>]");
+        Console.WriteLine("  MomiMpRelay auto [--port N] [--dir <path>] [--code <c>]");
+        Console.WriteLine("  MomiMpRelay host [--port N] [--dir <path>] [--code <c>]");
+        Console.WriteLine("  MomiMpRelay join <ip> [--port N] [--dir <path>] [--code <c>]");
+        Console.WriteLine();
+        Console.WriteLine("--code <c>   : join code both sides must share; overrides join_code in mp_control.json");
         Console.WriteLine();
         Console.WriteLine("Default port : " + DefaultPort);
     }

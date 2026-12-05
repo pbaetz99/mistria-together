@@ -1,4 +1,5 @@
 using LiteNetLib;
+using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
 
 namespace MomiMpRelay.Networking;
@@ -8,7 +9,14 @@ static class RelayTransport
     public static void Send(NetPeer peer, IRelayMessage message, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        peer.Send(RelayPacketCodec.EncodeJson(message), DeliveryMethod.ReliableOrdered);
+        var packet = RelayPacketCodec.EncodeJson(message);
+        if (packet.Length - 1 > RelayLimits.MaxJsonBytes)
+        {
+            // The receiver would reject it anyway; never send what we would not accept.
+            RelayLogger.Error($"[NET] Outgoing {message.Identifier} message is {packet.Length - 1} bytes (limit {RelayLimits.MaxJsonBytes}); dropped.");
+            return;
+        }
+        peer.Send(packet, DeliveryMethod.ReliableOrdered);
     }
 
     public static void SendSnapshotChunk(NetPeer peer, SnapshotFileId fileId, int sequence,
