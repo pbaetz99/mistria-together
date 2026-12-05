@@ -45,6 +45,11 @@ MomiMpRelay.exe doppelklicken. Es öffnet sich ein schwarzes Fenster. Offen lass
 Fragt die Windows-Firewall nach: "Zugriff zulassen".
 Auch hier kann "Windows hat den PC geschützt" kommen: "Weitere Informationen" > "Trotzdem ausführen".
 
+Damit es künftig von selbst startet (einmalig):
+Rechtsklick auf MomiMpRelay.exe > "Verknüpfung erstellen". Dann Windows-Taste + R, eingeben:  shell:startup
+In den Ordner, der sich öffnet, die neue Verknüpfung ziehen. Ab dann läuft das Programm nach jedem
+Windows-Start im Hintergrund, und du musst nur noch das Spiel starten.
+
 
 6. Im Spiel verbinden
 ---------------------

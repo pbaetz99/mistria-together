@@ -52,6 +52,10 @@ Das fertige Relay liegt im Paket `dist/`. Du brauchst dafür kein .NET.
 
 Das Relay nutzt den Netzkanal UDP Port 7777.
 
+
+Auf dem Host-PC (Linux) startet das Relay automatisch als Benutzerdienst `mistria-relay` (seit 05.12.2026,
+`systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `MomiMpRelay.exe` in den Ordner `shell:startup`
+legen.
 ## 5. Im Spiel einstellen
 
 Das musst du bei jedem Spielstart tun, auch nach dem Laden deines Spielstands. Der Modus wird nicht gespeichert.
