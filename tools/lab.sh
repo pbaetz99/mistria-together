@@ -2,7 +2,7 @@
 # Testlabor: Spielinstanzen in unsichtbaren gamescope-Bildschirmen (--backend headless, echte GPU),
 # je mit eigenem XDG_DATA_HOME. Der echte Spielstand-Ordner (~/.local/share/FieldsOfMistria) bleibt unberührt.
 # Xvfb geht nicht: die Spiel-Engine bricht dort beim Fenster ab (sdl-backend window.rs:105).
-# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win <inst> [args]
+# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|role <inst> [args]
 #   inst: a oder b. Klick-Koordinaten in voller Größe 1920x1080 (Screenshots sind halb so groß).
 set -euo pipefail
 
@@ -72,6 +72,14 @@ case "$cmd" in
   click) use_display; xdotool mousemove "$1" "$2" sleep 0.2 click 1 ;; # volle Koordinaten (1920x1080)
   move)  use_display; xdotool mousemove "$1" "$2" ;;
   log)   tail -n "${1:-30}" "$fom/log.txt" ;;
+  continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
+  role)  # lab.sh role a host|join – im Spiel: Journal → Zahnrad → Multiplayer → Mode (Off → Host → Join)
+    n=1; [[ "${1:?host oder join}" == join ]] && n=2
+    use_display
+    xdotool key Escape sleep 1.2 mousemove 1756 912 sleep 0.2 click 1 sleep 1.2 mousemove 446 826 sleep 0.2 click 1 sleep 1.2
+    for _ in $(seq "$n"); do xdotool mousemove 1290 678 sleep 0.2 click 1 sleep 1.5; done
+    xdotool key Escape
+    ;;
   relay) # lab.sh relay a host | lab.sh relay b join [ip]
     mode="${1:?host oder join}"
     if alive "$dir/relay.pid"; then echo "Relay läuft schon: $(cat "$dir/relay.pid")"; exit 0; fi
