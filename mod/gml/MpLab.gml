@@ -2,11 +2,12 @@
 // switches it on (console "mmapi agent on" or mod_data/mmapi/mmapi.json debug_enabled); players never do.
 // Client: tools/mmapi.py. They drive the same game functions a key press reaches.
 
+// Farm actions work on 16 px tiles (2x2 cells, even cell coordinates; Water.gml:36 asserts it).
 function mp_lab_cell(_dx, _dy) {
-    return Vec2(floor(obj_ari.x / 8) + _dx, floor(obj_ari.y / 8) + _dy);
+    return Vec2((floor(obj_ari.x / 16) + _dx) * 2, (floor(obj_ari.y / 16) + _dy) * 2);
 }
 
-// Use the item in toolbar slot _slot (0-based) on the cell _dx,_dy away from the player.
+// Use the item in toolbar slot _slot (0-based) on the tile _dx,_dy (16 px tiles) away from the player.
 function mp_lab_use(_slot, _dx, _dy) {
     if !instance_exists(obj_ari) { return "no player"; }
     ARI.held_item_index = _slot;
@@ -29,13 +30,14 @@ function mp_lab_info(_loc, _cx, _cy) {
         object: _oid == undefined ? "none" : object_id_to_string(_oid),
         stage: _node == undefined ? undefined : _node[$ "stage"],
         watered: _g.node_terrain_is_watered[_ni],
+        ground: _g.node_terrain_ground_kind[_ni],
     };
 }
 
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
-    return { loc: CURRENT_LOCATION_ID, cx: floor(obj_ari.x / 8), cy: floor(obj_ari.y / 8), gold: ARI.gold };
+    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold };
 }
 
 function mp_lab_register() {
