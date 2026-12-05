@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using MomiMpRelay.Configuration;
 using MomiMpRelay.FileSystem;
@@ -47,6 +49,14 @@ static class Program
         string mpDir = explicitDir ?? (instanceId is not null
             ? RelayDirectories.InstanceDir(instanceId)
             : RelayDirectories.ResolveMpDir());
+        // One relay per game folder. A second one (autostart plus a double-click) would fight over the same files
+        // and be turned away by the host as "session full"; it leaves quietly instead.
+        var instance = AcquireSingleInstance(mpDir);
+        if (instance is null)
+        {
+            Console.WriteLine($"[MOMI-MP] A relay is already running for {mpDir}; exiting.");
+            return 0;
+        }
         Directory.CreateDirectory(mpDir);
         RelayFileStore.CleanupTemporaryFiles(mpDir);
         string outPath = Path.Combine(mpDir, "out.json");
@@ -111,7 +121,29 @@ static class Program
             }
             catch { }
         }
+        GC.KeepAlive(instance); // held until the process ends
         return exitCode;
+    }
+
+    /// <summary>
+    /// A named mutex per relay folder (so lab instances and tests with their own --dir still run side by side).
+    /// Taken on the main thread before the first await; null when another relay holds it.
+    /// </summary>
+    static Mutex? AcquireSingleInstance(string mpDir)
+    {
+        var path = Path.GetFullPath(mpDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (OperatingSystem.IsWindows())
+            path = path.ToUpperInvariant();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..16];
+        var mutex = new Mutex(false, @"Global\MomiMpRelay-" + hash);
+        try
+        {
+            if (mutex.WaitOne(0))
+                return mutex;
+        }
+        catch (AbandonedMutexException) { return mutex; } // the previous relay ended without letting go
+        mutex.Dispose();
+        return null;
     }
 
     static async Task<RelayControl?> ReadControlAsync(string path, CancellationToken ct)

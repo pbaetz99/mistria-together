@@ -96,6 +96,24 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task SecondRelayForTheSameFolderExitsQuietly()
+    {
+        using var workspace = new TestWorkspace();
+        var status = Path.Combine(workspace.HostDirectory, "mp_status.json");
+        using var first = RelayProcess.Start("host", GetFreePort(), workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => File.Exists(status), TimeSpan.FromSeconds(10)), first.Output);
+        using var second = RelayProcess.Start("join", GetFreePort(), workspace.HostDirectory, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => second.HasExited, TimeSpan.FromSeconds(15)), second.Output);
+        Assert.Equal(0, second.ExitCode);
+        Assert.Contains("already running", second.Output);
+        Assert.False(first.HasExited);
+        Assert.True(await WaitUntilAsync(() => StatusIsAsync(status, "listening", null), TimeSpan.FromSeconds(5)), first.Output);
+        // A relay for another folder still starts.
+        using var other = RelayProcess.Start("host", GetFreePort(), workspace.ClientDirectory);
+        Assert.True(await WaitUntilAsync(() => File.Exists(Path.Combine(workspace.ClientDirectory, "mp_status.json")), TimeSpan.FromSeconds(10)), other.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientRequestsFreshSnapshotAfterReconnect()
     {
         using var workspace = new TestWorkspace();
@@ -437,6 +455,7 @@ public sealed class RelayIntegrationTests
             }
         }
         public bool HasExited => _process.HasExited;
+        public int ExitCode => _process.ExitCode;
         public static RelayProcess Start(string mode, int port, string directory, string? host = null, params string[] extra)
         {
             var process = new Process { StartInfo = new ProcessStartInfo { FileName = "dotnet", UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };

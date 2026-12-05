@@ -7,9 +7,11 @@ DIST="$ROOT/dist"
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
-  out="$DIST/relay-${rid%-x64}"; [[ "$rid" == win-x64 ]] && out="$DIST/relay-windows"
+  out="$DIST/relay-${rid%-x64}"; winexe=()
+  # Windows: no console window (the relay runs from autostart in the background).
+  [[ "$rid" == win-x64 ]] && out="$DIST/relay-windows" && winexe=(-p:OutputType=WinExe)
   dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r "$rid" --self-contained true \
-    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$out" >/dev/null
+    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "${winexe[@]}" -o "$out" >/dev/null
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
