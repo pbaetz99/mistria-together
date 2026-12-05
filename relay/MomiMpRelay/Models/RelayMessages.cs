@@ -87,12 +87,16 @@ sealed class RelayControlJsonConverter : JsonConverter<RelayControl>
                 : "",
             Port = ReadInt(root, "port"),
             Seq = ReadLong(root, "seq"),
-            Steam = root.TryGetProperty("steam", out var steam) && steam.ValueKind == JsonValueKind.True,
+            Steam = root.TryGetProperty("steam", out var steam) && IsTrue(steam),
         };
     }
 
     public override void Write(Utf8JsonWriter writer, RelayControl value,
         JsonSerializerOptions options) => throw new NotSupportedException();
+
+    // GML booleans can reach the file as 1 or 0.
+    static bool IsTrue(JsonElement e) =>
+        e.ValueKind == JsonValueKind.True || (e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var d) && d != 0);
 
     static int ReadInt(JsonElement root, string propertyName)
     {

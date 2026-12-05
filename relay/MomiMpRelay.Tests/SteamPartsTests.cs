@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using MomiMpRelay.Models;
 using MomiMpRelay.Modes;
@@ -124,6 +125,8 @@ public sealed class SteamPartsTests
     [InlineData("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"steam\":true}", true)]
     [InlineData("{\"mode\":\"join\",\"ip\":\"\"}", true)]
     [InlineData("{\"mode\":\"join\",\"ip\":\" Steam \"}", true)]
+    [InlineData("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"steam\":1}", true)]
+    [InlineData("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"steam\":0}", false)]
     [InlineData("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"steam\":\"yes\"}", false)]
     public void JoinerGoesOverSteamOnTheBoxOrAnEmptyOrSteamAddress(string json, bool expected) =>
         Assert.Equal(expected, JsonSerializer.Deserialize<RelayControl>(json)!.JoinsOverSteam);
@@ -183,5 +186,19 @@ public sealed class SteamPartsTests
         Assert.Equal(1, result);
         Assert.Contains("FAIL", text.ToString());
         Assert.Contains("RESULT: FAILED", text.ToString());
+    }
+
+    [DllImport("libc", EntryPoint = "getenv")]
+    static extern IntPtr LibcGetenv(string name);
+
+    [Fact]
+    public void AppIdReachesTheNativeEnvironmentOnLinux()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        SteamLibrary.SetAppId(2142790);
+
+        Assert.Equal("2142790", Marshal.PtrToStringUTF8(LibcGetenv("SteamAppId")));
+        Assert.Equal("2142790", Marshal.PtrToStringUTF8(LibcGetenv("SteamGameId")));
     }
 }
