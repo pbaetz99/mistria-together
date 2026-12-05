@@ -129,3 +129,16 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
    Schlafen abbrechen) und feat/romance (Worktree ~/.cache/mistria-wt/romance: Geschenk und Kuss, Version 5.1.0).
 4. Nächste Version: Mode merken (Host/Join nach Spielstart nicht neu setzen), Steam-Mehrspieler nach Studie planen.
 5. Erst nach bestandenen Tests: `tools/deploy.sh --prod`, `tools/package.sh upload`, VERSION.txt vergleichen lassen.
+
+### Labortests Runde 2 (05.12.2026 abends, ohne Steam)
+- Bestanden: Beide schlafen, Versandkiste zahlt einmal, Gegenstände über Nacht (nach Fix), Story T1–T4, T6 bis Schritt 8.
+- Fix 02bd1a0: Bodenliste des aktuellen Raums der Joinerin wurde jeden Morgen geleert. Ursache: ihr Morgen-Speichern lief
+  vor dem Wiederbetreten des Raums; das Speichern leert die Bodenliste des aktuellen Raums (erwartet die Gegenstände als
+  Objekte im Raum). Lösung: lokale Kopien zuerst weg, Liste über das Speichern behalten. Im Labor erneut bestanden.
+- Fix 6768e96: angenommener Brett-Auftrag blieb beim anderen am Anschlagbrett (Neustart der Quest möglich) → beim
+  Quest-Start entfernen wie Mist.gml:487-490. Syntax ok, noch nicht im Labor erneut getestet.
+- Offen: Anschlagbretter würfeln je Spielstand eigene Aufträge (Host water_chestnuts, Joinerin berries_gold); Story T6
+  braucht zwei `quest progress` (Kiste erst in Etappe 1); 29 Tests offen (Museum, Tiere, Dorf, Farm, Sitzung).
+- Labor-Hinweise: Wurf vom Bett nach Osten landet in der Haus-Truhe; Konsolenbefehle 3 s Abstand (sonst bleibt F2 offen);
+  Escape zum Überspringen von `mist run` kann verschluckt werden (mp_lab_story prüfen, wiederholen, dann `e`).
+  Hilfsskripte des Testagenten in ~/.cache/mistria-lab: m.sh, wz.sh, nextday.sh, shots.sh.
