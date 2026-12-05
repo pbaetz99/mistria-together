@@ -50,7 +50,8 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
   zuerst der gemerkte (`steam_partner.txt` im mp-Ordner, gesetzt nach erfolgreicher Anmeldung), dann die übrigen.
 - Grenze (kein PAKE): Jeder Steam-Freund des Hosts bekommt auf ein Hello hin eine Host-HMAC und kann daraus einen kurzen Code
   offline raten, ohne etwas mitzuschneiden. Der Code wird deshalb mit PBKDF2 (300 000 Runden) gestreckt, einmal je Sitzung und
-  Seite; das bremst, verhindert aber nichts bei kurzen Codes. Reicht für eine Freundesliste, nicht für mehr.
+  Seite; das bremst, verhindert aber nichts bei kurzen Codes. Nach 5 falschen Auth in Folge beantwortet der Host die Hellos
+  dieses Freundes 30 s lang nur mit Reject (ohne Rechnen, ohne Logzeile). Reicht für eine Freundesliste, nicht für mehr.
 
 ## Quellen
 partner.steamgames.com/doc/sdk/api · /doc/api/ISteamNetworkingMessages · /doc/features/multiplayer/steamdatagramrelay ·

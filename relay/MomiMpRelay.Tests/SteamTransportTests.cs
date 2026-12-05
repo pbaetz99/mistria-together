@@ -34,9 +34,9 @@ public sealed class SteamTransportTests
         readonly CancellationTokenSource _cts = new();
         readonly Task _run;
 
-        public HostHarness(FakeSteamApi api, string key = Key, TimeSpan? idle = null, ulong? pinned = null)
+        public HostHarness(FakeSteamApi api, string key = Key, TimeSpan? idle = null, ulong? pinned = null, Func<long>? clock = null)
         {
-            var listener = new SteamHostListener(new SteamRuntime(() => api, () => true), pinned, idleTimeout: idle);
+            var listener = new SteamHostListener(new SteamRuntime(() => api, () => true), pinned, clock, idle);
             _run = listener.RunAsync(new PeerEvents((p, _) => Connected.Enqueue(p), (_, pk) => Received.Enqueue(pk), (_, c) => Disconnected.Enqueue(c)),
                 key, () => Room, _cts.Token);
         }
@@ -421,6 +421,31 @@ public sealed class SteamTransportTests
         Assert.Equal("Bob[31m fake log", SteamWire.CleanName("Bob\u001b[31m\r\n fake\u202e log"));
         Assert.Equal(32, SteamWire.CleanName(new string('x', 200)).Length);
         Assert.Equal("", SteamWire.CleanName(null));
+    }
+
+    [Fact]
+    public async Task FriendGuessingTheCodeIsLockedOutForAWhile()
+    {
+        var pair = new Pair();
+        var now = 0L;
+        await using var host = new HostHarness(pair.Host, clock: () => Interlocked.Read(ref now));
+        var raw = new RawPeer(pair.Joiner, 1);
+        for (var guess = 0; guess < 5; guess++)
+        {
+            raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+            Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+            raw.Send(SteamHandshake.AuthPacket(new byte[SteamHandshake.MacBytes]));
+            Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+        }
+
+        // Locked: no challenge to guess from, not even for the right code.
+        Assert.Null(await raw.JoinAsync(Key, 2));
+        Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), raw.Got[^1]);
+        Assert.Empty(host.Connected);
+
+        Interlocked.Add(ref now, 31_000);
+        Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
+        Assert.Single(host.Connected);
     }
 
     [Fact]

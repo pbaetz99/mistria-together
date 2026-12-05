@@ -13,8 +13,11 @@ namespace MomiMpRelay.Steam;
 public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner = null, Func<long>? clock = null,
     TimeSpan? idleTimeout = null) : IPeerListener
 {
-    const int PumpMs = 5, RecoverMs = 100;
+    const int PumpMs = 5, RecoverMs = 100, MaxMisses = 5;
+    const long LockMs = 30_000;
     sealed record Pending(byte[] JoinerNonce, byte[] HostNonce, long Since);
+    /// <summary>Wrong Auths in a row from one friend; at <see cref="MaxMisses"/> their Hellos go unanswered for <see cref="LockMs"/>.</summary>
+    readonly record struct Misses(int Count, long LockedUntil);
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly long _idleMs = (long)(idleTimeout ?? SteamWire.IdleTimeout).TotalMilliseconds;
 
@@ -25,7 +28,8 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
     void Loop(PeerEvents events, string key, Func<bool> hasRoom, CancellationToken ct)
     {
         var peers = new ConcurrentDictionary<ulong, SteamPeer>();
-        var pending = new Dictionary<ulong, Pending>(); // only the pump thread touches it
+        var pending = new Dictionary<ulong, Pending>(); // only the pump thread touches both
+        var misses = new Dictionary<ulong, Misses>(); // at most one entry per friend
         var secret = SteamHandshake.KeyFor(key);
         var inbound = new List<SteamInbound>();
         ISteamApi? api = null;
@@ -43,9 +47,10 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
             foreach (var peer in peers.Values)
                 peer.MarkGone(why);
         }
-        void Reject(ISteamApi steam, ulong to, RejectReason why)
+        void Reject(ISteamApi steam, ulong to, RejectReason why, bool log = true)
         {
-            RelayLogger.Error($"[STEAM] Turned away {steam.NameOf(to)}: {(why == RejectReason.SessionFull ? "session is full" : "wrong join code")}.");
+            if (log)
+                RelayLogger.Error($"[STEAM] Turned away {steam.NameOf(to)}: {(why == RejectReason.SessionFull ? "session is full" : "wrong join code")}.");
             steam.Send(to, SteamWire.RejectPacket(why));
         }
         void Handle(ISteamApi steam, SteamInbound message)
@@ -57,10 +62,16 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
             switch (data[0])
             {
                 case SteamWire.Hello when SteamHandshake.IsHello(data):
+                    // Guessing the code online is slowed down, and a spammer costs no hashing and no log lines.
+                    if (misses.TryGetValue(message.From, out var missed) && missed.LockedUntil > _now())
+                    {
+                        Reject(steam, message.From, RejectReason.WrongCode, log: false);
+                        return;
+                    }
                     // A known partner may start over (the game restarted); their old link ends only once they have proven the code.
                     if (peer is null && !hasRoom())
                     {
-                        Reject(steam, message.From, RejectReason.SessionFull);
+                        Reject(steam, message.From, RejectReason.SessionFull, log: false);
                         return;
                     }
                     var joinerNonce = data[1..];
@@ -75,9 +86,12 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         return;
                     if (!SteamHandshake.Matches(SteamHandshake.JoinerMac(secret, message.From, steam.MyId, asked.JoinerNonce, asked.HostNonce), data.AsSpan(1)))
                     {
+                        var count = misses.GetValueOrDefault(message.From).Count + 1;
+                        misses[message.From] = count >= MaxMisses ? new Misses(0, _now() + LockMs) : new Misses(count, 0);
                         Reject(steam, message.From, RejectReason.WrongCode);
                         return;
                     }
+                    misses.Remove(message.From);
                     peer?.MarkGone("partner reconnected");
                     if (!hasRoom())
                     {
