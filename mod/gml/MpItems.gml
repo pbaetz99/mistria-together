@@ -10,7 +10,7 @@ function mp_local_pid() {
 }
 
 function mp_item_gid(inst) {
-    return string(CURRENT_LOCATION_ID) + ":"
+    return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
          + string(floor(inst.final_x)) + ":"
          + string(floor(inst.final_y)) + ":"
          + string(inst.items.count()) + ":"

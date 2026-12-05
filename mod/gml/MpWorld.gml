@@ -65,6 +65,7 @@ function mp_world_serialize() {
                 size_y:      dblob.size_y,
                 location_id: dblob.location_id,
                 dyn_index:   dblob.dyn_index,
+                lost:        serialize_lost_items(dg.lost_items), // animal products wait here (Stable.gml:463)
             });
         }
     }
@@ -276,6 +277,7 @@ function mp_world_apply(snapshot) {
                 var g = initialize_grid(loc, dyi);
                 DYNAMIC_GRIDS.set(i, g);
                 g.load(dg);
+                if dg[$ "lost"] != undefined { g.lost_items = deserialize_lost_items(dg.lost); }
                 g.is_setup = true;
             } catch (e) {
                 show_debug_message("[MOMI-MP] apply: dyn grid " + string(i) + " failed: " + string(e));

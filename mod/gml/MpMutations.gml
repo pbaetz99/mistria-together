@@ -69,8 +69,10 @@ function mp_scan_grid() {
     if !instance_exists(obj_ari) { return; }
     if GRID == undefined { return; }
 
-    if global.mp_grid_loc != CURRENT_LOCATION_ID {
-        global.mp_grid_loc = CURRENT_LOCATION_ID;
+    // two barns of one kind share a location id; the dyn index tells them apart
+    var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
+    if global.mp_grid_loc != _gl {
+        global.mp_grid_loc = _gl;
         var initial = mp_grid_snapshot();
         global.mp_grid_prev    = initial.nodes;
         global.mp_terr_prev_gk = initial.gk;
@@ -194,7 +196,10 @@ function mp_emit_event(ev) {
     global.mp_ev_seq++;
     ev.s = global.mp_ev_seq;
 
-    ev.loc = CURRENT_LOCATION_ID;
+    if ev[$ "loc"] == undefined {
+        ev.loc = CURRENT_LOCATION_ID;
+        if CURRENT_DYN_INDEX != undefined { ev.di = CURRENT_DYN_INDEX; } // building interiors live in DYNAMIC_GRIDS (Game.gml:687)
+    }
     array_push(global.mp_ev_queue, ev);
     while (array_length(global.mp_ev_queue) > MP_EV_HISTORY) {
         array_delete(global.mp_ev_queue, 0, 1);
@@ -407,9 +412,11 @@ function mp_apply_player_events(state) {
         var eloc = (ev[$ "loc"] != undefined) ? ev.loc : fallback_loc;
         if eloc == LocationId.Dungeon { continue; }
         if eloc < 0 || eloc >= array_length(GRIDS) { continue; }
-        var egrid = GRIDS[eloc];
-        if egrid == undefined { continue; }
-        var e_is_current = (eloc == CURRENT_LOCATION_ID);
+        var edi = ev[$ "di"];
+        if is_nullish(edi) { edi = undefined; }
+        var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
+        if egrid == undefined || egrid.location_id != eloc { continue; }
+        var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX);
 
         var did = mp_apply_event(egrid, ev, e_is_current);
         if e_is_current && did { applied_current = true; }
