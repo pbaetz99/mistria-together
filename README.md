@@ -12,15 +12,19 @@ Spieler einen gemeinsamen Spielstand vollständig zusammen spielen.
 
 ## Quellen
 
-- Mod: https://www.nexusmods.com/fieldsofmistria/mods/802 (Download per Hand, liegt dann in `downloads/`;
-  der Mod-Quellcode steckt laut Autor im Download).
-- Relay: https://github.com/DeUloO/Fields-of-Multiplayer-Relay (Klon in `upstream/relay`, ohne Lizenzdatei).
-- Mod-Loader: MOMI (Mods of Mistria Installer).
+- Mod: https://www.nexusmods.com/fieldsofmistria/mods/802 (Download per Hand; der Quellcode steckt im Download).
+- Relay: https://github.com/DeUloO/Fields-of-Multiplayer-Relay (ohne Lizenzdatei).
+- Mod-Loader: MOMI (Mods of Mistria Installer) 0.18.0.
 
 ## Bekannt
 
-- Relay: .NET 10, LiteNetLib/UDP, tauscht Dateien mit dem Spiel; sucht den Spielordner unter Windows-
-  LocalAppData, unter Linux per `--dir` auf den Proton-Präfix zeigen.
-- Lücke laut Autor: Teile der Oberwelt sind beim Mitspieler nicht offen/synchron, wenn er sie im eigenen
-  Spielstand nicht freigeschaltet hat.
-- Jeder Spieler braucht eine eigene Kopie des Spiels.
+- Läuft auf dem nativen Linux-Build: MOMI 0.18.0 installiert den Mod, der Reiter „Multiplayer“ erscheint im Spiel.
+- Spieldaten unter Linux: `~/.local/share/FieldsOfMistria`. Das Relay (.NET 10, LiteNetLib/UDP) findet diesen
+  Ordner selbst. Auf nativem Linux ist kein `--dir` nötig. `--dir` brauchen nur Proton-Nutzer.
+- Jeder Spieler braucht eine eigene Kopie des Spiels, beide im gleichen Build.
+- Netz: Heimnetz oder VPN (Tailscale/WireGuard). Keine offene Portweiterleitung.
+- Entscheidungen und Lückenmatrix: `BESTANDSAUFNAHME.md`.
+
+## Einrichten
+
+Schritt für Schritt für beide Rechner: `ANLEITUNG.md`.
