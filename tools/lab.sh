@@ -7,7 +7,9 @@
 set -euo pipefail
 
 LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
-GAME="${MISTRIA_GAME:-$HOME/.local/share/Steam/steamapps/common/Fields of Mistria}"
+# Eigene Spielkopie (tools/deploy.sh installiert nur dorthin) und eigener Port: das echte Spiel bleibt unberührt.
+GAME="${MISTRIA_GAME:-$HOME/.cache/mistria-lab/home/.local/share/Steam/steamapps/common/Fields of Mistria}"
+PORT="${MISTRIA_LAB_PORT:-7778}"
 RELAY="${MISTRIA_RELAY:-$(cd "$(dirname "$0")/.." && pwd)/relay/MomiMpRelay/bin/Release/net10.0/MomiMpRelay}"
 REAL_SETTINGS="$HOME/.local/share/FieldsOfMistria/settings.json"
 W=1920 H=1080
@@ -91,6 +93,7 @@ case "$cmd" in
     if alive "$dir/relay.pid"; then echo "Relay läuft schon: $(cat "$dir/relay.pid")"; exit 0; fi
     args=("$mode")
     [[ "$mode" == join ]] && args+=("${2:-127.0.0.1}")
+    args+=(--port "$PORT")
     "$RELAY" "${args[@]}" --dir "$fom/momi_mp" >"$dir/relay.out" 2>&1 </dev/null &
     echo $! >"$dir/relay.pid"
     echo "Relay $mode: $(cat "$dir/relay.pid"), Log $dir/relay.out"
