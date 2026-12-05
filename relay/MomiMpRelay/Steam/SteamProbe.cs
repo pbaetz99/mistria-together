@@ -227,6 +227,8 @@ public static class SteamProbe
         if (limitHits > 0)
             Info($"Steam's send buffer was full {limitHits} times during the burst (the relay waits and retries).");
         api.Send(partnerId, [Done]);
+        // The caller disposes the API right after this; give Done time to leave so the follower does not time out.
+        await Until(() => false, TimeSpan.FromMilliseconds(1500));
         output.WriteLine(problems == 0 ? "RESULT: OK. Send this text back anyway." : "RESULT: FAILED. Send this text back.");
         return problems == 0 ? 0 : 1;
     }
