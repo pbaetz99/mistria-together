@@ -25,10 +25,12 @@ Linux (Terminal im Ordner mit `MomiMpRelay`):
 
 Windows (PowerShell im Ordner mit `MomiMpRelay.exe`):
 
-    .\MomiMpRelay.exe steam-probe --appid 480
+    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-probe','--appid','480' -Wait
+    notepad steam-probe.txt
 
-Windows zeigt kein Konsolenfenster, wenn man die Datei doppelklickt. Darum steht der gesamte Text auch in
-`steam-probe.txt` im aktuellen Ordner (sonst im Temp-Ordner). Die Datei nach dem Lauf öffnen.
+Die Windows-Datei hat kein Konsolenfenster: PowerShell kehrt sofort zurück und zeigt nichts an, ohne `-Wait` ist die
+Datei dann noch leer. Der gesamte Text steht in `steam-probe.txt` im aktuellen Ordner (sonst im Temp-Ordner). Der Lauf
+dauert bis zu etwa 5 Minuten (Warten auf den anderen PC); fertig ist er, wenn die Datei die Zeile `RESULT:` enthält.
 
 Danach ist Steam bei jedem von euch kurz „Spacewar spielen“. Das ist gewollt und endet mit dem Programm.
 
@@ -37,7 +39,7 @@ Danach ist Steam bei jedem von euch kurz „Spacewar spielen“. Das ist gewollt
 Das Spiel dabei **nicht** starten. Gleicher Befehl ohne `--appid`:
 
     ./MomiMpRelay steam-probe                 (Linux)
-    .\MomiMpRelay.exe steam-probe             (Windows)
+    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-probe' -Wait   (Windows, danach notepad steam-probe.txt)
 
 Danach der echte Weg: Spiel starten, Mod an. Eine hostet, eine tritt bei, mit Häkchen „Play over Steam“ im
 Menü (Beitritt: Adresse leer lassen, sie wird nicht gebraucht). Ablauf: `tests/lab/TESTS.md`, Abschnitt

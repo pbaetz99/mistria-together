@@ -372,11 +372,15 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
 ### S2 Menü: Kästchen „Play over Steam“ (noch nicht im Labor gelaufen)
 - Schritte: auf a im Co-op-Menü Host wählen, dann b Join. In beiden Menüs das Kästchen setzen und lösen; `mp_control.json`
   jeweils lesen (`steam`); bei gesetztem Kästchen sieht b keine IP-Zeile.
+  Die Labor-Relays starten mit `host` und `join`, nicht mit `auto`: sie lesen das Kästchen nicht und melden sich nie bei Steam.
+  Geprüft wird hier nur die Datei und die Menüzeile.
 - Erwartet: `steam` in `mp_control.json` folgt dem Kästchen (`true`/`false`), `seq` steigt bei jeder Änderung, die IP-Zeile erscheint
   wieder, wenn das Kästchen gelöst ist; Aussehen wie die übrigen Kästchenzeilen. Ungeprüft: Optik im Spiel (Screenshot machen).
 
 ### S3 Meldung ohne Steam (noch nicht im Labor gelaufen)
-- Schritte: Steam auf dem PC beenden (sonst meldet sich das Relay wirklich bei Steam an). Im Labor b auf Join, Kästchen
+- Nur mit ausdrücklichem OK des Nutzers und nie, solange er spielt: braucht ein Relay im Modus `auto` (das Labor startet `host`/`join`),
+  und die zweite Hälfte meldet sich wirklich als Fields of Mistria bei Steam an („spielt“ für alle Freunde).
+- Schritte: Steam auf dem PC beenden. Im Labor b auf Join, Kästchen
   „Play over Steam“ setzen, Farm wählen; `mp_status.json` von b lesen. Danach Steam starten, aber keinen Freund im Spiel haben, und
   Farm erneut wählen.
 - Erwartet: Ohne Steam meldet `mp_status.json` nach etwa 10 s `error` mit `detail: steam_off`, das Menü zeigt
