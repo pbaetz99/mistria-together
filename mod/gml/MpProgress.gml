@@ -176,7 +176,26 @@ function mp_prog_quest_state() {
     return _out;
 }
 
+// Both inboxes get the same quest letter (Inbox.gml:106); the second copy must not start or advance
+// the shared quest again (InboxMenu.gml:155-166). Its attachment stays claimable.
+function mp_prog_mark_quest_letters() {
+    var _c = ARI.inbox.contents;
+    for (var _i = 0; _i < _c.count(); _i++) {
+        var _e = _c.get(_i);
+        var _l = LETTERS.get(_e.name);
+        if (_e.read || _l == undefined) { continue; }
+        var _qs = _l.quest_to_start;
+        if (_qs != undefined && (QUEST_LOG.active.contains_key(_qs) || QUEST_LOG.completed.contains(_qs))) { _e.read = true; }
+        var _qp = _l.quest_to_progress; // only procuring_the_sealing_scroll: stage 0 waits for the letter
+        if (_qp != undefined) {
+            var _aq = QUEST_LOG.active.get(_qp);
+            if (QUEST_LOG.completed.contains(_qp) || (_aq != undefined && _aq.current_stage > 0)) { _e.read = true; }
+        }
+    }
+}
+
 function mp_prog_quest_poll() {
+    mp_prog_mark_quest_letters();
     var _st = mp_progress_state();
     var _cur = mp_prog_quest_state();
     var _prev = _st.quests;
