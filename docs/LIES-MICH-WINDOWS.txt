@@ -6,7 +6,25 @@ In diesem Ordner:
 - MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation)
 - VERSION.txt        = Stand des Mods. Muss bei euch beiden gleich sein.
 
-Dauer: etwa 15 Minuten.
+Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.1" (5 Minuten).
+
+
+Update auf 5.1 (wenn du schon eine ältere Version hast)
+-------------------------------------------------------
+1. Das schwarze Fenster "MomiMpRelay" schließen (das alte Verbindungsprogramm).
+2. Den Ordner ...\Fields of Mistria\mods\Multiplayer löschen und den neuen aus diesem Paket hineinkopieren.
+3. Die alte MomiMpRelay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
+   Die neue einmal doppelklicken. Es öffnet sich kein Fenster mehr, das ist richtig.
+4. MOMI noch einmal ausführen ("Install").
+5. Weiter bei "Gemeinsam neu anfangen" weiter unten.
+
+Neu in 5.1:
+- Jede schläft im eigenen Bett oder ihr teilt das Doppelbett. Doch noch nicht müde: E drücken oder loslaufen.
+- Zur Partnerin gehen und E: "Give Item" (etwas schenken) oder "Kiss".
+- Ihr lauft nicht mehr durcheinander durch.
+- Zwischensequenzen seht ihr beide und gemeinsam. Kommt eine allein zu einem Story-Ereignis, wartet es
+  ("Waiting for ... to arrive..."), bis die andere da ist.
+- Kein schwarzes Fenster mehr, und der Spielstand merkt sich, wer Gastgeber und wer Gast ist.
 
 
 1. Spiel einmal starten
@@ -62,6 +80,18 @@ Oben unter "Status" steht dann "On ...'s farm" mit seinem Namen. Seine Welt komm
 Das alles merkt sich dein Spielstand. Ab dann reicht "Continue", die Verbindung kommt von selbst.
 Allein spielen: "Farm" auf "Solo" stellen.
 
+
+Gemeinsam neu anfangen (ab 5.1)
+-------------------------------
+Ihr legt beide einen neuen Spielstand an und spielt das Intro zusammen. Euer alter Spielstand bleibt erhalten.
+1. Spiel starten. Auf dem Titelbild: Settings > "Co-op" > Farm:
+   er wählt "Open my farm", du wählst "Join a farm" (Host's address und Invite code wie oben).
+2. Zurück zum Titelbild, beide "New Game". Jede legt ihre eigene Figur und ihren Geburtstag an.
+3. Das Intro läuft bei euch im Gleichschritt. Ist eine schneller, steht dort "Waiting for ... to arrive...",
+   bis die andere aufholt. Jede sucht sich später ihr eigenes Haustier aus.
+4. Ab dann reicht "Continue": die Verbindung kommt von selbst.
+Fehlt der Reiter "Co-op" auf dem Titelbild: das neue Spiel trotzdem anfangen und direkt nach der Figur
+Esc > Zahnrad > "Co-op" wählen, und ihm Bescheid sagen.
 
 Wenn ihr nicht im selben WLAN seid: Tailscale
 ---------------------------------------------
