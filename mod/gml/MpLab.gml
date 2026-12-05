@@ -13,8 +13,10 @@ function mp_lab_use(_slot, _dx, _dy) {
     ARI.held_item_index = _slot;
     var _item = ARI.held_item();
     if _item == undefined { return "empty slot"; }
-    var _r = use_item_fast(_item, mp_lab_cell(_dx, _dy));
+    // Same follow-up as the key path (AriFsm.gml:624-629); sowing reads remove_item_at.
+    var _r = use_item(_item, mp_lab_cell(_dx, _dy));
     if _r == UseItemSuccess.Remove { ARI.inventory.slot(_slot).pop(); }
+    if _r == UseItemSuccess.RemoveLater { obj_ari.fsm.blackboard.set("remove_item_at", _slot); }
     return string(_r);
 }
 
