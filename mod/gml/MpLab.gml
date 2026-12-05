@@ -34,6 +34,21 @@ function mp_lab_info(_loc, _cx, _cy) {
     };
 }
 
+// Nearest tile within _r tiles the hoe accepts (the game's own can_hoe_node), as offset {dx, dy}.
+function mp_lab_find_hoe(_r) {
+    var _cx = floor(obj_ari.x / 16), _cy = floor(obj_ari.y / 16);
+    for (var _d = 1; _d <= _r; _d++) {
+        for (var _dy = -_d; _dy <= _d; _dy++) {
+            for (var _dx = -_d; _dx <= _d; _dx++) {
+                if abs(_dx) != _d && abs(_dy) != _d { continue; }
+                var _ni = GRID.try_node_index_for_cell((_cx + _dx) * 2, (_cy + _dy) * 2);
+                if _ni != undefined && can_hoe_node(GRID, _ni) { return { dx: _dx, dy: _dy }; }
+            }
+        }
+    }
+    return "none";
+}
+
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -45,6 +60,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
         mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });
+        mmapi_debug_register_fn("mp_lab_find_hoe", mp_lab_find_hoe, { description: "nearest tillable tile offset" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
