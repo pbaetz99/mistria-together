@@ -90,6 +90,7 @@ function mp_world_serialize() {
         world_facts: mp_serialize_world_facts(),
     };
 
+    mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     save_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, snapshot);
     show_debug_message("[MOMI-MP] world snapshot written: "
         + string(array_length(locations)) + " locations, "
@@ -161,13 +162,7 @@ function mp_reinsert_turn_in_boxes(_boxes) {
 }
 
 function mp_is_personal_fact(_name) {
-    if _name == "has_spouse" || _name == "has_fiance" { return true; }
-    return string_ends_with(_name, "_status")
-        || string_ends_with(_name, "_is_best_friend")
-        || string_ends_with(_name, "_is_dating")
-        || string_ends_with(_name, "_is_fiance")
-        || string_ends_with(_name, "_is_spouse")
-        || string_ends_with(_name, "_is_partner");
+    return mp_progress_is_personal_fact(_name); // MP_PROGRESS_HOOK
 }
 
 function mp_apply_world_facts(snapshot) {
@@ -299,6 +294,7 @@ function mp_world_apply(snapshot) {
 
     mp_strip_turn_in_boxes();
     mp_reinsert_turn_in_boxes(_turn_in_boxes);
+    mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
 
     if header != undefined {
         try {
