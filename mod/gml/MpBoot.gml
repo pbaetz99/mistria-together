@@ -43,6 +43,7 @@ function deulo_multiplayer_install() {
 
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
+    mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off, title or leaving, so before the role check
     // Back on the title screen (Game.gml:58, no restart): the next save loaded must not inherit this
     // session's role and baselines. A role chosen on the title before loading still counts.
     var _in = instance_exists(obj_ari);

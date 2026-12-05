@@ -142,3 +142,48 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Labor-Hinweise: Wurf vom Bett nach Osten landet in der Haus-Truhe; Konsolenbefehle 3 s Abstand (sonst bleibt F2 offen);
   Escape zum Überspringen von `mist run` kann verschluckt werden (mp_lab_story prüfen, wiederholen, dann `e`).
   Hilfsskripte des Testagenten in ~/.cache/mistria-lab: m.sh, wz.sh, nextday.sh, shots.sh.
+
+### Quest-Bereich-Szenen warten auf die Partnerin (Zweig feat/questscene, 05.12.2026, nur Quelltext, nichts im Spiel gelaufen)
+- Was: Szenen, die über einen Quest-Bereich starten (`obj_ari.gml:1236-1281`), warten jetzt wie die Auslöser-Szenen
+  („Waiting for {} to arrive...“, derselbe Text `scene_waiting`), und starten auf beiden, sobald die Partnerin im selben Raum ist.
+  Ist niemand verbunden, laufen sie wie bisher sofort. `MP_LOCAL_SCENES`, Tagesende-Szenen, Mine, Wiederholbares bleiben Ausnahmen.
+- Warum nicht einfach ablehnen: Die Quest-Prüfung läuft jedes Bild und bricht danach das Spieler-Update ab
+  (`AriFsm.gml:157-159`, `4233-4235`, `quest_handle_queries` gibt `true` zurück). Eine abgelehnte Szene würde jedes Bild neu
+  gefragt und der Spieler stünde fest.
+- Wie (`MpIntro.gml`, Abschnitt „quest-area hold“): Wird die Szene abgelehnt, setzt `mp_qhold_begin` `cutscene_location` des
+  Abfrageziels auf `-7777`. Die Prüfung (`obj_ari.gml:1248`) findet es dann nicht mehr, die Figur ist nach einem Bild wieder frei.
+  `mp_qhold_release` setzt den Wert zurück. Das sind die einzigen zwei Stellen, die ihn schreiben.
+- Freigabe, jeweils über `mp_qhold_release` (Prüfung `mp_qhold_tick`, jedes Bild, in `MpBoot.gml` VOR der Rollenprüfung, weil der Rahmen
+  bei Rolle „off“ sonst früh zurückkehrt; die schweren Prüfungen alle 30 Bilder):
+  Partnerin im Raum (dann feuert die Spiel-Prüfung im nächsten Bild von selbst, fragt das Tor erneut, „go“, `sgo` an beide;
+  keine zweite Startlogik, die Quest-Bedingungen gelten weiter) · Partnerin weg/getrennt (spielt dann allein) · Figur verlässt den
+  Bereich oder den Raum · irgendeine Szene läuft · Quest-Etappe weitergegangen · Tagesende · Rolle „off“ · Titelbild (kein `obj_ari`,
+  `game.title_entered` gibt es im Spiel-GML nicht; der Rahmen-Haken erkennt es wie in `deulo_multiplayer_frame`) · jeder Fehler im Tick ·
+  Partnerinnen-Start (`mp_scene_go_tick`) · Fehler im Tor.
+- Warum sicher: Das Ziel steckt in `QUESTS` (`Setup.gml:185`, einmal je Prozess, überlebt Titel und Neuladen), nicht im Spielstand.
+  `SaveGame.gml:237-243` schreibt je aktiver Quest nur Name, Etappe und Blackboard, nie ein Abfrageziel. `MpProgress` liest nur
+  `tasks.get(..).requirements`. Eine Wartezeit kann also nie in einen Spielstand gelangen. Der Merker liegt in `global.mp_qhold_box`,
+  getrennt von `global.mp_scene` (das beim neuen Mist neu angelegt wird), und nie zwei Haltungen gleichzeitig.
+- Nebenwirkung des Spiels, mitbehandelt: `quest_handle_queries` setzt `MIST.arbitrary_quest_to_progress` auch bei abgelehnter Szene
+  (`obj_ari.gml:1273`). Mist zahlt das beim Ende der nächsten Szene aus (`Mist.gml:518-523`). Der Tick löscht es, solange es unsere Quest
+  nennt; und wenn gerade eine Szene zu Ende ging (`MIST.last_cutscene`), wird gar nicht erst gewartet (Szene läuft wie bisher).
+- Gate nur für die Quest-Prüfung selbst: Figur frei im Zustand `Default`/`MountDefault` (nur dort läuft die Prüfung), im Bereich,
+  kein Textfeld offen. So wartet keine Szene, die zufällig dieselbe Kennung hat, aber aus einem Gespräch kommt.
+- Szenen-Startwege, die NICHT warten können (nach Spiel-GML, nicht gebaut):
+  - Gespräche (`T2r.gml:1075-1079`, `T2ActionId.Cutscene`): Nach dem Start wird der NPC sofort auf `Dummy` gesetzt, das Gespräch
+    läuft weiter; eine Ablehnung ließe ihn eingefroren stehen und das Gespräch verbraucht.
+  - Siegel-Abgabe (`obj_seal_tablet.gml:87`): Die Gegenstände sind vorher abgegeben (`drain`, Zeile 75), danach Szene und
+    Quest-Fortschritt. Ablehnen verlöre die Abgabe.
+  - Pferdestatue (`obj_horse_statue.gml:41-48`): Essenz (-100) ist bezahlt (41) und die Statue umgeschaltet, die Szene folgt (46) und das
+    Reittier entsteht direkt danach (48); eine Ablehnung ließe beides ohne Szene stehen.
+  - Siegel Endstufe (`obj_seal_tablet.gml:216`, `dragon_tablet_pt_2`): hier wäre Warten rein technisch möglich (nichts bezahlt, die Figur
+    interagiert einfach später noch einmal), braucht aber ein eigenes Wiederanfragen; nicht gebaut.
+  - Bad (`obj_bathhouse.gml:85`): gezahlt, `MP_SOLO_SCENES`. Schlafen (`Interact.gml:724`) und Aufwachen (`AriUtils.gml:87-101`,
+    Hochzeit, Geburt): Tag schon gewechselt, `ends_day`/`when_sleeping` ohnehin Ausnahme.
+  - Direkte `MIST.run_scene` (Dates.gml:249, Handwerk `CraftingMenu.gml:963`, Arena, `obj_fire_trigger`, `obj_pq_door`,
+    `obj_pq_dragon_forge`, Tod `obj_ari.gml:1461`, Prolog, `day_zero`): gehen am umhüllten `request_scene` vorbei, das Tor sieht sie nie
+    und sendet kein `sgo`. Gleichschritt der Zeilen gilt trotzdem, wenn beide dieselbe Szene laufen haben.
+- Ungeprüft: (1) ob Gespräche jemals eine Szene starten, die zugleich Quest-Abfrageziel ist (die T2-Daten liegen nicht im Referenzordner);
+  das Gate lässt sie deshalb nur im freien Spielerzustand ohne Textfeld warten. (2) Reihenfolge Rahmen-Haken gegen Spieler-Update und
+  `MIST.on_step` im selben Bild. (3) Ob die Konsole `goto museum_entry` den Ort kennt (Test Q1). (4) Nichts davon lief im Spiel.
+- Lab-Tests: `tests/lab/TESTS.md`, Abschnitt „Quest-Bereich-Szenen warten“ (Q1-Q7), Helfer `mp_lab_qtarget`, `mp_lab_intro` (`qh`, `qloc`).
