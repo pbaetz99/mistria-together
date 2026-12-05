@@ -200,9 +200,10 @@ Die Tests laufen erst, wenn du gerade nicht spielst. Labor: `~/.cache/mistria-la
 3. Ihr Prolog läuft immer (kein Überspringen beim späteren Beitritt).
 4. In Zwischensequenzen sind immer beide Spieler zu sehen (ersetzt Stufe 1, Schritt 3 „Geist ausblenden“). Spielen beide
    dieselbe Szene, steht die Partnerfigur neben der eigenen (Host links, Joinerin rechts), sonst an ihrer echten Position.
-5. Beide sehen JEDE Zwischensequenz (nicht nur das Intro; Anlass: sie hat die erste Stadt-Szene adeline_quest_board nicht
-   gesehen). Sind beide am Ort, läuft die Szene im Gleichschritt. Sonst bleibt sie für die andere Person offen und spielt,
-   wenn sie selbst dort ist; geteilte Wirkungen (Quest, Gold, Ansehen, Herzen) nur einmal, persönliche je Person einmal.
+5. Beide sehen JEDE Zwischensequenz, Story-Fortschritt nur gemeinsam (Anlass: sie hat adeline_quest_board nicht gesehen).
+   Kommt einer allein zu einem Ereignis, startet die Szene nicht: „Waiting for <Name>...“, das Ereignis bleibt bestehen.
+   Kommt die andere Person dazu, läuft die Szene bei beiden im Gleichschritt. Ist niemand verbunden, läuft sie normal.
+   Ausnahmen: MP_LOCAL_SCENES (Intro-Gleichschritt, Hof-Einführung, Träume, Haustier) und Szenen im Tagesende.
 
 ## Offene Fragen an euch
 
