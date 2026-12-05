@@ -255,7 +255,7 @@ function mp_node_home(_n) {
 function mp_scan_storage() {
     if !instance_exists(obj_ari) { return; }
     global.mp_store_tc++;
-    if global.mp_store_tc % 10 != 0 { return; }
+    if global.mp_store_tc % mp_ticks(30) != 0 { return; } // every 30 frames
     var _c = STORAGE_NODES.count();
     var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
     for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
