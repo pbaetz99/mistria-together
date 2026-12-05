@@ -226,8 +226,8 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Erwartet: a shows 4:turnipx5. b, current code: slot 4 missing (the event went into the old world, the snapshot wiped it, so the HIGH finding is confirmed). After the ev_seq fix: b also shows 4:turnipx5 exactly once.
 
 ### T3 Title and reload keeps the role and moves the shared purse
-- Schritte: Connected. 1) tools/lab.sh cmd a "player set_gold 7777"; sleep 20; tools/mmapi.py b mp_lab_where should show gold 7777. 2) tools/mmapi.py b mp_lab_to_title; sleep 8; tools/lab.sh continue b; sleep 20. 3) tools/mmapi.py b mp_lab_session (role, gold). 4) sleep 20; tools/mmapi.py a mp_lab_where (gold).
-- Erwartet: Current code: b role is still 'join', and a's gold changes away from 7777 to about b's saved gold (b's reloaded gold sent as a delta, so the HIGH finding is confirmed). After the fix: b role 'off' after the title, a gold stays 7777, and b keeps her saved gold until she joins again.
+- Schritte: Connected. 1) tools/lab.sh cmd a "player set_gold 7777"; sleep 20; tools/mmapi.py b mp_lab_where should show gold 7777. 2) tools/mmapi.py b mp_lab_to_title; sleep 8; tools/mmapi.py b mp_lab_session (role on the title); tools/lab.sh continue b; sleep 20. 3) tools/mmapi.py b mp_lab_session (role, gold). 4) sleep 20; tools/mmapi.py a mp_lab_where (gold).
+- Erwartet: Since 5.1 (role per save): b role 'off' on the title, 'join' again after continue (restored from her save, no backup save, no save toast), a gold stays 7777, and b shows 7777 again once the host's world has arrived (her reloaded gold is never sent as a delta).
 
 ### T4 Joiner day lost when the host quits after waking
 - Schritte: Connected, both in-world and idle. 1) tools/mmapi.py b mp_lab_session and note cal (C0). 2) tools/mmapi.py b mp_lab_resync; sleep 1.5; tools/lab.sh cmd a "new_day" (the relay's 5 s gate now drops b's day-roll resync); sleep 2; tools/lab.sh stop a. 3) sleep 3; tools/mmapi.py b mp_lab_session. 4) tools/lab.sh stop b; tools/lab.sh start b; sleep 20; tools/lab.sh key b e; sleep 4; tools/lab.sh continue b; sleep 15; tools/mmapi.py b mp_lab_session.
