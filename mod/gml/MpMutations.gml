@@ -405,6 +405,7 @@ function mp_apply_player_events(state) {
         if mp_progress_apply_event(ev) { continue; } // MP_PROGRESS_HOOK
 
         var eloc = (ev[$ "loc"] != undefined) ? ev.loc : fallback_loc;
+        if eloc == LocationId.Dungeon { continue; }
         if eloc < 0 || eloc >= array_length(GRIDS) { continue; }
         var egrid = GRIDS[eloc];
         if egrid == undefined { continue; }

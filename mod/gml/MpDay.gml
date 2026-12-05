@@ -19,6 +19,9 @@ function mp_world_is_busy() {
     if MIST.is_running() { return true; }
     if ARI.end_of_day_sequence != false || LEAVING_EOD { return true; }
     if ANCHOR.get_menu(Menu.Eod) != undefined { return true; }
+    // Each player has their own mine; rolling the day or rebuilding the world down there crashes
+    // the game (T2r.gml:54). It happens once she is back up or passes out (vanilla).
+    if CURRENT_LOCATION_ID == LocationId.Dungeon { return true; }
     return false;
 }
 

@@ -96,8 +96,10 @@ function mp_current_held() {
 }
 
 function mp_tick() {
-    mp_scan_grid();
-    mp_scan_items();
+    if CURRENT_LOCATION_ID != LocationId.Dungeon {  // the mine is per player: nothing there is shared
+        mp_scan_grid();
+        mp_scan_items();
+    }
     mp_scan_animals();
     mp_write_state();
     mp_read_state();
@@ -195,7 +197,7 @@ function mp_update_ghost(state) {
 
     if pid == mp_client_id() { return; }
 
-    var same_location = (state.location_id == CURRENT_LOCATION_ID);
+    var same_location = (state.location_id == CURRENT_LOCATION_ID) && CURRENT_LOCATION_ID != LocationId.Dungeon;
     var ghost = mp_find_ghost(pid);
     if ghost == undefined && same_location && instance_exists(obj_ari) {
         ghost = instance_create_depth(state.x, state.y, 0, obj_mp_ghost);
