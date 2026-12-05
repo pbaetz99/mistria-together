@@ -548,14 +548,86 @@ function mp_lab_blueprint(_r) {
     return "no space";
 }
 
-// Farm and house state outside the grids (FarmExpansion.gml:1, Decor.gml:47-48).
+// Farm and house state outside the grids (FarmExpansion.gml:1, Decor.gml:47-48), recipes of the two house parts.
 function mp_lab_flags() {
     return {
         farm_expanded: FARM_EXPANDED,
         home: DECOR.size_upgrade,
         upper: DECOR.upper_floor,
+        variant: DECOR.variant,
         wallpapers: DECOR.serialize_wallpapers(),
+        floorings: DECOR.serialize_floorings(),
+        recipe_bridge: ari_has_recipe_anywhere(ItemId.FarmBridge) == true,
+        recipe_stairs: ari_has_recipe_anywhere(ItemId.Stairs) == true,
+        scrolls: mp_lab_count("crafting_scroll"),
     };
+}
+
+// ---------------------------------------------------------------- housing (docs/PLAN-HOUSING.md)
+
+// The buyer's side of a house change, with the game's own calls: what = variant (home_variant name), upgrade (0-2),
+// upper, expand (obj_ryis_store.gml:110-125, 239, 303), wallpaper / flooring (name, as the item does, AriFsm.gml:2693-2699).
+// Pays nothing, so gold stays comparable between the two games.
+function mp_lab_house(_what, _val) {
+    switch _what {
+        case "variant":   DECOR.variant = string_to_home_variant(_val); break;
+        case "upgrade":   DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], real(_val)); break;
+        case "upper":     DECOR.upper_floor = true; break;
+        case "expand":    expand_farm(); break;
+        case "wallpaper":
+            var _wk = location_id_to_string(CURRENT_LOCATION_ID);
+            if !is_home_location(CURRENT_LOCATION_ID) { return "not a house room"; }
+            return DECOR.apply_wallpaper(_val, DECOR.wallpapers[$ _wk].door_mold_sprite, true, undefined);
+        case "flooring":
+            if !is_home_location(CURRENT_LOCATION_ID) { return "not a house room"; }
+            return DECOR.apply_flooring(_val, true, undefined);
+        default: return "unknown: " + string(_what);
+    }
+    return "ok";
+}
+
+// Rugs of this room (own list, one entry each) and the things on the table at _cx,_cy (relative cells kept).
+function mp_lab_rugs() {
+    var _out = [];
+    var _seen = [];
+    for (var _ni = 0; _ni < array_length(GRID.node_rug_id); _ni++) {
+        if GRID.node_rug_id[_ni] == undefined { continue; }
+        var _p = GRID.node_rug_parent[_ni];
+        if array_contains(_seen, _p) { continue; }
+        array_push(_seen, _p);
+        array_push(_out, { cx: _ni mod GRID.dims.x, cy: _ni div GRID.dims.x, object: object_id_to_string(_p.object_id) });
+    }
+    return _out;
+}
+
+function mp_lab_table(_cx, _cy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined { return "no node"; }
+    var _t = GRID.node_parent[_ni];
+    if _t[$ "child_grid"] == undefined { return "no table"; }
+    var _out = { table: object_id_to_string(_t.object_id), things: [], rendered: 0 };
+    var _kids = mp_housing_children(_t.child_grid);
+    for (var _i = 0; _i < array_length(_kids); _i++) {
+        array_push(_out.things, object_id_to_string(_kids[_i].object_id));
+        if _kids[_i][$ "renderer"] != undefined && instance_exists(_kids[_i].renderer) { _out.rendered++; }
+    }
+    return _out;
+}
+
+// Pick up the rug / the first thing on the table the way a pick-up does: no drop here, so count the item by hand.
+function mp_lab_rug_erase(_cx, _cy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined { return "no node"; }
+    return erase_rug_node(GRID, _ni) ? "erased" : "no rug";
+}
+
+function mp_lab_table_erase(_cx, _cy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined || GRID.node_parent[_ni][$ "child_grid"] == undefined { return "no table"; }
+    var _kids = mp_housing_children(GRID.node_parent[_ni].child_grid);
+    if array_length(_kids) == 0 { return "empty"; }
+    erase_object_node_by_parent(GRID.node_parent[_ni].child_grid, _kids[0]);
+    return "erased";
 }
 
 // Essence machine (sprinkler, ocarina statue) within 2 cells of _cx,_cy: _set >= 0 sets its essence, -1 reads.
@@ -694,6 +766,11 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_bin_add", mp_lab_bin_add, { description: "fill the shipping bin" });
         mmapi_debug_register_fn("mp_lab_blueprint", mp_lab_blueprint, { description: "place the small coop blueprint nearby" });
         mmapi_debug_register_fn("mp_lab_flags", mp_lab_flags, { description: "farm expansion and house state" });
+        mmapi_debug_register_fn("mp_lab_house", mp_lab_house, { description: "buy/apply a house change (variant, upgrade, upper, expand, wallpaper, flooring)" });
+        mmapi_debug_register_fn("mp_lab_rugs", mp_lab_rugs, { description: "rugs of this room" });
+        mmapi_debug_register_fn("mp_lab_rug_erase", mp_lab_rug_erase, { description: "erase the rug on a cell" });
+        mmapi_debug_register_fn("mp_lab_table", mp_lab_table, { description: "things on the table at a cell" });
+        mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
