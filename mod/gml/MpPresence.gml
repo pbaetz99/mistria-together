@@ -125,7 +125,7 @@ function mp_presence_on_bye(_ev) {
 
 // Guest: the host closed the farm. Waits until nothing else (menu, scene, mine, sleep) is in the way.
 function mp_presence_closed_popup(_s) {
-    if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+    if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
     _s.closed = false;
     // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
     mp_presence_popup(
