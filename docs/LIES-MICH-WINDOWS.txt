@@ -16,7 +16,6 @@ Update auf 5.1.2 (wenn du schon 5.1 oder eine ältere Version hast)
    anklicken > "Task beenden". (Seit 5.1 hat es kein Fenster, deshalb muss es so beendet werden.)
 3. Den Ordner ...\Fields of Mistria\mods\Multiplayer löschen und den neuen aus diesem Paket hineinkopieren.
 4. Die alte MomiMpRelay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
-   Benutzt du MomiMpRelay-mit-Fenster.exe, ersetze auch die.
 5. MOMI noch einmal ausführen ("Install").
 6. Die neue MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
 7. Das Spiel starten und auf "Continue" klicken. Fertig. VERSION.txt muss bei euch beiden gleich sein.
