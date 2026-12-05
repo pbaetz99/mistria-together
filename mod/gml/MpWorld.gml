@@ -353,6 +353,7 @@ function mp_world_apply(snapshot) {
     global.mp_ev_queue    = [];
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
+    global.mp_picked_up   = {};
     global.mp_animal_prev = {};
     global.mp_bldg_out    = {};
 
