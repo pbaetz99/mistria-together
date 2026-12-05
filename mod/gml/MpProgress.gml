@@ -800,6 +800,9 @@ function mp_progress_tick() {
     _st.tc += 1;
     mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
     mp_prog_guarded("renown", function() { mp_prog_num_tick("r"); });
+    // Her rolled day (MpDay.gml:85) or own pass-out waits for the host world: its newborns, mangers and
+    // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
+    if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) { return; }
     if (_st.tc % MP_PROG_POLL_EVERY == 0) {
         mp_prog_guarded("quests", mp_prog_quest_poll);
         mp_prog_guarded("boxes", mp_prog_tib_poll);

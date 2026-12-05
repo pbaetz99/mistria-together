@@ -67,6 +67,14 @@ function mp_joiner_autosave() {
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
 
+    // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the
+    // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63).
+    if ANCHOR.get_menu(Menu.Eod) != undefined {
+        var _bins = shipping_bins();
+        for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
+        global.mp_grid_loc = -1; // re-baseline the chest scan: the emptying is not sent
+    }
+
     if global.mp_resync_wait > 0 {
         global.mp_resync_wait -= deulo_mp_sync_interval();
         if global.mp_resync_wait <= 0 {
@@ -97,6 +105,7 @@ function mp_joiner_day_tick() {
     CALENDAR.time = global.mp_host_cal;
     CLOCK.time    = global.mp_host_clk;
     mp_client_reset_watered();
+    mp_joiner_autosave(); // her rolled day is safe even if the host's snapshot never comes
 
     global.mp_synced_cal  = global.mp_host_cal;
     global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
