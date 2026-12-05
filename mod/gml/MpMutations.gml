@@ -121,10 +121,15 @@ function mp_scan_grid() {
         if np == undefined { continue; }
         if np[$ "inventory"] == undefined { continue; }
         var ckey = string(cc.tlx) + ":" + string(cc.tly);
-        var sig  = mp_inventory_sig(np.inventory);
-        if global.mp_chest_prev[$ ckey] != sig {
-            global.mp_chest_prev[$ ckey] = sig;
-            mp_emit_event({ k: "cinv", tx: cc.tlx, ty: cc.tly, oid: cc.oid, inv: np.inventory.serialize() });
+        var slots = np.inventory.serialize();
+        var sigs  = mp_inventory_sigs(np.inventory);
+        var prev  = global.mp_chest_prev[$ ckey];
+        global.mp_chest_prev[$ ckey] = sigs;
+        if prev == undefined || array_length(prev) != array_length(sigs) { continue; }
+        for (var si = 0; si < array_length(sigs); si++) {
+            if prev[si] != sigs[si] {
+                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si] });
+            }
         }
     }
 
@@ -240,8 +245,13 @@ function mp_emit_bspawn(node) {
     mp_emit_event({ k: "bspawn", obj: bobj, invs: inv_list.to_array(), dyn: dyn_data });
 }
 
-function mp_inventory_sig(inv) {
-    return json_stringify(inv.serialize());
+// One signature per slot so a chest edit travels as the touched slots only
+// and two players changing different slots both survive.
+function mp_inventory_sigs(inv) {
+    var arr = inv.serialize();
+    var out = array_create(array_length(arr), "");
+    for (var i = 0; i < array_length(arr); i++) { out[i] = json_stringify(arr[i]); }
+    return out;
 }
 
 function mp_crop_sig(node) {
@@ -265,7 +275,7 @@ function mp_node_state_baseline_from(nodes) {
         var p = c[$ "node"];
         if p == undefined { continue; }
         if p[$ "inventory"] != undefined {
-            global.mp_chest_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_inventory_sig(p.inventory);
+            global.mp_chest_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_inventory_sigs(p.inventory);
         }
         if object_id_to_object_category(p.object_id) == ObjectCategory.Crop {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
@@ -504,8 +514,8 @@ function mp_apply_event(grid, ev, is_current) {
         return true;
     }
 
-    if kind == "cinv" {
-        if ev[$ "inv"] == undefined { return false; }
+    if kind == "cslot" {
+        if ev[$ "sl"] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
         if ni == undefined { return false; }
         var node = grid.node_parent[ni];
@@ -513,18 +523,18 @@ function mp_apply_event(grid, ev, is_current) {
         if node[$ "inventory"] == undefined { return false; }
         if node.object_id != ev.oid { return false; }
         try {
-            node.inventory.deserialize(ev.inv);
-
-            for (var si = 0; si < node.inventory.size(); si++) {
-                var sl = node.inventory.slot(si);
-                if sl.item == undefined { sl.count = 0; }
-            }
+            var arr = node.inventory.serialize();
+            if ev.si < 0 || ev.si >= array_length(arr) { return false; }
+            arr[ev.si] = ev.sl;
+            node.inventory.deserialize(arr);
+            var sl = node.inventory.slot(ev.si);
+            if sl.item == undefined { sl.count = 0; }
 
             if is_current {
-                global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sig(node.inventory);
+                global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sigs(node.inventory);
             }
         } catch (e) {
-            show_debug_message("[MOMI-MP] cinv failed: " + string(e));
+            show_debug_message("[MOMI-MP] cslot failed: " + string(e));
         }
         return false;
     }
@@ -602,8 +612,9 @@ function mp_apply_event(grid, ev, is_current) {
         var already = false;
         with obj_item {
 
-            if (self[$ "mp_gid"] != undefined && self.mp_gid == to_find)
-               || (floor(self.final_x) == floor(ev.x) && floor(self.final_y) == floor(ev.y)) {
+            if self[$ "mp_gid"] != undefined {
+                if self.mp_gid == to_find { already = true; }
+            } else if mp_item_gid(self) == mp_item_gid_base(to_find) {
                 already = true;
             }
         }

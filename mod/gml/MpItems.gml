@@ -11,7 +11,14 @@ function mp_item_gid(inst) {
     return string(CURRENT_LOCATION_ID) + ":"
          + string(floor(inst.final_x)) + ":"
          + string(floor(inst.final_y)) + ":"
-         + string(inst.items.count());
+         + string(inst.items.count()) + ":"
+         + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
+}
+
+// Two stacks of the same item on one tile share a base; the #n suffix keeps them apart.
+function mp_item_gid_base(g) {
+    var h = string_pos("#", g);
+    return h > 0 ? string_copy(g, 1, h - 1) : g;
 }
 
 function mp_serialize_obj_item(inst) {
@@ -28,9 +35,18 @@ function mp_scan_items() {
     var cur = {};
     var pid = mp_local_pid();
 
+    var taken = {};
+    with obj_item {
+        if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
+    }
+
     with obj_item {
         if self[$ "mp_gid"] == undefined {
-            self.mp_gid = mp_item_gid(self);
+            var base = mp_item_gid(self);
+            var n = 0;
+            while (taken[$ base + "#" + string(n)] != undefined) { n++; }
+            self.mp_gid = base + "#" + string(n);
+            taken[$ self.mp_gid] = true;
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
                 global.mp_picked_up[$ self.mp_gid] = undefined;
