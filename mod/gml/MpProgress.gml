@@ -572,7 +572,10 @@ function mp_prog_animal_poll() {
     if (_st.animals != undefined) {
         var _old = struct_get_names(_st.animals);
         for (var _i = 0; _i < array_length(_old); _i++) {
-            if (_seen[$ _old[_i]] == undefined) { mp_emit_event({ k: "p_ag", idx: real(_old[_i]) }); }
+            if (_seen[$ _old[_i]] == undefined) {
+                // still findable with daycare included = sent to daycare, not removed
+                mp_emit_event({ k: "p_ag", idx: real(_old[_i]), dc: (find_animal(real(_old[_i]), true) != undefined) });
+            }
         }
     }
     _st.animals = _seen;
@@ -583,8 +586,10 @@ function mp_prog_on_animal_new(_ev) {
     if (_b == undefined) { return; }
     var _have = find_animal(_ev.a.idx, true);
     if (_have != undefined) {
-        if (_have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
-        if (_have.stable != undefined) { _have.stable.deregister(_have); }
+        if (!_have.in_daycare() && _have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
+        if (_b.stable.availability() <= 0) { return; }
+        if (_have.in_daycare()) { DAYCARE.remove(DAYCARE.find_lazy(_have)); }
+        else if (_have.stable != undefined) { _have.stable.deregister(_have); }
     } else {
         _have = new PlayerAnimal(string_to_animal_kind(_ev.a.kind), _ev.a.variant, string_to_sex(_ev.a.sex), true);
         _have.deserialize(_ev.a);
@@ -597,10 +602,11 @@ function mp_prog_on_animal_new(_ev) {
 }
 
 function mp_prog_on_animal_gone(_ev) {
-    var _an = find_animal(_ev.idx, false);
-    if (_an == undefined || _an.stable == undefined) { return; }
+    var _an = find_animal(_ev.idx, true);
+    if (_an == undefined || _an.in_daycare() || _an.stable == undefined) { return; }
     if (_an.instance != undefined) { instance_destroy(_an.instance); }
     _an.stable.deregister(_an);
+    if (_ev[$ "dc"] == true) { DAYCARE.push(_an); }
     var _st = mp_progress_state();
     if (_st.animals != undefined) { struct_remove(_st.animals, string(_ev.idx)); }
     struct_remove(_st.astat, string(_ev.idx));
@@ -684,6 +690,7 @@ function mp_progress_snapshot_apply(_snap) {
     try { mp_prog_snap_num("g", _p.gold, _p.acks.g); } catch (_e1) { mp_prog_err("snap_gold", _e1); }
     try { mp_prog_snap_num("r", _p.renown, _p.acks.r); } catch (_e2) { mp_prog_err("snap_renown", _e2); }
     try {
+        mp_strip_turn_in_boxes(); // before start(): stale boxes would trip initialize_requirements_on_task asserts
         QUEST_LOG.active.clear();
         QUEST_LOG.completed.clear();
         QUEST_LOG.completion_timestamps.clear();
