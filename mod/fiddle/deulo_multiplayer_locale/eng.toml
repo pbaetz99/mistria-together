@@ -37,6 +37,10 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Invite code value when empty
 join_code_empty        = "not set"
 
+# Text on the black screen while the farm is taken over ({} = the partner's name; same ending as the game's "Loading...")
+join_loading           = "Joining {}'s farm..."
+wake_loading           = "Waking up..."
+
 # "Next Day" button while the partner is still awake
 eod_waiting            = "Waiting..."
 

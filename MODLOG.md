@@ -142,3 +142,15 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Labor-Hinweise: Wurf vom Bett nach Osten landet in der Haus-Truhe; Konsolenbefehle 3 s Abstand (sonst bleibt F2 offen);
   Escape zum Überspringen von `mist run` kann verschluckt werden (mp_lab_story prüfen, wiederholen, dann `e`).
   Hilfsskripte des Testagenten in ~/.cache/mistria-lab: m.sh, wz.sh, nextday.sh, shots.sh.
+
+### Beitritt und Aufwachen hinter dem Schwarzbild (Zweig feat/joinflow, nur Syntax geprüft)
+- Was: Die Joinerin übernimmt die Welt des Hosts nicht mehr sichtbar, sondern hinter dem Ladebild des Spiels
+  (`LOAD_SEQUENCE`): „Joining <Name>'s farm...“ beim Beitritt, „Waking up...“ jeden Morgen. Danach Einblenden, sobald der
+  Raumwechsel durch ist (`TAXI.is_traveling()`). Nichts während Szene, Figurenerstellung oder anderem Ausblenden. Jeder Fehlerweg
+  und ein Zeitlimit von 900 Frames blenden wieder ein. Der Text steht in `eng.toml` (`join_loading`, `wake_loading`).
+- Sicherung (Punkt 13): `deulo_mp_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
+  (`game-<id>-1000000001.sav` Host, `...02.sav` Join), nur wenn sie und der Marker im Mod-Datenordner fehlen. Vorher kam bei jedem
+  Rollenwechsel eine neue `game-<id>-<Zufallszahl>.sav` in die Laden-Liste (SerdeUtils.gml:8, SaveManager.gml:57-69); die Kennung muss
+  nur aus Ziffern bestehen. Nie überschrieben, also kein Spielstand geht verloren.
+- Wo: `MpWorld.gml` (Ablauf), `MpDay.gml` (`mp_world_is_busy`), `MpBoot.gml` (Tick), `MpMenu.gml` (Sicherung), Tests J1 bis S2 in `tests/lab/TESTS.md`.
+- Ungeprüft: `file_exists` auf der Tresor-Datei, Text-Schlüssel mit `wrap_for_local` im Ladebild, Zeitpunkt des Raumwechsels, Szene mitten im Schwarzbild.

@@ -152,7 +152,7 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
     }
 
     if (!_restoring && (_new_role == "host" || _new_role == "join")) {
-        deulo_mp_hard_save("activating " + _new_role);
+        deulo_mp_hard_save("activating " + _new_role, _new_role);
     }
 
     if (_new_role == "join") { global.mp_world_adopted = _restoring; }
@@ -340,7 +340,14 @@ function deulo_mp_cycle_instance() {
     deulo_mp_set_instance(_slots[_idx]);
 }
 
-function deulo_mp_hard_save(_reason) {
+// Backup of the player's own farm before the first co-op session. One fixed file per role, written once and never
+// overwritten, so role changes no longer add a save to the Load list each time. The ident is digits only: the Load
+// list parses the file name and rebuilds the path from the digits (SaveManager.gml:57-69). The marker file in the
+// mod data keeps a vanished or unreadable .sav from being replaced by a later state. No "save complete" toast.
+#macro DEULO_MP_BACKUP_IDENT_HOST 1000000001
+#macro DEULO_MP_BACKUP_IDENT_JOIN 1000000002
+
+function deulo_mp_hard_save(_reason, _role) {
     if (!instance_exists(obj_ari)) {
         mmapi_log_info(DEULO_MP_MOD,
             "hard save skipped (" + string(_reason) + "): not in-world");
@@ -350,20 +357,27 @@ function deulo_mp_hard_save(_reason) {
 
     var _ok = false;
     try {
+        var _ident  = (_role == "host") ? DEULO_MP_BACKUP_IDENT_HOST : DEULO_MP_BACKUP_IDENT_JOIN;
+        var _path   = exact_save_path(Game.unique_identifier, true, _ident);
+        var _dir    = mmapi_mod_data_dir(DEULO_MP_MOD);
+        var _marker = _dir + "/backup_" + string(Game.unique_identifier) + "_" + string(_role) + ".json";
+        if (file_exists(_path) || file_exists(_marker)) {
+            mmapi_log_info(DEULO_MP_MOD, "hard save kept (" + string(_reason) + "): backup exists");
+            mmapi_log_flush(DEULO_MP_MOD);
+            return true;
+        }
         ARI.save_position = new LocationPosition(
             CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
-        save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
+        save_game(_path);
         _ok = true;
+        if (!directory_exists(_dir)) { directory_create(_dir); }
+        save_json_file(_marker, { reason: string(_reason) });
         mmapi_log_info(DEULO_MP_MOD, "hard save written (" + string(_reason) + ")");
     } catch (_e) {
         mmapi_log_warn(DEULO_MP_MOD,
             "hard save failed (" + string(_reason) + "): " + string(_e));
     }
     mmapi_log_flush(DEULO_MP_MOD);
-
-    if (_ok) {
-        try { create_save_notification(); } catch (_e2) {}
-    }
     return _ok;
 }
 

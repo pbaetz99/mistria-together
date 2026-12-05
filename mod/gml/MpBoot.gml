@@ -52,6 +52,7 @@ function deulo_multiplayer_frame() {
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
+    mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     if (deulo_mp_role() == "off") { return; }
 
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone

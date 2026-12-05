@@ -22,6 +22,8 @@ function mp_world_is_busy() {
     if game_paused() { return true; }
     if TAXI.is_traveling() { return true; }
     if MIST.is_running() { return true; }
+    if global.mp_fade != undefined { return true; } // our own fade and room swap (MpWorld.gml)
+    if ANCHOR.get_menu(Menu.Customization) != undefined { return true; } // character creator, no fade there
     if ARI.end_of_day_sequence != false || LEAVING_EOD { return true; }
     if ANCHOR.get_menu(Menu.Eod) != undefined { return true; }
     // Each player has their own mine; rolling the day or rebuilding the world down there crashes

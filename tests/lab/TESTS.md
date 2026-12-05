@@ -356,3 +356,42 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ### Szenen bleiben frei
 - Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
 - Erwartet: keine Blockade, Szene endet normal.
+
+## Beitritt und Aufwachen ohne Ruckeln (Zweig feat/joinflow)
+
+Alle Tests: noch nicht im Labor gelaufen. Ungeprüft (nicht aus dem Spiel-GML beweisbar): `file_exists` auf einer Tresor-`.sav`,
+ob `LOAD_SEQUENCE.text.set_key` den lokalen Text mit `wrap_for_local` annimmt, der Zeitpunkt des Raumwechsels nach dem Taxi
+und das Verhalten, wenn mitten im Schwarzbild eine Szene beginnt. `mp_lab_session` zeigt `fade` (`out`, `swap`, `in`, sonst leer).
+
+### J1 Beitritt hinter dem Schwarzbild
+- Schritte: Beide auf der Farm, a Host, b Join (`lab-up.sh`), Beitritt auslösen. Auf b: Bildschirmfotos im Abstand 1 s, `mmapi.py b mp_lab_session`.
+- Erwartet: Bild wird schwarz, unten links „Joining <Name von a>'s farm...“, Welt wechselt im Schwarzbild, danach blendet das Bild wieder ein
+  (`fade` danach leer, `adopted: true`). Kein „Save complete“ rechts unten. Welt entspricht a (`mp_lab_where`).
+
+### J2 Aufwachen
+- Schritte: Beide schlafen (Tag n → n+1). Auf b nach dem Aufwachen Bildschirmfotos 1 s, `mp_lab_session`.
+- Erwartet: Schwarzbild mit „Waking up...“, Welt von a im Schwarzbild übernommen, Einblenden, `synced_cal` = `host_cal`, `fade` leer.
+  Wiederholen mit zwei Nächten hintereinander: jedes Mal gleich, nie ein hängendes Schwarzbild.
+
+### J3 Nichts während Szene oder Figurenerstellung
+- Schritte: Auf b eine Szene laufen lassen (`mp_lab_trigger`) und eine leere Datei `mp_apply_world` im `mp_dir()` von b anlegen; zweiter Lauf mit offener Figurenerstellung (neues Spiel).
+- Erwartet: Kein Ausblenden, `mp_lab_session` zeigt `apply_pending: true`, bis Szene bzw. Figurenerstellung zu ist; danach einmal Aus- und Einblenden.
+
+### J4 Kein Schwarzbild im Fehlerfall
+- Schritte: Auf b `world_snapshot.json` im `mp_dir()` mit kaputtem Inhalt (`{"locations":1}`) ablegen, `mp_apply_world` anlegen.
+- Erwartet: Bild blendet innerhalb 2 s wieder ein, im Log b „apply failed“ oder „world applied: 0/…“, `fade` leer, Spiel bedienbar.
+  Ohne Snapshot-Datei: kein Ausblenden, nur Log „no world_snapshot.json“.
+
+### J5 Solo bleibt unverändert
+- Schritte: Rolle Solo, Spiel laden, einen Tag schlafen.
+- Erwartet: Kein „Joining“/„Waking up“, keine Rolle-Änderung, Verhalten wie 5.1.
+
+### S1 Eine Sicherung statt vieler (Punkt 13)
+- Schritte: Vor dem Test `ls ~/.local/share/FieldsOfMistria/saves` (Labor: Datenordner des Laborspiels) notieren. Auf b nacheinander Join, Solo, Join, Host, Join wählen, einmal beitreten.
+- Erwartet: Höchstens zwei neue Dateien `game-<id>-1000000001.sav` (Host) und `game-<id>-1000000002.sav` (Join), keine `game-<id>-<Zufallszahl>.sav`.
+  Die Dateien erscheinen in der Laden-Liste, Weiterspielen (Continue) lädt weiterhin den neuesten Spielstand. Marker `backup_<id>_<Rolle>.json` im Mod-Datenordner.
+- Ungeprüft: Dass das Laden der festen Sicherung funktioniert (Laden-Liste, Datei öffnen) und dass `file_exists` die Tresor-Datei findet.
+
+### S2 Sicherung bleibt die erste
+- Schritte: Nach S1 auf b im Spiel Gold ändern (`mp_lab_where` vorher/nachher), erneut Join wählen, Änderungsdatum der Join-Datei prüfen.
+- Erwartet: Datei unverändert (Änderungsdatum gleich), Log „hard save kept ... backup exists“.
