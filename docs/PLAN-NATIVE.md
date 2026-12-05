@@ -65,9 +65,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
   - „Pause on Unfocus“ ist standardmäßig an (`Settings.gml:68`, Wirkung in `Window.gml:37-53`).
   - Ihre Uhr kopiert seine ohne Bedingung (`MpManager.gml:186-192`).
 - **Bauen (Option a):**
-  - Solange eine Rolle aktiv und der Partner verbunden ist: `SETTINGS.set("pause_on_unfocus", false)` (`Map.gml:25`).
-  - Das Flag `PauseStatus.WINDOW` von Hand löschen. `Window.gml:36-66` prüft den Fokus nur bei aktiver Einstellung, eine laufende Pause bliebe sonst hängen.
-  - Beim Wechsel zurück auf Off den alten Wert wiederherstellen. Kein `save_settings` aufrufen.
+  - Solange eine Rolle aktiv und der Partner verbunden ist: das Flag `PauseStatus.WINDOW` jedes Bild wieder löschen (`Window.gml:36-66`). Die Einstellung selbst bleibt unberührt: das Spiel speichert bei jeder Einstellungsänderung die ganze Datei, ein nur für die Sitzung ausgeschalteter Wert landete dauerhaft auf der Platte (Lab 05.12.2026).
 - **Aufwand:** etwa 1 h.
 - **Risiko:**
   - Gering. Speichert das Spiel die Einstellungen während der Sitzung aus anderem Grund, bleibt „aus“ dauerhaft stehen. Das schadet nicht.

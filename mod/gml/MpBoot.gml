@@ -72,7 +72,7 @@ function deulo_multiplayer_frame() {
         _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
         _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
     }
-    if (_rt.fc % DEULO_MP_UNFOCUS_FRAMES == 0) { deulo_mp_unfocus_tick(); }
+    deulo_mp_unfocus_tick(_rt.fc % DEULO_MP_UNFOCUS_FRAMES == 0);
 }
 
 function deulo_multiplayer_register_callbacks() {

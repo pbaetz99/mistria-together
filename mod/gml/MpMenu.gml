@@ -140,10 +140,6 @@ function deulo_mp_write_control() {
 function deulo_mp_set_role(_new_role, _restoring = false) {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
-    // Back to the player's own setting before anything may save the settings file (create_options_popup does);
-    // the frame switches it off again while the partner is connected.
-    deulo_mp_unfocus_restore();
-
     var _old_role = deulo_mp_role();
     if (_new_role == _old_role) {
 
@@ -235,26 +231,16 @@ function deulo_mp_modsave_write() {
 
 // ---------------------------------------------------------------- window focus (Window.gml:36-66)
 
-// While the partner is connected, a window in the background must not stop the clock: the game's
-// "pause_on_unfocus" is off for the session only (restored on Solo, the settings file is not saved here).
-function deulo_mp_unfocus_tick() {
+// While the partner is connected, a window in the background must not stop the clock. The player's own
+// "pause_on_unfocus" stays as it is: the game saves the whole settings file whenever any setting changes, so a value
+// switched off for the session would be written to disk for good. Instead the pause the game sets on losing focus is
+// lifted again at once (the same two steps as on regaining focus). _check_partner: look at the relay status again.
+function deulo_mp_unfocus_tick(_check_partner) {
     var _rt = __deulo_multiplayer_runtime();
-    if (!mp_partner_connected()) { deulo_mp_unfocus_restore(); return; }
-    if (_rt[$ "unfocus_saved"] != undefined) { return; }
-    _rt.unfocus_saved = SETTINGS.get("pause_on_unfocus") ?? true;
-    SETTINGS.set("pause_on_unfocus", false);
-    // The game lifts its window pause only while the setting is on (Window.gml:41-47), so a running one would stay.
-    if (has_flag(PAUSE_STATUS, PauseStatus.WINDOW)) {
-        PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.WINDOW);
-        if (SETTINGS.get("pause_audio_on_unfocus")) { tango_pause_all(false); }
-    }
-}
-
-function deulo_mp_unfocus_restore() {
-    var _rt = __deulo_multiplayer_runtime();
-    if (_rt[$ "unfocus_saved"] == undefined) { return; }
-    SETTINGS.set("pause_on_unfocus", _rt.unfocus_saved);
-    _rt.unfocus_saved = undefined;
+    if (_check_partner) { _rt.partner_up = mp_partner_connected(); }
+    if (_rt[$ "partner_up"] != true || !has_flag(PAUSE_STATUS, PauseStatus.WINDOW)) { return; }
+    PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.WINDOW);
+    if (SETTINGS.get("pause_audio_on_unfocus")) { tango_pause_all(false); }
 }
 
 function deulo_mp_apply_ip(_text) {
