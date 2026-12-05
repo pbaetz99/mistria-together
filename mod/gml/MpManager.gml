@@ -188,6 +188,7 @@ function mp_write_sleep_state() {
         clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
+        mb: global.mp_bond.b, mwd: global.mp_bond.wd, mv: global.mp_bond.v,
     }));
 }
 
