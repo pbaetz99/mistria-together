@@ -4,7 +4,7 @@ global.mp_recv_pickup = {};
 global.mp_picked_up   = {};
 
 function mp_local_pid() {
-    return string(ARI.name) + "|" + string(ARI.farm_name);
+    return mp_client_id();
 }
 
 function mp_item_gid(inst) {

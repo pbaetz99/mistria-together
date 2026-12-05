@@ -83,7 +83,7 @@ function mp_world_serialize() {
 
     var snapshot = {
         ver:       MP_WORLD_SNAPSHOT_VER,
-        host_pid:  string(ARI.name) + "|" + string(ARI.farm_name),
+        host_pid:  mp_client_id(),
         header:    header,
         dyn_grids: dyn_grids,
         locations: locations,

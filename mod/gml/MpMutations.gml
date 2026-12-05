@@ -346,8 +346,7 @@ function mp_apply_player_events(state) {
     if state[$ "location_id"] == undefined { return; }
 
     var pid = string(state.player_id);
-    var my_pid = string(ARI.name) + "|" + string(ARI.farm_name);
-    if pid == my_pid { return; }
+    if pid == mp_client_id() { return; }
 
     if GRIDS == undefined { return; }
     var fallback_loc = state.location_id;

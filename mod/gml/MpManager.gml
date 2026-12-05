@@ -19,6 +19,33 @@ function mp_dir() {
     return _rt.dir_cache;
 }
 
+// Opaque per-install id (16 hex chars), persisted next to the control files.
+function mp_client_id() {
+    var _rt  = __deulo_multiplayer_runtime();
+    var _dir = mp_dir();
+    if (_rt[$ "client_id"] != undefined && _rt[$ "client_id_dir"] == _dir) { return _rt.client_id; }
+
+    var _path = _dir + "/client_id.txt";
+    var _id   = "";
+    if (file_exists(_path)) {
+        try { _id = string_trim(read_text_file(_path)); } catch (_e) { _id = ""; }
+    }
+    var _ok = (string_length(_id) == 16);
+    for (var _i = 1; _ok && _i <= 16; _i++) {
+        if (string_pos(string_char_at(_id, _i), "0123456789abcdef") == 0) { _ok = false; }
+    }
+    if (!_ok) {
+        randomize();
+        _id = "";
+        for (var _k = 0; _k < 16; _k++) { _id += string_char_at("0123456789abcdef", irandom(15) + 1); }
+        try { save_text_file(_path, _id); }
+        catch (_e2) { show_debug_message("[MOMI-MP] could not persist client_id: " + string(_e2)); }
+    }
+    _rt.client_id     = _id;
+    _rt.client_id_dir = _dir;
+    return _id;
+}
+
 function mp_is_host() {
     return deulo_mp_role() == "host";
 }
@@ -82,7 +109,7 @@ function mp_write_state() {
     var ba = obj_ari.par.base_animation();
     if ba == undefined { ba = -1; }
     var state = {
-        player_id:   string(ARI.name) + "|" + string(ARI.farm_name),
+        player_id:   mp_client_id(),
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
         x:           obj_ari.x,
@@ -162,8 +189,7 @@ function mp_find_ghost(pid) {
 function mp_update_ghost(state) {
     var pid = string(state.player_id);
 
-    var my_pid = string(ARI.name) + "|" + string(ARI.farm_name);
-    if pid == my_pid { return; }
+    if pid == mp_client_id() { return; }
 
     var same_location = (state.location_id == CURRENT_LOCATION_ID);
     var ghost = mp_find_ghost(pid);
