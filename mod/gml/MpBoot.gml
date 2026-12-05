@@ -53,6 +53,7 @@ function deulo_multiplayer_frame() {
     if (deulo_mp_role() == "off") { return; }
 
     mp_sample();
+    mp_collide_tick();
     _rt.fc += 1;
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         mp_progress_tick(); // MP_PROGRESS_HOOK

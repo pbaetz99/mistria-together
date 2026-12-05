@@ -253,3 +253,13 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
 - Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
   kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
+
+## Kollision zwischen den Spielern (Zweig feat/collide)
+
+### Nicht durcheinander laufen
+- Schritte: beide auf die Farm (`mp_lab_farm`), Abstand 3 Kacheln in einer Reihe; Host läuft per xdotool 1,5 s auf die
+  Joinerin zu (keydown d/a), danach `mp_lab_where` auf beiden.
+- Erwartet: Host bleibt vor ihr stehen (Abstand ≥ 1 Kachel), läuft nicht hindurch; seitlich vorbei geht (gleitet).
+### Szenen bleiben frei
+- Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
+- Erwartet: keine Blockade, Szene endet normal.
