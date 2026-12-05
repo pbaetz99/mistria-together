@@ -21,7 +21,8 @@ try {
         Step '3/3  Spiel ohne den Mod neu zusammensetzen (MOMI)'
         try {
             $log = Invoke-Momi (Get-Momi)
-            Ok "Fertig (Protokoll: $log)."
+            Ok "MOMI ist durchgelaufen (Protokoll: $log)."
+            Note 'Zeigt das Spiel danach noch den Reiter "Co-op": Steam > Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen.'
             Remove-Item -LiteralPath (Join-Path $AppDir 'momi') -Recurse -Force   # die 130 MB wieder freigeben
         } catch {
             Warn "MOMI ließ sich nicht ausführen: $($_.Exception.Message)"
