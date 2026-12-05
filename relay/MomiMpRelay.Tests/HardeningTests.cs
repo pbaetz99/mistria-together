@@ -1,0 +1,231 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Collections.Concurrent;
+using MomiMpRelay.Models;
+using MomiMpRelay.Modes;
+using MomiMpRelay.Networking;
+using MomiMpRelay.Snapshots;
+using MomiMpRelay.Status;
+
+namespace MomiMpRelay.Tests;
+
+public sealed class HardeningTests
+{
+    [Theory]
+    [InlineData(null, "momi-mp")]
+    [InlineData("", "momi-mp")]
+    [InlineData("   ", "momi-mp")]
+    [InlineData("abc123", "momi-mp/abc123")]
+    [InlineData(" abc123 ", "momi-mp/abc123")]
+    public void KeyForAppendsJoinCodeOnlyWhenSet(string? code, string expected) =>
+        Assert.Equal(expected, RelayProtocol.KeyFor(code));
+
+    [Fact]
+    public void DifferentJoinCodesProduceDifferentKeys() =>
+        Assert.NotEqual(RelayProtocol.KeyFor("right"), RelayProtocol.KeyFor("wrong"));
+
+    [Theory]
+    [InlineData("{\"mode\":\"host\",\"join_code\":\"s3cret\"}", "s3cret")]
+    [InlineData("{\"mode\":\"host\"}", "")]
+    [InlineData("{\"mode\":\"host\",\"join_code\":42}", "")]
+    public void ControlFileReadsOptionalJoinCode(string json, string expected) =>
+        Assert.Equal(expected, JsonSerializer.Deserialize<RelayControl>(json)!.JoinCode);
+
+    [Fact]
+    public async Task AutoRelayPassesJoinCodeFromControlFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-auto").FullName;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var seen = new TaskCompletionSource<(string Host, int Port, string Code)>();
+            var auto = new AutoRelay(7777, dir, Path.Combine(dir, "remote.json"), new StatusReporter(dir),
+                (_, _) => Task.FromResult<RelayControl?>(new RelayControl { Mode = "join", Ip = "10.0.0.2", Seq = 1, JoinCode = "s3cret" }),
+                (_, _, _) => Task.FromResult(0),
+                (host, port, code, _) => { seen.TrySetResult((host, port, code)); return Task.FromResult(0); });
+            var run = auto.RunAsync(cts.Token);
+
+            var result = await seen.Task.WaitAsync(cts.Token);
+            await cts.CancelAsync();
+            await run;
+
+            Assert.Equal(("10.0.0.2", 7777, "s3cret"), result);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void FirstStateBindsPlayerIdAndLaterMismatchIsRejected()
+    {
+        var bindings = new PlayerBindings();
+        var peer = new object();
+
+        Assert.Equal(BindResult.Ok, bindings.Bind(peer, "a1b2c3d4e5f60718"));
+        Assert.Equal(BindResult.Ok, bindings.Bind(peer, "a1b2c3d4e5f60718"));
+        Assert.Equal(BindResult.Mismatch, bindings.Bind(peer, "someone-else"));
+    }
+
+    [Fact]
+    public void SecondPeerWithBoundPlayerIdIsRejectedUntilFirstReleases()
+    {
+        var bindings = new PlayerBindings();
+        var first = new object();
+        var second = new object();
+        bindings.Bind(first, "same-id");
+
+        Assert.Equal(BindResult.Duplicate, bindings.Bind(second, "same-id"));
+        Assert.Equal("same-id", bindings.Release(first));
+        Assert.Equal(BindResult.Ok, bindings.Bind(second, "same-id"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public void EmptyPlayerIdIsInvalid(string? id) =>
+        Assert.Equal(BindResult.Invalid, new PlayerBindings().Bind(new object(), id));
+
+    [Fact]
+    public void PlayerIdIsOpaqueUpToSixtyFourChars()
+    {
+        var bindings = new PlayerBindings();
+
+        Assert.Equal(BindResult.Ok, bindings.Bind(new object(), "Name|Farm"));
+        Assert.Equal(BindResult.Ok, bindings.Bind(new object(), new string('x', RelayLimits.MaxPlayerIdChars)));
+        Assert.Equal(BindResult.Invalid, bindings.Bind(new object(), new string('y', RelayLimits.MaxPlayerIdChars + 1)));
+    }
+
+    [Fact]
+    public void LocalPlayerIdWinsOverRemoteClaim()
+    {
+        var bindings = new PlayerBindings();
+        var host = new object();
+        var peer = new object();
+        bindings.Bind(peer, "host-id");
+
+        bindings.BindLocal(host, "host-id");
+
+        Assert.Equal(BindResult.Duplicate, bindings.Bind(peer, "host-id"));
+        Assert.Null(bindings.Release(peer));
+        Assert.Equal(BindResult.Duplicate, bindings.Bind(new object(), "host-id"));
+    }
+
+    [Fact]
+    public void SnapshotGateAllowsOneRequestPerIntervalAndNeverTwoAtOnce()
+    {
+        var gate = new SnapshotRequestGate(TimeSpan.FromSeconds(5));
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.True(gate.TryBegin(t0));
+        Assert.False(gate.TryBegin(t0.AddSeconds(60)));
+        gate.End(t0.AddSeconds(60));
+        Assert.False(gate.TryBegin(t0.AddSeconds(64)));
+        Assert.True(gate.TryBegin(t0.AddSeconds(65)));
+    }
+
+    [Fact]
+    public void MaxPlayersIsHostPlusOneJoiner()
+    {
+        Assert.Equal(2, RelayLimits.MaxPlayers);
+        Assert.Equal(1, RelayLimits.MaxRemotePeers);
+    }
+
+    [Fact]
+    public void JsonPacketAtLimitDecodesAndOneByteOverIsRejected()
+    {
+        var packet = new byte[1 + RelayLimits.MaxJsonBytes + 1];
+        packet[0] = (byte)RelayPacketKind.Json;
+
+        Assert.True(RelayPacketCodec.TryDecode(packet.AsSpan(0, packet.Length - 1), out _));
+        Assert.False(RelayPacketCodec.TryDecode(packet, out _));
+    }
+
+    [Fact]
+    public void SnapshotChunkAtLimitDecodesAndOneByteOverIsRejected()
+    {
+        var atLimit = RelayPacketCodec.EncodeSnapshotChunk(SnapshotFileId.World, 0, new byte[RelayLimits.MaxSnapshotChunkBytes]);
+        var over = RelayPacketCodec.EncodeSnapshotChunk(SnapshotFileId.World, 0, new byte[RelayLimits.MaxSnapshotChunkBytes + 1]);
+
+        Assert.True(RelayLimits.SnapshotChunkBytes <= RelayLimits.MaxSnapshotChunkBytes);
+        Assert.True(RelayPacketCodec.TryDecode(atLimit, out _));
+        Assert.False(RelayPacketCodec.TryDecode(over, out _));
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("[1,2,3]")]
+    [InlineData("\"text\"")]
+    [InlineData("null")]
+    [InlineData("{\"player_id\":42}")]
+    [InlineData("{\"player_id\":{}}")]
+    [InlineData("{\"mp_msg\":7}")]
+    [InlineData("{\"mp_msg\":\"snap_begin\",\"name\":5,\"chunks\":\"x\"}")]
+    [InlineData("{\"mp_msg\":\"snap_begin\",\"chunks\":1e99}")]
+    [InlineData("{\"players\":\"nope\",\"mp_msg\":[]}")]
+    public void MalformedJsonNeverThrows(string json) =>
+        Assert.Null(Record.Exception(() => RelayMessageParser.Parse(json)));
+
+    [Fact]
+    public void DeeplyNestedJsonNeverThrows() =>
+        Assert.Null(RelayMessageParser.Parse(new string('[', 5000)));
+
+    [Fact]
+    public void UnknownEventKindsPassThroughUnchanged()
+    {
+        const string json = "{\"player_id\":\"joiner\",\"name\":\"Ari\",\"events\":[{\"k\":\"p_quest\",\"s\":7,\"data\":{\"x\":[1,2,{\"y\":null}]}},{\"k\":\"brand_new_kind\"}]}";
+        var state = Assert.IsType<PlayerState>(RelayMessageParser.Parse(json));
+        var states = new ConcurrentDictionary<string, JsonObject> { [state.PlayerId] = state.Payload };
+
+        var remote = RelayHost.BuildRemoteJson(states, "host");
+        var roundTrip = Encoding.UTF8.GetString(RelayPacketCodec.EncodeJson(state).AsSpan(1));
+
+        Assert.Equal("{\"players\":[" + json + "]}", remote);
+        Assert.Equal(json, roundTrip);
+    }
+
+    [Theory]
+    [InlineData("../evil.json")]
+    [InlineData("/tmp/evil.json")]
+    [InlineData("..\\evil.json")]
+    [InlineData("sub/world_snapshot.json")]
+    [InlineData("mp_control.json")]
+    public async Task SnapshotReceiverNeverWritesOutsideItsTwoKnownFiles(string name)
+    {
+        var root = Directory.CreateTempSubdirectory("momi-snap").FullName;
+        var mpDir = Directory.CreateDirectory(Path.Combine(root, "momi_mp")).FullName;
+        try
+        {
+            using var receiver = new SnapshotReceiver(mpDir);
+
+            await receiver.HandleAsync(new SnapshotBegin(name, 1, 3), CancellationToken.None);
+            await receiver.HandleChunkAsync(SnapshotFileId.World, 0, [1, 2, 3], CancellationToken.None);
+            await receiver.HandleAsync(new SnapshotEnd(name), CancellationToken.None);
+            await receiver.HandleAsync(new SnapshotDone(), CancellationToken.None);
+
+            Assert.Empty(Directory.GetFileSystemEntries(mpDir));
+            Assert.Single(Directory.GetFileSystemEntries(root));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task SnapshotReceiverRejectsOversizedFileAndNullNames()
+    {
+        var mpDir = Directory.CreateTempSubdirectory("momi-snap").FullName;
+        try
+        {
+            using var receiver = new SnapshotReceiver(mpDir);
+            var nullBegin = (SnapshotBegin)RelayMessageParser.ParseControl("{\"mp_msg\":\"snap_begin\",\"chunks\":1,\"bytes\":1}")!;
+            var nullEnd = (SnapshotEnd)RelayMessageParser.ParseControl("{\"mp_msg\":\"snap_end\"}")!;
+
+            await receiver.HandleAsync(new SnapshotBegin("world_snapshot.json", 1, RelayLimits.MaxSnapshotFileBytes + 1), CancellationToken.None);
+            await receiver.HandleAsync(new SnapshotBegin("world_snapshot.json", 5, 4), CancellationToken.None);
+            await receiver.HandleAsync(nullBegin, CancellationToken.None);
+            await receiver.HandleAsync(nullEnd, CancellationToken.None);
+
+            Assert.Empty(Directory.GetFileSystemEntries(mpDir));
+        }
+        finally { Directory.Delete(mpDir, true); }
+    }
+}

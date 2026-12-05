@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MomiMpRelay.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="LiteNetLib" Version="2.0.0" />
   </ItemGroup>
 

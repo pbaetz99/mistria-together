@@ -7,6 +7,13 @@ namespace MomiMpRelay.Models;
 public static class RelayProtocol
 {
     public const string ConnectionKey = "momi-mp";
+
+    /// <summary>"momi-mp/" + code when a join code is set, else the bare key.</summary>
+    public static string KeyFor(string? joinCode)
+    {
+        var code = joinCode?.Trim();
+        return string.IsNullOrEmpty(code) ? ConnectionKey : ConnectionKey + "/" + code;
+    }
 }
 
 public enum RelayPacketKind : byte
@@ -40,6 +47,9 @@ public sealed record RelayControl
         get; init;
     }
 
+    [JsonPropertyName("join_code")]
+    public string JoinCode { get; init; } = "";
+
     [JsonPropertyName("seq")]
     public long Seq
     {
@@ -63,6 +73,9 @@ sealed class RelayControlJsonConverter : JsonConverter<RelayControl>
             Ip = root.TryGetProperty("ip", out var ip)
                 ? ip.GetString() ?? "127.0.0.1"
                 : "127.0.0.1",
+            JoinCode = root.TryGetProperty("join_code", out var code) && code.ValueKind == JsonValueKind.String
+                ? code.GetString() ?? ""
+                : "",
             Port = ReadInt(root, "port"),
             Seq = ReadLong(root, "seq"),
         };

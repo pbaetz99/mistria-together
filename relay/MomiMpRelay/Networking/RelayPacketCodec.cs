@@ -34,7 +34,8 @@ public static class RelayPacketCodec
             return false;
         }
 
-        if (packet[0] == (byte)RelayPacketKind.Json && packet.Length == 1)
+        if (packet[0] == (byte)RelayPacketKind.Json &&
+            (packet.Length == 1 || packet.Length - 1 > RelayLimits.MaxJsonBytes))
         {
             result = default;
             return false;
@@ -44,7 +45,8 @@ public static class RelayPacketCodec
             (packet.Length < 1 + 1 + sizeof(int) ||
              !IsKnownFileId(packet[1]) ||
              BinaryPrimitives.ReadInt32LittleEndian(packet[2..]) < 0 ||
-             packet.Length == 1 + 1 + sizeof(int)))
+             packet.Length == 1 + 1 + sizeof(int) ||
+             packet.Length - (1 + 1 + sizeof(int)) > RelayLimits.MaxSnapshotChunkBytes))
         {
             result = default;
             return false;

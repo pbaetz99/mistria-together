@@ -13,7 +13,7 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayHost
 {
     const int PollMs = 50;
-    const int ChunkBytes = 900;
+    const int ChunkBytes = RelayLimits.SnapshotChunkBytes;
     const int SnapshotTimeoutMs = 20_000;
 
     readonly int _port;
@@ -21,9 +21,11 @@ public sealed class RelayHost
     readonly string _outPath;
     readonly string _remotePath;
     readonly StatusReporter _reporter;
+    readonly string _key;
 
-    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter)
+    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
     {
+        _key = RelayProtocol.KeyFor(joinCode);
         _port = port;
         _mpDir = mpDir;
         _outPath = outPath;
@@ -37,7 +39,11 @@ public sealed class RelayHost
         var sessions = new ConcurrentDictionary<ClientSession, byte>();
         using var writeLock = new SemaphoreSlim(1, 1);
         using var snapshotLock = new SemaphoreSlim(1, 1);
+        var bindings = new PlayerBindings();
+        var hostToken = new object();
         string? hostPid = null;
+        if (_key == RelayProtocol.ConnectionKey)
+            RelayLogger.Error("[HOST] Warning: no join code set; anyone who can reach this port can join.");
         void PushToAll()
         {
             foreach (var (session, _) in sessions)
@@ -47,8 +53,15 @@ public sealed class RelayHost
         }
         void Refresh() => _reporter.Set("listening", "host", sessions.Count);
         var net = new NetManager(new RelayListener(
+            _key,
             (peer, address) =>
             {
+                if (sessions.Count >= RelayLimits.MaxRemotePeers)
+                {
+                    RelayLogger.Error($"[HOST] Rejected {address}: session is full.");
+                    peer.Disconnect();
+                    return;
+                }
                 var session = new ClientSession(peer);
                 sessions.TryAdd(session, 0);
                 Refresh();
@@ -71,13 +84,14 @@ public sealed class RelayHost
                 if (session is null)
                     return;
                 session.Inbox.Writer.TryComplete();
-                if (session.PlayerId is { } pid)
+                if (bindings.Release(session) is { } pid)
                     states.TryRemove(pid, out _);
                 sessions.TryRemove(session, out _);
                 session.Dispose();
                 Refresh();
                 RelayLogger.Info($"[HOST] Disconnected {peer.Address}: {disconnect.Reason}");
-            }));
+            },
+            hasRoom: () => sessions.Count < RelayLimits.MaxRemotePeers));
         net.Start(_port);
         using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pollTask = Task.Run(async () =>
@@ -109,6 +123,7 @@ public sealed class RelayHost
                     if (state is not null)
                     {
                         hostPid = state.PlayerId;
+                        bindings.BindLocal(hostToken, hostPid);
                         states[state.PlayerId] = state.Payload;
                         await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, ct);
                         PushToAll();
@@ -143,24 +158,65 @@ public sealed class RelayHost
             {
                 await foreach (var packet in session.Inbox.Reader.ReadAllAsync(token))
                 {
-                    if (packet.Kind != RelayPacketKind.Json)
-                        continue;
-                    var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
-                    if (message is SnapshotRequest)
+                    try
                     {
-                        await SendSnapshot(session, token);
-                        continue;
+                        await HandlePacket(session, packet, token);
                     }
-                    if (message is not PlayerState state)
-                        continue;
-                    session.PlayerId = state.PlayerId;
-                    states[state.PlayerId] = state.Payload;
-                    if (hostPid is not null)
-                        await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, token);
-                    PushToAll();
+                    catch (OperationCanceledException) { throw; }
+                    // Nothing a peer sends may take the read loop down.
+                    catch (Exception ex) { RelayLogger.Error($"[HOST] Packet from {session.Peer.Address} failed: {ex.Message}"); }
                 }
             }
             catch (OperationCanceledException) { }
+        }
+        async Task HandlePacket(ClientSession session, RelayPacket packet, CancellationToken token)
+        {
+            if (packet.Kind != RelayPacketKind.Json)
+                return;
+            var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
+            if (message is SnapshotRequest)
+            {
+                if (!session.SnapshotGate.TryBegin(DateTime.UtcNow))
+                {
+                    RelayLogger.Error($"[HOST] Snapshot request from {session.Peer.Address} rate-limited; dropped.");
+                    return;
+                }
+                // Off the read loop, so state packets keep flowing while the game builds the snapshot.
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await SendSnapshot(session, token);
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex) { RelayLogger.Error($"[HOST] Snapshot for {session.Peer.Address} failed: {ex.Message}"); }
+                    finally { session.SnapshotGate.End(DateTime.UtcNow); }
+                }, token);
+                return;
+            }
+            if (message is not PlayerState state)
+                return;
+            switch (bindings.Bind(session, state.PlayerId))
+            {
+                case BindResult.Ok:
+                    break;
+                case BindResult.Duplicate:
+                    RelayLogger.Error($"[HOST] Rejected {session.Peer.Address}: player_id '{state.PlayerId}' is already in use.");
+                    session.Peer.Disconnect();
+                    return;
+                default:
+                    if (!session.MismatchLogged)
+                    {
+                        session.MismatchLogged = true;
+                        RelayLogger.Error($"[HOST] Dropping packets from {session.Peer.Address}: invalid player_id or not the one bound to this connection ('{session.PlayerId}').");
+                    }
+                    return;
+            }
+            session.PlayerId = state.PlayerId;
+            states[state.PlayerId] = state.Payload;
+            if (hostPid is not null)
+                await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, token);
+            PushToAll();
         }
         async Task SendSnapshot(ClientSession session, CancellationToken token)
         {
@@ -195,6 +251,11 @@ public sealed class RelayHost
             finally { snapshotLock.Release(); }
             if (world is null)
                 return;
+            if (world.Length > RelayLimits.MaxSnapshotFileBytes || terrain?.Length > RelayLimits.MaxSnapshotFileBytes)
+            {
+                RelayLogger.Error($"[HOST] Snapshot exceeds {RelayLimits.MaxSnapshotFileBytes} bytes per file; not sent.");
+                return;
+            }
             await SendFile(session, "world_snapshot.json", world, token);
             if (terrain is not null)
                 await SendFile(session, "world_farm_terrain.bin", terrain, token);
@@ -225,7 +286,7 @@ public sealed class RelayHost
         }
     }
 
-    static string BuildRemoteJson(ConcurrentDictionary<string, JsonObject> states, string? exclude)
+    internal static string BuildRemoteJson(ConcurrentDictionary<string, JsonObject> states, string? exclude)
     {
         var players = new JsonArray();
         foreach (var (pid, state) in states)

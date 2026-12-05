@@ -47,7 +47,7 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
-    public async Task HostTracksMultipleClients()
+    public async Task HostRejectsPlayersBeyondTheLimit()
     {
         using var workspace = new TestWorkspace();
         var port = GetFreePort();
@@ -55,19 +55,70 @@ public sealed class RelayIntegrationTests
         await WriteStateAsync(workspace.HostDirectory, "host-player");
         using var clientOne = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
         await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-        var secondDirectory = workspace.CreateAdditionalDirectory("client-two");
-        try
-        {
-            File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-        }
-        catch { }
-        using var clientTwo = RelayProcess.Start("join", port, secondDirectory, "127.0.0.1");
-        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-        await Task.WhenAll(
-            WriteStateAsync(workspace.ClientDirectory, "client-one"),
-            WriteStateAsync(secondDirectory, "client-two"));
+        await WriteStateAsync(workspace.ClientDirectory, "client-one");
         Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-one"), TimeSpan.FromSeconds(15)));
-        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-two"), TimeSpan.FromSeconds(15)));
+        var secondDirectory = workspace.CreateAdditionalDirectory("client-two");
+        await WriteStateAsync(secondDirectory, "client-two");
+        using var clientTwo = RelayProcess.Start("join", port, secondDirectory, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("session is full", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
+        await Task.Delay(1000);
+        Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1));
+        Assert.False(await ContainsPlayerAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "client-two"));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task JoinCodeMustMatch()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "right");
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using (var wrong = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "wrong"))
+        using (var none = RelayProcess.Start("join", port, workspace.CreateAdditionalDirectory("no-code"), "127.0.0.1"))
+        {
+            Assert.True(await WaitUntilAsync(() => host.Output.Split("wrong join code").Length > 2, TimeSpan.FromSeconds(15)), host.Output);
+            Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 0));
+            Assert.Contains("no join code set", none.Output);
+        }
+        using var right = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "right");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + right.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task ClientRequestsFreshSnapshotAfterReconnect()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        var request = Path.Combine(workspace.HostDirectory, "mp_snap_request");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        using (var host = RelayProcess.Start("host", port, workspace.HostDirectory))
+        {
+            await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+            Assert.True(await WaitUntilAsync(() => File.Exists(Path.Combine(workspace.ClientDirectory, "mp_apply_world")), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        }
+        File.Delete(request);
+        using var restartedHost = RelayProcess.Start("host", port, workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => File.Exists(request), TimeSpan.FromSeconds(40)), restartedHost.Output + client.Output);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task HostBindsPlayerIdAndSurvivesMalformedState()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        await WriteStateAsync(workspace.ClientDirectory, "first-id");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(remote, "first-id"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.ClientDirectory, "other-id");
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("Dropping packets", StringComparison.Ordinal), TimeSpan.FromSeconds(15)), host.Output);
+        await File.WriteAllTextAsync(Path.Combine(workspace.ClientDirectory, "out.json"), "{\"player_id\":\"first-id\",\"tick\":2,\"events\":[{\"k\":\"p_new\"}]}");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(remote, "p_new"), TimeSpan.FromSeconds(15)), host.Output);
+        Assert.False(await ContainsPlayerAsync(remote, "other-id"));
+        Assert.False(host.HasExited);
     }
 
     [Fact(Timeout = 60000)]
@@ -231,7 +282,7 @@ public sealed class RelayIntegrationTests
             }
         }
         public bool HasExited => _process.HasExited;
-        public static RelayProcess Start(string mode, int port, string directory, string? host = null)
+        public static RelayProcess Start(string mode, int port, string directory, string? host = null, params string[] extra)
         {
             var process = new Process { StartInfo = new ProcessStartInfo { FileName = "dotnet", UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
             process.StartInfo.ArgumentList.Add(typeof(MomiMpRelay.Models.RelayPacket).Assembly.Location);
@@ -242,6 +293,8 @@ public sealed class RelayIntegrationTests
             process.StartInfo.ArgumentList.Add(port.ToString());
             process.StartInfo.ArgumentList.Add("--dir");
             process.StartInfo.ArgumentList.Add(directory);
+            foreach (var arg in extra)
+                process.StartInfo.ArgumentList.Add(arg);
             var relay = new RelayProcess(process);
             Assert.True(process.Start());
             process.BeginOutputReadLine();

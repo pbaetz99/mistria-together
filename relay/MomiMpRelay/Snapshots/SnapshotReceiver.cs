@@ -26,6 +26,7 @@ public sealed class SnapshotReceiver : IDisposable
                     var name = begin.Name;
                     if (!TryGetFileId(name, out _)
                         || begin.Chunks < 0 || begin.Bytes < 0
+                        || begin.Bytes > RelayLimits.MaxSnapshotFileBytes || begin.Chunks > begin.Bytes
                         || (begin.Bytes == 0 && begin.Chunks != 0)
                         || (begin.Bytes > 0 && begin.Chunks == 0))
                     {
@@ -52,6 +53,8 @@ public sealed class SnapshotReceiver : IDisposable
             case SnapshotEnd end:
                 {
                     var name = end.Name;
+                    if (name is null)
+                        break;
                     if (!_open.ContainsKey(name) ||
                         !_nextChunk.TryGetValue(name, out var received) ||
                         !_expectedChunks.TryGetValue(name, out var expected) ||

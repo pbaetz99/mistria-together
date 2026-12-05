@@ -15,6 +15,8 @@ sealed class ClientSession : IDisposable
     public readonly Channel<RelayPacket> Inbox = Channel.CreateBounded<RelayPacket>(
         new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     public readonly SemaphoreSlim WriteLock = new(1, 1);
+    public readonly SnapshotRequestGate SnapshotGate = new(RelayLimits.SnapshotRequestMinInterval);
+    public bool MismatchLogged;
 
     public ClientSession(NetPeer peer) => Peer = peer;
 

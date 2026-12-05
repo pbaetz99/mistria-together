@@ -1,0 +1,34 @@
+namespace MomiMpRelay.Models;
+
+/// <summary>Hard caps applied at the network trust boundary. See README "Limits".</summary>
+public static class RelayLimits
+{
+    /// <summary>Host plus one joiner.</summary>
+    public const int MaxPlayers = 2;
+    public const int MaxRemotePeers = MaxPlayers - 1;
+
+    /// <summary>player_id is an opaque string; the contract caps it at 64 chars.</summary>
+    public const int MaxPlayerIdChars = 64;
+
+    /// <summary>
+    /// JSON packet payload (player state with its event history, or the host's merged
+    /// "players" update). The mod keeps at most 320 events per state, so real packets
+    /// stay in the tens to hundreds of KB; 4 MiB leaves an order of magnitude headroom.
+    /// </summary>
+    public const int MaxJsonBytes = 4 * 1024 * 1024;
+
+    /// <summary>Snapshot chunk payload the host sends (MTU-safe).</summary>
+    public const int SnapshotChunkBytes = 900;
+    /// <summary>Largest snapshot chunk payload a receiver accepts.</summary>
+    public const int MaxSnapshotChunkBytes = 1024;
+
+    /// <summary>
+    /// Per snapshot file (world_snapshot.json / world_farm_terrain.bin). The world snapshot
+    /// is every location grid as JSON, i.e. roughly a save file (single-digit MB);
+    /// 64 MiB is generous headroom while still bounding memory and disk use.
+    /// </summary>
+    public const int MaxSnapshotFileBytes = 64 * 1024 * 1024;
+
+    /// <summary>A peer gets at most one snapshot per interval, and never two at once.</summary>
+    public static readonly TimeSpan SnapshotRequestMinInterval = TimeSpan.FromSeconds(5);
+}

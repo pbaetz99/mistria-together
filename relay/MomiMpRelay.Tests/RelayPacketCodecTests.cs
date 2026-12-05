@@ -89,7 +89,7 @@ public sealed class RelayPacketCodecTests
     [Fact]
     public void LargeCodecPayloadRoundTripsWithoutJsonEncoding()
     {
-        var source = Enumerable.Range(0, 20_000).Select(value => (byte)(value % 251)).ToArray();
+        var source = Enumerable.Range(0, RelayLimits.MaxSnapshotChunkBytes).Select(value => (byte)(value % 251)).ToArray();
 
         var encoded = RelayPacketCodec.EncodeSnapshotChunk(SnapshotFileId.Terrain, 3, source);
 

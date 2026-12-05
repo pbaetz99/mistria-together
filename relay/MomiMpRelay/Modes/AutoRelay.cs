@@ -10,13 +10,13 @@ public sealed class AutoRelay
     readonly string _remotePath;
     readonly StatusReporter _reporter;
     readonly Func<string, CancellationToken, Task<RelayControl?>> _readControl;
-    readonly Func<int, CancellationToken, Task<int>> _runHost;
-    readonly Func<string, int, CancellationToken, Task<int>> _runClient;
+    readonly Func<int, string, CancellationToken, Task<int>> _runHost;
+    readonly Func<string, int, string, CancellationToken, Task<int>> _runClient;
 
     public AutoRelay(int defaultPort, string mpDir, string remotePath, StatusReporter reporter,
         Func<string, CancellationToken, Task<RelayControl?>> readControl,
-        Func<int, CancellationToken, Task<int>> runHost,
-        Func<string, int, CancellationToken, Task<int>> runClient)
+        Func<int, string, CancellationToken, Task<int>> runHost,
+        Func<string, int, string, CancellationToken, Task<int>> runClient)
     {
         _defaultPort = defaultPort;
         _mpDir = mpDir;
@@ -68,13 +68,13 @@ public sealed class AutoRelay
                 {
                     _reporter.Set("listening", "host", 0);
                     sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    sessionTask = _runHost(port, sessionCts.Token);
+                    sessionTask = _runHost(port, value.JoinCode, sessionCts.Token);
                 }
                 else if (value.Mode == "join")
                 {
                     _reporter.Set("connecting", "join", 0);
                     sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    sessionTask = _runClient(value.Ip, port, sessionCts.Token);
+                    sessionTask = _runClient(value.Ip, port, value.JoinCode, sessionCts.Token);
                 }
                 else
                     _reporter.Set("idle", "off", 0);
