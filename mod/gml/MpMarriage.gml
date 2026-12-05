@@ -1,30 +1,38 @@
 // Marriage between the two players: Ask Out, a proposal with the engagement ring, a wedding day picked in the
-// game's calendar, and a short ceremony of our own. Docs: docs/PLAN-MARRY.md.
-// - The bond is ours alone: global.mp_bond, kept in the mod's own per-save file (MpMenu.gml, deulo_mp_modsave_data).
-//   It never touches ARI.wedding_date, <npc>_status or the wedding scene: a save loaded without the mod would
-//   marry Juniper (AriUtils.gml:85-87, Mist.gml:1012-1016).
+// game's calendar, and a short ceremony of our own (MpMarriageShow.gml). Docs: docs/PLAN-MARRY.md.
+// - The bond is ours alone: a record in global.mp_bonds, kept in the mod's own per-save file (MpMenu.gml,
+//   deulo_mp_modsave_data). It never touches ARI.wedding_date, <npc>_status or the wedding scene: a save loaded
+//   without the mod would marry Juniper (AriUtils.gml:85-87, Mist.gml:1012-1016).
+// - A record belongs to one partner: the partner's character name (pn) and the host's save id (wid). Only the
+//   record that matches the partner we are connected to is active (global.mp_bond); any other stays untouched.
 // - Both games hold the same bond. Every change carries a counter "v" (one more than the old one). A change
-//   applies once, only when its v is higher (mp_bond_apply). The counter also rides in out.json (mb, mwd, mv), so a
-//   game that missed an event takes the higher one from the partner (mp_mar_reconcile).
-// - Questions and answers are events without the "p_" prefix (mpq, mpr, mpb), so they also work before the first
-//   snapshot, like gifts and kisses (MpPartner.gml). A question that finds no quiet moment, or no answer, counts as No.
+//   applies once, only when its v is higher (mp_bond_apply). Marriage is permanent: a married record takes no change.
+//   The counter also rides in out.json (mb, mwd, mv, with mpn and wid), so a game that missed an event takes the
+//   higher one from the partner (mp_mar_reconcile).
+// - Questions and answers are events without the "p_" prefix (mpq, mpr, mpb, mps), so they also work before the
+//   first snapshot, like gifts and kisses (MpPartner.gml). A question that finds no quiet moment is answered
+//   "busy", one that finds no answer times out; neither counts as a No.
 
 #macro MP_MAR_REACH        96     // px: the ceremony starts when the partners stand this close
 #macro MP_MAR_SEEN_FRAMES  600    // how long a question may wait for a quiet moment here (as MP_SCENE_GO_FRAMES)
 #macro MP_MAR_ASK_FRAMES   3600   // how long the asker waits for an answer
+#macro MP_MAR_RETRY_FRAMES 5400   // after a timeout or "busy" the ceremony is asked again, the same day, after this
 #macro MP_MAR_POLL_FRAMES  30     // calendar, scroll, ceremony and greeting are checked this often
 #macro MP_MAR_NPC_MS       500    // ARI.fiance()/spouse() loop over all villagers: ask at most twice a second
 #macro MP_MAR_TOAST_FRAMES 240
 
-function mp_bond_new() { return { b: "none", wd: -1, v: 0, sc: false }; }
+function mp_bond_new() { return { pn: "", wid: "", b: "none", wd: -1, v: 0, sc: false, gd: -1 }; }
 
 function mp_mar_new() {
     return {
         out: undefined,   // our open question: { q, f }
-        inq: undefined,   // the partner's question: { q, from, f, shown }
+        inq: undefined,   // the partner's question: { q, from, f, shown, pop }
         cal: false,       // calendar still to open after a Yes
-        wed: undefined,   // ceremony: { f, me, they }
-        cool: -1,         // day of the last ceremony try (No or timeout): the next one is tomorrow
+        wed: undefined,   // ceremony agreement: { f, me, they }
+        show: undefined,  // the ceremony itself (MpMarriageShow.gml)
+        sready: -1,       // frame the partner reported "ready" for the ceremony kiss
+        cool: -1,         // day of the last explicit No to the ceremony: the next try is tomorrow
+        retry: -1,        // frame before which a ceremony that timed out or met a busy partner is not asked again
         wtoast: -1,       // day the wedding-day toast was shown
         greet: -1,        // day of the morning greeting
         poll: 0,
@@ -32,7 +40,8 @@ function mp_mar_new() {
     };
 }
 
-global.mp_bond = mp_bond_new();
+global.mp_bonds = [];                 // every bond this save holds, one record per partner (pn + wid)
+global.mp_bond  = mp_bond_new();      // the record for the partner we are connected to (or an empty one)
 global.mp_mar  = mp_mar_new();
 
 // ---------------------------------------------------------------- small helpers
@@ -77,13 +86,53 @@ function mp_mar_near() {
 
 // ---------------------------------------------------------------- the bond
 
-// Applies a bond once, when its counter is higher. Returns true when it changed. Shows the matching toast.
-function mp_bond_apply(_b, _wd, _v) {
-    if !array_contains(["none", "dating", "engaged", "married"], _b) || !is_real(_v) { return false; }
+// The host's save id: the world both players share. The guest takes it from the host's out.json (wid).
+function mp_world_id() {
+    if mp_is_host() {
+        try { return instance_exists(Game) ? string(Game.unique_identifier) : ""; } catch (_e) { return ""; }
+    }
+    var _p = global.mp_partner;
+    return (is_struct(_p) && _p[$ "whost"] == true && is_string(_p[$ "wid"])) ? _p.wid : "";
+}
+
+function mp_bond_stored(_r) {
+    var _l = global.mp_bonds;
+    for (var _i = 0; _i < array_length(_l); _i++) { if _l[_i] == _r { return true; } }
+    return false;
+}
+
+// Makes the record for the partner we are connected to the active one (an empty record when there is none yet;
+// it is stored with its first change). A record of another partner or farm is never touched. false while the
+// partner's name or the host's save id is not known yet.
+function mp_bond_ready() {
+    var _p = global.mp_partner;
+    var _n = is_struct(_p) ? _p[$ "name"] : undefined;
+    var _w = mp_world_id();
+    if !is_string(_n) || _n == "" || _w == "" { return false; }
     var _o = global.mp_bond;
-    if _v <= _o.v { return false; }
+    if _o.pn == _n && _o.wid == _w { return true; }
+    var _l = global.mp_bonds;
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        if _l[_i].pn == _n && _l[_i].wid == _w { global.mp_bond = _l[_i]; return true; }
+    }
+    var _new = mp_bond_new();
+    _new.pn = _n; _new.wid = _w;
+    global.mp_bond = _new;
+    return true;
+}
+
+function mp_bond_married() { return mp_bond_ready() && global.mp_bond.b == "married"; }
+
+// Applies a bond once, when its counter is higher; a married record takes no change. Returns true when it changed.
+// _quiet: no toast (the ceremony shows "married" itself, MpMarriageShow.gml).
+function mp_bond_apply(_b, _wd, _v, _quiet) {
+    if !array_contains(["none", "dating", "engaged", "married"], _b) || !is_real(_v) || !mp_bond_ready() { return false; }
+    var _o = global.mp_bond;
+    if _o.b == "married" || _v <= _o.v { return false; }
     var _day = is_real(_wd) ? _wd : -1;
-    global.mp_bond = { b: _b, wd: _day, v: _v, sc: _o.sc };
+    _o.b = _b; _o.wd = _day; _o.v = _v;
+    if !mp_bond_stored(_o) { array_push(global.mp_bonds, _o); }
+    if _quiet == true { return true; }
     var _n = deulo_mp_partner_name();
     if _b == "dating" { mp_mar_toast("dating_now", [_n]); }
     if _b == "engaged" && _day >= 0 { mp_mar_toast("wedding_on", [localize_date(days(_day), false)]); }
@@ -92,15 +141,30 @@ function mp_bond_apply(_b, _wd, _v) {
 }
 
 // The partner's out.json carries mb/mwd/mv; a higher counter wins (a missed event, or a save loaded from before).
+// Only a bond the partner holds with us (mpn) in this farm (wid) counts; any other is ignored.
 function mp_mar_reconcile() {
     var _p = global.mp_partner;
-    if _p == undefined || !is_real(_p[$ "mv"]) { return; }
+    if !is_struct(_p) || !is_real(_p[$ "mv"]) || !mp_bond_ready() { return; }
+    if _p[$ "mpn"] != string(ARI.name) || _p[$ "wid"] != global.mp_bond.wid { return; }
     mp_bond_apply(_p[$ "mb"], _p[$ "mwd"], _p.mv);
 }
 
+// For out.json (MpManager.gml): our bond with the partner, and whose bond and which farm it is.
+function mp_bond_publish(_s) {
+    var _o = global.mp_bond;
+    _s.mb = _o.b; _s.mwd = _o.wd; _s.mv = _o.v; _s.mpn = _o.pn; _s.wid = mp_world_id();
+}
+
+// Connected: the active record. Not connected: the one bond this save holds, so the menu never claims
+// "Not together" for a married pair whose partner is just away.
+function mp_bond_shown() {
+    if mp_bond_ready() || array_length(global.mp_bonds) != 1 { return global.mp_bond; }
+    return global.mp_bonds[0];
+}
+
 function mp_bond_text() {
-    var _b = global.mp_bond;
-    var _n = deulo_mp_partner_name();
+    var _b = mp_bond_shown();
+    var _n = (_b.pn != "") ? _b.pn : deulo_mp_partner_name();
     if _b.b == "dating"  { return deulo_mp_tr("bond_dating", [_n]); }
     if _b.b == "engaged" { return deulo_mp_tr("bond_engaged", [_n, localize_date(days(max(_b.wd, 0)), false)]); }
     if _b.b == "married" { return deulo_mp_tr("bond_married", [_n]); }
@@ -109,33 +173,47 @@ function mp_bond_text() {
 
 // Per-save file (MpMenu.gml): written only once there is something to remember, so solo saves get no new data.
 function mp_bond_save() {
-    var _b = global.mp_bond;
-    if _b.v <= 0 && !_b.sc { return undefined; }
-    return { b: _b.b, wd: _b.wd, v: _b.v, sc: _b.sc };
+    var _out = [];
+    var _l = global.mp_bonds;
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _r = _l[_i];
+        if _r.v > 0 || _r.sc { array_push(_out, { pn: _r.pn, wid: _r.wid, b: _r.b, wd: _r.wd, v: _r.v, sc: _r.sc, gd: _r.gd }); }
+    }
+    return array_length(_out) > 0 ? _out : undefined;
 }
 
 // Also resets: a save without the file starts from "not together", whatever the last save left behind.
+// A ceremony still running ends first, so its fade, freeze and music are given back.
 function mp_bond_load(_data) {
-    var _s = is_struct(_data) ? _data[$ "bond"] : undefined;
-    var _n = mp_bond_new();
-    if is_struct(_s) && array_contains(["none", "dating", "engaged", "married"], _s[$ "b"]) && is_real(_s[$ "v"]) {
-        _n = { b: _s.b, wd: is_real(_s[$ "wd"]) ? _s.wd : -1, v: _s.v, sc: _s[$ "sc"] == true };
+    mp_mar_show_end(true);
+    var _list = [];
+    var _src = is_struct(_data) ? _data[$ "bonds"] : undefined;
+    for (var _i = 0; is_array(_src) && _i < array_length(_src); _i++) {
+        var _s = _src[_i];
+        if !is_struct(_s) || !is_string(_s[$ "pn"]) || _s.pn == "" || !is_string(_s[$ "wid"]) || _s.wid == "" { continue; }
+        if !array_contains(["none", "dating", "engaged", "married"], _s[$ "b"]) || !is_real(_s[$ "v"]) { continue; }
+        var _dup = false;
+        for (var _j = 0; _j < array_length(_list); _j++) { if _list[_j].pn == _s.pn && _list[_j].wid == _s.wid { _dup = true; } }
+        if _dup { continue; }
+        array_push(_list, { pn: _s.pn, wid: _s.wid, b: _s.b, wd: is_real(_s[$ "wd"]) ? _s.wd : -1, v: _s.v,
+                            sc: _s[$ "sc"] == true, gd: is_real(_s[$ "gd"]) ? _s.gd : -1 });
     }
-    global.mp_bond = _n;
+    global.mp_bonds = _list;
+    global.mp_bond = mp_bond_new();
     global.mp_mar = mp_mar_new();
 }
 
 // ---------------------------------------------------------------- prompts on the partner
 
 function mp_marriage_can_ask_out(_g) {
-    return _g.visible && ari_can_talk() && mp_partner_awake() && ARI.held_item() == undefined
+    return _g.visible && ari_can_talk() && mp_partner_awake() && ARI.held_item() == undefined && mp_bond_ready()
         && global.mp_bond.b == "none" && global.mp_mar.out == undefined && !mp_mar_npc_taken();
 }
 
 function mp_marriage_can_propose(_g) {
     var _it = ARI.held_item();
     return _g.visible && ari_can_talk() && mp_partner_awake() && _it != undefined && _it.item_id == ItemId.EngagementRing
-        && global.mp_bond.b == "dating" && global.mp_mar.out == undefined && !mp_mar_npc_taken();
+        && mp_bond_ready() && global.mp_bond.b == "dating" && global.mp_mar.out == undefined && !mp_mar_npc_taken();
 }
 
 function mp_mar_ask(_q, _g) {
@@ -151,18 +229,22 @@ function mp_marriage_propose(_g) { mp_mar_ask("p", _g); }
 
 // Would a Yes to _q still be valid right now?
 function mp_mar_fits(_q) {
+    if !mp_bond_ready() { return false; }
     var _b = global.mp_bond;
     if _q == "a" { return _b.b == "none" && !mp_mar_npc_taken(); }
     if _q == "p" { return _b.b == "dating" && !mp_mar_npc_taken(); }
     return _b.b == "engaged" && _b.wd >= 0 && mp_mar_day_of(CALENDAR.time) >= _b.wd;
 }
 
-// A button of the question window (Back = No, Interact = Yes), or an automatic No.
-function mp_mar_answer(_q, _y) {
+// A button of the question window (Back = No, Interact = Yes), or an automatic "busy" (_bz): no quiet moment here.
+function mp_mar_answer(_q, _y, _bz) {
     var _m = global.mp_mar;
     _m.inq = undefined;
     var _ev = { k: "mpr", to: mp_mar_pid(), q: _q, y: false };
-    if _y && mp_mar_fits(_q) {
+    if _bz == true {
+        _ev.bz = true;
+        if _q == "w" && _m.wed != undefined { _m.wed = undefined; _m.retry = mp_mar_fc() + MP_MAR_RETRY_FRAMES; }
+    } else if _y && mp_mar_fits(_q) {
         _ev.y = true;
         if _q == "a" {
             _ev.nb = "dating"; _ev.nwd = -1; _ev.nv = global.mp_bond.v + 1;
@@ -192,6 +274,12 @@ function mp_mar_show(_q) {
     }
 }
 
+// Takes a question window of ours off the screen unless it is already closing.
+function mp_mar_close_window(_q) {
+    var _p = _q[$ "pop"];
+    if _p != undefined && _p[$ "close_requested"] != true { _p.close(); }
+}
+
 function mp_mar_inq_tick() {
     var _m = global.mp_mar;
     var _q = _m.inq;
@@ -200,11 +288,11 @@ function mp_mar_inq_tick() {
         // A button answers in the same call that closes the window (and clears inq). A window that is closed
         // without it (Back, a click beside it, a scene) would leave the partner waiting: that is a No.
         if _q[$ "pop"] != undefined && _q.pop[$ "close_requested"] == true { mp_mar_answer(_q.q, false); }
-        else if _age > MP_MAR_ASK_FRAMES + MP_MAR_SEEN_FRAMES { _m.inq = undefined; }
+        else if _age > MP_MAR_ASK_FRAMES + MP_MAR_SEEN_FRAMES { _m.inq = undefined; mp_mar_close_window(_q); }
     } else if mp_mar_idle() {
         mp_mar_show(_q);
     } else if _age > MP_MAR_SEEN_FRAMES {
-        mp_mar_answer(_q.q, false);
+        mp_mar_answer(_q.q, false, true); // a menu or scene was open the whole time: "busy", not "No"
     }
 }
 
@@ -241,7 +329,7 @@ function mp_mar_open_calendar() {
 function mp_mar_set_date(_ui) {
     var _day = mp_mar_day_of(_ui.time);
     _ui.close();
-    if global.mp_bond.b != "dating" || ARI.inventory.item_id_quantity(ItemId.EngagementRing) < 1 { return; }
+    if !mp_bond_ready() || global.mp_bond.b != "dating" || ARI.inventory.item_id_quantity(ItemId.EngagementRing) < 1 { return; }
     ARI.inventory.remove(ItemId.EngagementRing, 1);
     ARI.recipe_unlocks[ItemId.EngagementRing] = false;
     var _v = global.mp_bond.v + 1;
@@ -258,8 +346,7 @@ function mp_mar_drop_vow_window() {
     var _i = _m.inq;
     if _i == undefined || _i.q != "w" { return; }
     _m.inq = undefined;
-    var _p = _i[$ "pop"];
-    if _p != undefined && _p[$ "close_requested"] != true { _p.close(); }
+    mp_mar_close_window(_i);
 }
 
 function mp_mar_check_wed() {
@@ -267,15 +354,15 @@ function mp_mar_check_wed() {
     var _w = _m.wed;
     if _w == undefined { return; }
     if _w.me == false || _w.they == false {
-        if _w.they == false { mp_mar_toast("not_ready", [deulo_mp_partner_name()]); }
+        if _w.they == false { mp_mar_toast("not_ready", [deulo_mp_partner_name_start()]); }
         _m.wed = undefined;
-        _m.cool = mp_mar_day_of(CALENDAR.time);
+        _m.cool = mp_mar_day_of(CALENDAR.time); // a clear No: the next try is tomorrow
         mp_mar_drop_vow_window();
     } else if _w.me == true && _w.they == true {
         _m.wed = undefined;
-        mp_bond_apply("married", global.mp_bond.wd, global.mp_bond.v + 1); // both count v+1; a difference heals by reconcile
-        var _pid = mp_mar_pid();
-        if _pid != undefined && instance_exists(obj_ari) { mp_partner_kiss_or_heart(_pid); }
+        // Both sides count v+1 (the same number); a difference heals by reconcile. The toast comes with the kiss.
+        mp_bond_apply("married", global.mp_bond.wd, global.mp_bond.v + 1, true);
+        mp_mar_show_start();
     }
 }
 
@@ -283,8 +370,10 @@ function mp_mar_check_wed() {
 function mp_mar_ceremony_tick(_day) {
     var _b = global.mp_bond;
     var _m = global.mp_mar;
+    var _fc = mp_mar_fc();
     if _m.wed != undefined {
-        if mp_mar_fc() - _m.wed.f > MP_MAR_ASK_FRAMES { _m.wed = undefined; _m.cool = _day; mp_mar_drop_vow_window(); }
+        // No answer in time: ask again later today, after a short break (not tomorrow).
+        if _fc - _m.wed.f > MP_MAR_ASK_FRAMES { _m.wed = undefined; _m.retry = _fc + MP_MAR_RETRY_FRAMES; mp_mar_drop_vow_window(); }
         return;
     }
     if _b.b != "engaged" || _b.wd < 0 || _day < _b.wd { return; }
@@ -292,9 +381,10 @@ function mp_mar_ceremony_tick(_day) {
         _m.wtoast = _day;
         mp_mar_toast("wedding_today", [deulo_mp_partner_name()]);
     }
-    if !mp_is_host() || _m.cool == _day || _m.inq != undefined || !mp_partner_awake() || !mp_mar_idle() || !mp_mar_near() { return; }
-    _m.wed = { f: mp_mar_fc(), me: undefined, they: undefined };
-    _m.inq = { q: "w", from: deulo_mp_partner_name(), f: mp_mar_fc() };
+    if !mp_is_host() || _m.cool == _day || _fc < _m.retry || _m.inq != undefined || _m.show != undefined
+        || !mp_partner_awake() || !mp_mar_idle() || !mp_mar_near() { return; }
+    _m.wed = { f: _fc, me: undefined, they: undefined };
+    _m.inq = { q: "w", from: deulo_mp_partner_name(), f: _fc };
     mp_emit_event({ k: "mpq", q: "w", to: mp_mar_pid(), from: string(ARI.name) });
 }
 
@@ -313,14 +403,17 @@ function mp_marriage_tick() {
     if !instance_exists(obj_ari) { return; }
     var _m = global.mp_mar;
     var _fc = mp_mar_fc();
+    mp_mar_show_tick();
+    var _ready = mp_bond_ready();
     mp_mar_reconcile();
     if _m.out != undefined && _fc - _m.out.f > MP_MAR_ASK_FRAMES {
         _m.out = undefined;
-        mp_mar_toast("no_answer", [deulo_mp_partner_name()]);
+        mp_mar_toast("no_answer", [deulo_mp_partner_name_start()]);
     }
     if _m.inq != undefined { mp_mar_inq_tick(); }
     if _fc - _m.poll < MP_MAR_POLL_FRAMES { return; }
     _m.poll = _fc;
+    if !_ready { return; }
     if _m.cal && mp_mar_idle() {
         _m.cal = false;
         mp_mar_open_calendar();
@@ -328,10 +421,13 @@ function mp_marriage_tick() {
     mp_mar_scroll_tick();
     var _day = mp_mar_day_of(CALENDAR.time);
     mp_mar_ceremony_tick(_day);
-    if global.mp_bond.b == "married" && _m.greet != _day && mp_partner_awake() && mp_mar_idle() {
-        _m.greet = _day;
-        mp_mar_toast("morning_greet", [deulo_mp_partner_name()]);
-        obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
+    if global.mp_bond.b == "married" && _m.show == undefined && mp_partner_awake() && mp_mar_idle() {
+        if _m.greet != _day {
+            _m.greet = _day;
+            mp_mar_toast("morning_greet", [deulo_mp_partner_name()]);
+            obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
+        }
+        mp_mar_gift_tick(_day);
     }
 }
 
@@ -339,32 +435,48 @@ function mp_marriage_tick() {
 
 // true when _ev was a marriage event (handled or not meant for us).
 function mp_marriage_on_event(_ev, _pid) {
-    if _ev.k != "mpq" && _ev.k != "mpr" && _ev.k != "mpb" { return false; }
+    if _ev.k != "mpq" && _ev.k != "mpr" && _ev.k != "mpb" && _ev.k != "mps" { return false; }
     if _ev[$ "to"] != mp_client_id() { return true; }
     var _m = global.mp_mar;
     var _q = _ev[$ "q"];
     try {
-        if _ev.k == "mpb" {
+        if _ev.k == "mps" {
+            _m.sready = mp_mar_fc(); // the partner stands ready for the ceremony kiss (MpMarriageShow.gml)
+        } else if _ev.k == "mpb" {
             mp_bond_apply(_ev[$ "b"], _ev[$ "wd"], _ev[$ "v"]);
         } else if !array_contains(["a", "p", "w"], _q) {
             return true;
         } else if _ev.k == "mpq" {
-            var _busy = _m.inq != undefined || (_q != "w" && _m.out != undefined);
-            if _busy || !mp_mar_fits(_q) {
+            var _busy = _m.inq != undefined || _m.show != undefined || (_q != "w" && _m.out != undefined);
+            if _busy {
+                mp_emit_event({ k: "mpr", to: string(_pid), q: _q, y: false, bz: true });
+            } else if !mp_mar_fits(_q) {
                 mp_emit_event({ k: "mpr", to: string(_pid), q: _q, y: false });
             } else {
                 if _q == "w" { _m.wed = { f: mp_mar_fc(), me: undefined, they: undefined }; }
-                _m.inq = { q: _q, from: string(_ev[$ "from"] ?? deulo_mp_partner_name()), f: mp_mar_fc() };
+                _m.inq = { q: _q, from: string(_ev[$ "from"] ?? ((_q == "w") ? deulo_mp_partner_name() : deulo_mp_partner_name_start())),
+                           f: mp_mar_fc() };
             }
         } else if _q == "w" {
-            if _m.wed != undefined { _m.wed.they = (_ev[$ "y"] == true); mp_mar_check_wed(); }
+            if _m.wed != undefined {
+                if _ev[$ "bz"] == true {
+                    // The partner had a menu or scene open: not a No. Try again later today.
+                    _m.wed = undefined;
+                    _m.retry = mp_mar_fc() + MP_MAR_RETRY_FRAMES;
+                    mp_mar_drop_vow_window();
+                    mp_mar_toast("busy", [deulo_mp_partner_name_start()]);
+                } else {
+                    _m.wed.they = (_ev[$ "y"] == true);
+                    mp_mar_check_wed();
+                }
+            }
         } else if _m.out != undefined && _m.out.q == _q {
             _m.out = undefined;
             if _ev[$ "y"] == true {
                 mp_bond_apply(_ev[$ "nb"], _ev[$ "nwd"], _ev[$ "nv"]);
                 if _q == "p" { _m.cal = true; }
             } else {
-                mp_mar_toast("not_ready", [deulo_mp_partner_name()]);
+                mp_mar_toast(_ev[$ "bz"] == true ? "busy" : "not_ready", [deulo_mp_partner_name_start()]);
             }
         }
     } catch (_e) {

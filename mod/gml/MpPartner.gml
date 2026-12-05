@@ -57,11 +57,15 @@ function mp_partner_start_kiss(_g, _card, _walk) {
 }
 
 // The partner's kiss reaches us: kiss when standing next to the ghost, a heart over our head otherwise.
+// During the wedding ceremony we stand frozen in the Cutscene state (MpMarriageShow.gml) and kiss from there.
 function mp_partner_kiss_or_heart(_pid) {
     var _g = mp_find_ghost(_pid);
+    var _show = mp_mar_show_active();
+    var _st = obj_ari.fsm.current_state_id();
     var _near = _g != undefined && _g.visible
         && point_distance(_g.x, _g.y, obj_ari.x, obj_ari.y) <= MP_KISS_REACH
-        && obj_ari.fsm.current_state_id() == PlayerState.Default;
+        && (_st == PlayerState.Default || (_show && _st == PlayerState.Cutscene));
+    if _show { global.mp_mar.show.kissed = true; }
     if _near {
         mp_partner_start_kiss(_g, (_g.x < obj_ari.x) ? Cardinal.East : Cardinal.West, false);
     } else {
@@ -76,9 +80,11 @@ function mp_partner_on_event(_ev, _pid) {
     if _ev[$ "to"] != mp_client_id() { return true; }
     try {
         if _ev.k == "mpg" {
+            var _daily = (_ev[$ "dg"] == true);
+            if _daily && !mp_bond_married() { return true; } // the daily gift is for married partners only (MpMarriageShow.gml)
             ARI.give_item(deserialize_live_item(_ev.it), 1); // a full inventory drops it at her/his feet
             if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-                create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("gift_received", [_ev.from])));
+                create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_daily ? "daily_gift" : "gift_received", [_ev.from])));
             }
         } else if instance_exists(obj_ari) {
             var _near = mp_partner_kiss_or_heart(_pid);

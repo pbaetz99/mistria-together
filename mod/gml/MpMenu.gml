@@ -193,8 +193,8 @@ function deulo_mp_pick_role() {
 function deulo_mp_modsave_data() {
     var _rt = __deulo_multiplayer_runtime();
     var _d = { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip) };
-    var _bond = mp_bond_save(); // MpMarriage.gml: only once there is a bond
-    if _bond != undefined { _d.bond = _bond; }
+    var _bonds = mp_bond_save(); // MpMarriage.gml: only once there is a bond
+    if _bonds != undefined { _d.bonds = _bonds; }
     return _d;
 }
 
@@ -446,6 +446,12 @@ function deulo_mp_partner_name() {
     var _p = global[$ "mp_partner"];
     var _n = is_struct(_p) ? _p[$ "name"] : undefined;
     return (is_string(_n) && _n != "") ? _n : deulo_mp_str("partner_unknown");
+}
+
+// For the start of a sentence: the fallback "your partner" gets a capital letter, a real name stays as it is.
+function deulo_mp_partner_name_start() {
+    var _n = deulo_mp_partner_name();
+    return (_n == deulo_mp_str("partner_unknown")) ? (string_upper(string_char_at(_n, 1)) + string_delete(_n, 1, 1)) : _n;
 }
 
 function deulo_mp_role_row(_menu) {

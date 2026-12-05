@@ -45,6 +45,19 @@ Ziel: Ihr könnt einander heiraten wie eine Figur im Spiel. Erst fragen, dann Ri
 - **Ereignisse ohne `p_`-Vorsatz** (`mpa`, `mpr`, `mpp`, `mpd`, `mpw`). `p_` wird vor dem ersten Abbild verworfen (`MpProgress.gml:885`). Das Muster entspricht `mpg`/`mpk` mit `to:` (`MpPartner.gml:22, 38, 61`).
 - **Antwort-Fenster nur im Ruhezustand.** Ein Fenster erscheint erst, wenn kein Menü und keine Szene läuft (Wartegrenze 600 Bilder wie `MP_SCENE_GO_FRAMES`, `MpIntro.gml:12`). Keine Antwort in 60 Sekunden zählt als „Nein“, der Fragende sieht „{} didn't answer.“
 
+## Entscheidungen (06.12.2026, Welle 2)
+
+Die offenen Fragen 1 bis 3 sind damit entschieden (Stand der Fragen unten).
+
+1. **Die Zeremonie fühlt sich wie das Spiel an.** Ablauf: Bildschirm blendet ab (`SCREEN_FADER.fade_out`, 30 Bilder wie `FADE_SPEED_TRANSITION`), im Schwarzen stellt sich der Host neben den Partner und die Hochzeitsmusik (`Music/Events/Joined Light`, wie `wedding.mist:1085`) setzt ein, Einblenden, Kuss im Spielzustand `Kissing` (eigene Teilchen, Ton, Herzen), die Musik läuft noch etwa 5 Sekunden, dann Ausblenden der Musik und alles zurück. Beide Bildschirme laufen zusammen: Jede Seite meldet „bereit“ (`mps`), der Host küsst erst dann und schickt `mpk`.
+   - **Immer zurück:** `mp_mar_show_end` gibt Einblendung, eingefrorene Figur und Musik zurück. Es läuft bei jedem Ausgang: Zeitgrenze (25 s insgesamt), Partner weg (1,5 s), Szene, Reise, Tagesende oder pausierendes Menü, Rolle „off“ und Verbindungsabbruch (ohne Überblendung).
+   - **Weggelassen:** Kamera (folgt `obj_ari`, der Partner steht daneben), echte Hochzeitsszene (heiratet sonst Juniper), Tagesende, Fest, Dorfbewohner. Der Host wird nur versetzt, wo der Wegfinder des Spiels einen Weg findet.
+2. **Tagesgeschenk.** Das Spiel kennt kein tägliches Ehepartner-Geschenk, nur Herzen bei den täglichen Sätzen und Getränke oder Süßes zum Jahrestag (`anniversary.c.toml`). Der Mod nimmt dieses Getränke- und Süßes-Becken (9 Gegenstände). Je Spieler einmal pro Tag, nur verheiratet und verbunden. Der Tag steht im Band-Eintrag (`gd`), ein Neustart am selben Tag schickt nichts doppelt. Der Partner bekommt das Geschenk über das bestehende `mpg` mit Kennzeichen `dg` und den Hinweis „{} left something for you.“; ohne Ehe wird ein `dg`-Geschenk verworfen.
+3. **Die Ehe ist dauerhaft.** Kein Trennen für Spieler. Nur der Labor-Befehl `mp_lab_bond_reset` setzt zurück (hebt den Zähler `v` stark an, damit der Partner den alten Stand nicht zurückspielt).
+4. **Zeitablauf verschiebt die Hochzeit nicht um einen Tag.** Keine Antwort in 60 Sekunden oder „busy“ (der andere hat ein Menü offen, das zählt nicht als Nein): Nach 90 Sekunden (`MP_MAR_RETRY_FRAMES`) wird am selben Tag erneut gefragt. Ein ausdrückliches „Not yet“ gilt weiter bis zum nächsten Tag.
+5. **Das Band gehört dem Partner.** Ein Eintrag gilt für den Figurennamen des Partners (`pn`) plus die Kennung des Host-Spielstands (`Game.unique_identifier`, `wid`). Ein Stand mit anderem Namen oder anderer Kennung wird ignoriert und nie überschrieben; ein Host ohne `wid`/`mpn` (älterer Mod) gleicht nichts ab. Der Stand aus Welle 1 (ohne Schlüssel) wird nicht übernommen.
+6. **Doppelter Toast.** „You and {} are married!“ erscheint einmal: beim Kuss, spätestens am Ende der Zeremonie, nie wieder durch einen abweichenden Zähler. Der Ersatzname am Satzanfang wird groß geschrieben.
+
 ---
 
 ## Bauen
@@ -184,9 +197,8 @@ Hinweis zu den Texten: Kurz, Spielersprache, keine Emojis. Der Name steht vorn, 
 
 ## Offene Fragen (echte Entweder-oder)
 
-1. **Täglicher Gegenstand für Verheiratete?** Figuren-Ehepartner geben das im Spiel. Ein kleiner Gegenstand pro Tag (Ja) oder nur Gruß und Herz (Nein, so im Plan)? Das ist eine Spiel-Balance-Frage, deshalb eure Entscheidung.
-2. **Soll es ein „Trennen“ geben?** Das Spiel hat keins. Ohne Weg zurück bleibt eine Ehe für immer, auch wenn ihr sie im Spielstand zurücknehmen wollt. Mit Weg: Ein Eintrag im Co-op-Reiter mit Sicherheitsfrage (etwa 2 h dazu).
-3. **Hochzeit mit Aufwand?** Nur Fenster plus Kuss (Plan, 7–10 h) oder mit Abblenden, Musik und Kamera (12–15 h, nicht belegt, dass die Spiel-Funktionen aus dem Mod erreichbar sind)?
+Alle drei am 06.12.2026 entschieden, siehe „Entscheidungen (06.12.2026, Welle 2)“:
+1. Täglicher Gegenstand: ja (Becken der Jahrestagssätze). 2. Trennen: nein. 3. Zeremonie: mit Abblenden, Musik und Position (ohne Kamera).
 
 ---
 

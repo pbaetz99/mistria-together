@@ -608,9 +608,10 @@ function mp_lab_marriage() {
     var _m = global.mp_mar;
     var _p = global.mp_partner;
     return {
-        bond: global.mp_bond,
+        bond: global.mp_bond, bonds: global.mp_bonds, ready: mp_bond_ready(), world: mp_world_id(),
         day: mp_mar_day_of(CALENDAR.time),
-        out: _m.out, inq: _m.inq, cal: _m.cal, wed: _m.wed, cool: _m.cool,
+        out: _m.out, inq: _m.inq, cal: _m.cal, wed: _m.wed, cool: _m.cool, retry: _m.retry, fc: mp_mar_fc(),
+        show: _m.show, sready: _m.sready,
         idle: mp_mar_idle(), near: mp_mar_near(), npc_taken: mp_mar_npc_taken(),
         ring: ARI.inventory.item_id_quantity(ItemId.EngagementRing),
         scroll: ARI.inventory.item_id_quantity(ItemId.EngagementRingRecipeScroll),
@@ -618,7 +619,7 @@ function mp_lab_marriage() {
         wedding_date_game: ARI.wedding_date,
         popup: ANCHOR.get_menu(Menu.Popup) != undefined,
         calendar: ANCHOR.get_menu(Menu.Calendar) != undefined,
-        partner: (_p == undefined) ? undefined : { mb: _p[$ "mb"], mwd: _p[$ "mwd"], mv: _p[$ "mv"] },
+        partner: (_p == undefined) ? undefined : { mb: _p[$ "mb"], mwd: _p[$ "mwd"], mv: _p[$ "mv"], mpn: _p[$ "mpn"], wid: _p[$ "wid"] },
     };
 }
 
@@ -632,12 +633,17 @@ function mp_lab_bond(_b, _days) {
     return global.mp_bond;
 }
 
-// Back to "not together" with a new recipe scroll allowed. Run it on both sides to reset a lab run completely.
+// Back to "not together" with a new recipe scroll and a new daily gift allowed. Run it on both sides to reset a lab run
+// completely. The only way out of "married" (players have none): the counter jumps far ahead, so the partner's
+// still-married state does not come back through reconcile before the partner is reset too.
 function mp_lab_bond_reset() {
-    mp_lab_bond("none", 0);
-    global.mp_bond.sc = false;
+    mp_mar_show_end(true);
+    if !mp_bond_ready() { return "partner not ready"; }
+    var _o = global.mp_bond;
+    _o.b = "none"; _o.wd = -1; _o.v += 1000000; _o.sc = false; _o.gd = -1;
+    if !mp_bond_stored(_o) { array_push(global.mp_bonds, _o); }
     global.mp_mar = mp_mar_new();
-    return global.mp_bond;
+    return _o;
 }
 
 // Press Throw on the partner: _kind "a" = Ask Out (empty hand), "p" = Discuss (ring in toolbar slot _slot).

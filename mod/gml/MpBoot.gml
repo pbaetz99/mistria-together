@@ -49,11 +49,11 @@ function deulo_multiplayer_frame() {
     if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
         _rt.in_world = false;
         global.mp_last_state = undefined;
-        mp_bond_load(undefined); // the next save brings its own bond (or none)
+        mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
-    if (deulo_mp_role() == "off") { return; }
+    if (deulo_mp_role() == "off") { mp_mar_show_end(true); return; } // Solo in the middle of a ceremony: give the screen back
 
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
