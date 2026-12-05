@@ -42,7 +42,9 @@ try {
     Ok 'MOMI ist da, die Prüfsumme stimmt.'
     Note 'Baue den Mod ein ...'
     $log = Invoke-Momi $momi
-    $why = Test-MomiLog (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) $game
+    # MOMI may print some of its lines on stderr (Invoke-Momi keeps it in a second file): check both.
+    $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
+    $why = Test-MomiLog $text $game
     if ($why) { throw "Der Einbau hat nicht geklappt: $why`n  Protokoll: $log" }
     Ok 'Mod eingebaut.'
 
