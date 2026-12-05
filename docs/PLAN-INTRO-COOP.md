@@ -193,6 +193,12 @@ Die Tests laufen erst, wenn du gerade nicht spielst. Labor: `~/.cache/mistria-la
   immer in ihrem eigenen Spiel. Geburtstag und Name bleiben ihre (`ARI.birthday`; Fakten `ari_birthday`, `ari_name` sind
   persönlich, `MpProgress.gml:66-70`).
 
+## Entscheidungen (05.12.2026)
+
+1. Beide fangen neu an: Stufe 1 und Stufe 2 (Intro im Gleichschritt) werden gebaut.
+2. Haustier: jede Person ihr eigenes.
+3. Ihr Prolog läuft immer (kein Überspringen beim späteren Beitritt).
+
 ## Offene Fragen an euch
 
 1. Fangt ihr beide neu an (dann Stufe 1 + 2) oder behältst du deinen Stand (nur Stufe 1)?
