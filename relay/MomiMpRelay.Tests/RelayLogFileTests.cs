@@ -64,4 +64,18 @@ public sealed class RelayLogFileTests : IDisposable
 
         Assert.Null(ex);
     }
+
+    [Fact]
+    public void KeepsWritingButStaysBoundedWhenTheRollCannotHappen()
+    {
+        var path = Path.Combine(dir, "relay.log");
+        Directory.CreateDirectory(Path.Combine(dir, "relay.log.1"));
+        File.WriteAllText(Path.Combine(dir, "relay.log.1", "x"), "a non-empty directory cannot be replaced by a file");
+        var log = new RelayLogFile(path, maxBytes: 100);
+
+        var ex = Record.Exception(() => { for (int i = 0; i < 40; i++) log.Append($"line {i:D3} xxxxxxxxxxxxxxxxxxxx"); });
+
+        Assert.Null(ex);
+        Assert.InRange(new FileInfo(path).Length, 100, 200 + 40);
+    }
 }
