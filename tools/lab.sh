@@ -2,7 +2,7 @@
 # Testlabor: Spielinstanzen in unsichtbaren gamescope-Bildschirmen (--backend headless, echte GPU),
 # je mit eigenem XDG_DATA_HOME. Der echte Spielstand-Ordner (~/.local/share/FieldsOfMistria) bleibt unberührt.
 # Xvfb geht nicht: die Spiel-Engine bricht dort beim Fenster ab (sdl-backend window.rs:105).
-# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|role <inst> [args]
+# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|role|cmd <inst> [args]
 #   inst: a oder b. Klick-Koordinaten in voller Größe 1920x1080 (Screenshots sind halb so groß).
 set -euo pipefail
 
@@ -43,9 +43,11 @@ case "$cmd" in
     if alive "$dir/gs.pid"; then echo "läuft schon: gamescope $(cat "$dir/gs.pid")"; exit 0; fi
     lab_settings
     rm -f "${dir:?}/gs.display" "${dir:?}/gs.wl"
+    # --debug-tools=true schaltet die Spielkonsole (F2) frei, nur im Labor.
     ( cd "$GAME" && exec env -u WAYLAND_DISPLAY XDG_DATA_HOME="$dir/data" SteamAppId=2142790 SteamGameId=2142790 \
+        MISTRIA_GAME_ARGS="${MISTRIA_GAME_ARGS---debug-tools=true}" \
         gamescope --backend headless -W $W -H $H -w $W -h $H -- \
-        sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria' \
+        sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria $MISTRIA_GAME_ARGS' \
         "$dir/gs.display" "$dir/gs.wl" ) \
         >"$dir/gs.out" 2>&1 &
     echo $! >"$dir/gs.pid"
@@ -72,11 +74,13 @@ case "$cmd" in
   click) use_display; xdotool mousemove "$1" "$2" sleep 0.2 click 1 ;; # volle Koordinaten (1920x1080)
   move)  use_display; xdotool mousemove "$1" "$2" ;;
   log)   tail -n "${1:-30}" "$fom/log.txt" ;;
+  cmd)   # lab.sh cmd a "add_item hoe" – Zeile in der Spielkonsole (F2) ausführen
+    use_display; xdotool key F2 sleep 0.6 type --delay 25 "$*"; xdotool key Return sleep 0.6 key F2 ;;
   continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
-  role)  # lab.sh role a host|join – im Spiel: Journal → Zahnrad → Multiplayer → Mode (Off → Host → Join)
+  role)  # lab.sh role a host|join – Journal → Zahnrad → Multiplayer (y 918 mit Konsole, 826 ohne: MP_ROW_Y) → Mode
     n=1; [[ "${1:?host oder join}" == join ]] && n=2
     use_display
-    xdotool key Escape sleep 1.2 mousemove 1756 912 sleep 0.2 click 1 sleep 1.2 mousemove 446 826 sleep 0.2 click 1 sleep 1.2
+    xdotool key Escape sleep 1.2 mousemove 1756 912 sleep 0.2 click 1 sleep 1.2 mousemove 446 "${MP_ROW_Y:-918}" sleep 0.2 click 1 sleep 1.2
     for _ in $(seq "$n"); do xdotool mousemove 1290 678 sleep 0.2 click 1 sleep 1.5; done
     xdotool key Escape
     ;;
