@@ -140,6 +140,7 @@ function mp_write_state() {
         clk:         CLOCK.time,
         whost:       mp_is_host(),
         zz:          mp_asleep(),
+        zw:          global.mp_bed_wait != undefined,
         wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),

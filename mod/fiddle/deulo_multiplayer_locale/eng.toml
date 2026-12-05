@@ -40,6 +40,11 @@ join_code_empty        = "not set"
 # "Next Day" button while the partner is still awake
 eod_waiting            = "Waiting..."
 
+# Bed while the partner is still up (you can get up again)
+bed_wait               = "The night starts when you're both in bed."
+bed_waiting            = "Waiting for your partner... Press E or move to get up."
+partner_in_bed         = "Your partner is in bed."
+
 # Mode values
 role_off               = "Off"
 role_host              = "Host"
