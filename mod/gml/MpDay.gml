@@ -163,9 +163,10 @@ function mp_joiner_day_tick() {
 // Two players in one double bed: host on the left, joiner on the right. The game shifts sleepers only for a
 // spouse (Furniture.gml:1928-1932); without this both would lie on exactly the same spot.
 function mp_bed_side_tick() {
-    if !instance_exists(obj_ari) || ARI.has_spouse() { return; }
+    if !instance_exists(obj_ari) { return; }
     var _ba = obj_ari.par.base_animation();
     if _ba != AnimationName.SleepLoop && _ba != AnimationName.SleepEnd { return; }
+    if ARI.has_spouse() { return; }
     var _b = ARI.last_bed_used;
     if _b == undefined || _b.location_id != CURRENT_LOCATION_ID { return; }
     var _n = GRID.node_parent[_b.ni];
@@ -184,7 +185,8 @@ global.mp_partner_zw   = false;       // partner was in bed last frame (for the 
 function mp_partner_lets_bed_go() {
     if !mp_partner_connected() { return true; }
     var _p = global.mp_partner;
-    return _p == undefined || _p[$ "zw"] == true || _p[$ "zz"] == true;
+    return _p == undefined || _p[$ "zw"] == true || _p[$ "zz"] == true
+        || (_p[$ "cal"] != undefined && _p.cal > CALENDAR.time);
 }
 
 // object.interact override: only beds, only while the partner is up.
@@ -224,18 +226,24 @@ function mp_bed_wait_end() {
 // Every frame: get up, or go to sleep for real once the partner is in bed too.
 function mp_bed_wait_tick() {
     var _pzw = global.mp_partner != undefined && global.mp_partner[$ "zw"] == true;
-    if _pzw && !global.mp_partner_zw && global.mp_bed_wait == undefined { create_notification("misc_local/mp_partner_in_bed", 180); }
+    var _was = global.mp_partner_zw;
     global.mp_partner_zw = _pzw;
+    if _pzw && !_was && global.mp_bed_wait == undefined && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
+        create_notification("misc_local/mp_partner_in_bed", 180);
+    }
 
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }
     if !instance_exists(obj_ari) { global.mp_bed_wait = undefined; return; }
+    // A scripted scene took over the player: stop waiting without touching its state.
+    if obj_ari.fsm.current_state_id() != PlayerState.Dummy { global.mp_bed_wait = undefined; return; }
     _w.f += 1;
-    if _w.f > MP_BED_GRACE_FRAMES && (INPUT.pressed(InputId.Interact) || INPUT.pressed(InputId.Up)
+    if _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
         || INPUT.pressed(InputId.Down) || INPUT.pressed(InputId.Left) || INPUT.pressed(InputId.Right)) {
         mp_bed_wait_end();
         return;
     }
+    if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }  // partner check reads a file: not every frame
     if mp_partner_lets_bed_go() || CLOCK.time >= hours(25) + minutes(50) {
         var _node = _w.node;
         mp_bed_wait_end();

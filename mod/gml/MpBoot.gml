@@ -48,6 +48,7 @@ function deulo_multiplayer_frame() {
     var _in = instance_exists(obj_ari);
     if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
         _rt.in_world = false;
+        global.mp_last_state = undefined;
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; }
     if (deulo_mp_role() == "off") { return; }

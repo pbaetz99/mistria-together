@@ -155,7 +155,7 @@ function mp_write_sleep_state() {
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
         _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session;
-        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep();
+        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
         save_json_file(mp_dir() + "/out.json", _s);
         return;
     }
