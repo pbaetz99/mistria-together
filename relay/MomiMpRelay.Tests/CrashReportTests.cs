@@ -343,6 +343,20 @@ public sealed class CrashReportTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnreadableStateFileDoesNotSwallowAnUnsentCrash()
+    {
+        var first = NewReporter();
+        await first.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await first.PollAsync(default);
+        File.WriteAllText(Path.Combine(_mpDir, "crash_last.txt"), ""); // cut short
+
+        var restarted = NewReporter();
+        Assert.False(await restarted.PollAsync(default)); // held, not new
+        Assert.True(restarted.TrySendPending(_ => true));
+    }
+
+    [Fact]
     public void CrashIntakeLogsDropsAtMostOncePerMinute()
     {
         var lines = new List<string>();

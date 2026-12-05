@@ -115,9 +115,10 @@ public sealed class CrashReporter
     /// <summary>The remembered state, plus a crash saved but not yet sent before the last stop (held again, not detected anew).</summary>
     long Startup()
     {
-        var handled = ReadState() ?? InitState();
-        if (ReadPending(handled) is not { } pending)
-            return handled;
+        // An unreadable crash_last.txt (e.g. cut short by a power loss) must not make the first-run rule swallow an unsent crash.
+        var state = ReadState();
+        if (ReadPending(state ?? 0) is not { } pending)
+            return state ?? InitState();
         lock (_gate)
         {
             _pending = pending.Packet;
