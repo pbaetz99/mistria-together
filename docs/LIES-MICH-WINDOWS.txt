@@ -124,6 +124,9 @@ Spieleinstellungen, und er bleibt auf euren beiden PCs.
 Wenn es nicht klappt
 --------------------
 - "Co-op helper isn't running": Die Verknüpfung im Autostart-Ordner doppelklicken (Schritt 5).
+  Das heißt: MomiMpRelay.exe läuft nicht. Nachsehen: Task-Manager > Details > MomiMpRelay.exe. Fehlt sie, die
+  MomiMpRelay.exe doppelklicken (bei "Windows hat den Start des PCs geschützt": Weitere Informationen > Trotzdem ausführen).
+  Was das Programm gemacht hat, steht in %LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log (Start, Ende, Fehler); bei Rückfragen mitschicken.
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
 - Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
