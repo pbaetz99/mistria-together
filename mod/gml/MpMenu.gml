@@ -41,7 +41,10 @@ function deulo_multiplayer_config_ensure_loaded() {
     if (!is_string(_code)) { _code = ""; }
     _code = string_trim(_code);
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval };
+    var _steam = _src[$ "steam"];
+    if (typeof(_steam) != "bool") { _steam = false; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -55,6 +58,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     _rt.host_ip       = _ip;
     _rt.port          = _port;
     _rt.join_code     = _code;
+    _rt.steam         = _steam;
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.role          = "off";
@@ -96,6 +100,22 @@ function deulo_mp_toggle_sync_world() {
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
 }
 
+// Co-op over Steam instead of address and port (the relay finds the partner among your Steam friends).
+function deulo_mp_steam_enabled() {
+    var _rt = __deulo_multiplayer_runtime();
+    deulo_multiplayer_config_ensure_loaded();
+    return (_rt[$ "steam"] == true);
+}
+
+function deulo_mp_toggle_steam() {
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.steam        = !deulo_mp_steam_enabled();
+    _rt.config.steam = _rt.steam;
+    mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
+    deulo_mp_write_control();
+    deulo_mp_menu_refresh();
+}
+
 function deulo_mp_sync_interval() {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
@@ -126,6 +146,7 @@ function deulo_mp_write_control() {
         ip:   string(_rt.host_ip),
         port: _rt.port,
         join_code: string(_rt[$ "join_code"] ?? ""),
+        steam: deulo_mp_steam_enabled(),
         seq:  _rt.control_seq,
     };
     save_json_file(mp_dir() + "/mp_control.json", _ctrl);
@@ -430,7 +451,7 @@ function deulo_mp_status_format(_data) {
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
         var _d = _data[$ "detail"];
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full") { return deulo_mp_str("status_" + _d); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
     return deulo_mp_str("status_idle");
@@ -615,8 +636,9 @@ function deulo_mp_open_category() {
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("subtitle")), DEULO_MP_NOTE_ROW, false);
     deulo_mp_status_row(_menu);
     deulo_mp_role_row(_menu);
-    if (_role == "join") { deulo_mp_ip_row(_menu); }
+    if (_role == "join" && !deulo_mp_steam_enabled()) { deulo_mp_ip_row(_menu); }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
+    if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam); }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     }
