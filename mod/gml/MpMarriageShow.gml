@@ -46,6 +46,12 @@ function mp_mar_show_taken_over() {
     return mp_world_is_busy();
 }
 
+// A scene, a trip or the end of day run their own fades and player states (Mist.gml:1113-1117, Taxi.gml:108-111):
+// the show must not snap the fade or free the player under them.
+function mp_mar_game_owns_screen() {
+    return MIST.is_running() || TAXI.is_traveling() || ARI.end_of_day_status != undefined || ANCHOR.get_menu(Menu.Eod) != undefined;
+}
+
 // Next to the partner, on the side we already stand on (as mp_partner_kiss). Only where the game's own path finder
 // finds a way, so nobody is put into a wall. The move itself is the game's (Std.gml:446-478 __move_instant).
 function mp_mar_place_beside() {
@@ -79,21 +85,23 @@ function mp_mar_music_on(_s) {
 }
 
 // Gives everything back; safe to call at any time, also twice. _abrupt: no fade (disconnect, a new save).
+// Each step has its own try: one failing step must not leave the screen black or the player frozen.
 function mp_mar_show_end(_abrupt) {
     var _m = global.mp_mar;
     var _s = _m.show;
     if _s == undefined { return; }
     _m.show = undefined;
     _m.sready = -1;
-    if instance_exists(obj_ari) { mp_mar_show_married(_s); }
+    var _owned = false;
+    try { _owned = instance_exists(obj_ari) && mp_mar_game_owns_screen(); } catch (_e0) { _owned = false; }
     try {
-        if _s.faded && SCREEN_FADER != undefined && !SCREEN_FADER.is_in() {
+        if _s.faded && !_owned && SCREEN_FADER != undefined && !SCREEN_FADER.is_in() {
             if _abrupt { SCREEN_FADER.snap_in(); } else { SCREEN_FADER.fade_in(MP_SHOW_FADE_FRAMES); }
         }
     } catch (_e1) { show_debug_message("[MOMI-MP] ceremony fade restore failed: " + string(_e1)); }
     try {
-        if _s.frozen && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
-            obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1105-1110)
+        if _s.frozen && !_owned && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
+            obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1115-1117)
             obj_ari.par.set_animation(AnimationName.Idle);
             obj_ari.par.set_base_loop();
         }
@@ -101,6 +109,9 @@ function mp_mar_show_end(_abrupt) {
     try {
         if _s.music && MUSIC_PLAYER != undefined { MUSIC_PLAYER.refresh(); }
     } catch (_e3) { show_debug_message("[MOMI-MP] ceremony music restore failed: " + string(_e3)); }
+    try {
+        if instance_exists(obj_ari) { mp_mar_show_married(_s); }
+    } catch (_e4) { show_debug_message("[MOMI-MP] ceremony toast failed: " + string(_e4)); }
 }
 
 // No show possible or finished early: the kiss of before (a heart when we do not stand together), then normal.
@@ -128,6 +139,8 @@ function mp_mar_show_tick() {
         mp_mar_show_end(true);
         return;
     }
+    // Our fade-in is over: from here on the fader belongs to the game again (a trip or scene starting later must keep its own fade).
+    if _s.faded && _s.ph != "wait" && _s.ph != "out" && SCREEN_FADER.is_in() { _s.faded = false; }
     var _age = _fc - _s.f;
     var _pid = mp_mar_pid();
     switch _s.ph {

@@ -403,7 +403,10 @@ function mp_marriage_tick() {
     if !instance_exists(obj_ari) { return; }
     var _m = global.mp_mar;
     var _fc = mp_mar_fc();
-    mp_mar_show_tick();
+    try { mp_mar_show_tick(); } catch (_es) { // a failing step must never leave the screen black or the player frozen
+        show_debug_message("[MOMI-MP] ceremony tick failed: " + string(_es));
+        mp_mar_show_end(true);
+    }
     var _ready = mp_bond_ready();
     mp_mar_reconcile();
     if _m.out != undefined && _fc - _m.out.f > MP_MAR_ASK_FRAMES {
