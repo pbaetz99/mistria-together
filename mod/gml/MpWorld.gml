@@ -391,8 +391,17 @@ function mp_world_apply(snapshot) {
     }
 
     GRID = GRIDS[CURRENT_LOCATION_ID];
+    // The host's list already holds the items lying here; drop the local copies before the room is
+    // re-entered, or leaving the room would store them a second time (Game.gml:966).
+    if _has_lost { with obj_item { instance_destroy(); } }
     mp_day_on_world_applied();
-    if global.mp_day_save_pending { global.mp_day_save_pending = false; mp_joiner_autosave(); }
+    if global.mp_day_save_pending {
+        global.mp_day_save_pending = false;
+        // save_game empties this room's ground list (SaveGame.gml:45); its items come back only on room start.
+        var _here = ListFromArray(GRID.lost_items.to_array());
+        mp_joiner_autosave();
+        GRID.lost_items = _here;
+    }
 
     global.mp_grid_loc    = -1;
     global.mp_ev_queue    = [];
@@ -438,10 +447,6 @@ function mp_world_apply(snapshot) {
             + (_moved ? ("-> (" + string(target_x) + "," + string(target_y) + ")")
                       : "FAILED (no clear tile; kept original)"));
     }
-
-    // The host's list already holds the items lying here; drop the local copies before the room is
-    // re-entered, or leaving the room would store them a second time (Game.gml:966).
-    if _has_lost { with obj_item { instance_destroy(); } }
 
     var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID));
     itin.set_instant(true);
