@@ -1,0 +1,59 @@
+# Multiplayer - English.
+#
+# This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/deulo_multiplayer_locale/<lang>.toml and translate the right-hand values.
+# <lang> is the game's language code: eng, spa, fra, jpn, kor, rus, zh-Hans,
+# zh-Hant, or any language code a mod has registered.
+#
+# Keep every "{}" - it is filled in with a number or name at runtime.
+# Any key you leave out falls back to this English text.
+
+# Settings menu tab
+category               = "Multiplayer"
+title                  = "Multiplayer"
+subtitle               = "Host or join a shared world."
+
+# Settings rows
+row_status             = "Status"
+row_instance           = "Instance"
+row_mode               = "Mode"
+row_host_ip            = "Host IP (Join)"
+row_port               = "Port"
+row_sync_world         = "Sync world (Join)"
+row_interval           = "Sync interval"
+
+# Text input popups
+popup_host_ip          = "Host IP"
+popup_port             = "Port"
+popup_interval         = "Sync every N frames (1-30)"
+
+# Notes under the rows
+note_relay             = "Needs MomiMpRelay running."
+note_hard_save         = "Switching to Host/Join hard-saves."
+note_instance          = "Instance: use p2 for a 2nd local game."
+
+# Mode values
+role_off               = "Off"
+role_host              = "Host"
+role_join              = "Join"
+
+# Instance value for the default (first) game
+instance_main          = "main"
+
+# Status values
+status_relay_off       = "Relay off"
+status_idle            = "Idle"
+status_connecting      = "Connecting..."
+status_connected_one   = "Connected (1 peer)"
+status_connected       = "Connected ({} peers)"
+status_hosting         = "Hosting ({})"
+status_hosting_waiting = "Hosting (waiting)"
+status_error           = "Error"
+status_error_detail    = "Error: {}"
+
+# Setting names shown in the Mod Configs menu.
+# This section must stay at the end of the file.
+[mod_configs]
+host_ip       = "Host IP (Join)"
+port          = "Port"
+sync_world    = "Sync world (Join)"
+sync_interval = "Sync interval (frames)"

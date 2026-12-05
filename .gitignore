@@ -1,0 +1,7 @@
+downloads/
+backups/
+upstream/
+bin/
+obj/
+*.user
+TestResults/
