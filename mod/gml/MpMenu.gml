@@ -148,6 +148,8 @@ function deulo_mp_set_role(_new_role) {
 
     if (_new_role == "join") { global.mp_world_adopted = false; }
     mp_day_forget();
+    // Ask again until a world arrives: the relay gives up after 20 s if the host is not hosting yet.
+    if (_new_role == "join") { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
 
     _rt.role            = _new_role;
     global.mp_last_weather = undefined;
