@@ -570,7 +570,11 @@ function mp_lab_flags() {
 // Pays nothing, so gold stays comparable between the two games.
 function mp_lab_house(_what, _val) {
     switch _what {
-        case "variant":   DECOR.variant = string_to_home_variant(_val); break;
+        case "variant":
+            var _hv = string_to_home_variant(_val);
+            if is_undefined(_hv) { return "unknown variant"; }
+            DECOR.variant = _hv;
+            break;
         case "upgrade":   DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], real(_val)); break;
         case "upper":     DECOR.upper_floor = true; break;
         case "expand":    expand_farm(); break;
