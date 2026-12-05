@@ -86,6 +86,8 @@ function mp_world_serialize() {
     var snapshot = {
         ver:       MP_WORLD_SNAPSHOT_VER,
         host_pid:  mp_client_id(),
+        ev_seq:    global.mp_ev_seq,     // host events after this are not in the snapshot
+        ev_sess:   global.mp_ev_session,
         header:    header,
         dyn_grids: dyn_grids,
         locations: locations,
@@ -384,6 +386,12 @@ function mp_world_apply(snapshot) {
     global.mp_recv_pickup = {};
     global.mp_animal_prev = {};
     global.mp_bldg_out    = {};
+    // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
+    var _hp = snapshot[$ "host_pid"];
+    if _hp != undefined && snapshot[$ "ev_seq"] != undefined
+        && global.mp_evsess_by_pid[$ string(_hp)] == snapshot[$ "ev_sess"] {
+        global.mp_evseq_by_pid[$ string(_hp)] = snapshot.ev_seq;
+    }
 
     show_debug_message("[MOMI-MP] world applied: " + string(applied) + "/"
         + string(array_length(locs)) + " locations");
