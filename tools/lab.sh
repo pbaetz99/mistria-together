@@ -35,7 +35,7 @@ src, dst, w, h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 d = json.load(open(src))
 d["settings"].update(open_fscreen=False, borderless_fullscreen=False, pause_on_unfocus=False,
                      pause_audio_on_unfocus=False, global_volume=0, send_analytics=False,
-                     vsync=0, low_spec_mode=True, window_x=w, window_y=h)
+                     vsync=1, low_spec_mode=True, window_x=w, window_y=h)
 json.dump(d, open(dst, "w"), indent=2)
 PY
 }
@@ -51,10 +51,13 @@ case "$cmd" in
     # Laborspiel ohne Steam: das Spiel setzt seine AppID selbst; nur ein HOME ohne ~/.steam verhindert, dass Steam
     # es als laufendes Spiel des Nutzers führt (gameprocess_log: "adding PID ... as a tracked process").
     # MISTRIA_LAB_STEAM=1 meldet es wieder an (falls etwas ohne Steam fehlt).
+    # Läuft neben dem echten Spiel weiter (eigenes HOME, Port 7778). Eigene Scope-Unit mit CPU-/IO-Gewicht 20: ananicy-cpp
+    # hebt gamescope auf nice -12, das Gewicht gibt dem echten Spiel trotzdem Vorrang. vsync=1 (lab_settings) begrenzt auf
+    # 60 fps: ungebremst nahm ein Laborspiel ~50 % der GPU.
     steam_env=(-u SteamAppId -u SteamGameId HOME="$LAB/home"); [[ "${MISTRIA_LAB_STEAM:-0}" == 1 ]] && steam_env=(SteamAppId=2142790 SteamGameId=2142790)
     ( cd "$GAME" && exec env -u WAYLAND_DISPLAY "${steam_env[@]}" XDG_DATA_HOME="$dir/data" \
         MISTRIA_GAME_ARGS="${MISTRIA_GAME_ARGS---debug-tools=true}" \
-        gamescope --backend headless -W $W -H $H -w $W -h $H -- \
+        systemd-run --user --scope --quiet -p CPUWeight=20 -p IOWeight=20 nice -n 10 gamescope --backend headless -W $W -H $H -w $W -h $H -- \
         sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria $MISTRIA_GAME_ARGS' \
         "$dir/gs.display" "$dir/gs.wl" ) \
         >"$dir/gs.out" 2>&1 &
@@ -94,7 +97,7 @@ case "$cmd" in
     args=("$mode")
     [[ "$mode" == join ]] && args+=("${2:-127.0.0.1}")
     args+=(--port "$PORT")
-    "$RELAY" "${args[@]}" --dir "$fom/momi_mp" >"$dir/relay.out" 2>&1 </dev/null &
+    nice -n 10 "$RELAY" "${args[@]}" --dir "$fom/momi_mp" >"$dir/relay.out" 2>&1 </dev/null &
     echo $! >"$dir/relay.pid"
     echo "Relay $mode: $(cat "$dir/relay.pid"), Log $dir/relay.out"
     ;;
