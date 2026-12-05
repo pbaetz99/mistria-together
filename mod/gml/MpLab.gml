@@ -233,6 +233,40 @@ function mp_lab_scene(_name) {
     };
 }
 
+// Scenes together (MpIntro.gml): running scene, own line counter and line id, last choice, textbox state,
+// held scene, pending remote start, joiner hold, gate installed.
+function mp_lab_intro() {
+    var _st = global.mp_scene;
+    var _drv = mp_scene_driver();
+    var _tb = ANCHOR.get_menu(Menu.Textbox);
+    return {
+        sc: _st.sc, n: _st.n, line: _st.line,
+        p: (_drv != undefined) ? _drv.prompt_index_selected : undefined,
+        tb: (_tb != undefined) ? _tb.state : undefined,
+        wait: _st.wait, go: (_st.go != undefined) ? _st.go.sc : undefined, hold: mp_scene_holding(),
+        gate: MIST != undefined && MIST[$ "__mp_request_scene"] != undefined,
+    };
+}
+
+// Partner ghost as drawn here: visible, position, side offset in a shared scene; and the local player.
+function mp_lab_ghost() {
+    var _out = { cs: mp_scene_id(), ari: instance_exists(obj_ari) ? [obj_ari.x, obj_ari.y] : undefined, ghosts: [] };
+    with obj_mp_ghost { array_push(_out.ghosts, { visible: self.visible, x: self.x, y: self.y, pair: self.mp_pair }); }
+    return _out;
+}
+
+// A trigger for scene _sc on the player's spot, like Mist.spawn_trigger (Mist.gml:307-318): asks for the scene
+// through the gate as soon as it overlaps the player.
+function mp_lab_trigger(_sc) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    if CUTSCENES.get(_sc) == undefined { return "no scene"; }
+    var _t = instance_create_depth(obj_ari.x - 8, obj_ari.y - 8, 0, obj_cutscene_trigger);
+    _t.image_xscale = 16;
+    _t.image_yscale = 16;
+    _t.cutscene = _sc;
+    return "armed";
+}
+
 // ---------------------------------------------------------------- animals
 
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
@@ -634,6 +668,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
+        mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
+        mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
+        mmapi_debug_register_fn("mp_lab_trigger", mp_lab_trigger, { description: "arm a scene trigger on the player" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
         mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });
         mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });

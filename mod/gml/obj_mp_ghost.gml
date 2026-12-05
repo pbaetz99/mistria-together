@@ -28,6 +28,7 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         self.mp_last_att          = -1;
         self.mp_held_key          = "";
         self.mp_remote_ba         = -1;
+        self.mp_pair              = undefined;  // x offset beside the local player in a shared scene
         self.mp_last_evseq        = undefined;
         self.mp_render_broken     = false;
         self.mp_render_fails      = 0;
@@ -110,6 +111,16 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             while (array_length(self.mp_buf) > 2 && self.mp_buf[0].i < cutoff) {
                 array_delete(self.mp_buf, 0, 1);
             }
+        }
+        if self.mp_pair != undefined && instance_exists(obj_ari) {
+            // shared scene: walk beside the local player and copy its facing and pose
+            var px = obj_ari.x + self.mp_pair;
+            moved = abs(px - self.x) > 0.5 || abs(obj_ari.y - self.y) > 0.5;
+            self.x = px;
+            self.y = obj_ari.y;
+            self.z = obj_ari.z;
+            cur_c = obj_ari.cardinal;
+            play_anim = obj_ari.par.base_animation();
         }
         self.depth = get_instance_depth(self.y);
 

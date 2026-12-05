@@ -138,6 +138,7 @@ function mp_prog_num_tick(_k) {
         return;
     }
     if (_n.last == undefined) { _n.last = _cur; return; }
+    if (mp_scene_holding()) { _n.last = _cur; return; } // the host's copy of a shared scene pays (MpIntro.gml)
     if (_cur != _n.last) {
         _n.seq += 1;
         array_push(_n.pend, { q: _n.seq, d: _cur - _n.last });
@@ -265,12 +266,16 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
     }
 }
 
+// An accepted request leaves the board (Mist.gml:487-490), or accepting it here would restart it.
+function mp_prog_board_drop(_q) {
+    var _rb = (REQUEST_BOARD != undefined) ? REQUEST_BOARD.find_lazy(_q) : undefined;
+    if (_rb != undefined) { REQUEST_BOARD.remove(_rb); }
+}
+
 function mp_prog_on_quest_start(_ev) {
     if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
     QUEST_LOG.start(_ev.q, 0);
-    // An accepted request leaves the board (Mist.gml:487-490), or accepting it here would restart it.
-    var _rb = (REQUEST_BOARD != undefined) ? REQUEST_BOARD.find_lazy(_ev.q) : undefined;
-    if (_rb != undefined) { REQUEST_BOARD.remove(_rb); }
+    mp_prog_board_drop(_ev.q);
     var _st = mp_progress_state();
     if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = 0; }
     if (_ev.st > 0) { mp_prog_on_quest_stage({ q: _ev.q, st: _ev.st }); }
@@ -533,6 +538,7 @@ function mp_prog_npc_data(_i) {
 }
 
 function mp_prog_npc_poll() {
+    if (mp_scene_holding()) { return; } // hearts from a shared scene come from the host (MpIntro.gml)
     var _st = mp_progress_state();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _d = mp_prog_npc_data(_i);
@@ -550,6 +556,10 @@ function mp_prog_npc_poll() {
 function mp_prog_npc_apply(_d, _exact) {
     var _n = NPCS[_d.n];
     var _old_hp = _n.heart_points;
+    if (!_exact && mp_scene_holding()) { // kept when the scene's own hearts are rolled back
+        var _hh = global.mp_scene.hold.hp;
+        _hh[$ string(_d.n)] = max(_hh[$ string(_d.n)] ?? _d.hp, _d.hp);
+    }
     _n.heart_points = _exact ? _d.hp : max(_n.heart_points, _d.hp);
     _n.gift_flag = _d.gf;
     _n.times_spoken_today = _d.ts;
@@ -819,6 +829,9 @@ function mp_progress_snapshot_apply(_snap) {
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
+        // her board was rolled before the host's quests arrived (NewDay.gml:195)
+        for (var _b = 0; _b < array_length(_an); _b++) { mp_prog_board_drop(_an[_b]); }
+        for (var _b = 0; _b < array_length(_p.done); _b++) { mp_prog_board_drop(_p.done[_b]); }
         mp_strip_turn_in_boxes();
         mp_reinsert_turn_in_boxes(_p.boxes);
     } catch (_e3) { mp_prog_err("snap_quests", _e3); }

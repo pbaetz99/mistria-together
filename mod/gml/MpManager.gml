@@ -4,6 +4,12 @@ global.mp_last_weather    = undefined;
 
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
+#macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
+
+// Id of the scene running here, "" when none.
+function mp_scene_id() {
+    return (MIST != undefined && MIST.is_running()) ? MIST.active_cutscene.id : "";
+}
 
 function mp_dir() {
     var _rt = __deulo_multiplayer_runtime();
@@ -133,6 +139,7 @@ function mp_write_state() {
         player_id:   mp_client_id(),
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
+        cs:          mp_scene_id(),
         x:           obj_ari.x,
         y:           obj_ari.y,
         path:        global.mp_samples,
@@ -162,6 +169,7 @@ function mp_write_sleep_state() {
     if _s != undefined {
         _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session;
         _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
+        _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         save_text_file(mp_dir() + "/out.json", json_stringify(_s));
         return;
     }
@@ -240,7 +248,11 @@ function mp_update_ghost(state) {
 
     if pid == mp_client_id() { return; }
 
-    var same_location = (state.location_id == CURRENT_LOCATION_ID) && CURRENT_LOCATION_ID != LocationId.Dungeon;
+    // Same scene on both sides: the scene puts both players on one spot, so the ghost stands beside the
+    // local player (host left, joiner right). One player alone in a scene still sees the other's real position.
+    var _cs = mp_scene_id();
+    var paired = _cs != "" && state[$ "cs"] == _cs;
+    var same_location = paired || ((state.location_id == CURRENT_LOCATION_ID) && CURRENT_LOCATION_ID != LocationId.Dungeon);
     var ghost = mp_find_ghost(pid);
     if ghost == undefined && same_location && instance_exists(obj_ari) {
         ghost = instance_create_depth(state.x, state.y, 0, obj_mp_ghost);
@@ -252,6 +264,7 @@ function mp_update_ghost(state) {
 
     ghost.mp_last_update = 0;
     ghost.visible = same_location;
+    ghost.mp_pair = paired ? (mp_is_host() ? MP_PAIR_DX : -MP_PAIR_DX) : undefined;
 
     if !same_location {
 

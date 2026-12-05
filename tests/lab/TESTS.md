@@ -253,3 +253,96 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
 - Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
   kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
+
+## Intro und Szenen gemeinsam (Zweig feat/intro)
+
+Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"`
+(dasselbe für b); jede neue `failed`-Zeile zuerst beheben. Zustand der Szenen: `mmapi.py <a|b> mp_lab_intro`
+(sc, n, line, p, tb, wait, go, hold, gate), Geist: `mmapi.py <a|b> mp_lab_ghost`. Neues Spiel: `lab.sh newgame <inst>`
+(Klickpunkt 960,402 aus der Klickkarte, vorher mit `lab.sh shot` prüfen), Figur mit „Start Game“ (1748,1022).
+
+### L1 Hof-Einführung bei ihr
+- Schritte: a = Host mit Laborstand (`tools/lab-up.sh`), b frisch: `lab.sh newgame b`, Prolog und `day_zero` mit Escape + `e`
+  überspringen, Figur bestätigen. Dann `mmapi.py b mp_lab_role join`, `lab.sh relay b join`, auf „world applied“ im Log von b
+  warten. `mmapi.py b mp_lab_scene farm_introduction`, dann `mmapi.py b mp_lab_farm`, 10 s warten, Bildschirmfoto b.
+- Erwartet: Vor dem Hof `history: false`, danach `true`. `mp_lab_count hoe_worn` = 1, `mp_lab_story "" "" "" sleep` → `req: true`.
+  Auf dem Foto Celine und Hayden.
+
+### L2 Traum bei beiden
+- Schritte: Auf a ist `the_unusual_tree_pt_1` gesehen, `pt_2` nicht. a schläft zuerst, b 30 s später.
+- Erwartet: `mp_lab_scene the_unusual_tree_pt_2` auf beiden `history: true`; Log oder Foto von b zeigt, dass der Traum bei ihr
+  lief. Schlafen beide gleichzeitig, blättert `e` auf a auch b weiter (`mp_lab_intro` n gleich).
+
+### L3 Keine Weltübernahme in der Figurenerstellung
+- Schritte: b neues Spiel mit Rolle Join, Host verbunden, 60 s im Erstellungsmenü bleiben.
+- Erwartet: Log von b ohne „world applied“ und ohne Fehler. Danach `mp_lab_count vegetable_soup` = 1.
+
+### L4 Auftragsbrett nach dem Snapshot
+- Schritte: Auf a ist `greet_the_townsfolk` erledigt oder aktiv. `mmapi.py b mp_lab_resync`, auf „world applied“ warten.
+- Erwartet: `mmapi.py b mp_lab_story "" greet_the_townsfolk "" ""` → `board: false`.
+
+### L5 Last während ihres Intros
+- Schritte: b im Prolog, a in der Welt, 2 min laufen lassen.
+- Erwartet: Snapshot-Zeitstempel im Log von a, Bildrate von a auf Fotos unauffällig.
+
+### L6 Geist in Szenen
+- Schritte: a steht auf dem Hof, b löst `farm_introduction` aus (nur b in der Szene). Danach G2 (beide in derselben Szene).
+- Erwartet: Nur b in der Szene: der Geist bleibt sichtbar und steht auf der echten Position (`mp_lab_ghost`: `visible: true`,
+  `pair: undefined`). Beide in derselben Szene: `pair` = 16 auf a (Geist rechts), -16 auf b (Geist links), `x` = eigene x ± 16,
+  Blickrichtung wie die eigene Figur; auf den Fotos stehen beide Figuren nebeneinander, nicht übereinander.
+
+### L7 Haustier
+- Schritte: Nur, wenn der Laborstand Frühling 7 erreicht. Beide schlafen.
+- Erwartet: `mp_lab_scene pet_dream` auf beiden `true`; bei beiden öffnet sich die eigene Haustierwahl, eine Wahl auf a ändert b nicht.
+
+### L8 Rolle vom Titel
+- Schritte: Auf dem Titel `lab.sh role a host`, `lab.sh role b join` (ob der MMAPI-Agent dort erreichbar ist, ist offen), Relays
+  starten, dann `lab.sh newgame a` und `lab.sh newgame b` kurz nacheinander.
+- Erwartet: Im Spiel liefert `mp_lab_role` die gesetzte Rolle, `mp_lab_intro` → `gate: true`. Relays verbunden.
+
+### L9 Weiterblättern im Gleichschritt
+- Schritte: Beide im Prolog auf derselben Zeile (`mp_lab_intro`: gleiches `sc` und `n`). Fünfmal `lab.sh key a e` mit 2 s Abstand, b unberührt.
+- Erwartet: Auf b gleiches `n` und `line` wie auf a. Ist b zurück, verwirft b die Ereignisse; sobald b aufholt und a wartet,
+  läuft es wieder gemeinsam.
+
+### L10 Auswahl
+- Schritte: In `day_zero` an der Auswahl (`day_zero.mist:758`) auf b die zweite Antwort wählen.
+- Erwartet: `mp_lab_intro` auf a: `p: 1`, gleiche `line` wie b.
+
+### L11 Überspringen
+- Schritte: Im Prolog Escape und `e` nur auf a.
+- Erwartet: b springt mit, beide landen in der eigenen Figurenerstellung. `vegetable_soup` = 1 bei beiden nach `day_zero`.
+
+### L12 Ende-zu-Ende
+- Schritte: Beide neues Spiel, gemeinsam bis zum ersten Schlafen.
+- Erwartet: Hacke, Gießkanne und Samen je einmal pro Person, eigener Name und Geburtstag (`mp_lab_fact ari_name` je eigener Wert).
+  Tag 2 beginnt bei beiden, keine `failed`-Zeilen.
+
+### G1 Szene wartet auf die Partnerin
+- Schritte: Verbunden, a und b an verschiedenen Orten (`mp_lab_where`). Auf a: `mmapi.py a mp_lab_scene repair_the_bridge_pt_2`
+  (history false), dann `mmapi.py a mp_lab_trigger repair_the_bridge_pt_2`, 3 s warten, Bildschirmfoto a.
+- Erwartet: Keine Szene (`mp_lab_intro` a: `sc: ""`, `wait: "repair_the_bridge_pt_2"`), Hinweis „Waiting for <Name von b> to arrive...“,
+  `mp_lab_scene repair_the_bridge_pt_2` weiter `history: false` auf beiden. Log a: „scene repair_the_bridge_pt_2 waits for the partner“.
+
+### G2 Start auf beiden, wenn sie kommt
+- Schritte: Nach G1 b an denselben Ort wie a bringen (gleiches `loc` in `mp_lab_where`). `mmapi.py a mp_lab_trigger repair_the_bridge_pt_2`.
+  Dann fünfmal `lab.sh key b e` mit 2 s Abstand.
+- Erwartet: Beide in der Szene (`mp_lab_intro` `sc` gleich), Log a „starts on both“, Log b „started with the partner“. `n` folgt
+  in beide Richtungen. Nach der Szene `history: true` auf beiden, die Szene startet beim nächsten Betreten nicht noch einmal.
+
+### G3 Ohne Verbindung spielt die Szene allein
+- Schritte: Relay von b beenden (`kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`), 5 s warten, auf a `mp_lab_trigger` mit einer
+  noch nicht gesehenen Szene (z. B. `beach_secret`).
+- Erwartet: Die Szene läuft sofort auf a, kein Hinweis, `wait: ""`.
+
+### G4 Erste Stadtszene gemeinsam
+- Schritte: Frische Spiele nach L12, Tag 1. a geht allein in die Stadt (Trigger `adeline_quest_board`, town 54,97–206,244).
+  Danach wieder hinaus und mit b zusammen hinein.
+- Erwartet: Allein: Hinweis, keine Szene, `greet_the_townsfolk` nicht aktiv. Zusammen: Szene auf beiden, danach Quest
+  `greet_the_townsfolk` aktiv auf beiden, `board: false`.
+
+### H1 Geteilte Folgen einer gemeinsamen Szene nur einmal
+- Schritte: `museum_donation_wanted` auf beiden aktiv (T1). Beide gehen in den Museumseingang; die Szene startet per Quest-Bereich
+  auf beiden. Gold G vorher notieren (`mp_lab_where`). Während der Szene `mmapi.py b mp_lab_intro` → `hold: true`.
+- Erwartet: Nach der Szene Quest-Etappe auf a und b gleich (`mp_lab_story "" museum_donation_wanted "" ""`), genau eine Etappe weiter,
+  nicht zwei. Gold auf beiden spätestens 20 s nach der Szene gleich, keine doppelte Belohnung. Log b „scene hold released“.

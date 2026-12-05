@@ -517,6 +517,10 @@ function mp_apply_player_events(state) {
         global.mp_evseq_by_pid[$ pid] = ev.s;
 
         if ev.k == "astate" { mp_apply_animal_state(ev); continue; }
+        // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
+        if ev.k == "iadv"   { mp_intro_on_adv(ev); continue; }
+        if ev.k == "iskip"  { mp_intro_on_skip(ev); continue; }
+        if ev.k == "sgo"    { mp_intro_on_go(ev); continue; }
         if ev.k == "bell"   { mp_apply_bell(ev); continue; }
         if mp_partner_on_event(ev, pid) { continue; } // gifts and kisses, MpPartner.gml
         if mp_progress_apply_event(ev) { continue; } // MP_PROGRESS_HOOK
