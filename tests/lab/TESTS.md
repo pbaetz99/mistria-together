@@ -1,0 +1,242 @@
+# Labortests (Mehrspieler-Mod)
+
+Ausführen mit `tools/lab-up.sh` (beide Spiele, Rollen, Relays), Aufrufe über `tools/mmapi.py <a|b> <fn> [args]`
+und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin. Hilfsfunktionen: `mod/gml/MpLab.gml`.
+
+## Tagesende und Boden (05.12.2026)
+
+### Beide schlafen
+- Schritte: Host schläft zuerst (Bett, `e`, `e`). Auf seinem Tagesende-Bild steht „Waiting...“ und `e` tut nichts. Ihre Uhr läuft weiter (`clk` in ihrer out.json steigt, springt nicht auf 2:00). Dann sie: `lab.sh cmd b "clock jump 25 55"`, sie wird um 2:00 ohnmächtig.
+- Erwartet: Sein Knopf wird wieder „Next Day“. Beide `e`: beide gleicher `cal`, keine Laufzeitfehler, sie übernimmt seine Welt.
+
+### Versandkiste zahlt einmal
+- Schritte: beide auf der Farm, `mmapi.py b mp_lab_find_chest 40` (Versandkiste), `mp_lab_chest_set <cx> <cy> 0 basic_wood 5` auf b, auf a mit `mp_lab_chest_get` prüfen. Dann `lab.sh cmd a "clock jump 25 50"`, beide ohnmächtig, beide Next Day.
+- Erwartet: Gold bei beiden 50 + 10 (Holz 2 je Stück), nicht +20 und nicht +0.
+
+### Gegenstände über Nacht
+- Schritte: Host wirft im Haus einen Stapel (`g`, sofort weggehen), beide schlafen.
+- Erwartet: am Morgen `mp_lab_ground_all` bei beiden gleich (Stapel liegt bei beiden).
+
+## Story und Fortschritt: Quests, Anschlagbrett, Abgabekisten, Ansehen, T2R-Weltfakten, Briefe, Zwischensequenzen (Szenen-Historie)
+
+### T1 Quest-Brief doppelt gelesen (museum_donation_wanted)
+- Schritte: Voraussetzung: lab-up.sh ist gelaufen (a=Host, b=Joinerin, verbunden), der MMAPI-Agent ist auf beiden an, und beide haben die Quest weder aktiv noch erledigt.
+1. tools/lab.sh cmd a "send_letter museum_donation_wanted"
+2. tools/lab.sh cmd b "send_letter museum_donation_wanted"
+3. tools/mmapi.py a mp_lab_story "" museum_donation_wanted "" "" → Gold G notieren.
+4. tools/mmapi.py a mp_lab_read_letter museum_donation_wanted
+5. 3 s warten. tools/mmapi.py b mp_lab_story "" museum_donation_wanted "" ""
+6. tools/lab.sh cmd a "quest progress museum_donation_wanted". Danach tools/lab.sh key a e (schließt das Belohnungsfenster).
+7. 3 s warten. mp_lab_story auf a und b.
+8. tools/mmapi.py b mp_lab_read_letter museum_donation_wanted
+9. 3 s warten. mp_lab_story auf a und b.
+- Erwartet: Schritt 5, b: stage 0. Schritt 7, a und b: stage "none", done true, gold G+100 auf beiden. Schritt 8 nach dem Fix: "already read"; in Schritt 9 bleibt b bei stage "none", done true, gold G+100. Heute (Fehler): Schritt 8 meldet "read", und b hat stage 0 bei gleichzeitig done true. Ein weiteres `quest progress museum_donation_wanted` auf b brächte dann G+200 auf a.
+
+### T2 Szene der Joinerin schaltet beim Host frei (Samstagsmarkt)
+- Schritte: 1. tools/mmapi.py a mp_lab_story repair_the_bridge_pt_2 "" "" saturday_market_unlocked und dasselbe auf b. Beide müssen seen false haben.
+2. tools/lab.sh cmd b "fulfill_requirement saturday_market_unlocked"
+3. 5 s warten.
+4. tools/mmapi.py a mp_lab_story repair_the_bridge_pt_2 "" "" saturday_market_unlocked
+5. tools/mmapi.py b mp_lab_story repair_the_bridge_pt_2 "" "" saturday_market_unlocked
+- Erwartet: b: seen true, fact 1, req true. a nach dem Fix: seen true, fact 1, req true. Heute (Fehler) bei a: fact 1, aber seen false und req false. Der Host bekommt die Freischaltung nie.
+
+### T3 Zauber aus einer Host-Szene erreicht die Joinerin
+- Schritte: 1. tools/mmapi.py b mp_lab_story post_water_seal "" summon_rain "" → spell false, mana_max M notieren.
+2. tools/lab.sh cmd a "mist run post_water_seal"
+3. 8 s warten. tools/lab.sh key a Escape, 1 s warten, tools/lab.sh key a e (Szene überspringen, ja).
+4. 6 s warten. tools/mmapi.py a mp_lab_story post_water_seal "" summon_rain ""
+5. tools/mmapi.py b mp_lab_story post_water_seal "" summon_rain ""
+- Erwartet: a: seen true, spell true, mana_max ≥ 8. b nach dem Fix: seen true, spell true, mana_max ≥ max(M,8), ohne Tageswechsel. Heute (Fehler) bei b: seen false und spell false. Nach dem nächsten Tageswechsel wird seen true, spell bleibt aber für immer false.
+
+### T4 Zweiter Quest-Brief setzt die Etappe zurück (repair_the_mill)
+- Schritte: 1. tools/lab.sh cmd a "quest start repair_the_mill"
+2. 3 s warten. tools/mmapi.py b mp_lab_story "" repair_the_mill "" "" → stage 0.
+3. tools/lab.sh cmd a "quest progress repair_the_mill"
+4. 3 s warten. mp_lab_story auf a und b → beide stage 1.
+5. tools/lab.sh cmd b "send_letter repair_the_mill"
+6. 2 s warten. tools/mmapi.py b mp_lab_read_letter repair_the_mill
+7. 3 s warten. mp_lab_story auf a und b.
+- Erwartet: Nach dem Fix meldet Schritt 6 "already read", und in Schritt 7 stehen a und b auf stage 1. Heute (Fehler): "read", b auf stage 0, a auf stage 1. Der Rücksprung wird nicht gemeldet; die Etappe muss doppelt gemacht werden.
+
+### T5 Angenommener Auftrag verschwindet vom zweiten Anschlagbrett
+- Schritte: 1. tools/mmapi.py b global.__request_board.to_array → ersten Eintrag als Q notieren. Ist die Liste leer, den Test auf einen anderen Tag verschieben (ab Tag 2 gibt es Zufallsaufträge).
+2. tools/mmapi.py b mp_lab_story "" Q "" "" → board true, stage "none".
+3. tools/lab.sh cmd a "quest start Q"
+4. 3 s warten. tools/mmapi.py b mp_lab_story "" Q "" ""
+- Erwartet: Nach dem Fix: b stage 0, board false. Heute (Fehler): b stage 0 und board true. Ein Annehmen am Brett würde die Quest neu starten.
+
+### T6 Abgabekiste beidseitig und Abschluss nur einmal (repair_the_bridge)
+- Schritte: 1. tools/lab.sh cmd a "quest start repair_the_bridge"; tools/lab.sh cmd a "quest progress repair_the_bridge"
+2. 3 s warten. tools/mmapi.py b mp_lab_box repair_the_bridge ore_stone 60
+3. 3 s warten. tools/mmapi.py a mp_lab_box repair_the_bridge "" 0
+4. tools/mmapi.py a mp_lab_box repair_the_bridge basic_wood 60
+5. 3 s warten. tools/mmapi.py b mp_lab_box repair_the_bridge "" 0
+6. tools/mmapi.py a mp_lab_story "" repair_the_bridge "" "" → renown R notieren.
+7. tools/lab.sh cmd a "quest progress repair_the_bridge", danach tools/lab.sh key a e.
+8. 3 s warten. tools/mmapi.py b mp_lab_story "" repair_the_bridge "" "" und tools/mmapi.py b mp_lab_box repair_the_bridge "" 0
+9. Optional: den Tag beenden wie im Labortest zum Tageswechsel, dann mp_lab_story auf a und b.
+- Erwartet: Schritt 3 auf a: ["ore_stonex60"]. Schritt 5 auf b: ore_stonex60 und basic_woodx60. Schritt 8 auf b: stage "none", done true, die Kiste meldet "quest not active". Schritt 9: renown auf a und b genau R+30, nicht R+60. Dieser Test sollte schon heute bestehen; er sichert den bestehenden Code ab.
+
+## Museum and seals (donations, set rewards, seal offerings, seal completion, essence/altar)
+
+### T1 Museum: joiner donation reaches host, set reward paid once
+- Schritte: Before you start: add the helpers below to mod/gml/MpLab.gml, run tools/deploy.sh, start the lab with tools/lab-up.sh, then run tools/lab.sh cmd a "mmapi agent on" and tools/lab.sh cmd b "mmapi agent on".
+1) tools/lab.sh cmd a "add_set_items insect spring" ; tools/lab.sh cmd b "add_set_items insect spring"
+2) tools/mmapi.py b mp_lab_museum_basket luna_moth ; repeat for butterfly, ladybug, caterpillar, roly_poly
+3) tools/mmapi.py b mp_lab_museum_donate
+4) Three times: tools/lab.sh key b e, then wait 1 s (closes the donation and reward popups; check with tools/lab.sh shot b)
+5) Wait 3 s. Run tools/mmapi.py a mp_lab_museum roly_poly ; tools/mmapi.py b mp_lab_count treasure_box_wood ; tools/mmapi.py a mp_lab_count treasure_box_wood
+6) tools/mmapi.py a mp_lab_museum_basket roly_poly , then tools/lab.sh key a Escape
+- Erwartet: Step 3 on b returns types [1,1,1,1,2] (4x ProgressMade, then CompletedSet). On a: roly_poly donated=true and a still carries its own 5 spring insects (carried=1). On b: treasure_box_wood = 1 (reward 1 of the insect wing). On a: treasure_box_wood = 0, because only the donor gets the reward. Step 6 on a returns "basket refuses" (a menu opened after the sync blocks the donated item).
+
+### T2 Museum: stale donation menu pays the set reward twice (fails today)
+- Schritte: Do T1 first (spring set complete on both).
+1) tools/lab.sh cmd a "add_set_items insect summer" ; tools/lab.sh cmd b "add_set_items insect summer"
+2) On b: tools/mmapi.py b mp_lab_museum_basket for cicada, cricket, dragonfly and firefly, then tools/mmapi.py b mp_lab_museum_donate. Close the popups with tools/lab.sh key b e (3x, 1 s apart). Wait 3 s.
+3) tools/mmapi.py b mp_lab_museum_basket sand_bug  (b's menu is now open with sand_bug in the basket)
+4) tools/mmapi.py a mp_lab_museum_basket sand_bug ; tools/mmapi.py a mp_lab_museum_donate ; tools/lab.sh key a e (3x, 1 s apart)
+5) Wait 3 s. tools/mmapi.py a mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
+6) tools/mmapi.py b mp_lab_museum_donate ; tools/lab.sh key b e (3x) ; tools/mmapi.py b mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
+- Erwartet: Step 4 on a returns [2]. On a: treasure_box_copper = 1 (insect reward 2). Step 5 on b: sand_bug donated=true. Today (bug), step 6 on b returns [2]: b also gets treasure_box_copper = 1, carried sand_bug = 0, and pending renown goes up by one more. With the stale-basket fix, step 6 returns [] because the basket was emptied, b carries sand_bug = 1 again and b's treasure_box_copper stays 0.
+
+### T3 Seals: sequential and concurrent offerings
+- Schritte: 1) tools/mmapi.py a mp_lab_seal water lantern_moth 0 ; tools/mmapi.py b mp_lab_seal water lantern_moth 0  (baseline, normally [])
+2) Sequential: tools/mmapi.py a mp_lab_seal water lantern_moth 1 ; wait 3 s ; tools/mmapi.py b mp_lab_seal water stone_loach 1 ; wait 3 s ; read both with ... mp_lab_seal water lantern_moth 0
+3) Concurrent: tools/mmapi.py a mp_lab_seal water lantern_moth 1 & tools/mmapi.py b mp_lab_seal water stone_loach 1 & wait ; wait 5 s ; read both again. If both come out equal, repeat step 3 up to 3 times.
+- Erwartet: Step 2: both show lantern_mothx1 and stone_loachx1. Step 3, correct result: both show lantern_mothx2 and stone_loachx2 (any slot order) and stay equal. Today (bug): at least one run leaves a and b different. Each misses the other's latest offering (for example a has stone_loachx2 and lantern_mothx1), and it stays that way.
+
+### T4 Seals: joiner breaks a seal, host world must know
+- Schritte: 1) tools/lab.sh cmd b "fulfill_requirement broke_water_seal"  (the game's own path: marks break_water_seal as seen and removes water_seal_door)
+2) Wait 5 s. tools/mmapi.py b mp_lab_scene break_water_seal ; tools/mmapi.py a mp_lab_scene break_water_seal
+3) Control, host to joiner: tools/lab.sh cmd a "fulfill_requirement broke_earth_seal" ; wait 5 s ; tools/mmapi.py b mp_lab_scene break_earth_seal
+- Erwartet: b: history=true, fact=1. Today on a (bug): history=false but fact=1. The fact arrives over p_fc, but broke_water_seal reads only the history, so the host's world stays 'seal intact'. With the p_sh fix, a: history=true. Step 3 today: b history=false until the next day's snapshot; with the fix, true within about 2 s.
+
+### T5 Day change: museum and seals equal, post-seal spell for both
+- Schritte: Do T1 to T4 first.
+1) a on the farm: tools/lab.sh cmd a "mist run post_water_seal" ; tools/lab.sh key a Escape ; tools/lab.sh key a e  (skip the cutscene)
+2) Wait 3 s. tools/mmapi.py a mp_lab_scene post_water_seal
+3) tools/lab.sh cmd a "clock jump 25 58" ; wait about 40 s until both pass out ; press tools/lab.sh key a e until the end-of-day screens are gone ; wait for '[MOMI-MP] adopted host world facts' in tools/lab.sh log b 50
+4) tools/mmapi.py b mp_lab_scene post_water_seal ; on both: mp_lab_seal water lantern_moth 0, mp_lab_museum roly_poly, mp_lab_museum sand_bug
+- Erwartet: Step 2 on a: history=true, rain=true, mana_max >= 8. Step 4: seals equal on a and b (the joiner took the host's version). roly_poly and sand_bug donated=true on both, and the renown value is the same on both. Today (bug), on b: post_water_seal history=true but rain=false and mana_max unchanged, so the joiner can never learn summon_rain. With the mp_adopt_scene fix: rain=true, mana_max >= 8.
+
+## Animals and pets (purchase, barns/coops, feeding, petting, hearts, products, breeding, daycare, renaming, outside/bell, pet, joiner day roll, snapshot apply)
+
+### T1 Buy once, shared purse
+- Schritte: Precondition: lab up, both on the farm, agent on (lab.sh cmd a "mmapi agent on", same for b), mod with the new mp_lab helpers deployed, host not standing near cell 100,52.
+1) lab.sh cmd a "player set_gold 5000"; wait 3 s; tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_where (both gold 5000).
+2) tools/mmapi.py a mp_lab_stable_build small_coop 100 52 -> note BK (e.g. 100:52:NN). If it says "failed", use other cells such as 80 52.
+3) wait 3 s; tools/mmapi.py b mp_lab_animals -> a stable with bk BK and animals [].
+4) tools/mmapi.py b mp_lab_animal_buy BK chicken female 500 -> note IDX_F.
+5) wait 3 s; tools/mmapi.py a mp_lab_animals; tools/mmapi.py b mp_lab_animals; tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_where.
+- Erwartet: a and b: stable BK has exactly one animal with idx IDX_F (chicken, female). Gold is 4500 on both. Run step 5 a second time: still one animal on both.
+
+### T2 Pet and feed at the same moment
+- Schritte: After T1. 1) tools/mmapi.py a mp_lab_animal_do IDX_F pet & tools/mmapi.py b mp_lab_animal_do IDX_F feed; wait
+2) wait 3 s; tools/mmapi.py a mp_lab_animals; tools/mmapi.py b mp_lab_animals. Repeat on a fresh day (lab.sh cmd a "new_day", wait 30 s) 2-3 times.
+- Erwartet: With the merge fix, a and b both show pat=true, eat=true and the same hp for IDX_F. Today it often fails: one side shows pat=false or eat=false, or a lower hp (finding MpMutations.gml:359).
+
+### T3 Both feed in the same coop
+- Schritte: After T1. 1) tools/mmapi.py a mp_lab_enter BK; tools/mmapi.py b mp_lab_enter BK; wait 5 s.
+2) tools/mmapi.py b mp_lab_manger_put; wait 3 s; tools/mmapi.py a mp_lab_animals (look at stable BK: manger, room_manger).
+3) tools/mmapi.py a mp_lab_manger_put; wait 3 s; tools/mmapi.py a mp_lab_animals; tools/mmapi.py b mp_lab_animals.
+- Erwartet: After step 2 on a: manger 1 and room_manger 1. After step 3 on a and b: manger 2 and room_manger 2. Today on a: after step 2 room_manger is 0 while manger is 1, and after step 3 the host's item is only in room_manger (manger stays 1), so it is lost (finding MpProgress.gml:633).
+
+### T4 Birth gives exactly one baby
+- Schritte: After T1. 1) tools/mmapi.py b mp_lab_animal_buy BK chicken male 0 -> IDX_M; tools/mmapi.py a mp_lab_farm; tools/mmapi.py b mp_lab_farm; wait 5 s.
+2) tools/mmapi.py a mp_lab_fetus BK -> 1.
+3) tools/mmapi.py b mp_lab_resync; wait 15 s; tools/mmapi.py b mp_lab_animals -> stable BK fetuses 1.
+4) lab.sh cmd a "new_day"; wait 30 s (the joiner rolls her day and takes the host world).
+5) tools/mmapi.py a mp_lab_animals; tools/mmapi.py b mp_lab_animals; wait 30 s; repeat both.
+- Erwartet: a and b: stable BK has 3 animals with the same idx set (IDX_F, IDX_M, one baby=true) and fetuses 0, also on the repeat. Today the host shows 4 animals (a second baby whose idx the joiner had before her snapshot) (finding MpProgress.gml:778).
+
+### T5 Joiner collects an egg, no duplicate
+- Schritte: After T1 (IDX_F adult female). 1) Both on the farm (mp_lab_farm on a and b). tools/mmapi.py a mp_lab_animal_do IDX_F pet; tools/mmapi.py a mp_lab_animal_do IDX_F feed.
+2) lab.sh cmd a "new_day"; wait 30 s; tools/mmapi.py a mp_lab_animals -> BK lost >= 1.
+3) Host stays on the farm. tools/mmapi.py b mp_lab_enter BK; wait 5 s; tools/mmapi.py b mp_lab_items.
+4) tools/mmapi.py b mp_lab_count egg; tools/mmapi.py b mp_lab_take_item; wait 3 s; tools/mmapi.py b mp_lab_count egg.
+5) tools/mmapi.py a mp_lab_enter BK; wait 5 s; tools/mmapi.py a mp_lab_items.
+- Erwartet: Step 3 on b: at least one egg entry. Step 4: b's egg count goes up by the item's count. Step 5 on a: no egg left (no duplicate). Today step 3 on b returns [] (finding MpMutations.gml:410).
+
+### T6 Daycare and sale with a breeding treat
+- Schritte: After T4 (BK holds IDX_F, IDX_M, baby). Both on the farm. 1) tools/mmapi.py b mp_lab_animal_do IDX_F treat; wait 3 s; tools/mmapi.py a mp_lab_animals -> IDX_F ab=true; note lost for BK on a and b.
+2) tools/mmapi.py b mp_lab_animal_do IDX_F daycare; wait 3 s; tools/mmapi.py a mp_lab_animals; tools/mmapi.py b mp_lab_animals.
+3) tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_animal_do IDX_M sell; wait 3 s; tools/mmapi.py a mp_lab_animals; tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_where.
+- Erwartet: Step 2: IDX_F is in daycare and no longer in BK on both. lost for BK rises by 1 on b only. Today it also rises by 1 on a (duplicate treat, finding MpProgress.gml:608). Step 3: IDX_M is gone on both, and gold rises by the same amount on both and is equal.
+
+## Villagers, romance, festivals (hearts, daily talk/gift, birthdays, dating, proposal, wedding, spouse, children, NPC schedules, festivals)
+
+### T1 shared gift limit and hearts
+- Schritte: Both instances in game and connected (tools/lab-up.sh). lab.sh cmd a "mmapi agent on"; lab.sh cmd b "mmapi agent on". tools/mmapi.py a mp_lab_npc adeline and tools/mmapi.py b mp_lab_npc adeline (note hp). tools/mmapi.py b mp_lab_gift adeline coffee. Wait 3 s. tools/mmapi.py a mp_lab_npc adeline. tools/mmapi.py a mp_lab_gift adeline coffee.
+- Erwartet: Before the gift: same hp on a and b, gift:true on both. b's gift returns a higher hp (coffee is a loved gift). After 3 s, a shows the same hp and gift:false. a's own gift attempt returns "no gift today".
+
+### T2 daily talk hearts once for both
+- Schritte: tools/mmapi.py a mp_lab_npc ryis (note hp, spoken). tools/mmapi.py a mp_lab_talk ryis. Wait 3 s. tools/mmapi.py b mp_lab_npc ryis. tools/mmapi.py b mp_lab_talk ryis. tools/mmapi.py a mp_lab_npc ryis.
+- Erwartet: If a starts with talk:true, the talk adds 7 hp (misc.toml daily_hearts_for_speaking) and spoken becomes 1. b then shows the same hp, spoken:1, talk:false. b's own talk returns the unchanged hp. a ends with the same values as b.
+
+### T3 stale NPC record across the day change (finding 2)
+- Schritte: tools/mmapi.py b mp_lab_gift adeline coffee; wait 3 s. lab.sh cmd b "dungeon enter" (keeps b on the old day); wait 5 s. lab.sh cmd a "new_day"; wait 5 s. tools/mmapi.py a mp_lab_npc adeline and tools/mmapi.py b mp_lab_npc adeline (compare cal). tools/mmapi.py b mp_lab_gift adeline coffee; wait 3 s. tools/mmapi.py a mp_lab_gift adeline coffee. Then bring b out of the mine the way the earlier mine test did.
+- Erwartet: Today (bug): b still shows the old cal but gift:true, so the second gift on the old day is accepted, and a's new-day gift then returns "no gift today". After the fix: b's second gift returns "no gift today" and a's gift is accepted (returns hp).
+
+### T4 joiner proposal never leads to a wedding (finding 1)
+- Schritte: lab.sh cmd b "t2 write ryis_status dating"; wait 4 s. tools/mmapi.py b mp_lab_propose ryis. lab.sh key b Escape (closes the wedding calendar). Wait 4 s. tools/mmapi.py a mp_lab_npc ryis; tools/mmapi.py b mp_lab_npc ryis.
+- Erwartet: Both show status "fiance" and fiance:25 (Ryis). Today (bug): b has a wedding number, a has wedding:null, so the wedding never plays and the ring check (fiance must be undefined) stays closed for both. After the fix: a also shows a wedding date, 5-14 days after the current cal.
+
+### T5 day-ending scene on the joiner (finding 4, Shooting Star class)
+- Schritte: tools/mmapi.py a mp_lab_npc adeline and tools/mmapi.py b mp_lab_npc adeline (note cal). lab.sh cmd b "mist run sleep" (sleep scene, ends_day = true like the summit scenes). Wait until b's end-of-day menu has passed (lab.sh shot b). Compare cal on a and b again. lab.sh cmd a "new_day"; wait 20 s. Compare cal again. lab.sh log b 40.
+- Erwartet: After the scene, b's cal is one day ahead of a's and b's clock runs on its own; a is unchanged. After a's new_day the cal values match again, b does not roll a second day, and the log has no "[MOMI-MP] local new_day failed". No crash on either instance.
+
+### T6 host marriage, child facts after the joiner's day roll (finding 3)
+- Schritte: lab.sh cmd a "npc set_spouse adeline" (advances the day); wait 20 s. lab.sh cmd a "player give_child ellie"; lab.sh key a e (confirms the name); wait 5 s. tools/mmapi.py a mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_npc adeline. Then three times: lab.sh cmd a "new_day"; wait 20 s; tools/mmapi.py a mp_lab_fact child_0_status.
+- Erwartet: After the marriage, b shows status "spouse" and spouse:0, and child_0_status is the same non-null stage on a and b. After each new_day, a must still show the stage. Today (bug, timing race): at least one round shows null on a, because b's own report_children_facts reached the host before the snapshot.
+
+## Farm and economy: shipping bin and purse, shops, blueprints and buildings, farm expansion, house upgrades and decor, chests, factories and sprinklers, trees, rocks, forageables, debris, weather
+
+### T1 stale chest registry after world re-sync
+- Schritte: Prerequisite for all tests: tools/lab-up.sh (a=host, b=joiner, connected), new mp_lab_* helpers deployed. 1) lab.sh cmd a "goto farm"; lab.sh cmd b "goto farm". 2) lab.sh cmd a "grid write basic_wood_chest_light south". 3) mmapi.py a mp_lab_find_chest 1 -> {cx,cy}. 4) mmapi.py a mp_lab_chest_set <cx> <cy> 0 basic_wood 10; wait 3 s; mmapi.py b mp_lab_chest_get <cx> <cy>. 5) mmapi.py b mp_lab_storage basic_wood -> note nodes=N, qty=Q. 6) mmapi.py b mp_lab_resync; wait until lab.sh log b 80 shows '[MOMI-MP] world applied'. 7) mmapi.py b mp_lab_storage basic_wood.
+- Erwartet: a: chest shows 0:basic_woodx10 throughout. b, step 4: ["0:basic_woodx10"]. b, step 7 today (bug): nodes > N and qty >= Q+10, because the old chest copies are still registered. b, step 7 after the fix: nodes == N and qty == Q.
+
+### T2 removed chest drops its contents only once
+- Schritte: Both on the farm, chest from T1 still holding 10 basic_wood (step 4 of T1 again if needed). 1) mmapi.py a mp_lab_ground basic_wood -> A0; mmapi.py b mp_lab_ground basic_wood -> B0. 2) mmapi.py a mp_lab_erase <cx> <cy> -> true. 3) Wait 5 s. 4) mmapi.py a mp_lab_ground basic_wood; mmapi.py b mp_lab_ground basic_wood.
+- Erwartet: Today (bug): a = A0+20 and b = B0+20 (b re-drops the 10 and announces them back). After the fix: a = A0+10, b = B0+10.
+
+### T3 shipping bin is sold once at 2:00
+- Schritte: 1) Both on the farm (the host must be on the farm so the bin edit is sent). 2) mmapi.py a mp_lab_bin basic_wood 10 -> note value V and gold G. 3) Wait 3 s; mmapi.py b mp_lab_bin "" 0 -> items >= 10 (her copy). 4) lab.sh cmd a "clock jump 25 55". 5) Wait ~15 s until both faint (lab.sh shot a / lab.sh shot b show the end-of-day screen). 6) Press lab.sh key a e and lab.sh key b e repeatedly until both are in the next morning. 7) Wait 10 s; mmapi.py a mp_lab_bin "" 0; mmapi.py b mp_lab_bin "" 0.
+- Erwartet: After the fix: gold on a and b = G+V, and the bins are empty. Today (bug): gold = G+2V on both, because b's own end-of-day sale arrives at the host as a purse delta.
+
+### T4 joiner blueprint has its turn-in box on the host
+- Schritte: 1) Both on the farm near open ground. 2) mmapi.py b mp_lab_blueprint 30 -> {loc,cx,cy,box_cx,box_cy}. 3) Wait 3 s. 4) mmapi.py a mp_lab_info <loc> <box_cx> <box_cy>; mmapi.py b mp_lab_info <loc> <box_cx> <box_cy>. 5) Only after the fix: mmapi.py b mp_lab_chest_set <box_cx> <box_cy> 0 ore_stone 5; wait 3 s; mmapi.py a mp_lab_chest_get <box_cx> <box_cy>. Do NOT open the crafting table on a before the fix: it crashes.
+- Erwartet: b: object "turn_in_box". Today (bug): a: object "none". After the fix: a: "turn_in_box", and step 5 shows ["0:ore_stonex5"] on a.
+
+### T5 farm expansion by the joiner survives the next adoption
+- Schritte: 1) mmapi.py a mp_lab_flags; mmapi.py b mp_lab_flags (both farm_expanded must be false, otherwise skip). 2) lab.sh cmd b "farm expand". 3) Wait 3 s; mmapi.py a mp_lab_flags. 4) mmapi.py b mp_lab_resync; wait for '[MOMI-MP] world applied' in lab.sh log b 80. 5) mmapi.py b mp_lab_flags.
+- Erwartet: Today (bug): a farm_expanded false at step 3; b false again at step 5 (purchase lost). After the fix: a true within seconds, and b stays true.
+
+### T6 essence placed by the joiner reaches the host
+- Schritte: 1) Both on the farm. 2) lab.sh cmd b "grid write water_sprite_statue_v1 south". 3) mmapi.py b mp_lab_where -> tx,ty. 4) Wait 3 s; mmapi.py a mp_lab_essence <tx> <ty> -1 (statue present, es 0). 5) mmapi.py b mp_lab_essence <tx> <ty> 3. 6) Wait 3 s; mmapi.py a mp_lab_essence <tx> <ty> -1.
+- Erwartet: b: es 3. Today (bug): a still es 0 at step 6. After the fix: a es 3.
+
+## Session robustness (save/load cycles, join timing, reconnect, title/role flow, version mismatch, snapshot size)
+
+### T1 Stale storage nodes after world apply
+- Schritte: Both in-world and connected (tools/lab-up.sh). 1) tools/mmapi.py b mp_lab_session and note storage_nodes and factories (N1). 2) tools/mmapi.py b mp_lab_resync; sleep 10; tools/mmapi.py b mp_lab_session (N2). 3) sleep 6 (relay 5 s gate); tools/mmapi.py b mp_lab_resync; sleep 10; tools/mmapi.py b mp_lab_session (N3). 4) tools/mmapi.py a mp_lab_session as a reference.
+- Erwartet: Host a: storage_nodes stays constant. Joiner b, current code: N2-N1 == N3-N2 > 0 (grows by the host world's chest and bin count on every apply, which confirms the HIGH finding). After the fix: N1 == N2 == N3, equal to a's storage_nodes, give or take turn-in boxes.
+
+### T2 Host change during a deferred apply
+- Schritte: Both on the farm (tools/mmapi.py a mp_lab_where and b mp_lab_where show the same loc), a next to a chest. 1) tools/mmapi.py a mp_lab_find_chest 20 -> cx cy. 2) tools/lab.sh key b Escape (journal open, b busy). 3) tools/mmapi.py b mp_lab_resync; sleep 10; tools/mmapi.py b mp_lab_session should show apply_pending true and busy true. 4) tools/mmapi.py a mp_lab_chest_set <cx> <cy> 4 turnip 5; sleep 3. 5) tools/lab.sh key b Escape (journal closed); sleep 4. 6) tools/mmapi.py a mp_lab_chest_get <cx> <cy> and tools/mmapi.py b mp_lab_chest_get <cx> <cy>.
+- Erwartet: a shows 4:turnipx5. b, current code: slot 4 missing (the event went into the old world, the snapshot wiped it, so the HIGH finding is confirmed). After the ev_seq fix: b also shows 4:turnipx5 exactly once.
+
+### T3 Title and reload keeps the role and moves the shared purse
+- Schritte: Connected. 1) tools/lab.sh cmd a "player set_gold 7777"; sleep 20; tools/mmapi.py b mp_lab_where should show gold 7777. 2) tools/mmapi.py b mp_lab_to_title; sleep 8; tools/lab.sh continue b; sleep 20. 3) tools/mmapi.py b mp_lab_session (role, gold). 4) sleep 20; tools/mmapi.py a mp_lab_where (gold).
+- Erwartet: Current code: b role is still 'join', and a's gold changes away from 7777 to about b's saved gold (b's reloaded gold sent as a delta, so the HIGH finding is confirmed). After the fix: b role 'off' after the title, a gold stays 7777, and b keeps her saved gold until she joins again.
+
+### T4 Joiner day lost when the host quits after waking
+- Schritte: Connected, both in-world and idle. 1) tools/mmapi.py b mp_lab_session and note cal (C0). 2) tools/mmapi.py b mp_lab_resync; sleep 1.5; tools/lab.sh cmd a "new_day" (the relay's 5 s gate now drops b's day-roll resync); sleep 2; tools/lab.sh stop a. 3) sleep 3; tools/mmapi.py b mp_lab_session. 4) tools/lab.sh stop b; tools/lab.sh start b; sleep 20; tools/lab.sh key b e; sleep 4; tools/lab.sh continue b; sleep 15; tools/mmapi.py b mp_lab_session.
+- Erwartet: Step 3: b cal == C0 + one day, save_pending true, apply_pending false (cal must rise by exactly one day; a second jump would also reveal the backward-calendar issue). Step 4, current code: cal == C0 (her rolled day was never saved, so the HIGH finding is confirmed). After the autosave-at-roll fix: cal == C0 + one day.
+
+### T5 Relay drop and reconnect (no loss, no duplicates, evsess kept)
+- Schritte: Connected on the farm next to the chest from T2. 1) tools/mmapi.py a mp_lab_session and tools/mmapi.py b mp_lab_session (note evsess and hwm). 2) kill "$(cat ~/.cache/mistria-lab/b/relay.pid)" (the only step outside lab.sh: lab.sh stop would also end the game); sleep 3. 3) tools/mmapi.py a mp_lab_chest_set <cx> <cy> 6 turnip 3; tools/mmapi.py b mp_lab_chest_set <cx> <cy> 7 turnip 4. 4) sleep 3; tools/lab.sh relay b join; sleep 20 (the host keeps the old peer until the timeout, so expect one 'session is full' line in relay.out). 5) tools/mmapi.py a mp_lab_chest_get <cx> <cy>; tools/mmapi.py b mp_lab_chest_get <cx> <cy>; tools/mmapi.py a mp_lab_session; tools/mmapi.py b mp_lab_session. Repeat 3 times with fresh slots.
+- Erwartet: Both show 6:turnipx3 and 7:turnipx4 exactly once. evsess on both is unchanged from step 1, and a.hwm for b's pid is >= its old value. If b lacks slot 7 while a has it, the reconnect race (MEDIUM) is confirmed. Record evq and evq_bytes from both sessions for the bandwidth finding.
+
+### T6 Double gold when both pass out at 2:00
+- Schritte: Connected on the farm. 1) tools/mmapi.py a mp_lab_bin_add turnip 10 (returns bins and gold G; 10 x 40 = 400 bin value); sleep 3; tools/mmapi.py b mp_lab_where should show gold G. 2) tools/lab.sh cmd a "clock jump 1 55" (b follows the host clock). 3) sleep 15; both pass out. Step both end-of-day screens with tools/lab.sh key a e and tools/lab.sh key b e until both are back in-world (tools/lab.sh shot a and shot b), as in the 2:00 test of 05.12. 4) sleep 30 (snapshot plus the host's 15 s balance broadcast); tools/mmapi.py a mp_lab_where; tools/mmapi.py b mp_lab_where.
+- Erwartet: Correct result: both gold == G + 400. Current code: G + 800 or more on both (the joiner's own bin sale sent as a delta; any extra beyond 800 comes from stale bins, see T1), which confirms the HIGH finding. After the fix: G + 400 on both.
