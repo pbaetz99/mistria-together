@@ -4,7 +4,7 @@ global.mp_host_clk       = undefined;
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
-#macro MP_RESYNC_RETRY_TICKS 400
+#macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
     return deulo_mp_role() == "join" && deulo_mp_sync_world_enabled();
@@ -65,8 +65,8 @@ function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
 
     if global.mp_resync_wait > 0 {
-        global.mp_resync_wait--;
-        if global.mp_resync_wait == 0 {
+        global.mp_resync_wait -= deulo_mp_sync_interval();
+        if global.mp_resync_wait <= 0 {
             mp_request_world_resync();
             global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
         }
@@ -83,6 +83,8 @@ function mp_joiner_day_tick() {
         try {
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
+            festival_end_day();            // EndDay.gml:8, completes her festival quest
+            SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
             new_day();
         } catch (_e) {
             show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));

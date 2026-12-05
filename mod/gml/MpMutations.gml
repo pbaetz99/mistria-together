@@ -598,14 +598,15 @@ function mp_apply_event(grid, ev, is_current) {
             var llst = grid.lost_items;
             for (var li = 0; li < llst.count(); li++) {
                 var le = llst.get(li);
-                if floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
+                if le[$ "mp_gid"] == ev.g { return false; }
+                if le[$ "mp_gid"] == undefined && floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
             }
             var abs_list = List();
             for (var ai = 0; ai < array_length(ev.its); ai++) {
                 abs_list.push(deserialize_live_item(ev.its[ai]));
             }
             if abs_list.count() == 0 { return false; }
-            llst.push({ x: ev.x, y: ev.y, items: abs_list });
+            llst.push({ x: ev.x, y: ev.y, items: abs_list, mp_gid: ev.g });
             return false;
         }
         var to_find = ev.g;

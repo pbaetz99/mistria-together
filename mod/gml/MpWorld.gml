@@ -417,6 +417,11 @@ function mp_client_reset_watered() {
             global.mp_grid_prev    = _post.nodes;
             global.mp_terr_prev_gk = _post.gk;
             global.mp_terr_prev_w  = _post.w;
+            // new_day() changed crops/animals/stables locally; re-baseline so no stale absolute events go out
+            mp_node_state_baseline_from(_post.nodes);
+            global.mp_animal_prev = {};
+            global.mp_bldg_out    = {};
+            global.mp_ev_queue    = [];
         }
     } catch (_e) { show_debug_message("[MOMI-MP] reset watered retile failed: " + string(_e)); }
 }
