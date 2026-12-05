@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Call a function in a running lab game through the MMAPI debug agent (mod_data/mmapi/control.json).
-Usage: mmapi.py <inst a|b> <fn> [args...]   e.g. mmapi.py b mp_lab_use 2 0 1
+Usage: mmapi.py <inst a|b> <fn|path> [args...]   e.g. mmapi.py b mp_lab_use 2 0 1
+       mmapi.py a global.__ari.modify_gold 100
 Numbers are passed as numbers. Prints the agent's last_call record. The agent must be on
 (lab.sh cmd <inst> "mmapi agent on")."""
 import json, os, sys, time
@@ -28,7 +29,9 @@ def main():
     if os.path.exists(ctl):
         rev = json.load(open(ctl)).get("rev", 0) + 1
     tmp = ctl + ".tmp"
-    json.dump({"rev": rev, "emit": True, "commands": [{"op": "call", "fn": fn, "args": args}]}, open(tmp, "w"))
+    cmd = {"op": "call", "path": fn} if "." in fn else {"op": "call", "fn": fn}  # path: global.__ari.modify_gold
+    cmd["args"] = args
+    json.dump({"rev": rev, "emit": True, "commands": [cmd]}, open(tmp, "w"))
     os.replace(tmp, ctl)
     for _ in range(60):  # up to 6 s
         time.sleep(0.1)

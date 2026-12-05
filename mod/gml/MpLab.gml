@@ -51,6 +51,45 @@ function mp_lab_find_hoe(_r) {
     return "none";
 }
 
+// Nearest object with an inventory (chest) within _r cells, as its cell.
+function mp_lab_find_chest(_r) {
+    var _cx = floor(obj_ari.x / 8), _cy = floor(obj_ari.y / 8);
+    for (var _dy = -_r; _dy <= _r; _dy++) {
+        for (var _dx = -_r; _dx <= _r; _dx++) {
+            var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
+            if _ni == undefined { continue; }
+            var _n = GRID.node_parent[_ni];
+            if _n != undefined && _n[$ "inventory"] != undefined { return { cx: _cx + _dx, cy: _cy + _dy }; }
+        }
+    }
+    return "none";
+}
+
+// Put _count of item _name into chest slot _slot ("" empties it), as a player moving items would.
+function mp_lab_chest_set(_cx, _cy, _slot, _name, _count) {
+    var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    var _sl = _n.inventory.slot(_slot);
+    if _sl.count > 0 { _sl.remove(_sl.count); }
+    if _name != "" { _sl.add(string_to_item_id(_name), _count); }
+    return mp_lab_chest_get(_cx, _cy);
+}
+
+function mp_lab_chest_get(_cx, _cy) {
+    var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    var _out = [];
+    for (var _i = 0; _i < _n.inventory.size(); _i++) {
+        var _sl = _n.inventory.slot(_i);
+        if _sl.item != undefined { array_push(_out, string(_i) + ":" + item_id_to_string(_sl.item.item_id) + "x" + string(_sl.count)); }
+    }
+    return _out;
+}
+
+// Add heart points to NPC _i (0 just reads them).
+function mp_lab_hearts(_i, _add) {
+    if _add > 0 { NPCS[_i].add_heart_points(_add); }
+    return NPCS[_i].heart_points;
+}
+
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -63,6 +102,10 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
         mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });
         mmapi_debug_register_fn("mp_lab_find_hoe", mp_lab_find_hoe, { description: "nearest tillable tile offset" });
+        mmapi_debug_register_fn("mp_lab_find_chest", mp_lab_find_chest, { description: "nearest chest cell" });
+        mmapi_debug_register_fn("mp_lab_chest_set", mp_lab_chest_set, { description: "set a chest slot" });
+        mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
+        mmapi_debug_register_fn("mp_lab_hearts", mp_lab_hearts, { description: "add/read NPC heart points" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
