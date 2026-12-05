@@ -280,6 +280,17 @@ function mp_forget_old_nodes(_old) {
     FACTORIES.retain(_keep, _old);
 }
 
+// Sync baselines belong to the grid they were taken on; the world copy swaps it (apply and again on arrival).
+function mp_world_reset_baselines() {
+    global.mp_grid_loc    = -1;
+    global.mp_ev_queue    = [];
+    global.mp_items_prev  = undefined;
+    global.mp_recv_pickup = {};
+    global.mp_picked_up   = {};
+    global.mp_animal_prev = {};
+    global.mp_bldg_out    = {};
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
@@ -402,6 +413,9 @@ function mp_world_apply(snapshot) {
         }
     }
 
+    // Until the taxi below re-enters the room, objects keep stepping on the grid they stand on: the fresh one has no
+    // node renderers (obj_ari.gml:417/601, par_NPC.gml:1626 would read undefined). Game.gml:679-687 sets GRID itself.
+    var _old_grid = GRID;
     GRID = GRIDS[CURRENT_LOCATION_ID];
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
@@ -415,13 +429,7 @@ function mp_world_apply(snapshot) {
         GRID.lost_items = _here;
     }
 
-    global.mp_grid_loc    = -1;
-    global.mp_ev_queue    = [];
-    global.mp_items_prev  = undefined;
-    global.mp_recv_pickup = {};
-    global.mp_picked_up   = {};
-    global.mp_animal_prev = {};
-    global.mp_bldg_out    = {};
+    mp_world_reset_baselines();
     // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
     var _hp = snapshot[$ "host_pid"];
     if _hp != undefined && snapshot[$ "ev_seq"] != undefined
@@ -463,10 +471,12 @@ function mp_world_apply(snapshot) {
                       : "FAILED (no clear tile; kept original)"));
     }
 
+    GRID = _old_grid;
     var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID));
     itin.set_instant(true);
     itin.set_exact_position(target_x, target_y);
     itin.set_arrival_callback(function(kx, ky, kdir) {
+        mp_world_reset_baselines(); // scans in between ran on the old grid; the room now holds the new one
         obj_ari.x = kx;
         obj_ari.y = ky;
         obj_ari.face_dir(kdir);

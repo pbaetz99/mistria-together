@@ -407,3 +407,13 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
 - Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
+
+## Härtung: Zustand des Spiels zur Unzeit ändern (Zweig feat/hardening) — noch nicht im Labor gelaufen
+
+### H1 Welt-Kopie, während die Joinerin läuft
+- Schritte: a Host, b Joinerin, beide auf der Farm (`mp_lab_farm`), b steht auf Gras/Ernte. Auf b `lab.sh key b d` gedrückt halten (xdotool keydown d, 3 s) und in dieser Zeit
+  `mmapi.py b mp_lab_resync` (löst `mp_resync` aus, der Host antwortet mit einer Kopie) mehrmals wiederholen; zusätzlich Relay von b kurz beenden und neu starten (SnapshotRequest nach Verbindung).
+  Danach `mmapi.py b mp_lab_where` und den Log von b auf „bad object undefined“ prüfen.
+- Erwartet: kein Laufzeitfehler (obj_ari.gml:417/601), b läuft weiter, `world applied` im Log. Vor dem Fix: Absturz, sobald die Kopie in dem Bild ankommt,
+  in dem b auf eine Kachel mit Objekt tritt (Teppich, Gras-Objekt). Kontrolle: nach der Kopie schickt b keine Sammel-Ereignisse an den Host
+  (`mp_ev_queue` leer, Host-Farm unverändert).
