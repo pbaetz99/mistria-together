@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Testlabor: Spielinstanzen in unsichtbaren gamescope-Bildschirmen (--backend headless, echte GPU),
+# je mit eigenem XDG_DATA_HOME. Der echte Spielstand-Ordner (~/.local/share/FieldsOfMistria) bleibt unberührt.
+# Xvfb geht nicht: die Spiel-Engine bricht dort beim Fenster ab (sdl-backend window.rs:105).
+# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win <inst> [args]
+#   inst: a oder b. Klick-Koordinaten in voller Größe 1920x1080 (Screenshots sind halb so groß).
+set -euo pipefail
+
+LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
+GAME="${MISTRIA_GAME:-$HOME/.local/share/Steam/steamapps/common/Fields of Mistria}"
+RELAY="${MISTRIA_RELAY:-$(cd "$(dirname "$0")/.." && pwd)/relay/MomiMpRelay/bin/Release/net10.0/MomiMpRelay}"
+REAL_SETTINGS="$HOME/.local/share/FieldsOfMistria/settings.json"
+W=1920 H=1080
+
+cmd="${1:?start|stop|shot|key|click|type|move|log|relay|win}"
+inst="${2:?Instanz a oder b}"
+shift 2
+case "$inst" in a|b) ;; *) echo "Instanz a oder b" >&2; exit 2 ;; esac
+dir="$LAB/$inst"
+fom="$dir/data/FieldsOfMistria"
+
+alive() { [[ -f "$1" ]] && kill -0 "$(cat "$1")" 2>/dev/null; }
+use_display() { export DISPLAY; DISPLAY="$(cat "$dir/gs.display")"; }
+game_win() { use_display; xdotool search --class FieldsOfMistria 2>/dev/null | tail -n 1; }
+
+lab_settings() {
+  local target="$fom/settings.json"
+  [[ -f "$target" ]] && return 0
+  mkdir -p "$fom"
+  python3 -I - "$REAL_SETTINGS" "$target" "$W" "$H" <<'PY'
+import json, sys
+src, dst, w, h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+d = json.load(open(src))
+d["settings"].update(open_fscreen=False, borderless_fullscreen=False, pause_on_unfocus=False,
+                     pause_audio_on_unfocus=False, global_volume=0, send_analytics=False,
+                     vsync=0, low_spec_mode=True, window_x=w, window_y=h)
+json.dump(d, open(dst, "w"), indent=2)
+PY
+}
+
+case "$cmd" in
+  start)
+    if alive "$dir/gs.pid"; then echo "läuft schon: gamescope $(cat "$dir/gs.pid")"; exit 0; fi
+    lab_settings
+    rm -f "${dir:?}/gs.display" "${dir:?}/gs.wl"
+    ( cd "$GAME" && exec env -u WAYLAND_DISPLAY XDG_DATA_HOME="$dir/data" SteamAppId=2142790 SteamGameId=2142790 \
+        gamescope --backend headless -W $W -H $H -w $W -h $H -- \
+        sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria' \
+        "$dir/gs.display" "$dir/gs.wl" ) \
+        >"$dir/gs.out" 2>&1 &
+    echo $! >"$dir/gs.pid"
+    for _ in $(seq 60); do [[ -s "$dir/gs.display" ]] && [[ -n "$(game_win)" ]] && break; sleep 1; done
+    echo "gestartet: gamescope $(cat "$dir/gs.pid"), DISPLAY $(cat "$dir/gs.display"), Fenster $(game_win)"
+    ;;
+  stop)
+    for p in relay gs; do
+      if alive "$dir/$p.pid"; then kill "$(cat "$dir/$p.pid")"; fi
+      rm -f "${dir:?}/$p.pid"
+    done
+    ;;
+  shot)  # lab.sh shot a [datei] -> PNG halbe Größe. gamescopectl statt import: XGetImage hängt sporadisch.
+    out="${1:-$dir/shot.png}"
+    rm -f "${dir:?}/full.png"
+    GAMESCOPE_WAYLAND_DISPLAY="$(cat "$dir/gs.wl")" timeout 10 gamescopectl screenshot "$dir/full.png" >/dev/null
+    for _ in $(seq 20); do [[ -s "$dir/full.png" ]] && break; sleep 0.25; done
+    sleep 0.3  # Datei wird asynchron geschrieben
+    magick "$dir/full.png" -resize 50% "$out" && echo "$out"
+    ;;
+  win)   game_win ;;
+  key)   use_display; xdotool key --delay 80 "$@" ;;                  # z. B. key Escape Return
+  type)  use_display; xdotool type --delay 60 "$*" ;;
+  click) use_display; xdotool mousemove "$1" "$2" sleep 0.2 click 1 ;; # volle Koordinaten (1920x1080)
+  move)  use_display; xdotool mousemove "$1" "$2" ;;
+  log)   tail -n "${1:-30}" "$fom/log.txt" ;;
+  relay) # lab.sh relay a host | lab.sh relay b join [ip]
+    mode="${1:?host oder join}"
+    if alive "$dir/relay.pid"; then echo "Relay läuft schon: $(cat "$dir/relay.pid")"; exit 0; fi
+    args=("$mode")
+    [[ "$mode" == join ]] && args+=("${2:-127.0.0.1}")
+    "$RELAY" "${args[@]}" --dir "$fom/momi_mp" >"$dir/relay.out" 2>&1 </dev/null &
+    echo $! >"$dir/relay.pid"
+    echo "Relay $mode: $(cat "$dir/relay.pid"), Log $dir/relay.out"
+    ;;
+  *) echo "unbekannt: $cmd" >&2; exit 2 ;;
+esac
