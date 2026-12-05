@@ -30,6 +30,12 @@ Danach folgt die zweite Welle: ein Ladebildschirm „Joining {Name}'s farm…“
 
 ---
 
+## Entscheidungen (05.12.2026)
+
+- Menüs pausieren wie im Solo-Spiel, für beide (ihre Uhr folgt weiter der des Hosts, auch wenn sie pausiert ist).
+  Nur die Pause bei Fensterwechsel (Pause on Unfocus) wird während einer Koop-Sitzung ausgeschaltet. Punkt 8 entfällt.
+- Story-Szenen: Hinweis aus Punkt 9 ist ersetzt durch „Waiting for <Name>...“ und gemeinsames Abspielen (PLAN-INTRO-COOP.md, Entscheidung 5).
+
 ## Erste Welle: größter Effekt, wenig Arbeit
 
 Die Reihenfolge ist zugleich die Bau-Reihenfolge.
