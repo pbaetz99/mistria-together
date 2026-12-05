@@ -40,12 +40,15 @@ function mp_partner_connected() {
     return is_struct(_s) && (_s[$ "peers"] ?? 0) > 0;
 }
 
-// The new day may start once the partner sleeps too, is already in the new day, or is not connected.
+// The new day may start once the partner sleeps the same night too, is already in the new day, or is not
+// connected. A partner still asleep in an earlier night does not count, or a player who woke first could
+// sleep through several days while the other one sits on the end-of-day screen.
 function mp_partner_lets_day_end() {
     if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
     var _p = global.mp_partner;
-    if _p == undefined || _p[$ "zz"] == true { return true; }
-    return _p[$ "cal"] != undefined && _p.cal > CALENDAR.time;
+    if _p == undefined { return true; }
+    if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
+    return _p.cal > CALENDAR.time || (_p[$ "zz"] == true && _p.cal == CALENDAR.time);
 }
 
 // Lock "Next Day" on the end-of-day screen until the partner sleeps too.
