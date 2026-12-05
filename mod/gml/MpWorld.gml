@@ -136,6 +136,9 @@ function mp_strip_turn_in_boxes() {
         var _wn = _g.dims.x * _g.dims.y;
         for (var _ni = 0; _ni < _wn; _ni++) {
             if _g.node_object_id[_ni] != ObjectId.TurnInBox { continue; }
+            // contents live on in the reinserted copy; erasing a full box drops them (GridUtils.gml:287)
+            var _p = _g.node_parent[_ni];
+            if _p != undefined && _p[$ "inventory"] != undefined { _p.inventory.drain(); }
             try { erase_object_node(_g, _ni); }
             catch (_ee) { show_debug_message("[MOMI-MP] strip turn-in box @ " + string(_i) + " failed: " + string(_ee)); }
         }

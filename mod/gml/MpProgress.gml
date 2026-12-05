@@ -244,7 +244,10 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
         var _bs = mp_prog_stage_boxes(_aq, _s);
         for (var _b = 0; _b < array_length(_bs); _b++) {
             var _r = mp_prog_box_node(_bs[_b]);
-            if (_r != undefined) { erase_object_node(_r.grid, _r.ni); }
+            if (_r == undefined) { continue; }
+            // the stage's turn-in consumed these on the other side; erasing a full box drops them (GridUtils.gml:287)
+            if (_r.node[$ "inventory"] != undefined) { _r.node.inventory.drain(); }
+            erase_object_node(_r.grid, _r.ni);
         }
     }
 }

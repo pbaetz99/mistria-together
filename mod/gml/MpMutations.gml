@@ -41,7 +41,8 @@ function mp_grid_snapshot() {
             var p = par_arr[ni];
             if p == undefined { continue; }
 
-            if p.object_id == ObjectId.TurnInBox { continue; }
+            // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
+            if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
 
             var key = string(p.top_left_x) + ":" + string(p.top_left_y);
             if nodes[$ key] == undefined {
@@ -434,7 +435,10 @@ function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
 
-    if ev[$ "oid"] != undefined && ev.oid == ObjectId.TurnInBox { return false; }
+    if ev[$ "oid"] != undefined && ev.oid == ObjectId.TurnInBox {
+        var tni = grid.try_node_index_for_cell(ev[$ "cx"] ?? ev.tx, ev[$ "cy"] ?? ev.ty);
+        if tni == undefined || grid.node_parent[tni] == undefined || grid.node_parent[tni][$ "building_box"] != true { return false; }
+    }
 
     if kind == "hit" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
@@ -457,6 +461,8 @@ function mp_apply_event(grid, ev, is_current) {
         if node == undefined { return false; }
 
         if node.object_id != ev.oid { return false; }
+        // The acting player already dropped the contents (Pick.gml:506, GridUtils.gml:287).
+        if node[$ "inventory"] != undefined { node.inventory.drain(); }
         erase_object_node(grid, ni);
         return true;
     }
