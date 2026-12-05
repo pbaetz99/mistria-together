@@ -117,3 +117,13 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
   `zz` wird erst mit dem Tagesende-Bild wahr; `shipping_bins()` meldet 9 Kisten; `mp_lab_farm` stellt beide an die Haustür.
 - In Arbeit (nicht im Spiel): Zweig feat/bed (eigenes Bett, Doppelbett, Schlafen abbrechen), feat/romance (Geschenk,
   Kuss), Steam-Mehrspieler-Studie.
+
+### Pause 05.12.2026 (Neustart des PCs) – so geht es weiter
+1. Labor erst wieder starten, wenn der Nutzer nicht spielt (Laborspiele blockieren Steam). Vorher prüfen, ob das
+   Spiel ohne `SteamAppId` startet (dann blockiert das Labor Steam nicht mehr).
+2. Labortests fortsetzen: tests/lab/TESTS.md ab „Gegenstände über Nacht“ (2 von 38 bestanden). Mit `tools/lab-up.sh`,
+   Agent auf Opus (Fable-Limit bis 08.12.2026).
+3. Zweige zusammenführen und im Labor testen: feat/bed (Worktree ~/.cache/mistria-wt/bed: eigenes Bett, Doppelbett,
+   Schlafen abbrechen) und feat/romance (Worktree ~/.cache/mistria-wt/romance: Geschenk und Kuss, Version 5.1.0).
+4. Nächste Version: Mode merken (Host/Join nach Spielstart nicht neu setzen), Steam-Mehrspieler nach Studie planen.
+5. Erst nach bestandenen Tests: `tools/deploy.sh --prod`, `tools/package.sh upload`, VERSION.txt vergleichen lassen.
