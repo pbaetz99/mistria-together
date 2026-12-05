@@ -2,6 +2,8 @@ global.mp_item_ctr    = 0;
 global.mp_items_prev  = undefined;
 global.mp_recv_pickup = {};
 global.mp_picked_up   = {};
+global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for the double-pickup rule
+#macro MP_PICKUP_RACE_MS 10000
 
 function mp_local_pid() {
     return mp_client_id();
@@ -60,10 +62,10 @@ function mp_scan_items() {
                     y:   self.final_y,
                     its: its,
                 });
-                cur[$ self.mp_gid] = true;
+                cur[$ self.mp_gid] = self.items;
             }
         } else if (is_string(self.mp_gid)) {
-            cur[$ self.mp_gid] = true;
+            cur[$ self.mp_gid] = self.items;
         }
     }
 
@@ -74,6 +76,7 @@ function mp_scan_items() {
             if cur[$ g] != undefined { continue; }
 
             if global.mp_recv_pickup[$ g] != undefined { continue; }
+            global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() };
             mp_emit_event({ k: "ipk", g: g });
         }
     }
@@ -84,4 +87,17 @@ function mp_scan_items() {
 function mp_items_reset_on_location_change() {
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
+}
+
+// Both players picked up the same stack before hearing of the other: the host keeps it,
+// the joiner gives her copy back, so nothing is duplicated.
+function mp_items_double_pickup(g) {
+    var mine = global.mp_my_pickups[$ g];
+    if mine == undefined { return; }
+    global.mp_my_pickups[$ g] = undefined;
+    if mp_is_host() || current_time() - mine.t > MP_PICKUP_RACE_MS { return; }
+    var lst = mine.items;
+    if lst == undefined || !is_struct(lst) { return; }
+    for (var i = 0; i < lst.count(); i++) { ARI.inventory.remove(lst.get(i).item_id, 1); }
+    show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
 }

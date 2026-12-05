@@ -646,6 +646,7 @@ function mp_apply_event(grid, ev, is_current) {
         if (ev[$ "g"] == undefined || !is_string(ev.g)) {
             return false;
         }
+        mp_items_double_pickup(ev.g);
 
         if is_current {
 
