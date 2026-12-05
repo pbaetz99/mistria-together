@@ -13,12 +13,9 @@ for i in a b; do "$T" continue "$i"; done; sleep 14
 for i in a b; do
   for c in "fulfill_requirement sleep"; do "$T" cmd "$i" "$c"; sleep 0.3; done
 done
-LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
-for pair in a:host b:join; do  # Rolle setzen und prüfen; ein Klick geht verloren, wenn das Spiel noch lädt
+M="$(dirname "$0")/mmapi.py"
+for pair in a:host b:join; do  # Rolle über den Debug-Agenten setzen (Klicks landen sonst in offenen Menüs)
   i="${pair%%:*}" r="${pair##*:}"
-  for _ in 1 2 3; do
-    grep -q "\"mode\": \"$r\"" "$LAB/$i/data/FieldsOfMistria/momi_mp/mp_control.json" 2>/dev/null && break
-    "$T" role "$i" "$r"; sleep 2
-  done
+  for _ in 1 2 3; do python3 -I "$M" "$i" mp_lab_role "$r" | grep -q "\"result\": \"$r\"" && break; sleep 3; done
 done
 sleep 2; "$T" relay a host; sleep 1; "$T" relay b join
