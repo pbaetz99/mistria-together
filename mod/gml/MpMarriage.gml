@@ -185,6 +185,7 @@ function mp_mar_show(_q) {
         var _p = popup_creator(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_q.from])));
         _p.create_button(_wed ? "misc_local/mp_vow_no"  : "misc_local/no",  mp_mar_answer, [_q.q, false]);
         _p.create_button(_wed ? "misc_local/mp_vow_yes" : "misc_local/yes", mp_mar_answer, [_q.q, true]);
+        _q.pop = _p;
         _p.spawn();
     } catch (_e) {
         show_debug_message("[MOMI-MP] marriage question failed: " + string(_e));
@@ -197,7 +198,10 @@ function mp_mar_inq_tick() {
     var _q = _m.inq;
     var _age = mp_mar_fc() - _q.f;
     if _q[$ "shown"] == true {
-        if _age > MP_MAR_ASK_FRAMES + MP_MAR_SEEN_FRAMES { _m.inq = undefined; } // window closed some other way
+        // A button answers in the same call that closes the window (and clears inq). A window that is closed
+        // without it (Back, a click beside it, a scene) would leave the partner waiting: that is a No.
+        if _q[$ "pop"] != undefined && _q.pop[$ "close_requested"] == true { mp_mar_answer(_q.q, false); }
+        else if _age > MP_MAR_ASK_FRAMES + MP_MAR_SEEN_FRAMES { _m.inq = undefined; }
     } else if mp_mar_idle() {
         mp_mar_show(_q);
     } else if _age > MP_MAR_SEEN_FRAMES {
@@ -248,6 +252,16 @@ function mp_mar_set_date(_ui) {
 }
 
 // ---------------------------------------------------------------- ceremony and married life
+// The ceremony ended (No, timeout) while our "I do" window is still open: take it away, an answer would go nowhere.
+function mp_mar_drop_vow_window() {
+    var _m = global.mp_mar;
+    var _i = _m.inq;
+    if _i == undefined || _i.q != "w" { return; }
+    _m.inq = undefined;
+    var _p = _i[$ "pop"];
+    if _p != undefined && _p[$ "close_requested"] != true { _p.close(); }
+}
+
 
 function mp_mar_check_wed() {
     var _m = global.mp_mar;
@@ -256,6 +270,7 @@ function mp_mar_check_wed() {
     if _w.me == false || _w.they == false {
         if _w.they == false { mp_mar_toast("not_ready", [deulo_mp_partner_name()]); }
         _m.wed = undefined;
+        mp_mar_drop_vow_window();
         _m.cool = mp_mar_day_of(CALENDAR.time);
     } else if _w.me == true && _w.they == true {
         _m.wed = undefined;
@@ -270,7 +285,7 @@ function mp_mar_ceremony_tick(_day) {
     var _b = global.mp_bond;
     var _m = global.mp_mar;
     if _m.wed != undefined {
-        if mp_mar_fc() - _m.wed.f > MP_MAR_ASK_FRAMES { _m.wed = undefined; _m.cool = _day; }
+        if mp_mar_fc() - _m.wed.f > MP_MAR_ASK_FRAMES { _m.wed = undefined; _m.cool = _day; mp_mar_drop_vow_window(); }
         return;
     }
     if _b.b != "engaged" || _b.wd < 0 || _day < _b.wd { return; }
