@@ -558,6 +558,14 @@ function mp_prog_manger_load(_arr) {
     return _o;
 }
 
+// The room's manger objects hold these arrays by reference (Stable.gml:189-198): fill them in place.
+function mp_prog_manger_into(_dst, _arr) {
+    var _src = mp_prog_manger_load(_arr);
+    if (array_length(_dst) != array_length(_src)) { return _src; }
+    array_copy(_dst, 0, _src, 0, array_length(_src));
+    return _dst;
+}
+
 function mp_prog_animal_poll() {
     var _st = mp_progress_state();
     var _seen = {};
@@ -651,11 +659,11 @@ function mp_prog_on_manger(_ev) {
     var _s = _b.stable;
     if (_s.building.prototype.double_manger) {
         if (_ev[$ "l"] == undefined || _ev[$ "r"] == undefined) { return; }
-        _s.left_inventory = mp_prog_manger_load(_ev.l);
-        _s.right_inventory = mp_prog_manger_load(_ev.r);
+        _s.left_inventory = mp_prog_manger_into(_s.left_inventory, _ev.l);
+        _s.right_inventory = mp_prog_manger_into(_s.right_inventory, _ev.r);
     } else {
         if (_ev[$ "i"] == undefined) { return; }
-        _s.inventory = mp_prog_manger_load(_ev.i);
+        _s.inventory = mp_prog_manger_into(_s.inventory, _ev.i);
     }
     mp_progress_state().manger[$ _ev.bk] = json_stringify(mp_prog_manger_ser(_s));
 }
