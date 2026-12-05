@@ -64,6 +64,7 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
     mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
     mmapi_register(deulo_multiplayer_install);
+    mp_lab_register();
 }
 
 mmapi_mod_declare("deulo_multiplayer", "5.0.0");

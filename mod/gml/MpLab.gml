@@ -1,0 +1,49 @@
+// Test-lab helpers, callable only through the MMAPI debug agent. The agent is off unless someone
+// switches it on (console "mmapi agent on" or mod_data/mmapi/mmapi.json debug_enabled); players never do.
+// Client: tools/mmapi.py. They drive the same game functions a key press reaches.
+
+function mp_lab_cell(_dx, _dy) {
+    return Vec2(floor(obj_ari.x / 8) + _dx, floor(obj_ari.y / 8) + _dy);
+}
+
+// Use the item in toolbar slot _slot (0-based) on the cell _dx,_dy away from the player.
+function mp_lab_use(_slot, _dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    ARI.held_item_index = _slot;
+    var _item = ARI.held_item();
+    if _item == undefined { return "empty slot"; }
+    var _r = use_item_fast(_item, mp_lab_cell(_dx, _dy));
+    if _r == UseItemSuccess.Remove { ARI.inventory.slot(_slot).pop(); }
+    return string(_r);
+}
+
+// What sits on a cell of a location: object, crop stage, watered.
+function mp_lab_info(_loc, _cx, _cy) {
+    var _g = GRIDS[_loc];
+    if _g == undefined { return "no grid"; }
+    var _ni = _g.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined { return "no node"; }
+    var _oid = _g.node_object_id[_ni];
+    var _node = _g.node_parent[_ni];
+    return {
+        object: _oid == undefined ? "none" : object_id_to_string(_oid),
+        stage: _node == undefined ? undefined : _node[$ "stage"],
+        watered: _g.node_terrain_is_watered[_ni],
+    };
+}
+
+// Player position as location id and cell, for mp_lab_info on the other side.
+function mp_lab_where() {
+    if !instance_exists(obj_ari) { return "no player"; }
+    return { loc: CURRENT_LOCATION_ID, cx: floor(obj_ari.x / 8), cy: floor(obj_ari.y / 8), gold: ARI.gold };
+}
+
+function mp_lab_register() {
+    try {
+        mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
+        mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
+        mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });
+    } catch (_e) {
+        show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
+    }
+}
