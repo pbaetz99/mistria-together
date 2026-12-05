@@ -456,6 +456,13 @@ function mp_prog_on_facts(_ev) {
         T2R.write(_nm, _v);
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
+        // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
+        if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance"
+            && (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time)) {
+            ARI.proposal_date = CALENDAR.time;
+            ARI.wedding_date = CALENDAR.time;
+            while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
+        }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
     for (var _d = 0; _d < array_length(_ev.del); _d++) {
