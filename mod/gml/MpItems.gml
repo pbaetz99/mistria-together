@@ -76,17 +76,28 @@ function mp_scan_items() {
             if cur[$ g] != undefined { continue; }
 
             if global.mp_recv_pickup[$ g] != undefined { continue; }
-            global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() };
+            if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }
             mp_emit_event({ k: "ipk", g: g });
         }
     }
 
     global.mp_items_prev = cur;
+    mp_items_prune_pickups();
+}
+
+// Forget own pickups older than the race window; only a fresh one can collide with the host's.
+function mp_items_prune_pickups() {
+    var ks = struct_get_names(global.mp_my_pickups);
+    for (var i = 0; i < array_length(ks); i++) {
+        var e = global.mp_my_pickups[$ ks[i]];
+        if e == undefined || current_time() - e.t > MP_PICKUP_RACE_MS { struct_remove(global.mp_my_pickups, ks[i]); }
+    }
 }
 
 function mp_items_reset_on_location_change() {
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
+    global.mp_my_pickups  = {};
 }
 
 // Both players picked up the same stack before hearing of the other: the host keeps it,
@@ -98,6 +109,11 @@ function mp_items_double_pickup(g) {
     if mp_is_host() || current_time() - mine.t > MP_PICKUP_RACE_MS { return; }
     var lst = mine.items;
     if lst == undefined || !is_struct(lst) { return; }
-    for (var i = 0; i < lst.count(); i++) { ARI.inventory.remove(lst.get(i).item_id, 1); }
+    for (var i = 0; i < lst.count(); i++) {
+        var it = lst.get(i);
+        // Coins never enter the inventory: picking one up adds its gold (use_item.gml:52).
+        if it.auto_use { if it[$ "gold_to_gain"] != undefined { ARI.modify_gold(-it.gold_to_gain); } }
+        else { ARI.inventory.remove(it.item_id, 1); }
+    }
     show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
 }
