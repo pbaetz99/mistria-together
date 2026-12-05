@@ -215,7 +215,7 @@ function mp_scene_go_tick() {
 #macro MP_QHOLD_LOC -7777        // no LocationId
 #macro MP_QHOLD_POLL_FRAMES 30   // partner, area and task are looked at twice a second
 
-if global[$ "mp_qhold_box"] == undefined { global.mp_qhold_box = { h: undefined }; }
+global.mp_qhold_box = global[$ "mp_qhold_box"] ?? { h: undefined }; // kept on a script reload: it still names a target to restore
 
 function mp_qhold_begin(_hit, _sc) {
     mp_qhold_release();
