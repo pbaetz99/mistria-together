@@ -186,6 +186,13 @@ Die Tests laufen erst, wenn du gerade nicht spielst. Labor: `~/.cache/mistria-la
 - **Tägliche Quest-Neustarts.** Jeder Snapshot startet aktive Quests neu (`MpProgress.gml:777`). Das könnte Fortschritt zurücksetzen, unabhängig von diesem Plan **(ungeprüft)**.
 - **Hard-Saves bei jeder Rollenaktivierung.** Jede Aktivierung legt einen neuen Speicherplatz an (`MpWorld.gml:279-281`, `MpMenu.gml:266`). Bei neuen Spielständen füllt sich die Liste schneller.
 
+## Vorgabe des Nutzers (05.12.2026)
+
+- Beim ersten Beitritt hat sie ihren eigenen Charakter-Editor mit Geburtstagswahl. Das gilt in jeder Stufe und auch,
+  wenn ihr Prolog übersprungen wird: Figurenerstellung (`CustomizationMenu.gml:212-219`, Geburtstag per Kalender) läuft
+  immer in ihrem eigenen Spiel. Geburtstag und Name bleiben ihre (`ARI.birthday`; Fakten `ari_birthday`, `ari_name` sind
+  persönlich, `MpProgress.gml:66-70`).
+
 ## Offene Fragen an euch
 
 1. Fangt ihr beide neu an (dann Stufe 1 + 2) oder behältst du deinen Stand (nur Stufe 1)?
