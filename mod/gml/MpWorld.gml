@@ -201,11 +201,12 @@ function mp_apply_scene_history(snapshot) {
     } catch (_e) { show_debug_message("[MOMI-MP] adopt scene history failed: " + string(_e)); }
 }
 
+// Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).
 function mp_room_pos_has_object(_gx, _gy) {
     if GRID == undefined { return false; }
     var _ni = GRID.try_node_index_for_room_position(_gx, _gy);
-    if _ni == undefined { return false; }
-    return GRID.node_object_id[_ni] != undefined;
+    if _ni == undefined { return true; }
+    return GRID.node_object_id[_ni] != undefined || GRID.node_collideable[_ni];
 }
 
 function mp_safe_room_position_near(_gx, _gy) {
@@ -218,7 +219,7 @@ function mp_safe_room_position_near(_gx, _gy) {
                 var _ty = _gy + _dy;
                 var _ni = GRID.try_node_index_for_room_position(_tx, _ty);
                 if _ni == undefined { continue; }
-                if GRID.node_object_id[_ni] == undefined { return { x: _tx, y: _ty }; }
+                if GRID.node_object_id[_ni] == undefined && !GRID.node_collideable[_ni] { return { x: _tx, y: _ty }; }
             }
         }
     }

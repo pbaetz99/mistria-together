@@ -245,6 +245,11 @@ function mp_emit_bspawn(node) {
     mp_emit_event({ k: "bspawn", obj: bobj, invs: inv_list.to_array(), dyn: dyn_data });
 }
 
+// Whole-inventory signature, used by MpProgress for seals and turn-in boxes.
+function mp_inventory_sig(inv) {
+    return json_stringify(inv.serialize());
+}
+
 // One signature per slot so a chest edit travels as the touched slots only
 // and two players changing different slots both survive.
 function mp_inventory_sigs(inv) {
