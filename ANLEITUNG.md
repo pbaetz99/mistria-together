@@ -1,111 +1,145 @@
 # Anleitung: zu zweit spielen
 
-Er ist der Host (seine Welt). Sie ist die Joinerin (eigene Figur, seine Welt). Beide brauchen eine eigene
-Kopie von Fields of Mistria auf Steam. Nur privat nutzen.
+Du bist der Host. Deine Welt ist die gemeinsame Welt. Deine Freundin (die Joinerin) spielt mit ihrer eigenen Figur
+in deiner Welt. Ihr braucht jeder eine eigene Kopie von Fields of Mistria auf Steam. Nur privat nutzen.
 
-Mit „(in Arbeit)“ markierte Punkte werden gerade gebaut und können noch fehlen.
+**Stand: 05.12.2026.** Getestet wurde mit zwei Spielen auf einem einzigen PC. Ein Test über zwei echte Rechner
+steht noch aus. Punkte mit „nicht getestet“ sind gebaut, aber noch nie in einem Test gelaufen. Den genauen Stand
+findest du in `BESTANDSAUFNAHME.md`.
 
 ## 1. Vorbereitung auf beiden Rechnern
 
-1. Spiel bei Steam kaufen und installieren, jeder auf seinem Konto.
-2. Beide spielen denselben Build. Steam-Updates erst nach Absprache zulassen.
-3. Das Spiel einmal starten und beenden, damit der Ordner mit den Spieldaten entsteht.
-4. .NET-10-SDK installieren (nur zum Bauen des Relays; danach reicht die Laufzeit .NET 10).
-   - Linux: Paket `dotnet-sdk` (Arch: `sudo pacman -S dotnet-sdk`), prüfen mit `dotnet --version`.
-   - Windows: von https://dotnet.microsoft.com/download/dotnet/10.0 .
+1. Spiel bei Steam kaufen und installieren, jeder auf seinem eigenen Konto.
+2. Beide spielen dieselbe Version des Spiels (den gleichen Build). Steam-Updates erst nach Absprache zulassen.
+3. Das Spiel einmal starten und wieder beenden. So entsteht der Ordner mit den Spielständen.
 
 ## 2. Sicherung der Spielstände (vor der ersten Sitzung)
 
-Der Spielstand der Joinerin wird im Speicher durch die Host-Welt ersetzt. Der Tagesende-Autosave kann in ihren
-Slot schreiben. Darum vorher kopieren:
+Ein Spielstand ist eine gespeicherte Partie. Vor dem ersten Beitritt legt das Spiel bei ihr automatisch einen
+festen Stand ihrer eigenen Welt an. Trotzdem vorher selbst kopieren, als Rückversicherung. Beide machen das.
 
 - Linux: `cp -a ~/.local/share/FieldsOfMistria/saves ~/saves-sicherung`
-- Windows: Ordner `%LocalAppData%\FieldsOfMistria\saves` im Explorer kopieren.
+- Windows (nicht getestet): Ordner `%LocalAppData%\FieldsOfMistria\saves` im Explorer kopieren.
 
-Auch der Host sichert seinen Ordner.
+## 3. MOMI und den Mod installieren
 
-## 3. MOMI 0.18.0 und den Mod installieren
+MOMI (Mods of Mistria Installer) ist ein Programm, das Mods ins Spiel einbaut. Du brauchst Version 0.18.0.
 
-1. MOMI 0.18.0 laden: https://github.com/Garethp/Mods-of-Mistria-Installer/releases (Datei
-   `ModsOfMistriaInstaller-linux` bzw. `ModsOfMistriaInstaller.exe` für das Fenster, `-cli` für die Konsole).
-2. Mod-Ordner anlegen und den entpackten Mod hineinlegen. Der Ordner `Multiplayer` muss direkt im Mod-Ordner
-   liegen, nicht verschachtelt.
+1. MOMI 0.18.0 laden: https://github.com/Garethp/Mods-of-Mistria-Installer/releases
+   Linux: Datei `ModsOfMistriaInstaller-linux` (Fenster) oder `ModsOfMistriaInstaller-cli-linux` (Konsole).
+   Windows: `ModsOfMistriaInstaller.exe` (Fenster) oder die `-cli`-Datei (Konsole).
+2. Den Mod-Ordner `Multiplayer` an die richtige Stelle legen. Der Ordner muss direkt `Multiplayer` heißen, nicht
+   verschachtelt.
+   - Du: den Mod von Nexus Mods (Nummer 802) herunterladen und entpacken.
+   - Sie: den Ordner `dist/Multiplayer` aus dem Paket kopiert bekommen.
    - Linux: `~/mistria-mods/Multiplayer`
-   - Windows: Ordner `mods` im Spielordner, neben `FieldsOfMistria.exe`, also `...\Fields of Mistria\mods\Multiplayer`.
-3. MOMI starten und „Install“ klicken (oder die CLI-Version starten).
-4. Spiel starten: In den Einstellungen muss der Reiter „Multiplayer“ da sein.
+   - Windows (nicht getestet): `...\Fields of Mistria\mods\Multiplayer`, also neben `FieldsOfMistria.exe`.
+3. MOMI starten und „Install“ klicken.
+4. Spiel starten. In den Einstellungen muss der Reiter „Multiplayer“ da sein.
 
-Nach jedem Spiel-Update MOMI erneut laufen lassen.
+Nach jedem Spiel-Update fehlt der Mod meistens. Dann MOMI erneut starten.
 
-## 4. Relay bauen und starten
+## 4. Relay starten
 
-Das Relay ist der Ordner `relay/` in diesem Projekt. In diesem Ordner:
+Das Relay ist ein kleines Hilfsprogramm. Es verbindet die beiden Spiele über das Netz. Es braucht keine
+Eingaben, es folgt den Einstellungen im Spiel. Ihr startet es vor dem Spiel und lasst es offen, solange ihr spielt.
 
-```text
-dotnet build MomiMpRelay.slnx
-```
+Das fertige Relay liegt im Paket `dist/`. Du brauchst dafür kein .NET.
 
-Host (er):
+- Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./MomiMpRelay` eingeben. Startet es nicht, zuerst
+  `chmod +x MomiMpRelay` eingeben.
+- Windows (nicht getestet): `dist\relay-windows\MomiMpRelay.exe` doppelklicken.
 
-```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- host
-```
+Das Relay nutzt den Netzkanal UDP Port 7777.
 
-Joinerin (sie), mit der Adresse des Hosts:
+## 5. Im Spiel einstellen
 
-```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join <ip-des-hosts>
-```
+Das musst du bei jedem Spielstart tun, auch nach dem Laden deines Spielstands. Der Modus wird nicht gespeichert.
+Den Verbindungscode dagegen speichert das Spiel.
 
-Ohne Zusatz wartet das Relay im Modus „auto“ und folgt dem, was im Spiel eingestellt ist. Der Port ist 7777 (UDP),
-änderbar mit `--port`. Auf nativem Linux und Windows findet das Relay den Spieldaten-Ordner selbst. `--dir <pfad>`
-brauchen nur Sonderfälle wie Proton.
+Einstellungen, Reiter „Multiplayer“:
 
-## 5. Verbindungscode (in Arbeit)
+- **Mode** (Modus): Jeder Klick schaltet weiter: Off, Host, Join, Off.
+  - Du: Host.
+  - Sie: Join.
+- **Host IP** (nur sie): die Adresse deines PCs. Im Heimnetz ist das die Adresse im lokalen Netz, übers Internet
+  die VPN-Adresse (siehe Abschnitt 6).
+- **Join code** (Verbindungscode, beide): Denselben Code eintragen und im Fenster bestätigen. Legt ihr euch
+  vorher fest.
 
-Beide geben im Reiter „Multiplayer“ denselben Code ein. Passt der Code nicht, verbindet das Relay nicht.
-Alternativ lässt sich der Code beim Start mitgeben: `... -- host --code <code>` bzw. `... -- join <ip> --code <code>`.
-Der Code überschreibt die Datei.
+So läuft eine Sitzung ab:
+
+1. Du: Relay starten, Spiel starten, deinen Spielstand laden, Modus auf Host stellen.
+2. Sie: Relay starten, Spiel starten, ihren Spielstand laden, Modus auf Join stellen, Host IP und Code eintragen.
+3. Sie bekommt deine Welt. Das dauert kurz. Ihre Figur, ihr Inventar, ihre Werkzeuge und Fertigkeiten bleiben ihre.
+4. Zum Schluss erst das Spiel schließen, dann das Relay.
+
+Falscher oder fehlender Code: Dein Relay schreibt „wrong join code“, und sie kommt nicht hinein.
 
 ## 6. Netz
 
-- Gleiches Heimnetz: Auf dem Host UDP 7777 in der Firewall freigeben, nur für das lokale Netz.
-- Über das Internet: nur mit VPN (Tailscale oder WireGuard). Beide treten demselben VPN bei, die Joinerin nimmt die
-  VPN-Adresse des Hosts als `<ip>`.
-- Keine Portweiterleitung im Router. Die Verbindung ist nicht verschlüsselt.
+Es gibt zwei Wege.
 
-## 7. Ablauf einer Sitzung
+- **Gleiches Heimnetz** (WLAN oder Kabel am selben Router): Auf deinem PC den Port UDP 7777 in der Firewall
+  (Schutzprogramm für Verbindungen) für das lokale Netz freigeben. Nicht getestet: zwei echte Rechner im
+  Heimnetz.
+- **Übers Internet nur mit VPN.** Ein VPN verbindet eure PCs über einen verschlüsselten Tunnel, ohne dass ihr
+  etwas am Router ändern müsst. Passende Programme sind Tailscale oder WireGuard. Nicht getestet. Für Tailscale:
+  1. Tailscale auf beiden PCs installieren und mit demselben Konto anmelden. Oder du gibst dein Gerät für sie frei.
+  2. Auf deinem PC die Tailscale-Adresse ablesen. Sie beginnt meist mit `100.`.
+  3. Diese Adresse trägt sie im Spiel als „Host IP“ ein.
 
-1. Host: Relay starten, Spiel starten, seinen Spielstand laden.
-2. Joinerin: Relay starten, Spiel starten, ihren eigenen Charakter laden.
-3. Beide prüfen im Reiter „Multiplayer“ den Code und verbinden.
-4. Beim Beitritt bekommt sie die Welt des Hosts als Schnappschuss.
-5. Zum Schluss erst das Spiel schließen, dann das Relay.
+Keine Portweiterleitung im Router einrichten. Die Verbindung ist nicht verschlüsselt. Der Verbindungscode hält
+Fremde im gleichen Netz ab, ersetzt aber kein VPN.
 
-## 8. Schlafen
+## 7. Schlafen und Tagesende
 
-Nur der Host beendet den Tag (in Arbeit). Wenn beide müde sind, geht der Host schlafen. Danach übernimmt die
-Joinerin die neue Welt automatisch.
+Nur der Host beendet den Tag. Ihr Bett zeigt dann: „Only the host ends the day.“ (So steht es im Spiel.)
 
-## 9. Was ist gemeinsam, was nicht
+- Wenn du schläfst, oder wenn beide um 2:00 Uhr ohnmächtig werden, startet bei ihr der neue Tag. Post und Ausdauer
+  werden für sie neu berechnet. Ihre Welt wird durch deine ersetzt. Ihr seid am selben Datum, es gibt keinen
+  doppelten Tag.
+- Ihr Spielstand wird nach jedem Tageswechsel automatisch gespeichert. Er enthält ihre Figur und eine Kopie der
+  gemeinsamen Welt.
 
-Gemeinsam (Welt des Hosts):
+**Achtung:** Spielt sie später allein, landet alles nur in ihrem Spielstand. Deine Welt bleibt unverändert. Ihr
+gemeinsamer Fortschritt steht im Spielstand des Hosts, also in deinem.
 
-- Welt, Farm, Truhen, Pflanzen, Tiere
-- Geld (eine Kasse, in Arbeit)
-- Quests, Museum (in Arbeit)
-- Beziehungen und Herzen (in Arbeit)
+## 8. Was ist gemeinsam, was nicht
 
-Pro Spieler:
+Getestet (zwei Spiele auf einem PC):
 
-- Inventar und Werkzeuge
-- Fertigkeiten
-- Minen-Etagen
+- Felder: Hacken, Gießen und Pflanzen sind bei beiden sichtbar. Pflanzen wachsen über Nacht weiter.
+- Truhen: Ändert ihr verschiedene Plätze gleichzeitig, bleiben beide Änderungen. Ändert ihr denselben Platz
+  gleichzeitig, gewinnt die letzte Änderung.
+- Geld: eine gemeinsame Kasse. Beide sehen denselben Goldstand.
+- Herzpunkte bei den Dorfbewohnern.
+- Gegenstände am Boden: Heben beide gleichzeitig denselben Stapel auf, behält ihn der Host. Es entsteht kein Duplikat.
+- Story-Szenen: Jeder sieht sie in seinem Spiel. Eine Szene, die du schon gesehen hast, gilt auch für sie als gesehen.
+- Datum und Uhrzeit: bei beiden gleich.
 
-## 10. Probleme
+Pro Spieler (getestet): Inventar, Werkzeuge, Fertigkeiten.
 
-- Kein Reiter „Multiplayer“: MOMI erneut laufen lassen, nach jedem Spiel-Update nötig. Prüfen, dass der Ordner
-  direkt `Multiplayer` heißt und nicht verschachtelt ist.
-- Geist (die andere Figur) nicht sichtbar: gleicher Verbindungscode, gleicher Spiel-Build, Relay läuft auf beiden,
-  Firewall (UDP 7777) und VPN prüfen.
-- Steam hat Spielstände überschrieben: Sicherung aus Schritt 2 zurückkopieren, Spiel vorher beenden.
+Pro Spieler (nicht getestet): Mine. Jeder hat seine eigene.
+
+Nicht getestet:
+
+- Quests, Anschlagbrett, Museum, Siegel, Ansehen: nur im Code geprüft.
+- Tiere, Festivals: Festivals nur dokumentiert.
+- Ehe, Abgabekisten, NPC-Positionen, Gebäude bauen.
+
+Alles, was hier nicht als getestet steht, ist nicht getestet.
+
+## 9. Probleme
+
+- **Kein Reiter „Multiplayer“:** MOMI erneut starten (Abschnitt 3). Prüfen, dass der Ordner direkt `Multiplayer`
+  heißt.
+- **Status zeigt „not connected“:** Läuft das Relay auf beiden PCs? Ist der Code gleich? Stimmt die Host IP?
+  Ist UDP 7777 in der Firewall offen?
+- **Die andere Figur (der Geist) fehlt:** Prüfe dasselbe wie oben. Hast du den Modus nach dem Start neu gesetzt?
+- **Sie hat keine Welt:** Bis zu 20 Sekunden warten. Das Spiel fragt von selbst noch einmal nach.
+- **Falscher Code:** Dein Relay schreibt „wrong join code“. Beide Codes vergleichen.
+- **Nach einem Spiel-Update ist der Mod weg:** MOMI erneut starten (Abschnitt 3).
+- **Steam hat Spielstände überschrieben:** Spiel vorher beenden. Dann die Sicherung aus Abschnitt 2 zurückkopieren.
+  Linux: `cp -a ~/saves-sicherung/. ~/.local/share/FieldsOfMistria/saves/`. Windows (nicht getestet): den Ordner
+  aus der Sicherung zurück in `%LocalAppData%\FieldsOfMistria\saves` kopieren.

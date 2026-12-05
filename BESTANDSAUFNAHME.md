@@ -18,7 +18,10 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 - Spieldaten unter Linux: `~/.local/share/FieldsOfMistria` mit `saves/`, `log.txt`, `settings.json`, `momi_mp/`.
 - Das Relay findet diesen Ordner von selbst. Auf nativem Linux ist kein `--dir` nötig.
 - .NET 10 ist vorhanden, das Relay baut damit.
-- Noch nicht geprüft: ein echtes Spiel zu zweit über zwei Rechner.
+- Testlabor 05.12.2026, Mod 5.0.0, Relay von main: zwei Spiele auf einem PC (Host und Joinerin). Geprüft sind
+  Verbindungscode, Modus-Umschaltung, Welt-Übernahme beim Beitritt, Tagesende durch den Host, Live-Sync von Feldern,
+  Truhen, Geld, Herzpunkten, Bodenitems und Story-Szenen. Details in Abschnitt 5.
+- Noch nicht geprüft: ein echtes Spiel zu zweit über zwei Rechner, Windows, echtes LAN, Tailscale/WireGuard.
 
 ## 3. Entscheidungen (endgültig)
 
@@ -37,50 +40,54 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 
 | # | Blocker | Stand |
 |---|---|---|
-| 1 | Identität bei einem Save: alte ID war „Name\|Farm“, bei gleichem Save gab es keinen Ghost | Wird durch die zufällige ID behoben (in Arbeit) |
-| 2 | Kein Verschlüsselung, fester Schlüssel „momi-mp“ | Verbindungscode (in Arbeit), Schutz sonst nur durch LAN oder VPN |
-| 3 | Joinerin: ihre Welt im Speicher wird durch die Host-Welt ersetzt, der Tagesende-Autosave schreibt in ihren Slot | Vor der ersten Sitzung `saves/` kopieren (siehe ANLEITUNG.md) |
+| 1 | Identität bei einem Save: alte ID war „Name\|Farm“, bei gleichem Save gab es keinen Geist | Zufällige ID umgesetzt, nicht gezielt getestet |
+| 2 | Keine Verschlüsselung, fester Schlüssel „momi-mp“ | Verbindungscode getestet (falsch oder fehlend: abgewiesen). Verschlüsselung fehlt, Schutz sonst nur durch LAN oder VPN |
+| 3 | Joinerin: ihre Welt im Speicher wird durch die Host-Welt ersetzt, der Tagesende-Autosave schreibt in ihren Slot | Entschärft: vor der ersten Übernahme schreibt das Spiel einen festen Stand ihrer Welt (getestet). Sicherung vor der ersten Sitzung trotzdem empfohlen (siehe ANLEITUNG.md) |
 | 4 | Nach Spiel-Update fehlt der Mod | MOMI nach jedem Update erneut laufen lassen |
-| 5 | Wiederverbinden: Schnappschuss wird nur einmal pro Relay-Start angefordert, der Ereigniszähler wird nicht zurückgesetzt | Offen, Neustart von Relay und Spiel als Notlösung |
+| 5 | Wiederverbinden: Schnappschuss wird nur einmal pro Relay-Start angefordert, der Ereigniszähler wird nicht zurückgesetzt | Offen, Neustart von Relay und Spiel als Notlösung. Nicht im Labor geprüft |
 
 ## 5. Lückenmatrix
 
 „Gemeinsam“ = ein Weltzustand. „Je Spieler“ = bleibt im eigenen Spielstand.
+„Labor 05.12.“ = Test mit zwei Spielen auf einem PC. „Nicht getestet“ heißt: gebaut oder geplant, aber nicht
+im Test gelaufen.
 
-| System | Heute im Mod | Ziel | Aufwand |
-|---|---|---|---|
-| Figur, Animation, Aussehen | ja | je Spieler | – |
-| Welt-Schnappschuss beim Join | ja | gemeinsam | – |
-| Abbauen, Setzen, Möbel | ja | gemeinsam | – |
-| Hacken, Gießen, Pflanzen | ja | gemeinsam | – |
-| Truhen | ja (letzter Zugriff gewinnt) | gemeinsam | S |
-| Tiere | nur Stammwerte | gemeinsam | M |
-| Bodenitems | teilweise | gemeinsam | S |
-| Uhr, Kalender, Wetter | ja, Host zu Joiner | gemeinsam | – |
-| Gebäude bauen | teilweise, Gefahr doppelter ID | gemeinsam | M |
-| Schlafen, Tageswechsel | nein | gemeinsam, nur der Host beendet den Tag | L |
-| Pause bei Menü und Dialog | nein | gemeinsam | M |
-| Gebiete freigeschaltet (Szenen-Historie) | nein, bekannter Fehler | gemeinsam | S |
-| Weltfakten | nur im Schnappschuss | gemeinsam | S |
-| Quests, Anschlagbrett | nein | gemeinsam | M |
-| Museum, Siegel, Ansehen | nein | gemeinsam | S |
-| Abgabekisten | nein | gemeinsam | M |
-| Geld | nein | gemeinsam (entschieden) | M |
-| Inventar, Werkzeuge, Fertigkeiten | nein | je Spieler | 0 |
-| Herzen, Beziehung, Ehe | bewusst ausgefiltert | gemeinsam (entschieden) | L |
-| Festivals | nein | gemeinsam | M |
-| NPC-Positionen | nein (läuft im Rust-Teil) | gemeinsam | XL |
-| Mine, Dungeon | nein | je Spieler (entschieden) | 0 |
-| Läden, Briefkasten, Rezepte | – | Läden gleich pro Tag, Rest je Spieler | 0 |
+| System | Heute im Mod | Labor 05.12. | Ziel | Aufwand |
+|---|---|---|---|---|
+| Figur, Animation, Aussehen | ja | getestet, eigene Figur bleibt | je Spieler | – |
+| Welt-Schnappschuss beim Join | ja | getestet | gemeinsam | – |
+| Abbauen, Setzen, Möbel | ja | nicht getestet | gemeinsam | – |
+| Hacken, Gießen, Pflanzen | ja | getestet, Wachstum über Nacht | gemeinsam | – |
+| Truhen | ja (letzter Zugriff gewinnt) | getestet: verschiedene Plätze bleiben beide, gleicher Platz: letzter gewinnt | gemeinsam | S |
+| Tiere | nur Stammwerte | nicht getestet | gemeinsam | M |
+| Bodenitems | teilweise | getestet: kein Duplikat, Host behält | gemeinsam | S |
+| Uhr, Kalender, Wetter | ja, Host zu Joiner | Datum und Uhrzeit getestet, Wetter nicht | gemeinsam | – |
+| Gebäude bauen | teilweise, Gefahr doppelter ID | nicht getestet | gemeinsam | M |
+| Schlafen, Tageswechsel | ja, nur der Host beendet den Tag | getestet (Joinerin übernimmt Welt, kein doppelter Tag) | gemeinsam | – |
+| Pause bei Menü und Dialog | nein | nicht getestet | gemeinsam | M |
+| Gebiete freigeschaltet (Szenen-Historie) | ja | getestet | gemeinsam | – |
+| Weltfakten | nur im Schnappschuss | nicht getestet | gemeinsam | S |
+| Quests, Anschlagbrett | implementiert, nur Code geprüft | nicht getestet | gemeinsam | M |
+| Museum, Siegel, Ansehen | implementiert, nur Code geprüft | nicht getestet | gemeinsam | S |
+| Abgabekisten | nein | nicht getestet | gemeinsam | M |
+| Geld | ja | getestet: eine Kasse, gleicher Stand | gemeinsam (entschieden) | – |
+| Inventar, Werkzeuge, Fertigkeiten | ja | getestet | je Spieler | – |
+| Herzen, Beziehung, Ehe | Herzpunkte ja, Ehe offen | Herzpunkte getestet, Ehe nicht getestet | gemeinsam (entschieden) | L |
+| Festivals | nein | nur dokumentiert | gemeinsam | M |
+| NPC-Positionen | nein (läuft im Rust-Teil) | nicht getestet | gemeinsam | XL |
+| Mine, Dungeon | nein | nicht getestet | je Spieler (entschieden) | – |
+| Läden, Briefkasten, Rezepte | – | nicht getestet | Läden gleich pro Tag, Rest je Spieler | – |
 
 Aufwände sind Schätzungen aus dem Lesen des Codes, nicht gemessen.
 
 ## 6. Stufen
 
-- Stufe 0, läuft überhaupt: Mod installiert, beide Figuren sehen sich. Erledigt bis auf den Test zu zweit.
-- Stufe 1, ein Tag ohne Bruch: Tagesende nur durch den Host, Szenen-Historie nachtragen, Ereigniszähler zurücksetzen.
-- Stufe 2, gemeinsamer Fortschritt: Quests, Museum, Ansehen, Abgabekisten, Geld.
-- Stufe 3, Beziehungen und Tiere: Herzen, Ehe, Tierkauf und Geburt.
+- Stufe 0, läuft überhaupt: Mod installiert, beide Figuren sehen sich. Im Labor erledigt (zwei Spiele auf einem
+  PC). Offen: der Test über zwei echte Rechner.
+- Stufe 1, ein Tag ohne Bruch: Tagesende nur durch den Host und Szenen-Historie im Labor getestet. Offen:
+  Ereigniszähler zurücksetzen (Blocker 5).
+- Stufe 2, gemeinsamer Fortschritt: Quests, Museum, Ansehen, Abgabekisten. Geld im Labor getestet.
+- Stufe 3, Beziehungen und Tiere: Herzen (Punkte im Labor getestet), Ehe, Tierkauf und Geburt.
 - Stufe 4, NPC-Positionen und Festivals. Mine bleibt getrennt.
 
 ## 7. Nicht belegt
