@@ -11,6 +11,7 @@ MOMI="${MOMI_CLI:-$HOME/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/mistria-deploy.log"
 
 [[ -f "${SRC}manifest.json" ]] || { echo "kein Mod unter $SRC" >&2; exit 2; }
+"$(dirname "$0")/gmlcheck.sh" "${SRC%/mod/}"
 mkdir -p "$DEST"
 rsync -a --delete "$SRC" "$DEST"
 # MOMI wartet am Ende auf eine Taste und bricht mit umgeleitetem stdin ab (Exit 134) - das ist harmlos.
