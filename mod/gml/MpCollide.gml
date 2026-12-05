@@ -22,6 +22,8 @@ function mp_collide_tick() {
     global.mp_coll_py = _ny;
     // Scenes move the player by script and must never get stuck on the partner.
     if _px == undefined || MIST.is_running() || TAXI.is_traveling() { return; }
+    // Only normal walking: lying down (bed), kissing, tools and scripted moves place the player on purpose.
+    if obj_ari.fsm.current_state_id() != PlayerState.Default { return; }
     if (_nx == _px && _ny == _py) || !mp_collide_hits(_nx, _ny) || mp_collide_hits(_px, _py) { return; }
     if !mp_collide_hits(_px, _ny) { obj_ari.x = _px; }        // blocked sideways: keep the vertical step
     else if !mp_collide_hits(_nx, _py) { obj_ari.y = _py; }   // blocked vertically: keep the sideways step
