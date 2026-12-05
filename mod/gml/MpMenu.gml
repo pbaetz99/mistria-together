@@ -35,7 +35,11 @@ function deulo_multiplayer_config_ensure_loaded() {
     if (_sync_interval < 1)  { _sync_interval = 1; }
     if (_sync_interval > 30) { _sync_interval = 30; }
 
-    var _cfg = { host_ip: _ip, port: _port, sync_world: _sync_world, sync_interval: _sync_interval };
+    var _code = _src[$ "join_code"];
+    if (!is_string(_code)) { _code = ""; }
+    _code = string_trim(_code);
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -48,6 +52,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     _rt.config        = _cfg;
     _rt.host_ip       = _ip;
     _rt.port          = _port;
+    _rt.join_code     = _code;
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.role          = "off";
@@ -115,6 +120,7 @@ function deulo_mp_write_control() {
         mode: deulo_mp_role(),
         ip:   string(_rt.host_ip),
         port: _rt.port,
+        join_code: string(_rt[$ "join_code"] ?? ""),
         seq:  _rt.control_seq,
     };
     save_json_file(mp_dir() + "/mp_control.json", _ctrl);
@@ -159,6 +165,16 @@ function deulo_mp_apply_ip(_text) {
     if (_s == "") { return; }
     _rt.host_ip        = _s;
     _rt.config.host_ip = _s;
+    mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
+    deulo_mp_write_control();
+}
+
+function deulo_mp_apply_join_code(_text) {
+    var _rt = __deulo_multiplayer_runtime();
+    var _s  = string_trim(string(_text));
+    if (string_length(_s) > 32) { _s = string_copy(_s, 1, 32); }
+    _rt.join_code        = _s;
+    _rt.config.join_code = _s;
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     deulo_mp_write_control();
 }
@@ -358,6 +374,30 @@ function deulo_mp_ip_row(_menu) {
     }, [_value]);
 }
 
+function deulo_mp_join_code_row(_menu) {
+    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_join_code")), DEULO_MP_ROW, true)
+        .set_tap_callback(function() {
+            var _rt = __deulo_multiplayer_runtime();
+            text_input_popup(
+                ANCHOR.wrap_for_local(deulo_mp_str("popup_join_code")),
+                string(_rt[$ "join_code"] ?? ""),
+                120,
+                deulo_mp_apply_join_code,
+                []);
+        }, []);
+    _element.text_label.set_max_width(70);
+
+    var _value = ANCHOR.text(_element)
+        .set_align(Align.RightIn, Align.Middle)
+        .set_x(-7)
+        .set_lut(COMMON_LUT)
+        .set_max_width(84);
+    _value.set_think_callback(function(_value) {
+        var _c = string(__deulo_multiplayer_runtime()[$ "join_code"] ?? "");
+        _value.set_text(_c == "" ? deulo_mp_str("join_code_empty") : _c);
+    }, [_value]);
+}
+
 function deulo_mp_port_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_port")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
@@ -461,11 +501,13 @@ function deulo_mp_open_category() {
     deulo_mp_instance_row(_menu);
     deulo_mp_cycle_row(_menu);
     deulo_mp_ip_row(_menu);
+    deulo_mp_join_code_row(_menu);
     deulo_mp_port_row(_menu);
     deulo_mp_sync_row(_menu);
     deulo_mp_interval_row(_menu);
 
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_relay")), DEULO_MP_NOTE_ROW, false);
+    _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_join_code")), DEULO_MP_NOTE_ROW, false);
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_instance")), DEULO_MP_NOTE_ROW, false);
 }

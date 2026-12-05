@@ -17,19 +17,25 @@ row_status             = "Status"
 row_instance           = "Instance"
 row_mode               = "Mode"
 row_host_ip            = "Host IP (Join)"
+row_join_code          = "Join code"
 row_port               = "Port"
 row_sync_world         = "Sync world (Join)"
 row_interval           = "Sync interval"
 
 # Text input popups
 popup_host_ip          = "Host IP"
+popup_join_code        = "Join code (same on both PCs)"
 popup_port             = "Port"
 popup_interval         = "Sync every N frames (1-30)"
 
 # Notes under the rows
 note_relay             = "Needs MomiMpRelay running."
+note_join_code         = "Join code: any word, same on both PCs."
 note_hard_save         = "Switching to Host/Join hard-saves."
 note_instance          = "Instance: use p2 for a 2nd local game."
+
+# Join code value when empty
+join_code_empty        = "not set"
 
 # Mode values
 role_off               = "Off"
@@ -54,6 +60,7 @@ status_error_detail    = "Error: {}"
 # This section must stay at the end of the file.
 [mod_configs]
 host_ip       = "Host IP (Join)"
+join_code     = "Join code"
 port          = "Port"
 sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
