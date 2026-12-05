@@ -87,8 +87,6 @@ public sealed class RelayHost
                 if (session is null)
                     return;
                 session.Inbox.Writer.TryComplete();
-                if (bindings.Release(session) is { } pid)
-                    states.TryRemove(pid, out _);
                 sessions.TryRemove(session, out _);
                 session.Dispose();
                 Refresh();
@@ -169,6 +167,9 @@ public sealed class RelayHost
             {
                 await foreach (var packet in session.Inbox.Reader.ReadAllAsync(token))
                 {
+                    // Packets still queued from a closed session are stale; ReadAllAsync would keep draining them.
+                    if (session.Closed.IsCancellationRequested)
+                        break;
                     try
                     {
                         await HandlePacket(session, packet, token);
@@ -179,6 +180,12 @@ public sealed class RelayHost
                 }
             }
             catch (OperationCanceledException) { }
+            finally
+            {
+                // Released only here, after the last packet, so a queued state cannot re-bind a closed session.
+                if (bindings.Release(session) is { } pid)
+                    states.TryRemove(pid, out _);
+            }
         }
         async Task HandlePacket(ClientSession session, RelayPacket packet, CancellationToken token)
         {

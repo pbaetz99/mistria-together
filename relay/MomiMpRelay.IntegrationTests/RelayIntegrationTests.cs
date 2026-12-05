@@ -141,6 +141,34 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task DisconnectWithQueuedStatesNeverLocksOutThePlayerId()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        var padding = new string('x', 900);
+        // Each round leaves with a burst of states still queued in the host inbox (below its 256 cap).
+        for (var round = 0; round < 5; round++)
+        {
+            var disconnects = CountOf(host.Output, "Disconnected");
+            using (var peer = await RawPeer.ConnectAsync(port))
+            {
+                for (var tick = 0; tick < 200; tick++)
+                    peer.SendJson($"{{\"player_id\":\"joiner\",\"tick\":{tick},\"pad\":\"{padding}\"}}", LiteNetLib.DeliveryMethod.Unreliable);
+                peer.Flush();
+                await Task.Delay(5);
+            }
+            Assert.True(await WaitUntilAsync(() => CountOf(host.Output, "Disconnected") > disconnects, TimeSpan.FromSeconds(10)), host.Output);
+        }
+        using var last = await RawPeer.ConnectAsync(port);
+        last.SendJson("{\"player_id\":\"joiner\",\"tick\":999}");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(async () => { await last.PumpAsync(TimeSpan.FromMilliseconds(20)); return await HasPlayerTickAsync(remote, "joiner", 999); }, TimeSpan.FromSeconds(10)), host.Output);
+        Assert.DoesNotContain("already in use", host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task SnapshotRateLimitSurvivesReconnectAndDisconnectCancelsTheJob()
     {
         const string SnapRequest = "{\"mp_msg\":\"snap_req\"}";
@@ -409,6 +437,8 @@ public sealed class RelayIntegrationTests
             }
             while (DateTime.UtcNow < end);
         }
+
+        public void Flush() => _net.TriggerUpdate();
 
         // Stop sends a disconnect, so this is a graceful leave.
         public void Dispose() => _net.Stop();
