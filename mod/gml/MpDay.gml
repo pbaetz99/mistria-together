@@ -162,3 +162,100 @@ function mp_joiner_day_tick() {
     global.mp_day_save_pending = true;
     mp_request_world_resync();
 }
+
+// Two players in one double bed: host on the left, joiner on the right. The game shifts sleepers only for a
+// spouse (Furniture.gml:1928-1932); without this both would lie on exactly the same spot.
+function mp_bed_side_tick() {
+    if !instance_exists(obj_ari) { return; }
+    var _ba = obj_ari.par.base_animation();
+    if _ba != AnimationName.SleepLoop && _ba != AnimationName.SleepEnd { return; }
+    if ARI.has_spouse() { return; }
+    var _b = ARI.last_bed_used;
+    if _b == undefined || _b.location_id != CURRENT_LOCATION_ID { return; }
+    var _n = GRID.node_parent[_b.ni];
+    if _n == undefined || _n.prototype[$ "bed_kind"] != BedKind.Double { return; }
+    var _c = _n.top_left_x * 8 + bed_sleep_offset(_n.object_id).x;
+    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -10 : 10); }
+}
+
+// Abort sleep: in multiplayer the bed first only lays you down. The real sleep (end of day) starts once the
+// partner lies down too, sleeps or is gone, or at 1:50 so waiting never ends in fainting. E or moving gets you up.
+#macro MP_BED_GRACE_FRAMES 30
+global.mp_bed_wait     = undefined;   // { node, f } while lying in bed and waiting
+global.mp_sleep_go     = false;       // lets one bed interaction through to the game's own sleep popup
+global.mp_partner_zw   = false;       // partner was in bed last frame (for the hint)
+
+function mp_partner_lets_bed_go() {
+    if !mp_partner_connected() { return true; }
+    var _p = global.mp_partner;
+    return _p == undefined || _p[$ "zw"] == true || _p[$ "zz"] == true
+        || (_p[$ "cal"] != undefined && _p.cal > CALENDAR.time);
+}
+
+// object.interact override: only beds, only while the partner is up.
+function mp_bed_interact(_node) {
+    var _proto = _node[$ "prototype"];
+    if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
+    if global.mp_sleep_go || deulo_mp_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
+    if mp_partner_lets_bed_go() { return undefined; }
+    var _p = popup_creator("misc_local/bed", "misc_local/mp_bed_wait");
+    _p.create_button("misc_local/cancel");
+    _p.create_button("misc_local/sleep", mp_bed_wait_start, [_node]);
+    _p.spawn();
+    return true;
+}
+
+function mp_bed_wait_start(_node) {
+    ARI.last_bed_used = { location_id: CURRENT_LOCATION_ID, ni: GRID.node_index_for_cell(_node.top_left_x, _node.top_left_y) };
+    var _wp = player_wake_position();
+    obj_ari.x = _wp.pos.x;
+    obj_ari.y = _wp.pos.y;
+    obj_ari.fsm.change_state(PlayerState.Dummy);  // lying like after waking (AriUtils.gml:113-117)
+    obj_ari.cardinal = Cardinal.South;
+    obj_ari.par.set_cardinal(Cardinal.South);
+    obj_ari.set_animation(AnimationName.SleepLoop);
+    update_depth_items(obj_ari);
+    global.mp_bed_wait = { node: _node, f: 0 };
+    create_notification("misc_local/mp_bed_waiting", 240);
+}
+
+function mp_bed_wait_end() {
+    global.mp_bed_wait = undefined;
+    if !instance_exists(obj_ari) { return; }
+    obj_ari.set_animation(AnimationName.Idle);
+    obj_ari.fsm.change_state(PlayerState.Default);
+}
+
+// Every frame: get up, or go to sleep for real once the partner is in bed too.
+function mp_bed_wait_tick() {
+    var _pzw = global.mp_partner != undefined && global.mp_partner[$ "zw"] == true;
+    var _was = global.mp_partner_zw;
+    global.mp_partner_zw = _pzw;
+    if _pzw && !_was && global.mp_bed_wait == undefined && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
+        create_notification("misc_local/mp_partner_in_bed", 180);
+    }
+
+    var _w = global.mp_bed_wait;
+    if _w == undefined { return; }
+    if !instance_exists(obj_ari) { global.mp_bed_wait = undefined; return; }
+    // A scripted scene took over the player: stop waiting without touching its state.
+    if obj_ari.fsm.current_state_id() != PlayerState.Dummy { global.mp_bed_wait = undefined; return; }
+    _w.f += 1;
+    if _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
+        || INPUT.pressed(InputId.Down) || INPUT.pressed(InputId.Left) || INPUT.pressed(InputId.Right)) {
+        mp_bed_wait_end();
+        return;
+    }
+    if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }  // partner check reads a file: not every frame
+    if mp_partner_lets_bed_go() || CLOCK.time >= hours(25) + minutes(50) {
+        var _node = _w.node;
+        mp_bed_wait_end();
+        global.mp_sleep_go = true;
+        interact(_node);                                   // the game's own bed popup (Interact.gml:695)
+        global.mp_sleep_go = false;
+        var _pop = ANCHOR.get_menu(Menu.Popup);
+        if _pop != undefined { ANCHOR.tap_node(_pop.buttons.get(1)); }  // "Sleep", as StoryExecutor.gml:204 does
+        return;
+    }
+    if _w.f % 600 == 0 { create_notification("misc_local/mp_bed_waiting", 240); }
+}

@@ -237,6 +237,14 @@ function mp_room_pos_has_object(_gx, _gy) {
     return GRID.node_object_id[_ni] != undefined || GRID.node_collideable[_ni];
 }
 
+// Lying in a bed (own bed after waking) is where the player belongs, not an overlap to fix.
+function mp_room_pos_is_bed(_gx, _gy) {
+    var _ni = GRID.try_node_index_for_room_position(_gx, _gy);
+    if _ni == undefined { return false; }
+    var _n = GRID.node_parent[_ni];
+    return _n != undefined && _n.prototype[$ "bed_kind"] != undefined;
+}
+
 function mp_safe_room_position_near(_gx, _gy) {
     if GRID == undefined { return undefined; }
     for (var _r = 8; _r <= 96; _r += 8) {
@@ -426,7 +434,7 @@ function mp_world_apply(snapshot) {
 
     var target_x = keep_x;
     var target_y = keep_y;
-    if mp_room_pos_has_object(keep_x, keep_y) {
+    if mp_room_pos_has_object(keep_x, keep_y) && !mp_room_pos_is_bed(keep_x, keep_y) {
         var _moved = false;
         if snapshot[$ "host_pid"] != undefined {
             var _hg = mp_find_ghost(string(snapshot.host_pid));

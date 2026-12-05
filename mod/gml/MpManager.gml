@@ -146,15 +146,25 @@ function mp_write_state() {
         clk:         CLOCK.time,
         whost:       mp_is_host(),
         zz:          mp_asleep(),
+        zw:          global.mp_bed_wait != undefined,
         wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
     };
+    global.mp_last_state = state;
     save_text_file(mp_dir() + "/out.json", json_stringify(state)); // compact: save_json_file pretty-prints
 }
 
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
+    // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
+    var _s = global[$ "mp_last_state"];
+    if _s != undefined {
+        _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session;
+        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
+        save_text_file(mp_dir() + "/out.json", json_stringify(_s));
+        return;
+    }
     save_text_file(mp_dir() + "/out.json", json_stringify({
         player_id: mp_client_id(),
         name:      string(ARI.name),

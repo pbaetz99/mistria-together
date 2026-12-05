@@ -48,11 +48,14 @@ function deulo_multiplayer_frame() {
     var _in = instance_exists(obj_ari);
     if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
         _rt.in_world = false;
+        global.mp_last_state = undefined;
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; }
     if (deulo_mp_role() == "off") { return; }
 
     mp_sample();
+    mp_bed_side_tick();
+    mp_bed_wait_tick();
     _rt.fc += 1;
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         var _t0 = get_timer();
@@ -74,6 +77,7 @@ function deulo_multiplayer_register_callbacks() {
     _rt.hooks = true;
 
     mmapi_filter("local.missing", deulo_mp_local_missing);
+    mmapi_override("object.interact", mp_bed_interact);
     mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
     mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
     mmapi_register(deulo_multiplayer_install);
