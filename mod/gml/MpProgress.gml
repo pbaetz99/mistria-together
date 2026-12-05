@@ -360,6 +360,14 @@ function mp_prog_museum_poll() {
 
 function mp_prog_on_museum(_ev) {
     if (MUSEUM_PROGRESS[_ev.i] != true) { register_item_to_museum(_ev.i); }
+    // An open donation basket took its limits when it opened (MuseumDonationMenu.gml:2-8); donating the item
+    // from it again would pay the set reward twice. Block it there and hand it back. Recipe menus also limit.
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if (_m != undefined && _m[$ "recipe"] == undefined && _m.left.maximum_item_counts[_ev.i] == 1) {
+        _m.left.maximum_item_counts[_ev.i] = 0;
+        var _n = _m.left.item_id_quantity(_ev.i);
+        if (_n > 0) { _m.left.remove(_ev.i, _n); ARI.give_item(_ev.i, _n, false, false); }
+    }
     var _st = mp_progress_state();
     if (_st.museum != undefined) { _st.museum[_ev.i] = true; }
 }
