@@ -6,7 +6,26 @@ In diesem Ordner:
 - MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation)
 - VERSION.txt        = Stand des Mods. Muss bei euch beiden gleich sein.
 
-Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.1" (5 Minuten).
+Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.1.2" (5 Minuten).
+
+
+Update auf 5.1.2 (wenn du schon 5.1 oder eine ältere Version hast)
+------------------------------------------------------------------
+1. Das Spiel schließen.
+2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > MomiMpRelay.exe
+   anklicken > "Task beenden". (Seit 5.1 hat es kein Fenster, deshalb muss es so beendet werden.)
+3. Den Ordner ...\Fields of Mistria\mods\Multiplayer löschen und den neuen aus diesem Paket hineinkopieren.
+4. Die alte MomiMpRelay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
+   Benutzt du MomiMpRelay-mit-Fenster.exe, ersetze auch die.
+5. MOMI noch einmal ausführen ("Install").
+6. Die neue MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
+7. Das Spiel starten und auf "Continue" klicken. Fertig. VERSION.txt muss bei euch beiden gleich sein.
+
+Neu in 5.1.2:
+- Weniger Abstürze und Hänger: beim Laden der Farm des anderen, in Ställen, bei offenen Kisten und im Bett.
+- Beendet die andere ihr Spiel, wartet deins nicht mehr ewig auf sie.
+- Stürzt das Spiel ab, geht der Fehlerbericht von allein an den anderen PC (siehe "Absturzberichte").
+- Das Verbindungsprogramm schreibt eine Protokolldatei (siehe "Wenn es nicht klappt").
 
 
 Update auf 5.1 (wenn du schon eine ältere Version hast)

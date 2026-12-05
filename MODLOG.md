@@ -2,6 +2,28 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Version 5.1.2 (Zweig release/5.1.2)
+
+### Was sich für die Spielerinnen ändert
+- Weniger Abstürze und Hänger (feat/hardening, 7 Fixes): Welt-Kopie während des Laufens, im Stall oder Gebäude und bei
+  fehlendem Gitter stürzt nicht mehr ab; offene Abgabekiste oder Lager schließt sich, wenn der Partner sie wegnimmt;
+  Rollenwechsel im Bett lässt sie aufstehen; ein beendetes oder abgestürztes Spiel des Partners hält Tagesende, Bett
+  und Uhr nicht mehr fest.
+- Absturzberichte: stürzt das Spiel ab, schickt das Verbindungsprogramm den Bericht von allein an den Partner-PC
+  (feat/crashreport; begrenzt und abgesichert, geht beim nächsten Verbinden raus).
+- Verbindungsprogramm schreibt `relay.log` in `momi_mp` (feat/relaylog; rollt bei 1 MB, mit Start, Ende, Absturz).
+- Merge ohne Konflikte; Program.cs trägt beides (Absturz-Handler und Log-Datei, `crash` an Host und Client).
+- Versionsnummer in `mod/manifest.json` und `MpBoot.gml` (`mmapi_mod_declare`) jetzt 5.1.2.
+
+### Vor dem Ausliefern im Labor (alle noch offen)
+1. H1–H5 aus tests/lab/TESTS.md („Härtung“, feat/hardening).
+2. Absturzbericht-Tests (im Labor, nur mit Scratch-Ordner und Scratch-Ports): Bericht der Joinerin kommt beim Host an und
+   umgekehrt; Bericht bleibt bei getrenntem Partner liegen und geht beim Verbinden raus; kaputte crash_last.txt
+   schluckt keinen Bericht; Begrenzung (nicht mehr als einer je Minute angenommen). In tests/lab/TESTS.md fehlt dafür
+   noch ein Abschnitt; Unit- und Integrationstests: relay/MomiMpRelay.Tests/CrashReportTests.cs.
+3. N1–N6 (Eingebaut, Welle 1), noch nie im Labor gelaufen.
+4. Danach: tools/deploy.sh --prod, tools/package.sh upload, VERSION.txt vergleichen lassen.
+
 ## 05.12.2026
 
 ### Auftrag
