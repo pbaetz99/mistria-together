@@ -184,8 +184,8 @@ function mp_mar_show(_q) {
         var _p = popup_creator(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_q.from])));
         _p.create_button(_wed ? "misc_local/mp_vow_no"  : "misc_local/no",  mp_mar_answer, [_q.q, false]);
         _p.create_button(_wed ? "misc_local/mp_vow_yes" : "misc_local/yes", mp_mar_answer, [_q.q, true]);
-        _q.pop = _p;
         _p.spawn();
+        _q.pop = _p;
     } catch (_e) {
         show_debug_message("[MOMI-MP] marriage question failed: " + string(_e));
         mp_mar_answer(_q.q, false);
@@ -251,6 +251,7 @@ function mp_mar_set_date(_ui) {
 }
 
 // ---------------------------------------------------------------- ceremony and married life
+
 // The ceremony ended (No, timeout) while our "I do" window is still open: take it away, an answer would go nowhere.
 function mp_mar_drop_vow_window() {
     var _m = global.mp_mar;
@@ -261,7 +262,6 @@ function mp_mar_drop_vow_window() {
     if _p != undefined && _p[$ "close_requested"] != true { _p.close(); }
 }
 
-
 function mp_mar_check_wed() {
     var _m = global.mp_mar;
     var _w = _m.wed;
@@ -269,8 +269,8 @@ function mp_mar_check_wed() {
     if _w.me == false || _w.they == false {
         if _w.they == false { mp_mar_toast("not_ready", [deulo_mp_partner_name()]); }
         _m.wed = undefined;
-        mp_mar_drop_vow_window();
         _m.cool = mp_mar_day_of(CALENDAR.time);
+        mp_mar_drop_vow_window();
     } else if _w.me == true && _w.they == true {
         _m.wed = undefined;
         mp_bond_apply("married", global.mp_bond.wd, global.mp_bond.v + 1); // both count v+1; a difference heals by reconcile
