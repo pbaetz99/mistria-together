@@ -738,7 +738,7 @@ function mp_prog_on_manger(_ev) {
 
 // Bought at Ryis (obj_ryis_store.gml:110-125, 303-311) or placed (Decor.gml): no grid object the scan sees.
 function mp_prog_home_state() {
-    return { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true,
+    return { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true, vr: DECOR.variant,
              wp: DECOR.serialize_wallpapers(), fl: DECOR.serialize_floorings() };
 }
 
@@ -754,14 +754,17 @@ function mp_prog_home_poll() {
 }
 
 function mp_prog_on_home(_ev) {
+    var _was = mp_prog_home_state(); // for the toast and the new look (MpHousing.gml)
     if (_ev.fx && FARM_EXPANDED != true) {
         expand_farm();
         if (CURRENT_LOCATION_ID == LocationId.Farm) { CAMERA.room_view_bound_width = room_width(); }
     }
     if (_ev.hu > DECOR.size_upgrade) { DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], _ev.hu); }
     if (_ev.uf) { DECOR.upper_floor = true; }
-    DECOR.wallpapers = deserialize_wallpapers(_ev.wp); // new looks show on the next room entry
+    if (_ev[$ "vr"] != undefined) { DECOR.variant = _ev.vr; } // the outside is drawn at the next room entry (Decor.gml:458)
+    DECOR.wallpapers = deserialize_wallpapers(_ev.wp);
     DECOR.floorings = deserialize_floorings(_ev.fl);
+    mp_housing_on_home(_was, _ev); // toast, recipe scroll, wallpaper and flooring of the room you stand in
     mp_progress_state().home = json_stringify(mp_prog_home_state());
 }
 
