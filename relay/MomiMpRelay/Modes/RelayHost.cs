@@ -115,19 +115,27 @@ public sealed class RelayHost
             string? last = null;
             while (!ct.IsCancellationRequested)
             {
-                var raw = await RelayFileStore.ReadTextSharedAsync(_outPath, ct);
-                if (raw is not null && raw != last)
+                try
                 {
-                    last = raw;
-                    var state = PlayerState.Parse(raw);
-                    if (state is not null)
+                    var raw = await RelayFileStore.ReadTextSharedAsync(_outPath, ct);
+                    if (raw is not null && raw != last)
                     {
-                        hostPid = state.PlayerId;
-                        bindings.BindLocal(hostToken, hostPid);
-                        states[state.PlayerId] = state.Payload;
-                        await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, ct);
-                        PushToAll();
+                        last = raw;
+                        var state = PlayerState.Parse(raw);
+                        if (state is not null)
+                        {
+                            hostPid = state.PlayerId;
+                            bindings.BindLocal(hostToken, hostPid);
+                            states[state.PlayerId] = state.Payload;
+                            await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, ct);
+                            PushToAll();
+                        }
                     }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // One bad state must never end the session.
+                    RelayLogger.Error($"[HOST] Local state update failed: {ex.Message}");
                 }
                 await Task.Delay(PollMs, ct);
             }

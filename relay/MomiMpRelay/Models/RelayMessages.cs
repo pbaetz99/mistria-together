@@ -179,7 +179,11 @@ public sealed record PlayerState(string PlayerId, JsonObject Payload) : IRelayMe
     public static PlayerState? Parse(JsonObject payload)
     {
         var playerId = payload["player_id"]?.GetValue<string>();
-        return string.IsNullOrWhiteSpace(playerId) ? null : new PlayerState(playerId, payload);
+        if (string.IsNullOrWhiteSpace(playerId))
+            return null;
+        // Throws (the string callers return null) on JSON that parses but cannot be written back, e.g. a lone surrogate.
+        _ = payload.ToJsonString();
+        return new PlayerState(playerId, payload);
     }
 }
 

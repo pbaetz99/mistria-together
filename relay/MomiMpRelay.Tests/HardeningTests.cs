@@ -163,8 +163,42 @@ public sealed class HardeningTests
     [InlineData("{\"mp_msg\":\"snap_begin\",\"name\":5,\"chunks\":\"x\"}")]
     [InlineData("{\"mp_msg\":\"snap_begin\",\"chunks\":1e99}")]
     [InlineData("{\"players\":\"nope\",\"mp_msg\":[]}")]
+    [InlineData("{\"player_id\":\"j\",\"name\":\"\\ud800\"}")]
     public void MalformedJsonNeverThrows(string json) =>
         Assert.Null(Record.Exception(() => RelayMessageParser.Parse(json)));
+
+    [Theory]
+    [InlineData("{\"player_id\":\"j\",\"name\":\"\\ud800\"}")]
+    [InlineData("{\"player_id\":\"j\",\"\\ud800\":1}")]
+    [InlineData("{\"player_id\":\"j\",\"a\":{\"\\ud800\":1}}")]
+    public void StateThatCannotBeReserializedIsRejected(string json)
+    {
+        Assert.Null(RelayMessageParser.Parse(json));
+        Assert.Null(PlayerState.Parse(json));
+    }
+
+    public static IEnumerable<object[]> PeerPayloads()
+    {
+        yield return ["{\"player_id\":\"j\",\"a\":{\"k\":1,\"k\":2}}"];
+        yield return ["{\"player_id\":\"j\",\"a\":1,\"a\":2}"];
+        yield return ["{\"player_id\":\"j\",\"name\":\"\\ud800\"}"];
+        yield return ["{\"player_id\":\"j\",\"a\":{\"\\ud800\":1}}"];
+        yield return ["{\"player_id\":\"j\",\"\\ud800\":1}"];
+        yield return ["{\"player_id\":\"j\",\"n\":1e999999}"];
+        yield return ["{\"player_id\":\"j\",\"d\":" + new string('[', 62) + new string(']', 62) + "}"];
+        yield return ["{\"player_id\":\"j\",\"d\":" + new string('[', 63) + new string(']', 63) + "}"];
+    }
+
+    [Theory]
+    [MemberData(nameof(PeerPayloads))]
+    public void AcceptedStateAlwaysSurvivesTheHostRemoteBuild(string json)
+    {
+        if (RelayMessageParser.Parse(json) is not PlayerState state)
+            return;
+        var states = new ConcurrentDictionary<string, JsonObject> { ["j"] = state.Payload, ["h"] = new JsonObject { ["player_id"] = "h" } };
+
+        Assert.Null(Record.Exception(() => RelayHost.BuildRemoteJson(states, "h")));
+    }
 
     [Fact]
     public void DeeplyNestedJsonNeverThrows() =>

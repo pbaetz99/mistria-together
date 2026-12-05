@@ -122,6 +122,25 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task HostSurvivesStateThatCannotBeReserialized()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "secret");
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var peer = await RawPeer.ConnectAsync(port, "momi-mp/secret");
+        peer.SendJson("{\"player_id\":\"j\",\"name\":\"\\ud800\"}");
+        await peer.PumpAsync(TimeSpan.FromMilliseconds(500));
+        // The host game writes its next frame: the main loop rebuilds remote.json from every stored state.
+        await File.WriteAllTextAsync(Path.Combine(workspace.HostDirectory, "out.json"), "{\"player_id\":\"host-player\",\"tick\":2}");
+        await peer.PumpAsync(TimeSpan.FromMilliseconds(1500));
+        Assert.False(host.HasExited, host.Output);
+        peer.SendJson("{\"player_id\":\"j\",\"tick\":3}");
+        var remote = Path.Combine(workspace.HostDirectory, "remote.json");
+        Assert.True(await WaitUntilAsync(async () => { await peer.PumpAsync(TimeSpan.FromMilliseconds(20)); return await HasPlayerTickAsync(remote, "j", 3); }, TimeSpan.FromSeconds(10)), host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReportsReconnectAfterHostShutdown()
     {
         using var workspace = new TestWorkspace();
@@ -313,5 +332,48 @@ public sealed class RelayIntegrationTests
             _process.WaitForExit(5000);
         }
         public void Dispose() => Stop();
+    }
+
+    /// <summary>A bare LiteNetLib peer that sends hand-made relay packets, like a hostile or crashing joiner.</summary>
+    sealed class RawPeer : IDisposable
+    {
+        readonly LiteNetLib.NetManager _net = new(new LiteNetLib.EventBasedNetListener());
+        LiteNetLib.NetPeer _peer = null!;
+
+        public static async Task<RawPeer> ConnectAsync(int port, string key = "momi-mp")
+        {
+            var raw = new RawPeer();
+            raw._net.Start();
+            raw._peer = raw._net.Connect("127.0.0.1", port, key);
+            Assert.True(await WaitUntilAsync(() =>
+            {
+                raw._net.PollEvents();
+                return raw._peer.ConnectionState == LiteNetLib.ConnectionState.Connected;
+            }, TimeSpan.FromSeconds(10)));
+            return raw;
+        }
+
+        public void SendJson(string json, LiteNetLib.DeliveryMethod method = LiteNetLib.DeliveryMethod.ReliableOrdered)
+        {
+            var bytes = Encoding.UTF8.GetBytes(json);
+            var packet = new byte[bytes.Length + 1];
+            packet[0] = 1; // RelayPacketKind.Json
+            bytes.CopyTo(packet, 1);
+            _peer.Send(packet, method);
+        }
+
+        public async Task PumpAsync(TimeSpan duration)
+        {
+            var end = DateTime.UtcNow + duration;
+            do
+            {
+                _net.PollEvents();
+                await Task.Delay(10);
+            }
+            while (DateTime.UtcNow < end);
+        }
+
+        // Stop sends a disconnect, so this is a graceful leave.
+        public void Dispose() => _net.Stop();
     }
 }
