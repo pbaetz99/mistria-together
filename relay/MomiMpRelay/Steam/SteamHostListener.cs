@@ -14,7 +14,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
     TimeSpan? idleTimeout = null) : IPeerListener
 {
     const int PumpMs = 5, RecoverMs = 100, MaxMisses = 5;
-    const long LockMs = 30_000;
+    const long LockMs = 30_000, HelloGapMs = 1_000;
     sealed record Pending(SteamHandshake.Host Handshake, long Since);
     /// <summary>Wrong Auths in a row from one friend; at <see cref="MaxMisses"/> their Hellos go unanswered for <see cref="LockMs"/>.</summary>
     readonly record struct Misses(int Count, long LockedUntil);
@@ -67,6 +67,10 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         Reject(steam, message.From, RejectReason.WrongCode, log: false);
                         return;
                     }
+                    // A Hello costs two modular exponentiations, so a friend who floods them must not stall the pump:
+                    // while their last challenge is still open, a new Hello within HelloGapMs goes unanswered.
+                    if (pending.TryGetValue(message.From, out var open) && _now() - open.Since < HelloGapMs)
+                        return;
                     // A known partner may start over (the game restarted); their old link ends only once they have proven the code.
                     if (peer is null && !hasRoom())
                     {

@@ -54,7 +54,7 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
   könnte), noch ein Mitschnitt. Jeder Tipp kostet einen Online-Versuch (Auth beim Host, oder bei einem falschen Host die
   Antwort des Joiners, je Versuch ein Tipp). Nach 5 falschen Auth in Folge beantwortet der Host die Hellos dieses Freundes
   30 s lang nur mit Reject (ohne Rechnen, ohne Logzeile). Das PBKDF2 mit festem Salt entfällt. Ein Hello kostet den Host zwei
-  Potenzierungen (wenige ms); bei einer Freundesliste kein Problem.
+  Potenzierungen (rund 10 ms); solange die letzte Challenge eines Freundes offen ist, bleibt ein Hello binnen 1 s unbeantwortet.
 
 ## Quellen
 partner.steamgames.com/doc/sdk/api · /doc/api/ISteamNetworkingMessages · /doc/features/multiplayer/steamdatagramrelay ·

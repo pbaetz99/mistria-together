@@ -18,7 +18,7 @@ namespace MomiMpRelay.Steam;
 /// a confirmation MAC (M1 joiner, M2 host) over role label, both SteamIDs, nonceJ, salt, A and B, so nothing can be replayed,
 /// reflected or moved to another pair. Nothing a friend can record or provoke lets them test a guess offline; each guess costs
 /// one online Auth, which the host throttles. Shortcut: an impostor host still gets one guess per joiner attempt (inherent to
-/// every PAKE), and a Hello costs the host two modular exponentiations (~ms); fine for a friends list.
+/// every PAKE), and a Hello costs the host two modular exponentiations (~10 ms), so a Hello within 1 s of a friend's open challenge goes unanswered.
 /// </summary>
 static class SteamHandshake
 {

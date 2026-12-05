@@ -437,6 +437,22 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
+    public async Task HelloFloodFromAFriendGetsOneChallengeAtATime()
+    {
+        var pair = new Pair();
+        var now = 0L;
+        await using var host = new HostHarness(pair.Host, clock: () => Interlocked.Read(ref now));
+        var raw = new RawPeer(pair.Joiner, 1);
+        for (var i = 0; i < 20; i++)
+            raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        Assert.Null(await raw.NextAsync(300)); // the other 19 cost the host nothing
+
+        Interlocked.Add(ref now, 1_001); // a joiner who really starts over is answered again
+        Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
+    }
+
+    [Fact]
     public async Task FriendGuessingTheCodeIsLockedOutForAWhile()
     {
         var pair = new Pair();
