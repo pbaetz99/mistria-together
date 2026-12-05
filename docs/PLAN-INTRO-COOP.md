@@ -198,6 +198,8 @@ Die Tests laufen erst, wenn du gerade nicht spielst. Labor: `~/.cache/mistria-la
 1. Beide fangen neu an: Stufe 1 und Stufe 2 (Intro im Gleichschritt) werden gebaut.
 2. Haustier: jede Person ihr eigenes.
 3. Ihr Prolog läuft immer (kein Überspringen beim späteren Beitritt).
+4. In Zwischensequenzen sind immer beide Spieler zu sehen (ersetzt Stufe 1, Schritt 3 „Geist ausblenden“). Spielen beide
+   dieselbe Szene, steht die Partnerfigur neben der eigenen (Host links, Joinerin rechts), sonst an ihrer echten Position.
 
 ## Offene Fragen an euch
 
