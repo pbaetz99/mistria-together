@@ -103,11 +103,12 @@ function mp_tick() {
     mp_scan_animals();
     mp_write_state();
     mp_read_state();
+    mp_sleep_gate_tick();
     mp_joiner_day_tick();
 }
 
 function mp_write_state() {
-    if !instance_exists(obj_ari) { return; }
+    if !instance_exists(obj_ari) { mp_write_sleep_state(); return; }
 
     var att = -1;
     if obj_ari.par.attachment != undefined {
@@ -132,11 +133,28 @@ function mp_write_state() {
         cal:         CALENDAR.time,
         clk:         CLOCK.time,
         whost:       mp_is_host(),
+        zz:          mp_asleep(),
         wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
     };
     save_json_file(mp_dir() + "/out.json", state);
+}
+
+// On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
+function mp_write_sleep_state() {
+    save_json_file(mp_dir() + "/out.json", {
+        player_id: mp_client_id(),
+        name:      string(ARI.name),
+        location_id: -1,
+        x: 0, y: 0, path: [],
+        evs:    global.mp_ev_queue,
+        evsess: global.mp_ev_session,
+        cal:    CALENDAR.time,
+        clk:    CLOCK.time,
+        whost:  mp_is_host(),
+        zz:     mp_asleep(),
+    });
 }
 
 function mp_read_state() {
@@ -148,7 +166,9 @@ function mp_read_state() {
         return;
     }
     var players = data.players;
+    global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {
+        if string(players[i][$ "player_id"]) != mp_client_id() { global.mp_partner = players[i]; }
         mp_update_ghost(players[i]);
         mp_apply_player_events(players[i]);
     }
@@ -159,7 +179,8 @@ function mp_read_state() {
             if s[$ "whost"] != true { continue; }
             mp_day_remember_host(s);
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
-            if global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined
+            // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
+            if global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
                && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
                 CLOCK.time = s.clk;
             }

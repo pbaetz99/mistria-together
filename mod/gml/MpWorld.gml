@@ -11,6 +11,16 @@ function mp_serialize_world_facts() {
 
 global.mp_world_adopted = false;
 
+// Items on the ground of a location: the stored ones plus, for the current room, the live ones
+// (the game stores those only when the room ends, Items.gml:687).
+function mp_world_lost_items(i) {
+    var out = serialize_lost_items(GRIDS[i].lost_items);
+    if i == CURRENT_LOCATION_ID {
+        with obj_item { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); }
+    }
+    return out;
+}
+
 function mp_world_serialize() {
     if GRIDS == undefined { return -1; }
     if !instance_exists(obj_ari) { return -1; }
@@ -34,6 +44,7 @@ function mp_world_serialize() {
 
         array_push(locations, {
             loc:  i,
+            lost: mp_world_lost_items(i),
             data: {
                 object_list: blob.object_list,
                 inventories: blob.inventories,
@@ -270,6 +281,7 @@ function mp_world_apply(snapshot) {
 
     var locs = snapshot.locations;
     var applied = 0;
+    var _has_lost = false;
     for (var li = 0; li < array_length(locs); li++) {
         var entry = locs[li];
         var i     = entry.loc;
@@ -295,6 +307,8 @@ function mp_world_apply(snapshot) {
             grid.load(data, tb);
             load_npc_farms(grid);
             grid.is_setup = true;
+            // A fresh grid has no items on the ground; take the host's (restored on room start, Mist.gml:1180).
+            if entry[$ "lost"] != undefined { grid.lost_items = deserialize_lost_items(entry.lost); _has_lost = true; }
             GRIDS[i] = grid;
             applied++;
         } catch (e) {
@@ -372,6 +386,10 @@ function mp_world_apply(snapshot) {
             + (_moved ? ("-> (" + string(target_x) + "," + string(target_y) + ")")
                       : "FAILED (no clear tile; kept original)"));
     }
+
+    // The host's list already holds the items lying here; drop the local copies before the room is
+    // re-entered, or leaving the room would store them a second time (Game.gml:966).
+    if _has_lost { with obj_item { instance_destroy(); } }
 
     var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID));
     itin.set_instant(true);

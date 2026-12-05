@@ -60,7 +60,6 @@ function deulo_multiplayer_register_callbacks() {
     _rt.hooks = true;
 
     mmapi_filter("local.missing", deulo_mp_local_missing);
-    mmapi_override("object.interact", mp_day_bed_interact);
     mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
     mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
     mmapi_register(deulo_multiplayer_install);
