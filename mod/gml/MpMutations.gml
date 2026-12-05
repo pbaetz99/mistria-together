@@ -541,6 +541,17 @@ function mp_apply_player_events(state) {
     if applied_current { mp_grid_rebase(); }
 }
 
+// The game only erases a node when no menu is on it. A Storage menu keeps its node and on close writes to node.renderer
+// (StorageMenu.gml:4-8), which erase_object_renderer destroys without clearing (GridUtils.gml:170-173).
+function mp_erase_object_node(_grid, _ni) {
+    var _node = _grid.node_parent[_ni];
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m != undefined && _node != undefined && _m[$ "node"] == _node { _m.close(true); }
+    var _done = erase_object_node(_grid, _ni);
+    if _node != undefined { _node.renderer = undefined; }
+    return _done;
+}
+
 function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
@@ -573,7 +584,7 @@ function mp_apply_event(grid, ev, is_current) {
         if node.object_id != ev.oid { return false; }
         // The acting player already dropped the contents (Pick.gml:506, GridUtils.gml:287).
         if node[$ "inventory"] != undefined { node.inventory.drain(); }
-        erase_object_node(grid, ni);
+        mp_erase_object_node(grid, ni);
         return true;
     }
 

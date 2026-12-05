@@ -431,3 +431,10 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Erwartet: sie steht sofort auf (Zustand Default, läuft mit den Pfeiltasten), kein Liegen ohne Ausgang; `global.mp_bed_wait` leer (`zw` in `out.json` false).
   Danach `mp_lab_role join` und wieder ins Bett: Wartebild erscheint wie vorher. Vorher: sie blieb liegen, bis die Rolle wieder an war.
   Gegenprobe: eine Szene hat sie übernommen (Zustand nicht Dummy): Rollenwechsel greift nicht in den Zustand ein.
+
+### H4 Abgabekiste offen, während der Partner die Stufe abgibt
+- Schritte: eine Quest mit Abgabekiste (wie in der Abgabekisten-Probe oben: `quest start repair_the_mill`, Kiste steht bei beiden). b öffnet die Kiste (`e` an der Kiste, Lagerfenster
+  bleibt offen, `mmapi.py b mp_lab_box repair_the_mill "" 0` zeigt sie). Auf a: `lab.sh cmd a "quest progress repair_the_mill"` (Abgabe, `p_qg` erreicht b). 3 s warten, dann b: Escape (Fenster schließen).
+  Dasselbe mit der letzten Stufe (`p_qd`). Zusatz: a hebt eine Truhe auf (Hacke/Pick), die b gerade offen hat; b schließt das Fenster.
+- Erwartet: das Lagerfenster von b geht von selbst zu (oder lässt sich ohne Fehler schließen), kein Laufzeitfehler „renderer“/„node“ im Log von b (StorageMenu.gml:4-8),
+  die Kiste ist bei b weg. Vorher: Absturz beim Schließen auf der zerstörten Kisten-Instanz.
