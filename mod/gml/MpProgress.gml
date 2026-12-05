@@ -126,6 +126,7 @@ function mp_prog_num_tick(_k) {
         return;
     }
     if (_n.last == undefined) { _n.last = _cur; return; }
+    if (mp_scene_holding()) { _n.last = _cur; return; } // the host's copy of a shared scene pays (MpIntro.gml)
     if (_cur != _n.last) {
         _n.seq += 1;
         array_push(_n.pend, { q: _n.seq, d: _cur - _n.last });
@@ -495,6 +496,7 @@ function mp_prog_npc_data(_i) {
 }
 
 function mp_prog_npc_poll() {
+    if (mp_scene_holding()) { return; } // hearts from a shared scene come from the host (MpIntro.gml)
     var _st = mp_progress_state();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _d = mp_prog_npc_data(_i);
@@ -512,6 +514,10 @@ function mp_prog_npc_poll() {
 function mp_prog_npc_apply(_d, _exact) {
     var _n = NPCS[_d.n];
     var _old_hp = _n.heart_points;
+    if (!_exact && mp_scene_holding()) { // kept when the scene's own hearts are rolled back
+        var _hh = global.mp_scene.hold.hp;
+        _hh[$ string(_d.n)] = max(_hh[$ string(_d.n)] ?? _d.hp, _d.hp);
+    }
     _n.heart_points = _exact ? _d.hp : max(_n.heart_points, _d.hp);
     _n.gift_flag = _d.gf;
     _n.times_spoken_today = _d.ts;

@@ -54,6 +54,7 @@ function deulo_multiplayer_frame() {
 
     mp_sample();
     _rt.fc += 1;
+    mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         mp_progress_tick(); // MP_PROGRESS_HOOK
         mp_tick();

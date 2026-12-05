@@ -48,6 +48,9 @@ role_join              = "Join"
 # Instance value for the default (first) game
 instance_main          = "main"
 
+# Toast when a story scene waits until the other player is here too ({} = their name)
+scene_waiting          = "Waiting for {} to arrive..."
+
 # Status values
 status_relay_off       = "Relay off"
 status_idle            = "Idle"
