@@ -577,6 +577,7 @@ function deulo_mp_checkbox_row(_menu, _key, _getter, _tap) {
     _box.set_think_callback(function(_box, _getter) {
         _box.set_sprite(_getter() ? spr_ui_generic_checkbox_on : spr_ui_generic_checkbox_off);
     }, [_box, _getter]);
+    return _element;
 }
 
 function deulo_mp_advanced_shown() {
@@ -585,6 +586,7 @@ function deulo_mp_advanced_shown() {
 
 function deulo_mp_toggle_advanced() {
     __deulo_multiplayer_runtime().advanced = !deulo_mp_advanced_shown();
+    __deulo_multiplayer_runtime().menu_follow_advanced = true;
     deulo_mp_menu_refresh();
 }
 
@@ -621,7 +623,7 @@ function deulo_mp_open_category() {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     }
 
-    deulo_mp_checkbox_row(_menu, "row_advanced", deulo_mp_advanced_shown, deulo_mp_toggle_advanced);
+    _rt.advanced_node = deulo_mp_checkbox_row(_menu, "row_advanced", deulo_mp_advanced_shown, deulo_mp_toggle_advanced);
     if (!deulo_mp_advanced_shown()) { return; }
     deulo_mp_port_row(_menu);
     deulo_mp_interval_row(_menu);
@@ -651,6 +653,13 @@ function deulo_mp_menu_redraw_tick() {
     _m.option_scroller.subscribe_to_pilot(_m.option_pilot, 19, 3);
     deulo_mp_open_category();
     ANCHOR.set_active_pilot(_m.option_pilot);
+    // After ticking Advanced the page would start at the top with the new rows out of sight: keep the selection on the
+    // Advanced row and scroll to the end, where the rows appeared (the game's own scroller follows the selection the same way).
+    if (_rt[$ "menu_follow_advanced"] == true) {
+        _rt.menu_follow_advanced = false;
+        if (_rt[$ "advanced_node"] != undefined) { _m.option_pilot.try_force_select(_rt.advanced_node); }
+        _m.option_scroller.scroll_by_amount(10000);
+    }
 }
 
 function deulo_mp_on_menu_opened(_ctx) {
