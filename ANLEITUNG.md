@@ -101,6 +101,9 @@ Nur der Host beendet den Tag. Ihr Bett zeigt dann: „Only the host ends the day
   doppelten Tag.
 - Ihr Spielstand wird nach jedem Tageswechsel automatisch gespeichert. Er enthält ihre Figur und eine Kopie der
   gemeinsamen Welt.
+- Ist sie gerade in der Mine, wenn du schläfst, spielt sie dort ihren Tag zu Ende. Der neue Tag startet bei ihr,
+  sobald sie die Mine verlässt (oder dort um 2:00 Uhr ohnmächtig wird).
+- Legt nichts über Nacht auf den Boden. Ob es den Tageswechsel übersteht, ist nicht getestet.
 
 **Achtung:** Spielt sie später allein, landet alles nur in ihrem Spielstand. Deine Welt bleibt unverändert. Ihr
 gemeinsamer Fortschritt steht im Spielstand des Hosts, also in deinem.
@@ -120,7 +123,7 @@ Getestet (zwei Spiele auf einem PC):
 
 Pro Spieler (getestet): Inventar, Werkzeuge, Fertigkeiten.
 
-Pro Spieler (nicht getestet): Mine. Jeder hat seine eigene.
+Pro Spieler (getestet): Mine. Jeder hat seine eigene, ihr seht euch dort nicht.
 
 Nicht getestet:
 

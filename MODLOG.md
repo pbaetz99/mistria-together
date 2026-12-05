@@ -68,6 +68,36 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
   zufällige 16-hex `client_id` in `momi_mp/client_id.txt`, Name separat; Relay reicht unbekannte Ereignisse durch
   (Fortschritt mit Präfix `p_`); Fortschritt in `mod/gml/MpProgress.gml`, Hooks mit `// MP_PROGRESS_HOOK`.
 
-### Nächster Schritt
-- Welle 1 (Workflow wf_1957dde8-fa4, Zweige wave1/{relay,core,progress,docs}) zusammenführen, deploy, Labor Stufe 1.
-- Prüfen: Relay verwirft `mp_resync` innerhalb 5 s nach dem letzten Snapshot (Neuer-Tag-Pfad).
+### Welle 1 zusammengeführt (Mod 5.0.0, Relay gehärtet)
+- Zweige relay/core/progress/docs in main. Relay: 100 Unit- + 14 Integrationstests grün; Fable-Limit bis 08.12.,
+  Relay-Fixes daher auf Opus.
+- Labortests per MMAPI-Debug-Agent: `tools/lab-up.sh` (Start, Continue, Rollen mit Prüfung, Relays),
+  `tools/mmapi.py <a|b> <fn|pfad> [args]` ruft `mp_lab_*` (mod/gml/MpLab.gml, nur mit `debug_enabled` in
+  `mod_data/mmapi/mmapi.json`, das schreibt nur lab.sh) oder `global.__ari.modify_gold` u. Ä. auf.
+- Spielkonsole im Labor: Start mit `--debug-tools=true`, F2. Nützlich: `add_item <name> [n]`, `clock jump <h> <m>`,
+  `fulfill_requirement sleep` (Tag 1 sperrt Schlafen), `dungeon enter`. Mit Konsole liegt „Multiplayer“ in den
+  Einstellungen tiefer (y 918 statt 826).
+- `tools/gmlcheck.sh`: MOMIs eigener GML-Prüfer (`~/.net/ModsOfMistriaInstaller-cli-linux/*/momi-gml-check`), nur
+  Syntax. `tools/deploy.sh` ruft ihn vor MOMI auf.
+
+### Im Labor gefundene und behobene Fehler (05.12.2026)
+- Fortschritt rief `mp_inventory_sig`, Core hatte sie umbenannt → wiederhergestellt.
+- Joinerin nach Welt-Übernahme in Wand teleportiert (Prüfung kannte nur Objekte) → `node_collideable` mitprüfen.
+- Relay: veraltete `out.json` band falsche ID / alter Host-Geist → Relay-Fixes 5–7.
+- Joinerin ohne Welt, wenn der Host erst später hostet (Relay wartet nur 20 s) → Joinerin fragt alle 20 s nach.
+- Gegenstand doppelt, wenn beide denselben Stapel aufheben → Host behält ihn, Joinerin gibt zurück (auch Münzen).
+- Absturz der Joinerin (T2r.gml:54), wenn ihr Tag in der Mine wechselt → Mine gilt als beschäftigt, Mine wird nicht
+  synchronisiert, Geist dort ausgeblendet.
+- Hacke wirkt nur auf Erde/Boden (`can_hoe_node`), nicht auf Gras; Säen braucht `remove_item_at` im Blackboard;
+  Gießen nur auf geraden Zellen (16-px-Kacheln).
+
+### Im Labor bestätigt
+- Bett-Hinweis Joinerin; Host schläft → beide neuer Tag, Autosave Joinerin; beide um 2:00 ohnmächtig → gleicher Tag.
+- Hacken/Säen/Gießen/Wachstum beide Richtungen; Truhe gleichzeitig verschiedene Plätze; Gold; Herzpunkte;
+  Join-Code im Auto-Modus (falscher Code abgewiesen); Mine getrennt.
+- Nicht im Labor: Quests, Museum, Siegel, Ansehen, Tiere, Festivals (nur dokumentiert), Windows, echtes LAN, VPN,
+  Gegenstände über Nacht am Boden.
+
+### Paket für den zweiten PC
+- `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/MomiMpRelay.exe`, `dist/relay-linux/MomiMpRelay`
+  (eigenständig, ohne .NET, je ~37 MB) + ANLEITUNG.md. dist/ ist nicht im Git.

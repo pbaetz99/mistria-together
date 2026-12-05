@@ -75,7 +75,7 @@ im Test gelaufen.
 | Herzen, Beziehung, Ehe | Herzpunkte ja, Ehe offen | Herzpunkte getestet, Ehe nicht getestet | gemeinsam (entschieden) | L |
 | Festivals | nein | nur dokumentiert | gemeinsam | M |
 | NPC-Positionen | nein (läuft im Rust-Teil) | nicht getestet | gemeinsam | XL |
-| Mine, Dungeon | nein | nicht getestet | je Spieler (entschieden) | – |
+| Mine, Dungeon | nein | getestet: getrennt, Tageswechsel der Joinerin wartet bis zum Verlassen (vorher Absturz, behoben) | je Spieler (entschieden) | – |
 | Läden, Briefkasten, Rezepte | – | nicht getestet | Läden gleich pro Tag, Rest je Spieler | – |
 
 Aufwände sind Schätzungen aus dem Lesen des Codes, nicht gemessen.
