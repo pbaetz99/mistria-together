@@ -42,6 +42,10 @@ dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7
 
 Use `--dir <path>` to override the relay directory or `--instance <id>` to target an instance-specific directory.
 
+Only one relay runs per relay directory: a second start for the same directory exits at once with code 0 (named mutex). The Windows package is built without a console window (`OutputType=WinExe`, see `tools/package.sh`).
+
+A host turns a joiner away with one reason byte (wrong code or session full). The joiner then reports `"state": "error"` with a fixed `detail` key in `mp_status.json` (`wrong_code`, `session_full` or `unreachable`) and keeps retrying, at most every 10 s; the mod shows the key as a sentence.
+
 Help is available through `help`, `-h`, `--help`, or `/?`.
 
 ## Test Projects

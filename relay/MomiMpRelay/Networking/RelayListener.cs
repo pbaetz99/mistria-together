@@ -5,6 +5,13 @@ using MomiMpRelay.Models;
 
 namespace MomiMpRelay.Networking;
 
+/// <summary>The one byte a host rejects a connection with, so the joiner can tell the player why.</summary>
+public enum RejectReason : byte
+{
+    WrongCode = 1,
+    SessionFull = 2,
+}
+
 sealed class RelayListener : INetEventListener
 {
     readonly Action<NetPeer, string> _connected;
@@ -62,12 +69,39 @@ sealed class RelayListener : INetEventListener
     }
     public void OnConnectionRequest(ConnectionRequest request)
     {
-        if (!_hasRoom())
+        string? key = null;
+        try
         {
-            RelayLogger.Error($"[NET] Rejected {request.RemoteEndPoint}: session is full.");
-            request.Reject();
+            key = request.Data.GetString();
         }
-        else if (request.AcceptIfKey(_key) is null)
-            RelayLogger.Error($"[NET] Rejected {request.RemoteEndPoint}: wrong join code.");
+        catch { } // malformed request: treated as a wrong code
+        var reason = Screen(_hasRoom(), key, _key);
+        if (reason is null)
+        {
+            request.Accept();
+            return;
+        }
+        RelayLogger.Error($"[NET] Rejected {request.RemoteEndPoint}: {(reason == RejectReason.SessionFull ? "session is full" : "wrong join code")}.");
+        request.Reject([(byte)reason]);
     }
+
+    /// <summary>Why a connection request is turned away, or null to accept it.</summary>
+    public static RejectReason? Screen(bool hasRoom, string? key, string expected) =>
+        !hasRoom ? RejectReason.SessionFull : key == expected ? null : RejectReason.WrongCode;
+
+    /// <summary>
+    /// Fixed key the joiner reports as mp_status.json "detail" (the mod shows it as a sentence), or null when
+    /// trying again is all it takes. A rejection without a reason byte comes from a wrong code.
+    /// </summary>
+    public static string? StatusKeyFor(DisconnectReason reason, byte? rejectCode) => (reason, rejectCode) switch
+    {
+        (_, (byte)RejectReason.SessionFull) => "session_full",
+        (DisconnectReason.ConnectionRejected, _) => "wrong_code",
+        (DisconnectReason.ConnectionFailed or DisconnectReason.Timeout or DisconnectReason.HostUnreachable
+            or DisconnectReason.NetworkUnreachable or DisconnectReason.UnknownHost, _) => "unreachable",
+        _ => null,
+    };
+
+    public static string? StatusKeyFor(DisconnectInfo info) =>
+        StatusKeyFor(info.Reason, info.AdditionalData is { } data && data.TryGetByte(out var code) ? code : null);
 }

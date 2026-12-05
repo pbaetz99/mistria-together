@@ -12,7 +12,7 @@ namespace MomiMpRelay.Modes;
 
 public sealed class RelayClient
 {
-    const int PollMs = 50, ReconnectDelayMs = 3000;
+    const int PollMs = 50, MaxReconnectDelaySeconds = 10;
     readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key;
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
     {
@@ -30,19 +30,23 @@ public sealed class RelayClient
         if (_key == RelayProtocol.ConnectionKey)
             RelayLogger.Error("[CLIENT] Warning: no join code set; connecting with the default key.");
         var reconnectDelay = TimeSpan.FromSeconds(1);
+        // Why the last attempt failed (RelayListener.StatusKeyFor). It stays on show while we keep retrying,
+        // so a wrong code does not flicker back to "connecting".
+        string? problem = null;
         while (!ct.IsCancellationRequested)
         {
+            string? failure = null;
             try
             {
                 var incoming = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
                 var connected = new TaskCompletionSource<NetPeer>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var net = new NetManager(new RelayListener(_key, (peer, _) => connected.TrySetResult(peer), (peer, packet) => { if (!incoming.Writer.TryWrite(packet)) { RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer."); peer.Disconnect(); } }, (peer, disconnect) => { incoming.Writer.TryComplete(); connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {disconnect.Reason}.")); }));
+                var net = new NetManager(new RelayListener(_key, (peer, _) => connected.TrySetResult(peer), (peer, packet) => { if (!incoming.Writer.TryWrite(packet)) { RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer."); peer.Disconnect(); } }, (peer, disconnect) => { failure = RelayListener.StatusKeyFor(disconnect); incoming.Writer.TryComplete(); connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {disconnect.Reason}.")); }));
                 using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 Task? poll = null;
                 try
                 {
                     net.Start();
-                    _reporter.Set("connecting", "join", 0);
+                    ReportWaiting(problem);
                     RelayLogger.Info($"[CLIENT] Connecting to {_host}:{_port}…");
                     net.Connect(_host, _port, _key);
                     poll = Task.Run(async () => { while (!pollCts.IsCancellationRequested) { net.PollEvents(); try { await Task.Delay(10, pollCts.Token); } catch (OperationCanceledException) { } } }, pollCts.Token);
@@ -50,6 +54,7 @@ public sealed class RelayClient
                     _reporter.Set("connected", "join", 1);
                     RelayLogger.Info("[CLIENT] Connected!");
                     reconnectDelay = TimeSpan.FromSeconds(1);
+                    problem = null;
                     using var link = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     // Every (re)connect needs a fresh world: events sent while we were away are lost.
                     RelayTransport.Send(peer, new SnapshotRequest(), link.Token);
@@ -66,10 +71,16 @@ public sealed class RelayClient
                 finally { await pollCts.CancelAsync(); net.Stop(); if (poll is not null) try { await poll; } catch (OperationCanceledException) { } }
             }
             catch (OperationCanceledException) { break; }
-            catch (Exception ex) { RelayLogger.Error($"[CLIENT] {ex.Message}"); }
+            catch (Exception ex)
+            {
+                RelayLogger.Error($"[CLIENT] {ex.Message}");
+                if (ex is TimeoutException)
+                    failure ??= "unreachable";
+            }
             if (!ct.IsCancellationRequested)
             {
-                _reporter.Set("connecting", "join", 0, $"retrying in {reconnectDelay.TotalSeconds:0}s");
+                problem = failure;
+                ReportWaiting(problem);
                 try
                 {
                     File.Delete(_remotePath);
@@ -81,11 +92,14 @@ public sealed class RelayClient
                     await Task.Delay(reconnectDelay, ct);
                 }
                 catch (OperationCanceledException) { break; }
-                reconnectDelay = TimeSpan.FromSeconds(Math.Min(reconnectDelay.TotalSeconds * 2, 30));
+                reconnectDelay = TimeSpan.FromSeconds(Math.Min(reconnectDelay.TotalSeconds * 2, MaxReconnectDelaySeconds));
             }
         }
         return 0;
     }
+
+    void ReportWaiting(string? problem) =>
+        _reporter.Set(problem is null ? "connecting" : "error", "join", 0, problem);
 
     async Task SendLoop(NetPeer peer, CancellationToken ct)
     {
