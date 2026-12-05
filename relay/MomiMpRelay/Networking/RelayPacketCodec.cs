@@ -26,6 +26,16 @@ public static class RelayPacketCodec
         return packet;
     }
 
+    public static byte[] EncodeCrashReport(ReadOnlySpan<byte> error, ReadOnlySpan<byte> log)
+    {
+        var packet = new byte[1 + sizeof(int) + error.Length + log.Length];
+        packet[0] = (byte)RelayPacketKind.CrashReport;
+        BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(1), error.Length);
+        error.CopyTo(packet.AsSpan(1 + sizeof(int)));
+        log.CopyTo(packet.AsSpan(1 + sizeof(int) + error.Length));
+        return packet;
+    }
+
     public static bool TryDecode(ReadOnlySpan<byte> packet, out RelayPacket result)
     {
         if (packet.IsEmpty || !Enum.IsDefined((RelayPacketKind)packet[0]))
@@ -52,8 +62,39 @@ public static class RelayPacketCodec
             return false;
         }
 
+        if (packet[0] == (byte)RelayPacketKind.CrashReport && !IsCrashReport(packet[1..]))
+        {
+            result = default;
+            return false;
+        }
+
         result = new RelayPacket((RelayPacketKind)packet[0], packet[1..].ToArray());
         return true;
+    }
+
+    public static bool TryDecodeCrashReport(RelayPacket packet, out CrashReportData result)
+    {
+        if (packet.Kind != RelayPacketKind.CrashReport || !IsCrashReport(packet.Data))
+        {
+            result = default;
+            return false;
+        }
+
+        var errorLength = BinaryPrimitives.ReadInt32LittleEndian(packet.Data);
+        result = new CrashReportData(packet.Data[sizeof(int)..(sizeof(int) + errorLength)],
+            packet.Data[(sizeof(int) + errorLength)..]);
+        return true;
+    }
+
+    /// <summary>Non-empty error part, both parts within the cap, lengths consistent with the packet.</summary>
+    static bool IsCrashReport(ReadOnlySpan<byte> data)
+    {
+        if (data.Length <= sizeof(int))
+            return false;
+        var errorLength = BinaryPrimitives.ReadInt32LittleEndian(data);
+        if (errorLength <= 0 || errorLength > RelayLimits.MaxCrashPartBytes || errorLength > data.Length - sizeof(int))
+            return false;
+        return data.Length - sizeof(int) - errorLength <= RelayLimits.MaxCrashPartBytes;
     }
 
     public static bool TryDecodeSnapshotChunk(RelayPacket packet, out SnapshotChunk result)

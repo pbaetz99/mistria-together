@@ -1,3 +1,4 @@
+using MomiMpRelay.Crash;
 using System.Threading.Channels;
 using LiteNetLib;
 using MomiMpRelay.Models;
@@ -16,6 +17,7 @@ sealed class ClientSession : IDisposable
         new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     public readonly SemaphoreSlim WriteLock = new(1, 1);
     public bool MismatchLogged;
+    public readonly IntervalGate CrashGate = CrashIntake.NewSessionGate();
     // Never disposed: work that outlives the session must still be able to read the token.
     readonly CancellationTokenSource _closed = new();
 

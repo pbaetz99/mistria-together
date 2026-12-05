@@ -31,4 +31,13 @@ public static class RelayLimits
 
     /// <summary>A peer gets at most one snapshot per interval, and never two at once.</summary>
     public static readonly TimeSpan SnapshotRequestMinInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Per part of a crash report (error_log.json, log.txt tail); both fit one reliable packet.</summary>
+    public const int MaxCrashPartBytes = 256 * 1024;
+    public const int CrashLogTailLines = 400;
+    /// <summary>Crash reports kept in momi_mp/crash_reports; older ones are deleted.</summary>
+    public const int MaxKeptCrashReports = 20;
+    public static readonly TimeSpan CrashSendMinInterval = TimeSpan.FromMinutes(1);
+    /// <summary>Receive side is looser than the send side: network delay or a resend must not make two honest reports, sent a minute apart, look like a burst.</summary>
+    public static readonly TimeSpan CrashReceiveMinInterval = TimeSpan.FromSeconds(30);
 }

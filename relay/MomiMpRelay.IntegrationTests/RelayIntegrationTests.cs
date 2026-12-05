@@ -27,6 +27,32 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task CrashReportsReachThePartnerInBothDirections()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        // Each side has its own game data dir (the parent of momi_mp) with its own error_log.json.
+        var hostMp = workspace.CreateAdditionalDirectory(Path.Combine("hostdata", "momi_mp"));
+        var clientMp = workspace.CreateAdditionalDirectory(Path.Combine("clientdata", "momi_mp"));
+        // A report only counts from a session that has bound its player, so both sides have a state.
+        await WriteStateAsync(hostMp, "host-player");
+        await WriteStateAsync(clientMp, "client-player");
+        using var host = RelayProcess.Start("host", port, hostMp);
+        using var client = RelayProcess.Start("join", port, clientMp, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(hostMp, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        // The state file marks the first run done; only crashes after it count.
+        Assert.True(await WaitUntilAsync(() => File.Exists(Path.Combine(hostMp, "crash_last.txt")) && File.Exists(Path.Combine(clientMp, "crash_last.txt")), TimeSpan.FromSeconds(10)));
+        await File.WriteAllTextAsync(Path.Combine(workspace.PathOf("clientdata"), "log.txt"), "a\nb\nclient log\n");
+        await File.WriteAllTextAsync(Path.Combine(workspace.PathOf("clientdata"), "error_log.json"), "{\"report\":\"client crashed\"}");
+        await File.WriteAllTextAsync(Path.Combine(workspace.PathOf("hostdata"), "error_log.json"), "{\"report\":\"host crashed\"}");
+        Assert.True(await WaitUntilAsync(() => CrashFileHasAsync(hostMp, "partner", ".json", "client crashed"), TimeSpan.FromSeconds(20)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => CrashFileHasAsync(clientMp, "partner", ".json", "host crashed"), TimeSpan.FromSeconds(20)), host.Output + client.Output);
+        Assert.True(await CrashFileHasAsync(hostMp, "partner", ".log.txt", "client log"));
+        Assert.True(await CrashFileHasAsync(clientMp, "own", ".json", "client crashed"));
+        Assert.Contains("[CRASH] partner crash report saved:", host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReceivesCompleteBinaryWorldSnapshot()
     {
         using var workspace = new TestWorkspace();
@@ -341,6 +367,16 @@ public sealed class RelayIntegrationTests
         }
         catch (IOException) { return false; }
     }
+    static async Task<bool> CrashFileHasAsync(string mpDir, string prefix, string extension, string text)
+    {
+        var dir = Path.Combine(mpDir, "crash_reports");
+        if (!Directory.Exists(dir))
+            return false;
+        foreach (var file in Directory.GetFiles(dir, prefix + "-*" + extension))
+            if (await ContainsTextAsync(file, text))
+                return true;
+        return false;
+    }
     static Task<bool> ContainsPlayerAsync(string path, string value) => ContainsTextAsync(path, value);
     static async Task<bool> HasPlayerTickAsync(string path, string playerId, int tick)
     {
@@ -421,6 +457,7 @@ public sealed class RelayIntegrationTests
             Directory.CreateDirectory(HostDirectory);
             Directory.CreateDirectory(ClientDirectory);
         }
+        public string PathOf(string name) => Path.Combine(_root, name);
         public string CreateAdditionalDirectory(string name)
         {
             var path = Path.Combine(_root, name);

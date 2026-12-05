@@ -38,7 +38,7 @@ public sealed class RelayPacketCodecTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(3)]
+    [InlineData(4)]
     [InlineData(255)]
     public void DecodeRejectsUnknownPacketKind(byte kind)
     {
@@ -96,5 +96,59 @@ public sealed class RelayPacketCodecTests
         Assert.True(RelayPacketCodec.TryDecode(encoded, out var packet));
         Assert.True(RelayPacketCodec.TryDecodeSnapshotChunk(packet, out var chunk));
         Assert.Equal(source, chunk.Data);
+    }
+}
+
+public sealed class CrashReportCodecTests
+{
+    static byte[] Raw(int errorLength, int error, int log)
+    {
+        var packet = new byte[1 + 4 + error + log];
+        packet[0] = (byte)RelayPacketKind.CrashReport;
+        BitConverter.GetBytes(errorLength).CopyTo(packet, 1);
+        return packet;
+    }
+
+    [Fact]
+    public void EncodeAndDecodeRoundTripsErrorAndLog()
+    {
+        var encoded = RelayPacketCodec.EncodeCrashReport("{\"report\":1}"u8, "line1\nline2"u8);
+
+        Assert.True(RelayPacketCodec.TryDecode(encoded, out var packet));
+        Assert.Equal(RelayPacketKind.CrashReport, packet.Kind);
+        Assert.True(RelayPacketCodec.TryDecodeCrashReport(packet, out var report));
+        Assert.Equal("{\"report\":1}"u8.ToArray(), report.Error);
+        Assert.Equal("line1\nline2"u8.ToArray(), report.Log);
+    }
+
+    [Fact]
+    public void EmptyLogIsValidAndMaxSizedPartsFit()
+    {
+        var max = new byte[RelayLimits.MaxCrashPartBytes];
+
+        Assert.True(RelayPacketCodec.TryDecode(RelayPacketCodec.EncodeCrashReport([1], []), out _));
+        Assert.True(RelayPacketCodec.TryDecode(RelayPacketCodec.EncodeCrashReport(max, max), out _));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 3 })]
+    [InlineData(new byte[] { 3, 1, 0, 0, 0 })]
+    [InlineData(new byte[] { 3, 0, 0, 0, 0, 9 })]
+    [InlineData(new byte[] { 3, 255, 255, 255, 255, 9 })]
+    [InlineData(new byte[] { 3, 5, 0, 0, 0, 9 })]
+    public void DecodeRejectsMalformedCrashPackets(byte[] packet)
+    {
+        Assert.False(RelayPacketCodec.TryDecode(packet, out _));
+        Assert.False(RelayPacketCodec.TryDecodeCrashReport(new RelayPacket(RelayPacketKind.CrashReport, packet[1..]), out _));
+    }
+
+    [Fact]
+    public void DecodeRejectsOversizedParts()
+    {
+        var over = new byte[RelayLimits.MaxCrashPartBytes + 1];
+        var ok = new byte[RelayLimits.MaxCrashPartBytes];
+
+        Assert.False(RelayPacketCodec.TryDecode(RelayPacketCodec.EncodeCrashReport(over, [1]), out _));
+        Assert.False(RelayPacketCodec.TryDecode(RelayPacketCodec.EncodeCrashReport(ok, over), out _));
     }
 }

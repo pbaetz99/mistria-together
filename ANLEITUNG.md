@@ -55,6 +55,9 @@ Ein zweiter Start (Autostart und Doppelklick) beendet sich gleich wieder still, 
 
 Das Relay nutzt den Netzkanal UDP Port 7777.
 
+Stürzt eins der Spiele ab, schickt sein Relay `error_log.json` und das Ende von `log.txt` automatisch an den anderen
+PC. Beide Rechner behalten eine Kopie (`own-…` und `partner-…`) in `momi_mp/crash_reports` (die neuesten 20).
+
 
 Auf dem Host-PC (Linux) startet das Relay automatisch als Benutzerdienst `mistria-relay` (seit 05.12.2026,
 `systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `MomiMpRelay.exe` in den Ordner `shell:startup`
