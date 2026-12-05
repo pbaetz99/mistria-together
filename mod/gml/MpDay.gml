@@ -72,7 +72,8 @@ function mp_joiner_day_tick() {
     if ANCHOR.get_menu(Menu.Eod) != undefined {
         var _bins = shipping_bins();
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
-        global.mp_grid_loc = -1; // re-baseline the chest scan: the emptying is not sent
+        global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
+        global.mp_store_ref = [];
     }
 
     if global.mp_resync_wait > 0 {

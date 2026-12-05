@@ -99,6 +99,7 @@ function mp_tick() {
     if CURRENT_LOCATION_ID != LocationId.Dungeon {  // the mine is per player: nothing there is shared
         mp_scan_grid();
         mp_scan_items();
+        mp_scan_storage();
     }
     mp_scan_animals();
     mp_write_state();

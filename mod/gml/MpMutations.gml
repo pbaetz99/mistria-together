@@ -11,6 +11,10 @@ global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
+global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot signatures
+global.mp_store_sig    = [];
+global.mp_store_cal    = undefined;
+global.mp_store_tc     = 0;
 
 #macro MP_EV_HISTORY 320
 
@@ -181,6 +185,63 @@ function mp_scan_grid() {
     global.mp_grid_prev    = cur.nodes;
     global.mp_terr_prev_gk = cur.gk;
     global.mp_terr_prev_w  = cur.w;
+}
+
+// Grid of a registered chest: { loc } or { loc, di } for a building interior; undefined if in no grid.
+function mp_node_home(_n) {
+    for (var l = 0; l < LocationId.LEN; l++) {
+        var g = GRIDS[l];
+        if g == undefined { continue; }
+        var ni = g.try_node_index_for_cell(_n.top_left_x, _n.top_left_y);
+        if ni != undefined && g.node_parent[ni] == _n { return { loc: l }; }
+    }
+    for (var d = 0; d < DYNAMIC_GRIDS.count(); d++) {
+        var dg = DYNAMIC_GRIDS.get(d);
+        if dg == undefined { continue; }
+        var dni = dg.try_node_index_for_cell(_n.top_left_x, _n.top_left_y);
+        if dni != undefined && dg.node_parent[dni] == _n { return { loc: dg.location_id, di: d }; }
+    }
+    return undefined;
+}
+
+// Crafting pays from chests in every location (Recipe.gml:282-295), mp_scan_grid only diffs GRID:
+// send the changed slots of chests elsewhere. A new day changes machines on each side, so it re-baselines.
+function mp_scan_storage() {
+    if !instance_exists(obj_ari) { return; }
+    global.mp_store_tc++;
+    if global.mp_store_tc % 10 != 0 { return; }
+    var _c = STORAGE_NODES.count();
+    var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
+    for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
+    if _re {
+        global.mp_store_cal = CALENDAR.time;
+        global.mp_store_ref = array_create(_c, undefined);
+        global.mp_store_sig = array_create(_c, undefined);
+        for (var i = 0; i < _c; i++) {
+            global.mp_store_ref[i] = STORAGE_NODES.get(i);
+            global.mp_store_sig[i] = mp_inventory_sigs(global.mp_store_ref[i].inventory);
+        }
+        return;
+    }
+    for (var i = 0; i < _c; i++) {
+        var n = global.mp_store_ref[i];
+        var sigs = mp_inventory_sigs(n.inventory);
+        var old = global.mp_store_sig[i];
+        global.mp_store_sig[i] = sigs;
+        if array_length(old) != array_length(sigs) { continue; }
+        var changed = [];
+        for (var si = 0; si < array_length(sigs); si++) { if old[si] != sigs[si] { array_push(changed, si); } }
+        if array_length(changed) == 0 { continue; }
+        var home = mp_node_home(n);
+        if home == undefined { continue; }
+        if home.loc == CURRENT_LOCATION_ID && home[$ "di"] == CURRENT_DYN_INDEX { continue; } // mp_scan_grid sends these
+        var slots = n.inventory.serialize();
+        for (var ci = 0; ci < array_length(changed); ci++) {
+            var ev = { k: "cslot", tx: n.top_left_x, ty: n.top_left_y, oid: n.object_id, si: changed[ci], sl: slots[changed[ci]], loc: home.loc };
+            if home[$ "di"] != undefined { ev.di = home.di; }
+            mp_emit_event(ev);
+        }
+    }
 }
 
 // New event stream: counter restarts at 0 under a fresh session token, so peers
@@ -552,6 +613,9 @@ function mp_apply_event(grid, ev, is_current) {
 
             if is_current {
                 global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sigs(node.inventory);
+            }
+            for (var ri = 0; ri < array_length(global.mp_store_ref); ri++) { // no echo from mp_scan_storage
+                if global.mp_store_ref[ri] == node { global.mp_store_sig[ri] = mp_inventory_sigs(node.inventory); break; }
             }
         } catch (e) {
             show_debug_message("[MOMI-MP] cslot failed: " + string(e));
