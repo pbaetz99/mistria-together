@@ -417,3 +417,10 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Erwartet: kein Laufzeitfehler (obj_ari.gml:417/601), b läuft weiter, `world applied` im Log. Vor dem Fix: Absturz, sobald die Kopie in dem Bild ankommt,
   in dem b auf eine Kachel mit Objekt tritt (Teppich, Gras-Objekt). Kontrolle: nach der Kopie schickt b keine Sammel-Ereignisse an den Host
   (`mp_ev_queue` leer, Host-Farm unverändert).
+
+### H2 Welt-Kopie, während die Joinerin in einem Stall steht
+- Schritte: a Host, b Joinerin, ein Stall oder Hühnerhaus steht (`mp_lab_stable_build`), b geht hinein (`mmapi.py b mp_lab_enter <bk>`), auf dem Boden dort liegt ein Gegenstand
+  (`mp_lab_ground_all` auf b merken). Dann `mmapi.py b mp_lab_resync` bzw. Relay von b neu starten. Danach `mp_lab_where` und `mp_lab_animals` auf b, `mp_lab_ground_all` auf b.
+  Zusatz Host: Host steht im Stall, wirft dort einen Gegenstand, b löst eine Kopie aus, b geht in denselben Stall.
+- Erwartet: b steht danach im selben Stall (nicht in einem leeren Stall derselben Art), Tiere und Bodengegenstände wie vor der Kopie; `mp_lab_ground_all` des Hosts zeigt den
+  Gegenstand in der Liste dieses Stalls, nicht im Stall-Muster; Autosave von b legt die Position im Stall ab. Vorher: leerer Stall, Gegenstände im falschen Gitter.
