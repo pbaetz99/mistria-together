@@ -6,7 +6,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ## Tagesende und Boden (05.12.2026)
 
 ### Beide schlafen
-- Schritte: Host schläft zuerst (Bett, `e`, `e`). Auf seinem Tagesende-Bild steht „Waiting...“ und `e` tut nichts. Ihre Uhr läuft weiter (`clk` in ihrer out.json steigt, springt nicht auf 2:00). Dann sie: `lab.sh cmd b "clock jump 25 55"`, sie wird um 2:00 ohnmächtig.
+- Schritte: Host schläft zuerst (Bett, `e`, `e`). Auf seinem Tagesende-Bild steht „Waiting for <Name von b>...“ (Zweig feat/presence; vorher „Waiting...“) und `e` tut nichts. Ihre Uhr läuft weiter (`clk` in ihrer out.json steigt, springt nicht auf 2:00). Dann sie: `lab.sh cmd b "clock jump 25 55"`, sie wird um 2:00 ohnmächtig.
 - Erwartet: Sein Knopf wird wieder „Next Day“. Beide `e`: beide gleicher `cal`, keine Laufzeitfehler, sie übernimmt seine Welt.
 
 ### Versandkiste zahlt einmal
@@ -356,3 +356,67 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ### Szenen bleiben frei
 - Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
 - Erwartet: keine Blockade, Szene endet normal.
+
+## Partnerin als Person: Namensschild, Meldungen, sauberes Beenden (Zweig feat/presence)
+
+Alle Tests: **noch nicht im Labor gelaufen.** Voraussetzung: `tools/lab-up.sh` (a = Host, b = Joinerin, verbunden), MMAPI-Agent
+auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm (`tools/mmapi.py a mp_lab_farm`, `... b mp_lab_farm`).
+`<Name a>` und `<Name b>` sind die Figurennamen. Lesehilfe: `tools/mmapi.py <a|b> mp_lab_presence` (Verbindung `cur`, `lost`, `bye`,
+`closed`, Schild `tag`, anstehendes Verlassen `quit_at`). Alles, was Aussehen oder Spielverhalten betrifft, ist **ungeprüft**, bis ein Bildschirmfoto es zeigt.
+
+### P1 Namensschild
+- Schritte: b 3 Kacheln neben a stellen. Nach 2 s `tools/mmapi.py a mp_lab_presence`, `tools/lab.sh shot a /tmp/p1.png`.
+- Erwartet: `tag: {on: true, name: "<Name b>"}`. Auf dem Foto steht der Name auf der Meldungsplatte über dem Kopf von b, in der Schrift
+  und den Farben der Meldungen, ganz lesbar, die Platte folgt b beim Gehen ohne Zittern. (Ungeprüft: Lage -48 px, Größe, Lesbarkeit, Ebene über der Welt.)
+- Gegenprobe: `tools/mmapi.py b mp_lab_presence` zeigt `<Name a>` auf b.
+
+### P2 Schild nur am selben Ort und nie in Szenen
+- Schritte: b in ein Gebäude schicken (`tools/mmapi.py b mp_lab_enter <Gebäudeschlüssel>`), 2 s warten, `mp_lab_presence` auf a.
+  Zurück auf die Farm. Danach auf a `tools/mmapi.py a mp_lab_trigger repair_the_bridge_pt_2` (b am selben Ort, wie G2), während die Szene läuft `mp_lab_presence` auf a und Foto.
+- Erwartet: Nicht am selben Ort: `tag.on: false`, kein Schild. In der Szene `tag.on: false`, beide Figuren bleiben sichtbar (`mp_lab_ghost`: `visible: true`).
+  Nach der Szene `tag.on: true`. Am Tagesende-Bild (beide schlafen) ebenfalls kein Schild.
+
+### P3 Meldung beim Kommen, keine beim eigenen Beitritt, keine im Titelbild
+- Schritte: Beide Spiele zum Titelbild (`lab.sh role` bleibt, Spielstand laden). Erst a laden, Rolle Host (Spielstand mit Rolle oder `tools/lab.sh role a host`),
+  dann b laden mit Rolle Join. Auf a und b je ein Foto 3 s und 10 s nach dem Laden.
+- Erwartet: Auf a erscheint nach etwa 1 s „<Name b> joined your farm.“ (einmal). Auf b erscheint **keine** Meldung zum eigenen Beitritt.
+  Im Titelbild beider Spiele nie eine Meldung (`mp_lab_presence` dort: Agent antwortet nicht oder `queued: 0`).
+
+### P4 Verbindungsabbruch und Rückkehr
+- Schritte: `kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`. Nach 4 s Foto auf a und b. Dann `tools/lab.sh relay b join`, nach 5 s Foto auf a und b.
+- Erwartet: Nach 1,5 bis 3 s auf a „Lost connection to <Name b>. Reconnecting...“ (einmal, nicht wiederholt). Nach dem Neustart auf a „Back with <Name b>.“,
+  `lost: false`. Auf b dieselben Meldungen mit a als Namen, falls b ihr Relay-Status auf „connecting“ stellt (ungeprüft: das Verhalten des Gast-Relays bei Abbruch).
+  Keine Meldung „joined your farm“ bei der Rückkehr.
+
+### P5 Kurzes Flackern bleibt still
+- Schritte: `kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"; tools/lab.sh relay b join` in einer Zeile. Foto auf a nach 5 s.
+- Erwartet: Kommt b in weniger als 1,5 s zurück, keine Meldung auf a; sonst höchstens „Lost connection...“ gefolgt von „Back with...“, nie doppelt.
+  (Ungeprüft: wie schnell das Relay wieder meldet.)
+
+### P6 Schlafen mit Namen
+- Schritte: a geht ins Bett (`e`, `e`, wie „Beide schlafen“), b bleibt wach. Foto auf b sofort, Foto auf a am Tagesende-Bild.
+  Danach b schlafen (`lab.sh cmd b "clock jump 25 55"`).
+- Erwartet: Auf b erscheint „<Name a> went to bed.“ (einmal) beim Hinlegen. Auf a steht am Tagesende „Waiting for <Name b>...“ statt „Waiting...“,
+  beim Aufwachen von b wird der Knopf wieder „Next Day“. Legt sich b selbst ins Bett, bevor a liegt, erscheint auf b die Meldung nicht.
+
+### P7 Host beendet: Rückfrage
+- Schritte: Auf a Escape, Reiter „Exit“ (Foto, Klick per `tools/lab.sh click a <x> <y>`), „Return to main menu“.
+- Erwartet: Fenster „Close the farm?“ mit „<Name b> will be disconnected.“, Knöpfe „Keep open“ (Esc) und „Close farm“ (E). „Keep open“ lässt alles wie vorher
+  (`mp_lab_presence` `quit_at` leer, b verbunden). „Close farm“ blendet nach etwa 1 bis 1,5 s zum Titelbild aus, `quit_at` wird gesetzt und danach leer.
+  Unterdrückt: Ist b nicht verbunden (Relay von b beendet), erscheint **kein** Fenster, das Spiel geht wie bisher zum Titel.
+
+### P8 Gast erfährt vom Schließen
+- Schritte: P7 mit „Close farm“; auf b ein Foto 3 s danach. Nacheinander (neu aufbauen) „Back to title“ und „Keep playing alone“ prüfen.
+- Erwartet: Auf b erscheint „<Name a> closed the farm.“ mit „You can keep playing on your own.“ und den Knöpfen „Back to title“ (Esc) und „Keep playing alone“ (E);
+  vorher **keine** Meldung „Lost connection“. „Back to title“ blendet zum Titelbild aus. „Keep playing alone“ lässt b weiterspielen, `mp_lab_presence` `role: "off"`,
+  kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt).
+
+### P9 Gast geht: Host wird informiert
+- Schritte: Auf b Escape, „Exit“, „Return to main menu“.
+- Erwartet: Kein Fenster auf b, nach 1 bis 1,5 s Titelbild. Auf a erscheint „<Name b> left the farm.“, **nicht** „Lost connection“ (`bye: true` in `mp_lab_presence` a).
+  Lädt b wieder und tritt bei, erscheint auf a wieder „<Name b> joined your farm.“.
+
+### P10 Solo bleibt wie bisher
+- Schritte: `tools/lab.sh role a off`, Escape, „Exit“, „Return to main menu“. Vorher `tools/mmapi.py a mp_lab_presence`.
+- Erwartet: Kein Fenster, direkt Titelbild wie im Originalspiel. `tag` leer, `queued: 0`, keine Meldungen. Die Zeile „Quit to desktop“ steht weiter da.
+

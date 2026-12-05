@@ -142,3 +142,17 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Labor-Hinweise: Wurf vom Bett nach Osten landet in der Haus-Truhe; Konsolenbefehle 3 s Abstand (sonst bleibt F2 offen);
   Escape zum Überspringen von `mist run` kann verschluckt werden (mp_lab_story prüfen, wiederholen, dann `e`).
   Hilfsskripte des Testagenten in ~/.cache/mistria-lab: m.sh, wz.sh, nextday.sh, shots.sh.
+
+### Partnerin als Person (Zweig feat/presence, 05.12.2026, nur offline gebaut)
+- Was: Namensschild über der Partnerin (am selben Ort, nicht in Szenen), Meldungen „joined your farm“ / „left the farm“ /
+  „Lost connection … Reconnecting...“ / „Back with …“ über die Meldungsleiste des Spiels, Tagesende „Waiting for <Name>...“
+  plus „<Name> went to bed.“, sauberes Beenden: Host fragt „Close the farm?“, Gast bekommt „<Name> closed the farm.“
+  mit „Back to title“ / „Keep playing alone“.
+- Warum: Das Relay kann Verlassen und Verbindungsverlust nicht unterscheiden, und die Partnerin war bisher eine stumme Figur.
+  Darum schickt das Zurück-zum-Titel-Menü ein eigenes Ereignis `mpbye`; ohne es (Absturz, „Quit to desktop“) gilt „Lost connection“.
+- Wo: neu `mod/gml/MpPresence.gml` (Abfrage alle 30 Bilder, Schild je Bild nur bei laufender Rolle); Haken in `MpBoot.gml`
+  (Bild), `MpMenu.gml` (Exit-Seite der Einstellungen wird beim Öffnen umgebogen, Solo fällt auf das Original zurück),
+  `MpMutations.gml` (`mpbye`), `MpDay.gml` (Namen am Tagesende); Texte in `eng.toml`; Lesehilfe `mp_lab_presence` in `MpLab.gml`.
+- Solo bleibt wie bisher (Rolle aus: nur ein billiger Aufräumaufruf). Das Relay ist unverändert.
+- Stand: `tools/gmlcheck.sh` grün; Darstellung und Spielverhalten **ungeprüft**, Tests P1 bis P10 in `tests/lab/TESTS.md`,
+  noch nicht im Labor gelaufen.
