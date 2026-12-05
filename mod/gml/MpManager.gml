@@ -150,12 +150,12 @@ function mp_write_state() {
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
     };
-    save_json_file(mp_dir() + "/out.json", state);
+    save_text_file(mp_dir() + "/out.json", json_stringify(state)); // compact: save_json_file pretty-prints
 }
 
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
-    save_json_file(mp_dir() + "/out.json", {
+    save_text_file(mp_dir() + "/out.json", json_stringify({
         player_id: mp_client_id(),
         name:      string(ARI.name),
         location_id: -1,
@@ -166,7 +166,7 @@ function mp_write_sleep_state() {
         clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
-    });
+    }));
 }
 
 function mp_read_state() {

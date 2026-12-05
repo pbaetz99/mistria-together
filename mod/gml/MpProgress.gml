@@ -65,7 +65,18 @@ function mp_prog_sig(_v) {
 // ---------------------------------------------------------------- personal-fact filter
 
 // true = stays per player / per machine, never synced. Everything else is shared world state.
+// Remembered per name: the fact poll asks for every world fact and the rule below is ~30 string calls.
 function mp_progress_is_personal_fact(_name) {
+    if (global[$ "mp_prog_personal"] == undefined) { global.mp_prog_personal = {}; }
+    var _hit = global.mp_prog_personal[$ _name];
+    if (_hit == undefined) {
+        _hit = mp_prog_personal_rule(_name);
+        global.mp_prog_personal[$ _name] = _hit;
+    }
+    return _hit;
+}
+
+function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
                 "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
