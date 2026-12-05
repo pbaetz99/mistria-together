@@ -611,7 +611,7 @@ function mp_lab_marriage() {
         bond: global.mp_bond, bonds: global.mp_bonds, ready: mp_bond_ready(), world: mp_world_id(),
         day: mp_mar_day_of(CALENDAR.time),
         out: _m.out, inq: _m.inq, cal: _m.cal, wed: _m.wed, cool: _m.cool, retry: _m.retry, fc: mp_mar_fc(),
-        show: _m.show, sready: _m.sready,
+        show: _m.show, restore: global.mp_mar_restore, sready: _m.sready,
         idle: mp_mar_idle(), near: mp_mar_near(), npc_taken: mp_mar_npc_taken(),
         ring: ARI.inventory.item_id_quantity(ItemId.EngagementRing),
         scroll: ARI.inventory.item_id_quantity(ItemId.EngagementRingRecipeScroll),
