@@ -211,9 +211,13 @@ function mp_apply_scene_history(snapshot) {
     } catch (_e) { show_debug_message("[MOMI-MP] adopt scene history failed: " + string(_e)); }
 }
 
+// Played by each player on their own trigger (tutorial, dream, pet choice); adopting would block it (Mist.gml:288).
+#macro MP_LOCAL_SCENES ["prologue", "day_zero", "farm_introduction", "the_unusual_tree_pt_2", "pet_dream", "pet_arrival"]
+
 // Another player watched _id: count it here (unlocks read scene_history, Requirements.gml:246) and give this
 // player the personal part (Mist.gml:508-516, 1245). Quests, hearts, drops and ends_day sync elsewhere, not replayed.
 function mp_adopt_scene(_id) {
+    if array_contains(MP_LOCAL_SCENES, _id) { return; }
     if MIST.scene_history.contains(_id) { return; }
     var _c = CUTSCENES.get(_id);
     if _c == undefined { return; }

@@ -2,7 +2,7 @@
 # Testlabor: Spielinstanzen in unsichtbaren gamescope-Bildschirmen (--backend headless, echte GPU),
 # je mit eigenem XDG_DATA_HOME. Der echte Spielstand-Ordner (~/.local/share/FieldsOfMistria) bleibt unberührt.
 # Xvfb geht nicht: die Spiel-Engine bricht dort beim Fenster ab (sdl-backend window.rs:105).
-# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|role|cmd <inst> [args]
+# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|newgame|role|cmd <inst> [args]
 #   inst: a oder b. Klick-Koordinaten in voller Größe 1920x1080 (Screenshots sind halb so groß).
 set -euo pipefail
 
@@ -85,6 +85,7 @@ case "$cmd" in
   cmd)   # lab.sh cmd a "add_item hoe" – Zeile in der Spielkonsole (F2) ausführen
     use_display; xdotool key F2 sleep 0.6 type --delay 25 "$*"; xdotool key Return sleep 0.6 key F2 ;;
   continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
+  newgame)  use_display; xdotool mousemove 960 402 sleep 0.2 click 1 ;;  # Titel: „New Game“ (MODLOG-Klickkarte; mit lab.sh shot prüfen)
   role)  # lab.sh role a host|join – Journal → Zahnrad → Multiplayer (y 918 mit Konsole, 826 ohne: MP_ROW_Y) → Mode
     n=1; [[ "${1:?host oder join}" == join ]] && n=2
     use_display
