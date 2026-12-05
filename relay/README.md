@@ -84,7 +84,11 @@ These tests launch real relay processes and communicate over loopback UDP. They 
 - Player limit (a third player is rejected)
 - Join code accept and reject
 - Fresh snapshot request after a reconnect
-- Player-id binding and unknown event kinds passing through
+- Player-id binding, rebinding to a free id, and unknown event kinds passing through
+- A changed host player id replacing the old host state
+- `out.json` files older than the relay process being ignored
+- A disconnect with states still queued, and a state that cannot be re-serialized
+- Snapshot rate limit across reconnects, and snapshot jobs cancelled on disconnect
 - Host shutdown while a client is connected
 - Client shutdown during snapshot preparation
 - Rapid state updates converging to the final state
@@ -220,10 +224,14 @@ All caps are named constants in `Models/RelayLimits.cs`; the identity and rate-l
 | JSON packet | 4 MiB | A state carries at most 320 events (tens to hundreds of KB). |
 | Snapshot chunk | 900 bytes sent, 1024 accepted | MTU-safe. |
 | Snapshot file | 64 MiB each | The world snapshot is about the size of a save (single-digit MB). |
-| Snapshot requests | 1 per 5 s per peer, never two at once | Building a snapshot stalls the host game. |
+| Snapshot requests | 1 per 5 s per host (a reconnect does not reset it), never two at once | Building a snapshot stalls the host game. A dropped request is logged once; the game asks again. |
 
 - Oversized or malformed packets are dropped and logged; they never reach the game files. The sender applies the same caps, so it never sends what the other side would reject.
-- The first state a peer sends binds its `player_id` to that connection. Later states with another id are dropped and logged. A second connection claiming an id that is already bound (including the host's own) is disconnected.
+- The first state a peer sends binds its `player_id` to that connection. A later state with another, free id moves the binding and removes the old id's state (for example when a leftover `out.json` was sent first). A state with an id held by another player (including the host) is dropped and logged. A second connection claiming an id that is already bound is disconnected.
+- A state that parses but cannot be written back as JSON (for example a lone surrogate) is rejected.
+- When the host's own `player_id` changes, its old state is removed.
+- An `out.json` last written before the relay process started is a leftover from an earlier session and is ignored on both sides.
+- A disconnect cancels that peer's snapshot job; packets still queued from it are discarded.
 - The relay does not interpret event kinds: the state object is forwarded as-is, so new kinds pass through unchanged.
 - A joiner requests a fresh world snapshot on every (re)connect, and again whenever the game writes `mp_resync`.
 - Snapshot data from the network is only ever written to `world_snapshot.json` and `world_farm_terrain.bin` inside the relay directory; any other file name is rejected.
