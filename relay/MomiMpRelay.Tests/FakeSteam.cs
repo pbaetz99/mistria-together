@@ -6,6 +6,16 @@ namespace MomiMpRelay.Tests;
 sealed class FakeSteamNetwork
 {
     readonly Dictionary<ulong, FakeSteamApi> _nodes = [];
+    readonly List<(ulong From, ulong To, byte[] Data)> _wire = [];
+
+    /// <summary>Everything that was ever sent, to look at what is on the wire.</summary>
+    public IReadOnlyList<(ulong From, ulong To, byte[] Data)> Wire { get { lock (_wire) return [.. _wire]; } }
+
+    internal void Record(ulong from, ulong to, byte[] data)
+    {
+        lock (_wire)
+            _wire.Add((from, to, data.ToArray()));
+    }
 
     public FakeSteamApi Add(ulong id, string name, uint gameApp = 0, int capacity = SteamWire.MaxMessageBytes)
     {
@@ -50,6 +60,7 @@ sealed class FakeSteamApi(FakeSteamNetwork net, ulong id, string name, uint game
     {
         if (Disposed || data.Length > SteamWire.MaxMessageBytes || net.Node(to) is not { } target)
             return SteamSendResult.Failed;
+        net.Record(id, to, data);
         lock (_gate)
             _accepted.Add(to); // sending opens the session from our side, as in Steam
         return target.Enqueue(id, data) ? SteamSendResult.Ok : SteamSendResult.LimitExceeded;

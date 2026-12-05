@@ -73,7 +73,7 @@ sealed class SteamworksApi : ISteamApi
     }
 
     public ulong MyId { get { lock (_lock) return SteamUser.GetSteamID().m_SteamID; } }
-    public string MyName { get { lock (_lock) return SteamFriends.GetPersonaName(); } }
+    public string MyName { get { lock (_lock) return SteamWire.CleanName(SteamFriends.GetPersonaName()); } }
 
     public string RelayStatus
     {
@@ -95,7 +95,7 @@ sealed class SteamworksApi : ISteamApi
             {
                 var id = SteamFriends.GetFriendByIndex(i, EFriendFlags.k_EFriendFlagImmediate);
                 var app = SteamFriends.GetFriendGamePlayed(id, out var game) ? game.m_gameID.AppID().m_AppId : 0u;
-                friends.Add(new SteamFriend(id.m_SteamID, SteamFriends.GetFriendPersonaName(id), app));
+                friends.Add(new SteamFriend(id.m_SteamID, SteamWire.CleanName(SteamFriends.GetFriendPersonaName(id)), app));
             }
             return friends;
         }
@@ -104,7 +104,7 @@ sealed class SteamworksApi : ISteamApi
     public string NameOf(ulong id)
     {
         lock (_lock)
-            return SteamFriends.GetFriendPersonaName(new CSteamID(id));
+            return SteamWire.CleanName(SteamFriends.GetFriendPersonaName(new CSteamID(id)));
     }
 
     public bool IsFriend(ulong id)

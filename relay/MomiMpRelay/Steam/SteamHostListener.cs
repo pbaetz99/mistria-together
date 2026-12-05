@@ -6,13 +6,15 @@ using MomiMpRelay.Networking;
 namespace MomiMpRelay.Steam;
 
 /// <summary>
-/// The host's Steam door, next to UDP. Friends say Hello with the join key; the same checks as on UDP apply
-/// (<see cref="RelayListener.Screen"/>), so a wrong code or a full session is answered with a reason. Owns the runtime.
+/// The host's Steam door, next to UDP. A friend must prove the join code in the <see cref="SteamHandshake"/> (the code
+/// itself is never sent) before anything else of theirs is looked at; a wrong code or a full session is answered with the
+/// same reason as on UDP. Owns the runtime.
 /// </summary>
 public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner = null, Func<long>? clock = null,
     TimeSpan? idleTimeout = null) : IPeerListener
 {
-    const int PumpMs = 5;
+    const int PumpMs = 5, RecoverMs = 100;
+    sealed record Pending(byte[] JoinerNonce, byte[] HostNonce, long Since);
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly long _idleMs = (long)(idleTimeout ?? SteamWire.IdleTimeout).TotalMilliseconds;
 
@@ -23,6 +25,8 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
     void Loop(PeerEvents events, string key, Func<bool> hasRoom, CancellationToken ct)
     {
         var peers = new ConcurrentDictionary<ulong, SteamPeer>();
+        var pending = new Dictionary<ulong, Pending>(); // only the pump thread touches it
+        var secret = SteamHandshake.KeyFor(key);
         var inbound = new List<SteamInbound>();
         ISteamApi? api = null;
         var noPartnerLogged = false;
@@ -35,8 +39,14 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
         bool Allowed(ISteamApi steam, ulong id) => pinnedPartner is { } pinned ? id == pinned : steam.IsFriend(id);
         void CloseAll(string why)
         {
+            pending.Clear();
             foreach (var peer in peers.Values)
                 peer.MarkGone(why);
+        }
+        void Reject(ISteamApi steam, ulong to, RejectReason why)
+        {
+            RelayLogger.Error($"[STEAM] Turned away {steam.NameOf(to)}: {(why == RejectReason.SessionFull ? "session is full" : "wrong join code")}.");
+            steam.Send(to, SteamWire.RejectPacket(why));
         }
         void Handle(ISteamApi steam, SteamInbound message)
         {
@@ -46,14 +56,32 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
             peers.TryGetValue(message.From, out var peer);
             switch (data[0])
             {
-                case SteamWire.Hello:
-                    // A Hello from a known partner is a fresh start on their side (the game restarted): the old link is over.
-                    peer?.MarkGone("partner reconnected");
-                    var reason = RelayListener.Screen(hasRoom(), SteamWire.KeyOf(data), key);
-                    if (reason is { } why)
+                case SteamWire.Hello when SteamHandshake.IsHello(data):
+                    // A known partner may start over (the game restarted); their old link ends only once they have proven the code.
+                    if (peer is null && !hasRoom())
                     {
-                        RelayLogger.Error($"[STEAM] Turned away {steam.NameOf(message.From)}: {(why == RejectReason.SessionFull ? "session is full" : "wrong join code")}.");
-                        steam.Send(message.From, SteamWire.RejectPacket(why));
+                        Reject(steam, message.From, RejectReason.SessionFull);
+                        return;
+                    }
+                    var joinerNonce = data[1..];
+                    var hostNonce = SteamHandshake.NewNonce();
+                    pending[message.From] = new Pending(joinerNonce, hostNonce, _now());
+                    steam.Send(message.From, SteamHandshake.ChallengePacket(hostNonce,
+                        SteamHandshake.HostMac(secret, message.From, steam.MyId, joinerNonce, hostNonce)));
+                    break;
+                case SteamWire.Auth when SteamHandshake.IsAuth(data):
+                    // One try per challenge: a replayed Auth finds nothing pending.
+                    if (!pending.Remove(message.From, out var asked))
+                        return;
+                    if (!SteamHandshake.Matches(SteamHandshake.JoinerMac(secret, message.From, steam.MyId, asked.JoinerNonce, asked.HostNonce), data.AsSpan(1)))
+                    {
+                        Reject(steam, message.From, RejectReason.WrongCode);
+                        return;
+                    }
+                    peer?.MarkGone("partner reconnected");
+                    if (!hasRoom())
+                    {
+                        Reject(steam, message.From, RejectReason.SessionFull);
                         return;
                     }
                     var added = new SteamPeer(steam, message.From, steam.NameOf(message.From), Closed, _now);
@@ -65,6 +93,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                     peer?.MarkRx();
                     break;
                 case SteamWire.Bye:
+                    pending.Remove(message.From);
                     peer?.MarkGone("partner left");
                     break;
                 case < 0x10 when peer is not null:
@@ -81,6 +110,9 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
         void Housekeeping()
         {
             var now = _now();
+            foreach (var (id, asked) in pending)
+                if (now - asked.Since > (long)SteamWire.ConnectTimeout.TotalMilliseconds)
+                    pending.Remove(id);
             foreach (var peer in peers.Values)
                 if (now - peer.LastRx > _idleMs)
                     peer.MarkGone("timeout");
@@ -93,25 +125,34 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
             RelayLogger.Info("[STEAM] Waiting for friends over Steam.");
             while (!ct.IsCancellationRequested)
             {
-                inbound.Clear();
-                var current = runtime.Poll(inbound);
-                if (!ReferenceEquals(current, api))
+                try
                 {
+                    inbound.Clear();
+                    var current = runtime.Poll(inbound);
+                    if (!ReferenceEquals(current, api))
+                    {
+                        if (api is not null)
+                            CloseAll("Steam went away");
+                        api = current;
+                    }
                     if (api is not null)
-                        CloseAll("Steam went away");
-                    api = current;
+                    {
+                        foreach (var message in inbound)
+                            Handle(api, message);
+                        Housekeeping();
+                        noPartnerLogged = false;
+                    }
+                    else if (!noPartnerLogged)
+                    {
+                        noPartnerLogged = true;
+                        RelayLogger.Info($"[STEAM] Not connected to Steam yet: {runtime.LastError ?? "starting"}.");
+                    }
                 }
-                if (api is not null)
+                catch (Exception ex)
                 {
-                    foreach (var message in inbound)
-                        Handle(api, message);
-                    Housekeeping();
-                    noPartnerLogged = false;
-                }
-                else if (!noPartnerLogged)
-                {
-                    noPartnerLogged = true;
-                    RelayLogger.Info($"[STEAM] Not connected to Steam yet: {runtime.LastError ?? "starting"}.");
+                    // One bad packet or a hiccup in Steam must not close the door for the rest of the session.
+                    RelayLogger.Error($"[STEAM] Accept loop: {ex.Message}");
+                    ct.WaitHandle.WaitOne(RecoverMs);
                 }
                 ct.WaitHandle.WaitOne(PumpMs);
             }

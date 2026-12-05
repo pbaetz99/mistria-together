@@ -29,7 +29,7 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
   Steam-Adapter (`SendMessageToUser`, Reliable | AutoRestartBrokenSession, Kanal 0; Empfang `RunCallbacks` +
   `ReceiveMessagesOnChannel(0)` → `RelayPacketCodec.TryDecode`). Codec, PeerGuards, SnapshotReceiver bleiben.
 - `mp_control.json`: Join mit leerer IP oder "steam" = Steam; Host hört auf UDP und Steam. Freundesprüfung (`HasFriend`)
-  ersetzt den Join-Code über Steam. Steam erst bei Bedarf starten und wieder abmelden (Mode Off oder out.json 30 s alt).
+  reicht allein nicht (siehe „Anmeldung“). Steam erst bei Bedarf starten und wieder abmelden (Mode Off oder out.json 30 s alt).
 
 ## Schritte
 1. Vorab-Test: Konsolenprogramm mit Steamworks.NET, Spiel-Bibliothek, AppID 2142790 bei laufendem Spiel; Freunde
@@ -40,6 +40,15 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
 5. Menü-Hinweis „leer lassen = über Steam“ [unbelegt: nimmt das Menü eine leere IP an], Status „über Steam verbunden mit <Name>“.
 6. Unit-Tests mit Ersatz-Transport, Pakete, ANLEITUNG.
 7. Echttest über zwei PCs.
+
+## Anmeldung (Stand 06.12.2026, Sicherheitsprüfung)
+- Der Join-Code geht nie über Steam. Beide Seiten beweisen ihn gegenseitig: Hello(Nonce J) → Challenge(Nonce H, HMAC des
+  Hosts) → Auth(HMAC des Joiners) → Accept. HMAC-SHA256 mit HKDF-Schlüssel aus dem Code, über Rolle, beide SteamIDs und
+  beide Nonces (CSPRNG), Vergleich mit `FixedTimeEquals`. Der Joiner vertraut nur einem Host, der den Code kennt.
+- Vor Accept wird nichts außer dem Handshake verarbeitet oder gesendet. Falscher Code = `wrong_code` wie auf UDP.
+- Mehrere Freunde im Spiel: der Joiner probiert sie nacheinander (je Versuch eine Connect-Zeit), `--partner` allein, sonst
+  zuerst der gemerkte (`steam_partner.txt` im mp-Ordner, gesetzt nach erfolgreicher Anmeldung), dann die übrigen.
+- Grenze: wer den Handshake mitschneidet, kann einen kurzen Code offline raten (kein PAKE). Reicht für eine Freundesliste.
 
 ## Quellen
 partner.steamgames.com/doc/sdk/api · /doc/api/ISteamNetworkingMessages · /doc/features/multiplayer/steamdatagramrelay ·

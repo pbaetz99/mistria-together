@@ -86,6 +86,16 @@ Zusätzlich in Steam ansehen und aufschreiben:
 - Ob die für Linux und Windows getrennten Steamworks-Dateien im Einzeldatei-Paket richtig geladen werden.
 - Windows: Ausgabe nur in der Datei, nicht im Fenster.
 
+## Anmeldung der echten Sitzung (neu, ungeprüft auf zwei PCs)
+
+Beim Beitritt über Steam schickt das Relay den Join-Code nie, sondern beide Seiten beweisen ihn per Challenge-Response.
+Prüfen, wenn die Sitzung steht:
+
+- Richtiger Code: Beitritt klappt, im Relay-Log `Connecting to <Name>…`, danach liegt `steam_partner.txt` im mp-Ordner.
+- Falscher Code auf einer Seite: Status „Einladungscode passt nicht“ (`wrong_code`), kein Spiel wird übernommen.
+- Spielt noch ein dritter Freund Fields of Mistria, probiert der Beitritt ihn der Reihe nach (bis zu 10 s je Freund);
+  der zuletzt erfolgreiche wird beim nächsten Mal zuerst versucht. `--partner` nimmt nur dieses Konto.
+
 ## Mehr Angaben
 
 - `--partner <SteamID64>`: nur dieses Konto darf mitspielen (auch für die echte Sitzung).

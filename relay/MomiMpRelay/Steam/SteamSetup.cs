@@ -27,6 +27,7 @@ public static class SteamSetup
     public static IPeerListener Host(SteamOptions options, Func<bool> gameAlive) =>
         new SteamHostListener(Runtime(options, gameAlive), options.Partner);
 
-    public static IClientTransport Client(SteamOptions options, string key, Func<bool> gameAlive) =>
-        new SteamClientTransport(Runtime(options, gameAlive), key, new HashSet<uint> { SteamWire.GameAppId }, options.Partner);
+    public static IClientTransport Client(SteamOptions options, string key, string mpDir, Func<bool> gameAlive) =>
+        new SteamClientTransport(Runtime(options, gameAlive), key, new HashSet<uint> { SteamWire.GameAppId }, options.Partner,
+            pin: new SteamPartnerPin(mpDir));
 }

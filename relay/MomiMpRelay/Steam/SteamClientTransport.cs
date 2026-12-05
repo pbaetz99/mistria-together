@@ -7,14 +7,15 @@ using MomiMpRelay.Networking;
 namespace MomiMpRelay.Steam;
 
 /// <summary>
-/// The joiner's way over Steam: finds the friend who is playing the game (or the pinned one), says Hello with the join
-/// key and waits for Accept or Reject. Owns the runtime, so Steam is let go of when the session ends.
+/// The joiner's way over Steam: tries the friends who are playing the game one after another (the explicit or remembered
+/// partner first) and runs the <see cref="SteamHandshake"/> with each; only a host that proves the join code is trusted,
+/// and the first one that does is remembered. Owns the runtime, so Steam is let go of when the session ends.
 /// </summary>
 public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinnedPartner = null,
-    Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null) : IClientTransport
+    Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null) : IClientTransport
 {
     public IClientLink Open() => new SteamClientLink(runtime, key, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
-        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout);
+        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin);
 
     public ValueTask DisposeAsync()
     {
@@ -24,8 +25,9 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
 }
 
 sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinned, Func<long> clock,
-    TimeSpan connectTimeout, TimeSpan idleTimeout) : IClientLink
+    TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin) : IClientLink
 {
+    enum Stage { Hello, Auth, Accepted }
     const int PumpMs = 5, FindEveryMs = 500;
     static readonly TimeSpan InboxStall = TimeSpan.FromSeconds(5);
     readonly Channel<RelayPacket> _incoming = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
@@ -33,6 +35,12 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     readonly CancellationTokenSource _stop = new();
     Task? _pump;
     SteamPeer? _peer;
+    Stage _stage;
+    long _nextFind;
+    byte[] _nonce = [];
+    readonly byte[] _secret = SteamHandshake.KeyFor(key);
+    readonly HashSet<ulong> _tried = [];
+    string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
 
     public ChannelReader<RelayPacket> Incoming => _incoming.Reader;
@@ -56,11 +64,10 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     {
         ISteamApi? api = null;
         var inbound = new List<SteamInbound>();
-        var accepted = false;
         var connectMs = (long)connectTimeout.TotalMilliseconds;
         var idleMs = (long)idleTimeout.TotalMilliseconds;
         var deadline = clock() + connectMs;
-        long nextFind = 0;
+        var preferred = pin?.Load();
         try
         {
             while (!_stop.IsCancellationRequested)
@@ -87,15 +94,22 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                 }
                 else if (_peer is null)
                 {
-                    if (now >= nextFind)
+                    if (now >= _nextFind)
                     {
-                        nextFind = now + FindEveryMs;
-                        if (SteamFriendFinder.Pick(api.Friends(), appIds, pinned) is { } friend)
+                        _nextFind = now + FindEveryMs;
+                        if (SteamFriendFinder.Pick(api.Friends(), appIds, pinned, preferred, _tried) is { } friend)
                         {
                             RelayLogger.Info($"[STEAM] Connecting to {friend.Name}…");
                             _peer = new SteamPeer(api, friend.Id, friend.Name, (_, _) => { }, clock);
-                            _peer.SendControl(SteamWire.HelloPacket(key));
+                            _stage = Stage.Hello;
+                            _nonce = SteamHandshake.NewNonce();
+                            _peer.SendControl(SteamHandshake.HelloPacket(_nonce));
                             deadline = now + connectMs;
+                        }
+                        else if (_bestFailure is not null)
+                        {
+                            End(_bestFailure, "No Steam friend who plays the game knows our join code.");
+                            return;
                         }
                         else if (now > deadline)
                         {
@@ -104,20 +118,17 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                         }
                     }
                 }
-                else if (!accepted && now > deadline)
-                {
-                    End("unreachable", $"{_peer.Address} did not answer in time.");
-                    return;
-                }
+                else if (_stage != Stage.Accepted && now > deadline)
+                    GiveUp("unreachable", $"{_peer.Address} did not answer in time.");
                 foreach (var message in inbound)
                 {
                     if (_peer is null || message.From != _peer.Id || message.Data.Length == 0)
                         continue;
                     _peer.MarkRx();
-                    if (!Handle(message.Data, ref accepted))
+                    if (!Handle(api!, message.Data))
                         return;
                 }
-                if (accepted && _peer is not null)
+                if (_stage == Stage.Accepted && _peer is not null)
                 {
                     if (now - _peer.LastRx > idleMs)
                     {
@@ -140,26 +151,61 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         }
     }
 
-    /// <summary>False when the link is over.</summary>
-    bool Handle(byte[] data, ref bool accepted)
+    /// <summary>This friend is not our partner (or is gone): remember why, let go, and let the loop try the next one.</summary>
+    void GiveUp(string statusKey, string why)
     {
+        RelayLogger.Error($"[STEAM] {why}");
+        if (_bestFailure is null || Rank(statusKey) > Rank(_bestFailure))
+            _bestFailure = statusKey;
+        _tried.Add(_peer!.Id);
+        _peer.Disconnect();
+        _peer = null;
+        _nextFind = 0;
+    }
+
+    static int Rank(string statusKey) => statusKey switch { "wrong_code" => 3, "session_full" => 2, _ => 1 };
+
+    /// <summary>False when the link is over.</summary>
+    bool Handle(ISteamApi api, byte[] data)
+    {
+        var peer = _peer!;
         switch (data[0])
         {
-            case SteamWire.Accept:
-                if (!accepted)
+            case SteamWire.Challenge when _stage == Stage.Hello && SteamHandshake.IsChallenge(data):
+                var hostNonce = data[1..(1 + SteamHandshake.NonceBytes)];
+                var expected = SteamHandshake.HostMac(_secret, api.MyId, peer.Id, _nonce, hostNonce);
+                if (!SteamHandshake.Matches(expected, data.AsSpan(1 + SteamHandshake.NonceBytes)))
                 {
-                    accepted = true;
-                    _connected.TrySetResult(_peer!);
+                    GiveUp("wrong_code", $"{peer.Address} does not know our join code; not trusting it.");
+                    return true;
                 }
+                _stage = Stage.Auth;
+                peer.SendControl(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(_secret, api.MyId, peer.Id, _nonce, hostNonce)));
+                return true;
+            case SteamWire.Accept when _stage == Stage.Auth:
+                _stage = Stage.Accepted;
+                pin?.Save(peer.Id);
+                _connected.TrySetResult(peer);
                 return true;
             case SteamWire.Reject:
-                End(RelayListener.StatusKeyFor(DisconnectReason.ConnectionRejected, data.Length > 1 ? data[1] : null),
-                    "The host turned us away.");
-                return false;
+                var status = RelayListener.StatusKeyFor(DisconnectReason.ConnectionRejected, data.Length > 1 ? data[1] : null);
+                if (_stage != Stage.Accepted)
+                    GiveUp(status ?? "unreachable", $"{peer.Address} turned us away.");
+                else
+                {
+                    End(status, "The host turned us away.");
+                    return false;
+                }
+                return true;
             case SteamWire.Bye:
+                if (_stage != Stage.Accepted)
+                {
+                    GiveUp("unreachable", $"{peer.Address} hung up.");
+                    return true;
+                }
                 End(null, "The host left.");
                 return false;
-            case < 0x10 when accepted:
+            case < 0x10 when _stage == Stage.Accepted:
                 if (data.Length > 1 + RelayLimits.MaxJsonBytes)
                     RelayLogger.Error($"[STEAM] Oversized packet ({data.Length} bytes) from the host; dropped.");
                 else if (RelayPacketCodec.TryDecode(data, out var packet))

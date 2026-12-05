@@ -48,8 +48,79 @@ public sealed class SteamTransportTests
         }
     }
 
-    static SteamClientTransport Client(FakeSteamApi api, string key = Key, TimeSpan? connect = null, TimeSpan? idle = null) =>
-        new(new SteamRuntime(() => api, () => true), key, GameApps, connectTimeout: connect ?? TimeSpan.FromSeconds(5), idleTimeout: idle);
+    static SteamClientTransport Client(FakeSteamApi api, string key = Key, TimeSpan? connect = null, TimeSpan? idle = null,
+        ulong? partner = null, SteamPartnerPin? pin = null) =>
+        new(new SteamRuntime(() => api, () => true), key, GameApps, partner, connectTimeout: connect ?? TimeSpan.FromSeconds(5),
+            idleTimeout: idle, pin: pin);
+
+    /// <summary>Host 1 and 3 (both in the game) and the joiner 2, all friends; joins the first friend in the list first.</summary>
+    sealed class Trio
+    {
+        public readonly FakeSteamNetwork Net = new();
+        public readonly FakeSteamApi A, B, Joiner;
+
+        public Trio()
+        {
+            A = Net.Add(1, "A", SteamWire.GameAppId);
+            Joiner = Net.Add(2, "Joiner", SteamWire.GameAppId);
+            B = Net.Add(3, "B", SteamWire.GameAppId);
+            Net.Befriend(A, Joiner);
+            Net.Befriend(B, Joiner);
+        }
+    }
+
+    /// <summary>A hand-driven end of the link: speaks the handshake step by step, so tests can replay and talk out of turn.</summary>
+    sealed class RawPeer(FakeSteamApi api, ulong other)
+    {
+        readonly Queue<byte[]> _inbox = new();
+        public readonly List<byte[]> Sent = [], Got = [];
+
+        public void Send(byte[] data)
+        {
+            Sent.Add(data);
+            api.Send(other, data);
+        }
+
+        public async Task<byte[]?> NextAsync(int ms = 3000)
+        {
+            for (var waited = 0; waited < ms; waited += 5)
+            {
+                var batch = new List<SteamInbound>();
+                api.Pump(batch);
+                foreach (var message in batch.Where(m => m.From == other))
+                    _inbox.Enqueue(message.Data);
+                if (_inbox.TryDequeue(out var data))
+                {
+                    Got.Add(data);
+                    return data;
+                }
+                await Task.Delay(5);
+            }
+            return null;
+        }
+
+        /// <summary>Joiner side with the right (or any) key; the host's last word: Accept, Reject or null.</summary>
+        public async Task<byte[]?> JoinAsync(string key, ulong me)
+        {
+            var secret = SteamHandshake.KeyFor(key);
+            var nonce = SteamHandshake.NewNonce();
+            Send(SteamHandshake.HelloPacket(nonce));
+            if (await NextAsync() is not { } challenge || challenge[0] != SteamWire.Challenge)
+                return null;
+            Send(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(secret, me, other, nonce, challenge[1..(1 + SteamHandshake.NonceBytes)])));
+            return await NextAsync();
+        }
+    }
+
+    static byte[] Chunk(int sequence) => RelayPacketCodec.EncodeSnapshotChunk(SnapshotFileId.World, sequence, [1, 2, 3]);
+
+    static void AssertNoCodeOnWire(FakeSteamNetwork net, params string[] keys)
+    {
+        Assert.NotEmpty(net.Wire);
+        foreach (var key in keys)
+            foreach (var secret in new[] { System.Text.Encoding.UTF8.GetBytes(key), SteamHandshake.KeyFor(key) })
+                Assert.DoesNotContain(net.Wire, w => w.Data.AsSpan().IndexOf(secret) >= 0);
+    }
 
     static async Task<bool> WaitAsync(Func<bool> condition, int ms = 5000)
     {
@@ -84,7 +155,7 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
-    public async Task WrongJoinCodeIsTurnedAwayWithItsReason()
+    public async Task WrongJoinCodeIsRefusedAndNeitherCodeTravels()
     {
         var pair = new Pair();
         await using var host = new HostHarness(pair.Host);
@@ -94,6 +165,262 @@ public sealed class SteamTransportTests
         await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
         Assert.Equal("wrong_code", link.Failure);
         Assert.Empty(host.Connected);
+        AssertNoCodeOnWire(pair.Net, Key, "momi-mp/wrong");
+    }
+
+    [Fact]
+    public async Task HostWithAnotherCodeIsNotTrusted()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host, "momi-mp/other");
+        await using var transport = Client(pair.Joiner);
+        await using var link = transport.Open();
+
+        await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
+        Assert.Equal("wrong_code", link.Failure);
+        Assert.Empty(host.Connected);
+        AssertNoCodeOnWire(pair.Net, Key, "momi-mp/other");
+    }
+
+    [Fact]
+    public async Task ForgedAuthIsRejectedAsWrongCode()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host);
+        var raw = new RawPeer(pair.Joiner, 1);
+
+        raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        raw.Send(SteamHandshake.AuthPacket(new byte[SteamHandshake.MacBytes]));
+
+        Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+        Assert.Empty(host.Connected);
+    }
+
+    [Fact]
+    public async Task ReplayedHandshakeIsRefusedByTheHost()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host);
+        var raw = new RawPeer(pair.Joiner, 1);
+        Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
+        var (oldHello, oldAuth) = (raw.Sent[0], raw.Sent[1]);
+        raw.Send(SteamWire.Control(SteamWire.Bye));
+        Assert.True(await WaitAsync(() => !host.Disconnected.IsEmpty));
+
+        raw.Send(oldHello); // fresh host nonce, so the recorded Auth no longer fits
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        raw.Send(oldAuth);
+        Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+        raw.Send(oldAuth); // and without a challenge pending it is not even answered
+        Assert.Null(await raw.NextAsync(200));
+        Assert.Single(host.Connected);
+    }
+
+    [Fact]
+    public async Task ReplayedChallengeIsRefusedByTheJoiner()
+    {
+        var recorded = new Pair();
+        byte[] oldChallenge;
+        await using (var host = new HostHarness(recorded.Host))
+        {
+            var raw = new RawPeer(recorded.Joiner, 1);
+            await raw.JoinAsync(Key, 2);
+            oldChallenge = raw.Got[0];
+        }
+
+        var pair = new Pair(); // same ids and code, new session
+        var fakeHost = new RawPeer(pair.Host, 2);
+        await using var transport = Client(pair.Joiner);
+        await using var link = transport.Open();
+        var connecting = link.ConnectAsync(CancellationToken.None);
+        Assert.NotNull(await fakeHost.NextAsync());
+        fakeHost.Send(oldChallenge);
+
+        await Assert.ThrowsAsync<IOException>(() => connecting);
+        Assert.Equal("wrong_code", link.Failure);
+        Assert.DoesNotContain(pair.Net.Wire, w => w.From == 2 && w.Data[0] == SteamWire.Auth);
+    }
+
+    [Fact]
+    public async Task HostDropsDataBeforeTheJoinerHasProvenTheCode()
+    {
+        var pair = new Pair();
+        await using var host = new HostHarness(pair.Host);
+        var raw = new RawPeer(pair.Joiner, 1);
+        var data = RelayPacketCodec.EncodeJson(new SnapshotRequest());
+
+        raw.Send(data); // no handshake at all
+        Assert.Null(await raw.NextAsync(200));
+        raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        raw.Send(data); // handshake under way, not finished
+        Assert.Null(await raw.NextAsync(200));
+        Assert.Empty(host.Received);
+        Assert.Empty(host.Connected);
+    }
+
+    [Fact]
+    public async Task JoinerDropsDataBeforeTheHostIsAccepted()
+    {
+        var pair = new Pair();
+        var fakeHost = new RawPeer(pair.Host, 2);
+        var secret = SteamHandshake.KeyFor(Key);
+        await using var transport = Client(pair.Joiner);
+        await using var link = transport.Open();
+        var connecting = link.ConnectAsync(CancellationToken.None);
+
+        var hello = (await fakeHost.NextAsync())!;
+        fakeHost.Send(Chunk(1));                         // before the Challenge
+        fakeHost.Send(SteamWire.Control(SteamWire.Accept)); // an Accept out of turn
+        var hostNonce = SteamHandshake.NewNonce();
+        fakeHost.Send(SteamHandshake.ChallengePacket(hostNonce, SteamHandshake.HostMac(secret, 2, 1, hello[1..], hostNonce)));
+        var auth = (await fakeHost.NextAsync())!;
+        Assert.Equal(SteamWire.Auth, auth[0]);
+        Assert.True(SteamHandshake.Matches(SteamHandshake.JoinerMac(secret, 2, 1, hello[1..], hostNonce), auth.AsSpan(1)));
+        fakeHost.Send(Chunk(2));                         // before the Accept
+        await Task.Delay(100);
+        Assert.False(connecting.IsCompleted);
+        fakeHost.Send(SteamWire.Control(SteamWire.Accept));
+        fakeHost.Send(Chunk(3));
+
+        await connecting;
+        var first = await link.Incoming.ReadAsync(new CancellationTokenSource(5000).Token);
+        Assert.True(RelayPacketCodec.TryDecodeSnapshotChunk(first, out var chunk));
+        Assert.Equal(3, chunk.Sequence);
+    }
+
+    [Fact]
+    public async Task SecondFriendIsTriedWhenTheFirstDoesNotKnowTheCode()
+    {
+        var trio = new Trio();
+        await using var hostA = new HostHarness(trio.A, "momi-mp/other");
+        await using var hostB = new HostHarness(trio.B);
+        await using var transport = Client(trio.Joiner);
+        await using var link = transport.Open();
+
+        var peer = await link.ConnectAsync(CancellationToken.None);
+
+        Assert.Equal("steam:B", peer.Address);
+        Assert.Empty(hostA.Connected);
+        Assert.Single(hostB.Connected);
+        AssertNoCodeOnWire(trio.Net, Key, "momi-mp/other");
+    }
+
+    [Fact]
+    public async Task SecondFriendIsTriedWhenTheFirstStaysSilent()
+    {
+        var trio = new Trio(); // A plays the game but runs no relay
+        await using var hostB = new HostHarness(trio.B);
+        await using var transport = Client(trio.Joiner, connect: TimeSpan.FromMilliseconds(600));
+        await using var link = transport.Open();
+
+        var peer = await link.ConnectAsync(CancellationToken.None);
+
+        Assert.Equal("steam:B", peer.Address);
+    }
+
+    [Fact]
+    public async Task NoFriendKnowingTheCodeReportsTheMostTellingReason()
+    {
+        var trio = new Trio();
+        await using var hostA = new HostHarness(trio.A) { Room = false };
+        await using var hostB = new HostHarness(trio.B, "momi-mp/other");
+        await using var transport = Client(trio.Joiner);
+        await using var link = transport.Open();
+
+        await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
+
+        Assert.Equal("wrong_code", link.Failure);
+    }
+
+    [Fact]
+    public async Task ThePartnerWhoAuthenticatedIsRememberedAndPreferredNextTime()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-pin").FullName;
+        try
+        {
+            var pin = new SteamPartnerPin(dir);
+            var first = new Trio();
+            first.A.GameApp = 0; // only B is playing
+            await using (var hostB = new HostHarness(first.B))
+            await using (var transport = Client(first.Joiner, pin: pin))
+            await using (var link = transport.Open())
+                await link.ConnectAsync(CancellationToken.None);
+            Assert.Equal(3UL, pin.Load());
+
+            var second = new Trio(); // A is listed first, but B is remembered
+            await using var hostA = new HostHarness(second.A);
+            await using var hostB2 = new HostHarness(second.B);
+            await using var transport2 = Client(second.Joiner, pin: pin);
+            await using var link2 = transport2.Open();
+            var peer = await link2.ConnectAsync(CancellationToken.None);
+
+            Assert.Equal("steam:B", peer.Address);
+            Assert.Empty(hostA.Connected);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task ExplicitPartnerBeatsTheRememberedOne()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-pin").FullName;
+        try
+        {
+            var pin = new SteamPartnerPin(dir);
+            pin.Save(3);
+            var trio = new Trio();
+            await using var hostA = new HostHarness(trio.A);
+            await using var hostB = new HostHarness(trio.B);
+            await using var transport = Client(trio.Joiner, partner: 1, pin: pin);
+            await using var link = transport.Open();
+
+            var peer = await link.ConnectAsync(CancellationToken.None);
+
+            Assert.Equal("steam:A", peer.Address);
+            Assert.Empty(hostB.Connected);
+            Assert.Equal(1UL, pin.Load()); // and it is who we now remember
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void FriendPickOrderIsExplicitThenRememberedThenListed()
+    {
+        SteamFriend[] friends = [new(1, "A", SteamWire.GameAppId), new(2, "B", SteamWire.GameAppId), new(3, "C", 0)];
+
+        Assert.Equal(1UL, SteamFriendFinder.Pick(friends, GameApps, null)!.Value.Id);
+        Assert.Equal(2UL, SteamFriendFinder.Pick(friends, GameApps, null, preferred: 2)!.Value.Id);
+        Assert.Equal(1UL, SteamFriendFinder.Pick(friends, GameApps, null, preferred: 3)!.Value.Id); // not playing: no preference
+        Assert.Equal(2UL, SteamFriendFinder.Pick(friends, GameApps, null, tried: new HashSet<ulong> { 1 })!.Value.Id);
+        Assert.Equal(3UL, SteamFriendFinder.Pick(friends, GameApps, 3, preferred: 2)!.Value.Id);
+        Assert.Null(SteamFriendFinder.Pick(friends, GameApps, 3, tried: new HashSet<ulong> { 3 }));
+        Assert.Null(SteamFriendFinder.Pick(friends, GameApps, null, tried: new HashSet<ulong> { 1, 2 }));
+    }
+
+    [Fact]
+    public void PartnerPinSurvivesGarbageAndMissingFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-pin").FullName;
+        try
+        {
+            var pin = new SteamPartnerPin(dir);
+            Assert.Null(pin.Load());
+            File.WriteAllText(Path.Combine(dir, SteamPartnerPin.FileName), "not a number");
+            Assert.Null(pin.Load());
+            pin.Save(76561198000000000);
+            Assert.Equal(76561198000000000UL, pin.Load());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void PersonaNamesLoseControlCharactersAndAreCapped()
+    {
+        Assert.Equal("Bob[31m fake log", SteamWire.CleanName("Bob\u001b[31m\r\n fake\u202e log"));
+        Assert.Equal(32, SteamWire.CleanName(new string('x', 200)).Length);
+        Assert.Equal("", SteamWire.CleanName(null));
     }
 
     [Fact]
@@ -139,7 +466,7 @@ public sealed class SteamTransportTests
         var stranger = pair.Net.Add(3, "Stranger", SteamWire.GameAppId);
         await using var host = new HostHarness(pair.Host);
 
-        stranger.Send(1, SteamWire.HelloPacket(Key));
+        stranger.Send(1, SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
         await Task.Delay(300);
         var inbound = new List<SteamInbound>();
         stranger.Pump(inbound);
@@ -183,7 +510,7 @@ public sealed class SteamTransportTests
         var pair = new Pair();
         await using var host = new HostHarness(pair.Host, idle: TimeSpan.FromMilliseconds(300));
 
-        pair.Joiner.Send(1, SteamWire.HelloPacket(Key));
+        Assert.Equal(SteamWire.Accept, (await new RawPeer(pair.Joiner, 1).JoinAsync(Key, 2))![0]);
 
         Assert.True(await WaitAsync(() => !host.Connected.IsEmpty));
         Assert.True(await WaitAsync(() => !host.Disconnected.IsEmpty));
@@ -195,10 +522,11 @@ public sealed class SteamTransportTests
     {
         var pair = new Pair();
         await using var host = new HostHarness(pair.Host);
-        pair.Joiner.Send(1, SteamWire.HelloPacket(Key));
+        var raw = new RawPeer(pair.Joiner, 1);
+        Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
         Assert.True(await WaitAsync(() => host.Connected.Count == 1));
 
-        pair.Joiner.Send(1, SteamWire.HelloPacket(Key));
+        Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
 
         Assert.True(await WaitAsync(() => host.Connected.Count == 2));
         Assert.Single(host.Disconnected);

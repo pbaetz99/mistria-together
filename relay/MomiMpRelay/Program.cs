@@ -52,10 +52,18 @@ static class Program
                 hostSteam = true;
             else if (args[i] == "--game-dir" && i + 1 < args.Length)
                 gameDir = args[++i];
-            else if (args[i] == "--partner" && i + 1 < args.Length)
-                partner = ulong.Parse(args[++i]);
-            else if (args[i] == "--appid" && i + 1 < args.Length)
-                appId = uint.Parse(args[++i]);
+            else if (args[i] == "--partner")
+            {
+                if (i + 1 >= args.Length || !ulong.TryParse(args[++i], out var id) || id == 0)
+                    return Err("--partner needs a SteamID64, digits only (e.g. 76561198000000000).");
+                partner = id;
+            }
+            else if (args[i] == "--appid")
+            {
+                if (i + 1 >= args.Length || !uint.TryParse(args[++i], out var app) || app == 0)
+                    return Err("--appid needs an app number (e.g. 480).");
+                appId = app;
+            }
             else if (mode == "join" && connectHost is null && !args[i].StartsWith('-'))
                 connectHost = args[i];
         }
@@ -101,7 +109,7 @@ static class Program
         RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
             hostName.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase)
                 ? new RelayClient(hostName, clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
-                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), handStarted ? () => true : SteamSetup.GameAlive(mpDir)))
+                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)))
                 : new RelayClient(hostName, clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) => NewHost(modePort, code, steam, false).RunAsync(token),
