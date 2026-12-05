@@ -63,11 +63,10 @@ function mp_mar_npc_taken() {
 
 // No scene, menu, popup or end-of-day screen, and the player stands free (hud_should_show: Ari/anchor_utils.gml:174).
 function mp_mar_idle() {
-    return instance_exists(obj_ari) && hud_should_show()
+    return instance_exists(obj_ari) && !mp_world_is_busy() && hud_should_show()
         && obj_ari.fsm.current_state_id() == PlayerState.Default
         && ANCHOR.get_menu(Menu.Popup) == undefined && ANCHOR.get_menu(Menu.Calendar) == undefined
-        && ANCHOR.get_menu(Menu.Settings) == undefined
-        && CURRENT_LOCATION_ID != LocationId.Dungeon;
+        && ANCHOR.get_menu(Menu.Settings) == undefined;
 }
 
 function mp_mar_near() {
@@ -293,7 +292,7 @@ function mp_mar_ceremony_tick(_day) {
         _m.wtoast = _day;
         mp_mar_toast("wedding_today", [deulo_mp_partner_name()]);
     }
-    if !mp_is_host() || _m.cool == _day || _m.inq != undefined || !mp_mar_idle() || !mp_mar_near() { return; }
+    if !mp_is_host() || _m.cool == _day || _m.inq != undefined || !mp_partner_awake() || !mp_mar_idle() || !mp_mar_near() { return; }
     _m.wed = { f: mp_mar_fc(), me: undefined, they: undefined };
     _m.inq = { q: "w", from: deulo_mp_partner_name(), f: mp_mar_fc() };
     mp_emit_event({ k: "mpq", q: "w", to: mp_mar_pid(), from: string(ARI.name) });
@@ -303,7 +302,7 @@ function mp_mar_ceremony_tick(_day) {
 // Not when the recipe is already known or a scroll is in the bag (a villager's scene gave it).
 function mp_mar_scroll_tick() {
     var _b = global.mp_bond;
-    if _b.b == "none" || _b.sc { return; }
+    if _b.b == "none" || _b.sc || !mp_mar_idle() { return; }
     global.mp_bond.sc = true;
     if ari_has_recipe_anywhere(ItemId.EngagementRing) || ARI.inventory.item_id_quantity(ItemId.EngagementRingRecipeScroll) > 0 { return; }
     ARI.give_item(ItemId.EngagementRingRecipeScroll, 1);
