@@ -304,9 +304,42 @@ public sealed class CrashReportTests : IDisposable
         // Unbound: dropped, and it does not use up the slot of a later bound packet.
         Assert.False(intake.Accept(a, false, _now, "x"));
         Assert.True(intake.Accept(a, true, _now, "x"));
-        Assert.False(intake.Accept(a, true, _now.AddSeconds(30), "x")); // per session
-        Assert.False(intake.Accept(b, true, _now.AddSeconds(30), "y")); // host-wide, e.g. after a reconnect
-        Assert.True(intake.Accept(b, true, _now.AddSeconds(91), "y"));
+        Assert.False(intake.Accept(a, true, _now.AddSeconds(10), "x")); // per session
+        Assert.False(intake.Accept(b, true, _now.AddSeconds(10), "y")); // host-wide, e.g. after a reconnect
+        Assert.True(intake.Accept(b, true, _now.AddSeconds(61), "y"));
+    }
+
+    [Fact]
+    public void CrashIntakeLetsTwoHonestReportsSentAMinuteApartPassDespiteDelay()
+    {
+        var intake = new CrashIntake(_ => { });
+        var session = CrashIntake.NewSessionGate();
+        Assert.True(intake.Accept(session, true, _now.AddSeconds(2), "x")); // first one arrived late (resend)
+        Assert.True(intake.Accept(session, true, _now.AddSeconds(60), "x"));
+    }
+
+    [Fact]
+    public void ASetBackClockNeverBlocksTheGateOrTheSender()
+    {
+        var intake = new CrashIntake(_ => { });
+        var session = CrashIntake.NewSessionGate();
+        Assert.True(intake.Accept(session, true, _now, "x"));
+        Assert.True(intake.Accept(session, true, _now.AddHours(-3), "x"));
+    }
+
+    [Fact]
+    public async Task ASetBackClockStillLetsTheNextCrashBeSent()
+    {
+        var reporter = NewReporter();
+        await reporter.PollAsync(default);
+        WriteCrash("{\"report\":\"a\"}", TimeSpan.FromSeconds(10));
+        await reporter.PollAsync(default);
+        Assert.True(reporter.TrySendPending(_ => true));
+        _now = _now.AddSeconds(5);
+        WriteCrash("{\"report\":\"b\"}", TimeSpan.FromSeconds(2));
+        await reporter.PollAsync(default);
+        _now = _now.AddHours(-5); // clock set back after the send
+        Assert.True(reporter.TrySendPending(_ => true));
     }
 
     [Fact]

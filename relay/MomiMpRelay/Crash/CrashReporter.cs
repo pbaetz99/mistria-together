@@ -90,7 +90,7 @@ public sealed class CrashReporter
         lock (_gate)
         {
             var now = _utcNow();
-            if (_pending is null || (_lastSent is { } last && now - last < RelayLimits.CrashSendMinInterval))
+            if (_pending is null || (_lastSent is { } last && !IntervalGate.Elapsed(last, now, RelayLimits.CrashSendMinInterval)))
                 return false;
             try
             {
