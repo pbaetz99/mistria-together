@@ -3,8 +3,15 @@
 
 #macro MP_KISS_REACH 48 // px: the partner joins the kiss only when standing this close
 
+// Partner still connected (the relay drops a gone player's state) and not asleep: a gift to a sleeper has no
+// player object to land in and would be lost at the next world copy.
+function mp_partner_awake() {
+    var _p = global.mp_partner;
+    return _p != undefined && _p[$ "zz"] != true;
+}
+
 function mp_partner_can_give(_g) {
-    if !_g.visible || !ari_can_talk() { return false; }
+    if !_g.visible || !ari_can_talk() || !mp_partner_awake() { return false; }
     var _it = ARI.held_item();
     return _it != undefined && _it.prototype.giftable; // par_NPC.gml:1283-1285
 }
@@ -18,7 +25,7 @@ function mp_partner_give(_g) {
 }
 
 function mp_partner_can_kiss(_g) {
-    return _g.visible && ari_can_talk();
+    return _g.visible && ari_can_talk() && mp_partner_awake();
 }
 
 // Walk next to the partner and kiss, as par_NPC.gml:1479-1508 does with a spouse.
