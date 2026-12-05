@@ -42,6 +42,8 @@ case "$cmd" in
   start)
     if alive "$dir/gs.pid"; then echo "läuft schon: gamescope $(cat "$dir/gs.pid")"; exit 0; fi
     lab_settings
+    # MMAPI-Debug-Agent an (tools/mmapi.py): nur im Laborordner, nie im echten Spielstand.
+    mkdir -p "$fom/mod_data/mmapi"; [[ -f "$fom/mod_data/mmapi/mmapi.json" ]] || echo '{"debug_enabled": true}' >"$fom/mod_data/mmapi/mmapi.json"
     rm -f "${dir:?}/gs.display" "${dir:?}/gs.wl"
     # --debug-tools=true schaltet die Spielkonsole (F2) frei, nur im Labor.
     ( cd "$GAME" && exec env -u WAYLAND_DISPLAY XDG_DATA_HOME="$dir/data" SteamAppId=2142790 SteamGameId=2142790 \

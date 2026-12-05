@@ -11,7 +11,7 @@ for i in a b; do "$T" key "$i" e; done; sleep 4
 for i in a b; do "$T" continue "$i"; done; sleep 14
 # Testgegenstände liegen schon im Spielstand; neue Gegenstände öffnen „Neu!“-Fenster, die Eingaben schlucken.
 for i in a b; do
-  for c in "fulfill_requirement sleep" "mmapi agent on"; do "$T" cmd "$i" "$c"; sleep 0.3; done
+  for c in "fulfill_requirement sleep"; do "$T" cmd "$i" "$c"; sleep 0.3; done
 done
 "$T" role a host; "$T" role b join
 sleep 2; "$T" relay a host; sleep 1; "$T" relay b join
