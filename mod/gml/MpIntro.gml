@@ -123,8 +123,7 @@ function mp_scene_wait(_sc) {
         show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner");
     }
     if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-        var _name = (global.mp_partner != undefined) ? string(global.mp_partner[$ "name"] ?? "") : "";
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("scene_waiting", [_name])), MP_SCENE_TOAST_DUCK);
+        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("scene_waiting", [deulo_mp_partner_name()])), MP_SCENE_TOAST_DUCK);
     }
 }
 

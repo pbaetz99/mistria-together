@@ -27,7 +27,7 @@ row_sync_world         = "Sync world (Join)"
 popup_role             = "Choose how to play"
 popup_host_ip          = "Host's address"
 popup_join_code        = "Invite code (ask the host)"
-popup_join_code_host   = "Invite code (tell your friend)"
+popup_join_code_host   = "Invite code (tell your partner)"
 popup_port             = "Port"
 popup_interval         = "Sync every N frames (1-30)"
 
@@ -65,14 +65,14 @@ status_relay_off       = "Co-op helper isn't running"
 status_idle            = "Getting ready..."
 status_connecting      = "Looking for the farm..."
 status_connected_one   = "On {}'s farm"
-status_hosting         = "{} playing on your farm"
-status_hosting_waiting = "Farm open, waiting for a friend"
+status_hosting         = "On your farm with {}"
+status_hosting_waiting = "Farm open, waiting for your partner"
 status_wrong_code      = "Invite code doesn't match. Ask the host for the code in their Co-op menu."
 status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
 status_session_full    = "This farm already has a guest. Only two can play together."
 status_error           = "Something went wrong. Choose your farm again."
-# Name when the other player's name has not arrived yet
-partner_unknown        = "Your friend"
+# Name when the other player's name has not arrived yet (used mid-sentence, so lower case)
+partner_unknown        = "your partner"
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
