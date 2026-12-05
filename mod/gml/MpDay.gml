@@ -106,7 +106,7 @@ function mp_day_on_world_applied() {
 // Joiner autosave: her own character progress goes to her slot.
 function mp_joiner_autosave() {
     try {
-        ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
+        ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX);
         save_game(exact_save_path(Game.unique_identifier, false));
     } catch (_e) {
         show_debug_message("[MOMI-MP] joiner autosave failed: " + string(_e));
@@ -221,7 +221,7 @@ function mp_bed_wait_start(_node) {
 
 function mp_bed_wait_end() {
     global.mp_bed_wait = undefined;
-    if !instance_exists(obj_ari) { return; }
+    if !instance_exists(obj_ari) || obj_ari.fsm.current_state_id() != PlayerState.Dummy { return; }  // a scene may own the player now
     obj_ari.set_animation(AnimationName.Idle);
     obj_ari.fsm.change_state(PlayerState.Default);
 }

@@ -147,6 +147,9 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
         return;
     }
 
+    // The frame no longer runs mp_bed_wait_tick once the role is off, and the Dummy state has no exit of its own (AriFsm.gml:4079-4120).
+    if (global.mp_bed_wait != undefined) { mp_bed_wait_end(); }
+
     if (!_restoring && (_new_role == "host" || _new_role == "join")) {
         deulo_mp_hard_save("activating " + _new_role);
     }

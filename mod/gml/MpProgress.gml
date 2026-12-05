@@ -261,7 +261,7 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
             if (_r == undefined) { continue; }
             // the stage's turn-in consumed these on the other side; erasing a full box drops them (GridUtils.gml:287)
             if (_r.node[$ "inventory"] != undefined) { _r.node.inventory.drain(); }
-            erase_object_node(_r.grid, _r.ni);
+            mp_erase_object_node(_r.grid, _r.ni);
         }
     }
 }

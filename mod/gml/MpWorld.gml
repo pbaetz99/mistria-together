@@ -11,11 +11,11 @@ function mp_serialize_world_facts() {
 
 global.mp_world_adopted = false;
 
-// Items on the ground of a location: the stored ones plus, for the current room, the live ones
-// (the game stores those only when the room ends, Items.gml:687).
-function mp_world_lost_items(i) {
-    var out = serialize_lost_items(GRIDS[i].lost_items);
-    if i == CURRENT_LOCATION_ID {
+// Items on the ground of a grid: the stored ones plus, for the current room's grid, the live ones
+// (the game stores those only when the room ends, Items.gml:687). A building interior is not its template.
+function mp_world_lost_items(_grid) {
+    var out = serialize_lost_items(_grid.lost_items);
+    if _grid == GRID {
         with obj_item { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); }
     }
     return out;
@@ -44,7 +44,7 @@ function mp_world_serialize() {
 
         array_push(locations, {
             loc:  i,
-            lost: mp_world_lost_items(i),
+            lost: mp_world_lost_items(GRIDS[i]),
             data: {
                 object_list: blob.object_list,
                 inventories: blob.inventories,
@@ -76,7 +76,7 @@ function mp_world_serialize() {
                 size_y:      dblob.size_y,
                 location_id: dblob.location_id,
                 dyn_index:   dblob.dyn_index,
-                lost:        serialize_lost_items(dg.lost_items), // animal products wait here (Stable.gml:463)
+                lost:        mp_world_lost_items(dg), // animal products wait here (Stable.gml:463)
             });
         }
     }
@@ -280,6 +280,17 @@ function mp_forget_old_nodes(_old) {
     FACTORIES.retain(_keep, _old);
 }
 
+// Sync baselines belong to the grid they were taken on; the world copy swaps it (apply and again on arrival).
+function mp_world_reset_baselines() {
+    global.mp_grid_loc    = -1;
+    global.mp_ev_queue    = [];
+    global.mp_items_prev  = undefined;
+    global.mp_recv_pickup = {};
+    global.mp_picked_up   = {};
+    global.mp_animal_prev = {};
+    global.mp_bldg_out    = {};
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
@@ -402,7 +413,18 @@ function mp_world_apply(snapshot) {
         }
     }
 
-    GRID = GRIDS[CURRENT_LOCATION_ID];
+    // Until the taxi below re-enters the room, objects keep stepping on the grid they stand on: the fresh one has no
+    // node renderers (obj_ari.gml:417/601, par_NPC.gml:1626 would read undefined). Game.gml:679-687 sets GRID itself.
+    // Standing in a building interior (DYNAMIC_GRIDS, Game.gml:687) the room restarts on that grid, not on its template.
+    var _old_grid = GRID;
+    var _di = _old_grid.dyn_index;
+    var _here = (_di == undefined) ? undefined : DYNAMIC_GRIDS.try_get(_di);
+    if _here != undefined && _here.location_id != _old_grid.location_id { _here = undefined; }
+    // The interior is gone from the host's world: its index is not in the new list, so the old grid cannot stay current
+    // (Game.gml room_end, barn/coop case, reads DYNAMIC_GRIDS.get(GRID.dyn_index)); the room restarts on the template then.
+    var _interior_gone = _old_grid.dyn_index != undefined && _here == undefined;
+    if _here == undefined { _di = undefined; }
+    GRID = _here ?? GRIDS[CURRENT_LOCATION_ID];
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
     if _has_lost { with obj_item { instance_destroy(); } }
@@ -410,18 +432,12 @@ function mp_world_apply(snapshot) {
     if global.mp_day_save_pending {
         global.mp_day_save_pending = false;
         // save_game empties this room's ground list (SaveGame.gml:45); its items come back only on room start.
-        var _here = ListFromArray(GRID.lost_items.to_array());
+        var _items = ListFromArray(GRID.lost_items.to_array());
         mp_joiner_autosave();
-        GRID.lost_items = _here;
+        GRID.lost_items = _items;
     }
 
-    global.mp_grid_loc    = -1;
-    global.mp_ev_queue    = [];
-    global.mp_items_prev  = undefined;
-    global.mp_recv_pickup = {};
-    global.mp_picked_up   = {};
-    global.mp_animal_prev = {};
-    global.mp_bldg_out    = {};
+    mp_world_reset_baselines();
     // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
     var _hp = snapshot[$ "host_pid"];
     if _hp != undefined && snapshot[$ "ev_seq"] != undefined
@@ -463,10 +479,12 @@ function mp_world_apply(snapshot) {
                       : "FAILED (no clear tile; kept original)"));
     }
 
-    var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID));
+    if !_interior_gone { GRID = _old_grid; }
+    var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID), _di);
     itin.set_instant(true);
     itin.set_exact_position(target_x, target_y);
     itin.set_arrival_callback(function(kx, ky, kdir) {
+        mp_world_reset_baselines(); // scans in between ran on the old grid; the room now holds the new one
         obj_ari.x = kx;
         obj_ari.y = ky;
         obj_ari.face_dir(kdir);

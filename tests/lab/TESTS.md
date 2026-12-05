@@ -407,3 +407,42 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
 - Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
+
+## Härtung: Zustand des Spiels zur Unzeit ändern (Zweig feat/hardening) — noch nicht im Labor gelaufen
+
+### H1 Welt-Kopie, während die Joinerin läuft
+- Schritte: a Host, b Joinerin, beide auf der Farm (`mp_lab_farm`), b steht auf Gras/Ernte. Auf b `lab.sh key b d` gedrückt halten (xdotool keydown d, 3 s) und in dieser Zeit
+  `mmapi.py b mp_lab_resync` (löst `mp_resync` aus, der Host antwortet mit einer Kopie) mehrmals wiederholen; zusätzlich Relay von b kurz beenden und neu starten (SnapshotRequest nach Verbindung).
+  Danach `mmapi.py b mp_lab_where` und den Log von b auf „bad object undefined“ prüfen.
+- Erwartet: kein Laufzeitfehler (obj_ari.gml:417/601), b läuft weiter, `world applied` im Log. Vor dem Fix: Absturz, sobald die Kopie in dem Bild ankommt,
+  in dem b auf eine Kachel mit Objekt tritt (Teppich, Gras-Objekt). Kontrolle: nach der Kopie schickt b keine Sammel-Ereignisse an den Host
+  (`mp_ev_queue` leer, Host-Farm unverändert).
+
+### H2 Welt-Kopie, während die Joinerin in einem Stall steht
+- Schritte: a Host, b Joinerin, ein Stall oder Hühnerhaus steht (`mp_lab_stable_build`), b geht hinein (`mmapi.py b mp_lab_enter <bk>`), auf dem Boden dort liegt ein Gegenstand
+  (`mp_lab_ground_all` auf b merken). Dann `mmapi.py b mp_lab_resync` bzw. Relay von b neu starten. Danach `mp_lab_where` und `mp_lab_animals` auf b, `mp_lab_ground_all` auf b.
+  Zusatz Host: Host steht im Stall, wirft dort einen Gegenstand, b löst eine Kopie aus, b geht in denselben Stall.
+- Erwartet: b steht danach im selben Stall (nicht in einem leeren Stall derselben Art), Tiere und Bodengegenstände wie vor der Kopie; `mp_lab_ground_all` des Hosts zeigt den
+  Gegenstand in der Liste dieses Stalls, nicht im Stall-Muster; Autosave von b legt die Position im Stall ab. Vorher: leerer Stall, Gegenstände im falschen Gitter.
+
+### H3 Rolle wechseln, während sie im Bett wartet
+- Schritte: a Host, b Joinerin verbunden. Host steht wach am Bett-Rand und schläft nicht. b geht zu ihrem Bett (`e`) und wählt „Sleep“ (Wartebild, sie liegt, `mp_lab_where` / Gesicht SleepLoop).
+  Währenddessen auf b `mmapi.py b mp_lab_role off` (entspricht Pause-Menü → Co-op → Solo).
+- Erwartet: sie steht sofort auf (Zustand Default, läuft mit den Pfeiltasten), kein Liegen ohne Ausgang; `global.mp_bed_wait` leer (`zw` in `out.json` false).
+  Danach `mp_lab_role join` und wieder ins Bett: Wartebild erscheint wie vorher. Vorher: sie blieb liegen, bis die Rolle wieder an war.
+  Gegenprobe: eine Szene hat sie übernommen (Zustand nicht Dummy): Rollenwechsel greift nicht in den Zustand ein.
+
+### H4 Abgabekiste offen, während der Partner die Stufe abgibt
+- Schritte: eine Quest mit Abgabekiste (wie in der Abgabekisten-Probe oben: `quest start repair_the_mill`, Kiste steht bei beiden). b öffnet die Kiste (`e` an der Kiste, Lagerfenster
+  bleibt offen, `mmapi.py b mp_lab_box repair_the_mill "" 0` zeigt sie). Auf a: `lab.sh cmd a "quest progress repair_the_mill"` (Abgabe, `p_qg` erreicht b). 3 s warten, dann b: Escape (Fenster schließen).
+  Dasselbe mit der letzten Stufe (`p_qd`). Zusatz: a hebt eine Truhe auf (Hacke/Pick), die b gerade offen hat; b schließt das Fenster.
+- Erwartet: das Lagerfenster von b geht von selbst zu (oder lässt sich ohne Fehler schließen), kein Laufzeitfehler „renderer“/„node“ im Log von b (StorageMenu.gml:4-8),
+  die Kiste ist bei b weg. Vorher: Absturz beim Schließen auf der zerstörten Kisten-Instanz.
+
+### H5 Spiel des Partners endet, das Relay läuft weiter
+- Schritte: a Host, b Joinerin verbunden (Relay beider Seiten läuft). Auf b schläft sie ein: Bett, `e`, `e` (Tagesende-Bild, `zz` true in ihrer `out.json`). Auf a steht der Host wach am Bett.
+  Dann das Spiel von b hart beenden (`kill <pid des b-Spiels>`, nicht das Relay), oder `mmapi.py b mp_lab_to_title` (Titelbild, Rolle aus; `out.json` bleibt stehen).
+  Auf a: 20 s warten, dann Bett, `e`; außerdem `mmapi.py a mp_lab_ghost` und die Uhr (`clk` in a's `out.json`) beobachten. Umgekehrt: Host-Spiel beenden, Uhr der Joinerin (`clk` in b's `out.json`) zweimal im Abstand 5 s.
+- Erwartet: nach etwa 15 s zählt der Partner als nicht da: Bett öffnet ohne Warte-Hinweis (a schläft sofort ein, Tagesende läuft ohne „Waiting...“), der Geist verschwindet,
+  bei der Joinerin läuft die Uhr wieder von selbst weiter, nachdem das Host-Spiel weg ist. Vorher: „Waiting...“ ohne Ende, der Geist stand im Bett, die Uhr der Joinerin stand.
+  Kommt der Partner zurück (Spiel neu gestartet, `out.json` ändert sich), ist er sofort wieder da. Ein älterer Mod ohne Zähler `t` wird nie als weg gewertet.
