@@ -13,5 +13,12 @@ for i in a b; do "$T" continue "$i"; done; sleep 14
 for i in a b; do
   for c in "fulfill_requirement sleep"; do "$T" cmd "$i" "$c"; sleep 0.3; done
 done
-"$T" role a host; "$T" role b join
+LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
+for pair in a:host b:join; do  # Rolle setzen und prüfen; ein Klick geht verloren, wenn das Spiel noch lädt
+  i="${pair%%:*}" r="${pair##*:}"
+  for _ in 1 2 3; do
+    grep -q "\"mode\": \"$r\"" "$LAB/$i/data/FieldsOfMistria/momi_mp/mp_control.json" 2>/dev/null && break
+    "$T" role "$i" "$r"; sleep 2
+  done
+done
 sleep 2; "$T" relay a host; sleep 1; "$T" relay b join
