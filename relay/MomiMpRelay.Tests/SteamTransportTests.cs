@@ -424,6 +424,16 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
+    public void JoinKeyIsStretchedAndDependsOnTheWholeCode()
+    {
+        var key = SteamHandshake.KeyFor(Key);
+        Assert.Equal(SteamHandshake.MacBytes, key.Length);
+        Assert.Equal(key, SteamHandshake.KeyFor(Key));
+        Assert.NotEqual(key, SteamHandshake.KeyFor(Key + "x"));
+        Assert.NotEqual(key, System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key))); // not a bare hash
+    }
+
+    [Fact]
     public async Task FullSessionIsTurnedAwayWithItsReason()
     {
         var pair = new Pair();

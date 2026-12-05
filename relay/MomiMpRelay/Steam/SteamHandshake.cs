@@ -8,8 +8,9 @@ namespace MomiMpRelay.Steam;
 /// Mutual proof of the join code without sending it. Joiner: Hello(nonceJ). Host: Challenge(nonceH, MAC_host).
 /// Joiner checks the host's MAC, answers Auth(MAC_joiner). Host checks it, then Accept. Each MAC is HMAC-SHA256 under a key
 /// derived (HKDF) from the join key over a role label, both SteamIDs and both nonces, so neither side can be replayed or
-/// reflected. A stranger who plays the game learns only a nonce and a MAC (shortcut: a short code could be guessed offline
-/// from that MAC by a friend who captured it; upgrade to a PAKE if codes ever protect more than a co-op world).
+/// reflected. Shortcut: no PAKE. Any Steam friend of the host can send Hello and so gets a host MAC to guess the code from
+/// offline, with no capture needed; <see cref="KeyFor"/> stretches the code and the host throttles failed Auths, which
+/// slows a guesser but does not stop one on a short code. Upgrade to a PAKE if codes ever protect more than a co-op world.
 /// </summary>
 static class SteamHandshake
 {
@@ -18,8 +19,12 @@ static class SteamHandshake
 
     public static byte[] NewNonce() => RandomNumberGenerator.GetBytes(NonceBytes);
 
+    // Any friend can ask the host for a challenge, so the host MAC is an offline-guessing oracle for the code; the stretching
+    // makes each guess cost ~0.1 s instead of two hashes. Once per session and side, never per Hello.
+    const int StretchRounds = 300_000;
+
     public static byte[] KeyFor(string joinKey) =>
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(joinKey), MacBytes, info: "momi-mp steam v1"u8.ToArray());
+        Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(joinKey), "momi-mp steam v1"u8, StretchRounds, HashAlgorithmName.SHA256, MacBytes);
 
     public static byte[] HelloPacket(byte[] joinerNonce) => [SteamWire.Hello, .. joinerNonce];
     public static byte[] ChallengePacket(byte[] hostNonce, byte[] hostMac) => [SteamWire.Challenge, .. hostNonce, .. hostMac];

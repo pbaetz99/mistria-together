@@ -14,7 +14,9 @@ namespace MomiMpRelay.Steam;
 public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinnedPartner = null,
     Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null) : IClientTransport
 {
-    public IClientLink Open() => new SteamClientLink(runtime, key, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
+    readonly byte[] _secret = SteamHandshake.KeyFor(key); // stretched once, not on every reconnect
+
+    public IClientLink Open() => new SteamClientLink(runtime, _secret, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
         connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin);
 
     public ValueTask DisposeAsync()
@@ -24,7 +26,7 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
     }
 }
 
-sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinned, Func<long> clock,
+sealed class SteamClientLink(SteamRuntime runtime, byte[] secret, ISet<uint> appIds, ulong? pinned, Func<long> clock,
     TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin) : IClientLink
 {
     enum Stage { Hello, Auth, Accepted }
@@ -38,7 +40,6 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     Stage _stage;
     long _nextFind;
     byte[] _nonce = [];
-    readonly byte[] _secret = SteamHandshake.KeyFor(key);
     readonly HashSet<ulong> _tried = [];
     string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
@@ -173,14 +174,14 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         {
             case SteamWire.Challenge when _stage == Stage.Hello && SteamHandshake.IsChallenge(data):
                 var hostNonce = data[1..(1 + SteamHandshake.NonceBytes)];
-                var expected = SteamHandshake.HostMac(_secret, api.MyId, peer.Id, _nonce, hostNonce);
+                var expected = SteamHandshake.HostMac(secret, api.MyId, peer.Id, _nonce, hostNonce);
                 if (!SteamHandshake.Matches(expected, data.AsSpan(1 + SteamHandshake.NonceBytes)))
                 {
                     GiveUp("wrong_code", $"{peer.Address} does not know our join code; not trusting it.");
                     return true;
                 }
                 _stage = Stage.Auth;
-                peer.SendControl(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(_secret, api.MyId, peer.Id, _nonce, hostNonce)));
+                peer.SendControl(SteamHandshake.AuthPacket(SteamHandshake.JoinerMac(secret, api.MyId, peer.Id, _nonce, hostNonce)));
                 return true;
             case SteamWire.Accept when _stage == Stage.Auth:
                 _stage = Stage.Accepted;

@@ -48,7 +48,9 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
 - Vor Accept wird nichts außer dem Handshake verarbeitet oder gesendet. Falscher Code = `wrong_code` wie auf UDP.
 - Mehrere Freunde im Spiel: der Joiner probiert sie nacheinander (je Versuch eine Connect-Zeit), `--partner` allein, sonst
   zuerst der gemerkte (`steam_partner.txt` im mp-Ordner, gesetzt nach erfolgreicher Anmeldung), dann die übrigen.
-- Grenze: wer den Handshake mitschneidet, kann einen kurzen Code offline raten (kein PAKE). Reicht für eine Freundesliste.
+- Grenze (kein PAKE): Jeder Steam-Freund des Hosts bekommt auf ein Hello hin eine Host-HMAC und kann daraus einen kurzen Code
+  offline raten, ohne etwas mitzuschneiden. Der Code wird deshalb mit PBKDF2 (300 000 Runden) gestreckt, einmal je Sitzung und
+  Seite; das bremst, verhindert aber nichts bei kurzen Codes. Reicht für eine Freundesliste, nicht für mehr.
 
 ## Quellen
 partner.steamgames.com/doc/sdk/api · /doc/api/ISteamNetworkingMessages · /doc/features/multiplayer/steamdatagramrelay ·
