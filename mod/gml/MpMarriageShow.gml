@@ -26,6 +26,7 @@ function mp_mar_show_start() {
     var _m = global.mp_mar;
     if _m.show != undefined { return; }
     var _fc = mp_mar_fc();
+    _m.greet = mp_mar_day_of(CALENDAR.time); // no "Good morning" right after the vows
     _m.show = { ph: "wait", f: _fc, t0: _fc, frozen: false, faded: false, music: false, kissed: false, toasted: false, gone: -1 };
 }
 
@@ -59,7 +60,7 @@ function mp_mar_place_beside() {
     var _g = (_pid == undefined) ? undefined : mp_find_ghost(_pid);
     if _g == undefined || !_g.visible { return false; }
     var _tx = _g.x + ((obj_ari.x < _g.x) ? -16 : 16);
-    if PATHFINDING.calculate_local_path(obj_ari.x, obj_ari.y, _tx, _g.y) == undefined { return false; }
+    if PATHFINDING.calculate_local_path(obj_ari.x, obj_ari.y, _tx, _g.y, true) == undefined { return false; }
     obj_ari.x = _tx;
     obj_ari.y = _g.y;
     obj_ari.z = 0;
@@ -68,6 +69,7 @@ function mp_mar_place_beside() {
     obj_ari.shadow_caster.y = obj_ari.y;
     obj_ari.shadow_caster.teleport();
     obj_ari.teleport();
+    CAMERA.follow_instance_instant(obj_ari); // no glide across the field while the screen fades in (Taxi.gml:253)
     return true;
 }
 
