@@ -559,13 +559,17 @@ function mp_world_fade_blocked() {
 
 function mp_world_fade_start(_snap) {
     var _key = global.mp_day_save_pending ? "wake_loading" : "join_loading";
-    global.mp_fade = { snap: _snap, f: 0, step: "out" };
+    global.mp_fade = { snap: _snap, f: 0, step: "out", black: false };
     try {
+        // finish() frees the sequence's text node once (LoadSequence.gml:48); a second start would write to a dead node
+        if LOAD_SEQUENCE.text.marked_for_death || LOAD_SEQUENCE.text.freed { LOAD_SEQUENCE = new LoadSequence(); }
         LOAD_SEQUENCE.start(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [deulo_mp_partner_name()])),
             mp_world_apply_behind_fade, [], FADE_SPEED_TRANSITION);
     } catch (_e) {
+        // the snapshot trigger is already deleted: apply right away, as before the fade existed
         show_debug_message("[MOMI-MP] fade start failed: " + string(_e));
-        mp_world_fade_end();
+        global.mp_fade.black = true;
+        mp_world_swap_when_clear();
     }
 }
 
@@ -574,12 +578,21 @@ function mp_world_fade_start(_snap) {
 function mp_world_apply_behind_fade() {
     var _st = global.mp_fade;
     if _st == undefined || _st.step != "out" { return false; }
+    _st.black = true;
+    mp_world_swap_when_clear();
+    return false;
+}
+
+// The player had about a second to open a menu, talk or walk into a door while the screen faded out: hold the
+// black screen until the game is free again (mp_world_fade_tick asks every frame).
+function mp_world_swap_when_clear() {
+    var _st = global.mp_fade;
+    if mp_world_game_is_busy() { return; }
     _st.step = "swap";
     _st.f    = 0;
     var _ok = false;
     try { _ok = mp_world_apply(_st.snap); } catch (_e) { show_debug_message("[MOMI-MP] apply failed: " + string(_e)); }
     if !_ok { mp_world_fade_end(); }
-    return false;
 }
 
 function mp_world_fade_end() {
@@ -599,7 +612,11 @@ function mp_world_fade_tick() {
     _st.f += 1;
     if _st.step == "in" {
         if _st.f >= MP_FADE_IN_FRAMES || LOAD_SEQUENCE == undefined || !LOAD_SEQUENCE.is_active() { global.mp_fade = undefined; }
+    } else if _st.step == "out" && _st.black && _st.f <= MP_FADE_MAX_FRAMES {
+        mp_world_swap_when_clear();
     } else if _st.f > MP_FADE_MAX_FRAMES || (_st.step == "swap" && !TAXI.is_traveling()) {
+        // never applied (game stayed busy): ask for the same snapshot again once the screen is back
+        if _st.step == "out" { save_json_file(mp_dir() + "/mp_apply_world", {}); }
         mp_world_fade_end();
     }
 }

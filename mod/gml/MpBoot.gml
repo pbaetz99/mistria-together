@@ -49,6 +49,7 @@ function deulo_multiplayer_frame() {
     if (!_in && _rt[$ "in_world"] == true && ANCHOR.get_menu(Menu.Title) != undefined) {
         _rt.in_world = false;
         global.mp_last_state = undefined;
+        global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
     } else if (_in) { _rt.in_world = true; deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();

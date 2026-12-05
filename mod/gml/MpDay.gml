@@ -18,11 +18,15 @@ function mp_joiner_active() {
 // True while rebuilding the world or rolling the day would collide with a menu,
 // cutscene, room change or the end-of-day sequence.
 function mp_world_is_busy() {
+    return global.mp_fade != undefined || mp_world_game_is_busy(); // our own fade and room swap (MpWorld.gml)
+}
+
+// Same without our own fade: the game itself is in the way (checked again when the screen is black).
+function mp_world_game_is_busy() {
     if !instance_exists(obj_ari) { return true; }
     if game_paused() { return true; }
     if TAXI.is_traveling() { return true; }
     if MIST.is_running() { return true; }
-    if global.mp_fade != undefined { return true; } // our own fade and room swap (MpWorld.gml)
     if ANCHOR.get_menu(Menu.Customization) != undefined { return true; } // character creator, no fade there
     if ARI.end_of_day_sequence != false || LEAVING_EOD { return true; }
     if ANCHOR.get_menu(Menu.Eod) != undefined { return true; }
