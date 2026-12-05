@@ -2,6 +2,10 @@ global.mp_seq             = 0;
 global.mp_samples         = [];
 global.mp_last_weather    = undefined;
 
+global.mp_out_t           = 0;   // counts our writes of out.json; the partner sees it change while our game lives
+global.mp_seen_t          = {};  // player id -> { t, at } last change of that player's counter
+
+#macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
 #macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
@@ -149,6 +153,7 @@ function mp_write_state() {
         held:        mp_current_held(),
         evs:         global.mp_ev_queue,
         evsess:      global.mp_ev_session,
+        t:           ++global.mp_out_t,
         cal:         CALENDAR.time,
         clk:         CLOCK.time,
         whost:       mp_is_host(),
@@ -167,7 +172,7 @@ function mp_write_sleep_state() {
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session;
+        _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session; _s.t = ++global.mp_out_t;
         _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         save_text_file(mp_dir() + "/out.json", json_stringify(_s));
@@ -180,11 +185,24 @@ function mp_write_sleep_state() {
         x: 0, y: 0, path: [],
         evs:    global.mp_ev_queue,
         evsess: global.mp_ev_session,
+        t:      ++global.mp_out_t,
         cal:    CALENDAR.time,
         clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
     }));
+}
+
+// True when the partner's counter has not moved for MP_PARTNER_STALE_MS: their game is gone while the relay still sends
+// the last state (a partner without counter, an older mod, is never stale). Such a partner counts as not there.
+function mp_state_is_stale(_s) {
+    var _t = _s[$ "t"];
+    if _t == undefined { return false; }
+    var _k = string(_s[$ "player_id"]);
+    var _e = global.mp_seen_t[$ _k];
+    var _now = current_time();
+    if _e == undefined || _e.t != _t { global.mp_seen_t[$ _k] = { t: _t, at: _now }; return false; }
+    return _now - _e.at > MP_PARTNER_STALE_MS;
 }
 
 function mp_read_state() {
@@ -195,7 +213,11 @@ function mp_read_state() {
     if data == undefined || data[$ "players"] == undefined {
         return;
     }
-    var players = data.players;
+    var players = [];
+    for (var i = 0; i < array_length(data.players); i++) {
+        var _s = data.players[i];
+        if string(_s[$ "player_id"]) == mp_client_id() || !mp_state_is_stale(_s) { array_push(players, _s); }
+    }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {
         if string(players[i][$ "player_id"]) != mp_client_id() { global.mp_partner = players[i]; }

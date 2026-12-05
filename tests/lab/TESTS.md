@@ -438,3 +438,11 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Dasselbe mit der letzten Stufe (`p_qd`). Zusatz: a hebt eine Truhe auf (Hacke/Pick), die b gerade offen hat; b schließt das Fenster.
 - Erwartet: das Lagerfenster von b geht von selbst zu (oder lässt sich ohne Fehler schließen), kein Laufzeitfehler „renderer“/„node“ im Log von b (StorageMenu.gml:4-8),
   die Kiste ist bei b weg. Vorher: Absturz beim Schließen auf der zerstörten Kisten-Instanz.
+
+### H5 Spiel des Partners endet, das Relay läuft weiter
+- Schritte: a Host, b Joinerin verbunden (Relay beider Seiten läuft). Auf b schläft sie ein: Bett, `e`, `e` (Tagesende-Bild, `zz` true in ihrer `out.json`). Auf a steht der Host wach am Bett.
+  Dann das Spiel von b hart beenden (`kill <pid des b-Spiels>`, nicht das Relay), oder `mmapi.py b mp_lab_to_title` (Titelbild, Rolle aus; `out.json` bleibt stehen).
+  Auf a: 20 s warten, dann Bett, `e`; außerdem `mmapi.py a mp_lab_ghost` und die Uhr (`clk` in a's `out.json`) beobachten. Umgekehrt: Host-Spiel beenden, Uhr der Joinerin (`clk` in b's `out.json`) zweimal im Abstand 5 s.
+- Erwartet: nach etwa 15 s zählt der Partner als nicht da: Bett öffnet ohne Warte-Hinweis (a schläft sofort ein, Tagesende läuft ohne „Waiting...“), der Geist verschwindet,
+  bei der Joinerin läuft die Uhr wieder von selbst weiter, nachdem das Host-Spiel weg ist. Vorher: „Waiting...“ ohne Ende, der Geist stand im Bett, die Uhr der Joinerin stand.
+  Kommt der Partner zurück (Spiel neu gestartet, `out.json` ändert sich), ist er sofort wieder da. Ein älterer Mod ohne Zähler `t` wird nie als weg gewertet.
