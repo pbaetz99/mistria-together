@@ -649,8 +649,16 @@ function mp_lab_to_title() {
     return "ok";
 }
 
+// Host address and invite code as the Co-op tab fields set them.
+function mp_lab_conn(_ip, _code) {
+    deulo_mp_apply_ip(_ip);
+    deulo_mp_apply_join_code(_code);
+    return { ip: __deulo_multiplayer_runtime().host_ip, code: __deulo_multiplayer_runtime().join_code };
+}
+
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
         mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });

@@ -3,7 +3,7 @@
 #macro DEULO_MP_CATEGORY       "multiplayer"
 #macro DEULO_MP_ROW            33
 #macro DEULO_MP_NOTE_ROW       24
-#macro DEULO_MP_STATUS_ROW     46   // label line plus up to three lines of status hint
+#macro DEULO_MP_STATUS_ROW     52   // label line plus up to three lines of status hint
 
 #macro DEULO_MP_STATUS_READ_FRAMES 15
 #macro DEULO_MP_STATUS_STALE_MAX   6
