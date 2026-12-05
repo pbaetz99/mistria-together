@@ -356,3 +356,54 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ### Szenen bleiben frei
 - Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
 - Erwartet: keine Blockade, Szene endet normal.
+
+## Eingebaut (native Welle 1: Rolle je Spielstand, Rollen-Popup, Fokus, Relay-Abweisungen, Co-op-Tab, ein Relay je Ordner)
+
+Vorbereitung: `tools/deploy.sh` (nur Labor), beide Spiele per Continue, `fulfill_requirement sleep` auf beiden. Rollen NICHT von Hand
+setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <inst>/data/FieldsOfMistria/momi_mp` (folgt `mp_control.json`).
+`lab.sh stop` beendet auch das Relay der Instanz. Rolle lesen: `mode` in `momi_mp/mp_control.json`, `role` in `mp_status.json`.
+
+### N1 Rolle je Spielstand
+- Schritte: 1) Host-Spielstand a (`mod_data/deulo_multiplayer/saves/<id>.json` mit role host), Joiner-Spielstand b (role join). 2) Beide zum
+  Titel (`mmapi.py <i> mp_lab_to_title`), 8 s, `mode` lesen, `lab.sh continue <i>`, 20 s, `mode` lesen. 3) Beide Spiele neu starten
+  (`lab.sh stop/start`, `e`, Continue) ohne Rolle zu setzen. 4) Solo-Spielstand: Host-Sitzung auf a, `mp_lab_to_title`, die Datei `<id>.json`
+  im Titel wegnehmen (ersetzt einen dritten Spielstand), Continue; danach Datei zurück, Titel, Continue.
+- Erwartet: Titel: `mode` off (auch nach einer Host-Sitzung im selben Spiellauf). Continue: host auf a, join auf b, ohne Backup-Spielstand
+  und ohne Speicher-Hinweis. Neustart: Rollen kommen aus dem Spielstand zurück. Spielstand ohne Datei: bleibt off, es entsteht keine Datei.
+  Gefunden und behoben (05.12.2026): der Rücksetz-Code lag im Frame, der auf dem Titel nicht läuft; jetzt im Ereignis `ui.menu_opened` (Menu.Title).
+- Grenze: kein echtes „Neues Spiel“ angelegt; der dritte Spielstand ist durch die fehlende Datei nachgestellt.
+
+### N2 Zeile „Farm“ öffnet die Auswahl
+- Schritte: Journal (Escape) → Zahnrad → Co-op. Zeile „Farm“ anklicken. Je Wahl „Solo“, „Open my farm“, „Join a farm“ prüfen, Screenshot.
+- Erwartet: Popup „Choose how to play“ mit drei Zeilen; jede Wahl setzt die Rolle (`mp_control.json` mode), das Popup schließt sauber, die Zeilen
+  für Adresse und Code erscheinen nur bei „Join“, der Code bei Host und Join.
+
+### N3 Pause beim Fensterwechsel
+- Schritte: `settings.json` merken (md5). Ein Fremdfenster, das den Fokus nimmt: `GDK_BACKEND=x11 zenity --info` auf dem Lab-DISPLAY (`lab.sh win` zeigt es).
+  1) Solo, Fremdfenster im Vordergrund: `mmapi.py a mp_lab_where` (`pause` 2 = WINDOW), `clk` in `momi_mp/out.json` zweimal im Abstand 3 s.
+  2) Partner verbunden, Fremdfenster im Vordergrund: dasselbe. 3) md5 der `settings.json` danach.
+- Erwartet: Solo: `pause` 2, `clk` steht. Verbunden: `pause` 0, `clk` läuft weiter. `settings.json` unverändert; der Mod ruft nirgends `SETTINGS.set`.
+  Gefunden und behoben (05.12.2026): die alte Fassung schaltete die Einstellung für die Sitzung aus; das Spiel speichert bei jeder Einstellungsänderung die
+  ganze Datei, so landete `"pause_on_unfocus": false` dauerhaft auf der Platte. Jetzt wird nur die Fenster-Pause aufgehoben.
+
+### N4 Abweisungsgründe des Relays
+- Schritte: a Host, b Join, verbunden. 1) `mmapi.py b mp_lab_conn 127.0.0.1 wrongcode99`; 12 s; `mp_status.json` von b; Co-op-Tab von b, Screenshot.
+  2) `mmapi.py b mp_lab_conn 192.0.2.1 <richtiger Code>` (unerreichbar); 14 s; `mp_status.json`, Screenshot. 3) Dritter Client: erst b trennen oder
+  ein zweites Relay `MomiMpRelay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
+  Danach `mp_lab_conn 127.0.0.1 <richtiger Code>`.
+- Erwartet: `detail` wrong_code / unreachable / session_full, jeweils `state` error. Im Co-op-Tab steht der Text unter „Status“ komplett lesbar:
+  „Invite code doesn't match. Ask the host for the code in their Co-op menu.“, „Can't reach the farm. Check the address and that the host's game is open.“,
+  „This farm already has a guest. Only two can play together.“ Der Host bleibt in allen Fällen `listening`, `peers` unverändert.
+  Gefunden und behoben (06.12.2026): die dritte Zeile des Status-Hinweises wurde von der Trennlinie der Zeile durchgestrichen (Zeilenhöhe 46 → 52).
+
+### N5 Co-op-Tab mit „Advanced“
+- Schritte: Co-op-Tab, „Advanced“ ankreuzen (Maus und Pfeiltasten/Enter), Screenshot; Port und Sync-Intervall ändern; Haken wieder entfernen.
+- Erwartet: Nach dem Haken springt die Seite zur Zeile „Advanced“ und zeigt „Port“ und „Sync interval“ darunter (nicht oben mit unsichtbaren neuen Zeilen);
+  Werte werden übernommen (`mp_control.json`), ohne Haken sind die Zeilen weg. Gefunden und behoben (05.12.2026, Meldung „da passiert nix“): die Seite
+  baute sich oben neu auf, die neuen Zeilen lagen unter dem sichtbaren Teil.
+
+### N6 Ein Relay je Ordner
+- Schritte: Relay läuft in `<dir>`. 1) Zweiter Start mit demselben `--dir`: `echo $?` und Zeit. 2) Erstes Relay beenden (`kill <pid>`), neu starten, wieder ein zweiter Start.
+  3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
+- Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
+  Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
