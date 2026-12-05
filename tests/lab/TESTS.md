@@ -346,3 +346,13 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
   auf beiden. Gold G vorher notieren (`mp_lab_where`). Während der Szene `mmapi.py b mp_lab_intro` → `hold: true`.
 - Erwartet: Nach der Szene Quest-Etappe auf a und b gleich (`mp_lab_story "" museum_donation_wanted "" ""`), genau eine Etappe weiter,
   nicht zwei. Gold auf beiden spätestens 20 s nach der Szene gleich, keine doppelte Belohnung. Log b „scene hold released“.
+
+## Kollision zwischen den Spielern (Zweig feat/collide)
+
+### Nicht durcheinander laufen
+- Schritte: beide auf die Farm (`mp_lab_farm`), Abstand 3 Kacheln in einer Reihe; Host läuft per xdotool 1,5 s auf die
+  Joinerin zu (keydown d/a), danach `mp_lab_where` auf beiden.
+- Erwartet: Host bleibt vor ihr stehen (Abstand ≥ 1 Kachel), läuft nicht hindurch; seitlich vorbei geht (gleitet).
+### Szenen bleiben frei
+- Schritte: eine gemeinsame Szene starten, in der beide Figuren geskriptet laufen.
+- Erwartet: keine Blockade, Szene endet normal.

@@ -54,6 +54,7 @@ function deulo_multiplayer_frame() {
     deulo_mp_menu_redraw_tick();
     if (deulo_mp_role() == "off") { return; }
 
+    mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
     mp_bed_side_tick();
     mp_bed_wait_tick();
