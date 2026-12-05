@@ -55,6 +55,15 @@ public sealed record RelayControl
     {
         get; init;
     }
+
+    /// <summary>The "Play over Steam" checkbox of the mod.</summary>
+    [JsonPropertyName("steam")]
+    public bool Steam { get; init; }
+
+    public const string SteamAddress = "steam";
+
+    /// <summary>A joiner goes over Steam when the box is ticked or the address is empty or the word "steam".</summary>
+    public bool JoinsOverSteam => Steam || string.IsNullOrWhiteSpace(Ip) || Ip.Trim().Equals(SteamAddress, StringComparison.OrdinalIgnoreCase);
 }
 
 sealed class RelayControlJsonConverter : JsonConverter<RelayControl>
@@ -78,6 +87,7 @@ sealed class RelayControlJsonConverter : JsonConverter<RelayControl>
                 : "",
             Port = ReadInt(root, "port"),
             Seq = ReadLong(root, "seq"),
+            Steam = root.TryGetProperty("steam", out var steam) && steam.ValueKind == JsonValueKind.True,
         };
     }
 

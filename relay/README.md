@@ -167,14 +167,18 @@ MomiMpRelay/
     RelayHost.cs
   Networking/
     ClientSession.cs
+    IRelayPeer.cs          (transport seam, LiteNetLib adapter)
+    LiteNetClient.cs
     PeerGuards.cs
     RelayListener.cs
     RelayPacketCodec.cs
     RelayTransport.cs
+    StateSendGate.cs
   Snapshots/
     SnapshotReceiver.cs
   Status/
     StatusReporter.cs
+  Steam/                   (Steam transport, see "Steam transport")
 MomiMpRelay.Tests/
   MomiMpRelay.Tests.csproj
   *Tests.cs
@@ -216,6 +220,18 @@ LiteNetLib provides reliable ordered UDP delivery. Relay packets have a small bi
 - Snapshot packets contain a typed file ID, sequence number, and raw binary bytes.
 
 Snapshot data is sent in MTU-safe chunks. The receiver validates ordering, expected chunk counts, byte totals, and complete multi-file transfer state before creating `mp_apply_world`.
+
+### Steam transport
+
+Instead of IP and port, two friends can connect over Steam (`ISteamNetworkingMessages`, reliable, channel 0). The relay logic only sees `IRelayPeer` (`Networking/IRelayPeer.cs`); LiteNetLib and Steam are two carriers behind it.
+
+- Host: `host --steam`, or the "Play over Steam" box in the game's Co-op menu (`steam: true` in `mp_control.json`). It listens on UDP and Steam at once.
+- Joiner: `join` without an address, `join steam`, or the box in the menu. It finds the Steam friend who is playing app 2142790 (`--partner <steamid64>` pins one account).
+- Steam messages have no connection, so `Steam/SteamWire.cs` adds one: Hello (with the join key) / Accept / Reject(reason) / Ping / Bye, bytes `0x10..0x14`; relay packets stay below `0x10`. Wrong code and full session therefore report like on UDP.
+- Only Steam friends get a session. Messages are capped at 512 KiB (Steam's limit); a full send buffer (`LimitExceeded`) is waited out. A Steam peer gets `out.json` only on change and at most 10 per second (`StateSendGate`).
+- The Steam library (`libsteam_api.so` / `steam_api64.dll`) is the game's own, found in `--game-dir`, `MOMI_GAME_DIR`, next to the relay, or in the Steam library folders. It is never shipped. Steamworks.NET 2024.8.0 (managed, MIT) is pinned; it needs the platform build of the relay (publish with `-r`).
+- Steam is started only when needed (the game runs: `out.json` or `mp_control.json` written within 30 s) and let go of 60 s after the game is gone, so the relay does not show as "playing" afterwards.
+- `MomiMpRelay steam-probe` checks Steam between two PCs without the game; see `docs/STEAM-TEST.md`.
 
 ### Limits and peer validation
 

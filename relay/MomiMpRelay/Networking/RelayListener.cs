@@ -14,18 +14,18 @@ public enum RejectReason : byte
 
 sealed class RelayListener : INetEventListener
 {
-    readonly Action<NetPeer, string> _connected;
-    readonly Action<NetPeer, RelayPacket> _received;
-    readonly Action<NetPeer, DisconnectInfo> _disconnected;
+    readonly Action<IRelayPeer, string> _connected;
+    readonly Action<IRelayPeer, RelayPacket> _received;
+    readonly Action<IRelayPeer, PeerClosed> _disconnected;
     readonly Action<IPEndPoint, System.Net.Sockets.SocketError> _networkError;
     readonly string _key;
     readonly Func<bool> _hasRoom;
 
     public RelayListener(
         string key,
-        Action<NetPeer, string> connected,
-        Action<NetPeer, RelayPacket> received,
-        Action<NetPeer, DisconnectInfo> disconnected,
+        Action<IRelayPeer, string> connected,
+        Action<IRelayPeer, RelayPacket> received,
+        Action<IRelayPeer, PeerClosed> disconnected,
         Action<IPEndPoint, System.Net.Sockets.SocketError>? networkError = null,
         Func<bool>? hasRoom = null)
     {
@@ -38,8 +38,9 @@ sealed class RelayListener : INetEventListener
             RelayLogger.Error($"[NET] {endpoint}: {error}"));
     }
 
-    public void OnPeerConnected(NetPeer peer) => _connected(peer, peer.Address.ToString());
-    public void OnPeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo) => _disconnected(peer, disconnectInfo);
+    public void OnPeerConnected(NetPeer peer) => _connected(LiteNetPeer.Of(peer), peer.Address.ToString());
+    public void OnPeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo) =>
+        _disconnected(LiteNetPeer.Of(peer), new PeerClosed(disconnectInfo.Reason.ToString(), StatusKeyFor(disconnectInfo)));
 
     public void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber,
         DeliveryMethod deliveryMethod)
@@ -53,7 +54,7 @@ sealed class RelayListener : INetEventListener
             }
             var data = reader.GetRemainingBytes();
             if (RelayPacketCodec.TryDecode(data, out var packet))
-                _received(peer, packet);
+                _received(LiteNetPeer.Of(peer), packet);
             else
                 RelayLogger.Error($"[NET] Malformed or oversized packet from {peer.Address}; dropped.");
         }

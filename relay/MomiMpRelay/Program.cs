@@ -6,7 +6,9 @@ using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Modes;
 using MomiMpRelay.Models;
+using MomiMpRelay.Networking;
 using MomiMpRelay.Status;
+using MomiMpRelay.Steam;
 
 namespace MomiMpRelay;
 
@@ -31,6 +33,10 @@ static class Program
         string? connectHost = null;
         string? joinCode = null;
         int port = DefaultPort;
+        bool hostSteam = false;
+        string? gameDir = null;
+        ulong? partner = null;
+        uint appId = SteamWire.GameAppId;
 
         for (int i = firstIsFlag ? 0 : 1; i < args.Length; i++)
         {
@@ -42,9 +48,24 @@ static class Program
                 joinCode = args[++i];
             else if (args[i] == "--instance" && i + 1 < args.Length)
                 instanceId = args[++i];
+            else if (args[i] == "--steam")
+                hostSteam = true;
+            else if (args[i] == "--game-dir" && i + 1 < args.Length)
+                gameDir = args[++i];
+            else if (args[i] == "--partner" && i + 1 < args.Length)
+                partner = ulong.Parse(args[++i]);
+            else if (args[i] == "--appid" && i + 1 < args.Length)
+                appId = uint.Parse(args[++i]);
             else if (mode == "join" && connectHost is null && !args[i].StartsWith('-'))
                 connectHost = args[i];
         }
+
+        var steamOptions = new SteamOptions(gameDir, partner, appId);
+        if (mode == "steam-probe")
+            return await SteamProbe.RunAsync(steamOptions, Console.Out);
+        // "join" without an address, or "join steam", goes over Steam.
+        if (mode == "join" && connectHost is null)
+            connectHost = RelayControl.SteamAddress;
 
         string mpDir = explicitDir ?? (instanceId is not null
             ? RelayDirectories.InstanceDir(instanceId)
@@ -73,11 +94,18 @@ static class Program
 
         var reporter = new StatusReporter(mpDir);
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
-        var host = new RelayHost(port, mpDir, outPath, remotePath, reporter, joinCode);
-        var client = connectHost is null ? null : new RelayClient(connectHost, port, mpDir, outPath, remotePath, reporter, joinCode);
+        // Started by hand, Steam runs as long as the relay does; in auto mode it follows the game (SteamSetup.GameAlive).
+        RelayHost NewHost(int hostPort, string code, bool steam, bool handStarted) =>
+            new(hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
+                steam ? SteamSetup.Host(steamOptions, handStarted ? () => true : SteamSetup.GameAlive(mpDir)) : null);
+        RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
+            hostName.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase)
+                ? new RelayClient(hostName, clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
+                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), handStarted ? () => true : SteamSetup.GameAlive(mpDir)))
+                : new RelayClient(hostName, clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
-            (modePort, code, token) => new RelayHost(modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token),
-            (hostName, modePort, code, token) => new RelayClient(hostName, modePort, mpDir, outPath, remotePath, reporter, joinCode ?? code).RunAsync(token));
+            (modePort, code, steam, token) => NewHost(modePort, code, steam, false).RunAsync(token),
+            (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token));
 
         int exitCode = 0;
         bool errored = false;
@@ -86,9 +114,8 @@ static class Program
             exitCode = mode switch
             {
                 "auto" => await auto.RunAsync(cts.Token),
-                "host" => await host.RunAsync(cts.Token),
-                "join" when client is not null => await client.RunAsync(cts.Token),
-                "join" => Err("Specify host IP.  Example: MomiMpRelay join 192.168.1.5"),
+                "host" => await NewHost(port, "", hostSteam, true).RunAsync(cts.Token),
+                "join" => await NewClient(connectHost!, port, "", true).RunAsync(cts.Token),
                 _ => Err($"Unknown mode '{mode}'."),
             };
         }
@@ -171,10 +198,16 @@ static class Program
         Console.WriteLine("Usage:");
         Console.WriteLine("  MomiMpRelay");
         Console.WriteLine("  MomiMpRelay auto [--port N] [--dir <path>] [--code <c>]");
-        Console.WriteLine("  MomiMpRelay host [--port N] [--dir <path>] [--code <c>]");
-        Console.WriteLine("  MomiMpRelay join <ip> [--port N] [--dir <path>] [--code <c>]");
+        Console.WriteLine("  MomiMpRelay host [--port N] [--dir <path>] [--code <c>] [--steam]");
+        Console.WriteLine("  MomiMpRelay join [<ip>|steam] [--port N] [--dir <path>] [--code <c>]");
+        Console.WriteLine("  MomiMpRelay steam-probe [--appid 480] [--partner <steamid64>] [--game-dir <path>]");
         Console.WriteLine();
         Console.WriteLine("--code <c>   : join code both sides must share; overrides join_code in mp_control.json");
+        Console.WriteLine("--steam      : the host also takes friends over Steam (next to the UDP port)");
+        Console.WriteLine("join         : without an address, or with 'steam', connects to the friend who is playing the game");
+        Console.WriteLine("--game-dir   : folder of Fields of Mistria (its Steam library is used; found by itself in the usual places)");
+        Console.WriteLine("--partner    : only this Steam account (SteamID64) may play with you");
+        Console.WriteLine("steam-probe  : checks Steam between two PCs without the game (docs/STEAM-TEST.md)");
         Console.WriteLine();
         Console.WriteLine("Default port : " + DefaultPort);
     }

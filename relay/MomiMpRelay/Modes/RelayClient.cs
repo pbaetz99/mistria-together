@@ -1,6 +1,5 @@
 using System.Text;
 using System.Threading.Channels;
-using LiteNetLib;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
@@ -13,12 +12,13 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayClient
 {
     const int PollMs = 50, MaxReconnectDelaySeconds = 10;
-    readonly string _host, _mpDir, _outPath, _remotePath; readonly int _port; readonly StatusReporter _reporter; readonly string _key;
-    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null)
+    readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key;
+    readonly IClientTransport _transport;
+    public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
+        string? joinCode = null, IClientTransport? transport = null)
     {
         _key = RelayProtocol.KeyFor(joinCode);
-        _host = host;
-        _port = port;
+        _transport = transport ?? new LiteNetClientTransport(host, port, _key);
         _mpDir = mpDir;
         _outPath = outPath;
         _remotePath = remotePath;
@@ -27,6 +27,7 @@ public sealed class RelayClient
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
+        await using var transport = _transport;
         if (_key == RelayProtocol.ConnectionKey)
             RelayLogger.Error("[CLIENT] Warning: no join code set; connecting with the default key.");
         var reconnectDelay = TimeSpan.FromSeconds(1);
@@ -36,44 +37,35 @@ public sealed class RelayClient
         while (!ct.IsCancellationRequested)
         {
             string? failure = null;
+            IClientLink? link = null;
             try
             {
-                var incoming = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
-                var connected = new TaskCompletionSource<NetPeer>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var net = new NetManager(new RelayListener(_key, (peer, _) => connected.TrySetResult(peer), (peer, packet) => { if (!incoming.Writer.TryWrite(packet)) { RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer."); peer.Disconnect(); } }, (peer, disconnect) => { failure = RelayListener.StatusKeyFor(disconnect); incoming.Writer.TryComplete(); connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {disconnect.Reason}.")); }));
-                using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                Task? poll = null;
+                await using var open = link = transport.Open();
+                ReportWaiting(problem);
+                var peer = await open.ConnectAsync(ct);
+                _reporter.Set("connected", "join", 1);
+                RelayLogger.Info("[CLIENT] Connected!");
+                reconnectDelay = TimeSpan.FromSeconds(1);
+                problem = null;
+                using var linkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                // Every (re)connect needs a fresh world: events sent while we were away are lost.
+                RelayTransport.Send(peer, new SnapshotRequest(), linkCts.Token);
+                var send = SendLoop(peer, linkCts.Token);
+                var receive = ReceiveLoop(open.Incoming, linkCts.Token);
+                await Task.WhenAny(send, receive);
+                await linkCts.CancelAsync();
                 try
                 {
-                    net.Start();
-                    ReportWaiting(problem);
-                    RelayLogger.Info($"[CLIENT] Connecting to {_host}:{_port}…");
-                    net.Connect(_host, _port, _key);
-                    poll = Task.Run(async () => { while (!pollCts.IsCancellationRequested) { net.PollEvents(); try { await Task.Delay(10, pollCts.Token); } catch (OperationCanceledException) { } } }, pollCts.Token);
-                    var peer = await connected.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
-                    _reporter.Set("connected", "join", 1);
-                    RelayLogger.Info("[CLIENT] Connected!");
-                    reconnectDelay = TimeSpan.FromSeconds(1);
-                    problem = null;
-                    using var link = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    // Every (re)connect needs a fresh world: events sent while we were away are lost.
-                    RelayTransport.Send(peer, new SnapshotRequest(), link.Token);
-                    var send = SendLoop(peer, link.Token);
-                    var receive = ReceiveLoop(incoming.Reader, link.Token);
-                    await Task.WhenAny(send, receive);
-                    await link.CancelAsync();
-                    try
-                    {
-                        await Task.WhenAll(send, receive);
-                    }
-                    catch { }
+                    await Task.WhenAll(send, receive);
                 }
-                finally { await pollCts.CancelAsync(); net.Stop(); if (poll is not null) try { await poll; } catch (OperationCanceledException) { } }
+                catch { }
+                failure = open.Failure;
             }
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
             {
                 RelayLogger.Error($"[CLIENT] {ex.Message}");
+                failure = link?.Failure;
                 if (ex is TimeoutException)
                     failure ??= "unreachable";
             }
@@ -101,8 +93,10 @@ public sealed class RelayClient
     void ReportWaiting(string? problem) =>
         _reporter.Set(problem is null ? "connecting" : "error", "join", 0, problem);
 
-    async Task SendLoop(NetPeer peer, CancellationToken ct)
+    async Task SendLoop(IRelayPeer peer, CancellationToken ct)
     {
+        // Steam: a state goes out only when out.json changed, and at most every 100 ms (the plan's limit for that path).
+        var gate = peer.ThrottlesStates ? new StateSendGate(TimeSpan.FromMilliseconds(100)) : null;
         while (!ct.IsCancellationRequested)
         {
             try
@@ -119,7 +113,7 @@ public sealed class RelayClient
                 }
                 var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                 var state = raw is null ? null : PlayerState.Parse(raw);
-                if (state is not null)
+                if (state is not null && (gate is null || gate.ShouldSend(raw!, Environment.TickCount64)))
                     RelayTransport.Send(peer, state, ct);
                 await Task.Delay(PollMs, ct);
             }

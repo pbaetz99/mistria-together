@@ -1,4 +1,3 @@
-using LiteNetLib;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
 
@@ -6,7 +5,7 @@ namespace MomiMpRelay.Networking;
 
 static class RelayTransport
 {
-    public static void Send(NetPeer peer, IRelayMessage message, CancellationToken ct)
+    public static void Send(IRelayPeer peer, IRelayMessage message, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var packet = RelayPacketCodec.EncodeJson(message);
@@ -16,15 +15,15 @@ static class RelayTransport
             RelayLogger.Error($"[NET] Outgoing {message.Identifier} message is {packet.Length - 1} bytes (limit {RelayLimits.MaxJsonBytes}); dropped.");
             return;
         }
-        peer.Send(packet, DeliveryMethod.ReliableOrdered);
+        peer.Send(packet);
     }
 
-    public static void SendSnapshotChunk(NetPeer peer, SnapshotFileId fileId, int sequence,
+    public static void SendSnapshotChunk(IRelayPeer peer, SnapshotFileId fileId, int sequence,
         byte[] bytes, int offset, int count, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         peer.Send(RelayPacketCodec.EncodeSnapshotChunk(fileId, sequence,
-            bytes.AsSpan(offset, count)), DeliveryMethod.ReliableOrdered);
+            bytes.AsSpan(offset, count)));
     }
 
     public static async Task SendLockedAsync(ClientSession session,
