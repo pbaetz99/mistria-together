@@ -372,29 +372,51 @@ function mp_prog_on_museum(_ev) {
     if (_st.museum != undefined) { _st.museum[_ev.i] = true; }
 }
 
-function mp_prog_seal_sigs() {
-    var _a = array_create(Seal.LEN, "");
-    for (var _i = 0; _i < Seal.LEN; _i++) { _a[_i] = mp_inventory_sig(SEAL_INVENTORIES[_i]); }
+// Seal offerings only grow (obj_seal_tablet.gml:79). Each side sends what it added since its baseline and
+// the other adds it, so offerings made at the same moment on both sides both survive.
+// Per seal: { "<item id>": count }.
+function mp_prog_seal_counts() {
+    var _a = array_create(Seal.LEN, undefined);
+    for (var _i = 0; _i < Seal.LEN; _i++) {
+        var _c = {};
+        var _inv = SEAL_INVENTORIES[_i];
+        for (var _j = 0; _j < _inv.size(); _j++) {
+            var _sl = _inv.slot(_j);
+            if (_sl.item != undefined) { var _k = string(_sl.item.item_id); _c[$ _k] = (_c[$ _k] ?? 0) + _sl.count; }
+        }
+        _a[_i] = _c;
+    }
     return _a;
 }
 
 function mp_prog_seal_poll() {
     var _st = mp_progress_state();
-    var _cur = mp_prog_seal_sigs();
+    var _cur = mp_prog_seal_counts();
     if (_st.seals != undefined) {
         for (var _i = 0; _i < Seal.LEN; _i++) {
-            if (_cur[_i] != _st.seals[_i]) {
-                mp_emit_event({ k: "p_sl", s: _i, inv: SEAL_INVENTORIES[_i].serialize() });
+            var _add = {};
+            var _any = false;
+            var _ks = struct_get_names(_cur[_i]);
+            for (var _j = 0; _j < array_length(_ks); _j++) {
+                var _d = _cur[_i][$ _ks[_j]] - (_st.seals[_i][$ _ks[_j]] ?? 0);
+                if (_d > 0) { _add[$ _ks[_j]] = _d; _any = true; }
             }
+            // "s" is taken by the event sequence number (mp_emit_event).
+            if (_any) { mp_emit_event({ k: "p_sl", sx: _i, add: _add }); }
         }
     }
     _st.seals = _cur;
 }
 
 function mp_prog_on_seal(_ev) {
-    SEAL_INVENTORIES[_ev.s].deserialize(_ev.inv);
     var _st = mp_progress_state();
-    if (_st.seals != undefined) { _st.seals[_ev.s] = mp_inventory_sig(SEAL_INVENTORIES[_ev.s]); }
+    var _ks = struct_get_names(_ev.add);
+    for (var _j = 0; _j < array_length(_ks); _j++) {
+        var _n = _ev.add[$ _ks[_j]];
+        SEAL_INVENTORIES[_ev.sx].add(real(_ks[_j]), _n);
+        // Baseline moves by the received amount only: a local offering not yet polled is still sent.
+        if (_st.seals != undefined) { _st.seals[_ev.sx][$ _ks[_j]] = (_st.seals[_ev.sx][$ _ks[_j]] ?? 0) + _n; }
+    }
 }
 
 // ---------------------------------------------------------------- live world facts
@@ -806,7 +828,7 @@ function mp_progress_snapshot_apply(_snap) {
         var _hm = array_create(array_length(MUSEUM_PROGRESS), false);
         for (var _h = 0; _h < array_length(_p.museum); _h++) { _hm[_p.museum[_h]] = true; }
         _st.museum = _hm;
-        _st.seals = mp_prog_seal_sigs();
+        _st.seals = mp_prog_seal_counts();
         _st.tib = {};
         _st.facts = mp_prog_fact_sigs().sigs;
         _st.animals = undefined;
