@@ -15,8 +15,12 @@ sealed class ClientSession : IDisposable
     public readonly Channel<RelayPacket> Inbox = Channel.CreateBounded<RelayPacket>(
         new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     public readonly SemaphoreSlim WriteLock = new(1, 1);
-    public readonly SnapshotRequestGate SnapshotGate = new(RelayLimits.SnapshotRequestMinInterval);
     public bool MismatchLogged;
+    // Never disposed: work that outlives the session must still be able to read the token.
+    readonly CancellationTokenSource _closed = new();
+
+    /// <summary>Cancelled when the session ends; stops its snapshot job and its read loop.</summary>
+    public CancellationToken Closed => _closed.Token;
 
     public ClientSession(NetPeer peer) => Peer = peer;
 
@@ -24,6 +28,7 @@ sealed class ClientSession : IDisposable
 
     public void Dispose()
     {
+        _closed.Cancel();
         Inbox.Writer.TryComplete();
         Outbox.Writer.TryComplete();
         WriteLock.Dispose();

@@ -67,7 +67,7 @@ public sealed class PlayerBindings
     }
 }
 
-/// <summary>Per-peer snapshot rate limit: one snapshot at a time, and a minimum gap between them.</summary>
+/// <summary>Snapshot rate limit: one snapshot at a time, and a minimum gap between them.</summary>
 public sealed class SnapshotRequestGate(TimeSpan minInterval)
 {
     readonly object _gate = new();

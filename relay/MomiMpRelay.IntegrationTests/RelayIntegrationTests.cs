@@ -141,6 +141,42 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task SnapshotRateLimitSurvivesReconnectAndDisconnectCancelsTheJob()
+    {
+        const string SnapRequest = "{\"mp_msg\":\"snap_req\"}";
+        const string DropLog = "of the last one; dropped";
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        var request = Path.Combine(workspace.HostDirectory, "mp_snap_request");
+        var ready = Path.Combine(workspace.HostDirectory, "mp_snap_ready");
+        using (var first = await RawPeer.ConnectAsync(port))
+        {
+            first.SendJson(SnapRequest);
+            Assert.True(await WaitUntilAsync(async () => { await first.PumpAsync(TimeSpan.FromMilliseconds(20)); return File.Exists(request); }, TimeSpan.FromSeconds(10)), host.Output);
+        }
+        Assert.True(await WaitUntilAsync(() => host.Output.Contains("Disconnected", StringComparison.Ordinal), TimeSpan.FromSeconds(10)), host.Output);
+        var disconnectedAt = DateTime.UtcNow;
+        File.Delete(request);
+        // The game finishes the snapshot late: a job whose peer is gone must not pick it up.
+        await File.WriteAllTextAsync(ready, "ready");
+        await Task.Delay(700);
+        Assert.True(File.Exists(ready), "a snapshot job outlived its connection:\n" + host.Output);
+        File.Delete(ready);
+
+        using var second = await RawPeer.ConnectAsync(port);
+        second.SendJson(SnapRequest);
+        second.SendJson(SnapRequest);
+        await second.PumpAsync(TimeSpan.FromMilliseconds(1000));
+        Assert.False(File.Exists(request), "reconnecting reset the snapshot rate limit:\n" + host.Output);
+        Assert.Equal(1, CountOf(host.Output, DropLog));
+
+        await second.PumpAsync(disconnectedAt + TimeSpan.FromSeconds(5.5) - DateTime.UtcNow);
+        second.SendJson(SnapRequest);
+        Assert.True(await WaitUntilAsync(async () => { await second.PumpAsync(TimeSpan.FromMilliseconds(20)); return File.Exists(request); }, TimeSpan.FromSeconds(10)), host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReportsReconnectAfterHostShutdown()
     {
         using var workspace = new TestWorkspace();
@@ -183,6 +219,7 @@ public sealed class RelayIntegrationTests
     }
 
     static async Task WriteStateAsync(string directory, string playerId) => await File.WriteAllTextAsync(Path.Combine(directory, "out.json"), $"{{\"player_id\":\"{playerId}\",\"tick\":1}}");
+    static int CountOf(string text, string value) => text.Split(value).Length - 1;
     static async Task CompleteEmptySnapshotAsync(string directory)
     {
         var request = Path.Combine(directory, "mp_snap_request");

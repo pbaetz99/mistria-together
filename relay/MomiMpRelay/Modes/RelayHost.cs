@@ -40,6 +40,9 @@ public sealed class RelayHost
         using var writeLock = new SemaphoreSlim(1, 1);
         using var snapshotLock = new SemaphoreSlim(1, 1);
         var bindings = new PlayerBindings();
+        // Host-wide, so a reconnect does not reset it (there is only one remote slot).
+        var snapshotGate = new SnapshotRequestGate(RelayLimits.SnapshotRequestMinInterval);
+        var snapshotDropLogged = false;
         var hostToken = new object();
         string? hostPid = null;
         if (_key == RelayProtocol.ConnectionKey)
@@ -184,21 +187,24 @@ public sealed class RelayHost
             var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
             if (message is SnapshotRequest)
             {
-                if (!session.SnapshotGate.TryBegin(DateTime.UtcNow))
+                if (!snapshotGate.TryBegin(DateTime.UtcNow))
                 {
-                    RelayLogger.Error($"[HOST] Snapshot request from {session.Peer.Address} rate-limited; dropped.");
+                    if (!snapshotDropLogged)
+                        RelayLogger.Info($"[HOST] Snapshot request from {session.Peer.Address} came within {RelayLimits.SnapshotRequestMinInterval.TotalSeconds:0}s of the last one; dropped (the game asks again).");
+                    snapshotDropLogged = true;
                     return;
                 }
+                snapshotDropLogged = false;
                 // Off the read loop, so state packets keep flowing while the game builds the snapshot.
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        await SendSnapshot(session, token);
+                        await SendSnapshot(session, session.Closed);
                     }
                     catch (OperationCanceledException) { }
                     catch (Exception ex) { RelayLogger.Error($"[HOST] Snapshot for {session.Peer.Address} failed: {ex.Message}"); }
-                    finally { session.SnapshotGate.End(DateTime.UtcNow); }
+                    finally { snapshotGate.End(DateTime.UtcNow); }
                 }, token);
                 return;
             }

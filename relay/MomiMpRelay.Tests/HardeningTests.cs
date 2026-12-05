@@ -125,6 +125,19 @@ public sealed class HardeningTests
     }
 
     [Fact]
+    public void RejectedSnapshotRequestDoesNotPoisonLaterOnes()
+    {
+        var gate = new SnapshotRequestGate(TimeSpan.FromSeconds(5));
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.True(gate.TryBegin(t0));
+        gate.End(t0);
+
+        Assert.False(gate.TryBegin(t0.AddSeconds(1)));
+        Assert.False(gate.TryBegin(t0.AddSeconds(4.9)));
+        Assert.True(gate.TryBegin(t0.AddSeconds(5)));
+    }
+
+    [Fact]
     public void MaxPlayersIsHostPlusOneJoiner()
     {
         Assert.Equal(2, RelayLimits.MaxPlayers);
