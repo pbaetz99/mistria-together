@@ -40,6 +40,9 @@ join_code_empty        = "not set"
 # "Next Day" button while the partner is still awake
 eod_waiting            = "Waiting..."
 
+# Toast when the other player gives you an item ({} = their name)
+gift_received          = "{} gave you a gift!"
+
 # Mode values
 role_off               = "Off"
 role_host              = "Host"

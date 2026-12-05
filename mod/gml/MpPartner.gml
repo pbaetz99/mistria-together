@@ -1,0 +1,77 @@
+// Romance between the two players: "Give Item" and "Kiss" on the partner's ghost, as on a villager.
+// The acting side sends "mpg" (gift) or "mpk" (kiss) through the event queue; mp_partner_on_event applies them.
+
+#macro MP_KISS_REACH 48 // px: the partner joins the kiss only when standing this close
+
+function mp_partner_can_give(_g) {
+    if !_g.visible || !ari_can_talk() { return false; }
+    var _it = ARI.held_item();
+    return _it != undefined && _it.prototype.giftable; // par_NPC.gml:1283-1285
+}
+
+// The held unit leaves the hand like a villager gift (par_NPC.gml:1266) and goes to the partner.
+function mp_partner_give(_g) {
+    var _it = ARI.inventory.slot(ARI.held_item_index).pop();
+    mp_emit_event({ k: "mpg", to: _g.mp_player_id, from: string(ARI.name), it: _it.serialize() });
+    _g.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
+    return _it;
+}
+
+function mp_partner_can_kiss(_g) {
+    return _g.visible && ari_can_talk();
+}
+
+// Walk next to the partner and kiss, as par_NPC.gml:1479-1508 does with a spouse.
+function mp_partner_kiss(_g) {
+    var _target = Vec2(_g.x, _g.y);
+    var _card = Cardinal.West;
+    if _g.x < obj_ari.x { _target.x += 16; _card = Cardinal.East; } else { _target.x -= 16; }
+    var _walk = try_path_ari_to(_target);
+    mp_partner_start_kiss(_g, _card, _walk);
+    mp_emit_event({ k: "mpk", to: _g.mp_player_id });
+    return _walk;
+}
+
+// _card: the way the ghost faces during the kiss. After a walk the Pathfind state ends in Kissing.
+function mp_partner_start_kiss(_g, _card, _walk) {
+    _g.kissing = true;
+    var _old_card = _g.cardinal;
+    _g.me.set_cardinality(_card);
+    if _walk {
+        obj_ari.fsm.blackboard.insert("end_state", PlayerState.Kissing);
+    } else {
+        obj_ari.fsm.change_state(PlayerState.Kissing);
+    }
+    obj_ari.fsm.blackboard.insert("cardinal", cardinal_to_inverse(_card));
+    obj_ari.fsm.blackboard.insert("partner", _g);
+    obj_ari.fsm.blackboard.insert("partner_old_animation", "idle");
+    obj_ari.fsm.blackboard.insert("partner_old_cardinal", _old_card);
+}
+
+// true when _ev was a romance event (handled or not meant for us).
+function mp_partner_on_event(_ev, _pid) {
+    if _ev.k != "mpg" && _ev.k != "mpk" { return false; }
+    if _ev[$ "to"] != mp_client_id() { return true; }
+    try {
+        if _ev.k == "mpg" {
+            ARI.give_item(deserialize_live_item(_ev.it), 1); // a full inventory drops it at her/his feet
+            if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
+                create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("gift_received", [_ev.from])));
+            }
+        } else if instance_exists(obj_ari) {
+            var _g = mp_find_ghost(_pid);
+            var _near = _g != undefined && _g.visible
+                && point_distance(_g.x, _g.y, obj_ari.x, obj_ari.y) <= MP_KISS_REACH
+                && obj_ari.fsm.current_state_id() == PlayerState.Default;
+            if _near {
+                mp_partner_start_kiss(_g, (_g.x < obj_ari.x) ? Cardinal.East : Cardinal.West, false);
+            } else {
+                obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
+            }
+            show_debug_message("[MOMI-MP] partner kiss: " + (_near ? "kiss" : "heart"));
+        }
+    } catch (_e) {
+        show_debug_message("[MOMI-MP] partner event " + _ev.k + " failed: " + string(_e));
+    }
+    return true;
+}
