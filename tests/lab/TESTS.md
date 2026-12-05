@@ -405,6 +405,8 @@ Alle Fälle **noch nicht im Labor gelaufen**. Voraussetzungen wie bei M1 bis M8.
 
 ### M10 Zeremonie bricht sauber ab: Verbindung weg, Solo, Szene
 - Schritte: 1. Wie M9 bis zum Schwarzbild (Schritt 2, 1 s später). Auf b `tools/mmapi.py b mp_lab_role off` (Solo). 2. Reset, wie M9, diesmal `tools/lab.sh` den Prozess von a trennen lassen: Relay-Verbindung von a kappen (`tools/lab.sh cmd a "mmapi mp_lab_role off"`). 3. Reset, wie M9, während der Zeremonie auf a das Spielmenü (Pause) öffnen. 4. Reset, wie M9, während der Zeremonie auf a eine Szene starten (`mp_lab_story` oder Schlafen am Bett).
+- Zusatz (Review): 5. Wie M9, in der Nachspielzeit (nach dem Kuss, Musik läuft noch) durch eine Tür gehen oder `mp_lab_story` starten. 6. Ceremony mit `mmapi` einen Fehler provozieren ist nicht nötig, das Schwarzbild muss auch bei Fehler in einem Schritt enden (Protokoll „ceremony tick failed“).
+- Erwartet Zusatz: Schritt 5: der Übergang der Tür oder Szene läuft mit eigener Überblendung zu Ende (kein Aufblitzen, kein Spiel-Schwarz hängt), die Figur wird von der Zeremonie nicht freigegeben, solange die Szene läuft.
 - Erwartet: in allen Fällen binnen 2 Sekunden auf der betroffenen Seite show leer, Bildschirm nicht schwarz, Figur frei (kein Cutscene-Zustand, `obj_ari.fsm` Default), Musik wieder die des Ortes, kein Dauerton. bond bleibt "married" (die Zeremonie ist nur die Schau, nicht der Stand). Der andere Spieler beendet seine Zeremonie spätestens nach 1,5 s ohne Partner oder nach 25 s, mit Rückgabe von Bild, Figur und Musik. Der Toast „married“ kam genau einmal.
 
 ### M11 Tagesgeschenk einmal pro Tag und Spieler
