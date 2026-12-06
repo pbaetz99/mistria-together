@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Review-Fixes (Zweig feat/sechard)
+
+- SH-2 → be693a0: Kommentar bei RejectForce sagt jetzt, dass beim Verwerfen nichts gesendet wird.
+- SH-3 → ca4fb4d: Steam-Host antwortet einem gesperrten Freund nicht mehr (wie UDP), der Joiner zählt es nicht als wrong_code; Test angepasst.
+- SH-4 → 4461bc0: Absender-Tabelle wird höchstens alle 5 s aufgeräumt (kein Test, Verhalten gleich; nur Kosten).
+- SH-5 → ae2068c: TESTS.md N4 nennt den ausgelieferten Text.
+Geprüft: gmlcheck, Build Release, dotnet test (277 + 17 grün). Nicht im Spiel gelaufen.
+
 ## 06.12.2026 – Sicherheit des Einladungscodes (Zweig feat/sechard, Basis release/5.2-beta3)
 
 Nur offline gebaut und geprüft (`dotnet build -c Release`, `dotnet test`, `tools/gmlcheck.sh`). **Im Spiel und mit echtem Steam ist nichts davon gelaufen** (Steam nur über FakeSteamApi).
