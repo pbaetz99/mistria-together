@@ -101,7 +101,7 @@ function mp_invite_off_tick() {
     mp_presence_popup(
         deulo_mp_tr("join_invite_title", [_from]),
         _need_code ? deulo_mp_tr("join_invite_code", [_from]) : deulo_mp_tr("join_invite_body", [_from]),
-        deulo_mp_str("join_invite_no"), mp_invite_decline, [],
+        deulo_mp_str("join_invite_no"), mp_invite_decline, [_f.seq],
         deulo_mp_str("join_invite_yes"), _need_code ? mp_invite_ask_code : mp_invite_accept, [_f.seq]);
 }
 
@@ -116,8 +116,10 @@ function mp_invite_code_entered(_text, _seq) {
     mp_invite_accept(_seq);
 }
 
-function mp_invite_decline() {
-    file_delete(mp_dir() + "/steam_invite.json");
+// Drops only the invitation she was asked about: a newer one may have replaced the file while the popup was open.
+function mp_invite_decline(_seq) {
+    var _f = try_read_json_file(mp_dir() + "/steam_invite.json", undefined, false);
+    if (is_struct(_f) && _f[$ "seq"] == _seq) { file_delete(mp_dir() + "/steam_invite.json"); }
 }
 
 // Joins the way the Co-op menu does; the relay finds the invitation again by its number.
