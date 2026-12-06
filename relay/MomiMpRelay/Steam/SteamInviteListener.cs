@@ -47,8 +47,11 @@ public sealed class SteamInviteListener : IDisposable
                     Step(_runtime.Poll(inbound));
                 }
                 catch (Exception ex) { RelayLogger.Error($"[STEAM] Invitation loop: {ex.Message}"); }
-                if (_store.Expire())
+                if (_shown != 0 && _store.Expire(_shown))
+                {
                     DropFile();
+                    _shown = 0;
+                }
                 ct.WaitHandle.WaitOne(PumpMs);
             }
         }

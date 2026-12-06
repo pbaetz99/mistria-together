@@ -166,14 +166,18 @@ public sealed class SteamInviteTests
         var b = store.Add(Host, null);
         Assert.True(b.Seq > a.Seq);
         Assert.Equal(5000, a.Seq);                           // a restart keeps counting upwards: the time seeds it
-        Assert.Null(store.Get(a.Seq));                       // only the newest invitation is kept
+        Assert.Equal(a, store.Get(a.Seq));                   // the one still on screen stays answerable when a second one arrives
         Assert.Equal(b, store.Get(b.Seq));
 
-        Assert.False(store.Expire());
+        Assert.False(store.Expire(b.Seq));
         clock.Add(PendingTokens.Life + TimeSpan.FromSeconds(1));
         Assert.Null(store.Get(b.Seq));
-        Assert.True(store.Expire());
-        Assert.False(store.Expire());
+        Assert.True(store.Expire(b.Seq));
+
+        var c = store.Add(Host, null);
+        for (var i = 0; i < 10; i++)
+            store.Add(Host, null);
+        Assert.Null(store.Get(c.Seq));                       // only the last few are kept
 
         Assert.True(store.FirstSight("x"));
         Assert.False(store.FirstSight("x"));

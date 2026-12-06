@@ -123,17 +123,19 @@ sealed class PendingTokens(Func<long>? clock = null)
 }
 
 /// <summary>
-/// The invitation a guest got, kept by the relay (the token never reaches a file). The number is what the game sends back in
+/// The invitations a guest got, kept by the relay (the token never reaches a file). The number is what the game sends back in
 /// mp_control.json ("invite"); it rises with every invitation and survives a relay restart because it starts at the unix time.
+/// The last few are kept: a second invitation may arrive while the player is still answering the popup of the first.
 /// </summary>
 sealed class InviteStore(Func<long>? clock = null, Func<long>? unixSeconds = null)
 {
     public sealed record Entry(long Seq, ulong Host, string? Token, long Expires);
+    const int Keep = 8;
 
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly Func<long> _unix = unixSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds;
     readonly object _gate = new();
-    Entry? _current;
+    readonly Dictionary<long, Entry> _entries = [];
     long _last;
     string? _launchSeen;
 
@@ -153,8 +155,11 @@ sealed class InviteStore(Func<long>? clock = null, Func<long>? unixSeconds = nul
     {
         lock (_gate)
         {
+            PruneLocked();
+            while (_entries.Count >= Keep)
+                _entries.Remove(_entries.Keys.Min());
             _last = Math.Max(_last + 1, _unix());
-            return _current = new Entry(_last, host, token, _now() + (long)PendingTokens.Life.TotalMilliseconds);
+            return _entries[_last] = new Entry(_last, host, token, _now() + (long)PendingTokens.Life.TotalMilliseconds);
         }
     }
 
@@ -162,18 +167,23 @@ sealed class InviteStore(Func<long>? clock = null, Func<long>? unixSeconds = nul
     public Entry? Get(long seq)
     {
         lock (_gate)
-            return _current is { } e && e.Seq == seq && _now() < e.Expires ? e : null;
+            return _entries.TryGetValue(seq, out var e) && _now() < e.Expires ? e : null;
     }
 
-    /// <summary>Drops an invitation that has expired; true when there was one.</summary>
-    public bool Expire()
+    /// <summary>Drops the invitations that have expired; true when the one with this number is gone.</summary>
+    public bool Expire(long seq)
     {
         lock (_gate)
         {
-            if (_current is not { } e || _now() < e.Expires)
-                return false;
-            _current = null;
-            return true;
+            PruneLocked();
+            return !_entries.ContainsKey(seq);
         }
+    }
+
+    void PruneLocked()
+    {
+        var now = _now();
+        foreach (var seq in _entries.Where(e => now >= e.Value.Expires).Select(e => e.Key).ToList())
+            _entries.Remove(seq);
     }
 }
