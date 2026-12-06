@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Stresstest des Dorfbewohner-Syncs (docs/PLAN-NPCSYNC2-ROOTCAUSE.md Abschnitt 5 und 6.3, tests/lab/TESTS.md NS16-NS30).
+# Fährt die Läufe der Reihe nach und schreibt je Lauf PASS, FAIL oder SKIP (fehlender Parameter, Zustand nicht erreicht).
+# Voraussetzung: Labor läuft (tools/lab-up.sh: a = Host, b = Joinerin, Debug-Agent an), `npc_sync: true` in der Mod-Konfig beider Seiten.
+# Aufruf:  tests/lab/npc-stress.sh [Lauf ...]          ohne Lauf alle in der Reihenfolge von RUNS
+#          NPC=<name> SCHED_A=<zeitplan> SCHED_B=<zeitplan> ROOM_A=<raum> ROOM_B=<raum> tests/lab/npc-stress.sh S1 S2
+# Umgebung: NPC (ein Bewohner, der zwischen ROOM_A und ROOM_B pendelt), SCHED_A/SCHED_B (zwei seiner Zeitpläne, erstes Ziel in ROOM_A
+#   bzw. ROOM_B; Namen per Tab-Ergänzung von `t2 schedule` in der Konsole), ROOM_A/ROOM_B (zwei Räume mit Tür dazwischen, Vorgabe town/inn),
+#   GIFT (Gegenstand für S10), SCENE (Szene für S11, mp_lab_trigger), ACTIVITY (Aktivität für A7), REPS (alle Wiederholungen auf diese
+#   Zahl, z. B. REPS=2 als Probelauf), REST (Ruhe vor der Endprüfung, Vorgabe 15 s), OUT (Ordner für Belege).
+# Erfolg je Lauf (5.1): beide Spiele leben, kein crash/assert/"Location database mismatch"/"was trapped" im Log, Prüfer `bad` 0 auf a und
+# b (mp_lab_npc_check, jedes Bild), `fails` auf b unverändert und `off` falsch, NS8 (keine Halte übrig) und NS1 (stehende Bewohner gleich).
+# Abbruchregel: stirbt ein Spiel oder steht ein Absturz im Log, sichert das Skript Logs und Zustände in OUT und hört auf.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+T="$ROOT/tools/lab.sh"
+M="$ROOT/tools/mmapi.py"
+LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
+ROOM_A="${ROOM_A:-town}"
+ROOM_B="${ROOM_B:-inn}"
+REST="${REST:-15}"
+OUT="${OUT:-$LAB/npc-stress-$(date +%Y%m%d-%H%M%S)}"
+RUNS=(S1 S2 S3 S4 W4 S5 S9 S10 W2 A7 S11 S6 S7 S8)
+CRASH='crash|assert|Location database mismatch|was trapped and will teleport'
+
+call() { python3 -I "$M" "$@" 2>/dev/null; }
+# res <inst> <fn> <Python-Ausdruck über r = result> [args]: ein Wert aus dem Ergebnis, ERR ohne Antwort
+# (eval nur über die festen Ausdrücke dieses Skripts, nie über Spiel- oder Nutzertext)
+res() {
+  local i=$1 f=$2 e=$3; shift 3
+  call "$i" "$f" "$@" | python3 -I -c '
+import json, sys
+try:
+    r = (json.load(sys.stdin) or {}).get("result")
+    print(eval(sys.argv[1], {"r": r}))
+except Exception:
+    print("ERR")' "$e"
+}
+con() { "$T" cmd "$1" "$2" >/dev/null 2>&1; sleep 0.5; }          # eine Konsolenzeile (F2)
+reps() { echo "${REPS:-$1}"; }
+need() { local v; for v in "$@"; do [[ -n "${!v:-}" ]] || { NOTE="$v fehlt"; return 1; }; done; }
+alive() { [[ -n "$("$T" win a 2>/dev/null)" && -n "$("$T" win b 2>/dev/null)" ]]; }
+logf() { echo "$LAB/$1/data/FieldsOfMistria/log.txt"; }
+
+# Während eines Laufs: Spiele am Leben, Prüfer ohne Verstoß. Sonst Grund in WHY.
+ok_now() {
+  alive || { WHY="Spiel weg"; return 1; }
+  local i b
+  for i in a b; do
+    b="$(res "$i" mp_lab_npc_check 'r["bad"]')"
+    [[ "$b" == 0 ]] || { WHY="$i: Prüfer $b, $(res "$i" mp_lab_npc_check 'r["why"]')"; return 1; }
+  done
+}
+watch() { local s; for ((s = 0; s < $1; s += 2)); do sleep 2; ok_now || return 1; done; }
+talk_of() { res "$1" mp_lab_npc_stats 'r["talk"]'; }
+close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && return 0; "$T" key "$i" e; sleep 0.4; done; }
+leaves_room() { # bis die Daten von NPC auf a den Raum von a verlassen (höchstens 30 s)
+  local room k; room="$(res a mp_lab_npc_check 'r["room"]')"
+  for k in $(seq 60); do [[ "$(res a mp_lab_npcs 'r["loc"]' "$NPC")" != "$room" ]] && return 0; sleep 0.5; done
+}
+hopping() { [[ "$(res "$1" mp_lab_npc_hop 'r["running"]')" == True ]]; }
+jumps() { # jumps <inst> <n>: Uhr in 20-min-Schritten vorwärts, ab der nächsten vollen Stunde bis höchstens 24:00
+  local i=$1 n=$2 h m k=0
+  h=$(( $(res "$i" mp_lab_npc_check 'r["hour"]') + 1 )); m=0
+  while (( k < n && h < 24 )); do
+    con "$i" "clock jump $h $m"; watch 3 || return 1
+    k=$((k + 1)); m=$((m + 20)); (( m == 60 )) && { m=0; h=$((h + 1)); }
+  done
+  (( k > 0 )) || { NOTE="kein Sprung möglich (schon spät)"; return 2; }
+}
+next_day() { # Host schläft (new_day), Joinerin folgt; W6: danach hat sie die Liste des neuen Tages (ktok == tok)
+  con a "new_day 1"; watch 40 || return 1
+  local k
+  for k in $(seq 15); do
+    [[ "$(res b mp_lab_npc_stats 'r["ktok"]')" == "$(res a mp_lab_npc_stats 'r["tok"]')" ]] && return 0
+    sleep 2
+  done
+  WHY="W6: Joinerin ohne Liste des neuen Tages"; return 1
+}
+
+# ---- Läufe (Rückgabe 0 durchgelaufen, 1 Verstoß unterwegs, 2 SKIP mit NOTE) ----
+
+run_S1() { # Tür-Pendel (L1, L2, L-N1, L-N3)
+  need NPC SCHED_A SCHED_B || return 2
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 5
+  local k; for ((k = 1; k <= $(reps 50); k++)); do
+    con a "t2 schedule $NPC $SCHED_A"; watch 20 || return 1
+    con a "t2 schedule $NPC $SCHED_B"; watch 20 || return 1
+  done
+}
+run_S2() { # Host geht mit (L2, L-N1, L-N3)
+  need NPC SCHED_A SCHED_B || return 2
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 5
+  local k s; for ((k = 1; k <= $(reps 50); k++)); do
+    for s in "$SCHED_B" "$SCHED_A"; do
+      con a "t2 schedule $NPC $s"; leaves_room; con a "goto $NPC"; watch 8 || return 1
+      con a "goto $ROOM_A"; watch 6 || return 1
+    done
+  done
+}
+run_S3() { # Gegenläufig (L3, L-N12, L-N4)
+  need NPC SCHED_A SCHED_B || return 2
+  con a "goto $ROOM_A"; con b "goto $ROOM_B"; sleep 5
+  call a mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 180 "$(reps 50)" >/dev/null
+  call b mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 180 "$(reps 50)" >/dev/null
+  while hopping a || hopping b; do
+    con a "t2 schedule $NPC $SCHED_A"; watch 10 || return 1
+    con a "t2 schedule $NPC $SCHED_B"; watch 10 || return 1
+  done
+}
+chase() { # b wartet in $1 und geht in dem Bild nach ROOM_B, in dem die Daten von NPC dort ankommen (S4, W4)
+  need NPC SCHED_A SCHED_B || return 2
+  local k; for ((k = 1; k <= $(reps 30); k++)); do
+    con a "goto $1"; con b "goto $ROOM_A"
+    con a "t2 schedule $NPC $SCHED_A"; watch 20 || return 1
+    call b mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 1 1 "$NPC" >/dev/null
+    con a "t2 schedule $NPC $SCHED_B"; watch 25 || return 1
+  done
+}
+run_S4() { chase farm; }      # Eintritt beim Wechsel, Host woanders (L-N12, L-N3)
+run_W4() { chase "$ROOM_A"; } # b geht direkt hinter einem gefolgten Bewohner durch die Tür, a bleibt (W4, L-N16)
+run_S5() { # Trennen im Folgen (L-N1, L-N3, E7, W5); jede zweite Wiederholung genau dann, wenn auf a ein Bewohner im Dummy steht
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 5
+  local k w; for ((k = 1; k <= $(reps 30); k++)); do
+    if (( k % 2 == 0 )); then
+      for w in $(seq 40); do [[ "$(res a mp_lab_npc_all 'any(x[7] == 2 for x in r)')" == True ]] && break; sleep 0.5; done
+    fi
+    "$T" role a off >/dev/null; sleep 5; "$T" role a host >/dev/null; watch 10 || return 1
+  done
+}
+run_S9() { # Gespräch beim Raumwechsel und Rennen (L-N4, NS7)
+  need NPC || return 2
+  local k opened=0
+  for ((k = 1; k <= $(reps 20); k++)); do
+    con a "goto $ROOM_A"; con b "goto $NPC"; sleep 1; "$T" key b e; sleep 1
+    [[ "$(talk_of b)" != "-1" ]] && opened=$((opened + 1))
+    con a "goto farm"; watch 5 || return 1; con a "goto $ROOM_A"; watch 5 || return 1
+    close_talk b; watch 3 || return 1
+  done
+  for ((k = 1; k <= $(reps 20); k++)); do
+    con a "goto $NPC"; con b "goto $NPC"; sleep 1
+    "$T" key a e & "$T" key b e & wait
+    watch 3 || return 1; close_talk a; close_talk b; watch 3 || return 1
+  done
+  (( opened > 0 )) || { NOTE="kein Gespräch auf b geöffnet"; return 2; }
+}
+run_S10() { # Geschenk in zwei Räumen (L-N8, L-N5)
+  need NPC GIFT || return 2
+  local k; for ((k = 1; k <= $(reps 10); k++)); do
+    con a "goto farm"; con b "goto $NPC"; sleep 1
+    call b mp_lab_gift "$NPC" "$GIFT" >/dev/null; watch 6 || return 1; close_talk b; watch 6 || return 1
+  done
+}
+run_W2() { # Host plant um, während der Bewohner im Nachbarraum der Joinerin läuft: die Simulation endet auf ihrem Eingangsrand (W2)
+  need NPC SCHED_A SCHED_B || return 2
+  con a "goto farm"; con b "goto $ROOM_B"; sleep 5
+  local k; for ((k = 1; k <= $(reps 20); k++)); do
+    con a "t2 schedule $NPC $SCHED_A"; watch 10 || return 1
+    con a "t2 schedule $NPC $SCHED_B"; watch 10 || return 1
+  done
+}
+run_A7() { # Aktivität auf a, beide im Raum (L-N7)
+  need NPC ACTIVITY || return 2
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 5
+  local k; for ((k = 1; k <= $(reps 10); k++)); do
+    con a "npc request_activity $NPC $ACTIVITY"; watch 15 || return 1
+    con a "npc end_activity $NPC"; watch 10 || return 1
+  done
+}
+run_S11() { # Szene mit b im selben Raum (L-N13, W5)
+  need SCENE || return 2
+  local k; for ((k = 1; k <= $(reps 5); k++)); do
+    con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 3
+    call a mp_lab_trigger "$SCENE" >/dev/null; watch 60 || return 1
+  done
+}
+run_S6() { # Zeitsprünge (L-N9, L4, L5, W2): verschiedene Räume, derselbe Raum, dann springt b selbst
+  con a "goto $ROOM_A"; con b "goto $ROOM_B"; sleep 5
+  jumps a "$(reps 54)" || return $?
+  next_day || return 1
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 5
+  jumps a "$(reps 54)" || return $?
+  next_day || return 1
+  jumps b "$(reps 10)" || return $?
+}
+run_S7() { # Tageswechsel mitten im Gang (L-N10, L-N12, W6)
+  local k; for ((k = 1; k <= $(reps 3); k++)); do
+    con a "goto $ROOM_A"; con b "goto $ROOM_A"
+    (( $(res a mp_lab_npc_check 'r["hour"]') < 23 )) && con a "clock jump 23 50"
+    watch 20 || return 1
+    next_day || return 1
+  done
+}
+run_S8() { # Beschleunigt (alles, auch L-N5): 3 echte Minuten je Tag, 20 Minuten, b wechselt alle 30 s den Raum
+  local mpd; mpd="$(res a mp_lab_npc_check 'r["mpd"]')"
+  con a "minutes_per_day 3"; con b "minutes_per_day 3"
+  con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 3
+  call b mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 1800 "$(reps 40)" >/dev/null
+  local r=0; while hopping b; do watch 10 || { r=1; break; }; done
+  con a "minutes_per_day $mpd"; con b "minutes_per_day $mpd"
+  return $r
+}
+
+# ---- Rahmen ----
+
+save_evidence() {
+  mkdir -p "$OUT"
+  "$T" log a 200 >"$OUT/$1-log-a.txt" 2>&1
+  "$T" log b 200 >"$OUT/$1-log-b.txt" 2>&1
+  call b mp_lab_npc_all >"$OUT/$1-all-b.json"
+  call b mp_lab_npc_check >"$OUT/$1-check-b.json"
+  [[ -n "${NPC:-}" ]] && call b mp_lab_npcs "$NPC" >"$OUT/$1-npc-b.json"
+}
+
+ns1() { # Zahl der stehenden Bewohner (auf a angekommen), deren Ort, Raumindex oder Zeitplan auf b anders ist
+  call a mp_lab_npc_all >"$OUT/$1-all-a.json"; call b mp_lab_npc_all >"$OUT/$1-all-b.json"
+  python3 -I - "$OUT/$1-all-a.json" "$OUT/$1-all-b.json" <<'PY'
+import json, sys
+try:
+    a, b = (json.load(open(p))["result"] for p in sys.argv[1:3])
+    print(sum(1 for x, y in zip(a, b) if x[4] == 1 and x[1:5] != y[1:5]))
+except Exception:
+    print("ERR")
+PY
+}
+
+one_run() {
+  local run=$1 off_a off_b fails0 r hits bad_a bad_b fails off holds n1
+  WHY=""; NOTE=""
+  for i in a b; do call "$i" mp_lab_npc_check on >/dev/null; call "$i" mp_lab_npc_check reset >/dev/null; done
+  off_a=$(stat -c %s "$(logf a)" 2>/dev/null || echo 0); off_b=$(stat -c %s "$(logf b)" 2>/dev/null || echo 0)
+  fails0="$(res b mp_lab_npc_stats 'r["fails"]')"
+  echo "== $run $(date +%T)"
+  "run_$run"; r=$?
+  if (( r == 2 )); then echo "SKIP $run: $NOTE" | tee -a "$OUT/summary.txt"; return 0; fi
+  (( r == 0 )) && { sleep "$REST"; ok_now; }
+  hits="$( { tail -c +$((off_a + 1)) "$(logf a)"; tail -c +$((off_b + 1)) "$(logf b)"; } 2>/dev/null | grep -E -m 3 "$CRASH")"
+  bad_a="$(res a mp_lab_npc_check 'r["bad"]')"; bad_b="$(res b mp_lab_npc_check 'r["bad"]')"
+  fails="$(res b mp_lab_npc_stats 'r["fails"]')"; off="$(res b mp_lab_npc_stats 'r["off"]')"
+  holds="$(res b mp_lab_npc_all 'sum(1 for x in r if x[9] == 4)')"; n1="$(ns1 "$run")"
+  local why="$WHY"
+  alive || why="Spiel weg"
+  [[ -n "$hits" ]] && why="Log: ${hits//$'\n'/ | }"
+  [[ -z "$why" && ( "$bad_a" != 0 || "$bad_b" != 0 ) ]] && why="Prüfer a $bad_a, b $bad_b"
+  [[ -z "$why" && ( "$fails" != "$fails0" || "$off" != False ) ]] && why="fails $fails0 -> $fails, off $off"
+  [[ -z "$why" && "$holds" != 0 ]] && why="NS8: $holds gehalten ohne Gespräch"
+  [[ -z "$why" && "$n1" != 0 ]] && why="NS1: $n1 stehende Bewohner anders"
+  local guard; guard="$(res b mp_lab_npc_check '"%s (%s)" % (r["guard"], r["guard_why"])')"
+  if [[ -z "$why" ]]; then
+    echo "PASS $run (Wächter b: $guard)" | tee -a "$OUT/summary.txt"; return 0
+  fi
+  echo "FAIL $run: $why (Wächter b: $guard)" | tee -a "$OUT/summary.txt"
+  save_evidence "$run"
+  FAILS=$((FAILS + 1))
+  if ! alive || [[ -n "$hits" ]]; then echo "Abbruch nach Absturz in $run, Belege in $OUT" | tee -a "$OUT/summary.txt"; exit 1; fi
+}
+
+mkdir -p "$OUT"
+alive || { echo "Labor läuft nicht (tools/lab-up.sh)" >&2; exit 2; }
+for i in a b; do
+  [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Mod-Konfig npc_sync: true, Spiel neu starten)" >&2; exit 2; }
+done
+FAILS=0
+(( $# > 0 )) && RUNS=("$@")
+for run in "${RUNS[@]}"; do
+  declare -F "run_$run" >/dev/null || { echo "unbekannter Lauf: $run" >&2; exit 2; }
+  one_run "$run"
+done
+echo "Ergebnis: ${#RUNS[@]} Läufe, $FAILS FAIL, Belege in $OUT"
+exit $(( FAILS > 0 ))

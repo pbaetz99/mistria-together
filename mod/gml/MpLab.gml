@@ -958,6 +958,72 @@ function mp_lab_ghost_rec(_on) {
     };
 }
 
+// ---------------------------------------------------------------- npc sync stress test (tests/lab/npc-stress.sh, ROOTCAUSE 5 and 6.3)
+
+// The per-frame checker and counters of MpNpc.gml: "on", "off", "reset" (zero the counters); no argument reads. bad = frames with a crash
+// condition (why: the first one seen), guard = writes the sync left out because they would make one, done/refused per write
+// (place, follow, setpos, hold, release), shut = writes held back while paused/talking/fading/in a scene, phases = villagers per phase
+// (WEG, RAUS, REIN, RAUM, HALT, SPIEL), mpd = real minutes per game day (S8 restores it).
+function mp_lab_npc_check(_cmd) {
+    var _g = mp_npc_g();
+    if _cmd == "on" { _g.chk = true; }
+    else if _cmd == "off" { _g.chk = false; }
+    else if _cmd == "reset" {
+        _g.nchk = 0;  _g.bad = 0;  _g.why = "";  _g.latent = 0;  _g.guard = 0;  _g.gwhy = "";  _g.shut = 0;
+        _g.ops = array_create(MP_NPC_OP_LEN, 0);  _g.no = array_create(MP_NPC_OP_LEN, 0);
+    }
+    var _ph = array_create(MP_NPC_SPIEL + 1, 0);
+    if NPCS != undefined { var _st = mp_npc_st(); for (var _i = 0; _i < NpcId.LEN; _i++) { _ph[mp_npc_phase(_st, _i)]++; } }
+    return {
+        on: _g.chk, frames: _g.fr, checked: _g.nchk, bad: _g.bad, why: _g.why, latent: _g.latent, guard: _g.guard, guard_why: _g.gwhy,
+        shut: _g.shut, done: _g.ops, refused: _g.no, ends_pending: _g.npend, phases: _ph,
+        room: CURRENT_LOCATION_ID, clock: CLOCK.time, hour: CLOCK.hour(), mpd: MINUTES_PER_DAY,
+    };
+}
+
+// Room-change loop: every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,
+// the frame that villager's data enters _a or _b (and it is not here), go there (S4, W4: right behind it). No argument: the loop's state.
+function mp_lab_npc_hop(_a, _b, _frames, _n, _npc) {
+    var _h = global[$ "mp_lab_hop"];
+    if _a == undefined {
+        return (_h == undefined) ? { running: false } : { running: _h.left > 0, left: _h.left, done: _h.done, skipped: _h.skip, error: _h.err };
+    }
+    if _h != undefined { try { time_source_destroy(_h.ts); } catch (_e) { } }
+    global.mp_lab_hop = undefined;
+    var _la = is_real(_a) ? _a : try_string_to_location_id(string(_a));
+    var _lb = is_real(_b) ? _b : try_string_to_location_id(string(_b));
+    if _la == undefined || _lb == undefined { return { running: false, error: "unknown room" }; }
+    var _ni = (_npc == undefined) ? -1 : (is_real(_npc) ? _npc : string_to_npc_id(string(_npc)));
+    try {
+        var _ts = time_source_create(time_source_game, 1, time_source_units_frames, mp_lab_npc_hop_frame, [], -1);
+        global.mp_lab_hop = { ts: _ts, a: _la, b: _lb, every: max(1, _frames ?? 180), left: _n ?? 10, done: 0, skip: 0, err: "", t: 0,
+            npc: _ni, nloc: (_ni >= 0) ? NPCS[_ni].location_position.location_id : -1 };
+        time_source_start(_ts);
+    } catch (_e) { global.mp_lab_hop = undefined; return { running: false, error: string(_e) }; }
+    return mp_lab_npc_hop();
+}
+
+function mp_lab_npc_hop_frame() {
+    var _h = global[$ "mp_lab_hop"];
+    if _h == undefined || _h.left <= 0 { return; }
+    try {
+        var _to = -1;
+        if _h.npc >= 0 {
+            var _loc = NPCS[_h.npc].location_position.location_id;
+            if _loc != _h.nloc && (_loc == _h.a || _loc == _h.b) && _loc != CURRENT_LOCATION_ID { _to = _loc; }
+            _h.nloc = _loc;
+        } else if ++_h.t >= _h.every {
+            _h.t = 0;
+            _to = (CURRENT_LOCATION_ID == _h.a) ? _h.b : _h.a;
+        }
+        if _to < 0 { return; }
+        if TAXI.is_traveling() || !instance_exists(obj_ari) { _h.skip++; return; }
+        goto_location_id(_to, true);
+        _h.done++;
+        _h.left--;
+    } catch (_e) { _h.err = string(_e); _h.left = 0; }
+}
+
 // P4 interval test: set the sync interval (frames between ticks) like the Co-op tab does. Writes the config; set 3 again afterwards.
 function mp_lab_interval(_n) {
     deulo_mp_apply_interval(string(_n));
@@ -1028,6 +1094,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
+        mmapi_debug_register_fn("mp_lab_npc_check", mp_lab_npc_check, { description: "npc sync checker per frame: on/off/reset, counters (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_hop", mp_lab_npc_hop, { description: "room-change loop between two rooms, or behind a villager (stress test)" });
         mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
         mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
         mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });

@@ -1432,7 +1432,7 @@ Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Wel
 
 ## NPC-Sync: Dorfbewohner gleich bei beiden (Zweig feat/npcsync, `docs/PLAN-NPCSYNC.md`) – noch nicht im Labor gelaufen
 
-Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 34 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync` (Standard an) in `config`; nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
+Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 34 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync` in `config`, **Standard aus** (im Labor auf `true` setzen); nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
 Hilfen (MMAPI-Debug, `tools/mmapi.py a|b …`): `mp_lab_npc_all` (alle Bewohner: `[i, loc, di, Zeitplan, angekommen, x, y, Zustand, Flags]`, Flags 1 folgt, 2 gehalten, 4 Instanz da), `mp_lab_npcs <Name|Nr>` (einer in voller Länge), `mp_lab_npc_stats` (Token, offene Zeilen, Adoptionen, Rücksetzungen, Halte, `nh/na/nw/nb`). `mp_lab_session` zeigt `pf` mit `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden je frischem Text, µs), `nw` (Folgen je Bild, µs), `nb` (Bytes der NPC-Felder je Schreiben), `nr` (Rücksetzungen), `nd` (Adoptionen); der Host loggt die Zahlen der Partnerin in der Zeile „partner perf“.
 Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich a/b: beide Ausgaben von `mp_lab_npc_all` nebeneinander (Zeile für Zeile, `diff`).
 
@@ -1496,3 +1496,85 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS15 Tür, Haltenachlass, Folgenende
 - Schritte: (1) NS10 mit Blick auf Zustand: `mp_lab_npc_all` auf b nach dem Eintreten eines Bewohners; der Host verlässt danach den Raum. (2) a spricht einen Bewohner mit Tätigkeitsanimation an (essen, trinken), Gespräch beenden. (3) a löst eine Meldung mit Caldarus aus, ohne mit ihm zu sprechen (z. B. „kann hier nicht pflanzen“), b im Raum mit Caldarus. (4) Host verlässt den Raum, solange b einen Bewohner folgt (Unfollow), mehrmals, an Ecken.
 - Erwartet: (1) kein Bewohner bleibt im Zustand `Dummy` (Flag 1 gesetzt, Zustand 5 oder wie `NpcState.Dummy`), er ist ansprechbar, nach dem Folgenende läuft er weiter. (2) Nach dem Gespräch hat der Bewohner bei b seine Animation und Blickrichtung wieder (`mp_lab_npcs`: `anim`). (3) Caldarus wird bei b nicht gehalten (`hold` falsch, `anim` bleibt `eyes_closed`). (4) Kein Absturz („crash“ im Log) nach dem Unfollow, Bewohner läuft von der letzten Host-Position weiter.
+
+### Stresstest Neubau 2 (Zweig `feat/npcsync2`, `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` Abschnitt 5 und 6.3) – noch nicht im Labor gelaufen
+
+Skript: `tests/lab/npc-stress.sh [Lauf …]` fährt die Läufe der Reihe nach und schreibt je Lauf PASS, FAIL oder SKIP (fehlender
+Parameter oder Zustand nicht erreicht) nach `summary.txt` im Belegordner (`OUT`, Vorgabe im Laborordner). Parameter per Umgebung:
+`NPC`, `SCHED_A`/`SCHED_B` (zwei Zeitpläne des Bewohners, erstes Ziel in `ROOM_A` bzw. `ROOM_B`, Namen per Tab-Ergänzung von
+`t2 schedule`), `ROOM_A`/`ROOM_B` (zwei Räume mit Tür dazwischen, Vorgabe `town`/`inn`, Namen per Tab-Ergänzung von `goto` prüfen),
+`GIFT` (S10), `SCENE` (S11), `ACTIVITY` (A7), `REPS` (alle Wiederholungen, z. B. `REPS=2` als Probelauf), `REST` (Ruhe vor der
+Endprüfung, 15 s). Vorbereitung: `tools/lab-up.sh`, `npc_sync: true` in der Mod-Konfig beider Seiten.
+Hilfen: `mp_lab_npc_check on|off|reset` (Prüfer jedes Bild am Ende von `mp_npc_frame`; liest `bad` mit Grund `why`, `guard` mit
+`guard_why` = Eingriffe, die der Sync wegen einer Absturzbedingung ausgelassen hat, `done`/`refused` je Eingriff [place, follow,
+setpos, hold, release], `shut` = zurückgehalten in Pause/Gespräch/Überblendung/Szene, `phases` = Bewohner je Phase [WEG, RAUS, REIN,
+RAUM, HALT, SPIEL], `latent` = Tür-/Randdaten ohne Weg außer Sicht, zählt nicht als Fehler), `mp_lab_npc_hop <A> <B> <Bilder> <n>`
+(Raumwechsel-Schleife) bzw. `mp_lab_npc_hop <A> <B> 1 1 <npc>` (geht in dem Bild nach A oder B, in dem die Daten des Bewohners dort
+ankommen), `mp_lab_npc_all` hat jetzt Flag 8 (Ende des Folgens offen) und als zehnte Spalte die Phase.
+Erfolg je Lauf: beide Spiele leben; kein `crash`, `assert`, `Location database mismatch`, `was trapped and will teleport` im Log; `bad`
+0 auf a und b; `fails` auf b unverändert, `off` falsch; NS8 (keine Phase HALT übrig) und NS1 (stehende Bewohner gleich nach `REST`).
+Abbruchregel: stirbt ein Spiel oder steht ein Absturz im Log, sichert das Skript Logs, `mp_lab_npc_all`, `mp_lab_npc_check` und
+`mp_lab_npcs <NPC>` und hört auf. Erst nach der Behebung von vorn.
+
+Prüfpunkte zuerst (Annahmen über den Rust-Teil, im Code als `MP_NPC_ASSUME`): A1 `calculate_map_path` ab einem Eingangsknoten kehrt
+zurück (keine Panik), sein erstes Teilstück kann im Nachbarraum liegen; A2 `t2_schedule_reload` führt keine Aktionen aus,
+`schedule_prior_destination` danach wie nach `schedule_start`; A3 Zeitplanzeiten sind Uhrzeiten wie in `npcs_time_jump`; A4
+`trellis_point_find_by_position` findet den Punkt, auf dem ein Bewohner steht. Bestätigt werden sie mit S1 und W2 (`guard_why` mit
+„would jump“ beweist A1, kein `assert` im Log A4), S6 (A2, A3: keine doppelten Briefe, NS6) – vor den übrigen Läufen.
+
+### NS16 S1 Tür-Pendel (L1, L2, L-N1, L-N3)
+- Schritte: a und b in `ROOM_A`; auf a im Wechsel `t2 schedule <NPC> <SCHED_A>` und `<SCHED_B>`, je 20 s. 50 Durchgänge.
+- Erwartet: Erfolgskriterium oben; `refused` bei follow/setpos nur, solange der Bewohner durch die Tür geht.
+
+### NS17 S2 Host geht mit (L2, L-N1, L-N3)
+- Schritte: wie NS16, a geht dem Bewohner nach (`goto <NPC>`, sobald dessen Daten auf a den Raum verlassen), dann zurück. 50.
+
+### NS18 S3 Gegenläufig (L3, L-N12, L-N4)
+- Schritte: a in `ROOM_A`, b in `ROOM_B`, beide `mp_lab_npc_hop` alle 3 s gegenläufig, 50 je Seite; der Bewohner pendelt dabei.
+
+### NS19 S4 Eintritt beim Wechsel (L-N12, L-N3)
+- Schritte: a auf der Farm, b in `ROOM_A`; b geht in dem Bild nach `ROOM_B`, in dem die Daten des Bewohners dort ankommen. 30.
+
+### NS20 W4 Dicht hinter einem gefolgten Bewohner (L-N16)
+- Schritte: wie NS19, aber a bleibt in `ROOM_A` (b folgt dem Bewohner dort, bevor sie ihm nachgeht). 30.
+- Erwartet: keine Position aus dem alten Raum (`bad` 0, kein „Database mismatch“ über 40 px).
+
+### NS21 S5 Trennen im Folgen (L-N1, L-N3, E7, W5)
+- Schritte: a und b in `ROOM_A`; `lab.sh role a off`, 5 s, `role a host`; jede zweite Wiederholung genau dann, wenn auf a ein Bewohner
+  im Dummy steht. 30.
+- Erwartet: zusätzlich `ends_pending` in `mp_lab_npc_stats` auf b nach 2 s wieder 0, kein Bewohner bleibt im Dummy (NS8).
+
+### NS22 S9 Gespräch beim Raumwechsel und Rennen (L-N4, NS7)
+- Schritte: b spricht `NPC` an und lässt das Textfeld offen, a geht zur Farm und zurück (20); danach a und b sprechen ihn im selben
+  Moment an (20).
+- Erwartet: `talk partner gone` nie im Prüfer; SKIP, wenn kein Gespräch aufging (Position vor dem Bewohner von Hand prüfen).
+
+### NS23 S10 Geschenk in zwei Räumen (L-N8, L-N5)
+- Schritte: a auf der Farm, b schenkt `NPC` ein `GIFT` (das erste am Tag zählt). 10.
+
+### NS24 W2 Umplanen im Nachbarraum der Joinerin
+- Schritte: a auf der Farm, b in `ROOM_B`; a setzt `SCHED_A`/`SCHED_B` im 10-s-Wechsel, während der Bewohner in `ROOM_A` läuft. 20.
+- Erwartet: `guard_why` darf „would jump“ zeigen (dann ist A1 bestätigt und der Wächter hat gegriffen), `bad` bleibt 0.
+
+### NS25 A7 Aktivität (L-N7)
+- Schritte: a und b in `ROOM_A`; `npc request_activity <NPC> <ACTIVITY>`, 15 s, `npc end_activity <NPC>`. 10.
+
+### NS26 S11 Szene (L-N13, W5)
+- Schritte: a und b in `ROOM_A`, `mp_lab_trigger <SCENE>` auf a, 60 s. 5.
+- Erwartet: `shut` steigt während der Szene, `done` nicht; nach der Szene keine Positionen von vorher (NS1).
+
+### NS27 S6 Zeitsprünge (L-N9, L4, L5, W2)
+- Schritte: a und b in verschiedenen Räumen, a springt in 20-min-Schritten bis 24:00; neuer Tag; dasselbe im selben Raum; neuer Tag; b
+  springt selbst (10).
+- Erwartet: zusätzlich NS6 (Briefe genau einmal) von Hand prüfen.
+
+### NS28 S7 Tageswechsel mitten im Gang (L-N10, L-N12, W6)
+- Schritte: 23:50 auf a, `new_day 1` auf a; dreimal.
+- Erwartet: binnen 30 s nach ihrem Tageswechsel `ktok` (b) gleich `tok` (a); vorher nimmt b keine Zeilen des neuen Tages an.
+
+### NS29 S8 Beschleunigt (alles, L-N5)
+- Schritte: `minutes_per_day 3` auf a und b, beide in `ROOM_A`, b wechselt alle 30 s den Raum, 20 Minuten; danach alter Wert zurück.
+
+### NS30 Von Hand (ohne Skript)
+- W3: b verabredet sich oder löst eine Gesprächsszene aus, a im Raum: der Bewohner steht in Phase SPIEL (`mp_lab_npc_all` Spalte 10 = 5),
+  der Sync rührt ihn nicht an, kein Zeitlimit. L-N14, L-N15 bleiben ohne Lauf.
