@@ -6,6 +6,7 @@ global.mp_ver_noted       = undefined;  // partner version we already warned abo
 global.mp_out_t           = 0;   // counts our writes of out.json; the partner sees it change while our game lives
 global.mp_seen_t          = {};  // player id -> { t, at } last change of that player's counter
 
+#macro MP_PF_LOG_MS 60000        // host logs the partner's perf figures this often
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
@@ -144,6 +145,34 @@ function mp_tick() {
     mp_joiner_day_tick();
 }
 
+// Our own cost figures for out.json ("pf"), so the partner's remote.json and log show how this game runs: tick cost in us (ta average,
+// tm max), frame time in ms (fa, fm), sync interval in frames (si), all since the last write. Takes the figures and starts over.
+function mp_perf_take() {
+    var _rt = __deulo_multiplayer_runtime();
+    var _tn = _rt[$ "pf_tn"] ?? 0;
+    var _fn = _rt[$ "pf_fn"] ?? 0;
+    var _pf = {
+        ta: (_tn > 0) ? round((_rt[$ "pf_ts"] ?? 0) / _tn) : 0, tm: _rt[$ "pf_tm"] ?? 0,
+        fa: (_fn > 0) ? round((_rt[$ "pf_fs"] ?? 0) / _fn / 100) / 10 : 0, fm: round((_rt[$ "pf_fm"] ?? 0) / 100) / 10,
+        si: deulo_mp_sync_interval(),
+    };
+    _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
+    return _pf;
+}
+
+// Host: the partner's figures into the mod log, one line a minute.
+function mp_perf_log_partner() {
+    var _p = global.mp_partner;
+    if !mp_is_host() || _p == undefined { return; }
+    var _pf = _p[$ "pf"];
+    var _now = current_time();
+    if !is_struct(_pf) || _now - (global[$ "mp_pf_log_at"] ?? -MP_PF_LOG_MS) < MP_PF_LOG_MS { return; }
+    global.mp_pf_log_at = _now;
+    mmapi_log_info(DEULO_MP_MOD, "partner perf: tick avg " + string(_pf[$ "ta"]) + " us, max " + string(_pf[$ "tm"]) + " us; frame avg "
+        + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"]));
+    mmapi_log_flush(DEULO_MP_MOD);
+}
+
 function mp_write_state() {
     if !instance_exists(obj_ari) { mp_write_sleep_state(); return; }
 
@@ -178,6 +207,7 @@ function mp_write_state() {
         wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
+        pf:          mp_perf_take(),
     };
     mp_bond_publish(state); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
     global.mp_last_state = state;
@@ -190,7 +220,7 @@ function mp_write_sleep_state() {
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
         _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session; _s.t = ++global.mp_out_t;
-        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false;
+        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false; _s.pf = mp_perf_take();
         mp_bond_publish(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         save_text_file(mp_dir() + "/out.json", json_stringify(_s));
@@ -209,6 +239,7 @@ function mp_write_sleep_state() {
         clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
+        pf:     mp_perf_take(),
     };
     mp_bond_publish(_min);
     save_text_file(mp_dir() + "/out.json", json_stringify(_min));
@@ -259,6 +290,7 @@ function mp_read_state() {
         mp_apply_player_events(players[i]);
     }
     mp_version_check();
+    mp_perf_log_partner();
 
     if !mp_is_host() {
         for (var i = 0; i < array_length(players); i++) {

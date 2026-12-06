@@ -44,6 +44,9 @@ function deulo_multiplayer_install() {
 
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
+    var _now_us = get_timer();
+    var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_take)
+    _rt.pf_last = _now_us;
     mp_chests_tick(); // chests anywhere (MpChests.gml): Solo too, so before the role check
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
@@ -51,6 +54,9 @@ function deulo_multiplayer_frame() {
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     if (deulo_mp_role() == "off") { mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
+    _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
+    _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
+    _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
     mp_bed_side_tick();
@@ -71,6 +77,9 @@ function deulo_multiplayer_frame() {
         _rt.tick_us_max = max(_rt[$ "tick_us_max"] ?? 0, _us);
         _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
         _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
+        _rt.pf_ts       = (_rt[$ "pf_ts"] ?? 0) + _us; // the same cost, summed since the last out.json write
+        _rt.pf_tn       = (_rt[$ "pf_tn"] ?? 0) + 1;
+        _rt.pf_tm       = max(_rt[$ "pf_tm"] ?? 0, _us);
     }
     // Phase 7, not 0: the status-file read must not land on a frame that also runs a tick (frames at multiples of the interval).
     var _chk = _rt.fc % DEULO_MP_UNFOCUS_FRAMES == 7;
