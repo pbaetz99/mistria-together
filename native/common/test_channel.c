@@ -1,4 +1,4 @@
-/* Host test for channel.c. Build and run:
+/* Host test for channel.c (run by native/shim-spike `make test`, with ASan/UBSan, TSan and the Windows size limit). By hand:
  *   gcc -std=c11 -Wall -Wextra -Werror -fno-builtin -O1 -fsanitize=address,undefined -pthread \
  *       channel.c test_channel.c -o /tmp/test_channel && /tmp/test_channel */
 #include "channel.h"
@@ -8,138 +8,135 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int ok_all(void *p, size_t n) { (void)p; (void)n; return 1; }
+static char slot[MP_CHAN_SLOT_MAX + 1];
+static unsigned published, published_len;
+static void publish(const char *s, uint32_t n) { assert(s == slot && strlen(s) == n); published++; published_len = n; }
 
-static void fmt_io(char *dst, const void *buf, unsigned cap, const char *payload) {
-    sprintf(dst, "mp|io|%llu|%u|%s", (unsigned long long)(uintptr_t)buf, cap, payload);
+/* Parse the slot into header fields and messages (what GML does with string_char_at/string_pos). */
+typedef struct { unsigned proto, seq, drop, count, n; const char *msg[64]; unsigned len[64]; } view_t;
+static view_t parse(void) {
+    view_t v = {0};
+    assert(slot[0] == MP_CHAN_SEP);
+    assert(sscanf(slot + 1, "%u|%u|%u|%u", &v.proto, &v.seq, &v.drop, &v.count) == 4);
+    const char *p = strchr(slot + 1, MP_CHAN_SEP);
+    while (p && v.n < 64) {
+        const char *e = strchr(p + 1, MP_CHAN_SEP);
+        v.msg[v.n] = p + 1; v.len[v.n] = (unsigned)(e ? (size_t)(e - p - 1) : strlen(p + 1)); v.n++;
+        p = e;
+    }
+    assert(v.n == v.count && v.proto == MP_CHAN_PROTO);
+    return v;
 }
-static uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
-static uint8_t *new_buf(unsigned cap) {
-    uint8_t *b = calloc(1, cap);
-    uint32_t m = MP_CHAN_MAGIC; memcpy(b, &m, 4); memcpy(b + 4, &cap, 4);
-    return b;
+static int io(const char *payload) {
+    static char name[MP_CHAN_NAME_MAX + 64];
+    snprintf(name, sizeof name, "mp|io|%s", payload);
+    return mp_chan_set(name);
 }
-static char name_buf[MP_CHAN_NAME_MAX + 200];
+static char *rep(char c, size_t n) { char *s = malloc(n + 1); memset(s, c, n); s[n] = 0; return s; }
 
+enum { N_THREAD = 20000 };
 static void *producer(void *arg) {
     (void)arg;
-    for (int i = 0; i < 2000; i++) { uint8_t m[4] = { (uint8_t)i, 1, 2, 3 }; mp_chan_put_in(m, 4); }
+    char m[16];
+    for (int i = 0; i < N_THREAD; i++) {
+        int n = snprintf(m, sizeof m, "%d", i);
+        while (mp_chan_put_in((const uint8_t *)m, (uint32_t)n) != 0) {}
+    }
     return NULL;
 }
 
 int main(void) {
-    int a; mp_chan_stats_t st;
-    mp_chan_init(); mp_chan_init();
+    mp_chan_stats_t st; view_t v;
+    uint8_t *out = malloc(MP_CHAN_MSG_MAX + 1);
 
-    /* names that are not ours go to Steam */
+    assert(mp_chan_set("mp|io|x") == 1 && mp_chan_put_in((const uint8_t *)"a", 1) == -1);   /* before init: ours, inert */
+    mp_chan_init(slot, publish); mp_chan_init(slot, publish);
+    assert(slot[0] == 0);
+
+    /* names that are not ours go to Steam, bad ones are counted and leave the slot alone */
     assert(!mp_chan_set(NULL) && !mp_chan_set("ACH_FOO") && !mp_chan_set("mp") && !mp_chan_set("m"));
-    assert(!mp_chan_get("ACH_FOO", &a) && !mp_chan_get(NULL, &a));
+    assert(mp_chan_set("mp|zz") && mp_chan_set("mp|") && mp_chan_set("mp|io"));
+    mp_chan_stats(&st); assert(st.bad_name == 3 && slot[0] == 0 && published == 0);
 
-    /* ping: only the matching protocol answers true */
-    assert(mp_chan_get("mp|ping|1", &a) && a == 1);
-    assert(mp_chan_get("mp|ping|2", &a) && a == 0);
-    assert(mp_chan_get("mp|ping|", &a) && a == 0);
-    assert(mp_chan_get("mp|ping|1x", &a) && a == 0);
-    assert(mp_chan_get("mp|rdy", &a) && a == 0);
-    assert(mp_chan_get("mp|up", &a) && a == 0);
-    mp_chan_set_bridge(1); assert(mp_chan_get("mp|up", &a) && a == 1);
+    /* empty payload: only the header */
+    assert(io("")); v = parse();
+    assert(v.seq == 0 && v.drop == 0 && v.count == 0 && published == 1 && !strcmp(slot, "\x1e" "2|0|0|0"));
 
-    /* send only: no address */
-    assert(mp_chan_set("mp|io|0|0|{\"t\":1}"));
-    uint8_t out[MP_CHAN_MSG_MAX];
-    assert(mp_chan_take_out(out, sizeof out) == 7 && !memcmp(out, "{\"t\":1}", 7));
-    assert(mp_chan_take_out(out, sizeof out) == 0);
-    assert(mp_chan_set("mp|io|0|0|"));                       /* empty payload queues nothing */
-    assert(mp_chan_take_out(out, sizeof out) == 0);
+    /* echo comes back in the same call and never reaches the bridge */
+    assert(io("!echo pong")); v = parse();
+    assert(v.seq == 1 && v.count == 1 && v.len[0] == 4 && !memcmp(v.msg[0], "pong", 4));
+    assert(mp_chan_take_out(out, 100) == 0);
 
-    /* pull without a checker or with a bad header is refused and nothing is written */
-    uint8_t *b = new_buf(256);
-    mp_chan_put_in((const uint8_t *)"hello", 5);
-    fmt_io(name_buf, b, 256, ""); mp_chan_set(name_buf);
-    mp_chan_stats(&st); assert(st.bad_addr == 1 && rd32(b + 8) == 0 && rd32(b + 12) == 0);
-    mp_chan_set_addr_check(ok_all);
-    fmt_io(name_buf, b, 255, ""); mp_chan_set(name_buf);    /* cap differs from the header */
-    mp_chan_stats(&st); assert(st.bad_addr == 2);
-    memset(b, 0, 4); fmt_io(name_buf, b, 256, ""); mp_chan_set(name_buf);   /* wrong magic */
-    mp_chan_stats(&st); assert(st.bad_addr == 3);
-    assert(mp_chan_pull(b, 256) == -1 && mp_chan_pull(b, 16) == -1 && mp_chan_pull(b, 33) == -1);   /* too small for header */
-    free(b);
+    /* several messages per frame: echo split at SEP, and bridge messages queued between two calls */
+    assert(io("!echo a\x1e" "bb\x1e" "ccc")); v = parse();
+    assert(v.seq == 2 && v.count == 3 && v.len[0] == 1 && v.len[1] == 2 && !memcmp(v.msg[2], "ccc", 3));
+    assert(mp_chan_put_in((const uint8_t *)"{\"x\":1}", 7) == 0 && mp_chan_put_in((const uint8_t *)"{}", 2) == 0);
+    assert(io("")); v = parse();
+    assert(v.count == 2 && v.len[0] == 7 && !memcmp(v.msg[1], "{}", 2) && v.seq == 2);
+    assert(io("")); v = parse(); assert(v.count == 0);                    /* drained */
 
-    /* pull: layout, two messages, then empty */
-    b = new_buf(256);
-    mp_chan_put_in((const uint8_t *)"bb", 2);
-    assert(mp_chan_get("mp|rdy", &a) && a == 1);
-    fmt_io(name_buf, b, 256, "");
-    assert(mp_chan_set(name_buf));
-    assert(rd32(b + 8) == 2 && rd32(b + 12) == 6 + 3);                       /* count, used (with NULs) */
-    assert(!memcmp(b + 32, "hello\0bb\0", 9));
-    assert(rd32(b + 24) == MP_CHAN_PROTO && rd32(b + 28) == 1 && rd32(b + 16) == 1 && rd32(b + 20) == 0);
-    assert(mp_chan_get("mp|rdy", &a) && a == 0);
-    mp_chan_set(name_buf); assert(rd32(b + 8) == 0 && rd32(b + 12) == 0);
+    /* game -> bridge */
+    assert(io("{\"t\":1}")); v = parse(); assert(v.seq == 3 && v.count == 0);
+    assert(mp_chan_take_out(out, 100) == 7 && !memcmp(out, "{\"t\":1}", 7) && mp_chan_take_out(out, 100) == 0);
+    assert(io("toolong") && mp_chan_take_out(out, 3) == -1 && mp_chan_take_out(out, 100) == 0);   /* does not fit dst */
 
-    /* echo: queued and returned in the same call */
-    fmt_io(name_buf, b, 256, "!echo pong");
-    mp_chan_set(name_buf);
-    assert(rd32(b + 8) == 1 && rd32(b + 12) == 5 && !memcmp(b + 32, "pong", 5) && rd32(b + 16) == 2);   /* seq counts the echo */
-    assert(mp_chan_take_out(out, sizeof out) == 0);          /* echo does not reach the bridge */
+    /* bridge input with NUL or SEP is refused and counted */
+    mp_chan_stats(&st); uint32_t d0 = st.dropped_in;
+    assert(mp_chan_put_in((const uint8_t *)"a\0b", 3) == -1 && mp_chan_put_in((const uint8_t *)"a\x1e" "b", 3) == -1);
+    mp_chan_stats(&st); assert(st.dropped_in == d0 + 2);
+    assert(io("")); v = parse(); assert(v.drop == 2 && v.count == 0);
 
-    /* a buffer too small for the next message leaves it queued; one that can never fit drops it */
-    uint8_t big[1000]; memset(big, 'x', sizeof big);
-    mp_chan_put_in(big, 1000); mp_chan_put_in((const uint8_t *)"s", 1);
-    free(b); b = new_buf(64);
-    fmt_io(name_buf, b, 64, ""); mp_chan_set(name_buf);
-    mp_chan_stats(&st); assert(st.dropped_in == 1);
-    assert(rd32(b + 8) == 1 && !memcmp(b + 32, "s", 2) && rd32(b + 20) == 1);
-    assert(mp_chan_pull(b, 64) == 0);                       /* nothing left: reports 0 messages */
-    free(b);
-    b = new_buf(1042); mp_chan_put_in(big, 1000); mp_chan_put_in((const uint8_t *)"s", 1);
-    memset(b + 1034, 0x5A, 8);                               /* guard bytes behind a 1034-byte buffer */
-    uint32_t cap1 = 1034; memcpy(b + 4, &cap1, 4);
-    fmt_io(name_buf, b, cap1, ""); mp_chan_set(name_buf);
-    assert(rd32(b + 8) == 1 && rd32(b + 12) == 1001 && b[32 + 1000] == 0);   /* "s" would need byte 1035: waits */
-    assert(rd32(b + 1034) == 0x5A5A5A5A);                    /* no overwrite beyond cap */
-    mp_chan_set(name_buf); assert(rd32(b + 8) == 1 && !memcmp(b + 32, "s", 2));
-    free(b);
+    /* size limit, both directions: exactly MSG_MAX passes, one byte more is dropped whole and counted */
+    char *big = rep('k', MP_CHAN_MSG_MAX + 1), *pay = malloc(MP_CHAN_MSG_MAX + 16);
+    memcpy(pay, "!echo ", 6); memset(pay + 6, 'e', MP_CHAN_MSG_MAX - 6); pay[MP_CHAN_MSG_MAX] = 0;
+    assert(io(pay)); v = parse(); assert(v.count == 1 && v.len[0] == MP_CHAN_MSG_MAX - 6);
+    big[MP_CHAN_MSG_MAX] = 0;
+    assert(io(big) && mp_chan_take_out(out, MP_CHAN_MSG_MAX) == (int)MP_CHAN_MSG_MAX);
+    big[MP_CHAN_MSG_MAX] = 'k';
+    assert(io(big)); v = parse(); assert(v.drop == 3 && mp_chan_take_out(out, MP_CHAN_MSG_MAX) == 0);
+    assert(mp_chan_put_in((const uint8_t *)big, MP_CHAN_MSG_MAX + 1) == -1);
+    assert(mp_chan_put_in((const uint8_t *)big, MP_CHAN_MSG_MAX) == 0);
+    assert(io("")); v = parse(); assert(v.drop == 4 && v.count == 1 && v.len[0] == MP_CHAN_MSG_MAX);
+    assert(published_len <= MP_CHAN_SLOT_MAX);
 
-    /* bad names are counted, never crash */
-    uint32_t bad0; mp_chan_stats(&st); bad0 = st.bad_name;
-    mp_chan_set("mp|zz|"); mp_chan_set("mp|io|zz|1|"); mp_chan_set("mp|io|1|x|"); mp_chan_set("mp|io|1");
-    mp_chan_set("mp|io|12345678901234567890|1|"); mp_chan_get("mp|nope", &a);
-    mp_chan_stats(&st); assert(st.bad_name == bad0 + 6);
-    memset(name_buf, 'a', sizeof name_buf - 1); name_buf[sizeof name_buf - 1] = 0;
-    memcpy(name_buf, "mp|io|0|0|", 10);
-    bad0 = st.bad_name; assert(mp_chan_set(name_buf));
-    mp_chan_stats(&st); assert(st.bad_name == bad0 + 1);     /* longer than MP_CHAN_NAME_MAX */
+    /* two big bridge messages: the second waits for the next call, the slot never exceeds SLOT_MAX */
+    assert(mp_chan_put_in((const uint8_t *)big, MP_CHAN_MSG_MAX) == 0 && mp_chan_put_in((const uint8_t *)big, MP_CHAN_MSG_MAX) == 0);
+    assert(io("")); v = parse(); assert(v.count == 1 && published_len <= MP_CHAN_SLOT_MAX);
+    assert(io("")); v = parse(); assert(v.count == 1);
+    assert(io("")); v = parse(); assert(v.count == 0);
 
-    /* max-size message passes, oversized put_in is refused */
-    memset(name_buf, 'a', sizeof name_buf - 1); name_buf[10 + MP_CHAN_MSG_MAX] = 0;
-    memcpy(name_buf, "mp|io|0|0|", 10);
-    assert(mp_chan_set(name_buf) && mp_chan_take_out(out, sizeof out) == (int)MP_CHAN_MSG_MAX);
-    name_buf[10 + MP_CHAN_MSG_MAX + 1] = 0; name_buf[10 + MP_CHAN_MSG_MAX] = 'a';   /* one byte over: dropped, counted */
-    mp_chan_stats(&st); uint32_t d0 = st.dropped_out; assert(mp_chan_set(name_buf));
-    mp_chan_stats(&st); assert(st.dropped_out == d0 + 1 && mp_chan_take_out(out, sizeof out) == 0);
-    assert(mp_chan_put_in(out, MP_CHAN_MSG_MAX + 1) == -1);
-    assert(mp_chan_put_in((const uint8_t *)"a\0b", 3) == -1);   /* NUL would split messages */
-    mp_chan_set("mp|io|0|0|toolong"); assert(mp_chan_take_out(out, 3) == -1);   /* does not fit dst */
-    assert(mp_chan_take_out(out, sizeof out) == 0);
+    /* name longer than NAME_MAX: dropped, counted, never crashes */
+    char *huge = rep('a', MP_CHAN_NAME_MAX + 10); memcpy(huge, "mp|io|", 6);
+    mp_chan_stats(&st); d0 = st.dropped_out;
+    assert(mp_chan_set(huge)); mp_chan_stats(&st); assert(st.dropped_out == d0 + 1);
 
     /* ring overflow drops the oldest, keeps order */
     mp_chan_stats(&st); d0 = st.dropped_out;
-    for (int i = 0; i < 10; i++) { char m[32]; sprintf(m, "mp|io|0|0|m%d", i); mp_chan_set(m); }
+    for (int i = 0; i < 10; i++) { char m[16]; snprintf(m, sizeof m, "m%d", i); io(m); }
     mp_chan_stats(&st); assert(st.dropped_out == d0 + 2);
-    assert(mp_chan_take_out(out, sizeof out) == 2 && out[1] == '2');
+    assert(mp_chan_take_out(out, 100) == 2 && out[1] == '2');
+    while (mp_chan_take_out(out, 100) > 0) {}
 
-    /* a bridge thread feeding while the game thread pulls: nothing lost beyond the documented drops */
-    while (mp_chan_take_out(out, sizeof out) > 0) {}
+    /* bridge thread writes while the game thread drains and reads: every message arrives once and in order, or is
+     * counted as dropped (ring of MP_CHAN_SLOTS); the producer retries only refusals, so drops come from overflow */
+    mp_chan_stats(&st); d0 = st.dropped_in;
     pthread_t t; pthread_create(&t, NULL, producer, NULL);
-    b = new_buf(4096); unsigned got = 0;
-    for (int spin = 0; spin < 200000 && got < 100; spin++) {
-        fmt_io(name_buf, b, 4096, ""); mp_chan_set(name_buf);
-        got += rd32(b + 8);
+    int last = -1, got = 0, order_ok = 1, done = 0;
+    while (!done) {
+        mp_chan_stats(&st);
+        int finished = got + (int)(st.dropped_in - d0) >= N_THREAD;
+        io(""); v = parse();
+        for (unsigned i = 0; i < v.count; i++) {
+            int k = atoi(v.msg[i]);
+            order_ok &= k > last; last = k; got++;
+        }
+        done = finished && v.count == 0;
     }
     pthread_join(t, NULL);
-    assert(got > 0);
-    free(b);
-    puts("channel: all tests passed");
+    mp_chan_stats(&st);
+    assert(order_ok && got > 0 && got + (int)(st.dropped_in - d0) == N_THREAD);
+    printf("channel (MSG_MAX %u): all tests passed, thread: %d of %d received, %u dropped by ring overflow\n",
+           MP_CHAN_MSG_MAX, got, N_THREAD, st.dropped_in - d0);
+    free(big); free(pay); free(huge); free(out);
     return 0;
 }

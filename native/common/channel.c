@@ -6,11 +6,12 @@ typedef struct { slot_t s[MP_CHAN_SLOTS]; uint32_t head, count; } ring_t;
 
 static struct {
     mp_mutex_t mu;
-    int inited, up;
-    uint32_t seq;                   /* accepted sends, echoed in the buffer header */
+    int inited;
+    uint32_t seq;                   /* accepted sends, in the slot header */
     ring_t out, in;                 /* out: game -> bridge, in: bridge -> game */
     mp_chan_stats_t st;
-    mp_addr_ok_fn addr_ok;
+    char *slot;
+    void (*publish)(const char *, uint32_t);
 } C;
 
 static void copy(void *d, const void *s, size_t n) {
@@ -23,8 +24,12 @@ static int starts(const char *s, size_t n, const char *lit) {
     for (; lit[i]; i++) if (i >= n || s[i] != lit[i]) return 0;
     return 1;
 }
-static void put32(uint8_t *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
-static uint32_t get32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t put_u32(char *p, uint32_t v) {          /* decimal, returns length */
+    char t[10]; uint32_t n = 0, i = 0;
+    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) p[i++] = t[--n];
+    return i;
+}
 
 /* Caller holds the lock. Drops the oldest message when full. */
 static int ring_push(ring_t *r, const uint8_t *d, uint32_t len, uint32_t *dropped) {
@@ -36,95 +41,75 @@ static int ring_push(ring_t *r, const uint8_t *d, uint32_t len, uint32_t *droppe
 }
 static void ring_pop(ring_t *r) { r->head = (r->head + 1) % MP_CHAN_SLOTS; r->count--; }
 
-void mp_chan_init(void) {
+void mp_chan_init(char *slot, void (*publish)(const char *, uint32_t)) {
     if (C.inited) return;
     MP_MUTEX_INIT(&C.mu);
+    C.slot = slot; C.publish = publish; slot[0] = 0;
     C.inited = 1;
 }
-void mp_chan_set_addr_check(mp_addr_ok_fn fn) { C.addr_ok = fn; }
-void mp_chan_set_bridge(int up) { C.up = up; }
 void mp_chan_stats(mp_chan_stats_t *out) {
     if (!C.inited) { *out = (mp_chan_stats_t){0}; return; }
     MP_MUTEX_LOCK(&C.mu); *out = C.st; MP_MUTEX_UNLOCK(&C.mu);
 }
 
-static int is_ours(const char *n) { return n && n[0] == 'm' && n[1] == 'p' && n[2] == '|'; }
-
-/* Caller holds the lock. */
-static int pull(uint8_t *b, uint32_t cap) {
-    if (cap < MP_CHAN_HDR + 1 || cap > MP_CHAN_PULL_MAX || !C.addr_ok || !C.addr_ok(b, cap) ||
-        get32(b) != MP_CHAN_MAGIC || get32(b + 4) != cap) { C.st.bad_addr++; return -1; }
-    uint32_t used = 0, count = 0; int r = 0;
-    while (C.in.count) {
+/* Caller holds the lock. Header first, then as many queued bridge->game messages as fit. */
+static void write_slot(void) {
+    uint32_t count = 0, body = 0, i;
+    for (i = 0; i < C.in.count; i++) {
+        uint32_t need = 1 + C.in.s[(C.in.head + i) % MP_CHAN_SLOTS].len;
+        if (body + need > MP_CHAN_SLOT_MAX - MP_CHAN_HDR_MAX) break;   /* stays queued for the next call */
+        body += need; count++;
+    }
+    char *p = C.slot;
+    uint32_t n = 0;
+    p[n++] = MP_CHAN_SEP;
+    n += put_u32(p + n, MP_CHAN_PROTO); p[n++] = '|';
+    n += put_u32(p + n, C.seq); p[n++] = '|';
+    n += put_u32(p + n, C.st.dropped_out + C.st.dropped_in); p[n++] = '|';
+    n += put_u32(p + n, count);
+    for (i = 0; i < count; i++) {
         slot_t *s = &C.in.s[C.in.head];
-        uint32_t need = s->len + 1;
-        if (MP_CHAN_HDR + used + need > cap) {
-            if (count || MP_CHAN_HDR + need <= cap) break;      /* wait for the next call */
-            C.st.dropped_in++; ring_pop(&C.in); r = -2; continue;   /* can never fit: drop, do not clog */
-        }
-        copy(b + MP_CHAN_HDR + used, s->data, s->len); b[MP_CHAN_HDR + used + s->len] = 0;
-        used += need; count++; ring_pop(&C.in);
+        p[n++] = MP_CHAN_SEP; copy(p + n, s->data, s->len); n += s->len;
+        ring_pop(&C.in);
     }
-    put32(b + 8, count); put32(b + 12, used); put32(b + 16, C.seq);
-    put32(b + 20, C.st.dropped_out + C.st.dropped_in); put32(b + 24, MP_CHAN_PROTO); put32(b + 28, (uint32_t)C.up);
-    return r ? r : (int)count;
+    p[n] = 0;
+    if (C.publish) C.publish(p, n);
 }
 
-int mp_chan_pull(uint8_t *buf, uint32_t cap) {
-    if (!C.inited) return -1;
-    MP_MUTEX_LOCK(&C.mu); int r = pull(buf, cap); MP_MUTEX_UNLOCK(&C.mu);
-    return r;
-}
-
-static void do_io(const char *p, size_t n) {            /* p = text after "mp|io|" */
-    uintptr_t addr = 0; uint32_t cap = 0; size_t i = 0;
-    for (; i < n && p[i] != '|'; i++) {
-        if (p[i] < '0' || p[i] > '9' || i >= 19) { C.st.bad_name++; return; }   /* 19 digits fit uint64 */
-        addr = addr * 10 + (uintptr_t)(p[i] - '0');
-    }
-    if (i == n) { C.st.bad_name++; return; }
-    for (i++; i < n && p[i] != '|'; i++) {
-        if (p[i] < '0' || p[i] > '9' || cap > 100000000u) { C.st.bad_name++; return; }
-        cap = cap * 10 + (p[i] - '0');
-    }
-    if (i == n) { C.st.bad_name++; return; }
-    const char *pl = p + i + 1; size_t pn = n - i - 1;
-    if (pn && starts(pl, pn, "!echo ")) { if (ring_push(&C.in, (const uint8_t *)pl + 6, (uint32_t)pn - 6, &C.st.dropped_in) == 0) C.seq++; }
-    else if (pn) { if (ring_push(&C.out, (const uint8_t *)pl, (uint32_t)pn, &C.st.dropped_out) == 0) C.seq++; }
-    if (addr) pull((uint8_t *)addr, cap);
+/* Caller holds the lock. p = text after "mp|io|". */
+static void do_io(const char *p, size_t n) {
+    if (n > MP_CHAN_MSG_MAX) { C.st.dropped_out++; return; }
+    if (starts(p, n, "!echo ")) {
+        int ok = 1;
+        size_t a = 6;
+        for (size_t i = 6; i <= n; i++)
+            if (i == n || p[i] == MP_CHAN_SEP) {
+                ok &= ring_push(&C.in, (const uint8_t *)p + a, (uint32_t)(i - a), &C.st.dropped_in) == 0;
+                a = i + 1;
+            }
+        if (ok) C.seq++;
+    } else if (n && ring_push(&C.out, (const uint8_t *)p, (uint32_t)n, &C.st.dropped_out) == 0) C.seq++;
 }
 
 int mp_chan_set(const char *name) {
-    if (!is_ours(name)) return 0;
+    if (!name || name[0] != 'm' || name[1] != 'p' || name[2] != '|') return 0;
     if (!C.inited) return 1;
     size_t n = slen(name, MP_CHAN_NAME_MAX + 1);
     MP_MUTEX_LOCK(&C.mu);
     C.st.calls++;
-    if (n > MP_CHAN_NAME_MAX || !starts(name + 3, n - 3, "io|")) C.st.bad_name++;
-    else do_io(name + 6, n - 6);
-    MP_MUTEX_UNLOCK(&C.mu);
-    return 1;
-}
-
-int mp_chan_get(const char *name, int *achieved) {
-    if (!is_ours(name)) return 0;
-    *achieved = 0;
-    if (!C.inited) return 1;
-    size_t n = slen(name, 64);
-    MP_MUTEX_LOCK(&C.mu);
-    if (starts(name + 3, n - 3, "ping|")) {
-        uint32_t v = 0; size_t i = 8;
-        for (; i < n && name[i] >= '0' && name[i] <= '9' && v < 1000000u; i++) v = v * 10 + (name[i] - '0');
-        *achieved = (i == n && i > 8 && v == MP_CHAN_PROTO);
-    } else if (starts(name + 3, n - 3, "rdy") && n == 6) *achieved = C.in.count > 0;
-    else if (starts(name + 3, n - 3, "up") && n == 5) *achieved = C.up;
-    else C.st.bad_name++;
+    if (!starts(name + 3, n - 3, "io|")) C.st.bad_name++;
+    else {
+        if (n > MP_CHAN_NAME_MAX) C.st.dropped_out++;
+        else do_io(name + 6, n - 6);
+        write_slot();
+    }
     MP_MUTEX_UNLOCK(&C.mu);
     return 1;
 }
 
 int mp_chan_take_out(uint8_t *dst, uint32_t cap) {
     int r = 0;
+    if (!C.inited) return 0;
     MP_MUTEX_LOCK(&C.mu);
     if (C.out.count) {
         slot_t *s = &C.out.s[C.out.head];
@@ -136,9 +121,11 @@ int mp_chan_take_out(uint8_t *dst, uint32_t cap) {
 }
 
 int mp_chan_put_in(const uint8_t *src, uint32_t len) {
-    for (uint32_t i = 0; i < len && len <= MP_CHAN_MSG_MAX; i++) if (!src[i]) return -1;   /* NUL would split messages in the GML buffer */
+    if (!C.inited) return -1;
+    int bad = len > MP_CHAN_MSG_MAX;
+    for (uint32_t i = 0; i < len && !bad; i++) bad = !src[i] || src[i] == MP_CHAN_SEP;   /* would split messages in the slot */
     MP_MUTEX_LOCK(&C.mu);
-    int r = ring_push(&C.in, src, len, &C.st.dropped_in);
+    int r = bad ? (C.st.dropped_in++, -1) : ring_push(&C.in, src, len, &C.st.dropped_in);
     MP_MUTEX_UNLOCK(&C.mu);
     return r;
 }
