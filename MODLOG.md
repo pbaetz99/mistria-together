@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.3.3
+
+- Frisch gebaut (Build-Ordner geleert), sonst wie 4.3.2: zweiter Live-Test des automatischen Updates mit Popups und Desktop-Hinweisen bei der Mitspielerin.
+
 ## 06.12.2026 – 5.2.0-beta4.3.2
 
 - Relay: Hallo mit Versionen beim Verbinden (im Relay-Log beider Seiten), Download-Fortschritt der Partnerin im Host-Log, Update auch ohne Weltkopie sobald angemeldet; Update-Tür mit dem gewählten Code (Schalterdatei update/allow_weak_door beim Host); der Host schickt seine eigenen Absturzberichte nicht mehr an die Partnerin.
