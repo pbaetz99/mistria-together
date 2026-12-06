@@ -13,6 +13,8 @@ public sealed class SnapshotReceiver : IDisposable
     readonly Dictionary<string, int> _receivedBytes = new();
     readonly HashSet<string> _activeFiles = new();
     readonly HashSet<string> _completedFiles = new();
+    /// <summary>Every file the host announced in this snapshot; snap_done needs each of them complete, a dropped one included.</summary>
+    readonly HashSet<string> _begun = new();
     bool _snapshotInProgress;
 
     public SnapshotReceiver(string mpDir) => _mpDir = mpDir;
@@ -37,8 +39,10 @@ public sealed class SnapshotReceiver : IDisposable
                     if (!_snapshotInProgress)
                     {
                         _completedFiles.Clear();
+                        _begun.Clear();
                         _snapshotInProgress = true;
                     }
+                    _begun.Add(name);
                     var part = Path.Combine(_mpDir, name + ".part");
                     _open[name] = new FileStream(part, FileMode.Create, FileAccess.Write,
                         FileShare.None, 1 << 16, useAsync: true);
@@ -91,7 +95,7 @@ public sealed class SnapshotReceiver : IDisposable
                 }
             case SnapshotDone:
                 if (!_snapshotInProgress || _activeFiles.Count != 0 ||
-                    !_completedFiles.Contains("world_snapshot.json"))
+                    !_completedFiles.Contains("world_snapshot.json") || !_begun.SetEquals(_completedFiles))
                 {
                     RelayLogger.Error("[CLIENT] Snapshot completion rejected; files are incomplete.");
                     CleanupSnapshot(deleteParts: true);
@@ -103,6 +107,7 @@ public sealed class SnapshotReceiver : IDisposable
                     RelayLogger.Info("[CLIENT] World snapshot complete → apply requested.");
                     _snapshotInProgress = false;
                     _completedFiles.Clear();
+                    _begun.Clear();
                 }
                 catch (Exception ex) { RelayLogger.Error($"[CLIENT] snap_done: {ex.Message}"); }
                 break;
@@ -177,6 +182,7 @@ public sealed class SnapshotReceiver : IDisposable
             CloseOne(name, deleteParts);
         _activeFiles.Clear();
         _completedFiles.Clear();
+        _begun.Clear();
         _snapshotInProgress = false;
     }
 

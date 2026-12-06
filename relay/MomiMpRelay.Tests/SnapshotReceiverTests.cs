@@ -52,6 +52,22 @@ public sealed class SnapshotReceiverTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_directory, "world_snapshot.json.part")));
     }
 
+    /// <summary>A terrain file dropped for a bad chunk left no trace; snap_done then applied the new world with the old terrain.</summary>
+    [Fact]
+    public async Task ADroppedFileStillBlocksSnapshotDone()
+    {
+        var receiver = new SnapshotReceiver(_directory);
+
+        await receiver.HandleAsync(new SnapshotBegin("world_snapshot.json", 1, 1), CancellationToken.None);
+        await receiver.HandleChunkAsync(SnapshotFileId.World, 0, new byte[] { 1 }, CancellationToken.None);
+        await receiver.HandleAsync(new SnapshotEnd("world_snapshot.json"), CancellationToken.None);
+        await receiver.HandleAsync(new SnapshotBegin("world_farm_terrain.bin", 2, 2), CancellationToken.None);
+        await receiver.HandleChunkAsync(SnapshotFileId.Terrain, 1, new byte[] { 2 }, CancellationToken.None); // out of order: dropped
+        await receiver.HandleAsync(new SnapshotDone(), CancellationToken.None);
+
+        Assert.False(File.Exists(Path.Combine(_directory, "mp_apply_world")));
+    }
+
     [Fact]
     public async Task SnapshotDoneWaitsForEveryStartedFile()
     {
