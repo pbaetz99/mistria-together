@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – feat/diag-reports: Debug-Berichte (Diag)
+
+- Anlass: Mitspielerin hatte Lag, am Host blieben nur die Minuten-Zeilen „partner perf“ ohne Uhrzeit und ohne Aufschlüsselung. Jetzt Bericht mit Zeit, Zustand, Aufgaben-Zeiten und Log-Auszügen; Behebung bleibt von Hand.
+- Mod (`MpDiag.gml`): kein neuer Prüfschritt je Bild; `mp_perf_due` ruft alle >= 500 ms `mp_diag_feed` mit den ohnehin gezogenen Zahlen, `mp_job_done` legt jede gemessene Aufgabe in `pf_x` (Ring von 12 Zügen, nur Aufgaben mit Max >= 300 µs). Arten: `frame` (5-s-Mittel > 22 ms und > 1,25 x eigener Üblichwert, mind. 8 Züge über >= 3,5 s), `hitch` (ein Bild > 250 ms), `tick` (Mittel > 5 ms oder ein Tick > 50 ms), `mod_error` (`mp_prog_err`). Ruhe: 60 s nach Rollenstart, 10 s nach Raumwechsel und beim Ladeblende; höchstens 1 je Art in 2 min. Datei `momi_mp/diag_out.json` (<= 32 KB), Mod-Logzeile `diag <art>: <kurz>`.
+- Relay (`Diag/DiagReporter.cs`, `DiagReportStore.cs`): holt `diag_out.json` (je neue Schreibzeit einmal) und neue ERROR/WARN-Zeilen aus `log.txt` (`game_error`, `game_warn`; nur Zeilen `[<Tag> | …`, `[00]`-Startzeilen nur als Kontext, gleicher Text einmal), ergänzt Mod-Log (50 Zeilen), Spiel-Log (30), Zeit, Relay-Version, OS, Rolle, entfernt Home-Pfade, Benutzername, IPv4, Steam-IDs, IP und Code aus `mp_control.json`, kappt auf 64 KB (zuerst alte Mod-Log-Zeilen, dann Spiel-Log, dann halber pf-Ring), speichert `momi_mp/diag_reports/<JJJJMMTT-HHMMSS>-<host|joiner>-<art>.json` (je Rolle die neuesten 50). Relay: höchstens 1 je Art in 2 min, 10 je Stunde.
+- Versand: nur die Joinerin, neue Paketart `DiagReport = 5` (rohes JSON <= 64 KB, höchstens 4 gehalten, 1 je 10 s, erst nach dem ersten Spielerzustand). Host: nur von gebundener Sitzung, 1 je 5 s je Sitzung und insgesamt, Datei als `joiner`, Relay-Log `[DIAG] partner report <art>: <kurz>`; eigene Berichte `[DIAG] own report …`, nie gesendet. Alter Host: unbekannte Art -> eine Zeile „Malformed … dropped“ je Bericht, Sitzung läuft weiter.
+- Schalter: Config `diag_reports` (Standard an, keine Menüzeile); der Mod schreibt `diag` in `mp_control.json`, fehlt der Schlüssel, gilt „an“. Lesen: `tools/diag-summary.sh [-n N] [Ordner]`.
+- Nicht gebaut: automatisches Beheben, Versand an andere Stellen als das Partner-Relay, Teil-Timer in `MpBoot`/`obj_mp_ghost` (kommen mit `hotfix/scene-lag` über `mp_job_done` von selbst in die Berichte). Schwellen sind erste Schätzungen.
+
 ## 06.12.2026 – 5.2.0-beta4.3.3
 
 - Frisch gebaut (Build-Ordner geleert), sonst wie 4.3.2: zweiter Live-Test des automatischen Updates mit Popups und Desktop-Hinweisen bei der Mitspielerin.
