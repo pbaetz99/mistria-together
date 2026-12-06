@@ -7,6 +7,7 @@
 // periods in frames, turned into ticks by mp_ticks()
 #macro MP_PROG_POLL_EVERY  60
 #macro MP_PROG_FACT_EVERY  180
+#macro MP_PROG_FACT_SCAN_FRAMES 60 // a fact scan is spread over this many frames
 #macro MP_PROG_BCAST_EVERY 900
 #macro MP_PROG_FACT_CHUNK  40
 #macro MP_PROG_FLAP_LIMIT  6
@@ -25,6 +26,7 @@ function mp_prog_new_state() {
         tib:    {},
         npcs:   {},
         facts:  undefined,
+        fscan:  undefined,
         flap:   {},
         flap_t: 0,
         vol:    {},
@@ -463,36 +465,83 @@ function mp_prog_flap_ok(_name) {
     return true;
 }
 
-function mp_prog_fact_poll() {
+// The fact poll is spread over the ticks of one second (MP_PROG_FACT_SCAN_FRAMES): mp_prog_fact_begin takes the
+// world's facts once (one native call), mp_prog_fact_step then looks at a slice per tick and, after the last slice,
+// at the names that vanished. Same diff, same p_fc events as the one-shot poll; only the events come out one slice at
+// a time. Facts that arrive as events while a scan runs are "touched": that scan leaves them alone, the next
+// one compares them with the fresh value (as the one-shot poll did, the event had already set the baseline).
+function mp_prog_fact_abort(_st) {
+    if (_st.fscan == undefined) { return; }
+    if (_st.fscan.base) { _st.facts = undefined; } // half a baseline would send every unscanned fact as new
+    _st.fscan = undefined;
+}
+
+function mp_prog_fact_begin() {
     var _st = mp_progress_state();
-    var _cur = mp_prog_fact_sigs();
-    var _prev = _st.facts;
-    _st.facts = _cur.sigs;
-    if (_prev == undefined) { return; }
-    if (_st.tc - _st.flap_t >= mp_ticks(MP_PROG_FLAP_WINDOW)) { _st.flap = {}; _st.flap_t = _st.tc; }
-    var _chunk = {};
-    var _n = 0;
-    var _names = struct_get_names(_cur.sigs);
-    for (var _i = 0; _i < array_length(_names); _i++) {
-        var _nm = _names[_i];
-        if (_prev[$ _nm] == _cur.sigs[$ _nm]) { continue; }
-        if (!mp_prog_flap_ok(_nm)) { continue; }
-        _chunk[$ _nm] = _cur.vals[$ _nm];
-        _n += 1;
-        if (_n >= MP_PROG_FACT_CHUNK) {
-            mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] });
-            _chunk = {};
-            _n = 0;
+    var _t0 = get_timer();
+    var _fs = { src: undefined, parsed: false, names: [], pos: 0, step: 1, seen: {}, touched: {}, del: undefined,
+                base: (_st.facts == undefined) };
+    // The raw answer is parsed fact by fact in the slices (T2R.read_world does it all at once, parse_t2_output).
+    try {
+        var _raw = t2_read_world();
+        if (string_to_t2_output_id(_raw.type) == T2OutputId.World) { _fs.src = _raw.content; }
+    } catch (_e) { _fs.src = undefined; }
+    if (_fs.src == undefined) { _fs.src = T2R.read_world(); _fs.parsed = true; }
+    _fs.names = struct_get_names(_fs.src);
+    mp_job_done("fact_read", _t0);
+    var _w = max(1, mp_ticks(MP_PROG_FACT_SCAN_FRAMES));
+    _fs.step = max(1, ceil(array_length(_fs.names) / max(1, _w - _w div 4))); // a quarter of the window is left for the vanished names
+    if (_fs.base) { _st.facts = {}; }
+    else if (_st.tc - _st.flap_t >= mp_ticks(MP_PROG_FLAP_WINDOW)) { _st.flap = {}; _st.flap_t = _st.tc; }
+    _st.fscan = _fs;
+}
+
+function mp_prog_fact_step() {
+    var _st  = mp_progress_state();
+    var _fs  = _st.fscan;
+    var _len = array_length(_fs.names);
+    var _from = _fs.pos;
+    var _end  = min(_from + _fs.step, _len);
+    _fs.pos   = _end; // moved first: a slice that throws is not run again, its rest is looked at by the next scan
+    if (_fs.del == undefined) {
+        var _chunk = {};
+        var _n = 0;
+        for (var _i = _from; _i < _end; _i++) {
+            var _nm = _fs.names[_i];
+            if (mp_progress_is_personal_fact(_nm)) { continue; }
+            _fs.seen[$ _nm] = true;
+            if (_fs.touched[$ _nm] != undefined) { continue; }
+            var _v = _fs.parsed ? _fs.src[$ _nm] : parse_t2_world_fact(_fs.src[$ _nm]);
+            var _sig = mp_prog_sig(_v);
+            if (_st.facts[$ _nm] == _sig) { continue; }
+            _st.facts[$ _nm] = _sig;
+            if (_fs.base || !mp_prog_flap_ok(_nm)) { continue; }
+            _chunk[$ _nm] = _v;
+            _n += 1;
+            if (_n >= MP_PROG_FACT_CHUNK) {
+                mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] });
+                _chunk = {};
+                _n = 0;
+            }
         }
+        if (_n > 0) { mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] }); }
+        if (_end < _len) { return; }
+        if (_fs.base) { _st.fscan = undefined; return; }
+        _fs.names = struct_get_names(_st.facts);
+        _fs.pos   = 0;
+        _fs.step  = _fs.step * 3; // names that vanished: a lookup each, no parsing
+        _fs.del   = [];
+        return;
     }
-    var _del = [];
-    var _pn = struct_get_names(_prev);
-    for (var _d = 0; _d < array_length(_pn); _d++) {
-        if (_cur.sigs[$ _pn[_d]] == undefined && mp_prog_flap_ok(_pn[_d])) { array_push(_del, _pn[_d]); }
+    for (var _d = _from; _d < _end; _d++) {
+        var _gn = _fs.names[_d];
+        if (_st.facts[$ _gn] == undefined || _fs.seen[$ _gn] != undefined || _fs.touched[$ _gn] != undefined) { continue; }
+        struct_remove(_st.facts, _gn);
+        if (mp_prog_flap_ok(_gn)) { array_push(_fs.del, _gn); }
     }
-    if (_n > 0 || array_length(_del) > 0) {
-        mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: _del });
-    }
+    if (_end < array_length(_fs.names)) { return; }
+    if (array_length(_fs.del) > 0) { mp_emit_event({ k: "p_fc", f: {}, del: _fs.del }); }
+    _st.fscan = undefined;
 }
 
 function mp_prog_on_facts(_ev) {
@@ -504,6 +553,7 @@ function mp_prog_on_facts(_ev) {
         var _v = _ev.f[$ _nm];
         if (is_nullish(_v)) { _v = undefined; }
         T2R.write(_nm, _v);
+        if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
         // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
@@ -518,6 +568,7 @@ function mp_prog_on_facts(_ev) {
     for (var _d = 0; _d < array_length(_ev.del); _d++) {
         if (mp_progress_is_personal_fact(_ev.del[_d])) { continue; }
         T2R.write(_ev.del[_d], undefined);
+        if (_st.fscan != undefined) { _st.fscan.touched[$ _ev.del[_d]] = true; }
         if (_st.facts != undefined) { struct_remove(_st.facts, _ev.del[_d]); }
     }
 }
@@ -855,6 +906,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.museum = _hm;
         _st.seals = mp_prog_seal_counts();
         _st.tib = {};
+        _st.fscan = undefined; // a scan under way compares with the old world
         _st.facts = mp_prog_fact_sigs().sigs;
         _st.animals = undefined;
         _st.astat = {};
@@ -894,7 +946,15 @@ function mp_progress_apply_event(_ev) {
 }
 
 function mp_prog_guarded(_name, _fn) {
+    var _t0 = get_timer();
     try { _fn(); } catch (_e) { mp_prog_err(_name, _e); }
+    mp_job_done(_name, _t0);
+}
+
+// The 7 polls run once per MP_PROG_POLL_EVERY, each on its own tick (k-th seventh of the period), not all on one.
+function mp_prog_poll_due(_st, _k) {
+    var _pe = mp_ticks(MP_PROG_POLL_EVERY);
+    return _st.tc % _pe == (_k * _pe) div 7;
 }
 
 function mp_progress_tick() {
@@ -912,16 +972,18 @@ function mp_progress_tick() {
     mp_prog_guarded("renown", function() { mp_prog_num_tick("r"); });
     // Her rolled day (MpDay.gml:85) or own pass-out waits for the host world: its newborns, mangers and
     // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
-    if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) { return; }
-    if (_st.tc % mp_ticks(MP_PROG_POLL_EVERY) == 0) {
-        mp_prog_guarded("quests", mp_prog_quest_poll);
-        mp_prog_guarded("boxes", mp_prog_tib_poll);
-        mp_prog_guarded("museum", mp_prog_museum_poll);
-        mp_prog_guarded("seals", mp_prog_seal_poll);
-        mp_prog_guarded("npcs", mp_prog_npc_poll);
-        mp_prog_guarded("animals", mp_prog_animal_poll);
-        mp_prog_guarded("home", mp_prog_home_poll);
+    if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) {
+        mp_prog_fact_abort(_st);
+        return;
     }
+    if (mp_prog_poll_due(_st, 0)) { mp_prog_guarded("quests", mp_prog_quest_poll); }
+    if (mp_prog_poll_due(_st, 1)) { mp_prog_guarded("boxes", mp_prog_tib_poll); }
+    if (mp_prog_poll_due(_st, 2)) { mp_prog_guarded("museum", mp_prog_museum_poll); }
+    if (mp_prog_poll_due(_st, 3)) { mp_prog_guarded("seals", mp_prog_seal_poll); }
+    if (mp_prog_poll_due(_st, 4)) { mp_prog_guarded("npcs", mp_prog_npc_poll); }
+    if (mp_prog_poll_due(_st, 5)) { mp_prog_guarded("animals", mp_prog_animal_poll); }
+    if (mp_prog_poll_due(_st, 6)) { mp_prog_guarded("home", mp_prog_home_poll); }
+    if (_st.fscan != undefined) { mp_prog_guarded("facts", mp_prog_fact_step); return; }
     var _fe = mp_ticks(MP_PROG_FACT_EVERY);
-    if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_poll); } // half a period after the polls above
+    if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_begin); } // half a period after the first poll
 }

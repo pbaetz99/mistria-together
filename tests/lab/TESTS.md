@@ -446,3 +446,23 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Erwartet: nach etwa 15 s zählt der Partner als nicht da: Bett öffnet ohne Warte-Hinweis (a schläft sofort ein, Tagesende läuft ohne „Waiting...“), der Geist verschwindet,
   bei der Joinerin läuft die Uhr wieder von selbst weiter, nachdem das Host-Spiel weg ist. Vorher: „Waiting...“ ohne Ende, der Geist stand im Bett, die Uhr der Joinerin stand.
   Kommt der Partner zurück (Spiel neu gestartet, `out.json` ändert sich), ist er sofort wieder da. Ein älterer Mod ohne Zähler `t` wird nie als weg gewertet.
+
+### P2 Kein Ruckler alle 3 s (Zweig feat/smooth; P1 mit den Vergleichszahlen steht auf release/5.1)
+- Hintergrund: 5.1 hatte alle 3 s einen Tick von 20 bis 25 ms (`mp_prog_fact_poll` las und verglich alle Weltfakten auf einmal, `mp_progress_tick` max 19 bis 22 ms,
+  `mp_tick` max 5 bis 7 ms durch `mp_scan_storage`). Jetzt: Fakten in Scheiben über 60 Bilder (`mp_prog_fact_begin`/`mp_prog_fact_step`), die 7 Abfragen auf verschiedenen Ticks,
+  Truhen-Scan in Scheiben, Statusdatei-Lesen (`partner_up`) nicht mehr auf einem Tick-Bild.
+- Schritte: a Host, b Join, verbunden (tools/lab-up.sh). Für Sync-Intervall 3 und danach 6 (`deulo_mp_apply_interval` / Co-op-Tab „Advanced“), je auf a und b:
+  1) auf der Farm: 6 s warten, `mmapi.py <a|b> mp_lab_session` einmal aufrufen (setzt die Zähler zurück), 62 s auf der Farm hin- und herlaufen (Pfeiltasten über `lab.sh key`
+  oder von Hand), `mmapi.py <a|b> mp_lab_session` noch einmal; `perf.tick_us_max`, `perf.tick_us_avg` und `perf.job_us` lesen (Höchstwert je Job in µs).
+  2) dasselbe in der Stadt (`lab.sh cmd <a|b> "warp town"` o. ä., beide dort).
+  3) Fakt-Sync: nach den 62 s auf a `lab.sh cmd a "t2 write mp_probe_a 7"`, höchstens 4 s warten, `mmapi.py b mp_lab_fact mp_probe_a`; dann `lab.sh cmd b "t2 write mp_probe_b 9"`,
+  `mmapi.py a mp_lab_fact mp_probe_b`; dann auf a `lab.sh cmd a "t2 write mp_probe_a 8"` (Änderung eines vorhandenen Fakts) und wieder lesen.
+  Läuft das echte Spiel (`pgrep -f "reaper SteamLaunch AppId=2142790"`), im Bericht vermerken.
+- Erwartet: `perf.tick_us_max` unter etwa 4 bis 5 ms bei Intervall 3 und 6 (P1 5.1: 25 ms), kein einzelner Job in `job_us` über etwa 2 ms
+  (`facts` = größte Scheibe, `fact_read` = der eine Lese-Aufruf je 3 s, `quests`, `boxes`, `museum`, `seals`, `npcs`, `animals`, `home`, `gold`, `renown`, `scan_grid`, `scan_items`,
+  `scan_storage`, `scan_animals`, `write_state`, `read_state`, `partner_up`). Ist `fact_read` noch über 3 ms, kostet schon der native Aufruf `t2_read_world` das, dann die Fakten
+  anders holen (nur `T2R.world_fact_names()` und `T2R.read` je Scheibe). Ist `fact_read` auf Größe von `T2R.read_world` (mehr als 10 ms), lief der Rückfall (`t2_read_world` nicht aufrufbar):
+  dann steht „progress facts failed“ nicht im Log, aber der Wert ist nicht besser als vorher.
+  Fakt-Sync wie vorher: jeder Testfakt kommt in höchstens etwa 4 s an (alter Stand: 3 s plus Zustellung), der geänderte Fakt trägt den neuen Wert, in `lab.sh log a|b 50` keine
+  „progress ... failed“-Zeilen, keine Wiederholung des Fakts vom Empfänger (kein Echo: `mp_lab_session` `evq` wächst danach nicht um weitere `p_fc`).
+- Nach einer Welt-Kopie (`mmapi.py b mp_lab_resync`, 10 s warten) dieselbe Fakt-Probe noch einmal: Sync läuft weiter, kein Schwall alter Fakten von b an a.

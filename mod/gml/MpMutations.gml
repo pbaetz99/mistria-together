@@ -252,24 +252,29 @@ function mp_node_home(_n) {
 
 // Crafting pays from chests in every location (Recipe.gml:282-295), mp_scan_grid only diffs GRID:
 // send the changed slots of chests elsewhere. A new day changes machines on each side, so it re-baselines.
+// Every chest is looked at once per 30 frames, one slice of the list per tick (not all of them on one tick).
 function mp_scan_storage() {
     if !instance_exists(obj_ari) { return; }
+    var _p  = mp_ticks(30);
+    var _ph = global.mp_store_tc % _p;
     global.mp_store_tc++;
-    if global.mp_store_tc % mp_ticks(30) != 0 { return; } // every 30 frames
-    var _c = STORAGE_NODES.count();
-    var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
-    for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
-    if _re {
-        global.mp_store_cal = CALENDAR.time;
-        global.mp_store_ref = array_create(_c, undefined);
-        global.mp_store_sig = array_create(_c, undefined);
-        for (var i = 0; i < _c; i++) {
-            global.mp_store_ref[i] = STORAGE_NODES.get(i);
-            global.mp_store_sig[i] = mp_inventory_sigs(global.mp_store_ref[i].inventory);
+    if _ph == 0 || global.mp_store_cal != CALENDAR.time { // the day change is checked every tick: slices must not diff what the new day did to the machines
+        var _c = STORAGE_NODES.count();
+        var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
+        for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
+        if _re {
+            global.mp_store_cal = CALENDAR.time;
+            global.mp_store_ref = array_create(_c, undefined);
+            global.mp_store_sig = array_create(_c, undefined);
+            for (var i = 0; i < _c; i++) {
+                global.mp_store_ref[i] = STORAGE_NODES.get(i);
+                global.mp_store_sig[i] = mp_inventory_sigs(global.mp_store_ref[i].inventory);
+            }
+            return;
         }
-        return;
     }
-    for (var i = 0; i < _c; i++) {
+    var _n = array_length(global.mp_store_ref);
+    for (var i = (_ph * _n) div _p; i < ((_ph + 1) * _n) div _p; i++) {
         var n = global.mp_store_ref[i];
         var sigs = mp_inventory_sigs(n.inventory);
         var old = global.mp_store_sig[i];
