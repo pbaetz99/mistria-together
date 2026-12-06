@@ -196,6 +196,27 @@ Nur diesen Ordner, nicht den ganzen Spielordner und nicht "Downloads". Darin lie
 Wieder entfernen: gleiche Stelle, Ausschluss anklicken > "Entfernen". Das ist deine Entscheidung, nötig ist es nicht.
 Mit Version 6 fällt der Dateiaustausch weg, dann braucht es auch keine Ausnahme mehr.
 
+Automatische Updates (ab Version 5.2.0-beta4)
+---------------------------------------------
+Neue Versionen des Mods kommen von selbst. Du musst dafür nichts herunterladen.
+So läuft es:
+  1. Während ihr zusammen spielt, lädt das Verbindungsprogramm das Update im Hintergrund vom PC des Gastgebers.
+     Das Spiel läuft dabei normal weiter. Bei etwa 80 MB dauert das 5 bis 8 Minuten.
+  2. Ist es fertig, erscheint im Spiel: "An update is ready. It installs when you close the game."
+  3. Spiel ganz normal beenden. Etwa eine Minute danach baut sich das Update ein (der Mod wird neu eingebaut,
+     das Verbindungsprogramm tauscht sich selbst aus). Bitte das Spiel in dieser Minute nicht gleich wieder starten.
+  4. Beim nächsten Start steht im Spiel: "Updated to <Version>." Fertig.
+Wichtig zu wissen:
+- Das Update kommt nur an, während ihr verbunden seid. Ein angefangenes Laden macht beim nächsten Mal weiter.
+- Jedes Update ist vom Gastgeber signiert. Ein verändertes oder fremdes Update nimmt das Programm nicht an.
+- Das Programm startet das Spiel nie selbst und beendet nie andere Programme.
+- Geht beim Einbauen etwas schief, kommt: "The update did not work. Your old version is kept."
+  Dann läuft deine alte Version einfach weiter. Bitte die Datei relay.log schicken
+  (%LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log).
+- Kommt im Spiel ein Hinweis, dass die Versionen nicht zusammenpassen: einmal zusammen spielen, Spiel schließen,
+  eine Minute warten, neu starten. Hilft das nicht: neuesten Ordner aus Proton Drive nehmen, Setup.bat doppelklicken.
+- Welche Version du hast, steht in der Datei VERSION.txt im Paketordner, nach einem Update im Spiel ("Updated to …").
+
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
 Wichtig: dafür immer den neuesten Ordner aus Proton Drive nehmen, nicht einen alten, schon entpackten. Neue Versionen
 kommen inzwischen automatisch: Sie werden geladen, während ihr zusammen spielt, und nach dem Schließen
