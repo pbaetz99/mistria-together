@@ -152,6 +152,8 @@ Der schnelle Weg: Setup.bat
    sagt dir das. Sie startet nur signierte Programme, und das Verbindungsprogramm hat keine Signatur. Dann bitte erst
    Bescheid sagen: Ausgeschaltet lässt sie sich nicht wieder einschalten.
 4. Am Ende steht "Fertig". Weiter mit Schritt 6 unten ("Im Spiel verbinden").
+   Fragt Windows nach der Firewall für MomiMpRelay: "Zugriff zulassen" (private Netzwerke). Nur nötig, wenn du selbst die
+   Farm öffnest. Die Frage kann hinter dem Spiel stecken (Alt+Tab). Weggeklickt, oder fehlt dir das Admin-Recht: Bescheid sagen.
 
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
 Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklicken, bei euch beiden.
