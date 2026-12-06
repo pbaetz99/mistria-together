@@ -307,6 +307,6 @@ public sealed partial class DiagReporter
     private static partial Regex Ipv4();
     [GeneratedRegex(@"\b7656119\d{10}\b")]
     private static partial Regex SteamId();
-    [GeneratedRegex(@"^\[(?:(?<day>\d+) \| [^\]]*|\d+)\].*?\b(?<lvl>ERROR|WARN)\b\s*(?<text>.*)$")]
+    [GeneratedRegex(@"^\[(?:(?<day>[0-9A-Fa-f]+) \| [^\]]*|[0-9A-Fa-f]+)\].*?\b(?<lvl>ERROR|WARN)\b\s*(?<text>.*)$")]
     private static partial Regex GameLine();
 }

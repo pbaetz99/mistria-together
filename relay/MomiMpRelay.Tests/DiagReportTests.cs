@@ -227,7 +227,7 @@ public sealed class DiagReportTests : IDisposable
         File.WriteAllLines(GameLog, ["[00] ERROR early startup"]);
         var r = New();
         Assert.Equal(0, await r.PollAsync(default)); // first run starts at the end
-        File.AppendAllLines(GameLog, ["[00] ERROR startup again", "[22 | 6:00am] INFO fine", "[22 | 6:01am] WARN odd thing"]);
+        File.AppendAllLines(GameLog, ["[00] ERROR startup again", "[22 | 6:00am] INFO fine", "[EC | 6:01am] WARN odd thing"]);
         _now += TimeSpan.FromSeconds(10);
         Assert.Equal(1, await r.PollAsync(default));
         Assert.EndsWith("-host-game_warn.json", Assert.Single(Files()));
