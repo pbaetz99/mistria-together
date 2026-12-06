@@ -113,6 +113,8 @@ function mp_presence_poll() {
     if (!is_struct(_st) || _st[$ "role"] != _s.role) { return; }
     // Why the relay cannot connect (wrong code, unreachable, full, Steam): the menu's own status text, once per reason.
     var _err = (_st[$ "state"] == "error") ? string(_st[$ "detail"] ?? "") : undefined;
+    // After a drop our own old link holds the guest seat until the host's timeout (5 s): that is a reconnect, not a full farm.
+    if (_err == "session_full" && (_s.lost || _s.cur == 1)) { _err = undefined; }
     if (_err != _s.err) {
         _s.err = _err;
         if (_err != undefined) { mp_presence_toast_text(deulo_mp_status_format(_st)); }
