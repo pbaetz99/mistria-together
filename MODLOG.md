@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Spielstand-Marken und Farmname des Hosts (feat/title-hostdecides)
+
+- Neu `MpSaves.gml`: Load Game zeigt „Co-op host“ / „Co-op guest“ / „Backup“ hinter dem Namen (MMAPI-Datei je Farm, Regel `deulo_mp_save_adopted` aus MpMenu geteilt), Cursor des Hosts im Co-op-Ablauf auf seiner neuesten Co-op-Zeile, Farmname-Feld der Joinerin gesperrt. `MpWorld.gml`: `farm_name` im Header, geprueft uebernommen (`mp_world_farm_name`). `MpTitle.gml`: Joinerin startet mit ihrem neuesten Co-op-guest-Stand, sonst New Game. Texte `save_tag_*` in eng.toml. Labor SG1-SG8, TC9f/g offen.
+
 ## 06.12.2026 – Titel-Co-op: Host entscheidet (feat/title-hostdecides)
 
 - MpTitle.gml: Joinerin bekommt keine Auswahl mehr, wartet auf die Weltkopie des Hosts (`mp_apply_world`, Nachfrage alle 27 s per `mp_resync`, nie waehrend eine Anfrage im Host-Relay wartet) und startet dann selbst (Continue, sonst New Game). Neuer Text `title_wait_start`. Kein Relay-Wechsel. Labor TC9a-f offen.

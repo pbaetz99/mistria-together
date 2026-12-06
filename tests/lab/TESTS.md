@@ -1388,10 +1388,22 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - TC9c: a „Back“ in der Auswahl: b zeigt wieder „Can't see the farm yet...“ und startet nicht; a öffnet die Farm neu: b zeigt den Wartetext und startet erst nach a's neuem Continue (keine alte Kopie).
 - TC9d: b Escape auf der Warteseite: solo, `mp_control.json` mode off, `mp_apply_world` und `world_snapshot.json` weg.
 - TC9e: a schon in der Welt, b tritt vom Titel bei: b startet wenige Sekunden nach der Verbindung.
-- TC9f: nur `saves` von b beiseite legen: b bekommt New Game und den Prolog selbst und übernimmt a's Welt nach day_zero; Ordner danach zurück.
+- TC9f: nur `saves` von b beiseite legen: b bekommt New Game (Figurenwahl), Farmname dort mit a's Namen in grün und gesperrt (Tippen tut nichts; Name, Geburtstag, Outfit gehen; Outfit-Vorlage wechseln behält die Sperre), und übernimmt a's Welt nach day_zero; Karte und Load Game von b zeigen a's Farmnamen. Ordner danach zurück. Log: `title`/`customization` ohne Warnung.
 - Ergebnis 06.12.2026 (Labor 8, Port 7785, Relays von Hand gestartet): TC9a OK (b wartet ohne Auswahl, startet nach a's Continue selbst, genau eine Weltkopie; Nachfrage-Takt zuerst 10 s: zweite Kopie, auf 27 s gestellt, danach eine). TC9b OK. TC9d OK (solo, mode off, kein `mp_apply_world`/`world_snapshot.json`/`mp_resync`). TC3/6/7: b startet nach a's Continue bzw. 2 s nach Start Game (New Game), Auswahl nie bei b. Regression Beitritt in der Welt OK (Rolle per `mp_lab_role`, nicht per Klick auf „Join a farm“).
 - OFFEN: TC9c (Relay lief im Labor nach a's Back weiter, deshalb nie „Can't see the farm yet“; echtes Spiel stoppt das Relay), TC9e (a in der Welt, b vom Titel; nur der Beitritt in der Welt lief), TC9f (b ohne Spielstand) und der Klickpfad „Join a farm“. Nach b's Back stand `mp_status.json` noch auf „connected“ (Handrelay lief weiter), im echten Spiel zu prüfen.
-- OFFEN, vor dem Mergen: Vorgabe „Host bestimmt den Farmnamen“ ist in diesem Zweig nicht gebaut; bei b ohne Spielstand tippt b in der Figurenwahl ihren eigenen Namen. Gehört in die Spielstand-Spur (Weltkopie-Header plus gesperrtes Feld), TC9f läuft zusammen damit. Dass die Weltkopie während der Figurenwahl wartet, belegt bisher nur der Code (`mp_world_game_is_busy`).
+- Gebaut 06.12.2026 (MpSaves.gml): Farmname im Weltkopie-Header, gesperrtes Feld, Co-op-Marken im Load-Menü; im Labor noch nicht gelaufen (SG1-SG8, TC9f). Dass die Weltkopie während der Figurenwahl wartet, belegt bisher nur der Code (`mp_world_game_is_busy`).
+- TC9g: b hat einen Co-op-guest-Stand und einen neueren Solo-Stand: b startet mit dem Co-op-guest-Stand (nicht Continue), der Solo-Stand bleibt unberührt. b hat nur Solo-Stände: New Game mit gesperrtem Farmnamen, kein Solo-Stand wird überschrieben.
+
+### SG Spielstand-Marken und Farmname (Zweig feat/title-hostdecides, MpSaves.gml) – Labor offen
+Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op guest“ / „Backup“, Header-Farbe; Quelle ist die MMAPI-Datei je Farm (`role`, `adopted`), Sicherungen an `save_ident` 1000000001/2.
+- SG1: a/ mit Solo-, Host-, adoptiertem Stand und Sicherung: Load Game zeigt die drei Marken, Solo-Zeile unverändert; Bild mit langem Namen (ca. 143 px) neben der Uhr, kein Überlappen.
+- SG2: Mod-Datei ohne `adopted` und `role` „join“: „Co-op guest“. Kaputtes JSON, JSON-Liste, fehlende Datei: keine Marke, kein Absturz.
+- SG3: Host über Co-op > Load Game: Cursor auf der neuesten „Co-op host“-Zeile (und sichtbar); Reihenfolge unverändert. Normales Load Game: Cursor oben.
+- SG4: Spielstand löschen: Liste neu aufgebaut, Marken bleiben.
+- SG5: nur Tastatur, wenn möglich Pad: Marken nehmen nie den Fokus.
+- SG6: b ohne Stand: Co-op > Join > Figurenwahl: Farmname von a in grün, Tippen tut nichts; danach auf b: Load zeigt a's Farmnamen und „Co-op guest“.
+- SG7: b mit adoptiertem Stand und eigenem Farmnamen: nach der Kopie zeigen Karte und Load a's Namen; die Sicherung behält ihren.
+- SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld gesperrt mit Standardname, kein Absturz.
 - Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
 
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
