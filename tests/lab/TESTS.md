@@ -1232,6 +1232,6 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 - Erwartet: keine festen Bewohner (NS8), `mp_lab_npc_stats` b: `live` falsch während der Trennung, `following` 0, nach dem Verbinden neue Vollliste (`tok` ≠ vorher), gleiche Orte.
 
 ### NS13 Messung
-- Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit `NPCSYNC=aus` (Config `npc_sync` false, neu starten).
+- Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit ausgeschaltetem Sync (Config `npc_sync` auf false, Spiel neu starten).
 - Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand 0; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nf` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
   Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync` aus.

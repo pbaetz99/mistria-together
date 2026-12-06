@@ -2,6 +2,34 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – NPC-Sync: Host führt, Dorfbewohner gleich bei beiden (Zweig feat/npcsync, Plan `docs/PLAN-NPCSYNC.md`)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: Syntax und Aufruf-Prüfung grün). **Im Spiel ist nichts davon gelaufen**, kein Labor, kein MMAPI, kein Upload, nichts gepusht oder gemerged. Tests NS1 bis NS13 stehen in `tests/lab/TESTS.md`.
+
+Gebaut (`mod/gml/MpNpc.gml`, kleine Haken in `MpManager`, `MpMutations`, `MpBoot`, `MpMenu`, `MpLab`):
+- **H Halt:** Ereignis `npt` (`n` Bewohner, `on` 1/0, `x`,`y` des Sprechers), nur zwischen Ständen mit gleicher `mver`. Der Absender fragt je Sync-Tick den Textbox-Treiber (`ANCHOR.get_menu(Menu.Textbox).driver.npc_owner`); Geschenke laufen im Spiel in ein Gespräch, sind also mit abgedeckt. Empfänger: Instanz im Raum geht per `change_state_instant` in `NpcState.Dummy` (kein Ansprechen, steht), dreht sich zum Sprecher; ohne Instanz bekommt das Gehirn `ticks_until_run >= 30` (steht als Daten). Freigabe bei `on` 0, nach 120 s, bei Szene, Trennung, Rolle aus.
+- **S Zeitplan** (`ns` Host, `nk` Joinerin): Je Sync-Tick prüft der Host 6 Bewohner reihum (Ort, `dyn_index`, „angekommen“, Zeitplanname), nur bei Unterschied entsteht eine Zeile `[q, i, loc, x, y, ar, Name|0, di?]`. Zeilen bleiben, bis die Joinerin mit `nk` `[Token, höchstes q]` quittiert; eine neuere Zeile desselben Bewohners ersetzt die alte (höchstens 56 Zeilen). Ohne `nk` (ältere Fassung) oder mit falschem Token sendet der Host eine Vollliste (alle 56 mit Namen, höchstens alle 5 s). Die Joinerin merkt sich je Bewohner den Soll-Zustand und prüft 6 je Tick gegen ihre Daten; weicht einer länger ab als die Karenz (0,3 s Host im selben Raum, 3 s sichtbar, 6 s unsichtbar), übernimmt sie ihn wie ein Spielstand-Laden plus Zeitsprung: Instanz weg, `location_position`, `T2R.schedule_reload`, `interrupt_npc`.
+- **P Position** (`np`): Nur wenn beide in derselben `location_id` sind. Der Host sendet alle 100 ms (zeitbasiert) nur bewegte oder geänderte Instanzen `[i, x, y, Blick, Animation?]`, alle 4 s und beim Raumwechsel eine volle Probe; die letzten zwei Proben bleiben 1 s im Text. Die Joinerin gleitet je Bild (Zeitkonstante 100 ms, Sprung ab 40 px), setzt Blick und Animation, hält ihr Gehirn an (`ticks_until_run >= 30`, Itinerary weg) und setzt einen Bewohner, der in `Pathfinding` gerät, nach `Default` zurück (Zähler `nr`). Ohne Probe für 5 s oder bei Raum-, Szenen- oder Weltwechsel folgt sie nicht mehr, ihre Bewohner laufen wieder selbst.
+- **Messwerte:** `pf` bekommt `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden), `nf` (Folgen je Bild), `nb` (Bytes der NPC-Felder je Schreiben, jede zehnte Ausgabe gemessen), `nr`, `nd`, nur wenn vorhanden; die Zeile „partner perf“ im Host-Log trägt sie mit.
+- **Schalter** `npc_sync` in der Konfiguration (Standard an, kein Menü). Fünf Fehler in Folge schalten den NPC-Sync für die Sitzung ab (ein Log-Eintrag).
+- Lab-Hilfen: `mp_lab_npc_all`, `mp_lab_npcs`, `mp_lab_npc_stats`.
+
+Erwartete Kosten (**Schätzung aus den Formaten und der Zahl der Aufrufe, nicht gemessen**):
+- Ruhe: 0 Byte (kein Feld), außer `nk` von b, etwa 20 Byte je Schreiben von b (nicht in der Signatur, fährt mit). Kein zusätzlicher Schreibvorgang.
+- Zeitplanzeile: etwa 25 Byte ohne, 60 bis 75 mit Namen. Vollliste (Start, nach Szene, Trennung): etwa 3,5 KB, bis b quittiert (Sekundenbruchteile bis 1 s).
+- Probe: etwa 16 Byte je bewegtem Bewohner (+ 7 mit Animation), plus Kopf; bei 5 Gehenden etwa 90 Byte je Probe, zwei Proben im Text, also 100 bis 250 Byte je Schreiben. Schreibvorgänge durch Proben: bis 10/s, nur wenn sich in diesem Raum etwas bewegt.
+- Rechenzeit: Host Scan etwa 50 µs je Tick plus Probe etwa 60 µs je 100 ms; Joinerin Prüfung etwa 40 µs je Tick, Anwenden etwa 20 µs je frischem Text, Folgen etwa 40 µs je Bild bei 5 bis 20 Bewohnern im Raum (nur wenn sie folgt). Gegen die 3 bis 30 ms ihres Sync-Schritts sind das unter 1 Prozent; die Übernahme eines Bewohners (`adopt`, Instanz neu) etwa 100 µs.
+
+Ungeprüft (alles Annahmen aus dem gelesenen Spiel-GML):
+- Ob der Frame-Aufruf des Mods vor oder nach dem Schritt der Instanzen läuft. Läuft er davor, setzt der Spielschritt in `Default` noch ein Bild lang `Pathfinding` (A* wird einmal gerechnet); `nr` im Ruhezustand sagt, wie oft.
+- Ob `npcs_on_step` das Gehirn der Joinerin trotz `ticks_until_run >= 30` weckt (`brain_dead` und `schedule_will_execute` setzen es auf 0). Dann kämpft ihr Gehirn gegen das Folgen; die Prüfung und Übernahme fängt es auf (Test NS2: `adoptions` im Ruhezustand gegen 0).
+- `me.cardinality`/`me.animation` jeder `par_NPC`-Instanz (auch Kinder wie Tiere oder Cameos), `position` als Kopie von x/y, `me.set_cardinality`, `pathfinding_agent.clear_all_reservations`, `fsm.change_state_instant` aus dem Mod heraus.
+- Ob die Animation der Joinerin aus `me.animation` allein stimmt (Laufen ohne `Pathfinding`): sonst läuft der Bewohner gleitend, aber ohne Schrittbild.
+- `T2R.schedule_reload` bei laufender Aktion (doppelte oder fehlende Aktion), Briefe (NS6); Bewohner auf Reise zwischen Räumen zeigen bis zur Ankunft den Startort (kein Fortschrittswert `pg` gebaut).
+- Ob `location_position.pos` eines laufenden Bewohners im Spiel nachgeführt wird (wenn nicht, ist die Position in einer Zeile veraltet; im selben Raum überschreibt P sie).
+
+Ausgelassen: Fortschritt der Reise (`pg`), Aufholen mit schnellerem Gehen, periodische Sicherung der Zeilen (statt dessen Quittung und Vollliste bei Token-Wechsel), gemeinsame Zwischenfunktion mit `obj_mp_ghost` (eigene kleine Glättung), Versionsnummer nicht angehoben, kein Menüpunkt. Risiken: Flackern oder Dauerübernahmen, wenn ihr Gehirn gegen das Folgen läuft (Schalter `npc_sync` aus); Bewohner an Türen, deren Instanz erst mit der nächsten Zeile verschwindet (bis 2 s bei verlorener Zeile); zwei Gespräche mit demselben Bewohner im 100-ms-Fenster bleiben möglich.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
