@@ -2,6 +2,16 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – release/5.2-beta4: Härtung und Auto-Update zusammengeführt
+
+Zwei Zweige mit --no-ff nach release/5.2-beta4: feat/sechard, dann feat/autoupdate (nach jedem Merge gmlcheck, Release-Build, Tests).
+- Konflikte sechard: `IRelayPeer.cs` (`PeerEvents` trägt `Status` und `Guard`; Aufrufer mit Guard geben `null` für Status), `RelayHost.cs` (ein `HandshakeGuard` je Sitzung für beide Türen, `port_busy`-Rückgabe und Status-Detail der Steam-Tür bleiben; die Warnung „kein Code“ entfällt, weil der Host ohne Code gar nicht startet), `RelayClient.cs` (Fehler ohne festen Schlüssel = `unreachable`, dazu `Final` der Härtung), `SteamHostListener.cs` (Steam-Härtung über den Guard; ein falscher Einladungs-Token entwertet den Token und zählt nicht als Fehlversuch, sonst `guard.Failed`), `SteamClientTransport.cs` (Ersatzschlüssel der Einladung und `WrongCodeTally` zusammen), `HardeningTests.cs` (beide Testblöcke), `MpMenu.gml` (Statuszeile: `code_needed` nur mit Rolle host/join; Whitelist um `version_mismatch` ergänzt; Neuer-Code-Zeile, Code-Tipp, Steam-Kästchen auch im Solo, Einladungszeile), `eng.toml` (Schlüssel beider Seiten, `status_wrong_code` in der Fassung der Härtung), `relay/README.md`, `MODLOG.md`.
+- Tests angepasst: `SteamTransportTests` (neues Argument), `SteamInviteTests` (Sperre nach fünf Fehlversuchen läuft jetzt gegen einen Guard mit Testuhr, sonst drosselt die Rate die Versuche vorher).
+- Konflikte autoupdate: `RelayClient.cs` (Beta-4-Paketschleife mit `HandlePacket` behalten, `transfer` für `UpdateChunk` und `IUpdateControl` dort ergänzt), `Program.cs` (`update` an Host, beide Client-Wege und den Einladungs-Client), `docs/LIES-MICH-WINDOWS.txt`, `MODLOG.md` (beide Seiten).
+- Tests angepasst: `UpdateOverUdpTests` (die Härtung startet ohne Einladungscode nicht, beide Seiten bekommen einen); vier Test-Warnungen des Update-Zweigs beseitigt (`await` statt `Wait`, ungenutztes Feld, `SetUnixFileMode` nur außerhalb Windows).
+- Prüfstand: `tools/gmlcheck.sh` GML OK 23 Dateien, Aufruf-Prüfung OK; `dotnet build -c Release` 0 Warnungen; `dotnet test` nach sechard 353 Modul- und 17 Integrationstests, nach autoupdate 536 Modul- und 17 Integrationstests grün (Testattribute: Basis 171, Beta 4 plus 52, sechard plus 32, autoupdate dazu; keiner geht verloren).
+- Im Spiel nicht gelaufen; der Update-Schlüssel (`update-public.key`) fehlt weiterhin.
+
 ## 06.12.2026 – release/5.2-beta4: Review-Befunde nach dem Merge
 
 - F1: `mp_ich_tick` spült das Raster (`mp_grid_flush`) nur noch mit Partner-Rolle; im Solo bleibt es beim billigen `mp_grid_rebase`.
