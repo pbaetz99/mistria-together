@@ -2,6 +2,20 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Beta-4-Fehlerrunde (Zweig release/5.2-beta4, Basis df63098 = 5.2.0-beta3.2)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release` ohne Warnung, `dotnet test`: 245 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen**, das Labor war belegt. 40 Befunde aus dem Review in je einem Commit (fa41ae8 bis 3715c99), vier gingen in Aufgaben oder wurden übersprungen (unten), Laborfälle B1 bis B25 in tests/lab/TESTS.md.
+
+Kern-Sync (GML): ein kaputtes Partner-Ereignis oder ein kaputter Partnerzustand wirft nicht mehr aus dem Frame-Hook und hält Geist und Ereignisse nicht an; der Joiner erkennt eine Lücke in der Ereignisliste des Hosts und holt eine frische Weltkopie, die ihre eigenen Aktionen seit dem Bau behält; sie rollt jeden verpassten Tag, nicht nur einen; Verkauf aus der Versandkiste bleibt ihr ohne Host in der Sitzung; ein empfangenes Gebäudeinneres nimmt den dyn-Index des Senders oder bittet um eine Weltkopie; das tägliche Geschenk kommt je Tag einmal an (`bonds[].gr`); Beenden zum Desktop verabschiedet sich beim Partner; Weltkopie kompakt statt pretty-printed.
+
+Menü, HUD, Texte: Anwesenheit läuft über den Präsenzzustand (überlebt ein Control-Rewrite, zählt den Partner nach einer Minute Stille als gegangen, HUD sagt „wartet im Bett“); ein gescheiterter Beitritt zeigt seinen Grund im Spiel; eine Farm ohne Code bekommt einen, `-` oder `none` löscht ihn wieder; Weltkopie hat eigenen Ladetext; Texte sagen, was als Nächstes passiert; neu `status_port_busy`, `status_hosting_steam_off`, `status_unreachable_steam`; `status_steam_off` und `status_error` fordern nicht mehr zum erneuten Wählen auf, der Helfer versucht selbst weiter.
+
+Geist: `surface_reset_target()` ruft das Spiel nie auf, gmlcalls hatte es nur durchgelassen, weil eine installierte Kopie dieses Mods im MOMI-Referenzbaum lag (91c0317 schließt das). Der Fehlerpfad im Draw geht jetzt wie Display.gml:43 mit `surface_set_target(SurfaceId.Screen)` zurück auf den Bildschirm. Ungeprüft im Spiel.
+
+Relay: JSON-Paket 1 MiB statt 4; UDP-Joiner bekommt den Partnerzustand nur bei Änderung; `players`-Paket behält seinen Text bis in remote.json; Joiner vergleicht out.json-Text vor dem Parsen; belegter Port und abgestürzte Sitzung erscheinen als Fehler im Spiel (`port_busy`, `relay_error`); ein fehlschlagendes Paket wirft den Joiner nicht mehr vom Host, remote.json wird atomar und beim Host unter einem Lock gebaut und geschrieben (MODLOG 546); Weltkopie-Dateien zählen erst nach dem Umbenennen als fertig, snap_done braucht jede angekündigte Datei; der Joiner-Posteingang wartet bei einem Schub bis 5 s auf den Leser; eine zu frühe Snapshot-Anfrage wird nach der 5-s-Lücke bedient statt verworfen (der Joiner fragt je Verbindung nur einmal); bleibt die Spiel-Antwort 20 s aus, steht es im Log und `mp_snap_request` wird zurückgenommen, eine ältere `mp_snap_ready` zählt nicht; `--port abc` ist ein Fehler, kein Absturz; Steam-Ausfall beim Host steht als `detail: steam_off` im Status, solange niemand über das Netz auf der Farm ist (PeerEvents.Status).
+
+Übersprungen: #37 (Release der player_id beim Trennen): der ReadLoop endet schon beim Schließen der Sitzung, die Bindung ist Mikrosekunden später frei; der echte Fall „schneller Wiederbeitritt wird abgewiesen“ ist der noch nicht ausgelaufene alte Link (LiteNet-Timeout) und bräuchte „neue Verbindung mit richtigem Code ersetzt die alte“ wie beim Steam-Hello: eigene Aufgabe. Eigene Aufgaben außerdem: #4 (cslot-Vorbedingung nicht prüfbar), #15 (evmarks des Hosts brauchen Modsave), #19 (Geschenk offen bis zur Bestätigung).
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
