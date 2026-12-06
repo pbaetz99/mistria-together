@@ -154,6 +154,24 @@ public sealed class UpdateInstallerTests
     }
 
     [Fact]
+    public async Task AFailedSwapKeepsTheOlderBackups()
+    {
+        using var rig = Rig();
+        var older = Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-40");
+        var legacy = Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-41");
+        Directory.CreateDirectory(older);
+        Directory.CreateDirectory(legacy);
+        rig.Swap = new FlakySwap { FailOnCall = 1 };               // a file in mods\Multiplayer is held open (VM test, 06.12.2026)
+
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+
+        Assert.Equal(InstallResult.Failed, outcome.Result);
+        rig.AssertOldState();
+        Assert.True(Directory.Exists(older));                      // the earlier anchor is still there
+        Assert.True(Directory.Exists(legacy));
+    }
+
+    [Fact]
     public async Task AnOldBackupThatCannotBeRemovedStopsTheInstallAndNeverReplacesTheWorkingMod()
     {
         if (OperatingSystem.IsWindows())

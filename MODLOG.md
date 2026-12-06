@@ -9,6 +9,7 @@ Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Set
 - W2 (mittel): Setup.bat nach einem Auto-Update stufte still auf den Paketstand zurück. Ist die `seq` in `momi_mp\update\installed.json` höher als `update-seq.txt` des Pakets (und Mod und Relay sind da), bleiben Mod-Ordner, Relay und `installed.json`; Setup lässt nur MOMI laufen und sagt „Hier ist schon eine neuere Version vom automatischen Update …“.
 - W3 (mittel): Endet MOMI mit `exit -1073741515` (0xC0000135, `VCRUNTIME140.dll` fehlt auf einem frischen Windows), sagen Setup und Relay jetzt „Spiel einmal über Steam starten und beenden, dann Setup.bat noch einmal“ statt nur „kein erfolgreicher Prüflauf“.
 - W4 (niedrig): Intelligente App-Steuerung auf „Evaluierung“ (`VerifiedAndReputablePolicyState` = 2): Setup warnt gelb und läuft weiter (bei 1 bricht es wie bisher ab).
+- W5 (niedrig): Das Auto-Update löschte ältere Sicherungen (`momi-mp-backup\Multiplayer.bak-*`, alte in `mods\`) schon vor dem Tausch des Mod-Ordners; schlug der Tausch fehl, war der Notanker weg. Jetzt erst nach gelungenem Tausch (vor MOMI); vorher nur eine gleichnamige Sicherung des laufenden Stands.
 
 ## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
 
