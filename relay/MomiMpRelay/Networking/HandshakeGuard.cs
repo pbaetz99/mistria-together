@@ -45,7 +45,7 @@ public sealed class HandshakeGuard(Func<long>? clock = null, int maxSenders = Ha
     readonly object _gate = new();
     readonly Dictionary<string, Sender> _senders = [];
     double _hostTokens = HostBurst;
-    long _hostRefilled, _hostLockedUntil, _hostWindowStart, _hostSlowStart;
+    long _nextSweep, _hostRefilled, _hostLockedUntil, _hostWindowStart, _hostSlowStart;
     int _hostMisses, _hostSlowMisses, _hostRounds;
     bool _started;
 
@@ -124,6 +124,10 @@ public sealed class HandshakeGuard(Func<long>? clock = null, int maxSenders = Ha
             return found;
         if (_senders.Count >= maxSenders)
         {
+            // One sweep per IdleFreshMs: nothing becomes forgettable sooner, and a flood of new senders must not cost a full pass each.
+            if (now < _nextSweep)
+                return null;
+            _nextSweep = now + IdleFreshMs;
             foreach (var old in _senders.Where(s => now >= s.Value.LockedUntil && IsForgettable(s.Value, now)).Select(s => s.Key).ToList())
                 _senders.Remove(old);
             if (_senders.Count >= maxSenders)
