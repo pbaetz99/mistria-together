@@ -141,6 +141,12 @@ function mp_current_held() {
     };
 }
 
+// Our fishing bobber as [x, y, sprite] while it is out, so the partner sees where we fish (the game draws no line).
+function mp_current_bobber() {
+    if !instance_exists(obj_bobber) { return undefined; }
+    return [round(obj_bobber.x), round(obj_bobber.y), obj_bobber.sprite_index];
+}
+
 function mp_tick() {
     if mp_local_only() {
         global.mp_grid_loc  = -1;  // scans start from a fresh baseline afterwards: nothing local is sent
@@ -328,6 +334,7 @@ function mp_write_state() {
     if ba == undefined { ba = -1; }
     var _ma   = mp_current_modifier();
     var _held = mp_current_held();
+    var _bob  = mp_current_bobber();
     var _cs   = mp_scene_id();
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
@@ -338,7 +345,7 @@ function mp_write_state() {
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
-        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_npc_sig()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
@@ -357,6 +364,7 @@ function mp_write_state() {
         ma:          _ma,
         att:         att,
         held:        _held,
+        bob:         _bob,
         whost:       mp_is_host(),
         zz:          _zz,
         zw:          _zw,
@@ -579,6 +587,9 @@ function mp_update_ghost(state) {
             ghost.mp_held_key = key;
         }
     }
+
+    var _bob = state[$ "bob"];
+    ghost.mp_bob = (is_array(_bob) && array_length(_bob) == 3 && is_real(_bob[0]) && is_real(_bob[1]) && is_real(_bob[2])) ? _bob : undefined;
 
     if is_struct(state[$ "appearance"]) && is_array(state.appearance[$ "assets"]) {
         var app = state.appearance;
