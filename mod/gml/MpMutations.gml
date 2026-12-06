@@ -313,6 +313,31 @@ function mp_events_reset() {
     global.mp_evsess_by_pid = {};
 }
 
+// What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays).
+function mp_ev_out() {
+    return (global.mp_partner == undefined) ? [] : global.mp_ev_queue;
+}
+
+// "ea" of out.json: how far we have applied the partner's events, [session, seq]; the partner drops what we have.
+// Undefined: nothing known yet, or a world copy is on its way: it sets this mark back to the copy's own (mp_world_apply),
+// which may lie below what we applied to the old world, so those events must stay in the partner's list until then.
+function mp_ev_ack() {
+    var _p = global.mp_partner;
+    if _p == undefined || mp_world_apply_pending() { return undefined; }
+    var _pid = string(_p[$ "player_id"]);
+    var _n   = global.mp_evseq_by_pid[$ _pid];
+    return (_n == undefined) ? undefined : [global.mp_evsess_by_pid[$ _pid], _n];
+}
+
+// The partner's "ea" (see mp_ev_ack): drop our events it has applied. Another session or an older (lower) mark cuts nothing.
+function mp_ev_trim(_ea) {
+    if !is_array(_ea) || array_length(_ea) < 2 || string(_ea[0]) != global.mp_ev_session { return; }
+    var _q = global.mp_ev_queue;
+    var _n = 0;
+    while (_n < array_length(_q) && _q[_n].s <= _ea[1]) { _n++; }
+    if _n > 0 { array_delete(_q, 0, _n); }
+}
+
 function mp_emit_event(ev) {
     global.mp_ev_seq++;
     ev.s = global.mp_ev_seq;
@@ -519,6 +544,7 @@ function mp_apply_player_events(state) {
         for (var i = 0; i < array_length(evs); i++) {
             if evs[i].s > maxs { maxs = evs[i].s; }
         }
+        maxs = max(maxs, state[$ "evm"] ?? 0); // evm: the sender's newest event; events held back while we were away are in the snapshot too
         global.mp_evseq_by_pid[$ pid] = maxs;
         return;
     }

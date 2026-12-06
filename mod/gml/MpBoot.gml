@@ -45,7 +45,7 @@ function deulo_multiplayer_install() {
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
     var _now_us = get_timer();
-    var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_take)
+    var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_due)
     _rt.pf_last = _now_us;
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
@@ -77,7 +77,7 @@ function deulo_multiplayer_frame() {
         _rt.tick_us_max = max(_rt[$ "tick_us_max"] ?? 0, _us);
         _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
         _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
-        _rt.pf_ts       = (_rt[$ "pf_ts"] ?? 0) + _us; // the same cost, summed since the last out.json write
+        _rt.pf_ts       = (_rt[$ "pf_ts"] ?? 0) + _us; // the same cost, summed since the last pf figures (mp_perf_due)
         _rt.pf_tn       = (_rt[$ "pf_tn"] ?? 0) + 1;
         _rt.pf_tm       = max(_rt[$ "pf_tm"] ?? 0, _us);
     }

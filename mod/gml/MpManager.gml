@@ -6,7 +6,12 @@ global.mp_ver_noted       = undefined;  // partner version we already warned abo
 global.mp_out_t           = 0;   // counts our writes of out.json; the partner sees it change while our game lives
 global.mp_seen_t          = {};  // player id -> { t, at } last change of that player's counter
 
+global.mp_remote_raw      = "";         // text of remote.json at the last parse, and what it parsed to (mp_read_state)
+global.mp_remote_data     = undefined;
+
 #macro MP_PF_LOG_MS 60000        // host logs the partner's perf figures this often
+#macro MP_BEAT_MS 500            // out.json is written at least this often, and only on a change in between (mp_write_state)
+#macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
@@ -145,18 +150,48 @@ function mp_tick() {
     mp_joiner_day_tick();
 }
 
-// Our own cost figures for out.json ("pf"), so the partner's remote.json and log show how this game runs: tick cost in us (ta average,
-// tm max), frame time in ms (fa, fm), sync interval in frames (si), all since the last write. Takes the figures and starts over.
-function mp_perf_take() {
+// Running figures for "pf": sum, count and max of a measured cost (us, bytes) under a short key.
+function mp_pf_add(_k, _v) {
     var _rt = __deulo_multiplayer_runtime();
+    var _a  = _rt[$ "pf_x"];
+    if (_a == undefined) { _a = {}; _rt.pf_x = _a; }
+    var _e = _a[$ _k];
+    if (_e == undefined) { _e = [0, 0, 0]; _a[$ _k] = _e; }
+    _e[0] += _v; _e[1]++; _e[2] = max(_e[2], _v);
+}
+
+// [average, max] of a running figure, rounded; [0, 0] when nothing was measured.
+function mp_pf_avg_max(_k) {
+    var _e = (__deulo_multiplayer_runtime()[$ "pf_x"] ?? {})[$ _k];
+    return (_e == undefined || _e[1] == 0) ? [0, 0] : [round(_e[0] / _e[1]), _e[2]];
+}
+
+// Our own cost figures for out.json ("pf"), so the partner's remote.json and log show how this game runs, since the last time
+// they were taken (about MP_BEAT_MS): tick cost in us (ta average, tm max), frame time in ms (fa, fm), sync interval in frames
+// (si), out.json writes per second (wr) with bytes per write (by), json_stringify (js) and save_text_file (fw) in us, remote.json
+// parses per second (pr) with read_text_file (rd) and json_parse (jp) in us; by/js/fw/rd/jp are [average, max].
+// Takes the figures and starts over; undefined while less than MP_BEAT_MS has passed (a figure over one tick says little).
+function mp_perf_due() {
+    var _rt  = __deulo_multiplayer_runtime();
+    var _now = current_time();
+    var _dt  = _now - (_rt[$ "pf_at"] ?? _now);
+    if (_dt < MP_BEAT_MS) {
+        if (_rt[$ "pf_at"] == undefined) { _rt.pf_at = _now; }
+        return undefined;
+    }
     var _tn = _rt[$ "pf_tn"] ?? 0;
     var _fn = _rt[$ "pf_fn"] ?? 0;
+    var _x  = _rt[$ "pf_x"] ?? {};
     var _pf = {
         ta: (_tn > 0) ? round((_rt[$ "pf_ts"] ?? 0) / _tn) : 0, tm: _rt[$ "pf_tm"] ?? 0,
         fa: (_fn > 0) ? round((_rt[$ "pf_fs"] ?? 0) / _fn / 100) / 10 : 0, fm: round((_rt[$ "pf_fm"] ?? 0) / 100) / 10,
         si: deulo_mp_sync_interval(),
+        wr: round(10000 * (_x[$ "by"] ?? [0, 0])[1] / _dt) / 10, pr: round(10000 * (_x[$ "jp"] ?? [0, 0])[1] / _dt) / 10,
+        by: mp_pf_avg_max("by"), js: mp_pf_avg_max("js"), fw: mp_pf_avg_max("fw"), rd: mp_pf_avg_max("rd"), jp: mp_pf_avg_max("jp"),
     };
     _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
+    _rt.pf_x = {};
+    _rt.pf_at = _now;
     return _pf;
 }
 
@@ -169,8 +204,80 @@ function mp_perf_log_partner() {
     if !is_struct(_pf) || _now - (global[$ "mp_pf_log_at"] ?? -MP_PF_LOG_MS) < MP_PF_LOG_MS { return; }
     global.mp_pf_log_at = _now;
     mmapi_log_info(DEULO_MP_MOD, "partner perf: tick avg " + string(_pf[$ "ta"]) + " us, max " + string(_pf[$ "tm"]) + " us; frame avg "
-        + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"]));
+        + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"])
+        + "; out.json " + string(_pf[$ "wr"]) + "/s, bytes avg/max " + string(_pf[$ "by"]) + ", stringify us " + string(_pf[$ "js"])
+        + ", save us " + string(_pf[$ "fw"]) + "; remote.json parse " + string(_pf[$ "pr"]) + "/s, read us " + string(_pf[$ "rd"])
+        + ", parse us " + string(_pf[$ "jp"]));
     mmapi_log_flush(DEULO_MP_MOD);
+}
+
+// One text from the parts that must reach the partner at once when they change.
+function mp_sig_of(_parts) {
+    var _s = "";
+    for (var _i = 0; _i < array_length(_parts); _i++) { _s += string(_parts[_i]) + "|"; }
+    return _s;
+}
+
+// The last MP_PATH_TICKS ticks of our path, or only its newest frame (_beat: we stood still, nothing else changed).
+// _list: as [i, x, y, z, c, an], half the bytes of the struct form (the partner reads both, mp_update_ghost).
+function mp_out_path(_beat, _list) {
+    var _smp  = global.mp_samples;
+    var _n    = array_length(_smp);
+    var _from = max(0, _beat ? _n - 1 : _n - MP_PATH_TICKS * deulo_mp_sync_interval());
+    var _out  = [];
+    for (var _i = _from; _i < _n; _i++) {
+        var _m = _smp[_i];
+        array_push(_out, _list ? [_m.i, _m.x, _m.y, _m.z, _m.c, _m.an] : _m);
+    }
+    return _out;
+}
+
+// Fields every out.json carries, set last (the sig check in the callers has to stay cheap): the events and their acknowledgement,
+// the counter, calendar and clock, our perf figures (about twice a second) and the bond.
+function mp_out_fill(_s) {
+    _s.evs    = mp_ev_out();
+    _s.evsess = global.mp_ev_session;
+    _s.evm    = global.mp_ev_seq; // newest event: a partner that starts reading now skips up to it, also what was held back
+    struct_remove(_s, "ea");
+    var _ea = mp_ev_ack();
+    if _ea != undefined { _s.ea = _ea; }
+    _s.t   = ++global.mp_out_t;
+    _s.cal = CALENDAR.time;
+    _s.clk = CLOCK.time;
+    struct_remove(_s, "pf");
+    var _pf = mp_perf_due();
+    if _pf != undefined { _s.pf = _pf; }
+    mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
+}
+
+// Is a write due? Only when the sig changed or MP_BEAT_MS passed since the last write (the heartbeat: "t" moves, the partner's
+// stale check and ghost timeout see us alive). _beat is true for a pure heartbeat.
+function mp_out_due(_sig) {
+    var _rt = __deulo_multiplayer_runtime();
+    var _beat = (_sig == _rt[$ "out_sig"]);
+    if _beat && current_time() - (_rt[$ "out_at"] ?? 0) < MP_BEAT_MS { return -1; }
+    return _beat ? 1 : 0;
+}
+
+// Stringify and write out.json, and remember what was written (sig, time) for mp_out_due.
+function mp_out_commit(_s, _sig) {
+    var _t0   = get_timer();
+    var _json = json_stringify(_s); // compact: save_json_file pretty-prints
+    var _t1   = get_timer();
+    save_text_file(mp_dir() + "/out.json", _json);
+    var _t2   = get_timer();
+    mp_pf_add("by", string_byte_length(_json));
+    mp_pf_add("js", _t1 - _t0);
+    mp_pf_add("fw", _t2 - _t1);
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.out_sig = _sig;
+    _rt.out_at  = current_time();
+}
+
+// The partner reads the list form of the path from a build that says so ("sv" 2 and up); everything else gets the struct form.
+function mp_partner_reads_lists() {
+    var _p = global.mp_partner;
+    return _p != undefined && (_p[$ "sv"] ?? 0) >= 2;
 }
 
 function mp_write_state() {
@@ -183,66 +290,75 @@ function mp_write_state() {
 
     var ba = obj_ari.par.base_animation();
     if ba == undefined { ba = -1; }
+    var _ma   = mp_current_modifier();
+    var _held = mp_current_held();
+    var _cs   = mp_scene_id();
+    var _zz   = mp_asleep();
+    var _zw   = global.mp_bed_wait != undefined;
+    var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
+    var _bond = global.mp_bond;
+    var _n    = array_length(global.mp_samples);
+    var _m    = (_n > 0) ? global.mp_samples[_n - 1] : { i: 0, x: 0, y: 0, z: 0, c: 0, an: 0 };
+    // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
+    // with the next write, at the latest with the heartbeat.
+    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
+        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION]);
+    var _due = mp_out_due(_sig);
+    if _due < 0 { return; }
+
     var state = {
         player_id:   mp_client_id(),
         mver:        global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION,  // mp_lab_mv: lab test only
+        sv:          2,  // out.json format: 2 reads the path as lists and sends "ea", "evm" (see mp_out_path, mp_ev_ack)
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
-        cs:          mp_scene_id(),
+        cs:          _cs,
         x:           obj_ari.x,
         y:           obj_ari.y,
-        path:        global.mp_samples,
+        path:        mp_out_path(_due == 1, mp_partner_reads_lists()),
         ba:          ba,
-        ma:          mp_current_modifier(),
+        ma:          _ma,
         att:         att,
-        held:        mp_current_held(),
-        evs:         global.mp_ev_queue,
-        evsess:      global.mp_ev_session,
-        t:           ++global.mp_out_t,
-        cal:         CALENDAR.time,
-        clk:         CLOCK.time,
+        held:        _held,
         whost:       mp_is_host(),
-        zz:          mp_asleep(),
-        zw:          global.mp_bed_wait != undefined,
-        wthr:        (WEATHER != undefined) ? WEATHER.weather   : undefined,
+        zz:          _zz,
+        zw:          _zw,
+        wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         appearance:  ARI.animation_assets().serialize(),
-        pf:          mp_perf_take(),
     };
-    mp_bond_publish(state); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
+    mp_out_fill(state);
     global.mp_last_state = state;
-    save_text_file(mp_dir() + "/out.json", json_stringify(state)); // compact: save_json_file pretty-prints
+    mp_out_commit(state, _sig);
 }
 
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
+    var _bond = global.mp_bond;
+    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined]);
+    if mp_out_due(_sig) < 0 { return; }
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.evs = global.mp_ev_queue; _s.evsess = global.mp_ev_session; _s.t = ++global.mp_out_t;
-        _s.cal = CALENDAR.time; _s.clk = CLOCK.time; _s.zz = mp_asleep(); _s.zw = false; _s.pf = mp_perf_take();
-        mp_bond_publish(_s);
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false;
+        mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
-        save_text_file(mp_dir() + "/out.json", json_stringify(_s));
+        mp_out_commit(_s, _sig);
         return;
     }
     var _min = {
         player_id: mp_client_id(),
         mver:      DEULO_MP_VERSION,
+        sv:        2,
         name:      string(ARI.name),
         location_id: -1,
         x: 0, y: 0, path: [],
-        evs:    global.mp_ev_queue,
-        evsess: global.mp_ev_session,
-        t:      ++global.mp_out_t,
-        cal:    CALENDAR.time,
-        clk:    CLOCK.time,
         whost:  mp_is_host(),
         zz:     mp_asleep(),
-        pf:     mp_perf_take(),
     };
-    mp_bond_publish(_min);
-    save_text_file(mp_dir() + "/out.json", json_stringify(_min));
+    mp_out_fill(_min);
+    mp_out_commit(_min, _sig);
 }
 
 // True when the partner's counter has not moved for MP_PARTNER_STALE_MS: their game is gone while the relay still sends
@@ -274,10 +390,24 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     if !file_exists(_remote) { return; }
-    var data = try_read_json_file(_remote);
-    if data == undefined || data[$ "players"] == undefined {
-        return;
+    var _t0  = get_timer();
+    var _raw = "";
+    try { _raw = read_text_file(_remote); } catch (_e0) { return; }
+    mp_pf_add("rd", get_timer() - _t0);
+    // The same text as at the last tick means the same data: parse only when it changed. A text that does not parse (the relay or
+    // the game caught mid-write) leaves the last good data in place and is tried again next tick.
+    var _fresh = (_raw != global.mp_remote_raw);
+    if _fresh {
+        _t0 = get_timer();
+        var _d = undefined;
+        try { _d = json_parse(_raw); } catch (_e1) { _d = undefined; }
+        mp_pf_add("jp", get_timer() - _t0);
+        if !is_struct(_d) || _d[$ "players"] == undefined { return; }
+        global.mp_remote_raw  = _raw;
+        global.mp_remote_data = _d;
     }
+    var data = global.mp_remote_data;
+    if data == undefined { return; }
     var players = [];
     for (var i = 0; i < array_length(data.players); i++) {
         var _s = data.players[i];
@@ -285,7 +415,10 @@ function mp_read_state() {
     }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {
-        if string(players[i][$ "player_id"]) != mp_client_id() { global.mp_partner = players[i]; }
+        if string(players[i][$ "player_id"]) != mp_client_id() {
+            global.mp_partner = players[i];
+            mp_ev_trim(players[i][$ "ea"]);
+        }
         mp_update_ghost(players[i]);
         mp_apply_player_events(players[i]);
     }
@@ -299,7 +432,8 @@ function mp_read_state() {
             mp_day_remember_host(s);
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
-            if global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
+            // Only from a text we have not seen yet: the same one again holds the clock of its write, and her clock runs on between writes.
+            if _fresh && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
                && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
                 CLOCK.time = s.clk;
             }
@@ -434,9 +568,19 @@ function mp_update_ghost(state) {
         var path = state.path;
         for (var i = 0; i < array_length(path); i++) {
             var s = path[i];
+            if is_array(s) { // list form [i, x, y, z, c, an] (mp_out_path); null for "an" when there is none
+                s = { i: s[0], x: s[1], y: s[2], z: s[3], c: s[4], an: is_nullish(s[5]) ? undefined : s[5] };
+            }
             if s.i > ghost.mp_last_i {
                 var sz = 0;
                 if s[$ "z"] != undefined { sz = s.z; }
+                // The sender writes nothing while it stands still, its frame count runs on: after such a gap on the spot we left, start
+                // over from here instead of gliding along the missed frames (lag above the target is only caught up slowly).
+                var _bn = array_length(ghost.mp_buf);
+                if _bn > 0 && s.i > ghost.mp_last_i + 1 {
+                    var _bl = ghost.mp_buf[_bn - 1];
+                    if _bl.x == s.x && _bl.y == s.y && _bl.z == sz { ghost.mp_buf = []; ghost.mp_play = -1; }
+                }
                 array_push(ghost.mp_buf, { i: s.i, x: s.x, y: s.y, z: sz, c: s.c, an: s[$ "an"] });
                 ghost.mp_last_i = s.i;
             }

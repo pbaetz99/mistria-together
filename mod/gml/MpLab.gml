@@ -849,6 +849,8 @@ function mp_lab_session() {
         evq:           array_length(global.mp_ev_queue),
         evq_bytes:     string_length(json_stringify(global.mp_ev_queue)),
         hwm:           global.mp_evseq_by_pid,
+        ea:            mp_ev_ack(), // [session, seq] we report to the partner, undefined while a world copy is on its way
+        partner_pf:    (global.mp_partner != undefined) ? global.mp_partner[$ "pf"] : undefined, // the partner's last pf figures (writes/s, bytes, us)
         storage_nodes: STORAGE_NODES.count(),
         factories:     (FACTORIES != undefined) ? FACTORIES.count() : -1,
     };
