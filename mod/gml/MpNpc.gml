@@ -6,7 +6,7 @@
 
 #macro MP_NPC_HOLD_MS 120000    // a hold ends by itself after this long when the "talk over" event never comes
 #macro MP_NPC_FAIL_MAX 5        // errors until the npc sync switches itself off for the session
-#macro MP_NPC_SCAN 6            // villagers looked at per sync tick (all 56 in about ten ticks): the host for changes, the joiner for drift
+#macro MP_NPC_SCAN 6            // villagers looked at per sync tick (all 34 in about six ticks): the host for changes, the joiner for drift
 #macro MP_NPC_FULL_GAP_MS 5000  // least time between two full lists (all villagers, with names) to one partner
 #macro MP_NPC_PROBE_MS 100      // host: positions of the villagers in the shared room, this often (time based, not per sync tick)
 #macro MP_NPC_PROBE_FULL_MS 4000 // host: a probe with every villager in the room (new partner, lost rows), this often
@@ -213,7 +213,7 @@ function mp_npc_sig() {
 // ---- S: schedule state, host to joiner ------------------------------------------------------------------------------
 // out.json "ns": [token, rows]; row [q, i, loc, x, y, arrived 0|1, schedule name or 0 (= as before), dyn_index (only when there is one)].
 // Rows stay in the list until the joiner acknowledges them with "nk": [token, highest q applied]. A newer row of the same villager
-// replaces the older one, so the list never holds more than one row per villager (56 at most). Without "nk" nothing is sent at all.
+// replaces the older one, so the list never holds more than one row per villager (34 at most). Without "nk" nothing is sent at all.
 
 function mp_npc_row(_st, _i, _all) {
     var _lp = NPCS[_i].location_position;

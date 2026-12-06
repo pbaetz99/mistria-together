@@ -10,7 +10,7 @@ Was nur offline gelesen und nicht im Spiel probiert ist, steht in Abschnitt 9 al
 - Wunsch: **Der Host simuliert die Dorfbewohner immer.** Die Joinerin übernimmt, was der Host über jeden Bewohner weiß, und
   entscheidet für ihre Bewohner nichts Eigenes, solange verbunden. Im gemeinsamen Raum kommen die genauen Host-Positionen dazu.
 - Drei Ebenen, jede nur bei Änderung und als ganze Zahlen:
-  1. **S (Zeitplan, alle 56 Bewohner):** Ort, Wegpunkt-Zustand, Aktivität, Zeitplanname. Überall, auch wenn die Spieler an
+  1. **S (Zeitplan, alle 34 Bewohner):** Ort, Wegpunkt-Zustand, Aktivität, Zeitplanname. Überall, auch wenn die Spieler an
      verschiedenen Orten sind. Klein, selten.
   2. **P (Position, nur Bewohner im gemeinsamen Raum):** x, y, Blickrichtung, Animation. Etwa 10 Mal pro Sekunde, nur für
      bewegte Bewohner, die Joinerin interpoliert wie beim Partner-Geist.
@@ -71,12 +71,12 @@ adopt(i, row):                                 // nur Felder, die sich untersche
 
 Das ist bewusst dasselbe wie „Spielstand laden und danach Gehirn neu starten“. Wir erfinden keinen neuen Zustand.
 
-### 3.2 Ebene S: Zeitplan-Zustand aller 56 Bewohner
+### 3.2 Ebene S: Zeitplan-Zustand aller 34 Bewohner
 
 **Host liest (je Bewohner, billig):** `loc = location_position.location_id`, `tv = itinerary != undefined`, `pg` = Fortschritt der
 Reise in Zehnteln (0..10, aus `simulated_distance_traveled / itinerary.items[cursor].distance`), `ar = T2R.schedule_current_action_has_arrived(id)`,
 `act` = Aktivitäts-Id oder -1, `rt` = Routine-Id oder -1, Zeitplanname (nur bei Änderung gelesen, siehe unten).
-Reihum je Synchronisierungs-Tick 6 Bewohner prüfen (alle 56 etwa in 10 Ticks, grob 0,5 s). Je Bewohner nur die Felder vergleichen,
+Reihum je Synchronisierungs-Tick 6 Bewohner prüfen (alle 34 etwa in 6 Ticks, grob 0,5 s). Je Bewohner nur die Felder vergleichen,
 die bereits im Speicher liegen. `T2R.schedule_name` (nativer Aufruf) nur lesen, wenn sich `loc`, `ar` oder `act` geändert haben
 oder zum Tagesbeginn (Name ändert sich nur bei Zeitplan-Wechsel).
 
@@ -84,13 +84,13 @@ oder zum Tagesbeginn (Name ändert sich nur bei Zeitplan-Wechsel).
 
 ```
 "ns": [[q, i, loc, tv, pg, ar, act, rt, "Name"|0], ...]     // q = laufende Nummer der Änderung (je Bewohner steigend)
-"nsf": 1                                                    // Vollbild: alle 56 Zeilen
+"nsf": 1                                                    // Vollbild: alle 34 Zeilen
 ```
 
-- Zeile ohne Namen (`0`): etwa 30 Byte. Mit Namen etwa 75 Byte. Zum Tagesbeginn alle 56 mit Namen: etwa 4 KB einmal.
+- Zeile ohne Namen (`0`): etwa 30 Byte. Mit Namen etwa 75 Byte. Zum Tagesbeginn alle 34 mit Namen: etwa 4 KB einmal.
 - **Nicht ausgelassen bei verpasstem Schreiben:** Eine Zeile bleibt 5 Schreibvorgänge lang (etwa 2,5 s bei `MP_BEAT_MS` 500) in `ns`, die
   Leserin merkt sich je Bewohner das höchste angewandte `q` und ignoriert Doppeltes.
-- **Vollbild** (`nsf`, alle 56 Zeilen mit Namen) bei: Sitzungsbeginn (Beitritt, `evsess`-Wechsel der Gegenseite), Rückkehr nach Szene,
+- **Vollbild** (`nsf`, alle 34 Zeilen mit Namen) bei: Sitzungsbeginn (Beitritt, `evsess`-Wechsel der Gegenseite), Rückkehr nach Szene,
   Rückkehr nach Trennung, und alle 30 s als Sicherung (etwa 4 KB, nur wenn das Lesen es braucht; im Alltag unterdrückt, wenn die
   Gegenseite per `ea` bestätigt, dass sie das aktuelle `q` je Bewohner hat – Vereinfachung: zunächst alle 30 s fest).
 - Gate: dieselbe Signatur-Prüfung wie bei den übrigen Teilen (`mp_out_due`). Ohne neue Zeilen kein neuer Text.
@@ -237,7 +237,7 @@ Alle Zahlen sind Schätzungen aus den gelesenen Feldern und der bekannten Mod-Fo
 | Schreiben je Sekunde durch NPC-Anteil | 0 | 10 (100 ms) bis höchstens die Sync-Rate, nie mehr | einmalig |
 | Zusätzlicher Datenfluss | 0 | etwa 1,2 KB/s | etwa 4 KB einmal |
 | Host-Rechenzeit | Reihum 6 Bewohner je Tick: etwa 6 · 4 µs = 24 µs | Probe alle 100 ms: ≤ 20 Instanzen · 3 µs = 60 µs je Probe, im Mittel etwa 10 µs je Frame | Vollbild bauen etwa 400 µs einmal |
-| Joinerin-Rechenzeit | Zeilenvergleich bei neuem Text: etwa 20 µs | Anwenden/Interpolieren: ≤ 20 Instanzen · 2 µs = 40 µs je Frame; Parse im vorhandenen `jp` (etwa 2 bis 4 Prozent mehr Text) | `adopt` etwa 30 µs je Bewohner · 56 = 1,7 ms einmal (verteilt auf 10 Ticks) |
+| Joinerin-Rechenzeit | Zeilenvergleich bei neuem Text: etwa 20 µs | Anwenden/Interpolieren: ≤ 20 Instanzen · 2 µs = 40 µs je Frame; Parse im vorhandenen `jp` (etwa 2 bis 4 Prozent mehr Text) | `adopt` etwa 30 µs je Bewohner · 34 = 1,7 ms einmal (verteilt auf 10 Ticks) |
 
 Einordnung: Ihr Sync-Schritt kostet heute 3 bis 30 ms (`ta`). Die Ruhekosten von S (unter 50 µs) und die Interpolation (unter
 50 µs je Frame) liegen darunter. Das **Vollbild** (1,7 ms) wird deshalb auf mehrere Ticks verteilt (höchstens 6 Bewohner je Tick). Der
@@ -262,9 +262,9 @@ keinen GML-Code, der Check bleibt grün wie bei der Basis.
 ## 8. Labortests (Format wie `tests/lab/TESTS.md`; a = Host, b = Joinerin; Hilfsfunktionen kommen in `MpLab.gml`)
 
 Neue Hilfen: `mp_lab_npc <idx|name>` (loc, x, y, State, itinerary ja/nein, Zeitplanname, `ar`, Hold, Verfolgung), `mp_lab_npc_all`
-(alle 56 als Zeilen, zum Vergleich), `mp_lab_npc_stats` (Adoptionen/Rücksetzungen je Minute).
+(alle 34 als Zeilen, zum Vergleich), `mp_lab_npc_stats` (Adoptionen/Rücksetzungen je Minute).
 
-1. **S gleiche Orte zu jeder Zeit.** Beide in verschiedenen Räumen (a Farm, b Haus). 3 Spieltage lang je 2 Std. `clock jump 2 0`. Nach jedem Sprung 5 s warten, `mp_lab_npc_all` auf a und b vergleichen. Erwartet: `loc`, Name, `ar`, `act` gleich bei allen 56 (außer Bewohnern in Reise: `pg` ±15 Punkte). Heute: Orte weichen ab.
+1. **S gleiche Orte zu jeder Zeit.** Beide in verschiedenen Räumen (a Farm, b Haus). 3 Spieltage lang je 2 Std. `clock jump 2 0`. Nach jedem Sprung 5 s warten, `mp_lab_npc_all` auf a und b vergleichen. Erwartet: `loc`, Name, `ar`, `act` gleich bei allen 34 (außer Bewohnern in Reise: `pg` ±15 Punkte). Heute: Orte weichen ab.
 2. **P im selben Raum.** Beide in Aldaria. 60 s lang alle 5 s `mp_lab_npc_all` auf a und b. Erwartet: Abstand je Bewohner höchstens 12 px (einschließlich 100 ms + 100 ms Verzögerung), 0 Rücksetzungen/min im Ruhezustand, keine Dauerflackern (Bildvergleich Screenshot-Paar).
 3. **Langsamer Rechner.** b mit gedrosselter Bildrate (`lab.sh` Option 30 fps oder `gamescope -r 30`). Test 2 wiederholen. Erwartet: gleiches Ergebnis, Abdrift wächst nicht.
 4. **Gespräch.** a und b in Aldaria, a spricht einen Gehenden an. Erwartet: bei b bleibt der Bewohner binnen 0,5 s stehen, schaut zu a (Cardinal, `mp_lab_npc` Blick), bei Gesprächsende läuft er bei beiden weiter, gleiche Position ±12 px nach 3 s. Gegenprobe: b spricht, a sieht dasselbe.
