@@ -448,7 +448,11 @@ function mp_npc_unfollow(_st, _i) {
         if instance_exists(_obj) { mp_npc_drop(_obj); } // it left the room
     } else {
         _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
-        if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
+        if instance_exists(_obj) { // and the instance with it: a smoothed position a pixel off logs "Database mismatch" (PathfindingUtils.gml:7)
+            var _in = instance_find(_obj, 0);
+            _in.x = _f.bx;  _in.y = _f.by;  _in.position.x = _f.bx;  _in.position.y = _f.by;
+            _in.pathfinding_agent.clear_all_reservations();
+        }
     }
 }
 
