@@ -35,6 +35,7 @@ Im Spiel nichts gelaufen; Tests CA13 bis CA22 in tests/lab/TESTS.md, alle offen.
 - Neues Spiel nach einem geladenen Spielstand: das Neue Spiel läuft ohne Laden, `mp_ich_*` hielt die Truhen des vorigen Spielstands und hätte sie in die neuen Häuser und in dessen Sidecar geschrieben.
   Jetzt merkt `mp_ich_load` die Spielstand-Kennung (`Game.unique_identifier`, `Game.gml:283` setzt sie vor `load_game`/`new_game`); weicht sie ab, wird der Zustand vergessen (`mp_ich_check_save`).
 - Räume, die der Lauf nicht kennt (nicht mehr geeignet, Spielstand vor dem Patch): ihre Einträge blieben nur im Speicher und fielen beim nächsten Speichern aus dem Sidecar; `mp_ich_records` reicht sie jetzt unverändert durch.
+- Ein beschädigter Sidecar-Eintrag konnte in `mp_ich_put` werfen, jedes Bild neu, und den Rest des Bildhakens abschneiden; `mp_ich_put` und die Schleife in `mp_ich_tick` fangen das jetzt ab (der Eintrag bleibt für den nächsten Speicherstand erhalten).
 
 ## 06.12.2026 – Truhen überall (Zweig feat/chests-anywhere, auf release/5.2-beta, nur offline gebaut)
 

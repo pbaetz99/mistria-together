@@ -256,14 +256,14 @@ function mp_ich_load(_data) {
 
 // Put one record into a grid. True when the chest stands there afterwards (also when it already did).
 function mp_ich_put(_g, _rec) {
-    var _o = _rec[$ "obj"];
-    if !is_struct(_o) || !is_string(_o[$ "object_id"]) { return true; } // not a chest record; nothing to keep
-    var _oid = try_string_to_object_id(_o.object_id);
-    var _ni = _g.try_node_index_for_cell(_o.top_left_x, _o.top_left_y);
-    if _oid == undefined || _ni == undefined { return false; }
-    var _have = _g.node_object_id[_ni];
-    if _have != undefined { return _have == _oid; }
     try {
+        var _o = is_struct(_rec) ? _rec[$ "obj"] : undefined;
+        if !is_struct(_o) || !is_string(_o[$ "object_id"]) { return true; } // not a chest record; nothing to keep
+        var _oid = try_string_to_object_id(_o.object_id);
+        var _ni = _g.try_node_index_for_cell(_o.top_left_x, _o.top_left_y);
+        if _oid == undefined || _ni == undefined { return false; }
+        var _have = _g.node_object_id[_ni];
+        if _have != undefined { return _have == _oid; }
         var _src = _rec[$ "invs"] ?? [];
         var _invs = [];
         for (var _i = 0; _i < array_length(_src); _i++) {
@@ -274,12 +274,12 @@ function mp_ich_put(_g, _rec) {
         global.mp_chests_apply = true; // the guard does not judge a chest that comes back
         _g.load_objects([_o], _invs);
         global.mp_chests_apply = false;
+        return _g.node_object_id[_ni] == _oid;
     } catch (_e) {
         global.mp_chests_apply = false;
         show_debug_message("[MOMI-MP] interior chest not restored: " + string(_e));
         return false;
     }
-    return _g.node_object_id[_ni] == _oid;
 }
 
 // Put a room's records into its grid; the ones that do not fit are kept for the next save.
@@ -309,8 +309,13 @@ function mp_ich_tick() {
         var _recs = global.mp_ich_pending[$ _name];
         var _g = GRIDS[global.mp_ich_locs[_k]];
         if _recs == undefined || _g == undefined || global.mp_ich_into[$ _name] == _g || !mp_ich_ready(_g) { continue; }
-        mp_ich_fill(_name, _g, _recs);
-        if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
+        try {
+            mp_ich_fill(_name, _g, _recs);
+            if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
+        } catch (_e) { // a bad record must not throw every frame and cut the rest of the frame hook off
+            global.mp_ich_into[$ _name] = _g;
+            show_debug_message("[MOMI-MP] interior chests of " + string(_name) + " not restored: " + string(_e));
+        }
     }
 }
 
