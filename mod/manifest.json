@@ -1,7 +1,7 @@
 {
     "name": "Multiplayer",
     "author": "DeUlo",
-    "version": "5.2.0-beta4",
+    "version": "5.2.0-beta4.1",
     "minInstallerVersion": "0.18.0",
     "manifestVersion": 1,
     "requires_hooks": [

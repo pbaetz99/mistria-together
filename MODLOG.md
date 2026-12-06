@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
+
+- Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).
+- Erstes Update, das an die Mitspielerin automatisch über das Relay des Hosts geht (seq 2, signiert). Fallback: Setup.bat mit dem Paket aus Proton Drive.
+- Dorfbewohner-Sync bleibt standardmäßig aus (Neubau auf feat/npcsync2).
+
 ## 06.12.2026 – lab/b4-winvm: Befunde aus dem Windows-VM-Test
 
 Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Setup, Update beta3.4 → beta4, Auto-Update seq 2.
