@@ -1138,3 +1138,32 @@ Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots 
   Kosten: `tick_us` misst nur den Takt-Tick, nicht die Anzeige (sie läuft je Bild außerhalb davon): `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten nur als Gegenprobe (`tick_us`, `tick_us_max` unverändert), dazu Bilder pro Sekunde mit Feld und mit abgehaktem Kästchen vergleichen (gleiche Szene, 2 Minuten).
 - Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); Bilder pro Sekunde ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage). Im Mod-Configs-Menü heißt der Schalter „Show partner status“ (nicht `show_status`).
   Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).
+
+## Partner auf der Karte (Zweig feat/mapmarker) – noch nicht im Labor gelaufen
+
+Was neu ist: Auf der Karte (Tagebuch, Taste `M`) steht die Figur der Partnerin als zweites kleines Spielersymbol (`spr_ui_generic_icon_npc_small_player`, grün getönt wie der Punkt der HUD-Anzeige) in dem Kartenpunkt, den das Spiel für ihren Ort wählt (`MpMap.gml`). Der Name erscheint auf einem Schild über dem Symbol, wenn die Maus darauf steht (Gamepad: immer).
+Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Welt. Screenshots mit `tools/lab.sh shot a|b <Datei>`; die Karte öffnet `tools/lab.sh key a m` (oder Tagebuch, Kartenseite). Jeder Test auf beiden Seiten (a sieht b, b sieht a).
+
+### MM1 Beide draußen: Symbol am richtigen Punkt, Name beim Überfahren
+- Schritte: beide auf der Farm, b etwa 10 Schritte von a entfernt. `lab.sh key a m`, `lab.sh shot a mm1-a.png`. Maus auf das grüne Symbol (von Hand), `lab.sh shot a mm1-a-hover.png`. Dasselbe auf b.
+- Erwartet: Auf a stehen zwei Spielersymbole im selben Kartenpunkt nebeneinander (das eigene unverändert, das der Partnerin grün getönt, nichts überlappt). Mit der Maus darauf ein Schild mit dem Namen von b über dem Symbol; Maus weg: Schild weg. Das Symbol ist erkennbar ein Spielersymbol (nicht dunkel oder unleserlich durch die Tönung; sonst die Farbe in `mp_map_marker_build` ändern). Auf b dasselbe mit dem Namen von a.
+
+### MM2 Sie läuft, die Karte bleibt offen
+- Schritte: a öffnet die Karte (Farm-Seite) und lässt sie offen. b läuft von der Farm Richtung Stadt (über die Kartenpunkt-Grenze), dann zurück. `lab.sh shot a` alle 2 s.
+- Erwartet: Das Symbol von b wandert beim Überschreiten der Grenze in den anderen Kartenpunkt (höchstens etwa 1 s nach dem Schritt), die Symbole im alten Punkt rücken wieder zusammen (kein Loch). Keine Zeile `failed` in `lab.sh log a 100`.
+
+### MM3 Sie ist in einem Gebäude oder in einem anderen Gebiet
+- Schritte: b betritt das Haus auf der Farm; a (draußen) öffnet die Karte. Dann b im Laden in der Stadt: a auf der Farm-Seite (kein Symbol), dann Tab/Pfeil zur Stadt-Seite. Dann b in der Mine (Dungeon).
+- Erwartet: Haus: Symbol im Kartenpunkt des Hauses, so wie das eigene Symbol (Gegenprobe: a geht ins Haus, das eigene Symbol steht am selben Punkt). Stadt: auf der Farm-Seite kein Symbol, auf der Stadt-Seite im Punkt des Ladens. Mine: auf keiner Seite ein Symbol, kein Fehler.
+
+### MM4 Tabwechsel und Neuöffnen
+- Schritte: Karte öffnen, mehrmals zwischen den Seiten wechseln (Tabs, Pfeile, Pfeiltasten), zurück zur Seite mit b, Karte schließen und neu öffnen.
+- Erwartet: Das Symbol ist nach jedem Wechsel sofort wieder da (genau eines, nicht doppelt) und weg, wenn die Seite b nicht zeigt. Nach dem Neuöffnen wieder da. Eigenes Symbol und Symbole der Dorfbewohner unverändert.
+
+### MM5 Nicht verbunden und Solo
+- Schritte: (a) Relay von b beenden (nur Labor-Relay), 3 s warten, Karte auf a öffnen. (b) b wieder verbinden, Karte offen lassen. (c) Rolle `off` (Solo) auf a, Karte öffnen, `lab.sh log a 100`.
+- Erwartet: (a) kein Symbol von b. (b) Symbol erscheint nach der Verbindung (etwa 1 s), ohne die Karte neu zu öffnen. (c) Karte sieht aus wie ohne Mod, kein neuer Logeintrag.
+
+### MM6 Schlafende, volle Kachel, Gamepad
+- Schritte: b schläft (Tagesende-Bild); a öffnet die Karte. Dann drei Dorfbewohner im selben Punkt wie b (Stadt, Mittag): Karte auf a. Gamepad (falls vorhanden) an a.
+- Erwartet: Schlafende: Symbol am Ort ihres Betts (letzter Ort). Volle Kachel: alle Symbole in einem sauberen Raster ohne Überlappung, Symbol von b als letztes. Gamepad: Name von b steht immer auf dem Schild.

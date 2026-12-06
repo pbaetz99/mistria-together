@@ -2,6 +2,19 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Partner auf der Karte (Zweig feat/mapmarker, Basis release/5.2-beta3, nur offline gebaut)
+
+- Wunsch: „man soll sich auf der minimap sehen“. Gemeint ist die Karte im Tagebuch (Taste M, `MapMenu.gml`); eine Minimap im HUD gibt es im Spiel nicht.
+- Wie das Spiel Symbole setzt: keine Pixelkarte, sondern „Hubs“ je Kartenseite (`MAP_HUBS`). `MapMenu.find_hub_for(hubs, LocationPosition, pq, seite)` wählt den Hub: Außenhub nach Abstand zur Position, Innenräume über die Liste `locations` des Hubs. Das Spiel nimmt dasselbe für das eigene Symbol, Dorfbewohner, Haustier und Kinder. Die Symbole eines Hubs liegen in einem Raster (11 px je Platz) und werden bei jedem `select_location` neu gebaut (alle Hub-Knoten werden freigegeben).
+- Änderung: neue Datei `mod/gml/MpMap.gml` und eine Zeile in `deulo_mp_on_menu_opened` (`MpMenu.gml`: `Menu.Map` ruft `mp_map_on_opened`).
+  - Der Hook setzt einen Beobachterknoten (`ANCHOR.positional` auf `grid`) mit Think-Callback; er hängt am Menü und wird mit ihm freigegeben. Rolle `off`: es wird nichts angelegt.
+  - Je Bild: `mp_map_hub` ruft `find_hub_for` mit dem Stand der Partnerin (`global.mp_partner`: `location_id`, `x`, `y`; nur wenn `mp_presence_state().cur == 1`). Ist der Hub ein anderer als der des Symbols, oder wurde das Symbol freigegeben (Seitenwechsel), wird es neu gebaut. Gebäude und andere Gebiete ergeben sich wie beim eigenen Symbol aus dem Hub; liegt sie nicht auf der gezeigten Seite, gibt es kein Symbol.
+  - Symbol: `spr_ui_generic_icon_npc_small_player`, mit `mp_indicator_color("up")` (Grün der HUD-Anzeige) getönt. `mp_map_layout` legt die Symbole des Hubs wie das Spiel (`MapMenu.gml:199-236`) neu, mit dem Symbol der Partnerin als letztem; beim Entfernen rücken die anderen wieder zusammen.
+  - Name: Schild wie das Namensschild (`spr_ui_hud_quest_toast_box`, COMMON_LUT, auf 16 Zeichen gekürzt) über dem Symbol, sichtbar solange die Maus darauf steht (`ANCHOR.point_in_node`, ohne Anchor-Hover, kein Hover-Ton, kein Fokuswechsel), am Gamepad immer.
+- Nicht gebaut: Einstellung zum Abschalten, Symbol der Partnerin in der Mine (die Mine hat keinen Kartenpunkt, auch nicht für das eigene Symbol), neue Texte (nur ihr Name).
+- Geprüft: `tools/gmlcheck.sh` (Syntax und Aufrufe) ok. Im Spiel nichts gelaufen; Labortests `tests/lab/TESTS.md` MM1 bis MM6.
+- Ungeprüft: ob `ui.menu_opened` für `Menu.Map` nach dem Bau des Menüs feuert (`grid` und `find_hub_for` müssen dann schon da sein; sonst installiert sich nichts, ohne Fehler); ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.

@@ -731,6 +731,7 @@ function deulo_mp_on_menu_opened(_ctx) {
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
         return;
     }
+    if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
 
     var _menu = _ctx[$ "menu"];

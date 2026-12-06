@@ -1,0 +1,116 @@
+// The partner on the game's map (journal map page, key M). The game has no pixel map: each icon sits in the "hub" that
+// MapMenu.find_hub_for picks for a LocationPosition (a position near an outdoor hub, or an interior listed in a hub's locations).
+// So the partner gets the game's own answer for her location id and position, and her icon joins that hub's icons the way
+// the player's own icon does (MapMenu.gml:189-237): the same sprite, tinted with the partner-here green of the HUD indicator,
+// her name on a toast plate while the mouse is on the icon (always on a gamepad, which has no mouse).
+// select_location frees every hub node on each tab change, so the marker is rebuilt whenever it is found freed.
+// Nothing is created in Solo (role off) and nothing runs outside the map menu.
+
+#macro MP_MAP_SLOT 11 // px: one icon slot of a hub (MapMenu.gml:201)
+
+// ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
+function mp_map_on_opened(_menu) {
+    if deulo_mp_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
+    try {
+        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, shown: false, failed: false }]);
+    } catch (_e) {
+        show_debug_message("[MOMI-MP] map marker not installed: " + string(_e));
+    }
+}
+
+// The partner's state while she is connected, else undefined (remote.json keeps no state of a gone player; the presence state is debounced).
+function mp_map_partner() {
+    if deulo_mp_role() == "off" { return undefined; }
+    var _p = global[$ "mp_partner"];
+    if !is_struct(_p) || _p[$ "x"] == undefined || _p[$ "y"] == undefined || mp_presence_state().cur != 1 { return undefined; }
+    return _p;
+}
+
+// The hub of the shown page that holds her, or undefined (she is on another page, in the mine, or not here).
+function mp_map_hub(_menu) {
+    var _p = mp_map_partner();
+    if _p == undefined { return undefined; }
+    var _loc = _menu.selected_location_id;
+    var _q = ds_priority_create();
+    var _hub = _menu.find_hub_for(MAP_HUBS[_loc], new LocationPosition(_p[$ "location_id"] ?? -1, Vec2(_p.x, _p.y)), _q, _loc);
+    ds_priority_destroy(_q);
+    return (_hub == 0) ? undefined : _hub;
+}
+
+// The game's arrangement of a hub's icons (MapMenu.gml:199-236) for the icons now in it, plus _extra (the marker) last.
+function mp_map_layout(_hub_node, _extra) {
+    var _icons = [];
+    for (var _i = 0; _i < array_length(_hub_node.children); _i++) {
+        var _c = _hub_node.children[_i];
+        if !_c.marked_for_death && _c != _extra { array_push(_icons, _c); }
+    }
+    if _extra != undefined { array_push(_icons, _extra); }
+    var _count = array_length(_icons);
+    var _box = ceil(sqrt(_count));
+    var _xx = -((MP_MAP_SLOT / 2) * _box);
+    var _yy = -((MP_MAP_SLOT / 2) * ceil(_count / max(_box, 1)));
+    var _iter = 0;
+    for (var _j = 0; _j < _box && _iter < _count; _j++) {
+        for (var _k = 0; _k < _box && _iter < _count; _k++) {
+            _icons[_iter].set_xy(_xx, _yy);
+            _xx += MP_MAP_SLOT;
+            _iter += 1;
+        }
+        _xx = -((MP_MAP_SLOT / 2) * min(_box, _count - _iter));
+        _yy += MP_MAP_SLOT;
+    }
+}
+
+function mp_map_marker_build(_st, _hub_node) {
+    var _name = string_copy(deulo_mp_partner_name(), 1, MP_NAMETAG_MAX_CHARS);
+    var _m = ANCHOR.sprite(_hub_node)
+        .set_sprite(spr_ui_generic_icon_npc_small_player)
+        .set_speed(1)
+        .set_color(mp_indicator_color("up"));
+    // The name plate as the world name tag builds it (MpPresence.gml mp_nametag_tick): toast box, own font, sized from the font.
+    var _plate = ANCHOR.nine_slice(_m)
+        .set_sprite(spr_ui_hud_quest_toast_box)
+        .set_align(Align.Center, Align.TopOut);
+    ANCHOR.text(_plate)
+        .set_lut(COMMON_LUT)
+        .set_align(Align.Center, Align.Middle)
+        .set_text(_name);
+    draw_set_font(ANCHOR.get_text_font());
+    _plate.set_size(string_width(_name) + 10, string_height(_name) + 6);
+    _plate.disable();
+    _st.marker = _m;
+    _st.plate = _plate;
+    _st.hub_node = _hub_node;
+    _st.shown = false;
+    mp_map_layout(_hub_node, _m);
+}
+
+// Every frame while the map is open: keep the marker in the hub that holds her, show the name on hover.
+// An error stops the marker for this map visit (it must never stop the map itself).
+function mp_map_think(_menu, _st) {
+    if _st.failed { return; }
+    try {
+        var _hub = mp_map_hub(_menu);
+        var _node = (_hub == undefined) ? undefined : _hub.node;
+        var _alive = _st.marker != undefined && !_st.marker.marked_for_death;
+        if !_alive || _node != _st.hub_node {
+            if _alive {
+                ANCHOR.free_node(_st.marker);
+                mp_map_layout(_st.hub_node, undefined);
+            }
+            _st.marker = undefined;
+            _st.hub_node = undefined;
+            if _node != undefined { mp_map_marker_build(_st, _node); }
+        }
+        if _st.marker != undefined {
+            var _show = ON_GAMEPAD || ANCHOR.point_in_node(_st.marker, MOUSE_GUI_X, MOUSE_GUI_Y);
+            if _show != _st.shown {
+                _st.plate.set_enabled(_show);
+                _st.shown = _show;
+            }
+        }
+    } catch (_e) {
+        _st.failed = true;
+        show_debug_message("[MOMI-MP] map marker failed: " + string(_e));
+    }
+}
