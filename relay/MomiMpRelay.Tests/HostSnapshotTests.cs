@@ -59,4 +59,37 @@ public sealed class HostSnapshotTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>A ready file left over from an earlier request made the host ship whatever world file was lying there.</summary>
+    [Fact]
+    public async Task AReadyFileOlderThanTheRequestIsNotTakenForAnAnswer()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-snap").FullName;
+        try
+        {
+            var port = FreePort();
+            var request = Path.Combine(dir, "mp_snap_request");
+            var ready = Path.Combine(dir, "mp_snap_ready");
+            var host = new RelayHost(port, dir, Path.Combine(dir, "out.json"), Path.Combine(dir, "remote.json"), new StatusReporter(dir), "abc");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var run = host.RunAsync(cts.Token);
+            await using var transport = new LiteNetClientTransport("127.0.0.1", port, RelayProtocol.KeyFor("abc"));
+            await using var link = transport.Open();
+            var peer = await link.ConnectAsync(cts.Token);
+
+            RelayTransport.Send(peer, new SnapshotRequest(), cts.Token);
+            Assert.True(await WaitAsync(() => File.Exists(request), 5000));
+            await File.WriteAllBytesAsync(Path.Combine(dir, "world_snapshot.json"), []);
+            await File.WriteAllTextAsync(ready, "stale");
+            File.SetLastWriteTimeUtc(ready, DateTime.UtcNow.AddMinutes(-1));
+            Assert.False(await WaitAsync(() => !File.Exists(ready), 1000)); // ignored, still waiting
+
+            File.SetLastWriteTimeUtc(ready, DateTime.UtcNow);
+            Assert.True(await WaitAsync(() => !File.Exists(ready), 5000)); // a fresh answer is taken
+
+            await cts.CancelAsync();
+            await run;
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

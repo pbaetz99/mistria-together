@@ -326,11 +326,17 @@ public sealed class RelayHost
                 }
                 catch { }
                 await File.WriteAllTextAsync(request, "{}", token);
+                var asked = File.GetLastWriteTimeUtc(request);
                 var start = DateTime.UtcNow;
-                while (!File.Exists(ready))
+                // A ready file older than this request answers an earlier one the game finished late; it is not this world.
+                while (!File.Exists(ready) || File.GetLastWriteTimeUtc(ready) < asked)
                 {
                     if ((DateTime.UtcNow - start).TotalMilliseconds > SnapshotTimeoutMs)
+                    {
+                        RelayLogger.Error($"[HOST] The game did not write a snapshot within {SnapshotTimeoutMs / 1000}s; {session.Peer.Address} gets no world this time.");
+                        try { File.Delete(request); } catch { }
                         return;
+                    }
                     await Task.Delay(100, token);
                 }
                 try
