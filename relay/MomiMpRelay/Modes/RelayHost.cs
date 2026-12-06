@@ -52,6 +52,7 @@ public sealed class RelayHost
         var crashIntake = new CrashIntake();
         var hostToken = new object();
         string? hostPid = null;
+        string? lastRemote = null;
         if (_key == RelayProtocol.ConnectionKey)
             RelayLogger.Error("[HOST] Warning: no join code set; anyone who can reach this port can join.");
         void PushToAll(bool throttledOnly = false)
@@ -67,6 +68,15 @@ public sealed class RelayHost
                     if (!session.Push(new RelayStateUpdate(JsonNode.Parse(json)!.AsObject())))
                         RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
                 }
+        }
+        // remote.json holds only the partner: a change of the host's own out.json leaves it as it was, so it is not written again.
+        async Task WriteRemoteIfChanged(string? host, CancellationToken token)
+        {
+            var json = BuildRemoteJson(states, host);
+            if (json == lastRemote && File.Exists(_remotePath))
+                return;
+            if (await RelayFileStore.WriteRemoteAsync(_remotePath, json, writeLock, token))
+                lastRemote = json;
         }
         void Refresh() => _reporter.Set("listening", "host", sessions.Count);
         void OnConnected(IRelayPeer peer, string address)
@@ -146,7 +156,7 @@ public sealed class RelayHost
                             hostPid = state.PlayerId;
                             bindings.BindLocal(hostToken, hostPid);
                             states[state.PlayerId] = state.Payload;
-                            await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, ct);
+                            await WriteRemoteIfChanged(hostPid, ct);
                             PushToAll();
                         }
                     }
@@ -278,7 +288,7 @@ public sealed class RelayHost
             session.PlayerId = state.PlayerId;
             states[state.PlayerId] = state.Payload;
             if (hostPid is not null)
-                await RelayFileStore.WriteRemoteAsync(_remotePath, BuildRemoteJson(states, hostPid), writeLock, token);
+                await WriteRemoteIfChanged(hostPid, token);
             PushToAll();
         }
         async Task SendSnapshot(ClientSession session, CancellationToken token)

@@ -1138,3 +1138,41 @@ Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots 
   Kosten: `tick_us` misst nur den Takt-Tick, nicht die Anzeige (sie läuft je Bild außerhalb davon): `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten nur als Gegenprobe (`tick_us`, `tick_us_max` unverändert), dazu Bilder pro Sekunde mit Feld und mit abgehaktem Kästchen vergleichen (gleiche Szene, 2 Minuten).
 - Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); Bilder pro Sekunde ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage). Im Mod-Configs-Menü heißt der Schalter „Show partner status“ (nicht `show_status`).
   Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).
+
+## Schlanke Daten (Zweig feat/slimdata, `docs/PLAN-SLIMDATA.md`) – noch nicht im Labor gelaufen
+
+Was neu ist: `out.json` wird nur bei Änderung geschrieben (Herzschlag alle 500 ms), Ereignisse werden vom Partner quittiert (`ea`) und danach entfernt, der Weg ist eine kurze Liste statt Struktur (nur wenn der Partner `sv >= 2` meldet), `remote.json` wird vom Host nur bei geändertem Inhalt neu geschrieben, `read_text_file` je Takt, `json_parse` nur bei geändertem Text. Die Zeile `pf` im Host-Log und `partner_pf` in `mp_lab_session` zeigen die Messwerte.
+Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf dieser Fassung. Größe der Datei: `wc -c` auf `momi_mp/out.json` der jeweiligen Instanz; Messwerte: `tools/mmapi.py a mp_lab_session` (`pf`, `partner_pf`).
+
+### SD1 Bytes je Takt vorher und nachher
+- Schritte: zuerst Zweig `release/5.2-beta3` (Paket bauen und einspielen, nur im Labor), a und b verbunden, a läuft 30 s im Kreis, danach 30 s still. Je Phase `pf` (`by` = Bytes je Schreibvorgang, `wr` = Schreibvorgänge/s, `js` und `jp` in µs) notieren. Dann dasselbe mit dieser Fassung.
+- Erwartet: Beta 3 (Vergleichswert): `wr` etwa 20, `by` mehrere KB, wachsend mit der Ereigniszahl. Neu: Laufen etwa 1,2 KB und `wr` etwa 20; still etwa 0,8 KB und `wr` etwa 2; `by` bleibt bei vielen alten Ereignissen klein (kein Wachsen mit der Spieldauer). `js` und `jp` sinken um eine Größenordnung; `pr` (Parse je Sekunde) beim stehenden Partner etwa 2.
+  Beide Werte als Zahlen ins MODLOG übernehmen (Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin).
+
+### SD2 Ereignisse genau einmal (Relay-Neustart, Wiederverbinden, evsess-Wechsel)
+- Schritte: a und b verbunden. a löst zehn Ereignisse aus (Truhe öffnen, Geschenk, Spende; Rolle b prüfen, dass jedes einmal ankommt). Dann nacheinander: (1) Relay von b beenden und nach 5 s wieder starten, in der Zwischenzeit weitere Ereignisse auf a, auch noch kurz nach dem Wiederverbinden, während die Weltkopie (1,75 MB, das Relay fordert sie bei jedem Verbinden an) unterwegs ist: sie müssen nach der Übernahme der Kopie auf b ankommen (der Host hält sie nach dem Bau einer Kopie 60 s lang, `mp_ev_hold`); (2) b trennen (`lab.sh role b off`) und wieder `join`; (3) Spiel b neu starten (neue `evsess` auf b), a löst weitere Ereignisse aus; (4) Spiel a neu starten (neue `evsess` auf a).
+- Erwartet: jedes Ereignis wirkt auf b genau einmal (kein doppelter Toast, keine doppelte Spende/Truhe), keines fehlt. In `out.json` von a leert sich `evs` nach der Quittung (`ea` von b); bei getrenntem b bleibt es gefüllt (`evs` geht auf `[]` nur, solange gar kein Partner da ist, mit `evm` als Marke). Nach einer neuen `evsess` auf a liest b ab der ersten neuen Nummer, nach einer neuen `evsess` auf b quittiert b mit der neuen Sitzung und a kürzt nicht mit einer alten Quittung.
+
+### SD3 Veralteter Partner wird weiter erkannt
+- Schritte: a und b verbunden, b steht still (nur Herzschlag). Das Spiel von b mit `kill -STOP` auf die Instanz von b anhalten (nur die Labor-Instanz, PID aus `lab.sh status`), 20 s warten, mit `kill -CONT` fortsetzen. Zweiter Durchlauf: Relay von b beenden statt Spiel anhalten.
+- Erwartet: auf a nach etwa 15 s (`MP_PARTNER_STALE_MS`) gilt b als veraltet (Anzeige „Reconnecting...“, Geist erstarrt oder weg, wie in Beta 3); ein stehender, aber lebender b (Herzschlag alle 500 ms) wird nie als veraltet erkannt. Die Figur von b auf a wird bei Stillstand nicht nach 3 s ausgeblendet (Geist-Zeitgrenze 180 Bilder wird vom Herzschlag gehalten).
+
+### SD4 Szenen und Weltübernahme verlieren nichts
+- Schritte: (1) Szene zusammen (`mp_lab_story`, zwei Szenen hintereinander, auch Überspringen) während a läuft und Ereignisse auslöst; (2) b tritt bei, a hält eine Weltkopie bereit (Weltübernahme von b läuft: Bild „waiting for the farm“); während der Übernahme löst a Ereignisse aus (Truhe, Geschenk); (3) Schlafen auf beiden bis zum neuen Tag mit Ereignissen kurz davor.
+- Erwartet: Nach der Übernahme sind alle Ereignisse von a, die nach dem Stand der Weltkopie liegen, auf b angekommen (je genau einmal); in `out.json` von b fehlt `ea` solange die Weltkopie aussteht (`mp_world_apply_pending`), danach ist es wieder da. Szenen laufen auf beiden Seiten gleich ab, nichts bleibt hängen („waiting for partner“ endet). Beim Schlafen kommt der Schlafzustand (`mp_write_sleep_state`) an, b sieht den Schlaf von a.
+
+### SD5 Geist läuft nach Stillstand ohne Sprung und Gleiten
+- Schritte: b steht 5 s still (Herzschlag mit einer Wegprobe), geht dann los; a fotografiert die Figur von b in kurzem Abstand (`lab.sh shot a`) beim Losgehen. Dann b auf der Karte wechseln (Haus betreten) und zurück.
+- Erwartet: Der Geist von b startet mit dem ersten echten Schritt ohne Gleiten aus der alten Stelle und ohne Sprung; kein Rückwärtslaufen, keine „Wegproben“-Lücke (`mp_buf` leer, `mp_play` -1 bei Lücke mit gleicher Position). Beim Ortswechsel kein Aufblitzen am alten Ort.
+
+### SD6 Uhr des Beitretenden
+- Schritte: b tritt bei, während a die Tageszeit weiterlaufen lässt; nach 10 s `mp_lab_session` auf beiden: `clk` vergleichen. Zweimal wiederholen mit längerem Stillstand von a (nur Herzschlag).
+- Erwartet: Die Uhr von b liegt nach dem Beitritt beim Wert von a (Abweichung wenige Sekunden, wie in Beta 3), sie wird nur bei neuem Text nachgezogen und hängt nie an einem alten `clk` aus dem Zwischenspeicher.
+
+### SD7 Gemischte Fassungen (Beta 3 und diese)
+- Schritte: a mit dieser Fassung, b mit Beta 3 (und umgekehrt), beide verbunden, 2 Minuten spielen mit Ereignissen.
+- Erwartet: keine Fehlermeldung (`failed`, `runtime error`) in `lab.sh log a|b 300`. Die neue Fassung schreibt für den Beta-3-Partner den Weg als Struktur (`sv` fehlt dort), liest beide Formen; Ereignisse kommen auch ohne Quittung an (Beta 3 quittiert nie, die Liste wächst bis zur Grenze 320, danach fallen die ältesten heraus wie bisher). Die Version-Warnung (`version_mismatch`) erscheint nur, wenn die Fassungen sich wirklich unterscheiden.
+
+### SD8 Relay schreibt `remote.json` nur bei Änderung
+- Schritte: a ist Host, b verbunden und still. Änderungszeit von `remote.json` auf a zweimal im Abstand von 5 s lesen (`stat -c %y`), danach b gehen lassen.
+- Erwartet: Die Änderungszeit bleibt bei stehendem b etwa im 500-ms-Takt stehen (Herzschlag von b), nie 20-mal je Sekunde; sie bewegt sich nicht, wenn nur a (Host) schreibt. Ohne Datei (gelöscht) wird sie beim nächsten Takt neu angelegt.

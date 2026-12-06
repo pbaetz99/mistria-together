@@ -107,6 +107,7 @@ function mp_world_serialize() {
         scene_history: MIST.scene_history.keys(),
     };
 
+    mp_ev_hold(snapshot.ev_seq); // events after this one must stay in our list until the joiner has applied the copy
     mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     mp_ich_snapshot_build(snapshot);      // chests in rooms the game does not save (MpChests.gml)
     save_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, snapshot);
