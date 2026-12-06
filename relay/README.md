@@ -256,6 +256,7 @@ All caps are named constants in `Models/RelayLimits.cs`; the identity and rate-l
 | Snapshot file | 64 MiB each | The world snapshot is about the size of a save (single-digit MB). |
 | Crash report | 256 KiB error part + 256 KiB log tail; 20 kept | Enough for a GML backtrace and context; bounds disk use. |
 | Snapshot requests | 1 per 5 s per host (a reconnect does not reset it), never two at once | Building a snapshot stalls the host game. A dropped request is logged once; the game asks again. |
+| Update bundle (`.mmpu`) | 200 MiB, 900-byte pieces, 32 pieces per request, 100 ms between requests, 3 tries per bundle | Signed bundles only (Ed25519, built-in key); see `docs/PLAN-AUTOUPDATE.md`. |
 
 - Oversized or malformed packets are dropped and logged; they never reach the game files. The sender applies the same caps, so it never sends what the other side would reject.
 - The first state a peer sends binds its `player_id` to that connection. A later state with another, free id moves the binding and removes the old id's state (for example when a leftover `out.json` was sent first). A state with an id held by another player (including the host) is dropped and logged. A second connection claiming an id that is already bound is disconnected.

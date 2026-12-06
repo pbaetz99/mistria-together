@@ -168,3 +168,21 @@ Alles, was hier nicht als getestet steht, ist nicht getestet.
 - **Steam hat Spielstände überschrieben:** Spiel vorher beenden. Dann die Sicherung aus Abschnitt 2 zurückkopieren.
   Linux: `cp -a ~/saves-sicherung/. ~/.local/share/FieldsOfMistria/saves/`. Windows (nicht getestet): den Ordner
   aus der Sicherung zurück in `%LocalAppData%\FieldsOfMistria\saves` kopieren.
+
+## 10. Updates für sie veröffentlichen (ein Befehl)
+
+Einmalig: `tools/publish-update.sh --init` erzeugt den Signierschlüssel (nur auf diesem PC, `~/.config/mistria-mp/update-signing.key`,
+nie weitergeben, nie ins Repo) und schreibt den öffentlichen Teil nach `relay/MomiMpRelay/Update/update-public.key`.
+Diese Datei einchecken und danach ein neues Windows-Paket bauen und ihr einmal von Hand geben (`tools/package.sh`, Abschnitt 3 der
+`LIES-MICH.txt`). Erst ein Relay mit diesem Schlüssel nimmt Updates an. Den Schlüssel sichern (Passwortmanager): ohne ihn lassen sich
+keine Updates mehr veröffentlichen.
+
+Danach bei jedem Stand:
+1. `tools/deploy.sh --prod` und den Mod in deinem Spiel prüfen.
+2. Alles committen (das Skript bricht bei unsauberem Arbeitsbaum ab).
+3. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
+
+Es prüft `gmlcheck` und `dotnet test`, baut das Paket, signiert, prüft das Bündel mit dem eingebauten Schlüssel und legt es in
+`$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Dein Relay muss dafür laufen und dasselbe `momi_mp`
+benutzen. Sie lädt es im Hintergrund, sobald sie mit dir verbunden ist, und baut es ein, wenn ihr Spiel 20 Sekunden zu ist; im Spiel
+sieht sie zwei Meldungen. Der Ablauf steht in `docs/PLAN-AUTOUPDATE.md`, der Stand in `MODLOG.md`.

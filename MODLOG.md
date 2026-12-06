@@ -2,6 +2,20 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Selbst-Update (Zweig feat/autoupdate, Basis 5.2.0-beta3.2, Plan docs/PLAN-AUTOUPDATE.md)
+
+Nur offline gebaut und geprüft (`dotnet build -c Release` ohne Warnungen, `dotnet test`: 403 Modul- und 17 Integrationstests, `tools/gmlcheck.sh`). **Weder Windows noch das Spiel noch ein echtes MOMI sind dabei gelaufen.**
+
+Was es tut: Sein PC baut mit `tools/publish-update.sh` ein signiertes Bündel `.mmpu` (Mod, Windows-Relay, MOMI-Eintrag) und legt es nach `<mpDir>/update/offer/bundle.mmpu`. Sein Relay bietet es ihrem Relay an (`upd_offer`), ihres holt es in Fenstern zu 32 Stücken (`upd_get`, Paketart `UpdateChunk=4`) mit Wiederaufnahme, prüft Signatur (Ed25519), Hashes und `seq` (kein Zurückgehen) und legt es bereit. Eingebaut wird erst, wenn das Spiel 20 s zu ist: Mod-Ordner atomar tauschen (`.bak-<seq>` bleibt), MOMI laufen lassen (einmal mit SHA256-Prüfung geladen, falls es fehlt), laufende Exe umbenennen (`.old`), über den Autostart-Weg neu starten, Rückfall bei jedem Fehler. Ein Prozess wird nie über den Namen beendet. Der Mod zeigt drei Meldungen aus `mp_update.json` (`toast_update_ready`, `toast_updated`, `toast_update_failed`), je Stand einmal (`update_seen.json`). Das Linux-Relay reicht Bündel weiter und legt sie bereit, installiert nie.
+Format `.mmpu`: Magic `MMPUPD01`, Länge, Manifest-JSON, 64 Byte Signatur über `MMPU-v1\n` plus Kopf, dann die Dateien. Erlaubt: `mod/<rel>`, `relay/MomiMpRelay.exe`, `relay/MomiMpRelay-mit-Fenster.exe`, höchstens 500 Dateien und 200 MiB, MOMI-URL nur `https://github.com/`. Alte Relays verwerfen die neuen Nachrichten still.
+Dateien: `relay/MomiMpRelay/Update/*` (Keys, Bundle, Store, OfferSource, Transfer, Installer, MomiRunner, GameLocator, Service, Cli, Kit), Änderungen in Codec, Host, Client, ClientSession, SnapshotReceiver, SteamLibrary (Registry-Wert), InstanceLock, Program (`update-keygen`, `update-pack`, `update-verify`, `--restarted`), `tools/publish-update.sh`, `tools/package.sh` und `Setup.ps1` (`update-seq.txt` wird zu `installed.json`), `MpPresence.gml` (`mp_update_tick`, auch im Solo-Spiel).
+Gefunden durch die Tests: Das Journal wurde mit großen Anfangsbuchstaben geschrieben und mit kleinen gelesen; ein neu gestartetes Relay hätte den Einbau nie als fertig markiert. Behoben (beide Richtungen nutzen jetzt dieselben Web-Optionen).
+Abweichung vom Plan: Der Fehlertext des Mods sagt nicht „Details are in relay.log“ (sie kann damit nichts anfangen); die Einzelheiten stehen im Log.
+
+**Der öffentliche Schlüssel `relay/MomiMpRelay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
+
+Ungeprüft (alles Windows oder echtes Spiel): echtes MOMI auf Windows (Ausgabe, Dauer, Exit-Code), Umbenennen der laufenden Exe und Neustart über Autostart, Virenscanner, der Dateien im Mod-Ordner festhält, ob `GameLocator` ihren Spielordner und ihre Exe findet (Steam-Registry, andere Bibliothek), die Spielprozess-Erkennung, `mpDir` seines Relay-Dienstes (Ziel von `publish-update.sh`, `MISTRIA_MP_DIR`), ob `%LOCALAPPDATA%\FieldsOfMistria\momi_mp` bei ihr der Ordner ist, den das Relay wählt (sonst holt sie das erste Bündel einmal doppelt), die Meldungen im Spiel. Stufenplan für den ersten echten Lauf: Abschnitt 18 des Plans.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
