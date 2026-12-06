@@ -4,6 +4,7 @@
 // except moving the tag.
 #macro MP_PRESENCE_UP_US      1000000   // a connect must hold this long (microseconds) before it counts
 #macro MP_PRESENCE_DOWN_US    1500000   // a drop must hold this long: relay reconnects and flapping stay quiet
+#macro MP_PRESENCE_LOST_MAX_US 60000000  // a drop this long is a leave: the guest is told, the host hears "left"
 #macro MP_PRESENCE_NAME_US    2000000   // a toast waits this long for the partner's name before using the stand-in
 #macro MP_PRESENCE_QUEUE_US   10000000  // a toast the game could not show yet is dropped after this long
 #macro MP_PRESENCE_TOAST_DUCK 120       // frames the same toast text is not shown twice
@@ -33,6 +34,8 @@ function mp_presence_state() {
             cand: undefined, cand_t: 0,
             hb: undefined, hb_same: 0,
             lost: false,    // "Lost connection" was shown and "Back with" is owed
+            lost_at: 0,     // when the drop was shown (get_timer), for the give-up after MP_PRESENCE_LOST_MAX_US
+            gone: false,    // guest only: the popup is for a partner who never came back, not for a closed farm
             bye: false,     // the partner said goodbye: the drop that follows is no surprise
             closed: false,  // guest only: the host closed the farm, the popup is still to be shown
             err: undefined, // relay error detail already toasted (wrong_code, unreachable, ...), so each reason toasts once
@@ -119,6 +122,12 @@ function mp_presence_poll() {
     var _n = (_s.hb_same < DEULO_MP_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0 && is_struct(global[$ "mp_partner"])) ? 1 : 0;
 
     var _now = get_timer();
+    // Nobody comes back after a minute: the guest gets the farm-closed popup (with its own title), the host hears "left".
+    if (_s.lost && _now - _s.lost_at >= MP_PRESENCE_LOST_MAX_US) {
+        _s.lost = false;
+        if (_s.role == "join") { _s.closed = true; _s.gone = true; }
+        else { mp_presence_toast("toast_left", true); }
+    }
     if (_n != _s.cand) { _s.cand = _n; _s.cand_t = _now; }
     if (_n == _s.cur || _now - _s.cand_t < ((_n == 1) ? MP_PRESENCE_UP_US : MP_PRESENCE_DOWN_US)) { return; }
 
@@ -132,6 +141,7 @@ function mp_presence_poll() {
         _s.bye  = false;
     } else if (!_s.bye) {
         _s.lost = true;
+        _s.lost_at = _now;
         mp_presence_toast("toast_lost", false);
     }
 }
@@ -150,9 +160,11 @@ function mp_presence_on_bye(_ev) {
 function mp_presence_closed_popup(_s) {
     if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
     _s.closed = false;
+    var _title = _s.gone ? "gone_title" : "closed_title";
+    _s.gone = false;
     // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
     mp_presence_popup(
-        deulo_mp_tr("closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
+        deulo_mp_tr(_title, [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
         deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
         deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
 }

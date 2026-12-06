@@ -1216,3 +1216,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B9 Beitritt scheitert: Grund wird im Spiel gezeigt
 - Schritte: a hostet mit Code „abc“. b trägt Code „xyz“ ein und wählt die Farm. Danach auf a die Farm schließen (Rolle aus) und b erneut verbinden lassen.
 - Erwartet: Auf b je ein Toast mit dem Text aus dem Co-op-Menü („Invite code doesn't match. ...“, später „Can't reach the farm. ...“), jeder Grund nur einmal, nicht alle 30 Frames erneut. HUD-Anzeige roter Punkt „Can't connect“; sobald die Verbindung steht, wieder grün mit Name.
+
+### B10 Verbindung bleibt eine Minute weg
+- Schritte: a und b verbunden. Auf a das Spiel hart beenden (`kill -KILL` im Labor, kein Verabschieden). 70 s warten. Dann a neu starten und wieder hosten.
+- Erwartet: Auf b nach ca. 2 s Toast „Lost connection to <a>. ...“, gold „Reconnecting...“. Nach 60 s Popup „Can't reach <a>'s farm anymore.“ mit „Back to title“ / „Keep playing alone“ (nicht „closed the farm“). Umgekehrt (b stirbt) hört a nach 60 s „<b> left the farm.“ und beim Wiederkommen „<b> joined your farm.“ statt „Back with“.
