@@ -2,6 +2,24 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Sofort-Sync (Zweig feat/realtime, Basis release/5.2-beta, docs/PLAN-REALTIME.md)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` P3.
+
+- Prinzip: Spiel-Hooks setzen nur ein Zeichen (`_st.dirty[bereich]`, `_st.dfacts[name]`); `mp_progress_tick` führt dieselben Polls aus wie bisher, jetzt
+  auch gleich nach dem Zeichen (`MP_HOOK_PASSES` = 2 Durchläufe). Diff, Senden, Abgleich, Echo-Schutz, Flatterbremse und Filter für persönliche Fakten sind unverändert.
+  Der Zeittakt bleibt als Netz. Neue Datei `mod/gml/MpHooks.gml`.
+- Punkt 0: Zähler `mp_lab_probe` (Hook-Treffer `hook_*`, Ereignisse aus Hook-Läufen `ev_hook_*`, aus dem Netz `ev_net_*`, `fact_sig_mismatch`, `npc_hooks`, `wrapped`).
+- Punkt 1 Quests: `QUEST_LOG.start/complete` und je `ActiveQuest.progress` umhüllt (Marker je Instanz, Spiel legt sie je Ladung neu an: Game.gml:11-45; Quests aus dem Spielstand holt der Quest-Poll nach).
+- Punkt 2 Museum: MMAPI `museum.donate_item`; Ersatz: `T2R.write` mit Präfix `museum_donated_` (Museum.gml:108).
+- Punkt 3 Fakten: `T2R.write` umhüllt, Namen merken, Schnellweg liest nur diese Namen (`mp_prog_fact_fast`), der gescheibte Scan bleibt; vom Schnellweg gesendete Namen sind für den laufenden Scan „berührt“.
+- Punkt 4 NPC: MMAPI-Filter `npc.heart_points` (nicht Ereignis, wie der Plan meinte) und Ereignis `npc.gift_received`; fehlt einer, läuft nur der NPC-Poll alle 15 Bilder.
+- Punkt 5 Relay: `OutFileWatcher` (FileSystemWatcher auf `out.json`, wartet auf ein Signal, Zeitgrenze 100 ms; 50 ms bei Steam-Gegenstelle oder ohne Beobachter). Gelesen wird nach jedem Warten, Signal oder nicht.
+- Punkt 6 (nur neue Ereignisse über das Netz) **übersprungen**: ihr spielt im LAN, der Plan hält es für Mittel-Risiko und beide Relays müssten gleichzeitig getauscht werden.
+- Punkt 7 Heim: `DECOR.apply_wallpaper/apply_flooring/apply_house_upgrade` umhüllt; Hoferweiterung, Hausgröße, Obergeschoss, Fassade über Vergleich der vier Werte je Tick.
+- Punkt 8 Boxen und Siegel: `ui.menu_closed` (Storage: Boxen, Museum, Siegel; QuestLog/Inbox: Quests).
+- Nicht in `requires_hooks` aufgenommen: fehlt ein Seam im MOMI, soll die Mod trotzdem laden (der Zeittakt trägt dann).
+
 ## 06.12.2026 – Version 5.2.0-beta1 (Zweig release/5.2-beta, Live-Test von euch beiden)
 
 Alles Brauchbare aus den acht Zweigen auf Stand 5.1.2, in dieser Reihenfolge: feat/smooth, presence, joinflow, questscene, housing,

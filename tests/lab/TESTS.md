@@ -873,3 +873,65 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
   weiter „spielt Fields of Mistria“, und nach Spielende nicht länger als etwa zwei Minuten.
   Ungeprüft: alles an Steams Verhalten (siehe Liste in `docs/STEAM-TEST.md`).
 
+
+## P3 Sofort-Sync: Haken statt Takt (Zweig feat/realtime, docs/PLAN-REALTIME.md)
+
+Gilt für Quests, Museum, Welt-Fakten, NPC-Herzen und Geschenke, Heim und Deko, Abgabeboxen, Siegel. Die Spiel-Hooks markieren nur einen Bereich,
+der vorhandene Poll macht Diff, Senden und Abgleich; der Zeittakt (60 Bilder, Fakten 180) bleibt als Netz. **Nichts davon ist im Spiel gelaufen.**
+
+Vorbereitung: Zweig nur im Labor deployen (`tools/deploy.sh`), `tools/lab-up.sh`, `lab.sh cmd a|b "mmapi agent on"`. Zähler auf beiden zurücksetzen:
+`tools/mmapi.py a mp_lab_probe true` und `tools/mmapi.py b mp_lab_probe true`.
+Zeitmessung (Beispiel Gold-frei, Wert W lesen mit der Lesefunktion des jeweiligen Tests): in der Shell
+`t0=$(date +%s%N); <Änderung auf a>; until [ "$(tools/mmapi.py b <Lesefunktion> ...)" = "$W" ]; do :; done; echo $(( ($(date +%s%N)-t0)/1000000 )) ms`.
+Die Schleife über den Debug-Agenten misst nur auf etwa 0,1 bis 0,2 s genau; zählt die Reihenfolge, nicht die letzte Stelle. Jeden Test in beide
+Richtungen (a nach b, b nach a) und je dreimal laufen lassen; Mittel und Höchstwert notieren.
+
+Allgemein erwartet:
+- Zeit bis die andere Seite es zeigt: etwa 0,1 bis 0,2 s im LAN (vorher bis 1 s, Fakten bis 3 s). Mehr als 0,5 s heißt: der Haken hat nicht gefeuert, der Zeittakt hat es gefunden.
+- `mp_lab_probe` auf der ändernden Seite: der Zähler des Hooks steht auf mindestens 1 (`hook_quests`, `hook_museum`, `hook_fact`, `hook_npcs`, `hook_home`, `hook_boxes`, `hook_seals`),
+  `ev_hook_<Bereich>` ist größer 0, und `ev_net_<Bereich>` bleibt 0. Steht die Änderung nur in `ev_net_*`, hat das Netz sie gefunden: Haken fehlt oder wird umgangen, aufschreiben, welcher.
+- `fact_sig_mismatch` bleibt 0 (sonst liefern `T2R.read` und der Scan verschiedene Formen eines Fakts). `npc_hooks` ist true (false: NPC-Poll läuft alle 15 Bilder, das ist der Ersatzweg).
+  `wrapped` meldet quest, t2, decor alle true.
+- Kein zweites Ereignis mit demselben Inhalt auf der empfangenden Seite (kein Echo): `mp_lab_probe` dort zeigt für den Bereich weder `ev_hook_*` noch `ev_net_*` größer 0.
+- Keine neue Zeile `failed` oder `runtime error` in `lab.sh log a|b 300`.
+
+### P3.1 Quest annehmen, Etappe, abschließen
+- Schritte: 1. `lab.sh cmd a "quest start repair_the_bridge"`; Zeit bis `mp_lab_story "" repair_the_bridge "" ""` auf b stage 0 zeigt. 2. `lab.sh cmd a "quest progress repair_the_bridge"`; Zeit bis b die nächste Etappe zeigt.
+  3. Weiter bis zum Abschluss, Belohnungsfenster mit `lab.sh key a e` schließen; Zeit bis b done true zeigt. 4. Dasselbe von b nach a. 5. Einen Brief lesen (`mp_lab_read_letter museum_donation_wanted`), wieder Zeit bis b.
+- Erwartet: etwa 0,1 bis 0,2 s je Schritt; `hook_quests` und `hook_quest_fact` größer 0 (der Fakt `quest_*_in_progress` markiert auch). Gold und Ansehen kommen wie bisher einmal (Gold G+100 nur einmal, siehe Story T1).
+  Prüfen, dass ein Quest aus einem geladenen Spielstand (nicht in dieser Sitzung gestartet) ebenfalls meldet: Spiel auf a speichern, neu laden, Quest weiterführen; `wrapped.quest` bleibt true (neue Instanz, neuer Marker).
+
+### P3.2 Museum: Spende
+- Schritte: `lab.sh cmd a "add_set_items insect spring"`; `mp_lab_museum_basket luna_moth` auf a; `mp_lab_museum_donate` auf a; Zeit bis `mp_lab_museum luna_moth` auf b donated true zeigt. Dann von b nach a.
+- Erwartet: etwa 0,1 bis 0,2 s; `hook_museum` größer 0 (MMAPI `museum.donate_item`) und `hook_museum_fact` größer 0 (Fakt `museum_donated_*`, der Ersatzweg). Ist nur `hook_museum_fact` größer 0, fehlt der MOMI-Seam: aufschreiben. Belohnung des Satzes nur einmal und nur beim Spender, wie Museum T1.
+
+### P3.3 Welt-Fakten
+- Schritte: Einen geteilten Fakt schreiben, z. B. `mp_lab_story`-Szene oder `lab.sh cmd a "..."` , der einen `T2R.write` auslöst (eine Szene sehen: `cutscene_seen_*`; ein Quest-Fakt aus P3.1). Zeit bis `mp_lab_fact <name>` auf b denselben Wert zeigt.
+  Danach einen persönlichen Fakt (`gold`, `held_item`) ändern.
+- Erwartet: geteilter Fakt nach etwa 0,1 bis 0,2 s (vorher bis 3 s), `hook_fact` größer 0, `ev_hook_facts` größer 0. Persönliche Fakten tauchen in keinem Zähler auf und kommen nicht an. Löschen eines Fakts (Wert undefined) kommt als Löschung an.
+  Neuer Tag: viele Fakten auf einmal (mehr als 200 Namen) laufen über den Scan, kein Ruckeln über den Tageswechsel (`mp_lab_session` `job_us` für `facts_fast` unter 5 ms).
+
+### P3.4 NPC-Herzen und Geschenk
+- Schritte: `mp_lab_npc adeline` auf a und b (hp merken). `mp_lab_gift adeline coffee` auf b; Zeit bis `mp_lab_npc adeline` auf a die höhere hp und gift false zeigt. Dann Gespräch: `mp_lab_talk ryis` auf a; Zeit bis b spoken 1 zeigt.
+- Erwartet: etwa 0,1 bis 0,2 s; `hook_npcs` größer 0 (Filter `npc.heart_points` und Ereignis `npc.gift_received`). Ein Gespräch ohne Herzenspunkte (zweites am selben Tag) ändert nur Flags: das findet erst das Netz (bis 1 s), das ist so gewollt.
+  Mit `npc_hooks` false (altes MOMI) alle 15 Bilder (etwa 0,25 s).
+
+### P3.5 Heim und Deko
+- Schritte: Auf a Tapete oder Boden im Haus wechseln; Zeit bis `mp_lab_story`/Heimzustand auf b (Tapete sichtbar, `lab.sh shot b`). Haus aufrüsten, Hof erweitern (`lab.sh cmd a "farm expand"`), Obergeschoss kaufen.
+- Erwartet: Tapete und Boden etwa 0,1 bis 0,2 s (`hook_home`); Hoferweiterung, Hausgröße, Obergeschoss, Fassade über den Skalarvergleich (`hook_home_scalar`), ebenfalls etwa 0,1 bis 0,2 s.
+
+### P3.6 Abgabebox und Siegel (ui.menu_closed)
+- Schritte: Quest mit Abgabebox starten (`quest start repair_the_bridge`, `quest progress ...`), auf a die Box füllen (`mp_lab_box repair_the_bridge ore_stone 60` oder per Hand) und das Menü schließen. Zeit bis `mp_lab_box` auf b gleich zeigt.
+  Siegel: `mp_lab_seal` auf a, Menü schließen, Zeit bis b. Museumskorb: Menü schließen ohne zu spenden.
+- Erwartet: etwa 0,1 bis 0,2 s nach dem Schließen (nicht nach dem Einlegen: Menüs pausieren wie im Solo); `menu_closed_<Art>` im Zähler zeigt die Art des geschlossenen Menüs (Annahme `Storage` für Box, Siegel, Korb:
+  stimmt die Art nicht, den Namen hier eintragen). Offene Menüs lösen nichts aus; das Netz findet eine Box-Änderung spätestens nach 1 s.
+
+### P3.7 Echo, Rolle aus, neues Spiel
+- Schritte: Mit Rolle `off` (Titel, Solo) die Aktionen aus P3.1 bis P3.6 ausführen, danach `mp_lab_probe`; Spiel neu laden (Titel, Spielstand laden), danach `mp_lab_probe` (`wrapped` alle true, `install_*` zählt weiter).
+  Joinerin: `mp_lab_resync` auf b; danach keine zweite Änderung auf a auslösen.
+- Erwartet: Rolle aus: kein `hook_*`-Zähler steigt (die Haken tun nichts). Nach Neuladen sind die neuen Objekte wieder umhüllt. Nach dem Resync gibt es keinen Strom von Ereignissen von b zurück an a (`ev_*` auf b bleibt nach dem Anwenden 0).
+
+### P3.8 Relay reagiert sofort (Punkt 5)
+- Schritte: `lab.sh log a 300 | grep "File watcher"` (soll leer sein; sonst läuft das Relay im 50-ms-Takt). Last: eine Figur laufen lassen und die Zeit bis zur Anzeige beim Partner mit P3.1 vergleichen.
+  Relay-CPU: `top -p <Relay-PID>` mit und ohne laufendes Spiel (nur das Labor-Relay, nie das Dienst-Relay). Bei `out.json` im synchronisierten Ordner oder Netzlaufwerk (Windows-Probe) dieselbe Messung.
+- Erwartet: etwa 25 ms kürzer als vorher für alles (auch Figuren, Items, Gold); Relay-CPU nicht höher als vorher. Auf Windows ungeprüft: ob `FileSystemWatcher` jeden Schreibvorgang meldet (sonst greift der Takt von 100 ms, also bis 50 ms schlechter als vorher im Mittel).
