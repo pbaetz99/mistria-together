@@ -1252,3 +1252,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B18 Einladungscode löschen
 - Schritte: Auf a (Host) die Code-Zeile antippen, „-“ eingeben, bestätigen. Dann b ohne Code beitreten lassen.
 - Erwartet: Zeile zeigt „not set“, Konfiguration ohne Code, Relay startet neu. b kommt ohne Code hinein. Eingabe „none“ wirkt gleich; jeder andere Text bleibt als Code stehen.
+
+### B19 Ladetext bei einer Nachsynchronisation
+- Schritte: b ist auf a's Farm. Im Labor eine Ereignislücke erzwingen (b 20 s mit `kill -STOP` anhalten, a reichlich gießen, `kill -CONT`), sodass b eine Weltkopie anfordert.
+- Erwartet: Die Blende auf b zeigt „Catching up with <a>'s farm...“, nicht „Joining <a>'s farm...“. Beim ersten Beitritt weiterhin „Joining ...“, nach dem Schlafen „Waking up...“.

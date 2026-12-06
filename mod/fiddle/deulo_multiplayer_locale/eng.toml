@@ -41,6 +41,7 @@ join_code_empty        = "not set"
 # Text on the black screen while the farm is taken over ({} = the partner's name; same ending as the game's "Loading...")
 join_loading           = "Joining {}'s farm..."
 wake_loading           = "Waking up..."
+resync_loading         = "Catching up with {}'s farm..."
 
 # "Next Day" button while the partner is still awake ({} = their name)
 eod_waiting            = "Waiting for {}..."

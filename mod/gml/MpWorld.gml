@@ -644,7 +644,8 @@ function mp_world_fade_blocked() {
 }
 
 function mp_world_fade_start(_snap) {
-    var _key = global.mp_day_save_pending ? "wake_loading" : "join_loading";
+    // Waking: the day rolled. Already on the host's world: a catch-up copy (gap, resync), not a first join.
+    var _key = global.mp_day_save_pending ? "wake_loading" : (global.mp_world_adopted ? "resync_loading" : "join_loading");
     global.mp_fade = { snap: _snap, f: 0, step: "out", black: false };
     try {
         // finish() frees the sequence's text node once (LoadSequence.gml:48); a second start would write to a dead node
