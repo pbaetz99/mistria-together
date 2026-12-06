@@ -731,6 +731,12 @@ function mp_lab_table_erase(_cx, _cy) {
 }
 
 // Essence machine (sprinkler, ocarina statue) within 2 cells of _cx,_cy: _set >= 0 sets its essence, -1 reads.
+// "grid write" at cell _cx,_cy of this room instead of under the player (the debug command collides with her, Furniture.gml:2002).
+function mp_lab_write(_name, _cx, _cy) {
+    var _n = GRID.write_node(_cx, _cy, string_to_object_id(_name), Cardinal.South);
+    return _n == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y };
+}
+
 function mp_lab_essence(_cx, _cy, _set) {
     for (var _dy = -2; _dy <= 2; _dy++) {
         for (var _dx = -2; _dx <= 2; _dx++) {
