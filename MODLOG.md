@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Version 6: Plan für den Steam-Shim im Prozess, Linux-Spike und Windows-Skelett (Zweig feat/v6-shim)
+
+Gebaut: `docs/PLAN-V6-NETCODE.md` neu gefasst (Kanal über den eingebauten String-Weg `SetAchievement`, Lader je Betriebssystem, Proton-Labor). `native/shim-spike/`: Linux-`LD_PRELOAD`-Shim mit Loopback-Kanal, Harness und Steam-Attrappe. `native/common/`: Kanal-Kern in C11. `native/shim-windows/`: `steam_api64`-Proxy, `.def`-Generator, Einrichtungsskizze, CI-Datei (nicht aktiv). `tools/lab.sh` lädt den Shim nur mit `MISTRIA_LAB_SHIM`; `MpLab.gml` hat `mp_lab_shim_roundtrip`.
+Offline geprüft: `make -C native/shim-spike test` (32 Prüfungen je Modus, 0 Fehler, 1000 Round Trips mit 20 KB, im Mittel etwa 2,5 µs nur für Shim und Speicherkopie), Host-Test des Kanals mit ASan und UBSan, `gen_def.py`-Selbsttest, Proxy und Labor-DLL bauen als PE32+ unter `-Werror`, `tools/gmlcheck.sh` grün, `bash -n tools/lab.sh`.
+**Im Spiel ist nichts davon gelaufen.** Das Labor war belegt, kein Spielstart, kein Wine oder Proton.
+Es fehlt: Beleg, dass `buffer_get_address` einen nutzbaren Zeiger liefert (sonst bleibt nur der 1-Bit-Rückweg, der für den Netcode nicht reicht); Preload im Steam-Container und `process_vm_*` dort; echte Rufzeit der Builtins; Windows-Depot (lädt die EXE `steam_api64.dll`, DRM-Hülle, echte Exportliste); Netzteil und Relay-Anbindung; Hash-Check beim Start; `Setup-Shim.ps1` ist nie ausgeführt oder geparst; ASan und Mehrthread-Test für den Linux-Shim; EULA-Rückfrage bei NPC Studio; Signierung.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
