@@ -214,6 +214,7 @@ function mp_npc_sig() {
 
 function mp_npc_row(_st, _i, _all) {
     var _lp = NPCS[_i].location_position;
+    if _lp == undefined { return; } // not placed yet (Npc.gml starts with undefined)
     var _di = is_real(_lp.dyn_index) ? _lp.dyn_index : -1;
     var _ar = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
     var _nm = T2R.schedule_name(_i);
@@ -287,6 +288,7 @@ function mp_npc_join_tick(_st, _p) {
         var _w = _st.want[_i];
         if _w == undefined { continue; }
         var _lp   = NPCS[_i].location_position;
+        if _lp == undefined { continue; }
         var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
         var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (T2R.schedule_current_action_has_arrived(_i) ? 1 : 0) != _w.ar;
         if !_dloc && !_dsch { _w.since = -1; continue; }
