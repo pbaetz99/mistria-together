@@ -1404,7 +1404,8 @@ Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op g
 - SG5: nur Tastatur, wenn möglich Pad: Marken nehmen nie den Fokus.
 - SG6: b ohne Stand: Co-op > Join > Figurenwahl: Farmname von a in grün, Tippen tut nichts; danach auf b: Load zeigt a's Farmnamen und „Co-op guest“.
 - SG7: b mit adoptiertem Stand und eigenem Farmnamen: nach der Kopie zeigen Karte und Load a's Namen; die Sicherung behält ihren.
-- SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld gesperrt mit Standardname, kein Absturz.
+- SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld bleibt bearbeitbar (der Name des Hosts ist unbekannt, die Weltkopie setzt ihn später, falls sie einen hat), kein Absturz.
+- SG9: Gast-Sitzung, zurück zum Titel, New Game (ohne Neustart): `adopted` in der neuen Farm ist false, keine Marke „Co-op guest“.
 - Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
 
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster

@@ -84,12 +84,11 @@ function deulo_mp_farm_lock(_menu) {
                 var _h    = is_struct(_snap) ? _snap[$ "header"] : undefined;
                 _menu.mp_farm = (is_struct(_h) ? mp_world_farm_name(_h[$ "farm_name"]) : undefined) ?? "";
             }
-            if (_menu.mp_farm != "") {
-                _menu.ari.farm_name = _menu.mp_farm;
-                _menu.farm_field.text_node.set_text(_menu.mp_farm);
-            }
+            if (_menu.mp_farm == "") { return; } // the host's name is unknown (older build, unreadable copy): leave the field editable
+            _menu.ari.farm_name = _menu.mp_farm;
+            _menu.farm_field.text_node.set_text(_menu.mp_farm);
         }
-        _menu.farm_field.set_tap_callback(function() {}, [], true); // read-only, like birthday outside creation (CustomizationMenu.gml:211)
+        _menu.farm_field.listen_for_taps(false); // read-only: no pencil, no hover, taps and confirm ignored
         _menu.farm_field.text_node.set_lut(COMMON_LUT, CommonLutIndex.Green);
     } catch (_e) {
         mmapi_log_warn(DEULO_MP_MOD, "customization: could not lock the farm name: " + string(_e));
