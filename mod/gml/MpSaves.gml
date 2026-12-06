@@ -43,7 +43,7 @@ function deulo_mp_saves_decorate(_menu, _select) {
             if (_tag == undefined || array_length(_rows[_i].children) == 0) { continue; }
             var _box = _rows[_i].children[0].children;
             for (var _j = 0; _j < array_length(_box); _j++) {
-                if (instanceof(_box[_j]) != "TextNode" || _box[_j].get_text() != _data.name) { continue; }
+                if (_box[_j][$ "text"] != _data.name) { continue; } // only TextNode has .text (instanceof is not in this runner)
                 ANCHOR.text(_box[_j])
                     .set_align(Align.RightOut, Align.Middle)
                     .set_x(6)
