@@ -77,7 +77,7 @@ int  plat_udp_send(const plat_sock *s, const plat_addr *to, const void *buf, siz
  * ICMP errors from earlier sends (port unreachable) are skipped, like LiteNetLib's SIO_UDP_CONNRESET off. */
 long plat_udp_recv(const plat_sock *s, plat_addr *from, void *buf, size_t cap);
 /* Waits until one of n sockets is readable or timeout_ms passed (n = 0: plain sleep). Bit i set = socks[i] readable;
- * 0 = timeout; MP_E_ARG (n > PLAT_WAIT_MAX_SOCKS), MP_E_IO. */
+ * 0 = timeout; MP_E_ARG (n > PLAT_WAIT_MAX_SOCKS), MP_E_IO (also: a socket in socks was already closed). */
 int  plat_udp_wait(const plat_sock *socks, unsigned n, uint32_t timeout_ms);
 
 /* --- log ring: an mp_log sink any thread may call (lock held for one copy); the net thread empties it into a file. */

@@ -464,9 +464,12 @@ int plat_udp_wait(const plat_sock *socks, unsigned n, uint32_t timeout_ms)
     if (rc < 0)
         return MP_E_IO;
     int mask = 0;
-    for (unsigned i = 0; i < n; i++)
+    for (unsigned i = 0; i < n; i++) {
+        if (p[i].revents & POLLNVAL)   /* closed fd: report it, or the caller would spin on a 0 ms "timeout" */
+            return MP_E_IO;
         if (p[i].revents & (POLLIN | POLLERR))   /* POLLERR: a queued ICMP error, recv skips it */
             mask |= 1 << i;
+    }
     return mask;
 }
 

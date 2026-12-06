@@ -259,6 +259,7 @@ static void test_udp_family(const char *ip, int family)
     plat_addr closed = lb;
     plat_udp_close(&b);
     MP_CHECK(b.h == -1);
+    MP_CHECK(plat_udp_wait(&both[1], 1, 500) == MP_E_IO);   /* stale copy of a closed socket: an error, not a timeout */
     MP_CHECK(plat_udp_send(&a, &closed, "x", 1) == MP_OK);
     usleep(20000);
     MP_CHECK(plat_udp_recv(&a, &from, buf, sizeof buf) == MP_E_AGAIN);
