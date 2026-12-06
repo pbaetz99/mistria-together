@@ -101,8 +101,10 @@ function mp_hook_wrap_aq(_aq) {
 }
 
 function mp_hook_sweep_quests() {
-    var _ks = QUEST_LOG.active.keys();
-    for (var _i = 0; _i < array_length(_ks); _i++) { mp_hook_wrap_aq(QUEST_LOG.active.get(_ks[_i])); }
+    try { // called from the quest poll: a failure here must not stop that poll
+        var _ks = QUEST_LOG.active.keys();
+        for (var _i = 0; _i < array_length(_ks); _i++) { mp_hook_wrap_aq(QUEST_LOG.active.get(_ks[_i])); }
+    } catch (_e) { mp_prog_err("hook_sweep", _e); }
 }
 
 // Once per object instance. Called from every progress tick, cheap when everything is wrapped.
@@ -168,8 +170,13 @@ function mp_hook_menu_closed(_ctx) {
 function mp_hook_npc_ok() {
     var _r = global[$ "mp_hook_npc"];
     if (_r == undefined) {
-        try { _r = (mmapi_hook_exists("npc.heart_points") == true) && (mmapi_hook_exists("npc.gift_received") == true); }
-        catch (_e) { _r = false; }
+        var _a = undefined;
+        var _b = undefined;
+        try { _a = mmapi_hook_exists("npc.heart_points"); _b = mmapi_hook_exists("npc.gift_received"); }
+        catch (_e) { _a = false; }
+        // undefined = the hook catalog is not loaded yet: use the fallback now, ask again next tick
+        if (_a == undefined || _b == undefined) { return false; }
+        _r = (_a == true) && (_b == true);
         global.mp_hook_npc = _r;
     }
     return _r;
@@ -196,10 +203,12 @@ function mp_prog_dirty_clear(_st) {
 // FARM_EXPANDED, house size, upper floor and variant are set directly (obj_ryis_store.gml:110-125, 303-311): no
 // method to wrap, so these four are compared every tick. Wallpaper and flooring come through the wrapped apply_*.
 function mp_prog_home_scalars(_st) {
-    var _hs = string(FARM_EXPANDED) + "|" + string(DECOR.size_upgrade) + "|" + string(DECOR.upper_floor) + "|" + string(DECOR.variant);
-    if (_st.hs == _hs) { return; }
-    if (_st.hs != undefined) { _st.dirty.home = MP_HOOK_PASSES; mp_probe("hook_home_scalar"); }
-    _st.hs = _hs;
+    try { // called straight from the tick, not through mp_prog_guarded
+        var _hs = string(FARM_EXPANDED) + "|" + string(DECOR.size_upgrade) + "|" + string(DECOR.upper_floor) + "|" + string(DECOR.variant);
+        if (_st.hs == _hs) { return; }
+        if (_st.hs != undefined) { _st.dirty.home = MP_HOOK_PASSES; mp_probe("hook_home_scalar"); }
+        _st.hs = _hs;
+    } catch (_e) { mp_prog_err("hook_home_scalar", _e); }
 }
 
 // Facts written since the last tick (T2R.write names in dfacts): compare just those with the baseline and send the
