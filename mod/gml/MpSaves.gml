@@ -18,14 +18,45 @@ function deulo_mp_save_tag(_data, _cache) {
     return (_d[$ "role"] == "host") ? "save_tag_host" : undefined;
 }
 
-// Path of the joiner's newest Co-op guest save (the list is newest first), or undefined.
-function deulo_mp_saves_newest_guest() {
+// The saves (load_menu_data entries, newest first) that carry the given tag.
+function deulo_mp_saves_tagged(_tag) {
     var _cache = {};
+    var _out   = [];
     for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
         var _data = Setup.load_menu_data.get(_i);
-        if (deulo_mp_save_tag(_data, _cache) == "save_tag_guest") { return _data.path; }
+        if (deulo_mp_save_tag(_data, _cache) == _tag) { array_push(_out, _data); }
     }
-    return undefined;
+    return _out;
+}
+
+// Path of the joiner's newest Co-op guest save, or undefined.
+function deulo_mp_saves_newest_guest() {
+    var _guest = deulo_mp_saves_tagged("save_tag_guest");
+    return (array_length(_guest) > 0) ? _guest[0].path : undefined;
+}
+
+// The Co-op flow's Load Game list for the host's Continue: the Load menu builds its rows from Setup.load_menu_data
+// (LoadMenu.gml:40), so for as long as it shows, that list holds only _only. _off puts the full list back. Everything outside
+// the flow sees the game's own list.
+function deulo_mp_saves_filter_on(_only) {
+    var _rt = __deulo_multiplayer_runtime();
+    if (_rt[$ "saves_all"] == undefined) { _rt.saves_all = Setup.load_menu_data; }
+    var _list = List();
+    for (var _i = 0; _i < array_length(_only); _i++) { _list.push(_only[_i]); }
+    Setup.load_menu_data = _list;
+}
+
+// A save deleted in the filtered list is gone from disk but still in the full one: those rows are dropped here.
+function deulo_mp_saves_filter_off() {
+    var _rt  = __deulo_multiplayer_runtime();
+    var _all = _rt[$ "saves_all"];
+    if (_all == undefined) { return; }
+    _rt.saves_all = undefined;
+    var _list = List();
+    for (var _i = 0; _i < _all.count(); _i++) {
+        if (file_exists(_all.get(_i).path)) { _list.push(_all.get(_i)); }
+    }
+    Setup.load_menu_data = _list;
 }
 
 // Rows are scroller.root.children[i] in the order of Setup.load_menu_data (LoadMenu.gml:40-60). The tag hangs on the name
