@@ -30,6 +30,9 @@ public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientT
     /// <summary>Kept in update/ for the owner only (it holds the join code); never written to the log.</summary>
     public static void Remember(UpdateStore store, LastSession last)
     {
+        // A start that cannot work (no code, join without an address) must not overwrite a session that did.
+        if (!RelayProtocol.IsUsableCode(last.Code) || (last.Mode != "host" && last.Where.Trim().Length == 0))
+            return;
         try
         {
             Directory.CreateDirectory(store.Root);

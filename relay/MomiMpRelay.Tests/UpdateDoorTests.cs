@@ -235,6 +235,10 @@ public sealed class UpdateDoorTests : IDisposable
         UpdateDoor.Remember(kit.Store, new LastSession("join", "10.0.0.2", 7777, Code));
         UpdateDoor.Remember(kit.Store, new LastSession("join", "10.0.0.3", 7778, Code));
         Assert.Equal(new LastSession("join", "10.0.0.3", 7778, Code), UpdateDoor.Recall(kit.Store));
+        // a start that cannot work (code dialog confirmed empty, no address) keeps the good memory
+        UpdateDoor.Remember(kit.Store, new LastSession("host", "", 7779, ""));
+        UpdateDoor.Remember(kit.Store, new LastSession("join", " ", 7779, Code));
+        Assert.Equal(new LastSession("join", "10.0.0.3", 7778, Code), UpdateDoor.Recall(kit.Store));
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(kit.Store.Root, "last_session.json")));
     }
