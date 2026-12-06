@@ -1,0 +1,4 @@
+# Mod-Aufrufe, die weder die Mod definiert noch Spiel/MMAPI-GML je benutzt, aber bewusst erlaubt sind. Jede Zeile: name  # Begruendung.
+time_source_create  # nur MpLab.gml (Labor-Messung mp_lab_ghost_rec), in try/catch, Fehler landet im Ergebnis; nie im Spielbetrieb
+time_source_start   # wie time_source_create
+time_source_destroy # wie time_source_create

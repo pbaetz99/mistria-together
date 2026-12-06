@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mod aus einem Checkout (Standard: dieses Repo) installieren. Standard ist das TESTLABOR: eine eigene Spielkopie unter
 # ~/.cache/mistria-lab/home (MOMI sucht Spiel und Mod-Ordner relativ zu HOME, darum läuft es mit HOME=Laborordner).
-# Das echte Steam-Spiel nur mit --prod. MOMI prüft vorher alle GML-Dateien (momi-gml-check).
+# Das echte Steam-Spiel nur mit --prod. Vorher prüft tools/gmlcheck.sh alle GML-Dateien (Syntax per momi-gml-check, Funktionsaufrufe per gmlcalls.py).
 # Laufende Spiele des Ziels behalten die alten Assets bis zum Neustart.
 # Aufruf: deploy.sh [--prod] [checkout-pfad]
 set -euo pipefail
