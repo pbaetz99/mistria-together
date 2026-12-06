@@ -258,7 +258,7 @@ function mp_scan_storage() {
     var _p  = mp_ticks(30);
     var _ph = global.mp_store_tc % _p;
     global.mp_store_tc++;
-    if _ph == 0 {
+    if _ph == 0 || global.mp_store_cal != CALENDAR.time { // the day change is checked every tick: slices must not diff what the new day did to the machines
         var _c = STORAGE_NODES.count();
         var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
         for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
