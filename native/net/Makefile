@@ -1,7 +1,8 @@
 # Net part (docs/PLAN-V6-INPROCESS.md, AP1). Every *.c here, tests/test_*.c and fuzz/fuzz_*.c are picked up by wildcard, so
 # wave-1 packages add files without touching this Makefile.
 #   make            libmpnet.so (product flags)
-#   make test       glibc ceiling and export check of libmpnet.so, then every tests/test_*.c with ASan/UBSan
+#   make test       glibc ceiling and export check of libmpnet.so, then every tests/test_*.c with ASan/UBSan and with product flags
+#                   (stack leftover checks only see real stack frames, not ASan's fake stack)
 #   make tsan       every tests/test_*.c with TSan
 #   make fuzz-smoke every fuzz/fuzz_*.c for FUZZ_SECONDS (seeds from fuzz/corpus/<name>/ if present; a finding is saved as build/fuzz/<name>-crash-*)
 SHELL = /bin/bash
@@ -50,13 +51,13 @@ libmpnet.so: $(B)/prod/libnet.a
 $(B)/fuzz/fz/%: fuzz/%.c $(B)/fuzz/libnet.a $(HDR)
 	@mkdir -p $(@D) && $(CC) $(DBG) $(WARN) $(ASAN) -fsanitize=fuzzer $< $(B)/fuzz/libnet.a -o $@
 
-test: libmpnet.so $(addprefix $(B)/asan/bin/,$(TESTS))
+test: libmpnet.so $(addprefix $(B)/asan/bin/,$(TESTS)) $(addprefix $(B)/prod/bin/,$(TESTS))
 	@top=$$(objdump -T libmpnet.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 | cut -c7-); \
 	  echo "glibc ceiling of libmpnet.so: $$top (limit $(GLIBC_MAX))"; \
 	  [ "$$(printf '%s\n%s\n' $$top $(GLIBC_MAX) | sort -V | tail -n 1)" = "$(GLIBC_MAX)" ] || { echo "glibc symbol too new"; exit 1; }
 	@steam=$$(objdump -T libmpnet.so | awk '$$2 == "g" && $$4 == ".text" {print $$NF}' | grep -E '^Steam' || true); \
 	  [ -z "$$steam" ] || { echo "libmpnet.so must not export Steam names (the loader owns ../expected-imports.txt): $$steam"; exit 1; }
-	@set -e; for t in $(TESTS); do $(B)/asan/bin/$$t; done
+	@set -e; for t in $(TESTS); do $(B)/asan/bin/$$t; $(B)/prod/bin/$$t > /dev/null; done
 
 tsan: $(addprefix $(B)/tsan/bin/,$(TESTS))
 	@set -e; for t in $(TESTS); do $(B)/tsan/bin/$$t; done

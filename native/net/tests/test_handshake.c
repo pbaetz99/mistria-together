@@ -8,6 +8,7 @@
 #include "../handshake.h"
 #include "../srp.h"
 #include "../mp_err.h"
+#include "monocypher.h"
 #include "handshake_vectors_cs.h"
 #include <stdlib.h>
 #include <string.h>
@@ -197,6 +198,34 @@ static void hostile(void)
     MP_CHECK(mp_hs_joiner_proved(&j, acc, sizeof acc) == MP_E_AUTH);
 }
 
+/* README rule 6: the code must not survive as BearSSL leftovers (SHA-256 schedule and out buffer) on the net thread's stack.
+ * Only meaningful without ASan, whose fake stack hides the leftovers: make tsan and the prod run of make test check it. */
+static const char stack_code[] = "abcd-efgh-jkm";
+
+static __attribute__((noinline)) void stack_join_start(void)
+{
+    mp_hs_joiner j;
+    uint8_t key[sizeof stack_code - 1], nonce[16] = {0}, hello[MP_HS_HELLO_BYTES];
+    memcpy(key, stack_code, sizeof key);
+    MP_CHECK(mp_hs_joiner_start(&j, key, sizeof key, 7, 9, nonce, hello) == MP_OK);
+    mp_hs_joiner_wipe(&j);
+    crypto_wipe(key, sizeof key);
+}
+
+/* Counts the code in the stack region the call above used; unsigned char with its address taken is never a trap value. */
+static __attribute__((noinline)) int stack_code_hits(void)
+{
+    volatile uint8_t below[8192];
+    int hits = 0;
+    for (size_t i = 0; i + sizeof stack_code - 1 <= sizeof below; i++) {
+        size_t k = 0;
+        while (k < sizeof stack_code - 1 && below[i + k] == (uint8_t)stack_code[k])
+            k++;
+        hits += k == sizeof stack_code - 1;
+    }
+    return hits;
+}
+
 static int urandom(uint8_t *p, size_t n)
 {
     FILE *f = fopen("/dev/urandom", "rb");
@@ -250,6 +279,8 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < sizeof cs_hs_vectors / sizeof cs_hs_vectors[0]; i++)
         replay(&cs_hs_vectors[i]);
     hostile();
+    stack_join_start();
+    MP_CHECK(stack_code_hits() == 0);
     int proved;
     for (int seed = 0; seed < 4; seed++) {
         MP_CHECK(c_to_c("momi-mp/abc", 0, 0, "momi-mp/abc", 0, 0, seed, &proved) == MP_OK && proved);

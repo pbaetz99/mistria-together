@@ -2,7 +2,8 @@
  * SHA-256 as SteamHandshake.cs uses them (plan 4.1): k = H(N | PAD(g)), u = H(PAD(A mod N) | PAD(B mod N)),
  * host B = (k*v mod N + g^b) mod N and S = (A*v^u)^b mod N, joiner A = g^a and S = (B - k*g^x mod N)^(u*x + a) mod N.
  * x = H(salt | H(identity ":" key)) is made by handshake.c. Elements are 256 bytes big-endian (Fixed in SteamHandshake.cs).
- * Constant time in the secret values (BearSSL i31, fixed exponent lengths). Every call wipes the work area before it returns. */
+ * Constant time in the secret values (BearSSL i31, fixed exponent lengths). Every call wipes the work area and the stack its
+ * callees used before it returns. */
 #ifndef MP_SRP_H
 #define MP_SRP_H
 #include <stddef.h>

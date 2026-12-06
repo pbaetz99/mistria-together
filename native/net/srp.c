@@ -119,6 +119,7 @@ int mp_srp_host_public(mp_srp_work *w, const uint8_t x[32], const uint8_t b[MP_S
         br_i31_encode(B, MP_SRP_BYTES, w->t[2]);
     }
     crypto_wipe(w, sizeof *w);
+    mp_crypto_scrub_stack();
     return rc;
 }
 
@@ -143,6 +144,7 @@ int mp_srp_host_secret(mp_srp_work *w, const uint8_t v[MP_SRP_BYTES], const uint
     if (rc == MP_OK)
         br_i31_encode(S, MP_SRP_BYTES, w->t[2]);
     crypto_wipe(w, sizeof *w);
+    mp_crypto_scrub_stack();
     return rc;
 }
 
@@ -173,5 +175,6 @@ int mp_srp_joiner(mp_srp_work *w, const uint8_t x[32], const uint8_t a[MP_SRP_PR
     if (rc == MP_OK)
         br_i31_encode(S, MP_SRP_BYTES, w->t[0]);
     crypto_wipe(w, sizeof *w);
+    mp_crypto_scrub_stack();
     return rc;
 }

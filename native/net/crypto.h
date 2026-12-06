@@ -12,7 +12,8 @@
 #define MP_ED25519_PUB    32u
 #define MP_ED25519_SIG    64u
 
-/* One-shot SHA-256; the context on the stack is wiped, so it may hash secrets. */
+/* One-shot SHA-256; the context on the stack is wiped. BearSSL's round and out still leave the last block on the stack, so
+ * a public entry that hashes secrets calls mp_crypto_scrub_stack before it returns. */
 void mp_sha256(uint8_t out[MP_SHA256_BYTES], const void *data, size_t len);
 
 typedef struct mp_hmac_sha256 {
@@ -23,6 +24,10 @@ typedef struct mp_hmac_sha256 {
 void mp_hmac_sha256_init(mp_hmac_sha256 *h, const void *key, size_t key_len);
 void mp_hmac_sha256_update(mp_hmac_sha256 *h, const void *data, size_t len);
 void mp_hmac_sha256_final(mp_hmac_sha256 *h, uint8_t out[MP_SHA256_BYTES]);
+
+/* Wipes the 4 KiB of stack below the caller's frame, where its callees ran (SHA-256 schedule w[64], out buffer, bignum
+ * windows). Deep enough for every callee chain of handshake.c and srp.c (about 1.2 KiB at -O2). */
+void mp_crypto_scrub_stack(void);
 
 /* MP_OK when sig is a valid Ed25519 signature of msg under pub, else MP_E_AUTH (also for a non-canonical S or a bad key),
  * MP_E_ARG for NULL pointers. */

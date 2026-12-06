@@ -49,6 +49,15 @@ void mp_hmac_sha256_final(mp_hmac_sha256 *h, uint8_t out[MP_SHA256_BYTES])
     crypto_wipe(h, sizeof *h);
 }
 
+#define SCRUB_BYTES 4096u
+
+/* noinline and in its own unit, so its frame lies where the caller's callees ran */
+__attribute__((noinline)) void mp_crypto_scrub_stack(void)
+{
+    uint8_t z[SCRUB_BYTES];
+    crypto_wipe(z, sizeof z);
+}
+
 int mp_ed25519_check(const uint8_t sig[MP_ED25519_SIG], const uint8_t pub[MP_ED25519_PUB], const void *msg, size_t len)
 {
     if (!sig || !pub || (!msg && len))

@@ -112,6 +112,7 @@ int mp_hs_host_start(mp_hs_host *h, mp_srp_work *w, const void *key, size_t key_
     int rc = mp_srp_host_public(w, x, h->b, h->v, h->B);
     crypto_wipe(inner, sizeof inner);
     crypto_wipe(x, sizeof x);
+    mp_crypto_scrub_stack();
     if (rc != MP_OK) {
         mp_hs_host_wipe(h);
         return rc;
@@ -148,6 +149,7 @@ int mp_hs_host_verify(mp_hs_host *h, mp_srp_work *w, const uint8_t *auth, size_t
     crypto_wipe(S, sizeof S);
     crypto_wipe(m1, sizeof m1);
     mp_hs_host_wipe(h);
+    mp_crypto_scrub_stack();
     return rc;
 }
 
@@ -161,6 +163,7 @@ int mp_hs_joiner_start(mp_hs_joiner *j, const void *key, size_t key_len, uint64_
     j->host_id = host_id;
     memcpy(j->nonce, nonce, MP_HS_NONCE_BYTES);
     inner_hash(j->inner, key, key_len, joiner_id, host_id);
+    mp_crypto_scrub_stack();
     hello[0] = MP_WIRE_HELLO;
     memcpy(hello + 1, nonce, MP_HS_NONCE_BYTES);
     j->stage = 1;
@@ -195,6 +198,7 @@ int mp_hs_joiner_answer(mp_hs_joiner *j, mp_srp_work *w, const uint8_t *challeng
     crypto_wipe(a, sizeof a);
     crypto_wipe(x, sizeof x);
     crypto_wipe(S, sizeof S);
+    mp_crypto_scrub_stack();
     return rc;
 }
 
