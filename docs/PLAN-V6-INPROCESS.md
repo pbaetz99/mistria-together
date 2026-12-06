@@ -179,3 +179,68 @@ Kleiner: Steam-Anzeige „läuft“, solange der Helfer auf das Spielende wartet
 - **Belegt:** siehe Stichproben in Abschnitt 6; dazu `SetUnhandledExceptionHandler` ab .NET 10 (Learn).
 - **Annahmen:** Steam aus zwei Threads verträglich; GC hält den Spielthread nie an; der Handler greift unter NativeAOT für alle Threads; das Spiel ruft `SteamAPI_Shutdown` beim Beenden oder endet ohne Steam-Aufrufe danach; unbekannte Callback-IDs stören das Spiel nicht; rundll32-Helfer überlebt das Spielende; „Dateien überprüfen“ lässt Zusatzdateien liegen.
 - **Offen:** Größe und Ladezeit der Bibliothek, Firewall-Verhalten von Steam-ICE im Spielprozess, Kosten einer Codesignatur, Zeitpunkt, zu dem UDP entfällt.
+
+## 10. Gegenprüfung
+
+Stand 06.12.2026, adversarial, nur Lesen von Plan, Relay-Quellen (`r52b4`), Shim-Quellen und Microsoft Learn. Nichts gebaut, nichts im Spiel geprüft.
+
+**Urteil: trägt mit Änderungen.** Route B bleibt richtig, aber sieben Wege zu Absturz, Hängen oder „Spiel startet nicht“ fehlen in Plan oder Gates, und das Update ohne Exe ist nur auf Windows und nur für die Netz-DLL gelöst.
+
+### 10.1 Absturz- und Hängewege, die der Plan nicht abdeckt
+
+| # | Weg | Warum offen | Änderung |
+|---|---|---|---|
+| 1 | **Hängen beim Beenden (Windows).** `ExitProcess` beendet erst alle anderen Threads, dann laufen Detach-Routinen. Stirbt ein .NET-Thread, während er `steam_mu` hält, und ruft das Spiel danach `SteamAPI_Shutdown`, wartet der Shutdown-Hook ewig. Abschnitt 1.3 („höchstens ein laufender Steam-Aufruf“) stimmt dann nicht | Annahme, dass der Halter weiterlebt; G1 (6) prüft das Beenden nur unter Linux | `steam_mu` im Shutdown-Hook nur mit Zeitlimit (z. B. 200 ms, danach `steam_dead = 1` ohne Sperre und echtes `Shutdown`), auf Windows `CRITICAL_SECTION` statt SRW-Sperre. Beenden-Test (20× Menü, Alt+F4, Beenden während laufender Steam-Aufrufe) auch auf Windows in G3/AP13 |
+| 2 | **Signalreihenfolge Linux.** NativeAOT setzt `NullReferenceException` über `SIGSEGV` um. Steht ein Handler von Rust-Laufzeit oder Sentry vor dem .NET-Handler oder wird er nach dem Laden des Netzteils neu gesetzt, wird ein harmloser Nullzugriff im Netzteil zum Spielabsturz mit Bericht an den Hersteller | Risiko 2 nennt Signale, G1 prüft aber nur Ausnahmen und Spielabstürze, keinen Hardware-Fehler im verwalteten Code | G1 (3) um eine absichtliche `NullReferenceException` und einen `IndexOutOfRange` in einem verwalteten Thread nach 5 min Spiel erweitern; Erwartung: Handler fängt, Spiel läuft, kein Sentry-Ereignis. Windows dasselbe in G3 (vektorisierte Ausnahmebehandlung) |
+| 3 | **OpenSSL im Spielprozess (Linux).** `System.Security.Cryptography` (genutzt in `InstanceLock.cs`, `SteamHandshake.cs`, `SteamInvite.cs`, `UpdateTransfer.cs`, `UpdateBundle.cs`, `MomiRunner.cs`) lädt unter Linux `libcrypto` per `dlopen` zur Laufzeit. Das sieht `readelf -d` in G1 (2) nicht, und die Minimal-Bibliothek in AP1 nutzt diese Klassen nicht. Fehlt `libcrypto` im SLR-4-Container, fällt der Handshake aus; ist sie da, bringt sie eigene `atexit`-Aufräumarbeit ins Spiel | Lücke im Gate | Minimal-Bibliothek in AP1 ruft SHA-256, HMAC und den im Handshake benutzten Schlüsselcode; Abnahme: `/proc/<pid>/maps` im Container zeigt, welche `libcrypto` lädt, 20× Beenden ohne Absturz. Ausweg: Hashes auf Linux über BouncyCastle (schon Abhängigkeit) |
+| 4 | **`Process` und Signale (Linux).** `System.Diagnostics.Process` richtet in .NET unter Unix eine `SIGCHLD`-Behandlung ein. Im Spielprozess hätte das Netzteil dann Signalhandler, die das Spiel nicht kennt | Abschnitt 2 streicht nur `Console`/`CancelKeyPress` | Linux-Bibliothek ohne `MomiRunner`/`UpdateService`-Prozesspfade (Linux installiert ohnehin nicht selbst); Test: kein `Process`-Typ im AOT-Abbild (`--map`-Datei) |
+| 5 | **Smart App Control kippt später.** Laut Learn kann SAC aus der Bewertung in den Erzwingungsmodus wechseln (Toast „enters enforcement mode“). Dann blockt Windows den unsignierten Proxy, und das Spiel startet gar nicht, weil `steam_api64.dll` statisch importiert wird. Dasselbe, wenn Defender den Proxy nach einem Signatur-Update in Quarantäne legt. Kein Marker greift, weil kein Code läuft | Installer prüft nur einmal; „Spiel startet nicht“ fehlt in 1.4 | Bei Wert 2 kein stilles Installieren, sondern eine klare Abfrage mit Hinweis auf das spätere Kippen. In `LIES-MICH` und auf der Fehlerseite der erste Satz: „Spiel startet nicht → Steam, Eigenschaften, Spieldateien überprüfen, dann Koop reparieren“. Zeile in 1.4 ergänzen |
+| 6 | **Callback-Pumpe steht.** Ruft das Spiel `GetNextCallback` während Ladebildschirm, Szenenwechsel, Pause oder minimiertem Fenster nicht, kommen 1251/337 verspätet an; Steam-Sitzungsanfragen können verfallen. Kein Absturz, aber stilles Nicht-Verbinden | G2 misst nur 10 min Normalbetrieb | G2 ergänzen: Abstand der Hook-Aufrufe bei Szenenwechsel, Pause, minimiert, Overlay offen; Einladung über das Overlay annehmen, während ein Menü offen ist |
+| 7 | **Spiel-Update auf Windows ändert nur die EXE.** Der Nachpatch-Weg prüft dort nur die SHA der `steam_api64.dll`. Ruft eine neue EXE `InitFlat`, `GetNextCallback` oder `Shutdown` nicht mehr, startet das Netzteil nie oder der Shutdown-Hook fehlt (zurück zu Weg 1 ohne Sperre) | Abschnitt 4 verweist nur auf `PLAN-V6-NETCODE.md` Abschnitt 4 | Nachpatch prüft auf Windows auch die Importe der EXE gegen `expected-imports.txt` (das Depot liegt im Labor), nicht nur die DLL-SHA |
+
+Geprüft und **abgedeckt**: „Dateien überprüfen“ und ein Spiel-Update mit neuer `steam_api64.dll` überschreiben den Proxy, das Spiel läuft solo, der Mod meldet es (Abschnitt 4). Der Proxy wird aus allen Exporten des Originals erzeugt (`gen_def.py`), eine neue EXE mit neuem Import bricht den Start also nicht, solange die DLL gleich bleibt. Spielende und Rückkehr ins Hauptmenü beenden das Netzteil nicht. `async void` gibt es im Relay nicht; eigene Threads nur in `InstanceLock.cs:28`.
+
+### 10.2 Ist das Update ohne Exe gelöst?
+
+Teilweise.
+
+- **Gelöst:** Netz-DLL und Mod-Dateien auf Windows, unabhängig vom Shutdown-Hook, mit sichtbarem Rückfall.
+- **Nicht gelöst:** Der Proxy ist der C-Teil auf dem Spielthread und damit der absturzträchtigste Code. Er lässt sich nur per `Setup.bat` erneuern. Eine neue Netz-DLL mit neuer ABI legt Koop bis dahin still (`abi_mismatch`). **Änderung:** Das Bündel-Manifest trägt `abi`; `UpdateInstaller` baut ein Bündel nur ein, wenn `abi` zum laufenden Proxy passt, sonst `mp_update.json` = `needs_setup` und Hinweis im Mod.
+- **Rückroll bei nativem Ladeabsturz:** Stirbt die neue DLL schon beim Laden, schreibt .NET kein `net.crashed`; heute führt das erst nach zwei Spielabstürzen zu „Netzteil aus“, aber nicht auf `.bak`. **Änderung:** Ein unsauberes `net.running` im ersten Start nach einem Update löst direkt den Rückroll auf `.bak` aus.
+- **`rundll32` ist selbst ein Schadcode-Muster.** Ein unsignierter DLL-Export aus `%LOCALAPPDATA%` über `rundll32.exe` ist eine bekannte Missbrauchstechnik, gleiche Klasse wie das verworfene versteckte PowerShell. Die Begründung in Abschnitt 3.6 trägt so nicht. **Änderung:** G3 prüft das mit Defender-Cloudschutz und Verhaltensüberwachung an. Bei Meldung wird `Update-Einbauen.bat` der Standardweg und `rundll32` entfällt.
+- **Wettlauf beim Spielstart:** Gelingt `CREATE_BREAKAWAY_FROM_JOB`, lässt Steam einen neuen Spielstart zu, während MOMI noch `data.win` patcht. **Änderung:** AP12 testet „Spiel starten während des Einbaus“; der Installer muss den Start erkennen und abbrechen oder warten.
+- Linux bleibt Handbetrieb wie heute (in Ordnung, Host ist der Herausgeber).
+
+### 10.3 Ist die Sicherheit gleichwertig?
+
+Nicht ganz; Abschnitt 5 nennt die Absturzkopplung, es fehlen zwei Punkte:
+- **Speicherabbilder an den Hersteller:** Ein Spielabsturz, auch ein fremder, schickt über Sentry Speicher des Spielprozesses an den Hersteller. Darin liegen jetzt Sitzungsschlüssel, Beitrittscode und Steam-ID des Partners. Heute liegt das in einem getrennten Prozess. **Schlechter.** Gegenmittel: Geheimnisse nur kurz im Speicher halten, Beitrittscode nach dem Handshake überschreiben; im Plan als bewusstes Restrisiko führen.
+- **Globale Steam-Einstellungen:** `SteamworksApi` setzt Senderaten mit `ScopeGlobal`; im Prozess gilt das für das ganze Spiel. Heute harmlos, weil das Spiel keinen Zugriff auf `SteamNetworkingSockets` holt. Beim Nachpatch beobachten, falls das Spiel eines Tages eigenes Steam-Netzwerk nutzt.
+
+### 10.4 Stimmen die Belege?
+
+Stichproben bestätigt: 8 271 Relay-Zeilen; `SteamFlat.cs:30-32` (1251, 1252, 337, 264 Byte); `SteamworksApi.cs:19`; `LiteNetClient.cs:59` und `:69`; `shim.c:43` (`is_game`); Relay nutzt die AppID des Spiels (`SteamSetup.cs:6`), Mischbetrieb über Steam passt also. SAC-Werte 0/1/2 und Ereignisse 3076/3077 bestätigt (Learn).
+
+Ungenau:
+1. Abschnitt 1.2 zählt die Steam-Nutzung des Spiels unvollständig auf. `expected-imports.txt` enthält auch `ISteamNetworkingSockets_CloseConnection`/`CloseListenSocket` und `ManualDispatch_GetAPICallResult`. Das Spiel verarbeitet also Call-Results; die Regel „keine `SteamAPICall_t`“ ist darum Pflicht, nicht nur Vorsicht.
+2. Die Firewall-Aussage „Abfrage erst bei UDP-`bind()` mit Port ungleich 0“ stammt aus dem Learn-Artikel „Windows Firewall for Game Developers“ aus der Zeit von XP SP2. Auf Windows 11 ist sie erst durch G4 belegt.
+
+### 10.5 Fehlt eine Relay-Funktion?
+
+- **Sofortiger Absturzbericht an den Partner fehlt.** Heute überlebt das Relay den Spielabsturz und schickt `error_log.json` noch in der laufenden Sitzung (`CrashReporter`). Im Prozess sieht der Partner nur einen Verbindungsabbruch. Der Bericht kommt erst, wenn beide wieder verbunden sind. Diesen Verlust im Plan als Verhaltensänderung führen und den Mod-Text bei Verbindungsabbruch anpassen.
+- Sonst ist alles abgebildet: `Configuration/` (Sperre, Verzeichnisse), `Status/`, `Snapshots/`, `FileSystem/`, `Steam/`, `Update/`, `Crash/`, `Modes/` (nur `auto`).
+
+### 10.6 Nötige Änderungen, kurz
+
+1. Shutdown-Hook: Sperre mit Zeitlimit, auf Windows `CRITICAL_SECTION`; Beenden-Tests auch auf Windows.
+2. G1/G3: Hardware-Ausnahmen (Nullzugriff) im verwalteten Code, kein Sentry-Ereignis.
+3. AP1: Krypto-Klassen in die Minimal-Bibliothek, `libcrypto` im Container nachweisen oder BouncyCastle nehmen.
+4. Linux-Bibliothek ohne `Process`.
+5. SAC Wert 2 nicht still installieren; „Spiel startet nicht“ in 1.4 und in die Anleitung.
+6. G2: Pumpenabstände bei Szenenwechsel, Pause, minimiert, Overlay.
+7. Nachpatch Windows: EXE-Importe prüfen.
+8. Update: `abi` im Manifest, Rückroll bei Ladeabsturz nach Update, `rundll32` in G3 gegen Defender-Verhalten, Start-während-Einbau-Test.
+9. Sicherheit: Sentry-Speicherabbild als Restrisiko, Geheimnisse kurz halten.
+10. Verlust des Sofort-Absturzberichts dokumentieren.
+
+Geschätzter Mehraufwand: 8 bis 12 h (Schätzung), vor allem in AP1, AP2, AP3 und AP12.
