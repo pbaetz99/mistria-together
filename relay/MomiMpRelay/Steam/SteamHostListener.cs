@@ -33,6 +33,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
         var inbound = new List<SteamInbound>();
         ISteamApi? api = null;
         var noPartnerLogged = false;
+        var steamOffShown = false;
 
         void Closed(SteamPeer peer, string why)
         {
@@ -157,11 +158,25 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                             Handle(api, message);
                         Housekeeping();
                         noPartnerLogged = false;
+                        if (steamOffShown)
+                        {
+                            steamOffShown = false;
+                            events.Status?.Invoke(null);
+                        }
                     }
-                    else if (!noPartnerLogged && !runtime.Unsupported)
+                    else
                     {
-                        noPartnerLogged = true;
-                        RelayLogger.Info($"[STEAM] Not connected to Steam yet: {runtime.LastError ?? "starting"}.");
+                        if (!noPartnerLogged && !runtime.Unsupported)
+                        {
+                            noPartnerLogged = true;
+                            RelayLogger.Info($"[STEAM] Not connected to Steam yet: {runtime.LastError ?? "starting"}.");
+                        }
+                        // The host's menu says so too; UDP stays open meanwhile.
+                        if (!steamOffShown && runtime.SteamFailed)
+                        {
+                            steamOffShown = true;
+                            events.Status?.Invoke("steam_off");
+                        }
                     }
                 }
                 catch (Exception ex)

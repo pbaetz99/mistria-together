@@ -1272,3 +1272,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B23 Belegter Port wird im Menü gemeldet
 - Schritte: Auf dem Host-PC vor dem Spielstart ein anderes Programm an UDP 7777 binden (z. B. `nc -u -l 7777`). Spiel starten, Co-op-Menü, „Meine Farm öffnen“.
 - Erwartet: Statuszeile zeigt den Text zu `status_port_busy` statt „Farm open, waiting…“; mp_status.json enthält `state: error, detail: port_busy`. Nach Freigabe des Ports und erneutem „Meine Farm öffnen“ (neue seq) öffnet die Farm normal.
+
+### B24 Host ohne Steam sieht es in der Statuszeile
+- Schritte: Auf dem Host-PC das Spiel ohne laufendes Steam starten (oder die Steam-Bibliothek unerreichbar machen, z. B. `--steam` mit falschem Pfad), Co-op-Menü, „Meine Farm öffnen“, kein Partner verbunden.
+- Erwartet: Statuszeile zeigt den Text zu `status_hosting_steam_off` (Farm offen im Netz, Steam nicht erreichbar) statt „Farm open, waiting…“; mp_status.json enthält `state: listening, detail: steam_off`. Sobald Steam läuft, verschwindet `detail` und die Zeile zeigt wieder „waiting for your partner“; mit verbundenem LAN-Partner steht immer „On your farm with …“.

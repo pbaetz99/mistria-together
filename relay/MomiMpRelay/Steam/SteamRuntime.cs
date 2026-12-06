@@ -24,6 +24,9 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
     /// <summary>The library cannot be used at all (already logged once); Steam stays off.</summary>
     public bool Unsupported { get { lock (_gate) return _unsupported; } }
 
+    /// <summary>Steam itself refused to start (not: the game is not running yet); cleared once it is up.</summary>
+    public bool SteamFailed { get { lock (_gate) return _lastLogged is not null; } }
+
     /// <summary>The live Steam connection, starting it if needed; null while that is not possible (see LastError).</summary>
     public ISteamApi? Acquire()
     {

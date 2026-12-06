@@ -454,6 +454,30 @@ public sealed class SteamPartsTests
         Assert.True(apis[1].Disposed);
     }
 
+    /// <summary>A host without Steam logged it and said nothing to the game; the menu kept showing "waiting for your partner".</summary>
+    [Fact]
+    public async Task HostListenerTellsTheGameWhenSteamIsOffAndWhenItIsBack()
+    {
+        var net = new FakeSteamNetwork();
+        var fail = true;
+        var runtime = new SteamRuntime(() => fail ? throw new IOException("Steam is not running.") : net.Add(1, "Host"), () => true,
+            retryAfter: TimeSpan.FromMilliseconds(20));
+        var shown = new List<string?>();
+        using var cts = new CancellationTokenSource();
+        var run = new SteamHostListener(runtime).RunAsync(
+            new PeerEvents((_, _) => { }, (_, _) => { }, (_, _) => { }, s => { lock (shown) shown.Add(s); }), "k", () => true, cts.Token);
+
+        await Until(() => shown.Count == 1);
+        Assert.Equal(["steam_off"], shown);
+
+        fail = false;
+        await Until(() => shown.Count == 2);
+        Assert.Equal(["steam_off", null], shown);
+
+        await cts.CancelAsync();
+        await run;
+    }
+
     sealed class FakeDoorListener : IPeerListener
     {
         public int Started, Stopped;

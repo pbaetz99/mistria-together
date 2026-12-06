@@ -55,6 +55,7 @@ public sealed class RelayHost
         var hostToken = new object();
         string? hostPid = null;
         string? lastRemote = null;
+        string? detail = null; // what the Steam door wants shown while it waits (steam_off), see PeerEvents.Status
         if (_key == RelayProtocol.ConnectionKey)
             RelayLogger.Error("[HOST] Warning: no join code set; anyone who can reach this port can join.");
         void PushToAll(bool throttledOnly = false)
@@ -86,7 +87,7 @@ public sealed class RelayHost
             }
             finally { writeLock.Release(); }
         }
-        void Refresh() => _reporter.Set("listening", "host", sessions.Count);
+        void Refresh() => _reporter.Set("listening", "host", sessions.Count, detail);
         void OnConnected(IRelayPeer peer, string address)
         {
             if (sessions.Count >= RelayLimits.MaxRemotePeers)
@@ -146,8 +147,8 @@ public sealed class RelayHost
                 }
             }
         }, pollCts.Token);
-        var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected), _key, HasRoom, pollCts.Token);
-        _reporter.Set("listening", "host", 0);
+        var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected, d => { detail = d; Refresh(); }), _key, HasRoom, pollCts.Token);
+        Refresh();
         RelayLogger.Info($"[HOST] Listening on :{_port}");
         using var outWatcher = new OutFileWatcher(_outPath);
         try

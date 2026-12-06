@@ -493,8 +493,12 @@ function deulo_mp_status_format(_data) {
     _peers = floor(real(_peers));
 
     if (_state == "connected")  { return deulo_mp_tr("status_connected_one", [deulo_mp_partner_name()]); }
-    if (_state == "listening")  { return (_peers > 0)
-        ? deulo_mp_tr("status_hosting", [deulo_mp_partner_name()]) : deulo_mp_str("status_hosting_waiting"); }
+    if (_state == "listening") {
+        if (_peers > 0) { return deulo_mp_tr("status_hosting", [deulo_mp_partner_name()]); }
+        // The Steam door reports its own trouble while the farm stays open over the network (PeerEvents.Status).
+        if (_data[$ "detail"] == "steam_off") { return deulo_mp_str("status_hosting_steam_off"); }
+        return deulo_mp_str("status_hosting_waiting");
+    }
     if (_state == "connecting") { return deulo_mp_str("status_connecting"); }
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.

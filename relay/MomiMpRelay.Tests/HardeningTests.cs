@@ -88,6 +88,45 @@ public sealed class HardeningTests
         finally { Directory.Delete(dir, true); }
     }
 
+    sealed class StatusOnlyListener(string? key) : IPeerListener
+    {
+        public async Task RunAsync(PeerEvents events, string _, Func<bool> __, CancellationToken ct)
+        {
+            events.Status?.Invoke(key);
+            try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+        }
+    }
+
+    [Theory]
+    [InlineData("steam_off")]
+    [InlineData(null)]
+    public async Task HostShowsWhatItsSteamDoorReports(string? key)
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-door").FullName;
+        try
+        {
+            using var probe = new System.Net.Sockets.UdpClient(0);
+            var port = ((System.Net.IPEndPoint)probe.Client.LocalEndPoint!).Port;
+            probe.Dispose();
+            var reporter = new StatusReporter(dir);
+            var host = new RelayHost(port, dir, Path.Combine(dir, "out.json"), Path.Combine(dir, "remote.json"), reporter, "abc", new StatusOnlyListener(key));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var run = host.RunAsync(cts.Token);
+
+            JsonObject status;
+            do status = await StatusAsync(reporter, dir);
+            while (status["state"]!.GetValue<string>() != "listening" && !cts.IsCancellationRequested);
+            await Task.Delay(100);
+            status = await StatusAsync(reporter, dir);
+
+            Assert.Equal("listening", status["state"]!.GetValue<string>());
+            Assert.Equal(key, status["detail"]?.GetValue<string>());
+            await cts.CancelAsync();
+            await run;
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public async Task HostReportsABusyPortInsteadOfAnOpenFarm()
     {

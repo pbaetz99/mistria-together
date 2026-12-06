@@ -24,10 +24,12 @@ public interface IRelayPeer
 /// <summary>Why a peer went away: text for the log, and the fixed status key the joiner shows (or null).</summary>
 public readonly record struct PeerClosed(string Reason, string? StatusKey);
 
+/// <summary>Status: a fixed key the listener wants shown while it waits (e.g. steam_off), null once the trouble is over.</summary>
 public sealed record PeerEvents(
     Action<IRelayPeer, string> Connected,
     Action<IRelayPeer, RelayPacket> Received,
-    Action<IRelayPeer, PeerClosed> Disconnected);
+    Action<IRelayPeer, PeerClosed> Disconnected,
+    Action<string?>? Status = null);
 
 /// <summary>An extra way for a joiner to reach the host, next to UDP. Runs until cancelled, then lets go of its resources.</summary>
 public interface IPeerListener
