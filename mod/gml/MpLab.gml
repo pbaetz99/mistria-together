@@ -986,7 +986,7 @@ function mp_lab_drop(_name, _n, _dx) {
 }
 function mp_lab_gids() {
     var _out = [];
-    with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y)); }
+    with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y) + " fx" + string(self.final_x) + " fy" + string(self.final_y) + " mv" + string(self.move_x || self.move_y) + " ch" + string(self.lerping_to_player) + " w" + string(self.wait_time)); }
     return _out;
 }
 function mp_lab_ev_spam(_n) {
