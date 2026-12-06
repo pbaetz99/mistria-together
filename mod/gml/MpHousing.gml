@@ -138,9 +138,10 @@ function mp_housing_diff(_prev, _cur) {
 
 // Fast tick (nothing came or went): only the content of tables and shelves can have changed. Every 15 frames.
 function mp_housing_scan_subs(_snap) {
+    var _now = mp_hook_take("subs"); // a use or an interaction just happened: look now, the 15-frame look stays as the net
     if array_length(_snap.subs) == 0 { return; }
     global.mp_sub_tc++;
-    if global.mp_sub_tc % mp_ticks(MP_SUB_SCAN_FRAMES) != 0 { return; }
+    if !_now && global.mp_sub_tc % mp_ticks(MP_SUB_SCAN_FRAMES) != 0 { return; }
     for (var _i = 0; _i < array_length(_snap.subs); _i++) {
         var _e = _snap.subs[_i];
         var _sig = mp_housing_sub_sig(_e.node);

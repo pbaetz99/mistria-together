@@ -90,6 +90,10 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_filter("npc.heart_points", mp_hook_npc_heart);  // Npc.gml add_heart_points top
     mmapi_on("npc.gift_received", mp_hook_npc_gift);      // par_NPC.gml receive_gift top
     mmapi_on("museum.donate_item", mp_hook_museum);       // Museum.gml donate_item_to_museum head
+    mmapi_filter("animal.heart_points", mp_hook_animal_heart);       // Animal.gml add_heart_points top (feed, pet)
+    mmapi_on("dialogue.conversation_finished", mp_hook_conversation); // ConversationDriver.finish_conversation end
+    mmapi_guard("crafting.pay_component_costs", mp_hook_craft_guard); // Recipe.gml pay_component_costs top
+    mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_modsave_register(DEULO_MP_MOD, deulo_mp_modsave_data, deulo_mp_modsave_load);
     mmapi_register(deulo_multiplayer_install);
     mp_lab_register();
