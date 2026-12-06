@@ -12,7 +12,7 @@
 function mp_map_on_opened(_menu) {
     if deulo_mp_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
-        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, shown: false, failed: false }]);
+        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
     } catch (_e) {
         show_debug_message("[MOMI-MP] map marker not installed: " + string(_e));
     }
@@ -27,13 +27,18 @@ function mp_map_partner() {
 }
 
 // The hub of the shown page that holds her, or undefined (she is on another page, in the mine, or not here).
-function mp_map_hub(_menu) {
+// _lp is the watcher's own LocationPosition, refilled each frame, so nothing is allocated while the map is open.
+function mp_map_hub(_menu, _lp) {
     var _p = mp_map_partner();
     if _p == undefined { return undefined; }
+    var _q = global[$ "mp_map_q"]; // one queue for the whole run (find_hub_for empties it after every call); no static, the mod's GML has none elsewhere
+    if _q == undefined { _q = ds_priority_create(); global.mp_map_q = _q; }
+    ds_priority_clear(_q); // a call that threw halfway must not leave hubs of another page behind
+    _lp.location_id = _p[$ "location_id"] ?? -1;
+    _lp.pos.x = _p.x;
+    _lp.pos.y = _p.y;
     var _loc = _menu.selected_location_id;
-    var _q = ds_priority_create();
-    var _hub = _menu.find_hub_for(MAP_HUBS[_loc], new LocationPosition(_p[$ "location_id"] ?? -1, Vec2(_p.x, _p.y)), _q, _loc);
-    ds_priority_destroy(_q);
+    var _hub = _menu.find_hub_for(MAP_HUBS[_loc], _lp, _q, _loc);
     return (_hub == 0) ? undefined : _hub;
 }
 
@@ -90,7 +95,7 @@ function mp_map_marker_build(_st, _hub_node) {
 function mp_map_think(_menu, _st) {
     if _st.failed { return; }
     try {
-        var _hub = mp_map_hub(_menu);
+        var _hub = mp_map_hub(_menu, _st.pos);
         var _node = (_hub == undefined) ? undefined : _hub.node;
         var _alive = _st.marker != undefined && !_st.marker.marked_for_death;
         if !_alive || _node != _st.hub_node {
