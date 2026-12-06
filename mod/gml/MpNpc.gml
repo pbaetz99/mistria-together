@@ -204,11 +204,14 @@ function mp_npc_do(_st, _i, _op, _a) {
 // HALT and SPIEL never.
 function mp_npc_do_place(_st, _g, _i, _ph, _w) {
     if _ph == MP_NPC_HALT || _ph == MP_NPC_SPIEL { return false; }
-    if _ph == MP_NPC_RAUM && _st.fol[_i] != undefined && !mp_npc_held(_st, _i) && _w != undefined && _w.ar == 1
-        && _w.loc == CURRENT_LOCATION_ID && (_w.nm == 0 || _w.nm == T2R.schedule_name(_i)) {
-        // R7a: the host's villager arrived where ours is followed (its brain is locked, so it never arrives itself): the arrival only,
-        // same schedule, no place, no action; the position is the host's sample anyway and stays the data when the following ends.
-        T2R.schedule_reload(_i, T2R.schedule_name(_i), CLOCK.time, true);
+    if _ph == MP_NPC_RAUM && _st.fol[_i] != undefined && !mp_npc_held(_st, _i) && _w != undefined && _w.ar == 1 && _w.loc == CURRENT_LOCATION_ID {
+        // R7a: the host's villager stands arrived where ours is followed (its brain is locked, it never arrives itself): its schedule and
+        // arrival as state only, like loading a save (Npc.gml:776), no place, no action; the position is the host's sample anyway and stays
+        // the data when the following ends. A schedule switch under a villager that still walks waits for its arrival or the end (R7).
+        if T2R.schedule_reload(_i, (_w.nm != 0) ? _w.nm : T2R.schedule_name(_i), CLOCK.time, true) == undefined {
+            _w.nm = 0;
+            T2R.schedule_reload(_i, T2R.schedule_name(_i), CLOCK.time, true);
+        }
         return true;
     }
     if _ph == MP_NPC_RAUM && (_st.fol[_i] != undefined || mp_npc_held(_st, _i)) { return false; }
