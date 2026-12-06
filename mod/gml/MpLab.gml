@@ -981,7 +981,7 @@ function mp_lab_conn(_ip, _code) {
 // queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
 // one event without its damage field, and a ghost whose puppet is gone for one draw.
 function mp_lab_drop(_name, _n) {
-    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x, obj_ari.y + 12); }
+    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + 48, obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
 function mp_lab_ev_spam(_n) {
