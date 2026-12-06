@@ -1,0 +1,18 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+LoadLibraryW
+GetProcAddress
+GetModuleFileNameW
+GetEnvironmentVariableW
+SetEnvironmentVariableW
+MultiByteToWideChar
+CreateFileW
+WriteFile
+CloseHandle
+DeleteFileW
+GetFileAttributesW
+CreateDirectoryW
+GetCurrentProcessId
+InitializeCriticalSection
+EnterCriticalSection
+LeaveCriticalSection
