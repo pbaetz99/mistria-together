@@ -52,6 +52,7 @@ function deulo_multiplayer_frame() {
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_update_tick(); // update toasts (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
+    deulo_mp_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black

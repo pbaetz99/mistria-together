@@ -107,7 +107,7 @@ function mp_invite_off_tick() {
 
 // "Join" without a code: the same code box as the Co-op menu, then the join (nothing happens when she cancels).
 function mp_invite_ask_code(_seq) {
-    text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str("popup_join_code")), "", 120, mp_invite_code_entered, [_seq]);
+    deulo_mp_text_popup("popup_join_code", "", mp_invite_code_entered, [_seq]);
 }
 
 function mp_invite_code_entered(_text, _seq) {

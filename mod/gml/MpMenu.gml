@@ -628,12 +628,7 @@ function deulo_mp_ip_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_host_ip")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
             var _rt = __deulo_multiplayer_runtime();
-            text_input_popup(
-                ANCHOR.wrap_for_local(deulo_mp_str("popup_host_ip")),
-                string(_rt.host_ip),
-                120,
-                deulo_mp_apply_ip,
-                []);
+            deulo_mp_text_popup("popup_host_ip", string(_rt.host_ip), deulo_mp_apply_ip);
         }, []);
     _element.text_label.set_max_width(70);
 
@@ -651,12 +646,7 @@ function deulo_mp_join_code_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_join_code")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
             var _rt = __deulo_multiplayer_runtime();
-            text_input_popup(
-                ANCHOR.wrap_for_local(deulo_mp_str(mp_is_host() ? "popup_join_code_host" : "popup_join_code")),
-                string(_rt[$ "join_code"] ?? ""),
-                120,
-                deulo_mp_apply_join_code,
-                []);
+            deulo_mp_text_popup(mp_is_host() ? "popup_join_code_host" : "popup_join_code", string(_rt[$ "join_code"] ?? ""), deulo_mp_apply_join_code);
         }, []);
     _element.text_label.set_max_width(70);
 
@@ -675,13 +665,24 @@ function deulo_mp_join_code_row(_menu) {
 function deulo_mp_new_code_row(_menu) {
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_new_code")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
-            text_input_popup(
-                ANCHOR.wrap_for_local(deulo_mp_str("popup_join_code_host")),
-                deulo_mp_new_code(),
-                120,
-                deulo_mp_apply_join_code,
-                []);
+            deulo_mp_text_popup("popup_join_code_host", deulo_mp_new_code(), deulo_mp_apply_join_code);
         }, []);
+}
+
+// The game's text box applies whatever is left in it on any close and blanks every key but Enter while it is open
+// (Anchor.gml:194-201), so a proposed code could not be declined: Esc, read in the frame, empties the box and closes it.
+function deulo_mp_text_popup(_title_key, _start, _callback, _args = []) {
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str(_title_key)), _start, 120, _callback, _args);
+    return _rt.tpopup;
+}
+
+function deulo_mp_text_popup_tick() {
+    var _rt = __deulo_multiplayer_runtime();
+    var _p  = _rt[$ "tpopup"];
+    if (_p == undefined) { return; }
+    if (_p.close_requested) { _rt.tpopup = undefined; return; }
+    if (keyboard_check_pressed(vk_escape)) { _p.name_input.set_text(""); _p.close(); }
 }
 
 function deulo_mp_code_tip_text() {
@@ -692,12 +693,7 @@ function deulo_mp_port_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_port")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
             var _rt = __deulo_multiplayer_runtime();
-            text_input_popup(
-                ANCHOR.wrap_for_local(deulo_mp_str("popup_port")),
-                string(_rt.port),
-                120,
-                deulo_mp_apply_port,
-                []);
+            deulo_mp_text_popup("popup_port", string(_rt.port), deulo_mp_apply_port);
         }, []);
     _element.text_label.set_max_width(92);
 
@@ -714,12 +710,7 @@ function deulo_mp_port_row(_menu) {
 function deulo_mp_interval_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_interval")), DEULO_MP_ROW, true)
         .set_tap_callback(function() {
-            text_input_popup(
-                ANCHOR.wrap_for_local(deulo_mp_str("popup_interval")),
-                string(deulo_mp_sync_interval()),
-                120,
-                deulo_mp_apply_interval,
-                []);
+            deulo_mp_text_popup("popup_interval", string(deulo_mp_sync_interval()), deulo_mp_apply_interval);
         }, []);
     _element.text_label.set_max_width(92);
 
@@ -774,9 +765,13 @@ function deulo_mp_status_row(_menu, _label_key = "row_status", _text_fn = deulo_
         .set_xy(7, 13)
         .set_lut(COMMON_LUT)
         .set_max_width(_element.get_width() - 14);
-    _value.set_think_callback(function(_value, _text_fn) {
+    // A hint of four or five lines (wrong code, port busy) needs more than the row's default height: grow the row to the
+    // text, the rows below move down (as EodMenu.gml:280-282). Grown only, the page is rebuilt on the next refresh anyway.
+    _value.set_think_callback(function(_value, _text_fn, _element, _scroller) {
         _value.set_text(_text_fn());
-    }, [_value, _text_fn]);
+        var _need = _value.measure().y + 13;
+        if (_scroller != undefined && _need > _element.get_height()) { _scroller.add_height_to_element(_element, _need - _element.get_height()); }
+    }, [_value, _text_fn, _element, _menu.option_scroller]);
 }
 
 function deulo_mp_open_category() {
