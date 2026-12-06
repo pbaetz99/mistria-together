@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.3
+
+- Gemergt: fix/steam-release (Relay lässt Steam ~6 s nach dem Spielende los statt bis zu 90 s; behebt „Steam zeigt noch läuft“), feat/update-popups (Update-Popups im Spiel, Desktop-Hinweis auf Windows), feat/update-door (Updates ohne laufendes Spiel über eine reine Update-Tür, in der Windows-VM Ende zu Ende geprüft).
+
 ## 06.12.2026 – 5.2.0-beta4.2 (Hotfix Live-Absturz)
 
 - Live-Absturz beim Host (17:37): Der Mod schrieb seine Sicherung beim Aktivieren der Rolle und den Autosave der Joinerin am aktuellen Ort; Continue betrat dann z. B. eastern_road, bevor CALENDAR existierte (obj_wishing_well.gml:65). Fix 4dfa69f: Mod-Spielstände nur noch mit Hausposition, vorhandene Stände außerhalb des Hauses starten im Haus. Im Labor 3 vorher/nachher nachgewiesen. Auch 5.2.0-beta3.x betroffen (kein Rückport, beide Spieler sind auf Beta 4).
