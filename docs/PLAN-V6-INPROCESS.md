@@ -337,3 +337,57 @@ Der Spieler hat sich trotzdem für C entschieden: keine .NET-Laufzeit und kein R
 | 9 | Sentry-Speicherabbild, Geheimnisse kurz halten | 4.1, 7 |
 | 10 | Verlust des Sofort-Absturzberichts | 2 (Absturzberichte), AP20 |
 | 10.4 | „keine `SteamAPICall_t`“ ist Pflicht; Firewall-Aussage nur alt belegt | 1.2, A0.6 |
+
+## Review C-Plan (06.12.2026, gegen `v6-gates-2026-12-06.md`)
+
+Adversariale Prüfung dieses Plans (Stand aba4ff1) gegen die Messung A0.1/A0.2 (46e1125) und den Relay-Code (Beta-4-Zweig). Der Plan selbst ist unverändert; die nötigen Änderungen stehen hier und werden beim nächsten Umschreiben eingearbeitet.
+
+**Urteil:** Tragfähig für den Bau von Welle 1. Fünf Punkte müssen vor AP15/AP17 in den Plan, weil sie sonst falsch gebaut werden: Update-Weg (R1, R2), Pre-Auth-Puffer (R5), Paketschnitt (R9, R10).
+
+### Update-Weg und Shutdown-Hook gegen die Messung
+
+| # | Befund | Beleg | Nötige Änderung |
+|---|---|---|---|
+| R1 | 5.4 lässt MOMI im `Shutdown`-Hook auf dem Hauptthread bis 180 s laufen. Das Fenster pumpt dann keine Nachrichten; Windows zeigt nach etwa 5 s „Keine Rückmeldung“ und bietet „Schließen“ an. Wer das klickt, beendet MOMI mitten im Schreiben von `assets.zip`. Den Rückweg aus dem Journal kann danach niemand mehr rechtzeitig ausführen: Der `InitFlat`-Hook kommt erst nach dem Öffnen von `assets.zip` (A0.1 rot), und Konstruktor bzw. `DllMain` sind gesperrt. Das Spiel startet dann mit einem halben Archiv. | A0.1; `UpdateInstaller.cs:91` (heute nur bei geschlossenem Spiel) | Einbau **im laufenden Spiel**, sobald das Bündel geprüft bereitliegt: Mod-Ordner tauschen, MOMI als Kindprozess starten, ohne auf ihn zu warten; der Netz-Thread fragt ihn ab. Wirksam beim nächsten Start (A0.1: `assets.zip` ist nach 67 bis 176 ms zu und wird nie wieder geöffnet). Der `Shutdown`-Hook wartet nur noch auf einen MOMI, der gerade läuft, mit kurzer Grenze. Damit schrumpft AP17 auf Journal, Exportprüfung und `MoveFileExW` (Schätzung −10 h). Bedingung: A0.7 bestätigt für Windows, dass 1 s nach dem Start kein Handle auf `assets.zip` offen ist. Sonst gilt der Handweg. |
+| R2 | Unbekannt ist, ob MOMI `assets.zip` an Ort und Stelle überschreibt oder über eine Temp-Datei und `rename` schreibt. Davon hängt ab, ob ein abgebrochener Lauf das Spiel unstartbar macht, in jeder Variante. | nicht gemessen | Neues Mini-Gate A0.8 im Linux-Labor (`gates.c` hat schon `open`-Hooks): MOMI-Lauf mitschneiden, `O_TRUNC` auf `assets.zip` oder `rename`. Bei Schreiben an Ort und Stelle: vorher Kopie `assets.zip.mpbak` (635 MB, Plattenreserve prüfen); der Ladeteil stellt sie zurück, wenn das Journal `momi_running` zeigt. Das ist reine Dateiarbeit ohne Threads und darf darum ausnahmsweise im Konstruktor bzw. in `DllMain` laufen (1,4 bis 2,9 ms Vorsprung). Unter Windows ist das in `DllMain` heikel; dann bleibt nur der Handweg. |
+| R3 | Veraltet: 5.5 (Nachholweg im `InitFlat`-Hook) streichen. Dazu `data.win` → `assets.zip` in 5.4, 5.5, 8.4 (A0.1, A0.7) und 11. Bei A0.1 „rot, erledigt“ eintragen, bei A0.2 „grün“. In 11 fallen die Annahmen „`Shutdown` wird gerufen“ und „`InitFlat` vor den Assets“ weg. | Gate-Bericht | Text anpassen. |
+| R4 | In 1.2 läuft `InitFlat` laut Skizze auf dem Spielthread. Tatsächlich läuft es auf einem eigenen Steam-Thread, gleichzeitig mit dem Lade-Thread. Die Pumpe ruft das Spiel erst 7 bis 8 s später, ohne Steam nie. Ohne Steam gibt es auch kein `Shutdown`, also kein `Bye` und kein `stopped`. Der Destruktor läuft unter Linux, während fremde Threads noch leben. | A0.1, A0.2 | 1.2/1.3 ergänzen: (a) Skizze korrigieren. (b) Ladeteil und Netzteil bekommen keinen Destruktor, kein `atexit`, kein `dlclose`, kein `join` beim Beenden. (c) Der `Shutdown`-Hook kann kommen, während der Ladethread noch lädt (Beenden im Ladebildschirm). Ein atomarer Zustand `loading/up/stopping` sorgt dafür, dass `mpnet_start` nach `stop` nicht mehr anläuft. (d) Ohne Steam endet die UDP-Sitzung beim Partner über die Zeitüberschreitung. Der Mod liest `mp_status.json` nur zusammen mit der pid und dem Zeitstempel aus `shim_state`, also wie heute. |
+
+### Relay-Funktionen
+
+Abschnitt 2 deckt alle Relay-Dateien ab oder streicht sie bewusst. Es fehlen zwei Verhaltensregeln, die sonst beim Portieren untergehen:
+- `StateSendGate` (`Networking/StateSendGate.cs`, genutzt in `ClientSession.cs:34`, `RelayClient.cs:128`): Gleiche Zustände werden nicht noch einmal gesendet, und auf dem Steam-Weg liegen mindestens 100 ms zwischen zwei Zuständen. Das gehört in AP15 samt den Testfällen.
+- Partnerwahl auf dem Steam-Weg (`SteamFriendFinder.cs`): Ist ein Partner fest gesetzt, gilt nur er. Sonst kommen die Freunde im Spiel dran, der zuletzt verbundene zuerst, ohne die schon versuchten. Das gehört in AP10.
+`GameLocator`, `MomiRunner` und `UpdateService` gehen in AP13/AP17 auf (Abschnitt 5). Wo das nicht ausdrücklich steht, die Zeile in Abschnitt 2 ergänzen.
+
+### Absturz durch Partnereingaben
+
+Ausgeschlossen ist das nicht, nur begrenzt; Abschnitt 3 ist dafür der richtige Rahmen. Drei Lücken:
+
+| # | Lücke | Änderung |
+|---|---|---|
+| R5 | **Vor dem Codebeweis:** LiteNetLib setzt Fragmente zusammen, bevor das Relay die 512-Byte-Grenze prüft (`RelayListener.cs:27`). Das hat Speicher aus dem GC gekostet und war harmlos. In C mit zwei Puffern à 1 MiB könnten bis zu 8 unbewiesene Verbindungen (2 je Adresse) die Puffer belegen oder um sie konkurrieren. | In `udp_lnl.c` gilt vor bestandenem SRP: keine Fragmente, keine zusammengefassten Pakete über 512 Byte, nur Kanal 0, unverbundene Nachrichten, NAT-Punch und MTU-Suche werden verworfen. Die Peer-Tabelle ist fest (8 unbewiesen + 1 Sitzung). Die 1-MiB-Puffer gehören nur der bewiesenen Sitzung. Dafür bekommt `fuzz_udp` einen eigenen Fall. |
+| R6 | Zahlen vom Partner (`snap_*`: `Bytes`, `Chunks`, Stücknummern; `upd_*`: Größen, Offsets; `seq`). Abschnitt 3 nennt keine Regel für Überlauf. | `json.c` liest ganze Zahlen nur als int64 mit Überlaufprüfung; Brüche, Exponenten und Werte außerhalb des Bereichs werden abgelehnt (wie in C#). Den Differenztest gegen Python um Grenzzahlen erweitern. Jede Multiplikation Stücke × 900 wird geprüft. |
+| R7 | Dateinamen vom Partner. Der Plan nennt nur `../` im Bündel. Snapshot-Namen prüft heute eine Liste erlaubter Namen (`SnapshotReceiver.cs:32`, `TryGetFileId`). Crash-Namen entstehen lokal (`CrashReportStore.cs:7`). | Beide Regeln in Abschnitt 3 als Zeile aufnehmen, `fuzz_codec` erzeugt auch Namen. |
+
+Threads: Ein Netz-Thread, ein Ring mit eigener Sperre und `steam_mu` mit Zeitlimit passen zur Messung, denn `Shutdown`, `RunFrame` und `GetNextCallback` laufen alle auf dem Hauptthread. Dazu kommt R4. Offen bleiben A0.3, A0.4 und A0.7.
+
+### Code-Sperre und Handshake
+
+Bitgleiches SRP-6a mit `HandshakeGuard` und allen Konstanten (`HandshakeGuard.cs:41-43`) macht die Sperre **gleich sicher**, wenn drei Dinge mitkommen, die im Plan noch nicht ausdrücklich stehen:
+- (R8a) Die Tabelle mit 4 096 Plätzen räumt genau wie C# ab: zuerst Absender ohne Fehlversuch und ohne Sperre, die seit 5 s ruhig sind, sonst die nach 1 h. Ist nichts frei, gilt **Drop** und kein Überschreiben. Dazu kommen die Host-Sperren im schnellen und im langsamen Fenster.
+- (R8b) Ein Drop sendet nichts. Eine Ablehnung ohne Grundbyte zählt beim Joiner als `wrong_code` (`RelayListener.cs:281-283`). Der C-Code muss also `RejectForce` mit leerem Inhalt nachbilden, sonst kann eine Flut den Joiner dauerhaft aussperren.
+- (R8c) Kann `getrandom`/`BCryptGenRandom` nicht liefern (Fehler oder kurze Lesung), wird die Sitzung abgebrochen. Es gibt keinen Ersatz-Zufall.
+Schlechter als heute bleiben, wie in Abschnitt 7 gesagt, die Absturzkopplung und die Geheimnisse im Speicher des Spielprozesses.
+
+### Paketschnitt für parallele Agenten
+
+| # | Befund | Änderung |
+|---|---|---|
+| R9 | AP4 und AP10 ändern beide `shim-spike/labfake.c`. | Die Messages-Brücke kommt in eine eigene Datei `shim-spike/labfake_msgs.c` (AP10). AP4 fasst `labfake.c` nur für Callbacks und `Shutdown` an. |
+| R10 | AP15 (40 h) ist ein einzelner Engpass auf dem kritischen Pfad, obwohl der Dateikanal nur von `json.h` und `plat.h` abhängt. | Teilen: **AP15a** `files.c`, `auto.c` und Status (16 h, schon in Welle 1, Fälle aus `OutFileWatcherTests`, `RemoteWriteTests`, `StatusReporterTests`, Regel `AutoRelay.cs:49-60`). **AP15b** `session.c` und `net_main.c` (24 h, Welle 2). Der kritische Pfad sinkt um etwa 16 h. |
+| R11 | Welle 0 lässt AP1 auf ganz AP0 warten. Nur A0.3/A0.4 (Steam-Weg) und A0.7 (Windows-Einbau, R1/R2) blockieren aber einzelne Pakete. | AP1 und Welle 1 starten jetzt. A0.3/A0.4 sperren nur die Abnahme von AP10 mit echtem Steam, A0.7/A0.8 nur AP17. AP0 schrumpft um die erledigten A0.1/A0.2. |
+| R12 | Gemeinsame Dateien außerhalb von `net/`: Das C#-Testprojekt fassen AP6 (SRP-Vektoren), AP10 (Steam-Brücke) und AP13 (`update-pack`) an. Fuzz-Ziele und Tests brauchen ebenfalls einen Eintrag im Makefile. | Je Paket eine eigene C#-Datei, keine Änderung an `.csproj`. Das Makefile nimmt dafür auch `$(wildcard tests/test_*.c tests/fuzz_*.c)`. Welle 1 hat 13 Pakete bei höchstens 10 Agenten: AP3/AP5 (Windows, gleiche Toolchain) und AP11/AP12 (klein, gleiche Vorlage) gehen je an einen Agenten. |
+
+### Nicht geprüft
+Windows-Verhalten (A0.7), echtes Steam (A0.3/A0.4) und das Schreibverhalten von MOMI (R2) sind nicht gemessen. Die Zeilen- und Stundenzahlen des Plans sind nicht nachgerechnet.
