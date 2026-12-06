@@ -121,9 +121,9 @@ Verhalten, kein Fehler im Relay, und trifft nur Sitzungen, in denen „Play over
 - Was das Relay dagegen tut: Der Haken „Play over Steam“ aus schließt die Steam-Tür. Dabei beendet das Relay seine
   Steam-Verbindung ordentlich (`SteamAPI_Shutdown`), danach führt Steam es nicht mehr als „im Spiel“. Das gilt auch, wenn das
   Spiel länger als 60 s weg ist. Das Relay lässt Steam also nur los, wenn die Tür zu ist oder das Spiel weg war.
-- Merken: Spiel zuerst beenden und dann den Haken ausschalten geht nicht, weil Steam das Relay vorher mitnimmt. Wer das
+- Merken: Beendet man erst das Spiel, nimmt Steam das Relay mit, bevor der Haken etwas ändern kann. Wer das
   Relay dauerhaft laufen lässt, schaltet „Play over Steam“ aus, bevor er das Spiel beendet.
-- Das Aufräumen ist nur mit gespieltem Steam-Fake getestet (`ClosingTheSteamDoorShutsSteamDownAndOpeningStartsItAgain`).
+- Das Aufräumen ist nur mit einem Steam-Fake getestet (`ClosingTheSteamDoorShutsSteamDownAndOpeningStartsItAgain`).
   Ob Steam das Relay danach wirklich nicht mehr als „im Spiel“ zeigt, ist ungeprüft (auf diesem PC wurde Steam dafür nicht angefasst).
 
 ## Mehr Angaben
