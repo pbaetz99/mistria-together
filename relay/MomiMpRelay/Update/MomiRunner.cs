@@ -113,6 +113,9 @@ public sealed class MomiRunner(string momiDir, HttpMessageHandler? handler = nul
     public async Task<string?> RunAsync(BundleMomi momi, string gameDir, string logFile, CancellationToken ct)
     {
         var exe = PathOf(momi);
+        // Looked at again right before it runs: the install journal read back after a crash is only a local file.
+        if (File.Exists(exe) && !IsReady(momi))
+            return "MOMI does not match its checksum; not run";
         var output = new StringBuilder();
         try
         {

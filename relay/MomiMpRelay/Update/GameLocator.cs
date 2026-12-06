@@ -64,8 +64,12 @@ public sealed class GameProbe(string mpDir) : IGameProbe
             return true;
         foreach (var process in Process.GetProcesses())
             using (process)
-                if (process.ProcessName.StartsWith("FieldsOfMistri", StringComparison.OrdinalIgnoreCase))
-                    return true;
+                try
+                {
+                    if (process.ProcessName.StartsWith("FieldsOfMistri", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { } // ended while we looked: not the game
         return false;
     }
 }

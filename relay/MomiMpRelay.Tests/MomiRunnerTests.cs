@@ -153,16 +153,34 @@ public sealed class MomiProcessTests : IDisposable
     readonly UpdateFixture _f = new();
     public void Dispose() => _f.Dispose();
 
+    string _sha = new('a', 64);
+
     string Script(string body)
     {
         var dir = _f.Dir("momi");
         var path = Path.Combine(dir, "MOMI.exe");
         File.WriteAllText(path, "#!/bin/sh\n" + body);
+        _sha = UpdateBundle.HashFile(path);
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return dir;
     }
 
-    BundleMomi Momi => new("1.0", "MOMI.exe", "https://github.com/x", new string('a', 64));
+    BundleMomi Momi => new("1.0", "MOMI.exe", "https://github.com/x", _sha);
+
+    [Fact]
+    public async Task AMomiThatDoesNotMatchItsChecksumIsNeverRun()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var marker = Path.Combine(_f.Root, "ran");
+        var dir = Script($"touch '{marker}'\necho 'compile gate: OK'\necho '1 mod(s) installed'\n");
+        File.AppendAllText(Path.Combine(dir, "MOMI.exe"), "# changed after it was checked\n");
+
+        var problem = await new MomiRunner(dir).RunAsync(Momi, "/g", Path.Combine(_f.Root, "l"), default);
+
+        Assert.Contains("checksum", problem);
+        Assert.False(File.Exists(marker));
+    }
 
     [Fact]
     public async Task ASuccessfulRunIsRecognisedFromItsOutputAndLogged()
