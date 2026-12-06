@@ -127,7 +127,9 @@ run_S5() { # Trennen im Folgen (L-N1, L-N3, E7, W5); jede zweite Wiederholung ge
     if (( k % 2 == 0 )); then
       for w in $(seq 40); do [[ "$(res a mp_lab_npc_all 'any(x[7] == 2 for x in r)')" == True ]] && break; sleep 0.5; done
     fi
-    "$T" role a off >/dev/null; sleep 5; "$T" role a host >/dev/null; watch 10 || return 1
+    # a lost connection, not "role a off": that is the host closing the farm, the joiner then plays alone (popup, role off) by design
+    kill "$(cat "$LAB/a/relay.pid")" 2>/dev/null; sleep 5; "$T" relay a host >/dev/null; watch 10 || return 1
+    [[ "$(res b mp_lab_npc_stats 'r["role"]')" == join ]] || { WHY="b nicht mehr verbunden"; return 1; }
   done
 }
 run_S9() { # Gespräch beim Raumwechsel und Rennen (L-N4, NS7)
