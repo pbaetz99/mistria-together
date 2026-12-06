@@ -192,6 +192,11 @@ function mp_npc_do(_st, _i, _op, _a) {
     } else if _op == MP_NPC_OP_HOLD { _ok = mp_npc_hold_apply(_a, _ph); }
     else if _op == MP_NPC_OP_RELEASE { mp_npc_release(_a, _ph); _ok = true; }
     if _ok { _g.ops[_op]++; } else { _g.no[_op]++; }
+    if _ok && _g.chk && _op != MP_NPC_OP_FOLLOW { // lab trace (checker on): which write, in which phase, where the data is now
+        var _lt = NPCS[_i].location_position;
+        show_debug_message(format("[MOMI-MP] npc do {} op {} phase {} -> {} {} {} inst {}", _i, _op, _ph, _lt.location_id, round(_lt.pos.x), round(_lt.pos.y),
+            instance_exists(npc_id_to_gm_obj_id(_i))));
+    }
     return _ok;
 }
 
@@ -675,6 +680,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
         // left inside its walk without a path logs "lost our path" once its instance is gone (her room change, lab 06.12.2026 S3) or
         // waits for an arrival that never comes; locked below, it starts over from the data when the following ends.
         interrupt_npc(_npc);
+        _npc.brain.blackboard.set("instance", _in.id); // interrupt clears the blackboard; without its instance the brain walks the data out of the room (lab W4 crash, josephine)
         _in.pathfinding_agent.clear_all_reservations();
         if !_npc.is_roommate() { _npc.activity_handler.reset(); } // R8, G8: no activity of ours pulls the brain while we follow; a roommate keeps its routine (only the game sets it)
     }
@@ -771,6 +777,7 @@ function mp_npc_check(_st, _g) {
         else if _here && _sid != NpcState.Dummy && _npc.itinerary == undefined && mp_npc_on_edge(_lp) { _why = "door/edge data without a path"; }
         else if _here && _sid != NpcState.Dummy && GRID.try_node_index_for_room_position(_lp.pos.x, _lp.pos.y) == undefined { _why = "data off the grid"; }
         else if _fol[_i] != undefined && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; }
+        else if _npc.brain.blackboard.get("instance") != instance_find(_obj, 0).id { _why = "brain does not know its instance"; }
         if _why != "" { _why = string(_i) + " " + _why; }
     }
     if _why == "" && _st != undefined && _st.talk >= 0 && !instance_exists(npc_id_to_gm_obj_id(_st.talk)) { _why = string(_st.talk) + " talk partner gone"; }
