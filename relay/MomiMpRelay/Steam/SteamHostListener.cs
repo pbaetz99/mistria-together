@@ -62,14 +62,10 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                 case SteamWire.Hello when SteamHandshake.IsHello(data):
                     // A Hello costs two modular exponentiations and a guess online must stay slow: the guard rates every Hello
                     // (per friend and for the whole host) and locks out, escalating, whoever keeps missing. Neither costs hashing or a log line.
-                    switch (guard.Begin(Sender(message.From)))
-                    {
-                        case GuardVerdict.Drop:
-                            return;
-                        case GuardVerdict.Refuse:
-                            Reject(steam, message.From, RejectReason.WrongCode, log: false);
-                            return;
-                    }
+                    // A locked-out friend gets no answer, like at the UDP door: a reply would count as wrong_code at the joiner,
+                    // and three of them end it for good, although the code may be right by now.
+                    if (guard.Begin(Sender(message.From)) != GuardVerdict.Allow)
+                        return;
                     // A known partner may start over (the game restarted); their old link ends only once they have proven the code.
                     if (peer is null && !hasRoom())
                     {
