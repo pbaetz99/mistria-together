@@ -51,6 +51,22 @@ function Stop-OwnRelay {
     Start-Sleep -Milliseconds 500
 }
 
+# Alte, von Hand angelegte Autostart-Verknüpfungen auf eine MomiMpRelay*.exe: sonst startet bei der Anmeldung ein zweites,
+# altes Relay neben unserem. Gelöscht wird nur die Verknüpfung, nie das Programm, auf das sie zeigt.
+function Remove-OldStartupLinks {
+    $shell = New-Object -ComObject WScript.Shell
+    $removed = 0
+    foreach ($l in @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+        if ($l.FullName -eq $StartupLink) { continue }
+        try { $name = [IO.Path]::GetFileName([string]$shell.CreateShortcut($l.FullName).TargetPath) } catch { continue }
+        if ($name -like 'MomiMpRelay*.exe') {
+            Remove-Item -LiteralPath $l.FullName -Force
+            $removed++
+        }
+    }
+    if ($removed -gt 0) { Note "Alte Autostart-Verknüpfungen entfernt: $removed" }
+}
+
 # Sicherungen und halbe Entpackungen des Auto-Updates. In mods\ liest MOMI sie als zweiten Mod "Multiplayer". Setup und
 # Uninstall stellen den Mod selbst vollständig her, die Sicherung wird danach nicht mehr gebraucht.
 function Remove-ModBackups($game) {

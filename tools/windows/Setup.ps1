@@ -54,6 +54,7 @@ try {
     Stop-OwnRelay
     Copy-Item -LiteralPath $relaySrc -Destination $RelayExe -Force
     Unblock-File -LiteralPath $RelayExe   # nur unser eigenes Programm
+    Remove-OldStartupLinks
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe
     $lnk.WorkingDirectory = $AppDir

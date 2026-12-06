@@ -7,6 +7,7 @@ try {
 
     Step '1/3  Verbindungsprogramm entfernen'
     Stop-OwnRelay
+    Remove-OldStartupLinks
     foreach ($f in @($StartupLink, $RelayExe)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
     Ok 'Autostart-Verknüpfung und Verbindungsprogramm sind weg.'
 
