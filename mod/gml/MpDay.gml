@@ -126,7 +126,8 @@ function mp_joiner_day_tick() {
     // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the
     // session nobody else sells, so the bin stays and her own sale runs as in solo.
     var _p = global[$ "mp_partner"];
-    if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true {
+    // Same gate as her day end (mp_partner_lets_day_end): a host whose state is still fresh but who is gone does not sell.
+    if ANCHOR.get_menu(Menu.Eod) != undefined && mp_partner_connected() && is_struct(_p) && _p[$ "whost"] == true {
         var _bins = shipping_bins();
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
