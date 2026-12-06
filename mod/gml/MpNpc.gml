@@ -45,6 +45,23 @@ function mp_npc_valid(_n) {
     return is_real(_n) && _n >= 0 && _n < NpcId.LEN;
 }
 
+// The data of villager _i is in another room: its instance here is on its way out. The game keeps such an instance in Dummy until it
+// goes (par_NPC.gml:916-922); in Default or Pathfinding it would start a path from the wrong room and stop the game
+// (PathfindingUtils.gml:20 asserts the room, seen in the lab 06.12.2026 after the host left the room).
+function mp_npc_gone_here(_i) {
+    return NPCS[_i].location_position.location_id != CURRENT_LOCATION_ID;
+}
+
+// Take the instance of _obj away the way the game's walk-out ends: in Dummy first, so nothing in this frame starts a path from it.
+function mp_npc_drop(_obj) {
+    with (_obj) {
+        fsm.blackboard.set("dummy_exit_condition", DummyExitCondition.Never);
+        fsm.change_state_instant(NpcState.Dummy);
+        move_spd.set_zero();
+        instance_destroy();
+    }
+}
+
 // A scene (cutscene lockstep, MpIntro.gml) on either side owns the villagers in it: the npc sync stays out of it.
 function mp_npc_scene() {
     var _p = global.mp_partner;
@@ -138,6 +155,7 @@ function mp_npc_release(_h) {
     _npc.brain.ticks_until_run = 0;
     var _obj = npc_id_to_gm_obj_id(_h.n);
     if !_h.dummy || !instance_exists(_obj) { return; }
+    if mp_npc_gone_here(_h.n) { mp_npc_drop(_obj); return; }
     var _in = instance_find(_obj, 0);
     if _in.fsm.current_state_id() == NpcState.Dummy {
         if _h[$ "anim"] != undefined { _npc.set_animation(_h.anim); _npc.set_cardinality(_h.card); }
@@ -318,7 +336,7 @@ function mp_npc_adopt(_st, _i, _w, _dloc, _dsch) {
     if instance_exists(_obj) { // like npcs_time_jump: the instance goes, npcs_on_step makes a new one where the data says
         var _in = instance_find(_obj, 0);
         if !_dloc { _npc.location_position.pos = Vec2(_in.x, _in.y); }
-        with (_obj) { instance_destroy(); }
+        mp_npc_drop(_obj);
     }
     mp_npc_unfollow(_st, _i);
     if !_dloc && _w.ar == 1 { _npc.location_position.pos = Vec2(_w.x, _w.y); } // arrived there means standing on the target, not where our walk was
@@ -427,7 +445,7 @@ function mp_npc_unfollow(_st, _i) {
     _npc.brain.ticks_until_run = 0;
     var _obj = npc_id_to_gm_obj_id(_i);
     if _npc.location_position.location_id != CURRENT_LOCATION_ID {
-        if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+        if instance_exists(_obj) { mp_npc_drop(_obj); } // it left the room
     } else {
         _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
         if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
@@ -492,6 +510,7 @@ function mp_npc_frame() {
         for (var _i = 0; _i < NpcId.LEN; _i++) {
             var _f = _st.fol[_i];
             if _f == undefined || mp_npc_held(_st, _i) { continue; }
+            if mp_npc_gone_here(_i) { mp_npc_unfollow(_st, _i); continue; } // walking out here: no Default for it (mp_npc_gone_here)
             var _obj = npc_id_to_gm_obj_id(_i);
             if instance_exists(_obj) { mp_npc_follow_one(_st, _f, instance_find(_obj, 0), NPCS[_i], _k); }
         }
