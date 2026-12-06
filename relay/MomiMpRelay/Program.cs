@@ -129,17 +129,19 @@ static class Program
         // The invitation the guest was shown (host, token) lives here, not in a file; the game names it by number.
         var invites = new InviteStore();
         var waitAlive = SteamSetup.GameAlive(mpDir);
-        RelayClient NewInvitedClient(long invite, int clientPort, string code)
+        Task<int> NewInvitedClient(long invite, int clientPort, string code, CancellationToken token)
         {
             if (invites.Get(invite) is not { } entry)
             {
-                RelayLogger.Error("[STEAM] That invitation is gone; joining the usual way.");
-                return NewClient(RelayControl.SteamAddress, clientPort, code, false);
+                // Ten minutes passed or the relay restarted: the game's status row says so, instead of a join to nobody in particular.
+                RelayLogger.Error("[STEAM] That invitation ran out before the join started.");
+                reporter.Set("error", "join", 0, "invite_expired");
+                return Task.FromResult(0);
             }
             // Invited by a friend: the host is the one who sent it; their token is the key, the code only if there is none.
             return new RelayClient(RelayControl.SteamAddress, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
                 SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive,
-                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash);
+                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash).RunAsync(token);
         }
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) =>
@@ -150,7 +152,7 @@ static class Program
             (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token),
             open => door?.Set(open),
             token => new SteamInviteListener(SteamSetup.Runtime(steamOptions, waitAlive), mpDir, invites, reporter).RunAsync(token),
-            (invite, modePort, code, token) => NewInvitedClient(invite, modePort, code).RunAsync(token));
+            NewInvitedClient);
 
         int exitCode = 0;
         bool errored = false;

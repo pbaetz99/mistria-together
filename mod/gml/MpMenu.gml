@@ -497,7 +497,7 @@ function deulo_mp_status_format(_data) {
     if (_state == "connecting") { return deulo_mp_str("status_connecting"); }
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner") { return deulo_mp_str("status_" + _d); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "invite_expired") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
     return deulo_mp_str("status_idle");

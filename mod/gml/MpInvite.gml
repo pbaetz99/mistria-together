@@ -111,6 +111,9 @@ function mp_invite_decline() {
 
 // Joins the way the Co-op menu does; the relay finds the invitation again by its number.
 function mp_invite_accept(_seq) {
+    // The relay drops the file when the invitation runs out (ten minutes): then there is nothing to join.
+    var _f = try_read_json_file(mp_dir() + "/steam_invite.json", undefined, false);
+    if (!is_struct(_f) || _f[$ "seq"] != _seq) { mp_mar_toast("status_invite_expired", []); return; }
     var _rt = __deulo_multiplayer_runtime();
     _rt.invite = _seq;
     deulo_mp_set_role("join");
