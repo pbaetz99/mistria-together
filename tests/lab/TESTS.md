@@ -467,7 +467,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   „progress ... failed“-Zeilen, keine Wiederholung des Fakts vom Empfänger (kein Echo: `mp_lab_session` `evq` wächst danach nicht um weitere `p_fc`).
 - Nach einer Welt-Kopie (`mmapi.py b mp_lab_resync`, 10 s warten) dieselbe Fakt-Probe noch einmal: Sync läuft weiter, kein Schwall alter Fakten von b an a.
 
-### P5 Kein Ruckler mehr beim Laufen (Zweig feat/perf2) – noch nicht im Labor gelaufen
+### P5 Kein Ruckler mehr beim Laufen (Zweig feat/perf2) – im Labor gelaufen (06.12.2026), nicht auf zwei echten PCs
 - Hintergrund: Live (5.2.0-beta3.2) einzelne Sync-Ticks von 15 bis 32 ms alle paar Sekunden, Bildzeit-Maximum 30 bis 40 ms. Ursachen: der volle Weltfakten-Lauf (`t2_read_world` etwa 11,7 ms am Stück,
   nicht teilbar) alle 3 s, dazu `scan_grid`, `scan_storage`, `write_state` je über 2 ms. Jetzt: Fakten-Lauf nur noch bei Anlass (Tageswechsel, nach Weltkopie, nach Gespräch/Szene, Haken-Signal "bulk")
   oder als Netz alle 50 s, und das Netz nur im ruhigen Moment (Pause oder Figur steht ~1 s still; spätestens nach 5 min trotzdem). Raster-Scan heiß/kalt (heiß: Pause, nach Truhen/Haken-Signal 3 s;
@@ -481,7 +481,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Fakt-, Platzierungs- und Truhenänderungen kommen so schnell an wie vorher (Fakten höchstens etwa 4 s, Haken sofort). `probes.ffound_net` bleibt klein; stehen dort Namen in `fnames`, fehlt dafür ein Haken
   (der Fakt kam trotzdem an, nur spät: bis 50 s im Stand, bis 5 min beim Dauerlaufen) und er gehört ins MODLOG. Nach Tageswechsel (`ffound_day`), Gespräch (`ffound_conv`), Szene (`ffound_scene`),
   Weltkopie (`ffound_world`) läuft je genau ein Lauf, nicht im selben Bild wie `scan_grid`/`scan_storage`. Raster: Platzierung durch den Partner und eigene Änderung danach gehen nicht verloren
-  (`probes.grid_flush` zählt die Zwangs-Läufe vor dem Anwenden von Partner-Ereignissen). Ungeprüft: alle Zahlen oben sind nur gerechnet.
+  (`probes.grid_flush` zählt die Zwangs-Läufe vor dem Anwenden von Partner-Ereignissen). Labor-Ergebnis: Tick-Maximum beim Laufen 10 bis 15 ms (nur der native Fakten-Lauf), im Stand 3 ms; Bild-Maximum im Labor 33 bis 47 ms mit und ohne Mod, deshalb dort nicht beurteilbar.
 
 ## Partnerin als Person: Namensschild, Meldungen, sauberes Beenden (Zweig feat/presence)
 
