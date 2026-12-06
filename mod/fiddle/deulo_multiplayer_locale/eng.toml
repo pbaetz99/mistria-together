@@ -18,7 +18,6 @@ row_host_ip            = "Host's address"
 row_join_code          = "Invite code"
 row_steam              = "Play over Steam"
 row_show_status        = "Show partner status"
-row_advanced           = "Advanced"
 row_port               = "Port"
 row_interval           = "Sync interval"
 # Test lab only

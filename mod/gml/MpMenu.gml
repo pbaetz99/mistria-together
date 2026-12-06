@@ -644,16 +644,6 @@ function deulo_mp_checkbox_row(_menu, _key, _getter, _tap) {
     return _element;
 }
 
-function deulo_mp_advanced_shown() {
-    return __deulo_multiplayer_runtime()[$ "advanced"] == true;
-}
-
-function deulo_mp_toggle_advanced() {
-    __deulo_multiplayer_runtime().advanced = !deulo_mp_advanced_shown();
-    __deulo_multiplayer_runtime().menu_follow_advanced = true;
-    deulo_mp_menu_refresh();
-}
-
 // Label on top, the status below across the full width (as the game's button rows, SettingsMenu.gml:168-182):
 // the hints for a wrong code or an unreachable farm need more than one line.
 function deulo_mp_status_row(_menu, _label_key = "row_status", _text_fn = deulo_mp_status_text, _height = DEULO_MP_STATUS_ROW) {
@@ -690,8 +680,7 @@ function deulo_mp_open_category() {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     }
 
-    _rt.advanced_node = deulo_mp_checkbox_row(_menu, "row_advanced", deulo_mp_advanced_shown, deulo_mp_toggle_advanced);
-    if (!deulo_mp_advanced_shown()) { return; }
+    _rt.advanced_node = undefined; // no "Advanced" toggle any more: port and sync interval are always shown
     deulo_mp_port_row(_menu);
     deulo_mp_interval_row(_menu);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
