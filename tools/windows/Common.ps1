@@ -128,6 +128,8 @@ function Test-MomiLog($text, $game) {
         if ($seen -ne ($game.TrimEnd('\', '/') -replace '/', '\')) { return "MOMI hat einen anderen Spielordner gewählt: $seen" }
     }
     if ($text -notmatch 'compile gate: OK') {
+        # 0xC0000135 (DLL fehlt): dem Spiel fehlt VCRUNTIME140.dll, Steam installiert sie beim ersten Spielstart.
+        if ($text -match '-1073741515|0xC0000135') { return 'Das Spiel startet auf diesem PC noch nicht, weil ein Windows-Baustein fehlt. Bitte Fields of Mistria einmal über Steam starten und wieder beenden, dann Setup.bat noch einmal doppelklicken.' }
         # MOMI liest libraryfolders.vdf nicht: Liegt die Steam-Bibliothek nicht an einem üblichen Ort, fehlt die Zeile ganz.
         if (-not $m.Success) { return "MOMI findet das Spiel nicht. Es sucht nur an den üblichen Steam-Orten, dein Spiel liegt aber in: $game`n  Abhilfe steht in LIES-MICH.txt unter `"Wenn es nicht klappt`"." }
         return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).'

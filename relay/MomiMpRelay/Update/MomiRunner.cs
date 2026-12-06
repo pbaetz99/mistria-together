@@ -26,10 +26,14 @@ public static partial class MomiLog
         var m = GuessedLocation().Match(text);
         if (m.Success && !Norm(m.Groups[1].Value).Equals(Norm(gameDir), StringComparison.OrdinalIgnoreCase))
             return $"MOMI chose another game folder: {m.Groups[1].Value.Trim()}";
-        // MOMI does not read libraryfolders.vdf: a Steam library outside its fixed guesses means no location line at all.
         if (!text.Contains("compile gate: OK", StringComparison.Ordinal))
+        {
+            if (MissingRuntime().IsMatch(text))
+                return "the game does not start on this PC yet (Visual C++ runtime missing, exit 0xC0000135): start Fields of Mistria once from Steam, then run Setup.bat again";
+            // MOMI does not read libraryfolders.vdf: a Steam library outside its fixed guesses means no location line at all.
             return m.Success ? "MOMI reports no successful compile gate"
                 : $"MOMI did not find the game (no Guessed Location, no compile gate): it only looks in the usual Steam folders, not in {gameDir}";
+        }
         // MOMI skips a mod that does not compile and still prints "compile gate: OK", then "0 mod(s) installed, 1 skipped".
         var count = ModCount().Match(text);
         if (AboveZero(count.Groups[2].Value))
@@ -43,6 +47,10 @@ public static partial class MomiLog
 
     [GeneratedRegex(@"Guessed Location:\s*(.+)")]
     private static partial Regex GuessedLocation();
+
+    // STATUS_DLL_NOT_FOUND: the game's VCRUNTIME140.dll is missing (Steam installs it on the first start of the game).
+    [GeneratedRegex(@"-1073741515|0xC0000135", RegexOptions.IgnoreCase)]
+    private static partial Regex MissingRuntime();
 
     [GeneratedRegex(@"(\d+) mod\(s\) installed(?:, (\d+) skipped)?")]
     private static partial Regex ModCount();

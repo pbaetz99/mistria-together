@@ -39,6 +39,14 @@ public sealed class MomiLogTests
     }
 
     [Fact]
+    public void AMissingVisualCppRuntimeSaysStartTheGameOnceFromSteam()
+    {
+        // From the Windows VM test of 06.12.2026: a fresh Windows without the VC++ runtime.
+        const string log = "Guessed Location: x\ncompile pass FAILED (exit -1073741515)\n";
+        Assert.Contains("start Fields of Mistria once from Steam", MomiLog.Check(log, "x")!);
+    }
+
+    [Fact]
     public void NoLocationAndNoGateSaysMomiDidNotFindTheGame() =>
         Assert.Contains("did not find the game", MomiLog.Check("Could not find Fields of Mistria\n", "E:\\Games\\Fields of Mistria")!);
 
