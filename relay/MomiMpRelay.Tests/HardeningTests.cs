@@ -56,6 +56,60 @@ public sealed class HardeningTests
         finally { Directory.Delete(dir, true); }
     }
 
+    static async Task<JsonObject> StatusAsync(StatusReporter reporter, string dir)
+    {
+        await reporter.WriteOnceAsync(CancellationToken.None);
+        return JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "mp_status.json")))!.AsObject();
+    }
+
+    [Fact]
+    public async Task AutoRelayReportsASessionThatDiedOfAnException()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-auto").FullName;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var reporter = new StatusReporter(dir);
+            var auto = new AutoRelay(7777, dir, Path.Combine(dir, "remote.json"), reporter,
+                (_, _) => Task.FromResult<RelayControl?>(new RelayControl { Mode = "host", Seq = 1 }),
+                (_, _, _, _) => Task.FromException<int>(new IOException("boom")),
+                (_, _, _, _) => Task.FromResult(0));
+            var run = auto.RunAsync(cts.Token);
+
+            await Task.Delay(300);
+            var status = await StatusAsync(reporter, dir);
+            await cts.CancelAsync();
+            await run;
+
+            Assert.Equal("error", status["state"]!.GetValue<string>());
+            Assert.Equal("host", status["role"]!.GetValue<string>());
+            Assert.Equal("relay_error", status["detail"]!.GetValue<string>());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task HostReportsABusyPortInsteadOfAnOpenFarm()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-port").FullName;
+        try
+        {
+            using var taken = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0));
+            var port = ((System.Net.IPEndPoint)taken.Client.LocalEndPoint!).Port;
+            var reporter = new StatusReporter(dir);
+            var host = new RelayHost(port, dir, Path.Combine(dir, "out.json"), Path.Combine(dir, "remote.json"), reporter, "abc");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+            var exit = await host.RunAsync(cts.Token);
+            var status = await StatusAsync(reporter, dir);
+
+            Assert.Equal(1, exit);
+            Assert.Equal("error", status["state"]!.GetValue<string>());
+            Assert.Equal("port_busy", status["detail"]!.GetValue<string>());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Theory]
     [InlineData(true, "momi-mp/right", null)]
     [InlineData(true, "momi-mp/wrong", RejectReason.WrongCode)]

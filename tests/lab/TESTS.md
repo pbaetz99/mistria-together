@@ -1268,3 +1268,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B22 Tägliches Geschenk kommt nur einmal an
 - Schritte: a und b verheiratet, neuer Morgen: b erhält a's Geschenk. Dann b's Spiel neu starten (Stand laden) und wieder beitreten, während a noch nicht neu gestartet hat (a's Ereignisliste enthält das Geschenk noch).
 - Erwartet: Nach dem Neustart kein zweites „<a> left something for you.“ und kein zweites Item; am nächsten Tag kommt das Geschenk wieder. Modsave `bonds[].gr` trägt den Tag.
+
+### B23 Belegter Port wird im Menü gemeldet
+- Schritte: Auf dem Host-PC vor dem Spielstart ein anderes Programm an UDP 7777 binden (z. B. `nc -u -l 7777`). Spiel starten, Co-op-Menü, „Meine Farm öffnen“.
+- Erwartet: Statuszeile zeigt den Text zu `status_port_busy` statt „Farm open, waiting…“; mp_status.json enthält `state: error, detail: port_busy`. Nach Freigabe des Ports und erneutem „Meine Farm öffnen“ (neue seq) öffnet die Farm normal.

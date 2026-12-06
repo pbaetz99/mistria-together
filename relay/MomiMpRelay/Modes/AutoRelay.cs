@@ -1,3 +1,4 @@
+using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
 using MomiMpRelay.Status;
 
@@ -67,6 +68,13 @@ public sealed class AutoRelay
         _reporter.Set("idle", "off", 0);
         while (!ct.IsCancellationRequested)
         {
+            // A session that died of an exception used to leave its last status (e.g. "listening") on show for good.
+            if (sessionTask is { IsFaulted: true } died)
+            {
+                RelayLogger.Error($"[AUTO] Session ended: {died.Exception?.GetBaseException().Message}");
+                _reporter.Set("error", running?.Mode ?? "off", 0, "relay_error");
+                sessionTask = null;
+            }
             var control = await _readControl(path, ct);
             if (control is { } value && value.Seq != lastSeq)
             {

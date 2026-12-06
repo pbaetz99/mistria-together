@@ -116,7 +116,13 @@ public sealed class RelayHost
         }
         bool HasRoom() => sessions.Count < RelayLimits.MaxRemotePeers;
         var net = new NetManager(new RelayListener(_key, OnConnected, OnReceived, OnDisconnected, hasRoom: HasRoom));
-        net.Start(_port);
+        if (!net.Start(_port))
+        {
+            // Another program (or a second relay) holds the port; the game shows this instead of "farm open".
+            RelayLogger.Error($"[HOST] Port {_port} is already in use; the farm is not open.");
+            _reporter.Set("error", "host", 0, "port_busy");
+            return 1;
+        }
         using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pollTask = Task.Run(async () =>
         {
