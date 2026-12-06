@@ -233,14 +233,14 @@ static class Program
     }
 
     /// <summary>
-    /// The update service, only where it can work: Windows, a key built in, and this process is MomiMpRelay.exe (never "dotnet").
+    /// The update service, only where it can work: Windows, a key built in, and this process is MomiMpRelay.exe or MomiMpRelay-mit-Fenster.exe (never "dotnet").
     /// Logs one line saying what it found, so the first real update starts from known paths.
     /// </summary>
     static (UpdateService? Service, UpdateInstaller? Installer, string? ExePath) StartUpdates(UpdateKit kit, string mpDir, string? gameDir, bool restarted)
     {
         var exe = Environment.ProcessPath;
         if (!OperatingSystem.IsWindows() || exe is null || UpdateKeys.Public is null
-            || !Path.GetFileNameWithoutExtension(exe).Equals("MomiMpRelay", StringComparison.OrdinalIgnoreCase))
+            || !UpdateInstaller.IsRelayExe(exe))
         {
             RelayLogger.Info($"[UPDATE] installing is off here (bundles are still passed on); key {(UpdateKeys.Public is null ? "missing" : "built in")}.");
             return (null, null, null);

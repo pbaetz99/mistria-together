@@ -493,6 +493,65 @@ public sealed class UpdateInstallerTests
         Assert.False(rig.Status()["mod_changed"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("MomiMpRelay.exe", true)]
+    [InlineData("momimprelay-MIT-fenster.EXE", true)]
+    [InlineData("MomiMpRelay-mit-Fenster", true)]
+    [InlineData("dotnet.exe", false)]
+    [InlineData("MomiMpRelay-old.exe", false)]
+    public void TheNameRuleAcceptsExactlyTheTwoShippedExes(string name, bool ok) =>
+        Assert.Equal(ok, UpdateInstaller.IsRelayExe(Path.Combine("x", name)));
+
+    [Fact]
+    public async Task TheWindowedRelayCanInstallAndReplacesBothExes()
+    {
+        using var rig = Rig();
+        File.Copy(rig.F.MakeFakePe("old-gui.exe"), rig.WindowedPath);
+        var newPe = rig.F.MakeFakePe("new-relay.exe");
+        var staged = rig.StageNew(relayExe: newPe);
+        var windowedRun = new UpdateInstaller(rig.Store, rig.F.PublicKey, rig.FindGame, rig.WindowedPath, rig.Game, rig.Momi, rig.Swap, rig.Free, rig.Log.Add);
+
+        var outcome = await windowedRun.InstallAsync(staged, default);
+
+        Assert.Equal(InstallResult.Installed, outcome.Result);
+        Assert.Equal("old-relay", File.ReadAllText(rig.ExePath + ".old"));
+        Assert.Equal(2, File.ReadAllBytes(rig.ExePath)[0x80 + 24 + 68]);
+        Assert.Equal(3, File.ReadAllBytes(rig.WindowedPath)[0x80 + 24 + 68]);
+        Assert.Equal(2, File.ReadAllBytes(rig.WindowedPath + ".old")[0x80 + 24 + 68]);
+    }
+
+    [Fact]
+    public async Task TheWindowedRelayRunningAloneStillInstallsAndLeavesNoStrayFile()
+    {
+        using var rig = Rig();
+        File.Delete(rig.ExePath);
+        File.Copy(rig.F.MakeFakePe("old-gui.exe"), rig.WindowedPath);
+        var staged = rig.StageNew(relayExe: rig.F.MakeFakePe("new-relay.exe"));
+        var windowedRun = new UpdateInstaller(rig.Store, rig.F.PublicKey, rig.FindGame, rig.WindowedPath, rig.Game, rig.Momi, rig.Swap, rig.Free, rig.Log.Add);
+
+        var outcome = await windowedRun.InstallAsync(staged, default);
+
+        Assert.Equal(InstallResult.Installed, outcome.Result);
+        Assert.False(File.Exists(rig.ExePath));
+        Assert.False(File.Exists(rig.ExePath + ".new"));
+        Assert.Equal(3, File.ReadAllBytes(rig.WindowedPath)[0x80 + 24 + 68]);
+    }
+
+    [Fact]
+    public async Task ABadRestartOfTheWindowedRelayRollsBackBothExes()
+    {
+        using var rig = Rig();
+        File.Copy(rig.F.MakeFakePe("old-gui.exe"), rig.WindowedPath);
+        var staged = rig.StageNew(relayExe: rig.F.MakeFakePe("new-relay.exe"));
+        var windowedRun = new UpdateInstaller(rig.Store, rig.F.PublicKey, rig.FindGame, rig.WindowedPath, rig.Game, rig.Momi, rig.Swap, rig.Free, rig.Log.Add);
+        await windowedRun.InstallAsync(staged, default);
+
+        await windowedRun.RollBackAfterBadRestartAsync("test", default);
+
+        Assert.Equal("old-relay", File.ReadAllText(rig.ExePath));
+        Assert.Equal(2, File.ReadAllBytes(rig.WindowedPath)[0x80 + 24 + 68]);
+    }
+
     [Fact]
     public async Task TheWindowedRelayIsDerivedFromTheNewExeAndTheOldOneIsKept()
     {
@@ -600,7 +659,7 @@ public sealed class UpdateInstallerTests
     // ---------------------------------------------------------------- guards: nothing is touched when one fails
 
     [Fact]
-    public async Task OnlyAProcessNamedMomiMpRelayReplacesItself()
+    public async Task OnlyTheTwoRelayExesReplaceThemselves()
     {
         using var rig = Rig();
         var other = Path.Combine(rig.RelayDir, "dotnet.exe");
@@ -610,7 +669,7 @@ public sealed class UpdateInstallerTests
         var outcome = await new UpdateInstaller(rig.Store, rig.F.PublicKey, rig.FindGame, other, rig.Game, rig.Momi, rig.Swap, rig.Free).InstallAsync(staged, default);
 
         Assert.Equal(InstallResult.Failed, outcome.Result);
-        Assert.Contains("only MomiMpRelay.exe", outcome.Why);
+        Assert.Contains("only MomiMpRelay.exe and MomiMpRelay-mit-Fenster.exe", outcome.Why);
         Assert.Equal("dotnet", File.ReadAllText(other));
         Assert.Equal(rig.OldTree, rig.ModTree());
     }
