@@ -16,7 +16,10 @@ try {
     Step '1/6  Spiel suchen'
     Assert-GameClosed
     # Intelligente App-Steuerung (Windows 11) auf "Ein" (1) startet keine unsignierten Programme; ohne Signatur hilft hier nichts.
-    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState -eq 1) {
+    # Auf "Evaluierung" (2) blockiert sie noch nicht, kann sich aber später selbst einschalten.
+    $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+    if ($sac -eq 2) { Warn 'Windows prüft gerade, ob es die Intelligente App-Steuerung einschaltet. Die Einrichtung läuft weiter. Falls das Verbindungsprogramm später blockiert wird: bitte Bescheid sagen.' }
+    if ($sac -eq 1) {
         throw ("Die Intelligente App-Steuerung von Windows ist eingeschaltet. Sie lässt das Verbindungsprogramm nicht starten, " +
             "weil es keine digitale Signatur hat. Es wurde nichts verändert.`n  Bitte sag Bescheid, bevor du etwas umstellst: " +
             "Ausschalten geht unter Windows-Sicherheit > App- und Browsersteuerung, danach lässt sie sich aber nicht wieder einschalten.")
