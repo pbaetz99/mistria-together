@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.3.2
+
+- Relay: Hallo mit Versionen beim Verbinden (im Relay-Log beider Seiten), Download-Fortschritt der Partnerin im Host-Log, Update auch ohne Weltkopie sobald angemeldet; Update-Tür mit dem gewählten Code (Schalterdatei update/allow_weak_door beim Host); der Host schickt seine eigenen Absturzberichte nicht mehr an die Partnerin.
+
 ## 06.12.2026 – feat/relay-hello: Hallo mit Versionen, Update-Fortschritt im Host-Log, Update auch ohne Spielstand
 
 - Relay-Hallo (`mp_msg` `hello`: `mod` = `mver` aus out.json, `relay` = Version aus update/installed.json, `seq`, `os`, `role`), je Verbindung einmal mit dem ersten eigenen Zustand (Host: sobald der Zustand der Joinerin ankommt). Log je Seite: `[HOST] Partner: mod 5.2.0-beta4.3, relay seq 0, Linux, joiner`, bei anderer Mod-Version `MOD VERSIONS DIFFER …`, nach Wiederkehr mit neuem Stand `Partner now has seq 5 / version … (was seq 0 / …)`. Keine Spielernamen. Abwärtskompatibel ohne Aushandeln: alte Relays (beta4.x) werfen ein unbekanntes `mp_msg` wortlos weg (RelayMessageParser → null), Paket-Typ bleibt Json, also auch über Steam kein „Malformed“.
