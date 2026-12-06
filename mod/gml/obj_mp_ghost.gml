@@ -73,6 +73,7 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         self.bark_emitter.on_step(self.z);
 
         var moved = false;
+        var ox = self.x, oy = self.y; // last frame's position: in a shared scene the buffer below moves us to the partner's real spot first
         var cur_c = self.cardinal;
         var play_anim = undefined;
         var n = array_length(self.mp_buf);
@@ -122,7 +123,7 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         if self.mp_pair != undefined && instance_exists(obj_ari) {
             // shared scene: walk beside the local player and copy its facing and pose
             var px = obj_ari.x + self.mp_pair;
-            moved = abs(px - self.x) > 0.5 || abs(obj_ari.y - self.y) > 0.5;
+            moved = abs(px - ox) > 0.5 || abs(obj_ari.y - oy) > 0.5; // against last frame, not the buffered real position (else Walk forever)
             self.x = px;
             self.y = obj_ari.y;
             self.z = obj_ari.z;
