@@ -44,6 +44,7 @@ sealed class RelayListener : INetEventListener
     readonly HandshakeGuard _guard;
     readonly Func<long> _now;
     readonly bool _joiner;
+    readonly string _version;
     // Host: connections that have not proven the code yet (events and Tick run on the poll thread).
     readonly Dictionary<NetPeer, Pending> _pending = [];
     // Joiner: the one handshake of this link; packets arrive on the receive thread, connect and disconnect on the poll thread.
@@ -62,9 +63,11 @@ sealed class RelayListener : INetEventListener
         Func<bool>? hasRoom = null,
         HandshakeGuard? guard = null,
         Func<long>? clock = null,
-        bool joiner = false)
+        bool joiner = false,
+        string version = RelayProtocol.UdpVersion)
     {
         _key = key;
+        _version = version;
         _hasRoom = hasRoom ?? (() => true);
         _now = clock ?? (() => Environment.TickCount64);
         _guard = guard ?? new HandshakeGuard(_now);
@@ -297,8 +300,10 @@ sealed class RelayListener : INetEventListener
     {
         if (_guard.Begin(sender) != GuardVerdict.Allow)
             return (false, null);
-        if (version != RelayProtocol.UdpVersion)
-            return (false, RejectReason.VersionMismatch);
+        // The other kind of link (an update-only joiner at a game host, a game joiner at the update door) is dropped
+        // without a word, like a closed port: no slot, no "another co-op version" on her screen.
+        if (version != _version)
+            return (false, version is RelayProtocol.UdpVersion or RelayProtocol.UpdateVersion ? null : RejectReason.VersionMismatch);
         if (!hasRoom)
             return (false, RejectReason.SessionFull);
         // One address cannot hold more than a couple of slots for the whole handshake time, or a trickle of requests would shut the door.

@@ -207,7 +207,9 @@ So läuft es:
      das Verbindungsprogramm tauscht sich selbst aus). Bitte das Spiel in dieser Minute nicht gleich wieder starten.
   4. Beim nächsten Start steht im Spiel: "Updated to <Version>." Fertig.
 Wichtig zu wissen:
-- Das Update kommt nur an, während ihr verbunden seid. Ein angefangenes Laden macht beim nächsten Mal weiter.
+- Das Update kommt auch, wenn nur beide PCs an sind und kein Spiel läuft, sofern ihr zuletzt per direkter Verbindung
+  (IP-Adresse) gespielt habt; über Steam kommt es nur, während ihr verbunden seid. Ein angefangenes Laden macht beim
+  nächsten Mal weiter. Ohne Spiel klappt das nur mit einem guten Einladungscode (mindestens 10 Zeichen, nicht zu einfach).
 - Jedes Update ist vom Gastgeber signiert. Ein verändertes oder fremdes Update nimmt das Programm nicht an.
 - Das Programm startet das Spiel nie selbst und beendet nie andere Programme.
 - Geht beim Einbauen etwas schief, kommt: "The update did not work. Your old version is kept."

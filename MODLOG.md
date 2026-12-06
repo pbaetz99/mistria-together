@@ -19,6 +19,12 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Mod (`mp_update_tick`, MpPresence.gml): statt Toasts ein Spiel-Popup mit „OK“ (`misc_local/ok`), je (state, seq) einmal (`update_seen.json`), nur wenn `mp_presence_blocked()` nichts meldet (Menü, Szene, Bett, Fade, anderes Popup), sonst nächster Versuch nach 2 s. Schlüssel `update_{ready,busy,done,failed}_{title,body}` in eng.toml (die drei `toast_update*` sind weg). Neu: `installing` oder `installed` mit `game_started_during` und alter Version → „Update is being installed“ (gemerkt als `installing`).
 - Relay (`UpdateNotice.cs`): unter Windows MessageBoxW auf eigenem Hintergrund-Thread (TOPMOST, SETFOREGROUND, Info), nie abgewartet, nicht ohne interaktive Sitzung (UserInteractive, Sitzung ≠ 0), nicht bei laufendem Spiel. „installing“ → Fenster „being installed“; Ende des Einbaus schließt es (EnumThreadWindows, Klasse #32770, WM_CLOSE); „failed“ → Fehlerfenster; „installed“ meldet das neu gestartete Relay (`--restarted`, liest mp_update.json), weil das alte endet. Angehängt über `UpdateStore.StatusWritten`.
 - Tests: `UpdateNoticeTests` (Attrappe `FakeDesktop`), 551 + 17 grün; gmlcheck grün.
+## 06.12.2026 – feat/update-door: Updates ohne laufendes Spiel
+
+- Bei Rolle `off` (Titelbild, Spiel zu) öffnet das Relay eine Update-Tür (`Modes/UpdateDoor.cs`, PLAN-AUTOUPDATE.md Abschnitt 19): zuletzt Host lauscht mit dem letzten Code auf dem letzten Port, zuletzt Beitreter (direkte Verbindung) fragt alle 2 Minuten, bei Fehlern bis 32 Minuten Abstand. Nur Update-Pakete, keine Spielzustände, keine Weltkopie, `mp_status.json` bleibt `idle`.
+- Letzte echte Sitzung in `update/last_session.json` (Modus 600 unter Linux, nie im Log).
+- Eigene Anmeldekennung `momi-mp-upd/2`: Host im Spiel und Tür verwerfen die Anfrage der jeweils anderen Art wortlos.
+- Linux-Dienst und Windows-Autostart unverändert.
 
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
