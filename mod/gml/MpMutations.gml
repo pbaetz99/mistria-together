@@ -527,6 +527,7 @@ function mp_apply_player_events(state) {
         if ev.k == "iskip"  { mp_intro_on_skip(ev); continue; }
         if ev.k == "sgo"    { mp_intro_on_go(ev); continue; }
         if ev.k == "bell"   { mp_apply_bell(ev); continue; }
+        if ev.k == "mpbye"  { mp_presence_on_bye(ev); continue; } // leaving the farm (MpPresence.gml), no "p_" prefix either
         if mp_partner_on_event(ev, pid) { continue; } // gifts and kisses, MpPartner.gml
         if mp_progress_apply_event(ev) { continue; } // MP_PROGRESS_HOOK
 

@@ -1,0 +1,260 @@
+// The partner as a person: a name tag over the figure, toasts when the partner comes, goes or drops out,
+// and a clean way out (the host is asked before closing the farm, the guest is told when it was closed).
+// All text goes through the game's own toasts, popups and toast plate; nothing here draws every frame
+// except moving the tag.
+#macro MP_PRESENCE_UP_US      1000000   // a connect must hold this long (microseconds) before it counts
+#macro MP_PRESENCE_DOWN_US    1500000   // a drop must hold this long: relay reconnects and flapping stay quiet
+#macro MP_PRESENCE_NAME_US    2000000   // a toast waits this long for the partner's name before using the stand-in
+#macro MP_PRESENCE_QUEUE_US   10000000  // a toast the game could not show yet is dropped after this long
+#macro MP_PRESENCE_TOAST_DUCK 120       // frames the same toast text is not shown twice
+#macro MP_PRESENCE_EXIT_FRAMES 60       // frames between "I am leaving" and the fade, so the relay can deliver it
+#macro MP_NAMETAG_DY          -48       // px above the figure's feet, over the head (DingalingMenu.gml:84 uses -40)
+#macro MP_NAMETAG_MAX_CHARS   16
+
+// Presence state of the current role and relay session. A new role or control seq starts over, so a stale
+// status file from the session before can neither toast nor count as a drop.
+function mp_presence_state() {
+    var _rt = __deulo_multiplayer_runtime();
+    var _s  = _rt[$ "pres"];
+    var _role = deulo_mp_role();
+    if (_s == undefined || _s.role != _role || _s.seq != _rt.control_seq) {
+        var _name = (_s == undefined) ? undefined : _s.name;
+        _s = {
+            role: _role, seq: _rt.control_seq,
+            cur: (_role == "host") ? 0 : undefined, // host: nobody is here when the farm opens, so the first join toasts
+            cand: undefined, cand_t: 0,
+            hb: undefined, hb_same: 0,
+            lost: false,    // "Lost connection" was shown and "Back with" is owed
+            bye: false,     // the partner said goodbye: the drop that follows is no surprise
+            closed: false,  // guest only: the host closed the farm, the popup is still to be shown
+            name: _name,
+            queue: [],
+        };
+        _rt.pres = _s;
+        _rt.quit_at = undefined; // a leave still pending belonged to the old session
+    }
+    return _s;
+}
+
+// The partner's name once it has arrived (remote.json), remembered for toasts after the data is gone.
+function mp_presence_name() {
+    var _s = mp_presence_state();
+    var _p = global[$ "mp_partner"];
+    var _n = is_struct(_p) ? _p[$ "name"] : undefined;
+    if (is_string(_n) && _n != "") { _s.name = _n; }
+    return _s.name;
+}
+
+// Queue a toast: _key is an eng.toml key with "{}" for the name, _lead true when the name starts the sentence.
+function mp_presence_toast(_key, _lead) {
+    array_push(mp_presence_state().queue, { key: _key, lead: _lead, t: get_timer() });
+    mp_presence_flush();
+}
+
+// Show what is queued as soon as the game can: the toast menu exists and the name is known (or has waited long enough).
+function mp_presence_flush() {
+    var _q = mp_presence_state().queue;
+    if (array_length(_q) == 0) { return; }
+    if (!instance_exists(obj_ari)) { array_resize(_q, 0); return; } // never on the title screen
+    var _now = get_timer();
+    var _keep = [];
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        var _e = _q[_i];
+        var _age = _now - _e.t;
+        var _name = mp_presence_name();
+        var _ready = ANCHOR.get_menu(Menu.InfoToasts) != undefined && (_name != undefined || _age >= MP_PRESENCE_NAME_US);
+        if (_ready) {
+            if (_name == undefined) { _name = deulo_mp_str(_e.lead ? "partner_unknown_cap" : "partner_unknown"); }
+            create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_e.key, [_name])), MP_PRESENCE_TOAST_DUCK);
+        } else if (_age < MP_PRESENCE_QUEUE_US) {
+            array_push(_keep, _e);
+        }
+    }
+    mp_presence_state().queue = _keep;
+}
+
+// Every 30 frames (MpBoot): quit timer, connection changes, the guest's "farm closed" popup.
+function mp_presence_poll() {
+    var _rt = __deulo_multiplayer_runtime();
+    if (_rt[$ "quit_at"] != undefined && _rt.fc >= _rt.quit_at) {
+        _rt.quit_at = undefined;
+        deulo_mp_title_exit();
+        return;
+    }
+    if (!instance_exists(obj_ari)) { return; }
+    var _s = mp_presence_state();
+    mp_presence_flush();
+    mp_presence_closed_popup(_s);
+
+    var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
+    // Another role's status (relay not caught up yet) says nothing about this session.
+    if (!is_struct(_st) || _st[$ "role"] != _s.role) { return; }
+    var _hb = _st[$ "hb"];
+    _s.hb_same = (_hb == _s.hb) ? _s.hb_same + 1 : 0;
+    _s.hb = _hb;
+    // A relay that stopped writing counts as gone (same limit as the menu's status line).
+    var _n = (_s.hb_same < DEULO_MP_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0) ? 1 : 0;
+
+    var _now = get_timer();
+    if (_n != _s.cand) { _s.cand = _n; _s.cand_t = _now; }
+    if (_n == _s.cur || _now - _s.cand_t < ((_n == 1) ? MP_PRESENCE_UP_US : MP_PRESENCE_DOWN_US)) { return; }
+
+    var _was = _s.cur;
+    _s.cur = _n;
+    if (_was == undefined) { return; }  // guest: the first state seen is her own join, no toast
+    if (_n == 1) {
+        if (_s.lost) { mp_presence_toast("toast_back", false); }
+        else if (_s.role == "host") { mp_presence_toast("toast_joined", true); }
+        _s.lost = false;
+        _s.bye  = false;
+    } else if (!_s.bye) {
+        _s.lost = true;
+        mp_presence_toast("toast_lost", false);
+    }
+}
+
+// ---------------------------------------------------------------- leaving the farm
+
+// The partner said goodbye (event "mpbye", MpMutations): h = it was the host closing the farm.
+function mp_presence_on_bye(_ev) {
+    var _s = mp_presence_state();
+    _s.bye = true;
+    if (_ev[$ "h"] == true) { if (_s.role == "join") { _s.closed = true; } }
+    else if (_s.role == "host") { mp_presence_toast("toast_left", true); }
+}
+
+// Guest: the host closed the farm. Waits until nothing else (menu, scene, mine, sleep) is in the way.
+function mp_presence_closed_popup(_s) {
+    if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+    _s.closed = false;
+    // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
+    mp_presence_popup(
+        deulo_mp_tr("closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
+        deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
+        deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+}
+
+// Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
+// then widen the plate and place the buttons by their real widths.
+function mp_presence_popup(_title, _body, _l, _lcb, _largs, _r, _rcb, _rargs) {
+    var _p = popup_creator();
+    var _wl = max(60, ANCHOR.width_for_text_container(_l, 18));
+    var _wr = max(60, ANCHOR.width_for_text_container(_r, 18));
+    var _wide = (_wl + _wr + 12 > 160);
+    if (_wide) { _p.backplate.set_width(max(180, _wl + _wr + 36)); }
+    _p.add_title(ANCHOR.wrap_for_local(_title));
+    _p.add_description(ANCHOR.wrap_for_local(_body));
+    var _bl = _p.create_button(ANCHOR.wrap_for_local(_l), _lcb, _largs);
+    var _br = _p.create_button(ANCHOR.wrap_for_local(_r), _rcb, _rargs);
+    if (_wide) {
+        var _half = (_wl + _wr + 6) / 2;
+        _bl.set_x(floor(_wl / 2 - _half));
+        _br.set_x(floor(_half - _wr / 2));
+    }
+    _p.spawn();
+}
+
+// The game's own way to the title (SettingsMenu.gml:1183-1196).
+function deulo_mp_title_exit() {
+    SCREEN_FADER.fade_out(FADE_SPEED_TRANSITION, function() {
+        Game.exit_to_menu();
+    });
+}
+
+// Tell the partner, then leave once the relay had time to deliver it (the title screen switches the relay off).
+function mp_presence_say_bye(_host) {
+    var _rt = __deulo_multiplayer_runtime();
+    if (_rt[$ "quit_at"] != undefined) { return; }
+    mp_emit_event({ k: "mpbye", h: _host });
+    _rt.quit_at = _rt.fc + max(MP_PRESENCE_EXIT_FRAMES, deulo_mp_sync_interval() * 3);
+}
+
+// "Back to title" in the Settings menu while the partner is connected.
+function mp_presence_title_tap() {
+    if (deulo_mp_role() == "off" || !mp_partner_connected()) { deulo_mp_title_exit(); return; }
+    if (deulo_mp_role() != "host") { mp_presence_say_bye(false); return; }
+    mp_presence_popup(
+        deulo_mp_str("quit_title"), deulo_mp_tr("quit_body", [deulo_mp_partner_name()]),
+        deulo_mp_str("quit_keep"), undefined, undefined,
+        deulo_mp_str("quit_close"), mp_presence_say_bye, [true]);
+}
+
+// Settings menu: the exit page builds its rows through a callback that is a local function of the menu.
+// Swap that callback for one that puts our row in place of "Back to title" while a partner is connected;
+// otherwise it runs the game's own, so Solo is untouched. Quit to desktop is not intercepted (ungeprueft).
+function mp_presence_hook_exit(_menu) {
+    try {
+        var _el = _menu[$ "categories"][$ "exit_cat"];
+        var _cb = (_el == undefined) ? undefined : _el.event_callbacks.tap;
+        if (_cb == undefined || _menu[$ "mp_exit_hooked"] == true || array_length(_cb.arg_array) < 2) { return; }
+        _menu.mp_exit_hooked  = true;
+        _menu.mp_vanilla_exit = _cb.arg_array[1];
+        _el.set_tap_callback(_cb.func, [_cb.arg_array[0], method(_menu, mp_presence_exit_rows)], true);
+    } catch (_e) {
+        mmapi_log_warn(DEULO_MP_MOD, "could not hook the exit page: " + string(_e));
+        mmapi_log_flush(DEULO_MP_MOD);
+    }
+}
+
+// Runs with self = the Settings menu (method() above).
+function mp_presence_exit_rows() {
+    if (deulo_mp_role() == "off" || !is_world_room(room()) || !mp_partner_connected()) { self.mp_vanilla_exit(); return; }
+    self.element("misc_local/return_to_main_menu").set_tap_callback(mp_presence_title_tap);
+    self.element("misc_local/exit_to_desktop").set_tap_callback(function() { game_end(); });
+}
+
+// ---------------------------------------------------------------- name tag
+
+// Role off: nothing of ours stays on screen, no leave is pending.
+function mp_presence_off() {
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.quit_at = undefined;
+    var _t  = _rt[$ "tag"];
+    if (_t == undefined) { return; }
+    _rt.tag = undefined;
+    if (_t.anchor == ANCHOR && !_t.canvas.freed && !_t.canvas.marked_for_death) { ANCHOR.free_node(_t.canvas); }
+}
+
+// Every frame while a role is on: keep the tag over the partner's figure, hidden when it would sit on scene UI.
+// Anchor text is the only text the game draws in the world (DingalingMenu.gml does the same for level-ups);
+// the plate is the toast box, the text its own font and palette (InfoToastsMenu.gml:41-57).
+function mp_nametag_tick() {
+    var _rt = __deulo_multiplayer_runtime();
+    var _t  = _rt[$ "tag"];
+    // Left over from before the Anchor was rebuilt: drop it, never free it (freeing an unknown node crashes, Anchor.gml:1692).
+    if (_t != undefined && (_t.anchor != ANCHOR || _t.canvas.freed || _t.canvas.marked_for_death)) { _t = undefined; _rt.tag = undefined; }
+    var _g  = undefined;
+    var _name = undefined;
+    if (instance_exists(obj_ari) && instance_exists(obj_mp_ghost) && is_struct(global[$ "mp_partner"])
+        && mp_scene_id() == "" && ANCHOR.get_menu(Menu.Eod) == undefined) {
+        _g = mp_find_ghost(string(global.mp_partner[$ "player_id"]));
+        _name = mp_presence_name();
+    }
+    if (_g == undefined || _g.visible != true || _name == undefined) {
+        if (_t != undefined && _t.on) { _t.canvas.disable(); _t.on = false; }
+        return;
+    }
+    if (_t == undefined) {
+        var _c = ANCHOR.canvas(ANCHOR.screen_canvas, 100, AnchorLayer.WorldSpace)
+            .set_align(Align.Center, Align.Middle)
+            .set_size_to_screen();
+        var _plate = ANCHOR.nine_slice(_c)
+            .set_sprite(spr_ui_hud_quest_toast_box)
+            .set_align(Align.Center, Align.Middle);
+        var _txt = ANCHOR.text(_plate)
+            .set_lut(COMMON_LUT)
+            .set_align(Align.Center, Align.Middle);
+        _t = { anchor: ANCHOR, canvas: _c, plate: _plate, text: _txt, name: undefined, on: true };
+        _rt.tag = _t;
+    }
+    if (_t.name != _name) {
+        _t.name = _name;
+        _t.text.set_text(string_copy(_name, 1, MP_NAMETAG_MAX_CHARS));
+        var _m = _t.text.measure();
+        _t.plate.set_size(_m.x + 10, _m.y + 6);
+    }
+    if (!_t.on) { _t.canvas.enable(); _t.on = true; }
+    _t.plate.set_xy(
+        floor(_g.x - CAMERA.cam_pos.x - CAMERA.view_width / 2),
+        floor(_g.y + _g.z - CAMERA.cam_pos.y - CAMERA.view_height / 2 + MP_NAMETAG_DY));
+}

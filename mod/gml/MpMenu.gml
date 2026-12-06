@@ -669,6 +669,7 @@ function deulo_mp_on_menu_opened(_ctx) {
 
     var _rt = __deulo_multiplayer_runtime();
     _rt.menu = _menu;
+    mp_presence_hook_exit(_menu);
 
     if (_menu.categories[$ DEULO_MP_CATEGORY] != undefined) { return; }
 
@@ -694,7 +695,6 @@ function deulo_mp_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return deulo_mp_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return deulo_mp_str("bed_waiting"); }
-    if (_ctx[$ "key"] == "misc_local/mp_partner_in_bed")  { return deulo_mp_str("partner_in_bed"); }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
     return undefined;
 }
