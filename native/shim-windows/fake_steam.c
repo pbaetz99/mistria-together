@@ -29,6 +29,7 @@ void *SteamAPI_SteamUserStats_v013(void) { return dummy; }
 void *SteamAPI_SteamUtils_v010(void) { return dummy; }
 void *SteamAPI_SteamScreenshots_v003(void) { return dummy; }
 const char *SteamAPI_ISteamApps_GetCurrentGameLanguage(void *self) { (void)self; return "english"; }
+unsigned char SteamAPI_ISteamUserStats_GetAchievement(void *self, const char *n, unsigned char *a) { (void)self; (void)n; if (a) *a = 0; return 1; }
 unsigned char SteamAPI_ISteamUserStats_ResetAllStats(void *self, unsigned char a) { (void)self; (void)a; return 0; }
 unsigned char SteamAPI_ISteamUserStats_StoreStats(void *self) { (void)self; return 1; }
 unsigned char SteamAPI_ISteamUtils_IsSteamInBigPictureMode(void *self) { (void)self; return 0; }

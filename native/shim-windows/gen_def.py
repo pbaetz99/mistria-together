@@ -17,7 +17,6 @@ import sys
 CODE_DEFAULT = [
     "SteamAPI_InitFlat",
     "SteamAPI_ISteamUserStats_SetAchievement",
-    "SteamAPI_ISteamUserStats_GetAchievement",
 ]
 
 

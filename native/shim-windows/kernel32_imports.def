@@ -4,7 +4,15 @@ LoadLibraryW
 GetProcAddress
 GetModuleFileNameW
 GetEnvironmentVariableW
-VirtualQuery
+SetEnvironmentVariableW
+MultiByteToWideChar
+CreateFileW
+WriteFile
+CloseHandle
+DeleteFileW
+GetFileAttributesW
+CreateDirectoryW
+GetCurrentProcessId
 InitializeCriticalSection
 EnterCriticalSection
 LeaveCriticalSection
