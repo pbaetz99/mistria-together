@@ -57,6 +57,12 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     readonly Func<string, long> _free = freeBytes ?? (path => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
 
+    /// <summary>Both shipped exes may run (and so install): the one without a window and the console copy for watching the log.</summary>
+    public static bool IsRelayExe(string path) => Path.GetFileNameWithoutExtension(path) is var name
+        && (name.Equals("MomiMpRelay", StringComparison.OrdinalIgnoreCase) || name.Equals("MomiMpRelay-mit-Fenster", StringComparison.OrdinalIgnoreCase));
+
+    // The running exe is either of the two; both are replaced, and the restart starts the one that ran (exePath).
+    string MainPath => Path.Combine(Path.GetDirectoryName(exePath)!, "MomiMpRelay.exe");
     string WindowedPath => Path.Combine(Path.GetDirectoryName(exePath)!, "MomiMpRelay-mit-Fenster.exe");
     void Say(string text) => _log(text);
 
@@ -92,8 +98,8 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         var bundle = store.StagedBundle(staged.Id);
 
         // P0: checks. Nothing is touched until all of them pass.
-        if (!Path.GetFileNameWithoutExtension(exePath).Equals("MomiMpRelay", StringComparison.OrdinalIgnoreCase))
-            return Fail(staged, $"this relay runs as {Path.GetFileName(exePath)}; only MomiMpRelay.exe replaces itself");
+        if (!IsRelayExe(exePath))
+            return Fail(staged, $"this relay runs as {Path.GetFileName(exePath)}; only MomiMpRelay.exe and MomiMpRelay-mit-Fenster.exe replace themselves");
         if (UpdateBundle.VerifyFile(bundle, publicKey, out var header) is { } bad)
             return Fail(staged, "the staged bundle is not valid: " + bad);
         var manifest = header!.Manifest;
@@ -124,18 +130,19 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
         // P1: unpack next to the targets, every file hashed while written.
         var windowedThere = File.Exists(WindowedPath);
+        var mainThere = File.Exists(MainPath); // the running exe is one of them; the other may not exist
         try
         {
             ClearNew(journal);
             UpdateBundle.Extract(bundle, header, file => file.Path switch
             {
                 var p when p.StartsWith(UpdateBundle.ModPrefix, StringComparison.Ordinal) => !modChanged ? null : Path.Combine(journal.NewDir, p[UpdateBundle.ModPrefix.Length..].Replace('/', Path.DirectorySeparatorChar)),
-                UpdateBundle.RelayExe => exePath + ".new",
+                UpdateBundle.RelayExe => MainPath + ".new",
                 UpdateBundle.WindowedExe when windowedThere => WindowedPath + ".new",
                 _ => null,
             });
             if (windowedThere && manifest.DeriveWindowed)
-                UpdateBundle.MakeWindowed(exePath + ".new", WindowedPath + ".new");
+                UpdateBundle.MakeWindowed(MainPath + ".new", WindowedPath + ".new");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -217,10 +224,13 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         try
         {
             // Stale .old files go first: once the journal says exe_swapping, a .old is taken to be this install's.
-            File.Delete(exePath + ".old");
+            File.Delete(MainPath + ".old");
             File.Delete(WindowedPath + ".old");
             journal = Step(journal, "exe_swapping");
-            SwapExe(exePath);
+            if (mainThere)
+                SwapExe(MainPath);
+            else
+                UpdateStore.TryDelete(MainPath + ".new"); // only extracted as the source of the windowed copy
             if (windowedThere)
                 SwapExe(WindowedPath);
         }
@@ -261,7 +271,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     {
         ClearNew(journal);
         if (journal.Step is "exe_swapping" or "restarting")
-            foreach (var target in new[] { exePath, WindowedPath })
+            foreach (var target in new[] { MainPath, WindowedPath })
             {
                 var old = target + ".old";
                 if (!File.Exists(old))
@@ -419,7 +429,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     void ClearNew(InstallJournal journal)
     {
         TryDeleteDir(journal.NewDir);
-        foreach (var target in new[] { exePath, WindowedPath })
+        foreach (var target in new[] { MainPath, WindowedPath })
             UpdateStore.TryDelete(target + ".new");
     }
 

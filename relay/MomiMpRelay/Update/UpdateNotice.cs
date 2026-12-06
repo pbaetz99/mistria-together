@@ -23,6 +23,8 @@ public sealed class UpdateNotice(IDesktopNotice desktop, Func<bool> gameRunning)
 {
     public const string Busy = "Update is being installed. Please don't start the game for about a minute.";
     public const string Failed = "The update did not work, your old version is kept.";
+    /// <summary>MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST.</summary>
+    public const uint BoxFlags = 0x40 | 0x10000 | 0x40000;
     public static string Done(string version) => $"Update installed (version {version}). You can play again.";
 
     bool _installing;
@@ -68,7 +70,11 @@ public sealed class UpdateNotice(IDesktopNotice desktop, Func<bool> gameRunning)
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopNotice
 {
-    const uint MbIconInformation = 0x40, MbSetForeground = 0x10000, MbTopmost = 0x40000, WmClose = 0x10;
+    const uint WmClose = 0x10;
+    const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
+    const int GwlExStyle = -20;
+    const uint WsExTopmost = 0x8;
+    static readonly IntPtr HwndTopmost = new(-1);
     const string Caption = "Mistria Co-op";
     readonly object _gate = new();
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
@@ -95,7 +101,10 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
                             return; // closed before it opened
                         _progressThread = self;
                     }
-                MessageBoxW(IntPtr.Zero, text, Caption, MbIconInformation | MbSetForeground | MbTopmost);
+                // A background process may not take the foreground (foreground lock), so MB_SETFOREGROUND can fail and leave the box
+                // behind other windows. Its own thread therefore raises the box with SetWindowPos, which the lock does not restrict.
+                new Thread(() => RaiseBox(self)) { IsBackground = true, Name = "update notice raise" }.Start();
+                MessageBoxW(IntPtr.Zero, text, Caption, UpdateNotice.BoxFlags);
             }
             catch (Exception ex)
             {
@@ -132,20 +141,53 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
             var waited = Stopwatch.StartNew();
             do
             {
-                // Only the box itself (dialog class #32770), not the IME helper windows the same thread owns.
-                EnumThreadWindows(id, (hwnd, _) =>
-                {
-                    var name = new StringBuilder(16);
-                    if (GetClassNameW(hwnd, name, name.Capacity) > 0 && name.ToString() == "#32770")
-                        PostMessageW(hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
-                    return true;
-                }, IntPtr.Zero);
+                if (FindBox(id) is var box && box != IntPtr.Zero)
+                    PostMessageW(box, WmClose, IntPtr.Zero, IntPtr.Zero);
             } while (!thread.Join(50) && waited.Elapsed < CloseWait);
         }
         catch (Exception ex)
         {
             _log("could not close the desktop notice: " + ex.Message);
         }
+    }
+
+    /// <summary>The box once it exists (the thread has to get it onto the screen first), for about three seconds.</summary>
+    void RaiseBox(uint thread)
+    {
+        try
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                if (FindBox(thread) is var box && box != IntPtr.Zero)
+                {
+                    // No activation (never steals typing), async (never waits on the box's own thread).
+                    var ok = SetWindowPos(box, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpAsyncWindowPos);
+                    // One line so a box that still ends up behind other windows can be told apart from one never created.
+                    _log($"desktop notice raised: found, SetWindowPos {(ok ? "ok" : "failed")}, topmost style {((uint)GetWindowLongW(box, GwlExStyle) & WsExTopmost) != 0}");
+                    return;
+                }
+                Thread.Sleep(50);
+            }
+            _log("desktop notice raise: box not found within 3 s");
+        }
+        catch (Exception ex)
+        {
+            _log("could not raise the desktop notice: " + ex.Message);
+        }
+    }
+
+    // Only the box itself (dialog class #32770), not the IME helper windows the same thread owns.
+    static IntPtr FindBox(uint thread)
+    {
+        var found = IntPtr.Zero;
+        EnumThreadWindows(thread, (hwnd, _) =>
+        {
+            var name = new StringBuilder(16);
+            if (GetClassNameW(hwnd, name, name.Capacity) > 0 && name.ToString() == "#32770")
+                found = hwnd;
+            return true;
+        }, IntPtr.Zero);
+        return found;
     }
 
     delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
@@ -158,6 +200,12 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int max);
+
+    [DllImport("user32.dll")]
+    static extern int GetWindowLongW(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     [DllImport("user32.dll")]
     static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);

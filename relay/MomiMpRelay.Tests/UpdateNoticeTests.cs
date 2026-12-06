@@ -108,4 +108,12 @@ public sealed class UpdateNoticeTests
     [Fact]
     public void TheRestartedRelayIsQuietWithoutAStatusFile() =>
         new UpdateNotice(new FakeDesktop(), () => false).OnRestarted(null);
+
+    [Fact]
+    public void TheBoxIsAskedForForegroundAndTopmost()
+    {
+        Assert.Equal(0x10000u, UpdateNotice.BoxFlags & 0x10000u); // MB_SETFOREGROUND
+        Assert.Equal(0x40000u, UpdateNotice.BoxFlags & 0x40000u); // MB_TOPMOST
+        Assert.Equal(0x40u, UpdateNotice.BoxFlags & 0xF0u);       // information icon
+    }
 }
