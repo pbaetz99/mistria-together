@@ -36,7 +36,17 @@ printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
   "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
 # Update counter of the bundle published with this package (publish-update.sh sets it); 0 = none. Setup.ps1 turns it into installed.json.
 printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
-if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows (dort teilen)
-  "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$WIN" /my-files
+# Ordner für sie (Linux): dasselbe mit setup.sh/uninstall.sh; MOMI lädt setup.sh selbst.
+LIN="$DIST/Mistria-Multiplayer-Linux"
+mkdir -p "$LIN/Multiplayer"
+cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
+cp "$DIST/relay-linux/MomiMpRelay" "$LIN/"
+cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
+cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
+cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
+if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows und -Linux (dort teilen)
+  for d in "$WIN" "$LIN"; do
+    "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$d" /my-files
+  done
 fi
 du -sh "$DIST"/*
