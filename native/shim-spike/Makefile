@@ -8,13 +8,17 @@ IMPORTS = ../expected-imports.txt
 T = $(CURDIR)/t
 DATA = $${XDG_DATA_HOME:-$$HOME/.local/share}/FieldsOfMistria/momi_mp
 
-all: libmpshim.so libmpshim_labfake.so
+all: libmpshim.so libmpshim_labfake.so libmpgates.so
 
 libmpshim.so: shim.c flat.h ../common/channel.c ../common/channel.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ shim.c ../common/channel.c -ldl
 
 libmpshim_labfake.so: labfake.c flat.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ labfake.c
+
+# lab-only measurement for gates A0.1/A0.2 (docs/v6-gates-2026-12-06.md), not part of the product
+libmpgates.so: gates.c flat.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ gates.c -ldl
 
 libsteam_api_stub.so: libsteam_api_stub.c flat.h
 	$(CC) $(CFLAGS) -shared -o $@ libsteam_api_stub.c
@@ -54,6 +58,6 @@ shim-reset:
 	rm -f "$(DATA)/shim.starting"
 
 clean:
-	$(RM) -r libmpshim.so libmpshim_labfake.so libsteam_api_stub.so FieldsOfMistria harness $(T)
+	$(RM) -r libmpshim.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
 .PHONY: all test test-channel shim-reset clean
