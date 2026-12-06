@@ -1184,3 +1184,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B1 Kaputtes Ereignis bringt den Takt nicht um
 - Schritte: a und b verbunden. Auf a per MMAPI-Debug ein Ereignis ohne Pflichtfeld in die Liste legen: `mp_emit_event({ k: "hit", cx: 1, cy: 1, oid: 5 })` (kein `dmg`), direkt danach eine echte Truhenänderung auf a.
 - Erwartet: b zeigt im Log einmal `progress ev_hit failed`, die Truhenänderung kommt trotzdem an, Geist und Anzeige von a laufen weiter. Ein `evs: null` oder ein Eintrag ohne `s`/`k` in `remote.json` (von Hand eingetragen, Datei danach wieder vom Relay überschrieben) führt zu keiner Zeile `runtime error`.
+
+### B2 Lücke in der Ereignisliste holt eine neue Weltkopie
+- Schritte: a und b verbunden, b öffnet ein Menü und bleibt darin (Pause). a gießt oder hackt mehr als 320 Felder (jedes Feld ein Ereignis). b schließt das Menü.
+- Erwartet: Log von b zeigt `event gap from <pid>: <alt> -> <neu>` und gleich darauf `requesting world re-sync`; nach der Übernahme der Kopie sind alle Felder von a auch bei b nass bzw. gehackt. Beim Host (a mit angehaltenem b) nur die Log-Zeile, keine Anfrage.

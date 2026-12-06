@@ -564,6 +564,17 @@ function mp_apply_player_events(state) {
         return;
     }
 
+    // The sender's list loses its oldest entries past MP_EV_HISTORY even when we never saw them (a long wait with a world copy
+    // pending). A first entry above our mark + 1 is such a gap: the joiner asks the host for a fresh copy, the host can only log it.
+    if array_length(evs) > 0 && is_struct(evs[0]) && is_real(evs[0][$ "s"]) && evs[0].s > global.mp_evseq_by_pid[$ pid] + 1 {
+        show_debug_message("[MOMI-MP] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
+        global.mp_evseq_by_pid[$ pid] = evs[0].s - 1;
+        if !mp_is_host() && state[$ "whost"] == true && !mp_world_apply_pending() {
+            mp_request_world_resync();
+            global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
+        }
+    }
+
     var applied_current = false;
     for (var i = 0; i < array_length(evs); i++) {
         var ev = evs[i];
