@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – feat/update-door: Updates ohne laufendes Spiel
+
+- Bei Rolle `off` (Titelbild, Spiel zu) öffnet das Relay eine Update-Tür (`Modes/UpdateDoor.cs`, PLAN-AUTOUPDATE.md Abschnitt 19): zuletzt Host lauscht mit dem letzten Code auf dem letzten Port, zuletzt Beitreter (direkte Verbindung) fragt alle 2 Minuten, bei Fehlern bis 32 Minuten Abstand. Nur Update-Pakete, keine Spielzustände, keine Weltkopie, `mp_status.json` bleibt `idle`.
+- Letzte echte Sitzung in `update/last_session.json` (Modus 600 unter Linux, nie im Log).
+- Eigene Anmeldekennung `momi-mp-upd/2`: Host im Spiel und Tür verwerfen die Anfrage der jeweils anderen Art wortlos.
+- Linux-Dienst und Windows-Autostart unverändert.
+
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
 - Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).
