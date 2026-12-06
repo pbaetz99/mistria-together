@@ -963,6 +963,6 @@ Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots 
 
 ### CI4 Größe, Auflösung, Kosten
 - Schritte: Fenstergröße und Skalierung ändern (Einstellungen: Auflösung, UI-Größe), jeweils `lab.sh shot a`. Langer Partnername (16+ Zeichen, z. B. Name über `mp_lab`-Zustand setzen oder neue Figur) und die längste Zeile „Looking for the farm...“.
-  Kosten: `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten mit Feld, und mit abgehaktem Kästchen; Tick-Zeiten (`tick_us`, `tick_us_max`) vergleichen.
-- Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); `tick_us_max` und Mittel ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage).
+  Kosten: `tick_us` misst nur den Takt-Tick, nicht die Anzeige (sie läuft je Bild außerhalb davon): `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten nur als Gegenprobe (`tick_us`, `tick_us_max` unverändert), dazu Bilder pro Sekunde mit Feld und mit abgehaktem Kästchen vergleichen (gleiche Szene, 2 Minuten).
+- Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); Bilder pro Sekunde ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage). Im Mod-Configs-Menü heißt der Schalter „Show partner status“ (nicht `show_status`).
   Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).

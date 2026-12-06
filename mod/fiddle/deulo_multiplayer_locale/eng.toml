@@ -143,6 +143,7 @@ version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same pa
 host_ip       = "Host's address"
 join_code     = "Invite code"
 steam         = "Play over Steam"
+show_status   = "Show partner status"
 port          = "Port"
 sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
