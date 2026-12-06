@@ -120,6 +120,7 @@ function deulo_mp_toggle_steam() {
     var _rt = __deulo_multiplayer_runtime();
     _rt.steam        = !deulo_mp_steam_enabled();
     _rt.config.steam = _rt.steam;
+    _rt.invite       = undefined; // a Steam invitation is over once she picks a route herself (an expired one kept the relay failing)
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     deulo_mp_write_control();
     deulo_mp_menu_refresh();
@@ -262,9 +263,15 @@ function deulo_mp_pick_role() {
         ANCHOR.wrap_for_local(deulo_mp_str("popup_role")),
         List("off", "host", "join"),
         deulo_mp_role_label,
-        deulo_mp_set_role,
+        deulo_mp_role_picked,
         __deulo_multiplayer_runtime().menu.new_pilot(),
         1);
+}
+
+// A role chosen by hand is a plain join, not the Steam invitation answered before (it may have run out: invite_expired forever).
+function deulo_mp_role_picked(_role) {
+    __deulo_multiplayer_runtime().invite = undefined;
+    deulo_mp_set_role(_role);
 }
 
 // ---------------------------------------------------------------- per save (mmapi_modsave.gml:24)
