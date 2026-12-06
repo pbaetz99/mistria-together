@@ -143,8 +143,11 @@ function mp_diag_err(_where, _e) {
     } catch (_e2) { }
 }
 
-// Lab only (tests/lab DG1): what mp_diag_eval says about _n artificial takes 500 ms apart (frame avg _fa ms, tick avg/max _ta us, frame max _fm ms).
-function mp_lab_diag_eval(_fa, _ta, _fm, _n, _base) {
+// Lab only (tests/lab DG1): what mp_diag_eval says about artificial takes 500 ms apart. _a is "fa,ta,fm,n,base" (frame avg ms, tick avg/max us,
+// frame max ms of the last take, number of takes, usual frame ms); one string because the debug agent passes few arguments.
+function mp_lab_diag_eval(_a) {
+    var _p = string_split(string(_a), ",");
+    var _fa = real(_p[0]); var _ta = real(_p[1]); var _fm = real(_p[2]); var _n = real(_p[3]); var _base = real(_p[4]);
     var _now = current_time(); var _ring = [];
     for (var _i = 0; _i < _n; _i++) {
         array_push(_ring, { ms: _now - (_n - 1 - _i) * 500, pf: { fa: _fa, ta: _ta, fm: (_i == _n - 1) ? _fm : _fa, tm: _ta } });
