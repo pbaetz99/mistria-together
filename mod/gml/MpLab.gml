@@ -984,6 +984,11 @@ function mp_lab_drop(_name, _n, _dx) {
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
+function mp_lab_gids() {
+    var _out = [];
+    with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y)); }
+    return _out;
+}
 function mp_lab_ev_spam(_n) {
     repeat (_n) { mp_emit_event({ k: "lab", loc: -1 }); }
     return global.mp_ev_seq;
@@ -1091,6 +1096,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
+        mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
