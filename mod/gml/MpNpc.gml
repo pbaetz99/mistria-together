@@ -431,6 +431,7 @@ function mp_npc_unfollow(_st, _i) {
     var _obj = npc_id_to_gm_obj_id(_i);
     if _npc.location_position.location_id != CURRENT_LOCATION_ID {
         if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+        interrupt_npc(_npc); // following dropped its itinerary: a resumed walk out of the room has none (PathfindingSubTree.gml:93 "we lost our path")
     } else if _st.want[_i] != undefined && _st.want[_i].loc != CURRENT_LOCATION_ID {
         mp_npc_adopt(_st, _i, _st.want[_i], true, false); // the host's went through a door: its last sample is the door tile, no path starts there
     } else {
