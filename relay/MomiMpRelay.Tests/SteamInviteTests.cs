@@ -296,16 +296,43 @@ public sealed class SteamInviteTests
         invites.Tick(w.Host);
         Assert.False(dir.Json(SteamInviteHost.AckFile).GetProperty("ok").GetBoolean());
 
-        File.WriteAllText(dir.File(SteamInviteHost.RequestFile), "{not json");
-        clock.Add(TimeSpan.FromSeconds(1));
-        invites.Tick(w.Host);
         File.WriteAllText(dir.File(SteamInviteHost.RequestFile), new string('x', 5000));
         clock.Add(TimeSpan.FromSeconds(1));
         invites.Tick(w.Host);
+        Assert.False(dir.Has(SteamInviteHost.RequestFile));       // oversized: gone at once
 
         Assert.Empty(w.Host.Invites);
-        Assert.False(dir.Has(SteamInviteHost.RequestFile));       // read once, then gone
         Assert.Null(invites.TokenFor(Guest));
+    }
+
+    [Fact]
+    public void ARequestCaughtMidWriteGetsAMomentAndIsAnsweredOnceItIsWhole()
+    {
+        using var dir = new Scratch();
+        var w = new World();
+        var clock = new Clock();
+        var invites = new SteamInviteHost(dir.Dir, clock.Now, () => 0);
+        invites.Tick(w.Host);
+        var rev = dir.Json(SteamInviteHost.FriendsFile).GetProperty("rev").GetInt64();
+
+        File.WriteAllText(dir.File(SteamInviteHost.RequestFile), "");  // created, not yet written
+        clock.Add(TimeSpan.FromSeconds(1));
+        invites.Tick(w.Host);
+        Assert.True(dir.Has(SteamInviteHost.RequestFile));        // kept, not deleted under the game's pen
+        Request(dir, rev, 0, 9);                                  // the write lands
+        clock.Add(TimeSpan.FromMilliseconds(300));
+        invites.Tick(w.Host);
+        Assert.Single(w.Host.Invites);
+        Assert.Equal(9, dir.Json(SteamInviteHost.AckFile).GetProperty("seq").GetInt64());
+
+        File.WriteAllText(dir.File(SteamInviteHost.RequestFile), "{not json");
+        clock.Add(TimeSpan.FromSeconds(1));
+        invites.Tick(w.Host);
+        Assert.True(dir.Has(SteamInviteHost.RequestFile));
+        clock.Add(TimeSpan.FromSeconds(1.1));
+        invites.Tick(w.Host);
+        Assert.False(dir.Has(SteamInviteHost.RequestFile));       // still unreadable a second later: gone
+        Assert.Single(w.Host.Invites);
     }
 
     [Fact]

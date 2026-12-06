@@ -14,14 +14,14 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
 {
     public const string FriendsFile = "steam_friends.json", RequestFile = "steam_invite_req.json", AckFile = "steam_invite_ack.json";
     public const int MaxFriends = 30, MaxRequestBytes = 512;
-    const long ListEveryMs = 15_000, RequestEveryMs = 250;
+    const long ListEveryMs = 15_000, RequestEveryMs = 250, UnreadableGraceMs = 1_000;
     const string StatusText = "Hosting a farm";
 
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly PendingTokens _tokens = new(clock);
     readonly List<ulong> _ids = [];
     string _listKey = "";
-    long _rev = (unixSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds)(), _nextList, _nextRequest;
+    long _rev = (unixSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds)(), _nextList, _nextRequest, _unreadableSince;
     ISteamApi? _announced;
 
     string Path(string name) => System.IO.Path.Combine(mpDir, name);
@@ -108,10 +108,12 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
             return;
         long rev = 0, index = -1, seq = 0;
         var parsed = false;
+        var oversized = false;
         try
         {
             var bytes = File.ReadAllBytes(path);
-            if (bytes.Length <= MaxRequestBytes)
+            oversized = bytes.Length > MaxRequestBytes;
+            if (!oversized)
             {
                 using var doc = JsonDocument.Parse(bytes);
                 var root = doc.RootElement;
@@ -119,6 +121,17 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        if (!parsed && !oversized)
+        {
+            // The game writes the file in two steps (create, then write): a read in between sees an empty or cut-off file.
+            // Deleting it now would lose the request (on Linux the pending write lands on the unlinked inode), so it gets a moment.
+            var now = _now();
+            if (_unreadableSince == 0)
+                _unreadableSince = now;
+            if (now - _unreadableSince < UnreadableGraceMs)
+                return;
+        }
+        _unreadableSince = 0;
         try
         {
             File.Delete(path);
