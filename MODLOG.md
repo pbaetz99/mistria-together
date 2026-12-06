@@ -31,6 +31,10 @@ Im Spiel nichts gelaufen; Tests CA13 bis CA22 in tests/lab/TESTS.md, alle offen.
 - Dass `create_grid_object_serialization_data` für alle Truhenarten (auch bemalte, Variante) in Haus-Gittern ohne Fehler läuft; Fehler werden pro Truhe im Log gemeldet und die Truhe fehlt dann im Sidecar.
 - Mehrere Spielstände derselben Farm teilen den Sidecar: lädt man einen älteren Stand, kommen die Truhen vom letzten Speichern (der Spielstand mit Truhe auf einer inzwischen entfernten Zelle: Eintrag bleibt als `keep`).
 
+### Nachprüfung (Datenverlust)
+- Neues Spiel nach einem geladenen Spielstand: das Neue Spiel läuft ohne Laden, `mp_ich_*` hielt die Truhen des vorigen Spielstands und hätte sie in die neuen Häuser und in dessen Sidecar geschrieben.
+  Jetzt merkt `mp_ich_load` die Spielstand-Kennung (`Game.unique_identifier`, `Game.gml:283` setzt sie vor `load_game`/`new_game`); weicht sie ab, wird der Zustand vergessen (`mp_ich_check_save`).
+
 ## 06.12.2026 – Truhen überall (Zweig feat/chests-anywhere, auf release/5.2-beta, nur offline gebaut)
 
 Wunsch: Truhen dürfen überall im Spiel stehen, nur nicht auf Kollisionsflächen (Bäume, Häuser) und nicht drinnen in Häusern, damit man eine Kiste z. B. beim Zimmermann abstellen kann.

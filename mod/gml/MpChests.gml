@@ -34,6 +34,7 @@ global.mp_ich_saved   = undefined; // {v, locs} as last loaded from / written to
 global.mp_ich_pending = {}; // name -> records read from the sidecar that are not in the room yet
 global.mp_ich_into    = {}; // name -> the grid object they were put into (a rebuilt grid starts empty again)
 global.mp_ich_keep    = {}; // name -> records that could not be put back; carried to the next save, never dropped
+global.mp_ich_ident   = undefined; // the save (Game.unique_identifier) the state above belongs to
 
 // Locations that take a chest on top of the vanilla ones: saved ones (never the dungeon); NPC buildings with the constant.
 function mp_chests_location_ok(_i) {
@@ -208,8 +209,22 @@ function mp_ich_records() {
     return _out;
 }
 
+function mp_ich_save_ident() {
+    try { return instance_exists(Game) ? string(Game.unique_identifier) : undefined; } catch (_e) { return undefined; }
+}
+
+// A New Game starts without a load (no save.game_loaded): what the save played before left here must not follow into it, neither
+// into the new rooms nor into the new save's sidecar. Game.gml:283 sets the identifier before load_game / new_game run.
+function mp_ich_check_save() {
+    var _id = mp_ich_save_ident();
+    if _id == undefined || _id == global.mp_ich_ident { return; }
+    if global.mp_ich_ident == undefined { global.mp_ich_ident = _id; return; } // nothing loaded yet: nothing to forget
+    mp_ich_load(undefined);
+}
+
 // The sidecar's part. Live (a game save): take the rooms as they are. Not live: the state of the last save.
 function mp_ich_data(_live) {
+    mp_ich_check_save();
     if _live {
         var _locs = mp_ich_records();
         global.mp_ich_saved = (struct_names_count(_locs) > 0) ? { v: 1, locs: _locs } : undefined;
@@ -219,6 +234,7 @@ function mp_ich_data(_live) {
 
 // A save was loaded (sidecar data or undefined): forget the old state, queue the records for mp_ich_tick.
 function mp_ich_load(_data) {
+    global.mp_ich_ident   = mp_ich_save_ident();
     global.mp_ich_pending = {};
     global.mp_ich_into    = {};
     global.mp_ich_keep    = {};
@@ -279,8 +295,10 @@ function mp_ich_ready(_g) {
 }
 
 function mp_ich_tick() {
+    if !instance_exists(obj_ari) { return; }
+    mp_ich_check_save();
     if struct_names_count(global.mp_ich_pending) == 0 { return; }
-    if !global.mp_chests_patched || GRIDS == undefined || GRID == undefined || !instance_exists(obj_ari) { return; }
+    if !global.mp_chests_patched || GRIDS == undefined || GRID == undefined { return; }
     for (var _k = 0; _k < array_length(global.mp_ich_locs); _k++) {
         var _name = global.mp_ich_names[_k];
         var _recs = global.mp_ich_pending[$ _name];
