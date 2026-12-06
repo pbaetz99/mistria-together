@@ -123,8 +123,10 @@ function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
 
     // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the
-    // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63).
-    if ANCHOR.get_menu(Menu.Eod) != undefined {
+    // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the
+    // session nobody else sells, so the bin stays and her own sale runs as in solo.
+    var _p = global[$ "mp_partner"];
+    if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true {
         var _bins = shipping_bins();
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent

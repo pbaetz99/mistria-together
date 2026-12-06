@@ -1228,3 +1228,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B12 Kaputter Partnerzustand legt die Geisterfigur nicht lahm
 - Schritte: a und b verbunden. Im Labor in b's `momi_mp/remote.json`-Zulieferung (Relay-Testmodus) einmal `"held": 5` bzw. `"appearance": {"assets": null}` einschleusen, danach wieder normalen Zustand senden; gleichzeitig a eine Pflanze gießen.
 - Erwartet: Auf b kein Absturz, ein Logeintrag `[MOMI-MP] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.
+
+### B13 Versandkiste der Gastspielerin ohne Host
+- Schritte: b allein auf der übernommenen Farm (a hat die Farm geschlossen, b spielt weiter: „Keep playing alone“, Rolle noch „join“). b legt eine Rübe in die Versandkiste und geht schlafen.
+- Erwartet: Im Tagesabschluss wird die Rübe verkauft und das Gold gutgeschrieben. Mit verbundenem Host dagegen wie bisher: nur a verkauft, b sieht kein doppeltes Gold.
