@@ -379,9 +379,13 @@ function mp_intro_tick() {
         mp_scene_install();
         var _st = global.mp_scene;
         _st.f += 1;
+        var _ti = get_timer();
         mp_scene_rearm();
         mp_scene_go_tick();
+        mp_job_done("i_rearm_go", _ti); _ti = get_timer();
         mp_scene_lockstep_tick();
+        mp_job_done("i_lockstep", _ti); _ti = get_timer();
         mp_scene_hold_tick();
+        mp_job_done("i_hold", _ti);
     } catch (_e) { mp_prog_err("scene_tick", _e); } // the sync ticks after this one must still run
 }

@@ -49,35 +49,53 @@ function deulo_multiplayer_frame() {
     var _now_us = get_timer();
     var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_due)
     _rt.pf_last = _now_us;
+    var _t = _now_us; // the "f_*" job timers below show where a frame's own cost goes (mp_lab_prof)
+    if (_rt[$ "prof"] != undefined) { mp_prof_add("frame_dt", _dt_us); }
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
+    mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     deulo_mp_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
+    mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
+    mp_job_done("f_role", _t);
     if (deulo_mp_role() == "off") { mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
     _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
     _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
     _rt.lab_fm = max(_rt[$ "lab_fm"] ?? 0, _dt_us); // longest frame since the lab last asked (mp_lab_session)
+    _t = get_timer();
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
+    mp_job_done("f_collide", _t); _t = get_timer();
     mp_sample();
+    mp_job_done("f_sample", _t); _t = get_timer();
     mp_bed_side_tick();
     mp_bed_wait_tick();
+    mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
     mp_indicator_tick();
+    mp_job_done("f_tags", _t);
     _rt.fc += 1;
+    _t = get_timer();
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
+    mp_job_done("f_npc", _t); _t = get_timer();
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
+    mp_job_done("f_intro", _t); _t = get_timer();
     mp_store_reroll(); // the guest's shops show the host's goods (MpWorld.gml)
+    mp_job_done("f_store", _t);
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         var _t0 = get_timer();
         mp_progress_tick(); // MP_PROGRESS_HOOK
+        mp_job_done("t_progress", _t0); _t = get_timer();
         mp_tick();
+        mp_job_done("t_tick", _t); _t = get_timer();
         mp_world_tick();
+        mp_job_done("t_world", _t); _t = get_timer();
         mp_marriage_tick();
+        mp_job_done("t_marriage", _t);
         // cost of this tick in microseconds, for the lab (mp_lab_session reads and resets max/sum)
         var _us = get_timer() - _t0;
         _rt.tick_us     = _us;
@@ -93,6 +111,7 @@ function deulo_multiplayer_frame() {
     var _tu  = _chk ? get_timer() : 0;
     deulo_mp_unfocus_tick(_chk);
     if (_chk) { mp_presence_poll(); mp_job_done("partner_up", _tu); } // the one read of the status file; mp_partner_connected uses its state
+    mp_job_done("f_all", _now_us); // our whole share of this frame (from the first line; the game's own work is frame_dt minus this)
 }
 
 function deulo_multiplayer_register_callbacks() {
