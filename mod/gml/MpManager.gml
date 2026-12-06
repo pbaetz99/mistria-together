@@ -508,6 +508,7 @@ function mp_read_state() {
             if (_fresh || _held) && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
                && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
                 CLOCK.time = s.clk;
+                if (__deulo_multiplayer_runtime()[$ "clkp"] != undefined) { __deulo_multiplayer_runtime().clkp.sets++; }
             }
             if _fresh { global.mp_host_clk_seen = s[$ "clk"]; }
             break;
