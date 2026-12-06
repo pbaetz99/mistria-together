@@ -11,11 +11,11 @@ namespace MomiMpRelay.Steam;
 /// same reason as on UDP. Owns the runtime.
 /// </summary>
 public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner = null, Func<long>? clock = null,
-    TimeSpan? idleTimeout = null) : IPeerListener
+    TimeSpan? idleTimeout = null, SteamInviteHost? invites = null) : IPeerListener
 {
     const int PumpMs = 5, RecoverMs = 100, MaxMisses = 5;
     const long LockMs = 30_000, HelloGapMs = 1_000;
-    sealed record Pending(SteamHandshake.Host Handshake, long Since);
+    sealed record Pending(SteamHandshake.Host Handshake, long Since, string? Token);
     /// <summary>Wrong Auths in a row from one friend; at <see cref="MaxMisses"/> their Hellos go unanswered for <see cref="LockMs"/>.</summary>
     readonly record struct Misses(int Count, long LockedUntil);
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
@@ -77,8 +77,10 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         Reject(steam, message.From, RejectReason.SessionFull, log: false);
                         return;
                     }
-                    var handshake = new SteamHandshake.Host(key, message.From, steam.MyId, data[1..]);
-                    pending[message.From] = new Pending(handshake, _now());
+                    // A friend the host invited holds a one-time token: it, not the join code, is their key (an expired one falls back to the code).
+                    var token = invites?.TokenFor(message.From);
+                    var handshake = new SteamHandshake.Host(token is null ? key : RelayProtocol.KeyFor(token), message.From, steam.MyId, data[1..]);
+                    pending[message.From] = new Pending(handshake, _now(), token);
                     steam.Send(message.From, SteamHandshake.ChallengePacket(handshake.Salt, handshake.Public));
                     break;
                 case SteamWire.Auth when SteamHandshake.IsAuth(data):
@@ -94,6 +96,8 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         return;
                     }
                     misses.Remove(message.From);
+                    if (asked.Token is { } used)
+                        invites?.Joined(message.From, used);
                     peer?.MarkGone("partner reconnected");
                     if (!hasRoom())
                     {
@@ -138,6 +142,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
 
         try
         {
+            invites?.Start();
             RelayLogger.Info("[STEAM] Waiting for friends over Steam.");
             while (!ct.IsCancellationRequested)
             {
@@ -148,7 +153,10 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                     if (!ReferenceEquals(current, api))
                     {
                         if (api is not null)
+                        {
                             CloseAll("Steam went away");
+                            invites?.Stop(null);
+                        }
                         api = current;
                     }
                     if (api is not null)
@@ -156,6 +164,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         foreach (var message in inbound)
                             Handle(api, message);
                         Housekeeping();
+                        invites?.Tick(api);
                         noPartnerLogged = false;
                     }
                     else if (!noPartnerLogged && !runtime.Unsupported)
@@ -177,6 +186,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
         {
             foreach (var peer in peers.Values)
                 peer.Disconnect();
+            invites?.Stop(api);
             runtime.Dispose();
         }
     }

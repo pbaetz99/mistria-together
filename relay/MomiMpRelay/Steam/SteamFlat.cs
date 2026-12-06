@@ -28,6 +28,8 @@ sealed unsafe class SteamFlat
     /// <summary>Offsets in the structs Steam fills in (see the class comment).</summary>
     public const int MessageSize = 8, MessageIdentity = 16, RelayStatusDebugText = 16, FailedEndReason = 180, FailedEndText = 184;
     public const int SessionRequestCallback = 1251, SessionFailedCallback = 1252;
+    /// <summary>GameRichPresenceJoinRequested_t: the friend's SteamID (8 bytes), then the connect string (char[256]).</summary>
+    public const int JoinRequestedCallback = 337, JoinRequestedBytes = 264, JoinRequestedText = 8, RichPresenceValueChars = 256;
 
     readonly IntPtr _library;
     readonly List<string> _asked = [];
@@ -49,6 +51,12 @@ sealed unsafe class SteamFlat
     public readonly delegate* unmanaged<IntPtr, ulong, byte*, byte> FriendsGetGamePlayed;
     public readonly delegate* unmanaged<IntPtr, ulong, byte*> FriendsGetPersonaNameOf;
     public readonly delegate* unmanaged<IntPtr, ulong, int, byte> FriendsHasFriend;
+    public readonly delegate* unmanaged<IntPtr, byte*, byte*, byte> FriendsSetRichPresence;
+    public readonly delegate* unmanaged<IntPtr, void> FriendsClearRichPresence;
+    public readonly delegate* unmanaged<IntPtr, ulong, byte*, byte> FriendsInviteUserToGame;
+    public readonly delegate* unmanaged<IntPtr, ulong, int> FriendsGetPersonaState;
+    public readonly delegate* unmanaged<IntPtr> Apps;
+    public readonly delegate* unmanaged<IntPtr, byte*, int, int> AppsGetLaunchCommandLine;
     public readonly delegate* unmanaged<IntPtr> Messages;
     public readonly delegate* unmanaged<IntPtr, byte*, byte*, uint, int, int, int> MessagesSend;
     public readonly delegate* unmanaged<IntPtr, int, IntPtr*, int, int> MessagesReceive;
@@ -80,6 +88,12 @@ sealed unsafe class SteamFlat
         FriendsGetGamePlayed = (delegate* unmanaged<IntPtr, ulong, byte*, byte>)Fn("SteamAPI_ISteamFriends_GetFriendGamePlayed");
         FriendsGetPersonaNameOf = (delegate* unmanaged<IntPtr, ulong, byte*>)Fn("SteamAPI_ISteamFriends_GetFriendPersonaName");
         FriendsHasFriend = (delegate* unmanaged<IntPtr, ulong, int, byte>)Fn("SteamAPI_ISteamFriends_HasFriend");
+        FriendsSetRichPresence = (delegate* unmanaged<IntPtr, byte*, byte*, byte>)Fn("SteamAPI_ISteamFriends_SetRichPresence");
+        FriendsClearRichPresence = (delegate* unmanaged<IntPtr, void>)Fn("SteamAPI_ISteamFriends_ClearRichPresence");
+        FriendsInviteUserToGame = (delegate* unmanaged<IntPtr, ulong, byte*, byte>)Fn("SteamAPI_ISteamFriends_InviteUserToGame");
+        FriendsGetPersonaState = (delegate* unmanaged<IntPtr, ulong, int>)Fn("SteamAPI_ISteamFriends_GetFriendPersonaState");
+        Apps = (delegate* unmanaged<IntPtr>)Fn("SteamAPI_SteamApps_v009");
+        AppsGetLaunchCommandLine = (delegate* unmanaged<IntPtr, byte*, int, int>)Fn("SteamAPI_ISteamApps_GetLaunchCommandLine");
         Messages = (delegate* unmanaged<IntPtr>)Fn("SteamAPI_SteamNetworkingMessages_SteamAPI_v002");
         MessagesSend = (delegate* unmanaged<IntPtr, byte*, byte*, uint, int, int, int>)Fn("SteamAPI_ISteamNetworkingMessages_SendMessageToUser");
         MessagesReceive = (delegate* unmanaged<IntPtr, int, IntPtr*, int, int>)Fn("SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel");

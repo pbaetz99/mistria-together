@@ -13,13 +13,18 @@ public sealed class AutoRelay
     readonly Func<int, string, bool, CancellationToken, Task<int>> _runHost;
     readonly Func<string, int, string, CancellationToken, Task<int>> _runClient;
     readonly Action<bool>? _setSteam;
+    readonly Func<CancellationToken, Task<int>>? _runWait;
+    readonly Func<long, int, string, CancellationToken, Task<int>>? _runInvited;
 
     /// <param name="setSteam">Opens or closes the running host's Steam door; called when only the Steam box changed.</param>
+    /// <param name="runWait">Role off with the Steam box ticked: listens for Steam invitations until the next change.</param>
+    /// <param name="runInvited">A join that answers an invitation (the number the game read from steam_invite.json): port, code.</param>
     public AutoRelay(int defaultPort, string mpDir, string remotePath, StatusReporter reporter,
         Func<string, CancellationToken, Task<RelayControl?>> readControl,
         Func<int, string, bool, CancellationToken, Task<int>> runHost,
         Func<string, int, string, CancellationToken, Task<int>> runClient,
-        Action<bool>? setSteam = null)
+        Action<bool>? setSteam = null, Func<CancellationToken, Task<int>>? runWait = null,
+        Func<long, int, string, CancellationToken, Task<int>>? runInvited = null)
     {
         _defaultPort = defaultPort;
         _mpDir = mpDir;
@@ -29,6 +34,8 @@ public sealed class AutoRelay
         _runHost = runHost;
         _runClient = runClient;
         _setSteam = setSteam;
+        _runWait = runWait;
+        _runInvited = runInvited;
     }
 
     public async Task<int> RunAsync(CancellationToken ct)
@@ -39,7 +46,7 @@ public sealed class AutoRelay
         Task? sessionTask = null;
         // What the running session was started with. The mod rewrites the control file (new seq) on every tick of a box and
         // when it restores its role on load; unless something below changed, the partner must not be dropped for that.
-        (string Mode, string Where, int Port, string Code)? running = null;
+        (string Mode, string Where, int Port, string Code, long Invite, bool Waits)? running = null;
         var runningSteam = false;
 
         async Task TearDownAsync()
@@ -74,7 +81,9 @@ public sealed class AutoRelay
                 var port = value.Port > 0 ? value.Port : _defaultPort;
                 // A host ignores the address; a joiner's target is the address, or Steam.
                 var where = value.Mode == "join" ? (value.JoinsOverSteam ? RelayControl.SteamAddress : value.Ip) : "";
-                var wanted = (value.Mode, where, port, value.JoinCode);
+                var invite = value.Mode == "join" && _runInvited is not null ? value.Invite ?? 0 : 0;
+                var waits = value.Mode == "off" && value.Steam && _runWait is not null;
+                var wanted = (value.Mode, where, port, value.JoinCode, invite, waits);
                 // A session that ended by itself (failed, port busy) is started again by the next write, as before.
                 if (running == wanted && sessionTask is { IsCompleted: false })
                 {
@@ -100,11 +109,21 @@ public sealed class AutoRelay
                     {
                         _reporter.Set("connecting", "join", 0);
                         sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        sessionTask = _runClient(value.JoinsOverSteam ? RelayControl.SteamAddress : value.Ip, port, value.JoinCode, sessionCts.Token);
+                        sessionTask = invite > 0
+                            ? _runInvited!(invite, port, value.JoinCode, sessionCts.Token)
+                            : _runClient(value.JoinsOverSteam ? RelayControl.SteamAddress : value.Ip, port, value.JoinCode, sessionCts.Token);
                         running = wanted;
                     }
                     else
+                    {
                         _reporter.Set("idle", "off", 0);
+                        if (waits)
+                        {
+                            sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                            sessionTask = _runWait!(sessionCts.Token);
+                            running = wanted;
+                        }
+                    }
                 }
             }
             try

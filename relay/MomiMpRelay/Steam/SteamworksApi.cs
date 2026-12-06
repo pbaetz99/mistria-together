@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using MomiMpRelay.Logging;
 
 namespace MomiMpRelay.Steam;
@@ -19,7 +20,9 @@ sealed unsafe class SteamworksApi : ISteamApi
     readonly object _lock = new();
     readonly IntPtr[] _received = new IntPtr[ReceiveBatch];
     readonly SteamFlat _f;
-    readonly IntPtr _user, _friends, _messages, _utils;
+    readonly IntPtr _user, _friends, _apps, _messages, _utils;
+    const int MaxEarlyJoins = 4;
+    readonly HashSet<int> _traced = [];
     readonly int _pipe;
     bool _shutDown;
 
@@ -29,8 +32,34 @@ sealed unsafe class SteamworksApi : ISteamApi
         _pipe = flat.GetPipe();
         _user = flat.User();
         _friends = flat.Friends();
+        _apps = flat.Apps();
         _messages = flat.Messages();
         _utils = flat.Utils();
+    }
+
+    // A click that arrives in the very first pump comes before anyone could subscribe; it is kept (a few at most) until someone does.
+    readonly List<(ulong, string)> _earlyJoins = [];
+    Action<ulong, string>? _joinRequested;
+
+    public event Action<ulong, string>? JoinRequested
+    {
+        add
+        {
+            (ulong, string)[] early;
+            lock (_earlyJoins)
+            {
+                _joinRequested += value;
+                early = [.. _earlyJoins];
+                _earlyJoins.Clear();
+            }
+            foreach (var (friend, connect) in early)
+                value?.Invoke(friend, connect);
+        }
+        remove
+        {
+            lock (_earlyJoins)
+                _joinRequested -= value;
+        }
     }
 
     public static ISteamApi Create(string libraryPath, uint appId)
@@ -104,7 +133,8 @@ sealed unsafe class SteamworksApi : ISteamApi
                 var id = _f.FriendsGetByIndex(_friends, i, FriendFlagImmediate);
                 // The first 8 bytes are the CGameID; its low 24 bits are the app.
                 var app = _f.FriendsGetGamePlayed(_friends, id, game) != 0 ? (uint)(*(ulong*)game & 0xFFFFFF) : 0u;
-                friends.Add(new SteamFriend(id, SteamWire.CleanName(Text(_f.FriendsGetPersonaNameOf(_friends, id))), app));
+                var online = _f.FriendsGetPersonaState(_friends, id) != 0; // EPersonaState 0 = offline
+                friends.Add(new SteamFriend(id, SteamWire.CleanName(Text(_f.FriendsGetPersonaNameOf(_friends, id))), app, online));
             }
             return friends;
         }
@@ -120,6 +150,44 @@ sealed unsafe class SteamworksApi : ISteamApi
     {
         lock (_lock)
             return _f.FriendsHasFriend(_friends, id, FriendFlagImmediate) != 0;
+    }
+
+    // Keys and connect strings are ours (ASCII); the zero byte ends the C string.
+    static byte[] CString(string text) => Encoding.UTF8.GetBytes(text + "\0");
+
+    public void SetRichPresence(string key, string value)
+    {
+        byte[] k = CString(key), v = CString(value);
+        bool ok;
+        lock (_lock)
+            fixed (byte* kp = k, vp = v)
+                ok = !_shutDown && _f.FriendsSetRichPresence(_friends, kp, vp) != 0;
+        if (!ok)
+            RelayLogger.Error($"[STEAM] Steam did not take the rich presence key {key}.");
+    }
+
+    public void ClearRichPresence()
+    {
+        lock (_lock)
+            if (!_shutDown)
+                _f.FriendsClearRichPresence(_friends);
+    }
+
+    public bool InviteUserToGame(ulong friend, string connect)
+    {
+        var text = CString(connect);
+        lock (_lock)
+            fixed (byte* bytes = text)
+                return !_shutDown && _f.FriendsInviteUserToGame(_friends, friend, bytes) != 0;
+    }
+
+    public string LaunchCommandLine()
+    {
+        var line = stackalloc byte[1024];
+        int length;
+        lock (_lock)
+            length = _shutDown ? 0 : _f.AppsGetLaunchCommandLine(_apps, line, 1024);
+        return length > 0 ? Text(line) : "";
     }
 
     public SteamSendResult Send(ulong to, byte[] data)
@@ -189,10 +257,45 @@ sealed unsafe class SteamworksApi : ISteamApi
                     case SteamFlat.SessionFailedCallback:
                         RelayLogger.Error($"[STEAM] Session with {_f.IdentityGetSteamId(identity)} failed: end reason {*(int*)(identity + SteamFlat.FailedEndReason)} ({Text(identity + SteamFlat.FailedEndText)})");
                         break;
+                    case SteamFlat.JoinRequestedCallback:
+                        OnJoinRequested(callback);
+                        break;
+                    default:
+                        // Phase 0 trace: which callbacks Steam hands this process, once per id.
+                        if (_traced.Add(callback.Id))
+                            RelayLogger.Info($"[STEAM] cb id={callback.Id} size={callback.Size}");
+                        break;
                 }
             }
             finally { _f.DispatchFree(_pipe); }
         }
+    }
+
+    void OnJoinRequested(SteamFlat.CallbackMsg callback)
+    {
+        // The size is Steam's word; read no further than it says, and never past the 256 characters of the string.
+        var room = Math.Min(callback.Size - SteamFlat.JoinRequestedText, SteamFlat.RichPresenceValueChars);
+        RelayLogger.Info($"[STEAM] cb id={callback.Id} size={callback.Size} (join requested)");
+        if (room <= 0)
+            return;
+        var text = (byte*)callback.Param + SteamFlat.JoinRequestedText;
+        var length = 0;
+        while (length < room && text[length] != 0)
+            length++;
+        try
+        {
+            var friend = *(ulong*)callback.Param;
+            var connect = Encoding.UTF8.GetString(text, length);
+            Action<ulong, string>? handler;
+            lock (_earlyJoins)
+            {
+                handler = _joinRequested;
+                if (handler is null && _earlyJoins.Count < MaxEarlyJoins)
+                    _earlyJoins.Add((friend, connect));
+            }
+            handler?.Invoke(friend, connect);
+        }
+        catch (Exception ex) { RelayLogger.Error($"[STEAM] Join request handler: {ex.Message}"); }
     }
 
     public void Dispose()
