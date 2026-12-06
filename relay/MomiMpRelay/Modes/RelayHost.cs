@@ -70,6 +70,7 @@ public sealed class RelayHost
         var hostToken = new object();
         string? hostPid = null;
         string? lastRemote = null;
+        RelayHello? lastHello = null; // the partner's last hello, across reconnects: shows what an update changed
         string? detail = null; // what the Steam door wants shown while it waits (steam_off), see PeerEvents.Status
         // One for the whole session and for both doors (UDP and Steam), so a lockout survives a reconnect or a door closing and opening.
         var guard = new HandshakeGuard();
@@ -119,7 +120,8 @@ public sealed class RelayHost
             _ = Task.Run(() => ReadLoop(session, ct), ct);
             if (_update is { } kit)
             {
-                session.Update = kit.NewTransfer(new SessionUpdateLink(session), () => session.PlayerId is not null);
+                // Signed in with the code is enough (like the update door): a host at the title never binds a player, the update must still go.
+                session.Update = kit.NewTransfer(new SessionUpdateLink(session), () => true);
                 _ = Task.Run(() => UpdateKit.RunLoopAsync(session.Update, session.Closed), ct);
             }
         }
@@ -286,6 +288,15 @@ public sealed class RelayHost
                     await transfer.OnControlAsync(control, token);
                 return;
             }
+            if (message is RelayHello hello)
+            {
+                if (session.HelloLogged)
+                    return;
+                session.HelloLogged = true;
+                PartnerHello.Report("[HOST]", hello, OwnMod(), lastHello);
+                lastHello = hello;
+                return;
+            }
             if (message is SnapshotRequest)
             {
                 RequestSnapshot(session, token);
@@ -319,7 +330,14 @@ public sealed class RelayHost
             if (hostPid is not null)
                 await WriteRemoteIfChanged(hostPid, token);
             PushToAll();
+            if (!session.HelloSent)
+            {
+                session.HelloSent = true;
+                await RelayTransport.SendLockedAsync(session, PartnerHello.Own("host", HostState()?["mver"], _update?.Store), token);
+            }
         }
+        JsonObject? HostState() => hostPid is { } pid && states.TryGetValue(pid, out var own) ? own : null;
+        string OwnMod() => PartnerHello.ModOf(HostState()?["mver"]);
         void RequestSnapshot(ClientSession session, CancellationToken token)
         {
             if (!snapshotGate.TryBegin(DateTime.UtcNow))

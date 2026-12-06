@@ -241,6 +241,20 @@ public sealed record UpdateGone(
     public bool IsValid() => UpdateIds.IsId(Id);
 }
 
+/// <summary>
+/// Sent once per connection by each relay to the other (the game never sees it): versions for the partner's relay.log.
+/// An older relay drops it without a word like any unknown mp_msg, so it needs no handshake of its own.
+/// </summary>
+public sealed record RelayHello(
+    [property: JsonPropertyName("mod")] string Mod,
+    [property: JsonPropertyName("relay")] string Relay,
+    [property: JsonPropertyName("seq")] long Seq,
+    [property: JsonPropertyName("os")] string Os,
+    [property: JsonPropertyName("role")] string Role) : MpControlMessage("hello")
+{
+    public bool IsValid() => Seq >= 0 && new[] { Mod, Relay, Os, Role }.All(t => t is { Length: <= 64 } && t.All(c => c is >= ' ' and <= '~'));
+}
+
 public static class UpdateIds
 {
     /// <summary>64 lower-case hex characters (SHA256 of the bundle file).</summary>
@@ -327,6 +341,7 @@ public static class RelayMessageParser
         "upd_offer" => node.Deserialize<UpdateOffer>() is { } o && o.IsValid() ? o : null,
         "upd_get" => node.Deserialize<UpdateGet>() is { } g && g.IsValid() ? g : null,
         "upd_gone" => node.Deserialize<UpdateGone>() is { } d && d.IsValid() ? d : null,
+        "hello" => node.Deserialize<RelayHello>() is { } h && h.IsValid() ? h : null,
         _ => null,
     };
 }

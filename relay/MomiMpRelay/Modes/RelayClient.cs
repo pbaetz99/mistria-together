@@ -20,6 +20,8 @@ public sealed class RelayClient
     readonly SemaphoreSlim _writeLock = new(1, 1);
     readonly UpdateKit? _update;
     volatile bool _stateSent; // the host knows our player id
+    volatile bool _helloLogged; // the host's hello on this link
+    volatile string _ownMod = ""; // "mver" of the last state we sent
     volatile SnapshotReceiver? _snapshot;
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
         string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null, bool tokenKey = false)
@@ -69,7 +71,8 @@ public sealed class RelayClient
                 // Every (re)connect needs a fresh world: events sent while we were away are lost.
                 RelayTransport.Send(peer, new SnapshotRequest(), linkCts.Token);
                 _stateSent = false;
-                var transfer = _update?.NewTransfer(new PeerUpdateLink(peer), () => _stateSent, () => _snapshot?.InProgress == true);
+                _helloLogged = false;
+                var transfer = _update?.NewTransfer(new PeerUpdateLink(peer), () => true, () => _snapshot?.InProgress == true); // connected = code proven; a world copy still goes first
                 var send = SendLoop(peer, linkCts.Token);
                 var receive = ReceiveLoop(open.Incoming, transfer, linkCts.Token);
                 var updating = transfer is null ? Task.CompletedTask : UpdateKit.RunLoopAsync(transfer, linkCts.Token);
@@ -146,6 +149,9 @@ public sealed class RelayClient
                 if (raw is not null && gate.ShouldSend(raw, Environment.TickCount64) && PlayerState.Parse(raw) is { } state)
                 {
                     RelayTransport.Send(peer, state, ct);
+                    _ownMod = PartnerHello.ModOf(state.Payload["mver"]);
+                    if (!_stateSent)
+                        RelayTransport.Send(peer, PartnerHello.Own("joiner", state.Payload["mver"], _update?.Store), ct);
                     _stateSent = true;
                 }
                 // The host drops a crash report from a session that has not sent its player state yet.
@@ -206,6 +212,12 @@ public sealed class RelayClient
         {
             if (transfer is not null)
                 await transfer.OnControlAsync(updateControl, ct);
+        }
+        else if (message is RelayHello hello)
+        {
+            if (!_helloLogged)
+                PartnerHello.Report("[CLIENT]", hello, _ownMod, null);
+            _helloLogged = true;
         }
         else if (message is IMpControlMessage control)
             await snap.HandleAsync(control, ct);

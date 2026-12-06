@@ -48,6 +48,8 @@ public sealed class UpdateTransfer
     UpdateOffer? _offer;
     Download? _download;
     string? _offeredId;
+    string? _servedId;
+    int _servedQuarter;
     DateTime _lastServed = DateTime.MinValue;
 
     public UpdateTransfer(UpdateStore store, OfferSource? source, byte[]? publicKey, IUpdateLink link, Func<bool> bound, Func<bool>? snapshotBusy = null,
@@ -219,7 +221,20 @@ public sealed class UpdateTransfer
             SayOnce($"cannot read the offered bundle: {ex.Message}");
             return;
         }
-        await _link.SendAsync(packets, ct);
+        if (await _link.SendAsync(packets, ct))
+            Served(current, get.From + get.Count, chunks);
+    }
+
+    /// <summary>The partner's download as the host sees it, at 25/50/75/100 %, each once per bundle (a repeated window says nothing new).</summary>
+    void Served(OfferedBundle bundle, int upTo, int chunks)
+    {
+        if (_servedId != bundle.Id)
+            (_servedId, _servedQuarter) = (bundle.Id, 0);
+        var quarter = (int)((long)upTo * 4 / chunks);
+        if (quarter <= _servedQuarter)
+            return;
+        _servedQuarter = quarter;
+        Say($"partner has fetched {quarter * 25} % of seq {bundle.Seq} ({LogText(bundle.Version)})");
     }
 
     // ---------------------------------------------------------------- fetching

@@ -13,7 +13,7 @@ sealed class TransferPair : IDisposable
     public readonly FakeClock Clock = new();
     public readonly UpdateStore StoreA, StoreB;
     public readonly OfferSource Source;
-    public readonly List<string> LogB = [];
+    public readonly List<string> LogA = [], LogB = [];
     public readonly List<(DateTime At, UpdateGet Get)> Gets = [];
     public QueueLink AToB = new(), BToA = new();
     public UpdateTransfer A = null!, B = null!;
@@ -38,7 +38,7 @@ sealed class TransferPair : IDisposable
         B?.Close();
         AToB = new QueueLink();
         BToA = new QueueLink();
-        A = new UpdateTransfer(StoreA, Source, _keyA, AToB, () => BoundA, null, Clock.Read, _ => { });
+        A = new UpdateTransfer(StoreA, Source, _keyA, AToB, () => BoundA, null, Clock.Read, LogA.Add);
         B = new UpdateTransfer(StoreB, new OfferSource(StoreB, _keyB, Clock.Read), _keyB, BToA, () => BoundB, () => BusyB, Clock.Read, LogB.Add, FreeB);
         _seenGets = 0;
     }
@@ -100,6 +100,20 @@ public sealed class UpdateTransferTests
         var status = JsonNode.Parse(File.ReadAllText(Path.Combine(t.StoreB.Root, "..", "mp_update.json")))!;
         Assert.Equal("staged", status["state"]!.GetValue<string>());
         Assert.Equal(4, status["seq"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task TheHostLogsThePartnersProgressOncePerQuarter()
+    {
+        using var t = new TransferPair();
+        t.Offer(t.F.QuickBundle(4, "4.0.0", Big));
+
+        await t.RunUntilAsync(() => t.StoreB.Staged is not null);
+        for (var i = 0; i < 50; i++)
+            await t.StepAsync();
+
+        var progress = t.LogA.Where(l => l.Contains("partner has fetched")).ToList();
+        Assert.Equal(new[] { 25, 50, 75, 100 }.Select(p => $"[UPDATE] partner has fetched {p} % of seq 4 (4.0.0)"), progress);
     }
 
     [Fact]
