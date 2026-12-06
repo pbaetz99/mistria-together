@@ -549,6 +549,12 @@ function mp_world_apply(snapshot) {
     return true;
 }
 
+// The host's state packets say which day she is on (mp_day_remember_host); a copy from an earlier day is old news.
+function mp_world_snapshot_stale(_snap) {
+    var _h = _snap[$ "header"];
+    return is_struct(_h) && deulo_mp_is_number(_h[$ "cal"]) && global.mp_host_cal != undefined && _h.cal < global.mp_host_cal;
+}
+
 function mp_request_world_resync() {
     if mp_is_host() { return; }
     save_json_file(mp_dir() + "/mp_resync", { t: CALENDAR.time });
@@ -620,6 +626,10 @@ function mp_world_tick() {
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {
             show_debug_message("[MOMI-MP] apply: no world_snapshot.json in " + mp_dir());
+        } else if mp_world_snapshot_stale(snap) {
+            // A copy from before the host's night (received while she slept) would roll the joiner's morning back
+            // for one fade; the day tick asks for a fresh one, and MP_RESYNC_RETRY_TICKS is the net when it already has.
+            show_debug_message("[MOMI-MP] apply: copy from day " + string(snap.header.cal) + " skipped, host is on day " + string(global.mp_host_cal));
         } else {
             mp_world_fade_start(snap);
         }
@@ -652,6 +662,7 @@ function mp_world_fade_start(_snap) {
         if LOAD_SEQUENCE.text.marked_for_death || LOAD_SEQUENCE.text.freed { LOAD_SEQUENCE = new LoadSequence(); }
         LOAD_SEQUENCE.start(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [deulo_mp_partner_name()])),
             mp_world_apply_behind_fade, [], FADE_SPEED_TRANSITION);
+        GLYPH_GUIDE.canvas.disable(); // the "E Interact" glyph sits on the load text; the game hides it the same way (Interact.gml:646)
     } catch (_e) {
         // the snapshot trigger is already deleted: apply right away, as before the fade existed
         show_debug_message("[MOMI-MP] fade start failed: " + string(_e));
@@ -686,6 +697,7 @@ function mp_world_fade_end() {
     var _st = global.mp_fade;
     if _st != undefined { _st.step = "in"; _st.f = 0; _st.snap = undefined; }
     try {
+        GLYPH_GUIDE.canvas.enable();
         if LOAD_SEQUENCE.is_active() { LOAD_SEQUENCE.finish(); } else { SCREEN_FADER.fade_in(); }
     } catch (_e) {
         show_debug_message("[MOMI-MP] fade end failed: " + string(_e));
