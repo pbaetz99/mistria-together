@@ -243,7 +243,7 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
 
     // A host without a code lets anyone with the address in; make one, the row shows it for the partner.
     if (_new_role == "host" && string(_rt[$ "join_code"] ?? "") == "") {
-        _rt.join_code        = mp_random_hex(6);
+        _rt.join_code        = deulo_mp_new_code(); // the same strong code as "New invite code": a 6-hex one draws the weak-code tip
         _rt.config.join_code = _rt.join_code;
         mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     }
