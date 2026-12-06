@@ -75,6 +75,18 @@ int main(int argc, char **argv) {
     CHECK(!poll_msg(addr, CAP - 1));                              /* cap differs from the header */
     CHECK(!poll_msg(0x10, CAP) && poll_msg(0, 0) && !poll_msg(addr, 8));   /* addr 0 = send only */
     CHECK(!poll_msg(0x7fffffff0000ull, CAP));                     /* unmapped address: EFAULT, no SIGSEGV */
+    {   /* env reply path: mp|env|<x> lands in getenv(MOMI_MP_IN) */
+        CHECK(getenv("MOMI_MP_IN") != NULL && getenv("MOMI_MP_IN")[0] == 0);
+        CHECK(SteamAPI_ISteamUserStats_SetAchievement(us, "mp|env|hello env") && strcmp(getenv("MOMI_MP_IN"), "hello env") == 0);
+    }
+    {   /* the game's VM prints the address as "<user_data 0x...>" (string(ptr)); both forms must land in the same buffer */
+        char name[96];
+        snprintf(name, sizeof name, "mp|io|<user_data 0x%llx>|%u|", addr, CAP);
+        arm();
+        CHECK(SteamAPI_ISteamUserStats_SetAchievement(us, name) && cnt() == 0 && rd32(24) == 1);
+        snprintf(name, sizeof name, "mp|io|<user_data %llx>|%u|", addr, CAP);
+        CHECK(!SteamAPI_ISteamUserStats_SetAchievement(us, name));   /* no 0x: refused */
+    }
     CHECK(!SteamAPI_ISteamUserStats_SetAchievement(us, "mp|nonsense"));
     CHECK(SteamAPI_ISteamUserStats_StoreStats(us));               /* swallowed after an mp call */
     CHECK(stub_store == store0);

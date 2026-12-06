@@ -1,7 +1,7 @@
 # Spike build. `make test` builds, checks the glibc ceiling and runs the harness against the stub "original" (real) and without Steam (fake).
 CC ?= gcc
 CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -pthread
-GLIBC_MAX = 2.39# the game needs <= 2.39; the Steam Linux Runtime container has 2.41, the host more
+GLIBC_MAX = 2.34# the shim gets by with 2.34 (measured); the game itself needs 2.39, the Steam Linux Runtime container has 2.41, the host more
 
 all: libmpshim.so
 

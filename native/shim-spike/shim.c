@@ -41,9 +41,13 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static char dummy[64];                       /* fake interface object */
 static int fake;                             /* MP_LAB_FAKE_STEAM=1 */
 static _Thread_local int skip_store;         /* the SetAchievement we swallowed is followed by StoreStats: swallow it too */
+static int direct;                           /* mp|direct|1: memcpy instead of process_vm_* (P0 measurement only; a bad address then crashes) */
+static int ret_false;                        /* mp|ret|0: SetAchievement answers false for mp| names (plan section 3), default true */
 static FILE *logfp;
 static unsigned long long t_base_ns;
-static unsigned long n_calls, n_err, n_drop, n_trunc, n_poll, n_send;
+static unsigned long n_calls, n_err, n_drop, n_trunc, n_poll, n_send, n_store_skip, n_store_pass, n_env;
+#define ENV_IN "MOMI_MP_IN"   /* mp|env|<payload>: reply path through the environment, GML reads it with environment_get_variable (P0 06.12.2026) */
+static char env_slot[sizeof ENV_IN + MSG_MAX + 1];   /* "MOMI_MP_IN=<value>": put into environ once; later only its bytes change (setenv would leak the old value) */
 static unsigned long long sum_ns, max_ns;
 
 static unsigned long long now_ns(void) {
@@ -77,8 +81,8 @@ static void fail(const char *what) {          /* caller holds mu */
 }
 
 static void summary(void) {                   /* caller holds mu */
-    logline("stats calls=%lu send=%lu poll=%lu err=%lu drop=%lu trunc=%lu mean_ns=%llu max_ns=%llu",
-            n_calls, n_send, n_poll, n_err, n_drop, n_trunc, n_calls ? sum_ns / n_calls : 0, max_ns);
+    logline("stats calls=%lu send=%lu poll=%lu err=%lu drop=%lu trunc=%lu mean_ns=%llu max_ns=%llu store_skip=%lu store_pass=%lu env=%lu direct=%d ret_false=%d",
+            n_calls, n_send, n_poll, n_err, n_drop, n_trunc, n_calls ? sum_ns / n_calls : 0, max_ns, n_store_skip, n_store_pass, n_env, direct, ret_false);
 }
 
 static void done(const char *what, unsigned long long t0) {  /* per intercepted call: timestamp + duration */
@@ -93,8 +97,8 @@ EXPORT const char *mp_shim_version(void) { return "mp-shim-spike 1"; }
 
 EXPORT int mp_shim_stats(char *buf, unsigned cap) {
     pthread_mutex_lock(&mu);
-    int n = snprintf(buf, cap, "calls=%lu send=%lu poll=%lu err=%lu drop=%lu trunc=%lu mean_ns=%llu max_ns=%llu",
-                     n_calls, n_send, n_poll, n_err, n_drop, n_trunc, n_calls ? sum_ns / n_calls : 0, max_ns);
+    int n = snprintf(buf, cap, "calls=%lu send=%lu poll=%lu err=%lu drop=%lu trunc=%lu mean_ns=%llu max_ns=%llu store_skip=%lu store_pass=%lu",
+                     n_calls, n_send, n_poll, n_err, n_drop, n_trunc, n_calls ? sum_ns / n_calls : 0, max_ns, n_store_skip, n_store_pass);
     pthread_mutex_unlock(&mu);
     return n;
 }
@@ -103,6 +107,8 @@ __attribute__((constructor)) static void shim_init(void) {
     const char *f = getenv("MP_LAB_FAKE_STEAM");
     fake = f && strcmp(f, "1") == 0;
     t_base_ns = now_ns();
+    memcpy(env_slot, ENV_IN "=", sizeof ENV_IN);
+    putenv(env_slot);        /* environ keeps our pointer; no allocation per message */
     pthread_mutex_lock(&mu);
     logline("loaded %s fake=%d pid=%d", mp_shim_version(), fake, (int)getpid());
     pthread_mutex_unlock(&mu);
@@ -128,6 +134,7 @@ static int push(const char *data, size_t len) {
 static void pop(void) { if (q_count) { q_head = (q_head + 1) % QSLOTS; q_count--; } }
 
 static int mem_rw(int write, unsigned long long addr, void *p, size_t n) {
+    if (direct) { void *a = (void *)(uintptr_t)addr; if (write) memcpy(a, p, n); else memcpy(p, a, n); return 1; }
     struct iovec l = { p, n }, r = { (void *)(uintptr_t)addr, n };
     ssize_t k = write ? process_vm_writev(getpid(), &l, 1, &r, 1, 0) : process_vm_readv(getpid(), &l, 1, &r, 1, 0);
     return k == (ssize_t)n;
@@ -137,6 +144,25 @@ static int parse_u(const char *s, char **end, unsigned long long *out) {  /* str
     double d = strtod(s, end);
     if (*end == s || !(d >= 0) || d >= 9007199254740992.0 || d != (double)(unsigned long long)d) return 0;
     *out = (unsigned long long)d;
+    return 1;
+}
+
+/* The game's VM prints a buffer_get_address value as "<user_data 0x55d7...>" (P0 measurement 06.12.2026); plain numbers stay accepted. */
+static int parse_addr(const char *s, char **end, unsigned long long *out) {
+    if (*s != '<') return parse_u(s, end, out);
+    const char *h = strstr(s, "0x");
+    if (!h) return 0;
+    unsigned long long v = 0;                 /* hand-rolled hex: strtoull would pull in GLIBC_2.38 (__isoc23_strtoull) */
+    const char *p = h + 2;
+    for (; ; p++) {
+        int d = (*p >= '0' && *p <= '9') ? *p - '0' : (*p >= 'a' && *p <= 'f') ? *p - 'a' + 10 : (*p >= 'A' && *p <= 'F') ? *p - 'A' + 10 : -1;
+        if (d < 0) break;
+        if (v >> 60) return 0;
+        v = v << 4 | (unsigned)d;
+    }
+    if (p == h + 2 || *p != '>') return 0;
+    *end = (char *)p + 1;
+    *out = v;
     return 1;
 }
 
@@ -172,7 +198,7 @@ static int pull_to(unsigned long long addr, unsigned long long cap) {
 static int handle_io(const char *args) {      /* args = "<addr>|<cap>|<payload>" */
     unsigned long long addr, cap;
     char *e;
-    if (!parse_u(args, &e, &addr) || *e != '|' || !parse_u(e + 1, &e, &cap) || *e != '|') { fail("io: bad name"); return 0; }
+    if (!parse_addr(args, &e, &addr) || *e != '|' || !parse_u(e + 1, &e, &cap) || *e != '|') { fail("io: bad name"); return 0; }
     const char *pl = e + 1;
     size_t len = strnlen(pl, MSG_MAX + 1);
     if (len > MSG_MAX) { n_drop++; fail("io: payload longer than MSG_MAX"); }
@@ -188,7 +214,27 @@ static int handle_set(const char *cmd) {      /* cmd = text after "mp|" */
     if (strcmp(cmd, "ping") == 0) return 1;
     if (strcmp(cmd, "pop") == 0) { pop(); return 1; }
     if (strcmp(cmd, "stats") == 0) { summary(); return 1; }
-    if (strcmp(cmd, "reset") == 0) { q_count = 0; n_calls = n_send = n_poll = n_err = n_drop = n_trunc = 0; sum_ns = max_ns = 0; return 1; }
+    if (strcmp(cmd, "reset") == 0) { q_count = 0; n_calls = n_send = n_poll = n_err = n_drop = n_trunc = n_store_skip = n_store_pass = n_env = 0; sum_ns = max_ns = 0; return 1; }
+    if (strncmp(cmd, "direct|", 7) == 0) { direct = cmd[7] == '1'; logline("direct=%d", direct); return 1; }
+    if (strncmp(cmd, "env|", 4) == 0) {    /* reply via environment: no address, no buffer; one value, newest wins */
+        size_t n = strnlen(cmd + 4, MSG_MAX + 1);
+        if (n > MSG_MAX) { n_drop++; fail("env: payload longer than MSG_MAX"); return 0; }
+        n_env++;
+        memcpy(env_slot + sizeof ENV_IN, cmd + 4, n + 1);
+        return 1;
+    }
+    if (strncmp(cmd, "dump|", 5) == 0) {   /* P0: log 8 qwords at the address and whether any of them points at the magic */
+        unsigned long long a, w[8];
+        char *e;
+        if (!parse_addr(cmd + 5, &e, &a) || !mem_rw(0, a, w, sizeof w)) { fail("dump: unreadable"); return 0; }
+        for (int i = 0; i < 8; i++) {
+            unsigned char m[4];
+            int hit = w[i] >= 4096 && mem_rw(0, w[i], m, 4) && get32(m) == MP_CHAN_MAGIC;
+            logline("dump %llx+%d = %016llx%s", a, i * 8, w[i], hit ? " -> magic" : "");
+        }
+        return 1;
+    }
+    if (strncmp(cmd, "ret|", 4) == 0) { ret_false = cmd[4] == '0'; logline("ret_false=%d", ret_false); return 1; }
     fail("unknown command");
     return 0;
 }
@@ -223,7 +269,7 @@ EXPORT bool SteamAPI_ISteamUserStats_SetAchievement(Iface self, const char *name
         skip_store = 1;
         done("SetAchievement mp", t0);
         pthread_mutex_unlock(&mu);
-        return r;
+        return ret_false ? false : r;
     }
     skip_store = 0;
     if (!name) return false;
@@ -249,6 +295,10 @@ EXPORT bool SteamAPI_ISteamUserStats_GetAchievement(Iface self, const char *name
 }
 
 EXPORT bool SteamAPI_ISteamUserStats_StoreStats(Iface self) {
+    pthread_mutex_lock(&mu);
+    if (skip_store) n_store_skip++; else n_store_pass++;
+    if (n_store_skip + n_store_pass <= LOG_FIRST) logline("StoreStats %s", skip_store ? "after mp (swallowed)" : "passthrough");
+    pthread_mutex_unlock(&mu);
     if (skip_store) { skip_store = 0; return true; }
     if (fake) return true;
     __typeof__(SteamAPI_ISteamUserStats_StoreStats) *f = REAL(SteamAPI_ISteamUserStats_StoreStats);
