@@ -1096,6 +1096,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
         mmapi_debug_register_fn("mp_lab_npc_check", mp_lab_npc_check, { description: "npc sync checker per frame: on/off/reset, counters (stress test)" });
         mmapi_debug_register_fn("mp_lab_npc_hop", mp_lab_npc_hop, { description: "room-change loop between two rooms, or behind a villager (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_assume", mp_lab_npc_assume, { description: "npc sync Rust assumptions A1, A3, A4 along a walk (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_reload", mp_lab_npc_reload, { description: "npc sync Rust assumption A2: reload against schedule swap (stress test)" });
         mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
         mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
         mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });
@@ -1130,4 +1132,45 @@ function mp_lab_register() {
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
+}
+
+// Rust assumptions of MpNpc.gml (MP_NPC_ASSUME, ROOTCAUSE 6.4 and 7), checked one by one before the stress runs. _from, _to: trellis
+// point names in two rooms. For every node of the walk from _from to _to: seen as a door/edge point (A4) and where a path from it back
+// to _from and on to _to starts (A1; a crash here refutes A1). _n: the villager whose current action time stands next to the clock (A3).
+function mp_lab_npc_assume(_from, _to, _n) {
+    var _a  = trellis_point_location_position(_from);
+    var _b  = trellis_point_location_position(_to);
+    var _it = PATHFINDING.calculate_map_path(_a, _b);
+    var _out = [];
+    for (var _k = 0; _k < _it.items.count(); _k++) {
+        var _lp = _it.items.get(_k).start_location;
+        array_push(_out, { at: [_lp.location_id, round(_lp.pos.x), round(_lp.pos.y)], edge: mp_npc_on_edge(_lp),
+            back: PATHFINDING.calculate_map_path(_lp, _a).items.get(0).start_location.location_id,
+            on: PATHFINDING.calculate_map_path(_lp, _b).items.get(0).start_location.location_id,
+            jb: mp_npc_jumps(_lp, _a), jo: mp_npc_jumps(_lp, _b) });
+    }
+    var _i = string_to_npc_id(_n);
+    return { items: _out, act: T2R.schedule_current_action(_i).time, clock: CLOCK.time, utime: CALENDAR.unified_time() };
+}
+
+// A2: villager _n onto schedule _name twice, as mp_npc_place does (schedule_reload at the clock time, not arrived) and as the game's
+// schedule swap does (schedule_start without writes, then arrive and execute up to now); the departure point and action of both, then
+// back to its own schedule. Run it on the joiner (the host's rows put it right again).
+function mp_lab_npc_reload(_n, _name) {
+    var _i   = string_to_npc_id(_n);
+    var _old = T2R.schedule_name(_i);
+    var _oar = T2R.schedule_current_action_has_arrived(_i);
+    var _see = function(_i) { return { prior: T2R.schedule_prior_destination(_i), point: T2R.schedule_current_action(_i).point,
+        time: T2R.schedule_current_action(_i).time, arrived: T2R.schedule_current_action_has_arrived(_i) }; };
+    var _r1 = T2R.schedule_reload(_i, _name, CLOCK.time, false);
+    var _s1 = _see(_i);
+    T2R.schedule_start(_i, _name, true);
+    var _ut = CALENDAR.unified_time();
+    repeat (50) {
+        if !T2R.schedule_current_action_has_arrived(_i) { T2R.schedule_arrived_at_destination(_i, _ut); }
+        if T2R.schedule_execute(_i, _ut) == undefined { break; }
+    }
+    var _s2 = _see(_i);
+    T2R.schedule_reload(_i, _old, CLOCK.time, _oar);
+    return { reload_ok: _r1 != undefined, reload: _s1, swap: _s2, back: _see(_i), clock: CLOCK.time, utime: _ut };
 }

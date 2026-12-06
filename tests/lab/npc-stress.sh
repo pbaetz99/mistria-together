@@ -172,8 +172,16 @@ run_S11() { # Szene mit b im selben Raum (L-N13, W5)
   need SCENE || return 2
   local k; for ((k = 1; k <= $(reps 5); k++)); do
     con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 3
-    call a mp_lab_trigger "$SCENE" >/dev/null; watch 60 || return 1
+    call a mp_lab_trigger "$SCENE" >/dev/null; watch 10 || return 1
+    scene_end || return 1
   done
+}
+scene_end() { # lines on both sides until no scene runs on either (a goto during a running scene crashes the game by itself)
+  local k; for ((k = 0; k < 120; k++)); do
+    [[ "$(res a mp_lab_intro 'bool(r["sc"])')" == False && "$(res b mp_lab_intro 'bool(r["sc"])')" == False ]] && return 0
+    "$T" key a e; "$T" key b e; sleep 1; ok_now || return 1
+  done
+  WHY="scene did not end"; return 1
 }
 run_S6() { # Zeitsprünge (L-N9, L4, L5, W2): verschiedene Räume, derselbe Raum, dann springt b selbst
   con a "goto $ROOM_A"; con b "goto $ROOM_B"; sleep 5
