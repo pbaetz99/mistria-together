@@ -78,7 +78,14 @@ Einstellungen, Reiter „Co-op“:
 - **Invite code** (beide): Denselben Code eintragen und im Fenster bestätigen. Legt ihr euch vorher fest.
 - **Advanced**: zeigt Port und Sync interval. Normalerweise nicht nötig.
 
-So läuft eine Sitzung ab:
+Kürzester Weg (direkt auf dem Titelbild, ohne Einstellungen):
+
+1. Du: Spiel starten, „Co-op“ > „Open my farm“. Das Fenster zeigt „Waiting for your partner...“.
+2. Sie: Spiel starten, „Co-op“ > „Join a farm“. Fehlen Adresse oder Code, fragt das Spiel danach. Dann „Looking for the farm...“.
+3. Sobald ihr verbunden seid („Your partner joined.“ bzw. „Connected to your partner's farm.“), wählt ihr beide „Continue“ oder „New Game“
+   („Load Game“, wenn ihr mehr als einen Spielstand habt). „Back“ bricht ab, danach spielt ihr wieder „Solo“.
+
+Der ältere Weg geht weiter:
 
 1. Du: Spiel starten, „Continue“. Beim ersten Mal „Farm“ auf „Open my farm“ stellen.
 2. Sie: Spiel starten, „Continue“. Beim ersten Mal „Farm“ auf „Join a farm“, dazu Host's address und Invite code.

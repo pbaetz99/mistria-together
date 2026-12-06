@@ -2,7 +2,7 @@
 # Testlabor: Spielinstanzen in unsichtbaren gamescope-Bildschirmen (--backend headless, echte GPU),
 # je mit eigenem XDG_DATA_HOME. Der echte Spielstand-Ordner (~/.local/share/FieldsOfMistria) bleibt unberührt.
 # Xvfb geht nicht: die Spiel-Engine bricht dort beim Fenster ab (sdl-backend window.rs:105).
-# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|newgame|role|cmd <inst> [args]
+# Aufruf: lab.sh start|stop|shot|key|click|type|move|log|relay|win|continue|newgame|coop|role|cmd <inst> [args]
 #   inst: a oder b. Klick-Koordinaten in voller Größe 1920x1080 (Screenshots sind halb so groß).
 set -euo pipefail
 
@@ -89,6 +89,7 @@ case "$cmd" in
     use_display; xdotool key F2 sleep 0.6 type --delay 25 "$*"; xdotool key Return sleep 0.6 key F2 ;;
   continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
   newgame)  use_display; xdotool mousemove 960 402 sleep 0.2 click 1 ;;  # Titel: „New Game“ (MODLOG-Klickkarte; mit lab.sh shot prüfen)
+  coop)     use_display; xdotool mousemove 960 526 sleep 0.2 click 1 ;;  # Titel: „Co-op“ (Platz von „Settings“, mit Spielständen; nicht gemessen, mit lab.sh shot prüfen)
   role)  # lab.sh role a off|host|join – über den Debug-Agenten (die Zeile „Farm“ öffnet jetzt ein Auswahlfenster)
     python3 -I "$(dirname "$0")/mmapi.py" "$inst" mp_lab_role "${1:?off, host oder join}" ;;
   relay) # lab.sh relay a host | lab.sh relay b join [ip]

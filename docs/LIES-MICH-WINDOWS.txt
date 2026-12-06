@@ -197,6 +197,17 @@ Das alles merkt sich dein Spielstand. Ab dann reicht "Continue", die Verbindung 
 Allein spielen: "Farm" auf "Solo" stellen.
 
 
+Der kurze Weg auf dem Titelbild (ab 5.2 beta 3.1)
+-------------------------------------------------
+Statt über die Einstellungen geht es direkt im Hauptmenü, wie ein Teil des Spiels:
+1. Er: Spiel starten, "Co-op" > "Open my farm". Es steht "Waiting for your partner...".
+2. Du: Spiel starten, "Co-op" > "Join a farm". Fehlen Adresse oder Code, fragt das Spiel danach (die Werte aus Schritt 6 oben).
+   Es steht "Looking for the farm...".
+3. Wenn es "Your partner joined." / "Connected to your partner's farm." heißt: beide "Continue" (euer Spielstand)
+   oder "New Game" (neu anfangen). "Back" bricht ab, dann spielt ihr wieder allein.
+Adresse und Code merkt sich das Spiel. Die Einstellungen > "Co-op" bleiben für alles Feine.
+
+
 Gemeinsam neu anfangen (ab 5.1)
 -------------------------------
 Ihr legt beide einen neuen Spielstand an und spielt das Intro zusammen. Euer alter Spielstand bleibt erhalten.

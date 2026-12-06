@@ -2,6 +2,18 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Co-op im Hauptmenü (Zweig feat/titlecoop, Basis release/5.2-beta3 plus Co-op-Reiter ohne Advanced-Schalter, 5.2.0-beta3.1)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: GML OK 21 Dateien, Aufruf-Prüfung OK). **Im Spiel ist nichts davon gelaufen**: das Labor war belegt (ihr spielt gerade), kein Spielstart, kein MMAPI, kein Deploy.
+Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken in `MpMenu.gml` (Titelzweig von `deulo_mp_on_menu_opened`, `status_data` in `deulo_mp_status_refresh`, Textschlüssel `misc_local/mp_title_coop`), Felder `status_data`/`tflow` in `MpBoot.gml`, sechs Texte `title_*` in `eng.toml`, `lab.sh coop`.
+- Neu auf dem Titelbild: Knopf „Co-op“ auf dem Platz von „Settings“. Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite („Waiting for your partner...“ / „Looking for the farm...“, dann „Your partner joined.“ / „Connected to your partner's farm.“) → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“ → Spiel. „Continue“ usw. tippen den echten Titelknopf an (`ANCHOR.tap_node`), Spielprüfungen und Ladeablauf bleiben die des Spiels.
+- „Join a farm“ ohne gespeicherte Adresse oder ohne Code fragt mit den Texteingabefenstern des Spiels nach (dieselben Funktionen wie der Co-op-Reiter). Der Reiter in den Einstellungen bleibt für die Feineinstellungen.
+- „Back“, Esc, B oder Klick daneben: Rolle zurück auf Solo, sonst nichts. Wer nie „Co-op“ drückt, merkt nichts.
+- Technik: Der Mod-Takt läuft auf dem Titel nicht (nur Game begin_step). Ein Beobachter-Knoten unter der Titel-Leinwand (think-Callback) wartet auf `button_root` und `allow_skipping == false`, fügt den Knopf einmal ein (Zeile in `pilot.map` per `array_insert`, untere Knöpfe um Schritt 30 nach unten) und treibt danach den Ablauf (Popups folgen erst, wenn `ANCHOR.popup_is_open()` false ist). Die Warteseite liest `mp_status.json` alle 15 Bilder selbst (`deulo_mp_status_refresh`, jetzt mit `status_data`) und zählt den Status nur, wenn seine `role` zur Wahl passt. Ohne passenden Status nach 180 Bildern: „Co-op helper isn't running“.
+- Klickkarte: „Co-op“ (960,526) ist **geschätzt** (Continue 340, New Game 402, Load Game 464, Schritt 62); mit `lab.sh shot` messen und `tools/lab.sh coop` nachtragen.
+- Offen, nur im Spiel prüfbar: Zeitpunkt des Hooks `ui.menu_opened` gegenüber `setup_main_screen` (der Beobachter deckt beide Fälle ab, steht aber nicht belegt fest); ob `array_insert` auf `pilot.map` die Richtungssteuerung sauber hält; Knopfposition bei kleinen Auflösungen; Abbruchverhalten von Texteingabe (Steam-Tastatur) und Mehrfachauswahl; „New Game“ mit gewählter Rolle bis ins Spiel; ob „Continue“ einen Moment gesperrt ist (dann fragt die Auswahl nach 30 Bildern erneut). Tests: tests/lab/TESTS.md TC1 bis TC8.
+- Berichtigt: PLAN-NATIVE.md behauptete, der Mod-Takt laufe auf dem Titel. Er läuft dort nicht.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.

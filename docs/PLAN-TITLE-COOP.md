@@ -174,3 +174,12 @@ Nach jedem Schritt `tools/gmlcheck.sh <worktree>` (Pruefung inklusive gmlcalls: 
 ## 10. Bewusst nicht Teil dieser Fassung
 
 - Partnername auf dem Titel (Relay liefert keinen), Erkennung "Partner weg nach der Wahl", eigene Grafik oder Animation, Entfernen des Settings-Reiters (bleibt fuer Feineinstellungen), Umbau des Pilots der Vanilla-Buttons ueber das Noetige hinaus.
+
+## Umsetzung (06.12.2026)
+
+Gebaut in `mod/gml/MpTitle.gml`, abweichend vom Entwurf in zwei Punkten:
+- Kein Umhuellen von `setup_main_screen`. Der Hook `ui.menu_opened` legt nur einen Beobachter-Knoten unter die Titel-Leinwand (think-Callback). Der wartet, bis `button_root` da ist und `allow_skipping` false ist, und fuegt den Knopf dann einmal ein. Das deckt beide moegliche Hook-Zeitpunkte ab.
+- Der Knopf steht auf dem Platz von "Settings"; Settings, Credits und Exit ruecken einen Knopf nach unten. Continue und New Game behalten ihre Koordinaten. Er wird per `array_insert` in `pilot.map` eingefuegt (eine Zeile je Knopf), nicht per Neuaufbau.
+- Ablauf: Co-op -> Auswahl (Open my farm / Join a farm / Back) -> bei "Join" ohne gespeicherte Adresse bzw. Code Texteingabe des Spiels -> Warteseite (Popup, Text folgt dem Relay-Status, nur wenn dessen `role` zur Wahl passt) -> Auswahl Continue / New Game / Load Game (Load nur bei mehr als einem Spielstand) / Back -> `ANCHOR.tap_node` auf den echten Knopf.
+- Back und Esc ueberall: Rolle zurueck auf Solo (`deulo_mp_set_role("off")`), sonst keine Wirkung.
+- Offen (nur im Spiel pruefbar): Hook-Zeitpunkt, Knopf-Koordinate y=526, Tastatur-/Pad-Reihenfolge, Abbruch der Texteingabe, New Game mit gewaehlter Rolle. Siehe tests/lab/TESTS.md, TC1 bis TC8.

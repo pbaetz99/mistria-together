@@ -239,7 +239,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
 ## Optional / später
 
 - **Knopf „Co-op“ auf dem Titelbild.**
-  - Möglich: Die Frame-Funktion läuft dort schon (`MpBoot.gml:49`). Man wartet, bis `ANCHOR.get_menu(Menu.Title)` mit gefüllter `button_root` existiert, und baut den Knopf nach dem Rezept aus `TitleMenu.gml:299-312`.
+  - Gebaut in feat/titlecoop (docs/PLAN-TITLE-COOP.md). Berichtigung: Die Frame-Funktion läuft auf dem Titel NICHT (sie hängt an Game begin_step); der Knopf hängt an einem Anchor-Knoten (think-Callback), der auf `button_root` wartet. Rezept aus `TitleMenu.gml:299-312`.
   - Der Knopf öffnet ein Popup wie `TitleMenu.gml:402-408` und lädt dann wie „Continue“ (`TitleMenu.gml:357-362`).
   - Aufwand 5–8 h, mittleres Risiko: Tastatur- und Controller-Reihenfolge, Einblendung.
   - **Unbelegt:** wann MMAPI `ui.menu_opened` auslöst.

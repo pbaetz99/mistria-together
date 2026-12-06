@@ -22,6 +22,8 @@ function __deulo_multiplayer_runtime() {
             status_prev_hb: undefined,
             status_stale:  0,
             status_fc:     0,
+            status_data:   undefined,
+            tflow:         undefined,
         };
     }
     return global.__deulo_multiplayer;

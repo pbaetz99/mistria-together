@@ -446,6 +446,7 @@ function deulo_mp_status_refresh() {
 
     if (!file_exists(_path)) {
         _rt.status_text     = deulo_mp_str("status_relay_off");
+        _rt.status_data     = undefined;
         _rt.status_prev_hb  = undefined;
         _rt.status_stale    = 0;
         return;
@@ -467,9 +468,11 @@ function deulo_mp_status_refresh() {
 
     if (_rt.status_stale >= DEULO_MP_STATUS_STALE_MAX) {
         _rt.status_text = deulo_mp_str("status_relay_off");
+        _rt.status_data = undefined;
         return;
     }
 
+    _rt.status_data = _data; // the title's waiting page reads state / role / peers from it (MpTitle.gml)
     _rt.status_text = deulo_mp_status_format(_data);
 }
 
@@ -729,6 +732,7 @@ function deulo_mp_on_menu_opened(_ctx) {
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
+        deulo_mp_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
@@ -769,6 +773,7 @@ function deulo_mp_local_missing(_value, _ctx) {
     if (_ctx[$ "key"] == "misc_local/mp_ask_out")         { return deulo_mp_str("ask_out"); }
     if (_ctx[$ "key"] == "misc_local/mp_vow_yes")         { return deulo_mp_str("vow_yes"); }
     if (_ctx[$ "key"] == "misc_local/mp_vow_no")          { return deulo_mp_str("vow_no"); }
+    if (_ctx[$ "key"] == DEULO_MP_TITLE_COOP_KEY)         { return deulo_mp_str("title_coop"); }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
     return undefined;
 }
