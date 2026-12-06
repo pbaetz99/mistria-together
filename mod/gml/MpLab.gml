@@ -84,6 +84,26 @@ function mp_lab_chest_get(_cx, _cy) {
     return _out;
 }
 
+// Chests of rooms the game does not save (MpChests.gml): per room the chests standing there now, records waiting for the
+// room's grid, records kept after a failed restore, and what the sidecar holds as of the last save.
+function mp_lab_ichests() {
+    var _out = { rooms: {}, pending: struct_get_names(global.mp_ich_pending), keep: {}, saved: {} };
+    for (var _k = 0; _k < array_length(global.mp_ich_locs); _k++) {
+        var _name = global.mp_ich_names[_k];
+        var _g = GRIDS[global.mp_ich_locs[_k]];
+        var _n = (_g == undefined) ? 0 : array_length(mp_ich_chest_cells(_g));
+        if _n > 0 { _out.rooms[$ _name] = _n; }
+        var _kp = global.mp_ich_keep[$ _name];
+        if _kp != undefined && array_length(_kp) > 0 { _out.keep[$ _name] = array_length(_kp); }
+    }
+    var _sv = global.mp_ich_saved;
+    if _sv != undefined {
+        var _ns = struct_get_names(_sv.locs);
+        for (var _i = 0; _i < array_length(_ns); _i++) { _out.saved[$ _ns[_i]] = array_length(_sv.locs[$ _ns[_i]]); }
+    }
+    return _out;
+}
+
 // Add heart points to NPC _i (0 just reads them).
 function mp_lab_hearts(_i, _add) {
     if _add > 0 { NPCS[_i].add_heart_points(_add); }
@@ -962,6 +982,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_find_hoe", mp_lab_find_hoe, { description: "nearest tillable tile offset" });
         mmapi_debug_register_fn("mp_lab_find_chest", mp_lab_find_chest, { description: "nearest chest cell" });
         mmapi_debug_register_fn("mp_lab_chest_set", mp_lab_chest_set, { description: "set a chest slot" });
+        mmapi_debug_register_fn("mp_lab_ichests", mp_lab_ichests, { description: "chests in unsaved rooms: standing, pending, kept, saved" });
         mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
         mmapi_debug_register_fn("mp_lab_hearts", mp_lab_hearts, { description: "add/read NPC heart points" });
         mmapi_debug_register_fn("mp_lab_count", mp_lab_count, { description: "count of an item in the inventory" });

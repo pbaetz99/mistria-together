@@ -44,6 +44,70 @@ Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`,
 - Punkt 8 Boxen und Siegel: `ui.menu_closed` (Storage: Boxen, Museum, Siegel; QuestLog/Inbox: Quests).
 - Nicht in `requires_hooks` aufgenommen: fehlt ein Seam im MOMI, soll die Mod trotzdem laden (der Zeittakt trägt dann).
 
+## 06.12.2026 – Truhen in Dorfhäusern (Zweig feat/chests-anywhere, nur offline gebaut)
+
+Wunsch: Truhen auch in den Häusern der Dorfbewohner, z. B. beim Zimmermann (`landens_house_f1`, `landens_house_f2`). Das Spiel speichert diese Orte nicht; also hält der Mod die Truhen selbst.
+Im Spiel nichts gelaufen; Tests CA13 bis CA22 in tests/lab/TESTS.md, alle offen.
+
+### Änderung
+- `MP_CHESTS_NPC_INTERIORS = true`. Die Orte werden NICHT mehr serialisierbar gemacht (`mp_chests_patch` setzt `serializable` nicht mehr); sie bekommen nur die Truhen-Erlaubnis. Der Mod führt sie in `global.mp_ich_locs`.
+- Ablage: der Sidecar des Mods je Spielstand (`mmapi_modsave`, Schlüssel `ichests`, wie `bonds`): je Ort die Einträge `{obj, invs}`, das ist genau das, was `create_grid_object_serialization_data` für `fspawn` liefert
+  (Objekt, Zelle, Drehung, volle Belegung). Geschrieben bei jedem Speichern des Spiels (Hauptpfad `deulo_mp_modsave_data(true)`). Ohne Mod bleibt die Datei unberührt, die Truhen kommen mit dem Mod zurück.
+- Der Sidecar eilt dem Spielstand nie voraus: der Rollenwechsel schreibt `deulo_mp_modsave_data(false)`, also den Stand der letzten Speicherung. Grund: nach einem Absturz mit älterem Spielstand kämen die Truhen samt Inhalt sonst doppelt.
+  Nicht umgesetzt: „bei jeder Truhenänderung schreiben“ (siehe oben); die Änderung steht im Speicher und im Abgleich, in der Datei erst beim Speichern.
+- Wiederherstellen: `mp_ich_tick` (jedes Bild, billig solange nichts wartet). Ein Ort wird gefüllt, sobald sein Gitter steht: ein Ort, in dem der Spieler nicht ist, sofort; der Ort des Spielers erst nach dem Raumstart
+  (`node_counter > 0`), sonst bekäme der Knoten keinen Renderer. Eingesetzt über `grid.load_objects` (wie `fspawn`), mit `global.mp_chests_apply`, damit der Wächter nicht urteilt.
+  Ein Gitter, das schon gefüllt wurde, wird nicht noch einmal gefüllt (`mp_ich_into` merkt das Gitterobjekt); ein neu gebautes Gitter (Laden) bekommt die Einträge erneut. Eine besetzte Zelle mit gleichem Objekt wird nicht doppelt belegt.
+  Was nicht einsetzbar war (Zelle belegt, Objekt unbekannt), bleibt in `mp_ich_keep` und wird weiter mitgespeichert.
+- Mehrspieler: `fspawn`/`gone`/`cslot` mit `loc` liefen schon für jedes Gitter außer dem Dungeon; der Host speichert über seinen Sidecar. Neu: Abschnitt `ichests` im Welt-Abbild (`mp_ich_snapshot_build/apply`): die Beitretende räumt
+  die Haustruhen ab (Inhalt vorher geleert) und setzt die des Hosts ein, wie bei den gespeicherten Orten.
+- Hilfsfunktion für das Labor: `mp_lab_ichests` (stehende, wartende, behaltene, gespeicherte Truhen je Haus).
+- Doku: ANLEITUNG.md Abschnitt 8.
+
+### Nicht geprüft
+- Ob `save.game_loaded` (Lade-Funktion des Sidecars) vor oder nach dem Aufbau der Gitter läuft. Der Entwurf gilt für beide Fälle (Gitterobjekt-Merker); gefüllt wird erst, wenn ein Spieler da ist.
+- Dass `GRIDS[i]` der NPC-Häuser vor dem ersten Betreten stehen (Annahme aus `LoadGame`: ein Gitter je Ort). Dass `load_objects` in ein Gitter, das nicht der Raum ist, Knoten und `STORAGE_NODES` richtig anlegt (`write_furniture_to_location`),
+  und dass beim Betreten (`initialize_on_room_start`) der Renderer entsteht.
+- Dass `mp_grid_rebase` nach dem Einsetzen im Raum des Spielers verhindert, dass der Abgleich die Truhe an den Partner schickt (sie kommt über den Sidecar des Partners ohnehin; ein doppeltes `fspawn` wird vom Empfänger abgelehnt, die Zelle ist belegt).
+- Dass der Sidecar mit Truhen groß wird: je Truhe das Objekt und alle Plätze, etwa so groß wie ein `fspawn`-Ereignis; bei sehr vielen Truhen unbelegt.
+- Dass `create_grid_object_serialization_data` für alle Truhenarten (auch bemalte, Variante) in Haus-Gittern ohne Fehler läuft; Fehler werden pro Truhe im Log gemeldet und die Truhe fehlt dann im Sidecar.
+- Mehrere Spielstände derselben Farm teilen den Sidecar: lädt man einen älteren Stand, kommen die Truhen vom letzten Speichern (der Spielstand mit Truhe auf einer inzwischen entfernten Zelle: Eintrag bleibt als `keep`).
+
+### Nachprüfung (Datenverlust)
+- Neues Spiel nach einem geladenen Spielstand: das Neue Spiel läuft ohne Laden, `mp_ich_*` hielt die Truhen des vorigen Spielstands und hätte sie in die neuen Häuser und in dessen Sidecar geschrieben.
+  Jetzt merkt `mp_ich_load` die Spielstand-Kennung (`Game.unique_identifier`, `Game.gml:283` setzt sie vor `load_game`/`new_game`); weicht sie ab, wird der Zustand vergessen (`mp_ich_check_save`).
+- Räume, die der Lauf nicht kennt (nicht mehr geeignet, Spielstand vor dem Patch): ihre Einträge blieben nur im Speicher und fielen beim nächsten Speichern aus dem Sidecar; `mp_ich_records` reicht sie jetzt unverändert durch.
+- Ein beschädigter Sidecar-Eintrag konnte in `mp_ich_put` werfen, jedes Bild neu, und den Rest des Bildhakens abschneiden; `mp_ich_put` und die Schleife in `mp_ich_tick` fangen das jetzt ab (der Eintrag bleibt für den nächsten Speicherstand erhalten).
+
+## 06.12.2026 – Truhen überall (Zweig feat/chests-anywhere, auf release/5.2-beta, nur offline gebaut)
+
+Wunsch: Truhen dürfen überall im Spiel stehen, nur nicht auf Kollisionsflächen (Bäume, Häuser) und nicht drinnen in Häusern, damit man eine Kiste z. B. beim Zimmermann abstellen kann.
+Plan: docs/PLAN-CHESTS-ANYWHERE.md (Stand der Umsetzung am Ende). Im Spiel nichts gelaufen; Tests CA1 bis CA12 in tests/lab/TESTS.md, alle noch offen.
+
+### Änderung
+- Neu `mod/gml/MpChests.gml`: erkennt die Lager-Truhen (ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-, Festtruhe, Kühlschränke, Eiskisten), hängt jeden gespeicherten Ort (nicht Dungeon,
+  Siegel- und Geheimorte) an ihre `placeable_locations` und setzt die Regel (`rule_grid`) dauerhaft auf `None`. In den alten Orten (Farm, Häuser, Gewächshäuser, Museum) prüft der Wächter die alte Regel selbst
+  (gleicher Aufruf wie das Spiel). Grund: das Raster gibt es nur einmal je Truhe, das Spiel wendet es aber auf das Gitter an, in das geschrieben wird (Laden, Welt-Abbild, Truhen des Partners), nicht auf den Raum des Spielers;
+  eine dem Raum folgende Regel hätte Truhen in neuen Orten beim Laden verworfen, solange man auf der Farm steht.
+- Neuer Hook `furniture.place_guard` (`requires_hooks` im Manifest): in den neuen Orten Veto, wenn eine Zelle des Fußabdrucks `node_collideable` ist, `NpcFarm`, `DigSite`, `DigSiteSpecial` oder `Unbreakable`
+  trägt, oder der Fußabdruck mit 3 Zellen Rand eine Tür, einen Ortswechsel oder eine Leiter berührt. Toast „Can't put a chest here.“ (neuer Text `chest_blocked`).
+- Mehrspieler: Truhen der anderen kommen über `fspawn` und werden nicht nach den lokalen Regeln beurteilt (`global.mp_chests_apply`); Abgleich von Ort und Inhalt lief schon für jeden Ort (`loc`, `di`, `mp_scan_storage`).
+- Solo: gleiche Funktion (der Bildtakt läuft auch ohne Rolle).
+- NPC-Häuser: Konstante `MP_CHESTS_NPC_INTERIORS`; seit dem Abschnitt „Truhen in Dorfhäusern“ `true` und über den Sidecar gelöst (das Speicherbar-Machen ist entfallen).
+
+### Abweichung vom Auftragstext
+- Der Auftrag las „innerhalb von NPC-Häusern über eine Konstante“; der Nutzerwunsch lautet „außer drinnen in Häusern“. Standard ist deshalb `false`, die Konstante kippt es mit einer Zeile.
+
+### Nicht geprüft
+- Dass `requires_hooks` mit `furniture.place_guard` vom Installer angenommen wird; dass ein Veto die Truhe nicht verbraucht; dass `collision_rectangle` mit einer Objektliste bei „nichts“ `undefined` liefert.
+- Dass der Bildtakt früh genug läuft (die erste Truhe nach dem Laden), und dass die Orte der Spielwelt beim ersten Bild schon stehen.
+- Ob `node_collideable` für Bäume, Mauern und Wasser in den neuen Orten gesetzt ist; ob Brücken, Stege und Engstellen zugestellt werden können; ob NPC-Wege dadurch hängen.
+- Die Vorschau bleibt über Hindernissen grün, auch auf der Farm und in den Häusern (die Regel steht auf `None`; beim Klick Veto mit Toast, dort mit der alten Regel).
+- Festival-Umbauten (Tische, Zelte) auf den Plätzen von Truhen; Prioritätsobjekte (`reset_every_night`), die in eine Truhen-Zelle zurückkehren.
+- Gebaute Truhen ohne den Mod: lädt der Spielstand sie in einem Ort, der dort sonst nichts Platzierbares kennt, und was geschieht beim Aufnehmen.
+- Kochen und Bauen zahlen aus Truhen aller Orte: mehr Truhen heißt mehr Zutaten in Reichweite (Balance).
+- Speicher-Größe und Ladezeit mit der Konstante `true`.
+
 ## 06.12.2026 – Version 5.2.0-beta1 (Zweig release/5.2-beta, Live-Test von euch beiden)
 
 Alles Brauchbare aus den acht Zweigen auf Stand 5.1.2, in dieser Reihenfolge: feat/smooth, presence, joinflow, questscene, housing,

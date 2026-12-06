@@ -209,12 +209,15 @@ function deulo_mp_pick_role() {
 
 // ---------------------------------------------------------------- per save (mmapi_modsave.gml:24)
 
-// Role, invite code and host address, kept next to each save.
-function deulo_mp_modsave_data() {
+// Role, invite code and host address, kept next to each save, plus bonds and the chests of rooms the game does not save.
+// _live false (write outside a game save): the chests as of the last save, so the file is never ahead of the game's save.
+function deulo_mp_modsave_data(_live = true) {
     var _rt = __deulo_multiplayer_runtime();
     var _d = { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip) };
     var _bonds = mp_bond_save(); // MpMarriage.gml: only once there is a bond
     if _bonds != undefined { _d.bonds = _bonds; }
+    var _ich = mp_ich_data(_live); // MpChests.gml
+    if _ich != undefined { _d.ichests = _ich; }
     return _d;
 }
 
@@ -225,6 +228,7 @@ function deulo_mp_modsave_load(_data) {
     deulo_multiplayer_config_ensure_loaded();
     _rt.pending_role = undefined;
     mp_bond_load(_data);
+    mp_ich_load(_data); // MpChests.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
     var _code = _data[$ "join_code"];
     if (is_string(_code)) { _rt.join_code = string_copy(string_trim(_code), 1, 32); }
@@ -251,7 +255,7 @@ function deulo_mp_modsave_write() {
         if (!directory_exists(_dir)) { directory_create(_dir); }
         // Same file MMAPI uses for this save (prefix from the save path, mmapi_modsave.gml:30-44).
         var _prefix = mmapi_modsave_prefix(exact_save_path(Game.unique_identifier, false));
-        save_json_file(mmapi_modsave_file(DEULO_MP_MOD, _prefix), deulo_mp_modsave_data());
+        save_json_file(mmapi_modsave_file(DEULO_MP_MOD, _prefix), deulo_mp_modsave_data(false));
     } catch (_e) {
         mmapi_log_warn(DEULO_MP_MOD, "could not remember the co-op role for this save: " + string(_e));
         mmapi_log_flush(DEULO_MP_MOD);

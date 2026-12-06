@@ -631,9 +631,12 @@ function mp_apply_event(grid, ev, is_current) {
                 inv.deserialize(arr);
                 invs[ii] = inv;
             }
+            global.mp_chests_apply = true; // the partner's chest is not judged by our placement rules (MpChests.gml)
             grid.load_objects([ev.obj], invs);
+            global.mp_chests_apply = false;
             if is_current { mp_housing_after_fspawn(grid, ev); }
         } catch (e) {
+            global.mp_chests_apply = false;
             show_debug_message("[MOMI-MP] fspawn failed: " + string(e));
             return false;
         }

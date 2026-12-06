@@ -147,6 +147,10 @@ Nicht getestet:
 - Quests, Anschlagbrett, Museum, Siegel, Ansehen: nur im Code geprüft.
 - Tiere, Festivals: Festivals nur dokumentiert.
 - Ehe, Abgabekisten, NPC-Positionen, Gebäude bauen.
+- Truhen in Dorfhäusern (z. B. beim Zimmermann): gibt es nur mit dem Mod (noch nicht im Spiel getestet). Ohne Mod sind sie samt Inhalt nicht da,
+  kommen mit dem Mod aber wieder. Sie werden mit dem Spielstand gesichert, aber erst beim Speichern: eine Truhe,
+  die ihr nach dem letzten Speichern hingestellt habt, ist nach einem Absturz weg. Beim Zusammenspiel gilt die Welt
+  des Hosts.
 
 Alles, was hier nicht als getestet steht, ist nicht getestet.
 

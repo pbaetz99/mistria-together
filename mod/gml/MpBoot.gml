@@ -44,6 +44,7 @@ function deulo_multiplayer_install() {
 
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
+    mp_chests_tick(); // chests anywhere (MpChests.gml): Solo too, so before the role check
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
@@ -84,6 +85,7 @@ function deulo_multiplayer_register_callbacks() {
 
     mmapi_filter("local.missing", deulo_mp_local_missing);
     mmapi_override("object.interact", mp_bed_interact);
+    mmapi_guard("furniture.place_guard", mp_chests_guard);
     mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
     mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
     // Instant sync (MpHooks.gml): they only mark an area dirty. Not in requires_hooks: an older MOMI lacks them, the polls stay as the net.
