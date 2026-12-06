@@ -33,6 +33,7 @@ try {
     $modsDir = Join-Path $game 'mods'
     $dest    = Join-Path $modsDir 'Multiplayer'
     New-Item -ItemType Directory -Force $modsDir | Out-Null
+    Remove-ModBackups $game
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
     Ok 'Mod kopiert.'

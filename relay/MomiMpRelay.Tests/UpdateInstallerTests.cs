@@ -98,18 +98,24 @@ public sealed class UpdateInstallerTests
         using var rig = Rig();
         var staged = rig.StageNew();
         var wasRunningWhenMomiRan = false;
-        rig.Momi.OnRun = _ => wasRunningWhenMomiRan = UpdateBundle.ModTreeOfFolder(rig.ModDir) != rig.OldTree;
+        var foldersMomiSaw = Array.Empty<string>();
+        rig.Momi.OnRun = _ =>
+        {
+            wasRunningWhenMomiRan = UpdateBundle.ModTreeOfFolder(rig.ModDir) != rig.OldTree;
+            foldersMomiSaw = Directory.GetDirectories(Path.Combine(rig.GameDir, "mods")).Select(Path.GetFileName).ToArray()!;
+        };
 
         var outcome = await rig.NewInstaller().InstallAsync(staged, default);
 
         Assert.Equal(InstallResult.Installed, outcome.Result);
         Assert.True(outcome.ModChanged);
         Assert.True(wasRunningWhenMomiRan);                       // MOMI saw the NEW mod
+        Assert.Equal(["Multiplayer"], foldersMomiSaw);            // and no backup next to it (MOMI reads every folder in mods)
         Assert.Equal(1, rig.Momi.Runs);
         Assert.Equal("new-relay-2", rig.Exe);
         Assert.Equal("old-relay", File.ReadAllText(rig.ExePath + ".old"));
-        Assert.True(Directory.Exists(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0")));
-        Assert.Contains("1.0.0", File.ReadAllText(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0", "manifest.json")));
+        Assert.True(Directory.Exists(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-0")));
+        Assert.Contains("1.0.0", File.ReadAllText(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-0", "manifest.json")));
         Assert.Contains("2.0.0", File.ReadAllText(Path.Combine(rig.ModDir, "manifest.json")));
         Assert.Equal(2, rig.Store.Installed!.Seq);
         Assert.Null(rig.Store.Staged);
@@ -137,12 +143,14 @@ public sealed class UpdateInstallerTests
     public async Task AnOlderBackupIsReplacedByTheNewOne()
     {
         using var rig = Rig();
-        Directory.CreateDirectory(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-41"));
+        Directory.CreateDirectory(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-41"));   // where relays before beta 4 put it
+        Directory.CreateDirectory(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-40"));
 
         await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
 
         Assert.False(Directory.Exists(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-41")));
-        Assert.True(Directory.Exists(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0")));
+        Assert.False(Directory.Exists(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-40")));
+        Assert.True(Directory.Exists(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-0")));
     }
 
     [Fact]
@@ -151,7 +159,7 @@ public sealed class UpdateInstallerTests
         if (OperatingSystem.IsWindows())
             return;
         using var rig = Rig();
-        var stuck = Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0", "sub");
+        var stuck = Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-0", "sub");
         Directory.CreateDirectory(stuck);
         File.WriteAllText(Path.Combine(stuck, "half.txt"), "half deleted");
         File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserExecute); // the folder cannot be emptied
@@ -462,7 +470,7 @@ public sealed class UpdateInstallerTests
         Assert.Equal(0, rig.Momi.Downloads);
         Assert.Equal("new-relay-9", rig.Exe);
         Assert.Equal(rig.OldTree, rig.ModTree());
-        Assert.False(Directory.Exists(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0")));
+        Assert.False(Directory.Exists(Path.Combine(UpdateInstaller.BackupDir(rig.GameDir), "Multiplayer.bak-0")));
         Assert.False(Directory.Exists(Path.Combine(rig.GameDir, "mods", ".Multiplayer.new-9")));
         Assert.False(rig.Status()["mod_changed"]!.GetValue<bool>());
     }

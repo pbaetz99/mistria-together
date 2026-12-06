@@ -51,6 +51,19 @@ function Stop-OwnRelay {
     Start-Sleep -Milliseconds 500
 }
 
+# Sicherungen und halbe Entpackungen des Auto-Updates. In mods\ liest MOMI sie als zweiten Mod "Multiplayer". Setup und
+# Uninstall stellen den Mod selbst vollständig her, die Sicherung wird danach nicht mehr gebraucht.
+function Remove-ModBackups($game) {
+    $mods = Join-Path $game 'mods'
+    if (Test-Path -LiteralPath $mods) {
+        Get-ChildItem -LiteralPath $mods -Directory -Force |
+            Where-Object { $_.Name -like 'Multiplayer.bak-*' -or $_.Name -like '.Multiplayer.new-*' } |
+            ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    }
+    $bak = Join-Path $game 'momi-mp-backup'   # wie UpdateInstaller.BackupDir im Relay
+    if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
+}
+
 function Assert-GameClosed {
     if (Get-Process -Name 'FieldsOfMistria*' -ErrorAction SilentlyContinue) {
         throw 'Fields of Mistria läuft noch. Bitte das Spiel beenden und dann noch einmal doppelklicken.'
