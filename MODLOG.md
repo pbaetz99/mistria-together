@@ -6,6 +6,7 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
 Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Setup, Update beta3.4 → beta4, Auto-Update seq 2.
 - W1 (hoch): MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und schreibt trotzdem `compile gate: OK` und `0 mod(s) installed, 1 skipped`; Relay (`MomiLog.Check`), Setup (`Test-MomiLog`) und `tools/deploy.sh` (`momi_ok`, mit Selbstprüfung) werten jetzt nur noch mindestens einen eingebauten und keinen ausgelassenen Mod als Erfolg. Beim Auto-Update greift damit der normale Rückweg (alter Mod, MOMI für ihn), Setup sagt „MOMI hat den Mod ausgelassen …“.
+- W2 (mittel): Setup.bat nach einem Auto-Update stufte still auf den Paketstand zurück. Ist die `seq` in `momi_mp\update\installed.json` höher als `update-seq.txt` des Pakets (und Mod und Relay sind da), bleiben Mod-Ordner, Relay und `installed.json`; Setup lässt nur MOMI laufen und sagt „Hier ist schon eine neuere Version vom automatischen Update …“.
 
 ## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
 
