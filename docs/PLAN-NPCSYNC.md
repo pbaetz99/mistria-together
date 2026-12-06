@@ -6,7 +6,7 @@ Gelesen: Spiel-GML (Build 25915137, nur lesen), MMAPI-Hook-Katalog 0.18.0, Mod (
 Was nur offline gelesen und nicht im Spiel probiert ist, steht in Abschnitt 9 als „Probe im Labor“.
 
 **Neuer Stand (06.12.2026, Zweig `feat/npcsync2`):** Abschnitt 3 bleibt das Datenformat (S, P, H). Wie der Sync ins Spiel
-schreibt, ist neu gebaut, siehe Abschnitt 11 und `docs/PLAN-NPCSYNC2-ROOTCAUSE.md`. Der Schalter `npc_sync` ist standardmäßig aus.
+schreibt, ist neu gebaut, siehe Abschnitt 11 und `docs/PLAN-NPCSYNC2-ROOTCAUSE.md`. Der Schalter `npc_sync2` (Mod-Konfig; der alte Schlüssel `npc_sync` wird nicht mehr gelesen) ist standardmäßig aus.
 
 ## 0. Kurzfassung
 
@@ -257,7 +257,7 @@ Interpolation. Alles andere bleibt. Reihenfolge, jede Stufe einzeln committen un
 2. **S** (Zeilen, Vollbild, `adopt`, Aufholen, Fortschritt): löst „verschiedene Orte“ und „Zeitpläne abweichend“.
 3. **P** (Probe, Puffer, Interpolation, Verfolgung ohne FSM-Kampf): löst „im selben Raum gleich“.
 4. **Messwerte** in `pf` (`nh/na/nb/nr`) und im Mod-Log der Partner-Zahlen (`mp_perf_log_partner`).
-5. Schalter `npc_sync` (seit den Laborabstürzen vom 06.12.2026 Default aus) in den Einstellungen, damit ein Fehlschlag im Feld abschaltbar ist (ein Feld, kein Menü).
+5. Schalter `npc_sync2` (seit den Laborabstürzen vom 06.12.2026 Default aus) in den Einstellungen, damit ein Fehlschlag im Feld abschaltbar ist (ein Feld, kein Menü).
 
 `tools/gmlcheck.sh` nach jeder Stufe (nur Aufrufe, die Spiel/MMAPI kennen; `current_time()` mit Klammern). Dieser Plan ändert
 keinen GML-Code, der Check bleibt grün wie bei der Basis.

@@ -48,10 +48,11 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _show_status = _src[$ "show_status"];
     if (typeof(_show_status) != "bool") { _show_status = true; }
 
-    var _npc_sync = _src[$ "npc_sync"];
+    // New key npc_sync2: 5.2-beta4 builds wrote npc_sync: true into every config; the old key is no longer read and drops on the next write.
+    var _npc_sync = _src[$ "npc_sync2"];
     if (typeof(_npc_sync) != "bool") { _npc_sync = false; } // off until the joiner's villagers stop crashing her game (lab 06.12.2026)
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync: _npc_sync };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync2: _npc_sync };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -148,7 +149,7 @@ function deulo_mp_sync_interval() {
     return _v;
 }
 
-// Villagers the same on both screens (MpNpc.gml); config key npc_sync, off unless set to true. No menu row.
+// Villagers the same on both screens (MpNpc.gml); config key npc_sync2, off unless set to true. No menu row.
 function deulo_mp_npc_sync_enabled() {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
