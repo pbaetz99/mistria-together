@@ -4,6 +4,7 @@
 #macro DEULO_MP_ROW            33
 #macro DEULO_MP_NOTE_ROW       24
 #macro DEULO_MP_STATUS_ROW     52   // label line plus up to three lines of status hint
+#macro DEULO_MP_BOND_ROW       34   // label line plus up to two lines of bond text
 
 #macro DEULO_MP_STATUS_READ_FRAMES 15
 #macro DEULO_MP_STATUS_STALE_MAX   6
@@ -190,7 +191,10 @@ function deulo_mp_pick_role() {
 // Role, invite code and host address, kept next to each save.
 function deulo_mp_modsave_data() {
     var _rt = __deulo_multiplayer_runtime();
-    return { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip) };
+    var _d = { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip) };
+    var _bonds = mp_bond_save(); // MpMarriage.gml: only once there is a bond
+    if _bonds != undefined { _d.bonds = _bonds; }
+    return _d;
 }
 
 // The role is only set aside here: deulo_mp_restore_role sets it once obj_ari exists.
@@ -199,6 +203,7 @@ function deulo_mp_modsave_load(_data) {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
     _rt.pending_role = undefined;
+    mp_bond_load(_data);
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
     var _code = _data[$ "join_code"];
     if (is_string(_code)) { _rt.join_code = string_copy(string_trim(_code), 1, 32); }
@@ -450,6 +455,12 @@ function deulo_mp_partner_name() {
     return (is_string(_n) && _n != "") ? _n : deulo_mp_str("partner_unknown");
 }
 
+// For the start of a sentence: the fallback "your partner" gets a capital letter, a real name stays as it is.
+function deulo_mp_partner_name_start() {
+    var _n = deulo_mp_partner_name();
+    return (_n == deulo_mp_str("partner_unknown")) ? (string_upper(string_char_at(_n, 1)) + string_delete(_n, 1, 1)) : _n;
+}
+
 function deulo_mp_role_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_role")), DEULO_MP_ROW, true)
         .set_tap_callback(deulo_mp_pick_role, []);
@@ -599,8 +610,8 @@ function deulo_mp_toggle_advanced() {
 
 // Label on top, the status below across the full width (as the game's button rows, SettingsMenu.gml:168-182):
 // the hints for a wrong code or an unreachable farm need more than one line.
-function deulo_mp_status_row(_menu) {
-    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_status")), DEULO_MP_STATUS_ROW, false);
+function deulo_mp_status_row(_menu, _label_key = "row_status", _text_fn = deulo_mp_status_text, _height = DEULO_MP_STATUS_ROW) {
+    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_label_key)), _height, false);
     _element.text_label.set_align(Align.LeftIn, Align.TopIn).set_y(2);
 
     var _value = ANCHOR.text(_element)
@@ -608,9 +619,9 @@ function deulo_mp_status_row(_menu) {
         .set_xy(7, 13)
         .set_lut(COMMON_LUT)
         .set_max_width(_element.get_width() - 14);
-    _value.set_think_callback(function(_value) {
-        _value.set_text(deulo_mp_status_text());
-    }, [_value]);
+    _value.set_think_callback(function(_value, _text_fn) {
+        _value.set_text(_text_fn());
+    }, [_value, _text_fn]);
 }
 
 function deulo_mp_open_category() {
@@ -623,6 +634,7 @@ function deulo_mp_open_category() {
 
     _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("subtitle")), DEULO_MP_NOTE_ROW, false);
     deulo_mp_status_row(_menu);
+    if _role != "off" { deulo_mp_status_row(_menu, "row_bond", mp_bond_text, DEULO_MP_BOND_ROW); }
     deulo_mp_role_row(_menu);
     if (_role == "join") { deulo_mp_ip_row(_menu); }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
@@ -676,6 +688,7 @@ function deulo_mp_on_menu_opened(_ctx) {
     // afterwards (Settings, Co-op) still counts.
     if (_ctx[$ "kind"] == Menu.Title) {
         global.mp_last_state = undefined;
+        mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
@@ -715,6 +728,9 @@ function deulo_mp_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return deulo_mp_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return deulo_mp_str("bed_waiting"); }
+    if (_ctx[$ "key"] == "misc_local/mp_ask_out")         { return deulo_mp_str("ask_out"); }
+    if (_ctx[$ "key"] == "misc_local/mp_vow_yes")         { return deulo_mp_str("vow_yes"); }
+    if (_ctx[$ "key"] == "misc_local/mp_vow_no")          { return deulo_mp_str("vow_no"); }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
     return undefined;
 }

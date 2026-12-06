@@ -47,7 +47,7 @@ function deulo_multiplayer_frame() {
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
-    if (deulo_mp_role() == "off") { mp_presence_off(); return; }
+    if (deulo_mp_role() == "off") { mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
@@ -61,6 +61,7 @@ function deulo_multiplayer_frame() {
         mp_progress_tick(); // MP_PROGRESS_HOOK
         mp_tick();
         mp_world_tick();
+        mp_marriage_tick();
         // cost of this tick in microseconds, for the lab (mp_lab_session reads and resets max/sum)
         var _us = get_timer() - _t0;
         _rt.tick_us     = _us;
