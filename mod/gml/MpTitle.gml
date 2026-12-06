@@ -264,7 +264,8 @@ function deulo_mp_title_choose(_f) {
     var _many = (array_length(Setup.save_manager.get_saves_ordered()) > 1);
     for (var _i = 0; _i < array_length(_keys); _i++) {
         if (_keys[_i] == "misc_local/load_game" && !_many) { continue; }
-        if (deulo_mp_title_find(_f.menu, _keys[_i]) != undefined) { _mc.option(_keys[_i], deulo_mp_title_go, [_keys[_i]]); }
+        var _at = deulo_mp_title_find(_f.menu, _keys[_i]);
+        if (_at != undefined && _at.node.unlocked) { _mc.option(_keys[_i], deulo_mp_title_go, [_keys[_i]]); }
     }
     _mc.option(ANCHOR.wrap_for_local(deulo_mp_str("title_back")), deulo_mp_title_cancel, []);
     _f.popup = _mc.popup;
@@ -276,7 +277,8 @@ function deulo_mp_title_go(_key) {
     if (_f == undefined) { return; }
     _f.picked = true;
     var _at = deulo_mp_title_find(_f.menu, _key);
-    if (_at == undefined) { _f.stage = "choose"; return; }
+    // tap_node ignores the lock state; the game's own button would be locked (personal flag, not the canvas lock of our popups).
+    if (_at == undefined || !_at.node.unlocked) { _f.stage = "choose"; return; }
     _f.stage = (_key == "misc_local/load_game") ? "load" : "go";
     _f.fc = 0;
     ANCHOR.tap_node(_at.node);
