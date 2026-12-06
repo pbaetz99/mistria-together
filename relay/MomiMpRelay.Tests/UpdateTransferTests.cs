@@ -18,6 +18,7 @@ sealed class TransferPair : IDisposable
     public QueueLink AToB = new(), BToA = new();
     public UpdateTransfer A = null!, B = null!;
     public bool BoundA = true, BoundB = true, BusyB;
+    public Func<string, long>? FreeB;
     readonly byte[]? _keyA, _keyB;
     int _seenGets;
 
@@ -38,7 +39,7 @@ sealed class TransferPair : IDisposable
         AToB = new QueueLink();
         BToA = new QueueLink();
         A = new UpdateTransfer(StoreA, Source, _keyA, AToB, () => BoundA, null, Clock.Read, _ => { });
-        B = new UpdateTransfer(StoreB, new OfferSource(StoreB, _keyB, Clock.Read), _keyB, BToA, () => BoundB, () => BusyB, Clock.Read, LogB.Add);
+        B = new UpdateTransfer(StoreB, new OfferSource(StoreB, _keyB, Clock.Read), _keyB, BToA, () => BoundB, () => BusyB, Clock.Read, LogB.Add, FreeB);
         _seenGets = 0;
     }
 
@@ -99,6 +100,27 @@ public sealed class UpdateTransferTests
         var status = JsonNode.Parse(File.ReadAllText(Path.Combine(t.StoreB.Root, "..", "mp_update.json")))!;
         Assert.Equal("staged", status["state"]!.GetValue<string>());
         Assert.Equal(4, status["seq"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task AFullDiskStopsTheDownloadBeforeItStartsAndTheNextSessionTriesAgain()
+    {
+        using var t = new TransferPair { FreeB = _ => 1_000_000 };
+        t.Connect();
+        t.Offer(t.F.QuickBundle(4, "4.0.0", Big));
+
+        await t.RunUntilAsync(() => t.LogB.Any(l => l.Contains("free disk space")), 300);
+
+        Assert.Contains(t.LogB, l => l.Contains("not enough free disk space"));
+        Assert.Empty(t.Gets);
+        Assert.False(t.B.Downloading);
+        Assert.Null(t.StoreB.Staged);
+        Assert.Equal(0, t.StoreB.Attempts(UpdateBundle.HashFile(t.StoreA.OfferFile)));   // not the bundle's fault
+
+        t.FreeB = _ => long.MaxValue;
+        t.Connect();
+        await t.RunUntilAsync(() => t.StoreB.Staged is not null);
+        Assert.NotNull(t.StoreB.Staged);
     }
 
     [Fact]

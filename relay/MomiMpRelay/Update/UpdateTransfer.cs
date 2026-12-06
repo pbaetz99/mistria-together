@@ -22,6 +22,7 @@ public sealed class UpdateTransfer
     public static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(20);
     const int ChunkBytes = RelayLimits.UpdateChunkBytes;
+    const long DiskMargin = 200L << 20; // what the download must leave free on her disk
 
     sealed class Download(UpdateOffer offer, FileStream part)
     {
@@ -40,6 +41,7 @@ public sealed class UpdateTransfer
     readonly Func<bool> _bound, _snapshotBusy;
     readonly Func<DateTime> _clock;
     readonly Action<string> _log;
+    readonly Func<string, long> _free;
     readonly SemaphoreSlim _gate = new(1, 1);
     readonly DateTime _connectedAt;
     readonly HashSet<string> _loggedOnce = [];
@@ -49,8 +51,9 @@ public sealed class UpdateTransfer
     DateTime _lastServed = DateTime.MinValue;
 
     public UpdateTransfer(UpdateStore store, OfferSource? source, byte[]? publicKey, IUpdateLink link, Func<bool> bound, Func<bool>? snapshotBusy = null,
-        Func<DateTime>? clock = null, Action<string>? log = null)
+        Func<DateTime>? clock = null, Action<string>? log = null, Func<string, long>? freeBytes = null)
     {
+        _free = freeBytes ?? (path => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace);
         _store = store;
         _source = source;
         _key = publicKey;
@@ -227,6 +230,13 @@ public sealed class UpdateTransfer
         {
             Directory.CreateDirectory(_store.IncomingDir);
             _store.ClearIncoming(except: offer.Id + ".part");
+            var already = File.Exists(_store.IncomingPart(offer.Id)) ? new FileInfo(_store.IncomingPart(offer.Id)).Length : 0;
+            if (_free(_store.IncomingDir) < Math.Max(offer.Size - already, 0) + DiskMargin)
+            {
+                SayOnce($"not enough free disk space for offer seq {offer.Seq}; not downloaded");
+                _offer = null;
+                return;
+            }
             var part = new FileStream(_store.IncomingPart(offer.Id), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
             // Resume: keep whole pieces only (a file of exactly the offered size is complete; a longer one is not ours to trust).
             var keep = part.Length == offer.Size ? offer.Size : part.Length > offer.Size ? 0 : part.Length / ChunkBytes * ChunkBytes;
@@ -298,6 +308,12 @@ public sealed class UpdateTransfer
             if (!d.HeaderChecked && !CheckHeader(d))
                 return;
             await RequestAsync(d, _clock(), ct); // refused until 100 ms have passed; the next tick asks then
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Disk full or a locked file: this download ends, the session (and the game's traffic on it) goes on.
+            if (_download is { } failed)
+                Abort(failed, $"disk problem: {ex.Message}", countAttempt: false);
         }
         finally { _gate.Release(); }
     }
@@ -373,7 +389,7 @@ public sealed class UpdateTransfer
 
     void Abort(Download d, string why, bool countAttempt)
     {
-        d.Part.Dispose();
+        try { d.Part.Dispose(); } catch (IOException) { } // the buffered tail may not fit on a full disk
         UpdateStore.TryDelete(_store.IncomingPart(d.Offer.Id));
         if (countAttempt)
             _store.AddAttempt(d.Offer.Id);
