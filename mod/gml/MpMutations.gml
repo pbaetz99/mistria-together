@@ -655,10 +655,11 @@ function mp_apply_player_events(state) {
     if applied_current { mp_grid_rebase(); }
 }
 
-// Gifts, kisses and marriage questions go to the player, not to the world. A world copy sets the event mark back to replay
-// world changes onto the new grids (mp_world_apply); these must not come twice (a second item, a stale "I do" window).
+// Gifts, kisses, marriage questions, scene steps, goodbyes and villager talks go to the player, not to the world. A world copy
+// sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
+// item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -669,6 +670,7 @@ function mp_ev_person_once(_ev, _pid) {
 // One event of the partner's list. Returns true when it changed the grid the player stands on (rebase afterwards).
 function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
+    if !mp_ev_person_once(ev, pid) { return false; }
     // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
     if ev.k == "iadv"   { mp_intro_on_adv(ev); return false; }
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
@@ -676,7 +678,6 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
-    if !mp_ev_person_once(ev, pid) { return false; }
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
     if mp_marriage_on_event(ev, pid) { return false; } // asking, proposing, the wedding, MpMarriage.gml
     if mp_progress_apply_event(ev) { return false; } // MP_PROGRESS_HOOK
