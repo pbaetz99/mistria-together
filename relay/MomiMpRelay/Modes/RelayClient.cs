@@ -118,8 +118,8 @@ public sealed class RelayClient
                     RelayTransport.Send(peer, new SnapshotRequest(), ct);
                 }
                 var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
-                var state = raw is null ? null : PlayerState.Parse(raw);
-                if (state is not null && gate.ShouldSend(raw!, Environment.TickCount64))
+                // The gate sees the text first: an unchanged out.json (most 100 ms rounds) is not parsed again.
+                if (raw is not null && gate.ShouldSend(raw, Environment.TickCount64) && PlayerState.Parse(raw) is { } state)
                 {
                     RelayTransport.Send(peer, state, ct);
                     stateSent = true;
