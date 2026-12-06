@@ -988,7 +988,7 @@ function mp_lab_rd32(_buf, _off) {
 function mp_lab_shim_roundtrip(_n, _bytes) {
     var _count = max(1, floor(_n));
     var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
-    var _res = { shim: false, sent: 0, received: 0, mismatched: 0, ms_total: 0, ms_per_msg: 0, us_send_poll_per_msg: 0,
+    var _res = { shim: false, sent: 0, received: 0, mismatched: 0, ms_total: 0, ms_per_msg: 0, us_send_poll_per_msg: 0, us_send_poll_max: 0,
                  answers: false, buffer_address: "", bit_path: false, error: "" };
     var _buf = undefined;
     try {
@@ -1013,7 +1013,9 @@ function mp_lab_shim_roundtrip(_n, _bytes) {
                 buffer_write(_buf, buffer_u32, 99999);       // count: stays 99999 if the shim did not write
                 var _t1 = get_timer();
                 steam_unlock_achievement(_io + _msg);
-                _us += get_timer() - _t1;
+                var _d = get_timer() - _t1;
+                _us += _d;
+                if (_d > _res.us_send_poll_max) { _res.us_send_poll_max = _d; }
                 _res.sent += 1;
                 if (mp_lab_rd32(_buf, 8) == 1) {
                     buffer_seek(_buf, buffer_seek_start, 32);
@@ -1036,10 +1038,184 @@ function mp_lab_shim_roundtrip(_n, _bytes) {
     if (_buf != undefined) { buffer_delete(_buf); }
     mmapi_log_info(DEULO_MP_MOD, "shim roundtrip: sent " + string(_res.sent) + ", received " + string(_res.received) + ", mismatched "
         + string(_res.mismatched) + ", " + string(_res.ms_total) + " ms total, " + string(_res.ms_per_msg) + " ms/msg, send+poll "
-        + string(_res.us_send_poll_per_msg) + " us/msg, answers " + string(_res.answers) + ", addr '" + _res.buffer_address
+        + string(_res.us_send_poll_per_msg) + " us/msg (max " + string(_res.us_send_poll_max) + "), answers " + string(_res.answers) + ", addr '" + _res.buffer_address
         + "', bit path " + string(_res.bit_path) + (_res.error == "" ? "" : ", error: " + _res.error));
     mmapi_log_flush(DEULO_MP_MOD);
     return _res;
+}
+
+// P0 spike control: steam_unlock_achievement("mp|" + _s), returns what the builtin returns to GML (e.g. "direct|1", "ret|0", "stats");
+// "?x" asks steam_achievement_is_unlocked("mp|x") instead (e.g. "?memok": process_vm_readv allowed in this process).
+function mp_lab_shim_cmd(_s) {
+    var _c = string(_s);
+    if (string_copy(_c, 1, 1) == "?") { return steam_achievement_is_unlocked("mp|" + string_delete(_c, 1, 1)); }
+    return steam_unlock_achievement("mp|" + _c);
+}
+
+// P0 spike (plan section 8 points 2 and 3). One fixed buffer kept for the session (global.mp_lab_chan_buf): address type and text,
+// unchanged since the first call; header read via buffer_u32 equals the buffer_u8 path; three queued messages come out of one pull as
+// NUL-separated buffer_string reads; 65 524 B passes and 65 525 B is dropped and counted in the header; a buffer without magic is
+// refused (sentinel count stays); in a 40-byte buffer a message that does not fit yet waits, one that can never fit is dropped.
+function mp_lab_rdu32(_buf, _off) {
+    buffer_seek(_buf, buffer_seek_start, _off);
+    return buffer_read(_buf, buffer_u32);
+}
+function mp_lab_hdr(_buf, _cap, _magic) {
+    buffer_seek(_buf, buffer_seek_start, 0);
+    buffer_write(_buf, buffer_u32, _magic);
+    buffer_write(_buf, buffer_u32, _cap);
+    buffer_write(_buf, buffer_u32, 99999);   // count sentinel: stays if the shim wrote nothing
+}
+function mp_lab_shim_probe() {
+    var _r = { shim: false, ret_ping: undefined, addr_type: "", addr_str: "", addr_int: false, addr_same_call: false, addr_same_session: false,
+               since_first_ms: 0, u32_eq_u8: false, multi_count: -1, multi_used: -1, multi_text: "", max_len: -1, over_count: -1, over_drop: -1,
+               nomagic_count: -1, small_count1: -1, small_count2: -1, small_text2: "", small_drop: -1, seq: -1, proto: -1, error: "" };
+    var _cap = 65536 + 64;
+    try {
+        _r.shim = steam_achievement_is_unlocked("mp|ping");
+        if (!_r.shim) { _r.error = "ping unanswered: no shim loaded"; }
+        else {
+            _r.ret_ping = steam_unlock_achievement("mp|ping");
+            steam_unlock_achievement("mp|reset");
+            if (global[$ "mp_lab_chan_buf"] == undefined) {
+                global.mp_lab_chan_buf = buffer_create(_cap, buffer_fixed, 1);
+                global.mp_lab_chan_addr = string(buffer_get_address(global.mp_lab_chan_buf));
+                global.mp_lab_chan_t0 = current_time();
+            }
+            var _buf = global.mp_lab_chan_buf;
+            var _a = buffer_get_address(_buf);
+            _r.addr_type = typeof(_a);
+            _r.addr_str = string(_a);
+            _r.addr_int = is_real(_a);   // ptr in this VM: string() gives "<user_data 0x...>", floor() throws (06.12.2026)
+            _r.addr_same_call = (string(buffer_get_address(_buf)) == _r.addr_str);
+            _r.addr_same_session = (_r.addr_str == global.mp_lab_chan_addr);
+            _r.since_first_ms = current_time() - global.mp_lab_chan_t0;
+            var _io = "mp|io|" + _r.addr_str + "|" + string(_cap) + "|";
+            // three queued, one pull
+            steam_unlock_achievement("mp|io|0|0|one");
+            steam_unlock_achievement("mp|io|0|0|two");
+            steam_unlock_achievement("mp|io|0|0|three");
+            mp_lab_hdr(_buf, _cap, 826429517);
+            steam_unlock_achievement(_io);
+            _r.multi_count = mp_lab_rd32(_buf, 8);
+            _r.multi_used = mp_lab_rd32(_buf, 12);
+            _r.u32_eq_u8 = (mp_lab_rdu32(_buf, 8) == _r.multi_count) && (mp_lab_rdu32(_buf, 12) == _r.multi_used)
+                && (mp_lab_rdu32(_buf, 0) == 826429517) && (mp_lab_rdu32(_buf, 4) == _cap);
+            buffer_seek(_buf, buffer_seek_start, 32);
+            _r.multi_text = buffer_read(_buf, buffer_string) + "," + buffer_read(_buf, buffer_string) + "," + buffer_read(_buf, buffer_string);
+            // 65 524 B passes, 65 525 B is dropped
+            var _pay = "x";
+            while (string_length(_pay) < 65536) { _pay += _pay; }
+            mp_lab_hdr(_buf, _cap, 826429517);
+            steam_unlock_achievement(_io + string_copy(_pay, 1, 65524));
+            if (mp_lab_rd32(_buf, 8) == 1) { buffer_seek(_buf, buffer_seek_start, 32); _r.max_len = string_length(buffer_read(_buf, buffer_string)); }
+            mp_lab_hdr(_buf, _cap, 826429517);
+            steam_unlock_achievement(_io + string_copy(_pay, 1, 65525));
+            _r.over_count = mp_lab_rd32(_buf, 8);
+            _r.over_drop = mp_lab_rd32(_buf, 20);
+            // no magic: refused, sentinel stays
+            mp_lab_hdr(_buf, _cap, 0);
+            steam_unlock_achievement(_io + "x");
+            _r.nomagic_count = mp_lab_rd32(_buf, 8);
+            steam_unlock_achievement("mp|pop");
+            // 40-byte buffer: "a" fits, "bbbbbb" waits for the next pull, 20 KB can never fit and is dropped
+            var _small = buffer_create(40, buffer_fixed, 1);
+            var _ios = "mp|io|" + string(buffer_get_address(_small)) + "|40|";
+            steam_unlock_achievement("mp|io|0|0|a");
+            steam_unlock_achievement("mp|io|0|0|bbbbbb");
+            mp_lab_hdr(_small, 40, 826429517);
+            steam_unlock_achievement(_ios);
+            _r.small_count1 = mp_lab_rd32(_small, 8);
+            mp_lab_hdr(_small, 40, 826429517);
+            steam_unlock_achievement(_ios);
+            _r.small_count2 = mp_lab_rd32(_small, 8);
+            buffer_seek(_small, buffer_seek_start, 32);
+            _r.small_text2 = buffer_read(_small, buffer_string);
+            steam_unlock_achievement("mp|io|0|0|" + string_copy(_pay, 1, 20000));
+            mp_lab_hdr(_small, 40, 826429517);
+            steam_unlock_achievement(_ios);
+            _r.small_drop = mp_lab_rd32(_small, 20);
+            _r.seq = mp_lab_rd32(_small, 16);
+            _r.proto = mp_lab_rd32(_small, 24);
+            buffer_delete(_small);
+            steam_unlock_achievement("mp|stats");
+        }
+    } catch (_e) { _r.error = string(_e); }
+    mmapi_log_info(DEULO_MP_MOD, "shim probe: " + json_stringify(_r));
+    mmapi_log_flush(DEULO_MP_MOD);
+    return _r;
+}
+
+// P0 spike: what GML can make of the ptr that buffer_get_address returns (every conversion on its own, errors kept as text; no
+// closures, this VM's methods do not capture locals). buffer_u64: writing the ptr into a buffer and reading the 8 bytes back would give
+// the raw address (exact in a double below 2^53).
+function mp_lab_shim_addr() {
+    var _buf = buffer_create(64, buffer_fixed, 1);
+    buffer_seek(_buf, buffer_seek_start, 0);
+    buffer_write(_buf, buffer_u32, 826429517);   // magic, so "mp|dump" can tell whether the printed address points at the data
+    var _a = buffer_get_address(_buf);
+    var _r = {};
+    try { _r.s = string(_a); } catch (_e) { _r.s = "ERR " + string(_e); }
+    try { _r.int64 = string(int64(_a)); } catch (_e) { _r.int64 = "ERR " + string(_e); }
+    try { _r.real = string(real(_a)); } catch (_e) { _r.real = "ERR " + string(_e); }
+    try { _r.fmt = string_format(_a, 20, 0); } catch (_e) { _r.fmt = "ERR " + string(_e); }
+    try { _r.json = json_stringify({ p: _a }); } catch (_e) { _r.json = "ERR " + string(_e); }
+    try { _r.eq_self = string(_a == _a); } catch (_e) { _r.eq_self = "ERR " + string(_e); }
+    try { _r.eq_again = string(_a == buffer_get_address(_buf)); } catch (_e) { _r.eq_again = "ERR " + string(_e); }
+    try { _r.plus = string(_a + 0); } catch (_e) { _r.plus = "ERR " + string(_e); }
+    try {
+        buffer_seek(_buf, buffer_seek_start, 0);
+        buffer_write(_buf, buffer_u64, _a);
+        _r.u64 = string(mp_lab_rd32(_buf, 0)) + "+" + string(mp_lab_rd32(_buf, 4)) + "*2^32";
+    } catch (_e) { _r.u64 = "ERR " + string(_e); }
+    try { _r.dump = string(steam_unlock_achievement("mp|dump|" + string(_a))); } catch (_e) { _r.dump = "ERR " + string(_e); }
+    buffer_delete(_buf);
+    mmapi_log_info(DEULO_MP_MOD, "shim addr: " + json_stringify(_r));
+    mmapi_log_flush(DEULO_MP_MOD);
+    return _r;
+}
+
+// P0 spike, reply path without an address: steam_unlock_achievement("mp|env|<msg>") makes the shim setenv(MOMI_MP_IN), GML reads it back
+// with environment_get_variable (the game uses that builtin itself, Init.gml:1). Times per call in us (get_timer): send, read, and a
+// plain send "mp|io|0|0|<msg>" for comparison; mean and max over _n rounds of _bytes (default 20000).
+function mp_lab_shim_env_roundtrip(_n, _bytes) {
+    var _count = max(1, floor(_n));
+    var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
+    var _r = { shim: false, env_unset: "", sent: 0, received: 0, mismatched: 0, us_send: 0, us_send_max: 0, us_read: 0, us_read_max: 0,
+               us_plain_send: 0, us_plain_send_max: 0, ms_total: 0, error: "" };
+    try {
+        _r.shim = steam_achievement_is_unlocked("mp|ping");
+        if (!_r.shim) { _r.error = "ping unanswered: no shim loaded"; }
+        else {
+            _r.env_unset = string(environment_get_variable("MOMI_MP_NEVER_SET"));
+            var _pay = "x";
+            while (string_length(_pay) < _size) { _pay += _pay; }
+            _pay = string_copy(_pay, 1, _size);
+            var _t0 = current_time();
+            for (var _i = 0; _i < _count; _i++) {
+                var _msg = string(_i) + ":" + _pay;
+                var _t1 = get_timer();
+                steam_unlock_achievement("mp|env|" + _msg);
+                var _t2 = get_timer();
+                var _got = environment_get_variable("MOMI_MP_IN");
+                var _t3 = get_timer();
+                steam_unlock_achievement("mp|io|0|0|" + _msg);
+                var _t4 = get_timer();
+                _r.sent += 1;
+                if (_got == _msg) { _r.received += 1; } else { _r.mismatched += 1; }
+                _r.us_send += _t2 - _t1; if (_t2 - _t1 > _r.us_send_max) { _r.us_send_max = _t2 - _t1; }
+                _r.us_read += _t3 - _t2; if (_t3 - _t2 > _r.us_read_max) { _r.us_read_max = _t3 - _t2; }
+                _r.us_plain_send += _t4 - _t3; if (_t4 - _t3 > _r.us_plain_send_max) { _r.us_plain_send_max = _t4 - _t3; }
+                steam_unlock_achievement("mp|pop");
+            }
+            _r.ms_total = current_time() - _t0;
+            _r.us_send /= _count; _r.us_read /= _count; _r.us_plain_send /= _count;
+            steam_unlock_achievement("mp|stats");
+        }
+    } catch (_e) { _r.error = string(_e); }
+    mmapi_log_info(DEULO_MP_MOD, "shim env roundtrip " + string(_count) + "x" + string(_size) + " B: " + json_stringify(_r));
+    mmapi_log_flush(DEULO_MP_MOD);
+    return _r;
 }
 
 function mp_lab_register() {
@@ -1115,6 +1291,10 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_shim_roundtrip", mp_lab_shim_roundtrip, { description: "P0 spike: n round trips through the LD_PRELOAD shim (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_probe", mp_lab_shim_probe, { description: "P0 spike: address, header, multi-message, size limits, refused buffer" });
+        mmapi_debug_register_fn("mp_lab_shim_addr", mp_lab_shim_addr, { description: "P0 spike: conversions of the buffer_get_address ptr" });
+        mmapi_debug_register_fn("mp_lab_shim_env_roundtrip", mp_lab_shim_env_roundtrip, { description: "P0 spike: n round trips, reply via environment_get_variable (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_cmd", mp_lab_shim_cmd, { description: "P0 spike: steam_unlock_achievement(\"mp|\" + arg), returns the builtin's value" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
