@@ -40,6 +40,15 @@ function mp_lab_hit(_how, _slot, _dx, _dy) {
     return { r: _r, hp: (_n == undefined) ? undefined : _n[$ "hitpoints"], cx: _c.x, cy: _c.y };
 }
 
+// Press interact on the object of the tile _dx,_dy away (harvest a crop, open a machine), as the key does (Interact.gml:90).
+function mp_lab_interact(_dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined { return "nothing"; }
+    return interact(GRID.node_parent[_ni]);
+}
+
 // What sits on a cell of a location: object, crop stage, watered.
 function mp_lab_info(_loc, _cx, _cy) {
     var _g = GRIDS[_loc];
@@ -1017,6 +1026,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
+        mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "own inventory" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
