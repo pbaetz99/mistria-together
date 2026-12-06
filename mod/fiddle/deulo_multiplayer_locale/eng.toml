@@ -28,7 +28,7 @@ row_sync_world         = "Sync world (Join)"
 popup_role             = "Choose how to play"
 popup_host_ip          = "Host's address"
 popup_join_code        = "Invite code (ask the host)"
-popup_join_code_host   = "Invite code (tell your partner)"
+popup_join_code_host   = "Invite code (tell your partner; type - to clear)"
 popup_port             = "Port"
 popup_interval         = "Sync every N frames (1-30)"
 

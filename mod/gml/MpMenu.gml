@@ -319,6 +319,7 @@ function deulo_mp_apply_ip(_text) {
 function deulo_mp_apply_join_code(_text) {
     var _rt = __deulo_multiplayer_runtime();
     var _s  = string_trim(string(_text));
+    if (_s == "-" || _s == "none") { _s = ""; } // the text popup refuses an empty entry, so these clear the code
     if (string_length(_s) > 32) { _s = string_copy(_s, 1, 32); }
     _rt.join_code        = _s;
     _rt.config.join_code = _s;

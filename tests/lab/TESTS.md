@@ -1248,3 +1248,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B17 Host ohne Einladungscode bekommt einen
 - Schritte: Auf a den Einladungscode leer lassen (frische Konfiguration) und „Open my farm“ wählen. b versucht ohne Code beizutreten, dann mit dem angezeigten Code.
 - Erwartet: Die Code-Zeile auf a zeigt sofort sechs Hex-Zeichen statt „not set“, der Code steht auch nach Neustart in der Konfiguration. b ohne Code: `wrong_code`; mit Code: verbunden.
+
+### B18 Einladungscode löschen
+- Schritte: Auf a (Host) die Code-Zeile antippen, „-“ eingeben, bestätigen. Dann b ohne Code beitreten lassen.
+- Erwartet: Zeile zeigt „not set“, Konfiguration ohne Code, Relay startet neu. b kommt ohne Code hinein. Eingabe „none“ wirkt gleich; jeder andere Text bleibt als Code stehen.
