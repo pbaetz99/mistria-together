@@ -98,6 +98,7 @@ function mp_presence_poll() {
     if (_rt[$ "quit_at"] != undefined && _rt.fc >= _rt.quit_at) {
         _rt.quit_at = undefined;
         if (_rt[$ "quit_desktop"] == true) { _rt.quit_desktop = false; game_end(); return; }
+        if (_rt[$ "quit_solo"] == true) { deulo_mp_set_role("off"); _rt.quit_solo = false; return; } // Solo from the Co-op tab, after the goodbye
         deulo_mp_title_exit();
         return;
     }
@@ -260,6 +261,8 @@ function mp_presence_off() {
     var _rt = __deulo_multiplayer_runtime();
     _rt.quit_at = undefined;
     _rt.quit_desktop = false;
+    _rt.quit_solo = false;
+    _rt.pres = undefined; // Solo ends the session: the poll does not run here, so only this keeps a re-join from starting as "connected" with a "Lost connection" toast
     _rt.tag_seen = false;
     mp_invite_off_tick(); // MpInvite.gml: Steam invites while playing solo
     mp_indicator_hide(_rt);

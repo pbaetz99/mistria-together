@@ -202,6 +202,13 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
         deulo_mp_write_control();
         return;
     }
+    // Solo while the partner is here: say goodbye first, so she hears "left" / "closed the farm" and not "Lost connection"
+    // (as Back to title does); mp_presence_poll switches once the relay had its turn.
+    if (_new_role == "off" && !_restoring && _rt[$ "quit_solo"] != true && instance_exists(obj_ari) && mp_partner_connected()) {
+        _rt.quit_solo = true;
+        mp_presence_say_bye(_old_role == "host");
+        return;
+    }
 
     // The frame no longer runs mp_bed_wait_tick once the role is off, and the Dummy state has no exit of its own (AriFsm.gml:4079-4120).
     if (global.mp_bed_wait != undefined) { mp_bed_wait_end(); }
