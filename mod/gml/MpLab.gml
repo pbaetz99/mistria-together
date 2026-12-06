@@ -52,6 +52,7 @@ function mp_lab_info(_loc, _cx, _cy) {
         object: _oid == undefined ? "none" : object_id_to_string(_oid),
         stage: _node == undefined ? undefined : _node[$ "stage"],
         hp: _node == undefined ? undefined : _node[$ "hitpoints"],
+        tl: _node == undefined ? undefined : [_node[$ "top_left_x"], _node[$ "top_left_y"]],
         watered: _g.node_terrain_is_watered[_ni],
         ground: _g.node_terrain_ground_kind[_ni],
     };
@@ -209,6 +210,9 @@ function mp_lab_box(_quest, _name, _count) {
     if _name != "" { _r.node.inventory.add(string_to_item_id(_name), _count); }
     return mp_lab_inv(_r.node.inventory);
 }
+
+// The player's own inventory, slot by slot ("item x count").
+function mp_lab_bag() { return mp_lab_inv(ARI.inventory); }
 
 function mp_lab_inv(_inv) {
     var _out = [];
@@ -1013,6 +1017,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
+        mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "own inventory" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
         mmapi_debug_register_fn("mp_lab_where", mp_lab_where, { description: "player location and cell" });
