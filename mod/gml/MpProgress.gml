@@ -626,6 +626,7 @@ function mp_prog_npc_poll() {
         _st.npcs[$ string(_i)] = _sig;
         if (_old != undefined && _old != _sig) {
             _d.k = "p_np";
+            _d.cd = CALENDAR.time; // the day these flags belong to
             mp_emit_event(_d);
         }
     }
@@ -640,9 +641,13 @@ function mp_prog_npc_apply(_d, _exact) {
         _hh[$ string(_d.n)] = max(_hh[$ string(_d.n)] ?? _d.hp, _d.hp);
     }
     _n.heart_points = _exact ? _d.hp : max(_n.heart_points, _d.hp);
-    _n.gift_flag = _d.gf;
-    _n.times_spoken_today = _d.ts;
-    _n.talk_flag = _d.tf;
+    // Daily flags count only on the day they were set: a partner still on the old day (mine, own pass-out) must not
+    // hand us yesterday's spent gift, and our new day must not hand her today's fresh one (Villagers T3).
+    if (_exact || _d[$ "cd"] == undefined || _d.cd == CALENDAR.time) {
+        _n.gift_flag = _d.gf;
+        _n.times_spoken_today = _d.ts;
+        _n.talk_flag = _d.tf;
+    }
     for (var _a = 0; _a < array_length(_d.gg); _a++) { _n.gifts_given.insert(real(_d.gg[_a])); }
     for (var _b = 0; _b < array_length(_d.kp); _b++) { _n.known_gift_preferences.insert(real(_d.kp[_b])); }
     if (_n.heart_points != _old_hp) { _n.report_hearts(); }
