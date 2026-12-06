@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.2 (Hotfix Live-Absturz)
+
+- Live-Absturz beim Host (17:37): Der Mod schrieb seine Sicherung beim Aktivieren der Rolle und den Autosave der Joinerin am aktuellen Ort; Continue betrat dann z. B. eastern_road, bevor CALENDAR existierte (obj_wishing_well.gml:65). Fix 4dfa69f: Mod-Spielstände nur noch mit Hausposition, vorhandene Stände außerhalb des Hauses starten im Haus. Im Labor 3 vorher/nachher nachgewiesen. Auch 5.2.0-beta3.x betroffen (kein Rückport, beide Spieler sind auf Beta 4).
+
 ## 06.12.2026 – hotfix/title-crash: Absturz beim Fortsetzen (obj_wishing_well.gml:65)
 
 - Live beim Host: Titel, Co-op > Open my farm, Partnerin verbindet, Continue -> „Executing a swap to 'eastern_road'“ -> bad object `undefined` in obj_wishing_well.gml:65. Ursache: Die Mod-Sicherung (`deulo_mp_hard_save`, MpMenu.gml) und das Joiner-Autosave (`mp_joiner_autosave`, MpDay.gml) schrieben den Spielstand mit dem aktuellen Ort. Continue betritt den Raum des neuesten Stands, bevor `Game`/`CALENDAR` existieren (Setup.gml:349-366); außer im Haus liest dort ein Raumobjekt CALENDAR. Vanilla speichert nur im Haus.
