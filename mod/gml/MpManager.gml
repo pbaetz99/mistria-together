@@ -156,6 +156,7 @@ function mp_tick() {
     mp_timed("npc", mp_npc_tick);
     mp_timed("write_state", mp_write_state);
     mp_timed("read_state", mp_read_state);
+    if global[$ "mp_lab_mirror"] != undefined { mp_lab_mirror_io(undefined); }
     mp_sleep_gate_tick();
     mp_joiner_day_tick();
 }
@@ -293,6 +294,7 @@ function mp_out_commit(_s, _sig) {
     mp_pf_add("by", string_byte_length(_json));
     mp_pf_add("js", _t1 - _t0);
     mp_pf_add("fw", _t2 - _t1);
+    if global[$ "mp_lab_mirror"] != undefined { mp_lab_mirror_io(_json); } // lab step 0 only (MpLab.gml), off unless switched on
     var _rt = __deulo_multiplayer_runtime();
     _rt.out_sig = _sig;
     _rt.out_at  = current_time();

@@ -1075,6 +1075,46 @@ function mp_lab_shim_io(_n, _bytes) {
     return _r;
 }
 
+// Step 0 of the v6 plan: with mp_lab_shim_mirror(true) every sync tick also runs the shim path on the real payload, next to the file
+// channel: mp_out_commit sends "mp|io|!echo <out.json text>", a tick without a write sends an empty "mp|io|", then the slot is read and
+// split. Figures per kind as [sum us, count, max us]: sj send with json, se empty send, rd environment_get_variable, sp split (mp_lab_slot),
+// ss split with string_split, by bytes.
+function mp_lab_mirror_io(_json) {
+    var _m = global.mp_lab_mirror;
+    if (_json == undefined && _m.wrote) { _m.wrote = false; return; } // this tick already went through mp_out_commit
+    var _t0 = get_timer();
+    steam_unlock_achievement((_json == undefined) ? "mp|io|" : "mp|io|!echo " + _json);
+    var _t1 = get_timer();
+    var _s = environment_get_variable("MOMI_MP_IN");
+    var _t2 = get_timer();
+    var _v = mp_lab_slot(_s);
+    var _t3 = get_timer();
+    var _a = string_split(_s, string_char_at(_s, 1)); // the cheaper split a product would use: ["", "proto|seq|drop|count", msg...]
+    var _sq = real(string_split(_a[1], "|")[1]);
+    var _t4 = get_timer();
+    var _k = (_json == undefined) ? "se" : "sj";
+    var _add = function(_m, _k, _v) { var _e = _m[$ _k] ?? [0, 0, 0]; _e[0] += _v; _e[1]++; _e[2] = max(_e[2], _v); _m[$ _k] = _e; };
+    _add(_m, _k, _t1 - _t0);
+    _add(_m, "rd", _t2 - _t1);
+    _add(_m, "sp", _t3 - _t2);
+    _add(_m, "ss", _t4 - _t3);
+    if (_sq != _v.seq || array_length(_a) != _v.count + 2) { _m.bad_ss++; }
+    if (_json != undefined) {
+        _add(_m, "by", string_byte_length(_json));
+        _m.wrote = true;
+        if (!(_v.ok && _v.count == 1 && _v.msgs[0] == _json)) { _m.bad++; }
+    } else if (!_v.ok) { _m.bad++; }
+    _m.seq = _v.seq; _m.drop = _v.drop;
+}
+
+// Switch the mirror on (true: fresh figures) or off (false); returns the figures gathered so far.
+function mp_lab_shim_mirror(_on) {
+    var _old = global[$ "mp_lab_mirror"];
+    global.mp_lab_mirror = (_on == true) ? { wrote: false, bad: 0, bad_ss: 0, seq: -1, drop: -1, t0: current_time() } : undefined;
+    if (_old != undefined) { _old.ms = current_time() - _old.t0; }
+    return _old;
+}
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
@@ -1152,6 +1192,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
