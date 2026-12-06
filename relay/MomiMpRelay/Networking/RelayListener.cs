@@ -217,7 +217,24 @@ sealed class RelayListener : INetEventListener
         peer.Disconnect([(byte)reason]);
     }
 
-    static string SenderOf(NetPeer peer) => "udp:" + peer.Address;
+    static string SenderOf(NetPeer peer) => SenderOf(peer.Address);
+
+    /// <summary>
+    /// The guard's key for an address. An IPv6 network is a whole /64 to one subscriber, who can send from any address in it,
+    /// so the key is the /64 (one address would be no limit at all); an IPv4-mapped address is the plain IPv4 one.
+    /// </summary>
+    public static string SenderOf(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            var bytes = address.GetAddressBytes();
+            Array.Clear(bytes, 8, 8);
+            address = new IPAddress(bytes);
+        }
+        return "udp:" + address;
+    }
 
     /// <summary>Called from the host's poll loop: ends connections that have been holding a slot without proving the code.</summary>
     public void Tick()
@@ -250,7 +267,7 @@ sealed class RelayListener : INetEventListener
             version = request.Data.GetString();
         }
         catch { } // malformed request: treated as another version
-        var (accept, reason) = Screen("udp:" + request.RemoteEndPoint.Address, version, _hasRoom());
+        var (accept, reason) = Screen(SenderOf(request.RemoteEndPoint.Address), version, _hasRoom());
         if (accept)
         {
             request.Accept();

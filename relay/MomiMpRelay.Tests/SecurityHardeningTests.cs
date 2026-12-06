@@ -223,6 +223,21 @@ public sealed class HandshakeGuardTests
     }
 }
 
+public sealed class UdpSenderKeyTests
+{
+    [Theory]
+    [InlineData("203.0.113.7", "udp:203.0.113.7")]
+    [InlineData("::ffff:203.0.113.7", "udp:203.0.113.7")]
+    [InlineData("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "udp:2001:db8:1:2::")]
+    [InlineData("2001:db8:1:2:1:2:3:4", "udp:2001:db8:1:2::")]
+    public void AnAddressIsKeyedByItsIPv4AddressOrItsIPv6Network(string address, string key) =>
+        Assert.Equal(key, RelayListener.SenderOf(IPAddress.Parse(address)));
+
+    [Fact]
+    public void OtherIPv6NetworksAreOtherSenders() =>
+        Assert.NotEqual(RelayListener.SenderOf(IPAddress.Parse("2001:db8:1:2::1")), RelayListener.SenderOf(IPAddress.Parse("2001:db8:1:3::1")));
+}
+
 public sealed class WrongCodeTallyTests
 {
     [Fact]
