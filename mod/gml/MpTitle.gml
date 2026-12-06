@@ -406,10 +406,13 @@ function deulo_mp_title_continue() {
     if (_f == undefined) { return; }
     _f.picked = true;
     var _hosts = deulo_mp_saves_tagged("save_tag_host");
-    if (array_length(_hosts) == 1) {
+    var _one = (array_length(_hosts) == 1) ? Setup.save_manager.manifest.get(_hosts[0].path) : undefined;
+    if (_one != undefined) {
         _f.stage = "go";
         _f.fc    = 0;
-        _f.menu.enter_game(LoadState.Load(Setup.save_manager.manifest.get(_hosts[0].path)));
+        _f.menu.enter_game(LoadState.Load(_one));
+    } else if (array_length(_hosts) == 1) {
+        _f.stage = "choose"; // the file went away since the list was read (deleted in the picker): back to the choice
     } else if (array_length(_hosts) > 1) {
         deulo_mp_saves_filter_on(_hosts);
         deulo_mp_title_go("misc_local/load_game"); // no button: the choice comes back, which puts the full list back
