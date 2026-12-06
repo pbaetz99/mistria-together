@@ -977,6 +977,37 @@ function mp_lab_conn(_ip, _code) {
     return { ip: __deulo_multiplayer_runtime().host_ip, code: __deulo_multiplayer_runtime().join_code };
 }
 
+// Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
+// queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
+// one event without its damage field, and a ghost whose puppet is gone for one draw.
+function mp_lab_drop(_name, _n) {
+    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x, obj_ari.y + 12); }
+    return mp_lab_ground(_name);
+}
+function mp_lab_ev_spam(_n) {
+    repeat (_n) { mp_emit_event({ k: "lab", loc: -1 }); }
+    return global.mp_ev_seq;
+}
+function mp_lab_bad_event() {
+    mp_emit_event({ k: "hit", cx: 1, cy: 1, oid: 5 });
+    return global.mp_ev_seq;
+}
+function mp_lab_ghost_par() {
+    with (obj_mp_ghost) {
+        // A stand-in puppet that passes the step through and fails the next draw once, then puts the real one back.
+        self.par = {
+            o: self.par, g: id,
+            animate:          function(_s) { self.o.animate(_s); },
+            set_cardinal:     function(_c) { self.o.set_cardinal(_c); },
+            set_animation:    function(_a) { self.o.set_animation(_a); },
+            base_animation:   function() { return self.o.base_animation(); },
+            render_offscreen: function() { self.o.render_offscreen(); self.g.par = self.o; throw "lab: ghost draw error"; },
+            draw:             function(_x, _y, _d) { self.g.par = self.o; throw "lab: ghost draw error"; },
+        };
+    }
+    return instance_number(obj_mp_ghost);
+}
+
 // Pretend to run another mod version ("" = the real one), to test the version notice without a second build.
 function mp_lab_fake_version(_v) {
     global.mp_lab_mv = (string(_v) == "") ? undefined : string(_v);
@@ -1059,6 +1090,10 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
+        mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
+        mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
+        mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
