@@ -149,11 +149,22 @@ function deulo_mp_sync_interval() {
     return _v;
 }
 
-// Villagers the same on both screens (MpNpc.gml); config key npc_sync2, off unless set to true. No menu row.
+// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync2, off unless
+// set to true; row in the Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once.
 function deulo_mp_npc_sync_enabled() {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
+    if (_rt.role == "join") { var _p = global[$ "mp_partner"]; return (is_struct(_p) && _p[$ "nsy"] == true); }
     return (_rt[$ "npc_sync"] == true);
+}
+
+// Host only. Off: the next sync tick lets holds go and ends the following (mp_npc_stop), her villagers walk their own plan again.
+function deulo_mp_toggle_npc_sync() {
+    if (deulo_mp_role() != "host") { return; }
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.npc_sync         = !deulo_mp_npc_sync_enabled();
+    _rt.config.npc_sync2 = _rt.npc_sync;
+    mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
 }
 
 function deulo_mp_apply_interval(_text) {
@@ -767,14 +778,16 @@ function deulo_mp_instance_row(_menu) {
 }
 
 // A checkbox row like the game's own (SettingsMenu.gml:62-71).
-function deulo_mp_checkbox_row(_menu, _key, _getter, _tap) {
-    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_key)), DEULO_MP_ROW, true)
+// _enabled false: shown greyed out and skipped by the cursor (the game greys with half alpha, MapMenu.gml:52).
+function deulo_mp_checkbox_row(_menu, _key, _getter, _tap, _enabled = true) {
+    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_key)), DEULO_MP_ROW, _enabled)
         .set_tap_callback(_tap, []);
     _element.text_label.set_x(18).set_max_width(141);
 
     var _box = ANCHOR.sprite(_element)
         .set_x(4)
         .set_align(Align.LeftIn, Align.Middle);
+    if (!_enabled) { _element.text_label.set_alpha(0.5); _box.set_alpha(0.5); }
     _box.set_think_callback(function(_box, _getter) {
         _box.set_sprite(_getter() ? spr_ui_generic_checkbox_on : spr_ui_generic_checkbox_off);
     }, [_box, _getter]);
@@ -828,6 +841,10 @@ function deulo_mp_open_category() {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_invite_friend")), DEULO_MP_ROW, true).set_tap_callback(mp_invite_open, []);
     }
     if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_show_status", deulo_mp_indicator_enabled, deulo_mp_toggle_indicator); }
+    if (_role != "off")  {
+        deulo_mp_checkbox_row(_menu, "row_npc_sync", deulo_mp_npc_sync_enabled, deulo_mp_toggle_npc_sync, _role == "host");
+        _menu.element(ANCHOR.wrap_for_local(deulo_mp_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), DEULO_MP_NOTE_ROW, false);
+    }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     }
