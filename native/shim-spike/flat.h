@@ -33,7 +33,6 @@ bool SteamAPI_ISteamNetworkingSockets_CloseListenSocket(Iface self, uint32_t soc
 int32_t SteamGameServer_GetHSteamPipe(void);
 void SteamGameServer_Shutdown(void);
 
-/* Shim's own exports (harness only). */
+/* Shim's own export (harness only). */
 const char *mp_shim_version(void);
-int mp_shim_stats(char *buf, unsigned cap);
 #endif

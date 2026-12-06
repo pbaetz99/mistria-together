@@ -1,3 +1,6 @@
 libmpshim.so
+libmpshim_labfake.so
 libsteam_api_stub.so
 harness
+FieldsOfMistria
+t/

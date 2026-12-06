@@ -55,11 +55,11 @@ case "$cmd" in
     # hebt gamescope auf nice -12, das Gewicht gibt dem echten Spiel trotzdem Vorrang. vsync=1 (lab_settings) begrenzt auf
     # 60 fps: ungebremst nahm ein Laborspiel ~50 % der GPU.
     steam_env=(-u SteamAppId -u SteamGameId HOME="$LAB/home"); [[ "${MISTRIA_LAB_STEAM:-0}" == 1 ]] && steam_env=(SteamAppId=2142790 SteamGameId=2142790)
-    # Optional P0 spike (native/shim-spike): MISTRIA_LAB_SHIM=/pfad/libmpshim.so preloads the shim into the game only (not gamescope);
-    # MISTRIA_LAB_FAKE_STEAM=1 additionally lets it fake Steam (lab without Steam). Log: $fom/momi_mp/shim.log.
+    # Optional shim (native/shim-spike): MISTRIA_LAB_SHIM=/pfad/libmpshim.so preloads the shim into the game only (not gamescope);
+    # MISTRIA_LAB_FAKE_STEAM=1 additionally preloads libmpshim_labfake.so from the same folder (lab without Steam). Log: $fom/momi_mp/shim.log.
     if [[ -n "${MISTRIA_LAB_SHIM:-}" ]]; then
-      steam_env+=(MP_SHIM_PRELOAD="$MISTRIA_LAB_SHIM")
-      if [[ "${MISTRIA_LAB_FAKE_STEAM:-0}" == 1 ]]; then steam_env+=(MP_LAB_FAKE_STEAM=1); fi
+      if [[ "${MISTRIA_LAB_FAKE_STEAM:-0}" == 1 ]]; then steam_env+=(MP_SHIM_PRELOAD="$MISTRIA_LAB_SHIM:$(dirname "$MISTRIA_LAB_SHIM")/libmpshim_labfake.so")
+      else steam_env+=(MP_SHIM_PRELOAD="$MISTRIA_LAB_SHIM"); fi
     fi
     ( cd "$GAME" && exec env -u WAYLAND_DISPLAY "${steam_env[@]}" XDG_DATA_HOME="$dir/data" \
         MISTRIA_GAME_ARGS="${MISTRIA_GAME_ARGS---debug-tools=true}" \
