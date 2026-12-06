@@ -395,25 +395,36 @@ function mp_world_apply(snapshot) {
     mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
 
     if header != undefined {
+        var _hs = 0;
         try {
+            _hs = 1;
             if header[$ "cal"] != undefined { CALENDAR.time = header.cal; }
+            _hs = 2;
             if header[$ "clk"] != undefined { CLOCK.time = header.clk; }
+            _hs = 3;
             if header[$ "farm_expanded"] != undefined { FARM_EXPANDED = header.farm_expanded; }
+            _hs = 4;
             setup_expansion_blockers(GRIDS[LocationId.Farm]); // the rebuilt farm grid lacks them (Game.gml:339)
+            _hs = 5;
             if header[$ "upper_floor"] != undefined { DECOR.upper_floor = header.upper_floor; }
+            _hs = 6;
             if header[$ "home_variant"] != undefined { DECOR.variant = header.home_variant; }
 
+            _hs = 7;
             if header[$ "max_dungeon"] != undefined {
                 MAXIMUM_REACHED_DUNGEON_LEVEL = max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
             }
+            _hs = 8;
             if header[$ "floorings"]  != undefined { DECOR.floorings  = deserialize_floorings(header.floorings); }
+            _hs = 9;
             if header[$ "wallpapers"] != undefined { DECOR.wallpapers = deserialize_wallpapers(header.wallpapers); }
+            _hs = 10;
             if header[$ "weather"] != undefined {
                 WEATHER.deserialize(header.weather);
                 WEATHER.set_weather(WEATHER.forecast[CALENDAR.day()]);
             }
         } catch (e) {
-            show_debug_message("[MOMI-MP] apply: header failed: " + string(e));
+            show_debug_message("[MOMI-MP] apply: header failed at step " + string(_hs) + ": " + string(e));
         }
     }
 
