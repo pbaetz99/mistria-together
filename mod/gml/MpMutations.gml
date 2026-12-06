@@ -777,7 +777,9 @@ function mp_apply_event(grid, ev, is_current) {
         if grid.node_object_id[ni] != undefined {
             // Something else stands where the host's building goes: our grid diverged (seen in the lab 06.12.2026: a coop never came,
             // a tree stood on its spot). Dropping it kept her without the building until the next day; a world copy mends it now.
-            if grid.node_object_id[ni] != ev.obj[$ "object_id"] && !mp_is_host() && !mp_world_apply_pending() {
+            var _bid = ev.obj[$ "object_id"]; // the serialized building names its object as a string ("small_coop")
+            var _same = is_string(_bid) ? object_id_to_string(grid.node_object_id[ni]) == _bid : grid.node_object_id[ni] == _bid;
+            if !_same && !mp_is_host() && !mp_world_apply_pending() {
                 show_debug_message("[MOMI-MP] bspawn: the spot is taken here, asking for a world copy");
                 mp_request_world_resync();
                 global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
