@@ -1176,3 +1176,62 @@ Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf di
 ### SD8 Relay schreibt `remote.json` nur bei Änderung
 - Schritte: a ist Host, b verbunden und still. Änderungszeit von `remote.json` auf a zweimal im Abstand von 5 s lesen (`stat -c %y`), danach b gehen lassen.
 - Erwartet: Die Änderungszeit bleibt bei stehendem b etwa im 500-ms-Takt stehen (Herzschlag von b), nie 20-mal je Sekunde; sie bewegt sich nicht, wenn nur a (Host) schreibt. Ohne Datei (gelöscht) wird sie beim nächsten Takt neu angelegt.
+
+## NPC-Sync: Dorfbewohner gleich bei beiden (Zweig feat/npcsync, `docs/PLAN-NPCSYNC.md`) – noch nicht im Labor gelaufen
+
+Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 56 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync` (Standard an) in `config`; nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
+Hilfen (MMAPI-Debug, `tools/mmapi.py a|b …`): `mp_lab_npc_all` (alle Bewohner: `[i, loc, di, Zeitplan, angekommen, x, y, Zustand, Flags]`, Flags 1 folgt, 2 gehalten, 4 Instanz da), `mp_lab_npcs <Name|Nr>` (einer in voller Länge), `mp_lab_npc_stats` (Token, offene Zeilen, Adoptionen, Rücksetzungen, Halte, `nh/na/nf/nb`). `mp_lab_session` zeigt `pf` mit `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden je frischem Text, µs), `nf` (Folgen je Bild, µs), `nb` (Bytes der NPC-Felder je Schreiben), `nr` (Rücksetzungen), `nd` (Adoptionen); der Host loggt die Zahlen der Partnerin in der Zeile „partner perf“.
+Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich a/b: beide Ausgaben von `mp_lab_npc_all` nebeneinander (Zeile für Zeile, `diff`).
+
+### NS1 Gleiche Orte zu jeder Zeit, auch in verschiedenen Räumen
+- Schritte: a auf der Farm, b in einem Haus. Drei Spieltage lang je zwei Stunden `clock jump 2 0`; nach jedem Sprung 5 s warten, `mp_lab_npc_all` auf a und b vergleichen.
+- Erwartet: `loc`, `di`, Zeitplanname und „angekommen“ gleich bei allen 56 (Bewohner auf Reise dürfen einen Wegpunkt abweichen). Vorher (beta3.2): Orte weichen ab. `mp_lab_npc_stats` auf b: `adoptions` steigt nur um wenige je Sprung, im Ruhezustand (keine Sprünge, 2 Min) bleibt es bei 0 bis 2 je Minute.
+
+### NS2 Positionen im selben Raum
+- Schritte: a und b in Aldaria. 60 s lang alle 5 s `mp_lab_npc_all` auf a und b; Screenshot-Paar (`lab.sh shot`) bei einem gehenden Bewohner.
+- Erwartet: je Bewohner Abstand höchstens 12 px (100 ms Probe plus Gleiten), kein Flackern. `mp_lab_npc_stats` b: `following` gleich Zahl der Bewohner im Raum, `resets` im Ruhezustand unter 6 je Minute (jeder Rücksetzer ist ein Bewohner, dessen Gehirn gegen das Folgen anlief), `adoptions` unter 2 je Minute.
+
+### NS3 Langsamer Rechner
+- Schritte: b mit gedrosselter Bildrate (`gamescope -r 30`, oder wie in `lab.sh` vorgesehen). NS2 wiederholen.
+- Erwartet: gleiches Ergebnis, die Abdrift wächst nicht. `nf` auf b (µs je Bild) unter 100.
+
+### NS4 Gespräch hält den Bewohner bei der Gegenseite
+- Schritte: a und b in Aldaria, a spricht einen gehenden Bewohner an (Taste e). Danach b spricht einen anderen an.
+- Erwartet: bei b bleibt der Bewohner binnen 0,5 s stehen, schaut zu a (`mp_lab_npcs <Name>`: `anim`/`card`, `hold` wahr, Zustand `Dummy`), nach Gesprächsende (`npt` mit `on` 0) läuft er bei beiden weiter, gleiche Position (12 px) nach 3 s, `hold` falsch. Gegenprobe b spricht, a sieht dasselbe. Er lässt sich auf der anderen Seite währenddessen nicht ansprechen.
+
+### NS5 Geschenk in verschiedenen Räumen
+- Schritte: b gibt in der Wirtschaft einem Bewohner ein Geschenk, a ist auf der Farm.
+- Erwartet: `mp_lab_npcs <Name>` auf a zeigt `hold` während des Gesprächs (Bewohner steht in a als reine Daten: `brain_in` bleibt mindestens 30), danach freigegeben, Zeitplan läuft weiter; bei b kein Sprung, wenn das Gespräch endet. Ein Gespräch über 120 s (Fenster offen lassen): `hold` fällt nach 120 s von allein.
+
+### NS6 Briefe und Aktionen
+- Schritte: einen Bewohner mit Brief-Aktion im Zeitplan beobachten (Uhr bis kurz davor, `clock jump`).
+- Erwartet: der Brief kommt bei beiden genau einmal (Weltfakten laufen über `mp_prog_*`). Gilt als offen, bis es einmal gesehen ist: `schedule_reload` kann eine Aktion wiederholen oder überspringen.
+
+### NS7 Rennen
+- Schritte: a und b sprechen im selben 100-ms-Fenster denselben Bewohner an (`lab.sh key a e` und `key b e` in einem Aufruf).
+- Erwartet: kein Absturz, kein festhängender Bewohner (NS8 danach grün). Zwei Gespräche sind erlaubt (bekanntes Restrisiko, kein Schutz im Plan).
+
+### NS8 Keine Festhänger
+- Schritte: nach jedem Test NS2 bis NS7 `mp_lab_npc_all` auf a und b.
+- Erwartet: kein Bewohner mit Flag 2 ohne laufendes Gespräch, keiner im Zustand `Dummy` außerhalb einer Szene, `holds` in `mp_lab_npc_stats` 0; `lab.sh cmd b "clock jump 0 20"` bewegt alle weiter.
+
+### NS9 Beitritt in einen belegten Raum
+- Schritte: a 30 s allein in Aldaria, dann b betritt Aldaria (Tür).
+- Erwartet: binnen 2 s stehen alle Bewohner bei b auf 12 px (erste Vollprobe `np` mit Flag 1 beim Raumwechsel). Umgekehrt: b ist schon da, a kommt dazu: ebenso.
+
+### NS10 Bewohner wechselt den Raum
+- Schritte: a und b in Aldaria, ein Bewohner geht durch eine sichtbare Tür (z. B. in die Wirtschaft) und später wieder heraus.
+- Erwartet: beide sehen ihn zur Tür gehen und verschwinden (bei b binnen 0,5 s nach a), kein Stehenbleiben an der Tür; beim Herauskommen erscheint er einmal. `adoptions` auf b steigt dabei um höchstens 2.
+
+### NS11 Szene
+- Schritte: eine MIST-Szene mit dem Szenen-Gleichschritt starten (z. B. Beitritt zu einem Fest oder eine Cutscene mit Bewohnern).
+- Erwartet: während der Szene kein Anpassen (`adoptions` unverändert, `following` 0, `live` falsch in `mp_lab_npc_stats` beider Seiten), nach der Szene neue Vollliste (`tok` neu, `ktok` auf b gleich), Bewohner danach gleich (NS1-Vergleich).
+
+### NS12 Trennung
+- Schritte: Relay von b trennen (oder `lab.sh role b off`), 2 Minuten spielen, wieder verbinden.
+- Erwartet: keine festen Bewohner (NS8), `mp_lab_npc_stats` b: `live` falsch während der Trennung, `following` 0, nach dem Verbinden neue Vollliste (`tok` ≠ vorher), gleiche Orte.
+
+### NS13 Messung
+- Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit `NPCSYNC=aus` (Config `npc_sync` false, neu starten).
+- Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand 0; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nf` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
+  Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync` aus.

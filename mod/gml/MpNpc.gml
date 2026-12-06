@@ -486,3 +486,51 @@ function mp_npc_fill(_s) {
         mp_pf_add("nb", string_byte_length(json_stringify([_s[$ "ns"], _s[$ "np"]])));
     }
 }
+
+// ---- lab ---------------------------------------------------------------------------------------------------------------
+
+// All villagers as [i, loc, di, schedule name, arrived, x, y, state, flags]; x, y of the instance when there is one, else the data.
+// state: NpcState of the instance or -1; flags: 1 followed, 2 held, 4 instance here. Run on both sides and compare (tests/lab/TESTS.md NS1).
+function mp_lab_npc_all() {
+    var _st  = mp_npc_st();
+    var _out = [];
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _lp  = NPCS[_i].location_position;
+        var _obj = npc_id_to_gm_obj_id(_i);
+        var _in  = instance_exists(_obj) ? instance_find(_obj, 0) : undefined;
+        array_push(_out, [_i, _lp.location_id, is_real(_lp.dyn_index) ? _lp.dyn_index : -1, T2R.schedule_name(_i),
+            T2R.schedule_current_action_has_arrived(_i) ? 1 : 0,
+            round((_in != undefined) ? _in.x : _lp.pos.x), round((_in != undefined) ? _in.y : _lp.pos.y),
+            (_in != undefined) ? _in.fsm.current_state_id() : -1,
+            (_st.fol[_i] != undefined ? 1 : 0) + (mp_npc_held(_st, _i) ? 2 : 0) + (_in != undefined ? 4 : 0)]);
+    }
+    return _out;
+}
+
+// One villager by name or number, in full: the data, the instance, what the sync holds for it.
+function mp_lab_npcs(_which) {
+    var _st = mp_npc_st();
+    var _i  = is_real(_which) ? _which : string_to_npc_id(string(_which));
+    var _n  = NPCS[_i];
+    var _obj = npc_id_to_gm_obj_id(_i);
+    var _in  = instance_exists(_obj) ? instance_find(_obj, 0) : undefined;
+    return {
+        i: _i, loc: _n.location_position.location_id, pos: [round(_n.location_position.pos.x), round(_n.location_position.pos.y)],
+        schedule: T2R.schedule_name(_i), arrived: T2R.schedule_current_action_has_arrived(_i), itinerary: _n.itinerary != undefined,
+        brain_dead: _n.brain_dead, brain_in: _n.brain.ticks_until_run, anim: _n.animation, card: _n.cardinality,
+        inst: (_in == undefined) ? undefined : { x: round(_in.x), y: round(_in.y), state: _in.fsm.current_state_id() },
+        hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i],
+    };
+}
+
+// The sync's own state and counters (since the game began; pf has the per-second figures).
+function mp_lab_npc_stats() {
+    var _st = mp_npc_st();
+    return {
+        role: deulo_mp_role(), enabled: deulo_mp_npc_sync_enabled(), live: _st.live, off: _st.off, fails: _st.fails,
+        tok: _st.tok, ok: _st.ok, q: _st.q, rows_pending: array_length(_st.out), probes: array_length(_st.np), probe_n: _st.pc, proom: _st.proom,
+        ktok: _st.ktok, kq: _st.kq, kpc: _st.kpc, ploc: _st.ploc, following: _st.nfol, holds: array_length(_st.holds), talk: _st.talk,
+        adoptions: _st.n_adopt, resets: _st.n_reset, hold_events: _st.n_hold,
+        nh: mp_pf_avg_max("nh"), na: mp_pf_avg_max("na"), nf: mp_pf_avg_max("nf"), nb: mp_pf_avg_max("nb"),
+    };
+}
