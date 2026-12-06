@@ -18,6 +18,9 @@ public static class RelayProtocol
     /// <summary>The first thing a UDP joiner says (the connection request): the protocol version, never the code. Both sides must match.</summary>
     public const string UdpVersion = "momi-mp-udp/2";
 
+    /// <summary>The connection request of the update door (role off): same handshake, but only update traffic; a game host drops it.</summary>
+    public const string UpdateVersion = "momi-mp-upd/2";
+
     /// <summary>Weak below this many characters; a generated code ("xxxx-xxxx-xxxx") and four short words both reach it.</summary>
     public const int StrongCodeChars = 10;
 

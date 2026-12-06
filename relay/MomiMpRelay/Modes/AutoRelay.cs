@@ -16,17 +16,24 @@ public sealed class AutoRelay
     readonly Action<bool>? _setSteam;
     readonly Func<CancellationToken, Task<int>>? _runWait;
     readonly Func<long, int, string, CancellationToken, Task<int>>? _runInvited;
+    readonly Action<LastSession>? _remember;
+    readonly Func<CancellationToken, Task<int>>? _runIdle;
 
     /// <param name="setSteam">Opens or closes the running host's Steam door; called when only the Steam box changed.</param>
     /// <param name="runWait">Role off with the Steam box ticked: listens for Steam invitations until the next change.</param>
     /// <param name="runInvited">A join that answers an invitation (the number the game read from steam_invite.json): port, code.</param>
+    /// <param name="remember">Told about every real session started (UpdateDoor.Remember).</param>
+    /// <param name="runIdle">Role off: the update door (UpdateDoor.RunAsync), next to the Steam wait when that runs too.</param>
     public AutoRelay(int defaultPort, string mpDir, string remotePath, StatusReporter reporter,
         Func<string, CancellationToken, Task<RelayControl?>> readControl,
         Func<int, string, bool, CancellationToken, Task<int>> runHost,
         Func<string, int, string, CancellationToken, Task<int>> runClient,
         Action<bool>? setSteam = null, Func<CancellationToken, Task<int>>? runWait = null,
-        Func<long, int, string, CancellationToken, Task<int>>? runInvited = null)
+        Func<long, int, string, CancellationToken, Task<int>>? runInvited = null,
+        Action<LastSession>? remember = null, Func<CancellationToken, Task<int>>? runIdle = null)
     {
+        _remember = remember;
+        _runIdle = runIdle;
         _defaultPort = defaultPort;
         _mpDir = mpDir;
         _remotePath = remotePath;
@@ -113,6 +120,7 @@ public sealed class AutoRelay
                         sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                         sessionTask = _runHost(port, value.JoinCode, value.Steam, sessionCts.Token);
                         running = wanted;
+                        _remember?.Invoke(new LastSession("host", "", port, value.JoinCode));
                         runningSteam = value.Steam;
                     }
                     else if (value.Mode == "join")
@@ -123,14 +131,16 @@ public sealed class AutoRelay
                             ? _runInvited!(invite, port, value.JoinCode, sessionCts.Token)
                             : _runClient(value.JoinsOverSteam ? RelayControl.SteamAddress : ip, port, value.JoinCode, sessionCts.Token);
                         running = wanted;
+                        _remember?.Invoke(new LastSession("join", invite > 0 ? RelayControl.SteamAddress : where, port, value.JoinCode));
                     }
                     else
                     {
                         _reporter.Set("idle", "off", 0);
-                        if (waits)
+                        if (waits || _runIdle is not null)
                         {
                             sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                            sessionTask = _runWait!(sessionCts.Token);
+                            sessionTask = Task.WhenAll(waits ? _runWait!(sessionCts.Token) : Task.CompletedTask,
+                                _runIdle?.Invoke(sessionCts.Token) ?? Task.CompletedTask);
                             running = wanted;
                         }
                     }

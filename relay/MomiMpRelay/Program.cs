@@ -177,7 +177,10 @@ static class Program
             (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token),
             open => door?.Set(open),
             token => new SteamInviteListener(SteamSetup.Runtime(steamOptions, waitAlive), mpDir, invites, reporter).RunAsync(token),
-            NewInvitedClient);
+            NewInvitedClient,
+            // What the update door uses while the title has the role off: the session as it really ran (--port/--code win, as above).
+            last => UpdateDoor.Remember(update.Store, last with { Port = portOverride ?? last.Port, Code = joinCode ?? last.Code }),
+            new UpdateDoor(update).RunAsync);
 
         int exitCode = 0;
         bool errored = false;
