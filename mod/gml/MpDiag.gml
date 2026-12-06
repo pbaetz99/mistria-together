@@ -142,3 +142,19 @@ function mp_diag_err(_where, _e) {
         mp_diag_emit("mod_error", [], "mod error in " + _txt, _txt, undefined);
     } catch (_e2) { }
 }
+
+// Lab only (tests/lab DG1): what mp_diag_eval says about _n artificial takes 500 ms apart (frame avg _fa ms, tick avg/max _ta us, frame max _fm ms).
+function mp_lab_diag_eval(_fa, _ta, _fm, _n, _base) {
+    var _now = current_time(); var _ring = [];
+    for (var _i = 0; _i < _n; _i++) {
+        array_push(_ring, { ms: _now - (_n - 1 - _i) * 500, pf: { fa: _fa, ta: _ta, fm: (_i == _n - 1) ? _fm : _fa, tm: _ta } });
+    }
+    var _r = mp_diag_eval(_ring, _base, _now);
+    return { kinds: _r.kinds, n: _r.n };
+}
+
+// Lab only: the diag state (switch, base, report counter, last emit per kind, takes held).
+function mp_lab_diag() {
+    var _d = mp_diag_state();
+    return { on: deulo_mp_diag_enabled(), base: _d.base, seq: _d.seq, last: _d.last, ring: array_length(_d.ring), now: current_time(), start: _d.start };
+}

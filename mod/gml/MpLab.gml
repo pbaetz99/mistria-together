@@ -1249,6 +1249,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
+        mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (fa ta fm n base)" });
+        mmapi_debug_register_fn("mp_lab_diag", mp_lab_diag, { description: "diag report state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
