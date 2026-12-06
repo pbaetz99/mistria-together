@@ -167,7 +167,39 @@ Der schnelle Weg: Setup.bat
    Fragt Windows nach der Firewall für MomiMpRelay: "Zugriff zulassen" (private Netzwerke). Nur nötig, wenn du selbst die
    Farm öffnest. Die Frage kann hinter dem Spiel stecken (Alt+Tab). Weggeklickt, oder fehlt dir das Admin-Recht: Bescheid sagen.
 
+Windows fragt nach: was du anklicken kannst
+-------------------------------------------
+Windows warnt bei Programmen ohne bekannte Signatur. Das betrifft hier nur drei Dateien aus diesem Paket bzw.
+von der offiziellen MOMI-Seite: Setup.bat, MomiMpRelay.exe und ModsOfMistriaInstaller.exe.
+
+- "Windows hat den PC geschützt" (SmartScreen, blaues Fenster):
+  "Weitere Informationen" > "Trotzdem ausführen". Nur für diese drei Dateien.
+- "Windows-Sicherheit hat einige Features dieser App blockiert" (Firewall) für MomiMpRelay:
+  Haken nur bei "Private Netzwerke", dann "Zugriff zulassen". Nicht bei "Öffentliche Netzwerke".
+  Die Frage kommt nur, wenn du selbst die Farm öffnest, und kann hinter dem Spiel stecken (Alt+Tab).
+- "Intelligente App-Steuerung" hat etwas blockiert: nichts umstellen, erst Bescheid sagen
+  (ausgeschaltet lässt sie sich nicht wieder einschalten, siehe Punkt 3 oben).
+- Defender meldet "Bedrohung gefunden" oder hat eine Datei in Quarantäne verschoben:
+  NICHT selbst zulassen. Erst Bescheid sagen, mit dem Namen der Datei aus der Meldung.
+  Meistens ist es ein Fehlalarm bei Programmen ohne Signatur, aber das prüfe ich lieber vorher.
+
+Freiwillig: Ruckeln vermeiden mit einer Defender-Ausnahme
+---------------------------------------------------------
+Spiel und Verbindungsprogramm tauschen über kleine Dateien etwa 20-mal pro Sekunde Daten aus. Defender prüft
+jede dieser Dateien. Gemessen auf Windows 11 kostet das im Mittel 10 ms pro Durchgang, mit Ausnahme nur noch 2 ms.
+Wenn das Spiel im Co-op ruckelt, kannst du genau diesen einen Ordner von der Prüfung ausnehmen:
+  1. Start > "Windows-Sicherheit" > "Viren- & Bedrohungsschutz".
+  2. Unter "Einstellungen für Viren- & Bedrohungsschutz": "Einstellungen verwalten".
+  3. Ganz unten "Ausschlüsse": "Ausschlüsse hinzufügen oder entfernen" > "Ausschluss hinzufügen" > "Ordner".
+  4. Oben in die Adresszeile eingeben:  %LOCALAPPDATA%\FieldsOfMistria\momi_mp  und "Ordner auswählen".
+Nur diesen Ordner, nicht den ganzen Spielordner und nicht "Downloads". Darin liegen nur die Austauschdateien des Mods.
+Wieder entfernen: gleiche Stelle, Ausschluss anklicken > "Entfernen". Das ist deine Entscheidung, nötig ist es nicht.
+Mit Version 6 fällt der Dateiaustausch weg, dann braucht es auch keine Ausnahme mehr.
+
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
+Wichtig: dafür immer den neuesten Ordner aus Proton Drive nehmen, nicht einen alten, schon entpackten. Neue Versionen
+kommen inzwischen automatisch (siehe unten), der alte Ordner kennt sie aber nicht und würde zurückstellen.
+Am einfachsten: alte entpackte Ordner löschen, dann neu herunterladen und entpacken.
 Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklicken, bei euch beiden.
 
 Klappt Setup.bat nicht, steht im Fenster, woran es lag. Dann die Schritte von Hand (unten), oder schick mir
