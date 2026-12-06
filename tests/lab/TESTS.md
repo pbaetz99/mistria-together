@@ -1523,3 +1523,35 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS15 Tür, Haltenachlass, Folgenende
 - Schritte: (1) NS10 mit Blick auf Zustand: `mp_lab_npc_all` auf b nach dem Eintreten eines Bewohners; der Host verlässt danach den Raum. (2) a spricht einen Bewohner mit Tätigkeitsanimation an (essen, trinken), Gespräch beenden. (3) a löst eine Meldung mit Caldarus aus, ohne mit ihm zu sprechen (z. B. „kann hier nicht pflanzen“), b im Raum mit Caldarus. (4) Host verlässt den Raum, solange b einen Bewohner folgt (Unfollow), mehrmals, an Ecken.
 - Erwartet: (1) kein Bewohner bleibt im Zustand `Dummy` (Flag 1 gesetzt, Zustand 5 oder wie `NpcState.Dummy`), er ist ansprechbar, nach dem Folgenende läuft er weiter. (2) Nach dem Gespräch hat der Bewohner bei b seine Animation und Blickrichtung wieder (`mp_lab_npcs`: `anim`). (3) Caldarus wird bei b nicht gehalten (`hold` falsch, `anim` bleibt `eyes_closed`). (4) Kein Absturz („crash“ im Log) nach dem Unfollow, Bewohner läuft von der letzten Host-Position weiter.
+
+## Questbelohnung für beide (Zweig feat/quest-loot) – im Labor gelaufen am 06.12.2026 (Stand 78344c7)
+
+Vorher: `tools/deploy.sh`, `tools/lab-up.sh`, `mmapi agent on` auf a und b, beide wach auf der Farm. Eine Quest mit Gegenstandsbelohnung wählen (ihre Namen mit `mp_lab_story`), auf beiden aktiv. Abgabe mit `tools/mmapi.py a mp_lab_qturn <quest>`; Zählen mit `mp_lab_count`; Zähler `ql_sent`, `ql_got`, `ql_dup` in `mp_lab_session` (probe).
+
+### QL1 Einer gibt ab
+- Schritte: a `mp_lab_qturn`, 3 s warten, Popup auf a schließen.
+- Erwartet: a bekommt die Belohnung einmal, b dieselben Gegenstände und Mengen einmal (Hinweis „finished a quest“), Gold nur einmal im gemeinsamen Beutel, Quest bei b ebenfalls abgeschlossen. `ql_sent` 1 auf a, `ql_got` 1 auf b.
+
+### QL2 Beutel voll
+- Schritte: `mp_lab_fill <item>` auf b, dann QL1.
+- Erwartet: bei b fällt, was nicht passt, als Gegenstand vor ihre Füße (auch für a mit gefülltem Beutel), nichts geht verloren, kein Fehler im Log. Der Stapel gehört nur diesem Spieler (`mp_private`, ohne Sync-Id in `mp_lab_gids`): ein Partner daneben nimmt ihn nicht. Gilt auch für den Abgebenden mit vollem Beutel (Popup-Aufruf wird umhüllt).
+
+### QL3 Beide gleichzeitig
+- Schritte: dieselbe Quest, `mp_lab_qturn` auf a und b im Abstand unter 1 s.
+- Erwartet: jeder bekommt die Belohnung genau einmal (`ql_dup` 1 auf mindestens einer Seite).
+
+### QL4 Mehrstufig und Trennung
+- Schritte: (1) Quest mit Zwischenbelohnung: Stufe abgeben. (2) b trennen (`lab.sh role b off`), a gibt ab, b wieder verbinden.
+- Erwartet: (1) b bekommt die Zwischenbelohnung bei Stufenwechsel, die Abschlussbelohnung beim Abschluss, je einmal. (2) Trennung genau bei der Abgabe: ein Ereignis, das b verpasst, wird nach der Rückkehr nicht nachgeliefert (Grenze, wie bei anderen Einmal-Ereignissen); trennt b erst nach dem Senden (Sekunden danach), hat b die Belohnung einmal.
+
+### QL5 Ausnahmen
+- Schritte: Festival-Quest am Tagesende; Quest mit Goldbelohnung; alte Mod-Version bei b (falls vorhanden).
+- Erwartet: Festival: kein `ql_sent`, jede Seite wie bisher. Gold: im gemeinsamen Beutel einmal, nicht doppelt. Alte Version: kein Absturz, b bekommt nichts extra.
+
+Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
+- QL1/QL2 (a und b geben ab, Gold 100 einmal im Beutel 700 auf 800 auf beiden Seiten, Gegenstände einmal, Hinweis bei der Partnerseite): bestanden.
+- QL2 (Beutel voll, Empfänger und Abgebender): Stapel liegt privat zu Füßen (ohne Sync-Id), Partner nimmt ihn nicht, nach Platzschaffen einmal aufgenommen, nichts verloren: bestanden.
+- QL3 (gleichzeitig, `friday_at_the_sleeping_dragon_inn`): je ein `mixed_fruit_juice` pro Seite, `ql_dup` 1 auf beiden: bestanden.
+- QL4 (1) mehrstufig (`the_dragonsworn_tablet`, Zwischenbelohnung 4 Ausrüstungen und Kosmetik je einmal bei b, Abschluss ohne Belohnung ohne Ereignis): bestanden. (2) Trennung bei der Abgabe: b bekommt nichts nachgeliefert (Grenze, nicht behoben); Trennen und Wiederverbinden gleich nach der Abgabe: einmal bei b: bestanden.
+- QL6 Weltkopie (Überlauf-Stapel privat, b voll, a gibt `request_for_copper_beetle` ab): `mp_lab_resync` auf b, Stapel nach der Kopie noch da (andere Instanz-ID in `mp_lab_gids`), einmal aufgenommen, a unverändert: bestanden (Stand nach den Review-Fixes). Gleiches mit vollem Abgebenden (`request_for_hay`): bestanden. Gespeicherter Stapel eines anderen Raums: nicht im Labor gelaufen (Logik gleich, Raum verlassen fehlt).
+- QL5 Festival und alte Mod-Version: nicht im Labor gelaufen (offen).

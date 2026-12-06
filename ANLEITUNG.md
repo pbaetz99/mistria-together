@@ -154,6 +154,7 @@ Pro Spieler (getestet): Mine. Jeder hat seine eigene, ihr seht euch dort nicht. 
 
 Nicht getestet:
 
+- Questbelohnung: Gibt einer eine Quest ab, bekommt die andere die Gegenstände ebenfalls (Gold einmal); was nicht in den Beutel passt, fällt vor die Füße.
 - Quests, Anschlagbrett, Museum, Siegel, Ansehen: nur im Code geprüft.
 - Tiere, Festivals: Festivals nur dokumentiert.
 - Ehe, Abgabekisten, NPC-Positionen, Gebäude bauen.

@@ -9,6 +9,14 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 ## 06.12.2026 – Titel-Co-op: Host entscheidet (feat/title-hostdecides)
 
 - MpTitle.gml: Joinerin bekommt keine Auswahl mehr, wartet auf die Weltkopie des Hosts (`mp_apply_world`, Nachfrage alle 27 s per `mp_resync`, nie waehrend eine Anfrage im Host-Relay wartet) und startet dann selbst (Continue, sonst New Game). Neuer Text `title_wait_start`. Kein Relay-Wechsel. Labor TC9a-f offen.
+## 06.12.2026 – feat/quest-loot: Questbelohnung für beide
+
+- Ereignis `p_ql` `{key, from, its:[{it: LiveItem.serialize(), n}]}`, Schlüssel `Quest:Stufe|d:Tag`. Sender: `mp_hook_quest_progress` (liest vor dem Original `tasks[stage].reward_list`; NextStage sendet sofort, Complete hält zurück) und `mp_hook_quest_output` (Wrapper um `ActiveQuest.handle_progress_output`; liest bei Complete `quest.reward_list`, Tiers über `last_tier`, ein Ereignis). Die Belohnung selbst vergibt weiter das Spiel (Popup), der Mod liest nur mit.
+- Empfang `mp_prog_on_quest_loot` (MpProgress.gml): Liste höchstens 24, Menge 1 bis 999, Item-Id bekannt (`UnknownItem` verworfen), Kosmetik nur wenn noch nicht vorhanden, je Eintrag try/catch, dann `ARI.give_item` (voller Beutel: Rest per `drop_item_stack` vor die Füße, wie beim Abgeber). `p_ql` steht in `mp_ev_person_once` (Weltkopie-Replay gibt nichts doppelt).
+- Keine Mehrfachbelohnung: die p_qg/p_qd-Anwender der anderen vergeben nichts; der Schlüssel steht beim Abgeber und beim Empfänger in `global.mp_ql_seen`, gleichzeitige Abgabe beider gibt jedem genau einmal. Rest-Lücke: gibt B im Millisekundenfenster nach Eintreffen von A's Ereignis, aber vor p_qg ab, bekommt B doppelt.
+- Je Belohnungsart: Gegenstände, Rezept-/Bauplanrollen, Tiers, Tier-/Spielerkosmetik an beide; Gold einmal (gemeinsamer Beutel, p_nd); Ansehen einmal (p_nb); Folgequest einmal (p_qs); LookupKey (Festival-Tierpreise) bleibt beim Abgeber; Festival-Quests ausgenommen (jede Seite schließt sie am Tagesende selbst ab); Quests, die ohne `handle_progress_output` enden (Ansehen-Quests, Siegeltafel), senden nichts.
+- Trennung nach der Abgabe: das Ereignis bleibt in der Warteschlange und kommt bei Rückkehr in derselben Sitzung an; nach Neustart der anderen wird es übersprungen, dann entfällt es. Schläft die andere (kein Spieler im Raum), landet es in `lost_items` des Hauses, als privater Stapel (Markierung am Listenobjekt, die Weltkopie der Joinerin stellt solche Stapel wieder her). Alte Mod-Versionen ignorieren `p_ql` ohne Absturz und bekommen nichts.
+- Labor-Helfer `mp_lab_qturn <quest>` (wie das NPC-Popup) und `mp_lab_fill <item>` (freie Plätze füllen). Fälle QL1-QL5 in tests/lab/TESTS.md, noch nicht gelaufen.
 
 ## 06.12.2026 – 5.2.0-beta4.3.3
 

@@ -42,11 +42,12 @@ function mp_scan_items() {
 
     var taken = {};
     with obj_item {
+        if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 
     with obj_item {
-        if self[$ "mp_gid"] == undefined && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
+        if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
             var base = mp_item_gid(self);
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }

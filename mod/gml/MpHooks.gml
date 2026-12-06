@@ -78,9 +78,60 @@ function mp_hook_quest_complete(_name) {
     return self.__mp_complete(_name);
 }
 
+// Quest loot for the other player (p_ql, MpProgress.gml). progress() grants the stage rewards; the final ones come in the
+// popup after handle_progress_output. Both are read here, before the game changes anything; this is a one-shot with no state
+// to diff, so it emits itself (like a gift). Never throws into the game.
 function mp_hook_quest_progress() {
     mp_hook_dirty("quests");
-    return self.__mp_progress();
+    var _its = [], _stage = self.current_stage, _skip = true;
+    try {
+        _skip = (deulo_mp_role() == "off") || mp_ql_is_festival(self.quest_name);
+        if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
+    } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
+    var _snap = mp_ql_snap();
+    var _r = self.__mp_progress();
+    try {
+        var _ids = {};
+        for (var _k = 0; _k < array_length(_its); _k++) { _ids[$ _its[_k].it.item_id] = true; }
+        mp_ql_mark(_snap, _ids); // reward drops only: box surplus stays a shared ground item
+        self.__mp_ql = undefined;
+        if (!_skip) {
+            if (_r == ProgressOutput.Complete) { self.__mp_ql = _its; }  // sent with the final rewards, one event, one key
+            else { mp_ql_send(mp_ql_key(self.quest_name, _stage), _its); }
+        }
+    } catch (_e) { mp_prog_err("ql_send", _e); }
+    return _r;
+}
+
+function mp_hook_quest_output(_output) {
+    try {
+        var _its = self[$ "__mp_ql"];
+        if (_output == ProgressOutput.Complete && _its != undefined) {
+            mp_ql_collect(self.quest.reward_list, _its);
+            mp_ql_send(mp_ql_key(self.quest_name, "d"), _its);
+        }
+        self.__mp_ql = undefined;
+    } catch (_e) { mp_prog_err("ql_final", _e); }
+    var _n = ANCHOR.popup_awaiters.count();
+    var _r = self.__mp_handle_output(_output);
+    // The final rewards are granted later, when the queued quest popup runs: wrap that call so the stacks it drops stay private.
+    try {
+        for (var _i = _n; _i < ANCHOR.popup_awaiters.count(); _i++) {
+            var _a = ANCHOR.popup_awaiters.get(_i);
+            if (is_array(_a.args) && array_length(_a.args) > 0 && _a.args[0] == self) {
+                _a.func = method({ orig: _a.func }, mp_ql_popup_call);
+            }
+        }
+    } catch (_e) { mp_prog_err("ql_mark", _e); }
+    return _r;
+}
+
+// self = { orig }: the game's queued quest-complete popup, which grants the final rewards.
+function mp_ql_popup_call(_aq) {
+    var _snap = mp_ql_snap();
+    var _r = method_call(self.orig, [_aq]);
+    try { mp_ql_mark(_snap); } catch (_e) { mp_prog_err("ql_mark", _e); }
+    return _r;
 }
 
 function mp_hook_t2_write(_name, _value, _expiration) {
@@ -108,6 +159,8 @@ function mp_hook_wrap_aq(_aq) {
     if (_aq == undefined || _aq[$ "__mp_progress"] != undefined) { return; }
     _aq.__mp_progress = _aq.progress;
     _aq.progress = method(_aq, mp_hook_quest_progress);
+    _aq.__mp_handle_output = _aq.handle_progress_output;
+    _aq.handle_progress_output = method(_aq, mp_hook_quest_output);
 }
 
 function mp_hook_sweep_quests() {
