@@ -981,25 +981,21 @@ function mp_lab_npc_check(_cmd) {
     };
 }
 
-// Room-change loop: every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,
+// Room-change loop (lab only, run each frame from MpBoot.gml): every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,
 // the frame that villager's data enters _a or _b (and it is not here), go there (S4, W4: right behind it). No argument: the loop's state.
 function mp_lab_npc_hop(_a, _b, _frames, _n, _npc) {
     var _h = global[$ "mp_lab_hop"];
     if _a == undefined {
         return (_h == undefined) ? { running: false } : { running: _h.left > 0, left: _h.left, done: _h.done, skipped: _h.skip, error: _h.err };
     }
-    if _h != undefined { try { time_source_destroy(_h.ts); } catch (_e) { } }
     global.mp_lab_hop = undefined;
     var _la = is_real(_a) ? _a : try_string_to_location_id(string(_a));
     var _lb = is_real(_b) ? _b : try_string_to_location_id(string(_b));
     if _la == undefined || _lb == undefined { return { running: false, error: "unknown room" }; }
     var _ni = (_npc == undefined) ? -1 : (is_real(_npc) ? _npc : string_to_npc_id(string(_npc)));
-    try {
-        var _ts = time_source_create(time_source_game, 1, time_source_units_frames, mp_lab_npc_hop_frame, [], -1);
-        global.mp_lab_hop = { ts: _ts, a: _la, b: _lb, every: max(1, _frames ?? 180), left: _n ?? 10, done: 0, skip: 0, err: "", t: 0,
-            npc: _ni, nloc: (_ni >= 0) ? NPCS[_ni].location_position.location_id : -1 };
-        time_source_start(_ts);
-    } catch (_e) { global.mp_lab_hop = undefined; return { running: false, error: string(_e) }; }
+    // driven by mp_boot's frame (time_source_* does not exist in this game's runtime, lab 06.12.2026)
+    global.mp_lab_hop = { a: _la, b: _lb, every: max(1, _frames ?? 180), left: _n ?? 10, done: 0, skip: 0, err: "", t: 0,
+        npc: _ni, nloc: (_ni >= 0) ? NPCS[_ni].location_position.location_id : -1 };
     return mp_lab_npc_hop();
 }
 
@@ -1017,7 +1013,7 @@ function mp_lab_npc_hop_frame() {
             _to = (CURRENT_LOCATION_ID == _h.a) ? _h.b : _h.a;
         }
         if _to < 0 { return; }
-        if TAXI.is_traveling() || !instance_exists(obj_ari) { _h.skip++; return; }
+        if TAXI.is_traveling() || !instance_exists(obj_ari) || mp_scene_id() != "" { _h.skip++; return; } // never during a scene (crashes by itself)
         goto_location_id(_to, true);
         _h.done++;
         _h.left--;

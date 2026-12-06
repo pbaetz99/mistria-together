@@ -70,6 +70,7 @@ function deulo_multiplayer_frame() {
     mp_indicator_tick();
     _rt.fc += 1;
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
+    if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         var _t0 = get_timer();
