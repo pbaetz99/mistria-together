@@ -338,8 +338,9 @@ function deulo_mp_code_weak(_code) {
     return string_length(_seen) < 5;
 }
 
-// A new code like "k7m2-q9xr-t4vw": 12 of 31 letters and digits (no 0/o, 1/i/l), about 59 bits. GameMaker's random() is not
-// cryptographic, so every character mixes the clock and a timer into the draw; the relay's limits stop online guessing anyway.
+// A new code like "k7m2-q9xr-t4vw": 12 of 31 letters and digits (no 0/o, 1/i/l). The alphabet allows 59 bits, but GameMaker's random() is not
+// cryptographic and starts from a 32-bit seed, so count on about 32. That is enough: the code is only ever proved over SRP (nothing to
+// test offline) and the relay's limits allow a few guesses an hour.
 function deulo_mp_new_code() {
     randomize();
     var _alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
