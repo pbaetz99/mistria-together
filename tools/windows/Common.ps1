@@ -23,12 +23,12 @@ function Get-SteamPath {
     return $p
 }
 
-# Spielordner über die Steam-Bibliotheken (libraryfolders.vdf) und das Manifest der App.
+# Spielordner über die Steam-Bibliotheken (libraryfolders.vdf) und das Manifest der App. Steam schreibt beide als UTF-8 ohne BOM.
 function Find-GameDir($steam) {
     $libs = @($steam)
     $vdf = Join-Path (Join-Path $steam 'steamapps') 'libraryfolders.vdf'
     if (Test-Path -LiteralPath $vdf) {
-        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw -Encoding UTF8), '"path"\s+"([^"]+)"')) {
             $libs += ($m.Groups[1].Value -replace '\\\\', '\')
         }
     }
@@ -37,7 +37,7 @@ function Find-GameDir($steam) {
         $acf  = Join-Path $apps "appmanifest_$SteamAppId.acf"
         if (-not (Test-Path -LiteralPath $acf)) { continue }
         $dir = 'Fields of Mistria'
-        if ((Get-Content -LiteralPath $acf -Raw) -match '"installdir"\s+"([^"\\/]+)"') { $dir = $Matches[1] }
+        if ((Get-Content -LiteralPath $acf -Raw -Encoding UTF8) -match '"installdir"\s+"([^"\\/]+)"') { $dir = $Matches[1] }
         $game = Join-Path (Join-Path $apps 'common') $dir
         if (Test-Path -LiteralPath $game) { return $game }
     }
