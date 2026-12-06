@@ -299,6 +299,7 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 - Schritte: Auf dem Titel `lab.sh role a host`, `lab.sh role b join` (ob der MMAPI-Agent dort erreichbar ist, ist offen), Relays
   starten, dann `lab.sh newgame a` und `lab.sh newgame b` kurz nacheinander.
 - Erwartet: Im Spiel liefert `mp_lab_role` die gesetzte Rolle, `mp_lab_intro` → `gate: true`. Relays verbunden.
+- Ergebnis 06.12.2026: OK für Rolle vom Titel bis ins Spiel (Titel-Co-op → Continue: host/join, verbunden). New Game mit Intro-Gleichschritt nicht gelaufen (legt Spielstände an).
 
 ### L9 Weiterblättern im Gleichschritt
 - Schritte: Beide im Prolog auf derselben Zeile (`mp_lab_intro`: gleiches `sc` und `n`). Fünfmal `lab.sh key a e` mit 2 s Abstand, b unberührt.
@@ -372,11 +373,13 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   und ohne Speicher-Hinweis. Neustart: Rollen kommen aus dem Spielstand zurück. Spielstand ohne Datei: bleibt off, es entsteht keine Datei.
   Gefunden und behoben (05.12.2026): der Rücksetz-Code lag im Frame, der auf dem Titel nicht läuft; jetzt im Ereignis `ui.menu_opened` (Menu.Title).
 - Grenze: kein echtes „Neues Spiel“ angelegt; der dritte Spielstand ist durch die fehlende Datei nachgestellt.
+- Ergebnis 06.12.2026: OK (Schritte 1–3). Titel nach Host-Sitzung `mode off`; Continue: host auf a, join auf b aus dem Spielstand, kein neuer Backup-Spielstand. Neu gefunden und behoben (7ecdb97): nach einem frischen Spielstart stand im Titel noch der Modus des letzten Laufs in `mp_control.json` (Relay hostete/war verbunden hinter dem Titel); jetzt schreibt der Titel `off`. Schritt 4 nicht erneut gelaufen.
 
 ### N2 Zeile „Farm“ öffnet die Auswahl
 - Schritte: Journal (Escape) → Zahnrad → Co-op. Zeile „Farm“ anklicken. Je Wahl „Solo“, „Open my farm“, „Join a farm“ prüfen, Screenshot.
 - Erwartet: Popup „Choose how to play“ mit drei Zeilen; jede Wahl setzt die Rolle (`mp_control.json` mode), das Popup schließt sauber, die Zeilen
   für Adresse und Code erscheinen nur bei „Join“, der Code bei Host und Join.
+- Ergebnis 06.12.2026: OK. „Choose how to play“ mit Solo / Open my farm / Join a farm; Solo setzt `mode off`, Seite baut sich neu auf (nur noch „Get Steam invites“), Host hört den Abschied.
 
 ### N3 Pause beim Fensterwechsel
 - Schritte: `settings.json` merken (md5). Ein Fremdfenster, das den Fokus nimmt: `GDK_BACKEND=x11 zenity --info` auf dem Lab-DISPLAY (`lab.sh win` zeigt es).
@@ -395,23 +398,27 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   „Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
   „This farm already has a guest. Only two can play together.“ Der Host bleibt in allen Fällen `listening`, `peers` unverändert.
   Gefunden und behoben (06.12.2026): die dritte Zeile des Status-Hinweises wurde von der Trennlinie der Zeile durchgestrichen (Zeilenhöhe 46 → 52).
+- Ergebnis 06.12.2026: OK. `wrong_code` (Joiner hört nach drei Abweisungen auf), `unreachable` (192.0.2.1), dritter Client `session_full`; Host bleibt `listening`, peers 1. Co-op-Reiter zeigt den Text vollständig. Kein Code in einem Log.
 
 ### N4b Einladungscode: ohne Code kein Start, neuer Code, schwacher Code, Steam-Joiner
 - Schritte: Zwei Instanzen, Auto-Relay. 1) Host a: Rolle Host, Code leer (`mmapi.py a mp_lab_conn 127.0.0.1 ""`), Co-op-Tab und `mp_status.json`. 2) Gleiches mit Code `momi-mp`. 3) Code `abc123` setzen: Zeile „Tip“ unter „New invite code“. 4) „New invite code“ antippen: Popup mit Code wie `k7m2-q9xr-t4vw`, bestätigen: Tipp verschwindet, Relay startet neu. 5) Joiner b mit falschem Code, 3 Versuche nacheinander (Steam: Freund mit falschem Code), `mp_status.json`. 6) Hello-Flut gegen den Host (`lab.sh` mit Steam nicht möglich; per UDP: 30 Verbindungsversuche in 5 s), danach den richtigen Joiner.
 - Erwartet: 1) und 2) `state` error, `detail` code_needed, Text „Set an invite code first. Tap New invite code, or type your own.“, Relay beendet, kein Port offen. 3) Tipp „This code is easy to guess…“ nur beim Host, der Code bleibt unverändert und der Host startet. 4) Neuer Code nur nach Bestätigung im Popup (Abbrechen ändert nichts). 5) Nach drei Fehlversuchen versucht der Joiner diesen Host nicht mehr, Status „wrong_code“ bleibt stehen, kein Dauerversuch. 6) Der Host antwortet auf die Flut nicht (Joiner meldet „unreachable“), das Log nennt Sperre statt jedes Versuchs, der richtige Joiner kommt nach der Sperre (30 s) wieder hinein.
 - Ungeprüft im Spiel (siehe MODLOG).
+- Ergebnis 06.12.2026: Fehler, behoben. 1) leerer Code: `code_needed`, Text „Set an invite code first…“. 3) `abc123`: Host startet, Tipp „easy to guess“. 4) „New invite code“: Esc lässt den Code stehen, Bestätigen setzt `xxxx-xxxx-xxxx`, Relay startet neu. 5) drei Fehlversuche, Joiner hört auf. 6) Flut (15 Joiner mit falschem Code): fünf „wrong join code“-Zeilen, dann Stille; richtiger Joiner kommt nach 30 s. Fehler: die Sperre stand nirgends im Log (Logzeile fehlte nach `[NET] Rejected 127.0.0.1: wrong join code.`); Fix c5e5d92, jetzt `[NET] udp:127.0.0.1 locked out for 30 s after 5 wrong join codes.` Außerdem bot das Host-Codefenster „type - to clear“ an, obwohl eine Farm ohne Code nicht öffnet; Fix 3de49b0.
 
 ### N5 Co-op-Tab mit „Advanced“
 - Schritte: Co-op-Tab, „Advanced“ ankreuzen (Maus und Pfeiltasten/Enter), Screenshot; Port und Sync-Intervall ändern; Haken wieder entfernen.
 - Erwartet: Nach dem Haken springt die Seite zur Zeile „Advanced“ und zeigt „Port“ und „Sync interval“ darunter (nicht oben mit unsichtbaren neuen Zeilen);
   Werte werden übernommen (`mp_control.json`), ohne Haken sind die Zeilen weg. Gefunden und behoben (05.12.2026, Meldung „da passiert nix“): die Seite
   baute sich oben neu auf, die neuen Zeilen lagen unter dem sichtbaren Teil.
+- Ergebnis 06.12.2026: OK in der heutigen Form (kein „Advanced“ mehr): Port und Sync interval stehen immer unten; Esc im Port-Fenster verwirft eine Änderung.
 
 ### N6 Ein Relay je Ordner
 - Schritte: Relay läuft in `<dir>`. 1) Zweiter Start mit demselben `--dir`: `echo $?` und Zeit. 2) Erstes Relay beenden (`kill <pid>`), neu starten, wieder ein zweiter Start.
   3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
 - Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
+- Ergebnis 06.12.2026: OK. Zweites `auto` auf denselben Ordner: „A relay is already running for …; exiting.“, Exit 0, 37 ms; erstes Relay bleibt `listening`.
 
 ## Härtung: Zustand des Spiels zur Unzeit ändern (Zweig feat/hardening) — noch nicht im Labor gelaufen
 
@@ -557,7 +564,7 @@ auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm
 
 ## Beitritt und Aufwachen ohne Ruckeln (Zweig feat/joinflow)
 
-Alle Tests: noch nicht im Labor gelaufen. Ungeprüft (nicht aus dem Spiel-GML beweisbar): `file_exists` auf einer Tresor-`.sav`,
+Alle Tests: im Labor gelaufen (06.12.2026). Ungeprüft (nicht aus dem Spiel-GML beweisbar): `file_exists` auf einer Tresor-`.sav`,
 ob `LOAD_SEQUENCE.text.set_key` den lokalen Text mit `wrap_for_local` annimmt, der Zeitpunkt des Raumwechsels nach dem Taxi
 und das Verhalten, wenn mitten im Schwarzbild eine Szene beginnt. `mp_lab_session` zeigt `fade` (`out`, `swap`, `in`, sonst leer).
 
@@ -565,34 +572,41 @@ und das Verhalten, wenn mitten im Schwarzbild eine Szene beginnt. `mp_lab_sessio
 - Schritte: Beide auf der Farm, a Host, b Join (`lab-up.sh`), Beitritt auslösen. Auf b: Bildschirmfotos im Abstand 1 s, `mmapi.py b mp_lab_session`.
 - Erwartet: Bild wird schwarz, unten links „Joining <Name von a>'s farm...“, Welt wechselt im Schwarzbild, danach blendet das Bild wieder ein
   (`fade` danach leer, `adopted: true`). Kein „Save complete“ rechts unten. Welt entspricht a (`mp_lab_where`).
+- Ergebnis 06.12.2026: OK. Continue der Joinerin: Schwarzbild, Text „Catching up with <Host>'s farm...“ (Spielstand hatte schon die Host-Welt, `adopted`; beim allerersten Beitritt „Joining“), Welt im Schwarzbild übernommen, kein „Save complete“, keine Interact-Glyphe auf dem Text, `adopted: true`, `fade` leer.
 
 ### J2 Aufwachen
 - Schritte: Beide schlafen (Tag n → n+1). Auf b nach dem Aufwachen Bildschirmfotos 1 s, `mp_lab_session`.
 - Erwartet: Schwarzbild mit „Waking up...“, Welt von a im Schwarzbild übernommen, Einblenden, `synced_cal` = `host_cal`, `fade` leer.
   Wiederholen mit zwei Nächten hintereinander: jedes Mal gleich, nie ein hängendes Schwarzbild.
+- Ergebnis 06.12.2026: OK, zweimal. „Waking up...“ ohne Interact-Glyphe, `synced_cal` = `host_cal`; Log „apply: copy from day … skipped, host is on day …“ (9efe19c greift), danach eine frische Kopie.
 
 ### J3 Nichts während Szene oder Figurenerstellung
 - Schritte: Auf b eine Szene laufen lassen (`mp_lab_trigger`) und eine leere Datei `mp_apply_world` im `mp_dir()` von b anlegen; zweiter Lauf mit offener Figurenerstellung (neues Spiel).
 - Erwartet: Kein Ausblenden, `mp_lab_session` zeigt `apply_pending: true`, bis Szene bzw. Figurenerstellung zu ist; danach einmal Aus- und Einblenden.
+- Ergebnis 06.12.2026: OK mit Ersatz: Weltkopie bei offenem Tagebuch (Spiel pausiert) bleibt `apply_pending: true`, nach dem Schließen genau eine Übernahme. Szene und Figurenerstellung nur im Code geprüft (`mp_world_game_is_busy`: `MIST.is_running`, `Menu.Customization`).
 
 ### J4 Kein Schwarzbild im Fehlerfall
 - Schritte: Auf b `world_snapshot.json` im `mp_dir()` mit kaputtem Inhalt (`{"locations":1}`) ablegen, `mp_apply_world` anlegen.
 - Erwartet: Bild blendet innerhalb 2 s wieder ein, im Log b „apply failed“ oder „world applied: 0/…“, `fade` leer, Spiel bedienbar.
   Ohne Snapshot-Datei: kein Ausblenden, nur Log „no world_snapshot.json“.
+- Ergebnis 06.12.2026: OK. Kaputte Kopie: Blende nach etwa 1,4 s zurück, Log „apply failed“, `fade` leer. Ohne Datei: kein Ausblenden, Log „no world_snapshot.json“.
 
 ### J5 Solo bleibt unverändert
 - Schritte: Rolle Solo, Spiel laden, einen Tag schlafen.
 - Erwartet: Kein „Joining“/„Waking up“, keine Rolle-Änderung, Verhalten wie 5.1.
+- Ergebnis 06.12.2026: OK. Solo eine Nacht: kein „Joining“/„Waking up“, `mode` bleibt `off`.
 
 ### S1 Eine Sicherung statt vieler (Punkt 13)
 - Schritte: Vor dem Test `ls ~/.local/share/FieldsOfMistria/saves` (Labor: Datenordner des Laborspiels) notieren. Auf b nacheinander Join, Solo, Join, Host, Join wählen, einmal beitreten.
 - Erwartet: Höchstens zwei neue Dateien `game-<id>-1000000001.sav` (Host) und `game-<id>-1000000002.sav` (Join), keine `game-<id>-<Zufallszahl>.sav`.
   Die Dateien erscheinen in der Laden-Liste, Weiterspielen (Continue) lädt weiterhin den neuesten Spielstand. Marker `backup_<id>_<Rolle>.json` im Mod-Datenordner.
 - Ungeprüft: Dass das Laden der festen Sicherung funktioniert (Laden-Liste, Datei öffnen) und dass `file_exists` die Tresor-Datei findet.
+- Ergebnis 06.12.2026: OK. Rollen off/join/host/join nacheinander: keine neue Datei, `-1000000001`/`-1000000002` unverändert, Log „hard save kept … backup exists“.
 
 ### S2 Sicherung bleibt die erste
 - Schritte: Nach S1 auf b im Spiel Gold ändern (`mp_lab_where` vorher/nachher), erneut Join wählen, Änderungsdatum der Join-Datei prüfen.
 - Erwartet: Datei unverändert (Änderungsdatum gleich), Log „hard save kept ... backup exists“.
+- Ergebnis 06.12.2026: OK (siehe S1, Änderungsdatum der Join-Sicherung unverändert).
 
 ## Quest-Bereich-Szenen warten (Zweig feat/questscene)
 Alle Tests: noch nicht im Labor gelaufen. Voraussetzung: `tools/lab-up.sh` (a = Host, b = Joinerin, verbunden). Testquest
@@ -880,7 +894,7 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
 - Erwartet: `steam` in `mp_control.json` folgt dem Kästchen (`true`/`false`), `seq` steigt bei jeder Änderung, die IP-Zeile erscheint
   wieder, wenn das Kästchen gelöst ist; Aussehen wie die übrigen Kästchenzeilen. Ungeprüft: Optik im Spiel (Screenshot machen).
 
-### S3 Meldung ohne Steam (noch nicht im Labor gelaufen)
+### S3 Meldung ohne Steam (im Labor gelaufen (06.12.2026), ohne Steam)
 - Nur mit ausdrücklichem OK des Nutzers und nie, solange er spielt: braucht ein Relay im Modus `auto` (das Labor startet `host`/`join`),
   und die zweite Hälfte meldet sich wirklich als Fields of Mistria bei Steam an („spielt“ für alle Freunde).
 - Schritte: Steam auf dem PC beenden. Im Labor b auf Join, Kästchen
@@ -890,6 +904,7 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
   „Can't reach Steam. Start Steam, then choose your farm again.“. Mit Steam und ohne Freund im Spiel `steam_no_partner`
   („Can't find your partner on Steam. They need to be your Steam friend, with the game open.“). Das Relay versucht es danach
   weiter. Ungeprüft: Wortlaut im Spiel und ob der Text in die Zeile passt.
+- Ergebnis 06.12.2026: OK ohne Steam (Labor-Relay `auto` mit Labor-HOME, Steam lädt nicht): `error`/`steam_off`, Text „Can't reach Steam. Start Steam. We'll connect as soon as it's up.“, IP-Zeile verschwindet mit dem Kästchen, Relay versucht weiter; Kästchen aus → wieder verbunden. Fall „Steam an, kein Freund“ braucht Steam.
 
 ### S4 Echtprobe zwischen zwei PCs (noch nicht gelaufen)
 - Schritte: `docs/STEAM-TEST.md`, erst `steam-probe` (AppID 480), dann mit dem Spiel (AppID 2142790), dann Host/Join über Steam.
@@ -898,12 +913,13 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
   Ungeprüft: alles an Steams Verhalten (siehe Liste in `docs/STEAM-TEST.md`).
 
 
-### S5 Einladung über Steam (Zweig feat/steam-invite, noch nicht gelaufen)
+### S5 Einladung über Steam (Zweig feat/steam-invite, im Labor gelaufen (06.12.2026), ohne Steam)
 - Nur Regression im Labor: nichts davon darf sich bei Steam melden (das Labor-Relay läuft nie mit `--steam`). Prüfen: Co-op-Reiter bei Rolle Solo zeigt „Get Steam invites“ (ungetickt); bei Rolle host und Kästchen an die Zeile „Invite a Steam friend“, bei Kästchen aus nicht; Rolle join: keine Zeile. Tippen ohne Relay-Datei: Hinweis „Can't reach Steam. Check that Steam is running, then try again.“; mit `steam_friends.json` `{"rev":1,"friends":[]}`: „No Steam friends online“.
   Dateien in `lab.sh`-Ordner von Hand schreiben: `steam_friends.json` `{"rev":1,"friends":[{"name":"Anna","online":true,"playing":true}]}` – Liste zeigt „Anna (in game)“; Wahl schreibt `steam_invite_req.json` (`rev` 1, `index` 0, `seq`); `steam_invite_ack.json` `{"seq":<dieselbe>,"ok":true,"name":"Anna","why":""}` – Hinweis „Invite sent to Anna.“, ohne Antwort nach 5 s „Couldn't invite Anna. …“.
   Rolle off, Kästchen an: `mp_alive` entsteht und wird etwa alle 10 s neu geschrieben (ohne Kästchen nie). Statuszeile: ohne Kästchen „Playing solo“; mit Kästchen folgt sie `mp_status.json` (`state` idle, `role` off): `detail` `steam_waiting` → „Ready for Steam invites“, `steam_off` → „Can't reach Steam. …“, ohne `detail` → „Playing solo“, Relay aus → „Co-op helper isn't running“. `steam_invite.json` `{"seq":5,"from":"Max","token":true}`: Fenster „Join Max's farm?“ genau einmal; „Not now“ löscht die Datei (steht inzwischen eine andere `seq` darin, bleibt sie und ihr Fenster folgt), „Join“ setzt Rolle join und `mp_control.json` enthält `"invite":5`; ohne Token (`"token":false`) und ohne Code nennt das Fenster den Code und „Join“ öffnet erst das Code-Feld („Invite code (ask the host)“): Abbruch → nichts passiert, Rolle bleibt off; Code eingetippt → Code in der Co-op-Zeile, Rolle join, `"invite":5`. Datei vor „Join“ löschen (oder `seq` ändern): Hinweis „That invitation ran out. Ask your friend to invite you again.“, Rolle bleibt off. Relay (ohne gespeicherte Einladung) mit `"invite":5` bei Rolle join: Statuszeile zeigt denselben Text (`mp_status.json` state error, detail `invite_expired`). Rolle wechselt weg von join: kein `invite` mehr in der Datei.
 - Erwartet: wie beschrieben, keine neue Zeile `failed` oder `runtime error` in `lab.sh log a|b 300`.
   Ungeprüft: alles im Spiel (Aussehen der Liste und des Fensters, Spaltenbreite, Namenslänge 16).
+- Ergebnis 06.12.2026: Fehler, behoben. Ohne Steam: „Invite a Steam friend“ → „Can't reach Steam. Check that Steam is running, then try again.“; Solo mit Kästchen: `mp_alive`, Status `steam_off`. Einladung ohne Token und ohne Code: Fenster „You'll need …'s invite code.“, Join öffnet das Codefeld, Esc → Rolle bleibt off. Fehler 1: das E, das „Join“ antippt, stand als „e“ im Codefeld (3 von 3), der Code wurde abgewiesen; dasselbe bei jeder Co-op-Zeile, die man mit E öffnet („3e“); Fix 18bcbcd. Fehler 2: nach `invite_expired` blieb die Einladungsnummer in `mp_control.json`, auch nach Kästchen aus oder „Join a farm“; Fix 934a375. Danach: Codefeld leer, Join mit Code → `invite_expired` mit Text, Kästchen aus → verbunden.
 
 
 ## P3 Sofort-Sync: Haken statt Takt (Zweig feat/realtime, docs/PLAN-REALTIME.md)
@@ -1138,7 +1154,7 @@ Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `l
 - Truhe im Dungeon oder in `abandoned_mines` setzen: nicht möglich. Sidecar ohne Schlüssel `ichests` (alter Stand): keine Truhen, keine Fehler.
 - Viele Truhen (je Haus drei, zehn Häuser): Speichern bleibt unmerklich (kein Ruckeln; die Suche läuft nur beim Speichern über die Haus-Gitter).
 
-## Anzeige „Partner verbunden“ im HUD (Zweig feat/indicator) – noch nicht im Labor gelaufen
+## Anzeige „Partner verbunden“ im HUD (Zweig feat/indicator) – im Labor gelaufen (06.12.2026)
 
 Was neu ist: ein kleiner Punkt mit Text unter dem Gold-Feld (rechts oben), `MpPresence.gml` `mp_indicator_*`, Kästchen „Show partner status“ im Co-op-Reiter.
 Grün + Name der Partnerin: verbunden. Bernstein + „Reconnecting...“: Verbindung weg. Grau + „Waiting for partner“: Host ohne Gast. Grau + „Looking for the farm...“: Gast noch nicht verbunden.
@@ -1150,23 +1166,27 @@ Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots 
 - Erwartet: a vor dem Beitritt grau „Waiting for partner“; b beim Suchen grau „Looking for the farm...“; verbunden auf beiden grüner Punkt und der Name der anderen Figur (nicht „Partner“, sobald der Name da ist; vorher „Partner“);
   nach dem Abbruch (etwa 1,5 s plus Relay-Takt) auf der Seite, die den Abbruch sieht, bernsteinfarbener Punkt und „Reconnecting...“; nach dem Wiederverbinden wieder grün (zusammen mit dem Toast „Back with ...“).
   Das Feld sitzt rechtsbündig unter dem Gold-Feld, der Punkt ist rund (kein Quadrat), Text und Rahmen wie das Namensschild, nichts überlappt Gold, Essenz oder die Taschen-Symbole unten.
+- Ergebnis 06.12.2026: OK. Grau „Waiting for partner“ beim Host ohne Gast, grün mit Namen verbunden, Relay der Joinerin weg → nach etwa 5 s Symbol weg und Bernstein, zurück mit „Back with …“.
 
 ### CI2 Wann es verschwindet
 - Schritte: Verbunden (grün) und jeweils `lab.sh shot` im Zustand: Journal öffnen (Tab) und schließen; Karte; Einstellungen; ein Menü mit `hides_hud` (Truhe, Laden); Schlafen bis zum Tagesende-Bild und weiter in den neuen Tag; eine Szene `mp_lab_story`/Zwischensequenz;
   Ortswechsel mit Überblendung (Haus betreten und verlassen, Mine); Titelbild (Einstellungen, „Back to title“ und Spiel neu laden).
 - Erwartet: Während Menüs, Journal, Tagesende, Zwischensequenz und Überblendung ist das Feld weg und blendet mit dem Gold-Feld wieder ein (nie allein stehen bleibend, nie über dem Menü). Auf dem Titelbild nie sichtbar.
   Nach dem Ortswechsel und nach dem Neuladen ist das Feld spätestens nach einem Moment wieder da (nicht doppelt: `lab.sh shot` zeigt genau ein Feld). In der Mine (eigene Welt je Spieler) bleibt es sichtbar und grün.
+- Ergebnis 06.12.2026: OK. Weg bei Tagebuch, Karte, Einstellungen, Tagesende; nach dem Schließen und nach Ortswechsel wieder da, in der Mine grün sichtbar, genau einmal.
 
 ### CI3 Rolle Solo und Kästchen „Show partner status“
 - Schritte: Rolle `off` (Co-op-Reiter, „Farm“ → Solo): kein Feld, auch nicht kurz. Wieder `host`: Feld erscheint. Co-op-Reiter: Zeile „Show partner status“ unter „Play over Steam“ (nur wenn die Rolle nicht Solo ist), Standard angehakt.
   Abhaken: Feld verschwindet sofort (ohne Neuladen); anhaken: kommt wieder. Spiel beenden und neu starten: Einstellung bleibt (Datei `momi_mp` Konfiguration des Mods: Schlüssel `show_status`). Alte Konfiguration ohne den Schlüssel: Standard angehakt.
 - Erwartet: wie beschrieben; Kästchen sieht aus wie die anderen Kästchen-Zeilen (gleiche Höhe, Beschriftung nicht abgeschnitten); Solo-Spiel ohne Mod-Rolle zeigt nichts und hat keinen neuen Eintrag in `lab.sh log a 100`.
+- Ergebnis 06.12.2026: OK. Kästchen aus → Feld sofort weg, `show_status: false` in der Konfiguration; an → wieder da. Solo: kein Feld.
 
 ### CI4 Größe, Auflösung, Kosten
 - Schritte: Fenstergröße und Skalierung ändern (Einstellungen: Auflösung, UI-Größe), jeweils `lab.sh shot a`. Langer Partnername (16+ Zeichen, z. B. Name über `mp_lab`-Zustand setzen oder neue Figur) und die längste Zeile „Looking for the farm...“.
   Kosten: `tick_us` misst nur den Takt-Tick, nicht die Anzeige (sie läuft je Bild außerhalb davon): `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten nur als Gegenprobe (`tick_us`, `tick_us_max` unverändert), dazu Bilder pro Sekunde mit Feld und mit abgehaktem Kästchen vergleichen (gleiche Szene, 2 Minuten).
 - Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); Bilder pro Sekunde ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage). Im Mod-Configs-Menü heißt der Schalter „Show partner status“ (nicht `show_status`).
   Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).
+- Ergebnis 06.12.2026: OK. 640x360: Feld rechtsbündig unter dem Gold-Feld; Name mit 20 Zeichen auf 16 gekürzt („…-Long“). Bildrate-Vergleich nicht gemessen.
 
 ## Schlanke Daten (Zweig feat/slimdata, `docs/PLAN-SLIMDATA.md`) – noch nicht im Labor gelaufen
 
@@ -1206,7 +1226,7 @@ Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf di
 - Schritte: a ist Host, b verbunden und still. Änderungszeit von `remote.json` auf a zweimal im Abstand von 5 s lesen (`stat -c %y`), danach b gehen lassen.
 - Erwartet: Die Änderungszeit bleibt bei stehendem b etwa im 500-ms-Takt stehen (Herzschlag von b), nie 20-mal je Sekunde; sie bewegt sich nicht, wenn nur a (Host) schreibt. Ohne Datei (gelöscht) wird sie beim nächsten Takt neu angelegt.
 
-## Beta-4-Fehlerrunde (Zweig release/5.2-beta4, 06.12.2026) – noch nicht im Labor gelaufen
+## Beta-4-Fehlerrunde (Zweig release/5.2-beta4, 06.12.2026) – im Labor gelaufen (06.12.2026): B7, B9, B24, B25; übrige noch nicht
 
 Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem Presence-Zustand statt aus der Datei, Anzeige „wartet im Bett“, Abschied auch bei „Exit to desktop“, Zeitgrenze für „Lost connection“, Fehlergrund im HUD, Relay-Härtung (siehe MODLOG). Vorbereitung wie oben: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf dieser Fassung.
 
@@ -1237,6 +1257,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B7 HUD-Anzeige zeigt, dass der Partner im Bett wartet
 - Schritte: a und b verbunden, b ist weit weg auf der Karte. a geht ins Bett und wartet (Schlaf-Dialog bestätigen).
 - Erwartet: Auf b wechselt die grüne HUD-Anzeige von „<Name a>“ auf „<Name a> is waiting in bed“ (Punkt bleibt grün). Steht a wieder auf, steht wieder nur der Name da. Stattdessen ohne Mod-Einstellung „Partner indicator“: nichts.
+- Ergebnis 06.12.2026: OK. Host im Bett: Joinerin sieht grün „<Host> is waiting in bed“ und Toast „… went to bed.“; aufgestanden: nur der Name.
 
 ### B8 Partnerspiel eingefroren, Relay-Verbindung steht
 - Schritte: a und b verbunden. Auf b das Spiel anhalten (`kill -STOP` auf den Spielprozess im Labor), Relay von b weiterlaufen lassen. 20 s warten, dann `kill -CONT`.
@@ -1245,6 +1266,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B9 Beitritt scheitert: Grund wird im Spiel gezeigt
 - Schritte: a hostet mit Code „abc“. b trägt Code „xyz“ ein und wählt die Farm. Danach auf a die Farm schließen (Rolle aus) und b erneut verbinden lassen.
 - Erwartet: Auf b je ein Toast mit dem Text aus dem Co-op-Menü („Invite code doesn't match. ...“, später „Can't reach the farm. ...“), jeder Grund nur einmal, nicht alle 30 Frames erneut. HUD-Anzeige roter Punkt „Can't connect“; sobald die Verbindung steht, wieder grün mit Name.
+- Ergebnis 06.12.2026: OK. Falscher Code: ein Toast „Invite code or co-op version doesn't match…“, unerreichbar: ein Toast „Can't reach the farm…“, HUD rot „Can't connect“, danach wieder grün. Neu gefunden und behoben (01610c1): kam der Host nach über einer Minute zurück, blieb „Can't reach <Host>'s farm anymore.“ offen oder kam nach dem Schließen eines Menüs noch, Esc darin führte zum Titel; jetzt schließt es sich mit „Back with …“.
 
 ### B10 Verbindung bleibt eine Minute weg
 - Schritte: a und b verbunden. Auf a das Spiel hart beenden (`kill -KILL` im Labor, kein Verabschieden). 70 s warten. Dann a neu starten und wieder hosten.
@@ -1305,10 +1327,12 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B24 Host ohne Steam sieht es in der Statuszeile
 - Schritte: Auf dem Host-PC das Spiel ohne laufendes Steam starten (oder die Steam-Bibliothek unerreichbar machen, z. B. `--steam` mit falschem Pfad), Co-op-Menü, „Meine Farm öffnen“, kein Partner verbunden.
 - Erwartet: Statuszeile zeigt den Text zu `status_hosting_steam_off` (Farm offen im Netz, Steam nicht erreichbar) statt „Farm open, waiting…“; mp_status.json enthält `state: listening, detail: steam_off`. Sobald Steam läuft, verschwindet `detail` und die Zeile zeigt wieder „waiting for your partner“; mit verbundenem LAN-Partner steht immer „On your farm with …“.
+- Ergebnis 06.12.2026: OK ohne Steam. `listening`, `detail: steam_off`, Text „Farm open on your network. Steam isn't reachable…“; Kästchen aus → `detail` leer (97f550f bestätigt).
 
 ### B25 Statustexte beim Steam-Beitritt raten richtig
 - Schritte: Beitritt über Steam, während der Partner sein Spiel noch nicht offen hat; danach Beitritt ohne laufendes Steam; danach einen beliebigen anderen Fehler (z. B. Relay-Sitzung bricht ab, `detail: relay_error`).
 - Erwartet: Nacheinander die Texte zu `status_unreachable_steam` („partner's farm … their game is open“, keine Adresse erwähnt), `status_steam_off` („We'll connect as soon as it's up“) und `status_error` („Trying again…“); keiner fordert zum erneuten Wählen der Farm auf, da der Helfer selbst weiter versucht. mp_status.json trägt `detail: unreachable_steam` beim Steam-Fall.
+- Ergebnis 06.12.2026: `steam_off`-Text OK (siehe S3). `unreachable_steam` und `relay_error` brauchen Steam bzw. ließen sich im Labor nicht auslösen.
 ## Co-op im Hauptmenü (Zweig feat/titlecoop, docs/PLAN-TITLE-COOP.md) – im Labor gelaufen (06.12.2026)
 
 Was neu ist: Knopf „Co-op“ auf dem Titelbild (Platz von „Settings“, Settings/Credits/Exit rücken nach unten), `MpTitle.gml`. Ablauf: Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“.
@@ -1336,7 +1360,7 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - Schritte: Auf b Adresse und Code leeren (Co-op-Reiter oder Konfigurationsdatei von b), Titelbild, „Co-op“, „Join a farm“.
 - Erwartet: Zuerst das Texteingabefenster „Host's address“ (Startwert leer; „127.0.0.1“ zählt als nicht gesetzt), nach Bestätigen das Fenster „Invite code (ask the host)“, danach die Warteseite. Beides ist danach gespeichert (Co-op-Reiter zeigt es). Mit Steam-Haken nur die Code-Abfrage. Mit schon gespeicherter Adresse und Code kommen keine Fenster. Abbruch: im Adress- oder Code-Fenster `Escape` (und getrennt: B, Klick neben das Fenster) → Fenster zu, Titelbild wie vorher, Rolle Solo, Konfiguration und `mp_control.json` unverändert (Adresse bleibt leer bzw. „127.0.0.1“, Code leer, kein Eintrag im Log). „Confirm“ bleibt gesperrt, solange das Feld leer ist.
 - Host ohne Code: auf a den Code leeren, „Co-op“ → „Open my farm“. Erwartet: das Fenster „Invite code (tell your partner)“ vor der Warteseite; der Code steht danach im Co-op-Reiter von a. Mit b (gleicher Code) kommt die Verbindung zustande; mit gespeichertem Code kein Fenster.
-- Ergebnis 06.12.2026: Fehler, behoben. Fenster, Reihenfolge und Speichern OK, „Confirm“ bleibt leer gesperrt (Return tut nichts). `Escape` schloss die Textfenster nicht (das Spiel nullt alle Tasten außer Enter, solange ein Textfeld Eingabe nimmt, Anchor.gml:194-201); Fix 16929ac: die Ask-Stufe liest Esc selbst und leert das Feld vorher. Danach: Esc im Adress- und im Codefenster (auch mit Text im Feld) → Fenster zu, Konfiguration und `mp_control.json` unverändert, keine Logzeile. Spielverhalten, nicht änderbar: Klick neben das Fenster mit Text im Feld zählt als Bestätigen (Await-Link von `text_input_popup`), die Taste B tippt ein „b“. Host ohne Code: Fenster „Invite code (tell your partner; type - to clear)“, danach Warteseite, Code in Konfiguration und Steuerdatei; b mit gleichem Code verbunden.
+- Ergebnis 06.12.2026: Fehler, behoben. Fenster, Reihenfolge und Speichern OK, „Confirm“ bleibt leer gesperrt (Return tut nichts). `Escape` schloss die Textfenster nicht (das Spiel nullt alle Tasten außer Enter, solange ein Textfeld Eingabe nimmt, Anchor.gml:194-201); Fix 16929ac: die Ask-Stufe liest Esc selbst und leert das Feld vorher. Danach: Esc im Adress- und im Codefenster (auch mit Text im Feld) → Fenster zu, Konfiguration und `mp_control.json` unverändert, keine Logzeile. Spielverhalten, nicht änderbar: Klick neben das Fenster mit Text im Feld zählt als Bestätigen (Await-Link von `text_input_popup`), die Taste B tippt ein „b“. Host ohne Code: Fenster „Invite code (tell your partner)“ (bis 3de49b0: „…; type - to clear“), danach Warteseite, Code in Konfiguration und Steuerdatei; b mit gleichem Code verbunden.
 
 ### TC5 Zurück ohne Nebenwirkung
 - Schritte: a: „Co-op“ → „Open my farm“ → Warteseite → „Back“ (und getrennt: `Escape`, Klick neben das Fenster). Danach `lab.sh log a 50`, Inhalt von `mp_control.json`, Co-op-Reiter (Settings).
@@ -1361,7 +1385,7 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
 - Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).
 - Ergebnis 06.12.2026: OK. Log a: „watching for the main menu“ → „column over by 12 rows (canvas 270); logo up 12, gaps closed by 0“ → „Co-op button inserted at line 3“; nach Rückkehr zum Titel genau einmal wieder. 1280x720 (b, `settings.window_x/y` in `settings.json`): „column over by 27 rows (canvas 240); logo up 7, gaps closed by 4“, alle sieben Knöpfe und das Logo im Bild (vorher ragten Logo-Oberkante und Exit heraus; Fix 16929ac).
-## Partner auf der Karte (Zweig feat/mapmarker) – noch nicht im Labor gelaufen
+## Partner auf der Karte (Zweig feat/mapmarker) – im Labor gelaufen (06.12.2026)
 
 Was neu ist: Auf der Karte (Tagebuch, Taste `M`) steht die Figur der Partnerin als zweites kleines Spielersymbol (`spr_ui_generic_icon_npc_small_player`, grün getönt wie der Punkt der HUD-Anzeige) in dem Kartenpunkt, den das Spiel für ihren Ort wählt (`MpMap.gml`). Der Name erscheint auf einem Schild über dem Symbol, wenn die Maus darauf steht (Gamepad: immer).
 Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Welt. Screenshots mit `tools/lab.sh shot a|b <Datei>`; die Karte öffnet `tools/lab.sh key a m` (oder Tagebuch, Kartenseite). Jeder Test auf beiden Seiten (a sieht b, b sieht a).
@@ -1369,34 +1393,42 @@ Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Wel
 ### MM1 Beide draußen: Symbol am richtigen Punkt, Name beim Überfahren
 - Schritte: beide auf der Farm, b etwa 10 Schritte von a entfernt. `lab.sh key a m`, `lab.sh shot a mm1-a.png`. Maus auf das grüne Symbol (von Hand), `lab.sh shot a mm1-a-hover.png`. Dasselbe auf b.
 - Erwartet: Auf a stehen zwei Spielersymbole im selben Kartenpunkt nebeneinander (das eigene unverändert, das der Partnerin grün getönt, nichts überlappt). Mit der Maus darauf ein Schild mit dem Namen von b über dem Symbol; Maus weg: Schild weg. Das Symbol ist erkennbar ein Spielersymbol (nicht dunkel oder unleserlich durch die Tönung; sonst die Farbe in `mp_map_marker_build` ändern). Auf b dasselbe mit dem Namen von a.
+- Ergebnis 06.12.2026: OK auf beiden Seiten. Zwei Symbole nebeneinander, das der Partnerin grün und lesbar, Name beim Überfahren, weg beim Wegziehen. Hinweis: das Schild hat wie alle Toasts links keinen Rand (Sprite des Spiels).
 
 ### MM2 Sie läuft, die Karte bleibt offen
 - Schritte: a öffnet die Karte (Farm-Seite) und lässt sie offen. b läuft von der Farm Richtung Stadt (über die Kartenpunkt-Grenze), dann zurück. `lab.sh shot a` alle 2 s.
 - Erwartet: Das Symbol von b wandert beim Überschreiten der Grenze in den anderen Kartenpunkt (höchstens etwa 1 s nach dem Schritt), die Symbole im alten Punkt rücken wieder zusammen (kein Loch). Keine Zeile `failed` in `lab.sh log a 100`.
+- Ergebnis 06.12.2026: OK. Bei offener Karte wandert das Symbol mit (Farm → Stadt → Laden → Haus), alter Punkt rückt zusammen.
 
 ### MM3 Sie ist in einem Gebäude oder in einem anderen Gebiet
 - Schritte: b betritt das Haus auf der Farm; a (draußen) öffnet die Karte. Dann b im Laden in der Stadt: a auf der Farm-Seite (kein Symbol), dann Tab/Pfeil zur Stadt-Seite. Dann b in der Mine (Dungeon).
 - Erwartet: Haus: Symbol im Kartenpunkt des Hauses, so wie das eigene Symbol (Gegenprobe: a geht ins Haus, das eigene Symbol steht am selben Punkt). Stadt: auf der Farm-Seite kein Symbol, auf der Stadt-Seite im Punkt des Ladens. Mine: auf keiner Seite ein Symbol, kein Fehler.
+- Ergebnis 06.12.2026: OK. Haus: Punkt des Hauses; Laden: Stadt-Seite im Ladenpunkt, Farm-Seite ohne Symbol; Mine: auf keiner Seite ein Symbol, kein Fehler.
 
 ### MM4 Tabwechsel und Neuöffnen
 - Schritte: Karte öffnen, mehrmals zwischen den Seiten wechseln (Tabs, Pfeile, Pfeiltasten), zurück zur Seite mit b, Karte schließen und neu öffnen.
 - Erwartet: Das Symbol ist nach jedem Wechsel sofort wieder da (genau eines, nicht doppelt) und weg, wenn die Seite b nicht zeigt. Nach dem Neuöffnen wieder da. Eigenes Symbol und Symbole der Dorfbewohner unverändert.
+- Ergebnis 06.12.2026: OK. Seitenwechsel und Neuöffnen: genau ein Symbol, nur auf der Seite der Partnerin.
 
 ### MM5 Nicht verbunden und Solo
 - Schritte: (a) Relay von b beenden (nur Labor-Relay), 3 s warten, Karte auf a öffnen. (b) b wieder verbinden, Karte offen lassen. (c) Rolle `off` (Solo) auf a, Karte öffnen, `lab.sh log a 100`.
 - Erwartet: (a) kein Symbol von b. (b) Symbol erscheint nach der Verbindung (etwa 1 s), ohne die Karte neu zu öffnen. (c) Karte sieht aus wie ohne Mod, kein neuer Logeintrag.
+- Ergebnis 06.12.2026: OK. Relay der Joinerin weg: Symbol und Tönung nach 5–15 s weg; zurück: Symbol ohne Neuöffnen; Solo: Karte wie ohne Mod.
 
 ### MM6 Schlafende, volle Kachel, Gamepad
 - Schritte: b schläft (Tagesende-Bild); a öffnet die Karte. Dann drei Dorfbewohner im selben Punkt wie b (Stadt, Mittag): Karte auf a. Gamepad (falls vorhanden) an a.
 - Erwartet: Schlafende: Symbol am Ort ihres Betts (letzter Ort). Volle Kachel: alle Symbole in einem sauberen Raster ohne Überlappung, Symbol von b als letztes. Gamepad: Name von b steht immer auf dem Schild.
+- Ergebnis 06.12.2026: OK für Partnerin im Haus/Bett und volle Kachel (Laden mit Dorfbewohnern, sauberes Raster). Gamepad: im Labor keiner.
 
 ### MM7 Der Tab der Seite, auf der sie ist, leuchtet grün
 - Schritte: b in der Stadt (Laden), a auf der Farm öffnet die Karte (Farm-Seite), `lab.sh shot a mm7-a.png`. Dann b in die Mine (Dungeon); `lab.sh shot a mm7-mine.png`. Dann b zurück auf die Farm; Karte auf a bleibt offen, `lab.sh shot a mm7-farm.png`. Dann Rolle `off` auf a, Karte neu öffnen.
 - Erwartet: Farm-Seite offen, b in der Stadt: das Symbol im Stadt-Tab ist grün getönt (wie der Punkt der HUD-Anzeige), alle anderen Tabs wie im Spiel; auf der Stadt-Seite selbst Symbol im Laden-Punkt und der Stadt-Tab (ausgewählt) grün. Mine: der Narrows-Tab grün, kein Symbol auf einer Seite. b wieder auf der Farm: Stadt-Tab wieder normal (nicht zwei grüne Tabs), Farm-Tab grün. Solo: kein Tab getönt. Die Tönung muss bei halber Deckkraft eines nicht gewählten Tabs noch erkennbar sein; sonst ist die Farbe in `mp_map_tab_tint` zu ändern (nur die Farbe, kein Text).
+- Ergebnis 06.12.2026: OK. Stadt-Tab grün und voll deckend, Mine → Narrows-Tab, zurück → Farm-Tab, nie zwei; Solo keine Tönung.
 
 ### MM8 Fehler im Beobachter nimmt Symbol und Tab-Tönung mit
 - Schritte: Karte auf a offen, Symbol von b sichtbar. Relay von b beenden, `lab.sh log a 50` lesen. Ein kaputter Partnerstand (`x` als Text oder null) lässt sich im Labor ohne eine Hilfsfunktion nicht erzeugen; dieser Pfad ist nur im Code geprüft.
 - Erwartet: Ohne Fehlerzeile: Symbol und Tab-Tönung weg, sobald `cur` != 1 (MM5a), Kartenpunkt rückt zusammen. Steht doch einmal `map marker failed` im Log, sind Symbol und Tönung im selben Bild weg (kein eingefrorenes Symbol am alten Punkt) und es gibt nur eine Fehlerzeile je Kartenbesuch; die Karte selbst läuft weiter.
+- Ergebnis 06.12.2026: OK über eine MMAPI-Störung (`global.mp_map_q` per `set` auf einen Text): eine Zeile „map marker failed“ je Kartenbesuch, Symbol und Tönung im selben Bild weg, Karte läuft weiter.
 
 ## NPC-Sync: Dorfbewohner gleich bei beiden (Zweig feat/npcsync, `docs/PLAN-NPCSYNC.md`) – noch nicht im Labor gelaufen
 

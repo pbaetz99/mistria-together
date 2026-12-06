@@ -2,6 +2,19 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Labor Beta 4, Stufe Aufbau und Grundlauf
+
+Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Modus `auto` (Port 7778, HOME = Labor-Home, damit Steam nicht lädt). Ergebnisse je Test in `tests/lab/TESTS.md`, Checkliste in `docs/PLAN-BETA4-REVIEW.md` Abschnitt 4.
+- Vorlauf (Commits 683ce0e bis 3780ede) im Labor bestätigt: Titel mit sieben Knöpfen, Esc in Titel- und Co-op-Textfeldern, leerer Code in der Spielstand-Datei (Continue behält den Code der Konfiguration), `steam_off` weg beim Abwählen, Kopie von vor der Host-Nacht übersprungen (Log „copy from day … skipped“), keine Interact-Glyphe auf dem Ladetext, Solo aus dem Reiter verabschiedet sich („… closed the farm.“), Kartenreiter-Tönung bei halber Deckkraft sichtbar.
+- c5e5d92: fünf falsche Codes sperren den Absender 30 s, aber kein Log sagte es; jetzt eine Zeile je Sperre (`[NET] udp:… locked out for 30 s after 5 wrong join codes.`), nie der Code. Flut mit 15 Joinern: fünf Ablehnungen, eine Sperrzeile, dann Stille; der richtige Joiner kam nach 30 s.
+- 3de49b0: das Host-Codefenster bot „type - to clear“ an, obwohl eine Farm ohne Code seit der Härtung nicht öffnet.
+- 01610c1: kam der Host nach über einer Minute zurück, blieb „Can't reach …'s farm anymore.“ offen oder erschien noch, sobald ein Menü schloss; Esc darin heißt Back to title. Jetzt schließt die Rückkehr das Fenster und sagt „Back with …“. Laborfalle dazu: ein so stehengebliebenes Fenster hat b einmal per Esc zum Titel geschickt.
+- 7ecdb97: nach einem frischen Spielstart stand im Titel noch `host`/`join` des letzten Laufs in `mp_control.json`; das Relay hostete bzw. war verbunden, die Titel-Seite der Joinerin sagte „Connected“, bevor der Host Open my farm gewählt hatte. Der Titel schreibt jetzt `off`.
+- 18bcbcd: das E, das einen Knopf oder eine Co-op-Zeile antippt, landete im neuen Textfeld („e“ vor dem Einladungscode, „3e“ im Sync-Intervall); die Textfelder des Mods halten die ersten Bilder ihren Starttext. Gilt auch für 5.2.0-beta3.x (dort öffnen die Zeilen `text_input_popup` direkt).
+- 934a375: nach `invite_expired` blieb die Einladungsnummer in der Steuerdatei, auch nach Steam-Kästchen aus oder „Join a farm“; beides verwirft sie jetzt.
+- Laborfallen: in Einstellungen braucht es drei Esc bis zum Spiel (Kategorie → Tagebuch → zu); Mausrad über dem Spiel wechselt den Werkzeugplatz; `mp_lab_role off` mit verbundener Partnerin kehrt erst nach dem Abschied zurück (Ergebnis zeigt noch die alte Rolle); `lab.sh relay` startet feste Modi, die Rollenwechsel nicht folgen, für Rollen-, Code- und Steam-Tests das Relay mit `auto --port 7778` starten.
+- Nicht im Labor: echter Steam-Weg (S1, S2, S4, Token-Beitritt, `unreachable_steam`), Gamepad (MM6), Bildrate mit/ohne HUD-Feld, Intro-Gleichschritt nach New Game, N3.
+
 ## 06.12.2026 – release/5.2-beta4: NPC-Sync zusammengeführt
 
 `feat/npcsync` mit `--no-ff` nach `release/5.2-beta4`. Konflikte: `MpManager.gml` (Partner-Perf-Logzeile: beide Teile behalten; pf-Schlüssel `nf` war doppelt belegt, Fakten-Netz von perf2 behält `nf`, die Folgezeit des NPC-Sync heißt jetzt `nw`, auch in `MpNpc.gml` und im Lab-Stand), `MpMutations.gml` (Beta-4-Rumpf `mp_apply_one_event` mit `try` bleibt, das Ereignis `npt` hängt als eine Zeile darin), `MODLOG.md` und `tests/lab/TESTS.md` (beide Seiten behalten, Beta-4 oben). `MpBoot`, `MpMenu`, `MpLab` und `eng.toml` ließen sich selbst zusammenführen.

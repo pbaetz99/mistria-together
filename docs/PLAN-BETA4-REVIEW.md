@@ -193,10 +193,10 @@ Die Kürzel verweisen auf `tests/lab/TESTS.md`.
 
 **Grundlauf**
 - [ ] Solo ohne aktivierten Mod: nichts sichtbar, kein neuer Wert im Spielstand (P10, J5, HU10, M7, CA10)
-- [ ] Titel → Co-op → Hosten → Beitritt mit Code, Ladebild, Ankunft (TC3–TC6, N1–N6, J1–J4, L8)
-- [ ] Beitritt über Steam-Einladung ohne Code, abgelaufene Einladung, Steam aus (S1–S4, steam-invite F3–F5)
-- [ ] HUD-Anzeige in allen Zuständen, „wartet im Bett“, Reconnecting, Fehlergrund (CI1–CI4, B7, B9)
-- [ ] Partner auf der Karte, andere Seite, Mine (MM7, MM8)
+- [x] Titel → Co-op → Hosten → Beitritt mit Code, Ladebild, Ankunft (TC3–TC6, N1–N6, J1–J4, L8) — 06.12.2026: Fehler + Logzeile, behoben. Relay hostete nach frischem Start hinter dem Titel (`control -> host` aus dem letzten Lauf, Titel-Seite „Connected“ ohne Open my farm; 7ecdb97); E landete als „e“ in Co-op-Textfeldern („3e“; 18bcbcd); Host-Codefenster bot „type - to clear“ an (3de49b0); Fixes des Vorlaufs (16929ac, 683ce0e, 7c05b4f, 026190e, 9efe19c, 84a2242, 6bc1c6a) bestätigt. Ohne Labor-Lauf: N1 Schritt 4, N3, Intro-Gleichschritt aus L8.
+- [ ] Beitritt über Steam-Einladung ohne Code, abgelaufene Einladung, Steam aus (S1–S4, steam-invite F3–F5) — 06.12.2026 nur ohne Steam: Fehler + Logzeile, behoben. `detail: invite_expired` blieb nach Kästchen aus/„Join a farm“ stehen (934a375); „e“ im Codefeld nach Join per E (18bcbcd); F5, S3 (`steam_off`) OK. Echter Steam-Weg (S1, S2, S4, Token) offen: braucht zwei PCs mit Steam.
+- [x] HUD-Anzeige in allen Zuständen, „wartet im Bett“, Reconnecting, Fehlergrund (CI1–CI4, B7, B9) — 06.12.2026: Fehler + Logzeile, behoben. Popup „Can't reach … anymore.“ blieb nach Rückkehr des Hosts offen bzw. erschien noch nach dem Schließen des Tagebuchs (`mp_lab_presence`: `cur 1, closed true`; 01610c1). Sonst OK.
+- [x] Partner auf der Karte, andere Seite, Mine (MM7, MM8) — 06.12.2026: OK (MM1–MM8, MM8 per MMAPI-Störung, eine Zeile „map marker failed“ je Besuch).
 
 **Geteilte Systeme**
 - [ ] Tagesende und Boden: beide schlafen, Versandkiste einmal, Gegenstände über Nacht, Doppelgold 2:00 (Tagesende T1–T3, Robustheit T6, B13)
@@ -224,7 +224,7 @@ Die Kürzel verweisen auf `tests/lab/TESTS.md`.
 - [ ] Weltkopie zur Unzeit, Rollenwechsel im Bett, Partner-Spiel endet (H1–H5, Robustheit T1–T4, B2–B4, B16, B19)
 - [ ] Kaputte Daten: Ereignis, Partnerzustand, Geist-Draw (B1, B12, B21)
 - [ ] Code-Verwaltung und Steuerdatei (B5, B6, B17, B18)
-- [ ] Relay-Fehler sichtbar: Port belegt, Steam aus, Statustexte (B23–B25, N4)
+- [ ] Relay-Fehler sichtbar: Port belegt, Steam aus, Statustexte (B23–B25, N4) — 06.12.2026 teilweise: N4, B24, `steam_off` aus B25 OK; Sperre nach fünf falschen Codes fehlte im Log (Logzeile nur `[NET] Rejected 127.0.0.1: wrong join code.`; c5e5d92). B23 nur im Titel (TC6), `unreachable_steam`/`relay_error` offen.
 - [ ] Versionsabgleich (V1–V5)
 - [ ] Spielstand ohne Mod laden und wieder mit Mod (HU11, M5, CA20)
 
