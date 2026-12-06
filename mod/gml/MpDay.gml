@@ -161,8 +161,12 @@ function mp_joiner_day_tick() {
             repeat (_n) {
                 festival_end_day();            // EndDay.gml:8, completes her festival quest
                 SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
+                // the villagers' day ends first as at bedtime (EodMenu.gml:73-77); new_day skips it while end_of_day_sequence
+                // is set (NewDay.gml:32), and T2R then logs "schedule ended prematurely" for every villager
+                if CLOCK.time < hours(26) { var _t = CLOCK.time; CLOCK.time = hours(26); npcs_time_jump(hours(26), _t, true); }
                 new_day();
             }
+            npcs_on_room_start(); // the time jump took the villagers out of this room (the console's new_day does the same)
             show_debug_message("[MOMI-MP] rolled " + string(_n) + " missed day(s) before the host's world");
         } catch (_e) {
             show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
