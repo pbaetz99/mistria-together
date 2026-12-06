@@ -4,7 +4,7 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
 ## 06.12.2026 – Titel-Co-op: Host entscheidet (feat/title-hostdecides)
 
-- MpTitle.gml: Joinerin bekommt keine Auswahl mehr, wartet auf die Weltkopie des Hosts (`mp_apply_world`, Nachfrage alle 10 s per `mp_resync`) und startet dann selbst (Continue, sonst New Game). Neuer Text `title_wait_start`. Kein Relay-Wechsel. Labor TC9a-f offen.
+- MpTitle.gml: Joinerin bekommt keine Auswahl mehr, wartet auf die Weltkopie des Hosts (`mp_apply_world`, Nachfrage alle 27 s per `mp_resync`, nie waehrend eine Anfrage im Host-Relay wartet) und startet dann selbst (Continue, sonst New Game). Neuer Text `title_wait_start`. Kein Relay-Wechsel. Labor TC9a-f offen.
 
 ## 06.12.2026 – 5.2.0-beta4.3.3
 

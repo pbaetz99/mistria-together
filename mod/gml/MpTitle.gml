@@ -6,7 +6,7 @@
 #macro DEULO_MP_TITLE_POLL_FRAMES 15   // status file read on the waiting page
 #macro DEULO_MP_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
 #macro DEULO_MP_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
-#macro DEULO_MP_TITLE_ASK_FRAMES 600  // joiner: frames between asks for the host's world (his relay waits 20 s per ask, retries queued ones every 5 s)
+#macro DEULO_MP_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
 #macro DEULO_MP_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
 
 // Called when the title opens (deulo_mp_on_menu_opened). A fresh title is a fresh flow.
