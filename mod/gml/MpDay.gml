@@ -294,7 +294,11 @@ function mp_bed_wait_tick() {
     // that was Dummy and no longer is counts, and get-up input is ignored until Dummy has landed (else the wait
     // would end while the state is still Default and the late Dummy would lock the player in bed).
     if obj_ari.fsm.current_state_id() == PlayerState.Dummy { _w.seen = true; }
-    else if _w.seen { global.mp_bed_wait = undefined; return; }
+    else if _w.seen {
+        global.mp_bed_wait = undefined;
+        show_debug_message("[MOMI-MP] bed wait ended: player state " + string(obj_ari.fsm.current_state_id()) + " at " + string(CLOCK.time));
+        return;
+    }
     _w.f += 1;
     if _w.seen && _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
         || INPUT.pressed(InputId.Down) || INPUT.pressed(InputId.Left) || INPUT.pressed(InputId.Right)) {
@@ -304,6 +308,7 @@ function mp_bed_wait_tick() {
     if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }
     if mp_partner_lets_bed_go() || CLOCK.time >= hours(25) + minutes(50) {
         var _node = _w.node;
+        show_debug_message("[MOMI-MP] bed wait over at " + string(CLOCK.time) + ": the night starts");
         mp_bed_wait_end();
         global.mp_sleep_go = true;
         interact(_node);                                   // the game's own bed popup (Interact.gml:695)
