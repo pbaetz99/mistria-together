@@ -971,6 +971,69 @@ function mp_lab_fake_version(_v) {
     return global.mp_lab_mv;
 }
 
+// P0 spike (docs/PLAN-V6-NETCODE.md section 8, native/shim-spike): round trip over the steam_* builtins through the LD_PRELOAD shim.
+// steam_unlock_achievement("MP1:s:<data>") sends, "MP1:poll:<addr>:<cap>" makes the shim copy the echo into a GML buffer found by
+// buffer_get_address. A ping goes first: without the shim these names would reach real Steam (unknown achievement: false, no effect).
+// Args: _n messages, optional _bytes payload size (default 20000). Buffer layout: "MP1BUF01" | u32 len | u32 status (99 = shim did not write) | data.
+function mp_lab_shim_roundtrip(_n, _bytes) {
+    var _count = max(1, floor(_n));
+    var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
+    var _res = { shim: false, sent: 0, received: 0, mismatched: 0, ms_total: 0, ms_per_msg: 0, us_send_poll_per_msg: 0,
+                 answers: false, buffer_address: "", bit_path: false, error: "" };
+    var _buf = undefined;
+    try {
+        _res.shim = steam_achievement_is_unlocked("MP1:ping");
+        if (!_res.shim) { _res.error = "ping unanswered: no shim loaded"; }
+        else {
+            steam_unlock_achievement("MP1:reset");
+            var _cap = _size + 64;
+            _buf = buffer_create(_cap, buffer_fixed, 1);
+            _res.buffer_address = string(buffer_get_address(_buf));
+            var _pay = "x";
+            while (string_length(_pay) < _size) { _pay += _pay; }
+            _pay = string_copy(_pay, 1, _size);
+            var _poll = "MP1:poll:" + _res.buffer_address + ":" + string(_cap);
+            var _us = 0;
+            var _t0 = current_time();
+            for (var _i = 0; _i < _count; _i++) {
+                var _msg = string(_i) + ":" + _pay;
+                buffer_seek(_buf, buffer_seek_start, 0);
+                buffer_write(_buf, buffer_text, "MP1BUF01");
+                buffer_write(_buf, buffer_u32, 0);
+                buffer_write(_buf, buffer_u32, 99);
+                var _t1 = get_timer();
+                steam_unlock_achievement("MP1:s:" + _msg);
+                steam_unlock_achievement(_poll);
+                _us += get_timer() - _t1;
+                _res.sent += 1;
+                buffer_seek(_buf, buffer_seek_start, 12);
+                if buffer_read(_buf, buffer_u32) == 1 {
+                    buffer_seek(_buf, buffer_seek_start, 16);
+                    _res.received += 1;
+                    if buffer_read(_buf, buffer_string) != _msg { _res.mismatched += 1; }
+                }
+            }
+            _res.ms_total = current_time() - _t0;
+            _res.ms_per_msg = _res.ms_total / _count;
+            _res.us_send_poll_per_msg = _us / _count;
+            _res.answers = (_res.received == _res.sent && _res.mismatched == 0);
+            // 1-bit return path (GetAchievement), independent of buffer_get_address: 'a' = 0x61 = bits 1,0,0,0,0,1,1,0
+            steam_unlock_achievement("MP1:s:a");
+            _res.bit_path = steam_achievement_is_unlocked("MP1:ready") && steam_achievement_is_unlocked("MP1:bit:0")
+                && !steam_achievement_is_unlocked("MP1:bit:1") && steam_achievement_is_unlocked("MP1:bit:6");
+            steam_unlock_achievement("MP1:pop");
+            steam_unlock_achievement("MP1:stats");
+        }
+    } catch (_e) { _res.error = string(_e); }
+    if (_buf != undefined) { buffer_delete(_buf); }
+    mmapi_log_info(DEULO_MP_MOD, "shim roundtrip: sent " + string(_res.sent) + ", received " + string(_res.received) + ", mismatched "
+        + string(_res.mismatched) + ", " + string(_res.ms_total) + " ms total, " + string(_res.ms_per_msg) + " ms/msg, send+poll "
+        + string(_res.us_send_poll_per_msg) + " us/msg, answers " + string(_res.answers) + ", addr '" + _res.buffer_address
+        + "', bit path " + string(_res.bit_path) + (_res.error == "" ? "" : ", error: " + _res.error));
+    mmapi_log_flush(DEULO_MP_MOD);
+    return _res;
+}
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
@@ -1043,6 +1106,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_shim_roundtrip", mp_lab_shim_roundtrip, { description: "P0 spike: n round trips through the LD_PRELOAD shim (optional payload bytes)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
