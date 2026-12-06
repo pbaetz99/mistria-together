@@ -15,6 +15,7 @@
 #macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
 #macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
+#macro MP_NPC_GRACE_TRAVEL_MS 15000 // ... both still on the same way: the two walks run a few seconds apart, setting it would jump it back
 #macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 
@@ -300,6 +301,7 @@ function mp_npc_join_tick(_st, _p) {
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
+        if !_dsch && _ar == 0 && _w.ar == 0 { _grace = MP_NPC_GRACE_TRAVEL_MS; } // lab NS14: a villager ahead of the host's popped back a room
         if _now - _w.since < _grace { continue; }
         mp_npc_adopt(_st, _i, _w, _dloc, _dsch);
         _w.since = -1;
