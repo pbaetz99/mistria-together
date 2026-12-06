@@ -27,6 +27,7 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         self.mp_last_ma           = -1;
         self.mp_last_att          = -1;
         self.mp_held_key          = "";
+        self.mp_bob               = undefined;  // partner's fishing bobber [x, y, sprite] (mp_update_ghost)
         self.mp_remote_ba         = -1;
         self.mp_pair              = undefined;  // x offset beside the local player in a shared scene
         self.mp_last_evseq        = undefined;
@@ -184,6 +185,13 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
                 self.par.draw(draw_x, draw_y, self.depth);
             }
             self.mp_render_fails = 0;
+            if self.mp_bob != undefined {
+                // Own try: a sprite id from another build must not count toward switching the ghost off.
+                try {
+                    var _b = self.mp_bob;
+                    draw_sprite(_b[2], (current_time() div 100) mod max(1, sprite_get_number(_b[2])), _b[0], _b[1]);
+                } catch (_eb) { self.mp_bob = undefined; }
+            }
         } catch (_e) {
             // Back to the screen the way the game does it (Display.gml:43); surface_reset_target is a GameMaker name this
             // engine never uses, it was only vouched for by an installed copy of this very file.
