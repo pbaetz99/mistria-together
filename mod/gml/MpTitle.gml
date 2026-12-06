@@ -75,15 +75,42 @@ function deulo_mp_title_insert(_menu) {
         _pilot.placement_cursor.y += 1;
         _menu.button_root.set_height(_menu.button_root.get_height() + _step);
         _menu.total_height += _step;
-        // Seven buttons no longer fit under the logo at its vanilla spot (Exit's lower edge left the 270-row canvas); the
-        // buttons hang off the logo, so lifting it half a step moves the column with it.
-        _menu.logo.add_y(-(_step div 2));
+        deulo_mp_title_fit(_menu, _pilot);
         _menu.mp_coop = _b;
         mmapi_log_info(DEULO_MP_MOD, "title: Co-op button inserted at line " + string(_at.row));
     } catch (_e) {
         mmapi_log_warn(DEULO_MP_MOD, "title: could not add the Co-op button: " + string(_e));
     }
     mmapi_log_flush(DEULO_MP_MOD);
+}
+
+// Seven buttons overflow the game's canvas (270 rows at 1080p, 240 at 720p and 1440p; Exit's lower edge left the screen). The
+// column hangs off the logo (TitleMenu.gml:350): lift the logo as far as its top margin allows, then close the gaps between
+// the buttons for the rest. Nothing moves when the column fits (no saves: five buttons).
+function deulo_mp_title_fit(_menu, _pilot) {
+    var _margin   = 4;
+    var _canvas_h = _menu.canvas.get_height();
+    var _logo_h   = _menu.logo.get_height();
+    var _logo_top = (_canvas_h div 2) + _menu.logo.get_y() - (_logo_h div 2); // Align.Middle, set_y(-90) in TitleMenu.gml:235
+    var _bottom   = _logo_top + _logo_h + _menu.button_root.get_y() + _menu.total_height;
+    var _over     = _bottom + _margin - _canvas_h;
+    if (_over <= 0) { return; }
+    var _lift = min(_over, max(_logo_top - _margin, 0));
+    _menu.logo.add_y(-_lift);
+    var _rest = _over - _lift;
+    var _rows = array_length(_pilot.map);
+    var _d    = (_rest <= 0 || _rows < 2) ? 0 : ceil(_rest / (_rows - 1));
+    mmapi_log_info(DEULO_MP_MOD, "title: column over by " + string(_over) + " rows (canvas " + string(_canvas_h) + "); logo up "
+        + string(_lift) + ", gaps closed by " + string(_d));
+    if (_d <= 0) { return; }
+    for (var _i = 1; _i < _rows; _i++) {
+        var _row = _pilot.map[_i];
+        for (var _j = 0; _j < array_length(_row); _j++) {
+            if (_row[_j] != undefined) { _row[_j].add_y(-_i * _d); }
+        }
+    }
+    _menu.button_root.set_height(_menu.button_root.get_height() - (_rows - 1) * _d);
+    _menu.total_height -= (_rows - 1) * _d;
 }
 
 function deulo_mp_title_tick(_menu) {
@@ -106,6 +133,12 @@ function deulo_mp_title_tick(_menu) {
             break;
         case "ask":
             if (_f.answered) { _f.stage = "route"; break; }
+            // While a text box is open the game blanks every key but Enter (Anchor.gml:194-201), so Esc never reaches the popup's
+            // own exit listening; read the key here. Emptied first: the popup's Await link applies any text left in the box.
+            if (!_f.popup.close_requested && keyboard_check_pressed(vk_escape)) {
+                _f.popup.name_input.set_text("");
+                _f.popup.close();
+            }
             if (_f.popup.close_requested) {
                 _f.closed += 1;
                 if (_f.closed > DEULO_MP_TITLE_GRACE) { deulo_mp_title_cancel(); } // closed empty (Esc, B, click outside, Steam keyboard)
@@ -204,8 +237,9 @@ function deulo_mp_title_ask(_f, _title_key, _start, _apply) {
     _f.answered = false;
     _f.closed   = 0;
     _f.popup = text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str(_title_key)), _start, 120, deulo_mp_title_answer, [_apply]);
-    // Esc, B or a click outside close it (the name box forbids that; here one wrong click must have a way out). The popup's
-    // own Await link skips the callback when the text is empty, so a cancelled prompt saves nothing.
+    // B on the pad or a click outside close it (the name box forbids that; here one wrong click must have a way out); Esc is
+    // read in the ask stage. The popup's own Await link skips the callback only for an empty box: a box closed with text
+    // in it (click outside, B) counts as confirmed.
     _f.popup.manual_exit_listening = true;
 }
 
