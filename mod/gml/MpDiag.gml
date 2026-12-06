@@ -162,6 +162,30 @@ function mp_lab_diag() {
     return { on: deulo_mp_diag_enabled(), base: _d.base, seq: _d.seq, last: _d.last, ring: array_length(_d.ring), now: current_time(), start: _d.start };
 }
 
+// Lab only: what the ring holds, summed up: takes, mean frame and tick time, and per job [mean us, max us, runs per second] (jobs whose max stays under the report floor are left out).
+function mp_lab_diag_jobs() {
+    var _ring = mp_diag_state().ring;
+    var _n = array_length(_ring);
+    if (_n < 2) { return { takes: _n }; }
+    var _fa = 0; var _ta = 0; var _sum = {}; var _mx = {}; var _cnt = {};
+    for (var _i = 0; _i < _n; _i++) {
+        var _e = _ring[_i];
+        _fa += _e.pf[$ "fa"] ?? 0; _ta += _e.pf[$ "ta"] ?? 0;
+        var _k = struct_get_names(_e.x);
+        for (var _j = 0; _j < array_length(_k); _j++) {
+            var _v = _e.x[$ _k[_j]];
+            _sum[$ _k[_j]] = (_sum[$ _k[_j]] ?? 0) + _v[0] * _v[2];
+            _cnt[$ _k[_j]] = (_cnt[$ _k[_j]] ?? 0) + _v[2];
+            _mx[$ _k[_j]] = max(_mx[$ _k[_j]] ?? 0, _v[1]);
+        }
+    }
+    var _span = (_ring[_n - 1].ms - _ring[0].ms) / 1000;
+    var _o = {};
+    var _names = struct_get_names(_sum);
+    for (var _j = 0; _j < array_length(_names); _j++) { _o[$ _names[_j]] = [round(_sum[$ _names[_j]] / _cnt[$ _names[_j]]), _mx[$ _names[_j]], round(10 * _cnt[$ _names[_j]] / _span) / 10]; }
+    return { takes: _n, span_s: _span, fa: _fa / _n, ta: _ta / _n, jobs: _o };
+}
+
 // Lab only (DG4): one line into the game log at "warn" or "error" (the relay's game_warn / game_error reports), or "mod" = mp_prog_err("lab", _txt).
 function mp_lab_diag_log(_lvl, _txt) {
     if (_lvl == "error") { error(_txt); } else if (_lvl == "warn") { warn(_txt); } else { mp_prog_err("lab", _txt); }

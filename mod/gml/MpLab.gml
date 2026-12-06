@@ -1251,6 +1251,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
         mmapi_debug_register_fn("mp_lab_diag", mp_lab_diag, { description: "diag report state" });
+        mmapi_debug_register_fn("mp_lab_diag_jobs", mp_lab_diag_jobs, { description: "diag ring summed up per job" });
         mmapi_debug_register_fn("mp_lab_diag_log", mp_lab_diag_log, { description: "diag: log a warn or error line, or call mp_prog_err (warn|error|mod, text)" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
