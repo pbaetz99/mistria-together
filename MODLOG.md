@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – release/5.2-beta4: Review-Befunde nach dem Merge
+
+- F1: `mp_ich_tick` spült das Raster (`mp_grid_flush`) nur noch mit Partner-Rolle; im Solo bleibt es beim billigen `mp_grid_rebase`.
+- F2: Die Wartetafel im Titel behandelt `unreachable_steam` wie `unreachable` (noch warten) und zeigt den neuen Text `title_wait_open_steam` ohne Adresshinweis.
+- F3: `status_port_busy` verweist auf Settings > Co-op statt „here“ (Text steht auch auf der Titeltafel).
+- Im Spiel nicht gelaufen.
+
 ## 06.12.2026 – release/5.2-beta4: Feature-Zweige zusammengeführt
 
 Vier Zweige mit --no-ff nach release/5.2-beta4: feat/titlecoop, feat/mapmarker, feat/steam-invite, feat/perf2 (in dieser Reihenfolge, nach jedem Merge gmlcheck, Release-Build und Tests).
