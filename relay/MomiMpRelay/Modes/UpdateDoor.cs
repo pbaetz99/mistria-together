@@ -129,10 +129,12 @@ public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientT
         var listener = new RelayListener(key, OnConnected, OnReceived, OnDisconnected,
             hasRoom: () => sessions.Count < RelayLimits.MaxRemotePeers, guard: new HandshakeGuard(), version: RelayProtocol.UpdateVersion);
         var net = new NetManager(listener);
-        if (!net.Start(port))
+        // Nothing else restarts the door while the game stays closed, so a busy port is tried again instead of given up.
+        for (var said = false; !net.Start(port); said = true)
         {
-            RelayLogger.Error($"[UPDATE] Port {port} is in use; no update door this time.");
-            return 1;
+            if (!said)
+                RelayLogger.Error($"[UPDATE] Port {port} is in use; the update door tries again every {AskEvery.TotalMinutes:0} min.");
+            await _delay(AskEvery, ct);
         }
         RelayLogger.Info($"[UPDATE] Update door open on :{port} (role off, updates only).");
         try

@@ -198,6 +198,35 @@ public sealed class UpdateDoorTests : IDisposable
         using var free = new UdpClient(new IPEndPoint(IPAddress.Any, port));
     }
 
+    [Fact(Timeout = 20000)]
+    public async Task ABusyPortIsTriedAgainUntilTheDoorOpens()
+    {
+        var kit = UpdateKit.For(_f.Dir("door"), _f.PublicKey);
+        var port = FreeUdpPort();
+        UpdateDoor.Remember(kit.Store, new LastSession("host", "", port, Code));
+        var held = new UdpClient(new IPEndPoint(IPAddress.Any, port));
+        var waits = 0;
+        var door = new UpdateDoor(kit, delay: (_, ct) =>
+        {
+            if (Interlocked.Increment(ref waits) == 2)
+                held.Dispose(); // the other program lets go after a while
+            return Task.Delay(50, ct);
+        });
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var run = Task.Run(() => door.RunAsync(cts.Token));
+        Assert.True(await WaitAsync(() =>
+        {
+            if (Volatile.Read(ref waits) < 2)
+                return false;
+            try { using var probe = new UdpClient(new IPEndPoint(IPAddress.Any, port)); return false; }
+            catch (SocketException) { return true; } // the door holds the port now
+        }, 10), "the door did not open after the port was free");
+        Assert.False(run.IsCompleted);
+        await cts.CancelAsync();
+        Assert.Equal(0, await run);
+        held.Dispose();
+    }
+
     [Fact]
     public void TheLastSessionIsKeptForTheOwnerOnly()
     {
