@@ -13,7 +13,6 @@ namespace MomiMpRelay.Modes;
 
 public sealed class RelayHost
 {
-    const int PollMs = 50;
     const int ChunkBytes = RelayLimits.SnapshotChunkBytes;
     const int SnapshotTimeoutMs = 20_000;
 
@@ -126,6 +125,7 @@ public sealed class RelayHost
         var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected), _key, HasRoom, pollCts.Token);
         _reporter.Set("listening", "host", 0);
         RelayLogger.Info($"[HOST] Listening on :{_port}");
+        using var outWatcher = new OutFileWatcher(_outPath);
         try
         {
             string? last = null;
@@ -161,7 +161,8 @@ public sealed class RelayHost
                 foreach (var (session, _) in sessions)
                     if (_crash?.TrySendPending(packet => RelayTransport.SendEncodedLocked(session, packet)) == true)
                         break;
-                await Task.Delay(PollMs, ct);
+                // Wakes at once when out.json changes; a throttled (Steam) peer keeps the 50 ms step for its gate.
+                await outWatcher.WaitAsync(sessions.Keys.Any(s => s.Gate is not null), ct);
             }
         }
         catch (OperationCanceledException) { }

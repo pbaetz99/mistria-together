@@ -34,6 +34,10 @@ function mp_prog_new_state() {
         astat:  {},
         manger: {},
         home:   undefined,
+        hs:     undefined,  // home scalars (MpHooks.gml)
+        dirty:  {},         // area -> polls still owed after a game hook (MpHooks.gml)
+        dfacts: {},         // fact names T2R.write touched since the last tick
+        ffast:  {},         // names the fast path sent since the last scan began (probe: scan must not find them different)
         errs:   {},
     };
 }
@@ -212,6 +216,7 @@ function mp_prog_mark_quest_letters() {
 
 function mp_prog_quest_poll() {
     mp_prog_mark_quest_letters();
+    mp_hook_sweep_quests(); // quests that came from a save have their own unwrapped progress()
     var _st = mp_progress_state();
     var _cur = mp_prog_quest_state();
     var _prev = _st.quests;
@@ -311,6 +316,8 @@ function mp_prog_on_quest_done(_ev) {
     }
     T2R.write("quest_" + string(_q) + "_in_progress", false);
     T2R.write("quest_" + string(_q) + "_complete", true);
+    mp_hook_fact_forget("quest_" + string(_q) + "_in_progress");
+    mp_hook_fact_forget("quest_" + string(_q) + "_complete");
     QUEST_LOG.completed.insert(_q);
     QUEST_LOG.completion_timestamps.insert(_q, CALENDAR.time);
     REQUEST_BOARD_READ_ENTRIES.remove(_q);
@@ -488,6 +495,8 @@ function mp_prog_fact_begin() {
     } catch (_e) { _fs.src = undefined; }
     if (_fs.src == undefined) { _fs.src = T2R.read_world(); _fs.parsed = true; }
     _fs.names = struct_get_names(_fs.src);
+    _fs.ff = _st.ffast; // what the fast path sent before this scan: the scan must find the same signature
+    _st.ffast = {};
     mp_job_done("fact_read", _t0);
     var _w = max(1, mp_ticks(MP_PROG_FACT_SCAN_FRAMES));
     _fs.step = max(1, ceil(array_length(_fs.names) / max(1, _w - _w div 4))); // a quarter of the window is left for the vanished names
@@ -514,6 +523,10 @@ function mp_prog_fact_step() {
             var _v = _fs.parsed ? _fs.src[$ _nm] : parse_t2_world_fact(_fs.src[$ _nm]);
             var _sig = mp_prog_sig(_v);
             if (_st.facts[$ _nm] == _sig) { continue; }
+            if (_fs.ff[$ _nm] != undefined) { // T2R.read and the scan disagree on the form: rewrites of one value would look like changes
+                mp_probe("fact_sig_mismatch");
+                global.mp_fast_off = true; // facts go back to the scan alone (MpHooks.gml mp_hook_fact)
+            }
             _st.facts[$ _nm] = _sig;
             if (_fs.base || !mp_prog_flap_ok(_nm)) { continue; }
             _chunk[$ _nm] = _v;
@@ -553,6 +566,7 @@ function mp_prog_on_facts(_ev) {
         var _v = _ev.f[$ _nm];
         if (is_nullish(_v)) { _v = undefined; }
         T2R.write(_nm, _v);
+        mp_hook_fact_forget(_nm);
         if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
@@ -568,6 +582,7 @@ function mp_prog_on_facts(_ev) {
     for (var _d = 0; _d < array_length(_ev.del); _d++) {
         if (mp_progress_is_personal_fact(_ev.del[_d])) { continue; }
         T2R.write(_ev.del[_d], undefined);
+        mp_hook_fact_forget(_ev.del[_d]);
         if (_st.fscan != undefined) { _st.fscan.touched[$ _ev.del[_d]] = true; }
         if (_st.facts != undefined) { struct_remove(_st.facts, _ev.del[_d]); }
     }
@@ -915,6 +930,8 @@ function mp_progress_snapshot_apply(_snap) {
         _st.astat = {};
         _st.manger = {};
         _st.home = undefined;
+        _st.hs = undefined;
+        mp_prog_dirty_clear(_st); // the apply's own start()/write() calls marked areas; the baselines above already hold them
         mp_prog_animal_poll();
     } catch (_e6) { mp_prog_err("snap_baseline", _e6); }
     _st.ready = true;
@@ -968,6 +985,7 @@ function mp_progress_tick() {
     }
     if (!instance_exists(obj_ari) || QUEST_LOG == undefined || NPCS == undefined
         || T2R == undefined || GRIDS == undefined) { return; }
+    mp_hook_install(); // per object instance, see MpHooks.gml
     if (mp_is_host()) { _st.ready = true; }
     if (!_st.ready) { return; }
     _st.tc += 1;
@@ -977,16 +995,26 @@ function mp_progress_tick() {
     // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
     if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) {
         mp_prog_fact_abort(_st);
+        mp_prog_dirty_clear(_st);
         return;
     }
-    if (mp_prog_poll_due(_st, 0)) { mp_prog_guarded("quests", mp_prog_quest_poll); }
-    if (mp_prog_poll_due(_st, 1)) { mp_prog_guarded("boxes", mp_prog_tib_poll); }
-    if (mp_prog_poll_due(_st, 2)) { mp_prog_guarded("museum", mp_prog_museum_poll); }
-    if (mp_prog_poll_due(_st, 3)) { mp_prog_guarded("seals", mp_prog_seal_poll); }
-    if (mp_prog_poll_due(_st, 4)) { mp_prog_guarded("npcs", mp_prog_npc_poll); }
+    // Each poll runs when it is due (the net) or when a game hook marked its area (MpHooks.gml).
+    mp_prog_home_scalars(_st);
+    mp_prog_run(_st, 0, "quests", mp_prog_quest_poll);
+    mp_prog_run(_st, 1, "boxes", mp_prog_tib_poll);
+    mp_prog_run(_st, 2, "museum", mp_prog_museum_poll);
+    mp_prog_run(_st, 3, "seals", mp_prog_seal_poll);
+    // Without the NPC hooks (older MOMI) the NPC poll alone runs every MP_HOOK_NPC_NET frames.
+    mp_prog_run(_st, 4, "npcs", mp_prog_npc_poll, !mp_hook_npc_ok() && _st.tc % mp_ticks(MP_HOOK_NPC_NET) == 0);
     if (mp_prog_poll_due(_st, 5)) { mp_prog_guarded("animals", mp_prog_animal_poll); }
-    if (mp_prog_poll_due(_st, 6)) { mp_prog_guarded("home", mp_prog_home_poll); }
-    if (_st.fscan != undefined) { mp_prog_guarded("facts", mp_prog_fact_step); return; }
+    mp_prog_run(_st, 6, "home", mp_prog_home_poll);
+    if (variable_struct_names_count(_st.dfacts) > 0) {
+        var _s1 = global.mp_ev_seq;
+        mp_prog_guarded("facts_fast", mp_prog_fact_fast);
+        mp_prog_ev_probe(_s1, "ev_hook_facts");
+    }
+    var _s0 = global.mp_ev_seq;
+    if (_st.fscan != undefined) { mp_prog_guarded("facts", mp_prog_fact_step); mp_prog_ev_probe(_s0, "ev_net_facts"); return; }
     var _fe = mp_ticks(MP_PROG_FACT_EVERY);
     if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_begin); } // half a period after the first poll
 }

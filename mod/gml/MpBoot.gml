@@ -86,6 +86,10 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_override("object.interact", mp_bed_interact);
     mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
     mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
+    // Instant sync (MpHooks.gml): they only mark an area dirty. Not in requires_hooks: an older MOMI lacks them, the polls stay as the net.
+    mmapi_filter("npc.heart_points", mp_hook_npc_heart);  // Npc.gml add_heart_points top
+    mmapi_on("npc.gift_received", mp_hook_npc_gift);      // par_NPC.gml receive_gift top
+    mmapi_on("museum.donate_item", mp_hook_museum);       // Museum.gml donate_item_to_museum head
     mmapi_modsave_register(DEULO_MP_MOD, deulo_mp_modsave_data, deulo_mp_modsave_load);
     mmapi_register(deulo_multiplayer_install);
     mp_lab_register();

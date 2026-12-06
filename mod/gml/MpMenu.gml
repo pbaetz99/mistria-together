@@ -741,6 +741,7 @@ function deulo_mp_on_menu_opened(_ctx) {
 
 function deulo_mp_on_menu_closed(_ctx) {
     if (!is_struct(_ctx)) { return; }
+    mp_hook_menu_closed(_ctx); // MpHooks.gml: marks what the closed menu may have changed
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
     var _rt = __deulo_multiplayer_runtime();
     _rt.menu = undefined;
