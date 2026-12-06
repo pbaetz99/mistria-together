@@ -56,6 +56,11 @@ toast_lost             = "Lost connection to {}. Reconnecting..."
 toast_back             = "Back with {}."
 toast_went_to_bed      = "{} went to bed."
 
+# Updates of the mod and the connection program, shown once each ({} = the new version)
+toast_update_ready     = "An update is ready. It installs when you close the game."
+toast_updated          = "Updated to {}."
+toast_update_failed    = "The update did not work. Your old version is kept."
+
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
 quit_body              = "{} will be disconnected."
