@@ -455,10 +455,12 @@ function mp_npc_frame() {
     var _dt  = _now - _st.fat;
     _st.fat  = _now;
     if game_paused() { return; } // menus and talks stand still like solo; the next frame after them catches up (smoothing, or the snap)
-    if _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS || mp_npc_scene() || mp_local_only() || global[$ "mp_fade"] != undefined {
-        if _now - _st.pat > MP_NPC_PROBE_LOST_MS || _st.ploc != CURRENT_LOCATION_ID { mp_npc_follow_end(_st); }
+    var _p = global.mp_partner; // the host left this room: nobody drives the villagers any more, they must not stand still for the 8 s of "no probe"
+    if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
+        mp_npc_follow_end(_st);
         return;
     }
+    if mp_npc_scene() || mp_local_only() || global[$ "mp_fade"] != undefined { return; }
     var _t0 = get_timer();
     var _k  = clamp(_dt / MP_NPC_SMOOTH_MS, 0.1, 1);
     try {
