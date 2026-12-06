@@ -4,7 +4,7 @@ global.mp_last_weather    = undefined;
 global.mp_ver_noted       = undefined;  // partner version we already warned about this session
 
 global.mp_out_t           = 0;   // counts our writes of out.json; the partner sees it change while our game lives
-global.mp_seen_t          = {};  // player id -> { t, at } last change of that player's counter
+global.mp_seen_t          = {};  // player id -> { t, at, moved } last change of that player's counter (moved: it changed in this session)
 
 global.mp_remote_raw      = "";         // text of remote.json at the last parse, and what it parsed to (mp_read_state)
 global.mp_remote_data     = undefined;
@@ -415,7 +415,7 @@ function mp_state_is_stale(_s) {
     var _k = string(_s[$ "player_id"]);
     var _e = global.mp_seen_t[$ _k];
     var _now = current_time();
-    if _e == undefined || _e.t != _t { global.mp_seen_t[$ _k] = { t: _t, at: _now }; return false; }
+    if _e == undefined || _e.t != _t { global.mp_seen_t[$ _k] = { t: _t, at: _now, moved: _e != undefined }; return false; }
     return _now - _e.at > MP_PARTNER_STALE_MS;
 }
 
@@ -426,6 +426,9 @@ function mp_version_check() {
     if _p == undefined { return; }
     var _mv = string(_p[$ "mver"] ?? "");
     if _mv == DEULO_MP_VERSION || global.mp_ver_noted == _mv { return; }
+    // A relay that starts before the game's first write sends the file of the last session (an older version after an update).
+    var _e = global.mp_seen_t[$ string(_p[$ "player_id"])];
+    if _p[$ "t"] != undefined && (_e == undefined || !_e.moved) { return; }
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined || !mp_partner_connected() { return; }
     global.mp_ver_noted = _mv;
     show_debug_message("[MOMI-MP] partner runs mod version '" + _mv + "', ours is " + DEULO_MP_VERSION);

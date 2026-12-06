@@ -213,8 +213,8 @@ function mp_joiner_day_tick() {
     mp_request_world_resync();
 }
 
-// Two players in one double bed: host on the left, joiner on the right. The game shifts sleepers only for a
-// spouse (Furniture.gml:1928-1932); without this both would lie on exactly the same spot.
+// Two players in one bed: host on the left, joiner on the right, as far apart as the game puts a spouse (Furniture.gml:1928-1932:
+// 10 px in a double bed, 6 in a single one). The game shifts sleepers only for a spouse; without this both lie on the same spot.
 function mp_bed_side_tick() {
     if !instance_exists(obj_ari) { return; }
     var _ba = obj_ari.par.base_animation();
@@ -223,9 +223,10 @@ function mp_bed_side_tick() {
     var _b = ARI.last_bed_used;
     if _b == undefined || _b.location_id != CURRENT_LOCATION_ID { return; }
     var _n = GRID.node_parent[_b.ni];
-    if _n == undefined || _n.prototype[$ "bed_kind"] != BedKind.Double { return; }
+    if _n == undefined || _n.prototype[$ "bed_kind"] == undefined { return; }
     var _c = _n.top_left_x * 8 + bed_sleep_offset(_n.object_id).x;
-    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -10 : 10); }
+    var _off = (_n.prototype.bed_kind == BedKind.Double) ? 10 : 6;
+    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -_off : _off); }
 }
 
 // Abort sleep: in multiplayer the bed first only lays you down. The real sleep (end of day) starts once the
@@ -282,8 +283,12 @@ function mp_bed_wait_tick() {
     var _pzw = global.mp_partner != undefined && (global.mp_partner[$ "zw"] == true || global.mp_partner[$ "zz"] == true);
     var _was = global.mp_partner_zw;
     global.mp_partner_zw = _pzw;
-    // Not while we lie there too (the night starts anyway) or sit on our own end-of-day screen.
-    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep() { mp_presence_toast("toast_went_to_bed", true); }
+    // Not while we lie there too (the night starts anyway), sit on our own end-of-day screen, or at 2:00, when the partner
+    // fainted (her clock can run a few seconds behind his).
+    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep()
+        && CLOCK != undefined && CLOCK.time < hours(25) + minutes(59) {
+        mp_presence_toast("toast_went_to_bed", true);
+    }
 
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }
