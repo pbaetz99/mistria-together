@@ -604,7 +604,8 @@ function mp_lab_partner_kiss() {
 // ---------------------------------------------------------------- session
 
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
-// Tick cost (µs): last tick, max and average since the previous call (both reset here).
+// Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
+// max cost of each periodic job (mp_job_done names) since the previous call.
 function mp_lab_session() {
     var _in = instance_exists(obj_ari);
     var _rt = __deulo_multiplayer_runtime();
@@ -615,7 +616,9 @@ function mp_lab_session() {
         tick_us_avg: (_n > 0) ? (_rt.tick_us_sum / _n) : undefined,
         ticks:       _n,
         interval:    deulo_mp_sync_interval(),
+        job_us:      _rt[$ "job_us"] ?? {},
     };
+    _rt.job_us      = {};
     _rt.tick_us_max = 0;
     _rt.tick_us_sum = 0;
     _rt.tick_n      = 0;

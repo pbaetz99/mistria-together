@@ -71,6 +71,20 @@ function mp_ticks(_frames) {
     return max(1, round(_frames / deulo_mp_sync_interval()));
 }
 
+// Lab timing: max cost in microseconds per named job since mp_lab_session last read it.
+function mp_job_done(_name, _t0) {
+    var _rt = __deulo_multiplayer_runtime();
+    var _j  = _rt[$ "job_us"];
+    if (_j == undefined) { _j = {}; _rt.job_us = _j; }
+    _j[$ _name] = max(_j[$ _name] ?? 0, get_timer() - _t0);
+}
+
+function mp_timed(_name, _fn) {
+    var _t0 = get_timer();
+    _fn();
+    mp_job_done(_name, _t0);
+}
+
 function mp_sample() {
     if !instance_exists(obj_ari) { return; }
     array_push(global.mp_samples, {
@@ -117,14 +131,14 @@ function mp_tick() {
         global.mp_store_ref = [];
     } else {
         if CURRENT_LOCATION_ID != LocationId.Dungeon {  // the mine is per player: nothing there is shared
-            mp_scan_grid();
-            mp_scan_items();
-            mp_scan_storage();
+            mp_timed("scan_grid", mp_scan_grid);
+            mp_timed("scan_items", mp_scan_items);
+            mp_timed("scan_storage", mp_scan_storage);
         }
-        mp_scan_animals();
+        mp_timed("scan_animals", mp_scan_animals);
     }
-    mp_write_state();
-    mp_read_state();
+    mp_timed("write_state", mp_write_state);
+    mp_timed("read_state", mp_read_state);
     mp_sleep_gate_tick();
     mp_joiner_day_tick();
 }

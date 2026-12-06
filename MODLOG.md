@@ -2,6 +2,26 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Ruckler alle 3 s (Zweig feat/smooth, auf release/5.1.2)
+
+### Befund aus dem Code (Labor-Messung P1: Tick im Mittel 4 bis 5 ms, aber alle 3 s ein Tick von 20 bis 25 ms)
+- `mp_prog_fact_poll` (alle 180 Bilder): `T2R.read_world()` (nativ plus ein GML-Parse je Fakt), dann je Fakt Namenstest, `mp_prog_sig`, zwei Struct-Schreibzugriffe,
+  danach Vergleich und Löschprüfung, alles im selben Tick. Kosten wachsen mit der Zahl der Weltfakten (Tausende), das ist der Ausreißer. Nicht allein gemessen, nur aus Code und Takt geschlossen.
+- Die 7 Abfragen (Quests, Kisten, Museum, Siegel, Dorfbewohner, Tiere, Haus) liefen alle im selben Tick (alle 60 Bilder); `mp_prog_npc_poll` (`NpcId.LEN` mal `json_stringify`) und
+  `mp_prog_animal_poll` sind davon die größten. `mp_scan_storage` (alle 30 Bilder, alle Truhen der Welt mit `serialize` plus `json_stringify` je Platz) erklärt `mp_tick` max 5 bis 7 ms.
+  Alle 30 Bilder liest außerdem `deulo_mp_unfocus_tick` die Statusdatei (`mp_partner_connected`), auf einem Tick-Bild.
+- Pro Tick gleichbleibend (kein Ausreißer, nicht angefasst): `write_state` (JSON plus Datei schreiben), `read_state` (Datei lesen plus Parse), `mp_scan_grid`, `mp_scan_items`, `mp_scan_animals`, `mp_world_tick` (file_exists).
+
+### Änderung
+- Faktenabfrage in Scheiben (MpProgress.gml): `mp_prog_fact_begin` holt die Fakten einmal (`t2_read_world` roh, Rückfall `T2R.read_world`), `mp_prog_fact_step` parst, vergleicht und sendet
+  eine Scheibe je Tick (Ziel: ein Durchgang in 60 Bildern, danach eine Löschprüfung der verschwundenen Namen, ebenfalls in Scheiben). Gleiche Ereignisse `p_fc`, gleiche Basislinie;
+  Fakten, die während eines Durchgangs als Ereignis ankommen, lässt der Durchgang aus („touched“), damit nichts zurückgeschickt wird. Welt-Kopie und Pause der Joinerin verwerfen den Durchgang.
+- Die 7 Abfragen laufen je auf einem eigenen Tick (Siebtel der Periode, `mp_prog_poll_due`); Periode und Reihenfolge unverändert.
+- `mp_scan_storage`: jede Truhe weiter einmal je 30 Bilder, aber eine Scheibe der Liste je Tick; Neuaufbau der Liste weiter nur einmal je Periode.
+- Statusdatei-Lesen (`partner_up`) auf Bildphase 7 statt 0 (nie mit dem Tick im selben Bild, solange das Intervall kein Teiler von 7 ist).
+- Labor: `mp_lab_session` gibt unter `perf.job_us` den Höchstwert je Job zurück (`mp_job_done`, `mp_timed`), Test P2 in tests/lab/TESTS.md.
+- Spätere Erkennung: ein geänderter Fakt wird nach bis zu 3 s plus etwa 1 s gesendet (vorher 3 s).
+
 ## 06.12.2026 – Version 5.1.2 (Zweig release/5.1.2)
 
 ### Was sich für die Spielerinnen ändert

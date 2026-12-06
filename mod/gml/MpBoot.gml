@@ -65,7 +65,11 @@ function deulo_multiplayer_frame() {
         _rt.tick_us_sum = (_rt[$ "tick_us_sum"] ?? 0) + _us;
         _rt.tick_n      = (_rt[$ "tick_n"] ?? 0) + 1;
     }
-    deulo_mp_unfocus_tick(_rt.fc % DEULO_MP_UNFOCUS_FRAMES == 0);
+    // Phase 7, not 0: the status-file read must not land on a frame that also runs a tick (frames at multiples of the interval).
+    var _chk = _rt.fc % DEULO_MP_UNFOCUS_FRAMES == 7;
+    var _tu  = get_timer();
+    deulo_mp_unfocus_tick(_chk);
+    if (_chk) { mp_job_done("partner_up", _tu); }
 }
 
 function deulo_multiplayer_register_callbacks() {
