@@ -877,6 +877,14 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
   Ungeprüft: alles an Steams Verhalten (siehe Liste in `docs/STEAM-TEST.md`).
 
 
+### S5 Einladung über Steam (Zweig feat/steam-invite, noch nicht gelaufen)
+- Nur Regression im Labor: nichts davon darf sich bei Steam melden (das Labor-Relay läuft nie mit `--steam`). Prüfen: Co-op-Reiter bei Rolle Solo zeigt „Get Steam invites“ (ungetickt); bei Rolle host und Kästchen an die Zeile „Invite a Steam friend“, bei Kästchen aus nicht; Rolle join: keine Zeile. Tippen ohne Relay-Datei: Hinweis „No Steam friends online“.
+  Dateien in `lab.sh`-Ordner von Hand schreiben: `steam_friends.json` `{"rev":1,"friends":[{"name":"Anna","online":true,"playing":true}]}` – Liste zeigt „Anna (in game)“; Wahl schreibt `steam_invite_req.json` (`rev` 1, `index` 0, `seq`); `steam_invite_ack.json` `{"seq":<dieselbe>,"ok":true,"name":"Anna","why":""}` – Hinweis „Invite sent to Anna.“, ohne Antwort nach 5 s „Couldn't invite Anna. …“.
+  Rolle off, Kästchen an: `mp_alive` entsteht und wird etwa alle 10 s neu geschrieben (ohne Kästchen nie). `steam_invite.json` `{"seq":5,"from":"Max","token":true}`: Fenster „Join Max's farm?“ genau einmal; „Not now“ löscht die Datei, „Join“ setzt Rolle join und `mp_control.json` enthält `"invite":5`; ohne Token und ohne Code nennt das Fenster den Code. Rolle wechselt weg von join: kein `invite` mehr in der Datei.
+- Erwartet: wie beschrieben, keine neue Zeile `failed` oder `runtime error` in `lab.sh log a|b 300`.
+  Ungeprüft: alles im Spiel (Aussehen der Liste und des Fensters, Spaltenbreite, Namenslänge 16).
+
+
 ## P3 Sofort-Sync: Haken statt Takt (Zweig feat/realtime, docs/PLAN-REALTIME.md)
 
 Gilt für Quests, Museum, Welt-Fakten, NPC-Herzen und Geschenke, Heim und Deko, Abgabeboxen, Siegel. Die Spiel-Hooks markieren nur einen Bereich,

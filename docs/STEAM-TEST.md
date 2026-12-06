@@ -19,7 +19,7 @@ Es findet ihn selbst in den üblichen Steam-Ordnern. Sonst `--game-dir "<Pfad zu
 
 ## Schritt 0: Passt die Steam-Bibliothek des Spiels? (kein Steam-Start)
 
-Das Relay ruft 27 Funktionen aus der Steam-Bibliothek des Spiels auf. Dieser Befehl prüft, ob sie alle darin stehen,
+Das Relay ruft 33 Funktionen aus der Steam-Bibliothek des Spiels auf. Dieser Befehl prüft, ob sie alle darin stehen,
 ohne Steam zu starten (also auch bei laufendem Spiel unbedenklich). Beide Seiten, besonders Windows, denn
 `steam_api64.dll` muss nicht dieselbe SDK-Version haben wie `libsteam_api.so`:
 
@@ -27,7 +27,7 @@ ohne Steam zu starten (also auch bei laufendem Spiel unbedenklich). Beide Seiten
     Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-exports' -Wait   (Windows, danach notepad steam-exports.txt)
 
 Erwartet: letzte Zeile `RESULT: OK`. Bei `MISSING` bleibt Steam im Relay aus (eine Logzeile, keine Wiederholung);
-den Text bitte zurückschicken. Auf dem Linux-PC (Build 25915137) ist das Ergebnis `RESULT: OK, all 27 functions`.
+den Text bitte zurückschicken. Auf dem Linux-PC (Build 25915137) ist das Ergebnis `RESULT: OK, all 33 functions`.
 
 ## Schritt 1: Probe als AppID 480 (ohne Spiel)
 
@@ -130,3 +130,43 @@ Verhalten, kein Fehler im Relay, und trifft nur Sitzungen, in denen „Play over
 
 - `--partner <SteamID64>`: nur dieses Konto darf mitspielen (auch für die echte Sitzung).
 - `--game-dir "<Pfad>"`: Spielordner, falls er nicht von selbst gefunden wird.
+
+## Einladung über Steam (Zweig feat/steam-invite, Plan: `docs/PLAN-STEAM-INVITE.md`) – nie auf zwei PCs gelaufen
+
+Nur mit zwei Steam-Konten, die Freunde sind, zwei Spielkopien und gleichem Paketstand. PC A = Gastgeber (Nutzer), PC B = sie. Nie starten, solange ein PC mit Steam sonst gebraucht wird.
+Relays von Hand mit Fenster (`MomiMpRelay-mit-Fenster.exe`). Steam-Kästchen auf beiden an („Play over Steam“ bei A, „Get Steam invites“ bei B), ihr Code-Feld leer, außer wo vermerkt.
+Jeder Schritt: Uhrzeit, Erwartetes, Beobachtetes in die Tabelle unten. Schritt 0 zuerst: `steam-exports` muss `all 33 functions` melden (auch Windows).
+
+**T0 Sondierung** (mit `steam-probe --appid 480` oder dem Spiel; die Probe kann `SetRichPresence` und die Rückrufe noch nicht, dann gleich T1 bis T4 mit dem Spiel)
+1. A und B: Steam und Relay starten. A hostet (setzt `connect`). B öffnet die Freundesliste, Rechtsklick auf A: gibt es „Join Game“? Bildschirmfoto (U1, U6). Bei A, Rechtsklick auf B: „Invite to Game“? Bildschirmfoto.
+2. A lädt B im Spiel ein (T4 Schritt 2); B klickt die Einladung oder „Join Game“; im Relay-Log von B steht `[STEAM]` und die Einladung (U3, U4). Kommt nichts an: nur notieren, T2 bis T4 sind dann nicht prüfbar.
+3. B schließt das Spiel, klickt „Join Game“ erneut: startet Steam das Spiel, und erscheint danach das Fenster (U5)?
+
+**T1 Anzeige beim Gastgeber** A: Spiel, Rolle host, Kästchen an. B: nur Steam. B sieht bei A „Join Game“ und „Hosting a farm“. A stellt Rolle auf off oder Kästchen aus: nach etwa einer Minute weg.
+
+**T2 Beitritt mit laufendem Spiel** B: Spiel, Rolle off, Kästchen „Get Steam invites“ an. Relay-Log: Wartemodus offen (höchstens 40 s). B klickt „Join Game“ bei A: Fenster „Join A's farm?“ in unter 5 s (Zeit notieren). „Not now“: nichts passiert. Nochmal klicken, „Join“: Fenster nennt den Code (kein Token); Code eintragen, nochmal: Welt lädt (Ziel unter 15 s).
+
+**T3 Kalter Start** B beendet das Spiel, wartet, bis Steam „spielt“ nicht mehr zeigt (höchstens 2 Minuten), klickt „Join Game“. Erscheint nach dem Spielstart das Fenster ohne weiteren Klick? Wenn nicht: nach dem Start nochmal klicken; das Ergebnis entscheidet, ob die Anleitung den Zwei-Klick-Satz braucht.
+
+**T4 Einladung mit Token** B: Spiel läuft, Rolle off, Kästchen an, Code-Feld leer. A: Co-op, „Invite a Steam friend“, B wählen: Hinweis „Invite sent to …“ in unter 5 s, B bekommt die Steam-Einladung. B nimmt an: Fenster ohne Code-Satz, „Join“ lädt die Welt. Danach `steam_partner.txt` bei B = ID von A; kein Token in Datei oder Log (Suche nach den ersten Zeichen). Dieselbe Einladung nochmal anklicken: Beitritt scheitert oder verlangt den Code. Neue Einladung, 11 Minuten warten, annehmen: nur mit Code. Fehlerfälle: Steam bei A beendet, einladen: „Couldn't invite …“; zweites Konto kommt online zwischen Öffnen und Wahl: „The list changed.“
+
+**T5 Drittes Konto C (Freund von A), wenn möglich** C klickt „Join Game“ bei A: ohne Code kein Beitritt; fünf falsche Codes sperren C für 30 s; A und B bleiben unberührt.
+
+**T6 Aufräumen** B beendet das Spiel im Wartemodus: Relay gibt Steam nach spätestens 60 s frei, Steam zeigt B nicht mehr „spielt“ (Windows und Linux). A beendet das Spiel: „Join Game“ bei A verschwindet nach etwa einer Minute.
+
+**E1 Overlay (nur notieren)** A drückt im Spiel Shift+Tab, Freunde, Rechtsklick auf B: erscheint „Invite to Game“, und was bekommt B?
+
+Zurück zum alten Stand: Relay und Mod der Vorversion einspielen; die neuen Dateien (`steam_*.json`, `mp_alive`) sind harmlos. Hilft das nicht: Steam-Kästchen aus.
+
+| Schritt | Uhrzeit | Erwartet | Beobachtet |
+|---------|---------|----------|------------|
+| T0.1 | | „Join Game“ bei A sichtbar (U1) | |
+| T0.2 | | Rückruf 337 mit dem Einladungstext (U3, U4) | |
+| T0.3 | | Kalter Start liefert die Zeile (U5) | |
+| T1 | | „Hosting a farm“ ohne Token (U6) | |
+| T2 | | Fenster in unter 5 s | |
+| T3 | | Fenster nach Kaltstart | |
+| T4 | | Einladung ohne Code, kein Token in Datei/Log | |
+| T5 | | C ohne Code abgewiesen | |
+| T6 | | Steam wird freigegeben | |
+| E1 | | Notiz | |

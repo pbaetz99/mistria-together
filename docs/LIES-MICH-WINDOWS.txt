@@ -12,6 +12,18 @@ In diesem Ordner:
 Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta 3" (10 Minuten).
 
 
+Einladung über Steam (Test, ohne Adresse und Code)
+-------------------------------------------------
+Nur wenn ihr es ausprobieren wollt. Ohne das Häkchen bleibt Steam aus und alles läuft wie bisher.
+1. Ihr beide seid Steam-Freunde und habt dasselbe Paket (VERSION.txt gleich).
+2. Du: im Spiel Einstellungen > Co-op, bei "Farm: Solo" das Häkchen "Get Steam invites" setzen. Dann wartet das Spiel auf Einladungen.
+3. Dein Partner: "Farm: Open my farm", Häkchen "Play over Steam", dann "Invite a Steam friend" und dich in der Liste wählen.
+   (Statt der Einladung geht auch: in Steam bei ihm "Spiel beitreten".)
+4. Bei dir: In Steam die Einladung annehmen. Im Spiel kommt "Join ...'s farm?" - "Join" drücken, die Farm lädt.
+   Ohne Einladung (nur "Spiel beitreten") fragt das Spiel nach dem Einladungscode; den bekommst du von ihm (Co-op-Menü, "Invite code").
+5. Klappt es nicht oder nur halb: Uhrzeit und was du gesehen hast aufschreiben. Das ist der Test.
+
+
 Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 habt)
 -----------------------------------------------------------------------------
 Das ist ein Test-Stand. Vorher die Spielstände kopieren (Windows-Taste + R, eingeben: %LOCALAPPDATA%\FieldsOfMistria,

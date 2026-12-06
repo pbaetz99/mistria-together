@@ -2,6 +2,25 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Einladen über Steam (Zweig feat/steam-invite, Basis release/5.2-beta3, Plan `docs/PLAN-STEAM-INVITE.md`)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Steam wurde auf diesem PC nie initialisiert, im Spiel ist nichts gelaufen.** Das Steam-Kästchen bleibt aus; der IP-Weg ist unverändert.
+
+Neu:
+- Gastgeber (Rolle host, Steam an): Relay setzt Rich Presence `connect` ("momi1 <SteamID64>", kein Geheimnis) und `status`; in Steam steht bei Freunden „Join Game“. Zeile „Invite a Steam friend“ im Co-op-Reiter (Liste aus `steam_friends.json`, Wahl über Zeilennummer in `steam_invite_req.json`, Antwort `steam_invite_ack.json`); das Relay ruft `InviteUserToGame` mit „momi1 <ID> <Token>“. Token: 128 Bit, 10 Minuten, an den Freund gebunden, einmal nutzbar, nur im Speicher und in der Einladung (nie Datei oder Log). Der Gastgeber antwortet dem Hello dieses Freundes mit einem Schlüssel aus dem Token statt aus dem Code; kein Protokollwechsel.
+- Gast (Rolle off, Kästchen „Get Steam invites“): Wartemodus im Relay (`SteamInviteListener`) nur solange das Spiel Lebenszeichen zeigt (`out.json`, `mp_control.json`, neu `mp_alive` alle 10 s aus `mp_presence_off`). Rückruf 337 oder die Startzeile von Steam (kalter Start) wird zu `steam_invite.json`; das Spiel fragt „Join {}'s farm?“. „Join“ setzt `invite` in `mp_control.json`, das Relay tritt mit dem Schlüssel der Einladung bei (Host fest angegeben) und merkt ihn sich (`steam_partner.txt`).
+- Steam-Funktionen 27 auf 33 (`steam-exports`); fehlt eine, bleibt Steam aus mit einer Logzeile.
+- Neue Mod-Datei `gml/MpInvite.gml` statt in `MpMenu.gml` (die Datei war schon bei 785 Zeilen); `mp_presence_blocked()` in `MpPresence.gml` ist die vorher doppelt geschriebene Bedingung des „Farm closed“-Fensters.
+- Tests: `SteamInviteTests` (50 Fälle mit dem Fake: Presence setzen und löschen, Einladung, Rückruf zu Datei, Token-Regeln, Sperre nach 5 Fehlversuchen, kein Token in Log oder Datei, Wartemodus, `AutoRelay`); Mod-Seite im Labor-Block S5 (`tests/lab/TESTS.md`, noch nicht gelaufen).
+
+Abweichungen und Folgen, bewusst:
+- Der Token ist nach dem Beitritt verbraucht. Verbindet sie später neu (Abbruch, Spielstand neu laden), braucht sie den Einladungscode (der Gastgeber fällt auf den Code zurück). Wer einen gültigen Token hat, kann bis zu dessen Ablauf (10 Minuten) nicht mit dem Code beitreten.
+- Der Mod-Text sagt „invite code“ (Wort des Mods), nicht „join code“.
+- Ein Steam-Kästchen, das früher bei Rolle Solo schon an war, wirkt jetzt (Wartemodus). Kästchen aus: wie vorher.
+- Die Liste im Spiel zeigt höchstens 10 Freunde (die Datei hat bis zu 30).
+
+Ungeprüft (nur der Zwei-PC-Test klärt es, `docs/STEAM-TEST.md`): U1 „Join Game“ erscheint nur durch das Relay; U2 geteilte Rich Presence zwischen Spiel und Relay; U3 Rückruf 337 erreicht das Relay und nicht nur das Spiel; U4 Einladungstext kommt getrennt vom öffentlichen `connect` an; U5 `GetLaunchCommandLine` im Relay nach kaltem Start; U6 `status` ohne `steam_display`; U7 Haltbarkeit einer Einladung. Dazu: die 33 Namen in `steam_api64.dll` (nur die Linux-Bibliothek wurde mit `nm -D` geprüft), die Größe von `GameRichPresenceJoinRequested_t` (264 Byte), das Aussehen der Liste und des Fensters im Spiel.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
