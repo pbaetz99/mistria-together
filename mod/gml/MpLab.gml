@@ -980,8 +980,8 @@ function mp_lab_conn(_ip, _code) {
 // Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
 // queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
 // one event without its damage field, and a ghost whose puppet is gone for one draw.
-function mp_lab_drop(_name, _n) {
-    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + 48, obj_ari.y + 24); } // out of pick-up reach
+function mp_lab_drop(_name, _n, _dx) {
+    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
 function mp_lab_ev_spam(_n) {
