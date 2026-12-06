@@ -1009,7 +1009,9 @@ function mp_progress_tick() {
     }
     if (!instance_exists(obj_ari) || QUEST_LOG == undefined || NPCS == undefined
         || T2R == undefined || GRIDS == undefined) { return; }
+    var _tp = get_timer();
     mp_hook_install(); // per object instance, see MpHooks.gml
+    mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
     if (!_st.ready) { return; }
     _st.tc += 1;
@@ -1023,7 +1025,9 @@ function mp_progress_tick() {
         return;
     }
     // Each poll runs when it is due (the net) or when a game hook marked its area (MpHooks.gml).
+    _tp = get_timer();
     mp_prog_home_scalars(_st);
+    mp_job_done("p_home_sc", _tp);
     mp_prog_run(_st, 0, "quests", mp_prog_quest_poll);
     mp_prog_run(_st, 1, "boxes", mp_prog_tib_poll);
     mp_prog_run(_st, 2, "museum", mp_prog_museum_poll);
@@ -1042,7 +1046,9 @@ function mp_progress_tick() {
     // The full read of the world's facts (one native call, about 12 ms) is the net for facts written natively, which T2R.write does not
     // see. It starts when something that writes natively just ended (conversation, scene, new day, world copy) or, rarely, by itself
     // at a calm moment (MpHooks.gml mp_prog_fact_plan).
+    _tp = get_timer();
     var _w = mp_prog_fact_plan(_st);
+    mp_job_done("p_fact_plan", _tp);
     if (_w != undefined && mp_heavy_try()) {
         _st.fwant = undefined;
         _st.fgo = _w.why;

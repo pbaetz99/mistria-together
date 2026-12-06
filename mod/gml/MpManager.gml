@@ -83,7 +83,17 @@ function mp_job_done(_name, _t0) {
     var _rt = __deulo_multiplayer_runtime();
     var _j  = _rt[$ "job_us"];
     if (_j == undefined) { _j = {}; _rt.job_us = _j; }
-    _j[$ _name] = max(_j[$ _name] ?? 0, get_timer() - _t0);
+    var _us = get_timer() - _t0;
+    _j[$ _name] = max(_j[$ _name] ?? 0, _us);
+    if (_rt[$ "prof"] != undefined) { mp_prof_add(_name, _us); }
+}
+
+// Lab profile (mp_lab_prof): sum, count and max in us per job name since the lab turned it on or last took it.
+function mp_prof_add(_name, _us) {
+    var _p = __deulo_multiplayer_runtime().prof;
+    var _e = _p[$ _name];
+    if (_e == undefined) { _e = [0, 0, 0]; _p[$ _name] = _e; }
+    _e[0] += _us; _e[1]++; _e[2] = max(_e[2], _us);
 }
 
 function mp_timed(_name, _fn) {
@@ -162,8 +172,8 @@ function mp_tick() {
     mp_timed("npc", mp_npc_tick);
     mp_timed("write_state", mp_write_state);
     mp_timed("read_state", mp_read_state);
-    mp_sleep_gate_tick();
-    mp_joiner_day_tick();
+    mp_timed("sleep_gate", mp_sleep_gate_tick);
+    mp_timed("joiner_day", mp_joiner_day_tick);
 }
 
 // Running figures for "pf": sum, count and max of a measured cost (us, bytes) under a short key.
@@ -471,12 +481,18 @@ function mp_read_state() {
             mp_mine_depth_adopt(players[i][$ "mdl"]);
         }
         // One bad state (a mod cosmetic we lack, an odd field) must not stop the partner's events or the next player.
+        var _tg = get_timer();
         try { mp_update_ghost(players[i]); } catch (_e) { mp_prog_err("ghost", _e); }
+        mp_job_done("rs_ghost", _tg); _tg = get_timer();
         try { mp_apply_player_events(players[i]); } catch (_e) { mp_prog_err("events", _e); }
+        mp_job_done("rs_events", _tg);
     }
+    var _tn = get_timer();
     mp_version_check();
     mp_perf_log_partner();
+    mp_job_done("rs_misc", _tn); _tn = get_timer();
     mp_npc_apply(_fresh); // villagers of the host (MpNpc.gml)
+    mp_job_done("rs_npc", _tn);
 
     if !mp_is_host() {
         for (var i = 0; i < array_length(players); i++) {

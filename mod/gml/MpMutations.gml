@@ -18,8 +18,11 @@ global.mp_store_tc     = 0;
 global.mp_grid_hot_to  = 0;    // frame until which the grid scan runs every tick (mp_grid_heat)
 global.mp_grid_scan_fc = -1;   // frame of the last grid scan (mp_grid_flush)
 global.mp_grid_cal     = undefined;
+global.mp_grid_hot_n   = 0;       // hot scans so far (every MP_GRID_HOT_SIG_FRAMES one takes the signatures)
+global.mp_grid_paused  = false;   // game_paused() at the last grid scan check: the end of a pause heats the scan
 
 #macro MP_GRID_HOT_FRAMES   180  // after a use, interaction, placement or a menu: the grid scan runs every tick for this long (tool swings land late)
+#macro MP_GRID_HOT_SIG_FRAMES 9  // while hot, the object-id and terrain signatures (3 to 5 ms) are taken once per this many frames
 #macro MP_GRID_NET_FRAMES   30   // otherwise it looks once per this many frames: the net for what no hook marked
 #macro MP_STORE_COLD_FRAMES 120  // chests in other rooms: one look at each per this many frames while nothing is marked (30 while hot)
 
@@ -100,8 +103,10 @@ function mp_grid_nodes_kept(_b) {
 function mp_grid_take_terrain(_b, _emit) {
     var _gk  = GRID.node_terrain_ground_kind;
     var _wt  = GRID.node_terrain_is_watered;
+    var _tt  = get_timer();
     var _sig = json_stringify([_gk, _wt]);
-    if _sig == _b.tsig { return; }
+    mp_job_done("sg_tsig", _tt);
+    if (_sig == _b.tsig) { return; }
     var _n   = array_length(_gk);
     var _cgk = array_create(_n, undefined);
     var _cw  = array_create(_n, undefined);
@@ -155,8 +160,10 @@ function mp_grid_heat() {
     global.mp_grid_hot_to = __deulo_multiplayer_runtime().fc + MP_GRID_HOT_FRAMES;
 }
 
+// A pause (menu, scene, loading screen) is not hot by itself: hot scans stringify both terrain layers and the object ids every tick
+// (5 ms in the lab, 70 ms live in a scene). What a menu changes is marked by the hooks; the end of the pause heats (mp_grid_scan_due).
 function mp_grid_is_hot() {
-    return game_paused() || __deulo_multiplayer_runtime().fc < global.mp_grid_hot_to;
+    return __deulo_multiplayer_runtime().fc < global.mp_grid_hot_to;
 }
 
 // Is the grid scan due this tick? Hot: always (as before). Cold: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use
@@ -166,6 +173,9 @@ function mp_grid_scan_due() {
         if global.mp_grid_cal != undefined { mp_grid_heat(); }
         global.mp_grid_cal = CALENDAR.time;
     }
+    var _pz = game_paused();
+    if global.mp_grid_paused && !_pz { mp_grid_heat(); } // a menu closed: what it changed is looked at every tick for a while
+    global.mp_grid_paused = _pz;
     if mp_grid_is_hot() { mp_probe("grid_hot_scan"); return true; }
     var _p = mp_ticks(MP_GRID_NET_FRAMES);
     if global.mp_store_tc % _p == _p div 2 { mp_probe("grid_net_scan"); return true; }
@@ -205,14 +215,21 @@ function mp_scan_grid(_force = false) {
     }
 
     if !_force && !mp_grid_scan_due() { return; }
+    mp_job_done("sg_due", get_timer()); // count of scans that ran (the time is 0)
 
     // Cold net: the terrain signature (both layers as json, 3 to 4 ms in town) and the check below (2 to 3 ms) take turns, so no tick pays both.
     var _hot = _force || mp_grid_is_hot();
     if !_hot && (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 1 { mp_grid_take_terrain(prev, true); return; }
 
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
-    if mp_grid_nodes_kept(prev) {
+    // Hot: the two big signatures (object ids, terrain) only every MP_GRID_HOT_SIG_FRAMES, hit points, chests and crops every tick.
+    var _sig = !_hot || _force || (global.mp_grid_hot_n++ % mp_ticks(MP_GRID_HOT_SIG_FRAMES)) == 0;
+    var _tk = get_timer();
+    var _kept = !_sig || mp_grid_nodes_kept(prev);
+    if _sig { mp_job_done("sg_kept", _tk); }
+    if _kept {
         global.mp_grid_scan_fc = _fc;
+        var _tg = get_timer();
         for (var i = 0; i < array_length(prev.hps); i++) {
             var e = prev.hps[i];
             var h = e.node[$ "hitpoints"];
@@ -221,9 +238,12 @@ function mp_scan_grid(_force = false) {
             }
             e.hp = h;
         }
+        mp_job_done("sg_hps", _tg); _tg = get_timer();
         mp_scan_node_state(prev);
+        mp_job_done("sg_nstate", _tg); _tg = get_timer();
         mp_housing_scan_subs(prev);
-        if _hot { mp_grid_take_terrain(prev, true); }
+        mp_job_done("sg_housing", _tg);
+        if _hot && _sig { mp_grid_take_terrain(prev, true); }
         return;
     }
 

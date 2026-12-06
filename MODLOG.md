@@ -872,3 +872,11 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - **NS-6** (Caldarus): `npt` nur, wenn die Instanz hier existiert. Commit „talk event only for a villager that is here ...“.
 - **A3**, **NS-PERF-4** (Doku): 34 statt 56 Bewohner, Ruhelast der Vollprobe richtiggestellt, Labortests NS14 und NS15. Commit „NpcId.LEN is 34 ...“.
 - Offen: NS6 (doppelte Ankunftsaktionen) bleibt Laborfrage. Soft-Adoption (verfolgt, gleicher Ort) und Zurückhalten bei lokal vorne sind im Labor mit NS14 zu prüfen.
+
+### 06.12.2026 – Szenen- und Menü-Lag der Beitretenden (Zweig hotfix/scene-lag, Labor 7)
+- Befund: `mp_grid_is_hot()` (MpMutations.gml) hielt `game_paused()` (Menü, Szene, Ladebild) für heiß. Heiß heißt: jeder Takt `json_stringify` der Objekt-IDs und beider Geländeschichten (57k Zellen Hof, 97k Dorf) plus Listen. Im Labor je Takt 4,8 bis 5,6 ms in jeder Szene und bei offenem Menü statt 0,6 ms (Raster-Scan 3,0 bis 5,2 ms, davon sg_tsig 1,5 bis 2,8, sg_kept 1,9 bis 2,4). Dasselbe galt für `mp_scan_storage` (Truhen alle 30 Frames).
+- Auch ohne Pause: nach jedem Werkzeugschlag 180 Frames heiß, Takt 4,4 ms (Gießkanne alle 2 s, Labor).
+- Fix (2d171a2): Pause ist nicht mehr von sich aus heiß, ihr Ende heizt (`mp_grid_scan_due`); heiß nimmt die beiden großen Signaturen nur alle `MP_GRID_HOT_SIG_FRAMES` (9) Frames, Trefferpunkte, Truhen, Pflanzen weiter jeden Takt. Gemessen Joinerin: Pausenmenü 5,9 -> 0,75 ms, Szenen 4,8-5,6 -> 0,7-1,8 ms, heiß 4,4 -> 2,4 ms, Hof im Leerlauf 0,4-0,7 ms. Gelände (Hacke, Gießen) kam beim Host an.
+- Regel: Nie eine Dauerlast (json_stringify großer Felder, Listenläufe) an `game_paused()` oder eine Szene hängen; Menüs melden ihre Änderungen über die Hooks.
+- Messwerkzeug: `mp_lab_prof` (on/off/take, MpLab.gml) mit Teil-Timern über `mp_job_done`; Commits 7eaead9, 33e3942.
+- Offen (REFINE LATER): `t2_read_world` (Faktennetz) ist ein einziger nativer Aufruf von 11 bis 15 ms alle 3000 Frames und nach jeder Szene; Kaltnetz alle 30 Frames noch 1,5 bis 2,8 ms je Hälfte; Schwimmen/Bad (Ort 84) im Labor nicht nachgestellt; 69 ms live nicht erreicht (Labor 5-6 ms, also Faktor mehr als 10 auf der Joinerin: Hofgröße, GC, Drosselung).

@@ -968,6 +968,25 @@ function mp_lab_mine() {
 
 // ---------------------------------------------------------------- session
 
+// Cost profile of every mp_job_done job (MpBoot.gml f_*, t_*; MpManager.gml; MpProgress.gml; MpIntro.gml): "on" starts it, "off" stops it,
+// "take" returns { job: [average us, max us, count, total ms] } plus "frames" (frame_dt) and resets. Costs nothing while off.
+function mp_lab_prof(_cmd) {
+    var _rt = __deulo_multiplayer_runtime();
+    if _cmd == "on" { _rt.prof = {}; return "on"; }
+    if _cmd == "off" { _rt.prof = undefined; return "off"; }
+    var _p = _rt[$ "prof"];
+    if _p == undefined { return "off"; }
+    var _out = {};
+    var _ks = struct_get_names(_p);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _e = _p[$ _ks[_i]];
+        _out[$ _ks[_i]] = [round(_e[0] / _e[1]), _e[2], _e[1], round(_e[0] / 1000)];
+    }
+    _rt.prof = {};
+    if (GRID != undefined) { _out.grid_dx_dy_n = [GRID.dims.x, GRID.dims.y, array_length(GRID.node_object_id), CURRENT_LOCATION_ID]; } // size of the grid the terrain/object signatures stringify
+    return _out;
+}
+
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
 // Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
 // max cost of each periodic job (mp_job_done names) since the previous call.
@@ -1183,6 +1202,7 @@ function mp_lab_fake_version(_v) {
 
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
         mmapi_debug_register_fn("mp_lab_fact_write", mp_lab_fact_write, { description: "write a world fact: t2r (hooked), native (no hook), conv (native plus conversation-finished hook)" });
