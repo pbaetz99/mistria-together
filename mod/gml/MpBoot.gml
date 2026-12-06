@@ -51,7 +51,7 @@ function deulo_multiplayer_frame() {
     _rt.pf_last = _now_us;
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
-    if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
+    if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     if (deulo_mp_role() == "off") { mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back

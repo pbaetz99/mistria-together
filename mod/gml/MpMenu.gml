@@ -193,8 +193,10 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
     // The frame no longer runs mp_bed_wait_tick once the role is off, and the Dummy state has no exit of its own (AriFsm.gml:4079-4120).
     if (global.mp_bed_wait != undefined) { mp_bed_wait_end(); }
 
+    _rt.backup_due = undefined;
     if (!_restoring && (_new_role == "host" || _new_role == "join")) {
-        deulo_mp_hard_save("activating " + _new_role, _new_role);
+        if (instance_exists(obj_ari)) { deulo_mp_hard_save("activating " + _new_role, _new_role); }
+        else { _rt.backup_due = _new_role; } // chosen on the title: the first settled frame in the world saves (deulo_mp_backup_due)
     }
 
     // A world copy left by an earlier join session (the relay writes it even while the game sits on the title, and Back only
@@ -396,6 +398,16 @@ function deulo_mp_cycle_instance() {
 // mod data keeps a vanished or unreadable .sav from being replaced by a later state. No "save complete" toast.
 #macro DEULO_MP_BACKUP_IDENT_HOST 1000000001
 #macro DEULO_MP_BACKUP_IDENT_JOIN 1000000002
+
+// The backup owed since the role was chosen on the title (deulo_mp_set_role): once the world is there and no load fade
+// or scene holds it. Called from the frame (MpBoot) while obj_ari exists.
+function deulo_mp_backup_due() {
+    var _rt   = __deulo_multiplayer_runtime();
+    var _role = _rt[$ "backup_due"];
+    if (_role == undefined || _role != deulo_mp_role() || mp_world_fade_blocked()) { return; }
+    _rt.backup_due = undefined;
+    deulo_mp_hard_save("activating " + _role, _role);
+}
 
 function deulo_mp_hard_save(_reason, _role) {
     if (!instance_exists(obj_ari)) {
