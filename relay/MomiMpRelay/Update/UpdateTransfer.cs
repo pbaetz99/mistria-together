@@ -228,14 +228,11 @@ public sealed class UpdateTransfer
             Directory.CreateDirectory(_store.IncomingDir);
             _store.ClearIncoming(except: offer.Id + ".part");
             var part = new FileStream(_store.IncomingPart(offer.Id), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
-            // Resume: keep whole pieces only. A longer file than the offer is not ours to trust.
-            var whole = part.Length > offer.Size ? 0 : part.Length / ChunkBytes;
-            var keep = whole == offer.Chunks - 1 && part.Length == offer.Size ? offer.Size : whole * ChunkBytes;
-            if (part.Length >= offer.Size && part.Length == offer.Size)
-                keep = offer.Size;
+            // Resume: keep whole pieces only (a file of exactly the offered size is complete; a longer one is not ours to trust).
+            var keep = part.Length == offer.Size ? offer.Size : part.Length > offer.Size ? 0 : part.Length / ChunkBytes * ChunkBytes;
             part.SetLength(keep);
             part.Seek(keep, SeekOrigin.Begin);
-            var download = new Download(offer, part) { Next = (int)Math.Min(offer.Chunks, (keep + ChunkBytes - 1) / ChunkBytes), LastActivity = now };
+            var download = new Download(offer, part) { Next = (int)((keep + ChunkBytes - 1) / ChunkBytes), LastActivity = now };
             _download = download;
             if (download.Next > 0)
                 Say($"resuming at piece {download.Next} of {offer.Chunks}");
@@ -328,17 +325,12 @@ public sealed class UpdateTransfer
         using (var read = new FileStream(d.Part.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             read.ReadExactly(prefix);
         var total = UpdateBundle.HeaderLength(prefix);
-        if (total == 0 || (total > 0 && prefix.Length < total))
+        if (total == 0 || prefix.Length < total)
             return true; // header not complete yet: look again after the next window
-        var problem = total < 0 ? "not an update bundle" : UpdateBundle.TryReadHeader(prefix, _key, out var header);
-        if (problem is null)
-        {
-            _ = UpdateBundle.TryReadHeader(prefix, _key, out header);
-            var m = header!.Manifest;
-            problem = m.Seq != d.Offer.Seq || m.Version != d.Offer.Version || header.TotalLength != d.Offer.Size
-                ? "the bundle does not hold what the offer promised"
-                : null;
-        }
+        BundleHeader? header = null;
+        var problem = total < 0 ? "not an update bundle" : UpdateBundle.TryReadHeader(prefix, _key, out header);
+        if (problem is null && (header!.Manifest.Seq != d.Offer.Seq || header.Manifest.Version != d.Offer.Version || header.TotalLength != d.Offer.Size))
+            problem = "the bundle does not hold what the offer promised";
         if (problem is not null)
         {
             Abort(d, problem, countAttempt: true);
