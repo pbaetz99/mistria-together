@@ -23,14 +23,13 @@ sealed class ClientSession : IDisposable
     /// <summary>Cancelled when the session ends; stops its snapshot job and its read loop.</summary>
     public CancellationToken Closed => _closed.Token;
 
-    /// <summary>Set for carriers that want states on change and at most 10/s (Steam); null sends every update.</summary>
-    public readonly StateSendGate? Gate;
+    /// <summary>A state goes out only when it changed; a carrier that throttles (Steam) also waits at least 100 ms between two.</summary>
+    public readonly StateSendGate Gate;
 
     public ClientSession(IRelayPeer peer)
     {
         Peer = peer;
-        if (peer.ThrottlesStates)
-            Gate = new StateSendGate(TimeSpan.FromMilliseconds(100));
+        Gate = new StateSendGate(peer.ThrottlesStates ? TimeSpan.FromMilliseconds(100) : TimeSpan.Zero);
     }
 
     public bool Push(IRelayMessage message) => Outbox.Writer.TryWrite(message);

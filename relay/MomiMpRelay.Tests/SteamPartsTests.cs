@@ -33,6 +33,30 @@ public sealed class SteamPartsTests
         Assert.False(gate.ShouldSend("b", 9000));
     }
 
+    sealed class FakePeer(bool throttles) : IRelayPeer
+    {
+        public string Address => "fake";
+        public bool ThrottlesStates => throttles;
+        public bool IsConnected => true;
+        public void Send(byte[] packet) { }
+        public void Disconnect(RejectReason? reason = null) { }
+    }
+
+    /// <summary>The UDP joiner got every host tick (20/s) even when the partner's state was unchanged; now only a change goes out, at once.</summary>
+    [Fact]
+    public void EverySessionGatesUnchangedStatesAndOnlySteamWaitsBetweenThem()
+    {
+        var udp = new ClientSession(new FakePeer(false));
+        var steam = new ClientSession(new FakePeer(true));
+
+        Assert.True(udp.Gate.ShouldSend("a", 1000));
+        Assert.False(udp.Gate.ShouldSend("a", 1001));
+        Assert.True(udp.Gate.ShouldSend("b", 1001));
+        Assert.True(steam.Gate.ShouldSend("a", 1000));
+        Assert.False(steam.Gate.ShouldSend("b", 1050));
+        Assert.True(steam.Gate.ShouldSend("b", 1100));
+    }
+
     [Fact]
     public void RuntimeStartsSteamOnlyWhenAskedAndWhileTheGameRuns()
     {

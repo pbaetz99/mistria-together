@@ -60,10 +60,10 @@ public sealed class RelayHost
             foreach (var (session, _) in sessions)
                 if (session.PlayerId is { } pid)
                 {
-                    if (throttledOnly && session.Gate is null)
+                    if (throttledOnly && !session.Peer.ThrottlesStates)
                         continue;
                     var json = BuildRemoteJson(states, pid);
-                    if (session.Gate is { } gate && !gate.ShouldSend(json, Environment.TickCount64))
+                    if (!session.Gate.ShouldSend(json, Environment.TickCount64))
                         continue;
                     if (!session.Push(new RelayStateUpdate(JsonNode.Parse(json)!.AsObject())))
                         RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
@@ -172,7 +172,7 @@ public sealed class RelayHost
                     if (_crash?.TrySendPending(packet => RelayTransport.SendEncodedLocked(session, packet)) == true)
                         break;
                 // Wakes at once when out.json changes; a throttled (Steam) peer keeps the 50 ms step for its gate.
-                await outWatcher.WaitAsync(sessions.Keys.Any(s => s.Gate is not null), ct);
+                await outWatcher.WaitAsync(sessions.Keys.Any(s => s.Peer.ThrottlesStates), ct);
             }
         }
         catch (OperationCanceledException) { }
