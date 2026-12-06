@@ -49,7 +49,8 @@ function mp_npc_valid(_n) {
 // goes (par_NPC.gml:916-922); in Default or Pathfinding it would start a path from the wrong room and stop the game
 // (PathfindingUtils.gml:20 asserts the room, seen in the lab 06.12.2026 after the host left the room).
 function mp_npc_gone_here(_i) {
-    return NPCS[_i].location_position.location_id != CURRENT_LOCATION_ID;
+    var _lp = NPCS[_i].location_position;
+    return _lp != undefined && _lp.location_id != CURRENT_LOCATION_ID; // undefined: not placed yet (Npc.gml), nothing to take away
 }
 
 // Take the instance of _obj away the way the game's walk-out ends: in Dummy first, so nothing in this frame starts a path from it.
