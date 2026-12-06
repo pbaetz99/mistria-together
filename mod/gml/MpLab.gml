@@ -772,7 +772,9 @@ function mp_lab_bond_reset() {
     mp_mar_show_end(true);
     if !mp_bond_ready() { return "partner not ready"; }
     var _o = global.mp_bond;
-    _o.b = "none"; _o.wd = -1; _o.v += 1000000; _o.sc = false; _o.gd = -1;
+    // Above the partner's counter too: a married partner's state must not come back through reconcile before its own reset.
+    var _pv = (global.mp_partner != undefined && is_real(global.mp_partner[$ "mv"])) ? global.mp_partner.mv : 0;
+    _o.b = "none"; _o.wd = -1; _o.v = max(_o.v, _pv) + 1000000; _o.sc = false; _o.gd = -1; _o.gr = -1;
     if !mp_bond_stored(_o) { array_push(global.mp_bonds, _o); }
     global.mp_mar = mp_mar_new();
     return _o;
