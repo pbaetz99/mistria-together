@@ -41,7 +41,7 @@ except Exception:
     print("ERR")' "$e"
 }
 con() { # eine Konsolenzeile (F2); vor einem goto erst eine laufende Szene zu Ende klicken (goto in einer Szene stürzt das Spiel ab, ohne Sync)
-  [[ "$2" == goto* ]] && { scene_end || true; }
+  if [[ "$2" == goto* ]] && ! scene_end; then return 0; fi # still a scene: no goto
   "$T" cmd "$1" "$2" >/dev/null 2>&1; sleep 0.5
 }
 reps() { echo "${REPS:-$1}"; }
@@ -185,6 +185,7 @@ run_S11() { # Szene mit b im selben Raum (L-N13, W5)
 scene_end() { # lines on both sides until no scene runs on either (a goto during a running scene crashes the game by itself)
   local k; for ((k = 0; k < 120; k++)); do
     [[ "$(res a mp_lab_intro 'bool(r["sc"])')" == False && "$(res b mp_lab_intro 'bool(r["sc"])')" == False ]] && return 0
+    "$T" click a 1360 576; "$T" click b 1360 576; sleep 0.3 # a choice box: its first answer (mouse, e does not pick)
     "$T" key a e; "$T" key b e; sleep 1; ok_now || return 1
   done
   WHY="scene did not end"; return 1
