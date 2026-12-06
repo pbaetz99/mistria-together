@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – feat/relay-hello: Hallo mit Versionen, Update-Fortschritt im Host-Log, Update auch ohne Spielstand
+
+- Relay-Hallo (`mp_msg` `hello`: `mod` = `mver` aus out.json, `relay` = Version aus update/installed.json, `seq`, `os`, `role`), je Verbindung einmal mit dem ersten eigenen Zustand (Host: sobald der Zustand der Joinerin ankommt). Log je Seite: `[HOST] Partner: mod 5.2.0-beta4.3, relay seq 0, Linux, joiner`, bei anderer Mod-Version `MOD VERSIONS DIFFER …`, nach Wiederkehr mit neuem Stand `Partner now has seq 5 / version … (was seq 0 / …)`. Keine Spielernamen. Abwärtskompatibel ohne Aushandeln: alte Relays (beta4.x) werfen ein unbekanntes `mp_msg` wortlos weg (RelayMessageParser → null), Paket-Typ bleibt Json, also auch über Steam kein „Malformed“.
+- Host-Log beim Ausliefern eines Bündels (`UpdateTransfer.ServeAsync`): `[UPDATE] partner has fetched 25|50|75|100 % of seq N (version)`, je Schwelle und Bündel einmal.
+- Angebot und Download laufen, sobald die Gegenseite mit dem Code angemeldet ist (vorher erst nach dem ersten Spielerzustand; Host am Titel bot so nie an, live 18:41). Weltkopie hat weiter Vorrang (`_snapshotBusy`).
+- Tests 573 + 17 grün. Loopback (eigene Ordner, Ports 17781–17783, weil 7781 von linupd belegt war): neu/neu Hallo in beiden Logs; neuer Host gegen altes Relay (r52b4) als Joinerin und alter Host gegen neue Joinerin bleiben verbunden, Zustände laufen beidseitig.
+
 ## 06.12.2026 – 5.2.0-beta4.3.1
 
 - Nur Versionssprung, um das automatische Update auf ihrem PC im echten Betrieb zu prüfen (Mod und Relay inhaltlich wie 4.3).
