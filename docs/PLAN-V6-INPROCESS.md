@@ -406,3 +406,22 @@ Schlechter als heute bleiben, wie in Abschnitt 7 gesagt, die Absturzkopplung und
 
 ### Nicht geprüft
 Windows-Verhalten (A0.7), echtes Steam (A0.3/A0.4) und das Schreibverhalten von MOMI (R2) sind nicht gemessen. Die Zeilen- und Stundenzahlen des Plans sind nicht nachgerechnet.
+
+## Spiel-Hooks (06.12.2026, aus `v6-hooks-spike.md` mit Gegenprüfung K1–K12)
+
+Ziel: Joiner ohne die bekannten Abstürze, `fact_read` (11–12 ms je Takt) nur noch bei Laden, Zurücksetzen und als
+Gegenprobe. Ein nativer Heilhook ist nicht vorgesehen (Spike, Urteil zu Ziel 1). Nativ kommt nur der Beobachter H1.
+
+| # | Paket | Dateien | h | Abnahme | hängt an |
+|---|---|---|---|---|---|
+| AP23 | GML-Hülle `PATHFINDING.calculate_map_path`: Original rufen; bei Ausnahme im Raum `ItineraryItem(start, start, 0)`, außerhalb `(end, end, 0)`; in Szenen (`MIST.running`) Vanilla; einmal je Bewohner und Tag loggen; Einbau wie `T2R.write` (`[$ "__mp_..."]`) | `mod/gml/MpHooks.gml` | 4 | G-2.3 in beiden Fällen (im Raum, außerhalb), beide Rollen, kein Absturz | – |
+| AP24 | Joiner-Invariante je Bild vor `npcs_on_step`: Instanz im Raum mit Datenbankort ≠ `CURRENT_LOCATION_ID` und ohne Ausblenden → `Default`, `itinerary = undefined`, `instance_destroy`; Zähler mit Zustand und letztem Schreiber (K3) | `mod/gml/MpNpc.gml` | 3 | Labor: erzwungener Ortswechsel einer sichtbaren Instanz, kein „Location database mismatch“, Zähler zeigt die Quelle | – |
+| AP25 | Wunschbrunnen: Quelle belegen, Labor-Helfer `mp_lab_enter`/`mp_lab_farm` erst bei `CALENDAR != undefined` (K12) | `mod/gml/MpLab.gml` | 1 | Bericht ordnet den Absturz zu; Helfer vor Spielinit liefert „not ready“ | – |
+| AP26 | H1 Ladeteil, beide OS: Ziel aus der Tabelle bekannter Builds, sonst Muster A1/A2; Prolog-Prüfung; nahe Seite mit Weiterleitung und Trampolin (K6); ein ausgerichteter 8-Byte-Schreibvorgang auf dem Spielthread im ersten `GetNextCallback`; Filter über die Rücksprungadresse (K5); `hk_fact` als C mit Abwickelinfo (K10); Selbsttest `hook_facts=on\|miss:<schritt>\|off` in `shim_state`/`mp_status.json` | `shim-spike/hook_facts.c`, Ladeteil Linux/Windows | 13 | Harness mit nachgebauter Funktion (Prolog und Rumpf als Bytes) auf beiden OS; `miss` bei verfälschtem Muster, `rel32` nachgerechnet | AP4, AP5 |
+| AP27 | H1 Datenweg: Doppelpuffer ohne Sperre, Tausch im `GetNextCallback`-Hook (K7), `overflow` bei vollem Puffer oder Name > 63 Byte; Zeile `facts_dirty` über den vorhandenen Kanal; Mod: Namen nach `dfacts`, exakte Namen in Stücken statt `bulk` (K8), volle Abfrage bei `overflow`, Hook aus, Laden, Zurücksetzen und einmal je Spieltag (K11) | `shim-spike/hook_facts.c`, `net/files.c` bzw. Speicherkanal, `mod/gml/MpHooks.gml`, `MpProgress.gml` | 6 | TSan auf den Tausch; Mod-Test: gemeldete Namen gegen volle Abfrage | AP26, AP15a, AP22 |
+| AP28 | Gates H1: G-H1a (ein Spieltag mit Gespräch, Quest, Museum, Schlafen: jede Änderung der vollen Abfrage vorher gemeldet; Takt- und Bild-Maximum ohne `fact_read`), G-H1b (zweiter Spielstand in derselben Sitzung), G-H1c (gdb: wer ruft `insert` nach dem ersten `GetNextCallback`, K9) | Labor, VM | 10 | Ergebnis mit Beleg in `docs/v6-gates-2026-12-06.md`; Abbruch: G-H1c zeigt fremde Threads ohne sicheren Zeitpunkt → H1 bleibt aus, Abfrage wie heute | AP26, AP27 |
+| | **Summe** | | **37** | | |
+
+Reihenfolge: AP23 bis AP25 sofort und unabhängig vom Netzteil, denn sie heilen die heutigen Abstürze auch mit dem alten
+Relay. AP26 bis AP28 kommen nach AP4/AP5 in Welle 2. Nach jedem Spiel-Update erhebt das Offline-Skript die Muster und
+RVAs neu (Teil des Nachpatchs). Bis dahin meldet H1 `miss`, und der Mod fragt ab.

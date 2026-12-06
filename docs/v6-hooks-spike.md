@@ -271,3 +271,58 @@ Der Offset `0x1fd0` steht in A1 und wird beim Kalibrieren gegengeprüft: `map - 
 - G-2.3: Wegfehler im Labor erzwingen (Ziel auf blockiertes Feld), Hülle springt, kein Absturz, beide Rollen.
 - Offen: Bedeutung von `World+0x948`; Auslöser der Paniken in `pathfinding.rs`; Windows-Rumpf von
   `hyperpath_calculate_map_path` nicht verfolgt.
+
+## Gegenprüfung (06.12.2026, adversarial, nur gelesen)
+
+Nachgeprüft mit `objdump`, `readelf` und einem Byte-Scan über `.text` beider Binaries, dazu Vanilla-GML und `mod/gml`.
+
+**Bestätigt am Binary:**
+- A1 und A2 treffen auf beiden OS genau einmal (Linux `0x3e10e4`/`0x3e11a2`, Windows `0x140099876`/`0x140099925`).
+  Die `call`-Ziele sind `0x623220` bzw. `0x14024e540`, beide 16-Byte-ausgerichtet, die Prolog-Bytes stimmen. Die
+  ausgeschnittenen 5 bzw. 6 Byte enden auf einer Befehlsgrenze.
+- Direkte `call` auf `insert`: Linux 17, Windows 47. An keiner geprüften Aufrufstelle wird danach `rax`/`rdx` gelesen
+  (Linux alle 17, Windows 7 Stichproben). Ein `void`-Detour ist damit zulässig.
+- `t2_write_world_fact`: RefCell-Sperre (`cmp [rax],0` / `mov [rax],-1`). Der Schlüssel ist eine Kopie `{cap, ptr, len}`
+  bei `rsp+0x68`, der Wert kommt über `rcx`. Der Rumpf hat keinen `remove`-Zweig. Auch `t2_write_world_fact("held_item",
+  undefined)` (`T2r.gml:49`) ist also ein `insert`.
+- Die drei Absturztexte haben in beiden Binaries 0 Treffer. „No path could be constructed“ liegt in Linux bei Offset
+  `0x17e686`. Paniken in `pathfinding.rs`: `0x419c40` und `0x434100` werden nur aus `0x40a370` gerufen, `0x40a370` nur
+  aus `0x598010`, `0x598010` nur aus `0x47e010`. Dessen einzige Referenz ist die Relocation bei `0xe61a30`.
+- GML: `Pathfinding.gml:115/124/135`, `PathfindingSubTree.gml:31/35-39/94`, `Panic.gml:1`, `T2r.gml:35-48`,
+  `Game.gml:26/576`, `obj_wishing_well.gml:65` wie beschrieben. Windows ohne CFG (`0x8160`) bestätigt.
+
+**Korrekturen:**
+
+| # | Befund | Änderung |
+|---|---|---|
+| K1 | Die Windows-Prolog-Familie hat **13** Treffer, nicht 6. | Nur Zahl in 3.3; die Prolog-Prüfung am Ziel bleibt gültig. |
+| K2 | Nicht jeder `insert`-Aufruf trifft `World+0x1fd0`. Linux `0x41a8b7` füllt eine Tabelle auf dem Stapel (`lea rsi,[rsp+0x90]`), die `0x41a3b0` beim Laden per `movups` einsetzt. Windows: 17 Aufrufer liegen im t2-Bereich (`0x1400990d7`–`0x1400b08b6`), **30 weitere** in `0x14053c1c9`–`0x140569f75`, vermutlich vom Linker zusammengelegte fremde Tabellen, Thread unbekannt. | Der Zeigerfilter ist Pflicht (wie geplant). Die Zahlen in 3.1 bedeuten „Aufrufer von `insert`“, nicht „Faktschreiber“. |
+| K3 | **2.1, die Ursache widerspricht dem Code.** `mp_npc_adopt` zerstört die Instanz (`MpNpc.gml:318-322`), **bevor** Zeile 325 den Ort umschreibt. `mp_npc_unfollow` macht es ebenso (`:429-430`). Die vorgeschlagene Heilung gibt es also schon; die eigentliche Quelle ist offen. Kandidaten: Vanillas „trapped and will teleport“ (`PathfindingSubTree.gml:47-57`) lässt die Instanz 60 Takte mit fremdem Datenbankort stehen; daneben `T2R.schedule_reload`/`interrupt_npc` und Raumwechsel des Joiners. | Statt der „Invariante beim Übernehmen“ prüft der Joiner die Invariante **jedes Bild vor `npcs_on_step`**: Steht eine Instanz im Raum, zeigt ihr Datenbankort woanders hin und blendet sie nicht gerade aus, dann Zustand `Default`, `itinerary = undefined` und `instance_destroy` (Muster `:429-430`). Dazu ein Zähler je Fund mit Zustand und letztem Schreiber. Das heilt jede Quelle und belegt nebenbei, welche es ist. |
+| K4 | **2.3: Die Hülle heilt im Raum nicht.** Wenn Startort und Ziel beide im aktuellen Raum liegen, springt `(end, end, 0)` nicht (`PathfindingSubTree.gml:35`). Die Instanz geht nach `Pathfinding` und rechnet einen lokalen Weg von Ziel zu Ziel. Ist das Ziel gesperrt (Variante „inaccessible position“), endet das in `par_NPC.gml:174` (`crash` „cannot get to their destination“); der Absturz wandert nur weiter. | Die Hülle unterscheidet zwei Fälle. Gilt `start.location_id == CURRENT_LOCATION_ID`, gibt sie `ItineraryItem(start, start, 0)` zurück: Der Bewohner bleibt stehen, der Weg ist sofort fertig, beim Joiner korrigiert die nächste Übernahme. Sonst gibt sie `(end, end, 0)` zurück wie geplant. G-2.3 deckt beide Fälle ab. Annahme bis zum Gate: Der Weg von `start` zu `start` gelingt, weil die Instanz dort steht. |
+| K5 | **H1-Kalibrierung.** Der Pseudocode kalibriert nur, solange `!kalibriert`; der Text verlangt aber Neukalibrieren. Der Zeiger `World` liegt im Heap hinter der RefCell (`[rax+8]`) und kann sich ändern. | Ersetzen durch die Rücksprungadresse. Der Detour wird per `jmp` betreten, `__builtin_return_address(0)` bzw. `_ReturnAddress()` zeigt also in den Aufrufer von `insert`. Ist das die Stelle nach dem `call` in `t2_write_world_fact` (A2-Treffer `+0x17`: Linux `0x3e11b9`, Windows `0x14009993c`), dann gilt `facts_map = map`. Das ist exakt, wird jedes Bild aufgefrischt (`T2R.update`) und braucht weder Schlüsselvergleich noch den Zustand `nocal`. |
+| K6 | **Sprungweite.** Die geladene `.so` liegt auf Linux praktisch immer mehr als ±2 GiB vom PIE entfernt. Ein `E9 rel32` direkt auf `hk_fact` würde abgeschnitten und ins Leere springen. Abschnitt 4 nennt nur das Trampolin. | Die nahe Seite trägt zwei Stücke: die Weiterleitung `FF 25 00000000 <abs64 hk_fact>` und das Trampolin. `insert` springt per `E9` auf die Weiterleitung. Der Selbsttest rechnet `rel32` vor dem Schreiben nach. |
+| K7 | **Satz mit `dirty_mu`/`trylock`.** Rund 600 Schreibvorgänge je Sekunde treffen auf einen Netz-Thread, der die Sperre für bis zu 16 KiB hält. `dropped` steigt dann gelegentlich, es folgt eine volle Abfrage, und damit kommt genau der Ruckler zurück. Bei 256 Plätzen per Hash überschreibt eine Kollision einen Namen; ein auf 63 Byte gekürzter Name liefert beim Mod `undefined`. | Doppelpuffer ohne Sperre: Nur der Spielthread kommt durch den Filter und schreibt in Puffer A (offene Adressierung mit Namensvergleich). Im vorhandenen `GetNextCallback`-Hook tauscht er A und B per Atomic, sobald der Netz-Thread B freigegeben hat; das ist O(1) und passt zu Plan 1.2. Ist der Puffer voll oder ein Name länger als 63 Byte, setzt der Hook `overflow`, und der Mod macht eine volle Abfrage. |
+| K8 | Der Mod gibt mehr als `MP_HOOK_FACT_BULK` (200) Namen an die volle Abfrage ab (`MpHooks.gml:355`). Bei jedem neuen Tag käme so der 11–12-ms-Takt zurück. | Namen aus H1 sind exakt: in Stücken je Takt prüfen statt `bulk`. Die Regel `bulk` bleibt nur für den Rückfall ohne Hook. |
+| K9 | **Patch-Wettlauf.** Der 8-Byte-Schreibvorgang ist atomar. Er schützt aber keinen Thread, der gerade mitten im alten Prolog steht (Linux Byte 1–4, Windows Byte 2–5). Der Spielthread ist ausgeschlossen, denn er steht im Hook. Andere Threads kommen nur über `0x598010` (Funktionszeiger, Thread unbekannt) bzw. die 30 Windows-Aufrufer aus K2 in Frage. | Neues Gate **G-H1c** (Labor, beide OS): per gdb je Thread zählen, wer `insert` ab dem ersten `GetNextCallback` ruft. Ist es nur der Spielthread, ist der Wettlauf ausgeschlossen. Sonst wird erst nach dem Ende dieser Aufrufe gepatcht (Kriterium aus dem Gate). |
+| K10 | **Abwickeln.** Eine Rust-Panik in `insert` (Kapazitätsüberlauf) wickelt durch `hk_fact` ab. | `hk_fact` als normales C mit Abwickelinfo bauen (Linux `.eh_frame`, Windows `.pdata`, Standard bei gcc/clang/mingw-w64 x64), ohne handgeschriebenen Assembler-Rahmen. Weiterleitung und Trampolin enthalten nur `push`/`jmp` und stehen nie in der Rückkehrkette. |
+| K11 | Risiko 1 ist unvollständig: Auch `remove`, `clear` und `retain` auf der Tabelle laufen nicht durch `insert`; Linux z. B. `0x3e07a3` (`begin_game`) und `0x3e0fff` (Zurücksetzen). | Bekannte Fälle sind Laden und Zurücksetzen (volle Abfrage). Unbekannte fängt nur die tägliche Gegenprobe; sie bleibt deshalb Pflicht. |
+| K12 | **2.5, die Quelle ist falsch zugeordnet.** Außerhalb der Labor-Helfer wechselt der Mod keinen Raum: `goto_*` steht nur in `MpLab.gml:441/446`, erreichbar nur über den Debug-Agenten. Der Wunschbrunnen-Absturz kam also aus einem Laborlauf oder aus einem Vanilla- bzw. Weltkopie-Weg. | Das Arbeitspaket schrumpft: zuerst die Quelle belegen (Bericht und Laborprotokoll), dann die Labor-Helfer mit `CALENDAR != undefined` absichern. Einen Eingriff in die Raumwechsel des Spiels gibt es erst, wenn ein Weg ohne Labor belegt ist. |
+
+**Können die Hooks selbst Schaden anrichten?** H1 ändert weder Argumente noch Rückgabe. Mit K5–K10 bleiben zwei Restrisiken.
+Das erste ist der Patch-Wettlauf (K9, Gate). Das zweite sind unsichtbare Schreiber (K11, Gegenprobe): Sie erzeugen keinen
+Absturz, aber kurzzeitig eine abweichende Partnerwelt bis zur nächsten vollen Abfrage. Die GML-Hüllen ersetzen einen
+Absturz durch einen Sprung oder durch Stehenbleiben (K4). Beim Joiner überschreibt die nächste Übernahme vom Host diesen
+lokalen Unterschied. Beim Host ist er sichtbar, aber spielbar. Ein Thread-Problem gibt es nicht, denn die Faktentabelle
+und die VM gehören allein dem Spielthread (nicht-atomare RefCell).
+
+**Tragen die Muster über Updates?** Nein, nicht verlässlich. A1 und A2 hängen an der Registerwahl, an Stapeloffsets
+(`0x80/0x68/0x28` bzw. `0x90/0x78/0x38`) und am Layout von `World` (`0x1fd0`). Jeder Neubau mit Änderungen an `t2.rs`
+oder `World` verfehlt sie. Der Ausgang ist dann `miss`, und der Mod fragt wie heute ab: Das scheitert sicher, ohne
+Absturz. Die Prolog-Prüfung verhindert ein falsches Ziel. Für den Nachpatch gibt es ein Offline-Skript, das den Weg
+neu ableitet: Registrierung `t2_write_world_fact` → Vtable Slot 3 → Shim → Rumpf → erster `call` auf ein Ziel mit
+`insert`-Prolog. Es schreibt Muster und RVA in die Tabelle bekannter Builds. Im Spiel selbst sucht der Ladeteil nur.
+
+**Urteil:** Die Belege tragen (Adressen, Muster und Aufrufzahlen am Binary nachgeprüft, Abweichungen K1/K2 ohne
+Folgen). H1 ist nach K5–K10 ein sicherer Beobachter. Bei den GML-Heilungen muss 2.3 nach K4 geändert werden. Für 2.1 ist
+die Ursache falsch (K3), für 2.5 die Quelle (K12); beide werden als Invariantenprüfung bzw. Belegsuche neu geschnitten.
+Nicht geprüft: Windows-Rumpf von `hyperpath_calculate_map_path`, Thread von `0x598010`, Laufzeitverhalten (alles Gate).
