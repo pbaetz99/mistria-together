@@ -102,6 +102,69 @@ public sealed class SteamPartsTests
     }
 
     [Fact]
+    public void RuntimeLetsGoOfSteamSoonAfterTheGameProcessIsGoneAndWaitsForIt()
+    {
+        var net = new FakeSteamNetwork();
+        var api = net.Add(1, "Me");
+        var created = 0;
+        bool alive = true, process = true;
+        long now = 0;
+        var runtime = new SteamRuntime(() => { created++; return api; }, () => alive, () => now, grace: TimeSpan.FromSeconds(60),
+            retryAfter: TimeSpan.FromSeconds(3), gameProcess: () => process, processGrace: TimeSpan.FromSeconds(5));
+        var inbound = new List<SteamInbound>();
+        Assert.Same(api, runtime.Poll(inbound));
+        now = 1000;
+        Assert.Same(api, runtime.Poll(inbound)); // process seen
+
+        process = false; // closed; its files stay fresh for up to 30 s
+        now = 2000;
+        Assert.Same(api, runtime.Poll(inbound));
+        now = 6000;
+        Assert.Same(api, runtime.Poll(inbound)); // inside the 5 s against a missed look
+        Assert.False(api.Disposed);
+
+        now = 7000;
+        Assert.Null(runtime.Poll(inbound));
+        Assert.True(api.Disposed);
+
+        // No new start while no game process runs, fresh files or not.
+        for (now = 11_000; now < 40_000; now += 1000)
+            Assert.Null(runtime.Poll(inbound));
+        Assert.Equal(1, created);
+        Assert.Equal("the game has closed", runtime.LastError);
+
+        process = true;
+        now += 3000;
+        Assert.Same(api, runtime.Poll(inbound));
+        Assert.Equal(2, created);
+    }
+
+    [Fact]
+    public void RuntimeKeepsTheOldGraceWhileTheGameProcessRunsOrWasNeverSeen()
+    {
+        foreach (var process in new[] { true, false })
+        {
+            var net = new FakeSteamNetwork();
+            var api = net.Add(1, "Me");
+            var alive = true;
+            long now = 0;
+            var runtime = new SteamRuntime(() => api, () => alive, () => now, grace: TimeSpan.FromSeconds(60),
+                gameProcess: () => process, processGrace: TimeSpan.FromSeconds(5));
+            var inbound = new List<SteamInbound>();
+            Assert.Same(api, runtime.Poll(inbound));
+
+            alive = false; // a hanging game writes nothing; a process that cannot be seen counts as never seen
+            for (now = 1000; now <= 60_000; now += 1000)
+                Assert.Same(api, runtime.Poll(inbound));
+            Assert.False(api.Disposed);
+
+            now = 62_000;
+            Assert.Null(runtime.Poll(inbound));
+            Assert.True(api.Disposed);
+        }
+    }
+
+    [Fact]
     public void RuntimeRetriesAfterAFailureOnlyAfterTheWait()
     {
         var created = 0;

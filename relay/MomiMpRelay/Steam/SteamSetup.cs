@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MomiMpRelay.Networking;
 
 namespace MomiMpRelay.Steam;
@@ -15,6 +16,20 @@ public static class SteamSetup
         new[] { "out.json", "mp_control.json", "mp_alive" }.Any(name =>
             DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(mpDir, name)) < FreshOutJson);
 
+    /// <summary>A process named FieldsOfMistri* (Windows, and /proc on Linux, where the name is cut to 15 characters). Reading only, never ends one.</summary>
+    public static bool GameProcessRunning()
+    {
+        foreach (var process in Process.GetProcesses())
+            using (process)
+                try
+                {
+                    if (process.ProcessName.StartsWith("FieldsOfMistri", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { } // ended while we looked: not the game
+        return false;
+    }
+
     public static string LibraryPath(SteamOptions options) =>
         SteamLibrary.FindLibrary(options.GameDir ?? Environment.GetEnvironmentVariable("MOMI_GAME_DIR"),
             AppContext.BaseDirectory, SteamLibrary.DefaultSteamRoots())
@@ -22,7 +37,7 @@ public static class SteamSetup
 
     /// <summary>Not started yet: Steam is only touched when the runtime is first asked for it.</summary>
     public static SteamRuntime Runtime(SteamOptions options, Func<bool> gameAlive) =>
-        new(() => SteamworksApi.Create(LibraryPath(options), options.AppId), gameAlive);
+        new(() => SteamworksApi.Create(LibraryPath(options), options.AppId), gameAlive, gameProcess: GameProcessRunning);
 
     public static IPeerListener Host(SteamOptions options, string mpDir, Func<bool> gameAlive) =>
         new SteamHostListener(Runtime(options, gameAlive), options.Partner, invites: new SteamInviteHost(mpDir));
