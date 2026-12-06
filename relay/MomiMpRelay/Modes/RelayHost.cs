@@ -49,6 +49,8 @@ public sealed class RelayHost
         // Host-wide, so a reconnect does not reset it (there is only one remote slot).
         var snapshotGate = new SnapshotRequestGate(RelayLimits.SnapshotRequestMinInterval);
         var snapshotDropLogged = false;
+        // A request that came too soon is served once the gap has passed: the joiner sends one per connect and then waits.
+        ClientSession? snapshotPending = null;
         var crashIntake = new CrashIntake();
         var hostToken = new object();
         string? hostPid = null;
@@ -247,25 +249,7 @@ public sealed class RelayHost
             var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
             if (message is SnapshotRequest)
             {
-                if (!snapshotGate.TryBegin(DateTime.UtcNow))
-                {
-                    if (!snapshotDropLogged)
-                        RelayLogger.Info($"[HOST] Snapshot request from {session.Peer.Address} came within {RelayLimits.SnapshotRequestMinInterval.TotalSeconds:0}s of the last one; dropped (the game asks again).");
-                    snapshotDropLogged = true;
-                    return;
-                }
-                snapshotDropLogged = false;
-                // Off the read loop, so state packets keep flowing while the game builds the snapshot.
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await SendSnapshot(session, session.Closed);
-                    }
-                    catch (OperationCanceledException) { }
-                    catch (Exception ex) { RelayLogger.Error($"[HOST] Snapshot for {session.Peer.Address} failed: {ex.Message}"); }
-                    finally { snapshotGate.End(DateTime.UtcNow); }
-                }, token);
+                RequestSnapshot(session, token);
                 return;
             }
             if (message is not PlayerState state)
@@ -296,6 +280,36 @@ public sealed class RelayHost
             if (hostPid is not null)
                 await WriteRemoteIfChanged(hostPid, token);
             PushToAll();
+        }
+        void RequestSnapshot(ClientSession session, CancellationToken token)
+        {
+            if (!snapshotGate.TryBegin(DateTime.UtcNow))
+            {
+                if (!snapshotDropLogged)
+                    RelayLogger.Info($"[HOST] Snapshot request from {session.Peer.Address} came within {RelayLimits.SnapshotRequestMinInterval.TotalSeconds:0}s of the last one; dropped for now, served once the gap has passed.");
+                snapshotDropLogged = true;
+                // The first waiter arms the retry; a later one (a reconnect) takes its place and is the one served.
+                if (Interlocked.Exchange(ref snapshotPending, session) is null)
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(RelayLimits.SnapshotRequestMinInterval, token);
+                        if (Interlocked.Exchange(ref snapshotPending, null) is { } waiting && !waiting.Closed.IsCancellationRequested)
+                            RequestSnapshot(waiting, token);
+                    }, token);
+                return;
+            }
+            snapshotDropLogged = false;
+            // Off the read loop, so state packets keep flowing while the game builds the snapshot.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await SendSnapshot(session, session.Closed);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { RelayLogger.Error($"[HOST] Snapshot for {session.Peer.Address} failed: {ex.Message}"); }
+                finally { snapshotGate.End(DateTime.UtcNow); }
+            }, token);
         }
         async Task SendSnapshot(ClientSession session, CancellationToken token)
         {
