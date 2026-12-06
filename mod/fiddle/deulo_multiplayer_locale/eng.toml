@@ -33,7 +33,7 @@ popup_role             = "Choose how to play"
 popup_invite           = "Invite a friend"
 popup_host_ip          = "Host's address"
 popup_join_code        = "Invite code (ask the host)"
-popup_join_code_host   = "Invite code (tell your partner; type - to clear)"
+popup_join_code_host   = "Invite code (tell your partner)"
 popup_port             = "Port"
 popup_interval         = "Sync every N frames (1-30)"
 
