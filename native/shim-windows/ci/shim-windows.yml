@@ -39,16 +39,20 @@ jobs:
           mkdir -p out/normal out/lab
           clang $CF -c steam_api64_proxy.c -o out/normal/proxy.obj
           clang $CF -c ../common/channel.c -o out/normal/channel.obj
-          lld-link /dll /noentry /entry:DllMain /nodefaultlib /def:steam_api64.def /out:out/normal/steam_api64.dll out/normal/*.obj k32.lib
+          lld-link /dll /entry:DllMain /nodefaultlib /def:steam_api64.def /out:out/normal/steam_api64.dll out/normal/*.obj k32.lib
           clang $CF -DMP_FAKE_STEAM -c steam_api64_proxy.c -o out/lab/proxy.obj
           clang $CF -c ../common/channel.c -o out/lab/channel.obj
           clang $CF -c fake_steam.c -o out/lab/fake.obj
-          lld-link /dll /noentry /entry:DllMain /nodefaultlib /def:steam_api64.lab.def /out:out/lab/steam_api64.dll out/lab/*.obj k32.lib
+          lld-link /dll /entry:DllMain /nodefaultlib /def:steam_api64.lab.def /out:out/lab/steam_api64.dll out/lab/*.obj k32.lib
       - name: Check imports are kernel32 only
         run: |
           export PATH="/c/Program Files/LLVM/bin:$PATH"
           llvm-readobj --coff-imports out/normal/steam_api64.dll | grep -E "Name:|Symbol:"
           ! llvm-readobj --coff-imports out/normal/steam_api64.dll | grep "Name:" | grep -vi kernel32
+      - name: Check DllMain is the entry point (else g_init_mu stays uninitialised and the game hangs)
+        run: |
+          export PATH="/c/Program Files/LLVM/bin:$PATH"
+          for d in normal lab; do llvm-readobj --file-headers out/$d/steam_api64.dll | grep -q 'AddressOfEntryPoint: 0x[1-9A-F]'; done
       - uses: actions/upload-artifact@v4
         with:
           name: steam_api64-proxy

@@ -33,11 +33,11 @@ llvm-dlltool -m i386:x86-64 -d kernel32_imports.def -l /tmp/k32.lib
 CF="--target=x86_64-pc-windows-msvc -ffreestanding -fno-builtin -fshort-wchar -O2 -Wall -Wextra -Werror -std=c11 -fno-stack-protector"
 clang $CF -c steam_api64_proxy.c -o proxy.obj
 clang $CF -c ../common/channel.c -o channel.obj
-lld-link /dll /noentry /entry:DllMain /nodefaultlib /def:steam_api64.def /out:steam_api64.dll proxy.obj channel.obj /tmp/k32.lib
+lld-link /dll /entry:DllMain /nodefaultlib /def:steam_api64.def /out:steam_api64.dll proxy.obj channel.obj /tmp/k32.lib
 # Labor-Variante: -DMP_FAKE_STEAM bei beiden Proxy-Compilern, zusätzlich fake_steam.c, /def:steam_api64.lab.def
 ```
 
-Prüfen: `llvm-readobj --coff-imports steam_api64.dll` (nur KERNEL32), `llvm-readobj --coff-exports steam_api64.dll`
+Prüfen: `llvm-readobj --file-headers steam_api64.dll | grep -q 'AddressOfEntryPoint: 0x[1-9A-F]'` (DllMain ist Einstiegspunkt, sonst bleibt `g_init_mu` uninitialisiert und das Spiel hängt in `SteamAPI_InitFlat`; nie `/noentry`), `llvm-readobj --coff-imports steam_api64.dll` (nur KERNEL32), `llvm-readobj --coff-exports steam_api64.dll`
 (Forwarder zeigen `ForwardedTo: steam_api64_orig.<Name>`, auch `GetAchievement`; als Code nur `mp_shim_marker`, `SteamAPI_InitFlat`, `SetAchievement`).
 
 ## 1. mingw-w64 (ungetestet)
