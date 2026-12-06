@@ -205,9 +205,7 @@ public sealed class RelayHost
                 }
                 // A throttled (Steam) peer may have been held back by the 100 ms gap; the next due state goes out here.
                 PushToAll(throttledOnly: true);
-                foreach (var (session, _) in sessions)
-                    if (_crash?.TrySendPending(packet => RelayTransport.SendEncodedLocked(session, packet)) == true)
-                        break;
+                // The host keeps its own crash reports (saved locally); only the joiner sends hers to the host.
                 // Wakes at once when out.json changes; a throttled (Steam) peer keeps the 50 ms step for its gate.
                 await outWatcher.WaitAsync(sessions.Keys.Any(s => s.Peer.ThrottlesStates), ct);
             }

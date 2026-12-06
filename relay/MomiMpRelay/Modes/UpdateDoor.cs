@@ -21,6 +21,8 @@ public sealed record LastSession(string Mode, string Where, int Port, string Cod
 public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientTransport>? transport = null,
     Func<TimeSpan, CancellationToken, Task>? delay = null)
 {
+    public const string AllowWeakFile = "allow_weak_door";
+
     public static readonly TimeSpan AskEvery = TimeSpan.FromMinutes(2), MaxWait = TimeSpan.FromMinutes(32);
     const string FileName = "last_session.json";
     readonly Func<string, int, string, IClientTransport> _transport = transport
@@ -76,10 +78,15 @@ public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientT
             if (last.Mode != "host" && !File.Exists(kit.Store.OfferFile))
                 return 0;
             // Open around the clock, a weak code would be guessed in days despite HandshakeGuard; the game only warns about it.
+            // Temporary override by the host (file update/allow_weak_door): lets a partner on an old weak code still get the update.
             if (RelayProtocol.IsWeakCode(last.Code))
             {
-                RelayLogger.Info("[UPDATE] Join code is weak; no update door (choose a new invite code).");
-                return 0;
+                if (!File.Exists(Path.Combine(kit.Store.Root, AllowWeakFile)))
+                {
+                    RelayLogger.Info("[UPDATE] Join code is weak; no update door (choose a new invite code).");
+                    return 0;
+                }
+                RelayLogger.Info("[UPDATE] Join code is weak, but update/" + AllowWeakFile + " allows the update door for now. Remove the file to close it.");
             }
             return await ListenAsync(last.Port, key, ct);
         }
