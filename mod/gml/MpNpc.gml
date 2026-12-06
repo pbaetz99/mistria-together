@@ -374,7 +374,7 @@ function mp_npc_ingest_p(_st, _np) {
             if !is_array(_r) || array_length(_r) < 4 || !mp_npc_valid(_r[0]) { continue; }
             var _f = _st.fol[_r[0]];
             if _f == undefined {
-                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], c: _r[3], ac: -1, an: undefined, aa: undefined, iid: -1 };
+                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], c: _r[3], an: undefined, iid: -1 };
                 _st.fol[_r[0]] = _f;
                 _st.nfol++;
             }
@@ -423,15 +423,17 @@ function mp_npc_follow_end(_st) {
 }
 
 // The host's villager _i: our instance stands where the host's does (smoothed), looks where it looks and shows its animation. Our own
-// walking is stopped before it starts: a villager that begins to path-find is put back to Default, its itinerary dropped.
+// walking is stopped before it starts: a villager that begins to path-find, or is about to (the state changes at the next tick, the
+// itinerary must not be gone by then), is put back to Default, its itinerary dropped. Facing and animation are compared with what the
+// villager has now, not with what we set last: its own activity handler and the Default state change them behind our back.
 function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
     if _f.iid != _in.id {
-        _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;  _f.ac = -1;  _f.aa = undefined;
+        _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
         _in.pathfinding_agent.clear_all_reservations();
     }
     _npc.itinerary = undefined;
     _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
-    if _in.fsm.current_state_id() == NpcState.Pathfinding {
+    if _in.fsm.check_state_inclusive(NpcState.Pathfinding) {
         _in.fsm.change_state_instant(NpcState.Default);
         _st.n_reset++;
         mp_pf_add("nr", 1);
@@ -441,8 +443,8 @@ function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
     _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
-    if _f.c != _f.ac { _npc.set_cardinality(_f.c); _f.ac = _f.c; }
-    if _f.an != undefined && _f.an != _f.aa { _npc.animation = _f.an; _in.update_animation(); _f.aa = _f.an; }
+    if _f.c != _npc.cardinality { _npc.set_cardinality(_f.c); }
+    if _f.an != undefined && _f.an != _npc.animation { _npc.animation = _f.an; _in.update_animation(); }
 }
 
 // Every frame (MpBoot.gml).
