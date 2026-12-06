@@ -28,7 +28,7 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 | Frage | Entscheidung |
 |---|---|
 | Wer ist Host? | Der Nutzer. Sein Spielstand ist die gemeinsame Welt. |
-| Figur der Freundin | Sie spielt ihren eigenen Charakter. Inventar, Fertigkeiten und Werkzeuge bleiben ihre. |
+| Figur der Mitspielerin | Sie spielt ihren eigenen Charakter. Inventar, Fertigkeiten und Werkzeuge bleiben ihre. |
 | Geld | Eine gemeinsame Kasse. Der Host entscheidet. |
 | Beziehungen | Gemeinsam. Herzen zählen für beide, ein Ehepartner pro Spielstand. |
 | Netz | Heimnetz, oder Internet nur über VPN (Tailscale oder WireGuard). Keine offene Portweiterleitung. |

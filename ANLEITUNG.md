@@ -1,6 +1,6 @@
 # Anleitung: zu zweit spielen
 
-Du bist der Host. Deine Welt ist die gemeinsame Welt. Deine Freundin (die Joinerin) spielt mit ihrer eigenen Figur
+Du bist der Host. Deine Welt ist die gemeinsame Welt. Deine Mitspielerin (die Joinerin) spielt mit ihrer eigenen Figur
 in deiner Welt. Ihr braucht jeder eine eigene Kopie von Fields of Mistria auf Steam. Nur privat nutzen.
 
 **Stand: 05.12.2026.** Getestet wurde mit zwei Spielen auf einem einzigen PC. Ein Test über zwei echte Rechner
