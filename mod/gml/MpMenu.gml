@@ -860,7 +860,9 @@ function deulo_mp_on_menu_opened(_ctx) {
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
-        if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
+        // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or
+        // joined) behind the title, and the title's Co-op page shows "connected" before anyone chose Open my farm.
+        if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); } else { deulo_mp_write_control(); }
         deulo_mp_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
