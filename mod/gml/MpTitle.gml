@@ -228,9 +228,9 @@ function deulo_mp_title_wait_state(_f) {
         if (_st == "connected" || (_st == "listening" && _peers > 0)) {
             _ready = true;
             _text  = deulo_mp_str(_host ? "title_joined" : "title_connected");
-        } else if (_st == "error" && !_host && _d[$ "detail"] == "unreachable") {
+        } else if (_st == "error" && !_host && (_d[$ "detail"] == "unreachable" || _d[$ "detail"] == "unreachable_steam")) {
             // The normal case on the title: the host's game is open, they just have not chosen Open my farm yet. Still waiting, not failed.
-            _text = deulo_mp_str("title_wait_open");
+            _text = deulo_mp_str(_d[$ "detail"] == "unreachable" ? "title_wait_open" : "title_wait_open_steam");
         } else if (_st == "error") {
             _text = deulo_mp_status_format(_d);
         }
