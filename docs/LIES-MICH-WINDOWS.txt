@@ -281,5 +281,8 @@ Wenn es nicht klappt
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
 - Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
+- Setup.bat meldet "MOMI findet das Spiel nicht": Deine Steam-Bibliothek liegt nicht an einem üblichen Ort, und dort sucht
+  MOMI nicht. Dann die Schritte 4 und 5 von Hand machen und in MOMI den Spielordner selbst auswählen. Sag danach Bescheid:
+  Updates kommen in diesem Fall noch nicht von selbst.
 - Im Spiel erscheint "Your co-op mod doesn't match ...": Ihr habt verschiedene Mod-Stände. Das neuere Paket
   auf beiden PCs installieren (Setup.bat). Gespielt werden kann trotzdem, aber manches stimmt dann nicht.

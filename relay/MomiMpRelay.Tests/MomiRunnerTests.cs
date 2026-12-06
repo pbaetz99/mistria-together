@@ -27,6 +27,10 @@ public sealed class MomiLogTests
     }
 
     [Fact]
+    public void NoLocationAndNoGateSaysMomiDidNotFindTheGame() =>
+        Assert.Contains("did not find the game", MomiLog.Check("Could not find Fields of Mistria\n", "E:\\Games\\Fields of Mistria")!);
+
+    [Fact]
     public void AMissingGuessedLocationLineIsNotAnError() => Assert.Null(MomiLog.Check("compile gate: OK\n1 mod(s) installed", "x"));
 }
 

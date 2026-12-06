@@ -125,7 +125,11 @@ function Test-MomiLog($text, $game) {
         $seen = $m.Groups[1].Value.Trim().TrimEnd('\', '/') -replace '/', '\'
         if ($seen -ne ($game.TrimEnd('\', '/') -replace '/', '\')) { return "MOMI hat einen anderen Spielordner gewählt: $seen" }
     }
-    if ($text -notmatch 'compile gate: OK') { return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).' }
+    if ($text -notmatch 'compile gate: OK') {
+        # MOMI liest libraryfolders.vdf nicht: Liegt die Steam-Bibliothek nicht an einem üblichen Ort, fehlt die Zeile ganz.
+        if (-not $m.Success) { return "MOMI findet das Spiel nicht. Es sucht nur an den üblichen Steam-Orten, dein Spiel liegt aber in: $game`n  Abhilfe steht in LIES-MICH.txt unter `"Wenn es nicht klappt`"." }
+        return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).'
+    }
     if ($text -notmatch 'mod\(s\) installed') { return 'MOMI meldet keine installierten Mods.' }
     return $null
 }

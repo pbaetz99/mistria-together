@@ -23,10 +23,13 @@ public static partial class MomiLog
     public static string? Check(string text, string gameDir)
     {
         static string Norm(string path) => path.Trim().TrimEnd('\\', '/').Replace('/', '\\');
-        if (GuessedLocation().Match(text) is { Success: true } m && !Norm(m.Groups[1].Value).Equals(Norm(gameDir), StringComparison.OrdinalIgnoreCase))
+        var m = GuessedLocation().Match(text);
+        if (m.Success && !Norm(m.Groups[1].Value).Equals(Norm(gameDir), StringComparison.OrdinalIgnoreCase))
             return $"MOMI chose another game folder: {m.Groups[1].Value.Trim()}";
+        // MOMI does not read libraryfolders.vdf: a Steam library outside its fixed guesses means no location line at all.
         if (!text.Contains("compile gate: OK", StringComparison.Ordinal))
-            return "MOMI reports no successful compile gate";
+            return m.Success ? "MOMI reports no successful compile gate"
+                : $"MOMI did not find the game (no Guessed Location, no compile gate): it only looks in the usual Steam folders, not in {gameDir}";
         if (!text.Contains("mod(s) installed", StringComparison.Ordinal))
             return "MOMI reports no installed mods";
         return null;
