@@ -33,7 +33,11 @@ Run a client explicitly:
 dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7777
 ```
 
-Use `--code <c>` to set the join code. Host and joiner must use the same code; a peer with a different (or no) code is rejected at the handshake. In automatic mode the code comes from the optional `join_code` string in `mp_control.json`, and `--code` overrides the file. Without a code the relay falls back to the shared default key and logs a warning. The code travels unencrypted, so it keeps strangers on the same network out but is not a substitute for the VPN.
+Use `--code <c>` to set the join code. Host and joiner must use the same code. In automatic mode the code comes from the optional `join_code` string in `mp_control.json`, and `--code` overrides the file. **The relay refuses to host or join with no code or with the old default `momi-mp`**: it exits with status `code_needed` and the Co-op tab asks for an invite code. A code with fewer than 10 characters or fewer than 5 different ones is allowed but logged as weak (the Co-op tab offers "New invite code", which makes one like `k7m2-q9xr-t4vw`). Over UDP the code never goes out: the connect request carries only the protocol version (`momi-mp-udp/2`), and both sides prove the code with SRP-6a as the first thing in the session. A host with an older version cannot tell a new joiner's version from a wrong code, so the joiner then shows `wrong_code`; its text also names a different co-op version.
+
+Guessing the code online is limited the same way on UDP and Steam by one `HandshakeGuard` per hosted session (`Networking/HandshakeGuard.cs`): a token bucket per sender (a Steam friend, a UDP IPv4 address or a whole IPv6 /64; burst 2, one more per second) and one for the whole host (burst 10, one more per 200 ms), spent only by a Hello or connection request, so a Bye, an Auth or a reconnect gives nothing back. Over the limit the host sends no answer, so a flood costs it nothing. Five wrong codes lock that sender for 30 s, then 2 min, 10 min, 1 h; 20 wrong codes from anyone within a minute, or 60 within an hour (a guesser who spreads out over many addresses), lock every sender by the same steps. A proven code clears both. An attacker with many addresses can keep the host locked; restart the session then. At most 8 UDP handshakes are pending (2 per address) and each ends after 10 s.
+
+The joiner stops asking a host after 3 `wrong_code` answers (Steam: per host, so it moves on to the next friend; UDP: the one host) and shows the status until the code is fixed.
 
 ```text
 dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- host --port 7777 --code blue-heron
@@ -44,7 +48,7 @@ Use `--dir <path>` to override the relay directory or `--instance <id>` to targe
 
 Only one relay runs per relay directory: a second start for the same directory exits at once with code 0 (named mutex). The Windows package is built without a console window (`OutputType=WinExe`, see `tools/package.sh`).
 
-A host turns a joiner away with one reason byte (wrong code or session full). The joiner then reports `"state": "error"` with a fixed `detail` key in `mp_status.json` (`wrong_code`, `session_full`, `unreachable`, or `unreachable_steam` over Steam) and keeps retrying, at most every 10 s; the mod shows the key as a sentence.
+A host turns a joiner away with one reason byte (wrong code, session full or version mismatch). The joiner then reports `"state": "error"` with a fixed `detail` key in `mp_status.json` (`wrong_code`, `session_full`, `version_mismatch`, `code_needed`, `unreachable`, or `unreachable_steam` over Steam); after a wrong code it stops, otherwise it retries at most every 10 s; the mod shows the key as a sentence.
 
 Help is available through `help`, `-h`, `--help`, or `/?`.
 

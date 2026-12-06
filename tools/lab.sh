@@ -97,7 +97,7 @@ case "$cmd" in
     if alive "$dir/relay.pid"; then echo "Relay läuft schon: $(cat "$dir/relay.pid")"; exit 0; fi
     args=("$mode")
     [[ "$mode" == join ]] && args+=("${2:-127.0.0.1}")
-    args+=(--port "$PORT")
+    args+=(--port "$PORT" --code "${LAB_CODE:-lab-code-q9xr-7k2m}") # the relay refuses an empty or default code
     nice -n 10 "$RELAY" "${args[@]}" --dir "$fom/momi_mp" >"$dir/relay.out" 2>&1 </dev/null &
     echo $! >"$dir/relay.pid"
     echo "Relay $mode: $(cat "$dir/relay.pid"), Log $dir/relay.out"

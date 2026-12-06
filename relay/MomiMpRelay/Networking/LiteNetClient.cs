@@ -5,10 +5,12 @@ using MomiMpRelay.Models;
 
 namespace MomiMpRelay.Networking;
 
-/// <summary>The UDP way to a host: today's behaviour, moved out of RelayClient unchanged.</summary>
+/// <summary>The UDP way to a host. Remembers across attempts how often the host said the code is wrong.</summary>
 sealed class LiteNetClientTransport(string host, int port, string key) : IClientTransport
 {
-    public IClientLink Open() => new LiteNetClientLink(host, port, key);
+    readonly WrongCodeTally _wrong = new();
+
+    public IClientLink Open() => new LiteNetClientLink(host, port, key, _wrong);
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
@@ -19,15 +21,21 @@ sealed class LiteNetClientLink : IClientLink
     readonly Channel<RelayPacket> _incoming = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     readonly TaskCompletionSource<IRelayPeer> _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly NetManager _net;
+    readonly WrongCodeTally _tally;
     readonly CancellationTokenSource _pollCts = new();
     Task? _poll;
     volatile string? _failure;
 
-    public LiteNetClientLink(string host, int port, string key)
+    public LiteNetClientLink(string host, int port, string key, WrongCodeTally? tally = null)
     {
         (_host, _port, _key) = (host, port, key);
+        _tally = tally ?? new WrongCodeTally();
         _net = new NetManager(new RelayListener(key,
-            (peer, _) => _connected.TrySetResult(peer),
+            (peer, _) =>
+            {
+                _tally.Clear(0);
+                _connected.TrySetResult(peer);
+            },
             (peer, packet) =>
             {
                 if (!RelayInbox.Offer(_incoming.Writer, packet, RelayInbox.Stall, _pollCts.Token))
@@ -39,9 +47,12 @@ sealed class LiteNetClientLink : IClientLink
             (peer, closed) =>
             {
                 _failure = closed.StatusKey;
+                if (_failure == "wrong_code")
+                    _tally.Record(0);
                 _incoming.Writer.TryComplete();
                 _connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {closed.Reason}."));
-            }))
+            },
+            joiner: true))
         {
             // Packets go to the channel (thread-safe) from the receive thread instead of waiting for the next 10 ms poll.
             // Connect and disconnect stay on PollEvents, so their order against data is unchanged on that side.
@@ -51,12 +62,13 @@ sealed class LiteNetClientLink : IClientLink
 
     public ChannelReader<RelayPacket> Incoming => _incoming.Reader;
     public string? Failure => _failure;
+    public bool Final => _tally.IsBlocked(0);
 
     public async Task<IRelayPeer> ConnectAsync(CancellationToken ct)
     {
         _net.Start();
         RelayLogger.Info($"[CLIENT] Connecting to {_host}:{_port}…");
-        _net.Connect(_host, _port, _key);
+        _net.Connect(_host, _port, RelayProtocol.UdpVersion); // the code itself is proved inside the session, never sent
         _poll = Task.Run(async () =>
         {
             while (!_pollCts.IsCancellationRequested)

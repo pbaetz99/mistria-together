@@ -341,6 +341,42 @@ function deulo_mp_apply_join_code(_text) {
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     deulo_mp_write_control();
     deulo_mp_modsave_write();
+    deulo_mp_menu_refresh(); // the tip under the code row appears or goes with the new code
+}
+
+// Same rule as the relay (RelayProtocol.IsUsableCode): no code, or the bare default key, would let anyone who reaches the host join.
+function deulo_mp_code_usable(_code) {
+    var _c = string_lower(string_trim(string(_code)));
+    return (_c != "" && _c != "momi-mp");
+}
+
+// Same rule as the relay (RelayProtocol.IsWeakCode): fewer than 10 characters, or fewer than 5 different ones. Only a tip, never a block.
+function deulo_mp_code_weak(_code) {
+    var _c = string_trim(string(_code));
+    if (string_length(_c) < 10) { return true; }
+    var _seen = "";
+    for (var _i = 1; _i <= string_length(_c); _i++) {
+        var _ch = string_char_at(_c, _i);
+        if (string_pos(_ch, _seen) == 0) { _seen += _ch; }
+    }
+    return string_length(_seen) < 5;
+}
+
+// A new code like "k7m2-q9xr-t4vw": 12 of 31 letters and digits (no 0/o, 1/i/l). The alphabet allows 59 bits, but GameMaker's random() is not
+// cryptographic and starts from a 32-bit seed, so count on about 32. That is enough: the code is only ever proved over SRP (nothing to
+// test offline) and the relay's limits allow a few guesses an hour.
+function deulo_mp_new_code() {
+    randomize();
+    var _alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+    var _n   = string_length(_alphabet);
+    var _out = "";
+    var _mix = get_timer() + current_time();
+    for (var _i = 0; _i < 12; _i++) {
+        _mix = (_mix * 31 + irandom(1000000007)) mod 2147483647;
+        _out += string_char_at(_alphabet, (abs(_mix) mod _n) + 1);
+        if (_i == 3 || _i == 7) { _out += "-"; }
+    }
+    return _out;
 }
 
 function deulo_mp_apply_port(_text) {
@@ -465,6 +501,8 @@ function deulo_mp_status_text() {
     var _rt = __deulo_multiplayer_runtime();
     // Solo without the Steam box: nothing to report. With it, the relay's wait mode says whether invitations can arrive.
     if (deulo_mp_role() == "off" && !deulo_mp_steam_enabled()) { return deulo_mp_str("status_solo"); }
+    // Without a code the relay does not start at all, so say so here instead of "helper isn't running".
+    if (deulo_mp_role() != "off" && !deulo_mp_code_usable(_rt[$ "join_code"] ?? "")) { return deulo_mp_str("status_code_needed_" + deulo_mp_role()); }
 
     var _fc = (_rt[$ "status_fc"] == undefined) ? 0 : _rt.status_fc;
     if (_fc <= 0) {
@@ -537,7 +575,8 @@ function deulo_mp_status_format(_data) {
     if (_state == "connecting") { return deulo_mp_str("status_connecting"); }
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam" || _d == "invite_expired") { return deulo_mp_str("status_" + _d); }
+        if (_d == "code_needed") { return deulo_mp_str("status_code_needed_" + deulo_mp_role()); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam" || _d == "invite_expired" || _d == "version_mismatch") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
     return deulo_mp_str("status_idle");
@@ -616,6 +655,23 @@ function deulo_mp_join_code_row(_menu) {
         var _c = string(__deulo_multiplayer_runtime()[$ "join_code"] ?? "");
         _value.set_text(_c == "" ? deulo_mp_str("join_code_empty") : _c);
     }, [_value]);
+}
+
+// Host only: opens the code popup with a fresh, strong code filled in; confirming the popup is what sets it.
+function deulo_mp_new_code_row(_menu) {
+    _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_new_code")), DEULO_MP_ROW, true)
+        .set_tap_callback(function() {
+            text_input_popup(
+                ANCHOR.wrap_for_local(deulo_mp_str("popup_join_code_host")),
+                deulo_mp_new_code(),
+                120,
+                deulo_mp_apply_join_code,
+                []);
+        }, []);
+}
+
+function deulo_mp_code_tip_text() {
+    return deulo_mp_str("hint_code_weak");
 }
 
 function deulo_mp_port_row(_menu) {
@@ -723,6 +779,13 @@ function deulo_mp_open_category() {
     deulo_mp_role_row(_menu);
     if (_role == "join" && !deulo_mp_steam_enabled()) { deulo_mp_ip_row(_menu); }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
+    if (_role == "host") { deulo_mp_new_code_row(_menu); }
+    if (_role == "host") {
+        var _code = string(_rt[$ "join_code"] ?? "");
+        if (deulo_mp_code_usable(_code) && deulo_mp_code_weak(_code)) {
+            deulo_mp_status_row(_menu, "row_code_tip", deulo_mp_code_tip_text, DEULO_MP_BOND_ROW);
+        }
+    }
     // Also while playing solo: the box is what lets Steam invitations arrive (MpInvite.gml).
     deulo_mp_checkbox_row(_menu, (_role == "off") ? "row_steam_off" : "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam);
     if (_role == "host" && deulo_mp_steam_enabled()) {

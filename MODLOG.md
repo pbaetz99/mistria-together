@@ -130,6 +130,23 @@ Ungeprüft (nur der Zwei-PC-Test klärt es, `docs/STEAM-TEST.md`): U1 „Join Ga
   Zwangs-Scan (`mp_grid_flush`), damit `mp_grid_rebase` keine eigene Änderung verschluckt.
 - Nie zwei schwere Jobs im selben Bild (`mp_heavy_try`, Probe `heavy_deferred`); Aussehen (`ARI.animation_assets`) nur alle `MP_BEAT_MS`; neue Job-Zeiten `ws_json`, `ws_file`; Lab: `perf.frame_us_max`.
 - Labor (120 s je Zelle, vorher → nachher): Tick-Maximum Farm laufen 20,3/22,7 → 14,6/11,3 ms, Farm stehen 14,3/15,7 → 2,9/2,8 ms, Tick-Mittel 4 bis 6 → 0,5 bis 1,3 ms. Was über 5 ms bleibt, ist der native Fakten-Lauf (~10 ms, unteilbar), einmal je Netzperiode im ruhigen Moment. Bild-Maximum im Labor 33 bis 47 ms mit und ohne Mod (Labor-Boden), das 20-ms-Ziel ist dort nicht prüfbar. Der kalte Raster-Scan wechselt Terrain-Prüfung und Knoten-Prüfung je Netz-Takt ab (je alle 60 Bilder), damit kein Tick beide zahlt. Änderungen kommen wie vorher an (Haken 0,1 bis 0,2 s, Gespräch 0,7 s, Platzierung/Truhe 0,1 bis 0,2 s); nativ ohne Haken 20 s im Labor. Risiko: Fakten, die nur das Netz findet, kommen bis 50 s (im Stand) oder 5 min (Dauerlauf) später.
+## 06.12.2026 – Review-Fixes (Zweig feat/sechard)
+
+- SH-2 → be693a0: Kommentar bei RejectForce sagt jetzt, dass beim Verwerfen nichts gesendet wird.
+- SH-3 → ca4fb4d: Steam-Host antwortet einem gesperrten Freund nicht mehr (wie UDP), der Joiner zählt es nicht als wrong_code; Test angepasst.
+- SH-4 → 4461bc0: Absender-Tabelle wird höchstens alle 5 s aufgeräumt (kein Test, Verhalten gleich; nur Kosten).
+- SH-5 → ae2068c: TESTS.md N4 nennt den ausgelieferten Text.
+Geprüft: gmlcheck, Build Release, dotnet test (277 + 17 grün). Nicht im Spiel gelaufen.
+
+## 06.12.2026 – Sicherheit des Einladungscodes (Zweig feat/sechard, Basis release/5.2-beta3)
+
+Nur offline gebaut und geprüft (`dotnet build -c Release`, `dotnet test`, `tools/gmlcheck.sh`). **Im Spiel und mit echtem Steam ist nichts davon gelaufen** (Steam nur über FakeSteamApi).
+- Gemeinsame Bremse `HandshakeGuard` für UDP und Steam: Eimer je Absender (Burst 2, +1/s) und für den ganzen Host (Burst 10, +1/200 ms), nur von Hello/Verbindungsanfrage verbraucht, Bye/Auth/Wiederverbinden geben nichts zurück (das war die Lücke in SteamHostListener). Sperren je Absender (5 Fehlversuche) und für den Host (20 in 60 s): 30 s, 2 min, 10 min, 1 h; nur ein bewiesener Code räumt sie.
+- UDP: Verbindungsanfrage trägt nur die Version `momi-mp-udp/2`; der Code wird per SRP-6a als erstes in der Sitzung bewiesen (vorher im Klartext). Höchstens 8 offene Handshakes, 10 s Frist. Gedrosselte oder gesperrte Anfragen bekommen keine Antwort.
+- Kein Start ohne Code: leer oder `momi-mp` gibt Status `code_needed`, Co-op-Tab zeigt „Set an invite code first“. Schwacher Code (unter 10 Zeichen oder unter 5 verschiedene) bleibt erlaubt, mit Hinweis und Knopf „New invite code“ (Popup mit Code wie `k7m2-q9xr-t4vw`; der Zeichenvorrat gäbe 59 Bit, echt sind es höchstens etwa 32, weil GameMakers Zufall nur einen 32-Bit-Startwert hat).
+- Steam-Joiner: nach 3 `wrong_code` von einem Host nimmt er diesen Host aus der Auswahl, bei UDP nach 3 vom einen Host; Status bleibt stehen.
+- `tools/lab.sh relay` übergibt `--code` (`LAB_CODE`, sonst ein Laborcode). Neuer Labortest N4b.
+Ungeprüft/Risiko: Ein stilles Verwerfen sieht für den Joiner wie „unreachable“ aus. Wer viele Adressen hat, kann die Host-Sperre dauernd halten. Alte Hosts lehnen die neue Versionszeichenkette als falschen Code ab (der Joiner zeigt `wrong_code`, der Text nennt auch eine andere Co-op-Version). GML nur per Syntax- und Aufrufprüfung geprüft (Popup, Tipp-Zeile, Code-Erzeugung nie im Spiel gelaufen); `current_time()` und `irandom` kommen im Mod schon vor.
 
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 

@@ -394,11 +394,11 @@ public sealed class SteamInviteTests
         readonly CancellationTokenSource _cts = new();
         readonly Task _run;
 
-        public InviteDoor(FakeSteamApi api, string dir, Func<long>? clock = null)
+        public InviteDoor(FakeSteamApi api, string dir, Func<long>? clock = null, HandshakeGuard? guard = null)
         {
             Invites = new SteamInviteHost(dir, clock);
             var listener = new SteamHostListener(new SteamRuntime(() => api, () => true), invites: Invites);
-            _run = listener.RunAsync(new PeerEvents((p, _) => Connected.Enqueue(p), (_, _) => { }, (_, _) => { }), Key, () => true, _cts.Token);
+            _run = listener.RunAsync(new PeerEvents((p, _) => Connected.Enqueue(p), (_, _) => { }, (_, _) => { }, null, guard), Key, () => true, _cts.Token);
         }
 
         public async ValueTask DisposeAsync()
@@ -540,16 +540,19 @@ public sealed class SteamInviteTests
     {
         using var dir = new Scratch();
         var w = new World();
-        await using var door = new InviteDoor(w.Host, dir.Dir);
+        long now = 1_000_000;                                        // the guard rates Hellos per second: step past it so each try counts as a wrong code
+        await using var door = new InviteDoor(w.Host, dir.Dir, guard: new HandshakeGuard(() => Interlocked.Read(ref now)));
         await InviteGuest(w, dir);
 
         for (var i = 0; i < 6; i++)                                  // the first voids the token and is not counted
         {
+            Interlocked.Add(ref now, 1_500);
             await using var bad = Client(w.NextGuest(), "momi-mp/guess" + i, Host);
             await using var link = bad.Open();
             await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
         }
 
+        Interlocked.Add(ref now, 1_500);
         await using var good = Client(w.NextGuest(), Key, Host);
         await using var locked = good.Open();
         await Assert.ThrowsAsync<IOException>(() => locked.ConnectAsync(CancellationToken.None));

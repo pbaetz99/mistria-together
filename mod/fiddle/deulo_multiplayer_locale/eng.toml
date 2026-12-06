@@ -16,6 +16,8 @@ row_status             = "Status"
 row_role               = "Farm"
 row_host_ip            = "Host's address"
 row_join_code          = "Invite code"
+row_new_code           = "New invite code"
+row_code_tip           = "Tip"
 row_steam              = "Play over Steam"
 row_steam_off          = "Get Steam invites"
 row_invite_friend      = "Invite a Steam friend"
@@ -40,6 +42,9 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 
 # Invite code value when empty
 join_code_empty        = "not set"
+
+# Tip under the invite code when it is short or simple (host only)
+hint_code_weak         = "This code is easy to guess. Tap New invite code for a stronger one."
 
 # Text on the black screen while the farm is taken over ({} = the partner's name; same ending as the game's "Loading...")
 join_loading           = "Joining {}'s farm..."
@@ -108,7 +113,10 @@ status_connected_one   = "On {}'s farm"
 status_hosting         = "On your farm with {}"
 status_hosting_waiting = "Farm open, waiting for your partner"
 status_hosting_steam_off = "Farm open on your network. Steam isn't reachable, so a Steam friend can't join yet."
-status_wrong_code      = "Invite code doesn't match. Ask the host for the code in their Co-op menu."
+status_code_needed_host = "Set an invite code first. Tap New invite code, or type your own."
+status_code_needed_join = "Set an invite code first. Ask the host for theirs."
+status_wrong_code      = "Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again."
+status_version_mismatch = "Your co-op mod doesn't match the host's. Install the same package on both PCs."
 status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
 status_unreachable_steam = "Can't reach your partner's farm. Make sure their game is open."
 status_session_full    = "This farm already has a guest. Only two can play together."

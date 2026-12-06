@@ -29,7 +29,8 @@ public sealed record PeerEvents(
     Action<IRelayPeer, string> Connected,
     Action<IRelayPeer, RelayPacket> Received,
     Action<IRelayPeer, PeerClosed> Disconnected,
-    Action<string?>? Status = null);
+    Action<string?>? Status = null,
+    HandshakeGuard? Guard = null);
 
 /// <summary>An extra way for a joiner to reach the host, next to UDP. Runs until cancelled, then lets go of its resources.</summary>
 public interface IPeerListener
@@ -44,6 +45,9 @@ public interface IClientLink : IAsyncDisposable
 
     /// <summary>Fixed status key of the last problem (<see cref="RelayListener.StatusKeyFor(DisconnectReason, byte?)"/>), or null.</summary>
     string? Failure { get; }
+
+    /// <summary>True when trying again cannot help (every host we may ask said the code is wrong, a few times over); <see cref="Failure"/> says why.</summary>
+    bool Final => false;
 
     /// <summary>Throws when the host cannot be reached or turns us away; sets <see cref="Failure"/> first.</summary>
     Task<IRelayPeer> ConnectAsync(CancellationToken ct);

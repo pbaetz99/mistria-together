@@ -22,6 +22,7 @@ public sealed class RelayHost
     readonly string _remotePath;
     readonly StatusReporter _reporter;
     readonly string _key;
+    readonly bool _codeUsable, _codeWeak;
     readonly CrashReporter? _crash;
     readonly IPeerListener? _extra;
 
@@ -32,6 +33,8 @@ public sealed class RelayHost
         _crash = crash;
         _extra = extra;
         _key = RelayProtocol.KeyFor(joinCode);
+        _codeUsable = RelayProtocol.IsUsableCode(joinCode);
+        _codeWeak = RelayProtocol.IsWeakCode(joinCode);
         _port = port;
         _mpDir = mpDir;
         _outPath = outPath;
@@ -41,6 +44,15 @@ public sealed class RelayHost
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
+        if (!_codeUsable)
+        {
+            // No code means anyone who can reach the port could join: do not listen at all. The mod shows "Set an invite code".
+            RelayLogger.Error("[HOST] No join code set; not hosting. Set an invite code in the Co-op menu (or pass --code).");
+            _reporter.Set("error", "host", 0, "code_needed");
+            return 1;
+        }
+        if (_codeWeak)
+            RelayLogger.Error("[HOST] Warning: the join code is short or simple and easy to guess. Use a longer one (New code in the Co-op menu).");
         var states = new ConcurrentDictionary<string, JsonObject>();
         var sessions = new ConcurrentDictionary<ClientSession, byte>();
         using var writeLock = new SemaphoreSlim(1, 1);
@@ -56,8 +68,8 @@ public sealed class RelayHost
         string? hostPid = null;
         string? lastRemote = null;
         string? detail = null; // what the Steam door wants shown while it waits (steam_off), see PeerEvents.Status
-        if (_key == RelayProtocol.ConnectionKey)
-            RelayLogger.Error("[HOST] Warning: no join code set; anyone who can reach this port can join.");
+        // One for the whole session and for both doors (UDP and Steam), so a lockout survives a reconnect or a door closing and opening.
+        var guard = new HandshakeGuard();
         void PushToAll(bool throttledOnly = false)
         {
             foreach (var (session, _) in sessions)
@@ -124,7 +136,8 @@ public sealed class RelayHost
             RelayLogger.Info($"[HOST] Disconnected {peer.Address}: {closed.Reason}");
         }
         bool HasRoom() => sessions.Count < RelayLimits.MaxRemotePeers;
-        var net = new NetManager(new RelayListener(_key, OnConnected, OnReceived, OnDisconnected, hasRoom: HasRoom));
+        var listener = new RelayListener(_key, OnConnected, OnReceived, OnDisconnected, hasRoom: HasRoom, guard: guard);
+        var net = new NetManager(listener);
         if (!net.Start(_port))
         {
             // Another program (or a second relay) holds the port; the game shows this instead of "farm open".
@@ -138,6 +151,7 @@ public sealed class RelayHost
             while (!pollCts.IsCancellationRequested)
             {
                 net.PollEvents();
+                listener.Tick();
                 try
                 {
                     await Task.Delay(10, pollCts.Token);
@@ -147,7 +161,7 @@ public sealed class RelayHost
                 }
             }
         }, pollCts.Token);
-        var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected, d => { detail = d; Refresh(); }), _key, HasRoom, pollCts.Token);
+        var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected, d => { detail = d; Refresh(); }, guard), _key, HasRoom, pollCts.Token);
         Refresh();
         RelayLogger.Info($"[HOST] Listening on :{_port}");
         using var outWatcher = new OutFileWatcher(_outPath);

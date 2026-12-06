@@ -14,6 +14,26 @@ public static class RelayProtocol
         var code = joinCode?.Trim();
         return string.IsNullOrEmpty(code) ? ConnectionKey : ConnectionKey + "/" + code;
     }
+
+    /// <summary>The first thing a UDP joiner says (the connection request): the protocol version, never the code. Both sides must match.</summary>
+    public const string UdpVersion = "momi-mp-udp/2";
+
+    /// <summary>Weak below this many characters; a generated code ("xxxx-xxxx-xxxx") and four short words both reach it.</summary>
+    public const int StrongCodeChars = 10;
+
+    /// <summary>False for an empty code or the bare default key: with it anyone who can reach the host could join, so neither side starts.</summary>
+    public static bool IsUsableCode(string? joinCode)
+    {
+        var code = joinCode?.Trim();
+        return !string.IsNullOrEmpty(code) && !code.Equals(ConnectionKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A code that works but is easy to guess: short, or made of very few different characters. Warned about, never refused.</summary>
+    public static bool IsWeakCode(string? joinCode)
+    {
+        var code = joinCode?.Trim() ?? "";
+        return code.Length < StrongCodeChars || code.Distinct().Count() < 5;
+    }
 }
 
 public enum RelayPacketKind : byte

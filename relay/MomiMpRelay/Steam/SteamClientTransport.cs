@@ -15,8 +15,11 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
     Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null,
     string? spareKey = null) : IClientTransport
 {
+    // Lives as long as the session (not one link), so a friend who refused our code a few times is not asked again.
+    readonly WrongCodeTally _tally = new();
+
     public IClientLink Open() => new SteamClientLink(runtime, key, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
-        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin, spareKey);
+        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin, spareKey, _tally);
 
     public ValueTask DisposeAsync()
     {
@@ -26,7 +29,7 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
 }
 
 sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinned, Func<long> clock,
-    TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin, string? spareKey) : IClientLink
+    TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin, string? spareKey, WrongCodeTally tally) : IClientLink
 {
     enum Stage { Hello, Auth, Accepted }
     const int PumpMs = 5, FindEveryMs = 500;
@@ -39,14 +42,17 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     Stage _stage;
     long _nextFind;
     SteamHandshake.Joiner? _handshake;
-    readonly HashSet<ulong> _tried = [];
+    readonly HashSet<ulong> _tried = [.. tally.Blocked()];
     string _key = key;
     string? _spareKey = spareKey; // an invited guest's join code: the token is void once the host restarted or invited them again
     string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
+    volatile bool _final;
 
     public ChannelReader<RelayPacket> Incoming => _incoming.Reader;
     public string? Failure => _failure;
+    /// <summary>Every friend we could ask has refused our code several times: asking on is only guessing.</summary>
+    public bool Final => _final;
 
     public async Task<IRelayPeer> ConnectAsync(CancellationToken ct)
     {
@@ -109,9 +115,10 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                             _peer.SendControl(SteamHandshake.HelloPacket(nonce));
                             deadline = now + connectMs;
                         }
-                        else if (_bestFailure is not null)
+                        else if (_bestFailure is not null || AllBlocked(api))
                         {
-                            End(_bestFailure, "No Steam friend who plays the game knows our join code.");
+                            _final = AllBlocked(api);
+                            End(_bestFailure ?? "wrong_code", "No Steam friend who plays the game knows our join code.");
                             return;
                         }
                         else if (now > deadline)
@@ -170,10 +177,18 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         }
         if (_bestFailure is null || Rank(statusKey) > Rank(_bestFailure))
             _bestFailure = statusKey;
+        if (statusKey == "wrong_code")
+            tally.Record(_peer!.Id);
         _tried.Add(_peer!.Id);
         _peer.Disconnect();
         _peer = null;
         _nextFind = 0;
+    }
+
+    bool AllBlocked(ISteamApi api)
+    {
+        var candidates = SteamFriendFinder.Candidates(api.Friends(), appIds, pinned).ToList();
+        return candidates.Count > 0 && candidates.All(f => tally.IsBlocked(f.Id));
     }
 
     static int Rank(string statusKey) => statusKey switch { "wrong_code" => 3, "session_full" => 2, _ => 1 };
@@ -201,6 +216,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                     return true;
                 }
                 _stage = Stage.Accepted;
+                tally.Clear(peer.Id);
                 pin?.Save(peer.Id);
                 _connected.TrySetResult(peer);
                 return true;

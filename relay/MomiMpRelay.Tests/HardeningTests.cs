@@ -149,19 +149,45 @@ public sealed class HardeningTests
         finally { Directory.Delete(dir, true); }
     }
 
+    static RelayListener NewListener(HandshakeGuard? guard = null, Func<long>? clock = null) =>
+        new("momi-mp/right", (_, _) => { }, (_, _) => { }, (_, _) => { }, guard: guard, clock: clock);
+
     [Theory]
-    [InlineData(true, "momi-mp/right", null)]
-    [InlineData(true, "momi-mp/wrong", RejectReason.WrongCode)]
-    [InlineData(true, null, RejectReason.WrongCode)]
-    [InlineData(false, "momi-mp/right", RejectReason.SessionFull)]
-    [InlineData(false, "momi-mp/wrong", RejectReason.SessionFull)]
-    public void ConnectionRequestIsScreenedForRoomThenCode(bool hasRoom, string? key, RejectReason? expected) =>
-        Assert.Equal(expected, RelayListener.Screen(hasRoom, key, "momi-mp/right"));
+    [InlineData(true, RelayProtocol.UdpVersion, null, true)]
+    [InlineData(true, "momi-mp/right", RejectReason.VersionMismatch, false)] // the old way of sending the code in the clear
+    [InlineData(true, null, RejectReason.VersionMismatch, false)]
+    [InlineData(false, RelayProtocol.UdpVersion, RejectReason.SessionFull, false)]
+    [InlineData(false, "momi-mp/right", RejectReason.VersionMismatch, false)]
+    public void ConnectionRequestIsScreenedForRoomThenVersion(bool hasRoom, string? version, RejectReason? expected, bool accepted)
+    {
+        var screened = NewListener().Screen("udp:1.2.3.4", version, hasRoom);
+        Assert.Equal(expected, screened.Reason);
+        Assert.Equal(accepted, screened.Accept);
+    }
+
+    [Fact]
+    public void ConnectionRequestsAreRatedPerAddressAndForTheWholeHost()
+    {
+        var now = 0L;
+        var listener = NewListener(new HandshakeGuard(() => now), () => now);
+        Assert.True(listener.Screen("udp:1.1.1.1", RelayProtocol.UdpVersion, true).Accept);
+        Assert.True(listener.Screen("udp:1.1.1.1", RelayProtocol.UdpVersion, true).Accept);
+        var flooded = listener.Screen("udp:1.1.1.1", RelayProtocol.UdpVersion, true);
+        Assert.False(flooded.Accept);
+        Assert.Null(flooded.Reason); // dropped silently: a flood costs nothing
+        Assert.True(listener.Screen("udp:2.2.2.2", RelayProtocol.UdpVersion, true).Accept); // another address is not affected
+
+        // Many addresses together hit the host-wide cap.
+        var accepted = Enumerable.Range(0, 40).Count(i => listener.Screen($"udp:9.9.9.{i}", RelayProtocol.UdpVersion, true).Accept);
+        Assert.InRange(accepted, 1, HandshakeGuard.HostBurst);
+    }
 
     [Theory]
     [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, (byte)RejectReason.WrongCode, "wrong_code")]
     [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, null, "wrong_code")]
     [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, (byte)RejectReason.SessionFull, "session_full")]
+    [InlineData(LiteNetLib.DisconnectReason.ConnectionRejected, (byte)RejectReason.VersionMismatch, "version_mismatch")]
+    [InlineData(LiteNetLib.DisconnectReason.RemoteConnectionClose, (byte)RejectReason.WrongCode, "wrong_code")]
     [InlineData(LiteNetLib.DisconnectReason.RemoteConnectionClose, (byte)RejectReason.SessionFull, "session_full")]
     [InlineData(LiteNetLib.DisconnectReason.ConnectionFailed, null, "unreachable")]
     [InlineData(LiteNetLib.DisconnectReason.Timeout, null, "unreachable")]
