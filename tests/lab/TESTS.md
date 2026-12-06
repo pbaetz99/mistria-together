@@ -1200,3 +1200,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B5 Anwesenheit nur noch aus dem Presence-Zustand
 - Schritte: a und b verbunden, b öffnet den Tagesabschluss (Eod) und wartet 20 s; `strace -e openat -p <PID b>` oder `tools/mmapi.py b mp_lab_session` (`jobs`: `partner_up`) beobachten. Dann das Relay von b hart beenden (`kill -STOP` auf die Relay-PID von b aus `lab.sh status`), 10 s warten.
 - Erwartet: `mp_status.json` wird auf b nur noch alle 30 Bilder einmal geöffnet (nicht mehr je Takt). Nach dem Einfrieren des Relays wechselt die HUD-Anzeige von b auf „Reconnecting...“ und zugleich gilt die Partnerin als weg: der Eod-Knopf „Next Day“ wird frei, das Fenster pausiert wieder im Hintergrund, „Back to title“ führt ohne Nachfrage zum Titel. Danach `kill -CONT`.
+
+### B6 Steuerdatei neu schreiben ohne Sitzungswechsel
+- Schritte: a und b verbunden. Auf a im Co-op-Menü den Haken „Play over Steam“ aus- und wieder einschalten, danach die Adresse neu bestätigen (gleicher Wert). Danach den Einladungscode auf a ändern.
+- Erwartet: Bei Haken und Adresse kein zweiter Toast „... joined your farm“, HUD-Anzeige bleibt grün. Erst der neue Einladungscode startet die Sitzung neu (Relay verbindet neu, b fällt mit `wrong_code` heraus, Anzeige wechselt).

@@ -18,16 +18,17 @@
 #macro MP_IND_DY              2         // px between the gold plate and the indicator under it
 #macro MP_IND_TEXT_X          15        // px from the plate's left edge to the text (the dot sits in the first 10)
 
-// Presence state of the current role and relay session. A new role or control seq starts over, so a stale
-// status file from the session before can neither toast nor count as a drop.
+// Presence state of the current role and relay session (role|join code, the same key that restarts the relay and resets the
+// event list). A new session starts over, so a stale status file from the session before can neither toast nor count as a
+// drop; a rewrite of the control file with unchanged settings (address, port, Steam box) keeps the state.
 function mp_presence_state() {
     var _rt = __deulo_multiplayer_runtime();
     var _s  = _rt[$ "pres"];
     var _role = deulo_mp_role();
-    if (_s == undefined || _s.role != _role || _s.seq != _rt.control_seq) {
+    if (_s == undefined || _s.role != _role || _s.key != _rt[$ "control_key"]) {
         var _name = (_s == undefined) ? undefined : _s.name;
         _s = {
-            role: _role, seq: _rt.control_seq,
+            role: _role, key: _rt[$ "control_key"],
             cur: (_role == "host") ? 0 : undefined, // host: nobody is here when the farm opens, so the first join toasts
             cand: undefined, cand_t: 0,
             hb: undefined, hb_same: 0,
