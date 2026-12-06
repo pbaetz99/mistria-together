@@ -15,11 +15,12 @@
 #macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
 #macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
+#macro MP_NPC_GRACE_TRAVEL_MS 15000 // ... both still on the same way: the two walks run a few seconds apart, setting it would jump it back
 #macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 
 function mp_npc_new() {
-    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, nb_n: 0 };
+    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, n_door: 0, nb_n: 0 };
     mp_npc_clear(_st);
     return _st;
 }
@@ -300,6 +301,8 @@ function mp_npc_join_tick(_st, _p) {
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
+        // lab NS14: our villager ahead of the host's popped back a room. Not for one we follow: the host's left this room, ours must go too.
+        if !_dsch && _ar == 0 && _w.ar == 0 && _st.fol[_i] == undefined { _grace = MP_NPC_GRACE_TRAVEL_MS; }
         if _now - _w.since < _grace { continue; }
         mp_npc_adopt(_st, _i, _w, _dloc, _dsch);
         _w.since = -1;
@@ -428,6 +431,9 @@ function mp_npc_unfollow(_st, _i) {
     var _obj = npc_id_to_gm_obj_id(_i);
     if _npc.location_position.location_id != CURRENT_LOCATION_ID {
         if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+        interrupt_npc(_npc); // following dropped its itinerary: a resumed walk out of the room has none (PathfindingSubTree.gml:93 "we lost our path")
+    } else if _st.want[_i] != undefined && _st.want[_i].loc != CURRENT_LOCATION_ID {
+        mp_npc_adopt(_st, _i, _st.want[_i], true, false); // the host's went through a door: its last sample is the door tile, no path starts there
     } else {
         _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
         if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
@@ -445,6 +451,9 @@ function mp_npc_follow_end(_st) {
 // itinerary must not be gone by then), is put back to Default, its itinerary dropped. Facing and animation are compared with what the
 // villager has now, not with what we set last: its own activity handler and the Default state change them behind our back.
 function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
+    // Walking out through a door (par_NPC.gml:226-236): its data is in the next room already and the Dummy walk ends in its destroy.
+    // Taken back to Default here it would path from that other room while it stands in this one (PathfindingUtils.gml:20 assert, a crash).
+    if _npc.location_position.location_id != CURRENT_LOCATION_ID { _st.n_door++; return; }
     if _f.iid != _in.id {
         _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
         _in.pathfinding_agent.clear_all_reservations();
@@ -482,7 +491,7 @@ function mp_npc_frame() {
     if game_paused() { return; } // menus and talks stand still like solo; the next frame after them catches up (smoothing, or the snap)
     var _p = global.mp_partner; // the host left this room: nobody drives the villagers any more, they must not stand still for the 8 s of "no probe"
     if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
-        mp_npc_follow_end(_st);
+        try { mp_npc_follow_end(_st); } catch (_e) { mp_npc_fail(_st, _e); } // unfollow can adopt (destroy, new data): never uncaught in the frame hook
         return;
     }
     if mp_npc_scene() || mp_local_only() || global[$ "mp_fade"] != undefined { return; }
@@ -565,7 +574,7 @@ function mp_lab_npc_stats() {
         role: deulo_mp_role(), enabled: deulo_mp_npc_sync_enabled(), live: _st.live, off: _st.off, fails: _st.fails,
         tok: _st.tok, ok: _st.ok, q: _st.q, rows_pending: array_length(_st.out), probes: array_length(_st.np), probe_n: _st.pc, proom: _st.proom,
         ktok: _st.ktok, kq: _st.kq, kpc: _st.kpc, ploc: _st.ploc, following: _st.nfol, holds: array_length(_st.holds), talk: _st.talk,
-        adoptions: _st.n_adopt, resets: _st.n_reset, hold_events: _st.n_hold,
+        adoptions: _st.n_adopt, resets: _st.n_reset, door_exits: _st.n_door, hold_events: _st.n_hold,
         nh: mp_pf_avg_max("nh"), na: mp_pf_avg_max("na"), nw: mp_pf_avg_max("nw"), nb: mp_pf_avg_max("nb"),
     };
 }
