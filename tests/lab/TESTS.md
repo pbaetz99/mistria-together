@@ -1393,7 +1393,7 @@ Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Wel
 ## NPC-Sync: Dorfbewohner gleich bei beiden (Zweig feat/npcsync, `docs/PLAN-NPCSYNC.md`) – noch nicht im Labor gelaufen
 
 Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 34 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync` (Standard an) in `config`; nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
-Hilfen (MMAPI-Debug, `tools/mmapi.py a|b …`): `mp_lab_npc_all` (alle Bewohner: `[i, loc, di, Zeitplan, angekommen, x, y, Zustand, Flags]`, Flags 1 folgt, 2 gehalten, 4 Instanz da), `mp_lab_npcs <Name|Nr>` (einer in voller Länge), `mp_lab_npc_stats` (Token, offene Zeilen, Adoptionen, Rücksetzungen, Halte, `nh/na/nf/nb`). `mp_lab_session` zeigt `pf` mit `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden je frischem Text, µs), `nf` (Folgen je Bild, µs), `nb` (Bytes der NPC-Felder je Schreiben), `nr` (Rücksetzungen), `nd` (Adoptionen); der Host loggt die Zahlen der Partnerin in der Zeile „partner perf“.
+Hilfen (MMAPI-Debug, `tools/mmapi.py a|b …`): `mp_lab_npc_all` (alle Bewohner: `[i, loc, di, Zeitplan, angekommen, x, y, Zustand, Flags]`, Flags 1 folgt, 2 gehalten, 4 Instanz da), `mp_lab_npcs <Name|Nr>` (einer in voller Länge), `mp_lab_npc_stats` (Token, offene Zeilen, Adoptionen, Rücksetzungen, Halte, `nh/na/nw/nb`). `mp_lab_session` zeigt `pf` mit `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden je frischem Text, µs), `nw` (Folgen je Bild, µs), `nb` (Bytes der NPC-Felder je Schreiben), `nr` (Rücksetzungen), `nd` (Adoptionen); der Host loggt die Zahlen der Partnerin in der Zeile „partner perf“.
 Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich a/b: beide Ausgaben von `mp_lab_npc_all` nebeneinander (Zeile für Zeile, `diff`).
 
 ### NS1 Gleiche Orte zu jeder Zeit, auch in verschiedenen Räumen
@@ -1406,7 +1406,7 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 
 ### NS3 Langsamer Rechner
 - Schritte: b mit gedrosselter Bildrate (`gamescope -r 30`, oder wie in `lab.sh` vorgesehen). NS2 wiederholen.
-- Erwartet: gleiches Ergebnis, die Abdrift wächst nicht. `nf` auf b (µs je Bild) unter 100.
+- Erwartet: gleiches Ergebnis, die Abdrift wächst nicht. `nw` auf b (µs je Bild) unter 100.
 
 ### NS4 Gespräch hält den Bewohner bei der Gegenseite
 - Schritte: a und b in Aldaria, a spricht einen gehenden Bewohner an (Taste e). Danach b spricht einen anderen an.
@@ -1446,7 +1446,7 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 
 ### NS13 Messung
 - Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit ausgeschaltetem Sync (Config `npc_sync` auf false, Spiel neu starten).
-- Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand (gemeinsamer Raum) die Vollprobe alle 4 s, etwa 500 bis 600 Byte bei 20 Bewohnern; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nf` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
+- Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand (gemeinsamer Raum) die Vollprobe alle 4 s, etwa 500 bis 600 Byte bei 20 Bewohnern; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nw` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
   Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync` aus.
 
 ### NS14 Ankunft ohne Zurückspringen und ohne Blitz
