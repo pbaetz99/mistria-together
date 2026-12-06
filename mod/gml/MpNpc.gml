@@ -228,12 +228,13 @@ function mp_npc_place(_g, _i, _w) {
     var _target = trellis_point_location_position(_item.point);
     var _dep    = T2R.schedule_prior_destination(_i);
     var _from   = (_dep != undefined) ? trellis_point_location_position(_dep) : _target;
-    if T2R.schedule_current_action_has_arrived(_i) {
-        _npc.location_position = _target;
-    } else if _from.location_id == LocationId.Aldaria { // as the game: a roommate's "home" (shortcut: no routine, no children; L-N15)
+    var _arr    = T2R.schedule_current_action_has_arrived(_i);
+    _npc.location_position = _arr ? _target : _from;
+    if _npc.location_position.location_id == LocationId.Aldaria { // as the game (T2r.gml:1355-1372): a roommate's home and routine (shortcut: no children; L-N15)
         _npc.location_position = roommate_home_position(_npc);
-    } else {
-        _npc.location_position = _from;
+        _npc.activity_handler.set_routine(string_to_routine(format("{NpcId}_roommate", _i)));
+        _npc.talk_flag = true;
+    } else if !_arr {
         start_schedule_pathfind(_npc.brain.blackboard, _target);
         if CLOCK.time > _item.time { // W2: execute_t2 false, an arrival here must not run the schedule's actions a second time
             simulate_pathfind(_i, _item.time, CLOCK.time, PATHFINDING.calculate_map_path(_from, _target), false);
@@ -489,11 +490,12 @@ function mp_npc_join_tick(_st, _p) {
         var _lp = NPCS[_i].location_position;
         if _lp == undefined { continue; }
         var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
+        var _dl   = _dloc && !NPCS[_i].is_roommate(); // a roommate's room comes from its routine, not the schedule: each side walks it alone
         var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
         // Arrived here, not yet there: the host's villager is still walking and catches up, nothing to set (plan: never jump back).
-        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dloc));
+        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl));
         // R3: a place alone counts only when the host's villager stands (arrived); on the way both walk by time.
-        if !_dsch && !(_dloc && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
+        if !_dsch && !(_dl && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
@@ -667,7 +669,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     if _f.iid != _in.id {
         _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
         _in.pathfinding_agent.clear_all_reservations();
-        _npc.activity_handler.reset(); // R8, G8: no activity of ours pulls the brain while we follow
+        if !_npc.is_roommate() { _npc.activity_handler.reset(); } // R8, G8: no activity of ours pulls the brain while we follow; a roommate keeps its routine (only the game sets it)
     }
     _npc.itinerary = undefined;
     _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
