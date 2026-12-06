@@ -71,6 +71,7 @@ function deulo_multiplayer_frame() {
     _rt.fc += 1;
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
+    mp_store_reroll(); // the guest's shops show the host's goods (MpWorld.gml)
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         var _t0 = get_timer();
         mp_progress_tick(); // MP_PROGRESS_HOOK
