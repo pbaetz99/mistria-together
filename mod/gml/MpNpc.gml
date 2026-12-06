@@ -552,6 +552,12 @@ function mp_lab_npcs(_which) {
     };
 }
 
+// Lab: send the partner a talk begin (_on 1) or end (_on 0) for villager _n, as mp_npc_talk_poll does.
+function mp_lab_npt(_n, _on) {
+    mp_emit_event({ k: "npt", n: _n, on: _on, x: round(obj_ari.x), y: round(obj_ari.y) });
+    return global.mp_ev_seq;
+}
+
 // The sync's own state and counters (since the game began; pf has the per-second figures).
 function mp_lab_npc_stats() {
     var _st = mp_npc_st();
