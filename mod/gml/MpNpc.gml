@@ -315,6 +315,16 @@ function mp_npc_adopt(_st, _i, _w, _dloc, _dsch) {
         interrupt_npc(_npc);
         return;
     }
+    // Still walking through another room: the host's row holds where she came in (a map edge, not followed while she walks). A path
+    // planned from there starts next door, the brain "jumps" back (PathfindingSubTree.gml:36) and, with an instance here that never had
+    // a path, crashes in move_along_path (PathfindingAgent.gml:60). Her own brain walks the same schedule; the row with "arrived" places her.
+    if _dloc && _w.ar == 0 {
+        if _dsch {
+            if T2R.schedule_reload(_i, (_w.nm != 0) ? _w.nm : T2R.schedule_name(_i), CLOCK.time, false) == undefined { _w.nm = 0; }
+            interrupt_npc(_npc);
+        }
+        return;
+    }
     if instance_exists(_obj) { // like npcs_time_jump: the instance goes, npcs_on_step makes a new one where the data says
         var _in = instance_find(_obj, 0);
         if !_dloc { _npc.location_position.pos = Vec2(_in.x, _in.y); }
