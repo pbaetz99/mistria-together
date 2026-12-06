@@ -30,8 +30,9 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
                 await Task.Delay(PollEvery, ct);
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex)
             {
+                // Whatever it was, the service keeps running: a dead service would leave her without updates until the next restart.
                 _log($"update check failed: {ex.Message}");
                 _nextTry = _clock() + RetryAfterFailure;
             }

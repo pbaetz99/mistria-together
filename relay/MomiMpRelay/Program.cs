@@ -249,7 +249,10 @@ static class Program
         try
         {
             if (child is { HasExited: false })
+            {
                 child.Kill();
+                child.WaitForExit(5000); // the exe stays locked until the process is really gone, and the rollback renames it
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         try
