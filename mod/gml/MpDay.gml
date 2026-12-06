@@ -126,9 +126,11 @@ function mp_joiner_day_tick() {
     // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the
     // session nobody else sells, so the bin stays and her own sale runs as in solo.
     var _p = global[$ "mp_partner"];
-    // Only a host who sleeps this night (zz) or already slept it (cal ahead) sells; one who left before her end of day does not.
+    // A host who sleeps this night (zz), already slept it (cal ahead) or is still here awake (he sells when he sleeps) sells;
+    // one who said goodbye (mpbye) before her end of day does not, even while his state is still fresh.
     if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true
-        && (_p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time)) {
+        && (_p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time)
+            || (mp_partner_connected() && !mp_presence_state().bye)) {
         var _bins = shipping_bins();
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
