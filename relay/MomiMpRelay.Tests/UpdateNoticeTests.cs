@@ -40,6 +40,20 @@ public sealed class UpdateNoticeTests
     }
 
     [Fact]
+    public void RetriesOfAFailedVersionShowTheFailureOnceAndNoBusyAgain()
+    {
+        var desktop = new FakeDesktop();
+        var notice = new UpdateNotice(desktop, () => false);
+
+        notice.OnStatus("installing", "2.0.0");
+        notice.OnStatus("failed", "2.0.0");
+        notice.OnStatus("installing", "2.0.0");
+        notice.OnStatus("failed", "2.0.0");
+
+        Assert.Equal(["progress: " + UpdateNotice.Busy, "close", "show: " + UpdateNotice.Failed], desktop.Calls);
+    }
+
+    [Fact]
     public void AFailureBeforeTheInstallStartedShowsNothing()
     {
         var desktop = new FakeDesktop();

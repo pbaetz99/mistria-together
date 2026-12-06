@@ -26,12 +26,15 @@ public sealed class UpdateNotice(IDesktopNotice desktop, Func<bool> gameRunning)
     public static string Done(string version) => $"Update installed (version {version}). You can play again.";
 
     bool _installing;
+    string? _failedFor; // the retries of a failed version (UpdateService, up to MaxUpdateAttempts) stay quiet
 
     /// <summary>Every status write of this relay (UpdateStore.StatusWritten).</summary>
     public void OnStatus(string state, string version)
     {
         if (state == "installing")
         {
+            if (version == _failedFor)
+                return;
             _installing = true;
             if (!gameRunning())
                 desktop.Show(Busy, progress: true);
@@ -41,8 +44,11 @@ public sealed class UpdateNotice(IDesktopNotice desktop, Func<bool> gameRunning)
             return; // a failure before the install started, or one after it ended (bad restart: the next relay tells it)
         _installing = false;
         desktop.CloseProgress();
-        if (state == "failed" && !gameRunning())
+        if (state == "failed" && version != _failedFor && !gameRunning())
+        {
+            _failedFor = version;
             desktop.Show(Failed);
+        }
     }
 
     /// <summary>A relay started by an update restart (or by the rollback after a bad one) tells how it ended.</summary>
