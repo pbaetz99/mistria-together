@@ -442,7 +442,6 @@ function mp_npc_unfollow(_st, _i) {
     _st.fol[_i] = undefined;
     _st.nfol--;
     var _npc = NPCS[_i];
-    _npc.brain.ticks_until_run = 0;
     var _obj = npc_id_to_gm_obj_id(_i);
     if _npc.location_position.location_id != CURRENT_LOCATION_ID {
         if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
@@ -450,6 +449,10 @@ function mp_npc_unfollow(_st, _i) {
         _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
         if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
     }
+    // Following dropped her itinerary every frame: a brain still inside its walk would go on without one ("we lost our path",
+    // PathfindingSubTree.gml:94). It plans anew, like after a time jump.
+    interrupt_npc(_npc);
+    _npc.brain.ticks_until_run = 0;
 }
 
 function mp_npc_follow_end(_st) {
