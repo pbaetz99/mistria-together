@@ -1030,6 +1030,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
+        mmapi_debug_register_fn("mp_lab_npt", mp_lab_npt, { description: "send the partner a villager talk begin (1) or end (0)" });
         mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
         mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
         mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });
