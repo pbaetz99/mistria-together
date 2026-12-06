@@ -702,9 +702,13 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     }
     if point_distance(_f.ax, _f.ay, _f.bx, _f.by) > MP_NPC_SNAP_PX { _f.ax = _f.bx; _f.ay = _f.by; }
     else { _f.ax += (_f.bx - _f.ax) * _st.k; _f.ay += (_f.by - _f.ay) * _st.k; }
+    if GRID.try_node_index_for_room_position(_f.ax, _f.ay) == undefined { _f.ax = _f.bx; _f.ay = _f.by; } // between two samples, off the grid: the sample
+    // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
+    // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
+    // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk.
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
-    _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // only host samples: a path from here must be one the host's villager could take
+    _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
     if _f.c != _npc.cardinality { _npc.set_cardinality(_f.c); }
     if _f.an != undefined && _f.an != _npc.animation { _npc.animation = _f.an; _in.update_animation(); }
 }
