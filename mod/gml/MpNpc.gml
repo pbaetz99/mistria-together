@@ -2,7 +2,7 @@
 //   H  hold: whoever talks to or gifts a villager stops it on the other screen, facing the speaker, until the talk ends ("npt" event, both ways)
 //   S  schedule state of all villagers, host to joiner, only on change ("ns" rows, acknowledged with "nk")        -- below
 //   P  exact positions in the room both stand in, host to joiner, about 10 times a second ("np")                   -- below
-// Everything is off with the config switch npc_sync (MpMenu.gml) and switches itself off after MP_NPC_FAIL_MAX errors.
+// Everything is off with the config switch npc_sync2 (MpMenu.gml) and switches itself off after MP_NPC_FAIL_MAX errors.
 
 #macro MP_NPC_HOLD_MS 120000    // a hold ends by itself after this long when the "talk over" event never comes
 #macro MP_NPC_FAIL_MAX 5        // errors until the npc sync switches itself off for the session
