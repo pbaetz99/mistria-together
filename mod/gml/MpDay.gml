@@ -132,7 +132,9 @@ function mp_joiner_day_tick() {
         && (_p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time)
             || (mp_partner_connected() && !mp_presence_state().bye)) {
         var _bins = shipping_bins();
-        for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
+        var _n = 0;
+        for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
+        if _n > 0 { show_debug_message("[MOMI-MP] shipping bin left to the host: " + string(_n) + " items"); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
         global.mp_store_ref = [];
     }

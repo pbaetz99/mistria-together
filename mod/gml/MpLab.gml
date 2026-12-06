@@ -568,7 +568,9 @@ function mp_lab_bin(_name, _count) {
         if _sl.count > 0 { _sl.remove(_sl.count); }
         _sl.add(string_to_item_id(_name), _count);
     }
-    var _out = { bins: _bins.count(), items: 0, value: 0, gold: ARI.gold };
+    var _p = global[$ "mp_partner"];
+    var _out = { bins: _bins.count(), items: 0, value: 0, gold: ARI.gold, eod: ANCHOR.get_menu(Menu.Eod) != undefined,
+        conn: mp_partner_connected(), bye: mp_presence_state().bye, whost: is_struct(_p) ? _p[$ "whost"] : undefined };
     for (var _i = 0; _i < _bins.count(); _i++) {
         var _inv = _bins.get(_i).inventory;
         for (var _s = 0; _s < _inv.size(); _s++) {
