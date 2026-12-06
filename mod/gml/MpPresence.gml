@@ -298,18 +298,21 @@ function mp_nametag_tick() {
 // and its nodes are freed together with that menu (room change, title). We never free them ourselves (Anchor.gml:1692).
 // Looks: the toast plate of the name tag, its font and palette; dot colours are the game's own.
 
-// "up" partner here, "lost" connection dropped, "wait" host without a guest, "look" guest without a farm, "" show nothing.
-// Reads the state the poll above keeps up (no file read here).
+// "up" partner here, "bed" partner lies in bed waiting for us, "lost" connection dropped, "wait" host without a guest,
+// "look" guest without a farm, "" show nothing. Reads the state the poll above keeps up (no file read here).
 function mp_indicator_kind() {
     if (!deulo_mp_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
     var _s = mp_presence_state();
-    if (_s.cur == 1) { return "up"; }
+    if (_s.cur == 1) {
+        var _p = global[$ "mp_partner"];
+        return (is_struct(_p) && _p[$ "zw"] == true) ? "bed" : "up";
+    }
     if (_s.lost) { return "lost"; }
     return (_s.role == "host") ? "wait" : "look";
 }
 
 function mp_indicator_color(_kind) {
-    if (_kind == "up")   { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
+    if (_kind == "up" || _kind == "bed") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
     if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
     return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
 }
@@ -348,12 +351,15 @@ function mp_indicator_tick() {
         _ind = mp_indicator_build(_hud);
         _rt.ind = _ind;
     }
-    var _name = (_kind == "up") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    var _name = (_kind == "up" || _kind == "bed") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
     if (_ind.kind == _kind && _ind.name == _name) { return; }
     _ind.kind = _kind;
     _ind.name = _name;
     if (_kind == "") { _ind.plate.set_alpha(0); return; }
-    _ind.text.set_text((_kind == "up") ? string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS) : deulo_mp_str("ind_" + _kind));
+    var _shown = string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS);
+    if (_kind == "up")       { _ind.text.set_text(_shown); }
+    else if (_kind == "bed") { _ind.text.set_text(deulo_mp_tr("ind_bed", [_shown])); }
+    else                     { _ind.text.set_text(deulo_mp_str("ind_" + _kind)); }
     var _c = mp_indicator_color(_kind);
     _ind.dot_h.set_color(_c);
     _ind.dot_v.set_color(_c);

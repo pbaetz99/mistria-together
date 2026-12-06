@@ -1204,3 +1204,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B6 Steuerdatei neu schreiben ohne Sitzungswechsel
 - Schritte: a und b verbunden. Auf a im Co-op-Menü den Haken „Play over Steam“ aus- und wieder einschalten, danach die Adresse neu bestätigen (gleicher Wert). Danach den Einladungscode auf a ändern.
 - Erwartet: Bei Haken und Adresse kein zweiter Toast „... joined your farm“, HUD-Anzeige bleibt grün. Erst der neue Einladungscode startet die Sitzung neu (Relay verbindet neu, b fällt mit `wrong_code` heraus, Anzeige wechselt).
+
+### B7 HUD-Anzeige zeigt, dass der Partner im Bett wartet
+- Schritte: a und b verbunden, b ist weit weg auf der Karte. a geht ins Bett und wartet (Schlaf-Dialog bestätigen).
+- Erwartet: Auf b wechselt die grüne HUD-Anzeige von „<Name a>“ auf „<Name a> is waiting in bed“ (Punkt bleibt grün). Steht a wieder auf, steht wieder nur der Name da. Stattdessen ohne Mod-Einstellung „Partner indicator“: nichts.
