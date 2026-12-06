@@ -268,9 +268,11 @@ function deulo_mp_pick_role() {
         1);
 }
 
-// A role chosen by hand is a plain join, not the Steam invitation answered before (it may have run out: invite_expired forever).
+// The Steam invitation answered before stays while it still serves (a token join has no code to fall back on);
+// it goes once the role changes or it ran out (invite_expired forever).
 function deulo_mp_role_picked(_role) {
-    __deulo_multiplayer_runtime().invite = undefined;
+    var _rt = __deulo_multiplayer_runtime();
+    if (_role != deulo_mp_role() || (_rt[$ "status_data"] ?? {})[$ "detail"] == "invite_expired") { _rt.invite = undefined; }
     deulo_mp_set_role(_role);
 }
 
