@@ -22,19 +22,25 @@ function mp_map_on_opened(_menu) {
 function mp_map_partner() {
     if deulo_mp_role() == "off" { return undefined; }
     var _p = global[$ "mp_partner"];
-    if !is_struct(_p) || _p[$ "x"] == undefined || _p[$ "y"] == undefined || mp_presence_state().cur != 1 { return undefined; }
+    // is_real: the fields come from the other player's build over the relay; JSON null is not undefined here, and a string in point_distance throws.
+    if !is_struct(_p) || !is_real(_p[$ "x"]) || !is_real(_p[$ "y"]) || mp_presence_state().cur != 1 { return undefined; }
     return _p;
+}
+
+// Her location id as the game's tables can index it, else -1 (find_hub_for then matches no hub).
+function mp_map_loc(_p) {
+    var _l = _p[$ "location_id"];
+    return (is_real(_l) && _l >= 0 && _l < LocationId.LEN) ? _l : -1;
 }
 
 // The hub of the shown page that holds her, or undefined (she is on another page, in the mine, or not here).
 // _lp is the watcher's own LocationPosition, refilled each frame, so nothing is allocated while the map is open.
-function mp_map_hub(_menu, _lp) {
-    var _p = mp_map_partner();
+function mp_map_hub(_menu, _lp, _p) {
     if _p == undefined { return undefined; }
     var _q = global[$ "mp_map_q"]; // one queue for the whole run (find_hub_for empties it after every call); no static, the mod's GML has none elsewhere
     if _q == undefined { _q = ds_priority_create(); global.mp_map_q = _q; }
     ds_priority_clear(_q); // a call that threw halfway must not leave hubs of another page behind
-    _lp.location_id = _p[$ "location_id"] ?? -1;
+    _lp.location_id = mp_map_loc(_p);
     _lp.pos.x = _p.x;
     _lp.pos.y = _p.y;
     var _loc = _menu.selected_location_id;
@@ -90,21 +96,28 @@ function mp_map_marker_build(_st, _hub_node) {
     mp_map_layout(_hub_node, _m);
 }
 
+// Frees the marker (if the game has not freed it with its hub) and closes the gap it left in the hub's grid.
+function mp_map_marker_free(_st) {
+    if _st.marker != undefined && !_st.marker.marked_for_death {
+        ANCHOR.free_node(_st.marker);
+        mp_map_layout(_st.hub_node, undefined);
+    }
+    _st.marker = undefined;
+    _st.hub_node = undefined;
+}
+
 // Every frame while the map is open: keep the marker in the hub that holds her, show the name on hover.
-// An error stops the marker for this map visit (it must never stop the map itself).
+// An error stops the marker for this map visit (it must never stop the map itself) and takes the marker down with it,
+// so the map does not keep showing her at a stale hub.
 function mp_map_think(_menu, _st) {
     if _st.failed { return; }
     try {
-        var _hub = mp_map_hub(_menu, _st.pos);
+        var _p = mp_map_partner();
+        var _hub = mp_map_hub(_menu, _st.pos, _p);
         var _node = (_hub == undefined) ? undefined : _hub.node;
         var _alive = _st.marker != undefined && !_st.marker.marked_for_death;
         if !_alive || _node != _st.hub_node {
-            if _alive {
-                ANCHOR.free_node(_st.marker);
-                mp_map_layout(_st.hub_node, undefined);
-            }
-            _st.marker = undefined;
-            _st.hub_node = undefined;
+            mp_map_marker_free(_st);
             if _node != undefined { mp_map_marker_build(_st, _node); }
         }
         if _st.marker != undefined {
@@ -117,5 +130,6 @@ function mp_map_think(_menu, _st) {
     } catch (_e) {
         _st.failed = true;
         show_debug_message("[MOMI-MP] map marker failed: " + string(_e));
+        try { mp_map_marker_free(_st); } catch (_e2) { show_debug_message("[MOMI-MP] map marker not freed: " + string(_e2)); }
     }
 }

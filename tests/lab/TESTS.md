@@ -1167,3 +1167,7 @@ Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Wel
 ### MM6 Schlafende, volle Kachel, Gamepad
 - Schritte: b schläft (Tagesende-Bild); a öffnet die Karte. Dann drei Dorfbewohner im selben Punkt wie b (Stadt, Mittag): Karte auf a. Gamepad (falls vorhanden) an a.
 - Erwartet: Schlafende: Symbol am Ort ihres Betts (letzter Ort). Volle Kachel: alle Symbole in einem sauberen Raster ohne Überlappung, Symbol von b als letztes. Gamepad: Name von b steht immer auf dem Schild.
+
+### MM7 Fehler im Beobachter nimmt das Symbol mit
+- Schritte: Karte auf a offen, Symbol von b sichtbar. Dann eine Zeile `map marker failed` erzwingen: MMAPI-Agent an, `mmapi.py a mp_map_layout 0 0` ist kein Weg (eigener Aufruf, nicht der Beobachter); stattdessen das Relay von b beenden und `lab.sh log a 50` lesen. Ein kaputter Partnerstand (`x` als Text oder null) lässt sich im Labor nicht erzeugen, ohne eine Hilfsfunktion zu bauen; der Pfad ist nur im Code geprüft.
+- Erwartet: Ohne Fehlerzeile: Symbol weg, sobald `cur` != 1 (MM5a), Kartenpunkt rückt zusammen. Steht doch einmal `map marker failed` im Log, ist das Symbol im selben Bild weg (kein eingefrorenes Symbol am alten Punkt) und nur eine Fehlerzeile je Kartenbesuch; die Karte selbst läuft weiter.
