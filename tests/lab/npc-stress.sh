@@ -270,6 +270,9 @@ alive || { echo "Labor läuft nicht (tools/lab-up.sh)" >&2; exit 2; }
 for i in a b; do
   [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Mod-Konfig npc_sync2: true, Spiel neu starten)" >&2; exit 2; }
 done
+# A dialog left open after lab-up (the wake-up "I overslept...") pauses the host: no villager moves, every run is a sham PASS.
+c0="$(res a mp_lab_npc_check 'r["clock"]')"; sleep 4
+[[ "$(res a mp_lab_npc_check 'r["clock"]')" != "$c0" ]] || { echo "a: Uhr steht (offenes Fenster? lab.sh key a e)" >&2; exit 2; }
 FAILS=0
 (( $# > 0 )) && RUNS=("$@")
 for run in "${RUNS[@]}"; do
