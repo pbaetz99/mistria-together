@@ -16,9 +16,13 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
     readonly long _retryMs = (long)(retryAfter ?? TimeSpan.FromSeconds(3)).TotalMilliseconds;
     ISteamApi? _api;
     long _lastAlive, _nextTry, _nextAliveCheck;
-    string? _lastError;
+    string? _lastError, _lastLogged;
+    bool _unsupported;
 
     public string? LastError { get { lock (_gate) return _lastError; } }
+
+    /// <summary>The library cannot be used at all (already logged once); Steam stays off.</summary>
+    public bool Unsupported { get { lock (_gate) return _unsupported; } }
 
     /// <summary>The live Steam connection, starting it if needed; null while that is not possible (see LastError).</summary>
     public ISteamApi? Acquire()
@@ -27,6 +31,8 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
         {
             if (_api is not null)
                 return _api;
+            if (_unsupported)
+                return null;
             var now = _now();
             if (now < _nextTry)
                 return null;
@@ -40,13 +46,22 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
             {
                 _api = create();
                 _lastAlive = now;
-                _lastError = null;
+                _lastError = _lastLogged = null;
                 RelayLogger.Info($"[STEAM] Connected to Steam as {_api.MyName}.");
+            }
+            catch (SteamUnsupportedException ex)
+            {
+                // The library itself is unusable: say so once and stay off, never retry.
+                _unsupported = true;
+                _lastError = ex.Message;
+                RelayLogger.Error($"[STEAM] {ex.Message}");
             }
             catch (Exception ex)
             {
-                _lastError = ex.Message;
-                RelayLogger.Error($"[STEAM] Could not start Steam: {ex.Message}");
+                // The same problem again every few seconds is logged once.
+                if (ex.Message != _lastLogged)
+                    RelayLogger.Error($"[STEAM] Could not start Steam: {ex.Message}");
+                _lastLogged = _lastError = ex.Message;
             }
             return _api;
         }

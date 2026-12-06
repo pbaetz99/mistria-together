@@ -158,7 +158,7 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                         Housekeeping();
                         noPartnerLogged = false;
                     }
-                    else if (!noPartnerLogged)
+                    else if (!noPartnerLogged && !runtime.Unsupported)
                     {
                         noPartnerLogged = true;
                         RelayLogger.Info($"[STEAM] Not connected to Steam yet: {runtime.LastError ?? "starting"}.");

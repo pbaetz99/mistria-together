@@ -17,6 +17,18 @@ danach als Fields of Mistria (AppID 2142790, das Spiel muss dafür geschlossen s
 Das Programm lädt `libsteam_api.so` (Linux) bzw. `steam_api64.dll` (Windows) aus dem Spielordner von Fields of Mistria.
 Es findet ihn selbst in den üblichen Steam-Ordnern. Sonst `--game-dir "<Pfad zum Spielordner>"` anhängen.
 
+## Schritt 0: Passt die Steam-Bibliothek des Spiels? (kein Steam-Start)
+
+Das Relay ruft 27 Funktionen aus der Steam-Bibliothek des Spiels auf. Dieser Befehl prüft, ob sie alle darin stehen,
+ohne Steam zu starten (also auch bei laufendem Spiel unbedenklich). Beide Seiten, besonders Windows, denn
+`steam_api64.dll` muss nicht dieselbe SDK-Version haben wie `libsteam_api.so`:
+
+    ./MomiMpRelay steam-exports                 (Linux)
+    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-exports' -Wait   (Windows, danach notepad steam-exports.txt)
+
+Erwartet: letzte Zeile `RESULT: OK`. Bei `MISSING` bleibt Steam im Relay aus (eine Logzeile, keine Wiederholung);
+den Text bitte zurückschicken. Auf dem Linux-PC (Build 25915137) ist das Ergebnis `RESULT: OK, all 27 functions`.
+
 ## Schritt 1: Probe als AppID 480 (ohne Spiel)
 
 Linux (Terminal im Ordner mit `MomiMpRelay`):
@@ -83,7 +95,11 @@ Zusätzlich in Steam ansehen und aufschreiben:
 - Ob die AppID über die Umgebung ankommt. Falls das Programm „Steam did not start“ meldet: im Ordner mit dem Programm
   eine Datei `steam_appid.txt` anlegen, darin nur `480` (Schritt 1) bzw. `2142790` (Schritt 2), und neu starten.
   Danach die Datei wieder löschen, sie kann sonst ein anderes Spiel falsch benennen.
-- Ob die für Linux und Windows getrennten Steamworks-Dateien im Einzeldatei-Paket richtig geladen werden.
+- Ob die für Linux und Windows getrennten Steam-Bibliotheken im Einzeldatei-Paket richtig geladen werden (Schritt 0 prüft die Namen).
+- Ob Steam bei `SteamAPI_InitFlat` mit der Spiel-Bibliothek wirklich startet und Nachrichten/Freunde mit den von Hand
+  gebundenen Strukturen stimmen (Offsets gegen Steamworks.NET 2024.8.0 und die Bibliothek geprüft, aber nie mit echtem Steam gelaufen).
+- Ob ein Haken bei „Play over Steam“ während einer laufenden Sitzung die UDP-Verbindung wirklich stehen lässt
+  (Test: Partner per IP verbunden, Haken an und aus, Partner darf nicht neu verbinden).
 - Windows: Ausgabe nur in der Datei, nicht im Fenster.
 
 ## Anmeldung der echten Sitzung (neu, ungeprüft auf zwei PCs)

@@ -5,6 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>MomiMpRelay</AssemblyName>
     <RootNamespace>MomiMpRelay</RootNamespace>
   </PropertyGroup>
@@ -17,8 +18,7 @@
     <!-- SRP-6a PAKE for the Steam handshake; exact version pinned on purpose. -->
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="LiteNetLib" Version="2.0.0" />
-    <!-- 2024.8.0 asks for SteamFriends018, SteamUser023, SteamUtils010, SteamNetworkingUtils004 and SteamNetworkingMessages002, all exported by the game's own libsteam_api (checked with nm -D, build 25915137). The native library is loaded from the game folder, never shipped. -->
-    <PackageReference Include="Steamworks.NET" Version="2024.8.0" />
+    <!-- No Steamworks.NET: the Steam flat API is bound by hand to the game's own library (Steam/SteamFlat.cs). -->
   </ItemGroup>
 
 </Project>

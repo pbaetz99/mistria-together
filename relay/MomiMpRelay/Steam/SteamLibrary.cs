@@ -1,19 +1,15 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace MomiMpRelay.Steam;
 
 /// <summary>
-/// Finds the game's own Steam library (never shipped with the relay), lets Steamworks.NET load it from there, and tells
-/// it which app to run as. Nothing here talks to Steam.
+/// Finds the game's own Steam library (never shipped with the relay), and tells it which app to run as. Nothing here talks to Steam.
 /// </summary>
 static partial class SteamLibrary
 {
     public const string GameFolderName = "Fields of Mistria";
     public static string FileName => OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so";
-
-    static int _installed;
 
     /// <summary>
     /// The game folder (the one holding the Steam library): the explicit one, the relay's own folder and its parents, then
@@ -68,17 +64,6 @@ static partial class SteamLibrary
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"")]
     private static partial Regex PathLine();
-
-    /// <summary>Makes Steamworks.NET's "steam_api*" imports resolve to the game's library. Once per process.</summary>
-    public static void Install(string libraryPath, Assembly steamworks)
-    {
-        if (Interlocked.Exchange(ref _installed, 1) != 0)
-            return;
-        NativeLibrary.SetDllImportResolver(steamworks, (name, _, _) =>
-            name.StartsWith("steam_api", StringComparison.OrdinalIgnoreCase) || name.StartsWith("libsteam_api", StringComparison.OrdinalIgnoreCase)
-                ? NativeLibrary.Load(libraryPath)
-                : IntPtr.Zero);
-    }
 
     /// <summary>
     /// The app Steam shows us as running. Read from the environment by the library at init; Steam only needs it when the

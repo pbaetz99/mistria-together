@@ -16,19 +16,7 @@ public static class SteamProbe
 
     public static async Task<int> RunAsync(SteamOptions options, TextWriter console)
     {
-        // The Windows build has no console window, so everything also goes to a file the tester can open and send back.
-        var path = Path.Combine(Environment.CurrentDirectory, "steam-probe.txt");
-        StreamWriter file;
-        try
-        {
-            file = new StreamWriter(path) { AutoFlush = true };
-        }
-        catch (Exception)
-        {
-            path = Path.Combine(Path.GetTempPath(), "steam-probe.txt");
-            file = new StreamWriter(path) { AutoFlush = true };
-        }
-        using var tee = new TeeWriter(console, file);
+        using var tee = SteamOutput.Open(console, "steam-probe.txt", out var path);
         var output = (TextWriter)tee;
         output.WriteLine($"This text is also saved as {path}");
         output.WriteLine($"Steam probe, running as app {options.AppId}. Run the same command on the other PC.");
@@ -251,27 +239,6 @@ public static class SteamProbe
             if (Environment.TickCount64 > end)
                 return false;
             Thread.Sleep(2);
-        }
-    }
-
-    sealed class TeeWriter(TextWriter first, TextWriter second) : TextWriter
-    {
-        public override System.Text.Encoding Encoding => first.Encoding;
-        public override void Write(char value)
-        {
-            first.Write(value);
-            second.Write(value);
-        }
-        public override void Write(string? value)
-        {
-            first.Write(value);
-            second.Write(value);
-        }
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                second.Dispose();
-            base.Dispose(disposing);
         }
     }
 }

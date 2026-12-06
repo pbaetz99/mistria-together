@@ -212,4 +212,240 @@ public sealed class SteamPartsTests
         Assert.Equal("2142790", Marshal.PtrToStringUTF8(LibcGetenv("SteamAppId")));
         Assert.Equal("2142790", Marshal.PtrToStringUTF8(LibcGetenv("SteamGameId")));
     }
+
+    [Fact]
+    public void RuntimeDoesNotRetryALibraryThatLacksFunctions()
+    {
+        var created = 0;
+        long now = 0;
+        var runtime = new SteamRuntime(() => { created++; throw new SteamUnsupportedException("lacks X"); }, () => true, () => now,
+            retryAfter: TimeSpan.FromSeconds(3));
+
+        Assert.Null(runtime.Acquire());
+        now = 10_000;
+        Assert.Null(runtime.Acquire());
+        now = 100_000;
+        Assert.Null(runtime.Poll([]));
+        Assert.Equal(1, created);
+        Assert.Equal("lacks X", runtime.LastError);
+    }
+
+    [Fact]
+    public void SteamFlatNamesWhatAForeignLibraryLacks()
+    {
+        var foreign = OperatingSystem.IsWindows() ? "kernel32.dll" : "libc.so.6";
+
+        var functions = SteamFlat.Probe(foreign);
+        var ex = Assert.Throws<SteamUnsupportedException>(() => SteamFlat.Load(foreign));
+
+        Assert.NotEmpty(functions);
+        Assert.All(functions, f => Assert.False(f.Present));
+        Assert.Contains("SteamAPI_InitFlat", functions.Select(f => f.Name));
+        Assert.Contains("lacks 27", ex.Message);
+        Assert.Contains("steam-exports", ex.Message);
+    }
+
+    [Fact]
+    public void SteamFlatFindsEverythingInTheGamesOwnLibrary()
+    {
+        // Needs the game installed; elsewhere there is nothing to check.
+        var library = SteamLibrary.FindLibrary(null, null, SteamLibrary.DefaultSteamRoots());
+        if (library is null)
+            return;
+
+        var missing = SteamFlat.Probe(library).Where(f => !f.Present).Select(f => f.Name).ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public unsafe void SteamIdentityLayoutMatchesTheGamesOwnLibrary()
+    {
+        // Pure data helpers of the library: no Steam is started. Checks the layout the relay reads by offset.
+        var library = SteamLibrary.FindLibrary(null, null, SteamLibrary.DefaultSteamRoots());
+        if (library is null)
+            return;
+        var flat = SteamFlat.Load(library);
+        var identity = stackalloc byte[SteamFlat.IdentityBytes];
+
+        flat.IdentitySetSteamId(identity, 76561198000000001UL);
+
+        Assert.Equal(76561198000000001UL, flat.IdentityGetSteamId(identity));
+        Assert.Equal(16, *(int*)identity); // k_ESteamNetworkingIdentityType_SteamID
+        Assert.Equal(8, *(int*)(identity + 4));
+        Assert.Equal(76561198000000001UL, *(ulong*)(identity + 8));
+    }
+
+    [Fact]
+    public void ExportsReportSaysWhichFunctionsAreMissing()
+    {
+        var text = new StringWriter();
+
+        var code = SteamExports.Report([("A", true), ("B", false)], text);
+
+        Assert.Equal(1, code);
+        Assert.Contains("OK       A", text.ToString());
+        Assert.Contains("MISSING  B", text.ToString());
+        Assert.Contains("RESULT: FAILED, 1 of 2", text.ToString());
+        Assert.Equal(0, SteamExports.Report([("A", true)], new StringWriter()));
+    }
+
+    /// <summary>An AutoRelay whose control file is a variable; counts how often a host or client session was started.</summary>
+    sealed class AutoHarness : IAsyncDisposable
+    {
+        readonly string _dir = Directory.CreateTempSubdirectory("momi-auto-keep").FullName;
+        readonly CancellationTokenSource _cts = new(TimeSpan.FromSeconds(20));
+        readonly Task _run;
+        public RelayControl? Control;
+        public int Hosts, Clients;
+        public readonly List<bool> SteamCalls = [];
+        public readonly List<CancellationToken> Tokens = [];
+        public Func<Task<int>> Session = () => Task.Delay(Timeout.Infinite).ContinueWith(_ => 0);
+
+        public AutoHarness()
+        {
+            var auto = new AutoRelay(7777, _dir, Path.Combine(_dir, "remote.json"), new StatusReporter(_dir),
+                (_, _) => Task.FromResult(Control),
+                (_, _, _, token) => { Hosts++; Tokens.Add(token); return SessionUntilCancelled(token); },
+                (_, _, _, token) => { Clients++; Tokens.Add(token); return SessionUntilCancelled(token); },
+                SteamCalls.Add);
+            _run = auto.RunAsync(_cts.Token);
+        }
+
+        Task<int> SessionUntilCancelled(CancellationToken token) => Session().WaitAsync(token).ContinueWith(_ => 0);
+
+        /// <summary>Writes the control file (new seq) and waits until AutoRelay has looked at it.</summary>
+        public async Task Write(RelayControl control, Func<bool>? done)
+        {
+            Control = control;
+            for (var i = 0; done is not null && i < 200 && !done(); i++)
+                await Task.Delay(25);
+            await Task.Delay(150); // a wrong extra action would show up by now
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _cts.CancelAsync();
+            await _run;
+            Directory.Delete(_dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task AutoRelayKeepsTheHostWhenOnlyTheSeqChanges()
+    {
+        await using var h = new AutoHarness();
+        await h.Write(new RelayControl { Mode = "host", Seq = 1, JoinCode = "c" }, () => h.Hosts == 1);
+
+        // Role restore on load / a tick of the Co-op box: same mode, port, code, only a new seq (and an unrelated address).
+        await h.Write(new RelayControl { Mode = "host", Seq = 2, JoinCode = "c", Ip = "10.0.0.9" }, null);
+
+        Assert.Equal(1, h.Hosts);
+        Assert.False(h.Tokens[0].IsCancellationRequested);
+        Assert.Empty(h.SteamCalls);
+    }
+
+    [Fact]
+    public async Task AutoRelayOnlyMovesTheSteamDoorWhenTheSteamBoxChanges()
+    {
+        await using var h = new AutoHarness();
+        await h.Write(new RelayControl { Mode = "host", Seq = 1 }, () => h.Hosts == 1);
+
+        await h.Write(new RelayControl { Mode = "host", Seq = 2, Steam = true }, () => h.SteamCalls.Count == 1);
+        await h.Write(new RelayControl { Mode = "host", Seq = 3, Steam = true }, null);
+        await h.Write(new RelayControl { Mode = "host", Seq = 4, Steam = false }, () => h.SteamCalls.Count == 2);
+
+        Assert.Equal(1, h.Hosts);
+        Assert.False(h.Tokens[0].IsCancellationRequested);
+        Assert.Equal([true, false], h.SteamCalls);
+    }
+
+    [Theory]
+    [InlineData("host", 7777, "a", "host", 7778, "a")]
+    [InlineData("host", 7777, "a", "host", 7777, "b")]
+    [InlineData("host", 7777, "a", "join", 7777, "a")]
+    [InlineData("join", 7777, "a", "off", 7777, "a")]
+    public async Task AutoRelayRestartsWhenModePortOrCodeChanges(string mode1, int port1, string code1, string mode2, int port2, string code2)
+    {
+        await using var h = new AutoHarness();
+        await h.Write(new RelayControl { Mode = mode1, Port = port1, JoinCode = code1, Ip = "10.0.0.2", Seq = 1 }, () => h.Hosts + h.Clients == 1);
+
+        await h.Write(new RelayControl { Mode = mode2, Port = port2, JoinCode = code2, Ip = "10.0.0.2", Seq = 2 },
+            () => h.Tokens[0].IsCancellationRequested);
+
+        Assert.True(h.Tokens[0].IsCancellationRequested);
+        Assert.Equal(mode2 == "off" ? 1 : 2, h.Hosts + h.Clients);
+    }
+
+    [Fact]
+    public async Task AutoRelayRestartsAJoinerWhenTheAddressChangesButNotTheHost()
+    {
+        await using var h = new AutoHarness();
+        await h.Write(new RelayControl { Mode = "join", Ip = "10.0.0.2", Seq = 1 }, () => h.Clients == 1);
+        await h.Write(new RelayControl { Mode = "join", Ip = "10.0.0.3", Seq = 2 }, () => h.Clients == 2);
+
+        Assert.Equal(2, h.Clients);
+    }
+
+    [Fact]
+    public async Task AutoRelayStartsASessionThatEndedByItselfAgain()
+    {
+        await using var h = new AutoHarness();
+        h.Session = () => Task.FromResult(1); // e.g. the port is busy
+        await h.Write(new RelayControl { Mode = "host", Seq = 1 }, () => h.Hosts == 1);
+
+        await h.Write(new RelayControl { Mode = "host", Seq = 2 }, () => h.Hosts == 2);
+
+        Assert.Equal(2, h.Hosts);
+    }
+
+    sealed class FakeDoorListener : IPeerListener
+    {
+        public int Started, Stopped;
+
+        public async Task RunAsync(PeerEvents events, string key, Func<bool> hasRoom, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Started);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            catch (OperationCanceledException) { }
+            Interlocked.Increment(ref Stopped);
+        }
+    }
+
+    static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+            await Task.Delay(10);
+    }
+
+    [Fact]
+    public async Task SteamDoorOpensAndClosesTheListenerWhileTheSessionRuns()
+    {
+        var made = new List<FakeDoorListener>();
+        var door = new SteamDoor(() => { var l = new FakeDoorListener(); made.Add(l); return l; }, open: false);
+        using var cts = new CancellationTokenSource();
+        var run = door.RunAsync(new PeerEvents((_, _) => { }, (_, _) => { }, (_, _) => { }), "k", () => true, cts.Token);
+
+        await Task.Delay(100);
+        Assert.Empty(made); // closed from the start: Steam is not touched
+
+        door.Set(true);
+        await Until(() => made.Count == 1 && made[0].Started == 1);
+        door.Set(true); // no change
+        door.Set(false);
+        await Until(() => made[0].Stopped == 1);
+        door.Set(true);
+        await Until(() => made.Count == 2 && made[1].Started == 1);
+
+        Assert.Equal(2, made.Count);
+        Assert.Equal(1, made[0].Stopped);
+        Assert.False(run.IsCompleted);
+
+        await cts.CancelAsync();
+        await run;
+        Assert.Equal(1, made[1].Stopped);
+    }
 }
