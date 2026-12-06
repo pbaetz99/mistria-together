@@ -292,6 +292,11 @@ function deulo_mp_modsave_data(_live = true) {
     return _d;
 }
 
+// One rule for "this save holds the host's world": the join backup (MpMenu deulo_mp_hard_save) and the Load Game tag (MpSaves).
+function deulo_mp_save_adopted(_d) {
+    return is_struct(_d) && (_d[$ "adopted"] ?? (_d[$ "role"] == "join")) == true;
+}
+
 // The role is only set aside here: deulo_mp_restore_role sets it once obj_ari exists.
 // A role picked on the title screen before loading wins, with its code and address.
 function deulo_mp_modsave_load(_data) {
@@ -300,7 +305,7 @@ function deulo_mp_modsave_load(_data) {
     _rt.pending_role = undefined;
     // No "adopted" (file from 5.2.0-beta3.x or older): those restored a join save as adopted, so must we, or the
     // first join after the update replaces her own-farm backup with the host's world (MpMenu deulo_mp_hard_save).
-    global.mp_world_adopted = is_struct(_data) && (_data[$ "adopted"] ?? (_data[$ "role"] == "join")) == true;
+    global.mp_world_adopted = deulo_mp_save_adopted(_data);
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
@@ -889,6 +894,8 @@ function deulo_mp_on_menu_opened(_ctx) {
         return;
     }
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
+    if (_ctx[$ "kind"] == Menu.Load) { deulo_mp_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml
+    if (_ctx[$ "kind"] == Menu.Customization) { deulo_mp_farm_lock_attach(_ctx[$ "menu"]); return; } // the host's farm name, MpSaves.gml
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
 
     var _menu = _ctx[$ "menu"];

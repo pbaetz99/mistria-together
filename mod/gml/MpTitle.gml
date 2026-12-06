@@ -359,13 +359,22 @@ function deulo_mp_title_world_tick(_f) {
 }
 
 // Host: Continue, New Game, Load Game (only with more than one save), Back: the game's own labels, in the order of the title.
-// Joiner: no choice, she starts by herself, with her latest save or a new game. If that start fails the stage comes back here
+// Joiner: no choice, she starts by herself, with her newest Co-op guest save or a new game. If that start fails the stage comes back here
 // with started set, and she gets the choice.
 function deulo_mp_title_choose(_f) {
     if (_f.role == "join" && !_f.started) {
         _f.started = true;
-        var _c = deulo_mp_title_find(_f.menu, "misc_local/continue");
-        deulo_mp_title_go((_c != undefined && _c.node.unlocked) ? "misc_local/continue" : "misc_local/new_game");
+        // Her newest save that already holds a host's world (Co-op guest); never her newest solo farm, which the copy would replace.
+        // None: New Game (character creation, farm name locked to his), not Continue.
+        var _path = deulo_mp_saves_newest_guest();
+        if (_path != undefined) {
+            _f.picked = true;
+            _f.stage  = "go";
+            _f.fc     = 0;
+            _f.menu.enter_game(LoadState.Load(Setup.save_manager.manifest.get(_path)));
+        } else {
+            deulo_mp_title_go("misc_local/new_game");
+        }
         return;
     }
     _f.stage  = "choosing";

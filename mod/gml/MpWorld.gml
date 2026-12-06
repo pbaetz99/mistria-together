@@ -93,6 +93,7 @@ function mp_world_serialize() {
         wallpapers:       DECOR.serialize_wallpapers(),
         has_farm_terrain: farm_terrain_saved,
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
+        farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves deulo_mp_farm_lock)
     };
 
     var snapshot = {
@@ -325,6 +326,14 @@ function mp_world_reset_baselines() {
     global.mp_bldg_out    = {};
 }
 
+// The host's farm name from his copy (trust boundary: his game's data): a non-empty string without line breaks, 40 characters
+// at most (the game's own field is limited by width, 143 px), else undefined.
+function mp_world_farm_name(_v) {
+    if !is_string(_v) { return undefined; }
+    var _s = string_trim(string_replace_all(string_replace_all(_v, "\n", ""), "\r", ""));
+    return (_s == "") ? undefined : string_copy(_s, 1, 40);
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
@@ -452,6 +461,9 @@ function mp_world_apply(snapshot) {
             _hs = 9;
             if header[$ "wallpapers"] != undefined { DECOR.wallpapers = deserialize_wallpapers(header.wallpapers); }
             _hs = 10;
+            var _fn = mp_world_farm_name(header[$ "farm_name"]);
+            if _fn != undefined { ARI.farm_name = _fn; }
+            _hs = 11;
             if header[$ "weather"] != undefined {
                 WEATHER.deserialize(header.weather);
                 // Not set_weather: its water_all(GRIDS[Farm]) throws on the rebuilt farm grid (no node renderers yet)

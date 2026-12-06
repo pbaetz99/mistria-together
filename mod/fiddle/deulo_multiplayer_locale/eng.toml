@@ -40,6 +40,11 @@ popup_interval         = "Sync every N frames (1-30)"
 # Note under the rows
 note_hard_save         = "A backup of your own farm is saved before you join."
 
+# Tag after the name in Load Game (MpSaves.gml)
+save_tag_host          = "Co-op host"
+save_tag_guest         = "Co-op guest"
+save_tag_backup        = "Backup"
+
 # Invite code value when empty
 join_code_empty        = "not set"
 
