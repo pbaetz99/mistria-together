@@ -71,7 +71,9 @@ public sealed class UpdateNotice(IDesktopNotice desktop, Func<bool> gameRunning)
 public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopNotice
 {
     const uint WmClose = 0x10;
-    const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoActivate = 0x10, SwpShowWindow = 0x40, SwpAsyncWindowPos = 0x4000;
+    const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoActivate = 0x10, SwpAsyncWindowPos = 0x4000;
+    const int GwlExStyle = -20;
+    const uint WsExTopmost = 0x8;
     static readonly IntPtr HwndTopmost = new(-1);
     const string Caption = "Mistria Co-op";
     readonly object _gate = new();
@@ -159,11 +161,14 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
                 if (FindBox(thread) is var box && box != IntPtr.Zero)
                 {
                     // No activation (never steals typing), async (never waits on the box's own thread).
-                    SetWindowPos(box, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow | SwpAsyncWindowPos);
+                    var ok = SetWindowPos(box, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpAsyncWindowPos);
+                    // One line so a box that still ends up behind other windows can be told apart from one never created.
+                    _log($"desktop notice raised: found, SetWindowPos {(ok ? "ok" : "failed")}, topmost style {((uint)GetWindowLongW(box, GwlExStyle) & WsExTopmost) != 0}");
                     return;
                 }
                 Thread.Sleep(50);
             }
+            _log("desktop notice raise: box not found within 3 s");
         }
         catch (Exception ex)
         {
@@ -195,6 +200,9 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int max);
+
+    [DllImport("user32.dll")]
+    static extern int GetWindowLongW(IntPtr hwnd, int index);
 
     [DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
