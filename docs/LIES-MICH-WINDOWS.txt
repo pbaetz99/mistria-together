@@ -9,7 +9,7 @@ In diesem Ordner:
 - MomiMpRelay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
 - VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
-Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta 3" (10 Minuten).
+Dauer: etwa 15 Minuten. Hast du schon 5.2 beta 3.x: nur "Update von 5.2 beta 3.x" (etwa 10 Minuten).
 
 
 Einladung über Steam (Test, ohne Adresse und Code)
@@ -25,11 +25,23 @@ Nur wenn ihr es ausprobieren wollt. Ohne das Häkchen bleibt Steam aus und alles
 
 Ab jetzt kommen Updates von selbst
 ----------------------------------
-Mit diesem Paket (Setup.bat oder die Schritte unten, ein letztes Mal von Hand) aktualisiert sich der Mod ab jetzt allein:
+Mit diesem Paket (Setup.bat, siehe "Update von 5.2 beta 3.x") aktualisiert sich der Mod ab jetzt allein:
 Das Verbindungsprogramm lädt ein neues Update im Hintergrund, sobald du mit ihm verbunden bist, und baut es ein, wenn das Spiel
 etwa 20 Sekunden geschlossen ist. Im Spiel erscheint "An update is ready ..." und nach dem Einbau "Updated to ...". Du musst nichts
 tun außer das Spiel zu schließen. Geht ein Update schief, bleibt dein alter Stand erhalten. Klappt es nicht, schick uns die Datei
 relay.log (%LOCALAPPDATA%\FieldsOfMistria\momi_mp).
+
+
+Update von 5.2 beta 3.x (beta 3 bis beta 3.4) auf dieses Paket
+---------------------------------------------------------------
+1. Das Spiel schließen.
+2. Dieses Paket ganz entpacken (Rechtsklick auf das ZIP > "Alle extrahieren").
+3. Setup.bat doppelklicken und warten, bis "Fertig" steht. Setup sichert zuerst deine Spielstände, beendet das alte
+   Verbindungsprogramm, ersetzt Mod und Programm und räumt alte Autostart-Verknüpfungen weg. Das geht auch, wenn du
+   bisher von Hand eingerichtet hast.
+4. Das Spiel starten und auf "Continue" klicken. VERSION.txt muss bei euch beiden gleich sein, sonst meldet das Spiel
+   "Your co-op mod doesn't match ...".
+Klappt Setup.bat nicht, steht im Fenster, woran es lag. Dann bitte Bescheid sagen, statt von Hand weiterzumachen.
 
 
 Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 habt)
