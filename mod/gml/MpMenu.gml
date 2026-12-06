@@ -780,8 +780,8 @@ function deulo_mp_instance_row(_menu) {
 // A checkbox row like the game's own (SettingsMenu.gml:62-71).
 // _enabled false: shown greyed out and skipped by the cursor (the game greys with half alpha, MapMenu.gml:52).
 function deulo_mp_checkbox_row(_menu, _key, _getter, _tap, _enabled = true) {
-    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_key)), DEULO_MP_ROW, _enabled)
-        .set_tap_callback(_tap, []);
+    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_key)), DEULO_MP_ROW, _enabled);
+    if (_enabled) { _element.set_tap_callback(_tap, []); } // a tap callback also turns on the hover frame (Node.gml:519)
     _element.text_label.set_x(18).set_max_width(141);
 
     var _box = ANCHOR.sprite(_element)
