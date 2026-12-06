@@ -219,6 +219,26 @@ public sealed class UpdateInstallerTests
     }
 
     [Fact]
+    public async Task AnUndoThatKeepsFailingIsGivenUpAfterThreeLaterTries()
+    {
+        using var rig = Rig();
+        rig.Momi.RunResult = "MOMI reports no successful compile gate";
+        var installer = rig.NewInstaller();
+        await installer.InstallAsync(rig.StageNew(), default);
+        Assert.Equal("momi_pending", rig.JournalStep());
+        var runsBefore = rig.Momi.Runs;
+
+        for (var i = 0; i < RelayLimits.MaxUpdateAttempts; i++)
+            Assert.True(await installer.CompletePendingAsync(default));
+        Assert.False(await installer.CompletePendingAsync(default));
+
+        Assert.Equal(runsBefore + RelayLimits.MaxUpdateAttempts, rig.Momi.Runs);
+        Assert.Equal("rolled_back", rig.JournalStep());
+        Assert.False(await installer.CompletePendingAsync(default));
+        Assert.Equal(runsBefore + RelayLimits.MaxUpdateAttempts, rig.Momi.Runs);
+    }
+
+    [Fact]
     public async Task APendingUndoWaitsWhileTheGameRuns()
     {
         using var rig = Rig();

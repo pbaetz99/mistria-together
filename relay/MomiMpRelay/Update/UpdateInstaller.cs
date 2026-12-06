@@ -306,6 +306,13 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     {
         if (ReadJournal() is not { Step: "momi_pending" } journal || game.Running())
             return false;
+        // A MOMI that keeps failing must not be started every few seconds for ever.
+        if (store.AddAttempt("undo-" + journal.Id) > RelayLimits.MaxUpdateAttempts)
+        {
+            Step(journal, "rolled_back");
+            Say("MOMI could not rebuild the old mod after several tries; giving up (Setup.bat repairs it)");
+            return false;
+        }
         await RunPendingMomiAsync(journal, ct);
         return true;
     }
