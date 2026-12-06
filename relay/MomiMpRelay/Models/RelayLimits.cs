@@ -13,9 +13,10 @@ public static class RelayLimits
     /// <summary>
     /// JSON packet payload (player state with its event history, or the host's merged
     /// "players" update). The mod keeps at most 320 events per state, so real packets
-    /// stay in the tens to hundreds of KB; 4 MiB leaves an order of magnitude headroom.
+    /// stay in the tens to hundreds of KB; 1 MiB leaves an order of magnitude headroom and
+    /// bounds what one packet from a peer may cost in memory.
     /// </summary>
-    public const int MaxJsonBytes = 4 * 1024 * 1024;
+    public const int MaxJsonBytes = 1024 * 1024;
 
     /// <summary>Snapshot chunk payload the host sends (MTU-safe).</summary>
     public const int SnapshotChunkBytes = 900;

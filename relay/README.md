@@ -251,7 +251,7 @@ All caps are named constants in `Models/RelayLimits.cs`; the identity and rate-l
 |-------|-------|-----|
 | Players | 2 (host + 1 joiner) | Two-player co-op; further connections are rejected. |
 | `player_id` | 64 chars, opaque | Never parsed; any non-empty string up to the cap. |
-| JSON packet | 4 MiB | A state carries at most 320 events (tens to hundreds of KB). |
+| JSON packet | 1 MiB | A state carries at most 320 events (tens to hundreds of KB). |
 | Snapshot chunk | 900 bytes sent, 1024 accepted | MTU-safe. |
 | Snapshot file | 64 MiB each | The world snapshot is about the size of a save (single-digit MB). |
 | Crash report | 256 KiB error part + 256 KiB log tail; 20 kept | Enough for a GML backtrace and context; bounds disk use. |

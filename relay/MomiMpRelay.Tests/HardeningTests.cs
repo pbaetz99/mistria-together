@@ -213,6 +213,9 @@ public sealed class HardeningTests
     }
 
     [Fact]
+    public void JsonPacketLimitIsOneMebibyte() => Assert.Equal(1 << 20, RelayLimits.MaxJsonBytes);
+
+    [Fact]
     public void JsonPacketAtLimitDecodesAndOneByteOverIsRejected()
     {
         var packet = new byte[1 + RelayLimits.MaxJsonBytes + 1];
