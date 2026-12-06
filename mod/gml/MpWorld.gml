@@ -622,6 +622,8 @@ function mp_world_tick() {
     var apply_trig = mp_dir() + "/mp_apply_world";
     if file_exists(apply_trig) {
         if mp_world_is_busy() || mp_world_fade_blocked() { return; }
+        // a rejoin behind the host rolls her missed days first (mp_joiner_day_tick), then takes the copy
+        if global.mp_synced_cal == undefined && global.mp_world_adopted && global.mp_host_cal != undefined && global.mp_host_cal > CALENDAR.time { return; }
         file_delete(apply_trig);
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {

@@ -143,8 +143,10 @@ function mp_joiner_day_tick() {
         }
     }
 
-    if global.mp_host_cal == undefined || global.mp_synced_cal == undefined { return; }
-    if global.mp_host_cal == global.mp_synced_cal { return; }
+    // A rejoin with her save of the host's world (B14): the days the host slept since are missed days too.
+    var _synced = global.mp_synced_cal ?? (global.mp_world_adopted ? CALENDAR.time : undefined);
+    if global.mp_host_cal == undefined || _synced == undefined { return; }
+    if global.mp_host_cal == _synced { return; }
     if global.mp_host_cal < CALENDAR.time { return; }   // we are ahead (own pass-out); wait for the host
     if mp_world_is_busy() { return; }
 
