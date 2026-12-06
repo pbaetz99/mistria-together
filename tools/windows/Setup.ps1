@@ -40,8 +40,9 @@ try {
     # starten, und das Journal eines abgebrochenen Updates würde beim nächsten Relay-Start alles wieder "zurückrollen".
     Stop-OwnRelay
     $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
-    foreach ($f in @((Join-Path $updDir 'install.json'), "$RelayExe.old", "$RelayExe.new", "$RelayExe.bad")) {
-        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
+    foreach ($exe in @($RelayExe, $WindowedExe)) {
+        foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
     }
     $modsDir = Join-Path $game 'mods'
     $dest    = Join-Path $modsDir 'Multiplayer'
@@ -67,6 +68,11 @@ try {
     Stop-OwnRelay
     Copy-Item -LiteralPath $relaySrc -Destination $RelayExe -Force
     Unblock-File -LiteralPath $RelayExe   # nur unser eigenes Programm
+    $windowedSrc = Join-Path $PSScriptRoot 'MomiMpRelay-mit-Fenster.exe'
+    if (Test-Path -LiteralPath $windowedSrc) {   # liegt sie neben dem Relay, erneuert das Auto-Update sie mit
+        Copy-Item -LiteralPath $windowedSrc -Destination $WindowedExe -Force
+        Unblock-File -LiteralPath $WindowedExe
+    }
     Remove-OldStartupLinks
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe
