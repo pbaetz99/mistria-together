@@ -99,6 +99,7 @@ ind_partner            = "Partner"
 ind_lost               = "Reconnecting..."
 ind_wait               = "Waiting for partner"
 ind_look               = "Looking for the farm..."
+ind_error              = "Can't connect"
 ind_bed                = "{} is waiting in bed"
 # Toasts when the other player changes the house or the farm ({} = their name)
 house_upgraded         = "{} upgraded the house."

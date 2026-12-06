@@ -35,6 +35,7 @@ function mp_presence_state() {
             lost: false,    // "Lost connection" was shown and "Back with" is owed
             bye: false,     // the partner said goodbye: the drop that follows is no surprise
             closed: false,  // guest only: the host closed the farm, the popup is still to be shown
+            err: undefined, // relay error detail already toasted (wrong_code, unreachable, ...), so each reason toasts once
             name: _name,
             queue: [],
         };
@@ -55,7 +56,13 @@ function mp_presence_name() {
 
 // Queue a toast: _key is an eng.toml key with "{}" for the name, _lead true when the name starts the sentence.
 function mp_presence_toast(_key, _lead) {
-    array_push(mp_presence_state().queue, { key: _key, lead: _lead, t: get_timer() });
+    array_push(mp_presence_state().queue, { key: _key, lead: _lead, text: undefined, t: get_timer() });
+    mp_presence_flush();
+}
+
+// Queue a finished text (no name to wait for).
+function mp_presence_toast_text(_text) {
+    array_push(mp_presence_state().queue, { key: undefined, lead: false, text: _text, t: get_timer() });
     mp_presence_flush();
 }
 
@@ -70,10 +77,10 @@ function mp_presence_flush() {
         var _e = _q[_i];
         var _age = _now - _e.t;
         var _name = mp_presence_name();
-        var _ready = ANCHOR.get_menu(Menu.InfoToasts) != undefined && (_name != undefined || _age >= MP_PRESENCE_NAME_US);
+        var _ready = ANCHOR.get_menu(Menu.InfoToasts) != undefined && (_e.text != undefined || _name != undefined || _age >= MP_PRESENCE_NAME_US);
         if (_ready) {
             if (_name == undefined) { _name = deulo_mp_str(_e.lead ? "partner_unknown_cap" : "partner_unknown"); }
-            create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_e.key, [_name])), MP_PRESENCE_TOAST_DUCK);
+            create_notification(ANCHOR.wrap_for_local(_e.text ?? deulo_mp_tr(_e.key, [_name])), MP_PRESENCE_TOAST_DUCK);
         } else if (_age < MP_PRESENCE_QUEUE_US) {
             array_push(_keep, _e);
         }
@@ -97,6 +104,12 @@ function mp_presence_poll() {
     var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
     // Another role's status (relay not caught up yet) says nothing about this session.
     if (!is_struct(_st) || _st[$ "role"] != _s.role) { return; }
+    // Why the relay cannot connect (wrong code, unreachable, full, Steam): the menu's own status text, once per reason.
+    var _err = (_st[$ "state"] == "error") ? string(_st[$ "detail"] ?? "") : undefined;
+    if (_err != _s.err) {
+        _s.err = _err;
+        if (_err != undefined) { mp_presence_toast_text(deulo_mp_status_format(_st)); }
+    }
     var _hb = _st[$ "hb"];
     _s.hb_same = (_hb == _s.hb) ? _s.hb_same + 1 : 0;
     _s.hb = _hb;
@@ -300,8 +313,8 @@ function mp_nametag_tick() {
 // and its nodes are freed together with that menu (room change, title). We never free them ourselves (Anchor.gml:1692).
 // Looks: the toast plate of the name tag, its font and palette; dot colours are the game's own.
 
-// "up" partner here, "bed" partner lies in bed waiting for us, "lost" connection dropped, "wait" host without a guest,
-// "look" guest without a farm, "" show nothing. Reads the state the poll above keeps up (no file read here).
+// "up" partner here, "bed" partner lies in bed waiting for us, "error" the relay cannot connect, "lost" connection dropped,
+// "wait" host without a guest, "look" guest without a farm, "" show nothing. Reads the state the poll above keeps up (no file read here).
 function mp_indicator_kind() {
     if (!deulo_mp_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
     var _s = mp_presence_state();
@@ -309,6 +322,7 @@ function mp_indicator_kind() {
         var _p = global[$ "mp_partner"];
         return (is_struct(_p) && _p[$ "zw"] == true) ? "bed" : "up";
     }
+    if (_s.err != undefined) { return "error"; }
     if (_s.lost) { return "lost"; }
     return (_s.role == "host") ? "wait" : "look";
 }
@@ -316,6 +330,7 @@ function mp_indicator_kind() {
 function mp_indicator_color(_kind) {
     if (_kind == "up" || _kind == "bed") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
     if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
+    if (_kind == "error") { return make_color_rgb(255, 82, 72); }  // gold lost, InfoHudMenu.gml:363
     return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
 }
 

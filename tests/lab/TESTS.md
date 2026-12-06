@@ -1212,3 +1212,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B8 Partnerspiel eingefroren, Relay-Verbindung steht
 - Schritte: a und b verbunden. Auf b das Spiel anhalten (`kill -STOP` auf den Spielprozess im Labor), Relay von b weiterlaufen lassen. 20 s warten, dann `kill -CONT`.
 - Erwartet: Auf a nach ca. 15–17 s Toast „Lost connection to <b>. ...“, HUD-Anzeige gold „Reconnecting...“; nach `kill -CONT` innerhalb weniger Sekunden „Back with <b>.“ und wieder grün. Vorher blieb die Anzeige grün, solange nur das Relay von b lebte.
+
+### B9 Beitritt scheitert: Grund wird im Spiel gezeigt
+- Schritte: a hostet mit Code „abc“. b trägt Code „xyz“ ein und wählt die Farm. Danach auf a die Farm schließen (Rolle aus) und b erneut verbinden lassen.
+- Erwartet: Auf b je ein Toast mit dem Text aus dem Co-op-Menü („Invite code doesn't match. ...“, später „Can't reach the farm. ...“), jeder Grund nur einmal, nicht alle 30 Frames erneut. HUD-Anzeige roter Punkt „Can't connect“; sobald die Verbindung steht, wieder grün mit Name.
