@@ -6,6 +6,7 @@
 #macro DEULO_MP_TITLE_POLL_FRAMES 15   // status file read on the waiting page
 #macro DEULO_MP_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
 #macro DEULO_MP_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
+#macro DEULO_MP_TITLE_ASK_FRAMES 600  // joiner: frames between asks for the host's world (his relay waits 20 s per ask, retries queued ones every 5 s)
 #macro DEULO_MP_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
 
 // Called when the title opens (deulo_mp_on_menu_opened). A fresh title is a fresh flow.
@@ -212,7 +213,7 @@ function deulo_mp_title_coop_tap(_menu) {
     var _rt = __deulo_multiplayer_runtime();
     if (_rt[$ "tflow"] != undefined) { return; }
     var _f = { stage: "pick", menu: _menu, role: "", fc: 0, popup: undefined, answered: false, closed: 0, asked_ip: false, asked_code: false,
-               poll: 0, shown: "", body_h: 0, picked: false, hb0: undefined };
+               poll: 0, shown: "", body_h: 0, picked: false, hb0: undefined, ask: DEULO_MP_TITLE_ASK_FRAMES, started: false };
     _rt.tflow = _f;
     _f.popup = create_options_popup(
         ANCHOR.wrap_for_local(deulo_mp_str("title_coop")),
@@ -298,8 +299,14 @@ function deulo_mp_title_wait_state(_f) {
         var _peers = _d[$ "peers"];
         if (!deulo_mp_is_number(_peers)) { _peers = 0; }
         if (_st == "connected" || (_st == "listening" && _peers > 0)) {
-            _ready = true;
-            _text  = deulo_mp_str(_host ? "title_joined" : "title_connected");
+            // The joiner starts only once the host's world copy is here: the host's game answers a world request only inside
+            // his world, so the copy arriving is the signal that he has started.
+            if (_host || file_exists(mp_dir() + "/mp_apply_world")) {
+                _ready = true;
+                _text  = deulo_mp_str(_host ? "title_joined" : "title_connected");
+            } else {
+                _text = deulo_mp_str("title_wait_start");
+            }
         } else if (_st == "error" && !_host && (_d[$ "detail"] == "unreachable" || _d[$ "detail"] == "unreachable_steam")) {
             // The normal case on the title: the host's game is open, they just have not chosen Open my farm yet. Still waiting, not failed.
             _text = deulo_mp_str(_d[$ "detail"] == "unreachable" ? "title_wait_open" : "title_wait_open_steam");
@@ -319,6 +326,7 @@ function deulo_mp_title_wait_tick(_f) {
     _f.poll = DEULO_MP_TITLE_POLL_FRAMES;
     deulo_mp_status_refresh();
     var _s = deulo_mp_title_wait_state(_f);
+    if (_f.role == "join") { deulo_mp_title_world_tick(_f); }
     if (_s.ready) {
         _f.popup.close();
         _f.stage = "choose";
@@ -332,8 +340,34 @@ function deulo_mp_title_wait_tick(_f) {
     }
 }
 
-// Continue, New Game, Load Game (only with more than one save), Back: the game's own labels, in the order of the title.
+// Joiner on the waiting page: ask the host's relay for the world again every few seconds (the file mp_resync, as in the world;
+// mp_request_world_resync reads CALENDAR, which the title has not). Copies from before a lost link are dropped.
+function deulo_mp_title_world_tick(_f) {
+    var _d = __deulo_multiplayer_runtime()[$ "status_data"];
+    var _st = is_struct(_d) ? _d[$ "state"] : undefined;
+    var _peers = is_struct(_d) ? _d[$ "peers"] : 0;
+    if (!(_st == "connected" || (_st == "listening" && deulo_mp_is_number(_peers) && _peers > 0))) {
+        var _old = mp_dir() + "/mp_apply_world";
+        if (file_exists(_old)) { file_delete(_old); }
+        _f.ask = DEULO_MP_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
+        return;
+    }
+    _f.ask -= DEULO_MP_TITLE_POLL_FRAMES;
+    if (_f.ask > 0) { return; }
+    _f.ask = DEULO_MP_TITLE_ASK_FRAMES;
+    save_json_file(mp_dir() + "/mp_resync", {});
+}
+
+// Host: Continue, New Game, Load Game (only with more than one save), Back: the game's own labels, in the order of the title.
+// Joiner: no choice, she starts by herself, with her latest save or a new game. If that start fails the stage comes back here
+// with started set, and she gets the choice.
 function deulo_mp_title_choose(_f) {
+    if (_f.role == "join" && !_f.started) {
+        _f.started = true;
+        var _c = deulo_mp_title_find(_f.menu, "misc_local/continue");
+        deulo_mp_title_go((_c != undefined && _c.node.unlocked) ? "misc_local/continue" : "misc_local/new_game");
+        return;
+    }
     _f.stage  = "choosing";
     _f.picked = false;
     var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(deulo_mp_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
