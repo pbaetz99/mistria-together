@@ -284,4 +284,39 @@ public sealed class UpdateDoorTests : IDisposable
             Assert.Equal(new[] { "start door", "end door", "start host", "end host", "start door", "end door" }, events);
         Assert.Equal(new LastSession("host", "", 7790, Code), Assert.Single(remembered));
     }
+
+    [Fact(Timeout = 20000)]
+    public async Task AHostLeftBehindByQuittingToTheDesktopBecomesTheDoorUntilTheGameReturns()
+    {
+        var dir = _f.Dir("auto");
+        var control = new RelayControl { Mode = "host", Seq = 1, JoinCode = Code, Port = 7790 };
+        var events = new List<string>();
+        var gameRuns = true;
+        async Task<int> Run(string what, CancellationToken ct)
+        {
+            lock (events) events.Add("start " + what);
+            try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+            lock (events) events.Add("end " + what);
+            return 0;
+        }
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var auto = new AutoRelay(7777, dir, Path.Combine(dir, "remote.json"), new StatusReporter(dir),
+            (_, _) => Task.FromResult<RelayControl?>(control),
+            (_, _, _, ct) => Run("host", ct),
+            (_, _, _, ct) => Run("join", ct),
+            runIdle: ct => Run("door", ct), game: new FakeProbe(() => Volatile.Read(ref gameRuns)), clock: Fast());
+        var run = auto.RunAsync(cts.Token);
+        bool Saw(int count) { lock (events) return events.Count == count; }
+
+        Assert.True(await WaitAsync(() => Saw(1), 5));
+        Volatile.Write(ref gameRuns, false); // quit to the desktop: the control file still says host
+        Assert.True(await WaitAsync(() => Saw(3), 5));
+        Volatile.Write(ref gameRuns, true);
+        Assert.True(await WaitAsync(() => Saw(5), 5));
+        await cts.CancelAsync();
+        await run;
+
+        lock (events)
+            Assert.Equal(new[] { "start host", "end host", "start door", "end door", "start host", "end host" }, events);
+    }
 }

@@ -180,7 +180,7 @@ static class Program
             NewInvitedClient,
             // What the update door uses while the title has the role off: the session as it really ran (--port/--code win, as above).
             last => UpdateDoor.Remember(update.Store, last with { Port = portOverride ?? last.Port, Code = joinCode ?? last.Code }),
-            new UpdateDoor(update).RunAsync);
+            new UpdateDoor(update).RunAsync, new GameProbe(mpDir));
 
         int exitCode = 0;
         bool errored = false;
