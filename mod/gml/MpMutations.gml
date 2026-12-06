@@ -15,6 +15,10 @@ global.mp_store_cal    = undefined;
 global.mp_store_tc     = 0;
 
 #macro MP_EV_HISTORY 320
+#macro MP_SNAP_HOLD_MS 60000   // after a world copy was built, acks cut the event list only up to its mark for this long (mp_ev_hold)
+
+global.mp_trim_floor   = -1;   // event number of the newest world copy we built, and until when mp_ev_trim stays below it
+global.mp_trim_until   = 0;
 
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
@@ -311,6 +315,7 @@ function mp_events_reset() {
     global.mp_ev_session    = mp_random_hex(8);
     global.mp_evseq_by_pid  = {};
     global.mp_evsess_by_pid = {};
+    global.mp_trim_until    = 0;
 }
 
 // What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays).
@@ -329,12 +334,22 @@ function mp_ev_ack() {
     return (_n == undefined) ? undefined : [global.mp_evsess_by_pid[$ _pid], _n];
 }
 
+// A world copy was built at event _seq. Its joiner may apply it much later (the relay asks for a copy on every reconnect, the game
+// does not know), meanwhile it applies and acks our newer events to its old world, and the copy then takes its mark back to _seq
+// (mp_world_apply): those events must still be in our list to be replayed. So for MP_SNAP_HOLD_MS acks cut only up to _seq.
+function mp_ev_hold(_seq) {
+    global.mp_trim_floor = _seq;
+    global.mp_trim_until = current_time() + MP_SNAP_HOLD_MS;
+}
+
 // The partner's "ea" (see mp_ev_ack): drop our events it has applied. Another session or an older (lower) mark cuts nothing.
 function mp_ev_trim(_ea) {
     if !is_array(_ea) || array_length(_ea) < 2 || string(_ea[0]) != global.mp_ev_session { return; }
+    var _upto = _ea[1];
+    if current_time() < global.mp_trim_until { _upto = min(_upto, global.mp_trim_floor); }
     var _q = global.mp_ev_queue;
     var _n = 0;
-    while (_n < array_length(_q) && _q[_n].s <= _ea[1]) { _n++; }
+    while (_n < array_length(_q) && _q[_n].s <= _upto) { _n++; }
     if _n > 0 { array_delete(_q, 0, _n); }
 }
 
