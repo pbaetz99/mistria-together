@@ -1381,6 +1381,16 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - Erwartet: „New Game“ startet die Figurenwahl wie im Titel („Co-op“ ändert nichts daran), die Rolle bleibt bis ins Spiel (kein „role off“ im Log); Intro läuft bei beiden im Gleichschritt (PLAN joinflow). „Load Game“ öffnet die Ladeliste des Spiels; nach dem Laden steht die Rolle (die vom Titel gewählte gewinnt über die im Spielstand). Zurück aus der Ladeliste (Back der Liste): die Auswahl „Continue / New Game“ erscheint wieder.
 - Ergebnis 06.12.2026: OK (nur bis zur Rollenwahl, ohne neuen Spielstand). „New Game“ auf a (Host) startet den Prolog (die Figurenwahl liegt im Spiel in der Prologszene), Rolle bleibt host (`mp_status.json` host/listening, keine „role off“-Zeile), kein neuer Spielstand in `saves/`; zurück per `mp_lab_to_title` (wie Spiel beenden: Rolle aus). „Load Game“ aus der Auswahl öffnet die Ladeliste, Esc/Back: die Auswahl „Your partner joined.“ steht wieder, Rolle host. Gleichschritt des Intros nicht geprüft (L-Tests).
 
+### TC9 Host entscheidet, die Joinerin startet selbst (Zweig feat/title-hostdecides) – noch nicht im Labor gelaufen
+- Neue Erwartung für TC3, TC6 „Joiner zuerst“ und TC7: b bekommt nie die Auswahl; statt „Connected to your partner's farm.“ steht auf b „Connected. Waiting for your partner to start the game...“ (nur Back), bis a seine Welt gestartet hat. Nur a wählt Continue / New Game / Load Game.
+- TC9a: `lab.sh coop a`, „Open my farm“; `lab.sh coop b`, „Join a farm“. 40 s warten: b ohne Auswahl, kein `mp_apply_world` in `momi_mp` von b, im Relay-Log von a etwa alle 25 s „did not write a snapshot“. a „Continue“: b startet in wenigen Sekunden selbst (Continue, dann „Joining ...'s farm...“). `lab.sh log b 50`: „hard save written (activating join)“ vor dem Anwenden; `gs.out` von b genau ein „world applied“, auch 60 s später; Relay b „World snapshot complete“.
+- TC9b: a „Load Game“, dann Escape: b wartet weiter. a „Continue“: b startet.
+- TC9c: a „Back“ in der Auswahl: b zeigt wieder „Can't see the farm yet...“ und startet nicht; a öffnet die Farm neu: b zeigt den Wartetext und startet erst nach a's neuem Continue (keine alte Kopie).
+- TC9d: b Escape auf der Warteseite: solo, `mp_control.json` mode off, `mp_apply_world` und `world_snapshot.json` weg.
+- TC9e: a schon in der Welt, b tritt vom Titel bei: b startet wenige Sekunden nach der Verbindung.
+- TC9f: nur `saves` von b beiseite legen: b bekommt New Game und den Prolog selbst und übernimmt a's Welt nach day_zero; Ordner danach zurück.
+- Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
+
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
 - Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
 - Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).

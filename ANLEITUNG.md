@@ -82,8 +82,10 @@ Kürzester Weg (direkt auf dem Titelbild, ohne Einstellungen):
 
 1. Du: Spiel starten, „Co-op“ > „Open my farm“. Das Fenster zeigt „Waiting for your partner...“.
 2. Sie: Spiel starten, „Co-op“ > „Join a farm“. Fehlen Adresse oder Code, fragt das Spiel danach. Dann „Looking for the farm...“.
-3. Sobald ihr verbunden seid („Your partner joined.“ bzw. „Connected to your partner's farm.“), wählt ihr beide „Continue“ oder „New Game“
-   („Load Game“, wenn ihr mehr als einen Spielstand habt). „Back“ bricht ab, danach spielt ihr wieder „Solo“.
+3. Sobald sie verbunden ist, zeigt ihr Fenster „Connected. Waiting for your partner to start the game...“. Bei dir erscheint „Your partner joined.“,
+   und nur du wählst „Continue“, „New Game“ oder „Load Game“ („Load Game“, wenn du mehr als einen Spielstand hast).
+   Sobald deine Welt läuft, startet ihr Spiel von selbst (ihr letzter Spielstand, ohne Spielstand ein neues Spiel) und sie landet in deiner Welt.
+   „Back“ bricht ab, danach spielt der jeweilige Spieler wieder „Solo“.
 
 Der ältere Weg geht weiter:
 
