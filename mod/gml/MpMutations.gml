@@ -5,6 +5,7 @@ global.mp_ev_queue     = [];
 global.mp_ev_session   = "";
 global.mp_evseq_by_pid = {};
 global.mp_evsess_by_pid = {};
+global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
@@ -375,6 +376,7 @@ function mp_events_reset() {
     global.mp_ev_session    = mp_random_hex(8);
     global.mp_evseq_by_pid  = {};
     global.mp_evsess_by_pid = {};
+    global.mp_evpers_by_pid = {};
     global.mp_trim_until    = 0;
     mp_npc_reset();
 }
@@ -653,9 +655,22 @@ function mp_apply_player_events(state) {
     if applied_current { mp_grid_rebase(); }
 }
 
+// Gifts, kisses, marriage questions, scene steps, goodbyes and villager talks go to the player, not to the world. A world copy
+// sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
+// item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
+function mp_ev_person_once(_ev, _pid) {
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt"], _ev.k) { return true; }
+    var _sess = global.mp_evsess_by_pid[$ _pid];
+    var _m = global.mp_evpers_by_pid[$ _pid];
+    if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
+    global.mp_evpers_by_pid[$ _pid] = [_sess, _ev.s];
+    return true;
+}
+
 // One event of the partner's list. Returns true when it changed the grid the player stands on (rebase afterwards).
 function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
+    if !mp_ev_person_once(ev, pid) { return false; }
     // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
     if ev.k == "iadv"   { mp_intro_on_adv(ev); return false; }
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
@@ -872,6 +887,8 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "tgk" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
+        // write_ground sets the whole 2x2 tile and dries it (Terrain.gml:22-28): the tile's next cell would undo the "tw" just applied
+        if grid.node_terrain_kind[ni] == TerrainKind.Ground && grid.node_terrain_ground_kind[ni] == ev.gk { return false; }
 
         grid.write_ground(ev.cx, ev.cy, ev.gk);
         return true;

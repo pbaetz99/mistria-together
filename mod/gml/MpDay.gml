@@ -166,8 +166,10 @@ function mp_joiner_day_tick() {
         }
     }
 
-    if global.mp_host_cal == undefined || global.mp_synced_cal == undefined { return; }
-    if global.mp_host_cal == global.mp_synced_cal { return; }
+    // A rejoin with her save of the host's world (B14): the days the host slept since are missed days too.
+    var _synced = global.mp_synced_cal ?? (global.mp_world_adopted ? CALENDAR.time : undefined);
+    if global.mp_host_cal == undefined || _synced == undefined { return; }
+    if global.mp_host_cal == _synced { return; }
     if global.mp_host_cal < CALENDAR.time { return; }   // we are ahead (own pass-out); wait for the host
     if mp_world_is_busy() { return; }
 
@@ -178,12 +180,17 @@ function mp_joiner_day_tick() {
         try {
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
-            var _n = min(7, global.mp_host_cal - CALENDAR.time);
+            var _n = clamp((global.mp_host_cal - CALENDAR.time) div days(1), 1, 7); // CALENDAR.time counts seconds (Calendar.gml:36)
             repeat (_n) {
                 festival_end_day();            // EndDay.gml:8, completes her festival quest
                 SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
+                // the villagers' day ends first as at bedtime (EodMenu.gml:73-77); new_day skips it while end_of_day_sequence
+                // is set (NewDay.gml:32), and T2R then logs "schedule ended prematurely" for every villager
+                if CLOCK.time < hours(26) { var _t = CLOCK.time; CLOCK.time = hours(26); npcs_time_jump(hours(26), _t, true); }
                 new_day();
             }
+            npcs_on_room_start(); // the time jump took the villagers out of this room (the console's new_day does the same)
+            show_debug_message("[MOMI-MP] rolled " + string(_n) + " missed day(s) before the host's world");
         } catch (_e) {
             show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
         }

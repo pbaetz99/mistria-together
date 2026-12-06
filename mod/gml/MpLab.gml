@@ -786,7 +786,9 @@ function mp_lab_bond_reset() {
     mp_mar_show_end(true);
     if !mp_bond_ready() { return "partner not ready"; }
     var _o = global.mp_bond;
-    _o.b = "none"; _o.wd = -1; _o.v += 1000000; _o.sc = false; _o.gd = -1;
+    // Above the partner's counter too: a married partner's state must not come back through reconcile before its own reset.
+    var _pv = (global.mp_partner != undefined && is_real(global.mp_partner[$ "mv"])) ? global.mp_partner.mv : 0;
+    _o.b = "none"; _o.wd = -1; _o.v = max(_o.v, _pv) + 1000000; _o.sc = false; _o.gd = -1; _o.gr = -1;
     if !mp_bond_stored(_o) { array_push(global.mp_bonds, _o); }
     global.mp_mar = mp_mar_new();
     return _o;
@@ -1042,6 +1044,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
+        mmapi_debug_register_fn("mp_lab_npt", mp_lab_npt, { description: "send the partner a villager talk begin (1) or end (0)" });
         mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
         mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
         mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });
