@@ -161,8 +161,8 @@ function deulo_mp_title_picked(_role) {
     _f.stage = "route";
 }
 
-// Join with no address or invite code saved: ask in the game's own text popup (it cannot be cancelled, like the name box).
-// Host: nothing to ask, the code is optional.
+// No address or invite code saved: ask in the game's own text popup. Both sides need a code: the relay keys the connection
+// on it (RelayProtocol.KeyFor), so a host without one and a joiner with one never match.
 function deulo_mp_title_route(_f) {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
@@ -173,12 +173,11 @@ function deulo_mp_title_route(_f) {
             deulo_mp_title_ask(_f, "popup_host_ip", _ip, deulo_mp_apply_ip);
             return;
         }
-        var _code = string(_rt[$ "join_code"] ?? "");
-        if (!_f.asked_code && _code == "") {
-            _f.asked_code = true;
-            deulo_mp_title_ask(_f, "popup_join_code", _code, deulo_mp_apply_join_code);
-            return;
-        }
+    }
+    if (!_f.asked_code && string(_rt[$ "join_code"] ?? "") == "") {
+        _f.asked_code = true;
+        deulo_mp_title_ask(_f, (_f.role == "host") ? "popup_join_code_host" : "popup_join_code", "", deulo_mp_apply_join_code);
+        return;
     }
     deulo_mp_set_role(_f.role);
     _rt.status_prev_hb = undefined;
