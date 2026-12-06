@@ -392,7 +392,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   ein zweites Relay `MomiMpRelay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
   Danach `mp_lab_conn 127.0.0.1 <richtiger Code>`.
 - Erwartet: `detail` wrong_code / unreachable / session_full, jeweils `state` error. Im Co-op-Tab steht der Text unter „Status“ komplett lesbar:
-  „Invite code doesn't match. Ask the host to check it, fix it here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
+  „Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
   „This farm already has a guest. Only two can play together.“ Der Host bleibt in allen Fällen `listening`, `peers` unverändert.
   Gefunden und behoben (06.12.2026): die dritte Zeile des Status-Hinweises wurde von der Trennlinie der Zeile durchgestrichen (Zeilenhöhe 46 → 52).
 
