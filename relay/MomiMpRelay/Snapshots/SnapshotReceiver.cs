@@ -68,16 +68,25 @@ public sealed class SnapshotReceiver : IDisposable
                         break;
                     }
                     CloseOne(name);
-                    _activeFiles.Remove(name);
-                    _completedFiles.Add(name);
                     var part = Path.Combine(_mpDir, name + ".part");
-                    var final = Path.Combine(_mpDir, name);
                     try
                     {
-                        if (File.Exists(part))
-                            File.Move(part, final, overwrite: true);
+                        File.Move(part, Path.Combine(_mpDir, name), overwrite: true);
                     }
-                    catch (Exception ex) { RelayLogger.Error($"[CLIENT] snap_end {name}: {ex.Message}"); }
+                    catch (Exception ex)
+                    {
+                        // Counted as complete only once it is in place; it stays active so snap_done rejects the snapshot.
+                        RelayLogger.Error($"[CLIENT] snap_end {name}: {ex.Message}");
+                        _activeFiles.Add(name);
+                        try
+                        {
+                            File.Delete(part);
+                        }
+                        catch { }
+                        break;
+                    }
+                    _activeFiles.Remove(name);
+                    _completedFiles.Add(name);
                     break;
                 }
             case SnapshotDone:

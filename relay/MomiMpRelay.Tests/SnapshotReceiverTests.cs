@@ -36,6 +36,22 @@ public sealed class SnapshotReceiverTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_directory, "world_snapshot.json")));
     }
 
+    /// <summary>The file counted as complete before it was moved into place; a failed move then let snap_done apply a stale file.</summary>
+    [Fact]
+    public async Task AFileThatCannotBeMovedIntoPlaceBlocksTheSnapshot()
+    {
+        var receiver = new SnapshotReceiver(_directory);
+        Directory.CreateDirectory(Path.Combine(_directory, "world_snapshot.json")); // the move onto a folder fails
+
+        await receiver.HandleAsync(new SnapshotBegin("world_snapshot.json", 1, 1), CancellationToken.None);
+        await receiver.HandleChunkAsync(SnapshotFileId.World, 0, new byte[] { 1 }, CancellationToken.None);
+        await receiver.HandleAsync(new SnapshotEnd("world_snapshot.json"), CancellationToken.None);
+        await receiver.HandleAsync(new SnapshotDone(), CancellationToken.None);
+
+        Assert.False(File.Exists(Path.Combine(_directory, "mp_apply_world")));
+        Assert.False(File.Exists(Path.Combine(_directory, "world_snapshot.json.part")));
+    }
+
     [Fact]
     public async Task SnapshotDoneWaitsForEveryStartedFile()
     {
