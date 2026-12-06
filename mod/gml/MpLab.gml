@@ -737,9 +737,10 @@ function mp_lab_essence(_cx, _cy, _set) {
             var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
             if _ni == undefined { continue; }
             var _n = GRID.node_parent[_ni];
-            if _n == undefined || _n.prototype[$ "essence_machine"] == undefined { continue; }
-            if _set >= 0 { _n.essence_supply = _set; }
-            return { cx: _n.top_left_x, cy: _n.top_left_y, es: _n.essence_supply };
+            var _m = (_n == undefined) ? undefined : (mp_ess_child(_n) ?? _n); // ocarina statue on its base
+            if _m == undefined || _m.prototype[$ "essence_machine"] == undefined { continue; }
+            if _set >= 0 { _m.essence_supply = _set; }
+            return { cx: _n.top_left_x, cy: _n.top_left_y, es: _m.essence_supply, sub: _m != _n };
         }
     }
     return "none";
