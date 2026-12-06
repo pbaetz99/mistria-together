@@ -1,6 +1,7 @@
 # Plan: Koop wie in Stardew Valley (Lückenliste)
 
-Stand 06.12.2026, Zweig `release/5.2-beta3` (live 5.2.0-beta3.2). Reine Bestandsaufnahme, keine Code-Änderung.
+Stand 06.12.2026, Zweig `release/5.2-beta4` (live 5.2.0-beta3.3: Hotfix mit sechs Fixes aus der Review-Runde, siehe MODLOG.md auf `release/5.2-beta3`).
+Ergänzt um die Aufgaben aus der Beta-4-Review-Runde (docs/PLAN-BETA4-REVIEW.md, Abschnitt 3).
 Gelesen: MODLOG.md, docs/PLAN-NATIVE.md, relay/README.md, `mod/gml/*.gml` (Köpfe, Stichproben), die Zweige `feat/titlecoop`,
 `feat/mapmarker`, `feat/steam-invite`, `feat/npcsync`, `feat/wedding-scene`, `feat/perf2` (Diff) und `feat/autoupdate`.
 Aufwand ist geschätzt, nicht belegt: S unter 1 Tag, M 1 bis 3 Tage, L etwa 1 Woche, XL mehr. Wert gilt für zwei Spieler.
@@ -78,6 +79,19 @@ Reihenfolge ist Bau-Reihenfolge. Hier entsteht kein neues Feature, nur Integrati
 - **Aufwand:** unklar. **Wert:** mittel (Stardew braucht es nicht, Steam aktualisiert selbst).
 
 ### 7. Kleine Dinge, die beim Testen mit auffallen sollten
+- Aus der Review-Runde vom 06.12.2026 (Details und Labor-Nachweis je Punkt in docs/PLAN-BETA4-REVIEW.md, Abschnitt 3B):
+  - K1 Truhen-Slot-Vorbedingung (`cslot` pv) im Spiel verifizieren, beide Seiten ändern zugleich.
+  - K2 First-sight-Marken des Hosts im Modsave persistieren (Host-Neustart, kein doppeltes Ereignis).
+  - K3 Geschenk bleibt offen, bis der Empfänger bestätigt (Ack), auch über einen Reconnect.
+  - K4 UDP-Reconnect mit richtigem Code ersetzt den alten Link sofort (kein `session_full` nach Joiner-Neustart).
+  - K5 Relay-Backoff kürzer, solange `unreachable` (Joiner klickt zuerst, Host öffnet später).
+  - K6 Hosten ohne Code als bewusste Wahl („open to anyone“) im Titel-Flow.
+  - K7 Freundeswahl für 30 Namen: Blättern oder Suche (`feat/steam-invite`).
+  - K8 Nicht-Farb-Hinweis auf dem Karten-Tab, falls die Tönung mit 0,5 Alpha unlesbar ist (`feat/mapmarker`).
+  - K9 Labor-Helfer: kaputten Partnerzustand einschleusen, damit B12 und MM8 ohne Handarbeit laufen.
+  - K10 Einladungs-Popup nach Abbruch wieder anbieten (`inv_seen` zurücksetzen).
+  - K11 `NewInvitedClient` im Relay testbar machen.
+  - K12 Backup beim Titel-Beitritt: Save im ersten Frame nach der Blende prüfen, Marker nur bei Erfolg.
 - Läden: ob Bestand und Tagesangebote bei beiden gleich sind. Nicht geprüft, Aufwand S zum Prüfen.
 - Minen: bleiben je Spieler (Entscheidung im MODLOG), Monster und Funde werden nicht gemeinsam erlebt. Prüfen, dass „sie in der Mine, er auf dem Hof“ ohne Fehler läuft (die frühere Absturzstelle `T2r.gml:54` ist umgangen, im Labor gesehen).
 - Wetter und Tageswechsel: durch die Host-Uhr schon gleich, im Test mitprüfen.
@@ -117,7 +131,7 @@ Reihenfolge ist Bau-Reihenfolge. Hier entsteht kein neues Feature, nur Integrati
 
 ## Reihenfolge (Empfehlung)
 
-1. Testabend auf zwei PCs (Punkt 1), danach `titlecoop` und `mapmarker` mergen (2, 3).
+1. Labor-Durchlauf Beta 4 (Checkliste in docs/PLAN-BETA4-REVIEW.md, Abschnitt 4), dann Testabend auf zwei PCs (Punkt 1), danach `titlecoop` und `mapmarker` mergen (2, 3). Hotfix 5.2.0-beta3.3 ist am 06.12.2026 ausgerollt.
 2. Festivals im Test ansehen (8, nur S).
 3. Steam-Einladung gegen echtes Steam (4).
 4. `perf2` prüfen und committen (5).
