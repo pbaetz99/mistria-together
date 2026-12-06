@@ -5,19 +5,22 @@ namespace MomiMpRelay.Steam;
 /// <summary>
 /// Holds the one Steam connection of a relay session. Steam is started only when asked for and the game is running
 /// (out.json is fresh), and let go of again once the game has been gone for a while: while it is up, Steam shows the
-/// player as "playing" that app, which must not outlive the game.
+/// player as "playing" that app, which must not outlive the game. Once the game's process was seen and is gone for a few
+/// seconds, Steam is let go of at once and not started again before a game process is back.
 /// </summary>
 public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, Func<long>? clock = null,
-    TimeSpan? grace = null, TimeSpan? retryAfter = null) : IDisposable
+    TimeSpan? grace = null, TimeSpan? retryAfter = null, Func<bool>? gameProcess = null, TimeSpan? processGrace = null) : IDisposable
 {
     readonly object _gate = new();
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly long _graceMs = (long)(grace ?? TimeSpan.FromSeconds(60)).TotalMilliseconds;
     readonly long _retryMs = (long)(retryAfter ?? TimeSpan.FromSeconds(3)).TotalMilliseconds;
+    readonly long _processGraceMs = (long)(processGrace ?? TimeSpan.FromSeconds(5)).TotalMilliseconds;
     ISteamApi? _api;
     long _lastAlive, _nextTry, _nextAliveCheck;
+    long? _processGoneAt;
     string? _lastError, _lastLogged;
-    bool _unsupported;
+    bool _unsupported, _sawProcess, _waitForProcess;
 
     public string? LastError { get { lock (_gate) return _lastError; } }
 
@@ -40,6 +43,13 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
             if (now < _nextTry)
                 return null;
             _nextTry = now + _retryMs;
+            if (_waitForProcess && !gameProcess!())
+            {
+                // Its files stay fresh for a while after the game closed: they must not start Steam again.
+                _lastError = "the game has closed";
+                return null;
+            }
+            _waitForProcess = false;
             if (!gameAlive())
             {
                 _lastError = "the game is not running (its out.json is stale)";
@@ -81,6 +91,12 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
                 _nextAliveCheck = now + 1000;
                 if (gameAlive())
                     _lastAlive = now;
+                if (ProcessGoneLocked(now))
+                {
+                    RelayLogger.Info("[STEAM] The game has closed; letting go of Steam.");
+                    _waitForProcess = true;
+                    ReleaseLocked();
+                }
                 else if (now - _lastAlive > _graceMs)
                 {
                     RelayLogger.Info("[STEAM] The game is gone; letting go of Steam.");
@@ -96,10 +112,29 @@ public sealed class SteamRuntime(Func<ISteamApi> create, Func<bool> gameAlive, F
         return api;
     }
 
+    /// <summary>The game's process was seen and has been gone for the process grace (a short one, against a missed look).</summary>
+    bool ProcessGoneLocked(long now)
+    {
+        if (gameProcess is null)
+            return false;
+        if (gameProcess())
+        {
+            _sawProcess = true;
+            _processGoneAt = null;
+            return false;
+        }
+        // Never seen (the relay cannot see the game's process, or Steam started without it): the files decide, as before.
+        if (!_sawProcess)
+            return false;
+        _processGoneAt ??= now;
+        return now - _processGoneAt >= _processGraceMs;
+    }
+
     void ReleaseLocked()
     {
         var api = _api;
         _api = null;
+        _processGoneAt = null;
         _nextTry = _now() + _retryMs;
         try
         {

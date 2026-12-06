@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – fix/steam-release: Steam lässt nach dem Spiel schneller los
+
+- Steam zeigte das Spiel nach dem Beenden noch bis ~90 s als laufend (Relay hielt die Steam-API mit der App-ID des Spiels, bis die Dateien 30 s alt und dann 60 s Gnadenfrist um waren). Jetzt prüft `SteamRuntime` je Sekunde zusätzlich den Prozess `FieldsOfMistri*` (`SteamSetup.GameProcessRunning`, nur lesen): war er da und ist 5 s weg, lässt es Steam los (Rich Presence wird gelöscht) und startet Steam erst wieder, wenn ein Spielprozess läuft. Läuft der Prozess, oder wurde er nie gesehen, gilt die alte Regel (Dateien + 60 s). Gilt auch für das von Hand gestartete Relay, sobald es einen Spielprozess gesehen hat.
+
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
 - Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).
