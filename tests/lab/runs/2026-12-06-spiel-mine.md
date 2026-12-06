@@ -65,3 +65,23 @@ Commits gesamt: 9a8069f, c32d769 (test: Laborhilfen), 03873e8, 94942e8 (test: La
 Endstand (ff101ff, NPC-Sync aus) etwa 9 Minuten: beide reisen getrennt durch Hof, Stadt, Strand, Narrows, Westruinen, Ostweg, Haydens Hof, Tiefwald (zehn Stationen je knapp eine Minute), beide werden um 2:00 an verschiedenen Orten ohnmächtig, beide „Next Day“, Sommer 4 auf beiden (`cal` gleich). log.txt beider Seiten: 0 ERROR (außer `steam.rs:46`), beide Spiele laufen, beide verbunden (`cur` 1). Die Minentiefe steht nach der Nacht in beiden Autosaves auf 8. Endzustand des Labors: Sommer 4 morgens, beide im Haus, keine Menüs offen.
 
 Übersprungen: Käfer fangen, Lagertruhen in der Wildnis, Fest. Risiko: NPC-Sync ist für 6.0.0 aus (Dorfbewohner laufen wie in 5.2-beta3 je Seite selbst).
+
+## Stufe: Review-Befunde nachziehen
+
+| Befund | Ergebnis |
+|---|---|
+| 9a8069f: Solo-Tiefe der Joinerin landet im Spielstand des Hosts (MEDIUM) | Bestätigt und behoben (Commit 17efe2d). Nachgestellt auf dem alten Stand: Joinerin mit `mp_world_adopted` false und Tiefe 15 (MMAPI-`set`), ich bei 8: binnen 3 s bei mir `max: 15`, ihr out.json `mdl 15`. Ursache: `mp_world_apply` nahm beim ersten Beitritt `max(eigene, Host)`, und `mp_write_state` schickte `mdl` auch aus ihrer eigenen Welt. Behebung: die erste Weltkopie übernimmt `max_dungeon` des Hosts unverändert (`_first`), danach wie bisher `max()`; `mdl` schickt nur der Host oder eine Joinerin mit übernommener Welt (sonst `undefined`, `mp_mine_depth_adopt` prüft `is_real`). |
+
+Nachtest nach Deploy und Neustart (beide Laborspiele, gmlcheck OK):
+
+| Schritt | Ergebnis |
+|---|---|
+| Joinerin nicht übernommen, Tiefe 15; ich 8 | OK: bei mir bleibt `max: 8`, ihr out.json `mdl` null. |
+| Erste Weltkopie (`mp_lab_resync`, `world applied: 26/26 locations`) | OK: bei ihr `max: 8` (vorher wäre es 15 geblieben), `adopted: true`, out.json `mdl 8`. |
+| Übernommene Welt, sie geht tiefer (9) | OK: bei mir binnen 3 s `max: 9`; zweite Weltkopie (nicht die erste) lässt ihr `max: 9`. |
+| Ich gehe tiefer (10) | OK: bei ihr binnen 3 s `max: 10`. |
+| Fehlerlage | OK: `error_log.json` beider Seiten unverändert, keine Absturzbilder, MMAPI-Leiste `Errors=0`. Danach beide Tiefen auf 8 zurückgesetzt, beide frei beweglich, kein Menü offen. |
+
+Live-Zweig: 9a8069f liegt nicht auf release/5.2-beta3; das `max()` beim ersten Beitritt liegt dort zwar auch (MpWorld.gml), wirkt aber nur auf die Weltkopie der Joinerin (ihr Aufzug reicht tiefer als meiner), kein Absturz, kein Hotfix nötig. Wird 9a8069f als Hotfix ausgerollt, dann nur zusammen mit 17efe2d.
+
+Laborfalle (neu): Nach einem Neustart liest der Host einmal das liegengebliebene out.json der Joinerin aus der vorigen Sitzung (neuer Zeitstempel gilt als frisch). Mit dem MMAPI-`set` gesetzte Labortiefen überleben so den Neustart; vor dem Neustart zurücksetzen.
