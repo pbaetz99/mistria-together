@@ -4,6 +4,7 @@ global.mp_recv_pickup = {};
 global.mp_picked_up   = {};
 global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for the double-pickup rule
 #macro MP_PICKUP_RACE_MS 10000
+global.mp_my_places   = [];   // { loc, di, x, y, oid, t }: furniture this player put down from the hand, for the double-place rule
 
 function mp_local_pid() {
     return mp_client_id();
@@ -116,4 +117,31 @@ function mp_items_double_pickup(g) {
         else { ARI.inventory.remove(it.item_id, 1); }
     }
     show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
+}
+
+// Furniture put down from the hand (furniture.place_guard, before the game writes it): kept a short while for mp_items_double_place.
+function mp_items_note_place(_c) {
+    if !instance_exists(obj_ari) || mp_is_host() { return; }
+    var _it = ARI.held_item();
+    if _it == undefined || _it.prototype[$ "object"] != _c.proto.object_id { return; }
+    array_push(global.mp_my_places, { loc: _c.grid.location_id, di: _c.grid.dyn_index, x: _c.x, y: _c.y, oid: _c.proto.object_id, t: current_time() });
+    if array_length(global.mp_my_places) > 8 { array_delete(global.mp_my_places, 0, 1); }
+}
+
+// Both players put the same furniture on the same cell before hearing of the other: one stands, the host's. Like a double
+// pickup, the joiner gets her piece back, so neither pays for a piece that is not there.
+function mp_items_double_place(_g, _o, _have) {
+    var _oid = is_string(_o[$ "object_id"]) ? try_string_to_object_id(_o.object_id) : undefined;
+    if mp_is_host() || _oid == undefined || _oid != _have { return; }
+    for (var i = 0; i < array_length(global.mp_my_places); i++) {
+        var p = global.mp_my_places[i];
+        if p.loc != _g.location_id || p.di != _g.dyn_index || p.x != _o.top_left_x || p.y != _o.top_left_y || p.oid != _oid { continue; }
+        array_delete(global.mp_my_places, i, 1);
+        if current_time() - p.t > MP_PICKUP_RACE_MS { return; }
+        var _ip = find_item_prototype(_oid);
+        if _ip == undefined { return; }
+        ARI.give_item(_ip.item_id, 1, false, false, false);
+        show_debug_message("[MOMI-MP] host put the same furniture on the same cell; gave the piece back");
+        return;
+    }
 }

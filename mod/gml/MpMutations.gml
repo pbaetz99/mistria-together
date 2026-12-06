@@ -763,7 +763,7 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj" ] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        if grid.node_object_id[ni] != undefined { mp_items_double_place(grid, ev.obj, grid.node_object_id[ni]); return false; }
         try {
             var invs = ev[$ "invs"] != undefined ? ev.invs : [];
             for (var ii = 0; ii < array_length(invs); ii++) {
