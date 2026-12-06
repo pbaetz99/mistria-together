@@ -1,0 +1,245 @@
+// Instant sync (docs/PLAN-REALTIME.md). Game hooks only mark an area dirty (the state's `dirty` and `dfacts`);
+// mp_progress_tick runs the same polls it always ran, now also right after a mark, so diff, emit, baseline,
+// echo protection, flap limit and the personal-fact filter stay exactly as they were. The timed polls stay as the net.
+// A hook never emits, never throws into the game, and does nothing with the role off. A wrapper always calls the
+// original with its arguments and passes its return value through; only the mod part sits in try/catch.
+// Wrapped objects (QUEST_LOG, T2R, DECOR, each ActiveQuest) are recreated per loaded game (Game.gml:11-45), so every
+// wrap carries a marker on the instance and mp_hook_install re-checks the markers each tick (precedent: mp_scene_install).
+
+#macro MP_HOOK_PASSES    2    // polls an area gets after a mark: the change can land a tick after the hook
+#macro MP_HOOK_FACT_BULK 200  // more names written in one tick (a new day): left to the sliced scan
+#macro MP_HOOK_NPC_NET   15   // frames between NPC polls when the NPC hooks are missing
+
+// ---------------------------------------------------------------- lab probe counters
+
+function mp_probe(_name, _n = 1) {
+    var _p = global[$ "mp_probe"];
+    if (_p == undefined) { global.mp_probe = {}; _p = global.mp_probe; }
+    _p[$ _name] = (_p[$ _name] ?? 0) + _n;
+}
+
+// events a job emitted since _s0 (mp_ev_seq at its start); a session change resets the counter, then the delta is negative
+function mp_prog_ev_probe(_s0, _label) {
+    var _d = global.mp_ev_seq - _s0;
+    if (_d > 0) { mp_probe(_label, _d); }
+}
+
+// ---------------------------------------------------------------- marks
+
+function mp_hook_dirty(_area) {
+    try {
+        if (deulo_mp_role() == "off") { return; }
+        mp_progress_state().dirty[$ _area] = MP_HOOK_PASSES;
+        mp_probe("hook_" + _area);
+    } catch (_e) { mp_prog_err("hook_" + _area, _e); }
+}
+
+// A world fact was written (T2R.write). Quest and museum facts also mark their own area: that is the way
+// when the dedicated hook of that area does not exist (museum.donate_item needs a MOMI seam).
+function mp_hook_fact(_name) {
+    try {
+        if (deulo_mp_role() == "off" || !is_string(_name)) { return; }
+        var _st = mp_progress_state();
+        if (string_copy(_name, 1, 6) == "quest_") { _st.dirty.quests = MP_HOOK_PASSES; mp_probe("hook_quest_fact"); }
+        else if (string_copy(_name, 1, 15) == "museum_donated_") { _st.dirty.museum = MP_HOOK_PASSES; mp_probe("hook_museum_fact"); }
+        if (mp_progress_is_personal_fact(_name)) { return; }
+        _st.dfacts[$ _name] = true;
+        mp_probe("hook_fact");
+    } catch (_e) { mp_prog_err("hook_fact", _e); }
+}
+
+// The apply of a partner event wrote the fact itself and set its baseline: nothing to look at.
+function mp_hook_fact_forget(_name) {
+    var _d = mp_progress_state().dfacts;
+    if (_d[$ _name] != undefined) { struct_remove(_d, _name); }
+}
+
+// ---------------------------------------------------------------- wrappers (self = the wrapped object)
+
+function mp_hook_quest_start(_name, _stage = 0) {
+    mp_hook_dirty("quests");
+    var _r = self.__mp_start(_name, _stage);
+    try { mp_hook_wrap_aq(self.active.get(_name)); } catch (_e) { mp_prog_err("hook_wrap_aq", _e); }
+    return _r;
+}
+
+function mp_hook_quest_complete(_name) {
+    mp_hook_dirty("quests");
+    return self.__mp_complete(_name);
+}
+
+function mp_hook_quest_progress() {
+    mp_hook_dirty("quests");
+    return self.__mp_progress();
+}
+
+function mp_hook_t2_write(_name, _value, _expiration) {
+    mp_hook_fact(_name);
+    return self.__mp_write(_name, _value, _expiration);
+}
+
+function mp_hook_decor_wallpaper(_tileset, _door, _return = true, _infusion = undefined) {
+    mp_hook_dirty("home");
+    return self.__mp_apply_wallpaper(_tileset, _door, _return, _infusion);
+}
+
+function mp_hook_decor_flooring(_tileset, _return = true, _infusion = undefined) {
+    mp_hook_dirty("home");
+    return self.__mp_apply_flooring(_tileset, _return, _infusion);
+}
+
+function mp_hook_decor_upgrade(_grid, _size) {
+    mp_hook_dirty("home");
+    return self.__mp_apply_house_upgrade(_grid, _size);
+}
+
+// Each ActiveQuest has its own progress(); the quest poll sweeps the ones that came from a loaded save.
+function mp_hook_wrap_aq(_aq) {
+    if (_aq == undefined || _aq[$ "__mp_progress"] != undefined) { return; }
+    _aq.__mp_progress = _aq.progress;
+    _aq.progress = method(_aq, mp_hook_quest_progress);
+}
+
+function mp_hook_sweep_quests() {
+    var _ks = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) { mp_hook_wrap_aq(QUEST_LOG.active.get(_ks[_i])); }
+}
+
+// Once per object instance. Called from every progress tick, cheap when everything is wrapped.
+function mp_hook_install() {
+    try {
+        if (QUEST_LOG != undefined && QUEST_LOG[$ "__mp_start"] == undefined) {
+            QUEST_LOG.__mp_start = QUEST_LOG.start;
+            QUEST_LOG.start = method(QUEST_LOG, mp_hook_quest_start);
+            QUEST_LOG.__mp_complete = QUEST_LOG.complete;
+            QUEST_LOG.complete = method(QUEST_LOG, mp_hook_quest_complete);
+            mp_hook_sweep_quests();
+            mp_probe("install_quest");
+        }
+        if (T2R != undefined && T2R[$ "__mp_write"] == undefined) {
+            T2R.__mp_write = T2R.write;
+            T2R.write = method(T2R, mp_hook_t2_write);
+            mp_probe("install_t2");
+        }
+        if (DECOR != undefined && DECOR[$ "__mp_apply_wallpaper"] == undefined) {
+            DECOR.__mp_apply_wallpaper = DECOR.apply_wallpaper;
+            DECOR.apply_wallpaper = method(DECOR, mp_hook_decor_wallpaper);
+            DECOR.__mp_apply_flooring = DECOR.apply_flooring;
+            DECOR.apply_flooring = method(DECOR, mp_hook_decor_flooring);
+            DECOR.__mp_apply_house_upgrade = DECOR.apply_house_upgrade;
+            DECOR.apply_house_upgrade = method(DECOR, mp_hook_decor_upgrade);
+            mp_probe("install_decor");
+        }
+    } catch (_e) { mp_prog_err("hook_install", _e); }
+}
+
+// ---------------------------------------------------------------- MMAPI hooks (registered in MpBoot.gml)
+
+// npc.heart_points is a filter (Npc.gml add_heart_points top): undefined keeps the delta.
+function mp_hook_npc_heart(_amount, _npc) {
+    mp_hook_dirty("npcs");
+    return undefined;
+}
+
+// npc.gift_received (par_NPC.receive_gift top)
+function mp_hook_npc_gift(_ctx) { mp_hook_dirty("npcs"); }
+
+// museum.donate_item (donate_item_to_museum head, before the item is registered)
+function mp_hook_museum(_ctx) { mp_hook_dirty("museum"); }
+
+// ui.menu_closed: what a closed menu may have changed. Storage is the turn-in box, the seal tablet and the museum basket.
+function mp_hook_menu_closed(_ctx) {
+    try {
+        if (deulo_mp_role() == "off") { return; }
+        var _k = _ctx[$ "kind"];
+        mp_probe("menu_closed_" + string(_k));
+        if (_k == Menu.QuestLog || _k == Menu.Inbox) {
+            mp_hook_dirty("quests");
+        } else if (_k == Menu.Storage) {
+            mp_hook_dirty("boxes");
+            mp_hook_dirty("museum");
+            mp_hook_dirty("seals");
+        }
+    } catch (_e) { mp_prog_err("hook_menu_closed", _e); }
+}
+
+// true when both NPC hooks exist in this MOMI build; otherwise the NPC poll runs every MP_HOOK_NPC_NET frames.
+// Asked on the first tick, not at registration (the seam catalog is loaded by then).
+function mp_hook_npc_ok() {
+    var _r = global[$ "mp_hook_npc"];
+    if (_r == undefined) {
+        try { _r = (mmapi_hook_exists("npc.heart_points") == true) && (mmapi_hook_exists("npc.gift_received") == true); }
+        catch (_e) { _r = false; }
+        global.mp_hook_npc = _r;
+    }
+    return _r;
+}
+
+// ---------------------------------------------------------------- progress-tick helpers
+
+// A poll runs when it is due (the net), when its area is marked, or when _extra says so (NPC fallback).
+function mp_prog_run(_st, _k, _area, _fn, _extra = false) {
+    var _d = _st.dirty[$ _area] ?? 0;
+    if (_d <= 0 && !_extra && !mp_prog_poll_due(_st, _k)) { return; }
+    if (_d > 0) { _st.dirty[$ _area] = _d - 1; }
+    var _s0 = global.mp_ev_seq;
+    mp_prog_guarded(_area, _fn); // the area is also the job name the lab timing shows
+    mp_prog_ev_probe(_s0, ((_d > 0) ? "ev_hook_" : "ev_net_") + _area);
+}
+
+function mp_prog_dirty_clear(_st) {
+    _st.dirty  = {};
+    _st.dfacts = {};
+    _st.ffast  = {};
+}
+
+// FARM_EXPANDED, house size, upper floor and variant are set directly (obj_ryis_store.gml:110-125, 303-311): no
+// method to wrap, so these four are compared every tick. Wallpaper and flooring come through the wrapped apply_*.
+function mp_prog_home_scalars(_st) {
+    var _hs = string(FARM_EXPANDED) + "|" + string(DECOR.size_upgrade) + "|" + string(DECOR.upper_floor) + "|" + string(DECOR.variant);
+    if (_st.hs == _hs) { return; }
+    if (_st.hs != undefined) { _st.dirty.home = MP_HOOK_PASSES; mp_probe("hook_home_scalar"); }
+    _st.hs = _hs;
+}
+
+// Facts written since the last tick (T2R.write names in dfacts): compare just those with the baseline and send the
+// difference as the scan would. Names the sliced scan is about to look at are marked touched, so its older copy of the
+// world cannot send the stale value after this one. During a baseline scan nothing is sent: the baseline is being built.
+function mp_prog_fact_fast() {
+    var _st = mp_progress_state();
+    var _names = struct_get_names(_st.dfacts);
+    _st.dfacts = {};
+    if (array_length(_names) == 0 || _st.facts == undefined) { return; }
+    if (_st.fscan != undefined && _st.fscan.base) { return; }
+    if (array_length(_names) > MP_HOOK_FACT_BULK) { return; }
+    var _chunk = {};
+    var _n = 0;
+    var _del = [];
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _nm = _names[_i];
+        var _v = undefined;
+        try { _v = T2R.read(_nm); } catch (_e) { mp_prog_err("fact_fast_read", _e); continue; }
+        if (is_nullish(_v)) { _v = undefined; }
+        if (_v == undefined) {
+            if (_st.facts[$ _nm] == undefined) { continue; }
+            struct_remove(_st.facts, _nm);
+            if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
+            if (mp_prog_flap_ok(_nm)) { array_push(_del, _nm); }
+            continue;
+        }
+        var _sig = mp_prog_sig(_v);
+        if (_st.facts[$ _nm] == _sig) { continue; }
+        _st.facts[$ _nm] = _sig;
+        _st.ffast[$ _nm] = true;
+        if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
+        if (!mp_prog_flap_ok(_nm)) { continue; }
+        _chunk[$ _nm] = _v;
+        _n += 1;
+        if (_n >= MP_PROG_FACT_CHUNK) {
+            mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] });
+            _chunk = {};
+            _n = 0;
+        }
+    }
+    if (_n > 0 || array_length(_del) > 0) { mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: _del }); }
+}

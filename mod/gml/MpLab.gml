@@ -834,6 +834,23 @@ function mp_lab_session() {
     };
 }
 
+// Instant-sync probe (MpHooks.gml): how often each hook fired, how many events came from a hook-driven poll (ev_hook_*)
+// and how many only from the timed net (ev_net_*; for a one-off change in a lab test that should stay 0).
+function mp_lab_probe(_reset) {
+    var _out = {
+        probe:     global[$ "mp_probe"] ?? {},
+        npc_hooks: mp_hook_npc_ok(),
+        evseq:     global.mp_ev_seq,
+        wrapped:   {
+            quest: QUEST_LOG != undefined && QUEST_LOG[$ "__mp_start"] != undefined,
+            t2:    T2R != undefined && T2R[$ "__mp_write"] != undefined,
+            decor: DECOR != undefined && DECOR[$ "__mp_apply_wallpaper"] != undefined,
+        },
+    };
+    if (_reset == true) { global.mp_probe = {}; }
+    return _out;
+}
+
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
 function mp_lab_to_title() {
     Game.exit_to_menu();
@@ -855,6 +872,7 @@ function mp_lab_fake_version(_v) {
 
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_probe", mp_lab_probe, { description: "instant-sync hook counters (arg true resets)" });
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
