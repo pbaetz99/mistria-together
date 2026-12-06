@@ -8,7 +8,8 @@ Linux-Labor, Spielkopie, gamescope, Steam-Attrappe; zusätzlich ein Start im ech
 Kurz: Shim lädt, auch im Container (`--ld-preloads`), `steam_unlock_achievement("mp|…")` trifft `SetAchievement` in 110 ns. **`buffer_get_address` liefert ein `ptr`-Userdata, keine Zahl**; jede Wandlung wirft, `string()` zeigt die Box, nicht die Daten. Der Pufferweg aus dem Plan fällt weg. Ersatz, gemessen: Shim hält einen festen `MOMI_MP_IN=`-Slot im Environment (`putenv` einmal, dann `memcpy`), GML liest mit `environment_get_variable`. 20 KB: Senden 4 bis 9 µs, Lesen 2 µs, 65 524 B gehen, 65 525 B werden verworfen. `SetAchievement` muss `false` zurückgeben: bei `true` ruft das Spiel nach jedem Aufruf `StoreStats`. Ohne laufendes Steam (`InitFlat` → Fehler) ruft das Spiel die Builtins nie, der Kanal ist tot. 10-Minuten-Lauf: 277 000 Nachrichten à 20 KB, 0 Fehler, 59,9 fps, RSS +117 MB in der ersten Minute, dann flach, Sprung +167 MB am Ende (unerklärt, `setenv`-Fassung).
 Code: `shim.c` (`env|`, `dump|`, `direct|`, `ret|`, Adresse als `<user_data 0x…>`, StoreStats-Zähler, eigener Hex-Parser statt `strtoull`), Harness 42 Fälle, glibc-Grenze 2.34, `MpLab.gml` (`mp_lab_shim_cmd`, `_probe`, `_addr`, `_env_roundtrip`).
 Nicht geprüft: Toast und Overlay mit echtem Steam, RSS der `putenv`-Fassung über 10 min, Mehrthread, Windows.
-Plan auf P0-Stand gebracht: `docs/PLAN-V6-NETCODE.md` Abschnitt 3 (Rückweg über Environment-Slot, Pufferweg als verworfen), 4 (Containerbefund, glibc 2.34), 5 (Voraussetzung Steam läuft), 8 (Ergebnis je Punkt), 9 bis 11.
+Plan auf P0-Stand gebracht: `docs/PLAN-V6-NETCODE.md` Kopf, Abschnitt 1, 3 (Rückweg über Environment-Slot, Pufferweg als verworfen), 4 (Containerbefund, glibc 2.34), 5 (Voraussetzung Steam läuft), 7, 8 (Ergebnis je Punkt) und 9 bis 12.
+Konsistenzdurchgang am Plan (docs: v6 plan consistency fixes): Lazy-Init auch für `putenv` des Slots; Schritt 0 als erster Schritt von P1; Windows-Env-Slot-Größengrenze (etwa 32 767 Zeichen, nicht nachgeprüft) als offenes Risiko; Diagnose „Steam nicht gestartet“ über `shim_state` statt Rückgabewert; Zeitzahlen und glibc-Angabe mit Fassung beziehungsweise Beleg versehen. `native/shim-spike/README.md` bewusst nicht angefasst (Spike-Stand, der Plan verweist darauf).
 
 ## 06.12.2026 – Version 6: Plan für den Steam-Shim im Prozess, Linux-Spike und Windows-Skelett (Zweig feat/v6-shim)
 
@@ -295,7 +296,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Escape in Zwischensequenz → „Skip cutscene“, `e` = Ja. Escape öffnet das Journal (genau einmal drücken):
   Einstellungs-Zahnrad (1756,912), Eintrag Multiplayer (446,826) im Spiel bzw. (446,918) im Titel, Zeile Mode (1290,678)
   schaltet Off → Host → Join. Laufen: xdotool keydown/keyup w/a/s/d.
-- Root-Befehle ohne Passwort: `/etc/sudoers.d/99-baetz-nopasswd` (Wunsch des Nutzers 05.12.2026).
+- Root-Befehle ohne Passwort: `/etc/sudoers.d/99-<konto>-nopasswd` (Wunsch des Nutzers 05.12.2026).
 
 ### Stufe 0 bestätigt (05.12.2026, Mod 4.2 unverändert)
 - Labor a = Host (Ari, Mistgrove Farm), b = Join (Mia), Relays host/join über 127.0.0.1:7777.
