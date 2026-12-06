@@ -12,7 +12,7 @@ namespace MomiMpRelay.Modes;
 
 public sealed class RelayClient
 {
-    const int PollMs = 50, MaxReconnectDelaySeconds = 10;
+    const int MaxReconnectDelaySeconds = 10;
     readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key;
     readonly IClientTransport _transport;
     readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
@@ -101,6 +101,7 @@ public sealed class RelayClient
         var stateSent = false;
         // Steam: a state goes out only when out.json changed, and at most every 100 ms (the plan's limit for that path).
         var gate = peer.ThrottlesStates ? new StateSendGate(TimeSpan.FromMilliseconds(100)) : null;
+        using var outWatcher = new OutFileWatcher(_outPath);
         while (!ct.IsCancellationRequested)
         {
             try
@@ -125,7 +126,7 @@ public sealed class RelayClient
                 // The host drops a crash report from a session that has not sent its player state yet.
                 if (stateSent)
                     _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
-                await Task.Delay(PollMs, ct);
+                await outWatcher.WaitAsync(gate is not null, ct); // wakes when out.json changes, else after at most 100 ms
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { RelayLogger.Error($"[CLIENT] Send: {ex.Message}"); return; }
