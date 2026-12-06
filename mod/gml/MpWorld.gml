@@ -299,7 +299,7 @@ function mp_world_joiner_sess() {
 // Joiner, right after the copy is in place: her own queued grid events above _ack go onto the new grids (data only, the room
 // is rebuilt afterwards). Other kinds (gifts, scenes, progress) are not world state and stay with the host.
 function mp_world_replay_own(_ack) {
-    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "tgk", "tw", "isp", "ipk"];
+    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "tgk", "tw", "isp", "ipk"];
     var _q = global.mp_ev_queue;
     var _n = 0;
     for (var _i = 0; _i < array_length(_q); _i++) {

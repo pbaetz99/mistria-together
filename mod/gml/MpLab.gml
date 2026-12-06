@@ -198,6 +198,46 @@ function mp_lab_inv(_inv) {
     return _out;
 }
 
+// The player's bag as "slot:itemxcount" (slots the hotbar does not show included), for mp_lab_use on a slot past 9.
+function mp_lab_bag() {
+    var _out = [];
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _sl = ARI.inventory.slot(_i);
+        if _sl.item != undefined { array_push(_out, string(_i) + ":" + item_id_to_string(_sl.item.item_id) + "x" + string(_sl.count)); }
+    }
+    return _out;
+}
+
+// HU9: pick up the object on a cell as the pickaxe does (TestSuite.gml:553); a table drops what is on it.
+function mp_lab_pick(_cx, _cy) {
+    return pick_node(GRID, _cx, _cy, ITEM_PROTOTYPES[ItemId.PickAxeMistril], 0, undefined, new TangoDoppel());
+}
+
+// P4.3 / CA11: craft _item once as the crafting menu pays (CraftingMenu.gml:979): bag first, then the chests of every room.
+function mp_lab_craft(_item) {
+    var _r = ITEM_PROTOTYPES[string_to_item_id(_item)].recipe;
+    if _r == undefined { return "no recipe"; }
+    if !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
+    pay_component_costs(_r.components, _r.item_id, 1, _r.context());
+    ARI.give_item(_r.item_id, 1, false, false, false);
+    return "crafted";
+}
+
+// A chest in any saved location (mp_lab_chest_get reads only the room the player is in).
+function mp_lab_chest_at(_loc, _cx, _cy) {
+    var _g = GRIDS[_loc];
+    var _ni = _g.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || _g.node_parent[_ni] == undefined || _g.node_parent[_ni][$ "inventory"] == undefined { return "no chest"; }
+    return mp_lab_inv(_g.node_parent[_ni].inventory);
+}
+
+// B15: one more interior in DYNAMIC_GRIDS than the partner holds (the last grid again), so the next bspawn index differs.
+function mp_lab_dyn_pad() {
+    if DYNAMIC_GRIDS.count() == 0 { return "no interiors"; }
+    DYNAMIC_GRIDS.push(DYNAMIC_GRIDS.get(DYNAMIC_GRIDS.count() - 1));
+    return DYNAMIC_GRIDS.count();
+}
+
 // ---------------------------------------------------------------- museum, seals, scenes
 
 function mp_lab_museum(_name) {
@@ -705,15 +745,22 @@ function mp_lab_table_erase(_cx, _cy) {
 }
 
 // Essence machine (sprinkler, ocarina statue) within 2 cells of _cx,_cy: _set >= 0 sets its essence, -1 reads.
+// "grid write" at cell _cx,_cy of this room instead of under the player (the debug command collides with her, Furniture.gml:2002).
+function mp_lab_write(_name, _cx, _cy) {
+    var _n = GRID.write_node(_cx, _cy, string_to_object_id(_name), Cardinal.South);
+    return _n == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y };
+}
+
 function mp_lab_essence(_cx, _cy, _set) {
     for (var _dy = -2; _dy <= 2; _dy++) {
         for (var _dx = -2; _dx <= 2; _dx++) {
             var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
             if _ni == undefined { continue; }
             var _n = GRID.node_parent[_ni];
-            if _n == undefined || _n.prototype[$ "essence_machine"] == undefined { continue; }
-            if _set >= 0 { _n.essence_supply = _set; }
-            return { cx: _n.top_left_x, cy: _n.top_left_y, es: _n.essence_supply };
+            var _m = (_n == undefined) ? undefined : (mp_ess_child(_n) ?? _n); // ocarina statue on its base
+            if _m == undefined || _m.prototype[$ "essence_machine"] == undefined { continue; }
+            if _set >= 0 { _m.essence_supply = _set; }
+            return { cx: _n.top_left_x, cy: _n.top_left_y, es: _m.essence_supply, sub: _m != _n };
         }
     }
     return "none";
@@ -1112,6 +1159,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table", mp_lab_table, { description: "things on the table at a cell" });
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
+        mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
@@ -1130,6 +1178,12 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
+
+        mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
+        mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
+        mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
+        mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
+        mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }

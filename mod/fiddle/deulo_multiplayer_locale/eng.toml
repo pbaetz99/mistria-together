@@ -56,7 +56,7 @@ eod_waiting            = "Waiting for {}..."
 
 # Bed while the partner is still up (you can get up again)
 bed_wait               = "The night starts when you're both in bed."
-bed_waiting            = "Waiting for your partner... Interact or move to get up."
+bed_waiting            = "Waiting for {}... Interact or move to get up."
 
 # Toasts when the partner comes, goes or drops out ({} = their name)
 toast_joined           = "{} joined your farm."

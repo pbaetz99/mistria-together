@@ -136,6 +136,7 @@ function mp_chests_refuse() {
 // snapshot) or still loading.
 function mp_chests_guard(_c) {
     mp_grid_heat(); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
+    mp_items_note_place(_c);
     var _m = _c.proto[$ "mp_chest"];
     if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }
     var _g = _c.grid;

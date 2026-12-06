@@ -10,6 +10,7 @@ global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
+global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
 global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot signatures
 global.mp_store_sig    = [];
 global.mp_store_cal    = undefined;
@@ -31,7 +32,7 @@ global.mp_trim_until   = 0;
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], ess: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
@@ -67,6 +68,7 @@ function mp_grid_snapshot() {
             if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
             if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
             if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
+            if p.prototype[$ "essence_machine"] != undefined { array_push(snap.ess, e); }
         }
     }
 
@@ -271,6 +273,17 @@ function mp_scan_node_state(snap) {
                 mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si] });
             }
         }
+    }
+
+    // Essence put into a sprinkler or statue (Interact.gml:850) changes no object id: compare the supply like a chest slot.
+    for (var i = 0; i < array_length(snap.ess); i++) {
+        var ec = snap.ess[i];
+        mp_ess_check(ec.tlx, ec.tly, ec.node, false);
+    }
+    // the ocarina statue sits on its base's child grid (Furniture.gml:617), looked up each tick: it can be put on later
+    for (var i = 0; i < array_length(snap.subs); i++) {
+        var sc = snap.subs[i];
+        mp_ess_check(sc.tlx, sc.tly, mp_ess_child(sc.node), true);
     }
 
     for (var i = 0; i < array_length(snap.crops); i++) {
@@ -503,9 +516,32 @@ function mp_animal_sig(an) {
          + "|" + string(an[$ "production_days"]);
 }
 
+// The essence machine on a base's child grid (ocarina statue on ocarina_sprite_statue_base, 2x2 cells), else undefined.
+function mp_ess_child(_base) {
+    var _cg = (_base == undefined) ? undefined : _base[$ "child_grid"];
+    if _cg == undefined { return undefined; }
+    for (var _i = 0; _i < array_length(_cg.node_parent); _i++) {
+        var _c = _cg.node_parent[_i];
+        if _c != undefined && _c.prototype[$ "essence_machine"] != undefined { return _c; }
+    }
+    return undefined;
+}
+
+// Supply of the machine at (tx, ty) against the last one seen there; an empty base counts as 0 so a statue put on it later starts known.
+function mp_ess_check(_tx, _ty, _node, _sub) {
+    var _key = string(_tx) + ":" + string(_ty);
+    var _es = (_node == undefined) ? 0 : _node.essence_supply;
+    var _prev = global.mp_ess_prev[$ _key];
+    global.mp_ess_prev[$ _key] = _es;
+    if _node != undefined && _prev != undefined && _prev != _es {
+        mp_emit_event({ k: "estate", tx: _tx, ty: _ty, oid: _node.object_id, es: _es, sub: _sub });
+    }
+}
+
 function mp_node_state_baseline_from(nodes) {
     global.mp_chest_prev = {};
     global.mp_crop_prev  = {};
+    global.mp_ess_prev   = {};
     var keys = struct_get_names(nodes);
     for (var i = 0; i < array_length(keys); i++) {
         var c = nodes[$ keys[i]];
@@ -516,6 +552,12 @@ function mp_node_state_baseline_from(nodes) {
         }
         if object_id_to_object_category(p.object_id) == ObjectCategory.Crop {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
+        }
+        if p.prototype[$ "essence_machine"] != undefined {
+            global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = p.essence_supply;
+        } else if p[$ "child_grid"] != undefined {
+            var _ec = mp_ess_child(p);
+            global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = (_ec == undefined) ? 0 : _ec.essence_supply;
         }
     }
 }
@@ -706,6 +748,12 @@ function mp_erase_object_node(_grid, _ni) {
     return _done;
 }
 
+// A partner's building could not be put in place here: only a world copy makes both farms (and interior lists) equal again.
+function mp_bspawn_missed(_why) {
+    show_debug_message("[MOMI-MP] bspawn: " + _why + ", asking for a world copy");
+    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+}
+
 function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
@@ -760,7 +808,7 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj" ] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        if grid.node_object_id[ni] != undefined { mp_items_double_place(grid, ev.obj, grid.node_object_id[ni]); return false; }
         try {
             var invs = ev[$ "invs"] != undefined ? ev.invs : [];
             for (var ii = 0; ii < array_length(invs); ii++) {
@@ -785,7 +833,12 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj"] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        var boid = is_string(ev.obj[$ "object_id"]) ? try_string_to_object_id(ev.obj.object_id) : ev.obj[$ "object_id"];
+        if grid.node_object_id[ni] != undefined {
+            // Already standing (a replay after a copy) is fine; anything else in its place means the farms differ.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("its cell holds something else"); }
+            return false;
+        }
         if DYNAMIC_GRIDS == undefined { return false; }
         try {
 
@@ -796,8 +849,7 @@ function mp_apply_event(grid, ev, is_current) {
                 var new_dyn = ev.dyn[$ "dyn_index"];
                 if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
                 if new_dyn != DYNAMIC_GRIDS.count() {
-                    show_debug_message("[MOMI-MP] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
-                    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+                    mp_bspawn_missed("dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors");
                     return false;
                 }
                 var dg      = initialize_grid(dloc, new_dyn);
@@ -816,6 +868,8 @@ function mp_apply_event(grid, ev, is_current) {
             }
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
+            // load_objects leaves a building out whose footprint is not free here (the farms differ): the copy brings it.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("it does not fit here"); return false; }
         } catch (e) {
             show_debug_message("[MOMI-MP] bspawn failed: " + string(e));
             return false;
@@ -847,6 +901,27 @@ function mp_apply_event(grid, ev, is_current) {
             }
         } catch (e) {
             show_debug_message("[MOMI-MP] cslot failed: " + string(e));
+        }
+        return false;
+    }
+
+    if kind == "estate" {
+        var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
+        if ni == undefined || !is_real(ev[$ "es"]) { return false; }
+        var node = grid.node_parent[ni];
+        if ev[$ "sub"] == true { node = mp_ess_child(node); } // ocarina statue: tx/ty name its base
+        if node == undefined || node.object_id != ev.oid || node.prototype[$ "essence_machine"] == undefined { return false; }
+        node.essence_supply = ev.es;
+        if is_current {
+            global.mp_ess_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = ev.es;
+            if node[$ "renderer"] != undefined && instance_exists(node.renderer) {
+                try { // the stone on the machine is drawn from essence_supply when the renderer is set up (Furniture.gml:1315)
+                    instance_destroy(node.renderer);
+                    grid.initialize_node_renderer(node);
+                } catch (e) {
+                    show_debug_message("[MOMI-MP] estate renderer failed: " + string(e));
+                }
+            }
         }
         return false;
     }
