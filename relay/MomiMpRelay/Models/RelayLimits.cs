@@ -49,4 +49,6 @@ public static class RelayLimits
     public const int UpdateIdPrefixBytes = 8;
     public const int MaxUpdateAttempts = 3;
     public static readonly TimeSpan UpdateRequestMinInterval = TimeSpan.FromMilliseconds(100);
+    /// <summary>The sender accepts requests this close together: the joiner spaces its sends 100 ms apart, network jitter brings them closer.</summary>
+    public static readonly TimeSpan UpdateServeMinInterval = TimeSpan.FromMilliseconds(50);
 }

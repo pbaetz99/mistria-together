@@ -559,4 +559,25 @@ public sealed class UpdateTransferTests
         await t.A.OnControlAsync(new UpdateGet(id, chunks - 1, 1), default);                // the last, short piece
         Assert.Equal(sentBefore + 4, t.AToB.Sent.Count);
     }
+
+    [Fact]
+    public async Task ARequestThatArrivesEarlyBecauseTheOneBeforeItWasDelayedIsStillServed()
+    {
+        // The joiner spaces its sends 100 ms apart; network jitter can bring two of them closer together at the host.
+        using var t = new TransferPair();
+        t.Offer(t.F.QuickBundle(4, "4.0.0", 20_000));
+        await t.StepAsync(TimeSpan.FromSeconds(6));
+        var id = t.Source.Current!.Id;
+        var sentBefore = t.AToB.Sent.Count;
+
+        t.Clock.Advance(TimeSpan.FromSeconds(1));
+        await t.A.OnControlAsync(new UpdateGet(id, 0, 3), default);
+        t.Clock.Advance(TimeSpan.FromMilliseconds(60));
+        await t.A.OnControlAsync(new UpdateGet(id, 3, 3), default);
+        Assert.Equal(sentBefore + 6, t.AToB.Sent.Count);
+
+        t.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        await t.A.OnControlAsync(new UpdateGet(id, 6, 3), default);                         // far too fast: still refused
+        Assert.Equal(sentBefore + 6, t.AToB.Sent.Count);
+    }
 }

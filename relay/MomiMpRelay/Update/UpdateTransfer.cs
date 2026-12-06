@@ -194,7 +194,7 @@ public sealed class UpdateTransfer
         if (current is null || current.Id != get.Id || !_bound())
             return;
         var chunks = UpdateOffer.ChunksFor(current.Size);
-        if (get.From + (long)get.Count > chunks || now - _lastServed < RelayLimits.UpdateRequestMinInterval)
+        if (get.From + (long)get.Count > chunks || now - _lastServed < RelayLimits.UpdateServeMinInterval)
             return;
         _lastServed = now;
         if (!_source!.StillCurrent(current))
