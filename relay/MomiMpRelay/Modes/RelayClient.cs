@@ -16,6 +16,7 @@ public sealed class RelayClient
     readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key;
     readonly IClientTransport _transport;
     readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
+    readonly SemaphoreSlim _writeLock = new(1, 1);
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
         string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null)
     {
@@ -142,30 +143,39 @@ public sealed class RelayClient
         {
             await foreach (var packet in messages.ReadAllAsync(ct))
             {
-                if (packet.Kind == RelayPacketKind.CrashReport)
+                try
                 {
-                    if (_crashIntake.Accept(crashGate, true, DateTime.UtcNow, "the host"))
-                        CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
-                    continue;
+                    await HandlePacket(snap, crashGate, packet, ct);
                 }
-                if (packet.Kind == RelayPacketKind.SnapshotChunk)
-                {
-                    if (RelayPacketCodec.TryDecodeSnapshotChunk(packet, out var chunk))
-                        await snap.HandleChunkAsync(chunk.FileId, chunk.Sequence, chunk.Data, ct);
-                    continue;
-                }
-                if (packet.Kind != RelayPacketKind.Json)
-                    continue;
-                var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
-                if (message is IMpControlMessage control)
-                {
-                    await snap.HandleAsync(control, ct);
-                    continue;
-                }
-                if (message is RelayStateUpdate update)
-                    await File.WriteAllTextAsync(_remotePath, update.Json, ct);
+                catch (OperationCanceledException) { throw; }
+                // One packet that fails (a snapshot file the disk refuses, say) must not drop the link and force a reconnect.
+                catch (Exception ex) { RelayLogger.Error($"[CLIENT] Packet from the host failed: {ex.Message}"); }
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    async Task HandlePacket(SnapshotReceiver snap, IntervalGate crashGate, RelayPacket packet, CancellationToken ct)
+    {
+        if (packet.Kind == RelayPacketKind.CrashReport)
+        {
+            if (_crashIntake.Accept(crashGate, true, DateTime.UtcNow, "the host"))
+                CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+            return;
+        }
+        if (packet.Kind == RelayPacketKind.SnapshotChunk)
+        {
+            if (RelayPacketCodec.TryDecodeSnapshotChunk(packet, out var chunk))
+                await snap.HandleChunkAsync(chunk.FileId, chunk.Sequence, chunk.Data, ct);
+            return;
+        }
+        if (packet.Kind != RelayPacketKind.Json)
+            return;
+        var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
+        if (message is IMpControlMessage control)
+            await snap.HandleAsync(control, ct);
+        else if (message is RelayStateUpdate update)
+            // Written like the host writes its remote.json: whole file, then moved into place, so the game never reads a half one.
+            await RelayFileStore.WriteRemoteAsync(_remotePath, update.Json, _writeLock, ct);
     }
 }
