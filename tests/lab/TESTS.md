@@ -1220,3 +1220,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B10 Verbindung bleibt eine Minute weg
 - Schritte: a und b verbunden. Auf a das Spiel hart beenden (`kill -KILL` im Labor, kein Verabschieden). 70 s warten. Dann a neu starten und wieder hosten.
 - Erwartet: Auf b nach ca. 2 s Toast „Lost connection to <a>. ...“, gold „Reconnecting...“. Nach 60 s Popup „Can't reach <a>'s farm anymore.“ mit „Back to title“ / „Keep playing alone“ (nicht „closed the farm“). Umgekehrt (b stirbt) hört a nach 60 s „<b> left the farm.“ und beim Wiederkommen „<b> joined your farm.“ statt „Back with“.
+
+### B11 Beenden zum Desktop verabschiedet sich
+- Schritte: a und b verbunden. Auf a im Einstellungsmenü „Quit to desktop“ wählen.
+- Erwartet: Das Spiel auf a schließt sich nach höchstens ca. 1–2 s (kein Hängen). Auf b sofort das Popup „<a> closed the farm.“ (nicht erst nach 60 s „Can't reach ...“). Umgekehrt (b beendet zum Desktop) hört a „<b> left the farm.“ statt „Lost connection“. Ohne Partner oder Rolle aus: Beenden wie im Grundspiel sofort.

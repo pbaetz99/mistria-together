@@ -44,6 +44,7 @@ function mp_presence_state() {
         };
         _rt.pres = _s;
         _rt.quit_at = undefined; // a leave still pending belonged to the old session
+        _rt.quit_desktop = false;
     }
     return _s;
 }
@@ -96,6 +97,7 @@ function mp_presence_poll() {
     var _rt = __deulo_multiplayer_runtime();
     if (_rt[$ "quit_at"] != undefined && _rt.fc >= _rt.quit_at) {
         _rt.quit_at = undefined;
+        if (_rt[$ "quit_desktop"] == true) { _rt.quit_desktop = false; game_end(); return; }
         deulo_mp_title_exit();
         return;
     }
@@ -216,7 +218,7 @@ function mp_presence_title_tap() {
 
 // Settings menu: the exit page builds its rows through a callback that is a local function of the menu.
 // Swap that callback for one that puts our row in place of "Back to title" while a partner is connected;
-// otherwise it runs the game's own, so Solo is untouched. Quit to desktop is not intercepted (ungeprueft).
+// otherwise it runs the game's own, so Solo is untouched. Quit to desktop says goodbye first, then ends the game.
 function mp_presence_hook_exit(_menu) {
     try {
         var _el = _menu[$ "categories"][$ "exit_cat"];
@@ -235,7 +237,14 @@ function mp_presence_hook_exit(_menu) {
 function mp_presence_exit_rows() {
     if (deulo_mp_role() == "off" || !is_world_room(room()) || !mp_partner_connected()) { self.mp_vanilla_exit(); return; }
     self.element("misc_local/return_to_main_menu").set_tap_callback(mp_presence_title_tap);
-    self.element("misc_local/exit_to_desktop").set_tap_callback(function() { game_end(); });
+    self.element("misc_local/exit_to_desktop").set_tap_callback(mp_presence_desktop_tap);
+}
+
+// "Quit to desktop" while the partner is connected: tell them (mpbye), the poll ends the game once the relay had its turn.
+function mp_presence_desktop_tap() {
+    if (deulo_mp_role() == "off" || !mp_partner_connected()) { game_end(); return; }
+    __deulo_multiplayer_runtime().quit_desktop = true;
+    mp_presence_say_bye(deulo_mp_role() == "host");
 }
 
 // ---------------------------------------------------------------- name tag
@@ -244,6 +253,7 @@ function mp_presence_exit_rows() {
 function mp_presence_off() {
     var _rt = __deulo_multiplayer_runtime();
     _rt.quit_at = undefined;
+    _rt.quit_desktop = false;
     _rt.tag_seen = false;
     mp_indicator_hide(_rt);
     var _t  = _rt[$ "tag"];
