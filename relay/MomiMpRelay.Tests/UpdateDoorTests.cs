@@ -181,6 +181,7 @@ public sealed class UpdateDoorTests : IDisposable
 
     [Theory]
     [InlineData("host", "", "")] // no code: no open port
+    [InlineData("host", "", "farm1")] // a weak code would be guessed around the clock: no open port either
     [InlineData("join", "steam", Code)] // the Steam way needs the game
     [InlineData("join", "", Code)]
     public async Task NothingIsOpenedOrAskedWithoutCodeOrDirectWay(string mode, string where, string code)
@@ -192,6 +193,7 @@ public sealed class UpdateDoorTests : IDisposable
         var door = new UpdateDoor(kit, (_, _, _) => { asked++; return new DeadTransport(); });
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         Assert.Equal(0, await door.RunAsync(cts.Token));
+        Assert.False(cts.IsCancellationRequested); // returned at once, nothing was listening
         Assert.Equal(0, asked);
         using var free = new UdpClient(new IPEndPoint(IPAddress.Any, port));
     }

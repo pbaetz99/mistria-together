@@ -70,8 +70,15 @@ public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientT
             var key = RelayProtocol.KeyFor(last.Code);
             if (last.Mode == "join" && last.Where.Length > 0 && !last.Where.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase))
                 return await AskAsync(_transport(last.Where, last.Port, key), ct);
-            if (last.Mode == "host" || File.Exists(kit.Store.OfferFile))
-                return await ListenAsync(last.Port, key, ct);
+            if (last.Mode != "host" && !File.Exists(kit.Store.OfferFile))
+                return 0;
+            // Open around the clock, a weak code would be guessed in days despite HandshakeGuard; the game only warns about it.
+            if (RelayProtocol.IsWeakCode(last.Code))
+            {
+                RelayLogger.Info("[UPDATE] Join code is weak; no update door (choose a new invite code).");
+                return 0;
+            }
+            return await ListenAsync(last.Port, key, ct);
             return 0;
         }
         catch (OperationCanceledException) { return 0; }
