@@ -2,6 +2,31 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
+Zusammengeführt (`--no-ff`, in dieser Reihenfolge): feat/realtime2, feat/chests-anywhere, feat/indicator, feat/steamfix. Konflikte nur in MODLOG.md und tests/lab/TESTS.md (beide Seiten behalten), im Code keine.
+
+Neu für euch beide:
+- Alles sofort: Tiere (Kauf, Geburt, Verkauf, Umzug, Füttern, Streicheln), Truhen in anderen Räumen, Tische und Regale, Heirat und Gesprächsende-Fakten gleichen sich ohne das alte Warten ab (bis etwa 1 s statt bis 3 s). Das Relay sendet sofort und der Joiner schickt nur geänderte Zustände.
+- Truhen in allen gespeicherten Orten, auch in den Dorfhäusern; sie bleiben im Spielstand und gehen mit der Welt zum Joiner. Kollisionen, Türen und Grabstellen verhindern das Aufstellen.
+- Anzeige „Partner verbunden“ unter dem Gold (Punkt und Name), abschaltbar im Co-op-Menü („Co-op“-Schalter, Einstellung `show_status`).
+- Steam: Das Relay nutzt eine eigene, von Hand gebundene Steam-Schnittstelle der Spiel-Bibliothek; der Haken „Play over Steam“ startet das Relay nicht mehr neu. Der Haken bleibt aus.
+- Namensschild nur noch, wenn die Maus auf der Figur der Partnerin steht (Gamepad: wenn sie das Ziel der Interaktion ist) und etwa 3 s, wenn sie in der Nähe auftaucht. Es sitzt über dem Kopf, nicht mehr dauernd.
+- Fix: Die Joinerin fragt die Welt nicht noch einmal an, solange schon eine Kopie auf das Anwenden wartet oder eine Szene sie festhält (das war der Weg in doppelte Ladebilder).
+- Fix: Wartende Ereignisse werden nur bei echtem Wechsel von Rolle oder Einladungscode verworfen, nicht bei jedem Schreiben der Steuerdatei.
+- Fix: `ds_grid_copy` (kommt im Spiel nirgends vor) in `mp_chests_patch` durch eine Schleife ersetzt. Grund: beta2 lieferte `variable_struct_names_count`, das diese Engine nicht hat; `gmlcheck.sh` prüft jetzt auch, dass jeder aufgerufene Name im Mod, im Spiel oder in MMAPI vorkommt (`tools/gmlcalls.py`, Ausnahmen mit Begründung in `tools/gmlcalls.allow`).
+- Messwerte: Jede Seite schreibt Tick- und Bildzeiten sowie das Sync-Intervall als kurzes Feld „pf“ in ihren Zustand; der Host schreibt die der Partnerin einmal je Minute ins Log („partner perf: ...“). Damit sieht man, welche Seite ruckelt.
+
+Doku: `docs/STEAM-TEST.md` beschreibt, dass Steam das Relay als Teil des Spiels aufnimmt, wenn es sich mit der AppID des Spiels anmeldet (Relay endet mit dem Spiel; systemd startet es nach 10 s neu). Schließt man die Steam-Tür (Haken aus), beendet das Relay Steam ordentlich; per Fake getestet.
+
+Ungeprüft:
+- Alles im Spiel: das Namensschild (ob es mittig über dem Kopf sitzt, ob die Trefferfläche für die Maus passt, ob das Gamepad-Ziel stimmt), die Tier-, Truhen-, Tisch- und Heiratshaken, die HUD-Anzeige, die Messwerte im Log.
+- Ob Steam das Relay nach dem Schließen der Tür wirklich nicht mehr als „im Spiel“ führt (Steam wurde hier nicht angefasst).
+- Windows: `TriggerUpdate` bei vielen kleinen Paketen, Steam-Bibliothek `steam_api64.dll`.
+- `gmlcalls.py` kennt nur Namen, die irgendwo im Spiel oder in MMAPI stehen. Ein Name, der dort fehlt, aber in dieser Engine existiert, wird fälschlich gemeldet (dann in die Ausnahmeliste mit Begründung); ein Name, der im Spiel steht, aber in einem anderen Aufrufkontext nicht passt, wird nicht erkannt.
+- Alle früheren offenen Punkte der Abschnitte „Alles sofort“, „Anzeige Partner verbunden“, „Truhen“ unten.
+
 ## 06.12.2026 – Alles sofort (Zweig feat/realtime2, Basis release/5.2-beta2)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`: 209 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` P4.

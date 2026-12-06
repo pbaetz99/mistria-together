@@ -9,7 +9,37 @@ In diesem Ordner:
 - MomiMpRelay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
 - VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
-Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta" (10 Minuten).
+Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta 3" (10 Minuten).
+
+
+Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 habt)
+-----------------------------------------------------------------------------
+Das ist ein Test-Stand. Vorher die Spielstände kopieren (Windows-Taste + R, eingeben: %LOCALAPPDATA%\FieldsOfMistria,
+den Ordner "saves" auf den Desktop kopieren). Ihr beide braucht denselben Stand (VERSION.txt: "Mod 5.2.0-beta3").
+1. Das Spiel schließen.
+2. ALLE Verbindungsprogramme beenden, also jede MomiMpRelay*.exe (MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe):
+   Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > jede MomiMpRelay*.exe anklicken > "Task beenden", bis keine
+   mehr in der Liste steht. Läuft noch eine alte, blockiert sie den Port und das neue Programm startet nicht richtig.
+3. Ersetzen, jeweils durch die Dateien aus diesem Paket:
+   - im Spielordner (Steam > Rechtsklick auf das Spiel > Verwalten > Lokale Dateien durchsuchen) den Ordner mods\Multiplayer
+     löschen und den neuen "Multiplayer" hineinkopieren;
+   - MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe an den Ort der alten kopieren und die alten ersetzen (am selben Ort
+     bleibt die Autostart-Verknüpfung gültig; nach Setup.bat ist das %LOCALAPPDATA%\MistriaMultiplayer).
+4. MOMI noch einmal ausführen ("Install").
+5. EIN Verbindungsprogramm starten: MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
+   Nie zwei gleichzeitig.
+6. Das Spiel starten und auf "Continue" klicken. Meldet das Spiel "Your co-op mod doesn't match ...", hat einer von euch noch
+   den alten Stand.
+
+Neu in 5.2 beta 3:
+- Alles gleicht sich schneller ab: Tiere, Truhen in anderen Räumen und in den Dorfhäusern, Tische und Regale, Heirat.
+- Unter dem Gold steht, ob die andere verbunden ist (abschaltbar im Co-op-Menü).
+- Das Namensschild erscheint nur noch, wenn du mit der Maus auf die andere zeigst (Gamepad: wenn sie dein Interaktionsziel ist)
+  und kurz, wenn sie in deiner Nähe auftaucht.
+- Weniger Fehlstarts: kein doppeltes Laden beim Beitritt, und Ereignisse gehen beim Speichern der Einstellungen nicht mehr verloren.
+- Steam bleibt aus (Häkchen "Play over Steam" nicht setzen).
+- Nichts davon ist schon im Spiel getestet. Das ist der Zweck. Auffälliges mit Uhrzeit aufschreiben; relay.log und der Ordner
+  crash_reports (beide in %LOCALAPPDATA%\FieldsOfMistria\momi_mp) helfen. Zurück auf beta 2: das alte Paket auf dieselbe Weise wieder einspielen.
 
 
 Update auf 5.2 beta (Test, wenn du schon 5.1.2 oder eine ältere Version hast)
