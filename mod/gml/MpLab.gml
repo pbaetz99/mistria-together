@@ -994,8 +994,21 @@ function mp_lab_ev_spam(_n) {
     return global.mp_ev_seq;
 }
 function mp_lab_bad_event() {
-    mp_emit_event({ k: "hit", cx: 1, cy: 1, oid: 5 });
-    return global.mp_ev_seq;
+    // the nearest node with hitpoints (rock, tree), so the partner's handler reaches the missing dmg field
+    var _cx = floor(obj_ari.x / 8), _cy = floor(obj_ari.y / 8);
+    for (var _r = 0; _r <= 30; _r++) {
+        for (var _dy = -_r; _dy <= _r; _dy++) {
+            for (var _dx = -_r; _dx <= _r; _dx++) {
+                var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
+                if _ni == undefined || GRID.node_object_id[_ni] == undefined { continue; }
+                var _n = GRID.node_parent[_ni];
+                if _n == undefined || _n[$ "hitpoints"] == undefined { continue; }
+                mp_emit_event({ k: "hit", cx: _cx + _dx, cy: _cy + _dy, oid: _n.object_id });
+                return { s: global.mp_ev_seq, cx: _cx + _dx, cy: _cy + _dy };
+            }
+        }
+    }
+    return "no node with hitpoints";
 }
 function mp_lab_ghost_par() {
     with (obj_mp_ghost) {
