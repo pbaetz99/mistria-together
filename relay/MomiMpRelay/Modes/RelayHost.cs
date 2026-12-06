@@ -8,6 +8,7 @@ using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
 using MomiMpRelay.Networking;
 using MomiMpRelay.Status;
+using MomiMpRelay.Update;
 
 namespace MomiMpRelay.Modes;
 
@@ -24,11 +25,13 @@ public sealed class RelayHost
     readonly string _key;
     readonly CrashReporter? _crash;
     readonly IPeerListener? _extra;
+    readonly UpdateKit? _update;
 
     /// <param name="extra">A second way in next to UDP (Steam); null keeps the host UDP-only as before.</param>
     public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null,
-        IPeerListener? extra = null, CrashReporter? crash = null)
+        IPeerListener? extra = null, CrashReporter? crash = null, UpdateKit? update = null)
     {
+        _update = update;
         _crash = crash;
         _extra = extra;
         _key = RelayProtocol.KeyFor(joinCode);
@@ -93,6 +96,11 @@ public sealed class RelayHost
             RelayLogger.Info($"[HOST] + {address}");
             _ = Task.Run(() => WriteLoop(session, ct), ct);
             _ = Task.Run(() => ReadLoop(session, ct), ct);
+            if (_update is { } kit)
+            {
+                session.Update = kit.NewTransfer(new SessionUpdateLink(session), () => session.PlayerId is not null);
+                _ = Task.Run(() => UpdateKit.RunLoopAsync(session.Update, session.Closed), ct);
+            }
         }
         void OnReceived(IRelayPeer peer, RelayPacket packet)
         {
@@ -236,9 +244,21 @@ public sealed class RelayHost
                     CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
                 return;
             }
+            if (packet.Kind == RelayPacketKind.UpdateChunk)
+            {
+                if (session.Update is { } receiver)
+                    await receiver.OnChunkAsync(packet, token);
+                return;
+            }
             if (packet.Kind != RelayPacketKind.Json)
                 return;
             var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
+            if (message is IUpdateControl control)
+            {
+                if (session.Update is { } transfer)
+                    await transfer.OnControlAsync(control, token);
+                return;
+            }
             if (message is SnapshotRequest)
             {
                 if (!snapshotGate.TryBegin(DateTime.UtcNow))

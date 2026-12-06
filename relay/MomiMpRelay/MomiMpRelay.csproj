@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The built-in update key (public, checked in by the publisher by the publisher, see tools/publish-update.sh); without the file the relay refuses every update. -->
+    <EmbeddedResource Include="Update\update-public.key" Condition="Exists('Update\update-public.key')" LogicalName="update-public.key" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MomiMpRelay.Tests" />
   </ItemGroup>
 

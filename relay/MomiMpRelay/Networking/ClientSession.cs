@@ -16,6 +16,8 @@ sealed class ClientSession : IDisposable
         new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     public readonly SemaphoreSlim WriteLock = new(1, 1);
     public bool MismatchLogged;
+    /// <summary>This session's side of the update exchange; null when the relay has no update support.</summary>
+    public Update.UpdateTransfer? Update;
     public readonly IntervalGate CrashGate = CrashIntake.NewSessionGate();
     // Never disposed: work that outlives the session must still be able to read the token.
     readonly CancellationTokenSource _closed = new();

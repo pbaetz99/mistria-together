@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using MomiMpRelay.Models;
+
+namespace MomiMpRelay.Update;
+
+/// <summary>
+/// The background run that installs a staged update: only when the relay has run 30 s, the game has been closed for 20 s,
+/// the bundle is newer than what is installed and fewer than 3 tries failed. At start it first undoes an install the last run left half done.
+/// </summary>
+public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null)
+{
+    public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), RelayAge = TimeSpan.FromSeconds(30),
+        GameClosedFor = TimeSpan.FromSeconds(20), RetryAfterFailure = TimeSpan.FromSeconds(60);
+    readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
+    readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
+    DateTime? _startedAt, _closedSince;
+    DateTime _nextTry = DateTime.MinValue;
+
+    /// <summary>True after an install replaced the relay exe: the caller shuts down and restarts (UpdateRestart).</summary>
+    public bool RestartWanted { get; private set; }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        await installer.RecoverAsync(ct);
+        while (!ct.IsCancellationRequested && !RestartWanted)
+        {
+            try
+            {
+                await TickAsync(ct);
+                await Task.Delay(PollEvery, ct);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                _log($"update check failed: {ex.Message}");
+                _nextTry = _clock() + RetryAfterFailure;
+            }
+        }
+    }
+
+    /// <summary>One look at the conditions; returns what the installer did, or null when it was not time.</summary>
+    public async Task<InstallOutcome?> TickAsync(CancellationToken ct)
+    {
+        var now = _clock();
+        _startedAt ??= now;
+        if (game.Running())
+        {
+            _closedSince = null;
+            return null;
+        }
+        _closedSince ??= now;
+        if (now - _closedSince < GameClosedFor)
+            return null;
+        if (await installer.CompletePendingAsync(ct))
+            return null;
+        if (now - _startedAt < RelayAge || now < _nextTry)
+            return null;
+        if (store.Staged is not { } staged || staged.Seq <= store.InstalledSeq || store.Attempts(staged.Id) >= RelayLimits.MaxUpdateAttempts)
+            return null;
+        _log($"game closed for {GameClosedFor.TotalSeconds:0} s, installing seq {staged.Seq}");
+        var outcome = await installer.InstallAsync(staged, ct);
+        if (outcome.Result == InstallResult.Failed)
+            _nextTry = now + RetryAfterFailure;
+        RestartWanted = outcome.Result == InstallResult.Installed;
+        return outcome;
+    }
+}
+
+/// <summary>
+/// Starting the new relay after an install and finding out whether it came up (docs/PLAN-AUTOUPDATE.md section 9).
+/// The new process writes update/restart_ok with the nonce it was given; the old one waits for that, and otherwise ends the
+/// new one by its process object (never by name) and rolls back.
+/// </summary>
+public static class UpdateRestart
+{
+    public const string Flag = "--restarted";
+
+    public static string NewNonce() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
+
+    public static string? NonceOf(string[] args) => Array.IndexOf(args, Flag) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+
+    /// <summary>The original arguments (an old --restarted pair removed) plus the new nonce, as one command line.</summary>
+    public static string CommandLine(string[] args, string nonce)
+    {
+        var kept = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+            if (args[i] == Flag)
+                i++;
+            else
+                kept.Add(args[i]);
+        kept.Add(Flag);
+        kept.Add(nonce);
+        return string.Join(' ', kept.Select(Quote));
+    }
+
+    static string Quote(string arg) =>
+        arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
+
+    public static Process? Start(string exePath, string[] args, string nonce) =>
+        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce) });
+
+    public static void WriteOk(UpdateStore store, string nonce)
+    {
+        Directory.CreateDirectory(store.Root);
+        File.WriteAllText(store.RestartOkFile, nonce);
+    }
+
+    /// <summary>Waits until restart_ok holds this nonce. A file with another nonce does not count.</summary>
+    public static async Task<bool> WaitOkAsync(UpdateStore store, string nonce, TimeSpan timeout, CancellationToken ct = default)
+    {
+        var until = DateTime.UtcNow + timeout;
+        do
+        {
+            try
+            {
+                if (File.ReadAllText(store.RestartOkFile).Trim() == nonce)
+                    return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            await Task.Delay(250, ct);
+        } while (DateTime.UtcNow < until);
+        return false;
+    }
+}

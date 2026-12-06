@@ -36,6 +36,17 @@ public static class RelayPacketCodec
         return packet;
     }
 
+    /// <summary>[4][first 8 bytes of the bundle id][int32 LE piece number][data]; <paramref name="id"/> is the 64-hex bundle id.</summary>
+    public static byte[] EncodeUpdateChunk(string id, int index, ReadOnlySpan<byte> data)
+    {
+        var packet = new byte[1 + RelayLimits.UpdateIdPrefixBytes + sizeof(int) + data.Length];
+        packet[0] = (byte)RelayPacketKind.UpdateChunk;
+        Convert.FromHexString(id.AsSpan(0, RelayLimits.UpdateIdPrefixBytes * 2)).CopyTo(packet.AsSpan(1));
+        BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(1 + RelayLimits.UpdateIdPrefixBytes), index);
+        data.CopyTo(packet.AsSpan(1 + RelayLimits.UpdateIdPrefixBytes + sizeof(int)));
+        return packet;
+    }
+
     public static bool TryDecode(ReadOnlySpan<byte> packet, out RelayPacket result)
     {
         if (packet.IsEmpty || !Enum.IsDefined((RelayPacketKind)packet[0]))
@@ -62,6 +73,12 @@ public static class RelayPacketCodec
             return false;
         }
 
+        if (packet[0] == (byte)RelayPacketKind.UpdateChunk && !IsUpdateChunk(packet[1..]))
+        {
+            result = default;
+            return false;
+        }
+
         if (packet[0] == (byte)RelayPacketKind.CrashReport && !IsCrashReport(packet[1..]))
         {
             result = default;
@@ -83,6 +100,25 @@ public static class RelayPacketCodec
         var errorLength = BinaryPrimitives.ReadInt32LittleEndian(packet.Data);
         result = new CrashReportData(packet.Data[sizeof(int)..(sizeof(int) + errorLength)],
             packet.Data[(sizeof(int) + errorLength)..]);
+        return true;
+    }
+
+    const int UpdateChunkHeader = RelayLimits.UpdateIdPrefixBytes + sizeof(int);
+
+    static bool IsUpdateChunk(ReadOnlySpan<byte> data) =>
+        data.Length > UpdateChunkHeader && data.Length - UpdateChunkHeader <= RelayLimits.MaxSnapshotChunkBytes &&
+        BinaryPrimitives.ReadInt32LittleEndian(data[RelayLimits.UpdateIdPrefixBytes..]) >= 0;
+
+    public static bool TryDecodeUpdateChunk(RelayPacket packet, out UpdateChunkData result)
+    {
+        if (packet.Kind != RelayPacketKind.UpdateChunk || !IsUpdateChunk(packet.Data))
+        {
+            result = default;
+            return false;
+        }
+
+        result = new UpdateChunkData(packet.Data[..RelayLimits.UpdateIdPrefixBytes],
+            BinaryPrimitives.ReadInt32LittleEndian(packet.Data.AsSpan(RelayLimits.UpdateIdPrefixBytes)), packet.Data[UpdateChunkHeader..]);
         return true;
     }
 

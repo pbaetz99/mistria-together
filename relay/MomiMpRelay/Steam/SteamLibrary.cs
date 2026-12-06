@@ -37,6 +37,8 @@ static partial class SteamLibrary
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (OperatingSystem.IsWindows())
         {
+            if (SteamPathFromRegistry() is { } fromRegistry)
+                yield return fromRegistry;
             foreach (var variable in new[] { "ProgramFiles(x86)", "ProgramFiles" })
                 if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } programs)
                     yield return Path.Combine(programs, "Steam");
@@ -47,6 +49,18 @@ static partial class SteamLibrary
             yield return Path.Combine(home, ".steam", "steam");
             yield return Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam");
         }
+    }
+
+    /// <summary>Where Steam says it is installed (HKCU\Software\Valve\Steam\SteamPath); null when not set.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static string? SteamPathFromRegistry()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+            return key?.GetValue("SteamPath") is string { Length: > 0 } path ? path.Replace('/', '\\') : null;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
     /// <summary>The extra library folders listed in Steam's libraryfolders.vdf ("path" lines); empty when unreadable.</summary>

@@ -1,0 +1,174 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MomiMpRelay.Update;
+
+/// <summary>MOMI (Mods of Mistria Installer) as the installer needs it. Both calls answer null for success, else the reason.</summary>
+public interface IMomiRunner
+{
+    /// <summary>True when the pinned MOMI file is there and its SHA256 matches.</summary>
+    bool IsReady(BundleMomi momi);
+
+    Task<string?> DownloadAsync(BundleMomi momi, CancellationToken ct);
+
+    /// <summary>Runs MOMI with empty input and writes its output to <paramref name="logFile"/>; success means the same lines tools/deploy.sh looks for.</summary>
+    Task<string?> RunAsync(BundleMomi momi, string gameDir, string logFile, CancellationToken ct);
+}
+
+public static partial class MomiLog
+{
+    /// <summary>Test-MomiLog of Common.ps1, line for line: null when MOMI built the mod into the right game folder.</summary>
+    public static string? Check(string text, string gameDir)
+    {
+        static string Norm(string path) => path.Trim().TrimEnd('\\', '/').Replace('/', '\\');
+        if (GuessedLocation().Match(text) is { Success: true } m && !Norm(m.Groups[1].Value).Equals(Norm(gameDir), StringComparison.OrdinalIgnoreCase))
+            return $"MOMI chose another game folder: {m.Groups[1].Value.Trim()}";
+        if (!text.Contains("compile gate: OK", StringComparison.Ordinal))
+            return "MOMI reports no successful compile gate";
+        if (!text.Contains("mod(s) installed", StringComparison.Ordinal))
+            return "MOMI reports no installed mods";
+        return null;
+    }
+
+    [GeneratedRegex(@"Guessed Location:\s*(.+)")]
+    private static partial Regex GuessedLocation();
+}
+
+/// <summary>
+/// Downloads the pinned MOMI once (https, github.com and its CDN only, SHA256 from the signed manifest) and runs it.
+/// Like Invoke-Momi: input is empty, so MOMI ends with its harmless "no key" error instead of waiting for a key press.
+/// </summary>
+public sealed class MomiRunner(string momiDir, HttpMessageHandler? handler = null, TimeSpan? runTimeout = null, long maxBytes = 200L << 20) : IMomiRunner
+{
+    static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
+    const int MaxRedirects = 5;
+
+    string PathOf(BundleMomi momi) => Path.Combine(momiDir, Path.GetFileName(momi.File));
+
+    public bool IsReady(BundleMomi momi) => File.Exists(PathOf(momi)) && UpdateBundle.HashFile(PathOf(momi)) == momi.Sha256;
+
+    public static bool AllowedHost(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps && (uri.Host == "github.com" || uri.Host.EndsWith(".githubusercontent.com", StringComparison.Ordinal));
+
+    public async Task<string?> DownloadAsync(BundleMomi momi, CancellationToken ct)
+    {
+        var target = PathOf(momi);
+        var part = target + ".part";
+        try
+        {
+            Directory.CreateDirectory(momiDir);
+            using var client = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false }, disposeHandler: handler is null)
+                { Timeout = TimeSpan.FromMinutes(30) };
+            var uri = new Uri(momi.Url);
+            for (var hop = 0; ; hop++)
+            {
+                if (!AllowedHost(uri))
+                    return $"MOMI download refused: {uri.Host} is not an allowed host";
+                using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } next)
+                {
+                    if (hop >= MaxRedirects)
+                        return "MOMI download: too many redirects";
+                    uri = next.IsAbsoluteUri ? next : new Uri(uri, next);
+                    continue;
+                }
+                if (!response.IsSuccessStatusCode)
+                    return $"MOMI download failed: HTTP {(int)response.StatusCode}";
+                if (response.Content.Headers.ContentLength > maxBytes)
+                    return "MOMI download is larger than expected";
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                long total = 0;
+                await using (var sink = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                await using (var source = await response.Content.ReadAsStreamAsync(ct))
+                {
+                    var buffer = new byte[81920];
+                    int got;
+                    while ((got = await source.ReadAsync(buffer, ct)) > 0)
+                    {
+                        total += got;
+                        if (total > maxBytes)
+                            return "MOMI download is larger than expected";
+                        hash.AppendData(buffer, 0, got);
+                        await sink.WriteAsync(buffer.AsMemory(0, got), ct);
+                    }
+                }
+                if (Convert.ToHexStringLower(hash.GetHashAndReset()) != momi.Sha256)
+                    return "MOMI download does not match its checksum; not run";
+                File.Move(part, target, overwrite: true);
+                return null;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException or UriFormatException)
+        {
+            return $"MOMI download failed: {ex.Message}";
+        }
+        finally
+        {
+            UpdateStore.TryDelete(part);
+        }
+    }
+
+    public async Task<string?> RunAsync(BundleMomi momi, string gameDir, string logFile, CancellationToken ct)
+    {
+        var exe = PathOf(momi);
+        var output = new StringBuilder();
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo(exe)
+                {
+                    WorkingDirectory = momiDir, UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                },
+            };
+            void Collect(object _, DataReceivedEventArgs e)
+            {
+                if (e.Data is not null)
+                    lock (output)
+                        output.AppendLine(e.Data);
+            }
+            process.OutputDataReceived += Collect;
+            process.ErrorDataReceived += Collect;
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            process.StandardInput.Close();
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(runTimeout ?? DefaultTimeout);
+            try
+            {
+                await process.WaitForExitAsync(limit.Token);
+                process.WaitForExit(); // lets the output readers drain
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { } // our own child, by handle
+                Save(logFile, output);
+                return "MOMI did not finish in time";
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            return $"MOMI could not be started: {ex.Message}";
+        }
+        Save(logFile, output);
+        string text;
+        lock (output)
+            text = output.ToString();
+        return MomiLog.Check(text, gameDir);
+    }
+
+    static void Save(string path, StringBuilder text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            lock (text)
+                File.WriteAllText(path, text.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}
