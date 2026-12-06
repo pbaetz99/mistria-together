@@ -197,6 +197,10 @@ function mp_scan_grid(_force = false) {
 
     if !_force && !mp_grid_scan_due() { return; }
 
+    // Cold net: the terrain signature (both layers as json, 3 to 4 ms in town) and the check below (2 to 3 ms) take turns, so no tick pays both.
+    var _hot = _force || mp_grid_is_hot();
+    if !_hot && (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 1 { mp_grid_take_terrain(prev, true); return; }
+
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
     if mp_grid_nodes_kept(prev) {
         global.mp_grid_scan_fc = _fc;
@@ -210,8 +214,7 @@ function mp_scan_grid(_force = false) {
         }
         mp_scan_node_state(prev);
         mp_housing_scan_subs(prev);
-        // cold net: the terrain signature (both layers as json, 3 to 4 ms in town) only on every other net scan; hot and forced scans always
-        if _force || mp_grid_is_hot() || (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 0 { mp_grid_take_terrain(prev, true); }
+        if _hot { mp_grid_take_terrain(prev, true); }
         return;
     }
 
