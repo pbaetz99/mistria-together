@@ -81,7 +81,9 @@ public sealed class AutoRelay
                 lastSeq = value.Seq;
                 var port = value.Port > 0 ? value.Port : _defaultPort;
                 // A host ignores the address; a joiner's target is the address, or Steam.
-                var where = value.Mode == "join" ? (value.JoinsOverSteam ? RelayControl.SteamAddress : value.Ip) : "";
+                // A pasted address often carries a stray space; the socket would resolve "10.0.0.2 " as a host name and fail.
+                var ip = value.Ip.Trim();
+                var where = value.Mode == "join" ? (value.JoinsOverSteam ? RelayControl.SteamAddress : ip) : "";
                 var wanted = (value.Mode, where, port, value.JoinCode);
                 // A session that ended by itself (failed, port busy) is started again by the next write, as before.
                 if (running == wanted && sessionTask is { IsCompleted: false })
@@ -108,7 +110,7 @@ public sealed class AutoRelay
                     {
                         _reporter.Set("connecting", "join", 0);
                         sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        sessionTask = _runClient(value.JoinsOverSteam ? RelayControl.SteamAddress : value.Ip, port, value.JoinCode, sessionCts.Token);
+                        sessionTask = _runClient(value.JoinsOverSteam ? RelayControl.SteamAddress : ip, port, value.JoinCode, sessionCts.Token);
                         running = wanted;
                     }
                     else

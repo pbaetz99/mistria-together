@@ -69,9 +69,8 @@ public sealed class RelayClient
             catch (Exception ex)
             {
                 RelayLogger.Error($"[CLIENT] {ex.Message}");
-                failure = link?.Failure;
-                if (ex is TimeoutException)
-                    failure ??= "unreachable";
+                // A failure without a fixed key (socket error, Steam exception) is "unreachable" to the game, not "connecting".
+                failure = link?.Failure ?? "unreachable";
             }
             if (!ct.IsCancellationRequested)
             {

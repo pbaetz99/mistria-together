@@ -21,11 +21,13 @@ public sealed class ClientLoopTests
     {
         public readonly Channel<RelayPacket> FromHost = Channel.CreateUnbounded<RelayPacket>();
         public int Opened;
+        public Exception? ConnectFails;
 
         public IClientLink Open() { Opened++; return this; }
         public ChannelReader<RelayPacket> Incoming => FromHost.Reader;
         public string? Failure => null;
-        public Task<IRelayPeer> ConnectAsync(CancellationToken ct) => Task.FromResult<IRelayPeer>(new FakePeer());
+        public Task<IRelayPeer> ConnectAsync(CancellationToken ct) =>
+            ConnectFails is { } ex ? Task.FromException<IRelayPeer>(ex) : Task.FromResult<IRelayPeer>(new FakePeer());
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -44,6 +46,32 @@ public sealed class ClientLoopTests
     {
         Assert.True(RelayPacketCodec.TryDecode(RelayPacketCodec.EncodeJson(message), out var packet));
         return packet;
+    }
+
+    /// <summary>A socket error has no fixed status key; the game showed "Looking for the farm..." for good instead of an error.</summary>
+    [Fact]
+    public async Task AConnectErrorWithoutAKeyIsReportedAsUnreachable()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-client").FullName;
+        try
+        {
+            var reporter = new StatusReporter(dir);
+            var transport = new FakeTransport { ConnectFails = new IOException("no route") };
+            var client = new RelayClient("fake", 1, dir, Path.Combine(dir, "out.json"), Path.Combine(dir, "remote.json"), reporter, "abc", transport);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var run = client.RunAsync(cts.Token);
+
+            Assert.True(await WaitAsync(() => transport.Opened >= 1));
+            await Task.Delay(100);
+            await reporter.WriteOnceAsync(CancellationToken.None);
+            var status = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "mp_status.json")))!;
+            await cts.CancelAsync();
+            await run;
+
+            Assert.Equal("error", status["state"]!.GetValue<string>());
+            Assert.Equal("unreachable", status["detail"]!.GetValue<string>());
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

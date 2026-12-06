@@ -42,7 +42,7 @@ public sealed class HardeningTests
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var seen = new TaskCompletionSource<(string Host, int Port, string Code)>();
             var auto = new AutoRelay(7777, dir, Path.Combine(dir, "remote.json"), new StatusReporter(dir),
-                (_, _) => Task.FromResult<RelayControl?>(new RelayControl { Mode = "join", Ip = "10.0.0.2", Seq = 1, JoinCode = "s3cret" }),
+                (_, _) => Task.FromResult<RelayControl?>(new RelayControl { Mode = "join", Ip = " 10.0.0.2 ", Seq = 1, JoinCode = "s3cret" }),
                 (_, _, _, _) => Task.FromResult(0),
                 (host, port, code, _) => { seen.TrySetResult((host, port, code)); return Task.FromResult(0); });
             var run = auto.RunAsync(cts.Token);
