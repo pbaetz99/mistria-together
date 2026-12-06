@@ -234,7 +234,8 @@ function mp_lab_scene(_name) {
 }
 
 // Scenes together (MpIntro.gml): running scene, own line counter and line id, last choice, textbox state,
-// held scene, pending remote start, joiner hold, gate installed.
+// held scene, pending remote start, joiner hold, gate installed, quest-area hold (qh: scene held, qloc: the held
+// target's location now, -7777 while held).
 function mp_lab_intro() {
     var _st = global.mp_scene;
     var _drv = mp_scene_driver();
@@ -245,7 +246,20 @@ function mp_lab_intro() {
         tb: (_tb != undefined) ? _tb.state : undefined,
         wait: _st.wait, go: (_st.go != undefined) ? _st.go.sc : undefined, hold: mp_scene_holding(),
         gate: MIST != undefined && MIST[$ "__mp_request_scene"] != undefined,
+        qh: global.mp_qhold_box.h != undefined ? global.mp_qhold_box.h.sc : undefined,
+        qloc: global.mp_qhold_box.h != undefined ? global.mp_qhold_box.h.t.cutscene_location : undefined,
     };
+}
+
+// Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
+function mp_lab_qtarget(_q) {
+    var _aq = QUEST_LOG.active.get(_q);
+    if _aq == undefined || _aq.current_stage >= _aq.quest.tasks.count() { return "none"; }
+    var _qt = _aq.quest.tasks.get(_aq.current_stage).query_targets;
+    for (var _j = 0; _j < _qt.count(); _j++) {
+        if _qt.get(_j).type == QuestQueryType.Cutscene { return { sc: _qt.get(_j).cutscene, loc: _qt.get(_j).cutscene_location }; }
+    }
+    return "no target";
 }
 
 // Partner ghost as drawn here: visible, position, side offset in a shared scene; and the local player.
@@ -694,6 +708,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
+        mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
         mmapi_debug_register_fn("mp_lab_trigger", mp_lab_trigger, { description: "arm a scene trigger on the player" });

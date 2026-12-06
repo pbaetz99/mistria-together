@@ -677,6 +677,7 @@ function deulo_mp_on_menu_opened(_ctx) {
     if (_ctx[$ "kind"] == Menu.Title) {
         global.mp_last_state = undefined;
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
+        mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
         return;
     }

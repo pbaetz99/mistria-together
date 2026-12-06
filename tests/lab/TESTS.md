@@ -569,3 +569,57 @@ und das Verhalten, wenn mitten im Schwarzbild eine Szene beginnt. `mp_lab_sessio
 ### S2 Sicherung bleibt die erste
 - Schritte: Nach S1 auf b im Spiel Gold ändern (`mp_lab_where` vorher/nachher), erneut Join wählen, Änderungsdatum der Join-Datei prüfen.
 - Erwartet: Datei unverändert (Änderungsdatum gleich), Log „hard save kept ... backup exists“.
+
+## Quest-Bereich-Szenen warten (Zweig feat/questscene)
+Alle Tests: noch nicht im Labor gelaufen. Voraussetzung: `tools/lab-up.sh` (a = Host, b = Joinerin, verbunden). Testquest
+`museum_donation_wanted` (eine Etappe, Szene `museum_donation_wanted` im Ort `museum_entry`, ohne Bereichsgrenze, `story_quests.toml:85-92`).
+Helfer: `mmapi.py <a|b> mp_lab_intro` (`qh` = gehaltene Szene, `qloc` = Ort des Ziels, -7777 solange gehalten),
+`mp_lab_qtarget <quest>` (Ort, auf den das Ziel zeigt), `mp_lab_story`, `mp_lab_where`. Laufen: xdotool keydown/keyup d/a/w/s auf dem DISPLAY der Instanz.
+Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; sonst zu Fuß hinlaufen.
+
+### Q1 Allein im Bereich: Hinweis, Figur bleibt frei
+- Schritte: 1) `lab.sh cmd a "quest start museum_donation_wanted"`; 3 s warten; `mmapi.py b mp_lab_story "" museum_donation_wanted "" ""`
+  (stage 0; sonst `lab.sh cmd b "quest start museum_donation_wanted"` und 3 s warten). 2) `lab.sh cmd b "goto farm"`.
+  3) `mmapi.py a mp_lab_qtarget museum_donation_wanted` → `loc` L notieren. 4) `lab.sh cmd a "goto museum_entry"`; 3 s warten;
+  `lab.sh shot a`; `mmapi.py a mp_lab_intro`; `mmapi.py a mp_lab_qtarget museum_donation_wanted`; `mmapi.py a mp_lab_where` (tx, ty notieren).
+  5) a läuft 1 s nach rechts (xdotool keydown d, 1 s, keyup d); `mmapi.py a mp_lab_where`.
+- Erwartet: Keine Szene (`sc: ""`), Hinweis „Waiting for <Name von b> to arrive...“, `qh: "museum_donation_wanted"`, `qloc: -7777`,
+  `mp_lab_qtarget` `loc: -7777`. Log a „scene museum_donation_wanted waits for the partner (quest area held)“. Nach Schritt 5 hat sich `tx` geändert
+  (Figur frei, nicht eingefroren). `mp_lab_story museum_donation_wanted "" …` `seen: false`, Quest weiter Etappe 0 und nicht erledigt.
+
+### Q2 Partnerin kommt: Start auf beiden, Quest einmal weiter
+- Schritte: Nach Q1, a bleibt im Museumseingang. Gold G notieren (`mp_lab_where`). `lab.sh cmd b "goto museum_entry"`; alle 2 s
+  `mmapi.py a mp_lab_intro` und `mmapi.py b mp_lab_intro` (bis `sc` gesetzt), dann Szene mit `lab.sh key a e` bzw. `lab.sh key b e` im Wechsel
+  durchspielen. Danach `mp_lab_story museum_donation_wanted museum_donation_wanted "" ""` auf a und b, 20 s später `mp_lab_where` beider.
+- Erwartet: Innerhalb etwa 2 s nach Ankunft Szene auf beiden (`sc` gleich, `n` folgt). Log a „quest area scene released“, „starts on both“;
+  Log b „started with the partner“. Davor `qloc` zurück auf L (nicht -7777). Danach `seen: true` beide, Quest erledigt (`done: true`, stage „none“) auf
+  beiden, Gold G+100 auf beiden, nicht G+200. Die Szene läuft nicht ein zweites Mal beim Verlassen und Betreten.
+
+### Q3 Bereich oder Raum verlassen gibt frei
+- Schritte: Wie Q1 Schritt 1-4 (b auf der Farm). a verlässt den Museumseingang durch die Tür (zu Fuß oder `lab.sh cmd a "goto farm"`);
+  nach 2 s `mmapi.py a mp_lab_intro` und `mmapi.py a mp_lab_qtarget museum_donation_wanted`. Dann `lab.sh cmd a "goto museum_entry"` erneut, 3 s warten.
+- Erwartet: Nach dem Verlassen `qh` undefiniert, `loc` wieder L. Beim erneuten Betreten wieder Hinweis und `qh` gesetzt (kein Dauerblinken: der Hinweis
+  höchstens alle 10 s). Zweiter Hinweis ändert nichts an der Quest.
+
+### Q4 Verbindung weg: Szene spielt allein
+- Schritte: Wie Q1 Schritt 1-4. `kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`; 5 s warten; `mmapi.py a mp_lab_intro` und Bildschirmfoto a.
+- Erwartet: Innerhalb etwa 3 s `qh` undefiniert, `loc` wieder L, die Szene startet auf a von selbst (Quest-Prüfung im nächsten Bild), kein Hinweis
+  mehr; nach der Szene Quest erledigt, Gold +100 einmal.
+
+### Q5 Rollenwechsel und Titelbild räumen auf
+- Schritte: Wie Q1 Schritt 1-4. (a) `mmapi.py a mp_lab_role off`; 1 s warten; `mmapi.py a mp_lab_qtarget museum_donation_wanted`; `mmapi.py a mp_lab_role host`.
+  (b) Erneut Q1 Schritt 4, dann `mmapi.py a mp_lab_to_title`; im Spiel „Continue“ (`lab-up.sh`-Weg), `mmapi.py a mp_lab_qtarget museum_donation_wanted`;
+  `lab.sh cmd a "goto museum_entry"` ohne verbundene Partnerin (b noch aus).
+- Erwartet: (a) `loc` L schon nach 1 s, kein -7777 mit Rolle off. (b) Nach dem Neuladen `loc` L; ohne Partnerin startet die Szene sofort
+  (nicht -7777, kein Dauer-Warten bis zum Neustart des Spiels).
+
+### Q6 Ein fremdes Szenenende zahlt die Quest nicht aus
+- Schritte: Wie Q1 Schritt 1-4 (a hält). Auf a eine kurze, noch nicht gesehene, nicht quest-bezogene Szene per Konsole abspielen (z. B. `lab.sh cmd a "mist run <szene>"`;
+  Name noch auszusuchen, `beach_secret` aus G3 ist ungeprüft), Ende abwarten. `mp_lab_story "" museum_donation_wanted "" ""` auf a.
+- Erwartet: Quest bleibt Etappe 0, nicht erledigt, Gold unverändert (kein Auszahlen über `arbitrary_quest_to_progress`). Während der Szene `qh` undefiniert, `loc` L.
+
+### Q7 Rückfall, Gespräche und andere Quests
+- Schritte: (a) G1-G4 und H1 erneut (Auslöser-Szenen und gemeinsamer Start im selben Raum unverändert). (b) Beide im Museumseingang, dann erst die Quest starten:
+  Szene startet sofort auf beiden ohne Warten. (c) Eine zweite Quest mit eigenem Quest-Bereich im selben Raum, während die erste hält (nur wenn eine solche Paarung gefunden wird):
+  die zweite spielt allein wie bisher, es entsteht kein Hin und Her (`qh` bleibt bei der ersten). (d) Solo: `mp_lab_role off` auf a, Quest-Szene betreten.
+- Erwartet: (a) wie in den Einzeltests. (b) Log „starts on both“, ohne „waits“. (c) kein Flackern, kein Ruckeln. (d) Szene sofort, kein Hinweis.

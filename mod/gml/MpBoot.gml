@@ -43,6 +43,7 @@ function deulo_multiplayer_install() {
 
 function deulo_multiplayer_frame() {
     var _rt = __deulo_multiplayer_runtime();
+    mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black

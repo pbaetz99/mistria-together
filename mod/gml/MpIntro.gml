@@ -3,9 +3,10 @@
 //   counts for both, a skip skips both. An event applies only on the same scene, on the line before it (own
 //   counter n-1) and while the textbox waits for input; anything else is dropped, no queue. Whoever is behind
 //   reads at their own pace and is carried along again once the other one waits.
-// - Gate: while the partner is connected, a scene from a trigger object does not start for one player alone. It
-//   waits ("Waiting for {}...") with its trigger re-armed, and starts on both once the partner is here. Any other
-//   start (quest area, talk, seal, statue) cannot wait safely; it still pulls in the partner when she is here.
+// - Gate: while the partner is connected, a scene from a trigger object or a quest area does not start for one
+//   player alone. It waits ("Waiting for {}...") and starts on both once the partner is here. A trigger is re-armed;
+//   a quest area is switched off for the quest check meanwhile (mp_qhold_*), so the player stays free. Any other
+//   start (talk, seal, statue) cannot wait safely; it still pulls in the partner when she is here.
 // - Hold: on the joiner, a scene the host runs too leaves the shared changes (quest progress, purse, hearts) to
 //   the host's copy, which syncs them; doing them twice would count them twice.
 // Character creation (between prologue and day_zero) runs outside any scene, so it stays per player.
@@ -61,14 +62,15 @@ function mp_scene_request(_scene) {
     try {
         _gate = mp_scene_gate(_scene);
         if _gate == "wait" { mp_scene_wait(_scene); return false; }
-        if _gate == "go" { _q = mp_scene_quest(_scene); }
+        if _gate == "go" { _q = mp_scene_quest_hit(_scene); }
     } catch (_e) {
         _gate = "";
+        mp_qhold_release(); // a half-made hold must not outlive the failed gate
         mp_prog_err("scene_gate", _e);
     }
     var _ok = MIST.__mp_request_scene(_scene);
     if _gate == "go" {
-        mp_emit_event({ k: "sgo", sc: _scene, q: _q });
+        mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : undefined });
         show_debug_message("[MOMI-MP] scene " + _scene + " starts on both");
     }
     return _ok;
@@ -84,11 +86,16 @@ function mp_scene_gate(_sc) {
     if ARI.end_of_day_status != undefined || CURRENT_LOCATION_ID == LocationId.Dungeon { return ""; }
     var _p = mp_scene_partner();
     if _p == undefined { return ""; } // alone: plays as usual
+    if mp_scene_partner_here(_p, _sc) { return "go"; }
+    // A trigger object waits by being re-armed, a quest area by switching its quest check off (mp_qhold_begin).
+    // A talk leaves its NPC frozen (T2r.gml:1075-1079), a seal or statue has already paid: those cannot wait.
+    return (mp_scene_trigger_here(_sc) || mp_scene_quest_wait(_sc)) ? "wait" : "";
+}
+
+// Partner is in this room, awake, and either outside a scene or in this one.
+function mp_scene_partner_here(_p, _sc) {
     var _pcs = _p[$ "cs"] ?? "";
-    if _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && (_pcs == "" || _pcs == _sc) { return "go"; }
-    // Only a trigger object can wait: a held quest area would freeze the player (AriFsm.gml:157-159 returns
-    // every frame it asks), a talk leaves its NPC frozen (T2r.gml:1075-1079), a seal or statue has already paid.
-    return mp_scene_trigger_here(_sc) ? "wait" : "";
+    return _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && (_pcs == "" || _pcs == _sc);
 }
 
 function mp_scene_trigger_here(_sc) {
@@ -97,27 +104,50 @@ function mp_scene_trigger_here(_sc) {
     return _hit;
 }
 
-// Quest whose current task starts _sc on entering an area here (obj_ari.gml:1236-1281), or undefined.
-function mp_scene_quest(_sc) {
+// Quest whose current task starts _sc on entering an area here (obj_ari.gml:1236-1281): { name, t } with t the
+// query target (shared with the quest database, never saved: SaveGame.gml:237-243 writes name, stage, blackboard).
+function mp_scene_quest_hit(_sc) {
     var _names = QUEST_LOG.active.keys();
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _qd = QUEST_LOG.active.get(_names[_i]);
+        if _qd.current_stage >= _qd.quest.tasks.count() { continue; }
         var _qt = _qd.quest.tasks.get(_qd.current_stage).query_targets;
         for (var _j = 0; _j < _qt.count(); _j++) {
             var _t = _qt.get(_j);
             if _t.type == QuestQueryType.Cutscene && _t.cutscene == _sc && _t.cutscene_location == CURRENT_LOCATION_ID {
-                return _names[_i];
+                return { name: _names[_i], t: _t };
             }
         }
     }
     return undefined;
 }
 
+function mp_scene_in_area(_t) {
+    var _a = _t.cutscene_area;
+    return point_in_rectangle(obj_ari.x, obj_ari.y, _a[0] * 8, _a[1] * 8, _a[2] * 8, _a[3] * 8);
+}
+
+// Only the quest check itself may be held: the player stands free inside the area (the check runs in these two
+// states, AriFsm.gml:157, 4233) with no talk open, and no scene has just ended. The last one matters because the
+// game sets arbitrary_quest_to_progress even when the scene was refused (obj_ari.gml:1273) and Mist.gml:518-523
+// would pay it out with that scene's end.
+function mp_scene_quest_wait(_sc) {
+    var _hit = mp_scene_quest_hit(_sc);
+    if _hit == undefined || global.mp_qhold_box.h != undefined // one hold at a time: two would re-ask each other every frame
+        || MIST.last_cutscene != undefined || ANCHOR.get_menu(Menu.Textbox) != undefined { return false; }
+    var _s = obj_ari.fsm.current_state_id();
+    return (_s == PlayerState.Default || _s == PlayerState.MountDefault) && mp_scene_in_area(_hit.t);
+}
+
 // Blocked: nothing is marked seen (that happens in clean_up_scene, Mist.gml:609-610). The trigger destroys
 // itself after asking (obj_cutscene_trigger.gml:22-24); mp_scene_rearm puts it back.
 function mp_scene_wait(_sc) {
     var _st = global.mp_scene;
-    if _st.wait != _sc || _st.wait_loc != CURRENT_LOCATION_ID {
+    var _hit = mp_scene_trigger_here(_sc) ? undefined : mp_scene_quest_hit(_sc);
+    if _hit != undefined {
+        mp_qhold_begin(_hit, _sc);
+        show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner (quest area held)");
+    } else if _st.wait != _sc || _st.wait_loc != CURRENT_LOCATION_ID {
         _st.wait = _sc;
         _st.wait_loc = CURRENT_LOCATION_ID;
         show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner");
@@ -163,12 +193,70 @@ function mp_scene_go_tick() {
     var _c = CUTSCENES.get(_g.sc);
     if _c == undefined || (MIST.scene_history.contains(_g.sc) && !_c.can_repeat) { return; }
     with obj_cutscene_trigger { if self.cutscene == _g.sc { instance_destroy(); } } // would play it again afterwards
+    mp_qhold_release(); // the partner's start replaces our own wait for this scene
     obj_ari.set_idle_simple();
     MIST.__mp_request_scene(_g.sc);
     // a quest-area scene progresses its quest when it ends (obj_ari.gml:1276-1278, Mist.gml:518-523)
     var _q = is_string(_g.q) ? QUEST_LOG.active.get(_g.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
     show_debug_message("[MOMI-MP] scene " + _g.sc + " started with the partner");
+}
+
+// ---------------------------------------------------------------- quest-area hold
+
+// A quest-area scene waits for the partner by pointing its query target at a location that does not exist
+// (obj_ari.gml:1248 compares cutscene_location with CURRENT_LOCATION_ID), so the quest check skips it and the
+// player moves on. The target lives in QUESTS (Setup.gml:185, once per process, longer than any Mist), so the
+// change must never survive its reason: mp_qhold_begin and mp_qhold_release are the only two writers, the box
+// outlives mp_scene's resets, and mp_qhold_tick (every frame, even with role off) ends the hold when the
+// partner is here or gone, the player leaves the area or room, any scene runs, the task moved on, the role is
+// off or the title is back. When the partner is here the release hands over to the game's own check on the
+// next frame, which asks the gate again, now "go": no second start logic, the quest's requirements still apply.
+#macro MP_QHOLD_LOC -7777        // no LocationId
+#macro MP_QHOLD_POLL_FRAMES 30   // partner, area and task are looked at twice a second
+
+global.mp_qhold_box = global[$ "mp_qhold_box"] ?? { h: undefined }; // kept on a script reload: it still names a target to restore
+
+function mp_qhold_begin(_hit, _sc) {
+    mp_qhold_release();
+    global.mp_qhold_box.h = { sc: _sc, name: _hit.name, t: _hit.t, loc: _hit.t.cutscene_location, f: 0 };
+    _hit.t.cutscene_location = MP_QHOLD_LOC;
+}
+
+function mp_qhold_release() {
+    var _b = global.mp_qhold_box;
+    if _b.h == undefined { return; }
+    _b.h.t.cutscene_location = _b.h.loc;
+    _b.h = undefined;
+    show_debug_message("[MOMI-MP] quest area scene released");
+}
+
+// The held quest still has this target as its current task.
+function mp_qhold_current(_h) {
+    var _aq = QUEST_LOG.active.get(_h.name);
+    if _aq == undefined || _aq.current_stage >= _aq.quest.tasks.count() { return false; }
+    var _qt = _aq.quest.tasks.get(_aq.current_stage).query_targets;
+    for (var _j = 0; _j < _qt.count(); _j++) { if _qt.get(_j) == _h.t { return true; } }
+    return false;
+}
+
+// Every frame (MpBoot.gml, before the role check). Any failure ends the hold.
+function mp_qhold_tick() {
+    if global.mp_qhold_box.h == undefined { return; }
+    try { mp_qhold_step(global.mp_qhold_box.h); } catch (_e) { mp_qhold_release(); mp_prog_err("qhold", _e); }
+}
+
+function mp_qhold_step(_h) {
+    if MIST == undefined || !instance_exists(obj_ari) || deulo_mp_role() == "off" || MIST.is_running()
+        || CURRENT_LOCATION_ID != _h.loc { mp_qhold_release(); return; }
+    // the refused check still named its quest (obj_ari.gml:1273); a scene ending now would pay it (Mist.gml:518)
+    var _a = MIST.arbitrary_quest_to_progress;
+    if _a != undefined && _a.quest_name == _h.name { MIST.arbitrary_quest_to_progress = undefined; }
+    _h.f += 1;
+    if _h.f % MP_QHOLD_POLL_FRAMES != 0 { return; }
+    var _p = mp_scene_partner();
+    if _p == undefined || mp_scene_partner_here(_p, _h.sc) || ARI.end_of_day_status != undefined
+        || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(); }
 }
 
 // ---------------------------------------------------------------- lockstep
