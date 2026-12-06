@@ -2,6 +2,18 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Co-op im Hauptmenü: Review-Runde (Zweig feat/titlecoop)
+
+Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Release` 0 Warnungen, `dotnet test` 225 Modul- und 17 Integrationstests grün). **Im Spiel ist nichts davon gelaufen** (Labor belegt). Sechs Befunde aus dem Review des Titel-Ablaufs, je ein Commit:
+- Host ohne Einladungscode und Joiner mit Code konnten sich nie finden (das Relay schlüsselt die Verbindung auf den Code, `RelayProtocol.KeyFor`): „Open my farm“ fragt jetzt wie „Join a farm“ nach dem Code, wenn keiner gespeichert ist (`popup_join_code_host`). Beide Seiten haben damit immer einen Code.
+- Die Texteingabefenster für Adresse und Code lassen sich mit Esc, B oder Klick daneben schließen (`manual_exit_listening = true`); dann wird nichts gespeichert und der Ablauf endet ohne Rolle. Die unberührte Vorgabe `127.0.0.1` wird nicht mehr als Startwert angeboten.
+- Alte Weltkopie: Das Relay schreibt `world_snapshot.json` plus `mp_apply_world` in den Ordner des Joiners, auch wenn das Spiel noch auf dem Titel steht; „Back“ ließ beides liegen und der nächste Beitritt (Tage später, anderer Host) hätte die alte Welt übernommen. `deulo_mp_set_role` löscht beide Dateien, wenn eine Join-Sitzung beginnt oder endet (nicht beim Wiederherstellen der Rolle mit dem Spielstand).
+- Backup des Hosts: Auf dem Titel gibt es noch keine Welt zu sichern; die Sicherung war still entfallen. Jetzt merkt sich `deulo_mp_set_role` die Schuld (`backup_due`) und `deulo_mp_backup_due` (aus dem Takt, MpBoot) schreibt sie im ersten Bild ohne Ladeblende oder Szene. Gilt auch für den Joiner (idempotent, `mp_world_apply` findet dann „backup exists“).
+- Relay: `net.Start` lieferte bei belegtem Port false und der Host meldete trotzdem „listening“; die Warteseite zeigte dauerhaft „Waiting for your partner...“. Jetzt `error`/`port_busy`, Rückgabe 1 (AutoRelay startet beim nächsten Schreiben der Steuerdatei neu); Text `status_port_busy`, Unit-Test `RelayHostTests`.
+- Joiner zuerst ist auf dem Titel der Normalfall: statt „Can't reach the farm. Check the address...“ sagt die Warteseite „Can't see the farm yet. Your partner needs to choose Open my farm...“ (`title_wait_open`, nur Titel, nur Joiner, nur bei `unreachable`). Der Reiter in den Einstellungen behält den alten Text. Nicht gemacht: Wiederholabstand des Relays (bis 10 s) kürzen; nach „Open my farm“ kann der Text bis zu etwa 15 s stehen bleiben.
+- Live-relevant für 5.2.0-beta3.2 (Code, den beide gerade spielen): alte Weltkopie beim Rollenwechsel, `port_busy` im Relay. Alles andere betrifft nur den Titel-Ablauf dieses Zweigs.
+- Tests: tests/lab/TESTS.md TC3 (Backup), TC4 (Host-Code, Abbruch), TC5 (alte Weltkopie), TC6 (Joiner zuerst, Port belegt).
+
 ## 06.12.2026 – Co-op im Hauptmenü (Zweig feat/titlecoop, Basis release/5.2-beta3 plus Co-op-Reiter ohne Advanced-Schalter, 5.2.0-beta3.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: GML OK 21 Dateien, Aufruf-Prüfung OK). **Im Spiel ist nichts davon gelaufen**: das Labor war belegt (ihr spielt gerade), kein Spielstart, kein MMAPI, kein Deploy.
