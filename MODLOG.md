@@ -2,6 +2,17 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – release/5.2-beta4: Feature-Zweige zusammengeführt
+
+Vier Zweige mit --no-ff nach release/5.2-beta4: feat/titlecoop, feat/mapmarker, feat/steam-invite, feat/perf2 (in dieser Reihenfolge, nach jedem Merge gmlcheck, Release-Build und Tests).
+- Port belegt (titlecoop gegen 3cdaa22): beide Fassungen setzen `port_busy` in `RelayHost.RunAsync`; Beta-4-Fassung behalten (eine Stelle, ein Locale-Schlüssel `status_port_busy`, Beta-4-Text), `RelayHostTests` des titlecoop-Zweigs läuft weiter. In `eng.toml` bleibt auch `status_error` der Beta-4-Fassung („Trying again...“).
+- `MpMenu.gml`: titlecoop (Weltkopie-Reste, `backup_due`) und Beta 4 beide behalten; Fehlerliste in `deulo_mp_status_format` um `port_busy`, `unreachable_steam` und `invite_expired` ergänzt; `_d` wird einmal gelesen.
+- `AutoRelay.cs` (steam-invite): Trim der Adresse der Beta-4-Fassung und `invite`/`waits` im Vergleichstupel zusammen; Einladungsbeitritt nutzt die getrimmte Adresse nur im Normalfall.
+- `eng.toml` (steam-invite): Beta-4-Text von `status_steam_off` plus `status_steam_waiting` und `status_invite_expired`.
+- `MpMutations.gml` (perf2): Beta 4 hat den Ereignisrumpf in `mp_apply_one_event` ausgelagert (mit try/catch); `mp_grid_flush()` vor dem Anwenden eines Ereignisses auf der aktuellen Karte dort eingefügt, die Schleife bleibt die der Beta-4-Fassung.
+- `MODLOG.md`, `tests/lab/TESTS.md`: beide Seiten behalten, neueste Beta-4-Zeilen oben.
+- Prüfstand nach dem letzten Merge: `tools/gmlcheck.sh` GML OK 23 Dateien, Aufruf-Prüfung OK; `dotnet build -c Release` 0 Warnungen; `dotnet test` 301 Modul- und 17 Integrationstests grün (nach titlecoop und mapmarker 246 und 17, nach steam-invite 301 und 17). **Im Spiel nicht gelaufen.**
+
 ## 06.12.2026 – Beta-4-Fehlerrunde (Zweig release/5.2-beta4, Basis df63098 = 5.2.0-beta3.2)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release` ohne Warnung, `dotnet test`: 245 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen**, das Labor war belegt. 40 Befunde aus dem Review in je einem Commit (fa41ae8 bis 3715c99), vier gingen in Aufgaben oder wurden übersprungen (unten), Laborfälle B1 bis B25 in tests/lab/TESTS.md.
