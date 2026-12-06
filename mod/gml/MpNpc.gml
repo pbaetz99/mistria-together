@@ -204,6 +204,13 @@ function mp_npc_do(_st, _i, _op, _a) {
 // HALT and SPIEL never.
 function mp_npc_do_place(_st, _g, _i, _ph, _w) {
     if _ph == MP_NPC_HALT || _ph == MP_NPC_SPIEL { return false; }
+    if _ph == MP_NPC_RAUM && _st.fol[_i] != undefined && !mp_npc_held(_st, _i) && _w != undefined && _w.ar == 1
+        && _w.loc == CURRENT_LOCATION_ID && (_w.nm == 0 || _w.nm == T2R.schedule_name(_i)) {
+        // R7a: the host's villager arrived where ours is followed (its brain is locked, so it never arrives itself): the arrival only,
+        // same schedule, no place, no action; the position is the host's sample anyway and stays the data when the following ends.
+        T2R.schedule_reload(_i, T2R.schedule_name(_i), CLOCK.time, true);
+        return true;
+    }
     if _ph == MP_NPC_RAUM && (_st.fol[_i] != undefined || mp_npc_held(_st, _i)) { return false; }
     if _ph == MP_NPC_RAUS || _ph == MP_NPC_REIN {
         if _g.wait[_i] < 0 { _g.wait[_i] = _g.fr; }
@@ -758,7 +765,7 @@ function mp_npc_fill(_s) {
 // frame with a state the game itself never makes. "bad" are the crash conditions of ROOTCAUSE 6.3; "latent" are door/edge data without
 // a path out of sight (the game's own time jump can make those too, so they do not fail a run).
 function mp_npc_check(_st, _g) {
-    if NPCS == undefined { return; }
+    if NPCS == undefined || mp_npc_scene() { return; } // a scene places its actors itself (instance in the scene room, data elsewhere)
     _g.nchk++;
     var _why = "";
     var _fol = (_st != undefined) ? _st.fol : array_create(NpcId.LEN, undefined);
@@ -776,7 +783,7 @@ function mp_npc_check(_st, _g) {
         if !_here && _sid != NpcState.Dummy { _why = "instance walks, data in another room"; }
         else if _here && _sid != NpcState.Dummy && _npc.itinerary == undefined && mp_npc_on_edge(_lp) { _why = "door/edge data without a path"; }
         else if _here && _sid != NpcState.Dummy && GRID.try_node_index_for_room_position(_lp.pos.x, _lp.pos.y) == undefined { _why = "data off the grid"; }
-        else if _fol[_i] != undefined && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; }
+        else if _fol[_i] != undefined && _fol[_i].iid == instance_find(_obj, 0).id && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; } // taken, not only listed
         else if _npc.brain.blackboard.get("instance") != instance_find(_obj, 0).id { _why = "brain does not know its instance"; }
         if _why != "" { _why = string(_i) + " " + _why; }
     }
