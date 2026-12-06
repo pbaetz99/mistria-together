@@ -100,8 +100,10 @@ function mp_grid_nodes_kept(_b) {
 function mp_grid_take_terrain(_b, _emit) {
     var _gk  = GRID.node_terrain_ground_kind;
     var _wt  = GRID.node_terrain_is_watered;
+    var _tt  = get_timer();
     var _sig = json_stringify([_gk, _wt]);
-    if _sig == _b.tsig { return; }
+    mp_job_done("sg_tsig", _tt);
+    if (_sig == _b.tsig) { return; }
     var _n   = array_length(_gk);
     var _cgk = array_create(_n, undefined);
     var _cw  = array_create(_n, undefined);
@@ -205,14 +207,19 @@ function mp_scan_grid(_force = false) {
     }
 
     if !_force && !mp_grid_scan_due() { return; }
+    mp_job_done("sg_due", get_timer()); // count of scans that ran (the time is 0)
 
     // Cold net: the terrain signature (both layers as json, 3 to 4 ms in town) and the check below (2 to 3 ms) take turns, so no tick pays both.
     var _hot = _force || mp_grid_is_hot();
     if !_hot && (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 1 { mp_grid_take_terrain(prev, true); return; }
 
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
-    if mp_grid_nodes_kept(prev) {
+    var _tk = get_timer();
+    var _kept = mp_grid_nodes_kept(prev);
+    mp_job_done("sg_kept", _tk);
+    if _kept {
         global.mp_grid_scan_fc = _fc;
+        var _tg = get_timer();
         for (var i = 0; i < array_length(prev.hps); i++) {
             var e = prev.hps[i];
             var h = e.node[$ "hitpoints"];
@@ -221,8 +228,11 @@ function mp_scan_grid(_force = false) {
             }
             e.hp = h;
         }
+        mp_job_done("sg_hps", _tg); _tg = get_timer();
         mp_scan_node_state(prev);
+        mp_job_done("sg_nstate", _tg); _tg = get_timer();
         mp_housing_scan_subs(prev);
+        mp_job_done("sg_housing", _tg);
         if _hot { mp_grid_take_terrain(prev, true); }
         return;
     }
