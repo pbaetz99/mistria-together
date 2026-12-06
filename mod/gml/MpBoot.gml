@@ -85,7 +85,7 @@ function deulo_multiplayer_frame() {
     var _chk = _rt.fc % DEULO_MP_UNFOCUS_FRAMES == 7;
     var _tu  = _chk ? get_timer() : 0;
     deulo_mp_unfocus_tick(_chk);
-    if (_chk) { mp_presence_poll(); mp_job_done("partner_up", _tu); } // presence reads the same status file, same phase
+    if (_chk) { mp_presence_poll(); mp_job_done("partner_up", _tu); } // the one read of the status file; mp_partner_connected uses its state
 }
 
 function deulo_multiplayer_register_callbacks() {

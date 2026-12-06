@@ -40,10 +40,10 @@ function mp_asleep() {
     return ANCHOR.get_menu(Menu.Eod) != undefined;
 }
 
-// The relay reports a connected peer in mp_status.json.
+// A partner is here: the state mp_presence_poll keeps up from mp_status.json (role and heartbeat checked, debounced).
+// No file read of its own: callers run every few frames, and a relay that stopped writing leaves a file that still says "peer".
 function mp_partner_connected() {
-    var _s = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
-    return is_struct(_s) && (_s[$ "peers"] ?? 0) > 0;
+    return mp_presence_state().cur == 1;
 }
 
 // The new day may start once the partner sleeps the same night too, is already in the new day, or is not
@@ -258,7 +258,7 @@ function mp_bed_wait_tick() {
         mp_bed_wait_end();
         return;
     }
-    if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }  // partner check reads a file: not every frame
+    if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }
     if mp_partner_lets_bed_go() || CLOCK.time >= hours(25) + minutes(50) {
         var _node = _w.node;
         mp_bed_wait_end();

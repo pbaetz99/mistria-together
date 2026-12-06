@@ -1196,3 +1196,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B4 Weltkopie kompakt
 - Schritte: b tritt bei; danach `wc -c` und `head -c 200` auf `momi_mp/world_snapshot.json` von a; Zeit von `world snapshot written` im Log von a gegen Beta 3 vergleichen (Standbild beim Host).
 - Erwartet: Die Datei ist eine Zeile ohne Einrückung und deutlich kleiner als in Beta 3 (1,75 MB); b übernimmt die Welt wie zuvor; der Ruckler beim Host beim Bau der Kopie ist kürzer.
+
+### B5 Anwesenheit nur noch aus dem Presence-Zustand
+- Schritte: a und b verbunden, b öffnet den Tagesabschluss (Eod) und wartet 20 s; `strace -e openat -p <PID b>` oder `tools/mmapi.py b mp_lab_session` (`jobs`: `partner_up`) beobachten. Dann das Relay von b hart beenden (`kill -STOP` auf die Relay-PID von b aus `lab.sh status`), 10 s warten.
+- Erwartet: `mp_status.json` wird auf b nur noch alle 30 Bilder einmal geöffnet (nicht mehr je Takt). Nach dem Einfrieren des Relays wechselt die HUD-Anzeige von b auf „Reconnecting...“ und zugleich gilt die Partnerin als weg: der Eod-Knopf „Next Day“ wird frei, das Fenster pausiert wieder im Hintergrund, „Back to title“ führt ohne Nachfrage zum Titel. Danach `kill -CONT`.
