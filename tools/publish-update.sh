@@ -55,8 +55,10 @@ DIST="$ROOT/dist"; BUNDLE="$DIST/update/bundle.mmpu"
 VERSION="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 mkdir -p "$DIST/update"; rm -f "$BUNDLE"
+# package.sh only adds to dist/Multiplayer; pack from a fresh copy so a deleted or renamed mod file cannot ride along.
+STAGE="$(mktemp -d)"; cp -a "$ROOT/mod/." "$STAGE/"; trap 'rm -rf "$STAGE"' EXIT
 RELAY="$DIST/relay-linux/MomiMpRelay"
-"$RELAY" update-pack --key "$KEY" --mod "$DIST/Multiplayer" --relay "$DIST/relay-windows/MomiMpRelay.exe" \
+"$RELAY" update-pack --key "$KEY" --mod "$STAGE" --relay "$DIST/relay-windows/MomiMpRelay.exe" \
   --relay-windowed "$DIST/relay-windows-fenster/MomiMpRelay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
   --momi-version "$MOMI_VER" --momi-file "$MOMI_FILE" --momi-url "$MOMI_URL" --momi-sha256 "$MOMI_SHA" \
   --out "$BUNDLE" "${DRY[@]}" >/dev/null
