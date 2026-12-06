@@ -72,7 +72,9 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
     const string Caption = "Mistria Co-op";
     readonly object _gate = new();
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
-    uint _progressThread;
+    static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(1);
+    Thread? _progress; // the "being installed" thread, set before it starts so CloseProgress never misses it
+    uint _progressThread; // its native id once it is past the point of no return (about to open the box)
 
     // Both are plain reads of the window station and the token: no call that can hang without a desktop.
     static bool Interactive => Environment.UserInteractive && Process.GetCurrentProcess().SessionId != 0;
@@ -87,7 +89,12 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
             try
             {
                 if (progress)
-                    lock (_gate) _progressThread = self;
+                    lock (_gate)
+                    {
+                        if (_progress != Thread.CurrentThread)
+                            return; // closed before it opened
+                        _progressThread = self;
+                    }
                 MessageBoxW(IntPtr.Zero, text, Caption, MbIconInformation | MbSetForeground | MbTopmost);
             }
             catch (Exception ex)
@@ -101,29 +108,39 @@ public sealed class WindowsDesktopNotice(Action<string>? log = null) : IDesktopN
                         _progressThread = 0;
             }
         }) { IsBackground = true, Name = "update notice" };
+        if (progress)
+            lock (_gate) _progress = thread;
         thread.Start();
     }
 
     public void CloseProgress()
     {
-        uint thread;
+        Thread? thread;
+        uint id;
         lock (_gate)
         {
-            thread = _progressThread;
+            thread = _progress;
+            id = _progressThread; // 0: the thread has not reached the box and now never opens it
+            _progress = null;
             _progressThread = 0;
         }
-        if (thread == 0)
+        if (thread is null || id == 0)
             return;
         try
         {
-            // Only the box itself (dialog class #32770), not the IME helper windows the same thread owns.
-            EnumThreadWindows(thread, (hwnd, _) =>
+            // The box may not exist yet right after the thread got past the check: look again until the thread ends.
+            var waited = Stopwatch.StartNew();
+            do
             {
-                var name = new StringBuilder(16);
-                if (GetClassNameW(hwnd, name, name.Capacity) > 0 && name.ToString() == "#32770")
-                    PostMessageW(hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
-                return true;
-            }, IntPtr.Zero);
+                // Only the box itself (dialog class #32770), not the IME helper windows the same thread owns.
+                EnumThreadWindows(id, (hwnd, _) =>
+                {
+                    var name = new StringBuilder(16);
+                    if (GetClassNameW(hwnd, name, name.Capacity) > 0 && name.ToString() == "#32770")
+                        PostMessageW(hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
+                    return true;
+                }, IntPtr.Zero);
+            } while (!thread.Join(50) && waited.Elapsed < CloseWait);
         }
         catch (Exception ex)
         {
