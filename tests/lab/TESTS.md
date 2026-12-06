@@ -1176,3 +1176,11 @@ Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf di
 ### SD8 Relay schreibt `remote.json` nur bei Änderung
 - Schritte: a ist Host, b verbunden und still. Änderungszeit von `remote.json` auf a zweimal im Abstand von 5 s lesen (`stat -c %y`), danach b gehen lassen.
 - Erwartet: Die Änderungszeit bleibt bei stehendem b etwa im 500-ms-Takt stehen (Herzschlag von b), nie 20-mal je Sekunde; sie bewegt sich nicht, wenn nur a (Host) schreibt. Ohne Datei (gelöscht) wird sie beim nächsten Takt neu angelegt.
+
+## Beta-4-Fehlerrunde (Zweig release/5.2-beta4, 06.12.2026) – noch nicht im Labor gelaufen
+
+Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem Presence-Zustand statt aus der Datei, Anzeige „wartet im Bett“, Abschied auch bei „Exit to desktop“, Zeitgrenze für „Lost connection“, Fehlergrund im HUD, Relay-Härtung (siehe MODLOG). Vorbereitung wie oben: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf dieser Fassung.
+
+### B1 Kaputtes Ereignis bringt den Takt nicht um
+- Schritte: a und b verbunden. Auf a per MMAPI-Debug ein Ereignis ohne Pflichtfeld in die Liste legen: `mp_emit_event({ k: "hit", cx: 1, cy: 1, oid: 5 })` (kein `dmg`), direkt danach eine echte Truhenänderung auf a.
+- Erwartet: b zeigt im Log einmal `progress ev_hit failed`, die Truhenänderung kommt trotzdem an, Geist und Anzeige von a laufen weiter. Ein `evs: null` oder ein Eintrag ohne `s`/`k` in `remote.json` (von Hand eingetragen, Datei danach wieder vom Relay überschrieben) führt zu keiner Zeile `runtime error`.

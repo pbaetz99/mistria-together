@@ -538,7 +538,7 @@ function mp_apply_animal_state(ev) {
 }
 
 function mp_apply_player_events(state) {
-    if state[$ "evs"] == undefined { return; }
+    if !is_array(state[$ "evs"]) { return; } // JSON null is not undefined in this engine
     if state[$ "location_id"] == undefined { return; }
 
     var pid = string(state.player_id);
@@ -557,7 +557,7 @@ function mp_apply_player_events(state) {
     if global.mp_evseq_by_pid[$ pid] == undefined {
         var maxs = 0;
         for (var i = 0; i < array_length(evs); i++) {
-            if evs[i].s > maxs { maxs = evs[i].s; }
+            if is_struct(evs[i]) && is_real(evs[i][$ "s"]) && evs[i].s > maxs { maxs = evs[i].s; }
         }
         maxs = max(maxs, state[$ "evm"] ?? 0); // evm: the sender's newest event; events held back while we were away are in the snapshot too
         global.mp_evseq_by_pid[$ pid] = maxs;
@@ -567,35 +567,43 @@ function mp_apply_player_events(state) {
     var applied_current = false;
     for (var i = 0; i < array_length(evs); i++) {
         var ev = evs[i];
+        if !is_struct(ev) || !is_real(ev[$ "s"]) || !is_string(ev[$ "k"]) { continue; } // another mod build or a torn write: never a throw
         if ev.s <= global.mp_evseq_by_pid[$ pid] { continue; }
         global.mp_evseq_by_pid[$ pid] = ev.s;
-
-        if ev.k == "astate" { mp_apply_animal_state(ev); continue; }
-        // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
-        if ev.k == "iadv"   { mp_intro_on_adv(ev); continue; }
-        if ev.k == "iskip"  { mp_intro_on_skip(ev); continue; }
-        if ev.k == "sgo"    { mp_intro_on_go(ev); continue; }
-        if ev.k == "bell"   { mp_apply_bell(ev); continue; }
-        if ev.k == "mpbye"  { mp_presence_on_bye(ev); continue; } // leaving the farm (MpPresence.gml), no "p_" prefix either
-        if mp_partner_on_event(ev, pid) { continue; } // gifts and kisses, MpPartner.gml
-        if mp_marriage_on_event(ev, pid) { continue; } // asking, proposing, the wedding, MpMarriage.gml
-        if mp_progress_apply_event(ev) { continue; } // MP_PROGRESS_HOOK
-
-        var eloc = (ev[$ "loc"] != undefined) ? ev.loc : fallback_loc;
-        if eloc == LocationId.Dungeon { continue; }
-        if eloc < 0 || eloc >= array_length(GRIDS) { continue; }
-        var edi = ev[$ "di"];
-        if is_nullish(edi) { edi = undefined; }
-        var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
-        if egrid == undefined || egrid.location_id != eloc { continue; }
-        // A grid the room is not built on (the world copy's fresh one until the room restarts) has no tilemaps or renderers.
-        var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX && egrid == GRID);
-
-        var did = mp_apply_event(egrid, ev, e_is_current);
-        if e_is_current && did { applied_current = true; }
+        // One bad event (a field the handler expects is missing) must not take the rest of the packet and the frame with it.
+        try {
+            if mp_apply_one_event(ev, pid, fallback_loc) { applied_current = true; }
+        } catch (_e) {
+            mp_prog_err("ev_" + ev.k, _e);
+        }
     }
 
     if applied_current { mp_grid_rebase(); }
+}
+
+// One event of the partner's list. Returns true when it changed the grid the player stands on (rebase afterwards).
+function mp_apply_one_event(ev, pid, fallback_loc) {
+    if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
+    // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
+    if ev.k == "iadv"   { mp_intro_on_adv(ev); return false; }
+    if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
+    if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
+    if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
+    if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
+    if mp_marriage_on_event(ev, pid) { return false; } // asking, proposing, the wedding, MpMarriage.gml
+    if mp_progress_apply_event(ev) { return false; } // MP_PROGRESS_HOOK
+
+    var eloc = (ev[$ "loc"] != undefined) ? ev.loc : fallback_loc;
+    if eloc == LocationId.Dungeon { return false; }
+    if eloc < 0 || eloc >= array_length(GRIDS) { return false; }
+    var edi = ev[$ "di"];
+    if is_nullish(edi) { edi = undefined; }
+    var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
+    if egrid == undefined || egrid.location_id != eloc { return false; }
+    // A grid the room is not built on (the world copy's fresh one until the room restarts) has no tilemaps or renderers.
+    var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX && egrid == GRID);
+    return mp_apply_event(egrid, ev, e_is_current) && e_is_current;
 }
 
 // The game only erases a node when no menu is on it. A Storage menu keeps its node and on close writes to node.renderer
