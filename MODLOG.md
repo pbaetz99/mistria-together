@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Review-Runde Kartensymbol (Zweig feat/mapmarker, nur offline gebaut)
+
+Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel gelaufen (`tools/gmlcheck.sh` ok).
+- Fix (283f646): `mp_map_partner` nimmt `x`/`y` nur als Zahlen (`is_real`); `location_id` nur, wenn sie die Tabellen des Spiels indiziert, sonst -1 (`mp_map_loc`). Grund: `remote.json` kommt vom Build der anderen Seite, JSON-null ist in dieser Engine nicht `undefined`, ein Text in `point_distance` wirft. Wirft der Beobachter doch, nimmt der `catch` jetzt Symbol und Tab-Tönung mit (`mp_map_marker_free`, eigener try); vorher blieb das Symbol für den Rest des Kartenbesuchs am alten Punkt stehen. Der Weltgeist (`MpManager.gml`, `state.x`) vertraut denselben Feldern weiterhin; das ist kein Befund dieses Zweigs.
+- Neu (9431603): Der Tab der Kartenseite, auf der sie ist, bekommt sein Symbol grün getönt (`mp_map_tab_tint`, Farbe von `mp_indicator_color("up")`). Seite aus `LOCATIONS[id].map_location` (das Spiel ordnet jeden Innenraum seiner Seite zu, die Mine den Narrows). Damit sieht man von jeder Seite aus, wo sie ist, und in der Mine wenigstens den Narrows-Tab; vorher musste man alle Seiten durchblättern und konnte „sie ist in der Stadt“ nicht von „sie ist weg“ unterscheiden. `set_color` nur beim Wechsel, kein neuer Text. Tabs sterben mit dem Menü (`JournalMenu.reset` gibt den Canvas frei), darum kein Aufräumen beim Schließen. Bekannte Grenze: nur Farbe als Hinweis (UX-Regel „nicht nur Farbe“); ein Symbol oder Text auf dem Tab wäre eine eigene Aufgabe, erst wenn das Labor zeigt, dass die Tönung bei halber Deckkraft des nicht gewählten Tabs untergeht.
+- Doku: die Frage zum Hook-Zeitpunkt aus der „Ungeprüft“-Zeile des Eintrags unten gestrichen, der Code belegt ihn (siehe dort).
+- Labor: MM7 (Tab-Tönung, Mine, Rückweg, Solo) und MM8 (Fehlerpfad räumt auf) in `tests/lab/TESTS.md`. Ein kaputter Partnerstand lässt sich im Labor ohne Hilfsfunktion nicht erzeugen; dieser Pfad ist nur im Code geprüft.
+- Live-relevant für 5.2.0-beta3.2: nichts, `MpMap.gml` gibt es nur in diesem Zweig.
+
 ## 06.12.2026 – Partner auf der Karte (Zweig feat/mapmarker, Basis release/5.2-beta3, nur offline gebaut)
 
 - Wunsch: „man soll sich auf der minimap sehen“. Gemeint ist die Karte im Tagebuch (Taste M, `MapMenu.gml`); eine Minimap im HUD gibt es im Spiel nicht.
@@ -14,7 +23,8 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Je Bild wird nichts angelegt: LocationPosition des Wächters und die Prioritätsschlange (global.mp_map_q) werden wiederverwendet.
 - Nicht gebaut: Einstellung zum Abschalten, Symbol der Partnerin in der Mine (die Mine hat keinen Kartenpunkt, auch nicht für das eigene Symbol), neue Texte (nur ihr Name).
 - Geprüft: `tools/gmlcheck.sh` (Syntax und Aufrufe) ok. Im Spiel nichts gelaufen; Labortests `tests/lab/TESTS.md` MM1 bis MM6.
-- Ungeprüft: ob `ui.menu_opened` für `Menu.Map` nach dem Bau des Menüs feuert (`grid` und `find_hub_for` müssen dann schon da sein; sonst installiert sich nichts, ohne Fehler); ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
+- Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`deulo_mp_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
+- Ungeprüft: ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
 
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
