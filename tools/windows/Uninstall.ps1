@@ -1,0 +1,41 @@
+﻿# Macht Setup.ps1 rückgängig. Spielstände und deren Sicherungen bleiben unberührt.
+. (Join-Path $PSScriptRoot 'Common.ps1')
+
+try {
+    Write-Host 'Fields of Mistria zu zweit: Entfernen' -ForegroundColor Cyan
+    Assert-GameClosed
+
+    Step '1/3  Verbindungsprogramm entfernen'
+    Stop-OwnRelay
+    foreach ($f in @($StartupLink, $RelayExe)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
+    Ok 'Autostart-Verknüpfung und Verbindungsprogramm sind weg.'
+
+    Step '2/3  Mod aus dem Spielordner entfernen'
+    $game = $null
+    try { $game = Find-GameDir (Get-SteamPath) } catch { Warn $_.Exception.Message }
+    if ($game) {
+        $dest = Join-Path (Join-Path $game 'mods') 'Multiplayer'
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+        Ok 'Mod-Ordner entfernt.'
+
+        Step '3/3  Spiel ohne den Mod neu zusammensetzen (MOMI)'
+        try {
+            $log = Invoke-Momi (Get-Momi)
+            Ok "MOMI ist durchgelaufen (Protokoll: $log)."
+            Note 'Zeigt das Spiel danach noch den Reiter "Co-op": Steam > Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen.'
+            Remove-Item -LiteralPath (Join-Path $AppDir 'momi') -Recurse -Force   # die 130 MB wieder freigeben
+        } catch {
+            Warn "MOMI ließ sich nicht ausführen: $($_.Exception.Message)"
+            Warn 'Alternative: Steam > Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen.'
+        }
+    }
+
+    Write-Host ''
+    Write-Host 'Fertig. Deine Spielstände wurden nicht angefasst.' -ForegroundColor Green
+    Write-Host "Die Sicherungen von vor der Einrichtung liegen weiter in: $(Join-Path $AppDir 'backups')"
+    exit 0
+} catch {
+    Write-Host ''
+    Write-Host "Das hat leider nicht geklappt: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}

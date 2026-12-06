@@ -125,6 +125,9 @@ bond_dating     = "Dating {}"
 bond_engaged    = "Engaged to {} (wedding {})"
 bond_married    = "Married to {}"
 
+# Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
+version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]
