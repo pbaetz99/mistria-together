@@ -1511,8 +1511,9 @@ setpos, hold, release], `shut` = zurückgehalten in Pause/Gespräch/Überblendun
 RAUM, HALT, SPIEL], `latent` = Tür-/Randdaten ohne Weg außer Sicht, zählt nicht als Fehler), `mp_lab_npc_hop <A> <B> <Bilder> <n>`
 (Raumwechsel-Schleife) bzw. `mp_lab_npc_hop <A> <B> 1 1 <npc>` (geht in dem Bild nach A oder B, in dem die Daten des Bewohners dort
 ankommen), `mp_lab_npc_all` hat jetzt Flag 8 (Ende des Folgens offen) und als zehnte Spalte die Phase.
-Erfolg je Lauf: beide Spiele leben; kein `crash`, `assert`, `Location database mismatch`, `was trapped and will teleport` im Log; `bad`
-0 auf a und b; `fails` auf b unverändert, `off` falsch; NS8 (keine Phase HALT übrig) und NS1 (stehende Bewohner gleich nach `REST`).
+Erfolg je Lauf: beide Spiele leben; kein `crash`, `assert`, `Location database mismatch`, `lost our path` oder Wegfindungs-`ERROR` im
+Log, bei b auch kein `was trapped and will teleport`; `bad` 0 auf b (auf a nur berichtet: der Host-Sync schreibt nichts ins Spiel, eine
+Falle dort ist die des Spiels, Labor 06.12.2026 S2); `fails` auf b unverändert, `off` falsch; NS8 (keine Phase HALT übrig) und NS1 (stehende Bewohner gleich nach `REST`).
 Abbruchregel: stirbt ein Spiel oder steht ein Absturz im Log, sichert das Skript Logs, `mp_lab_npc_all`, `mp_lab_npc_check` und
 `mp_lab_npcs <NPC>` und hört auf. Erst nach der Behebung von vorn.
 
