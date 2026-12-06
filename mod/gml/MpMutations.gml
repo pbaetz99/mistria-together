@@ -13,6 +13,13 @@ global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot 
 global.mp_store_sig    = [];
 global.mp_store_cal    = undefined;
 global.mp_store_tc     = 0;
+global.mp_grid_hot_to  = 0;    // frame until which the grid scan runs every tick (mp_grid_heat)
+global.mp_grid_scan_fc = -1;   // frame of the last grid scan (mp_grid_flush)
+global.mp_grid_cal     = undefined;
+
+#macro MP_GRID_HOT_FRAMES   180  // after a use, interaction, placement or a menu: the grid scan runs every tick for this long (tool swings land late)
+#macro MP_GRID_NET_FRAMES   30   // otherwise it looks once per this many frames: the net for what no hook marked
+#macro MP_STORE_COLD_FRAMES 120  // chests in other rooms: one look at each per this many frames while nothing is marked (30 while hot)
 
 #macro MP_EV_HISTORY 320
 #macro MP_SNAP_HOLD_MS 60000   // after a world copy was built, acks cut the event list only up to its mark for this long (mp_ev_hold)
@@ -134,9 +141,40 @@ function mp_grid_rebase() {
     mp_grid_take_terrain(_b, false);
 }
 
-function mp_scan_grid() {
+// Something may be changing here: the scan looks every tick. Called by the hooks that mark an area (MpHooks.gml) and by a day change.
+function mp_grid_heat() {
+    global.mp_grid_hot_to = __deulo_multiplayer_runtime().fc + MP_GRID_HOT_FRAMES;
+}
+
+function mp_grid_is_hot() {
+    return game_paused() || __deulo_multiplayer_runtime().fc < global.mp_grid_hot_to;
+}
+
+// Is the grid scan due this tick? Hot: always (as before). Cold: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use
+// for its own reference pass (half a period apart). A new day (rain, crops, machines) heats it.
+function mp_grid_scan_due() {
+    if global.mp_grid_cal != CALENDAR.time {
+        if global.mp_grid_cal != undefined { mp_grid_heat(); }
+        global.mp_grid_cal = CALENDAR.time;
+    }
+    if mp_grid_is_hot() { mp_probe("grid_hot_scan"); return true; }
+    var _p = mp_ticks(MP_GRID_NET_FRAMES);
+    if global.mp_store_tc % _p == _p div 2 { mp_probe("grid_net_scan"); return true; }
+    return false;
+}
+
+// Scan now if this frame has not: a change of ours that no hook marked sits unscanned until the net tick, and a partner event applied
+// to this grid would make it part of the baseline (mp_grid_rebase), so it would never be sent.
+function mp_grid_flush() {
+    if global.mp_grid_scan_fc == __deulo_multiplayer_runtime().fc { return; }
+    mp_probe("grid_flush");
+    mp_scan_grid(true);
+}
+
+function mp_scan_grid(_force = false) {
     if !instance_exists(obj_ari) { return; }
     if GRID == undefined { return; }
+    var _fc = __deulo_multiplayer_runtime().fc;
 
     // two barns of one kind share a location id; the dyn index tells them apart
     var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
@@ -145,6 +183,7 @@ function mp_scan_grid() {
         global.mp_grid_base = mp_grid_snapshot();
         mp_node_state_baseline_from(global.mp_grid_base.nodes);
         mp_items_reset_on_location_change();
+        global.mp_grid_scan_fc = _fc;
         return;
     }
 
@@ -152,11 +191,15 @@ function mp_scan_grid() {
     if prev == undefined || prev.gk == undefined {
         global.mp_grid_base = mp_grid_snapshot();
         mp_node_state_baseline_from(global.mp_grid_base.nodes);
+        global.mp_grid_scan_fc = _fc;
         return;
     }
 
+    if !_force && !mp_grid_scan_due() { return; }
+
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
     if mp_grid_nodes_kept(prev) {
+        global.mp_grid_scan_fc = _fc;
         for (var i = 0; i < array_length(prev.hps); i++) {
             var e = prev.hps[i];
             var h = e.node[$ "hitpoints"];
@@ -171,6 +214,9 @@ function mp_scan_grid() {
         return;
     }
 
+    // A full snapshot is a heavy job: if the world-fact read or the chest pass has this frame, the next tick finds the same change again.
+    if !_force && !mp_heavy_try() { mp_grid_heat(); return; } // hot: the cold net must not wait out its period for it
+    global.mp_grid_scan_fc = _fc;
     var cur = mp_grid_snapshot();
     var prev_nodes = prev.nodes;
     var prev_keys = struct_get_names(prev_nodes);
@@ -261,15 +307,25 @@ function mp_node_home(_n) {
 
 // Crafting pays from chests in every location (Recipe.gml:282-295), mp_scan_grid only diffs GRID:
 // send the changed slots of chests elsewhere. A new day changes machines on each side, so it re-baselines.
-// Every chest is looked at once per 30 frames, one slice of the list per tick (not all of them on one tick).
+// Every chest is looked at once per 30 frames while the grid is hot (a use, a menu, a mark), else once per MP_STORE_COLD_FRAMES:
+// chests in other rooms only change by crafting (marked "store") or by the partner (events set their signatures). One slice of the
+// list per tick (not all of them on one tick). The pass over the whole list (reference check, rebuild, crafting) is the heavy job
+// of this scan: it yields to another heavy job of the same frame and keeps its phase.
 function mp_scan_storage() {
     if !instance_exists(obj_ari) { return; }
-    var _p  = mp_ticks(30);
+    var _hot = mp_grid_is_hot();
+    var _p  = mp_ticks(_hot ? 30 : MP_STORE_COLD_FRAMES);
     var _ph = global.mp_store_tc % _p;
+    var _c  = STORAGE_NODES.count();
+    // count and day are checked every tick (cheap); the O(n) reference compare once per period while hot, once in four while cold:
+    // a chest swapped for another of the same count needs a use or an interaction, and those heat the grid
+    var _marked = (mp_progress_state().dirty[$ "store"] ?? 0) > 0; // crafting paid from chests: look at every chest this tick (MpHooks.gml)
+    var _full = _marked || _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time
+        || (_ph == 0 && (_hot || global.mp_store_tc % (4 * _p) == 0));
+    if _full && !mp_heavy_try() { return; }
     global.mp_store_tc++;
-    var _all = mp_hook_take("store"); // crafting paid from chests: look at every chest this tick (MpHooks.gml)
-    if _ph == 0 || _all || global.mp_store_cal != CALENDAR.time { // the day change is checked every tick: slices must not diff what the new day did to the machines
-        var _c = STORAGE_NODES.count();
+    var _all = mp_hook_take("store");
+    if _full { // the day change is checked every tick: slices must not diff what the new day did to the machines
         var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
         for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
         if _re {
@@ -591,6 +647,7 @@ function mp_apply_player_events(state) {
         // A grid the room is not built on (the world copy's fresh one until the room restarts) has no tilemaps or renderers.
         var e_is_current = (eloc == CURRENT_LOCATION_ID && edi == CURRENT_DYN_INDEX && egrid == GRID);
 
+        if e_is_current { mp_grid_flush(); } // our unscanned changes first: the rebase below would make them part of the baseline
         var did = mp_apply_event(egrid, ev, e_is_current);
         if e_is_current && did { applied_current = true; }
     }

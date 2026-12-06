@@ -2,6 +2,16 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Weniger Ruckler beim Laufen (Zweig feat/perf2, Basis release/5.2-beta3 = live 5.2.0-beta3.2)
+
+Nur offline gebaut (`tools/gmlcheck.sh` ok), **im Labor und im Spiel nicht gelaufen**; Test P5 in `tests/lab/TESTS.md`. Ziel: einzelne Sync-Ticks von 15 bis 32 ms und Bildzeit-Maxima von 30 bis 40 ms weg, ohne Sync zu verlieren.
+- Weltfakten-Lauf (`t2_read_world`, ~11,7 ms, nicht teilbar): nur noch auf Anlass (Start +90 Bilder, Gespräch, Szene zu Ende, Tageswechsel, Weltkopie, Haken-Signal "bulk") oder als Netz alle 3000 Bilder (~50 s),
+  das Netz nur im ruhigen Moment (Pause oder 30 Takte gleiche Position), spätestens nach 18000 Bildern. Funde des Netzes zählen als „Haken verpasst“: `pf.nf` (Funde/Läufe), Probes `fscan_*`/`ffound_*`, Namen in `mp_lab_probe.fnames`.
+- Raster (`mp_scan_grid`) heiß/kalt (heiß: Pause oder 180 Bilder nach Truhen-/Unterbereichs-Signal, Tageswechsel; kalt: Netz alle 30 Takte), Truhen-Scan (`mp_scan_storage`) kalt nur alle 120 Takte, voller Lauf nur bei Marke, Anzahl-/Kalenderwechsel oder jedem 4. Takt. Vor dem Anwenden von Partner-Ereignissen und vor dem Füllen von Innentruhen ein
+  Zwangs-Scan (`mp_grid_flush`), damit `mp_grid_rebase` keine eigene Änderung verschluckt.
+- Nie zwei schwere Jobs im selben Bild (`mp_heavy_try`, Probe `heavy_deferred`); Aussehen (`ARI.animation_assets`) nur alle `MP_BEAT_MS`; neue Job-Zeiten `ws_json`, `ws_file`; Lab: `perf.frame_us_max`.
+- Erwartet (gerechnet, nicht gemessen): Tick-Maximum beim Laufen unter 5 ms, Bild-Maximum unter 20 ms, Fakten weiter in unter etwa 4 s. Risiko: Fakten, die nur das Netz findet, kommen bis 50 s (im Stand) oder 5 min (Dauerlauf) später.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.

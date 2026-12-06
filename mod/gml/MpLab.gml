@@ -824,7 +824,9 @@ function mp_lab_session() {
         ticks:       _n,
         interval:    deulo_mp_sync_interval(),
         job_us:      _rt[$ "job_us"] ?? {},
+        frame_us_max: _rt[$ "lab_fm"], // longest frame (all the game's work, not only ours) since the previous call
     };
+    _rt.lab_fm      = 0;
     _rt.job_us      = {};
     _rt.tick_us_max = 0;
     _rt.tick_us_sum = 0;
@@ -862,6 +864,7 @@ function mp_lab_probe(_reset) {
     var _out = {
         probe:     global[$ "mp_probe"] ?? {},
         npc_hooks: mp_hook_npc_ok(),
+        fnames:    global[$ "mp_fnames"] ?? [], // facts the full scans found that no hook had caught, "why:name" (net = the periodic net)
         evseq:     global.mp_ev_seq,
         wrapped:   {
             quest: QUEST_LOG != undefined && QUEST_LOG[$ "__mp_start"] != undefined,
@@ -877,7 +880,7 @@ function mp_lab_probe(_reset) {
         for (var _i = 0; _i < _sn; _i++) { if (_bs[_i].stable[$ "__mp_register"] != undefined) { _sw += 1; } }
     } catch (_e) { _sn = -1; }
     _out.stables = { wrapped: _sw, total: _sn };
-    if (_reset == true) { global.mp_probe = {}; }
+    if (_reset == true) { global.mp_probe = {}; global.mp_fnames = []; }
     return _out;
 }
 

@@ -84,7 +84,7 @@ Ein falsch gesetztes Zeichen ist harmlos: Die Abfrage vergleicht gegen die Basis
 
 ### 3. Welt-Fakten (Szenen- und Story-Stand)
 - **Was ihr merkt:** Szenenstände, Beziehungs- und Story-Flags beim Partner nach 0,1 s statt bis 3 s.
-- **Heute:** Voller Scan alle 180 Bilder, über 60 Bilder verteilt (`MpProgress.gml:479-540`, `MP_PROG_FACT_EVERY`, `MP_PROG_FACT_SCAN_FRAMES`). Bis 3 s, Mittel 1,5 s.
+- **Heute:** Voller Scan alle 180 Bilder, über 60 Bilder verteilt (`MpProgress.gml:479-540`, `MP_PROG_FACT_EVERY`, ab feat/perf2 `MP_PROG_FACT_NET_FRAMES` (Netz alle 3000 Bilder, nur im ruhigen Moment, sonst auf Anlass), `MP_PROG_FACT_SCAN_FRAMES`). Bis 3 s, Mittel 1,5 s.
 - **Bauen:** `T2R.write` einmal wrappen (`T2r.gml:427`). Der Wrapper merkt Name und Wert in `dirty.facts` (Struktur Name zu Wert, kein Emit). Neue kleine Funktion `mp_prog_fact_fast`: für jeden gemerkten Namen Persönlich-Filter, Vergleich der Signatur mit `_st.facts`, `mp_prog_flap_ok`, `p_fc`-Event, Basis nachziehen. Dasselbe wie ein Schnitt aus `mp_prog_fact_step` (`:499-518`), nur ohne den Scan über alle Namen. Der 180-Bilder-Scan bleibt als Netz.
 - **Nachher:** Mittel 0,11 s, schlimmstenfalls 0,22 s, aber nur für Schreibwege über `T2R.write`.
 - **Aufwand:** 2–3 h.
