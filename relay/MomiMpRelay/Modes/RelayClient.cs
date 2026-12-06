@@ -31,6 +31,7 @@ public sealed class RelayClient
         _update = update;
         _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
+        _diag?.BeginSession($"{host}:{port}:{_key}"); // one RelayClient = one host; its queued reports stay with it
         _codeUsable = tokenKey || RelayProtocol.IsUsableCode(joinCode); // an invitation token is the key, no saved code needed
         _codeWeak = RelayProtocol.IsWeakCode(joinCode);
         _transport = transport ?? new LiteNetClientTransport(host, port, _key);

@@ -34,6 +34,8 @@ public sealed partial class DiagReporter
     readonly List<string> _gameLines = [];
     long _handledOut = -1, _logOffset = -1;
     DateTime? _lastSent;
+    volatile bool _on = true;  // last switch state PollAsync read; off drops the queue and stops sending
+    string? _session;          // the host the queued reports were made for
 
     public DiagReporter(string mpDir, Func<DateTime>? utcNow = null, Func<string>? relayVersion = null, Action<string>? logError = null, string? cliCode = null)
     {
@@ -75,8 +77,12 @@ public sealed partial class DiagReporter
         var on = control?["diag"] is not JsonValue d || !d.TryGetValue<bool>(out var b) || b; // a missing key counts as on
         var modReport = TakeModReport();
         var gameKinds = await TakeGameLines(ct);
+        _on = on;
         if (!on)
+        {
+            lock (_gate) _queue.Clear(); // switched off: nothing made before is sent later either
             return 0;
+        }
         var saved = 0;
         if (modReport is not null && Emit(modReport, control, await ModLogTail(ct)))
             saved++;
@@ -86,13 +92,24 @@ public sealed partial class DiagReporter
         return saved;
     }
 
+    /// <summary>Reports queued for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it.</summary>
+    public void BeginSession(string target)
+    {
+        lock (_gate)
+        {
+            if (_session is not null && _session != target)
+                _queue.Clear();
+            _session = target;
+        }
+    }
+
     /// <summary>Hands the oldest held report to <paramref name="send"/> (false = not connected, kept). At most one per 10 s; a failing send never reaches the caller's loop.</summary>
     public bool TrySendPending(Func<byte[], bool> send)
     {
         lock (_gate)
         {
             var now = _utcNow();
-            if (_queue.Count == 0 || (_lastSent is { } last && !IntervalGate.Elapsed(last, now, RelayLimits.DiagSendMinInterval)))
+            if (!_on || _queue.Count == 0 || (_lastSent is { } last && !IntervalGate.Elapsed(last, now, RelayLimits.DiagSendMinInterval)))
                 return false;
             try
             {

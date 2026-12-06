@@ -288,6 +288,34 @@ public sealed class DiagReportTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingReportsOffDropsWhatIsQueuedAndSendsNothingMore()
+    {
+        Control("{\"mode\":\"join\"}");
+        var r = New();
+        ModReport(1, "frame");
+        await r.PollAsync(default);
+        Control("{\"mode\":\"join\",\"diag\":false}");
+        await r.PollAsync(default);
+        Assert.False(r.TrySendPending(_ => true));
+        Control("{\"mode\":\"join\"}");
+        await r.PollAsync(default);
+        Assert.False(r.TrySendPending(_ => true)); // the dropped report does not come back
+    }
+
+    [Fact]
+    public async Task ReportsQueuedForOneHostNeverGoToAnother()
+    {
+        Control("{\"mode\":\"join\"}");
+        var r = New();
+        r.BeginSession("host-a");
+        ModReport(1, "frame");
+        await r.PollAsync(default);
+        r.BeginSession("host-a"); // a reconnect to the same host keeps them
+        r.BeginSession("host-b");
+        Assert.False(r.TrySendPending(_ => true));
+    }
+
+    [Fact]
     public async Task OnlyTheJoinerQueuesAndSendsAtMostFourWithTenSecondsBetween()
     {
         Control("{\"mode\":\"host\"}");
