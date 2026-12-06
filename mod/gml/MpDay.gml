@@ -109,10 +109,18 @@ function mp_day_on_world_applied() {
     global.mp_resync_wait = -1;
 }
 
+// Where a save the mod writes starts: here only in a house, like the journal (Interact.gml:641-656), else at the bed like the
+// end of day (EodMenu.gml:950). Continue enters the save's room before the game exists (Setup.gml:349-366): outside the house a
+// room object reads CALENDAR there and the game crashes (obj_wishing_well.gml:65 on eastern_road).
+function mp_save_position() {
+    if is_home_location(CURRENT_LOCATION_ID) { return new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX); }
+    return player_wake_position();
+}
+
 // Joiner autosave: her own character progress goes to her slot.
 function mp_joiner_autosave() {
     try {
-        ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX);
+        ARI.save_position = mp_save_position();
         save_game(exact_save_path(Game.unique_identifier, false));
     } catch (_e) {
         show_debug_message("[MOMI-MP] joiner autosave failed: " + string(_e));
