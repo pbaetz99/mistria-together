@@ -198,3 +198,16 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Solo bleibt wie bisher (Rolle aus: nur ein billiger Aufräumaufruf). Das Relay ist unverändert.
 - Stand: `tools/gmlcheck.sh` grün; Darstellung und Spielverhalten **ungeprüft**, Tests P1 bis P10 in `tests/lab/TESTS.md`,
   noch nicht im Labor gelaufen.
+
+### Beitritt und Aufwachen hinter dem Schwarzbild (Zweig feat/joinflow, nur Syntax geprüft)
+- Was: Die Joinerin übernimmt die Welt des Hosts nicht mehr sichtbar, sondern hinter dem Ladebild des Spiels
+  (`LOAD_SEQUENCE`): „Joining <Name>'s farm...“ beim Beitritt, „Waking up...“ jeden Morgen. Danach Einblenden, sobald der
+  Raumwechsel durch ist (`TAXI.is_traveling()`). Nichts während Szene, Figurenerstellung oder anderem Ausblenden. Jeder Fehlerweg
+  und ein Zeitlimit von 900 Frames blenden wieder ein. Der Text steht in `eng.toml` (`join_loading`, `wake_loading`).
+- Sicherung (Punkt 13): `deulo_mp_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
+  (`game-<id>-1000000001.sav` Host, `...02.sav` Join), nur wenn sie und der Marker im Mod-Datenordner fehlen. Vorher kam bei jedem
+  Rollenwechsel eine neue `game-<id>-<Zufallszahl>.sav` in die Laden-Liste (SerdeUtils.gml:8, SaveManager.gml:57-69); die Kennung muss
+  nur aus Ziffern bestehen. Nie überschrieben, also kein Spielstand geht verloren.
+- Wo: `MpWorld.gml` (Ablauf), `MpDay.gml` (`mp_world_is_busy`), `MpBoot.gml` (Tick), `MpMenu.gml` (Sicherung), Tests J1 bis S2 in `tests/lab/TESTS.md`.
+- Ungeprüft: `file_exists` auf der Tresor-Datei, Text-Schlüssel mit `wrap_for_local` im Ladebild, Zeitpunkt des Raumwechsels, Szene mitten im Schwarzbild.
+- Nach Gegenprüfung: Unter dem Schwarzbild wird erneut geprüft, ob das Spiel frei ist (Menü, Tür, Szene); sonst bleibt es schwarz, bis frei oder 900 Frames um sind (dann wird der Auslöser neu angelegt). Der Ladetext wird neu erzeugt, wenn `LoadSequence.finish` seinen Knoten schon freigegeben hat (LoadSequence.gml:48). Marker nur, wenn die `.sav` nach `save_game` da ist.

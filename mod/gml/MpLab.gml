@@ -649,6 +649,7 @@ function mp_lab_session() {
         resync_wait:   global.mp_resync_wait,
         apply_pending: file_exists(mp_dir() + "/mp_apply_world"),
         busy:          mp_world_is_busy(),
+        fade:          (global.mp_fade != undefined) ? global.mp_fade.step : undefined,
         evsess:        global.mp_ev_session,
         evseq:         global.mp_ev_seq,
         evq:           array_length(global.mp_ev_queue),
