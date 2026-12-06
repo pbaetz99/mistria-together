@@ -319,12 +319,12 @@ function mp_indicator_tick() {
         _ind = mp_indicator_build(_hud);
         _rt.ind = _ind;
     }
-    var _name = (_kind == "up") ? string_copy(mp_presence_name() ?? deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS) : "";
+    var _name = (_kind == "up") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
     if (_ind.kind == _kind && _ind.name == _name) { return; }
     _ind.kind = _kind;
     _ind.name = _name;
     if (_kind == "") { _ind.plate.set_alpha(0); return; }
-    _ind.text.set_text((_kind == "up") ? _name : deulo_mp_str("ind_" + _kind));
+    _ind.text.set_text((_kind == "up") ? string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS) : deulo_mp_str("ind_" + _kind));
     var _c = mp_indicator_color(_kind);
     _ind.dot_h.set_color(_c);
     _ind.dot_v.set_color(_c);
