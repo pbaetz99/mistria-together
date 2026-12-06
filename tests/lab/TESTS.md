@@ -1324,3 +1324,39 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
 - Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
 - Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).
+## Partner auf der Karte (Zweig feat/mapmarker) – noch nicht im Labor gelaufen
+
+Was neu ist: Auf der Karte (Tagebuch, Taste `M`) steht die Figur der Partnerin als zweites kleines Spielersymbol (`spr_ui_generic_icon_npc_small_player`, grün getönt wie der Punkt der HUD-Anzeige) in dem Kartenpunkt, den das Spiel für ihren Ort wählt (`MpMap.gml`). Der Name erscheint auf einem Schild über dem Symbol, wenn die Maus darauf steht (Gamepad: immer).
+Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Welt. Screenshots mit `tools/lab.sh shot a|b <Datei>`; die Karte öffnet `tools/lab.sh key a m` (oder Tagebuch, Kartenseite). Jeder Test auf beiden Seiten (a sieht b, b sieht a).
+
+### MM1 Beide draußen: Symbol am richtigen Punkt, Name beim Überfahren
+- Schritte: beide auf der Farm, b etwa 10 Schritte von a entfernt. `lab.sh key a m`, `lab.sh shot a mm1-a.png`. Maus auf das grüne Symbol (von Hand), `lab.sh shot a mm1-a-hover.png`. Dasselbe auf b.
+- Erwartet: Auf a stehen zwei Spielersymbole im selben Kartenpunkt nebeneinander (das eigene unverändert, das der Partnerin grün getönt, nichts überlappt). Mit der Maus darauf ein Schild mit dem Namen von b über dem Symbol; Maus weg: Schild weg. Das Symbol ist erkennbar ein Spielersymbol (nicht dunkel oder unleserlich durch die Tönung; sonst die Farbe in `mp_map_marker_build` ändern). Auf b dasselbe mit dem Namen von a.
+
+### MM2 Sie läuft, die Karte bleibt offen
+- Schritte: a öffnet die Karte (Farm-Seite) und lässt sie offen. b läuft von der Farm Richtung Stadt (über die Kartenpunkt-Grenze), dann zurück. `lab.sh shot a` alle 2 s.
+- Erwartet: Das Symbol von b wandert beim Überschreiten der Grenze in den anderen Kartenpunkt (höchstens etwa 1 s nach dem Schritt), die Symbole im alten Punkt rücken wieder zusammen (kein Loch). Keine Zeile `failed` in `lab.sh log a 100`.
+
+### MM3 Sie ist in einem Gebäude oder in einem anderen Gebiet
+- Schritte: b betritt das Haus auf der Farm; a (draußen) öffnet die Karte. Dann b im Laden in der Stadt: a auf der Farm-Seite (kein Symbol), dann Tab/Pfeil zur Stadt-Seite. Dann b in der Mine (Dungeon).
+- Erwartet: Haus: Symbol im Kartenpunkt des Hauses, so wie das eigene Symbol (Gegenprobe: a geht ins Haus, das eigene Symbol steht am selben Punkt). Stadt: auf der Farm-Seite kein Symbol, auf der Stadt-Seite im Punkt des Ladens. Mine: auf keiner Seite ein Symbol, kein Fehler.
+
+### MM4 Tabwechsel und Neuöffnen
+- Schritte: Karte öffnen, mehrmals zwischen den Seiten wechseln (Tabs, Pfeile, Pfeiltasten), zurück zur Seite mit b, Karte schließen und neu öffnen.
+- Erwartet: Das Symbol ist nach jedem Wechsel sofort wieder da (genau eines, nicht doppelt) und weg, wenn die Seite b nicht zeigt. Nach dem Neuöffnen wieder da. Eigenes Symbol und Symbole der Dorfbewohner unverändert.
+
+### MM5 Nicht verbunden und Solo
+- Schritte: (a) Relay von b beenden (nur Labor-Relay), 3 s warten, Karte auf a öffnen. (b) b wieder verbinden, Karte offen lassen. (c) Rolle `off` (Solo) auf a, Karte öffnen, `lab.sh log a 100`.
+- Erwartet: (a) kein Symbol von b. (b) Symbol erscheint nach der Verbindung (etwa 1 s), ohne die Karte neu zu öffnen. (c) Karte sieht aus wie ohne Mod, kein neuer Logeintrag.
+
+### MM6 Schlafende, volle Kachel, Gamepad
+- Schritte: b schläft (Tagesende-Bild); a öffnet die Karte. Dann drei Dorfbewohner im selben Punkt wie b (Stadt, Mittag): Karte auf a. Gamepad (falls vorhanden) an a.
+- Erwartet: Schlafende: Symbol am Ort ihres Betts (letzter Ort). Volle Kachel: alle Symbole in einem sauberen Raster ohne Überlappung, Symbol von b als letztes. Gamepad: Name von b steht immer auf dem Schild.
+
+### MM7 Der Tab der Seite, auf der sie ist, leuchtet grün
+- Schritte: b in der Stadt (Laden), a auf der Farm öffnet die Karte (Farm-Seite), `lab.sh shot a mm7-a.png`. Dann b in die Mine (Dungeon); `lab.sh shot a mm7-mine.png`. Dann b zurück auf die Farm; Karte auf a bleibt offen, `lab.sh shot a mm7-farm.png`. Dann Rolle `off` auf a, Karte neu öffnen.
+- Erwartet: Farm-Seite offen, b in der Stadt: das Symbol im Stadt-Tab ist grün getönt (wie der Punkt der HUD-Anzeige), alle anderen Tabs wie im Spiel; auf der Stadt-Seite selbst Symbol im Laden-Punkt und der Stadt-Tab (ausgewählt) grün. Mine: der Narrows-Tab grün, kein Symbol auf einer Seite. b wieder auf der Farm: Stadt-Tab wieder normal (nicht zwei grüne Tabs), Farm-Tab grün. Solo: kein Tab getönt. Die Tönung muss bei halber Deckkraft eines nicht gewählten Tabs noch erkennbar sein; sonst ist die Farbe in `mp_map_tab_tint` zu ändern (nur die Farbe, kein Text).
+
+### MM8 Fehler im Beobachter nimmt Symbol und Tab-Tönung mit
+- Schritte: Karte auf a offen, Symbol von b sichtbar. Relay von b beenden, `lab.sh log a 50` lesen. Ein kaputter Partnerstand (`x` als Text oder null) lässt sich im Labor ohne eine Hilfsfunktion nicht erzeugen; dieser Pfad ist nur im Code geprüft.
+- Erwartet: Ohne Fehlerzeile: Symbol und Tab-Tönung weg, sobald `cur` != 1 (MM5a), Kartenpunkt rückt zusammen. Steht doch einmal `map marker failed` im Log, sind Symbol und Tönung im selben Bild weg (kein eingefrorenes Symbol am alten Punkt) und es gibt nur eine Fehlerzeile je Kartenbesuch; die Karte selbst läuft weiter.

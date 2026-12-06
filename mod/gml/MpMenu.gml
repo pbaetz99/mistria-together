@@ -772,6 +772,7 @@ function deulo_mp_on_menu_opened(_ctx) {
         deulo_mp_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
+    if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
 
     var _menu = _ctx[$ "menu"];
