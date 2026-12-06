@@ -1244,3 +1244,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B16 Backup der eigenen Farm wird beim erneuten Beitritt erneuert
 - Schritte: b tritt a bei (Backup entsteht), verlässt die Sitzung, spielt ihr Backup (eigene Farm) einen Tag weiter und speichert. Dann wieder a beitreten. Danach: b auf der übernommenen Welt (a's Farm) spielt, Spiel neu starten, Spielstand laden, erneut a beitreten.
 - Erwartet: Erster Fall: Log „hard save written“, das Backup enthält den weitergespielten Tag. Zweiter Fall: Log „hard save kept“, das Backup bleibt b's eigene Farm (modsave `adopted: true`), nicht a's Welt.
+
+### B17 Host ohne Einladungscode bekommt einen
+- Schritte: Auf a den Einladungscode leer lassen (frische Konfiguration) und „Open my farm“ wählen. b versucht ohne Code beizutreten, dann mit dem angezeigten Code.
+- Erwartet: Die Code-Zeile auf a zeigt sofort sechs Hex-Zeichen statt „not set“, der Code steht auch nach Neustart in der Konfiguration. b ohne Code: `wrong_code`; mit Code: verbunden.

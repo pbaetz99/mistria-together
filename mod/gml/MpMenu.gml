@@ -208,6 +208,13 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
     // Ask again until a world arrives: the relay gives up after 20 s if the host is not hosting yet.
     if (_new_role == "join") { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
 
+    // A host without a code lets anyone with the address in; make one, the row shows it for the partner.
+    if (_new_role == "host" && string(_rt[$ "join_code"] ?? "") == "") {
+        _rt.join_code        = mp_random_hex(6);
+        _rt.config.join_code = _rt.join_code;
+        mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
+    }
+
     _rt.role            = _new_role;
     global.mp_last_weather = undefined;
 
