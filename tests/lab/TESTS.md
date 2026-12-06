@@ -1208,3 +1208,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B7 HUD-Anzeige zeigt, dass der Partner im Bett wartet
 - Schritte: a und b verbunden, b ist weit weg auf der Karte. a geht ins Bett und wartet (Schlaf-Dialog bestätigen).
 - Erwartet: Auf b wechselt die grüne HUD-Anzeige von „<Name a>“ auf „<Name a> is waiting in bed“ (Punkt bleibt grün). Steht a wieder auf, steht wieder nur der Name da. Stattdessen ohne Mod-Einstellung „Partner indicator“: nichts.
+
+### B8 Partnerspiel eingefroren, Relay-Verbindung steht
+- Schritte: a und b verbunden. Auf b das Spiel anhalten (`kill -STOP` auf den Spielprozess im Labor), Relay von b weiterlaufen lassen. 20 s warten, dann `kill -CONT`.
+- Erwartet: Auf a nach ca. 15–17 s Toast „Lost connection to <b>. ...“, HUD-Anzeige gold „Reconnecting...“; nach `kill -CONT` innerhalb weniger Sekunden „Back with <b>.“ und wieder grün. Vorher blieb die Anzeige grün, solange nur das Relay von b lebte.

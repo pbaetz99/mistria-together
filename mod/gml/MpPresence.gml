@@ -100,8 +100,10 @@ function mp_presence_poll() {
     var _hb = _st[$ "hb"];
     _s.hb_same = (_hb == _s.hb) ? _s.hb_same + 1 : 0;
     _s.hb = _hb;
-    // A relay that stopped writing counts as gone (same limit as the menu's status line).
-    var _n = (_s.hb_same < DEULO_MP_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0) ? 1 : 0;
+    // A relay that stopped writing counts as gone (same limit as the menu's status line). So does a partner whose game
+    // stopped writing its state (mp_read_state drops global.mp_partner after MP_PARTNER_STALE_MS) while the relay link
+    // itself is still up, e.g. a frozen or crashed game on the other side.
+    var _n = (_s.hb_same < DEULO_MP_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0 && is_struct(global[$ "mp_partner"])) ? 1 : 0;
 
     var _now = get_timer();
     if (_n != _s.cand) { _s.cand = _n; _s.cand_t = _now; }
