@@ -155,7 +155,7 @@ function mp_joiner_day_tick() {
         try {
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
-            var _n = min(7, global.mp_host_cal - CALENDAR.time);
+            var _n = clamp((global.mp_host_cal - CALENDAR.time) div days(1), 1, 7); // CALENDAR.time counts seconds (Calendar.gml:36)
             repeat (_n) {
                 festival_end_day();            // EndDay.gml:8, completes her festival quest
                 SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
