@@ -24,12 +24,14 @@ public enum GuardVerdict
 /// many addresses), lock every sender out, by the same escalating lengths; the next proven code clears it. Shortcut: someone with many addresses can keep
 /// the host locked (the price of a code that cannot be guessed); the friend then has to wait or the host restarts the session.</item>
 /// </list>
-/// Everything is in memory and bounded: at <see cref="MaxSenders"/> idle senders are forgotten, and a flood of new ones is dropped.
+/// Everything is in memory and bounded: at <see cref="MaxSenders"/> senders that cost nothing to forget go (no miss, no lockout, and idle
+/// for <see cref="IdleFreshMs"/>: their bucket is full again anyway, so a flood from forged addresses cannot fill the table), the
+/// others after <see cref="ForgetAfterMs"/>; if none can go, a new sender is dropped.
 /// </summary>
-public sealed class HandshakeGuard(Func<long>? clock = null)
+public sealed class HandshakeGuard(Func<long>? clock = null, int maxSenders = HandshakeGuard.MaxSenders)
 {
     public const int SenderBurst = 2, HostBurst = 10, MaxMisses = 5, HostMissLimit = 20, HostSlowMissLimit = 60, MaxSenders = 4096;
-    public const long SenderRefillMs = 1_000, HostRefillMs = 200, MissWindowMs = 600_000, HostWindowMs = 60_000, HostSlowWindowMs = 3_600_000, ForgetAfterMs = 3_600_000;
+    public const long SenderRefillMs = 1_000, HostRefillMs = 200, MissWindowMs = 600_000, HostWindowMs = 60_000, HostSlowWindowMs = 3_600_000, ForgetAfterMs = 3_600_000, IdleFreshMs = 5_000;
     static readonly long[] LockMs = [30_000, 120_000, 600_000, 3_600_000];
 
     sealed class Sender
@@ -113,15 +115,18 @@ public sealed class HandshakeGuard(Func<long>? clock = null)
         }
     }
 
+    static bool IsForgettable(Sender state, long now) =>
+        now - state.LastSeen > ForgetAfterMs || (state is { Misses: 0, Rounds: 0 } && now - state.LastSeen > IdleFreshMs);
+
     Sender? Find(string sender, long now)
     {
         if (_senders.TryGetValue(sender, out var found))
             return found;
-        if (_senders.Count >= MaxSenders)
+        if (_senders.Count >= maxSenders)
         {
-            foreach (var old in _senders.Where(s => now >= s.Value.LockedUntil && now - s.Value.LastSeen > ForgetAfterMs).Select(s => s.Key).ToList())
+            foreach (var old in _senders.Where(s => now >= s.Value.LockedUntil && IsForgettable(s.Value, now)).Select(s => s.Key).ToList())
                 _senders.Remove(old);
-            if (_senders.Count >= MaxSenders)
+            if (_senders.Count >= maxSenders)
                 return null;
         }
         return _senders[sender] = new Sender { Refilled = now, LastSeen = now };

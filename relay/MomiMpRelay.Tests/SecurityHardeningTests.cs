@@ -174,32 +174,52 @@ public sealed class HandshakeGuardTests
     }
 
     [Fact]
-    public void TheSenderTableIsBoundedAndForgetsIdleOnesOnlyAfterAnHour()
+    public void TheSenderTableIsBoundedAndKeepsSendersWithMissesForAnHour()
     {
-        var (guard, clock) = NewGuard();
-        for (var i = 0; i < HandshakeGuard.MaxSenders; i++)
+        var clock = new Clock();
+        var guard = new HandshakeGuard(clock.Read, maxSenders: 8);
+        for (var i = 0; i < 8; i++)
         {
-            clock.Now += HandshakeGuard.HostRefillMs;
+            clock.Now += 6_000; // inside every rate; 8 misses stay far under the host limits
             Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:" + i));
+            guard.Failed("udp:" + i);
         }
-        clock.Now += HandshakeGuard.HostRefillMs;
-        Assert.Equal(GuardVerdict.Drop, guard.Begin("udp:one-too-many"));
+        clock.Now += 6_000;
+        Assert.Equal(GuardVerdict.Drop, guard.Begin("udp:one-too-many")); // full of senders with a miss: they stay
         clock.Now += HandshakeGuard.ForgetAfterMs + 1;
         Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:one-too-many"));
     }
 
     [Fact]
+    public void AFloodOfForgedAddressesCannotFillTheTableForAnHour()
+    {
+        var clock = new Clock();
+        var guard = new HandshakeGuard(clock.Read, maxSenders: 8);
+        for (var i = 0; i < 8; i++)
+        {
+            clock.Now += HandshakeGuard.HostRefillMs;
+            Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:forged" + i));
+        }
+        clock.Now += HandshakeGuard.HostRefillMs;
+        Assert.Equal(GuardVerdict.Drop, guard.Begin("udp:friend")); // still inside the idle time of the forged ones
+        clock.Now += HandshakeGuard.IdleFreshMs + 1;
+        Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:friend")); // they cost nothing to forget (their buckets are full again)
+    }
+
+    [Fact]
     public void ALockedSenderIsNotForgottenToMakeRoom()
     {
-        var (guard, clock) = NewGuard();
+        var clock = new Clock();
+        var guard = new HandshakeGuard(clock.Read, maxSenders: 8);
         Miss(guard, clock, Who, HandshakeGuard.MaxMisses);
-        for (var i = 1; i < HandshakeGuard.MaxSenders; i++)
+        for (var i = 1; i < 8; i++)
         {
             clock.Now += HandshakeGuard.HostRefillMs;
             guard.Begin("udp:" + i);
         }
-        clock.Now += 1_001;
-        Assert.Equal(GuardVerdict.Drop, guard.Begin("udp:new")); // full, and the locked one stays
+        clock.Now += HandshakeGuard.IdleFreshMs; // the fresh ones may go now; the locked one is still locked and stays
+        Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:new"));
+        Assert.Equal(GuardVerdict.Refuse, guard.Begin(Who));
     }
 }
 
