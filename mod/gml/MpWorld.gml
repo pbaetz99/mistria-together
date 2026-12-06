@@ -723,3 +723,25 @@ function mp_world_fade_tick() {
         mp_world_fade_end();
     }
 }
+
+// Guest: a shop rolls its goods from the save id and the day (Stores.gml:132). Hers is not the host's, so the inn and every shop with
+// random goods showed other wares than on the host's screen. A shop just opened gets its goods again with the host's id.
+function mp_store_reroll() {
+    if mp_is_host() { return; }
+    var _m = ANCHOR.get_menu(Menu.Store);
+    if _m == undefined || _m[$ "mp_rolled"] == true || _m[$ "categories"] == undefined { return; }
+    _m.mp_rolled = true;
+    var _w = mp_world_id();
+    if _w == "" { return; }
+    var _own = Game.unique_identifier;
+    try {
+        Game.unique_identifier = real(_w);
+        _m.categories = create_store_stock(_m.store.id);
+        Game.unique_identifier = _own;
+        _m.select_category(0);
+        if _m.stock.first() != undefined { _m.spawn_tooltip(_m.stock.first()); }
+    } catch (_e) {
+        Game.unique_identifier = _own;
+        show_debug_message("[MOMI-MP] shop goods from the host's id failed: " + string(_e));
+    }
+}

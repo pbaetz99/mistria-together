@@ -472,10 +472,14 @@ function mp_read_state() {
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
             // Only from a text we have not seen yet: the same one again holds the clock of its write, and her clock runs on between writes.
-            if _fresh && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
+            // Two texts with the same time: his clock stands (a menu pauses him like solo). Then hers stands too, instead of running on
+            // and jumping back with every heartbeat (seen in the lab 06.12.2026: 20 to 30 game seconds back, again and again).
+            var _held = s[$ "clk"] != undefined && s[$ "clk"] == global[$ "mp_host_clk_seen"];
+            if (_fresh || _held) && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
                && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
                 CLOCK.time = s.clk;
             }
+            if _fresh { global.mp_host_clk_seen = s[$ "clk"]; }
             break;
         }
     }

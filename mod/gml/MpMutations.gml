@@ -52,7 +52,9 @@ function mp_grid_snapshot() {
         // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
         if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
 
-        var key = string(p.top_left_x) + ":" + string(p.top_left_y);
+        // The object id belongs to the key: a tree's top-left cell can hold a rock with the same top-left (lab 06.12.2026, farm 20,104),
+        // and under one key the tree was never watched, so its hits and its fall never reached the partner.
+        var key = string(p.top_left_x) + ":" + string(p.top_left_y) + ":" + string(p.object_id);
         if nodes[$ key] == undefined {
             var e = {
                 tlx:  p.top_left_x,
@@ -114,6 +116,8 @@ function mp_grid_take_terrain(_b, _emit) {
 function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
     var w_cells = GRID.dims.x;
     var n_len   = array_length(cur_gk);
+    // Ground first, water after: write_ground clears the watered flag of the whole 2x2 tile (Terrain.gml:28), so a tile tilled
+    // in the rain (Hoe.gml:44) arrived with its top row dry when tgk and tw went out cell by cell.
     for (var ni = 0; ni < n_len; ni++) {
         var new_gk = cur_gk[ni];
         var old_gk = prev_gk[ni];
@@ -122,6 +126,8 @@ function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
             var cx = ni - cy * w_cells;
             mp_emit_event({ k: "tgk", cx: cx, cy: cy, gk: new_gk });
         }
+    }
+    for (var ni = 0; ni < n_len; ni++) {
         var new_w = cur_w[ni];
         var old_w = prev_w[ni];
         if new_w != old_w {
@@ -232,6 +238,7 @@ function mp_scan_grid(_force = false) {
         if cur.nodes[$ k] == undefined {
             var p = prev_nodes[$ k];
             mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
+            mp_harvest_note(p);
         }
     }
 
@@ -781,7 +788,7 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "gone" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] == undefined { return false; }
+        if grid.node_object_id[ni] == undefined { if is_current { mp_harvest_race(ev); } return false; }
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
 
@@ -1021,6 +1028,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
+        mp_harvest_note_drop(ev);
         return false;
     }
 

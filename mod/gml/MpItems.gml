@@ -147,3 +147,55 @@ function mp_items_double_place(_g, _o, _have) {
         return;
     }
 }
+
+// Both harvested the same crop before hearing of the other (lab 06.12.2026: one tomato with count 1 gave two). The host wins, as with a
+// stack picked up twice: the host voids the partner's harvest drops it holds, its scan then sends their pickup and the partner's
+// double-pickup rule (mp_items_double_pickup) takes her copy back. Only crops the scan removes; a regrowing crop changes its stage instead.
+#macro MP_HARVEST_RACE_MS 3000
+global.mp_harvest_cut  = {};  // host: own crop removals, "cx:cy" -> time
+global.mp_harvest_drop = [];  // host: the partner's recent drops in this room, { g, x, y, id, t }
+
+function mp_harvest_note(_p) {
+    if !mp_is_host() || object_id_to_object_category(_p.oid) != ObjectCategory.Crop { return; }
+    global.mp_harvest_cut[$ string(_p.cx) + ":" + string(_p.cy)] = current_time();
+}
+
+function mp_harvest_note_drop(_ev) {
+    if !mp_is_host() || !is_array(_ev[$ "its"]) || array_length(_ev.its) == 0 { return; }
+    var _l = global.mp_harvest_drop;
+    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
+    var _it = _ev.its[0];
+    var _id = is_struct(_it) ? _it[$ "item_id"] : undefined; // LiveItem.serialize (LiveItem.gml:307)
+    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: is_string(_id) ? _id : "", t: current_time() });
+}
+
+// The partner's "gone" for a crop that is already gone here: did we cut it ourselves just now?
+function mp_harvest_race(_ev) {
+    if !mp_is_host() || !is_real(_ev[$ "oid"]) || object_id_to_object_category(_ev.oid) != ObjectCategory.Crop { return; }
+    var _k = string(_ev.cx) + ":" + string(_ev.cy);
+    var _t = global.mp_harvest_cut[$ _k];
+    if _t == undefined || current_time() - _t > MP_HARVEST_RACE_MS { return; }
+    struct_remove(global.mp_harvest_cut, _k);
+    var _h = NODE_PROTOTYPES[_ev.oid][$ "harvest"];
+    if _h == undefined { return; }
+    var _name = item_id_to_string(_h);
+    var _l = global.mp_harvest_drop;
+    var _n = 0;
+    for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
+        var _d = _l[_i];
+        if _d.id != _name || point_distance(_d.x, _d.y, _ev.cx * 8, _ev.cy * 8) > 48 { continue; }
+        var _found = false;
+        with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } }
+        if _found || global.mp_recv_pickup[$ _d.g] != undefined {
+            // Gone here (or she took it): her copy goes, or her double-pickup rule gives it back. Sent here, not by the scan,
+            // which never saw a drop that came and went in one batch.
+            if is_struct(global.mp_items_prev) { struct_remove(global.mp_items_prev, _d.g); }
+            mp_emit_event({ k: "ipk", g: _d.g });
+        } else {
+            ARI.inventory.remove(_h, 1); // we took her drop already: our own harvest stays
+        }
+        _n++;
+        array_delete(_l, _i, 1);
+    }
+    show_debug_message("[MOMI-MP] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
+}
