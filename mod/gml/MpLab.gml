@@ -365,6 +365,16 @@ function mp_lab_animal_do(_idx, _what) {
             if _a.instance != undefined { instance_destroy(_a.instance); }
             ARI.modify_gold(_a.sell_value());
             break;
+        case "move": // to the next stable of the same size, like the Animal menu's home field (AnimalMenu.gml:405-413)
+            var _bs = mp_prog_stalls();
+            for (var _i = 0; _i < array_length(_bs); _i++) {
+                if _bs[_i] == _a.stable.building || _bs[_i].stable.availability() <= 0 { continue; }
+                _a.stable.deregister(_a);
+                _bs[_i].stable.register(_a);
+                break;
+            }
+            return mp_prog_bkey(_a.stable.building);
+        case "rename": _a.name = "Lab" + string(irandom(999)); return _a.name; // AnimalMenu.gml:274-276
     }
     return { pat: _a.has_been_pat, eat: _a.has_eaten, hp: _a.heart_points, ab: _a.ate_breeding_treat };
 }
