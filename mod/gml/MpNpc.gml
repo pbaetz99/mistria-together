@@ -368,6 +368,7 @@ function mp_npc_stop(_st, _write) {
             mp_npc_follow_end(_st, _write);
         }
     } catch (_e) { show_debug_message("[MOMI-MP] npc stop failed: " + string(_e)); }
+    if !_write { var _g = mp_npc_g(); _g.pend = array_create(NpcId.LEN, undefined); _g.npend = 0; } // W5: ends queued before the scene must not write after it
     _st.holds = [];
     _st.talk  = -1;
     _st.live  = false;
@@ -473,6 +474,7 @@ function mp_npc_join_tick(_st, _p) {
     if _st.kcal != CALENDAR.time { // her own new day (W6): rows of the old one go, the empty token makes the host send a full list
         if _st.kcal >= 0 {
             mp_npc_follow_end(_st, false);
+            var _g0 = mp_npc_g(); _g0.pend = array_create(NpcId.LEN, undefined); _g0.npend = 0; // ends queued last evening must not set this morning
             _st.ktok = "";  _st.kq = 0;  _st.kpc = -1;  _st.sv++;
             _st.want = array_create(NpcId.LEN, undefined);
         }
@@ -699,7 +701,7 @@ function mp_npc_frame() {
     var _dt  = _now - _st.fat;
     _st.fat  = _now;
     if _st.room != CURRENT_LOCATION_ID { mp_npc_follow_end(_st, false); _st.room = CURRENT_LOCATION_ID; } // W4: her room changed
-    if _st.nfol > 0 {
+    if _st.nfol > 0 && !mp_npc_scene() { // W5: in a scene only forgetting (mp_npc_stop), no ends queued
         var _p = global.mp_partner; // the host left this room: nobody drives the villagers any more, they must not stand still for the 8 s of "no probe"
         if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
             mp_npc_follow_end(_st, true);
