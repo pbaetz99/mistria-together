@@ -119,6 +119,26 @@ function mp_joiner_autosave() {
     }
 }
 
+// She sells her bin alone: what she put in while the host could not hear it is sold now (the purse delta reaches him on
+// reconnect), so the queued slot events must not also put those items into his bin, or he sells them a second time.
+function mp_ev_drop_bin_slots() {
+    var _bins = shipping_bins();
+    var _q = global.mp_ev_queue;
+    var _keep = [];
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        var _ev = _q[_i];
+        var _bin = false;
+        if _ev[$ "k"] == "cslot" {
+            for (var _b = 0; _b < _bins.count() && !_bin; _b++) {
+                var _n = _bins.get(_b);
+                _bin = _n.top_left_x == _ev[$ "tx"] && _n.top_left_y == _ev[$ "ty"] && _n.object_id == _ev[$ "oid"];
+            }
+        }
+        if !_bin { array_push(_keep, _ev); }
+    }
+    if array_length(_keep) != array_length(_q) { global.mp_ev_queue = _keep; }
+}
+
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
 
@@ -131,6 +151,8 @@ function mp_joiner_day_tick() {
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
         global.mp_store_ref = [];
+    } else if ANCHOR.get_menu(Menu.Eod) != undefined {
+        mp_ev_drop_bin_slots();
     }
 
     if global.mp_resync_wait > 0 {
