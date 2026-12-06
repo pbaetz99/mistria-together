@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – lab/b4-winvm: Befunde aus dem Windows-VM-Test
+
+Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Setup, Update beta3.4 → beta4, Auto-Update seq 2.
+- W1 (hoch): MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und schreibt trotzdem `compile gate: OK` und `0 mod(s) installed, 1 skipped`; Relay (`MomiLog.Check`), Setup (`Test-MomiLog`) und `tools/deploy.sh` (`momi_ok`, mit Selbstprüfung) werten jetzt nur noch mindestens einen eingebauten und keinen ausgelassenen Mod als Erfolg. Beim Auto-Update greift damit der normale Rückweg (alter Mod, MOMI für ihn), Setup sagt „MOMI hat den Mod ausgelassen …“.
+- W2 (mittel): Setup.bat nach einem Auto-Update stufte still auf den Paketstand zurück. Ist die `seq` in `momi_mp\update\installed.json` höher als `update-seq.txt` des Pakets (und Mod und Relay sind da), bleiben Mod-Ordner, Relay und `installed.json`; Setup lässt nur MOMI laufen und sagt „Hier ist schon eine neuere Version vom automatischen Update …“.
+- W3 (mittel): Endet MOMI mit `exit -1073741515` (0xC0000135, `VCRUNTIME140.dll` fehlt auf einem frischen Windows), sagen Setup und Relay jetzt „Spiel einmal über Steam starten und beenden, dann Setup.bat noch einmal“ statt nur „kein erfolgreicher Prüflauf“.
+- W4 (niedrig): Intelligente App-Steuerung auf „Evaluierung“ (`VerifiedAndReputablePolicyState` = 2): Setup warnt gelb und läuft weiter (bei 1 bricht es wie bisher ab).
+- W5 (niedrig): Das Auto-Update löschte ältere Sicherungen (`momi-mp-backup\Multiplayer.bak-*`, alte in `mods\`) schon vor dem Tausch des Mod-Ordners; schlug der Tausch fehl, war der Notanker weg. Jetzt erst nach gelungenem Tausch (vor MOMI); vorher nur eine gleichnamige Sicherung des laufenden Stands.
+
 ## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
 
 Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren: lab/b4-windows 00faf42, lab/b4-tag 1a047e2, lab/b4-heirat 2d89247, lab/b4-robust 58aea7f, lab/b4-hof 6d6fde6, lab/b4-tiere 34fc95f, lab/b4-spiel-hof b9df33c, lab/b4-spiel-mine ff101ff.

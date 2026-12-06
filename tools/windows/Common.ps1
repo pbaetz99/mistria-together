@@ -128,10 +128,15 @@ function Test-MomiLog($text, $game) {
         if ($seen -ne ($game.TrimEnd('\', '/') -replace '/', '\')) { return "MOMI hat einen anderen Spielordner gewählt: $seen" }
     }
     if ($text -notmatch 'compile gate: OK') {
+        # 0xC0000135 (DLL fehlt): dem Spiel fehlt VCRUNTIME140.dll, Steam installiert sie beim ersten Spielstart.
+        if ($text -match '-1073741515|0xC0000135') { return 'Das Spiel startet auf diesem PC noch nicht, weil ein Windows-Baustein fehlt. Bitte Fields of Mistria einmal über Steam starten und wieder beenden, dann Setup.bat noch einmal doppelklicken.' }
         # MOMI liest libraryfolders.vdf nicht: Liegt die Steam-Bibliothek nicht an einem üblichen Ort, fehlt die Zeile ganz.
         if (-not $m.Success) { return "MOMI findet das Spiel nicht. Es sucht nur an den üblichen Steam-Orten, dein Spiel liegt aber in: $game`n  Abhilfe steht in LIES-MICH.txt unter `"Wenn es nicht klappt`"." }
         return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).'
     }
-    if ($text -notmatch 'mod\(s\) installed') { return 'MOMI meldet keine installierten Mods.' }
+    # MOMI lässt einen Mod aus, der sich nicht übersetzen lässt, und schreibt trotzdem "compile gate: OK", dann "0 mod(s) installed, 1 skipped".
+    $n = [regex]::Match($text, '(\d+) mod\(s\) installed(?:, (\d+) skipped)?')
+    if ($n.Groups[2].Value -match '[1-9]') { return 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.' }
+    if ($n.Groups[1].Value -notmatch '[1-9]') { return 'MOMI meldet keine installierten Mods.' }
     return $null
 }

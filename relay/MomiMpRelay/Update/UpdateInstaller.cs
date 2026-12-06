@@ -175,10 +175,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // Not in mods\: MOMI reads every folder there and would see two mods named Multiplayer. Same drive, so a rename.
             var backupDir = BackupDir(gameDir);
             var backup = Path.Combine(backupDir, $"Multiplayer.bak-{journal.OldSeq}");
-            foreach (var dir in new[] { modsDir, backupDir }) // mods\ too: where relays before beta 4 left theirs
-                if (Directory.Exists(dir))
-                    foreach (var old in Directory.EnumerateDirectories(dir, "Multiplayer.bak-*"))
-                        TryDeleteDir(old);
+            TryDeleteDir(backup); // same name, same version as the working mod; older backups stay until the swap worked
             // A leftover that would not go (held by a virus scanner) must stop us before the journal names it as THE backup:
             // a rollback would put that half-deleted folder over the working mod.
             if (Directory.Exists(backup))
@@ -198,6 +195,10 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             }
             journal = Step(journal, "mod_swapped");
             Say($"mod swapped (backup {Path.GetFileName(backup)})");
+            foreach (var dir in new[] { modsDir, backupDir }) // mods\ too: where relays before beta 4 left theirs (MOMI would read them)
+                foreach (var old in Directory.GetDirectories(dir, "Multiplayer.bak-*"))
+                    if (old != backup)
+                        TryDeleteDir(old);
 
             // P4: MOMI builds the mod into data.win. Not interrupted when the game starts meanwhile.
             if (game.Running())
