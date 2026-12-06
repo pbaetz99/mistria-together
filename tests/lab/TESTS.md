@@ -1224,3 +1224,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B11 Beenden zum Desktop verabschiedet sich
 - Schritte: a und b verbunden. Auf a im Einstellungsmenü „Quit to desktop“ wählen.
 - Erwartet: Das Spiel auf a schließt sich nach höchstens ca. 1–2 s (kein Hängen). Auf b sofort das Popup „<a> closed the farm.“ (nicht erst nach 60 s „Can't reach ...“). Umgekehrt (b beendet zum Desktop) hört a „<b> left the farm.“ statt „Lost connection“. Ohne Partner oder Rolle aus: Beenden wie im Grundspiel sofort.
+
+### B12 Kaputter Partnerzustand legt die Geisterfigur nicht lahm
+- Schritte: a und b verbunden. Im Labor in b's `momi_mp/remote.json`-Zulieferung (Relay-Testmodus) einmal `"held": 5` bzw. `"appearance": {"assets": null}` einschleusen, danach wieder normalen Zustand senden; gleichzeitig a eine Pflanze gießen.
+- Erwartet: Auf b kein Absturz, ein Logeintrag `[MOMI-MP] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.

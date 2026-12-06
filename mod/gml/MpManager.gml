@@ -419,8 +419,9 @@ function mp_read_state() {
             global.mp_partner = players[i];
             mp_ev_trim(players[i][$ "ea"]);
         }
-        mp_update_ghost(players[i]);
-        mp_apply_player_events(players[i]);
+        // One bad state (a mod cosmetic we lack, an odd field) must not stop the partner's events or the next player.
+        try { mp_update_ghost(players[i]); } catch (_e) { mp_prog_err("ghost", _e); }
+        try { mp_apply_player_events(players[i]); } catch (_e) { mp_prog_err("events", _e); }
     }
     mp_version_check();
     mp_perf_log_partner();
@@ -521,7 +522,7 @@ function mp_update_ghost(state) {
         }
     }
 
-    if state[$ "held"] != undefined {
+    if is_struct(state[$ "held"]) {
         var h = state.held;
         var key = h.on ? (string(h.s) + "|" + string(h.idx) + "|" + string(h.fl)) : "";
         if key != ghost.mp_held_key {
@@ -534,7 +535,7 @@ function mp_update_ghost(state) {
         }
     }
 
-    if state[$ "appearance"] != undefined {
+    if is_struct(state[$ "appearance"]) && is_array(state.appearance[$ "assets"]) {
         var app = state.appearance;
         var assets = app.assets;
         var key = string(app.skin_tone) + "|" + string(app.eyes);
@@ -564,7 +565,7 @@ function mp_update_ghost(state) {
         }
     }
 
-    if state[$ "path"] != undefined {
+    if is_array(state[$ "path"]) {
         var path = state.path;
         for (var i = 0; i < array_length(path); i++) {
             var s = path[i];
