@@ -129,7 +129,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             ClearNew(journal);
             UpdateBundle.Extract(bundle, header, file => file.Path switch
             {
-                var p when p.StartsWith(UpdateBundle.ModPrefix, StringComparison.Ordinal) => Path.Combine(journal.NewDir, p[UpdateBundle.ModPrefix.Length..].Replace('/', Path.DirectorySeparatorChar)),
+                var p when p.StartsWith(UpdateBundle.ModPrefix, StringComparison.Ordinal) => !modChanged ? null : Path.Combine(journal.NewDir, p[UpdateBundle.ModPrefix.Length..].Replace('/', Path.DirectorySeparatorChar)),
                 UpdateBundle.RelayExe => exePath + ".new",
                 UpdateBundle.WindowedExe when windowedThere => WindowedPath + ".new",
                 _ => null,

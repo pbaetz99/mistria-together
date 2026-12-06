@@ -463,6 +463,7 @@ public sealed class UpdateInstallerTests
         Assert.Equal("new-relay-9", rig.Exe);
         Assert.Equal(rig.OldTree, rig.ModTree());
         Assert.False(Directory.Exists(Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0")));
+        Assert.False(Directory.Exists(Path.Combine(rig.GameDir, "mods", ".Multiplayer.new-9")));
         Assert.False(rig.Status()["mod_changed"]!.GetValue<bool>());
     }
 
