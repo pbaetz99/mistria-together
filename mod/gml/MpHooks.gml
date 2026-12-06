@@ -110,8 +110,24 @@ function mp_hook_quest_output(_output) {
         }
         self.__mp_ql = undefined;
     } catch (_e) { mp_prog_err("ql_final", _e); }
-    var _snap = mp_ql_snap();
+    var _n = ANCHOR.popup_awaiters.count();
     var _r = self.__mp_handle_output(_output);
+    // The final rewards are granted later, when the queued quest popup runs: wrap that call so the stacks it drops stay private.
+    try {
+        for (var _i = _n; _i < ANCHOR.popup_awaiters.count(); _i++) {
+            var _a = ANCHOR.popup_awaiters.get(_i);
+            if (is_array(_a.args) && array_length(_a.args) > 0 && _a.args[0] == self) {
+                _a.func = method({ orig: _a.func }, mp_ql_popup_call);
+            }
+        }
+    } catch (_e) { mp_prog_err("ql_mark", _e); }
+    return _r;
+}
+
+// self = { orig }: the game's queued quest-complete popup, which grants the final rewards.
+function mp_ql_popup_call(_aq) {
+    var _snap = mp_ql_snap();
+    var _r = method_call(self.orig, [_aq]);
     try { mp_ql_mark(_snap); } catch (_e) { mp_prog_err("ql_mark", _e); }
     return _r;
 }
