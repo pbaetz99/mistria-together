@@ -190,6 +190,12 @@ function mp_perf_due() {
         wr: round(10000 * (_x[$ "by"] ?? [0, 0])[1] / _dt) / 10, pr: round(10000 * (_x[$ "jp"] ?? [0, 0])[1] / _dt) / 10,
         by: mp_pf_avg_max("by"), js: mp_pf_avg_max("js"), fw: mp_pf_avg_max("fw"), rd: mp_pf_avg_max("rd"), jp: mp_pf_avg_max("jp"),
     };
+    // Villagers (MpNpc.gml), only when there was something: nh host scan and probe us per tick, na apply us per fresh text, nf follow us per frame
+    // (all [average, max]), nb bytes of the npc fields per write, nr resets of a villager that began to walk, nd adoptions (counts since the last figures).
+    var _nk = ["nh", "na", "nf", "nb"];
+    for (var _i = 0; _i < array_length(_nk); _i++) { if (_x[$ _nk[_i]] != undefined) { _pf[$ _nk[_i]] = mp_pf_avg_max(_nk[_i]); } }
+    if (_x[$ "nr"] != undefined) { _pf.nr = _x.nr[0]; }
+    if (_x[$ "nd"] != undefined) { _pf.nd = _x.nd[0]; }
     _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
     _rt.pf_x = {};
     _rt.pf_at = _now;
@@ -208,7 +214,9 @@ function mp_perf_log_partner() {
         + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"])
         + "; out.json " + string(_pf[$ "wr"]) + "/s, bytes avg/max " + string(_pf[$ "by"]) + ", stringify us " + string(_pf[$ "js"])
         + ", save us " + string(_pf[$ "fw"]) + "; remote.json parse " + string(_pf[$ "pr"]) + "/s, read us " + string(_pf[$ "rd"])
-        + ", parse us " + string(_pf[$ "jp"]));
+        + ", parse us " + string(_pf[$ "jp"])
+        + "; npc scan us " + string(_pf[$ "nh"] ?? "-") + ", apply us " + string(_pf[$ "na"] ?? "-") + ", follow us " + string(_pf[$ "nf"] ?? "-")
+        + ", bytes " + string(_pf[$ "nb"] ?? "-") + ", resets " + string(_pf[$ "nr"] ?? 0) + ", adoptions " + string(_pf[$ "nd"] ?? 0));
     mmapi_log_flush(DEULO_MP_MOD);
 }
 
@@ -248,6 +256,7 @@ function mp_out_fill(_s) {
     struct_remove(_s, "pf");
     var _pf = mp_perf_due();
     if _pf != undefined { _s.pf = _pf; }
+    mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
 }
 
@@ -304,7 +313,7 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_npc_sig()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -425,6 +434,7 @@ function mp_read_state() {
     }
     mp_version_check();
     mp_perf_log_partner();
+    mp_npc_apply(_fresh); // villagers of the host (MpNpc.gml)
 
     if !mp_is_host() {
         for (var i = 0; i < array_length(players); i++) {

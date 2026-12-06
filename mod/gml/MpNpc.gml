@@ -6,13 +6,33 @@
 
 #macro MP_NPC_HOLD_MS 120000    // a hold ends by itself after this long when the "talk over" event never comes
 #macro MP_NPC_FAIL_MAX 5        // errors until the npc sync switches itself off for the session
+#macro MP_NPC_SCAN 6            // villagers looked at per sync tick (all 56 in about ten ticks): the host for changes, the joiner for drift
+#macro MP_NPC_FULL_GAP_MS 5000  // least time between two full lists (all villagers, with names) to one partner
+#macro MP_NPC_PROBE_MS 100      // host: positions of the villagers in the shared room, this often (time based, not per sync tick)
+#macro MP_NPC_PROBE_FULL_MS 4000 // host: a probe with every villager in the room (new partner, lost rows), this often
+#macro MP_NPC_PROBE_KEEP_MS 1000 // a probe rides along in out.json this long, the last two at most
+#macro MP_NPC_PROBE_LOST_MS 5000 // joiner: no probe for this long ends the following, her own villagers walk again
+#macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
+#macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
+#macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
+#macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
+#macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 
 function mp_npc_new() {
-    return {
-        live: false, off: false, fails: 0,
-        holds: [], talk: -1,
-        n_hold: 0,
-    };
+    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, nb_n: 0 };
+    mp_npc_clear(_st);
+    return _st;
+}
+
+// Everything that belongs to one pairing with the partner (not the failure count and the totals): a new host session, a scene, a lost partner.
+function mp_npc_clear(_st) {
+    _st.tok = "";  _st.q = 0;  _st.out = [];  _st.cur = 0;  _st.ok = false;  _st.full_at = -MP_NPC_FULL_GAP_MS;  _st.sv = 0; // host: S
+    _st.cache = array_create(NpcId.LEN, undefined);
+    _st.np = [];  _st.npat = [];  _st.pc = 0;  _st.probe_at = 0;  _st.pfull_at = 0;  _st.proom = -1; // host: P
+    _st.plast = array_create(NpcId.LEN, undefined);
+    _st.ktok = "";  _st.kq = 0;  _st.vcur = 0;  _st.want = array_create(NpcId.LEN, undefined); // joiner: S
+    _st.kpc = -1;  _st.ploc = -1;  _st.pat = 0;  _st.fat = 0;  _st.nfol = 0; // joiner: P
+    _st.fol = array_create(NpcId.LEN, undefined);
 }
 
 function mp_npc_st() {
@@ -149,19 +169,23 @@ function mp_npc_tick() {
     try {
         mp_npc_talk_poll(_st);
         mp_npc_holds_tick(_st);
+        if mp_is_host() { mp_npc_host_tick(_st, _p); }
+        else if _p[$ "whost"] == true { mp_npc_join_tick(_st, _p); }
     } catch (_e) { mp_npc_fail(_st, _e); }
 }
 
-// Partner gone, a scene on, the switch off: let go of everything.
+// Partner gone, a scene on, the switch off: let go of everything. The next pairing starts from nothing (new token, full list).
 function mp_npc_stop(_st) {
     try {
         if NPCS != undefined {
             for (var _i = 0; _i < array_length(_st.holds); _i++) { mp_npc_release(_st.holds[_i]); }
+            mp_npc_follow_end(_st);
         }
     } catch (_e) { show_debug_message("[MOMI-MP] npc stop failed: " + string(_e)); }
     _st.holds = [];
     _st.talk  = -1;
     _st.live  = false;
+    mp_npc_clear(_st);
 }
 
 // Role off (MpBoot.gml): once, when something was running.
@@ -177,8 +201,288 @@ function mp_npc_reset() {
     global.mp_npc = undefined;
 }
 
-// ---- frame ------------------------------------------------------------------------------------------------------------
+// Part of the signature of out.json (mp_write_state): a write is due when the host has new rows or probes, or the joiner acknowledged rows.
+function mp_npc_sig() {
+    var _st = global[$ "mp_npc"];
+    return (_st == undefined || !_st.live) ? 0 : _st.sv;
+}
 
-// Every frame (MpBoot.gml). Nothing yet: following the host's positions lives here (stage P).
+// ---- S: schedule state, host to joiner ------------------------------------------------------------------------------
+// out.json "ns": [token, rows]; row [q, i, loc, x, y, arrived 0|1, schedule name or 0 (= as before), dyn_index (only when there is one)].
+// Rows stay in the list until the joiner acknowledges them with "nk": [token, highest q applied]. A newer row of the same villager
+// replaces the older one, so the list never holds more than one row per villager (56 at most). Without "nk" nothing is sent at all.
+
+function mp_npc_row(_st, _i, _all) {
+    var _lp = NPCS[_i].location_position;
+    var _di = is_real(_lp.dyn_index) ? _lp.dyn_index : -1;
+    var _ar = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
+    var _nm = T2R.schedule_name(_i);
+    var _c  = _st.cache[_i];
+    if !_all && _c != undefined && _c.loc == _lp.location_id && _c.di == _di && _c.ar == _ar && _c.nm == _nm { return; }
+    var _row = [++_st.q, _i, _lp.location_id, round(_lp.pos.x), round(_lp.pos.y), _ar, (_all || _c == undefined || _c.nm != _nm) ? _nm : 0];
+    if _di >= 0 { array_push(_row, _di); }
+    _st.cache[_i] = { loc: _lp.location_id, di: _di, ar: _ar, nm: _nm };
+    for (var _k = 0; _k < array_length(_st.out); _k++) { // the older, unacknowledged row of this villager goes; its name must not get lost
+        if _st.out[_k][1] != _i { continue; }
+        if _row[6] == 0 { _row[6] = _st.out[_k][6]; }
+        array_delete(_st.out, _k, 1);
+        break;
+    }
+    array_push(_st.out, _row);
+    _st.sv++;
+}
+
+function mp_npc_host_tick(_st, _p) {
+    var _t0 = get_timer();
+    if _st.tok == "" { _st.tok = mp_random_hex(6); }
+    var _nk = _p[$ "nk"];
+    if !is_array(_nk) || array_length(_nk) < 2 { _st.ok = false; return; } // a partner that does not know this: nothing to send
+    var _now = current_time();
+    if _nk[0] != _st.tok { // she has not taken over this session's list yet: all villagers, with names
+        _st.ok = false;
+        if _now - _st.full_at >= MP_NPC_FULL_GAP_MS {
+            _st.full_at = _now;
+            for (var _i = 0; _i < NpcId.LEN; _i++) { mp_npc_row(_st, _i, true); }
+        }
+    } else {
+        _st.ok = true;
+        var _n = 0;
+        while _n < array_length(_st.out) && _st.out[_n][0] <= _nk[1] { _n++; }
+        if _n > 0 { array_delete(_st.out, 0, _n); }
+        for (var _k = 0; _k < MP_NPC_SCAN; _k++) {
+            mp_npc_row(_st, _st.cur, false);
+            _st.cur = (_st.cur + 1) % NpcId.LEN;
+        }
+    }
+    mp_npc_probe_tick(_st, _p, _now);
+    mp_pf_add("nh", get_timer() - _t0);
+}
+
+// Joiner: take the rows over (fresh remote.json only, mp_read_state). Nothing is decided here; mp_npc_verify sets what differs.
+function mp_npc_ingest(_st, _tok, _rows) {
+    if _tok != _st.ktok { // another host session: forget what we had from the old one
+        mp_npc_follow_end(_st);
+        _st.ktok = _tok;  _st.kq = 0;  _st.kpc = -1;
+        _st.want = array_create(NpcId.LEN, undefined);
+    }
+    var _top = _st.kq;
+    for (var _k = 0; _k < array_length(_rows); _k++) {
+        var _r = _rows[_k];
+        if !is_array(_r) || array_length(_r) < 7 || _r[0] <= _st.kq || !mp_npc_valid(_r[1]) { continue; }
+        var _w = _st.want[_r[1]];
+        _st.want[_r[1]] = { q: _r[0], loc: _r[2], x: _r[3], y: _r[4], ar: _r[5], nm: (_r[6] != 0) ? _r[6] : ((_w != undefined) ? _w.nm : 0),
+            di: (array_length(_r) > 7) ? _r[7] : undefined, since: -1 };
+        _top = max(_top, _r[0]);
+    }
+    if _top != _st.kq { _st.kq = _top; _st.sv++; } // the acknowledgement goes out with the next write, not at the heartbeat
+}
+
+function mp_npc_join_tick(_st, _p) {
+    if mp_local_only() || game_paused() || global[$ "mp_fade"] != undefined { return; }
+    var _now    = current_time();
+    var _shared = (_p[$ "location_id"] == CURRENT_LOCATION_ID);
+    for (var _k = 0; _k < MP_NPC_SCAN; _k++) {
+        var _i = _st.vcur;
+        _st.vcur = (_i + 1) % NpcId.LEN;
+        var _w = _st.want[_i];
+        if _w == undefined { continue; }
+        var _lp   = NPCS[_i].location_position;
+        var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
+        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (T2R.schedule_current_action_has_arrived(_i) ? 1 : 0) != _w.ar;
+        if !_dloc && !_dsch { _w.since = -1; continue; }
+        if _w.since < 0 { _w.since = _now; continue; }
+        var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
+        var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
+        if _now - _w.since < _grace { continue; }
+        mp_npc_adopt(_st, _i, _w, _dloc, _dsch);
+        _w.since = -1;
+    }
+}
+
+// Take the host's state for villager _i, the way a saved game is loaded (Npc.deserialize) and the brain starts over (time jump).
+function mp_npc_adopt(_st, _i, _w, _dloc, _dsch) {
+    var _npc = NPCS[_i];
+    var _obj = npc_id_to_gm_obj_id(_i);
+    if instance_exists(_obj) { // like npcs_time_jump: the instance goes, npcs_on_step makes a new one where the data says
+        var _in = instance_find(_obj, 0);
+        if !_dloc { _npc.location_position.pos = Vec2(_in.x, _in.y); }
+        with (_obj) { instance_destroy(); }
+    }
+    mp_npc_unfollow(_st, _i);
+    if _dloc { _npc.location_position = new LocationPosition(_w.loc, Vec2(_w.x, _w.y), _w.di); }
+    if _dsch {
+        var _name = (_w.nm != 0) ? _w.nm : T2R.schedule_name(_i);
+        if T2R.schedule_reload(_i, _name, CLOCK.time, _w.ar == 1) == undefined { _w.nm = 0; } // a name this game does not know: keep ours
+    }
+    interrupt_npc(_npc);
+    _npc.brain_dead = false;
+    _npc.brain.ticks_until_run = 0;
+    _npc.simulated_distance_traveled = 0;
+    _st.n_adopt++;
+    mp_pf_add("nd", 1);
+}
+
+// ---- P: positions in the shared room, host to joiner ------------------------------------------------------------------
+// out.json "np": [token, host's room, probes]; probe [counter, full 0|1, rows]; row [i, x, y, cardinal] and the animation name when it changed.
+// Probes come every MP_NPC_PROBE_MS, only with villagers that moved or changed; the last two ride along for MP_NPC_PROBE_KEEP_MS.
+
+function mp_npc_probe_one(_st, _rows, _full, _i, _x, _y, _me) {
+    var _rx = round(_x);
+    var _ry = round(_y);
+    var _c  = _me.cardinality;
+    var _an = _me.animation;
+    var _l  = _st.plast[_i];
+    if !_full && _l != undefined && _l.x == _rx && _l.y == _ry && _l.c == _c && _l.an == _an { return; }
+    var _row = [_i, _rx, _ry, _c];
+    if _full || _l == undefined || _l.an != _an { array_push(_row, _an); }
+    _st.plast[_i] = { x: _rx, y: _ry, c: _c, an: _an };
+    array_push(_rows, _row);
+}
+
+function mp_npc_probe_tick(_st, _p, _now) {
+    while array_length(_st.np) > 0 && _now - _st.npat[0] > MP_NPC_PROBE_KEEP_MS { array_delete(_st.np, 0, 1); array_delete(_st.npat, 0, 1); }
+    var _room = CURRENT_LOCATION_ID;
+    if !_st.ok || _p[$ "location_id"] != _room { _st.proom = -1; return; } // nobody to show them to: the next shared moment starts with a full probe
+    var _full = (_st.proom != _room) || (_now - _st.pfull_at >= MP_NPC_PROBE_FULL_MS);
+    if !_full && _now - _st.probe_at < MP_NPC_PROBE_MS { return; }
+    _st.probe_at = _now;
+    if _full { _st.pfull_at = _now; _st.proom = _room; _st.plast = array_create(NpcId.LEN, undefined); }
+    var _rows = [];
+    with (par_NPC) { mp_npc_probe_one(_st, _rows, _full, npc_id, x, y, me); }
+    if array_length(_rows) == 0 && !_full { return; }
+    array_push(_st.np, [++_st.pc, _full ? 1 : 0, _rows]);
+    array_push(_st.npat, _now);
+    if array_length(_st.np) > 2 { array_delete(_st.np, 0, 1); array_delete(_st.npat, 0, 1); }
+    _st.sv++;
+}
+
+// Joiner: the probes of a fresh remote.json. Only for the session whose list we hold (the host's token), and only in the host's room.
+function mp_npc_ingest_p(_st, _np) {
+    if _np[0] != _st.ktok { return; }
+    _st.ploc = _np[1];
+    if _st.ploc != CURRENT_LOCATION_ID { mp_npc_follow_end(_st); return; }
+    var _now = current_time();
+    var _probes = _np[2];
+    for (var _k = 0; _k < array_length(_probes); _k++) {
+        var _pr = _probes[_k];
+        if !is_array(_pr) || array_length(_pr) < 3 || _pr[0] <= _st.kpc { continue; }
+        _st.kpc = _pr[0];
+        _st.pat = _now;
+        var _seen = (_pr[1] == 1) ? array_create(NpcId.LEN, false) : undefined;
+        for (var _j = 0; _j < array_length(_pr[2]); _j++) {
+            var _r = _pr[2][_j];
+            if !is_array(_r) || array_length(_r) < 4 || !mp_npc_valid(_r[0]) { continue; }
+            var _f = _st.fol[_r[0]];
+            if _f == undefined {
+                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], c: _r[3], ac: -1, an: undefined, aa: undefined, iid: -1 };
+                _st.fol[_r[0]] = _f;
+                _st.nfol++;
+            }
+            _f.bx = _r[1];  _f.by = _r[2];  _f.c = _r[3];
+            if array_length(_r) > 4 { _f.an = _r[4]; }
+            if _seen != undefined { _seen[_r[0]] = true; }
+        }
+        if _seen != undefined { // a full probe: whoever it does not list is not in the room any more
+            for (var _i = 0; _i < NpcId.LEN; _i++) { if _st.fol[_i] != undefined && !_seen[_i] { mp_npc_unfollow(_st, _i); } }
+        }
+    }
+}
+
+// Joiner, from mp_read_state: what the host's fresh state brings.
+function mp_npc_apply(_fresh) {
+    var _st = global[$ "mp_npc"];
+    var _p  = global.mp_partner;
+    if !_fresh || _st == undefined || !_st.live || mp_is_host() || _p == undefined || _p[$ "whost"] != true || mp_npc_scene() { return; }
+    var _t0 = get_timer();
+    try {
+        var _ns = _p[$ "ns"];
+        if is_array(_ns) && array_length(_ns) == 2 && is_array(_ns[1]) { mp_npc_ingest(_st, _ns[0], _ns[1]); }
+        var _np = _p[$ "np"];
+        if is_array(_np) && array_length(_np) == 3 && is_array(_np[2]) { mp_npc_ingest_p(_st, _np); }
+    } catch (_e) { mp_npc_fail(_st, _e); }
+    mp_pf_add("na", get_timer() - _t0);
+}
+
+// ---- following, every frame (joiner) ----------------------------------------------------------------------------------
+
+function mp_npc_unfollow(_st, _i) {
+    var _f = _st.fol[_i];
+    if _f == undefined { return; }
+    _st.fol[_i] = undefined;
+    _st.nfol--;
+    var _npc = NPCS[_i];
+    _npc.brain.ticks_until_run = 0;
+    var _obj = npc_id_to_gm_obj_id(_i);
+    if _npc.location_position.location_id != CURRENT_LOCATION_ID && instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+}
+
+function mp_npc_follow_end(_st) {
+    if _st.nfol <= 0 { return; }
+    for (var _i = 0; _i < NpcId.LEN; _i++) { mp_npc_unfollow(_st, _i); }
+    _st.nfol = 0;
+}
+
+// The host's villager _i: our instance stands where the host's does (smoothed), looks where it looks and shows its animation. Our own
+// walking is stopped before it starts: a villager that begins to path-find is put back to Default, its itinerary dropped.
+function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
+    if _f.iid != _in.id {
+        _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;  _f.ac = -1;  _f.aa = undefined;
+        _in.pathfinding_agent.clear_all_reservations();
+    }
+    _npc.itinerary = undefined;
+    _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
+    if _in.fsm.current_state_id() == NpcState.Pathfinding {
+        _in.fsm.change_state_instant(NpcState.Default);
+        _st.n_reset++;
+        mp_pf_add("nr", 1);
+    }
+    if point_distance(_f.ax, _f.ay, _f.bx, _f.by) > MP_NPC_SNAP_PX { _f.ax = _f.bx; _f.ay = _f.by; }
+    else { _f.ax += (_f.bx - _f.ax) * _k; _f.ay += (_f.by - _f.ay) * _k; }
+    _in.x = _f.ax;  _in.y = _f.ay;
+    _in.position.x = _f.ax;  _in.position.y = _f.ay;
+    _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
+    if _f.c != _f.ac { _npc.set_cardinality(_f.c); _f.ac = _f.c; }
+    if _f.an != undefined && _f.an != _f.aa { _npc.animation = _f.an; _in.update_animation(); _f.aa = _f.an; }
+}
+
+// Every frame (MpBoot.gml).
 function mp_npc_frame() {
+    var _st = global[$ "mp_npc"];
+    if _st == undefined || !_st.live || _st.nfol <= 0 || mp_is_host() { return; }
+    var _now = current_time();
+    var _dt  = _now - _st.fat;
+    _st.fat  = _now;
+    if game_paused() { return; } // menus and talks stand still like solo; the next frame after them catches up (smoothing, or the snap)
+    if _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS || mp_npc_scene() || mp_local_only() || global[$ "mp_fade"] != undefined {
+        if _now - _st.pat > MP_NPC_PROBE_LOST_MS || _st.ploc != CURRENT_LOCATION_ID { mp_npc_follow_end(_st); }
+        return;
+    }
+    var _t0 = get_timer();
+    var _k  = clamp(_dt / MP_NPC_SMOOTH_MS, 0.1, 1);
+    try {
+        for (var _i = 0; _i < NpcId.LEN; _i++) {
+            var _f = _st.fol[_i];
+            if _f == undefined || mp_npc_held(_st, _i) { continue; }
+            var _obj = npc_id_to_gm_obj_id(_i);
+            if instance_exists(_obj) { mp_npc_follow_one(_st, _f, instance_find(_obj, 0), NPCS[_i], _k); }
+        }
+    } catch (_e) { mp_npc_fail(_st, _e); }
+    mp_pf_add("nf", get_timer() - _t0);
+}
+
+// ---- out.json ---------------------------------------------------------------------------------------------------------
+
+// Into every state we write (mp_out_fill): the host's rows and probes, the joiner's acknowledgement. Nothing while the sync is not live.
+function mp_npc_fill(_s) {
+    struct_remove(_s, "ns");
+    struct_remove(_s, "np");
+    struct_remove(_s, "nk");
+    var _st = global[$ "mp_npc"];
+    if _st == undefined || !_st.live { return; }
+    if !mp_is_host() { _s.nk = [_st.ktok, _st.kq]; return; }
+    if array_length(_st.out) > 0 { _s.ns = [_st.tok, _st.out]; }
+    if array_length(_st.np) > 0 { _s.np = [_st.tok, _st.proom, _st.np]; }
+    if (_s[$ "ns"] != undefined || _s[$ "np"] != undefined) && ++_st.nb_n % 10 == 0 { // one write in ten: what these fields cost in bytes
+        mp_pf_add("nb", string_byte_length(json_stringify([_s[$ "ns"], _s[$ "np"]])));
+    }
 }
