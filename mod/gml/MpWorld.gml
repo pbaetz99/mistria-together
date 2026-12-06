@@ -100,6 +100,8 @@ function mp_world_serialize() {
         host_pid:  mp_client_id(),
         ev_seq:    global.mp_ev_seq,     // host events after this are not in the snapshot
         ev_sess:   global.mp_ev_session,
+        joiner_ack:  mp_world_joiner_mark(),  // her events up to here are in this copy; she replays the rest herself (mp_world_replay_own)
+        joiner_sess: mp_world_joiner_sess(),
         header:    header,
         dyn_grids: dyn_grids,
         locations: locations,
@@ -283,10 +285,39 @@ function mp_forget_old_nodes(_old) {
     FACTORIES.retain(_keep, _old);
 }
 
+
+// Host: how far we have applied the joiner's events, and in which of her sessions (for the snapshot).
+function mp_world_joiner_mark() {
+    var _p = global.mp_partner;
+    return is_struct(_p) ? global.mp_evseq_by_pid[$ string(_p[$ "player_id"])] : undefined;
+}
+function mp_world_joiner_sess() {
+    var _p = global.mp_partner;
+    return is_struct(_p) ? global.mp_evsess_by_pid[$ string(_p[$ "player_id"])] : undefined;
+}
+
+// Joiner, right after the copy is in place: her own queued grid events above _ack go onto the new grids (data only, the room
+// is rebuilt afterwards). Other kinds (gifts, scenes, progress) are not world state and stay with the host.
+function mp_world_replay_own(_ack) {
+    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "tgk", "tw", "isp", "ipk"];
+    var _q = global.mp_ev_queue;
+    var _n = 0;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        var ev = _q[_i];
+        if ev.s <= _ack || !array_contains(_grid_kinds, ev.k) { continue; }
+        var eloc = ev[$ "loc"];
+        if !is_real(eloc) || eloc < 0 || eloc >= array_length(GRIDS) { continue; }
+        var edi = ev[$ "di"];
+        var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
+        if egrid == undefined || egrid.location_id != eloc { continue; }
+        try { if mp_apply_event(egrid, ev, false) { _n++; } } catch (_e) { show_debug_message("[MOMI-MP] replay " + ev.k + " failed: " + string(_e)); }
+    }
+    if _n > 0 { show_debug_message("[MOMI-MP] replayed " + string(_n) + " own events onto the world copy"); }
+}
+
 // Sync baselines belong to the grid they were taken on; the world copy swaps it (apply and again on arrival).
 function mp_world_reset_baselines() {
     global.mp_grid_loc    = -1;
-    global.mp_ev_queue    = [];
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
     global.mp_picked_up   = {};
@@ -458,6 +489,11 @@ function mp_world_apply(snapshot) {
     }
 
     mp_world_reset_baselines();
+    // Her own events the host had not applied when the copy was built are in neither the copy nor (yet) the host's world:
+    // onto the new grids with them; the host applies them from her list as before (the list is only cut by acks).
+    var _ja = snapshot[$ "joiner_ack"];
+    if snapshot[$ "joiner_sess"] != global.mp_ev_session || !is_real(_ja) { _ja = 0; }
+    mp_world_replay_own(_ja);
     // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
     var _hp = snapshot[$ "host_pid"];
     if _hp != undefined && snapshot[$ "ev_seq"] != undefined
@@ -544,7 +580,6 @@ function mp_client_reset_watered() {
             mp_node_state_baseline_from(_post.nodes);
             global.mp_animal_prev = {};
             global.mp_bldg_out    = {};
-            global.mp_ev_queue    = [];
         }
     } catch (_e) { show_debug_message("[MOMI-MP] reset watered retile failed: " + string(_e)); }
 }

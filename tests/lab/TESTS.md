@@ -1188,3 +1188,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B2 Lücke in der Ereignisliste holt eine neue Weltkopie
 - Schritte: a und b verbunden, b öffnet ein Menü und bleibt darin (Pause). a gießt oder hackt mehr als 320 Felder (jedes Feld ein Ereignis). b schließt das Menü.
 - Erwartet: Log von b zeigt `event gap from <pid>: <alt> -> <neu>` und gleich darauf `requesting world re-sync`; nach der Übernahme der Kopie sind alle Felder von a auch bei b nass bzw. gehackt. Beim Host (a mit angehaltenem b) nur die Log-Zeile, keine Anfrage.
+
+### B3 Eigene Handlungen überleben die Weltkopie
+- Schritte: b tritt bei (a hält die Kopie bereit, Bild „Joining ...“ steht noch nicht). Sobald `world snapshot written` im Log von a steht und bevor b die Kopie anwendet (b sitzt in einem Menü), nimmt b ein Schwert aus Truhenplatz 3 und gießt zwei Felder; dann Menü schließen, Kopie wird übernommen. Zweiter Durchlauf: dasselbe mit einer Truhenänderung im Takt vor dem Schlafen (Tageswechsel-Kopie).
+- Erwartet: Nach der Übernahme ist Platz 3 bei b leer (Schwert nur im Rucksack), die zwei Felder sind nass; Log von b: `replayed N own events onto the world copy`. `evs` in `out.json` von b wird nicht geleert, bis a quittiert (`ea`). Im Snapshot von a stehen `joiner_ack` und `joiner_sess`.
