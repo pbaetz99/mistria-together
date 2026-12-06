@@ -3,6 +3,8 @@
 // So the partner gets the game's own answer for her location id and position, and her icon joins that hub's icons the way
 // the player's own icon does (MapMenu.gml:189-237): the same sprite, tinted with the partner-here green of the HUD indicator,
 // her name on a toast plate while the mouse is on the icon (always on a gamepad, which has no mouse).
+// The tab of the page that holds her (LOCATIONS[].map_location, the mine counts as the Narrows) gets its icon tinted the same
+// green, so the player sees from any page where to look; the tabs die with the menu, so the tint needs no cleanup on close.
 // select_location frees every hub node on each tab change, so the marker is rebuilt whenever it is found freed.
 // Nothing is created in Solo (role off) and nothing runs outside the map menu.
 
@@ -12,7 +14,7 @@
 function mp_map_on_opened(_menu) {
     if deulo_mp_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
-        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
+        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
     } catch (_e) {
         show_debug_message("[MOMI-MP] map marker not installed: " + string(_e));
     }
@@ -106,6 +108,17 @@ function mp_map_marker_free(_st) {
     _st.hub_node = undefined;
 }
 
+// Tints the icon of the tab whose page holds her, untints the one tinted before; set_color only when the tab changes.
+function mp_map_tab_tint(_menu, _st, _p) {
+    var _loc = (_p == undefined) ? -1 : mp_map_loc(_p);
+    var _tab = (_loc < 0) ? undefined : _menu.tab_nodes.get(LOCATIONS[_loc].map_location); // no tab for the Dungeon page itself or a disabled Glade
+    var _icon = (_tab == undefined || _tab.marked_for_death) ? undefined : _tab.board_get("icon");
+    if _icon == _st.tab_icon { return; }
+    if _st.tab_icon != undefined && !_st.tab_icon.marked_for_death { _st.tab_icon.set_color(c_white); }
+    if _icon != undefined { _icon.set_color(mp_indicator_color("up")); }
+    _st.tab_icon = _icon;
+}
+
 // Every frame while the map is open: keep the marker in the hub that holds her, show the name on hover.
 // An error stops the marker for this map visit (it must never stop the map itself) and takes the marker down with it,
 // so the map does not keep showing her at a stale hub.
@@ -120,6 +133,7 @@ function mp_map_think(_menu, _st) {
             mp_map_marker_free(_st);
             if _node != undefined { mp_map_marker_build(_st, _node); }
         }
+        mp_map_tab_tint(_menu, _st, _p);
         if _st.marker != undefined {
             var _show = ON_GAMEPAD || ANCHOR.point_in_node(_st.marker, MOUSE_GUI_X, MOUSE_GUI_Y);
             if _show != _st.shown {
@@ -130,6 +144,6 @@ function mp_map_think(_menu, _st) {
     } catch (_e) {
         _st.failed = true;
         show_debug_message("[MOMI-MP] map marker failed: " + string(_e));
-        try { mp_map_marker_free(_st); } catch (_e2) { show_debug_message("[MOMI-MP] map marker not freed: " + string(_e2)); }
+        try { mp_map_marker_free(_st); mp_map_tab_tint(_menu, _st, undefined); } catch (_e2) { show_debug_message("[MOMI-MP] map marker not freed: " + string(_e2)); }
     }
 }
