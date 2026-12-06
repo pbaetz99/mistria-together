@@ -885,7 +885,7 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 - Schritte: Spiel starten, `lab.sh log a 200`, nach `chests anywhere` suchen. Danach auf der Farm: Truhe in die Leiste, Vorschau über einer Zelle, die
   die Farm sonst ablehnt (Weg, Wand, Fels), dann über freiem Gras; platzieren auf Gras.
 - Erwartet: eine Zeile `[MOMI-MP] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
-  Festtruhe, Kühlschränke und Eiskisten; N = gespeicherte Orte außer Dungeon, Geschichtsorten (Siegel, Priesterinnen-Räume, Geheimorte) und den schon erlaubten; ohne Mod-Fehler). Zahlen notieren. Farm: Vorschau rot, wo sie vorher rot war, grün auf Gras, Truhe steht. Kein Toast „Can't put a chest here.“ auf der Farm.
+  Festtruhe, Kühlschränke und Eiskisten; N = gespeicherte Orte außer Dungeon, Geschichtsorten (Siegel, Priesterinnen-Räume, Geheimorte) und den schon erlaubten; ohne Mod-Fehler). Zahlen notieren. Farm: Platzieren auf Gras geht, auf Wegen, Wänden und Felsen nicht (Vorschau ist grün, beim Klick Veto mit Toast „Can't put a chest here.“; Cursor-Vorschau gleich wie in neuen Orten). Truhe steht auf Gras.
 
 ### CA2 Truhe beim Zimmermann (Haydens Farm) und in der Stadt setzen (noch nicht im Labor gelaufen)
 - Schritte: a: `lab.sh cmd a "goto haydens_farm"` (zu Fuß, falls `goto` den Namen nicht kennt), freie Wiese ohne Baum und Haus. `grid write basic_wood_chest_light south`
@@ -907,8 +907,9 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 
 ### CA5 Alles Vorhandene bleibt wie vorher: Haus, Gewächshaus, Museum, Farm-Ablehnung (noch nicht im Labor gelaufen)
 - Schritte: Truhe im eigenen Haus (`player_home`) auf Boden und auf Teppich, im Gewächshaus, im Mini-Museum: platzieren wie gewohnt. Auf der Farm auf Wegen und nicht begehbaren Zellen versuchen.
-  Danach von dort in einen neuen Ort (Stadt) und zurück: Vorschau-Farben auf der Farm prüfen.
-- Erwartet: gleiche Ergebnisse wie ohne Mod (Farm lehnt dieselben Zellen ab; Wechsel Stadt/Farm lässt die Regel der Farm wieder greifen, ohne Neustart). Kein Toast in diesen Orten.
+  Danach von dort in einen neuen Ort (Stadt) und zurück.
+- Erwartet: gleiche Zellen werden abgelehnt wie ohne Mod (Farm, Haus: Regel „Placeable“, jetzt durch den Wächter; dort darf der Toast erscheinen). Wichtig: Truhe in der Stadt setzen, speichern, Spiel neu laden
+  (Start auf der Farm): Truhe und Inhalt in der Stadt noch da (sonst greift die Regel beim Laden und wirft sie weg).
 
 ### CA6 NPC-Häuser: Standard ist „nein“ (noch nicht im Labor gelaufen)
 - Schritte: In ein NPC-Haus (Allgemeinladen, Hayden-Haus, Gasthaus) gehen, Truhe aus der Leiste, Vorschau und Platzieren.

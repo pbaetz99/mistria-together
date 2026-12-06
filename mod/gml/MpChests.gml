@@ -1,11 +1,14 @@
 // Chests anywhere (docs/PLAN-CHESTS-ANYWHERE.md): a storage chest can be put down in every saved location, not only
 // on the farm and in the houses. The game decides in three places (Furniture.gml): the preview and write_furniture_to_location
 // both need the location in proto.placeable_locations, and the rule grid is only looked at inside that list.
-//  - mp_chests_patch (once): marks each storage chest prototype with the vanilla list + rule, then adds the new locations to its list.
-//  - mp_chests_rule_tick: in a location that was NOT in the vanilla list the rule grid is None (the new places have no
-//    "Placeable" tile flag); in every other location it is the vanilla rule again, so farm and houses behave as before.
-//  - mp_chests_guard (furniture.place_guard): collision is never checked by the game (can_write_object_on_node gets
-//    can_overlap_collision = true), so in the new locations a footprint over collision, a door zone or a dig / NPC farm tile is vetoed.
+//  - mp_chests_patch (once): marks each storage chest prototype with the vanilla list + rule, adds the new locations to its list
+//    and sets the rule grid to None for good (the new places have no "Placeable" tile flag). The rule grid is one per prototype,
+//    but the game applies it to the grid that is WRITTEN, not to the room the player is in: loading a save, the world snapshot
+//    and the partner's chests all write into other locations, so a rule that follows the room would drop (and on the next save
+//    lose) every chest in a new location whenever the player is in the farm or a house.
+//  - mp_chests_guard (furniture.place_guard): in a location of the vanilla list it enforces the vanilla rule itself (same call
+//    the game makes), in the new locations it vetoes collision (the game never checks it: can_write_object_on_node gets
+//    can_overlap_collision = true), a door zone and a dig / NPC farm tile.
 // Nothing here is multiplayer-only: Solo gets the same chests. A partner's chest arrives through fspawn with
 // global.mp_chests_apply set (MpMutations.gml), so it is never judged by the local rules.
 
@@ -20,7 +23,6 @@ global.mp_chests_skip_locs  = ["water_seal", "earth_seal", "fire_seal", "ruins_s
 global.mp_chests_patched = false;
 global.mp_chests_apply   = false; // true while a partner's chest is loaded into the grid (MpMutations.gml, fspawn)
 global.mp_chests_protos  = [];
-global.mp_chests_loc     = undefined; // location the rule grids were last set for
 global.mp_chests_toast   = -MP_CHESTS_TOAST_MS;
 
 // Locations that take a chest on top of the vanilla ones: saved ones (never the dungeon); NPC buildings with the constant.
@@ -61,6 +63,7 @@ function mp_chests_patch() {
         var _rule = ds_grid_create(ds_grid_width(_p.rule_grid), ds_grid_height(_p.rule_grid));
         ds_grid_copy(_rule, _p.rule_grid);
         _p.mp_chest = { locs: _vanilla, rule: _rule };
+        ds_grid_set_region(_p.rule_grid, 0, 0, ds_grid_width(_p.rule_grid) - 1, ds_grid_height(_p.rule_grid) - 1, TileFlag.None);
         for (var j = 0; j < array_length(_new); j++) {
             if !array_contains(_p.placeable_locations, _new[j]) { array_push(_p.placeable_locations, _new[j]); }
         }
@@ -70,25 +73,8 @@ function mp_chests_patch() {
         + string(array_length(_new)) + " extra locations");
 }
 
-// The rule grid follows the room: None where the vanilla list does not reach, the game's own rule everywhere else.
-function mp_chests_rule_tick() {
-    var _loc = CURRENT_LOCATION_ID;
-    if _loc == global.mp_chests_loc { return; }
-    global.mp_chests_loc = _loc;
-    for (var i = 0; i < array_length(global.mp_chests_protos); i++) {
-        var _p = global.mp_chests_protos[i];
-        var _m = _p.mp_chest;
-        if array_contains(_m.locs, _loc) {
-            ds_grid_copy(_p.rule_grid, _m.rule);
-        } else {
-            ds_grid_set_region(_p.rule_grid, 0, 0, ds_grid_width(_p.rule_grid) - 1, ds_grid_height(_p.rule_grid) - 1, TileFlag.None);
-        }
-    }
-}
-
 function mp_chests_tick() {
     mp_chests_patch();
-    if global.mp_chests_patched && instance_exists(obj_ari) { mp_chests_rule_tick(); }
 }
 
 function mp_chests_cell_blocked(_g, _ni) {
@@ -104,17 +90,22 @@ function mp_chests_near_door(_x, _y, _w, _h) {
         [obj_roomtransition, obj_door, obj_home_door, obj_pq_door, obj_tower_ladder_up, obj_tower_ladder_down]) != undefined;
 }
 
-function mp_chests_blocked(_c) {
+// Footprint check. Vanilla location: the game's own rule (every chest has one rule for all cells). New location: collision, flags, doors.
+function mp_chests_blocked(_c, _m) {
     var _g = _c.grid;
     var _p = _c.proto;
+    var _old = array_contains(_m.locs, _g.location_id);
+    var _flag = _m.rule[# 0, 0];
     var _r = furniture_size(furniture_calc_rot_to_rotation_matrix(furniture_rotation_amount(_c.rotation, _p), _p), _p);
     for (var i = 0; i < _r.x; i++) {
         for (var j = 0; j < _r.y; j++) {
             var _ni = _g.try_node_index_for_cell(_c.x + i, _c.y + j);
-            if _ni != undefined && mp_chests_cell_blocked(_g, _ni) { return true; }
+            if _ni == undefined { continue; }
+            var _bad = _old ? !_g.tile_flag_satisfies_node(_ni, _flag) : mp_chests_cell_blocked(_g, _ni);
+            if _bad { return true; }
         }
     }
-    return mp_chests_near_door(_c.x, _c.y, _r.x, _r.y);
+    return !_old && mp_chests_near_door(_c.x, _c.y, _r.x, _r.y);
 }
 
 function mp_chests_refuse() {
@@ -126,14 +117,14 @@ function mp_chests_refuse() {
 }
 
 // furniture.place_guard: only a real false vetoes (an error or undefined lets the game go on).
-// Not judged: other furniture, a chest on a table (stack_count), the partner's chest, a room that is still loading,
-// and every location the vanilla list already covered (the game's own rule decides there).
+// Not judged: other furniture, a chest on a table (stack_count), the partner's chest, a grid that is not the room (loading,
+// snapshot) or still loading.
 function mp_chests_guard(_c) {
     var _m = _c.proto[$ "mp_chest"];
     if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }
     var _g = _c.grid;
-    if _g != GRID || !_g.is_setup || array_contains(_m.locs, _g.location_id) { return true; }
-    if mp_chests_blocked(_c) {
+    if _g != GRID || !_g.is_setup { return true; }
+    if mp_chests_blocked(_c, _m) {
         mp_chests_refuse();
         return false;
     }

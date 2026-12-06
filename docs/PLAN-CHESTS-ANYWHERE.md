@@ -270,8 +270,9 @@ Optional, nur wenn eine Kurzmeldung beim Veto gewünscht ist (`create_notificati
 ## Stand der Umsetzung (06.12.2026, Zweig feat/chests-anywhere, nur offline gebaut)
 
 Gebaut nach dem Entwurf, mit diesen Abweichungen (der Code gilt):
-- **Regelraster folgt dem Raum** statt dauerhaft `None` (`mp_chests_rule_tick`, jeden Frame, wirkt nur beim Ortswechsel): In Orten der ursprünglichen Liste ist die Regel wieder die des Spiels (Vorschau
-  rot/grün wie früher, der Wächter lässt dort durch), in den neuen Orten `None`. Dadurch ändert sich auf Farm, in Häusern, Gewächshaus und Museum nichts, auch nicht die Vorschau.
+- **Regelraster dauerhaft `None`** (wie im Entwurf; eine kurze Fassung mit „folgt dem Raum“ wurde in der Prüfung verworfen): das Raster gibt es einmal je Truhe, das Spiel wendet es aber auf das Gitter an, in das
+  geschrieben wird, nicht auf den Raum des Spielers. Beim Laden, im Welt-Abbild und bei Truhen des Partners hätte die Regel „Placeable“ die Truhen der neuen Orte verworfen (und beim nächsten Speichern vernichtet), solange man auf
+  der Farm steht. In den alten Orten prüft der Wächter die alte Regel selbst (`tile_flag_satisfies_node`, gleicher Aufruf wie das Spiel); die Vorschau dort ist dadurch wie in den neuen Orten immer grün, beim Klick Veto mit Toast.
 - **Kein Festival-Abgleich** (Entwurfspunkt `grid_flag_edits`): löst das Problem nur teilweise; siehe Risiko im MODLOG.
 - **Keine Vorschau-Sperre:** der Geist bleibt in den neuen Orten über Hindernissen grün; beim Klick vetoet der Wächter und zeigt den Toast `chest_blocked` (höchstens einmal je 1,5 s, `current_time`, damit er auch im Solo greift).
 - **Fußabdruck** ist das Rechteck `x..x+w-1`, `y..y+h-1` mit `furniture_size`; Türzone ist Rechteck plus `MP_CHESTS_DOOR_MARGIN` (3) Zellen gegen `obj_roomtransition`, `obj_door`,
