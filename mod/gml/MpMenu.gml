@@ -295,7 +295,9 @@ function deulo_mp_modsave_load(_data) {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
     _rt.pending_role = undefined;
-    global.mp_world_adopted = is_struct(_data) && _data[$ "adopted"] == true;
+    // No "adopted" (file from 5.2.0-beta3.x or older): those restored a join save as adopted, so must we, or the
+    // first join after the update replaces her own-farm backup with the host's world (MpMenu deulo_mp_hard_save).
+    global.mp_world_adopted = is_struct(_data) && (_data[$ "adopted"] ?? (_data[$ "role"] == "join")) == true;
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
