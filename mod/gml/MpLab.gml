@@ -360,6 +360,12 @@ function mp_lab_scene(_name) {
     };
 }
 
+// Lab: forget that a scene was played (the lab saves have seen most of them), so it can run again as a first time.
+function mp_lab_unsee(_sc) {
+    MIST.scene_history.remove(_sc);
+    return MIST.scene_history.contains(_sc);
+}
+
 // Scenes together (MpIntro.gml): running scene, own line counter and line id, last choice, textbox state,
 // held scene, pending remote start, joiner hold, gate installed, quest-area hold (qh: scene held, qloc: the held
 // target's location now, -7777 while held).
@@ -1256,6 +1262,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
+        mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
