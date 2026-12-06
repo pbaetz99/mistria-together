@@ -1232,3 +1232,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B13 Versandkiste der Gastspielerin ohne Host
 - Schritte: b allein auf der übernommenen Farm (a hat die Farm geschlossen, b spielt weiter: „Keep playing alone“, Rolle noch „join“). b legt eine Rübe in die Versandkiste und geht schlafen.
 - Erwartet: Im Tagesabschluss wird die Rübe verkauft und das Gold gutgeschrieben. Mit verbundenem Host dagegen wie bisher: nur a verkauft, b sieht kein doppeltes Gold.
+
+### B14 Host ist mehrere Tage voraus
+- Schritte: a hostet und schläft dreimal allein (b nicht verbunden). Dann tritt b mit ihrem alten Stand bei.
+- Erwartet: b bekommt beim Übernehmen drei Tagesabschlüsse ihrer Figur (Post von drei Tagen, Ausdauer voll, Tageszähler wie bei a), danach a's Welt und Uhr. Vorher wurde nur ein Tag gerollt, Post und Quests der übrigen Tage fehlten.

@@ -148,15 +148,19 @@ function mp_joiner_day_tick() {
     if global.mp_host_cal < CALENDAR.time { return; }   // we are ahead (own pass-out); wait for the host
     if mp_world_is_busy() { return; }
 
-    // Host is a day ahead: roll our own character's day (mail, stamina, perks),
-    // then take the host's world and clock.
+    // Host is a day (or, after she slept several nights alone, several days) ahead: roll our own character's day
+    // (mail, stamina, perks) once per missed day, then take the host's world and clock. Capped at a week so a
+    // joiner who was away long does not roll hundreds of days behind a loading screen.
     if global.mp_host_cal > CALENDAR.time {
         try {
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
-            festival_end_day();            // EndDay.gml:8, completes her festival quest
-            SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
-            new_day();
+            var _n = min(7, global.mp_host_cal - CALENDAR.time);
+            repeat (_n) {
+                festival_end_day();            // EndDay.gml:8, completes her festival quest
+                SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
+                new_day();
+            }
         } catch (_e) {
             show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
         }
