@@ -290,7 +290,9 @@ function mp_npc_join_tick(_st, _p) {
         var _lp   = NPCS[_i].location_position;
         if _lp == undefined { continue; }
         var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
-        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (T2R.schedule_current_action_has_arrived(_i) ? 1 : 0) != _w.ar;
+        var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
+        // Arrived here, not yet there: the host's villager is still walking and catches up, nothing to set (plan: never jump back).
+        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dloc));
         if !_dloc && !_dsch { _w.since = -1; continue; }
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
@@ -305,12 +307,18 @@ function mp_npc_join_tick(_st, _p) {
 function mp_npc_adopt(_st, _i, _w, _dloc, _dsch) {
     var _npc = NPCS[_i];
     var _obj = npc_id_to_gm_obj_id(_i);
+    if !_dloc && _st.fol[_i] != undefined { // followed in the shared room: only the schedule, the instance stays and the position leads (no flash, no new path)
+        if _dsch && T2R.schedule_reload(_i, (_w.nm != 0) ? _w.nm : T2R.schedule_name(_i), CLOCK.time, _w.ar == 1) == undefined { _w.nm = 0; }
+        interrupt_npc(_npc);
+        return;
+    }
     if instance_exists(_obj) { // like npcs_time_jump: the instance goes, npcs_on_step makes a new one where the data says
         var _in = instance_find(_obj, 0);
         if !_dloc { _npc.location_position.pos = Vec2(_in.x, _in.y); }
         with (_obj) { instance_destroy(); }
     }
     mp_npc_unfollow(_st, _i);
+    if !_dloc && _w.ar == 1 { _npc.location_position.pos = Vec2(_w.x, _w.y); } // arrived there means standing on the target, not where our walk was
     if _dloc { _npc.location_position = new LocationPosition(_w.loc, Vec2(_w.x, _w.y), _w.di); }
     if _dsch {
         var _name = (_w.nm != 0) ? _w.nm : T2R.schedule_name(_i);
