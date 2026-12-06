@@ -1,0 +1,10 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+LoadLibraryW
+GetProcAddress
+GetModuleFileNameW
+GetEnvironmentVariableW
+VirtualQuery
+InitializeCriticalSection
+EnterCriticalSection
+LeaveCriticalSection

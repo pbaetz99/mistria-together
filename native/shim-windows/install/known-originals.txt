@@ -1,0 +1,4 @@
+# SHA256 of every original steam_api64.dll the proxy was built for, one per line, then a note (build id, date).
+# Setup-Shim.ps1 refuses to wrap any other DLL. Fill in after the Windows depot is downloaded:
+#   (Get-FileHash steam_api64.dll -Algorithm SHA256).Hash
+# Packaging puts this file and the proxy into the package folder "shim" next to Setup-Shim.ps1.
