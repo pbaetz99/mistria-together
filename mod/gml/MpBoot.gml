@@ -55,7 +55,7 @@ function deulo_multiplayer_frame() {
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
     deulo_mp_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
-    if (deulo_mp_role() == "off") { mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    if (deulo_mp_role() == "off") { mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
     _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
@@ -68,6 +68,7 @@ function deulo_multiplayer_frame() {
     mp_nametag_tick();
     mp_indicator_tick();
     _rt.fc += 1;
+    mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     if (_rt.fc % deulo_mp_sync_interval() == 0) {
         var _t0 = get_timer();

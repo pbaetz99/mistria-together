@@ -376,6 +376,7 @@ function mp_events_reset() {
     global.mp_evseq_by_pid  = {};
     global.mp_evsess_by_pid = {};
     global.mp_trim_until    = 0;
+    mp_npc_reset();
 }
 
 // What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays).
@@ -661,6 +662,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
+    if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
     if mp_marriage_on_event(ev, pid) { return false; } // asking, proposing, the wedding, MpMarriage.gml
     if mp_progress_apply_event(ev) { return false; } // MP_PROGRESS_HOOK

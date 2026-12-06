@@ -2,6 +2,11 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – release/5.2-beta4: NPC-Sync zusammengeführt
+
+`feat/npcsync` mit `--no-ff` nach `release/5.2-beta4`. Konflikte: `MpManager.gml` (Partner-Perf-Logzeile: beide Teile behalten; pf-Schlüssel `nf` war doppelt belegt, Fakten-Netz von perf2 behält `nf`, die Folgezeit des NPC-Sync heißt jetzt `nw`, auch in `MpNpc.gml` und im Lab-Stand), `MpMutations.gml` (Beta-4-Rumpf `mp_apply_one_event` mit `try` bleibt, das Ereignis `npt` hängt als eine Zeile darin), `MODLOG.md` und `tests/lab/TESTS.md` (beide Seiten behalten, Beta-4 oben). `MpBoot`, `MpMenu`, `MpLab` und `eng.toml` ließen sich selbst zusammenführen.
+Prüfstand: `tools/gmlcheck.sh .` grün (24 Dateien), Relay Release-Build 0 Warnungen, Tests 537 + 17 Integration bestanden. **Im Spiel nicht gelaufen**, kein Labor, nichts gepusht.
+
 ## 06.12.2026 – release/5.2-beta4: Review-Befunde zur Zusammenführung
 
 - Einladung mit Token ohne gespeicherten Code: `RelayClient` bekommt `tokenKey` (der Token ist der Schlüssel), `NewInvitedClient` setzt es; die Statuszeile in `MpMenu.gml` meldet `code_needed` nicht, solange eine Einladung gewählt ist. Neuer Test `AnInvitedJoinerWithoutACodeStillTriesToConnect`.
@@ -183,6 +188,34 @@ Abweichung vom Plan: Der Fehlertext des Mods sagt nicht „Details are in relay.
 **Der öffentliche Schlüssel `relay/MomiMpRelay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
 
 Ungeprüft (alles Windows oder echtes Spiel): echtes MOMI auf Windows (Ausgabe, Dauer, Exit-Code), Umbenennen der laufenden Exe und Neustart über Autostart, Virenscanner, der Dateien im Mod-Ordner festhält, ob `GameLocator` ihren Spielordner und ihre Exe findet (Steam-Registry, andere Bibliothek), die Spielprozess-Erkennung, `mpDir` seines Relay-Dienstes (Ziel von `publish-update.sh`, `MISTRIA_MP_DIR`), ob `%LOCALAPPDATA%\FieldsOfMistria\momi_mp` bei ihr der Ordner ist, den das Relay wählt (sonst holt sie das erste Bündel einmal doppelt), die Meldungen im Spiel. Stufenplan für den ersten echten Lauf: Abschnitt 18 des Plans.
+
+## 06.12.2026 – NPC-Sync: Host führt, Dorfbewohner gleich bei beiden (Zweig feat/npcsync, Plan `docs/PLAN-NPCSYNC.md`)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: Syntax und Aufruf-Prüfung grün). **Im Spiel ist nichts davon gelaufen**, kein Labor, kein MMAPI, kein Upload, nichts gepusht oder gemerged. Tests NS1 bis NS13 stehen in `tests/lab/TESTS.md`.
+
+Gebaut (`mod/gml/MpNpc.gml`, kleine Haken in `MpManager`, `MpMutations`, `MpBoot`, `MpMenu`, `MpLab`):
+- **H Halt:** Ereignis `npt` (`n` Bewohner, `on` 1/0, `x`,`y` des Sprechers), nur zwischen Ständen mit gleicher `mver`. Der Absender fragt je Sync-Tick den Textbox-Treiber (`ANCHOR.get_menu(Menu.Textbox).driver.npc_owner`); Geschenke laufen im Spiel in ein Gespräch, sind also mit abgedeckt. Empfänger: Instanz im Raum geht per `change_state_instant` in `NpcState.Dummy` (kein Ansprechen, steht), dreht sich zum Sprecher; ohne Instanz bekommt das Gehirn `ticks_until_run >= 30` (steht als Daten). Freigabe bei `on` 0, nach 120 s, bei Szene, Trennung, Rolle aus.
+- **S Zeitplan** (`ns` Host, `nk` Joinerin): Je Sync-Tick prüft der Host 6 Bewohner reihum (Ort, `dyn_index`, „angekommen“, Zeitplanname), nur bei Unterschied entsteht eine Zeile `[q, i, loc, x, y, ar, Name|0, di?]`. Zeilen bleiben, bis die Joinerin mit `nk` `[Token, höchstes q]` quittiert; eine neuere Zeile desselben Bewohners ersetzt die alte (höchstens 34 Zeilen). Ohne `nk` (ältere Fassung) oder mit falschem Token sendet der Host eine Vollliste (alle 34 mit Namen, höchstens alle 5 s). Die Joinerin merkt sich je Bewohner den Soll-Zustand und prüft 6 je Tick gegen ihre Daten; weicht einer länger ab als die Karenz (0,3 s Host im selben Raum, 3 s sichtbar, 6 s unsichtbar), übernimmt sie ihn wie ein Spielstand-Laden plus Zeitsprung: Instanz weg, `location_position`, `T2R.schedule_reload`, `interrupt_npc`.
+- **P Position** (`np`): Nur wenn beide in derselben `location_id` sind. Der Host sendet alle 100 ms (zeitbasiert) nur bewegte oder geänderte Instanzen `[i, x, y, Blick, Animation?]`, alle 4 s und beim Raumwechsel eine volle Probe; die letzten zwei Proben bleiben 1 s im Text. Die Joinerin gleitet je Bild (Zeitkonstante 100 ms, Sprung ab 40 px), setzt Blick und Animation, hält ihr Gehirn an (`ticks_until_run >= 30`, Itinerary weg) und setzt einen Bewohner, der in `Pathfinding` gerät, nach `Default` zurück (Zähler `nr`). Ohne Probe für 8 s oder bei Raum-, Szenen- oder Weltwechsel folgt sie nicht mehr, ihre Bewohner laufen wieder selbst.
+- **Messwerte:** `pf` bekommt `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden), `nf` (Folgen je Bild), `nb` (Bytes der NPC-Felder je Schreiben, jede zehnte Ausgabe gemessen), `nr`, `nd`, nur wenn vorhanden; die Zeile „partner perf“ im Host-Log trägt sie mit.
+- **Schalter** `npc_sync` in der Konfiguration (Standard an, kein Menü). Fünf Fehler in Folge schalten den NPC-Sync für die Sitzung ab (ein Log-Eintrag).
+- Lab-Hilfen: `mp_lab_npc_all`, `mp_lab_npcs`, `mp_lab_npc_stats`.
+
+Erwartete Kosten (**Schätzung aus den Formaten und der Zahl der Aufrufe, nicht gemessen**):
+- Ruhe: im gemeinsamen Raum geht alle 4 s eine Vollprobe (alle Bewohner mit Animationsnamen, bei 20 Bewohnern etwa 500 bis 600 Byte, 1 s im Text, also etwa 150 bis 300 Byte/s im Stillstand) und löst ein Schreiben aus; in getrennten Räumen 0 Byte (kein Feld), außer `nk` von b, etwa 20 Byte je Schreiben von b (nicht in der Signatur, fährt mit).
+- Zeitplanzeile: etwa 25 Byte ohne, 60 bis 75 mit Namen. Vollliste (Start, nach Szene, Trennung): etwa 3,5 KB, bis b quittiert (Sekundenbruchteile bis 1 s).
+- Probe: etwa 16 Byte je bewegtem Bewohner (+ 7 mit Animation), plus Kopf; bei 5 Gehenden etwa 90 Byte je Probe, zwei Proben im Text, also 100 bis 250 Byte je Schreiben. Schreibvorgänge durch Proben: bis 10/s, wenn sich in diesem Raum etwas bewegt, sonst eines je 4 s (Vollprobe).
+- Rechenzeit: Host Scan etwa 50 µs je Tick plus Probe etwa 60 µs je 100 ms; Joinerin Prüfung etwa 40 µs je Tick, Anwenden etwa 20 µs je frischem Text, Folgen etwa 40 µs je Bild bei 5 bis 20 Bewohnern im Raum (nur wenn sie folgt). Gegen die 3 bis 30 ms ihres Sync-Schritts sind das unter 1 Prozent; die Übernahme eines Bewohners (`adopt`, Instanz neu) etwa 100 µs.
+
+Ungeprüft (alles Annahmen aus dem gelesenen Spiel-GML):
+- Ob der Frame-Aufruf des Mods vor oder nach dem Schritt der Instanzen läuft. Läuft er davor, setzt der Spielschritt in `Default` noch ein Bild lang `Pathfinding` (A* wird einmal gerechnet); `nr` im Ruhezustand sagt, wie oft.
+- Ob `npcs_on_step` das Gehirn der Joinerin trotz `ticks_until_run >= 30` weckt (`brain_dead` und `schedule_will_execute` setzen es auf 0). Dann kämpft ihr Gehirn gegen das Folgen; die Prüfung und Übernahme fängt es auf (Test NS2: `adoptions` im Ruhezustand gegen 0).
+- `me.cardinality`/`me.animation` jeder `par_NPC`-Instanz (auch Kinder wie Tiere oder Cameos), `position` als Kopie von x/y, `me.set_cardinality`, `pathfinding_agent.clear_all_reservations`, `fsm.change_state_instant` aus dem Mod heraus.
+- Ob die Animation der Joinerin aus `me.animation` allein stimmt (Laufen ohne `Pathfinding`): sonst läuft der Bewohner gleitend, aber ohne Schrittbild.
+- `T2R.schedule_reload` bei laufender Aktion (doppelte oder fehlende Aktion), Briefe (NS6); Bewohner auf Reise zwischen Räumen zeigen bis zur Ankunft den Startort (kein Fortschrittswert `pg` gebaut).
+- Ob `location_position.pos` eines laufenden Bewohners im Spiel nachgeführt wird (wenn nicht, ist die Position in einer Zeile veraltet; im selben Raum überschreibt P sie).
+
+Ausgelassen: Fortschritt der Reise (`pg`), Aufholen mit schnellerem Gehen, periodische Sicherung der Zeilen (statt dessen Quittung und Vollliste bei Token-Wechsel), gemeinsame Zwischenfunktion mit `obj_mp_ghost` (eigene kleine Glättung), Versionsnummer nicht angehoben, kein Menüpunkt. Risiken: Flackern oder Dauerübernahmen, wenn ihr Gehirn gegen das Folgen läuft (Schalter `npc_sync` aus); Bewohner an Türen, deren Instanz erst mit der nächsten Zeile verschwindet (bis 2 s bei verlorener Zeile); zwei Gespräche mit demselben Bewohner im 100-ms-Fenster bleiben möglich.
 
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
@@ -727,3 +760,13 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Prüfung des Zweigs (Review): Das Relay fordert bei jedem Verbinden eine Weltkopie an, ohne dass die Mod es weiß (`mp_world_apply_pending` ist dann falsch). Quittierte der Beitretende in dieser Zeit neuere Ereignisse, kürzte der Host sie, und die Kopie senkte die Marke wieder: Ereignisse verloren. Jetzt kürzt der Host nach dem Bau einer Kopie 60 s lang nur bis zu deren Marke (`mp_ev_hold`, `MP_SNAP_HOLD_MS`).
 - Bewusst nicht gebaut: Schritt 6 des Plans (selten ändernde Felder getrennt), tmpfs, null-Felder in `isp`, Ereignismenge. Bekannt und unverändert: der JSON-Bau im Relay-Host liegt außerhalb der Sperre (Rennen schon in Beta 3).
 - Ungeprüft: alles im Spiel (GML nur durch `gmlcheck.sh` und Aufrufprüfung gegen die Spieldaten), Tick-Kosten und `pf`-Werte auf echten Rechnern, Verhalten gegen eine Beta-3-Partnerin, Weltübernahme mit ausstehender Quittung, Geist nach Stillstand. Labortests SD1 bis SD8 in `tests/lab/TESTS.md`, alle offen.
+
+### 06.12.2026 – NPC-Sync Review-Fixes (Zweig feat/npcsync, nur gelesen und offline gebaut, nicht im Labor gelaufen)
+- **B** (Absturzrisiko beim Unfollow): Folgen schreibt nur Host-Proben (`bx/by`) in `location_position.pos`, Unfollow setzt sie nochmals und löscht die Reservierungen. Commit „unfollow starts the brain from the host's last sample ...“.
+- **NS-1** (Bewohner an der Tür bleibt in `Dummy`): `mp_npc_follow_one` setzt `Dummy` wie `Pathfinding` zurück (Marke `start_dummy_walk` weg, `move_spd` null, `Default`). Gleicher Commit.
+- **A4** (`anim_speed` 0 nach Block): `anim_speed = 1` beim Zurücksetzen aus `Pathfinding`. Gleicher Commit.
+- **E**, **NS-2**, **NS-3**, **NS-PERF-1** (Ankunft): `ar` zählt nur, wenn der Host voraus ist (lokal 0, Host 1) oder Ort wechselt; lokal 1, Host 0 wartet. Bei „angekommen“ steht der Bewohner auf der Hostposition. Verfolgte Bewohner im selben Ort bekommen nur `schedule_reload` und `interrupt_npc`, keine neue Instanz (zählt nicht als Adoption). Commit „arrival drift only when the host is ahead ...“.
+- **NS-5** (Animation nach Halt): Halt merkt Animation und Blick, Loslassen setzt sie zurück. Commit „a hold gives the villager its animation and facing back“.
+- **NS-6** (Caldarus): `npt` nur, wenn die Instanz hier existiert. Commit „talk event only for a villager that is here ...“.
+- **A3**, **NS-PERF-4** (Doku): 34 statt 56 Bewohner, Ruhelast der Vollprobe richtiggestellt, Labortests NS14 und NS15. Commit „NpcId.LEN is 34 ...“.
+- Offen: NS6 (doppelte Ankunftsaktionen) bleibt Laborfrage. Soft-Adoption (verfolgt, gleicher Ort) und Zurückhalten bei lokal vorne sind im Labor mit NS14 zu prüfen.
