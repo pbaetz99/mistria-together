@@ -970,15 +970,23 @@ function mp_lab_npc_check(_cmd) {
     else if _cmd == "off" { _g.chk = false; }
     else if _cmd == "reset" {
         _g.nchk = 0;  _g.bad = 0;  _g.why = "";  _g.latent = 0;  _g.guard = 0;  _g.gwhy = "";  _g.shut = 0;
-        _g.ops = array_create(MP_NPC_OP_LEN, 0);  _g.no = array_create(MP_NPC_OP_LEN, 0);
+        _g.ops = array_create(MP_NPC_OP_LEN, 0);  _g.no = array_create(MP_NPC_OP_LEN, 0);  _g.closed = {};
     }
     var _ph = array_create(MP_NPC_SPIEL + 1, 0);
     if NPCS != undefined { var _st = mp_npc_st(); for (var _i = 0; _i < NpcId.LEN; _i++) { _ph[mp_npc_phase(_st, _i)]++; } }
     return {
         on: _g.chk, frames: _g.fr, checked: _g.nchk, bad: _g.bad, why: _g.why, latent: _g.latent, guard: _g.guard, guard_why: _g.gwhy,
-        shut: _g.shut, done: _g.ops, refused: _g.no, ends_pending: _g.npend, phases: _ph,
+        shut: _g.shut, closed: _g[$ "closed"] ?? {}, done: _g.ops, refused: _g.no, ends_pending: _g.npend, phases: _ph,
         room: CURRENT_LOCATION_ID, clock: CLOCK.time, hour: CLOCK.hour(), mpd: MINUTES_PER_DAY,
     };
+}
+
+// Lab: frames the sync's door (mp_npc_open) was shut, by the first reason that shut it.
+function mp_lab_npc_shut_count(_g, _st) {
+    var _why = game_paused() ? "paused" : (mp_asleep() ? "asleep" : (mp_local_only() ? format("local r{} s{} h{} c{}", global.mp_resync_wait,
+        global.mp_synced_cal, global.mp_host_cal, CALENDAR.time) : (global[$ "mp_fade"] != undefined ? "fade" : (mp_npc_scene() ? "scene" : "talk"))));
+    if _g[$ "closed"] == undefined { _g.closed = {}; }
+    _g.closed[$ _why] = (_g.closed[$ _why] ?? 0) + 1;
 }
 
 // Room-change loop (lab only, run each frame from MpBoot.gml): every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,

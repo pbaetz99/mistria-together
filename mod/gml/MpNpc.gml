@@ -713,7 +713,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
 function mp_npc_frame() {
     var _g  = mp_npc_g();
     var _st = global[$ "mp_npc"];
-    if mp_npc_open(_st) { _g.fr++; }
+    if mp_npc_open(_st) { _g.fr++; } else if _g.chk { mp_lab_npc_shut_count(_g, _st); }
     mp_npc_pend_tick();
     if _st == undefined || !_st.live || mp_is_host() { if _g.chk { mp_npc_check(_st, _g); } return; }
     var _now = current_time();
