@@ -283,8 +283,11 @@ function mp_bed_wait_tick() {
     var _pzw = global.mp_partner != undefined && (global.mp_partner[$ "zw"] == true || global.mp_partner[$ "zz"] == true);
     var _was = global.mp_partner_zw;
     global.mp_partner_zw = _pzw;
-    // Not while we lie there too (the night starts anyway) or sit on our own end-of-day screen.
-    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep() { mp_presence_toast("toast_went_to_bed", true); }
+    // Not while we lie there too (the night starts anyway), sit on our own end-of-day screen, or at 2:00, when the partner
+    // fainted (her clock can run a few seconds behind his).
+    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep() && CLOCK.time < hours(25) + minutes(59) {
+        mp_presence_toast("toast_went_to_bed", true);
+    }
 
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }
