@@ -111,6 +111,8 @@ function mp_grid_take_terrain(_b, _emit) {
 function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
     var w_cells = GRID.dims.x;
     var n_len   = array_length(cur_gk);
+    // Ground first, water after: write_ground clears the watered flag of the whole 2x2 tile (Terrain.gml:28), so a tile tilled
+    // in the rain (Hoe.gml:44) arrived with its top row dry when tgk and tw went out cell by cell.
     for (var ni = 0; ni < n_len; ni++) {
         var new_gk = cur_gk[ni];
         var old_gk = prev_gk[ni];
@@ -119,6 +121,8 @@ function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
             var cx = ni - cy * w_cells;
             mp_emit_event({ k: "tgk", cx: cx, cy: cy, gk: new_gk });
         }
+    }
+    for (var ni = 0; ni < n_len; ni++) {
         var new_w = cur_w[ni];
         var old_w = prev_w[ni];
         if new_w != old_w {
