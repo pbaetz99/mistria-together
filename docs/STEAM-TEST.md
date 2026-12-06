@@ -62,7 +62,7 @@ Menü (Beitritt: Adresse leer lassen, sie wird nicht gebraucht). Ablauf: `tests/
 Die Ausgabe hat Zeilen mit `OK` oder `FAIL` und endet mit `RESULT: OK` oder `RESULT: FAILED`.
 
 1. `Steam started. You are <Name>` – Steam wurde gefunden und angemeldet.
-2. `Friend found` – die Freundin bzw. der Freund wird als „spielt App 480/2142790“ erkannt.
+2. `Friend found` – die Mitspielerin bzw. der Mitspieler wird als „spielt App 480/2142790“ erkannt.
 3. `Messages arrive ... after N s` – Steam hat die Verbindung aufgebaut. Merken: N Sekunden.
 4. `Round trips: ... ms` – Ping hin und zurück. Gut: unter 80 ms. Zahlen notieren.
 5. `One 512 KiB message arrived whole` – größte Nachricht des Relays, Zeit notieren.

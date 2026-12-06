@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.4
+
+- Lag der Joinerin in Menüs und Zwischensequenzen behoben (Rasterscan lief bei Pause heiß).
+- Titel-Co-op: nur der Host wählt Weiter/Neu/Laden, die Joinerin startet von selbst; Co-op-Spielstände markiert; Farmname vom Host.
+- Questbelohnungen (Gegenstände) für beide, Überlauf landet privat vor den Füßen.
+- Relay: Update-Download ohne 20-s-Stocken, Fenster-Relay baut Updates ein, Hinweisfenster nach vorn.
+
 ## 06.12.2026 – Spielstand-Marken und Farmname des Hosts (feat/title-hostdecides)
 
 - Neu `MpSaves.gml`: Load Game zeigt „Co-op host“ / „Co-op guest“ / „Backup“ hinter dem Namen (MMAPI-Datei je Farm, Regel `deulo_mp_save_adopted` aus MpMenu geteilt), Cursor des Hosts im Co-op-Ablauf auf seiner neuesten Co-op-Zeile, Farmname-Feld der Joinerin gesperrt. `MpWorld.gml`: `farm_name` im Header, geprueft uebernommen (`mp_world_farm_name`). `MpTitle.gml`: Joinerin startet mit ihrem neuesten Co-op-guest-Stand, sonst New Game. Texte `save_tag_*` in eng.toml. Labor SG1-SG8, TC9f/g offen.
