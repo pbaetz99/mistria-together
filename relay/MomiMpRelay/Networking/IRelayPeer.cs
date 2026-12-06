@@ -61,7 +61,12 @@ sealed class LiteNetPeer(NetPeer peer) : IRelayPeer
 
     public bool IsConnected => peer.ConnectionState == ConnectionState.Connected;
 
-    public void Send(byte[] packet) => peer.Send(packet, DeliveryMethod.ReliableOrdered);
+    public void Send(byte[] packet)
+    {
+        peer.Send(packet, DeliveryMethod.ReliableOrdered);
+        // Hand the packet to the socket now instead of at the next 15 ms library tick (asynchronous, cheap).
+        peer.NetManager.TriggerUpdate();
+    }
 
     public void Disconnect(RejectReason? reason = null)
     {

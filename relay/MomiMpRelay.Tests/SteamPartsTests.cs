@@ -23,6 +23,17 @@ public sealed class SteamPartsTests
     }
 
     [Fact]
+    public void StateGateWithoutGapPassesEveryChangeAndNoRepeat()
+    {
+        var gate = new StateSendGate(TimeSpan.Zero); // the UDP joiner: a watcher can fire twice for one write
+
+        Assert.True(gate.ShouldSend("a", 1000));
+        Assert.False(gate.ShouldSend("a", 1000));
+        Assert.True(gate.ShouldSend("b", 1000));
+        Assert.False(gate.ShouldSend("b", 9000));
+    }
+
+    [Fact]
     public void RuntimeStartsSteamOnlyWhenAskedAndWhileTheGameRuns()
     {
         var net = new FakeSteamNetwork();

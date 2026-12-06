@@ -99,8 +99,9 @@ public sealed class RelayClient
     async Task SendLoop(IRelayPeer peer, CancellationToken ct)
     {
         var stateSent = false;
-        // Steam: a state goes out only when out.json changed, and at most every 100 ms (the plan's limit for that path).
-        var gate = peer.ThrottlesStates ? new StateSendGate(TimeSpan.FromMilliseconds(100)) : null;
+        // A state goes out only when out.json changed (a watcher event can fire twice for one write); Steam also waits
+        // at least 100 ms between states (the plan's limit for that path).
+        var gate = new StateSendGate(peer.ThrottlesStates ? TimeSpan.FromMilliseconds(100) : TimeSpan.Zero);
         using var outWatcher = new OutFileWatcher(_outPath);
         while (!ct.IsCancellationRequested)
         {
@@ -118,7 +119,7 @@ public sealed class RelayClient
                 }
                 var raw = await RelayFileStore.ReadCurrentTextSharedAsync(_outPath, ct);
                 var state = raw is null ? null : PlayerState.Parse(raw);
-                if (state is not null && (gate is null || gate.ShouldSend(raw!, Environment.TickCount64)))
+                if (state is not null && gate.ShouldSend(raw!, Environment.TickCount64))
                 {
                     RelayTransport.Send(peer, state, ct);
                     stateSent = true;
@@ -126,7 +127,7 @@ public sealed class RelayClient
                 // The host drops a crash report from a session that has not sent its player state yet.
                 if (stateSent)
                     _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
-                await outWatcher.WaitAsync(gate is not null, ct); // wakes when out.json changes, else after at most 100 ms
+                await outWatcher.WaitAsync(peer.ThrottlesStates, ct); // wakes when out.json changes, else after at most 100 ms
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { RelayLogger.Error($"[CLIENT] Send: {ex.Message}"); return; }

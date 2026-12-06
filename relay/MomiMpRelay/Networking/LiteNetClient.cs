@@ -41,7 +41,12 @@ sealed class LiteNetClientLink : IClientLink
                 _failure = closed.StatusKey;
                 _incoming.Writer.TryComplete();
                 _connected.TrySetException(new IOException($"Connection to {peer.Address} was closed: {closed.Reason}."));
-            }));
+            }))
+        {
+            // Packets go to the channel (thread-safe) from the receive thread instead of waiting for the next 10 ms poll.
+            // Connect and disconnect stay on PollEvents, so their order against data is unchanged on that side.
+            UnsyncedReceiveEvent = true,
+        };
     }
 
     public ChannelReader<RelayPacket> Incoming => _incoming.Reader;
