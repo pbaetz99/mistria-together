@@ -19,6 +19,9 @@ public sealed class SnapshotReceiver : IDisposable
 
     public SnapshotReceiver(string mpDir) => _mpDir = mpDir;
 
+    /// <summary>True while a snapshot is being received (an update download waits for it).</summary>
+    public bool InProgress => _snapshotInProgress;
+
     public async Task HandleAsync(IMpControlMessage message, CancellationToken ct)
     {
         switch (message)

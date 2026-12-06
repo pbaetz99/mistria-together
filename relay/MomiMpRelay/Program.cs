@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MomiMpRelay.Configuration;
@@ -10,6 +9,7 @@ using MomiMpRelay.Models;
 using MomiMpRelay.Networking;
 using MomiMpRelay.Status;
 using MomiMpRelay.Steam;
+using MomiMpRelay.Update;
 
 namespace MomiMpRelay;
 
@@ -31,6 +31,9 @@ static class Program
             PrintUsage();
             return 0;
         }
+
+        if (UpdateCli.IsMode(firstArg))
+            return UpdateCli.Run(firstArg, args[1..], Console.Out, Console.Error);
 
         bool firstIsFlag = !noArgs && args[0].StartsWith('-');
         string mode = (noArgs || firstIsFlag) ? "auto" : args[0].ToLowerInvariant();
@@ -59,6 +62,8 @@ static class Program
                 joinCode = args[++i];
             else if (args[i] == "--instance" && i + 1 < args.Length)
                 instanceId = args[++i];
+            else if (args[i] == UpdateRestart.Flag && i + 1 < args.Length)
+                i++; // read below (UpdateRestart.NonceOf); its value must not be taken for a host name
             else if (args[i] == "--steam")
                 hostSteam = true;
             else if (args[i] == "--game-dir" && i + 1 < args.Length)
@@ -94,7 +99,9 @@ static class Program
         RelayLogger.AttachFile(mpDir);
         // One relay per game folder. A second one (autostart plus a double-click) would fight over the same files
         // and be turned away by the host as "session full"; it leaves quietly instead.
-        var instance = AcquireSingleInstance(mpDir);
+        // A relay that was just replaced by an update waits for the old one to let go of the folder.
+        var restartNonce = UpdateRestart.NonceOf(args);
+        var instance = InstanceLock.Acquire(mpDir, restartNonce is null ? TimeSpan.Zero : TimeSpan.FromSeconds(15));
         if (instance is null)
         {
             RelayLogger.Info($"[MOMI-MP] A relay is already running for {mpDir}; exiting.");
@@ -102,6 +109,13 @@ static class Program
         }
         Directory.CreateDirectory(mpDir);
         RelayFileStore.CleanupTemporaryFiles(mpDir);
+        var update = UpdateKit.For(mpDir, UpdateKeys.Public);
+        if (restartNonce is not null)
+        {
+            UpdateRestart.WriteOk(update.Store, restartNonce);
+            UpdateInstaller.MarkDone(update.Store);
+            RelayLogger.Info($"[UPDATE] restart_ok written (relay restarted after an update, seq {update.Store.InstalledSeq}).");
+        }
         string outPath = Path.Combine(mpDir, "out.json");
         string remotePath = Path.Combine(mpDir, "remote.json");
 
@@ -119,17 +133,24 @@ static class Program
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
         var crash = new CrashReporter(mpDir);
         var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
+        var (service, installer, exePath) = StartUpdates(update, mpDir, gameDir, cts);
+        var serviceTask = service is null ? Task.CompletedTask : Task.Run(async () =>
+        {
+            await service.RunAsync(cts.Token);
+            if (service.RestartWanted)
+                cts.Cancel(); // ends the relay; the restart follows below
+        });
         // Started by hand, Steam runs as long as the relay does; in auto mode it follows the game (SteamSetup.GameAlive).
         RelayHost NewHost(int hostPort, string code, IPeerListener? steam) =>
-            new(portOverride ?? hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, steam, crash);
+            new(portOverride ?? hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, steam, crash, update);
         IPeerListener HostSteam(bool handStarted) => SteamSetup.Host(steamOptions, mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir));
         // In auto mode the Steam box of the game opens and closes this door without restarting the host (UDP peers stay).
         SteamDoor? door = null;
         RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
             hostName.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase)
                 ? new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
-                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash)
-                : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash);
+                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash, update)
+                : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash, update);
         // The invitation the guest was shown (host, token) lives here, not in a file; the game names it by number.
         var invites = new InviteStore();
         var waitAlive = SteamSetup.GameAlive(mpDir);
@@ -145,7 +166,7 @@ static class Program
             // Invited by a friend: the host is the one who sent it; their token is the key, the code only if there is none.
             return new RelayClient(RelayControl.SteamAddress, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
                 SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive,
-                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash).RunAsync(token);
+                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash, update).RunAsync(token);
         }
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) =>
@@ -182,7 +203,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await Task.WhenAll(statusTask, crashTask);
+                await Task.WhenAll(statusTask, crashTask, serviceTask);
             }
             catch { }
             reporter.TryDelete();
@@ -199,29 +220,76 @@ static class Program
             }
             catch { }
         }
-        GC.KeepAlive(instance); // held until the process ends
+        if (service?.RestartWanted == true && installer is not null && exePath is not null)
+        {
+            instance.Dispose(); // the new relay needs the folder
+            return await RestartAfterUpdateAsync(update.Store, installer, exePath, args);
+        }
+        instance.Dispose();
         return exitCode;
     }
 
     /// <summary>
-    /// A named mutex per relay folder (so lab instances and tests with their own --dir still run side by side).
-    /// Taken on the main thread before the first await; null when another relay holds it.
+    /// The update service, only where it can work: Windows, a key built in, and this process is MomiMpRelay.exe (never "dotnet").
+    /// Logs one line saying what it found, so the first real update starts from known paths.
     /// </summary>
-    static Mutex? AcquireSingleInstance(string mpDir)
+    static (UpdateService? Service, UpdateInstaller? Installer, string? ExePath) StartUpdates(UpdateKit kit, string mpDir, string? gameDir, CancellationTokenSource cts)
     {
-        var path = Path.GetFullPath(mpDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (OperatingSystem.IsWindows())
-            path = path.ToUpperInvariant();
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..16];
-        var mutex = new Mutex(false, @"Global\MomiMpRelay-" + hash);
+        var exe = Environment.ProcessPath;
+        if (!OperatingSystem.IsWindows() || exe is null || UpdateKeys.Public is null
+            || !Path.GetFileNameWithoutExtension(exe).Equals("MomiMpRelay", StringComparison.OrdinalIgnoreCase))
+        {
+            RelayLogger.Info($"[UPDATE] installing is off here (bundles are still passed on); key {(UpdateKeys.Public is null ? "missing" : "built in")}.");
+            return (null, null, null);
+        }
+        var momi = new MomiRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MistriaMultiplayer", "momi"));
+        var probe = new GameProbe(mpDir);
+        var installer = new UpdateInstaller(kit.Store, kit.Key, () => GameLocator.Find(gameDir), exe, probe, momi);
+        RelayLogger.Info($"[UPDATE] ready: key {Convert.ToHexString(UpdateKeys.Public)[..8]}, exe {exe}, game {GameLocator.Find(gameDir) ?? "not found"}, seq {kit.Store.InstalledSeq}.");
+        return (new UpdateService(kit.Store, installer, probe), installer, exe);
+    }
+
+    /// <summary>
+    /// Starts the new relay and waits for its restart_ok. Without it the new process is ended by its process object (never by name),
+    /// the old exe and mod come back, and the old relay starts again.
+    /// </summary>
+    static async Task<int> RestartAfterUpdateAsync(UpdateStore store, UpdateInstaller installer, string exePath, string[] args)
+    {
+        RelayLogger.Info("[UPDATE] restarting with the new relay.");
+        var nonce = UpdateRestart.NewNonce();
+        System.Diagnostics.Process? child = null;
         try
         {
-            if (mutex.WaitOne(0))
-                return mutex;
+            child = UpdateRestart.Start(exePath, args, nonce);
         }
-        catch (AbandonedMutexException) { return mutex; } // the previous relay ended without letting go
-        mutex.Dispose();
-        return null;
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { RelayLogger.Error($"[UPDATE] could not start the new relay: {ex.Message}"); }
+        if (child is not null && await UpdateRestart.WaitOkAsync(store, nonce, TimeSpan.FromSeconds(20)))
+        {
+            RelayLogger.Info("[UPDATE] new relay is up.");
+            return 0;
+        }
+        RelayLogger.Error("[UPDATE] restart_ok missing; going back to the old version.");
+        try
+        {
+            if (child is { HasExited: false })
+            {
+                child.Kill();
+                child.WaitForExit(5000); // the exe stays locked until the process is really gone, and the rollback renames it
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        try
+        {
+            if (await installer.RollBackAfterBadRestartAsync("the new relay did not start", CancellationToken.None) is { } problem)
+                RelayLogger.Error("[UPDATE] " + problem);
+            UpdateRestart.Start(exePath, args, UpdateRestart.NewNonce());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            RelayLogger.Error($"[UPDATE] rollback after a bad restart failed: {ex.Message}");
+            return 1;
+        }
+        return 1;
     }
 
     static async Task<RelayControl?> ReadControlAsync(string path, CancellationToken ct)
@@ -253,6 +321,7 @@ static class Program
         Console.WriteLine("  MomiMpRelay join [<ip>|steam] [--port N] [--dir <path>] [--code <c>]");
         Console.WriteLine("  MomiMpRelay steam-probe [--appid 480] [--partner <steamid64>] [--game-dir <path>]");
         Console.WriteLine("  MomiMpRelay steam-exports [--game-dir <path>]");
+        Console.WriteLine("  MomiMpRelay update-keygen | update-pack | update-verify   (publisher side, see tools/publish-update.sh)");
         Console.WriteLine();
         Console.WriteLine("--code <c>   : join code both sides must share; overrides join_code in mp_control.json");
         Console.WriteLine("--steam      : the host also takes friends over Steam (next to the UDP port)");

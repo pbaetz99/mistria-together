@@ -59,6 +59,20 @@ try {
     $lnk.Save()
     Ok 'Es startet ab jetzt mit Windows, unsichtbar im Hintergrund.'
 
+    # Tell the relay which update this package already contains, so it does not fetch the same one again (never lowers a newer stand).
+    $seqFile = Join-Path $PSScriptRoot 'update-seq.txt'
+    $seq = 0
+    if ((Test-Path -LiteralPath $seqFile) -and [long]::TryParse((Get-Content -LiteralPath $seqFile -Raw).Trim(), [ref]$seq) -and $seq -gt 0) {
+        $updDir  = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
+        $instFile = Join-Path $updDir 'installed.json'
+        $have = 0
+        if (Test-Path -LiteralPath $instFile) { try { $have = [long](Get-Content -LiteralPath $instFile -Raw | ConvertFrom-Json).seq } catch { $have = 0 } }
+        if ($seq -gt $have) {
+            New-Item -ItemType Directory -Force $updDir | Out-Null
+            @{ seq = $seq; version = $version; id = ''; at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath $instFile -Encoding UTF8
+        }
+    }
+
     Step '6/6  Verbindungsprogramm starten'
     Start-Process -FilePath $RelayExe -WorkingDirectory $AppDir
     Start-Sleep -Seconds 2

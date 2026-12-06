@@ -7,6 +7,7 @@ using MomiMpRelay.Models;
 using MomiMpRelay.Networking;
 using MomiMpRelay.Snapshots;
 using MomiMpRelay.Status;
+using MomiMpRelay.Update;
 
 namespace MomiMpRelay.Modes;
 
@@ -17,9 +18,13 @@ public sealed class RelayClient
     readonly IClientTransport _transport;
     readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
     readonly SemaphoreSlim _writeLock = new(1, 1);
+    readonly UpdateKit? _update;
+    volatile bool _stateSent; // the host knows our player id
+    volatile SnapshotReceiver? _snapshot;
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
-        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null)
+        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null)
     {
+        _update = update;
         _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
         _codeUsable = RelayProtocol.IsUsableCode(joinCode);
@@ -63,13 +68,16 @@ public sealed class RelayClient
                 using var linkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 // Every (re)connect needs a fresh world: events sent while we were away are lost.
                 RelayTransport.Send(peer, new SnapshotRequest(), linkCts.Token);
+                _stateSent = false;
+                var transfer = _update?.NewTransfer(new PeerUpdateLink(peer), () => _stateSent, () => _snapshot?.InProgress == true);
                 var send = SendLoop(peer, linkCts.Token);
-                var receive = ReceiveLoop(open.Incoming, linkCts.Token);
+                var receive = ReceiveLoop(open.Incoming, transfer, linkCts.Token);
+                var updating = transfer is null ? Task.CompletedTask : UpdateKit.RunLoopAsync(transfer, linkCts.Token);
                 await Task.WhenAny(send, receive);
                 await linkCts.CancelAsync();
                 try
                 {
-                    await Task.WhenAll(send, receive);
+                    await Task.WhenAll(send, receive, updating);
                 }
                 catch { }
                 failure = open.Failure;
@@ -115,7 +123,6 @@ public sealed class RelayClient
 
     async Task SendLoop(IRelayPeer peer, CancellationToken ct)
     {
-        var stateSent = false;
         // A state goes out only when out.json changed (a watcher event can fire twice for one write); Steam also waits
         // at least 100 ms between states (the plan's limit for that path).
         var gate = new StateSendGate(peer.ThrottlesStates ? TimeSpan.FromMilliseconds(100) : TimeSpan.Zero);
@@ -139,10 +146,10 @@ public sealed class RelayClient
                 if (raw is not null && gate.ShouldSend(raw, Environment.TickCount64) && PlayerState.Parse(raw) is { } state)
                 {
                     RelayTransport.Send(peer, state, ct);
-                    stateSent = true;
+                    _stateSent = true;
                 }
                 // The host drops a crash report from a session that has not sent its player state yet.
-                if (stateSent)
+                if (_stateSent)
                     _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
                 await outWatcher.WaitAsync(peer.ThrottlesStates, ct); // wakes when out.json changes, else after at most 100 ms
             }
@@ -151,9 +158,10 @@ public sealed class RelayClient
         }
     }
 
-    async Task ReceiveLoop(ChannelReader<RelayPacket> messages, CancellationToken ct)
+    async Task ReceiveLoop(ChannelReader<RelayPacket> messages, UpdateTransfer? transfer, CancellationToken ct)
     {
         using var snap = new SnapshotReceiver(_mpDir);
+        _snapshot = snap;
         var crashGate = CrashIntake.NewSessionGate();
         try
         {
@@ -161,7 +169,7 @@ public sealed class RelayClient
             {
                 try
                 {
-                    await HandlePacket(snap, crashGate, packet, ct);
+                    await HandlePacket(snap, crashGate, transfer, packet, ct);
                 }
                 catch (OperationCanceledException) { throw; }
                 // One packet that fails (a snapshot file the disk refuses, say) must not drop the link and force a reconnect.
@@ -171,7 +179,7 @@ public sealed class RelayClient
         catch (OperationCanceledException) { }
     }
 
-    async Task HandlePacket(SnapshotReceiver snap, IntervalGate crashGate, RelayPacket packet, CancellationToken ct)
+    async Task HandlePacket(SnapshotReceiver snap, IntervalGate crashGate, UpdateTransfer? transfer, RelayPacket packet, CancellationToken ct)
     {
         if (packet.Kind == RelayPacketKind.CrashReport)
         {
@@ -185,10 +193,21 @@ public sealed class RelayClient
                 await snap.HandleChunkAsync(chunk.FileId, chunk.Sequence, chunk.Data, ct);
             return;
         }
+        if (packet.Kind == RelayPacketKind.UpdateChunk)
+        {
+            if (transfer is not null)
+                await transfer.OnChunkAsync(packet, ct);
+            return;
+        }
         if (packet.Kind != RelayPacketKind.Json)
             return;
         var message = RelayMessageParser.Parse(Encoding.UTF8.GetString(packet.Data));
-        if (message is IMpControlMessage control)
+        if (message is IUpdateControl updateControl)
+        {
+            if (transfer is not null)
+                await transfer.OnControlAsync(updateControl, ct);
+        }
+        else if (message is IMpControlMessage control)
             await snap.HandleAsync(control, ct);
         else if (message is RelayStateUpdate update)
             // Written like the host writes its remote.json: whole file, then moved into place, so the game never reads a half one.

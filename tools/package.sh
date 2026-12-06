@@ -34,6 +34,8 @@ cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
 cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
 printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
   "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
+# Update counter of the bundle published with this package (publish-update.sh sets it); 0 = none. Setup.ps1 turns it into installed.json.
+printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
 if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows (dort teilen)
   "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$WIN" /my-files
 fi

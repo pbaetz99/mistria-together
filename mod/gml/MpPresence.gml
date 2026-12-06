@@ -421,3 +421,44 @@ function mp_indicator_hide(_rt) {
     _ind.kind = "";
     if (_ind.anchor == ANCHOR && !_ind.plate.freed && !_ind.plate.marked_for_death) { _ind.plate.set_alpha(0); }
 }
+
+// ---------------------------------------------------------------- update toasts
+
+#macro MP_UPDATE_POLL_US 2000000   // microseconds between reads of mp_update.json (its own clock: Solo has no frame counter)
+
+// Reads what the relay says about its updates (mp_update.json) and toasts each (state, seq) once, Solo included.
+// "Seen" lives in update_seen.json, which only the mod writes: { staged: seq, installed: seq, failed: seq }.
+function mp_update_tick() {
+    var _rt  = __deulo_multiplayer_runtime();
+    var _now = get_timer();
+    if (_now - (_rt[$ "upd_t"] ?? -MP_UPDATE_POLL_US) < MP_UPDATE_POLL_US) { return; }
+    _rt.upd_t = _now;
+    if (!instance_exists(obj_ari) || ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
+    var _u = try_read_json_file(mp_dir() + "/mp_update.json", undefined, false);
+    if (!is_struct(_u)) { return; }
+    var _state = _u[$ "state"];
+    var _seq   = _u[$ "seq"];
+    if (!is_string(_state) || !is_real(_seq)) { return; }
+    var _key = undefined;
+    var _arg = "";
+    if (_state == "staged") { _key = "toast_update_ready"; }
+    else if (_state == "failed") { _key = "toast_update_failed"; }
+    else if (_state == "installed") {
+        // Only a new mod is news, and only once it really runs (a game started during the install still has the old one).
+        if (_u[$ "mod_changed"] != true) { _key = ""; }
+        else if (_u[$ "version"] == DEULO_MP_VERSION) { _key = "toast_updated"; _arg = DEULO_MP_VERSION; }
+    }
+    if (_key == undefined) { return; }
+    var _file = mp_dir() + "/update_seen.json";
+    var _seen = _rt[$ "upd_seen"];
+    if (_seen == undefined) {
+        _seen = try_read_json_file(_file, undefined, false);
+        if (!is_struct(_seen)) { _seen = {}; }
+        _rt.upd_seen = _seen;
+    }
+    if (_seen[$ _state] == _seq) { return; }
+    if (_key != "") { create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_arg])), MP_PRESENCE_TOAST_DUCK); }
+    _seen[$ _state] = _seq;
+    try { save_text_file(_file, json_stringify(_seen)); }
+    catch (_e) { show_debug_message("[MOMI-MP] could not save update_seen.json: " + string(_e)); }
+}

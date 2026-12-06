@@ -23,6 +23,14 @@ Nur wenn ihr es ausprobieren wollt. Ohne das Häkchen bleibt Steam aus und alles
    Ohne Einladung (nur "Spiel beitreten") fragt das Spiel nach dem Einladungscode; den bekommst du von ihm (Co-op-Menü, "Invite code").
 5. Klappt es nicht oder nur halb: Uhrzeit und was du gesehen hast aufschreiben. Das ist der Test.
 
+Ab jetzt kommen Updates von selbst
+----------------------------------
+Mit diesem Paket (Setup.bat oder die Schritte unten, ein letztes Mal von Hand) aktualisiert sich der Mod ab jetzt allein:
+Das Verbindungsprogramm lädt ein neues Update im Hintergrund, sobald du mit ihm verbunden bist, und baut es ein, wenn das Spiel
+etwa 20 Sekunden geschlossen ist. Im Spiel erscheint "An update is ready ..." und nach dem Einbau "Updated to ...". Du musst nichts
+tun außer das Spiel zu schließen. Geht ein Update schief, bleibt dein alter Stand erhalten. Klappt es nicht, schick uns die Datei
+relay.log (%LOCALAPPDATA%\FieldsOfMistria\momi_mp).
+
 
 Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 habt)
 -----------------------------------------------------------------------------

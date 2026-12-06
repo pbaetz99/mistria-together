@@ -41,4 +41,12 @@ public static class RelayLimits
     public static readonly TimeSpan CrashSendMinInterval = TimeSpan.FromMinutes(1);
     /// <summary>Receive side is looser than the send side: network delay or a resend must not make two honest reports, sent a minute apart, look like a burst.</summary>
     public static readonly TimeSpan CrashReceiveMinInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>Update bundle (.mmpu), docs/PLAN-AUTOUPDATE.md: whole file, piece size, pieces per request, gap between requests, tries per bundle.</summary>
+    public const long MaxUpdateBundleBytes = 200L * 1024 * 1024;
+    public const int UpdateChunkBytes = SnapshotChunkBytes;
+    public const int UpdateWindowChunks = 32;
+    public const int UpdateIdPrefixBytes = 8;
+    public const int MaxUpdateAttempts = 3;
+    public static readonly TimeSpan UpdateRequestMinInterval = TimeSpan.FromMilliseconds(100);
 }

@@ -50,6 +50,7 @@ function deulo_multiplayer_frame() {
     var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_due)
     _rt.pf_last = _now_us;
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
+    mp_update_tick(); // update toasts (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
     deulo_mp_menu_redraw_tick();

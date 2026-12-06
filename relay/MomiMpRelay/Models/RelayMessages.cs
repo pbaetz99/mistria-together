@@ -42,6 +42,8 @@ public enum RelayPacketKind : byte
     SnapshotChunk = 2,
     /// <summary>Crash report for the partner: int32 LE length of the error part, the error_log.json bytes, then the log tail.</summary>
     CrashReport = 3,
+    /// <summary>A piece of an update bundle: 8 bytes of the bundle id, int32 LE piece number, then the data (see Update/UpdateTransfer).</summary>
+    UpdateChunk = 4,
 }
 
 public readonly record struct RelayPacket(RelayPacketKind Kind, byte[] Data);
@@ -55,6 +57,8 @@ public enum SnapshotFileId : byte
 public readonly record struct SnapshotChunk(SnapshotFileId FileId, int Sequence, byte[] Data);
 
 public readonly record struct CrashReportData(byte[] Error, byte[] Log);
+
+public readonly record struct UpdateChunkData(byte[] IdPrefix, int Index, byte[] Data);
 
 [JsonConverter(typeof(RelayControlJsonConverter))]
 public sealed record RelayControl
@@ -204,6 +208,45 @@ public sealed record SnapshotBegin(
 public sealed record SnapshotEnd(
     [property: JsonPropertyName("name")] string Name) : MpControlMessage("snap_end");
 
+/// <summary>The three update messages (docs/PLAN-AUTOUPDATE.md section 6). An old relay drops them like any unknown mp_msg.</summary>
+public interface IUpdateControl : IMpControlMessage { }
+
+public sealed record UpdateOffer(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("seq")] long Seq,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("size")] long Size,
+    [property: JsonPropertyName("chunks")] int Chunks) : MpControlMessage("upd_offer"), IUpdateControl
+{
+    public static int ChunksFor(long size) => (int)((size + RelayLimits.UpdateChunkBytes - 1) / RelayLimits.UpdateChunkBytes);
+
+    public bool IsValid() => UpdateIds.IsId(Id) && Seq >= 1 && UpdateIds.IsVersion(Version) &&
+        Size is >= 1 and <= RelayLimits.MaxUpdateBundleBytes && Chunks == ChunksFor(Size);
+}
+
+public sealed record UpdateGet(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("from")] int From,
+    [property: JsonPropertyName("count")] int Count) : MpControlMessage("upd_get"), IUpdateControl
+{
+    public bool IsValid() => UpdateIds.IsId(Id) && From >= 0 && Count is >= 1 and <= RelayLimits.UpdateWindowChunks;
+}
+
+public sealed record UpdateGone(
+    [property: JsonPropertyName("id")] string Id) : MpControlMessage("upd_gone"), IUpdateControl
+{
+    public bool IsValid() => UpdateIds.IsId(Id);
+}
+
+public static class UpdateIds
+{
+    /// <summary>64 lower-case hex characters (SHA256 of the bundle file).</summary>
+    public static bool IsId(string? id) => id is { Length: 64 } && id.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+
+    /// <summary>1 to 64 printable ASCII characters.</summary>
+    public static bool IsVersion(string? version) => version is { Length: >= 1 and <= 64 } && version.All(c => c is >= ' ' and <= '~');
+}
+
 public sealed record PlayerState(string PlayerId, JsonObject Payload) : IRelayMessage
 {
     public string Identifier => "player_id";
@@ -278,6 +321,9 @@ public static class RelayMessageParser
         "snap_done" => node.Deserialize<SnapshotDone>(),
         "snap_begin" => node.Deserialize<SnapshotBegin>(),
         "snap_end" => node.Deserialize<SnapshotEnd>(),
+        "upd_offer" => node.Deserialize<UpdateOffer>() is { } o && o.IsValid() ? o : null,
+        "upd_get" => node.Deserialize<UpdateGet>() is { } g && g.IsValid() ? g : null,
+        "upd_gone" => node.Deserialize<UpdateGone>() is { } d && d.IsValid() ? d : null,
         _ => null,
     };
 }
