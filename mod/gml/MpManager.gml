@@ -362,6 +362,7 @@ function mp_write_state() {
         zw:          _zw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
+        mdl:         MAXIMUM_REACHED_DUNGEON_LEVEL, // deepest mine floor: the elevator is shared, like the farm
         appearance:  mp_appearance_cached(),
     };
     mp_out_fill(state);
@@ -454,6 +455,7 @@ function mp_read_state() {
         if string(players[i][$ "player_id"]) != mp_client_id() {
             global.mp_partner = players[i];
             mp_ev_trim(players[i][$ "ea"]);
+            mp_mine_depth_adopt(players[i][$ "mdl"]);
         }
         // One bad state (a mod cosmetic we lack, an odd field) must not stop the partner's events or the next player.
         try { mp_update_ghost(players[i]); } catch (_e) { mp_prog_err("ghost", _e); }
@@ -495,6 +497,12 @@ function mp_read_state() {
             break;
         }
     }
+}
+
+// The partner went deeper in the mine: the elevator and "reached mines level" requirements take her floor too.
+function mp_mine_depth_adopt(_md) {
+    if !is_real(_md) || _md <= MAXIMUM_REACHED_DUNGEON_LEVEL { return; }
+    MAXIMUM_REACHED_DUNGEON_LEVEL = min(floor(_md), MAX_DUNGEON_FLOOR);
 }
 
 function mp_find_ghost(pid) {

@@ -817,6 +817,13 @@ function mp_lab_give(_item, _n) {
     return ARI.inventory.item_id_quantity(string_to_item_id(_item));
 }
 
+// Mine state: floor (0-based, undefined outside), deepest floor reached, health, stamina, monsters in the room.
+function mp_lab_mine() {
+    if !instance_exists(obj_ari) { return "no player"; }
+    return { loc: CURRENT_LOCATION_ID, floor: (DUNGEON_RUNNER == undefined) ? undefined : DUNGEON_RUNNER.current_floor,
+        max: MAXIMUM_REACHED_DUNGEON_LEVEL, hp: ARI.get_health(), st: ARI.get_stamina(), mon: instance_number(par_monster), clk: CLOCK.time };
+}
+
 // ---------------------------------------------------------------- session
 
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
@@ -1058,6 +1065,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ask", mp_lab_ask, { description: "Ask Out / propose to the partner" });
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
+        mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
