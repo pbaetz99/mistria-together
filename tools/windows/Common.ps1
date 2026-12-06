@@ -47,8 +47,9 @@ function Find-GameDir($steam) {
 # Every MomiMpRelay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
 # the new relay would quit at once and the old version keep running.
 function Stop-OwnRelay {
-    Get-Process -Name 'MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Milliseconds 500
+    # Stop-Process only starts the end (asynchronous); wait until the exe file is free before it is replaced or deleted.
+    Get-Process -Name 'MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru |
+        Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
 # Alte, von Hand angelegte Autostart-Verknüpfungen auf eine MomiMpRelay*.exe: sonst startet bei der Anmeldung ein zweites,
