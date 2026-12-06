@@ -1,6 +1,6 @@
 # PLAN V6: Netcode über einen In-Process-Shim
 
-Stand: 06.12.2026, nach Spike P0 und dem Offline-Teil von P1 (Abschnitt 9, „P1 offline“). Plan auf Basis statischer Analyse (nm, readelf, objdump, strings), der GML-Referenz, der Mod- und Relay-Quellen und sechs Recherchen; Abschnitt 8 trägt die Laborbefunde von P0 (Urteil: Go mit Änderungen), alles andere ist weiter nicht im Spiel geprüft. Jede Zahl trägt die Marke (Beleg) oder (Schätzung). Ersetzt die erste Fassung vom 06.12.2026, die unter dem Verbot von Spieleingriffen stand; der Routenvergleich A bis E und der reine Dateikanal als Dauerlösung sind gestrichen, der Dateikanal bleibt nur als Rückfall.
+Stand: 06.12.2026, nach Spike P0, dem Offline-Teil von P1 (Abschnitt 9, „P1 offline“) und Schritt 0 im Spiel (Abschnitt 9, „Schritt 0 im Spiel“: No-go für Linux, Windows offen). Plan auf Basis statischer Analyse (nm, readelf, objdump, strings), der GML-Referenz, der Mod- und Relay-Quellen und sechs Recherchen; Abschnitt 8 trägt die Laborbefunde von P0 (Urteil: Go mit Änderungen), alles andere ist weiter nicht im Spiel geprüft. Jede Zahl trägt die Marke (Beleg) oder (Schätzung). Ersetzt die erste Fassung vom 06.12.2026, die unter dem Verbot von Spieleingriffen stand; der Routenvergleich A bis E und der reine Dateikanal als Dauerlösung sind gestrichen, der Dateikanal bleibt nur als Rückfall.
 
 ## 1. Entscheidung
 
@@ -149,7 +149,7 @@ Dateien (Stand nach P0):
 - `tools/lab.sh`: `MISTRIA_LAB_SHIM=<pfad>` setzt `LD_PRELOAD` nur für das Spiel, `MISTRIA_LAB_FAKE_STEAM=1` schaltet den Fake; startet die EXE direkt, nicht im Container (Containerstart siehe README).
 
 Ergebnis je Messpunkt (Nummern wie in der ersten Fassung; 1b, 5 und 6 kamen im Labor dazu):
-0. Go/No-Go aus vorhandenen pf-Zahlen: in P0 nicht erhoben, wird als erster Schritt von P1 erhoben; die Regel bleibt (Go nur, wenn `fw`+`rd` plus Watcher-Wartezeit auf mindestens einer Seite über etwa 1 ms je Tick liegen oder Windows ohne den Kanal spürbar ruckelt). Nach den Zahlen aus Punkt 4 kostet der Shim-Weg selbst nichts Messbares, die Frage ist nur noch der Gewinn gegen den Dateikanal.
+0. Go/No-Go aus vorhandenen pf-Zahlen: in P0 nicht erhoben, am 06.12.2026 im Spiel erhoben, Ergebnis No-go (Abschnitt 9, „Schritt 0 im Spiel“); ursprünglich: die Regel bleibt (Go nur, wenn `fw`+`rd` plus Watcher-Wartezeit auf mindestens einer Seite über etwa 1 ms je Tick liegen oder Windows ohne den Kanal spürbar ruckelt). Nach den Zahlen aus Punkt 4 kostet der Shim-Weg selbst nichts Messbares, die Frage ist nur noch der Gewinn gegen den Dateikanal.
 1. Preload erreicht den Spielprozess, `steam_unlock_achievement("mp|…")` trifft `SetAchievement`, auch mit Fake-Client: ja (`loaded mp-shim-spike 1 fake=1 pid=…`, `SetAchievement mp took 110 ns`, `/proc/<pid>/maps` zeigt `libmpshim.so`).
 1b. Containerstart der Laborkopie über `_v2-entry-point` der echten Runtime: ja; pressure-vessel reicht `LD_PRELOAD` per `--ld-preloads` durch und exportiert den Shim-Ordner (pv-Log), `shim.log` im Container nennt die Container-PID, `mp|memok` true, 1000 Runden à 20 KB ohne Fehler (Abschnitt 4).
 2. `buffer_get_address` als Adresse für den Shim: **gescheitert.** `ptr`-Userdata ohne Zahlwandlung („expected f64, found userdata“), `string()` zeigt `<user_data 0x…>`, zwei Aufrufe nie `==`, Box-Adresse zeigt nicht auf die Daten (erst Box+32, `dump: +32 -> magic`). `process_vm_readv` auf die eigene PID geht auf Host und im Container (`ptrace_scope` 1), ist ohne nutzbare Adresse aber wertlos; der Zeigermodus (`mp|direct|1`) ist nur im Harness geprüft. Ersatz: Environment-Slot (`putenv` einmal, im Spike im Konstruktor, im Produkt beim ersten `mp|io`, dann memcpy; GML liest `environment_get_variable`), im Spiel gemessen: 20 KB sauber, 65 524 B kommen durch, 65 525 B werden verworfen und gezählt (`drop=3`, `error: env: payload longer than MSG_MAX`).
@@ -195,6 +195,49 @@ Messliste für den Spieltest (Linux-Labor mit Laborattrappe, außer wo anders ge
 10. Containerstart über `_v2-entry-point` wie P0.1b: Punkte 1, 2 und 5 im Container.
 11. Mit echtem, laufendem Steam (nicht im Labor, erst nach Freigabe): Startoption aus Abschnitt 4, Overlay und Toast bei `mp|`-Aufrufen, ob Steam ein `SetAchievement` mit false vermerkt.
 12. Windows (P2): `environment_get_variable` der Windows-EXE sieht `SetEnvironmentVariableW` (Punkte 2 bis 5 mit 32 700 statt 65 524 B; `mp_lab_shim_io` nimmt dafür einen anderen Grenzwert), Kosten von `SetEnvironmentVariableW` je Aufruf.
+
+### Schritt 0 im Spiel (06.12.2026): No-go
+
+Labor mit zwei Spielkopien (a Host, b Joinerin, Zweig feat/v6-ingame = Beta-4-Linie plus feat/v6-shim), Startstand des Beta-4-Labors, beide auf der Farm, Sync-Intervall 3 (etwa 20 Takte/s), Linux, `momi_mp` auf tmpfs. Erst ohne Shim (Dateikanal pur), dann mit Shim und Laborattrappe per `LD_PRELOAD` nur im Laborprozess (`MISTRIA_LAB_SHIM`, `MISTRIA_LAB_FAKE_STEAM=1`). Werte aus den `pf`-Blöcken von `out.json` (Abtastung je 1 ms), `mp_lab_session` und neu `mp_lab_shim_mirror`: schickt in jedem Sync-Takt zusätzlich zum Dateikanal den echten `out.json`-Text als `mp|io|!echo` durch den Shim (Takt ohne Schreiben: leeres `mp|io|`), liest den Slot und zerlegt ihn, einmal mit `mp_lab_slot` und einmal mit `string_split` (das Spiel-GML nutzt `string_split` an 13 Stellen). Die Brücke (sendto/recvfrom) ist nicht gebaut und fehlt in allen Shim-Zahlen (Beleg, außer wo Schätzung steht).
+
+Dateikanal, 60 s Laufen (a läuft hin und her, b steht), ohne Shim:
+
+| | a (Host) | b (Joinerin) |
+|---|---|---|
+| Takt Mittel / Max | 775 µs / 13,6 ms | 683 µs / 13,0 ms |
+| größter Job | `fact_read` 11,4 ms, `scan_grid` 2,8 ms | `fact_read` 12,4 ms, `scan_grid` 2,4 ms |
+| Bild Mittel / Max | 16,7 / 36,6 ms | 16,7 / 45,2 ms |
+| `out.json` Bytes Mittel / Max, Schreibvorgänge | 1 213 / 2 763 B, 19,5/s | 984 / 1 647 B, 2,5/s |
+| `fw` (save_text_file) Mittel / Max | 86 / 229 µs | 82 / 130 µs |
+| `rd` (read_text_file, jeder Takt) Mittel / Max | 13 / 67 µs | 17 / 88 µs |
+| `js` / `jp` Mittel | 46 / 48 µs | 44 / 58 µs |
+| Datei-I/O je Takt (`fw` × Schreibanteil + `rd`) | 96 µs | 27 µs |
+| eigene `out.json` bis `remote.json` der Partnerin (Relay mit Watcher) | 0,37 ms Mittel, 1,25 max | 5,3 ms Mittel, 10,7 max |
+
+Latenz Aktion zur Partnerin (15 Mal 1 Gold auf a über MMAPI): Befehl bis neues Ereignis in a/`out.json` 113 ms (MMAPI-Abfrage), `out.json` von a bis `remote.json` von b 0,3 ms (max 0,7), Quittung von b 408 ms (fährt mit dem 500-ms-Herzschlag), gesamt 522 ms. Der Kanal selbst trägt davon unter 1 ms (a nach b) beziehungsweise etwa 5 ms (b nach a); den Rest bestimmen Sync-Takt (bis 50 ms je Seite), Herzschlag und MMAPI.
+
+Shim im Spiel (Laborattrappe, `mp_lab_shim_io`, je 1000 Echo-Runden im selben Bild): Echo, `proto` 2, `ret` false, Crash-Marker nach dem Echo weg, drei Nachrichten mit `0x1e` in einem Slot (`multi` true, offener Punkt aus P0 erledigt), 65 524 B durch und 65 525 B verworfen, 0 Fehlantworten. Senden / Lesen / Zerlegen (`mp_lab_slot`) im Mittel (Max): 1 211 B 2,2 (6) / 0,7 (2) / 7,5 (13) µs; 2 763 B 3,5 (13) / 0,9 (3) / 10,1 (97) µs; 20 000 B 23,9 (143) / 6,1 (128) / 40,9 (156) µs; 28 344 B 27,7 (51) / 3,8 (18) / 49,2 (152) µs.
+
+Shim im Sync-Takt (`mp_lab_shim_mirror`, 60 s Laufen, a und b gespiegelt, je 1 220 Takte), µs Mittel (Max):
+
+| | a (Host, 1 192 Sendungen mit JSON) | b (Joinerin, 155 mit JSON, 1 065 leer) |
+|---|---|---|
+| Senden mit JSON (`sj`) | 7,4 (304) | 7,8 (58) |
+| leeres Senden (`se`) | 3,6 (5) | 4,2 (252) |
+| Slot lesen (`rd`) | 4,5 (59) | 4,0 (86) |
+| Zerlegen `string_split` (`ss`) / `mp_lab_slot` (`sp`) | 5,1 (63) / 22,2 (127) | 4,1 (39) / 16,5 (129) |
+| Shim-Weg je Takt mit `string_split` | 16,9 | 12,7 |
+| Dateikanal je Takt im selben Lauf | 108 (`fw` 97, `rd` 13) | 33 (`fw` 100, `rd` 21) |
+| Faktor Datei / Shim | 6,4 (ohne Zerlegen 9,2) | 2,6 |
+| Bild Max / Takt Max | 43,2 / 11,0 ms | 41,6 / 12,4 ms |
+
+Ruckler: Mit Spiegel im Takt bleiben Bild-Max (41 bis 44 ms) und Takt-Max (11 bis 13 ms) im Bereich der Läufe ohne Shim (36,6 bis 45,2 ms, 13,0 bis 13,6 ms); der teuerste Einzelaufruf im Takt war 304 µs. Die Ruckler stammen aus `fact_read` und `scan_grid`, nicht aus dem Kanal; der Shim nimmt sie nicht weg.
+
+Dauerlauf 600 s (Spiegel auf a in jedem Takt, dazu alle etwa 2 s `mp_lab_shim_io` 1000 × 20 000 B, zusammen 487 000 Echo-Runden plus 11 580 Takt-Aufrufe; b mit geladenem, aber nie gerufenem Shim als Vergleich): 0 Fehlantworten, 0 Fehler, `shim.log` eine pid je Start, keine `[MOMI-MP]`-Fehlerzeile. RSS a 2 701 536 kB, nach 60 s 3 097 700 kB (+396 MB, Lastschleife baut GML-Strings bis 65 KB), bis 360 s flach (3 116 860 kB), bei etwa 420 s Sprung auf 3 299 040 kB, danach flach bis 3 317 008 kB am Ende. Derselbe Sprung bei 420 s auf b ohne Shim-Aufrufe (2 866 088 auf 2 997 168 kB, später zurück auf 2 855 076 kB), also ein Spielereignis, nicht der Shim. Kein Wachstum proportional zur Nachrichtenzahl: zwischen 60 und 360 s etwa 250 000 Nachrichten bei +19 MB. Im Dauerlauf ohne Laufen: Shim-Weg je Takt 12,2 µs (`sj` 7,2, `se` 3,7, `rd` 3,8, `ss` 4,3; teuerster Takt-Aufruf 229 µs), Datei 32 µs (`fw` 106, `rd` 19), Faktor 2,6. Unter der Lastschleife gab es Einzelaufrufe bis 12 ms (Senden) und 33 ms (Lesen) in Bildern mit 1000 × 20 KB, vermutlich Speicherbereinigung der VM; im Takt-Spiegel nicht aufgetreten.
+
+**Urteil: No-go für den Shim-Kanal unter Linux.** Bedingung war: Shim-Weg je Takt mindestens Faktor 10 billiger, keine Ruckler, RSS stabil. Ruckler und RSS sind erfüllt, der Faktor nicht: 6,4 auf dem Host und 2,6 bei der Joinerin beim Laufen, 2,6 im Stand, mit dem billigen `string_split`; ohne jedes Zerlegen höchstens 9,2. Gründe: (1) Der Dateikanal kostet auf Linux mit tmpfs nur 27 bis 108 µs je Takt, das sind 3 bis 13 % des Takts und unter 1 % eines Bilds von 16,7 ms; zu holen sind höchstens 0,1 ms je Takt. (2) Der Shim-Weg hat feste GML-Kosten (zwei Builtin-Aufrufe, Slot-Kopie, Zerlegen) von 12 bis 17 µs je Takt, die Brücke zum Relay kommt noch dazu (etwa 10 bis 15 µs je Hop laut Fremdmessung, Schätzung). (3) Die spürbaren Ruckler (Takt bis 13,6 ms, Bild bis 45 ms) kommen aus `fact_read` und `scan_grid`; dort liegt der Gewinn. (4) Die Watcher-Latenz des Relays (0,4 ms und 5,5 ms) ist klein gegen den Sync-Takt von 50 ms.
+
+Folgen: Stufe 1 wird für Linux nicht gebaut, der Dateikanal bleibt. Offen und ungemessen ist Windows: `fw`/`rd` mit Defender auf dem Laptop der Mitspielerin aus der Host-Zeile „partner perf“ einer echten Sitzung ablesen; nur wenn dort der Dateikanal je Takt mindestens zehnmal teurer ist als die hier gemessenen 13 bis 17 µs (also über etwa 170 µs je Takt) oder sichtbar ruckelt, wird P2 neu bewertet. Der Code auf feat/v6-shim und feat/v6-ingame bleibt als Laborstand. Nicht gemessen: echter Steam-Start mit Startoption und Overlay, Mehrthread, Container-Start in diesem Lauf, Brücke und Relay-Gegenstück.
 
 ## 10. Risiken
 
@@ -271,7 +314,7 @@ Unbelegt:
 - Windows-EXE importiert `steam_api64.dll`, keine `.bind`-Sektion, gleiche Namenstabelle (Depot fehlt).
 - Proxy mit SetAchievement-Stub läuft unter Windows oder Wine (nie gestartet), auch mit aktivem Defender.
 - Proton unter gamescope headless mit OpenGL.
-- Anteil von `fw/rd` an den 4 bis 5 ms (Schritt 0, erster Schritt von P1).
+- Anteil von `fw/rd` unter Windows mit Defender (Linux belegt in Abschnitt 9, „Schritt 0 im Spiel“: 27 bis 108 µs je Takt).
 - Wirkung von leerem `SENTRY_DSN`.
 
 ## 12. Bewusst weggelassen
