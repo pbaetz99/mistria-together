@@ -20,6 +20,26 @@ function mp_lab_use(_slot, _dx, _dy) {
     return string(_r);
 }
 
+// One tool hit on the tile _dx,_dy away, as the swing does (AriFsm.gml:2805) and the Mist helpers call it (Std.gml:585-595):
+// _how "chop" (axe), "pick" (pickaxe) with the tool in toolbar slot _slot, "slash" (sword/grass). Returns the game's result and
+// the node's hitpoints.
+function mp_lab_hit(_how, _slot, _dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    ARI.held_item_index = _slot;
+    var _it = ARI.held_item();
+    if _it == undefined { return "empty slot"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _d = new TangoDoppel();
+    var _r = false;
+    if _how == "chop" { _r = chop_node(GRID, _c.x, _c.y, _it.prototype, 0, _d); }
+    if _how == "pick" { _r = pick_node(GRID, _c.x, _c.y, _it.prototype, 0, undefined, _d); }
+    if _how == "slash" { _r = slash_node(GRID, _c.x, _c.y, obj_ari); }
+    _d.resolve();
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    var _n = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+    return { r: _r, hp: (_n == undefined) ? undefined : _n[$ "hitpoints"], cx: _c.x, cy: _c.y };
+}
+
 // What sits on a cell of a location: object, crop stage, watered.
 function mp_lab_info(_loc, _cx, _cy) {
     var _g = GRIDS[_loc];
@@ -31,6 +51,7 @@ function mp_lab_info(_loc, _cx, _cy) {
     return {
         object: _oid == undefined ? "none" : object_id_to_string(_oid),
         stage: _node == undefined ? undefined : _node[$ "stage"],
+        hp: _node == undefined ? undefined : _node[$ "hitpoints"],
         watered: _g.node_terrain_is_watered[_ni],
         ground: _g.node_terrain_ground_kind[_ni],
     };
