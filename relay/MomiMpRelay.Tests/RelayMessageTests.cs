@@ -71,6 +71,20 @@ public sealed class RelayMessageTests
         Assert.IsType<RelayStateUpdate>(RelayMessageParser.Parse("{\"players\":[]}"));
     }
 
+    /// <summary>The host builds the text once; the packet and the joiner's remote.json carry it unchanged instead of parsing and printing it twice more.</summary>
+    [Fact]
+    public void PlayersUpdateKeepsItsTextThroughParserAndCodec()
+    {
+        const string json = "{\"players\": [{\"player_id\":\"j\", \"t\":1}]}";
+
+        var update = Assert.IsType<RelayStateUpdate>(RelayMessageParser.Parse(json));
+        var encoded = Networking.RelayPacketCodec.EncodeJson(update);
+
+        Assert.Equal(json, update.Json);
+        Assert.Equal(json, System.Text.Encoding.UTF8.GetString(encoded.AsSpan(1)));
+        Assert.Equal("j", update.ToJson()["players"]![0]!["player_id"]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"mp_msg\":\"unknown\"}")]

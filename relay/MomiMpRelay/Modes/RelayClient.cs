@@ -163,7 +163,7 @@ public sealed class RelayClient
                     continue;
                 }
                 if (message is RelayStateUpdate update)
-                    await File.WriteAllTextAsync(_remotePath, update.ToJson().ToJsonString(), ct);
+                    await File.WriteAllTextAsync(_remotePath, update.Json, ct);
             }
         }
         catch (OperationCanceledException) { }

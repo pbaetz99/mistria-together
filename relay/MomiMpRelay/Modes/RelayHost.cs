@@ -65,7 +65,7 @@ public sealed class RelayHost
                     var json = BuildRemoteJson(states, pid);
                     if (!session.Gate.ShouldSend(json, Environment.TickCount64))
                         continue;
-                    if (!session.Push(new RelayStateUpdate(JsonNode.Parse(json)!.AsObject())))
+                    if (!session.Push(new RelayStateUpdate(json)))
                         RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
                 }
         }

@@ -8,7 +8,8 @@ public static class RelayPacketCodec
 {
     public static byte[] EncodeJson(IRelayMessage message)
     {
-        var jsonBytes = Encoding.UTF8.GetBytes(message.ToJson().ToJsonString());
+        // The players packet is already text; parsing it again only to print it cost the host that on every tick.
+        var jsonBytes = Encoding.UTF8.GetBytes(message is RelayStateUpdate update ? update.Json : message.ToJson().ToJsonString());
         var packet = new byte[1 + jsonBytes.Length];
         packet[0] = (byte)RelayPacketKind.Json;
         jsonBytes.CopyTo(packet, 1);

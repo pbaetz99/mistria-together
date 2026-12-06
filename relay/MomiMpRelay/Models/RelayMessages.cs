@@ -205,10 +205,11 @@ public sealed record PlayerState(string PlayerId, JsonObject Payload) : IRelayMe
     }
 }
 
-public sealed record RelayStateUpdate(JsonObject Payload) : IRelayMessage
+/// <summary>The host's merged "players" packet, carried as the text it was built from: it is sent and written to remote.json verbatim.</summary>
+public sealed record RelayStateUpdate(string Json) : IRelayMessage
 {
     public string Identifier => "players";
-    public JsonObject ToJson() => Payload;
+    public JsonObject ToJson() => JsonNode.Parse(Json)!.AsObject();
 }
 
 public static class RelayMessageParser
@@ -218,19 +219,21 @@ public static class RelayMessageParser
         try
         {
             var node = JsonNode.Parse(json)?.AsObject();
-            return node is null ? null : Parse(node);
+            return node is null ? null : Parse(node, json);
         }
         catch { return null; }
     }
 
-    public static IRelayMessage? Parse(JsonObject node)
+    public static IRelayMessage? Parse(JsonObject node) => Parse(node, null);
+
+    static IRelayMessage? Parse(JsonObject node, string? raw)
     {
         if (node["mp_msg"] is not null)
             return ParseControl(node);
         if (node["player_id"] is not null)
             return PlayerState.Parse(node);
         if (node["players"] is not null)
-            return new RelayStateUpdate(node);
+            return new RelayStateUpdate(raw ?? node.ToJsonString());
         return null;
     }
 
