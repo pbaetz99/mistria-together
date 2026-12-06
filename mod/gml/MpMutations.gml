@@ -5,6 +5,7 @@ global.mp_ev_queue     = [];
 global.mp_ev_session   = "";
 global.mp_evseq_by_pid = {};
 global.mp_evsess_by_pid = {};
+global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
@@ -375,6 +376,7 @@ function mp_events_reset() {
     global.mp_ev_session    = mp_random_hex(8);
     global.mp_evseq_by_pid  = {};
     global.mp_evsess_by_pid = {};
+    global.mp_evpers_by_pid = {};
     global.mp_trim_until    = 0;
     mp_npc_reset();
 }
@@ -653,6 +655,17 @@ function mp_apply_player_events(state) {
     if applied_current { mp_grid_rebase(); }
 }
 
+// Gifts, kisses and marriage questions go to the player, not to the world. A world copy sets the event mark back to replay
+// world changes onto the new grids (mp_world_apply); these must not come twice (a second item, a stale "I do" window).
+function mp_ev_person_once(_ev, _pid) {
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps"], _ev.k) { return true; }
+    var _sess = global.mp_evsess_by_pid[$ _pid];
+    var _m = global.mp_evpers_by_pid[$ _pid];
+    if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
+    global.mp_evpers_by_pid[$ _pid] = [_sess, _ev.s];
+    return true;
+}
+
 // One event of the partner's list. Returns true when it changed the grid the player stands on (rebase afterwards).
 function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
@@ -663,6 +676,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
+    if !mp_ev_person_once(ev, pid) { return false; }
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
     if mp_marriage_on_event(ev, pid) { return false; } // asking, proposing, the wedding, MpMarriage.gml
     if mp_progress_apply_event(ev) { return false; } // MP_PROGRESS_HOOK
