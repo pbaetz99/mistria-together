@@ -374,7 +374,7 @@ function mp_nametag_tick() {
 // and its nodes are freed together with that menu (room change, title). We never free them ourselves (Anchor.gml:1692).
 // Looks: the toast plate of the name tag, its font and palette; dot colours are the game's own.
 
-// "up" partner here, "bed" partner lies in bed waiting for us, "error" the relay cannot connect, "lost" connection dropped,
+// "up" partner here, "bed" partner lies in bed waiting for us, "scene" partner is in a cutscene, "error" the relay cannot connect, "lost" connection dropped,
 // "wait" host without a guest, "look" guest without a farm, "" show nothing. Reads the state the poll above keeps up (no file read here).
 function mp_indicator_kind() {
     if (!deulo_mp_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
@@ -382,7 +382,9 @@ function mp_indicator_kind() {
     if (_s.cur == 1) {
         var _p = global[$ "mp_partner"];
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
-        return (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) ? "bed" : "up";
+        if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
+        // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise).
+        return (is_struct(_p) && is_string(_p[$ "cs"]) && _p.cs != "") ? "scene" : "up";
     }
     if (_s.err != undefined) { return "error"; }
     if (_s.lost) { return "lost"; }
@@ -390,7 +392,7 @@ function mp_indicator_kind() {
 }
 
 function mp_indicator_color(_kind) {
-    if (_kind == "up" || _kind == "bed") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
+    if (_kind == "up" || _kind == "bed" || _kind == "scene") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
     if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
     if (_kind == "error") { return make_color_rgb(255, 82, 72); }  // gold lost, InfoHudMenu.gml:363
     return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
@@ -430,7 +432,7 @@ function mp_indicator_tick() {
         _ind = mp_indicator_build(_hud);
         _rt.ind = _ind;
     }
-    var _name = (_kind == "up" || _kind == "bed") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    var _name = (_kind == "up" || _kind == "bed" || _kind == "scene") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
     if (_ind.kind == _kind && _ind.name == _name) { return; }
     _ind.kind = _kind;
     _ind.name = _name;
@@ -438,6 +440,7 @@ function mp_indicator_tick() {
     var _shown = string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS);
     if (_kind == "up")       { _ind.text.set_text(_shown); }
     else if (_kind == "bed") { _ind.text.set_text(deulo_mp_tr("ind_bed", [_shown])); }
+    else if (_kind == "scene") { _ind.text.set_text(deulo_mp_tr("ind_scene", [_shown])); }
     else                     { _ind.text.set_text(deulo_mp_str("ind_" + _kind)); }
     var _c = mp_indicator_color(_kind);
     _ind.dot_h.set_color(_c);
