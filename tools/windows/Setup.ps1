@@ -36,6 +36,13 @@ try {
     }
 
     Step '3/6  Mod in den Spielordner kopieren'
+    # Setup stellt Mod, Programm und installed.json vollständig neu her. Ein laufendes Relay könnte sonst gleichzeitig MOMI
+    # starten, und das Journal eines abgebrochenen Updates würde beim nächsten Relay-Start alles wieder "zurückrollen".
+    Stop-OwnRelay
+    $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
+    foreach ($f in @((Join-Path $updDir 'install.json'), "$RelayExe.old", "$RelayExe.new", "$RelayExe.bad")) {
+        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+    }
     $modsDir = Join-Path $game 'mods'
     $dest    = Join-Path $modsDir 'Multiplayer'
     New-Item -ItemType Directory -Force $modsDir | Out-Null
@@ -69,9 +76,8 @@ try {
 
     # The code above was just replaced by this package's, so installed.json must say exactly this package's update (none: delete it), never a newer or older one.
     $seqFile = Join-Path $PSScriptRoot 'update-seq.txt'
-    $seq = 0
+    [long]$seq = 0   # [ref] below needs a long, the type TryParse writes
     if (Test-Path -LiteralPath $seqFile) { if (-not [long]::TryParse((Get-Content -LiteralPath $seqFile -Raw).Trim(), [ref]$seq)) { $seq = 0 } }
-    $updDir  = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
     if ($seq -gt 0) {
         New-Item -ItemType Directory -Force $updDir | Out-Null
