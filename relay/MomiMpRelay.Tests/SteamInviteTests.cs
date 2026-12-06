@@ -433,22 +433,28 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
-    public async Task WhileTheTokenIsValidTheCodeDoesNotOpenTheDoorForThatFriendAndAWrongTryKeepsTheToken()
+    public async Task WhileATokenIsPendingTheFirstTryIsCheckedAgainstItAndAWrongOneVoidsItSoTheCodeOpensTheDoorNext()
     {
         using var dir = new Scratch();
         var w = new World();
         await using var door = new InviteDoor(w.Host, dir.Dir);
         var token = await InviteGuest(w, dir);
 
+        // The guest sits in role join with the right code when the host invites them: that Hello is checked against the token.
         await using (var transport = Client(w.Guest, Key, Host))
         await using (var link = transport.Open())
             await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
 
-        Assert.Equal(token, door.Invites.TokenFor(Guest));        // a failed Auth spends nothing
+        Assert.Null(door.Invites.TokenFor(Guest));                // only they could fail their own token: it is void, not a miss
         Assert.Empty(door.Connected);
-        await using var again = Client(w.NextGuest(), RelayProtocol.KeyFor(token), Host);
-        await using var second = again.Open();
-        await second.ConnectAsync(CancellationToken.None);         // the invited friend may simply try again
+        await using (var again = Client(w.NextGuest(), Key, Host))
+        await using (var second = again.Open())
+            await second.ConnectAsync(CancellationToken.None);     // the next reconnect with the code gets in
+        Assert.True(await WaitAsync(() => door.Connected.Count == 1));
+
+        await using var stale = Client(w.NextGuest(), RelayProtocol.KeyFor(token), Host);
+        await using var third = stale.Open();
+        await Assert.ThrowsAsync<IOException>(() => third.ConnectAsync(CancellationToken.None)); // the voided token is just a wrong key
     }
 
     [Fact]
@@ -476,21 +482,21 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
-    public async Task FiveWrongTokenTriesLockTheFriendOutLikeWrongCodes()
+    public async Task AnInvitedFriendGetsOneFreeGuessThenFiveWrongTriesLockThemOutLikeWrongCodes()
     {
         using var dir = new Scratch();
         var w = new World();
         await using var door = new InviteDoor(w.Host, dir.Dir);
-        var token = await InviteGuest(w, dir);
+        await InviteGuest(w, dir);
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 6; i++)                                  // the first voids the token and is not counted
         {
             await using var bad = Client(w.NextGuest(), "momi-mp/guess" + i, Host);
             await using var link = bad.Open();
             await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
         }
 
-        await using var good = Client(w.NextGuest(), RelayProtocol.KeyFor(token), Host);
+        await using var good = Client(w.NextGuest(), Key, Host);
         await using var locked = good.Open();
         await Assert.ThrowsAsync<IOException>(() => locked.ConnectAsync(CancellationToken.None));
         Assert.Empty(door.Connected);

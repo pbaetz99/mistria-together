@@ -90,8 +90,15 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                     var confirmation = asked.Handshake.Verify(data.AsSpan(1, SteamHandshake.ElementBytes), data.AsSpan(1 + SteamHandshake.ElementBytes));
                     if (confirmation is null)
                     {
-                        var count = misses.GetValueOrDefault(message.From).Count + 1;
-                        misses[message.From] = count >= MaxMisses ? new Misses(0, _now() + LockMs) : new Misses(count, 0);
+                        // Only the invited friend can fail their own token (Steam vouches for the sender), so it protects nothing
+                        // any more: it is void and their next Hello is checked against the join code. Not a miss: one free guess per invitation.
+                        if (asked.Token is not null)
+                            invites?.Revoke(message.From);
+                        else
+                        {
+                            var count = misses.GetValueOrDefault(message.From).Count + 1;
+                            misses[message.From] = count >= MaxMisses ? new Misses(0, _now() + LockMs) : new Misses(count, 0);
+                        }
                         Reject(steam, message.From, RejectReason.WrongCode);
                         return;
                     }

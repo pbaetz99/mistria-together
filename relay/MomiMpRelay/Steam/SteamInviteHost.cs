@@ -31,6 +31,9 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
 
     public void Joined(ulong friend, string token) => _tokens.Consume(friend, token);
 
+    /// <summary>The friend failed their own token: it is void, the join code is their key again.</summary>
+    public void Revoke(ulong friend) => _tokens.Revoke(friend);
+
     /// <summary>Files of an earlier run are void; so are its tokens (they never left memory).</summary>
     public void Start()
     {
