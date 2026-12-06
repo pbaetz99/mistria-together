@@ -40,7 +40,10 @@ try:
 except Exception:
     print("ERR")' "$e"
 }
-con() { "$T" cmd "$1" "$2" >/dev/null 2>&1; sleep 0.5; }          # eine Konsolenzeile (F2)
+con() { # eine Konsolenzeile (F2); vor einem goto erst eine laufende Szene zu Ende klicken (goto in einer Szene stürzt das Spiel ab, ohne Sync)
+  [[ "$2" == goto* ]] && { scene_end || true; }
+  "$T" cmd "$1" "$2" >/dev/null 2>&1; sleep 0.5
+}
 reps() { echo "${REPS:-$1}"; }
 need() { local v; for v in "$@"; do [[ -n "${!v:-}" ]] || { NOTE="$v fehlt"; return 1; }; done; }
 alive() { [[ -n "$("$T" win a 2>/dev/null)" && -n "$("$T" win b 2>/dev/null)" ]]; }
@@ -273,8 +276,10 @@ for i in a b; do
   [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Mod-Konfig npc_sync2: true, Spiel neu starten)" >&2; exit 2; }
 done
 # A dialog left open after lab-up (the wake-up "I overslept...") pauses the host: no villager moves, every run is a sham PASS.
-c0="$(res a mp_lab_npc_check 'r["clock"]')"; sleep 4
-[[ "$(res a mp_lab_npc_check 'r["clock"]')" != "$c0" ]] || { echo "a: Uhr steht (offenes Fenster? lab.sh key a e)" >&2; exit 2; }
+for i in a b; do
+  c0="$(res "$i" mp_lab_npc_check 'r["clock"]')"; sleep 4
+  [[ "$(res "$i" mp_lab_npc_check 'r["clock"]')" != "$c0" ]] || { echo "$i: Uhr steht (offenes Fenster? lab.sh key $i e)" >&2; exit 2; }
+done
 FAILS=0
 (( $# > 0 )) && RUNS=("$@")
 for run in "${RUNS[@]}"; do
