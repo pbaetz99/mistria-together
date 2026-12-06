@@ -558,19 +558,33 @@ function mp_lab_ground(_name) {
     return _n;
 }
 
-// Shipping bins (Ari.gml:1156): _name != "" sets slot 0 of the first bin to _count of _name.
+// Shipping bins (Ari.gml:1156): _name != "" sets slot 0 of the bin in the player's location (else the first) to _count of _name.
 // Returns bin count, item units, their sale value (LiveItem.bin_value, EodMenu.gml:992) and the purse.
 function mp_lab_bin(_name, _count) {
     var _bins = shipping_bins();
     if _bins.count() == 0 { return "no bin"; }
     if _name != "" {
-        var _sl = _bins.get(0).inventory.slot(0);
+        var _k = 0; // the bin where the player stands (the bin order differs between the two games)
+        for (var _i = 0; _i < _bins.count(); _i++) {
+            var _bn = _bins.get(_i);
+            var _ni = GRID.try_node_index_for_cell(_bn.top_left_x, _bn.top_left_y);
+            if _ni != undefined && GRID.node_parent[_ni] == _bn { _k = _i; break; }
+        }
+        var _sl = _bins.get(_k).inventory.slot(0);
         if _sl.count > 0 { _sl.remove(_sl.count); }
         _sl.add(string_to_item_id(_name), _count);
     }
-    var _out = { bins: _bins.count(), items: 0, value: 0, gold: ARI.gold };
+    var _out = { bins: _bins.count(), items: 0, value: 0, gold: ARI.gold, locs: [] };
     for (var _i = 0; _i < _bins.count(); _i++) {
-        var _inv = _bins.get(_i).inventory;
+        var _bn = _bins.get(_i);
+        var _at = -1; // the GRIDS index whose grid still holds this node (-1: a node of a replaced grid)
+        for (var _g = 0; _g < array_length(GRIDS) && _at < 0; _g++) {
+            if GRIDS[_g] == undefined { continue; }
+            var _ni = GRIDS[_g].try_node_index_for_cell(_bn.top_left_x, _bn.top_left_y);
+            if _ni != undefined && GRIDS[_g].node_parent[_ni] == _bn { _at = _g; }
+        }
+        array_push(_out.locs, _at);
+        var _inv = _bn.inventory;
         for (var _s = 0; _s < _inv.size(); _s++) {
             var _x = _inv.slot(_s);
             if _x.item != undefined { _out.items += _x.count; _out.value += _x.item.bin_value() * _x.count; }

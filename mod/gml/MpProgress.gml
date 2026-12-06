@@ -879,6 +879,7 @@ function mp_progress_snapshot_build(_snap) {
             seals:   _seals,
             boxes:   mp_collect_turn_in_boxes(),
             npcs:    _npcs,
+            board:   (REQUEST_BOARD != undefined) ? REQUEST_BOARD.to_array() : undefined, // one board for both, like one farm (NewDay.gml:195 rolls it per save)
         };
     } catch (_e) { mp_prog_err("snapshot_build", _e); }
 }
@@ -912,7 +913,8 @@ function mp_progress_snapshot_apply(_snap) {
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
-        // her board was rolled before the host's quests arrived (NewDay.gml:195)
+        // her board was rolled on its own (NewDay.gml:195): take the host's; a host build without it leaves hers
+        if (is_array(_p[$ "board"])) { REQUEST_BOARD = ListFromArray(_p.board); }
         for (var _b = 0; _b < array_length(_an); _b++) { mp_prog_board_drop(_an[_b]); }
         for (var _b = 0; _b < array_length(_p.done); _b++) { mp_prog_board_drop(_p.done[_b]); }
         mp_strip_turn_in_boxes();

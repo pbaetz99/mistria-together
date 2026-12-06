@@ -425,7 +425,8 @@ function mp_version_check() {
 function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
-    if !file_exists(_remote) { return; }
+    // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
+    if !file_exists(_remote) { global.mp_partner = undefined; return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
