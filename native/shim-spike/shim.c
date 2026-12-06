@@ -1,13 +1,15 @@
 /*
  * libmpshim.so - LD_PRELOAD spike for the in-process string channel (docs/PLAN-V6-NETCODE.md section 8).
  *
- * GML -> shim : steam_unlock_achievement("MP1:<cmd>")  = SteamAPI_ISteamUserStats_SetAchievement
- * shim -> GML : "MP1:poll:<addr>:<cap>" copies the next reply into a GML buffer (buffer_get_address), checked by a magic
- *               header and process_vm_readv/writev on ourselves (EFAULT instead of SIGSEGV on a bad address);
- *               steam_achievement_is_unlocked("MP1:ready"|"MP1:bit:<k>"|"MP1:ping") = GetAchievement returns 1 bit per call.
+ * GML -> shim : steam_unlock_achievement("mp|io|<addr decimal>|<cap>|<payload>") = SteamAPI_ISteamUserStats_SetAchievement
+ *               queues the payload (spike: echoed back) and, if addr != 0, writes the queued messages NUL-terminated into the
+ *               GML buffer (buffer_get_address) in the same call. Buffer layout: channel.h. The address is checked by the magic
+ *               header and process_vm_readv/writev on ourselves (EFAULT instead of SIGSEGV on a bad address).
+ *               "mp|pop", "mp|reset", "mp|stats", "mp|ping" are spike controls.
+ * shim -> GML : steam_achievement_is_unlocked("mp|ready"|"mp|bit:<k>"|"mp|ping"|"mp|memok") = GetAchievement, 1 bit per call.
  * Every other name goes to the real library (dlsym RTLD_NEXT). With MP_LAB_FAKE_STEAM=1 there is no real Steam at all:
  * SteamAPI_InitFlat succeeds and every interface answers from a static dummy object (lab only).
- * Spike behaviour: each "MP1:s:<data>" is echoed into the out queue. Nothing here ever aborts or exits.
+ * Spike behaviour: each non-empty payload is echoed into the reply queue ("!echo " prefix stripped). Nothing here ever aborts or exits.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -23,17 +25,17 @@
 #include <unistd.h>
 
 #include "flat.h"
+#include "../common/channel.h"   /* layout constants only; channel.c is not linked into the spike */
 
 #define EXPORT __attribute__((visibility("default")))
-#define PREFIX "MP1:"
-#define PREFIX_LEN 4
-#define MSG_MAX 65536   /* one message; the in-game state is ~20 KB */
+#define PREFIX "mp|"
+#define PREFIX_LEN 3
+#define MSG_MAX MP_CHAN_MSG_MAX
 #define QSLOTS 16       /* queued replies; a full queue drops the newest and counts it */
-#define HDR 16          /* GML buffer: "MP1BUF01" | u32 len | u32 status | data... */
 #define LOG_FIRST 32    /* log the first N intercepted calls with timestamps, then only errors */
 #define LOG_ERR_MAX 200
 
-static struct { unsigned len; unsigned char data[MSG_MAX + 1]; } q[QSLOTS];
+static struct { unsigned len; unsigned char data[MSG_MAX + 1]; } q[QSLOTS];   /* reply queue */
 static unsigned q_head, q_count;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static char dummy[64];                       /* fake interface object */
@@ -138,38 +140,51 @@ static int parse_u(const char *s, char **end, unsigned long long *out) {  /* str
     return 1;
 }
 
-static int poll_to(const char *args) {        /* args = "<addr>:<cap>" */
-    unsigned long long addr, cap;
-    char *e;
+static void put32(unsigned char *p, unsigned v) { for (int i = 0; i < 4; i++) p[i] = (unsigned char)(v >> 8 * i); }
+static unsigned get32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+
+/* Write queued replies behind the header, never past cap. A reply that cannot fit even an empty buffer is dropped. */
+static unsigned char out[MP_CHAN_PULL_MAX];   /* assembled locally (mu held), one process_vm_writev */
+static int pull_to(unsigned long long addr, unsigned long long cap) {
     n_poll++;
-    if (!parse_u(args, &e, &addr) || *e != ':' || !parse_u(e + 1, &e, &cap) || addr < 4096 || cap < HDR + 1 || cap > (1u << 30)) {
-        fail("poll: bad address/capacity"); return 0;
+    if (addr < 4096 || cap < MP_CHAN_HDR + 1 || cap > MP_CHAN_PULL_MAX) { fail("io: bad address/capacity"); return 0; }
+    unsigned char hdr[MP_CHAN_HDR];
+    if (!mem_rw(0, addr, hdr, MP_CHAN_HDR) || get32(hdr) != MP_CHAN_MAGIC || get32(hdr + 4) != cap) {
+        fail("io: buffer not readable, magic or cap wrong"); return 0;
     }
-    unsigned char hdr[HDR];
-    if (!mem_rw(0, addr, hdr, HDR) || memcmp(hdr, "MP1BUF01", 8) != 0) { fail("poll: buffer not readable or magic missing"); return 0; }
-    unsigned meta[2] = { 0, 0 };             /* len, status: 0 none, 1 message, 2 message did not fit (dropped) */
-    if (q_count) {
-        unsigned len = q[q_head].len;
-        meta[0] = len;
-        if ((unsigned long long)HDR + len + 1 > cap) { meta[1] = 2; n_trunc++; pop(); }
-        else {
-            if (!mem_rw(1, addr + HDR, q[q_head].data, (size_t)len + 1)) { fail("poll: write data failed"); return 0; }
-            meta[1] = 1; pop();
+    unsigned used = 0, count = 0;
+    while (q_count) {
+        unsigned need = q[q_head].len + 1;
+        if (MP_CHAN_HDR + (unsigned long long)used + need > cap) {
+            if (count || MP_CHAN_HDR + (unsigned long long)need <= cap) break;   /* waits for the next call */
+            n_trunc++; pop(); continue;
         }
+        memcpy(out + used, q[q_head].data, need);   /* data[len] is the NUL */
+        used += need; count++; pop();
     }
-    if (!mem_rw(1, addr + 8, meta, sizeof meta)) { fail("poll: write header failed"); return 0; }
-    return 1;
+    put32(hdr + 8, count); put32(hdr + 12, used); put32(hdr + 16, (unsigned)n_send);
+    put32(hdr + 20, (unsigned)(n_drop + n_trunc)); put32(hdr + 24, MP_CHAN_PROTO); put32(hdr + 28, 0);
+    int ok = (!used || mem_rw(1, addr + MP_CHAN_HDR, out, used)) && mem_rw(1, addr + 8, hdr + 8, MP_CHAN_HDR - 8);
+    if (!ok) fail("io: write failed");
+    return ok;
 }
 
-static int handle_set(const char *cmd) {      /* cmd = text after "MP1:" */
-    if (strncmp(cmd, "s:", 2) == 0) {
-        size_t len = strnlen(cmd + 2, MSG_MAX + 1);
-        if (len > MSG_MAX) { fail("send: message longer than MSG_MAX"); return 0; }
-        n_send++;
-        if (!push(cmd + 2, len)) { fail("send: queue full, dropped"); return 0; }
-        return 1;
+static int handle_io(const char *args) {      /* args = "<addr>|<cap>|<payload>" */
+    unsigned long long addr, cap;
+    char *e;
+    if (!parse_u(args, &e, &addr) || *e != '|' || !parse_u(e + 1, &e, &cap) || *e != '|') { fail("io: bad name"); return 0; }
+    const char *pl = e + 1;
+    size_t len = strnlen(pl, MSG_MAX + 1);
+    if (len > MSG_MAX) { n_drop++; fail("io: payload longer than MSG_MAX"); }
+    else if (len) {
+        if (strncmp(pl, "!echo ", 6) == 0) { pl += 6; len -= 6; }
+        if (push(pl, len)) n_send++; else { fail("io: queue full, dropped"); return 0; }
     }
-    if (strncmp(cmd, "poll:", 5) == 0) return poll_to(cmd + 5);
+    return addr ? pull_to(addr, cap) : 1;
+}
+
+static int handle_set(const char *cmd) {      /* cmd = text after "mp|" */
+    if (strncmp(cmd, "io|", 3) == 0) return handle_io(cmd + 3);
     if (strcmp(cmd, "ping") == 0) return 1;
     if (strcmp(cmd, "pop") == 0) { pop(); return 1; }
     if (strcmp(cmd, "stats") == 0) { summary(); return 1; }
@@ -206,7 +221,7 @@ EXPORT bool SteamAPI_ISteamUserStats_SetAchievement(Iface self, const char *name
         pthread_mutex_lock(&mu);
         r = handle_set(name + PREFIX_LEN);
         skip_store = 1;
-        done("SetAchievement MP1", t0);
+        done("SetAchievement mp", t0);
         pthread_mutex_unlock(&mu);
         return r;
     }
@@ -222,7 +237,7 @@ EXPORT bool SteamAPI_ISteamUserStats_GetAchievement(Iface self, const char *name
     if (is_mp(name)) {
         pthread_mutex_lock(&mu);
         bool r = handle_get(name + PREFIX_LEN);
-        done("GetAchievement MP1", t0);
+        done("GetAchievement mp", t0);
         pthread_mutex_unlock(&mu);
         if (achieved) *achieved = r;
         return true;

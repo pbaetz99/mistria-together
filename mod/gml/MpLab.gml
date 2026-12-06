@@ -971,10 +971,20 @@ function mp_lab_fake_version(_v) {
     return global.mp_lab_mv;
 }
 
-// P0 spike (docs/PLAN-V6-NETCODE.md section 8, native/shim-spike): round trip over the steam_* builtins through the LD_PRELOAD shim.
-// steam_unlock_achievement("MP1:s:<data>") sends, "MP1:poll:<addr>:<cap>" makes the shim copy the echo into a GML buffer found by
-// buffer_get_address. A ping goes first: without the shim these names would reach real Steam (unknown achievement: false, no effect).
-// Args: _n messages, optional _bytes payload size (default 20000). Buffer layout: "MP1BUF01" | u32 len | u32 status (99 = shim did not write) | data.
+// P0 spike (docs/PLAN-V6-NETCODE.md sections 3 and 8, native/shim-spike): round trip over the steam_* builtins through the LD_PRELOAD shim.
+// steam_unlock_achievement("mp|io|<addr>|<cap>|<data>") sends and makes the shim write the echo into a GML buffer found by
+// buffer_get_address, in the same call. A ping goes first: without the shim these names would reach real Steam (unknown achievement: false, no effect).
+// Args: _n messages, optional _bytes payload size (default 20000).
+// Buffer (fixed, little endian u32 fields): 0 magic | 4 cap | 8 count | 12 used | 16 seq | 20 drop | 24 proto | 28 up | 32.. count NUL-terminated messages.
+function mp_lab_rd32(_buf, _off) {
+    buffer_seek(_buf, buffer_seek_start, _off);
+    var _b0 = buffer_read(_buf, buffer_u8);
+    var _b1 = buffer_read(_buf, buffer_u8);
+    var _b2 = buffer_read(_buf, buffer_u8);
+    var _b3 = buffer_read(_buf, buffer_u8);
+    return _b0 + _b1 * 256 + _b2 * 65536 + _b3 * 16777216;
+}
+
 function mp_lab_shim_roundtrip(_n, _bytes) {
     var _count = max(1, floor(_n));
     var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
@@ -982,33 +992,31 @@ function mp_lab_shim_roundtrip(_n, _bytes) {
                  answers: false, buffer_address: "", bit_path: false, error: "" };
     var _buf = undefined;
     try {
-        _res.shim = steam_achievement_is_unlocked("MP1:ping");
+        _res.shim = steam_achievement_is_unlocked("mp|ping");
         if (!_res.shim) { _res.error = "ping unanswered: no shim loaded"; }
         else {
-            steam_unlock_achievement("MP1:reset");
+            steam_unlock_achievement("mp|reset");
             var _cap = _size + 64;
             _buf = buffer_create(_cap, buffer_fixed, 1);
             _res.buffer_address = string(buffer_get_address(_buf));
             var _pay = "x";
             while (string_length(_pay) < _size) { _pay += _pay; }
             _pay = string_copy(_pay, 1, _size);
-            var _poll = "MP1:poll:" + _res.buffer_address + ":" + string(_cap);
+            var _io = "mp|io|" + _res.buffer_address + "|" + string(_cap) + "|";
             var _us = 0;
             var _t0 = current_time();
             for (var _i = 0; _i < _count; _i++) {
                 var _msg = string(_i) + ":" + _pay;
                 buffer_seek(_buf, buffer_seek_start, 0);
-                buffer_write(_buf, buffer_text, "MP1BUF01");
-                buffer_write(_buf, buffer_u32, 0);
-                buffer_write(_buf, buffer_u32, 99);
+                buffer_write(_buf, buffer_u32, 826429517);   // magic "MPB1" (0x3142504D)
+                buffer_write(_buf, buffer_u32, _cap);
+                buffer_write(_buf, buffer_u32, 99999);       // count: stays 99999 if the shim did not write
                 var _t1 = get_timer();
-                steam_unlock_achievement("MP1:s:" + _msg);
-                steam_unlock_achievement(_poll);
+                steam_unlock_achievement(_io + _msg);
                 _us += get_timer() - _t1;
                 _res.sent += 1;
-                buffer_seek(_buf, buffer_seek_start, 12);
-                if buffer_read(_buf, buffer_u32) == 1 {
-                    buffer_seek(_buf, buffer_seek_start, 16);
+                if (mp_lab_rd32(_buf, 8) == 1) {
+                    buffer_seek(_buf, buffer_seek_start, 32);
                     _res.received += 1;
                     if buffer_read(_buf, buffer_string) != _msg { _res.mismatched += 1; }
                 }
@@ -1018,11 +1026,11 @@ function mp_lab_shim_roundtrip(_n, _bytes) {
             _res.us_send_poll_per_msg = _us / _count;
             _res.answers = (_res.received == _res.sent && _res.mismatched == 0);
             // 1-bit return path (GetAchievement), independent of buffer_get_address: 'a' = 0x61 = bits 1,0,0,0,0,1,1,0
-            steam_unlock_achievement("MP1:s:a");
-            _res.bit_path = steam_achievement_is_unlocked("MP1:ready") && steam_achievement_is_unlocked("MP1:bit:0")
-                && !steam_achievement_is_unlocked("MP1:bit:1") && steam_achievement_is_unlocked("MP1:bit:6");
-            steam_unlock_achievement("MP1:pop");
-            steam_unlock_achievement("MP1:stats");
+            steam_unlock_achievement("mp|io|0|0|a");
+            _res.bit_path = steam_achievement_is_unlocked("mp|ready") && steam_achievement_is_unlocked("mp|bit:0")
+                && !steam_achievement_is_unlocked("mp|bit:1") && steam_achievement_is_unlocked("mp|bit:6");
+            steam_unlock_achievement("mp|pop");
+            steam_unlock_achievement("mp|stats");
         }
     } catch (_e) { _res.error = string(_e); }
     if (_buf != undefined) { buffer_delete(_buf); }
