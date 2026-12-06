@@ -697,7 +697,6 @@ function mp_world_fade_end() {
     var _st = global.mp_fade;
     if _st != undefined { _st.step = "in"; _st.f = 0; _st.snap = undefined; }
     try {
-        GLYPH_GUIDE.canvas.enable();
         if LOAD_SEQUENCE.is_active() { LOAD_SEQUENCE.finish(); } else { SCREEN_FADER.fade_in(); }
     } catch (_e) {
         show_debug_message("[MOMI-MP] fade end failed: " + string(_e));
@@ -710,7 +709,10 @@ function mp_world_fade_tick() {
     if _st == undefined { return; }
     _st.f += 1;
     if _st.step == "in" {
-        if _st.f >= MP_FADE_IN_FRAMES || LOAD_SEQUENCE == undefined || !LOAD_SEQUENCE.is_active() { global.mp_fade = undefined; }
+        if _st.f >= MP_FADE_IN_FRAMES || LOAD_SEQUENCE == undefined || !LOAD_SEQUENCE.is_active() {
+            global.mp_fade = undefined;
+            try { GLYPH_GUIDE.canvas.enable(); } catch (_ge) {} // only now: finish() fades the load text out over 15 frames (LoadSequence.gml:44)
+        }
     } else if _st.step == "out" && _st.black && _st.f <= MP_FADE_MAX_FRAMES {
         mp_world_swap_when_clear();
     } else if _st.f > MP_FADE_MAX_FRAMES || (_st.step == "swap" && !TAXI.is_traveling()) {
