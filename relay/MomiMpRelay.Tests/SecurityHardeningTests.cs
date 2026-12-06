@@ -157,6 +157,23 @@ public sealed class HandshakeGuardTests
     }
 
     [Fact]
+    public void ASlowSpreadGuesserStayingUnderTheFastLimitStillLocksTheHost()
+    {
+        var (guard, clock) = NewGuard();
+        // 10 wrong codes a minute from ever new addresses: far under 20 a minute, and no sender gets near its own 5.
+        for (var i = 0; i < HandshakeGuard.HostSlowMissLimit; i++)
+        {
+            clock.Now += 6_000;
+            Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:slow" + i));
+            guard.Failed("udp:slow" + i);
+        }
+        clock.Now += 1_001;
+        Assert.Equal(GuardVerdict.Drop, guard.Begin("udp:fresh"));
+        clock.Now += 31_000;
+        Assert.Equal(GuardVerdict.Allow, guard.Begin("udp:fresh"));
+    }
+
+    [Fact]
     public void TheSenderTableIsBoundedAndForgetsIdleOnesOnlyAfterAnHour()
     {
         var (guard, clock) = NewGuard();

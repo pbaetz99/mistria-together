@@ -19,16 +19,17 @@ public enum GuardVerdict
 /// connection requests; a Bye, an Auth or a reconnect gives nothing back.</item>
 /// <item>Lockout per sender: <see cref="MaxMisses"/> wrong codes lock that sender, for 30 s, then 2 min, 10 min, 1 h (it stays
 /// at 1 h); only a proven code clears the rounds. A miss counts for <see cref="MissWindowMs"/>.</item>
-/// <item>Lockout for the host: <see cref="HostMissLimit"/> wrong codes from anyone within <see cref="HostWindowMs"/> lock every
-/// sender out, by the same escalating lengths; the next proven code clears it. Shortcut: someone with many addresses can keep
+/// <item>Lockout for the host: <see cref="HostMissLimit"/> wrong codes from anyone within <see cref="HostWindowMs"/>, or
+/// <see cref="HostSlowMissLimit"/> within <see cref="HostSlowWindowMs"/> (a guesser who stays under the fast limit and spreads over
+/// many addresses), lock every sender out, by the same escalating lengths; the next proven code clears it. Shortcut: someone with many addresses can keep
 /// the host locked (the price of a code that cannot be guessed); the friend then has to wait or the host restarts the session.</item>
 /// </list>
 /// Everything is in memory and bounded: at <see cref="MaxSenders"/> idle senders are forgotten, and a flood of new ones is dropped.
 /// </summary>
 public sealed class HandshakeGuard(Func<long>? clock = null)
 {
-    public const int SenderBurst = 2, HostBurst = 10, MaxMisses = 5, HostMissLimit = 20, MaxSenders = 4096;
-    public const long SenderRefillMs = 1_000, HostRefillMs = 200, MissWindowMs = 600_000, HostWindowMs = 60_000, ForgetAfterMs = 3_600_000;
+    public const int SenderBurst = 2, HostBurst = 10, MaxMisses = 5, HostMissLimit = 20, HostSlowMissLimit = 60, MaxSenders = 4096;
+    public const long SenderRefillMs = 1_000, HostRefillMs = 200, MissWindowMs = 600_000, HostWindowMs = 60_000, HostSlowWindowMs = 3_600_000, ForgetAfterMs = 3_600_000;
     static readonly long[] LockMs = [30_000, 120_000, 600_000, 3_600_000];
 
     sealed class Sender
@@ -42,8 +43,8 @@ public sealed class HandshakeGuard(Func<long>? clock = null)
     readonly object _gate = new();
     readonly Dictionary<string, Sender> _senders = [];
     double _hostTokens = HostBurst;
-    long _hostRefilled, _hostLockedUntil, _hostWindowStart;
-    int _hostMisses, _hostRounds;
+    long _hostRefilled, _hostLockedUntil, _hostWindowStart, _hostSlowStart;
+    int _hostMisses, _hostSlowMisses, _hostRounds;
     bool _started;
 
     /// <summary>Asked once per Hello (Steam) or connection request (UDP).</summary>
@@ -91,9 +92,12 @@ public sealed class HandshakeGuard(Func<long>? clock = null)
             }
             if (now - _hostWindowStart > HostWindowMs)
                 (_hostWindowStart, _hostMisses) = (now, 0);
-            if (++_hostMisses >= HostMissLimit)
+            if (now - _hostSlowStart > HostSlowWindowMs)
+                (_hostSlowStart, _hostSlowMisses) = (now, 0);
+            _hostSlowMisses++;
+            if (++_hostMisses >= HostMissLimit || _hostSlowMisses >= HostSlowMissLimit)
             {
-                _hostMisses = 0;
+                (_hostMisses, _hostSlowMisses) = (0, 0);
                 _hostLockedUntil = now + LockMs[Math.Min(_hostRounds++, LockMs.Length - 1)];
             }
         }
@@ -105,7 +109,7 @@ public sealed class HandshakeGuard(Func<long>? clock = null)
         lock (_gate)
         {
             _senders.Remove(sender);
-            (_hostMisses, _hostRounds, _hostLockedUntil) = (0, 0, 0);
+            (_hostMisses, _hostSlowMisses, _hostRounds, _hostLockedUntil) = (0, 0, 0, 0);
         }
     }
 
