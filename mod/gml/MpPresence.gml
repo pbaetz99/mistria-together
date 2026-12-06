@@ -5,6 +5,7 @@
 #macro MP_PRESENCE_UP_US      1000000   // a connect must hold this long (microseconds) before it counts
 #macro MP_PRESENCE_DOWN_US    1500000   // a drop must hold this long: relay reconnects and flapping stay quiet
 #macro MP_PRESENCE_LOST_MAX_US 60000000  // a drop this long is a leave: the guest is told, the host hears "left"
+#macro MP_PRESENCE_BYE_US     20000000  // a goodbye with no drop this long after it: the partner came straight back (Solo, then Join)
 #macro MP_PRESENCE_NAME_US    2000000   // a toast waits this long for the partner's name before using the stand-in
 #macro MP_PRESENCE_QUEUE_US   10000000  // a toast the game could not show yet is dropped after this long
 #macro MP_PRESENCE_TOAST_DUCK 120       // frames the same toast text is not shown twice
@@ -37,6 +38,7 @@ function mp_presence_state() {
             lost_at: 0,     // when the drop was shown (get_timer), for the give-up after MP_PRESENCE_LOST_MAX_US
             gone: false,    // guest only: the popup is for a partner who never came back, not for a closed farm
             bye: false,     // the partner said goodbye: the drop that follows is no surprise
+            bye_at: 0,
             closed: false,  // guest only: the host closed the farm, the popup is still to be shown
             err: undefined, // relay error detail already toasted (wrong_code, unreachable, ...), so each reason toasts once
             name: _name,
@@ -134,6 +136,10 @@ function mp_presence_poll() {
         if (_s.role == "join") { _s.closed = true; _s.gone = true; }
         else { mp_presence_toast("toast_left", true); }
     }
+    if (_s.bye && _s.cur == 1 && _n == 1 && _now - _s.bye_at >= MP_PRESENCE_BYE_US) {
+        _s.bye = false; // else the next real drop stays silent
+        if (_s.role == "host") { mp_presence_toast("toast_joined", true); }
+    }
     if (_n != _s.cand) { _s.cand = _n; _s.cand_t = _now; }
     if (_n == _s.cur || _now - _s.cand_t < ((_n == 1) ? MP_PRESENCE_UP_US : MP_PRESENCE_DOWN_US)) { return; }
 
@@ -159,6 +165,7 @@ function mp_presence_poll() {
 function mp_presence_on_bye(_ev) {
     var _s = mp_presence_state();
     _s.bye = true;
+    _s.bye_at = get_timer();
     if (_ev[$ "h"] == true) { if (_s.role == "join") { _s.closed = true; } }
     else if (_s.role == "host") { mp_presence_toast("toast_left", true); }
 }
