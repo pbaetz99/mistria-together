@@ -243,11 +243,12 @@ function mp_npc_place(_g, _i, _w) {
     var _from   = (_dep != undefined) ? trellis_point_location_position(_dep) : _target;
     var _arr    = T2R.schedule_current_action_has_arrived(_i);
     _npc.location_position = _arr ? _target : _from;
-    if _npc.location_position.location_id == LocationId.Aldaria { // as the game (T2r.gml:1355-1372): a roommate's home and routine (shortcut: no children; L-N15)
+    var _ald = _npc.location_position.location_id == LocationId.Aldaria;
+    if _ald && _npc.is_roommate() { // as the game (T2r.gml:1355-1372, a swap is only ever a roommate's): its home and routine (shortcut: no children; L-N15)
         _npc.location_position = roommate_home_position(_npc);
         _npc.activity_handler.set_routine(string_to_routine(format("{NpcId}_roommate", _i)));
         _npc.talk_flag = true;
-    } else if !_arr {
+    } else if !_arr && !_ald { // Aldaria without a roommate: a villager not moved in yet (basement schedule) waits there, no walk
         start_schedule_pathfind(_npc.brain.blackboard, _target);
         if CLOCK.time > _item.time { // W2: execute_t2 false, an arrival here must not run the schedule's actions a second time
             simulate_pathfind(_i, _item.time, CLOCK.time, PATHFINDING.calculate_map_path(_from, _target), false);
