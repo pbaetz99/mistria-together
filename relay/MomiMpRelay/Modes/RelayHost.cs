@@ -72,13 +72,19 @@ public sealed class RelayHost
                 }
         }
         // remote.json holds only the partner: a change of the host's own out.json leaves it as it was, so it is not written again.
+        // Built, compared and written under one lock: two states close together must reach the file in order.
         async Task WriteRemoteIfChanged(string? host, CancellationToken token)
         {
-            var json = BuildRemoteJson(states, host);
-            if (json == lastRemote && File.Exists(_remotePath))
-                return;
-            if (await RelayFileStore.WriteRemoteAsync(_remotePath, json, writeLock, token))
-                lastRemote = json;
+            await writeLock.WaitAsync(token);
+            try
+            {
+                var json = BuildRemoteJson(states, host);
+                if (json == lastRemote && File.Exists(_remotePath))
+                    return;
+                if (await RelayFileStore.WriteRemoteLockedAsync(_remotePath, json, token))
+                    lastRemote = json;
+            }
+            finally { writeLock.Release(); }
         }
         void Refresh() => _reporter.Set("listening", "host", sessions.Count);
         void OnConnected(IRelayPeer peer, string address)

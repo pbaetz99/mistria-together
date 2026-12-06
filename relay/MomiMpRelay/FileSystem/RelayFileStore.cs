@@ -55,8 +55,18 @@ public static class RelayFileStore
     public static async Task<bool> WriteRemoteAsync(string remotePath, string json,
         SemaphoreSlim writeLock, CancellationToken ct)
     {
-        var tmp = remotePath + ".tmp";
         await writeLock.WaitAsync(ct);
+        try
+        {
+            return await WriteRemoteLockedAsync(remotePath, json, ct);
+        }
+        finally { writeLock.Release(); }
+    }
+
+    /// <summary>The write itself; the caller holds the lock that keeps remote.json writers in order.</summary>
+    public static async Task<bool> WriteRemoteLockedAsync(string remotePath, string json, CancellationToken ct)
+    {
+        var tmp = remotePath + ".tmp";
         try
         {
             await File.WriteAllTextAsync(tmp, json, ct);
@@ -86,7 +96,6 @@ public static class RelayFileStore
             RelayLogger.Error($"[RELAY] write remote.json failed: {ex.Message}");
             return false;
         }
-        finally { writeLock.Release(); }
     }
 
     public static void CleanupTemporaryFiles(string directory)

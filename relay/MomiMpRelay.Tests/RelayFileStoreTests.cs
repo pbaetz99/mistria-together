@@ -56,6 +56,21 @@ public sealed class RelayFileStoreTests : IDisposable
         Assert.False(File.Exists(path + ".tmp"));
     }
 
+    /// <summary>The host builds, compares and writes remote.json under its own lock, so it needs the write without one.</summary>
+    [Fact]
+    public async Task WriteRemoteLockedWritesUnderTheCallersLock()
+    {
+        var path = Path.Combine(_directory, "remote.json");
+        using var writeLock = new SemaphoreSlim(1, 1);
+        await writeLock.WaitAsync();
+
+        var written = await RelayFileStore.WriteRemoteLockedAsync(path, "held", CancellationToken.None);
+
+        Assert.True(written);
+        Assert.Equal("held", await File.ReadAllTextAsync(path));
+        Assert.Equal(0, writeLock.CurrentCount);
+    }
+
     [Fact]
     public async Task ReadTextRetriesAfterTransientFileLock()
     {
