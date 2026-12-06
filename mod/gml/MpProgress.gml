@@ -523,7 +523,10 @@ function mp_prog_fact_step() {
             var _v = _fs.parsed ? _fs.src[$ _nm] : parse_t2_world_fact(_fs.src[$ _nm]);
             var _sig = mp_prog_sig(_v);
             if (_st.facts[$ _nm] == _sig) { continue; }
-            if (_fs.ff[$ _nm] != undefined) { mp_probe("fact_sig_mismatch"); } // T2R.read and the scan disagree on the form
+            if (_fs.ff[$ _nm] != undefined) { // T2R.read and the scan disagree on the form: rewrites of one value would look like changes
+                mp_probe("fact_sig_mismatch");
+                global.mp_fast_off = true; // facts go back to the scan alone (MpHooks.gml mp_hook_fact)
+            }
             _st.facts[$ _nm] = _sig;
             if (_fs.base || !mp_prog_flap_ok(_nm)) { continue; }
             _chunk[$ _nm] = _v;

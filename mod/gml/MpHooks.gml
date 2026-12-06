@@ -42,7 +42,7 @@ function mp_hook_fact(_name) {
         var _st = mp_progress_state();
         if (string_copy(_name, 1, 6) == "quest_") { _st.dirty.quests = MP_HOOK_PASSES; mp_probe("hook_quest_fact"); }
         else if (string_copy(_name, 1, 15) == "museum_donated_") { _st.dirty.museum = MP_HOOK_PASSES; mp_probe("hook_museum_fact"); }
-        if (mp_progress_is_personal_fact(_name)) { return; }
+        if (mp_progress_is_personal_fact(_name) || global[$ "mp_fast_off"] == true) { return; }
         _st.dfacts[$ _name] = true;
         mp_probe("hook_fact");
     } catch (_e) { mp_prog_err("hook_fact", _e); }
