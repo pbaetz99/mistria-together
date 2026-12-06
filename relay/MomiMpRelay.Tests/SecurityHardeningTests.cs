@@ -467,11 +467,11 @@ public sealed class UdpHandshakeTests : IDisposable
         return key;
     }
 
-    /// <summary>Connects with the current version and says whether the host let the connection in within a moment.</summary>
-    async Task<bool> GetsInAsync(List<NetManager> nets, List<NetPeer> peers)
+    /// <summary>Connects with the current version (from this local address) and says whether the host let the connection in within a moment.</summary>
+    async Task<bool> GetsInAsync(List<NetManager> nets, List<NetPeer> peers, string from = "127.0.0.1")
     {
         var net = new NetManager(new EventBasedNetListener());
-        net.Start();
+        Assert.True(net.Start(IPAddress.Parse(from), IPAddress.IPv6None, 0));
         nets.Add(net);
         peers.Add(net.Connect("127.0.0.1", Port, RelayProtocol.UdpVersion));
         var peer = peers[^1];
@@ -535,11 +535,26 @@ public sealed class UdpHandshakeTests : IDisposable
         for (var i = 0; i < 8; i++)
         {
             Advance(1_001); // inside the rate, so only the cap can say no
-            Assert.True(await GetsInAsync(nets, peers));
+            Assert.True(await GetsInAsync(nets, peers, "127.0.0." + (2 + i / 2))); // two per address
         }
         Advance(1_001);
-        Assert.False(await GetsInAsync(nets, peers));
+        Assert.False(await GetsInAsync(nets, peers, "127.0.0.9"));
         Assert.Equal(8, _listener.PendingCount);
+        nets.ForEach(n => n.Stop());
+    }
+
+    [Fact]
+    public async Task OneAddressCannotHoldMoreThanTwoSlotsEvenWithinItsRate()
+    {
+        List<NetManager> nets = [];
+        List<NetPeer> peers = [];
+        Assert.True(await GetsInAsync(nets, peers, "127.0.0.2"));
+        Advance(1_001);
+        Assert.True(await GetsInAsync(nets, peers, "127.0.0.2"));
+        Advance(1_001); // the bucket has a token again, but the address already holds two slots that never proved the code
+        Assert.False(await GetsInAsync(nets, peers, "127.0.0.2"));
+        Assert.True(await GetsInAsync(nets, peers, "127.0.0.3")); // others are not affected
+        Assert.True(await WaitAsync(() => _listener.PendingCount == 3));
         nets.ForEach(n => n.Stop());
     }
 

@@ -20,16 +20,17 @@ public enum RejectReason : byte
 /// protocol version, and the join code is proved in the <see cref="SteamHandshake"/> (SRP-6a, ids 0) as the first thing on the
 /// session, before any relay packet is looked at or any state is exchanged. The host screens requests through the
 /// <see cref="HandshakeGuard"/> (per address and host-wide rate, escalating lockouts) and holds a connection that has not
-/// proven the code for only <see cref="HandshakeMs"/>.
+/// proven the code for only <see cref="HandshakeMs"/> (at most 8 at once, 2 per address).
 /// </summary>
 sealed class RelayListener : INetEventListener
 {
-    const int MaxPending = 8, MaxHandshakeBytes = 512;
+    const int MaxPending = 8, MaxPendingPerSender = 2, MaxHandshakeBytes = 512;
     public const long HandshakeMs = 10_000;
 
-    sealed class Pending(long since)
+    sealed class Pending(long since, string sender)
     {
         public readonly long Since = since;
+        public readonly string Sender = sender;
         public SteamHandshake.Host? Handshake;
         public bool Answered, Closed;
     }
@@ -81,7 +82,7 @@ sealed class RelayListener : INetEventListener
     {
         if (!_joiner)
         {
-            _pending[peer] = new Pending(_now());
+            _pending[peer] = new Pending(_now(), SenderOf(peer));
             return;
         }
         var nonce = SteamHandshake.NewNonce();
@@ -299,7 +300,8 @@ sealed class RelayListener : INetEventListener
             return (false, RejectReason.VersionMismatch);
         if (!hasRoom)
             return (false, RejectReason.SessionFull);
-        return (_pending.Count < MaxPending, null);
+        // One address cannot hold more than a couple of slots for the whole handshake time, or a trickle of requests would shut the door.
+        return (_pending.Count < MaxPending && _pending.Values.Count(p => p.Sender == sender) < MaxPendingPerSender, null);
     }
 
     /// <summary>
