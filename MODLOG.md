@@ -573,3 +573,13 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Prüfung des Zweigs (Review): Das Relay fordert bei jedem Verbinden eine Weltkopie an, ohne dass die Mod es weiß (`mp_world_apply_pending` ist dann falsch). Quittierte der Beitretende in dieser Zeit neuere Ereignisse, kürzte der Host sie, und die Kopie senkte die Marke wieder: Ereignisse verloren. Jetzt kürzt der Host nach dem Bau einer Kopie 60 s lang nur bis zu deren Marke (`mp_ev_hold`, `MP_SNAP_HOLD_MS`).
 - Bewusst nicht gebaut: Schritt 6 des Plans (selten ändernde Felder getrennt), tmpfs, null-Felder in `isp`, Ereignismenge. Bekannt und unverändert: der JSON-Bau im Relay-Host liegt außerhalb der Sperre (Rennen schon in Beta 3).
 - Ungeprüft: alles im Spiel (GML nur durch `gmlcheck.sh` und Aufrufprüfung gegen die Spieldaten), Tick-Kosten und `pf`-Werte auf echten Rechnern, Verhalten gegen eine Beta-3-Partnerin, Weltübernahme mit ausstehender Quittung, Geist nach Stillstand. Labortests SD1 bis SD8 in `tests/lab/TESTS.md`, alle offen.
+
+### 06.12.2026 – NPC-Sync Review-Fixes (Zweig feat/npcsync, nur gelesen und offline gebaut, nicht im Labor gelaufen)
+- **B** (Absturzrisiko beim Unfollow): Folgen schreibt nur Host-Proben (`bx/by`) in `location_position.pos`, Unfollow setzt sie nochmals und löscht die Reservierungen. Commit „unfollow starts the brain from the host's last sample ...“.
+- **NS-1** (Bewohner an der Tür bleibt in `Dummy`): `mp_npc_follow_one` setzt `Dummy` wie `Pathfinding` zurück (Marke `start_dummy_walk` weg, `move_spd` null, `Default`). Gleicher Commit.
+- **A4** (`anim_speed` 0 nach Block): `anim_speed = 1` beim Zurücksetzen aus `Pathfinding`. Gleicher Commit.
+- **E**, **NS-2**, **NS-3**, **NS-PERF-1** (Ankunft): `ar` zählt nur, wenn der Host voraus ist (lokal 0, Host 1) oder Ort wechselt; lokal 1, Host 0 wartet. Bei „angekommen“ steht der Bewohner auf der Hostposition. Verfolgte Bewohner im selben Ort bekommen nur `schedule_reload` und `interrupt_npc`, keine neue Instanz (zählt nicht als Adoption). Commit „arrival drift only when the host is ahead ...“.
+- **NS-5** (Animation nach Halt): Halt merkt Animation und Blick, Loslassen setzt sie zurück. Commit „a hold gives the villager its animation and facing back“.
+- **NS-6** (Caldarus): `npt` nur, wenn die Instanz hier existiert. Commit „talk event only for a villager that is here ...“.
+- **A3**, **NS-PERF-4** (Doku): 34 statt 56 Bewohner, Ruhelast der Vollprobe richtiggestellt, Labortests NS14 und NS15. Commit „NpcId.LEN is 34 ...“.
+- Offen: NS6 (doppelte Ankunftsaktionen) bleibt Laborfrage. Soft-Adoption (verfolgt, gleicher Ort) und Zurückhalten bei lokal vorne sind im Labor mit NS14 zu prüfen.
