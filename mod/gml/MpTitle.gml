@@ -17,9 +17,44 @@ function deulo_mp_title_attach(_menu) {
         mmapi_log_flush(DEULO_MP_MOD);
         return;
     }
+    if (_menu[$ "mp_enter"] == undefined) { // Continue, Load Game and the auto start all go through it (TitleMenu.gml:510)
+        _menu.mp_enter = _menu.enter_game;
+        _menu.enter_game = method(_menu, deulo_mp_title_enter_game);
+    }
     if (_menu[$ "mp_watch"] != undefined) { return; }
     _menu.mp_watch = ANCHOR.positional(_menu.canvas).set_think_callback(deulo_mp_title_tick, [_menu]);
     mmapi_log_info(DEULO_MP_MOD, "title: watching for the main menu");
+    mmapi_log_flush(DEULO_MP_MOD);
+}
+
+// The title menu's enter_game (self). A save written by the mod outside the house (backup or joiner autosave up to
+// 5.2.0-beta4.1) would enter that room before the game exists and crash (mp_save_position): it starts in the house instead.
+function deulo_mp_title_enter_game(_ls) {
+    try {
+        if (_ls.type == LoadStateId.Load) { deulo_mp_title_home_start(_ls.loader); }
+    } catch (_e) {
+        mmapi_log_warn(DEULO_MP_MOD, "title: save position check failed: " + string(_e));
+        mmapi_log_flush(DEULO_MP_MOD);
+    }
+    self.mp_enter(_ls);
+}
+
+// The loader parses each file anew (Loader.gml:10-18) for Setup.enter_game and load_game alike, so its "player" file is
+// patched on every read. The spot is player_home_safe_position (AriUtils.gml:328-336); DECOR does not exist yet.
+function deulo_mp_title_home_start(_loader) {
+    var _p  = _loader.load_file("player");
+    var _sp = is_struct(_p) ? _p[$ "save_position"] : undefined;
+    // An old save with "position" starts at its home_location (Setup.gml:352-357, Patches.gml:366).
+    if (!is_struct(_sp) || _p[$ "position"] != undefined || is_home_location(string_to_location_id(_sp.location_id))) { return; }
+    var _y = (string_to_home_upgrade(_p.size_upgrade) == HomeUpgrade.Small) ? 244 : 308;
+    _loader.load_file = method({ orig: _loader.load_file, py: _y }, function(_name) {
+        var _d = self.orig(_name);
+        if (_name == "player" && is_struct(_d)) {
+            _d.save_position = { location_id: "player_home", pos: { x: 184, y: self.py }, dyn_index: undefined };
+        }
+        return _d;
+    });
+    mmapi_log_warn(DEULO_MP_MOD, "title: save starts at " + string(_sp.location_id) + ", moved into the house");
     mmapi_log_flush(DEULO_MP_MOD);
 }
 

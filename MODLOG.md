@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – hotfix/title-crash: Absturz beim Fortsetzen (obj_wishing_well.gml:65)
+
+- Live beim Host: Titel, Co-op > Open my farm, Partnerin verbindet, Continue -> „Executing a swap to 'eastern_road'“ -> bad object `undefined` in obj_wishing_well.gml:65. Ursache: Die Mod-Sicherung (`deulo_mp_hard_save`, MpMenu.gml) und das Joiner-Autosave (`mp_joiner_autosave`, MpDay.gml) schrieben den Spielstand mit dem aktuellen Ort. Continue betritt den Raum des neuesten Stands, bevor `Game`/`CALENDAR` existieren (Setup.gml:349-366); außer im Haus liest dort ein Raumobjekt CALENDAR. Vanilla speichert nur im Haus.
+- Fix: `mp_save_position` (MpDay.gml): im Haus der Platz, sonst `player_wake_position` (Bett). Am Titel prüft `deulo_mp_title_enter_game` (MpTitle.gml, umhüllt `enter_game` des Titelmenüs: Continue, Load Game, Autostart) den Stand; liegt er außerhalb des Hauses, startet er an `player_home_safe_position` (184, 244/308), Log „title: save starts at …, moved into the house“.
+- Labor 3: vorher nachgestellt (Sicherung an der eastern_road, Absturz identisch), nachher Continue -> player_home, Spielstand geladen, Joinerin bekommt die Welt (26/26). Neue Sicherung an der eastern_road steht auf player_home (120,124). Auch 5.2.0-beta3.x schreibt so (seit der Basis 293aba0), dort ohne Titel-Co-op.
+
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
 - Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).

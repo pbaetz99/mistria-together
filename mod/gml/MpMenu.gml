@@ -513,8 +513,7 @@ function deulo_mp_hard_save(_reason, _role) {
             mmapi_log_flush(DEULO_MP_MOD);
             return true;
         }
-        ARI.save_position = new LocationPosition(
-            CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
+        ARI.save_position = mp_save_position(); // never outside the house (MpDay.gml)
         save_game(_path); // does not report a failure (SaveGame.gml:279-291): the game shows its own popup
         _ok = file_exists(_path); // no marker for a save that did not land, or the backup would never be retried
         if (_ok) {
