@@ -1,16 +1,17 @@
 namespace MomiMpRelay.Update;
 
 /// <summary>What a relay needs for the update exchange: its store, the bundle it offers, and the key that decides what it accepts.</summary>
-public sealed record UpdateKit(UpdateStore Store, OfferSource Source, byte[]? Key)
+public sealed record UpdateKit(UpdateStore Store, OfferSource Source, byte[]? Key, Func<DateTime>? Clock = null)
 {
-    public static UpdateKit For(string mpDir, byte[]? key)
+    /// <param name="clock">Only for tests that must not wait 15 real seconds.</param>
+    public static UpdateKit For(string mpDir, byte[]? key, Func<DateTime>? clock = null)
     {
         var store = new UpdateStore(mpDir);
-        return new UpdateKit(store, new OfferSource(store, key), key);
+        return new UpdateKit(store, new OfferSource(store, key, clock), key, clock);
     }
 
     public UpdateTransfer NewTransfer(IUpdateLink link, Func<bool> bound, Func<bool>? snapshotBusy = null, Func<DateTime>? clock = null) =>
-        new(Store, Source, Key, link, bound, snapshotBusy, clock);
+        new(Store, Source, Key, link, bound, snapshotBusy, clock ?? Clock);
 
     /// <summary>Sends and receives through <paramref name="transfer"/> until <paramref name="ct"/> ends, then lets go of the download file.</summary>
     public static async Task RunLoopAsync(UpdateTransfer transfer, CancellationToken ct)
