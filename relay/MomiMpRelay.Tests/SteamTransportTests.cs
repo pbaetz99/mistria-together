@@ -486,8 +486,9 @@ public sealed class SteamTransportTests
 
         // Locked: no challenge to guess from, not even for the right code.
         Interlocked.Add(ref now, 1_001);
+        var rejected = raw.Got.Count;
         Assert.Null(await raw.JoinAsync(Key, 2));
-        Assert.Empty(raw.Got.Where(g => g[0] == SteamWire.Reject)); // silent, like UDP: the joiner must not tally it as wrong_code
+        Assert.Equal(rejected, raw.Got.Count); // silent, like UDP: the joiner must not tally it as wrong_code
         Assert.Empty(host.Connected);
 
         Interlocked.Add(ref now, 31_000); // first lockout: 30 s
