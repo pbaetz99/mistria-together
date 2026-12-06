@@ -82,6 +82,12 @@ function mp_partner_on_event(_ev, _pid) {
         if _ev.k == "mpg" {
             var _daily = (_ev[$ "dg"] == true);
             if _daily && !mp_bond_married() { return true; } // the daily gift is for married partners only (MpMarriageShow.gml)
+            if _daily {
+                // The sender repeats its event list until acked; a restart or a replayed list must not hand the gift out twice.
+                var _today = mp_mar_day_of(CALENDAR.time);
+                if global.mp_bond[$ "gr"] == _today { return true; }
+                global.mp_bond.gr = _today;
+            }
             ARI.give_item(deserialize_live_item(_ev.it), 1); // a full inventory drops it at her/his feet
             if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
                 create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_daily ? "daily_gift" : "gift_received", [_ev.from])));

@@ -21,7 +21,8 @@
 #macro MP_MAR_NPC_MS       500    // ARI.fiance()/spouse() loop over all villagers: ask at most twice a second
 #macro MP_MAR_TOAST_FRAMES 240
 
-function mp_bond_new() { return { pn: "", wid: "", b: "none", wd: -1, v: 0, sc: false, gd: -1 }; }
+// gd: day our daily gift went out, gr: day the partner's daily gift came in (a resent event must not give it twice).
+function mp_bond_new() { return { pn: "", wid: "", b: "none", wd: -1, v: 0, sc: false, gd: -1, gr: -1 }; }
 
 function mp_mar_new() {
     return {
@@ -177,7 +178,7 @@ function mp_bond_save() {
     var _l = global.mp_bonds;
     for (var _i = 0; _i < array_length(_l); _i++) {
         var _r = _l[_i];
-        if _r.v > 0 || _r.sc { array_push(_out, { pn: _r.pn, wid: _r.wid, b: _r.b, wd: _r.wd, v: _r.v, sc: _r.sc, gd: _r.gd }); }
+        if _r.v > 0 || _r.sc { array_push(_out, { pn: _r.pn, wid: _r.wid, b: _r.b, wd: _r.wd, v: _r.v, sc: _r.sc, gd: _r.gd, gr: _r[$ "gr"] ?? -1 }); }
     }
     return array_length(_out) > 0 ? _out : undefined;
 }
@@ -196,7 +197,7 @@ function mp_bond_load(_data) {
         for (var _j = 0; _j < array_length(_list); _j++) { if _list[_j].pn == _s.pn && _list[_j].wid == _s.wid { _dup = true; } }
         if _dup { continue; }
         array_push(_list, { pn: _s.pn, wid: _s.wid, b: _s.b, wd: is_real(_s[$ "wd"]) ? _s.wd : -1, v: _s.v,
-                            sc: _s[$ "sc"] == true, gd: is_real(_s[$ "gd"]) ? _s.gd : -1 });
+                            sc: _s[$ "sc"] == true, gd: is_real(_s[$ "gd"]) ? _s.gd : -1, gr: is_real(_s[$ "gr"]) ? _s.gr : -1 });
     }
     global.mp_bonds = _list;
     global.mp_bond = mp_bond_new();

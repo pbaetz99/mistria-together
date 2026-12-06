@@ -1264,3 +1264,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B21 Geisterfigur: Zeichenfehler lässt den Bildschirm nicht schwarz
 - Schritte: Im Labor per Debug-Agent `obj_mp_ghost.par` einmal auf `undefined` setzen, während die Partnerfigur sichtbar ist (erzwingt den Fehlerpfad im Draw).
 - Erwartet: Eine Logzeile „ghost render failed“, das Bild bleibt sichtbar (Ziel zurück auf den Bildschirm), keine zweite Ausnahme aus dem Fehlerpfad; nach dem nächsten Zustand zeichnet die Figur wieder.
+
+### B22 Tägliches Geschenk kommt nur einmal an
+- Schritte: a und b verheiratet, neuer Morgen: b erhält a's Geschenk. Dann b's Spiel neu starten (Stand laden) und wieder beitreten, während a noch nicht neu gestartet hat (a's Ereignisliste enthält das Geschenk noch).
+- Erwartet: Nach dem Neustart kein zweites „<a> left something for you.“ und kein zweites Item; am nächsten Tag kommt das Geschenk wieder. Modsave `bonds[].gr` trägt den Tag.
