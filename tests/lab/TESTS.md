@@ -1256,3 +1256,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B19 Ladetext bei einer Nachsynchronisation
 - Schritte: b ist auf a's Farm. Im Labor eine Ereignislücke erzwingen (b 20 s mit `kill -STOP` anhalten, a reichlich gießen, `kill -CONT`), sodass b eine Weltkopie anfordert.
 - Erwartet: Die Blende auf b zeigt „Catching up with <a>'s farm...“, nicht „Joining <a>'s farm...“. Beim ersten Beitritt weiterhin „Joining ...“, nach dem Schlafen „Waking up...“.
+
+### B20 Texte: Verbindungsverlust, Hochzeitstag, Bettwarten
+- Schritte: Verbindungsverlust herbeiführen (B10), einen Hochzeitstag erreichen (M-Tests), im Bett auf den Partner warten, einmal mit Tastatur und einmal mit Controller.
+- Erwartet: „Lost connection to <Name>. Waiting for them to come back...“; „Today is your wedding day! Stand next to <Name> to begin.“; im Bett „Waiting for your partner... Interact or move to get up.“ ohne Tastenname (gilt für Controller gleichermaßen).

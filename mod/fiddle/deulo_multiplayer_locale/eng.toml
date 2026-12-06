@@ -48,12 +48,12 @@ eod_waiting            = "Waiting for {}..."
 
 # Bed while the partner is still up (you can get up again)
 bed_wait               = "The night starts when you're both in bed."
-bed_waiting            = "Waiting for your partner... Press E or move to get up."
+bed_waiting            = "Waiting for your partner... Interact or move to get up."
 
 # Toasts when the partner comes, goes or drops out ({} = their name)
 toast_joined           = "{} joined your farm."
 toast_left             = "{} left the farm."
-toast_lost             = "Lost connection to {}. Reconnecting..."
+toast_lost             = "Lost connection to {}. Waiting for them to come back..."
 toast_back             = "Back with {}."
 toast_went_to_bed      = "{} went to bed."
 
@@ -124,7 +124,7 @@ no_answer       = "{} didn't answer."
 busy            = "{} is busy right now."
 dating_now      = "You and {} are dating now."
 wedding_on      = "Your wedding is on {}."  # {} is a date
-wedding_today   = "Today is your wedding day! Meet {}."
+wedding_today   = "Today is your wedding day! Stand next to {} to begin."
 vow_q           = "Ready to say \"I do\" to {}?"
 vow_yes         = "I do"
 vow_no          = "Not yet"
