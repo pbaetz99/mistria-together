@@ -198,7 +198,8 @@ Mit Version 6 fällt der Dateiaustausch weg, dann braucht es auch keine Ausnahme
 
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
 Wichtig: dafür immer den neuesten Ordner aus Proton Drive nehmen, nicht einen alten, schon entpackten. Neue Versionen
-kommen inzwischen automatisch (siehe unten), der alte Ordner kennt sie aber nicht und würde zurückstellen.
+kommen inzwischen automatisch: Sie werden geladen, während ihr zusammen spielt, und nach dem Schließen
+des Spiels eingebaut. Der alte Ordner kennt sie nicht und würde zurückstellen.
 Am einfachsten: alte entpackte Ordner löschen, dann neu herunterladen und entpacken.
 Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklicken, bei euch beiden.
 
