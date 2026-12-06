@@ -415,7 +415,12 @@ function mp_npc_unfollow(_st, _i) {
     var _npc = NPCS[_i];
     _npc.brain.ticks_until_run = 0;
     var _obj = npc_id_to_gm_obj_id(_i);
-    if _npc.location_position.location_id != CURRENT_LOCATION_ID && instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+    if _npc.location_position.location_id != CURRENT_LOCATION_ID {
+        if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+    } else {
+        _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
+        if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
+    }
 }
 
 function mp_npc_follow_end(_st) {
@@ -437,6 +442,13 @@ function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
     _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
     if _in.fsm.check_state_inclusive(NpcState.Pathfinding) {
         _in.fsm.change_state_instant(NpcState.Default);
+        _in.anim_speed = 1; // a block that was waiting left it at 0
+        _st.n_reset++;
+        mp_pf_add("nr", 1);
+    } else if _in.fsm.current_state_id() == NpcState.Dummy { // entered at a door: its walk to the door point never ends while we set x/y; the hold is excluded in mp_npc_frame
+        _in.fsm.blackboard.try_take("start_dummy_walk");
+        _in.move_spd.set_zero();
+        _in.fsm.change_state_instant(NpcState.Default);
         _st.n_reset++;
         mp_pf_add("nr", 1);
     }
@@ -444,7 +456,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
     else { _f.ax += (_f.bx - _f.ax) * _k; _f.ay += (_f.by - _f.ay) * _k; }
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
-    _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
+    _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // only host samples: a path from here must be one the host's villager could take
     if _f.c != _npc.cardinality { _npc.set_cardinality(_f.c); }
     if _f.an != undefined && _f.an != _npc.animation { _npc.animation = _f.an; _in.update_animation(); }
 }
