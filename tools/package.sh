@@ -18,12 +18,17 @@ for rid in win-x64 linux-x64; do
     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "${winexe[@]}" -o "$out" >/dev/null
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
+# Same relay with a console window (no -p:OutputType=WinExe) to watch it live; only for testing, never autostart.
+# Own obj folder, or the apphost of the WinExe build above is reused and this one stays windowless.
+dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
 # Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
 WIN="$DIST/Mistria-Multiplayer-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
 cp "$DIST/relay-windows/MomiMpRelay.exe" "$WIN/"
+cp "$DIST/relay-windows-fenster/MomiMpRelay.exe" "$WIN/MomiMpRelay-mit-Fenster.exe"
 cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
 # One-click setup (Setup.bat) and its undo; MOMI itself is downloaded by the script (over 100 MB).
 cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
