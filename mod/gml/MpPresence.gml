@@ -10,6 +10,11 @@
 #macro MP_PRESENCE_EXIT_FRAMES 60       // frames between "I am leaving" and the fade, so the relay can deliver it
 #macro MP_NAMETAG_DY          -48       // px above the figure's feet, over the head (DingalingMenu.gml:84 uses -40)
 #macro MP_NAMETAG_MAX_CHARS   16
+#macro MP_NAMETAG_SHOW_MS     3000      // the name stays this long when the partner first shows up at our place
+#macro MP_NAMETAG_HOVER_HALF_W 12       // px each side of the figure's feet that count as "the mouse is on her"
+#macro MP_NAMETAG_HOVER_UP    40        // px above the feet (head), the mouse still counts
+#macro MP_NAMETAG_HOVER_DOWN  4         // px below the feet
+#macro MP_NAMETAG_NEAR        64        // px: a gamepad player only gets the interact check for a partner this close
 #macro MP_IND_DY              2         // px between the gold plate and the indicator under it
 #macro MP_IND_TEXT_X          15        // px from the plate's left edge to the text (the dot sits in the first 10)
 
@@ -211,11 +216,29 @@ function mp_presence_exit_rows() {
 function mp_presence_off() {
     var _rt = __deulo_multiplayer_runtime();
     _rt.quit_at = undefined;
+    _rt.tag_seen = false;
     mp_indicator_hide(_rt);
     var _t  = _rt[$ "tag"];
     if (_t == undefined) { return; }
     _rt.tag = undefined;
     if (_t.anchor == ANCHOR && !_t.canvas.freed && !_t.canvas.marked_for_death) { ANCHOR.free_node(_t.canvas); }
+}
+
+// Should the name show now: the mouse is on her figure; a gamepad player has her as the interact target (the game's own pick,
+// Interactable.gml); or she has just shown up at our place (_rt.tag_until).
+function mp_nametag_wanted(_rt, _g) {
+    if current_time() < (_rt[$ "tag_until"] ?? 0) { return true; }
+    if game_paused() { return false; }
+    if ON_GAMEPAD {
+        if point_distance(_g.x, _g.y, obj_ari.x, obj_ari.y) > MP_NAMETAG_NEAR { return false; }
+        var _l = _rt[$ "tag_list"];
+        if _l == undefined { _l = ds_list_create(); _rt.tag_list = _l; } // our own list: the game keeps its collision_list
+        var _pick = find_nearest_interactable(_l, obj_ari);
+        return _pick != undefined && _pick.id == _g.id;
+    }
+    var _dx = mouse_x() - _g.x;
+    var _dy = mouse_y() - (_g.y + _g.z);
+    return abs(_dx) <= MP_NAMETAG_HOVER_HALF_W && _dy >= -MP_NAMETAG_HOVER_UP && _dy <= MP_NAMETAG_HOVER_DOWN;
 }
 
 // Every frame while a role is on: keep the tag over the partner's figure, hidden when it would sit on scene UI.
@@ -233,7 +256,10 @@ function mp_nametag_tick() {
         _g = mp_find_ghost(string(global.mp_partner[$ "player_id"]));
         _name = mp_presence_name();
     }
-    if (_g == undefined || _g.visible != true || _name == undefined) {
+    var _here = (_g != undefined && _g.visible == true && _name != undefined);
+    if (_here && !(_rt[$ "tag_seen"] ?? false)) { _rt.tag_until = current_time() + MP_NAMETAG_SHOW_MS; } // she just appeared in our place
+    _rt.tag_seen = _here;
+    if (!_here || !mp_nametag_wanted(_rt, _g)) {
         if (_t != undefined && _t.on) { _t.canvas.disable(); _t.on = false; }
         return;
     }
@@ -252,9 +278,11 @@ function mp_nametag_tick() {
     }
     if (_t.name != _name) {
         _t.name = _name;
-        _t.text.set_text(string_copy(_name, 1, MP_NAMETAG_MAX_CHARS));
-        var _m = _t.text.measure();
-        _t.plate.set_size(_m.x + 10, _m.y + 6);
+        var _shown = string_copy(_name, 1, MP_NAMETAG_MAX_CHARS);
+        _t.text.set_text(_shown);
+        // Sized as the game sizes its toasts (InfoToastsMenu.gml:33-37): the font's own string size, not a node measured before its first layout.
+        draw_set_font(ANCHOR.get_text_font());
+        _t.plate.set_size(string_width(_shown) + 10, string_height(_shown) + 6);
     }
     if (!_t.on) { _t.canvas.enable(); _t.on = true; }
     _t.plate.set_xy(

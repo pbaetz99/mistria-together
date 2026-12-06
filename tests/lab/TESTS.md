@@ -474,10 +474,13 @@ auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm
 `<Name a>` und `<Name b>` sind die Figurennamen. Lesehilfe: `tools/mmapi.py <a|b> mp_lab_presence` (Verbindung `cur`, `lost`, `bye`,
 `closed`, Schild `tag`, anstehendes Verlassen `quit_at`). Alles, was Aussehen oder Spielverhalten betrifft, ist **ungeprüft**, bis ein Bildschirmfoto es zeigt.
 
-### P1 Namensschild
-- Schritte: b 3 Kacheln neben a stellen. Nach 2 s `tools/mmapi.py a mp_lab_presence`, `tools/lab.sh shot a /tmp/p1.png`.
-- Erwartet: `tag: {on: true, name: "<Name b>"}`. Auf dem Foto steht der Name auf der Meldungsplatte über dem Kopf von b, in der Schrift
-  und den Farben der Meldungen, ganz lesbar, die Platte folgt b beim Gehen ohne Zittern. (Ungeprüft: Lage -48 px, Größe, Lesbarkeit, Ebene über der Welt.)
+### P1 Namensschild (ab 5.2.0-beta3: nur bei Maus auf der Figur, 3 s nach dem Auftauchen, am Gamepad beim Interaktionsziel)
+- Schritte: b 3 Kacheln neben a stellen. Sofort `tools/lab.sh shot a /tmp/p1.png` (innerhalb von 3 s), nach 5 s `tools/mmapi.py a mp_lab_presence`.
+  Dann die Maus von a auf die Figur von b stellen (Mauszeiger über Beine bis Kopf), Foto; Maus weg, Foto nach 1 s.
+- Erwartet: In den ersten 3 s `tag: {on: true, name: "<Name b>"}` und der Name steht mittig über dem Kopf von b (nicht links oben versetzt), auf der Meldungsplatte,
+  in der Schrift und den Farben der Meldungen, ganz lesbar, die Platte folgt b beim Gehen ohne Zittern. Danach `on: false`, solange die Maus nicht auf b liegt;
+  Maus auf b: `on: true`; Maus weg: `on: false`. Gamepad (Eingabe am Spiel auf Gamepad stellen): `on: true`, solange b der Interaktionspunkt ist (Hinweis „Geben“ erscheint), sonst `false`.
+  Wieder `on: true` für 3 s, wenn b den Ort verlässt und zurückkommt. (Ungeprüft: Lage -48 px, Mitte, Größe, Lesbarkeit, Ebene über der Welt, Trefferfläche ±12 px, `mouse_x()` mit Kamerazoom.)
 - Gegenprobe: `tools/mmapi.py b mp_lab_presence` zeigt `<Name a>` auf b.
 
 ### P2 Schild nur am selben Ort und nie in Szenen
