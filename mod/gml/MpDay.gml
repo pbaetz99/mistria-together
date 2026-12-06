@@ -240,11 +240,12 @@ function mp_bed_wait_tick() {
     if !instance_exists(obj_ari) { global.mp_bed_wait = undefined; return; }
     // A scripted scene took over the player: stop waiting without touching its state. The Dummy state set in
     // mp_bed_wait_start only lands once the bed popup has closed and the game runs again, so only a state
-    // that was Dummy and no longer is counts.
+    // that was Dummy and no longer is counts, and get-up input is ignored until Dummy has landed (else the wait
+    // would end while the state is still Default and the late Dummy would lock the player in bed).
     if obj_ari.fsm.current_state_id() == PlayerState.Dummy { _w.seen = true; }
     else if _w.seen { global.mp_bed_wait = undefined; return; }
     _w.f += 1;
-    if _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
+    if _w.seen && _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
         || INPUT.pressed(InputId.Down) || INPUT.pressed(InputId.Left) || INPUT.pressed(InputId.Right)) {
         mp_bed_wait_end();
         return;
