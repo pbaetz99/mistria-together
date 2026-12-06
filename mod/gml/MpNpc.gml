@@ -85,6 +85,7 @@ function mp_npc_talk_poll(_st) {
     if _m != undefined && _m.driver != undefined && _m.driver.state != ConversationDriverState.Finished && mp_npc_valid(_m.driver.npc_owner) {
         _n = _m.driver.npc_owner;
     }
+    if _n >= 0 && !instance_exists(npc_id_to_gm_obj_id(_n)) { _n = -1; } // game messages spoken "by" a villager who is not here (planting, factory check)
     if _n == _st.talk { return; }
     if mp_npc_partner_ok() {
         if _st.talk >= 0 { mp_emit_event({ k: "npt", n: _st.talk, on: 0 }); }
