@@ -102,7 +102,18 @@ function mp_invite_off_tick() {
         deulo_mp_tr("join_invite_title", [_from]),
         _need_code ? deulo_mp_tr("join_invite_code", [_from]) : deulo_mp_tr("join_invite_body", [_from]),
         deulo_mp_str("join_invite_no"), mp_invite_decline, [],
-        deulo_mp_str("join_invite_yes"), mp_invite_accept, [_f.seq]);
+        deulo_mp_str("join_invite_yes"), _need_code ? mp_invite_ask_code : mp_invite_accept, [_f.seq]);
+}
+
+// "Join" without a code: the same code box as the Co-op menu, then the join (nothing happens when she cancels).
+function mp_invite_ask_code(_seq) {
+    text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str("popup_join_code")), "", 120, mp_invite_code_entered, [_seq]);
+}
+
+function mp_invite_code_entered(_text, _seq) {
+    deulo_mp_apply_join_code(_text);
+    if (string(__deulo_multiplayer_runtime()[$ "join_code"] ?? "") == "") { return; }
+    mp_invite_accept(_seq);
 }
 
 function mp_invite_decline() {
