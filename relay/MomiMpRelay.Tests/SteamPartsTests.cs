@@ -399,6 +399,37 @@ public sealed class SteamPartsTests
         Assert.Equal(2, h.Hosts);
     }
 
+    [Fact]
+    public async Task ClosingTheSteamDoorShutsSteamDownAndOpeningStartsItAgain()
+    {
+        // Steam counts the process as "in game" until SteamAPI_Shutdown; the door must end up there when it is closed.
+        var net = new FakeSteamNetwork();
+        var apis = new List<FakeSteamApi>();
+        var door = new SteamDoor(() => new SteamHostListener(new SteamRuntime(() =>
+        {
+            var api = net.Add((ulong)(apis.Count + 1), "Host");
+            apis.Add(api);
+            return api;
+        }, () => true)), open: true);
+        using var cts = new CancellationTokenSource();
+        var run = door.RunAsync(new PeerEvents((_, _) => { }, (_, _) => { }, (_, _) => { }), "k", () => true, cts.Token);
+
+        await Until(() => apis.Count == 1);
+        Assert.False(apis[0].Disposed);
+
+        door.Set(false);
+        await Until(() => apis[0].Disposed);
+        Assert.True(apis[0].Disposed);
+
+        door.Set(true);
+        await Until(() => apis.Count == 2);
+        Assert.False(apis[1].Disposed);
+
+        await cts.CancelAsync();
+        await run;
+        Assert.True(apis[1].Disposed);
+    }
+
     sealed class FakeDoorListener : IPeerListener
     {
         public int Started, Stopped;

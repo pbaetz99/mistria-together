@@ -112,6 +112,20 @@ Prüfen, wenn die Sitzung steht:
 - Spielt noch ein dritter Freund Fields of Mistria, probiert der Beitritt ihn der Reihe nach (bis zu 10 s je Freund);
   der zuletzt erfolgreiche wird beim nächsten Mal zuerst versucht. `--partner` nimmt nur dieses Konto.
 
+## Relay und Steam: das Relay gilt als Teil des Spiels (Befund vom Labor-PC, 06.12.2026)
+
+Meldet sich das Relay mit der AppID des Spiels (2142790) bei Steam an, nimmt Steam es als Teil des laufenden Spiels auf.
+Folge: Beendet man das Spiel, beendet Steam auch das Relay (Linux: systemd startet es nach 10 s neu). Das ist Steams
+Verhalten, kein Fehler im Relay, und trifft nur Sitzungen, in denen „Play over Steam“ an ist (sonst fasst das Relay Steam nicht an).
+
+- Was das Relay dagegen tut: Der Haken „Play over Steam“ aus schließt die Steam-Tür. Dabei beendet das Relay seine
+  Steam-Verbindung ordentlich (`SteamAPI_Shutdown`), danach führt Steam es nicht mehr als „im Spiel“. Das gilt auch, wenn das
+  Spiel länger als 60 s weg ist. Das Relay lässt Steam also nur los, wenn die Tür zu ist oder das Spiel weg war.
+- Merken: Spiel zuerst beenden und dann den Haken ausschalten geht nicht, weil Steam das Relay vorher mitnimmt. Wer das
+  Relay dauerhaft laufen lässt, schaltet „Play over Steam“ aus, bevor er das Spiel beendet.
+- Das Aufräumen ist nur mit gespieltem Steam-Fake getestet (`ClosingTheSteamDoorShutsSteamDownAndOpeningStartsItAgain`).
+  Ob Steam das Relay danach wirklich nicht mehr als „im Spiel“ zeigt, ist ungeprüft (auf diesem PC wurde Steam dafür nicht angefasst).
+
 ## Mehr Angaben
 
 - `--partner <SteamID64>`: nur dieses Konto darf mitspielen (auch für die echte Sitzung).
