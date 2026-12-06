@@ -514,11 +514,15 @@ function mp_animal_sig(an) {
          + "|" + string(an[$ "production_days"]);
 }
 
-// The essence machine on a base's 1-cell child grid (ocarina statue on ocarina_sprite_statue_base), else undefined.
+// The essence machine on a base's child grid (ocarina statue on ocarina_sprite_statue_base, 2x2 cells), else undefined.
 function mp_ess_child(_base) {
     var _cg = (_base == undefined) ? undefined : _base[$ "child_grid"];
-    var _c = (_cg == undefined) ? undefined : _cg.node_parent[0];
-    return (_c != undefined && _c.prototype[$ "essence_machine"] != undefined) ? _c : undefined;
+    if _cg == undefined { return undefined; }
+    for (var _i = 0; _i < array_length(_cg.node_parent); _i++) {
+        var _c = _cg.node_parent[_i];
+        if _c != undefined && _c.prototype[$ "essence_machine"] != undefined { return _c; }
+    }
+    return undefined;
 }
 
 // Supply of the machine at (tx, ty) against the last one seen there; an empty base counts as 0 so a statue put on it later starts known.
