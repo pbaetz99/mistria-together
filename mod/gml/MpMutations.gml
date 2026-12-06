@@ -263,7 +263,8 @@ function mp_scan_storage() {
     var _p  = mp_ticks(30);
     var _ph = global.mp_store_tc % _p;
     global.mp_store_tc++;
-    if _ph == 0 || global.mp_store_cal != CALENDAR.time { // the day change is checked every tick: slices must not diff what the new day did to the machines
+    var _all = mp_hook_take("store"); // crafting paid from chests: look at every chest this tick (MpHooks.gml)
+    if _ph == 0 || _all || global.mp_store_cal != CALENDAR.time { // the day change is checked every tick: slices must not diff what the new day did to the machines
         var _c = STORAGE_NODES.count();
         var _re = _c != array_length(global.mp_store_ref) || global.mp_store_cal != CALENDAR.time;
         for (var i = 0; i < _c && !_re; i++) { _re = STORAGE_NODES.get(i) != global.mp_store_ref[i]; }
@@ -279,7 +280,9 @@ function mp_scan_storage() {
         }
     }
     var _n = array_length(global.mp_store_ref);
-    for (var i = (_ph * _n) div _p; i < ((_ph + 1) * _n) div _p; i++) {
+    var _lo = _all ? 0  : (_ph * _n) div _p;
+    var _hi = _all ? _n : ((_ph + 1) * _n) div _p;
+    for (var i = _lo; i < _hi; i++) {
         var n = global.mp_store_ref[i];
         var sigs = mp_inventory_sigs(n.inventory);
         var old = global.mp_store_sig[i];

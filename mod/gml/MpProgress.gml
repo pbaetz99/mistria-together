@@ -705,6 +705,7 @@ function mp_prog_animal_poll() {
     for (var _bi = 0; _bi < array_length(_bs); _bi++) {
         var _b = _bs[_bi];
         var _bk = mp_prog_bkey(_b);
+        mp_hook_wrap_stable(_b.stable); // a barn built or loaded since the last poll gets its register/deregister hooks now
         for (var _si = 0; _si < _b.stable.stalls.count(); _si++) {
             var _an = _b.stable.stalls.get(_si);
             if (_an == undefined) { continue; }
@@ -1006,7 +1007,7 @@ function mp_progress_tick() {
     mp_prog_run(_st, 3, "seals", mp_prog_seal_poll);
     // Without the NPC hooks (older MOMI) the NPC poll alone runs every MP_HOOK_NPC_NET frames.
     mp_prog_run(_st, 4, "npcs", mp_prog_npc_poll, !mp_hook_npc_ok() && _st.tc % mp_ticks(MP_HOOK_NPC_NET) == 0);
-    if (mp_prog_poll_due(_st, 5)) { mp_prog_guarded("animals", mp_prog_animal_poll); }
+    mp_prog_run(_st, 5, "animals", mp_prog_animal_poll);
     mp_prog_run(_st, 6, "home", mp_prog_home_poll);
     if (array_length(struct_get_names(_st.dfacts)) > 0) { // variable_struct_names_count does not exist in this engine
         var _s1 = global.mp_ev_seq;
@@ -1015,6 +1016,13 @@ function mp_progress_tick() {
     }
     var _s0 = global.mp_ev_seq;
     if (_st.fscan != undefined) { mp_prog_guarded("facts", mp_prog_fact_step); mp_prog_ev_probe(_s0, "ev_net_facts"); return; }
+    // A conversation ended: its native fact writes are not seen by the T2R.write hook, so scan now (the slices still take their window).
+    if ((_st.dirty[$ "fscan"] ?? 0) > 0) {
+        _st.dirty.fscan = 0;
+        mp_probe("hook_fscan_start");
+        mp_prog_guarded("facts", mp_prog_fact_begin);
+        return;
+    }
     var _fe = mp_ticks(MP_PROG_FACT_EVERY);
     if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_begin); } // half a period after the first poll
 }

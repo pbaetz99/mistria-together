@@ -2,6 +2,30 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Alles sofort (Zweig feat/realtime2, Basis release/5.2-beta2)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`: 209 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` P4.
+Gleiches Muster wie beta2: ein Hook setzt nur `_st.dirty[bereich]` (`mp_hook_dirty`), der vorhandene Poll macht Diff, Senden und Abgleich; Echo-Schutz, Flatterbremse, persönliche Filter, Zeittakt als Netz unverändert.
+Die Zeichen stehen in `_st.dirty` und werden mit ihm geleert (Welt-Anwenden, Neuabgleich der Joinerin, Rollenwechsel). Neue Hooks nicht in `requires_hooks`.
+
+- Tiere: `Stable.register/deregister` je Gebäude umhüllt (Marker `__mp_register`, die Umhüllung holt der Tier-Poll nach, `mp_hook_wrap_stable`); Kauf, Geburt, Verkauf, Umzug zwischen Ställen. MMAPI-Filter `animal.heart_points` (Füttern, Streicheln; der Tier-Poll sieht danach den Trog), `ui.menu_closed` für Animal, Adoption, SellAnimals. Der Tier-Poll läuft jetzt über `mp_prog_run` (Bereich „animals“) statt nur im 60-Bilder-Takt.
+- Truhen in anderen Räumen: Hook `crafting.pay_component_costs` und `ui.menu_closed` (Crafting, CraftingSequence) setzen „store“; `mp_scan_storage` prüft dann in einem Tick alle Truhen (Neuabgleich-Prüfung plus voller Diff statt einer Scheibe).
+- Tische und Regale: `items.use_guard` und jede Grid-Interaktion (`object.interact`, derselbe Override wie das Bett) setzen „subs“; `mp_housing_scan_subs` umgeht dann die 15-Bilder-Drossel.
+- Heirat: nach jedem angewendeten Heiratsereignis läuft der 30-Bilder-Block (Kalender öffnen, Zeremonie) im selben Tick (`_m.poll` zurückgesetzt); die Ereignisse werden vor `mp_marriage_tick` angewendet.
+- Fakten, die das Spiel nativ schreibt (Gesprächsende, `t2_write_world_fact`, vom `T2R.write`-Haken nicht gesehen): `dialogue.conversation_finished` setzt „fscan“; sobald kein Scan läuft, startet `mp_prog_fact_begin` sofort. Nur teilweise sofort: die Scheiben dauern weiter 60 Bilder (bis etwa 1 s statt bis 3 s).
+- Relay: jedes `LiteNetPeer.Send` ruft danach `NetManager.TriggerUpdate()` (kein Warten auf den 15-ms-Takt der Bibliothek); der Joiner sendet nur noch geänderte Zustände (`StateSendGate(Zero)` statt Doppelsendung bei zwei Watcher-Ereignissen); Joiner-Link mit `UnsyncedReceiveEvent` (Pakete gehen aus dem Empfangsthread in den Kanal, ohne auf den 10-ms-Poll zu warten).
+- Lab: `mp_lab_interval` (Sync-Intervall setzen), `mp_lab_ghost_rec` (Bild-für-Bild-Aufzeichnung der Partner-Figur über eine `time_source`, nichts läuft ohne Test), `stables` in `mp_lab_probe`.
+- **Übersprungen**, mit Grund:
+  - Partner-Takt: bleibt 3 (Standard); der Lab-Test P4.9 vergleicht 1, 2, 3 (Glätte und Tick-Kosten), die Zahlen entscheiden.
+  - remote.json pro Bild lesen: Kosten je Bild und das Risiko, dass das Zurücksetzen lokale Änderungen verschluckt (PLAN-REALTIME.md strich es schon).
+  - `UnsyncedReceiveEvent` am Host: `OnPeerConnected` läuft über `PollEvents`, ein Datenpaket könnte vor der Anmeldung der Sitzung ankommen.
+  - Futter in den Trog legen: Objekt-Interaktion (`par_manger.gml`, `register_interaction`), kein Haken; das Netz (bis 1 s) trägt es, danach der Hook beim Fressen.
+  - Herzen, Streicheln, `has_eaten` von Tieren: werden gar nicht synchronisiert (neues Feature, nicht Latenz).
+  - Anwesenheit (`mp_status.json`, 1 s hoch/1,5 s runter): die Entprellung ist Absicht, `mpbye` meldet das Gehen schon sofort.
+  - Szenenereignisse (`iadv`, `iskip`, `sgo`) laufen schon je Bild; der Verlustfall ist ein Korrektheitsproblem, kein Latenzproblem.
+  - `T2R.update`-Hook für nativ geschriebene Fakten: unbekannte Aufrufhäufigkeit, das Gesprächsende-Zeichen deckt den häufigsten Fall.
+- Ungeprüft: ob `object.interact` auch das Abnehmen von einem Tisch durchläuft; ob `time_source_create` im Laufzeitsystem des Spiels da ist; ob die Umhüllung `Stable.register` auch bei Aufrufen aus dem Adoptionsmenü greift (sonst fängt es `ui.menu_closed` Adoption); ob `crafting.pay_component_costs` für jede Werkbank feuert; Windows: ob `TriggerUpdate` bei vielen kleinen Paketen (Schnappschuss-Stücke) CPU-Last erzeugt.
+
 ## 06.12.2026 – Sofort-Sync (Zweig feat/realtime, Basis release/5.2-beta, docs/PLAN-REALTIME.md)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` P3.

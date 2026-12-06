@@ -847,8 +847,87 @@ function mp_lab_probe(_reset) {
             decor: DECOR != undefined && DECOR[$ "__mp_apply_wallpaper"] != undefined,
         },
     };
+    var _sw = 0;
+    var _sn = 0;
+    try {
+        var _bs = mp_prog_stalls();
+        _sn = array_length(_bs);
+        for (var _i = 0; _i < _sn; _i++) { if (_bs[_i].stable[$ "__mp_register"] != undefined) { _sw += 1; } }
+    } catch (_e) { _sn = -1; }
+    _out.stables = { wrapped: _sw, total: _sn };
     if (_reset == true) { global.mp_probe = {}; }
     return _out;
+}
+
+// P4 smoothness test: per-frame record of the partner ghost (a time source, so nothing runs per frame outside a test).
+// mp_lab_ghost_rec(true) starts, mp_lab_ghost_rec(false) stops and returns the numbers. Needs time_source_* in the game's runtime
+// (unverified: if the call fails, the result says so).
+function mp_lab_rec_frame() {
+    var _r = global[$ "mp_lab_rec"];
+    if (_r == undefined) { return; }
+    var _g = undefined;
+    with obj_mp_ghost { if self.visible { _g = self.id; } }
+    var _t = get_timer();
+    if (_g == undefined) { _r.miss += 1; _r.last_t = _t; return; }
+    if (_r.n > 0) { array_push(_r.dt, (_t - _r.last_t) / 1000); }
+    array_push(_r.xs, _g.x);
+    array_push(_r.ys, _g.y);
+    _r.n += 1;
+    _r.last_t = _t;
+}
+
+function mp_lab_ghost_rec(_on) {
+    if (_on == true) {
+        try {
+            var _old = global[$ "mp_lab_rec"];
+            if (_old != undefined) { time_source_destroy(_old.ts); }
+            var _ts = time_source_create(time_source_game, 1, time_source_units_frames, mp_lab_rec_frame, [], -1);
+            global.mp_lab_rec = { ts: _ts, n: 0, miss: 0, xs: [], ys: [], dt: [], last_t: get_timer() };
+            time_source_start(_ts);
+            return { recording: true, interval: deulo_mp_sync_interval() };
+        } catch (_e) { global.mp_lab_rec = undefined; return { recording: false, error: string(_e) }; }
+    }
+    var _r = global[$ "mp_lab_rec"];
+    if (_r == undefined) { return { recording: false, error: "not recording" }; }
+    try { time_source_destroy(_r.ts); } catch (_e) { }
+    global.mp_lab_rec = undefined;
+    var _chg = 0;       // frames where the ghost moved
+    var _hold = 0;      // current run of frames without a move while it moves later
+    var _hold_max = 0;
+    var _sum = 0;
+    var _sq = 0;
+    var _step_max = 0;
+    for (var _i = 1; _i < _r.n; _i++) {
+        var _d = point_distance(_r.xs[_i - 1], _r.ys[_i - 1], _r.xs[_i], _r.ys[_i]);
+        if (_d > 0.01) {
+            _chg += 1;
+            _sum += _d;
+            _sq += _d * _d;
+            _step_max = max(_step_max, _d);
+            if (_chg > 1) { _hold_max = max(_hold_max, _hold); }
+            _hold = 0;
+        } else { _hold += 1; }
+    }
+    var _mean = (_chg > 0) ? (_sum / _chg) : 0;
+    var _var = (_chg > 0) ? max(0, _sq / _chg - _mean * _mean) : 0;
+    var _dts = 0;
+    var _dtm = 0;
+    for (var _j = 0; _j < array_length(_r.dt); _j++) { _dts += _r.dt[_j]; _dtm = max(_dtm, _r.dt[_j]); }
+    return {
+        recording: false, interval: deulo_mp_sync_interval(), frames: _r.n, no_ghost_frames: _r.miss,
+        moved_frames: _chg,                          // frames the ghost moved: less than the walking frames = it stands still between updates
+        step_mean: _mean, step_max: _step_max,
+        step_cv: (_mean > 0) ? (sqrt(_var) / _mean) : 0, // 0 = even steps; higher = uneven
+        hold_max_frames: _hold_max,                  // longest stand-still inside a walk
+        frame_ms_mean: (array_length(_r.dt) > 0) ? (_dts / array_length(_r.dt)) : 0,
+        frame_ms_max: _dtm,
+    };
+}
+
+// P4 interval test: set the sync interval (frames between ticks) like the Co-op tab does. Writes the config; set 3 again afterwards.
+function mp_lab_interval(_n) {
+    deulo_mp_apply_interval(string(_n));
+    return { interval: deulo_mp_sync_interval() };
 }
 
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
@@ -872,6 +951,8 @@ function mp_lab_fake_version(_v) {
 
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
+        mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
         mmapi_debug_register_fn("mp_lab_probe", mp_lab_probe, { description: "instant-sync hook counters (arg true resets)" });
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });

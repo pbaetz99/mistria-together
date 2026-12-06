@@ -935,3 +935,53 @@ Allgemein erwartet:
 - Schritte: `lab.sh log a 300 | grep "File watcher"` (soll leer sein; sonst läuft das Relay im 50-ms-Takt). Last: eine Figur laufen lassen und die Zeit bis zur Anzeige beim Partner mit P3.1 vergleichen.
   Relay-CPU: `top -p <Relay-PID>` mit und ohne laufendes Spiel (nur das Labor-Relay, nie das Dienst-Relay). Bei `out.json` im synchronisierten Ordner oder Netzlaufwerk (Windows-Probe) dieselbe Messung.
 - Erwartet: etwa 25 ms kürzer als vorher für alles (auch Figuren, Items, Gold); Relay-CPU nicht höher als vorher. Auf Windows ungeprüft: ob `FileSystemWatcher` jeden Schreibvorgang meldet (sonst greift der Takt von 100 ms, also bis 50 ms schlechter als vorher im Mittel).
+
+
+## P4 Alles sofort (Zweig feat/realtime2, Basis release/5.2-beta2)
+
+Erweitert P3 um Tiere, Truhen in anderen Räumen, Tische und Regale, Heirat, nativ geschriebene Fakten und das Relay (Flush, einfache Sendung des Joiners). **Nichts davon ist im Spiel gelaufen.**
+Vorbereitung und Zeitmessung wie bei P3 (Schleife über den Debug-Agenten, etwa 0,1 bis 0,2 s genau, beide Richtungen, je dreimal, Mittel und Höchstwert notieren).
+Erwartet für jeden Bereich: Zeit bis die andere Seite die Änderung zeigt höchstens etwa 0,15 s im LAN; `mp_lab_probe` auf der ändernden Seite zeigt den Zähler des Hooks (`hook_animals`, `hook_store`, `hook_subs`, `hook_fscan_start`) größer 0,
+`ev_hook_<Bereich>` größer 0 und `ev_net_<Bereich>` bleibt 0. Steht die Änderung nur in `ev_net_*`, hat das Netz sie gefunden: Hook fehlt oder wird umgangen, aufschreiben, welcher.
+Kein zweites Ereignis auf der empfangenden Seite (kein Echo). Keine neue Zeile `failed` oder `runtime error` in `lab.sh log a|b 300`. `mp_lab_probe` `stables`: `wrapped` gleich `total`.
+
+### P4.1 Tiere: Kauf, Verkauf, Umzug, Pflege
+- Schritte: `mp_lab_stable_build` und `mp_lab_animal_buy` auf a (Stallschlüssel aus `mp_lab_animals`); Zeit bis `mp_lab_animals` auf b das Tier zeigt. Dann `mp_lab_animal_do <idx> daycare`/`sell` und Umzug zwischen zwei Ställen im Spiel (Menü Animal), Namen oder Aussehen im Menü Animal ändern. Danach von b nach a.
+- Erwartet: etwa 0,1 bis 0,2 s ab dem Hook (`install_stable` im Zähler nach dem ersten Poll, `hook_animals` bei Kauf, Verkauf, Umzug). Namen und Aussehen erscheinen nach dem Schließen des Menüs. Ist nur `ev_net_animals` gesetzt (Adoptionsmenü, Umzug), greift die Umhüllung von `register` nicht, `menu_closed_Adoption` muss dann den Hook liefern: aufschreiben, was fehlt.
+  Neu gebauter Stall: vor dem ersten Tier bis zu 1 s ohne Umhüllung (der Poll holt sie nach), danach `stables.wrapped` gleich `total`.
+
+### P4.2 Tiere: Füttern, Streicheln, Zuchtleckerli
+- Schritte: Futter in den Trog (`mp_lab_manger_put`) auf a; Tier fressen lassen oder `mp_lab_animal_do <idx> feed`; Zeit bis `mp_lab_animals` auf b den Trog leer zeigt. Zuchtleckerli geben (Gespräch am Tier).
+- Erwartet: Trog leeren (Hook `animal.heart_points`, `hook_animals`) etwa 0,1 bis 0,2 s; Futter in den Trog legen **nicht sofort** (Objekt-Interaktion, kein Hook): das Netz, bis etwa 1 s, so gewollt. Leckerli: nach dem Gesprächsende (`dialogue.conversation_finished`, `hook_animals`).
+  Herzen und `has_eaten` kommen gar nicht an (wurden nie synchronisiert).
+
+### P4.3 Truhen in anderen Räumen und Herstellen
+- Schritte: Truhe in einem anderen Raum füllen (`mp_lab_chest_set`), beide in einem dritten Raum; am Werkstück auf a herstellen, dessen Zutaten aus dieser Truhe kommen; Zeit bis `mp_lab_chest_get` der Truhe auf b gleich zeigt. Mit dem Menü offen und nach dem Schließen messen.
+- Erwartet: etwa 0,1 bis 0,2 s ab dem Zahlen der Zutaten (`hook_store` größer 0, Ereignisse `cslot`). Vorher bis 0,5 s plus Scheibe. `scan_storage` in `mp_lab_session` `job_us` im Tick des Hooks darf einmal über 2 ms liegen (voller Diff), im Mittel nicht.
+
+### P4.4 Tische und Regale
+- Schritte: Ding auf einen Tisch oder ein Regal legen (Item benutzen) auf a; Zeit bis `mp_lab_table` auf b gleich zeigt. Ding wieder abnehmen (Interaktion).
+- Erwartet: Auflegen etwa 0,1 bis 0,2 s (`hook_subs` aus `items.use_guard`); Abnehmen ebenfalls, wenn `object.interact` den Vorgang durchläuft (ungeprüft); sonst findet es das 15-Bilder-Netz (bis etwa 0,25 s): in diesem Fall aufschreiben.
+
+### P4.5 Heirat: Antwort, Kalender
+- Schritte: M1/M2 (Ask Out, Antrag), auf der Antwortseite „Ja“; Zeit bis auf der Fragenden der Kalender aufgeht (Antrag „p“) beziehungsweise bis die Zeremonie startet.
+- Erwartet: Kalender gleich im Tick nach dem Eintreffen der Antwort (vorher bis 0,5 s); alles andere wie in M1 bis M12, kein Doppelstart, „busy“ und „Not yet“ unverändert.
+
+### P4.6 Nativ geschriebene Fakten
+- Schritte: Gespräch mit einer Figur, dessen Ende einen Fakt schreibt (zum Beispiel ein einmaliges Gespräch), auf a; Zeit bis `mp_lab_fact <name>` auf b denselben Wert zeigt.
+- Erwartet: `hook_fscan_start` größer 0, Fakt nach höchstens etwa 1 s (Scheibe von 60 Bildern), vorher bis 3 s. Nur teilweise sofort, das ist so gewollt; in `job_us` bleibt `fact_read` ein Aufruf pro Gesprächsende (kein Dauerlauf).
+
+### P4.7 Relay: Flush, einfache Sendung, Empfang
+- Schritte: Relay-Logs beider Seiten (`lab.sh log a|b 300`); ein Spiel starten, eine Figur laufen lassen; auf dem Joiner die gesendeten Zustände zählen (mit `strace -c -e trace=sendto -p <Relay-PID>` oder Relay-Log), Zahl der Sendungen je Sekunde gegen die Zahl der Änderungen von `out.json` (Ticks je Sekunde: 60 geteilt durch Intervall).
+- Erwartet: Sendungen des Joiners gleich Ticks je Sekunde (nicht doppelt). Zeit bis zur Anzeige beim Partner (P4.1 bis P4.6) etwa 10 bis 25 ms kürzer als auf beta2 im selben Aufbau. Relay-CPU auf Linux nicht höher als beta2 (`top -p <PID>`, nur das Labor-Relay); auf Windows ungeprüft, ob `TriggerUpdate` bei Schnappschuss-Stücken die CPU merklich hebt.
+
+### P4.8 Echo, Rolle aus, neues Spiel
+- Schritte: wie P3.7 mit allen Aktionen aus P4.1 bis P4.6; Rolle `off`: danach `mp_lab_probe`. Joinerin: `mp_lab_resync`, danach keine Änderung auf a.
+- Erwartet: Rolle aus: keine Zähler `hook_*` steigen, die Umhüllungen von `Stable` tun nichts. Nach dem Resync keine Rückflut von b nach a; die Zeichen (`dirty`) sind geleert (nach dem Resync läuft höchstens ein Poll je Bereich). Nach Neuladen des Spiels sind die neuen Ställe wieder umhüllt (`stables`).
+
+### P4.9 Partner-Takt 1, 2, 3 (Glätte und Kosten) – das Labor entscheidet
+- Schritte: a und b verbunden, beide auf der Farm. Für `n` in 1, 2, 3 auf b `mmapi.py b mp_lab_interval <n>` und auf a (beide Seiten gleich), kurz warten (5 s). Auf a `mmapi.py a mp_lab_ghost_rec true`, auf b eine feste Strecke laufen lassen (zum Beispiel 20 s hin und her mit `lab.sh key b ...` oder von Hand, jedes Mal dieselbe Strecke), dann `mmapi.py a mp_lab_ghost_rec false`; gleichzeitig `mmapi.py a mp_lab_session` vor und nach (setzt die Zähler zurück) für `perf.tick_us_avg`, `perf.tick_us_max`, `perf.job_us`.
+  Danach dasselbe mit Läufer a und Aufzeichnung auf b. Zum Schluss `mp_lab_interval 3` auf beiden zurücksetzen (die Zahl steht in der Konfiguration).
+- Erwartet und zu entscheiden: Je Intervall `step_cv` (Gleichmäßigkeit, kleiner ist besser), `hold_max_frames` (längster Stillstand der Figur beim Laufen), `step_max`, `frame_ms_max` und `perf.tick_us_avg/max`. Ein kleineres Intervall wird nur zum Standard, wenn `step_cv` und `hold_max_frames` deutlich besser sind
+  (zum Beispiel `hold_max_frames` von 1 auf 0 oder `step_cv` um ein Drittel kleiner) und `tick_us_max` unter etwa 5 ms bleibt, `frame_ms_max` nicht höher als bei 3 und die Relay-CPU nicht merklich steigt. Die Zahlen unter MODLOG eintragen, `time_source_*` im Spiel ungeprüft (meldet `recording: false` und einen Fehler, wenn nicht).
+

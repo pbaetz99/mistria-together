@@ -485,5 +485,6 @@ function mp_marriage_on_event(_ev, _pid) {
     } catch (_e) {
         show_debug_message("[MOMI-MP] marriage event " + _ev.k + " failed: " + string(_e));
     }
+    _m.poll = mp_mar_fc() - MP_MAR_POLL_FRAMES; // the 30-frame block (calendar, ceremony) runs in this same tick, right after the apply
     return true;
 }

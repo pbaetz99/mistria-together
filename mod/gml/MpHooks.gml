@@ -26,12 +26,21 @@ function mp_prog_ev_probe(_s0, _label) {
 
 // ---------------------------------------------------------------- marks
 
-function mp_hook_dirty(_area) {
+function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
     try {
         if (deulo_mp_role() == "off") { return; }
-        mp_progress_state().dirty[$ _area] = MP_HOOK_PASSES;
+        mp_progress_state().dirty[$ _area] = _passes;
         mp_probe("hook_" + _area);
     } catch (_e) { mp_prog_err("hook_" + _area, _e); }
+}
+
+// For a scan outside the progress tick (chests, tables): true once per mark pass, then the mark runs down like a poll's.
+function mp_hook_take(_area) {
+    var _st = mp_progress_state();
+    var _d = _st.dirty[$ _area] ?? 0;
+    if (_d <= 0) { return false; }
+    _st.dirty[$ _area] = _d - 1;
+    return true;
 }
 
 // A world fact was written (T2R.write). Quest and museum facts also mark their own area: that is the way
@@ -107,6 +116,27 @@ function mp_hook_sweep_quests() {
     } catch (_e) { mp_prog_err("hook_sweep", _e); }
 }
 
+// Every building's Stable has its own register()/deregister() (Stable.gml:32,69); all animal moves go through them
+// (purchase, birth, sale, moving between barns: AnimalMenu.gml:411, SellAnimalsMenu.gml:138).
+function mp_hook_stable_register(_animal, _move = true) {
+    mp_hook_dirty("animals");
+    return self.__mp_register(_animal, _move);
+}
+
+function mp_hook_stable_deregister(_animal) {
+    mp_hook_dirty("animals");
+    return self.__mp_deregister(_animal);
+}
+
+function mp_hook_wrap_stable(_stable) {
+    if (_stable == undefined || _stable[$ "__mp_register"] != undefined) { return; }
+    _stable.__mp_register = _stable.register;
+    _stable.register = method(_stable, mp_hook_stable_register);
+    _stable.__mp_deregister = _stable.deregister;
+    _stable.deregister = method(_stable, mp_hook_stable_deregister);
+    mp_probe("install_stable");
+}
+
 // Once per object instance. Called from every progress tick, cheap when everything is wrapped.
 function mp_hook_install() {
     try {
@@ -149,6 +179,32 @@ function mp_hook_npc_gift(_ctx) { mp_hook_dirty("npcs"); }
 // museum.donate_item (donate_item_to_museum head, before the item is registered)
 function mp_hook_museum(_ctx) { mp_hook_dirty("museum"); }
 
+// animal.heart_points is a filter (Animal.gml add_heart_points top): eating from the manger and petting come through it.
+// The manger content is part of the animal poll; the poll does not look at hearts, so petting only costs one poll.
+function mp_hook_animal_heart(_amount, _animal) {
+    mp_hook_dirty("animals");
+    return undefined;
+}
+
+// dialogue.conversation_finished: its end actions wrote world facts natively (t2_write_world_fact, not T2R.write) and an
+// animal conversation can set the breeding treat. The fact scan starts at once instead of at its next period.
+function mp_hook_conversation(_ctx) {
+    mp_hook_dirty("animals");
+    mp_hook_dirty("fscan", 1); // a flag, not a countdown: it waits for a running scan to end, then one more scan starts
+}
+
+// crafting.pay_component_costs is a guard (Recipe.gml:269): it pays from chests in every location, also other rooms.
+function mp_hook_craft_guard(_ctx) {
+    mp_hook_dirty("store");
+    return undefined;
+}
+
+// items.use_guard fires at the top of use_item(): putting a thing on a table or shelf happens in that call.
+function mp_hook_use_guard(_ctx) {
+    mp_hook_dirty("subs");
+    return undefined;
+}
+
 // ui.menu_closed: what a closed menu may have changed. Storage is the turn-in box, the seal tablet and the museum basket.
 function mp_hook_menu_closed(_ctx) {
     try {
@@ -161,6 +217,10 @@ function mp_hook_menu_closed(_ctx) {
             mp_hook_dirty("boxes");
             mp_hook_dirty("museum");
             mp_hook_dirty("seals");
+        } else if (_k == Menu.Animal || _k == Menu.Adoption || _k == Menu.SellAnimals) {
+            mp_hook_dirty("animals");
+        } else if (_k == Menu.Crafting || _k == Menu.CraftingSequence) {
+            mp_hook_dirty("store");
         }
     } catch (_e) { mp_prog_err("hook_menu_closed", _e); }
 }
