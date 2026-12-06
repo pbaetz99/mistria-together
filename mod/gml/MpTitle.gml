@@ -75,6 +75,9 @@ function deulo_mp_title_insert(_menu) {
         _pilot.placement_cursor.y += 1;
         _menu.button_root.set_height(_menu.button_root.get_height() + _step);
         _menu.total_height += _step;
+        // Seven buttons no longer fit under the logo at its vanilla spot (Exit's lower edge left the 270-row canvas); the
+        // buttons hang off the logo, so lifting it half a step moves the column with it.
+        _menu.logo.add_y(-(_step div 2));
         _menu.mp_coop = _b;
         mmapi_log_info(DEULO_MP_MOD, "title: Co-op button inserted at line " + string(_at.row));
     } catch (_e) {

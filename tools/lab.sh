@@ -87,9 +87,9 @@ case "$cmd" in
   log)   tail -n "${1:-30}" "$fom/log.txt" ;;
   cmd)   # lab.sh cmd a "add_item hoe" – Zeile in der Spielkonsole (F2) ausführen
     use_display; xdotool key F2 sleep 0.6 type --delay 25 "$*"; xdotool key Return sleep 0.6 key F2 ;;
-  continue) use_display; xdotool mousemove 960 340 sleep 0.2 click 1 ;;  # Titel: „Continue“
-  newgame)  use_display; xdotool mousemove 960 402 sleep 0.2 click 1 ;;  # Titel: „New Game“ (MODLOG-Klickkarte; mit lab.sh shot prüfen)
-  coop)     use_display; xdotool mousemove 960 526 sleep 0.2 click 1 ;;  # Titel: „Co-op“ (Platz von „Settings“, mit Spielständen; nicht gemessen, mit lab.sh shot prüfen)
+  continue) use_display; xdotool mousemove 960 282 sleep 0.2 click 1 ;;  # Titel: „Continue“ (gemessen 06.12.2026, sieben Knöpfe)
+  newgame)  use_display; xdotool mousemove 960 402 sleep 0.2 click 1 ;;  # Titel: „New Game“ (gemessen 06.12.2026)
+  coop)     use_display; xdotool mousemove 960 642 sleep 0.2 click 1 ;;  # Titel: „Co-op“ (gemessen 06.12.2026; Knopfabstand 120)
   role)  # lab.sh role a off|host|join – über den Debug-Agenten (die Zeile „Farm“ öffnet jetzt ein Auswahlfenster)
     python3 -I "$(dirname "$0")/mmapi.py" "$inst" mp_lab_role "${1:?off, host oder join}" ;;
   relay) # lab.sh relay a host | lab.sh relay b join [ip]
