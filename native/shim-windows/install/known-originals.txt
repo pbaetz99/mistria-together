@@ -2,3 +2,4 @@
 # Setup-Shim.ps1 refuses to wrap any other DLL. Fill in after the Windows depot is downloaded:
 #   (Get-FileHash steam_api64.dll -Algorithm SHA256).Hash
 # Packaging puts this file and the proxy into the package folder "shim" next to Setup-Shim.ps1.
+EB17909A76668CF9AE0B92A618A34A50F6C73D3A6787CB4DD8CE36A8B10BFB75  # Build 25915137, Depot 2142791, Manifest 4096513097437897078, 06.12.2026
