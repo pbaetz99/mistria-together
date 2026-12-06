@@ -78,6 +78,8 @@ static class Program
         var steamOptions = new SteamOptions(gameDir, partner, appId);
         if (mode == "steam-probe")
             return await SteamProbe.RunAsync(steamOptions, Console.Out);
+        if (mode == "steam-exports")
+            return SteamExports.Run(steamOptions, Console.Out);
         // "join" without an address, or "join steam", goes over Steam.
         if (mode == "join" && connectHost is null)
             connectHost = RelayControl.SteamAddress;
@@ -114,17 +116,24 @@ static class Program
         var crash = new CrashReporter(mpDir);
         var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
         // Started by hand, Steam runs as long as the relay does; in auto mode it follows the game (SteamSetup.GameAlive).
-        RelayHost NewHost(int hostPort, string code, bool steam, bool handStarted) =>
-            new(portOverride ?? hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
-                steam ? SteamSetup.Host(steamOptions, handStarted ? () => true : SteamSetup.GameAlive(mpDir)) : null, crash);
+        RelayHost NewHost(int hostPort, string code, IPeerListener? steam) =>
+            new(portOverride ?? hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, steam, crash);
+        IPeerListener HostSteam(bool handStarted) => SteamSetup.Host(steamOptions, handStarted ? () => true : SteamSetup.GameAlive(mpDir));
+        // In auto mode the Steam box of the game opens and closes this door without restarting the host (UDP peers stay).
+        SteamDoor? door = null;
         RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
             hostName.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase)
                 ? new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
                     SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash)
                 : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash);
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
-            (modePort, code, steam, token) => NewHost(modePort, code, steam, false).RunAsync(token),
-            (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token));
+            (modePort, code, steam, token) =>
+            {
+                door = new SteamDoor(() => HostSteam(false), steam);
+                return NewHost(modePort, code, door).RunAsync(token);
+            },
+            (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token),
+            open => door?.Set(open));
 
         int exitCode = 0;
         bool errored = false;
@@ -133,7 +142,7 @@ static class Program
             exitCode = mode switch
             {
                 "auto" => await auto.RunAsync(cts.Token),
-                "host" => await NewHost(port, "", hostSteam, true).RunAsync(cts.Token),
+                "host" => await NewHost(port, "", hostSteam ? HostSteam(true) : null).RunAsync(cts.Token),
                 "join" => await NewClient(connectHost!, port, "", true).RunAsync(cts.Token),
                 _ => Err($"Unknown mode '{mode}'."),
             };
@@ -220,6 +229,7 @@ static class Program
         Console.WriteLine("  MomiMpRelay host [--port N] [--dir <path>] [--code <c>] [--steam]");
         Console.WriteLine("  MomiMpRelay join [<ip>|steam] [--port N] [--dir <path>] [--code <c>]");
         Console.WriteLine("  MomiMpRelay steam-probe [--appid 480] [--partner <steamid64>] [--game-dir <path>]");
+        Console.WriteLine("  MomiMpRelay steam-exports [--game-dir <path>]");
         Console.WriteLine();
         Console.WriteLine("--code <c>   : join code both sides must share; overrides join_code in mp_control.json");
         Console.WriteLine("--steam      : the host also takes friends over Steam (next to the UDP port)");
@@ -227,6 +237,7 @@ static class Program
         Console.WriteLine("--game-dir   : folder of Fields of Mistria (its Steam library is used; found by itself in the usual places)");
         Console.WriteLine("--partner    : only this Steam account (SteamID64) may play with you");
         Console.WriteLine("steam-probe  : checks Steam between two PCs without the game (docs/STEAM-TEST.md)");
+        Console.WriteLine("steam-exports: checks the game's Steam library for the functions the relay needs, without starting Steam");
         Console.WriteLine();
         Console.WriteLine("Default port : " + DefaultPort);
     }

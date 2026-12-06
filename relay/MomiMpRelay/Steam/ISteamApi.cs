@@ -8,7 +8,7 @@ public readonly record struct SteamFriend(ulong Id, string Name, uint GameAppId)
 public readonly record struct SteamInbound(ulong From, byte[] Data);
 
 /// <summary>
-/// The few Steam calls the relay needs (ISteamNetworkingMessages, friends). The real one wraps Steamworks.NET
+/// The few Steam calls the relay needs (ISteamNetworkingMessages, friends). The real one wraps Steam's flat C API
 /// (<see cref="SteamworksApi"/>); tests use a fake network. Pump and the receive queue belong to one thread. A session
 /// is accepted by the API itself, and only when it comes from a Steam friend; strangers never reach the relay.
 /// </summary>
