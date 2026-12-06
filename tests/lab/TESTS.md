@@ -1160,7 +1160,7 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 
 ### TC4 Join ohne gespeicherte Adresse und ohne Code
 - Schritte: Auf b Adresse und Code leeren (Co-op-Reiter oder Konfigurationsdatei von b), Titelbild, „Co-op“, „Join a farm“.
-- Erwartet: Zuerst das Texteingabefenster „Host's address“ (Startwert leer; „127.0.0.1“ zählt als nicht gesetzt), nach Bestätigen das Fenster „Invite code (ask the host)“, danach die Warteseite. Beides ist danach gespeichert (Co-op-Reiter zeigt es). Mit Steam-Haken nur die Code-Abfrage. Mit schon gespeicherter Adresse und Code kommen keine Fenster. Das Texteingabefenster hat nur „Confirm“, kein Abbrechen (wie beim Namensfenster); Esc tut dort nichts.
+- Erwartet: Zuerst das Texteingabefenster „Host's address“ (Startwert leer; „127.0.0.1“ zählt als nicht gesetzt), nach Bestätigen das Fenster „Invite code (ask the host)“, danach die Warteseite. Beides ist danach gespeichert (Co-op-Reiter zeigt es). Mit Steam-Haken nur die Code-Abfrage. Mit schon gespeicherter Adresse und Code kommen keine Fenster. Abbruch: im Adress- oder Code-Fenster `Escape` (und getrennt: B, Klick neben das Fenster) → Fenster zu, Titelbild wie vorher, Rolle Solo, Konfiguration und `mp_control.json` unverändert (Adresse bleibt leer bzw. „127.0.0.1“, Code leer, kein Eintrag im Log). „Confirm“ bleibt gesperrt, solange das Feld leer ist.
 - Host ohne Code: auf a den Code leeren, „Co-op“ → „Open my farm“. Erwartet: das Fenster „Invite code (tell your partner)“ vor der Warteseite; der Code steht danach im Co-op-Reiter von a. Mit b (gleicher Code) kommt die Verbindung zustande; mit gespeichertem Code kein Fenster.
 
 ### TC5 Zurück ohne Nebenwirkung

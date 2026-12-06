@@ -105,7 +105,7 @@ function deulo_mp_title_tick(_menu) {
             if (_f.answered) { _f.stage = "route"; break; }
             if (_f.popup.close_requested) {
                 _f.closed += 1;
-                if (_f.closed > DEULO_MP_TITLE_GRACE) { deulo_mp_title_cancel(); } // closed empty (Steam keyboard)
+                if (_f.closed > DEULO_MP_TITLE_GRACE) { deulo_mp_title_cancel(); } // closed empty (Esc, B, click outside, Steam keyboard)
             }
             break;
         case "wait":
@@ -170,7 +170,7 @@ function deulo_mp_title_route(_f) {
         var _ip = string(_rt.host_ip);
         if (!_f.asked_ip && !deulo_mp_steam_enabled() && (_ip == "" || _ip == "127.0.0.1")) { // 127.0.0.1 is the untouched default
             _f.asked_ip = true;
-            deulo_mp_title_ask(_f, "popup_host_ip", _ip, deulo_mp_apply_ip);
+            deulo_mp_title_ask(_f, "popup_host_ip", (_ip == "127.0.0.1") ? "" : _ip, deulo_mp_apply_ip);
             return;
         }
     }
@@ -201,6 +201,9 @@ function deulo_mp_title_ask(_f, _title_key, _start, _apply) {
     _f.answered = false;
     _f.closed   = 0;
     _f.popup = text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str(_title_key)), _start, 120, deulo_mp_title_answer, [_apply]);
+    // Esc, B or a click outside close it (the name box forbids that; here one wrong click must have a way out). The popup's
+    // own Await link skips the callback when the text is empty, so a cancelled prompt saves nothing.
+    _f.popup.manual_exit_listening = true;
 }
 
 // The text popup passes the text first, then our argument.
