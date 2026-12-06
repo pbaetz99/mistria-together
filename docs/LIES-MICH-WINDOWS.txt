@@ -5,10 +5,45 @@ In diesem Ordner:
 - Setup.bat          = die Einrichtung: einmal doppelklicken, fertig
 - Uninstall.bat      = macht alles wieder rückgängig (deine Spielstände bleiben)
 - Multiplayer        = der Mod
-- MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation)
+- MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation, läuft unsichtbar)
+- MomiMpRelay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
 - VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
-Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.1.2" (5 Minuten).
+Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta" (10 Minuten).
+
+
+Update auf 5.2 beta (Test, wenn du schon 5.1.2 oder eine ältere Version hast)
+-----------------------------------------------------------------------------
+Das ist ein Test-Stand. Vorher die Spielstände kopieren (Windows-Taste + R, eingeben: %LOCALAPPDATA%\FieldsOfMistria,
+den Ordner "saves" auf den Desktop kopieren). Ihr beide braucht denselben Stand (VERSION.txt: "Mod 5.2.0-beta1").
+1. Das Spiel schließen.
+2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > MomiMpRelay.exe
+   anklicken > "Task beenden". (Es hat kein Fenster, deshalb muss es so beendet werden.)
+3. Im Spielordner (Steam > Rechtsklick auf das Spiel > Verwalten > Lokale Dateien durchsuchen) den Ordner
+   mods\Multiplayer löschen und den neuen "Multiplayer" aus diesem Paket hineinkopieren.
+4. MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe aus diesem Paket an den Ort der alten MomiMpRelay.exe kopieren und die
+   alte ersetzen (am selben Ort bleibt deine Autostart-Verknüpfung gültig). Hast du nur den Setup.bat-Weg benutzt:
+   der Ort ist %LOCALAPPDATA%\MistriaMultiplayer.
+5. MOMI noch einmal ausführen ("Install"), siehe Schritt 4 unten.
+   Setup.bat ersetzt Schritte 3 bis 5 selbst, ist aber noch nie auf einem echten Windows gelaufen; nimm es nur, wenn du
+   schon mit Setup.bat eingerichtet hast. Hast du von Hand eingerichtet, bleib bei den Schritten oben.
+6. MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig). Willst du zusehen: stattdessen
+   MomiMpRelay-mit-Fenster.exe doppelklicken, aber nur eines von beiden gleichzeitig (das unsichtbare vorher beenden, Schritt 2),
+   und das Fenster danach wieder schließen und die unsichtbare Version starten.
+7. Das Spiel starten und auf "Continue" klicken. Fertig. Meldet das Spiel "Your co-op mod doesn't match ...", hat einer von
+   euch noch den alten Stand.
+
+Neu in 5.2 beta:
+- Läuft ruhiger, kein Ruckeln mehr alle paar Sekunden.
+- Die andere ist eine Person: Namensschild, Meldungen wenn sie kommt, geht oder die Verbindung weg ist, "Waiting for ..."
+  am Tagesende. Zurück zum Titel fragt der Gastgeber "Close the farm?".
+- Beitritt und jeder Morgen laufen hinter einem Ladebild. Story-Szenen warten, bis die andere da ist.
+- Haus und Deko (Erweiterung, Obergeschoss, Fassade, Tapete, Boden, Teppiche, Dinge auf Tischen) gleichen sich ab.
+- Heirat zwischen euch beiden (Ask Out, Antrag mit Ring, Hochzeit mit Kuss). Nur wenn ihr es selbst anstoßt.
+- Steam als zweiter Weg ("Play over Steam" im Co-op-Menü) ist eingebaut, aber aus. Lass das Häkchen aus, dann läuft alles wie bisher.
+- Nichts davon ist schon im Spiel getestet. Das ist der Zweck. Auffälliges (Schwarzbild das bleibt, Hänger, Abstürze)
+  mit Uhrzeit aufschreiben; die Dateien relay.log und der Ordner crash_reports (beide in %LOCALAPPDATA%\FieldsOfMistria\momi_mp)
+  helfen. Zurück auf 5.1.2: das alte Paket auf dieselbe Weise wieder einspielen.
 
 
 Update auf 5.1.2 (wenn du schon 5.1 oder eine ältere Version hast)

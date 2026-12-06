@@ -2,6 +2,38 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Version 5.2.0-beta1 (Zweig release/5.2-beta, Live-Test von euch beiden)
+
+Alles Brauchbare aus den acht Zweigen auf Stand 5.1.2, in dieser Reihenfolge: feat/smooth, presence, joinflow, questscene, housing,
+marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzbericht, relay.log). Gebaut und geprüft nur offline:
+`tools/gmlcheck.sh` (Syntax), `dotnet test` (202 Modul-, 17 Integrationstests). **Im Spiel ist von den neuen Teilen nichts gelaufen.**
+
+### Neu für euch
+- Läuft ruhiger: kein Ruckeln mehr alle paar Sekunden.
+- Die andere ist eine Person: Namensschild über ihr, Meldungen „joined your farm“, „left the farm“, „Lost connection“, „Back with ...“,
+  am Tagesende „<Name> went to bed.“. Zurück zum Titel fragt der Host „Close the farm?“; die Gästin bekommt „<Name> closed the farm.“.
+- Beitritt und jeder Morgen laufen hinter dem Ladebild („Joining ...'s farm...“, „Waking up...“), nicht mehr sichtbar.
+- Story-Szenen in Quest-Bereichen warten, bis die andere da ist.
+- Haus: Hoferweiterung, Obergeschoss, neue Fassade, Tapete, Boden, Teppiche und Dinge auf Tischen erscheinen auch bei der anderen;
+  das Rezept kommt als Schriftrolle zur anderen.
+- Heirat zwischen euch beiden: Ask Out, Antrag mit Ring, Hochzeit mit Abblenden und Kuss, Gruß am Morgen, kleines Tagesgeschenk. Nur wenn ihr es selbst anstoßt.
+- Das Spiel meldet, wenn eure Mod-Stände nicht zusammenpassen (Feld `mver` in out.json; `mv` bleibt der Heirats-Zähler).
+- Setup.bat / Uninstall.bat im Paket (richtet alles per Doppelklick ein). Das Paket hat zusätzlich `MomiMpRelay-mit-Fenster.exe`: dasselbe Programm mit sichtbarem Fenster, zum Zusehen.
+- Steam als zweiter Weg (Häkchen „Play over Steam“ im Co-op-Menü) ist eingebaut, aber **aus**. Wer es nicht anhakt, merkt nichts:
+  Adresse, Port und Code laufen wie in 5.1.2 (gemerkte Adresse bleibt gültig). Nur nutzen, wenn ihr es bewusst testen wollt.
+
+### Nicht geprüft (alles, siehe die Abschnitte der Zweige unten und tests/lab/TESTS.md)
+- Heirat (Hochzeit, Musik, Kuss, Ring), Haus (Fassade, Teppiche, Tische), Ladebild-Beitritt, Szenen-Warten, Namensschild: nie im Spiel gelaufen.
+- Setup.bat lief noch nie auf einem echten Windows. Für ein Update gilt der manuelle Weg in LIES-MICH.txt.
+- Steam: nie mit echtem Steam getestet. Gemeinsam: Ladebild-Beitritt und Hochzeit zugleich (eine Prüfung ist eingebaut, nicht erprobt).
+- Beim Zusammenführen gefunden und behoben: `mv` in out.json hieß zweimal (Heirats-Zähler und Mod-Version) und hätte dauerhaft die Versionswarnung gezeigt; die Version heißt jetzt `mver`.
+
+### Worauf ihr achten sollt
+- Vorher die Spielstände kopieren (%LOCALAPPDATA%\FieldsOfMistria\saves). Zurück auf 5.1.2: altes Paket wieder einspielen.
+- Erscheint „Your co-op mod doesn't match“: einer hat noch den alten Stand. Beide `VERSION.txt` müssen „Mod 5.2.0-beta1“ zeigen.
+- Schwarzbild, das nicht weggeht (Beitritt, Morgen, Hochzeit), oder ein Hänger beim Tagesende: Zeitpunkt aufschreiben, `relay.log` und den Absturzbericht (`momi_mp\crash_reports`) aufheben.
+- Ruckelt es noch alle 3 Sekunden, oder wird es schlimmer: melden, mit Uhrzeit.
+
 ## 06.12.2026 – Ruckler alle 3 s (Zweig feat/smooth, auf release/5.1.2)
 
 ### Befund aus dem Code (Labor-Messung P1: Tick im Mittel 4 bis 5 ms, aber alle 3 s ein Tick von 20 bis 25 ms)
