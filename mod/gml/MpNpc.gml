@@ -14,7 +14,8 @@
 //     edge point whose path would start next door (R2a);
 //   - the host sends only villagers whose data is in its room and that do not stand in a Dummy (door wait, walk in/out) (R4, W1);
 //     probes carry their room, a room change of the joiner forgets all following without writing (W4);
-//   - holds are let go at once when the sync stops (W5); rows count only on the host's calendar day (R9, W6).
+//   - holds are let go at once when the sync stops (W5); rows count only on the host's calendar day (R9, W6);
+//   - following starts with the brain taken out of its walk (interrupt_npc, R10), so no end of following leaves a walk without a path.
 // MP_NPC_ASSUME marks what the Rust side must do for this to hold; the lab stress test (tests/lab/npc-stress.sh) checks it first.
 
 #macro MP_NPC_HOLD_MS 120000    // a hold ends by itself after this long when the "talk over" event never comes
@@ -670,6 +671,10 @@ function mp_npc_setpos(_i, _f) {
 function mp_npc_follow_one(_st, _f, _in, _npc) {
     if _f.iid != _in.id {
         _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
+        // R10: out of its walk the way the game takes a villager out (npcs_time_jump, schedule swap), not only the path dropped: a brain
+        // left inside its walk without a path logs "lost our path" once its instance is gone (her room change, lab 06.12.2026 S3) or
+        // waits for an arrival that never comes; locked below, it starts over from the data when the following ends.
+        interrupt_npc(_npc);
         _in.pathfinding_agent.clear_all_reservations();
         if !_npc.is_roommate() { _npc.activity_handler.reset(); } // R8, G8: no activity of ours pulls the brain while we follow; a roommate keeps its routine (only the game sets it)
     }
