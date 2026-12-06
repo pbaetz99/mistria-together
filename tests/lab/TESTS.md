@@ -1236,3 +1236,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B14 Host ist mehrere Tage voraus
 - Schritte: a hostet und schläft dreimal allein (b nicht verbunden). Dann tritt b mit ihrem alten Stand bei.
 - Erwartet: b bekommt beim Übernehmen drei Tagesabschlüsse ihrer Figur (Post von drei Tagen, Ausdauer voll, Tageszähler wie bei a), danach a's Welt und Uhr. Vorher wurde nur ein Tag gerollt, Post und Quests der übrigen Tage fehlten.
+
+### B15 Gebäude mit Innenraum bei abweichender Innenraumliste
+- Schritte: a und b verbunden. a baut einen Hühnerstall (Innenraum). Dann im Labor auf b per Debug-Agent einen zusätzlichen Eintrag in `DYNAMIC_GRIDS` anlegen (Liste länger als bei a) und a einen zweiten Stall bauen lassen.
+- Erwartet: Erster Stall erscheint bei b, Innenraum betretbar, gleicher `dyn_index` wie bei a. Zweiter Stall: Logzeile „bspawn: dyn index ... asking for a world copy“, kein Stall mit falschem Index, b bekommt kurz darauf die Weltkopie und damit den Stall.

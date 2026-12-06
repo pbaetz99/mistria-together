@@ -713,7 +713,15 @@ function mp_apply_event(grid, ev, is_current) {
 
             if ev[$ "dyn"] != undefined && ev.dyn != undefined {
                 var dloc    = string_to_location_id(ev.dyn.location_id);
-                var new_dyn = DYNAMIC_GRIDS.count();
+                // The interior must get the sender's index: both sides address it by dyn_index in later events and in
+                // the save. A different count here means our list already diverged; only a world copy can mend that.
+                var new_dyn = ev.dyn[$ "dyn_index"];
+                if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
+                if new_dyn != DYNAMIC_GRIDS.count() {
+                    show_debug_message("[MOMI-MP] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
+                    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+                    return false;
+                }
                 var dg      = initialize_grid(dloc, new_dyn);
                 DYNAMIC_GRIDS.push(dg);
                 dg.load(ev.dyn);
