@@ -121,7 +121,7 @@ function mp_items_double_pickup(g) {
 
 // Furniture put down from the hand (furniture.place_guard, before the game writes it): kept a short while for mp_items_double_place.
 function mp_items_note_place(_c) {
-    if !instance_exists(obj_ari) || mp_is_host() { return; }
+    if !instance_exists(obj_ari) || mp_is_host() || _c.grid != GRID || !_c.grid.is_setup || global.mp_chests_apply { return; } // loads and copies are no hand
     var _it = ARI.held_item();
     if _it == undefined || _it.prototype[$ "object"] != _c.proto.object_id { return; }
     array_push(global.mp_my_places, { loc: _c.grid.location_id, di: _c.grid.dyn_index, x: _c.x, y: _c.y, oid: _c.proto.object_id, t: current_time() });
@@ -133,7 +133,7 @@ function mp_items_note_place(_c) {
 function mp_items_double_place(_g, _o, _have) {
     var _oid = is_string(_o[$ "object_id"]) ? try_string_to_object_id(_o.object_id) : undefined;
     if mp_is_host() || _oid == undefined || _oid != _have { return; }
-    for (var i = 0; i < array_length(global.mp_my_places); i++) {
+    for (var i = array_length(global.mp_my_places) - 1; i >= 0; i--) { // newest first: the same cell can be in the list twice
         var p = global.mp_my_places[i];
         if p.loc != _g.location_id || p.di != _g.dyn_index || p.x != _o.top_left_x || p.y != _o.top_left_y || p.oid != _oid { continue; }
         array_delete(global.mp_my_places, i, 1);
