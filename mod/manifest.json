@@ -8,6 +8,7 @@
         "ui.menu_opened",
         "ui.menu_closed",
         "local.missing",
-        "object.interact"
+        "object.interact",
+        "furniture.place_guard"
     ]
 }

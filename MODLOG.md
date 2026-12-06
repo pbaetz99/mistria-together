@@ -2,6 +2,33 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Truhen überall (Zweig feat/chests-anywhere, auf release/5.2-beta, nur offline gebaut)
+
+Wunsch: Truhen dürfen überall im Spiel stehen, nur nicht auf Kollisionsflächen (Bäume, Häuser) und nicht drinnen in Häusern, damit man eine Kiste z. B. beim Zimmermann abstellen kann.
+Plan: docs/PLAN-CHESTS-ANYWHERE.md (Stand der Umsetzung am Ende). Im Spiel nichts gelaufen; Tests CA1 bis CA12 in tests/lab/TESTS.md, alle noch offen.
+
+### Änderung
+- Neu `mod/gml/MpChests.gml`: erkennt die Lager-Truhen (ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-, Festtruhe, Kühlschränke, Eiskisten), hängt jeden gespeicherten Ort (nicht Dungeon,
+  Siegel- und Geheimorte) an ihre `placeable_locations` und setzt dort die Regel (`rule_grid`) auf `None`. In den alten Orten (Farm, Häuser, Gewächshäuser, Museum) gilt weiter die Regel des Spiels.
+- Neuer Hook `furniture.place_guard` (`requires_hooks` im Manifest): in den neuen Orten Veto, wenn eine Zelle des Fußabdrucks `node_collideable` ist, `NpcFarm`, `DigSite`, `DigSiteSpecial` oder `Unbreakable`
+  trägt, oder der Fußabdruck mit 3 Zellen Rand eine Tür, einen Ortswechsel oder eine Leiter berührt. Toast „Can't put a chest here.“ (neuer Text `chest_blocked`).
+- Mehrspieler: Truhen der anderen kommen über `fspawn` und werden nicht nach den lokalen Regeln beurteilt (`global.mp_chests_apply`); Abgleich von Ort und Inhalt lief schon für jeden Ort (`loc`, `di`, `mp_scan_storage`).
+- Solo: gleiche Funktion (der Bildtakt läuft auch ohne Rolle).
+- NPC-Häuser: Konstante `MP_CHESTS_NPC_INTERIORS = false`. Das Spiel speichert diese Orte nicht, eine Truhe wäre nach dem Laden weg; mit `true` werden sie speicherbar gemacht (Test CA12).
+
+### Abweichung vom Auftragstext
+- Der Auftrag las „innerhalb von NPC-Häusern über eine Konstante“; der Nutzerwunsch lautet „außer drinnen in Häusern“. Standard ist deshalb `false`, die Konstante kippt es mit einer Zeile.
+
+### Nicht geprüft
+- Dass `requires_hooks` mit `furniture.place_guard` vom Installer angenommen wird; dass ein Veto die Truhe nicht verbraucht; dass `collision_rectangle` mit einer Objektliste bei „nichts“ `undefined` liefert.
+- Dass der Bildtakt früh genug läuft (die erste Truhe nach dem Laden), und dass die Orte der Spielwelt beim ersten Bild schon stehen.
+- Ob `node_collideable` für Bäume, Mauern und Wasser in den neuen Orten gesetzt ist; ob Brücken, Stege und Engstellen zugestellt werden können; ob NPC-Wege dadurch hängen.
+- Die Vorschau bleibt über Hindernissen grün (nur beim Klick Veto mit Toast).
+- Festival-Umbauten (Tische, Zelte) auf den Plätzen von Truhen; Prioritätsobjekte (`reset_every_night`), die in eine Truhen-Zelle zurückkehren.
+- Gebaute Truhen ohne den Mod: lädt der Spielstand sie in einem Ort, der dort sonst nichts Platzierbares kennt, und was geschieht beim Aufnehmen.
+- Kochen und Bauen zahlen aus Truhen aller Orte: mehr Truhen heißt mehr Zutaten in Reichweite (Balance).
+- Speicher-Größe und Ladezeit mit der Konstante `true`.
+
 ## 06.12.2026 – Version 5.2.0-beta1 (Zweig release/5.2-beta, Live-Test von euch beiden)
 
 Alles Brauchbare aus den acht Zweigen auf Stand 5.1.2, in dieser Reihenfolge: feat/smooth, presence, joinflow, questscene, housing,

@@ -48,7 +48,7 @@ Das Spiel erlaubt Truhen heute nur auf Farm, im eigenen Haus, in den Gewächshä
 |---|---|---|---|
 | Cursor-Vorschau | `REF Data/Grid/Furniture.gml:1564` (`create_test_placement_furniture_draw_info`), Gültigkeit `:1741-1746` | `furniture_test_flag_mask` **und** `placeable_locations` enthält den aktuellen Ort | Liste: ja (Laufzeit-Daten). Ergebnis „gültig“: **nein** (kein Hook; nur der Sprite-Filter `furniture.preview_sprite`, `MOMI mmapi_hook_catalog.gml`) |
 | Benutzen (Platzieren) | `REF Items/use_item.gml:87-96` | `placeable_locations` des Prototyps enthält den Ort, sonst `break` (nichts wird verbraucht, `:110-125`) | Liste: ja. Zusätzlich Hook `items.use_guard` (nur Veto) |
-| Schreiben ins Gitter | `REF Data/Grid/Furniture.gml:571` (`write_furniture_to_location`), Maske `:1987-2042` | Größe, Rotation, dann `furniture_test_flag_mask` | **Hook `furniture.place_guard`** (Veto, `return undefined`; `MOMI mmapi_hook_catalog.gml:50`, Seam `furniture_place_guard`: Ctx `{ grid, x, y, proto, stack_count, rotation }`) |
+| Schreiben ins Gitter | `REF Data/Grid/Furniture.gml:571` (`write_furniture_to_location`), Maske `:1987-2042` | Größe, Rotation, dann `furniture_test_flag_mask` | **Hook `furniture.place_guard`** (Veto nur mit einem echten `false`, `undefined` oder `true` lässt durch; `MOMI mmapi_hook_catalog.gml:50`, Seam `furniture_place_guard`: Ctx `{ grid, x, y, proto, stack_count, rotation }`) |
 | Regelraster `rule_grid` | `REF Data/Grid/Furniture.gml:2029-2031`, Auswertung `Grid.gml:606-660`, Parser `GridUtils.gml:589-640` | Nur **wenn** der Ort in `placeable_locations` steht: `"F"` = Zelle trägt das Raum-Editor-Flag Placeable; `"A"` = keine Anforderung | Laufzeit: Raster der Truhen auf `TileFlag.None` setzen; die Sperre ersetzt die alte Regel dort, wo sie galt |
 | Zelle frei | `REF GridUtils.gml:70-83` (`can_write_object_on_node`, Aufruf mit `can_overlap_collision = true` bei `Furniture.gml:2033`) | Kein Objekt auf der Zelle, Terrain = Boden (Wasser, Lava fallen weg), kein Teppich | nicht nötig, bleibt wie es ist |
 | Aufheben | `REF Data/Grid/GridActions/Pick.gml:20` und `:431` (`can_pick_node`) | `placeable_locations` enthält den Ort | folgt automatisch aus der Liste |
@@ -155,7 +155,7 @@ Aus `FID locations.toml` (88 Orte, Auszug der Spalten):
 
 ## Entwurf: kleinste sichere Lösung
 
-**Neu:** `Mod/MpChests.gml` (ca. 90 Zeilen). **Angepasst:** `mod/manifest.json` (`requires_hooks`: `furniture.place_guard`, `game.title_entered`), `Mod/MpBoot.gml` (zwei Zeilen `mmapi_on`), `Mod/MpMutations.gml` (ein Schalter um `grid.load_objects` im Zweig `fspawn`, Zeile ca. 620), `mod/fiddle/deulo_multiplayer_locale/eng.toml` (ein Text, optional). Nichts am Relay, nichts am Spielstand-Format.
+**Neu:** `Mod/MpChests.gml` (ca. 90 Zeilen). **Angepasst:** `mod/manifest.json` (`requires_hooks`: `furniture.place_guard`), `Mod/MpBoot.gml` (ein Aufruf im Bildtakt, ein `mmapi_guard`), `Mod/MpMutations.gml` (ein Schalter um `grid.load_objects` im Zweig `fspawn`, Zeile ca. 620), `mod/fiddle/deulo_multiplayer_locale/eng.toml` (ein Text, optional). Nichts am Relay, nichts am Spielstand-Format.
 
 Konstante, **an einer Stelle** (Kopf von `MpChests.gml`):
 
@@ -166,7 +166,7 @@ Konstante, **an einer Stelle** (Kopf von `MpChests.gml`):
 1. **Truhen finden.** Alle Einträge von `NODE_PROTOTYPES` mit `interaction_chest != undefined` (`Furniture.gml:290-300`), **minus Ausschlüsse**:
    `turn_in_box`, `starter_shipping_box` (`shipping_bin`), `stable_storage_chest`, `stable_storage_chest_gold`, `dragon_chest`, `mimic_storage_chest`, `spring_festival_flower_chest`, alle Namen mit `icebox` oder `fridge`.
    Ergebnis: 64 Truhen im Spiel, davon ca. 53 freigegeben (FID-Zählung: 30er-Gruppe 19, 42er 10, 54er 34, 10er 1). *Hinweis:* Die Zahlen beruhen auf `interaction_chest.inventory_size`; Liste im Lab gegenprüfen.
-2. **Daten setzen (Ereignis `game.title_entered`, wiederholbar):**
+2. **Daten setzen (einmal aus dem Bildtakt, kein Ereignis; `game.title_entered` entfällt):**
    - Für jede freigegebene Truhe: jede Orts-ID mit `LOCATIONS[i].serializable` (außer `LocationId.Dungeon`, den Geschichtsorten `water_seal`, `earth_seal`, `fire_seal`, `ruins_seal`, `void_seal`, `priestess_quarters`, `narrows_secret`, `beach_secret`) an `placeable_locations` anhängen, falls nicht schon enthalten.
    - Mit `MP_CHESTS_NPC_INTERIORS = true`: zusätzlich `serializable = true` für jede Orts-ID mit `outdoor == false`, die nicht Dungeon, Bauwerk oder Geschichtsort ist; und diese Orte ebenfalls anhängen.
    - Regelraster der freigegebenen Truhen auf `TileFlag.None` (`ds_grid_set_region`). Die ursprüngliche Regel wird im Hook für die alten Orte wiederhergestellt (Schritt 3).
@@ -180,7 +180,7 @@ Konstante, **an einer Stelle** (Kopf von `MpChests.gml`):
      - `node_flags[ni]` hat `NpcFarm`, `DigSite`, `DigSiteSpecial` oder `Unbreakable`: **Veto**.
      - Zelle in `grid_flag_edits` irgendeines Festivals dieses Orts: **Veto** (Tabelle zum Beschneiden in `MpChests.gml` beim Start einmal aus `fiddle_get("festivals")` bauen).
      - Fußabdruck plus 3 Zellen Rand schneidet `obj_roomtransition`, `obj_door`, `obj_home_door`, `obj_pq_door` im Raum: **Veto**.
-   - Veto = `return undefined` (Spiel-Verhalten bei „geht nicht“, `use_item.gml:110-125`: nichts wird verbraucht).
+   - Veto = `return false`. Nach der MOMI-Hook-Beschreibung vetoet nur ein echtes `false`; `undefined` ließe die Truhe durch (frühere Fassung dieses Plans irrte). Dass dann nichts verbraucht wird (`use_item.gml:110-125`), ist **unbelegt**.
 4. **Mehrspieler:** nur der Schalter aus Schritt 3 um `fspawn`. Sonst nichts (Abschnitt 5).
 5. **Zweite Welle (nur wenn gewünscht):** `MP_CHESTS_NPC_INTERIORS = true` testen und freischalten; Vorschau-Filter, der den Geist über gesperrten Zellen ausblendet (`furniture.preview_sprite`, Aufruf jedes Bild, daher billig halten; **unbelegt**, ob das den Geist wirklich als „nicht platzierbar“ erscheinen lässt); Engstellen-Probe (Abschnitt 3).
 
@@ -264,3 +264,19 @@ Konstante, **an einer Stelle** (Kopf von `MpChests.gml`):
 Optional, nur wenn eine Kurzmeldung beim Veto gewünscht ist (`create_notification`, wie `Mod/MpDay.gml:225`):
 
 - `chest_blocked = "Can't put a chest here."`
+
+---
+
+## Stand der Umsetzung (06.12.2026, Zweig feat/chests-anywhere, nur offline gebaut)
+
+Gebaut nach dem Entwurf, mit diesen Abweichungen (der Code gilt):
+- **Regelraster folgt dem Raum** statt dauerhaft `None` (`mp_chests_rule_tick`, jeden Frame, wirkt nur beim Ortswechsel): In Orten der ursprünglichen Liste ist die Regel wieder die des Spiels (Vorschau
+  rot/grün wie früher, der Wächter lässt dort durch), in den neuen Orten `None`. Dadurch ändert sich auf Farm, in Häusern, Gewächshaus und Museum nichts, auch nicht die Vorschau.
+- **Kein Festival-Abgleich** (Entwurfspunkt `grid_flag_edits`): löst das Problem nur teilweise; siehe Risiko im MODLOG.
+- **Keine Vorschau-Sperre:** der Geist bleibt in den neuen Orten über Hindernissen grün; beim Klick vetoet der Wächter und zeigt den Toast `chest_blocked` (höchstens einmal je 1,5 s, `current_time`, damit er auch im Solo greift).
+- **Fußabdruck** ist das Rechteck `x..x+w-1`, `y..y+h-1` mit `furniture_size`; Türzone ist Rechteck plus `MP_CHESTS_DOOR_MARGIN` (3) Zellen gegen `obj_roomtransition`, `obj_door`,
+  `obj_home_door`, `obj_pq_door`, `obj_tower_ladder_up`, `obj_tower_ladder_down`. `node_can_jump_over` wird nicht geprüft.
+- **Ausgeschlossen:** Truhen mit `stable_storage`, `dragon_chest`, `mimic`, `festival`, `icebox`, `fridge` im Namen; Orte `dungeon`, die Siegel, `priestess_quarters`, `narrows_secret`, `beach_secret`.
+- **NPC-Häuser:** `MP_CHESTS_NPC_INTERIORS` steht auf `false`. Mit `true` werden alle Orte mit `building`, außer `abandoned_*`, speicherbar gemacht und aufgenommen.
+- **Zimmermann = Haydens Farm** (`haydens_farm`, Außenort, gespeichert, `reset_every_night`), nicht sein Haus. Das Haus (`haydens_house`) braucht die Konstante.
+- Der Mod setzt `global.mp_chests_apply` um `grid.load_objects` im Zweig `fspawn` (auch beim Fehler zurück auf `false`).

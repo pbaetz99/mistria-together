@@ -873,3 +873,73 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
   weiter „spielt Fields of Mistria“, und nach Spielende nicht länger als etwa zwei Minuten.
   Ungeprüft: alles an Steams Verhalten (siehe Liste in `docs/STEAM-TEST.md`).
 
+
+## Truhen überall (Zweig feat/chests-anywhere, docs/PLAN-CHESTS-ANYWHERE.md)
+
+Alle Tests: noch nicht im Labor gelaufen. Voraussetzung: `tools/lab-up.sh` (a = Host, b = Joinerin, verbunden), MMAPI-Agent an, `furniture.place_guard`
+im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.sh cmd <a|b> "grid write basic_wood_chest_light south"` (gleicher Weg
+über `write_furniture_to_location`, also derselbe Wächter) oder echt per Taste: Truhe in die Leiste, `mmapi.py <a|b> mp_lab_use <slot> <dx> <dy>`.
+`mp_lab_where` zeigt Ort und Zelle, `mp_lab_find_chest <r>` die nächste Truhe, `mp_lab_info <loc> <cx> <cy>` den Zellinhalt.
+
+### CA1 Start: Truhen erkannt, Orte ergänzt, Farm unverändert (noch nicht im Labor gelaufen)
+- Schritte: Spiel starten, `lab.sh log a 200`, nach `chests anywhere` suchen. Danach auf der Farm: Truhe in die Leiste, Vorschau über einer Zelle, die
+  die Farm sonst ablehnt (Weg, Wand, Fels), dann über freiem Gras; platzieren auf Gras.
+- Erwartet: eine Zeile `[MOMI-MP] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
+  Festtruhe, Kühlschränke und Eiskisten; N = gespeicherte Orte außer Dungeon, Geschichtsorten (Siegel, Priesterinnen-Räume, Geheimorte) und den schon erlaubten; ohne Mod-Fehler). Zahlen notieren. Farm: Vorschau rot, wo sie vorher rot war, grün auf Gras, Truhe steht. Kein Toast „Can't put a chest here.“ auf der Farm.
+
+### CA2 Truhe beim Zimmermann (Haydens Farm) und in der Stadt setzen (noch nicht im Labor gelaufen)
+- Schritte: a: `lab.sh cmd a "goto haydens_farm"` (zu Fuß, falls `goto` den Namen nicht kennt), freie Wiese ohne Baum und Haus. `grid write basic_wood_chest_light south`
+  oder Truhe aus der Leiste. `mp_lab_find_chest 5` → `{cx,cy}`, `mp_lab_chest_set <cx> <cy> 0 turnip 5`, `mp_lab_chest_get <cx> <cy>`. Truhe öffnen (`e`), Gegenstand einlegen und herausnehmen.
+  Dasselbe in der Stadt (`goto town`) auf freiem Platz.
+- Erwartet: Truhe steht, lässt sich öffnen, Inhalt bleibt. Truhe aus der Leiste ist weg (je ein Stück). Danach zum Tagesende schlafen, am Morgen im selben Ort: Truhe samt Inhalt noch da.
+
+### CA3 Hindernis: Baum, Hauswand, Felsen, Wasser (noch nicht im Labor gelaufen)
+- Schritte: `goto town`. Truhe aus der Leiste, `mp_lab_count basic_wood_chest_light` merken. Platzieren (`mp_lab_use <slot> <dx> <dy>`) mit der Truhe (4x2 Zellen) über (1) einem Baum
+  oder Stamm, (2) einer Hauswand, (3) einer halb auf Hindernis, halb frei liegenden Fläche, (4) Wasser. Jeweils 3 s warten.
+- Erwartet: keine Truhe entsteht; der Toast „Can't put a chest here.“ erscheint höchstens einmal je 1,5 s; Anzahl der Truhen in der Leiste bleibt gleich (Veto verbraucht nichts);
+  `mp_lab_info <loc> <cx> <cy>` über den Zellen zeigt keine Truhe. Fällt das Veto aus (Truhe steht auf Hindernis): Fehler, bitte Zellkoordinaten und Ort notieren.
+
+### CA4 Türzone (noch nicht im Labor gelaufen)
+- Schritte: `goto town`, neben der Tür eines Hauses (z. B. Hayden oder Ladentür) und neben einem Ortswechsel-Streifen (Kartenrand). Truhe so legen, dass ihr Rand 1, 2, 3 und 4 Zellen von der Tür
+  oder der Übergangszone entfernt ist (`mp_lab_use` mit wachsendem `dx`).
+- Erwartet: bis 3 Zellen Abstand Veto mit Toast, ab 4 Zellen Platzierung. Die Tür bleibt erreichbar, der Weg zum Ortswechsel auch. Offen: ob die Zone genügt, wenn ein Gespräch (NPC)
+  seinen Zielpunkt dahinter hat.
+
+### CA5 Alles Vorhandene bleibt wie vorher: Haus, Gewächshaus, Museum, Farm-Ablehnung (noch nicht im Labor gelaufen)
+- Schritte: Truhe im eigenen Haus (`player_home`) auf Boden und auf Teppich, im Gewächshaus, im Mini-Museum: platzieren wie gewohnt. Auf der Farm auf Wegen und nicht begehbaren Zellen versuchen.
+  Danach von dort in einen neuen Ort (Stadt) und zurück: Vorschau-Farben auf der Farm prüfen.
+- Erwartet: gleiche Ergebnisse wie ohne Mod (Farm lehnt dieselben Zellen ab; Wechsel Stadt/Farm lässt die Regel der Farm wieder greifen, ohne Neustart). Kein Toast in diesen Orten.
+
+### CA6 NPC-Häuser: Standard ist „nein“ (noch nicht im Labor gelaufen)
+- Schritte: In ein NPC-Haus (Allgemeinladen, Hayden-Haus, Gasthaus) gehen, Truhe aus der Leiste, Vorschau und Platzieren.
+- Erwartet: Vorschau rot, Platzieren geht nicht (die Spielregel „Ort nicht erlaubt“), kein Toast. Mit der Konstante `MP_CHESTS_NPC_INTERIORS = true` siehe CA12.
+
+### CA7 Abgleich: a setzt in der Stadt, b ist woanders und kommt später (noch nicht im Labor gelaufen)
+- Schritte: a: `goto town`, Truhe setzen, `mp_lab_chest_set <cx> <cy> 0 turnip 5`. b auf der Farm lassen; nach 5 s `mp_lab_where` auf beiden. Dann b: `goto town`, `mp_lab_find_chest 40`,
+  `mp_lab_chest_get <cx> <cy>`. Danach b legt in der Stadt eine zweite Truhe, a prüft aus der Farm (zu a gehen wechselt Ort) und füllt einen Platz auf b's Truhe. b prüft.
+- Erwartet: Truhe samt Inhalt erscheint bei b in der Stadt, auch wenn b beim Setzen in einem anderen Ort war; Inhaltsänderungen laufen in beide Richtungen (Einlagerungsabgleich `mp_scan_storage`);
+  im Log von b `fspawn` ohne `fspawn failed`. Auf dem Weg zurück wird nichts doppelt angelegt.
+
+### CA8 Beide setzen gleichzeitig auf dieselbe Zelle (noch nicht im Labor gelaufen)
+- Schritte: a und b beide in der Stadt, beide legen im selben Moment eine Truhe auf dieselbe Zelle (zwei `lab.sh cmd`-Aufrufe unmittelbar nacheinander).
+- Erwartet: genau eine Truhe bleibt (die zweite wird vom Spiel wegen belegter Zelle abgelehnt: `fspawn` gibt `false`), kein Spielfehler, keine Doppelzahlung; gleicher Zustand bei beiden.
+
+### CA9 Nächte, Speichern, Neustart (noch nicht im Labor gelaufen)
+- Schritte: Truhen in Stadt, Östliche Straße (`eastern_road`) und Haydens Farm, gefüllt. Beide schlafen (je zwei Nächte). Speichern, Spiel beenden, `lab.sh continue a`, `lab.sh continue b`.
+- Erwartet: alle Truhen samt Inhalt da (Orte mit `reset_every_night` setzen nur Prioritätsobjekte neu); kein Gegenstand auf der Truhe oder in ihr; Log ohne Fehler beim Laden.
+  Ungeprüft: ob ein Prioritätsobjekt (Baum, Fels) in der Truhe-Zelle neu erscheint, wenn ihr dort eine Truhe gelegt habt.
+
+### CA10 Solo spielt dasselbe (noch nicht im Labor gelaufen)
+- Schritte: Rolle `off` (`lab.sh role a off`, kein Relay). CA1, CA2, CA3, CA4 mit a allein.
+- Erwartet: gleiche Ergebnisse, keine Meldung zu Verbindung oder Partner, Toast „Can't put a chest here.“ erscheint auch im Solo. `mp_lab_where` ohne Fehler.
+
+### CA11 Kochen und Bauen zahlen aus Truhen in jedem Ort (noch nicht im Labor gelaufen)
+- Schritte: Truhe in der Stadt mit 5 Rüben füllen, Rezept mit Rüben am Herd im eigenen Haus kochen (Rüben nicht in der Tasche).
+- Erwartet: Das Spiel zieht aus Truhen aller Orte (Recipe.gml:282-295); das war schon so, nur mit weniger Truhen. Prüfen und im MODLOG festhalten, ob das fühlbar zu viel ist.
+  Kein Fehler, kein doppeltes Abziehen bei b (der Abgleich zahlt einmal).
+
+### CA12 Nur mit der Konstante `MP_CHESTS_NPC_INTERIORS = true` (Laborbau, noch nicht im Labor gelaufen)
+- Schritte: In `mod/gml/MpChests.gml` die Konstante auf `true`, Paket bauen und im Labor einspielen. Allgemeinladen betreten, Truhe setzen und füllen, hinausgehen, Tagesende, Speichern,
+  `lab.sh continue a`, den Laden betreten. Dann dasselbe als b (Beitritt) und im Gasthaus.
+- Erwartet: Truhe da, Inhalt da, Spielstand lädt ohne Fehler, Größe der Speicherdatei ungefähr wie vorher plus Truhen. Im Dungeon und in `abandoned_mines`/`abandoned_pit`
+  bleibt Platzieren ausgeschlossen. Ungeprüft: ob NPC-Zielpunkte oder Wege im Haus durch Truhen blockiert werden (Gespräche, Wege durch Türen, Festival-Umbauten).
