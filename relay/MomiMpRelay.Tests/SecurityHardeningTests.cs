@@ -306,6 +306,24 @@ public sealed class CodePolicyTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public async Task AnInvitedJoinerWithoutACodeStillTriesToConnect()
+    {
+        var dir = Directory.CreateTempSubdirectory("momi-invcode-").FullName;
+        try
+        {
+            var transport = new RefusedTransport();
+            var reporter = new StatusReporter(dir);
+            var client = new RelayClient("127.0.0.1", 1, dir, Path.Combine(dir, "out.json"), Path.Combine(dir, "remote.json"), reporter, "", transport, tokenKey: true);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await client.RunAsync(cts.Token);
+            Assert.Equal(1, transport.Opened);
+            await reporter.WriteOnceAsync(CancellationToken.None);
+            Assert.DoesNotContain("code_needed", File.ReadAllText(Path.Combine(dir, "mp_status.json")));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     sealed class RefusedLink : IClientLink
     {
         public ChannelReader<RelayPacket> Incoming => Channel.CreateUnbounded<RelayPacket>().Reader;

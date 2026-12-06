@@ -502,7 +502,8 @@ function deulo_mp_status_text() {
     // Solo without the Steam box: nothing to report. With it, the relay's wait mode says whether invitations can arrive.
     if (deulo_mp_role() == "off" && !deulo_mp_steam_enabled()) { return deulo_mp_str("status_solo"); }
     // Without a code the relay does not start at all, so say so here instead of "helper isn't running".
-    if (deulo_mp_role() != "off" && !deulo_mp_code_usable(_rt[$ "join_code"] ?? "")) { return deulo_mp_str("status_code_needed_" + deulo_mp_role()); }
+    // An invitation carries its own key, so a joiner coming from one needs no saved code.
+    if (deulo_mp_role() != "off" && !deulo_mp_is_number(_rt[$ "invite"]) && !deulo_mp_code_usable(_rt[$ "join_code"] ?? "")) { return deulo_mp_str("status_code_needed_" + deulo_mp_role()); }
 
     var _fc = (_rt[$ "status_fc"] == undefined) ? 0 : _rt.status_fc;
     if (_fc <= 0) {

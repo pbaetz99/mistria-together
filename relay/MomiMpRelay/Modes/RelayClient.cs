@@ -22,12 +22,12 @@ public sealed class RelayClient
     volatile bool _stateSent; // the host knows our player id
     volatile SnapshotReceiver? _snapshot;
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
-        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null)
+        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null, bool tokenKey = false)
     {
         _update = update;
         _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
-        _codeUsable = RelayProtocol.IsUsableCode(joinCode);
+        _codeUsable = tokenKey || RelayProtocol.IsUsableCode(joinCode); // an invitation token is the key, no saved code needed
         _codeWeak = RelayProtocol.IsWeakCode(joinCode);
         _transport = transport ?? new LiteNetClientTransport(host, port, _key);
         _mpDir = mpDir;
