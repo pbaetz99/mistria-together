@@ -8,12 +8,11 @@ static class SteamFriendFinder
     /// none is left.
     /// </summary>
     public static SteamFriend? Pick(IEnumerable<SteamFriend> friends, ISet<uint> appIds, ulong? explicitPartner,
-        ulong? preferred = null, ISet<ulong>? tried = null)
-    {
-        var open = friends.Where(f => tried?.Contains(f.Id) != true);
-        if (explicitPartner is { } id)
-            return open.Where(f => f.Id == id).Select(f => (SteamFriend?)f).FirstOrDefault();
-        return open.Where(f => appIds.Contains(f.GameAppId)).OrderBy(f => f.Id == preferred ? 0 : 1)
-            .Select(f => (SteamFriend?)f).FirstOrDefault();
-    }
+        ulong? preferred = null, ISet<ulong>? tried = null) =>
+        Candidates(friends, appIds, explicitPartner).Where(f => tried?.Contains(f.Id) != true)
+            .OrderBy(f => f.Id == preferred ? 0 : 1).Select(f => (SteamFriend?)f).FirstOrDefault();
+
+    /// <summary>Every friend we may ask right now, tried or not.</summary>
+    public static IEnumerable<SteamFriend> Candidates(IEnumerable<SteamFriend> friends, ISet<uint> appIds, ulong? explicitPartner) =>
+        explicitPartner is { } id ? friends.Where(f => f.Id == id) : friends.Where(f => appIds.Contains(f.GameAppId));
 }

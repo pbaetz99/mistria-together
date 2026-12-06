@@ -370,6 +370,9 @@ public sealed class RelayStressTests
             process.StartInfo.ArgumentList.Add(port.ToString());
             process.StartInfo.ArgumentList.Add("--dir");
             process.StartInfo.ArgumentList.Add(directory);
+            // The relay refuses to run without a join code.
+            process.StartInfo.ArgumentList.Add("--code");
+            process.StartInfo.ArgumentList.Add("stress-test-code-7d41");
             Assert.True(process.Start());
             return new RelayProcess(process);
         }

@@ -7,6 +7,8 @@ namespace MomiMpRelay.IntegrationTests;
 
 public sealed class RelayIntegrationTests
 {
+    const string TestCode = "integration-test-code-4c1e";
+
     [Fact(Timeout = 60000)]
     public async Task HostAndClientExchangeStateAndClientCanReconnect()
     {
@@ -101,11 +103,13 @@ public sealed class RelayIntegrationTests
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "right");
         await WriteStateAsync(workspace.HostDirectory, "host-player");
         using (var wrong = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1", "--code", "wrong"))
-        using (var none = RelayProcess.Start("join", port, workspace.CreateAdditionalDirectory("no-code"), "127.0.0.1"))
+        using (var none = RelayProcess.Start("join", port, workspace.CreateAdditionalDirectory("no-code"), "127.0.0.1", "--code", ""))
         {
-            Assert.True(await WaitUntilAsync(() => host.Output.Split("wrong join code").Length > 2, TimeSpan.FromSeconds(15)), host.Output);
+            Assert.True(await WaitUntilAsync(() => host.Output.Split("wrong join code").Length > 1, TimeSpan.FromSeconds(15)), host.Output);
             Assert.True(await StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 0));
-            Assert.Contains("no join code set", none.Output);
+            Assert.Contains("No join code set", none.Output);
+            Assert.True(await WaitUntilAsync(() => Task.FromResult(none.HasExited), TimeSpan.FromSeconds(15)), none.Output);
+            Assert.Equal(1, none.ExitCode);
             // The reason byte reaches the joiner, who reports it for the game to show.
             Assert.True(await WaitUntilAsync(() => StatusIsAsync(Path.Combine(workspace.ClientDirectory, "mp_status.json"), "error", "wrong_code"), TimeSpan.FromSeconds(15)), wrong.Output);
         }
@@ -225,7 +229,7 @@ public sealed class RelayIntegrationTests
         var port = GetFreePort();
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory, null, "--code", "secret");
         await WriteStateAsync(workspace.HostDirectory, "host-player");
-        using var peer = await RawPeer.ConnectAsync(port, "momi-mp/secret");
+        using var peer = await RawPeer.ConnectAsync(port, "secret");
         peer.SendJson("{\"player_id\":\"j\",\"name\":\"\\ud800\"}");
         await peer.PumpAsync(TimeSpan.FromMilliseconds(500));
         // The host game writes its next frame: the main loop rebuilds remote.json from every stored state.
@@ -506,6 +510,12 @@ public sealed class RelayIntegrationTests
             process.StartInfo.ArgumentList.Add(directory);
             foreach (var arg in extra)
                 process.StartInfo.ArgumentList.Add(arg);
+            // The relay refuses to run without a join code, so every test process gets one unless it brings its own.
+            if (!extra.Contains("--code"))
+            {
+                process.StartInfo.ArgumentList.Add("--code");
+                process.StartInfo.ArgumentList.Add(TestCode);
+            }
             var relay = new RelayProcess(process);
             Assert.True(process.Start());
             process.BeginOutputReadLine();
@@ -529,14 +539,45 @@ public sealed class RelayIntegrationTests
     /// <summary>A bare LiteNetLib peer that sends hand-made relay packets, like a hostile or crashing joiner.</summary>
     sealed class RawPeer : IDisposable
     {
-        readonly LiteNetLib.NetManager _net = new(new LiteNetLib.EventBasedNetListener());
+        readonly LiteNetLib.EventBasedNetListener _listener = new();
+        readonly LiteNetLib.NetManager _net;
+        readonly List<byte[]> _received = [];
         LiteNetLib.NetPeer _peer = null!;
 
-        public static async Task<RawPeer> ConnectAsync(int port, string key = "momi-mp")
+        RawPeer() => _net = new(_listener);
+
+        public static async Task<RawPeer> ConnectAsync(int port, string code = TestCode)
+        {
+            var raw = await ConnectUnprovenAsync(port, code, MomiMpRelay.Models.RelayProtocol.UdpVersion);
+            // Prove the code like a real joiner does: Hello, Challenge, Auth, then the host's own proof.
+            var nonce = MomiMpRelay.Steam.SteamHandshake.NewNonce();
+            var handshake = new MomiMpRelay.Steam.SteamHandshake.Joiner(MomiMpRelay.Models.RelayProtocol.KeyFor(code), 0, 0, nonce);
+            raw._peer.Send(MomiMpRelay.Steam.SteamHandshake.HelloPacket(nonce), LiteNetLib.DeliveryMethod.ReliableOrdered);
+            var accepted = false;
+            Assert.True(await WaitUntilAsync(() =>
+            {
+                raw._net.PollEvents();
+                foreach (var data in raw._received.ToArray())
+                {
+                    raw._received.Clear();
+                    if (MomiMpRelay.Steam.SteamHandshake.IsChallenge(data))
+                        raw._peer.Send(handshake.Answer(data)!, LiteNetLib.DeliveryMethod.ReliableOrdered);
+                    else if (data.Length > 0 && data[0] == MomiMpRelay.Steam.SteamWire.Accept && handshake.HostProved(data))
+                        accepted = true;
+                }
+                return accepted || raw._peer.ConnectionState != LiteNetLib.ConnectionState.Connected;
+            }, TimeSpan.FromSeconds(10)));
+            Assert.True(accepted, "the host did not accept the join code");
+            return raw;
+        }
+
+        /// <summary>Connects with a version tag and sends nothing else: what a client that has not proven the code looks like.</summary>
+        public static async Task<RawPeer> ConnectUnprovenAsync(int port, string code, string version)
         {
             var raw = new RawPeer();
+            raw._listener.NetworkReceiveEvent += (_, reader, _, _) => { raw._received.Add(reader.GetRemainingBytes()); reader.Recycle(); };
             raw._net.Start();
-            raw._peer = raw._net.Connect("127.0.0.1", port, key);
+            raw._peer = raw._net.Connect("127.0.0.1", port, version);
             Assert.True(await WaitUntilAsync(() =>
             {
                 raw._net.PollEvents();

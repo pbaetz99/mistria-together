@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MomiMpRelay.Tests" />
+    <InternalsVisibleTo Include="MomiMpRelay.IntegrationTests" />
+    <InternalsVisibleTo Include="MomiMpRelay.StressTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -34,10 +34,10 @@ public sealed class SteamTransportTests
         readonly CancellationTokenSource _cts = new();
         readonly Task _run;
 
-        public HostHarness(FakeSteamApi api, string key = Key, TimeSpan? idle = null, ulong? pinned = null, Func<long>? clock = null)
+        public HostHarness(FakeSteamApi api, string key = Key, TimeSpan? idle = null, ulong? pinned = null, Func<long>? clock = null, HandshakeGuard? guard = null)
         {
             var listener = new SteamHostListener(new SteamRuntime(() => api, () => true), pinned, clock, idle);
-            _run = listener.RunAsync(new PeerEvents((p, _) => Connected.Enqueue(p), (_, pk) => Received.Enqueue(pk), (_, c) => Disconnected.Enqueue(c)),
+            _run = listener.RunAsync(new PeerEvents((p, _) => Connected.Enqueue(p), (_, pk) => Received.Enqueue(pk), (_, c) => Disconnected.Enqueue(c), guard),
                 key, () => Room, _cts.Token);
         }
 
@@ -437,7 +437,7 @@ public sealed class SteamTransportTests
     }
 
     [Fact]
-    public async Task HelloFloodFromAFriendGetsOneChallengeAtATime()
+    public async Task HelloFloodFromAFriendIsRatedAndByeOrAuthGiveNothingBack()
     {
         var pair = new Pair();
         var now = 0L;
@@ -446,35 +446,120 @@ public sealed class SteamTransportTests
         for (var i = 0; i < 20; i++)
             raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
         Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
-        Assert.Null(await raw.NextAsync(300)); // the other 19 cost the host nothing
+        Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+        Assert.Null(await raw.NextAsync(300)); // the burst is two; the other 18 cost the host nothing
+
+        // The old guard forgot a friend's Hello on Bye or Auth, so alternating them was a free flood. Now it is not.
+        for (var i = 0; i < 5; i++)
+        {
+            raw.Send(SteamWire.Control(SteamWire.Bye));
+            raw.Send(ForgedAuth());
+            raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+        }
+        Assert.DoesNotContain(raw.Got.Skip(2), g => g[0] == SteamWire.Challenge);
+        await raw.NextAsync(300);
+        Assert.DoesNotContain(raw.Got.Skip(2), g => g[0] == SteamWire.Challenge);
 
         Interlocked.Add(ref now, 1_001); // a joiner who really starts over is answered again
         Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
     }
 
     [Fact]
-    public async Task FriendGuessingTheCodeIsLockedOutForAWhile()
+    public async Task FriendGuessingTheCodeIsLockedOutAndTheLockoutGrows()
     {
         var pair = new Pair();
         var now = 0L;
         await using var host = new HostHarness(pair.Host, clock: () => Interlocked.Read(ref now));
         var raw = new RawPeer(pair.Joiner, 1);
-        for (var guess = 0; guess < 5; guess++)
+        async Task Guesses(int count)
         {
-            raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
-            Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
-            raw.Send(ForgedAuth());
-            Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+            for (var guess = 0; guess < count; guess++)
+            {
+                Interlocked.Add(ref now, 1_001); // inside the rate, so only the lockout can hold the friend back
+                raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+                Assert.Equal(SteamWire.Challenge, (await raw.NextAsync())![0]);
+                raw.Send(ForgedAuth());
+                Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), await raw.NextAsync());
+            }
         }
+        await Guesses(5);
 
         // Locked: no challenge to guess from, not even for the right code.
+        Interlocked.Add(ref now, 1_001);
         Assert.Null(await raw.JoinAsync(Key, 2));
         Assert.Equal(SteamWire.RejectPacket(RejectReason.WrongCode), raw.Got[^1]);
         Assert.Empty(host.Connected);
 
-        Interlocked.Add(ref now, 31_000);
+        Interlocked.Add(ref now, 31_000); // first lockout: 30 s
+        await Guesses(5);
+        Interlocked.Add(ref now, 31_000); // second one is 2 min, so 31 s later it still holds
+        Assert.Null(await raw.JoinAsync(Key, 2));
+        Assert.Empty(host.Connected);
+
+        Interlocked.Add(ref now, 120_000);
         Assert.Equal(SteamWire.Accept, (await raw.JoinAsync(Key, 2))![0]);
         Assert.Single(host.Connected);
+    }
+
+    [Fact]
+    public async Task JoinerStopsAskingAHostThatRefusedTheCodeThreeTimes()
+    {
+        var pair = new Pair();
+        var now = 0L;
+        await using var host = new HostHarness(pair.Host, "momi-mp/other", clock: () => Interlocked.Read(ref now));
+        await using var transport = Client(pair.Joiner, connect: TimeSpan.FromSeconds(3));
+        int Hellos() => pair.Net.Wire.Count(w => w.To == 1 && w.Data[0] == SteamWire.Hello);
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            Interlocked.Add(ref now, 1_001); // stay inside the host's rate, so only the wrong code is the problem
+            await using var link = transport.Open();
+            await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
+            Assert.Equal("wrong_code", link.Failure);
+            Assert.Equal(attempt == 3, link.Final);
+        }
+        var asked = Hellos();
+
+        // The fourth link does not even say Hello again: it ends at once, final, with the same reason.
+        await using var fourth = transport.Open();
+        await Assert.ThrowsAsync<IOException>(() => fourth.ConnectAsync(CancellationToken.None));
+        Assert.Equal("wrong_code", fourth.Failure);
+        Assert.True(fourth.Final);
+        Assert.Equal(asked, Hellos());
+        Assert.Empty(host.Connected);
+    }
+
+    [Fact]
+    public async Task ManyFriendsGuessingLockTheWholeHostAndAProvenCodeEndsIt()
+    {
+        var net = new FakeSteamNetwork();
+        var hostApi = net.Add(1, "Host", SteamWire.GameAppId);
+        var now = 0L;
+        var guard = new HandshakeGuard(() => Interlocked.Read(ref now));
+        await using var host = new HostHarness(hostApi, clock: () => Interlocked.Read(ref now), guard: guard);
+        var raws = new List<RawPeer>();
+        for (ulong id = 10; id < 14; id++)
+        {
+            var friend = net.Add(id, "F" + id, SteamWire.GameAppId);
+            net.Befriend(hostApi, friend);
+            raws.Add(new RawPeer(friend, 1));
+        }
+        // Four friends, five misses each stay under their own limit (the 5th locks them) but 20 misses lock the host.
+        for (var round = 0; round < 5; round++)
+            foreach (var raw in raws)
+            {
+                Interlocked.Add(ref now, 250); // the host-wide bucket refills every 200 ms
+                raw.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+                if (await raw.NextAsync(500) is null)
+                    continue;
+                raw.Send(ForgedAuth());
+                await raw.NextAsync(500);
+            }
+        Interlocked.Add(ref now, 5_000);
+        var late = raws[0];
+        late.Send(SteamHandshake.HelloPacket(SteamHandshake.NewNonce()));
+        Assert.Null(await late.NextAsync(300)); // silent: not even a refusal to read
+        Assert.Empty(host.Connected);
     }
 
     [Fact]

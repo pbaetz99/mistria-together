@@ -13,7 +13,7 @@ namespace MomiMpRelay.Modes;
 public sealed class RelayClient
 {
     const int MaxReconnectDelaySeconds = 10;
-    readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key;
+    readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key; readonly bool _codeUsable, _codeWeak;
     readonly IClientTransport _transport;
     readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
@@ -21,6 +21,8 @@ public sealed class RelayClient
     {
         _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
+        _codeUsable = RelayProtocol.IsUsableCode(joinCode);
+        _codeWeak = RelayProtocol.IsWeakCode(joinCode);
         _transport = transport ?? new LiteNetClientTransport(host, port, _key);
         _mpDir = mpDir;
         _outPath = outPath;
@@ -31,8 +33,14 @@ public sealed class RelayClient
     public async Task<int> RunAsync(CancellationToken ct)
     {
         await using var transport = _transport;
-        if (_key == RelayProtocol.ConnectionKey)
-            RelayLogger.Error("[CLIENT] Warning: no join code set; connecting with the default key.");
+        if (!_codeUsable)
+        {
+            RelayLogger.Error("[CLIENT] No join code set; not connecting. Set the invite code in the Co-op menu (or pass --code).");
+            _reporter.Set("error", "join", 0, "code_needed");
+            return 1;
+        }
+        if (_codeWeak)
+            RelayLogger.Error("[CLIENT] Warning: the join code is short or simple. Ask the host for a longer one.");
         var reconnectDelay = TimeSpan.FromSeconds(1);
         // Why the last attempt failed (RelayListener.StatusKeyFor). It stays on show while we keep retrying,
         // so a wrong code does not flicker back to "connecting".
@@ -40,6 +48,7 @@ public sealed class RelayClient
         while (!ct.IsCancellationRequested)
         {
             string? failure = null;
+            var final = false;
             IClientLink? link = null;
             try
             {
@@ -63,12 +72,14 @@ public sealed class RelayClient
                 }
                 catch { }
                 failure = open.Failure;
+                final = open.Final;
             }
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
             {
                 RelayLogger.Error($"[CLIENT] {ex.Message}");
                 failure = link?.Failure;
+                final = link?.Final == true;
                 if (ex is TimeoutException)
                     failure ??= "unreachable";
             }
@@ -81,6 +92,12 @@ public sealed class RelayClient
                     File.Delete(_remotePath);
                 }
                 catch { }
+                if (final)
+                {
+                    // Every host we may ask has said the code is wrong a few times: asking on would only be guessing.
+                    RelayLogger.Error("[CLIENT] The join code was refused several times; not trying again. Fix the code, then choose your farm again.");
+                    return 1;
+                }
                 RelayLogger.Info($"[CLIENT] Reconnecting in {reconnectDelay.TotalSeconds:0}s…");
                 try
                 {
