@@ -63,8 +63,8 @@ function mp_mar_toast(_key, _args) {
 // A villager who is engaged or married to us blocks the bond; dating villagers do not (nothing is cancelled).
 function mp_mar_npc_taken() {
     var _m = global.mp_mar;
-    if current_time - _m.npc_t > MP_MAR_NPC_MS {
-        _m.npc_t = current_time;
+    if current_time() - _m.npc_t > MP_MAR_NPC_MS {
+        _m.npc_t = current_time();
         _m.npc_taken = (ARI.fiance() != undefined || ARI.spouse() != undefined);
     }
     return _m.npc_taken;
