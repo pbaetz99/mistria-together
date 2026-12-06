@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stresstest des Dorfbewohner-Syncs (docs/PLAN-NPCSYNC2-ROOTCAUSE.md Abschnitt 5 und 6.3, tests/lab/TESTS.md NS16-NS30).
 # Fährt die Läufe der Reihe nach und schreibt je Lauf PASS, FAIL oder SKIP (fehlender Parameter, Zustand nicht erreicht).
-# Voraussetzung: Labor läuft (tools/lab-up.sh: a = Host, b = Joinerin, Debug-Agent an), `npc_sync2: true` in der Mod-Konfig beider Seiten.
+# Voraussetzung: Labor läuft (tools/lab-up.sh: a = Host, b = Joinerin, Debug-Agent an), `npc_sync2: true` in der Mod-Konfig des Hosts (die Joinerin übernimmt den Schalter des Hosts).
 # Aufruf:  tests/lab/npc-stress.sh [Lauf ...]          ohne Lauf alle in der Reihenfolge von RUNS
 #          NPC=<name> SCHED_A=<zeitplan> SCHED_B=<zeitplan> ROOM_A=<raum> ROOM_B=<raum> tests/lab/npc-stress.sh S1 S2
 # Umgebung: NPC (ein Bewohner, der zwischen ROOM_A und ROOM_B pendelt), SCHED_A/SCHED_B (zwei seiner Zeitpläne, erstes Ziel in ROOM_A
@@ -268,7 +268,7 @@ one_run() {
 mkdir -p "$OUT"
 alive || { echo "Labor läuft nicht (tools/lab-up.sh)" >&2; exit 2; }
 for i in a b; do
-  [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Mod-Konfig npc_sync2: true, Spiel neu starten)" >&2; exit 2; }
+  [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Mod-Konfig des Hosts: npc_sync2: true, Spiel neu starten)" >&2; exit 2; }
 done
 # A dialog left open after lab-up (the wake-up "I overslept...") pauses the host: no villager moves, every run is a sham PASS.
 c0="$(res a mp_lab_npc_check 'r["clock"]')"; sleep 4

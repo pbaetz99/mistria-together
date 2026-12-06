@@ -42,7 +42,7 @@ popup_interval         = "Sync every N frames (1-30)"
 note_hard_save         = "A backup of your own farm is saved before you join."
 # Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
 note_npc_sync          = "New: villagers do the same on both screens."
-note_npc_sync_join     = "New. Only the host sets this."
+note_npc_sync_join     = "New: only the host can change this."
 
 # Invite code value when empty
 join_code_empty        = "not set"
