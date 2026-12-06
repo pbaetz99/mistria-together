@@ -816,6 +816,13 @@ function mp_apply_event(grid, ev, is_current) {
             }
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
+            // load_objects only logs a building it could not write (Grid.gml:1150, seen in the lab 06.12.2026): without it she
+            // lacks the building and holds an interior too many until the next day, a world copy mends both now.
+            if grid.node_object_id[ni] == undefined && !mp_is_host() && !mp_world_apply_pending() {
+                show_debug_message("[MOMI-MP] bspawn: the building did not take here, asking for a world copy");
+                mp_request_world_resync();
+                global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
+            }
         } catch (e) {
             show_debug_message("[MOMI-MP] bspawn failed: " + string(e));
             return false;
