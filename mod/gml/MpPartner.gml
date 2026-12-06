@@ -7,7 +7,7 @@
 // player object to land in and would be lost at the next world copy.
 function mp_partner_awake() {
     var _p = global.mp_partner;
-    return _p != undefined && _p[$ "zz"] != true;
+    return _p != undefined && _p[$ "zz"] != true && !mp_presence_state().bye; // a partner who said goodbye is leaving: no greeting, gift or kiss
 }
 
 function mp_partner_can_give(_g) {

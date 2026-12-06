@@ -993,6 +993,55 @@ function mp_lab_conn(_ip, _code) {
     return { ip: __deulo_multiplayer_runtime().host_ip, code: __deulo_multiplayer_runtime().join_code };
 }
 
+// Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
+// queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
+// one event without its damage field, and a ghost whose puppet is gone for one draw.
+function mp_lab_drop(_name, _n, _dx) {
+    repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
+    return mp_lab_ground(_name);
+}
+function mp_lab_gids() {
+    var _out = [];
+    with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y) + " fx" + string(self.final_x) + " fy" + string(self.final_y) + " mv" + string(self.move_x || self.move_y) + " ch" + string(self.lerping_to_player) + " w" + string(self.wait_time)); }
+    return _out;
+}
+function mp_lab_ev_spam(_n) {
+    repeat (_n) { mp_emit_event({ k: "lab", loc: -1 }); }
+    return global.mp_ev_seq;
+}
+function mp_lab_bad_event() {
+    // the nearest node with hitpoints (rock, tree), so the partner's handler reaches the missing dmg field
+    var _cx = floor(obj_ari.x / 8), _cy = floor(obj_ari.y / 8);
+    for (var _r = 0; _r <= 30; _r++) {
+        for (var _dy = -_r; _dy <= _r; _dy++) {
+            for (var _dx = -_r; _dx <= _r; _dx++) {
+                var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
+                if _ni == undefined || GRID.node_object_id[_ni] == undefined { continue; }
+                var _n = GRID.node_parent[_ni];
+                if _n == undefined || _n[$ "hitpoints"] == undefined { continue; }
+                mp_emit_event({ k: "hit", cx: _cx + _dx, cy: _cy + _dy, oid: _n.object_id });
+                return { s: global.mp_ev_seq, cx: _cx + _dx, cy: _cy + _dy };
+            }
+        }
+    }
+    return "no node with hitpoints";
+}
+function mp_lab_ghost_par() {
+    with (obj_mp_ghost) {
+        // A stand-in puppet that passes the step through and fails the next draw once, then puts the real one back.
+        self.par = {
+            o: self.par, g: id,
+            animate:          function(_s) { self.o.animate(_s); },
+            set_cardinal:     function(_c) { self.o.set_cardinal(_c); },
+            set_animation:    function(_a) { self.o.set_animation(_a); },
+            base_animation:   function() { return self.o.base_animation(); },
+            render_offscreen: function() { self.o.render_offscreen(); self.g.par = self.o; throw "lab: ghost draw error"; },
+            draw:             function(_x, _y, _d) { self.g.par = self.o; throw "lab: ghost draw error"; },
+        };
+    }
+    return instance_number(obj_mp_ghost);
+}
+
 // Pretend to run another mod version ("" = the real one), to test the version notice without a second build.
 function mp_lab_fake_version(_v) {
     global.mp_lab_mv = (string(_v) == "") ? undefined : string(_v);
@@ -1076,6 +1125,11 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
+        mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
+        mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
+        mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
+        mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }

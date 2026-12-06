@@ -5,6 +5,7 @@
 #macro MP_PRESENCE_UP_US      1000000   // a connect must hold this long (microseconds) before it counts
 #macro MP_PRESENCE_DOWN_US    1500000   // a drop must hold this long: relay reconnects and flapping stay quiet
 #macro MP_PRESENCE_LOST_MAX_US 60000000  // a drop this long is a leave: the guest is told, the host hears "left"
+#macro MP_PRESENCE_BYE_US     20000000  // a goodbye with no drop this long after it: the partner came straight back (Solo, then Join)
 #macro MP_PRESENCE_NAME_US    2000000   // a toast waits this long for the partner's name before using the stand-in
 #macro MP_PRESENCE_QUEUE_US   10000000  // a toast the game could not show yet is dropped after this long
 #macro MP_PRESENCE_TOAST_DUCK 120       // frames the same toast text is not shown twice
@@ -38,6 +39,7 @@ function mp_presence_state() {
             gone: false,    // guest only: the popup is for a partner who never came back, not for a closed farm
             gone_popup: undefined, // guest only: that popup while it is open, closed when she comes back after all
             bye: false,     // the partner said goodbye: the drop that follows is no surprise
+            bye_at: 0,
             closed: false,  // guest only: the host closed the farm, the popup is still to be shown
             err: undefined, // relay error detail already toasted (wrong_code, unreachable, ...), so each reason toasts once
             name: _name,
@@ -114,6 +116,8 @@ function mp_presence_poll() {
     if (!is_struct(_st) || _st[$ "role"] != _s.role) { return; }
     // Why the relay cannot connect (wrong code, unreachable, full, Steam): the menu's own status text, once per reason.
     var _err = (_st[$ "state"] == "error") ? string(_st[$ "detail"] ?? "") : undefined;
+    // After a drop our own old link holds the guest seat until the host's timeout (5 s): that is a reconnect, not a full farm.
+    if (_err == "session_full" && (_s.lost || _s.cur == 1)) { _err = undefined; }
     if (_err != _s.err) {
         _s.err = _err;
         if (_err != undefined) { mp_presence_toast_text(deulo_mp_status_format(_st)); }
@@ -132,6 +136,10 @@ function mp_presence_poll() {
         _s.lost = false;
         if (_s.role == "join") { _s.closed = true; _s.gone = true; }
         else { mp_presence_toast("toast_left", true); }
+    }
+    if (_s.bye && _s.cur == 1 && _n == 1 && _now - _s.bye_at >= MP_PRESENCE_BYE_US) {
+        _s.bye = false; // else the next real drop stays silent
+        if (_s.role == "host") { mp_presence_toast("toast_joined", true); }
     }
     if (_n != _s.cand) { _s.cand = _n; _s.cand_t = _now; }
     if (_n == _s.cur || _now - _s.cand_t < ((_n == 1) ? MP_PRESENCE_UP_US : MP_PRESENCE_DOWN_US)) { return; }
@@ -164,6 +172,7 @@ function mp_presence_poll() {
 function mp_presence_on_bye(_ev) {
     var _s = mp_presence_state();
     _s.bye = true;
+    _s.bye_at = get_timer();
     if (_ev[$ "h"] == true) { if (_s.role == "join") { _s.closed = true; } }
     else if (_s.role == "host") { mp_presence_toast("toast_left", true); }
 }
@@ -183,8 +192,14 @@ function mp_presence_closed_popup(_s) {
     var _p = mp_presence_popup(
         deulo_mp_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
         deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
-        deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+        deulo_mp_str("closed_alone"), mp_presence_alone, undefined);
     if (_gone) { _s.gone_popup = _p; }
+}
+
+// "Keep playing alone": the partner may have come back while the popup was open; then the session stays.
+function mp_presence_alone() {
+    if (mp_partner_connected()) { mp_presence_toast("toast_back", false); return; }
+    deulo_mp_set_role("off");
 }
 
 // Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
