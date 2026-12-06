@@ -533,6 +533,11 @@ function mp_client_reset_watered() {
     } catch (_e) { show_debug_message("[MOMI-MP] reset watered retile failed: " + string(_e)); }
 }
 
+// A world copy has arrived (the relay writes mp_apply_world when it is complete) and waits to be applied, or is being applied.
+function mp_world_inbound() {
+    return global.mp_fade != undefined || file_exists(mp_dir() + "/mp_apply_world");
+}
+
 // The joiner's world copy is on its way: asked for and not applied yet, or the apply trigger is waiting.
 function mp_world_apply_pending() {
     return mp_joiner_active() && (global.mp_resync_wait > 0 || global.mp_fade != undefined || file_exists(mp_dir() + "/mp_apply_world")); // mp_fade: the copy is being applied behind the load fade

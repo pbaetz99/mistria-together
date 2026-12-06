@@ -134,7 +134,9 @@ function mp_joiner_day_tick() {
     if global.mp_resync_wait > 0 {
         global.mp_resync_wait -= deulo_mp_sync_interval();
         if global.mp_resync_wait <= 0 {
-            mp_request_world_resync();
+            // A copy that is on its way or waits to be applied, or a scene that holds the apply back, is no lost request:
+            // asking again makes the host serialize the whole world again (1.75 MB) for nothing.
+            if !mp_world_inbound() && mp_scene_id() == "" && !mp_scene_holding() { mp_request_world_resync(); }
             global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
         }
     }
