@@ -141,8 +141,9 @@ function mp_presence_poll() {
     _s.cur = _n;
     if (_was == undefined) { return; }  // guest: the first state seen is her own join, no toast
     if (_n == 1) {
-        if (_s.lost) { mp_presence_toast("toast_back", false); }
+        if (_s.lost || _s.gone) { mp_presence_toast("toast_back", false); } // gone: the "can't reach" popup is still to come, drop it
         else if (_s.role == "host") { mp_presence_toast("toast_joined", true); }
+        if (_s.gone) { _s.closed = false; _s.gone = false; }
         _s.lost = false;
         _s.bye  = false;
     } else if (!_s.bye) {
@@ -177,7 +178,13 @@ function mp_presence_closed_popup(_s) {
     mp_presence_popup(
         deulo_mp_tr(_title, [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
         deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
-        deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+        deulo_mp_str("closed_alone"), mp_presence_alone, undefined);
+}
+
+// "Keep playing alone": the partner may have come back while the popup was open; then the session stays.
+function mp_presence_alone() {
+    if (mp_partner_connected()) { mp_presence_toast("toast_back", false); return; }
+    deulo_mp_set_role("off");
 }
 
 // Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
