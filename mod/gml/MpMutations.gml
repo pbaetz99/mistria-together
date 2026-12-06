@@ -50,7 +50,9 @@ function mp_grid_snapshot() {
         // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
         if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
 
-        var key = string(p.top_left_x) + ":" + string(p.top_left_y);
+        // The object id belongs to the key: a tree's top-left cell can hold a rock with the same top-left (lab 06.12.2026, farm 20,104),
+        // and under one key the tree was never watched, so its hits and its fall never reached the partner.
+        var key = string(p.top_left_x) + ":" + string(p.top_left_y) + ":" + string(p.object_id);
         if nodes[$ key] == undefined {
             var e = {
                 tlx:  p.top_left_x,
