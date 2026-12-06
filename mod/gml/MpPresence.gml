@@ -110,6 +110,7 @@ function mp_presence_poll() {
     mp_presence_flush();
     mp_presence_closed_popup(_s);
     mp_invite_ack_tick(); // MpInvite.gml
+    mp_scene_tp_tick(); // MpSceneTp.gml
 
     var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
     // Another role's status (relay not caught up yet) says nothing about this session.

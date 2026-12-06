@@ -331,6 +331,26 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 - Erwartet: Beide in der Szene (`mp_lab_intro` `sc` gleich), Log a „starts on both“, Log b „started with the partner“. `n` folgt
   in beide Richtungen. Nach der Szene `history: true` auf beiden, die Szene startet beim nächsten Betreten nicht noch einmal.
 
+### TP1 Angebot erscheint, solange a wartet
+- Schritte: Wie G1 (a wartet, b an anderem Ort, b frei auf Default-Zustand, kein Menü). 6 s warten, Bildschirmfoto b.
+- Erwartet: Auf b Fenster „Waiting for you“ / „<Name von a> is waiting for you at <Ort>.“ mit „Later“ (Esc) und „Go there“ (E). `mp_lab_partner` b zeigt `sw` gleich der Szene. Bei a kein Fenster. Gilt mit a als Host und als Joinerin.
+
+### TP2 Nur wenn b frei ist
+- Schritte: Wie TP1, aber b zuerst (1) im Inventarmenü, (2) in einer eigenen Szene, (3) im Bett/Schlafen, (4) im Ladebild; je 10 s.
+- Erwartet: In keinem Fall ein Fenster; erst nach Schließen/Ende und ca. 5 s Freisein erscheint es.
+
+### TP3 „Go there“ bringt b neben a, Szene startet
+- Schritte: Nach TP1 `lab.sh key b e`, 8 s warten, dann G2-Ablauf (`lab.sh key b e` im Takt).
+- Erwartet: b lädt den Raum von a (`mp_lab_where` gleiches `loc`), steht frei neben a (nicht in Wand/Objekt), Bild folgt der Figur; a „starts on both“, Szene läuft bei beiden, kein hängender Wartezustand (`wait: ""`). Auch mit a in einem Innenraum.
+
+### TP4 „Later“ und Erinnerung
+- Schritte: Nach TP1 `lab.sh key b esc`, 130 s warten, a wartet weiter.
+- Erwartet: Fenster schließt, kein Teleport, nach ca. 2 Minuten erneut das Fenster. Endet a’s Wartezeit (Szene startet/Ort verlassen), verschwindet ein offenes Fenster auf b innerhalb von 1 s.
+
+### TP5 Orte ohne Knopf
+- Schritte: a wartet (G1-Weg) in (1) der Mine, (2) einem Stall/Kuhhaus (dynamischer Innenraum), (3) Tiefwald ohne `ThornyStairs`.
+- Erwartet: Auf b nur der Hinweis „<Name> is waiting for you at <Ort>.“ ohne Knopf, kein Teleport; Ortsname nie „MISSING NAME“.
+
 ### G3 Ohne Verbindung spielt die Szene allein
 - Schritte: Relay von b beenden (`kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`), 5 s warten, auf a `mp_lab_trigger` mit einer
   noch nicht gesehenen Szene (z. B. `beach_secret`).

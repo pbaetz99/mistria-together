@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – feat/scene-wait-teleport: Angebot „Go there“, solange die Partnerin an einer Szene wartet
+
+- Neu `mod/gml/MpSceneTp.gml`; `out.json` bekommt `sw` (Szene, an der sie wartet, sonst "") und `swd` (dynamischer Innenraum); `sw` steht in der Signatur (sofort gesendet). Aufruf `mp_scene_tp_tick` in `mp_presence_poll`.
+- Freie Mitspielerin (Idle-Test wie Heirat, nicht gesperrt, nicht schlafend, 5 s entprellt) bekommt das Zwei-Knopf-Fenster; „Go there“ prüft den Zustand der Partnerin neu, nimmt `goto_location_id(...).set_exact_position`, im Ankunfts-Rückruf freies Feld neben ihr (`mp_safe_room_position_near`), sonst der Spawn des Spiels. Ihr Warten endet über den vorhandenen Pfad (`mp_scene_partner_here`), kein neuer Ereignistyp. „Later“: Erinnerung nach 2 Minuten. Mine, dynamische Innenräume, Tiefwald ohne ThornyStairs: nur Hinweistext.
+- Vertrauensgrenze: Ort muss in `LOCATIONS` stehen, Koordinaten Zahlen in 0..16384, Feld wird auf dem neuen Raster geprüft. Labor: TP1-TP5, noch nicht gelaufen.
+
 ## 06.12.2026 – 5.2.0-beta4.3.3
 
 - Frisch gebaut (Build-Ordner geleert), sonst wie 4.3.2: zweiter Live-Test des automatischen Updates mit Popups und Desktop-Hinweisen bei der Mitspielerin.
