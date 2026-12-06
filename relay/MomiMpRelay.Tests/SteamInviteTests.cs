@@ -574,6 +574,20 @@ public sealed class SteamInviteTests
         Assert.False(dir.Has(SteamInviteListener.FileName));
     }
 
+    [Fact]
+    public async Task StaleInvitationFileOfAnEarlierRunIsDroppedWhenTheWaitStarts()
+    {
+        using var dir = new Scratch();
+        var w = new World();
+        File.WriteAllText(dir.File(SteamInviteListener.FileName), """{"seq":1,"from":"Host","token":false}""");
+        using var cts = new CancellationTokenSource();
+        var run = Listener(w.Guest, dir).RunAsync(cts.Token);
+
+        Assert.True(await WaitAsync(() => !dir.Has(SteamInviteListener.FileName)));
+        await cts.CancelAsync();
+        await run;
+    }
+
     [Theory]
     [InlineData("garbage")]
     [InlineData("momi1 76561198000000099")]                         // names someone other than the sender

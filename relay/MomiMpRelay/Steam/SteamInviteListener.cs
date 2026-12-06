@@ -35,6 +35,7 @@ public sealed class SteamInviteListener : IDisposable
     int Loop(CancellationToken ct)
     {
         var inbound = new List<SteamInbound>();
+        DropFile(); // a relay that died mid-wait left its file: the game would show that invitation as new and "Join" would find no entry
         RelayLogger.Info("[STEAM] Waiting for invitations over Steam.");
         try
         {
