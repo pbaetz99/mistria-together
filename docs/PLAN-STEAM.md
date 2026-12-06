@@ -29,7 +29,7 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
   Steam-Adapter (`SendMessageToUser`, Reliable | AutoRestartBrokenSession, Kanal 0; Empfang `RunCallbacks` +
   `ReceiveMessagesOnChannel(0)` → `RelayPacketCodec.TryDecode`). Codec, PeerGuards, SnapshotReceiver bleiben.
 - `mp_control.json`: Join mit leerer IP oder "steam" = Steam; Host hört auf UDP und Steam. Freundesprüfung (`HasFriend`)
-  ersetzt den Join-Code über Steam. Steam erst bei Bedarf starten und wieder abmelden (Mode Off oder out.json 30 s alt).
+  reicht allein nicht (siehe „Anmeldung“). Steam erst bei Bedarf starten und wieder abmelden (Mode Off oder out.json 30 s alt).
 
 ## Schritte
 1. Vorab-Test: Konsolenprogramm mit Steamworks.NET, Spiel-Bibliothek, AppID 2142790 bei laufendem Spiel; Freunde
@@ -40,6 +40,21 @@ Unbelegte Punkte sind mit [unbelegt] markiert.
 5. Menü-Hinweis „leer lassen = über Steam“ [unbelegt: nimmt das Menü eine leere IP an], Status „über Steam verbunden mit <Name>“.
 6. Unit-Tests mit Ersatz-Transport, Pakete, ANLEITUNG.
 7. Echttest über zwei PCs.
+
+## Anmeldung (Stand 06.12.2026, Sicherheitsprüfung)
+- Der Join-Code geht nie über Steam. Beide Seiten beweisen ihn gegenseitig per PAKE (SRP-6a aus BouncyCastle.Cryptography 2.6.2,
+  RFC-5054-Gruppe 2048 Bit, SHA-256; kein selbstgebautes Krypto): Hello(Nonce J) → Challenge(Salt, B) → Auth(A, M1) →
+  Accept(M2). Salt und B sind je Hello frisch und hängen nicht vom Code ab; die SRP-Identität enthält beide SteamIDs. M1
+  (Joiner) und M2 (Host) sind HMACs über Rollenlabel, beide SteamIDs, Nonce J, Salt, A und B, Vergleich mit `FixedTimeEquals`.
+  Der Joiner vertraut nur einem Host, dessen M2 stimmt; der Host nimmt nur einen Joiner mit richtigem M1.
+- Vor Accept wird nichts außer dem Handshake verarbeitet oder gesendet. Falscher Code = `wrong_code` wie auf UDP.
+- Mehrere Freunde im Spiel: der Joiner probiert sie nacheinander (je Versuch eine Connect-Zeit), `--partner` allein, sonst
+  zuerst der gemerkte (`steam_partner.txt` im mp-Ordner, gesetzt nach erfolgreicher Anmeldung), dann die übrigen.
+- Offline raten geht nicht: weder ein Freund, der nur Hello schickt (Challenge enthält nichts, was ein Code-Tipp prüfen
+  könnte), noch ein Mitschnitt. Jeder Tipp kostet einen Online-Versuch (Auth beim Host, oder bei einem falschen Host die
+  Antwort des Joiners, je Versuch ein Tipp). Nach 5 falschen Auth in Folge beantwortet der Host die Hellos dieses Freundes
+  30 s lang nur mit Reject (ohne Rechnen, ohne Logzeile). Das PBKDF2 mit festem Salt entfällt. Ein Hello kostet den Host zwei
+  Potenzierungen (rund 10 ms); solange die letzte Challenge eines Freundes offen ist, bleibt ein Hello binnen 1 s unbeantwortet.
 
 ## Quellen
 partner.steamgames.com/doc/sdk/api · /doc/api/ISteamNetworkingMessages · /doc/features/multiplayer/steamdatagramrelay ·

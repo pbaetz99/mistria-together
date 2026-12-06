@@ -1,0 +1,33 @@
+using MomiMpRelay.Networking;
+
+namespace MomiMpRelay.Steam;
+
+/// <summary>What the command line says about Steam.</summary>
+public sealed record SteamOptions(string? GameDir = null, ulong? Partner = null, uint AppId = SteamWire.GameAppId);
+
+/// <summary>Puts the Steam pieces together; the one place that knows the real library and the game's files.</summary>
+public static class SteamSetup
+{
+    static readonly TimeSpan FreshOutJson = TimeSpan.FromSeconds(30);
+
+    /// <summary>Steam is only started while the game is running: its out.json or mp_control.json was written lately.</summary>
+    public static Func<bool> GameAlive(string mpDir) => () =>
+        new[] { "out.json", "mp_control.json" }.Any(name =>
+            DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(mpDir, name)) < FreshOutJson);
+
+    public static string LibraryPath(SteamOptions options) =>
+        SteamLibrary.FindLibrary(options.GameDir ?? Environment.GetEnvironmentVariable("MOMI_GAME_DIR"),
+            AppContext.BaseDirectory, SteamLibrary.DefaultSteamRoots())
+        ?? throw new IOException($"Cannot find the game's Steam library ({SteamLibrary.FileName}). Start the relay with --game-dir <folder of Fields of Mistria>.");
+
+    /// <summary>Not started yet: Steam is only touched when the runtime is first asked for it.</summary>
+    public static SteamRuntime Runtime(SteamOptions options, Func<bool> gameAlive) =>
+        new(() => SteamworksApi.Create(LibraryPath(options), options.AppId), gameAlive);
+
+    public static IPeerListener Host(SteamOptions options, Func<bool> gameAlive) =>
+        new SteamHostListener(Runtime(options, gameAlive), options.Partner);
+
+    public static IClientTransport Client(SteamOptions options, string key, string mpDir, Func<bool> gameAlive) =>
+        new SteamClientTransport(Runtime(options, gameAlive), key, new HashSet<uint> { SteamWire.GameAppId }, options.Partner,
+            pin: new SteamPartnerPin(mpDir));
+}

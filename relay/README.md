@@ -171,14 +171,18 @@ MomiMpRelay/
     RelayHost.cs
   Networking/
     ClientSession.cs
+    IRelayPeer.cs          (transport seam, LiteNetLib adapter)
+    LiteNetClient.cs
     PeerGuards.cs
     RelayListener.cs
     RelayPacketCodec.cs
     RelayTransport.cs
+    StateSendGate.cs
   Snapshots/
     SnapshotReceiver.cs
   Status/
     StatusReporter.cs
+  Steam/                   (Steam transport, see "Steam transport")
 MomiMpRelay.Tests/
   MomiMpRelay.Tests.csproj
   *Tests.cs
@@ -225,6 +229,18 @@ Snapshot data is sent in MTU-safe chunks. The receiver validates ordering, expec
 ### Crash reports
 
 The relay watches `error_log.json` in the game data directory (the parent of `momi_mp`) every 3 s. A crash newer than the one remembered in `momi_mp/crash_last.txt` is saved as `own-<yyyyMMdd-HHmmss>.json` and `.log.txt` in `momi_mp/crash_reports` and sent to the partner as one reliable packet (error part plus log tail, 256 KiB each). The partner relay saves it as `partner-<timestamp>` and logs `[CRASH] partner crash report saved: <path>`. The first run treats an existing `error_log.json` as already handled. With no partner connected the report is held and sent on the next connect; at most one is sent per minute and the newest wins. A report counts as handled (`crash_last.txt`) only once it was sent; until then `crash_pending.txt` keeps it across relay restarts. Received reports are accepted only from a session that has sent its player state, at most one per minute per session and host-wide (extra ones are dropped, logged once a minute). The newest 20 `own-*` and 20 `partner-*` reports are kept, each pool on its own. Received reports are only written to disk, never read or run, and travel only over the existing session. The report contains the Windows user name (in paths) and the game settings; it goes to the partner PC only.
+
+### Steam transport
+
+Instead of IP and port, two friends can connect over Steam (`ISteamNetworkingMessages`, reliable, channel 0). The relay logic only sees `IRelayPeer` (`Networking/IRelayPeer.cs`); LiteNetLib and Steam are two carriers behind it.
+
+- Host: `host --steam`, or the "Play over Steam" box in the game's Co-op menu (`steam: true` in `mp_control.json`). It listens on UDP and Steam at once.
+- Joiner: `join` without an address, `join steam`, or the box in the menu. It finds the Steam friend who is playing app 2142790 (`--partner <steamid64>` pins one account).
+- Steam messages have no connection, so `Steam/SteamWire.cs` adds one: Hello / Challenge / Auth / Accept / Reject(reason) / Ping / Bye, bytes `0x10..0x16`; relay packets stay below `0x10`. The join code never goes out: both sides prove it with a PAKE, SRP-6a from BouncyCastle.Cryptography (pinned 2.6.2, MIT), plus key-confirmation MACs bound to both SteamIDs (`Steam/SteamHandshake.cs`). A friend who sends Hello or records a handshake cannot test code guesses offline; each guess costs an online Auth, throttled by a lockout. Nothing else is processed before that. Wrong code and full session report like on UDP.
+- Only Steam friends get a session. Messages are capped at 512 KiB (Steam's limit); a full send buffer (`LimitExceeded`) is waited out. A Steam peer gets `out.json` only on change and at most 10 per second (`StateSendGate`).
+- The Steam library (`libsteam_api.so` / `steam_api64.dll`) is the game's own, found in `--game-dir`, `MOMI_GAME_DIR`, next to the relay, or in the Steam library folders. It is never shipped. Steamworks.NET 2024.8.0 (managed, MIT) is pinned; it needs the platform build of the relay (publish with `-r`).
+- Steam is started only when needed (the game runs: `out.json` or `mp_control.json` written within 30 s) and let go of 60 s after the game is gone, so the relay does not show as "playing" afterwards.
+- `MomiMpRelay steam-probe` checks Steam between two PCs without the game; see `docs/STEAM-TEST.md`.
 
 ### Limits and peer validation
 

@@ -835,3 +835,41 @@ trocken gelaufen.
 - Schritte: nach W2 `Uninstall.bat` doppelklicken, danach Spiel starten.
 - Erwartet: Relay-Prozess weg, Autostart-Verknüpfung weg, `<Spiel>\mods\Multiplayer` weg, Reiter „Co-op“ nicht mehr im Spiel,
   Spielstände und Ordner `backups` unberührt. Ungeprüft: ob MOMI ohne Mods das Spiel wirklich zurücksetzt (sonst: Steam „Spieldateien überprüfen“).
+
+## Über Steam verbinden (Zweig feat/steam)
+
+Noch nicht im Labor gelaufen. Alles, was Steam selbst betrifft, geht nur mit zwei Steam-Konten auf zwei PCs (siehe
+`docs/STEAM-TEST.md`); das Labor auf einem PC prüft nur, dass der UDP-Weg und das Menü unverändert sind.
+Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde sich bei Steam als das Spiel anmelden).
+
+### S1 UDP-Weg unverändert (noch nicht im Labor gelaufen)
+- Schritte: Labor wie bei A1/B1 hochfahren (Host a, Joiner b, IP und Code, Kästchen „Play over Steam“ aus). Zustände und
+  Weltabbild wie in den Basistests prüfen.
+- Erwartet: Verbindung, Weltabbild und Spielerzustände wie vor dem Zweig; `mp_status.json` von b `connected`; im Relay-Log
+  keine Zeile `[STEAM]`; Relay-Tests `dotnet test` im Ordner `relay` grün.
+
+### S2 Menü: Kästchen „Play over Steam“ (noch nicht im Labor gelaufen)
+- Schritte: auf a im Co-op-Menü Host wählen, dann b Join. In beiden Menüs das Kästchen setzen und lösen; `mp_control.json`
+  jeweils lesen (`steam`); bei gesetztem Kästchen sieht b keine IP-Zeile.
+  Die Labor-Relays starten mit `host` und `join`, nicht mit `auto`: sie lesen das Kästchen nicht und melden sich nie bei Steam.
+  Geprüft wird hier nur die Datei und die Menüzeile.
+- Erwartet: `steam` in `mp_control.json` folgt dem Kästchen (`true`/`false`), `seq` steigt bei jeder Änderung, die IP-Zeile erscheint
+  wieder, wenn das Kästchen gelöst ist; Aussehen wie die übrigen Kästchenzeilen. Ungeprüft: Optik im Spiel (Screenshot machen).
+
+### S3 Meldung ohne Steam (noch nicht im Labor gelaufen)
+- Nur mit ausdrücklichem OK des Nutzers und nie, solange er spielt: braucht ein Relay im Modus `auto` (das Labor startet `host`/`join`),
+  und die zweite Hälfte meldet sich wirklich als Fields of Mistria bei Steam an („spielt“ für alle Freunde).
+- Schritte: Steam auf dem PC beenden. Im Labor b auf Join, Kästchen
+  „Play over Steam“ setzen, Farm wählen; `mp_status.json` von b lesen. Danach Steam starten, aber keinen Freund im Spiel haben, und
+  Farm erneut wählen.
+- Erwartet: Ohne Steam meldet `mp_status.json` nach etwa 10 s `error` mit `detail: steam_off`, das Menü zeigt
+  „Can't reach Steam. Start Steam, then choose your farm again.“. Mit Steam und ohne Freund im Spiel `steam_no_partner`
+  („Can't find your partner on Steam. They need to be your Steam friend, with the game open.“). Das Relay versucht es danach
+  weiter. Ungeprüft: Wortlaut im Spiel und ob der Text in die Zeile passt.
+
+### S4 Echtprobe zwischen zwei PCs (noch nicht gelaufen)
+- Schritte: `docs/STEAM-TEST.md`, erst `steam-probe` (AppID 480), dann mit dem Spiel (AppID 2142790), dann Host/Join über Steam.
+- Erwartet: Probe `RESULT: OK`; Beitritt über Steam lädt die Welt (Zeit notieren, Ziel unter 15 s); das Spiel zeigt auf dem PC mit Relay
+  weiter „spielt Fields of Mistria“, und nach Spielende nicht länger als etwa zwei Minuten.
+  Ungeprüft: alles an Steams Verhalten (siehe Liste in `docs/STEAM-TEST.md`).
+

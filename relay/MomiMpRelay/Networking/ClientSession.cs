@@ -1,13 +1,12 @@
 using MomiMpRelay.Crash;
 using System.Threading.Channels;
-using LiteNetLib;
 using MomiMpRelay.Models;
 
 namespace MomiMpRelay.Networking;
 
 sealed class ClientSession : IDisposable
 {
-    public readonly NetPeer Peer;
+    public readonly IRelayPeer Peer;
     public volatile string? PlayerId;
 
     public readonly Channel<IRelayMessage> Outbox = Channel.CreateBounded<IRelayMessage>(
@@ -24,7 +23,15 @@ sealed class ClientSession : IDisposable
     /// <summary>Cancelled when the session ends; stops its snapshot job and its read loop.</summary>
     public CancellationToken Closed => _closed.Token;
 
-    public ClientSession(NetPeer peer) => Peer = peer;
+    /// <summary>Set for carriers that want states on change and at most 10/s (Steam); null sends every update.</summary>
+    public readonly StateSendGate? Gate;
+
+    public ClientSession(IRelayPeer peer)
+    {
+        Peer = peer;
+        if (peer.ThrottlesStates)
+            Gate = new StateSendGate(TimeSpan.FromMilliseconds(100));
+    }
 
     public bool Push(IRelayMessage message) => Outbox.Writer.TryWrite(message);
 

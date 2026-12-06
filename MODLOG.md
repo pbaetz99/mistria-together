@@ -327,3 +327,22 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Trockenlauf: PowerShell 7.7.0 (Linux, `~/.cache/pwsh`, SHA256 gegen GitHub-Digest geprüft). Syntax aller drei Skripte ok;
   `Find-GameDir` mit nachgebauter Steam-Bibliothek, `Test-MomiLog`, Prüfsummenvergleich laufen. Nicht prüfbar ohne Windows:
   Registry, Verknüpfung (COM), MOMI-Lauf, Startprozess. Labortests stehen in `tests/lab/TESTS.md` (V1–V5, W1–W3), alle noch offen.
+
+### Über Steam verbinden (Zweig feat/steam, 05.12.2026, noch nicht im Labor und nicht auf echten Rechnern gelaufen)
+- Nutzer: „lab unabhängig von Steam runnen und so“. Darum alles ohne Steam-Aufruf auf diesem PC gebaut und nur mit
+  Attrappe getestet (`dotnet test`: 141 Modul-, 16 Integrationstests). Nichts hochgeladen, kein Paket gebaut.
+- Naht: `IRelayPeer`/`IPeerListener`/`IClientTransport` um LiteNetLib; Steam ist eine zweite Verkehrsart daneben
+  (`relay/MomiMpRelay/Steam/`). Der Host lauscht auf UDP und Steam zugleich; der Beitritt nimmt Steam, wenn die Adresse
+  leer ist oder `steam` heißt.
+- Steam über `ISteamNetworkingMessages` (Steamworks.NET 2024.8.0), Bibliothek aus dem Spielordner, nie mitgeliefert.
+  Zuverlässig, Kanal 0, nur Freunde; eigener Handschlag (Hello/Accept/Reject/Ping/Bye), Beitrittscode wie bei UDP.
+  512 KiB je Nachricht, voller Sendepuffer wird abgewartet. `out.json` höchstens 10-mal je Sekunde und nur bei Änderung.
+- Steam startet nur, wenn gebraucht und das Spiel lebt (out.json oder mp_control.json in den letzten 30 s); 60 s nach
+  Ende wird beendet, damit das Spiel nicht in Steam „läuft“.
+- Mod: Zeile „Play over Steam“ (vorhandene Kästchenzeile), Feld `steam` in `mp_control.json`; Adresszeile beim Beitritt
+  weg, wenn angehakt. Das Menü nimmt eine leere Adresse nicht an, darum gibt es keinen Hinweis „leer lassen“.
+- Probe: `MomiMpRelay steam-probe` (AppID 480 oder 2142790); Anleitung `docs/STEAM-TEST.md`. Labortest `tests/lab/TESTS.md`, S1 bis S4.
+- Ungeprüft: alles an Steams echtem Verhalten (Anmeldung als zweiter Prozess unter der Spiel-AppID, „spielt gerade“-Anzeige,
+  Verbindung ohne Portfreigabe, Sendegeschwindigkeit, Steam nach Shutdown erneut starten, AppID über Umgebung, Steamworks-DLL je
+  Betriebssystem im Einzeldatei-Paket), das Aussehen und der Wortlaut im Menü.
+- Nächster Schritt: Paket mit `tools/package.sh`, `steam-probe` zu zweit (S4), dann Labortests S1 bis S3 nach dem Labor.

@@ -24,10 +24,14 @@ public sealed class RelayHost
     readonly StatusReporter _reporter;
     readonly string _key;
     readonly CrashReporter? _crash;
+    readonly IPeerListener? _extra;
 
-    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null, CrashReporter? crash = null)
+    /// <param name="extra">A second way in next to UDP (Steam); null keeps the host UDP-only as before.</param>
+    public RelayHost(int port, string mpDir, string outPath, string remotePath, StatusReporter reporter, string? joinCode = null,
+        IPeerListener? extra = null, CrashReporter? crash = null)
     {
         _crash = crash;
+        _extra = extra;
         _key = RelayProtocol.KeyFor(joinCode);
         _port = port;
         _mpDir = mpDir;
@@ -51,52 +55,58 @@ public sealed class RelayHost
         string? hostPid = null;
         if (_key == RelayProtocol.ConnectionKey)
             RelayLogger.Error("[HOST] Warning: no join code set; anyone who can reach this port can join.");
-        void PushToAll()
+        void PushToAll(bool throttledOnly = false)
         {
             foreach (var (session, _) in sessions)
                 if (session.PlayerId is { } pid)
-                    if (!session.Push(new RelayStateUpdate(JsonNode.Parse(BuildRemoteJson(states, pid))!.AsObject())))
+                {
+                    if (throttledOnly && session.Gate is null)
+                        continue;
+                    var json = BuildRemoteJson(states, pid);
+                    if (session.Gate is { } gate && !gate.ShouldSend(json, Environment.TickCount64))
+                        continue;
+                    if (!session.Push(new RelayStateUpdate(JsonNode.Parse(json)!.AsObject())))
                         RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
+                }
         }
         void Refresh() => _reporter.Set("listening", "host", sessions.Count);
-        var net = new NetManager(new RelayListener(
-            _key,
-            (peer, address) =>
+        void OnConnected(IRelayPeer peer, string address)
+        {
+            if (sessions.Count >= RelayLimits.MaxRemotePeers)
             {
-                if (sessions.Count >= RelayLimits.MaxRemotePeers)
-                {
-                    RelayLogger.Error($"[HOST] Rejected {address}: session is full.");
-                    peer.Disconnect([(byte)RejectReason.SessionFull]);
-                    return;
-                }
-                var session = new ClientSession(peer);
-                sessions.TryAdd(session, 0);
-                Refresh();
-                RelayLogger.Info($"[HOST] + {address}");
-                _ = Task.Run(() => WriteLoop(session, ct), ct);
-                _ = Task.Run(() => ReadLoop(session, ct), ct);
-            },
-            (peer, packet) =>
+                RelayLogger.Error($"[HOST] Rejected {address}: session is full.");
+                peer.Disconnect(RejectReason.SessionFull);
+                return;
+            }
+            var session = new ClientSession(peer);
+            sessions.TryAdd(session, 0);
+            Refresh();
+            RelayLogger.Info($"[HOST] + {address}");
+            _ = Task.Run(() => WriteLoop(session, ct), ct);
+            _ = Task.Run(() => ReadLoop(session, ct), ct);
+        }
+        void OnReceived(IRelayPeer peer, RelayPacket packet)
+        {
+            var session = sessions.Keys.FirstOrDefault(s => s.Peer == peer);
+            if (session is not null && !session.Inbox.Writer.TryWrite(packet))
             {
-                var session = sessions.Keys.FirstOrDefault(s => s.Peer == peer);
-                if (session is not null && !session.Inbox.Writer.TryWrite(packet))
-                {
-                    RelayLogger.Error($"[HOST] Inbox full for {peer.Address}; disconnecting slow peer.");
-                    peer.Disconnect();
-                }
-            },
-            (peer, disconnect) =>
-            {
-                var session = sessions.Keys.FirstOrDefault(s => s.Peer == peer);
-                if (session is null)
-                    return;
-                session.Inbox.Writer.TryComplete();
-                sessions.TryRemove(session, out _);
-                session.Dispose();
-                Refresh();
-                RelayLogger.Info($"[HOST] Disconnected {peer.Address}: {disconnect.Reason}");
-            },
-            hasRoom: () => sessions.Count < RelayLimits.MaxRemotePeers));
+                RelayLogger.Error($"[HOST] Inbox full for {peer.Address}; disconnecting slow peer.");
+                peer.Disconnect();
+            }
+        }
+        void OnDisconnected(IRelayPeer peer, PeerClosed closed)
+        {
+            var session = sessions.Keys.FirstOrDefault(s => s.Peer == peer);
+            if (session is null)
+                return;
+            session.Inbox.Writer.TryComplete();
+            sessions.TryRemove(session, out _);
+            session.Dispose();
+            Refresh();
+            RelayLogger.Info($"[HOST] Disconnected {peer.Address}: {closed.Reason}");
+        }
+        bool HasRoom() => sessions.Count < RelayLimits.MaxRemotePeers;
+        var net = new NetManager(new RelayListener(_key, OnConnected, OnReceived, OnDisconnected, hasRoom: HasRoom));
         net.Start(_port);
         using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pollTask = Task.Run(async () =>
@@ -113,6 +123,7 @@ public sealed class RelayHost
                 }
             }
         }, pollCts.Token);
+        var extraTask = _extra?.RunAsync(new PeerEvents(OnConnected, OnReceived, OnDisconnected), _key, HasRoom, pollCts.Token);
         _reporter.Set("listening", "host", 0);
         RelayLogger.Info($"[HOST] Listening on :{_port}");
         try
@@ -145,6 +156,8 @@ public sealed class RelayHost
                     // One bad state must never end the session.
                     RelayLogger.Error($"[HOST] Local state update failed: {ex.Message}");
                 }
+                // A throttled (Steam) peer may have been held back by the 100 ms gap; the next due state goes out here.
+                PushToAll(throttledOnly: true);
                 foreach (var (session, _) in sessions)
                     if (_crash?.TrySendPending(packet => RelayTransport.SendEncodedLocked(session, packet)) == true)
                         break;
@@ -163,6 +176,13 @@ public sealed class RelayHost
             {
             }
 
+            if (extraTask is not null)
+                try
+                {
+                    await extraTask;
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { RelayLogger.Error($"[HOST] Steam listener ended: {ex.Message}"); }
             net.Stop();
             foreach (var (session, _) in sessions)
             {
