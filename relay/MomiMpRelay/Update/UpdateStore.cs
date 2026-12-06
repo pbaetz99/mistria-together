@@ -103,6 +103,12 @@ public sealed class UpdateStore
 
     public void ClearInstalled() => TryDelete(InstalledFile);
 
+    /// <summary>Told (state, version) after each mp_update.json write; the Windows desktop hints listen here (UpdateNotice).</summary>
+    public Action<string, string>? StatusWritten { get; set; }
+
+    /// <summary>What mp_update.json says now; null when it is missing or broken.</summary>
+    public JsonNode? Status => ReadJson(_statusPath);
+
     /// <summary>Writes mp_update.json for the mod. Same content is not written again; progress at most every 5 s and per 5 points.</summary>
     public void WriteStatus(string state, long seq, string version, bool modChanged = false, int progress = 0, string why = "", bool gameStartedDuring = false)
     {
@@ -121,6 +127,7 @@ public sealed class UpdateStore
             json["at"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             WriteJson(_statusPath, json);
         }
+        StatusWritten?.Invoke(state, version);
     }
 
     /// <summary>True when a download figure is worth writing now (SLIMDATA: nothing is written when nothing happened).</summary>
