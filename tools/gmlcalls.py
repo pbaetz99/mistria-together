@@ -47,6 +47,7 @@ def main():
         known.update(g for m in DEF.findall(text) for g in m if g)
     for ref in REFS:
         for p in ref.rglob("*.gml"):
+            if "deulo_multiplayer" in p.parts: continue   # an installed copy of this mod would vouch for its own calls
             text = read(p)
             known.update(CALL.findall(text))
             called.update(CALL.findall(text)); bare_used.update(BARE.findall(text))
