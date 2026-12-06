@@ -695,6 +695,10 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     _npc.itinerary = undefined;
     _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
     if _in.fsm.check_state_inclusive(NpcState.Pathfinding) {
+        // R10 also here: the brain started a walk past the lock (G10, L-N5). Out of it again, or the itinerary dropped below leaves
+        // it inside a walk without a path: "lost our path" once her room change forgets the following (lab 5 S8, 8:02pm).
+        interrupt_npc(_npc);
+        _npc.brain.blackboard.set("instance", _in.id);
         _in.fsm.change_state_instant(NpcState.Default);
         _in.anim_speed = 1; // a block that was waiting left it at 0
         _st.n_reset++;
