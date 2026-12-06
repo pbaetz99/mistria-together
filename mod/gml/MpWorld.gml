@@ -421,7 +421,11 @@ function mp_world_apply(snapshot) {
             _hs = 10;
             if header[$ "weather"] != undefined {
                 WEATHER.deserialize(header.weather);
-                WEATHER.set_weather(WEATHER.forecast[CALENDAR.day()]);
+                // Not set_weather: its water_all(GRIDS[Farm]) throws on the rebuilt farm grid (no node renderers yet)
+                // and the copied world already holds the host's wet soil.
+                var _w = WEATHER.forecast[CALENDAR.day()];
+                WEATHER.weather = _w;
+                WEATHER.set_atmosphere(weather_to_atmosphere(_w, CALENDAR.time));
             }
         } catch (e) {
             show_debug_message("[MOMI-MP] apply: header failed at step " + string(_hs) + ": " + string(e));
