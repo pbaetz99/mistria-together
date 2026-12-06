@@ -285,6 +285,7 @@ function mp_scan_node_state(snap) {
         var pkey = string(pc.tlx) + ":" + string(pc.tly);
         var psig = mp_crop_sig(pn);
         if global.mp_crop_prev[$ pkey] != psig {
+            mp_harvest_note_regrow(pkey, global.mp_crop_prev[$ pkey], pn);
             global.mp_crop_prev[$ pkey] = psig;
             mp_emit_event({
                 k:  "cstate",
@@ -725,7 +726,10 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "gone" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] == undefined { if is_current { mp_harvest_race(ev); } return false; }
+        if grid.node_object_id[ni] == undefined {
+            if is_current { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8); }
+            return false;
+        }
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
 
@@ -867,6 +871,9 @@ function mp_apply_event(grid, ev, is_current) {
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
         if node.object_id != ev.oid { return false; }
+        if is_current && node[$ "regrow_cycle"] == ev.rc && node[$ "stage"] == ev.st { // harvested here too just now?
+            mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8);
+        }
         node.stage         = ev.st;
         node.day_count     = ev.dc;
         node.regrow_cycle  = ev.rc;
