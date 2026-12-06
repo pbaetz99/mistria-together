@@ -2,6 +2,17 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
+
+Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren: lab/b4-windows 00faf42, lab/b4-tag 1a047e2, lab/b4-heirat 2d89247, lab/b4-robust 58aea7f, lab/b4-hof 6d6fde6, lab/b4-tiere 34fc95f, lab/b4-spiel-hof b9df33c, lab/b4-spiel-mine ff101ff.
+- Konflikte: `MODLOG.md` (beide Seiten); `MpProgress.gml` (Anschlagbrett des Hosts dreimal unabhängig gebaut: ein `board`-Schlüssel mit `undefined`-Prüfung bleibt); `MpMenu.gml` (gleicher Code, Kommentar); `MpPresence.gml` („can't reach the farm“: 01610c1 schließt das Fenster bei der Rückkehr, offen oder noch ausstehend; aus 9b4f26c bleibt `mp_presence_alone`, das „Keep playing alone“ ignoriert, wenn der Partner schon zurück ist, für das Fenster „closed the farm“); `MpLab.gml` (Laborhelfer beider Seiten, `mp_lab_bag` war doppelt, die Fassung mit Platznummern bleibt); `MpItems.gml` (Doppel-Platzieren und Doppel-Ernte nebeneinander); `MpMutations.gml` (Gebäude des Hosts passt nicht: dieselbe Weltkopie-Anfrage zweimal gebaut, `mp_bspawn_missed` bleibt, es deckt besetzte Zelle und nicht übernommenes Gebäude ab); `MpNpc.gml` (`mp_npc_unfollow`: `mp_npc_drop` aus lab7 statt `instance_destroy`, `interrupt_npc` und der Tür-Zweig aus lab6 bleiben; keine neue Logik).
+- Dorfbewohner-Sync standardmäßig aus (`npc_sync` fehlt = aus, `true` schaltet ihn ein): mit ihm stürzte das Spiel der Joinerin beim Raumwechsel in der Stadt ab; er wird neu gebaut und vorher unter Last geprüft. **L-N1** (Ursachenanalyse 06.12.2026): 311aff7 (lab6, Tür-Zweig in `mp_npc_unfollow` ruft `mp_npc_adopt(…, true, false)`) und 74ff5bb (lab8, `mp_npc_adopt` kehrt bei `_dloc && _w.ar == 0 && !_dsch` sofort zurück) heben sich gemeinsam auf, der lab6-Türabsturz ist mit eingeschaltetem Sync wieder möglich. Beide stehen textlich drin; nicht einschalten, bevor der Neubau das löst.
+- Der Host kann den Einladungscode nicht mehr mit „-“ oder „none“ löschen (Review zu 3de49b0, eine Farm ohne Code öffnet nicht); Joiner dürfen weiter löschen.
+- Version 5.2.0-beta4 in `manifest.json` und `DEULO_MP_VERSION`.
+- Update-Weg von 5.2.0-beta3.4 mit bestehendem Spielstand im Labor geprüft (`tests/lab/runs/2026-12-06-upgrade.md`), dabei Fixes 0e1b540 (erstes Beitreten nach dem Update behält die Sicherung der eigenen Farm) und 8cb438e (Farm ohne Code bekommt einen starken).
+- Prüfstand: `tools/gmlcheck.sh` GML OK 24 Dateien, Aufruf-Prüfung OK; Relay Release-Build 0 Warnungen, 0 Fehler; Tests 539 Modul- und 17 Integrationstests grün.
+- Offen: der zusammengeführte Stand ist als Ganzes nicht im Labor gelaufen (nur die einzelnen Spuren); gemischte Versionen, echter Steam-Weg, Windows (PowerShell nur statisch geprüft) und echtes Auto-Update nicht geprüft; Logzeile „we lost our path“ der Joinerin beim Raumwechsel aus der Stadt (kam vom Dorfbewohner-Sync); L-N1 und der Rest der Ursachenanalyse für den Neubau des Sync.
+
 ## 06.12.2026 – Labor Beta 4, Stufe Aufbau und Grundlauf
 
 Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Modus `auto` (Port 7778, HOME = Labor-Home, damit Steam nicht lädt). Ergebnisse je Test in `tests/lab/TESTS.md`, Checkliste in `docs/PLAN-BETA4-REVIEW.md` Abschnitt 4.
