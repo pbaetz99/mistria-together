@@ -285,8 +285,10 @@ function deulo_mp_modsave_load(_data) {
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
+    // An empty code in the file (cleared once, or written before the title's code prompt set one) must not undo the
+    // code the config holds: a host would get a fresh random code, a joiner "code_needed" after a plain Continue.
     var _code = _data[$ "join_code"];
-    if (is_string(_code)) { _rt.join_code = string_copy(string_trim(_code), 1, 32); }
+    if (is_string(_code) && string_trim(_code) != "") { _rt.join_code = string_copy(string_trim(_code), 1, 32); }
     var _ip = _data[$ "host_ip"];
     if (is_string(_ip) && string_trim(_ip) != "") { _rt.host_ip = string_trim(_ip); }
     var _role = _data[$ "role"];
