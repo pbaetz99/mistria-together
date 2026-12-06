@@ -1,0 +1,110 @@
+// Co-op in the game's own save screens: Load Game marks co-op saves, the Co-op flow puts the host's cursor on his newest co-op
+// save, and the joiner's farm name field is locked (the host decides it). docs/PLAN-TITLE-COOP.md, Umsetzung.
+
+// Text key of the tag a Load Game row gets, or undefined for a solo save. _cache: sidecar per farm for this pass.
+// The sidecar is the file MMAPI keeps per save (MpMenu deulo_mp_modsave_data); a save without one is solo.
+function deulo_mp_save_tag(_data, _cache) {
+    var _id = _data.load_bundle[$ "save_ident"];
+    if (_id == string(DEULO_MP_BACKUP_IDENT_HOST) || _id == string(DEULO_MP_BACKUP_IDENT_JOIN)) { return "save_tag_backup"; }
+    var _prefix = mmapi_modsave_prefix(_data.path);
+    if (_prefix == "") { return undefined; }
+    var _d = _cache[$ _prefix];
+    if (_d == undefined) {
+        _d = try_read_json_file(mmapi_modsave_file(DEULO_MP_MOD, _prefix), undefined, false);
+        _cache[$ _prefix] = is_struct(_d) ? _d : false; // false: looked, none usable
+    }
+    if (!is_struct(_d)) { return undefined; }
+    if (deulo_mp_save_adopted(_d)) { return "save_tag_guest"; }
+    return (_d[$ "role"] == "host") ? "save_tag_host" : undefined;
+}
+
+// Path of the joiner's newest Co-op guest save (the list is newest first), or undefined.
+function deulo_mp_saves_newest_guest() {
+    var _cache = {};
+    for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
+        var _data = Setup.load_menu_data.get(_i);
+        if (deulo_mp_save_tag(_data, _cache) == "save_tag_guest") { return _data.path; }
+    }
+    return undefined;
+}
+
+// Rows are scroller.root.children[i] in the order of Setup.load_menu_data (LoadMenu.gml:40-60). The tag hangs on the name
+// text (LoadMenu.gml:94-98: child of the sprite box, itself the row's first child).
+// _select: put the cursor on the newest Co-op host row (host in the Co-op flow, first pass only: refresh resets the pilot).
+function deulo_mp_saves_decorate(_menu, _select) {
+    try {
+        var _rows  = _menu.scroller.root.children;
+        var _cache = {};
+        var _flow  = __deulo_multiplayer_runtime()[$ "tflow"];
+        var _want  = _select && is_struct(_flow) && _flow.role == "host" && _flow.stage == "load";
+        for (var _i = 0; _i < min(Setup.load_menu_data.count(), array_length(_rows)); _i++) {
+            var _data = Setup.load_menu_data.get(_i);
+            var _tag  = deulo_mp_save_tag(_data, _cache);
+            if (_tag == undefined || array_length(_rows[_i].children) == 0) { continue; }
+            var _box = _rows[_i].children[0].children;
+            for (var _j = 0; _j < array_length(_box); _j++) {
+                if (_box[_j][$ "text"] != _data.name) { continue; } // only TextNode has .text (instanceof is not in this runner)
+                ANCHOR.text(_box[_j])
+                    .set_align(Align.RightOut, Align.Middle)
+                    .set_x(6)
+                    .set_text(deulo_mp_str(_tag))
+                    .set_lut(COMMON_LUT, CommonLutIndex.Header);
+                break;
+            }
+            if (_want && _tag == "save_tag_host") { _want = false; _menu.pilot.try_force_select(_rows[_i]); }
+        }
+    } catch (_e) {
+        mmapi_log_warn(DEULO_MP_MOD, "load menu: could not tag the saves: " + string(_e));
+        mmapi_log_flush(DEULO_MP_MOD);
+    }
+}
+
+// The Load menu rebuilds all rows on delete (LoadMenu.gml:65), so refresh is wrapped like the title's enter_game.
+function deulo_mp_saves_attach(_menu) {
+    if (_menu == undefined || _menu[$ "scroller"] == undefined) { return; }
+    if (_menu[$ "mp_refresh"] == undefined) {
+        _menu.mp_refresh = _menu.refresh;
+        _menu.refresh = method(_menu, function() {
+            self.mp_refresh();
+            deulo_mp_saves_decorate(self, false);
+        });
+    }
+    deulo_mp_saves_decorate(_menu, true); // the constructor already built the rows
+}
+
+// The host decides the farm name: the joiner's field shows his name and a tap does nothing. In creation the name comes from
+// the world copy that arrived before she started (header.farm_name); the copy then sets it for good (MpWorld). Later the
+// field shows what she already has.
+function deulo_mp_farm_lock(_menu) {
+    try {
+        if (deulo_mp_role() != "join" || _menu[$ "farm_field"] == undefined) { return; }
+        if (_menu.creation_behavior) {
+            if (_menu[$ "mp_farm"] == undefined) { // the copy is about 2 MB: read it once
+                var _snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, undefined, false);
+                var _h    = is_struct(_snap) ? _snap[$ "header"] : undefined;
+                _menu.mp_farm = (is_struct(_h) ? mp_world_farm_name(_h[$ "farm_name"]) : undefined) ?? "";
+            }
+            if (_menu.mp_farm == "") { return; } // the host's name is unknown (older build, unreadable copy): leave the field editable
+            _menu.ari.farm_name = _menu.mp_farm;
+            _menu.farm_field.text_node.set_text(_menu.mp_farm);
+        }
+        _menu.farm_field.listen_for_taps(false); // read-only: no pencil, no hover, taps and confirm ignored
+        _menu.farm_field.text_node.set_lut(COMMON_LUT, CommonLutIndex.Green);
+    } catch (_e) {
+        mmapi_log_warn(DEULO_MP_MOD, "customization: could not lock the farm name: " + string(_e));
+        mmapi_log_flush(DEULO_MP_MOD);
+    }
+}
+
+// The outfit preset change rebuilds the fields (CustomizationMenu.gml:753,778), so set_up_fields is wrapped.
+function deulo_mp_farm_lock_attach(_menu) {
+    if (_menu == undefined || _menu[$ "set_up_fields"] == undefined) { return; }
+    if (_menu[$ "mp_set_up_fields"] == undefined) {
+        _menu.mp_set_up_fields = _menu.set_up_fields;
+        _menu.set_up_fields = method(_menu, function() {
+            self.mp_set_up_fields();
+            deulo_mp_farm_lock(self);
+        });
+    }
+    deulo_mp_farm_lock(_menu);
+}
