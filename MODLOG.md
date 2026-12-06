@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Spike P0 im Labor gelaufen: Go mit Änderungen (Zweig feat/v6-shim)
+
+Linux-Labor, Spielkopie, gamescope, Steam-Attrappe; zusätzlich ein Start im echten Steam-Linux-Runtime-4-Container (`_v2-entry-point`, Runtime nur lesend) und einer mit echter `libsteam_api.so` ohne Steam. Tabelle mit Belegen: `native/shim-spike/README.md`, Abschnitt „P0-Ergebnis 06.12.2026“.
+Kurz: Shim lädt, auch im Container (`--ld-preloads`), `steam_unlock_achievement("mp|…")` trifft `SetAchievement` in 110 ns. **`buffer_get_address` liefert ein `ptr`-Userdata, keine Zahl**; jede Wandlung wirft, `string()` zeigt die Box, nicht die Daten. Der Pufferweg aus dem Plan fällt weg. Ersatz, gemessen: Shim hält einen festen `MOMI_MP_IN=`-Slot im Environment (`putenv` einmal, dann `memcpy`), GML liest mit `environment_get_variable`. 20 KB: Senden 4 bis 9 µs, Lesen 2 µs, 65 524 B gehen, 65 525 B werden verworfen. `SetAchievement` muss `false` zurückgeben: bei `true` ruft das Spiel nach jedem Aufruf `StoreStats`. Ohne laufendes Steam (`InitFlat` → Fehler) ruft das Spiel die Builtins nie, der Kanal ist tot. 10-Minuten-Lauf: 277 000 Nachrichten à 20 KB, 0 Fehler, 59,9 fps, RSS +117 MB in der ersten Minute, dann flach, Sprung +167 MB am Ende (unerklärt, `setenv`-Fassung).
+Code: `shim.c` (`env|`, `dump|`, `direct|`, `ret|`, Adresse als `<user_data 0x…>`, StoreStats-Zähler, eigener Hex-Parser statt `strtoull`), Harness 42 Fälle, glibc-Grenze 2.34, `MpLab.gml` (`mp_lab_shim_cmd`, `_probe`, `_addr`, `_env_roundtrip`).
+Nicht geprüft: Toast und Overlay mit echtem Steam, RSS der `putenv`-Fassung über 10 min, Mehrthread, Windows.
+
 ## 06.12.2026 – Version 6: Plan für den Steam-Shim im Prozess, Linux-Spike und Windows-Skelett (Zweig feat/v6-shim)
 
 Gebaut: `docs/PLAN-V6-NETCODE.md` neu gefasst (Kanal über den eingebauten String-Weg `SetAchievement`, Lader je Betriebssystem, Proton-Labor). `native/shim-spike/`: Linux-`LD_PRELOAD`-Shim mit Loopback-Kanal, Harness und Steam-Attrappe. `native/common/`: Kanal-Kern in C11. `native/shim-windows/`: `steam_api64`-Proxy, `.def`-Generator, Einrichtungsskizze, CI-Datei (nicht aktiv). `tools/lab.sh` lädt den Shim nur mit `MISTRIA_LAB_SHIM`; `MpLab.gml` hat `mp_lab_shim_roundtrip`.
