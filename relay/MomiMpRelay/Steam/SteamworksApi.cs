@@ -24,7 +24,7 @@ sealed unsafe class SteamworksApi : ISteamApi
     const int MaxEarlyJoins = 4;
     readonly HashSet<int> _traced = [];
     readonly int _pipe;
-    bool _shutDown;
+    bool _shutDown, _presenceSet; // _presenceSet: we set rich presence, so we clear it before letting go
 
     SteamworksApi(SteamFlat flat)
     {
@@ -160,8 +160,11 @@ sealed unsafe class SteamworksApi : ISteamApi
         byte[] k = CString(key), v = CString(value);
         bool ok;
         lock (_lock)
+        {
             fixed (byte* kp = k, vp = v)
                 ok = !_shutDown && _f.FriendsSetRichPresence(_friends, kp, vp) != 0;
+            _presenceSet |= ok;
+        }
         if (!ok)
             RelayLogger.Error($"[STEAM] Steam did not take the rich presence key {key}.");
     }
@@ -170,7 +173,10 @@ sealed unsafe class SteamworksApi : ISteamApi
     {
         lock (_lock)
             if (!_shutDown)
+            {
                 _f.FriendsClearRichPresence(_friends);
+                _presenceSet = false;
+            }
     }
 
     public bool InviteUserToGame(ulong friend, string connect)
@@ -304,6 +310,8 @@ sealed unsafe class SteamworksApi : ISteamApi
         {
             if (_shutDown)
                 return;
+            if (_presenceSet)
+                _f.FriendsClearRichPresence(_friends); // a farm that is gone must not keep its "Join Game"
             _shutDown = true;
             _f.Shutdown();
         }
