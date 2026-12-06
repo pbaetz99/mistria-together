@@ -14,7 +14,7 @@
 function mp_map_on_opened(_menu) {
     if deulo_mp_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
-        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
+        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
     } catch (_e) {
         show_debug_message("[MOMI-MP] map marker not installed: " + string(_e));
     }
@@ -109,15 +109,24 @@ function mp_map_marker_free(_st) {
 }
 
 // Tints the icon of the tab whose page holds her, untints the one tinted before; set_color only when the tab changes.
+// The tinted icon stays at full opacity (re-set each frame: select_location dims a tab it leaves), because at the game's
+// half opacity of an unselected tab no tint shows on an icon that is green itself (the Narrows; lab, 06.12.2026).
 function mp_map_tab_tint(_menu, _st, _p) {
     var _loc = (_p == undefined) ? -1 : mp_map_loc(_p);
-    var _tab = (_loc < 0) ? undefined : _menu.tab_nodes.get(LOCATIONS[_loc].map_location); // no tab for the Dungeon page itself or a disabled Glade
+    var _page = (_loc < 0) ? -1 : LOCATIONS[_loc].map_location;
+    var _tab = (_page < 0) ? undefined : _menu.tab_nodes.get(_page); // no tab for the Dungeon page itself or a disabled Glade
     var _icon = (_tab == undefined || _tab.marked_for_death) ? undefined : _tab.board_get("icon");
-    if _icon == _st.tab_icon { return; }
-    if _st.tab_icon != undefined && !_st.tab_icon.marked_for_death { _st.tab_icon.set_color(c_white); }
-    // Deeper than the HUD green: a tab icon that is green itself (the Narrows) barely changes under the HUD green at half opacity (lab, 06.12.2026).
-    if _icon != undefined { _icon.set_color(make_color_rgb(36, 170, 80)); }
+    if _icon == _st.tab_icon {
+        if _icon != undefined { _icon.set_alpha(1); }
+        return;
+    }
+    if _st.tab_icon != undefined && !_st.tab_icon.marked_for_death {
+        _st.tab_icon.set_color(c_white);
+        _st.tab_icon.set_alpha((_menu.selected_location_id == _st.tab_page) ? 1 : 0.5); // as select_location leaves it
+    }
+    if _icon != undefined { _icon.set_color(make_color_rgb(36, 170, 80)); } // deeper than the HUD green, so the tint reads on a green icon too
     _st.tab_icon = _icon;
+    _st.tab_page = _page;
 }
 
 // Every frame while the map is open: keep the marker in the hub that holds her, show the name on hover.
