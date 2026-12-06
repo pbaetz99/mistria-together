@@ -1240,3 +1240,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B15 Gebäude mit Innenraum bei abweichender Innenraumliste
 - Schritte: a und b verbunden. a baut einen Hühnerstall (Innenraum). Dann im Labor auf b per Debug-Agent einen zusätzlichen Eintrag in `DYNAMIC_GRIDS` anlegen (Liste länger als bei a) und a einen zweiten Stall bauen lassen.
 - Erwartet: Erster Stall erscheint bei b, Innenraum betretbar, gleicher `dyn_index` wie bei a. Zweiter Stall: Logzeile „bspawn: dyn index ... asking for a world copy“, kein Stall mit falschem Index, b bekommt kurz darauf die Weltkopie und damit den Stall.
+
+### B16 Backup der eigenen Farm wird beim erneuten Beitritt erneuert
+- Schritte: b tritt a bei (Backup entsteht), verlässt die Sitzung, spielt ihr Backup (eigene Farm) einen Tag weiter und speichert. Dann wieder a beitreten. Danach: b auf der übernommenen Welt (a's Farm) spielt, Spiel neu starten, Spielstand laden, erneut a beitreten.
+- Erwartet: Erster Fall: Log „hard save written“, das Backup enthält den weitergespielten Tag. Zweiter Fall: Log „hard save kept“, das Backup bleibt b's eigene Farm (modsave `adopted: true`), nicht a's Welt.

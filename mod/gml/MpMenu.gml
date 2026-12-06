@@ -197,7 +197,6 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
         deulo_mp_hard_save("activating " + _new_role, _new_role);
     }
 
-    if (_new_role == "join") { global.mp_world_adopted = _restoring; }
     mp_day_forget();
     // Sync baselines belong to the save and role they were taken in (same reset as mp_world_apply).
     global.mp_prog        = undefined;
@@ -234,7 +233,8 @@ function deulo_mp_pick_role() {
 // _live false (write outside a game save): the chests as of the last save, so the file is never ahead of the game's save.
 function deulo_mp_modsave_data(_live = true) {
     var _rt = __deulo_multiplayer_runtime();
-    var _d = { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip) };
+    // adopted: this save holds the host's world (MpWorld mp_world_apply), so the join backup must never be refreshed from it.
+    var _d = { role: deulo_mp_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip), adopted: global.mp_world_adopted == true };
     var _bonds = mp_bond_save(); // MpMarriage.gml: only once there is a bond
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
@@ -248,6 +248,7 @@ function deulo_mp_modsave_load(_data) {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();
     _rt.pending_role = undefined;
+    global.mp_world_adopted = is_struct(_data) && _data[$ "adopted"] == true;
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
@@ -401,7 +402,9 @@ function deulo_mp_hard_save(_reason, _role) {
         var _path   = exact_save_path(Game.unique_identifier, true, _ident);
         var _dir    = mmapi_mod_data_dir(DEULO_MP_MOD);
         var _marker = _dir + "/backup_" + string(Game.unique_identifier) + "_" + string(_role) + ".json";
-        if (file_exists(_path) || file_exists(_marker)) {
+        // A join from her own world refreshes the backup (weeks of solo play since the last join would otherwise be lost
+        // on a restore); a join from an adopted world keeps it, or the host's farm would replace her own.
+        if ((_role != "join" || global.mp_world_adopted) && (file_exists(_path) || file_exists(_marker))) {
             mmapi_log_info(DEULO_MP_MOD, "hard save kept (" + string(_reason) + "): backup exists");
             mmapi_log_flush(DEULO_MP_MOD);
             return true;
