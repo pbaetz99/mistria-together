@@ -1,7 +1,7 @@
 # Bauen der Proxy-DLL (Windows)
 
 Quellen: `steam_api64_proxy.c`, `../common/channel.c` (plus `fake_steam.c` nur für die Labor-Variante).
-Der Code ist freestanding (kein CRT, keine `windows.h`); er importiert nur sieben kernel32-Funktionen.
+Der Code ist freestanding (kein CRT, keine `windows.h`); er importiert nur 16 kernel32-Funktionen (`kernel32_imports.def`).
 
 Alle Wege brauchen zuerst die Exportweiterleitung für die **echte** `steam_api64.dll` des Spiels:
 
@@ -10,15 +10,22 @@ python3 -I gen_def.py <Spielordner>/steam_api64.dll -o steam_api64.def          
 python3 -I gen_def.py steam_api64.def -o steam_api64.lab.def --code-file fake_exports.txt   # Labor-DLL
 ```
 
-Ohne das Windows-Depot geht zum Üben die Linux-`libsteam_api.so` als Ersatz (ELF-Pfad, gleiche Namen, aber nicht
-die Windows-Exportliste): `python3 -I gen_def.py libsteam_api.so -o steam_api64.def`.
-Die Labor-Variante (`MP_FAKE_STEAM`) ersetzt 23 Steam-Funktionen durch Attrappen und lässt `SteamAPI_InitFlat` nur
+Ohne das Windows-Depot geht zum Üben die Liste der 26 Spiel-Importe als Ersatz (gleiche Namen, aber nicht die
+vollständige Exportliste der DLL; so in P1 offline gebaut):
+
+```sh
+grep -v '^#' ../expected-imports.txt | sed 's/^/  /' | (echo EXPORTS; cat) > /tmp/imports26.def
+python3 -I gen_def.py /tmp/imports26.def -o steam_api64.def
+```
+
+Die Labor-Variante (`MP_FAKE_STEAM`) ersetzt 24 Steam-Funktionen durch Attrappen und lässt `SteamAPI_InitFlat` nur
 mit `MP_LAB_FAKE_STEAM=1` gelingen. Nie auf einem PC mit echtem Steam einsetzen.
 
 ## 0. clang + lld-link (auf diesem PC vorhanden, gebaut und geprüft, ohne Freigabe)
 
-Nicht in der Aufgabenliste, aber der einzige Weg, der heute ohne Installation geht. Gebaut wurde die DLL
-(PE32+, 133 KB, 1120 Exporte, Importe nur kernel32); gelaufen ist sie hier nie (kein Windows, kein Wine).
+Der einzige Weg, der heute ohne Installation geht. P1 offline (06.12.2026): normale und Labor-DLL gebaut gegen die 26
+Spiel-Importe (14 KB, 27 Exporte, davon 24 Forwarder, Importe nur KERNEL32 mit 16 Funktionen); gelaufen ist sie hier nie
+(kein Windows, kein Wine). Die Befehle unten in `bash` ausführen (zsh teilt `$CF` nicht in Wörter).
 
 ```sh
 cd native/shim-windows
@@ -31,7 +38,7 @@ lld-link /dll /noentry /entry:DllMain /nodefaultlib /def:steam_api64.def /out:st
 ```
 
 Prüfen: `llvm-readobj --coff-imports steam_api64.dll` (nur KERNEL32), `llvm-readobj --coff-exports steam_api64.dll`
-(Forwarder zeigen `ForwardedTo: steam_api64_orig.<Name>`, dazu `mp_shim_marker`, InitFlat, Set/GetAchievement als Code).
+(Forwarder zeigen `ForwardedTo: steam_api64_orig.<Name>`, auch `GetAchievement`; als Code nur `mp_shim_marker`, `SteamAPI_InitFlat`, `SetAchievement`).
 
 ## 1. mingw-w64 (ungetestet)
 

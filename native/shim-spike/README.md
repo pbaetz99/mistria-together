@@ -1,72 +1,67 @@
-# Shim-Spike (P0, Linux)
+# Linux-Shim (aus dem P0-Spike, Stand P1 offline)
 
-Kleinste Bibliothek, mit der sich Punkt 1 bis 3 aus `docs/PLAN-V6-NETCODE.md` Abschnitt 8 im Labor prüfen lassen: ein
-`LD_PRELOAD`-Shim, der die Steam-Flat-API des Spiels abfängt und GML damit einen Zeichenketten-Kanal in den eigenen Prozess gibt.
-Am 06.12.2026 im Labor mit dem Spiel gelaufen, Befund unten („P0-Ergebnis“). Kurz: der Pufferweg über `buffer_get_address` geht nicht,
-der Rückweg läuft über `environment_get_variable("MOMI_MP_IN")`; `SetAchievement` muss `false` zurückgeben.
+`LD_PRELOAD`-Shim, der die Steam-Flat-API des Spiels abfängt und GML damit einen Zeichenketten-Kanal in den eigenen Prozess gibt
+(`docs/PLAN-V6-NETCODE.md` Abschnitte 3 und 5). Der Ordner heißt aus P0 noch `shim-spike`, der Inhalt ist seit P1 offline der
+Produkt-Shim. Am 06.12.2026 lief der Spike im Labor mit dem Spiel (Befund unten, „P0-Ergebnis“); der Stand hier ist nur gegen Stubs
+geprüft, die Messliste für den Spieltest steht im Plan, Abschnitt 9, „P1 offline“.
 
 ## Kanal
 
-Das Spiel importiert 26 Flat-API-Funktionen. Nur zwei nehmen einen String aus GML, und kein Builtin gibt einen String zurück
-(`GetCurrentGameLanguage` läuft nur einmal beim Start). Darum:
-
 | Richtung | GML-Builtin | Flat-API | Wirkung |
 |---|---|---|---|
-| GML -> Shim, und zurück | `steam_unlock_achievement("mp\|io\|<adresse dezimal>\|<größe>\|<Nutzlast>")` | `SetAchievement` | Nutzlast (höchstens 65 524 Byte, kein NUL, leer = nur entleeren) wird in die Antwortqueue gelegt (Spike: Echo, `!echo `-Präfix wird abgeschnitten). Ist die Adresse nicht 0, schreibt der Shim noch im selben Aufruf per `process_vm_writev` die wartenden Antworten NUL-terminiert in den GML-Puffer |
-| Pufferlayout | fester GML-Puffer, little endian | | Kopf 32 Byte aus u32: Magic `0x3142504D`, Größe (beide schreibt GML einmal), dann vom Shim `count`, `used`, `seq` (angenommene Sendungen), `drop`, `proto`, `up`; ab Byte 32 `count` Nachrichten je mit NUL (`native/common/channel.h`). Was nicht mehr passt, bleibt in der Queue; hinter die Größe wird nie geschrieben |
-| Shim -> GML, 1 Bit | `steam_achievement_is_unlocked("mp\|ready"` oder `"mp\|bit:<k>"` oder `"mp\|ping")` | `GetAchievement` | Rückweg ohne Speicherzugriff, ein Bit je Aufruf (nur Spike, nicht im Planformat) |
-| Shim -> GML, String | `steam_unlock_achievement("mp\|env\|<Nutzlast>")`, dann `environment_get_variable("MOMI_MP_IN")` | `SetAchievement` | Der Shim hält einen festen Slot `MOMI_MP_IN=` im Environment (einmal `putenv` im Konstruktor, danach nur `memcpy`, kein `setenv`) und kopiert die Nutzlast (höchstens 65 524 Byte, kein NUL) hinein; länger wird verworfen und gezählt. Das ist der Rückweg, der im Spiel funktioniert |
-| Steuerung | `mp\|pop`, `mp\|reset`, `mp\|stats`, `mp\|ret\|0/1`, `mp\|direct\|0/1`, `mp\|dump\|<adresse>` | `SetAchievement` | Kopf der Queue verwerfen, Zähler leeren, Zeitwerte ins Log; Rückgabewert von `SetAchievement` für `mp\|`-Namen auf `false`/`true` schalten; Speicherkopie per Zeiger statt `process_vm_*`; 8 Quadwörter ab Adresse ins Log (Adresse dezimal, hex oder `<user_data 0x…>`) |
+| GML -> Shim | `steam_unlock_achievement("mp\|io\|<Nutzlast>")` | `SetAchievement` | Nutzlast leer = nur entleeren; `!echo <x>` = `<x>` zurück an GML (Selbsttest, am Trenner `0x1e` in mehrere Nachrichten geteilt); sonst eine Nachricht an die Brücke zum Relay. Höchstens 65 524 Byte, länger wird ganz verworfen und gezählt. Rückgabe immer `false`, damit das Spiel kein `StoreStats` nachschickt |
+| Shim -> GML | `environment_get_variable("MOMI_MP_IN")` direkt nach dem Aufruf | | Umgebungsplatz (Slot): `SEP proto\|seq\|drop\|count`, dann `count`-mal `SEP Nachricht`, `SEP` = `0x1e` und erstes Zeichen des Slots (GML holt ihn mit `string_char_at`). Der Shim legt `MOMI_MP_IN=` beim ersten `mp\|`-Aufruf einmal per `putenv` an (statischer Puffer) und schreibt danach nur noch hinein; kein `setenv`, keine Allokation. Was nicht passt, bleibt für den nächsten Aufruf in der Queue |
 
-Alle anderen Namen gehen unverändert an die echte `libsteam_api.so` (`dlsym(RTLD_NEXT)`). Nach einem verschluckten `SetAchievement`
-wird auch das folgende `StoreStats` verschluckt, sonst ginge je Nachricht ein Netzaufruf an Steam. `mp|`-Aufrufe laufen unter einem
-Mutex, mit festen Puffern und Längenprüfung, und beenden das Spiel nie. Der Shim prüft die Adresse mit `process_vm_readv` (EFAULT statt
-Absturz) und den Magic-Header. Log: `$MP_SHIM_LOG`, sonst `$XDG_DATA_HOME/FieldsOfMistria/momi_mp/shim.log`; die ersten 32 Aufrufe mit
-Zeitstempel und Dauer, danach nur Fehler, am Ende eine Summe.
+Protokoll und Grenzen im Kopf von `../common/channel.h`, Kern in `../common/channel.c` (für Linux und Windows gleich). Der
+Pufferweg über `buffer_get_address`, die Bit-Abfrage über `GetAchievement` und das Verschlucken von `StoreStats` (`skip_store`)
+sind entfallen; `GetAchievement` und `StoreStats` gehen unberührt an Steam. Alle anderen Namen gehen unverändert an die echte
+`libsteam_api.so` (`dlsym(RTLD_NEXT)`); der Shim exportiert nur `SteamAPI_InitFlat` und `SteamAPI_ISteamUserStats_SetAchievement`.
 
-Laborattrappe: nur mit `MP_LAB_FAKE_STEAM=1` meldet `SteamAPI_InitFlat` Erfolg ohne Steam, alle Interface-Zeiger zeigen auf ein
-statisches Dummy-Objekt und die Interface-Funktionen antworten lokal. Ohne die Variable läuft alles an die echte Bibliothek.
+Laufzeit im Spielprozess:
+- Lazy-Init: Der Konstruktor tut nichts. Erst der erste `mp|`-Aufruf legt Slot, Crash-Marker und Log an, und nur wenn
+  `/proc/self/exe` auf `/FieldsOfMistria` endet; in Fremdprozessen der Steam-Kette bleibt der Shim ein reiner Durchreicher.
+- Selbsttest: nach `putenv` muss `getenv("MOMI_MP_IN")` den eigenen Puffer liefern, sonst bleibt der Shim inaktiv.
+- `momi_mp/shim_state`: nach `SteamAPI_InitFlat` im Spielprozess `loaded pid=<p> init=<r>` (bei Crash-Marker `inactive …`);
+  `init` ist das echte Ergebnis, 0 = Steam läuft. Keine Datei = Shim nicht geladen. Der Mod löscht sie nach dem Lesen (Plan, Rückfallpfad).
+- Crash-Marker `momi_mp/shim.starting`: angelegt beim Lazy-Init, gelöscht nach dem ersten Echo. Liegt er beim Start, bleibt der Shim
+  inaktiv und der Mod läuft über Dateien; aufheben mit `make shim-reset` (gleiches `XDG_DATA_HOME` wie das Spiel).
+- Datenordner: `$XDG_DATA_HOME`, sonst `~/.local/share`, dann `FieldsOfMistria/momi_mp`; Log dort in `shim.log`.
+- `mp|`-Aufrufe laufen unter dem Mutex des Kanals, mit festen Puffern und Längenprüfung, und beenden das Spiel nie.
+
+Laborattrappe: `libmpshim_labfake.so` (`labfake.c`) beantwortet alle 26 Steam-Importe ohne Steam (`InitFlat` gelingt). Nur im
+Labor und nur hinter dem Shim laden: `LD_PRELOAD=libmpshim.so:libmpshim_labfake.so`; der Shim selbst hat keinen Fake-Zweig.
 
 ## Bau und Test
 
 ```
 cd native/shim-spike
-make test        # baut libmpshim.so, Stub-Bibliothek und harness, prüft die glibc-Obergrenze (2.34), läuft real und fake
+make test        # Shim, Attrappe, Stub und Prüfstelle bauen; glibc-Obergrenze 2.34 und Exporte gegen ../expected-imports.txt prüfen;
+                 # Kanal-Test dreimal (ASan/UBSan, TSan, Windows-Grenze 32 700); Prüfstelle in vier Läufen
 ```
 
-Der Test linkt die Prüfstelle gegen `libsteam_api_stub.so` (das "Original") und läuft mit `LD_PRELOAD=libmpshim.so`, also genauso gebunden
-wie das Spiel. Er prüft 42 Fälle je Modus: Weiterleitung und Verschlucken, leere Nutzlast, 65 524 Byte (und eins mehr), Nicht-UTF-8, mehrere Nachrichten je Puffer, Aufruf ohne Magic-Header,
-ungültige und nicht gemappte Adressen, Adresse als `<user_data 0x…>`, zu kleiner Puffer, volle Queue, Bit-Rückweg, Environment-Rückweg, NULL-Namen, dann 1000 Round Trips mit 20 KB.
-Die glibc-Grenze gilt für den Shim allein (gemessen 2.34; `strtoull` zöge 2.38 nach, darum ein eigener Hex-Parser). Das Spiel selbst braucht 2.39.
-Der Exit-Code ist die Zahl der Fehler.
+Die Prüfstelle `harness.c` wird zweimal gebaut: als `FieldsOfMistria` (der Shim hält sie für das Spiel) und als `harness`
+(Fremdprozess). Beide linken gegen `libsteam_api_stub.so` (das „Original“) und laufen mit `LD_PRELOAD`, also genauso gebunden wie das
+Spiel, jeweils mit eigenem `XDG_DATA_HOME` unter `t/`. Läufe: `real` (Steam aus: `InitFlat` scheitert, `init=1`), `fake`
+(Attrappe, `init=0`), `marker` (Crash-Marker liegt: inaktiv, alles geht an Steam), `foreign` (kein Spielprozess: kein Slot, keine
+Dateien). Geprüft: Weiterleitung, Lazy-Init, `shim_state`, Crash-Marker, Echo, drei Nachrichten je Slot, leerer Aufruf, falsches
+Kommando, Nicht-UTF-8, 65 524 Byte und eins mehr, Ringüberlauf ohne Brücke, 1000 Runden mit 20 KB. Gleichzeitiges Schreiben
+(Brücken-Thread) und Lesen (Spiel-Thread) prüft `../common/test_channel.c` unter TSan. Exit-Code = Zahl der Fehler.
 
 ## Im Labor laden
 
 ```
 MISTRIA_LAB_SHIM=$PWD/native/shim-spike/libmpshim.so MISTRIA_LAB_FAKE_STEAM=1 tools/lab.sh start a
-python3 -I tools/mmapi.py a mp_lab_shim_roundtrip 1000        # optional zweites Argument: Nutzlast in Byte
-python3 -I tools/mmapi.py a mp_lab_shim_env_roundtrip 1000 20000   # Environment-Rückweg: Runden, Nutzlast in Byte
-python3 -I tools/mmapi.py a mp_lab_shim_probe                 # Pufferkopf, Adresse, Grenzfälle als JSON ins Mod-Log
-python3 -I tools/mmapi.py a mp_lab_shim_cmd "ret|0"           # beliebiges mp|-Kommando; "?x" fragt steam_achievement_is_unlocked
+python3 -I tools/mmapi.py a mp_lab_shim_io 1000 20000     # Runden, Nutzlast in Byte; Ergebnis als JSON ins Mod-Log ("shim io")
 ```
 
-Im Steam-Linux-Runtime-Container (so startet Steam das Spiel) läuft die Laborkopie so: `LD_PRELOAD` exportieren und statt der EXE
-`<runtime>/_v2-entry-point --verb=waitforexitandrun -- ./FieldsOfMistria` aufrufen, dazu `PRESSURE_VESSEL_VARIABLE_DIR` auf einen
-Laborordner und `PRESSURE_VESSEL_FILESYSTEMS_RW` auf Datenordner und Shim-Ordner. `_v2-entry-point` nimmt `LD_PRELOAD` aus der
-Umgebung und reicht es als `--ld-preloads=` an `pressure-vessel-wrap` weiter, das den Ordner der Bibliothek in den Container exportiert.
+`MISTRIA_LAB_FAKE_STEAM=1` lädt die Attrappe aus demselben Ordner hinter dem Shim und gehört nur in ein Labor ohne Steam. Das Spiel
+muss in einer Welt sein (der Mod-Tick fehlt im Titelbild). Im Steam-Linux-Runtime-Container läuft die Laborkopie so: `LD_PRELOAD`
+exportieren und statt der EXE `<runtime>/_v2-entry-point --verb=waitforexitandrun -- ./FieldsOfMistria` aufrufen, dazu
+`PRESSURE_VESSEL_VARIABLE_DIR` auf einen Laborordner und `PRESSURE_VESSEL_FILESYSTEMS_RW` auf Datenordner und Shim-Ordner.
+`_v2-entry-point` reicht `LD_PRELOAD` als `--ld-preloads=` an `pressure-vessel-wrap` weiter, das den Ordner der Bibliothek in den
+Container exportiert. Die Startoption für Steam wäre `LD_PRELOAD="$LD_PRELOAD${LD_PRELOAD:+:}<pfad>/libmpshim.so" %command%`.
 
-`MISTRIA_LAB_FAKE_STEAM=1` nur setzen, wenn das Labor ohne Steam läuft. Das Spiel muss in einer Welt sein (der Mod-Tick fehlt im Titelbild),
-dann liefert `mp_lab_shim_roundtrip` gesendet, empfangen, ms gesamt, ms je Nachricht, ob der Kanal antwortet, die Adresse als Text und ob der Bit-Rückweg geht.
-Ohne Shim antwortet der Ping nicht, es wird nichts gesendet. Die Startoption für Steam wäre `LD_PRELOAD="$LD_PRELOAD${LD_PRELOAD:+:}<pfad>/libmpshim.so" %command%`.
-
-## Was der Spike beweisen soll (Plan Abschnitt 8)
-
-1. Ein `steam_*`-Builtin löst im Preload-Shim einen Aufruf aus, mit Rufzeit je Aufruf (Log und `us_send_poll_per_msg`).
-2. `buffer_get_address` liefert eine Zahl, die der Shim als Speicher lesen und beschreiben kann (Zeigertyp, Ausrichtung, Lebensdauer).
-3. Die Rückrichtung kostet unter 0,5 ms je Frame (Ziel), gemessen von GML aus.
-4. Zusätzlich: der Preload kommt im Spiel an (Ping, Log-Zeile `loaded`), und `process_vm_*` ist im Steam-Container erlaubt (`mp|memok`).
-
-## P0-Ergebnis 06.12.2026
+## P0-Ergebnis 06.12.2026 (Spike-Stand, Kommandos von damals)
 
 Labor Linux, Spielkopie, gamescope ohne Monitor, Steam-Attrappe (`MP_LAB_FAKE_STEAM=1`) außer wo anders genannt. Belege stehen in
 `shim.log` des Labors, im Mod-Log (`shim probe:`, `shim env roundtrip`) und im pressure-vessel-Log (`$LAB/pv-var/slr-*.log`).
@@ -89,11 +84,10 @@ ohne NUL (z. B. `0x1e`) oder je Frame eine Lesung je Nachricht; `SetAchievement`
 glibc-Grenze des Shims 2.34; Preload im Container belegt, Start über `--ld-preloads` ist der Weg für die Steam-Startoption; der Kanal
 setzt voraus, dass `SteamAPI_Init` gelingt (ohne Steam ruft das Spiel die Builtins nicht), das Produkt braucht dafür eine Meldung.
 
-## Was er nicht beweist
+## Was noch fehlt
 
-- Frame-Takt (Punkt 4): der Shim hängt nicht an `SDL_GL_SwapWindow`; Netzwerk und Takt fehlen ganz.
-- Windows (Punkt 5): kein Proxy für `steam_api64.dll` getestet.
-- Mehrere Threads: das Spiel ruft die Builtins vermutlich nur aus einem; der Mutex deckt es ab, belegt ist es nicht.
-- Achievement-Toast und Steam-Overlay mit echtem, laufendem Steam; ob Steam ein `SetAchievement` mit `false` irgendwo vermerkt.
-- RSS-Verlauf der `putenv`-Fassung über 10 Minuten; der Sprung am Ende des Dauerlaufs ist unerklärt.
-- Nachpatch: der Shim stützt sich nur auf Symbolnamen. Nach einem Spielupdate `nm -D --undefined-only FieldsOfMistria | grep -i steam` gegen `flat.h` vergleichen.
+- Brücke zum Relay (UDP-Loopback im `mp|io`-Aufruf) und das Relay-Gegenstück; bis dahin füllen Sendungen nur den Ring (8, Überlauf in `drop`).
+- Alles aus der Messliste im Plan (Abschnitt 9): Slot mit `0x1e` im Spiel, Zeiten der neuen Fassung, RSS über 10 Minuten, Start über die
+  echte Steam-Startoption mit Overlay und Toast, ob Steam ein `SetAchievement` mit `false` vermerkt, Mehrthread im Spiel.
+- Nachpatch: der Shim stützt sich nur auf Symbolnamen. Nach einem Spielupdate `nm -D --undefined-only FieldsOfMistria | grep -i steam`
+  gegen `../expected-imports.txt` vergleichen.
