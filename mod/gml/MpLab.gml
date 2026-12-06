@@ -506,6 +506,15 @@ function mp_lab_fact(_name) {
     return T2R.read(_name);
 }
 
+// Write a world fact the way a lab test needs: "t2r" = T2R.write (the hooked path, console `t2 write`), "native" = t2_write_world_fact
+// (what a dialogue's end actions do: no hook sees it), "conv" = native plus the conversation-finished hook. Returns what T2R.read gives.
+function mp_lab_fact_write(_name, _value, _how) {
+    if (_how == "t2r") { T2R.write(_name, _value); }
+    else { t2_write_world_fact(_name, _value); }
+    if (_how == "conv") { mp_hook_conversation(undefined); }
+    return T2R.read(_name);
+}
+
 // ---------------------------------------------------------------- farm, chests, bins
 
 // How much of _name crafting can take from chests (Recipe.gml:240-246), and the registry sizes.
@@ -824,7 +833,9 @@ function mp_lab_session() {
         ticks:       _n,
         interval:    deulo_mp_sync_interval(),
         job_us:      _rt[$ "job_us"] ?? {},
+        frame_us_max: _rt[$ "lab_fm"], // longest frame (all the game's work, not only ours) since the previous call
     };
+    _rt.lab_fm      = 0;
     _rt.job_us      = {};
     _rt.tick_us_max = 0;
     _rt.tick_us_sum = 0;
@@ -862,6 +873,7 @@ function mp_lab_probe(_reset) {
     var _out = {
         probe:     global[$ "mp_probe"] ?? {},
         npc_hooks: mp_hook_npc_ok(),
+        fnames:    global[$ "mp_fnames"] ?? [], // facts the full scans found that no hook had caught, "why:name" (net = the periodic net)
         evseq:     global.mp_ev_seq,
         wrapped:   {
             quest: QUEST_LOG != undefined && QUEST_LOG[$ "__mp_start"] != undefined,
@@ -877,7 +889,7 @@ function mp_lab_probe(_reset) {
         for (var _i = 0; _i < _sn; _i++) { if (_bs[_i].stable[$ "__mp_register"] != undefined) { _sw += 1; } }
     } catch (_e) { _sn = -1; }
     _out.stables = { wrapped: _sw, total: _sn };
-    if (_reset == true) { global.mp_probe = {}; }
+    if (_reset == true) { global.mp_probe = {}; global.mp_fnames = []; }
     return _out;
 }
 
@@ -975,6 +987,7 @@ function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
+        mmapi_debug_register_fn("mp_lab_fact_write", mp_lab_fact_write, { description: "write a world fact: t2r (hooked), native (no hook), conv (native plus conversation-finished hook)" });
         mmapi_debug_register_fn("mp_lab_probe", mp_lab_probe, { description: "instant-sync hook counters (arg true resets)" });
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });

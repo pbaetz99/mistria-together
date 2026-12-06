@@ -92,6 +92,15 @@ function mp_timed(_name, _fn) {
     mp_job_done(_name, _t0);
 }
 
+// One heavy job per frame: the first caller of a frame gets true, a second one false and tries again next tick (its work stays
+// owed: its marks and baselines are untouched). Heavy: the world-fact read (about 12 ms), a full grid snapshot, the chest reference pass.
+function mp_heavy_try() {
+    var _rt = __deulo_multiplayer_runtime();
+    if ((_rt[$ "heavy_fc"] ?? -1) == _rt.fc) { mp_probe("heavy_deferred"); return false; }
+    _rt.heavy_fc = _rt.fc;
+    return true;
+}
+
 function mp_sample() {
     if !instance_exists(obj_ari) { return; }
     array_push(global.mp_samples, {
@@ -169,7 +178,8 @@ function mp_pf_avg_max(_k) {
 // Our own cost figures for out.json ("pf"), so the partner's remote.json and log show how this game runs, since the last time
 // they were taken (about MP_BEAT_MS): tick cost in us (ta average, tm max), frame time in ms (fa, fm), sync interval in frames
 // (si), out.json writes per second (wr) with bytes per write (by), json_stringify (js) and save_text_file (fw) in us, remote.json
-// parses per second (pr) with read_text_file (rd) and json_parse (jp) in us; by/js/fw/rd/jp are [average, max].
+// parses per second (pr) with read_text_file (rd) and json_parse (jp) in us; by/js/fw/rd/jp are [average, max]; nf the fact net's
+// finds and scans (a net that finds nothing means the hooks catch every fact).
 // Takes the figures and starts over; undefined while less than MP_BEAT_MS has passed (a figure over one tick says little).
 function mp_perf_due() {
     var _rt  = __deulo_multiplayer_runtime();
@@ -182,12 +192,14 @@ function mp_perf_due() {
     var _tn = _rt[$ "pf_tn"] ?? 0;
     var _fn = _rt[$ "pf_fn"] ?? 0;
     var _x  = _rt[$ "pf_x"] ?? {};
+    var _nf = _x[$ "nf"] ?? [0, 0, 0]; // the fact net: [facts it found that no hook had caught, net scans] (MpHooks.gml mp_prog_fact_done)
     var _pf = {
         ta: (_tn > 0) ? round((_rt[$ "pf_ts"] ?? 0) / _tn) : 0, tm: _rt[$ "pf_tm"] ?? 0,
         fa: (_fn > 0) ? round((_rt[$ "pf_fs"] ?? 0) / _fn / 100) / 10 : 0, fm: round((_rt[$ "pf_fm"] ?? 0) / 100) / 10,
         si: deulo_mp_sync_interval(),
         wr: round(10000 * (_x[$ "by"] ?? [0, 0])[1] / _dt) / 10, pr: round(10000 * (_x[$ "jp"] ?? [0, 0])[1] / _dt) / 10,
         by: mp_pf_avg_max("by"), js: mp_pf_avg_max("js"), fw: mp_pf_avg_max("fw"), rd: mp_pf_avg_max("rd"), jp: mp_pf_avg_max("jp"),
+        nf: [_nf[0], _nf[1]],
     };
     _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
     _rt.pf_x = {};
@@ -207,7 +219,7 @@ function mp_perf_log_partner() {
         + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"])
         + "; out.json " + string(_pf[$ "wr"]) + "/s, bytes avg/max " + string(_pf[$ "by"]) + ", stringify us " + string(_pf[$ "js"])
         + ", save us " + string(_pf[$ "fw"]) + "; remote.json parse " + string(_pf[$ "pr"]) + "/s, read us " + string(_pf[$ "rd"])
-        + ", parse us " + string(_pf[$ "jp"]));
+        + ", parse us " + string(_pf[$ "jp"]) + "; fact net finds/scans " + string(_pf[$ "nf"]));
     mmapi_log_flush(DEULO_MP_MOD);
 }
 
@@ -266,6 +278,8 @@ function mp_out_commit(_s, _sig) {
     var _t1   = get_timer();
     save_text_file(mp_dir() + "/out.json", _json);
     var _t2   = get_timer();
+    mp_job_done("ws_json", _t0); // the lab's job_us shows which part of write_state is the big one: stringify (here), file write, or the rest
+    mp_job_done("ws_file", _t1);
     mp_pf_add("by", string_byte_length(_json));
     mp_pf_add("js", _t1 - _t0);
     mp_pf_add("fw", _t2 - _t1);
@@ -278,6 +292,18 @@ function mp_out_commit(_s, _sig) {
 function mp_partner_reads_lists() {
     var _p = global.mp_partner;
     return _p != undefined && (_p[$ "sv"] ?? 0) >= 2;
+}
+
+// Our look changes in the wardrobe, not while walking: serialized once per MP_BEAT_MS (it rides along with a write at the latest
+// with the heartbeat anyway, see the sig note in mp_write_state), not on every one of the 20 writes a second.
+function mp_appearance_cached() {
+    var _rt  = __deulo_multiplayer_runtime();
+    var _now = current_time();
+    if (_rt[$ "app_at"] == undefined || _now - _rt.app_at >= MP_BEAT_MS || _now < _rt.app_at) {
+        _rt.app     = ARI.animation_assets().serialize();
+        _rt.app_at  = _now;
+    }
+    return _rt.app;
 }
 
 function mp_write_state() {
@@ -326,7 +352,7 @@ function mp_write_state() {
         zw:          _zw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
-        appearance:  ARI.animation_assets().serialize(),
+        appearance:  mp_appearance_cached(),
     };
     mp_out_fill(state);
     global.mp_last_state = state;

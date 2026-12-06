@@ -30,6 +30,7 @@ function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
     try {
         if (deulo_mp_role() == "off") { return; }
         mp_progress_state().dirty[$ _area] = _passes;
+        if (_area == "subs" || _area == "store") { mp_grid_heat(); } // a use, an interaction or crafting: the grid scan looks every tick for a while
         mp_probe("hook_" + _area);
     } catch (_e) { mp_prog_err("hook_" + _area, _e); }
 }
@@ -214,6 +215,7 @@ function mp_hook_menu_closed(_ctx) {
         if (_k == Menu.QuestLog || _k == Menu.Inbox) {
             mp_hook_dirty("quests");
         } else if (_k == Menu.Storage) {
+            mp_grid_heat(); // slots moved in a chest: the last look comes within a few ticks
             mp_hook_dirty("boxes");
             mp_hook_dirty("museum");
             mp_hook_dirty("seals");
@@ -260,6 +262,76 @@ function mp_prog_dirty_clear(_st) {
     _st.ffast  = {};
 }
 
+// ---------------------------------------------------------------- the fact net (a full scan of the world's facts)
+
+// The scan after a start: the next net is due MP_PROG_FACT_NET_FRAMES from now (any scan is a look at all facts).
+function mp_prog_fact_period(_st) {
+    var _fc = __deulo_multiplayer_runtime().fc;
+    _st.fdue  = _fc + MP_PROG_FACT_NET_FRAMES;
+    _st.fhard = _fc + MP_PROG_FACT_NET_MAX;
+}
+
+// A scan is wanted in _delay frames. A wish that needs no calm moment replaces one that waits for it (and brings its own reason, so
+// the net's statistics only count scans the net started); otherwise the earlier of two wishes stays.
+function mp_prog_fact_want(_st, _why, _delay = 0, _calm = false) {
+    var _at = __deulo_multiplayer_runtime().fc + _delay;
+    var _w  = _st.fwant;
+    if (_w == undefined) { _st.fwant = { why: _why, at: _at, calm: _calm }; return; }
+    if (!_calm && _w.calm) { _w.why = _why; _w.at = _at; _w.calm = false; return; }
+    if (_calm == _w.calm && _at < _w.at) { _w.at = _at; _w.why = _why; }
+}
+
+// The player stood still for MP_PROG_FACT_CALM frames, or the game is paused (a menu, a scene, a loading screen): a 12 ms frame is
+// not seen there. mp_samples holds one position per frame.
+function mp_prog_calm() {
+    if (game_paused()) { return true; }
+    var _smp = global.mp_samples;
+    var _n   = array_length(_smp);
+    if (_n <= MP_PROG_FACT_CALM) { return false; }
+    return _smp[_n - 1].x == _smp[_n - 1 - MP_PROG_FACT_CALM].x && _smp[_n - 1].y == _smp[_n - 1 - MP_PROG_FACT_CALM].y;
+}
+
+// What starts the next scan, called once per tick while none runs: the wish, if it is time (and calm enough); undefined otherwise.
+// Wishes: a baseline when there is none, a conversation that ended (its end actions wrote facts natively), a scene that ended, a
+// new day (T2R.update writes natively), a world copy (mp_progress_snapshot_apply), a burst of writes the fast path left alone, and the
+// net itself: due MP_PROG_FACT_NET_FRAMES after the last scan, started at a calm moment, at the latest after MP_PROG_FACT_NET_MAX.
+function mp_prog_fact_plan(_st) {
+    var _fc = __deulo_multiplayer_runtime().fc;
+    if (_st.fdue == undefined) { mp_prog_fact_period(_st); }
+    if (_st.facts == undefined) { mp_prog_fact_want(_st, "base", 90); }
+    if ((_st.dirty[$ "fscan"] ?? 0) > 0) {
+        _st.dirty.fscan = 0;
+        mp_probe("hook_fscan_start");
+        mp_prog_fact_want(_st, "conv");
+    }
+    var _scn = (MIST != undefined && MIST.is_running());
+    if (_st.scn && !_scn) { mp_prog_fact_want(_st, "scene", 30); }
+    _st.scn = _scn;
+    if (_st.cal != CALENDAR.time) {
+        if (_st.cal != undefined) { mp_prog_fact_want(_st, "day", 120); }
+        _st.cal = CALENDAR.time;
+    }
+    if (_fc >= _st.fdue) { mp_prog_fact_want(_st, "net", 0, _fc < _st.fhard); }
+    var _w = _st.fwant;
+    if (_w == undefined || _fc < _w.at) { return undefined; }
+    if (_w.calm && !mp_prog_calm()) { return undefined; }
+    return _w;
+}
+
+// A scan ended (a baseline scan finds nothing by definition): count what it found. For the net itself that is what no hook caught,
+// for the others (conversation, scene, day, world) what the game wrote natively as expected. Lab: probes, pf "nf" (MpManager.gml).
+function mp_prog_fact_done(_fs) {
+    if (_fs.base) { return; }
+    var _n = _fs.found;
+    mp_probe("fscan_" + _fs.why);
+    if (_n > 0) { mp_probe("ffound_" + _fs.why, _n); }
+    if (_fs.why == "net") { mp_pf_add("nf", _n); }
+    if (_n <= 0) { return; }
+    var _nm = global[$ "mp_fnames"];
+    if (_nm == undefined) { _nm = []; global.mp_fnames = _nm; }
+    for (var _i = 0; _i < array_length(_fs.names_found) && array_length(_nm) < 40; _i++) { array_push(_nm, _fs.why + ":" + string(_fs.names_found[_i])); }
+}
+
 // FARM_EXPANDED, house size, upper floor and variant are set directly (obj_ryis_store.gml:110-125, 303-311): no
 // method to wrap, so these four are compared every tick. Wallpaper and flooring come through the wrapped apply_*.
 function mp_prog_home_scalars(_st) {
@@ -280,7 +352,7 @@ function mp_prog_fact_fast() {
     _st.dfacts = {};
     if (array_length(_names) == 0 || _st.facts == undefined) { return; }
     if (_st.fscan != undefined && _st.fscan.base) { return; }
-    if (array_length(_names) > MP_HOOK_FACT_BULK) { return; }
+    if (array_length(_names) > MP_HOOK_FACT_BULK) { mp_prog_fact_want(_st, "bulk", 60); return; } // the scan takes them: it looks at all names
     var _chunk = {};
     var _n = 0;
     var _del = [];

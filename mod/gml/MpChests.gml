@@ -135,6 +135,7 @@ function mp_chests_refuse() {
 // Not judged: other furniture, a chest on a table (stack_count), the partner's chest, a grid that is not the room (loading,
 // snapshot) or still loading.
 function mp_chests_guard(_c) {
+    mp_grid_heat(); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
     var _m = _c.proto[$ "mp_chest"];
     if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }
     var _g = _c.grid;
@@ -310,6 +311,7 @@ function mp_ich_tick() {
         var _g = GRIDS[global.mp_ich_locs[_k]];
         if _recs == undefined || _g == undefined || global.mp_ich_into[$ _name] == _g || !mp_ich_ready(_g) { continue; }
         try {
+            if _g == GRID { mp_grid_flush(); }
             mp_ich_fill(_name, _g, _recs);
             if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
         } catch (_e) { // a bad record must not throw every frame and cut the rest of the frame hook off

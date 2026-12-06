@@ -6,7 +6,9 @@
 
 // periods in frames, turned into ticks by mp_ticks()
 #macro MP_PROG_POLL_EVERY  60
-#macro MP_PROG_FACT_EVERY  180
+#macro MP_PROG_FACT_NET_FRAMES 3000  // the fact net (a full scan) is due this long after the last scan (frames, not ticks) ...
+#macro MP_PROG_FACT_NET_MAX    18000 // ... and then waits for a calm moment; at the latest this long after the last scan it runs anyway
+#macro MP_PROG_FACT_CALM       30    // calm: the player has stood still for this many frames, or the game is paused (menu, scene)
 #macro MP_PROG_FACT_SCAN_FRAMES 60 // a fact scan is spread over this many frames
 #macro MP_PROG_BCAST_EVERY 900
 #macro MP_PROG_FACT_CHUNK  40
@@ -27,6 +29,12 @@ function mp_prog_new_state() {
         npcs:   {},
         facts:  undefined,
         fscan:  undefined,
+        fwant:  undefined,  // a fact scan that waits to start: { why, at (frame), calm } (MpHooks.gml mp_prog_fact_plan)
+        fgo:    "net",      // why the running scan started
+        fdue:   undefined,  // frame the fact net becomes due
+        fhard:  0,          // frame from which it runs without waiting for a calm moment
+        scn:    false,      // a scene was running at the last tick
+        cal:    undefined,  // calendar day at the last tick
         flap:   {},
         flap_t: 0,
         vol:    {},
@@ -487,7 +495,8 @@ function mp_prog_fact_begin() {
     var _st = mp_progress_state();
     var _t0 = get_timer();
     var _fs = { src: undefined, parsed: false, names: [], pos: 0, step: 1, seen: {}, touched: {}, del: undefined,
-                base: (_st.facts == undefined) };
+                base: (_st.facts == undefined), why: _st.fgo, found: 0, names_found: [] };
+    mp_prog_fact_period(_st);
     // The raw answer is parsed fact by fact in the slices (T2R.read_world does it all at once, parse_t2_output).
     try {
         var _raw = t2_read_world();
@@ -529,6 +538,8 @@ function mp_prog_fact_step() {
             }
             _st.facts[$ _nm] = _sig;
             if (_fs.base || !mp_prog_flap_ok(_nm)) { continue; }
+            _fs.found += 1; // changed, and neither a hook (the baseline would match) nor a partner event had set it
+            array_push(_fs.names_found, _nm);
             _chunk[$ _nm] = _v;
             _n += 1;
             if (_n >= MP_PROG_FACT_CHUNK) {
@@ -539,7 +550,7 @@ function mp_prog_fact_step() {
         }
         if (_n > 0) { mp_emit_event({ k: "p_fc", f: mp_prog_copy(_chunk), del: [] }); }
         if (_end < _len) { return; }
-        if (_fs.base) { _st.fscan = undefined; return; }
+        if (_fs.base) { _st.fscan = undefined; mp_prog_fact_done(_fs); return; }
         _fs.names = struct_get_names(_st.facts);
         _fs.pos   = 0;
         _fs.step  = _fs.step * 3; // names that vanished: a lookup each, no parsing
@@ -550,11 +561,13 @@ function mp_prog_fact_step() {
         var _gn = _fs.names[_d];
         if (_st.facts[$ _gn] == undefined || _fs.seen[$ _gn] != undefined || _fs.touched[$ _gn] != undefined) { continue; }
         struct_remove(_st.facts, _gn);
-        if (mp_prog_flap_ok(_gn)) { array_push(_fs.del, _gn); }
+        if (mp_prog_flap_ok(_gn)) { array_push(_fs.del, _gn); array_push(_fs.names_found, _gn); }
     }
     if (_end < array_length(_fs.names)) { return; }
     if (array_length(_fs.del) > 0) { mp_emit_event({ k: "p_fc", f: {}, del: _fs.del }); }
+    _fs.found += array_length(_fs.del);
     _st.fscan = undefined;
+    mp_prog_fact_done(_fs);
 }
 
 function mp_prog_on_facts(_ev) {
@@ -933,6 +946,9 @@ function mp_progress_snapshot_apply(_snap) {
         _st.home = undefined;
         _st.hs = undefined;
         mp_prog_dirty_clear(_st); // the apply's own start()/write() calls marked areas; the baselines above already hold them
+        _st.fwant = undefined;
+        _st.cal = CALENDAR.time; // the copy's day is not a day change
+        mp_prog_fact_want(_st, "world", 180); // facts the load wrote natively after the baseline read
         mp_prog_animal_poll();
     } catch (_e6) { mp_prog_err("snap_baseline", _e6); }
     _st.ready = true;
@@ -1016,13 +1032,13 @@ function mp_progress_tick() {
     }
     var _s0 = global.mp_ev_seq;
     if (_st.fscan != undefined) { mp_prog_guarded("facts", mp_prog_fact_step); mp_prog_ev_probe(_s0, "ev_net_facts"); return; }
-    // A conversation ended: its native fact writes are not seen by the T2R.write hook, so scan now (the slices still take their window).
-    if ((_st.dirty[$ "fscan"] ?? 0) > 0) {
-        _st.dirty.fscan = 0;
-        mp_probe("hook_fscan_start");
+    // The full read of the world's facts (one native call, about 12 ms) is the net for facts written natively, which T2R.write does not
+    // see. It starts when something that writes natively just ended (conversation, scene, new day, world copy) or, rarely, by itself
+    // at a calm moment (MpHooks.gml mp_prog_fact_plan).
+    var _w = mp_prog_fact_plan(_st);
+    if (_w != undefined && mp_heavy_try()) {
+        _st.fwant = undefined;
+        _st.fgo = _w.why;
         mp_prog_guarded("facts", mp_prog_fact_begin);
-        return;
     }
-    var _fe = mp_ticks(MP_PROG_FACT_EVERY);
-    if (_st.tc % _fe == _fe div 2) { mp_prog_guarded("facts", mp_prog_fact_begin); } // half a period after the first poll
 }

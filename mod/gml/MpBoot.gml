@@ -59,6 +59,7 @@ function deulo_multiplayer_frame() {
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
     _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
     _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
+    _rt.lab_fm = max(_rt[$ "lab_fm"] ?? 0, _dt_us); // longest frame since the lab last asked (mp_lab_session)
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_sample();
     mp_bed_side_tick();
