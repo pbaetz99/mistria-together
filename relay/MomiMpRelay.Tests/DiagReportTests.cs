@@ -184,13 +184,13 @@ public sealed class DiagReportTests : IDisposable
         File.WriteAllLines(ModLog,
         [
             "control -> join 192.168.1.20:7777 (seq 1)",
-            @"load C:\Users\Someone\AppData\x and /home/someone/y and /Users/someone/z",
+            @"load C:\Users\Someone\AppData\x and C:\Users\Jane Doe\y and /home/someone/y and /Users/someone/z",
             "code sesam-7 host my-host.example id 76561198012345678",
         ]);
         ModReport(1, sum: @"in C:\\Users\\Someone\\x 10.0.0.5");
         await New("5.2.0.1").PollAsync(default);
         var text = File.ReadAllText(Path.Combine(Reports, Files()[0]));
-        foreach (var bad in new[] { "192.168.1.20", "Someone", "someone", "sesam-7", "my-host.example", "76561198012345678", "10.0.0.5" })
+        foreach (var bad in new[] { "192.168.1.20", "Someone", "Doe", "someone", "sesam-7", "my-host.example", "76561198012345678", "10.0.0.5" })
             Assert.DoesNotContain(bad, text);
         Assert.Contains("x.x.x.x", text);
         Assert.Equal("5.2.0.1", Read(Files()[0])["relay"]!.GetValue<string>());

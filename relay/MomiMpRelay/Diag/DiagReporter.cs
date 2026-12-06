@@ -26,7 +26,7 @@ public sealed partial class DiagReporter
     readonly Action<string> _logError;
     readonly object _gate = new();
     readonly Dictionary<string, IntervalGate> _kindGates = [];
-    readonly List<DateTime> _times = [];
+    readonly List<(DateTime At, bool Game)> _times = [];
     readonly string _cliCode; // --code overrides join_code of mp_control.json, so the file alone does not name the code in use
     readonly Queue<byte[]> _queue = new();
     readonly IntervalGate _sendErrorLog = new(TimeSpan.FromMinutes(1));
@@ -137,7 +137,11 @@ public sealed partial class DiagReporter
             _handledOut = written.Ticks;
             if (info.Length is 0 or > RelayLimits.MaxDiagModBytes)
                 return null;
-            return JsonNode.Parse(File.ReadAllBytes(_outPath), documentOptions: new JsonDocumentOptions { MaxDepth = 16 }) as JsonObject;
+            var bytes = File.ReadAllBytes(_outPath);
+            // Taken: a relay restart must not report the same file again with a new time.
+            if (File.GetLastWriteTimeUtc(_outPath) == written)
+                File.Delete(_outPath);
+            return JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 16 }) as JsonObject;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -204,14 +208,16 @@ public sealed partial class DiagReporter
         var kind = DiagReportStore.KindOf(report["kind"] is JsonValue k && k.TryGetValue<string>(out var ks) ? ks : null);
         lock (_gate)
         {
-            _times.RemoveAll(t => now - t > TimeSpan.FromHours(1) || t > now);
-            if (_times.Count >= RelayLimits.DiagMaxPerHour)
+            _times.RemoveAll(t => now - t.At > TimeSpan.FromHours(1) || t.At > now);
+            // The game's own WARN/ERROR lines have their own, smaller budget: changing texts must not starve the mod's frame/tick reports.
+            var game = kind.StartsWith("game_", StringComparison.Ordinal);
+            if (_times.Count(t => t.Game == game) >= (game ? RelayLimits.DiagMaxGamePerHour : RelayLimits.DiagMaxPerHour))
                 return false;
             if (!_kindGates.TryGetValue(kind, out var gate))
                 _kindGates[kind] = gate = new IntervalGate(RelayLimits.DiagKindMinInterval);
             if (!gate.TryPass(now))
                 return false;
-            _times.Add(now);
+            _times.Add((now, game));
         }
         var joiner = control?["mode"] is JsonValue m && m.TryGetValue<string>(out var ms) && ms == "join";
         var literals = new[] { control?["ip"], control?["join_code"] }.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Append(_cliCode).ToArray();
@@ -283,12 +289,12 @@ public sealed partial class DiagReporter
     /// <summary>Home paths, the user name, IPv4 addresses, Steam ids, and the ip and join code of mp_control.json.</summary>
     public static string Scrub(string text, string[]? literals)
     {
+        var user = Environment.UserName;
+        if (user.Length >= 3) // before the path rule: a name with a space must go whole
+            text = text.Replace(user, "<user>", StringComparison.OrdinalIgnoreCase);
         text = HomePath().Replace(text, "~");
         text = Ipv4().Replace(text, "x.x.x.x");
         text = SteamId().Replace(text, "<steamid>");
-        var user = Environment.UserName;
-        if (user.Length >= 3)
-            text = text.Replace(user, "<user>", StringComparison.OrdinalIgnoreCase);
         if (literals is { Length: >= 2 })
         {
             if (literals[0].Length >= 3)
@@ -301,7 +307,7 @@ public sealed partial class DiagReporter
 
     static string Cut(string s, int max) => s.Length > max ? s[..max] : s;
 
-    [GeneratedRegex(@"(?i)(?:[A-Z]:\\{1,2}Users\\{1,2}[^\\/""\s]+|/home/[^/""\s]+|/Users/[^/""\s]+)")]
+    [GeneratedRegex(@"(?i)(?:[A-Z]:[\\/]{1,2}Users[\\/]{1,2}[^\\/""\r\n]+|/home/[^/""\s]+|/Users/[^/""\s]+)")]
     private static partial Regex HomePath();
     [GeneratedRegex(@"\b(?:\d{1,3}\.){3}\d{1,3}\b")]
     private static partial Regex Ipv4();

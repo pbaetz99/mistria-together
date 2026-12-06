@@ -32,10 +32,10 @@ function mp_diag_eval(_ring, _base, _now) {
         var _e = _ring[_i];
         if (_e.ms < _now - MP_DIAG_WIN_MS) { continue; }
         _r.n++; _fs += _e.pf.fa; _ts += _e.pf.ta;
+        _r.fm = max(_r.fm, _e.pf.fm); _r.tm = max(_r.tm, _e.pf.tm);
         _first = min(_first, _e.ms);
     }
     var _last = _ring[_n - 1];
-    _r.fm = _last.pf.fm; _r.tm = _last.pf.tm;
     if (_r.fm > MP_DIAG_HITCH_MS) { array_push(_r.kinds, "hitch"); }
     if (_r.n >= 8 && _last.ms - _first >= 3500) {
         _r.span = _last.ms - _first;
@@ -52,6 +52,7 @@ function mp_diag_jobs(_x) {
     var _k = struct_get_names(_x);
     for (var _i = 0; _i < array_length(_k); _i++) {
         var _e = _x[$ _k[_i]];
+        if (_k[_i] == "by" || _k[_i] == "nb" || _k[_i] == "nr" || _k[_i] == "nd" || _k[_i] == "nf") { continue; } // byte and item counters, not times
         if (is_array(_e) && array_length(_e) == 3 && _e[1] > 0 && _e[2] >= MP_DIAG_MIN_JOB_US) { _o[$ _k[_i]] = [round(_e[0] / _e[1]), _e[2], _e[1]]; }
     }
     return _o;
@@ -82,9 +83,10 @@ function mp_diag_feed(_pf, _x) {
         if (_now - _d.start < MP_DIAG_GRACE_MS || _now - _d.loc_at < MP_DIAG_ROOM_GRACE_MS || global[$ "mp_fade"] != undefined) { return; }
         var _ev = mp_diag_eval(_d.ring, _d.base, _now);
         var _fired = array_length(_ev.kinds) > 0;
-        if (_ev.n >= 8 && _ev.fa > 0) {
-            // The usual figure follows quiet windows; after a report the new level counts as usual (a slow laptop reports once).
-            _d.base = (_d.base == 0 || _fired) ? _ev.fa : (_d.base * 0.95 + _ev.fa * 0.05);
+        var _b0 = _d.base; // the usual figure as it was before this window
+        if (_ev.n >= 8 && _ev.fa > 0 && _ev.fa <= MP_DIAG_FRAME_MS && !_fired) {
+            // Only quiet windows teach the usual figure (slowly), so a gradual slowdown cannot become the new normal.
+            _d.base = (_d.base == 0) ? _ev.fa : (_d.base * 0.98 + _ev.fa * 0.02);
         }
         if (!_fired) { return; }
         var _ok = [];
@@ -92,9 +94,9 @@ function mp_diag_feed(_pf, _x) {
         if (array_length(_ok) == 0) { return; }
         var _kind = _ok[0];
         array_delete(_ok, 0, 1);
-        var _sum = "frame avg " + string(round(_ev.fa * 10) / 10) + " ms/" + string(MP_DIAG_WIN_MS div 1000) + " s (usual " + string(round(_d.base * 10) / 10)
+        var _sum = "frame avg " + string(round(_ev.fa * 10) / 10) + " ms/" + string(MP_DIAG_WIN_MS div 1000) + " s (usual " + string(round(_b0 * 10) / 10)
             + "), max " + string(_ev.fm) + " ms; tick avg " + string(round(_ev.ta)) + " us, max " + string(_ev.tm) + " us" + mp_diag_top(_d.ring[array_length(_d.ring) - 1].x);
-        mp_diag_emit(_kind, _ok, _sum, undefined, _ev);
+        mp_diag_emit(_kind, _ok, _sum, undefined, _ev, _b0);
     } catch (_e) { show_debug_message("[MOMI-MP] diag feed failed: " + string(_e)); }
 }
 
@@ -105,7 +107,7 @@ function mp_diag_kind_due(_kind, _now) {
 }
 
 // Writes the report for the relay (file momi_mp/diag_out.json) and one mod log line. _ev: window figures or undefined.
-function mp_diag_emit(_kind, _also, _sum, _err, _ev) {
+function mp_diag_emit(_kind, _also, _sum, _err, _ev, _b0 = 0) {
     try {
         var _d = mp_diag_state();
         _d.last[$ _kind] = current_time();
@@ -122,7 +124,7 @@ function mp_diag_emit(_kind, _also, _sum, _err, _ev) {
                 apply_pending: mp_world_apply_pending(), npc_sync: deulo_mp_npc_sync_enabled(), partner: mp_partner_connected() };
         } catch (_e2) { _rep.state_err = string_copy(string(_e2), 1, 200); }
         if (_ev != undefined) {
-            _rep.win = { fa: _ev.fa, fm: _ev.fm, ta: round(_ev.ta), tm: _ev.tm, base_fa: _d.base, n: _ev.n, span_ms: _ev.span };
+            _rep.win = { fa: _ev.fa, fm: _ev.fm, ta: round(_ev.ta), tm: _ev.tm, base_fa: _b0, n: _ev.n, span_ms: _ev.span };
         }
         _rep.pf = _d.ring;
         try { _rep.ppf = (global[$ "mp_partner"] ?? {})[$ "pf"]; } catch (_e3) { }

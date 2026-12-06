@@ -50,6 +50,7 @@ public static class RelayLimits
     public const int DiagLineChars = 400;
     public const int MaxKeptDiagReports = 50;
     public const int DiagMaxPerHour = 10;
+    public const int DiagMaxGamePerHour = 4; // game_warn / game_error, separate from the mod's kinds
     public const int DiagMaxQueued = 4;
     public static readonly TimeSpan DiagKindMinInterval = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan DiagSendMinInterval = TimeSpan.FromSeconds(10);
