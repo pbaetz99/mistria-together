@@ -1280,3 +1280,47 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B25 Statustexte beim Steam-Beitritt raten richtig
 - Schritte: Beitritt über Steam, während der Partner sein Spiel noch nicht offen hat; danach Beitritt ohne laufendes Steam; danach einen beliebigen anderen Fehler (z. B. Relay-Sitzung bricht ab, `detail: relay_error`).
 - Erwartet: Nacheinander die Texte zu `status_unreachable_steam` („partner's farm … their game is open“, keine Adresse erwähnt), `status_steam_off` („We'll connect as soon as it's up“) und `status_error` („Trying again…“); keiner fordert zum erneuten Wählen der Farm auf, da der Helfer selbst weiter versucht. mp_status.json trägt `detail: unreachable_steam` beim Steam-Fall.
+## Co-op im Hauptmenü (Zweig feat/titlecoop, docs/PLAN-TITLE-COOP.md) – noch nicht im Labor gelaufen
+
+Was neu ist: Knopf „Co-op“ auf dem Titelbild (Platz von „Settings“, Settings/Credits/Exit rücken nach unten), `MpTitle.gml`. Ablauf: Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“.
+Vorbereitung: **nur im Labor** (`tools/lab-up.sh` stellt die Rollen selbst; für diese Tests Spiele frisch starten und NICHT auf die Rollen aus lab-up verlassen, die Rolle kommt hier vom Titel). Screenshots mit `tools/lab.sh shot a|b <Datei>`. Tasten mit `tools/lab.sh key <inst> <Taste>`. Der Klick auf „Co-op“ ist `tools/lab.sh coop <inst>` (960,526, nicht gemessen: mit `shot` prüfen und den Wert in lab.sh nachtragen).
+Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite „Co-op helper isn't running“ (das ist TC6).
+
+### TC1 Der Knopf ist da und die anderen Knöpfe stimmen noch
+- Schritte: Spiel a frisch starten, Intro abwarten, `lab.sh shot a tc1-title.png`. Dann `lab.sh click a 960 340` (Continue) NICHT drücken; stattdessen Maus über jeden Knopf und Screenshot (`tc1-hover.png`).
+- Erwartet: Reihenfolge Continue, New Game, Load Game (nur mit Spielständen), Co-op, Settings, Credits, Exit; gleicher Abstand, gleiche Breite und Schrift wie die anderen, Aufschrift „Co-op“; Hover-Rahmen wie bei den anderen. Continue und New Game bleiben bei y=340 und y=402. In `lab.sh log a 50` steht „title: Co-op button inserted at line N“, keine Warnung „could not add“. Weitere Rückkehr zum Titelbild (Spiel → Menü → „Back to title“): der Knopf ist wieder da, genau einmal.
+
+### TC2 Tastatur und Controller
+- Schritte: Titelbild, Maus nicht bewegen. `lab.sh key a Down` bis auf „Co-op“, `lab.sh shot a tc2-sel.png`, `lab.sh key a e`. Danach die Auswahl mit `Down`/`Up`, `Escape`.
+- Erwartet: Die Auswahl läuft ohne Lücke durch alle Knöpfe (auch an „Co-op“ vorbei zu Settings und zurück), „Co-op“ trägt den Auswahlrahmen, `e` öffnet das Auswahlfenster „Co-op“ mit drei Knöpfen, `Escape` schließt es ohne Folgen (Rolle bleibt Solo, `lab.sh log a 30` ohne „role“-Zeile). Mit der Maus dasselbe per Klick.
+
+### TC3 Host: Warten, Beitritt, Continue
+- Schritte: a: `lab.sh coop a`, „Open my farm“ wählen (`Down`/`e` oder Klick). `lab.sh shot a tc3-a-wait.png`. b: Titelbild, „Co-op“, „Join a farm“; Adresse und Code stehen schon in den Co-op-Einstellungen von b (sonst TC4). `lab.sh shot b tc3-b-wait.png` und danach `tc3-a-joined.png`, `tc3-b-conn.png`.
+  Auf beiden dann im Auswahlfenster „Continue“ (`tc3-a-choose.png`).
+- Erwartet: a: „Waiting for your partner...“, wechselt nach dem Beitritt auf „Your partner joined.“ und das Fenster wird zur Auswahl Continue / New Game (/ Load Game) / Back. b: „Looking for the farm...“, dann „Connected to your partner's farm.“ und dieselbe Auswahl. „Continue“ lädt wie der Knopf auf dem Titelbild, im Spiel stehen beide verbunden (HUD-Punkt grün, `mp_status.json`: state connected, role host/join), b bekommt die Welt von a. Die Rolle ist nicht „Solo“ (Co-op-Reiter zeigt Open my farm / Join a farm).
+- Backup des Hosts: vor dem Test die Backup-Dateien von a entfernen (Spielstand mit Ident 1000000001 und `backup_<id>_host.json` im Mod-Datenordner). Nach „Continue“ steht in `lab.sh log a 50` nach dem Laden „hard save written (activating host)“ (kein „hard save skipped“ mehr); die Ladeliste zeigt den Backup-Spielstand. Kein Speichern während des Ladebilds (Zeile kommt erst, wenn die Farm sichtbar ist).
+
+### TC4 Join ohne gespeicherte Adresse und ohne Code
+- Schritte: Auf b Adresse und Code leeren (Co-op-Reiter oder Konfigurationsdatei von b), Titelbild, „Co-op“, „Join a farm“.
+- Erwartet: Zuerst das Texteingabefenster „Host's address“ (Startwert leer; „127.0.0.1“ zählt als nicht gesetzt), nach Bestätigen das Fenster „Invite code (ask the host)“, danach die Warteseite. Beides ist danach gespeichert (Co-op-Reiter zeigt es). Mit Steam-Haken nur die Code-Abfrage. Mit schon gespeicherter Adresse und Code kommen keine Fenster. Abbruch: im Adress- oder Code-Fenster `Escape` (und getrennt: B, Klick neben das Fenster) → Fenster zu, Titelbild wie vorher, Rolle Solo, Konfiguration und `mp_control.json` unverändert (Adresse bleibt leer bzw. „127.0.0.1“, Code leer, kein Eintrag im Log). „Confirm“ bleibt gesperrt, solange das Feld leer ist.
+- Host ohne Code: auf a den Code leeren, „Co-op“ → „Open my farm“. Erwartet: das Fenster „Invite code (tell your partner)“ vor der Warteseite; der Code steht danach im Co-op-Reiter von a. Mit b (gleicher Code) kommt die Verbindung zustande; mit gespeichertem Code kein Fenster.
+
+### TC5 Zurück ohne Nebenwirkung
+- Schritte: a: „Co-op“ → „Open my farm“ → Warteseite → „Back“ (und getrennt: `Escape`, Klick neben das Fenster). Danach `lab.sh log a 50`, Inhalt von `mp_control.json`, Co-op-Reiter (Settings).
+  Dasselbe in der Auswahl „Continue / New Game“ (Back dort) und im ersten Auswahlfenster („Back“).
+- Erwartet: Titelbild wie vorher, Rolle wieder „Solo“ (Co-op-Reiter), Steuerdatei `role: off`, Relay wird `idle`, kein Laden, kein Fenster bleibt offen. „Co-op“ lässt sich sofort wieder öffnen. Solo-Test: Titel → „Continue“ ohne je „Co-op“ anzufassen: Rolle bleibt Solo, nichts vom neuen Ablauf zu sehen.
+- Alte Weltkopie: b „Co-op“ → „Join a farm“ → „Connected“, a lädt zuerst (Continue), warten bis in `momi_mp` von b `mp_apply_world` und `world_snapshot.json` liegen, dann b „Back“. Erwartet: beide Dateien sind weg (`ls`); b danach solo „Continue“: kein Ladebild „Joining ...“, keine Backup-Speicherung im Log. Gegenprobe: b „Join a farm“ → „Continue“, während a schon im Spiel ist: die Kopie kommt frisch und wird genau einmal angewendet.
+
+### TC6 Warteseite ohne Relay und bei Fehlern
+- Schritte: Relay von b beenden (nur das Labor-Relay), b: „Co-op“ → „Join a farm“, 6 s warten, Screenshot. Dann Relay wieder starten. Weiter: a als Host ohne Gast lassen, b mit falschem Code.
+- Erwartet: Ohne Relay nach etwa 3 s „Co-op helper isn't running“; wenn das Relay startet, wechselt der Text von selbst. Falscher Code: „Invite code doesn't match...“ auf b. Es erscheint nie „connected“ aus einer alten Sitzung (Status zählt nur, wenn seine Rolle zur gewählten passt).
+- Joiner zuerst: a bleibt auf dem Titelbild ohne „Co-op“, b „Co-op“ → „Join a farm“. Erwartet: „Looking for the farm...“, nach etwa 5 s „Can't see the farm yet. Your partner needs to choose Open my farm...“ (nicht „Can't reach the farm. Check the address...“; der Co-op-Reiter von b zeigt weiter den Reiter-Text). Dann a „Open my farm“: b wechselt von selbst auf „Connected to your partner's farm.“ (bis zu etwa 15 s, Relay-Wiederholabstand).
+- Port belegt: auf a den Co-op-Port vorher mit `nc -u -l 7777` (Labor-Port von a) belegen, dann a „Co-op“ → „Open my farm“. Erwartet: statt „Waiting for your partner...“ nach kurzer Zeit „Can't open the farm: the co-op port is already in use on this PC...“; `mp_status.json` von a: state error, detail port_busy; dasselbe Wort im Co-op-Reiter. `nc` beenden, „Back“, erneut „Open my farm“: wieder „Waiting for your partner...“.
+
+### TC7 New Game und Load Game mit gewählter Rolle
+- Schritte: Wie TC3, in der Auswahl „New Game“ (beide). Dann zurück zum Titelbild, Load-Spielstände mehr als einer, „Co-op“ → … → „Load Game“.
+- Erwartet: „New Game“ startet die Figurenwahl wie im Titel („Co-op“ ändert nichts daran), die Rolle bleibt bis ins Spiel (kein „role off“ im Log); Intro läuft bei beiden im Gleichschritt (PLAN joinflow). „Load Game“ öffnet die Ladeliste des Spiels; nach dem Laden steht die Rolle (die vom Titel gewählte gewinnt über die im Spielstand). Zurück aus der Ladeliste (Back der Liste): die Auswahl „Continue / New Game“ erscheint wieder.
+
+### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
+- Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
+- Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).

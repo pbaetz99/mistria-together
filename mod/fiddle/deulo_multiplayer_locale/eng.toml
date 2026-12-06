@@ -146,6 +146,15 @@ version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same pa
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
 
+# Co-op entry in the title menu (MpTitle.gml)
+title_coop      = "Co-op"
+title_back      = "Back"
+title_wait_host = "Waiting for your partner..."
+title_wait_join = "Looking for the farm..."
+title_joined    = "Your partner joined."
+title_connected = "Connected to your partner's farm."
+title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]

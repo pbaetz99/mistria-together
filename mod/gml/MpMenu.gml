@@ -193,8 +193,20 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
     // The frame no longer runs mp_bed_wait_tick once the role is off, and the Dummy state has no exit of its own (AriFsm.gml:4079-4120).
     if (global.mp_bed_wait != undefined) { mp_bed_wait_end(); }
 
+    _rt.backup_due = undefined;
     if (!_restoring && (_new_role == "host" || _new_role == "join")) {
-        deulo_mp_hard_save("activating " + _new_role, _new_role);
+        if (instance_exists(obj_ari)) { deulo_mp_hard_save("activating " + _new_role, _new_role); }
+        else { _rt.backup_due = _new_role; } // chosen on the title: the first settled frame in the world saves (deulo_mp_backup_due)
+    }
+
+    // A world copy left by an earlier join session (the relay writes it even while the game sits on the title, and Back only
+    // switches the role) must never be applied to this one: gone when a join session starts or ends. _restoring keeps a copy
+    // that arrived while this save was loading.
+    if (!_restoring && (_old_role == "join" || _new_role == "join")) {
+        var _trig = mp_dir() + "/mp_apply_world";
+        if (file_exists(_trig)) { file_delete(_trig); }
+        var _snap = mp_dir() + MP_WORLD_SNAPSHOT_FILE;
+        if (file_exists(_snap)) { file_delete(_snap); }
     }
 
     mp_day_forget();
@@ -396,6 +408,16 @@ function deulo_mp_cycle_instance() {
 #macro DEULO_MP_BACKUP_IDENT_HOST 1000000001
 #macro DEULO_MP_BACKUP_IDENT_JOIN 1000000002
 
+// The backup owed since the role was chosen on the title (deulo_mp_set_role): once the world is there and no load fade
+// or scene holds it. Called from the frame (MpBoot) while obj_ari exists.
+function deulo_mp_backup_due() {
+    var _rt   = __deulo_multiplayer_runtime();
+    var _role = _rt[$ "backup_due"];
+    if (_role == undefined || _role != deulo_mp_role() || mp_world_fade_blocked()) { return; }
+    _rt.backup_due = undefined;
+    deulo_mp_hard_save("activating " + _role, _role);
+}
+
 function deulo_mp_hard_save(_reason, _role) {
     if (!instance_exists(obj_ari)) {
         mmapi_log_info(DEULO_MP_MOD,
@@ -457,6 +479,7 @@ function deulo_mp_status_refresh() {
 
     if (!file_exists(_path)) {
         _rt.status_text     = deulo_mp_str("status_relay_off");
+        _rt.status_data     = undefined;
         _rt.status_prev_hb  = undefined;
         _rt.status_stale    = 0;
         return;
@@ -478,9 +501,11 @@ function deulo_mp_status_refresh() {
 
     if (_rt.status_stale >= DEULO_MP_STATUS_STALE_MAX) {
         _rt.status_text = deulo_mp_str("status_relay_off");
+        _rt.status_data = undefined;
         return;
     }
 
+    _rt.status_data = _data; // the title's waiting page reads state / role / peers from it (MpTitle.gml)
     _rt.status_text = deulo_mp_status_format(_data);
 }
 
@@ -744,6 +769,7 @@ function deulo_mp_on_menu_opened(_ctx) {
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
+        deulo_mp_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
@@ -784,6 +810,7 @@ function deulo_mp_local_missing(_value, _ctx) {
     if (_ctx[$ "key"] == "misc_local/mp_ask_out")         { return deulo_mp_str("ask_out"); }
     if (_ctx[$ "key"] == "misc_local/mp_vow_yes")         { return deulo_mp_str("vow_yes"); }
     if (_ctx[$ "key"] == "misc_local/mp_vow_no")          { return deulo_mp_str("vow_no"); }
+    if (_ctx[$ "key"] == DEULO_MP_TITLE_COOP_KEY)         { return deulo_mp_str("title_coop"); }
     if (_ctx[$ "key"] == "misc_local/" + DEULO_MP_CATEGORY) { return deulo_mp_str("category"); }
     return undefined;
 }
