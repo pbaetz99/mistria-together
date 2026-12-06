@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – release/5.2-beta4: Review-Befunde zur Zusammenführung
+
+- Einladung mit Token ohne gespeicherten Code: `RelayClient` bekommt `tokenKey` (der Token ist der Schlüssel), `NewInvitedClient` setzt es; die Statuszeile in `MpMenu.gml` meldet `code_needed` nicht, solange eine Einladung gewählt ist. Neuer Test `AnInvitedJoinerWithoutACodeStillTriesToConnect`.
+- `Setup.ps1` setzt `installed.json` auf den Stand des Pakets (Seq 0 oder fehlende Datei: Datei löschen), weil es den Code des Pakets ohnehin ersetzt; vorher blieb eine höhere Zahl bei älterem Code stehen.
+- `publish-update.sh` packt aus einer frischen Kopie von `mod/` (temporärer Ordner) statt aus `dist/Multiplayer`, damit gelöschte Mod-Dateien nicht im Bundle bleiben.
+- Im Spiel und unter Windows nicht gelaufen (kein pwsh); `publish-update.sh` nicht ausgeführt (Schlüssel fehlt).
+
 ## 06.12.2026 – release/5.2-beta4: Härtung und Auto-Update zusammengeführt
 
 Zwei Zweige mit --no-ff nach release/5.2-beta4: feat/sechard, dann feat/autoupdate (nach jedem Merge gmlcheck, Release-Build, Tests).
