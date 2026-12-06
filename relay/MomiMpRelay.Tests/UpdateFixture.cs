@@ -137,7 +137,7 @@ sealed class FakeMomi : IMomiRunner
 /// <summary>Real renames, except where told to fail: by call number or by a path fragment.</summary>
 sealed class FlakySwap : IFileSwap
 {
-    public int FailOnCall = -1;
+    public int FailOnCall = -1, CrashOnCall = -1;
     public string? FailWhenToEndsWith;
     int _calls;
     public int Calls => _calls;
@@ -145,6 +145,8 @@ sealed class FlakySwap : IFileSwap
     public void Move(string from, string to)
     {
         _calls++;
+        if (_calls == CrashOnCall)
+            throw new InvalidOperationException("simulated: the process died here");
         if (_calls == FailOnCall || (FailWhenToEndsWith is not null && to.EndsWith(FailWhenToEndsWith, StringComparison.Ordinal)))
             throw new IOException("simulated: file is in use");
         if (Directory.Exists(from))

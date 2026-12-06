@@ -62,12 +62,14 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
     // ---------------------------------------------------------------- journal
 
-    InstallJournal? ReadJournal() => store.ReadJson(store.JournalFile)?.Deserialize<InstallJournal>();
+    static readonly JsonSerializerOptions JournalJson = new(JsonSerializerDefaults.Web);
+
+    InstallJournal? ReadJournal() => store.ReadJson(store.JournalFile)?.Deserialize<InstallJournal>(JournalJson);
 
     InstallJournal Step(InstallJournal journal, string step)
     {
         var next = journal with { Step = step };
-        store.WriteJson(store.JournalFile, (JsonObject)JsonSerializer.SerializeToNode(next)!);
+        store.WriteJson(store.JournalFile, (JsonObject)JsonSerializer.SerializeToNode(next, JournalJson)!);
         return next;
     }
 
