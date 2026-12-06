@@ -1,125 +1,312 @@
-# Plan v6: Netzteil im Spielprozess, keine Relay-Exe mehr
+# Plan v6: Netzteil in C im Spielprozess (Route A), keine Relay-Exe mehr
 
-Stand 06.12.2026. Zusammenführung der drei Entwürfe `v6-inprocess-c-shim.md` (Route A), `v6-inprocess-nativeaot.md` (Route B) und `v6-inprocess-rust.md` (Route C). Nichts davon ist gebaut oder im Spiel geprüft. Marken wie in den Entwürfen: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MomiMpRelay/` (Beta-4-Zweig), Shim-Pfade relativ zu `native/`.
+Stand 06.12.2026. Nichts davon ist gebaut oder im Spiel geprüft. Grundlage: Entwurf `v6-inprocess-c-shim.md` (Route A), dazu übernommene Ideen aus `v6-inprocess-nativeaot.md` (Route B) und `v6-inprocess-rust.md` (Route C) und die Gegenprüfung des Vorgängerplans (Anhang B). Marken: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MomiMpRelay/` (Beta-4-Zweig), Shim-Pfade relativ zu `native/`.
 
-Entscheidung des Spielers: Netcode als Shim im Spielprozess, „damit die exe weg ist“. Kriterium ist nicht die Geschwindigkeit (Schritt 0: Dateikanal 27 bis 108 µs je Takt, `PLAN-V6-NETCODE.md` Abschnitt 9), sondern: keine zweite Exe, zuverlässig, Windows und Linux gleichwertig, Eingriff ins Spiel erlaubt.
+**Entscheidung des Spielers:** Das Netzteil läuft im Spielprozess, damit die Relay-Exe wegfällt, und es wird in C geschrieben, als Ausbau des vorhandenen Shims (Linux `LD_PRELOAD`, Windows Proxy-`steam_api64.dll`). Keine .NET-Laufzeit und kein Rust im Spiel. Die frühere Bewertung, in der NativeAOT vorn lag, steht als Anhang A.
 
 ## 0. Ergebnis vorab
 
-**Sieger: Route B (der vorhandene C#-Relay-Code als NativeAOT-Bibliothek, vom vorhandenen C-Shim im Spielprozess geladen), 72,5 von 100 Punkten.** Route C (Rust-Neubau) folgt mit 64,5, Route A (C-Neubau) mit 52. Gesamtaufwand des zusammengeführten Plans: **etwa 125 Stunden** (Spanne 105 bis 150, Schätzung), davon 18 h Gate vorweg.
+1. **Zwei C-Dateien je OS:** ein schlanker **Ladeteil** (der vorhandene Shim bzw. Proxy, erweitert um drei Hooks) und ein **Netzteil** (`libmpnet.so` / `mpnet.dll`), das der Ladeteil nach `SteamAPI_InitFlat` aus einem eigenen Thread nachlädt. Die Trennung stammt aus Route B: Das Netzteil lässt sich per Update tauschen und zurückrollen, ohne den Spielordner anzufassen, und läuft unter Linux nie in den Hilfsprozessen der Steam-Startkette.
+2. **Beide Wege bleiben:** UDP (wie heute der Standard, Port 7777 am Linux-Host) **und** der Steam-Weg über die Steam-Networking-Schnittstellen des Spiels. Die Gegenprüfung hielt das Streichen von UDP für einen Fehler, weil der Steam-Weg auf Windows noch ungeprüft ist (`docs/LIES-MICH-WINDOWS.txt`: „Einladung über Steam (Test …)“, Beleg).
+3. **Drahtformat bitgleich zum C#-Relay:** LiteNetLib-Teilmenge auf UDP, Steam-Steuerbytes, `RelayPacketKind`, SRP-6a-Handshake, Snapshot-, Crash- und Update-Stücke. Das C#-Relay bleibt im Repo als Testorakel, Interop-Gegenstelle, Herausgeberwerkzeug (`update-pack/keygen`) und Notbetrieb, wird aber nicht mehr ausgeliefert.
+4. **Dateikanal bleibt** (`out.json`, `remote.json`, `mp_control.json`, `mp_status.json`, Snapshots). Der Mod ändert sich nur in Texten. `mp|io` bleibt Laborstand (Schritt 0: No-go unter Linux, `PLAN-V6-NETCODE.md` Abschnitt 9).
+5. **Fremdcode klein und ohne libc-Zwang:** Monocypher (Ed25519 für Updates) und eine BearSSL-Teilmenge (2048-Bit-Bignum für SRP, SHA-256). Kein OpenSSL, keine fremde Laufzeit, kein JSON-Fremdparser. Liste in Abschnitt 4.3.
+6. **Aufwand etwa 365 Stunden** (Spanne 310 bis 440, Schätzung), davon 20 h Gates vorweg. Etwa 60 % davon lassen sich auf parallele Agenten mit getrennten Dateien verteilen (Abschnitt 8). Der kritische Pfad liegt bei etwa 150 h.
 
-Warum B: Sie nimmt rund 88 % der 8 271 Relay-Zeilen unverändert mit (Beleg `wc -l`) und lässt die 8 627 Zeilen C#-Tests weiterlaufen. Sie behält den UDP-Weg, der heute der Standard ist, während der Steam-Weg in der Anleitung noch „Test“ heißt (Beleg: `docs/LIES-MICH-WINDOWS.txt`, Abschnitt „Einladung über Steam (Test …)“). A und C streichen UDP und machen Koop damit vom ungeprüften Steam-Weg im Spielprozess abhängig. B ist die einzige Route, bei der die Zuverlässigkeit vom ersten Tag an auf getestetem Code steht.
-
-Übernommen aus den anderen Entwürfen:
-
-1. **Shutdown-Hook mit Steam-Sperre (aus A und C).** Entwurf B hatte keinen: Nach `SteamAPI_Shutdown` des Spiels könnten .NET-Threads noch Steam rufen und beim Beenden abstürzen. Das würde den Crash-Marker hochzählen und Koop nach zwei Starts abschalten.
-2. **Feste Gates vor dem Bau (aus A).** InitFlat-Reihenfolge, Shutdown-Aufruf, Callback-Hook mit echtem Steam, Steam aus zwei Threads, Smart App Control und Defender, Firewall.
-3. **Sichtbarer Rückfall für das Update (aus C).** Wenn der Update-Helfer blockiert wird, bleibt `Update-Einbauen.bat`. Dazu kommt der Versuch mit `CREATE_BREAKAWAY_FROM_JOB`.
-4. **ICE aus, nur Steam-Relais (aus A), wenn das Firewall-Gate es verlangt.** Dann sieht der Partner keine IP.
-5. **Kreuz-Testvektoren (aus A und C)** braucht B nicht, weil der Code derselbe bleibt. Übernommen wird die Regel „Drahtformat bitgleich, Mischbetrieb In-Process gegen altes Relay als Dauertest“.
-
-Neu gegenüber allen drei Entwürfen: .NET 10 hat `ExceptionHandling.SetUnhandledExceptionHandler(Func<Exception,bool>)`, ausdrücklich für „game scripting that host plug-ins“ (Beleg: Microsoft Learn, API-Seite, gilt für net-10.0). Gibt der Handler `true` zurück, gilt die Ausnahme als behandelt. Ob das unter NativeAOT für alle Threads greift (Threadpool, Timer, LiteNetLib-Empfang), ist ungeprüft und wird Kriterium im Gate G1.
+Der Preis der Entscheidung für C, offen benannt: rund 7 000 Zeilen neues C und 2 000 Zeilen eingebetteter Fremdcode verarbeiten Partnereingaben im Spielprozess. Ein Speicherfehler beendet das Spiel. Abschnitt 3 regelt, wie das klein bleibt. Gewonnen gegenüber B: keine fremde Laufzeit, kein GC, keine Signal-Handler von .NET, kein `libcrypto` im Container, kein Windows-Rechner zum Bauen (clang und lld-link sind vorhanden), eine Codebasis für beide OS.
 
 ## 1. Architektur im Prozess
 
 ### 1.1 Bausteine
 
-| Teil | Sprache, Datei | läuft wo | Herkunft |
+| Teil | Datei(en) | läuft wo | Herkunft |
 |---|---|---|---|
-| Shim Linux | C, `shim-spike/shim.c` → `libmpshim.so` | per `LD_PRELOAD`, im SLR-4-Container über `--ld-preloads` (Beleg P0.1b) | vorhanden, erweitert |
-| Proxy Windows | C, `shim-windows/steam_api64_proxy.c` → `steam_api64.dll`, Original als `steam_api64_orig.dll` | Spielordner | vorhanden, erweitert |
-| Netzteil | C#, NativeAOT-Bibliothek `libmomimpnet.so` / `MomiMpNet.dll` | Linux `<datenordner>/momi/`, Windows `%LOCALAPPDATA%\MistriaMultiplayer\net\` (außerhalb des Spielordners, „Dateien überprüfen“ berührt sie nicht) | heutiger Relay-Code, zweites Projekt aus denselben Quellen |
-| Entwicklerwerkzeug | C#, `MomiMpRelay` als Exe | nur beim Herausgeber: `update-keygen/pack/verify`, `steam-probe`, `steam-exports`, Handbetrieb `host`/`join` als Notbetrieb | vorhanden, wird nicht mehr ausgeliefert |
+| Ladeteil Linux | `shim-spike/shim.c` → `libmpshim.so` | per `LD_PRELOAD`, im SLR-4-Container über `--ld-preloads` (Beleg P0.1b) | vorhanden, +~150 Zeilen |
+| Ladeteil Windows | `shim-windows/steam_api64_proxy.c` → `steam_api64.dll`, Original als `steam_api64_orig.dll` | Spielordner | vorhanden, +~200 Zeilen |
+| Netzteil | `net/*.c` → `libmpnet.so` / `mpnet-<version>.dll` | Linux `<datenordner>/momi/`, Windows `%LOCALAPPDATA%\MistriaMultiplayer\net\` („Dateien überprüfen“ berührt das nicht) | neu, ~7 000 Zeilen C (Schätzung) |
+| Fremdcode | `third_party/monocypher/`, `third_party/bearssl/` | in das Netzteil gelinkt | Abschnitt 4.3 |
+| Herausgeber und Orakel | C#-Relay `MomiMpRelay` | nur beim Host: Packen, Signieren, Tests, Notbetrieb | vorhanden |
+
+Ladeteil und Netzteil reden über eine feste C-Struktur `mp_host` (in `net/mpnet.h`): `abi` (Zahl), Rückgabe von `InitFlat`, Handle der echten Steam-Bibliothek, `cb_take` (Callback-Ring leeren), `steam_enter`/`steam_leave` (Steam-Sperre), `log`, Datenordner. Das Netzteil exportiert genau `mpnet_start(const mp_host*)` und `mpnet_stop(unsigned timeout_ms)`. Passt `abi` nicht, startet das Netzteil nicht und meldet `abi_mismatch`.
 
 ### 1.2 Threads und Regeln
 
-- **Der Spielthread betritt nie verwalteten Code.** Er läuft nur durch drei C-Hooks, alle O(1) ohne I/O: `SteamAPI_InitFlat` (Ladethread starten), `SteamAPI_ManualDispatch_GetNextCallback` (Callbacks 1251, 1252 und 337 in einen festen C-Ring kopieren, Beleg `Steam/SteamFlat.cs:30-32`, höchstens 264 Byte Nutzlast) und `SteamAPI_Shutdown` (Steam-Sperre, Abschnitt 1.3).
-- **Ladethread (C):** lädt die Bibliothek mit absolutem Pfad (Linux `dlopen`, Windows `LoadLibraryExW` mit `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`), ruft `momi_net_start(const momi_host*)` und endet. Nie im Konstruktor und nie in `DllMain`.
-- **`momi_host`** enthält ABI-Version, Rückgabe von `InitFlat`, Handle der echten Steam-Bibliothek, Funktionszeiger `cb_take` (Callback-Ring), `steam_enter`/`steam_leave` (Steam-Sperre) und `log`.
-- **.NET-Seite:** `AutoRelay` wie heute, dazu Threadpool, Timer, FileSystemWatcher und LiteNetLib-Empfang (`UnsyncedReceiveEvent = true`, Beleg `Networking/LiteNetClient.cs:59`). Workstation-GC, nicht nebenläufig. Eine GC-Pause hält nur beim Laufzeitsystem angemeldete Threads an; der Spielthread ist nie angemeldet (Annahme, Gate G1.5).
-- **Steam im Prozess:** Das Netzteil ruft kein `InitFlat`, kein `ManualDispatch_Init`, kein `RunFrame`, kein `GetNextCallback` und kein `Shutdown`. Funktionszeiger kommen aus dem Handle der echten Bibliothek über die neue Fabrik `SteamFlat.FromHandle`. Nachrichten holt das Netzteil selbst mit `ReceiveMessagesOnChannel`. Keine Aufrufe, die ein `SteamAPICall_t` liefern (aus C), damit keine fremden Call-Results in die Pipe des Spiels kommen.
-- **Steam aus zwei Threads** ist die zentrale Annahme. Das Relay serialisiert heute nur seine eigenen Aufrufe (Beleg `Steam/SteamworksApi.cs:19`: „Steam's API is not meant to be called from two threads at once“). Das Netzteil nutzt Messages, Friends, User und NetworkingUtils, das Spiel nutzt UserStats, Utils, Apps, Screenshots und ManualDispatch (Beleg `native/expected-imports.txt`). Gate G2 prüft das mit echtem Steam. **Ausweichplan aus C, falls G2 rot ist:** Senden und Empfangen laufen im `GetNextCallback`-Hook auf dem Spielthread, in C, mit Budget 0,5 ms je Bild. .NET legt dafür nur Bytes in einen Ring.
+```
+Spielthread (Rust-Engine, GML)                 Netz-Thread "mp-net" (einer, vom Ladeteil)
+  SteamAPI_InitFlat  ──Hook──► Ladethread ──►  lädt Netzteil, mpnet_start, Ladethread endet
+  ManualDispatch_GetNextCallback               Schleife, höchstens 10 ms Schlaf (Schätzung):
+     └─Hook: 1251/1252/337 kopieren ─► Ring      - Ring leeren, Steam senden/empfangen (unter steam_mu)
+  SteamAPI_Shutdown ──Hook──► Stopp, Sperre     - UDP: poll/recvfrom, Ack, Resend, Ping
+                              (Update-Einbau)   - Dateien: mtime-Poll out.json/mp_control.json,
+                                                  remote.json/mp_status.json atomar schreiben
+                                                - Handshake, Snapshot, Crash, Update in Stücken
+```
 
-### 1.3 Start und Stopp
+- **Spielthread nur O(1)-Hooks ohne I/O:** `InitFlat` (Thread anlegen), `GetNextCallback` (echter Aufruf zuerst, dann höchstens 264 Byte in einen festen Ring mit 16 Plätzen kopieren, Beleg `Steam/SteamFlat.cs:30-32`; voll heißt verwerfen und zählen, nie warten), `Shutdown` (Abschnitt 1.3). Der Ring hat einen eigenen Mutex, den der Netz-Thread nur für ein `memcpy` hält. `channel.c` passt nicht, weil `mp_chan_put_in` NUL-Bytes ablehnt (`channel.h:72`, Beleg).
+- **Genau ein Netz-Thread** macht Netz, Dateien, Krypto und Steam. Kein Threadpool, keine Rückrufe auf fremden Threads, keine Signal-Handler, kein `fork`. Unter Windows startet er Prozesse nur im Update-Einbau (MOMI, Abschnitt 5).
+- **Steam im Prozess:** Das Netzteil ruft kein `InitFlat`, kein `ManualDispatch_Init`, kein `RunFrame`, kein `GetNextCallback` und kein `Shutdown`, und nichts, was ein `SteamAPICall_t` liefert. Letzteres ist Pflicht, weil das Spiel Call-Results selbst verarbeitet (`ManualDispatch_GetAPICallResult` in `expected-imports.txt`, Beleg). Funktionszeiger kommen per `dlsym`/`GetProcAddress` aus der echten Bibliothek, Liste wie `SteamFlat.cs:75-107`. Nachrichten holt das Netzteil mit `ReceiveMessagesOnChannel` selbst.
+- **Steam aus zwei Threads (Annahme, Gate A0.4):** Das Spiel nutzt UserStats, Utils, Apps, Screenshots und ManualDispatch, das Netzteil Messages, NetworkingUtils, Friends und User. Alle Steam-Aufrufe des Netzteils laufen unter `steam_mu`. **Ausweichplan aus Route C, falls A0.4 rot ist (+12 h):** Steam-Senden und -Empfangen laufen im `GetNextCallback`-Hook auf dem Spielthread mit Budget 0,5 ms je Bild; der Netz-Thread legt nur Bytes in zwei begrenzte Ringe.
+- **Feste Speicherbudgets:** Alle großen Puffer legt `mpnet_start` einmal an (zwei Empfangspuffer à 1 MiB + 64 KiB für UDP-Fragmente, Ausgangsschlangen, Snapshot- und Update-Stücke; zusammen etwa 6 MiB, Schätzung). Im Netzpfad gibt es danach kein `malloc`. Ist ein Puffer voll, wird verworfen und gezählt. Snapshots und Bündel fließen in Stücken auf die Platte.
 
-- **Start:** im `InitFlat`-Hook nach dem echten Aufruf, nur im Spielprozess (`is_game`, Beleg `shim.c:43`) und nur ohne Stilllegungs-Marker. Auch bei `init != 0` (Steam läuft nicht): Dann läuft UDP wie heute.
-- **Stopp (neu, aus A):** Der `SteamAPI_Shutdown`-Hook nimmt die C-Sperre `steam_mu`, setzt `steam_dead = 1`, gibt sie frei und ruft dann das echte `Shutdown`. Das Netzteil nimmt `steam_mu` über `steam_enter` an genau der Stelle, an der heute `SteamworksApi._lock` genommen wird; liefert `steam_enter` 0, ist Steam weg und der Aufruf entfällt. Wartezeit des Spielthreads: höchstens ein laufender Steam-Aufruf. Wird `Shutdown` beim Beenden gar nicht gerufen (Gate G1.6), enden die Threads mit dem Prozess.
-- **Kein Entladen:** NativeAOT-Bibliotheken lassen sich nicht entladen (Beleg: Learn, „Building native libraries“). Neustart nur innerhalb von .NET: Hauptschleife fängt jede Ausnahme, wartet 5 s, höchstens 3 Neustarts in 10 min, danach `mp_status.json` mit `net_stopped`.
-- **Rich Presence** endet mit der App-Sitzung (Annahme). Einmal löschen im Shutdown-Hook ist nicht nötig, weil das Spiel Steam selbst beendet.
+### 1.3 Start, Stopp, Steam-Sperre
 
-### 1.4 Wenn das Netzteil abstürzt
+- **Start:** Der `InitFlat`-Hook ruft das Original, schreibt `shim_state` wie heute (`shim.c:132`, `steam_api64_proxy.c:149`) und legt den Ladethread an. Das geschieht nur im Spielprozess (`is_game`, `shim.c:43`), nie im Konstruktor oder in `DllMain`, und nicht bei gesperrtem Marker (Abschnitt 1.4). Bei `init != 0` (Steam läuft nicht) startet das Netzteil trotzdem: UDP geht wie heute ohne Steam, der Steam-Weg meldet `steam_off`. Windows lädt mit `LoadLibraryExW(<absoluter Pfad>, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32)`.
+- **Stopp:** Der `SteamAPI_Shutdown`-Hook setzt `stop` und wartet höchstens 500 ms auf den Netz-Thread (der sendet `Bye`, löscht die Rich Presence, schreibt `mp_status.json` = `stopped`). Danach nimmt er `steam_mu` **mit Zeitlimit 200 ms**, setzt `steam_dead = 1` (auch ohne Sperre, wenn das Limit abläuft) und ruft erst dann das echte `Shutdown`. `steam_enter` liefert nach `steam_dead` immer 0, das Netzteil ruft Steam dann nie mehr. Das Zeitlimit deckt den Windows-Fall aus der Gegenprüfung ab: `ExitProcess` beendet erst alle anderen Threads und lässt dann Detach-Routinen laufen. Stirbt der Netz-Thread so, während er `steam_mu` hält, darf der Hook nicht ewig warten. Umsetzung: Linux `pthread_mutex_timedlock`, Windows `TryEnterCriticalSection` in einer Schleife mit `Sleep(1)`.
+- **Danach** läuft, nur unter Windows und nur wenn ein geprüftes Bündel bereitliegt, der Update-Einbau (Abschnitt 5).
+- **Prozessende ohne `Shutdown`** (Absturz, Task-Manager): Der Thread stirbt mit dem Prozess. `remote.json` bleibt liegen wie heute nach einem Relay-Absturz, der Mod verwirft sie über `t` und Sitzungsschlüssel. Beim nächsten Start räumt das Netzteil Restdateien auf (`RelayFileStore.CleanupTemporaryFiles`).
+- **Altes Relay läuft noch:** Unter Windows nimmt das Netzteil denselben benannten Mutex wie das Relay (`Global\MomiMpRelay-<sha16>`, `Configuration/InstanceLock.cs`). Hält ihn ein Relay, bleibt das Netzteil netzseitig still und meldet `old_relay_running`. Unter Linux schaltet der Installer den systemd-Dienst ab.
+
+### 1.4 Wenn etwas abstürzt oder nicht startet
 
 | Fall | Folge | Gegenmittel |
 |---|---|---|
-| Ausnahme in `async`-Code | Spiel läuft | heutiges Verhalten |
-| Ungefangene Ausnahme in Thread, Timer, Watcher, LiteNetLib-Rückruf | ohne Gegenmittel Spielende | `try/catch` mit Log an jedem Einstieg, Test „keine Ausnahme verlässt einen Einstieg“, dazu `SetUnhandledExceptionHandler` als zweites Netz (schreibt `net.crashed`, gibt `true` zurück, Gate G1.3) |
-| Ausnahme aus einem Export | Fail-Fast | jeder Export `try { … } catch { return Fehlercode; }`, nur blitbare Typen |
-| Stack Overflow, Zugriffsfehler in `unsafe` (Steam-Lesestellen), Laufzeitfehler | Spielende, nicht fangbar | `unsafe` nur an den vorhandenen Steam-Lesestellen, Grenzen aus `Models/RelayLimits.cs`, JSON-Tiefe 64 |
-| Nächster Start | | `net.crashed` → Rückroll auf `MomiMpNet.bak`, sonst Netzteil aus. Zusätzlich `net.running`: nach zwei unsauberen Enden in Folge aus (Schwelle zwei, damit ein Spielabsturz allein Koop nicht abschaltet). Aufheben mit `make shim-reset` bzw. `Setup-Shim-Pruefen.bat` |
+| Fehler, den der C-Code erkennt (Grenze, kaputtes Paket, Datei gesperrt) | Paket verwerfen, Sitzung beenden oder neu versuchen; Spiel läuft | jede Funktion gibt Fehlercodes zurück, kein `abort`, kein `assert` im Produkt |
+| Speicherfehler im Netzteil (Zugriff, Überlauf) | **Spielende** | kleine Parserfläche und feste Grenzen (Abschnitt 3), Sanitizer und Fuzzing vor jedem echten Lauf, Marker unten |
+| Netzteil stirbt beim Laden (neue Version) | Spielende beim ersten Start | Marker `net.running` mit Versionsnummer: Ein unsauberes Ende im ersten Start nach einem Update rollt sofort auf die vorige Version zurück (aus der Gegenprüfung) |
+| Wiederholte unsaubere Enden | | `net.running` wird beim Start angelegt und bei sauberem Stopp oder nach 120 s Laufzeit gelöscht (aus Route C). Zwei frühe unsaubere Enden in Folge: Netzteil aus, Spiel läuft solo, `shim_state` zeigt `net=inactive`. Schwelle zwei, damit ein Spielabsturz allein Koop nicht abschaltet. Aufheben: Linux `make shim-reset`, Windows `Setup-Shim-Pruefen.bat` |
+| **Spiel startet gar nicht** (Windows) | Proxy von Smart App Control geblockt oder von Defender in Quarantäne; die EXE importiert `steam_api64.dll` statisch | kein Marker greift, weil kein Code läuft. Darum steht in `LIES-MICH-WINDOWS.txt` und auf jeder Fehlerseite als **erster Satz**: „Startet das Spiel nicht mehr: In Steam Rechtsklick auf Fields of Mistria, Eigenschaften, Installierte Dateien, Dateien überprüfen. Danach Koop reparieren doppelklicken.“ Setup prüft vorher (Abschnitt 6) |
+| Notbremse für Signale | nicht eingebaut | Ein SIGSEGV-Handler auf `sigaltstack` mit `siglongjmp` (Route A, Punkt 5) bliebe nach dem Fehler in einem unsicheren Speicherzustand und würde mit Rust-Laufzeit und Sentry des Spiels um die Handler konkurrieren. Nur nach Laborbefund |
 
-Einen automatischen Rückfall auf eine Relay-Exe gibt es nicht. Ist das Netzteil aus, läuft das Spiel solo, und der Mod meldet es über `mp_status.json` bzw. `shim_state`.
+Einen automatischen Rückfall auf eine Relay-Exe gibt es nicht. Ist das Netzteil aus, läuft das Spiel solo und der Mod nennt den Grund.
 
 ## 2. Relay-Funktionen: übernehmen, ersetzen, streichen
 
-| Funktion | Entscheidung | Wie |
+Zahlen in Klammern sind C#-Zeilen (Beleg `wc -l`), C-Größen sind geschätzt.
+
+| Funktion | Entscheidung | Wie in C |
 |---|---|---|
-| UDP, Handshake, Code-Sperre (`Networking/`, `HandshakeGuard`) | **übernehmen**, Code unverändert | UDP bleibt in 6.0.0 der getestete Standardweg. Der Joiner bindet mit `_net.Start()` Port 0 (Beleg `LiteNetClient.cs:69`), laut Microsoft kommt die Firewall-Abfrage erst bei UDP-`bind()` mit Port ungleich 0. Der Host ist Linux. Ob UDP nach 6.0.0 wegfällt (wie A und C wollen), entscheidet der Zwei-PC-Test des Steam-Wegs, nicht dieser Plan |
-| Steam-Weg (`Steam/`) | **übernehmen, angepasst** (~80 Zeilen) | `FromHandle`, keine eigene Init/Pumpe/Shutdown, Callbacks über `cb_take`, `steam_enter/leave` um den vorhandenen Lock, `HasFriend`-Filter wie heute (`SteamworksApi.cs:255-262`) |
-| Steam-Einladung | **übernehmen** | Callback 337 über den Hook; Start per Einladung bei geschlossenem Spiel über `GetLaunchCommandLine` |
-| Weltkopie (`Snapshots/`) | **übernehmen**, unverändert | |
-| Präsenz und Status | **übernehmen** | `mp_status.json` bekommt `host: "inproc"`, `version`, `reason` (`old_relay_running`, `abi_mismatch`, `steam_off`, `net_stopped`) |
-| Absturzberichte (`Crash/`) | **übernehmen**, +20 Zeilen | `net.crashed` als zweite Quelle; Spielabstürze gehen über `crash_pending.txt` beim nächsten Start raus |
-| Modi | **nur `auto`** in der Bibliothek | `host`/`join`, CLI, `steam-probe`, `steam-exports` bleiben im Entwicklerwerkzeug |
-| Dateikanal (`FileSystem/`) | **übernehmen**, unverändert | `mp|io` wird nicht gebraucht (Schritt 0 No-go unter Linux); bleibt Laborstand |
-| Instanz-Sperre (`InstanceLock.cs`) | **übernehmen** | Schutz gegen ein noch laufendes altes Relay: Netzteil bleibt still, meldet `old_relay_running` |
-| `SteamSetup.GameAlive`, Gnadenfrist | **ersetzen** durch `() => true` | im Prozess lebt das Spiel |
-| Logger | **ersetzen**: nur Datei, kein `Console`, kein `CancelKeyPress` (Beleg `Program.cs:123`) | .NET soll im Spielprozess keine Terminal- oder Signalbehandlung einrichten |
-| Update (`Update/`) | **teils übernehmen** | Abschnitt 3 |
-| Neustart nach Update (`UpdateRestart`, `Program.cs:223-293`) | **streichen** | keine Exe tauscht sich mehr selbst |
+| **UDP** `Networking/RelayListener.cs` (325), `LiteNetClient.cs` (98), LiteNetLib 2.0.0 | **übernehmen, drahtgleich** | LiteNetLib-Teilmenge (~1 000 Zeilen): Verbindungsanfrage mit Versionszeichenkette `momi-mp-udp/2` (`RelayMessages.cs`, `UdpVersion`), Annahme oder Ablehnung mit einem Grundbyte (`RejectReason`), Kanal 0 `ReliableOrdered` mit Ack und Wiederholung, Fragmentierung bis 1 MiB + 1, Ping/Pong, Zeitüberschreitung, Trennung; empfangen wird jede Paketart, die LiteNetLib 2.0 mit den Relay-Einstellungen sendet (einschließlich zusammengefasster Pakete), gesendet nur die nötigen. Der Code wird **nie** gesendet: SRP läuft wie heute als Erstes in der Sitzung (IDs 0, `RelayListener.cs:90, 144`). Host höchstens 8 offene Beweise, 2 je Adresse, 10 s (`RelayListener.cs:27-28`). Joiner bindet Port 0. Abnahme nur gegen das C#-Relay als Gegenstelle |
+| **Handshake und Code-Sperre** `Steam/SteamHandshake.cs` (128), `HandshakeGuard.cs` (145), `WrongCodeTally.cs` (40), `PeerGuards.cs` (97) | **übernehmen, bitgleich** | Abschnitt 4. `HandshakeGuard` mit allen Konstanten (`HandshakeGuard.cs:35-37`) als feste Tabelle mit 4 096 Plätzen statt Dictionary |
+| **Steam-Weg** `SteamworksApi.cs` (319), `SteamFlat.cs` (147), `SteamPeer.cs` (100), `SteamHostListener.cs` (210), `SteamClientTransport.cs` (277), `SteamDoor.cs` (89), `SteamPartnerPin.cs` (30), `SteamOutput.cs` (42) | **übernehmen, vereinfacht** | Steam gehört dem Spiel (AppID 2142790, `SteamWire.cs:14`). Callbacks 1251, 1252, 337 aus dem Ring. Freundesfilter vor `AcceptSessionWithUser` wie `SteamworksApi.cs:255-262`. Sendeflags `Reliable | AutoRestartBrokenSession` (`SteamworksApi.cs:12-14`). Ausgangsschlange je Partner mit Vorrang Zustand > Steuerung > Snapshot > Update; `LimitExceeded` heißt „nächste Runde“, nie Schlaf (heute wartet `SteamPeer.Send` bis 10 s). Senderate 1 MiB/s mit `ScopeGlobal` wirkt jetzt aufs ganze Spiel (beim Nachpatch beobachten). ICE aus (`P2P_Transport_ICE_Enable = 0`), falls Gate A0.6 eine Firewall-Abfrage zeigt; dann sieht der Partner keine IP |
+| **Steam-Einladung** `SteamInvite.cs` (189), `SteamInviteHost.cs` (184), `SteamInviteListener.cs` (144) | **übernehmen** | Rich Presence `connect`, `InviteUserToGame` mit Token (10 min, einmalig), strenges Parsen wie `SteamInvite.TryParse`. Callback 337 aus dem Ring; bei geschlossenem Spiel einmal `GetLaunchCommandLine` beim Start |
+| **Laufzeit, Lebenszeichen** `SteamRuntime.cs` (116), `SteamSetup.cs` (33), `SteamLibrary.cs` (105), `SteamProbe.cs` (244), `SteamExports.cs` (40) | **streichen** | Im Prozess lebt das Spiel, Steam gehört ihm. `steam-probe`/`steam-exports` bleiben C#-Laborwerkzeuge |
+| **Weltkopie** `Snapshots/SnapshotReceiver.cs` (193), Host-Teil in `RelayHost.cs` | **übernehmen** | gleiche Dateien und `snap_*`-Nachrichten, Stücke 900 B (`RelayLimits.cs:22`), Empfang in `*.part`, Umbenennen erst bei `snap_done`, 64 MiB je Datei, höchstens alle 5 s |
+| **Präsenz, Status** `Status/StatusReporter.cs` (64) | **übernehmen** | `mp_status.json` gleiches Schema, dazu `host: "inproc"`, `version`, `reason` (`old_relay_running`, `abi_mismatch`, `steam_off`, `net_stopped`, `crash_marker`) |
+| **Absturzberichte** `Crash/` (354) | **übernehmen** | mtime-Poll von `error_log.json` alle 2 s, `crash_pending.txt` wie heute, ein Bericht je Minute, Teile höchstens 256 KiB. **Verhaltensänderung:** Ein Spielabsturz beendet jetzt auch das Netzteil. Der Partner sieht nur einen Verbindungsabbruch, der Bericht kommt in der nächsten gemeinsamen Sitzung. Mod-Text bei Verbindungsabbruch anpassen |
+| **Modi** `Modes/AutoRelay.cs` (148), `RelayHost.cs` (439), `RelayClient.cs` (216), `Program.cs` (343) | **nur `auto`** | Steuerung über `mp_control.json` mit der Regel aus `AutoRelay.cs:49-60` („unless something below changed, the partner must not be dropped“). `host`/`join` per Kommandozeile bleiben im C#-Relay. Ordnerwahl wie `RelayDirectories.cs:17-52` (jüngste `mp_control.json` gewinnt), Laborinstanz über Umgebungsvariable statt `--instance` |
+| **Host-Umschlag** `RelayHost.BuildRemoteJson` | **ersetzen** | `{"players":[…]}` durch Zusammenfügen der geprüften Zustands-Bytes (höchstens 2 Spieler, `RelayLimits.cs:7`). Nicht bytegleich zu C# (System.Text.Json schreibt Nicht-ASCII als `\uXXXX`), aber inhaltsgleich. Interop-Tests vergleichen geparst, nicht als Bytes |
+| **Dateikanal** `FileSystem/RelayFileStore.cs` (120), `OutFileWatcher.cs` (63) | **übernehmen** | mtime-Poll alle 10 ms statt FileSystemWatcher. Schreiben über `.tmp` und `rename` mit Wiederholung bei Sperre durch Virenscanner wie `WriteRemoteLockedAsync` |
+| **Logs** `Logging/` (99) | **übernehmen, klein** | `momi_mp/relay.log` (Name bleibt, Anleitungen stimmen), Rotation bei 1 MiB, Fremdtext gefiltert wie `SteamWire.CleanName`. Nie Code, Token oder Sitzungsschlüssel |
+| **Update** `Update/` (2 106) | **Laden und Prüfen übernehmen, Einbau neu** | Abschnitt 5 |
+| **Einzelinstanz** `InstanceLock.cs` (55) | **ersetzt** | Mutex nur noch gegen ein altes Relay (1.3) |
 
-## 3. Automatisches Update ohne dauerhaft laufende Exe
+## 3. Netzeingaben mit festen Grenzen
 
-1. **Laden und Prüfen im Spiel:** `UpdateTransfer`, `UpdateBundle` (Ed25519, SHA-256 je Datei), `UpdateStore` unverändert. Erlaubte Namen: `net/MomiMpNet.dll` statt `relay/MomiMpRelay.exe`. Den Proxy tauscht das Update nicht (er hängt nur an der ABI-Version in `momi_host`; eine neue DLL mit anderer ABI meldet `abi_mismatch`).
-2. **Installation bei geschlossenem Spiel (aus B):** Liegt ein geprüftes Bündel bereit, startet das Netzteil einmal `%SystemRoot%\System32\rundll32.exe "<staged>\net\MomiMpNet.dll",MomiApplyUpdate <SpielPid>` mit `CREATE_NO_WINDOW`, zuerst mit `CREATE_BREAKAWAY_FROM_JOB`, bei Fehler ohne (aus C). Der Export führt die vorhandene Logik aus: `UpdateService` wartet auf das geschlossene Spiel, dann `UpdateInstaller` mit Journal, MOMI-Lauf und Rückweg. Getauscht wird `MomiMpNet.dll` (alt → `.bak`). Das hängt **nicht** am Shutdown-Hook und greift auch nach Absturz oder Alt+F4: Beim nächsten Start sieht das Netzteil das ungebaute Bündel und startet den Helfer erneut.
-3. **Invariante:** Aus `staged\` wird nur Code ausgeführt, dessen Signatur vorher geprüft wurde. Eigener Test.
-4. **Rückfall (aus C):** Stirbt der Helfer oder wird er blockiert (`mp_update.json` = `apply_blocked` nach drei Versuchen), zeigt der Mod einmal „Update bereit: Update-Einbauen.bat doppelklicken“. Die `.bat` startet denselben Export sichtbar. Wortlaut mit `design:ux-copy`.
-5. **Linux:** keine Selbstinstallation, wie heute.
-6. **Verworfen:** Installation im Shutdown-Hook (A; hängt daran, dass `data.win` dann frei ist, unbelegt), verstecktes `powershell.exe -ExecutionPolicy Bypass` (C; gängiges Schadcode-Muster), eigene Updater-Exe.
+Regel: Jede Eingabe vom Partner, von Steam und aus Dateien läuft durch einen Parser mit fester Obergrenze, ohne Rekursion und ohne Allokation. Jeder Parser hat ein eigenes libFuzzer-Ziel (clang 23 ist vorhanden und baut `-fsanitize=fuzzer,address`, Beleg 06.12.2026; AFL ist nicht installiert und wird nicht gebraucht).
 
-Was dabei kurz als Prozess läuft: `rundll32.exe` (von Microsoft signiert, ohne Fenster, Netz und Autostart) nur, solange ein Update ansteht, und darin wie heute die MOMI-CLI.
+| Eingabe | Grenze (Beleg) | Parser | Fuzz-Ziel |
+|---|---|---|---|
+| UDP-Datagramm (LiteNetLib-Kopf, Fragmente, Acks) | MTU-Größe, Fragmente höchstens 1 MiB + 1 (`RelayLimits.cs:19`), feste Fenster | `net/udp_lnl.c` | `fuzz_udp` mit zustandsbehaftetem Treiber (Folgen von Datagrammen) |
+| Steam-Nachricht | 512 KiB (`SteamWire.cs:16`) | `net/codec.c` | `fuzz_codec` |
+| Steuerbytes und Handshake (Hello, Challenge, Auth, Accept, Reject) | feste Längen (`SteamHandshake.cs:35-38`), höchstens 512 Byte (`RelayListener.cs:27`) | `net/handshake.c` | `fuzz_handshake` |
+| Relay-Paket (`RelayPacketKind`: JSON, Snapshot-, Crash-, Update-Stück) | wie `RelayPacketCodec.TryDecode` | `net/codec.c` | `fuzz_codec` |
+| JSON vom Partner (Zustand, `mp_msg`, `upd_*`, `snap_*`) und aus Dateien (`out.json`, `mp_control.json`) | 1 MiB, Tiefe 64, keine Tokenliste | `net/json.c`: ein Durchgang prüft Wohlgeformtheit, UTF-8, keine einsamen Ersatzzeichen (C# verwirft sie, `RelayMessages.cs` `PlayerState.Parse`) und liefert die Bereiche der Felder oberster Ebene (`player_id`, `mp_msg`, `players`, Felder von `mp_control.json`). Zustände werden nie aufgebaut, nur geprüft und als Bytes durchgereicht | `fuzz_json` plus Differenztest gegen Pythons `json` (vorhanden) |
+| Update-Bündel (`MMPUPD01`, Manifest, Signatur, Dateien) | 200 MiB (`RelayLimits.cs:46`), Namensregeln (`UpdateBundle.cs:228`) | `net/bundle.c` | `fuzz_bundle` |
+| Rich-Presence-Text, Startzeile, Persona-Namen | 256 Zeichen, Namen 32 (`SteamWire.cs`) | `net/invite.c` | `fuzz_invite` |
 
-## 4. Installation, Rückbau, Selbsttest, Rückfall
+Dazu: ASan/UBSan für alle Unit-Tests, TSan für Ring, Steam-Sperre und Stopp, ein ganzer Sitzungslauf zweier Harness-Prozesse mit ASan/UBSan. Jedes Fuzz-Ziel läuft vor dem ersten Laborlauf mindestens 1 h ohne Befund, im Dauerbetrieb nachts weiter.
 
-**Windows (Mitspielerin):** `Setup.bat` → `Setup.ps1` → `Setup-Shim.ps1 -Action Install` (vorhanden, nie gelaufen; vorher mit `pwsh` parsen):
-1. Spiel geschlossen, SHA-256 der `steam_api64.dll` gegen `known-originals.txt`.
-2. Smart App Control: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState` (0 aus, 1 Enforce, 2 Evaluation; Beleg Learn, „App Control for Business“). Bei 1 kein Proxy, klare Meldung; bei 2 Warnung. Mit geblocktem Proxy startet das Spiel nicht, weil `steam_api64.dll` statisch importiert wird.
-3. Original → `steam_api64_orig.dll`, Proxy kopieren, `Unblock-File`, `MomiMpNet.dll` nach `%LOCALAPPDATA%\MistriaMultiplayer\net\`.
-4. Altes Relay abräumen: Autostart-Verknüpfung löschen, laufendes `MomiMpRelay.exe` beenden (vorhanden: `tools/windows/Common.ps1`), Exe löschen.
+## 4. Krypto und Handshake
 
-Der Umstieg von 5.x ist einmal `Setup.bat` von Hand (der 5.x-Installer kennt keinen Proxy). „Dateien überprüfen“ legt das Original zurück: Spiel läuft solo, der Mod sagt „Verbindungsteil fehlt: Koop reparieren doppelklicken“ (`Setup-Shim-Pruefen.bat`). Nach einem Spiel-Update mit neuer `steam_api64.dll` gilt der Nachpatch-Weg aus `PLAN-V6-NETCODE.md` Abschnitt 4. Rückbau: `Uninstall.ps1` legt das Original zurück und löscht Proxy, `net\` und Marker.
+### 4.1 Was SRP-6a und HandshakeGuard in C brauchen
 
-**Linux (Host):** Startoption `LD_PRELOAD="$LD_PRELOAD${LD_PRELOAD:+:}<datenordner>/momi/libmpshim.so" %command%`. Die Netzteil-Bibliothek liegt daneben und wird vom Shim nachgeladen, nie vorgeladen (läuft so nie in den Hilfsprozessen der Startkette). Installationsschritt in `tools/`: Dateien kopieren, `systemctl --user disable --now` für den Relay-Dienst, Startoption ausgeben. Rückbau: Startoption leeren.
+Bitgleich zu BouncyCastle 2.6.2 (`SteamHandshake.cs`), damit C gegen C# verbindet:
 
-**Selbsttest:** `shim_state` bekommt `net=<0|Fehlercode|inactive|rollback>`. Der Mod zeigt, wenn `mp_status.json` 10 s nach dem Start fehlt, einmal je Sitzung den Grund aus `shim_state` (`create_notification`, Wortlaut mit `design:ux-copy`). Das ist neben Texten, die das Relay nennen, die einzige GML-Änderung.
+- Gruppe RFC 5054, 2048 Bit, g = 2, Hash SHA-256 (`Srp6StandardGroups.rfc5054_2048`).
+- Identität `momi-mp steam <joiner>><host>` (auf UDP beide 0), Passwort = UTF-8 von `RelayProtocol.KeyFor(code)` (`momi-mp/` + Code), bei Einladung `KeyFor(token)` (`SteamHostListener.cs:78`).
+- Formeln wie BouncyCastle: `k = H(N | PAD(g))`, `x = H(s | H(I ":" P))`, `u = H(PAD(A) | PAD(B))`, Host `B = k·v + g^b mod N`, `S = (A·v^u)^b mod N`; Joiner `S = (B − k·g^x)^(a + u·x) mod N`. Prüfung `A mod N ≠ 0` bzw. `B mod N ≠ 0`. Werte als 256 Byte big-endian (`Fixed`).
+- Danach HMAC-SHA256: Schlüssel = HMAC(S, „momi-mp steam key“ | Transkript), M1 = HMAC(Schlüssel, „joiner“ | Transkript), M2 = HMAC(Schlüssel, „host“ | Transkript | M1); Transkript = beide IDs (u64 big-endian), Nonce, Salz, A, B (`SteamHandshake.cs:48-66`). Vergleich in konstanter Zeit.
+- Zufall: Linux `getrandom` (glibc 2.25, unter der Grenze 2.34), Windows `BCryptGenRandom` (die EXE importiert `bcrypt.dll` selbst, Beleg Route-A-Entwurf).
+- Rechenbedarf: Modexp mit 2048-Bit-Modul und Exponenten bis etwa 2 100 Bit, Montgomery-Multiplikation, ganzzahlige Multiplikation und Addition für `a + u·x`, Reduktion mod N, Kodierung. Host-Kosten zwei Modexp je Hello (heute etwa 10 ms, Kommentar in `SteamHandshake.cs`); im Netz-Thread unkritisch.
+- Geheimnisse kurz halten: Code, `x`, `a`/`b`, `S` und Schlüssel nach Gebrauch mit `crypto_wipe` löschen. Grund: Ein Spielabsturz schickt über Sentry Speicher des Spielprozesses an den Hersteller (Gegenprüfung 10.3). Restrisiko bleibt der Sitzungsschlüssel während der Sitzung.
+- `HandshakeGuard`, `WrongCodeTally`, `PeerGuards` brauchen nur Zeit (monoton), Zähler und eine feste Tabelle; keine Krypto.
 
-## 5. Sicherheit gegenüber dem heutigen Relay
+### 4.2 Reicht ein PAKE mit weniger Fremdcode?
 
-| Punkt | heute | Plan |
+Geprüft: CPace über X25519 mit Monocypher (`crypto_elligator_map` + `crypto_x25519` + BLAKE2b, alles in der einen Monocypher-Datei).
+
+- **Sicherheit: gleichwertig.** CPace ist ein symmetrisches PAKE: Wer mitschneidet oder als falscher Partner einen Durchlauf provoziert, kann den Code nicht offline raten; jeder Rateversuch kostet einen Online-Durchlauf, den `HandshakeGuard` drosselt. Das ist genau die Eigenschaft, die SRP-6a hier liefert. Die zusätzliche Eigenschaft von SRP (Server speichert nur einen Verifier) nutzt das Relay nicht, denn der Host leitet den Verifier bei jedem Hello aus dem Klartext-Code ab (`SteamHandshake.Host`).
+- **Ersparnis: klein.** Wegfallen würde nur der Bignum-Teil (~800 Zeilen BearSSL). SHA-256 bleibt ohnehin nötig (Dateihashes im Update-Bündel, `UpdateBundle.cs`), Monocypher ohnehin (Ed25519).
+- **Kosten: groß.** Das Drahtformat bricht. Das C#-Relay müsste CPace auch können; BouncyCastle hat X25519, aber keine Elligator-Abbildung, also eine eigene C#-Portierung, und das Orakel wäre nicht mehr unabhängig. Mischbetrieb altes Relay gegen Netzteil (Host zuerst umstellen, Windows bleibt beim Relay) ginge nicht mehr. CPace ist außerdem noch ein IRTF-Entwurf, SRP-6a ist RFC 5054.
+
+**Entscheidung:** SRP-6a bitgleich mit einer kleinen, konstantzeitigen Bignum-Teilmenge aus BearSSL. CPace bleibt eine Option für eine Version, in der das C#-Relay nicht mehr Gegenstelle sein muss (dann Handshake-Version erhöhen, eigener Plan).
+
+### 4.3 Fremdcode-Liste
+
+Nichts davon ist heruntergeladen. Jede Zeile braucht die Freigabe des Spielers. Zeilenzahlen sind Schätzungen und werden nach dem Download mit `wc -l` ersetzt; jede eingebettete Datei bekommt Quelle, Version und SHA-256 in `third_party/SOURCES.txt`.
+
+| Paket | Quelle | Lizenz | Teil, Zeilen (Schätzung) | Grund |
+|---|---|---|---|---|
+| Monocypher 4.0.2 | monocypher.org, Tarball (Spiegel: GitHub LoupVaillant/Monocypher, Tag 4.0.2) | CC0-1.0 oder BSD-2-Clause, wählbar | `monocypher.c/.h` ~3 300, `optional/monocypher-ed25519.c/.h` ~650 | Ed25519-Prüfung der Update-Bündel (`crypto_ed25519_check`, Standard-Ed25519 mit SHA-512 wie BouncyCastle), `crypto_verify32` (MAC-Vergleich), `crypto_wipe`. Ohne libc lauffähig, passt zum freistehenden Windows-Bau |
+| BearSSL 0.6, Teilmenge | bearssl.org, Tarball `bearssl-0.6.tar.gz` | MIT | `src/int/i31_*` (modpow, montmul, tmont, fmont, ninv31, decode, decmod, encode, muladd, mulacc, reduce, add, sub, bitlen, iszero, rshift) ~900, `src/hash/sha2small.c` ~350, Auszug aus `inner.h` ~200 | 2048-Bit-Modexp für SRP in konstanter Zeit, SHA-256 für SRP, HMAC und Bündeldateien. Freistehend, ohne libc |
+| LiteNetLib 2.0.0 Quelltext | GitHub RevenantX/LiteNetLib, Tag v2.0.0 | MIT | **nur Referenz, nicht eingebettet**, ~10 000 Zeilen C# | genaues Drahtformat der UDP-Teilmenge (Kopfbits, Ack-Fenster, Fragmentkopf, Verbindungsanfrage). Die DLL liegt im NuGet-Cache, ein Dekompilierer fehlt; ohne Quelle müsste das Format aus Mitschnitten gegen das C#-Relay erschlossen werden (+15 h) |
+
+Selbst geschrieben statt Fremdcode: HMAC-SHA256 (~40 Zeilen, Testvektoren RFC 4231), JSON-Prüfer (~300 Zeilen, statt jsmn: jsmn braucht eine Tokenliste, die bei Zuständen mit Tausenden Tokens nicht fest begrenzbar ist), LiteNetLib-Teilmenge, Plattformschicht. Nicht gebraucht: Windows-SDK oder mingw-w64 (Deklarationen von Hand wie heute im Proxy, Importbibliotheken per `llvm-dlltool` aus `.def`-Dateien), OpenSSL, libsodium, jsmn.
+
+## 5. Update ohne Exe
+
+1. **Laden und Prüfen im Spiel (Netz-Thread):** Port von `UpdateTransfer`, `UpdateStore`, `OfferSource` und der Bündelprüfung: Fenster 32 Stücke à 900 B, Fortsetzen nach Abbruch, 200 MiB Grenze und 200 MiB Plattenreserve, Ed25519 mit eingebautem öffentlichem Schlüssel (Konstante aus `Update/update-public.key`), SHA-256 je Datei beim Schreiben, Downgrade-Schutz über `seq`. Bereitgestellt wird nach `momi_mp/update/staged-<seq>/` erst nach bestandener Prüfung. Invariante mit eigenem Test: Aus `staged` wird nur Code geladen oder ausgeführt, dessen Signatur vorher geprüft wurde.
+2. **Bündelinhalt (C#-Seite ändert sich gleich mit):** erlaubt `mod/<pfad>`, `net/mpnet.dll`, optional `loader/steam_api64.dll`; `relay/*.exe` entfällt (`UpdateBundle.cs:35-36, 218`). Das Manifest bekommt `abi`. Ein Bündel wird nur eingebaut, wenn `abi` zum laufenden Ladeteil passt oder das Bündel selbst einen passenden Ladeteil enthält; sonst `mp_update.json` = `needs_setup` und ein Hinweis im Mod (aus der Gegenprüfung).
+3. **Einbau Netzteil (beim nächsten Start, ohne MOMI):** Das Netzteil liegt versioniert als `mpnet-<version>.dll`. Der Ladeteil liest beim Start `net/current` (eine Zeile) und lädt diese Version; das Update schreibt die neue Datei und danach atomar `current`, die vorige bleibt als Rückroll-Ziel. Eine geladene DLL wird dabei nie überschrieben. Rückroll: Marker aus Abschnitt 1.4.
+4. **Einbau Mod und Ladeteil (Windows, im `Shutdown`-Hook):** nach Stopp des Netz-Threads und dem echten `Shutdown`, mit Journal wie `UpdateInstaller` (`update/install.json`, Schritte ohne `exe_swapping`/`restarting`, dazu `loader_swapping`):
+   1. Mod-Ordner `<Spiel>\mods\Multiplayer` gegen den entpackten tauschen (Umbenennen, Sicherung bleibt).
+   2. MOMI starten und warten, höchstens 180 s (Schätzung): `CreateProcessW` mit `CREATE_NO_WINDOW`, stdin aus `NUL`, Ausgabe in `momi-log.txt`, vorher SHA-256 der MOMI-Exe gegen den festen Wert (`tools/windows/Common.ps1:9`); Erfolg wie `Test-MomiLog`. MOMI wird nie im Spiel heruntergeladen (Dropper-Muster); fehlt es, sagt der Mod „Update braucht einmal Setup.bat“.
+   3. Nur wenn das Bündel einen Ladeteil enthält: Exporttabelle der neuen `steam_api64.dll` gegen die Importe der installierten `FieldsOfMistria.exe` prüfen (PE-Export-Verzeichnis, ~120 Zeilen C); fehlt etwas, nicht tauschen. Sonst die geladene `steam_api64.dll` per `MoveFileExW` in `steam_api64.dll.mpold` umbenennen und die neue hinlegen. Microsoft beschreibt genau diesen Weg für eine DLL in Benutzung (learn.microsoft.com, „Dynamic-Link Library Updates“, Beleg im Route-A-Entwurf).
+   4. Jeder Fehler rollt über das Journal zurück. Drei Fehlversuche je Bündel, danach kein automatischer Einbau mehr.
+   Steam zeigt das Spiel währenddessen als „läuft“; ein Neustart wird abgewiesen, ein Wettlauf mit einem neuen Spielstart kann also nicht entstehen. Der Mod kündigt das beim Bereitstellen an.
+5. **Nachholweg beim nächsten Start:** Fehlte der `Shutdown` (Absturz, Alt+F4) oder hielt das Spiel `data.win` noch offen, baut der `InitFlat`-Hook vor dem Weiterreichen ein, **nur wenn** Gate A0.1 zeigt, dass das Spiel seine Assets zu diesem Zeitpunkt noch nicht geöffnet hat. Sonst wartet das Bündel auf das nächste saubere Beenden.
+6. **Handweg:** Nach drei Fehlversuchen oder `needs_setup` zeigt der Mod einmal „Update bereit: Update-Einbauen.bat doppelklicken“. Die `.bat` startet sichtbar ein PowerShell-Skript auf `tools/windows/Common.ps1` (`Assert-GameClosed`, `Invoke-Momi`, `Test-MomiLog`), das das bereitgestellte Bündel einbaut. Sichtbar und vom Menschen gestartet, darum kein Schadcode-Muster. Wortlaut mit `design:ux-copy`.
+7. **Linux:** keine Selbstinstallation, wie heute (`Program.cs:239`). Der Host baut und setzt über `tools/deploy.sh`.
+8. **Verworfen:** `rundll32` mit einem DLL-Export aus `%LOCALAPPDATA%` (Route B; laut Gegenprüfung eine bekannte Missbrauchstechnik), verstecktes `powershell.exe -ExecutionPolicy Bypass` (Route C), eigene Updater-Exe.
+
+Was kurz als Prozess läuft: nur MOMI, einige Sekunden je Update, gestartet aus dem Spielprozess beim Beenden.
+
+## 6. Installation, Rückbau, Selbsttest, Windows-Abwehr
+
+### 6.1 Windows (Mitspielerin)
+
+`Setup.bat` → `Setup.ps1` (Mod, MOMI wie heute) → `Setup-Shim.ps1 -Action Install` (vorhanden, 141 Zeilen, nie gelaufen; vorher in der VM mit PowerShell parsen):
+
+1. Spiel geschlossen (`Assert-GameClosed`), SHA-256 der `steam_api64.dll` gegen `known-originals.txt`.
+2. **Smart App Control:** `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState` (0 aus, 1 Erzwingen, 2 Auswertung; Learn, „App Control for Business“). Bei **1 wird nicht installiert**, mit klarer Meldung (Koop braucht dann eine signierte DLL). Bei **2 kein stilles Installieren**, sondern eine Abfrage mit dem Hinweis, dass Windows später von selbst auf Erzwingen wechseln kann und das Spiel dann nicht startet. Heute fehlt diese Prüfung in `Setup-Shim.ps1` (Beleg `grep`).
+3. Original → `steam_api64_orig.dll`, Proxy kopieren, `Unblock-File`, Netzteil nach `%LOCALAPPDATA%\MistriaMultiplayer\net\`.
+4. **Defender-Quarantäne:** 10 s nach dem Kopieren prüfen, ob Proxy und Netzteil noch da und lesbar sind. Fehlt eine, das Original zurücklegen und melden. Ohne Adminrechte.
+5. Altes Relay abräumen: Autostart-Verknüpfungen (`Remove-OldStartupLinks`), laufendes Relay beenden (`Stop-OwnRelay`), Exe löschen. Der Umstieg von 5.x ist einmal `Setup.bat` von Hand.
+
+**Steam-Dateiprüfung:** „Dateien überprüfen“ und Spiel-Updates legen die Original-`steam_api64.dll` zurück; `steam_api64_orig.dll` und das Netzteil bleiben liegen (Annahme, Community-Quellen). Das Spiel läuft solo. Der Mod erkennt das am fehlenden `shim_state` der laufenden pid und sagt: „Der Koop-Teil fehlt (Steam hat Spieldateien zurückgesetzt). Doppelklicke ‚Koop reparieren‘.“ (`Setup-Shim-Pruefen.bat`, `-Action Check -Repair`, vorhanden).
+
+**Nachpatch nach Spiel-Update:** wie `PLAN-V6-NETCODE.md` Abschnitt 4, dazu neu für Windows: Die Importe der **EXE** werden gegen `expected-imports.txt` geprüft, nicht nur die SHA der DLL (Gegenprüfung 10.1 Nr. 7). Ruft eine neue EXE `InitFlat`, `GetNextCallback` oder `Shutdown` nicht mehr, startet das Netzteil nie oder die Steam-Sperre fehlt. `GetNextCallback` und `Shutdown` stehen schon in der Liste.
+
+**Rückbau:** `Uninstall.ps1` → `Setup-Shim.ps1 -Action Uninstall`: Original zurück, Proxy, `net\`, `.mpold` und Marker weg. Notweg ohne Skript: Dateien überprüfen.
+
+### 6.2 Linux (Host)
+
+Startoption `LD_PRELOAD="$LD_PRELOAD${LD_PRELOAD:+:}<datenordner>/momi/libmpshim.so" %command%` (im Container belegt, P0.1b). `libmpnet.so` liegt daneben und wird nur im Spielprozess per `dlopen` nachgeladen. glibc-Obergrenze 2.34 für beide Dateien, Prüfung mit `objdump -T` im Makefile (vorhanden). Installationsschritt in `tools/`: Dateien kopieren, `systemctl --user disable --now` für den Relay-Dienst, Startoption ausgeben. Rückbau: Startoption leeren.
+
+### 6.3 Selbsttest
+
+- `shim_state` bekommt `net=<up|abi_mismatch|inactive|rollback|load_failed>` und die Netzteil-Version.
+- `flat_ok=1` nur, wenn alle Steam-Funktionen des Netzteils gefunden wurden (Muster `SteamFlat.Probe`); sonst UDP allein und `reason=steam_unsupported`.
+- Der Mod zeigt, wenn `mp_status.json` 10 s nach dem Start fehlt, einmal je Sitzung den Grund aus `shim_state` (`create_notification`, Wortlaut mit `design:ux-copy`). Neben Texten, die das Relay nennen, ist das die einzige GML-Änderung. Das IP-Feld im Koop-Menü bleibt, weil UDP bleibt.
+
+## 7. Sicherheit gegenüber dem heutigen Relay
+
+| Punkt | heute | Route A |
 |---|---|---|
-| Code-Sperre | SRP-6a über Steam, UDP-Verbindungsschlüssel, `HandshakeGuard` | gleicher Code, **gleich** |
+| Code-Sperre | SRP-6a auf beiden Wegen, `HandshakeGuard` | bitgleich in C. **Gleich** |
 | Offene Ports | UDP 7777 am Linux-Host | gleich; Windows-Joiner bindet Port 0. **Gleich** |
-| Steam-Sitzungen | nur Freunde | gleich, über den Callback-Ring |
-| Nach außen | Partner, Steam, MOMI von GitHub mit SHA aus dem signierten Manifest | gleich; mit ICE aus (falls G4 es verlangt) keine IP an den Partner. **Gleich oder besser** |
-| Update | Ed25519, eingebauter Schlüssel, `seq` | gleich, plus Invariante „nur geprüfter Code aus `staged\`“ |
-| Feindliche Eingaben | Fehler beendet das Relay | Fehler kann das Spiel beenden. **Schlechter**, gemildert durch speichersicheres C#, Fangnetze, `SetUnhandledExceptionHandler`, Fuzzing von `RelayPacketCodec` und Handshake |
-| Codesignatur | Exe unsigniert | Proxy und DLL unsigniert. Smart App Control blockt auch DLLs. **Nicht besser**, bei Enforce härter, darum die Prüfung im Installer. Signieren (Artifact Signing, kostenpflichtig) bleibt eine Entscheidung des Spielers |
-| Sentry des Spiels | — | Netzteil-Absturz kann als Spielabsturz an den Hersteller gehen |
+| Steam-Sitzungen | nur Freunde | gleich, Filter auf den Ring-Callbacks |
+| Nach außen | Partner, Steam, MOMI-Download von GitHub mit SHA aus dem signierten Manifest | Partner und Steam; MOMI wird im Spiel nie geladen. **Gleich oder besser** |
+| Update-Vertrauen | Ed25519, eingebauter Schlüssel, SHA je Datei, `seq` | gleich in C, dazu `abi`, Invariante „nur geprüfter Code aus `staged`“, Exportprüfung vor Ladeteil-Tausch. **Gleich** |
+| Feindliche Eingaben | Fehler beendet das Relay | Fehler kann das Spiel beenden. **Schlechter**, gemildert durch Abschnitt 3 (feste Grenzen, keine Allokation im Netzpfad, Fuzzing, Sanitizer) und den Marker |
+| Fremde Laufzeit im Spiel | — | keine (kein GC, keine Signal-Handler, kein `libcrypto`). **Besser als Route B** |
+| Speicherabbild an den Hersteller (Sentry des Spiels) | Geheimnisse in eigenem Prozess | Geheimnisse im Spielprozess. **Schlechter**, gemildert durch `crypto_wipe` nach dem Handshake; Sitzungsschlüssel bleibt Restrisiko |
+| Codesignatur | Exe unsigniert | Proxy und Netzteil unsigniert; SAC blockt auch DLLs (Learn, „Smart App Control“). **Nicht besser**, bei Erzwingen härter (Spiel startet nicht), darum Setup-Prüfung. Signieren (Artifact Signing, kostenpflichtig) bleibt Entscheidung des Spielers |
+| Globale Steam-Einstellungen | gelten im Relay-Prozess | gelten im Spielprozess; harmlos, solange das Spiel kein eigenes Steam-Netzwerk nutzt (Nachpatch beobachtet es) |
 
-## 6. Bewertung
+EULA-Punkt aus `PLAN-V6-NETCODE.md` Abschnitt 10 gilt unverändert (keine Rechtsberatung).
 
-Punkte je Kriterium 0 bis 10, gewichtet (Gewicht × Punkte / 10).
+## 8. Arbeitspakete
 
-| Kriterium (Gewicht) | A: C-Port | B: NativeAOT | C: Rust |
+### 8.1 Dateiaufteilung (Grundlage für parallele Arbeit)
+
+`native/net/`: `mpnet.h` (ABI zum Ladeteil), `plat.h` mit `plat_linux.c` und `plat_win.c` (Thread, Sperre mit Zeitlimit, Zeit, Zufall, Dateien atomar, mtime, Sockets, Log, Prozessstart nur Windows), `crypto.c` (SHA-256-Hülle, HMAC), `srp.c`, `handshake.c`, `guard.c`, `json.c`, `codec.c`, `udp_lnl.c`, `steam.c`, `invite.c`, `files.c`, `session.c`, `auto.c`, `snapshot.c`, `crash.c`, `update.c`, `bundle.c`, `install_win.c`, `net_main.c`. `native/third_party/`, `native/tests/` (Unit, `fuzz_*.c`, Interop-Skripte). Das Makefile nimmt `$(wildcard net/*.c)`, damit parallele Pakete es nicht anfassen. `mpnet.h`, `plat.h` und die Schnittstellen-Header aller Module legt AP1 an; danach ändert sie nur, wer es vorher in `ANSAGEN.md` angekündigt hat.
+
+### 8.2 Pakete
+
+| # | Paket | Dateien | h | Abnahme | Welle |
+|---|---|---|---|---|---|
+| AP0 | **Gates** A0.1 bis A0.7 (8.4) | Labor, VM, Laptop | 20 | je Gate Ergebnis mit Beleg in `docs/v6-gates-2026-12-06.md`; Abbruchregeln 8.4 | 0 |
+| AP1 | Gerüst: alle Header, Makefile Linux und Windows (freistehend), Fremdcode einbetten (nach Freigabe), Testläufer, Fuzz-Gerüst | `net/*.h`, `Makefile`, `third_party/`, `tests/` | 8 | leeres Netzteil baut für beide OS, `make test` grün, glibc ≤ 2.34, Importe Windows nur KERNEL32/WS2_32/bcrypt | 0 (nach Freigabe) |
+| AP2 | Plattformschicht Linux | `plat_linux.c` | 8 | Unit-Tests mit ASan/TSan, Sperre mit Zeitlimit, atomares Schreiben | 1 |
+| AP3 | Plattformschicht Windows | `plat_win.c` | 8 | baut freistehend; Tests laufen in der VM (AP18) | 1 |
+| AP4 | Ladeteil Linux: Hooks `GetNextCallback`/`Shutdown`, Ring, `steam_mu`/`steam_dead`, Ladethread, `dlopen`, Marker, `current`, Rückroll, `shim_state` | `shim-spike/shim.c`, `harness.c`, `labfake.c` | 10 | Harness-Fälle `real`, `fake`, `marker`, `foreign`, neu `callbacks`, `shutdown`, `rollback`; Ring und Sperre unter TSan | 1 |
+| AP5 | Ladeteil Windows: dasselbe, `gen_def.py` mit zwei weiteren Stubs, `LoadLibraryExW`, Einbau-Haken im `Shutdown` | `steam_api64_proxy.c`, `gen_def.py`, `test_gen_def.py` | 10 | baut mit clang/lld-link, Exporte und Importe wie erwartet; Lauf in der VM (AP18) | 1 |
+| AP6 | Krypto und SRP: SHA-256/HMAC, SRP-6a Host und Joiner, `crypto_wipe` | `crypto.c`, `srp.c`, `handshake.c` | 18 | RFC-4231-Vektoren, SRP-Vektoren aus einem C#-Testhelfer mit festen `a`, `b` (BouncyCastle `Srp6Utilities`), Handshake C gegen C# im Interop-Lauf (AP16) | 1 |
+| AP7 | Wächter: `HandshakeGuard`, `WrongCodeTally`, `PeerGuards` | `guard.c` | 8 | portierte Fälle aus `SecurityHardeningTests.cs`, `HardeningTests.cs` | 1 |
+| AP8 | JSON und Codec: Prüfer, Feldsuche, `RelayPacketCodec`, Steuerbytes, `mp_control.json` | `json.c`, `codec.c` | 16 | portierte Fälle aus `RelayPacketCodecTests.cs`, `RelayMessageTests.cs`; Differenztest gegen Python; `fuzz_json`, `fuzz_codec` je 1 h | 1 |
+| AP9 | UDP: LiteNetLib-Teilmenge | `udp_lnl.c` | 40 | C-Host gegen C#-Joiner und umgekehrt auf Loopback: Verbindung, falsche Version, Sitzung voll, Zustand 1 MiB, Paketverlust 10 % (Testproxy), Trennung, Zeitüberschreitung; `fuzz_udp` 1 h | 1 |
+| AP10 | Steam-Schicht und Einladung, dazu Steam-Attrappe als Brücke: `labfake.c` spricht Messages über AF_UNIX-Datagramme, ein C#-Test-`ISteamApi` spricht dasselbe | `steam.c`, `invite.c`, `labfake.c`, C#-Testprojekt | 30 | zwei Harness-Prozesse über die Attrappe; C gegen C# über die Brücke; `fuzz_invite` | 1 |
+| AP11 | Weltkopie | `snapshot.c` | 12 | portierte Fälle aus `HostSnapshotTests.cs`, `SnapshotReceiverTests.cs`, 64 MiB + 1 Byte abgelehnt | 1 |
+| AP12 | Absturzberichte | `crash.c` | 8 | portierte Fälle aus `CrashReportTests.cs` | 1 |
+| AP13 | Update im Spiel: Transfer, Store, Bündelprüfung, Bereitstellen, `abi`; C#-Seite: Namensregel und `abi` in `update-pack` | `update.c`, `bundle.c`, C# `Update/` | 26 | portierte Fälle aus `UpdateBundleTests.cs`, `UpdateTransferTests.cs`, `UpdateOverUdpTests.cs`; falsche Signatur, altes `seq`, `../`-Namen, Abbruch und Fortsetzen; `fuzz_bundle` 1 h | 1 |
+| AP14 | Setup, Rückbau, Nachpatch: SAC-Prüfung, Defender-Nachprüfung, Altrelay abräumen, Linux-Schritt, EXE-Importprüfung, `Update-Einbauen.bat` | `Setup-Shim.ps1`, `tools/windows/*`, `tools/nachpatch.sh`, `tools/` Linux | 14 | VM (AP18): Install, Check, Repair, Uninstall, SAC 0/1/2 nachgestellt, Quarantäne nachgestellt (Datei löschen) | 1 |
+| AP15 | **Sitzungskern:** `auto`, Host, Join, beide Wege, Bindung/Neubindung, Status, Dateikanal, Ausgangsschlangen, Bye/Ping/Leerlauf, Mutex gegen Altrelay, Netz-Thread-Schleife | `session.c`, `auto.c`, `files.c`, `net_main.c` | 40 | portierte Fälle aus `RelayHostTests.cs`, `ClientLoopTests.cs`, `RemoteWriteTests.cs`, `OutFileWatcherTests.cs`, `StatusReporterTests.cs`; Sitzungslauf zweier Harness-Prozesse unter ASan/UBSan | 2 |
+| AP16 | Robustheit und Interop gesamt: alle Fuzz-Ziele, TSan-Lauf, Stopp-Zeiten, Marker, Mischbetrieb C gegen C#-Relay auf UDP und über die Steam-Brücke in beiden Rollen | `tests/` | 14 | Abschnitt 9.1 vollständig grün | 3 |
+| AP17 | Einbau Windows im `Shutdown`-Hook: Journal, MOMI-Start, Exportprüfung, `MoveFileExW`, Rückweg, drei Versuche | `install_win.c` | 22 | in der VM (AP18) mit hartem Beenden an jeder Journalstufe | 2 |
+| AP18 | **Meilenstein M1, Linux-Labor** (9.2): Host ohne Relay-Dienst, Windows bleibt beim alten Relay (Mischbetrieb) | Labor | 14 | SD1 bis SD8, T5, 60 min, Bild- und Takt-Maxima wie Schritt 0 | 3 |
+| AP19 | Windows-VM (9.3) | VM | 18 | alle Punkte 9.3 grün | 4 |
+| AP20 | Mod-Texte und Doku: Gründe, „Koop-Teil fehlt“, Verbindungsabbruch ohne Sofortbericht, LIES-MICH mit erstem Satz, Anleitung; Texte mit `design:ux-copy` | `mod/gml/*` (nur Texte), `docs/` | 10 | Anleitungen nennen kein Relay mehr | 4 |
+| AP21 | Zwei-PC-Abnahme (9.4) | beide PCs | 12 | alle Punkte 9.4 grün, kein `MomiMpRelay` im Prozessbaum auf beiden Seiten | 5 |
+| | **Summe** | | **~365** (Spanne 310 bis 440; +12 h bei rotem A0.4; +15 h ohne LiteNetLib-Quelle) | | |
+
+### 8.3 Reihenfolge und Parallelität
+
+- **Welle 0, nacheinander:** AP0 (läuft schon: A0.1/A0.2 in Spur `v6c:gates`, Labor 6), dann AP1. AP1 braucht die Fremdcode-Freigabe; ohne sie lässt sich das Gerüst mit leeren Krypto-Stummeln bauen.
+- **Welle 1, parallel (bis zu zehn Agenten, getrennte Dateien):** AP2, AP3, AP4, AP5, AP6, AP7, AP8, AP9, AP10, AP11, AP12, AP13, AP14. Alle hängen nur an den Headern aus AP1. Paare, die sich absprechen müssen: AP4/AP5 (gleiche `mpnet.h`-Seite), AP6/AP7 (Guard ruft Handshake-Ergebnis), AP9/AP10 (gemeinsame Transportschnittstelle in `session.h`), AP11/AP12/AP13 (Codec aus AP8, solange AP8 läuft gegen den Header).
+- **Welle 2, nacheinander:** AP15 (Sitzungskern) setzt alles aus Welle 1 zusammen und ist der Engpass. AP17 läuft parallel dazu (hängt an AP5 und AP13).
+- **Welle 3:** AP16 und AP18. Ab M1 läuft der Host ohne Exe.
+- **Welle 4:** AP19, parallel AP20.
+- **Welle 5:** AP21, danach Ausgabe als 6.0.0.
+
+Kritischer Pfad: AP0 (20) → AP1 (8) → längstes Paket der Welle 1 (AP9, 40) → AP15 (40) → AP16/AP18 (14) → AP19 (18) → AP21 (12) = etwa **150 h**. Die übrigen rund 215 h laufen daneben.
+
+### 8.4 Gates mit Abbruchregel
+
+| Gate | Prüfung | Wo | Rot heißt |
+|---|---|---|---|
+| A0.1 | Kommt `InitFlat` vor dem Öffnen der Assets (`data.win`)? | Linux-Labor, `gates.c` (läuft) | Nachholweg beim Start (5.5) entfällt |
+| A0.2 | Ruft das Spiel `SteamAPI_Shutdown` beim normalen Beenden, aus welchem Thread, und welche Dateien sind dann offen? Beenden 20× (Menü, Alt+F4) mit laufendem Testthread | Linux-Labor (läuft) | Einbau im `Shutdown`-Hook entfällt, nur Nachholweg oder Handweg |
+| A0.3 | Callback-Hook mit echtem Steam (zwei Konten): kommen 1251 und 337 an, bleibt das Spiel bei unbekannten IDs stabil? Abstände der Hook-Aufrufe bei Ladebildschirm, Szenenwechsel, Pause, minimiert, Overlay offen; Einladung über das Overlay mit offenem Menü | zwei PCs, Linux zuerst | Steam-Weg in dieser Form tot, nur UDP |
+| A0.4 | Messages, Friends, Rich Presence 10 min aus einem zweiten Thread, Overlay an; Beenden während laufender Steam-Aufrufe | zwei PCs | Ausweichplan Steam im Spielthread (+12 h) |
+| A0.5 | Proxy und Netzteil mit Defender-Echtzeit-, Cloud- und Verhaltensschutz; SAC im Auswertungsmodus mit Ereignissen 3076/3077 | Windows-VM | bei Quarantäne vor dem Bau über Signatur entscheiden |
+| A0.6 | Firewall-Abfrage für `FieldsOfMistria.exe` bei UDP-Beitritt (Port 0) und Steam-Weg mit ICE an/aus; die Learn-Aussage „Abfrage erst bei `bind()` mit Port ≠ 0“ stammt aus der XP-Zeit | Windows-VM | ICE aus; bei UDP-Abfrage Hinweis in der Anleitung |
+| A0.7 | Beenden-Verhalten unter Windows: Reihenfolge `Shutdown`-Hook gegen Thread-Abräumen bei `ExitProcess`, Dateisperren auf `data.win` beim Beenden. Mit einem Mess-Proxy ohne Netzteil (nur Log) | Laptop der Mitspielerin, nur mit Zustimmung; die VM kann das Spiel ohne GPU vermutlich nicht starten | Einbau im Hook auf Windows entfällt, Handweg wird Standard |
+
+## 9. Testplan
+
+### 9.1 Offline, ohne Spiel (jeder Bau)
+
+- Unit-Tests aller Module mit ASan/UBSan; Ring, Sperre und Stopp mit TSan. Die C#-Testdateien (7 619 + 615 + 393 Zeilen, Beleg) sind die Fallliste; jedes Paket portiert seine Fälle.
+- Fuzzing mit libFuzzer: `fuzz_udp`, `fuzz_codec`, `fuzz_handshake`, `fuzz_json`, `fuzz_bundle`, `fuzz_invite`. Vor M1 je 1 h ohne Befund, danach nachts.
+- **C#-Relay als Gegenstelle, UDP:** Harness mit Netzteil als Host, `MomiMpRelay join` auf Loopback als Joiner und umgekehrt, je mit eigenem Datenordner. Fälle: richtiger Code, falscher Code fünfmal → Sperre 30 s, Sitzung voll, falsche Version, Zustand 1 MiB, Snapshot 64 MiB + 1 Byte, Crash-Bericht, Update-Bündel mit `seq+1` ganz übertragen, Partner bricht ab, Paketverlust und Umordnung über einen kleinen UDP-Testproxy (Teil von AP9).
+- **C#-Relay als Gegenstelle, Steam:** über die Steam-Brücke (AP10) dieselben Fälle in beiden Rollen, dazu Einladung mit Token.
+- SRP- und Ed25519-Vektoren aus dem C#-Testprojekt; Bündel aus `update-pack` werden vom C-Code geprüft und umgekehrt.
+- Windows-Bau: clang/lld-link, Importe nur KERNEL32, WS2_32, bcrypt; Exporte des Proxys gegen die Depot-DLL mit `gen_def.py`.
+
+### 9.2 Labor Linux (zwei Spielkopien, Laborattrappe)
+
+`tools/lab.sh` ohne `relay`-Kommando, Attrappe mit Messages-Brücke zwischen den Kopien. SD1 bis SD8 und T5 grün; Bild- und Takt-Maxima gegen Schritt 0 ohne neue Ausreißer; 60 min Dauerlauf mit Snapshot alle 5 min, RSS flach; Marker: zwei frühe Abbrüche → `inactive`, Rückroll nach Update-Abbruch; altes Relay läuft → `old_relay_running`; Mischbetrieb Kopie a mit Netzteil, Kopie b mit C#-Relay über UDP; Containerstart über `_v2-entry-point`; Spiel 20× beenden während der Sitzung ohne Absturz und ohne Hängen.
+
+### 9.3 Windows-VM ohne GPU
+
+Das Spiel startet dort vermutlich nicht (Annahme). Geprüft wird mit einer Harness-EXE namens `FieldsOfMistria.exe` gegen die echte `steam_api64_orig.dll` ohne Steam: Proxy lädt, Forwarder gehen, Netzteil startet nach `InitFlat` und tritt per UDP dem Linux-Labor bei, `Shutdown`-Hook stoppt in unter 1 s, Sperre mit Zeitlimit auch bei hart beendetem Netz-Thread, Einbau-Journal mit hartem Beenden an jeder Stufe rollt zurück, `MoveFileExW` auf die geladene DLL, MOMI-Lauf mit Logprüfung, Gates A0.5 und A0.6, `Setup-Shim.ps1` Install/Check/Repair/Uninstall, „Dateien überprüfen“ nachgestellt, Quarantäne nachgestellt.
+
+### 9.4 Zwei PCs (Host Linux, Laptop Windows, echtes Steam, zwei Konten)
+
+Einladung bei laufendem und geschlossenem Spiel; Beitritt über UDP und über Steam; falscher Code fünfmal → Sperre; eine Stunde Spielen mit Weltkopie; Deckel zu und auf, Energiesparmodus, Sleep; Spiel auf einer Seite hart beenden (Partner meldet Abbruch, Bericht kommt in der nächsten Sitzung, Marker greift erst beim zweiten Mal); Update 6.0.0 → 6.0.1 Ende zu Ende mit Einbau beim Beenden; danach „Dateien überprüfen“ und `Koop reparieren`; keine Firewall-Abfrage; kein `MomiMpRelay` im Prozessbaum.
+
+## 10. Die drei größten Risiken
+
+| # | Risiko | Gegenmaßnahme |
+|---|---|---|
+| 1 | **Ein C-Fehler im Netzteil beendet das Spiel**, ausgelöst vom Partner, von einem Fremden am UDP-Port vor der Anmeldung oder von einer Datei | Abschnitt 3: feste Grenzen, keine Allokation im Netzpfad, keine Rekursion, sechs Fuzz-Ziele, Sanitizer, ein Thread; Marker mit Schwelle zwei und Rückroll nach Update; C#-Relay als Notbetrieb |
+| 2 | **Steam im fremden Prozess:** Steam aus zwei Threads, Callbacks über die Pumpe des Spiels (steht beim Laden?), `Shutdown` beim Beenden unklar, Abgriff bricht bei Spiel-Updates | Gates A0.2 bis A0.4 und A0.7 vor dem Bau des Steam-Wegs, Steam-Sperre mit Zeitlimit, Ausweichplan Steam im Spielthread, UDP als zweiter Weg, Nachpatch mit EXE-Importprüfung |
+| 3 | **Windows-Vertrauen:** SAC oder Defender blocken den unsignierten Proxy, dann startet das Spiel nicht; SAC kann später kippen | SAC-Prüfung (1 nicht installieren, 2 nur nach Abfrage), Quarantäne-Nachprüfung, erster Satz der Anleitung „Dateien überprüfen“, Gate A0.5; Signatur bleibt Kostenentscheidung des Spielers |
+
+Kleiner: Umfang und Drift beim Neuschreiben (Gegenmittel: bitgleiches Format, C#-Fälle als Spezifikation, Mischbetrieb als Dauertest); LiteNetLib-Feinheiten (Fragment- und Ack-Grenzfälle) ohne Quelle nur aus Mitschnitten; Steam zeigt „läuft“ während des Einbaus; Sofort-Absturzbericht an den Partner fällt weg; Drahtformat bleibt bis 6.0.0 eingefroren.
+
+## 11. Belegt, angenommen, offen
+
+- **Belegt (06.12.2026):** Relay 8 271 Zeilen, Tests 8 627; UDP beweist den Code per SRP in der Sitzung, Version `momi-mp-udp/2` (`RelayListener.cs`, `RelayMessages.cs`); SRP-Parameter und MACs (`SteamHandshake.cs`); Grenzen (`RelayLimits.cs`); Callback-IDs und 264 Byte (`SteamFlat.cs:30-32`); Importliste mit `GetNextCallback`, `Shutdown`, `GetAPICallResult` (`expected-imports.txt`); Bündel verlangt heute `relay/MomiMpRelay.exe` (`UpdateBundle.cs:218`); `Setup-Shim.ps1` ohne SAC-Prüfung; clang 23 mit libFuzzer vorhanden, AFL nicht; `dotnet` vorhanden; LiteNetLib nur als DLL im NuGet-Cache.
+- **Annahmen:** Steam aus zwei Threads verträglich; das Spiel ignoriert unbekannte Callback-IDs; `Shutdown` wird beim Beenden gerufen; `InitFlat` vor den Assets; „Dateien überprüfen“ lässt Zusatzdateien liegen; Port 0 löst unter Windows 11 keine Firewall-Abfrage aus; das Spiel läuft nicht in der VM ohne GPU; Zeilenzahlen des Fremdcodes.
+- **Offen:** Ergebnisse A0.1 bis A0.7; Dauer eines MOMI-Laufs; Kosten einer Codesignatur; ob UDP nach dem Zwei-PC-Test des Steam-Wegs je wegfällt (nicht in 6.0.0).
+
+## Anhang A. Warum nicht NativeAOT oder Rust: Entscheidung des Spielers für C
+
+Die Bewertung des Vorgängerplans (Stand 06.12.2026, Commit b6efd06) bleibt hier unverändert stehen. Sie sah Route B vorn, weil sie den getesteten C#-Code fast unverändert mitnimmt.
+
+| Kriterium (Gewicht) | A: C | B: NativeAOT | C: Rust |
 |---|---|---|---|
 | Zuverlässigkeit im Spielprozess (30) | 4 → 12 | 7 → 21 | 7 → 21 |
 | Windows und Linux gleichwertig (20) | 8 → 16 | 6 → 12 | 7 → 14 |
@@ -129,118 +316,24 @@ Punkte je Kriterium 0 bis 10, gewichtet (Gewicht × Punkte / 10).
 | Wartbarkeit nach Spiel-Updates (10) | 4 → 4 | 8 → 8 | 6 → 6 |
 | **Summe** | **52** | **72,5** | **64,5** |
 
-Begründung:
+Der Spieler hat sich trotzdem für C entschieden: keine .NET-Laufzeit und kein Rust im Spielprozess. Was das heißt:
 
-- **Zuverlässigkeit.** A: rund 5 000 Zeilen neues C plus 6 000 Zeilen eingebetteter Krypto- und Parsercode, die Fremdeingaben im Spielprozess verarbeiten; jeder Speicherfehler beendet das Spiel. B: getesteter Code (8 627 Zeilen Tests, `wc -l`), speichersicher außer an den Steam-Lesestellen, UDP bleibt als bewährter Weg. Abzug für die fremde Laufzeit im Spiel (TLS, Signale, GC) und ungefangene Ausnahmen, beides Gate G1. C: Rust ist speichersicher, Paniken sind fangbar, und Steam läuft nur im Spielthread. Abzug für den Neubau von rund 6 100 Zeilen mit Verhaltensdrift und für den Wegfall von UDP. B und C liegen gleich; B gewinnt, weil das Risiko von B im Gate messbar ist, die Drift von C erst im Betrieb.
-- **Windows/Linux.** A baut beide Ziele mit der vorhandenen clang/lld-Kette unter Linux. C braucht `rustup` und `cargo-xwin` (Downloads), linkt aber in eine Datei je OS. B: NativeAOT kann nicht über OS-Grenzen bauen (Beleg Learn, „Cross-compilation“); der Windows-Build braucht die Windows-VM mit MSVC-Build-Tools, und Windows bekommt zwei Dateien.
-- **Update.** B wartet über einen von Microsoft signierten Helfer auf das Spielende und nutzt den vorhandenen Installer unverändert, unabhängig vom Shutdown-Hook. A installiert im Shutdown-Hook und hängt an zwei unbelegten Verhalten. C startet ein verstecktes PowerShell mit `-ExecutionPolicy Bypass`, das B selbst als Schadcode-Muster verwirft.
-- **Sicherheit.** C ohne Port und mit Speichersicherheit vorn. B ist exakt der heutige Stand plus Absturzkopplung. A hat eigene C-Parser im Spiel.
-- **Aufwand.** A 310 h, C 228 h, B 110 h (Entwurfszahlen); dieser Plan 125 h.
-- **Wartbarkeit.** Nach einem Spiel-Update betreffen alle drei denselben Proxy und dieselbe Importliste (`GetNextCallback` kommt in `expected-imports.txt`). B hat danach nur eine Codebasis für Netz-Logik; A und C halten das C#-Relay als Orakel und Notbetrieb daneben, zwei Codebasen driften.
+- **Bewusst angenommen:** etwa dreimal so viel Aufwand wie B (365 h statt 125 h), eigene C-Parser für Partnereingaben im Spiel, zwei Codebasen für die Netzlogik (C im Spiel, C# als Orakel und Herausgeberwerkzeug).
+- **Was sich dadurch gegenüber der Bewertung verbessert:** UDP bleibt (die Bewertung zog A dafür Punkte ab), dazu Ladeteil und Netzteil getrennt mit Rückroll (aus B), Abschnitt 3 mit festen Grenzen und Fuzzing, Steam-Sperre mit Zeitlimit. Wegfallen die B-eigenen Risiken: GC im Prozess, Signal-Handler von .NET, `libcrypto` im Container, `Process`/`SIGCHLD`, statischer TLS bei `dlopen`, NativeAOT-Bau nur auf Windows, `rundll32`-Helfer.
+- **Was gleich schlecht bleibt:** Absturzkopplung ans Spiel, unsignierte DLLs unter SAC, Steam im fremden Prozess.
 
-Stichproben an Code und Doku (06.12.2026): Relay 8 271 Zeilen, Callback-IDs 1251/1252/337 und 264 Byte (`SteamFlat.cs:30-32`), Steam-Lock (`SteamworksApi.cs:19`), Grenzen (`RelayLimits.cs`: 2 Spieler, 1 MiB, Stücke 900/1 024 B), `UnsyncedReceiveEvent` (`LiteNetClient.cs:59`), Importliste mit `Shutdown` und `GetNextCallback`, ohne Friends und Messages: **bestätigt**. NativeAOT ohne Entladen und ohne Cross-OS-Bau, SAC-Registry 0/1/2: **bestätigt** (Learn). ILCompiler-Paket fehlt im NuGet-Cache, kein `cargo`/`rustc`, `dotnet` 10 vorhanden: **bestätigt**. Abweichungen: A nennt 3 812 Zeilen C#-Tests, gezählt sind 8 627 (7 619 + 615 + 393). A nennt 24 Steam-Importe der EXE, die Liste hat 26 Einträge einschließlich zweier `SteamGameServer_*`. Lücke in B: kein Shutdown-Hook (hier behoben). Lücke in allen drei: `SetUnhandledExceptionHandler` nicht erwähnt.
+## Anhang B. Gegenprüfung des Vorgängerplans: was daraus in C geworden ist
 
-## 7. Arbeitspakete, Reihenfolge, Abnahme
-
-Vorher vom Spieler freizugeben (nicht Teil der Stunden): Download des NativeAOT-ILCompiler-Pakets, ein Build-Image oder Sysroot mit glibc ≤ 2.34, MSVC-Build-Tools auf der Windows-VM.
-
-| # | Paket | h | Abnahme |
-|---|---|---|---|
-| **AP1** | **Gate G1, Linux:** Minimal-Bibliothek (LiteNetLib, BouncyCastle, System.Text.Json mit Quellgenerator) als NativeAOT bauen, vom Shim-Ladethread nach `InitFlat` laden, im Labor nativ und im SLR-4-Container | 8 | (1) `dlopen` ohne Fehler „static TLS block“, nativ und im Container. (2) `objdump -T` höchstens `GLIBC_2.34`, `readelf -d` nur libc/libm/libdl/libpthread. (3) Absichtliche Ausnahme auf Threadpool, Timer und LiteNetLib-Thread: `SetUnhandledExceptionHandler` fängt sie, Spiel läuft. (4) Absichtlicher Spielabsturz landet weiter in `error_log.json`. (5) Bild-Max und Takt-Max im Bereich von Schritt 0, auch mit `GC.Collect` im Sekundentakt. (6) 20-mal Spiel beenden während der Sitzung: kein Absturz beim Prozessende; dabei festhalten, ob `SteamAPI_Shutdown` gerufen wird. (7) Größe und Ladezeit notiert, RSS nach 10 min höchstens 80 MB über dem Lauf ohne Netzteil. **Rot bei (1), (3) oder (6) ohne Abhilfe: Route B stoppen, Route C prüfen** |
-| **AP2** | **Gate G2, Steam im Prozess (zwei PCs, echtes Steam):** `GetNextCallback`-Hook mit Ring, Shutdown-Hook mit `steam_mu`, Netzteil ruft 10 min Friends, Rich Presence, Messages aus eigenem Thread, Overlay an | 4 | 1251 und 337 kommen im Ring an, das Spiel bekommt alle Callbacks unverändert, kein Absturz, keine verlorenen Callbacks im Shim-Log, Beenden während laufender Steam-Aufrufe ohne Absturz. **Rot: Ausweichplan aus 1.2 (Steam-Arbeit im Hook auf dem Spielthread), +12 h** |
-| **AP3** | **Gate G3, Windows-VM:** Bibliothek auf der VM bauen, im Harness mit `fake_steam.c` per `LoadLibraryExW` laden, UDP-Beitritt zum Linux-Labor, `rundll32 …,MomiApplyUpdate` gegen einen Wegwerf-Spielordner, Defender-Echtzeitschutz an, SAC im Evaluation-Modus mit Audit-Policy (Ereignisse 3076/3077) | 6 | Laden, Beitritt und Helfer-Lauf grün; Defender meldet nichts; die Audit-Ereignisse für Proxy und DLL sind dokumentiert. **Rot bei Defender-Quarantäne: vor dem Bau über Signatur entscheiden** |
-| **AP4** | **Projekt teilen (B1):** Bibliotheksprojekt aus denselben Quellen ohne `Program.cs`, `UpdateCli.cs`, `SteamProbe.cs`, `SteamExports.cs`; `JsonSerializerContext` für die vier Reflexionsstellen (`RelayMessages.cs:190`, `Program.cs:303`, `SteamInvite.cs:23`, `UpdateInstaller.cs:72`); `InvariantGlobalization`; Logger ohne `Console` | 10 | `dotnet publish` ohne AOT- und Trim-Warnungen, alle vorhandenen Relay-Tests grün gegen die geteilten Quellen, Relay-Exe baut weiter |
-| **AP5** | **`NetHost` (B2):** Exporte `momi_net_start` (und `momi_net_stop` nur für den Harness), Fangnetz an jedem Einstieg, `SetUnhandledExceptionHandler`, `net.crashed`, Neustart-Schleife, nur Modus `auto` | 9 | Einstiegs-Test: jeder Rückruf mit eingespeister Ausnahme, Prozess lebt; dritte Ausnahme in 10 min → `net_stopped` |
-| AP6 | Shim Linux (B4 + Shutdown-Hook): Ladethread, `momi_host`, Callback-Ring, `steam_mu`/`steam_dead`, Marker `net.running`/`net.crashed` mit Rückroll, `GetNextCallback` in `expected-imports.txt` | 12 | `make test` grün (glibc, Exporte, Harness-Fälle `real`, `fake`, `marker`, `foreign`, neu `callbacks`, `shutdown`); Ring mit ASan, UBSan, TSan |
-| AP7 | Steam im Prozess, C#-Seite (B3): `FromHandle`, keine Init/Pumpe/Shutdown, `cb_take`, `steam_enter/leave` um `_lock`, `GameAlive` → `true` | 6 | Unit-Tests mit Stub-Steam; Harness lädt Shim + Netzteil ohne Spiel |
-| AP8 | **Meilenstein M1, Linux-Labor:** zwei Spielkopien, Laborattrappe, UDP und Dateikanal | 8 | SD1 bis SD8 und T5 grün, 60 min Dauerlauf, RSS flach, Marker-Rückroll, altes Relay läuft noch → `old_relay_running`. Danach läuft der Host ohne Relay-Dienst; Windows bleibt beim alten Relay (Mischbetrieb, Draht unverändert) |
-| AP9 | Proxy Windows (B5): Ladethread, Ring, Shutdown-Hook, `gen_def.py` mit zwei weiteren Stubs | 8 | Harness auf der VM: Forwarder gehen, Netzteil startet nach `InitFlat`, Shutdown-Hook sperrt Steam |
-| AP10 | Build-Kette (B8): Linux mit glibc ≤ 2.34, Windows auf der VM | 6 | reproduzierbarer Bau beider Dateien per Skript, `objdump`-Prüfung im Ablauf |
-| AP11 | Installer und Rückbau (B7): SAC-Prüfung, altes Relay abräumen, Linux-Schritt, ICE aus falls G4 es verlangt | 8 | VM: Install, Check, Uninstall, Repair, „Dateien überprüfen“ nachgestellt; Linux: Dienst aus, Startoption ausgegeben |
-| AP12 | Update (B6 + Rückfall): rundll32-Export, Breakaway-Versuch, DLL-Tausch mit `.bak`, Bündelpfade, Neustart-Code raus, `Update-Einbauen.bat` | 15 | VM: Journal-Abbruch an jeder Stufe rollt zurück; Signatur-Invariante als Test; Helfer getötet → nächster Start startet ihn neu |
-| AP13 | Gate G4 und Abnahme: Firewall-Abfrage mit ICE an/aus (VM), Zwei-PC-Test | 17 | Einladung bei laufendem und geschlossenem Spiel, Beitritt über UDP und über Steam, falscher Code fünfmal → Sperre, Weltkopie, Partnerabsturz mit Bericht, Laptop schlafen lassen, Update `seq+1` Ende zu Ende, keine Firewall-Abfrage, **kein `MomiMpRelay` im Prozessbaum auf beiden Seiten** |
-| AP14 | Doku: LIES-MICH, Nachpatch, Anleitung; Mod-Texte mit `design:ux-copy` | 4 | Anleitungen nennen kein Relay mehr |
-| | **Summe** | **125** (Spanne 105 bis 150; +12 h bei rotem G2) | |
-
-Reihenfolge: AP1 → AP2 → AP3 (Gates, je mit Abbruchregel) → AP4 → AP5 → AP6 → AP7 → AP8 (M1: Host ohne Exe) → AP9 → AP10 → AP11 → AP12 → AP13 → AP14.
-
-## 8. Die drei größten Risiken
-
-| # | Risiko | Gegenmaßnahme |
+| Nr. (Abschnitt 10.6 alt) | Änderung | in diesem Plan |
 |---|---|---|
-| 1 | **Absturzkopplung:** Ein Fehler der .NET-Seite beendet das Spiel; ein Fremder am UDP-Port könnte das vor der Anmeldung auslösen | Fangnetze, `SetUnhandledExceptionHandler`, Fuzzing der Eingaben vor der Anmeldung, `net.crashed` mit Rückroll, Schwelle zwei, Abbruchregel in G1 |
-| 2 | **Fremde Laufzeit und Steam im Spielprozess:** TLS, Signal-Reihenfolge mit Rust-Engine und Sentry, Steam aus zwei Threads, Abgriff an `GetNextCallback` (bricht bei Spiel-Updates wie die Importliste) | Gates G1/G2 vor jeder Bauarbeit, Laden erst nach `InitFlat` aus eigenem Thread, Ausweichplan Steam im Spielthread, Nachpatch-Prüfung |
-| 3 | **Windows-Vertrauen und Build:** SAC blockt unsignierte Proxy-DLL → Spiel startet nicht; Defender kann den rundll32-Helfer melden; NativeAOT baut Windows nur unter Windows | SAC-Prüfung im Installer, Gate G3, `Update-Einbauen.bat`, Build auf der VM; Signatur als offene Kostenentscheidung |
-
-Kleiner: Steam-Anzeige „läuft“, solange der Helfer auf das Spielende wartet (Annahme, nur bei Kindprozess im Job); Mischbetrieb verlangt, dass das Drahtformat bis 6.0.0 eingefroren bleibt; EULA-Punkt aus `PLAN-V6-NETCODE.md` Abschnitt 10 gilt unverändert.
-
-## 9. Belegt, angenommen, offen
-
-- **Belegt:** siehe Stichproben in Abschnitt 6; dazu `SetUnhandledExceptionHandler` ab .NET 10 (Learn).
-- **Annahmen:** Steam aus zwei Threads verträglich; GC hält den Spielthread nie an; der Handler greift unter NativeAOT für alle Threads; das Spiel ruft `SteamAPI_Shutdown` beim Beenden oder endet ohne Steam-Aufrufe danach; unbekannte Callback-IDs stören das Spiel nicht; rundll32-Helfer überlebt das Spielende; „Dateien überprüfen“ lässt Zusatzdateien liegen.
-- **Offen:** Größe und Ladezeit der Bibliothek, Firewall-Verhalten von Steam-ICE im Spielprozess, Kosten einer Codesignatur, Zeitpunkt, zu dem UDP entfällt.
-
-## 10. Gegenprüfung
-
-Stand 06.12.2026, adversarial, nur Lesen von Plan, Relay-Quellen (`r52b4`), Shim-Quellen und Microsoft Learn. Nichts gebaut, nichts im Spiel geprüft.
-
-**Urteil: trägt mit Änderungen.** Route B bleibt richtig, aber sieben Wege zu Absturz, Hängen oder „Spiel startet nicht“ fehlen in Plan oder Gates, und das Update ohne Exe ist nur auf Windows und nur für die Netz-DLL gelöst.
-
-### 10.1 Absturz- und Hängewege, die der Plan nicht abdeckt
-
-| # | Weg | Warum offen | Änderung |
-|---|---|---|---|
-| 1 | **Hängen beim Beenden (Windows).** `ExitProcess` beendet erst alle anderen Threads, dann laufen Detach-Routinen. Stirbt ein .NET-Thread, während er `steam_mu` hält, und ruft das Spiel danach `SteamAPI_Shutdown`, wartet der Shutdown-Hook ewig. Abschnitt 1.3 („höchstens ein laufender Steam-Aufruf“) stimmt dann nicht | Annahme, dass der Halter weiterlebt; G1 (6) prüft das Beenden nur unter Linux | `steam_mu` im Shutdown-Hook nur mit Zeitlimit (z. B. 200 ms, danach `steam_dead = 1` ohne Sperre und echtes `Shutdown`), auf Windows `CRITICAL_SECTION` statt SRW-Sperre. Beenden-Test (20× Menü, Alt+F4, Beenden während laufender Steam-Aufrufe) auch auf Windows in G3/AP13 |
-| 2 | **Signalreihenfolge Linux.** NativeAOT setzt `NullReferenceException` über `SIGSEGV` um. Steht ein Handler von Rust-Laufzeit oder Sentry vor dem .NET-Handler oder wird er nach dem Laden des Netzteils neu gesetzt, wird ein harmloser Nullzugriff im Netzteil zum Spielabsturz mit Bericht an den Hersteller | Risiko 2 nennt Signale, G1 prüft aber nur Ausnahmen und Spielabstürze, keinen Hardware-Fehler im verwalteten Code | G1 (3) um eine absichtliche `NullReferenceException` und einen `IndexOutOfRange` in einem verwalteten Thread nach 5 min Spiel erweitern; Erwartung: Handler fängt, Spiel läuft, kein Sentry-Ereignis. Windows dasselbe in G3 (vektorisierte Ausnahmebehandlung) |
-| 3 | **OpenSSL im Spielprozess (Linux).** `System.Security.Cryptography` (genutzt in `InstanceLock.cs`, `SteamHandshake.cs`, `SteamInvite.cs`, `UpdateTransfer.cs`, `UpdateBundle.cs`, `MomiRunner.cs`) lädt unter Linux `libcrypto` per `dlopen` zur Laufzeit. Das sieht `readelf -d` in G1 (2) nicht, und die Minimal-Bibliothek in AP1 nutzt diese Klassen nicht. Fehlt `libcrypto` im SLR-4-Container, fällt der Handshake aus; ist sie da, bringt sie eigene `atexit`-Aufräumarbeit ins Spiel | Lücke im Gate | Minimal-Bibliothek in AP1 ruft SHA-256, HMAC und den im Handshake benutzten Schlüsselcode; Abnahme: `/proc/<pid>/maps` im Container zeigt, welche `libcrypto` lädt, 20× Beenden ohne Absturz. Ausweg: Hashes auf Linux über BouncyCastle (schon Abhängigkeit) |
-| 4 | **`Process` und Signale (Linux).** `System.Diagnostics.Process` richtet in .NET unter Unix eine `SIGCHLD`-Behandlung ein. Im Spielprozess hätte das Netzteil dann Signalhandler, die das Spiel nicht kennt | Abschnitt 2 streicht nur `Console`/`CancelKeyPress` | Linux-Bibliothek ohne `MomiRunner`/`UpdateService`-Prozesspfade (Linux installiert ohnehin nicht selbst); Test: kein `Process`-Typ im AOT-Abbild (`--map`-Datei) |
-| 5 | **Smart App Control kippt später.** Laut Learn kann SAC aus der Bewertung in den Erzwingungsmodus wechseln (Toast „enters enforcement mode“). Dann blockt Windows den unsignierten Proxy, und das Spiel startet gar nicht, weil `steam_api64.dll` statisch importiert wird. Dasselbe, wenn Defender den Proxy nach einem Signatur-Update in Quarantäne legt. Kein Marker greift, weil kein Code läuft | Installer prüft nur einmal; „Spiel startet nicht“ fehlt in 1.4 | Bei Wert 2 kein stilles Installieren, sondern eine klare Abfrage mit Hinweis auf das spätere Kippen. In `LIES-MICH` und auf der Fehlerseite der erste Satz: „Spiel startet nicht → Steam, Eigenschaften, Spieldateien überprüfen, dann Koop reparieren“. Zeile in 1.4 ergänzen |
-| 6 | **Callback-Pumpe steht.** Ruft das Spiel `GetNextCallback` während Ladebildschirm, Szenenwechsel, Pause oder minimiertem Fenster nicht, kommen 1251/337 verspätet an; Steam-Sitzungsanfragen können verfallen. Kein Absturz, aber stilles Nicht-Verbinden | G2 misst nur 10 min Normalbetrieb | G2 ergänzen: Abstand der Hook-Aufrufe bei Szenenwechsel, Pause, minimiert, Overlay offen; Einladung über das Overlay annehmen, während ein Menü offen ist |
-| 7 | **Spiel-Update auf Windows ändert nur die EXE.** Der Nachpatch-Weg prüft dort nur die SHA der `steam_api64.dll`. Ruft eine neue EXE `InitFlat`, `GetNextCallback` oder `Shutdown` nicht mehr, startet das Netzteil nie oder der Shutdown-Hook fehlt (zurück zu Weg 1 ohne Sperre) | Abschnitt 4 verweist nur auf `PLAN-V6-NETCODE.md` Abschnitt 4 | Nachpatch prüft auf Windows auch die Importe der EXE gegen `expected-imports.txt` (das Depot liegt im Labor), nicht nur die DLL-SHA |
-
-Geprüft und **abgedeckt**: „Dateien überprüfen“ und ein Spiel-Update mit neuer `steam_api64.dll` überschreiben den Proxy, das Spiel läuft solo, der Mod meldet es (Abschnitt 4). Der Proxy wird aus allen Exporten des Originals erzeugt (`gen_def.py`), eine neue EXE mit neuem Import bricht den Start also nicht, solange die DLL gleich bleibt. Spielende und Rückkehr ins Hauptmenü beenden das Netzteil nicht. `async void` gibt es im Relay nicht; eigene Threads nur in `InstanceLock.cs:28`.
-
-### 10.2 Ist das Update ohne Exe gelöst?
-
-Teilweise.
-
-- **Gelöst:** Netz-DLL und Mod-Dateien auf Windows, unabhängig vom Shutdown-Hook, mit sichtbarem Rückfall.
-- **Nicht gelöst:** Der Proxy ist der C-Teil auf dem Spielthread und damit der absturzträchtigste Code. Er lässt sich nur per `Setup.bat` erneuern. Eine neue Netz-DLL mit neuer ABI legt Koop bis dahin still (`abi_mismatch`). **Änderung:** Das Bündel-Manifest trägt `abi`; `UpdateInstaller` baut ein Bündel nur ein, wenn `abi` zum laufenden Proxy passt, sonst `mp_update.json` = `needs_setup` und Hinweis im Mod.
-- **Rückroll bei nativem Ladeabsturz:** Stirbt die neue DLL schon beim Laden, schreibt .NET kein `net.crashed`; heute führt das erst nach zwei Spielabstürzen zu „Netzteil aus“, aber nicht auf `.bak`. **Änderung:** Ein unsauberes `net.running` im ersten Start nach einem Update löst direkt den Rückroll auf `.bak` aus.
-- **`rundll32` ist selbst ein Schadcode-Muster.** Ein unsignierter DLL-Export aus `%LOCALAPPDATA%` über `rundll32.exe` ist eine bekannte Missbrauchstechnik, gleiche Klasse wie das verworfene versteckte PowerShell. Die Begründung in Abschnitt 3.6 trägt so nicht. **Änderung:** G3 prüft das mit Defender-Cloudschutz und Verhaltensüberwachung an. Bei Meldung wird `Update-Einbauen.bat` der Standardweg und `rundll32` entfällt.
-- **Wettlauf beim Spielstart:** Gelingt `CREATE_BREAKAWAY_FROM_JOB`, lässt Steam einen neuen Spielstart zu, während MOMI noch `data.win` patcht. **Änderung:** AP12 testet „Spiel starten während des Einbaus“; der Installer muss den Start erkennen und abbrechen oder warten.
-- Linux bleibt Handbetrieb wie heute (in Ordnung, Host ist der Herausgeber).
-
-### 10.3 Ist die Sicherheit gleichwertig?
-
-Nicht ganz; Abschnitt 5 nennt die Absturzkopplung, es fehlen zwei Punkte:
-- **Speicherabbilder an den Hersteller:** Ein Spielabsturz, auch ein fremder, schickt über Sentry Speicher des Spielprozesses an den Hersteller. Darin liegen jetzt Sitzungsschlüssel, Beitrittscode und Steam-ID des Partners. Heute liegt das in einem getrennten Prozess. **Schlechter.** Gegenmittel: Geheimnisse nur kurz im Speicher halten, Beitrittscode nach dem Handshake überschreiben; im Plan als bewusstes Restrisiko führen.
-- **Globale Steam-Einstellungen:** `SteamworksApi` setzt Senderaten mit `ScopeGlobal`; im Prozess gilt das für das ganze Spiel. Heute harmlos, weil das Spiel keinen Zugriff auf `SteamNetworkingSockets` holt. Beim Nachpatch beobachten, falls das Spiel eines Tages eigenes Steam-Netzwerk nutzt.
-
-### 10.4 Stimmen die Belege?
-
-Stichproben bestätigt: 8 271 Relay-Zeilen; `SteamFlat.cs:30-32` (1251, 1252, 337, 264 Byte); `SteamworksApi.cs:19`; `LiteNetClient.cs:59` und `:69`; `shim.c:43` (`is_game`); Relay nutzt die AppID des Spiels (`SteamSetup.cs:6`), Mischbetrieb über Steam passt also. SAC-Werte 0/1/2 und Ereignisse 3076/3077 bestätigt (Learn).
-
-Ungenau:
-1. Abschnitt 1.2 zählt die Steam-Nutzung des Spiels unvollständig auf. `expected-imports.txt` enthält auch `ISteamNetworkingSockets_CloseConnection`/`CloseListenSocket` und `ManualDispatch_GetAPICallResult`. Das Spiel verarbeitet also Call-Results; die Regel „keine `SteamAPICall_t`“ ist darum Pflicht, nicht nur Vorsicht.
-2. Die Firewall-Aussage „Abfrage erst bei UDP-`bind()` mit Port ungleich 0“ stammt aus dem Learn-Artikel „Windows Firewall for Game Developers“ aus der Zeit von XP SP2. Auf Windows 11 ist sie erst durch G4 belegt.
-
-### 10.5 Fehlt eine Relay-Funktion?
-
-- **Sofortiger Absturzbericht an den Partner fehlt.** Heute überlebt das Relay den Spielabsturz und schickt `error_log.json` noch in der laufenden Sitzung (`CrashReporter`). Im Prozess sieht der Partner nur einen Verbindungsabbruch. Der Bericht kommt erst, wenn beide wieder verbunden sind. Diesen Verlust im Plan als Verhaltensänderung führen und den Mod-Text bei Verbindungsabbruch anpassen.
-- Sonst ist alles abgebildet: `Configuration/` (Sperre, Verzeichnisse), `Status/`, `Snapshots/`, `FileSystem/`, `Steam/`, `Update/`, `Crash/`, `Modes/` (nur `auto`).
-
-### 10.6 Nötige Änderungen, kurz
-
-1. Shutdown-Hook: Sperre mit Zeitlimit, auf Windows `CRITICAL_SECTION`; Beenden-Tests auch auf Windows.
-2. G1/G3: Hardware-Ausnahmen (Nullzugriff) im verwalteten Code, kein Sentry-Ereignis.
-3. AP1: Krypto-Klassen in die Minimal-Bibliothek, `libcrypto` im Container nachweisen oder BouncyCastle nehmen.
-4. Linux-Bibliothek ohne `Process`.
-5. SAC Wert 2 nicht still installieren; „Spiel startet nicht“ in 1.4 und in die Anleitung.
-6. G2: Pumpenabstände bei Szenenwechsel, Pause, minimiert, Overlay.
-7. Nachpatch Windows: EXE-Importe prüfen.
-8. Update: `abi` im Manifest, Rückroll bei Ladeabsturz nach Update, `rundll32` in G3 gegen Defender-Verhalten, Start-während-Einbau-Test.
-9. Sicherheit: Sentry-Speicherabbild als Restrisiko, Geheimnisse kurz halten.
-10. Verlust des Sofort-Absturzberichts dokumentieren.
-
-Geschätzter Mehraufwand: 8 bis 12 h (Schätzung), vor allem in AP1, AP2, AP3 und AP12.
+| 1 | Sperre im Shutdown-Hook mit Zeitlimit, Beenden-Tests auf Windows | 1.3, A0.7, 9.3 |
+| 2 | Hardware-Ausnahmen im verwalteten Code | entfällt (kein verwalteter Code); Speicherfehler → Abschnitt 3 und Marker |
+| 3 | `libcrypto` im Container | entfällt (eigene Krypto aus Monocypher/BearSSL) |
+| 4 | `Process` und `SIGCHLD` unter Linux | entfällt (Linux startet keine Prozesse) |
+| 5 | SAC Wert 2 nicht still, „Spiel startet nicht“ in 1.4 und Anleitung | 1.4, 6.1 |
+| 6 | Pumpenabstände bei Szenenwechsel, Pause, minimiert, Overlay | A0.3 |
+| 7 | Nachpatch prüft EXE-Importe | 6.1 |
+| 8 | `abi` im Manifest, Rückroll nach Ladeabsturz, `rundll32` gegen Defender, Start während Einbau | 5.2, 1.4; `rundll32` verworfen; Wettlauf entfällt, weil der Einbau im noch laufenden Spielprozess passiert |
+| 9 | Sentry-Speicherabbild, Geheimnisse kurz halten | 4.1, 7 |
+| 10 | Verlust des Sofort-Absturzberichts | 2 (Absturzberichte), AP20 |
+| 10.4 | „keine `SteamAPICall_t`“ ist Pflicht; Firewall-Aussage nur alt belegt | 1.2, A0.6 |
