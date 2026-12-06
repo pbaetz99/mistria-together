@@ -206,6 +206,11 @@ function mp_ich_records() {
         }
         if array_length(_recs) > 0 { _out[$ _name] = _recs; }
     }
+    // Rooms this build does not list (not eligible now, or a later build's): their records stay in the sidecar, not dropped.
+    var _pn = struct_get_names(global.mp_ich_pending);
+    for (var _p = 0; _p < array_length(_pn); _p++) {
+        if _out[$ _pn[_p]] == undefined && array_get_index(global.mp_ich_names, _pn[_p]) < 0 { _out[$ _pn[_p]] = global.mp_ich_pending[$ _pn[_p]]; }
+    }
     return _out;
 }
 
