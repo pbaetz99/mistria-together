@@ -10,6 +10,8 @@
 #macro MP_PRESENCE_EXIT_FRAMES 60       // frames between "I am leaving" and the fade, so the relay can deliver it
 #macro MP_NAMETAG_DY          -48       // px above the figure's feet, over the head (DingalingMenu.gml:84 uses -40)
 #macro MP_NAMETAG_MAX_CHARS   16
+#macro MP_IND_DY              2         // px between the gold plate and the indicator under it
+#macro MP_IND_TEXT_X          15        // px from the plate's left edge to the text (the dot sits in the first 10)
 
 // Presence state of the current role and relay session. A new role or control seq starts over, so a stale
 // status file from the session before can neither toast nor count as a drop.
@@ -209,6 +211,7 @@ function mp_presence_exit_rows() {
 function mp_presence_off() {
     var _rt = __deulo_multiplayer_runtime();
     _rt.quit_at = undefined;
+    mp_indicator_hide(_rt);
     var _t  = _rt[$ "tag"];
     if (_t == undefined) { return; }
     _rt.tag = undefined;
@@ -257,4 +260,83 @@ function mp_nametag_tick() {
     _t.plate.set_xy(
         floor(_g.x - CAMERA.cam_pos.x - CAMERA.view_width / 2),
         floor(_g.y + _g.z - CAMERA.cam_pos.y - CAMERA.view_height / 2 + MP_NAMETAG_DY));
+}
+
+// ---------------------------------------------------------------- connection indicator
+
+// A dot and a few words under the gold in the HUD: is the partner here. It hangs on the game's own info HUD, so scale,
+// resolution, fades and every HUD hide (menus, journal, end of day, cutscenes, loading) apply without a check of ours,
+// and its nodes are freed together with that menu (room change, title). We never free them ourselves (Anchor.gml:1692).
+// Looks: the toast plate of the name tag, its font and palette; dot colours are the game's own.
+
+// "up" partner here, "lost" connection dropped, "wait" host without a guest, "look" guest without a farm, "" show nothing.
+// Reads the state the poll above keeps up (no file read here).
+function mp_indicator_kind() {
+    if (!deulo_mp_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
+    var _s = mp_presence_state();
+    if (_s.cur == 1) { return "up"; }
+    if (_s.lost) { return "lost"; }
+    return (_s.role == "host") ? "wait" : "look";
+}
+
+function mp_indicator_color(_kind) {
+    if (_kind == "up")   { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
+    if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
+    return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
+}
+
+function mp_indicator_build(_hud) {
+    var _plate = ANCHOR.nine_slice(_hud.bottom_backplate)
+        .set_sprite(spr_ui_hud_quest_toast_box)
+        .set_align(Align.RightIn, Align.BottomOut)
+        .set_y(MP_IND_DY)
+        .set_alpha(0);
+    // A round dot out of two bars (no art of its own).
+    var _dh = ANCHOR.nine_slice(_plate).set_sprite(spr_pixel_nine_slice).set_size(5, 3).set_align(Align.LeftIn, Align.Middle).set_x(5);
+    var _dv = ANCHOR.nine_slice(_plate).set_sprite(spr_pixel_nine_slice).set_size(3, 5).set_align(Align.LeftIn, Align.Middle).set_x(6);
+    var _txt = ANCHOR.text(_plate)
+        .set_lut(COMMON_LUT)
+        .set_align(Align.LeftIn, Align.Middle)
+        .set_x(MP_IND_TEXT_X);
+    return { anchor: ANCHOR, hud: _hud, plate: _plate, dot_h: _dh, dot_v: _dv, text: _txt, kind: undefined, name: undefined };
+}
+
+// Every frame while a role is on; builds and changes text only when kind, name or HUD changed.
+function mp_indicator_tick() {
+    var _rt   = __deulo_multiplayer_runtime();
+    var _ind  = _rt[$ "ind"];
+    var _kind = mp_indicator_kind();
+    if (_ind == undefined && _kind == "") { return; }
+    var _hud = ANCHOR.get_menu(Menu.InfoHud);
+    // Left over from a HUD that is gone (freed with its children) or an Anchor that was rebuilt: drop it, never free it.
+    if (_ind != undefined && (_ind.anchor != ANCHOR || _ind.hud != _hud || _ind.plate.freed || _ind.plate.marked_for_death)) {
+        _ind = undefined;
+        _rt.ind = undefined;
+    }
+    if (_hud == undefined || _hud[$ "bottom_backplate"] == undefined) { return; }
+    if (_ind == undefined) {
+        if (_kind == "") { return; }
+        _ind = mp_indicator_build(_hud);
+        _rt.ind = _ind;
+    }
+    var _name = (_kind == "up") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    if (_ind.kind == _kind && _ind.name == _name) { return; }
+    _ind.kind = _kind;
+    _ind.name = _name;
+    if (_kind == "") { _ind.plate.set_alpha(0); return; }
+    _ind.text.set_text((_kind == "up") ? string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS) : deulo_mp_str("ind_" + _kind));
+    var _c = mp_indicator_color(_kind);
+    _ind.dot_h.set_color(_c);
+    _ind.dot_v.set_color(_c);
+    var _m = _ind.text.measure();
+    _ind.plate.set_size(MP_IND_TEXT_X + _m.x + 7, _m.y + 6);
+    _ind.plate.set_alpha(1);
+}
+
+// Role off or the setting turned off: nothing stays visible. The nodes stay in the HUD (freed with it) for the next time.
+function mp_indicator_hide(_rt) {
+    var _ind = _rt[$ "ind"];
+    if (_ind == undefined || _ind.kind == "" || _ind.kind == undefined) { return; }
+    _ind.kind = "";
+    if (_ind.anchor == ANCHOR && !_ind.plate.freed && !_ind.plate.marked_for_death) { _ind.plate.set_alpha(0); }
 }
