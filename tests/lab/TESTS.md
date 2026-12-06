@@ -1276,3 +1276,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B24 Host ohne Steam sieht es in der Statuszeile
 - Schritte: Auf dem Host-PC das Spiel ohne laufendes Steam starten (oder die Steam-Bibliothek unerreichbar machen, z. B. `--steam` mit falschem Pfad), Co-op-Menü, „Meine Farm öffnen“, kein Partner verbunden.
 - Erwartet: Statuszeile zeigt den Text zu `status_hosting_steam_off` (Farm offen im Netz, Steam nicht erreichbar) statt „Farm open, waiting…“; mp_status.json enthält `state: listening, detail: steam_off`. Sobald Steam läuft, verschwindet `detail` und die Zeile zeigt wieder „waiting for your partner“; mit verbundenem LAN-Partner steht immer „On your farm with …“.
+
+### B25 Statustexte beim Steam-Beitritt raten richtig
+- Schritte: Beitritt über Steam, während der Partner sein Spiel noch nicht offen hat; danach Beitritt ohne laufendes Steam; danach einen beliebigen anderen Fehler (z. B. Relay-Sitzung bricht ab, `detail: relay_error`).
+- Erwartet: Nacheinander die Texte zu `status_unreachable_steam` („partner's farm … their game is open“, keine Adresse erwähnt), `status_steam_off` („We'll connect as soon as it's up“) und `status_error` („Trying again…“); keiner fordert zum erneuten Wählen der Farm auf, da der Helfer selbst weiter versucht. mp_status.json trägt `detail: unreachable_steam` beim Steam-Fall.

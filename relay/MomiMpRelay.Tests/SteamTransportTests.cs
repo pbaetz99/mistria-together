@@ -654,6 +654,18 @@ public sealed class SteamTransportTests
         Assert.True(pair.Joiner.Disposed);
     }
 
+    /// <summary>Over Steam there is no address to check; the joiner's advice must be about the partner's game, not an address.</summary>
+    [Fact]
+    public async Task AHostThatNeverAnswersOverSteamIsUnreachableOverSteam()
+    {
+        var pair = new Pair();
+        await using var transport = Client(pair.Joiner, connect: TimeSpan.FromMilliseconds(300));
+        await using var link = transport.Open();
+
+        await Assert.ThrowsAsync<IOException>(() => link.ConnectAsync(CancellationToken.None));
+        Assert.Equal("unreachable_steam", link.Failure);
+    }
+
     [Fact]
     public async Task SilentPartnerTimesOut()
     {

@@ -78,7 +78,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                 {
                     if (api is not null)
                     {
-                        End("unreachable", "Steam went away.");
+                        End("unreachable_steam", "Steam went away.");
                         return;
                     }
                     api = current;
@@ -119,7 +119,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                     }
                 }
                 else if (_stage != Stage.Accepted && now > deadline)
-                    GiveUp("unreachable", $"{_peer.Address} did not answer in time.");
+                    GiveUp("unreachable_steam", $"{_peer.Address} did not answer in time.");
                 foreach (var message in inbound)
                 {
                     if (_peer is null || message.From != _peer.Id || message.Data.Length == 0)
@@ -132,7 +132,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                 {
                     if (now - _peer.LastRx > idleMs)
                     {
-                        End("unreachable", $"{_peer.Address} went silent.");
+                        End("unreachable_steam", $"{_peer.Address} went silent.");
                         return;
                     }
                     if (now - _peer.LastTx > (long)SteamWire.PingEvery.TotalMilliseconds)
@@ -143,7 +143,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         }
         catch (Exception ex)
         {
-            End("unreachable", $"Steam failed: {ex.Message}");
+            End("unreachable_steam", $"Steam failed: {ex.Message}");
         }
         finally
         {
@@ -194,7 +194,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
             case SteamWire.Reject:
                 var status = RelayListener.StatusKeyFor(DisconnectReason.ConnectionRejected, data.Length > 1 ? data[1] : null);
                 if (_stage != Stage.Accepted)
-                    GiveUp(status ?? "unreachable", $"{peer.Address} turned us away.");
+                    GiveUp(status ?? "unreachable_steam", $"{peer.Address} turned us away.");
                 else
                 {
                     End(status, "The host turned us away.");
@@ -204,7 +204,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
             case SteamWire.Bye:
                 if (_stage != Stage.Accepted)
                 {
-                    GiveUp("unreachable", $"{peer.Address} hung up.");
+                    GiveUp("unreachable_steam", $"{peer.Address} hung up.");
                     return true;
                 }
                 End(null, "The host left.");

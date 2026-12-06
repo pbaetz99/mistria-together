@@ -503,7 +503,7 @@ function deulo_mp_status_format(_data) {
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
         var _d = _data[$ "detail"];
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy") { return deulo_mp_str("status_" + _d); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
     return deulo_mp_str("status_idle");
