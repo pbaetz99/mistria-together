@@ -29,7 +29,7 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
-    public async Task CrashReportsReachThePartnerInBothDirections()
+    public async Task CrashReportsGoFromTheJoinerToTheHostOnly()
     {
         using var workspace = new TestWorkspace();
         var port = GetFreePort();
@@ -48,7 +48,10 @@ public sealed class RelayIntegrationTests
         await File.WriteAllTextAsync(Path.Combine(workspace.PathOf("clientdata"), "error_log.json"), "{\"report\":\"client crashed\"}");
         await File.WriteAllTextAsync(Path.Combine(workspace.PathOf("hostdata"), "error_log.json"), "{\"report\":\"host crashed\"}");
         Assert.True(await WaitUntilAsync(() => CrashFileHasAsync(hostMp, "partner", ".json", "client crashed"), TimeSpan.FromSeconds(20)), host.Output + client.Output);
-        Assert.True(await WaitUntilAsync(() => CrashFileHasAsync(clientMp, "partner", ".json", "host crashed"), TimeSpan.FromSeconds(20)), host.Output + client.Output);
+        // The host keeps its own report locally and never sends it to the joiner.
+        Assert.True(await WaitUntilAsync(() => CrashFileHasAsync(hostMp, "own", ".json", "host crashed"), TimeSpan.FromSeconds(20)), host.Output + client.Output);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.False(await CrashFileHasAsync(clientMp, "partner", ".json", "host crashed"), host.Output + client.Output);
         Assert.True(await CrashFileHasAsync(hostMp, "partner", ".log.txt", "client log"));
         Assert.True(await CrashFileHasAsync(clientMp, "own", ".json", "client crashed"));
         Assert.Contains("[CRASH] partner crash report saved:", host.Output);
