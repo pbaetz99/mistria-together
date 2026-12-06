@@ -3,7 +3,7 @@
 // So the partner gets the game's own answer for her location id and position, and her icon joins that hub's icons the way
 // the player's own icon does (MapMenu.gml:189-237): the same sprite, tinted with the partner-here green of the HUD indicator,
 // her name on a toast plate while the mouse is on the icon (always on a gamepad, which has no mouse).
-// The tab of the page that holds her (LOCATIONS[].map_location, the mine counts as the Narrows) gets its icon tinted the same
+// The tab of the page that holds her (LOCATIONS[].map_location, the mine counts as the Narrows) gets its icon tinted a deeper
 // green, so the player sees from any page where to look; the tabs die with the menu, so the tint needs no cleanup on close.
 // select_location frees every hub node on each tab change, so the marker is rebuilt whenever it is found freed.
 // Nothing is created in Solo (role off) and nothing runs outside the map menu.
@@ -115,7 +115,8 @@ function mp_map_tab_tint(_menu, _st, _p) {
     var _icon = (_tab == undefined || _tab.marked_for_death) ? undefined : _tab.board_get("icon");
     if _icon == _st.tab_icon { return; }
     if _st.tab_icon != undefined && !_st.tab_icon.marked_for_death { _st.tab_icon.set_color(c_white); }
-    if _icon != undefined { _icon.set_color(mp_indicator_color("up")); }
+    // Deeper than the HUD green: a tab icon that is green itself (the Narrows) barely changes under the HUD green at half opacity (lab, 06.12.2026).
+    if _icon != undefined { _icon.set_color(make_color_rgb(36, 170, 80)); }
     _st.tab_icon = _icon;
 }
 
