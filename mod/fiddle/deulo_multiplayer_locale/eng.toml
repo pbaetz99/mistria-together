@@ -89,6 +89,9 @@ closed_alone           = "Keep playing alone"
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
 
+# Toast when the other player turns in a quest and you get the same rewards ({} = their name)
+quest_loot             = "{} finished a quest. You get the rewards too!"
+
 # Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
 invite_in_game         = "{} (in game)"
 invite_none            = "No Steam friends online"

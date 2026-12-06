@@ -358,6 +358,94 @@ function mp_prog_tib_poll() {
     }
 }
 
+// ---------------------------------------------------------------- quest loot for both (p_ql)
+// The player who turns in a quest gets the rewards from the game (grant_quest_rewards, QuestLog.gml:333); the other one gets the
+// same items from this event. Her own appliers (p_qg, p_qd) grant nothing, so nothing is granted twice. Gold and renown are
+// shared numbers (p_nd, p_nb), a follow-up quest starts through p_qs, a LookupKey prize (festival animals) stays with the turner.
+// A full inventory: ARI.give_item drops what does not fit at the player's feet, on either side.
+#macro MP_QL_MAX_ITEMS  24    // entries per event (a quest has a handful)
+#macro MP_QL_MAX_AMOUNT 999   // stack size per entry
+
+// Festival quests are completed by every machine in its own end-of-day (Festivals.gml:307), so each side already has them.
+function mp_ql_is_festival(_q) {
+    for (var _i = 0; _i < FestivalId.LEN; _i++) {
+        if (FESTIVALS[_i].prototype.associated_quest == _q) { return true; }
+    }
+    return false;
+}
+
+// What grant_quest_rewards would hand out as items: appends { it: serialized LiveItem, n: amount } to _out.
+function mp_ql_collect(_list, _out) {
+    for (var _i = 0; _i < _list.count(); _i++) {
+        var _r = _list.get(_i);
+        var _it = undefined;
+        var _n = 1;
+        switch (_r.type) {
+            case QuestRewardType.Item:           _it = is_struct(_r.item) ? _r.item : new LiveItem(_r.item); _n = _r.amount; break;
+            case QuestRewardType.RecipeScroll:   _it = new LiveItem(ItemId.RecipeScroll, _r.item); break;
+            case QuestRewardType.CraftingScroll: _it = new LiveItem(ItemId.CraftingScroll, _r.item); break;
+            case QuestRewardType.AnimalCosmetic:
+                _it = new LiveItem(ItemId.AnimalCosmetic);
+                _it.animal_cosmetic = { animal: _r.animal, cosmetic: _r.cosmetic };
+                break;
+            case QuestRewardType.PlayerCosmetic:
+                _it = new LiveItem(ItemId.Cosmetic);
+                _it.cosmetic = _r.cosmetic;
+                break;
+            case QuestRewardType.Tiers:
+                var _a = ARI.ensure_quest_artifact(_r.artifact_key);
+                var _tier = (_a == undefined) ? 0 : _a.last_tier;
+                for (var _j = 0; _j <= _tier; _j++) {
+                    if (_tier == _j || _r.cumulative) { mp_ql_collect(_r.tiers[_j].rewards, _out); }
+                }
+                break;
+        }
+        if (_it != undefined) { array_push(_out, { it: _it.serialize(), n: _n }); }
+    }
+}
+
+// key = quest, stage (or "d" for the final rewards) and day: the same turn-in seen on both sides is granted once.
+function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage) + ":" + string(total_days()); }
+
+function mp_ql_send(_key, _its) {
+    if (array_length(_its) == 0 || deulo_mp_role() == "off") { return; }
+    var _seen = global[$ "mp_ql_seen"];
+    if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
+    _seen[$ _key] = true;
+    mp_emit_event({ k: "p_ql", key: _key, from: string(ARI.name), its: _its });
+    mp_probe("ql_sent");
+}
+
+// The partner turned in: the same items for us, validated (trust boundary: known item ids, sane amounts, bounded list).
+function mp_prog_on_quest_loot(_ev) {
+    var _its = _ev[$ "its"];
+    var _key = _ev[$ "key"];
+    if (!is_array(_its) || array_length(_its) > MP_QL_MAX_ITEMS || !is_string(_key)) { return; }
+    var _seen = global[$ "mp_ql_seen"];
+    if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
+    if (_seen[$ _key] != undefined) { mp_probe("ql_dup"); return; } // we turned the same in ourselves, or the event came twice
+    _seen[$ _key] = true;
+    var _got = 0;
+    for (var _i = 0; _i < array_length(_its); _i++) {
+        try {
+            var _e = _its[_i];
+            var _n = _e[$ "n"];
+            if (!is_struct(_e[$ "it"]) || !is_string(_e.it[$ "item_id"]) || !is_real(_n) || _n < 1 || _n > MP_QL_MAX_AMOUNT) { continue; }
+            var _li = deserialize_live_item(_e.it);
+            if (_li.item_id == ItemId.UnknownItem) { continue; }
+            if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
+            ARI.give_item(_li, floor(_n));
+            _got++;
+        } catch (_e2) { mp_prog_err("ql_item", _e2); }
+    }
+    if (_got > 0) {
+        mp_probe("ql_got", _got);
+        if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
+            create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
+        }
+    }
+}
+
 function mp_prog_on_tib(_ev) {
     var _aq = QUEST_LOG.active.get(_ev.q);
     if (_aq == undefined) { return; }
@@ -975,6 +1063,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_qs")  { mp_prog_on_quest_start(_ev); }
         else if (_k == "p_qg")  { mp_prog_on_quest_stage(_ev); }
         else if (_k == "p_qd")  { mp_prog_on_quest_done(_ev); }
+        else if (_k == "p_ql")  { mp_prog_on_quest_loot(_ev); }
         else if (_k == "p_tib") { mp_prog_on_tib(_ev); }
         else if (_k == "p_mu")  { mp_prog_on_museum(_ev); }
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }

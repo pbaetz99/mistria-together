@@ -959,6 +959,22 @@ function mp_lab_give(_item, _n) {
     return ARI.inventory.item_id_quantity(string_to_item_id(_item));
 }
 
+// Turn in quest _name like the NPC popup does (QuestLogMenu.gml:706): progress, then the output (final rewards come in a popup).
+function mp_lab_qturn(_name) {
+    var _aq = QUEST_LOG.active.get(_name);
+    if _aq == undefined { return "quest not active"; }
+    var _o = _aq.progress();
+    _aq.handle_progress_output(_o);
+    return (_o == ProgressOutput.Complete) ? "complete" : "next stage";
+}
+
+// Fill every free inventory slot with junk (_item), so the next reward has to drop. Returns free room left.
+function mp_lab_fill(_item) {
+    var _id = string_to_item_id(_item);
+    ARI.inventory.add(_id, ARI.inventory.room_for_item(new LiveItem(_id)));
+    return ARI.inventory.room_for_item(new LiveItem(_id));
+}
+
 // Mine state: floor (0-based, undefined outside), deepest floor reached, health, stamina, monsters in the room.
 function mp_lab_mine() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -1203,6 +1219,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_count", mp_lab_count, { description: "count of an item in the inventory" });
         mmapi_debug_register_fn("mp_lab_story", mp_lab_story, { description: "scene/quest/spell/requirement state" });
         mmapi_debug_register_fn("mp_lab_read_letter", mp_lab_read_letter, { description: "read an inbox letter like a tap" });
+        mmapi_debug_register_fn("mp_lab_qturn", mp_lab_qturn, { description: "turn in a quest like the NPC popup" });
+        mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "fill the free inventory slots with one item" });
         mmapi_debug_register_fn("mp_lab_box", mp_lab_box, { description: "fill/read a quest turn-in box" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
