@@ -158,7 +158,10 @@ function deulo_mp_apply_interval(_text) {
 
 function deulo_mp_write_control() {
     var _rt = __deulo_multiplayer_runtime();
-    mp_events_reset();
+    // A rewrite of unchanged settings leaves the relay running (it restarts only on real changes), so queued events stay.
+    var _key = deulo_mp_role() + "|" + string(_rt[$ "join_code"] ?? "");
+    if (_key != _rt[$ "control_key"]) { mp_events_reset(); }
+    _rt.control_key = _key;
     _rt.control_seq = ((_rt[$ "control_seq"] == undefined) ? 0 : _rt.control_seq) + 1;
     var _ctrl = {
         mode: deulo_mp_role(),
