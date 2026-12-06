@@ -14,7 +14,12 @@ global.mp_world_adopted = false;
 // Items on the ground of a grid: the stored ones plus, for the current room's grid, the live ones
 // (the game stores those only when the room ends, Items.gml:687). A building interior is not its template.
 function mp_world_lost_items(_grid) {
-    var out = serialize_lost_items(_grid.lost_items);
+    var _shared = List(); // a private stack (quest loot) stays with its owner, also while stored
+    for (var _i = 0; _i < _grid.lost_items.count(); _i++) {
+        var _e = _grid.lost_items.get(_i);
+        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); }
+    }
+    var out = serialize_lost_items(_shared);
     if _grid == GRID {
         with obj_item { if (!(self[$ "mp_private"] ?? false)) { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); } }
     }
@@ -118,6 +123,36 @@ function mp_world_serialize() {
         + string(array_length(dyn_grids)) + " dyn grids, farm_terrain="
         + string(farm_terrain_saved));
     return array_length(locations);
+}
+
+// The joiner's private stacks (quest loot overflow) are in no sync list, so the host's world would wipe them. Taken before the
+// copy: the ones lying in this room (loc -1) and the stored ones of every room; put back after it by mp_world_restore_private.
+function mp_world_keep_private() {
+    var _out = [];
+    with obj_item {
+        if (self[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items }); }
+    }
+    if (GRIDS == undefined) { return _out; }
+    for (var _i = 0; _i < LocationId.LEN; _i++) {
+        var _g = GRIDS[_i];
+        if (_g == undefined) { continue; }
+        for (var _j = 0; _j < _g.lost_items.count(); _j++) {
+            var _e = _g.lost_items.get(_j);
+            if (_e.items[$ "mp_private"] ?? false) { array_push(_out, { loc: _i, grid: _g, x: _e.x, y: _e.y, items: _e.items }); }
+        }
+    }
+    return _out;
+}
+
+// _room_cleared: the live items of this room were destroyed (the copy brought its own ground list), so they go back as stored
+// ones; the stored ones return only to a grid the copy replaced.
+function mp_world_restore_private(_kept, _room_cleared) {
+    for (var _i = 0; _i < array_length(_kept); _i++) {
+        var _k = _kept[_i], _g = undefined;
+        if (_k.loc == -1) { if (_room_cleared) { _g = GRID; } }
+        else if (GRIDS[_k.loc] != _k.grid) { _g = GRIDS[_k.loc]; }
+        if (_g != undefined) { _g.lost_items.push({ x: _k.x, y: _k.y, items: _k.items }); }
+    }
 }
 
 function mp_collect_turn_in_boxes() {
@@ -341,6 +376,8 @@ function mp_world_apply(snapshot) {
 
     var _turn_in_boxes = [];
     try { _turn_in_boxes = mp_collect_turn_in_boxes(); } catch (_tibe) {}
+    var _private_stacks = [];
+    try { _private_stacks = mp_world_keep_private(); } catch (_pse) { show_debug_message("[MOMI-MP] keep private stacks failed: " + string(_pse)); }
 
     var header = snapshot[$ "header"];
 
@@ -480,6 +517,7 @@ function mp_world_apply(snapshot) {
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
     if _has_lost { with obj_item { instance_destroy(); } }
+    try { mp_world_restore_private(_private_stacks, _has_lost); } catch (_pse2) { show_debug_message("[MOMI-MP] restore private stacks failed: " + string(_pse2)); }
     mp_day_on_world_applied();
     if global.mp_day_save_pending {
         global.mp_day_save_pending = false;

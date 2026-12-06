@@ -42,6 +42,7 @@ function mp_scan_items() {
 
     var taken = {};
     with obj_item {
+        if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 

@@ -91,7 +91,9 @@ function mp_hook_quest_progress() {
     var _snap = mp_ql_snap();
     var _r = self.__mp_progress();
     try {
-        mp_ql_mark(_snap);
+        var _ids = {};
+        for (var _k = 0; _k < array_length(_its); _k++) { _ids[$ _its[_k].it.item_id] = true; }
+        mp_ql_mark(_snap, _ids); // reward drops only: box surplus stays a shared ground item
         self.__mp_ql = undefined;
         if (!_skip) {
             if (_r == ProgressOutput.Complete) { self.__mp_ql = _its; }  // sent with the final rewards, one event, one key
