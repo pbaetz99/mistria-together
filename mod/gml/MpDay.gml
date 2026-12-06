@@ -151,7 +151,8 @@ function mp_joiner_day_tick() {
         for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
         global.mp_store_ref = [];
-    } else if ANCHOR.get_menu(Menu.Eod) != undefined {
+    } else if ANCHOR.get_menu(Menu.Eod) != undefined && ARI.end_of_day_sequence != false {
+        // Only after her sale: the game sets this in the fade callback right before selling (EodMenu.gml:70/94).
         mp_ev_drop_bin_slots();
     }
 
