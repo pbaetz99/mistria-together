@@ -256,6 +256,8 @@ public sealed class UpdateTransfer
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Say($"cannot open the download file: {ex.Message}");
+            if (_download is { } open)
+                Abort(open, ex.Message, countAttempt: false);
             _offer = null;
         }
     }
