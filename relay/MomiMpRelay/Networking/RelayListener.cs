@@ -276,7 +276,8 @@ sealed class RelayListener : INetEventListener
         }
         if (reason is { } why)
             RelayLogger.Error($"[NET] Rejected {request.RemoteEndPoint}: {Describe(why)}.");
-        // Even a refused request is answered (one left open would stay in the library's table); the reply is a few bytes.
+        // A reason goes out as one byte. A drop sends nothing: RejectForce only makes the library forget the request, so a retry is screened again.
+        // Reject([]) would reach the joiner as an empty rejection and count as wrong_code, so a flood could end the joiner for good.
         request.RejectForce(reason is { } code ? [(byte)code] : []);
     }
 
