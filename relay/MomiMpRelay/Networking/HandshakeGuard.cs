@@ -1,3 +1,5 @@
+using MomiMpRelay.Logging;
+
 namespace MomiMpRelay.Networking;
 
 /// <summary>What the host does with a handshake that a sender wants to start.</summary>
@@ -89,7 +91,10 @@ public sealed class HandshakeGuard(Func<long>? clock = null, int maxSenders = Ha
                 if (++state.Misses >= MaxMisses)
                 {
                     state.Misses = 0;
-                    state.LockedUntil = now + LockMs[Math.Min(state.Rounds++, LockMs.Length - 1)];
+                    var lockMs = LockMs[Math.Min(state.Rounds++, LockMs.Length - 1)];
+                    state.LockedUntil = now + lockMs;
+                    // Once per lockout, not per attempt: the host can see why the friend is not let in (never the code).
+                    RelayLogger.Error($"[NET] {sender} locked out for {lockMs / 1000} s after {MaxMisses} wrong join codes.");
                 }
             }
             if (now - _hostWindowStart > HostWindowMs)
@@ -100,7 +105,9 @@ public sealed class HandshakeGuard(Func<long>? clock = null, int maxSenders = Ha
             if (++_hostMisses >= HostMissLimit || _hostSlowMisses >= HostSlowMissLimit)
             {
                 (_hostMisses, _hostSlowMisses) = (0, 0);
-                _hostLockedUntil = now + LockMs[Math.Min(_hostRounds++, LockMs.Length - 1)];
+                var lockMs = LockMs[Math.Min(_hostRounds++, LockMs.Length - 1)];
+                _hostLockedUntil = now + lockMs;
+                RelayLogger.Error($"[NET] Too many wrong join codes; nobody can join for {lockMs / 1000} s.");
             }
         }
     }

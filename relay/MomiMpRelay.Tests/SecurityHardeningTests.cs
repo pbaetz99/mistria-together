@@ -14,6 +14,7 @@ using MomiMpRelay.Steam;
 namespace MomiMpRelay.Tests;
 
 /// <summary>The handshake guard: rate, escalating lockouts, host-wide lock, bounded memory. Time is a fake clock.</summary>
+[Collection("Console")] // one test reads the console
 public sealed class HandshakeGuardTests
 {
     const string Who = "steam:1", Other = "steam:2";
@@ -84,6 +85,26 @@ public sealed class HandshakeGuardTests
             clock.Now += 1_500;
             Assert.Equal(GuardVerdict.Allow, guard.Begin(Who)); // and free just after it
         }
+    }
+
+    // The host's log says once that a sender is locked out (lab 06.12.2026: a lockout was invisible), never per attempt.
+    [Fact]
+    public void ALockoutIsLoggedOnceWithoutTheAttempts()
+    {
+        var (guard, clock) = NewGuard();
+        var sink = new StringWriter();
+        var oldErr = Console.Error;
+        Console.SetError(TextWriter.Synchronized(sink));
+        try
+        {
+            Miss(guard, clock, "udp:192.0.2.7", HandshakeGuard.MaxMisses - 1);
+            Assert.DoesNotContain("locked out", sink.ToString());
+            Miss(guard, clock, "udp:192.0.2.7", 1);
+        }
+        finally { Console.SetError(oldErr); }
+        var lines = sink.ToString().Split('\n').Where(l => l.Contains("locked out")).ToList();
+        Assert.Single(lines);
+        Assert.Contains("udp:192.0.2.7 locked out for 30 s", lines[0]);
     }
 
     [Fact]
