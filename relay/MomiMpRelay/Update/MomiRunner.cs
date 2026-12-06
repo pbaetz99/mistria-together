@@ -52,6 +52,9 @@ public sealed class MomiRunner(string momiDir, HttpMessageHandler? handler = nul
     public static bool AllowedHost(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps && (uri.Host == "github.com" || uri.Host.EndsWith(".githubusercontent.com", StringComparison.Ordinal));
 
+    /// <summary>Prefix of a download that failed on the way (network, disk); the installer retries it later without counting a try.</summary>
+    public const string DownloadFailed = "MOMI download failed: ";
+
     public async Task<string?> DownloadAsync(BundleMomi momi, CancellationToken ct)
     {
         var target = PathOf(momi);
@@ -102,7 +105,7 @@ public sealed class MomiRunner(string momiDir, HttpMessageHandler? handler = nul
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException or UriFormatException)
         {
-            return $"MOMI download failed: {ex.Message}";
+            return DownloadFailed + ex.Message;
         }
         finally
         {

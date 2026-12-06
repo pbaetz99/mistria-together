@@ -150,7 +150,10 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         {
             Say("MOMI missing, downloading");
             if (await momi.DownloadAsync(manifest.Momi, ct) is { } downloadProblem)
-                return Abandon(journal, staged, downloadProblem);
+                // No network is not a broken bundle: it stays staged and costs no attempt.
+                return downloadProblem.StartsWith(MomiRunner.DownloadFailed, StringComparison.Ordinal)
+                    ? Defer(journal, downloadProblem)
+                    : Abandon(journal, staged, downloadProblem);
         }
         if (manifest.DryRun)
         {

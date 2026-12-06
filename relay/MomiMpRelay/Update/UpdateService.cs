@@ -10,7 +10,7 @@ namespace MomiMpRelay.Update;
 public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null)
 {
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), RelayAge = TimeSpan.FromSeconds(30),
-        GameClosedFor = TimeSpan.FromSeconds(20), RetryAfterFailure = TimeSpan.FromSeconds(60);
+        GameClosedFor = TimeSpan.FromSeconds(20), RetryAfterFailure = TimeSpan.FromSeconds(60), RetryAfterNoNetwork = TimeSpan.FromMinutes(10);
     readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
     DateTime? _startedAt, _closedSince;
@@ -62,6 +62,8 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
         var outcome = await installer.InstallAsync(staged, ct);
         if (outcome.Result == InstallResult.Failed)
             _nextTry = now + RetryAfterFailure;
+        else if (outcome.Why.StartsWith(MomiRunner.DownloadFailed, StringComparison.Ordinal))
+            _nextTry = now + RetryAfterNoNetwork;
         RestartWanted = outcome.Result == InstallResult.Installed;
         return outcome;
     }

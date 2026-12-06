@@ -544,6 +544,22 @@ public sealed class UpdateInstallerTests
     }
 
     [Fact]
+    public async Task AMomiDownloadWithoutNetworkKeepsTheBundleStagedAndCostsNoAttempt()
+    {
+        using var rig = Rig();
+        var staged = rig.StageNew();
+        rig.Momi.Ready = false;
+        rig.Momi.DownloadResult = MomiRunner.DownloadFailed + "no route to host";
+
+        var outcome = await rig.NewInstaller().InstallAsync(staged, default);
+
+        Assert.Equal(InstallResult.Deferred, outcome.Result);
+        rig.AssertOldState();
+        Assert.Equal(0, rig.Store.Attempts(staged.Id));
+        Assert.NotNull(rig.Store.Staged);
+    }
+
+    [Fact]
     public async Task AMissingMomiIsDownloadedOnceAndTheInstallGoesOn()
     {
         using var rig = Rig();
