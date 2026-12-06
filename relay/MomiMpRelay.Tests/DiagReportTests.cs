@@ -197,6 +197,17 @@ public sealed class DiagReportTests : IDisposable
     }
 
     [Fact]
+    public async Task ScrubAlsoRemovesTheCodeGivenOnTheCommandLine()
+    {
+        Control("{\"mode\":\"join\",\"ip\":\"my-host.example\",\"join_code\":\"file-code-1\"}");
+        ModReport(1, sum: "boom cli-code-9 and file-code-1");
+        await new DiagReporter(_mp, () => _now, () => "", _ => { }, cliCode: "cli-code-9").PollAsync(default);
+        var text = File.ReadAllText(Path.Combine(Reports, Files()[0]));
+        Assert.DoesNotContain("cli-code-9", text);
+        Assert.DoesNotContain("file-code-1", text);
+    }
+
+    [Fact]
     public async Task AHugeLogIsCappedAt64KbAndStaysValidJson()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(ModLog)!);

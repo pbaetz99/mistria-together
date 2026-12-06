@@ -27,6 +27,7 @@ public sealed partial class DiagReporter
     readonly object _gate = new();
     readonly Dictionary<string, IntervalGate> _kindGates = [];
     readonly List<DateTime> _times = [];
+    readonly string _cliCode; // --code overrides join_code of mp_control.json, so the file alone does not name the code in use
     readonly Queue<byte[]> _queue = new();
     readonly IntervalGate _sendErrorLog = new(TimeSpan.FromMinutes(1));
     readonly HashSet<string> _seenGameLines = [];
@@ -34,9 +35,10 @@ public sealed partial class DiagReporter
     long _handledOut = -1, _logOffset = -1;
     DateTime? _lastSent;
 
-    public DiagReporter(string mpDir, Func<DateTime>? utcNow = null, Func<string>? relayVersion = null, Action<string>? logError = null)
+    public DiagReporter(string mpDir, Func<DateTime>? utcNow = null, Func<string>? relayVersion = null, Action<string>? logError = null, string? cliCode = null)
     {
         _mpDir = mpDir;
+        _cliCode = cliCode ?? "";
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _relayVersion = relayVersion ?? (() => "");
         _logError = logError ?? RelayLogger.Error;
@@ -212,7 +214,7 @@ public sealed partial class DiagReporter
             _times.Add(now);
         }
         var joiner = control?["mode"] is JsonValue m && m.TryGetValue<string>(out var ms) && ms == "join";
-        var literals = new[] { control?["ip"], control?["join_code"] }.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").ToArray();
+        var literals = new[] { control?["ip"], control?["join_code"] }.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Append(_cliCode).ToArray();
         report["kind"] = kind;
         ScrubTree(report, literals);
         report["mod_log"] = new JsonArray(modLog.Select(l => (JsonNode?)Scrub(l, literals)).ToArray());
@@ -287,12 +289,12 @@ public sealed partial class DiagReporter
         var user = Environment.UserName;
         if (user.Length >= 3)
             text = text.Replace(user, "<user>", StringComparison.OrdinalIgnoreCase);
-        if (literals is { Length: 2 })
+        if (literals is { Length: >= 2 })
         {
             if (literals[0].Length >= 3)
                 text = text.Replace(literals[0], "<ip>", StringComparison.OrdinalIgnoreCase);
-            if (literals[1].Length >= 3)
-                text = text.Replace(literals[1], "<code>", StringComparison.OrdinalIgnoreCase);
+            foreach (var code in literals.Skip(1).Where(c => c.Length >= 3))
+                text = text.Replace(code, "<code>", StringComparison.OrdinalIgnoreCase);
         }
         return text;
     }
