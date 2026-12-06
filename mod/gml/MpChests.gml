@@ -75,7 +75,7 @@ function mp_chests_patch() {
         var _vanilla = [];
         array_copy(_vanilla, 0, _p.placeable_locations, 0, array_length(_p.placeable_locations));
         var _rule = ds_grid_create(ds_grid_width(_p.rule_grid), ds_grid_height(_p.rule_grid));
-        ds_grid_copy(_rule, _p.rule_grid);
+        for (var _x = 0; _x < ds_grid_width(_rule); _x++) { for (var _y = 0; _y < ds_grid_height(_rule); _y++) { _rule[# _x, _y] = _p.rule_grid[# _x, _y]; } } // ds_grid_copy is not used by the game
         _p.mp_chest = { locs: _vanilla, rule: _rule };
         ds_grid_set_region(_p.rule_grid, 0, 0, ds_grid_width(_p.rule_grid) - 1, ds_grid_height(_p.rule_grid) - 1, TileFlag.None);
         for (var j = 0; j < array_length(_new); j++) {
