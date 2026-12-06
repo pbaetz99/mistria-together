@@ -76,6 +76,7 @@ gift_received          = "{} gave you a gift!"
 # Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
 invite_in_game         = "{} (in game)"
 invite_none            = "No Steam friends online"
+invite_no_steam        = "Can't reach Steam. Check that Steam is running, then try again."
 invite_sent            = "Invite sent to {}."
 invite_failed          = "Couldn't invite {}. Check that Steam is running."
 invite_stale           = "The list changed. Open it again."

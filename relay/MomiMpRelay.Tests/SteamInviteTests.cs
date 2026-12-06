@@ -244,6 +244,18 @@ public sealed class SteamInviteTests
         Assert.Equal(SteamInviteHost.MaxFriends, dir.Json(SteamInviteHost.FriendsFile).GetProperty("friends").GetArrayLength());
     }
 
+    [Fact]
+    public void AnEmptyFriendListIsStillWrittenSoTheGameCanTellNoFriendsFromNoSteam()
+    {
+        using var dir = new Scratch();
+        var alone = new FakeSteamNetwork().Add(Host, "Host", SteamWire.GameAppId);
+        var invites = new SteamInviteHost(dir.Dir, new Clock().Now, () => 0);
+
+        invites.Tick(alone);
+
+        Assert.Equal(0, dir.Json(SteamInviteHost.FriendsFile).GetProperty("friends").GetArrayLength());
+    }
+
     static void Request(Scratch dir, long rev, long index, long seq) =>
         File.WriteAllText(dir.File(SteamInviteHost.RequestFile), JsonSerializer.Serialize(new { rev, index, seq }));
 

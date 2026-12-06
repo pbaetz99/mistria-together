@@ -38,6 +38,8 @@ function mp_invite_open() {
             array_push(_ids, string(_i));
         }
     }
+    // No file: the relay has not reached Steam (it writes the list, even an empty one, as soon as Steam is up).
+    if (!is_struct(_f)) { mp_mar_toast("invite_no_steam", []); return; }
     if (array_length(_ids) == 0) { mp_mar_toast("invite_none", []); return; }
     _rt.inv_rows = _rows;
     _rt.inv_rev  = _f.rev;

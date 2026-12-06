@@ -20,7 +20,7 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
     readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     readonly PendingTokens _tokens = new(clock);
     readonly List<ulong> _ids = [];
-    string _listKey = "";
+    string? _listKey; // null: nothing written yet, so even an empty list goes out once Steam is up (the game reads "no file" as "no Steam")
     long _rev = (unixSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds)(), _nextList, _nextRequest, _unreadableSince;
     ISteamApi? _announced;
 
@@ -77,7 +77,7 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
         _announced = null;
         _tokens.Clear();
         _ids.Clear();
-        _listKey = "";
+        _listKey = null;
         DeleteFiles();
     }
 
