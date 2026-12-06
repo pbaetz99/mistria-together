@@ -20,6 +20,17 @@ function mp_lab_use(_slot, _dx, _dy) {
     return string(_r);
 }
 
+// Use the first inventory slot holding item _name (e.g. "pick_axe_worn") like mp_lab_use.
+function mp_lab_use_item(_name, _dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    var _id = string_to_item_id(_name);
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _it = ARI.inventory.slot(_i).item;
+        if _it != undefined && _it.item_id == _id { return mp_lab_use(_i, _dx, _dy); }
+    }
+    return "not carried";
+}
+
 // What sits on a cell of a location: object, crop stage, watered.
 function mp_lab_info(_loc, _cx, _cy) {
     var _g = GRIDS[_loc];
@@ -1092,6 +1103,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_find_obj", mp_lab_find_obj, { description: "nearest object whose id contains a text" });
         mmapi_debug_register_fn("mp_lab_stand", mp_lab_stand, { description: "stand below a cell" });
+        mmapi_debug_register_fn("mp_lab_use_item", mp_lab_use_item, { description: "use the slot holding an item on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
     } catch (_e) {
