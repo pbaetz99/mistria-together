@@ -45,7 +45,10 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _steam = _src[$ "steam"];
     if (typeof(_steam) != "bool") { _steam = false; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam };
+    var _show_status = _src[$ "show_status"];
+    if (typeof(_show_status) != "bool") { _show_status = true; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -60,6 +63,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     _rt.port          = _port;
     _rt.join_code     = _code;
     _rt.steam         = _steam;
+    _rt.show_status   = _show_status;
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.role          = "off";
@@ -115,6 +119,20 @@ function deulo_mp_toggle_steam() {
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     deulo_mp_write_control();
     deulo_mp_menu_refresh();
+}
+
+// The partner's connection in the HUD (MpPresence.gml), on by default.
+function deulo_mp_indicator_enabled() {
+    var _rt = __deulo_multiplayer_runtime();
+    deulo_multiplayer_config_ensure_loaded();
+    return (_rt[$ "show_status"] != false);
+}
+
+function deulo_mp_toggle_indicator() {
+    var _rt = __deulo_multiplayer_runtime();
+    _rt.show_status        = !deulo_mp_indicator_enabled();
+    _rt.config.show_status = _rt.show_status;
+    mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
 }
 
 function deulo_mp_sync_interval() {
@@ -660,6 +678,7 @@ function deulo_mp_open_category() {
     if (_role == "join" && !deulo_mp_steam_enabled()) { deulo_mp_ip_row(_menu); }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
     if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam); }
+    if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_show_status", deulo_mp_indicator_enabled, deulo_mp_toggle_indicator); }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);
     }

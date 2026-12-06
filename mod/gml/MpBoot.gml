@@ -55,6 +55,7 @@ function deulo_multiplayer_frame() {
     mp_bed_side_tick();
     mp_bed_wait_tick();
     mp_nametag_tick();
+    mp_indicator_tick();
     _rt.fc += 1;
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     if (_rt.fc % deulo_mp_sync_interval() == 0) {

@@ -935,3 +935,34 @@ Allgemein erwartet:
 - Schritte: `lab.sh log a 300 | grep "File watcher"` (soll leer sein; sonst läuft das Relay im 50-ms-Takt). Last: eine Figur laufen lassen und die Zeit bis zur Anzeige beim Partner mit P3.1 vergleichen.
   Relay-CPU: `top -p <Relay-PID>` mit und ohne laufendes Spiel (nur das Labor-Relay, nie das Dienst-Relay). Bei `out.json` im synchronisierten Ordner oder Netzlaufwerk (Windows-Probe) dieselbe Messung.
 - Erwartet: etwa 25 ms kürzer als vorher für alles (auch Figuren, Items, Gold); Relay-CPU nicht höher als vorher. Auf Windows ungeprüft: ob `FileSystemWatcher` jeden Schreibvorgang meldet (sonst greift der Takt von 100 ms, also bis 50 ms schlechter als vorher im Mittel).
+
+
+## Anzeige „Partner verbunden“ im HUD (Zweig feat/indicator) – noch nicht im Labor gelaufen
+
+Was neu ist: ein kleiner Punkt mit Text unter dem Gold-Feld (rechts oben), `MpPresence.gml` `mp_indicator_*`, Kästchen „Show partner status“ im Co-op-Reiter.
+Grün + Name der Partnerin: verbunden. Bernstein + „Reconnecting...“: Verbindung weg. Grau + „Waiting for partner“: Host ohne Gast. Grau + „Looking for the farm...“: Gast noch nicht verbunden.
+Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots mit `tools/lab.sh shot a|b <Datei>`; zu jedem Test beide Seiten, wo nichts anderes steht.
+
+### CI1 Farbe und Text in allen vier Zuständen
+- Schritte: a: `lab.sh role a host`, Welt laden, `lab.sh shot a ci1-a-wait.png` (Gast noch nicht da). b: `lab.sh role b join`, Welt laden; sofort `lab.sh shot b ci1-b-look.png`, dann nach der Verbindung beide Seiten `ci1-a-up.png`, `ci1-b-up.png`.
+  Danach b: Relay der Partnerin beenden (`lab.sh relay b` stoppen, nur das Labor-Relay) und a und b nach 3 s fotografieren (`ci1-a-lost.png`, `ci1-b-lost.png`); Relay wieder starten, nach der Verbindung `ci1-a-back.png`.
+- Erwartet: a vor dem Beitritt grau „Waiting for partner“; b beim Suchen grau „Looking for the farm...“; verbunden auf beiden grüner Punkt und der Name der anderen Figur (nicht „Partner“, sobald der Name da ist; vorher „Partner“);
+  nach dem Abbruch (etwa 1,5 s plus Relay-Takt) auf der Seite, die den Abbruch sieht, bernsteinfarbener Punkt und „Reconnecting...“; nach dem Wiederverbinden wieder grün (zusammen mit dem Toast „Back with ...“).
+  Das Feld sitzt rechtsbündig unter dem Gold-Feld, der Punkt ist rund (kein Quadrat), Text und Rahmen wie das Namensschild, nichts überlappt Gold, Essenz oder die Taschen-Symbole unten.
+
+### CI2 Wann es verschwindet
+- Schritte: Verbunden (grün) und jeweils `lab.sh shot` im Zustand: Journal öffnen (Tab) und schließen; Karte; Einstellungen; ein Menü mit `hides_hud` (Truhe, Laden); Schlafen bis zum Tagesende-Bild und weiter in den neuen Tag; eine Szene `mp_lab_story`/Zwischensequenz;
+  Ortswechsel mit Überblendung (Haus betreten und verlassen, Mine); Titelbild (Einstellungen, „Back to title“ und Spiel neu laden).
+- Erwartet: Während Menüs, Journal, Tagesende, Zwischensequenz und Überblendung ist das Feld weg und blendet mit dem Gold-Feld wieder ein (nie allein stehen bleibend, nie über dem Menü). Auf dem Titelbild nie sichtbar.
+  Nach dem Ortswechsel und nach dem Neuladen ist das Feld spätestens nach einem Moment wieder da (nicht doppelt: `lab.sh shot` zeigt genau ein Feld). In der Mine (eigene Welt je Spieler) bleibt es sichtbar und grün.
+
+### CI3 Rolle Solo und Kästchen „Show partner status“
+- Schritte: Rolle `off` (Co-op-Reiter, „Farm“ → Solo): kein Feld, auch nicht kurz. Wieder `host`: Feld erscheint. Co-op-Reiter: Zeile „Show partner status“ unter „Play over Steam“ (nur wenn die Rolle nicht Solo ist), Standard angehakt.
+  Abhaken: Feld verschwindet sofort (ohne Neuladen); anhaken: kommt wieder. Spiel beenden und neu starten: Einstellung bleibt (Datei `momi_mp` Konfiguration des Mods: Schlüssel `show_status`). Alte Konfiguration ohne den Schlüssel: Standard angehakt.
+- Erwartet: wie beschrieben; Kästchen sieht aus wie die anderen Kästchen-Zeilen (gleiche Höhe, Beschriftung nicht abgeschnitten); Solo-Spiel ohne Mod-Rolle zeigt nichts und hat keinen neuen Eintrag in `lab.sh log a 100`.
+
+### CI4 Größe, Auflösung, Kosten
+- Schritte: Fenstergröße und Skalierung ändern (Einstellungen: Auflösung, UI-Größe), jeweils `lab.sh shot a`. Langer Partnername (16+ Zeichen, z. B. Name über `mp_lab`-Zustand setzen oder neue Figur) und die längste Zeile „Looking for the farm...“.
+  Kosten: `tools/mmapi.py a mp_lab_session` vor und nach 2 Minuten mit Feld, und mit abgehaktem Kästchen; Tick-Zeiten (`tick_us`, `tick_us_max`) vergleichen.
+- Erwartet: Feld folgt dem Gold-Feld bei jeder Größe, bleibt in der rechten oberen Ecke, Text nie über den Rahmen (Namen auf 16 Zeichen gekürzt); `tick_us_max` und Mittel ohne messbaren Unterschied (die Anzeige arbeitet nur bei Änderung, je Bild eine Abfrage).
+  Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).

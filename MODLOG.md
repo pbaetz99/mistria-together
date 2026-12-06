@@ -2,6 +2,28 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Anzeige „Partner verbunden“ im HUD (Zweig feat/indicator, Basis release/5.2-beta2)
+
+Nur offline gebaut (`tools/gmlcheck.sh`: 19 Dateien ok). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` CI1 bis CI4.
+
+- Wunsch (Host): „irgendeine Verbindungsanzeige im Spiel, damit ich weiß, dass sie verbunden ist“. Bisher nur kurze Toasts (`MpPresence.gml`) und das Namensschild über der Figur; die Statuszeile steht nur im Co-op-Reiter.
+- Was: Punkt und Text unter dem Gold-Feld (`InfoHudMenu`, `bottom_backplate`, rechtsbündig, 2 px Abstand): grün + Name der Partnerin (Ersatz „Partner“); bernstein + „Reconnecting...“; grau + „Waiting for partner“ (Host ohne Gast);
+  grau + „Looking for the farm...“ (Gast noch nicht verbunden). Weg bei Rolle Solo, ohne HUD, bei Szenen (`PauseStatus.CUTSCENE`) und mit abgehakter Einstellung.
+- Aufhängung: Kinder des Gold-Feldes im HUD des Spiels. Damit folgen Auflösung, Skalierung, Ein- und Ausblenden und jede HUD-Sperre (`hud_should_show`: Menüs mit `hides_hud`, Mist, Tagesende) ohne eigene Prüfung. Die Knoten
+  werden mit dem HUD-Menü freigegeben (Ortswechsel, Titel); wir geben nie selbst frei (Anchor.gml:1692, unbekannter Knoten stürzt ab), sondern erkennen ein totes HUD an `anchor`, Menü-Identität, `freed` und `marked_for_death` und bauen neu.
+  Ausblenden über `set_alpha(0)` statt `disable`, damit nichts in die Zeichenliste kommt, solange das HUD aus ist (`enable_node` prüft den Elternknoten nicht).
+- Zustand: aus dem vorhandenen Status-Poll (`mp_presence_poll`, alle 30 Bilder, Datei `mp_status.json`): `cur` (entprellt: 1 s hoch, 1,5 s runter), `lost`, Rolle. `mp_indicator_tick` liest je Bild nur diese Felder und das HUD-Menü;
+  Text, Farbe und Größe werden nur bei Änderung von Art oder Name gesetzt. Kein neuer Dateizugriff.
+- Farben aus dem Spiel: grün 92/201/123 (`perk_vfx.stamina_flash`, fiddle/misc.toml:545), bernstein 255/206/74 (Gold-Zuwachs, InfoHudMenu.gml:362), grau 145/121/138 (Einstellungs-Trenner, SettingsMenu.gml:94).
+  Platte `spr_ui_hud_quest_toast_box`, Schrift `COMMON_LUT`, Punkt aus zwei `spr_pixel_nine_slice`-Balken (5x3 und 3x5): keine neue Grafik.
+- Einstellung: Kästchenzeile „Show partner status“ im Co-op-Reiter (nur bei Rolle ungleich Solo, unter „Play over Steam“), Schlüssel `show_status` in der Mod-Konfiguration, Standard an, fehlender Schlüssel gilt als an. Gleiche Zeilenart wie die übrigen (`deulo_mp_checkbox_row`).
+- Texte (`eng.toml`): `row_show_status`, `ind_partner`, `ind_lost`, `ind_wait`, `ind_look`. „Looking for the farm...“ und „Reconnecting...“ wie die vorhandenen Texte (`status_connecting`, `toast_lost`).
+- Geändert: `MpPresence.gml` (Abschnitt „connection indicator“, `mp_presence_off` blendet aus), `MpBoot.gml` (ein Aufruf je Bild), `MpMenu.gml` (Konfiguration, Zeile), `eng.toml`.
+- Ungeprüft: ob `bottom_backplate` mit den Kindknoten wie erwartet ausgerichtet ist (`BottomOut`, `RightIn`) und ob die Platte bei Höhe 15 (ohne Essenz) das Taschen-Symbol berührt; `text.measure()` im selben Bild nach `set_text`;
+  ob `PauseStatus.CUTSCENE` auch bei Gesprächen gesetzt ist (dann wäre das Feld dort weg, gewollt wäre nur Zwischensequenz); Aussehen des Punktes und der Farben auf dem Tag-Nacht-Filter (das Feld nutzt ihn nicht); Verhalten, wenn die Relay-Datei
+  ganz fehlt (der Zustand bleibt dann beim letzten Wert: nur eine veraltete, nicht eine fehlende Datei zählt als Abbruch); Item-Toasts rechts unten kollidieren nicht (anderer Rand).
+- Nächster Schritt: Labor CI1 bis CI4, danach in 5.2-beta3.
+
 ## 06.12.2026 – Sofort-Sync (Zweig feat/realtime, Basis release/5.2-beta, docs/PLAN-REALTIME.md)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Im Spiel ist nichts davon gelaufen.** Lab-Test: `tests/lab/TESTS.md` P3.
