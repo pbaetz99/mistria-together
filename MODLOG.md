@@ -2,6 +2,16 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Sicherheit des Einladungscodes (Zweig feat/sechard, Basis release/5.2-beta3)
+
+Nur offline gebaut und geprüft (`dotnet build -c Release`, `dotnet test`, `tools/gmlcheck.sh`). **Im Spiel und mit echtem Steam ist nichts davon gelaufen** (Steam nur über FakeSteamApi).
+- Gemeinsame Bremse `HandshakeGuard` für UDP und Steam: Eimer je Absender (Burst 2, +1/s) und für den ganzen Host (Burst 10, +1/200 ms), nur von Hello/Verbindungsanfrage verbraucht, Bye/Auth/Wiederverbinden geben nichts zurück (das war die Lücke in SteamHostListener). Sperren je Absender (5 Fehlversuche) und für den Host (20 in 60 s): 30 s, 2 min, 10 min, 1 h; nur ein bewiesener Code räumt sie.
+- UDP: Verbindungsanfrage trägt nur die Version `momi-mp-udp/2`; der Code wird per SRP-6a als erstes in der Sitzung bewiesen (vorher im Klartext). Höchstens 8 offene Handshakes, 10 s Frist. Gedrosselte oder gesperrte Anfragen bekommen keine Antwort.
+- Kein Start ohne Code: leer oder `momi-mp` gibt Status `code_needed`, Co-op-Tab zeigt „Set an invite code first“. Schwacher Code (unter 10 Zeichen oder unter 5 verschiedene) bleibt erlaubt, mit Hinweis und Knopf „New invite code“ (Popup mit Code wie `k7m2-q9xr-t4vw`).
+- Steam-Joiner: nach 3 `wrong_code` von einem Host nimmt er diesen Host aus der Auswahl, bei UDP endet er beim ersten; Status bleibt stehen.
+- `tools/lab.sh relay` übergibt `--code` (`LAB_CODE`, sonst ein Laborcode). Neuer Labortest N4b.
+Ungeprüft/Risiko: Ein stilles Verwerfen sieht für den Joiner wie „unreachable“ aus. Wer viele Adressen hat, kann die Host-Sperre dauernd halten. Alte Hosts lehnen die neue Versionszeichenkette mit eigenem Grund ab. GML nur per Syntax- und Aufrufprüfung geprüft (Popup, Tipp-Zeile, Code-Erzeugung nie im Spiel gelaufen); `current_time()` und `irandom` kommen im Mod schon vor.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.

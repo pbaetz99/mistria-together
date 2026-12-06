@@ -392,9 +392,14 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   ein zweites Relay `MomiMpRelay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
   Danach `mp_lab_conn 127.0.0.1 <richtiger Code>`.
 - Erwartet: `detail` wrong_code / unreachable / session_full, jeweils `state` error. Im Co-op-Tab steht der Text unter „Status“ komplett lesbar:
-  „Invite code doesn't match. Ask the host for the code in their Co-op menu.“, „Can't reach the farm. Check the address and that the host's game is open.“,
+  „Invite code doesn't match. Ask the host to check it, fix it here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
   „This farm already has a guest. Only two can play together.“ Der Host bleibt in allen Fällen `listening`, `peers` unverändert.
   Gefunden und behoben (06.12.2026): die dritte Zeile des Status-Hinweises wurde von der Trennlinie der Zeile durchgestrichen (Zeilenhöhe 46 → 52).
+
+### N4b Einladungscode: ohne Code kein Start, neuer Code, schwacher Code, Steam-Joiner
+- Schritte: Zwei Instanzen, Auto-Relay. 1) Host a: Rolle Host, Code leer (`mmapi.py a mp_lab_conn 127.0.0.1 ""`), Co-op-Tab und `mp_status.json`. 2) Gleiches mit Code `momi-mp`. 3) Code `abc123` setzen: Zeile „Tip“ unter „New invite code“. 4) „New invite code“ antippen: Popup mit Code wie `k7m2-q9xr-t4vw`, bestätigen: Tipp verschwindet, Relay startet neu. 5) Joiner b mit falschem Code, 3 Versuche nacheinander (Steam: Freund mit falschem Code), `mp_status.json`. 6) Hello-Flut gegen den Host (`lab.sh` mit Steam nicht möglich; per UDP: 30 Verbindungsversuche in 5 s), danach den richtigen Joiner.
+- Erwartet: 1) und 2) `state` error, `detail` code_needed, Text „Set an invite code first. Tap New invite code, or type your own.“, Relay beendet, kein Port offen. 3) Tipp „This code is easy to guess…“ nur beim Host, der Code bleibt unverändert und der Host startet. 4) Neuer Code nur nach Bestätigung im Popup (Abbrechen ändert nichts). 5) Nach drei Fehlversuchen versucht der Joiner diesen Host nicht mehr, Status „wrong_code“ bleibt stehen, kein Dauerversuch. 6) Der Host antwortet auf die Flut nicht (Joiner meldet „unreachable“), das Log nennt Sperre statt jedes Versuchs, der richtige Joiner kommt nach der Sperre (30 s) wieder hinein.
+- Ungeprüft im Spiel (siehe MODLOG).
 
 ### N5 Co-op-Tab mit „Advanced“
 - Schritte: Co-op-Tab, „Advanced“ ankreuzen (Maus und Pfeiltasten/Enter), Screenshot; Port und Sync-Intervall ändern; Haken wieder entfernen.
