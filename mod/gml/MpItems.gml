@@ -66,7 +66,7 @@ function mp_scan_items() {
                 });
                 cur[$ self.mp_gid] = self.items;
             }
-        } else if (is_string(self.mp_gid)) {
+        } else if (is_string(self[$ "mp_gid"])) { // a stack still flying has no id yet
             cur[$ self.mp_gid] = self.items;
         }
     }
