@@ -67,7 +67,11 @@ static class SteamInvite
     }
 }
 
-/// <summary>The host's invitations: one token per invited friend, valid for ten minutes and for one successful join. Memory only.</summary>
+/// <summary>
+/// The host's invitations: one token per invited friend, valid for ten minutes until its first join and from then on for the
+/// rest of the host run (the guest's relay opens a new link with the same key on every reconnect, and an invited guest may
+/// have no code at all). Bound to the friend's SteamID, so nobody else can use it. Memory only.
+/// </summary>
 sealed class PendingTokens(Func<long>? clock = null)
 {
     public static readonly TimeSpan Life = TimeSpan.FromMinutes(10);
@@ -97,11 +101,12 @@ sealed class PendingTokens(Func<long>? clock = null)
         }
     }
 
-    public void Consume(ulong friend, string token)
+    /// <summary>The friend got in with this token: it now outlives the ten minutes, until Clear or a new invitation.</summary>
+    public void Admit(ulong friend, string token)
     {
         lock (_tokens)
             if (_tokens.TryGetValue(friend, out var entry) && entry.Token == token)
-                _tokens.Remove(friend);
+                _tokens[friend] = (token, long.MaxValue);
     }
 
     public void Revoke(ulong friend)

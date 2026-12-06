@@ -127,7 +127,7 @@ public sealed class SteamInviteTests
     // ---- tokens and the stored invitation -------------------------------------------------------------
 
     [Fact]
-    public void TokenIsBoundToOneFriendUsedOnceAndExpires()
+    public void TokenIsBoundToOneFriendExpiresUnusedAndOutlivesTheTenMinutesOnceAdmitted()
     {
         var clock = new Clock();
         var tokens = new PendingTokens(clock.Now);
@@ -139,14 +139,16 @@ public sealed class SteamInviteTests
         Assert.NotEqual(first, second);
         Assert.Equal(second, tokens.For(Guest));             // a new one voids the old one
 
-        tokens.Consume(Guest, first);
-        Assert.Equal(second, tokens.For(Guest));             // a stale token consumes nothing
-        tokens.Consume(Guest, second);
-        Assert.Null(tokens.For(Guest));                      // used once
-
-        tokens.Issue(Guest);
+        tokens.Admit(Guest, first);
         clock.Add(PendingTokens.Life + TimeSpan.FromSeconds(1));
-        Assert.Null(tokens.For(Guest));                      // expired
+        Assert.Null(tokens.For(Guest));                      // a stale token admits nothing; the unused one expired
+
+        var third = tokens.Issue(Guest);
+        tokens.Admit(Guest, third);
+        clock.Add(TimeSpan.FromHours(3));
+        Assert.Equal(third, tokens.For(Guest));              // admitted: the key for the rest of the host run
+        tokens.Clear();
+        Assert.Null(tokens.For(Guest));
 
         tokens.Issue(Guest);
         tokens.Revoke(Guest);
@@ -391,23 +393,30 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
-    public async Task InvitedFriendJoinsWithTheTokenAndWithoutTheCodeAndTheTokenIsSpent()
+    public async Task InvitedFriendJoinsWithTheTokenAndWithoutTheCodeAndReconnectsWithTheSameTokenEvenHoursLater()
     {
         using var dir = new Scratch();
         var w = new World();
-        await using var door = new InviteDoor(w.Host, dir.Dir);
-        var token = await InviteGuest(w, dir);
+        var clock = new Clock();
+        await using var door = new InviteDoor(w.Host, dir.Dir, clock.Now);
+        var token = await InviteGuest(w, dir, clock);
 
         await using (var transport = Client(w.Guest, RelayProtocol.KeyFor(token), Host))
         await using (var link = transport.Open())
             await link.ConnectAsync(CancellationToken.None);
-
         Assert.True(await WaitAsync(() => !door.Connected.IsEmpty));
-        Assert.Null(door.Invites.TokenFor(Guest));
+        Assert.Equal(token, door.Invites.TokenFor(Guest));
+
+        // The link broke (Wi-Fi blip, laptop asleep) and the client opens a new one with the key it was started with: no code needed, no wrong-code round.
+        clock.Add(TimeSpan.FromHours(2));
+        await using var again = Client(w.NextGuest(), RelayProtocol.KeyFor(token), Host);
+        await using var second = again.Open();
+        await second.ConnectAsync(CancellationToken.None);
+        Assert.True(await WaitAsync(() => door.Connected.Count == 2));
     }
 
     [Fact]
-    public async Task InvitedGuestReconnectsWithTheCodeOnceTheTokenIsSpentAndNeverReachesAnotherHost()
+    public async Task InvitedGuestWhoseRelayRestartedGetsInWithTheCodeAndNeverReachesAnotherHost()
     {
         using var dir = new Scratch();
         var w = new World();
@@ -418,12 +427,14 @@ public sealed class SteamInviteTests
             await link.ConnectAsync(CancellationToken.None);
         Assert.True(await WaitAsync(() => !door.Connected.IsEmpty));
 
-        // The link broke and the client opens a new one: the token is spent, so the host wants the code.
-        await using var again = new SteamClientTransport(new SteamRuntime(() => w.NextGuest(), () => true), RelayProtocol.KeyFor(token), GameApps, Host,
-            connectTimeout: TimeSpan.FromSeconds(5), spareKey: Key);
+        // The guest's relay restarted and lost the token: it joins with the code; the first try voids the token, the retry gets in.
+        await using (var plain = Client(w.NextGuest(), Key, Host))
+        await using (var failed = plain.Open())
+            await Assert.ThrowsAsync<IOException>(() => failed.ConnectAsync(CancellationToken.None));
+        await using var again = Client(w.NextGuest(), Key, Host);
         await using var second = again.Open();
         await second.ConnectAsync(CancellationToken.None);
-        Assert.Equal(2, door.Connected.Count);
+        Assert.True(await WaitAsync(() => door.Connected.Count == 2));
 
         // Neither key is right: it gives up instead of looking for another host.
         await using var wrong = new SteamClientTransport(new SteamRuntime(() => w.NextGuest(), () => true), "momi-mp/x", GameApps, Host,

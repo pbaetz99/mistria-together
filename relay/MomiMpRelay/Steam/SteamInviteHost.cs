@@ -29,7 +29,8 @@ public sealed class SteamInviteHost(string mpDir, Func<long>? clock = null, Func
     /// <summary>The valid token of an invited friend: their Hello is answered with a key made from it instead of the join code.</summary>
     public string? TokenFor(ulong friend) => _tokens.For(friend);
 
-    public void Joined(ulong friend, string token) => _tokens.Consume(friend, token);
+    /// <summary>The friend got in with their token: it stays their key for the rest of this host run (reconnects, no code needed).</summary>
+    public void Joined(ulong friend, string token) => _tokens.Admit(friend, token);
 
     /// <summary>The friend failed their own token: it is void, the join code is their key again.</summary>
     public void Revoke(ulong friend) => _tokens.Revoke(friend);

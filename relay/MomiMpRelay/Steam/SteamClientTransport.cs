@@ -41,7 +41,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     SteamHandshake.Joiner? _handshake;
     readonly HashSet<ulong> _tried = [];
     string _key = key;
-    string? _spareKey = spareKey; // an invited guest's join code: the token is spent after the first join and void once the host restarted
+    string? _spareKey = spareKey; // an invited guest's join code: the token is void once the host restarted or invited them again
     string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
 
