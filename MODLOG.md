@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – feat/update-popups: Update-Popups im Spiel, Hinweisfenster unter Windows
+
+- Mod (`mp_update_tick`, MpPresence.gml): statt Toasts ein Spiel-Popup mit „OK“ (`misc_local/ok`), je (state, seq) einmal (`update_seen.json`), nur wenn `mp_presence_blocked()` nichts meldet (Menü, Szene, Bett, Fade, anderes Popup), sonst nächster Versuch nach 2 s. Schlüssel `update_{ready,busy,done,failed}_{title,body}` in eng.toml (die drei `toast_update*` sind weg). Neu: `installing` oder `installed` mit `game_started_during` und alter Version → „Update is being installed“ (gemerkt als `installing`).
+- Relay (`UpdateNotice.cs`): unter Windows MessageBoxW auf eigenem Hintergrund-Thread (TOPMOST, SETFOREGROUND, Info), nie abgewartet, nicht ohne interaktive Sitzung (UserInteractive, Sitzung ≠ 0), nicht bei laufendem Spiel. „installing“ → Fenster „being installed“; Ende des Einbaus schließt es (EnumThreadWindows, Klasse #32770, WM_CLOSE); „failed“ → Fehlerfenster; „installed“ meldet das neu gestartete Relay (`--restarted`, liest mp_update.json), weil das alte endet. Angehängt über `UpdateStore.StatusWritten`.
+- Tests: `UpdateNoticeTests` (Attrappe `FakeDesktop`), 551 + 17 grün; gmlcheck grün.
+
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
 - Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).

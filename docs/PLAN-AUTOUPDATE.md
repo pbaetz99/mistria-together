@@ -234,9 +234,12 @@ Der Mod (GML, `mp_presence_poll`, alle 30 Bilder, dieselbe Stelle wie die Verbin
 
 | `state` | Meldung (neue Schlüssel in `eng.toml`) | Bedingung |
 |---|---|---|
-| `staged` | `toast_update_ready` = „An update is ready. It installs when you close the game.“ | Datei neu für dieses `seq`. |
-| `installed` | `toast_updated` = „Updated to {}.“ (Version) | `mod_changed` und `version` = `DEULO_MP_VERSION` (der neue Mod läuft also wirklich). Reine Relay-Updates bleiben still. |
-| `failed` | `toast_update_failed` = „The update did not work. Your old version is kept. Details are in relay.log.“ | Datei neu für dieses `seq`. |
+| `staged` | `update_ready_*` = „Update ready“ / „It installs when you close the game. Takes about a minute.“ | Datei neu für dieses `seq`. |
+| `installing`, oder `installed` mit `game_started_during` und alter Version | `update_busy_*` = „Update is being installed“ / „Please close the game and wait about a minute.“ | gemerkt als `installing`. |
+| `installed` | `update_done_*` = „Update installed“ / „You now have version {}.“ | `mod_changed` und `version` = `DEULO_MP_VERSION`. Reine Relay-Updates bleiben still. |
+| `failed` | `update_failed_*` = „The update did not work“ / „Your old version is kept. Please send relay.log.“ | Datei neu für dieses `seq`. |
+
+Seit feat/update-popups sind das Spiel-Popups mit „OK“ statt Toasts (nie über Menü, Szene, Fade oder anderem Popup); unter Windows zeigt das Relay zusätzlich Desktop-Hinweise (`UpdateNotice.cs`).
 
 „Schon gezeigt“ merkt sich der Mod in **seiner eigenen** Datei `update_seen.json` (`save_text_file`, ein Schreiber je Datei, das Relay schreibt dort nie). Die Meldung kommt über die vorhandene Warteschlange `mp_presence_toast`; weil die ein `{}` für den *Namen der Partnerin* füllt, bekommt sie eine kleine Schwester `mp_update_toast(_key, _arg)` mit `create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_arg])))`, nur wenn `ANCHOR.get_menu(Menu.InfoToasts) != undefined` (sonst nächster Versuch), wie `mp_version_check`. Die Version-Abweichung zwischen den Partnern meldet bereits `version_mismatch`; das bleibt.
 
