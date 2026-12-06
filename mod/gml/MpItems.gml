@@ -9,10 +9,12 @@ function mp_local_pid() {
     return mp_client_id();
 }
 
+// From where the stack lies, not final_x: a rebound changes final_x after landing (obj_item.gml:235), and a world copy or a
+// room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
 function mp_item_gid(inst) {
     return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(inst.final_x)) + ":"
-         + string(floor(inst.final_y)) + ":"
+         + string(floor(inst.x)) + ":"
+         + string(floor(inst.y)) + ":"
          + string(inst.items.count()) + ":"
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
 }
@@ -43,7 +45,7 @@ function mp_scan_items() {
     }
 
     with obj_item {
-        if self[$ "mp_gid"] == undefined {
+        if self[$ "mp_gid"] == undefined && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
             var base = mp_item_gid(self);
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
@@ -58,8 +60,8 @@ function mp_scan_items() {
                 mp_emit_event({
                     k:   "isp",
                     g:   self.mp_gid,
-                    x:   self.final_x,
-                    y:   self.final_y,
+                    x:   self.x,
+                    y:   self.y,
                     its: its,
                 });
                 cur[$ self.mp_gid] = self.items;
