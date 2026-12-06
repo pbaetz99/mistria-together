@@ -74,6 +74,23 @@ public sealed class ClientLoopTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>The snapshot comes as ~2300 chunks in a burst; a full inbox dropped the link, which asked for the snapshot again.</summary>
+    [Fact]
+    public async Task AFullInboxWaitsForTheReaderAndOnlyAStuckOneFails()
+    {
+        var inbox = Channel.CreateBounded<RelayPacket>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.Wait });
+        var packet = new RelayPacket(RelayPacketKind.Json, [1]);
+
+        Assert.True(RelayInbox.Offer(inbox.Writer, packet, TimeSpan.FromMilliseconds(50), CancellationToken.None));
+        var drain = Task.Run(async () => { await Task.Delay(50); return await inbox.Reader.ReadAsync(); });
+        Assert.True(RelayInbox.Offer(inbox.Writer, packet, TimeSpan.FromSeconds(5), CancellationToken.None));
+        await drain;
+        Assert.False(RelayInbox.Offer(inbox.Writer, packet, TimeSpan.FromMilliseconds(50), CancellationToken.None));
+
+        inbox.Writer.TryComplete();
+        Assert.True(RelayInbox.Offer(inbox.Writer, packet, TimeSpan.FromMilliseconds(50), CancellationToken.None));
+    }
+
     [Fact]
     public async Task APacketThatFailsIsLoggedAndTheLinkStaysUp()
     {

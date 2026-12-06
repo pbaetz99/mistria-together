@@ -30,9 +30,9 @@ sealed class LiteNetClientLink : IClientLink
             (peer, _) => _connected.TrySetResult(peer),
             (peer, packet) =>
             {
-                if (!_incoming.Writer.TryWrite(packet))
+                if (!RelayInbox.Offer(_incoming.Writer, packet, RelayInbox.Stall, _pollCts.Token))
                 {
-                    RelayLogger.Error($"[CLIENT] Inbox full for {peer.Address}; disconnecting slow peer.");
+                    RelayLogger.Error($"[CLIENT] Inbox stuck for {peer.Address}; letting go of the host.");
                     peer.Disconnect();
                 }
             },
