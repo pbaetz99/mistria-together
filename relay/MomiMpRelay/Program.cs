@@ -133,7 +133,7 @@ static class Program
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
         var crash = new CrashReporter(mpDir);
         var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
-        var (service, installer, exePath) = StartUpdates(update, mpDir, gameDir, cts);
+        var (service, installer, exePath) = StartUpdates(update, mpDir, gameDir, restartNonce is not null);
         var serviceTask = service is null ? Task.CompletedTask : Task.Run(async () =>
         {
             await service.RunAsync(cts.Token);
@@ -233,7 +233,7 @@ static class Program
     /// The update service, only where it can work: Windows, a key built in, and this process is MomiMpRelay.exe (never "dotnet").
     /// Logs one line saying what it found, so the first real update starts from known paths.
     /// </summary>
-    static (UpdateService? Service, UpdateInstaller? Installer, string? ExePath) StartUpdates(UpdateKit kit, string mpDir, string? gameDir, CancellationTokenSource cts)
+    static (UpdateService? Service, UpdateInstaller? Installer, string? ExePath) StartUpdates(UpdateKit kit, string mpDir, string? gameDir, bool restarted)
     {
         var exe = Environment.ProcessPath;
         if (!OperatingSystem.IsWindows() || exe is null || UpdateKeys.Public is null
@@ -245,6 +245,10 @@ static class Program
         var momi = new MomiRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MistriaMultiplayer", "momi"));
         var probe = new GameProbe(mpDir);
         var installer = new UpdateInstaller(kit.Store, kit.Key, () => GameLocator.Find(gameDir), exe, probe, momi);
+        var notice = new UpdateNotice(new WindowsDesktopNotice(), probe.Running);
+        kit.Store.StatusWritten = notice.OnStatus;
+        if (restarted)
+            notice.OnRestarted(kit.Store.Status);
         RelayLogger.Info($"[UPDATE] ready: key {Convert.ToHexString(UpdateKeys.Public)[..8]}, exe {exe}, game {GameLocator.Find(gameDir) ?? "not found"}, seq {kit.Store.InstalledSeq}.");
         return (new UpdateService(kit.Store, installer, probe), installer, exe);
     }

@@ -65,10 +65,15 @@ toast_lost             = "Lost connection to {}. Waiting for them to come back..
 toast_back             = "Back with {}."
 toast_went_to_bed      = "{} went to bed."
 
-# Updates of the mod and the connection program, shown once each ({} = the new version)
-toast_update_ready     = "An update is ready. It installs when you close the game."
-toast_updated          = "Updated to {}."
-toast_update_failed    = "The update did not work. Your old version is kept."
+# Update popups of the mod and the connection program, shown once each ({} = the new version)
+update_ready_title     = "Update ready"
+update_ready_body      = "It installs when you close the game. Takes about a minute."
+update_busy_title      = "Update is being installed"
+update_busy_body       = "Please close the game and wait about a minute."
+update_done_title      = "Update installed"
+update_done_body       = "You now have version {}."
+update_failed_title    = "The update did not work"
+update_failed_body     = "Your old version is kept. Please send relay.log."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"

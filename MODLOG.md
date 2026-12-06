@@ -14,6 +14,11 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 ## 06.12.2026 – fix/steam-release: Steam lässt nach dem Spiel schneller los
 
 - Steam zeigte das Spiel nach dem Beenden noch bis ~90 s als laufend (Relay hielt die Steam-API mit der App-ID des Spiels, bis die Dateien 30 s alt und dann 60 s Gnadenfrist um waren). Jetzt prüft `SteamRuntime` je Sekunde zusätzlich den Prozess `FieldsOfMistri*` (`SteamSetup.GameProcessRunning`, nur lesen): war er da und ist 5 s weg, lässt es Steam los (Rich Presence wird gelöscht) und startet Steam erst wieder, wenn ein Spielprozess läuft. Läuft der Prozess, oder wurde er nie gesehen, gilt die alte Regel (Dateien + 60 s). Gilt auch für das von Hand gestartete Relay, sobald es einen Spielprozess gesehen hat.
+## 06.12.2026 – feat/update-popups: Update-Popups im Spiel, Hinweisfenster unter Windows
+
+- Mod (`mp_update_tick`, MpPresence.gml): statt Toasts ein Spiel-Popup mit „OK“ (`misc_local/ok`), je (state, seq) einmal (`update_seen.json`), nur wenn `mp_presence_blocked()` nichts meldet (Menü, Szene, Bett, Fade, anderes Popup), sonst nächster Versuch nach 2 s. Schlüssel `update_{ready,busy,done,failed}_{title,body}` in eng.toml (die drei `toast_update*` sind weg). Neu: `installing` oder `installed` mit `game_started_during` und alter Version → „Update is being installed“ (gemerkt als `installing`).
+- Relay (`UpdateNotice.cs`): unter Windows MessageBoxW auf eigenem Hintergrund-Thread (TOPMOST, SETFOREGROUND, Info), nie abgewartet, nicht ohne interaktive Sitzung (UserInteractive, Sitzung ≠ 0), nicht bei laufendem Spiel. „installing“ → Fenster „being installed“; Ende des Einbaus schließt es (EnumThreadWindows, Klasse #32770, WM_CLOSE); „failed“ → Fehlerfenster; „installed“ meldet das neu gestartete Relay (`--restarted`, liest mp_update.json), weil das alte endet. Angehängt über `UpdateStore.StatusWritten`.
+- Tests: `UpdateNoticeTests` (Attrappe `FakeDesktop`), 551 + 17 grün; gmlcheck grün.
 
 ## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
 
