@@ -124,19 +124,33 @@ function mp_items_double_pickup(g) {
 #macro MP_HARVEST_RACE_MS 3000
 global.mp_harvest_cut  = {};  // host: own crop removals, "cx:cy" -> time
 global.mp_harvest_drop = [];  // host: the partner's recent drops in this room, { g, x, y, id, t }
+global.mp_harvest_void = [];  // host: contested crops whose partner drops still come, { x, y, id, t, n }
 
 function mp_harvest_note(_p) {
     if !mp_is_host() || object_id_to_object_category(_p.oid) != ObjectCategory.Crop { return; }
     global.mp_harvest_cut[$ string(_p.cx) + ":" + string(_p.cy)] = current_time();
 }
 
-function mp_harvest_note_drop(_ev) {
+function mp_harvest_note_drop(_ev, _inst) {
     if !mp_is_host() || !is_array(_ev[$ "its"]) || array_length(_ev.its) == 0 { return; }
-    var _l = global.mp_harvest_drop;
-    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
     var _it = _ev.its[0];
     var _id = is_struct(_it) ? _it[$ "item_id"] : undefined; // LiveItem.serialize (LiveItem.gml:307)
-    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: is_string(_id) ? _id : "", t: current_time() });
+    _id = is_string(_id) ? _id : "";
+    // Her drop of a crop both of us harvested: it comes after her "gone" (her scan sends the grid first), void it on arrival.
+    var _v = global.mp_harvest_void;
+    while array_length(_v) > 0 && current_time() - _v[0].t > MP_HARVEST_RACE_MS { array_delete(_v, 0, 1); }
+    for (var _i = 0; _i < array_length(_v); _i++) {
+        if _v[_i].id != _id || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > 48 { continue; }
+        _v[_i].n -= 1; // only as many as that crop yields: a neighbour she harvests next is hers
+        if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
+        instance_destroy(_inst);
+        mp_emit_event({ k: "ipk", g: _ev.g });
+        show_debug_message("[MOMI-MP] voided the partner's drop of a crop both harvested");
+        return;
+    }
+    var _l = global.mp_harvest_drop;
+    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
+    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time() });
 }
 
 // The partner's "gone" for a crop that is already gone here: did we cut it ourselves just now?
@@ -149,11 +163,12 @@ function mp_harvest_race(_ev) {
     var _h = NODE_PROTOTYPES[_ev.oid][$ "harvest"];
     if _h == undefined { return; }
     var _name = item_id_to_string(_h);
+    var _yield = NODE_PROTOTYPES[_ev.oid][$ "count"] ?? 1;
     var _l = global.mp_harvest_drop;
     var _n = 0;
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
         var _d = _l[_i];
-        if _d.id != _name || point_distance(_d.x, _d.y, _ev.cx * 8, _ev.cy * 8) > 48 { continue; }
+        if _n >= _yield || _d.id != _name || point_distance(_d.x, _d.y, _ev.cx * 8, _ev.cy * 8) > 48 { continue; }
         var _found = false;
         with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } }
         if _found || global.mp_recv_pickup[$ _d.g] != undefined {
@@ -167,5 +182,6 @@ function mp_harvest_race(_ev) {
         _n++;
         array_delete(_l, _i, 1);
     }
+    if _n < _yield { array_push(global.mp_harvest_void, { x: _ev.cx * 8, y: _ev.cy * 8, id: _name, t: current_time(), n: _yield - _n }); }
     show_debug_message("[MOMI-MP] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
 }

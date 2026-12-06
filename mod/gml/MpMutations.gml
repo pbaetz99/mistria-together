@@ -954,7 +954,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
-        mp_harvest_note_drop(ev);
+        mp_harvest_note_drop(ev, inst);
         return false;
     }
 
