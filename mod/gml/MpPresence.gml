@@ -118,8 +118,12 @@ function mp_presence_poll() {
         if (_err != undefined) { mp_presence_toast_text(deulo_mp_status_format(_st)); }
     }
     var _hb = _st[$ "hb"];
+    var _hb_prev = _s.hb;
     _s.hb_same = (_hb == _s.hb) ? _s.hb_same + 1 : 0;
     _s.hb = _hb;
+    // Guest before her first state: a status file left from the last session (relay not up yet) still says "connected".
+    // Decide only on a beating file or a stale one, else she hears "Lost connection" and "Back with" for her own join.
+    if (_s.cur == undefined && (_hb_prev == undefined || _hb == _hb_prev) && _s.hb_same < DEULO_MP_STATUS_STALE_MAX) { return; }
     // A relay that stopped writing counts as gone (same limit as the menu's status line). So does a partner whose game
     // stopped writing its state (mp_read_state drops global.mp_partner after MP_PARTNER_STALE_MS) while the relay link
     // itself is still up, e.g. a frozen or crashed game on the other side.
