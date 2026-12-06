@@ -877,6 +877,7 @@ function mp_progress_snapshot_build(_snap) {
             done_ts: _ts,
             museum:  _mus,
             seals:   _seals,
+            board:   REQUEST_BOARD.to_array(),
             boxes:   mp_collect_turn_in_boxes(),
             npcs:    _npcs,
         };
@@ -912,7 +913,8 @@ function mp_progress_snapshot_apply(_snap) {
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
-        // her board was rolled before the host's quests arrived (NewDay.gml:195)
+        // her board was rolled on her own (NewDay.gml:195): the host's board instead, same requests on both
+        if (is_array(_p[$ "board"])) { REQUEST_BOARD = ListFromArray(_p.board); }
         for (var _b = 0; _b < array_length(_an); _b++) { mp_prog_board_drop(_an[_b]); }
         for (var _b = 0; _b < array_length(_p.done); _b++) { mp_prog_board_drop(_p.done[_b]); }
         mp_strip_turn_in_boxes();
