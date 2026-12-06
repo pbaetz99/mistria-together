@@ -1008,7 +1008,7 @@ function mp_progress_tick() {
     mp_prog_run(_st, 4, "npcs", mp_prog_npc_poll, !mp_hook_npc_ok() && _st.tc % mp_ticks(MP_HOOK_NPC_NET) == 0);
     if (mp_prog_poll_due(_st, 5)) { mp_prog_guarded("animals", mp_prog_animal_poll); }
     mp_prog_run(_st, 6, "home", mp_prog_home_poll);
-    if (variable_struct_names_count(_st.dfacts) > 0) {
+    if (array_length(struct_get_names(_st.dfacts)) > 0) { // variable_struct_names_count does not exist in this engine
         var _s1 = global.mp_ev_seq;
         mp_prog_guarded("facts_fast", mp_prog_fact_fast);
         mp_prog_ev_probe(_s1, "ev_hook_facts");
