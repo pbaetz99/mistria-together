@@ -161,3 +161,9 @@ function mp_lab_diag() {
     var _d = mp_diag_state();
     return { on: deulo_mp_diag_enabled(), base: _d.base, seq: _d.seq, last: _d.last, ring: array_length(_d.ring), now: current_time(), start: _d.start };
 }
+
+// Lab only (DG4): one line into the game log at "warn" or "error" (the relay's game_warn / game_error reports), or "mod" = mp_prog_err("lab", _txt).
+function mp_lab_diag_log(_lvl, _txt) {
+    if (_lvl == "error") { error(_txt); } else if (_lvl == "warn") { warn(_txt); } else { mp_prog_err("lab", _txt); }
+    return _lvl;
+}
