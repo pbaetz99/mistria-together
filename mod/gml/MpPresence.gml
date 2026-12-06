@@ -36,6 +36,7 @@ function mp_presence_state() {
             lost: false,    // "Lost connection" was shown and "Back with" is owed
             lost_at: 0,     // when the drop was shown (get_timer), for the give-up after MP_PRESENCE_LOST_MAX_US
             gone: false,    // guest only: the popup is for a partner who never came back, not for a closed farm
+            gone_popup: undefined, // guest only: that popup while it is open, closed when she comes back after all
             bye: false,     // the partner said goodbye: the drop that follows is no surprise
             closed: false,  // guest only: the host closed the farm, the popup is still to be shown
             err: undefined, // relay error detail already toasted (wrong_code, unreachable, ...), so each reason toasts once
@@ -139,7 +140,14 @@ function mp_presence_poll() {
     _s.cur = _n;
     if (_was == undefined) { return; }  // guest: the first state seen is her own join, no toast
     if (_n == 1) {
-        if (_s.lost) { mp_presence_toast("toast_back", false); }
+        // Back after the minute: the "can't reach" popup, pending behind a menu or open, no longer applies.
+        var _gone = _s.gone || _s.gone_popup != undefined;
+        if (_gone) {
+            _s.closed = false;
+            _s.gone = false;
+            if (_s.gone_popup != undefined) { _s.gone_popup.close(); _s.gone_popup = undefined; }
+        }
+        if (_s.lost || _gone) { mp_presence_toast("toast_back", false); }
         else if (_s.role == "host") { mp_presence_toast("toast_joined", true); }
         _s.lost = false;
         _s.bye  = false;
@@ -169,13 +177,14 @@ function mp_presence_blocked() {
 function mp_presence_closed_popup(_s) {
     if (!_s.closed || mp_presence_blocked()) { return; }
     _s.closed = false;
-    var _title = _s.gone ? "gone_title" : "closed_title";
+    var _gone = _s.gone;
     _s.gone = false;
     // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
-    mp_presence_popup(
-        deulo_mp_tr(_title, [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
+    var _p = mp_presence_popup(
+        deulo_mp_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
         deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
         deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+    if (_gone) { _s.gone_popup = _p; }
 }
 
 // Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
@@ -196,6 +205,7 @@ function mp_presence_popup(_title, _body, _l, _lcb, _largs, _r, _rcb, _rargs) {
         _br.set_x(floor(_half - _wr / 2));
     }
     _p.spawn();
+    return _p;
 }
 
 // The game's own way to the title (SettingsMenu.gml:1183-1196).
