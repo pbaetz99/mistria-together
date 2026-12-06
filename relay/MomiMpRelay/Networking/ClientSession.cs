@@ -21,6 +21,7 @@ sealed class ClientSession : IDisposable
     /// <summary>This session's side of the update exchange; null when the relay has no update support.</summary>
     public Update.UpdateTransfer? Update;
     public readonly IntervalGate CrashGate = CrashIntake.NewSessionGate();
+    public readonly IntervalGate DiagGate = new(RelayLimits.DiagReceiveMinInterval);
     // Never disposed: work that outlives the session must still be able to read the token.
     readonly CancellationTokenSource _closed = new();
 

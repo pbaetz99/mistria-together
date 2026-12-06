@@ -37,6 +37,14 @@ public static class RelayPacketCodec
         return packet;
     }
 
+    public static byte[] EncodeDiagReport(ReadOnlySpan<byte> json)
+    {
+        var packet = new byte[1 + json.Length];
+        packet[0] = (byte)RelayPacketKind.DiagReport;
+        json.CopyTo(packet.AsSpan(1));
+        return packet;
+    }
+
     /// <summary>[4][first 8 bytes of the bundle id][int32 LE piece number][data]; <paramref name="id"/> is the 64-hex bundle id.</summary>
     public static byte[] EncodeUpdateChunk(string id, int index, ReadOnlySpan<byte> data)
     {
@@ -69,6 +77,13 @@ public static class RelayPacketCodec
              BinaryPrimitives.ReadInt32LittleEndian(packet[2..]) < 0 ||
              packet.Length == 1 + 1 + sizeof(int) ||
              packet.Length - (1 + 1 + sizeof(int)) > RelayLimits.MaxSnapshotChunkBytes))
+        {
+            result = default;
+            return false;
+        }
+
+        if (packet[0] == (byte)RelayPacketKind.DiagReport &&
+            (packet.Length == 1 || packet.Length - 1 > RelayLimits.MaxDiagReportBytes))
         {
             result = default;
             return false;

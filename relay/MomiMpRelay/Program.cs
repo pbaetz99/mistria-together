@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using MomiMpRelay.Configuration;
 using MomiMpRelay.Crash;
+using MomiMpRelay.Diag;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Modes;
@@ -133,6 +134,8 @@ static class Program
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
         var crash = new CrashReporter(mpDir);
         var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
+        var diag = new DiagReporter(mpDir, relayVersion: () => update?.Store?.Installed?.Version ?? "");
+        var diagTask = Task.Run(() => diag.RunAsync(cts.Token), cts.Token);
         var (service, installer, exePath) = StartUpdates(update, mpDir, gameDir, restartNonce is not null);
         var serviceTask = service is null ? Task.CompletedTask : Task.Run(async () =>
         {
@@ -149,8 +152,8 @@ static class Program
         RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
             hostName.Equals(RelayControl.SteamAddress, StringComparison.OrdinalIgnoreCase)
                 ? new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
-                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash, update)
-                : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash, update);
+                    SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash, update, diag: diag)
+                : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash, update, diag: diag);
         // The invitation the guest was shown (host, token) lives here, not in a file; the game names it by number.
         var invites = new InviteStore();
         var waitAlive = SteamSetup.GameAlive(mpDir);
@@ -166,7 +169,7 @@ static class Program
             // Invited by a friend: the host is the one who sent it; their token is the key, the code only if there is none.
             return new RelayClient(RelayControl.SteamAddress, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
                 SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive,
-                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash, update, tokenKey: entry.Token is not null).RunAsync(token);
+                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash, update, tokenKey: entry.Token is not null, diag: diag).RunAsync(token);
         }
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) =>
@@ -206,7 +209,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await Task.WhenAll(statusTask, crashTask, serviceTask);
+                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask);
             }
             catch { }
             reporter.TryDelete();

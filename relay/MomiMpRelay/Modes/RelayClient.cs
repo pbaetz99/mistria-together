@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.Channels;
 using MomiMpRelay.Crash;
+using MomiMpRelay.Diag;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
@@ -16,7 +17,7 @@ public sealed class RelayClient
     const int MaxReconnectDelaySeconds = 10;
     readonly string _mpDir, _outPath, _remotePath; readonly StatusReporter _reporter; readonly string _key; readonly bool _codeUsable, _codeWeak;
     readonly IClientTransport _transport;
-    readonly CrashReporter? _crash; readonly CrashIntake _crashIntake = new();
+    readonly CrashReporter? _crash; readonly DiagReporter? _diag; readonly CrashIntake _crashIntake = new();
     readonly SemaphoreSlim _writeLock = new(1, 1);
     readonly UpdateKit? _update;
     volatile bool _stateSent; // the host knows our player id
@@ -24,8 +25,9 @@ public sealed class RelayClient
     volatile string _ownMod = ""; // "mver" of the last state we sent
     volatile SnapshotReceiver? _snapshot;
     public RelayClient(string host, int port, string mpDir, string outPath, string remotePath, StatusReporter reporter,
-        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null, bool tokenKey = false)
+        string? joinCode = null, IClientTransport? transport = null, CrashReporter? crash = null, UpdateKit? update = null, bool tokenKey = false, DiagReporter? diag = null)
     {
+        _diag = diag;
         _update = update;
         _crash = crash;
         _key = RelayProtocol.KeyFor(joinCode);
@@ -156,7 +158,10 @@ public sealed class RelayClient
                 }
                 // The host drops a crash report from a session that has not sent its player state yet.
                 if (_stateSent)
+                {
                     _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
+                    _diag?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
+                }
                 await outWatcher.WaitAsync(peer.ThrottlesStates, ct); // wakes when out.json changes, else after at most 100 ms
             }
             catch (OperationCanceledException) { return; }

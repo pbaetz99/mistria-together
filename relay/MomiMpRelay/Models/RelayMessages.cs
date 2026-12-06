@@ -47,6 +47,8 @@ public enum RelayPacketKind : byte
     CrashReport = 3,
     /// <summary>A piece of an update bundle: 8 bytes of the bundle id, int32 LE piece number, then the data (see Update/UpdateTransfer).</summary>
     UpdateChunk = 4,
+    /// <summary>Debug report of the joiner (diag_out.json plus log tails) for the host: the raw UTF-8 JSON, at most <see cref="RelayLimits.MaxDiagReportBytes"/>. An older relay drops the unknown kind.</summary>
+    DiagReport = 5,
 }
 
 public readonly record struct RelayPacket(RelayPacketKind Kind, byte[] Data);

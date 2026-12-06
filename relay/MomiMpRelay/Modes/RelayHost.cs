@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using LiteNetLib;
 using MomiMpRelay.Crash;
+using MomiMpRelay.Diag;
 using MomiMpRelay.FileSystem;
 using MomiMpRelay.Logging;
 using MomiMpRelay.Models;
@@ -67,6 +68,7 @@ public sealed class RelayHost
         // A request that came too soon is served once the gap has passed: the joiner sends one per connect and then waits.
         ClientSession? snapshotPending = null;
         var crashIntake = new CrashIntake();
+        var diagIntake = new CrashIntake(interval: RelayLimits.DiagReceiveMinInterval, tag: "[DIAG]", what: "diag report");
         var hostToken = new object();
         string? hostPid = null;
         string? lastRemote = null;
@@ -271,6 +273,12 @@ public sealed class RelayHost
             {
                 if (crashIntake.Accept(session.CrashGate, session.PlayerId is not null, DateTime.UtcNow, session.Peer.Address.ToString()))
                     CrashReportStore.SavePartner(_mpDir, packet, DateTime.Now);
+                return;
+            }
+            if (packet.Kind == RelayPacketKind.DiagReport)
+            {
+                if (diagIntake.Accept(session.DiagGate, session.PlayerId is not null, DateTime.UtcNow, session.Peer.Address.ToString()))
+                    DiagReportStore.SavePartner(_mpDir, packet, DateTime.Now);
                 return;
             }
             if (packet.Kind == RelayPacketKind.UpdateChunk)
