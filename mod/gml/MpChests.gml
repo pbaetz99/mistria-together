@@ -124,8 +124,8 @@ function mp_chests_blocked(_c, _m) {
 }
 
 function mp_chests_refuse() {
-    if current_time - global.mp_chests_toast < MP_CHESTS_TOAST_MS { return; }
-    global.mp_chests_toast = current_time;
+    if current_time() - global.mp_chests_toast < MP_CHESTS_TOAST_MS { return; }
+    global.mp_chests_toast = current_time();
     if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         create_notification(ANCHOR.wrap_for_local(deulo_mp_str("chest_blocked")));
     }

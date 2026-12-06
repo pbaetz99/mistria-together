@@ -19,6 +19,7 @@ TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|@?"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n]
 CALL = re.compile(r'(?<![\w.])([A-Za-z_]\w*)\s*\(')   # not after a dot, not inside a longer name
 LOCAL = re.compile(r'_\w*')                          # _name is a local or argument holding a callable, never a builtin
 DEF = re.compile(r'\bfunction\s+([A-Za-z_]\w*)|#macro\s+([A-Za-z_]\w*)|\b(?:enum|constructor)\s+([A-Za-z_]\w*)')
+BARE = re.compile(r'(?<![\w.$])([A-Za-z_]\w*)\b(?!\s*[(:])')  # a name used as a value, not called (struct keys `name:` skipped)
 KEYWORDS = {"if", "while", "for", "switch", "return", "function", "catch", "with", "repeat", "until", "do", "else", "case", "new", "throw", "delete", "exit", "and", "or", "not", "xor", "mod", "div"}
 
 def strip(src):
@@ -41,16 +42,22 @@ def main():
             allowed.add(name.strip())
     mod = {p: read(p) for p in sorted((ROOT / "mod" / "gml").glob("*.gml"))}
     known = set(allowed)
+    called, bare_used = set(), set()   # game names only ever called: using one as a plain value is the current_time bug (crash in the beta2.1 marriage check)
     for text in mod.values():
         known.update(g for m in DEF.findall(text) for g in m if g)
     for ref in REFS:
         for p in ref.rglob("*.gml"):
             text = read(p)
             known.update(CALL.findall(text))
+            called.update(CALL.findall(text)); bare_used.update(BARE.findall(text))
             known.update(g for m in DEF.findall(text) for g in m if g)
     bad = []
+    only_called = called - bare_used - {g for t in mod.values() for m in DEF.findall(t) for g in m if g}
     for p, text in mod.items():
         for n, line in enumerate(text.split("\n"), 1):
+            for name in BARE.findall(line):
+                if name in only_called and not LOCAL.fullmatch(name):
+                    bad.append(f"{p.relative_to(ROOT)}:{n}: {name} ohne ()")
             for name in CALL.findall(line):
                 if name not in known and name not in KEYWORDS and not LOCAL.fullmatch(name):
                     bad.append(f"{p.relative_to(ROOT)}:{n}: {name}()")
