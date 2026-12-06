@@ -15,6 +15,18 @@ Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Mod
 - Laborfallen: in Einstellungen braucht es drei Esc bis zum Spiel (Kategorie → Tagebuch → zu); Mausrad über dem Spiel wechselt den Werkzeugplatz; `mp_lab_role off` mit verbundener Partnerin kehrt erst nach dem Abschied zurück (Ergebnis zeigt noch die alte Rolle); `lab.sh relay` startet feste Modi, die Rollenwechsel nicht folgen, für Rollen-, Code- und Steam-Tests das Relay mit `auto --port 7778` starten.
 - Nicht im Labor: echter Steam-Weg (S1, S2, S4, Token-Beitritt, `unreachable_steam`), Gamepad (MM6), Bildrate mit/ohne HUD-Feld, Intro-Gleichschritt nach New Game, N3.
 
+## 06.12.2026 – lab/b4-windows: Befunde der statischen Windows-Prüfung
+
+- H1: Setup und Uninstall löschen alte, von Hand angelegte Autostart-Verknüpfungen auf `MomiMpRelay*.exe` (nur die Verknüpfung).
+- H2: Die Mod-Sicherung des Auto-Updates liegt in `<Spiel>\momi-mp-backup`, nicht mehr in `mods\`; Setup/Uninstall räumen alte `mods\Multiplayer.bak-*` vor MOMI weg.
+- H3: Setup bricht bei eingeschalteter Intelligenter App-Steuerung (`VerifiedAndReputablePolicyState` = 1) mit Erklärung ab, nur lesend; Hinweis in LIES-MICH.
+- M4: Fehlen „Guessed Location“ und „compile gate: OK“, melden Setup und Relay „MOMI findet das Spiel nicht“ (MOMI liest `libraryfolders.vdf` nicht).
+- M5: Setup beendet das Relay vor dem Mod-Tausch und löscht Journal und `.old/.new/.bad`, damit kein Relay-Start Setup zurückrollt.
+- M6: LIES-MICH, schneller Weg: Firewall-Abfrage für MomiMpRelay zulassen, wenn sie selbst Host ist.
+- M7: LIES-MICH-Abschnitt „Update von 5.2 beta 3.x“ mit Setup.bat; Versionsnummer nicht angehoben (offen, vor package.sh).
+- L8–L11: Stop-OwnRelay wartet per `Wait-Process`; `libraryfolders.vdf`/`.acf` als UTF-8; Setup kopiert die Fenster-Exe nach `%LOCALAPPDATA%\MistriaMultiplayer`; Uninstall entfernt `momi_mp\update` und Exe-Reste.
+- Prüfstand: Release-Build 0 Warnungen, Tests 539 + 17 Integration grün. PowerShell nur statisch geprüft (kein pwsh), unter Windows nicht gelaufen.
+
 ## 06.12.2026 – release/5.2-beta4: NPC-Sync zusammengeführt
 
 `feat/npcsync` mit `--no-ff` nach `release/5.2-beta4`. Konflikte: `MpManager.gml` (Partner-Perf-Logzeile: beide Teile behalten; pf-Schlüssel `nf` war doppelt belegt, Fakten-Netz von perf2 behält `nf`, die Folgezeit des NPC-Sync heißt jetzt `nw`, auch in `MpNpc.gml` und im Lab-Stand), `MpMutations.gml` (Beta-4-Rumpf `mp_apply_one_event` mit `try` bleibt, das Ereignis `npt` hängt als eine Zeile darin), `MODLOG.md` und `tests/lab/TESTS.md` (beide Seiten behalten, Beta-4 oben). `MpBoot`, `MpMenu`, `MpLab` und `eng.toml` ließen sich selbst zusammenführen.

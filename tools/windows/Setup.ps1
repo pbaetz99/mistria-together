@@ -15,6 +15,12 @@ try {
 
     Step '1/6  Spiel suchen'
     Assert-GameClosed
+    # Intelligente App-Steuerung (Windows 11) auf "Ein" (1) startet keine unsignierten Programme; ohne Signatur hilft hier nichts.
+    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState -eq 1) {
+        throw ("Die Intelligente App-Steuerung von Windows ist eingeschaltet. Sie lässt das Verbindungsprogramm nicht starten, " +
+            "weil es keine digitale Signatur hat. Es wurde nichts verändert.`n  Bitte sag Bescheid, bevor du etwas umstellst: " +
+            "Ausschalten geht unter Windows-Sicherheit > App- und Browsersteuerung, danach lässt sie sich aber nicht wieder einschalten.")
+    }
     $game = Find-GameDir (Get-SteamPath)
     Ok "Gefunden: $game"
 
@@ -30,9 +36,18 @@ try {
     }
 
     Step '3/6  Mod in den Spielordner kopieren'
+    # Setup stellt Mod, Programm und installed.json vollständig neu her. Ein laufendes Relay könnte sonst gleichzeitig MOMI
+    # starten, und das Journal eines abgebrochenen Updates würde beim nächsten Relay-Start alles wieder "zurückrollen".
+    Stop-OwnRelay
+    $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
+    Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
+    foreach ($exe in @($RelayExe, $WindowedExe)) {
+        foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
+    }
     $modsDir = Join-Path $game 'mods'
     $dest    = Join-Path $modsDir 'Multiplayer'
     New-Item -ItemType Directory -Force $modsDir | Out-Null
+    Remove-ModBackups $game
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
     Ok 'Mod kopiert.'
@@ -53,6 +68,12 @@ try {
     Stop-OwnRelay
     Copy-Item -LiteralPath $relaySrc -Destination $RelayExe -Force
     Unblock-File -LiteralPath $RelayExe   # nur unser eigenes Programm
+    $windowedSrc = Join-Path $PSScriptRoot 'MomiMpRelay-mit-Fenster.exe'
+    if (Test-Path -LiteralPath $windowedSrc) {   # liegt sie neben dem Relay, erneuert das Auto-Update sie mit
+        Copy-Item -LiteralPath $windowedSrc -Destination $WindowedExe -Force
+        Unblock-File -LiteralPath $WindowedExe
+    }
+    Remove-OldStartupLinks
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe
     $lnk.WorkingDirectory = $AppDir
@@ -61,9 +82,8 @@ try {
 
     # The code above was just replaced by this package's, so installed.json must say exactly this package's update (none: delete it), never a newer or older one.
     $seqFile = Join-Path $PSScriptRoot 'update-seq.txt'
-    $seq = 0
+    [long]$seq = 0   # [ref] below needs a long, the type TryParse writes
     if (Test-Path -LiteralPath $seqFile) { if (-not [long]::TryParse((Get-Content -LiteralPath $seqFile -Raw).Trim(), [ref]$seq)) { $seq = 0 } }
-    $updDir  = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
     if ($seq -gt 0) {
         New-Item -ItemType Directory -Force $updDir | Out-Null

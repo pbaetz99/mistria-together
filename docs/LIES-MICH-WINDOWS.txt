@@ -9,7 +9,7 @@ In diesem Ordner:
 - MomiMpRelay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
 - VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
-Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta 3" (10 Minuten).
+Dauer: etwa 15 Minuten. Hast du schon 5.2 beta 3.x: nur "Update von 5.2 beta 3.x" (etwa 10 Minuten).
 
 
 Einladung über Steam (Test, ohne Adresse und Code)
@@ -25,11 +25,23 @@ Nur wenn ihr es ausprobieren wollt. Ohne das Häkchen bleibt Steam aus und alles
 
 Ab jetzt kommen Updates von selbst
 ----------------------------------
-Mit diesem Paket (Setup.bat oder die Schritte unten, ein letztes Mal von Hand) aktualisiert sich der Mod ab jetzt allein:
+Mit diesem Paket (Setup.bat, siehe "Update von 5.2 beta 3.x") aktualisiert sich der Mod ab jetzt allein:
 Das Verbindungsprogramm lädt ein neues Update im Hintergrund, sobald du mit ihm verbunden bist, und baut es ein, wenn das Spiel
 etwa 20 Sekunden geschlossen ist. Im Spiel erscheint "An update is ready ..." und nach dem Einbau "Updated to ...". Du musst nichts
 tun außer das Spiel zu schließen. Geht ein Update schief, bleibt dein alter Stand erhalten. Klappt es nicht, schick uns die Datei
 relay.log (%LOCALAPPDATA%\FieldsOfMistria\momi_mp).
+
+
+Update von 5.2 beta 3.x (beta 3 bis beta 3.4) auf dieses Paket
+---------------------------------------------------------------
+1. Das Spiel schließen.
+2. Dieses Paket ganz entpacken (Rechtsklick auf das ZIP > "Alle extrahieren").
+3. Setup.bat doppelklicken und warten, bis "Fertig" steht. Setup sichert zuerst deine Spielstände, beendet das alte
+   Verbindungsprogramm, ersetzt Mod und Programm und räumt alte Autostart-Verknüpfungen weg. Das geht auch, wenn du
+   bisher von Hand eingerichtet hast.
+4. Das Spiel starten und auf "Continue" klicken. VERSION.txt muss bei euch beiden gleich sein, sonst meldet das Spiel
+   "Your co-op mod doesn't match ...".
+Klappt Setup.bat nicht, steht im Fenster, woran es lag. Dann bitte Bescheid sagen, statt von Hand weiterzumachen.
 
 
 Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 habt)
@@ -148,7 +160,12 @@ Der schnelle Weg: Setup.bat
    - legt das Verbindungsprogramm in den Autostart und startet es.
    Windows Defender, SmartScreen und die Firewall bleiben unberührt. Es wird nichts außerhalb deines
    Benutzerkontos geändert.
+   Ist bei dir die "Intelligente App-Steuerung" von Windows 11 eingeschaltet, hört Setup.bat gleich am Anfang auf und
+   sagt dir das. Sie startet nur signierte Programme, und das Verbindungsprogramm hat keine Signatur. Dann bitte erst
+   Bescheid sagen: Ausgeschaltet lässt sie sich nicht wieder einschalten.
 4. Am Ende steht "Fertig". Weiter mit Schritt 6 unten ("Im Spiel verbinden").
+   Fragt Windows nach der Firewall für MomiMpRelay: "Zugriff zulassen" (private Netzwerke). Nur nötig, wenn du selbst die
+   Farm öffnest. Die Frage kann hinter dem Spiel stecken (Alt+Tab). Weggeklickt, oder fehlt dir das Admin-Recht: Bescheid sagen.
 
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
 Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklicken, bei euch beiden.
@@ -274,8 +291,12 @@ Wenn es nicht klappt
   Das heißt: MomiMpRelay.exe läuft nicht. Nachsehen: Task-Manager > Details > MomiMpRelay.exe. Fehlt sie, die
   MomiMpRelay.exe doppelklicken (bei "Windows hat den Start des PCs geschützt": Weitere Informationen > Trotzdem ausführen).
   Was das Programm gemacht hat, steht in %LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log (Start, Ende, Fehler); bei Rückfragen mitschicken.
+- Windows meldet, die "Intelligente App-Steuerung" habe MomiMpRelay.exe blockiert: siehe "Der schnelle Weg", Punkt 3.
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
 - Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
+- Setup.bat meldet "MOMI findet das Spiel nicht": Deine Steam-Bibliothek liegt nicht an einem üblichen Ort, und dort sucht
+  MOMI nicht. Dann die Schritte 4 und 5 von Hand machen und in MOMI den Spielordner selbst auswählen. Sag danach Bescheid:
+  Updates kommen in diesem Fall noch nicht von selbst.
 - Im Spiel erscheint "Your co-op mod doesn't match ...": Ihr habt verschiedene Mod-Stände. Das neuere Paket
   auf beiden PCs installieren (Setup.bat). Gespielt werden kann trotzdem, aber manches stimmt dann nicht.

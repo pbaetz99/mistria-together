@@ -172,9 +172,13 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         var gameStarted = false;
         if (modChanged)
         {
-            var backup = Path.Combine(modsDir, $"Multiplayer.bak-{journal.OldSeq}");
-            foreach (var old in Directory.EnumerateDirectories(modsDir, "Multiplayer.bak-*"))
-                TryDeleteDir(old);
+            // Not in mods\: MOMI reads every folder there and would see two mods named Multiplayer. Same drive, so a rename.
+            var backupDir = BackupDir(gameDir);
+            var backup = Path.Combine(backupDir, $"Multiplayer.bak-{journal.OldSeq}");
+            foreach (var dir in new[] { modsDir, backupDir }) // mods\ too: where relays before beta 4 left theirs
+                if (Directory.Exists(dir))
+                    foreach (var old in Directory.EnumerateDirectories(dir, "Multiplayer.bak-*"))
+                        TryDeleteDir(old);
             // A leftover that would not go (held by a virus scanner) must stop us before the journal names it as THE backup:
             // a rollback would put that half-deleted folder over the working mod.
             if (Directory.Exists(backup))
@@ -182,6 +186,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             journal = Step(journal with { Backup = backup }, "mod_swapping");
             try
             {
+                Directory.CreateDirectory(backupDir);
                 _swap.Move(modDir, backup);
                 if (game.Running())
                     return await DeferAsync(journal, "the game started", ct);
@@ -347,6 +352,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>Where the mod backup of an update lives: next to mods\, never inside it. Setup.ps1 and Uninstall.ps1 use the same name.</summary>
+    public static string BackupDir(string gameDir) => Path.Combine(gameDir, "momi-mp-backup");
 
     InstallOutcome Fail(StagedUpdate staged, string why)
     {
