@@ -187,7 +187,7 @@ function mp_bed_side_tick() {
 // Abort sleep: in multiplayer the bed first only lays you down. The real sleep (end of day) starts once the
 // partner lies down too, sleeps or is gone, or at 1:50 so waiting never ends in fainting. E or moving gets you up.
 #macro MP_BED_GRACE_FRAMES 30
-global.mp_bed_wait     = undefined;   // { node, f } while lying in bed and waiting
+global.mp_bed_wait     = undefined;   // { node, f, seen } while lying in bed and waiting
 global.mp_sleep_go     = false;       // lets one bed interaction through to the game's own sleep popup
 global.mp_partner_zw   = false;       // partner was in bed or asleep last frame (for the toast)
 
@@ -221,7 +221,7 @@ function mp_bed_wait_start(_node) {
     obj_ari.par.set_cardinal(Cardinal.South);
     obj_ari.set_animation(AnimationName.SleepLoop);
     update_depth_items(obj_ari);
-    global.mp_bed_wait = { node: _node, f: 0 };
+    global.mp_bed_wait = { node: _node, f: 0, seen: false };
     create_notification("misc_local/mp_bed_waiting", 240);
 }
 
@@ -243,8 +243,11 @@ function mp_bed_wait_tick() {
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }
     if !instance_exists(obj_ari) { global.mp_bed_wait = undefined; return; }
-    // A scripted scene took over the player: stop waiting without touching its state.
-    if obj_ari.fsm.current_state_id() != PlayerState.Dummy { global.mp_bed_wait = undefined; return; }
+    // A scripted scene took over the player: stop waiting without touching its state. The Dummy state set in
+    // mp_bed_wait_start only lands once the bed popup has closed and the game runs again, so only a state
+    // that was Dummy and no longer is counts.
+    if obj_ari.fsm.current_state_id() == PlayerState.Dummy { _w.seen = true; }
+    else if _w.seen { global.mp_bed_wait = undefined; return; }
     _w.f += 1;
     if _w.f > MP_BED_GRACE_FRAMES && (INPUT.take_press(InputId.Interact) || INPUT.pressed(InputId.Up)
         || INPUT.pressed(InputId.Down) || INPUT.pressed(InputId.Left) || INPUT.pressed(InputId.Right)) {
