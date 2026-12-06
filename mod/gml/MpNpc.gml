@@ -123,6 +123,7 @@ function mp_npc_hold_apply(_h) {
     if !instance_exists(_obj) { return; }
     var _in = instance_find(_obj, 0);
     if _in.fsm.current_state_id() == NpcState.Dummy { return; }
+    _h.anim = _npc.animation;  _h.card = _npc.cardinality; // Dummy.start sets idle or sit; the release puts these back
     _in.fsm.blackboard.set("dummy_exit_condition", DummyExitCondition.Never);
     _in.fsm.change_state_instant(NpcState.Dummy);
     _in.move_spd.set_zero();
@@ -138,6 +139,7 @@ function mp_npc_release(_h) {
     if !_h.dummy || !instance_exists(_obj) { return; }
     var _in = instance_find(_obj, 0);
     if _in.fsm.current_state_id() == NpcState.Dummy {
+        if _h[$ "anim"] != undefined { _npc.set_animation(_h.anim); _npc.set_cardinality(_h.card); }
         _in.fsm.change_state(_npc.itinerary != undefined ? NpcState.Pathfinding : NpcState.Default);
     }
 }
