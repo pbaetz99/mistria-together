@@ -2,6 +2,26 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Steam-Einladung: Prüfrunde (Zweig feat/steam-invite, nur offline: `tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test` 279 + 17)
+
+**Im Spiel ist nichts gelaufen; Steam nie initialisiert.** Kein Punkt davon betrifft den Code, den ihr gerade spielt (5.2.0-beta3.2 hat keine Einladungsdateien).
+
+Relay:
+- Ein zugelassener Token bleibt für den ganzen Lauf des Gastgebers der Schlüssel des Gastes (`PendingTokens.Admit`): Neuverbinden nach Abbruch oder Neuladen braucht keinen Code mehr. Das ersetzt den Satz „Der Token ist nach dem Beitritt verbraucht“ im Eintrag darunter.
+- Ein falscher Versuch gegen einen offenen Token verbraucht den Token (ein Freiversuch je Einladung) und zählt nicht als Fehlversuch; danach gilt der Code wie sonst.
+- `InviteStore` hält bis zu 8 Einladungen: eine zweite Einladung macht die angezeigte nicht mehr ungültig; die Datei fällt nur weg, wenn die gezeigte Einladung abläuft.
+- Wartemodus löscht ein altes `steam_invite.json` beim Start und meldet über `mp_status.json` (idle/off) `steam_waiting` oder `steam_off`.
+- Eine halb geschriebene `steam_invite_req.json` bleibt eine Sekunde liegen statt sofort gelöscht zu werden.
+- Eine abgelaufene Einladung beim Beitritt: Statuszeile `invite_expired` statt eines Beitritts „auf gut Glück“ über Steam.
+
+Mod (`MpInvite.gml`, `MpMenu.gml`, `eng.toml`):
+- „Invite a Steam friend“ ohne Relay-Datei: „Can't reach Steam. …“ statt „No Steam friends online“; die Liste kommt auch leer, sobald Steam läuft.
+- Statuszeile bei Rolle Solo mit Kästchen: „Ready for Steam invites“ oder der Steam-aus-Hinweis.
+- „Join“ ohne Code öffnet erst das Code-Feld; „Join“ bei verschwundener Einladung: „That invitation ran out. …“; „Not now“ löscht nur die gezeigte Einladung (`seq`).
+- Labor-Block S5 in `tests/lab/TESTS.md` ergänzt (noch nicht gelaufen).
+
+Nicht gemacht: Die Liste zeigt weiterhin höchstens 10 Freunde. Bei 240 Zeilen GUI-Höhe (Minspec) passen fünf Zeilen, bei Namen bis 16 Zeichen plus „(in game)“ zwei Spalten; 30 Einträge brauchen Blättern oder Suche (eigene Aufgabe). Der Haken „mp_alive nur im Spiel“ war falsch: MMAPI führt den Rahmen-Haken auch am Titelbild aus (Kommentar in `MpMenu.gml` ist veraltet).
+
 ## 06.12.2026 – Einladen über Steam (Zweig feat/steam-invite, Basis release/5.2-beta3, Plan `docs/PLAN-STEAM-INVITE.md`)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Steam wurde auf diesem PC nie initialisiert, im Spiel ist nichts gelaufen.** Das Steam-Kästchen bleibt aus; der IP-Weg ist unverändert.
