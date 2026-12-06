@@ -202,6 +202,9 @@ public sealed class SteamHostListener(SteamRuntime runtime, ulong? pinnedPartner
                 peer.Disconnect();
             invites?.Stop(api);
             runtime.Dispose();
+            // The box was unticked while Steam was unreachable: the host's status row must not keep saying so.
+            if (steamOffShown)
+                events.Status?.Invoke(null);
         }
     }
 }
