@@ -681,6 +681,8 @@ function deulo_mp_new_code_row(_menu) {
 function deulo_mp_text_popup(_title_key, _start, _callback, _args = []) {
     var _rt = __deulo_multiplayer_runtime();
     _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str(_title_key)), _start, 120, _callback, _args);
+    _rt.tpopup_start = _start;
+    _rt.tpopup_age = 0;
     return _rt.tpopup;
 }
 
@@ -689,6 +691,12 @@ function deulo_mp_text_popup_tick() {
     var _p  = _rt[$ "tpopup"];
     if (_p == undefined) { return; }
     if (_p.close_requested) { _rt.tpopup = undefined; return; }
+    // The E that tapped the button (popup "Join", a Co-op row) is typed into the new box in the same frame (Anchor.gml:472):
+    // the first frames keep the start text (lab 06.12.2026: an invite code came out as "e" + code and was refused).
+    if (_rt.tpopup_age < 3) {
+        _rt.tpopup_age += 1;
+        if (_p.name_input.get_text() != _rt.tpopup_start) { _p.name_input.set_text(_rt.tpopup_start); }
+    }
     if (keyboard_check_pressed(vk_escape)) { _p.name_input.set_text(""); _p.close(); }
 }
 
