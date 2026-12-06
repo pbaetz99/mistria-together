@@ -1167,6 +1167,7 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - Schritte: a: „Co-op“ → „Open my farm“ → Warteseite → „Back“ (und getrennt: `Escape`, Klick neben das Fenster). Danach `lab.sh log a 50`, Inhalt von `mp_control.json`, Co-op-Reiter (Settings).
   Dasselbe in der Auswahl „Continue / New Game“ (Back dort) und im ersten Auswahlfenster („Back“).
 - Erwartet: Titelbild wie vorher, Rolle wieder „Solo“ (Co-op-Reiter), Steuerdatei `role: off`, Relay wird `idle`, kein Laden, kein Fenster bleibt offen. „Co-op“ lässt sich sofort wieder öffnen. Solo-Test: Titel → „Continue“ ohne je „Co-op“ anzufassen: Rolle bleibt Solo, nichts vom neuen Ablauf zu sehen.
+- Alte Weltkopie: b „Co-op“ → „Join a farm“ → „Connected“, a lädt zuerst (Continue), warten bis in `momi_mp` von b `mp_apply_world` und `world_snapshot.json` liegen, dann b „Back“. Erwartet: beide Dateien sind weg (`ls`); b danach solo „Continue“: kein Ladebild „Joining ...“, keine Backup-Speicherung im Log. Gegenprobe: b „Join a farm“ → „Continue“, während a schon im Spiel ist: die Kopie kommt frisch und wird genau einmal angewendet.
 
 ### TC6 Warteseite ohne Relay und bei Fehlern
 - Schritte: Relay von b beenden (nur das Labor-Relay), b: „Co-op“ → „Join a farm“, 6 s warten, Screenshot. Dann Relay wieder starten. Weiter: a als Host ohne Gast lassen, b mit falschem Code.

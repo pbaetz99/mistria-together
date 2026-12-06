@@ -197,6 +197,16 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
         deulo_mp_hard_save("activating " + _new_role, _new_role);
     }
 
+    // A world copy left by an earlier join session (the relay writes it even while the game sits on the title, and Back only
+    // switches the role) must never be applied to this one: gone when a join session starts or ends. _restoring keeps a copy
+    // that arrived while this save was loading.
+    if (!_restoring && (_old_role == "join" || _new_role == "join")) {
+        var _trig = mp_dir() + "/mp_apply_world";
+        if (file_exists(_trig)) { file_delete(_trig); }
+        var _snap = mp_dir() + MP_WORLD_SNAPSHOT_FILE;
+        if (file_exists(_snap)) { file_delete(_snap); }
+    }
+
     if (_new_role == "join") { global.mp_world_adopted = _restoring; }
     mp_day_forget();
     // Sync baselines belong to the save and role they were taken in (same reset as mp_world_apply).
