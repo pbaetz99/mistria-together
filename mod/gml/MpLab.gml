@@ -208,6 +208,11 @@ function mp_lab_bag() {
     return _out;
 }
 
+// HU9: pick up the object on a cell as the pickaxe does (TestSuite.gml:553); a table drops what is on it.
+function mp_lab_pick(_cx, _cy) {
+    return pick_node(GRID, _cx, _cy, ITEM_PROTOTYPES[ItemId.PickAxeMistril], 0, undefined, new TangoDoppel());
+}
+
 // B15: one more interior in DYNAMIC_GRIDS than the partner holds (the last grid again), so the next bspawn index differs.
 function mp_lab_dyn_pad() {
     if DYNAMIC_GRIDS.count() == 0 { return "no interiors"; }
@@ -1076,6 +1081,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
