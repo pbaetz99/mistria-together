@@ -9,6 +9,7 @@ global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
+global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
 global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot signatures
 global.mp_store_sig    = [];
 global.mp_store_cal    = undefined;
@@ -30,7 +31,7 @@ global.mp_trim_until   = 0;
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], ess: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
@@ -66,6 +67,7 @@ function mp_grid_snapshot() {
             if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
             if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
             if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
+            if p.prototype[$ "essence_machine"] != undefined { array_push(snap.ess, e); }
         }
     }
 
@@ -269,6 +271,18 @@ function mp_scan_node_state(snap) {
             if prev[si] != sigs[si] {
                 mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si] });
             }
+        }
+    }
+
+    // Essence put into a sprinkler or statue (Interact.gml:850) changes no object id: compare the supply like a chest slot.
+    for (var i = 0; i < array_length(snap.ess); i++) {
+        var ec = snap.ess[i];
+        var ekey = string(ec.tlx) + ":" + string(ec.tly);
+        var es = ec.node.essence_supply;
+        var eprev = global.mp_ess_prev[$ ekey];
+        global.mp_ess_prev[$ ekey] = es;
+        if eprev != undefined && eprev != es {
+            mp_emit_event({ k: "estate", tx: ec.tlx, ty: ec.tly, oid: ec.oid, es: es });
         }
     }
 
@@ -504,6 +518,7 @@ function mp_animal_sig(an) {
 function mp_node_state_baseline_from(nodes) {
     global.mp_chest_prev = {};
     global.mp_crop_prev  = {};
+    global.mp_ess_prev   = {};
     var keys = struct_get_names(nodes);
     for (var i = 0; i < array_length(keys); i++) {
         var c = nodes[$ keys[i]];
@@ -514,6 +529,9 @@ function mp_node_state_baseline_from(nodes) {
         }
         if object_id_to_object_category(p.object_id) == ObjectCategory.Crop {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
+        }
+        if p.prototype[$ "essence_machine"] != undefined {
+            global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = p.essence_supply;
         }
     }
 }
@@ -832,6 +850,26 @@ function mp_apply_event(grid, ev, is_current) {
             }
         } catch (e) {
             show_debug_message("[MOMI-MP] cslot failed: " + string(e));
+        }
+        return false;
+    }
+
+    if kind == "estate" {
+        var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
+        if ni == undefined || !is_real(ev[$ "es"]) { return false; }
+        var node = grid.node_parent[ni];
+        if node == undefined || node.object_id != ev.oid || node.prototype[$ "essence_machine"] == undefined { return false; }
+        node.essence_supply = ev.es;
+        if is_current {
+            global.mp_ess_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = ev.es;
+            if node[$ "renderer"] != undefined && instance_exists(node.renderer) {
+                try { // the stone on the machine is drawn from essence_supply when the renderer is set up (Furniture.gml:1315)
+                    instance_destroy(node.renderer);
+                    grid.initialize_node_renderer(node);
+                } catch (e) {
+                    show_debug_message("[MOMI-MP] estate renderer failed: " + string(e));
+                }
+            }
         }
         return false;
     }
