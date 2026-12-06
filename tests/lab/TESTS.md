@@ -1496,3 +1496,27 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS15 Tür, Haltenachlass, Folgenende
 - Schritte: (1) NS10 mit Blick auf Zustand: `mp_lab_npc_all` auf b nach dem Eintreten eines Bewohners; der Host verlässt danach den Raum. (2) a spricht einen Bewohner mit Tätigkeitsanimation an (essen, trinken), Gespräch beenden. (3) a löst eine Meldung mit Caldarus aus, ohne mit ihm zu sprechen (z. B. „kann hier nicht pflanzen“), b im Raum mit Caldarus. (4) Host verlässt den Raum, solange b einen Bewohner folgt (Unfollow), mehrmals, an Ecken.
 - Erwartet: (1) kein Bewohner bleibt im Zustand `Dummy` (Flag 1 gesetzt, Zustand 5 oder wie `NpcState.Dummy`), er ist ansprechbar, nach dem Folgenende läuft er weiter. (2) Nach dem Gespräch hat der Bewohner bei b seine Animation und Blickrichtung wieder (`mp_lab_npcs`: `anim`). (3) Caldarus wird bei b nicht gehalten (`hold` falsch, `anim` bleibt `eyes_closed`). (4) Kein Absturz („crash“ im Log) nach dem Unfollow, Bewohner läuft von der letzten Host-Position weiter.
+
+## Questbelohnung für beide (Zweig feat/quest-loot) – noch nicht im Labor gelaufen
+
+Vorher: `tools/deploy.sh`, `tools/lab-up.sh`, `mmapi agent on` auf a und b, beide wach auf der Farm. Eine Quest mit Gegenstandsbelohnung wählen (ihre Namen mit `mp_lab_story`), auf beiden aktiv. Abgabe mit `tools/mmapi.py a mp_lab_qturn <quest>`; Zählen mit `mp_lab_count`; Zähler `ql_sent`, `ql_got`, `ql_dup` in `mp_lab_session` (probe).
+
+### QL1 Einer gibt ab
+- Schritte: a `mp_lab_qturn`, 3 s warten, Popup auf a schließen.
+- Erwartet: a bekommt die Belohnung einmal, b dieselben Gegenstände und Mengen einmal (Hinweis „finished a quest“), Gold nur einmal im gemeinsamen Beutel, Quest bei b ebenfalls abgeschlossen. `ql_sent` 1 auf a, `ql_got` 1 auf b.
+
+### QL2 Beutel voll
+- Schritte: `mp_lab_fill <item>` auf b, dann QL1.
+- Erwartet: bei b fällt, was nicht passt, als Gegenstand vor ihre Füße (auch für a mit gefülltem Beutel), nichts geht verloren, kein Fehler im Log.
+
+### QL3 Beide gleichzeitig
+- Schritte: dieselbe Quest, `mp_lab_qturn` auf a und b im Abstand unter 1 s.
+- Erwartet: jeder bekommt die Belohnung genau einmal (`ql_dup` 1 auf mindestens einer Seite).
+
+### QL4 Mehrstufig und Trennung
+- Schritte: (1) Quest mit Zwischenbelohnung: Stufe abgeben. (2) b trennen (`lab.sh role b off`), a gibt ab, b wieder verbinden.
+- Erwartet: (1) b bekommt die Zwischenbelohnung bei Stufenwechsel, die Abschlussbelohnung beim Abschluss, je einmal. (2) b bekommt sie nach der Rückkehr (gleiche Sitzung) einmal.
+
+### QL5 Ausnahmen
+- Schritte: Festival-Quest am Tagesende; Quest mit Goldbelohnung; alte Mod-Version bei b (falls vorhanden).
+- Erwartet: Festival: kein `ql_sent`, jede Seite wie bisher. Gold: im gemeinsamen Beutel einmal, nicht doppelt. Alte Version: kein Absturz, b bekommt nichts extra.
