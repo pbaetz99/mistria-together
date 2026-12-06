@@ -198,6 +198,23 @@ function mp_lab_inv(_inv) {
     return _out;
 }
 
+// The player's bag as "slot:itemxcount" (slots the hotbar does not show included), for mp_lab_use on a slot past 9.
+function mp_lab_bag() {
+    var _out = [];
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _sl = ARI.inventory.slot(_i);
+        if _sl.item != undefined { array_push(_out, string(_i) + ":" + item_id_to_string(_sl.item.item_id) + "x" + string(_sl.count)); }
+    }
+    return _out;
+}
+
+// B15: one more interior in DYNAMIC_GRIDS than the partner holds (the last grid again), so the next bspawn index differs.
+function mp_lab_dyn_pad() {
+    if DYNAMIC_GRIDS.count() == 0 { return "no interiors"; }
+    DYNAMIC_GRIDS.push(DYNAMIC_GRIDS.get(DYNAMIC_GRIDS.count() - 1));
+    return DYNAMIC_GRIDS.count();
+}
+
 // ---------------------------------------------------------------- museum, seals, scenes
 
 function mp_lab_museum(_name) {
@@ -1059,6 +1076,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
+        mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
