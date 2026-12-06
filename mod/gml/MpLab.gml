@@ -392,7 +392,8 @@ function mp_lab_qtarget(_q) {
 // Partner ghost as drawn here: visible, position, side offset in a shared scene; and the local player.
 function mp_lab_ghost() {
     var _out = { cs: mp_scene_id(), ari: instance_exists(obj_ari) ? [obj_ari.x, obj_ari.y] : undefined, ghosts: [] };
-    with obj_mp_ghost { array_push(_out.ghosts, { visible: self.visible, x: self.x, y: self.y, pair: self.mp_pair }); }
+    with obj_mp_ghost { array_push(_out.ghosts, { visible: self.visible, x: self.x, y: self.y, pair: self.mp_pair, off: self.mp_pair_off, hit: mp_pair_actor_at(self.x, self.y), solid: mp_pair_solid_at(self.x, self.y),
+        def_blocked: (self.mp_pair != undefined && instance_exists(obj_ari)) ? (mp_pair_actor_at(obj_ari.x + self.mp_pair, obj_ari.y) || mp_pair_solid_at(obj_ari.x + self.mp_pair, obj_ari.y)) : undefined }); // def_blocked: the old fixed spot }
     return _out;
 }
 
