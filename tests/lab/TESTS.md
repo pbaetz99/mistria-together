@@ -1192,3 +1192,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B3 Eigene Handlungen überleben die Weltkopie
 - Schritte: b tritt bei (a hält die Kopie bereit, Bild „Joining ...“ steht noch nicht). Sobald `world snapshot written` im Log von a steht und bevor b die Kopie anwendet (b sitzt in einem Menü), nimmt b ein Schwert aus Truhenplatz 3 und gießt zwei Felder; dann Menü schließen, Kopie wird übernommen. Zweiter Durchlauf: dasselbe mit einer Truhenänderung im Takt vor dem Schlafen (Tageswechsel-Kopie).
 - Erwartet: Nach der Übernahme ist Platz 3 bei b leer (Schwert nur im Rucksack), die zwei Felder sind nass; Log von b: `replayed N own events onto the world copy`. `evs` in `out.json` von b wird nicht geleert, bis a quittiert (`ea`). Im Snapshot von a stehen `joiner_ack` und `joiner_sess`.
+
+### B4 Weltkopie kompakt
+- Schritte: b tritt bei; danach `wc -c` und `head -c 200` auf `momi_mp/world_snapshot.json` von a; Zeit von `world snapshot written` im Log von a gegen Beta 3 vergleichen (Standbild beim Host).
+- Erwartet: Die Datei ist eine Zeile ohne Einrückung und deutlich kleiner als in Beta 3 (1,75 MB); b übernimmt die Welt wie zuvor; der Ruckler beim Host beim Bau der Kopie ist kürzer.
