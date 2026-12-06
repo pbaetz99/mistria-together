@@ -983,8 +983,8 @@ function mp_lab_npc_check(_cmd) {
 
 // Lab: frames the sync's door (mp_npc_open) was shut, by the first reason that shut it.
 function mp_lab_npc_shut_count(_g, _st) {
-    var _why = game_paused() ? "paused" : (mp_asleep() ? "asleep" : (mp_local_only() ? format("local r{} s{} h{} c{}", global.mp_resync_wait,
-        global.mp_synced_cal, global.mp_host_cal, CALENDAR.time) : (global[$ "mp_fade"] != undefined ? "fade" : (mp_npc_scene() ? "scene" : "talk"))));
+    var _why = game_paused() ? "paused" : (mp_asleep() ? "asleep" : (mp_local_only() ? (global.mp_resync_wait > 0 ? "local resync" : format("local s{} h{} c{}",
+        global.mp_synced_cal, global.mp_host_cal, CALENDAR.time)) : (global[$ "mp_fade"] != undefined ? "fade" : (mp_npc_scene() ? "scene" : "talk"))));
     if _g[$ "closed"] == undefined { _g.closed = {}; }
     _g.closed[$ _why] = (_g.closed[$ _why] ?? 0) + 1;
 }
