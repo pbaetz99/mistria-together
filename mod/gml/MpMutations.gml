@@ -709,6 +709,12 @@ function mp_erase_object_node(_grid, _ni) {
     return _done;
 }
 
+// A partner's building could not be put in place here: only a world copy makes both farms (and interior lists) equal again.
+function mp_bspawn_missed(_why) {
+    show_debug_message("[MOMI-MP] bspawn: " + _why + ", asking for a world copy");
+    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+}
+
 function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
@@ -788,7 +794,12 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj"] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        var boid = is_string(ev.obj[$ "object_id"]) ? try_string_to_object_id(ev.obj.object_id) : ev.obj[$ "object_id"];
+        if grid.node_object_id[ni] != undefined {
+            // Already standing (a replay after a copy) is fine; anything else in its place means the farms differ.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("its cell holds something else"); }
+            return false;
+        }
         if DYNAMIC_GRIDS == undefined { return false; }
         try {
 
@@ -799,8 +810,7 @@ function mp_apply_event(grid, ev, is_current) {
                 var new_dyn = ev.dyn[$ "dyn_index"];
                 if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
                 if new_dyn != DYNAMIC_GRIDS.count() {
-                    show_debug_message("[MOMI-MP] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
-                    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+                    mp_bspawn_missed("dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors");
                     return false;
                 }
                 var dg      = initialize_grid(dloc, new_dyn);
@@ -819,6 +829,8 @@ function mp_apply_event(grid, ev, is_current) {
             }
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
+            // load_objects leaves a building out whose footprint is not free here (the farms differ): the copy brings it.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("it does not fit here"); return false; }
         } catch (e) {
             show_debug_message("[MOMI-MP] bspawn failed: " + string(e));
             return false;
