@@ -8,8 +8,6 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Fix: `mp_save_position` (MpDay.gml): im Haus der Platz, sonst `player_wake_position` (Bett). Am Titel prüft `deulo_mp_title_enter_game` (MpTitle.gml, umhüllt `enter_game` des Titelmenüs: Continue, Load Game, Autostart) den Stand; liegt er außerhalb des Hauses, startet er an `player_home_safe_position` (184, 244/308), Log „title: save starts at …, moved into the house“.
 - Labor 3: vorher nachgestellt (Sicherung an der eastern_road, Absturz identisch), nachher Continue -> player_home, Spielstand geladen, Joinerin bekommt die Welt (26/26). Neue Sicherung an der eastern_road steht auf player_home (120,124). Auch 5.2.0-beta3.x schreibt so (seit der Basis 293aba0), dort ohne Titel-Co-op.
 
-## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
-
 ## 06.12.2026 – feat/npcsync2: Dorfbewohner-Sync neu gebaut (offline)
 
 Zweig `feat/npcsync2` von `release/5.2-beta4`. Grundlage `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` (Abschnitt 4 mit allen Änderungen aus 6,
