@@ -887,6 +887,8 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "tgk" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
+        // write_ground sets the whole 2x2 tile and dries it (Terrain.gml:22-28): the tile's next cell would undo the "tw" just applied
+        if grid.node_terrain_kind[ni] == TerrainKind.Ground && grid.node_terrain_ground_kind[ni] == ev.gk { return false; }
 
         grid.write_ground(ev.cx, ev.cy, ev.gk);
         return true;
