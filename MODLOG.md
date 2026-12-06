@@ -256,3 +256,28 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
   das Gate lässt sie deshalb nur im freien Spielerzustand ohne Textfeld warten. (2) Reihenfolge Rahmen-Haken gegen Spieler-Update und
   `MIST.on_step` im selben Bild. (3) Ob die Konsole `goto museum_entry` den Ort kennt (Test Q1). (4) Nichts davon lief im Spiel.
 - Lab-Tests: `tests/lab/TESTS.md`, Abschnitt „Quest-Bereich-Szenen warten“ (Q1-Q7), Helfer `mp_lab_qtarget`, `mp_lab_intro` (`qh`, `qloc`).
+
+## 05.12.2026 Haus und Deko (Zweig feat/housing, Basis release/5.1)
+
+Gebaut nach docs/PLAN-HOUSING.md, nur offline: kein Labor, kein Spielstart, nur `tools/gmlcheck.sh` (grün). Alle Tests in
+tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
+
+### Neu
+- `mod/gml/MpHousing.gml` (neu, wegen der 800 Zeilen von MpMutations.gml): Hinweise, Rezept-Schriftrolle, Tapete/Boden sofort, Teppiche, Tisch-Inhalt.
+- Fassade: `DECOR.variant` im p_hm-Ereignis (`vr`) und im Snapshot-Kopf (`home_variant`); wirkt beim nächsten Betreten des Hauses.
+- Hinweis genau einer je p_hm (Priorität: Hof erweitert, Obergeschoss, Ausbau, neue Fassade). Texte in eng.toml (`house_*`, `farm_expanded`, `recipe_gift`).
+- Rezept: FarmBridge bei Hoferweiterung, Stairs beim Obergeschoss, als Schriftrolle einmal an den Nicht-Käufer, nur wenn er das Rezept nicht kennt.
+- Teppiche live: `rspawn`/`rgone` (Schlüssel „tlx:tly“); Anwenden erzeugt ohne Gegenstand, entfernt ohne Drop, danach Rebase (kein Echo).
+  Dinge auf Tischen live: `csub` (Signatur von `child_grid.node_object_id`, alle 15 Bilder geprüft), Anwenden setzt die gespeicherte Signatur selbst.
+- Labor: `mp_lab_house`, `mp_lab_rugs`, `mp_lab_rug_erase`, `mp_lab_table`, `mp_lab_table_erase`; `mp_lab_flags` um variant, floorings, Rezepte.
+
+### Entscheidungen
+- Rezept als Schriftrolle (`ItemId.CraftingScroll`), keine neue Menüzeile „eigen/geteilt“, kein zweites Haus. „Eigenes Zimmer = eigenes Bett“ nicht gebaut,
+  nur Prüfung nach feat/bed (HU12), mit feat/marry abstimmen.
+- Gezählt wird einmal: nur der Käufer zahlt; die Gegenseite erzeugt/entfernt ohne Kosten und ohne Drop.
+
+### Ungeprüft / Grenzen
+- Neuzeichnen der Fassade ohne Raumwechsel, `apply_wallpaper`/`apply_flooring` mitten im Raum, Renderer der Tischkinder nach csub/fspawn,
+  Verhalten von `load_objects` bei Fehlern, erste Zelle gleich linke obere beim Teppich, volles Inventar bei der Schriftrolle, Treppenpaarung.
+- Nicht erkannt: Drehung eines Teppichs (gleiche Zelle, gleiche Id) und Drehung von Dingen auf Tischen; gleichzeitiges Bearbeiten desselben
+  Tisches ist „letzter gewinnt“. Kosten: ein `json_stringify(GRID.node_rug_id)` je Prüftakt in `mp_grid_nodes_kept`.

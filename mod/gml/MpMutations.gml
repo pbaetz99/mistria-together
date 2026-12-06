@@ -19,7 +19,7 @@ global.mp_store_tc     = 0;
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, hps: [], chests: [], crops: [], gk: undefined, w: undefined, osig: undefined, tsig: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
@@ -54,20 +54,23 @@ function mp_grid_snapshot() {
             if e.hp != undefined { array_push(snap.hps, e); }
             if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
             if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
+            if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
         }
     }
 
     snap.osig = json_stringify(oid_arr);
     mp_grid_take_terrain(snap, false);
+    mp_housing_snapshot(snap);
     return snap;
 }
 
 // No object came or went since snapshot _b: the same id in every cell and every watched node still in place.
 function mp_grid_nodes_kept(_b) {
     if _b.osig == undefined || json_stringify(GRID.node_object_id) != _b.osig { return false; }
+    if !mp_housing_rugs_kept(_b) { return false; }
     var _w   = GRID.dims.x;
     var _par = GRID.node_parent;
-    var _ls  = [_b.hps, _b.chests, _b.crops];
+    var _ls  = [_b.hps, _b.chests, _b.crops, _b.subs];
     for (var _l = 0; _l < array_length(_ls); _l++) {
         var _a = _ls[_l];
         for (var _i = 0; _i < array_length(_a); _i++) {
@@ -159,6 +162,7 @@ function mp_scan_grid() {
             e.hp = h;
         }
         mp_scan_node_state(prev);
+        mp_housing_scan_subs(prev);
         mp_grid_take_terrain(prev, true);
         return;
     }
@@ -191,6 +195,7 @@ function mp_scan_grid() {
     }
 
     mp_scan_node_state(cur);
+    mp_housing_diff(prev, cur);
     if cur.tsig != prev.tsig { mp_terrain_diff(prev.gk, prev.w, cur.gk, cur.w); }
     global.mp_grid_base = cur;
 }
@@ -568,6 +573,8 @@ function mp_apply_event(grid, ev, is_current) {
         if tni == undefined || grid.node_parent[tni] == undefined || grid.node_parent[tni][$ "building_box"] != true { return false; }
     }
 
+    if kind == "rspawn" || kind == "rgone" || kind == "csub" { return mp_housing_apply(grid, ev, is_current); } // MpHousing.gml
+
     if kind == "hit" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
@@ -621,6 +628,7 @@ function mp_apply_event(grid, ev, is_current) {
                 invs[ii] = inv;
             }
             grid.load_objects([ev.obj], invs);
+            if is_current { mp_housing_after_fspawn(grid, ev); }
         } catch (e) {
             show_debug_message("[MOMI-MP] fspawn failed: " + string(e));
             return false;

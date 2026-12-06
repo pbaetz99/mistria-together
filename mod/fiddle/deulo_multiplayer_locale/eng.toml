@@ -91,7 +91,14 @@ status_wrong_code      = "Invite code doesn't match. Ask the host for the code i
 status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
 status_session_full    = "This farm already has a guest. Only two can play together."
 status_error           = "Something went wrong. Choose your farm again."
-# Name when the other player's name has not arrived yet (used mid-sentence, so lower case)
+# Toasts when the other player changes the house or the farm ({} = their name)
+house_upgraded         = "{} upgraded the house."
+house_upper            = "{} built the upper floor."
+house_look             = "{} gave the house a new look."
+farm_expanded          = "{} expanded the farm."
+recipe_gift            = "{} shared a recipe scroll with you."
+
+# Name when the other player's name has not arrived yet (used mid-sentence, so lower case; the housing toasts capitalise it at the start)
 partner_unknown        = "your partner"
 # Same, at the start of a sentence
 partner_unknown_cap    = "Your partner"

@@ -623,3 +623,72 @@ Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; s
   Szene startet sofort auf beiden ohne Warten. (c) Eine zweite Quest mit eigenem Quest-Bereich im selben Raum, während die erste hält (nur wenn eine solche Paarung gefunden wird):
   die zweite spielt allein wie bisher, es entsteht kein Hin und Her (`qh` bleibt bei der ersten). (d) Solo: `mp_lab_role off` auf a, Quest-Szene betreten.
 - Erwartet: (a) wie in den Einzeltests. (b) Log „starts on both“, ohne „waits“. (c) kein Flackern, kein Ruckeln. (d) Szene sofort, kein Hinweis.
+
+## Haus und Deko (Zweig feat/housing)
+
+Alle Tests: noch nicht im Labor gelaufen, Zweig gebaut ohne Spielstart. Vorbereitung: Zweig deployen (nur Labor), `tools/lab-up.sh`, beide
+`mmapi.py <a|b> mp_lab_farm`. Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"` (und b); jede neue `failed`-Zeile
+zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wallpapers, floorings, recipe_bridge, recipe_stairs, scrolls),
+`mp_lab_rugs`, `mp_lab_table <cx> <cy>`. Änderungen am Haus mit `mp_lab_house <was> <wert>` (zahlt nichts, nimmt kein Material).
+
+### HU1 Hausfassade
+- Schritte: a `mp_lab_house variant adobe_one` (snake_case wie `variant` aus `mp_lab_flags`; anderer Name als der aktuelle); 3 s warten; b `mp_lab_flags`.
+  b betritt danach das Haus und verlässt es; Screenshot b (`lab.sh shot b`) der Farm. Danach Tag schlafen lassen.
+- Erwartet: b `variant` gleich a, ein Hinweis bei b „{name} gave the house a new look.“ (genau einer); Fassade nach dem Wiederbetreten neu;
+  nach dem Morgen unverändert. Ob die Fassade ohne Raumwechsel sofort neu gezeichnet wird: ungeprüft.
+
+### HU2 Hausausbau und Obergeschoss
+- Schritte: a `mp_lab_house upgrade 1`, danach `mp_lab_house upper`, Gold vorher und nachher auf beiden (`mp_lab_where`).
+- Erwartet: b `home` 1, dann `upper` true, je ein Hinweis („upgraded the house.“, „built the upper floor.“); Gold ändert sich durch den Aufruf nirgends
+  (der Aufruf zahlt nicht). Mit echtem Kauf bei a: Gold und Material nur bei a, Gold bei b unverändert (nur der Käufer zahlt).
+
+### HU3 Hoferweiterung
+- Schritte: a `mp_lab_house expand`; b `mp_lab_flags`.
+- Erwartet: b `farm_expanded` true, ein Hinweis „{name} expanded the farm.“; bei einer zweiten p_hm-Meldung (Morgen) kein weiterer Hinweis.
+
+### HU4 Rezept-Schriftrolle genau einmal
+- Schritte: b hat weder FarmBridge noch Stairs (`mp_lab_flags` → `recipe_bridge`, `recipe_stairs` false); a erweitert den Hof (HU3).
+  Danach `mp_lab_count crafting_scroll` bei b (Wert vorher merken). Wiederholen mit Obergeschoss (`recipe_stairs`).
+- Erwartet: b bekommt je eine Schriftrolle (+1) und den Hinweis „{name} shared a recipe scroll with you.“; ein zweites p_hm (Morgen) gibt keine
+  weitere. Kennt b das Rezept schon (`recipe_bridge` true), gibt es keine Schriftrolle. Bei a ändert sich nichts. Volles Inventar bei b:
+  ob die Schriftrolle am Boden landet, ungeprüft.
+
+### HU5 Tapete und Boden im selben Raum
+- Schritte: a und b stehen im selben Hausraum. a `mp_lab_house wallpaper spring_pink`, danach `mp_lab_house flooring <Bodenname aus mp_lab_flags.floorings>`.
+- Erwartet: bei b wechselt der Raum nach höchstens 3 s ohne Verlassen des Raums (Screenshot b), kein zusätzlicher Gegenstand am Boden von b
+  (`mp_lab_ground_all`). Steht b in einem anderen Raum, erscheint die Tapete beim Betreten. Mitten im Spiel zeichnet `apply_wallpaper` neu: ungeprüft
+  (das Spiel ruft es selbst mitten im Spiel auf, AriFsm.gml:2693).
+
+### HU6 Teppich live
+- Schritte: a `lab.sh cmd a "add_item basic_area_rug_yellow 1"`, Teppich im Westflügel setzen (`mp_lab_use`), 3 s warten; b im selben Raum
+  `mp_lab_rugs`. Dann a entfernt ihn (`mp_lab_rug_erase <cx> <cy>`, gibt keinen Gegenstand zurück), 3 s warten, `mp_lab_rugs` bei b und `mp_lab_ground_all` bei b.
+- Erwartet: b sieht den Teppich ohne den Raum zu verlassen, `mp_lab_rugs` auf beiden gleich; nach dem Aufheben bei b weg, bei b kein Gegenstand am
+  Boden (a bekommt vom Helfer nichts zurück). Lage des Teppichs (erste Zelle gleich der linken oberen) ungeprüft; Abweichung zeigt `mp_lab_rugs`.
+
+### HU7 Kein Echo
+- Schritte: nach HU6 stellt b einen Stuhl (`add_item`, `mp_lab_use`) und wartet 10 s; danach `mp_lab_rugs` auf beiden.
+- Erwartet: Teppich bleibt auf beiden, kein doppelter Teppich, keine rspawn/rgone-Schleife im Log (`grep -c rspawn` ändert sich nicht ohne neue Aktion);
+  der Stuhl erscheint bei a.
+
+### HU8 Dinge auf dem Tisch live
+- Schritte: a stellt `basic_table_oak`, legt ein Deko-Stück darauf (ein kleines Stück, das auf Möbel passt; Name aus `mp_lab_table <cx> <cy>`
+  ablesen, ungeprüft welches passt). 3 s warten; b `mp_lab_table <cx> <cy>`. Dann `mp_lab_table_erase <cx> <cy>` bei a.
+- Erwartet: b zeigt dieselben Dinge (`things`, `rendered` gleich der Zahl), nach dem Entfernen bei b leer, bei b kein Gegenstand am Boden. Am Tisch
+  von b liegt das Ding sichtbar (`rendered` > 0): ungeprüft. Gleichzeitiges Bearbeiten desselben Tisches: der Letzte gewinnt.
+
+### HU9 Tisch mit Inhalt neu gestellt
+- Schritte: a stellt einen Tisch mit zwei Dingen, b im Raum sieht sie. a hebt den Tisch auf (Pick) und stellt ihn wieder hin.
+- Erwartet: beim Aufheben verschwinden Tisch und Dinge bei b (gone), bei b nichts am Boden (`mp_lab_ground_all`); die Dinge fallen bei a auf den
+  Boden, der neue Tisch ist bei beiden leer. Legt a sie wieder auf, kommen sie per csub bei b an; `mp_lab_table` auf beiden gleich, keine Doppelungen.
+
+### HU10 Allein spielen
+- Schritte: `lab.sh` nur Instanz a, ohne Verbindung. `mp_lab_house variant adobe_one`, Teppich setzen und aufheben, Tisch belegen.
+- Erwartet: Spiel wie ohne Mod: kein Hinweis, keine Schriftrolle, keine `failed`-Zeile; `mp_lab_rugs` zeigt die Teppiche des Raums.
+
+### HU11 Speicherstand ohne Mod
+- Schritte: nach HU1 bis HU9 beide Spielstände speichern (schlafen), Spiel ohne Mod starten (`mods` leer, nur Labor).
+- Erwartet: beide Stände laden, Haus, Teppiche und Tisch unverändert. Das Mod schreibt keine neuen Spielstandfelder.
+
+### HU12 Eigenes Zimmer, eigenes Bett (nur Prüfung nach feat/bed)
+- Kein Bau in diesem Zweig. Nach feat/bed: a und b stellen je ein Bett; Verhalten beim Einschlafen und mit feat/marry (Ehepartner-Bett) abgleichen
+  (ungeprüft). Absprache mit feat/marry vor dem Test.
