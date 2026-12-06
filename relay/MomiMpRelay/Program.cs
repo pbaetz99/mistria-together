@@ -122,7 +122,7 @@ static class Program
         // Started by hand, Steam runs as long as the relay does; in auto mode it follows the game (SteamSetup.GameAlive).
         RelayHost NewHost(int hostPort, string code, IPeerListener? steam) =>
             new(portOverride ?? hostPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, steam, crash);
-        IPeerListener HostSteam(bool handStarted) => SteamSetup.Host(steamOptions, handStarted ? () => true : SteamSetup.GameAlive(mpDir));
+        IPeerListener HostSteam(bool handStarted) => SteamSetup.Host(steamOptions, mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir));
         // In auto mode the Steam box of the game opens and closes this door without restarting the host (UDP peers stay).
         SteamDoor? door = null;
         RelayClient NewClient(string hostName, int clientPort, string code, bool handStarted) =>
@@ -130,6 +130,23 @@ static class Program
                 ? new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
                     SteamSetup.Client(steamOptions, RelayProtocol.KeyFor(joinCode ?? code), mpDir, handStarted ? () => true : SteamSetup.GameAlive(mpDir)), crash)
                 : new RelayClient(hostName, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code, null, crash);
+        // The invitation the guest was shown (host, token) lives here, not in a file; the game names it by number.
+        var invites = new InviteStore();
+        var waitAlive = SteamSetup.GameAlive(mpDir);
+        Task<int> NewInvitedClient(long invite, int clientPort, string code, CancellationToken token)
+        {
+            if (invites.Get(invite) is not { } entry)
+            {
+                // Ten minutes passed or the relay restarted: the game's status row says so, instead of a join to nobody in particular.
+                RelayLogger.Error("[STEAM] That invitation ran out before the join started.");
+                reporter.Set("error", "join", 0, "invite_expired");
+                return Task.FromResult(0);
+            }
+            // Invited by a friend: the host is the one who sent it; their token is the key, the code only if there is none.
+            return new RelayClient(RelayControl.SteamAddress, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
+                SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive,
+                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash).RunAsync(token);
+        }
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) =>
             {
@@ -137,7 +154,9 @@ static class Program
                 return NewHost(modePort, code, door).RunAsync(token);
             },
             (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token),
-            open => door?.Set(open));
+            open => door?.Set(open),
+            token => new SteamInviteListener(SteamSetup.Runtime(steamOptions, waitAlive), mpDir, invites, reporter).RunAsync(token),
+            NewInvitedClient);
 
         int exitCode = 0;
         bool errored = false;

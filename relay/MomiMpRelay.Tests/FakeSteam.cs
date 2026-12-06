@@ -47,11 +47,45 @@ sealed class FakeSteamApi(FakeSteamNetwork net, ulong id, string name, uint game
     public bool Disposed { get; private set; }
     public int Pumps { get; private set; }
     public int LimitHits { get; private set; }
+    public bool Online { get; set; } = true;
+
+    /// <summary>What the relay set as rich presence (a real Steam shows it to friends); cleared by ClearRichPresence.</summary>
+    public Dictionary<string, string> Presence { get; } = [];
+    public int PresenceClears { get; private set; }
+    /// <summary>Every InviteUserToGame call; the answer it gets is <see cref="InviteResult"/>.</summary>
+    public List<(ulong Friend, string Connect)> Invites { get; } = [];
+    public bool InviteResult { get; set; } = true;
+    public string LaunchLine { get; set; } = "";
+    public event Action<ulong, string>? JoinRequested;
+    readonly Queue<(ulong, string)> _joinRequests = new();
+
+    /// <summary>A friend clicked "Join Game" or an invitation: Steam delivers it on the next pump.</summary>
+    public void RaiseJoinRequested(ulong friend, string connect)
+    {
+        lock (_gate)
+            _joinRequests.Enqueue((friend, connect));
+    }
+
+    public void SetRichPresence(string key, string value) => Presence[key] = value;
+
+    public void ClearRichPresence()
+    {
+        PresenceClears++;
+        Presence.Clear();
+    }
+
+    public bool InviteUserToGame(ulong friend, string connect)
+    {
+        Invites.Add((friend, connect));
+        return InviteResult && _friends.Contains(friend);
+    }
+
+    public string LaunchCommandLine() => LaunchLine;
 
     public void Friend(ulong other) => _friends.Add(other);
 
     public IReadOnlyList<SteamFriend> Friends() =>
-        _friends.Select(f => new SteamFriend(f, net.Node(f)!.MyName, net.Node(f)!.GameApp)).ToList();
+        _friends.Select(f => new SteamFriend(f, net.Node(f)!.MyName, net.Node(f)!.GameApp, net.Node(f)!.Online)).ToList();
 
     public string NameOf(ulong other) => net.Node(other)?.MyName ?? "?";
     public bool IsFriend(ulong other) => _friends.Contains(other);
@@ -83,6 +117,16 @@ sealed class FakeSteamApi(FakeSteamNetwork net, ulong id, string name, uint game
 
     public void Pump(List<SteamInbound> inbound)
     {
+        // Like the real API (kept until someone listens): a click that comes before the first subscriber is not lost.
+        (ulong, string)[] joins = [];
+        lock (_gate)
+            if (JoinRequested is not null)
+            {
+                joins = _joinRequests.ToArray();
+                _joinRequests.Clear();
+            }
+        foreach (var (friend, connect) in joins)
+            JoinRequested?.Invoke(friend, connect);
         lock (_gate)
         {
             Pumps++;

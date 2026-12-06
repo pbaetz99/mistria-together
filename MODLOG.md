@@ -15,6 +15,7 @@ Geist: `surface_reset_target()` ruft das Spiel nie auf, gmlcalls hatte es nur du
 Relay: JSON-Paket 1 MiB statt 4; UDP-Joiner bekommt den Partnerzustand nur bei Änderung; `players`-Paket behält seinen Text bis in remote.json; Joiner vergleicht out.json-Text vor dem Parsen; belegter Port und abgestürzte Sitzung erscheinen als Fehler im Spiel (`port_busy`, `relay_error`); ein fehlschlagendes Paket wirft den Joiner nicht mehr vom Host, remote.json wird atomar und beim Host unter einem Lock gebaut und geschrieben (MODLOG 546); Weltkopie-Dateien zählen erst nach dem Umbenennen als fertig, snap_done braucht jede angekündigte Datei; der Joiner-Posteingang wartet bei einem Schub bis 5 s auf den Leser; eine zu frühe Snapshot-Anfrage wird nach der 5-s-Lücke bedient statt verworfen (der Joiner fragt je Verbindung nur einmal); bleibt die Spiel-Antwort 20 s aus, steht es im Log und `mp_snap_request` wird zurückgenommen, eine ältere `mp_snap_ready` zählt nicht; `--port abc` ist ein Fehler, kein Absturz; Steam-Ausfall beim Host steht als `detail: steam_off` im Status, solange niemand über das Netz auf der Farm ist (PeerEvents.Status).
 
 Übersprungen: #37 (Release der player_id beim Trennen): der ReadLoop endet schon beim Schließen der Sitzung, die Bindung ist Mikrosekunden später frei; der echte Fall „schneller Wiederbeitritt wird abgewiesen“ ist der noch nicht ausgelaufene alte Link (LiteNet-Timeout) und bräuchte „neue Verbindung mit richtigem Code ersetzt die alte“ wie beim Steam-Hello: eigene Aufgabe. Eigene Aufgaben außerdem: #4 (cslot-Vorbedingung nicht prüfbar), #15 (evmarks des Hosts brauchen Modsave), #19 (Geschenk offen bis zur Bestätigung).
+
 ## 06.12.2026 – Co-op im Hauptmenü: Review-Runde (Zweig feat/titlecoop)
 
 Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Release` 0 Warnungen, `dotnet test` 225 Modul- und 17 Integrationstests grün). **Im Spiel ist nichts davon gelaufen** (Labor belegt). Sechs Befunde aus dem Review des Titel-Ablaufs, je ein Commit:
@@ -38,6 +39,7 @@ Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken i
 - Klickkarte: „Co-op“ (960,526) ist **geschätzt** (Continue 340, New Game 402, Load Game 464, Schritt 62); mit `lab.sh shot` messen und `tools/lab.sh coop` nachtragen.
 - Offen, nur im Spiel prüfbar: Zeitpunkt des Hooks `ui.menu_opened` gegenüber `setup_main_screen` (der Beobachter deckt beide Fälle ab, steht aber nicht belegt fest); ob `array_insert` auf `pilot.map` die Richtungssteuerung sauber hält; Knopfposition bei kleinen Auflösungen; Abbruchverhalten von Texteingabe (Steam-Tastatur) und Mehrfachauswahl; „New Game“ mit gewählter Rolle bis ins Spiel; ob „Continue“ einen Moment gesperrt ist (dann fragt die Auswahl nach 30 Bildern erneut). Tests: tests/lab/TESTS.md TC1 bis TC8.
 - Berichtigt: PLAN-NATIVE.md behauptete, der Mod-Takt laufe auf dem Titel. Er läuft dort nicht.
+
 ## 06.12.2026 – Review-Runde Kartensymbol (Zweig feat/mapmarker, nur offline gebaut)
 
 Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel gelaufen (`tools/gmlcheck.sh` ok).
@@ -61,6 +63,45 @@ Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel ge
 - Geprüft: `tools/gmlcheck.sh` (Syntax und Aufrufe) ok. Im Spiel nichts gelaufen; Labortests `tests/lab/TESTS.md` MM1 bis MM6.
 - Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`deulo_mp_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
 - Ungeprüft: ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
+
+## 06.12.2026 – Steam-Einladung: Prüfrunde (Zweig feat/steam-invite, nur offline: `tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test` 279 + 17)
+
+**Im Spiel ist nichts gelaufen; Steam nie initialisiert.** Kein Punkt davon betrifft den Code, den ihr gerade spielt (5.2.0-beta3.2 hat keine Einladungsdateien).
+
+Relay:
+- Ein zugelassener Token bleibt für den ganzen Lauf des Gastgebers der Schlüssel des Gastes (`PendingTokens.Admit`): Neuverbinden nach Abbruch oder Neuladen braucht keinen Code mehr. Das ersetzt den Satz „Der Token ist nach dem Beitritt verbraucht“ im Eintrag darunter.
+- Ein falscher Versuch gegen einen offenen Token verbraucht den Token (ein Freiversuch je Einladung) und zählt nicht als Fehlversuch; danach gilt der Code wie sonst.
+- `InviteStore` hält bis zu 8 Einladungen: eine zweite Einladung macht die angezeigte nicht mehr ungültig; die Datei fällt nur weg, wenn die gezeigte Einladung abläuft.
+- Wartemodus löscht ein altes `steam_invite.json` beim Start und meldet über `mp_status.json` (idle/off) `steam_waiting` oder `steam_off`.
+- Eine halb geschriebene `steam_invite_req.json` bleibt eine Sekunde liegen statt sofort gelöscht zu werden.
+- Eine abgelaufene Einladung beim Beitritt: Statuszeile `invite_expired` statt eines Beitritts „auf gut Glück“ über Steam.
+
+Mod (`MpInvite.gml`, `MpMenu.gml`, `eng.toml`):
+- „Invite a Steam friend“ ohne Relay-Datei: „Can't reach Steam. …“ statt „No Steam friends online“; die Liste kommt auch leer, sobald Steam läuft.
+- Statuszeile bei Rolle Solo mit Kästchen: „Ready for Steam invites“ oder der Steam-aus-Hinweis.
+- „Join“ ohne Code öffnet erst das Code-Feld; „Join“ bei verschwundener Einladung: „That invitation ran out. …“; „Not now“ löscht nur die gezeigte Einladung (`seq`).
+- Labor-Block S5 in `tests/lab/TESTS.md` ergänzt (noch nicht gelaufen).
+
+Nicht gemacht: Die Liste zeigt weiterhin höchstens 10 Freunde. Bei 240 Zeilen GUI-Höhe (Minspec) passen fünf Zeilen, bei Namen bis 16 Zeichen plus „(in game)“ zwei Spalten; 30 Einträge brauchen Blättern oder Suche (eigene Aufgabe). Der Haken „mp_alive nur im Spiel“ war falsch: MMAPI führt den Rahmen-Haken auch am Titelbild aus (Kommentar in `MpMenu.gml` ist veraltet).
+
+## 06.12.2026 – Einladen über Steam (Zweig feat/steam-invite, Basis release/5.2-beta3, Plan `docs/PLAN-STEAM-INVITE.md`)
+
+Nur offline gebaut und geprüft (`tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test`). **Steam wurde auf diesem PC nie initialisiert, im Spiel ist nichts gelaufen.** Das Steam-Kästchen bleibt aus; der IP-Weg ist unverändert.
+
+Neu:
+- Gastgeber (Rolle host, Steam an): Relay setzt Rich Presence `connect` ("momi1 <SteamID64>", kein Geheimnis) und `status`; in Steam steht bei Freunden „Join Game“. Zeile „Invite a Steam friend“ im Co-op-Reiter (Liste aus `steam_friends.json`, Wahl über Zeilennummer in `steam_invite_req.json`, Antwort `steam_invite_ack.json`); das Relay ruft `InviteUserToGame` mit „momi1 <ID> <Token>“. Token: 128 Bit, 10 Minuten, an den Freund gebunden, einmal nutzbar, nur im Speicher und in der Einladung (nie Datei oder Log). Der Gastgeber antwortet dem Hello dieses Freundes mit einem Schlüssel aus dem Token statt aus dem Code; kein Protokollwechsel.
+- Gast (Rolle off, Kästchen „Get Steam invites“): Wartemodus im Relay (`SteamInviteListener`) nur solange das Spiel Lebenszeichen zeigt (`out.json`, `mp_control.json`, neu `mp_alive` alle 10 s aus `mp_presence_off`). Rückruf 337 oder die Startzeile von Steam (kalter Start) wird zu `steam_invite.json`; das Spiel fragt „Join {}'s farm?“. „Join“ setzt `invite` in `mp_control.json`, das Relay tritt mit dem Schlüssel der Einladung bei (Host fest angegeben) und merkt ihn sich (`steam_partner.txt`).
+- Steam-Funktionen 27 auf 33 (`steam-exports`); fehlt eine, bleibt Steam aus mit einer Logzeile.
+- Neue Mod-Datei `gml/MpInvite.gml` statt in `MpMenu.gml` (die Datei war schon bei 785 Zeilen); `mp_presence_blocked()` in `MpPresence.gml` ist die vorher doppelt geschriebene Bedingung des „Farm closed“-Fensters.
+- Tests: `SteamInviteTests` (50 Fälle mit dem Fake: Presence setzen und löschen, Einladung, Rückruf zu Datei, Token-Regeln, Sperre nach 5 Fehlversuchen, kein Token in Log oder Datei, Wartemodus, `AutoRelay`); Mod-Seite im Labor-Block S5 (`tests/lab/TESTS.md`, noch nicht gelaufen).
+
+Abweichungen und Folgen, bewusst:
+- Der Token ist nach dem Beitritt verbraucht. Verbindet sie später neu (Abbruch, Spielstand neu laden), braucht sie den Einladungscode (der Gastgeber fällt auf den Code zurück). Wer einen gültigen Token hat, kann bis zu dessen Ablauf (10 Minuten) nicht mit dem Code beitreten.
+- Der Mod-Text sagt „invite code“ (Wort des Mods), nicht „join code“.
+- Ein Steam-Kästchen, das früher bei Rolle Solo schon an war, wirkt jetzt (Wartemodus). Kästchen aus: wie vorher.
+- Die Liste im Spiel zeigt höchstens 10 Freunde (die Datei hat bis zu 30).
+
+Ungeprüft (nur der Zwei-PC-Test klärt es, `docs/STEAM-TEST.md`): U1 „Join Game“ erscheint nur durch das Relay; U2 geteilte Rich Presence zwischen Spiel und Relay; U3 Rückruf 337 erreicht das Relay und nicht nur das Spiel; U4 Einladungstext kommt getrennt vom öffentlichen `connect` an; U5 `GetLaunchCommandLine` im Relay nach kaltem Start; U6 `status` ohne `steam_display`; U7 Haltbarkeit einer Einladung. Dazu: die 33 Namen in `steam_api64.dll` (nur die Linux-Bibliothek wurde mit `nm -D` geprüft), die Größe von `GameRichPresenceJoinRequested_t` (264 Byte), das Aussehen der Liste und des Fensters im Spiel.
 
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 

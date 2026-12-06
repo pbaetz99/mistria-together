@@ -10,9 +10,9 @@ public static class SteamSetup
 {
     static readonly TimeSpan FreshOutJson = TimeSpan.FromSeconds(30);
 
-    /// <summary>Steam is only started while the game is running: its out.json or mp_control.json was written lately.</summary>
+    /// <summary>Steam is only started while the game is running: its out.json, mp_control.json or mp_alive (role off, Steam box on) was written lately.</summary>
     public static Func<bool> GameAlive(string mpDir) => () =>
-        new[] { "out.json", "mp_control.json" }.Any(name =>
+        new[] { "out.json", "mp_control.json", "mp_alive" }.Any(name =>
             DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(mpDir, name)) < FreshOutJson);
 
     public static string LibraryPath(SteamOptions options) =>
@@ -24,10 +24,10 @@ public static class SteamSetup
     public static SteamRuntime Runtime(SteamOptions options, Func<bool> gameAlive) =>
         new(() => SteamworksApi.Create(LibraryPath(options), options.AppId), gameAlive);
 
-    public static IPeerListener Host(SteamOptions options, Func<bool> gameAlive) =>
-        new SteamHostListener(Runtime(options, gameAlive), options.Partner);
+    public static IPeerListener Host(SteamOptions options, string mpDir, Func<bool> gameAlive) =>
+        new SteamHostListener(Runtime(options, gameAlive), options.Partner, invites: new SteamInviteHost(mpDir));
 
-    public static IClientTransport Client(SteamOptions options, string key, string mpDir, Func<bool> gameAlive) =>
+    public static IClientTransport Client(SteamOptions options, string key, string mpDir, Func<bool> gameAlive, string? spareKey = null) =>
         new SteamClientTransport(Runtime(options, gameAlive), key, new HashSet<uint> { SteamWire.GameAppId }, options.Partner,
-            pin: new SteamPartnerPin(mpDir));
+            pin: new SteamPartnerPin(mpDir), spareKey: spareKey);
 }

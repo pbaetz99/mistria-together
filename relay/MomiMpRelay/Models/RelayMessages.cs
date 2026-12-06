@@ -64,6 +64,10 @@ public sealed record RelayControl
     [JsonPropertyName("steam")]
     public bool Steam { get; init; }
 
+    /// <summary>The Steam invitation (number from steam_invite.json) this join answers; null for a normal join.</summary>
+    [JsonPropertyName("invite")]
+    public long? Invite { get; init; }
+
     public const string SteamAddress = "steam";
 
     /// <summary>A joiner goes over Steam when the box is ticked or the address is empty or the word "steam".</summary>
@@ -92,6 +96,7 @@ sealed class RelayControlJsonConverter : JsonConverter<RelayControl>
             Port = ReadInt(root, "port"),
             Seq = ReadLong(root, "seq"),
             Steam = root.TryGetProperty("steam", out var steam) && IsTrue(steam),
+            Invite = ReadLong(root, "invite") is > 0 and var invite ? invite : null,
         };
     }
 

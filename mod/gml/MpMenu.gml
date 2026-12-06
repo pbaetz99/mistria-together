@@ -171,6 +171,8 @@ function deulo_mp_write_control() {
         steam: deulo_mp_steam_enabled(),
         seq:  _rt.control_seq,
     };
+    // An invitation accepted over Steam: the relay joins with the invitation's key (MpInvite.gml).
+    if (_ctrl.mode == "join" && deulo_mp_is_number(_rt[$ "invite"])) { _ctrl.invite = _rt.invite; }
     save_json_file(mp_dir() + "/mp_control.json", _ctrl);
     mmapi_log_info(DEULO_MP_MOD,
         "control -> " + _ctrl.mode + " " + _ctrl.ip + ":" + string(_ctrl.port)
@@ -228,6 +230,7 @@ function deulo_mp_set_role(_new_role, _restoring = false) {
     }
 
     _rt.role            = _new_role;
+    if (_new_role != "join") { _rt.invite = undefined; }
     global.mp_last_weather = undefined;
 
     deulo_mp_write_control();
@@ -460,7 +463,8 @@ function deulo_mp_hard_save(_reason, _role) {
 
 function deulo_mp_status_text() {
     var _rt = __deulo_multiplayer_runtime();
-    if (deulo_mp_role() == "off") { return deulo_mp_str("status_solo"); }
+    // Solo without the Steam box: nothing to report. With it, the relay's wait mode says whether invitations can arrive.
+    if (deulo_mp_role() == "off" && !deulo_mp_steam_enabled()) { return deulo_mp_str("status_solo"); }
 
     var _fc = (_rt[$ "status_fc"] == undefined) ? 0 : _rt.status_fc;
     if (_fc <= 0) {
@@ -517,6 +521,12 @@ function deulo_mp_status_format(_data) {
     if (!deulo_mp_is_number(_peers)) { _peers = 0; }
     _peers = floor(real(_peers));
 
+    var _d = _data[$ "detail"];
+    if (_state == "idle" && deulo_mp_role() == "off") {
+        // Waiting for Steam invites (SteamInviteListener): ready, or Steam is not there.
+        if (_d == "steam_waiting" || _d == "steam_off") { return deulo_mp_str("status_" + _d); }
+        return deulo_mp_str("status_solo");
+    }
     if (_state == "connected")  { return deulo_mp_tr("status_connected_one", [deulo_mp_partner_name()]); }
     if (_state == "listening") {
         if (_peers > 0) { return deulo_mp_tr("status_hosting", [deulo_mp_partner_name()]); }
@@ -527,8 +537,7 @@ function deulo_mp_status_format(_data) {
     if (_state == "connecting") { return deulo_mp_str("status_connecting"); }
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
-        var _d = _data[$ "detail"];
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam") { return deulo_mp_str("status_" + _d); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam" || _d == "invite_expired") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
     return deulo_mp_str("status_idle");
@@ -714,7 +723,11 @@ function deulo_mp_open_category() {
     deulo_mp_role_row(_menu);
     if (_role == "join" && !deulo_mp_steam_enabled()) { deulo_mp_ip_row(_menu); }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
-    if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam); }
+    // Also while playing solo: the box is what lets Steam invitations arrive (MpInvite.gml).
+    deulo_mp_checkbox_row(_menu, (_role == "off") ? "row_steam_off" : "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam);
+    if (_role == "host" && deulo_mp_steam_enabled()) {
+        _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_invite_friend")), DEULO_MP_ROW, true).set_tap_callback(mp_invite_open, []);
+    }
     if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_show_status", deulo_mp_indicator_enabled, deulo_mp_toggle_indicator); }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_hard_save")), DEULO_MP_NOTE_ROW, false);

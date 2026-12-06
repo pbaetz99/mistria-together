@@ -12,10 +12,11 @@ namespace MomiMpRelay.Steam;
 /// and the first one that does is remembered. Owns the runtime, so Steam is let go of when the session ends.
 /// </summary>
 public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinnedPartner = null,
-    Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null) : IClientTransport
+    Func<long>? clock = null, TimeSpan? connectTimeout = null, TimeSpan? idleTimeout = null, SteamPartnerPin? pin = null,
+    string? spareKey = null) : IClientTransport
 {
     public IClientLink Open() => new SteamClientLink(runtime, key, appIds, pinnedPartner, clock ?? (() => Environment.TickCount64),
-        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin);
+        connectTimeout ?? SteamWire.ConnectTimeout, idleTimeout ?? SteamWire.IdleTimeout, pin, spareKey);
 
     public ValueTask DisposeAsync()
     {
@@ -25,7 +26,7 @@ public sealed class SteamClientTransport(SteamRuntime runtime, string key, ISet<
 }
 
 sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds, ulong? pinned, Func<long> clock,
-    TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin) : IClientLink
+    TimeSpan connectTimeout, TimeSpan idleTimeout, SteamPartnerPin? pin, string? spareKey) : IClientLink
 {
     enum Stage { Hello, Auth, Accepted }
     const int PumpMs = 5, FindEveryMs = 500;
@@ -39,6 +40,8 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     long _nextFind;
     SteamHandshake.Joiner? _handshake;
     readonly HashSet<ulong> _tried = [];
+    string _key = key;
+    string? _spareKey = spareKey; // an invited guest's join code: the token is void once the host restarted or invited them again
     string? _bestFailure; // what the friends we gave up on said; the most telling one is reported if none works
     volatile string? _failure;
 
@@ -102,7 +105,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                             _peer = new SteamPeer(api, friend.Id, friend.Name, (_, _) => { }, clock);
                             _stage = Stage.Hello;
                             var nonce = SteamHandshake.NewNonce();
-                            _handshake = new SteamHandshake.Joiner(key, api.MyId, friend.Id, nonce);
+                            _handshake = new SteamHandshake.Joiner(_key, api.MyId, friend.Id, nonce);
                             _peer.SendControl(SteamHandshake.HelloPacket(nonce));
                             deadline = now + connectMs;
                         }
@@ -155,6 +158,16 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
     void GiveUp(string statusKey, string why)
     {
         RelayLogger.Error($"[STEAM] {why}");
+        if (statusKey == "wrong_code" && _spareKey is { } spare)
+        {
+            // Same host, the other key; the friend is not marked as tried.
+            _key = spare;
+            _spareKey = null;
+            _peer!.Disconnect();
+            _peer = null;
+            _nextFind = 0;
+            return;
+        }
         if (_bestFailure is null || Rank(statusKey) > Rank(_bestFailure))
             _bestFailure = statusKey;
         _tried.Add(_peer!.Id);

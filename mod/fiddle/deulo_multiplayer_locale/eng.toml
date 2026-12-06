@@ -17,6 +17,8 @@ row_role               = "Farm"
 row_host_ip            = "Host's address"
 row_join_code          = "Invite code"
 row_steam              = "Play over Steam"
+row_steam_off          = "Get Steam invites"
+row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
 row_port               = "Port"
 row_interval           = "Sync interval"
@@ -26,6 +28,7 @@ row_sync_world         = "Sync world (Join)"
 
 # Popups
 popup_role             = "Choose how to play"
+popup_invite           = "Invite a friend"
 popup_host_ip          = "Host's address"
 popup_join_code        = "Invite code (ask the host)"
 popup_join_code_host   = "Invite code (tell your partner; type - to clear)"
@@ -71,6 +74,20 @@ closed_alone           = "Keep playing alone"
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
 
+# Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
+invite_in_game         = "{} (in game)"
+invite_none            = "No Steam friends online"
+invite_no_steam        = "Can't reach Steam. Check that Steam is running, then try again."
+invite_sent            = "Invite sent to {}."
+invite_failed          = "Couldn't invite {}. Check that Steam is running."
+invite_stale           = "The list changed. Open it again."
+# Steam invites. Guest: the window when a friend invites you ({} = their name; the code line is for an invitation without a key)
+join_invite_title      = "Join {}'s farm?"
+join_invite_body       = "{} invited you over Steam. Your game will load their farm."
+join_invite_code       = "You'll need {}'s invite code."
+join_invite_no         = "Not now"
+join_invite_yes        = "Join"
+
 # Mode values
 role_off               = "Solo"
 role_host              = "Open my farm"
@@ -96,6 +113,8 @@ status_unreachable     = "Can't reach the farm. Check the address and that the h
 status_unreachable_steam = "Can't reach your partner's farm. Make sure their game is open."
 status_session_full    = "This farm already has a guest. Only two can play together."
 status_steam_off       = "Can't reach Steam. Start Steam. We'll connect as soon as it's up."
+status_steam_waiting   = "Ready for Steam invites"
+status_invite_expired  = "That invitation ran out. Ask your friend to invite you again."
 status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
 status_port_busy       = "Another program is using the co-op port. Close it, or change the port here, then open your farm again."
 status_error           = "Something went wrong. Trying again..."

@@ -105,6 +105,7 @@ function mp_presence_poll() {
     var _s = mp_presence_state();
     mp_presence_flush();
     mp_presence_closed_popup(_s);
+    mp_invite_ack_tick(); // MpInvite.gml
 
     var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
     // Another role's status (relay not caught up yet) says nothing about this session.
@@ -158,9 +159,14 @@ function mp_presence_on_bye(_ev) {
     else if (_s.role == "host") { mp_presence_toast("toast_left", true); }
 }
 
-// Guest: the host closed the farm. Waits until nothing else (menu, scene, mine, sleep) is in the way.
+// Something (menu, scene, mine, sleep, another popup) is in the way of a window of ours.
+function mp_presence_blocked() {
+    return mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined;
+}
+
+// Guest: the host closed the farm. Waits until nothing else is in the way.
 function mp_presence_closed_popup(_s) {
-    if (!_s.closed || mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
+    if (!_s.closed || mp_presence_blocked()) { return; }
     _s.closed = false;
     var _title = _s.gone ? "gone_title" : "closed_title";
     _s.gone = false;
@@ -255,6 +261,7 @@ function mp_presence_off() {
     _rt.quit_at = undefined;
     _rt.quit_desktop = false;
     _rt.tag_seen = false;
+    mp_invite_off_tick(); // MpInvite.gml: Steam invites while playing solo
     mp_indicator_hide(_rt);
     var _t  = _rt[$ "tag"];
     if (_t == undefined) { return; }
