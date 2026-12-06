@@ -213,6 +213,24 @@ function mp_lab_pick(_cx, _cy) {
     return pick_node(GRID, _cx, _cy, ITEM_PROTOTYPES[ItemId.PickAxeMistril], 0, undefined, new TangoDoppel());
 }
 
+// P4.3 / CA11: craft _item once as the crafting menu pays (CraftingMenu.gml:979): bag first, then the chests of every room.
+function mp_lab_craft(_item) {
+    var _r = ITEM_PROTOTYPES[string_to_item_id(_item)].recipe;
+    if _r == undefined { return "no recipe"; }
+    if !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
+    pay_component_costs(_r.components, _r.item_id, 1, _r.context());
+    ARI.give_item(_r.item_id, 1, false, false, false);
+    return "crafted";
+}
+
+// A chest in any saved location (mp_lab_chest_get reads only the room the player is in).
+function mp_lab_chest_at(_loc, _cx, _cy) {
+    var _g = GRIDS[_loc];
+    var _ni = _g.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || _g.node_parent[_ni] == undefined || _g.node_parent[_ni][$ "inventory"] == undefined { return "no chest"; }
+    return mp_lab_inv(_g.node_parent[_ni].inventory);
+}
+
 // B15: one more interior in DYNAMIC_GRIDS than the partner holds (the last grid again), so the next bspawn index differs.
 function mp_lab_dyn_pad() {
     if DYNAMIC_GRIDS.count() == 0 { return "no interiors"; }
@@ -1082,6 +1100,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
+        mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
+        mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
