@@ -301,7 +301,8 @@ function mp_npc_join_tick(_st, _p) {
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
-        if !_dsch && _ar == 0 && _w.ar == 0 { _grace = MP_NPC_GRACE_TRAVEL_MS; } // lab NS14: a villager ahead of the host's popped back a room
+        // lab NS14: our villager ahead of the host's popped back a room. Not for one we follow: the host's left this room, ours must go too.
+        if !_dsch && _ar == 0 && _w.ar == 0 && _st.fol[_i] == undefined { _grace = MP_NPC_GRACE_TRAVEL_MS; }
         if _now - _w.since < _grace { continue; }
         mp_npc_adopt(_st, _i, _w, _dloc, _dsch);
         _w.since = -1;
@@ -430,6 +431,8 @@ function mp_npc_unfollow(_st, _i) {
     var _obj = npc_id_to_gm_obj_id(_i);
     if _npc.location_position.location_id != CURRENT_LOCATION_ID {
         if instance_exists(_obj) { with (_obj) { instance_destroy(); } } // it left the room
+    } else if _st.want[_i] != undefined && _st.want[_i].loc != CURRENT_LOCATION_ID {
+        mp_npc_adopt(_st, _i, _st.want[_i], true, false); // the host's went through a door: its last sample is the door tile, no path starts there
     } else {
         _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
         if instance_exists(_obj) { instance_find(_obj, 0).pathfinding_agent.clear_all_reservations(); }
