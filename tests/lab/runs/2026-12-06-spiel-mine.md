@@ -85,3 +85,54 @@ Nachtest nach Deploy und Neustart (beide Laborspiele, gmlcheck OK):
 Live-Zweig: 9a8069f liegt nicht auf release/5.2-beta3; das `max()` beim ersten Beitritt liegt dort zwar auch (MpWorld.gml), wirkt aber nur auf die Weltkopie der Joinerin (ihr Aufzug reicht tiefer als meiner), kein Absturz, kein Hotfix nötig. Wird 9a8069f als Hotfix ausgerollt, dann nur zusammen mit 17efe2d.
 
 Laborfalle (neu): Nach einem Neustart liest der Host einmal das liegengebliebene out.json der Joinerin aus der vorigen Sitzung (neuer Zeitstempel gilt als frisch). Mit dem MMAPI-`set` gesetzte Labortiefen überleben so den Neustart; vor dem Neustart zurücksetzen.
+
+## Stufe: freies Spielen auf dem zusammengeführten Stand (f2ade5c, 06.12.2026 Nachmittag)
+
+Laborpaar frisch aus der Beta-4-Startsicherung, Relay Release-Build (0 Fehler), Mod mit `tools/deploy.sh` (gmlcheck OK), `lab-up.sh`, Relay nur auf dem Port des Laborpaars. Gespielt: Frühling 25 bis Sommer 2 (fünf Tageswechsel, einer davon Saisonwechsel), beide meist an verschiedenen Orten. Kein Code geändert; der einzige Befund mit einfacher Behebung lag schon bei einer anderen Spur.
+
+### Checkliste (docs/PLAN-BETA4-REVIEW.md Abschnitt 4)
+
+| Zeile | Ergebnis |
+|---|---|
+| Titel → Co-op → Beitritt, Ankunft (Rauchtest) | OK: `mp_lab_presence` cur 1 auf beiden, `world applied: 26/26 locations`, log.txt beider Seiten ohne ERROR außer `steam.rs:46`. |
+| HUD „wartet im Bett“ (B7) | OK: Sie stirbt auf Ebene 2 (Klinik, dann Tagesende-Bild „Waiting for …“), mein HUD zeigt „… is waiting in bed“; umgekehrt nach meinem Tod in der Mine bei ihr dasselbe. |
+| Partner auf der Karte, Mine (MM7) | OK: Ich auf Ebene 10, sie öffnet auf dem Hof die Karte: Reiter der Narrows grün getönt, auf der Narrows-Seite mein Zeichen am Mineneingang (Bildschirmfoto). |
+| Tagesende: beide schlafen, 2:00 | OK: fünf Nächte, darunter beide nacheinander tot in der Mine, sie ohnmächtig um 2:00 am Mineneingang, beide ohnmächtig an verschiedenen Orten. Danach `cal` gleich, Gold 700/700, Ansehen 57/57, Wetter und Vorhersage (`wthr`, `wfc`) gleich. |
+| Museum und Siegel | OK: gleichzeitige Spenden beider Seiten; meine Spende (daffodil) bei ihr nach 4 s `donated: true`. Ein von ihr ausgegrabenes Artefakt (amber_trapped_insect) habe ich aufgehoben und gespendet: bei ihr `donated: true`. |
+| Hof und Wirtschaft: Truhen (CA, Wildnis) | OK: Sie stellt im Tiefwald eine Truhe mit der Maus auf, bei mir nach 3 s an derselben Zelle; Fächer in beide Richtungen 0,34 s und 0,91 s; nach zwei Nächten und dem Saisonwechsel bei beiden noch da, Inhalt vollständig. |
+| Story und Fortschritt | Teilweise: Der Zauber „Full Restore“ (Szene `full_restore`, Bedingung Minenebene 10) kommt durch die geteilte Tiefe bei beiden. Das Gespräch auf Ebene 10 bekommt nur, wer zuerst dort ist (siehe Offen). |
+| Saisonwechsel Frühling → Sommer | OK: `cal` gleich, Truhe im Tiefwald und Minentiefe (`mdl` 9) bleiben. |
+| Leistung | Beobachtet: Takt der Mitspielerin höchstens 4,9 ms, Bild höchstens 33,7 ms (42 Zeilen `partner perf`); ihre Uhr folgt meiner mit etwa 45 Spielsekunden (unter 1 s). |
+
+### Freies Spielen (Mine, Kampf, Erkunden)
+
+| Ablauf | Ergebnis |
+|---|---|
+| Beide in der Mine, gleiche Ebene | Bekannt offen (eigene Mine je Seite, siehe oben): Felsen an denselben Stellen, Kisten und Fässer verschieden, der andere ist nicht zu sehen. Nicht neu gemeldet. |
+| Tiefe teilen und Aufzug | OK: Sie Ebene 2, bei mir binnen 3 s `max: 1`; sie Ebene 5, mein Aufzug bietet 5 an und bringt mich dorthin; sie Ebene 10, mein Aufzug bietet 10 an (Bildschirmfotos). |
+| Abbauen zu zweit | OK: beide zugleich je 25 Felsen auf Ebene 1, Ausdauer sinkt, Erz im Inventar, keine Fehler. |
+| Kampf, Tod in der Mine | OK: Treffer kosten Leben (56 → 36, 45 → 33), beide sterben je einmal: Klinik, Tagesende-Bild, der andere spielt weiter; am Morgen volle Werte, Gegenstände und Gold unverändert. |
+| Tutorial in der Mine (nur ich) | Wie entschieden (05.12., Menüs pausieren wie im Solo-Spiel): Solange mein Tutorialfenster offen ist, steht auch ihre Uhr; sie kann weiterspielen. Kein Befund. |
+| Erkunden weit auseinander | OK: zwei Dauerläufe mit je acht Stationen (Strand, Narrows, Westruinen, Ostweg, Haydens Hof, Tiefwald, Stadt, Hof), an jeder Station Sammeln und ein Felsen; 27 geprüfte Zellen am selben Tag (Sammeln und Felsen beider Seiten): bei der anderen Seite alle gleich. Nach der Nacht wachsen Felsen bei beiden gleich nach. |
+| Graben (Schaufel) | OK: Sie gräbt am Strand eine Grabstelle aus (Mausschwung): Artefakt und Steine am Boden, bei mir `dig_site_destroyed` an derselben Zelle und dieselben Gegenstände am Boden. |
+| Aufheben gleichzeitig | OK: Beide greifen denselben Stein zugleich: ich 27 → 28, bei ihr Log `host picked up the same stack; gave back 1 item(s)`, ein Stein bleibt bei beiden liegen. |
+| Käfer fangen | OK (lokal): Netzschwung fängt eine Raupe (0 → 1); Käfer sind wie in Stardew je Seite eigene Tiere. |
+| Angeln | Teilweise: Wurf am Strand, Schwimmer in ihrem out.json (`bob`); Fang nicht gelungen (Biss im Labor nicht zu treffen). |
+| Werkzeugschwung sichtbar | OK (Daten): Während meiner Axtschwünge wechselt mein out.json `att` zwischen `axe_worn` und -1. |
+
+### Befunde
+
+1. **Falscher Versions-Toast beim Start** (live auch): Der Host las beim Start die liegengebliebene remote.json der letzten Sitzung (Mitspielerin noch auf 5.2.0-beta3.2) und meldete `partner runs mod version '5.2.0-beta3.2', ours is 5.2.0-beta4`, obwohl sie Beta 4 hatte. Schon behoben von der Spur spiel-hof (3760fb6, Ansage 15:40), darum hier nicht noch einmal.
+2. **Gespräch auf Ebene 10 nur für den Ersten** (offen, klein): Die Spielregel spielt `mines_floor_ten` nur, wenn `current_floor > MAXIMUM_REACHED_DUNGEON_LEVEL` (DungeonRunner.gml:115). Seit die Tiefe geteilt wird (`mp_mine_depth_adopt`), steht der Zweite schon auf 9 und hört es nie (Log: bei ihr `Conversations/floor_10/mines_floor_ten`, bei mir mit dem Aufzug auf Ebene 10 nichts). Auf release/5.2-beta3 gilt das nur in Richtung Host → Joinerin (Weltkopie). Vorschlag: entweder die Übernahme bis zum eigenen Besuch von Ebene 10 auf 8 begrenzen (dann Aufzug ab 10 und „Full Restore“ erst nach dem eigenen Besuch, wie allein) oder je Spieler merken, dass er das Gespräch noch nicht hatte, und es beim ersten eigenen Betreten von Ebene 10 abspielen. Entscheidung offen.
+3. Keine neuen Fehler im Log: einmal bei ihr `Fish.gml:370 … wants to spawn a giant fish, but no fish was available` beim Betreten des Ostwegs; das ist Spielcode ohne Mod-Beteiligung (der Mod fasst Fische nicht an).
+
+### Laborfallen (neu)
+
+- Mausklicks des Labors erreichen Tutorial-Fenster nicht zuverlässig; `mp_lab_popup yes` tippt den letzten Knopf (Weiter/Schließen).
+- In `ab.png` ist jede Hälfte ein Viertel der vollen Größe (1920 → 480): Klickpunkte mal 4, nicht mal 2.
+- Essen braucht E gehalten (etwa 1,4 s, Hold-to-use), ein kurzes E tut nichts.
+- Ein volles Inventar (30 Plätze) lässt nichts mehr aufheben; vor Aufhebe-Tests etwas essen.
+- `lab.sh cmd` mit offenem Bettfenster (E nach dem Aufwachen) führt den Konsolenbefehl aus und bestätigt danach „Sleep“: Ich lag dann „im Bett“ am Mineneingang (`zw` true, Log `Couldn't find Ari's last used bed`). Echte Spieler können mit offenem Fenster den Raum nicht wechseln.
+- Gegenstände in Reihe C halten: `mp_lab_use_item <name> 0 0` setzt den gehaltenen Platz, danach wirkt der Mausklick mit diesem Gegenstand (Truhe, Schaufel, Netz, Angel).
+
+Endzustand: Sommer 2 vormittags, beide im Haus, frei beweglich, kein Menü offen, beide verbunden; Labor läuft weiter.
