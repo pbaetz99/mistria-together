@@ -170,9 +170,13 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         if (modChanged)
         {
             var backup = Path.Combine(modsDir, $"Multiplayer.bak-{journal.OldSeq}");
-            journal = Step(journal with { Backup = backup }, "mod_swapping");
             foreach (var old in Directory.EnumerateDirectories(modsDir, "Multiplayer.bak-*"))
                 TryDeleteDir(old);
+            // A leftover that would not go (held by a virus scanner) must stop us before the journal names it as THE backup:
+            // a rollback would put that half-deleted folder over the working mod.
+            if (Directory.Exists(backup))
+                return Abandon(journal, staged, $"an old backup could not be removed: {Path.GetFileName(backup)}");
+            journal = Step(journal with { Backup = backup }, "mod_swapping");
             try
             {
                 _swap.Move(modDir, backup);

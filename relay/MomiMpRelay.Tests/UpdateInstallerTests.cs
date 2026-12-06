@@ -146,6 +146,35 @@ public sealed class UpdateInstallerTests
     }
 
     [Fact]
+    public async Task AnOldBackupThatCannotBeRemovedStopsTheInstallAndNeverReplacesTheWorkingMod()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        using var rig = Rig();
+        var stuck = Path.Combine(rig.GameDir, "mods", "Multiplayer.bak-0", "sub");
+        Directory.CreateDirectory(stuck);
+        File.WriteAllText(Path.Combine(stuck, "half.txt"), "half deleted");
+        File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserExecute); // the folder cannot be emptied
+        try
+        {
+            var staged = rig.StageNew();
+
+            var outcome = await rig.NewInstaller().InstallAsync(staged, default);
+
+            Assert.Equal(InstallResult.Failed, outcome.Result);
+            Assert.Contains("old backup", outcome.Why);
+            Assert.Equal(rig.OldTree, rig.ModTree());               // the working mod was not touched, nor replaced by the leftover
+            Assert.Equal("old-relay", rig.Exe);
+            Assert.Equal(0, rig.Momi.Runs);
+            Assert.Equal("rolled_back", rig.JournalStep());
+        }
+        finally
+        {
+            File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public async Task WhenMomiFailsTheOldModAndExeComeBackAndMomiRunsForTheOldMod()
     {
         using var rig = Rig();
