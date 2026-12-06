@@ -161,6 +161,7 @@ function mp_joiner_day_tick() {
                 SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
                 new_day();
             }
+            show_debug_message("[MOMI-MP] rolled " + string(_n) + " missed day(s) before the host's world");
         } catch (_e) {
             show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
         }
