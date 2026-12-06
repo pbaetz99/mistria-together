@@ -144,6 +144,7 @@ function mp_tick() {
         }
         mp_timed("scan_animals", mp_scan_animals);
     }
+    mp_timed("npc", mp_npc_tick);
     mp_timed("write_state", mp_write_state);
     mp_timed("read_state", mp_read_state);
     mp_sleep_gate_tick();

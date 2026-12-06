@@ -48,7 +48,10 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _show_status = _src[$ "show_status"];
     if (typeof(_show_status) != "bool") { _show_status = true; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status };
+    var _npc_sync = _src[$ "npc_sync"];
+    if (typeof(_npc_sync) != "bool") { _npc_sync = true; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync: _npc_sync };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -66,6 +69,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     _rt.show_status   = _show_status;
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
+    _rt.npc_sync      = _npc_sync;
     _rt.role          = "off";
     _rt.instance_id   = deulo_mp_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -141,6 +145,13 @@ function deulo_mp_sync_interval() {
     var _v = _rt[$ "sync_interval"];
     if (!deulo_mp_is_number(_v) || _v < 1) { return 3; }
     return _v;
+}
+
+// Villagers the same on both screens (MpNpc.gml); config key npc_sync, on unless set to false. No menu row.
+function deulo_mp_npc_sync_enabled() {
+    var _rt = __deulo_multiplayer_runtime();
+    deulo_multiplayer_config_ensure_loaded();
+    return (_rt[$ "npc_sync"] != false);
 }
 
 function deulo_mp_apply_interval(_text) {
