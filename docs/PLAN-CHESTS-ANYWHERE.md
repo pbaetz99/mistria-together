@@ -278,6 +278,6 @@ Gebaut nach dem Entwurf, mit diesen Abweichungen (der Code gilt):
 - **Fußabdruck** ist das Rechteck `x..x+w-1`, `y..y+h-1` mit `furniture_size`; Türzone ist Rechteck plus `MP_CHESTS_DOOR_MARGIN` (3) Zellen gegen `obj_roomtransition`, `obj_door`,
   `obj_home_door`, `obj_pq_door`, `obj_tower_ladder_up`, `obj_tower_ladder_down`. `node_can_jump_over` wird nicht geprüft.
 - **Ausgeschlossen:** Truhen mit `stable_storage`, `dragon_chest`, `mimic`, `festival`, `icebox`, `fridge` im Namen; Orte `dungeon`, die Siegel, `priestess_quarters`, `narrows_secret`, `beach_secret`.
-- **NPC-Häuser:** `MP_CHESTS_NPC_INTERIORS` steht auf `false`. Mit `true` werden alle Orte mit `building`, außer `abandoned_*`, speicherbar gemacht und aufgenommen.
+- **NPC-Häuser:** `MP_CHESTS_NPC_INTERIORS` steht auf `true` (07.12.2026 anders gelöst als oben entworfen): die Orte werden nicht speicherbar gemacht, sondern der Mod sichert ihre Truhen im Sidecar (MODLOG „Truhen in Dorfhäusern“, Tests CA13 bis CA22).
 - **Zimmermann = Haydens Farm** (`haydens_farm`, Außenort, gespeichert, `reset_every_night`), nicht sein Haus. Das Haus (`haydens_house`) braucht die Konstante.
 - Der Mod setzt `global.mp_chests_apply` um `grid.load_objects` im Zweig `fspawn` (auch beim Fehler zurück auf `false`).

@@ -9,10 +9,12 @@
 //  - mp_chests_guard (furniture.place_guard): in a location of the vanilla list it enforces the vanilla rule itself (same call
 //    the game makes), in the new locations it vetoes collision (the game never checks it: can_write_object_on_node gets
 //    can_overlap_collision = true), a door zone and a dig / NPC farm tile.
+//  - Rooms the game does not save (NPC houses, Location.serializable false): their chests live in the mod's per-save sidecar
+//    (mp_ich_* below, MpMenu.gml modsave). Without the mod such a save simply has no chests there; the sidecar keeps them.
 // Nothing here is multiplayer-only: Solo gets the same chests. A partner's chest arrives through fspawn with
 // global.mp_chests_apply set (MpMutations.gml), so it is never judged by the local rules.
 
-#macro MP_CHESTS_NPC_INTERIORS false // true: NPC buildings take chests too. They are not saved by the game (Location.serializable), so this also makes them saved; contents of such a room were never persisted before
+#macro MP_CHESTS_NPC_INTERIORS true  // NPC buildings take chests too. The game does not save those rooms: the mod keeps their chests in its sidecar (mp_ich_*)
 #macro MP_CHESTS_DOOR_MARGIN 3       // cells kept free around a door, room transition or ladder
 #macro MP_CHESTS_TOAST_MS 1500       // at most one "can't put a chest here" toast per this many milliseconds (current_time runs in Solo too)
 
@@ -24,6 +26,14 @@ global.mp_chests_patched = false;
 global.mp_chests_apply   = false; // true while a partner's chest is loaded into the grid (MpMutations.gml, fspawn)
 global.mp_chests_protos  = [];
 global.mp_chests_toast   = -MP_CHESTS_TOAST_MS;
+
+// Chests in rooms the game does not save (see mp_ich_* at the end).
+global.mp_ich_locs    = []; // LocationIds of those rooms, set by mp_chests_patch
+global.mp_ich_names   = []; // their names, same order
+global.mp_ich_saved   = undefined; // {v, locs} as last loaded from / written to the sidecar
+global.mp_ich_pending = {}; // name -> records read from the sidecar that are not in the room yet
+global.mp_ich_into    = {}; // name -> the grid object they were put into (a rebuilt grid starts empty again)
+global.mp_ich_keep    = {}; // name -> records that could not be put back; carried to the next save, never dropped
 
 // Locations that take a chest on top of the vanilla ones: saved ones (never the dungeon); NPC buildings with the constant.
 function mp_chests_location_ok(_i) {
@@ -51,8 +61,11 @@ function mp_chests_patch() {
     var _new = [];
     for (var i = 0; i < LocationId.LEN; i++) {
         if mp_chests_location_ok(i) {
-            if MP_CHESTS_NPC_INTERIORS { LOCATIONS[i].serializable = true; }
             array_push(_new, i);
+            if !LOCATIONS[i].serializable {
+                array_push(global.mp_ich_locs, i);
+                array_push(global.mp_ich_names, location_id_to_string(i));
+            }
         }
     }
     for (var i = 0; i < array_length(NODE_PROTOTYPES); i++) {
@@ -75,6 +88,7 @@ function mp_chests_patch() {
 
 function mp_chests_tick() {
     mp_chests_patch();
+    mp_ich_tick();
 }
 
 function mp_chests_cell_blocked(_g, _ni) {
@@ -129,4 +143,176 @@ function mp_chests_guard(_c) {
         return false;
     }
     return true;
+}
+
+// ---------------------------------------------------------------- chests in rooms the game does not save
+// The grids of these rooms live in memory for the whole session (new_day_grid does not rebuild them) and are rebuilt empty on
+// every load. So only a save/load loses their chests. The sidecar holds, per room, what the game itself would serialize for
+// each chest: object, cell, rotation, full inventory (create_grid_object_serialization_data, same as the fspawn event).
+//  - Saved: with every game save (mp_ich_data, live). The sidecar is never ahead of the game's save (a crash plus an older
+//    save would otherwise hold a chest twice), so the role-change write (MpMenu.gml) repeats the last saved state.
+//  - Restored: mp_ich_tick, once the room's grid is built, through the game's own load_objects (renderers, storage nodes).
+//    A grid object that was already filled is remembered (mp_ich_into), a rebuilt one gets the records again; a cell that
+//    already holds the chest is left alone, so nothing is doubled.
+//  - Co-op: placing, removing and slot changes in these rooms already travel as fspawn / gone / cslot with the location
+//    (MpMutations.gml). The host's records also go into the world snapshot (mp_ich_snapshot_*).
+
+// One entry per chest in the room: the index of one of its cells.
+function mp_ich_chest_cells(_g) {
+    var _out = [];
+    var _seen = {};
+    var _wn = _g.dims.x * _g.dims.y;
+    for (var _ni = 0; _ni < _wn; _ni++) {
+        var _oid = _g.node_object_id[_ni];
+        if _oid == undefined { continue; }
+        var _p = NODE_PROTOTYPES[_oid];
+        var _n = _g.node_parent[_ni];
+        if _p == undefined || _p[$ "mp_chest"] == undefined || _n == undefined { continue; }
+        var _key = string(_n.top_left_x) + ":" + string(_n.top_left_y);
+        if _seen[$ _key] != undefined { continue; }
+        _seen[$ _key] = true;
+        array_push(_out, _ni);
+    }
+    return _out;
+}
+
+function mp_ich_collect(_g) {
+    var _out = [];
+    var _cells = mp_ich_chest_cells(_g);
+    for (var _k = 0; _k < array_length(_cells); _k++) {
+        try {
+            var _invs = List();
+            var _obj = create_grid_object_serialization_data(_g.node_parent[_cells[_k]], _invs);
+            array_push(_out, { obj: _obj, invs: _invs.to_array() });
+        } catch (_e) {
+            show_debug_message("[MOMI-MP] interior chest not captured: " + string(_e));
+        }
+    }
+    return _out;
+}
+
+// Every room's records now: the room itself, or, while the sidecar's records are not in its grid yet, those records.
+function mp_ich_records() {
+    var _out = {};
+    for (var _k = 0; _k < array_length(global.mp_ich_locs); _k++) {
+        var _name = global.mp_ich_names[_k];
+        var _g = GRIDS[global.mp_ich_locs[_k]];
+        var _recs = global.mp_ich_pending[$ _name];
+        if _recs == undefined || (_g != undefined && global.mp_ich_into[$ _name] == _g) {
+            _recs = (_g == undefined) ? [] : mp_ich_collect(_g);
+            var _keep = global.mp_ich_keep[$ _name] ?? [];
+            for (var _j = 0; _j < array_length(_keep); _j++) { array_push(_recs, _keep[_j]); }
+        }
+        if array_length(_recs) > 0 { _out[$ _name] = _recs; }
+    }
+    return _out;
+}
+
+// The sidecar's part. Live (a game save): take the rooms as they are. Not live: the state of the last save.
+function mp_ich_data(_live) {
+    if _live {
+        var _locs = mp_ich_records();
+        global.mp_ich_saved = (struct_names_count(_locs) > 0) ? { v: 1, locs: _locs } : undefined;
+    }
+    return global.mp_ich_saved;
+}
+
+// A save was loaded (sidecar data or undefined): forget the old state, queue the records for mp_ich_tick.
+function mp_ich_load(_data) {
+    global.mp_ich_pending = {};
+    global.mp_ich_into    = {};
+    global.mp_ich_keep    = {};
+    global.mp_ich_saved   = undefined;
+    var _d = is_struct(_data) ? _data[$ "ichests"] : undefined;
+    if !is_struct(_d) || !is_struct(_d[$ "locs"]) { return; }
+    global.mp_ich_saved = _d;
+    var _names = struct_get_names(_d.locs);
+    for (var _k = 0; _k < array_length(_names); _k++) {
+        var _recs = _d.locs[$ _names[_k]];
+        if is_array(_recs) && array_length(_recs) > 0 { global.mp_ich_pending[$ _names[_k]] = _recs; }
+    }
+}
+
+// Put one record into a grid. True when the chest stands there afterwards (also when it already did).
+function mp_ich_put(_g, _rec) {
+    var _o = _rec[$ "obj"];
+    if !is_struct(_o) || !is_string(_o[$ "object_id"]) { return true; } // not a chest record; nothing to keep
+    var _oid = try_string_to_object_id(_o.object_id);
+    var _ni = _g.try_node_index_for_cell(_o.top_left_x, _o.top_left_y);
+    if _oid == undefined || _ni == undefined { return false; }
+    var _have = _g.node_object_id[_ni];
+    if _have != undefined { return _have == _oid; }
+    try {
+        var _src = _rec[$ "invs"] ?? [];
+        var _invs = [];
+        for (var _i = 0; _i < array_length(_src); _i++) {
+            var _inv = Inventory(array_length(_src[_i]));
+            _inv.deserialize(_src[_i]);
+            array_push(_invs, _inv);
+        }
+        global.mp_chests_apply = true; // the guard does not judge a chest that comes back
+        _g.load_objects([_o], _invs);
+        global.mp_chests_apply = false;
+    } catch (_e) {
+        global.mp_chests_apply = false;
+        show_debug_message("[MOMI-MP] interior chest not restored: " + string(_e));
+        return false;
+    }
+    return _g.node_object_id[_ni] == _oid;
+}
+
+// Put a room's records into its grid; the ones that do not fit are kept for the next save.
+function mp_ich_fill(_name, _g, _recs) {
+    var _fail = [];
+    for (var _j = 0; _j < array_length(_recs); _j++) {
+        if !mp_ich_put(_g, _recs[_j]) { array_push(_fail, _recs[_j]); }
+    }
+    global.mp_ich_keep[$ _name] = _fail;
+    global.mp_ich_into[$ _name] = _g; // the records stay pending: a grid rebuilt by a later load is a new object
+}
+
+// A grid that is not the room can be written at once. The room's own grid only after the room started (node_counter): before
+// that Game.room_start builds all renderers, and a node written earlier would get none while the player stands there.
+function mp_ich_ready(_g) {
+    if _g.location_id != CURRENT_LOCATION_ID { return true; }
+    return _g == GRID && _g.node_counter > 0;
+}
+
+function mp_ich_tick() {
+    if struct_names_count(global.mp_ich_pending) == 0 { return; }
+    if !global.mp_chests_patched || GRIDS == undefined || GRID == undefined || !instance_exists(obj_ari) { return; }
+    for (var _k = 0; _k < array_length(global.mp_ich_locs); _k++) {
+        var _name = global.mp_ich_names[_k];
+        var _recs = global.mp_ich_pending[$ _name];
+        var _g = GRIDS[global.mp_ich_locs[_k]];
+        if _recs == undefined || _g == undefined || global.mp_ich_into[$ _name] == _g || !mp_ich_ready(_g) { continue; }
+        mp_ich_fill(_name, _g, _recs);
+        if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
+    }
+}
+
+// World snapshot (host builds, joiner applies). The joiner's rooms become the host's, like the saved locations do.
+function mp_ich_snapshot_build(_snap) {
+    try { _snap.ichests = mp_ich_records(); } catch (_e) { show_debug_message("[MOMI-MP] snapshot ichests failed: " + string(_e)); }
+}
+
+function mp_ich_snapshot_apply(_snap) {
+    var _locs = _snap[$ "ichests"];
+    if !is_struct(_locs) { return; }
+    for (var _k = 0; _k < array_length(global.mp_ich_locs); _k++) {
+        var _name = global.mp_ich_names[_k];
+        var _g = GRIDS[global.mp_ich_locs[_k]];
+        if _g == undefined { continue; }
+        try {
+            var _cells = mp_ich_chest_cells(_g);
+            for (var _j = 0; _j < array_length(_cells); _j++) {
+                var _n = _g.node_parent[_cells[_j]];
+                if _n != undefined && _n[$ "inventory"] != undefined { _n.inventory.drain(); } // erasing a full chest drops its items
+                mp_erase_object_node(_g, _cells[_j]);
+            }
+            var _recs = _locs[$ _name];
+            struct_remove(global.mp_ich_pending, _name); // the host's rooms replace what this save held
+            mp_ich_fill(_name, _g, is_array(_recs) ? _recs : []);
+        } catch (_e) { show_debug_message("[MOMI-MP] snapshot ichests " + _name + " failed: " + string(_e)); }
+    }
 }

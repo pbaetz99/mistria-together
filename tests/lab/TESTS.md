@@ -911,9 +911,9 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 - Erwartet: gleiche Zellen werden abgelehnt wie ohne Mod (Farm, Haus: Regel „Placeable“, jetzt durch den Wächter; dort darf der Toast erscheinen). Wichtig: Truhe in der Stadt setzen, speichern, Spiel neu laden
   (Start auf der Farm): Truhe und Inhalt in der Stadt noch da (sonst greift die Regel beim Laden und wirft sie weg).
 
-### CA6 NPC-Häuser: Standard ist „nein“ (noch nicht im Labor gelaufen)
-- Schritte: In ein NPC-Haus (Allgemeinladen, Hayden-Haus, Gasthaus) gehen, Truhe aus der Leiste, Vorschau und Platzieren.
-- Erwartet: Vorschau rot, Platzieren geht nicht (die Spielregel „Ort nicht erlaubt“), kein Toast. Mit der Konstante `MP_CHESTS_NPC_INTERIORS = true` siehe CA12.
+### CA6 NPC-Häuser nehmen Truhen, Dungeon und Ruinen nicht (noch nicht im Labor gelaufen)
+- Schritte: In ein NPC-Haus (Allgemeinladen, Haydens Haus, Gasthaus) gehen, Truhe aus der Leiste, Vorschau und Platzieren. Dann im Dungeon und in `abandoned_mines` versuchen.
+- Erwartet: Im Haus geht es (Wächter wie in neuen Orten: Kollision, Tür mit 3 Zellen Rand, sonst Toast); Dungeon und `abandoned_*`: Platzieren geht nicht (Spielregel „Ort nicht erlaubt“), kein Toast. Weiter bei CA13.
 
 ### CA7 Abgleich: a setzt in der Stadt, b ist woanders und kommt später (noch nicht im Labor gelaufen)
 - Schritte: a: `goto town`, Truhe setzen, `mp_lab_chest_set <cx> <cy> 0 turnip 5`. b auf der Farm lassen; nach 5 s `mp_lab_where` auf beiden. Dann b: `goto town`, `mp_lab_find_chest 40`,
@@ -939,8 +939,57 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 - Erwartet: Das Spiel zieht aus Truhen aller Orte (Recipe.gml:282-295); das war schon so, nur mit weniger Truhen. Prüfen und im MODLOG festhalten, ob das fühlbar zu viel ist.
   Kein Fehler, kein doppeltes Abziehen bei b (der Abgleich zahlt einmal).
 
-### CA12 Nur mit der Konstante `MP_CHESTS_NPC_INTERIORS = true` (Laborbau, noch nicht im Labor gelaufen)
-- Schritte: In `mod/gml/MpChests.gml` die Konstante auf `true`, Paket bauen und im Labor einspielen. Allgemeinladen betreten, Truhe setzen und füllen, hinausgehen, Tagesende, Speichern,
-  `lab.sh continue a`, den Laden betreten. Dann dasselbe als b (Beitritt) und im Gasthaus.
-- Erwartet: Truhe da, Inhalt da, Spielstand lädt ohne Fehler, Größe der Speicherdatei ungefähr wie vorher plus Truhen. Im Dungeon und in `abandoned_mines`/`abandoned_pit`
-  bleibt Platzieren ausgeschlossen. Ungeprüft: ob NPC-Zielpunkte oder Wege im Haus durch Truhen blockiert werden (Gespräche, Wege durch Türen, Festival-Umbauten).
+### CA12 Allgemeinladen und Gasthaus wie die Dorfhäuser (noch nicht im Labor gelaufen)
+- Schritte: Allgemeinladen betreten, Truhe setzen und füllen, hinausgehen, Tagesende, Speichern, `lab.sh continue a`, den Laden betreten. Dann dasselbe als b (Beitritt) und im Gasthaus.
+- Erwartet: wie CA13 bis CA15. Im Dungeon und in `abandoned_mines`/`abandoned_pit` bleibt Platzieren ausgeschlossen. Ungeprüft: ob NPC-Zielpunkte oder Wege im Haus durch Truhen blockiert werden
+  (Gespräche, Wege durch Türen, Festival-Umbauten).
+
+### CA13 Truhe im Haus des Schreiners bleibt stehen (Dorfhäuser, noch nicht im Labor gelaufen)
+Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `landens_house_f2`. Zustand jeweils mit `mmapi.py a mp_lab_ichests` (`rooms` = stehende Truhen, `pending` = noch nicht eingesetzt,
+`keep` = nicht eingesetzt, `saved` = Stand der letzten Speicherung).
+- Schritte: `goto landens_house_f1`, Truhe setzen (Abstand zur Tür mindestens 4 Zellen), `mp_lab_find_chest 6`, `mp_lab_chest_set <cx> <cy> 0 turnip 5`. Hinausgehen, wieder hinein, `mp_lab_chest_get`.
+- Erwartet: Truhe und Inhalt da, `rooms` = 1, `saved` leer (noch nicht gespeichert). Im Haus sieht man die Truhe, Rechtsklick öffnet sie.
+- Danach `landens_house_f2` genauso; beide Stockwerke getrennt zählen.
+
+### CA14 Speichern und Neuladen (noch nicht im Labor gelaufen)
+- Schritte: Nach CA13 speichern (Bett oder Menü), `mp_lab_ichests` (`saved` hat beide Häuser), Spielstand neu laden (nicht Spiel beenden), `mp_lab_ichests` sofort, dann das Haus betreten.
+- Erwartet: Nach dem Laden `pending` mit den Häusern, spätestens beim ersten Bild im Spiel `rooms` mit den Truhen (die Orte außerhalb werden sofort eingesetzt, das Haus, in dem man steht, nach dem Raumstart).
+  Truhe sichtbar, Inhalt gleich, die Truhe ist einmal da (kein Doppel auf derselben Zelle, `rooms` = 1). Stand man im Haus beim Laden: Truhe sofort sichtbar und benutzbar.
+- Ungeprüft, hier prüfen: ob `save.game_loaded` vor oder nach dem Aufbau der Gitter läuft (egal für das Ergebnis, aber im Log `[MOMI-MP]` nach „interior chest not restored“ suchen: darf nicht stehen).
+
+### CA15 Tageswechsel und Spielneustart (noch nicht im Labor gelaufen)
+- Schritte: Truhe mit Inhalt im Haus, schlafen (zwei Nächte), Haus betreten. Dann speichern, Spiel beenden, `lab.sh continue a`, Haus betreten.
+- Erwartet: Truhe und Inhalt nach jeder Nacht da, und nach dem Neustart noch. `saved` ändert sich nur beim Speichern, nicht zwischen den Speicherungen. Mit zwei Speicherständen derselben Farm (alter Stand laden):
+  die Truhen des Sidecars gelten für beide Stände, es entsteht kein Doppel (die Zelle ist schon belegt, wenn die Truhe schon stand).
+
+### CA16 Der Spieler lädt den Stand, in dem er beim Laden im Haus steht (noch nicht im Labor gelaufen)
+- Schritte: Im Haus des Schreiners speichern (Spielstand mit Truhe im selben Raum), Spiel neu starten, Fortsetzen.
+- Erwartet: Spieler startet im Haus, Truhe nach höchstens einem Bild da, mit Bild (Renderer) und Inhalt; keine unsichtbare Truhe, die man nicht öffnen kann; Platzieren daneben geht.
+
+### CA17 Partner sieht und benutzt die Truhe (noch nicht im Labor gelaufen)
+- Schritte: a Host, b Beitretende, beide auf der Farm. a: `goto landens_house_f1`, Truhe setzen, füllen (`mp_lab_chest_set`). b: `goto landens_house_f1`, `mp_lab_find_chest 6`, `mp_lab_chest_get`.
+  b ändert Platz 1, a liest. Danach b in einem anderen Ort, a ändert Platz 2, b kommt zurück und liest.
+- Erwartet: b sieht die Truhe samt Inhalt, beide Änderungen bleiben (Platz 1 und 2). Auch wenn b erst nach a das Haus betritt oder gar nicht dort ist, wenn a die Truhe setzt (Eintritt später: Truhe da).
+
+### CA18 Beitretende setzt eine Truhe, der Host speichert sie (noch nicht im Labor gelaufen)
+- Schritte: b im Haus des Schreiners (a woanders), Truhe setzen, füllen. a: `goto landens_house_f1`, `mp_lab_ichests`. a speichert, Spiel beenden, `lab.sh continue a` (Host wie vorher), Haus betreten.
+- Erwartet: Truhe bei a da (über `fspawn` mit `loc`), nach dem Neustart noch. `mp_lab_ichests` bei a zeigt sie in `saved`. Entfernt b die Truhe (Abbauen), verschwindet sie bei a ohne Gegenstandsverlust (Inhalt in b's Tasche).
+
+### CA19 Welt-Abbild trägt die Häuser (noch nicht im Labor gelaufen)
+- Schritte: a mit einer Truhe samt Inhalt in `landens_house_f1` und einer in `haydens_house`. b startet mit einem anderen Spielstand (ohne diese Truhen, mit eigener Truhe im Schreinerhaus) und tritt bei.
+- Erwartet: Nach dem Abbild hat b dieselben zwei Truhen wie a und seine eigene im Haus ist weg (der Host gilt, wie bei den gespeicherten Orten). `mp_lab_ichests` bei b: `rooms` gleich bei a. b speichert und lädt: die Truhen bleiben.
+  Ist die Welt von a ohne Haustruhen (Schlüssel `ichests` leer), werden die von b entfernt, ihr Inhalt geht mit der Welt von a verloren (so gewollt, wie Felder und Truhen der Farm).
+
+### CA20 Spielstand ohne den Mod laden, danach mit dem Mod (noch nicht im Labor gelaufen)
+- Schritte: Stand mit Haustruhen speichern. Spiel ohne Mod (oder Mod ausgeschaltet) starten, Stand laden, in den Häusern nachsehen, einen Tag schlafen, speichern. Dann wieder mit Mod laden.
+- Erwartet: Ohne Mod keine Truhen in den Häusern, keine Fehler beim Laden. Die Datei `saves/<id>.json` im Mod-Ordner ist unverändert. Mit Mod sind die Truhen samt Inhalt wieder da.
+  Hinweis: der Inhalt entspricht dem Stand der letzten Speicherung mit Mod. Was ohne Mod in der Zwischenzeit passiert (Truhe war ja nicht da), ändert nichts.
+
+### CA21 Rollenwechsel schreibt keinen neueren Stand (noch nicht im Labor gelaufen)
+- Schritte: Truhe in `landens_house_f1` setzen und füllen, NICHT speichern. Rolle wechseln (Solo, Host, neuer Code), Spiel beenden ohne zu speichern, `lab.sh continue a`.
+- Erwartet: die Truhe ist weg (Stand der letzten Speicherung; die Datei eilt dem Spielstand nie voraus, sonst käme sie bei einem älteren Stand doppelt zurück). Danach dasselbe mit Speichern: Truhe da.
+
+### CA22 Eingeschränkte Fälle (noch nicht im Labor gelaufen)
+- Truhe auf einem belegten Platz (Möbel am Zielort geändert): der Eintrag bleibt als `keep` stehen und wird mit der nächsten Speicherung wieder geschrieben (nicht verloren).
+- Truhe im Dungeon oder in `abandoned_mines` setzen: nicht möglich. Sidecar ohne Schlüssel `ichests` (alter Stand): keine Truhen, keine Fehler.
+- Viele Truhen (je Haus drei, zehn Häuser): Speichern bleibt unmerklich (kein Ruckeln; die Suche läuft nur beim Speichern über die Haus-Gitter).
