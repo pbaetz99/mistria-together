@@ -374,9 +374,9 @@ Threads: Ein Netz-Thread, ein Ring mit eigener Sperre und `steam_mu` mit Zeitlim
 
 ### Code-Sperre und Handshake
 
-Bitgleiches SRP-6a mit `HandshakeGuard` und allen Konstanten (`HandshakeGuard.cs:41-43`) macht die Sperre **gleich sicher**, wenn drei Dinge mitkommen, die im Plan noch nicht ausdrücklich stehen:
+Bitgleiches SRP-6a mit `HandshakeGuard` und allen Konstanten (`HandshakeGuard.cs:35-37`) macht die Sperre **gleich sicher**, wenn drei Dinge mitkommen, die im Plan noch nicht ausdrücklich stehen:
 - (R8a) Die Tabelle mit 4 096 Plätzen räumt genau wie C# ab: zuerst Absender ohne Fehlversuch und ohne Sperre, die seit 5 s ruhig sind, sonst die nach 1 h. Ist nichts frei, gilt **Drop** und kein Überschreiben. Dazu kommen die Host-Sperren im schnellen und im langsamen Fenster.
-- (R8b) Ein Drop sendet nichts. Eine Ablehnung ohne Grundbyte zählt beim Joiner als `wrong_code` (`RelayListener.cs:281-283`). Der C-Code muss also `RejectForce` mit leerem Inhalt nachbilden, sonst kann eine Flut den Joiner dauerhaft aussperren.
+- (R8b) Ein Drop sendet nichts. Eine Ablehnung ohne Grundbyte zählt beim Joiner als `wrong_code` (`RelayListener.cs:279-281`). Der C-Code muss also `RejectForce` mit leerem Inhalt nachbilden, sonst kann eine Flut den Joiner dauerhaft aussperren.
 - (R8c) Kann `getrandom`/`BCryptGenRandom` nicht liefern (Fehler oder kurze Lesung), wird die Sitzung abgebrochen. Es gibt keinen Ersatz-Zufall.
 Schlechter als heute bleiben, wie in Abschnitt 7 gesagt, die Absturzkopplung und die Geheimnisse im Speicher des Spielprozesses.
 
