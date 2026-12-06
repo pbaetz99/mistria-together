@@ -65,6 +65,31 @@ function mp_lab_find_chest(_r) {
     return "none";
 }
 
+// Nearest object whose id contains _sub within _r cells (8 px), as its cell and id.
+function mp_lab_find_obj(_sub, _r) {
+    var _cx = floor(obj_ari.x / 8), _cy = floor(obj_ari.y / 8), _best = "none", _bd = infinity;
+    for (var _dy = -_r; _dy <= _r; _dy++) {
+        for (var _dx = -_r; _dx <= _r; _dx++) {
+            var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
+            if _ni == undefined { continue; }
+            var _o = GRID.node_object_id[_ni];
+            if _o == undefined { continue; }
+            var _nm = object_id_to_string(_o);
+            if string_pos(_sub, _nm) == 0 || _dx * _dx + _dy * _dy >= _bd { continue; }
+            _bd = _dx * _dx + _dy * _dy;
+            _best = { cx: _cx + _dx, cy: _cy + _dy, id: _nm };
+        }
+    }
+    return _best;
+}
+
+// Stand just below cell _cx,_cy (lab shortcut for walking there); face up with a short key press.
+function mp_lab_stand(_cx, _cy) {
+    obj_ari.x = _cx * 8 + 4;
+    obj_ari.y = (_cy + 2) * 8 + 4;
+    return [obj_ari.x, obj_ari.y];
+}
+
 // Put _count of item _name into chest slot _slot ("" empties it), as a player moving items would.
 function mp_lab_chest_set(_cx, _cy, _slot, _name, _count) {
     var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
@@ -1065,6 +1090,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ask", mp_lab_ask, { description: "Ask Out / propose to the partner" });
         mmapi_debug_register_fn("mp_lab_popup", mp_lab_popup, { description: "tap yes/no in the open popup" });
         mmapi_debug_register_fn("mp_lab_cal_pick", mp_lab_cal_pick, { description: "pick a day in the open calendar" });
+        mmapi_debug_register_fn("mp_lab_find_obj", mp_lab_find_obj, { description: "nearest object whose id contains a text" });
+        mmapi_debug_register_fn("mp_lab_stand", mp_lab_stand, { description: "stand below a cell" });
         mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
     } catch (_e) {
