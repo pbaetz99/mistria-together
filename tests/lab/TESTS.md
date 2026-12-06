@@ -1260,3 +1260,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B20 Texte: Verbindungsverlust, Hochzeitstag, Bettwarten
 - Schritte: Verbindungsverlust herbeiführen (B10), einen Hochzeitstag erreichen (M-Tests), im Bett auf den Partner warten, einmal mit Tastatur und einmal mit Controller.
 - Erwartet: „Lost connection to <Name>. Waiting for them to come back...“; „Today is your wedding day! Stand next to <Name> to begin.“; im Bett „Waiting for your partner... Interact or move to get up.“ ohne Tastenname (gilt für Controller gleichermaßen).
+
+### B21 Geisterfigur: Zeichenfehler lässt den Bildschirm nicht schwarz
+- Schritte: Im Labor per Debug-Agent `obj_mp_ghost.par` einmal auf `undefined` setzen, während die Partnerfigur sichtbar ist (erzwingt den Fehlerpfad im Draw).
+- Erwartet: Eine Logzeile „ghost render failed“, das Bild bleibt sichtbar (Ziel zurück auf den Bildschirm), keine zweite Ausnahme aus dem Fehlerpfad; nach dem nächsten Zustand zeichnet die Figur wieder.

@@ -185,7 +185,9 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             }
             self.mp_render_fails = 0;
         } catch (_e) {
-            surface_reset_target();
+            // Back to the screen the way the game does it (Display.gml:43); surface_reset_target is a GameMaker name this
+            // engine never uses, it was only vouched for by an installed copy of this very file.
+            try { surface_set_target(SurfaceId.Screen); } catch (_e3) {}
             if self.mp_use_offscreen { try { obj_ari.par.render_offscreen(); } catch (_e2) {} }
             self.mp_render_fails += 1;
             if self.mp_render_fails == 1 {
