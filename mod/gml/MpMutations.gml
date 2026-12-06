@@ -235,6 +235,7 @@ function mp_scan_grid(_force = false) {
         if cur.nodes[$ k] == undefined {
             var p = prev_nodes[$ k];
             mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
+            mp_harvest_note(p);
         }
     }
 
@@ -724,7 +725,7 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "gone" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] == undefined { return false; }
+        if grid.node_object_id[ni] == undefined { if is_current { mp_harvest_race(ev); } return false; }
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
 
@@ -953,6 +954,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
+        mp_harvest_note_drop(ev);
         return false;
     }
 
