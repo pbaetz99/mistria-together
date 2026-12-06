@@ -138,7 +138,8 @@ static class Program
             }
             // Invited by a friend: the host is the one who sent it; their token is the key, the code only if there is none.
             return new RelayClient(RelayControl.SteamAddress, portOverride ?? clientPort, mpDir, outPath, remotePath, reporter, joinCode ?? code,
-                SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive), crash);
+                SteamSetup.Client(steamOptions with { Partner = entry.Host }, RelayProtocol.KeyFor(entry.Token ?? joinCode ?? code), mpDir, waitAlive,
+                    spareKey: entry.Token is null ? null : RelayProtocol.KeyFor(joinCode ?? code)), crash);
         }
         var auto = new AutoRelay(port, mpDir, remotePath, reporter, ReadControlAsync,
             (modePort, code, steam, token) =>

@@ -407,6 +407,32 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
+    public async Task InvitedGuestReconnectsWithTheCodeOnceTheTokenIsSpentAndNeverReachesAnotherHost()
+    {
+        using var dir = new Scratch();
+        var w = new World();
+        await using var door = new InviteDoor(w.Host, dir.Dir);
+        var token = await InviteGuest(w, dir);
+        await using (var first = Client(w.Guest, RelayProtocol.KeyFor(token), Host))
+        await using (var link = first.Open())
+            await link.ConnectAsync(CancellationToken.None);
+        Assert.True(await WaitAsync(() => !door.Connected.IsEmpty));
+
+        // The link broke and the client opens a new one: the token is spent, so the host wants the code.
+        await using var again = new SteamClientTransport(new SteamRuntime(() => w.NextGuest(), () => true), RelayProtocol.KeyFor(token), GameApps, Host,
+            connectTimeout: TimeSpan.FromSeconds(5), spareKey: Key);
+        await using var second = again.Open();
+        await second.ConnectAsync(CancellationToken.None);
+        Assert.Equal(2, door.Connected.Count);
+
+        // Neither key is right: it gives up instead of looking for another host.
+        await using var wrong = new SteamClientTransport(new SteamRuntime(() => w.NextGuest(), () => true), "momi-mp/x", GameApps, Host,
+            connectTimeout: TimeSpan.FromSeconds(5), spareKey: "momi-mp/y");
+        await using var bad = wrong.Open();
+        await Assert.ThrowsAsync<IOException>(() => bad.ConnectAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task WhileTheTokenIsValidTheCodeDoesNotOpenTheDoorForThatFriendAndAWrongTryKeepsTheToken()
     {
         using var dir = new Scratch();
