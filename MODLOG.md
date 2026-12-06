@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – Review-Fixes (Zweig feat/autoupdate)
+
+- AU-1 (Relay-Update ließ `.Multiplayer.new-<seq>` liegen) → 8307749: mod/* wird ohne Mod-Änderung nicht entpackt; Test prüft das Fehlen des Ordners.
+- AU-2 (MOMI-Download ohne Netz verbrauchte Versuche) → fd5534b: Netzfehler = Defer, kein Versuch, Bündel bleibt bereitgestellt, neuer Versuch nach 10 Minuten; Prüfsummenfehler zählen weiter.
+- AU-6 (Wiederaufnahme mit fertiger Datei, FinishAsync wirft) → 36a4949: Abbruch ohne Versuchszählung statt Dauerschleife. Ohne Test (Dateisperre unter Linux nicht nachstellbar).
+
 ## 06.12.2026 – Selbst-Update (Zweig feat/autoupdate, Basis 5.2.0-beta3.2, Plan docs/PLAN-AUTOUPDATE.md)
 
 Nur offline gebaut und geprüft (`dotnet build -c Release` ohne Warnungen, `dotnet test`: 403 Modul- und 17 Integrationstests, `tools/gmlcheck.sh`). **Weder Windows noch das Spiel noch ein echtes MOMI sind dabei gelaufen.**
