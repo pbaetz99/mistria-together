@@ -88,8 +88,10 @@ function mp_hook_quest_progress() {
         _skip = (deulo_mp_role() == "off") || mp_ql_is_festival(self.quest_name);
         if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
     } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
+    var _snap = mp_ql_snap();
     var _r = self.__mp_progress();
     try {
+        mp_ql_mark(_snap);
         self.__mp_ql = undefined;
         if (!_skip) {
             if (_r == ProgressOutput.Complete) { self.__mp_ql = _its; }  // sent with the final rewards, one event, one key
@@ -108,7 +110,10 @@ function mp_hook_quest_output(_output) {
         }
         self.__mp_ql = undefined;
     } catch (_e) { mp_prog_err("ql_final", _e); }
-    return self.__mp_handle_output(_output);
+    var _snap = mp_ql_snap();
+    var _r = self.__mp_handle_output(_output);
+    try { mp_ql_mark(_snap); } catch (_e) { mp_prog_err("ql_mark", _e); }
+    return _r;
 }
 
 function mp_hook_t2_write(_name, _value, _expiration) {

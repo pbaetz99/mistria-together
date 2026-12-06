@@ -975,6 +975,13 @@ function mp_lab_fill(_item) {
     return ARI.inventory.room_for_item(new LiveItem(_id));
 }
 
+// Take _n of _item out of the bag again (frees room, e.g. for a pick-up test); returns the room for one more.
+function mp_lab_unfill(_item, _n) {
+    var _id = string_to_item_id(_item);
+    ARI.inventory.remove(_id, real(_n));
+    return ARI.inventory.room_for_item(new LiveItem(_id));
+}
+
 // Mine state: floor (0-based, undefined outside), deepest floor reached, health, stamina, monsters in the room.
 function mp_lab_mine() {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -1221,6 +1228,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_read_letter", mp_lab_read_letter, { description: "read an inbox letter like a tap" });
         mmapi_debug_register_fn("mp_lab_qturn", mp_lab_qturn, { description: "turn in a quest like the NPC popup" });
         mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "fill the free inventory slots with one item" });
+        mmapi_debug_register_fn("mp_lab_unfill", mp_lab_unfill, { description: "remove n of an item from the bag" });
         mmapi_debug_register_fn("mp_lab_box", mp_lab_box, { description: "fill/read a quest turn-in box" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });

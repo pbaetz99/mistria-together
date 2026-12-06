@@ -16,7 +16,7 @@ global.mp_world_adopted = false;
 function mp_world_lost_items(_grid) {
     var out = serialize_lost_items(_grid.lost_items);
     if _grid == GRID {
-        with obj_item { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); }
+        with obj_item { if (!(self[$ "mp_private"] ?? false)) { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); } }
     }
     return out;
 }

@@ -404,6 +404,17 @@ function mp_ql_collect(_list, _out) {
     }
 }
 
+// A full bag drops the rest of a reward at the player's feet (ARI.give_item). Those stacks are that player's: marked private,
+// the item sync (MpItems.gml, MpWorld.gml) leaves them out, so the partner standing next to them cannot pick them up.
+function mp_ql_snap() {
+    var _s = {};
+    with obj_item { _s[$ string(id)] = true; }
+    return _s;
+}
+function mp_ql_mark(_s) {
+    with obj_item { if (_s[$ string(id)] == undefined) { self.mp_private = true; } }
+}
+
 // key = quest, stage (or "d" for the final rewards) and day: the same turn-in seen on both sides is granted once.
 function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage) + ":" + string(total_days()); }
 
@@ -434,7 +445,9 @@ function mp_prog_on_quest_loot(_ev) {
             var _li = deserialize_live_item(_e.it);
             if (_li.item_id == ItemId.UnknownItem) { continue; }
             if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
+            var _snap = mp_ql_snap();
             ARI.give_item(_li, floor(_n));
+            mp_ql_mark(_snap);
             _got++;
         } catch (_e2) { mp_prog_err("ql_item", _e2); }
     }

@@ -46,7 +46,7 @@ function mp_scan_items() {
     }
 
     with obj_item {
-        if self[$ "mp_gid"] == undefined && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
+        if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
             var base = mp_item_gid(self);
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
