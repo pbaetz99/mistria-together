@@ -148,6 +148,9 @@ Der schnelle Weg: Setup.bat
    - legt das Verbindungsprogramm in den Autostart und startet es.
    Windows Defender, SmartScreen und die Firewall bleiben unberührt. Es wird nichts außerhalb deines
    Benutzerkontos geändert.
+   Ist bei dir die "Intelligente App-Steuerung" von Windows 11 eingeschaltet, hört Setup.bat gleich am Anfang auf und
+   sagt dir das. Sie startet nur signierte Programme, und das Verbindungsprogramm hat keine Signatur. Dann bitte erst
+   Bescheid sagen: Ausgeschaltet lässt sie sich nicht wieder einschalten.
 4. Am Ende steht "Fertig". Weiter mit Schritt 6 unten ("Im Spiel verbinden").
 
 Nach jedem Spiel-Update von Fields of Mistria: Setup.bat noch einmal doppelklicken. Das ist gefahrlos.
@@ -274,6 +277,7 @@ Wenn es nicht klappt
   Das heißt: MomiMpRelay.exe läuft nicht. Nachsehen: Task-Manager > Details > MomiMpRelay.exe. Fehlt sie, die
   MomiMpRelay.exe doppelklicken (bei "Windows hat den Start des PCs geschützt": Weitere Informationen > Trotzdem ausführen).
   Was das Programm gemacht hat, steht in %LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log (Start, Ende, Fehler); bei Rückfragen mitschicken.
+- Windows meldet, die "Intelligente App-Steuerung" habe MomiMpRelay.exe blockiert: siehe "Der schnelle Weg", Punkt 3.
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
 - Kein Mod im Spiel (kein Reiter "Co-op"): MOMI noch einmal ausführen.
