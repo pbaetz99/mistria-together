@@ -2,6 +2,11 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – lab/b4-winvm: Befunde aus dem Windows-VM-Test
+
+Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Setup, Update beta3.4 → beta4, Auto-Update seq 2.
+- W1 (hoch): MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und schreibt trotzdem `compile gate: OK` und `0 mod(s) installed, 1 skipped`; Relay (`MomiLog.Check`), Setup (`Test-MomiLog`) und `tools/deploy.sh` (`momi_ok`, mit Selbstprüfung) werten jetzt nur noch mindestens einen eingebauten und keinen ausgelassenen Mod als Erfolg. Beim Auto-Update greift damit der normale Rückweg (alter Mod, MOMI für ihn), Setup sagt „MOMI hat den Mod ausgelassen …“.
+
 ## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
 
 Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren: lab/b4-windows 00faf42, lab/b4-tag 1a047e2, lab/b4-heirat 2d89247, lab/b4-robust 58aea7f, lab/b4-hof 6d6fde6, lab/b4-tiere 34fc95f, lab/b4-spiel-hof b9df33c, lab/b4-spiel-mine ff101ff.

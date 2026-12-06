@@ -14,6 +14,19 @@ GAME="$TARGET_HOME/.local/share/Steam/steamapps/common/Fields of Mistria"
 MOMI="${MOMI_CLI:-$HOME/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux}"
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/mistria-deploy.log"
 
+# Erfolg wie MomiLog.Check (Relay) und Test-MomiLog (Setup): "compile gate: OK" und mindestens ein eingebauter, kein
+# ausgelassener Mod. MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und meldet trotzdem "compile gate: OK".
+momi_ok() {
+  local line
+  grep -q "compile gate: OK" <<<"$1" || return 1
+  line=$(grep -oE '[0-9]+ mod\(s\) installed(, [0-9]+ skipped)?' <<<"$1" | head -n1) || true
+  [[ $line =~ ^0*[1-9][0-9]*\ mod ]] && ! [[ $line =~ ,\ 0*[1-9][0-9]*\ skipped ]]
+}
+# Selbstprüfung der Regel, u. a. mit dem Log-Auszug aus dem Windows-VM-Test vom 06.12.2026.
+momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1 mod(s) installed, 0 skipped' &&
+  ! momi_ok $'compile gate: OK\n0 mod(s) installed, 1 skipped' && ! momi_ok $'compile gate: OK\n0 mod(s) installed' &&
+  ! momi_ok $'1 mod(s) installed' || { echo "deploy.sh: Selbstprüfung momi_ok fehlgeschlagen" >&2; exit 3; }
+
 [[ -f "${SRC}manifest.json" ]] || { echo "kein Mod unter $SRC" >&2; exit 2; }
 [[ -f "$GAME/Maybe.toml" ]] || { echo "kein Spiel unter $GAME" >&2; exit 2; }
 "$(dirname "$0")/gmlcheck.sh" "${SRC%/mod/}"
@@ -26,7 +39,7 @@ grep -E "Guessed Location|compile (gate|pass)|[Ee]rror|FAIL|mod\(s\) installed|[
 if ! grep -qF "Guessed Location: $GAME" "$LOG"; then
   echo "DEPLOY FALSCHES ZIEL? MOMI hat nicht $GAME gewählt (Log: $LOG)" >&2; exit 1
 fi
-if grep -q "compile gate: OK" "$LOG" && grep -q "mod(s) installed" "$LOG"; then
+if momi_ok "$(cat "$LOG")"; then
   echo "DEPLOY OK nach $GAME (Log: $LOG)"
 else
   echo "DEPLOY FEHLGESCHLAGEN (Log: $LOG)" >&2

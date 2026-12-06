@@ -30,13 +30,22 @@ public static partial class MomiLog
         if (!text.Contains("compile gate: OK", StringComparison.Ordinal))
             return m.Success ? "MOMI reports no successful compile gate"
                 : $"MOMI did not find the game (no Guessed Location, no compile gate): it only looks in the usual Steam folders, not in {gameDir}";
-        if (!text.Contains("mod(s) installed", StringComparison.Ordinal))
+        // MOMI skips a mod that does not compile and still prints "compile gate: OK", then "0 mod(s) installed, 1 skipped".
+        var count = ModCount().Match(text);
+        if (AboveZero(count.Groups[2].Value))
+            return "MOMI skipped the mod (it does not compile with this game version)";
+        if (!AboveZero(count.Groups[1].Value))
             return "MOMI reports no installed mods";
         return null;
     }
 
+    static bool AboveZero(string digits) => digits.TrimStart('0').Length > 0;
+
     [GeneratedRegex(@"Guessed Location:\s*(.+)")]
     private static partial Regex GuessedLocation();
+
+    [GeneratedRegex(@"(\d+) mod\(s\) installed(?:, (\d+) skipped)?")]
+    private static partial Regex ModCount();
 }
 
 /// <summary>
