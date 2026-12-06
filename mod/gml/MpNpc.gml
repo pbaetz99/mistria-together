@@ -11,7 +11,7 @@
 #macro MP_NPC_PROBE_MS 100      // host: positions of the villagers in the shared room, this often (time based, not per sync tick)
 #macro MP_NPC_PROBE_FULL_MS 4000 // host: a probe with every villager in the room (new partner, lost rows), this often
 #macro MP_NPC_PROBE_KEEP_MS 1000 // a probe rides along in out.json this long, the last two at most
-#macro MP_NPC_PROBE_LOST_MS 5000 // joiner: no probe for this long ends the following, her own villagers walk again
+#macro MP_NPC_PROBE_LOST_MS 8000 // joiner: no probe for this long ends the following, her own villagers walk again
 #macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
 #macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
