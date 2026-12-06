@@ -333,6 +333,7 @@ function mp_world_apply(snapshot) {
 
     if !deulo_mp_sync_world_enabled() { return false; }
 
+    var _first = !global.mp_world_adopted; // her first copy of the host's world: her solo progress must not leak into it
     if !global.mp_world_adopted {
         deulo_mp_hard_save("client joining host — preserving original world", "join");
         global.mp_world_adopted = true;
@@ -444,7 +445,7 @@ function mp_world_apply(snapshot) {
 
             _hs = 7;
             if header[$ "max_dungeon"] != undefined {
-                MAXIMUM_REACHED_DUNGEON_LEVEL = max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
+                MAXIMUM_REACHED_DUNGEON_LEVEL = _first ? header.max_dungeon : max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
             }
             _hs = 8;
             if header[$ "floorings"]  != undefined { DECOR.floorings  = deserialize_floorings(header.floorings); }

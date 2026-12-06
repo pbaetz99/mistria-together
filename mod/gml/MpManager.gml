@@ -370,7 +370,8 @@ function mp_write_state() {
         zw:          _zw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
-        mdl:         MAXIMUM_REACHED_DUNGEON_LEVEL, // deepest mine floor: the elevator is shared, like the farm
+        // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
+        mdl:         (mp_is_host() || global.mp_world_adopted) ? MAXIMUM_REACHED_DUNGEON_LEVEL : undefined,
         appearance:  mp_appearance_cached(),
     };
     mp_out_fill(state);
