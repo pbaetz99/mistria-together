@@ -5,7 +5,7 @@
  *
  * Differences to the C# relay (System.Text.Json), all stricter and never hit by the mod's own output: invalid UTF-8 is refused
  * (C# turns it into U+FFFD), lone surrogates are refused everywhere (C# only in states and control messages), the root must be
- * an object, MP_JSON_UNIQUE_KEYS allows at most MP_JSON_MAX_TOP_KEYS top-level keys. */
+ * an object, MP_JSON_UNIQUE_KEYS allows at most MP_JSON_MAX_TOP_KEYS top-level keys of at most MP_JSON_MAX_TOP_KEY_BYTES. */
 #ifndef MP_JSON_H
 #define MP_JSON_H
 #include <stddef.h>
@@ -13,6 +13,9 @@
 
 #define MP_JSON_MAX_DEPTH    64u    /* like JsonReaderOptions.MaxDepth: the root object counts 1, depth 65 is refused */
 #define MP_JSON_MAX_TOP_KEYS 256u   /* only with MP_JSON_UNIQUE_KEYS; a state of the mod has about 30 */
+/* only with MP_JSON_UNIQUE_KEYS: raw bytes between the quotes of a top-level key; bounds the duplicate check, whose hash a
+ * sender can make collide on purpose, to MP_JSON_MAX_TOP_KEYS^2/2 compares of this length. The mod's keys are short names. */
+#define MP_JSON_MAX_TOP_KEY_BYTES 256u
 
 enum { MP_JSON_NONE = 0, MP_JSON_OBJECT, MP_JSON_ARRAY, MP_JSON_STRING, MP_JSON_NUMBER, MP_JSON_TRUE, MP_JSON_FALSE, MP_JSON_NULL };
 

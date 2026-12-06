@@ -318,6 +318,10 @@ int mp_json_check(const uint8_t *p, size_t n, unsigned flags, const char *const 
                 goto close;
             if (c != '"' || scan_string(p, n, i, &end) != MP_OK)
                 goto fail;
+            if (depth == 1 && (flags & MP_JSON_UNIQUE_KEYS) && end - i > MP_JSON_MAX_TOP_KEY_BYTES + 2) {
+                err = MP_E_LIMIT;
+                goto fail;
+            }
             if (depth == 1 &&
                 (err = note_top_key(p, (uint32_t)i, (uint32_t)(end - i), flags, names, count, keys, &nkeys, &want)) != MP_OK)
                 goto fail;

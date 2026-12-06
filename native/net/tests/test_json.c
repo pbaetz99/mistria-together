@@ -78,6 +78,24 @@ static void test_limits(void)
         MP_CHECK(keys <= MP_JSON_MAX_TOP_KEYS ? r == MP_OK : r == MP_E_LIMIT);
         MP_CHECK(mp_json_check(big, n, 0, NULL, 0, NULL) == MP_OK);
     }
+    /* a top-level key of MP_JSON_MAX_TOP_KEY_BYTES raw bytes is fine with MP_JSON_UNIQUE_KEYS, one more is MP_E_LIMIT (bounds
+     * the duplicate check against keys with a long shared prefix and colliding hashes); deeper keys and no flag: no cap */
+    for (uint32_t len = MP_JSON_MAX_TOP_KEY_BYTES; len <= MP_JSON_MAX_TOP_KEY_BYTES + 1; len++) {
+        size_t n = 0;
+        big[n++] = '{';
+        big[n++] = '"';
+        memset(big + n, 'k', len);
+        n += len;
+        memcpy(big + n, "\":1}", 4);
+        n += 4;
+        int r = mp_json_check(big, n, MP_JSON_UNIQUE_KEYS, NULL, 0, NULL);
+        MP_CHECK(len <= MP_JSON_MAX_TOP_KEY_BYTES ? r == MP_OK : r == MP_E_LIMIT);
+        MP_CHECK(mp_json_check(big, n, 0, NULL, 0, NULL) == MP_OK);
+        memmove(big + 5, big, n);
+        memcpy(big, "{\"o\":", 5);
+        big[n + 5] = '}';
+        MP_CHECK(mp_json_check(big, n + 6, MP_JSON_UNIQUE_KEYS, NULL, 0, NULL) == MP_OK);
+    }
 }
 
 static void test_fields(void)
