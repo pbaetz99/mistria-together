@@ -490,7 +490,7 @@ function mp_npc_frame() {
     if game_paused() { return; } // menus and talks stand still like solo; the next frame after them catches up (smoothing, or the snap)
     var _p = global.mp_partner; // the host left this room: nobody drives the villagers any more, they must not stand still for the 8 s of "no probe"
     if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
-        mp_npc_follow_end(_st);
+        try { mp_npc_follow_end(_st); } catch (_e) { mp_npc_fail(_st, _e); } // unfollow can adopt (destroy, new data): never uncaught in the frame hook
         return;
     }
     if mp_npc_scene() || mp_local_only() || global[$ "mp_fade"] != undefined { return; }
