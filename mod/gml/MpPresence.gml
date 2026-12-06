@@ -362,7 +362,8 @@ function mp_indicator_kind() {
     var _s = mp_presence_state();
     if (_s.cur == 1) {
         var _p = global[$ "mp_partner"];
-        return (is_struct(_p) && _p[$ "zw"] == true) ? "bed" : "up";
+        // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
+        return (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) ? "bed" : "up";
     }
     if (_s.err != undefined) { return "error"; }
     if (_s.lost) { return "lost"; }
