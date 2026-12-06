@@ -1,4 +1,5 @@
 using MomiMpRelay.Logging;
+using MomiMpRelay.Status;
 
 namespace MomiMpRelay.Steam;
 
@@ -16,15 +17,18 @@ public sealed class SteamInviteListener : IDisposable
     readonly SteamRuntime _runtime;
     readonly string _mpDir;
     readonly InviteStore _store;
+    readonly StatusReporter? _reporter;
+    string? _reported;
     readonly List<(ulong Friend, string Connect)> _joins = [];
     ISteamApi? _api;
     long _shown;
 
-    internal SteamInviteListener(SteamRuntime runtime, string mpDir, InviteStore store)
+    internal SteamInviteListener(SteamRuntime runtime, string mpDir, InviteStore store, StatusReporter? reporter = null)
     {
         _runtime = runtime;
         _mpDir = mpDir;
         _store = store;
+        _reporter = reporter;
     }
 
     string Path => System.IO.Path.Combine(_mpDir, FileName);
@@ -64,6 +68,13 @@ public sealed class SteamInviteListener : IDisposable
 
     void Step(ISteamApi? current)
     {
+        // The game's status row: can an invitation arrive at all (Steam up) or not (Steam not running, library missing, game not seen)?
+        var detail = current is null ? "steam_off" : "steam_waiting";
+        if (detail != _reported)
+        {
+            _reported = detail;
+            _reporter?.Set("idle", "off", 0, detail);
+        }
         if (!ReferenceEquals(current, _api))
         {
             if (_api is not null)

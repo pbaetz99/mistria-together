@@ -723,6 +723,31 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
+    public async Task WaitModeTellsTheGameWhetherInvitationsCanArrive()
+    {
+        using var dir = new Scratch();
+        var w = new World();
+        var alive = false;
+        var reporter = new StatusReporter(dir.Dir);
+        var runtime = new SteamRuntime(() => w.Guest, () => alive, retryAfter: TimeSpan.FromMilliseconds(1));
+        using var cts = new CancellationTokenSource();
+        var run = new SteamInviteListener(runtime, dir.Dir, new InviteStore(), reporter).RunAsync(cts.Token);
+        async Task<string?> Detail()
+        {
+            await reporter.WriteOnceAsync(CancellationToken.None);
+            return dir.Json("mp_status.json").GetProperty("detail").GetString();
+        }
+
+        Assert.True(await WaitAsync(() => Detail().Result == "steam_off"));     // no Steam: the guest should start it
+        alive = true;
+        Assert.True(await WaitAsync(() => Detail().Result == "steam_waiting")); // Steam up: invitations can arrive
+        Assert.Equal("off", dir.Json("mp_status.json").GetProperty("role").GetString());
+
+        await cts.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public void GameAliveCountsTheModsHeartbeatFileAndNothingStale()
     {
         using var dir = new Scratch();

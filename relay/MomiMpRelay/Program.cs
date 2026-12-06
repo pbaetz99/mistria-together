@@ -149,7 +149,7 @@ static class Program
             },
             (hostName, modePort, code, token) => NewClient(hostName, modePort, code, false).RunAsync(token),
             open => door?.Set(open),
-            token => new SteamInviteListener(SteamSetup.Runtime(steamOptions, waitAlive), mpDir, invites).RunAsync(token),
+            token => new SteamInviteListener(SteamSetup.Runtime(steamOptions, waitAlive), mpDir, invites, reporter).RunAsync(token),
             (invite, modePort, code, token) => NewInvitedClient(invite, modePort, code).RunAsync(token));
 
         int exitCode = 0;

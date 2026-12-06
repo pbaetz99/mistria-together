@@ -430,7 +430,8 @@ function deulo_mp_hard_save(_reason, _role) {
 
 function deulo_mp_status_text() {
     var _rt = __deulo_multiplayer_runtime();
-    if (deulo_mp_role() == "off") { return deulo_mp_str("status_solo"); }
+    // Solo without the Steam box: nothing to report. With it, the relay's wait mode says whether invitations can arrive.
+    if (deulo_mp_role() == "off" && !deulo_mp_steam_enabled()) { return deulo_mp_str("status_solo"); }
 
     var _fc = (_rt[$ "status_fc"] == undefined) ? 0 : _rt.status_fc;
     if (_fc <= 0) {
@@ -484,13 +485,18 @@ function deulo_mp_status_format(_data) {
     if (!deulo_mp_is_number(_peers)) { _peers = 0; }
     _peers = floor(real(_peers));
 
+    var _d = _data[$ "detail"];
+    if (_state == "idle" && deulo_mp_role() == "off") {
+        // Waiting for Steam invites (SteamInviteListener): ready, or Steam is not there.
+        if (_d == "steam_waiting" || _d == "steam_off") { return deulo_mp_str("status_" + _d); }
+        return deulo_mp_str("status_solo");
+    }
     if (_state == "connected")  { return deulo_mp_tr("status_connected_one", [deulo_mp_partner_name()]); }
     if (_state == "listening")  { return (_peers > 0)
         ? deulo_mp_tr("status_hosting", [deulo_mp_partner_name()]) : deulo_mp_str("status_hosting_waiting"); }
     if (_state == "connecting") { return deulo_mp_str("status_connecting"); }
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
-        var _d = _data[$ "detail"];
         if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner") { return deulo_mp_str("status_" + _d); }
         return deulo_mp_str("status_error");
     }
