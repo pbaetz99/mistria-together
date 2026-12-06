@@ -311,7 +311,7 @@ function mp_ich_tick() {
         var _g = GRIDS[global.mp_ich_locs[_k]];
         if _recs == undefined || _g == undefined || global.mp_ich_into[$ _name] == _g || !mp_ich_ready(_g) { continue; }
         try {
-            if _g == GRID { mp_grid_flush(); }
+            if _g == GRID && deulo_mp_role() != "off" { mp_grid_flush(); } // Solo has no partner to diff for
             mp_ich_fill(_name, _g, _recs);
             if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
         } catch (_e) { // a bad record must not throw every frame and cut the rest of the frame hook off
