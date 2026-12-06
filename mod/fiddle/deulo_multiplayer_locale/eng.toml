@@ -93,6 +93,7 @@ status_unreachable     = "Can't reach the farm. Check the address and that the h
 status_session_full    = "This farm already has a guest. Only two can play together."
 status_steam_off       = "Can't reach Steam. Start Steam, then choose your farm again."
 status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
+status_port_busy       = "Can't open the farm: the co-op port is already in use on this PC. Close the other program using it, then choose Open my farm again."
 status_error           = "Something went wrong. Choose your farm again."
 # Partner status in the HUD (a dot and these words; when connected: their name, or "Partner" before it has arrived)
 ind_partner            = "Partner"

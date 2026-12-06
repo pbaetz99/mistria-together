@@ -106,7 +106,13 @@ public sealed class RelayHost
         }
         bool HasRoom() => sessions.Count < RelayLimits.MaxRemotePeers;
         var net = new NetManager(new RelayListener(_key, OnConnected, OnReceived, OnDisconnected, hasRoom: HasRoom));
-        net.Start(_port);
+        if (!net.Start(_port))
+        {
+            // Nothing listens: the game must not read "listening" and wait for a partner who can never arrive.
+            _reporter.Set("error", "host", 0, "port_busy");
+            RelayLogger.Error($"[HOST] Could not bind :{_port}; the port is in use.");
+            return 1;
+        }
         using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pollTask = Task.Run(async () =>
         {

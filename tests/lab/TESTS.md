@@ -1173,6 +1173,7 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 ### TC6 Warteseite ohne Relay und bei Fehlern
 - Schritte: Relay von b beenden (nur das Labor-Relay), b: „Co-op“ → „Join a farm“, 6 s warten, Screenshot. Dann Relay wieder starten. Weiter: a als Host ohne Gast lassen, b mit falschem Code.
 - Erwartet: Ohne Relay nach etwa 3 s „Co-op helper isn't running“; wenn das Relay startet, wechselt der Text von selbst. Falscher Code: „Invite code doesn't match...“ auf b. Es erscheint nie „connected“ aus einer alten Sitzung (Status zählt nur, wenn seine Rolle zur gewählten passt).
+- Port belegt: auf a den Co-op-Port vorher mit `nc -u -l 7777` (Labor-Port von a) belegen, dann a „Co-op“ → „Open my farm“. Erwartet: statt „Waiting for your partner...“ nach kurzer Zeit „Can't open the farm: the co-op port is already in use on this PC...“; `mp_status.json` von a: state error, detail port_busy; dasselbe Wort im Co-op-Reiter. `nc` beenden, „Back“, erneut „Open my farm“: wieder „Waiting for your partner...“.
 
 ### TC7 New Game und Load Game mit gewählter Rolle
 - Schritte: Wie TC3, in der Auswahl „New Game“ (beide). Dann zurück zum Titelbild, Load-Spielstände mehr als einer, „Co-op“ → … → „Load Game“.
