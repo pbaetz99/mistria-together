@@ -20,7 +20,7 @@
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 
 function mp_npc_new() {
-    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, nb_n: 0 };
+    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, n_door: 0, nb_n: 0 };
     mp_npc_clear(_st);
     return _st;
 }
@@ -447,6 +447,9 @@ function mp_npc_follow_end(_st) {
 // itinerary must not be gone by then), is put back to Default, its itinerary dropped. Facing and animation are compared with what the
 // villager has now, not with what we set last: its own activity handler and the Default state change them behind our back.
 function mp_npc_follow_one(_st, _f, _in, _npc, _k) {
+    // Walking out through a door (par_NPC.gml:226-236): its data is in the next room already and the Dummy walk ends in its destroy.
+    // Taken back to Default here it would path from that other room while it stands in this one (PathfindingUtils.gml:20 assert, a crash).
+    if _npc.location_position.location_id != CURRENT_LOCATION_ID { _st.n_door++; return; }
     if _f.iid != _in.id {
         _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
         _in.pathfinding_agent.clear_all_reservations();
@@ -561,7 +564,7 @@ function mp_lab_npc_stats() {
         role: deulo_mp_role(), enabled: deulo_mp_npc_sync_enabled(), live: _st.live, off: _st.off, fails: _st.fails,
         tok: _st.tok, ok: _st.ok, q: _st.q, rows_pending: array_length(_st.out), probes: array_length(_st.np), probe_n: _st.pc, proom: _st.proom,
         ktok: _st.ktok, kq: _st.kq, kpc: _st.kpc, ploc: _st.ploc, following: _st.nfol, holds: array_length(_st.holds), talk: _st.talk,
-        adoptions: _st.n_adopt, resets: _st.n_reset, hold_events: _st.n_hold,
+        adoptions: _st.n_adopt, resets: _st.n_reset, door_exits: _st.n_door, hold_events: _st.n_hold,
         nh: mp_pf_avg_max("nh"), na: mp_pf_avg_max("na"), nw: mp_pf_avg_max("nw"), nb: mp_pf_avg_max("nb"),
     };
 }
