@@ -82,7 +82,6 @@ public sealed class UpdateDoor(UpdateKit kit, Func<string, int, string, IClientT
                 return 0;
             }
             return await ListenAsync(last.Port, key, ct);
-            return 0;
         }
         catch (OperationCanceledException) { return 0; }
         catch (Exception ex)
