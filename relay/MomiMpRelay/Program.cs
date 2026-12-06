@@ -17,7 +17,7 @@ static class Program
 {
     const int DefaultPort = 7777;
 
-    static async Task<int> Main(string[] args)
+    internal static async Task<int> Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
@@ -48,7 +48,11 @@ static class Program
         for (int i = firstIsFlag ? 0 : 1; i < args.Length; i++)
         {
             if (args[i] == "--port" && i + 1 < args.Length)
-                portOverride = port = int.Parse(args[++i]);
+            {
+                if (!int.TryParse(args[++i], out var p) || p is < 1 or > 65535)
+                    return Err($"--port needs a number from 1 to 65535, got '{args[i]}'.");
+                portOverride = port = p;
+            }
             else if (args[i] == "--dir" && i + 1 < args.Length)
                 explicitDir = args[++i];
             else if (args[i] == "--code" && i + 1 < args.Length)
