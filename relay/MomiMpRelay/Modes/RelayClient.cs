@@ -72,7 +72,7 @@ public sealed class RelayClient
                 RelayTransport.Send(peer, new SnapshotRequest(), linkCts.Token);
                 _stateSent = false;
                 _helloLogged = false;
-                var transfer = _update?.NewTransfer(new PeerUpdateLink(peer), () => _stateSent, () => _snapshot?.InProgress == true);
+                var transfer = _update?.NewTransfer(new PeerUpdateLink(peer), () => true, () => _snapshot?.InProgress == true); // connected = code proven; a world copy still goes first
                 var send = SendLoop(peer, linkCts.Token);
                 var receive = ReceiveLoop(open.Incoming, transfer, linkCts.Token);
                 var updating = transfer is null ? Task.CompletedTask : UpdateKit.RunLoopAsync(transfer, linkCts.Token);

@@ -120,7 +120,8 @@ public sealed class RelayHost
             _ = Task.Run(() => ReadLoop(session, ct), ct);
             if (_update is { } kit)
             {
-                session.Update = kit.NewTransfer(new SessionUpdateLink(session), () => session.PlayerId is not null);
+                // Signed in with the code is enough (like the update door): a host at the title never binds a player, the update must still go.
+                session.Update = kit.NewTransfer(new SessionUpdateLink(session), () => true);
                 _ = Task.Run(() => UpdateKit.RunLoopAsync(session.Update, session.Closed), ct);
             }
         }
