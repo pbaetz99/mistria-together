@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 06.12.2026 – 5.2.0-beta4.3.1
+
+- Nur Versionssprung, um das automatische Update auf ihrem PC im echten Betrieb zu prüfen (Mod und Relay inhaltlich wie 4.3).
+
 ## 06.12.2026 – 5.2.0-beta4.3
 
 - Gemergt: fix/steam-release (Relay lässt Steam ~6 s nach dem Spielende los statt bis zu 90 s; behebt „Steam zeigt noch läuft“), feat/update-popups (Update-Popups im Spiel, Desktop-Hinweis auf Windows), feat/update-door (Updates ohne laufendes Spiel über eine reine Update-Tür, in der Windows-VM Ende zu Ende geprüft).
