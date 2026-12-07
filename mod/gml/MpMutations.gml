@@ -1124,11 +1124,11 @@ function mp_apply_event(grid, ev, is_current) {
         } else {
 
             global.mp_picked_up[$ ev.g] = true;
-            // Also out of that location's ground list, or the next world snapshot would bring it back.
-            var plst = grid.lost_items;
-            for (var pi = plst.count() - 1; pi >= 0; pi--) {
-                if mp_lost_gid(plst.get(pi)) == ev.g { plst.remove(pi); }
-            }
+        }
+        // Also out of the ground list (of the current room too: a scene may have put the stack away), or it would come back.
+        var plst = grid.lost_items;
+        for (var pi = plst.count() - 1; pi >= 0; pi--) {
+            if mp_lost_gid(plst.get(pi)) == ev.g { plst.remove(pi); }
         }
         return false;
     }

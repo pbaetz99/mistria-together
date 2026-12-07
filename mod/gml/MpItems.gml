@@ -88,6 +88,11 @@ function mp_scan_items() {
             var g = pkeys[i];
             if cur[$ g] != undefined { continue; }
 
+            // Put away by a scene (the game stores the loose stacks and restores them at its end): not picked up, keep the old state.
+            var _held = false;
+            for (var _si = 0; _si < GRID.lost_items.count(); _si++) { if mp_lost_gid(GRID.lost_items.get(_si)) == g { _held = true; break; } }
+            if _held { cur[$ g] = global.mp_items_prev[$ g]; continue; }
+
             if global.mp_recv_pickup[$ g] != undefined { continue; }
             if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }
             mp_emit_event({ k: "ipk", g: g });
