@@ -11,7 +11,7 @@
 #macro MP_DIAG_TICK_MAX_US    50000   // or one tick above this
 #macro MP_DIAG_KIND_MS        120000  // at most one report per kind in this time
 #macro MP_DIAG_GRACE_MS       60000   // quiet after the role came on
-#macro MP_DIAG_ROOM_GRACE_MS  10000   // quiet after a room change and while the load fade runs
+#macro MP_DIAG_ROOM_GRACE_MS  10000   // quiet after a room change or a new day and while the load fade runs
 #macro MP_DIAG_RING           12      // pf takes kept for the report (about 6 s)
 #macro MP_DIAG_MIN_JOB_US     300     // jobs whose max stays below this are left out of the report
 
@@ -78,6 +78,8 @@ function mp_diag_feed(_pf, _x) {
         var _now = current_time();
         if (_d.start == undefined) { _d.start = _now; }
         if (_d.loc != CURRENT_LOCATION_ID) { _d.loc = CURRENT_LOCATION_ID; _d.loc_at = _now; }
+        // A new day (the end-of-day save and the day-start work stall for ~1.5 s, before the player's room changes) is as quiet as a room change.
+        if (_d[$ "cal"] != CALENDAR.time) { _d.cal = CALENDAR.time; _d.loc_at = _now; }
         array_push(_d.ring, { ms: _now, loc: CURRENT_LOCATION_ID, pf: _pf, x: mp_diag_jobs(_x) });
         if (array_length(_d.ring) > MP_DIAG_RING) { array_delete(_d.ring, 0, 1); }
         if (_now - _d.start < MP_DIAG_GRACE_MS || _now - _d.loc_at < MP_DIAG_ROOM_GRACE_MS || global[$ "mp_fade"] != undefined) { return; }
@@ -192,4 +194,11 @@ function mp_lab_diag_jobs() {
 function mp_lab_diag_log(_lvl, _txt) {
     if (_lvl == "error") { error(_txt); } else if (_lvl == "warn") { warn(_txt); } else { mp_prog_err("lab", _txt); }
     return _lvl;
+}
+
+// Lab only (DG3): the game's frame rate (room speed) for artificial lag; mp_lab_diag_speed(60) puts it back. A short stop of the process (SIGSTOP) is no lag:
+// the game catches up with extra steps, so the frame average stays at 16.7 ms.
+function mp_lab_diag_speed(_fps) {
+    room_speed = _fps; // the game's own FPS macro reads this
+    return room_speed;
 }
