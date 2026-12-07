@@ -84,6 +84,7 @@ function deulo_multiplayer_frame() {
     _t = get_timer();
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
     mp_job_done("f_npc", _t); _t = get_timer();
+    if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     mp_job_done("f_intro", _t); _t = get_timer();
     mp_store_reroll(); // the guest's shops show the host's goods (MpWorld.gml)

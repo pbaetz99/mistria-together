@@ -1231,6 +1231,77 @@ function mp_lab_ghost_rec(_on) {
     };
 }
 
+// ---------------------------------------------------------------- npc sync stress test (tests/lab/npc-stress.sh, ROOTCAUSE 5 and 6.3)
+
+// The per-frame checker and counters of MpNpc.gml: "on", "off", "reset" (zero the counters); no argument reads. bad = frames with a crash
+// condition (why: the first one seen), guard = writes the sync left out because they would make one, done/refused per write
+// (place, follow, setpos, hold, release), shut = writes held back while paused/talking/fading/in a scene, phases = villagers per phase
+// (WEG, RAUS, REIN, RAUM, HALT, SPIEL), mpd = real minutes per game day (S8 restores it).
+function mp_lab_npc_check(_cmd) {
+    var _g = mp_npc_g();
+    if _cmd == "on" { _g.chk = true; }
+    else if _cmd == "off" { _g.chk = false; }
+    else if _cmd == "reset" {
+        _g.nchk = 0;  _g.bad = 0;  _g.why = "";  _g.latent = 0;  _g.guard = 0;  _g.gwhy = "";  _g.shut = 0;
+        _g.ops = array_create(MP_NPC_OP_LEN, 0);  _g.no = array_create(MP_NPC_OP_LEN, 0);  _g.closed = {};
+    }
+    var _ph = array_create(MP_NPC_SPIEL + 1, 0);
+    if NPCS != undefined { var _st = mp_npc_st(); for (var _i = 0; _i < NpcId.LEN; _i++) { _ph[mp_npc_phase(_st, _i)]++; } }
+    return {
+        on: _g.chk, frames: _g.fr, checked: _g.nchk, bad: _g.bad, why: _g.why, latent: _g.latent, guard: _g.guard, guard_why: _g.gwhy,
+        shut: _g.shut, closed: _g[$ "closed"] ?? {}, done: _g.ops, refused: _g.no, ends_pending: _g.npend, phases: _ph,
+        room: CURRENT_LOCATION_ID, clock: CLOCK.time, hour: CLOCK.hour(), mpd: MINUTES_PER_DAY,
+    };
+}
+
+// Lab: frames the sync's door (mp_npc_open) was shut, by the first reason that shut it.
+function mp_lab_npc_shut_count(_g, _st) {
+    var _why = game_paused() ? "paused" : (mp_asleep() ? "asleep" : (mp_local_only() ? (global.mp_resync_wait > 0 ? "local resync" : format("local s{} h{} c{}",
+        global.mp_synced_cal, global.mp_host_cal, CALENDAR.time)) : (global[$ "mp_fade"] != undefined ? "fade" : (mp_npc_scene() ? "scene" : "talk"))));
+    if _g[$ "closed"] == undefined { _g.closed = {}; }
+    _g.closed[$ _why] = (_g.closed[$ _why] ?? 0) + 1;
+}
+
+// Room-change loop (lab only, run each frame from MpBoot.gml): every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,
+// the frame that villager's data enters _a or _b (and it is not here), go there (S4, W4: right behind it). No argument: the loop's state.
+function mp_lab_npc_hop(_a, _b, _frames, _n, _npc) {
+    var _h = global[$ "mp_lab_hop"];
+    if _a == undefined {
+        return (_h == undefined) ? { running: false } : { running: _h.left > 0, left: _h.left, done: _h.done, skipped: _h.skip, error: _h.err };
+    }
+    global.mp_lab_hop = undefined;
+    var _la = is_real(_a) ? _a : try_string_to_location_id(string(_a));
+    var _lb = is_real(_b) ? _b : try_string_to_location_id(string(_b));
+    if _la == undefined || _lb == undefined { return { running: false, error: "unknown room" }; }
+    var _ni = (_npc == undefined) ? -1 : (is_real(_npc) ? _npc : string_to_npc_id(string(_npc)));
+    // driven by mp_boot's frame (time_source_* does not exist in this game's runtime, lab 06.12.2026)
+    global.mp_lab_hop = { a: _la, b: _lb, every: max(1, _frames ?? 180), left: _n ?? 10, done: 0, skip: 0, err: "", t: 0,
+        npc: _ni, nloc: (_ni >= 0) ? NPCS[_ni].location_position.location_id : -1 };
+    return mp_lab_npc_hop();
+}
+
+function mp_lab_npc_hop_frame() {
+    var _h = global[$ "mp_lab_hop"];
+    if _h == undefined || _h.left <= 0 { return; }
+    try {
+        var _to = -1;
+        if _h.npc >= 0 {
+            var _loc = NPCS[_h.npc].location_position.location_id;
+            if _loc != _h.nloc && (_loc == _h.a || _loc == _h.b) && _loc != CURRENT_LOCATION_ID { _to = _loc; }
+            _h.nloc = _loc;
+        } else if ++_h.t >= _h.every {
+            _h.t = 0;
+            _to = (CURRENT_LOCATION_ID == _h.a) ? _h.b : _h.a;
+        }
+        if _to < 0 { return; }
+        // never during a scene (crashes by itself), nor during the 2:00 pass-out (a console room for her new day, S8 round 3)
+        if TAXI.is_traveling() || !instance_exists(obj_ari) || mp_scene_id() != "" || mp_asleep() { _h.skip++; return; }
+        goto_location_id(_to, true);
+        _h.done++;
+        _h.left--;
+    } catch (_e) { _h.err = string(_e); _h.left = 0; }
+}
+
 // P4 interval test: set the sync interval (frames between ticks) like the Co-op tab does. Writes the config; set 3 again afterwards.
 function mp_lab_interval(_n) {
     deulo_mp_apply_interval(string(_n));
@@ -1361,6 +1432,10 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
         mmapi_debug_register_fn("mp_lab_npt", mp_lab_npt, { description: "send the partner a villager talk begin (1) or end (0)" });
+        mmapi_debug_register_fn("mp_lab_npc_check", mp_lab_npc_check, { description: "npc sync checker per frame: on/off/reset, counters (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_hop", mp_lab_npc_hop, { description: "room-change loop between two rooms, or behind a villager (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_assume", mp_lab_npc_assume, { description: "npc sync Rust assumptions A1, A3, A4 along a walk (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_reload", mp_lab_npc_reload, { description: "npc sync Rust assumption A2: reload against schedule swap (stress test)" });
         mmapi_debug_register_fn("mp_lab_gift", mp_lab_gift, { description: "gift an item to an NPC" });
         mmapi_debug_register_fn("mp_lab_talk", mp_lab_talk, { description: "record a daily talk" });
         mmapi_debug_register_fn("mp_lab_propose", mp_lab_propose, { description: "propose to an NPC" });
@@ -1456,4 +1531,45 @@ function mp_lab_save_here() {
     ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
     save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
     return "saved at " + string(CURRENT_LOCATION_ID);
+}
+
+// Rust assumptions of MpNpc.gml (MP_NPC_ASSUME, ROOTCAUSE 6.4 and 7), checked one by one before the stress runs. _from, _to: trellis
+// point names in two rooms. For every node of the walk from _from to _to: seen as a door/edge point (A4) and where a path from it back
+// to _from and on to _to starts (A1; a crash here refutes A1). _n: the villager whose current action time stands next to the clock (A3).
+function mp_lab_npc_assume(_from, _to, _n) {
+    var _a  = trellis_point_location_position(_from);
+    var _b  = trellis_point_location_position(_to);
+    var _it = PATHFINDING.calculate_map_path(_a, _b);
+    var _out = [];
+    for (var _k = 0; _k < _it.items.count(); _k++) {
+        var _lp = _it.items.get(_k).start_location;
+        array_push(_out, { at: [_lp.location_id, round(_lp.pos.x), round(_lp.pos.y)], edge: mp_npc_on_edge(_lp),
+            back: PATHFINDING.calculate_map_path(_lp, _a).items.get(0).start_location.location_id,
+            on: PATHFINDING.calculate_map_path(_lp, _b).items.get(0).start_location.location_id,
+            jb: mp_npc_jumps(_lp, _a), jo: mp_npc_jumps(_lp, _b) });
+    }
+    var _i = string_to_npc_id(_n);
+    return { items: _out, act: T2R.schedule_current_action(_i).time, clock: CLOCK.time, utime: CALENDAR.unified_time() };
+}
+
+// A2: villager _n onto schedule _name twice, as mp_npc_place does (schedule_reload at the clock time, not arrived) and as the game's
+// schedule swap does (schedule_start without writes, then arrive and execute up to now); the departure point and action of both, then
+// back to its own schedule. Run it on the joiner (the host's rows put it right again).
+function mp_lab_npc_reload(_n, _name) {
+    var _i   = string_to_npc_id(_n);
+    var _old = T2R.schedule_name(_i);
+    var _oar = T2R.schedule_current_action_has_arrived(_i);
+    var _see = function(_i) { return { prior: T2R.schedule_prior_destination(_i), point: T2R.schedule_current_action(_i).point,
+        time: T2R.schedule_current_action(_i).time, arrived: T2R.schedule_current_action_has_arrived(_i) }; };
+    var _r1 = T2R.schedule_reload(_i, _name, CLOCK.time, false);
+    var _s1 = _see(_i);
+    T2R.schedule_start(_i, _name, true);
+    var _ut = CALENDAR.unified_time();
+    repeat (50) {
+        if !T2R.schedule_current_action_has_arrived(_i) { T2R.schedule_arrived_at_destination(_i, _ut); }
+        if T2R.schedule_execute(_i, _ut) == undefined { break; }
+    }
+    var _s2 = _see(_i);
+    T2R.schedule_reload(_i, _old, CLOCK.time, _oar);
+    return { reload_ok: _r1 != undefined, reload: _s1, swap: _s2, back: _see(_i), clock: CLOCK.time, utime: _ut };
 }

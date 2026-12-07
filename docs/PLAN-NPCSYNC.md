@@ -5,6 +5,9 @@ Gelesen: Spiel-GML (Build 25915137, nur lesen), MMAPI-Hook-Katalog 0.18.0, Mod (
 `MpMutations`, `MpProgress`, `MpHooks`, `MpIntro`, `MpDay`, `MpWorld`), `PLAN-SLIMDATA.md`, `PLAN-REALTIME.md`.
 Was nur offline gelesen und nicht im Spiel probiert ist, steht in Abschnitt 9 als „Probe im Labor“.
 
+**Neuer Stand (06.12.2026, Zweig `feat/npcsync2`):** Abschnitt 3 bleibt das Datenformat (S, P, H). Wie der Sync ins Spiel
+schreibt, ist neu gebaut, siehe Abschnitt 11 und `docs/PLAN-NPCSYNC2-ROOTCAUSE.md`. Der Schalter `npc_sync2` (Mod-Konfig; der alte Schlüssel `npc_sync` wird nicht mehr gelesen) ist standardmäßig aus.
+
 ## 0. Kurzfassung
 
 - Wunsch: **Der Host simuliert die Dorfbewohner immer.** Die Joinerin übernimmt, was der Host über jeden Bewohner weiß, und
@@ -254,7 +257,7 @@ Interpolation. Alles andere bleibt. Reihenfolge, jede Stufe einzeln committen un
 2. **S** (Zeilen, Vollbild, `adopt`, Aufholen, Fortschritt): löst „verschiedene Orte“ und „Zeitpläne abweichend“.
 3. **P** (Probe, Puffer, Interpolation, Verfolgung ohne FSM-Kampf): löst „im selben Raum gleich“.
 4. **Messwerte** in `pf` (`nh/na/nb/nr`) und im Mod-Log der Partner-Zahlen (`mp_perf_log_partner`).
-5. Schalter `npc_sync` (Default an) in den Einstellungen, damit ein Fehlschlag im Feld abschaltbar ist (ein Feld, kein Menü).
+5. Schalter `npc_sync2` (seit den Laborabstürzen vom 06.12.2026 Default aus) in den Einstellungen, damit ein Fehlschlag im Feld abschaltbar ist (ein Feld, kein Menü).
 
 `tools/gmlcheck.sh` nach jeder Stufe (nur Aufrufe, die Spiel/MMAPI kennen; `current_time()` mit Klammern). Dieser Plan ändert
 keinen GML-Code, der Check bleibt grün wie bei der Basis.
@@ -302,3 +305,35 @@ Neue Hilfen: `mp_lab_npc <idx|name>` (loc, x, y, State, itinerary ja/nein, Zeitp
 - Zeitbasierte Proben (100 ms), nicht Sync-Takt-basiert, damit ihr Laptop mit niedriger Bildrate nicht mehr Last erzeugt.
 - Kein zweiter Datei-Kanal. Alles in `out.json` mit Signatur-Gate; falls `ns` die Schreib-Größe im Alltag spürbar treibt (Messung in
   Test 13), wird `ns` in eine eigene Datei ausgelagert (das Relais müsste sie kennen; nicht geprüft).
+
+## 11. Neubau 2: nur Zustände, die das Spiel selbst erzeugt (06.12.2026)
+
+Anlass: alle Laborabstürze der Joinerin kamen aus der nativen Wegfindung; ein nativer Abbruch umgeht jedes `try/catch`, Schutz gibt
+es nur durch Vermeidung. Ursachen und Regeln: `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` (Abschnitt 4 mit den Änderungen aus 6). Umgesetzt:
+
+- **Phasen je Bewohner**, jedes Mal aus dem Spiel gelesen (`mp_npc_phase`): WEG (keine Instanz), RAUS (Instanz, Daten woanders),
+  REIN (Spiel-Dummy zu einem Punkt oder auf Zeit), RAUM (Default/Pathfinding, Daten hier), HALT (unser Halt), SPIEL (Spiel-Dummy mit
+  `Never`: Gesprächsszene, Verabredung).
+- **Eine Tür** (`mp_npc_do`): jeder Schreibzugriff (setzen, folgen, Folgenende, halten, lösen) läuft dort durch. Zu bei Pause,
+  eigenem Gespräch, Überblendung, Szene und `mp_local_only`; jede Art nur in den Phasen, in denen das Spiel sie selbst macht. Nur das
+  Lösen eines Halts geht immer (sonst stünde ein Bewohner nach dem Abschalten stumm im Dummy).
+- **Setzen wie der Zeitplantausch des Spiels** (`mp_npc_place`): Instanz weg (im selben Bild), Zeitplan laden, Aktivität zurück,
+  Ort = Ziel (angekommen) oder Abfahrtspunkt plus zeitbasiertes Gehen (`simulate_pathfind` ohne Zeitplan-Aktionen). Endet das auf
+  einem Tür- oder Randpunkt, dessen Weg im Nachbarraum beginnt, nimmt es den Abfahrtspunkt. Nie kopierte x/y.
+- **Auslöser** nur Zeitplanname oder „angekommen“; ein anderer Ort allein nur, wenn der Host-Bewohner steht. Gefolgte oder gehaltene
+  Bewohner werden erst nach dem Folgen bzw. Halt gesetzt.
+- **Proben**: der Host schickt nur Bewohner mit Daten in seinem Raum und ohne Dummy (außer eigenem Halt); jede Probe trägt ihren Raum;
+  die Joinerin nimmt keine Probe auf Tür-, Rand- oder Nicht-Raster-Punkten an und vergisst beim eigenen Raumwechsel alles Folgen
+  ohne zu schreiben. Folgen nur in RAUM; ein hereinkommender Bewohner geht seinen Eingang selbst zu Ende.
+- **Folgenende** wird im nächsten offenen Bild geschrieben (letzte Probe auf Instanz und Daten, sonst Setzen wie oben), auch nach dem
+  Abschalten; bei einer Szene nur vergessen.
+- **Tage**: der Host-Token gilt einen Tag; die Joinerin nimmt Zeilen nur am Kalendertag des Hosts an und fordert bei ihrem
+  Tageswechsel die volle Liste neu an.
+
+**Prüfpunkte (Annahmen über den Rust-Teil, im Code `MP_NPC_ASSUME`), vom Stresstest zuerst zu bestätigen:** A1 Kartenweg ab einem
+Eingangsknoten kehrt zurück und kann im Nachbarraum beginnen; A2 `t2_schedule_reload` führt keine Aktionen aus und
+`schedule_prior_destination` stimmt danach; A3 Zeitplanzeiten sind Uhrzeiten (wie im Zeitsprung); A4 die Trellis-Suche findet den
+Punkt, auf dem ein Bewohner steht. Stresstest: `tests/lab/npc-stress.sh`, Läufe NS16 bis NS30 in `tests/lab/TESTS.md`.
+
+Offen wie vorher (kein bekannter Absturzweg): Gesprächsaktionen der Joinerin bleiben lokal (L-N8), ihre Uhr springt ohne
+`npcs_time_jump` (L-N9), Ehestatus je Spielstand (L-N15).

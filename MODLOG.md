@@ -162,6 +162,22 @@ Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren:
 - Prüfstand: `tools/gmlcheck.sh` GML OK 24 Dateien, Aufruf-Prüfung OK; Relay Release-Build 0 Warnungen, 0 Fehler; Tests 539 Modul- und 17 Integrationstests grün.
 - Offen: der zusammengeführte Stand ist als Ganzes nicht im Labor gelaufen (nur die einzelnen Spuren); gemischte Versionen, echter Steam-Weg, Windows (PowerShell nur statisch geprüft) und echtes Auto-Update nicht geprüft; Logzeile „we lost our path“ der Joinerin beim Raumwechsel aus der Stadt (kam vom Dorfbewohner-Sync); L-N1 und der Rest der Ursachenanalyse für den Neubau des Sync.
 
+## 06.12.2026 – feat/npcsync2: Dorfbewohner-Sync neu gebaut (offline)
+
+Zweig `feat/npcsync2` von `release/5.2-beta4`. Grundlage `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` (Abschnitt 4 mit allen Änderungen aus 6,
+Umsetzung in Abschnitt 7), Kurzfassung `docs/PLAN-NPCSYNC.md` Abschnitt 11.
+- Vorab übernommen: Schalter `npc_sync` standardmäßig aus (Cherry-Pick des Labor-Commits ff101ff); im Labor per Konfig an.
+- `MpNpc.gml`: Phasen je Bewohner (WEG, RAUS, REIN, RAUM, HALT, SPIEL), ein gesperrter Schreibweg `mp_npc_do`, Setzen wie der
+  Zeitplantausch des Spiels mit Sprungprüfung, Host-Proben nur mit Daten im Raum und ohne Dummy, Proben mit Raum, Folgenende in einer
+  Liste außerhalb des Sync-Zustands (auch nach dem Abschalten), Halte sofort lösen, Token je Host-Tag und Tagessperre bei der Joinerin.
+  Die Laborflicken lab6/lab7/lab8 sind nicht übernommen, nur als Fälle gelesen.
+- Stresstest: `mp_lab_npc_check` (Prüfer jedes Bild, Wächter-, Eingriffs- und Phasenzähler), `mp_lab_npc_hop` (Raumwechsel-Schleife,
+  auch direkt hinter einem Bewohner), `tests/lab/npc-stress.sh` (Läufe NS16 bis NS30, PASS/FAIL je Lauf, Abbruch beim ersten Absturz).
+  Skript nur gegen Attrappen von `lab.sh`/`mmapi.py` probiert (PASS-, FAIL- und Abbruchweg).
+- Prüfpunkte vor allen übrigen Läufen (im Code `MP_NPC_ASSUME`): A1 Kartenweg ab Eingangsknoten, A2 `t2_schedule_reload`, A3
+  Zeiteinheit der Zeitpläne, A4 Trellis-Suche nach Position.
+- Prüfstand: `tools/gmlcheck.sh` grün (24 Dateien). **Im Spiel nicht gelaufen**, kein Labor, nichts gepusht, nicht zusammengeführt.
+
 ## 06.12.2026 – Labor Beta 4, Stufe Aufbau und Grundlauf
 
 Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Modus `auto` (Port 7778, HOME = Labor-Home, damit Steam nicht lädt). Ergebnisse je Test in `tests/lab/TESTS.md`, Checkliste in `docs/PLAN-BETA4-REVIEW.md` Abschnitt 4.
