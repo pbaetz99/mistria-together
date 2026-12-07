@@ -31,7 +31,8 @@
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
 #macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
-#macro MP_NPC_WAIT_FRAMES 150   // a villager walking in or out (game's Dummy, 60 frames plus the door's wait) is dropped after this many open frames
+#macro MP_NPC_TRAP_FRAMES 61   // lab checker: the game's trap teleport fades an instance for 59 frames before it destroys it
+#macro MP_NPC_WAIT_FRAMES 150  // a villager walking in or out (game's Dummy, 60 frames plus the door's wait) is dropped after this many open frames
 
 // Phases of a villager on this screen, read from the game every time (ROOTCAUSE 4.1, W3).
 #macro MP_NPC_WEG 0     // no instance in this room: only data, the sync may set it
@@ -78,7 +79,7 @@ function mp_npc_g() {
     if _g == undefined {
         _g = { fr: 0, wait: array_create(NpcId.LEN, -1), pend: array_create(NpcId.LEN, undefined), npend: 0,
             ops: array_create(MP_NPC_OP_LEN, 0), no: array_create(MP_NPC_OP_LEN, 0), shut: 0, guard: 0, gwhy: "",
-            chk: false, nchk: 0, bad: 0, why: "", latent: 0 };
+            chk: false, nchk: 0, bad: 0, why: "", latent: 0, trap: array_create(NpcId.LEN, -1) };
         global.mp_npc_g = _g;
     }
     return _g;
@@ -788,11 +789,16 @@ function mp_npc_check(_st, _g) {
         var _obj = npc_id_to_gm_obj_id(_i);
         var _here = _lp.location_id == CURRENT_LOCATION_ID;
         if !instance_exists(_obj) {
+            _g.trap[_i] = -1;
             if _npc.itinerary == undefined && mp_npc_on_edge(_lp) { _g.latent++; }
             continue;
         }
         var _sid = instance_find(_obj, 0).fsm.current_state_id();
-        if !_here && _sid != NpcState.Dummy { _why = "instance walks, data in another room"; }
+        // The game's own trap teleport (PathfindingSubTree.gml:46-57) leaves the instance walking here for 59 frames with the data next door,
+        // then destroys it; also with the sync off (lab 5, 07.12.2026). Counted only when the state outlasts that.
+        var _out = !_here && _sid != NpcState.Dummy;
+        if !_out { _g.trap[_i] = -1; } else if _g.trap[_i] < 0 { _g.trap[_i] = _g.nchk; }
+        if _out && _g.nchk - _g.trap[_i] > MP_NPC_TRAP_FRAMES { _why = "instance walks, data in another room"; }
         else if _here && _sid != NpcState.Dummy && _npc.itinerary == undefined && mp_npc_on_edge(_lp) { _why = "door/edge data without a path"; }
         else if _here && _sid != NpcState.Dummy && GRID.try_node_index_for_room_position(_lp.pos.x, _lp.pos.y) == undefined { _why = "data off the grid"; }
         else if _fol[_i] != undefined && _fol[_i].iid == instance_find(_obj, 0).id && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; } // taken, not only listed
