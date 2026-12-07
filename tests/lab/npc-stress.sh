@@ -223,18 +223,20 @@ save_evidence() {
   mkdir -p "$OUT"
   "$T" log a 200 >"$OUT/$1-log-a.txt" 2>&1
   "$T" log b 200 >"$OUT/$1-log-b.txt" 2>&1
-  call b mp_lab_npc_all >"$OUT/$1-all-b.json"
-  call b mp_lab_npc_check >"$OUT/$1-check-b.json"
+  call b mp_lab_npc_check >"$OUT/$1-check-b.json" # all-a/all-b stay as NS1 took them
   [[ -n "${NPC:-}" ]] && call b mp_lab_npcs "$NPC" >"$OUT/$1-npc-b.json"
 }
 
-ns1() { # Zahl der stehenden Bewohner (auf a angekommen), deren Ort, Raumindex oder Zeitplan auf b anders ist
+ns1() { # Zahl der stehenden Bewohner (auf a angekommen), deren Ort, Raumindex oder Zeitplan auf b anders ist; zwei Aufnahmen 8 s auseinander,
+  # gezählt nur, wer in beiden anders ist, während der Host-Bewohner gleich blieb (eine Ankunft auf a eben erst: b holt sie in der Frist nach)
+  call a mp_lab_npc_all >"$OUT/$1-all-a0.json"; call b mp_lab_npc_all >"$OUT/$1-all-b0.json"; sleep 8
   call a mp_lab_npc_all >"$OUT/$1-all-a.json"; call b mp_lab_npc_all >"$OUT/$1-all-b.json"
-  python3 -I - "$OUT/$1-all-a.json" "$OUT/$1-all-b.json" <<'PY'
+  python3 -I - "$OUT/$1-all-a0.json" "$OUT/$1-all-b0.json" "$OUT/$1-all-a.json" "$OUT/$1-all-b.json" <<'PY'
 import json, sys
 try:
-    a, b = (json.load(open(p))["result"] for p in sys.argv[1:3])
-    print(sum(1 for x, y in zip(a, b) if x[4] == 1 and x[1:5] != y[1:5]))
+    a0, b0, a, b = (json.load(open(p))["result"] for p in sys.argv[1:5])
+    off = lambda x, y: x[4] == 1 and x[1:5] != y[1:5]
+    print(sum(1 for p, q, x, y in zip(a0, b0, a, b) if off(p, q) and off(x, y) and p[1:5] == x[1:5]))
 except Exception:
     print("ERR")
 PY
