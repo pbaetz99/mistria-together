@@ -3,7 +3,7 @@
 //   H  hold: whoever talks to or gifts a villager stops it on the other screen, facing the speaker, until the talk ends ("npt" event, both ways)
 //   S  schedule state of all villagers, host to joiner, only on change ("ns" rows, acknowledged with "nk")        -- below
 //   P  exact positions in the room both stand in, host to joiner, about 10 times a second ("np")                   -- below
-// Everything is off with the config switch npc_sync2 (MpMenu.gml, off unless set) and switches itself off after MP_NPC_FAIL_MAX errors.
+// Everything is off with the host's switch npc_sync2 (MpMenu.gml, on unless set to false) and switches itself off after MP_NPC_FAIL_MAX errors.
 //
 // The rules (ROOTCAUSE 4.2 with 6.2). A native assert in the game's path finding ends the whole game, past every try/catch here, so
 // the sync only ever leaves a villager in a state the game itself makes:
@@ -447,7 +447,8 @@ function mp_npc_host_tick(_st, _p) {
         _st.out = [];  _st.cache = array_create(NpcId.LEN, undefined);  _st.full_at = -MP_NPC_FULL_GAP_MS;
     }
     var _nk = _p[$ "nk"];
-    if !is_array(_nk) || array_length(_nk) < 2 { _st.ok = false; return; } // a partner that does not know this: nothing to send
+    // a partner that does not know this, or on another build (an older one may run the old sync on these rows): nothing to send
+    if !is_array(_nk) || array_length(_nk) < 2 || !mp_npc_partner_ok() { _st.ok = false; return; }
     var _now = current_time();
     if _nk[0] != _st.tok { // she has not taken over this session's list yet: all villagers, with names
         _st.ok = false;

@@ -50,7 +50,7 @@ function deulo_multiplayer_config_ensure_loaded() {
 
     // New key npc_sync2: early 5.2-beta4 builds wrote npc_sync: true into every config; the old key is no longer read and drops on the next write.
     var _npc_sync = _src[$ "npc_sync2"];
-    if (typeof(_npc_sync) != "bool") { _npc_sync = false; } // off until the stress test, after the crashes on room changes on 06.12.2026
+    if (typeof(_npc_sync) != "bool") { _npc_sync = true; } // on since 5.2.0-beta4.8 (stress test passed 07.12.2026); only false switches it off
 
     var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync2: _npc_sync };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
@@ -149,8 +149,8 @@ function deulo_mp_sync_interval() {
     return _v;
 }
 
-// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync2, off unless
-// set to true; row in the Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once.
+// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync2, on unless
+// set to false; row in the Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once.
 function deulo_mp_npc_sync_enabled() {
     var _rt = __deulo_multiplayer_runtime();
     deulo_multiplayer_config_ensure_loaded();

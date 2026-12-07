@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.8 (in Arbeit, Spur b48-int)
+
+Version bleibt bis zum Schluss 5.2.0-beta4.7. Gemergt in `release/5.2-beta4` (je `git merge --no-ff`, Basis 928f724 = 4.7):
+- `feat/npcsync2` (c424288): Dorfbewohner-Sync neu gebaut (Phasen, ein Schreibweg `mp_npc_do`), Stresstest Runde 3 in Labor 5 bestanden (`tests/lab/runs/2026-12-06-npcsync2-stress.md`). Konflikte: `MpNpc.gml` ganz vom Neubau (der alte Sync mit `mp_npc_gone_here`, Reisefrist, alter Tür-Zweig entfällt); aus 4.7 bleiben `mp_npc_drop` (gleiche Fassung im Neubau, genutzt von `mp_roommate_reconcile`), `mp_lab_npt` und die Felder `act`/`spouse`/`roommate`/`nsched`/`ah`/`fsched`/`fstat` in `mp_lab_npcs`. `MpManager.gml` `mp_read_state`: Fassung von 4.7 (R12 `CLOCK.jump` und Uhr nie rückwärts). `MpBoot.gml`: Zeitmessung `f_npc` und Raumwechsel-Schleife des Labors beide. `MpLab.gml`: Laborhelfer beider Seiten (keine Namensgleichheit). `TESTS.md`, `MODLOG.md`: beide Seiten. `MpDay.gml`, `MpTitle.gml`, `MpHooks.gml` ohne Konflikt (Zweig-Fixes waren schon unter anderem Hash drin; Haken `calculate_map_path` unverändert).
+- `feat/npcsync2-toggle` (1e1911d): Schalter „Sync villagers“ im Co-op-Menü, nur der Host schaltet, die Joinerin folgt seinem `nsy` (ausgegraut). Konflikt `MpManager.gml` Signatur (4.7 `_bob` plus Schalter).
+- Danach: Bewohner-Sync standardmäßig an (Schlüssel `npc_sync2` fehlt = an, nur `false` schaltet ab; Selbstabschaltung nach `MP_NPC_FAIL_MAX` bleibt). Der Host schickt Zeilen und Proben nur an eine Joinerin mit derselben Mod-Version (`mver`, `mp_npc_partner_ok`): eine 4.7-Joinerin bekäme sonst mit von Hand gesetztem `npc_sync2: true` den alten Sync auf neue Zeilen. `mp_roommate_reconcile` vergisst das Folgen des Bewohners, den es neu setzt (wie `mp_npc_do_place`).
+- Achtung: Die Lader von 4.5 bis 4.7 schreiben `npc_sync2: false` bei jedem Start in die Konfig. Auf schon installierten PCs ist der Sync nach dem Update also aus, bis der Host „Sync villagers“ einmal anklickt; nur neue Installationen starten mit an.
+- Prüfstand: `tools/gmlcheck.sh` grün (25 Dateien, Aufrufe OK); Relay Release-Build 0 Warnungen, 0 Fehler; Tests 583 + 17 grün (ohne Wiederholung). Nicht im Labor gelaufen (Spuren b48-stress, b48-smoke).
+
 ## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
 
 Version 4.7, nicht 4.5: 4.5 (c20f085) und 4.6 (28084c3) sind laut Lagetafel schon live; `hotfix/b46` ist zuerst gemergt (die Labor-Cherry-Picks bb5c245/def8508 sind gleichen Inhalts wie 12b1be1/dd5d9ee, Git erkennt sie). Danach `lab/b45-offen`, `lab/b45-test1`, `lab/b45-test2` (`--no-ff`, Konflikte nur MODLOG/TESTS/MpLab: beide Seiten behalten).

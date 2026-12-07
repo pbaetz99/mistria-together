@@ -168,6 +168,7 @@ function mp_roommate_reconcile() {
         else if todays_festival() != undefined { _nm = "Schedules/roommate_schedule_festival"; }
         var _obj = npc_id_to_gm_obj_id(_i);
         if instance_exists(_obj) { mp_npc_drop(_obj); }
+        if global[$ "mp_npc"] != undefined { mp_npc_forget(global.mp_npc, _i); } // as mp_npc_do_place: drop, forget the following, place
         interrupt_npc(_n);
         var _sel = T2R.schedule_start(_i, _nm);
         _n.location_position = trellis_point_location_position(_sel.point);

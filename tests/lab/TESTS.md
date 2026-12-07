@@ -1692,7 +1692,7 @@ Parameter oder Zustand nicht erreicht) nach `summary.txt` im Belegordner (`OUT`,
 `NPC`, `SCHED_A`/`SCHED_B` (zwei Zeitpläne des Bewohners, erstes Ziel in `ROOM_A` bzw. `ROOM_B`, Namen per Tab-Ergänzung von
 `t2 schedule`), `ROOM_A`/`ROOM_B` (zwei Räume mit Tür dazwischen, Vorgabe `town`/`inn`, Namen per Tab-Ergänzung von `goto` prüfen),
 `GIFT` (S10), `SCENE` (S11), `ACTIVITY` (A7), `REPS` (alle Wiederholungen, z. B. `REPS=2` als Probelauf), `REST` (Ruhe vor der
-Endprüfung, 15 s). Vorbereitung: `tools/lab-up.sh`, `npc_sync2: true` in der Mod-Konfig beider Seiten.
+Endprüfung, 15 s). Vorbereitung: `tools/lab-up.sh`, Bewohner-Sync beim Host an (ab 5.2.0-beta4.8 Standard, Schalter „Sync villagers“; die Joinerin folgt dem Host).
 Hilfen: `mp_lab_npc_check on|off|reset` (Prüfer jedes Bild am Ende von `mp_npc_frame`; liest `bad` mit Grund `why`, `guard` mit
 `guard_why` = Eingriffe, die der Sync wegen einer Absturzbedingung ausgelassen hat, `done`/`refused` je Eingriff [place, follow,
 setpos, hold, release], `shut` = zurückgehalten in Pause/Gespräch/Überblendung/Szene, `phases` = Bewohner je Phase [WEG, RAUS, REIN,
