@@ -2,7 +2,7 @@
 
 Labor 2 (Port 7779), a = Host, b = Joinerin, zwei echte Spiele, Mod vom Zweig (Basis b33fd43). Messwerte über `mp_lab_ghost`
 (`off` gewählter Versatz, `def_blocked` alter fester Platz wäre belegt, `hit` gewählter Platz überlappt einen Szenendarsteller),
-Fotos beider Seiten angesehen. Fotos liegen in `/tmp/claude-1000/-home-baetz-ProtonDrive-Claude-Projekte-mistria-multiplayer/8e2238ac-c57c-42e9-960a-836f6907515e/scratchpad/sceneoverlap/`.
+Fotos beider Seiten angesehen. Fotos liegen im Labor-Arbeitsordner sceneoverlap/, nicht eingecheckt.
 
 | Szene | Ort | Messung | Fotos |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Gewählter Platz ist in keiner der Messungen belegt (`hit` immer falsch).
 ## Befunde
 
 - Absturz beider Spiele (`propery access on object without an instance`, `Mist/Std.gml:440`, `error_log.json` in
-  `/tmp/claude-1000/-home-baetz-ProtonDrive-Claude-Projekte-mistria-multiplayer/8e2238ac-c57c-42e9-960a-836f6907515e/scratchpad/sceneoverlap/crash-goto-in-scene-a.json` und `-b.json`): ich hatte `goto farm` per Konsole gegeben, während `adeline_quest_board` lief.
+  `crash-goto-in-scene-a.json` und `-b.json` (Labor-Arbeitsordner sceneoverlap/, nicht eingecheckt): ich hatte `goto farm` per Konsole gegeben, während `adeline_quest_board` lief.
   Das Szenenskript läuft im neuen Raum weiter und greift auf Darsteller zu, die es nicht mehr gibt. Regel: nie `goto` während einer Szene.
   Kein Fehler des Mods; Labor neu aufgesetzt.
 - Auffällig, ungeklärt: b zeigte bei `repair_the_inn_pt_2` nach dem Ortswechsel ins Gasthaus noch lange die Position vom Stadtplatz
