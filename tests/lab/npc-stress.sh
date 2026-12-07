@@ -60,14 +60,14 @@ watch() { local s; for ((s = 0; s < $1; s += 2)); do sleep 2; ok_now || return 1
 talk_of() { res "$1" mp_lab_npc_stats 'r["talk"]'; }
 close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && break; "$T" key "$i" e; sleep 0.4; done; unpause "$i"; }
 unpause() { # what the e key opened by the way near a villager (the inn's soup pot: yes/no textbox; the stove: cooking menu) pauses
-  # the game for good. A textbox: its second answer ("No"). Another menu (the door counts "paused", not asleep/day): Escape.
-  local i=$1 k c0 p0; for k in 1 2 3 4; do
-    c0="$(res "$i" mp_lab_npc_check 'r["clock"]')"; p0="$(res "$i" mp_lab_npc_check 'r["closed"].get("paused", 0)')"; sleep 1
-    [[ "$(res "$i" mp_lab_npc_check 'r["clock"]')" != "$c0" ]] && return 0
+  # the game for good. Seen by the door's "paused" count (the joiner's clock follows the host's even while paused). A textbox: its
+  # second answer ("No"); another menu: Escape. Never in a scene, asleep or a day change (those count other reasons).
+  local i=$1 k p0; for k in 1 2 3 4; do
+    p0="$(res "$i" mp_lab_npc_check 'r["closed"].get("paused", 0)')"; sleep 1
+    [[ "$(res "$i" mp_lab_npc_check 'r["closed"].get("paused", 0)')" == "$p0" ]] && return 0
     [[ "$(res "$i" mp_lab_intro 'bool(r["sc"])')" == False ]] || return 0
     if [[ "$(res "$i" mp_lab_intro 'r["tb"] is not None')" == True ]]; then "$T" click "$i" 1360 712; sleep 0.5; "$T" key "$i" e
-    elif [[ "$(res "$i" mp_lab_npc_check 'r["closed"].get("paused", 0)')" != "$p0" ]]; then "$T" key "$i" Escape
-    else return 0; fi
+    else "$T" key "$i" Escape; fi
     sleep 0.5
   done
 }
