@@ -12,12 +12,18 @@ function mp_local_pid() {
 
 // From where the stack lies, not final_x: a rebound changes final_x after landing (obj_item.gml:235), and a world copy or a
 // room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
-function mp_item_gid(inst, _x = undefined, _y = undefined) {
+function mp_item_gid(inst) {
     return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(_x ?? inst.x)) + ":"
-         + string(floor(_y ?? inst.y)) + ":"
+         + string(floor(inst.x)) + ":"
+         + string(floor(inst.y)) + ":"
          + string(inst.items.count()) + ":"
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
+}
+
+// The id of a stored ground entry: on the entry (a replayed isp) or on its item list, which the game keeps when it stores
+// and restores the stack (Items.gml:687-707), so the id survives a room change where the entry itself is rebuilt.
+function mp_lost_gid(e) {
+    return e[$ "mp_gid"] ?? e.items[$ "mp_gid"];
 }
 
 // Two stacks of the same item on one tile share a base; the #n suffix keeps them apart.
@@ -54,6 +60,7 @@ function mp_scan_items() {
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
             self.mp_gid = base + "#" + string(n);
+            self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {

@@ -18,7 +18,7 @@ function mp_world_lost_items(_grid) {
     var _gids = [];
     for (var _i = 0; _i < _grid.lost_items.count(); _i++) {
         var _e = _grid.lost_items.get(_i);
-        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); array_push(_gids, _e[$ "mp_gid"] ?? _e.items[$ "mp_gid"]); }
+        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); array_push(_gids, mp_lost_gid(_e)); }
     }
     var out = serialize_lost_items(_shared);
     // The id travels with the stack ("g"): the joiner's copy is rebuilt from x/y and a home room moves stacks (Grid.gml:520),
@@ -27,12 +27,15 @@ function mp_world_lost_items(_grid) {
     if _grid == GRID {
         with obj_item {
             if (!(self[$ "mp_private"] ?? false)) {
-                var _fly = self.move_x || self.move_y; // still flying: it lands on final_x/y and gets its id there
-                var _fx = _fly ? self.final_x : self.x, _fy = _fly ? self.final_y : self.y;
-                var _g = self[$ "mp_gid"] ?? (_fly ? mp_item_gid(self, _fx, _fy) + "#0" : undefined);
-                var _o = { x: _fx, y: _fy, items: mp_serialize_obj_item(self) };
-                if is_string(_g) { _o.g = _g; }
-                array_push(out, _o);
+                var _fly = self.move_x || self.move_y;
+                var _g = self[$ "mp_gid"];
+                // A stack still flying without an id stays out of the copy: its landing spot and number are the host's to
+                // pick, and its isp after the landing is newer than the copy (ev_seq), so the joiner gets it replayed.
+                if (!_fly || is_string(_g)) {
+                    var _o = { x: _fly ? self.final_x : self.x, y: _fly ? self.final_y : self.y, items: mp_serialize_obj_item(self) };
+                    if is_string(_g) { _o.g = _g; }
+                    array_push(out, _o);
+                }
             }
         }
     }
