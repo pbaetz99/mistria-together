@@ -101,6 +101,12 @@ function mp_npc_partner_ok() {
     return _p != undefined && string(_p[$ "mver"] ?? "") == DEULO_MP_VERSION;
 }
 
+// What the host's "nsy" says: the sync is on and has not switched itself off (rows and probes stop then; her stale rows must not pull her villagers back).
+function mp_npc_host_sends() {
+    var _st = global[$ "mp_npc"];
+    return mp_is_host() && deulo_mp_npc_sync_enabled() && !(_st != undefined && _st.off);
+}
+
 function mp_npc_fail(_st, _e) {
     _st.fails++;
     show_debug_message("[MOMI-MP] npc sync failed: " + string(_e));

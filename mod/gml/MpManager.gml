@@ -357,7 +357,7 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_npc_sig(), deulo_mp_npc_sync_enabled()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -377,7 +377,7 @@ function mp_write_state() {
         held:        _held,
         bob:         _bob,
         whost:       mp_is_host(),
-        nsy:         mp_is_host() && deulo_mp_npc_sync_enabled(), // the host's villager switch, the joiner follows it (MpMenu.gml)
+        nsy:         mp_npc_host_sends(), // the host's villager switch, the joiner follows it (MpMenu.gml)
         zz:          _zz,
         zw:          _zw,
         wthr:        _wthr,
