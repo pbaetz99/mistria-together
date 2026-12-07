@@ -89,6 +89,7 @@ Aufwände sind Schätzungen aus dem Lesen des Codes, nicht gemessen.
 - Stufe 2, gemeinsamer Fortschritt: Quests, Museum, Ansehen, Abgabekisten. Geld im Labor getestet.
 - Stufe 3, Beziehungen und Tiere: Herzen (Punkte im Labor getestet), Ehe, Tierkauf und Geburt.
 - Stufe 4, NPC-Positionen und Festivals. Mine bleibt getrennt.
+- Ruckeln der Joinerin in Szenen und Menüs: Ursache behoben (kein Dauer-Scan mehr bei Pause), im Labor gemessen; Hof-Takt heiß noch ca. 3,9 ms. Nachweis bei ihr live offen.
 
 ## 7. Nicht belegt
 

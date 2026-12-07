@@ -903,3 +903,13 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel: Nie eine Dauerlast (json_stringify großer Felder, Listenläufe) an `game_paused()` oder eine Szene hängen; Menüs melden ihre Änderungen über die Hooks.
 - Messwerkzeug: `mp_lab_prof` (on/off/take, MpLab.gml) mit Teil-Timern über `mp_job_done`; Commits 7eaead9, 33e3942.
 - Offen (REFINE LATER): `t2_read_world` (Faktennetz) ist ein einziger nativer Aufruf von 11 bis 15 ms alle 3000 Frames und nach jeder Szene; Kaltnetz alle 30 Frames noch 1,5 bis 2,8 ms je Hälfte; Schwimmen/Bad (Ort 84) im Labor nicht nachgestellt; 69 ms live nicht erreicht (Labor 5-6 ms, also Faktor mehr als 10 auf der Joinerin: Hofgröße, GC, Drosselung).
+
+### 07.12.2026 – Szenen-Lag, Nachbesserung nach Review (Zweig hotfix/scene-lag, Labor 8)
+- Fix 7c3efc4: `mp_scan_grid` setzt `mp_grid_scan_fc` nur noch bei einem Takt mit Signaturen (sonst übersprang `mp_grid_flush` nach einem Takt ohne Signaturen den Abgleich); `mp_scan_node_state(snap, _bulk)`: Truhen und Pflanzen heiß nur im 9-Frame-Takt, Trefferpunkte und Ess/Subs weiter jeden Takt.
+- Test d305107: `mp_lab_fill(truhen, pflanzen, items, radius)` (MpLab.gml) füllt einen Labor-Hof (20 Truhen, 156 Pflanzen, 150 Bodengegenstände gemessen).
+- Zahlen (Labor 8, Beitretende, Hof gefüllt, avg us): `sg_nstate` heiß 1331 -> 501; Takt heiß 4,10 -> 3,93 ms (Ziel unter 3 ms verfehlt: `sg_hps` ca. 0,86 ms, `sg_kept`, `sg_tsig` bleiben); ruhig 1,08 ms; Pausenmenü 0,94 ms; Szene allein auf b 0,83 vorher, 1,34 nachher (Labor-Rauschen, n=400); `scan_items` 150 bis 180 us, nicht geändert. Das Labor ist auf 60 fps gedeckelt (frame_dt 16,67 ms), das Frame-Ziel hat darum keine Trennschärfe; die 69 ms live sind nicht nachgestellt.
+- 2d171a2 plus diese Änderung ist nur eine Teillösung; der Nachweis steht live bei der Joinerin aus.
+- Nicht belegt: gemeinsame Szene (`repair_the_bridge_pt_2` auf a, beide im Hof) zweimal ungültig, weil b noch in der vorigen Szene stand (pause 5); nicht wiederholt.
+- Regel: `farm_introduction` nie auf b auslösen, solange ein Start-Tag-Gespräch („fainted“) läuft: Vanilla-Absturz ConversationDriver.gml:94, kein Mod-Fehler (Bericht: scratchpad `crash-b-0041-vanilla-conversation.json`, nicht ins Repo).
+- REFINE LATER: ganze Raster als json-String je heißem Takt (Punkt 5); `t2_read_world` nativ 14 bis 15 ms Labor, ca. 100 ms bei ihr (Punkt 6: Zähler/Dirty-Rechtecke, Fakten erst lesen, wenn die Figur sich bewegt); `sg_hps` und `sg_kept` heiß.
+- Sicherung/Rückstellung: Labor 8 gestoppt (PID), Saves aus `~/.cache/mistria-lab8/pre-scenelag2/{a,b}-saves` zurückgespielt und verglichen.

@@ -228,7 +228,7 @@ function mp_scan_grid(_force = false) {
     var _kept = !_sig || mp_grid_nodes_kept(prev);
     if _sig { mp_job_done("sg_kept", _tk); }
     if _kept {
-        global.mp_grid_scan_fc = _fc;
+        if _sig { global.mp_grid_scan_fc = _fc; } // a tick without the signatures is no complete scan: a partner event must still flush
         var _tg = get_timer();
         for (var i = 0; i < array_length(prev.hps); i++) {
             var e = prev.hps[i];
@@ -239,7 +239,7 @@ function mp_scan_grid(_force = false) {
             e.hp = h;
         }
         mp_job_done("sg_hps", _tg); _tg = get_timer();
-        mp_scan_node_state(prev);
+        mp_scan_node_state(prev, _sig);
         mp_job_done("sg_nstate", _tg); _tg = get_timer();
         mp_housing_scan_subs(prev);
         mp_job_done("sg_housing", _tg);
@@ -284,9 +284,10 @@ function mp_scan_grid(_force = false) {
     global.mp_grid_base = cur;
 }
 
-// Chest slots and crop states of the snapshot's nodes against their last signatures.
-function mp_scan_node_state(snap) {
-    for (var i = 0; i < array_length(snap.chests); i++) {
+// Chest slots and crop states of the snapshot's nodes against their last signatures. _bulk false (hot tick without the signatures):
+// only the cheap supply checks; chest and crop signatures cost 0.1 ms per chest/crop and run once per MP_GRID_HOT_SIG_FRAMES.
+function mp_scan_node_state(snap, _bulk = true) {
+    for (var i = 0; _bulk && i < array_length(snap.chests); i++) {
         var cc = snap.chests[i];
         var np = cc.node;
         var ckey = string(cc.tlx) + ":" + string(cc.tly);
@@ -313,7 +314,7 @@ function mp_scan_node_state(snap) {
         mp_ess_check(sc.tlx, sc.tly, mp_ess_child(sc.node), true);
     }
 
-    for (var i = 0; i < array_length(snap.crops); i++) {
+    for (var i = 0; _bulk && i < array_length(snap.crops); i++) {
         var pc = snap.crops[i];
         var pn = pc.node;
         var pkey = string(pc.tlx) + ":" + string(pc.tly);

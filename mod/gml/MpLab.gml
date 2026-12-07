@@ -737,6 +737,35 @@ function mp_lab_blueprint(_r) {
     return "no space";
 }
 
+// Load-test farm: up to _chests chests (4x2 cells), _crops hoed and sown turnips (hoe_worn and seed_turnip from the bag) and _items ground
+// stacks within _r tiles of the player; blocked tiles are skipped. Returns what was placed.
+function mp_lab_fill(_chests, _crops, _items, _r) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    var _tx = floor(obj_ari.x / 16), _ty = floor(obj_ari.y / 16);
+    var _out = { chests: 0, crops: 0, items: 0 };
+    var _cid = string_to_object_id("basic_wood_chest_light");
+    var _south = string_to_cardinal("south");
+    for (var _dy = -_r; _dy <= _r && _out.chests < _chests; _dy += 2) {
+        for (var _dx = -_r; _dx <= _r && _out.chests < _chests; _dx += 3) {
+            if GRID.write_node((_tx + _dx) * 2, (_ty + _dy) * 2, _cid, _south) != undefined { _out.chests++; }
+        }
+    }
+    for (var _dy = -_r; _dy <= _r && _out.crops < _crops; _dy++) {
+        for (var _dx = -_r; _dx <= _r && _out.crops < _crops; _dx++) {
+            var _cx = (_tx + _dx) * 2, _cy = (_ty + _dy) * 2;
+            var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+            if _ni == undefined || !can_hoe_node(GRID, _ni) { continue; }
+            mp_lab_use_item("hoe_worn", _dx, _dy);
+            if mp_lab_use_item("seed_turnip", _dx, _dy) == string(UseItemSuccess.RemoveLater) { _out.crops++; }
+        }
+    }
+    for (var _i = 0; _i < _items; _i++) {
+        drop_item(string_to_item_id("ore_stone"), obj_ari.x + (_i mod 20 - 10) * 12, obj_ari.y + (_i div 20 - 5) * 12);
+        _out.items++;
+    }
+    return _out;
+}
+
 // Farm and house state outside the grids (FarmExpansion.gml:1, Decor.gml:47-48), recipes of the two house parts.
 function mp_lab_flags() {
     return {
@@ -1297,6 +1326,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
+        mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
