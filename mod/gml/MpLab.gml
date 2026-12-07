@@ -1257,6 +1257,38 @@ function mp_lab_drop(_name, _n, _dx) {
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
+// Lab: the ground of location _loc without being there: units of _name in the stored list (plus the live stacks when this
+// is the current room), and each stored entry as "entry-id|list-id xcell xN".
+function mp_lab_lost(_loc, _name) {
+    var _id = string_to_item_id(_name);
+    var _g = GRIDS[_loc];
+    if _g == undefined { return "no grid"; }
+    var _n = 0, _desc = [];
+    for (var _j = 0; _j < _g.lost_items.count(); _j++) {
+        var _e = _g.lost_items.get(_j);
+        var _u = 0;
+        for (var _k = 0; _k < _e.items.count(); _k++) { if _e.items.get(_k).item_id == _id { _u += 1; } }
+        _n += _u;
+        array_push(_desc, string(_e[$ "mp_gid"]) + "|" + string(_e.items[$ "mp_gid"]) + " x" + string(floor(_e.x)) + " n" + string(_u));
+    }
+    var _live = 0;
+    if CURRENT_LOCATION_ID == _loc { with obj_item { for (var _i = 0; _i < self.items.count(); _i++) { if self.items.get(_i).item_id == _id { _live += 1; } } } }
+    return { stored: _n, live: _live, e: _desc };
+}
+// Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
+function mp_lab_fly(_name, _fx, _fy) {
+    var _inst = instance_create_layer(obj_ari.x, obj_ari.y, "Instances", obj_item);
+    _inst.final_x = _fx;
+    _inst.final_y = _fy;
+    _inst.wait_time = -300; // the long lerp must not end in the thrower's magnet
+    _inst.setup(List(new LiveItem(string_to_item_id(_name))));
+    return [obj_ari.x, obj_ari.y, _fx, _fy];
+}
+function mp_lab_clock_stop(_stop, _set = undefined) {
+    CLOCK.time_stopped = bool(_stop); // a long test round must not run into the 2 am day end
+    if (_set != undefined) { CLOCK.time = int64(_set); }
+    return [CLOCK.time_stopped, CLOCK.time];
+}
 function mp_lab_gids() {
     var _out = [];
     with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " id" + string(id) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y) + " fx" + string(self.final_x) + " fy" + string(self.final_y) + " mv" + string(self.move_x || self.move_y) + " ch" + string(self.lerping_to_player) + " w" + string(self.wait_time)); }
@@ -1401,6 +1433,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
         mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
+        mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
+        mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
+        mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });

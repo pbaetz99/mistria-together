@@ -1683,9 +1683,33 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 - Nicht versucht (selten, braucht viele Abbilder), offen.
 
 ### G1 Lose Stapel vermehren sich nicht bei Neuabgleich
-- Schritte: beide im Spielerhaus (loc 66); `mp_lab_drop basic_wood 6 400` bei a (Stapel bei x ab 500, außerhalb der begehbaren Fläche), danach mindestens fünfmal `mp_lab_resync` bei b (je 14 s warten), `mp_lab_ground basic_wood` bei a und b. Zweiter Durchlauf: b hält die Kopie mit Esc ausstehend, lässt `mp_lab_drop basic_wood 3 120` fallen, Esc zu. Dritter: `mp_lab_drop basic_wood 6 120` bei a und gleichzeitig `mp_lab_resync` bei b (Wurf im Flug), auf der Farm.
+- Schritte: beide im Spielerhaus (loc 66); `mp_lab_drop basic_wood 6 400` bei a (Stapel bei x ab 500, außerhalb der begehbaren Fläche), danach mindestens fünfmal `mp_lab_resync` bei b (je 14 s warten), Einheiten bei a und b zählen (`mp_lab_lost 66 basic_wood`: gespeichert plus liegend). Zweiter Durchlauf: b hält die Kopie mit Esc ausstehend, lässt `mp_lab_drop basic_wood 3 400` fallen, Esc zu. Dritter: `mp_lab_drop basic_wood 6 400` bei a und gleichzeitig `mp_lab_resync` bei b (Wurf im Flug), auf der Farm, dreimal.
 - Erwartet: Einheiten gleich bei a und b und stabil; was die Joinerin beim Verschieben aufhebt (Rucksack b), fehlt gleichmäßig am Boden. Eigene 3 Stapel bleiben genau einmal. Farm, Flug: 6/12/18 bei beiden.
-- Ergebnis 07.12.2026 (Labor 9): vorher (928f724) 6 -> a 12/b 6 -> 18/12 -> 24/18; nachher 9 Neuabgleiche + 3 nach der Nacht: a=b, nichts wächst (die erste Kopie nahm die Joinerin eine auf den Weg geschobene Einheit in den Rucksack); B3/F2 12/12; Farm im Flug 6/12/18 bei beiden. Im Haus bleibt im Flugfenster selten ein Zwilling, der mit der nächsten Kopie verschwindet.
+- Ergebnis 08.12.2026 (Labor 9, nach den Review-Befunden, Spielzeit mit `mp_lab_clock_stop 1` eingefroren): Haus 6 -> a 4/b 4 nach der ersten Kopie (zwei in b's Rucksack), danach sechs Neuabgleiche 4/4; Wurf bei ausstehender Kopie 7 -> 10/10, zwei weitere Neuabgleiche 10/10; Farm im Flug 6/12/18 bei beiden. Vor 4.7 (928f724): 6 -> a 12/b 6 -> 18/12 -> 24/18.
+- Absturz-Regel (08.12.2026, Bericht `tests/lab/runs/2026-12-08-crash-take-item-void.json`): nie `mp_lab_take_item` aufrufen, solange Stapel außerhalb der begehbaren Fläche liegen (Haus, x ab 500): der Helfer stellt die Figur dorthin, das Spiel meldet „We are in the void“ im Dauerfeuer und stirbt mit „50 > 49 in clamp“. Vor dem Aufräumen im Haus die Stapel nicht per Helfer einsammeln, sondern Neustart oder nur Rucksack leeren.
+
+### G2 Lose Stapel: Host nicht im Raum, mehrere Kopien
+- Schritte: beide im Spielerhaus; a lässt `mp_lab_drop basic_wood 6 120` fallen, geht auf die Farm (32). b fordert dreimal `mp_lab_resync` an (je 10 s), geht auf die Farm und wieder ins Haus. `mp_lab_lost 66 basic_wood` bei a (Einträge mit Kennung) und bei b.
+- Erwartet: gespeichert bei a bleibt 6 (kein Zwilling), b 6 liegend, `live` bei a nach b's Wiedereintritt 0.
+- Befund vorher (Review 1, Befund 2): a 6 -> 12 -> 18 -> 24 gespeichert über drei Kopien, weil die Liste des Hosts nie eine Kennung bekam und b's neues `isp` im nicht aktuellen Raum nur über x/y verglichen wurde.
+- Ergebnis 08.12.2026 (Labor 9): Kopie 1, 2, 3 und nach dem Wiedereintritt gespeichert 6, live 0 (bei a und b 6); Kennung `#0` je Stapel unverändert.
+
+### G3 Lose Stapel: Host hebt auf, während b woanders ist, danach Kopie
+- Schritte: beide im Spielerhaus bzw. auf der Farm; a lässt Holz fallen, b erhält eine Kopie und geht in eine andere Ortschaft (27), a hebt den Stapel auf (Rucksack a), b kommt zurück. Einheiten bei a und b, `mp_lab_lost` bei b.
+- Erwartet: der Stapel verschwindet bei b genau einmal (`ipk` trifft den gespeicherten Eintrag über die Listenkennung), Rucksack a hat ihn, am Boden 0/0.
+- Befund vorher (Review 1, Befund 1): b behielt 6 gespeichert, nach der Rückkehr lagen sie doppelt.
+- Ergebnis 08.12.2026 (Labor 9): nach dem Aufheben a 0, b 0 (`stored` 0, `live` 0, `e` leer); nach der Rückkehr 0/0, Rucksack a 6.
+
+### G4 Lose Stapel: Wurf im Flug gegen Kopie
+- Schritte: (a) `mp_lab_drop basic_wood 6 120` bei a gleichzeitig mit `mp_lab_resync` bei b, Abstand 0 s und 0,4 s, Farm und Haus, b im Raum; dazu 66 mit Abstand 400. (b) `mp_lab_fly basic_wood x y` bei a zweimal auf denselben Fleck (zweiter Wurf gleichzeitig mit `mp_lab_resync`, 0, 0,3, 0,6 s), Fleck frei von Hindernissen (der Helfer wirft zufällig in Bäume und Möbel: ein Hindernis lenkt den Stapel zurück zur Werferin, dann hebt sie ihn auf; Wurf mit `wait_time` -300). Stapel pro Sekunde zählen.
+- Erwartet: nie mehr als geworfen, a gleich b, auch nicht vorübergehend. Endwert entweder alle Stapel auf beiden oder gleichzeitig weg, wenn ein Spieler sie aufhebt (Rucksack a zählt sie).
+- Befund vorher (b): a/b 2/3 am Ende (geratene Kennung `#0` gegen Host `#1`).
+- Ergebnis 08.12.2026 (Labor 9): (a) 32/0: 6/6, 32/0,4: 6/6, 66/0: 6/6 dann 2/2 (vier aufgehoben), 66/0,4: 6/6, 66/0,4 mit 400: 6/6; Höchstwert nie über 6, nie b größer a. (b) 11 Läufe, am Ende 2/2 (7 Läufe) oder beide 0/0 mit 2 im Rucksack a (4 Läufe, Hindernis oder Magnet); Höchstwert nie über 2/2, nie Zwilling.
+
+### G5 Lose Stapel: b wirft, während ihre Kopie aussteht (B3/F2)
+- Schritte: b drückt Esc (Menü hält die Kopie), `mp_lab_resync` bei b, `mp_lab_drop basic_wood 3 400` bei b, Esc zu, 25 s zählen; Farm und Haus.
+- Erwartet: der Wurf existiert genau einmal bei a und b (3/3), Rucksäcke 0.
+- Ergebnis 08.12.2026 (Labor 9): Farm 3/3, Haus 3/3, Farm 3/3, Haus 3/3 (mit Abstand 400); mit Abstand 120 vier Läufe a gleich b (3/3, 0/0, 0/0, 2/2: aufgehoben, beide Seiten gleich); nie 6/3 oder 3/0.
 
 ### F16 Rest
 - Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
