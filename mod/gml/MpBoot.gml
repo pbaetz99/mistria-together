@@ -52,6 +52,7 @@ function deulo_multiplayer_frame() {
     var _t = _now_us; // the "f_*" job timers below show where a frame's own cost goes (mp_lab_prof)
     if (_rt[$ "prof"] != undefined) { mp_prof_add("frame_dt", _dt_us); }
     if (_rt[$ "clkp"] != undefined) { mp_lab_clk_frame(_rt.clkp, _dt_us); }
+    if (global[$ "mp_lab_rec"] != undefined) { mp_lab_rec_frame(); }
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
