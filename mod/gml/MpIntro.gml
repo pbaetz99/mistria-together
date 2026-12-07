@@ -67,12 +67,13 @@ function mp_scene_install() {
     show_debug_message("[MOMI-MP] scene gate on (request_scene wrapped)");
 }
 
-// The game's own request_scene; in_req lets its run_scene pass mp_scene_run. A throw leaves in_req set: the
-// direct scenes then start ungated (fail open) until the next start here.
+// The game's own request_scene; in_req lets its run_scene pass mp_scene_run. A throw (a scene whose actors are not in
+// this room) clears in_req and goes on, so the direct scenes stay gated.
 function mp_scene_start_raw(_sc) {
     var _st = global.mp_scene;
     _st.in_req = true;
-    var _ok = MIST.__mp_request_scene(_sc);
+    var _ok = false;
+    try { _ok = MIST.__mp_request_scene(_sc); } catch (_e) { _st.in_req = false; throw _e; }
     _st.in_req = false;
     return _ok;
 }
@@ -221,7 +222,7 @@ function mp_scene_wait_toast() {
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
     var _text = (mp_scene_partner() != undefined)
         ? deulo_mp_tr("scene_waiting", [deulo_mp_partner_name()])
-        : deulo_mp_tr("scene_waiting_off", [deulo_mp_partner_name_start()]);
+        : deulo_mp_tr("scene_waiting_off", [mp_presence_name() ?? deulo_mp_partner_name_start()]); // the name is remembered after a drop
     create_notification(ANCHOR.wrap_for_local(_text), MP_SCENE_TOAST_DUCK);
 }
 
