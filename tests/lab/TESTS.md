@@ -1598,3 +1598,38 @@ Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b
 - Schritte: a erntet Heidelbeer- und Wildbeerbusch hintereinander, nach 1,5 s `info` auf b für beide. Später `ripe` auf a (Wachstum über `level_up_bush`), `info` auf b im 0,3-s-Takt.
 - Erwartet: beide `dc` 0 bei b, `pick` „not ripe“; nach `ripe` wird `dc` 3 bei b binnen 0,3 s (gemessen 0,22 s).
 - Offen: `ripe` auf dem Glühbeerbusch bricht im Spiel (Bushes.gml:167) bei der Laborhilfe ab, der Zustand wird trotzdem übertragen.
+
+## Offene Befunde auf Beta 4.5 (Zweig lab/b45-offen, Labor 4, 07.12.2026)
+
+Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6824f96 (F4). Bericht: `tests/lab/runs/2026-12-07-b45-offen.md`.
+
+### F1 Joinerin stürzt nach `npc set_spouse` (Pathfinding.gml:125/135)
+- Schritte: Host `npc set_spouse adeline`, Szene durchklicken, Host zur Farm, Joinerin geht auf 6:10 weiter; dazu Variante Laden (b neu starten).
+- Erwartet: b lebt, höchstens eine Zeile „[MOMI-MP] no map route“, Probe `map_path_none` 1.
+- Ergebnis: ohne Fix stürzt b (`No path could be constructed`, Karte hat keine Kante Haus -> Stadt). Mit Fix `map_path_none` 1, b lebt, Laden-Variante 60 s ohne Absturz. Kein Absturz auch mit zusätzlich aufgespieltem 44de502 (Reina `npc set_spouse reina`, b landet auf roommate_schedule, keine „no map route“-Zeile). Nicht einzeln geprüft: `player give_child ellie`, `npc_sync` aus (der Haken ist allgemein).
+- Offen: bei b steht Adeline bis zum Tageswechsel in der Stadt, bei a im Haus.
+
+### F2 Wurf bei Weltabbild geht nicht verloren
+- Schritte: `mp_lab_drop` 3 `basic_wood` bei a, Weltabbild über Esc-Menü, danach zwei weitere Abbilder und weitere Würfe.
+- Erwartet: a und b zählen gleich. Gemessen: ohne Fix a=3 b=0; mit Fix a=3 b=3, Abbilder 2 und 3 a=3 b=3, +2 Würfe 5/5, Wurf des Hosts 6/6.
+
+### F3 Geschenk-Rennen
+- Schritte: Relay von b einfrieren (`kill -STOP`, unter 8 s), beide schenken demselben Dorfbewohner, auftauen, Herzen lesen.
+- Erwartet: Herzen beider addiert, bei beiden gleich. Ohne Fix: der größere Wert gewinnt (ein Geschenk verloren). Mit Fix addieren sich beide; nacheinander geschenkt (ein Geschenk am Tag) unverändert.
+
+### F4 Kauf über die gemeinsame Börse
+- Schritte: beide kaufen gleichzeitig mehr, als die Börse trägt (Relay von b eingefroren).
+- Erwartet: Börse nicht unter 0 gedrückt, kein Gold aus dem Nichts. Ohne Fix klemmt `set_gold` (Ari.gml:362) bei 0 und die Differenz fehlt bei der Gegenseite. Mit Fix hält der Host den Fehlbetrag als Schuld, neues Gold zahlt sie zuerst ab, die gesendete Börse ist Guthaben minus Schuld; bei a und b gleiches Gold.
+
+### F5 Minenboden 10: Text nur für den ersten Spieler (DungeonRunner.gml:115)
+- Nicht gebaut: Entwurfsfrage (jede Spielerin hat ihre eigene Mine). Offen.
+
+### F6 Doppeltes Aufheben / Ernte beim schlafenden Host
+- Doppeltes Aufheben: mit dem Laborhelfer nicht auszulösen (nicht reproduziert). Ernte bei schlafendem Host: kein reifes Beet vorhanden, im Labor nicht prüfbar.
+
+### F7 Sprungkennungen nach Weltabbild (selten)
+- Nicht versucht (selten, braucht viele Abbilder), offen.
+
+### F16 Rest
+- Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
+- „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
