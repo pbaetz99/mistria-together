@@ -590,6 +590,8 @@ function mp_lab_npc_all() {
 // One villager by name or number, in full: the data, the instance, what the sync holds for it.
 function mp_lab_npcs(_which) {
     var _st = mp_npc_st();
+    var _act = undefined;
+    try { _act = T2R.schedule_current_action(is_real(_which) ? _which : string_to_npc_id(string(_which))); } catch (_e) { _act = "ERR " + string(_e); }
     var _i  = is_real(_which) ? _which : string_to_npc_id(string(_which));
     var _n  = NPCS[_i];
     var _obj = npc_id_to_gm_obj_id(_i);
@@ -599,6 +601,7 @@ function mp_lab_npcs(_which) {
         schedule: T2R.schedule_name(_i), arrived: T2R.schedule_current_action_has_arrived(_i), itinerary: _n.itinerary != undefined,
         brain_dead: _n.brain_dead, brain_in: _n.brain.ticks_until_run, anim: _n.animation, card: _n.cardinality,
         inst: (_in == undefined) ? undefined : { x: round(_in.x), y: round(_in.y), state: _in.fsm.current_state_id() },
+        act: _act, spouse: _n.is_spouse(), roommate: _n.is_roommate(),
         hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i],
     };
 }

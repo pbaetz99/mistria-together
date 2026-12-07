@@ -440,7 +440,11 @@ function mp_ev_ack() {
     if _p == undefined || mp_world_apply_pending() { return undefined; }
     var _pid = string(_p[$ "player_id"]);
     var _n   = global.mp_evseq_by_pid[$ _pid];
-    return (_n == undefined) ? undefined : [global.mp_evsess_by_pid[$ _pid], _n];
+    if _n == undefined { return undefined; }
+    // Host, after building a copy: she replays her events above its mark onto it (mp_world_replay_own), so she must still have them.
+    var _jk = global[$ "mp_snap_jack"];
+    if mp_is_host() && is_real(_jk) && current_time() < global.mp_trim_until { _n = min(_n, _jk); }
+    return [global.mp_evsess_by_pid[$ _pid], _n];
 }
 
 // A world copy was built at event _seq. Its joiner may apply it much later (the relay asks for a copy on every reconnect, the game
