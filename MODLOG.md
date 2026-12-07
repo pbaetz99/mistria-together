@@ -12,6 +12,15 @@ Zwei Labor-Fixes auf 5.2.0-beta4.5 (c20f085), je `cherry-pick -x`, sofort live:
 
 Stand c20f085, Labor 1 (Port 7778), zwei echte Spiele. Alle Fälle der fünf Hotfix-Zweige (CK1, CK2, R12, SD1, BB1 bis BB4, L6a), Schalter `npc_sync`/`npc_sync2`, Rauchtest K1 bis K5 und Regression Tagesende, Museum T1/T2, Siegel T3 bestanden, keine Korrektur nötig. Lag der Joinerin: `t_tick` 0,9 ms in Ruhe, Menü und Szene, 3,10 ms im Mittel bei Dauer-Werkzeugnutzung (Ziel 3 ms knapp verfehlt, Zweig maß 3,93 ms). Nicht prüfbar im Labor: Windows-Joinerin, Steam-Einladung. Bericht: `tests/lab/runs/2026-12-07-b45-hotfix.md`.
 
+## 07.12.2026 – Labor Beta 4.5, Spur b45-test1 (Zweig lab/b45-test1)
+
+Lauf: H2, H3, H4, B3, B5, B6, B8, B18, B23, CA2 bis CA22 (Auswahl), SD1 bis SD8 (Auswahl); Ergebnisse je Test in `tests/lab/TESTS.md`, Lauf in `tests/lab/runs/2026-12-07-b45-test1.md`.
+- B3 Fehler, behoben (def8508): `mp_ev_trim` (MpMutations.gml) kürzte bei der Joinerin eigene Ereignisse, während die Weltkopie wartete; jetzt Rückkehr bei `mp_world_apply_pending()`. Live (c20f085) hat die Kürzung ohne Sperre: für 4.6 übernehmen.
+- Regel: nie `farm_introduction` per `mp_lab_trigger` auslösen (Vanilla-Assert Std.gml:403 „we could not pathfind because: 1“, Absturz zweimal, im Haus und auf der Farm).
+- Regel: Feste Relays (`host`/`join` mit `--code`) löschen `mp_status.json` beim Beenden und melden `port_busy` nicht; für B23 den AutoRelay mit `--port`, `--dir`, `--code` nutzen.
+- Neue Laborhilfen: `mp_lab_where` (+`dyn`), `mp_lab_ctrl`, `mp_lab_save_here`.
+- Offen: SD4 Szenenteil, CA22 viele Truhen, Beta-3-Vergleich in SD1/SD7 (Labor geteiltes Mod-Verzeichnis), B6 Relay-Neustart und Steam-Haken.
+
 ## 07.12.2026 – 5.2.0-beta4.5
 
 Zusammengeführt (je `git merge --no-ff`, Basis b33fd43 = 5.2.0-beta4.4):

@@ -225,7 +225,7 @@ function mp_lab_role(_r) {
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
-    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS };
+    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1 };
 }
 
 // ---------------------------------------------------------------- story, letters, turn-in boxes
@@ -1405,6 +1405,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use_item", mp_lab_use_item, { description: "use the slot holding an item on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
+        mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
@@ -1439,4 +1441,17 @@ function mp_lab_hp(_l0, _x0, _y0, _l1, _x1, _y1) {
         array_push(_res, string(_pts[_i][0]) + "x" + string(_pts[_i][1]) + " " + _o);
     }
     return { names: _ls, wake: [_w.location_id, _w.pos.x, _w.pos.y], bed: player_bed(), res: _res };
+}
+
+// Confirm the address (_what "ip") or the invite code ("code") in the Co-op menu as a typed entry would; returns the control sequence number.
+function mp_lab_ctrl(_what, _val) {
+    if (_what == "ip") { deulo_mp_apply_ip(_val); } else { deulo_mp_apply_join_code(_val); }
+    return __deulo_multiplayer_runtime().control_seq;
+}
+
+// Write a manual save with the player standing in the current room (the journal only saves at home), then Continue starts there.
+function mp_lab_save_here() {
+    ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
+    save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
+    return "saved at " + string(CURRENT_LOCATION_ID);
 }
