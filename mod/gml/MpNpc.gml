@@ -600,6 +600,8 @@ function mp_lab_npcs(_which) {
         brain_dead: _n.brain_dead, brain_in: _n.brain.ticks_until_run, anim: _n.animation, card: _n.cardinality,
         inst: (_in == undefined) ? undefined : { x: round(_in.x), y: round(_in.y), state: _in.fsm.current_state_id() },
         hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i],
+        roommate: _n.is_roommate(), nsched: _n[$ "schedule_name"], ah: _n.activity_handler.state,
+        fsched: T2R.read(format("{NpcId}_schedule", _i)), fstat: T2R.read(format("{NpcId}_status", _i)),
     };
 }
 
