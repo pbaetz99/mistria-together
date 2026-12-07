@@ -495,6 +495,17 @@ function mp_lab_qc(_q, _add = 0) {
     return _out;
 }
 
+// Lab: feed a p_qc event (a joiner's delta d, or the host's left) straight into the apply path, as if the partner had sent it.
+// _st/_d/_left of -999999 are left out of the event; _q "" leaves out the quest key (trust-boundary cases).
+function mp_lab_qc_ev(_q, _st, _key, _d, _left) {
+    var _ev = { k: "p_qc", key: _key };
+    if (_q != "") { _ev.q = _q; }
+    if (_st != -999999) { _ev.st = _st; }
+    if (_d != -999999) { _ev.d = _d; }
+    if (_left != -999999) { _ev.left = _left; }
+    return mp_progress_apply_event(_ev);
+}
+
 // Turn in the running stage of quest _q like the game does on a talk or a board tap: only when its requirements
 // are met, then progress() and its output (rewards, next stage or completion).
 function mp_lab_qturnin(_q) {
