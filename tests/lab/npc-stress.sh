@@ -253,6 +253,26 @@ run_S8() { # Beschleunigt (alles, auch L-N5): 3 echte Minuten je Tag, 20 Minuten
   return $r
 }
 
+run_FREE() { # Free play (not in RUNS): rooms of both sides (every third step the same room), talks and gifts on b, day changes; FREE_MIN minutes
+  local rooms=(town inn general_store_store beach farm player_home blacksmith_store bathhouse) who=(hemlock adeline) end k=0 ra rb n
+  end=$((SECONDS + 60 * ${FREE_MIN:-15})); n=${#rooms[@]}
+  while (( SECONDS < end )); do
+    k=$((k + 1)); ra="${rooms[RANDOM % n]}"; rb="${rooms[RANDOM % n]}"; (( k % 3 == 0 )) && rb="$ra"
+    con a "goto $ra"; con b "goto $rb"; watch 6 || return 1
+    if (( k % 2 == 0 )); then # talk on b to a villager in whatever room it stands
+      con b "goto ${who[RANDOM % 2]}"; sleep 1; "$T" key b e; sleep 1; close_talk b; watch 3 || return 1
+    fi
+    if (( k % 5 == 0 )) && [[ -n "${GIFT:-}" ]]; then
+      con b "goto ${who[RANDOM % 2]}"; sleep 1; call b mp_lab_gift "${who[RANDOM % 2]}" "$GIFT" >/dev/null; watch 6 || return 1; close_talk b; watch 3 || return 1
+    fi
+    if (( k % 20 == 0 )); then # a day change: the host jumps to 23:50 and sleeps
+      (( $(res a mp_lab_npc_check 'r["hour"]') < 23 )) && con a "clock jump 23 50"
+      watch 20 || return 1; next_day || return 1
+    fi
+    echo "$(date +%T) free step $k a=$ra b=$rb bad_b=$(res b mp_lab_npc_check 'r["bad"]')"
+  done
+}
+
 # ---- Rahmen ----
 
 save_evidence() {
