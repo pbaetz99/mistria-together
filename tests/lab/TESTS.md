@@ -1730,3 +1730,124 @@ Nicht im Labor gelaufen (Stand 06.12.2026): xUnit (Relay) und gmlcheck grün; Mo
 - Schritte: (a) beide Spieler wechseln den Raum und schlafen (Tageswechsel); (b) Config `diag_reports` auf false, Spiel neu starten, DG2 wiederholen; (c) alle Berichte beider Seiten mit grep nach dem Labor-Home-Pfad, der Labor-IP und dem Join-Code durchsuchen; (d) alter Host (r52b4) mit neuer Joinerin: DG2.
 - Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter.
 - Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG.
+
+## Szenen nur gemeinsam, Quests gemeinsam (Zweig feat/b48-scenes, 5.2.0-beta4.8)
+
+Alle Fälle: noch nicht im Labor gelaufen (Stand 07.12.2026). Plan: `docs/PLAN-SCENES-TOGETHER.md`. Voraussetzung: `tools/lab-up.sh` im eigenen Labor
+(a = Host, b = Joinerin, verbunden), jeder Aufruf mit der Umgebung des eigenen Labors. Helfer: `mp_lab_intro` (neu: `qn` Zahl der Halten, `due` Liste
+der fälligen Szenen, `sw` die Szene, die der Partner als „wartet“ sieht), `mp_lab_gate <szene>` (Antwort des Gates, nur lesend), `mp_lab_due <szene>`
+(Anfrage wie ein Gespräch oder Siegel; `mp_lab_due <szene> direct` wie eine Schlüsseltür), `mp_lab_due_clear`, `mp_lab_trigger`, `mp_lab_scene`,
+`mp_lab_qc <quest> [n]` (Zähler: `cur`, `needed`, `left`; mit n den eigenen Zähler erhöhen), `mp_lab_qturnin <quest>` (Etappe abgeben wie das Spiel).
+Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|error"`. Nie `farm_introduction` auslösen. Die Fälle G3, Q4 und Q5b
+(Szene spielt allein ohne Verbindung) gelten ab 4.8 nicht mehr: erwartet wird ST2.
+
+### ST1 Auslöser wartet, Partner kommt, Start auf beiden (Rückfall G1, G2, TP1, TP3)
+- Schritte: G1 und G2 wie oben (`repair_the_bridge_pt_2`, a wartet, b anderer Ort), aber b kommt über das Angebot: 6 s warten, `lab.sh key b e` („Go there“).
+- Erwartet: a Toast „Waiting for <Name von b> to arrive...“, `wait` gesetzt, a läuft frei (`mp_lab_where` ändert sich beim Laufen), Uhr von a läuft weiter.
+  Nach der Ankunft von b Szene auf beiden, Log a „starts on both“, Log b „started with the partner“, danach `history: true` auf beiden, kein zweiter Start.
+
+### ST2 Ohne Verbindung wartet die Szene weiter (ersetzt G3, Q4)
+- Schritte: (a) Relay von b über die PID aus der pid-Datei des eigenen Labors beenden, 8 s warten. Auf a `mp_lab_trigger beach_secret` (noch nicht gesehen).
+  (b) Wie Q1 Schritt 1 bis 4 (a hält `museum_donation_wanted`), dann das Relay von b beenden, 10 s warten. (c) Relay von b wieder starten, b in den Raum von a.
+- Erwartet: (a) keine Szene, Toast „<Name von b> is not connected. This scene waits until you're both here.“ (vor dem ersten Kontakt „Your partner is
+  not connected. …“), `wait: "beach_secret"`, `mp_lab_gate beach_secret` → `gate: "wait"`, `partner: false`. (b) `qh` bleibt gesetzt, `qloc: -7777`, keine Szene,
+  a läuft frei. (c) Szene startet auf beiden, Quest einmal weiter, Gold einmal.
+
+### ST3 Ausweg: weggehen, später wiederkommen
+- Schritte: a wartet wie ST1 (Auslöser) und wie Q1 (Quest-Bereich). a verlässt den Raum (`lab.sh cmd a "goto farm"`), kommt zurück.
+- Erwartet: nach dem Verlassen `wait: ""`, `qn: 0`, Ziel der Quest wieder am echten Ort; kein Fenster, keine festgehaltene Figur. Beim Zurückkommen wieder
+  der Hinweis, höchstens alle 10 s. Auf b verschwindet ein offenes Angebot innerhalb 1 s nach dem Verlassen.
+
+### ST4 Fällige Szene: Gespräch oder Siegel wartet, startet später von selbst
+- Schritte: b auf der Farm, a in der Stadt. `mmapi.py a mp_lab_due stone_refinery_pt_2` (oder eine andere ungesehene Szene ohne Auslöser). `mp_lab_intro` a.
+  a geht aus dem Raum und zurück. Dann b in die Stadt (`goto town`), 3 s warten.
+- Erwartet: keine Szene, Toast „Waiting for…“, `due` enthält die Szene mit `loc` der Stadt, `sw` gleich der Szene, b bekommt das Angebot. Nach dem
+  Zurückkommen von a ein Hinweis (einmal je Besuch), kein Start. Sobald b im Raum steht und a frei ist (kein Menü, kein Gespräch): Start auf beiden
+  innerhalb etwa 1 s, Log a „due scene … started“ und „starts on both“, danach `due` leer (undefined), `history: true` auf beiden.
+
+### ST5 Fällige Szene übersteht Speichern und Laden, Solo spielt sie
+- Schritte: Wie ST4 bis `due` gesetzt ist. Auf a schlafen oder `mp_lab_save_here`, zum Titel, „Continue“. `mp_lab_intro` a. Danach (b weiter weg)
+  `mmapi.py a mp_lab_role off`, a betritt den Raum der Szene.
+- Erwartet: Nach dem Laden steht die Szene wieder in `due` (Beidatei des Spielstands, Feld `due`). Mit Rolle Host kein Start. Mit Rolle aus startet sie
+  beim Betreten des Raums allein, danach `due` leer. Ein Spielstand ohne `due` lädt wie bisher.
+
+### ST6 Abgewiesenes Gespräch: Dorfbewohnerin bleibt nicht eingefroren
+- Schritte: Eine Quest, deren Abgabe-Gespräch eine Szene startet (z. B. Herz-Quest mit Szene im Gespräch; `ryis_two_hearts`), auf a bis zur Abgabe bringen,
+  b an anderem Ort. a spricht die Person an und gibt ab. 5 s beobachten, Bildschirmfoto.
+- Erwartet: Gespräch endet normal, Toast „Waiting for…“, die Person läuft ihren Tagesplan weiter (Position ändert sich, ansprechbar), Szene in `due`.
+  Kommt b in den Raum, startet die Szene auf beiden. Findet sich keine solche Quest, mit `mp_lab_due <szene>` bei offenem Gespräch nachstellen und als „nachgestellt“ vermerken.
+
+### ST7 Mehrere Quest-Bereiche, fremdes Szenenende (Rückfall Q6, Q7c)
+- Schritte: Wie Q1 (a hält). (a) Eine zweite Quest mit Quest-Bereich im selben Raum aktivieren, falls eine Paarung existiert. (b) b steht in einem Nachbarraum. Auf a `mp_lab_trigger` mit einer kurzen ungesehenen Szene, b kommt herein, beide spielen sie bis zum Ende,
+  b geht sofort wieder hinaus (die gehaltene Quest-Szene darf dabei nicht starten: b verlässt den Raum vor dem Szenenende per `goto`, sobald `sc` leer ist).
+- Erwartet: (a) `qn: 2`, beide warten, kein Flackern, Figur frei. (b) Nach dem Ende der anderen Szene steht die gehaltene Quest noch auf ihrer Etappe,
+  Gold unverändert (`mp_lab_story`), Probe `qhold_veto` höchstens einmal; die Halte ist wieder da.
+
+### ST8 Fest-Morgen und Quest-Bereich mit handgesetztem Auslöser warten
+- Schritte: (a) Festtag (`lab.sh cmd a "calendar …"` auf den Morgen des Frühlingsfests ab Jahr 2 oder per `mp_lab_trigger spring_festival_morning`), a geht
+  allein auf den Hof, dann b dazu. (b) `mp_lab_gate hayden_four_hearts` auf a, wenn die Herz-Quest auf der Etappe mit der Szene steht und a im Bereich bei Haydens Hof ist.
+- Erwartet: (a) allein Hinweis und keine Szene; zusammen Szene auf beiden, am selben Tag kein zweites Mal (`mp_lab_gate` → `played: true`). (b) `gate: "wait"`,
+  ohne die Quest `gate: ""` (handgesetzter Auslöser ohne Quest-Bereich bleibt Ausnahme).
+
+### ST9 Siegel und Tagesende-Szene gemeinsam
+- Schritte: (a) Siegel-Opfer auf a vervollständigen, b nicht im Siegelraum (oder `mp_lab_due break_water_seal`). Dann b in den Raum. (b) Dasselbe mit
+  `dragon_tablet_pt_4` (beendet den Tag), nur wenn ein passender Stand vorhanden ist.
+- Erwartet: (a) Opfergaben bleiben im Siegel, Szene fällig, Quest noch nicht weiter; mit b im Raum Szene auf beiden, Quest genau eine Etappe weiter
+  (`due` trug die Quest in `q`), Welt bei beiden gleich (T4 Siegel). (b) Beide sehen die Szene, beide landen im Tagesende-Bild, der Tag wechselt einmal,
+  kein Hängen auf „Waiting for…“. Fehlschlag hier ist ein Befund für die Merge-Spur (Risiko im Plan genannt).
+
+### ST10 Direkt gestartete Story-Szene (Schlüsseltür, Ranken)
+- Schritte: b an anderem Ort. `mmapi.py a mp_lab_due beach_secret direct`. Danach b in den Raum von a.
+- Erwartet: keine Szene, `due` gesetzt, Log a „waits for the partner (due)“; mit b im Raum Start auf beiden. Direkt gestartete Szenen außerhalb von
+  `MP_DIRECT_SCENES` (Rendezvous, Arena, Handwerks-Einführung) laufen wie bisher am Gate vorbei; nicht per Helfer auslösen.
+
+### ST11 Ausnahmen bleiben frei
+- Schritte: Mit verbundener b, b an anderem Ort: `mp_lab_gate` auf a für `sleep`, `dying`, `wedding`, `pet_arrival`, `bathhouse`, `full_restore`,
+  `spring_festival_first_place`, `shooting_star_solo`; a geht ins Bett und schläft; a in der Mine `mp_lab_gate unlocking_the_mines_pt_2`.
+- Erwartet: überall `gate: ""`; Bett und Nacht wie bisher (Bett-Warteregel, Traum-Szenen laufen), kein „Waiting for … to arrive“ beim Schlafen.
+
+### ST12 Rückfall: Solo, Doppelstart, Gleichschritt
+- Schritte: SD1 (keine zweite Runde bei der Joinerin), H1 (geteilte Folgen einmal), L9 bis L11 (Blättern, Auswahl, Überspringen), P10/J5 (Solo:
+  `mp_lab_role off`, Auslöser- und Quest-Szene starten sofort, kein Hinweis), Q5a (Rolle aus löst jede Halte in 1 s).
+- Erwartet: wie in den Einzelfällen.
+
+### QS1 Hinweis beim Partner
+- Schritte: `lab.sh cmd a "quest start request_for_berries_gold"`; 3 s; Bildschirmfoto b. Auf a `mp_lab_give wild_berries 5`, `mp_lab_qturnin request_for_berries_gold`; 3 s; Bildschirmfoto b.
+  Danach b zum Titel und neu beitreten.
+- Erwartet: b sieht „<Name von a> took on a quest: Request for Berries“ und „<Name von a> finished a quest: Request for Berries“, je einmal. Beim Beitritt und
+  nach der Weltkopie am Morgen kein Hinweis. Mit Gegenstandsbelohnung (`request_for_berries`) nur „… You get the rewards too!“, nicht zusätzlich „finished“.
+
+### QS2 Gold einmal, Gegenstände für beide (Rückfall QL, T6)
+- Schritte: Gold G auf beiden notieren. QS1 mit `request_for_berries_gold` (40 Gold) durch a; dann `request_for_berries` (Rezeptrolle) durch b.
+- Erwartet: Gold G+40 auf beiden, nicht G+80; Rezeptrolle bei beiden einmal; Quest `done: true` auf beiden, vom Brett verschwunden.
+
+### QS3 Gemeinsamer Zähler: Monster
+- Schritte: `lab.sh cmd a "quest start green_sapling_surprise"`; 3 s. `mp_lab_qc green_sapling_surprise` auf a und b (`left: 20`). `mp_lab_qc green_sapling_surprise 8` auf b,
+  5 s, dann `… 7` auf a, 5 s, `mp_lab_qc` beide. Dann `… 5` auf b, 5 s, `mp_lab_qturnin green_sapling_surprise` auf b.
+- Erwartet: nach b+8: `left: 12` auf beiden; nach a+7: `left: 5` auf beiden; nach b+5: `left: 0` auf beiden, das Questbuch zeigt 20/20. Abgabe durch b gelingt, Quest bei beiden
+  erledigt, Belohnung einmal je Spieler. Kein Toast je Zählschritt.
+
+### QS4 Zähler überlebt die Weltkopie am Morgen
+- Schritte: QS3 bis `left: 12`. Beide schlafen, neuer Tag. `mp_lab_qc` auf b.
+- Erwartet: `left: 12` auf beiden (vorher: b wieder 20). Danach b+3 → `left: 9` auf beiden (kein doppeltes Zählen nach der Kopie).
+
+### QS5 Gemeinsamer Zähler: Verkauf
+- Schritte: `quest start crown_request_crops` auf a. Beide legen Feldfrüchte in die Versandkiste (zusammen 12). Beide schlafen. `mp_lab_qc crown_request_crops` auf a und b.
+- Erwartet: `left: 18` auf beiden (der Host verkauft die gemeinsame Kiste und zählt beide Beiträge). Bei 0 kann jeder abgeben.
+
+### QS6 Beide geben dieselbe Etappe zugleich ab
+- Schritte: `request_for_berries_gold` aktiv, a und b je 5 `wild_berries`, Gold G notieren. Relay von b per SIGSTOP auf die PID aus der pid-Datei anhalten,
+  `mp_lab_qturnin request_for_berries_gold` auf a und auf b, SIGCONT. 10 s warten. `mp_lab_where`, `mp_lab_items` beider.
+- Erwartet: Quest bei beiden erledigt. Gold G+40 auf beiden, nicht G+80. b hat ihre 5 Beeren wieder, a nicht. b sieht „<Name von a> turned in the same quest step just now.
+  Your items and gold are back.“, Log b „turned in by both“. Ansehen am Tagesende einmal +20. Gegenprobe ohne Anhalten (a gibt ab, b 5 s später `mp_lab_qturnin`): b bekommt
+  „not active“, nichts wird zurückgegeben.
+
+### QS7 Ältere Gegenseite und Vertrauensgrenze
+- Schritte: (a) Host 4.7, Joinerin 4.8 und umgekehrt: QS1 und QS3. (b) Auf b per `tools/mmapi.py` ein Ereignis `p_qc` mit fremdem Schlüssel, falscher Etappe, `d: -5`, `d: 100000`
+  und `left: -1` an `mp_progress_apply_event` geben.
+- Erwartet: (a) kein Fehler, kein Absturz; Zähler bleiben je Spieler wie in 4.7, Hinweise nur auf der 4.8-Seite. (b) nichts ändert sich außer bei `d: 100000`
+  (auf 999 begrenzt, `left` nie unter 0).
+
+### QS8 Fest-Quest unverändert
+- Schritte: Ein Sammelfest wie in den Fest-Fällen (T-Gruppe Dorfbewohner/Feste) durchspielen.
+- Erwartet: keine Partner-Hinweise für die Fest-Quest, kein gemeinsamer Zähler, jede Maschine wertet ihr Ergebnis selbst; Stufe und Preis wie in 4.7.
