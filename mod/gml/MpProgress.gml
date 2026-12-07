@@ -113,8 +113,16 @@ function mp_prog_personal_rule(_name) {
 
 function mp_prog_num_get(_k) { return (_k == "g") ? ARI.gold : ARI.renown; }
 
+// The game's purse never goes below 0 (Ari.gml:362 set_gold). Two players who each buy against the same purse before they hear
+// of each other (F4) leave the host short: the shortfall is a debt the next gold pays off first (host tick), and the balance
+// she sends the joiner is the purse minus the debt.
+function mp_prog_gold_debt() { return mp_progress_state().num.g[$ "debt"] ?? 0; }
+
 function mp_prog_num_host_add(_k, _d) {
-    if (_k == "g") { ARI.modify_gold(_d); } else { ARI.modify_renown(_d); }
+    if (_k != "g") { ARI.modify_renown(_d); return; }
+    var _short = -(ARI.gold + _d);
+    ARI.modify_gold(_d);
+    if (_short > 0) { mp_progress_state().num.g.debt = mp_prog_gold_debt() + _short; }
 }
 
 function mp_prog_num_client_set(_k, _v) {
@@ -145,6 +153,15 @@ function mp_prog_num_tick(_k) {
     var _n = _st.num[$ _k];
     var _cur = mp_prog_num_get(_k);
     if (mp_is_host()) {
+        var _debt = (_k == "g") ? mp_prog_gold_debt() : 0;
+        if (_debt > 0 && _cur > 0) { // new gold pays the debt first
+            var _pay = min(_debt, _cur);
+            ARI.modify_gold(-_pay);
+            _n.debt = _debt - _pay;
+            _debt -= _pay;
+            _cur = ARI.gold;
+        }
+        _cur -= _debt;
         var _sig = string(_cur) + "|" + json_stringify(_n.hlast);
         if (_sig != _n.bsig || _st.tc % mp_ticks(MP_PROG_BCAST_EVERY) == 0) {
             _n.bsig = _sig;
@@ -1013,7 +1030,7 @@ function mp_progress_snapshot_build(_snap) {
         for (var _n = 0; _n < NpcId.LEN; _n++) { array_push(_npcs, mp_prog_npc_data(_n)); }
         _snap.progress = {
             ver:     1,
-            gold:    ARI.gold,
+            gold:    ARI.gold - mp_prog_gold_debt(),
             renown:  ARI.renown,
             acks:    { g: mp_prog_copy(_st.num.g.hlast), r: mp_prog_copy(_st.num.r.hlast) },
             active:  _qs.active,
