@@ -726,6 +726,10 @@ function mp_npc_frame() {
     var _g  = mp_npc_g();
     var _st = global[$ "mp_npc"];
     if mp_npc_open(_st) { _g.fr++; } else if _g.chk { mp_lab_npc_shut_count(_g, _st); }
+    // a room change (the 2:00 pass-out) ends a talk between two sync ticks: let the partner go now, not a tick later (S8/S9 round 3)
+    if _st != undefined && _st.live && _st.talk >= 0 && !instance_exists(npc_id_to_gm_obj_id(_st.talk)) {
+        try { mp_npc_talk_poll(_st); } catch (_e) { mp_npc_fail(_st, _e); }
+    }
     mp_npc_pend_tick();
     if _st == undefined || !_st.live || mp_is_host() { if _g.chk { mp_npc_check(_st, _g); } return; }
     var _now = current_time();
