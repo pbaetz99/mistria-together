@@ -92,7 +92,7 @@ function mp_scene_tp_arrive(_x, _y) {
     if (!instance_exists(obj_ari) || GRID == undefined) { return; }
     var _spot = undefined;
     if (GRID.try_node_index_for_room_position(_x, _y) != undefined) {
-        _spot = mp_safe_room_position_near(_x + MP_SCENETP_SPOT_OFFSET, _y) ?? { x: _x, y: _y };
+        _spot = mp_safe_room_position_near(_x + MP_SCENETP_SPOT_OFFSET, _y, true) ?? { x: _x, y: _y };
     } else {
         var _d = TAXI.resolve_player_position();
         _spot = { x: _d.position.x, y: _d.position.y };
