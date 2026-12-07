@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.6
+
+Zwei Labor-Fixes auf 5.2.0-beta4.5 (c20f085), je `cherry-pick -x`, sofort live:
+- def8508 (Spur b45-test1, B3): Die Joinerin kürzt ihre Ereignisliste nicht, solange eine Weltkopie aussteht; ihre eigenen Handlungen nach dem Bau der Kopie werden auf die Kopie nachgespielt (vorher gingen z. B. fallen gelassene Gegenstände verloren). MpMutations.gml `mp_ev_trim`.
+- bb5c245 (Spur b45-offen, F1): Ein Bewohner ohne Kartenweg (Ehepartner im Haus, Zeitplan in der Stadt; der Karten-Graph hat keine Verbindung von player_home/Hof in die Stadt) kommt sofort an, statt die Joinerin bei jedem Neuladen um 6:10 abstürzen zu lassen (Pathfinding.gml:112). Haken auf `PATHFINDING.calculate_map_path` in MpHooks.gml, nur mit Rolle; baut dieselbe Antwort wie das Spiel bei leeren Wegen (Pathfinding.gml:140).
+
 ## 07.12.2026 – 5.2.0-beta4.5
 
 Zusammengeführt (je `git merge --no-ff`, Basis b33fd43 = 5.2.0-beta4.4):
