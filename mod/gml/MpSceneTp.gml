@@ -14,8 +14,10 @@ function mp_scene_tp_waiting() {
     if (!instance_exists(obj_ari) || mp_scene_id() != "") { return ""; }
     var _st = global.mp_scene;
     if (_st.wait != "" && _st.wait_loc == CURRENT_LOCATION_ID) { return _st.wait; }
-    var _h = global.mp_qhold_box.h;
-    return (_h != undefined) ? _h.sc : "";
+    var _hs = global.mp_qhold_box.hs;
+    for (var _i = 0; _i < array_length(_hs); _i++) { if (!_hs[_i].seen) { return _hs[_i].sc; } }
+    var _d = mp_scene_due_here();
+    return (_d != undefined) ? _d.sc : "";
 }
 
 // Place the button may lead to: a known, ordinary overworld or indoor location (no mine, no dynamic interior, no locked area).

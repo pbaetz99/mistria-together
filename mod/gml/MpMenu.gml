@@ -302,6 +302,8 @@ function deulo_mp_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
+    var _due = mp_scene_due_save(); // MpIntro.gml: scenes that still wait for both players
+    if _due != undefined { _d.due = _due; }
     return _d;
 }
 
@@ -321,6 +323,7 @@ function deulo_mp_modsave_load(_data) {
     global.mp_world_adopted = deulo_mp_save_adopted(_data);
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
+    mp_scene_due_load(_data); // MpIntro.gml
     if (!is_struct(_data) || deulo_mp_role() != "off") { return; }
     // An empty code in the file (cleared once, or written before the title's code prompt set one) must not undo the
     // code the config holds: a host would get a fresh random code, a joiner "code_needed" after a plain Continue.

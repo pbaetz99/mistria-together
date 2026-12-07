@@ -403,8 +403,11 @@ function mp_lab_intro() {
         tb: (_tb != undefined) ? _tb.state : undefined,
         wait: _st.wait, go: (_st.go != undefined) ? _st.go.sc : undefined, hold: mp_scene_holding(),
         gate: MIST != undefined && MIST[$ "__mp_request_scene"] != undefined,
-        qh: global.mp_qhold_box.h != undefined ? global.mp_qhold_box.h.sc : undefined,
-        qloc: global.mp_qhold_box.h != undefined ? global.mp_qhold_box.h.t.cutscene_location : undefined,
+        qh: array_length(global.mp_qhold_box.hs) > 0 ? global.mp_qhold_box.hs[0].sc : undefined,
+        qloc: array_length(global.mp_qhold_box.hs) > 0 ? global.mp_qhold_box.hs[0].t.cutscene_location : undefined,
+        qn: array_length(global.mp_qhold_box.hs),
+        due: mp_scene_due_save(),
+        sw: mp_scene_tp_waiting(),
     };
 }
 
@@ -450,6 +453,57 @@ function mp_lab_trigger(_sc) {
     _t.image_yscale = 16;
     _t.cutscene = _sc;
     return "armed";
+}
+
+// What the scene gate says for _sc right now ("" = starts as usual, "go", "wait", "seen"), without asking for it.
+function mp_lab_gate(_sc) {
+    if CUTSCENES.get(_sc) == undefined { return "no scene"; }
+    return { gate: mp_scene_gate(_sc), played: mp_scene_played(_sc), partner: mp_scene_partner() != undefined };
+}
+
+// Ask for scene _sc the way a talk or a seal does (request_scene, no trigger, no quest area), or with _direct the
+// way a key door does (run_scene). In a session without the partner in the room it becomes a due scene.
+function mp_lab_due(_sc, _direct = false) {
+    if !instance_exists(obj_ari) || CUTSCENES.get(_sc) == undefined { return "no player or no scene"; }
+    if _direct == true || _direct == "direct" { MIST.run_scene(_sc); } else { MIST.request_scene(_sc); }
+    return { running: mp_scene_id(), due: mp_scene_due_save() };
+}
+
+// Forget all due scenes (between two tests).
+function mp_lab_due_clear() {
+    global.mp_due_box = { l: [], fresh: undefined, told: "", f: 0 };
+    return "cleared";
+}
+
+// Counted requirements of quest _q's running stage: key, own counter, needed, left; _add raises the own counter of
+// the first monster or sold-item row by that much (a kill or a sale without the fight or the night).
+function mp_lab_qc(_q, _add = 0) {
+    var _aq = QUEST_LOG.active.get(_q);
+    if _aq == undefined { return "not active"; }
+    var _rows = mp_prog_qc_rows(_aq);
+    var _out = { stage: _aq.current_stage, rows: [] };
+    for (var _i = 0; _i < array_length(_rows); _i++) {
+        var _r = _rows[_i];
+        if is_real(_add) && _add > 0 && _r.kind != "tag" {
+            if _r.kind == "mon" { ARI.monsters_killed[_r.id] += _add; } else { ARI.items_sold[_r.id] += _add; }
+            _r.cur += _add;
+            _add = 0;
+        }
+        var _need = _aq.blackboard.get(_r.key);
+        array_push(_out.rows, { key: _r.key, kind: _r.kind, cur: _r.cur, needed: _need, left: (_need == undefined) ? undefined : max(0, _need - _r.cur), n: _r.n });
+    }
+    return _out;
+}
+
+// Turn in the running stage of quest _q like the game does on a talk or a board tap: only when its requirements
+// are met, then progress() and its output (rewards, next stage or completion).
+function mp_lab_qturnin(_q) {
+    var _aq = QUEST_LOG.active.get(_q);
+    if _aq == undefined { return "not active"; }
+    var _task = _aq.quest.tasks.get(_aq.current_stage);
+    if !fulfills_all_requirements(_task.requirements, _aq.blackboard, QUEST_LOG.blackboard) { return "requirements not met"; }
+    _aq.handle_progress_output(_aq.progress());
+    return { stage: QUEST_LOG.active.contains_key(_q) ? _aq.current_stage : "done", gold: ARI.gold };
 }
 
 // ---------------------------------------------------------------- animals
@@ -1346,6 +1400,11 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
         mmapi_debug_register_fn("mp_lab_trigger", mp_lab_trigger, { description: "arm a scene trigger on the player" });
+        mmapi_debug_register_fn("mp_lab_gate", mp_lab_gate, { description: "what the scene gate says for a scene right now (read only)" });
+        mmapi_debug_register_fn("mp_lab_due", mp_lab_due, { description: "ask for a scene like a talk or seal (arg 2 'direct': like a key door); waits as a due scene" });
+        mmapi_debug_register_fn("mp_lab_due_clear", mp_lab_due_clear, { description: "forget all due scenes" });
+        mmapi_debug_register_fn("mp_lab_qc", mp_lab_qc, { description: "counted quest requirements (own counter, needed, left); arg 2 adds to the own counter" });
+        mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
         mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });
         mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });
