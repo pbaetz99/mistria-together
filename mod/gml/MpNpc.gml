@@ -879,6 +879,14 @@ function mp_lab_npt(_n, _on) {
     return global.mp_ev_seq;
 }
 
+// Lab: what the sync does after MP_NPC_FAIL_MAX errors, without the errors. Returns what "nsy" says now.
+function mp_lab_npc_off() {
+    var _st = mp_npc_st();
+    _st.off = true;
+    mp_npc_stop(_st, true);
+    return mp_npc_host_sends();
+}
+
 // The sync's own state and counters (since the game began; pf has the per-second figures).
 function mp_lab_npc_stats() {
     var _st = mp_npc_st();
