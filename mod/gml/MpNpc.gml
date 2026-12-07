@@ -3,7 +3,7 @@
 //   H  hold: whoever talks to or gifts a villager stops it on the other screen, facing the speaker, until the talk ends ("npt" event, both ways)
 //   S  schedule state of all villagers, host to joiner, only on change ("ns" rows, acknowledged with "nk")        -- below
 //   P  exact positions in the room both stand in, host to joiner, about 10 times a second ("np")                   -- below
-// Everything is off with the host's switch npc_sync2 (MpMenu.gml, on unless set to false) and switches itself off after MP_NPC_FAIL_MAX errors.
+// Everything is off with the host's switch npc_sync3 (MpMenu.gml, on unless set to false) and switches itself off after MP_NPC_FAIL_MAX errors.
 //
 // The rules (ROOTCAUSE 4.2 with 6.2). A native assert in the game's path finding ends the whole game, past every try/catch here, so
 // the sync only ever leaves a villager in a state the game itself makes:

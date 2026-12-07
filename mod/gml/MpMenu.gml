@@ -48,11 +48,12 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _show_status = _src[$ "show_status"];
     if (typeof(_show_status) != "bool") { _show_status = true; }
 
-    // New key npc_sync2: early 5.2-beta4 builds wrote npc_sync: true into every config; the old key is no longer read and drops on the next write.
-    var _npc_sync = _src[$ "npc_sync2"];
-    if (typeof(_npc_sync) != "bool") { _npc_sync = true; } // on since 5.2.0-beta4.8 (stress test passed 07.12.2026); only false switches it off
+    // Key npc_sync3: the loaders of 5.2-beta4 to 4.7 wrote npc_sync (true) and npc_sync2 (false) into every config without anyone choosing it,
+    // so neither is read any more and both drop on the next write. Missing = on (stress test passed 07.12.2026); only a saved false switches it off.
+    var _npc_sync = _src[$ "npc_sync3"];
+    if (typeof(_npc_sync) != "bool") { _npc_sync = true; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync2: _npc_sync };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync3: _npc_sync };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -149,7 +150,7 @@ function deulo_mp_sync_interval() {
     return _v;
 }
 
-// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync2, on unless
+// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync3, on unless
 // set to false; row in the Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once.
 function deulo_mp_npc_sync_enabled() {
     var _rt = __deulo_multiplayer_runtime();
@@ -163,7 +164,7 @@ function deulo_mp_toggle_npc_sync() {
     if (deulo_mp_role() != "host") { return; }
     var _rt = __deulo_multiplayer_runtime();
     _rt.npc_sync         = !deulo_mp_npc_sync_enabled();
-    _rt.config.npc_sync2 = _rt.npc_sync;
+    _rt.config.npc_sync3 = _rt.npc_sync;
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
 }
 

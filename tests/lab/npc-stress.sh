@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stresstest des Dorfbewohner-Syncs (docs/PLAN-NPCSYNC2-ROOTCAUSE.md Abschnitt 5 und 6.3, tests/lab/TESTS.md NS16-NS30).
 # Fährt die Läufe der Reihe nach und schreibt je Lauf PASS, FAIL oder SKIP (fehlender Parameter, Zustand nicht erreicht).
-# Voraussetzung: Labor läuft (tools/lab-up.sh: a = Host, b = Joinerin, Debug-Agent an), Bewohner-Sync beim Host an (Standard seit 5.2.0-beta4.8; `npc_sync2: false` oder der Schalter im Co-op-Menü schaltet ab, die Joinerin übernimmt den Schalter des Hosts).
+# Voraussetzung: Labor läuft (tools/lab-up.sh: a = Host, b = Joinerin, Debug-Agent an), Bewohner-Sync beim Host an (Standard seit 5.2.0-beta4.8; `npc_sync3: false` oder der Schalter im Co-op-Menü schaltet ab, die Joinerin übernimmt den Schalter des Hosts).
 # Aufruf:  tests/lab/npc-stress.sh [Lauf ...]          ohne Lauf alle in der Reihenfolge von RUNS
 #          NPC=<name> SCHED_A=<zeitplan> SCHED_B=<zeitplan> ROOM_A=<raum> ROOM_B=<raum> tests/lab/npc-stress.sh S1 S2
 # Umgebung: NPC (ein Bewohner, der zwischen ROOM_A und ROOM_B pendelt), SCHED_A/SCHED_B (zwei seiner Zeitpläne, erstes Ziel in ROOM_A
@@ -23,7 +23,7 @@ REST="${REST:-15}"
 OUT="${OUT:-$LAB/npc-stress-$(date +%Y%m%d-%H%M%S)}"
 RUNS=(S1 S2 S3 S4 W4 S5 S9 S10 W2 A7 S11 S6 S7 S8)
 # A trap teleport ("was trapped and will teleport", PathfindingSubTree.gml:50) is no failure: the game makes it itself, also on the joiner
-# with the villager sync off (lab 5, 07.12.2026: S8 load with npc_sync2 false on both sides). The result line counts it on b.
+# with the villager sync off (lab 5, 07.12.2026: S8 load with npc_sync3 false on both sides). The result line counts it on b.
 CRASH='crash|assert|Location database mismatch|lost our path|ERROR.*[Pp]athfind'
 TRAP='was trapped and will teleport'
 
@@ -333,7 +333,7 @@ one_run() {
 mkdir -p "$OUT"
 alive || { echo "Labor läuft nicht (tools/lab-up.sh)" >&2; exit 2; }
 for i in a b; do
-  [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Host: Schalter 'Sync villagers' im Co-op-Menü an bzw. npc_sync2 nicht false)" >&2; exit 2; }
+  [[ "$(res "$i" mp_lab_npc_stats 'r["enabled"]')" == True ]] || { echo "$i: npc_sync ist aus (Host: Schalter 'Sync villagers' im Co-op-Menü an bzw. npc_sync3 nicht false)" >&2; exit 2; }
 done
 # A dialog left open after lab-up (the wake-up "I overslept...") pauses the host: no villager moves, every run is a sham PASS.
 for i in a b; do
