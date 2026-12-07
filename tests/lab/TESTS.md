@@ -1570,3 +1570,23 @@ Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
 - Schritte: a und b verbunden. Auf a `quest start repair_the_beach_bridge`, beide `goto beach`. b läuft die Brückenszene durch (Klicks bis zum Ende), a startet erst danach (oder gar nicht, Host noch in der Szene).
 - Erwartet: bei b genau ein `Running mist scene` für `repair_the_beach_bridge_pt_1`, im Log `[scene] skip repair_the_beach_bridge_pt_1 already played here`; b bleibt beweglich (Position ändert sich). Nach dem Ende der Szene bei a steht die Quest bei beiden auf Stufe 1, der Halt ist gelöst.
 - Zusatz: beide gleichzeitig (`[scene] start ... both`, das Partnersignal wird mit `skip ... partner start, running here` verworfen); Weltkopie (`mp_lab_resync`) und Relay-Abbruch direkt nach dem Ende: keine zweite Szene.
+
+## Beerenbüsche (Zweig hotfix/berry-double, Version 5.2.0-beta4.3.x, Labor 9 am 07.12.2026)
+Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b bei `mp_lab_stand 104 26`. Heidelbeerbusch bei Zelle (102,26), Wildbeerbusch (26,38). `mp_lab_bush <ort> list|info|ripe|pick <cx> <cy>` (MpLab.gml); gleichzeitig auslösen mit zwei `control.json`, die kurz hintereinander geschrieben werden (siehe MODLOG 07.12.2026).
+
+### BB1 Ernte erreicht die Gegenseite, zweite Ernte abgelehnt
+- Schritte: `ripe` auf a, 3 s warten; `pick` auf a; auf b `info` im 0,3-s-Takt, danach `pick` auf b. Dasselbe mit vertauschten Rollen und mit dem Wildbeerbusch.
+- Erwartet: b zeigt `dc` 0 binnen 0,4 s (gemessen 0,12 bis 0,38 s), `pick` auf b meldet „not ripe“, Zahl der Beeren steigt nur bei a um 3. Vorher (ohne Fix): b blieb bei `dc` 28 und erntete nochmals.
+
+### BB2 Gleichzeitig ernten: einer gewinnt
+- Schritte: `ripe` auf a, 3 s warten, `pick` auf a und b in derselben Sekunde (beide `control.json` zugleich), 6 s warten, Beeren zählen; 10 Runden.
+- Erwartet: Host-Zähler steigt je Runde um 3, Joinerin um 0 (Host gewinnt, ihre Beeren werden zurückgegeben). Gemessen: 10 Runden, davon 4 mit zweimal „true“, nie doppelt. Im Host-Log „both harvested the crop at r102:26“ und „voided ... drops“.
+
+### BB3 Raum später betreten
+- Schritte: b in einen anderen Ort (32); a erntet den Busch in 27; b geht zurück nach 27, `info`, `pick`. Dann umgekehrt (a geht nach 32, b erntet, a kommt zurück).
+- Erwartet: der Busch steht bei der Eintretenden auf `dc` 0 (Sprite „unreif“), `pick` meldet „not ripe“, kein Gewinn.
+
+### BB4 Zwei Büsche kurz nacheinander und Wachstum
+- Schritte: a erntet Heidelbeer- und Wildbeerbusch hintereinander, nach 1,5 s `info` auf b für beide. Später `ripe` auf a (Wachstum über `level_up_bush`), `info` auf b im 0,3-s-Takt.
+- Erwartet: beide `dc` 0 bei b, `pick` „not ripe“; nach `ripe` wird `dc` 3 bei b binnen 0,3 s (gemessen 0,22 s).
+- Offen: `ripe` auf dem Glühbeerbusch bricht im Spiel (Bushes.gml:167) bei der Laborhilfe ab, der Zustand wird trotzdem übertragen.

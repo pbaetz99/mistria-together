@@ -78,6 +78,30 @@ function mp_lab_info(_loc, _cx, _cy) {
     };
 }
 
+// Berry/forage bushes of location _loc: _what "list" (cell, object id, day count, regrow days, first 12), "info" / "ripe" / "pick" at top-left cell
+// _cx,_cy. "ripe" grows it like level_up_bush, "pick" is the interact key (can_interact, then interact) of the room we stand in.
+function mp_lab_bush(_loc, _what, _cx, _cy) {
+    var _g = GRIDS[_loc];
+    if _g == undefined { return "no grid"; }
+    if _what == "list" {
+        var _out = [], _last = undefined;
+        for (var _ni = 0; _ni < array_length(_g.node_parent) && array_length(_out) < 12; _ni++) {
+            var _n = _g.node_parent[_ni];
+            if _n == undefined || _n == _last || object_id_to_object_category(_n.object_id) != ObjectCategory.Bush { continue; }
+            _last = _n;
+            array_push(_out, { cx: _n.top_left_x, cy: _n.top_left_y, id: object_id_to_string(_n.object_id), dc: _n.day_count, rd: _n.prototype.regrow_days });
+        }
+        return _out;
+    }
+    var _i = _g.try_node_index_for_cell(_cx, _cy);
+    var _b = (_i == undefined) ? undefined : _g.node_parent[_i];
+    if _b == undefined || object_id_to_object_category(_b.object_id) != ObjectCategory.Bush { return "no bush"; }
+    var _r = "";
+    if _what == "ripe" { level_up_bush(_b); }
+    if _what == "pick" { _r = can_interact(_b) ? string(interact(_b)) : "not ripe"; }
+    return { dc: _b.day_count, rd: _b.prototype.regrow_days, r: _r, spr: (_b.renderer != undefined && instance_exists(_b.renderer)) ? string(_b.renderer.sprite_index) : "none" };
+}
+
 // Nearest tile within _r tiles the hoe accepts (the game's own can_hoe_node), as offset {dx, dy}.
 function mp_lab_find_hoe(_r) {
     var _cx = floor(obj_ari.x / 16), _cy = floor(obj_ari.y / 16);
@@ -557,6 +581,11 @@ function mp_lab_enter(_bk) {
     if _b == undefined { return "no stable"; }
     goto_dynamic_location(_b.dyn_index, true);
     return _b.dyn_index;
+}
+
+function mp_lab_goto(_loc) {
+    goto_location_id(_loc, true);
+    return "ok";
 }
 
 function mp_lab_farm() {
@@ -1287,6 +1316,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
+        mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
+        mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });

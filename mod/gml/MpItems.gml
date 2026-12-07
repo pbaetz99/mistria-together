@@ -153,6 +153,7 @@ function mp_items_double_place(_g, _o, _have) {
 // stack picked up twice: the host voids the partner's harvest drops it holds, its scan then sends their pickup and the partner's
 // double-pickup rule (mp_items_double_pickup) takes her copy back. A crop the harvest removes sends "gone", a regrowing one "cstate".
 #macro MP_HARVEST_RACE_MS 3000
+#macro MP_HARVEST_RADIUS 64 // drops scatter up to ~50 px from a bush (lab 07.12.2026: 50.6)
 global.mp_harvest_cut  = {};  // host: own crop removals, "cx:cy" -> time
 global.mp_harvest_drop = [];  // host: the partner's recent drops in this room, { g, x, y, id, t }
 global.mp_harvest_void = [];  // host: contested crops whose partner drops still come, { x, y, id, t, n }
@@ -171,7 +172,7 @@ function mp_harvest_note_drop(_ev, _inst) {
     var _v = global.mp_harvest_void;
     while array_length(_v) > 0 && current_time() - _v[0].t > MP_HARVEST_RACE_MS { array_delete(_v, 0, 1); }
     for (var _i = 0; _i < array_length(_v); _i++) {
-        if _v[_i].id != _id || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > 48 { continue; }
+        if _v[_i].id != _id || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > MP_HARVEST_RADIUS { continue; }
         _v[_i].n -= 1; // only as many as that crop yields: a neighbour she harvests next is hers
         if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
         instance_destroy(_inst);
@@ -188,13 +189,17 @@ function mp_harvest_note_drop(_ev, _inst) {
 function mp_harvest_note_regrow(_key, _old_sig, _node) {
     if !mp_is_host() || !is_string(_old_sig) { return; }
     var _parts = string_split(_old_sig, "|");
+    if object_id_to_object_category(_node.object_id) == ObjectCategory.Bush { // a bush is picked when its day count drops to 0
+        if array_length(_parts) > 1 && _parts[1] != "0" && _node.day_count == 0 { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
+        return;
+    }
     if array_length(_parts) > 2 && _parts[2] != string(_node[$ "regrow_cycle"]) { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
 }
 
 // The partner's harvest of a crop we harvested ourselves just now (her "gone" finds it gone here, her "cstate" finds the same state):
 // key _k as noted, crop object _oid, its cell in px _px, _py.
 function mp_harvest_race(_k, _oid, _px, _py) {
-    if !mp_is_host() || !is_real(_oid) || object_id_to_object_category(_oid) != ObjectCategory.Crop { return; }
+    if !mp_is_host() || !is_real(_oid) || !mp_is_crop_like(_oid) { return; }
     var _t = global.mp_harvest_cut[$ _k];
     if _t == undefined || current_time() - _t > MP_HARVEST_RACE_MS { return; }
     struct_remove(global.mp_harvest_cut, _k);
@@ -203,10 +208,11 @@ function mp_harvest_race(_k, _oid, _px, _py) {
     var _name = item_id_to_string(_h);
     var _yield = NODE_PROTOTYPES[_oid][$ "count"] ?? 1;
     var _l = global.mp_harvest_drop;
+    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); } // old drops of hers are not this harvest
     var _n = 0;
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
         var _d = _l[_i];
-        if _n >= _yield || _d.id != _name || point_distance(_d.x, _d.y, _px, _py) > 48 { continue; }
+        if _n >= _yield || _d.id != _name || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
         var _found = false;
         with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } }
         if _found || global.mp_recv_pickup[$ _d.g] != undefined {

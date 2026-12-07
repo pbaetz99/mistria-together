@@ -71,7 +71,7 @@ function mp_grid_snapshot() {
             nodes[$ key] = e;
             if e.hp != undefined { array_push(snap.hps, e); }
             if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
-            if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
+            if mp_is_crop_like(p.object_id) { array_push(snap.crops, e); }
             if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
             if p.prototype[$ "essence_machine"] != undefined { array_push(snap.ess, e); }
         }
@@ -322,6 +322,10 @@ function mp_scan_node_state(snap, _bulk = true) {
         if global.mp_crop_prev[$ pkey] != psig {
             mp_harvest_note_regrow(pkey, global.mp_crop_prev[$ pkey], pn);
             global.mp_crop_prev[$ pkey] = psig;
+            if object_id_to_object_category(pc.oid) == ObjectCategory.Bush { // a berry bush has only the day count (Interact.gml:229 sets 0)
+                mp_emit_event({ k: "cstate", tx: pc.tlx, ty: pc.tly, oid: pc.oid, dc: pn.day_count });
+                continue;
+            }
             mp_emit_event({
                 k:  "cstate",
                 tx: pc.tlx, ty: pc.tly, oid: pc.oid,
@@ -533,6 +537,12 @@ function mp_slot_sigs(arr) {
     return out;
 }
 
+// Watched like a crop: crops and berry/forage bushes (their harvest only sets day_count to 0, nothing else marks it).
+function mp_is_crop_like(_oid) {
+    var _c = object_id_to_object_category(_oid);
+    return _c == ObjectCategory.Crop || _c == ObjectCategory.Bush;
+}
+
 function mp_crop_sig(node) {
     return string(node[$ "stage"]) + "|" + string(node[$ "day_count"]) + "|"
          + string(node[$ "regrow_cycle"]) + "|" + string(node[$ "managed_timer"]) + "|"
@@ -579,7 +589,7 @@ function mp_node_state_baseline_from(nodes) {
         if p[$ "inventory"] != undefined {
             global.mp_chest_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_inventory_sigs(p.inventory);
         }
-        if object_id_to_object_category(p.object_id) == ObjectCategory.Crop {
+        if mp_is_crop_like(p.object_id) {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
         }
         if p.prototype[$ "essence_machine"] != undefined {
@@ -783,6 +793,27 @@ function mp_bspawn_missed(_why) {
     if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
 }
 
+// The partner picked a bush (day count 0) or it grew: take her count and redraw the bush like Interact.gml:223 / Bushes.gml:150 do.
+// Both picked it before hearing of the other: on the host the harvest race voids her drops (the host wins), as with crops.
+function mp_apply_bush_state(node, ev, is_current) {
+    if is_current && node.day_count == 0 && ev.dc == 0 { mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8); }
+    node.day_count = ev.dc;
+    if is_current {
+        global.mp_crop_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_crop_sig(node);
+        var _r = node[$ "renderer"];
+        if _r != undefined && instance_exists(_r) {
+            try {
+                var _spr = node.prototype.sprites[CALENDAR.season()];
+                var _st = min(node.day_count >= node.prototype.regrow_days, array_length(_spr) - 1);
+                _r.set_sprite(_spr[_st]);
+                if node.prototype.target_terrain == TerrainKind.Water { _r.water_base_renderer.sprite_index = node.prototype.water_bases[_st]; }
+            } catch (e) {
+                show_debug_message("[MOMI-MP] bush sprite failed: " + string(e));
+            }
+        }
+    }
+}
+
 function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
@@ -964,6 +995,7 @@ function mp_apply_event(grid, ev, is_current) {
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
         if node.object_id != ev.oid { return false; }
+        if object_id_to_object_category(ev.oid) == ObjectCategory.Bush { mp_apply_bush_state(node, ev, is_current); return false; }
         if is_current && node[$ "regrow_cycle"] == ev.rc && node[$ "stage"] == ev.st { // harvested here too just now?
             mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8);
         }
