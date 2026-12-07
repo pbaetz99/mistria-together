@@ -226,9 +226,11 @@ function mp_perf_due() {
     for (var _i = 0; _i < array_length(_nk); _i++) { if (_x[$ _nk[_i]] != undefined) { _pf[$ _nk[_i]] = mp_pf_avg_max(_nk[_i]); } }
     if (_x[$ "nr"] != undefined) { _pf.nr = _x.nr[0]; }
     if (_x[$ "nd"] != undefined) { _pf.nd = _x.nd[0]; }
+    var _td = get_timer();
     mp_diag_feed(_pf, _x); // before the figures start over (MpDiag.gml)
     _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
     _rt.pf_x = {};
+    mp_job_done("diag_feed", _td); // after the reset, so it lands in the next take: the reports and mp_lab_prof show what the diag costs
     _rt.pf_at = _now;
     return _pf;
 }
