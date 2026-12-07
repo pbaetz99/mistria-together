@@ -605,7 +605,8 @@ function deulo_mp_status_format(_data) {
     var _d = _data[$ "detail"];
     if (_state == "idle" && deulo_mp_role() == "off") {
         // Waiting for Steam invites (SteamInviteListener): ready, or Steam is not there.
-        if (_d == "steam_waiting" || _d == "steam_off") { return deulo_mp_str("status_" + _d); }
+        if (_d == "steam_waiting") { return deulo_mp_str("status_steam_waiting"); }
+        if (_d == "steam_off") { return deulo_mp_str("status_steam_off_solo"); }
         return deulo_mp_str("status_solo");
     }
     if (_state == "connected")  { return deulo_mp_tr("status_connected_one", [deulo_mp_partner_name()]); }
