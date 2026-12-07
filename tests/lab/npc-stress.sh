@@ -30,7 +30,10 @@ CRASH_B="$CRASH|was trapped and will teleport"
 call() { python3 -I "$M" "$@" 2>/dev/null; }
 # res <inst> <fn> <Python-Ausdruck über r = result> [args]: ein Wert aus dem Ergebnis, ERR ohne Antwort
 # (eval nur über die festen Ausdrücke dieses Skripts, nie über Spiel- oder Nutzertext)
-res() {
+res() { # the debug agent does not answer while a room or a day loads (2:00 pass-out): ask up to three times before ERR
+  local v k; for k in 1 2 3; do v="$(res1 "$@")"; [[ "$v" != ERR ]] && break; sleep 1; done; echo "$v"
+}
+res1() {
   local i=$1 f=$2 e=$3; shift 3
   call "$i" "$f" "$@" | python3 -I -c '
 import json, sys
@@ -56,7 +59,21 @@ ok_now() {
   b="$(res b mp_lab_npc_check 'r["bad"]')"
   [[ "$b" == 0 ]] || { WHY="b: Prüfer $b, $(res b mp_lab_npc_check 'r["why"]')"; return 1; }
 }
-watch() { local s; for ((s = 0; s < $1; s += 2)); do sleep 2; ok_now || return 1; done; }
+asleep() { # either side passed out or sleeps (out.json zz): 2:00 comes in every long run, the summary waits for "Next Day"
+  python3 -I -c 'import json, sys
+z = lambda i: json.load(open(sys.argv[1] + "/" + i + "/data/FieldsOfMistria/momi_mp/out.json")).get("zz")
+try: sys.exit(0 if z("a") or z("b") else 1)
+except Exception: sys.exit(1)' "$LAB"
+}
+WOKE=-100
+watch() { # and the morning's "I overslept..." after a pass-out pauses the game: unpause both for 40 s
+  local s; for ((s = 0; s < $1; s += 2)); do
+    sleep 2
+    if asleep; then "$T" key a e; "$T" key b e; WOKE=$SECONDS
+    elif (( SECONDS - WOKE < 40 )); then unpause a; unpause b; fi
+    ok_now || return 1
+  done
+}
 talk_of() { res "$1" mp_lab_npc_stats 'r["talk"]'; }
 close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && break; "$T" key "$i" e; sleep 0.4; done; unpause "$i"; }
 unpause() { # what the e key opened by the way near a villager (the inn's soup pot: yes/no textbox; the stove: cooking menu) pauses
@@ -224,12 +241,7 @@ run_S8() { # Beschleunigt (alles, auch L-N5): 3 echte Minuten je Tag, 20 Minuten
   con a "minutes_per_day 3"; con b "minutes_per_day 3"
   con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 3
   call b mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 1800 "$(reps 40)" >/dev/null
-  local r=0 z0 z1; while hopping b; do
-    z0="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"; watch 10 || { r=1; break; }
-    z1="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"
-    [[ "$z1" != "$z0" ]] && { "$T" key a e; "$T" key b e; } # 2:00 every 2.5 min: both pass out, the summary waits for "Next Day"
-    unpause a; unpause b # and the morning's "I overslept..."
-  done
+  local r=0; while hopping b; do watch 10 || { r=1; break; }; done # 2:00 every 2.5 min: watch answers the pass-out
   con a "minutes_per_day $mpd"; con b "minutes_per_day $mpd"
   return $r
 }
