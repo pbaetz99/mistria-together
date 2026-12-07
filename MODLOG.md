@@ -2,6 +2,23 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.5
+
+Zusammengeführt (je `git merge --no-ff`, Basis b33fd43 = 5.2.0-beta4.4):
+- `hotfix/scene-lag`: Nachbesserung Lag der Joinerin (heißer Scan ohne Signaturen ist kein Vollscan, Truhen/Pflanzen heiß nur alle 9 Bilder). Laborhilfe `mp_lab_fill` des Zweigs heißt hier `mp_lab_fill_farm`, weil `mp_lab_fill <item>` (quest-loot) den Namen schon trägt.
+- `hotfix/clock-rewind`: Uhr der Joinerin geht nie rückwärts, sie wartet per Zeitstopp (CK1, CK2; Laborhilfe `mp_lab_clk`).
+- `hotfix/scene-double`: eine hier schon gespielte Szene startet für die Joinerin nie ein zweites Mal (Gate „seen“ in MpIntro.gml, SD1).
+- `hotfix/berry-double`: Beerenbusch-Ernte kommt bei der Gegenseite an, ein Busch wird nur einmal geerntet (BB1 bis BB4; `mp_lab_bush`, `mp_lab_goto`).
+- `hotfix/scene-partner-overlap`: Partnerfigur steht in gemeinsamen Szenen auf freiem Platz (L6a; `mp_lab_unsee`).
+
+Aus `feat/npcsync2` (nur Fixes am Live-Code, Bewohner-Sync selbst bleibt draußen), je `cherry-pick -x`:
+- `5eb8c1c` (R12): springt die Uhr des Hosts am selben Tag mehr als 30 Spielminuten vor ihre, springt ihre Uhr mit `CLOCK.jump` (`npcs_time_jump`) statt `CLOCK.time =` (Absturz „Location database mismatch“ nach „clock jump“ des Hosts). Mit `clock-rewind` vereint: nie rückwärts, große Sprünge über `CLOCK.jump`, kleine Schritte direkt (MpManager.gml `mp_read_state`). Nur der Teil am Mod-Code, Plan-Doku bleibt im Zweig.
+- `513111e`: Schalter des Bewohner-Syncs unter Konfig-Schlüssel `npc_sync2` (alte Installationen, die `npc_sync: true` geschrieben haben, starten aus). Nur MpMenu.gml/MpNpc.gml-Kommentar, Tests und Doku des Zweigs bleiben draußen.
+- Schon in 5.2-beta4 vorhanden (gleiche Änderung unter anderem Hash): `3c4424d` (= 40a1256, ein Tag je verpasstem Tag), `ec03e8a` (= 39536fa), `77283a6` (= 4dfa69f), `b3c314c` (= ff101ff, Sync standardmäßig aus).
+- Bewohner-Sync (`npc_sync2`) ist in diesem Zweig standardmäßig aus (fehlt der Schlüssel, ist er aus).
+
+Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save, feat/diag-reports, feat/coop-continue-picker, feat/scene-indicator, feat/linux-autoupdate, feat/partner-save-backup, feat/npcsync2(-toggle).
+
 ## 07.12.2026 – Partnerfigur in gemeinsamen Szenen auf freiem Platz (hotfix/scene-partner-overlap, Basis b33fd43)
 
 - Fehler: In gemeinsamen Zwischensequenzen stand die Partnerfigur fest 16 px neben der eigenen (`obj_ari.x + mp_pair`) und steckte
