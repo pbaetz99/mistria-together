@@ -39,6 +39,10 @@ popup_interval         = "Sync every N frames (1-30)"
 
 # Note under the rows
 note_hard_save         = "A backup of your own farm is saved before you join."
+note_steam_locked      = "Address and port are not used over Steam."
+
+# Value of a row that Play over Steam turns off (address, port)
+value_via_steam        = "via Steam"
 
 # Tag after the name in Load Game (MpSaves.gml)
 save_tag_host          = "Co-op host"
@@ -138,7 +142,7 @@ status_version_mismatch = "Your co-op mod doesn't match the host's. Install the 
 status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
 status_unreachable_steam = "Can't reach your partner's farm. Make sure their game is open."
 status_session_full    = "This farm already has a guest. Only two can play together."
-status_steam_off       = "Can't reach Steam. Start Steam. We'll connect as soon as it's up."
+status_steam_off       = "Can't reach Steam. Start Steam to connect, or untick Play over Steam to use an address."
 status_steam_waiting   = "Ready for Steam invites"
 status_invite_expired  = "That invitation ran out. Ask your friend to invite you again."
 status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
@@ -207,7 +211,7 @@ title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Op
 [mod_configs]
 host_ip       = "Host's address"
 join_code     = "Invite code"
-steam         = "Play over Steam"
+steam2        = "Play over Steam"
 show_status   = "Show partner status"
 port          = "Port"
 sync_world    = "Sync world (Join)"
