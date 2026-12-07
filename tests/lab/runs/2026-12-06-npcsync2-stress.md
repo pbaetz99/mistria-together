@@ -111,3 +111,75 @@ einmal je Lauf in Teilstücken gelaufen (Laborzustand mehrmals auf `backup-beta4
 
 Offen: Fallen-Teleport des Spiels am Gasthauseingang bei mpd 3 (2× auf 9f1e800, Sync ohne Eingriff an diesen Bewohnern) zählt das Skript
 auf b als FAIL; ob er ohne Sync gleich oft kommt, ist nicht gegengeprüft. Prüfer a 180 in S2 (Host auf dem Türknoten) bleibt Spiel des Hosts.
+
+## Runde 2 (07.12.2026, Labor 5, Code 582df61, dann 0d9fd8a und 5eb8c1c)
+
+Neustart beider Seiten von `backup-beta4-start` (Konfig `npc_sync2: true`), Deploy von e2e9ef4, Story-Szene beim ersten `goto town` zu Ende
+geklickt, `minutes_per_day 120`. Alle Läufe am Stück mit den vollen Wiederholungen aus 5.2 (S1/S2 50, S3 50, S4/W4/S5 30, S9 20+20,
+W2 20, S10/A7 10, S11 5, S6 54+54+10, S7 3, S8 20 min). Vorab: keine offenen „AN npc2“-Befunde der Stresslabore nach 04:00; alle
+früheren sind in Runde 1 abgeglichen (Tabelle oben).
+
+| Lauf | Stand | Ergebnis |
+|---|---|---|
+| S1 (41 min) | 582df61 | PASS (Wächter b 8) |
+| S2 | 582df61 | **ungültig** „Prüfer b ERR“: der Debug-Agent antwortete während der Ohnmacht um 2:00 (Tag lädt) nicht, das Skript wertete das als Verstoß. Kein Log-Treffer, beide lebten. Behoben im Skript ccb1b38 (jede Abfrage bis zu dreimal; jedes `watch` beantwortet die Ohnmacht und den Morgentext, volle S1/S2 laufen über 2:00) |
+| S3, S4, W4, S5, S9, S10, W2, A7, S11, S6, S7 | 582df61 | PASS (Wächter b 0–10, Prüfer a 0) |
+| S8 | 582df61 | **FAIL nach Skriptregel**: `holt was trapped and will teleport` auf b (Gasthauseingang (256,480) → town); der Lauf endete nach 2 min, weil `hopping` ohne Antwort falsch wurde (ccb1b38). Letzter Sync-Schreibzugriff an holt einen Spieltag vorher |
+| Gegenprobe S8-Last **ohne Sync** | 582df61, `npc_sync2: false` auf beiden | 20 min, b pendelt town/inn alle 30 s bei 3 min/Tag: **9 Fallen-Teleports auf b**, alle am Gasthauseingang (256,480) → town, kein ERROR, kein Absturz. Damit ist der Fallen-Teleport Spielverhalten (offener Punkt aus Runde 1 geklärt). Skript 01d80f7 zählt ihn nur noch, Plan 5.1 nachgetragen |
+| S2 | 01d80f7 | PASS (Wächter b 219, Prüfer a 1740 = Spiel des Hosts, `goto hemlock` stellt den Host auf den Türknoten; 0 Fallen-Teleports) |
+| S8 (20 min) | 01d80f7 | **FAIL** Prüfer b 60 Bilder „13 instance walks, data in another room“ genau beim Fallen-Teleport von holt/nora (12:44am): das Spiel lässt die Instanz 59 Bilder ausblenden, Daten schon in town. Prüfer-Fehler, kein Sync-Zustand (Sync wartet in RAUS 150 Bilder). Behoben 0d9fd8a: der Zustand zählt erst nach 61 Bildern |
+| S8 (20 min) | 0d9fd8a | PASS (Wächter b 1, 1 Fallen-Teleport, Ohnmacht alle 2,5 min) |
+
+### Freies Spielen, erster Versuch (0d9fd8a): Absturz der Joinerin
+
+Nach 25 Schritten (50 Raumwechsel, 12 Gespräche) sprang der Host für den Tageswechsel mit `clock jump 23 50` von 12:57pm; b stand in
+der Stadt. Log b: `holt is jumping from general_store_store (176,296) to town (1232,1728)`, sofort danach `holt is jumping from town to
+general_store_store`, `holt was trapped`, `ERROR PathfindingUtils.gml:8 holt Database mismatch`, dann der Absturz `Location database
+mismatch for undefined. Database: general_store_store (176,296)` (PathfindingUtils.gml:20 ← par_NPC.gml:160/266 ← StateMachine ←
+par_NPC.gml:1606). Belege `stress-out/free-R2-0d9fd8a/crash-b/` (error_log.json, log.txt, gs-b.out, b-screen.png).
+
+Einordnung gegen das Phasenmodell: kein Sync-Schreibzugriff an holt (Trace), holt nicht gefolgt (Host im Gasthaus). Ursache ist L-N9
+(Abschnitt 3.2): Ihre Uhr folgte dem Sprung des Hosts nur mit `CLOCK.time = s.clk` (`mp_read_state`), ohne `npcs_time_jump`. Ihre Gehirne
+holten die fälligen Einträge in wenigen Bildern nach: der erste Gang setzte holt an die Ladentür in der Stadt (Instanz erzeugt), der
+nächste startete gleich wieder in den Laden; die Instanz ging mit den Daten im Laden in Pathfinding. Der Plan führte L-N9 als „ohne
+bekannten Absturzweg“; das stimmt nicht. Fehlende Regel **R12**: Springt die Uhr des Hosts am selben Tag mehr als 30 Spielminuten vor
+ihre, springt ihre Uhr wie im Spiel per `CLOCK.jump` (Clock.gml:15 → `npcs_time_jump`). Behoben 5eb8c1c (`MpManager.gml`, gilt auch bei
+ausgeschaltetem Dorfbewohner-Sync, weil der Weg ohne ihn entsteht). Nachstellung auf 5eb8c1c (b in der Stadt, a im Gasthaus, Host
+springt 10:21am → 12:57pm → 11:50pm): b springt per `Clock.gml:17`, kein Fehler, Prüfer b 0.
+
+| Lauf | Stand | Ergebnis |
+|---|---|---|
+| S7, S6 (Host-Sprünge über R12) | 5eb8c1c | PASS (Wächter b 2 bzw. 4) |
+| Freies Spielen 20 min | 5eb8c1c | PASS: 58 Schritte, 116 Raumwechsel (Stadt, Gasthaus, Laden, Strand, Hof, Haus, Schmiede, Badehaus, Museum), 29 Gespräche in verschiedenen Räumen, 2 Tageswechsel (Host-Sprung 23:50 + `new_day`), kein Treffer auf crash/assert/mismatch/„lost our path“/Pathfinding-ERROR in beiden Logs, Prüfer b 0, `fails` 0, `off` falsch, 0 Fallen-Teleports. Danach alle 34 auf a stehenden Bewohner auf b mit gleichem Ort, Raumindex, Zeitplan und Ankunft; drei außer Sicht (ohne Instanz bei beiden) an anderer Stelle im selben Raum (R3, bewusst nicht abgeglichen) |
+
+### Kontrolle auf dem Endstand
+
+| Lauf | Stand | Ergebnis |
+|---|---|---|
+| Alle Läufe, REPS=5 | 5eb8c1c | S2, S3, S4, W4, S5, S9, S10, W2, A7, S11, S6 PASS. **S7 FAIL** Prüfer b 15 Bilder „29 followed and path-finding“ und **S8 FAIL** 209 Bilder „0 followed and path-finding“: gezählt nur, solange die Schreibtür zu war (S7: `local resync` 240 Bilder nach ihrem Tageswechsel, S8: `asleep` 954 Bilder um 2:00). Dann führt das Spiel, `follow_one` nimmt den Gang beim Öffnen wieder heraus (R10); kein Spielzustand mit Absturzweg. Prüfer seit 52a0e2f: zählt das nur bei offener Tür. **S1 FAIL** NS1 1, siehe unten |
+| S1 (REPS=5) | 52a0e2f | PASS |
+| S7, S8 (20 min) | 52a0e2f | PASS (Wächter b 2 bzw. 0; S8 3 Fallen-Teleports des Spiels) |
+
+S1-NS1 (5eb8c1c, Belege `stress-out/R2e-5eb8c1c-reps5/S1-*`): Der Host-hemlock stand mit dem Namen `summer_wednesday` angekommen
+in der Stadt bei (928,1748). Das ist der Zielpunkt von `spring_saturday` um 7:12 (gegengeprüft: `t2 schedule hemlock s/spring_saturday`
+um 11:31 → angekommen bei (928,1748), Aktion 25920). Der Konsolenbefehl `t2 schedule` ruft nur `schedule_start` (BuggerInitialize.gml:718,
+„This can produce problems!“) und ließ das Spiel des Hosts mit neuem Namen auf dem alten Punkt als angekommen stehen. Die Joinerin setzt nach
+R2 aus Zeitplan und Uhr (Gasthaus (351,334)) und setzte das alle 6 s neu (Trace `npc do 11 op 0 phase 0 -> 40 351 334`), ohne Fehler,
+ohne Absturz. Kein Spielzustand, den das Spiel ohne die Konsole erzeugt; auf 52a0e2f nicht wieder aufgetreten.
+
+## Ergebnis Runde 2
+
+Nicht bestanden: Im freien Spielen stürzte die Joinerin auf 0d9fd8a ab (L-N9, R12 fehlte), dazu einmal NS1 in S1 (Konsolenzustand des
+Hosts). Neu geschlossen: **R12** (5eb8c1c, Uhr der Joinerin springt wie im Spiel). Prüfer/Skript: Agent-Wiederholung und Ohnmacht 2:00
+(ccb1b38), Fallen-Teleport nur gezählt (01d80f7, Gegenprobe ohne Sync), Fallen-Ausblendung 59 Bilder (0d9fd8a), „followed and
+path-finding“ nur bei offener Tür (52a0e2f). Nach dem Fix liefen auf 5eb8c1c/52a0e2f: freies Spielen 20 min, S6, S7, S8 20 min, S1 und
+alle übrigen Läufe mit REPS=5 ohne Absturz und ohne Pathfinding-ERROR; die vollen Wiederholungen liefen auf 582df61 (vor R12). Für Runde 3:
+alle Läufe mit vollen Wiederholungen am Stück auf 52a0e2f (oder später) und 20 min freies Spielen.
+
+Offen:
+- Neu-Setzen ohne Ende: Ist der Bewohner der Joinerin nach Zeit schon angekommen (anderer Raum), während der des Hosts noch geht
+  (`_ar != _w.ar && _dl`, `mp_npc_join_tick`), setzt sie ihn alle 3–6 s erneut, mit demselben Ergebnis, bis der Host-Bewohner ankommt
+  (Trace S1 5eb8c1c: maple). Außer Sicht folgenlos; steht die Joinerin im Zielraum, wird die Instanz jedes Mal neu erzeugt (sichtbares
+  Springen). Vorschlag: je Host-Zeile nur ein Setzen, oder die Zeile trägt die Aktionszeit des Hosts.
+- Prüfer a 1740 in S2 auf 01d80f7 (Runde 1: 180): Spiel des Hosts, `goto hemlock` stellt ihn auf den Türknoten; der Sync schreibt dort nie.
+- R12 gilt auch bei ausgeschaltetem Dorfbewohner-Sync (die Uhr folgt immer). `hotfix/clock-rewind` ändert dieselbe Stelle (`mp_read_state`).
