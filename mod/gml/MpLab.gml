@@ -225,7 +225,7 @@ function mp_lab_role(_r) {
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
-    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS };
+    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1 };
 }
 
 // ---------------------------------------------------------------- story, letters, turn-in boxes
