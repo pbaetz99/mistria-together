@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
+
+Version 4.7, nicht 4.5: 4.5 (c20f085) und 4.6 (28084c3) sind laut Lagetafel schon live; `hotfix/b46` ist zuerst gemergt (die Labor-Cherry-Picks bb5c245/def8508 sind gleichen Inhalts wie 12b1be1/dd5d9ee, Git erkennt sie). Danach `lab/b45-offen`, `lab/b45-test1`, `lab/b45-test2` (`--no-ff`, Konflikte nur MODLOG/TESTS/MpLab: beide Seiten behalten).
+- Aus den Labor-Zweigen neu gegenüber 4.6: 3fcf53c (Host quittiert nach dem Bau einer Weltkopie die Ereignisse der Joinerin nur bis zur Kopiemarke), cd22f43 (Herzpunkte beider Spielerinnen innerhalb der Sync-Zeit addieren sich), 6824f96 (zwei Käufe gegen einen Geldbeutel: Schuld beim Host), 44de502 (Joinerin stellt Ehepartner/Mitbewohner auf den Mitbewohner-Plan), 1f31fd3 (Keep playing alone bei noch „verbundenem“ Host), dazu Laborhilfen und Laborberichte.
+- Review-Befunde: (1) `mp_hook_map_path` liefert bei verschiedenen Orten `ItineraryItem(_to, _to, 0)`: der Zweig „jumping/trapped and will teleport“ (PathfindingSubTree.gml:35-58) verschiebt die Figur, statt dem lokalen Weg des geladenen Raums Zielkoordinaten eines anderen Ortes zu geben (PathfindingUtils.gml:35-43); gleicher Ort bleibt `(_from, _to)`. Aus dem Code, im Labor nicht reproduziert. (2) 3fcf53c und def8508 stehen jetzt gemeinsam im Zweig (`mp_ev_trim` kehrt bei `mp_world_apply_pending()` zurück, auch bei aufgeschobener Weltkopie im Dungeon): kein weiterer Code. (3) Laborbericht sceneoverlap nennt keinen lokalen Scratchpad-Pfad mehr. (4) def8508 steht über `hotfix/b46` im Zweig: erledigt. (5) `mp_roommate_reconcile` läuft nur noch, wenn ein `*_status`-Fakt ankam oder eine Weltkopie angewendet wurde (`global.mp_roommate_due`), nicht alle 20 Takte; `is_roommate()` macht je Bewohner bis zu drei native Lesungen (Npc.gml:633-637), die Messung fehlt weiterhin, der Aufruf ist aber aus dem heißen Pfad.
+- Abgelehnt: nichts; Befund 2 und 4 brauchten nur die Zusammenführung.
+- Offen/nicht geändert: ältere Planungsdokumente und Hilfsskripte enthalten Heimpfade der Referenz (docs/PLAN-*.md, tools/gmlcalls.py), nicht Teil der Befunde.
+
 ## 07.12.2026 – 5.2.0-beta4.6
 
 Zwei Labor-Fixes auf 5.2.0-beta4.5 (c20f085), je `cherry-pick -x`, sofort live:
