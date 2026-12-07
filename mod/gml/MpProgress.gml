@@ -27,6 +27,7 @@ function mp_prog_new_state() {
         seals:  undefined,
         tib:    {},
         npcs:   {},
+        nphp:   {},   // villager id -> {hp, cd}: hearts last sent or applied, and the day (the base of a heart delta)
         facts:  undefined,
         fscan:  undefined,
         fwant:  undefined,  // a fact scan that waits to start: { why, at (frame), calm } (MpHooks.gml mp_prog_fact_plan)
@@ -754,9 +755,14 @@ function mp_prog_npc_poll() {
         var _sig = json_stringify(_d);
         var _old = _st.npcs[$ string(_i)];
         _st.npcs[$ string(_i)] = _sig;
+        var _bh = _st.nphp[$ string(_i)];
+        _st.nphp[$ string(_i)] = { hp: _d.hp, cd: CALENDAR.time };
         if (_old != undefined && _old != _sig) {
             _d.k = "p_np";
             _d.cd = CALENDAR.time; // the day these flags belong to
+            // Hearts gained today since the last send: both gifted within the sync delay, each side adds the other's gain (F3).
+            // A day change is no gain (both machines run it), so it carries no delta and the max rule stays.
+            if (_bh != undefined && _bh.cd == CALENDAR.time && _d.hp > _bh.hp) { _d.bh = _bh.hp; }
             mp_emit_event(_d);
         }
     }
@@ -770,7 +776,9 @@ function mp_prog_npc_apply(_d, _exact) {
         var _hh = global.mp_scene.hold.hp;
         _hh[$ string(_d.n)] = max(_hh[$ string(_d.n)] ?? _d.hp, _d.hp);
     }
-    _n.heart_points = _exact ? _d.hp : max(_n.heart_points, _d.hp);
+    if (_exact) { _n.heart_points = _d.hp; }
+    else if (_d[$ "bh"] != undefined && _d[$ "cd"] == CALENDAR.time && _n.heart_points != _d.bh) { _n.heart_points += _d.hp - _d.bh; } // she gained on a base we do not have: both gained
+    else { _n.heart_points = max(_n.heart_points, _d.hp); }
     // Daily flags count only on the day they were set: a partner still on the old day (mine, own pass-out) must not
     // hand us yesterday's spent gift, and our new day must not hand her today's fresh one (Villagers T3).
     if (_exact || _d[$ "cd"] == undefined || _d.cd == CALENDAR.time) {
@@ -782,6 +790,7 @@ function mp_prog_npc_apply(_d, _exact) {
     for (var _b = 0; _b < array_length(_d.kp); _b++) { _n.known_gift_preferences.insert(real(_d.kp[_b])); }
     if (_n.heart_points != _old_hp) { _n.report_hearts(); }
     mp_progress_state().npcs[$ string(_d.n)] = json_stringify(mp_prog_npc_data(_d.n));
+    mp_progress_state().nphp[$ string(_d.n)] = { hp: _n.heart_points, cd: CALENDAR.time };
 }
 
 // ---------------------------------------------------------------- animals (purchase, birth, care stats)
