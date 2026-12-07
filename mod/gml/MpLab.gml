@@ -1420,3 +1420,9 @@ function mp_lab_register() {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
 }
+
+// Confirm the address (_what "ip") or the invite code ("code") in the Co-op menu as a typed entry would; returns the control sequence number.
+function mp_lab_ctrl(_what, _val) {
+    if (_what == "ip") { deulo_mp_apply_ip(_val); } else { deulo_mp_apply_join_code(_val); }
+    return __deulo_multiplayer_runtime().control_seq;
+}
