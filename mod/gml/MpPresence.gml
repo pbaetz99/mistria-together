@@ -200,9 +200,10 @@ function mp_presence_closed_popup(_s) {
     if (_gone) { _s.gone_popup = _p; }
 }
 
-// "Keep playing alone": the partner may have come back while the popup was open; then the session stays.
+// "Keep playing alone": the partner may have come back while the popup was open; then the session stays. A host who said goodbye
+// is still "connected" until his link times out; only a return after the goodbye (which clears bye) keeps the session.
 function mp_presence_alone() {
-    if (mp_partner_connected()) { mp_presence_toast("toast_back", false); return; }
+    if (mp_partner_connected() && !mp_presence_state().bye) { mp_presence_toast("toast_back", false); return; }
     deulo_mp_set_role("off");
 }
 
