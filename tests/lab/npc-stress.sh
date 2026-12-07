@@ -8,7 +8,7 @@
 #   bzw. ROOM_B; Namen per Tab-Ergänzung von `t2 schedule` in der Konsole), ROOM_A/ROOM_B (zwei Räume mit Tür dazwischen, Vorgabe town/inn),
 #   GIFT (Gegenstand für S10), SCENE (Szene für S11, mp_lab_trigger), ACTIVITY (Aktivität für A7), REPS (alle Wiederholungen auf diese
 #   Zahl, z. B. REPS=2 als Probelauf), REST (Ruhe vor der Endprüfung, Vorgabe 15 s), OUT (Ordner für Belege).
-# Erfolg je Lauf (5.1): beide Spiele leben, kein crash/assert/"Location database mismatch"/Wegfindungs-ERROR im Log, auf b auch kein "was trapped", Prüfer `bad` 0 auf
+# Erfolg je Lauf (5.1): beide Spiele leben, kein crash/assert/"Location database mismatch"/Wegfindungs-ERROR im Log, Prüfer `bad` 0 auf
 # b (Host nur berichtet, mp_lab_npc_check, jedes Bild), `fails` auf b unverändert und `off` falsch, NS8 (keine Halte übrig) und NS1 (stehende Bewohner gleich).
 # Abbruchregel: stirbt ein Spiel oder steht ein Absturz im Log, sichert das Skript Logs und Zustände in OUT und hört auf.
 set -uo pipefail
@@ -22,10 +22,10 @@ ROOM_B="${ROOM_B:-inn}"
 REST="${REST:-15}"
 OUT="${OUT:-$LAB/npc-stress-$(date +%Y%m%d-%H%M%S)}"
 RUNS=(S1 S2 S3 S4 W4 S5 S9 S10 W2 A7 S11 S6 S7 S8)
-# The host's sync writes nothing into its game (only rows and probes out), so a trap teleport there is the game's own (S2: the host player
-# stands on the door node); on the joiner it means the sync left a villager in a state the game does not make (5.1).
+# A trap teleport ("was trapped and will teleport", PathfindingSubTree.gml:50) is no failure: the game makes it itself, also on the joiner
+# with the villager sync off (lab 5, 07.12.2026: S8 load with npc_sync2 false on both sides). The result line counts it on b.
 CRASH='crash|assert|Location database mismatch|lost our path|ERROR.*[Pp]athfind'
-CRASH_B="$CRASH|was trapped and will teleport"
+TRAP='was trapped and will teleport'
 
 call() { python3 -I "$M" "$@" 2>/dev/null; }
 # res <inst> <fn> <Python-Ausdruck über r = result> [args]: ein Wert aus dem Ergebnis, ERR ohne Antwort
@@ -281,7 +281,8 @@ one_run() {
   "run_$run"; r=$?
   if (( r == 2 )); then echo "SKIP $run: $NOTE" | tee -a "$OUT/summary.txt"; return 0; fi
   (( r == 0 )) && { unpause a; unpause b; sleep "$REST"; ok_now; }
-  hits="$( { tail -c +$((off_a + 1)) "$(logf a)" | grep -E -m 3 "$CRASH"; tail -c +$((off_b + 1)) "$(logf b)" | grep -E -m 3 "$CRASH_B"; } 2>/dev/null)"
+  hits="$( { tail -c +$((off_a + 1)) "$(logf a)" | grep -E -m 3 "$CRASH"; tail -c +$((off_b + 1)) "$(logf b)" | grep -E -m 3 "$CRASH"; } 2>/dev/null)"
+  local traps; traps="$(tail -c +$((off_b + 1)) "$(logf b)" 2>/dev/null | grep -c "$TRAP")"
   bad_a="$(res a mp_lab_npc_check 'r["bad"]')"; bad_b="$(res b mp_lab_npc_check 'r["bad"]')"
   fails="$(res b mp_lab_npc_stats 'r["fails"]')"; off="$(res b mp_lab_npc_stats 'r["off"]')"
   holds="$(res b mp_lab_npc_all 'sum(1 for x in r if x[9] == 4)')"; n1="$(ns1 "$run")"
@@ -294,9 +295,9 @@ one_run() {
   [[ -z "$why" && "$n1" != 0 ]] && why="NS1: $n1 stehende Bewohner anders"
   local guard; guard="$(res b mp_lab_npc_check '"%s (%s)" % (r["guard"], r["guard_why"])')"
   if [[ -z "$why" ]]; then
-    echo "PASS $run (Wächter b: $guard; Prüfer a, Spiel des Hosts: $bad_a)" | tee -a "$OUT/summary.txt"; return 0
+    echo "PASS $run (Wächter b: $guard; Prüfer a, Spiel des Hosts: $bad_a; Fallen-Teleports b: $traps)" | tee -a "$OUT/summary.txt"; return 0
   fi
-  echo "FAIL $run: $why (Wächter b: $guard)" | tee -a "$OUT/summary.txt"
+  echo "FAIL $run: $why (Wächter b: $guard; Fallen-Teleports b: $traps)" | tee -a "$OUT/summary.txt"
   save_evidence "$run"
   FAILS=$((FAILS + 1))
   if ! alive || [[ -n "$hits" ]]; then echo "Abbruch nach Absturz in $run, Belege in $OUT" | tee -a "$OUT/summary.txt"; exit 1; fi

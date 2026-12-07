@@ -310,7 +310,9 @@ b = Joinerin. Konsole (`BuggerInitialize.gml`): `goto <ort|npc>` (1627), `clock 
 ### 5.1 Erfolgskriterium (für jeden Lauf)
 
 - Beide Spielprozesse leben (`lab.sh win` findet das Fenster). Im Log von b steht kein `crash`, `assert`, `Location database
-  mismatch` und kein `is jumping from` mit Instanz (`was trapped and will teleport`).
+  mismatch` und kein Wegfindungs-`ERROR` (`lost our path`). Nachtrag 07.12.2026: `was trapped and will teleport` zählt nicht mehr als
+  Fehler. Das Spiel macht den Fallen-Teleport selbst, auch bei der Joinerin mit ausgeschaltetem Sync (Labor 5, S8-Last, `npc_sync2: false`
+  auf beiden Seiten); das Skript zählt ihn nur noch.
 - `mp_lab_npc_stats` auf b: `fails` bleibt 0, `off` bleibt falsch.
 - Neuer Prüfer `mp_lab_npc_check` (etwa 15 Zeilen in `MpNpc.gml`, nur lesend). Für jeden Bewohner mit Instanz gilt (Daten hier) oder
   (Dummy aktiv). Für jeden Bewohner mit Daten hier gilt: Position im Raster (`GRID.try_node_index_for_room_position` ≠ undefined) und
