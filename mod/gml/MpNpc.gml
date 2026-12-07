@@ -782,6 +782,7 @@ function mp_npc_check(_st, _g) {
     _g.nchk++;
     var _why = "";
     var _fol = (_st != undefined) ? _st.fol : array_create(NpcId.LEN, undefined);
+    var _open = mp_npc_open(_st);
     for (var _i = 0; _i < NpcId.LEN && _why == ""; _i++) {
         var _npc = NPCS[_i];
         var _lp  = _npc.location_position;
@@ -801,7 +802,9 @@ function mp_npc_check(_st, _g) {
         if _out && _g.nchk - _g.trap[_i] > MP_NPC_TRAP_FRAMES { _why = "instance walks, data in another room"; }
         else if _here && _sid != NpcState.Dummy && _npc.itinerary == undefined && mp_npc_on_edge(_lp) { _why = "door/edge data without a path"; }
         else if _here && _sid != NpcState.Dummy && GRID.try_node_index_for_room_position(_lp.pos.x, _lp.pos.y) == undefined { _why = "data off the grid"; }
-        else if _fol[_i] != undefined && _fol[_i].iid == instance_find(_obj, 0).id && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; } // taken, not only listed
+        // taken, not only listed; and only while we may write: with the door shut (her day, a re-sync, asleep) the game leads, and
+        // follow_one takes the walk out again when it opens (R10; S7/S8 lab 5, 07.12.2026)
+        else if _open && _fol[_i] != undefined && _fol[_i].iid == instance_find(_obj, 0).id && _sid == NpcState.Pathfinding { _why = "followed and path-finding"; }
         else if _npc.brain.blackboard.get("instance") != instance_find(_obj, 0).id { _why = "brain does not know its instance"; }
         if _why != "" { _why = string(_i) + " " + _why; }
     }
