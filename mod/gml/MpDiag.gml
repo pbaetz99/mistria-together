@@ -195,10 +195,3 @@ function mp_lab_diag_log(_lvl, _txt) {
     if (_lvl == "error") { error(_txt); } else if (_lvl == "warn") { warn(_txt); } else { mp_prog_err("lab", _txt); }
     return _lvl;
 }
-
-// Lab only (DG3): the game's frame rate (room speed) for artificial lag; mp_lab_diag_speed(60) puts it back. A short stop of the process (SIGSTOP) is no lag:
-// the game catches up with extra steps, so the frame average stays at 16.7 ms.
-function mp_lab_diag_speed(_fps) {
-    room_speed = _fps; // the game's own FPS macro reads this
-    return room_speed;
-}
