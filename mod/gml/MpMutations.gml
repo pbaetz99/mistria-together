@@ -454,6 +454,9 @@ function mp_ev_hold(_seq) {
 // The partner's "ea" (see mp_ev_ack): drop our events it has applied. Another session or an older (lower) mark cuts nothing.
 function mp_ev_trim(_ea) {
     if !is_array(_ea) || array_length(_ea) < 2 || string(_ea[0]) != global.mp_ev_session { return; }
+    // A joiner with a copy on its way keeps her list whole: the host acks events its copy was built without, and the copy
+    // replays them (mp_world_replay_own) only if they are still here when it is applied.
+    if mp_world_apply_pending() { return; }
     var _upto = _ea[1];
     if current_time() < global.mp_trim_until { _upto = min(_upto, global.mp_trim_floor); }
     var _q = global.mp_ev_queue;

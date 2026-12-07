@@ -2,6 +2,12 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – 5.2.0-beta4.6
+
+Zwei Labor-Fixes auf 5.2.0-beta4.5 (c20f085), je `cherry-pick -x`, sofort live:
+- def8508 (Spur b45-test1, B3): Die Joinerin kürzt ihre Ereignisliste nicht, solange eine Weltkopie aussteht; ihre eigenen Handlungen nach dem Bau der Kopie werden auf die Kopie nachgespielt (vorher gingen z. B. fallen gelassene Gegenstände verloren). MpMutations.gml `mp_ev_trim`.
+- bb5c245 (Spur b45-offen, F1): Ein Bewohner ohne Kartenweg (Ehepartner im Haus, Zeitplan in der Stadt; der Karten-Graph hat keine Verbindung von player_home/Hof in die Stadt) kommt sofort an, statt die Joinerin bei jedem Neuladen um 6:10 abstürzen zu lassen (Pathfinding.gml:112). Haken auf `PATHFINDING.calculate_map_path` in MpHooks.gml, nur mit Rolle; baut dieselbe Antwort wie das Spiel bei leeren Wegen (Pathfinding.gml:140).
+
 ## 07.12.2026 – Labor Beta 4.5, Spur b45-hotfix
 
 Stand c20f085, Labor 1 (Port 7778), zwei echte Spiele. Alle Fälle der fünf Hotfix-Zweige (CK1, CK2, R12, SD1, BB1 bis BB4, L6a), Schalter `npc_sync`/`npc_sync2`, Rauchtest K1 bis K5 und Regression Tagesende, Museum T1/T2, Siegel T3 bestanden, keine Korrektur nötig. Lag der Joinerin: `t_tick` 0,9 ms in Ruhe, Menü und Szene, 3,10 ms im Mittel bei Dauer-Werkzeugnutzung (Ziel 3 ms knapp verfehlt, Zweig maß 3,93 ms). Nicht prüfbar im Labor: Windows-Joinerin, Steam-Einladung. Bericht: `tests/lab/runs/2026-12-07-b45-hotfix.md`.

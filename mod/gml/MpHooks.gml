@@ -207,6 +207,11 @@ function mp_hook_install() {
             T2R.write = method(T2R, mp_hook_t2_write);
             mp_probe("install_t2");
         }
+        if (PATHFINDING != undefined && PATHFINDING[$ "__mp_map_path"] == undefined) {
+            PATHFINDING.__mp_map_path = PATHFINDING.calculate_map_path;
+            PATHFINDING.calculate_map_path = method(PATHFINDING, mp_hook_map_path);
+            mp_probe("install_path");
+        }
         if (DECOR != undefined && DECOR[$ "__mp_apply_wallpaper"] == undefined) {
             DECOR.__mp_apply_wallpaper = DECOR.apply_wallpaper;
             DECOR.apply_wallpaper = method(DECOR, mp_hook_decor_wallpaper);
@@ -217,6 +222,26 @@ function mp_hook_install() {
             mp_probe("install_decor");
         }
     } catch (_e) { mp_prog_err("hook_install", _e); }
+}
+
+// Pathfinding.gml:112 crashes the game when the Rust map graph has no route. The graph has no link from player_home or the
+// farm to the town (lab 4.5 F1): a spouse or roommate whose schedule sends her out of the house made the joiner crash at
+// 6:10 on every reload. Without a route the villager arrives at once, which is the game's own answer for "no path needed"
+// (empty paths, Pathfinding.gml:140). With the role off the game is untouched.
+function mp_hook_map_path(_from, _to) {
+    var _none = false;
+    try {
+        if (deulo_mp_role() != "off") {
+            hyperpath_calculate_map_path(location_id_to_string(_from.location_id), location_id_to_string(_to.location_id),
+                _from.pos.x, _from.pos.y, _to.pos.x, _to.pos.y);
+        }
+    } catch (_e) { _none = true; }
+    if (!_none) { return self.__mp_map_path(_from, _to); }
+    mp_probe("map_path_none");
+    show_debug_message("[MOMI-MP] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
+    var _items = List();
+    _items.push(new ItineraryItem(_from, _to, 0));
+    return new Itinerary(_items);
 }
 
 // ---------------------------------------------------------------- MMAPI hooks (registered in MpBoot.gml)
