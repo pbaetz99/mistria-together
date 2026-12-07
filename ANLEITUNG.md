@@ -146,6 +146,7 @@ Getestet (zwei Spiele auf einem PC):
 - Herzpunkte bei den Dorfbewohnern.
 - Gegenstände am Boden: Heben beide gleichzeitig denselben Stapel auf, behält ihn der Host. Es entsteht kein Duplikat.
 - Story-Szenen: Jeder sieht sie in seinem Spiel. Eine Szene, die du schon gesehen hast, gilt auch für sie als gesehen.
+- Wartet deine Partnerin an einer Szene auf dich, bekommst du (wenn du frei bist) das Angebot „Go there“ und landest neben ihr; „Later“ erinnert nach 2 Minuten.
 - Datum und Uhrzeit: bei beiden gleich.
 
 Pro Spieler (getestet): Inventar, Werkzeuge, Fertigkeiten.

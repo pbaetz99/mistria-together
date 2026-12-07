@@ -122,6 +122,13 @@ instance_main          = "main"
 # Toast when a story scene waits until the other player is here too ({} = their name)
 scene_waiting          = "Waiting for {} to arrive..."
 
+# Offer to the free player while the other one waits at a scene ({} = their name, then the place)
+scene_tp_title         = "Waiting for you"
+scene_tp_body          = "{} is waiting for you at {}."
+scene_tp_go            = "Go there"
+scene_tp_later         = "Later"
+scene_tp_place_unknown = "a scene"
+
 # Status values
 status_solo            = "Playing solo"
 status_relay_off       = "Co-op helper isn't running"

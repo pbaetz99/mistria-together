@@ -89,6 +89,12 @@ Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save
 - Trennung nach der Abgabe: das Ereignis bleibt in der Warteschlange und kommt bei Rückkehr in derselben Sitzung an; nach Neustart der anderen wird es übersprungen, dann entfällt es. Schläft die andere (kein Spieler im Raum), landet es in `lost_items` des Hauses, als privater Stapel (Markierung am Listenobjekt, die Weltkopie der Joinerin stellt solche Stapel wieder her). Alte Mod-Versionen ignorieren `p_ql` ohne Absturz und bekommen nichts.
 - Labor-Helfer `mp_lab_qturn <quest>` (wie das NPC-Popup) und `mp_lab_fill <item>` (freie Plätze füllen). Fälle QL1-QL5 in tests/lab/TESTS.md, noch nicht gelaufen.
 
+## 06.12.2026 – feat/scene-wait-teleport: Angebot „Go there“, solange die Partnerin an einer Szene wartet
+
+- Neu `mod/gml/MpSceneTp.gml`; `out.json` bekommt `sw` (Szene, an der sie wartet, sonst "") und `swd` (dynamischer Innenraum); `sw` steht in der Signatur (sofort gesendet). Aufruf `mp_scene_tp_tick` in `mp_presence_poll`.
+- Freie Mitspielerin (Idle-Test wie Heirat, nicht gesperrt, nicht schlafend, 5 s entprellt) bekommt das Zwei-Knopf-Fenster; „Go there“ prüft den Zustand der Partnerin neu, nimmt `goto_location_id(...).set_exact_position`, im Ankunfts-Rückruf freies Feld neben ihr (`mp_safe_room_position_near`), sonst der Spawn des Spiels. Ihr Warten endet über den vorhandenen Pfad (`mp_scene_partner_here`), kein neuer Ereignistyp. „Later“: Erinnerung nach 2 Minuten. Mine, dynamische Innenräume, Tiefwald ohne ThornyStairs: nur Hinweistext.
+- Vertrauensgrenze: Ort muss in `LOCATIONS` stehen, Koordinaten Zahlen in 0..16384, Feld wird auf dem neuen Raster geprüft. Labor: TP1-TP5, noch nicht gelaufen.
+
 ## 06.12.2026 – 5.2.0-beta4.3.3
 
 - Frisch gebaut (Build-Ordner geleert), sonst wie 4.3.2: zweiter Live-Test des automatischen Updates mit Popups und Desktop-Hinweisen bei der Mitspielerin.
