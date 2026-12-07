@@ -1682,6 +1682,11 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 ### F7 Sprungkennungen nach Weltabbild (selten)
 - Nicht versucht (selten, braucht viele Abbilder), offen.
 
+### G1 Lose Stapel vermehren sich nicht bei Neuabgleich
+- Schritte: beide im Spielerhaus (loc 66); `mp_lab_drop basic_wood 6 400` bei a (Stapel bei x ab 500, außerhalb der begehbaren Fläche), danach mindestens fünfmal `mp_lab_resync` bei b (je 14 s warten), `mp_lab_ground basic_wood` bei a und b. Zweiter Durchlauf: b hält die Kopie mit Esc ausstehend, lässt `mp_lab_drop basic_wood 3 120` fallen, Esc zu. Dritter: `mp_lab_drop basic_wood 6 120` bei a und gleichzeitig `mp_lab_resync` bei b (Wurf im Flug), auf der Farm.
+- Erwartet: Einheiten gleich bei a und b und stabil; was die Joinerin beim Verschieben aufhebt (Rucksack b), fehlt gleichmäßig am Boden. Eigene 3 Stapel bleiben genau einmal. Farm, Flug: 6/12/18 bei beiden.
+- Ergebnis 07.12.2026 (Labor 9): vorher (928f724) 6 -> a 12/b 6 -> 18/12 -> 24/18; nachher 9 Neuabgleiche + 3 nach der Nacht: a=b, nichts wächst (die erste Kopie nahm die Joinerin eine auf den Weg geschobene Einheit in den Rucksack); B3/F2 12/12; Farm im Flug 6/12/18 bei beiden. Im Haus bleibt im Flugfenster selten ein Zwilling, der mit der nächsten Kopie verschwindet.
+
 ### F16 Rest
 - Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
 - „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
