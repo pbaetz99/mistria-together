@@ -775,7 +775,7 @@ function mp_lab_blueprint(_r) {
 
 // Load-test farm: up to _chests chests (4x2 cells), _crops hoed and sown turnips (hoe_worn and seed_turnip from the bag) and _items ground
 // stacks within _r tiles of the player; blocked tiles are skipped. Returns what was placed.
-function mp_lab_fill(_chests, _crops, _items, _r) {
+function mp_lab_fill_farm(_chests, _crops, _items, _r) {
     if !instance_exists(obj_ari) { return "no player"; }
     var _tx = floor(obj_ari.x / 16), _ty = floor(obj_ari.y / 16);
     var _out = { chests: 0, crops: 0, items: 0 };
@@ -1390,7 +1390,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_to_title", mp_lab_to_title, { description: "quit to the title screen" });
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
-        mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
+        mmapi_debug_register_fn("mp_lab_fill_farm", mp_lab_fill_farm, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });

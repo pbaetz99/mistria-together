@@ -924,7 +924,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 07.12.2026 – Szenen-Lag, Nachbesserung nach Review (Zweig hotfix/scene-lag, Labor 8)
 - Fix 7c3efc4: `mp_scan_grid` setzt `mp_grid_scan_fc` nur noch bei einem Takt mit Signaturen (sonst übersprang `mp_grid_flush` nach einem Takt ohne Signaturen den Abgleich); `mp_scan_node_state(snap, _bulk)`: Truhen und Pflanzen heiß nur im 9-Frame-Takt, Trefferpunkte und Ess/Subs weiter jeden Takt.
-- Test d305107: `mp_lab_fill(truhen, pflanzen, items, radius)` (MpLab.gml) füllt einen Labor-Hof (20 Truhen, 156 Pflanzen, 150 Bodengegenstände gemessen).
+- Test d305107: `mp_lab_fill_farm(truhen, pflanzen, items, radius)` (MpLab.gml) füllt einen Labor-Hof (20 Truhen, 156 Pflanzen, 150 Bodengegenstände gemessen).
 - Zahlen (Labor 8, Beitretende, Hof gefüllt, avg us): `sg_nstate` heiß 1331 -> 501; Takt heiß 4,10 -> 3,93 ms (Ziel unter 3 ms verfehlt: `sg_hps` ca. 0,86 ms, `sg_kept`, `sg_tsig` bleiben); ruhig 1,08 ms; Pausenmenü 0,94 ms; Szene allein auf b 0,83 vorher, 1,34 nachher (Labor-Rauschen, n=400); `scan_items` 150 bis 180 us, nicht geändert. Das Labor ist auf 60 fps gedeckelt (frame_dt 16,67 ms), das Frame-Ziel hat darum keine Trennschärfe; die 69 ms live sind nicht nachgestellt.
 - 2d171a2 plus diese Änderung ist nur eine Teillösung; der Nachweis steht live bei der Joinerin aus.
 - Nicht belegt: gemeinsame Szene (`repair_the_bridge_pt_2` auf a, beide im Hof) zweimal ungültig, weil b noch in der vorigen Szene stand (pause 5); nicht wiederholt.
