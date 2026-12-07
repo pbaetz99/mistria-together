@@ -45,6 +45,8 @@ except Exception:
 }
 con() { # eine Konsolenzeile (F2); vor einem goto erst eine laufende Szene zu Ende klicken (goto in einer Szene stürzt das Spiel ab, ohne Sync)
   if [[ "$2" == goto* ]] && ! scene_end; then return 0; fi # still a scene: no goto
+  # nor during the 2:00 pass-out (S9 round 3: a goto right after it put b into the villager's room for the new day, a talk was opened)
+  local k; if [[ "$2" == goto* ]]; then for ((k = 0; k < 30; k++)); do asleep || break; watch 2 || break; done; fi
   "$T" cmd "$1" "$2" >/dev/null 2>&1; sleep 0.5
 }
 reps() { echo "${REPS:-$1}"; }

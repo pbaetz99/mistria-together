@@ -1021,7 +1021,8 @@ function mp_lab_npc_hop_frame() {
             _to = (CURRENT_LOCATION_ID == _h.a) ? _h.b : _h.a;
         }
         if _to < 0 { return; }
-        if TAXI.is_traveling() || !instance_exists(obj_ari) || mp_scene_id() != "" { _h.skip++; return; } // never during a scene (crashes by itself)
+        // never during a scene (crashes by itself), nor during the 2:00 pass-out (a console room for her new day, S8 round 3)
+        if TAXI.is_traveling() || !instance_exists(obj_ari) || mp_scene_id() != "" || mp_asleep() { _h.skip++; return; }
         goto_location_id(_to, true);
         _h.done++;
         _h.left--;
