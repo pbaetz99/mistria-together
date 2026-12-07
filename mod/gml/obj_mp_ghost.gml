@@ -30,6 +30,10 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         self.mp_bob               = undefined;  // partner's fishing bobber [x, y, sprite] (mp_update_ghost)
         self.mp_remote_ba         = -1;
         self.mp_pair              = undefined;  // x offset beside the local player in a shared scene
+        self.mp_pair_off          = undefined;  // spot picked from it, { x, y } from the local player (mp_pair_offset)
+        self.mp_pair_ax           = undefined;  // local player at the last check
+        self.mp_pair_ay           = undefined;
+        self.mp_pair_n            = 0;
         self.mp_last_evseq        = undefined;
         self.mp_render_broken     = false;
         self.mp_render_fails      = 0;
@@ -123,13 +127,17 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         }
         if self.mp_pair != undefined && instance_exists(obj_ari) {
             // shared scene: walk beside the local player and copy its facing and pose
-            var px = obj_ari.x + self.mp_pair;
-            moved = abs(px - ox) > 0.5 || abs(obj_ari.y - oy) > 0.5; // against last frame, not the buffered real position (else Walk forever)
+            var _po = mp_pair_offset(self);
+            var px = obj_ari.x + _po.x;
+            var py = obj_ari.y + _po.y;
+            moved = abs(px - ox) > 0.5 || abs(py - oy) > 0.5; // against last frame, not the buffered real position (else Walk forever)
             self.x = px;
-            self.y = obj_ari.y;
+            self.y = py;
             self.z = obj_ari.z;
             cur_c = obj_ari.cardinal;
             play_anim = obj_ari.par.base_animation();
+        } else {
+            self.mp_pair_off = undefined;
         }
         self.depth = get_instance_depth(self.y);
 

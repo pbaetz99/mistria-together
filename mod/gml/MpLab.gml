@@ -384,6 +384,12 @@ function mp_lab_scene(_name) {
     };
 }
 
+// Lab: forget that a scene was played (the lab saves have seen most of them), so it can run again as a first time.
+function mp_lab_unsee(_sc) {
+    MIST.scene_history.remove(_sc);
+    return MIST.scene_history.contains(_sc);
+}
+
 // Scenes together (MpIntro.gml): running scene, own line counter and line id, last choice, textbox state,
 // held scene, pending remote start, joiner hold, gate installed, quest-area hold (qh: scene held, qloc: the held
 // target's location now, -7777 while held).
@@ -416,7 +422,8 @@ function mp_lab_qtarget(_q) {
 // Partner ghost as drawn here: visible, position, side offset in a shared scene; and the local player.
 function mp_lab_ghost() {
     var _out = { cs: mp_scene_id(), ari: instance_exists(obj_ari) ? [obj_ari.x, obj_ari.y] : undefined, ghosts: [] };
-    with obj_mp_ghost { array_push(_out.ghosts, { visible: self.visible, x: self.x, y: self.y, pair: self.mp_pair }); }
+    with obj_mp_ghost { array_push(_out.ghosts, { visible: self.visible, x: self.x, y: self.y, pair: self.mp_pair, off: self.mp_pair_off, hit: mp_pair_actor_at(self.x, self.y), solid: mp_pair_solid_at(self.x, self.y),
+        def_blocked: (self.mp_pair != undefined && instance_exists(obj_ari)) ? (mp_pair_actor_at(obj_ari.x + self.mp_pair, obj_ari.y) || mp_pair_solid_at(obj_ari.x + self.mp_pair, obj_ari.y)) : undefined }); }  // def_blocked: what the old fixed spot would hit
     return _out;
 }
 
@@ -1340,6 +1347,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
+        mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });

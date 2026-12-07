@@ -291,6 +291,14 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
   `pair: undefined`). Beide in derselben Szene: `pair` = 16 auf a (Geist rechts), -16 auf b (Geist links), `x` = eigene x ± 16,
   Blickrichtung wie die eigene Figur; auf den Fotos stehen beide Figuren nebeneinander, nicht übereinander.
 
+### L6a Geist steht in Szenen auf freiem Platz
+- Schritte: Beide am selben Ort, `mp_lab_unsee <szene>` auf beiden, `mp_lab_trigger <szene>` auf a (zum Beispiel `repair_the_inn_pt_2`,
+  `adeline_quest_board`, `jos_cooking_class`, `repair_the_bridge_pt_1`). Mit `e` (bei Auswahlmenüs ein Klick auf die erste Antwort) auf
+  beiden weiterblättern; nie `goto` während der Szene. Alle 2,5 s `mp_lab_ghost` auf a und b lesen, Fotos beider Seiten ansehen.
+- Erwartet: `hit` ist immer `false`. Ist der alte Platz belegt (`def_blocked: true`), steht der Geist trotzdem frei (`off` links statt
+  rechts, oder oben/unten); geht die eigene Figur und der gewählte Platz würde belegt, wechselt `off`; auf den Fotos steckt der Geist in
+  keiner Figur und in keiner Wand. Ohne freien Platz fällt er auf den alten festen Platz zurück.
+
 ### L7 Haustier
 - Schritte: Nur, wenn der Laborstand Frühling 7 erreicht. Beide schlafen.
 - Erwartet: `mp_lab_scene pet_dream` auf beiden `true`; bei beiden öffnet sich die eigene Haustierwahl, eine Wahl auf a ändert b nicht.

@@ -2,6 +2,24 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – Partnerfigur in gemeinsamen Szenen auf freiem Platz (hotfix/scene-partner-overlap, Basis b33fd43)
+
+- Fehler: In gemeinsamen Zwischensequenzen stand die Partnerfigur fest 16 px neben der eigenen (`obj_ari.x + mp_pair`) und steckte
+  dort in Dorfbewohnern oder Wänden (Meldung: "zweiter Spieler glitcht in andere Figur").
+- Fix (`mod/gml/MpCollide.gml` `mp_pair_offset`, aufgerufen aus `obj_mp_ghost.gml`; `MpIntro.gml` unberührt): Reihenfolge rechts, links, hinter
+  (oben), vor (unten) im Abstand 16 px, dann dasselbe mit 32 px. Frei = kein `par_NPC`/`obj_cameo`/`par_animal` im Kasten 14 x 8 px um die Füße
+  und kein Sperrknoten (`GRID.node_collideable`, wie `mp_safe_room_position_near`). Die Wahl bleibt für die Szene stehen; neu gewählt wird
+  nur, wenn sich die eigene Figur bewegt hat (oder alle 15 Bilder) und der alte Platz belegt ist. Ist nichts frei, gilt der alte feste Platz.
+  Kosten: höchstens 8 Kastenprüfungen über die NPC-Liste je Neuwahl, nur beim Szenenstart, bei Bewegung und alle 15 Bilder.
+- Labor 2 (Port 7779), zwei echte Spiele, Belege in `tests/lab/runs/2026-12-07-sceneoverlap.md`: repair_the_inn_pt_2 (Stadtplatz und Gasthaus innen),
+  adeline_quest_board, repair_the_bridge_pt_1, jos_cooking_class, stinky_stamina_potion; `hit` nie wahr, Platz wechselt beim Gehen.
+- Regel: nie `goto` (Ortswechsel per Konsole) während eine Szene läuft: Absturz `propery access on object without an instance`
+  (`Mist/Std.gml:440`, Szenenskript läuft im neuen Raum weiter). Fehler im Testablauf, nicht im Mod. Bericht im Laufdokument.
+- Neue Laborhilfe `mp_lab_unsee <szene>` (Szene aus dem Verlauf nehmen, damit sie noch einmal läuft); `mp_lab_ghost` meldet jetzt
+  `off`, `hit`, `solid`, `def_blocked`.
+- REFINE LATER: der senkrechte Platz (0, +-16) steht optisch halb vor der eigenen Figur (Sprite höher als 16 px); größerer senkrechter
+  Abstand wäre schöner, ist aber nur die letzte Wahl.
+
 ## 07.12.2026 – 5.2.0-beta4.4
 
 - Lag der Joinerin in Menüs und Zwischensequenzen behoben (Rasterscan lief bei Pause heiß).
