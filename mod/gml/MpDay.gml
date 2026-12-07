@@ -11,7 +11,7 @@ global.mp_synced_cal     = undefined;   // host calendar of the last world we ad
 global.mp_day_save_pending = false;
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
 global.mp_roommate_done = {};          // villager -> day of the last reconcile
-global.mp_roommate_tick = 0;           // ticks between two checks of the roommate schedules
+global.mp_roommate_due = false;         // a status fact or a world copy arrived: check the roommate schedules once (an event, not a timer: is_roommate() is native reads for every villager)
 #macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
@@ -180,9 +180,9 @@ function mp_roommate_reconcile() {
 
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
-    if (++global.mp_roommate_tick) >= 20 {
-        global.mp_roommate_tick = 0;
-        if !mp_world_is_busy() { mp_roommate_reconcile(); }
+    if global.mp_roommate_due && !mp_world_is_busy() {
+        global.mp_roommate_due = false;
+        mp_roommate_reconcile();
     }
 
     // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the

@@ -599,6 +599,7 @@ function mp_world_apply(snapshot) {
         obj_ari.face_dir(kdir);
     }, [target_x, target_y, keep_dir]);
     TAXI.taxi_player(itin);
+    global.mp_roommate_due = true;
     return true;
 }
 

@@ -728,6 +728,7 @@ function mp_prog_on_facts(_ev) {
         if (is_nullish(_v)) { _v = undefined; }
         T2R.write(_nm, _v);
         mp_hook_fact_forget(_nm);
+        if (string_ends_with(_nm, "_status")) { global.mp_roommate_due = true; }
         if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
