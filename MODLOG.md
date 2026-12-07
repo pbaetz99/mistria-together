@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – Play over Steam als Standard (Spur b48-steam, feat/b48-steam auf 928f724, Labor 8)
+
+- Neuer Konfigschluessel `steam2`, Standard an; der alte `steam` wird beim naechsten Schreiben verworfen, bestehende Konfigs springen so einmal auf an, danach zaehlt die Wahl (wie `npc_sync2`). Mod-Configs-Name `steam2` = "Play over Steam".
+- Rolle join und Steam an: Zeilen Adresse und Port gesperrt (`deulo_mp_locked_row`: `set_soft_locked()`, Wert "via Steam"), ein Hinweissatz; Einladungscode bleibt. Host: Port bleibt frei. Steam aus: alles wie bisher. Meldung ohne Steam nennt jetzt den Ausweg (Kaestchen loesen).
+- Lab: SD-ST1 bis SD-ST7 in TESTS.md, alle OK ohne echtes Steam (Labor-Relay liest das Kaestchen nicht, S3 per Hand geschriebener Status). Rest offen: echter Auto-Relay mit Steam, S4.
+- Regel: mit Steam an nie einen Auto-Relay im Labor starten, solange auf dem PC echtes Steam laeuft.
+- Risiko: Standard an laesst den Relay bei Solo-Spielern auf Einladungen warten (`mp_alive`), ohne Relay steht in der Statuszeile "helper isn't running".
+
 ## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
 
 Version 4.7, nicht 4.5: 4.5 (c20f085) und 4.6 (28084c3) sind laut Lagetafel schon live; `hotfix/b46` ist zuerst gemergt (die Labor-Cherry-Picks bb5c245/def8508 sind gleichen Inhalts wie 12b1be1/dd5d9ee, Git erkennt sie). Danach `lab/b45-offen`, `lab/b45-test1`, `lab/b45-test2` (`--no-ff`, Konflikte nur MODLOG/TESTS/MpLab: beide Seiten behalten).
