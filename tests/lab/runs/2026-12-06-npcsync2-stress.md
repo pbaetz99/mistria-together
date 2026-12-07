@@ -30,7 +30,7 @@ ACTIVITY=wander REPS=10`, `minutes_per_day 120` auf beiden Seiten. Belege je Lau
 | A3 Zeitplanzeiten sind Uhrzeiten | dieselben Aufrufe | **bestätigt**: Aktion 21600/22200 (6:00/6:10) neben `CLOCK.time` 36279, `unified_time` 3146679 |
 | A4 `trellis_point_find_by_position` findet Tür-/Randpunkt | dieselben Aufrufe | **bestätigt** für Türpunkte: beide Eingangsknoten `edge true`, Raumpunkte `edge false` |
 
-## Runde 1
+## Durchgang 1 (Runde 1)
 
 | Lauf | Stand | Ergebnis |
 |---|---|---|
@@ -56,7 +56,7 @@ ACTIVITY=wander REPS=10`, `minutes_per_day 120` auf beiden Seiten. Belege je Lau
 Nebenbei: Ein `lab-up` stürzte b beim Fortsetzen ab (`Executing a swap to 'inn'` → `bad object undefined`, `obj_inn_soup`), weil ihr
 letzter Mod-Stand im Gasthaus geschrieben war; das ist der Titel-Absturz aus `hotfix/title-crash`, übernommen als 77283a6 (= 4dfa69f).
 
-## Runde 2 (Startstand `backup-beta4-start` beider Seiten, Sync per Konfig an)
+## Durchgang 2 (Runde 1, Startstand `backup-beta4-start` beider Seiten, Sync per Konfig an)
 
 Vorab im Startstand: beim ersten `goto town` die Story-Szene `adeline_quest_board` mit Auswahlfeldern (e wählt nicht, Maus auf die erste
 Antwort). Erster Versuch r2 (0baa49a): b stand in Adelines Begrüßung (Uhr b stand, Tür `paused` 30541 Bilder → Schein-NS1), ein Konsolen-`goto`
@@ -85,4 +85,29 @@ Skript: 6f186ce/9f1e800 klicken Szenen vor jedem `goto` zu Ende und prüfen beid
 | S9, S10 (erste Versuche) | 582df61 | ungültig: e öffnete neben hemlock den Suppentopf (Ja/Nein) bzw. den Herd (Kochmenü) im Gasthaus, b stand pausiert (Tür `paused` 13 000–37 000 Bilder). Ein Escape mit Klick während eines Tageswechsels nahm b aus der Sitzung (`control -> off`). Skript: `unpause` (1dceabc … 8dc6462) erkennt die Pause an der Tür-Zählung, nicht an der Uhr (ihre Uhr folgt dem Host auch in der Pause), beantwortet ein Textfeld mit der zweiten Antwort und schließt andere Menüs mit Escape |
 | S9 | 582df61 | SKIP (kein Gespräch auf b geöffnet: e traf wieder ein Möbel statt hemlock; Variante „beide zugleich“ lief ohne Befund) |
 | S10, W2, A7, S11 | 582df61 | PASS |
-| S8 (20 min) | 582df61 | erster Versuch blieb an der Tageszusammenfassung stehen (beide um 2:00 ohnmächtig, alle 2,5 min bei 3 min/Tag); Skript drückt seit 4eea195 „Next Day“ |
+| S8 (20 min) | 582df61 | erster Versuch blieb an der Tageszusammenfassung stehen (beide um 2:00 ohnmächtig, alle 2,5 min bei 3 min/Tag); Skript drückt seit 4eea195 „Next Day“ und schließt „I overslept…“ (743460a) |
+| S8 (20 min) | 582df61 | PASS (Wächter b 2), mehrere Tageswechsel durch Ohnmacht beider um 2:00, kein Fallen-Teleport, kein Log-Treffer |
+| S9 mit `NPC=adeline` | 582df61 | PASS (Gespräche auf b geöffnet) |
+
+## Freies Spielen zu zweit (582df61, 20 min, geskriptet)
+
+62 Schritte: 124 Raumwechsel beider Seiten (town, inn, Laden, Strand, Hof, Haus, Schmiede, Badehaus, Museum; jeder dritte Schritt beide im
+selben Raum), 31 Gespräche mit Dorfbewohnern in verschiedenen Räumen (b allein oder beide zugleich), 2 Tageswechsel (Host 23:50, `new_day`),
+`minutes_per_day 120`. Kein Absturz, kein Treffer auf crash/assert/mismatch/„lost our path“/Pathfinding-ERROR/„was trapped“ in beiden Logs,
+Prüfer b 0, `fails` 0, `off` falsch. Danach: alle 33 auf a stehenden Bewohner auf b mit gleichem Ort, Raumindex, Zeitplan und
+Ankunft; zwei Bewohner außer Sicht (ohne Instanz bei beiden) im selben Raum an anderer Stelle (Herumgehen außer Sicht, bewusst nicht
+abgeglichen, R3). Tür der Joinerin: Schreibzugriffe 61 Setzen, 168 849 Folge-Bilder, 212 Folge-Enden, 477 Halte; Wächter 0.
+
+## Ergebnis Runde 1
+
+Neue Sync-Fehler gefunden und geschlossen (je die fehlende Regel): R11 Daten = Instanz beim Folgen (ac65303, S11 „Database mismatch“),
+R10 bei jedem Gangbeginn eines gefolgten Bewohners (6305e38, S8 „lost our path“), R7a Zeitplan + Ankunft unter Folgen (f0e3de3, 582df61,
+NS1), Aldaria nur für Mitbewohner (0e5d0df). Aus `release/5.2-beta4` übernommen, weil sie Absturz-/Fehlerzustände vor dem Sync erzeugten:
+40a1256 (7 gerollte Tage), 39536fa (Tagesnachrollen lässt Instanzen mit fremden Daten stehen), 4dfa69f (Fortsetzen außerhalb des Hauses).
+Auf dem Endstand 582df61 liefen alle Läufe (REPS=10, S8 20 min) und das freie Spielen ohne Absturz und ohne Pathfinding-ERROR, NS1 grün.
+Nicht bestanden im Sinn der Runde: In dieser Runde traten auf früheren Ständen Pathfinding-ERRORs auf (S11, S8), und der Endstand ist nur
+einmal je Lauf in Teilstücken gelaufen (Laborzustand mehrmals auf `backup-beta4-start` zurückgesetzt). Für Runde 2: alles unverändert auf
+582df61 (oder später) in einem Stück, mit vollen Wiederholungen aus 5.2.
+
+Offen: Fallen-Teleport des Spiels am Gasthauseingang bei mpd 3 (2× auf 9f1e800, Sync ohne Eingriff an diesen Bewohnern) zählt das Skript
+auf b als FAIL; ob er ohne Sync gleich oft kommt, ist nicht gegengeprüft. Prüfer a 180 in S2 (Host auf dem Türknoten) bleibt Spiel des Hosts.
