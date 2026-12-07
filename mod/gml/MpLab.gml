@@ -1415,6 +1415,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_due", mp_lab_due, { description: "ask for a scene like a talk or seal (arg 2 'direct': like a key door); waits as a due scene" });
         mmapi_debug_register_fn("mp_lab_due_clear", mp_lab_due_clear, { description: "forget all due scenes" });
         mmapi_debug_register_fn("mp_lab_qc", mp_lab_qc, { description: "counted quest requirements (own counter, needed, left); arg 2 adds to the own counter" });
+        mmapi_debug_register_fn("mp_lab_qc_ev", mp_lab_qc_ev, { description: "feed a p_qc event (q, st, key, d, left; -999999 = leave out) into the apply path" });
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
         mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });
