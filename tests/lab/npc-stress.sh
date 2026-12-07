@@ -58,7 +58,14 @@ ok_now() {
 }
 watch() { local s; for ((s = 0; s < $1; s += 2)); do sleep 2; ok_now || return 1; done; }
 talk_of() { res "$1" mp_lab_npc_stats 'r["talk"]'; }
-close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && return 0; "$T" key "$i" e; sleep 0.4; done; }
+close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && break; "$T" key "$i" e; sleep 0.4; done; unpause "$i"; }
+unpause() { # a yes/no box the e key opened by the way (the inn's soup pot) pauses the game for good: Escape
+  local i=$1 k c0; for k in 1 2 3 4; do
+    c0="$(res "$i" mp_lab_npc_check 'r["clock"]')"; sleep 1
+    [[ "$(res "$i" mp_lab_npc_check 'r["clock"]')" != "$c0" ]] && return 0
+    "$T" key "$i" Escape; sleep 0.5
+  done
+}
 leaves_room() { # bis die Daten von NPC auf a den Raum von a verlassen (höchstens 30 s)
   local room k; room="$(res a mp_lab_npc_check 'r["room"]')"
   for k in $(seq 60); do [[ "$(res a mp_lab_npcs 'r["loc"]' "$NPC")" != "$room" ]] && return 0; sleep 0.5; done
@@ -251,7 +258,7 @@ one_run() {
   echo "== $run $(date +%T)"
   "run_$run"; r=$?
   if (( r == 2 )); then echo "SKIP $run: $NOTE" | tee -a "$OUT/summary.txt"; return 0; fi
-  (( r == 0 )) && { sleep "$REST"; ok_now; }
+  (( r == 0 )) && { unpause a; unpause b; sleep "$REST"; ok_now; }
   hits="$( { tail -c +$((off_a + 1)) "$(logf a)" | grep -E -m 3 "$CRASH"; tail -c +$((off_b + 1)) "$(logf b)" | grep -E -m 3 "$CRASH_B"; } 2>/dev/null)"
   bad_a="$(res a mp_lab_npc_check 'r["bad"]')"; bad_b="$(res b mp_lab_npc_check 'r["bad"]')"
   fails="$(res b mp_lab_npc_stats 'r["fails"]')"; off="$(res b mp_lab_npc_stats 'r["off"]')"
