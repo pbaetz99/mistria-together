@@ -2,6 +2,18 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 07.12.2026 – Szenen nur gemeinsam, Quests gemeinsam (Spur b48s-design, Zweig feat/b48-scenes, für 4.8)
+
+Entscheidung vom 07.12.2026: keine Zwischensequenz für nur einen Spieler, Quests werden gemeinsam erledigt. Plan `docs/PLAN-SCENES-TOGETHER.md`, Fälle ST1 bis ST12 und QS1 bis QS8 in `tests/lab/TESTS.md`. Gebaut, `tools/gmlcheck.sh` grün, **nicht im Labor gelaufen**.
+- Gate (`MpIntro.gml` `mp_scene_gate`): in der Sitzung nur noch „go“, „wait“, „seen“ oder Ausnahme. Der Rückfall „ohne Verbindung allein“ (G3, Q4) ist weg; der Toast heißt dann `scene_waiting_off`.
+- Drei Formen zu warten: Auslöser neu setzen (wie bisher), Quest-Bereich halten (jetzt eine Liste `global.mp_qhold_box.hs`, mehrere zugleich), sonst „fällig“ (`global.mp_due_box`, Beidatei-Feld `due` = `[{sc, loc, q}]`, `mp_scene_due_tick` vor der Rollenprüfung in `MpBoot.gml`). Fällig sind Starts, die das Spiel nicht wiederholt: Gespräch (`T2r.gml:1074`), Siegel, Statue und über den neuen Haken auf `MIST.run_scene` die Szenen in `MP_DIRECT_SCENES` (Schlüsseltür, Drachenschmiede, Ranken, zwei Geheimnisse).
+- Neu im Gate: wiederholbare Auslöser (Festmorgen; „gespielt“ heißt dort `scenes_played_today`, `mp_scene_played`), Quest-Bereiche mit handgesetztem Auslöser, `dragon_tablet_pt_4`. Ausnahmen in `MP_LOCAL_SCENES`, `MP_SOLO_SCENES`, `MP_OWN_SCENES`, dazu Träume, Fest-Ergebnisse, Mine.
+- Fallen: (1) Das Spiel nennt die Quest auch bei abgewiesener Szene (`obj_ari.gml:1273`) und zahlt sie mit dem nächsten Szenenende aus (`Mist.gml:518-523`): `mp_qhold_vetoes` im `progress()`-Haken (`MpHooks.gml`), nie für Fest-Quests (`Festivals.gml:309` ruft `progress()` in einer Schleife) und nie für eine Halte „schon gespielt“. (2) Nach einem abgewiesenen Gespräch friert das Spiel die Person ein (`T2r.gml:1077`): im nächsten Bild wieder frei, nur wenn beim Abweisen ein Textfenster offen war. (3) Der Haken auf `run_scene` muss den eigenen Aufruf aus `request_scene` durchlassen (`in_req`).
+- Quests (`MpProgress.gml`): Hinweise `quest_partner_start/step/done` nur aus Live-Ereignissen; Zähler als eine Zahl beim Host (`p_qc` mit `d` von der Joinerin und `left` vom Host, `qleft` in der Weltkopie, Basis `_st.qc`); doppelte Abgabe: die des Hosts zählt, die Joinerin nimmt ihre zurück (`_st.qown`, 60 s, `mp_prog_qown_settle`, Toast `quest_both`).
+- Neue Laborhelfer: `mp_lab_gate`, `mp_lab_due`, `mp_lab_due_clear`, `mp_lab_qc`, `mp_lab_qturnin`; `mp_lab_intro` zeigt `qn`, `due`, `sw`.
+- Protokoll: neue Ereignisart `p_qc` und Snapshot-Feld `qleft`; eine 4.7-Gegenseite übergeht beides. Kein Relay-Update nötig.
+- Nicht gebaut: Kronen-Wartezeit für beide, Fest-Quests (bleiben je Maschine), Nachholen von Szenen aus der Zeit vor 4.8.
+
 ## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
 
 Version 4.7, nicht 4.5: 4.5 (c20f085) und 4.6 (28084c3) sind laut Lagetafel schon live; `hotfix/b46` ist zuerst gemergt (die Labor-Cherry-Picks bb5c245/def8508 sind gleichen Inhalts wie 12b1be1/dd5d9ee, Git erkennt sie). Danach `lab/b45-offen`, `lab/b45-test1`, `lab/b45-test2` (`--no-ff`, Konflikte nur MODLOG/TESTS/MpLab: beide Seiten behalten).
