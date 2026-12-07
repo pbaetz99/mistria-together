@@ -1409,6 +1409,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
+        mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
@@ -1434,6 +1435,14 @@ function mp_lab_hp(_l0, _x0, _y0, _l1, _x1, _y1) {
         array_push(_res, string(_pts[_i][0]) + "x" + string(_pts[_i][1]) + " " + _o);
     }
     return { names: _ls, wake: [_w.location_id, _w.pos.x, _w.pos.y], bed: player_bed(), res: _res };
+}
+
+// Review of the map-path hook: the game's own calculate_map_path (the hook wraps it) from the house to the town. Returns what the
+// first itinerary item says (start and target place, distance); with no route the hook starts it at the target.
+function mp_lab_mappath(_x0, _y0, _x1, _y1) {
+    var _it = PATHFINDING.calculate_map_path(new LocationPosition(LocationId.PlayerHome, Vec2(_x0, _y0)), new LocationPosition(LocationId.Town, Vec2(_x1, _y1)));
+    var _i0 = _it.items.get(0);
+    return { n: _it.items.count(), start: _i0.start_location.location_id, target: _i0.target_location.location_id, dist: _i0.distance, home: LocationId.PlayerHome, town: LocationId.Town };
 }
 
 // Confirm the address (_what "ip") or the invite code ("code") in the Co-op menu as a typed entry would; returns the control sequence number.
