@@ -10,6 +10,7 @@ Version bleibt bis zum Schluss 5.2.0-beta4.7. Gemergt in `release/5.2-beta4` (je
 - Danach: Bewohner-Sync standardmäßig an (Schlüssel `npc_sync2` fehlt = an, nur `false` schaltet ab; Selbstabschaltung nach `MP_NPC_FAIL_MAX` bleibt). Der Host schickt Zeilen und Proben nur an eine Joinerin mit derselben Mod-Version (`mver`, `mp_npc_partner_ok`): eine 4.7-Joinerin bekäme sonst mit von Hand gesetztem `npc_sync2: true` den alten Sync auf neue Zeilen. `mp_roommate_reconcile` vergisst das Folgen des Bewohners, den es neu setzt (wie `mp_npc_do_place`).
 - Achtung: Die Lader von 4.5 bis 4.7 schreiben `npc_sync2: false` bei jedem Start in die Konfig. Auf schon installierten PCs ist der Sync nach dem Update also aus, bis der Host „Sync villagers“ einmal anklickt; nur neue Installationen starten mit an.
 - Prüfstand: `tools/gmlcheck.sh` grün (25 Dateien, Aufrufe OK); Relay Release-Build 0 Warnungen, 0 Fehler; Tests 583 + 17 grün (ohne Wiederholung). Nicht im Labor gelaufen (Spuren b48-stress, b48-smoke).
+- Rauchtest Spur b48-smoke (Labor 1, Stand 23aeed1): K1/K2/K3/K5, CK1/CK2, SD1, BB1, L6a, F3, F4, P8, Schalter und gemischte Versionen bestanden, kein Quelltext geändert; Bericht `tests/lab/runs/2026-12-07-b48-smoke.md`. Hinweis: Versionsstring noch 4.7, vor dem Ausliefern erhöhen, sonst gilt `mp_npc_partner_ok` für einen echten 4.7-Mitspieler als gleiche Version (harmlos, er schickt kein `nk`).
 
 ## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
 
