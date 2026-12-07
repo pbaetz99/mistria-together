@@ -224,7 +224,11 @@ run_S8() { # Beschleunigt (alles, auch L-N5): 3 echte Minuten je Tag, 20 Minuten
   con a "minutes_per_day 3"; con b "minutes_per_day 3"
   con a "goto $ROOM_A"; con b "goto $ROOM_A"; sleep 3
   call b mp_lab_npc_hop "$ROOM_A" "$ROOM_B" 1800 "$(reps 40)" >/dev/null
-  local r=0; while hopping b; do watch 10 || { r=1; break; }; done
+  local r=0 z0 z1; while hopping b; do
+    z0="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"; watch 10 || { r=1; break; }
+    z1="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"
+    [[ "$z1" != "$z0" ]] && { "$T" key a e; "$T" key b e; } # 2:00 every 2.5 min: both pass out, the summary waits for "Next Day"
+  done
   con a "minutes_per_day $mpd"; con b "minutes_per_day $mpd"
   return $r
 }
