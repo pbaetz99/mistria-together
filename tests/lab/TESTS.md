@@ -1847,7 +1847,9 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|err
   und `left: -1` an `mp_progress_apply_event` geben.
 - Erwartet: (a) kein Fehler, kein Absturz; Zähler bleiben je Spieler wie in 4.7, Hinweise nur auf der 4.8-Seite. (b) nichts ändert sich außer bei `d: 100000`
   (auf 999 begrenzt, `left` nie unter 0).
+- Hilfe für (b): `mp_lab_qc_ev <q> <st> <key> <d> <left>` (-999999 = Feld weglassen) gibt ein `p_qc`-Ereignis in `mp_progress_apply_event`. Ergebnis 07.12.2026: (b) PASS, (a) NOT_TESTABLE_LAB.
 
 ### QS8 Fest-Quest unverändert
 - Schritte: Ein Sammelfest wie in den Fest-Fällen (T-Gruppe Dorfbewohner/Feste) durchspielen.
 - Erwartet: keine Partner-Hinweise für die Fest-Quest, kein gemeinsamer Zähler, jede Maschine wertet ihr Ergebnis selbst; Stufe und Preis wie in 4.7.
+- Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
