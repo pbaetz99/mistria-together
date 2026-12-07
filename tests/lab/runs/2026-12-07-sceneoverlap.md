@@ -18,7 +18,7 @@ Gewählter Platz ist in keiner der Messungen belegt (`hit` immer falsch).
 ## Befunde
 
 - Absturz beider Spiele (`propery access on object without an instance`, `Mist/Std.gml:440`, `error_log.json` in
-  `crash-goto-in-scene-a.json` und `-b.json` (Labor-Arbeitsordner sceneoverlap/, nicht eingecheckt): ich hatte `goto farm` per Konsole gegeben, während `adeline_quest_board` lief.
+  `crash-goto-in-scene-a.json` und `-b.json`, Labor-Arbeitsordner sceneoverlap/, nicht eingecheckt): ich hatte `goto farm` per Konsole gegeben, während `adeline_quest_board` lief.
   Das Szenenskript läuft im neuen Raum weiter und greift auf Darsteller zu, die es nicht mehr gibt. Regel: nie `goto` während einer Szene.
   Kein Fehler des Mods; Labor neu aufgesetzt.
 - Auffällig, ungeklärt: b zeigte bei `repair_the_inn_pt_2` nach dem Ortswechsel ins Gasthaus noch lange die Position vom Stadtplatz
