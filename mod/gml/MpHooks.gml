@@ -227,7 +227,10 @@ function mp_hook_install() {
 // Pathfinding.gml:112 crashes the game when the Rust map graph has no route. The graph has no link from player_home or the
 // farm to the town (lab 4.5 F1): a spouse or roommate whose schedule sends her out of the house made the joiner crash at
 // 6:10 on every reload. Without a route the villager arrives at once, which is the game's own answer for "no path needed"
-// (empty paths, Pathfinding.gml:140). With the role off the game is untouched.
+// (empty paths, Pathfinding.gml:140; there both ends lie in one place). Across places the item starts at the target, so the
+// subtree's start_location check (PathfindingSubTree.gml:35-58) moves the villager there: it jumps, or with an instance in the
+// room it fades and teleports. An item from one place to another would hand the target's coordinates to the local path of
+// the loaded room (PathfindingUtils.gml:35-43). With the role off the game is untouched.
 function mp_hook_map_path(_from, _to) {
     var _none = false;
     try {
@@ -240,7 +243,7 @@ function mp_hook_map_path(_from, _to) {
     mp_probe("map_path_none");
     show_debug_message("[MOMI-MP] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
     var _items = List();
-    _items.push(new ItineraryItem(_from, _to, 0));
+    _items.push(new ItineraryItem(_from.location_id == _to.location_id ? _from : _to, _to, 0));
     return new Itinerary(_items);
 }
 
