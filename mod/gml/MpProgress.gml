@@ -255,6 +255,7 @@ function mp_prog_quest_poll() {
     var _names = struct_get_names(_cur.active);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _q = _names[_i];
+        if (mp_ql_is_festival(_q)) { continue; } // each machine starts and ends its own (Festivals.gml:307, 356): a copy would lose her tiered reward
         var _old = _prev.active[$ _q];
         if (_old == undefined) {
             mp_emit_event({ k: "p_qs", q: _q, st: _cur.active[$ _q] });
@@ -264,7 +265,7 @@ function mp_prog_quest_poll() {
     }
     var _dn = struct_get_names(_cur.done);
     for (var _j = 0; _j < array_length(_dn); _j++) {
-        if (_prev.done[$ _dn[_j]] == undefined) { mp_emit_event({ k: "p_qd", q: _dn[_j] }); }
+        if (_prev.done[$ _dn[_j]] == undefined && !mp_ql_is_festival(_dn[_j])) { mp_emit_event({ k: "p_qd", q: _dn[_j] }); }
     }
 }
 
@@ -310,6 +311,7 @@ function mp_prog_board_drop(_q) {
 }
 
 function mp_prog_on_quest_start(_ev) {
+    if (mp_ql_is_festival(_ev.q)) { return; } // a 4.7 peer still sends them
     if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
     QUEST_LOG.start(_ev.q, 0);
     mp_prog_board_drop(_ev.q);
@@ -321,6 +323,7 @@ function mp_prog_on_quest_start(_ev) {
 
 // advance without rewards: the player who turned in already got them
 function mp_prog_on_quest_stage(_ev) {
+    if (mp_ql_is_festival(_ev.q)) { return; }
     mp_prog_qown_settle(_ev.q, _ev.st - 1);
     var _aq = QUEST_LOG.active.get(_ev.q);
     if (_aq == undefined) {
@@ -341,6 +344,7 @@ function mp_prog_on_quest_stage(_ev) {
 // complete without rewards and without a renown entry (renown is synced as a number)
 function mp_prog_on_quest_done(_ev) {
     var _q = _ev.q;
+    if (mp_ql_is_festival(_q)) { return; }
     var _qd = QUESTS.get(_q);
     if (_qd != undefined) { mp_prog_qown_settle(_q, _qd.tasks.count() - 1); }
     if (QUEST_LOG.completed.contains(_q)) { return; }
