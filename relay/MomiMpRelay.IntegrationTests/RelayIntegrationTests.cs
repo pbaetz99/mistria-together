@@ -58,6 +58,31 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task DiagReportsGoFromTheJoinerToTheHostOnly()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        var hostMp = workspace.CreateAdditionalDirectory(Path.Combine("hostdata", "momi_mp"));
+        var clientMp = workspace.CreateAdditionalDirectory(Path.Combine("clientdata", "momi_mp"));
+        await WriteStateAsync(hostMp, "host-player");
+        await WriteStateAsync(clientMp, "client-player");
+        // The reporter takes its role from the game's control file.
+        await File.WriteAllTextAsync(Path.Combine(hostMp, "mp_control.json"), "{\"mode\":\"host\"}");
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "mp_control.json"), "{\"mode\":\"join\"}");
+        using var host = RelayProcess.Start("host", port, hostMp);
+        using var client = RelayProcess.Start("join", port, clientMp, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(hostMp, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "diag_out.json"), "{\"v\":1,\"seq\":1,\"kind\":\"frame\",\"sum\":\"client lag\"}");
+        await File.WriteAllTextAsync(Path.Combine(hostMp, "diag_out.json"), "{\"v\":1,\"seq\":1,\"kind\":\"tick\",\"sum\":\"host lag\"}");
+        var reports = Path.Combine(hostMp, "diag_reports");
+        Assert.True(await WaitUntilAsync(() => Task.FromResult(Directory.Exists(reports) && Directory.GetFiles(reports, "*-joiner-frame.json").Length == 1), TimeSpan.FromSeconds(30)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => Task.FromResult(Directory.GetFiles(reports, "*-host-tick.json").Length == 1), TimeSpan.FromSeconds(10)));
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Empty(Directory.GetFiles(Path.Combine(clientMp, "diag_reports"), "*-host-*.json"));
+        Assert.Contains("[DIAG] partner report frame: client lag", host.Output);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReceivesCompleteBinaryWorldSnapshot()
     {
         using var workspace = new TestWorkspace();

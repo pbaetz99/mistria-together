@@ -87,6 +87,7 @@ function mp_job_done(_name, _t0) {
     var _us = get_timer() - _t0;
     _j[$ _name] = max(_j[$ _name] ?? 0, _us);
     if (_rt[$ "prof"] != undefined) { mp_prof_add(_name, _us); }
+    mp_pf_add(_name, _us); // every timed job lands in the diag reports (MpDiag.gml)
 }
 
 // Lab profile (mp_lab_prof): sum, count and max in us per job name since the lab turned it on or last took it.
@@ -225,6 +226,7 @@ function mp_perf_due() {
     for (var _i = 0; _i < array_length(_nk); _i++) { if (_x[$ _nk[_i]] != undefined) { _pf[$ _nk[_i]] = mp_pf_avg_max(_nk[_i]); } }
     if (_x[$ "nr"] != undefined) { _pf.nr = _x.nr[0]; }
     if (_x[$ "nd"] != undefined) { _pf.nd = _x.nd[0]; }
+    mp_diag_feed(_pf, _x); // before the figures start over (MpDiag.gml)
     _rt.pf_ts = 0; _rt.pf_tn = 0; _rt.pf_tm = 0; _rt.pf_fs = 0; _rt.pf_fn = 0; _rt.pf_fm = 0;
     _rt.pf_x = {};
     _rt.pf_at = _now;

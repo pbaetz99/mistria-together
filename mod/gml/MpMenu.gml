@@ -52,7 +52,10 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _npc_sync = _src[$ "npc_sync2"];
     if (typeof(_npc_sync) != "bool") { _npc_sync = false; } // off until the stress test, after the crashes on room changes on 06.12.2026
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync2: _npc_sync };
+    var _diag = _src[$ "diag_reports"];
+    if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync2: _npc_sync, diag_reports: _diag };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -71,6 +74,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.npc_sync      = _npc_sync;
+    _rt.diag_reports  = _diag;
     _rt.role          = "off";
     _rt.instance_id   = deulo_mp_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -157,6 +161,13 @@ function deulo_mp_npc_sync_enabled() {
     return (_rt[$ "npc_sync"] == true);
 }
 
+// Diag reports on (config key diag_reports, default true): MpDiag.gml. No menu row.
+function deulo_mp_diag_enabled() {
+    var _rt = __deulo_multiplayer_runtime();
+    deulo_multiplayer_config_ensure_loaded();
+    return (_rt[$ "diag_reports"] != false);
+}
+
 function deulo_mp_apply_interval(_text) {
     var _rt = __deulo_multiplayer_runtime();
     var _n  = deulo_mp_parse_port(_text);
@@ -183,6 +194,7 @@ function deulo_mp_write_control() {
         port: _rt.port,
         join_code: string(_rt[$ "join_code"] ?? ""),
         steam: deulo_mp_steam_enabled(),
+        diag: deulo_mp_diag_enabled(), // the relay's report sender (DiagReporter) reads this
         seq:  _rt.control_seq,
     };
     // An invitation accepted over Steam: the relay joins with the invitation's key (MpInvite.gml).

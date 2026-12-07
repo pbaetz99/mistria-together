@@ -65,6 +65,7 @@ function mp_prog_copy(_v) {
 }
 
 function mp_prog_err(_where, _e) {
+    mp_diag_err(_where, _e); // MpDiag.gml
     var _st = mp_progress_state();
     var _n = (_st.errs[$ _where] == undefined) ? 0 : _st.errs[$ _where];
     _st.errs[$ _where] = _n + 1;

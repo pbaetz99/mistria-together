@@ -1705,3 +1705,28 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 ### F16 Rest
 - Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
 - „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
+
+## Diag-Berichte (feat/diag-reports)
+
+Nicht im Labor gelaufen (Stand 06.12.2026): xUnit (Relay) und gmlcheck grün; Mod-Teil nur geprüft, nicht im Spiel. Eigener Labor-Port, nie 7777; Spielprozesse nur über die genaue PID anhalten (SIGSTOP/SIGCONT) und wieder weiterlaufen lassen.
+
+### DG1 Auswertung ohne Spiel
+- Schritte: über `tools/mmapi.py` `mp_diag_eval` mit künstlichen Ringen aufrufen (je 10 Züge im Abstand von 500 ms): fa 30/ta 1000; fa 16; fa 30 mit Üblichwert 30; fm 300; ta 8000; nur 5 Züge fa 30.
+- Erwartet: `["frame"]`; leer; leer (Üblichwert); `["hitch"]`; `["tick"]`; leer (zu wenige Züge).
+
+### DG2 Ruckler
+- Schritte: Joinerin (b) läuft 2 min, dann ihr Spielprozess 400 ms per SIGSTOP/SIGCONT anhalten.
+- Erwartet: b `momi_mp/diag_out.json` Art `hitch`, Mod-Log `diag hitch: …`, `diag_reports/*-joiner-hitch.json` auf b und auf dem Host, Host-Relay-Log `[DIAG] partner report hitch:`. Inhalt prüfen: Zustand (`state`), `pf` mit Aufgaben-Zeiten, `mod_log` 50 Zeilen, `relay` Version.
+
+### DG3 Dauerlag
+- Schritte: 8 s lang abwechselnd 15 ms anhalten, 15 ms laufen (Schleife mit kill -STOP/-CONT auf die PID von b); danach noch einmal innerhalb von 2 min.
+- Erwartet: ein Bericht `frame` (`sum` zeigt Bildzeit und teuerste Aufgaben), der zweite kommt nicht (2 min je Art); nach dem Lauf wieder normal.
+
+### DG4 Mod-Fehler
+- Schritte: per `tools/mmapi.py` auf b `mp_prog_err("lab", "boom")` aufrufen, zweimal kurz hintereinander.
+- Erwartet: ein Bericht `mod_error` mit `err` "lab: boom", `errs` zählt zwei, kein zweiter Bericht.
+
+### DG5 Keine Berichte bei Raum- und Tageswechsel, Schalter, Datenschutz
+- Schritte: (a) beide Spieler wechseln den Raum und schlafen (Tageswechsel); (b) Config `diag_reports` auf false, Spiel neu starten, DG2 wiederholen; (c) alle Berichte beider Seiten mit grep nach dem Labor-Home-Pfad, der Labor-IP und dem Join-Code durchsuchen; (d) alter Host (r52b4) mit neuer Joinerin: DG2.
+- Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter.
+- Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG.
