@@ -489,7 +489,7 @@ function mp_npc_ingest(_st, _tok, _rows) {
         if !is_array(_r) || array_length(_r) < 7 || _r[0] <= _st.kq || !mp_npc_valid(_r[1]) { continue; }
         var _w = _st.want[_r[1]];
         _st.want[_r[1]] = { q: _r[0], loc: _r[2], x: _r[3], y: _r[4], ar: _r[5], nm: (_r[6] != 0) ? _r[6] : ((_w != undefined) ? _w.nm : 0),
-            di: (array_length(_r) > 7) ? _r[7] : undefined, since: -1 };
+            di: (array_length(_r) > 7) ? _r[7] : undefined, since: -1, placed: false };
         _top = max(_top, _r[0]);
     }
     if _top != _st.kq { _st.kq = _top; _st.sv++; } // the acknowledgement goes out with the next write, not at the heartbeat
@@ -520,7 +520,9 @@ function mp_npc_join_tick(_st, _p) {
         var _dl   = _dloc && !NPCS[_i].is_roommate(); // a roommate's room comes from its routine, not the schedule: each side walks it alone
         var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
         // Arrived here, not yet there: the host's villager is still walking and catches up, nothing to set (plan: never jump back).
-        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl));
+        // An arrival that differs is set once per host row (placed): the walk by time lands on the target again, so placing it again
+        // every grace period only respawned the instance until the host's villager arrived.
+        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (!_w.placed && _ar != _w.ar && (_ar == 0 || _dl));
         // R3: a place alone counts only when the host's villager stands (arrived); on the way both walk by time.
         if !_dsch && !(_dl && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
         if _w.since < 0 { _w.since = _now; continue; }
@@ -529,6 +531,7 @@ function mp_npc_join_tick(_st, _p) {
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // followed or held: refused, applied once that ends (R7)
             _w.since = -1;
+            _w.placed = true;
             _st.n_adopt++;
             mp_pf_add("nd", 1);
         }
