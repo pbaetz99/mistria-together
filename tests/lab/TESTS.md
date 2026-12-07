@@ -917,7 +917,7 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
 
 ### S2 Menü: Kästchen „Play over Steam“ (noch nicht im Labor gelaufen)
 - Schritte: auf a im Co-op-Menü Host wählen, dann b Join. In beiden Menüs das Kästchen setzen und lösen; `mp_control.json`
-  jeweils lesen (`steam`); bei gesetztem Kästchen sieht b keine IP-Zeile.
+  jeweils lesen (`steam`); bei gesetztem Kästchen sind Adresse und Port bei b ausgegraut („via Steam“), siehe SD-ST3 (ab Zweig feat/b48-steam; vorher verschwand die Zeile).
   Die Labor-Relays starten mit `host` und `join`, nicht mit `auto`: sie lesen das Kästchen nicht und melden sich nie bei Steam.
   Geprüft wird hier nur die Datei und die Menüzeile.
 - Erwartet: `steam` in `mp_control.json` folgt dem Kästchen (`true`/`false`), `seq` steigt bei jeder Änderung, die IP-Zeile erscheint
@@ -1685,3 +1685,45 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 ### F16 Rest
 - Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
 - „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
+
+## Play over Steam als Standard (Zweig feat/b48-steam, Labor 8, Port 7785) – im Labor gelaufen (07.12.2026), ohne Steam
+
+Alles per Screenshot und Dateien im Labor; das Labor-Relay läuft nie mit `--steam` und liest das Kästchen nicht (fester Modus `host`/`join`).
+Der Auto-Relay mit Steam an wurde nicht gestartet (auf dem PC läuft echtes Steam); die Meldung SD-ST6 kam aus einer von Hand geschriebenen `mp_status.json`.
+Der Schlüssel in `deulo_multiplayer.json` heißt jetzt `steam2` (alter Schlüssel `steam` wird beim nächsten Schreiben verworfen, wie `npc_sync2`).
+
+### SD-ST1 Neue Konfiguration: Steam an
+- Schritte: Konfigdatei löschen (Laborordner), Spiel starten, Co-op-Reiter in der Pause öffnen, `mp_control.json` lesen.
+- Erwartet: Kästchen „Play over Steam“ (Rolle join) / „Get Steam invites“ (Rolle solo/host) gesetzt, `steam` true, `steam2` true in der Konfigdatei.
+- Ergebnis 07.12.2026: Standard im Code true; Spiel b zeigte nach dem Start `steam2` true und gesetztes Kästchen. Mit gelöschter Konfigdatei nicht eigens gelaufen (offen, klein).
+
+### SD-ST2 Alte Konfiguration mit `steam: false` wird einmal auf an gestellt
+- Schritte: Konfig nur mit `"steam": false` (ohne `steam2`) schreiben, Spiel starten.
+- Erwartet: Kästchen an, `steam2` true, der Schlüssel `steam` fehlt nach dem ersten Schreiben. Danach ausgeschaltet, Neustart: bleibt aus (`steam2` false).
+- Ergebnis 07.12.2026: OK, mit der echten alten Laborkonfig und einer von Hand gebauten. Auswahl der Spielerin bleibt nach Neustart erhalten.
+
+### SD-ST3 Steam an, Rolle join: Adresse und Port gesperrt
+- Schritte: Rolle join, Steam an, Co-op-Reiter öffnen und nach unten scrollen.
+- Erwartet: Zeilen „Host's address“ und „Port“ ausgegraut (Beschriftung und Wert halb durchsichtig) mit Wert „via Steam“, nicht anklickbar; Einladungscode bleibt bedienbar; darunter ein Satz „Address and port are not used over Steam.“.
+- Ergebnis 07.12.2026: OK (Screenshots ev-steam-on-join-top, u6). Als Host bleibt der Port bedienbar (die UDP-Tür bindet ihn weiter).
+
+### SD-ST4 Steam aus: Felder frei, Umschalten live
+- Schritte: im Reiter das Kästchen lösen und wieder setzen, auch bei bestehender Verbindung.
+- Erwartet: Adresse und Port sofort bearbeitbar, Hinweis weg; `mp_control.json` `steam` folgt, `seq` steigt; die Verbindung (Labor-Relay über IP) bleibt `connected`.
+- Ergebnis 07.12.2026: OK. Mit Verbindung zur Host-Welt (b verbunden, `peers` 1): Steam gelöst, Adresszeile frei, `steam2` false, `steam` false, Status weiter `connected`.
+
+### SD-ST5 Titel: „Join a farm“
+- Erwartet: Steam an: nur Frage nach dem Code, keine Adresse; Steam aus: Frage nach der Adresse wie bisher.
+- Ergebnis 07.12.2026: OK (Screenshots v3, ev-title-join-steam-off-asks-address). Die Einstellungs-Seite im Titel baut ihre Zeilen nicht live neu (vorhandenes Verhalten); im Spiel (Pause) tut sie es.
+
+### SD-ST6 Steam nicht erreichbar: klare Meldung, keine Sackgasse
+- Schritte: `mp_status.json` von Hand wiederholt schreiben (`state` error, `role` join, `detail` steam_off), Co-op-Reiter öffnen; danach „Play over Steam“ lösen.
+- Erwartet: Statuszeile „Can't reach Steam. Start Steam to connect, or untick Play over Steam to use an address.“ (passt in die Zeile, gemessen 5 Zeilen); Kästchen bleibt bedienbar, nach Lösen sind Adresse und Port frei.
+- Ergebnis 07.12.2026: OK (Screenshots ev-s3-steam-off-message-final, v6). Echter Auto-Relay und `steam_off` mit echtem Relay nicht gelaufen (offen, braucht Steam-Test).
+
+### SD-ST7 Beitritt mit Steam aus über die Adresse (wie K1)
+- Schritte: `lab-up.sh` (feste Relays, 127.0.0.1), a Host, b Join; Verbindung abwarten.
+- Erwartet: `mp_status.json` b `connected`, `peers` 1, Weltkopie komplett („World snapshot complete“); Menü in der Pause zeigt „Status On Ari's farm“.
+- Ergebnis 07.12.2026: OK. Hinweis: dieser Weg liest das Kästchen nicht; er belegt nur, dass der UDP-Weg unverändert ist.
+
+Offen: Beitritt über echtes Steam (S4, `docs/STEAM-TEST.md`), `steam_no_partner`, Gamepad-Bedienung der gesperrten Zeilen.
