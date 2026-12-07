@@ -22,6 +22,7 @@ row_steam              = "Play over Steam"
 row_steam_off          = "Get Steam invites"
 row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
+row_npc_sync           = "Sync villagers"
 row_port               = "Port"
 row_interval           = "Sync interval"
 # Test lab only
@@ -39,6 +40,9 @@ popup_interval         = "Sync every N frames (1-30)"
 
 # Note under the rows
 note_hard_save         = "A backup of your own farm is saved before you join."
+# Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
+note_npc_sync          = "New: villagers do the same on both screens."
+note_npc_sync_join     = "New: only the host can change this."
 
 # Tag after the name in Load Game (MpSaves.gml)
 save_tag_host          = "Co-op host"
