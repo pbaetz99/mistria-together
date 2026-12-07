@@ -192,6 +192,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ### T6 host marriage, child facts after the joiner's day roll (finding 3)
 - Schritte: lab.sh cmd a "npc set_spouse adeline" (advances the day); wait 20 s. lab.sh cmd a "player give_child ellie"; lab.sh key a e (confirms the name); wait 5 s. tools/mmapi.py a mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_npc adeline. Then three times: lab.sh cmd a "new_day"; wait 20 s; tools/mmapi.py a mp_lab_fact child_0_status.
 - Erwartet: After the marriage, b shows status "spouse" and spouse:0, and child_0_status is the same non-null stage on a and b. After each new_day, a must still show the stage. Today (bug, timing race): at least one round shows null on a, because b's own report_children_facts reached the host before the snapshot.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Fehler, behoben (44de502, Absturz). Kinderfakt: Säugling auf a und b nach 3 neuen Tagen, OK. Beim Joiner blieb nach dem Tageswurf `roommate` wahr bei Nicht-Mitbewohner-Plan; der Pfadabsturz „No path could be constructed“ (Pathfinding.gml:135) vom Mitbewohnerplatz aus kam im sauberen zweiten Lauf nicht wieder. Fix: `mp_roommate_reconcile` (MpDay.gml) stellt den Mitbewohnerplan einmal je Tag und Figur her; Logzeile „villager N is a roommate: started …“ im echten Ablauf gesehen, synthetischer Test mit einer zweiten Figur OK.
 
 ## Farm and economy: shipping bin and purse, shops, blueprints and buildings, farm expansion, house upgrades and decor, chests, factories and sprinklers, trees, rocks, forageables, debris, weather
 
@@ -252,11 +253,13 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
   `mmapi.py b mp_lab_count coffee` merken (N), `mmapi.py a mp_lab_partner_give <slot mit Kaffee>`.
 - Erwartet: Rückgabe "coffee" (falscher Slot: "empty slot" oder "cannot give <item>"); bei a Kaffee 0 und ein Herz über
   ihrer Figur; nach 3 s bei b Kaffee N+1 und zwei Hinweise („{name} gave you a gift!“ und die Aufheben-Meldung).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK. Rückgabe, Herz bei a, Gabe bei b angekommen (Anzahl vorher nicht gemessen, nur nachher).
 
 ### Kuss
 - Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
 - Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
   kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Herzzweig OK. Gehen und Küssen im Labor nicht prüfbar: die Lab-Farm ist zugewachsen, `try_path_ari_to` findet keinen Weg (kein Modfehler). Nötig: `mp_lab_fill_farm` bzw. freigeräumte Farm.
 
 ## Intro und Szenen gemeinsam (Zweig feat/intro)
 
@@ -494,6 +497,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Fakt-Sync wie vorher: jeder Testfakt kommt in höchstens etwa 4 s an (alter Stand: 3 s plus Zustellung), der geänderte Fakt trägt den neuen Wert, in `lab.sh log a|b 50` keine
   „progress ... failed“-Zeilen, keine Wiederholung des Fakts vom Empfänger (kein Echo: `mp_lab_session` `evq` wächst danach nicht um weitere `p_fc`).
 - Nach einer Welt-Kopie (`mmapi.py b mp_lab_resync`, 10 s warten) dieselbe Fakt-Probe noch einmal: Sync läuft weiter, kein Schwall alter Fakten von b an a.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK; natives `t2_read_world` 10 bis 15 ms.
 
 ### P5 Kein Ruckler mehr beim Laufen (Zweig feat/perf2) – im Labor gelaufen (06.12.2026), nicht auf zwei echten PCs
 - Hintergrund: Live (5.2.0-beta3.2) einzelne Sync-Ticks von 15 bis 32 ms alle paar Sekunden, Bildzeit-Maximum 30 bis 40 ms. Ursachen: der volle Weltfakten-Lauf (`t2_read_world` etwa 11,7 ms am Stück,
@@ -510,6 +514,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   (der Fakt kam trotzdem an, nur spät: bis 50 s im Stand, bis 5 min beim Dauerlaufen) und er gehört ins MODLOG. Nach Tageswechsel (`ffound_day`), Gespräch (`ffound_conv`), Szene (`ffound_scene`),
   Weltkopie (`ffound_world`) läuft je genau ein Lauf, nicht im selben Bild wie `scan_grid`/`scan_storage`. Raster: Platzierung durch den Partner und eigene Änderung danach gehen nicht verloren
   (`probes.grid_flush` zählt die Zwangs-Läufe vor dem Anwenden von Partner-Ereignissen). Labor-Ergebnis: Tick-Maximum beim Laufen 10 bis 15 ms (nur der native Fakten-Lauf), im Stand 3 ms; Bild-Maximum im Labor 33 bis 47 ms mit und ohne Mod, deshalb dort nicht beurteilbar.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK.
 
 ## Partnerin als Person: Namensschild, Meldungen, sauberes Beenden (Zweig feat/presence)
 
@@ -561,21 +566,25 @@ auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm
 - Erwartet: Fenster „Close the farm?“ mit „<Name b> will be disconnected.“, Knöpfe „Keep open“ (Esc) und „Close farm“ (E). „Keep open“ lässt alles wie vorher
   (`mp_lab_presence` `quit_at` leer, b verbunden). „Close farm“ blendet nach etwa 1 bis 1,5 s zum Titelbild aus, `quit_at` wird gesetzt und danach leer.
   Unterdrückt: Ist b nicht verbunden (Relay von b beendet), erscheint **kein** Fenster, das Spiel geht wie bisher zum Titel.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fenster, Keep open, Close farm, Titel nach 1 bis 1,5 s).
 
 ### P8 Gast erfährt vom Schließen
 - Schritte: P7 mit „Close farm“; auf b ein Foto 3 s danach. Nacheinander (neu aufbauen) „Back to title“ und „Keep playing alone“ prüfen.
 - Erwartet: Auf b erscheint „<Name a> closed the farm.“ mit „You can keep playing on your own.“ und den Knöpfen „Back to title“ (Esc) und „Keep playing alone“ (E);
   vorher **keine** Meldung „Lost connection“. „Back to title“ blendet zum Titelbild aus. „Keep playing alone“ lässt b weiterspielen, `mp_lab_presence` `role: "off"`,
   kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Fehler, behoben (1f31fd3). „Keep playing alone“ wurde ignoriert, solange der Partner verbunden war (Lab-Relay des Hosts lebt nach dem Titel weiter). `mp_presence_alone` wirkt jetzt, wenn der Partner weg ist oder `bye` gesetzt ist; danach `role off`, kein Schild. „Back to title“ OK.
 
 ### P9 Gast geht: Host wird informiert
 - Schritte: Auf b Escape, „Exit“, „Return to main menu“.
 - Erwartet: Kein Fenster auf b, nach 1 bis 1,5 s Titelbild. Auf a erscheint „<Name b> left the farm.“, **nicht** „Lost connection“ (`bye: true` in `mp_lab_presence` a).
   Lädt b wieder und tritt bei, erscheint auf a wieder „<Name b> joined your farm.“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK. Kein Fenster auf b, Titel nach etwa 1 bis 1,5 s, auf a Hinweis „<Name b> left the farm.“, `bye: true`. Wiederbeitritt nicht erneut geprüft.
 
 ### P10 Solo bleibt wie bisher
 - Schritte: `tools/lab.sh role a off`, Escape, „Exit“, „Return to main menu“. Vorher `tools/mmapi.py a mp_lab_presence`.
 - Erwartet: Kein Fenster, direkt Titelbild wie im Originalspiel. `tag` leer, `queued: 0`, keine Meldungen. Die Zeile „Quit to desktop“ steht weiter da.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK, kein Fenster, direkt Titelbild (Foto).
 
 
 ## Beitritt und Aufwachen ohne Ruckeln (Zweig feat/joinflow)
@@ -850,20 +859,24 @@ trocken gelaufen.
   PCs.“ (in der Toast-Box im Spielstil, nicht abgeschnitten). Log a: genau eine Zeile „partner runs mod version '5.0.9', ours is 5.2.0-beta1“,
   auch nach 30 s keine zweite. Auf b erscheint der Toast erst nach dem Fälschen auf a (a sendet 5.1.1), Log b: eine Zeile mit '5.1.1'.
   Vorher (nur b gefälscht) kein Toast auf b, weil a die echte 5.2.0-beta1 sendet. Beide Spieler laufen und handeln weiter (kein Block).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### V3 Zurück auf die echte Version: kein neuer Hinweis, später anderer Wert wieder ein Hinweis
 - Schritte: `tools/mmapi.py b mp_lab_fake_version ""` , 10 s warten, Log a prüfen. Dann `mp_lab_fake_version 5.0.8` auf b, 5 s warten.
 - Erwartet: Beim Zurücksetzen kein Toast. Bei 5.0.8 (anderer Wert) ein zweiter Toast auf a.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### V4 Ältere Version ohne „mv“ (Partner sendet nichts)
 - Schritte: Nur mit einem alten Paket auf einer Seite prüfbar (es sendet kein „mv“). Dann auf der neuen Seite Log und Bild ansehen.
 - Erwartet: ungeprüft. Nach dem Code zählt ein fehlendes „mv“ als Abweichung (leerer Text ≠ „5.2.0-beta1“) und gibt den Toast und die
   Logzeile „partner runs mod version ''“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): im Labor nicht prüfbar (braucht Bau ohne „mv“).
 
 ### V5 Hinweis wartet auf das Toast-Fenster
 - Schritte: V2 wiederholen, aber `mp_lab_fake_version` setzen, während auf a ein Vollbildmenü offen ist (Esc, Journal).
 - Erwartet: Der Toast erscheint nach dem Schließen des Menüs (nicht verloren, nicht doppelt). Ob das Toast-Menü beim offenen
   Journal fehlt, ist ungeprüft; sonst erscheint er sofort, und der Test zeigt nur „kein Absturz“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### W1 Setup.ps1 Trockenlauf auf Linux (Syntax und Teilfunktionen)
 - Schritte: `~/.cache/pwsh/7.7.0/pwsh -NoProfile -Command '$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("tools/windows/Setup.ps1",[ref]$t,[ref]$e);$e'` für Setup, Uninstall und Common.
@@ -1048,6 +1061,7 @@ Kein zweites Ereignis auf der empfangenden Seite (kein Echo). Keine neue Zeile `
   Danach dasselbe mit Läufer a und Aufzeichnung auf b. Zum Schluss `mp_lab_interval 3` auf beiden zurücksetzen (die Zahl steht in der Konfiguration).
 - Erwartet und zu entscheiden: Je Intervall `step_cv` (Gleichmäßigkeit, kleiner ist besser), `hold_max_frames` (längster Stillstand der Figur beim Laufen), `step_max`, `frame_ms_max` und `perf.tick_us_avg/max`. Ein kleineres Intervall wird nur zum Standard, wenn `step_cv` und `hold_max_frames` deutlich besser sind
   (zum Beispiel `hold_max_frames` von 1 auf 0 oder `step_cv` um ein Drittel kleiner) und `tick_us_max` unter etwa 5 ms bleibt, `frame_ms_max` nicht höher als bei 3 und die Relay-CPU nicht merklich steigt. Die Zahlen unter MODLOG eintragen, `time_source_*` im Spiel ungeprüft (meldet `recording: false` und einen Fehler, wenn nicht).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK, Takt 3 bleibt.
 
 
 ## Truhen überall (Zweig feat/chests-anywhere, docs/PLAN-CHESTS-ANYWHERE.md)

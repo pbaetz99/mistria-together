@@ -10,6 +10,8 @@ LAB = os.environ.get("MISTRIA_LAB", os.path.expanduser("~/.cache/mistria-lab"))
 
 
 def arg(v):
+    if v in ("true", "false"):  # mp_lab_ghost_rec / mp_lab_probe compare with a real boolean
+        return v == "true"
     try:
         return int(v)
     except ValueError:

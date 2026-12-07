@@ -10,6 +10,8 @@ global.mp_clk_held       = false;       // her clock stands for the host's (mp_c
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
+global.mp_roommate_done = {};          // villager -> day of the last reconcile
+global.mp_roommate_tick = 0;           // ticks between two checks of the roommate schedules
 #macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
@@ -148,8 +150,40 @@ function mp_ev_drop_bin_slots() {
     if array_length(_keep) != array_length(_q) { global.mp_ev_queue = _keep; }
 }
 
+// A villager who is the joiner's spouse or roommate but still walks a normal schedule (the host's status fact came after her own
+// day roll: npcs_on_new_day, NpcDatabase.gml:321, chose by the status of that moment). Her instance then stands on the roommate spot
+// while the schedule sends her to town, and the path search throws (Pathfinding.gml:135). Start her on the roommate schedule as the
+// next new day would.
+function mp_roommate_reconcile() {
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _n = NPCS[_i];
+        if !_n.is_roommate() { continue; }
+        var _cur = T2R.schedule_name(_i);
+        if is_string(_cur) && string_pos("roommate_schedule", _cur) > 0 { continue; }
+        var _day = CALENDAR.time div days(1);
+        if global.mp_roommate_done[$ string(_i)] == _day { continue; } // once a day: a schedule that is meant to differ is not forced again
+        global.mp_roommate_done[$ string(_i)] = _day;
+        var _nm = "Schedules/roommate_schedule";
+        if CALENDAR.day_type() == Day.Friday { _nm = "Schedules/roommate_schedule_friday"; }
+        else if todays_festival() != undefined { _nm = "Schedules/roommate_schedule_festival"; }
+        var _obj = npc_id_to_gm_obj_id(_i);
+        if instance_exists(_obj) { mp_npc_drop(_obj); }
+        interrupt_npc(_n);
+        var _sel = T2R.schedule_start(_i, _nm);
+        _n.location_position = trellis_point_location_position(_sel.point);
+        for (var _k = 0; _k < array_length(_sel.actions); _k++) { process_t2_action(_sel.actions[_k], _i); }
+        roommate_to_sleep(_n);
+        if _n.is_spouse() { _n.brain_dead = false; }
+        show_debug_message("[MOMI-MP] villager " + string(_i) + " is a roommate: started " + _nm + " (was " + string(_cur) + ")");
+    }
+}
+
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
+    if (++global.mp_roommate_tick) >= 20 {
+        global.mp_roommate_tick = 0;
+        if !mp_world_is_busy() { mp_roommate_reconcile(); }
+    }
 
     // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the
     // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the

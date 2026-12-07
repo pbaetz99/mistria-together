@@ -1191,19 +1191,12 @@ function mp_lab_rec_frame() {
 }
 
 function mp_lab_ghost_rec(_on) {
-    if (_on == true) {
-        try {
-            var _old = global[$ "mp_lab_rec"];
-            if (_old != undefined) { time_source_destroy(_old.ts); }
-            var _ts = time_source_create(time_source_game, 1, time_source_units_frames, mp_lab_rec_frame, [], -1);
-            global.mp_lab_rec = { ts: _ts, n: 0, miss: 0, xs: [], ys: [], dt: [], last_t: get_timer() };
-            time_source_start(_ts);
-            return { recording: true, interval: deulo_mp_sync_interval() };
-        } catch (_e) { global.mp_lab_rec = undefined; return { recording: false, error: string(_e) }; }
+    if (_on == true) {  // mp_lab_rec_frame runs from deulo_multiplayer_frame (this runtime has no time_source_create)
+        global.mp_lab_rec = { n: 0, miss: 0, xs: [], ys: [], dt: [], last_t: get_timer() };
+        return { recording: true, interval: deulo_mp_sync_interval() };
     }
     var _r = global[$ "mp_lab_rec"];
     if (_r == undefined) { return { recording: false, error: "not recording" }; }
-    try { time_source_destroy(_r.ts); } catch (_e) { }
     global.mp_lab_rec = undefined;
     var _chg = 0;       // frames where the ghost moved
     var _hold = 0;      // current run of frames without a move while it moves later
