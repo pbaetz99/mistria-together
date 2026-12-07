@@ -592,7 +592,7 @@ auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm
 - Schritte: P7 mit „Close farm“; auf b ein Foto 3 s danach. Nacheinander (neu aufbauen) „Back to title“ und „Keep playing alone“ prüfen.
 - Erwartet: Auf b erscheint „<Name a> closed the farm.“ mit „You can keep playing on your own.“ und den Knöpfen „Back to title“ (Esc) und „Keep playing alone“ (E);
   vorher **keine** Meldung „Lost connection“. „Back to title“ blendet zum Titelbild aus. „Keep playing alone“ lässt b weiterspielen, `mp_lab_presence` `role: "off"`,
-  kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt).
+  kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt). Weg zum Schließen: Esc, Reiter Einstellungen (Zahnrad), „Exit“, „Return to Main Menu“, „Close farm“ (E).
 - Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Fehler, behoben (1f31fd3). „Keep playing alone“ wurde ignoriert, solange der Partner verbunden war (Lab-Relay des Hosts lebt nach dem Titel weiter). `mp_presence_alone` wirkt jetzt, wenn der Partner weg ist oder `bye` gesetzt ist; danach `role off`, kein Schild. „Back to title“ OK.
 
 ### P9 Gast geht: Host wird informiert
@@ -1692,6 +1692,7 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 ### F4 Kauf über die gemeinsame Börse
 - Schritte: beide kaufen gleichzeitig mehr, als die Börse trägt (Relay von b eingefroren).
 - Erwartet: Börse nicht unter 0 gedrückt, kein Gold aus dem Nichts. Ohne Fix klemmt `set_gold` (Ari.gml:362) bei 0 und die Differenz fehlt bei der Gegenseite. Mit Fix hält der Host den Fehlbetrag als Schuld, neues Gold zahlt sie zuerst ab, die gesendete Börse ist Guthaben minus Schuld; bei a und b gleiches Gold.
+- Ergebnis 07.12.2026 (b48s-diag, Zweig 4.8): OK. Börse 100, a gibt 80 aus, b 70 (Relay von b eingefroren, `player set_gold 20` auf a, `30` auf b); danach beide 0, Schuld 50; `set_gold 50` auf a: beide 0 (Schuld gezahlt), `set_gold 80`: beide 80.
 
 ### F5 Minenboden 10: Text nur für den ersten Spieler (DungeonRunner.gml:115)
 - Nicht gebaut: Entwurfsfrage (jede Spielerin hat ihre eigene Mine). Offen.
@@ -1708,7 +1709,7 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 
 ## Diag-Berichte (feat/diag-reports)
 
-Nicht im Labor gelaufen (Stand 06.12.2026): xUnit (Relay) und gmlcheck grün; Mod-Teil nur geprüft, nicht im Spiel. Eigener Labor-Port, nie 7777; Spielprozesse nur über die genaue PID anhalten (SIGSTOP/SIGCONT) und wieder weiterlaufen lassen.
+Im Labor gelaufen 07.12.2026 (Spur b48s-diag, Bericht `tests/lab/runs/2026-12-07-b48s-diag.md`): DG1 bis DG5 PASS, zwei Funde behoben (278fe14). Eigener Labor-Port, nie 7777; Spielprozesse nur über die genaue PID anhalten (SIGSTOP/SIGCONT) und wieder weiterlaufen lassen. Echtes Bildlag nur mit CPU-Last auf dem Kern des Spiels (`taskset` und Rechenlast), STOP/CONT erzeugt nur `hitch`. Nie `room_speed` setzen.
 
 ### DG1 Auswertung ohne Spiel
 - Schritte: über `tools/mmapi.py` `mp_diag_eval` mit künstlichen Ringen aufrufen (je 10 Züge im Abstand von 500 ms): fa 30/ta 1000; fa 16; fa 30 mit Üblichwert 30; fm 300; ta 8000; nur 5 Züge fa 30.
@@ -1719,17 +1720,21 @@ Nicht im Labor gelaufen (Stand 06.12.2026): xUnit (Relay) und gmlcheck grün; Mo
 - Erwartet: b `momi_mp/diag_out.json` Art `hitch`, Mod-Log `diag hitch: …`, `diag_reports/*-joiner-hitch.json` auf b und auf dem Host, Host-Relay-Log `[DIAG] partner report hitch:`. Inhalt prüfen: Zustand (`state`), `pf` mit Aufgaben-Zeiten, `mod_log` 50 Zeilen, `relay` Version.
 
 ### DG3 Dauerlag
-- Schritte: 8 s lang abwechselnd 15 ms anhalten, 15 ms laufen (Schleife mit kill -STOP/-CONT auf die PID von b); danach noch einmal innerhalb von 2 min.
-- Erwartet: ein Bericht `frame` (`sum` zeigt Bildzeit und teuerste Aufgaben), der zweite kommt nicht (2 min je Art); nach dem Lauf wieder normal.
+- Schritte: Rechenlast auf den Kern von b legen (Spielprozess per `taskset` auf einen Kern, dort einen oder mehrere Rechenprozesse), 8 bis 10 s; danach noch einmal innerhalb von 2 min.
+- Erwartet: ein Bericht `frame` (`sum` zeigt Bildzeit und teuerste Aufgaben), je Art kein zweiter innerhalb 2 min; nach dem Lauf wieder normal. Abwechselndes STOP/CONT zeigt nur `hitch`.
+- Ergebnis 07.12.2026: OK (`frame`, `tick`, `hitch` je ein Bericht, zweiter je Art unterdrückt).
 
 ### DG4 Mod-Fehler
 - Schritte: per `tools/mmapi.py` auf b `mp_prog_err("lab", "boom")` aufrufen, zweimal kurz hintereinander.
-- Erwartet: ein Bericht `mod_error` mit `err` "lab: boom", `errs` zählt zwei, kein zweiter Bericht.
+- Erwartet: ein Bericht `mod_error` mit `err` "lab: boom", `errs` zählt den Fehler (`lab` 1 beim ersten Aufruf), kein zweiter Bericht innerhalb 2 min.
+- Ergebnis 07.12.2026: Fehler, behoben (278fe14): `errs` war leer, `mp_prog_err` zählte erst nach dem Bericht. Nachher `errs {lab:1}`. `mp_lab_diag_log warn|error` liefert Berichte `game_warn` und `game_error`.
 
 ### DG5 Keine Berichte bei Raum- und Tageswechsel, Schalter, Datenschutz
 - Schritte: (a) beide Spieler wechseln den Raum und schlafen (Tageswechsel); (b) Config `diag_reports` auf false, Spiel neu starten, DG2 wiederholen; (c) alle Berichte beider Seiten mit grep nach dem Labor-Home-Pfad, der Labor-IP und dem Join-Code durchsuchen; (d) alter Host (r52b4) mit neuer Joinerin: DG2.
-- Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter.
-- Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG.
+- Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende) und kein Bericht beim Tageswechsel (Ruhe auch nach Kalenderwechsel); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter. Zusatz: Relay von b neu starten, derselbe Bericht kommt nicht doppelt.
+- Ergebnis 07.12.2026: (a) Fehler, behoben (278fe14): der Tageswechsel (Stillstand 1503 ms beim Aufwachen) löste `hitch` und `frame` aus, jetzt zählt ein Kalenderwechsel wie ein Raumwechsel; danach zwei Tageswechsel ohne Bericht. (b) OK (Schalter aus, Neustart, nichts gesendet). (c) OK (Pfad, Benutzername auch mit Leerzeichen, IP, Join-Code, Steam-Kennung; Dateien 5 bis 6,5 KB, Grenze 64 KB). (d) OK mit altem Host-Relay. Relay-Neustart OK.
+- Offen: ein Platz in `diag_out.json` (ein folgender Bericht binnen 3 s überschreibt den vorigen).
+- Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG. Ergebnis 07.12.2026: `diag_feed` 54 µs im Mittel je 0,5-s-Zug (Spitze 91 µs), `ta` an 502 bis 523 gegen aus 513 (sauberes Paar): kein Anstieg.
 
 ## Szenen nur gemeinsam, Quests gemeinsam (Zweig feat/b48-scenes, 5.2.0-beta4.8)
 
