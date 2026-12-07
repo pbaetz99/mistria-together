@@ -183,3 +183,40 @@ Offen:
   Springen). Vorschlag: je Host-Zeile nur ein Setzen, oder die Zeile trägt die Aktionszeit des Hosts.
 - Prüfer a 1740 in S2 auf 01d80f7 (Runde 1: 180): Spiel des Hosts, `goto hemlock` stellt ihn auf den Türknoten; der Sync schreibt dort nie.
 - R12 gilt auch bei ausgeschaltetem Dorfbewohner-Sync (die Uhr folgt immer). `hotfix/clock-rewind` ändert dieselbe Stelle (`mp_read_state`).
+
+## Runde 3 (07.12.2026, Labor 5, Code 5eb8c1c/Prüfer 52a0e2f, dann eb2e5a3/e8cb937)
+
+Vorab: keine neuen „AN npc2“-Befunde der Stresslabore nach 11:46. Neustart beider Seiten von `backup-beta4-start` (Konfig
+`npc_sync2: true`), Deploy von 1b45ee7, Aufwachtext geschlossen, Story-Szene beim ersten `goto town` zu Ende geklickt,
+`minutes_per_day 120`. Alle Läufe am Stück mit den vollen Wiederholungen aus 5.2, Parameter wie oben (`NPC=hemlock` …).
+Belege `stress-out/R3-1b45ee7/`, `R3b-e8cb937/`, `free-R3-e8cb937/`, `free-R3b-e8cb937/`.
+
+| Lauf | Stand | Ergebnis |
+|---|---|---|
+| S1 (41 min), S2, S3, S4, W4, S5, S10, W2, A7, S11, S6, S7 | 1b45ee7 | PASS (Wächter b 0–12, Prüfer a 0, 0 Fallen-Teleports) |
+| S9 | 1b45ee7 | **FAIL** Prüfer b 2 Bilder: 1× „11 brain does not know its instance“, 1× „11 talk partner gone“. Kein Log-Fehler, kein Absturz. Hergang: Der Lauf begann kurz vor 2:00; nach dem Ohnmachts-Wechsel auf den Hof setzte `goto hemlock` die Joinerin in hemlocks Zimmer, `e` öffnete ein Gespräch, ihr Tag begann dort (Konsolenzustand, siehe unten). Nach dem Wechsel nach Hause stand `talk` bis zum nächsten Sync-Tick noch auf hemlock |
+| S8 (20 min) | 1b45ee7 | **FAIL** Prüfer b 2 Bilder „3 talk partner gone“, kein Log-Fehler. Hergang: `mp_lab_npc_hop` wechselte b während der Ohnmacht (nach „Ending summer 9“) in die Stadt, das `e` des Skripts öffnete dort ein Gespräch, der Ohnmachts-Wechsel auf den Hof beendete es; `talk` stand bis zum nächsten Tick |
+| S9, S8 (20 min) | e8cb937 | PASS (S8: Wächter b 4, 6 Fallen-Teleports des Spiels) |
+
+Einordnung S8/S9: Gesperrt war die Schreibtür in beiden Fällen (`talk ≥ 0` schließt `mp_npc_open`), geschrieben wurde nichts; der Host hielt
+den Bewohner nur einen Tick zu lang. Der Zustand „Gespräch mit einem Bewohner, der nicht mehr im Raum ist“ hielt aber über einen Bildwechsel,
+weil `talk` nur im Sync-Tick nachgeführt wurde. Behoben eb2e5a3: `mp_npc_frame` lässt ein solches Gespräch im selben Bild los
+(`mp_npc_talk_poll`, meldet dem Partner das Ende). Skript e8cb937: kein Konsolen-Raumwechsel während der Ohnmacht um 2:00 (`con` wartet
+sie für `goto` ab, `mp_lab_npc_hop` setzt währenddessen aus).
+
+### Freies Spielen
+
+| Versuch | Stand | Ergebnis |
+|---|---|---|
+| 1 | e8cb937 | **Absturz der Joinerin, vom Testtreiber erzeugt.** Das freie Spielen begann direkt nach S8, mitten in der Ohnmacht um 2:04 („Ending summer 19“, Wechsel auf den Hof). Die ersten Schritte des Treibers riefen `goto farm`, `goto player_home`, `goto elsie` (→ Gasthaus) per Konsole, bevor ihr neuer Tag begann. `NewDay` lief dann mit ihr im Gasthaus: hemlocks Daten gingen nach town (928,1748), seine Instanz blieb im Gasthaus, `ERROR PathfindingUtils.gml:8 hemlock Database mismatch`, dann `Location database mismatch for undefined. Database: town: (928.00, 1748.00)` (PathfindingUtils.gml:20 ← par_NPC.gml:160/266 ← StateMachine ← par_NPC.gml:1606). Kein Sync-Schreibzugriff zwischen Ohnmacht und Absturz (Trace), die Tür stand auf `asleep`. Im Spiel beginnt der eigene neue Tag nach einer Ohnmacht immer auf dem Hof (Eingaben gesperrt); nur die Konsole bringt sie vorher in einen Raum mit Bewohnern, wie das bekannte Konsolen-`goto` in einer Szene. Gegenprobe mit `npc_sync2: false` auf beiden (Ohnmacht, `goto inn` nach dem Hofwechsel, neuer Tag): kein Absturz, aber nicht schlüssig, weil an diesem Tag kein Bewohner im Gasthaus zum Tagesbeginn den Raum wechselte. Treiber: `goto` wartet jetzt die Ohnmacht ab. Belege `free-R3-e8cb937/crash-b/` |
+| 2 | e8cb937 | PASS: 20 min, 61 Schritte, 122 Raumwechsel (Stadt, Gasthaus, Laden, Strand, Hof, Haus, Schmiede, Badehaus, Museum), 30 Gespräche in verschiedenen Räumen, 2 Tageswechsel (Host-Sprung 23:50 + `new_day`). Kein Treffer auf crash/assert/mismatch/„lost our path“/Pathfinding-ERROR in beiden ganzen Logs, Prüfer b 0, `fails` 0, `off` falsch, 0 Fallen-Teleports. Danach alle 34 Bewohner auf a und b mit gleichem Ort, Raumindex, Zeitplan und Ankunft |
+
+## Ergebnis Runde 3
+
+Bestanden: Alle Läufe S1–S11, W2, W4, A7 mit vollen Wiederholungen und S8 20 min liefen ohne Absturz und ohne Pathfinding-ERROR;
+S9/S8 nach eb2e5a3/e8cb937 neu gefahren und grün; 20 min freies Spielen zu zweit grün, Bewohner auf beiden Seiten gleich. Der eine Absturz
+der Runde kam aus dem Testtreiber (Konsolen-`goto` vor dem neuen Tag nach der Ohnmacht), ohne Sync-Beteiligung. Die übrigen Läufe liefen auf
+1b45ee7; eb2e5a3 ändert nur das Loslassen eines Gesprächs, dessen Partner den Raum verlassen hat (im freien Spielen mit 30 Gesprächen geprüft).
+
+Offen (unverändert aus Runde 2): Neu-Setzen ohne Ende bei abweichender Ankunft (`mp_npc_join_tick`), kein Absturzweg. Prüfer a in S2
+(Spiel des Hosts). R12 gilt auch bei ausgeschaltetem Dorfbewohner-Sync; `hotfix/clock-rewind` ändert dieselbe Stelle.
