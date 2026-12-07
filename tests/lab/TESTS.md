@@ -8,6 +8,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ### Beide schlafen
 - Schritte: Host schläft zuerst (Bett, `e`, `e`). Auf seinem Tagesende-Bild steht „Waiting for <Name von b>...“ (Zweig feat/presence; vorher „Waiting...“) und `e` tut nichts. Ihre Uhr läuft weiter (`clk` in ihrer out.json steigt, springt nicht auf 2:00). Dann sie: `lab.sh cmd b "clock jump 25 55"`, sie wird um 2:00 ohnmächtig.
 - Erwartet: Sein Knopf wird wieder „Next Day“. Beide `e`: beide gleicher `cal`, keine Laufzeitfehler, sie übernimmt seine Welt.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Host schläft zuerst, Joinerin wartet, beide Next Day; Gold 650 -> 660 bei beiden genau einmal (Versandkiste), `cal` gleich, Bodenstapel bei beiden gleich, keine Laufzeitfehler.
 
 ### Versandkiste zahlt einmal
 - Schritte: beide auf der Farm, `mmapi.py b mp_lab_find_chest 40` (Versandkiste), `mp_lab_chest_set <cx> <cy> 0 basic_wood 5` auf b, auf a mit `mp_lab_chest_get` prüfen. Dann `lab.sh cmd a "clock jump 25 50"`, beide ohnmächtig, beide Next Day.
@@ -88,6 +89,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 5) Wait 3 s. Run tools/mmapi.py a mp_lab_museum roly_poly ; tools/mmapi.py b mp_lab_count treasure_box_wood ; tools/mmapi.py a mp_lab_count treasure_box_wood
 6) tools/mmapi.py a mp_lab_museum_basket roly_poly , then tools/lab.sh key a Escape
 - Erwartet: Step 3 on b returns types [1,1,1,1,2] (4x ProgressMade, then CompletedSet). On a: roly_poly donated=true and a still carries its own 5 spring insects (carried=1). On b: treasure_box_wood = 1 (reward 1 of the insect wing). On a: treasure_box_wood = 0, because only the donor gets the reward. Step 6 on a returns "basket refuses" (a menu opened after the sync blocks the donated item).
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Spende der Joinerin kommt beim Host an (`[1,1,1,1,2]`), Belohnung genau einmal an die Spenderin, Gegenseite zeigt „gespendet“.
 
 ### T2 Museum: stale donation menu pays the set reward twice (fails today)
 - Schritte: Do T1 first (spring set complete on both).
@@ -98,12 +100,14 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 5) Wait 3 s. tools/mmapi.py a mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
 6) tools/mmapi.py b mp_lab_museum_donate ; tools/lab.sh key b e (3x) ; tools/mmapi.py b mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
 - Erwartet: Step 4 on a returns [2]. On a: treasure_box_copper = 1 (insect reward 2). Step 5 on b: sand_bug donated=true. Today (bug), step 6 on b returns [2]: b also gets treasure_box_copper = 1, carried sand_bug = 0, and pending renown goes up by one more. With the stale-basket fix, step 6 returns [] because the basket was emptied, b carries sand_bug = 1 again and b's treasure_box_copper stays 0.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Alte Spende (Korb von vorher) liefert `[]`, keine zweite Belohnung; der offene Korb der Gegenseite wird durch die Spende geleert (bba6e6f).
 
 ### T3 Seals: sequential and concurrent offerings
 - Schritte: 1) tools/mmapi.py a mp_lab_seal water lantern_moth 0 ; tools/mmapi.py b mp_lab_seal water lantern_moth 0  (baseline, normally [])
 2) Sequential: tools/mmapi.py a mp_lab_seal water lantern_moth 1 ; wait 3 s ; tools/mmapi.py b mp_lab_seal water stone_loach 1 ; wait 3 s ; read both with ... mp_lab_seal water lantern_moth 0
 3) Concurrent: tools/mmapi.py a mp_lab_seal water lantern_moth 1 & tools/mmapi.py b mp_lab_seal water stone_loach 1 & wait ; wait 5 s ; read both again. If both come out equal, repeat step 3 up to 3 times.
 - Erwartet: Step 2: both show lantern_mothx1 and stone_loachx1. Step 3, correct result: both show lantern_mothx2 and stone_loachx2 (any slot order) and stay equal. Today (bug): at least one run leaves a and b different. Each misses the other's latest offering (for example a has stone_loachx2 and lantern_mothx1), and it stays that way.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Eine Runde nacheinander und drei gleichzeitige Runden: Zähler additiv, auf beiden Seiten gleich.
 
 ### T4 Seals: joiner breaks a seal, host world must know
 - Schritte: 1) tools/lab.sh cmd b "fulfill_requirement broke_water_seal"  (the game's own path: marks break_water_seal as seen and removes water_seal_door)
@@ -298,6 +302,7 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 - Erwartet: `hit` ist immer `false`. Ist der alte Platz belegt (`def_blocked: true`), steht der Geist trotzdem frei (`off` links statt
   rechts, oder oben/unten); geht die eigene Figur und der gewählte Platz würde belegt, wechselt `off`; auf den Fotos steckt der Geist in
   keiner Figur und in keiner Wand. Ohne freien Platz fällt er auf den alten festen Platz zurück.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. `adeline_quest_board` und `jos_cooking_class`: `hit` in über 80 Stichproben nie wahr.
 
 ### L7 Haustier
 - Schritte: Nur, wenn der Laborstand Frühling 7 erreicht. Beide schlafen.
@@ -1535,10 +1540,12 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### CK1 Uhr der Beitretenden geht nie zurück
 - Schritte: Labor mit zwei Spielen, beide `lab.sh cmd <i> "goto town"`, `mmapi.py a|b mp_lab_clk on`; Fälle je bei `mp_lab_interval 3` und `6`: (1) Host öffnet 30 s das Inventar (Escape), Beitretende geht; (2) Beitretende öffnet 30 s, Host geht; (3) 10 mal schnell öffnen/schließen auf der einen Seite, die andere geht; (4) Host öffnet 100 s; (5) Beitretende stellt `mp_lab_interval` 3 -> 6 -> 3 um, während der Host geht. Danach `mmapi.py b mp_lab_clk take`.
 - Erwartet: `back_n` 0 und `back_sum` 0 bei der Beitretenden in jedem Fall, `fwd_max` höchstens etwa 60 Spielsekunden, keine Zeile `t2` oder `schedule` im Spiellog, Bild max unter 100 ms, Abstand ihrer Uhr zu der des Host (`mp_lab_mine`, `clk`) zwischen etwa -30 und +40 Spielsekunden, nach dem Menü des Host läuft ihre Uhr weiter (`still` steigt dann nicht mehr).
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Abstand 3 und 6: `back_n` 0, `back_sum` 0, Abstand b minus a zwischen -27 und +10 Spielsekunden, `fwd_max` höchstens 58. Fälle 2 und 5 zuerst ungültig (Menü von a offen), wiederholt mit offenem Menü: OK. R12 (zwei `clock jump` auf 14:00 und 16:00, b in der Stadt und im Haus): kein Absturz, Uhren innerhalb 13 s, `back_n` 0.
 
 ### CK2 Tageswechsel und Schlaf mit Uhrhaltung
 - Schritte: `nextday.sh` (Host springt auf 1:55, beide schlafen, beide Neuer Tag), danach 10 s in einem Raum stehen.
 - Erwartet: Kalender bei beiden um einen Tag weiter, Uhren innerhalb weniger Spielsekunden gleich und laufend (`mp_lab_mine` zweimal im Abstand von 4 s), `CLOCK.time_stopped` bei der Beitretenden frei, kein Aufhängen im „Neuer Tag“-Menü; ein einmaliger Rückwärtsschritt vom Tageswechsel (`mp_joiner_day_tick`) ist gewollt.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Kalender und Uhren gleich, Tag zurück wie vorgesehen (`back_n` 3), keine Fehlerzeile.
 
 ## Questbelohnung für beide (Zweig feat/quest-loot) – im Labor gelaufen am 06.12.2026 (Stand 78344c7)
 
@@ -1578,6 +1585,7 @@ Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
 - Schritte: a und b verbunden. Auf a `quest start repair_the_beach_bridge`, beide `goto beach`. b läuft die Brückenszene durch (Klicks bis zum Ende), a startet erst danach (oder gar nicht, Host noch in der Szene).
 - Erwartet: bei b genau ein `Running mist scene` für `repair_the_beach_bridge_pt_1`, im Log `[scene] skip repair_the_beach_bridge_pt_1 already played here`; b bleibt beweglich (Position ändert sich). Nach dem Ende der Szene bei a steht die Quest bei beiden auf Stufe 1, der Halt ist gelöst.
 - Zusatz: beide gleichzeitig (`[scene] start ... both`, das Partnersignal wird mit `skip ... partner start, running here` verworfen); Weltkopie (`mp_lab_resync`) und Relay-Abbruch direkt nach dem Ende: keine zweite Szene.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Je Seite genau ein Szenenlauf, Zeile `[scene] skip`, Stufe 1, b bewegt sich. Die Varianten „Joinerin zuerst“ und „Host zuerst“ nicht getrennt gelaufen.
 
 ## Beerenbüsche (Zweig hotfix/berry-double, Version 5.2.0-beta4.3.x, Labor 9 am 07.12.2026)
 Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b bei `mp_lab_stand 104 26`. Heidelbeerbusch bei Zelle (102,26), Wildbeerbusch (26,38). `mp_lab_bush <ort> list|info|ripe|pick <cx> <cy>` (MpLab.gml); gleichzeitig auslösen mit zwei `control.json`, die kurz hintereinander geschrieben werden (siehe MODLOG 07.12.2026).
@@ -1585,16 +1593,20 @@ Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b
 ### BB1 Ernte erreicht die Gegenseite, zweite Ernte abgelehnt
 - Schritte: `ripe` auf a, 3 s warten; `pick` auf a; auf b `info` im 0,3-s-Takt, danach `pick` auf b. Dasselbe mit vertauschten Rollen und mit dem Wildbeerbusch.
 - Erwartet: b zeigt `dc` 0 binnen 0,4 s (gemessen 0,12 bis 0,38 s), `pick` auf b meldet „not ripe“, Zahl der Beeren steigt nur bei a um 3. Vorher (ohne Fix): b blieb bei `dc` 28 und erntete nochmals.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK (Heidelbeere und Wildbeere, beide Rollen).
 
 ### BB2 Gleichzeitig ernten: einer gewinnt
 - Schritte: `ripe` auf a, 3 s warten, `pick` auf a und b in derselben Sekunde (beide `control.json` zugleich), 6 s warten, Beeren zählen; 10 Runden.
 - Erwartet: Host-Zähler steigt je Runde um 3, Joinerin um 0 (Host gewinnt, ihre Beeren werden zurückgegeben). Gemessen: 10 Runden, davon 4 mit zweimal „true“, nie doppelt. Im Host-Log „both harvested the crop at r102:26“ und „voided ... drops“.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. 10 Runden, nie doppelt.
 
 ### BB3 Raum später betreten
 - Schritte: b in einen anderen Ort (32); a erntet den Busch in 27; b geht zurück nach 27, `info`, `pick`. Dann umgekehrt (a geht nach 32, b erntet, a kommt zurück).
 - Erwartet: der Busch steht bei der Eintretenden auf `dc` 0 (Sprite „unreif“), `pick` meldet „not ripe“, kein Gewinn.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. `dc` 0 bei der Eintretenden, „not ripe“.
 
 ### BB4 Zwei Büsche kurz nacheinander und Wachstum
 - Schritte: a erntet Heidelbeer- und Wildbeerbusch hintereinander, nach 1,5 s `info` auf b für beide. Später `ripe` auf a (Wachstum über `level_up_bush`), `info` auf b im 0,3-s-Takt.
 - Erwartet: beide `dc` 0 bei b, `pick` „not ripe“; nach `ripe` wird `dc` 3 bei b binnen 0,3 s (gemessen 0,22 s).
 - Offen: `ripe` auf dem Glühbeerbusch bricht im Spiel (Bushes.gml:167) bei der Laborhilfe ab, der Zustand wird trotzdem übertragen.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Erster Versuch traf das Tagesende (wiederholt, OK).
