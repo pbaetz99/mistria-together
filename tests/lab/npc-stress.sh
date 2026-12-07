@@ -229,6 +229,11 @@ run_S6() { # Zeitsprünge (L-N9, L4, L5, W2): verschiedene Räume, derselbe Raum
   jumps a "$(reps 54)" || return $?
   next_day || return 1
   jumps b "$(reps 10)" || return $?
+  # Her own jumps put her clock ahead of the host's and the game never turns a clock back (Clock.gml set_time), so she holds it until the
+  # host passes it (mp_clk_hold) and her villagers stand where her later time puts them (b48-stress, 07.12.2026). Let the host catch up.
+  local bs; bs="$(res b mp_lab_npc_check 'r["clock"]')"
+  [[ "$bs" =~ ^[0-9]+$ ]] || { WHY="b clock unreadable"; return 1; }
+  local bm=$((bs / 60 + 1)); con a "clock jump $((bm / 60)) $((bm % 60))"; watch 12 || return 1
 }
 run_S7() { # Tageswechsel mitten im Gang (L-N10, L-N12, W6)
   local k; for ((k = 1; k <= $(reps 3); k++)); do
