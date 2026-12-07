@@ -46,10 +46,11 @@ function mp_scene_driver() {
     return MIST.runtime.blackboard.get("driver");
 }
 
-// Partner state while the relay reports a peer (checked twice a second).
+// Partner state while the relay reports a peer (checked twice a second). A goodbye (Solo, Back to title) counts at
+// once: the relay keeps the peer for about 18 s, and a scene must not start "on both" with someone who has left.
 function mp_scene_partner() {
     var _st = global.mp_scene;
-    if _st.f >= _st.conn_f { _st.conn_f = _st.f + 30; _st.conn = mp_partner_connected(); }
+    if _st.f >= _st.conn_f { _st.conn_f = _st.f + 30; _st.conn = mp_partner_connected() && !mp_presence_state().bye; }
     return _st.conn ? global.mp_partner : undefined;
 }
 
