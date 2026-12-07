@@ -445,11 +445,24 @@ function mp_version_check() {
     create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("version_mismatch", [deulo_mp_partner_name()])));
 }
 
+// Her clock waits for the host's: the game's own time stop (CLOCK.time_stopped), ours only while global.mp_clk_held stands. Never
+// released into the end-of-day menu, which stops and starts the clock itself (EodMenu.gml).
+function mp_clk_hold(_on) {
+    if CLOCK == undefined { return; }
+    if _on {
+        if CLOCK[$ "time_stopped"] != true { CLOCK.time_stopped = true; global.mp_clk_held = true; }
+        return;
+    }
+    if !global.mp_clk_held { return; }
+    global.mp_clk_held = false;
+    if !mp_asleep() { CLOCK.time_stopped = false; }
+}
+
 function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -495,24 +508,29 @@ function mp_read_state() {
     mp_job_done("rs_npc", _tn);
 
     if !mp_is_host() {
+        var _follow = false;
         for (var i = 0; i < array_length(players); i++) {
             var s = players[i];
             if s[$ "whost"] != true { continue; }
             mp_day_remember_host(s);
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
-            // Only from a text we have not seen yet: the same one again holds the clock of its write, and her clock runs on between writes.
-            // Two texts with the same time: his clock stands (a menu pauses him like solo). Then hers stands too, instead of running on
-            // and jumping back with every heartbeat (seen in the lab 06.12.2026: 20 to 30 game seconds back, again and again).
-            var _held = s[$ "clk"] != undefined && s[$ "clk"] == global[$ "mp_host_clk_seen"];
-            if (_fresh || _held) && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
-               && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
-                CLOCK.time = s.clk;
+            // Her clock never goes back (the game refuses that itself, Clock.set_time; the villagers' schedule follows it): a text ahead
+            // of her clock is taken, one level with it or behind it (her clock runs on between his writes, and while a menu stops his
+            // clock) stops her clock with the game's own time stop until his time passes hers (lab 07.12.2026: 20 steps back per second).
+            _follow = global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true && CLOCK != undefined
+                && !mp_asleep() && (CLOCK[$ "time_stopped"] != true || global.mp_clk_held);
+            if _follow {
+                if s.clk > CLOCK.time {
+                    CLOCK.time = s.clk;
+                    mp_clk_hold(false);
+                    if (__deulo_multiplayer_runtime()[$ "clkp"] != undefined) { __deulo_multiplayer_runtime().clkp.sets++; }
+                } else { mp_clk_hold(true); }
             }
-            if _fresh { global.mp_host_clk_seen = s[$ "clk"]; }
             break;
         }
-    }
+        if !_follow { mp_clk_hold(false); }
+    } else { mp_clk_hold(false); }
 
     if !mp_is_host() && WEATHER != undefined {
         for (var i = 0; i < array_length(players); i++) {

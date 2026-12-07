@@ -1039,6 +1039,30 @@ function mp_lab_prof(_cmd) {
     return _out;
 }
 
+// Clock trace (lab, clock rewind): how CLOCK.time moved from frame to frame. "on" starts, "off" stops, "take" returns and resets:
+// frames, steps back (count, sum and largest in game seconds), largest step forward, frames with the clock still, longest frame in us.
+function mp_lab_clk(_cmd) {
+    var _rt = __deulo_multiplayer_runtime();
+    if _cmd == "on" { _rt.clkp = { last: CLOCK.time, n: 0, bn: 0, bs: 0, bmax: 0, fmax: 0, still: 0, fr_max: 0, sets: 0 }; return "on"; }
+    if _cmd == "off" { _rt.clkp = undefined; return "off"; }
+    var _c = _rt[$ "clkp"];
+    if _c == undefined { return "off"; }
+    var _out = { frames: _c.n, back_n: _c.bn, back_sum: _c.bs, back_max: _c.bmax, fwd_max: _c.fmax, still: _c.still, frame_us_max: _c.fr_max, sets: _c.sets, clk: CLOCK.time };
+    _rt.clkp = { last: CLOCK.time, n: 0, bn: 0, bs: 0, bmax: 0, fmax: 0, still: 0, fr_max: 0, sets: 0 };
+    return _out;
+}
+
+// Called every frame from deulo_multiplayer_frame while the trace is on.
+function mp_lab_clk_frame(_c, _dt_us) {
+    var _d = CLOCK.time - _c.last;
+    _c.last = CLOCK.time;
+    _c.n++;
+    _c.fr_max = max(_c.fr_max, _dt_us);
+    if _d < 0 { _c.bn++; _c.bs += _d; _c.bmax = min(_c.bmax, _d); }
+    else if _d == 0 { _c.still++; }
+    else { _c.fmax = max(_c.fmax, _d); }
+}
+
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
 // Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
 // max cost of each periodic job (mp_job_done names) since the previous call.
@@ -1254,6 +1278,7 @@ function mp_lab_fake_version(_v) {
 
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });

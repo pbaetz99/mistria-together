@@ -6,6 +6,7 @@ global.mp_sleep_locked   = false;       // we locked "Next Day" and have to unlo
 global.mp_sleep_label    = undefined;   // original button text while we show "Waiting for ..."
 global.mp_host_cal       = undefined;   // latest host calendar/clock seen by the joiner
 global.mp_host_clk       = undefined;
+global.mp_clk_held       = false;       // her clock stands for the host's (mp_clk_hold, MpManager.gml)
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
