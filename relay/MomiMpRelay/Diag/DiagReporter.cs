@@ -324,7 +324,7 @@ public sealed partial class DiagReporter
 
     static string Cut(string s, int max) => s.Length > max ? s[..max] : s;
 
-    [GeneratedRegex(@"(?i)(?:[A-Z]:[\\/]{1,2}Users[\\/]{1,2}[^\\/""\r\n]+|/home/[^/""\s]+|/Users/[^/""\s]+)")]
+    [GeneratedRegex(@"(?i)(?:[A-Z]:[\\/]{1,2}Users[\\/]{1,2}[^\\/""\r\n]+|/home/[^/""\r\n]+|/Users/[^/""\r\n]+)")]
     private static partial Regex HomePath();
     [GeneratedRegex(@"\b(?:\d{1,3}\.){3}\d{1,3}\b")]
     private static partial Regex Ipv4();
