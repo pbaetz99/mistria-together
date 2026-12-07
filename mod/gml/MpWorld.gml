@@ -228,6 +228,7 @@ function mp_adopt_scene(_id) {
     if _c == undefined { return; }
     if MIST.is_running() && MIST.active_cutscene.id == _id { return; } // playing it right now: vanilla grants
     MIST.scene_history.insert(_id);
+    show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
     catch (_e) { show_debug_message("[MOMI-MP] scene removals " + string(_id) + " failed: " + string(_e)); }
     if _c.can_repeat { return; } // repeatable scenes play for each player anyway
