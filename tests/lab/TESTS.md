@@ -306,6 +306,7 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
   rechts, oder oben/unten); geht die eigene Figur und der gewählte Platz würde belegt, wechselt `off`; auf den Fotos steckt der Geist in
   keiner Figur und in keiner Wand. Ohne freien Platz fällt er auf den alten festen Platz zurück.
 - Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. `adeline_quest_board` und `jos_cooking_class`: `hit` in über 80 Stichproben nie wahr.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (Spur b48s-szenen): `the_unusual_tree_pt_1` auf beiden, zwei Figuren nebeneinander, `hit` in 12 Stichproben nie wahr, `pair` ±16.
 
 ### L7 Haustier
 - Schritte: Nur, wenn der Laborstand Frühling 7 erreicht. Beide schlafen.
@@ -350,22 +351,27 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ### TP1 Angebot erscheint, solange a wartet
 - Schritte: Wie G1 (a wartet, b an anderem Ort, b frei auf Default-Zustand, kein Menü). 6 s warten, Bildschirmfoto b.
 - Erwartet: Auf b Fenster „Waiting for you“ / „<Name von a> is waiting for you at <Ort>.“ mit „Later“ (Esc) und „Go there“ (E). `mp_lab_partner` b zeigt `sw` gleich der Szene. Bei a kein Fenster. Gilt mit a als Host und als Joinerin.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Fenster „Waiting for you“ mit Name und Ort nach etwa 5 s, „Later“ links, „Go there“ rechts.
 
 ### TP2 Nur wenn b frei ist
 - Schritte: Wie TP1, aber b zuerst (1) im Inventarmenü, (2) in einer eigenen Szene, (3) im Bett/Schlafen, (4) im Ladebild; je 10 s.
 - Erwartet: In keinem Fall ein Fenster; erst nach Schließen/Ende und ca. 5 s Freisein erscheint es.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: bei offenem Inventar 12 s lang kein Fenster, 3 s nach dem Schließen noch keins, nach etwa 7 s da. Eigene Szene, Bett und Ladebild nur über den Code geprüft (`mp_presence_blocked`, `mp_mar_idle`, `mp_asleep`).
 
 ### TP3 „Go there“ bringt b neben a, Szene startet
 - Schritte: Nach TP1 `lab.sh key b e`, 8 s warten, dann G2-Ablauf (`lab.sh key b e` im Takt).
 - Erwartet: b lädt den Raum von a (`mp_lab_where` gleiches `loc`), steht frei neben a (nicht in Wand/Objekt), Bild folgt der Figur; a „starts on both“, Szene läuft bei beiden, kein hängender Wartezustand (`wait: ""`). Auch mit a in einem Innenraum.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): FAIL_FIXED (F2): Stand a am Ausgang des Hofs, b sprang „Go there“ und wurde sofort in die Stadt geworfen (zwei `Executing a swap`, Szene startete nie). Ursache: die Ankunftsstelle lag auf dem Raumausgang (`obj_roomtransition`, obj_ari.gml:249). Fix 47160d2 (Ankunft meidet Ausgänge). Danach: ein Wechsel, b steht frei beim Partner, Szene startet auf beiden, `wait` leer.
 
 ### TP4 „Later“ und Erinnerung
 - Schritte: Nach TP1 `lab.sh key b esc`, 130 s warten, a wartet weiter.
 - Erwartet: Fenster schließt, kein Teleport, nach ca. 2 Minuten erneut das Fenster. Endet a’s Wartezeit (Szene startet/Ort verlassen), verschwindet ein offenes Fenster auf b innerhalb von 1 s.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. „Later“ schließt ohne Sprung, das Fenster kehrt etwa 116 s nach dem ersten wieder (Takt 120 s ab Anzeige); endet a’s Wartezeit (a verlässt den Ort), ist das Fenster beim nächsten Blick (2,5 s) zu.
 
 ### TP5 Orte ohne Knopf
 - Schritte: a wartet (G1-Weg) in (1) der Mine, (2) einem Stall/Kuhhaus (dynamischer Innenraum), (3) Tiefwald ohne `ThornyStairs`.
 - Erwartet: Auf b nur der Hinweis „<Name> is waiting for you at <Ort>.“ ohne Knopf, kein Teleport; Ortsname nie „MISSING NAME“.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: Tiefwald ohne Dornentreppe nur Hinweis „<Name> is waiting for you at The Deep Woods.“ ohne Knopf, kein Sprung. Mine ist wegen der Ausnahme nie wartend, Stall/dynamischer Innenraum im Labor nicht vorhanden.
 
 ### G3 Ohne Verbindung spielt die Szene allein
 - Schritte: Relay von b beenden (`kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`), 5 s warten, auf a `mp_lab_trigger` mit einer
@@ -695,6 +701,7 @@ Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; s
   `lab.sh cmd a "goto museum_entry"` ohne verbundene Partnerin (b noch aus).
 - Erwartet: (a) `loc` L schon nach 1 s, kein -7777 mit Rolle off. (b) Nach dem Neuladen `loc` L; ohne Partnerin startet die Szene sofort
   (nicht -7777, kein Dauer-Warten bis zum Neustart des Spiels).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (a) OK: mit Rolle aus ist `loc` nach 1 s wieder L, die Szene startet allein. (b) nicht gelaufen.
 
 ### Q6 Ein fremdes Szenenende zahlt die Quest nicht aus
 - Schritte: Wie Q1 Schritt 1-4 (a hält). Auf a eine kurze, noch nicht gesehene, nicht quest-bezogene Szene per Konsole abspielen (z. B. `lab.sh cmd a "mist run <szene>"`;
@@ -1646,6 +1653,7 @@ Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
 - Erwartet: bei b genau ein `Running mist scene` für `repair_the_beach_bridge_pt_1`, im Log `[scene] skip repair_the_beach_bridge_pt_1 already played here`; b bleibt beweglich (Position ändert sich). Nach dem Ende der Szene bei a steht die Quest bei beiden auf Stufe 1, der Halt ist gelöst.
 - Zusatz: beide gleichzeitig (`[scene] start ... both`, das Partnersignal wird mit `skip ... partner start, running here` verworfen); Weltkopie (`mp_lab_resync`) und Relay-Abbruch direkt nach dem Ende: keine zweite Szene.
 - Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Je Seite genau ein Szenenlauf, Zeile `[scene] skip`, Stufe 1, b bewegt sich. Die Varianten „Joinerin zuerst“ und „Host zuerst“ nicht getrennt gelaufen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK mit „Joinerin zuerst“: b hält am Strand (`qh`), a kommt, `start … both`, je Seite ein Lauf von `repair_the_beach_bridge_pt_1`, Quest Etappe 1, beide beweglich; dazu `the_unusual_tree_pt_1` mit `mp_lab_resync` danach: keine zweite Runde.
 
 ## Beerenbüsche (Zweig hotfix/berry-double, Version 5.2.0-beta4.3.x, Labor 9 am 07.12.2026)
 Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b bei `mp_lab_stand 104 26`. Heidelbeerbusch bei Zelle (102,26), Wildbeerbusch (26,38). `mp_lab_bush <ort> list|info|ripe|pick <cx> <cy>` (MpLab.gml); gleichzeitig auslösen mit zwei `control.json`, die kurz hintereinander geschrieben werden (siehe MODLOG 07.12.2026).
@@ -1750,6 +1758,7 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|err
 - Schritte: G1 und G2 wie oben (`repair_the_bridge_pt_2`, a wartet, b anderer Ort), aber b kommt über das Angebot: 6 s warten, `lab.sh key b e` („Go there“).
 - Erwartet: a Toast „Waiting for <Name von b> to arrive...“, `wait` gesetzt, a läuft frei (`mp_lab_where` ändert sich beim Laufen), Uhr von a läuft weiter.
   Nach der Ankunft von b Szene auf beiden, Log a „starts on both“, Log b „started with the partner“, danach `history: true` auf beiden, kein zweiter Start.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK in beiden Richtungen (Host zuerst, Joinerin zuerst). Hinweis „Waiting for <Name>…“, keine Szene allein, nach Ankunft Start auf beiden, je Seite genau ein `Running mist scene`.
 
 ### ST2 Ohne Verbindung wartet die Szene weiter (ersetzt G3, Q4)
 - Schritte: (a) Relay von b über die PID aus der pid-Datei des eigenen Labors beenden, 8 s warten. Auf a `mp_lab_trigger beach_secret` (noch nicht gesehen).
@@ -1757,11 +1766,13 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|err
 - Erwartet: (a) keine Szene, Toast „<Name von b> is not connected. This scene waits until you're both here.“ (vor dem ersten Kontakt „Your partner is
   not connected. …“), `wait: "beach_secret"`, `mp_lab_gate beach_secret` → `gate: "wait"`, `partner: false`. (b) `qh` bleibt gesetzt, `qloc: -7777`, keine Szene,
   a läuft frei. (c) Szene startet auf beiden, Quest einmal weiter, Gold einmal.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (a, b, c). Ohne Verbindung wartet die Szene mit Hinweis samt Namen (Fund F1: vorher „Your partner“, behoben in bbe73ce); nach dem Zurückkommen Start auf beiden.
 
 ### ST3 Ausweg: weggehen, später wiederkommen
 - Schritte: a wartet wie ST1 (Auslöser) und wie Q1 (Quest-Bereich). a verlässt den Raum (`lab.sh cmd a "goto farm"`), kommt zurück.
 - Erwartet: nach dem Verlassen `wait: ""`, `qn: 0`, Ziel der Quest wieder am echten Ort; kein Fenster, keine festgehaltene Figur. Beim Zurückkommen wieder
   der Hinweis, höchstens alle 10 s. Auf b verschwindet ein offenes Angebot innerhalb 1 s nach dem Verlassen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Weggehen gibt frei (`wait` leer, Figur frei), Wiederkommen fragt erneut.
 
 ### ST4 Fällige Szene: Gespräch oder Siegel wartet, startet später von selbst
 - Schritte: b auf der Farm, a in der Stadt. `mmapi.py a mp_lab_due stone_refinery_pt_2` (oder eine andere ungesehene Szene ohne Auslöser). `mp_lab_intro` a.
@@ -1769,30 +1780,35 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|err
 - Erwartet: keine Szene, Toast „Waiting for…“, `due` enthält die Szene mit `loc` der Stadt, `sw` gleich der Szene, b bekommt das Angebot. Nach dem
   Zurückkommen von a ein Hinweis (einmal je Besuch), kein Start. Sobald b im Raum steht und a frei ist (kein Menü, kein Gespräch): Start auf beiden
   innerhalb etwa 1 s, Log a „due scene … started“ und „starts on both“, danach `due` leer (undefined), `history: true` auf beiden.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Fällige Szene bleibt in `due`, startet beim Eintreffen des Partners auf beiden, danach `due` leer.
 
 ### ST5 Fällige Szene übersteht Speichern und Laden, Solo spielt sie
 - Schritte: Wie ST4 bis `due` gesetzt ist. Auf a schlafen oder `mp_lab_save_here`, zum Titel, „Continue“. `mp_lab_intro` a. Danach (b weiter weg)
   `mmapi.py a mp_lab_role off`, a betritt den Raum der Szene.
 - Erwartet: Nach dem Laden steht die Szene wieder in `due` (Beidatei des Spielstands, Feld `due`). Mit Rolle Host kein Start. Mit Rolle aus startet sie
   beim Betreten des Raums allein, danach `due` leer. Ein Spielstand ohne `due` lädt wie bisher.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (gestellt). `due` überlebt Speichern und Laden; mit Rolle aus startet sie allein beim Betreten.
 
 ### ST6 Abgewiesenes Gespräch: Dorfbewohnerin bleibt nicht eingefroren
 - Schritte: Eine Quest, deren Abgabe-Gespräch eine Szene startet (z. B. Herz-Quest mit Szene im Gespräch; `ryis_two_hearts`), auf a bis zur Abgabe bringen,
   b an anderem Ort. a spricht die Person an und gibt ab. 5 s beobachten, Bildschirmfoto.
 - Erwartet: Gespräch endet normal, Toast „Waiting for…“, die Person läuft ihren Tagesplan weiter (Position ändert sich, ansprechbar), Szene in `due`.
   Kommt b in den Raum, startet die Szene auf beiden. Findet sich keine solche Quest, mit `mp_lab_due <szene>` bei offenem Gespräch nachstellen und als „nachgestellt“ vermerken.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (nachgestellt mit `mp_lab_due` bei offenem Gespräch). Person läuft weiter, Szene in `due`, startet mit dem Partner auf beiden.
 
 ### ST7 Mehrere Quest-Bereiche, fremdes Szenenende (Rückfall Q6, Q7c)
 - Schritte: Wie Q1 (a hält). (a) Eine zweite Quest mit Quest-Bereich im selben Raum aktivieren, falls eine Paarung existiert. (b) b steht in einem Nachbarraum. Auf a `mp_lab_trigger` mit einer kurzen ungesehenen Szene, b kommt herein, beide spielen sie bis zum Ende,
   b geht sofort wieder hinaus (die gehaltene Quest-Szene darf dabei nicht starten: b verlässt den Raum vor dem Szenenende per `goto`, sobald `sc` leer ist).
 - Erwartet: (a) `qn: 2`, beide warten, kein Flackern, Figur frei. (b) Nach dem Ende der anderen Szene steht die gehaltene Quest noch auf ihrer Etappe,
   Gold unverändert (`mp_lab_story`), Probe `qhold_veto` höchstens einmal; die Halte ist wieder da.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): nicht gelaufen (kein frischer Quest-Bereich-Halter mehr im Labor-Stand, siehe Lauf-Bericht).
 
 ### ST8 Fest-Morgen und Quest-Bereich mit handgesetztem Auslöser warten
 - Schritte: (a) Festtag (`lab.sh cmd a "calendar …"` auf den Morgen des Frühlingsfests ab Jahr 2 oder per `mp_lab_trigger spring_festival_morning`), a geht
   allein auf den Hof, dann b dazu. (b) `mp_lab_gate hayden_four_hearts` auf a, wenn die Herz-Quest auf der Etappe mit der Szene steht und a im Bereich bei Haydens Hof ist.
 - Erwartet: (a) allein Hinweis und keine Szene; zusammen Szene auf beiden, am selben Tag kein zweites Mal (`mp_lab_gate` → `played: true`). (b) `gate: "wait"`,
   ohne die Quest `gate: ""` (handgesetzter Auslöser ohne Quest-Bereich bleibt Ausnahme).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (b) OK: Herz-Quest `hayden_four_hearts` und `repair_the_beach_bridge` halten (`qh` gesetzt, `qloc` -7777, Figur frei), mit dem Partner Start auf beiden, Quest eine Etappe weiter, je Seite ein Lauf. (a) nur das Gate geprüft (Festmorgen `wait` mit b woanders), die Szene selbst mit beiden nicht gelaufen.
 
 ### ST9 Siegel und Tagesende-Szene gemeinsam
 - Schritte: (a) Siegel-Opfer auf a vervollständigen, b nicht im Siegelraum (oder `mp_lab_due break_water_seal`). Dann b in den Raum. (b) Dasselbe mit
@@ -1800,21 +1816,25 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "MOMI-MP|\[scene\]|failed|err
 - Erwartet: (a) Opfergaben bleiben im Siegel, Szene fällig, Quest noch nicht weiter; mit b im Raum Szene auf beiden, Quest genau eine Etappe weiter
   (`due` trug die Quest in `q`), Welt bei beiden gleich (T4 Siegel). (b) Beide sehen die Szene, beide landen im Tagesende-Bild, der Tag wechselt einmal,
   kein Hängen auf „Waiting for…“. Fehlschlag hier ist ein Befund für die Merge-Spur (Risiko im Plan genannt).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (a) OK (nachgestellt mit `mp_lab_due break_water_seal` im Siegelraum, `q` leer): wartet bei b woanders, mit b im Raum Start auf beiden nach `water_seal`, je Seite ein Lauf. Quest-Etappe nicht geprüft. (b) nicht gelaufen (kein passender Stand).
 
 ### ST10 Direkt gestartete Story-Szene (Schlüsseltür, Ranken)
 - Schritte: b an anderem Ort. `mmapi.py a mp_lab_due beach_secret direct`. Danach b in den Raum von a.
 - Erwartet: keine Szene, `due` gesetzt, Log a „waits for the partner (due)“; mit b im Raum Start auf beiden. Direkt gestartete Szenen außerhalb von
   `MP_DIRECT_SCENES` (Rendezvous, Arena, Handwerks-Einführung) laufen wie bisher am Gate vorbei; nicht per Helfer auslösen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Direkt gestartete Szene wartet in `due`, startet mit b im Raum auf beiden (`stone_refinery_pt_2` am Ort `mines_entry`). Regel: nie außerhalb ihres Orts anfordern (Absturz, Lauf-Bericht).
 
 ### ST11 Ausnahmen bleiben frei
 - Schritte: Mit verbundener b, b an anderem Ort: `mp_lab_gate` auf a für `sleep`, `dying`, `wedding`, `pet_arrival`, `bathhouse`, `full_restore`,
   `spring_festival_first_place`, `shooting_star_solo`; a geht ins Bett und schläft; a in der Mine `mp_lab_gate unlocking_the_mines_pt_2`.
 - Erwartet: überall `gate: ""`; Bett und Nacht wie bisher (Bett-Warteregel, Traum-Szenen laufen), kein „Waiting for … to arrive“ beim Schlafen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. `mp_lab_gate` ist `""` für `sleep`, `dying`, `pet_arrival`, `full_restore`, `shooting_star_solo`, `spring_festival_first_place`, `bathhouse`; Bad läuft allein, Bett nur mit der Bett-Regel, kein Szenen-Hinweis beim Schlafen; Mine ausgenommen. `wedding` nicht gelaufen.
 
 ### ST12 Rückfall: Solo, Doppelstart, Gleichschritt
 - Schritte: SD1 (keine zweite Runde bei der Joinerin), H1 (geteilte Folgen einmal), L9 bis L11 (Blättern, Auswahl, Überspringen), P10/J5 (Solo:
   `mp_lab_role off`, Auslöser- und Quest-Szene starten sofort, kein Hinweis), Q5a (Rolle aus löst jede Halte in 1 s).
 - Erwartet: wie in den Einzelfällen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: SD1, L6a, Q5a, P10/J5 und der Tageswechsel (einmal) liefen; H1, L9 bis L11 und Q5b nicht getrennt gelaufen.
 
 ### QS1 Hinweis beim Partner
 - Schritte: `lab.sh cmd a "quest start request_for_berries_gold"`; 3 s; Bildschirmfoto b. Auf a `mp_lab_give wild_berries 5`, `mp_lab_qturnin request_for_berries_gold`; 3 s; Bildschirmfoto b.
