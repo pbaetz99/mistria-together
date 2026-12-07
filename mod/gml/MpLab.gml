@@ -1405,6 +1405,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use_item", mp_lab_use_item, { description: "use the slot holding an item on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
+        mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
