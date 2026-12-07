@@ -1563,3 +1563,10 @@ Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
 - QL4 (1) mehrstufig (`the_dragonsworn_tablet`, Zwischenbelohnung 4 Ausrüstungen und Kosmetik je einmal bei b, Abschluss ohne Belohnung ohne Ereignis): bestanden. (2) Trennung bei der Abgabe: b bekommt nichts nachgeliefert (Grenze, nicht behoben); Trennen und Wiederverbinden gleich nach der Abgabe: einmal bei b: bestanden.
 - QL6 Weltkopie (Überlauf-Stapel privat, b voll, a gibt `request_for_copper_beetle` ab): `mp_lab_resync` auf b, Stapel nach der Kopie noch da (andere Instanz-ID in `mp_lab_gids`), einmal aufgenommen, a unverändert: bestanden (Stand nach den Review-Fixes). Gleiches mit vollem Abgebenden (`request_for_hay`): bestanden. Gespeicherter Stapel eines anderen Raums: nicht im Labor gelaufen (Logik gleich, Raum verlassen fehlt).
 - QL5 Festival und alte Mod-Version: nicht im Labor gelaufen (offen).
+
+## Doppelte Quest-Szene bei der Beitretenden (Zweig hotfix/scene-double) – im Labor gelaufen (07.12.2026)
+
+### SD1 Szene läuft nicht zweimal, wenn die Joinerin zuerst fertig ist
+- Schritte: a und b verbunden. Auf a `quest start repair_the_beach_bridge`, beide `goto beach`. b läuft die Brückenszene durch (Klicks bis zum Ende), a startet erst danach (oder gar nicht, Host noch in der Szene).
+- Erwartet: bei b genau ein `Running mist scene` für `repair_the_beach_bridge_pt_1`, im Log `[scene] skip repair_the_beach_bridge_pt_1 already played here`; b bleibt beweglich (Position ändert sich). Nach dem Ende der Szene bei a steht die Quest bei beiden auf Stufe 1, der Halt ist gelöst.
+- Zusatz: beide gleichzeitig (`[scene] start ... both`, das Partnersignal wird mit `skip ... partner start, running here` verworfen); Weltkopie (`mp_lab_resync`) und Relay-Abbruch direkt nach dem Ende: keine zweite Szene.

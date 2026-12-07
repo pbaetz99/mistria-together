@@ -22,6 +22,7 @@ function mp_scene_new_state() {
         wait: "", wait_loc: -1,
         go: undefined,
         hold: undefined,
+        skip_f: -9999,
     };
 }
 global.mp_scene = mp_scene_new_state();
@@ -62,6 +63,7 @@ function mp_scene_request(_scene) {
     try {
         _gate = mp_scene_gate(_scene);
         if _gate == "wait" { mp_scene_wait(_scene); return false; }
+        if _gate == "seen" { mp_scene_skip(_scene); return false; }
         if _gate == "go" { _q = mp_scene_quest_hit(_scene); }
     } catch (_e) {
         _gate = "";
@@ -69,6 +71,7 @@ function mp_scene_request(_scene) {
         mp_prog_err("scene_gate", _e);
     }
     var _ok = MIST.__mp_request_scene(_scene);
+    show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
         mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : undefined });
         show_debug_message("[MOMI-MP] scene " + _scene + " starts on both");
@@ -84,6 +87,10 @@ function mp_scene_gate(_sc) {
     if _c == undefined || _c.can_repeat || _c.when_sleeping || _c.ends_day { return ""; }
     if _c.trigger != undefined && _c.trigger.manually_activated { return ""; } // festival results: never re-spawned
     if ARI.end_of_day_status != undefined || CURRENT_LOCATION_ID == LocationId.Dungeon { return ""; }
+    // Played here already: a late quest check or a stale trigger must not start it again. The game's quest check
+    // asks without looking at the history (obj_ari.gml:1237-1281), and the joiner's quest stays on this task until
+    // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
+    if MIST.scene_history.contains(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
     var _p = mp_scene_partner();
     if _p == undefined { return ""; } // alone: plays as usual
     if mp_scene_partner_here(_p, _sc) { return "go"; }
@@ -135,6 +142,13 @@ function mp_scene_quest_wait(_sc) {
     var _hit = mp_scene_quest_hit(_sc);
     if _hit == undefined || global.mp_qhold_box.h != undefined // one hold at a time: two would re-ask each other every frame
         || MIST.last_cutscene != undefined || ANCHOR.get_menu(Menu.Textbox) != undefined { return false; }
+    return mp_scene_quest_free(_sc);
+}
+
+// The quest check is what asks: its task names _sc here and the player stands free inside the area.
+function mp_scene_quest_free(_sc) {
+    var _hit = mp_scene_quest_hit(_sc);
+    if _hit == undefined { return false; }
     var _s = obj_ari.fsm.current_state_id();
     return (_s == PlayerState.Default || _s == PlayerState.MountDefault) && mp_scene_in_area(_hit.t);
 }
@@ -155,6 +169,16 @@ function mp_scene_wait(_sc) {
     if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("scene_waiting", [deulo_mp_partner_name()])), MP_SCENE_TOAST_DUCK);
     }
+}
+
+// Refused, played already: nothing starts. A quest area is switched off for the quest check like a wait, so the
+// player stays free (the check would freeze her every frame, AriFsm.gml:157) until the quest moves on or she leaves.
+function mp_scene_skip(_sc) {
+    var _st = global.mp_scene;
+    var _hit = mp_scene_trigger_here(_sc) ? undefined : mp_scene_quest_hit(_sc);
+    if _hit != undefined && global.mp_qhold_box.h == undefined { mp_qhold_begin(_hit, _sc); }
+    if _st.f - _st.skip_f > 300 { show_debug_message("[scene] skip " + _sc + " already played here"); }
+    _st.skip_f = _st.f;
 }
 
 // A held trigger scene is armed again once the player steps out of its area, or at once when the partner is here.
@@ -185,17 +209,22 @@ function mp_scene_go_tick() {
     if _g == undefined { return; }
     _g.t -= 1;
     if _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && CURRENT_LOCATION_ID != _g.loc) {
+        show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room")));
         _st.go = undefined;
         return;
     }
     if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined { return; }
     _st.go = undefined;
     var _c = CUTSCENES.get(_g.sc);
-    if _c == undefined || (MIST.scene_history.contains(_g.sc) && !_c.can_repeat) { return; }
+    if _c == undefined || (MIST.scene_history.contains(_g.sc) && !_c.can_repeat) {
+        show_debug_message("[scene] skip " + _g.sc + " partner start, already played here");
+        return;
+    }
     with obj_cutscene_trigger { if self.cutscene == _g.sc { instance_destroy(); } } // would play it again afterwards
     mp_qhold_release(); // the partner's start replaces our own wait for this scene
     obj_ari.set_idle_simple();
     MIST.__mp_request_scene(_g.sc);
+    show_debug_message("[scene] start " + _g.sc + " partner");
     // a quest-area scene progresses its quest when it ends (obj_ari.gml:1276-1278, Mist.gml:518-523)
     var _q = is_string(_g.q) ? QUEST_LOG.active.get(_g.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
@@ -255,8 +284,9 @@ function mp_qhold_step(_h) {
     _h.f += 1;
     if _h.f % MP_QHOLD_POLL_FRAMES != 0 { return; }
     var _p = mp_scene_partner();
-    if _p == undefined || mp_scene_partner_here(_p, _h.sc) || ARI.end_of_day_status != undefined
-        || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(); }
+    // a scene played here is held until the quest moves on (the host's progress) or she leaves, whoever is here
+    var _wait = !MIST.scene_history.contains(_h.sc) && (_p == undefined || mp_scene_partner_here(_p, _h.sc));
+    if _wait || ARI.end_of_day_status != undefined || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(); }
 }
 
 // ---------------------------------------------------------------- lockstep
