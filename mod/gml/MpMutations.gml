@@ -1069,6 +1069,7 @@ function mp_apply_event(grid, ev, is_current) {
                 abs_list.push(deserialize_live_item(ev.its[ai]));
             }
             if abs_list.count() == 0 { return false; }
+            abs_list.mp_gid = ev.g; // the stack keeps its id when the room restores it (mp_scan_items)
             llst.push({ x: ev.x, y: ev.y, items: abs_list, mp_gid: ev.g });
             return false;
         }

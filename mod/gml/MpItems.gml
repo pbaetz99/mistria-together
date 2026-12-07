@@ -12,10 +12,10 @@ function mp_local_pid() {
 
 // From where the stack lies, not final_x: a rebound changes final_x after landing (obj_item.gml:235), and a world copy or a
 // room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
-function mp_item_gid(inst) {
+function mp_item_gid(inst, _x = undefined, _y = undefined) {
     return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(inst.x)) + ":"
-         + string(floor(inst.y)) + ":"
+         + string(floor(_x ?? inst.x)) + ":"
+         + string(floor(_y ?? inst.y)) + ":"
          + string(inst.items.count()) + ":"
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
 }
@@ -43,6 +43,8 @@ function mp_scan_items() {
     var taken = {};
     with obj_item {
         if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
+        // A stack rebuilt from the host's world copy or from her own replayed event keeps the id it came with: it is no new drop.
+        if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) { self.mp_gid = self.items.mp_gid; }
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 
