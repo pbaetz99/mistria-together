@@ -1414,9 +1414,29 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
+        mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
         show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
     }
+}
+
+// F1 diagnosis: map path house -> town from the bed and from free spots the game picks for a roommate (player_home_random_position).
+function mp_lab_hp(_l0, _x0, _y0, _l1, _x1, _y1) {
+    var _res = [];
+    var _ls = [location_id_to_string(LocationId.PlayerHome), location_id_to_string(LocationId.Town), location_id_to_string(LocationId.Farm)];
+    var _pts = [[_x0, _y0]];
+    var _w = spouse_wake_position();
+    array_push(_pts, [_w.pos.x, _w.pos.y]);
+    for (var _k = 0; _k < 6; _k++) { var _q = player_home_random_position(LocationId.PlayerHome); array_push(_pts, [_q.x, _q.y]); }
+    for (var _i = 0; _i < array_length(_pts); _i++) {
+        var _o = "ok";
+        try {
+            var _p = hyperpath_calculate_map_path(_ls[0], _ls[1], _pts[_i][0], _pts[_i][1], _x1, _y1);
+            _o = is_array(_p) ? ("len" + string(array_length(_p))) : string(_p);
+        } catch (_e) { _o = "ERR " + string(_e); }
+        array_push(_res, string(_pts[_i][0]) + "x" + string(_pts[_i][1]) + " " + _o);
+    }
+    return { names: _ls, wake: [_w.location_id, _w.pos.x, _w.pos.y], bed: player_bed(), res: _res };
 }
