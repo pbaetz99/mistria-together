@@ -228,6 +228,7 @@ run_S8() { # Beschleunigt (alles, auch L-N5): 3 echte Minuten je Tag, 20 Minuten
     z0="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"; watch 10 || { r=1; break; }
     z1="$(res b mp_lab_npc_check 'r["closed"].get("asleep", 0)')"
     [[ "$z1" != "$z0" ]] && { "$T" key a e; "$T" key b e; } # 2:00 every 2.5 min: both pass out, the summary waits for "Next Day"
+    unpause a; unpause b # and the morning's "I overslept..."
   done
   con a "minutes_per_day $mpd"; con b "minutes_per_day $mpd"
   return $r
