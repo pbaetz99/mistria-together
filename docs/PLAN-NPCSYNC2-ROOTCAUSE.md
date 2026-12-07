@@ -298,6 +298,13 @@ Läufe aus 5), Review vor dem Commit.
 L-N8 (Gesprächsaktionen der Joinerin bleiben lokal), L-N9 (Uhr ohne `npcs_time_jump`) und L-N15 (Ehestatus je Spielstand) bleiben
 Abweichungen ohne bekannten Absturzweg. R2 macht L-N9 weniger schlimm, weil das Setzen zeitbasiert rechnet.
 
+Nachtrag 07.12.2026 (Labor 5, Stresstest Runde 2, freies Spielen): L-N9 hat doch einen Absturzweg, auch ohne Schreiben des Syncs. Der
+Host sprang mit `clock jump 23 50` von 12:57pm, bei der Joinerin (in der Stadt) setzte `mp_read_state` nur `CLOCK.time`. Ihre Gehirne holten
+die fälligen Einträge in wenigen Bildern nach: holt sprang Laden → Stadt (Instanz an der Ladentür in der Stadt erzeugt) und gleich wieder
+Stadt → Laden („was trapped“), die Instanz ging mit den Daten im Laden in Pathfinding: `Location database mismatch` (PathfindingUtils.gml:20),
+Absturz. **R12:** Springt die Uhr des Hosts am selben Tag mehr als 30 Spielminuten vor ihre, springt ihre Uhr wie im Spiel mit `CLOCK.jump`
+(Clock.gml:15, `npcs_time_jump`); nur kleine Abstände setzt sie direkt.
+
 ---
 
 ## 5. Stresstest fürs Labor

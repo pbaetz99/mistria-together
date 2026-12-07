@@ -13,6 +13,7 @@ global.mp_remote_data     = undefined;
 #macro MP_BEAT_MS 500            // out.json is written at least this often, and only on a change in between (mp_write_state)
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
+#macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
 #macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
@@ -473,7 +474,10 @@ function mp_read_state() {
             // Only from a text we have not seen yet: the same one again holds the clock of its write, and her clock runs on between writes.
             if _fresh && global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true
                && CLOCK != undefined && CLOCK[$ "time_stopped"] != true {
-                CLOCK.time = s.clk;
+                // The host jumped (console, scene end, recipe): jump as the game does (Clock.gml:15, npcs_time_jump). Set directly, her
+                // villagers' brains walk the missed entries in a few frames and one spawned at a door walks a path from next door
+                // (lab 5, 07.12.2026: holt store -> town -> store, 'Location database mismatch', joiner crash).
+                if s.clk > CLOCK.time + MP_CLOCK_JUMP { CLOCK.jump(s.clk); } else { CLOCK.time = s.clk; }
             }
             break;
         }
