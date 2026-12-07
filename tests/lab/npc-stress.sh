@@ -59,11 +59,11 @@ ok_now() {
 watch() { local s; for ((s = 0; s < $1; s += 2)); do sleep 2; ok_now || return 1; done; }
 talk_of() { res "$1" mp_lab_npc_stats 'r["talk"]'; }
 close_talk() { local i=$1 k; for k in $(seq 15); do [[ "$(talk_of "$i")" == "-1" ]] && break; "$T" key "$i" e; sleep 0.4; done; unpause "$i"; }
-unpause() { # a yes/no box the e key opened by the way (the inn's soup pot) pauses the game for good: Escape
+unpause() { # a yes/no box the e key opened by the way (the inn's soup pot) pauses the game for good
   local i=$1 k c0; for k in 1 2 3 4; do
     c0="$(res "$i" mp_lab_npc_check 'r["clock"]')"; sleep 1
     [[ "$(res "$i" mp_lab_npc_check 'r["clock"]')" != "$c0" ]] && return 0
-    "$T" key "$i" Escape; sleep 0.5
+    "$T" key "$i" Escape; sleep 0.3; "$T" click "$i" 1360 712; sleep 0.5 # Escape does not close it: its second answer ("No")
   done
 }
 leaves_room() { # bis die Daten von NPC auf a den Raum von a verlassen (höchstens 30 s)
