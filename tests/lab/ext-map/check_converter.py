@@ -38,6 +38,18 @@ def main():
         m2["layers"].append({"type": "objectgroup", "name": "MapHubs", "id": 99, "objects": [{"id": 90 + i, "point": True, "x": x, "y": y, "name": "", "type": "", "width": 0, "height": 0, "rotation": 0, "visible": True} for i, (x, y) in enumerate(HUBS)]})
         _, hubs2 = convert(m2, base / "hubs")
         assert [(int(x), int(y)) for x, y in hubs2] == HUBS, hubs2
+        # 2b. Triggers points become TrellisPoints objects (default kind, door kind with direction); a duplicate name is refused
+        m3 = json.loads(json.dumps(m))
+        pt = lambda i, n, x, y, pr=None: {"id": 80 + i, "name": n, "point": True, "x": x, "y": y, "width": 0, "height": 0, "rotation": 0, "visible": True, "type": "", **({"properties": pr} if pr else {})}
+        m3["layers"] = [l for l in m3["layers"] if l["name"] != "Triggers"] + [{"type": "objectgroup", "name": "Triggers", "id": 98, "objects": [pt(1, "mt_a", 208, 232), pt(2, "mt_b", 96, 64, [{"name": "kind", "value": "door"}, {"name": "direction", "value": 1}])]}]
+        tmx3, _ = convert(m3, base / "trig")
+        assert re.search(r'<objectgroup [^>]*name="TrellisPoints">', tmx3), "TrellisPoints empty"
+        assert re.search(r'template="[^"]*obj_trellis_point_default.tx" name="mt_a" type="obj_trellis_point_default" x="208" y="232"/>', tmx3), "default point"
+        assert re.search(r'obj_trellis_point_door.tx" name="mt_b" type="obj_trellis_point_door" x="96" y="64">.*?name="direction" type="int" propertytype="Cardinal" value="1"', tmx3, re.S), "door point"
+        m3["layers"][-1]["objects"].append(pt(3, "mt_a", 1, 1))
+        (base / "dup.tmj").write_text(json.dumps(m3))
+        r = subprocess.run([sys.executable, "-I", str(TOOL), str(base / "dup.tmj"), str(base / "dup"), "mt_testgebiet", "--door", "tuer_farm=farm"], capture_output=True, text=True)
+        assert r.returncode != 0 and "duplicate" in r.stderr, (r.returncode, r.stderr[-200:])
         # 3. own page of the wrong size: the tool must refuse (340x179 header, rest is never read)
         bad = base / "bad"; bad.mkdir()
         (bad / "kartenseite.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (340).to_bytes(4, "big") + (179).to_bytes(4, "big"))
@@ -48,7 +60,7 @@ def main():
         game = Path.home() / ".cache/mistria-ref/build-25915137/assets/fiddle/ui/menus/sub_menus.toml"
         if game.exists():
             assert re.findall(r'"([a-z_]+)"', re.search(r"\[map\].*?tab_order\s*=\s*\[(.*?)\]", game.read_text(), re.S).group(1)) == order[:-1], "TAB_ORDER differs from the game's sub_menus.toml"
-    print("OK: page 339x179, tab icon 18x17, tab order, map_location, hubs (default and MapHubs layer), wrong page size refused, tab list equals the game")
+    print("OK: page 339x179, tab icon 18x17, tab order, map_location, hubs (default and MapHubs layer), Triggers -> TrellisPoints, wrong page size refused, tab list equals the game")
 
 def struct_size(png):
     import struct

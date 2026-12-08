@@ -56,5 +56,11 @@
 	stars = 1
 	value = { store = 250 }
 	restore = "dish"
-	edible = true
-	tags = ["food"]
+	recipe_is_default = true
+	crafting_level_requirement = 1
+	kitchen_tier_requirement = 1
+	tags = ["food", "baked_dish"]
+	recipe = [
+		{ count = 1, item = "zz_mt_kraut" },
+		{ hours = 0, minutes = 10 },
+	]
