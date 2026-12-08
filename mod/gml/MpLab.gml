@@ -1660,12 +1660,13 @@ function mp_lab_slot(_s) {
 }
 
 // P1 game test of the shim (plan section 8, measurement list in section 9): shim_state, slot before the first call, echo with nonce,
-// return value, crash marker gone after the echo, three messages in one slot, 65 524 B limit (Linux; Windows 32 700), then _n echo
-// round trips of _bytes (default 20000) with times in us for send (steam_unlock_achievement), read (environment_get_variable) and
-// parse. Without the shim nothing but the one echo reaches Steam.
-function mp_lab_shim_io(_n, _bytes) {
+// return value, crash marker gone after the echo, three messages in one slot, message limit _limit (default 65 524 B, Linux; pass
+// 32700 for the Windows proxy), then _n echo round trips of _bytes (default 20000) with times in us for send
+// (steam_unlock_achievement), read (environment_get_variable) and parse. Without the shim nothing but the one echo reaches Steam.
+function mp_lab_shim_io(_n, _bytes, _limit) {
     var _count = max(1, floor(_n));
     var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
+    var _max = clamp((_limit == undefined) ? 65524 : floor(_limit), 6, 65524) - 6;   // "!echo " counts towards the limit
     var _dir = CONFIG_DIRECTORY + "/momi_mp";
     var _r = { state: "", slot_before: "", ret: undefined, echo: false, proto: -1, marker_after_echo: undefined, multi: false,
                limit_ok: false, limit_drop: false, sent: 0, received: 0, mismatched: 0, us_send: 0, us_send_max: 0, us_read: 0,
@@ -1686,12 +1687,12 @@ function mp_lab_shim_io(_n, _bytes) {
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             _r.multi = _v.ok && _v.count == 3 && _v.msgs[0] == "a" && _v.msgs[1] == "bb" && _v.msgs[2] == "ccc";
             var _big = "k";
-            while (string_length(_big) < 65518) { _big += _big; }
-            _big = string_copy(_big, 1, 65518);              // "!echo " + 65 518 = 65 524 B
+            while (string_length(_big) < _max) { _big += _big; }
+            _big = string_copy(_big, 1, _max);
             steam_unlock_achievement("mp|io|!echo " + _big);
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             var _d0 = _v.drop;
-            _r.limit_ok = _v.ok && _v.count == 1 && string_length(_v.msgs[0]) == 65518;
+            _r.limit_ok = _v.ok && _v.count == 1 && string_length(_v.msgs[0]) == _max;
             steam_unlock_achievement("mp|io|!echo " + _big + "k");
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             _r.limit_drop = _v.ok && _v.count == 0 && _v.drop == _d0 + 1;
@@ -1920,7 +1921,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
-        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes, optional message limit: 32700 for the Windows proxy)" });
         mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));
