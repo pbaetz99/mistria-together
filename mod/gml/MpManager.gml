@@ -15,6 +15,7 @@ global.mp_remote_data     = undefined;
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
+#macro MP_CLOCK_BACK minutes(5)  // the host's clock text going back this far (and her clock this far ahead of it) is a load of an earlier save by him
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
 #macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
@@ -367,15 +368,16 @@ function mp_write_state() {
     var _sw   = mp_scene_tp_waiting(); // MpSceneTp.gml: the scene we are held at for the partner, or ""
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
+    var _pw   = mp_scene_blocked(); // a window of hers is open: a scene cannot start here (MpIntro.gml mp_scene_partner_here)
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
     var _bond = global.mp_bond;
     var _n    = array_length(global.mp_samples);
     var _m    = (_n > 0) ? global.mp_samples[_n - 1] : { i: 0, x: 0, y: 0, z: 0, c: 0, an: 0 };
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
-    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
+    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends(), mt_lobby_run_sig()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -401,11 +403,13 @@ function mp_write_state() {
         nsy:         mp_npc_host_sends(), // the host's villager switch, the joiner follows it (MpMenu.gml)
         zz:          _zz,
         zw:          _zw,
+        pw:          _pw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
         mdl:         (mp_is_host() || global.mp_world_adopted) ? MAXIMUM_REACHED_DUNGEON_LEVEL : undefined,
         appearance:  mp_appearance_cached(),
+        lb:          mt_lobby_run_block(), // the host's rules and the lobby (MpLobbyRun.gml)
     };
     mp_out_fill(state);
     global.mp_last_state = state;
@@ -415,14 +419,15 @@ function mp_write_state() {
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
     var _bond = global.mp_bond;
-    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined]);
+    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, mt_lobby_run_sig()]);
     if mp_out_due(_sig) < 0 { return; }
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.zz = mp_asleep(); _s.zw = false;
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false;
         mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
+        _s.lb = mt_lobby_run_block();
         mp_out_commit(_s, _sig);
         return;
     }
@@ -436,6 +441,7 @@ function mp_write_sleep_state() {
         x: 0, y: 0, path: [],
         whost:  mp_is_host(),
         zz:     mp_asleep(),
+        lb:     mt_lobby_run_block(),
     };
     mp_out_fill(_min);
     mp_out_commit(_min, _sig);
@@ -486,7 +492,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -524,6 +530,7 @@ function mp_read_state() {
         try { mp_apply_player_events(players[i]); } catch (_e) { mp_prog_err("events", _e); }
         mp_job_done("rs_events", _tg);
     }
+    mt_lobby_run_peer(); // the host's rules (MpLobbyRun.gml)
     var _tn = get_timer();
     mp_version_check();
     mp_perf_log_partner();
@@ -537,15 +544,25 @@ function mp_read_state() {
             var s = players[i];
             if s[$ "whost"] != true { continue; }
             mp_day_remember_host(s);
+            // His clock text going back by itself is a load of an earlier save by him; her own jump (recipe, oversleeping, the end of a scene
+            // she played alone) only puts HER clock ahead of his text, and then her hold waits for him.
+            var _hostback = is_numeric(s[$ "clk"]) && global[$ "mp_host_clk_seen"] != undefined && s.clk < global.mp_host_clk_seen - MP_CLOCK_BACK;
+            if is_numeric(s[$ "clk"]) { global.mp_host_clk_seen = s.clk; }
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
-            // Her clock never goes back (the game refuses that itself, Clock.set_time; the villagers' schedule follows it): a text ahead
+            // Her clock goes back only with the host's load of an earlier save (_hostback), else never (the game refuses that itself,
+            // Clock.set_time; the villagers' schedule follows it): a text ahead
             // of her clock is taken, one level with it or behind it (her clock runs on between his writes, and while a menu stops his
             // clock) stops her clock with the game's own time stop until his time passes hers (lab 07.12.2026: 20 steps back per second).
-            _follow = global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true && CLOCK != undefined
+            _follow = global.mp_host_cal == CALENDAR.time && is_numeric(s[$ "clk"]) && s.clk >= hours(6) && s.clk <= hours(26) && s[$ "zz"] != true && CLOCK != undefined
                 && !mp_asleep() && (CLOCK[$ "time_stopped"] != true || global.mp_clk_held);
             if _follow {
-                if s.clk > CLOCK.time {
+                if _hostback && s.clk < CLOCK.time - MP_CLOCK_BACK {
+                    // The host loaded an earlier save of this day: his world is the truth, so her clock goes back with it (set directly: the
+                    // game refuses Clock.set_time backwards; same as mp_joiner_day_tick). Without this the hold below lasts until he catches up.
+                    CLOCK.time = s.clk;
+                    mp_clk_hold(false);
+                } else if s.clk > CLOCK.time {
                     // The host jumped (console, scene end, recipe): jump as the game does (Clock.gml:15, npcs_time_jump). Set directly, her
                     // villagers' brains walk the missed entries in a few frames and one spawned at a door walks a path from next door
                     // (lab 5, 07.12.2026: holt store -> town -> store, 'Location database mismatch', joiner crash).

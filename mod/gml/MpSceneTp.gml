@@ -121,12 +121,9 @@ function mp_scene_tp_arrive(_x, _y) {
 #macro MP_SCENESOLO_DEBOUNCE_US 15000000   // waiting this long (free, standing in the room) before the button shows
 
 global.mp_scene_solo = global[$ "mp_scene_solo"] ?? { sc: "", since: undefined, shown: false, p: undefined };
-// The host's rule "scene_solo" (docs/PLAN-LOBBY.md, default on). The lobby block does not carry it yet: until S51 wires it in
-// this is the one place that answers, and the lab sets it (mp_lab_scene_rule).
-global.mp_scene_solo_rule = global[$ "mp_scene_solo_rule"] ?? true;
-
+// The host's rule "scene_solo" (docs/PLAN-LOBBY.md, default on for a new host, E15). Off for a joiner whose host sends no lobby block.
 function mp_scene_rule() {
-    return global.mp_scene_solo_rule == true;
+    return mt_rule("scene_solo") == true;
 }
 
 // Every 30 frames (mp_presence_poll).
@@ -140,7 +137,8 @@ function mp_scene_solo_tick() {
     }
     var _sc = (mt_role() != "off" && _st.solo == "" && mp_scene_rule()) ? mp_scene_tp_waiting() : "";
     var _pp = mp_scene_partner();
-    if _sc != "" && _pp != undefined && mp_scene_partner_here(_pp, _sc) { _sc = ""; } // she is here: the scene starts on both, nothing to ask
+    // she is here, or in the room behind a window of hers: the scene starts on both, nothing to ask (leaving the room stays the way out)
+    if _sc != "" && _pp != undefined && (mp_scene_partner_here(_pp, _sc) || mp_scene_partner_window_here(_pp)) { _sc = ""; }
     if _sc != _t.sc {
         if _t.p != undefined { _t.p.close(); _t.p = undefined; } // the wait ended or moved on
         _t.sc = _sc;

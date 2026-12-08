@@ -99,6 +99,7 @@ function mt_frame() {
         mp_tick();
         mp_job_done("t_tick", _t); _t = get_timer();
         mp_world_tick();
+        mp_chest_save_tick();
         mp_job_done("t_world", _t); _t = get_timer();
         mp_marriage_tick();
         mp_job_done("t_marriage", _t);
