@@ -461,10 +461,56 @@ function mp_lab_intro() {
     };
 }
 
-// The host's rule "scene_solo" stand-in (MpSceneTp.gml): "on", "off", or anything else to read it.
+// The host's rule "scene_solo" (MpSceneTp.gml): "on" or "off" sets it (host only, like the row in the Co-op tab), anything else reads what holds here.
 function mp_lab_scene_rule(_v = "") {
-    if _v == "on" { global.mp_scene_solo_rule = true; } else if _v == "off" { global.mp_scene_solo_rule = false; }
+    if _v == "on" { mt_rule_set("scene_solo", true); } else if _v == "off" { mt_rule_set("scene_solo", false); }
     return mp_scene_rule();
+}
+
+// A value for the answer of a lab call: texts over 40 characters become their length (a hostile block must not fill the answer).
+function mp_lab_brief(_v) {
+    if is_string(_v) { return (string_length(_v) > 40) ? "<len " + string(string_length(_v)) + ">" : _v; }
+    if !is_struct(_v) { return _v; }
+    var _k = struct_get_names(_v);
+    var _o = {};
+    for (var _i = 0; _i < array_length(_k); _i++) { _o[$ _k[_i]] = mp_lab_brief(_v[$ _k[_i]]); }
+    return _o;
+}
+
+// Lobby block and host rules (S51, MpLobbyRun.gml): the rules that hold here (mt_rule), the host's own (his config), the joiner's copy
+// of the host's, the automaton, the block we send and the raw and read block of the partner.
+function mp_lab_lobby() {
+    var _rt = __mt_runtime();
+    var _p  = global[$ "mp_partner"];
+    var _lb = is_struct(_p) ? _p[$ "lb"] : undefined;
+    return {
+        role: mt_role(),
+        rule: { npc: mt_rule("npc"), scene_solo: mt_rule("scene_solo"), join: mt_rule("join") },
+        own: _rt[$ "rules"], copy: global[$ "mp_rules"],
+        run: mt_lobby_run(), block: mp_lab_brief(mt_lobby_run_block()), sig: mt_lobby_run_sig(),
+        partner_lb: mp_lab_brief(_lb), partner_read: mp_lab_brief(mt_lobby_read(_lb, mt_role() == "join")),
+        npc_enabled: mt_npc_sync_enabled(), scene_rule: mp_scene_rule(),
+        noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
+    };
+}
+
+// What the lab does to the lobby block: rule <key> <value> (host: like the row), noblock <true|state|false> (behave like an older build
+// that sends no block, true: and no rules in the world copy, state: only the state has none), fake <json> (send this struct as the block, "@big" in a value = 8192 characters; empty text ends it), clear.
+function mp_lab_lobby_do(_what, _a = "", _b = "") {
+    if _what == "rule" { return mt_rule_set(string(_a), (_b == true || string(_b) == "true") ? true : ((_b == false || string(_b) == "false") ? false : string(_b))); }
+    if _what == "noblock" { global.mp_lab_noblock = (string(_a) == "state") ? "state" : (_a == true || string(_a) == "true"); return global.mp_lab_noblock; }
+    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; return true; }
+    if _what == "fake" {
+        if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
+        var _f = json_parse(string(_a));
+        var _k = is_struct(_f) ? struct_get_names(_f) : [];
+        var _big = "x";
+        repeat (13) { _big += _big; } // 8192 characters, enough to test a long value
+        for (var _i = 0; _i < array_length(_k); _i++) { if _f[$ _k[_i]] == "@big" { _f[$ _k[_i]] = _big; } }
+        global.mp_lab_lb_fake = _f;
+        return "fake set";
+    }
+    return "unknown";
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
@@ -1821,7 +1867,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
-        mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule stand-in: on, off or read" });
+        mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
+        mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
+        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });

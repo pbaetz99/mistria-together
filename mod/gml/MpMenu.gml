@@ -51,10 +51,10 @@ function mt_config_ensure_loaded() {
     var _show_status = _src[$ "show_status"];
     if (typeof(_show_status) != "bool") { _show_status = true; }
 
-    // Key npc_sync3: the loaders of 5.2-beta4 to 4.7 wrote npc_sync (true) and npc_sync2 (false) into every config without anyone choosing it,
-    // so neither is read any more and both drop on the next write. Missing = on (stress test passed 07.12.2026); only a saved false switches it off.
-    var _npc_sync = _src[$ "npc_sync3"];
-    if (typeof(_npc_sync) != "bool") { _npc_sync = true; }
+    // The host's rules (MpLobby.gml, mt_rules_spec), each under its own config key. Key npc_sync3: the loaders of 5.2-beta4 to 4.7 wrote
+    // npc_sync (true) and npc_sync2 (false) into every config without anyone choosing it, so neither is read any more and both drop on the
+    // next write. Missing = the default of a new host (villagers on since the stress test of 07.12.2026, scene_solo on, E15); only a saved false switches off.
+    var _rules = mt_rules_from_config(_src);
 
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
@@ -65,7 +65,8 @@ function mt_config_ensure_loaded() {
     var _farmhand = _src[$ "farmhand"];
     if (typeof(_farmhand) != "bool") { _farmhand = false; } // her figure inside the host's save (MpFarmhand.gml, S49); config key only, off until the transport part is in
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save, farmhand: _farmhand };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, diag_reports: _diag, crash_save: _crash_save, farmhand: _farmhand };
+    mt_config_put_rules(_cfg, _rules);
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -83,7 +84,7 @@ function mt_config_ensure_loaded() {
     _rt.show_status   = _show_status;
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
-    _rt.npc_sync      = _npc_sync;
+    _rt.rules         = _rules;
     _rt.diag_reports  = _diag;
     _rt.crash_save    = _crash_save;
     _rt.farmhand      = _farmhand;
@@ -165,23 +166,66 @@ function mt_sync_interval() {
     return _v;
 }
 
-// Villagers the same on both screens (MpNpc.gml). The host simulates them, so its switch counts (config key npc_sync3, on unless
-// set to false; row in the Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once.
+// The rules of the host (MpLobby.gml, mt_rules_spec) in the flat config.
+function mt_config_put_rules(_cfg, _rules) {
+    var _flat = mt_rules_to_config(_rules);
+    var _keys = struct_get_names(_flat);
+    for (var _i = 0; _i < array_length(_keys); _i++) { _cfg[$ _keys[_i]] = _flat[$ _keys[_i]]; }
+}
+
+// The value of a rule that holds for this player: the host's own, or the joiner's copy of the host's (global.mp_rules, MpLobbyRun.gml;
+// the defaults without a block, so the behaviour of an older host). Solo: the own config, the rules have no effect there.
+function mt_rule(_key) {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    var _set = (_rt.role == "join") ? (global[$ "mp_rules"] ?? mt_rules_clean(undefined)) : _rt.rules;
+    if (_set[$ _key] == undefined && global[$ "mp_rule_warned"] != _key) {
+        global.mp_rule_warned = _key; // a typo in a later step would read as "off": say so once
+        show_debug_message("[MT] mt_rule: no rule called " + string(_key));
+    }
+    return _set[$ _key];
+}
+
+// The joiner has read a rule block of the host (or a world copy with rules); false: an older host, or none read yet.
+function mt_rules_known() { return mt_role() != "join" || is_struct(global[$ "mp_rules"]); }
+
+// Host only (the joiner's rows are locked). A rule the table does not know or a value it does not take changes nothing.
+// Writes the config and raises the revision, so the joiner has the new value with her next state.
+function mt_rule_set(_key, _value) {
+    var _rt   = __mt_runtime();
+    var _spec = mt_rules_spec()[$ _key];
+    if (mt_role() != "host" || !is_struct(_spec) || !mt_rule_valid(_spec, _value)) { return false; }
+    if (_rt.rules[$ _key] == _value) { return true; }
+    var _n = mt_rules_clean(_rt.rules);
+    _n[$ _key] = _value;
+    _rt.rules = _n;
+    mt_config_put_rules(_rt.config, _n);
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+    mt_lobby_run_rules_changed();
+    return true;
+}
+
+// Villagers the same on both screens (MpNpc.gml). The host simulates them, so his rule "npc" counts (config key npc_sync3, row in the
+// Co-op tab); the joiner follows the host's "nsy" (MpManager.gml) and turns off with it at once: nsy is what the host really sends,
+// the rule is what he chose (the sync also switches itself off after errors).
 function mt_npc_sync_enabled() {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
     if (_rt.role == "join") { var _p = global[$ "mp_partner"]; return (is_struct(_p) && _p[$ "nsy"] == true); }
-    return (_rt[$ "npc_sync"] == true);
+    return (_rt.rules.npc == true);
 }
 
 // Host only. Off: the next sync tick lets holds go and ends the following (mp_npc_stop), her villagers walk their own plan again.
 function mt_toggle_npc_sync() {
-    if (mt_role() != "host") { return; }
-    var _rt = __mt_runtime();
-    _rt.npc_sync         = !mt_npc_sync_enabled();
-    _rt.config.npc_sync3 = _rt.npc_sync;
-    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+    mt_rule_set("npc", !mt_rule("npc"));
 }
+
+function mt_rule_scene_solo() { return mt_rule("scene_solo") == true; }
+function mt_toggle_scene_solo() { mt_rule_set("scene_solo", !mt_rule("scene_solo")); }
+// The joiner's villager row shows the host's rule; this is true while it is on but the host's sync has stopped itself.
+// Without a block (an older host) the row shows what her sync really does, and there is no Paused note.
+function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
+function mt_npc_rule_paused() { return mt_role() == "join" && mt_rules_known() && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
 
 // Diag reports on (config key diag_reports, default true): MpDiag.gml. No menu row.
 function mt_diag_enabled() {
@@ -284,6 +328,7 @@ function mt_set_role(_new_role, _restoring = false) {
         mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
     }
 
+    mt_lobby_run_reset(); // the lobby (and a joiner's rules of the old host) belong to the role they were made in
     _rt.role            = _new_role;
     if (_new_role != "join") { _rt.invite = undefined; }
     global.mp_last_weather = undefined;
@@ -911,8 +956,11 @@ function mt_open_category() {
     }
     if (_role != "off")  { mt_checkbox_row(_menu, "row_show_status", mt_indicator_enabled, mt_toggle_indicator); }
     if (_role != "off")  {
-        mt_checkbox_row(_menu, "row_npc_sync", mt_npc_sync_enabled, mt_toggle_npc_sync, _role == "host");
-        _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), MT_NOTE_ROW, false);
+        // Farm rules: the host's choice, the joiner sees his value (locked row and a note that says so, not only the faded look).
+        mt_checkbox_row(_menu, "row_npc_sync", mt_rule_npc, mt_toggle_npc_sync, _role == "host");
+        _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : (mt_npc_rule_paused() ? "note_npc_sync_paused" : "note_npc_sync_join"))), MT_NOTE_ROW, false);
+        mt_checkbox_row(_menu, "row_scene_solo", mt_rule_scene_solo, mt_toggle_scene_solo, _role == "host");
+        _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_scene_solo" : "lobby_rules_locked")), MT_NOTE_ROW, false);
     }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);

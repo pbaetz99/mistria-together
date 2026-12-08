@@ -1,19 +1,21 @@
 // Lobby, pure part (docs/PLAN-LOBBY.md): the rule table, the check of what the partner sends, and the state machine of the
 // waiting room. No game call and no global in this file, and no == across types: tests/gml/lobby.test.js runs it offline
-// (node --test tests/gml/). Nothing calls it yet; the title flow, the state and the Co-op tab follow (plan, section 9).
+// (node --test tests/gml/). MpLobbyRun.gml feeds it in the session (state block, Co-op tab); the title flow follows (plan, section 9).
 
 #macro MT_LOBBY_V 1
 #macro MT_LOBBY_KICK_CHARS 32  // a player id has 16 (mp_client_id); longer text from the partner is not an id
 #macro MT_LOBBY_NUM_MAX 9007199254740992  // 2^53: a number above it (or not finite) would not survive the block we send back
 
 // The rules the host sets for both players. def: what holds without a block (an older host), so the behaviour from before the
-// rule existed. opts: the allowed texts of a choice; a rule without opts is a switch. A later step adds its rule as one line.
+// rule existed. hdef: the default of a new host with no config key yet. cfg: the key in his config (none: not configurable yet).
+// opts: the allowed texts of a choice; a rule without opts is a switch. A later step adds its rule as one line.
 // A rule that is a number needs min and max here and the clamp in mt_rules_clean; it comes with the first such rule.
 // join: "partner" has no effect before the hard join right exists (plan, B7); until then no menu and no config writes it.
 function mt_rules_spec() {
     return {
-        npc:  { def: true },                              // villagers the same on both screens (the host's config key npc_sync3)
-        join: { def: "code", opts: ["code", "partner"] }, // who may join: anyone with the invite code, or the bound partner only
+        npc:        { def: true,  hdef: true,  cfg: "npc_sync3" },              // villagers the same on both screens
+        join:       { def: "code", hdef: "code", opts: ["code", "partner"] },    // who may join: anyone with the invite code, or the bound partner only
+        scene_solo: { def: false, hdef: true,  cfg: "scene_solo" },             // "Play alone" as the way out of a scene wait (E15)
     };
 }
 
@@ -26,6 +28,11 @@ function mt_lobby_int(_v, _bad) {
     return (mt_is_number(_v) && _v >= 0 && _v <= MT_LOBBY_NUM_MAX) ? floor(_v) : _bad;
 }
 
+// Is _v a value this rule takes: a bool for a switch, one of opts for a choice.
+function mt_rule_valid(_s, _v) {
+    return (_s[$ "opts"] == undefined) ? (typeof(_v) == "bool") : (is_string(_v) && array_contains(_s.opts, _v));
+}
+
 // The partner's rules made safe: only keys of the table, each with the right type and an allowed value, else the default.
 // Always a new struct.
 function mt_rules_clean(_raw) {
@@ -36,8 +43,36 @@ function mt_rules_clean(_raw) {
         var _k  = _keys[_i];
         var _s  = _spec[$ _k];
         var _v  = is_struct(_raw) ? _raw[$ _k] : undefined;
-        var _ok = (_s[$ "opts"] == undefined) ? (typeof(_v) == "bool") : (is_string(_v) && array_contains(_s.opts, _v));
-        _out[$ _k] = _ok ? _v : _s.def;
+        _out[$ _k] = mt_rule_valid(_s, _v) ? _v : _s.def;
+    }
+    return _out;
+}
+
+// The host's own rules from his flat config: per key the value under its config key if it is valid, else the default of a new host.
+// A rule without a config key always has its default. Always a new struct.
+function mt_rules_from_config(_src) {
+    var _spec = mt_rules_spec();
+    var _keys = struct_get_names(_spec);
+    var _out  = {};
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _k = _keys[_i];
+        var _s = _spec[$ _k];
+        var _c = _s[$ "cfg"];
+        var _v = (is_string(_c) && is_struct(_src)) ? _src[$ _c] : undefined;
+        _out[$ _k] = mt_rule_valid(_s, _v) ? _v : _s.hdef;
+    }
+    return _out;
+}
+
+// The rules as flat config keys, for mmapi_config_write: only rules that have a config key.
+function mt_rules_to_config(_rules) {
+    var _spec  = mt_rules_spec();
+    var _keys  = struct_get_names(_spec);
+    var _clean = mt_rules_clean(_rules);
+    var _out   = {};
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _c = _spec[$ _keys[_i]][$ "cfg"];
+        if (is_string(_c)) { _out[$ _c] = _clean[$ _keys[_i]]; }
     }
     return _out;
 }
