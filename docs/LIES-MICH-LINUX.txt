@@ -11,6 +11,9 @@ In diesem Ordner:
 - mt-relay     = das Verbindungsprogramm (läuft unsichtbar im Hintergrund)
 - VERSION.txt     = Stand des Mods. Passen eure Stände nicht zusammen, sagt dir das Spiel Bescheid.
 
+Neu in 5.5.1: eigenes Titelbild mit kurzem Startbild (mit Taste oder Klick überspringbar). Abschalten: Einstellungen >
+"Co-op" > "Custom title screen". Dazu Fehlerbehebungen im gemeinsamen Spiel.
+
 
 1. Vorbereiten
 --------------

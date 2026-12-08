@@ -159,5 +159,8 @@ function mt_titleart_main_build(_menu) {
 // self = the title menu, leaving for the game.
 function mt_titleart_close() {
     self.mt_art_close_orig();
-    if (self.mt_art.canvas != undefined) { ANCHOR.free_node(self.mt_art.canvas); self.mt_art.canvas = undefined; }
+    if (self.mt_art.canvas != undefined) {
+        try { ANCHOR.free_node(self.mt_art.canvas); } catch (_e) { mmapi_log_warn(MT_MOD, "title art: canvas not freed: " + string(_e)); }
+        self.mt_art.canvas = undefined;
+    }
 }
