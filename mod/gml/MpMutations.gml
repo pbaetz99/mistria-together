@@ -1085,6 +1085,8 @@ function mp_apply_event(grid, ev, is_current) {
                 already = true;
             }
         }
+        var _cl = grid.lost_items; // the partner may have put this stack away in a scene: it comes back with the same id
+        for (var _ci = 0; _ci < _cl.count() && !already; _ci++) { if mp_lost_gid(_cl.get(_ci)) == to_find { already = true; } }
         if already { return false; }
 
         var live_list = List();

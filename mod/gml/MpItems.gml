@@ -50,7 +50,14 @@ function mp_scan_items() {
     with obj_item {
         if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
         // A stack rebuilt from the host's world copy or from her own replayed event keeps the id it came with: it is no new drop.
-        if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) { self.mp_gid = self.items.mp_gid; }
+        if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) {
+            self.mp_gid = self.items.mp_gid;
+            // Appears mid-stay with an old id (a demolished building returns its stacks, obj_farm_plate.gml:170-176): the partner never saw it here.
+            // After a scene its id is still in mp_items_prev (held below), after a room change prev is reset: no event then.
+            if global.mp_items_prev != undefined && global.mp_items_prev[$ self.mp_gid] == undefined {
+                mp_emit_event({ k: "isp", g: self.mp_gid, x: self.x, y: self.y, its: mp_serialize_obj_item(self) });
+            }
+        }
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 
@@ -84,14 +91,17 @@ function mp_scan_items() {
 
     if global.mp_items_prev != undefined {
         var pkeys = struct_get_names(global.mp_items_prev);
+        var _stored = undefined;
         for (var i = 0; i < array_length(pkeys); i++) {
             var g = pkeys[i];
             if cur[$ g] != undefined { continue; }
 
             // Put away by a scene (the game stores the loose stacks and restores them at its end): not picked up, keep the old state.
-            var _held = false;
-            for (var _si = 0; _si < GRID.lost_items.count(); _si++) { if mp_lost_gid(GRID.lost_items.get(_si)) == g { _held = true; break; } }
-            if _held { cur[$ g] = global.mp_items_prev[$ g]; continue; }
+            if _stored == undefined { // the ids of the stored stacks, once per scan
+                _stored = {};
+                for (var _si = 0; _si < GRID.lost_items.count(); _si++) { var _sg = mp_lost_gid(GRID.lost_items.get(_si)); if is_string(_sg) { _stored[$ _sg] = true; } }
+            }
+            if _stored[$ g] != undefined { cur[$ g] = global.mp_items_prev[$ g]; continue; }
 
             if global.mp_recv_pickup[$ g] != undefined { continue; }
             if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }

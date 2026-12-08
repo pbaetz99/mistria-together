@@ -150,6 +150,19 @@ function mp_lab_find_obj(_sub, _r) {
 }
 
 // Stand just below cell _cx,_cy (lab shortcut for walking there); face up with a short key press.
+// Lab: stand just below the name plate of the nearest building (the plate opens the demolish menu), as its position.
+function mp_lab_plate() {
+    var _best = undefined, _bd = infinity;
+    with obj_farm_plate {
+        var _d = point_distance(x, y, obj_ari.x, obj_ari.y);
+        if _d < _bd { _bd = _d; _best = { x: x, y: y }; }
+    }
+    if _best == undefined { return "no plate"; }
+    obj_ari.x = _best.x;
+    obj_ari.y = _best.y + 12;
+    return [_best.x, _best.y];
+}
+
 function mp_lab_stand(_cx, _cy) {
     obj_ari.x = _cx * 8 + 4;
     obj_ari.y = (_cy + 2) * 8 + 4;
@@ -1259,9 +1272,9 @@ function mp_lab_drop(_name, _n, _dx) {
 }
 // Lab: the ground of location _loc without being there: units of _name in the stored list (plus the live stacks when this
 // is the current room), and each stored entry as "entry-id|list-id xcell xN".
-function mp_lab_lost(_loc, _name) {
+function mp_lab_lost(_loc, _name, _dyn = undefined) { // _dyn: a dynamic grid (stable interior) instead of GRIDS[_loc]
     var _id = string_to_item_id(_name);
-    var _g = GRIDS[_loc];
+    var _g = (_dyn == undefined) ? GRIDS[_loc] : DYNAMIC_GRIDS.get(_dyn);
     if _g == undefined { return "no grid"; }
     var _n = 0, _desc = [];
     for (var _j = 0; _j < _g.lost_items.count(); _j++) {
@@ -1272,7 +1285,7 @@ function mp_lab_lost(_loc, _name) {
         array_push(_desc, string(_e[$ "mp_gid"]) + "|" + string(_e.items[$ "mp_gid"]) + " x" + string(floor(_e.x)) + " n" + string(_u));
     }
     var _live = 0;
-    if CURRENT_LOCATION_ID == _loc { with obj_item { for (var _i = 0; _i < self.items.count(); _i++) { if self.items.get(_i).item_id == _id { _live += 1; } } } }
+    if CURRENT_LOCATION_ID == _loc && (_dyn == undefined || CURRENT_DYN_INDEX == _dyn) { with obj_item { for (var _i = 0; _i < self.items.count(); _i++) { if self.items.get(_i).item_id == _id { _live += 1; } } } }
     return { stored: _n, live: _live, e: _desc };
 }
 // Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
@@ -1434,6 +1447,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
         mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
+        mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
         mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
         mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
