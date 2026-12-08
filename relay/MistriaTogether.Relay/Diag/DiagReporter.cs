@@ -33,13 +33,16 @@ public sealed partial class DiagReporter
     readonly HashSet<string> _seenGameLines = [];
     readonly HashSet<string> _takenReports = [];
     readonly List<string> _gameLines = [];
+    readonly IEnvProbe? _envProbe;
+    bool _envDone;             // one env report per start, made once this relay is a joiner and reports are on
     long _handledOut = -1, _logOffset = -1;
     DateTime? _lastSent;
     volatile bool _on = true;  // last switch state PollAsync read; off drops the queue and stops sending
     string? _session;          // the host the queued reports were made for
 
-    public DiagReporter(string mpDir, Func<DateTime>? utcNow = null, Func<string>? relayVersion = null, Action<string>? logError = null, string? cliCode = null)
+    public DiagReporter(string mpDir, Func<DateTime>? utcNow = null, Func<string>? relayVersion = null, Action<string>? logError = null, string? cliCode = null, IEnvProbe? envProbe = null)
     {
+        _envProbe = envProbe;
         _mpDir = mpDir;
         _cliCode = cliCode ?? "";
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
@@ -87,6 +90,12 @@ public sealed partial class DiagReporter
             return 0;
         }
         var saved = 0;
+        if (!_envDone && control?["mode"] is JsonValue m && m.TryGetValue<string>(out var mode) && mode == "join")
+        {
+            _envDone = true;
+            if (Emit(await Task.Run(EnvReport, ct), control, []))
+                saved++;
+        }
         foreach (var modReport in modReports)
             if (Emit(modReport, control, await ModLogTail(ct)))
                 saved++;
@@ -94,6 +103,18 @@ public sealed partial class DiagReporter
             if (Emit(new JsonObject { ["v"] = 1, ["kind"] = kind, ["sum"] = Cut(line, 200) }, control, await ModLogTail(ct)))
                 saved++;
         return saved;
+    }
+
+    /// <summary>The laptop state: exactly sac, av and build, each a fixed word or digits, else "unbekannt". Never throws.</summary>
+    JsonObject EnvReport()
+    {
+        EnvRaw raw;
+        try { raw = _envProbe?.Read() ?? default; }
+        catch (Exception ex) { _logError($"[DIAG] Reading the laptop state failed: {ex.Message}"); raw = default; }
+        var sac = raw.Sac is "0" or "1" or "2" ? raw.Sac : "unbekannt";
+        var av = raw.Av is "defender" or "fremd" or "keiner" ? raw.Av : "unbekannt";
+        var build = raw.Build is { Length: >= 1 and <= 6 } b && b.All(char.IsAsciiDigit) ? b : "unbekannt";
+        return new JsonObject { ["v"] = 1, ["kind"] = "env", ["sum"] = $"sac={sac} av={av} build={build}", ["sac"] = sac, ["av"] = av, ["build"] = build };
     }
 
     /// <summary>Reports queued for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it.</summary>
@@ -258,11 +279,18 @@ public sealed partial class DiagReporter
         var literals = new[] { control?["ip"], control?["join_code"] }.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Append(_cliCode).ToArray();
         report["kind"] = kind;
         ScrubTree(report, literals);
+        if (kind == "env") // only its three fields leave the PC: no log lines, no version
+            return Finish(report, joiner, kind, now);
         report["mod_log"] = new JsonArray(modLog.Select(l => (JsonNode?)Scrub(l, literals)).ToArray());
         report["game_log"] = new JsonArray(_gameLines.Select(l => (JsonNode?)Scrub(l, literals)).ToArray());
         // After scrubbing, so the dotted version is not taken for an address.
         report["relay"] = _relayVersion();
         report["os"] = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux";
+        return Finish(report, joiner, kind, now);
+    }
+
+    bool Finish(JsonObject report, bool joiner, string kind, DateTime now)
+    {
         report["role"] = joiner ? DiagReportStore.Joiner : DiagReportStore.Host;
         report["at"] = now.ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz");
         var bytes = Capped(report);
