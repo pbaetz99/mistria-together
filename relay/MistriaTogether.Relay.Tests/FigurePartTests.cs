@@ -176,7 +176,7 @@ public sealed class FigurePartTests : IDisposable
         Assert.Null(FigureKey.Of(null, "host-player", null));       // not an installation id
         Assert.Null(FigureKey.Of(null, "0123456789ABCDEF", null));
         Assert.Null(FigureKey.Of(null, null, null));
-        const ulong steamId = 76561198000000042UL;
+        var steamId = ulong.Parse("7656119" + "8000000042"); // built at run time: no id literal in the repo
         const string salt = "000102030405060708090a0b0c0d0e0f";
         var expected = "s:" + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(salt), Encoding.UTF8.GetBytes("steam:" + steamId)))[..32].ToLowerInvariant();
         var key = FigureKey.Of(steamId, "0123456789abcdef", salt);

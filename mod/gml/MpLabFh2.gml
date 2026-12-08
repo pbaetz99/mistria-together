@@ -13,7 +13,7 @@ function mp_lab_fh2_register() {
 function mp_lab_fh2_state() {
     var _h = global[$ "mp_fhn_h"], _j = global[$ "mp_fhn_j"], _p = global[$ "mp_partner"];
     var _o = { on: mt_fh_enabled(), role: mt_role(), save_wait: global[$ "mp_fhn_save"] != undefined, journal: global[$ "mp_lab_fh2_j"],
-               saved: (global[$ "mp_fhn_saved"] != undefined) ? mt_fh_ident(global.mp_fhn_saved) : undefined, wrapped: (LOAD_SEQUENCE != undefined && LOAD_SEQUENCE[$ "__mt_fhn_start"] != undefined) };
+               saved: (global[$ "mp_fhn_saved"] != undefined) ? mt_fh_ident(global.mp_fhn_saved.path) : undefined, wrapped: (LOAD_SEQUENCE != undefined && LOAD_SEQUENCE[$ "__mt_fhn_start"] != undefined) };
     if (_h != undefined) {
         _o.host = { ep4: string_copy(_h.ep, 1, 4), key6: string_copy(_h.key, 1, 6), base: _h.base, max: _h.max, seen: _h.seen, got: _h.got, bad: _h.bad,
                     why: _h.why, q: _h.q, srev: _h.srev, pend: _h.pend != undefined, morn: _h.morn_at != undefined };

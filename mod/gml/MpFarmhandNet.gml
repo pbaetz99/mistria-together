@@ -18,6 +18,9 @@
 #macro MT_FHN_DAY_WAIT_US 5000000    // the host's day end waits this long for her night figure
 #macro MT_FHN_SAVE_WAIT_US 2000000   // the host's journal save waits this long for her figure
 #macro MT_FHN_MORN_QUIET_US 1500000  // her morning parts are written once none came for this long
+#macro MT_FHN_LATE_US 10000000       // a journal save that ran out of time takes her answer this long after it
+#macro MT_FHN_NEW_MAX 2              // figures of new players filed per epoch (a partner who changes her id cannot fill the store)
+#macro MT_FHN_STALE_ASKS 5           // world copies she asks for after the host changed its epoch
 
 function mt_fhn_flags() { return ["", "eod", "morn", "bye", "new"]; }
 
@@ -33,9 +36,10 @@ function mt_fhn_valid_key(_k) {
 }
 
 // The host's view of one joiner in one epoch: base is her counter as the save had it, max the last one filed, seen the highest one
-// that arrived (also a dropped one: the waits end on it), srev the counter per section, pend a bag waiting for its stats.
+// that arrived (also a dropped one: the waits end on it; never a bag alone, which is not filed before its stats), srev the counter
+// per section, pend a bag waiting for its stats, wait a new player's figure until it is whole (mt_fhn_put).
 function mt_fhn_host_new(_ep, _key, _base) {
-    return { ep: _ep, key: _key, base: _base, max: _base, seen: _base, srev: {}, pend: undefined, got: 0, bad: 0, why: "", q: 0, size: {}, morn_at: undefined };
+    return { ep: _ep, key: _key, base: _base, max: _base, seen: _base, srev: {}, pend: undefined, got: 0, bad: 0, why: "", q: 0, size: {}, morn_at: undefined, wait: undefined };
 }
 
 // One part against the host's state _h. Pure. Returns { ok, why, s, rev, f, cal, put } and moves _h only when the part passed:
@@ -48,7 +52,8 @@ function mt_fhn_accept(_h, _p, _has, _sane) {
     var _rev = _p[$ "rev"];
     if (_p[$ "v"] != MT_FHN_VER) { _r.why = "version"; return _r; }
     if (!is_string(_p[$ "ep"]) || _p.ep != _h.ep) { _r.why = "epoch"; return _r; }
-    if (mt_fh_isnum(_rev) && _rev >= 1 && _rev <= MT_FHN_REV_MAX && _rev > _h.seen) { _h.seen = _rev; } // this epoch's counter: ends a wait even if the part is refused below
+    // This epoch's counter ends a wait even if the part is refused below. Not the bag: it is filed with its stats, the wait ends there.
+    if (_p[$ "s"] != "inv" && mt_fh_isnum(_rev) && _rev >= 1 && _rev <= MT_FHN_REV_MAX && _rev > _h.seen) { _h.seen = _rev; }
     var _s = _p[$ "s"];
     if (!is_string(_s) || !array_contains(mt_fh_section_names(), _s)) { _r.why = "section"; return _r; }
     _r.s = _s;
@@ -94,13 +99,29 @@ function mt_fhn_host(_key) {
     return _h;
 }
 
-// File what passed. The sections are the checker's rebuilt structs, never what arrived. False: the figure would get too big or the
-// store is full; the caller counts that like a bad part (the sections before stay).
+// File what passed. The sections are the checker's rebuilt structs, never what arrived. Returns "" or why not (the caller counts
+// that like a bad part, the sections before stay). A new player's figure waits in _h until it has what every later join needs
+// (id, look, bag and stats); a figure with less would end each of her joins (mt_fh_snapshot_apply).
 function mt_fhn_put(_h, _r) {
     var _en = mt_fhn_entry(_h.key);
+    var _newfig = (_en == undefined);
+    if (_newfig) {
+        var _nw = global[$ "mp_fhn_news"];
+        if (array_length(mt_fh_store()) >= MT_FH_FIGS_MAX || (_nw != undefined && _nw.ep == _h.ep && _nw.n >= MT_FHN_NEW_MAX)) { return "store full"; }
+        _en = _h.wait ?? { keys: [_h.key], name: "", rev: 0, cal: 0, gv: GAME_VERSION, mv: MT_VERSION, sec: {} };
+    }
+    // The world copy finds her by the installation id (mt_fh_snapshot_part): a figure that came under a Steam key carries both.
+    // shortcut: an id is refused only when another figure already carries it; the other order (HS11) must be closed before fh_salt is wired.
+    var _p = global[$ "mp_partner"];
+    var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
+    var _ck = mt_fh_valid_cid(_cid) ? mt_fh_key(_cid) : undefined;
+    if (_ck != undefined && !array_contains(_en.keys, _ck)) {
+        if (mt_fhn_entry(_ck) != undefined) { return "key"; }
+        if (array_length(_en.keys) < 8) { array_push(_en.keys, _ck); }
+    }
     var _ks = struct_get_names(_r.put);
     var _total = 0;
-    var _have = (_en != undefined) ? struct_get_names(_en.sec) : [];
+    var _have = struct_get_names(_en.sec);
     for (var _a = 0; _a < array_length(_have); _a++) {
         if (_h.size[$ _have[_a]] == undefined) { _h.size[$ _have[_a]] = string_length(json_stringify(_en.sec[$ _have[_a]])); }
     }
@@ -109,32 +130,39 @@ function mt_fhn_put(_h, _r) {
     var _all = struct_get_names(_h.size);
     for (var _j = 0; _j < array_length(_all); _j++) { if (_new[$ _all[_j]] == undefined) { _total += _h.size[$ _all[_j]]; } }
     for (var _k = 0; _k < array_length(_ks); _k++) { _total += _new[$ _ks[_k]]; }
-    if (_total > MT_FHN_FIG_MAX) { return false; }
-    if (_en == undefined) {
-        var _st = mt_fh_store();
-        if (array_length(_st) >= MT_FH_FIGS_MAX) { return false; }
-        _en = { keys: [_h.key], name: "", rev: 0, cal: 0, gv: GAME_VERSION, mv: MT_VERSION, sec: {} };
-        array_push(_st, _en);
-    }
-    // The world copy finds her by the installation id (mt_fh_snapshot_part): a figure that came under a Steam key carries both.
-    var _p = global[$ "mp_partner"];
-    var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
-    if (mt_fh_valid_cid(_cid) && !array_contains(_en.keys, mt_fh_key(_cid)) && array_length(_en.keys) < 8) { array_push(_en.keys, mt_fh_key(_cid)); }
+    if (_total > MT_FHN_FIG_MAX) { return "figure too big"; }
     for (var _m = 0; _m < array_length(_ks); _m++) {
         _en.sec[$ _ks[_m]] = _r.put[$ _ks[_m]];
         _h.size[$ _ks[_m]] = _new[$ _ks[_m]];
     }
     if (_r.put[$ "id"] != undefined) { _en.name = _r.put[$ "id"].name; }
     _en.rev = _r.rev; _en.cal = _r.cal; _en.eod = (_r.f == "eod");
-    return true;
+    if (!_newfig) { return ""; }
+    _h.wait = _en;
+    if (_en.sec[$ "id"] == undefined || _en.sec[$ "look"] == undefined || _en.sec[$ "inv"] == undefined || _en.sec[$ "core"] == undefined) { return ""; }
+    _h.wait = undefined;
+    array_push(mt_fh_store(), _en);
+    var _nw2 = global[$ "mp_fhn_news"];
+    global.mp_fhn_news = { ep: _h.ep, n: ((_nw2 != undefined && _nw2.ep == _h.ep) ? _nw2.n : 0) + 1 };
+    return "";
 }
 
 function mt_fhn_host_part(_h, _p) {
     var _r = undefined;
     try {
         _r = mt_fhn_accept(_h, _p, mt_fh_has, mt_fh_item_sane_json);
-        if (_r.ok && _r.put != undefined && !mt_fhn_put(_h, _r)) { _r.ok = false; _r.why = "figure too big"; }
-        if (_r.ok && _r.f == "morn") { _h.morn_at = get_timer(); }
+        if (_r.ok) {
+            // Her morning figure belongs to the night save only while nothing else of the new day came since: any other part closes
+            // that save's file, after what her morning brought so far went in. Parts of her day before (cal) may still be on the way.
+            var _sv = global[$ "mp_fhn_saved"];
+            var _night = (is_struct(_sv) && _sv.open && _sv.night && _sv.ep == _h.ep);
+            if (_night && _r.f == "morn") { _h.morn_at = get_timer(); }
+            else if (_night && _r.cal >= _sv.cal) {
+                if (_h.morn_at != undefined) { mt_fhn_morn_write(); } else { _sv.open = false; }
+            }
+            var _why = (_r.put != undefined) ? mt_fhn_put(_h, _r) : "";
+            if (_why != "") { _r.ok = false; _r.why = _why; }
+        }
     } catch (_e) {
         _r = { ok: false, why: "threw", s: "" };
         show_debug_message("[MT] figure part: check failed: " + string(_e));
@@ -177,26 +205,53 @@ function mt_fhn_day_ok() {
     return (get_timer() - _w.t0 >= MT_FHN_DAY_WAIT_US);
 }
 
-// save.game_saving (MpBoot.gml): which file the last save went to, for the morning write.
+// save.game_saving (MpBoot.gml): which file the save went to, in which epoch and on which day. The figure file of exactly this
+// save may be replaced once: by her morning figure (the night's save, the autosave) or by her answer to a journal save that ran
+// out of time (q). The night's save needs no q: her morning parts carry everything.
 function mt_fhn_on_saving(_ctx) {
-    global.mp_fhn_saved = _ctx.save_path;
+    var _id = mt_fh_ident(_ctx.save_path);
+    var _night = (string_copy(_id, string_length(_id) - 7, 8) == "autosave");
+    global.mp_fhn_saved = { path: _ctx.save_path, ep: mt_fh_epoch(), open: true, night: _night, cal: CALENDAR.time,
+        q: _night ? undefined : global[$ "mp_fhn_late"], t0: get_timer() };
+    global.mp_fhn_late = undefined;
+    var _h = global[$ "mp_fhn_h"];
+    if (_h != undefined) { _h.morn_at = undefined; }
 }
 
-// Her morning figure replaces the newest generation of the night save's figure file: same fingerprint, no rotation. Only the
-// autosave (the night's save) is touched; a journal save since then already wrote the store.
+// mt_fh_reset: a load, a New Game, the title. The save written before is not this game's.
+function mt_fhn_reset() {
+    global.mp_fhn_saved = undefined;
+    global.mp_fhn_late = undefined;
+}
+
+// The store replaces the newest generation of that save's figure file: same fingerprint, no rotation. Once per save and only in
+// the epoch that wrote it. A journal save after the night's is the newer save: her morning figure no longer goes to disk alone.
 function mt_fhn_morn_write() {
-    var _path = global[$ "mp_fhn_saved"];
-    if (_path == undefined || mt_role() == "join") { return false; }
-    var _id = mt_fh_ident(_path);
-    if (string_copy(_id, string_length(_id) - 7, 8) != "autosave") { return false; }
+    var _sv = global[$ "mp_fhn_saved"];
+    if (!is_struct(_sv) || !_sv.open) { return false; }
+    _sv.open = false;
+    var _h = global[$ "mp_fhn_h"];
+    if (_h != undefined) { _h.morn_at = undefined; }
+    if (_sv.ep != mt_fh_epoch() || mt_role() == "join") { return false; }
+    var _path = _sv.path;
+    if (!_sv.night && _sv.q == undefined) { return false; }
     var _main = mt_fh_file(_path, 0), _tmp = mt_fh_file(_path, 2);
     var _d = mt_fh_read_file(_main);
     if (_d == undefined) { return false; }
     save_json_file(_tmp, { ver: MT_FH_VER, fp: _d[$ "fp"], figs: mt_fh_store() });
     file_delete(_main); // a crash here leaves the tmp file, which the next load reads first (mt_fh_load_all)
     file_rename(_tmp, _main);
-    show_debug_message("[MT] figure: morning state written to the night save's file");
+    show_debug_message("[MT] figure: " + (_sv.night ? "morning state" : "late answer") + " written to the save's file");
     return true;
+}
+
+// A journal save ran out of time (mt_fhn_save_ready): her answer to that request replaces the save's figure file when it is in.
+function mt_fhn_late_tick() {
+    var _sv = global[$ "mp_fhn_saved"];
+    if (!is_struct(_sv) || !_sv.open || _sv.q == undefined) { return; }
+    var _p = global[$ "mp_partner"];
+    if (get_timer() - _sv.t0 >= MT_FHN_LATE_US || !mp_partner_connected() || !is_struct(_p)) { _sv.open = false; return; }
+    if (_p[$ "fha"] == _sv.q && mt_fhn_host_has(_p)) { mt_fhn_morn_write(); }
 }
 
 // The journal's save runs through LOAD_SEQUENCE.start("misc_local/saving", save) (Interact.gml). Wrapped once per instance: with a
@@ -221,9 +276,19 @@ function mt_fhn_save_begin(_cb, _args) {
 }
 
 function mt_fhn_save_ready(_sv) {
-    var _p = global.mp_partner;
-    if (get_timer() - _sv.t0 >= MT_FHN_SAVE_WAIT_US || !mp_partner_connected() || !is_struct(_p)) { return true; }
-    return (_p[$ "fha"] == _sv.q && mt_fhn_host_has(_p));
+    var _p = global[$ "mp_partner"];
+    if (!mp_partner_connected() || !is_struct(_p)) { return true; }
+    if (_p[$ "fha"] == _sv.q && mt_fhn_host_has(_p)) { return true; }
+    if (get_timer() - _sv.t0 < MT_FHN_SAVE_WAIT_US) { return false; }
+    global.mp_fhn_late = _sv.q; // out of time: the save runs with what is filed, her answer may follow (mt_fhn_late_tick)
+    return true;
+}
+
+// The save itself; a late mark it did not use (the callback saved nothing) does not wait for another save.
+function mt_fhn_save_run(_sv) {
+    var _done = function_execute_alt(_sv.cb, _sv.args);
+    global.mp_fhn_late = undefined;
+    return _done;
 }
 
 // The sequence's callback in place of the save: run it now when her state is here, else keep the curtain (mt_fhn_tick ends it).
@@ -234,7 +299,7 @@ function mt_fhn_save_hold() {
     try { mt_fhn_host_poll(); _ready = mt_fhn_save_ready(_sv); } catch (_e) { _ready = true; }
     if (!_ready) { _sv.held = true; return false; }
     global.mp_fhn_save = undefined;
-    return function_execute_alt(_sv.cb, _sv.args);
+    return mt_fhn_save_run(_sv);
 }
 
 function mt_fhn_save_tick() {
@@ -244,7 +309,7 @@ function mt_fhn_save_tick() {
     try { _ready = mt_fhn_save_ready(_sv); } catch (_e) { _ready = true; }
     if (!_ready) { return; }
     global.mp_fhn_save = undefined;
-    if (function_execute_alt(_sv.cb, _sv.args)) { LOAD_SEQUENCE.finish(); }
+    if (mt_fhn_save_run(_sv)) { LOAD_SEQUENCE.finish(); }
 }
 
 // ---------------------------------------------------------------- joiner
@@ -256,7 +321,7 @@ function mt_fhn_join() { return global[$ "mp_fhn_j"]; }
 // figure for her, the first round carries f "new".
 function mt_fhn_on_epoch(_p) {
     var _base = mt_fh_isnum(_p[$ "rev"]) ? _p.rev : 0;
-    global.mp_fhn_j = { ep: _p.ep, rev: _base, sent: {}, q: [], wrote: [], rr: 0, next: get_timer() + MT_FHN_TICK_US, kick: 0, kick_at: 0, frames: 0,
+    global.mp_fhn_j = { ep: _p.ep, rev: _base, sent: {}, q: [], wrote: [], rr: 0, next: get_timer() + MT_FHN_TICK_US, kick: 0, kick_at: 0, frames: 0, asks: 0, whole: false,
         fresh: (_p[$ "state"] != "known") ? {} : undefined, eod_cal: undefined, synced: undefined, fq: undefined, fa: undefined };
 }
 
@@ -363,24 +428,36 @@ function mt_fhn_bye() {
     } catch (_e) { show_debug_message("[MT] figure part: bye failed: " + string(_e)); }
 }
 
+// Her morning: the world she adopted moved from one day to another. Not the first world of a session and not a leave and a
+// rejoin (mp_day_forget clears the day, mt_fhn_tick clears hers): a "morn" in the middle of a day is none.
+function mt_fhn_new_day(_was, _now) {
+    return (_was != undefined && _now != undefined && _was != _now);
+}
+
 function mt_fhn_join_tick() {
     var _j = mt_fhn_join();
     // Stale epoch: the host would refuse every part. She stops sending and asks for the world copy that carries the new epoch
-    // and her figure of the host's save (MpDay.gml asks again until it is in).
-    if (_j != undefined && mp_partner_connected() && mt_fhn_stale(_j.ep, mt_fhn_host_ep()) && global.mp_resync_wait <= 0) {
+    // and her figure of the host's save (MpDay.gml asks again until it is in). A host whose copies never carry it is asked a few
+    // times, not for the rest of the session.
+    if (_j != undefined && mp_partner_connected() && mt_fhn_stale(_j.ep, mt_fhn_host_ep()) && global.mp_resync_wait <= 0 && _j.asks < MT_FHN_STALE_ASKS) {
+        _j.asks += 1;
         mp_request_world_resync();
         global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
     }
     if (!mt_fhn_join_ready() || !mp_partner_connected()) { return; }
     _j.frames += 1;
     mt_fhn_write(_j);
-    if (mp_asleep() || mp_world_apply_pending() || global[$ "mp_fade"] != undefined) { return; } // the night is hers alone until the morning state
+    // The night is hers alone until the morning state: asleep, and awake in her own new day before the host's world is in
+    // (mp_local_only). Parts sent in between would reach the host before her morning and close the night save's file (lab, HS6).
+    if (mp_local_only() || mp_world_apply_pending() || global[$ "mp_fade"] != undefined) { return; }
     // The morning: her own day change and the host's new world are in.
     if (_j.synced != global.mp_synced_cal) {
-        var _first = (_j.synced == undefined);
+        var _was = _j.synced;
         _j.synced = global.mp_synced_cal;
-        if (!_first) { mt_fhn_flush(_j, "morn"); return; }
+        if (mt_fhn_new_day(_was, _j.synced)) { mt_fhn_flush(_j, "morn"); return; }
     }
+    // A figure the host does not hold yet goes out whole at once: the host files a new figure only when it is whole (mt_fhn_put).
+    if (_j.fresh != undefined && !_j.whole) { _j.whole = true; mt_fhn_flush(_j, ""); return; }
     // The host saves at the journal and asks for her state.
     var _p = global.mp_partner;
     var _q = is_struct(_p) ? _p[$ "fhq"] : undefined;
@@ -435,6 +512,15 @@ function mt_fhn_fill(_s) {
     } catch (_e) { show_debug_message("[MT] figure part: state fields failed: " + string(_e)); }
 }
 
+function mt_fhn_host_tick() {
+    var _n = global[$ "mp_fhn_n"] ?? 0;
+    global.mp_fhn_n = _n + 1;
+    if (_n % MT_FHN_POLL_FRAMES == 0 || mp_asleep()) { mt_fhn_host_poll(); } // every frame on the end-of-day screen: the night waits for her
+    var _h = global[$ "mp_fhn_h"];
+    if (_h != undefined && _h.morn_at != undefined && get_timer() - _h.morn_at >= MT_FHN_MORN_QUIET_US) { mt_fhn_morn_write(); }
+    mt_fhn_late_tick();
+}
+
 // Every frame (MpBoot.gml, before the role check). Nothing in here may stop the frame: the save curtain must always end.
 function mt_fhn_tick() {
     try {
@@ -446,15 +532,9 @@ function mt_fhn_tick() {
         }
         var _role = mt_role();
         if (_role == "join") { mt_fhn_join_tick(); return; }
-        if (_role != "host") { return; }
-        var _n = global[$ "mp_fhn_n"] ?? 0;
-        global.mp_fhn_n = _n + 1;
-        if (_n % MT_FHN_POLL_FRAMES == 0 || mp_asleep()) { mt_fhn_host_poll(); } // every frame on the end-of-day screen: the night waits for her
-        var _h = global[$ "mp_fhn_h"];
-        if (_h != undefined && _h.morn_at != undefined && get_timer() - _h.morn_at >= MT_FHN_MORN_QUIET_US) {
-            _h.morn_at = undefined;
-            mt_fhn_morn_write();
-        }
+        var _j = mt_fhn_join();
+        if (_j != undefined) { _j.synced = undefined; } // she left: the day she comes back to is no morning
+        if (_role == "host") { mt_fhn_host_tick(); }
     } catch (_e) {
         show_debug_message("[MT] figure part: tick failed: " + string(_e));
         var _sv = global[$ "mp_fhn_save"];
