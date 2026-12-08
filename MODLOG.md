@@ -1168,3 +1168,16 @@ Arbeitsbaum `~/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemer
 - Beobachtung: Der Host-Spielstand kennt den Renown-Eintrag der Joinerin nicht; lädt der Host nach dem Tageswechsel, ist ihr Renown weg (MpProgress, alte Regel).
 - REFINE LATER: Tor körperlich sperren (Kollisionspatch Stadt); Lab-Op `reset` soll die Kiste immer entfernen; Bauleiterin eigenes Standbild; Renown-Eintrag auch beim Host anlegen, wenn die Joinerin allein abgibt.
 - Labor 3: Sicherung `~/.cache/mistria-lab3/ap1-pre/lab3-pre-ap1.tar` und `assets.zip.pre-ap1`; zurückgespielt und verglichen (Diff leer), Spiele und Relays beendet.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP2 Figuren-Baukasten (Zweig spike/slice1-ap2, Labor 2)
+
+Basis spike/ext-slice1 (2497fca). Drei Figuren aus einer Tabelle: Bauleiterin, Krämerin, Dorfälteste (`MpExtFiguren.gml`, `obj_mt_figur.gml`, `mod/fiddle/mt_ext/figuren.toml`, Gespräche `mt_s1_figuren.c.toml`, Bilder `mod/animations/NPCs/Mt*`).
+- Tagesplan als reine Funktion der Spieluhr (`mp_exfg_state`); Herzen und Geschenke als Fakten `mt_s1_<fid>_<hp|td|gd|choice>_<h|j>`, Tageswerte als Tagesnummer. Python-Gegenprobe `tests/lab/ext-slice1/check_figuren.py` (alle 1201 Minuten, keine gesperrten Felder).
+- Regel: Figuren müssen im Kreis-Modus mit `circle_size` aus `fiddle_get("interaction/npcs")` laufen; der Bbox-Modus mit der Fußmaske wird von der echten Taste nicht getroffen.
+- Regel: Der Geist der Partnerin ist ein Interagierbares; Prüfspieler nie auf denselben Punkt stellen (Labor-Op `tp <fid> [dx]`, a -20, b +20).
+- Regel: nie `mp_lab_goto` bei offenem Gespräch oder Fenster (Absturz der Joinerin, `ap2-crash-goto-in-conversation.txt`).
+- Regel: Tageswechsel (Uhr über 25:55) nur aus dem Bauernhaus (goto 66); im Testgebiet startet das Spiel eine Nachtszene und beide Spiele stürzen ab (`ap2-crash-nextday-in-area.txt`).
+- Labor-Ops: `mp_lab_exfg status|pos|day|tp|talk|gift|hp|hold|near|reset`; `hold <item>` legt einen Stapel auf Platz 9, wenn die Leiste voll ist.
+- Rauchprobe Labor 2: F1 bis F7 bestanden (tests/lab/runs/2026-12-08-slice1-ap2.md), Labor 2 aus `backup-ap2` zurückgesetzt, Unterschied leer.
+- Ungeprüft: Windows, dritte Spielerin, echter Neustart der Joinerin, Zeilenwechsel ab Herz 2 bei Krämerin und Ältester.
+- REFINE LATER: Stimmungsporträts, echte Stimme; gehende Figuren über gemeinsame Uhr auf den Pixel gleich; `plan_vor`, Wegpunkte über ein Teilstück hinaus.

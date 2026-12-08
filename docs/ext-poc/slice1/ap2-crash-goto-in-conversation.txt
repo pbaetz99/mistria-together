@@ -1,0 +1,7 @@
+AP2 crash, joiner, 2026-12-08: game closed with 'unrecoverable error: bad object undefined'.
+Trigger: goto (location change) issued by the lab while a figure conversation was open on that instance. Not a mod call, a lab-rule violation.
+runtime error: bad object `undefined`
+VM backtrace:
+   0: assets/gml/scripts/GameplaySystems/Dialogue/ConversationDriver.gml:94
+   1: assets/gml/scripts/GameplaySystems/Mist/Std.gml:179
+   2: <callback 0x55cc3c05bc20>
