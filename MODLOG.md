@@ -1201,6 +1201,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - 2026-12-07 Labor 7, Spur b48s-diag (feat/b48-scenes): Diag-Berichte DG1-DG5, game_warn/error, Datenschutz, Relay-Neustart, gemischte Versionen PASS; DG4 (errs leer) und DG5a (Tageswechsel loest hitch/frame aus) FAIL_FIXED 278fe14; bcb3561 entfernt Helfer mp_lab_diag_speed (room_speed ist schreibgeschuetzt, Spiel startete nicht); 78ab750 misst diag_feed (54 us je 0,5 s, ta an 502-523 gegen aus 513: kein Anstieg). K1/K2/K5, CK1, BB1, F3, F4 (Schuld 50), P8 PASS. Offen: ein Platz diag_out.json (Ueberschreiben binnen 3 s), Host-tick-Bericht beim Resync (t_world 351 ms), Joinerin-hitch 600 ms beim Weltabbild, Scrub zu kurz ohne folgendes /, kein echter Windows-Joiner. Bericht tests/lab/runs/2026-12-07-b48s-diag.md.
 - 2026-12-08 Labor 2, Spur b48s-szenen (feat/b48-scenes): ST1-ST6, ST8(b), ST9(a) nachgestellt, ST10-ST12, TP1-TP4, TP5 (Tiefwald), L6a, SD1, Q5a PASS; ST2 FAIL_FIXED bbe73ce (Name im Hinweis, `in_req` bei Ausnahme), Goodbye-Fenster FAIL_FIXED c9de9c8 (Relay hält den Peer ~18 s), TP3 FAIL_FIXED 47160d2 (Ankunft auf Raumausgang warf in den Nachbarraum). Regeln: nie `stone_refinery_pt_2` außerhalb `mines_entry`, nie `goto`/Rollenwechsel in einer Szene, `mp_lab_role` immer mit Argument. Offen: ST7, ST9(b), ST8(a) beide, Q5b, TP5 Stall. Bericht tests/lab/runs/2026-12-07-b48s-szenen.md.
 - 2026-12-08 Spur b48s-merge (feat/b48-scenes, Labor 2): Review-Befunde: (1) fällige Szenen blieben beim Wechsel zum Titel und New Game im selben Prozess stehen und starteten im neuen Spiel, behoben 4b29a83 (`mp_scene_due_load(undefined)` im Titel-Zweig, ersetzt den Vorschlag in MpTitle); (2) gehaltene Szene bei der Joinerin nahm einer Festquest den Fortschritt (Festquests werden nicht synchronisiert), behoben e347ff6 (`mp_scene_hold_copy` behält `quest_to_progress` bei Festquests); (3) war dieselbe Ursache wie (1). Relay-Tests 607 + 18 grün, gmlcheck OK. Rauchtest Labor 2: K1 (Weltkopie 26/26 einmal), K5 (nur der harmlose steam.rs-Fehler), Szene Host zuerst und Joinerin zuerst (Hinweis mit Namen, Angebot, Start auf beiden, je Seite ein Lauf), gemeinsame Quest-Abgabe (Gold einmal auf beiden, Hinweis bei b) PASS. Nicht im Labor prüfbar: der Titelweg (Agent antwortet am Titel nicht; nur gesehen, dass der Zweig ohne Fehler läuft), Festmorgen auf beiden. Absturzregeln (Vanilla, Testfehler): nie `beach_secret` ausserhalb des Strands anfordern (auch nicht per `mp_lab_due`), nie `goto` bei offenem Truhenmenü (StorageMenu.gml:5 expired instance). Version unverändert 5.2.0-beta4.7. Bericht: tests/lab/runs/2026-12-08-crash-beach-secret-offroom.txt (Absturzauszüge).
+- 2026-12-08 Labor 4, Spur ext-poc (spike/ext-unlock): Erweiterungs-PoC Teil 1, Ziele 1-6 GEHT (Quest per Brief gestartet, eigene Szene setzt Fakt `mt_ext_unlocked`, Feld `ext` im Zustand, Schild bei beidseitigem ext). Regel: MOMI verdoppelt `[[...]]` in Mod-TOML, nur Inline-Arrays; Texte nur ueber Schluessel (`local.missing`-Haken). REFINE LATER: Partnermeldung zeigt Questnamen "MISSING". Bericht tests/lab/runs/2026-12-08-ext-poc.md.
 
 ### 08.12.2026 – Umbenennung in Mistria Together (Zweig feat/rename-550, 5.5.0)
 - Code-Präfix `mt_`/`MT_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`; Paketordner `Mistria-Together-*`. Wire-Namen, Dateikanal `momi_mp`, `mp_*` und `Mp*.gml` unverändert (alte Spiele sprechen weiter mit 5.5).
@@ -1218,6 +1219,122 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel: Gemeinsam beschreibbare Inhalte nie als ganzen Zustand überschreiben, immer Unterschied gegen den letzten gemeinsamen Stand an die Instanz (Host) schicken. Nie tausende Stück auf einmal ins Labor geben (`give_item` über die Rucksackgröße wirft sie auf den Boden, ein `isp` über 1 MiB stoppt den Ereignisstrom).
 - Ungeprüft: Kistenfenster auf dem Bildschirm, echtes altes 4.8-Binär (Windows), gleichzeitige Entnahme desselben Gegenstands (könnte doppelt in beide Rucksäcke gehen, kein Verlust).
 - REFINE LATER: Hinweis (Toast) bei zurückgegebenen Gegenständen; zu große Ereignisse (`isp` > 1 MiB) zerlegen statt den Strom zu stoppen; Zusammenführung mit spike/ext-road (eigener Delta-Abgleich derselben Kisten, `tibc`).
+
+### 08.12.2026 – Kartenseite (Taste M) für ein neues Gebiet (Zweig spike/ext-map, Labor 4)
+- Eigener Reiter und eigene Seite (339x179, Raster alle 20 Pixel, Hubs aus Objektebene `MapHubs`) für `mt_testgebiet`; Platzhalter-Seite aus `tools/tiled_to_mistria.py`, Nachbarn über `mp_wayb_map_links` beim Öffnen des Menüs. Bericht `tests/lab/runs/2026-12-08-ext-map.md`, Fotos `docs/ext-poc/map-*.png`; M1 bis M7 gehen, `Errors=0`.
+- Regel: nie `try_get` auf einem `Map()` des Spiels (nur `List` hat es); es warf, der `try/catch` schluckte es, und das Spiel stürzte bei `MapMenu.gml:474` ab (`tests/lab/tiled-wayb/crash/crash3-...json`).
+- REFINE LATER: Reiter-Symbol aus dem Spiel statt des erzeugten; Reiterliste mehrerer neuer Gebiete gemeinsam schreiben; Nachbarn aus der Karte statt fest im Code; `kartenseite.png` live prüfen.
+- 08.12.2026 Review-Nachlauf (Labor 4): `mp_wayb_map_links` versorgt jeden Reiter ohne Nachbareintrag statt nur `mt_testgebiet` (sonst Absturz bei jedem anderen Gebietsnamen, `gmlcheck` sieht das nicht); `check_converter.py` prüft Reiterliste gegen das Spiel und die Seitengröße; M1 bis M6 im Labor wiederholt, `Errors=0`, Fotos `docs/ext-poc/map2-*.png`. Regel: der Nachbareintrag gehört an den Reiter, nie an einen Ortsnamen. Labor-4-Hinweis: `a/data` und `b/data` liegen flach (ohne `FieldsOfMistria`), das Spiel schreibt aber nach `data/FieldsOfMistria`; für den Lauf wurde `data.pre-extmap` dorthin kopiert und danach der Zustand von vorher zurückgespielt.
+- 2026-12-08 Labor 2, Spur ext-sprite (spike/ext-sprite): eigene Figurenbilder und Porträt laden. Ursache des früheren 'not found in archive': Meta ohne 'atlas' (MOMI überspringt das PNG). Porträt in 'PortraitsMisc' (Jahreszeiten-Atlanten sind nur zur Jahreszeit geladen). S1-S4 PASS, Errors=0. Format: docs/ext-poc/FIGUREN-FORMAT.md, Bericht tests/lab/runs/2026-12-08-ext-sprite.md.
+- 2026-12-08 Labor 5, Spur ext-road (spike/ext-road, Basis 3af93d7): kaputte Straße am Stadtrand (Westweg zu den Engen) auf der Brücken-Spendenkiste des Spiels (TurnInBox am Trellis-Punkt `town/north_west_routine_entrance`): Sperre per Rechteck-Rückstoß und Platzhalter-Sprites, Spenden Stein/Holz je 20, Anzeige per Hinweis, Szene wartet auf beide (4.8-Tor), Fakt `mt_ext_road_fixed`. R1-R7 PASS (tests/lab/runs/2026-12-08-ext-road.md). Funde: p_tib verlor gleichzeitige Einlagen (Deltas statt Abbild, MpProgress.gml); Anmeldung von Quest/Brief muss auf `game.title_entered` (sonst verwirft der erste Ladevorgang sie, `Inbox.gml:139`), Haken im Manifest. Grenze: Spenden im Labor per Op `dep`, nicht über die Kisten-Oberfläche. Wiederherstellung Labor 5: `backup-extroad` (Spielstände, mod_data, Einstellungen, mistria-mods, assets.zip), verglichen, gleich. Keine neue Absturzregel.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP0 Zusammenführung (Zweig spike/ext-slice1)
+
+Arbeitsbaum `/home/baetz/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemergt (je erst durch `rename-mt.sh`, `--no-ff`): spike/ext-poc2, ext-map, ext-full-a, ext-full-b, ext-sprite, ext-road (dessen `tibc` verworfen, es gilt `p_tibd/p_tibr`).
+- H3: Umwandler schreibt `Triggers` als TrellisPoints; K1 gemessen, Punkt aus eigener Karte gleich auf a und b (Ort 88, 220, 219); Rückfall nicht nötig. Versatz Tmx zu Spiel (+12, -13).
+- M2: alle `zz_mt_*`-Gegenstände und Prototypen, Läden in `MpExtLaden.gml`. `forageables.toml` und `locations.toml` entfernt (AP4 braucht die volle Spielliste). M7: Kistenprüfung vor Anforderungsprüfung. Anmeldung auf `game.title_entered`. Fähigkeit `slice1:89`.
+- Regel: `mp_lab_goto` nimmt die Ortsnummer (Stadt 84, zz_mt_area 88), nie den Namen (sonst Errors=1 im HUD).
+- Fehlversuch: ohne Rezept an `zz_mt_brot` meldet das Spiel beim Start einen Fehler; Rezept ergänzt.
+- Rauchprobe Labor 5 grün (tests/lab/runs/2026-12-08-slice1-ap0.md), Labor 5 aus `backup-slice1` zurückgesetzt, Unterschied leer.
+- REFINE LATER: Sammelplatz-Zahl Stadt a 32 gegen b 64 klären; Spenden über echte Kisten-Oberfläche; Z2 gegen Start ohne Erweiterung messen.
+Arbeitsbaum `~/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemergt (je erst durch `rename-mt.sh`, `--no-ff`): spike/ext-poc2, ext-map, ext-full-a, ext-full-b, ext-sprite, ext-road (dessen `tibc` verworfen, es gilt `p_tibd/p_tibr`).
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP1 Straße und Beispieldorf (Zweig spike/slice1-ap1, Labor 3)
+
+- Platzhalterkarte `zz_mt_dorf` (Tiled `art/gebiete/mt_dorf/`), Umwandler mit Zustandsebenen (`State_*`, `--state`, `--extra-tab`, schreibt `fiddle/world_mod.toml`), Tor in zwei Zuständen, Quest `mt_s1_road` (Stufe 1 Betreten-Szene, Stufe 2 `supplied_items` mit Kiste am Punkt `mt_road_box`), Bauleiterin, zwei Szenen über das 4.8-Tor. Code in `mod/gml/MpExtDorf.gml`, Einhaken je eine Zeile in MpBoot.gml und MpMenu.gml.
+- Gemessen (zwei echte Spiele): K1 bis K9 bestanden, Bericht `tests/lab/runs/2026-12-08-slice1-ap1.md`, Fotos `docs/ext-poc/slice1/ap1-*.png`. Renown 52 auf 62 genau einmal, aber erst nach dem nächsten Schlafen.
+- Regel: Nie E auf eine Abgabekiste, solange die Quest nicht auf ihrer Kistenstufe steht (Absturz `Interact.gml:754`, Bericht `docs/ext-poc/slice1/ap1-crash-turnin-box-wrong-stage.txt`). Lab-Reset (`mp_lab_dorf reset`) lässt eine Kiste stehen, wenn die Quest gerade nicht aktiv ist.
+- Regel: Der Boden vor der Bauleiterin hat keine Kollision. Für "E auf Bauleiterin" bei 148/300 stehen und nach oben schauen, nicht höher gehen, sonst gewinnt die Kiste (132/251).
+- Beobachtung: Der Host-Spielstand kennt den Renown-Eintrag der Joinerin nicht; lädt der Host nach dem Tageswechsel, ist ihr Renown weg (MpProgress, alte Regel).
+- REFINE LATER: Tor körperlich sperren (Kollisionspatch Stadt); Lab-Op `reset` soll die Kiste immer entfernen; Bauleiterin eigenes Standbild; Renown-Eintrag auch beim Host anlegen, wenn die Joinerin allein abgibt.
+- Labor 3: Sicherung `~/.cache/mistria-lab3/ap1-pre/lab3-pre-ap1.tar` und `assets.zip.pre-ap1`; zurückgespielt und verglichen (Diff leer), Spiele und Relays beendet.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP2 Figuren-Baukasten (Zweig spike/slice1-ap2, Labor 2)
+
+Basis spike/ext-slice1 (2497fca). Drei Figuren aus einer Tabelle: Bauleiterin, Krämerin, Dorfälteste (`MpExtFiguren.gml`, `obj_mt_figur.gml`, `mod/fiddle/mt_ext/figuren.toml`, Gespräche `mt_s1_figuren.c.toml`, Bilder `mod/animations/NPCs/Mt*`).
+- Tagesplan als reine Funktion der Spieluhr (`mp_exfg_state`); Herzen und Geschenke als Fakten `mt_s1_<fid>_<hp|td|gd|choice>_<h|j>`, Tageswerte als Tagesnummer. Python-Gegenprobe `tests/lab/ext-slice1/check_figuren.py` (alle 1201 Minuten, keine gesperrten Felder).
+- Regel: Figuren müssen im Kreis-Modus mit `circle_size` aus `fiddle_get("interaction/npcs")` laufen; der Bbox-Modus mit der Fußmaske wird von der echten Taste nicht getroffen.
+- Regel: Der Geist der Partnerin ist ein Interagierbares; Prüfspieler nie auf denselben Punkt stellen (Labor-Op `tp <fid> [dx]`, a -20, b +20).
+- Regel: nie `mp_lab_goto` bei offenem Gespräch oder Fenster (Absturz der Joinerin, `ap2-crash-goto-in-conversation.txt`).
+- Regel: Tageswechsel (Uhr über 25:55) nur aus dem Bauernhaus (goto 66); im Testgebiet startet das Spiel eine Nachtszene und beide Spiele stürzen ab (`ap2-crash-nextday-in-area.txt`).
+- Labor-Ops: `mp_lab_exfg status|pos|day|tp|talk|gift|hp|hold|near|reset`; `hold <item>` legt einen Stapel auf Platz 9, wenn die Leiste voll ist.
+- Rauchprobe Labor 2: F1 bis F7 bestanden (tests/lab/runs/2026-12-08-slice1-ap2.md), Labor 2 aus `backup-ap2` zurückgesetzt, Unterschied leer.
+- Ungeprüft: Windows, dritte Spielerin, echter Neustart der Joinerin, Zeilenwechsel ab Herz 2 bei Krämerin und Ältester.
+- REFINE LATER: Stimmungsporträts, echte Stimme; gehende Figuren über gemeinsame Uhr auf den Pixel gleich; `plan_vor`, Wegpunkte über ein Teilstück hinaus.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP3 Gegenstände und Läden (Zweig spike/slice1-ap3, Labor 7)
+
+Basis spike/ext-slice1 (2497fca). Fünf `zz_mt_*`-Gegenstände, zwei Läden (`MpExtLaden.gml`, `stores.toml`), Rezeptrolle, Haus `zz_mt_dorf_laden`. Bericht tests/lab/runs/2026-12-08-slice1-ap3.md, Fälle L1 bis L7 grün (Windows, Speichern und Laden im Gebiet offen).
+- Regel: Stände auf Gras unter dem gesperrten Hausumriss (`point + 56`), im Umriss keine Eingabe. Kein `game.room_changed` bei Neustart im selben Ort: `mp_xl_tick` in `mt_frame` legt Stände und Tür an.
+- Regel: Ankunft an einer Tür liegt auf der dem `player_direction` der Tür entgegengesetzten Seite, 8 px dahinter. Innentür am unteren Rand: `player_direction 270`.
+- Regel: Rezeptrolle kaufen setzt nur `recipes_created`; gelernt wird mit E halten auf der gehaltenen Rolle, je Spielerin. Beim Kauf freie Beutelplätze, sonst fällt die Rolle zu Boden. Gold ist gemeinsam.
+- Regel: Uhr nie rückwärts stellen (Tageswechsel, Raumneuladen). G versendet den ganzen Stapel. `noone` gibt es hier nicht und `instance_exists(-4)` wirft: `undefined` prüfen.
+- Ein zusätzlicher Ort verschiebt die Fähigkeit `slice1:<LocationId.LEN>` (jetzt 90) und `mp_lab_goto` (Haus 89). Beim Zusammenführen mit Paketen, die Orte anlegen, neu messen.
+- Lab-Befund: `stash bin` zählt doppelt (Lab-Artefakt); b's Beutel im Labor-Stand enthält `unknown_item` auf Platz 10 (Ursache nicht untersucht).
+- REFINE LATER: Läden ins Haus verlegen (Stand drinnen am Punkt `mt_laden_point`), eigenes Icon, Haus mit echtem Innen-Tileset, Speichern und Laden im Gebiet prüfen, Fehlerprotokoll von `mp_xl_tick` auf einmal begrenzen.
+
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP4 Welt (Zweig spike/slice1-ap4, Basis 2497fca)
+
+Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch, Tiere im Gebiet `zz_mt_area` (Ort 88); Host setzt Kraut und Erz beim Tageswechsel (`mp_w_tick` in `MpExt.gml`). Bericht: tests/lab/runs/2026-12-08-slice1-ap4.md.
+- Regel: `mp_lab_role` nie zum Lesen aufrufen (Setter, setzt beide Rollen aus).
+- Regel: `noone` gibt es in der Mod-GML nicht, `undefined` nehmen.
+- Regel: E/Escape ohne offenes Fenster öffnet Bett, Speichern oder Pausenmenü; nach "I overslept..." genau einmal E.
+- Regel: Angeln braucht gehaltenen Druck (0,15 s); Biss-Fenster etwa 0,5 s.
+- Befund: Die Gebietskarte hat keine Wasserfläche (Boden gid 2869), Auswerfen dort geht nicht; Fisch deshalb am Hof-Fluss (Ort 32). Fischtest mit `mp_w_force`.
+- REFINE LATER: Fisch im Gebiet (Wasserebene), natürlicher Fang prüfen, Vogelverhalten, Windows, Samen L10.
+
+## 08.12.2026 – Erweiterung Scheibe 1, Zusammenführung 2, AP7 Einzug, AP5 Dorf-Quests (Zweig spike/ext-slice1, Labor 5)
+
+- Zusammenführung von `spike/slice1-ap1..ap4`, Rauchtest bestanden: `tests/lab/runs/2026-12-08-slice1-merge2.md`.
+- AP7: Figuren, Läden und Weltpunkte stehen im Beispieldorf (`MP_EXT_HOME "zz_mt_dorf"`, Ort 89); Punkte aus einer Tabelle `PT` in `art/gebiete/mt_dorf/make_dorf.py`. Testgebiet `zz_mt_area` bleibt (sonst ändert sich die Fähigkeit `slice1:<LocationId.LEN>`). Bericht `2026-12-08-slice1-ap7.md`.
+- AP5: vier Dorf-Quests, Brett mit Rückfall (Älteste `mt_s1_jobs_offer`), Brief 2 (`mt_s1_letter2`), Herz-Szene über `MIST.request_scene`, gemeinsame Quest an zwei Platten (Fakt `mt_s1_done`). Code in `MpExtStory.gml`. Bericht `2026-12-08-slice1-ap5.md`, Q1 bis Q7 bestanden.
+- Laborbefehle neu: `mp_lab_exs done <quest>` (Quest als erledigt eintragen), `mp_lab_exs status` liefert `l2` = [Anzahl Brief 2, davon mit genommenem Anhang].
+- Regel: Quests aus Mod-Dateien erst in `CONTENT_REGISTRY.quests` schieben (`mp_exs_known_quests`), sonst "Quest does not exist".
+- Regel: Fiddle liest Mod-Dateien doppelt, Listen kommen doppelt an und werden nach `quest_parse_file` gekürzt.
+- Regel: `reset` der Herz-Szene löst sie sofort wieder aus, solange Herzen und Uhrzeit passen; vorher Herzen auf 10 setzen oder außerhalb des Fensters zurücksetzen.
+- Regel: Während der Nachtzusammenfassung keine E-Taste und keine Laboraufrufe senden (b schlief doppelt, a hing auf "Waiting for ...").
+- Regel: Nach einem Tageswechsel genau einmal E; `nextday` nur aus dem Haus (goto 66).
+- Befund: Getrennte Einzel-Fertigstellung von `together` wird nicht nachgeholt, naiver Fix zahlt die gemeinsame Kasse doppelt.
+- REFINE LATER: Nachholen der gemeinsamen Quest nach Wiederverbinden; Platten-Aussehen; Q6-Ortsbedingung messen; Brett nur im Dorf zeigen; Vorlagen von einem Werkzeug lesen lassen; Windows; dritte Spielerin.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-merge2`.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP6 Härtung (Zweig spike/ext-slice1, Labor 3)
+
+- Bericht `tests/lab/runs/2026-12-08-slice1-ap6.md`, Fotos `docs/ext-poc/slice1/ap6-*`. Bestanden: M1 Kartenseite, S1 Schlafen/Laden im Dorf, S2 Beitritt mitten in Reparatur und Quests, S3 Weltkopie im Dorf, V1b andere Erweiterung (Meldung, Rolle aus). V1a (Joinerin ohne Erweiterung): Host geschützt, Befund unten. V2: Spielstand nach der Freischaltung ohne Mod gibt "Invalid Save", kein Absturz, nichts repariert.
+- Korrektur: `mp_wayb_map_links` setzt das Dorf an die erste Stelle des Nord-Pfeils der Stadt, weitere zugefügte Reiter hängen östlich; vorher war das Dorf bei zwei zugefügten Reitern nicht durch Blättern erreichbar.
+- Regel: Nach `lab-up` auf a und b je einmal E vor `goto`/`tp` ("I overslept..." sperrt auch die Weltkopie der Joinerin).
+- Regel: Mischversion = eigene Spielkopie mit eigenem `assets.zip` und eigenem `MISTRIA_LAB_HOME`; `tools/deploy.sh <Checkout>` mit `git archive` des alten Stands.
+- Regel: Titelmenü ohne Mod hat sechs Knöpfe (Continue bei y 340), mit Mod sieben (y 294).
+- Befund: Der Host schickt einer Joinerin ohne Erweiterung trotzdem die Weltkopie; sie schreibt danach einen Spielstand, den ihr Stand nicht mehr lädt. `mver` ist gleich (5.5.0) und fängt es nicht ab.
+- REFINE LATER: Host schickt keine Weltkopie an einen Zustand ohne passende Fähigkeit (`mp_ext_partner_ok` vor dem Ausliefern fragen); Gegenrichtung (neue Joinerin an altem Host) messen; Beitritt mitten in `mt_s1_together`; Joinerin nach der Weltkopie auf den Aufbaupunkt gesetzt (sichtbar, kein Fehler).
+- Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-ap6` (zurückgespielt, Vergleich leer).
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP8 Gesamtlauf (Zweig spike/ext-slice1, Labor 5)
+
+- Bericht `tests/lab/runs/2026-12-08-slice1-ap8.md`, Album `docs/ext-poc/slice1/ALBUM.md`, Fotos `docs/ext-poc/slice1/ap8-*`. Kein Quellcode geändert.
+- Strecke auf einem Mitspielstand direkt nach der Brücke (Tag 52 bis 57, fünf Tageswechsel): Brief, Straße, gemeinsame Reparatur, Szenen, Tor, Dorf, alle Figuren je Spielerin, Herz-Szene, Läden (Kauf, Ladenzeit), vier Dorf-Quests, Brett, Kraut, Erz, Kartenseite, Speichern, Neustart, Beitritt. Alles bestanden, `err` leer, Fehlerzähler nach Neustart 0.
+- Ausgangsstand (M5): `tests/lab/ext-slice1/start-state-ap8/` mit Prüfsummen.
+- Regel: `mp_lab_dorf q` nie auf eine aktive Quest (setzt sie auf Stufe 0).
+- Regel: nach `nextday.sh` kein E am Bett (zweiter Tageswechsel).
+- Regel: Teleport nur in begehbare Felder (Dorf y 283 bis 300; Stadt nach `goto 84` zuerst `mp_lab_dorf tp 97,1064`).
+- Regel: Ladenstand braucht Blick auf den Stand (`w` antippen) und `mp_xl_shop near zz_mt_kraemer -6,22`.
+- Regel: Klickpunkte aus Fotos verdoppeln (Foto halbe Größe); Gespräch mit "Goodbye" schließen.
+- Befund: Fakten `mt_s1_done` und `mt_s1_hello_done` lesen nach echtem Abschluss falsch (nichts im Mod liest sie).
+- REFINE LATER: Fakten-Abweichung klären; Name der Partnerin in den Hinweisen; Host schickt Weltkopie an Joinerin ohne Erweiterung (aus AP6); Briefkasten zu Fuß; Rückfall-Aufträge des Bretts; Beitritt mitten in `together` und Herz-Szene; Windows; dritte Spielerin.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-ap8` (zurückgespielt, Vergleich leer).
+
+## 08.12.2026 – Erweiterung Scheibe 1, Befunde-Nachbesserung (Zweig spike/ext-slice1, Labor 5)
+
+- Commits (eine je Befund, HEAD c730f98): f4fbc10 B2 Reste des Spikes raus; 44f30e1 B1 Schalter "Extension (test)", Standard aus (enthält B9, Platzhalter `[Ari]`); a5ba8ac B3 Weltkopie nur an Partnerin mit gleicher Erweiterung; cec8d02 B5 Fakt `mt_s1_road_fixed` im Laden; eb0e73b B8 Kennung mit ItemId/ObjectId/Store-Längen; b738671 B10 nur Host/Solo schreiben Tageswechsel-Welt und Schalter; c730f98 B6 nur Host/Solo entscheiden together/hello, Nachholen schreibt nur den Fakt.
+- AP8-Befund Partnername: kein Fehler im Mod. Im AP8-Bericht waren die Namen a und b vertauscht (a = "Ari", b = "Mia"); die Hinweise nennen die Partnerin richtig (`mp_partner.name`).
+- Fakten-Abweichung: Das Labor-Kommando `done` und der alte Spike-Weg schlossen Quests ohne den Fakt zu schreiben. Echte Schreiber sind nur der Dorf-Schritt (together), der Hello-Schritt und das Nachholen des Hosts. Messung: `done mt_s1_hello` nur auf b, danach lesen a und b den Fakt `mt_s1_hello_done` nach unter 4 s, Quest auf beiden erledigt. Der Schreiber wurde nicht aus dem Log bestätigt (Zeile "[MT] exs: catch-up" nicht in log.txt gefunden).
+- Smoke Labor 5: Schalter aus (zwei Spiele, Stadt): kein Brief, kein Tor, kein Dorf-Reiter, kein Pfeil, Errors=0. Schalter ein: Brief und Tor da.
+- Regel: "Kein Tor" bei Schalter aus nur in der Stadt prüfen (zu Hause wird das Tor nicht behandelt, der Test beweist dort nichts).
+- Regel: `mmapi a global.mp_ext` geht nicht ("receiver unresolved"); nur registrierte `mp_lab_*` nutzen. env.sh in jeder Shell-Zeile laden.
+- Nicht gemessen: Fakten nach Speichern und Neuladen; Windows; dritte Spielerin; Mischversion 5.5.0/5.5.1; B4 (Zusammenführen) nicht Teil dieses Auftrags.
+- REFINE LATER: Fakten-Persistenz messen; Log-Zeile des Nachholens im Log finden.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-fixes` (zurückgespielt, Vergleich leer, assets.zip 66880db1, `ext_test` weg).
 
 ### 08.12.2026 – Laborlauf Beta 4.9 (int/5.2-beta4.9, Labor 8)
 - Bericht `tests/lab/runs/2026-12-08-b49.md`: TB-M (echtes Kistenmenü, gleichzeitig, Rückgabe `tibd_back`/`tibr_got` 1/1), TB-1, RL-1 (17 Runden, kein "player_id already in use"), K1, K5, K8 bestanden; kein Mod-Fehler, nichts geändert.
@@ -1302,3 +1419,54 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: das Wetter-Nachziehen der Joinerin (`MpManager.gml`, Ende von `mp_read_state`) setzte `WEATHER.weather` zurueck auf den Host-Wert, sobald er abwich, auch mitten im Zauber (`WEATHER.under_spell`); das Giessen (`water_all`) lief vorher einmal und kam per Weltereignis an.
 - Fix: das Nachziehen laesst sich waehrend `under_spell` aufschieben; Vorhersage (`wfc`) wird weiter uebernommen. Preis: der Host sieht den Regen der Joinerin nicht (Wetter bleibt Host-Wert), der Zauber des Hosts erscheint weiter bei beiden.
 - Aufrufer: einzige Stelle, die der Joinerin das Wetter setzt (grep `set_weather` im Mod; MpWorld setzt nur beim Laden).
+
+### 08.12.2026 – Abnahme Scheibe 1, Schalter aus (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc-off.md`, Status `docs/ext-poc/STATUS-SLICE1-ACC-OFF.md`, Fotos `docs/ext-poc/slice1/acc-off-*.png` (Hauptordner, nicht im Zweig). Code unverändert.
+- Schalter aus solo und Co-op: kein Brief, kein Tor, kein Dorf-Reiter, keine Figuren, Tageswechsel gut. Z2: LocationId 88 auf 90, ItemId 2733 auf 2739, ObjectId 1815 auf 1817, Store 17 auf 19, keine Vanilla-Nummer verschoben. K3 bis K5 bestanden.
+- Befund 1: Titelweg Co-op hängt schalterunabhängig seit B3 (`mp_world_tick` wartet auf `mp_ext_partner_ok`, die Joinerin im Titel schreibt keinen Zustand, `mt_title_wait_state` wartet auf `mp_apply_world`). Umweg: b Back, dann Continue. Nicht behoben.
+- Befund 2 (V2): Stand 5.5.1 mit Schalter aus ohne Mod geladen gibt "Invalid Save" (25 zz_mt-Stellen im Stand: Orte, Läden, had_item_*); Stand 5.5.0 lädt. Beide Dateien unverändert. Die Prüfsummenwarnung kommt bei beiden.
+- Regeln Labor: `mp_lab_role` ohne Argument setzt aus; `mp_lab_dorf` nie während der Nachtauswertung; Konsole `add_item <id> <n>`; `mp_lab_story` braucht vier Argumente; `nextday.sh` kann zwei Nächte laufen.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-accoff` zurückgespielt, Vergleich leer, assets.zip 66880db1.
+- REFINE LATER: Titel-Joinerin sendet `ext`-Schlüssel (oder Host sendet bei bekannter Titel-Joinerin); Abwehr, dass ein Stand mit Mod-Daten ohne Mod "Invalid Save" meldet (nur Hinweis ans Spielervolk).
+
+### 08.12.2026 – Scheibe 1, Runde 2 (Zweig spike/ext-slice1, Labor 5): Erweiterung als eigenes, freiwilliges Paket
+- Bericht `tests/lab/runs/2026-12-08-slice1-r2.md`, Status `docs/ext-poc/STATUS-SLICE1-R2.md`, Fotos `docs/ext-poc/slice1/r2-*.png` (Hauptordner, nicht im Zweig). Commits (eine je Befund): ebefd3d F1, 34add3e F2, d27e3a2 F6, a83e611 F7, f6c65a3 F3 bis F5, 8b9cf2f Auslieferung unter extras/. HEAD 8b9cf2f.
+- Entscheidung: Paket MACHBAR (ja). MOMI 0.18 lädt einen zweiten, reinen Datenordner (`MistriaTogetherExt`) neben dem Hauptmod: "2 mod(s) installed", Compile-Tor OK. Ohne ihn "1 mod(s) installed", Aufzählungslängen 88/2733/1815/17 (Stand 5.5.0), Ext-Kennung "none:...". Mit ihm 90/2739/1817/19, Kennung "slice1:...".
+- Paketmarke im Spiel: `fiddle_get("mt_ext/figuren")` (`mp_ext_pkg()`). Ohne Paket: Dorf-, Figuren- und Weltcode aus, Schalter "Extension (test)" grau mit Hinweis, `mt_ext_test_enabled()` falsch.
+- Auslieferung: Paket liegt unter `extras/MistriaTogetherExt` (nicht im Mods-Ordner); Setup mit `--ext` (Linux) bzw. `-Ext` (Windows), Uninstall entfernt beide. `tools/deploy.sh --ext` für das Labor, ohne `--ext` wird der Paketordner entfernt.
+- Regel: MOMI hat keine Abhängigkeitsangabe. Ein Paket ohne Hauptmod lädt als tote Daten; Uninstall muss beide entfernen.
+- Regel: Ein Stand, der MIT Paket gespeichert wurde, meldet ohne Paket "Invalid Save" (zz_mt-Einträge). Ein Stand ohne Paket (0 zz_mt) lädt mit und ohne Mod (Test: Vanilla-Spiel lädt ihn, Log "Finished load", kein Fenster).
+- Regel Labor: Bei abweichender Ext-Kennung setzt die Joinerin ihre Rolle auf aus; nach `mp_lab_ext_fake real` muss `lab.sh role b join` neu verbinden (out.json der Joinerin steht solange).
+- Regel Labor: Ereignisse sichtbar machen mit `mp_lab_ev_spam 3` auf dem Host, dann `evs` in dessen `out.json` lesen.
+- F9 (nur dokumentiert, nicht behoben): Schalter ein, dann aus: Quests, Barren und Brett-Einträge bleiben bis zum nächsten Morgen.
+- F8/B11: Umbenennung Schritt A wandert nach 5.5.2; 5.5.1 nutzt die 4.x-Bündelschlüssel (Vermerk in `plans/rename-mistria-together.md`).
+- Bekannte Grenzen: Ein Partner mit 5.5.0 wird vom Host der 5.5.1 nicht getrennt (der Host sendet nur keine Ereignisse); 5.5.0 und 5.5.1 sperren sich gegenseitig, auch ohne Paket; das Bündel aktualisiert das Paket nicht von selbst.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
+- REFINE LATER: Paket-Version im Hauptmod prüfen (Hauptmod 5.5.1 mit altem Paket); Windows-Setup mit `-Ext` im echten Windows testen; Hinweis im Spiel, wenn nur das Paket ohne Hauptmod liegt (toter Ordner).
+
+### 08.12.2026 – Abnahme 5.5.1 mit Ext-Paket (Zweig spike/ext-slice1, HEAD fc38a78, Labor 3)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc2-on.md`, Status `docs/ext-poc/STATUS-SLICE1-ACC2-ON.md`, Fotos `docs/ext-poc/slice1/acc2-on-*.png` und `acc2-off-*.png` (Hauptordner).
+- Ergebnis: Einspielen, Schalter aus (0 `zz_mt` im Protokoll), Schalter an, Titelweg Co-op, Brief (Abkürzung `mp_lab_dorf mail`), Szene 1, Tor, Reparatur mit echtem Truhenmenü (Kiste 20/20), Bauleiterin, Szene 2, Läden (Krämer kauft, Schmied um 16:30 geschlossen), Schlaf, Neuladen: bestanden. F6 und F2 bestanden (Host: "ext mismatch", "world copy not sent"; Stand der Joinerin byteweise gleich, Prüfsumme 711a0aac5229d88e).
+- Regel Labor: `hold.sh` nimmt Sekunden (400 statt 0.4 hielt die Taste 6 Minuten); `mp_lab_role` nie ohne Wert (setzt aus).
+- Regel Labor: Läden zum Stand mit `mp_xl_shop near <store> -6,22`, Taste hoch 0.25 s, dann E; Ansehen der Quest erscheint erst am Morgen danach.
+- Regel Labor: Nachweis "Weltkopie gesendet" im Host-Spielprotokoll: "world snapshot written"; "world copy not sent" bei abweichender Ext-Kennung.
+- Befunde (nur dokumentiert): Host zeigt nach F6 "Reconnecting..."/"Waiting for partner" ohne Grund; Brief-Anrede und Hinweisnamen vertauscht; Sprechername Foreman/Adeline wechselt; Uhr b 10 Minuten hinter a nach Neuverbindung (Spur stab55).
+- Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-acc2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 6e4e437a), Vergleich leer.
+- REFINE LATER: Host-Hinweis bei Ext-Abweichung mit Grund; Brief natürlich abwarten; Schmied im offenen Zustand; Namen in Hinweisen auf Partner statt eigenen Namen.
+
+### 08.12.2026 – Scheibe 1, Abnahme ohne Erweiterungspaket (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc2-off.md`, Fotos `docs/ext-poc/slice1/acc2-off-*.png` (Hauptordner). Code fc38a78 unverändert.
+- Bestanden: Titelweg Co-op dreimal (Load Game, Continue, New Game), Solo, Z2 (Längen 88/2733/1815/17), Almanach und Kochmenü ohne Platzhalter, neuer Stand 0 `zz_mt`, V2 (Vanilla-Spiel lädt Neuspiel- und Autospeicherstand ohne Paket, "Finished load"), K3 bis K5.
+- Mischversion 5.5.0/5.5.1 beide Richtungen ohne Absturz, nicht zu zweit spielbar. Host 5.5.0: Joinerin 5.5.1 bekommt die Welt, fällt dann auf Rolle aus, Host "Reconnecting…". Host 5.5.1: Joinerin 5.5.0 wartet unbegrenzt auf "Connected. Waiting…".
+- Regel Labor: Kochmenü ohne Küche per `mp_xl_shop cook` öffnen; E am Kamin zündet nur das Feuer. Vanilla-Kopie hat Titelknöpfe bei Load Game y 582.
+- Regel Labor: zweite Spielkopie (eigenes HOME, eigener `MISTRIA_LAB`, gleicher Port 7782, Relay je Version) für Mischversionstests; 5.5.0 per `git archive 4ab804b`.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
+- REFINE LATER: Versionshinweis für eine Titel-Joinerin mit anderer Version (Richtung Host 5.5.1, Joinerin 5.5.0); sichtbaren Hinweis beim Rückfall der 5.5.1-Joinerin prüfen.
+
+### 08.12.2026 – Scheibe 1, Befund M1: Joinerin prüft den Host im Titel (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-m1.md`, Status `docs/ext-poc/STATUS-SLICE1-M1.md`, Fotos `docs/ext-poc/slice1/m1-*.png` (Hauptordner, nicht im Zweig). Nur `MpTitle.gml`.
+- Ursache: die Joinerin im Titel las nie die `remote.json` des Hosts; bei anderer Erweiterung wartete sie stumm oder nahm die Weltkopie. Jetzt: `mt_title_host_verdict` vergleicht `ext`; bei Abweichung Kopie löschen, Rolle aus (einmal), Text `ext_mismatch`; "bereit" erst nach gleichem `ext`.
+- Gemessen: 5.5.0-Host gegen 5.5.1-Joinerin rot vor, grün nach der Änderung; Paket/ohne Paket in beide Richtungen Hinweis; gleiche Erweiterung spielt (mit und ohne Paket), Errors=0. 5.5.0-Joinerin gegen 5.5.1-Host bleibt stumm (nicht behebbar).
+- Regeln Labor: Mischversionen in zweiter Laborkopie (`mistria-lab5x`, eigenes HOME, 5.5.0 aus `git archive 4ab804b`). `mp_lab_role` ohne Argument setzt aus, nie zum Lesen nutzen (Status aus mp_status.json). `show_debug_message` landet in `<labor>/<instanz>/gs.out`, nicht in log.txt. Labor-Relay bleibt nach Rolle aus "verbunden": Schleifen mit einer Marke schützen.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-m1` zurückgespielt, Vergleich leer, assets.zip 66880db1.
+- REFINE LATER: Host-Hinweis, wenn eine Joinerin mit anderer Kennung beitritt (hilft auch gegen 5.5.0-Joinerinnen).

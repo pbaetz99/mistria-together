@@ -1,7 +1,7 @@
 {
     "name": "Multiplayer",
     "author": "Mistria Together",
-    "version": "5.5.0",
+    "version": "5.5.1",
     "minInstallerVersion": "0.18.0",
     "manifestVersion": 1,
     "requires_hooks": [
@@ -9,6 +9,8 @@
         "ui.menu_closed",
         "local.missing",
         "object.interact",
-        "furniture.place_guard"
+        "furniture.place_guard",
+        "game.title_entered",
+        "audio.music_selector"
     ]
 }

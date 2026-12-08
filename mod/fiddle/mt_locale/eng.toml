@@ -23,6 +23,7 @@ row_steam_off          = "Get Steam invites"
 row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
 row_npc_sync           = "Sync villagers"
+row_ext_test           = "Extension (test)"
 row_port               = "Port"
 row_interval           = "Sync interval"
 row_title_art          = "Custom title screen"
@@ -44,6 +45,9 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
 note_npc_sync          = "New: villagers do the same on both screens."
 note_npc_sync_join     = "New: only the host can change this."
+note_ext_test          = "Test only. Off by default."
+note_ext_test_join     = "Test only: the host decides."
+note_ext_test_missing  = "Needs the extension package (see the guide)."
 note_steam_locked      = "Address and port are not used over Steam."
 # Under "Custom title screen"
 note_title_art         = "Splash and artwork. Applies next time the title opens."
@@ -221,6 +225,9 @@ bond_married    = "Married to {}"
 # Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
 version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
 
+# Toast when the other player's mod, extension package or game build differs (the id lists are numbered differently); the co-op session does not run then
+ext_mismatch           = "Your mod or game version doesn't match {}'s, so you can't play together. Install the same packages on both PCs."
+
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
 
@@ -235,6 +242,11 @@ title_wait_start = "Connected. Waiting for your partner to start the game..."
 title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
 title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm with Play over Steam ticked. Or untick Play over Steam in Settings > Co-op and use their address."
 
+# Shop stands of the extension area: closed before opening time ({} = the opening hour), after closing time, or the merchant is away
+xl_early = "Closed for now. Opens at {}."
+xl_late  = "Closed for today. Opens at {} tomorrow."
+xl_away  = "Nobody is here right now."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]
@@ -246,4 +258,5 @@ port          = "Port"
 sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
 npc_sync3     = "Sync villagers"
+ext_test      = "Extension (test)"
 diag_reports  = "Send diagnostic reports"

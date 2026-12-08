@@ -1,0 +1,19 @@
+[mt_s1_foreman_wait]
+kind = "gameplay_triggered"
+portrait = "neutral"
+local = "Placeholder: We need stone and wood for the landslide. Put it all into the donation box next to me."
+
+[mt_s1_foreman_done]
+kind = "gameplay_triggered"
+portrait = "happy"
+local = "Placeholder: That is everything we need. Stand back, we will clear the road now!"
+
+[mt_s1_foreman_idle]
+kind = "gameplay_triggered"
+portrait = "happy"
+local = "Placeholder: The road is open again. Thank you both!"
+
+[mt_s1_foreman_closed]
+kind = "gameplay_triggered"
+portrait = "neutral"
+local = "Placeholder: There is nothing to repair here yet."

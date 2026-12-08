@@ -1,0 +1,18 @@
+scene(zz_mt_dorf);
+place_actor(ari, east, szene_herz_ari);
+place_actor(adeline, south, szene_ankunft_1);
+camera_position(ari);
+sim {
+	{
+		wait(0.25);
+		fade_in(2);
+	}
+	{
+		wait(1.5);
+		next_line();
+	}
+}
+close_textbox();
+write_world_fact("mt_s1_herz_probe_done", true);
+wait(0.5);
+fade_out(2);

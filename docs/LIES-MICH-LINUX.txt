@@ -77,6 +77,18 @@ Nach einem Update von Fields of Mistria selbst: setup.sh noch einmal starten. Da
 Immer den neuesten Ordner nehmen, nicht einen alten. setup.sh stellt eine neuere Version nicht zurück.
 
 
+Erweiterung (Test, freiwillig)
+------------------------------
+Nur wenn ihr die "Extension (test)" im Co-op-Menü ausprobieren wollt. Ohne sie ändert sich im Spiel nichts.
+Im Paket liegt neben dem Ordner Multiplayer ein Ordner extras/MistriaTogetherExt.
+1. Das Spiel schließen.
+2. Im entpackten Paket im Terminal starten:  bash setup.sh --ext
+Beide PCs brauchen dieselben Pakete.
+Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen. Spätere setup.sh-Läufe erneuern das Paket von selbst, solange es eingebaut ist.
+Wieder entfernen: den Ordner MistriaTogetherExt neben dem Ordner Multiplayer in ~/.local/share/MistriaMultiplayer/momi-home/mistria-mods löschen und setup.sh starten.
+Ein Spielstand, der mit dem Paket gespeichert wurde, lässt sich ohne das Paket nicht laden ("Invalid Save").
+
+
 Wenn es nicht klappt
 --------------------
 - Läuft das Verbindungsprogramm? Im Terminal:

@@ -124,6 +124,7 @@ function mp_world_serialize() {
         has_farm_terrain: farm_terrain_saved,
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
         farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves mt_farm_lock)
+        ext:              mp_ext_id(),           // the copy names locations by number (MpExt.gml mp_ext_snapshot_ok)
     };
 
     var snapshot = {
@@ -707,7 +708,13 @@ function mp_world_tick() {
         var req = mp_dir() + "/mp_snap_request";
         // Keep the request while the host is in the end-of-day screen (no player object): answer afterwards.
         if file_exists(req) && instance_exists(obj_ari) {
+            // The copy names locations and items by number: only a partner of the same extension gets it (MpExt.gml). Until her state
+            // has been judged the request waits; for one with another extension (or none) it is dropped, she keeps her own world.
+            var _ok = global[$ "mp_ext_partner_ok"];
+            if _ok == undefined { return; }
             file_delete(req);
+            global.mp_ext_partner_ok = undefined;
+            if !_ok { show_debug_message("[MT] world copy not sent: the partner's extension is not ours '" + mp_ext_id() + "'"); return; }
             mp_world_serialize();
             save_json_file(mp_dir() + "/mp_snap_ready", { ok: true });
         }
@@ -723,6 +730,8 @@ function mp_world_tick() {
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {
             show_debug_message("[MT] apply: no world_snapshot.json in " + mp_dir());
+        } else if !mp_ext_snapshot_ok(snap) {
+            show_debug_message("[MT] apply: copy skipped, the host's extension is not ours '" + mp_ext_id() + "'");
         } else if mp_world_snapshot_stale(snap) {
             // A copy from before the host's night (received while she slept) would roll the joiner's morning back
             // for one fade; the day tick asks for a fresh one, and MP_RESYNC_RETRY_TICKS is the net when it already has.

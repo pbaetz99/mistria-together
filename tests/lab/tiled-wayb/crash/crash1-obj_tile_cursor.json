@@ -1,0 +1,4 @@
+{
+  "context": null,
+  "report": "runtime error: type error, expected i64, found undefined\nVM backtrace:\n   0: assets/gml/objects/tile_cursors/obj_tile_cursor.gml:14\n   1: <callback 0x56469fb48a00>\n   2: assets/gml/objects/characters/obj_ari.gml:78\n   3: <callback 0x56469fb489b0>\n   4: assets/gml/objects/Game.gml:705: type error, expected i64, found undefined"
+}

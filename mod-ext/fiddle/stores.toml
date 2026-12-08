@@ -1,0 +1,40 @@
+# The two shops of the example village (AP3). Hours and merchant presence are in MpExtLaden.gml, not here.
+# Grocer: own herb and bread, game goods, two daily picks (a seed of world id + day: same on both players), the stew recipe as a scroll.
+[zz_mt_kraemer]
+	name = "Placeholder Grocer"
+
+	[[zz_mt_kraemer.categories]]
+		icon = "spr_ui_store_category_icon_ingredients"
+		constant_stock = [
+			"zz_mt_kraut",
+			"zz_mt_brot",
+			"sugar",
+		]
+
+	[[zz_mt_kraemer.categories]]
+		icon = "spr_ui_store_category_icon_seeds"
+		target_selections = 2
+		random_stock = [
+			"seed_turnip",
+			"seed_potato",
+			"seed_cabbage",
+			"seed_strawberry",
+		]
+
+	[[zz_mt_kraemer.categories]]
+		icon = "spr_ui_store_category_icon_cooking_recipes"
+		constant_stock = [
+			{ recipe_scroll = "zz_mt_eintopf" },
+		]
+
+# Smith: own crystal; the ingot only once the road is repaired (fact of MpExtDorf.gml).
+[zz_mt_schmied]
+	name = "Placeholder Smith"
+
+	[[zz_mt_schmied.categories]]
+		icon = "spr_ui_store_category_icon_materials"
+		constant_stock = [
+			"zz_mt_kristall",
+			{ item = "zz_mt_barren", requirements = { world_fact_is = { mt_s1_road_fixed = true } } },
+			"copper_ingot",
+		]

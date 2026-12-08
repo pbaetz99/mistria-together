@@ -1,0 +1,10 @@
+[mt_s1_repair]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Placeholder: The landslide is cleared. The road is open!"
+next = "1"
+
+[mt_s1_repair.1]
+portrait = "neutral"
+local = "Placeholder: The hamlet is just ahead. Let us go and meet them."

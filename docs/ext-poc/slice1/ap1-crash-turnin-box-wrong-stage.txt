@@ -1,0 +1,12 @@
+Absturz 08.12.2026 (Labor 3, Spiel b), Meldung des Spiels:
+runtime error: `undefined` does not allow indexing
+VM backtrace:
+   0: assets/gml/scripts/GameplaySystems/Data/Grid/GridActions/Interact.gml:754
+   1: assets/gml/objects/objects/obj_node_renderer.gml:758
+   2: assets/gml/scripts/Player/AriFsm.gml:584
+   3: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:150
+   4: assets/gml/objects/characters/obj_ari.gml:1782
+Ursache: E auf eine TurnInBox, obwohl die Quest nicht auf der Stufe mit supplied_items stand (Interact.gml:754 liest
+`tasks.get(current_stage).requirements[SuppliedItems][0]`). Entstand nur im Labor: Test-Op `reset` hatte die Quest neu
+gestartet (Stufe 0), die alte Kiste stand noch. Im Spiel schreibt das Spiel die Kiste erst beim Start der Stufe 2.
+Regel: nie E auf eine Abgabekiste, solange die Quest nicht auf ihrer Kistenstufe steht; Lab-Reset immer mit Kiste entfernen und neu bis Stufe 2 spielen.

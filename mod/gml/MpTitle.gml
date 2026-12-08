@@ -328,7 +328,13 @@ function mt_title_wait_tick(_f) {
     _f.poll = MT_TITLE_POLL_FRAMES;
     mt_status_refresh();
     var _s = mt_title_wait_state(_f);
-    if (_f.role == "join") { mt_title_world_tick(_f); }
+    if (_f.role == "join") {
+        mt_title_world_tick(_f);
+        // She starts only on a host she has judged to run the same extension (a copy that is already here may be from another one);
+        // after a mismatch the page keeps its text until she goes Back.
+        if (_f[$ "bad"] != undefined) { _s = { text: _f.bad, ready: false }; }
+        else if (_s.ready && _f[$ "host_ok"] != true) { _s = { text: mt_str("title_wait_start"), ready: false }; }
+    }
     if (_s.ready) {
         _f.popup.close();
         _f.stage = "choose";
@@ -340,6 +346,34 @@ function mt_title_wait_tick(_f) {
         _f.popup.body.set_height(max(_f.body_h, _f.popup.body_text.measure().y + 12));
         _f.popup.refresh_backplate_height();
     }
+}
+
+// Joiner on the waiting page: the smallest state the host can judge (player_id, mver, ext, t; no ARI, the game is not in a world). His game
+// answers a world request only after it has judged her ext (mp_world_tick); without a state from her both would wait for each other.
+// "t" moves with every write, or the host does not trust the state (mp_state_is_stale).
+function mt_title_write_state() {
+    var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: false, t: ++global.mp_out_t };
+    try { save_text_file(mp_dir() + "/out.json", json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
+}
+
+// Joiner on the waiting page: the verdict on the host's state in remote.json, as the world reads it (mp_read_state): true same ext, false another
+// ext (a 4.x or 5.5.0 host sends none), undefined nothing to judge yet. A state whose counter has not moved is the file of the last session.
+function mt_title_host_verdict(_f) {
+    var _p = mp_dir() + "/remote.json", _d = undefined;
+    if (!file_exists(_p)) { return undefined; }
+    try { _d = json_parse(read_text_file(_p)); } catch (_e) { return undefined; }
+    var _all = is_struct(_d) ? _d[$ "players"] : undefined;
+    if (!is_array(_all)) { return undefined; }
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _s = _all[_i];
+        if (!is_struct(_s) || string(_s[$ "player_id"]) == mp_client_id()) { continue; }
+        if (mp_state_is_stale(_s)) { return undefined; }
+        var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
+        if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
+        _f.host_name = string(_s[$ "name"] ?? "");
+        return string(_s[$ "ext"] ?? "") == mp_ext_id();
+    }
+    return undefined;
 }
 
 // Joiner on the waiting page: ask the host's relay for the world again every few seconds (the file mp_resync, as in the world;
@@ -354,6 +388,20 @@ function mt_title_world_tick(_f) {
         _f.ask = MT_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
         return;
     }
+    var _v = mt_title_host_verdict(_f);
+    if (_v == false) { // another extension or mod version: no copy is taken (a late one too), the helper is let go once (as in the world, MpExt.gml)
+        var _cp = mp_dir() + "/mp_apply_world";
+        if (file_exists(_cp)) { file_delete(_cp); }
+        if (_f[$ "bad"] == undefined) {
+            var _n = _f[$ "host_name"] ?? "";
+            _f.bad = mt_tr("ext_mismatch", [_n == "" ? mt_str("partner_unknown") : _n]);
+            show_debug_message("[MT] title: host ext differs, ours is '" + mp_ext_id() + "'");
+            mt_set_role("off");
+        }
+        return;
+    }
+    if (_v == true) { _f.host_ok = true; }
+    mt_title_write_state();
     _f.ask -= MT_TITLE_POLL_FRAMES;
     if (_f.ask > 0) { return; }
     _f.ask = MT_TITLE_ASK_FRAMES;
