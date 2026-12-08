@@ -8,7 +8,8 @@
 #include "golden.h"
 
 static mp_snap_rx RX;
-static mp_snap_tx TX;
+static mp_files RXF, TXF;   /* the folder of each side (files.h) */
+static mp_snap_tx TX, TX2;
 static char RXD[340];   /* the receiving side of a link test writes here, as on another PC */
 static uint64_t MONO = 1000;
 static int LINK_UP = 1, TO_RX;
@@ -72,8 +73,10 @@ static void chunk(uint8_t id, int32_t seq, const uint8_t *data, size_t n)
 static void rx_new(void)
 {
     fresh();
-    MP_CHECK(mp_snap_rx_init(&RX, MP, &LOG) == MP_OK);
+    MP_CHECK(mp_files_init(&RXF, MP, plat_wall_ms(), "file") == MP_OK && mp_snap_rx_init(&RX, &RXF, &LOG) == MP_OK);
 }
+/* the receiving end of a link test, in its own folder */
+static void rx_at(const char *dir) { MP_CHECK(mp_files_init(&RXF, dir, plat_wall_ms(), "file") == MP_OK && mp_snap_rx_init(&RX, &RXF, &LOG) == MP_OK); }
 #define WORLD   P(MP, MP_SNAP_WORLD_NAME)
 #define TERRAIN P(MP, MP_SNAP_TERRAIN_NAME)
 
@@ -214,8 +217,10 @@ static void tx_new(void)
     TO_RX = 0;
     snprintf(RXD, sizeof RXD, "%s/rx", ROOT);
     MP_CHECK(t_mkdir(RXD) == 0);
-    mp_snap_env env = { MP, f_send, f_mono, f_stamp, NULL, &LOG };
-    MP_CHECK(mp_snap_tx_init(&TX, &env) == MP_OK);
+    mp_snap_env env = { &TXF, f_send, f_mono, NULL, &LOG };
+    MP_CHECK(mp_files_init(&TXF, MP, plat_wall_ms(), "file") == MP_OK && mp_snap_tx_init(&TX, &env) == MP_OK);
+    env.files = NULL;
+    MP_CHECK(mp_snap_tx_init(&TX2, &env) == MP_E_ARG && mp_snap_rx_init(&RX, NULL, &LOG) == MP_E_ARG);
 }
 static void ticks(unsigned n, unsigned step_ms)
 {
@@ -264,14 +269,13 @@ static void a_ready_file_older_than_the_request_is_not_taken_for_an_answer(void)
     tx_new();
     mp_snap_tx_request(&TX);
     MP_CHECK(t_exists(REQUEST));
-    plat_stamp asked;
-    MP_CHECK(plat_file_stamp(REQUEST, &asked) == MP_OK);
     put(WORLD, "", 0);
     puts_(READY, "stale");
-    set_mtime(READY, (uint64_t)(asked.mtime_ns / 1000000) - 60000);
+    int64_t asked = TXF.asked_ns;
+    TXF.asked_ns = INT64_MAX;                         /* the request is newer than the ready file (files.h keeps its write time) */
     ticks(10, 100);
     MP_CHECK(t_exists(READY) && NOUT == 0);           /* ignored, still waiting */
-    set_mtime(READY, (uint64_t)(asked.mtime_ns / 1000000) + 1);
+    TXF.asked_ns = asked;
     ticks(1, 100);
     MP_CHECK(!t_exists(READY) && NOUT == 3);          /* a fresh answer is taken */
     mp_snap_tx_close(&TX);
@@ -347,7 +351,7 @@ static void a_link_that_takes_nothing_gets_the_same_packet_again(void)
     LINK_UP = 0;
     ticks(5, 100);
     MP_CHECK(NOUT == 0 && mp_snap_tx_busy(&TX));
-    MP_CHECK(mp_snap_rx_init(&RX, RXD, &LOG) == MP_OK);   /* the other end of the link */
+    rx_at(RXD);                                       /* the other end of the link */
     TO_RX = 1;
     LINK_UP = 1;
     ticks(1, 100);
@@ -392,7 +396,7 @@ static void test_snapflow_golden(void)
             }
         }
         /* and the receiving side makes the same files of the relay's packets */
-        MP_CHECK(mp_snap_rx_init(&RX, RXD, &LOG) == MP_OK);
+        rx_at(RXD);
         for (int i = 0; i < want && 4 + i < nw; i++) {
             int n = golden_hex(w[4 + i], gp, sizeof gp);
             if (n > 0)

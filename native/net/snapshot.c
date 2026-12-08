@@ -1,55 +1,36 @@
 /* World snapshot, see snapshot.h. */
 #include "snapshot.h"
 #include "mp_err.h"
-#include <stdio.h>
 #include <string.h>
 
-static const char *const NAMES[MP_SNAP_FILES] = { MP_SNAP_WORLD_NAME, MP_SNAP_TERRAIN_NAME };
-
-static int path_of(char *out, const char *dir, const char *name, const char *suffix)
-{
-    return snprintf(out, PLAT_PATH_MAX, "%s/%s%s", dir, name, suffix) < (int)PLAT_PATH_MAX ? MP_OK : MP_E_LIMIT;
-}
-
-static int copy_dir(char *dst, const char *dir)
-{
-    size_t n = dir ? strlen(dir) : 0;
-    if (!dir || n == 0)
-        return MP_E_ARG;
-    if (dir[n - 1] == '/' || dir[n - 1] == '\\')
-        n--;
-    if (n > MP_SNAP_DIR_MAX)
-        return MP_E_LIMIT;
-    memcpy(dst, dir, n);
-    dst[n] = 0;
-    return MP_OK;
-}
+static const char *const NAMES[MP_SNAP_FILES] = { MP_SNAP_WORLD_NAME, MP_SNAP_TERRAIN_NAME };   /* for the log; index: file id - 1 */
 
 /* ---------- receiving side ---------- */
 
-int mp_snap_rx_init(mp_snap_rx *r, const char *mp_dir, const mp_log *log)
+int mp_snap_rx_init(mp_snap_rx *r, mp_files *files, const mp_log *log)
 {
-    if (!r)
+    if (!r || !files)
         return MP_E_ARG;
     memset(r, 0, sizeof *r);
+    r->files = files;
     r->log = log;
     for (unsigned i = 0; i < MP_SNAP_FILES; i++)
         r->f[i].fh.h = -1;
-    return copy_dir(r->dir, mp_dir);
+    return MP_OK;
 }
 
 /* CloseOne */
 static void close_one(mp_snap_rx *r, unsigned i, int delete_part)
 {
     mp_snap_file *f = &r->f[i];
-    char part[PLAT_PATH_MAX];
     if (!f->open)
         return;
-    plat_fs_close(&f->fh);
+    if (delete_part)
+        mp_snap_part_drop(r->files, (uint8_t)(i + 1u), &f->fh);
+    else
+        plat_fs_close(&f->fh);
     f->open = f->active = 0;
     f->next = f->chunks = f->bytes = f->got = 0;
-    if (delete_part && path_of(part, r->dir, NAMES[i], ".part") == MP_OK)
-        (void)plat_file_remove(part);
 }
 
 /* CleanupSnapshot */
@@ -64,7 +45,6 @@ static void cleanup(mp_snap_rx *r, int delete_parts)
 
 static void on_begin(mp_snap_rx *r, const mp_msg *m)
 {
-    char part[PLAT_PATH_MAX];
     if ((m->file_id != MP_SNAP_WORLD && m->file_id != MP_SNAP_TERRAIN) || m->chunks < 0 || m->bytes < 0 ||
         (uint32_t)m->bytes > MP_MAX_SNAPSHOT_FILE_BYTES || m->chunks > m->bytes || (m->bytes == 0 && m->chunks != 0) ||
         (m->bytes > 0 && m->chunks == 0)) {
@@ -81,8 +61,7 @@ static void on_begin(mp_snap_rx *r, const mp_msg *m)
     }
     f->begun = 1;
     /* FileMode.Create: a fresh file; an old .part (or a link someone put there) goes first, the open follows no link */
-    if (path_of(part, r->dir, NAMES[i], ".part") != MP_OK || plat_file_remove(part) != MP_OK ||
-        plat_fs_open(&f->fh, part, PLAT_FS_NEW) != MP_OK) {
+    if (mp_snap_part_open(r->files, m->file_id, &f->fh) != MP_OK) {
         mp_logf(r->log, MP_LOG_ERROR, "[CLIENT] snap_begin %s: cannot write the part file.", NAMES[i]);
         return;   /* begun but never complete: snap_done rejects the snapshot */
     }
@@ -95,7 +74,6 @@ static void on_begin(mp_snap_rx *r, const mp_msg *m)
 
 static void on_end(mp_snap_rx *r, const mp_msg *m)
 {
-    char part[PLAT_PATH_MAX], final[PLAT_PATH_MAX];
     if (m->file_id != MP_SNAP_WORLD && m->file_id != MP_SNAP_TERRAIN)
         return;   /* a null name, or one off the list: nothing of ours is open under it */
     unsigned i = m->file_id - 1u;
@@ -106,12 +84,10 @@ static void on_end(mp_snap_rx *r, const mp_msg *m)
         return;
     }
     close_one(r, i, 0);
-    if (path_of(part, r->dir, NAMES[i], ".part") != MP_OK || path_of(final, r->dir, NAMES[i], "") != MP_OK ||
-        plat_fs_rename(part, final, 0) != MP_OK) {
+    if (mp_snap_part_commit(r->files, m->file_id, &f->fh) != MP_OK) {   /* removes the part itself */
         /* counted as complete only once it is in place; it stays active so snap_done rejects the snapshot */
         mp_logf(r->log, MP_LOG_ERROR, "[CLIENT] snap_end %s: cannot move the file into place.", NAMES[i]);
         f->active = 1;
-        (void)plat_file_remove(part);
         return;
     }
     f->active = 0;
@@ -120,7 +96,6 @@ static void on_end(mp_snap_rx *r, const mp_msg *m)
 
 static void on_done(mp_snap_rx *r)
 {
-    char apply[PLAT_PATH_MAX];
     int ok = r->in_progress && r->f[MP_SNAP_WORLD - 1].done;
     for (unsigned i = 0; i < MP_SNAP_FILES; i++)
         if (r->f[i].active || r->f[i].begun != r->f[i].done)   /* every file the host announced is complete, a dropped one included */
@@ -130,7 +105,7 @@ static void on_done(mp_snap_rx *r)
         cleanup(r, 1);
         return;
     }
-    if (path_of(apply, r->dir, "mp_apply_world", "") != MP_OK || plat_file_write_atomic(apply, "", 0, 0) != MP_OK) {
+    if (mp_snap_apply(r->files) != MP_OK) {
         mp_logf(r->log, MP_LOG_ERROR, "[CLIENT] snap_done: cannot write mp_apply_world.");
         return;
     }
@@ -178,22 +153,15 @@ void mp_snap_rx_close(mp_snap_rx *r)
 
 /* ---------- sending side ---------- */
 
-static int tx_stamp(const mp_snap_tx *t, const char *path, plat_stamp *out)
-{
-    return t->env.stamp ? t->env.stamp(t->env.ctx, path, out) : plat_file_stamp(path, out);
-}
-
 int mp_snap_tx_init(mp_snap_tx *t, const mp_snap_env *env)
 {
-    if (!t || !env || !env->send || !env->mono_ms)
+    if (!t || !env || !env->files || !env->send || !env->mono_ms)
         return MP_E_ARG;
     memset(t, 0, sizeof *t);
     t->env = *env;
     for (unsigned i = 0; i < MP_SNAP_FILES; i++)
         t->fh[i].h = -1;
-    int r = copy_dir(t->dir, env->dir);
-    t->env.dir = t->dir;
-    return r;
+    return MP_OK;
 }
 
 /* SnapshotRequestGate.End */
@@ -212,8 +180,6 @@ static void tx_end(mp_snap_tx *t)
 
 void mp_snap_tx_request(mp_snap_tx *t)
 {
-    char path[PLAT_PATH_MAX];
-    plat_stamp st;
     if (!t)
         return;
     uint64_t now = t->env.mono_ms(t->env.ctx);
@@ -229,38 +195,28 @@ void mp_snap_tx_request(mp_snap_tx *t)
         return;
     }
     t->drop_logged = 0;
-    if (path_of(path, t->dir, "mp_snap_ready", "") == MP_OK)
-        (void)plat_file_remove(path);
     t->phase = MP_SNAP_TX_WAIT;
     t->started = now;
-    if (path_of(path, t->dir, "mp_snap_request", "") != MP_OK || plat_file_write_atomic(path, "{}", 2, 0) != MP_OK ||
-        tx_stamp(t, path, &st) != MP_OK) {
+    if (mp_snap_ask(t->env.files) != MP_OK) {   /* removes an old mp_snap_ready, writes mp_snap_request */
         mp_logf(t->env.log, MP_LOG_ERROR, "[HOST] Snapshot failed: cannot write mp_snap_request.");
         tx_end(t);
-        return;
     }
-    t->asked_ns = st.mtime_ns;
 }
 
 static void tx_wait(mp_snap_tx *t, uint64_t now)
 {
-    char path[PLAT_PATH_MAX];
-    plat_stamp st;
     /* a ready file older than this request answers an earlier one the game finished late; it is not this world */
-    if (path_of(path, t->dir, "mp_snap_ready", "") != MP_OK || tx_stamp(t, path, &st) != MP_OK || st.mtime_ns < t->asked_ns) {
+    if (!mp_snap_answered(t->env.files)) {
         if (now - t->started > MP_SNAP_TIMEOUT_MS) {
             mp_logf(t->env.log, MP_LOG_ERROR, "[HOST] The game did not write a snapshot within %u s; the partner gets no world this time.",
                     MP_SNAP_TIMEOUT_MS / 1000u);
-            if (path_of(path, t->dir, "mp_snap_request", "") == MP_OK)
-                (void)plat_file_remove(path);
+            mp_snap_give_up(t->env.files);
             tx_end(t);
         }
         return;
     }
-    (void)plat_file_remove(path);
     for (unsigned i = 0; i < MP_SNAP_FILES; i++)
-        t->have[i] = path_of(path, t->dir, NAMES[i], "") == MP_OK && plat_fs_open(&t->fh[i], path, PLAT_FS_READ) == MP_OK &&
-                     plat_fs_size(&t->fh[i], &t->size[i]) == MP_OK;
+        t->have[i] = mp_snap_open(t->env.files, (uint8_t)(i + 1u), &t->fh[i]) == MP_OK && plat_fs_size(&t->fh[i], &t->size[i]) == MP_OK;
     if (!t->have[0]) {   /* no world file: nothing to send */
         tx_end(t);
         return;
