@@ -72,17 +72,18 @@ static void say(const char *fmt, ...)
 
 static WCHAR exedir[500];                                       /* folder of this program, no trailing backslash */
 static WCHAR dirw[700];                                         /* <LOCALAPPDATA>\FieldsOfMistria\momi_mp */
+static WCHAR appw[700];                                         /* <LOCALAPPDATA>\MistriaMultiplayer: the net part's home, outside the game's data tree */
 static char dir8[700];                                          /* the same as the loader must hand it to the net part (ASCII here) */
 static void *us;
 
 static unsigned wlen(const WCHAR *s) { unsigned n = 0; while (s[n]) n++; return n; }
 static void wcat(WCHAR *d, const WCHAR *s) { d += wlen(d); while ((*d++ = *s++)) {} }
 static void wcat_a(WCHAR *d, const char *s) { d += wlen(d); while ((*d++ = (WCHAR)(unsigned char)*s++)) {} }
-static WCHAR *wp(const char *rel)                               /* dirw\rel; two buffers, so a copy has source and target */
+static WCHAR *wp(const char *rel)                               /* dirw\rel, net\... below appw; two buffers, so a copy has source and target */
 {
     static WCHAR b[2][900]; static int k;
     WCHAR *o = b[k ^= 1];
-    o[0] = 0; wcat(o, dirw); wcat(o, u"\\"); wcat_a(o, rel);
+    o[0] = 0; wcat(o, strncmp(rel, "net\\", 4) && strcmp(rel, "net") ? dirw : appw); wcat(o, u"\\"); wcat_a(o, rel);
     return o;
 }
 static uint64_t now_ms(void) { return GetTickCount64(); }
@@ -122,7 +123,7 @@ static void rm_tree(const WCHAR *path)                          /* files and fol
     }
     RemoveDirectoryW(path);
 }
-static void fresh(void) { rm_tree(dirw); CreateDirectoryW(dirw, NULL); }   /* shim_state, net\, markers, logs: all gone */
+static void fresh(void) { rm_tree(dirw); CreateDirectoryW(dirw, NULL); rm_tree(wp("net")); }   /* shim_state, net\, markers, logs: all gone */
 static void install_from(const WCHAR *src, const char *ver, int make_current)
 {
     char rel[100];
@@ -480,6 +481,12 @@ static int case_load(void)
     fresh(); install("1.0", 0); CreateDirectoryW(wp("net\\mpnet-6.0.dll"), NULL); put("net\\current", "6.0\n");   /* a folder of that name */
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
 
+    /* a net part inside the game's data tree (where the game's own file calls may write) is never loaded; ".\\net" is dirw\net */
+    WCHAR fake[600];
+    fake[0] = 0; wcat(fake, exedir); wcat(fake, u"\\mpnet_fake.dll");
+    fresh(); CreateDirectoryW(wp(".\\net"), NULL); CopyFileW(fake, wp(".\\net\\mpnet-1.0.dll"), 0); put(".\\net\\current", "1.0\n");
+    CHECK(there(".\\net\\mpnet-1.0.dll") && run_child("clean", 0, NULL) == 0 && state_is("none", NULL) && count_of("fakenet.log", "start") == 0);
+
     SetEnvironmentVariableW(u"FAKENET_BAD", u"abi@7.0");                       /* net part built for another loader */
     fresh(); install("7.0", 1);
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("abi_mismatch", NULL) && !there("net.running") && !there("net\\last_good"));
@@ -651,11 +658,12 @@ static int run(void)
         SetEnvironmentVariableW(u"LOCALAPPDATA", lad);
     } else if (!GetEnvironmentVariableW(u"LOCALAPPDATA", lad, 600)) return 98;
     dirw[0] = 0; wcat(dirw, lad); wcat(dirw, u"\\FieldsOfMistria\\momi_mp");
+    appw[0] = 0; wcat(appw, lad); wcat(appw, u"\\MistriaMultiplayer");
     for (unsigned i = 0; i <= wlen(dirw); i++) dir8[i] = (char)dirw[i];
     if (strcmp(mode, "foreign") && strcmp(mode, "run")) {       /* the folder a mod would have made; the foreign case proves the proxy makes none */
         WCHAR g[700];
         g[0] = 0; wcat(g, lad); wcat(g, u"\\FieldsOfMistria");
-        CreateDirectoryW(g, NULL); CreateDirectoryW(dirw, NULL);
+        CreateDirectoryW(g, NULL); CreateDirectoryW(dirw, NULL); CreateDirectoryW(appw, NULL);   /* appw: the setup's folder */
     }
 
     proxy = GetModuleHandleW(u"steam_api64.dll");
