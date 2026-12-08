@@ -19,6 +19,12 @@ steht am Ende von Abschnitt 6 und gilt nicht als ausgeliefert.
 - Im Labor (Linux, zwei echte Spiele) vorher rot, nachher grün; Kosten 0,032 ms je Bild; Stresstest S1 und S9 je fünfmal alt und neu: die seltenen Ausfälle (je 1 von 5) gibt es auch ohne die Hülle, mit ihr 0 von 10.
 - Nicht geprüft: Windows; ein Bewohner auf eine gesperrte Zelle im selben Raum stürzt weiterhin ab (nur durch die Laborhilfe erzeugt). Bericht: `tests/lab/runs/2026-12-08-s07.md`.
 
+## 0b. Stand 08.12.2026: S05 Szenen-Warten, zweiter Laborlauf (Zweig v6/s05-szenen, nicht gemergt)
+
+- Wer an einer Szene wartet, kann sie nach 15 s Freisein per Knopf „Play alone“ allein spielen; sonst wartet sie, bis die Partnerin da ist. Im Labor (Linux, zwei echte Spiele) wartet die Szene als Auslöser, als fällige Szene und im Quest-Bereich, mit dem Host und mit der Joinerin als Wartender, und startet auf beiden, sobald die Partnerin im Raum steht.
+- Kommt die Partnerin mitten in eine Allein-Szene, zählen Herzen und Gold nicht doppelt (gemessen in beiden Richtungen). Nichts wurde rot, der Code blieb unverändert.
+- Nicht geprüft: Windows; Szenen aus einem echten Gespräch (ST6), zwei Quest-Bereiche (ST7), Siegelraum (ST9), Mine, Bett und Ladebild; Rendezvous mit echtem Bewohner; ob die Joinerin die Renown der Museumsquest nach dem Tageswechsel bekommt. Bericht: `tests/lab/runs/2026-12-08-s05-lab.md`.
+
 ## 1. Wie es funktioniert
 
 - Der Mod läuft im Spiel und schreibt JSON-Dateien in den Ordner `momi_mp` im Datenordner des Spiels. Seit beta3.2 schreibt
