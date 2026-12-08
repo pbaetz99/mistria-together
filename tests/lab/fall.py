@@ -345,18 +345,19 @@ def zeile(key):
 # ---------------------------------------------------------------- scene flow
 
 def ausloesen(lab, s, sc, ausl, ort):
-    """Start the scene on side s through the game's own path for this trigger kind."""
+    """Start the scene on side s through the game's own path for this trigger kind. Returns the location id when the
+    mod parks it as a due scene (it then starts on both once both are in that room)."""
     if ausl == "quest_bereich":
         lab.goto(s, ort)  # entering the area is the trigger
-    elif ausl == "ausloeser_objekt":
-        lab.goto(s, ort or "town")
+        return None
+    lab.goto(s, ort or "town")
+    if ausl == "ausloeser_objekt":
         lab.call(s, "mp_lab_trigger", sc)
-    elif ausl in ("date", "code_run", "code_objekt"):
-        lab.goto(s, ort or "town")
-        lab.call(s, "mp_lab_due", sc, "direct")
-    else:  # gespraech, fest, siegel, code_request: the game calls request_scene
-        lab.goto(s, ort or "town")
-        lab.call(s, "mp_lab_due", sc)
+        return None
+    # dates and code starts use run_scene, talks, tablets and festivals request_scene
+    r = lab.call(s, "mp_lab_due", sc, *(["direct"] if ausl in ("date", "code_run", "code_objekt") else []))
+    due = [d for d in (r or {}).get("due", []) if isinstance(d, dict) and d.get("sc") == sc] if isinstance(r, dict) else []
+    return due[0].get("loc") if due else None
 
 
 def szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, verbunden):
@@ -364,9 +365,18 @@ def szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, verbunden):
     the end on both sides. Returns (runs per side, waits, joined_again, mark)."""
     p = other(t)
     m = lab.marke()
-    ausloesen(lab, t, sc, ausl, ort)
+    try:
+        due_loc = ausloesen(lab, t, sc, ausl, ort)
+    except LabFehler as e:
+        if "Std.gml" not in str(e):
+            raise
+        return None, [], False, m  # the original game throws in the scene's first step (villager not in the room)
     t0 = time.time()
     waits, wait, geholt, beigetreten = [], None, False, False
+    if due_loc is not None:
+        wait = {"seit": t0, "bis_ausweg": None}
+        waits.append(wait)
+        lab.p(f"{t}: Szene faellig in Ort {due_loc}, wartet auf beide")
     while time.time() - t0 < SZENE_MAX:
         if any(lab.out(s).get("cs") for s in SEITEN):
             lab.weiter()
@@ -385,12 +395,18 @@ def szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, verbunden):
         if wait is not None and not geholt and (wait["bis_ausweg"] is not None or time.time() - wait["seit"] > WARTE_MAX + 5):
             wait["dauer"] = time.time() - wait["seit"]
             if not verbunden:
-                lab.frei(t)  # her window "keep waiting" closes; the wait goes on until she is back
+                lab.sh("key", t, "Escape")  # "Play alone" window: keep waiting (e would pick "Play alone")
+                time.sleep(1)
                 lab.beitreten()
                 verbunden = beigetreten = True
             lab.frei(p, 8)  # e on her offer is "Go there"
             if not lab.out(p).get("cs") and lab.out(p).get("location_id") != lab.out(t).get("location_id"):
-                lab.goto(p, ort or "town")  # the partner comes over herself
+                if due_loc is not None:
+                    lab.call(p, "mp_lab_goto", due_loc)
+                    time.sleep(3)
+                    lab.frei(p, 10)
+                else:
+                    lab.goto(p, ort or "town")  # the partner comes over herself
             geholt = True
         if sum(lab.laeufe(m, sc).values()) and not any(o[s].get("cs") for s in SEITEN):
             time.sleep(4)
@@ -442,6 +458,10 @@ def szene_fall(lab, r, konst):
         lab.trennen()
     vor = {s: lab.stand(s, q, sc) for s in SEITEN}
     laeufe, waits, beigetreten, m = szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, konst != "F")
+    if laeufe is None:
+        if konst == "F":
+            lab.beitreten()
+        return "offen", ["Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner"], []
     lab.p(f"Laeufe {laeufe}, Warten {[round(w.get('bis_ausweg') or -1) for w in waits]}")
     if not sum(laeufe.values()) and not waits:
         if konst == "F":
@@ -555,7 +575,7 @@ def quest_fall(lab, typ, r, konst):
     if lab.stand(t, q).get("stage") == "none":
         return "offen", [f"quest start {q} greift nicht"], []
     waits, ernte, tag, g = [], {}, False, []
-    zaehler = klasse == "gemeinsam_zaehler"
+    zaehler = klasse == "gemeinsam_zaehler" and konst != "F"  # F: no day change while she is away, only at the end
     for si, st in enumerate(d["stages"]):
         cut = [x for x in st.get("queries", []) if "cutscene" in x]
         if cut:
@@ -564,12 +584,19 @@ def quest_fall(lab, typ, r, konst):
             laeufe, w, beig, _ = szene_ablauf(lab, sc, "quest_bereich", cut[0].get("location", ""),
                                              sz.get("klasse_e15", "gemeinsam_wartet"), t, konst, konst != "F" or tag)
             waits += w
-            if not sum(laeufe.values()) and not w:
+            if laeufe is None or (not sum(laeufe.values()) and not w):
                 return "offen", [f"Etappe {si}: Szene {sc} startet nicht"], waits
             g += regel_szene(sz.get("klasse_e15", "gemeinsam_wartet"), t, laeufe) if konst != "F" else []
             continue
         if any("manual" in x for x in st.get("queries", [])):
-            return "offen", [f"Etappe {si}: manuelle Abfrage ohne Laborhelfer"], waits
+            # festival code moves these on; the console does the same step (plan S38a: result is "nur Konsole")
+            why = vorbereiten(lab, t, q, st.get("requirements", {}), konst, False, ernte)
+            if why and "custom" not in why:
+                return "offen", [f"Etappe {si}: {why}"], waits
+            lab.cmd(t, f"quest progress {q}")
+            lab.p(f"Etappe {si} (manuell) per Konsole auf {t} weiter: nur Konsole")
+            time.sleep(4)
+            continue
         why = vorbereiten(lab, t, q, st.get("requirements", {}), konst, zaehler, ernte)
         tag = tag or zaehler
         if why:
@@ -588,6 +615,9 @@ def quest_fall(lab, typ, r, konst):
             g += regel_stand(klasse, t, nach, nach, gold=None, etappe=si + 1) if klasse != "persoenlich" else []
     if konst == "F":
         lab.beitreten()
+    if klasse == "gemeinsam_zaehler":
+        lab.tageswechsel()  # renown is paid at the end of the day: counted once, on both
+        tag = True
     time.sleep(4)
     nach = {s: lab.stand(s, q) for s in SEITEN}
     g += regel_fehler(lab.neu(m)) + regel_warten(waits)
