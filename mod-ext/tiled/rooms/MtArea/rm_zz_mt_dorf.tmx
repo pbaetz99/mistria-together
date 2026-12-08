@@ -1075,6 +1075,7 @@
   <object id="2" template="../../templates/obj_roomtransition.tx" type="obj_roomtransition" x="0" y="320" width="16" height="64">
    <properties>
     <property name="destination_id" propertytype="LocationId" value="town"/>
+    <property name="player_direction" type="int" value="180"/>
    </properties>
   </object>
  </objectgroup>
