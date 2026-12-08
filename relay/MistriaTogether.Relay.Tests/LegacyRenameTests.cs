@@ -344,6 +344,41 @@ public sealed class LegacyModDataTests : IDisposable
     }
 
     [Fact]
+    public void AnOldValueTheNewSideWroteBackIsNotTakenForAChangeMadeOn4x()
+    {
+        Put(_oldDir, "a.json", "v1", T0);
+        LegacyModData.Run(_root); // in sync on v1
+        var target = Path.Combine(_newDir, "a.json");
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10));
+        File.WriteAllText(target, "chosen-on-5x"); // 5.x changed it later: the age keeps it, nothing is pulled, the 4.x file is seen
+        File.SetLastWriteTimeUtc(target, T0.AddMinutes(20));
+        Assert.Equal(0, LegacyModData.Run(_root).Pulled);
+        File.WriteAllText(target, "v1"); // 5.x goes back to the value both once shared
+        File.SetLastWriteTimeUtc(target, T0.AddMinutes(30));
+
+        var result = LegacyModData.Run(_root);
+
+        Assert.Equal(0, result.Pulled); // the 4.x file has not changed since the round before: it must not win now
+        Assert.Equal("v1", File.ReadAllText(target));
+        Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*"));
+    }
+
+    [Fact]
+    public void TheRememberedStateIsTheContentThatWasCopiedAndTheCopyIsHashedWithoutLockingOutTheGame()
+    {
+        var source = Put(_oldDir, "a.json", "v1", T0);
+        using var game = new FileStream(source, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete); // the game has it open for writing
+
+        var result = LegacyModData.Run(_root);
+
+        Assert.Equal(new LegacyCopyResult(true, 1, 0, 0), result);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("v1")));
+        var state = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(_newDir, LegacyModData.StateFile)))!;
+        Assert.Equal(hash, state["a.json"]);
+        Assert.Equal(hash, state["old:a.json"]);
+    }
+
+    [Fact]
     public void WithoutARememberedStateOnlyTheAgeDecides()
     {
         Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10));

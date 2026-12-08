@@ -18,7 +18,8 @@ public sealed record LegacyCopyResult(bool OldFolder, int Copied, int Pulled, in
 public static class LegacyModData
 {
     public const string NewFolder = "mistria_together";
-    public const string StateFile = ".legacy-sync.json"; // file name -> SHA-256 of the content both folders last had
+    public const string StateFile = ".legacy-sync.json"; // file name -> SHA-256 of the content both folders last had; "old:" + file name -> the 4.x file as last seen
+    const string OldKey = "old:";
     const long HashLimit = 4 << 20; // shortcut: a bigger file never takes the content rule (mod data is a few KB), only the age rule
     static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(2); // FAT keeps even seconds
 
@@ -48,9 +49,9 @@ public static class LegacyModData
             {
                 if (!File.Exists(target))
                 {
-                    CopyAcross(source, target);
+                    var copy = CopyAcross(source, target);
                     copied++;
-                    dirty |= Remember(state, rel, Hash(target));
+                    dirty |= Remember(state, rel, copy) | Remember(state, OldKey + rel, copy);
                     log?.Invoke($"took over {rel}");
                 }
                 else
@@ -63,15 +64,17 @@ public static class LegacyModData
                         (mine, theirs) = (Hash(source), Hash(target));
                         if (mine is not null && mine == theirs)
                             dirty |= Remember(state, rel, mine);
-                        else
-                            byContent = mine is not null && theirs is not null && state.TryGetValue(rel, out var known) && known == theirs;
+                        else // only a 4.x file that changed since the round before counts: an old value the new side wrote back must not win
+                            byContent = mine is not null && theirs is not null && state.TryGetValue(rel, out var known) && known == theirs
+                                && !(state.TryGetValue(OldKey + rel, out var seen) && seen == mine);
+                        dirty |= Remember(state, OldKey + rel, mine);
                     }
                     if (byAge || byContent)
                     {
                         File.Move(target, $"{target}.pre-{stamp}", overwrite: true);
-                        CopyAcross(source, target);
+                        var copy = CopyAcross(source, target);
                         pulled++;
-                        dirty |= Remember(state, rel, Hash(target));
+                        dirty |= Remember(state, rel, copy) | Remember(state, OldKey + rel, copy);
                         log?.Invoke(byAge
                             ? $"4.x changed {rel} later; took the newer one (the other is kept as .pre-{stamp})"
                             : $"4.x changed {rel} after the last copy and the new file was not changed since; took the 4.x one (the other is kept as .pre-{stamp})");
@@ -97,12 +100,12 @@ public static class LegacyModData
         return true;
     }
 
-    /// <summary>Null when the file is gone, locked or too big: the content rule then does not apply and the age decides.</summary>
+    /// <summary>Null when the file is gone, locked or too big: the content rule then does not apply and the age decides. Opens like the game does (it may be writing).</summary>
     static string? Hash(string path)
     {
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             return stream.Length > HashLimit ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
@@ -129,8 +132,8 @@ public static class LegacyModData
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // only a shortcut for the next round; the age rule still holds
     }
 
-    /// <summary>Via a .tmp next to the target and a rename that never overwrites, so a half copy is never read and a file the mod just wrote wins.</summary>
-    static void CopyAcross(string source, string target)
+    /// <summary>Via a .tmp next to the target and a rename that never overwrites, so a half copy is never read and a file the mod just wrote wins. Returns the hash of what was copied (read from the copy, not from the files a running game may change).</summary>
+    static string? CopyAcross(string source, string target)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var tmp = target + ".tmp";
@@ -138,7 +141,9 @@ public static class LegacyModData
         File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(source)); // the age travels with the file: it decides who is newer next time
         try
         {
+            var hash = Hash(tmp);
             File.Move(tmp, target, overwrite: false);
+            return hash;
         }
         catch
         {
