@@ -19,13 +19,16 @@ public static class FigureKey
 {
     /// <summary>
     /// Over Steam with a salt from the game ("fh_salt" in mp_control.json, 32 hex characters): "s:" + the first 32 hex characters of
-    /// HMAC-SHA256(the 16 salt bytes, "steam:" + SteamID64). Else "c:" + the installation id the joiner states (16 hex characters),
-    /// the stand-in for the lab and the address way. Null: nothing to file a figure under.
+    /// HMAC-SHA256(the 16 salt bytes, "steam:" + SteamID64). Without Steam "c:" + the installation id the joiner states (16 hex
+    /// characters), the stand-in for the lab and the address way. Null: nothing to file a figure under. Over Steam the stated id
+    /// is never the key (a partner could state another joiner's and overwrite her figure): no salt, no key.
     /// </summary>
     public static string? Of(ulong? steamId, string? playerId, string? saltHex)
     {
-        if (steamId is { } id && saltHex is { Length: 32 } && saltHex.All(Uri.IsHexDigit))
-            return "s:" + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(saltHex), Encoding.UTF8.GetBytes("steam:" + id)))[..32].ToLowerInvariant();
+        if (steamId is { } id)
+            return saltHex is { Length: 32 } && saltHex.All(Uri.IsHexDigit)
+                ? "s:" + Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(saltHex), Encoding.UTF8.GetBytes("steam:" + id)))[..32].ToLowerInvariant()
+                : null;
         return playerId is { Length: 16 } && playerId.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')) ? "c:" + playerId : null;
     }
 

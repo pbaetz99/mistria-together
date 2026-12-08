@@ -107,6 +107,13 @@ public sealed class RelayIntegrationTests
         await Task.Delay(TimeSpan.FromSeconds(1));
         Assert.True(File.Exists(Path.Combine(hostMp, "fh_out.json")));
         Assert.False(File.Exists(Path.Combine(clientMp, "fh_in.json")));
+        // A player id stated later does not move the session onto another joiner's figure: its key stays.
+        File.Delete(hostIn);
+        await WriteStateAsync(clientMp, "fedcba9876543210");
+        Assert.True(await WaitUntilAsync(() => Task.FromResult(host.Output.Contains("switched player_id")), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":2,\"d\":{}}]");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"rev\":2"), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.True(await ContainsTextAsync(hostIn, "\"key\":\"c:0123456789abcdef\""), await File.ReadAllTextAsync(hostIn));
         Assert.DoesNotContain("0123456789abcdef", host.Output.Replace("player_id '0123456789abcdef'", ""));
     }
 
