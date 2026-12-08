@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – v6/s04-notspeicher: Notspeicher bei Absturz (Host-Stand), Schritt S04
+
+- Quelle `feat/crash-save` (253147f) umbenannt (mt_/MT_) auf `feat/rename-550` übernommen: `MpCrashSave.gml`, Haken in `mt_install`, `es_busy` in `mt_modsave_data`, `mp_lab_crash`, Tests CS1 bis CS5.
+- Beide offenen Fragen im Labor geklärt: `exception_state` ersetzt den Rückruf des Spiels, unser Rückruf ruft `create_world_error_context` zuerst auf (Verkettung, `error_log.json` hat dieselben Schlüssel plus `emergency_save`); `save_game` läuft im Rückruf (0,32 bis 0,36 s). Der Rückruf bleibt auch nach `mp_lab_to_title` und erneutem Laden wirksam.
+- Neu gegenüber dem Zweig: Joinerin schreibt nichts Dauerhaftes (`skipped: joiner`, Plan S04 Aufgabe 3); Konfigschlüssel `crash_save` (Standard an); Tag „Emergency“ im Laden-Menü (`save_tag_emergency`); Erfolg wird am Slot geprüft: der alte Slot wird vorher zu `.prev` verschoben (das Spiel listet nur `.sav`) und kommt bei Fehlschlag zurück. Die erste Fassung meldete bei gesperrtem Ordner „written“, weil der alte Slot noch lag.
+- Regel: `save_game` liefert nichts zurück und setzt `Game.last_serde_path` auf den Notfall-Slot (im Absturzbericht steht `last_save_path` = Notfall-Slot).
+- Continue lädt nach einem Absturz den Notfall-Stand (neuester Zeitstempel). Offen: Entscheidung, ob das gewollt ist (S02/S49).
+- Nicht erfasst: Einfrieren, native Abstürze; kein periodisches Speichern.
+
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
 - Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).

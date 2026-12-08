@@ -59,7 +59,10 @@ function mt_config_ensure_loaded() {
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag };
+    var _crash_save = _src[$ "crash_save"];
+    if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -79,6 +82,7 @@ function mt_config_ensure_loaded() {
     _rt.sync_interval = _sync_interval;
     _rt.npc_sync      = _npc_sync;
     _rt.diag_reports  = _diag;
+    _rt.crash_save    = _crash_save;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -310,6 +314,7 @@ function mt_role_picked(_role) {
 // _live false (write outside a game save): the chests as of the last save, so the file is never ahead of the game's save.
 function mt_modsave_data(_live = true) {
     var _rt = __mt_runtime();
+    if (_rt[$ "es_busy"] == true) { _live = false; } // emergency save (MpCrashSave.gml): the chests as of the last real save
     // adopted: this save holds the host's world (MpWorld mp_world_apply), so the join backup must never be refreshed from it.
     var _d = { role: mt_role(), join_code: string(_rt[$ "join_code"] ?? ""), host_ip: string(_rt.host_ip), adopted: global.mp_world_adopted == true };
     var _bonds = mp_bond_save(); // MpMarriage.gml: only once there is a bond

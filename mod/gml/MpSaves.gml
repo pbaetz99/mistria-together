@@ -6,6 +6,7 @@
 function mt_save_tag(_data, _cache) {
     var _id = _data.load_bundle[$ "save_ident"];
     if (_id == string(MT_BACKUP_IDENT_HOST) || _id == string(MT_BACKUP_IDENT_JOIN)) { return "save_tag_backup"; }
+    if (_id == string(MT_EMERGENCY_IDENT)) { return "save_tag_emergency"; } // MpCrashSave.gml
     var _prefix = mmapi_modsave_prefix(_data.path);
     if (_prefix == "") { return undefined; }
     var _d = _cache[$ _prefix];

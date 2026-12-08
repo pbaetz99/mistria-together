@@ -42,6 +42,7 @@ function mt_install() {
     _rt.installed = true;
     mt_config_ensure_loaded();
     mt_write_control();
+    mp_crash_register(); // emergency save on an unhandled error (MpCrashSave.gml)
 }
 
 function mt_frame() {

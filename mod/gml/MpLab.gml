@@ -1423,6 +1423,15 @@ function mp_lab_interval(_n) {
     return { interval: mt_sync_interval() };
 }
 
+// Crash-save lab (CS1-CS5): "dry" runs the emergency save now and returns its log text; "crash" raises an unhandled error from
+// a ghost's step event one frame later. Lab only.
+function mp_lab_crash(_kind = "dry") {
+    if (_kind == "dry") { return mp_emergency_save(); }
+    var _g = instance_create_depth(0, 0, 0, obj_mp_ghost); // its next step event throws (no emitter), outside MMAPI's try/catch like a game error
+    _g.bark_emitter = undefined;
+    return "crash armed";
+}
+
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
 function mp_lab_to_title() {
     Game.exit_to_menu();
@@ -1533,6 +1542,7 @@ function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
+        mmapi_debug_register_fn("mp_lab_crash", mp_lab_crash, { description: "crash-save test: dry (emergency save now) or crash (unhandled error next frame)" });
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
         mmapi_debug_register_fn("mp_lab_fact_write", mp_lab_fact_write, { description: "write a world fact: t2r (hooked), native (no hook), conv (native plus conversation-finished hook)" });

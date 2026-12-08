@@ -261,6 +261,7 @@ Fields of Mistria über Steam installieren, einmal starten, bis das Titelbild ko
 ---------------------------------------------
 Windows-Taste + R drücken, eingeben:  %LOCALAPPDATA%\FieldsOfMistria
 Den Ordner "saves" an einen sicheren Ort kopieren (z. B. auf den Desktop).
+Stürzt das Spiel mit einer Fehlermeldung ab, speichert der Mod vorher einen Notfall-Spielstand: im Load-Menü ein eigener Eintrag, er ersetzt nie deinen normalen Spielstand (bei Einfrieren geht das nicht).
 
 
 3. Mod in den Spielordner legen

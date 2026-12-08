@@ -2082,3 +2082,22 @@ Regel: Nach „Your partner joined.“ zeigt der Host „Continue“ nur, wenn m
 ## Umbenennung Mistria Together (Zweig feat/rename-550, 5.5.0)
 Fälle L0 bis L15 stehen im Plan (`plans/rename-mistria-together.md`, Abschnitt 4.2); Ergebnisse je Lauf in `tests/lab/runs/2026-12-08-rename-550.md`. Windows-Fälle (L6, L7, L11, L12, L13) brauchen eine Windows-Maschine und sind dort einzutragen.
 Namensprüfung vor jedem Release: `tools/check-names.sh all` (text, names), danach `tools/check-names.sh binary <Exes> <mt-relay.dll>`.
+
+## Notfall-Spielstand bei Absturz (v6/s04-notspeicher, Labor 6, Lauf 08.12.2026)
+Hilfe: `mp_lab_crash dry` speichert sofort und gibt die Logzeile zurück, `mp_lab_crash crash` legt einen Partner-Schatten ohne Emitter an, dessen Step-Ereignis im nächsten Frame unbehandelt wirft (nur Labor). Den Fehlerdialog (zenity, Fenster „Error“) mit Return schließen. Lade-Menü: Titel, Knopf bei (960, 534). Konfigschlüssel `crash_save` (Standard an, nur Datei, kein Menü).
+
+### CS1 Fehler in der Welt
+- Schritte: im Hof Gold ändern (`player set_gold 8888`), `mp_lab_crash crash`, Fehlerdialog schließen, Spiel neu, Continue und Load-Menü ansehen.
+- Erwartet: `game-<Hof>-1000000003.sav` neu (Zeit vor `error_log.json`), `emergency_save` in `error_log.json`, normaler Stand und Slot …001 unverändert (md5), Load-Menü zeigt den Eintrag mit Tag „Emergency“, Laden ergibt Gold 8888. Wiederholt nach Rückkehr zum Titel (`mp_lab_to_title`, Continue): schreibt wieder.
+### CS2 Nicht speicherbar
+- Schritte: `mp_lab_crash dry` während Schlafen (alle 0,4 s) und im Tagesende-Bild; Absturz bei offenem Pause-Menü.
+- Erwartet: ohne Welt `skipped: not in the world`, auf Reise `skipped: travelling`, keine Datei geändert; Pause-Menü speichert. Laden, Charaktererstellung, Weltkopie-Anwendung und Titel lassen sich im Labor nicht gezielt treffen (am Titel antwortet der Agent nicht): nur Quelltext.
+### CS3 Joinerin und Host
+- Schritte: `mp_lab_role join`, `mp_lab_crash dry`; `mp_lab_role host`, `mp_lab_crash dry` (md5 des Slots vor und nach jedem Schritt).
+- Erwartet: Joinerin `skipped: joiner (the host's save holds her figure)`, Slot unverändert; Host schreibt. Rolle kommt nach dem Laden aus der Begleitdatei.
+### CS4 Wiedereintritt und Fehlschlag
+- Schritte: Ordner `saves` mit `chmod a-w` sperren, `mp_lab_crash crash` (Fehler im Speichern) und `dry`; danach `chmod u+w` und `dry`.
+- Erwartet: keine Schleife; gesperrt `skipped: old slot not movable`, alter Slot gleich (md5), kein `.prev` übrig; frei `written`, genau eine Datei …1000000003. Ohne Verschieben meldete die erste Fassung hier fälschlich „written“ (alter Slot war noch da).
+### CS5 Verkettung und Kosten
+- Schritte: `error_log.json` eines Absturzes mit dem älteren ohne Notspeicher vergleichen (Schlüssel `context`, `game_state`, `player_state`); Dauer in der Logzeile.
+- Erwartet: Schlüssel gleich plus `emergency_save`; Speichern 0,32 bis 0,36 s; Dialog erscheint danach. Schalter: `crash_save: false` in der Konfig, Neustart, `crash` → `skipped: switched off (config crash_save)`, Slot unverändert.
