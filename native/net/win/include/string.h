@@ -9,7 +9,9 @@ int memcmp(const void *, const void *, size_t);
 size_t strlen(const char *);
 size_t strnlen(const char *, size_t);
 int strcmp(const char *, const char *);
+int strncmp(const char *, const char *, size_t);
 char *strchr(const char *, int);
+char *strrchr(const char *, int);
 char *strncpy(char *, const char *, size_t);
 char *strcpy(char *, const char *);
 size_t strcspn(const char *, const char *);   /* strcspn and strtok: test runtime only */

@@ -208,6 +208,10 @@ int mp_update_init(mp_update *u, const mp_update_env *env)
         return MP_E_ARG;
     if (dl > MP_UPDATE_DIR_MAX)
         return MP_E_LIMIT;
+#ifdef _WIN32
+    if (dl > MP_UPDATE_DIR_WIN_MAX)   /* plat_win.c reaches no path over 259 units; the longest below dir is incoming/<64 hex>.part */
+        return MP_E_LIMIT;
+#endif
     memset(u, 0, sizeof *u);
     u->env = *env;
     memcpy(u->dir, env->dir, dl);

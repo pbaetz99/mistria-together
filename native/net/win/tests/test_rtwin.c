@@ -63,6 +63,10 @@ static void test_str(void)
     MP_CHECK(strcmp("a", "a") == 0 && strcmp("a", "b") < 0 && strcmp("b", "a") > 0 && strcmp("a", "ab") < 0 && strcmp("\xff", "a") > 0);
     const char *s = "a/b/c";
     MP_CHECK(strchr(s, '/') == s + 1 && strchr(s, 'c') == s + 4 && strchr(s, 'z') == NULL && strchr(s, 0) == s + 5);
+    MP_CHECK(strncmp("abc", "abd", 3) < 0 && strncmp("abd", "abc", 3) > 0 && strncmp("abc", "abd", 2) == 0 && strncmp("a", "b", 0) == 0);
+    MP_CHECK(strncmp("ab", "abc", 5) < 0 && strncmp("abc", "ab", 5) > 0 && strncmp("ab", "ab", 5) == 0 && strncmp("\xff", "a", 1) > 0);
+    MP_CHECK(strncmp("ab\0x", "ab\0y", 4) == 0);   /* stops at the first NUL, like the standard one */
+    MP_CHECK(strrchr(s, '/') == s + 3 && strrchr(s, 'a') == s && strrchr(s, 'z') == NULL && strrchr(s, 0) == s + 5 && strrchr("", '/') == NULL);
     char d[8];
     memset(d, 'x', sizeof d);
     MP_CHECK(strncpy(d, "ab", 5) == d && memcmp(d, "ab\0\0\0xxx", 8) == 0);   /* padded with NULs up to n, not beyond */

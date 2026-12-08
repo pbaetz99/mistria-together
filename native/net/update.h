@@ -27,6 +27,7 @@
 #include "plat_fs.h"
 
 #define MP_UPDATE_DIR_MAX          600u              /* longest env.dir; the longest name below it fits PLAT_PATH_MAX */
+#define MP_UPDATE_DIR_WIN_MAX      170u              /* Windows: plat_file_* take no "\\?\" prefix, 170 + 79 below it + "\*" stays under 260 */
 #define MP_UPDATE_SCAN_BUDGET      (256u * 1024u)    /* bytes hashed and written per tick (check of a download or of the offer) */
 #define MP_UPDATE_START_DELAY_MS   15000u            /* UpdateTransfer.StartDelay: after the session started */
 #define MP_UPDATE_RETRY_MS         20000u            /* UpdateTransfer.RetryAfter: no answer to a request */
