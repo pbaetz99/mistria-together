@@ -238,7 +238,7 @@ auch in der laufenden Sitzung umstellen darf; das legt der Schritt fest, dem die
 | `npc` | Regel | bool | folgt `nsy` | an (Konfig `npc_sync3`) | S51 | jederzeit (wie heute) |
 | `join` | Regel | `code` \| `partner` | `code` | `code` | S51 (B7) | jederzeit |
 | `scene_tp` | Regel | bool | an | an | S05 | jederzeit |
-| `scene_solo` | Regel | bool | aus (den Knopf gibt es noch nicht) | an (Tor E15) | S05 | jederzeit |
+| `scene_solo` | Regel | bool | aus (Knopf gebaut in `v6/s05-szenen`; bis zur Verdrahtung durch S51 fragt `mp_scene_rule()` in `MpSceneTp.gml` eine lokale Vorgabe „an“ ab, ohne Block soll sie „aus“ liefern) | an (Tor E15) | S05 | jederzeit |
 | `romance_split` | Regel | bool | aus | nach Tor E2 | S28 | nur in der Lobby |
 | `money` | Regel | `shared` \| `split` | `shared` | nach Tor E1 | S30 | nur in der Lobby |
 | `bank` | Regel | bool | aus | nach S31 | S31 | nur in der Lobby |

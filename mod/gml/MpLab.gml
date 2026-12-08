@@ -457,7 +457,14 @@ function mp_lab_intro() {
         qn: array_length(global.mp_qhold_box.hs),
         due: mp_scene_due_list(),
         sw: mp_scene_tp_waiting(),
+        solo: _st.solo, solo_pop: global.mp_scene_solo.p != undefined, rule: mp_scene_rule(),
     };
+}
+
+// The host's rule "scene_solo" stand-in (MpSceneTp.gml): "on", "off", or anything else to read it.
+function mp_lab_scene_rule(_v = "") {
+    if _v == "on" { global.mp_scene_solo_rule = true; } else if _v == "off" { global.mp_scene_solo_rule = false; }
+    return mp_scene_rule();
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
@@ -503,6 +510,14 @@ function mp_lab_trigger(_sc) {
     _t.image_yscale = 16;
     _t.cutscene = _sc;
     return "armed";
+}
+
+// Names of the scenes that contain _sub (a lab needs the id of a date or festival scene).
+function mp_lab_scene_names(_sub) {
+    var _out = [];
+    var _ks = CUTSCENES.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) { if string_pos(_sub, _ks[_i]) > 0 { array_push(_out, _ks[_i]); } }
+    return _out;
 }
 
 // What the scene gate says for _sc right now ("" = starts as usual, "go", "wait", "seen"), without asking for it.
@@ -1786,6 +1801,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
+        mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
+        mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule stand-in: on, off or read" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
