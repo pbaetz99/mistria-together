@@ -1,14 +1,14 @@
 # placeholder monster variant: vanilla sapling sprites, 6 hp, drops the placeholder crystal
-[mt_xf_sapling]
+[zz_mt_sapling]
 	hp = 6
 	damage = 1
 	essence = 5
 	coin_count = [1, 5]
 	drops = [
-		{ item = "mt_xf_crystal", chance = 100 },
+		{ item = "zz_mt_kristall", chance = 100 },
 	]
 
-	[mt_xf_sapling.sprites]
+	[zz_mt_sapling.sprites]
 		idle.north = "spr_monster_sapling_main_idle_north"
 		idle.south = "spr_monster_sapling_main_idle_south"
 

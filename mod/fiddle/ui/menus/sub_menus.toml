@@ -1,0 +1,14 @@
+[map]
+	tab_order = [
+		"farm",
+		"town",
+		"narrows",
+		"haydens_farm",
+		"beach",
+		"western_ruins",
+		"summit",
+		"eastern_road",
+		"deep_woods",
+		"dragonsworn_glade",
+		"zz_mt_area",
+	]

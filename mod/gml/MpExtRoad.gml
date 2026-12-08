@@ -198,6 +198,17 @@ function mp_lab_road(_op = "status", _a = "", _n = 0) {
             if MIST.scene_history.contains(MPR_SCENE) { MIST.scene_history.remove(MPR_SCENE); }
             T2R.write(MPR_FACT, false);
         }
+        if _op == "k1" {                                                                        // _a "loc/point": same place on both games? (H3)
+            var _lp = trellis_point_location_position(_a == "" ? "zz_mt_area/mt_area_point" : _a);
+            _r = [string(_lp.location_id), _lp.pos.x, _lp.pos.y, _lp.pos.x div 8, _lp.pos.y div 8];
+        }
+        if _op == "free" {                                                                      // M7: is the box point a forage spot or occupied?
+            var _bp = trellis_point_location_position(MPR_POINT), _cand = FORAGEABLES.candidate_positions[_bp.location_id], _hit = false;
+            var _cx = _bp.pos.x div 8, _cy = _bp.pos.y div 8;
+            for (var _i = 0; _cand != undefined && _i < _cand.count(); _i++) { var _q = _cand.get(_i); if _q.x == _cx && _q.y == _cy { _hit = true; } }
+            var _g = GRIDS[_bp.location_id], _ni = (_g == undefined) ? undefined : _g.try_node_index_for_cell(_cx, _cy);
+            _r = { cell: [_cx, _cy], forage_spot: _hit, ncand: (_cand == undefined) ? -1 : _cand.count(), node: (_ni == undefined) ? "none" : string(_g.node_object_id[_ni]) };
+        }
         if _op == "rect" { _r = [sprite_get_xoffset(string_to_asset("spr_rock_boulder_spring")), sprite_get_yoffset(string_to_asset("spr_rock_boulder_spring")), sprite_get_width(string_to_asset("spr_rock_boulder_spring")), sprite_get_height(string_to_asset("spr_rock_boulder_spring"))]; }
     } catch (_e) { _r = string(_e); }
     var _c2 = mp_extr_counts();

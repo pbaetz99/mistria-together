@@ -1,9 +1,21 @@
-[mt_xf_stand]
-	name = "Placeholder Stand"
+# Scaffold (AP0): the two shops of the example village. AP3 changes the stock and the conditions, not the names.
+[zz_mt_kraemer]
+	name = "Placeholder Grocer"
 
-	[[mt_xf_stand.categories]]
+	[[zz_mt_kraemer.categories]]
 		icon = "spr_ui_store_category_icon_seeds"
 		constant_stock = [
-			"mt_xf_crystal",
-			"mt_xf_herb",
+			"zz_mt_kraut",
+			"zz_mt_brot",
+			"zz_mt_eintopf",
+		]
+
+[zz_mt_schmied]
+	name = "Placeholder Smith"
+
+	[[zz_mt_schmied.categories]]
+		icon = "spr_ui_store_category_icon_seeds"
+		constant_stock = [
+			"zz_mt_kristall",
+			"zz_mt_barren",
 		]

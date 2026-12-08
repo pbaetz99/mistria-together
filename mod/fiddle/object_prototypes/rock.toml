@@ -1,10 +1,10 @@
-[mt_xf_ore_node]
+[zz_mt_erz]
 	drops = [
-		{ item = "mt_xf_crystal", count_range = [1, 2], exclusive = false },
+		{ item = "zz_mt_kristall", count_range = [1, 2], exclusive = false },
 	]
 	hp = 3
 	spring_sprites = ["spr_dungeon_ore_copper_full_spring"]
 	dungeon_only = false
-	[mt_xf_ore_node.light]
-		name = "mt_xf_glow"
+	[zz_mt_erz.light]
+		name = "zz_mt_laterne"
 		offset = [0, 7]

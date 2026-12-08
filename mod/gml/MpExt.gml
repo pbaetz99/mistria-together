@@ -1,13 +1,13 @@
 // Extension PoC (spike/ext-unlock): one quest unlocks the extension. Placeholder texts only.
-//   quest   mt_ext_poc_unlock (data: fiddle/deulo_ext/quests.toml) put into QUESTS at runtime with the game's own parser
+//   quest   mt_ext_poc_unlock (data: fiddle/mt_ext/quests.toml) put into QUESTS at runtime with the game's own parser
 //   letter  mt_ext_poc_letter inserted into LETTERS: a morning letter starts the quest like a vanilla letter
 //   scene   mp_ext_unlock (mist_scripts/, t2/) cloned from a vanilla CUTSCENES entry, requested through the 4.8 gate
 //   fact    mt_ext_unlocked, set by the scene; synced as any world fact
-//   ext     "poc2:<LocationId.LEN>" in the state next to mver: capability and size of the location list. A partner with another
+//   ext     "slice1:<LocationId.LEN>" in the state next to mver: capability and size of the location list. A partner with another
 //           value is not played with (mp_ext_partner_ok), so no event ever names a location the other game numbers differently.
 //   area    zz_mt_area (momi/locations + tiled/rooms): sorts last in LocationId, so no vanilla location number moves
 //   way     obj_mp_ext_gate in town (a gate sprite + the game's own obj_roomtransition pair with the area's door), only while open
-#macro MP_EXT_ID     "poc2"
+#macro MP_EXT_ID     "slice1"
 #macro MP_EXT_AREA   "zz_mt_area"
 #macro MP_EXT_QUEST  "mt_ext_poc_unlock"
 #macro MP_EXT_SCENE  "mp_ext_unlock"
@@ -39,7 +39,7 @@ function mp_ext_register() {
     _x.reg = true;
     mmapi_on("game.room_changed", mp_ext_on_room);
     try {
-        quest_parse_file(QUESTS, fiddle_get("deulo_ext/quests"), QuestCategory.Fetch);
+        quest_parse_file(QUESTS, fiddle_get("mt_ext/quests"), QuestCategory.Fetch);
         array_push(QUESTS_BY_CATEGORY[QuestCategory.Fetch], MP_EXT_QUEST);
         mp_ext_log("quest registered");
     } catch (_e) { mp_ext_log("quest", _e); }
@@ -65,6 +65,9 @@ function mp_ext_register() {
         mp_ext_log("letter registered");
     } catch (_e) { mp_ext_log("letter", _e); }
 }
+
+// Registered at the title event (end of Setup, before any save loads: the first load drops unknown quests/letters); the tick stays as fallback.
+mmapi_on("game.title_entered", function(_ctx) { mp_ext_register(); });
 
 // Placeholder texts for the keys the quest data and the letter use (mt_local_missing asks, MpMenu.gml).
 function mp_ext_text(_key) {

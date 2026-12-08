@@ -28,7 +28,7 @@ function mp_extf_register() {
     if _x.reg || QUESTS == undefined || CUTSCENES == undefined || LETTERS == undefined || QUESTS_BY_CATEGORY == undefined { return; }
     _x.reg = true;
     try {
-        quest_parse_file(QUESTS, fiddle_get("deulo_extfull/quests"), QuestCategory.Fetch);
+        quest_parse_file(QUESTS, fiddle_get("mt_extf/quests"), QuestCategory.Fetch);
         array_push(QUESTS_BY_CATEGORY[QuestCategory.Fetch], MPF_Q1, MPF_Q2, MPF_Q3);
         mp_extf_wrap_quests();
         mp_extf_log("quests registered");
@@ -55,6 +55,9 @@ function mp_extf_register() {
         mp_extf_log("letter registered");
     } catch (_e) { mp_extf_log("letter", _e); }
 }
+
+// Registered at the title event (end of Setup, before any save loads: the first load drops unknown quests/letters); the tick stays as fallback.
+mmapi_on("game.title_entered", function(_ctx) { mp_extf_register(); });
 
 // dialogue.speaker filter: the stand-in speaker shows the figure's name (hearts shown from our own fact) while our conversations run.
 function mp_extf_speaker(_sp, _ctx) {
@@ -128,6 +131,9 @@ function mp_extf_active_stage_ok(_name) {
     var _a = QUEST_LOG.active.get(_name);
     if _a == undefined { return undefined; }
     var _t = _a.quest.tasks.get(_a.current_stage);
+    // M7: the check asserts when a turn-in box of the stage is missing (Requirements.gml:449): look for each box first
+    var _bs = mp_prog_stage_boxes(_a, _a.current_stage);
+    for (var _b = 0; _b < array_length(_bs); _b++) { if mp_prog_box_node(_bs[_b]) == undefined { return undefined; } }
     return fulfills_all_requirements(_t.requirements, _a.blackboard, QUEST_LOG.blackboard) ? _a : undefined;
 }
 

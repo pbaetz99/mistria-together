@@ -1,5 +1,5 @@
 # Ext-full spike (placeholder items, vanilla icons). Names are raw text; mp locale falls back to the key.
-[mt_xf_crystal]
+[zz_mt_kristall]
 	name = "Placeholder Crystal"
 	description = "Placeholder: a test crystal for the extension area. Sells at the shipping bin."
 	icon_sprite = "spr_ui_item_crystal"
@@ -7,7 +7,7 @@
 	edible = false
 	tags = ["material"]
 
-[mt_xf_herb]
+[zz_mt_kraut]
 	name = "Placeholder Herb"
 	description = "Placeholder: a test forageable of the extension area."
 	icon_sprite = "spr_ui_item_ash_mushroom"
@@ -16,7 +16,7 @@
 	restore = "medium_crop_restore"
 	tags = ["forageable"]
 
-[mt_xf_stew]
+[zz_mt_eintopf]
 	name = "Placeholder Stew"
 	description = "Placeholder: a test dish made from a Placeholder Herb."
 	icon_sprite = "spr_ui_item_miner_mushroom_stew"
@@ -28,11 +28,11 @@
 	kitchen_tier_requirement = 1
 	tags = ["food", "baked_dish"]
 	recipe = [
-		{ count = 1, item = "mt_xf_herb" },
+		{ count = 1, item = "zz_mt_kraut" },
 		{ hours = 0, minutes = 10 },
 	]
 
-[mt_xf_fish]
+[zz_mt_fisch]
 	name = "Placeholder Carp"
 	description = "Placeholder: a test fish of the extension area."
 	icon_sprite = "spr_ui_item_fish_large_gar"
@@ -40,3 +40,21 @@
 	edible = false
 	restore = "small_common_fish_restore"
 	tags = ["fishable", "fishy"]
+
+[zz_mt_barren]
+	name = "Placeholder Ingot"
+	description = "Placeholder: a test ingot of the extension area."
+	icon_sprite = "spr_ui_item_copper_ingot"
+	value = { bin = 150, store = 400 }
+	edible = false
+	tags = ["material"]
+
+[zz_mt_brot]
+	name = "Placeholder Bread"
+	description = "Placeholder: a test bread of the extension area."
+	icon_sprite = "spr_ui_item_bread"
+	stars = 1
+	value = { store = 250 }
+	restore = "dish"
+	edible = true
+	tags = ["food"]

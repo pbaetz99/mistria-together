@@ -1,7 +1,6 @@
 // Ext-full spike (spike/ext-full-b): items + world mechanics for the extension PoC. Placeholder data only
-// (fiddle/items/mt_xf, fiddle overlays for rock/crop/fish/stores/forageables/lights/monsters). Lab helpers answer with plain structs.
-#macro obj_mp_xf_stand object("obj_mp_xf_stand")
-global.mp_xf = global[$ "mp_xf"] ?? { err: [], hook: false, music: "Music/Location Tracks/Bathhouse", shop: 0 };
+// (fiddle/items/zz_mt, fiddle overlays for rock/crop/fish/lights/monsters; the shops are in MpExtLaden.gml). Lab helpers answer with plain structs.
+global.mp_xf = global[$ "mp_xf"] ?? { err: [], hook: false, music: "Music/Location Tracks/Bathhouse" };
 
 function mp_xf_log(_what, _e = undefined) {
     var _s = "[MT] xf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
@@ -14,14 +13,17 @@ function mp_xf_try(_f) { try { return _f(); } catch (_e) { return "ERR " + strin
 // What the installed fiddle overlay gave the game (each field: id or error text).
 function mp_xf_probe() {
     var _o = {};
-    _o.item = mp_xf_try(function() { return string_to_item_id("mt_xf_crystal"); });
-    _o.stew = mp_xf_try(function() { return string_to_item_id("mt_xf_stew"); });
-    _o.store = mp_xf_try(function() { return string_to_store("mt_xf_stand"); });
-    _o.rock = mp_xf_try(function() { return string_to_object_id("mt_xf_ore_node"); });
-    _o.herb = mp_xf_try(function() { return string_to_object_id("mt_xf_herb"); });
-    _o.fish = mp_xf_try(function() { return string_to_fish_id("mt_xf_fish"); });
-    _o.monster = mp_xf_try(function() { return string_to_monster_id("mt_xf_sapling"); });
-    _o.light = mp_xf_try(function() { return string_to_light("mt_xf_glow"); });
+    _o.item = mp_xf_try(function() { return string_to_item_id("zz_mt_kristall"); });
+    _o.stew = mp_xf_try(function() { return string_to_item_id("zz_mt_eintopf"); });
+    _o.store = mp_xf_try(function() { return string_to_store("zz_mt_kraemer"); });
+    _o.store2 = mp_xf_try(function() { return string_to_store("zz_mt_schmied"); });
+    _o.bread = mp_xf_try(function() { return string_to_item_id("zz_mt_brot"); });
+    _o.ingot = mp_xf_try(function() { return string_to_item_id("zz_mt_barren"); });
+    _o.rock = mp_xf_try(function() { return string_to_object_id("zz_mt_erz"); });
+    _o.herb = mp_xf_try(function() { return string_to_object_id("zz_mt_kraut"); });
+    _o.fish = mp_xf_try(function() { return string_to_fish_id("zz_mt_fisch"); });
+    _o.monster = mp_xf_try(function() { return string_to_monster_id("zz_mt_sapling"); });
+    _o.light = mp_xf_try(function() { return string_to_light("zz_mt_laterne"); });
     _o.lens = [ItemId.LEN, ObjectId.LEN, FishId.LEN, Store.LEN, MonsterId.LEN];
     _o.err = global.mp_xf.err;
     return _o;
@@ -36,13 +38,13 @@ function mp_xf_spawn(_kind, _dx = 3, _dy = 0) {
     var _c = mp_xf_cell(_dx, _dy);
     switch _kind {
         case "ore": case "herb":
-            var _n = GRID.write_node(_c.x, _c.y, string_to_object_id(_kind == "ore" ? "mt_xf_ore_node" : "mt_xf_herb"), Cardinal.South);
+            var _n = GRID.write_node(_c.x, _c.y, string_to_object_id(_kind == "ore" ? "zz_mt_erz" : "zz_mt_kraut"), Cardinal.South);
             return _n == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y };
         case "stand":
             var _i = instance_create_layer(obj_ari.x + _dx * 16, obj_ari.y + _dy * 16, "Instances", obj_mp_xf_stand);
             return { inst: instance_number(obj_mp_xf_stand), x: _i.x, y: _i.y };
         case "monster":
-            var _m = spawn_monster(obj_ari.x + _dx * 16, obj_ari.y + _dy * 16, string_to_monster_id("mt_xf_sapling"));
+            var _m = spawn_monster(obj_ari.x + _dx * 16, obj_ari.y + _dy * 16, string_to_monster_id("zz_mt_sapling"));
             return { n: instance_number(par_monster), hp: _m.hit_points };
     }
     return "kind?";
@@ -64,38 +66,27 @@ function mp_xf_state() {
     var _n = 0, _hp = [];
     with par_monster { _n++; array_push(_hp, hit_points); }
     return { loc: CURRENT_LOCATION_ID, monsters: _n, hp: _hp, stands: instance_number(obj_mp_xf_stand), gold: ARI.gold,
-        crystal: mp_lab_count("mt_xf_crystal"), herb: mp_lab_count("mt_xf_herb"), stew: mp_lab_count("mt_xf_stew"), fish: mp_lab_count("mt_xf_fish"),
-        mood: T2R.read("mt_xf_mood") == true, shop: ANCHOR.get_menu(Menu.Store) != undefined };
-}
-
-// ---- shop
-function mp_xf_shop_open() { ANCHOR.spawn_menu(Menu.Store, string_to_store("mt_xf_stand")); }
-
-function mp_xf_shop(_op = "open") {
-    if _op == "open" { mp_xf_shop_open(); }
-    var _m = ANCHOR.get_menu(Menu.Store);
-    if _m == undefined { return { open: false }; }
-    if _op == "close" { _m.close(); return { open: false }; }
-    return { open: true, cats: array_length(_m.categories ?? []) };
+        crystal: mp_lab_count("zz_mt_kristall"), herb: mp_lab_count("zz_mt_kraut"), stew: mp_lab_count("zz_mt_eintopf"), fish: mp_lab_count("zz_mt_fisch"),
+        mood: T2R.read("mt_s1_mood") == true, shop: ANCHOR.get_menu(Menu.Store) != undefined };
 }
 
 // ---- fish: does the new fish take part in the vote for a spot here?
 function mp_xf_fish(_dx = 0, _dy = 0) {
     var _v = populate_fish(FishSpawn.Fish, FishSize.Small, WaterType.River, obj_ari.x + _dx, obj_ari.y + _dy);
-    var _id = string_to_fish_id("mt_xf_fish"), _hit = false, _n = -1;
+    var _id = string_to_fish_id("zz_mt_fisch"), _hit = false, _n = -1;
     if is_array(_v) { _n = array_length(_v); for (var _i = 0; _i < _n; _i++) { if string(_v[_i]) == string(_id) || (is_struct(_v[_i]) && string(_v[_i][$ "id"] ?? _v[_i][$ "candidate"] ?? "") == string(_id)) { _hit = true; } } }
     return { type: typeof(_v), n: _n, hit: _hit, sample: is_array(_v) && _n > 0 ? string(_v[0]) : string(_v) };
 }
 
-// ---- mood: world fact mt_xf_mood (synced like any fact) switches the town music
+// ---- mood: world fact mt_s1_mood (synced like any fact) switches the town music
 function mp_xf_music(_value, _ctx) {
-    if T2R.read("mt_xf_mood") == true { return global.mp_xf.music; }
+    if T2R.read("mt_s1_mood") == true { return global.mp_xf.music; }
     return _value;
 }
 
 // Roll the fish vote _n times at the player's spot; count wins of the new fish, and give one catch.
 function mp_xf_roll(_n = 300, _give = false) {
-    var _id = string_to_fish_id("mt_xf_fish"), _w = 0, _none = 0;
+    var _id = string_to_fish_id("zz_mt_fisch"), _w = 0, _none = 0;
     repeat (_n) {
         var _c = populate_fish(FishSpawn.Fish, FishSize.Small, WaterType.River, obj_ari.x, obj_ari.y).get_candidate();
         if _c == undefined { _none++; } else if _c == _id { _w++; }
@@ -107,7 +98,7 @@ function mp_xf_roll(_n = 300, _give = false) {
 
 // Forageables on this farm: count the herb among the daily spawn spots; _redo clears them and rolls the daily spawn again.
 function mp_xf_forage(_redo = false) {
-    var _id = string_to_object_id("mt_xf_herb"), _cand = FORAGEABLES.candidate_positions[GRID.location_id];
+    var _id = string_to_object_id("zz_mt_kraut"), _cand = FORAGEABLES.candidate_positions[GRID.location_id];
     if _cand == undefined { return "no candidates here"; }
     var _tot = 0, _herb = 0;
     for (var _pass = 0; _pass < (_redo ? 2 : 1); _pass++) {
@@ -123,10 +114,10 @@ function mp_xf_forage(_redo = false) {
     return { spots: _cand.count(), nodes: _tot, herb: _herb };
 }
 
-function mp_xf_mood(_on) { T2R.write("mt_xf_mood", _on == true || _on == 1); return mp_xf_state().mood; }
+function mp_xf_mood(_on) { T2R.write("mt_s1_mood", _on == true || _on == 1); return mp_xf_state().mood; }
 
 function mp_xf_lab_register() {
-    global.mp_xf = global[$ "mp_xf"] ?? { err: [], hook: false, music: "Music/Location Tracks/Bathhouse", shop: 0 }; // top-level init may not have run yet
+    global.mp_xf = global[$ "mp_xf"] ?? { err: [], hook: false, music: "Music/Location Tracks/Bathhouse" }; // top-level init may not have run yet
     if !global.mp_xf.hook { global.mp_xf.hook = true; try { mmapi_filter("audio.music_selector", mp_xf_music); } catch (_e) { mp_xf_log("music hook", _e); } }
     mmapi_debug_register_fn("mp_xf_probe", mp_xf_probe, { description: "ext-full: which overlay data the game knows" });
     mmapi_debug_register_fn("mp_xf_spawn", mp_xf_spawn, { description: "ext-full: spawn ore|herb|stand|monster near the player (kind, dx, dy)" });
@@ -135,7 +126,6 @@ function mp_xf_lab_register() {
     mmapi_debug_register_fn("mp_xf_forage", mp_xf_forage, { description: "ext-full: count herb among forage spots (arg true re-rolls the daily spawn)" });
     mmapi_debug_register_fn("mp_xf_kill", mp_xf_kill, { description: "ext-full: kill all monsters" });
     mmapi_debug_register_fn("mp_xf_state", mp_xf_state, { description: "ext-full: counts of items, monsters, stands, mood" });
-    mmapi_debug_register_fn("mp_xf_shop", mp_xf_shop, { description: "ext-full: open|close|status the placeholder store" });
     mmapi_debug_register_fn("mp_xf_fish", mp_xf_fish, { description: "ext-full: is the new fish in the vote at this spot" });
-    mmapi_debug_register_fn("mp_xf_mood", mp_xf_mood, { description: "ext-full: world fact mt_xf_mood on/off (town music)" });
+    mmapi_debug_register_fn("mp_xf_mood", mp_xf_mood, { description: "ext-full: world fact mt_s1_mood on/off (town music)" });
 }

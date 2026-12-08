@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="80" height="60" tilewidth="8" tileheight="8" infinite="0" backgroundcolor="#50cf8f" nextlayerid="30" nextobjectid="3">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="80" height="60" tilewidth="8" tileheight="8" infinite="0" backgroundcolor="#50cf8f" nextlayerid="30" nextobjectid="1100">
  <tileset firstgid="1" source="../../__gm_import.tsx"/>
  <tileset firstgid="1504" source="../../tile_sets/__META/tile_collision_info.tsx"/>
  <tileset firstgid="1511" source="../../tile_sets/__META/tile_fish_size.tsx"/>
@@ -716,5 +716,21 @@
    </properties>
   </object>
  </objectgroup>
- <objectgroup draworder="index" id="16" name="TrellisPoints"/>
+ <objectgroup draworder="index" id="16" name="MapHubs">
+  <object id="1000" template="../../templates/meta/obj_map_node.tx" type="obj_map_node" x="320" y="240">
+   <properties>
+    <property name="asset_x" type="float" value="169"/>
+    <property name="asset_y" type="float" value="89"/>
+   </properties>
+  </object>
+  <object id="1001" template="../../templates/meta/obj_map_node.tx" type="obj_map_node" x="56" y="232">
+   <properties>
+    <property name="asset_x" type="float" value="86"/>
+    <property name="asset_y" type="float" value="86"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup draworder="index" id="17" name="TrellisPoints">
+  <object id="2003" template="../../templates/meta/obj_trellis_point_default.tx" name="mt_area_point" type="obj_trellis_point_default" x="208" y="232"/>
+ </objectgroup>
 </map>

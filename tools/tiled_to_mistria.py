@@ -118,6 +118,29 @@ def layer_xml(i, name, aid, tid, size, w, h, csv, hidden=False):
             f'   <property name="maybe_animation_id" value="{aid}"/>\n   <property name="maybe_tileset_id" value="{tid}"/>\n'
             f'   <property name="tile_size" type="int" value="{size}"/>\n  </properties>\n  <data encoding="csv">\n{csv}\n</data>\n </layer>\n')
 
+TRELLIS_KINDS = ("default", "door", "camera", "prop", "seat", "chest", "item_display")
+
+def trellis_xml(m, lid):
+    """Triggers (point objects with a name) -> TrellisPoints objects, the game's own point type. Optional custom property kind
+    (default|door|camera|prop|seat|chest|item_display) picks the template, direction (0-3) the facing. Found in the game by
+    trellis_point_location_position("<location>/<name>")."""
+    pts = []
+    for ol in m["layers"]:
+        if ol["type"] != "objectgroup" or ol["name"] != "Triggers": continue
+        for o in ol["objects"]:
+            if not o.get("name"): sys.exit("Triggers: every point needs a name")
+            props = {p["name"]: p["value"] for p in o.get("properties", [])}
+            kind = props.get("kind", "default")
+            if kind not in TRELLIS_KINDS: sys.exit(f"Triggers {o['name']}: kind {kind} unknown")
+            pts.append((o, kind, props.get("direction")))
+    names = [o["name"] for o, _, _ in pts]
+    if len(names) != len(set(names)): sys.exit("Triggers: duplicate point name")
+    body = ""
+    for o, kind, d in pts:
+        body += (f'  <object id="{o["id"] + 2000}" template="../../templates/meta/obj_trellis_point_{kind}.tx" name="{o["name"]}" type="obj_trellis_point_{kind}" x="{int(o["x"])}" y="{int(o["y"])}"'
+                 + (f'>\n   <properties>\n    <property name="direction" type="int" propertytype="Cardinal" value="{int(d)}"/>\n   </properties>\n  </object>\n' if d is not None else "/>\n"))
+    return f' <objectgroup draworder="index" id="{lid}" name="TrellisPoints"' + (f'>\n{body} </objectgroup>\n' if body else "/>\n")
+
 def convert(m, name, doors, outdoor, palette):
     w, h = m["width"], m["height"]
     assert m["tilewidth"] == 16 and m["tileheight"] == 16 and not m.get("infinite"), "16-px, finite map required"
@@ -166,7 +189,8 @@ def convert(m, name, doors, outdoor, palette):
     out.append(' </objectgroup>\n')
     hubs = map_hubs(m, spawn)
     out.append(hubs_xml(m, hubs, lid)); lid += 1
-    out.append(' <objectgroup draworder="index" id="%d" name="TrellisPoints"/>\n</map>\n' % lid)
+    out.append(trellis_xml(m, lid))
+    out.append("</map>\n")
     return "".join(out), spawn
 
 def main():
