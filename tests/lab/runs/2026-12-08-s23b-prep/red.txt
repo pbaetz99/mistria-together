@@ -1,0 +1,21 @@
+FAIL line 685: SteamAPI_ISteamUserStats_SetAchievement(us, "mp|io|!echo x") == 1 && *stub_set == set0 + 1 && !slot_set()
+FAIL line 701: zl && val(zl, " at_ms=") >= 1000 && val(zl, " at_ms=") < 3000 && val(zl, " handles=") == 1 && val(zl, " views=") == 1
+FAIL line 702: zl && find(zl, want) && find(zl, want) < find(zl, "\n") + 1
+FAIL line 704: wait_mlog(" handles=0 views=0") != NULL
+FAIL line 708: find(l, " start v=1 utc=") && val(find(l, " initflat "), " r=") == 0
+FAIL line 711: c1 && c2 && val(c2, " gap_ms=") >= 650 && val(c2, " gap_ms=") < 3000
+FAIL line 712: find(l, " cb id=337 size=264 gap_ms=-1 ") && !find(l, "id=4711")
+FAIL line 717: g && val(g, " us=") >= 380000 && val(g, " us=") < 3000000
+FAIL line 718: hb && worst >= 380000 && worst < 3000000 && calls >= 30 && val(hb, " tid=") > 0
+FAIL line 720: se && val(se, " got=") == 4 && val(se, " cb1251=") == 2 && val(se, " cb1252=") == 0 && val(se, " cb337=") == 1 && val(se, " calls=") > 30
+FAIL line 721: *stub_shutdown == 1 && find(se, " shutdown done ")
+FAIL line 725: !there("shim_state") && !there("net.running") && !there("shim.log") && !there("shim.starting") && GetModuleHandleW(wp(rel)) == NULL
+FAIL line 814: !slot_set()
+[ms-exit] 3 checks, 1 failed
+FAIL line 728: run_sub("ms-exit") == 0
+FAIL line 733: st && st != find(l, " start v=1") && e && d && x
+FAIL line 734: e && find(e, " thread=alive") && find(e, " thread=alive") < find(e, "\n")
+FAIL line 735: x && val(x, " exit=") == 1 && find(x, " thread=gone") && val(x, " since_shutdown_ms=") >= 0
+FAIL line 741: badchar == 0 && strlen(l) > 200
+[measure] 27 checks, 17 failed
+exit 

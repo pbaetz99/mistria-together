@@ -505,6 +505,11 @@ function mp_lab_lobby() {
         partner_lb: mp_lab_brief(_lb), partner_read: mp_lab_brief(mt_lobby_read(_lb, mt_role() == "join")),
         npc_enabled: mt_npc_sync_enabled(), scene_rule: mp_scene_rule(),
         noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
+        title: global[$ "mp_lobby_title"], title_peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"],
+        has_partner: _p != undefined, partner_title: mt_lobby_is_title(_p),
+        gates: { connected: mp_partner_connected(), day_end: mp_partner_lets_day_end(), bed: mp_partner_lets_bed_go(), ghosts: instance_number(obj_mp_ghost),
+                 bed_wait: global[$ "mp_bed_wait"] != undefined, sleep_locked: global[$ "mp_sleep_locked"] },
+        errs: mp_progress_state().errs,
     };
 }
 
@@ -513,7 +518,11 @@ function mp_lab_lobby() {
 function mp_lab_lobby_do(_what, _a = "", _b = "") {
     if _what == "rule" { return mt_rule_set(string(_a), (_b == true || string(_b) == "true") ? true : ((_b == false || string(_b) == "false") ? false : string(_b))); }
     if _what == "noblock" { global.mp_lab_noblock = (string(_a) == "state") ? "state" : (_a == true || string(_a) == "true"); return global.mp_lab_noblock; }
-    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; return true; }
+    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; global.mp_lab_nofilter = false; return true; }
+    // B2, the channel on the title without a picture: title <host|join|off> opens or closes the lobby of the title (the title tick writes
+    // and reads), nofilter <bool> = the reader of the session counts a title state as a partner (a build from before B2).
+    if _what == "title" { if string(_a) == "off" { mt_lobby_title_close(); return "closed"; } return mt_lobby_title_open(string(_a)); }
+    if _what == "nofilter" { global.mp_lab_nofilter = (_a == true || string(_a) == "true"); return global.mp_lab_nofilter; }
     if _what == "fake" {
         if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
         var _f = json_parse(string(_a));
@@ -525,6 +534,27 @@ function mp_lab_lobby_do(_what, _a = "", _b = "") {
         return "fake set";
     }
     return "unknown";
+}
+
+// B2, lab only: MMAPI's debug agent steps inside the game, so on the title there is none. The lab drives the lobby of the title through a file
+// in the mod folder, polled once a second by the title tick (mt_lobby_tick): lab_title.json {"op": <what mp_lab_lobby_do takes, or "dump" or "role">,
+// "a": .., "b": ..}, answered in lab_title_out.json (result, the title automaton, the other player's title state, the role).
+function mp_lab_title_poll() {
+    var _rt   = __mt_runtime();
+    if (_rt[$ "lab"] != true) { return; } // the same gate as the debug agent (MpMenu.gml): a player's game never reads this file
+    var _now  = current_time();
+    var _last = _rt[$ "lt_at"] ?? -1000;
+    if (_now - _last < 1000 && _now >= _last) { return; }
+    _rt.lt_at = _now;
+    var _f = mp_dir() + "/lab_title.json";
+    if (!file_exists(_f)) { return; }
+    var _txt = read_text_file(_f);
+    file_delete(_f); // before the parse: a broken file must not throw again every second
+    var _c = json_parse(_txt);
+    var _op  = string(_c[$ "op"]);
+    var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? ""));
+    save_text_file(mp_dir() + "/lab_title_out.json", json_stringify({ op: _op, result: _res, role: mt_role(), title: global[$ "mp_lobby_title"],
+        peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"], noblock: global[$ "mp_lab_noblock"] }));
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
@@ -647,7 +677,22 @@ function mp_lab_qturnin(_q) {
 // handle_progress_output). qstat: where the quest stands and the purse.
 function mp_lab_qstat(_q) {
     var _aq = QUEST_LOG.active.get(_q);
-    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold };
+    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold, cc: ARI.crown_cooldown };
+}
+
+// S26: accept quest _q like the board's accept button does (QuestLogMenu.gml:384-390): start it, and a crown request sets the
+// crown cooldown to 7. The console's "quest start" skips that line. _cc >= 0 first sets the cooldown (-1 leaves it).
+function mp_lab_qtake(_q, _cc = -1) {
+    if (_cc >= 0) { ARI.crown_cooldown = _cc; }
+    QUEST_LOG.start(_q);
+    if (QUESTS.get(_q).category == QuestCategory.Crown) { ARI.crown_cooldown = 7; }
+    return mp_lab_qstat(_q);
+}
+
+// S26: read the crown cooldown; _v >= 0 sets it first (a case starts from a known value).
+function mp_lab_cc(_v = -1) {
+    if (_v >= 0) { ARI.crown_cooldown = _v; }
+    return ARI.crown_cooldown;
 }
 
 function mp_lab_qopen(_q) {
@@ -1910,7 +1955,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
         mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
         mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
-        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | clear" });
+        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | title <host|join|off> | nofilter <bool> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
@@ -1923,6 +1968,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_qg_ev", mp_lab_qg_ev, { description: "feed a p_qg stage event with the stage as given" });
         mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
+        mmapi_debug_register_fn("mp_lab_qtake", mp_lab_qtake, { description: "accept a quest like the board button does (crown request sets the cooldown to 7); arg 2 >= 0 first sets the cooldown" });
+        mmapi_debug_register_fn("mp_lab_cc", mp_lab_cc, { description: "read the crown cooldown; arg >= 0 sets it first" });
         mmapi_debug_register_fn("mp_lab_qreset", mp_lab_qreset, { description: "lab: take a quest out of the book and zero its facts" });
         mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
         mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
@@ -2322,12 +2369,15 @@ function mp_lab_fh_forge(_path, _kind) {
 }
 
 // Stand-in for the world copy of the host: hand a farmhand part to the joiner's apply and report what it set off.
-function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind) {
+// S26: _q/_key/_left (all three) put a host quest-counter "left" into the copy too (progress.qleft), as the copy brings it.
+function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind, _q = "", _key = "", _left = -1) {
     var _f = try_read_json_file(_path, undefined, false);
     if (_kind != undefined && _kind != "") { _f = mp_lab_fh_mutate(_f, _kind); }
     var _part = { farm: "lab", ep: string(_ep), state: string(_state), stale: false, seen: (_seen == true || _seen == "true") };
     if (_state == "known") { _part.fig = _f; }
-    var _r = mt_fh_snapshot_apply({ farmhand: _part });
+    var _snap = { farmhand: _part };
+    if (_q != "") { var _o = {}; _o[$ _key] = _left; var _ql = {}; _ql[$ _q] = _o; _snap.progress = { qleft: _ql }; mp_progress_state().qc = {}; } // as the copy's progress apply sets her base afresh
+    var _r = mp_world_apply_figure(_snap);
     return { ran: _r != undefined, ok: _r == undefined ? undefined : _r.ok, failed: _r == undefined ? undefined : array_length(_r.failed),
              bad: _r == undefined ? undefined : _r.bad, leave: global[$ "mp_fh_leave"], retry: global[$ "mp_fh_retry"],
              ep_applied: global[$ "mp_fh_ep_applied"], role: mt_role() };

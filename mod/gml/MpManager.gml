@@ -482,7 +482,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; global.mp_title_peer = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -505,6 +505,14 @@ function mp_read_state() {
     for (var i = 0; i < array_length(data.players); i++) {
         var _s = data.players[i];
         if string(_s[$ "player_id"]) == mp_client_id() || !mp_state_is_stale(_s) { array_push(players, _s); }
+    }
+    // A joiner who waits in the lobby on the title writes a state with the marker ti: it has no place, clock or calendar, so it is no partner
+    // (not for the day end, the bed, a scene, the ghost). Lab: mp_lab_nofilter = a build from before.
+    global.mp_title_peer = undefined;
+    if global[$ "mp_lab_nofilter"] != true {
+        var _sp = mt_lobby_split(players, mp_client_id());
+        players = _sp.game;
+        global.mp_title_peer = _sp.title;
     }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {
