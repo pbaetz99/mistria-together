@@ -2,7 +2,8 @@
 # Series run of a packet list with resume and report: tests/lab/paket.sh inventur/paket-a1.txt [H J B F]
 # Results: inventur/ergebnis/<paket>.csv (one file per packet, so packet lanes run in parallel), findings: funde/<paket>.md.
 # A case that already has a result is skipped (resume); a lab failure ("offen:Labor: ...") is run again.
-# The base state is loaded fresh for every id (first constellation), the other constellations reuse it.
+# The base state is loaded fresh for every case: a quest done twice in one session is not a game state (the mod
+# rightly refuses its loot a second time), so reusing it gave false alarms (probe run 08.12.2026).
 set -euo pipefail
 : "${MISTRIA_LAB:?MISTRIA_LAB setzen (Plan 2.2: sonst trifft es Labor 1)}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -16,11 +17,10 @@ fertig() {  # result present and not a lab failure
 }
 n=0; while read -r key _; do
   [[ -z "$key" || "$key" == \#* ]] && continue
-  erst=1
   for k in "${konst[@]}"; do
     if fertig "$key" "$k"; then continue; fi
     n=$((n + 1))
-    flags=(--paket "$paket"); [[ $erst == 1 ]] && flags+=(--frisch); erst=0
+    flags=(--paket "$paket" --frisch)
     python3 -I "$here/fall.py" "$key" "$k" "${flags[@]}" >>"$log" 2>&1 || true
     tail -n 1 "$erg" 2>/dev/null || true
   done

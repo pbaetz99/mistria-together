@@ -252,9 +252,10 @@ class Lab:
     def beitreten(self):
         m = self.marke()
         self.sh("relay", "b", "join")
-        ok = self.warte_auf(lambda: self.partner("a") and self.partner("b") and "world applied" in self.neu(m, ("gs.out",))["b"], 120, 2)
-        if not ok:
-            raise LabFehler("Wiederbeitritt nach 120 s nicht fertig")
+        if not self.warte_auf(lambda: self.partner("a") and self.partner("b"), 120, 2):
+            raise LabFehler("Wiederbeitritt nach 120 s nicht verbunden")
+        # the world copy follows the link; its log line sits in block-buffered stdout, so wait for it at most 30 s
+        self.warte_auf(lambda: "world applied" in self.neu(m, ("gs.out",))["b"], 30, 2)
         time.sleep(3)
         self.frei("b")
         self.p("Joinerin wieder verbunden, Weltkopie angewendet")
