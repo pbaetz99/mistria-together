@@ -247,16 +247,18 @@ function mp_hook_map_path(_from, _to) {
     if (!_none) { return self.__mp_map_path(_from, _to); }
     var _here = _from.location_id == CURRENT_LOCATION_ID;
     mp_probe(_here ? "map_path_stay" : "map_path_none");
-    var _who = "?";
-    for (var _i = 0; _i < NpcId.LEN; _i++) { if (NPCS[_i].location_position == _from) { _who = string(_i); break; } }
-    var _seen = global[$ "mp_wayfail_seen"] ?? {};
-    var _key = _who + "@" + string(CALENDAR.time);
-    if (_seen[$ _key] == undefined) {
-        global.mp_wayfail_seen = _seen;
-        _seen[$ _key] = true;
-        show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id)
-            + " (villager " + _who + ", " + (_here ? "stays" : "arrives at once") + ")");
-    }
+    try { // the log and the name search must not end the game from inside the shell; the answer below does not depend on them
+        var _who = "?";
+        for (var _i = 0; _i < NpcId.LEN; _i++) { if (NPCS[_i].location_position == _from) { _who = string(_i); break; } }
+        var _seen = global[$ "mp_wayfail_seen"] ?? {};
+        var _key = _who + "@" + string(CALENDAR.time);
+        if (_seen[$ _key] == undefined) {
+            global.mp_wayfail_seen = _seen;
+            _seen[$ _key] = true;
+            show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id)
+                + " (villager " + _who + ", " + (_here ? "stays" : "arrives at once") + ")");
+        }
+    } catch (_e2) { show_debug_message("[MT] no map route log failed: " + string(_e2)); }
     var _at = _here ? _from : _to;
     var _items = List();
     _items.push(new ItineraryItem(_at, _at, 0));

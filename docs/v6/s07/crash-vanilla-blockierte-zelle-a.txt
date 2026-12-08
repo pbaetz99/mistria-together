@@ -7,4 +7,3 @@ VM backtrace:
    3: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:251
    4: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:217
    5: assets/gml/objects/system/parents/par_NPC.gml:1606
-[gamescope] [[0;34mInfo[0m]  [0;37mxwm:[0m Screenshot saved to /home/baetz/.cache/mistria-lab2/a/full.png

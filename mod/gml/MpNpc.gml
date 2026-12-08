@@ -739,7 +739,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
 // itinerary undefined, instance destroyed; the sync places the villager again from the host's row. Counted by state and by who wrote
 // last (mp_npc_do, op number, or the game itself when no write of ours lies within MP_NPC_WHO_FRAMES).
 function mp_npc_inv(_g) {
-    if NPCS == undefined || mp_npc_scene() { return; }
+    if NPCS == undefined || mp_npc_scene() || game_paused() { return; } // paused: the game's trap does not count either, so neither do we
     var _t0 = get_timer();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _obj = npc_id_to_gm_obj_id(_i);
@@ -776,7 +776,9 @@ function mp_npc_frame() {
         try { mp_npc_talk_poll(_st); } catch (_e) { mp_npc_fail(_st, _e); }
     }
     mp_npc_pend_tick();
-    if mt_role() != "off" && !mp_is_host() { mp_npc_inv(_g); }
+    if mt_role() != "off" && !mp_is_host() {
+        try { mp_npc_inv(_g); } catch (_e) { show_debug_message("[MT] npc inv failed: " + string(_e)); if _st != undefined { mp_npc_fail(_st, _e); } }
+    }
     if _st == undefined || !_st.live || mp_is_host() { if _g.chk { mp_npc_check(_st, _g); } return; }
     var _now = current_time();
     var _dt  = _now - _st.fat;
