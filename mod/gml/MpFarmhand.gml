@@ -3,7 +3,9 @@
 // Not in part 1: the continuous FigurePart transport, her temporary save, the title flow, sections pet/npc/facts/scenes/stats/photos.
 //
 // The figure has the shape the game saves in its file "player" (SaveGame.gml), split into sections. mt_fh_check is pure
-// (tests/gml/farmhand.test.js): it gets the name lookup as an argument. Everything else needs the running game.
+// (tests/gml/farmhand.test.js): it gets the name lookup as an argument and REBUILDS every struct it lets through from known,
+// type-checked fields, so nothing the file carries beyond them (extra keys, "members" in a slot) ever reaches the game.
+// Everything else needs the running game.
 
 #macro MT_FH_VER 1
 #macro MT_FH_SEC_MAX 262144
@@ -13,6 +15,15 @@
 #macro MT_FH_MAIL_MAX 2048
 #macro MT_FH_FIGS_MAX 8
 #macro MT_FH_NAME_MAX 40
+#macro MT_FH_STR_MAX 64
+#macro MT_FH_TAGS_MAX 16
+#macro MT_FH_PRESETS_MAX 16
+#macro MT_FH_ASSETS_MAX 64
+#macro MT_FH_RENOWN_MAX 256
+#macro MT_FH_COUNT_MAX 100000000
+#macro MT_FH_RETRY_US 6000000
+#macro MT_FH_RETRY_MAX 3
+#macro MT_FH_IDENT_CHARS "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
 
 function mt_fh_enabled() {
     var _rt = __mt_runtime();
@@ -29,30 +40,31 @@ function mt_fh_applied_sections() {
     return ["id", "look", "core", "inv", "mail", "book", "day", "mount"];
 }
 
-// key -> rule, per section. Rules: bool, num, str, any, obj, list, inv, mail, stats, opt:<kind>, names:<kind>, keys:<kind>.
+// key -> rule, per section. Rules: bool, num, name, optnum, str, any, obj, presets, bag, armor, inv, slist, renown, mail, stats,
+// dhist, mount, opt:<kind>, names:<kind>, okeys:<kind>, keys:<kind>.
 function mt_fh_rules(_sec) {
     switch (_sec) {
         case "id":    return { name: "name", birthday: "num", pronouns: "obj" };
-        case "look":  return { presets: "list", preset_index_selected: "num" };
+        case "look":  return { presets: "presets", preset_index_selected: "num" };
         case "core":  return { stats: "stats" };
-        case "inv":   return { inventory: "inv", armor: "inv" };
+        case "inv":   return { inventory: "bag", armor: "armor" };
         case "mail":  return { inbox: "mail" };
         case "day":   return {
             ate_soup: "any", world_fountains: "names:location", used_wishing_well: "any", festival_date_partner: "opt:npc",
             has_seen_treasure_level_today: "bool", has_seen_ritual_level_today: "bool", has_seen_arena_level_today: "bool",
-            has_gossiped_today: "bool", used_object_today: "list", has_left_house_today: "bool" };
+            has_gossiped_today: "bool", used_object_today: "slist", has_left_house_today: "bool" };
         case "home":  return { last_bed_used: "obj", save_position: "obj", dir: "any" };
         case "mount": return { mount: "mount" };
         case "book":  return {
             skill_xp: "keys:skill", perks: "names:perk", spells_learned: "names:spell", pinned_spell: "opt:spell",
             items_acquired: "names:item", items_sold: "keys:item", monsters_killed: "keys:monster",
             recipe_unlocks: "names:item", recipes_created: "names:item", morning_recipe_unlocks: "names:item",
-            tutorials_seen: "names:tutorial", legendary_fish_caught: "names:season", cosmetic_unlocks: "list",
-            seen_cosmetics: "list", annual_item_purchase_bans: "names:item", animal_variant_unlocks: "okeys:animal",
-            animal_cosmetic_unlocks: "okeys:animal", pet_cosmetic_sets_unlocked: "list", pet_skin_unlocks: "list",
-            date_unlocks: "names:date", date_history: "dhist", song_unlocks: "list", song_overrides: "obj",
+            tutorials_seen: "names:tutorial", legendary_fish_caught: "names:season", cosmetic_unlocks: "slist",
+            seen_cosmetics: "slist", annual_item_purchase_bans: "names:item", animal_variant_unlocks: "okeys:animal",
+            animal_cosmetic_unlocks: "okeys:animal", pet_cosmetic_sets_unlocked: "slist", pet_skin_unlocks: "slist",
+            date_unlocks: "names:date", date_history: "dhist", song_unlocks: "slist", song_overrides: "obj",
             dyn_song_overrides: "obj", bell_sound: "any", quest_artifacts: "obj", crown_cooldown: "optnum",
-            pending_renown_entries: "list", renown_reward_inventory: "inv", secret_narrows: "num", secret_beach: "num",
+            pending_renown_entries: "renown", renown_reward_inventory: "inv", secret_narrows: "num", secret_beach: "num",
             secret_tower: "num", disable_break_ups: "bool", disable_break_up_letters: "bool" };
     }
     return undefined;
@@ -63,9 +75,26 @@ function mt_fh_stat_keys() {
             "free_baths", "invulnerable_hits"];
 }
 
+// Generous upper bounds: far above anything the game reaches, far below what breaks a bar or a counter.
+function mt_fh_stat_max(_key) {
+    return (_key == "gold") ? 999999999 : 1000000;
+}
+
 function mt_fh_isnum(_v) {
     return is_real(_v) && _v == _v && abs(_v) <= 1000000000000;
 }
+
+// JSON null reads as a pointer in this engine.
+function mt_fh_nullish(_v) {
+    return (_v == undefined || typeof(_v) == "ptr");
+}
+
+// A short string or a number: what the file may carry in a free list.
+function mt_fh_scalar(_v) {
+    return (is_string(_v) && string_length(_v) <= MT_FH_STR_MAX) || mt_fh_isnum(_v);
+}
+
+function mt_fh_bad() { return { ok: false, v: undefined }; }
 
 // One value against one rule. Returns { ok, v } (ok false: structure wrong or over a limit); _w gets warnings (dropped names).
 function mt_fh_val(_rule, _v, _has, _sane, _w) {
@@ -73,19 +102,19 @@ function mt_fh_val(_rule, _v, _has, _sane, _w) {
     if (_rule == "num")  { return { ok: mt_fh_isnum(_v), v: _v }; }
     if (_rule == "name") { return { ok: (is_string(_v) && string_length(_v) <= MT_FH_NAME_MAX && string_pos("\n", _v) == 0), v: _v }; }
     if (_rule == "optnum") { // null in the file means "none"
-        if (_v == undefined || typeof(_v) == "ptr") { return { ok: true, v: undefined }; }
+        if (mt_fh_nullish(_v)) { return { ok: true, v: undefined }; }
         return { ok: mt_fh_isnum(_v), v: _v };
     }
-    if (_rule == "str")  { return { ok: (is_string(_v) && string_length(_v) <= 64), v: _v }; }
+    if (_rule == "str")  { return { ok: (is_string(_v) && string_length(_v) <= MT_FH_STR_MAX), v: _v }; }
     if (_rule == "any") {
         var _t = typeof(_v);
         return { ok: (_v == undefined || _t == "bool" || mt_fh_isnum(_v) || (is_string(_v) && string_length(_v) <= 256)), v: _v };
     }
     if (_rule == "obj")  { return { ok: (_v == undefined || (is_struct(_v) && string_length(json_stringify(_v)) <= MT_FH_OBJ_MAX)), v: _v }; }
-    if (_rule == "list") {
-        return { ok: (is_array(_v) && array_length(_v) <= MT_FH_LIST_MAX && string_length(json_stringify(_v)) <= MT_FH_OBJ_MAX), v: _v };
-    }
-    if (_rule == "inv")   { return mt_fh_inv(_v, _has, _sane, _w); }
+    if (_rule == "slist")   { return mt_fh_slist(_v); }
+    if (_rule == "presets") { return mt_fh_presets(_v, _has, _w); }
+    if (_rule == "bag" || _rule == "armor" || _rule == "inv") { return mt_fh_inv(_v, _rule, _has, _sane, _w); }
+    if (_rule == "renown") { return mt_fh_renown(_v, _has, _w); }
     if (_rule == "mail")  { return mt_fh_mail(_v, _has, _w); }
     if (_rule == "stats") { return mt_fh_stats(_v, _has, _w); }
     if (_rule == "dhist") { return mt_fh_dhist(_v, _has, _w); }
@@ -95,93 +124,210 @@ function mt_fh_val(_rule, _v, _has, _sane, _w) {
     var _head = string_copy(_rule, 1, _p - 1);
     if (_head == "opt") {
         if (_v == undefined) { return { ok: true, v: undefined }; }
-        if (!is_string(_v)) { return { ok: false, v: undefined }; }
+        if (!is_string(_v)) { return mt_fh_bad(); }
         if (!_has(_kind, _v)) { array_push(_w, "unknown " + _kind); return { ok: true, v: undefined }; }
         return { ok: true, v: _v };
     }
     if (_head == "names") {
-        if (!is_array(_v) || array_length(_v) > MT_FH_LIST_MAX) { return { ok: false, v: undefined }; }
+        if (!is_array(_v) || array_length(_v) > MT_FH_LIST_MAX) { return mt_fh_bad(); }
         var _o = [];
         for (var _i = 0; _i < array_length(_v); _i++) {
-            if (!is_string(_v[_i])) { return { ok: false, v: undefined }; }
+            if (!is_string(_v[_i])) { return mt_fh_bad(); }
             if (_has(_kind, _v[_i])) { array_push(_o, _v[_i]); } else { array_push(_w, "unknown " + _kind); }
         }
         return { ok: true, v: _o };
     }
     if (_head == "okeys") { // struct of lists, keys known
-        if (!is_struct(_v) || string_length(json_stringify(_v)) > MT_FH_OBJ_MAX) { return { ok: false, v: undefined }; }
+        if (!is_struct(_v) || string_length(json_stringify(_v)) > MT_FH_OBJ_MAX) { return mt_fh_bad(); }
         var _os = {}, _oks = struct_get_names(_v);
         for (var _k = 0; _k < array_length(_oks); _k++) {
-            if (!is_array(_v[$ _oks[_k]])) { return { ok: false, v: undefined }; }
-            if (_has(_kind, _oks[_k])) { _os[$ _oks[_k]] = _v[$ _oks[_k]]; } else { array_push(_w, "unknown " + _kind); }
+            var _l = mt_fh_slist(_v[$ _oks[_k]]);
+            if (!_l.ok) { return mt_fh_bad(); }
+            if (_has(_kind, _oks[_k])) { _os[$ _oks[_k]] = _l.v; } else { array_push(_w, "unknown " + _kind); }
         }
         return { ok: true, v: _os };
     }
     if (_head == "keys") {
-        if (!is_struct(_v)) { return { ok: false, v: undefined }; }
+        if (!is_struct(_v)) { return mt_fh_bad(); }
         var _ks = struct_get_names(_v), _s = {};
-        if (array_length(_ks) > MT_FH_LIST_MAX) { return { ok: false, v: undefined }; }
+        if (array_length(_ks) > MT_FH_LIST_MAX) { return mt_fh_bad(); }
         for (var _j = 0; _j < array_length(_ks); _j++) {
             var _n = _v[$ _ks[_j]];
-            if (!mt_fh_isnum(_n) || _n < 0) { return { ok: false, v: undefined }; }
+            if (!mt_fh_isnum(_n) || _n < 0 || _n > MT_FH_COUNT_MAX) { return mt_fh_bad(); }
             if (_has(_kind, _ks[_j])) { _s[$ _ks[_j]] = _n; } else { array_push(_w, "unknown " + _kind); }
         }
         return { ok: true, v: _s };
     }
-    return { ok: false, v: undefined };
+    return mt_fh_bad();
 }
 
-// Bag or armor: an array of slots { required_tags, item, count } as Inventory.serialize writes it.
-function mt_fh_inv(_v, _has, _sane, _w) {
-    if (!is_array(_v) || array_length(_v) > MT_FH_SLOTS_MAX) { return { ok: false, v: undefined }; }
+// A free list of short strings and numbers (cosmetics, songs, used objects): copied, nothing else gets through.
+function mt_fh_slist(_v) {
+    if (!is_array(_v) || array_length(_v) > MT_FH_LIST_MAX) { return mt_fh_bad(); }
     var _o = [];
     for (var _i = 0; _i < array_length(_v); _i++) {
-        var _sl = _v[_i];
-        if (!is_struct(_sl) || !is_array(_sl[$ "required_tags"]) || array_length(_sl.required_tags) > 16) { return { ok: false, v: undefined }; }
-        var _it = _sl[$ "item"];
-        var _n = _sl[$ "count"];
-        if (!mt_fh_isnum(_n) || _n < 0 || _n > 999 || floor(_n) != _n) { return { ok: false, v: undefined }; }
-        if (_it != undefined) {
-            if (!is_struct(_it) || !is_string(_it[$ "item_id"])) { return { ok: false, v: undefined }; }
-            if (!_has("item", _it.item_id) || !_sane(_it)) {
-                array_push(_w, "unknown item");
-                _sl = { required_tags: _sl.required_tags, item: undefined, count: 0 };
-            }
-        }
-        array_push(_o, _sl);
+        if (!mt_fh_scalar(_v[_i])) { return mt_fh_bad(); }
+        array_push(_o, _v[_i]);
     }
     return { ok: true, v: _o };
 }
 
+// The looks: 1 to 16 presets { assets: [{ name, lut_index }], skin_tone, eyes }. An asset the game does not know drops (the game adds defaults).
+function mt_fh_presets(_v, _has, _w) {
+    if (!is_array(_v) || array_length(_v) < 1 || array_length(_v) > MT_FH_PRESETS_MAX) { return mt_fh_bad(); }
+    var _o = [];
+    for (var _i = 0; _i < array_length(_v); _i++) {
+        var _pr = _v[_i];
+        if (!is_struct(_pr) || !is_array(_pr[$ "assets"]) || array_length(_pr.assets) > MT_FH_ASSETS_MAX
+            || !mt_fh_isnum(_pr[$ "skin_tone"]) || !mt_fh_isnum(_pr[$ "eyes"])) { return mt_fh_bad(); }
+        var _as = [];
+        for (var _j = 0; _j < array_length(_pr.assets); _j++) {
+            var _a = _pr.assets[_j];
+            if (!is_struct(_a) || !is_string(_a[$ "name"]) || string_length(_a.name) > MT_FH_STR_MAX
+                || !mt_fh_isnum(_a[$ "lut_index"]) || _a.lut_index < 0) { return mt_fh_bad(); }
+            if (_has("asset", _a.name)) { array_push(_as, { name: _a.name, lut_index: _a.lut_index }); } else { array_push(_w, "unknown asset"); }
+        }
+        array_push(_o, { assets: _as, skin_tone: _pr.skin_tone, eyes: _pr.eyes });
+    }
+    return { ok: true, v: _o };
+}
+
+function mt_fh_size_ok(_mode, _n) {
+    if (_mode == "bag") { return (_n >= 10 && _n <= 100 && _n % 10 == 0); } // starts with 10, grows by 10 with each bag expansion
+    if (_mode == "armor") { return (_n == 5); }
+    return (_n <= MT_FH_SLOTS_MAX);
+}
+
+// Bag, armor (or the renown reward box): an array of slots { required_tags, item, count } as Inventory.serialize writes it.
+// Each slot is rebuilt: a "members" list or any other extra the file carries is gone.
+function mt_fh_inv(_v, _mode, _has, _sane, _w) {
+    if (!is_array(_v) || !mt_fh_size_ok(_mode, array_length(_v))) { return mt_fh_bad(); }
+    var _o = [];
+    for (var _i = 0; _i < array_length(_v); _i++) {
+        var _r = mt_fh_slot(_v[_i], _has, _sane, _w);
+        if (!_r.ok) { return mt_fh_bad(); }
+        array_push(_o, _r.v);
+    }
+    return { ok: true, v: _o };
+}
+
+function mt_fh_slot(_sl, _has, _sane, _w) {
+    if (!is_struct(_sl)) { return mt_fh_bad(); }
+    var _tags = _sl[$ "required_tags"];
+    if (!is_array(_tags) || array_length(_tags) > MT_FH_TAGS_MAX) { return mt_fh_bad(); }
+    var _tg = [];
+    for (var _t = 0; _t < array_length(_tags); _t++) {
+        if (!mt_fh_scalar(_tags[_t])) { return mt_fh_bad(); }
+        array_push(_tg, _tags[_t]);
+    }
+    var _out = { required_tags: _tg, item: undefined, count: 0 };
+    var _it = _sl[$ "item"];
+    if (mt_fh_nullish(_it)) { return { ok: true, v: _out }; } // an empty slot has count 0, whatever the file says
+    var _n = _sl[$ "count"];
+    if (!mt_fh_isnum(_n) || _n < 1 || _n > 999 || floor(_n) != _n) { return mt_fh_bad(); }
+    var _r = mt_fh_item(_it, _has, _w);
+    if (!_r.ok) { return mt_fh_bad(); }
+    if (_r.v == undefined) { return { ok: true, v: _out }; }
+    var _good = false;
+    try { _good = _sane(_r.v, _n); } catch (_e) { _good = false; }
+    if (!_good) { array_push(_w, "unknown item"); return { ok: true, v: _out }; }
+    _out.item = _r.v;
+    _out.count = _n;
+    return { ok: true, v: _out };
+}
+
+// A serialized item (LiveItem.serialize) rebuilt with ALL nine keys, so deserialize_live_item (which reads them with a dot) cannot throw.
+// ok false: wrong types. v undefined with ok true: a name the game does not know (the item drops, one warning).
+function mt_fh_item(_it, _has, _w) {
+    if (!is_struct(_it) || !is_string(_it[$ "item_id"]) || string_length(_it.item_id) > MT_FH_STR_MAX) { return mt_fh_bad(); }
+    var _o = { item_id: _it.item_id, inner_item: undefined, gold_to_gain: undefined, cosmetic: undefined, animal_cosmetic: undefined,
+               infusion: undefined, auto_use: undefined, pet_cosmetic_set_name: undefined, date_photo: undefined };
+    var _drop = !_has("item", _it.item_id);
+    var _v = _it[$ "inner_item"];
+    if (!mt_fh_nullish(_v)) {
+        if (!is_string(_v) || string_length(_v) > MT_FH_STR_MAX) { return mt_fh_bad(); }
+        if (_has("item", _v)) { _o.inner_item = _v; } else { _drop = true; }
+    }
+    _v = _it[$ "gold_to_gain"];
+    if (!mt_fh_nullish(_v)) { if (!mt_fh_isnum(_v)) { return mt_fh_bad(); } _o.gold_to_gain = _v; }
+    _v = _it[$ "cosmetic"];
+    if (!mt_fh_nullish(_v)) { if (!mt_fh_scalar(_v)) { return mt_fh_bad(); } _o.cosmetic = _v; }
+    _v = _it[$ "animal_cosmetic"];
+    if (!mt_fh_nullish(_v)) {
+        if (!is_struct(_v) || !is_string(_v[$ "animal"]) || !mt_fh_scalar(_v[$ "cosmetic"])) { return mt_fh_bad(); }
+        if (_has("animal", _v.animal)) { _o.animal_cosmetic = { animal: _v.animal, cosmetic: _v.cosmetic }; } else { _drop = true; }
+    }
+    _v = _it[$ "infusion"];
+    if (!mt_fh_nullish(_v)) {
+        if (!is_string(_v)) { return mt_fh_bad(); }
+        if (_has("infusion", _v)) { _o.infusion = _v; } else { _drop = true; }
+    }
+    _v = _it[$ "auto_use"];
+    if (!mt_fh_nullish(_v)) { if (typeof(_v) != "bool") { return mt_fh_bad(); } _o.auto_use = _v; }
+    _v = _it[$ "pet_cosmetic_set_name"];
+    if (!mt_fh_nullish(_v)) { if (!is_string(_v) || string_length(_v) > MT_FH_STR_MAX) { return mt_fh_bad(); } _o.pet_cosmetic_set_name = _v; }
+    if (!mt_fh_nullish(_it[$ "date_photo"])) { _drop = true; } // a photo index belongs to the host's photos
+    if (_drop) { array_push(_w, "unknown item"); return { ok: true, v: undefined }; }
+    return { ok: true, v: _o };
+}
+
+// The queued renown entries: a known type and its one field each; an entry the game does not know drops.
+function mt_fh_renown(_v, _has, _w) {
+    if (!is_array(_v) || array_length(_v) > MT_FH_RENOWN_MAX) { return mt_fh_bad(); }
+    var _o = [];
+    for (var _i = 0; _i < array_length(_v); _i++) {
+        var _e = _v[_i];
+        if (!is_struct(_e) || !is_string(_e[$ "type"])) { return mt_fh_bad(); }
+        if (!_has("renown", _e.type)) { array_push(_w, "unknown renown"); continue; }
+        if (_e.type == "gold") {
+            if (!mt_fh_isnum(_e[$ "gold"]) || _e.gold < 0) { return mt_fh_bad(); }
+            array_push(_o, { type: "gold", gold: _e.gold });
+        } else if (_e.type == "museum_donation") {
+            if (!is_string(_e[$ "item"])) { return mt_fh_bad(); }
+            if (_has("item", _e.item)) { array_push(_o, { type: "museum_donation", item: _e.item }); } else { array_push(_w, "unknown item"); }
+        } else if (_e.type == "quest") {
+            if (!is_string(_e[$ "quest_key"]) || string_length(_e.quest_key) > MT_FH_STR_MAX) { return mt_fh_bad(); }
+            if (_has("quest", _e.quest_key)) { array_push(_o, { type: "quest", quest_key: _e.quest_key }); } else { array_push(_w, "unknown quest"); }
+        } else { array_push(_w, "unknown renown"); }
+    }
+    return { ok: true, v: _o };
+}
+
+// A letter is { path, read, items_taken } and nothing else.
 function mt_fh_mail(_v, _has, _w) {
-    if (!is_array(_v) || array_length(_v) > MT_FH_MAIL_MAX) { return { ok: false, v: undefined }; }
+    if (!is_array(_v) || array_length(_v) > MT_FH_MAIL_MAX) { return mt_fh_bad(); }
     var _o = [];
     for (var _i = 0; _i < array_length(_v); _i++) {
         var _m = _v[_i];
-        if (!is_struct(_m) || !is_string(_m[$ "path"]) || typeof(_m[$ "read"]) != "bool") { return { ok: false, v: undefined }; }
-        if (_has("letter", _m.path)) { array_push(_o, _m); } else { array_push(_w, "unknown letter"); }
+        if (!is_struct(_m) || !is_string(_m[$ "path"]) || typeof(_m[$ "read"]) != "bool" || typeof(_m[$ "items_taken"]) != "bool") { return mt_fh_bad(); }
+        if (_has("letter", _m.path)) { array_push(_o, { path: _m.path, read: _m.read, items_taken: _m.items_taken }); } else { array_push(_w, "unknown letter"); }
     }
     return { ok: true, v: _o };
 }
 
 function mt_fh_dhist(_v, _has, _w) {
-    if (!is_array(_v) || array_length(_v) > MT_FH_LIST_MAX) { return { ok: false, v: undefined }; }
+    if (!is_array(_v) || array_length(_v) > MT_FH_LIST_MAX) { return mt_fh_bad(); }
     var _o = [];
     for (var _i = 0; _i < array_length(_v); _i++) {
         var _e = _v[_i];
-        if (!is_struct(_e) || !is_string(_e[$ "date"]) || !is_string(_e[$ "npc"]) || !mt_fh_isnum(_e[$ "timestamp"])) { return { ok: false, v: undefined }; }
-        if (_has("date", _e.date) && _has("npc", _e.npc)) { array_push(_o, _e); } else { array_push(_w, "unknown date"); }
+        if (!is_struct(_e) || !is_string(_e[$ "date"]) || !is_string(_e[$ "npc"]) || !mt_fh_isnum(_e[$ "timestamp"])) { return mt_fh_bad(); }
+        if (_has("date", _e.date) && _has("npc", _e.npc)) { array_push(_o, { date: _e.date, npc: _e.npc, timestamp: _e.timestamp }); } else { array_push(_w, "unknown date"); }
     }
     return { ok: true, v: _o };
 }
 
-// The mount: a known kind and short text, else none (with a warning).
+// The mount, field by field: a known kind (else none, with a warning) and a known sex, short text, numbers where numbers belong.
 function mt_fh_mount(_v, _has, _w) {
-    if (_v == undefined) { return { ok: true, v: undefined }; }
+    if (mt_fh_nullish(_v)) { return { ok: true, v: undefined }; }
     if (!is_struct(_v) || !is_string(_v[$ "kind"]) || !is_string(_v[$ "sex"]) || !is_string(_v[$ "name"])
-        || string_length(_v.name) > MT_FH_NAME_MAX) { return { ok: false, v: undefined }; }
+        || string_length(_v.name) > MT_FH_NAME_MAX || string_pos("\n", _v.name) != 0 || !mt_fh_isnum(_v[$ "variant"])
+        || !_has("sex", _v.sex)) { return mt_fh_bad(); }
+    var _cos = _v[$ "cosmetic"], _mir = _v[$ "mount_mirroring_animal"];
+    if (!mt_fh_nullish(_cos) && !mt_fh_scalar(_cos)) { return mt_fh_bad(); }
+    if (!mt_fh_nullish(_mir) && !mt_fh_isnum(_mir)) { return mt_fh_bad(); }
     if (!_has("animal", _v.kind)) { array_push(_w, "unknown animal"); return { ok: true, v: undefined }; }
-    return { ok: true, v: _v };
+    return { ok: true, v: { kind: _v.kind, variant: _v.variant, sex: _v.sex, name: _v.name,
+                            cosmetic: mt_fh_nullish(_cos) ? undefined : _cos, mount_mirroring_animal: mt_fh_nullish(_mir) ? undefined : _mir } };
 }
 
 function mt_fh_touch(_inv) {
@@ -189,29 +335,30 @@ function mt_fh_touch(_inv) {
 }
 
 function mt_fh_stats(_v, _has, _w) {
-    if (!is_struct(_v) || string_length(json_stringify(_v)) > MT_FH_OBJ_MAX) { return { ok: false, v: undefined }; }
+    if (!is_struct(_v) || string_length(json_stringify(_v)) > MT_FH_OBJ_MAX) { return mt_fh_bad(); }
     var _o = {};
     var _ks = mt_fh_stat_keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
-        if (!mt_fh_isnum(_v[$ _ks[_i]]) || _v[$ _ks[_i]] < 0) { return { ok: false, v: undefined }; }
-        _o[$ _ks[_i]] = _v[$ _ks[_i]];
+        var _x = _v[$ _ks[_i]];
+        if (!mt_fh_isnum(_x) || _x < 0 || _x > mt_fh_stat_max(_ks[_i])) { return mt_fh_bad(); }
+        _o[$ _ks[_i]] = _x;
     }
     var _ai = _v[$ "ancient_inspiration_time"];
-    if (_ai != undefined && typeof(_ai) != "ptr") {
-        if (!mt_fh_isnum(_ai)) { return { ok: false, v: undefined }; }
+    if (!mt_fh_nullish(_ai)) {
+        if (!mt_fh_isnum(_ai)) { return mt_fh_bad(); }
         _o.ancient_inspiration_time = _ai;
     }
     var _soup = _v[$ "ate_perpetual_soup_today"];
     if (_soup != undefined) {
-        if (typeof(_soup) != "bool") { return { ok: false, v: undefined }; }
+        if (typeof(_soup) != "bool") { return mt_fh_bad(); }
         _o.ate_perpetual_soup_today = _soup;
     }
     var _pa = _v[$ "perks_active"];
     if (_pa != undefined) {
-        if (!is_struct(_pa)) { return { ok: false, v: undefined }; }
+        if (!is_struct(_pa)) { return mt_fh_bad(); }
         var _po = {}, _pk = struct_get_names(_pa);
         for (var _j = 0; _j < array_length(_pk); _j++) {
-            if (typeof(_pa[$ _pk[_j]]) != "bool") { return { ok: false, v: undefined }; }
+            if (typeof(_pa[$ _pk[_j]]) != "bool") { return mt_fh_bad(); }
             if (_has("perk", _pk[_j])) { _po[$ _pk[_j]] = _pa[$ _pk[_j]]; } else { array_push(_w, "unknown perk"); }
         }
         _o.perks_active = _po;
@@ -223,7 +370,8 @@ function mt_fh_stats(_v, _has, _w) {
 // The whole figure { <section>: { <key>: value } } before anything is set. Returns
 //   { ok, bad: { <section>: why }, sec: { <section>: cleaned }, warns: [..] }
 // ok is false when any section is wrong or over a limit. Unknown sections and unknown keys are dropped with a warning.
-// _has(kind, name): is this name known to the game. _sane(item): the item's extras are plausible (mp_ql_item_sane).
+// _has(kind, name): is this name known to the game. _sane(item, count): the item's extras and the stack are plausible.
+// A rule that throws counts as a bad section, never as an error out of here.
 function mt_fh_check(_fig, _has, _sane) {
     var _res = { ok: true, bad: {}, sec: {}, warns: [] };
     if (!is_struct(_fig)) { _res.ok = false; _res.bad[$ "*"] = "not a figure"; return _res; }
@@ -240,7 +388,8 @@ function mt_fh_check(_fig, _has, _sane) {
         for (var _j = 0; _j < array_length(_ks); _j++) {
             var _rule = _rules[$ _ks[_j]];
             if (_rule == undefined) { array_push(_res.warns, "unknown key"); continue; }
-            var _r = mt_fh_val(_rule, _data[$ _ks[_j]], _has, _sane, _res.warns);
+            var _r = undefined;
+            try { _r = mt_fh_val(_rule, _data[$ _ks[_j]], _has, _sane, _res.warns); } catch (_e) { _r = mt_fh_bad(); }
             if (!_r.ok) { _why = (_why == undefined ? "bad " : _why + ",") + _ks[_j]; continue; }
             _clean[$ _ks[_j]] = _r.v;
         }
@@ -273,10 +422,15 @@ function mt_fh_has(_kind, _name) {
             location: mt_fh_name_set(location_id_to_string, LocationId.LEN),
             npc: mt_fh_name_set(npc_id_to_string, NpcId.LEN),
             animal: mt_fh_name_set(animal_kind_to_string, AnimalKind.LEN),
+            infusion: mt_fh_name_set(infusion_to_string, Infusion.LEN),
+            sex: mt_fh_name_set(sex_to_string, Sex.LEN),
+            renown: mt_fh_name_set(function(_i) { return renown_entry_type_to_string(_i); }, RenownEntryType.LEN), // only ever called in the game: not as a value
         };
         global.mp_fh_names = _c;
     }
     if (_kind == "letter") { return LETTERS.contains_key(_name); }
+    if (_kind == "quest") { return QUESTS.contains_key(_name); }
+    if (_kind == "asset") { return (PLAYER_ANIMATION_DATABASE.player_assets.get(_name) != undefined); }
     var _set = _c[$ _kind];
     return (_set != undefined && _set[$ _name] == true);
 }
@@ -285,10 +439,11 @@ function mt_fh_check_now(_fig) {
     return mt_fh_check(_fig, mt_fh_has, mp_ql_item_sane_json);
 }
 
-// mp_ql_item_sane wants a LiveItem; the figure holds the serialized form, so look at that.
-function mp_ql_item_sane_json(_it) {
+// mp_ql_item_sane wants a LiveItem; the figure holds the serialized form, so look at that. Also: the stack fits the item.
+function mp_ql_item_sane_json(_it, _n) {
     var _li = deserialize_live_item(_it);
-    return (_li.item_id != ItemId.UnknownItem && mp_ql_item_sane(_li));
+    if (_li.item_id == ItemId.UnknownItem || !mp_ql_item_sane(_li)) { return false; }
+    return (_n <= (_li.prototype.max_stack ?? 999));
 }
 
 // ---------------------------------------------------------------- read (mirror of SaveGame.gml "player")
@@ -548,11 +703,14 @@ function mt_fh_apply_book(_d) {
     if (_d[$ "disable_break_up_letters"] != undefined) { ARI.disable_break_up_letters = _d.disable_break_up_letters; }
 }
 
-// Check the whole figure, then set it. Returns { ok, applied: [sections], failed: [sections], bad, warns }; nothing is set when the check fails.
+// Check the whole figure, then set it. Returns { ok, applied: [sections], failed: [sections], undone, bad, warns }; nothing is set when
+// the check fails. When a section fails half way, the sections already set (and the failed one) are put back from her own figure
+// read before, so no mix of old and new figure stays (undone: whether that worked).
 function mt_fh_apply(_fig) {
     var _chk = mt_fh_check_now(_fig);
-    var _out = { ok: _chk.ok, applied: [], failed: [], bad: _chk.bad, warns: _chk.warns };
+    var _out = { ok: _chk.ok, applied: [], failed: [], undone: false, bad: _chk.bad, warns: _chk.warns };
     if (!_chk.ok) { return _out; }
+    var _own = mt_fh_read();
     var _clean = mt_fh_clone(_chk.sec); // loading mutates the structs it gets (as the game's own load does)
     var _ns = mt_fh_applied_sections();
     for (var _i = 0; _i < array_length(_ns); _i++) {
@@ -564,21 +722,47 @@ function mt_fh_apply(_fig) {
         } catch (_e) {
             array_push(_out.failed, _sn);
             show_debug_message("[MT] figure: section " + _sn + " not set: " + string(_e));
+            break; // the rest would sit on a half figure
         }
     }
+    if (array_length(_out.failed) > 0) { _out.undone = mt_fh_undo(_own, _out.applied, _out.failed); }
     return _out;
+}
+
+// Put her own sections back (best effort, each in its own try).
+function mt_fh_undo(_own, _applied, _failed) {
+    var _all = true;
+    var _ns = mt_fh_applied_sections();
+    for (var _i = 0; _i < array_length(_ns); _i++) {
+        var _sn = _ns[_i];
+        if (!array_contains(_applied, _sn) && !array_contains(_failed, _sn)) { continue; }
+        if (_own[$ _sn] == undefined) { _all = false; continue; }
+        try { mt_fh_apply_section(_sn, mt_fh_clone(_own[$ _sn])); } catch (_e) { _all = false; show_debug_message("[MT] figure: section " + _sn + " not put back: " + string(_e)); }
+    }
+    return _all;
 }
 
 // ---------------------------------------------------------------- store: one file per host save, two generations
 
-// "game-<prefix>-<ident>.sav" -> "<prefix>-<ident>". Empty when the path carries no game ident.
+// "<dir>/game-<prefix>-<ident>.sav" -> "<prefix>-<ident>". The file name only (after the last / or \), letters, digits, - and _ only;
+// empty when the path carries no game ident, so a path can never end up in the figure file's name.
 function mt_fh_ident(_save_path) {
     var _p = string(_save_path);
-    var _m = string_pos("game-", _p);
-    if (_m == 0) { return ""; }
-    var _r = string_copy(_p, _m + 5, string_length(_p) - _m - 4);
+    var _b = 0;
+    for (var _i = string_length(_p); _i >= 1; _i--) {
+        var _c = string_char_at(_p, _i);
+        if (_c == "/" || _c == "\\") { _b = _i; break; }
+    }
+    var _name = string_copy(_p, _b + 1, string_length(_p) - _b);
+    if (string_copy(_name, 1, 5) != "game-") { return ""; }
+    var _r = string_copy(_name, 6, string_length(_name) - 5);
     var _dot = string_pos(".", _r);
-    return (_dot == 0) ? _r : string_copy(_r, 1, _dot - 1);
+    if (_dot > 0) { _r = string_copy(_r, 1, _dot - 1); }
+    if (string_length(_r) > MT_FH_STR_MAX) { return ""; }
+    for (var _k = 1; _k <= string_length(_r); _k++) {
+        if (string_pos(string_char_at(_r, _k), MT_FH_IDENT_CHARS) == 0) { return ""; }
+    }
+    return _r;
 }
 
 function mt_fh_file(_save_path, _gen) {
@@ -591,12 +775,26 @@ function mt_fh_fingerprint() {
     return { wcal: int64(CALENDAR.time), wclk: int64(CLOCK.time) };
 }
 
-
-// A file counts when it parses, has a known version and a figs array.
+// A file counts when it parses, has a known version, and every figure in it has keys and sections of the right shape.
+// The entries are rebuilt, so the store never holds anything the code does not expect (the sections themselves are checked on apply).
 function mt_fh_read_file(_path) {
     if (_path == "" || !file_exists(_path)) { return undefined; }
     var _d = try_read_json_file(_path, undefined, false);
-    if (!is_struct(_d) || _d[$ "ver"] != MT_FH_VER || !is_array(_d[$ "figs"])) { return undefined; }
+    if (!is_struct(_d) || _d[$ "ver"] != MT_FH_VER || !is_array(_d[$ "figs"]) || array_length(_d.figs) > MT_FH_FIGS_MAX) { return undefined; }
+    var _figs = [];
+    for (var _i = 0; _i < array_length(_d.figs); _i++) {
+        var _e = _d.figs[_i];
+        if (!is_struct(_e) || !is_array(_e[$ "keys"]) || array_length(_e.keys) < 1 || array_length(_e.keys) > 8 || !is_struct(_e[$ "sec"])) { return undefined; }
+        var _keys = [];
+        for (var _k = 0; _k < array_length(_e.keys); _k++) {
+            if (!is_string(_e.keys[_k]) || string_length(_e.keys[_k]) > MT_FH_STR_MAX) { return undefined; }
+            array_push(_keys, _e.keys[_k]);
+        }
+        array_push(_figs, { keys: _keys, name: is_string(_e[$ "name"]) ? _e.name : "", rev: mt_fh_isnum(_e[$ "rev"]) ? _e.rev : 1,
+                            cal: mt_fh_isnum(_e[$ "cal"]) ? _e.cal : 0, gv: is_string(_e[$ "gv"]) ? _e.gv : "", mv: is_string(_e[$ "mv"]) ? _e.mv : "",
+                            sec: _e.sec });
+    }
+    _d.figs = _figs;
     return _d;
 }
 
@@ -610,14 +808,19 @@ function mt_fh_load_all(_save_path) {
     return _out;
 }
 
-// Which generation belongs to the world that was loaded: the first whose calendar time is this world's. None matches
-// (the .sav was replaced from outside): the newest, stale. wclk stays in the file for diagnosis; the clock runs on, so it cannot be compared.
-function mt_fh_pick(_cands, _wcal) {
+// Which generation belongs to the world that was loaded: of those whose calendar time is this world's, the one whose clock is nearest
+// to the world's clock now (two saves of one day differ in the clock; the first listed wins a tie and when the clock is unknown).
+// None matches (the .sav was replaced from outside): the newest, stale.
+function mt_fh_pick(_cands, _wcal, _wclk) {
     if (array_length(_cands) == 0) { return undefined; }
+    var _best = -1, _bd = 0;
     for (var _i = 0; _i < array_length(_cands); _i++) {
         var _fp = _cands[_i].file[$ "fp"];
-        if (is_struct(_fp) && _fp[$ "wcal"] == _wcal) { return { file: _cands[_i].file, gen: _cands[_i].gen, stale: false }; }
+        if (!is_struct(_fp) || _fp[$ "wcal"] != _wcal) { continue; }
+        var _d = (mt_fh_isnum(_wclk) && mt_fh_isnum(_fp[$ "wclk"])) ? abs(_fp.wclk - _wclk) : 0;
+        if (_best < 0 || _d < _bd) { _best = _i; _bd = _d; }
     }
+    if (_best >= 0) { return { file: _cands[_best].file, gen: _cands[_best].gen, stale: false }; }
     return { file: _cands[0].file, gen: _cands[0].gen, stale: true };
 }
 
@@ -640,7 +843,7 @@ function mt_fh_write(_save_path, _figs) {
 // ---------------------------------------------------------------- host: the figures it holds, saved and loaded with its game
 
 function mt_fh_epoch() {
-    if (global[$ "mp_fh_ep"] == undefined) { global.mp_fh_ep = string(irandom(2147483646)); }
+    if (global[$ "mp_fh_ep"] == undefined) { global.mp_fh_ep = mp_random_hex(8); }
     return global.mp_fh_ep;
 }
 
@@ -650,6 +853,15 @@ function mt_fh_store() {
 }
 
 function mt_fh_key(_cid) { return "c:" + string(_cid); }
+
+// An installation id as mp_client_id makes it: 16 hex characters.
+function mt_fh_valid_cid(_c) {
+    if (!is_string(_c) || string_length(_c) != 16) { return false; }
+    for (var _i = 1; _i <= 16; _i++) {
+        if (string_pos(string_char_at(_c, _i), "0123456789abcdef") == 0) { return false; }
+    }
+    return true;
+}
 
 // Put or replace one figure of the store. _sec are the sections that passed the check; sections that failed keep their old state.
 function mt_fh_put(_cid, _name, _sec, _cal) {
@@ -668,10 +880,24 @@ function mt_fh_put(_cid, _name, _sec, _cal) {
     return true;
 }
 
-// save.game_saving: the host's figures go next to the save. Only a host, only when there is something to keep.
+// Everything a loaded save, a New Game or the title leaves behind. The figure store belongs to one save; the next must not inherit it.
+function mt_fh_reset() {
+    global.mp_fh_figs = [];
+    global.mp_fh_ep = undefined;
+    global.mp_fh_cands = undefined;
+    global.mp_fh_ep_applied = undefined;
+    global.mp_fh_retry = undefined;
+    global.mp_fh_leave = undefined;
+    global.mp_fh_ident = undefined;
+    global.mp_fh_state = { state: "none", stale: false, gen: -1 };
+}
+
+// save.game_saving: the host's figures go next to the save, also when there are none (a host in Solo play, an empty store): the
+// file then says "no figures" for this save instead of an older one speaking for it. Not for a joiner (her game is a copy).
 function mt_fh_on_saving(_ctx) {
-    if (!mt_fh_enabled() || !mp_is_host() || array_length(mt_fh_store()) == 0) { return; }
+    if (!mt_fh_enabled() || mt_role() == "join") { return; }
     try {
+        if (global[$ "mp_fh_cands"] != undefined) { mt_fh_settle(); } // a save on the very first frame must not replace the file with an empty store
         var _t = get_timer();
         mt_fh_write(_ctx.save_path, mt_fh_store());
         global.mp_fh_last_write_us = get_timer() - _t;
@@ -681,12 +907,10 @@ function mt_fh_on_saving(_ctx) {
 }
 
 // save.game_loaded fires at the start of load_game, before it sets calendar and clock: the generations are only read here,
-// the choice waits for the first frame after it (mp_tick, MpBoot.gml), when the world is set.
+// the choice waits for the first frame after it (mt_fh_tick, MpBoot.gml), when the world is set.
 function mt_fh_on_loaded(_ctx) {
-    global.mp_fh_ep = undefined;          // a new epoch for every load
-    global.mp_fh_figs = [];
-    global.mp_fh_cands = undefined;
-    global.mp_fh_state = { state: "none", stale: false, gen: -1 };
+    mt_fh_reset();                        // a new epoch and an empty store for every load
+    global.mp_fh_ident = mp_ich_save_ident();
     if (!mt_fh_enabled()) { return; }
     try {
         var _c = mt_fh_load_all(_ctx.save_path);
@@ -701,41 +925,102 @@ function mt_fh_settle() {
     var _c = global[$ "mp_fh_cands"];
     if (_c == undefined) { return; }
     global.mp_fh_cands = undefined;
-    var _p = mt_fh_pick(_c, int64(CALENDAR.time));
+    var _p = mt_fh_pick(_c, int64(CALENDAR.time), int64(CLOCK.time));
     if (_p == undefined) { return; }
     global.mp_fh_figs = _p.file.figs;
     global.mp_fh_state = { state: "new", stale: _p.stale, gen: _p.gen };
 }
 
-// Host: the figure for the joiner in the world copy, or undefined. The key is the joiner's installation id.
+// Every frame (MpBoot.gml, before the role check): the generation choice, a New Game (no load event: the save's identifier changed),
+// the leave after a bad figure, and the retry of a copy the host made before it knew who asked.
+function mt_fh_tick() {
+    if (!mt_fh_enabled()) { return; }
+    var _id = mp_ich_save_ident();
+    var _was = global[$ "mp_fh_ident"];
+    if (_was != undefined && _id != undefined && _id != _was) { mt_fh_reset(); }
+    if (global[$ "mp_fh_cands"] != undefined) { mt_fh_settle(); }
+    var _k = global[$ "mp_fh_leave"];
+    if (_k != undefined) {
+        global.mp_fh_leave = undefined;
+        global.mp_fh_retry = undefined;
+        if (mt_role() != "off") { mt_set_role("off"); }
+        try { create_notification(ANCHOR.wrap_for_local(mt_tr(_k, []))); } catch (_e) { show_debug_message("[MT] figure: notice not shown: " + string(_e)); }
+        return;
+    }
+    var _r = global[$ "mp_fh_retry"];
+    if (_r == undefined) { return; }
+    if (mt_role() != "join") { global.mp_fh_retry = undefined; return; }
+    if (get_timer() < _r.due || mp_world_apply_pending()) { return; }
+    if (_r.n >= MT_FH_RETRY_MAX) { // the host never learned who she is: stay with her own figure, do not ask again for this epoch
+        global.mp_fh_ep_applied = _r.ep;
+        global.mp_fh_retry = undefined;
+        show_debug_message("[MT] figure: the host did not know who asked, own figure kept");
+        return;
+    }
+    _r.n += 1;
+    _r.due = get_timer() + MT_FH_RETRY_US;
+    mp_request_world_resync();
+    global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
+}
+
+// Host: the figure for the joiner in the world copy, or undefined. The key is the joiner's installation id; seen says the host knew
+// who asked (after a join through the title it does not yet: the session binds to her id with the first state packets).
+// Nothing in here may throw into the world copy: a broken store entry is skipped, a failure leaves the key out.
 function mt_fh_snapshot_part() {
     if (!mt_fh_enabled()) { return undefined; }
-    mt_fh_settle();
-    var _p = global[$ "mp_partner"];
-    var _stt = global[$ "mp_fh_state"] ?? { state: "none", stale: false, gen: -1 };
-    var _farm = mmapi_modsave_prefix(Game.last_serde_path ?? "");
-    var _part = { farm: _farm, ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale };
-    if (is_struct(_p)) {
-        var _key = mt_fh_key(_p[$ "player_id"]);
-        var _st = mt_fh_store();
-        for (var _i = 0; _i < array_length(_st); _i++) {
-            if (array_contains(_st[_i].keys, _key)) { _part.state = "known"; _part.fig = _st[_i].sec; break; }
+    var _part = undefined;
+    try {
+        mt_fh_settle();
+        var _p = global[$ "mp_partner"];
+        var _stt = global[$ "mp_fh_state"] ?? { state: "none", stale: false, gen: -1 };
+        _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? ""), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false };
+        var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
+        if (mt_fh_valid_cid(_cid)) {
+            _part.seen = true;
+            var _key = mt_fh_key(_cid);
+            var _st = mt_fh_store();
+            for (var _i = 0; _i < array_length(_st); _i++) {
+                var _en = _st[_i];
+                if (is_struct(_en) && is_array(_en[$ "keys"]) && is_struct(_en[$ "sec"]) && array_contains(_en.keys, _key)) {
+                    _part.state = "known";
+                    _part.fig = _en.sec;
+                    break;
+                }
+            }
         }
+    } catch (_ex) {
+        show_debug_message("[MT] figure: not added to the world copy: " + string(_ex));
+        return undefined;
     }
     return _part;
 }
 
-// Joiner: in mp_world_apply, behind the curtain. Once per epoch; only a figure the host knows is set.
+// Joiner: in mp_world_apply, behind the curtain. Once per epoch; only a figure the host knows is set. A copy the host made without
+// knowing who asked (seen is not true) does not use the epoch up: a new copy is asked for (mt_fh_tick). A figure that fails the
+// check, or a section that fails to set (put back from her own figure), ends the session (mt_fh_tick) instead of running on.
 // Returns undefined (nothing to do) or the result of mt_fh_apply.
 function mt_fh_snapshot_apply(_snap) {
     var _p = is_struct(_snap) ? _snap[$ "farmhand"] : undefined;
-    if (!mt_fh_enabled() || !is_struct(_p)) { return undefined; }
-    if (global[$ "mp_fh_ep_applied"] == _p[$ "ep"]) { return undefined; }
-    global.mp_fh_ep_applied = _p[$ "ep"];
+    if (!mt_fh_enabled() || !is_struct(_p) || !is_string(_p[$ "ep"])) { return undefined; }
+    var _ep = _p.ep;
+    if (global[$ "mp_fh_ep_applied"] == _ep) { return undefined; }
+    if (_p[$ "seen"] != true) {
+        if (global[$ "mp_fh_retry"] == undefined) { global.mp_fh_retry = { n: 0, due: get_timer() + MT_FH_RETRY_US, ep: _ep }; }
+        return undefined;
+    }
+    global.mp_fh_retry = undefined;
+    global.mp_fh_ep_applied = _ep;
     if (_p[$ "state"] != "known" || !is_struct(_p[$ "fig"])) { return undefined; }
-    var _r = mt_fh_apply(_p.fig);
+    var _r = undefined;
+    try {
+        _r = mt_fh_apply(_p.fig);
+    } catch (_e) {
+        show_debug_message("[MT] figure: apply failed: " + string(_e));
+        _r = { ok: false, applied: [], failed: [], undone: false, bad: { all: "threw" }, warns: [] };
+    }
     global.mp_fh_last = _r;
     show_debug_message("[MT] figure from the host: ok=" + string(_r.ok) + " applied=" + string(array_length(_r.applied))
         + " failed=" + string(array_length(_r.failed)) + " warns=" + string(array_length(_r.warns)));
+    if (!_r.ok || array_length(_r.failed) > 0) { global.mp_fh_leave = "fh_leave"; }
     return _r;
 }

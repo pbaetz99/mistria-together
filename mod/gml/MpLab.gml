@@ -1743,6 +1743,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fh_perturb", mp_lab_fh_perturb, { description: "S49: change name, bag, skill, flags (round trip test)" });
         mmapi_debug_register_fn("mp_lab_fh_settle", mp_lab_fh_settle, { description: "S49: pending choice of the figure generation; arg true runs it" });
         mmapi_debug_register_fn("mp_lab_fh_fp", mp_lab_fh_fp, { description: "S49: this world fingerprint {wcal, wclk}" });
+        mmapi_debug_register_fn("mp_lab_fh_forge", mp_lab_fh_forge, { description: "S49: check a figure file after a forgery (members, itemkey, bag0, bag11, armor3, mail, slotstr, namebad)" });
+        mmapi_debug_register_fn("mp_lab_fh_feed", mp_lab_fh_feed, { description: "S49: hand a farmhand part to the world apply (path, seen, state, ep, forge kind)" });
+        mmapi_debug_register_fn("mp_lab_fh_reset", mp_lab_fh_reset_lab, { description: "S49: mt_fh_reset as the title does" });
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
@@ -2116,7 +2119,8 @@ function mp_lab_fh_state() {
         array_push(_figs, { key4: string_copy(_k.keys[0], 1, 6), rev: _k.rev, name: _k.name, secs: struct_get_names(_k.sec) });
     }
     return { on: mt_fh_enabled(), state: _st, ep4: string_copy(string(global[$ "mp_fh_ep"] ?? ""), 1, 4), figs: _figs,
-             last_write_us: global[$ "mp_fh_last_write_us"], applied_ep: global[$ "mp_fh_ep_applied"], save: Game.last_serde_path };
+             last_write_us: global[$ "mp_fh_last_write_us"], applied_ep: global[$ "mp_fh_ep_applied"], save: Game.last_serde_path,
+             retry: global[$ "mp_fh_retry"], leave: global[$ "mp_fh_leave"], ident: global[$ "mp_fh_ident"], pending: global[$ "mp_fh_cands"] != undefined };
 }
 
 // Change this player in ways the sections show: name, a bag item, a skill, a perk, a letter read, mount off.
@@ -2130,6 +2134,55 @@ function mp_lab_fh_perturb() {
 }
 
 function mp_lab_fh_fp() { return mt_fh_fingerprint(); }
+
+// A figure file with one forgery in it (kind), checked as the host would. clean_* tell what survived the rebuild.
+function mp_lab_fh_mutate(_f, _kind) {
+    var _g = mt_fh_clone(_f);
+    var _inv = _g[$ "inv"], _bag = is_struct(_inv) ? _inv[$ "inventory"] : undefined;
+    var _full = -1;
+    if (is_array(_bag)) { for (var _i = 0; _i < array_length(_bag); _i++) { if (is_struct(_bag[_i][$ "item"])) { _full = _i; break; } } }
+    switch (_kind) {
+        case "members":  if (_full >= 0) { _bag[_full][$ "members"] = [ "x", 1, { a: 2 } ]; } break;
+        case "itemkey":  if (_full >= 0) { _bag[_full].item[$ "evil"] = "x"; } break;
+        case "bag0":     _inv.inventory = []; break;
+        case "bag11":    array_push(_bag, { required_tags: [], item: undefined, count: 0 }); break;
+        case "armor3":   _inv.armor = array_create(3, { required_tags: [], item: undefined, count: 0 }); break;
+        case "mail":     _g[$ "mail"] = { inbox: [ "x" ] }; break;
+        case "slotstr":  if (_full >= 0) { _bag[_full] = "x"; } break;
+        case "namebad":  { var _nm = ""; repeat (2049) { _nm += "x"; } _g[$ "id"][$ "name"] = _nm; } break;
+    }
+    return _g;
+}
+
+function mp_lab_fh_forge(_path, _kind) {
+    var _f = try_read_json_file(_path, undefined, false);
+    var _r = mt_fh_check_now(mp_lab_fh_mutate(_f, _kind));
+    var _out = { ok: _r.ok, bad: _r.bad, warns: array_length(_r.warns) };
+    var _bag = is_struct(_r.sec[$ "inv"]) ? _r.sec.inv[$ "inventory"] : undefined;
+    if (is_array(_bag)) {
+        _out.clean_members = false; _out.clean_evil = false;
+        for (var _i = 0; _i < array_length(_bag); _i++) {
+            if (struct_exists(_bag[_i], "members")) { _out.clean_members = true; }
+            if (is_struct(_bag[_i].item) && struct_exists(_bag[_i].item, "evil")) { _out.clean_evil = true; }
+        }
+        _out.bag_slots = array_length(_bag);
+    }
+    return _out;
+}
+
+// Stand-in for the world copy of the host: hand a farmhand part to the joiner's apply and report what it set off.
+function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind) {
+    var _f = try_read_json_file(_path, undefined, false);
+    if (_kind != undefined && _kind != "") { _f = mp_lab_fh_mutate(_f, _kind); }
+    var _part = { farm: "lab", ep: string(_ep), state: string(_state), stale: false, seen: (_seen == true || _seen == "true") };
+    if (_state == "known") { _part.fig = _f; }
+    var _r = mt_fh_snapshot_apply({ farmhand: _part });
+    return { ran: _r != undefined, ok: _r == undefined ? undefined : _r.ok, failed: _r == undefined ? undefined : array_length(_r.failed),
+             bad: _r == undefined ? undefined : _r.bad, leave: global[$ "mp_fh_leave"], retry: global[$ "mp_fh_retry"],
+             ep_applied: global[$ "mp_fh_ep_applied"], role: mt_role() };
+}
+
+function mp_lab_fh_reset_lab() { mt_fh_reset(); return mp_lab_fh_state(); }
 
 // S49: was the choice of the generation made (pending = the figure files are read, the choice has not run yet)? Runs it when asked.
 function mp_lab_fh_settle(_run) {
