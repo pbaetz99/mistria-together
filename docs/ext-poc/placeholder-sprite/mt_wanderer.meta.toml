@@ -1,0 +1,12 @@
+[meta_properties]
+id = "9c3e51a7d2b84f06"
+asset_kind = "Animation"
+
+[asset_properties]
+frame_size = [48, 64]
+frame_len = 4
+duration = 0.25
+
+[asset_properties.offset]
+horizontal = 24.0
+vertical = 60.0
