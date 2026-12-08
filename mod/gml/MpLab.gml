@@ -1511,6 +1511,12 @@ function mp_lab_fake_version(_v) {
     return global.mp_lab_mv;
 }
 
+// Behave like a build from before the turn-in box delta (no "tibd" in the state, p_tibd unknown): the older-partner case.
+function mp_lab_tibd(_on) {
+    global.mp_lab_notibd = !(_on == true || string(_on) == "true" || string(_on) == "1");
+    return mp_tibd_mine();
+}
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
@@ -1541,6 +1547,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "fill the free inventory slots with one item" });
         mmapi_debug_register_fn("mp_lab_unfill", mp_lab_unfill, { description: "remove n of an item from the bag" });
         mmapi_debug_register_fn("mp_lab_box", mp_lab_box, { description: "fill/read a quest turn-in box" });
+        mmapi_debug_register_fn("mp_lab_tibd", mp_lab_tibd, { description: "turn-in box delta on/off (off: act like an older build)" });
         mmapi_debug_register_fn("mp_lab_box_put", mp_lab_box_put, { description: "move items between the bag and a quest turn-in box (negative: back to the bag)" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
