@@ -151,6 +151,7 @@ function mt_title_fit(_menu, _pilot) {
 }
 
 function mt_title_tick(_menu) {
+    mt_lobby_tick(); // the lobby channel (MpLobbyUi.gml): does nothing unless the lobby of the title is open
     if (_menu[$ "mp_coop"] == undefined) {
         // Not before the intro is done: its eases bake in each button's position. allow_skipping is cleared by the last link
         // of the title's own chain (TitleMenu.gml:419), also after a skipped intro.

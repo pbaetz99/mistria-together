@@ -34,7 +34,7 @@ static void const_line(char **w)
     long v = strtol(w[2], NULL, 10);
     static const struct { const char *name; long v; } k[] = {
         { "kind_Json", MP_PKT_JSON }, { "kind_SnapshotChunk", MP_PKT_SNAPSHOT }, { "kind_CrashReport", MP_PKT_CRASH },
-        { "kind_UpdateChunk", MP_PKT_UPDATE }, { "file_World", MP_SNAP_WORLD }, { "file_Terrain", MP_SNAP_TERRAIN },
+        { "kind_UpdateChunk", MP_PKT_UPDATE }, { "kind_DiagReport", MP_PKT_DIAG }, { "file_World", MP_SNAP_WORLD }, { "file_Terrain", MP_SNAP_TERRAIN },
         { "reject_WrongCode", MP_REJECT_WRONG_CODE }, { "reject_SessionFull", MP_REJECT_SESSION_FULL },
         { "reject_VersionMismatch", MP_REJECT_VERSION_MISMATCH }, { "steam_Hello", MP_STEAM_HELLO },
         { "steam_Accept", MP_STEAM_ACCEPT }, { "steam_Reject", MP_STEAM_REJECT }, { "steam_Ping", MP_STEAM_PING },
@@ -94,6 +94,8 @@ static void enc_line(char **w, int nw)
     mp_test_checks++;
     if (strcmp(w[0], "enc_json") == 0 && nw == 3)
         r = mp_codec_enc_json(out, sizeof out, a, (size_t)golden_hex(w[1], a, sizeof a));
+    else if (strcmp(w[0], "enc_diag") == 0 && nw == 3)
+        r = mp_codec_enc_diag(out, sizeof out, a, (size_t)golden_hex(w[1], a, sizeof a));
     else if (strcmp(w[0], "enc_snap") == 0 && nw == 5)
         r = mp_codec_enc_snap(out, sizeof out, (uint8_t)atoi(w[1]), (int32_t)atol(w[2]), a, (size_t)golden_hex(w[3], a, sizeof a));
     else if (strcmp(w[0], "enc_crash") == 0 && nw == 4) {

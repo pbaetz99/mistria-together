@@ -123,6 +123,10 @@ static void test_clock_random(void)
     t_usleep(2000);
     MP_CHECK(plat_mono_us() >= a + 2000 && plat_mono_ms() >= m + 2);
     MP_CHECK(plat_wall_ms() > 1700000000000ull);   /* after 2023 */
+    plat_local lt;
+    MP_CHECK(plat_local_time(1796587207000ull, &lt) == MP_OK);   /* 2026-12-06 20:00:07 UTC, in any zone */
+    MP_CHECK(lt.off_min >= -14 * 60 && lt.off_min <= 14 * 60 && lt.second == 7 && lt.year == 2026 && lt.month == 12 && (lt.day == 6 || lt.day == 7));
+    MP_CHECK(((int)lt.hour * 60 + lt.minute - lt.off_min + 2880) % 1440 == 20 * 60);
 
     unsigned char x[32] = { 0 }, y[32] = { 0 }, zero[32] = { 0 };
     MP_CHECK(plat_random(x, sizeof x) == MP_OK && plat_random(y, sizeof y) == MP_OK);

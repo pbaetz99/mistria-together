@@ -1,0 +1,32 @@
+termin: avail=21G title=13s
+termin: loaddll 1 x steam_api64.dll, 1 x steam_api64_orig.dll, 0 x mpnet*.dll
+termin: log 28 Zeilen, 0 davon mit anderen Zeichen als a-z 0-9 = _ . , -
+termin: log: 5 start v=1 utc=193753
+termin: log: 6 initflat r=1 dur_us=1207 tid=280
+termin: log: 1008 hb s=1 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 1233 zip at_ms=1004 took_ms=229 handles=0 views=0
+termin: log: 2010 hb s=2 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 3012 hb s=3 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 4013 hb s=4 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 5014 hb s=5 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 6015 hb s=6 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 7017 hb s=7 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 8018 hb s=8 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 9021 hb s=9 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 10023 hb s=10 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 11037 hb s=11 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 12038 hb s=12 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 13039 hb s=13 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 14040 hb s=14 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 15042 hb s=15 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 16043 hb s=16 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 17044 hb s=17 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 18045 hb s=18 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 19046 hb s=19 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 20047 hb s=20 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 21049 hb s=21 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 22050 hb s=22 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 23051 hb s=23 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 24056 hb s=24 calls=0 got=0 gap_max_us=0 tid=0
+termin: log: 24786 detach exit=1 thread=gone beat_age_ms=15 since_shutdown_ms=-1
+termin: quit=5ds wineserver_k=- winedevice_kill=1 gs=self rest=0 clean=yes

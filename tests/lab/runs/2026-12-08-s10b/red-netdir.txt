@@ -1,0 +1,83 @@
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 28 imports from kernel32.dll )
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 27 imports from kernel32.dll )
+check-exports: ok (all 1054 named exports of the original: 1050 forwarders, 4 hooks; plus the marker; all 26 game imports exported)
+python3 -I test_gen_def.py ~/.cache/mistria-lab/windows-depot/steam_api64.dll
+gen_def: warning: SteamAPI_ISteamUserStats_SetAchievement is not exported by the input, the proxy exports it anyway
+gen_def: 6 names, 2 forwarders, 4 implemented by the proxy -> /tmp/tmp2270_ltz/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmprwjcc9mv/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmpbrryruzw/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmp42pwzzwh/t.def
+OK  mini PE
+OK  steam_api64.dll: 1054 named exports, 1050 forwarders, 4 code
+OK  .def round trip
+OK  fake_exports.txt matches fake_steam.c (22 names)
+[real] 27 checks, 0 failed
+[marker] 8 checks, 0 failed
+FAIL line 239: SteamAPI_InitFlat(NULL) == 0 && state_is("up", "1.0")
+FAIL line 241: h != NULL
+[callbacks] 5 checks, 2 failed
+callbacks: exit 2
+FAIL line 338: state_is("up", "1.0")
+FAIL line 341: h && set_work
+[sd-clean] 5 checks, 2 failed
+FAIL sd-clean: 2 checks
+FAIL line 361: state_is("up", "1.0")
+FAIL line 364: ms >= 450 && ms < 900
+FAIL line 366: h && dead_for_good(h)
+FAIL line 367: there("net.running") && !there("net\\last_good")
+[shutdown] hang: hook took 0 ms
+[sd-hang] 8 checks, 4 failed
+FAIL sd-hang: 4 checks
+FAIL line 376: state_is("up", "1.0")
+FAIL line 382: h && dead_for_good(h)
+[shutdown] held lock: hook took 0 ms
+[sd-held] 7 checks, 2 failed
+FAIL sd-held: 2 checks
+[shutdown] while loading: hook took 0 ms, the loader lock stayed busy for another 0 ms
+[sd-loading] 6 checks, 0 failed
+FAIL line 409: count_of("fakenet.log", "start") == 1
+FAIL line 411: ms > 100 && ms < 800 && *stub_shutdown == 1
+FAIL line 412: count_of("fakenet.log", "stop mpnet-1.0.dll") == 1 && count_of("fakenet.log", "overlap") == 0
+[shutdown] while starting: hook took 0 ms
+[sd-starting] 7 checks, 3 failed
+FAIL sd-starting: 3 checks
+[shutdown] 8 checks, 11 failed
+shutdown: exit 11
+FAIL line 437: state_is("up", "1.0") && !there("net.running") && is("net\\last_good", "1.0\n")
+FAIL line 440: state_is("up", "2.0") && is("net.running", "2.0 0\n")
+FAIL line 441: is("net\\last_good", "1.0\n")
+FAIL line 443: state_is("rollback", "1.0")
+FAIL line 444: is("net\\current", "1.0\n")
+FAIL line 445: count_of("fakenet.log", "start mpnet-2.0.dll") == 1 && count_of("fakenet.log", "start mpnet-1.0.dll") == 2
+FAIL line 447: run_child("clean", 0, NULL) == 0 && state_is("up", "1.0")
+FAIL line 451: run_child("crash", 0, NULL) == 0 && state_is("up", "3.0")
+FAIL line 452: run_child("crash", 0, NULL) == 0 && state_is("up", "3.0")
+FAIL line 453: is("net.running", "3.0 1\n")
+FAIL line 455: state_is("inactive", NULL) && count_of("fakenet.log", "start mpnet-3.0.dll") == 2
+FAIL line 456: is("net.running", "3.0 1\n")
+FAIL line 457: run_child("clean", 0, NULL) == 0 && state_is("inactive", NULL)
+FAIL line 459: run_child("clean", 0, NULL) == 0 && state_is("up", "3.0") && !there("net.running")
+FAIL line 463: run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n")
+FAIL line 464: run_child("crash", 2400, stable) == 0 && state_is("up", "4.0")
+FAIL line 465: !there("net.running") && is("net\\last_good", "4.0\n")
+FAIL line 466: run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n")
+[rollback] 27 checks, 18 failed
+rollback: exit 18
+FAIL line 476: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && count_of("fakenet.log", "start") == 0
+FAIL line 478: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running")
+FAIL line 480: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running")
+FAIL line 482: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running")
+FAIL line 488: there(".\\net\\mpnet-1.0.dll") && run_child("clean", 0, NULL) == 0 && state_is("none", NULL) && count_of("fakenet.log", "start") == 0
+FAIL line 492: run_child("clean", 0, NULL) == 0 && state_is("abi_mismatch", NULL) && !there("net.running") && !there("net\\last_good")
+FAIL line 495: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running")
+FAIL line 498: run_child("clean", 0, NULL) == 0 && state_is("up", "1.0")
+FAIL line 500: run_child("clean", 0, NULL) == 0 && state_is("rollback", "1.0") && is("net\\current", "1.0\n")
+FAIL line 509: run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running")
+FAIL line 510: count_of("shim.log", "version 0.9 has no mpnet_start") == 1 && count_of("shim.log", "cannot load") == 0
+[load] 15 checks, 11 failed
+load: exit 11
+[foreign] 8 checks, 0 failed
+[fake] 27 checks, 0 failed
+[forwarders] 1055 names: 1050 resolve to the same address as in the original, 5 are the proxy's own (4 hooks, the marker), 0 wrong
+[forwarders] 4 checks, 0 failed
+make: *** [Makefile:97: test] Error 1

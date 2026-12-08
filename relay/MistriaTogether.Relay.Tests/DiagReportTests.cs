@@ -27,7 +27,7 @@ public sealed class DiagCodecTests
 
     [Fact]
     public void AnUnknownKindIsRefusedLikeAnOldRelayDoesWithKind5()
-        => Assert.False(RelayPacketCodec.TryDecode([6, 1, 2], out _));
+        => Assert.False(RelayPacketCodec.TryDecode([7, 1, 2], out _));
 
     [Fact]
     public void CrashDefaultsOfTheIntakeStayAndDiagOptionsApply()

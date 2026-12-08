@@ -1,0 +1,60 @@
+== make check (old proxy, new checks) ==
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 19 imports from kernel32.dll )
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 17 imports from kernel32.dll )
+check-exports: code exports are 'mp_shim_marker SteamAPI_InitFlat SteamAPI_ISteamUserStats_SetAchievement ', want 'SteamAPI_ISteamUserStats_SetAchievement SteamAPI_InitFlat SteamAPI_ManualDispatch_GetNextCallback SteamAPI_Shutdown mp_shim_marker '
+make: *** [Makefile:67: check] Error 1
+== test_gen_def.py ==
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ['SteamAPI_InitFlat', 'SteamAPI_ISteamUserStats_SetAchievement']
+== harness under Wine (old proxy) ==
+wine: created the configuration directory 'native/shim-windows/build/t/../wine'
+FAIL line 237: SteamAPI_InitFlat(NULL) == 0 && state_is("up", "1.0")
+FAIL line 239: h != NULL
+[callbacks] 5 checks, 2 failed
+callbacks: exit 
+FAIL line 336: state_is("up", "1.0")
+FAIL line 339: h && set_work
+[sd-clean] 5 checks, 2 failed
+FAIL sd-clean: 2 checks
+FAIL line 359: state_is("up", "1.0")
+FAIL line 362: ms >= 450 && ms < 900
+FAIL line 364: h && dead_for_good(h)
+FAIL line 365: there("net.running") && !there("net\\last_good")
+[shutdown] hang: hook took 0 ms
+[sd-hang] 8 checks, 4 failed
+FAIL sd-hang: 4 checks
+FAIL line 374: state_is("up", "1.0")
+FAIL line 380: h && dead_for_good(h)
+[shutdown] held lock: hook took 0 ms
+[sd-held] 7 checks, 2 failed
+FAIL sd-held: 2 checks
+[shutdown] while loading: hook took 0 ms
+[sd-loading] 6 checks, 0 failed
+FAIL line 404: count_of("fakenet.log", "start") == 1
+FAIL line 406: ms > 100 && ms < 800 && *stub_shutdown == 1
+FAIL line 407: count_of("fakenet.log", "stop mpnet-1.0.dll") == 1 && count_of("fakenet.log", "overlap") == 0
+[shutdown] while starting: hook took 0 ms
+[sd-starting] 7 checks, 3 failed
+FAIL sd-starting: 3 checks
+[shutdown] 8 checks, 11 failed
+shutdown: exit 
+FAIL line 432: state_is("up", "1.0") && !there("net.running") && is("net\\last_good", "1.0\n")
+FAIL line 435: state_is("up", "2.0") && is("net.running", "2.0 0\n")
+FAIL line 436: is("net\\last_good", "1.0\n")
+FAIL line 438: state_is("rollback", "1.0")
+FAIL line 439: is("net\\current", "1.0\n")
+FAIL line 440: count_of("fakenet.log", "start mpnet-2.0.dll") == 1 && count_of("fakenet.log", "start mpnet-1.0.dll") == 2
+FAIL line 442: run_child("clean", 0, NULL) == 0 && state_is("up", "1.0")
+FAIL line 446: run_child("crash", 0, NULL) == 0 && state_is("up", "3.0")
+FAIL line 447: run_child("crash", 0, NULL) == 0 && state_is("up", "3.0")
+FAIL line 448: is("net.running", "3.0 1\n")
+FAIL line 450: state_is("inactive", NULL) && count_of("fakenet.log", "start mpnet-3.0.dll") == 2
+FAIL line 451: is("net.running", "3.0 1\n")
+FAIL line 452: run_child("clean", 0, NULL) == 0 && state_is("inactive", NULL)
+FAIL line 454: run_child("clean", 0, NULL) == 0 && state_is("up", "3.0") && !there("net.running")
+FAIL line 458: run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n")
+FAIL line 459: run_child("crash", 2400, stable) == 0 && state_is("up", "4.0")
+FAIL line 460: !there("net.running") && is("net\\last_good", "4.0\n")
+FAIL line 461: run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n")
+[rollback] 27 checks, 18 failed
+rollback: exit 
