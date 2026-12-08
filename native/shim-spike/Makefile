@@ -14,6 +14,10 @@ DATA = $${XDG_DATA_HOME:-$$HOME/.local/share}/FieldsOfMistria/momi_mp
 
 all: libmpshim.so libmpshim_labfake.so libmpgates.so
 
+# gate A0.8, lab only, not part of `all`: LD_PRELOAD for the MOMI CLI (see the header of momi-trace.c)
+libmomitrace.so: momi-trace.c
+	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ momi-trace.c -ldl
+
 SHIM_SRC = shim.c ../common/channel.c ../net/mp_err.c
 SHIM_DEP = Makefile shim.c ../net/mp_err.c flat.h ../common/channel.c ../common/channel.h ../net/mpnet.h ../net/mp_err.h ../net/mp_log.h
 
