@@ -1,0 +1,39 @@
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 28 imports from kernel32.dll )
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 27 imports from kernel32.dll )
+check-exports: ok (all 1054 named exports of the original: 1050 forwarders, 4 hooks; plus the marker; all 26 game imports exported)
+check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, 19 imports from kernel32.dll )
+check-exports: ok (all 1054 named exports of the original: 1050 forwarders, 4 hooks; plus the marker; all 26 game imports exported)
+python3 -I test_gen_def.py ~/.cache/mistria-lab/windows-depot/steam_api64.dll
+gen_def: warning: SteamAPI_ISteamUserStats_SetAchievement is not exported by the input, the proxy exports it anyway
+gen_def: 6 names, 2 forwarders, 4 implemented by the proxy -> /tmp/tmpl818ng5x/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmprdukz48d/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmphty_0k38/t.def
+gen_def: 1054 names, 1050 forwarders, 4 implemented by the proxy -> /tmp/tmppgi9nfl2/t.def
+OK  mini PE
+OK  steam_api64.dll: 1054 named exports, 1050 forwarders, 4 code
+OK  .def round trip
+OK  fake_exports.txt matches fake_steam.c (22 names)
+[real] 27 checks, 0 failed
+[marker] 8 checks, 0 failed
+[callbacks] 30001 pushed, 17 taken, 29984 lost and counted, order errors 0
+[callbacks] 63 checks, 0 failed
+[shutdown] clean: hook took 1 ms
+[sd-clean] 12 checks, 0 failed
+[shutdown] hang: hook took 500 ms
+[sd-hang] 8 checks, 0 failed
+[shutdown] held lock: hook took 416 ms
+[sd-held] 7 checks, 0 failed
+[shutdown] while loading: hook took 0 ms, the loader lock stayed busy for another 1799 ms
+[sd-loading] 6 checks, 0 failed
+[shutdown] while starting: hook took 297 ms
+[sd-starting] 7 checks, 0 failed
+[shutdown] 8 checks, 0 failed
+[rollback] 27 checks, 0 failed
+[load] real net part not built (make -C ../net win): not checked
+[load] 13 checks, 0 failed
+[foreign] 8 checks, 0 failed
+[fake] 27 checks, 0 failed
+[ms-exit] 3 checks, 0 failed
+[measure] 27 checks, 0 failed
+[forwarders] 1055 names: 1050 resolve to the same address as in the original, 5 are the proxy's own (4 hooks, the marker), 0 wrong
+[forwarders] 4 checks, 0 failed
