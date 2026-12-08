@@ -21,6 +21,7 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 - Testlabor 05.12.2026, Mod 5.0.0, Relay von main: zwei Spiele auf einem PC (Host und Joinerin). Geprüft sind
   Verbindungscode, Modus-Umschaltung, Welt-Übernahme beim Beitritt, Tagesende durch den Host, Live-Sync von Feldern,
   Truhen, Geld, Herzpunkten, Bodenitems und Story-Szenen. Details in Abschnitt 5.
+- Zweig b48-steam (07.12.2026, Labor): „Play over Steam“ ist beim Start an (alte Einstellungen springen einmal auf an); mit Steam sind Adresse und Port beim Beitritt gesperrt, ohne Steam frei. Im Labor ohne echtes Steam geprüft, die Verbindung über Steam selbst noch nicht.
 - Noch nicht geprüft: ein echtes Spiel zu zweit über zwei Rechner, Windows, echtes LAN, Tailscale/WireGuard.
 
 ## 3. Entscheidungen (endgültig)

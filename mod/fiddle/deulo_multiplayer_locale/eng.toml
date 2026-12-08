@@ -43,6 +43,10 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
 note_npc_sync          = "New: villagers do the same on both screens."
 note_npc_sync_join     = "New: only the host can change this."
+note_steam_locked      = "Address and port are not used over Steam."
+
+# Value of a row that Play over Steam turns off (address, port)
+value_via_steam        = "via Steam"
 
 # Tag after the name in Load Game (MpSaves.gml)
 save_tag_host          = "Co-op host"
@@ -156,9 +160,10 @@ status_code_needed_join = "Set an invite code first. Ask the host for theirs."
 status_wrong_code      = "Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again."
 status_version_mismatch = "Your co-op mod doesn't match the host's. Install the same package on both PCs."
 status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
-status_unreachable_steam = "Can't reach your partner's farm. Make sure their game is open."
+status_unreachable_steam = "Can't reach your partner's farm. Their game must be open with Play over Steam ticked, or untick it here and use their address."
 status_session_full    = "This farm already has a guest. Only two can play together."
-status_steam_off       = "Can't reach Steam. Start Steam. We'll connect as soon as it's up."
+status_steam_off       = "Can't reach Steam. Start Steam to connect, or untick Play over Steam to use an address."
+status_steam_off_solo  = "Steam isn't running, so Steam invites can't arrive."
 status_steam_waiting   = "Ready for Steam invites"
 status_invite_expired  = "That invitation ran out. Ask your friend to invite you again."
 status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
@@ -221,14 +226,14 @@ title_joined    = "Your partner joined."
 title_connected = "Connected to your partner's farm."
 title_wait_start = "Connected. Waiting for your partner to start the game..."
 title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
-title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm, with Steam running."
+title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm with Play over Steam ticked. Or untick Play over Steam in Settings > Co-op and use their address."
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]
 host_ip       = "Host's address"
 join_code     = "Invite code"
-steam         = "Play over Steam"
+steam2        = "Play over Steam"
 show_status   = "Show partner status"
 port          = "Port"
 sync_world    = "Sync world (Join)"

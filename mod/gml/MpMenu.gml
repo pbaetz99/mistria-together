@@ -42,8 +42,10 @@ function deulo_multiplayer_config_ensure_loaded() {
     if (!is_string(_code)) { _code = ""; }
     _code = string_trim(_code);
 
-    var _steam = _src[$ "steam"];
-    if (typeof(_steam) != "bool") { _steam = false; }
+    // New key steam2: Play over Steam is on by default since 07.12.2026. Older builds wrote steam: false into every config; the old key
+    // is no longer read and drops on the next write, so each existing config switches on once and the player's own choice counts after that.
+    var _steam = _src[$ "steam2"];
+    if (typeof(_steam) != "bool") { _steam = true; }
 
     var _show_status = _src[$ "show_status"];
     if (typeof(_show_status) != "bool") { _show_status = true; }
@@ -56,7 +58,7 @@ function deulo_multiplayer_config_ensure_loaded() {
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag };
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -124,8 +126,8 @@ function deulo_mp_steam_enabled() {
 
 function deulo_mp_toggle_steam() {
     var _rt = __deulo_multiplayer_runtime();
-    _rt.steam        = !deulo_mp_steam_enabled();
-    _rt.config.steam = _rt.steam;
+    _rt.steam         = !deulo_mp_steam_enabled();
+    _rt.config.steam2 = _rt.steam;
     _rt.invite       = undefined; // a Steam invitation is over once she picks a route herself (an expired one kept the relay failing)
     mmapi_config_write(DEULO_MP_MOD, DEULO_MP_CONFIG_VERSION, _rt.config);
     deulo_mp_write_control();
@@ -629,7 +631,8 @@ function deulo_mp_status_format(_data) {
     var _d = _data[$ "detail"];
     if (_state == "idle" && deulo_mp_role() == "off") {
         // Waiting for Steam invites (SteamInviteListener): ready, or Steam is not there.
-        if (_d == "steam_waiting" || _d == "steam_off") { return deulo_mp_str("status_" + _d); }
+        if (_d == "steam_waiting") { return deulo_mp_str("status_steam_waiting"); }
+        if (_d == "steam_off") { return deulo_mp_str("status_steam_off_solo"); }
         return deulo_mp_str("status_solo");
     }
     if (_state == "connected")  { return deulo_mp_tr("status_connected_one", [deulo_mp_partner_name()]); }
@@ -693,6 +696,20 @@ function deulo_mp_ip_row(_menu) {
     _value.set_think_callback(function(_value) {
         _value.set_text(string(__deulo_multiplayer_runtime().host_ip));
     }, [_value]);
+}
+
+// A row the player cannot use right now (the address and port while Play over Steam is on): dimmed, not selectable, no tap.
+function deulo_mp_locked_row(_menu, _key) {
+    var _element = _menu.element(ANCHOR.wrap_for_local(deulo_mp_str(_key)), DEULO_MP_ROW, false);
+    _element.set_soft_locked(); // the game's own look for a row that is off: its label turns half transparent (Node.gml add_text_label)
+    _element.text_label.set_max_width(70);
+    ANCHOR.text(_element)
+        .set_align(Align.RightIn, Align.Middle)
+        .set_x(-7)
+        .set_lut(COMMON_LUT)
+        .set_max_width(84)
+        .set_text(deulo_mp_str("value_via_steam"))
+        .set_alpha(0.5);
 }
 
 function deulo_mp_join_code_row(_menu) {
@@ -849,7 +866,10 @@ function deulo_mp_open_category() {
     deulo_mp_status_row(_menu);
     if _role != "off" { deulo_mp_status_row(_menu, "row_bond", mp_bond_text, DEULO_MP_BOND_ROW); }
     deulo_mp_role_row(_menu);
-    if (_role == "join" && !deulo_mp_steam_enabled()) { deulo_mp_ip_row(_menu); }
+    var _steam = deulo_mp_steam_enabled();
+    if (_role == "join") {
+        if (_steam) { deulo_mp_locked_row(_menu, "row_host_ip"); } else { deulo_mp_ip_row(_menu); }
+    }
     if (_role != "off")  { deulo_mp_join_code_row(_menu); }
     if (_role == "host") { deulo_mp_new_code_row(_menu); }
     if (_role == "host") {
@@ -860,7 +880,8 @@ function deulo_mp_open_category() {
     }
     // Also while playing solo: the box is what lets Steam invitations arrive (MpInvite.gml).
     deulo_mp_checkbox_row(_menu, (_role == "off") ? "row_steam_off" : "row_steam", deulo_mp_steam_enabled, deulo_mp_toggle_steam);
-    if (_role == "host" && deulo_mp_steam_enabled()) {
+    if (_role == "join" && _steam) { _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("note_steam_locked")), DEULO_MP_NOTE_ROW, false); }
+    if (_role == "host" && _steam) {
         _menu.element(ANCHOR.wrap_for_local(deulo_mp_str("row_invite_friend")), DEULO_MP_ROW, true).set_tap_callback(mp_invite_open, []);
     }
     if (_role != "off")  { deulo_mp_checkbox_row(_menu, "row_show_status", deulo_mp_indicator_enabled, deulo_mp_toggle_indicator); }
@@ -873,7 +894,7 @@ function deulo_mp_open_category() {
     }
 
     _rt.advanced_node = undefined; // no "Advanced" toggle any more: port and sync interval are always shown
-    deulo_mp_port_row(_menu);
+    if (_role == "join" && _steam) { deulo_mp_locked_row(_menu, "row_port"); } else { deulo_mp_port_row(_menu); }
     deulo_mp_interval_row(_menu);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
     if (_rt.lab) {
