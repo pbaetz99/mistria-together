@@ -1,0 +1,9 @@
+[mt_ext_poc_talk]
+kind = "gameplay_triggered"
+portrait = "neutral"
+local = "Placeholder: I heard there might be a road beyond the valley. Bring me 5 wood and we will see."
+
+[mt_ext_poc_turn_in]
+kind = "gameplay_triggered"
+portrait = "happy"
+local = "Placeholder: That is enough wood. Let us go and have a look together!"

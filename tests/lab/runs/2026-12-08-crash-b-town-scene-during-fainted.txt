@@ -1,0 +1,22 @@
+runtime error: bad object `undefined`
+VM backtrace:
+   0: assets/gml/scripts/GameplaySystems/Dialogue/ConversationDriver.gml:94
+   1: assets/gml/scripts/GameplaySystems/Mist/Std.gml:179
+   2: <callback 0x557e99c9ab00>
+   3: assets/gml/scripts/Utilities/Misc/function_execute_alt.gml:3
+   4: assets/gml/scripts/GameplaySystems/Mist/Callable.gml:92
+   5: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:580
+   6: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:418
+   7: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:367
+   8: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:313
+   9: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:237
+  10: assets/gml/scripts/GameplaySystems/Mist/Callable.gml:69
+  11: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:580
+  12: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:418
+  13: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:367
+  14: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:313
+  15: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:342
+  16: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:313
+  17: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:690
+  18: assets/gml/scripts/GameplaySystems/Mist/Mist.gml:536
+  19: assets/gml/objects/Game.gml:404

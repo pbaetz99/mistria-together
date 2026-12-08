@@ -57,6 +57,7 @@ function mt_frame() {
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
+    mp_ext_tick(); // extension PoC (MpExt.gml): registers quest/scene/letter once Setup is done, Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     mp_job_done("f_pre", _t); _t = get_timer();
@@ -140,6 +141,8 @@ function mt_register_callbacks() {
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_register(mt_install);
     mp_lab_register();
+    mp_area_register(); // spike/tiled-room
+    try { mp_wayb_register(); } catch (_e) {} // spike/tiled-wayb
 }
 
 mmapi_mod_declare(MT_MOD, MT_VERSION);
