@@ -66,8 +66,8 @@ find_game() {
       [[ -f "$lib/steamapps/common/$dir/Maybe.toml" ]] || continue
       GAME="$lib/steamapps/common/$dir"
       # Flatpak-Steam: Das Spiel sieht dort ~/.var/app/com.valvesoftware.Steam als HOME, die Spielstände liegen also darunter.
-      if [[ "$root" == "$FLATPAK_HOME"/* ]]; then SAVE_ROOT="$FLATPAK_HOME/.local/share/FieldsOfMistria"
-      else SAVE_ROOT="$HOME/.local/share/FieldsOfMistria"; fi
+      if [[ "$root" == "$FLATPAK_HOME"/* ]]; then SAVE_ROOT="$FLATPAK_HOME/.local/share/FieldsOfMistria"; [[ -n "${MISTRIA_SHIM_DIR:-}" ]] || SHIM_DIR="$FLATPAK_HOME/.local/share/momi"
+      else SAVE_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/FieldsOfMistria"; fi   # wie find_dir_once im Ladeteil
       return 0
     done
   done
@@ -136,7 +136,7 @@ user_systemctl() {
 
 # ---- Ladeteil (LD_PRELOAD-Shim) und Netzteil: gemeinsame Teile von setup-shim.sh, uninstall-shim.sh und nachpatch.sh ----
 # Alle Pfade lassen sich über Umgebungsvariablen umlenken (Test: Wegwerf-HOME).
-SHIM_DIR="${MISTRIA_SHIM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/momi}"   # hier liegt libmpshim.so (Startoption zeigt darauf)
+SHIM_DIR="${MISTRIA_SHIM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/momi}"   # hier liegt libmpshim.so (Startoption zeigt darauf); bei Flatpak-Steam setzt find_game es um
 SHIM_SRC="${MISTRIA_SHIM_SRC:-$HERE/shim}"                                 # Paketordner mit libmpshim.so, libmpnet.so, VERSION
 GLIBC_MAX=2.34                                                             # wie GLIBC_MAX in native/shim-spike/Makefile
 EXPECTED_IMPORTS="${MISTRIA_EXPECTED_IMPORTS:-}"
@@ -147,19 +147,24 @@ if [[ -z "$EXPECTED_IMPORTS" ]]; then
 fi
 
 # Steam-Importe der Spiel-Datei gegen die Liste: setzt IMPORT_MISSING und IMPORT_NEW (Leerzeichen-getrennt).
-# Rückgabe 0 = gleich, 1 = anders, 2 = Datei fehlt, nicht lesbar oder Liste fehlt.
+# Rückgabe 0 = gleich, 1 = anders, 2 = Spieldatei fehlt oder nicht lesbar, 3 = nm/objdump oder Importliste fehlt.
 check_imports() {
   local bin="$GAME/FieldsOfMistria" have want
   IMPORT_MISSING="" IMPORT_NEW=""
-  [[ -f "$bin" && -f "$EXPECTED_IMPORTS" ]] || return 2
+  [[ -f "$EXPECTED_IMPORTS" ]] || return 3
+  [[ -f "$bin" ]] || return 2
+  command -v nm >/dev/null && command -v objdump >/dev/null || return 3
   have=$(nm -D --undefined-only "$bin" 2>/dev/null | awk '{print $NF}' | sed 's/@.*//' | grep -E '^Steam' | sort -u) || true
-  want=$(grep -E '^Steam' "$EXPECTED_IMPORTS" | sort -u)
+  want=$(tr -d '\r' <"$EXPECTED_IMPORTS" | grep -E '^Steam' | sort -u)
   [[ -n "$have" ]] || return 2
   IMPORT_MISSING=$(comm -13 <(echo "$have") <(echo "$want") | tr '\n' ' ')
   IMPORT_NEW=$(comm -23 <(echo "$have") <(echo "$want") | tr '\n' ' ')
   [[ -z "$IMPORT_MISSING$IMPORT_NEW" ]]
 }
 game_import_die() { # Abbruchsatz zu einem Rückgabewert von check_imports
+  if (( $1 == 3 )); then
+    die "Dem Rechner fehlt ein Prüfwerkzeug (nm oder objdump aus den binutils) oder die Liste native/expected-imports.txt fehlt im Paket. Bitte binutils installieren, das Paket vollständig entpacken und noch einmal starten. Es wurde nichts verändert."
+  fi
   if (( $1 == 2 )); then
     die "Die Spieldatei FieldsOfMistria fehlt oder ist nicht lesbar. Bitte in Steam die Spieldateien überprüfen lassen (Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen) und noch einmal starten. Es wurde nichts verändert."
   fi
@@ -172,5 +177,6 @@ glibc_ok() { local top; top=$(glibc_ceiling "$1"); [[ -z "$top" || "$(printf '%s
 put_file() { # quelle ziel
   cmp -s "$1" "$2" 2>/dev/null && return 0
   mkdir -p "$(dirname "$2")"
+  rm -f "$2.new"   # kein Schreiben durch einen Symlink
   cp -f "$1" "$2.new" && chmod 755 "$2.new" && mv -f "$2.new" "$2"
 }

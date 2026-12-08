@@ -21,14 +21,20 @@ Netzteil (S10b, 08.12.2026), dieselben vier Haken und dieselben Regeln wie unter
 - `SteamAPI_ManualDispatch_GetNextCallback`: echter Aufruf zuerst, dann Callbacks 1251, 1252, 337 in einen Ring mit 16 Plätzen.
 - `SteamAPI_Shutdown`: wartet höchstens 500 ms auf `mpnet_stop`, nimmt `steam_mu` höchstens 200 ms, erst dann das echte `Shutdown`.
   Die Haken rufen nach `InitFlat` nie `GetProcAddress` (das wartet auf die Ladesperre, die das Laden des Netzteils hält).
-- Marker `net.running` mit Schwelle zwei, Rückroll von `net\current` auf `net\last_good`: wie in `../shim-spike/README.md`.
-  Aufheben eines gesperrten Netzteils: `momi_mp\net.running` löschen (gehört in die Reparatur von S15).
+- Marker `net\running` mit Schwelle zwei, Rückroll von `net\current` auf `net\last_good`: wie in `../shim-spike/README.md`,
+  nur liegt der Marker unter Windows neben `net\current` in `%LOCALAPPDATA%\MistriaMultiplayer\net\` und nicht in `momi_mp\`.
+  Eine Datei `momi_mp\net.running` im Datenbaum des Spiels liest der Ladeteil nie (Harness-Fall `rollback`).
+  Aufheben eines gesperrten Netzteils: `MistriaMultiplayer\net\running` löschen (gehört in die Reparatur von S15 Windows).
+- Rückroll hat keine Untergrenze im Ladeteil: Ein frühes unsauberes Ende stellt `net\current` auf `net\last_good` zurück.
+  Pflicht für den Updater (S17): Ein Update, das nicht rückgängig gemacht werden darf (Sicherheitsfix), löscht `net\last_good`
+  und die alte `mpnet-<alt>.dll`. Dann bleibt der Ladeteil auf der neuen Version, nach zwei frühen Enden ist das Netzteil aus
+  statt auf der alten Version (Harness-Fall `rollback`).
 - Das Netzteil bekommt den Speicherkanal über `mp_host.chan_take`/`chan_put` (`chan_msg_max` 32 700). Vor dem ersten `mp|`-Aufruf
   des Mods kommt dort nichts und wird nichts angenommen.
 - Ordner des Netzteils: `%LOCALAPPDATA%\MistriaMultiplayer\net\` (`current`, `last_good`, `mpnet-<version>.dll`), wie in Plan 1.1,
   also außerhalb des Datenbaums des Spiels (`FieldsOfMistria\`): Dorthin schreiben die Dateifunktionen des Spiels und später das
   Netzteil ungeprüfte Bytes des Partners (`momi_mp\update\`). Ein `momi_mp\net\` wird nie gelesen (Harness-Fall `load`). Der Ladeteil
-  legt den Ordner nicht an, das macht das Setup. `net.running`, `shim_state` und `shim.log` bleiben in `momi_mp\`.
+  legt den Ordner nicht an, das macht das Setup. `shim_state` und `shim.log` bleiben in `momi_mp\`: Sie steuern nichts.
 - Für das Setup (S15, S20): `net\current` ist eine Zeile ASCII ohne BOM (`[IO.File]::WriteAllText` mit `UTF8Encoding($false)`).
   Mit BOM oder in UTF-16 lehnt der Ladeteil den Namen ab (`net=load_failed`), das Spiel läuft dann ohne Netzteil.
 - Abweichung von Linux: keine Prüfung von Besitzer und Rechten der Netzteil-Datei (bräuchte advapi32), nur „normale Datei, keine
@@ -132,7 +138,7 @@ stehen in `docs/v6-gates-2026-12-06.md`, Abschnitt „S54“.
 - Depot vom 06.12.2026: Die EXE lädt `steam_api64.dll` statisch, hat keine `.bind`-Sektion, die DLL exportiert 1 054 Namen.
 - Das echte Netzteil (`../net`, `make win`) hat noch kein `mpnet_start`; der Ladeteil lädt es und meldet `load_failed` (Harness-Fall
   `load`). Mit echtem Steam lief der Proxy nie (S23a/S23b); im Labor ohne Steam ruft das Spiel kein `Shutdown`, der Marker
-  `net.running` bleibt dann bis zum nächsten sauberen Ende oder 120 s Laufzeit liegen (so geplant, Plan 1.2).
+  `net\running` bleibt dann bis zum nächsten sauberen Ende oder 120 s Laufzeit liegen (so geplant, Plan 1.2).
 - `environment_get_variable` der Windows-EXE und `SetEnvironmentVariableW` auf echtem Windows (unter Wine belegt, siehe oben);
   Kosten je Aufruf dort (unter Wine gemessen, Werte in `docs/v6-gates-2026-12-06.md`).
 - Aufruf von `Setup-Shim.ps1 -Action Check` bei jedem Start (Starter-Verknüpfung oder Verbindungsprogramm) ist nicht verdrahtet.
