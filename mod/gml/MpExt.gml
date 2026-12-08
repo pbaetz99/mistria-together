@@ -1,6 +1,6 @@
 // Extension, shared parts (slice 1). The extension itself is in MpExtDorf.gml (road, gate, quests), MpExtStory.gml (village story),
 // MpExtFiguren.gml (figures), MpExtLaden.gml (stands) and MpExtWelt.gml (world spots).
-//   ext     "slice1:<LocationId.LEN>" in the state next to mver: capability and size of the location list. A partner with another
+//   ext     "slice1:<Location>.<Item>.<Object>.<Store>" (the LEN of each list) in the state next to mver: capability and size of the lists the world copy numbers. A partner with another
 //           value is not played with (mp_ext_partner_ok), so no event ever names a location the other game numbers differently.
 //   switch  "Extension (test)" (config key ext_test, MpMenu.gml): the host decides and writes the world fact mt_ext_on; the joiner
 //           follows it. Mod data (locations, items, stores, map tabs) is installed either way; the runtime parts (letters, gate,
@@ -16,7 +16,7 @@ global.mp_ext_partner_ok = global[$ "mp_ext_partner_ok"];
 global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false };
 
 // What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension).
-function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN)); }
+function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN)); }
 
 function mp_ext_log(_what, _e = undefined) {
     var _s = "[MT] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
