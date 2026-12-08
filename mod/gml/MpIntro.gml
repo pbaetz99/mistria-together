@@ -279,11 +279,11 @@ function mp_scene_go_tick() {
     var _st = global.mp_scene;
     var _g = _st.go;
     if _g == undefined { return; }
-    // A window of hers keeps the start waiting without using up its time (it closes when she decides); but once the partner
-    // has been in the scene and left it, there is nothing to join: starting it now would play it alone.
+    // A window of hers keeps the start waiting without using up its time (it closes when she decides); but a partner who is
+    // gone (dropped, left the game) or has been in the scene and left it leaves nothing to join: starting would play it alone.
     var _p = mp_scene_partner();
     if _p != undefined && _p[$ "cs"] == _g.sc { _g.pin = true; }
-    var _gone = _g.pin && (_p == undefined || _p[$ "cs"] != _g.sc);
+    var _gone = _p == undefined || (_g.pin && _p[$ "cs"] != _g.sc);
     if !mp_scene_blocked() { _g.t -= 1; }
     if _gone || _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && CURRENT_LOCATION_ID != _g.loc) {
         show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_gone ? "partner left it" : (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room"))));
