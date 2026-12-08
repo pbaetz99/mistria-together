@@ -92,6 +92,7 @@ Schlüssel wie für die Bank (`docs/PLAN-MONEY.md` 4.1). Kompaktes JSON:
 ```
 { "ver": 1,                       Formatversion der Datei
   "fp": { "wcal": <Zeit>, "wclk": <Zeit> },   Fingerabdruck: Kalenderzeit und Uhr des Host-Stands, zu dem die Datei gehört
+  (Stand S49: verglichen wird nur `wcal`; `save.game_loaded` feuert vor dem Setzen von Kalender und Uhr, `wclk` dient nur der Diagnose)
   "figs": [ { "keys": ["s:<32 hex>", "c:<16 hex>"],   Abschnitt 3
               "name": "<Name der Figur>",            nur für die Rückfrage beim Host
               "rev": <Zähler>, "cal": <Zeit>,        ihr Zähler und ihr Spieltag beim letzten Teil

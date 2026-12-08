@@ -62,7 +62,10 @@ function mt_config_ensure_loaded() {
     var _crash_save = _src[$ "crash_save"];
     if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save };
+    var _farmhand = _src[$ "farmhand"];
+    if (typeof(_farmhand) != "bool") { _farmhand = false; } // her figure inside the host's save (MpFarmhand.gml, S49); config key only, off until the transport part is in
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save, farmhand: _farmhand };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -83,6 +86,7 @@ function mt_config_ensure_loaded() {
     _rt.npc_sync      = _npc_sync;
     _rt.diag_reports  = _diag;
     _rt.crash_save    = _crash_save;
+    _rt.farmhand      = _farmhand;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.

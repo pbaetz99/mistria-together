@@ -1733,6 +1733,16 @@ function mp_lab_shim_mirror(_on) {
 
 function mp_lab_register() {
     try {
+        mmapi_debug_register_fn("mp_lab_fh_on", mp_lab_fh_on, { description: "S49: switch the config key farmhand (true/false)" });
+        mmapi_debug_register_fn("mp_lab_fh_dump", mp_lab_fh_dump, { description: "S49: write this player's figure to a path, sizes per section" });
+        mmapi_debug_register_fn("mp_lab_fh_same", mp_lab_fh_same, { description: "S49: which sections equal the figure in a file (skip list as 2nd arg)" });
+        mmapi_debug_register_fn("mp_lab_fh_check", mp_lab_fh_check, { description: "S49: check a figure file as the host would" });
+        mmapi_debug_register_fn("mp_lab_fh_apply", mp_lab_fh_apply, { description: "S49: set the figure in a file on this player" });
+        mmapi_debug_register_fn("mp_lab_fh_stage", mp_lab_fh_stage, { description: "S49: stand-in for the transport: store a figure file as hers (path, client id, save true/false)" });
+        mmapi_debug_register_fn("mp_lab_fh_state", mp_lab_fh_state, { description: "S49: figure store, state of the loaded save, last write time" });
+        mmapi_debug_register_fn("mp_lab_fh_perturb", mp_lab_fh_perturb, { description: "S49: change name, bag, skill, flags (round trip test)" });
+        mmapi_debug_register_fn("mp_lab_fh_settle", mp_lab_fh_settle, { description: "S49: pending choice of the figure generation; arg true runs it" });
+        mmapi_debug_register_fn("mp_lab_fh_fp", mp_lab_fh_fp, { description: "S49: this world fingerprint {wcal, wclk}" });
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
@@ -2004,4 +2014,126 @@ function mp_lab_evk(_k) {
     var _out = [], _q = global.mp_ev_queue;
     for (var _i = 0; _i < array_length(_q); _i++) { if _q[_i].k == _k { array_push(_out, string(_q[_i].s) + ":" + string(_q[_i][$ "g"])); } }
     return _out;
+}
+
+// ---------------------------------------------------------------- S49: her figure in the host's save (MpFarmhand.gml)
+
+// Switch the config key farmhand (writes the config, like mp_lab_interval).
+function mp_lab_fh_on(_on) {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    _rt.farmhand = (_on == true);
+    _rt.config.farmhand = _rt.farmhand;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+    return _rt.farmhand;
+}
+
+// Deep compare of two figure parts (key order does not matter).
+function mp_lab_fh_eq(_a, _b) {
+    if (is_array(_a)) {
+        if (!is_array(_b) || array_length(_a) != array_length(_b)) { return false; }
+        // lists of names are sets in the game (order changes with every rebuild): compare sorted
+        if (array_length(_a) > 0 && is_string(_a[0])) {
+            var _sa = array_create(array_length(_a)), _sb = array_create(array_length(_b));
+            array_copy(_sa, 0, _a, 0, array_length(_a)); array_copy(_sb, 0, _b, 0, array_length(_b));
+            array_sort(_sa, true); array_sort(_sb, true);
+            for (var _k = 0; _k < array_length(_sa); _k++) { if (_sa[_k] != _sb[_k]) { return false; } }
+            return true;
+        }
+        for (var _i = 0; _i < array_length(_a); _i++) { if (!mp_lab_fh_eq(_a[_i], _b[_i])) { return false; } }
+        return true;
+    }
+    if (is_struct(_a)) {
+        if (!is_struct(_b)) { return false; }
+        var _ka = struct_get_names(_a), _kb = struct_get_names(_b);
+        if (array_length(_ka) != array_length(_kb)) { return false; }
+        for (var _j = 0; _j < array_length(_ka); _j++) { if (!mp_lab_fh_eq(_a[$ _ka[_j]], _b[$ _ka[_j]])) { return false; } }
+        return true;
+    }
+    if (typeof(_a) == "ptr") { return _b == undefined || typeof(_b) == "ptr"; }
+    if (_a == undefined) { return _b == undefined || typeof(_b) == "ptr"; }
+    return _a == _b;
+}
+
+// Read this figure, write it to _path, return the bytes of each section and the read time in ms.
+function mp_lab_fh_dump(_path) {
+    var _t = get_timer();
+    var _f = mt_fh_read();
+    var _ms = (get_timer() - _t) / 1000;
+    var _sz = {}, _total = 0, _ks = struct_get_names(_f);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _n = string_length(json_stringify(_f[$ _ks[_i]]));
+        _sz[$ _ks[_i]] = _n;
+        _total += _n;
+    }
+    save_text_file(_path, json_stringify(_f));
+    return { read_ms: _ms, bytes: _total, sec: _sz };
+}
+
+// Which sections of this figure equal the figure in _path (sections listed in _skip are not compared).
+function mp_lab_fh_same(_path, _skip) {
+    var _f = try_read_json_file(_path, undefined, false);
+    if (!is_struct(_f)) { return "no file"; }
+    var _now = mt_fh_read(), _out = {}, _ns = mt_fh_section_names();
+    for (var _i = 0; _i < array_length(_ns); _i++) {
+        if (string_pos("," + _ns[_i] + ",", "," + string(_skip) + ",") > 0) { continue; }
+        _out[$ _ns[_i]] = mp_lab_fh_eq(_now[$ _ns[_i]], _f[$ _ns[_i]]);
+    }
+    return _out;
+}
+
+// Check the figure in _path as the host would, without setting anything.
+function mp_lab_fh_check(_path) {
+    var _f = try_read_json_file(_path, undefined, false);
+    var _t = get_timer();
+    var _r = mt_fh_check_now(_f);
+    return { ok: _r.ok, bad: _r.bad, secs: struct_get_names(_r.sec), warns: array_length(_r.warns), ms: (get_timer() - _t) / 1000 };
+}
+
+// Set the figure in _path on this player (check first).
+function mp_lab_fh_apply(_path) {
+    var _f = try_read_json_file(_path, undefined, false);
+    var _t = get_timer();
+    var _r = mt_fh_apply(_f);
+    return { ok: _r.ok, applied: _r.applied, failed: _r.failed, bad: _r.bad, warns: array_length(_r.warns), ms: (get_timer() - _t) / 1000 };
+}
+
+// Stand-in for the transport (part 2): put the figure in _path into this host's store as hers, then write the file of the save.
+function mp_lab_fh_stage(_path, _cid, _save) {
+    var _f = try_read_json_file(_path, undefined, false);
+    var _r = mt_fh_check_now(_f);
+    if (!_r.ok) { return { ok: false, bad: _r.bad }; }
+    mt_fh_put(_cid, string(_f[$ "id"][$ "name"] ?? ""), _r.sec, int64(CALENDAR.time));
+    if (_save == true) { save_game(exact_save_path(Game.unique_identifier, true, 1000000011)); }
+    return { ok: true, figs: array_length(mt_fh_store()), secs: struct_get_names(_r.sec) };
+}
+
+function mp_lab_fh_state() {
+    var _st = global[$ "mp_fh_state"];
+    var _figs = [];
+    for (var _i = 0; _i < array_length(mt_fh_store()); _i++) {
+        var _k = mt_fh_store()[_i];
+        array_push(_figs, { key4: string_copy(_k.keys[0], 1, 6), rev: _k.rev, name: _k.name, secs: struct_get_names(_k.sec) });
+    }
+    return { on: mt_fh_enabled(), state: _st, ep4: string_copy(string(global[$ "mp_fh_ep"] ?? ""), 1, 4), figs: _figs,
+             last_write_us: global[$ "mp_fh_last_write_us"], applied_ep: global[$ "mp_fh_ep_applied"], save: Game.last_serde_path };
+}
+
+// Change this player in ways the sections show: name, a bag item, a skill, a perk, a letter read, mount off.
+function mp_lab_fh_perturb() {
+    ARI.name = "Perturbed";
+    ARI.inventory.add(string_to_item_id("axe_worn"), 1);
+    ARI.skill_xp[0] = ARI.skill_xp[0] + 7;
+    ARI.crown_cooldown = 3;
+    ARI.has_gossiped_today = !ARI.has_gossiped_today;
+    return "ok";
+}
+
+function mp_lab_fh_fp() { return mt_fh_fingerprint(); }
+
+// S49: was the choice of the generation made (pending = the figure files are read, the choice has not run yet)? Runs it when asked.
+function mp_lab_fh_settle(_run) {
+    var _pending = global[$ "mp_fh_cands"] != undefined;
+    if (_run == true) { mt_fh_settle(); }
+    return { pending: _pending, now: global[$ "mp_fh_state"], cal: int64(CALENDAR.time) };
 }

@@ -2,6 +2,17 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+
+## 08.12.2026 – S49 Teilpaket 1: Figur im Host-Stand (Zweig v6/s49-hoststand, Labor 3)
+
+- Gebaut: `mod/gml/MpFarmhand.gml` (Prüfer, Lesen, Anwenden, Beidatei, Schnappschuss-Teil), Haken in `MpWorld.gml`, `MpBoot.gml`, `MpMenu.gml` (Schalter `farmhand`, Standard aus). Lauf und Fälle: `tests/lab/runs/2026-12-08-s49.md`, Fotos `docs/v6/s49/`.
+- REGEL: `save.game_loaded` feuert am Anfang von `load_game`, VOR Kalender und Uhr; `save.game_saving` am Anfang von `save_game`, die Uhr läuft weiter. Fingerabdruck `fp` vergleicht nur `wcal`; Wahl der Generation im ersten Bild nach dem Laden (`mt_fh_settle` aus dem Bildtakt in MpBoot, `game.room_changed` feuert für den ersten Raum nicht).
+- REGEL: kein `is_ptr` in GML (`typeof(v) == "ptr"`), das Makro heißt `GAME_VERSION` (nicht `GM_version`); `Inventory.deserialize` zählt `slot.updates` nicht hoch, Leiste und Rüstung zeichnen sich nur darauf neu (`mt_fh_touch`); `crown_cooldown` undefined = keiner.
+- REGEL Labor: `try_read_json_file`/`save_text_file` nehmen nur absolute Pfade im Datenordner der Instanz (Datei in den Ordner der anderen Instanz kopieren); MMAPI-Agent: Argumente "true"/"false" werden Booleans (neuer mmapi.py).
+- Messung (Figur 83 KB kompakt): Lesen 6 ms, Prüfen 2,5 bis 4 ms, Anwenden 7 ms, Schreiben der Beidatei 1 ms.
+- Sicherung Labor 3: `backup-s49` in Labor 3 (a-data, b-data, mistria-mods, assets.zip); zurückgespielt, `diff -rq` leer, Zeit 15:00.
+- Offen: siehe Laufbericht (Teilpaket 2). REFINE LATER: Beidatei kompakt statt eingerückt (140 KB statt ~87 KB; Buch = 86 %), Aussehen gegen Namenslisten prüfen, bei kaputter Figur am Beitritt zum Titel zurück.
+
 ## 08.12.2026 – S03 Diagnose-Berichte: Nachweis und Lücken (Zweig v6/s03-diag, Labor 7)
 
 - Nachweis: DG1 bis DG5 liefen am 07.12.2026 (Tafel hatte recht, `TESTS.md` auf release/1.0 trägt die Ergebnisse). Neu DG6 bis DG10 gelaufen, alle PASS (`tests/lab/runs/2026-12-08-s03.md`, Belege `docs/v6/s03/`).
