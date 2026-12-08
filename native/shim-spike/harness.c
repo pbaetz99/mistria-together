@@ -314,13 +314,13 @@ static int sd_held(void) {
     return fails;
 }
 static int sd_loading(void) {
-    setenv("STUB_INIT", "0", 1); setenv("FAKENET_LOAD_DELAY_MS", "300", 1);
+    setenv("STUB_INIT", "0", 1); setenv("FAKENET_LOAD_DELAY_MS", "2000", 1);
     fresh(); install("1.0", 1);
     SteamAPI_InitFlat(NULL);
     sleep_ms(60);                                                             /* the loader thread sits in dlopen */
     double ms = elapsed_shutdown();
-    CHECK(ms < 250 && stub_shutdown == 1);
-    sleep_ms(700);
+    CHECK(ms < 300 && stub_shutdown == 1);
+    sleep_ms(2300);
     CHECK(count_of("fakenet.log", "start") == 0);                             /* mpnet_start never ran after Shutdown */
     CHECK(!there("net.running"));
     return fails;

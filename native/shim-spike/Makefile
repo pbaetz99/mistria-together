@@ -28,6 +28,11 @@ libmpshim_stable1.so: $(SHIM_DEP)
 libmpnet_fake.so: fakenet.c ../net/mpnet.h ../net/mp_err.h ../net/mp_log.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ fakenet.c -ldl
 
+# the "empty net part" of the plan's lab series (20 starts and quits): the same file, loaded by the game with no FAKENET_* variable set,
+# so mpnet_start/mpnet_stop only answer MP_OK and write fakenet.log. Install it as net/mpnet-<v>.so + net/current in the lab HOME.
+libmpnet_empty.so: libmpnet_fake.so
+	cp $< $@
+
 libmpshim_labfake.so: labfake.c flat.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ labfake.c
 
@@ -85,7 +90,7 @@ sanitize tsan: %: libsteam_api_stub.so
 	  $(CC) $$K -fvisibility=hidden -shared -DMP_NET_STABLE_S=1 -o libmpshim.so $$S/shim.c $$S/../common/channel.c $$S/../net/mp_err.c -ldl && \
 	  $(CC) $$K -fvisibility=hidden -shared -o libmpnet_fake.so $$S/fakenet.c -ldl && \
 	  $(CC) $$K -o FieldsOfMistria $$S/harness.c -L$$S -lsteam_api_stub -Wl,-rpath,$$S -ldl && \
-	  set -e; for c in $(NETCASES); do mkdir -p d/$$c; env $(SANENV_$*) FAKENET_SO=$$PWD/libmpnet_fake.so STABLE_SHIM=$$PWD/libmpshim.so \
+	  set -e; for c in real $(NETCASES); do mkdir -p d/$$c; env $(SANENV_$*) FAKENET_SO=$$PWD/libmpnet_fake.so STABLE_SHIM=$$PWD/libmpshim.so \
 	    XDG_DATA_HOME=$$PWD/d/$$c LD_PRELOAD=$$PWD/libmpshim.so ./FieldsOfMistria $$c; done
 	@rm -rf $(T)/$*
 
@@ -94,6 +99,6 @@ shim-reset:
 	rm -f "$(DATA)/shim.starting" "$(DATA)/net.running"
 
 clean:
-	$(RM) -r libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
+	$(RM) -r libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
 .PHONY: all test test-channel check-hardening sanitize tsan shim-reset clean

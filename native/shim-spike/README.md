@@ -52,6 +52,12 @@ Crash-Marker, `dlopen`t sie und ruft `mpnet_start(&host)` (`../net/mpnet.h`, `MP
   selbst, sobald eine Fassung sauber endete oder 120 s stand. Dasselbe Zurückstellen gilt, wenn eine neue Fassung sich nicht laden lässt
   oder `mpnet_start` sie ablehnt.
 - Nie im Fremdprozess, nie ohne `net/current`.
+- Die echten Zeiger von `Shutdown`, `GetNextCallback` und `SetAchievement` löst der `InitFlat`-Hook vor dem Ladethread auf: `dlsym`
+  wartet auf die Ladesperre, die `dlopen` des Netzteils hält (gemessen: sonst hängt der Hook so lange wie der Konstruktor).
+- Grenze: ohne Steam (Gate A0.2) kommt nie ein `Shutdown`; zwei Sitzungen unter 120 s in Folge gelten dann als Abstürze (`inactive`).
+  Für die Labor-Serie das Spiel per SIGTERM an die Spiel-PID beenden und den `lab.sh stop`-Weg (kill auf gamescope) einmal messen.
+- Leeres Netzteil für die Labor-Serie (20 Starts/Enden): `make libmpnet_empty.so`, im Labor-HOME als `net/mpnet-<v>.so` plus `net/current`
+  ablegen, ohne `FAKENET_*`. `mpnet_start`/`mpnet_stop` melden nur `MP_OK` und schreiben `fakenet.log`; nie in `--prod`.
 
 Laborattrappe: `libmpshim_labfake.so` (`labfake.c`) beantwortet alle 26 Steam-Importe ohne Steam (`InitFlat` gelingt). Nur im
 Labor und nur hinter dem Shim laden: `LD_PRELOAD=libmpshim.so:libmpshim_labfake.so`; der Shim selbst hat keinen Fake-Zweig.

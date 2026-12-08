@@ -9,7 +9,7 @@ for lib in "$@"; do
   readelf -sW --dyn-syms "$lib" | awk '$7 == "UND" && $8 ~ /^__stack_chk_fail/ {f = 1} END {exit !f}' || bad+=" no-stack-protector"
   readelf -lW "$lib" | grep -q ' GNU_RELRO ' || bad+=" no-RELRO"
   readelf -dW "$lib" | grep -Eq '\(BIND_NOW\)|\(FLAGS\) +.*BIND_NOW|\(FLAGS_1\) +.*NOW' || bad+=" no-BIND_NOW"
-  readelf -lW "$lib" | awk '$1 == "GNU_STACK" {exit ($NF ~ /E/ ? 1 : 0)}' || bad+=" executable-stack"
+  readelf -lW "$lib" | awk '$1 == "GNU_STACK" {f = 1; if ($(NF-1) ~ /E/) e = 1} END {exit (f && !e) ? 0 : 1}' || bad+=" executable-or-missing-stack"   # $NF is Align, the flags are the column before
   chk=$(readelf -sW --dyn-syms "$lib" | awk '$7 == "UND" && $8 ~ /^__.*_chk@/' | wc -l)
   if [ -n "$bad" ]; then echo "$lib: NOT hardened:$bad"; lib_ok=1; else echo "$lib: stack protector, full RELRO, BIND_NOW, non-executable stack ($chk fortified imports)"; fi
 done

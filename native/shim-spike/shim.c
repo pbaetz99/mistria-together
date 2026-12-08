@@ -67,6 +67,11 @@ static int active, marker_pending;
 static char dir[512];                                         /* momi_mp, empty if unknown */
 
 #define REAL(fn) ((__typeof__(fn) *)dlsym(RTLD_NEXT, #fn))
+/* dlsym waits for the loader lock that dlopen of the net part holds: the hooks must not call it while that thread loads. InitFlat
+ * resolves all three before the thread exists; the hooks only fall back to dlsym if they run before InitFlat. */
+static void *real_set, *real_next, *real_shut;
+#define REAL_ONCE(fn, slot) ({ void *f_ = __atomic_load_n(&slot, __ATOMIC_ACQUIRE); \
+    if (!f_) { f_ = (void *)REAL(fn); __atomic_store_n(&slot, f_, __ATOMIC_RELEASE); } (__typeof__(fn) *)f_; })
 
 static int is_game(void) {
     char p[4096];
@@ -75,7 +80,8 @@ static int is_game(void) {
     return n >= (ssize_t)g && memcmp(p + n - g, GAME_EXE, g) == 0;
 }
 
-static void find_dir(void) {                  /* creates FieldsOfMistria/momi_mp if needed, like the mod would */
+static pthread_once_t dir_once = PTHREAD_ONCE_INIT;
+static void find_dir_once(void) {             /* creates FieldsOfMistria/momi_mp if needed, like the mod would */
     const char *x = getenv("XDG_DATA_HOME"), *h = getenv("HOME");
     char base[400];
     if (x && *x) snprintf(base, sizeof base, "%s/FieldsOfMistria", x);
@@ -84,6 +90,8 @@ static void find_dir(void) {                  /* creates FieldsOfMistria/momi_mp
     snprintf(dir, sizeof dir, "%s/momi_mp", base);
     mkdir(base, 0755); mkdir(dir, 0755);
 }
+/* dir is host.data_dir and read by the load and net threads: written exactly once, before any of them exists (mpnet.h: unchanged) */
+static void find_dir(void) { pthread_once(&dir_once, find_dir_once); }
 
 static void path_of(char *out, size_t cap, const char *name) { snprintf(out, cap, "%s/%s", dir, name); }
 
@@ -153,7 +161,7 @@ EXPORT bool SteamAPI_ISteamUserStats_SetAchievement(Iface self, const char *name
             return false;
         }
     }
-    __typeof__(SteamAPI_ISteamUserStats_SetAchievement) *f = REAL(SteamAPI_ISteamUserStats_SetAchievement);
+    __typeof__(SteamAPI_ISteamUserStats_SetAchievement) *f = REAL_ONCE(SteamAPI_ISteamUserStats_SetAchievement, real_set);
     return f ? f(self, name) : false;
 }
 
@@ -306,9 +314,9 @@ static int try_version(const char *ver, int strikes) {
     mpnet_start_fn start = lib ? (mpnet_start_fn)dlsym(lib, MPNET_START_NAME) : NULL;
     mpnet_stop_fn stop = lib ? (mpnet_stop_fn)dlsym(lib, MPNET_STOP_NAME) : NULL;
     if (!start || !stop) { logline("net: cannot use version %s: %s", ver, dlerror()); marker_clear(); return MP_E_IO; }
-    if (!cas(&net_state, N_LOADING, N_STARTING)) { marker_clear(); return TRY_ABORT; }
-    net_stop = stop;
+    net_stop = stop;                                         /* before STARTING: a Shutdown that sees STARTING waits on S_RUNNING and stops */
     STORE(start_res, S_RUNNING);
+    if (!cas(&net_state, N_LOADING, N_STARTING)) { STORE(start_res, S_NONE); marker_clear(); return TRY_ABORT; }
     int rc = start(&host);
     if (rc != MP_OK) {
         logline("net: mpnet_start of %s: %s", ver, mp_err_name(rc));
@@ -325,6 +333,7 @@ static int switch_to(const char *ver, char *cur) {           /* net/current := v
     char line[VER_MAX + 2];
     snprintf(line, sizeof line, "%s\n", ver);
     write_atomic("net/current", line);
+    logline("net: back to version %s", ver);
     snprintf(cur, VER_MAX, "%s", ver);
     return 1;
 }
@@ -346,7 +355,7 @@ static void *net_main(void *arg) {
         if (strlen(mk) < sizeof prev) strcpy(prev, mk);   /* longer: no valid version, prev stays empty */
         strikes = (n > 0 ? n : 0) + 1;
         if (good[0] && !strcmp(prev, cur) && strcmp(cur, good)) { switch_to(good, cur); rolled = 1; strikes = 0; }
-        if (strikes >= MP_NET_STRIKES) { status = "inactive"; goto done; }   /* the marker stays until make shim-reset */
+        if (strikes >= MP_NET_STRIKES) { logline("net: inactive after %d early ends in a row (make shim-reset)", strikes); status = "inactive"; goto done; }   /* the marker stays until make shim-reset */
     }
     for (int attempt = 0; attempt < 2; attempt++) {
         int r = try_version(cur, strikes);
@@ -357,7 +366,7 @@ static void *net_main(void *arg) {
         switch_to(good, cur); rolled = 1; strikes = 0;       /* a new version that does not load: back to the one that did */
     }
 done:
-    if (strcmp(status, "up") && strcmp(status, "rollback")) { cas(&net_state, N_LOADING, N_OFF); write_state(status); return NULL; }
+    if (strcmp(status, "up") && strcmp(status, "rollback")) { cas(&net_state, N_LOADING, N_OFF); STORE(ring_on, 0); write_state(status); return NULL; }
     write_state(status);
     for (int i = 0; i < MP_NET_STABLE_S * 10 && LOAD(net_state) == N_UP; i++) sleep_ms(100);
     if (LOAD(net_state) == N_UP) net_proven();
@@ -385,9 +394,7 @@ static void net_spawn(void) {                                /* InitFlat hook, g
 
 /* ---- hooks ---- */
 EXPORT bool SteamAPI_ManualDispatch_GetNextCallback(int32_t pipe, void *msg) {
-    static bool (*real)(int32_t, void *);
-    bool (*f)(int32_t, void *) = __atomic_load_n(&real, __ATOMIC_ACQUIRE);
-    if (!f) { f = REAL(SteamAPI_ManualDispatch_GetNextCallback); __atomic_store_n(&real, f, __ATOMIC_RELEASE); }
+    bool (*f)(int32_t, void *) = REAL_ONCE(SteamAPI_ManualDispatch_GetNextCallback, real_next);
     if (!f) return false;
     bool r = f(pipe, msg);
     if (r && msg && LOAD(ring_on)) {
@@ -415,12 +422,12 @@ EXPORT void SteamAPI_Shutdown(void) {
             got = pthread_mutex_clocklock(&steam_mu, CLOCK_MONOTONIC, &ts) == 0;
         }
         STORE(steam_dead, 1);                                /* also without the lock, then steam_enter answers 0 */
-        __typeof__(SteamAPI_Shutdown) *f = REAL(SteamAPI_Shutdown);
+        __typeof__(SteamAPI_Shutdown) *f = REAL_ONCE(SteamAPI_Shutdown, real_shut);
         if (f) f();
         if (got) pthread_mutex_unlock(&steam_mu);
         return;
     }
-    __typeof__(SteamAPI_Shutdown) *f = REAL(SteamAPI_Shutdown);
+    __typeof__(SteamAPI_Shutdown) *f = REAL_ONCE(SteamAPI_Shutdown, real_shut);
     if (f) f();
 }
 
@@ -428,7 +435,9 @@ EXPORT int SteamAPI_InitFlat(char *err) {
     __typeof__(SteamAPI_InitFlat) *f = REAL(SteamAPI_InitFlat);
     int r = f ? f(err) : 1;
     if (!f && err) snprintf(err, 1024, "mp shim: real SteamAPI_InitFlat missing");
-    if (is_game()) {
+    if (is_game() && !LOAD(net_spawned)) {                   /* a second InitFlat changes nothing */
+        REAL_ONCE(SteamAPI_ManualDispatch_GetNextCallback, real_next); REAL_ONCE(SteamAPI_Shutdown, real_shut);
+        REAL_ONCE(SteamAPI_ISteamUserStats_SetAchievement, real_set);
         find_dir();
         state_word = file_there("shim.starting") ? "inactive" : "loaded";
         init_result = r;

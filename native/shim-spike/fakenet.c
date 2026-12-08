@@ -1,5 +1,5 @@
 /*
- * libmpnet_fake.so - TEST DOUBLE of the net part (../net/mpnet.h), only for harness.c. Never shipped, never loaded by the game.
+ * libmpnet_fake.so - TEST DOUBLE of the net part (../net/mpnet.h), only for harness.c. Never shipped. The only game-side use is the lab's "empty net part" (libmpnet_empty.so, no FAKENET_* set).
  * It exports mpnet_start / mpnet_stop like the real one and records what the loader did to it:
  *   <data_dir>/fakenet.log      one line per event: "start <file> pid=<p>", "stop <file> enter=<0|1>", "overlap"
  *   fakenet_*()                 accessors for harness.c (the library is opened RTLD_LOCAL by the loader; the harness finds it
