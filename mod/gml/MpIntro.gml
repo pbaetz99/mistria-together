@@ -150,10 +150,16 @@ function mp_scene_played(_sc) {
     return (_c != undefined && _c.can_repeat) ? MIST.scenes_played_today.contains(_sc) : MIST.scene_history.contains(_sc);
 }
 
-// Partner is in this room, awake, and either outside a scene or in this one.
+// A menu, popup or talk of this player is open (the game is paused outside a scene): no scene starts here until it closes.
+function mp_scene_blocked() {
+    return instance_exists(obj_ari) && !MIST.is_running() && non_cutscene_pause();
+}
+
+// Partner is in this room, awake, and either free outside a scene (no window open: her start would wait, then time out in
+// mp_scene_go_tick) or in this one.
 function mp_scene_partner_here(_p, _sc) {
     var _pcs = _p[$ "cs"] ?? "";
-    return _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && (_pcs == "" || _pcs == _sc);
+    return _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && ((_pcs == "" && _p[$ "pw"] != true) || _pcs == _sc);
 }
 
 function mp_scene_trigger_here(_sc) {
@@ -265,7 +271,7 @@ function mp_intro_on_go(_ev) {
     if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return; }
-    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true && !mp_is_host(), t: MP_SCENE_GO_FRAMES };
+    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true && !mp_is_host(), t: MP_SCENE_GO_FRAMES, pin: false };
 }
 
 // The partner started a scene here: start it too, as soon as no menu, talk or room change is in the way.
@@ -273,9 +279,14 @@ function mp_scene_go_tick() {
     var _st = global.mp_scene;
     var _g = _st.go;
     if _g == undefined { return; }
-    _g.t -= 1;
-    if _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && CURRENT_LOCATION_ID != _g.loc) {
-        show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room")));
+    // A window of hers keeps the start waiting without using up its time (it closes when she decides); but once the partner
+    // has been in the scene and left it, there is nothing to join: starting it now would play it alone.
+    var _p = mp_scene_partner();
+    if _p != undefined && _p[$ "cs"] == _g.sc { _g.pin = true; }
+    var _gone = _g.pin && (_p == undefined || _p[$ "cs"] != _g.sc);
+    if !mp_scene_blocked() { _g.t -= 1; }
+    if _gone || _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && CURRENT_LOCATION_ID != _g.loc) {
+        show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_gone ? "partner left it" : (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room"))));
         _st.go = undefined;
         return;
     }

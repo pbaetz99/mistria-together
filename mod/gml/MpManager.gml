@@ -355,13 +355,14 @@ function mp_write_state() {
     var _sw   = mp_scene_tp_waiting(); // MpSceneTp.gml: the scene we are held at for the partner, or ""
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
+    var _pw   = mp_scene_blocked(); // a window of hers is open: a scene cannot start here (MpIntro.gml mp_scene_partner_here)
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
     var _bond = global.mp_bond;
     var _n    = array_length(global.mp_samples);
     var _m    = (_n > 0) ? global.mp_samples[_n - 1] : { i: 0, x: 0, y: 0, z: 0, c: 0, an: 0 };
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
-    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
+    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
     var _due = mp_out_due(_sig);
@@ -389,6 +390,7 @@ function mp_write_state() {
         nsy:         mp_npc_host_sends(), // the host's villager switch, the joiner follows it (MpMenu.gml)
         zz:          _zz,
         zw:          _zw,
+        pw:          _pw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
@@ -408,7 +410,7 @@ function mp_write_sleep_state() {
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.zz = mp_asleep(); _s.zw = false;
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false;
         mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         mp_out_commit(_s, _sig);

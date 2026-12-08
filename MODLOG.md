@@ -1223,3 +1223,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 - stab/5.5 scene-partner-free-during-host-morning-scene (Labor 8)
 - Kein Mod-Fehler, nichts geändert: der Traum `the_unusual_tree_pt_2` ist eine lokale Szene im Tagesende; auf dem echten Weg (beide im Bett) wartet die Joinerin auf dem Tagesende-Bild ("Waiting for ..."). Frei wird sie nur mit der Konsole `new_day` auf einem Spiel, die die Bett-Regel umgeht.
+
+### 08.12.2026 - stab/5.5 scene-started-host-alone-while-joiner-has-popup-open (Labor 8)
+- Ursache: der Host startete die Szene, obwohl bei der Joinerin ein Fenster (Tutorial, Menü) offen war; ihr Start (`mp_scene_go_tick`) wartet auf das geschlossene Fenster, zählte dabei aber seine 600 Bilder ab und verfiel nach 10 s, sie spielte die Szene nie.
+- Fix: neues Zustandsfeld `pw` (Fenster offen, `mp_scene_blocked`), `mp_scene_partner_here` wertet eine Partnerin mit offenem Fenster als nicht da (Host wartet wie sonst, Trigger wird neu gesetzt); ein wartender Start zählt nicht herunter, solange ein Fenster offen ist, und verfällt, wenn die Partnerin die Szene schon verlassen hat. Kein Absturz, kein Datenverlust (hotfix=false).
