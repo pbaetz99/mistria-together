@@ -73,7 +73,7 @@ typedef struct mp_crash_rep {
     uint8_t pkt[MP_CRASH_PKT_MAX];           /* the held report as its packet; also the read buffer of a poll */
 } mp_crash_rep;
 
-int  mp_crash_init(mp_crash_rep *c, const mp_report_env *env);   /* MP_OK, MP_E_ARG, MP_E_LIMIT (a folder name too long) */
+int  mp_crash_init(mp_crash_rep *c, const mp_report_env *env, const char *user);   /* MP_OK, MP_E_ARG, MP_E_LIMIT (a folder name too long) */
 /* CrashReporter.PollAsync, one look at error_log.json: 1 when it held a crash not seen before (saved and held), else 0. */
 int  mp_crash_poll(mp_crash_rep *c);
 void mp_crash_tick(mp_crash_rep *c);                              /* the session loop's tick: a poll every MP_CRASH_POLL_MS */

@@ -89,6 +89,7 @@ typedef struct mp_diag {
 } mp_diag;
 
 int  mp_diag_init(mp_diag *d, const mp_diag_env *env);   /* MP_OK, MP_E_ARG, MP_E_LIMIT */
+void mp_diag_control(mp_diag *d, const uint8_t *json, size_t n);
 /* DiagReporter.PollAsync, one look at diag_out.json and log.txt: the number of reports saved. */
 int  mp_diag_poll(mp_diag *d);
 void mp_diag_tick(mp_diag *d);                            /* a poll every MP_DIAG_POLL_MS */

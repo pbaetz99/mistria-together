@@ -1,9 +1,17 @@
 /* crash.c against the relay (plan S13). Ported cases: CrashReportTests.cs, all of them (the parallel save is ten saves in one
  * second: the net part has one thread). Added: the packet, crash_last.txt and the file names for the same error_log.json and
- * log.txt are those of the relay byte for byte (tests/golden/diag.txt "crash", "lastlines"). */
+ * log.txt are those of the relay byte for byte (tests/golden/diag.txt "crash", "lastlines"); plan I8: an own report is cleaned
+ * before it is saved or sent, which the relay did not do. Strings that would look like private data to the repo check are put
+ * together from pieces. */
 #define _GNU_SOURCE
 #include "rp_test.h"
 #include "golden.h"
+
+#define USER   "Zed Qux"   /* the OS user of these tests: a name with a space */
+#define HOME   "/ho" "me/"
+#define NET192 "192.1" "68"
+#define STEAM  "76561" "19"
+#define HEX32  "0123456789abcdef0123456789ABCDEF"
 
 static mp_crash_rep REP, REP2;
 static mp_report_env ENV;
@@ -32,7 +40,7 @@ static void write_crash(const char *json, uint64_t age_ms)
 static mp_crash_rep *new_rep(mp_crash_rep *r)
 {
     ENV = renv();
-    MP_CHECK(mp_crash_init(r, &ENV) == MP_OK);
+    MP_CHECK(mp_crash_init(r, &ENV, USER) == MP_OK);
     return r;
 }
 static int sent_error_is(const char *text)
@@ -405,7 +413,7 @@ static void a_trailing_separator_on_the_mp_dir_still_finds_the_games_error_log(v
     snprintf(mp_slash, sizeof mp_slash, "%s/", MP);
     ENV = renv();
     ENV.mp_dir = mp_slash;
-    MP_CHECK(mp_crash_init(&REP, &ENV) == MP_OK);
+    MP_CHECK(mp_crash_init(&REP, &ENV, NULL) == MP_OK);
     mp_crash_poll(&REP);
     write_crash("{\"report\":\"a\"}", 10000);
     MP_CHECK(mp_crash_poll(&REP));
@@ -434,6 +442,71 @@ static void no_log_line_names_a_folder(void)
     MP_CHECK(NLOGS >= 2);
     for (unsigned i = 0; i < NLOGS; i++)
         MP_CHECK(!t_strstr(LOGS[i], ROOT) && !t_strstr(LOGS[i], "/"));
+}
+
+/* ---- plan I8: no crash report names a person, an address, a home path, a Steam id, a key or a salt (the relay sent both parts as they were) ---- */
+
+static int in(const uint8_t *p, size_t n, const char *s)
+{
+    size_t k = strlen(s);
+    for (size_t i = 0; i + k <= n; i++)
+        if (memcmp(p + i, s, k) == 0)
+            return 1;
+    return 0;
+}
+static const char *const PRIVATE[] = { USER, "zed qux", "Someone", NET192, STEAM "8012345678", HEX32, "0123456789abcdef" };
+static int private_free(const uint8_t *p, size_t n)
+{
+    for (unsigned i = 0; i < sizeof PRIVATE / sizeof PRIVATE[0]; i++)
+        if (in(p, n, PRIVATE[i]))
+            return 0;
+    return 1;
+}
+#define DIRTY_ERROR "{\"script\":\"C:\\\\Users\\\\Someone\\\\AppData\\\\x.gml\",\"who\":\"s:" HEX32 "\",\"id\":" STEAM "8012345678}"
+#define DIRTY_LOG   "load " HOME "zed qux/.local/share/x\nhost " NET192 ".1.20:7777 salt " HEX32 " user " USER "\nlast line\n"
+
+static void own_report_is_cleaned_before_it_is_saved_and_sent(void)
+{
+    fresh();
+    mp_crash_rep *r = new_rep(&REP);
+    mp_crash_poll(r);
+    write_crash(DIRTY_ERROR, 10000);
+    puts_(LOGP, DIRTY_LOG);
+    SENTN = 0;
+    MP_CHECK(mp_crash_poll(r) && mp_crash_try_send(r, s_ok, NULL));
+    MP_CHECK(SENTN > 0 && private_free(SENT, SENTN));
+    MP_CHECK(in(SENT, SENTN, "\"script\":\"~\\\\AppData\\\\x.gml\",\"who\":\"<key>\",\"id\":<steamid>}"));
+    MP_CHECK(in(SENT, SENTN, "load ~/.local/share/x\nhost x.x.x.x:7777 salt <salt> user <user>\nlast line\n"));
+    /* the copy in crash_reports is the same text */
+    MP_CHECK(count(CRASHD, ".json") == 1);
+    long n = get(P(CRASHD, CNT.last), BIG, sizeof BIG);
+    MP_CHECK(n > 0 && private_free(BIG, (size_t)n));
+    MP_CHECK(count(CRASHD, ".log.txt") == 1);
+    n = get(P(CRASHD, CNT.last), BIG, sizeof BIG);
+    MP_CHECK(n > 0 && private_free(BIG, (size_t)n) && in(BIG, (size_t)n, "last line\n"));
+}
+
+/* a report the relay saved before the change to the net part and never sent: it is cleaned on its way out, too */
+static void an_unsent_report_from_the_relays_time_is_cleaned_and_only_an_own_report_is_taken(void)
+{
+    fresh();
+    MP_CHECK(t_mkdir(CRASHD) == 0);
+    puts_(P(CRASHD, "own-20261201-100000.json"), DIRTY_ERROR);
+    puts_(P(CRASHD, "own-20261201-100000.log.txt"), DIRTY_LOG);
+    puts_(P(MP, "crash_last.txt"), "1");
+    puts_(P(MP, "crash_pending.txt"), "639000000000000000\nown-20261201-100000.json\n");
+    mp_crash_rep *r = new_rep(&REP);
+    SENTN = 0;
+    MP_CHECK(!mp_crash_poll(r) && mp_crash_try_send(r, s_ok, NULL));
+    MP_CHECK(SENTN > 0 && private_free(SENT, SENTN) && in(SENT, SENTN, "<key>") && in(SENT, SENTN, "last line\n"));
+    /* crash_pending.txt is a local file anyone may write: it never makes the net part send the partner's report back */
+    fresh();
+    MP_CHECK(t_mkdir(CRASHD) == 0);
+    puts_(P(CRASHD, "partner-20261201-100000.json"), "{\"report\":\"hers\"}");
+    puts_(P(MP, "crash_last.txt"), "1");
+    puts_(P(MP, "crash_pending.txt"), "639000000000000000\npartner-20261201-100000.json\n");
+    r = new_rep(&REP);
+    MP_CHECK(!mp_crash_poll(r) && !mp_crash_try_send(r, s_ok, NULL));
 }
 
 /* ---- the relay's bytes ---- */
@@ -520,6 +593,8 @@ int main(void)
     a_trailing_separator_on_the_mp_dir_still_finds_the_games_error_log();
     ten_saves_in_one_second_never_share_a_name();
     no_log_line_names_a_folder();
+    own_report_is_cleaned_before_it_is_saved_and_sent();
+    an_unsent_report_from_the_relays_time_is_cleaned_and_only_an_own_report_is_taken();
     test_crash_golden();
     if (ROOT[0])
         (void)plat_fs_remove_tree(ROOT);

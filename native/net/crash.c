@@ -361,8 +361,9 @@ static void startup(mp_crash_rep *c)
     c->handled = state;
 }
 
-int mp_crash_init(mp_crash_rep *c, const mp_report_env *env)
+int mp_crash_init(mp_crash_rep *c, const mp_report_env *env, const char *user)
 {
+    (void)user;   /* stub: red */
     if (!c || !env || !env->mp_dir || !env->data_dir)
         return MP_E_ARG;
     if (strlen(env->mp_dir) > MP_REPORT_DIR_MAX || strlen(env->data_dir) > MP_REPORT_DIR_MAX)

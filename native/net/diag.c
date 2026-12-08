@@ -640,6 +640,8 @@ int mp_diag_init(mp_diag *d, const mp_diag_env *env)
     return MP_OK;
 }
 
+void mp_diag_control(mp_diag *d, const uint8_t *json, size_t n) { (void)d; (void)json; (void)n; }   /* stub: red */
+
 int mp_diag_poll(mp_diag *d)
 {
     mp_diag_line reps[MP_DIAG_MOD_REPORTS];

@@ -3,7 +3,9 @@
  * line (the net part has none), "kind 6 is unknown" (in v6 kind 6 is the figure packet, S13-figur). Added: the key and the salt
  * of docs/PLAN-HOSTSAVE.md section 3 are removed, the leftover of an earlier run, the tick, and the relay's own bytes for the same
  * inputs (tests/golden/diag.txt: limit, scrub, partner, report, reportbig), which is also the differential test of the scrubbing
- * C against C#. Every report written here is searched for a home path, a Steam id, a key and a salt.
+ * C against C#. Every report written here is searched for a home path, a Steam id, a key and a salt. After the review: the
+ * control comes from the session (mp_diag_control), never from a file; key and salt go before any cut, in any hex run of 32 or
+ * more and in property names; a Steam id that is a JSON number or starts with 7656120 goes too.
  * Strings that would look like private data to the repo check (plan I8) are put together from pieces. */
 #define _GNU_SOURCE
 #include "rp_test.h"
@@ -14,16 +16,19 @@
 
 #define USER    "Zed Qux"   /* the OS user of these tests: a name with a space */
 #define OUTP    P(MP, "diag_out.json")
-#define CTLP    P(MP, "mp_control.json")
+#define CTLP    P(MP, "mp_control.json")   /* the net part never reads it: the control comes over the channel */
 #define REPORTS P(MP, MP_DIAG_DIR)
 #define GAMELOG P(ROOT, "log.txt")
 #define HOME    "/ho" "me/"
 #define NET192  "192.1" "68"
 #define NET10   "1" "0."
 #define STEAM   "76561" "19"
+#define STEAM2  "76561" "20"   /* account numbers from about 2.04 thousand million on */
 #define HEX32   "0123456789abcdef0123456789ABCDEF"
 
 static mp_diag D, D2;
+static char CTL[20000];   /* the control the session handed over last */
+static size_t CTLN;
 static mp_diag_env DENV;
 static mp_report_env ENV;
 static uint8_t WORK[MP_DIAG_PARTNER_WORK];
@@ -70,10 +75,11 @@ static int clean(const uint8_t *p, size_t n)
         if (hexd(p[i]) && (i == 0 || !hexd(p[i - 1]))) {
             while (i + k < n && hexd(p[i + k]))
                 k++;
-            if (k == 32 || (k >= 32 && i >= 2 && p[i - 2] == 's' && p[i - 1] == ':'))
+            if (k >= 32)
                 return 0;
         }
-        if (memcmp(p + i, STEAM, n - i < 7 ? n - i : 7) == 0 && n - i >= 17 && (i == 0 || !dig(p[i - 1]))) {
+        if ((memcmp(p + i, STEAM, n - i < 7 ? n - i : 7) == 0 || memcmp(p + i, STEAM2, n - i < 7 ? n - i : 7) == 0) && n - i >= 17 &&
+            (i == 0 || !dig(p[i - 1]))) {
             for (k = 7; i + k < n && dig(p[i + k]);)
                 k++;
             if (k == 17)
@@ -144,13 +150,35 @@ static void append_game(const char *text, size_t n)
     memcpy(t + have, text, n);
     put(GAMELOG, t, (size_t)have + n);
 }
-static void control(const char *json) { puts_(CTLP, json); }
-static mp_diag *new_diag(mp_diag *d, const char *version)
+/* what the session does with every control message of the channel (chan.h recv, MP_CH_CONTROL) */
+static void control_n(const char *json, size_t n)
+{
+    MP_CHECK(n < sizeof CTL);
+    memcpy(CTL, json, n);
+    CTLN = n;
+    mp_diag_control(&D, (const uint8_t *)CTL, CTLN);
+    mp_diag_control(&D2, (const uint8_t *)CTL, CTLN);
+}
+static void control(const char *json) { control_n(json, strlen(json)); }
+/* a fresh folder, and the mod's control says nothing of diag, mode or names (the relay's "no control file") */
+static void fresh_d(void)
+{
+    fresh();
+    memcpy(CTL, "{}", 2);
+    CTLN = 2;
+}
+static mp_diag *bare_diag(mp_diag *d, const char *version)   /* no control came yet */
 {
     DENV.r = renv();
     DENV.version = version;
     DENV.user = USER;
     MP_CHECK(mp_diag_init(d, &DENV) == MP_OK);
+    return d;
+}
+static mp_diag *new_diag(mp_diag *d, const char *version)
+{
+    bare_diag(d, version);
+    mp_diag_control(d, (const uint8_t *)CTL, CTLN);
     return d;
 }
 static void out_file(const char *json, uint64_t age_ms)
@@ -227,7 +255,7 @@ static void crash_defaults_of_the_intake_stay_and_diag_options_apply(void)
 static void store_names_come_from_time_role_and_allowed_kind_only(void)
 {
     char name[MP_REPORT_NAME_MAX];
-    fresh();
+    fresh_d();
     ENV = renv();
     OFF_MIN = 0;
     uint64_t t = RP_T0 + 3907000;   /* 21:05:07 */
@@ -250,7 +278,7 @@ static int save_partner(const char *json, size_t n, char *name)
 static void partner_report_is_saved_as_joiner_and_logged_once_without_control_chars(void)
 {
     char name[MP_REPORT_NAME_MAX];
-    fresh();
+    fresh_d();
     ENV = renv();
     b_to(BIG);
     bs("{\"kind\":\"frame\",\"role\":\"host\",\"sum\":\"a\\nb\\u0007");
@@ -268,7 +296,7 @@ static void partner_report_that_is_not_a_json_object_is_dropped(void)
     static const char *const bad[] = { "not json", "[1,2]", "\"str\"" };
     char name[MP_REPORT_NAME_MAX];
     for (unsigned i = 0; i < 3; i++) {
-        fresh();
+        fresh_d();
         ENV = renv();
         MP_CHECK(save_partner(bad[i], strlen(bad[i]), name) == MP_E_FORMAT);
         MP_CHECK(files() == 0 && NLOGS == 1);
@@ -282,7 +310,7 @@ static void partner_report_that_is_not_a_json_object_is_dropped(void)
 static void partner_reports_never_push_out_own_ones(void)
 {
     char name[MP_REPORT_NAME_MAX];
-    fresh();
+    fresh_d();
     ENV = renv();
     MP_CHECK(mp_diag_save(&ENV, MP_DIAG_HOST, "tick", (const uint8_t *)"{}", 2, NOW - 9 * 86400000ull, name) == MP_OK);
     for (unsigned i = 0; i < MP_MAX_KEPT_DIAG_REPORTS + 10; i++)
@@ -295,7 +323,7 @@ static void partner_reports_never_push_out_own_ones(void)
 
 static void a_mod_report_is_taken_once_per_seq_and_saved_locally(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\"}");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     mod_report(1, "hitch", "one frame 400 ms", "");
@@ -309,7 +337,7 @@ static void a_mod_report_is_taken_once_per_seq_and_saved_locally(void)
 
 static void a_file_touched_a_second_ago_waits_and_one_over_32_kb_or_not_an_object_is_ignored(void)
 {
-    fresh();
+    fresh_d();
     mp_diag *r = new_diag(&D, "5.2.0.0");
     FRAME(1);
     set_mtime(OUTP, NOW);
@@ -332,7 +360,7 @@ static void a_file_touched_a_second_ago_waits_and_one_over_32_kb_or_not_an_objec
 
 static void report_carries_the_last_50_mod_log_lines(void)
 {
-    fresh();
+    fresh_d();
     b_to(BIG);
     for (int i = 1; i <= 120; i++) {
         bs("line ");
@@ -353,7 +381,7 @@ static void report_carries_the_last_50_mod_log_lines(void)
 static void scrub_removes_home_paths_ips_code_steam_ids_but_keeps_the_version(void)
 {
     static const char *const bad[] = { NET192 ".1.20", "sesam-7", "my-host.example", STEAM "8012345678", NET10 "0.0.5", "AppData\\\\x and C" };
-    fresh();
+    fresh_d();
     control("{\"mode\":\"join\",\"ip\":\"my-host.example\",\"join_code\":\"sesam-7\"}");
     b_to(BIG);
     bs("control -> join " NET192 ".1.20:7777 (seq 1)\n");
@@ -371,7 +399,7 @@ static void scrub_removes_home_paths_ips_code_steam_ids_but_keeps_the_version(vo
 static void a_steam_id_in_a_game_log_line_or_glued_to_a_word_is_scrubbed(void)
 {
     static const char *const ids[] = { STEAM "8012345678", STEAM "8087654321", STEAM "8011112222" };
-    fresh();
+    fresh_d();
     puts_(GAMELOG, "[00] start\n");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     mp_diag_poll(r);
@@ -390,7 +418,7 @@ static void a_steam_id_in_a_game_log_line_or_glued_to_a_word_is_scrubbed(void)
 
 static void two_mod_reports_in_one_file_are_both_saved_and_an_old_single_object_still_works(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\"}");
     out_file("[{\"v\":1,\"seq\":1,\"up_s\":9,\"kind\":\"hitch\",\"sum\":\"one frame 400 ms\"},{\"v\":1,\"seq\":2,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"mod error in lab: boom\"}]", 5000);
     mp_diag *r = new_diag(&D, "5.2.0.0");
@@ -403,7 +431,7 @@ static void two_mod_reports_in_one_file_are_both_saved_and_an_old_single_object_
 
 static void a_list_that_was_not_deleted_in_time_is_not_reported_twice(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\"}");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     out_file("[{\"v\":1,\"seq\":1,\"up_s\":9,\"kind\":\"hitch\",\"sum\":\"a\"}]", 5000);
@@ -415,7 +443,7 @@ static void a_list_that_was_not_deleted_in_time_is_not_reported_twice(void)
 
 static void a_same_seq_after_a_game_restart_is_a_new_report(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\"}");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     out_file("{\"v\":1,\"run\":100,\"seq\":1,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"a\"}", 5000);
@@ -429,7 +457,7 @@ static void game_log_error_and_warn_lines_trigger_once_and_startup_lines_never(v
 {
     static const char more[] = "[00] ERROR startup again\n[22 | 6:00am] INFO fine\n[EC | 6:01am] WARN odd thing\n";
     static const char again[] = "[22 | 6:05am] WARN odd thing\n", boom[] = "[22 | 6:06am] ERROR boom\n";
-    fresh();
+    fresh_d();
     puts_(GAMELOG, "[00] ERROR early startup\n");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     MP_CHECK(mp_diag_poll(r) == 0);   /* the first look starts at the end */
@@ -446,7 +474,7 @@ static void game_log_error_and_warn_lines_trigger_once_and_startup_lines_never(v
 
 static void a_restarted_game_log_is_read_from_the_start_without_startup_triggers(void)
 {
-    fresh();
+    fresh_d();
     b_to(BIG);
     br("[22 | 6:00am] INFO padding padding\n", 50);
     put(GAMELOG, BIG, BN);
@@ -460,7 +488,7 @@ static void a_restarted_game_log_is_read_from_the_start_without_startup_triggers
 static void one_per_kind_per_two_minutes_and_ten_per_hour(void)
 {
     static const char *const kinds[] = { "frame", "tick", "hitch", "mod_error" };
-    fresh();
+    fresh_d();
     mp_diag *r = new_diag(&D, "5.2.0.0");
     FRAME(1);
     MP_CHECK(mp_diag_poll(r) == 1);
@@ -482,7 +510,7 @@ static void one_per_kind_per_two_minutes_and_ten_per_hour(void)
 
 static void switch_off_saves_nothing_and_a_missing_key_counts_as_on(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\",\"diag\":false}");
     FRAME(1);
     MP_CHECK(mp_diag_poll(new_diag(&D, "5.2.0.0")) == 0 && files() == 0);
@@ -493,7 +521,7 @@ static void switch_off_saves_nothing_and_a_missing_key_counts_as_on(void)
 
 static void switching_reports_off_drops_what_is_queued_and_sends_nothing_more(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"join\"}");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     FRAME(1);
@@ -508,7 +536,7 @@ static void switching_reports_off_drops_what_is_queued_and_sends_nothing_more(vo
 
 static void reports_queued_for_one_host_never_go_to_another(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"join\"}");
     mp_diag *r = new_diag(&D, "5.2.0.0");
     mp_diag_session(r, "host-a");
@@ -527,7 +555,7 @@ static void reports_queued_for_one_host_never_go_to_another(void)
 static void only_the_joiner_queues_and_sends_at_most_four_with_ten_seconds_between(void)
 {
     static const char *const kinds[] = { "frame", "tick", "hitch", "mod_error", "game_error" };
-    fresh();
+    fresh_d();
     control("{\"mode\":\"host\"}");
     mp_diag *host = new_diag(&D2, "5.2.0.0");
     FRAME(1);
@@ -558,7 +586,7 @@ static void only_the_joiner_queues_and_sends_at_most_four_with_ten_seconds_betwe
 
 static void a_failing_send_keeps_the_report_and_is_logged_once_per_minute(void)
 {
-    fresh();
+    fresh_d();
     control("{\"mode\":\"join\"}");
     mp_diag *r = new_diag(&D, "");
     FRAME(1);
@@ -585,10 +613,10 @@ static void the_key_and_the_salt_of_the_host_save_are_removed(void)
 {
     MP_CHECK(scrub_is("key s:" HEX32 " salt " HEX32 ".", "key <key> salt <salt>.", NULL, NULL));
     MP_CHECK(scrub_is("s:" HEX32 "ab,[\"s:" HEX32 "\"]", "<key>,[\"<key>\"]", NULL, NULL));           /* a longer run goes whole */
-    MP_CHECK(scrub_is("x" HEX32 "x " HEX32 "0 c:0123456789abcdef s:0123", "x<salt>x " HEX32 "0 c:0123456789abcdef s:0123", NULL, NULL));
+    MP_CHECK(scrub_is("x" HEX32 "x " HEX32 "0 c:0123456789abcdef s:0123", "x<salt>x <salt> c:0123456789abcdef s:0123", NULL, NULL));
     MP_CHECK(scrub_is("s:" HEX32 "/" HOME "a b/c", "<key>/~/c", NULL, NULL));
     /* nothing of it survives a report, in the sum, deeper down or in a log line */
-    fresh();
+    fresh_d();
     control("{\"mode\":\"join\"}");
     static const char ml[] = "figure s:" HEX32 " loaded, salt " HEX32 "\n", gl[] = "[22 | 6:00am] ERROR key s:" HEX32 "\n";
     modlog(ml, sizeof ml - 1);
@@ -619,7 +647,7 @@ static void a_string_that_outgrows_the_scratch_is_replaced_whole(void)
 
 static void a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_three_seconds(void)
 {
-    fresh();
+    fresh_d();
     out_file("{\"v\":1,\"seq\":1,\"kind\":\"frame\",\"sum\":\"old\"}", 11 * 60000);
     mp_diag *r = new_diag(&D, "1.0.0");
     MP_CHECK(mp_diag_poll(r) == 0 && files() == 0 && t_exists(OUTP));
@@ -639,7 +667,7 @@ static void the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod(void)
 {
     static const char env[] = "{\"v\":1,\"kind\":\"env\",\"sum\":\"sac=0 av=defender build=26100\",\"sac\":\"0\",\"av\":\"defender\",\"build\":\"26100\"}";
     char name[MP_REPORT_NAME_MAX];
-    fresh();
+    fresh_d();
     ENV = renv();
     MP_CHECK(save_partner(env, sizeof env - 1, name) == MP_OK && ends(name, "-joiner-env.json"));
     MP_CHECK(log_lines_with("[DIAG] partner report env: sac=0 av=defender build=26100") == 1);
@@ -649,9 +677,9 @@ static void the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod(void)
     MP_CHECK(has("\"kind\":\"other\"") && !has("\"env\""));
 }
 
-static void a_control_file_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder(void)
+static void a_control_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder(void)
 {
-    fresh();
+    fresh_d();
     control("not json");
     FRAME(1);
     mp_diag *r = new_diag(&D, "1.0.0");
@@ -661,6 +689,89 @@ static void a_control_file_that_is_no_json_counts_as_host_and_on_and_logs_name_n
     for (unsigned i = 0; i < NLOGS; i++)
         MP_CHECK(!t_strstr(LOGS[i], ROOT) && !t_strstr(LOGS[i], "/"));
     MP_CHECK(mp_diag_init(r, NULL) == MP_E_ARG && mp_diag_poll(NULL) == 0);
+}
+
+/* ---- review: the control comes from the session, not from a file (with the memory channel there is no mp_control.json) ---- */
+
+static void nothing_is_reported_before_the_first_control_and_a_control_file_counts_for_nothing(void)
+{
+    fresh_d();
+    puts_(CTLP, "{\"mode\":\"join\",\"diag\":true}");   /* left behind by a relay of an earlier version */
+    mp_diag *r = bare_diag(&D, "1.0.0");
+    FRAME(1);
+    MP_CHECK(mp_diag_poll(r) == 0 && files() == 0 && t_exists(OUTP));   /* not even taken: the switch is not known yet */
+    control("{\"mode\":\"host\",\"diag\":false}");
+    MP_CHECK(mp_diag_poll(r) == 0 && files() == 0);                     /* off, although the file says on */
+    control("{\"mode\":\"host\"}");
+    FRAME(2);
+    MP_CHECK(mp_diag_poll(r) == 1 && files() == 1 && ends(FILES[0], "-host-frame.json"));   /* host, although the file says join */
+    MP_CHECK(!mp_diag_try_send(r, s_ok, NULL));
+    /* a control too long to hold its names counts as none: nothing is reported with names nobody can remove */
+    b_to(BIG);
+    bs("{\"mode\":\"host\",\"ip\":\"");
+    br("h", MP_DIAG_CONTROL_MAX);
+    bs("\"}");
+    control_n(BIG, BN);
+    NOW += 300000;
+    FRAME(3);
+    MP_CHECK(mp_diag_poll(r) == 0 && files() == 1 && t_exists(OUTP));
+    mp_diag_control(NULL, (const uint8_t *)"{}", 2);
+    mp_diag_control(r, NULL, 0);
+    MP_CHECK(mp_diag_poll(r) == 0);
+}
+
+static void switching_off_over_the_channel_drops_the_queue_at_once(void)
+{
+    fresh_d();
+    control("{\"mode\":\"join\"}");
+    mp_diag *r = new_diag(&D, "1.0.0");
+    FRAME(1);
+    MP_CHECK(mp_diag_poll(r) == 1);
+    control("{\"mode\":\"join\",\"diag\":false}");
+    MP_CHECK(!mp_diag_try_send(r, s_ok, NULL));   /* no poll in between */
+    control("{\"mode\":\"join\"}");
+    MP_CHECK(!mp_diag_try_send(r, s_ok, NULL));
+}
+
+/* ---- review: gaps of the key and salt rule ---- */
+
+static void a_key_or_salt_on_the_cut_of_a_log_line_leaves_no_part_behind(void)
+{
+    fresh_d();
+    control("{\"mode\":\"join\"}");
+    b_to(BIG);
+    br("m", 380);
+    bs(" s:" HEX32 " tail\n");            /* the cut at 400 characters falls into the key */
+    br("n", 390);
+    bs(" " HEX32 " tail\n");              /* and into the salt */
+    modlog(BIG, BN);
+    puts_(GAMELOG, "[00] start\n");
+    mp_diag *r = new_diag(&D, "1.0.0");
+    mp_diag_poll(r);
+    b_to(BIG);
+    bs("[22 | 6:00am] ERROR ");
+    br("g", 365);
+    bs(" s:" HEX32 " tail\n");
+    append_game(BIG, BN);
+    MP_CHECK(mp_diag_poll(r) == 1 && files() == 1);
+    rd(FILES[0]);
+    MP_CHECK(!has("0123456") && !has("s:0") && has("mmmm \\u003Ckey\\u003E tail\"") && has("nnnn \\u003Csalt\\u003E") && has("gggg \\u003Ckey\\u003E tail\""));
+    NSENT = 0;
+    MP_CHECK(mp_diag_try_send(r, s_ok, NULL) && !in(SENT[0], SENTN[0], "0123456"));
+}
+
+static void a_secret_in_a_longer_hex_run_or_a_property_name_and_a_steam_id_as_a_number_are_removed(void)
+{
+    /* the salt glued to a word that ends in hex letters, one character more, and the whole HMAC */
+    MP_CHECK(scrub_is("seed" HEX32 " v2" HEX32 " " HEX32 "a " HEX32 HEX32 ".", "s<salt> v<salt> <salt> <salt>.", NULL, NULL));
+    MP_CHECK(scrub_is("id " STEAM2 "0123456789 and " STEAM2 "01234567890", "id <steamid> and " STEAM2 "01234567890", NULL, NULL));
+    fresh_d();
+    mod_report(1, "mod_error", "seed" HEX32 " id " STEAM2 "0123456789",
+               ",\"players\":{\"s:" HEX32 "\":{\"" HEX32 "\":1}},\"id\":" STEAM "8012345678,\"ids\":[" STEAM2 "0123456789,7]");
+    MP_CHECK(mp_diag_poll(new_diag(&D, "1.0.0")) == 1 && files() == 1);
+    rd(FILES[0]);
+    MP_CHECK(!has("0123456789abcdef") && !has(STEAM "8012345678") && !has(STEAM2 "0123456789"));
+    MP_CHECK(has("\"players\":{\"\\u003Ckey\\u003E\":{\"\\u003Csalt\\u003E\":1}},\"id\":\"\\u003Csteamid\\u003E\",\"ids\":[\"\\u003Csteamid\\u003E\",7]"));
 }
 
 /* ---- the relay's bytes ---- */
@@ -702,7 +813,7 @@ static int run_report(const char *ctl, size_t ctln, const char *out, size_t outn
                       const char *game0, size_t game0n, const char *game1, size_t game1n)
 {
     if (ctl)
-        put(CTLP, ctl, ctln);
+        control_n(ctl, ctln);
     if (has_mlog)
         modlog(mlog, mlogn);
     mp_diag *r = new_diag(&D, "1.0.0");
@@ -721,7 +832,7 @@ static int run_report(const char *ctl, size_t ctln, const char *out, size_t outn
 
 static void golden_begin(char **w)
 {
-    fresh();
+    fresh_d();
     NOW = strtoull(w[2], NULL, 10);
     OFF_MIN = atoi(w[3]);
 }
@@ -840,7 +951,7 @@ static void golden_reportbig(char **w)
 static void golden_partner(char **w, int nw)
 {
     char name[MP_REPORT_NAME_MAX];
-    fresh();
+    fresh_d();
     ENV = renv();
     OFF_MIN = 0;
     NOW = RP_T0 + 3907000;   /* 21:05:07, the local time DiagGolden.cs passes */
@@ -942,7 +1053,11 @@ int main(void)
     a_string_that_outgrows_the_scratch_is_replaced_whole();
     a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_three_seconds();
     the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod();
-    a_control_file_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder();
+    a_control_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder();
+    nothing_is_reported_before_the_first_control_and_a_control_file_counts_for_nothing();
+    switching_off_over_the_channel_drops_the_queue_at_once();
+    a_key_or_salt_on_the_cut_of_a_log_line_leaves_no_part_behind();
+    a_secret_in_a_longer_hex_run_or_a_property_name_and_a_steam_id_as_a_number_are_removed();
     test_diag_golden();
     printf("%u reports searched for a home path, a Steam id, a key and a salt\n", REPORTS_SEARCHED);
     if (ROOT[0])
