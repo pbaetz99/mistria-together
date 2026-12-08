@@ -370,6 +370,7 @@ function mp_write_state() {
         player_id:   mp_client_id(),
         mver:        global[$ "mp_lab_mv"] ?? MT_VERSION,  // mp_lab_mv: lab test only
         sv:          2,  // out.json format: 2 reads the path as lists and sends "ea", "evm" (see mp_out_path, mp_ev_ack)
+        tibd:        mp_tibd_mine() ? 1 : 0,  // knows the turn-in box delta p_tibd (MpProgress.gml)
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
         cs:          _cs,
@@ -416,6 +417,7 @@ function mp_write_sleep_state() {
         player_id: mp_client_id(),
         mver:      MT_VERSION,
         sv:        2,
+        tibd:      mp_tibd_mine() ? 1 : 0,
         name:      string(ARI.name),
         location_id: -1,
         x: 0, y: 0, path: [],

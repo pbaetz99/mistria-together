@@ -78,6 +78,18 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 9. Optional: den Tag beenden wie im Labortest zum Tageswechsel, dann mp_lab_story auf a und b.
 - Erwartet: Schritt 3 auf a: ["ore_stonex60"]. Schritt 5 auf b: ore_stonex60 und basic_woodx60. Schritt 8 auf b: stage "none", done true, die Kiste meldet "quest not active". Schritt 9: renown auf a und b genau R+30, nicht R+60. Dieser Test sollte schon heute bestehen; er sichert den bestehenden Code ab.
 
+### TB Abgabekiste: beide legen gleichzeitig ein (repair_the_mill, Zweig hotfix/tib-merge)
+- Schritte: Voraussetzung: lab-up.sh, Quest `quest start repair_the_mill`, dann `quest progress repair_the_mill` (Etappe 1, Kiste leer). Beide Rucksäcke mit Holz, Stein, Kupferbarren füllen (`add_item`, nie tausende Stück: ein `give_item` über die Rucksackgröße wirft sie auf den Boden und der `isp`-Ereignisstapel sprengt das Relay-Limit von 1 MiB). Skript `tests/lab/tib-box.py <Quest> sim <ItemA> <nA> <ItemB> <nB>` (a und b legen im selben Moment ein, wartet, bis beide Kisten gleich bleiben, rechnet nach); `solo <a|b> <Item> <n>`; `show`.
+1. `sim basic_wood 20 ore_stone 30` fünfmal, dann `sim basic_wood 10 basic_wood 7` (gleicher Gegenstand).
+2. Nur Host legt (`solo a`), nur Joinerin legt (`solo b`), Entnahme mit negativer Zahl (`mp_lab_box_put Q Item -n`).
+3. Kiste voll: 9 Plätze mit 999 Stein, a legt Holz in den letzten freien Platz, b gleichzeitig Samen: b bekommt die Samen zurück (Probe `tibd_back` auf a, `tibr_got` auf b).
+4. Stufe schließt während b legt: Kiste erfüllt, a `mp_lab_qturnin`, b legt zugleich 5 Holz: die 5 Holz kommen zurück in den Rucksack von b.
+5. Halbe Kiste, Tag beenden (beide schlafen), beide Spiele neu starten (`up.sh` ohne `reset`): Kiste auf beiden gleich. Dann a legt 50 Stein, b 20 Holz gleichzeitig, `mp_lab_qturnin` auf a.
+6. Alter Partner: `mmapi.py b mp_lab_tibd false` (Nachbau der 4.8-Fassung: kein `tibd` im Zustand, nur ganzes `p_tib`), gleiche Läufe; danach `mp_lab_tibd true`.
+- Erwartet: Beide Kisten nach dem Einpendeln gleich und gleich Kiste vorher plus beide Mengen; jeder Rucksack verlor genau, was er legte; kein Verlust. Schritt 3: Rucksack b wieder 9 Samen, Kiste ohne Samen. Schritt 4: Rucksack b wieder auf dem Stand vor dem Legen, Quest auf beiden fertig, Gold einmal abgezogen. Schritt 5: Kiste halb voll nach dem Laden, danach Stufe erledigt, Kiste weg, Gold einmal abgezogen. Schritt 6: Einzelne Läufe gleich, gleichzeitiges Legen verliert wie in 4.8 (letzter Schreiber gewinnt), kein Absturz.
+- Heute vor dem Fix (Fehler): gleichzeitiges Legen vertauscht die Kisten (a: nur Stein 30, b: nur Holz 20; Holz 220 -> 200 insgesamt), gleicher Gegenstand 10 und 7: a Kiste 7, b Kiste 10, keine 17.
+- Ergebnis 08.12.2026 (Labor 4): siehe `tests/lab/runs/2026-12-08-tib-fix.md`.
+
 ## Museum and seals (donations, set rewards, seal offerings, seal completion, essence/altar)
 
 ### T1 Museum: joiner donation reaches host, set reward paid once
