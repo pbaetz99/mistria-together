@@ -1,0 +1,6 @@
+[mt_xf_fish]
+	item = "<..>"
+	water_type = "river"
+	size = "small"
+	rarity = "common"
+	retrieval = "fishing"

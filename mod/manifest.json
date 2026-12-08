@@ -9,6 +9,7 @@
         "ui.menu_closed",
         "local.missing",
         "object.interact",
-        "furniture.place_guard"
+        "furniture.place_guard",
+        "audio.music_selector"
     ]
 }

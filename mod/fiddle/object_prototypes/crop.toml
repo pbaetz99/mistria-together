@@ -1,0 +1,4 @@
+[mt_xf_herb]
+	sprites = ["spr_forage_dandelion_stage1"]
+	seasons = ["spring", "summer", "fall", "winter"]
+	stage_zero_is_seed = false

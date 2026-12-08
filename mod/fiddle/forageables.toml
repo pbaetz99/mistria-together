@@ -1,0 +1,6 @@
+# MOMI merges per table key; arrays are REPLACED, so the whole vanilla list is repeated here plus the new herb.
+[spring]
+	common = ["daffodil", "dandelion", "fennel", "tulip", "chickpea", "lilac", "wild_leek", "mt_xf_herb"]
+
+[summer]
+	common = ["daisy", "iris", "catmint", "cosmos", "mt_xf_herb"]

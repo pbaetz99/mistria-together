@@ -1,0 +1,7 @@
+[mt_xf_glow]
+	sprites = [
+		"spr_fx_light_circle_width_100_inner",
+		"spr_fx_light_circle_width_100_middle",
+		"spr_fx_light_circle_width_100_outer",
+	]
+	size = 100
