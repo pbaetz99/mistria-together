@@ -15,6 +15,8 @@ const builtins = {
     is_string: (v) => typeof v === 'string',
     array_length: (a) => a.length,
     array_contains: (a, v) => a.includes(v),
+    array_push: (a, v) => { a.push(v); },
+    string: (v) => String(v),
     struct_get_names: (s) => Object.keys(s),
     string_length: (s) => [...s].length,
     floor: Math.floor,
