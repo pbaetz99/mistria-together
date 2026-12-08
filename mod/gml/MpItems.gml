@@ -53,7 +53,7 @@ function mp_scan_items() {
         if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) {
             self.mp_gid = self.items.mp_gid;
             // Appears mid-stay with an old id (a demolished building returns its stacks, obj_farm_plate.gml:170-176): the partner never saw it here.
-            // After a scene its id is still in mp_items_prev (held below), after a room change prev is reset: no event then.
+            // A scene's stored stacks are in cur every scan (below), so prev knows their ids even when the scene began before the first scan here; after a room change prev is reset: no event then.
             if global.mp_items_prev != undefined && global.mp_items_prev[$ self.mp_gid] == undefined {
                 mp_emit_event({ k: "isp", g: self.mp_gid, x: self.x, y: self.y, its: mp_serialize_obj_item(self) });
             }
@@ -89,19 +89,17 @@ function mp_scan_items() {
         }
     }
 
+    // Stacks a scene put away on this room's ground are known, neither new nor picked up (also when the scene began before the first scan here).
+    for (var _si = 0; _si < GRID.lost_items.count(); _si++) {
+        var _se = GRID.lost_items.get(_si), _sg = mp_lost_gid(_se);
+        if is_string(_sg) && cur[$ _sg] == undefined { cur[$ _sg] = _se.items; }
+    }
+
     if global.mp_items_prev != undefined {
         var pkeys = struct_get_names(global.mp_items_prev);
-        var _stored = undefined;
         for (var i = 0; i < array_length(pkeys); i++) {
             var g = pkeys[i];
             if cur[$ g] != undefined { continue; }
-
-            // Put away by a scene (the game stores the loose stacks and restores them at its end): not picked up, keep the old state.
-            if _stored == undefined { // the ids of the stored stacks, once per scan
-                _stored = {};
-                for (var _si = 0; _si < GRID.lost_items.count(); _si++) { var _sg = mp_lost_gid(GRID.lost_items.get(_si)); if is_string(_sg) { _stored[$ _sg] = true; } }
-            }
-            if _stored[$ g] != undefined { cur[$ g] = global.mp_items_prev[$ g]; continue; }
 
             if global.mp_recv_pickup[$ g] != undefined { continue; }
             if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }

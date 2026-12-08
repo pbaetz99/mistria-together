@@ -149,7 +149,6 @@ function mp_lab_find_obj(_sub, _r) {
     return _best;
 }
 
-// Stand just below cell _cx,_cy (lab shortcut for walking there); face up with a short key press.
 // Lab: stand just below the name plate of the nearest building (the plate opens the demolish menu), as its position.
 function mp_lab_plate() {
     var _best = undefined, _bd = infinity;
@@ -163,6 +162,7 @@ function mp_lab_plate() {
     return [_best.x, _best.y];
 }
 
+// Stand just below cell _cx,_cy (lab shortcut for walking there); face up with a short key press.
 function mp_lab_stand(_cx, _cy) {
     obj_ari.x = _cx * 8 + 4;
     obj_ari.y = (_cy + 2) * 8 + 4;
@@ -1452,6 +1452,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
+        mmapi_debug_register_fn("mp_lab_evhold", mp_lab_evhold, { description: "hold acked events from trimming (lab)" });
+        mmapi_debug_register_fn("mp_lab_evk", mp_lab_evk, { description: "events of kind k in the history as seq:gid" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
 
@@ -1505,4 +1507,16 @@ function mp_lab_save_here() {
     ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
     save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
     return "saved at " + string(CURRENT_LOCATION_ID);
+}
+// Lab: keep this side's events from the partner's acks on (mp_trim_floor), so mp_lab_evk still sees them after the scene.
+function mp_lab_evhold() {
+    global.mp_trim_until = current_time() + 3600000;
+    global.mp_trim_floor = global.mp_ev_seq;
+    return global.mp_ev_seq;
+}
+// Lab: the events of kind _k still in this side's event history, as "seq:gid" (an isp flood after a scene shows here).
+function mp_lab_evk(_k) {
+    var _out = [], _q = global.mp_ev_queue;
+    for (var _i = 0; _i < array_length(_q); _i++) { if _q[_i].k == _k { array_push(_out, string(_q[_i].s) + ":" + string(_q[_i][$ "g"])); } }
+    return _out;
 }
