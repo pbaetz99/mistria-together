@@ -15,6 +15,10 @@ size_t   mp_dg_cut(uint8_t *p, size_t n, unsigned units);
 int      mp_dg_word(uint32_t cp);                              /* \w of the patterns, see the shortcut in diag.h */
 int      mp_dg_word_before(const uint8_t *s, size_t i);        /* the character that ends at i is a word character */
 int      mp_dg_word_at(const uint8_t *s, size_t n, size_t i);
+/* The key and the salt of mp_diag_scrub alone, in place, before a text is cut: a cut through one of them would leave a part
+ * of it behind. The text only gets shorter; the new length. */
+size_t   mp_dg_secrets(uint8_t *p, size_t n);
+int      mp_dg_steam_id(const uint8_t *s, size_t n);           /* s[0..n) is exactly one Steam id */
 
 /* ---- diag_json.c ---- */
 typedef struct mp_dg_w { uint8_t *p; size_t cap, n; } mp_dg_w;   /* n counts on past cap, nothing is written there */
@@ -33,9 +37,13 @@ unsigned mp_dg_depth(const uint8_t *p, size_t n);              /* how deep objec
 /* The decoded text of a string value p[from..to) (quotes included) as UTF-8 into dst: length, or MP_E_FULL. */
 long     mp_dg_unstr(uint8_t *dst, size_t cap, const uint8_t *p, size_t from, size_t to);
 void     mp_dg_restr(mp_dg_w *w, const uint8_t *p, size_t from, size_t to);   /* a string written anew, nothing removed */
+/* A property name written anew. With sc the key and the salt go from it (a figure key is the name of an entry in the mod's
+ * tables); nothing else does, as in the relay. */
+void     mp_dg_name(mp_dg_w *w, const uint8_t *p, size_t from, size_t to, const mp_dg_scrub *sc);
 int      mp_dg_key_is(const uint8_t *p, size_t from, size_t to, const char *name);
-/* The value p[from..to) in the compact form the relay writes: white space gone, numbers as they are, strings anew (and cleaned
- * with sc, property names never). */
+/* The value p[from..to) in the compact form the relay writes: white space gone, numbers as they are, strings anew. With sc
+ * strings are cleaned, property names lose key and salt (mp_dg_name), and a number that is a Steam id becomes the string
+ * "<steamid>" (the relay writes that number as it came). */
 void     mp_dg_value(mp_dg_w *w, const uint8_t *p, size_t from, size_t to, const mp_dg_scrub *sc);
 
 /* The members of an object or the elements of a list, one after the other. */

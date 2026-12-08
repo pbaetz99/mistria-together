@@ -214,6 +214,18 @@ void mp_dg_restr(mp_dg_w *w, const uint8_t *p, size_t from, size_t to)
     mp_dg_raw(w, "\"", 1);
 }
 
+void mp_dg_name(mp_dg_w *w, const uint8_t *p, size_t from, size_t to, const mp_dg_scrub *sc)
+{
+    long k = sc ? mp_dg_unstr(sc->a, sc->cap, p, from, to) : 0;
+    size_t m = k > 0 ? mp_dg_secrets(sc->a, (size_t)k) : 0;
+    if (k < 0)
+        mp_dg_str(w, (const uint8_t *)"<scrubbed>", 10);
+    else if (m == (size_t)k)
+        mp_dg_restr(w, p, from, to);   /* nothing to remove: the relay's bytes */
+    else
+        mp_dg_str(w, sc->a, m);
+}
+
 int mp_dg_key_is(const uint8_t *p, size_t from, size_t to, const char *name)
 {
     size_t i = from + 1;
@@ -239,7 +251,7 @@ void mp_dg_value(mp_dg_w *w, const uint8_t *p, size_t from, size_t to, const mp_
             size_t after = mp_dg_ws(p, to, e);
             long k;
             if (!sc || (after < to && p[after] == ':'))   /* a property name */
-                mp_dg_restr(w, p, i, e);
+                mp_dg_name(w, p, i, e, sc);
             else if ((k = mp_dg_unstr(sc->a, sc->cap, p, i, e)) < 0)
                 mp_dg_str(w, (const uint8_t *)"<scrubbed>", 10);
             else
@@ -248,7 +260,10 @@ void mp_dg_value(mp_dg_w *w, const uint8_t *p, size_t from, size_t to, const mp_
             mp_dg_raw(w, &c, 1);
         else {
             e = mp_dg_skip(p, to, i);   /* a number, true, false, null: as it came */
-            mp_dg_raw(w, p + i, e - i);
+            if (sc && mp_dg_steam_id(p + i, e - i))
+                mp_dg_str(w, (const uint8_t *)"<steamid>", 9);
+            else
+                mp_dg_raw(w, p + i, e - i);
         }
         i = e;
     }

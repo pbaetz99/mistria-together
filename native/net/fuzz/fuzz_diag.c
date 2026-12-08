@@ -1,7 +1,8 @@
 /* libFuzzer target for packet kind 5 (diag report, plan S13): what the host does with a report of the partner, and the cleaning
  * the sender runs on the same bytes. Invariants: no crash or sanitizer finding; a report the host takes is written anew as one
  * JSON object with "role":"joiner", at most six times as long, and writing that anew changes nothing; cleaned text is valid
- * UTF-8, fits the scratch and holds no Steam id and no figure key; a cleaned JSON tree is still JSON. No file is written. */
+ * UTF-8, fits the scratch and holds no Steam id (either prefix), no figure key and no hex run of 32 or more (the salt); a
+ * cleaned JSON tree is still JSON and holds no figure key, in a property name either. No file is written. */
 #include "../codec.h"
 #include "../diag_int.h"
 #include "../mp_err.h"
@@ -14,11 +15,16 @@
 static int dig(uint8_t c) { return c >= '0' && c <= '9'; }
 static int hexd(uint8_t c) { return dig(c) || ((c | 32) >= 'a' && (c | 32) <= 'f'); }
 
-static void no_id_no_key(const uint8_t *s, size_t n)
+static void no_id_no_key(const uint8_t *s, size_t n, int text)
 {
     for (size_t i = 0; i < n; i++) {
-        size_t k = 7;
-        if (i + 17 <= n && memcmp(s + i, "7656119", 7) == 0 && (i == 0 || !dig(s[i - 1]))) {
+        size_t k = 0;
+        while (text && i + k < n && hexd(s[i + k]))
+            k++;
+        if (k >= 32)
+            abort();
+        k = 7;
+        if (text && i + 17 <= n && (memcmp(s + i, "7656119", 7) == 0 || memcmp(s + i, "7656120", 7) == 0) && (i == 0 || !dig(s[i - 1]))) {
             while (i + k < n && dig(s[i + k]))
                 k++;
             if (k == 17)
@@ -61,7 +67,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (k >= 0) {
         if ((size_t)k > sizeof a || (size_t)k > 2 * tn || mp_dg_fix(text, a, (size_t)k) != (size_t)k || memcmp(text, a, (size_t)k) != 0)
             abort();
-        no_id_no_key(a, (size_t)k);
+        no_id_no_key(a, (size_t)k, 1);
     } else if (k != MP_E_FULL || memcmp(a, "<scrubbed>", 10) != 0)
         abort();
 
@@ -72,6 +78,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         mp_dg_value(&w, p.data, 0, p.len, &sc);
         if (w.n > w.cap || mp_json_check(work, w.n, 0, NULL, 0, NULL) != MP_OK)
             abort();
+        no_id_no_key(work, w.n, 0);
     }
     return 0;
 }

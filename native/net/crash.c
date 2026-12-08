@@ -1,5 +1,6 @@
 /* Crash reports, see crash.h. Each step mirrors CrashReporter.cs / CrashReportStore.cs; where the C# code catches an exception
  * and goes on, this code takes the error return and goes on the same way. */
+#include "diag.h"
 #include "report_int.h"
 #include <stddef.h>
 #include <stdio.h>
@@ -46,6 +47,14 @@ long mp_rp_read(const char *path, int tail, uint8_t *buf, size_t cap)
     }
     plat_fs_close(&f);
     return got;
+}
+
+size_t mp_rp_hex_start(const uint8_t *p, size_t n, size_t cap)
+{
+    size_t i = 0;
+    while (n == cap && i < n && ((p[i] >= '0' && p[i] <= '9') || ((p[i] | 32) >= 'a' && (p[i] | 32) <= 'f')))
+        i++;
+    return i;
 }
 
 int mp_rp_ends(const char *s, const char *suffix)
@@ -243,6 +252,20 @@ int mp_crash_save_partner(const mp_report_env *env, const mp_packet *pkt, uint64
 static int in_mp(const mp_crash_rep *c, char *out, const char *name) { return mp_rp_path(out, PLAT_PATH_MAX, c->mp_dir, name); }
 static int in_data(const mp_crash_rep *c, char *out, const char *name) { return mp_rp_path(out, PLAT_PATH_MAX, c->data_dir, name); }
 
+/* Plan I8: no crash report names a user, a home path, an address, a Steam id, a key or the salt, neither in crash_reports nor
+ * on its way to the partner (the relay kept and sent both parts as they were). p[0..n) is cleaned in place with mp_diag_scrub.
+ * The text can grow ("<user>" for a name of three letters, at most twofold); a part past the limit keeps its start, or its end
+ * with tail. Text without anything private keeps its bytes.
+ * shortcut: error_log.json is cleaned as text, not as JSON: a Steam id that is a JSON number becomes the bare word <steamid>.
+ * Nothing parses a crash report; upgrade (mp_dg_value) when something does. */
+static size_t clean(mp_crash_rep *c, uint8_t *p, size_t n, int tail)
+{
+    int k = mp_diag_scrub(c->sa, c->sb, sizeof c->sa, p, n, c->user, NULL, NULL);
+    size_t have = k < 0 ? 10 : (size_t)k, m = have > MP_MAX_CRASH_PART_BYTES ? MP_MAX_CRASH_PART_BYTES : have;
+    memcpy(p, c->sa + (tail ? have - m : 0), m);
+    return m;
+}
+
 /* long.TryParse of a trimmed text: digits with an optional sign, nothing else */
 static int parse_ticks(const char *s, size_t n, int64_t *out)
 {
@@ -316,7 +339,8 @@ static int read_pending(mp_crash_rep *c, int64_t handled)
         if (*q == '/' || *q == '\\')
             name = q + 1;
     len = strlen(name);
-    if (len <= 5 || len >= MP_REPORT_NAME_MAX || !mp_rp_ends(name, ".json"))
+    /* an own report only: the file is local and anyone may write it, it must not send the partner's report back */
+    if (len <= 5 || len >= MP_REPORT_NAME_MAX || !mp_rp_ends(name, ".json") || strncmp(name, MP_CRASH_OWN "-", sizeof MP_CRASH_OWN) != 0)
         return 0;
     uint8_t *error = c->pkt + 1 + MP_CRASH_HEADER;
     if (in_mp(c, dir, MP_CRASH_DIR) != MP_OK || mp_rp_path(path, sizeof path, dir, name) != MP_OK)
@@ -324,6 +348,7 @@ static int read_pending(mp_crash_rep *c, int64_t handled)
     long el = plat_file_read(path, error, MP_MAX_CRASH_PART_BYTES);
     if (el <= 0)
         return 0;
+    el = (long)clean(c, error, (size_t)el, 0);   /* a report the relay saved before the net part took over is as it was read */
     snprintf(file, sizeof file, "%.*s.log.txt", (int)(len - 5), name);
     if (mp_rp_path(path, sizeof path, dir, file) != MP_OK)
         return 0;
@@ -332,6 +357,7 @@ static int read_pending(mp_crash_rep *c, int64_t handled)
         ll = 0;
     if (ll < 0)
         return 0;
+    ll = (long)clean(c, error + el, (size_t)ll, 1);
     int k = mp_codec_enc_crash(c->pkt, sizeof c->pkt, error, (size_t)el, error + el, (size_t)ll);   /* in place: only the header is written */
     if (k < 0)
         return 0;
@@ -363,12 +389,14 @@ static void startup(mp_crash_rep *c)
 
 int mp_crash_init(mp_crash_rep *c, const mp_report_env *env, const char *user)
 {
-    (void)user;   /* stub: red */
     if (!c || !env || !env->mp_dir || !env->data_dir)
         return MP_E_ARG;
-    if (strlen(env->mp_dir) > MP_REPORT_DIR_MAX || strlen(env->data_dir) > MP_REPORT_DIR_MAX)
+    if (!user)
+        user = "";
+    if (strlen(env->mp_dir) > MP_REPORT_DIR_MAX || strlen(env->data_dir) > MP_REPORT_DIR_MAX || strlen(user) >= sizeof c->user)
         return MP_E_LIMIT;
     memset(c, 0, offsetof(mp_crash_rep, pkt));
+    memcpy(c->user, user, strlen(user) + 1);
     c->env = *env;
     memcpy(c->mp_dir, env->mp_dir, strlen(env->mp_dir) + 1);
     memcpy(c->data_dir, env->data_dir, strlen(env->data_dir) + 1);
@@ -395,13 +423,19 @@ int mp_crash_poll(mp_crash_rep *c)
     long el = mp_rp_read(path, 0, error, MP_MAX_CRASH_PART_BYTES);
     if (el <= 0)
         return 0;   /* still being written, or locked: next poll */
+    /* a file cut at the limit may end inside a key or the salt: what is left of that hex run goes (one byte always stays) */
+    for (int cut = el == MP_MAX_CRASH_PART_BYTES; cut && el > 1 && mp_rp_hex_start(error + el - 1, 1, 1);)
+        el--;
+    el = (long)clean(c, error, (size_t)el, 0);
     uint8_t *log = error + el;
     long ll = in_data(c, logp, LOG_FILE) == MP_OK ? mp_rp_read(logp, 1, log, MP_MAX_CRASH_PART_BYTES) : 0;
     if (ll < 0)
         ll = 0;
     size_t from = mp_last_lines(log, (size_t)ll, MP_CRASH_LOG_TAIL_LINES);
+    if (from == 0)
+        from = mp_rp_hex_start(log, (size_t)ll, MP_MAX_CRASH_PART_BYTES);
     memmove(log, log + from, (size_t)ll - from);
-    ll -= (long)from;
+    ll = (long)clean(c, log, (size_t)ll - from, 1);
     c->handled = written;
     int saved = mp_crash_save(&c->env, MP_CRASH_OWN, error, (size_t)el, log, (size_t)ll, now, name);
     if (saved == MP_OK)

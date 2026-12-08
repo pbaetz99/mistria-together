@@ -4,10 +4,14 @@
  * at most one per minute, the newest wins. crash_last.txt holds the write time (.NET ticks) of the last crash that was sent,
  * crash_pending.txt an unsent one across restarts.
  *
+ * Different from the relay, on purpose (plan I8): an own report is cleaned with mp_diag_scrub before it is saved or sent, so
+ * no crash report names the user, a home path, an address, a Steam id, a key or the salt. A report without any of that has
+ * the relay's bytes. The partner's host name and the join code are not known here and stay if the game logged them.
+ *
  * In the process there is no report at the moment of the crash: the net part dies with the game. The same poll finds
  * error_log.json at the next start and the report goes out in the next session (plan docs/PLAN-V6-INPROCESS.md section 2).
  *
- * README rules: no malloc (mp_crash_rep is about 513 KiB, the owner allocates it once, never on a stack), no recursion, bounded
+ * README rules: no malloc (mp_crash_rep is about 1.5 MiB, the owner allocates it once, never on a stack), no recursion, bounded
  * loops, mp_err.h codes. One thread calls everything (the net thread). Nothing of a partner's packet is interpreted, names are
  * made here. Logs never name a path above the momi_mp folder. Not wired into the session yet (S17). */
 #ifndef MP_CRASH_H
@@ -70,10 +74,14 @@ typedef struct mp_crash_rep {
     uint64_t last_sent, last_poll;
     mp_gate send_err;
     uint32_t pkt_len;
+    char user[128];
     uint8_t pkt[MP_CRASH_PKT_MAX];           /* the held report as its packet; also the read buffer of a poll */
+    uint8_t sa[2u * MP_MAX_CRASH_PART_BYTES], sb[2u * MP_MAX_CRASH_PART_BYTES];   /* scratch of the cleaning: a part can double */
 } mp_crash_rep;
 
-int  mp_crash_init(mp_crash_rep *c, const mp_report_env *env, const char *user);   /* MP_OK, MP_E_ARG, MP_E_LIMIT (a folder name too long) */
+/* user: the OS user name, removed from own reports wherever it shows up; NULL or shorter than 3: none.
+ * MP_OK, MP_E_ARG, MP_E_LIMIT (a folder name or the user name too long) */
+int  mp_crash_init(mp_crash_rep *c, const mp_report_env *env, const char *user);
 /* CrashReporter.PollAsync, one look at error_log.json: 1 when it held a crash not seen before (saved and held), else 0. */
 int  mp_crash_poll(mp_crash_rep *c);
 void mp_crash_tick(mp_crash_rep *c);                              /* the session loop's tick: a poll every MP_CRASH_POLL_MS */

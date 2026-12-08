@@ -18,6 +18,9 @@ int64_t  mp_rp_ticks_of_ns(int64_t unix_ns);
 int64_t  mp_rp_ticks_of_ms(uint64_t unix_ms);
 /* CrashReporter.ReadAsync: up to cap bytes from the start, or the last cap bytes with tail. Length, MP_E_AGAIN (missing), MP_E_IO. */
 long     mp_rp_read(const char *path, int tail, uint8_t *buf, size_t cap);
+/* A tail read that filled its buffer (n == cap) may start inside a key or a salt: the length of the hex run at its start, which
+ * the caller leaves out. 0 when the read was not cut. */
+size_t   mp_rp_hex_start(const uint8_t *p, size_t n, size_t cap);
 int      mp_rp_ends(const char *s, const char *suffix);
 const char *mp_rp_find(const char *s, const char *needle);
 /* "yyyyMMdd-HHmmss" of the local time (16 bytes with NUL) */

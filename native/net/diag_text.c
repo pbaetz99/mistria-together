@@ -151,7 +151,8 @@ static size_t m_key(const uint8_t *s, size_t n, size_t i, const char *arg)
     return j - i >= 34 ? j - i : 0;
 }
 
-/* the salt of the host save: exactly 32 hex characters on their own */
+/* the salt of the host save: 32 hex characters. Any run of 32 or more goes whole: the salt glued to a word that ends in hex
+ * letters ("seed" + salt) and the full HMAC the key is cut from are such runs. A SHA-256 in a log line goes with them. */
 static size_t m_salt(const uint8_t *s, size_t n, size_t i, const char *arg)
 {
     (void)arg;
@@ -160,7 +161,7 @@ static size_t m_salt(const uint8_t *s, size_t n, size_t i, const char *arg)
         return 0;
     while (j < n && hexd(s[j]))
         j++;
-    return j - i == 32 ? 32 : 0;
+    return j - i >= 32 ? j - i : 0;
 }
 
 /* string.Replace(old, new, OrdinalIgnoreCase); shortcut: only ASCII letters match in the other case, see diag.h */
@@ -225,11 +226,13 @@ static size_t m_ipv4(const uint8_t *s, size_t n, size_t i, const char *arg)
     return mp_dg_word_at(s, n, j) ? 0 : j - i;
 }
 
-/* (?<!\d)7656119\d{10}(?!\d) */
+/* (?<!\d)7656119\d{10}(?!\d), and the same with 7656120: SteamID64 is 76561197960265728 plus the account number, which
+ * passes 7656119... at about 2.04 thousand million accounts (the relay only knows the first prefix) */
 static size_t m_steam(const uint8_t *s, size_t n, size_t i, const char *arg)
 {
     (void)arg;
-    if (i + 17 > n || memcmp(s + i, "7656119", 7) != 0 || (i > 0 && dig(s[i - 1])) || (i + 17 < n && dig(s[i + 17])))
+    if (i + 17 > n || (memcmp(s + i, "7656119", 7) != 0 && memcmp(s + i, "7656120", 7) != 0) || (i > 0 && dig(s[i - 1])) ||
+        (i + 17 < n && dig(s[i + 17])))
         return 0;
     for (unsigned k = 7; k < 17; k++)
         if (!dig(s[i + k]))
@@ -253,6 +256,16 @@ static long pass(uint8_t *o, size_t cap, const uint8_t *s, size_t n, match_fn m,
             o[k++] = s[i++];
     }
     return (long)k;
+}
+
+int mp_dg_steam_id(const uint8_t *s, size_t n) { return n == 17 && m_steam(s, n, 0, NULL) == 17; }
+
+/* In place: both replacements are shorter than what they replace, so the write never passes the read, and a matcher only looks
+ * at the byte before its start, which is still the original one. */
+size_t mp_dg_secrets(uint8_t *p, size_t n)
+{
+    long k = pass(p, n, p, n, m_key, NULL, "<key>");
+    return k < 0 ? 0 : (size_t)pass(p, (size_t)k, p, (size_t)k, m_salt, NULL, "<salt>");
 }
 
 int mp_diag_scrub(uint8_t *dst, uint8_t *tmp, size_t cap, const uint8_t *src, size_t n, const char *user, const char *ip, const char *code)

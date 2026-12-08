@@ -641,8 +641,8 @@ static void a_string_that_outgrows_the_scratch_is_replaced_whole(void)
     BIG[BN] = 0;
     MP_CHECK(mp_diag_scrub(SA, SB, sizeof SA, (const uint8_t *)BIG, BN, USER, NULL, NULL) == 36000 && memcmp(SA, "<user><user>", 12) == 0);
     b_to(BIG);
-    br("abc", 16000);      /* 48000 bytes would become 96000 */
-    MP_CHECK(mp_diag_scrub(SA, SB, sizeof SA, (const uint8_t *)BIG, BN, "abc", NULL, NULL) == MP_E_FULL && memcmp(SA, "<scrubbed>", 10) == 0);
+    br("xyz", 16000);      /* 48000 bytes would become 96000 */
+    MP_CHECK(mp_diag_scrub(SA, SB, sizeof SA, (const uint8_t *)BIG, BN, "xyz", NULL, NULL) == MP_E_FULL && memcmp(SA, "<scrubbed>", 10) == 0);
 }
 
 static void a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_three_seconds(void)

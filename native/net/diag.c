@@ -12,7 +12,6 @@ _Static_assert(MP_DIAG_SCRATCH >= MP_MAX_DIAG_MOD_BYTES + 8u, "a decoded string 
 _Static_assert(MP_DIAG_LINE_BYTES <= 0xffffu && MP_DIAG_LINE_BYTES <= MP_DIAG_SCRATCH, "a stored game log line");
 
 #define OUT_FILE     "diag_out.json"
-#define CONTROL_FILE "mp_control.json"
 #define LOG_FILE     "log.txt"
 #define MOD_LOG_FILE "mod_data/mistria_together/logs/mistria_together.log"
 #define MOD_LINE_RAW (3u * MP_DIAG_LINE_CHARS + 8u)   /* 400 UTF-16 units never need more bytes of a line */
@@ -165,29 +164,30 @@ static uint64_t fnv(uint64_t h, const uint8_t *p, size_t n)
 }
 #define FNV_START 0xcbf29ce484222325ull
 
-/* ReadControl: the switch, the role and the literals to remove. A file that is no JSON object counts as none (on, host).
- * 0, or -1 when the file is larger than MP_DIAG_CONTROL_MAX: this poll is skipped. A key twice: the last one counts (the relay
- * throws and reports nothing). */
-static int read_control(mp_diag *d, int *on)
+/* ReadControl, fed by the session instead of read from mp_control.json: the switch, the role and the literals to remove. A
+ * text that is no JSON object counts as on and host, as the relay took a broken file. One longer than MP_DIAG_CONTROL_MAX (its
+ * names could not be removed) and none at all leave the control unknown: nothing is polled. A key twice: the last one counts
+ * (the relay throws and reports nothing). */
+void mp_diag_control(mp_diag *d, const uint8_t *json, size_t n)
 {
     static const char *const names[] = { "diag", "mode", "ip", "join_code" };
     mp_json_val v[4];
-    char path[PLAT_PATH_MAX];
-    *on = 1;
+    if (!d)
+        return;
+    d->known = json && n > 0 && n <= MP_DIAG_CONTROL_MAX;
+    d->on = d->known;
     d->joiner = 0;
     d->ip[0] = d->code[0] = 0;
-    long n = in_mp(d, path, CONTROL_FILE) == MP_OK ? plat_file_read(path, d->ctl, sizeof d->ctl) : MP_E_IO;
-    if (n == MP_E_LIMIT)
-        return -1;
-    if (n <= 0 || mp_json_check(d->ctl, (size_t)n, 0, names, 4, v) != MP_OK)
-        return 0;
-    *on = v[0].type != MP_JSON_FALSE;   /* a missing key counts as on */
-    d->joiner = mp_json_str_eq(d->ctl, &v[1], "join");
-    if (mp_json_str(d->ctl, &v[2], d->ip, sizeof d->ip) < 0)
-        d->ip[0] = 0;
-    if (mp_json_str(d->ctl, &v[3], d->code, sizeof d->code) < 0)
-        d->code[0] = 0;
-    return 0;
+    if (d->known && mp_json_check(json, n, 0, names, 4, v) == MP_OK) {
+        d->on = v[0].type != MP_JSON_FALSE;   /* a missing key counts as on */
+        d->joiner = mp_json_str_eq(json, &v[1], "join");
+        if (mp_json_str(json, &v[2], d->ip, sizeof d->ip) < 0)
+            d->ip[0] = 0;
+        if (mp_json_str(json, &v[3], d->code, sizeof d->code) < 0)
+            d->code[0] = 0;
+    }
+    if (!d->on)
+        d->qcount = 0;   /* switched off: nothing made before is sent later either */
 }
 
 /* TakeModReports: the mod's reports if its file is new (by write time), settled and within the size cap: a JSON list of
@@ -362,6 +362,7 @@ static void take_game_lines(mp_diag *d)
     d->log_off = (int64_t)size;
     if (r != MP_OK)
         return;
+    count = mp_dg_secrets(d->tail, count);   /* before a line is cut: a cut through a key or the salt would leave a part of it */
     for (size_t a = 0;;) {                /* Split('\n'): the piece after the last '\n' counts too */
         size_t b = a;
         while (b < count && d->tail[b] != '\n')
@@ -382,7 +383,9 @@ static void read_mod_log(mp_diag *d)
     long n = in_data(d, path, MOD_LOG_FILE) == MP_OK ? mp_rp_read(path, 1, d->tail, MP_MAX_CRASH_PART_BYTES) : 0;
     if (n <= 0)
         return;
-    size_t a = mp_last_lines(d->tail, (size_t)n, MP_DIAG_MOD_LOG_LINES), end = (size_t)n;
+    size_t a = mp_rp_hex_start(d->tail, (size_t)n, MP_MAX_CRASH_PART_BYTES);
+    size_t end = a + mp_dg_secrets(d->tail + a, (size_t)n - a);   /* before a line is cut, as in take_game_lines */
+    a += mp_last_lines(d->tail + a, end - a, MP_DIAG_MOD_LOG_LINES);
     while (end > a && d->tail[end - 1] == '\n')   /* TrimEnd('\n') */
         end--;
     for (; d->nmod < MP_DIAG_MOD_LOG_LINES;) {
@@ -491,7 +494,7 @@ static unsigned build_report(build *b)
         if (!first)
             mp_dg_raw(w, ",", 1);
         first = 0;
-        mp_dg_restr(w, p, it.kf, it.kt);
+        mp_dg_name(w, p, it.kf, it.kt, &b->sc);
         mp_dg_raw(w, ":", 1);
         while (which < SET_COUNT && !mp_dg_key_is(p, it.kf, it.kt, SETS[which]))
             which++;
@@ -558,7 +561,9 @@ static size_t build_capped(build *b, const mp_json_val *sum)
     mp_dg_lit(w, "{\"v\":1,\"kind\":");
     set_value(b, SET_KIND);
     mp_dg_lit(w, ",\"sum\":");
-    if (sum->type == MP_JSON_NUMBER || sum->type == MP_JSON_TRUE || sum->type == MP_JSON_FALSE)   /* ToString(): the text as it came */
+    if (sum->type == MP_JSON_NUMBER && mp_dg_steam_id(b->rep + sum->off, sum->len))
+        mp_dg_str(w, (const uint8_t *)"<steamid>", 9);
+    else if (sum->type == MP_JSON_NUMBER || sum->type == MP_JSON_TRUE || sum->type == MP_JSON_FALSE)   /* ToString(): the text as it came */
         mp_dg_str(w, b->rep + sum->off, sum->len > 200 ? 200 : sum->len);
     else {
         size_t n = clean_sum(b, sum);
@@ -635,26 +640,20 @@ int mp_diag_init(mp_diag *d, const mp_diag_env *env)
     d->env.r.data_dir = d->data_dir;
     d->env.version = d->version;
     d->env.user = d->user;
-    d->on = 1;
     d->handled_out = d->log_off = -1;
     return MP_OK;
 }
 
-void mp_diag_control(mp_diag *d, const uint8_t *json, size_t n) { (void)d; (void)json; (void)n; }   /* stub: red */
-
 int mp_diag_poll(mp_diag *d)
 {
     mp_diag_line reps[MP_DIAG_MOD_REPORTS];
-    int on, saved = 0;
-    if (!d || read_control(d, &on) != 0)
+    int saved = 0;
+    if (!d || !d->known)
         return 0;
     unsigned nreps = take_mod_reports(d, reps);
     take_game_lines(d);
-    d->on = on;
-    if (!on) {
-        d->qcount = 0;   /* switched off: nothing made before is sent later either */
+    if (!d->on)
         return 0;
-    }
     d->mod_read = 0;
     for (unsigned i = 0; i < nreps; i++)
         saved += emit(d, d->mod + reps[i].off, reps[i].len);

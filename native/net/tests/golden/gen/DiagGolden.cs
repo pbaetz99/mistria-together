@@ -143,7 +143,7 @@ static class DiagGolden
         Report("badkind", Host, "{\"kind\":\"../../x\",\"sum\":7}", null, null, null);
         Report("kindnum", Host, "{\"kind\":5,\"sum\":\"n\"}", null, null, null);
         Report("game", Host, null, U("mod line\n"), "[00] start\n", "[00] ERROR startup again\n[22 | 6:00am] INFO fine\r\n[EC | 6:01am] WARN odd thing %H%someone/x %T%1.2.3\n[22 | 6:02am] ERROR boom %S%8012345678\n[22 | 6:03am] WARN second warn\n[22|6:04am] ERROR no spaces\n[zz | 1] ERROR not hex\n[1F] WARN early\npartial ERROR x");
-        Report("gamecut", Host, null, null, "[00] start\n", "[22 | 6:00am] WARN " + new string('a', 378) + "😀tail\n[23 | 6:00am] ERROR " + new string('é', 500) + "\n");
+        Report("gamecut", Host, null, null, "[00] start\n", "[22 | 6:00am] WARN " + new string('x', 378) + "😀tail\n[23 | 6:00am] ERROR " + new string('é', 500) + "\n");
         Report("badutf8", Host, "{\"v\":1,\"kind\":\"tick\",\"sum\":\"s\"}", [0x61, 0xff, 0x62, 0xc3, 0x0a, 0xe2, 0x82, 0x0a, 0xf0, 0x9f, 0x98, 0x41, 0x0a, 0xed, 0xa0, 0x80, 0x0a, 0xc0, 0xaf, 0x0a, 0xf4, 0x90, 0x80, 0x80, 0x0a, 0xe2, 0x82, 0xac, 0x0a], null, null);
         Report("dupkey", Host, "{\"kind\":\"frame\",\"kind\":\"tick\",\"sum\":\"s\"}", null, null, null);
         Report("dupdeep", Host, "{\"kind\":\"frame\",\"a\":{\"x\":1,\"x\":2}}", null, null, null);
@@ -151,7 +151,7 @@ static class DiagGolden
         Report("depth17", Host, "[" + Nest(15) + "]", null, null, null);
         Report("notobject", Host, "[1]", null, null, null);
         Report("off", "{\"mode\":\"host\",\"diag\":false}", "{\"v\":1,\"kind\":\"frame\",\"sum\":\"s\"}", null, null, null);
-        Report("cut400", Host, "{\"v\":1,\"kind\":\"frame\",\"sum\":\"s\"}", U(new string('a', 399) + "😀b\n" + new string('é', 401) + "\n"), null, null);
+        Report("cut400", Host, "{\"v\":1,\"kind\":\"frame\",\"sum\":\"s\"}", U(new string('x', 399) + "😀b\n" + new string('é', 401) + "\n"), null, null);
         // AHugeLogIsCappedAt64KbAndStaysValidJson: the C test builds the same inputs
         var pf = string.Join(",", Enumerable.Range(0, 12).Select(_ => "{\"ms\":1,\"x\":{\"a\":[1,2,3],\"pad\":\"" + new string('p', 2000) + "\"}}"));
         Report("huge", null, "{\"v\":1,\"seq\":1,\"kind\":\"frame\",\"sum\":\"frame avg 24 ms\",\"mod\":\"5.2.0\",\"pf\":[" + pf + "]}",

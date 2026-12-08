@@ -162,9 +162,10 @@ int mp_codec_enc_crash(uint8_t *dst, size_t cap, const uint8_t *error, size_t er
         return MP_E_FULL;
     dst[0] = MP_PKT_CRASH;
     wr32(dst + 1, (int32_t)error_len);
-    memcpy(dst + 1 + MP_CRASH_HEADER, error, error_len);
+    /* memmove: crash.c builds the packet in place, both parts already stand where they go */
+    memmove(dst + 1 + MP_CRASH_HEADER, error, error_len);
     if (log_len)
-        memcpy(dst + 1 + MP_CRASH_HEADER + error_len, log, log_len);
+        memmove(dst + 1 + MP_CRASH_HEADER + error_len, log, log_len);
     return (int)(1 + MP_CRASH_HEADER + error_len + log_len);
 }
 
