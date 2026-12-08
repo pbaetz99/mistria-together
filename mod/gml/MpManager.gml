@@ -24,7 +24,7 @@ function mp_scene_id() {
 }
 
 function mp_dir() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _id = _rt[$ "instance_id"];
     if (_id == undefined) { _id = ""; }
     if (_rt[$ "dir_cache"] == undefined || _rt[$ "dir_cache_id"] != _id) {
@@ -46,7 +46,7 @@ function mp_random_hex(_n) {
 
 // Opaque per-install id (16 hex chars), persisted next to the control files.
 function mp_client_id() {
-    var _rt  = __deulo_multiplayer_runtime();
+    var _rt  = __mt_runtime();
     var _dir = mp_dir();
     if (_rt[$ "client_id"] != undefined && _rt[$ "client_id_dir"] == _dir) { return _rt.client_id; }
 
@@ -62,7 +62,7 @@ function mp_client_id() {
     if (!_ok) {
         _id = mp_random_hex(16);
         try { save_text_file(_path, _id); }
-        catch (_e2) { show_debug_message("[MOMI-MP] could not persist client_id: " + string(_e2)); }
+        catch (_e2) { show_debug_message("[MT] could not persist client_id: " + string(_e2)); }
     }
     _rt.client_id     = _id;
     _rt.client_id_dir = _dir;
@@ -70,18 +70,18 @@ function mp_client_id() {
 }
 
 function mp_is_host() {
-    return deulo_mp_role() == "host";
+    return mt_role() == "host";
 }
 
 // A period in frames as a number of mp ticks, so timers keep their real time at any "Sync interval"
 // (at the default interval 3 the old tick counts come out unchanged).
 function mp_ticks(_frames) {
-    return max(1, round(_frames / deulo_mp_sync_interval()));
+    return max(1, round(_frames / mt_sync_interval()));
 }
 
 // Lab timing: max cost in microseconds per named job since mp_lab_session last read it.
 function mp_job_done(_name, _t0) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _j  = _rt[$ "job_us"];
     if (_j == undefined) { _j = {}; _rt.job_us = _j; }
     var _us = get_timer() - _t0;
@@ -92,7 +92,7 @@ function mp_job_done(_name, _t0) {
 
 // Lab profile (mp_lab_prof): sum, count and max in us per job name since the lab turned it on or last took it.
 function mp_prof_add(_name, _us) {
-    var _p = __deulo_multiplayer_runtime().prof;
+    var _p = __mt_runtime().prof;
     var _e = _p[$ _name];
     if (_e == undefined) { _e = [0, 0, 0]; _p[$ _name] = _e; }
     _e[0] += _us; _e[1]++; _e[2] = max(_e[2], _us);
@@ -107,7 +107,7 @@ function mp_timed(_name, _fn) {
 // One heavy job per frame: the first caller of a frame gets true, a second one false and tries again next tick (its work stays
 // owed: its marks and baselines are untouched). Heavy: the world-fact read (about 12 ms), a full grid snapshot, the chest reference pass.
 function mp_heavy_try() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if ((_rt[$ "heavy_fc"] ?? -1) == _rt.fc) { mp_probe("heavy_deferred"); return false; }
     _rt.heavy_fc = _rt.fc;
     return true;
@@ -180,7 +180,7 @@ function mp_tick() {
 
 // Running figures for "pf": sum, count and max of a measured cost (us, bytes) under a short key.
 function mp_pf_add(_k, _v) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _a  = _rt[$ "pf_x"];
     if (_a == undefined) { _a = {}; _rt.pf_x = _a; }
     var _e = _a[$ _k];
@@ -190,7 +190,7 @@ function mp_pf_add(_k, _v) {
 
 // [average, max] of a running figure, rounded; [0, 0] when nothing was measured.
 function mp_pf_avg_max(_k) {
-    var _e = (__deulo_multiplayer_runtime()[$ "pf_x"] ?? {})[$ _k];
+    var _e = (__mt_runtime()[$ "pf_x"] ?? {})[$ _k];
     return (_e == undefined || _e[1] == 0) ? [0, 0] : [round(_e[0] / _e[1]), _e[2]];
 }
 
@@ -201,7 +201,7 @@ function mp_pf_avg_max(_k) {
 // finds and scans (a net that finds nothing means the hooks catch every fact).
 // Takes the figures and starts over; undefined while less than MP_BEAT_MS has passed (a figure over one tick says little).
 function mp_perf_due() {
-    var _rt  = __deulo_multiplayer_runtime();
+    var _rt  = __mt_runtime();
     var _now = current_time();
     var _dt  = _now - (_rt[$ "pf_at"] ?? _now);
     if (_dt < MP_BEAT_MS) {
@@ -215,7 +215,7 @@ function mp_perf_due() {
     var _pf = {
         ta: (_tn > 0) ? round((_rt[$ "pf_ts"] ?? 0) / _tn) : 0, tm: _rt[$ "pf_tm"] ?? 0,
         fa: (_fn > 0) ? round((_rt[$ "pf_fs"] ?? 0) / _fn / 100) / 10 : 0, fm: round((_rt[$ "pf_fm"] ?? 0) / 100) / 10,
-        si: deulo_mp_sync_interval(),
+        si: mt_sync_interval(),
         wr: round(10000 * (_x[$ "by"] ?? [0, 0])[1] / _dt) / 10, pr: round(10000 * (_x[$ "jp"] ?? [0, 0])[1] / _dt) / 10,
         by: mp_pf_avg_max("by"), js: mp_pf_avg_max("js"), fw: mp_pf_avg_max("fw"), rd: mp_pf_avg_max("rd"), jp: mp_pf_avg_max("jp"),
         nf: [_nf[0], _nf[1]],
@@ -243,14 +243,14 @@ function mp_perf_log_partner() {
     var _now = current_time();
     if !is_struct(_pf) || _now - (global[$ "mp_pf_log_at"] ?? -MP_PF_LOG_MS) < MP_PF_LOG_MS { return; }
     global.mp_pf_log_at = _now;
-    mmapi_log_info(DEULO_MP_MOD, "partner perf: tick avg " + string(_pf[$ "ta"]) + " us, max " + string(_pf[$ "tm"]) + " us; frame avg "
+    mmapi_log_info(MT_MOD, "partner perf: tick avg " + string(_pf[$ "ta"]) + " us, max " + string(_pf[$ "tm"]) + " us; frame avg "
         + string(_pf[$ "fa"]) + " ms, max " + string(_pf[$ "fm"]) + " ms; sync interval " + string(_pf[$ "si"])
         + "; out.json " + string(_pf[$ "wr"]) + "/s, bytes avg/max " + string(_pf[$ "by"]) + ", stringify us " + string(_pf[$ "js"])
         + ", save us " + string(_pf[$ "fw"]) + "; remote.json parse " + string(_pf[$ "pr"]) + "/s, read us " + string(_pf[$ "rd"])
         + ", parse us " + string(_pf[$ "jp"]) + "; fact net finds/scans " + string(_pf[$ "nf"])
         + "; npc scan us " + string(_pf[$ "nh"] ?? "-") + ", apply us " + string(_pf[$ "na"] ?? "-") + ", follow us " + string(_pf[$ "nw"] ?? "-")
         + ", bytes " + string(_pf[$ "nb"] ?? "-") + ", resets " + string(_pf[$ "nr"] ?? 0) + ", adoptions " + string(_pf[$ "nd"] ?? 0));
-    mmapi_log_flush(DEULO_MP_MOD);
+    mmapi_log_flush(MT_MOD);
 }
 
 // One text from the parts that must reach the partner at once when they change.
@@ -265,7 +265,7 @@ function mp_sig_of(_parts) {
 function mp_out_path(_beat, _list) {
     var _smp  = global.mp_samples;
     var _n    = array_length(_smp);
-    var _from = max(0, _beat ? _n - 1 : _n - MP_PATH_TICKS * deulo_mp_sync_interval());
+    var _from = max(0, _beat ? _n - 1 : _n - MP_PATH_TICKS * mt_sync_interval());
     var _out  = [];
     for (var _i = _from; _i < _n; _i++) {
         var _m = _smp[_i];
@@ -296,7 +296,7 @@ function mp_out_fill(_s) {
 // Is a write due? Only when the sig changed or MP_BEAT_MS passed since the last write (the heartbeat: "t" moves, the partner's
 // stale check and ghost timeout see us alive). _beat is true for a pure heartbeat.
 function mp_out_due(_sig) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _beat = (_sig == _rt[$ "out_sig"]);
     if _beat && current_time() - (_rt[$ "out_at"] ?? 0) < MP_BEAT_MS { return -1; }
     return _beat ? 1 : 0;
@@ -314,7 +314,7 @@ function mp_out_commit(_s, _sig) {
     mp_pf_add("by", string_byte_length(_json));
     mp_pf_add("js", _t1 - _t0);
     mp_pf_add("fw", _t2 - _t1);
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     _rt.out_sig = _sig;
     _rt.out_at  = current_time();
 }
@@ -328,7 +328,7 @@ function mp_partner_reads_lists() {
 // Our look changes in the wardrobe, not while walking: serialized once per MP_BEAT_MS (it rides along with a write at the latest
 // with the heartbeat anyway, see the sig note in mp_write_state), not on every one of the 20 writes a second.
 function mp_appearance_cached() {
-    var _rt  = __deulo_multiplayer_runtime();
+    var _rt  = __mt_runtime();
     var _now = current_time();
     if (_rt[$ "app_at"] == undefined || _now - _rt.app_at >= MP_BEAT_MS || _now < _rt.app_at) {
         _rt.app     = ARI.animation_assets().serialize();
@@ -362,13 +362,13 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
     var state = {
         player_id:   mp_client_id(),
-        mver:        global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION,  // mp_lab_mv: lab test only
+        mver:        global[$ "mp_lab_mv"] ?? MT_VERSION,  // mp_lab_mv: lab test only
         ext:         mp_ext_id(),  // extension capability next to mver (MpExt.gml)
         sv:          2,  // out.json format: 2 reads the path as lists and sends "ea", "evm" (see mp_out_path, mp_ev_ack)
         name:        string(ARI.name),
@@ -415,7 +415,7 @@ function mp_write_sleep_state() {
     }
     var _min = {
         player_id: mp_client_id(),
-        mver:      DEULO_MP_VERSION,
+        mver:      MT_VERSION,
         ext:       mp_ext_id(),
         sv:        2,
         name:      string(ARI.name),
@@ -446,14 +446,14 @@ function mp_version_check() {
     var _p = global.mp_partner;
     if _p == undefined { return; }
     var _mv = string(_p[$ "mver"] ?? "");
-    if _mv == DEULO_MP_VERSION || global.mp_ver_noted == _mv { return; }
+    if _mv == MT_VERSION || global.mp_ver_noted == _mv { return; }
     // A relay that starts before the game's first write sends the file of the last session (an older version after an update).
     var _e = global.mp_seen_t[$ string(_p[$ "player_id"])];
     if _p[$ "t"] != undefined && (_e == undefined || !_e.moved) { return; }
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined || !mp_partner_connected() { return; }
     global.mp_ver_noted = _mv;
-    show_debug_message("[MOMI-MP] partner runs mod version '" + _mv + "', ours is " + DEULO_MP_VERSION);
-    create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("version_mismatch", [deulo_mp_partner_name()])));
+    show_debug_message("[MT] partner runs mod version '" + _mv + "', ours is " + MT_VERSION);
+    create_notification(ANCHOR.wrap_for_local(mt_tr("version_mismatch", [mt_partner_name()])));
 }
 
 // Her clock waits for the host's: the game's own time stop (CLOCK.time_stopped), ours only while global.mp_clk_held stands. Never
@@ -538,7 +538,7 @@ function mp_read_state() {
                     // (lab 5, 07.12.2026: holt store -> town -> store, 'Location database mismatch', joiner crash).
                     if s.clk > CLOCK.time + MP_CLOCK_JUMP { CLOCK.jump(s.clk); } else { CLOCK.time = s.clk; }
                     mp_clk_hold(false);
-                    if (__deulo_multiplayer_runtime()[$ "clkp"] != undefined) { __deulo_multiplayer_runtime().clkp.sets++; }
+                    if (__mt_runtime()[$ "clkp"] != undefined) { __mt_runtime().clkp.sets++; }
                 } else { mp_clk_hold(true); }
             }
             break;

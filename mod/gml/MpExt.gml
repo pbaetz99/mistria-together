@@ -27,7 +27,7 @@ global.mp_ext = global[$ "mp_ext"] ?? { reg: false, f: 0, err: [], noted: MP_EXT
 function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN)); }
 
 function mp_ext_log(_what, _e = undefined) {
-    var _s = "[MOMI-MP] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
+    var _s = "[MT] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
     if _e != undefined && array_length(global.mp_ext.err) < 4 { array_push(global.mp_ext.err, _s); }
 }
@@ -66,7 +66,7 @@ function mp_ext_register() {
     } catch (_e) { mp_ext_log("letter", _e); }
 }
 
-// Placeholder texts for the keys the quest data and the letter use (deulo_mp_local_missing asks, MpMenu.gml).
+// Placeholder texts for the keys the quest data and the letter use (mt_local_missing asks, MpMenu.gml).
 function mp_ext_text(_key) {
     switch (_key) {
         case "misc_local/mt_ext_q_name":    return "A Road Beyond (placeholder)";
@@ -86,7 +86,7 @@ function mp_ext_fact() { return T2R.read(MP_EXT_FACT) == true; }
 // only the way is gated. A linked partner whose state is ignored (other ext) keeps it shut: our states would name a location it lacks.
 function mp_ext_open() {
     if !mp_ext_fact() || mp_ext_id() == "" { return false; }
-    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    if mt_role() == "off" || !mp_partner_connected() { return true; }
     return is_struct(global.mp_partner) && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
 }
 
@@ -156,10 +156,10 @@ function mp_ext_partner_ok(_s) {
     if _s[$ "t"] != undefined && (_e == undefined || !_e.moved) { return false; }
     if _x.noted != _k && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         _x.noted = _k;
-        show_debug_message("[MOMI-MP] ext mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "'");
+        show_debug_message("[MT] ext mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "'");
         var _n = string(_s[$ "name"] ?? "");
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("ext_mismatch", [_n == "" ? deulo_mp_str("partner_unknown") : _n])));
-        if deulo_mp_role() == "join" { deulo_mp_set_role("off"); }
+        create_notification(ANCHOR.wrap_for_local(mt_tr("ext_mismatch", [_n == "" ? mt_str("partner_unknown") : _n])));
+        if mt_role() == "join" { mt_set_role("off"); }
     }
     return false;
 }
@@ -189,7 +189,7 @@ function mp_lab_ext(_op = "status") {
     if _op == "near" && instance_number(obj_mp_ext_gate) > 0 { obj_ari.x = obj_mp_ext_gate.x; obj_ari.y = obj_mp_ext_gate.y + 24; }
     if _op == "unsee" { MIST.scene_history.remove(MP_EXT_SCENE); T2R.write(MP_EXT_FACT, false); }
     var _q = QUEST_LOG.active.get(MP_EXT_QUEST);
-    var _p = (deulo_mp_role() == "off") ? undefined : global.mp_partner;
+    var _p = (mt_role() == "off") ? undefined : global.mp_partner;
     return {
         reg: global.mp_ext.reg, err: global.mp_ext.err, quest: QUESTS.contains_key(MP_EXT_QUEST), scene: CUTSCENES.contains_key(MP_EXT_SCENE),
         letter: LETTERS.contains_key(MP_EXT_LETTER), mail: ARI.inbox.contains(MP_EXT_LETTER),

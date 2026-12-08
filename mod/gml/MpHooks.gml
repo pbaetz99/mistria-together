@@ -28,7 +28,7 @@ function mp_prog_ev_probe(_s0, _label) {
 
 function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
     try {
-        if (deulo_mp_role() == "off") { return; }
+        if (mt_role() == "off") { return; }
         mp_progress_state().dirty[$ _area] = _passes;
         if (_area == "subs" || _area == "store") { mp_grid_heat(); } // a use, an interaction or crafting: the grid scan looks every tick for a while
         mp_probe("hook_" + _area);
@@ -48,7 +48,7 @@ function mp_hook_take(_area) {
 // when the dedicated hook of that area does not exist (museum.donate_item needs a MOMI seam).
 function mp_hook_fact(_name) {
     try {
-        if (deulo_mp_role() == "off" || !is_string(_name)) { return; }
+        if (mt_role() == "off" || !is_string(_name)) { return; }
         var _st = mp_progress_state();
         if (string_copy(_name, 1, 6) == "quest_") { _st.dirty.quests = MP_HOOK_PASSES; mp_probe("hook_quest_fact"); }
         else if (string_copy(_name, 1, 15) == "museum_donated_") { _st.dirty.museum = MP_HOOK_PASSES; mp_probe("hook_museum_fact"); }
@@ -87,7 +87,7 @@ function mp_hook_quest_progress() {
     mp_hook_dirty("quests");
     var _its = [], _stage = self.current_stage, _skip = true;
     try {
-        _skip = (deulo_mp_role() == "off") || mp_ql_is_festival(self.quest_name);
+        _skip = (mt_role() == "off") || mp_ql_is_festival(self.quest_name);
         if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
     } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
     try { if (!_skip) { mp_prog_qown_note(self); } } catch (_e) { mp_prog_err("qown_note", _e); } // one turn-in (MpProgress.gml)
@@ -237,14 +237,14 @@ function mp_hook_install() {
 function mp_hook_map_path(_from, _to) {
     var _none = false;
     try {
-        if (deulo_mp_role() != "off") {
+        if (mt_role() != "off") {
             hyperpath_calculate_map_path(location_id_to_string(_from.location_id), location_id_to_string(_to.location_id),
                 _from.pos.x, _from.pos.y, _to.pos.x, _to.pos.y);
         }
     } catch (_e) { _none = true; }
     if (!_none) { return self.__mp_map_path(_from, _to); }
     mp_probe("map_path_none");
-    show_debug_message("[MOMI-MP] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
+    show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
     var _items = List();
     _items.push(new ItineraryItem(_from.location_id == _to.location_id ? _from : _to, _to, 0));
     return new Itinerary(_items);
@@ -293,7 +293,7 @@ function mp_hook_use_guard(_ctx) {
 // ui.menu_closed: what a closed menu may have changed. Storage is the turn-in box, the seal tablet and the museum basket.
 function mp_hook_menu_closed(_ctx) {
     try {
-        if (deulo_mp_role() == "off") { return; }
+        if (mt_role() == "off") { return; }
         var _k = _ctx[$ "kind"];
         mp_probe("menu_closed_" + string(_k));
         if (_k == Menu.QuestLog || _k == Menu.Inbox) {
@@ -350,7 +350,7 @@ function mp_prog_dirty_clear(_st) {
 
 // The scan after a start: the next net is due MP_PROG_FACT_NET_FRAMES from now (any scan is a look at all facts).
 function mp_prog_fact_period(_st) {
-    var _fc = __deulo_multiplayer_runtime().fc;
+    var _fc = __mt_runtime().fc;
     _st.fdue  = _fc + MP_PROG_FACT_NET_FRAMES;
     _st.fhard = _fc + MP_PROG_FACT_NET_MAX;
 }
@@ -358,7 +358,7 @@ function mp_prog_fact_period(_st) {
 // A scan is wanted in _delay frames. A wish that needs no calm moment replaces one that waits for it (and brings its own reason, so
 // the net's statistics only count scans the net started); otherwise the earlier of two wishes stays.
 function mp_prog_fact_want(_st, _why, _delay = 0, _calm = false) {
-    var _at = __deulo_multiplayer_runtime().fc + _delay;
+    var _at = __mt_runtime().fc + _delay;
     var _w  = _st.fwant;
     if (_w == undefined) { _st.fwant = { why: _why, at: _at, calm: _calm }; return; }
     if (!_calm && _w.calm) { _w.why = _why; _w.at = _at; _w.calm = false; return; }
@@ -380,7 +380,7 @@ function mp_prog_calm() {
 // new day (T2R.update writes natively), a world copy (mp_progress_snapshot_apply), a burst of writes the fast path left alone, and the
 // net itself: due MP_PROG_FACT_NET_FRAMES after the last scan, started at a calm moment, at the latest after MP_PROG_FACT_NET_MAX.
 function mp_prog_fact_plan(_st) {
-    var _fc = __deulo_multiplayer_runtime().fc;
+    var _fc = __mt_runtime().fc;
     if (_st.fdue == undefined) { mp_prog_fact_period(_st); }
     if (_st.facts == undefined) { mp_prog_fact_want(_st, "base", 90); }
     if ((_st.dirty[$ "fscan"] ?? 0) > 0) {
