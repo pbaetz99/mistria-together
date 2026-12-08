@@ -2,13 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
-## 08.12.2026 – 5.2.0-beta4.9 (Hotfix-Stapel, noch nicht ausgerollt; Spur b49, Zweig int/5.2-beta4.9)
+## 08.12.2026 – 5.2.0-beta4.9 (Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
 
 Aufgebaut auf `release/5.2-beta4` (b54066e = 4.8 live), je `git merge --no-ff`, keine Konflikte. Version 5.2.0-beta4.9 (`manifest.json`, `DEULO_MP_VERSION`; das Relay trägt keine eigene Versionsnummer). Inhalt:
-- `hotfix/tib-merge` (ca52706): Abgabekisten verlieren keine gleichzeitigen Einlagen mehr. Die Joinerin schickt nur den Unterschied (`p_tibd`), der Host wendet ihn an und gibt zurück, was nicht passt (`p_tibr`). Einzelheiten und Messung oben im Abschnitt „Abgabekisten verlieren gleichzeitige Einlagen“, Bericht `tests/lab/runs/2026-12-08-tib-fix.md`. Review-Auflage (a) umgesetzt: `p_tibr` steht in `mp_ev_person_once` (`MpMutations.gml`), eine Rückgabe kommt bei Weltkopie-Wiederholung nicht zweimal. Auflage (b) (Test mit dem echten Kistenmenü bei der Joinerin) steht noch aus.
+- `hotfix/tib-merge` (ca52706): Abgabekisten verlieren keine gleichzeitigen Einlagen mehr. Die Joinerin schickt nur den Unterschied (`p_tibd`), der Host wendet ihn an und gibt zurück, was nicht passt (`p_tibr`). Einzelheiten und Messung oben im Abschnitt „Abgabekisten verlieren gleichzeitige Einlagen“, Bericht `tests/lab/runs/2026-12-08-tib-fix.md`. Review-Auflage (a) umgesetzt: `p_tibr` steht in `mp_ev_person_once` (`MpMutations.gml`), eine Rückgabe kommt bei Weltkopie-Wiederholung nicht zweimal. Auflage (b) (echtes Kistenmenü bei der Joinerin) ist erfüllt: Laborlauf TB-M, Bericht `tests/lab/runs/2026-12-08-b49.md`; die Anzeige im offenen Menü hinkt der Änderung des Partners 0,6 bis 2 s nach, die Daten stimmen.
 - `fix/flaky-relay-test` (ec21362): `ClientSession.Dispose` entsorgte das `WriteLock`, ein wartender Sender hing, die Spieler-ID der Joinerin blieb bis zum Relay-Neustart gesperrt. Eine Zeile; erklärt auch den zeitabhängigen Test `DisconnectWithQueuedStatesNeverLocksOutThePlayerId`.
 - Alt gegen neu: Ein Partner mit 4.8 legt weiter nach dem alten Weg ein (ganzer Kisteninhalt, `p_tib`); gleichzeitiges Legen verliert dann wie in 4.8. Der volle Schutz gilt erst, wenn beide 4.9 haben (Zustandsfeld `tibd`).
-- Prüfstand: siehe Commit-Bericht dieser Spur (gmlcheck, `dotnet build -c Release`, `dotnet test`). Nicht geprüft: Kistenfenster bei der Joinerin (Auflage b), Windows, echtes altes Binär.
+- Prüfstand: siehe Commit-Bericht dieser Spur (gmlcheck, `dotnet build -c Release`, `dotnet test`). Nicht geprüft: Windows, echtes altes 4.8-Binär, gleichzeitige Entnahme desselben Gegenstands aus demselben Platz.
 
 ## 08.12.2026 – 5.2.0-beta4.8 (live seit 08.12.2026, Update seq 12; Spur b48-int, Zweig int/5.2-beta4.8)
 
