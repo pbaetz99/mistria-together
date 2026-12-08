@@ -18,7 +18,7 @@
 #macro MP_EXT_POLL   30
 
 global.mp_ext_partner_ok = global[$ "mp_ext_partner_ok"];
-global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false, tabs: {}, paket: undefined, ok: false, idc: undefined, why: "", badnote: false, unk: {} };
+global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false, tabs: {}, paket: undefined, ok: false, idc: undefined, why: "", badnote: false, unk: {}, mhook: false };
 
 // The kit tables the mod reads, in the order they go into the id (a missing table counts as empty).
 function mp_ext_table_names() { return ["paket", "tueren", "figuren", "laeden", "welt", "musik", "story"]; }
@@ -220,6 +220,7 @@ function mp_ext_tick() {
         _x.badnote = true;
         create_notification(ANCHOR.wrap_for_local(mt_str("ext_bad_format")));
     }
+    if !_x.mhook { _x.mhook = true; try { mmapi_filter("audio.music_selector", mp_ext_music); } catch (_e) { mp_ext_log("music hook", _e); } }
     if !_x.fresh || ++_x.f % MP_EXT_POLL == 0 { try { mp_ext_refresh(); } catch (_e) { _x.on = false; _x.fresh = true; mp_ext_log("switch", _e); } }
     if !_x.on { return; }
     mp_exfg_tick();
