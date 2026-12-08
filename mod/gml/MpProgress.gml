@@ -338,6 +338,8 @@ function mp_prog_on_quest_stage(_ev) {
         _aq = QUEST_LOG.active.get(_ev.q);
         if (_aq == undefined) { return; }
     }
+    // st comes from the network: a whole number inside the quest's stages, or nothing happens
+    if (!is_numeric(_ev.st) || _ev.st != floor(_ev.st) || _ev.st < 1 || _ev.st > _aq.quest.tasks.count()) { return; }
     if (_aq.current_stage >= _ev.st) { return; }
     mp_prog_erase_stage_boxes(_aq, _aq.current_stage, _ev.st);
     // a new object, never a changed one: an open turn-in popup still holds the old one and mp_hook_quest_progress rejects it

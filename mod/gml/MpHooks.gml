@@ -84,7 +84,11 @@ function mp_hook_quest_complete(_name) {
 function mp_hook_quest_progress() {
     // a turn-in popup holds the object from when it opened; if the partner moved the quest on meanwhile, the object is no longer
     // the live one. Paying it would double the rewards or finish the quest again, so it does nothing (S25).
-    if (QUEST_LOG.active.get(self.quest_name) != self) { mp_probe("quest_stale"); return ProgressOutput.NextStage; }
+    if (QUEST_LOG.active.get(self.quest_name) != self) {
+        mp_probe("quest_stale");
+        if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) { create_notification(ANCHOR.wrap_for_local(mt_tr("quest_stale"))); }
+        return ProgressOutput.NextStage;
+    }
     // another scene's end must not pay a quest whose own scene still waits for the partner (MpIntro.gml)
     if (mp_qhold_vetoes(self)) { mp_probe("qhold_veto"); return ProgressOutput.NextStage; }
     mp_hook_dirty("quests");

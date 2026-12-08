@@ -112,6 +112,8 @@ quest_partner_step     = "{} made progress on a quest: {}"
 quest_partner_done     = "{} finished a quest: {}"
 # Toast when both players turned in the same quest step at the same moment; the host's counts ({} = the host's name)
 quest_both             = "{} turned in the same quest step just now. Your items and gold are back."
+# Toast when a turn-in window was open while the quest moved on; nothing is handed in
+quest_stale            = "This quest step is already done. Nothing was handed in."
 
 # Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
 invite_in_game         = "{} (in game)"
