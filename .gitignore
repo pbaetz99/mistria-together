@@ -7,3 +7,7 @@ obj/
 TestResults/
 dist/
 __pycache__/
+# Chat histories of a host (S52, I8)
+*.chat.json
+*.chat.1.json
+*.chat.json.tmp

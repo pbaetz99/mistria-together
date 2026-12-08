@@ -513,6 +513,59 @@ function mp_lab_lobby() {
     };
 }
 
+// S52 chat (MpChat.gml). send <text>: as the text box does (all checks); raw <text>: straight into the event list, no check (a partner
+// build that does not check); long <n>: raw, n characters; ctl: raw, with control and bidi characters; flood <n>: n raw at once;
+// fill <n>: n lines straight into the host's history (rotation); read <marker>: counts and where the marker is, no text.
+function mp_lab_chat(_what, _a = "") {
+    var _st = mt_chat_state();
+    if (_what == "send")  { mt_chat_send(_a); }
+    if (_what == "raw")   { mp_emit_event({ k: "chat", x: _a }); }
+    if (_what == "long")  { var _l = ""; repeat (real(_a)) { _l += "x"; } mp_emit_event({ k: "chat", x: _l }); }
+    if (_what == "ctl")   { mp_emit_event({ k: "chat", x: json_parse("\"a\\n\\u001b[31mred\\u202eb\"") }); } // newline, ESC, right-to-left override
+    if (_what == "flood") { repeat (real(_a)) { mp_emit_event({ k: "chat", x: "flood" }); } }
+    if (_what == "probe") { // what the toast's text lookup makes of each character class (local_get, InfoToastsMenu.gml)
+        var _pr = ["plain", "a[b]c", "a]b", "a{}b", "a{x}b", "a%sb", "a#b", "a<c=red>b", "a\\b", "a/b", "misc_local/ok", "a@b", "a|b", "a`b", "a~b", "a&b", "a$b", "a^b", "a*b", "a_b", "a=b", "a:b", "a;b", "a'b", "a\"b", "a?b!", "<3", "<b>x", "<c=red>x", "a < b", "x>y"];
+        var _po = [];
+        for (var _p = 0; _p < array_length(_pr); _p++) { array_push(_po, _pr[_p] + " => " + string(local_get(ANCHOR.wrap_for_local(_pr[_p])))); }
+        return _po;
+    }
+    if (_what == "glyphs") { // allowed characters (mt_chat_char_ok) without a glyph in the toast font, as code points
+        draw_set_font(ANCHOR.get_text_font()); var _miss = []; var _ok = 0; var _hx = "0123456789abcdef"; // width 0 = no glyph
+        for (var _c = 32; _c <= 8400; _c++) {
+            if (!mt_chat_char_ok(_c)) { continue; }
+            _ok++;
+            var _u = ""; var _v = _c; repeat (4) { _u = string_char_at(_hx, (_v mod 16) + 1) + _u; _v = _v div 16; }
+            if (string_width(json_parse("\"\\u" + _u + "\"")) <= 0) { array_push(_miss, _c); }
+        }
+        return { allowed: _ok, missing: _miss };
+    }
+    if (_what == "wrap") { // how the toast breaks a test text (InfoToastsMenu.gml: reflow to the text width, box at most 180)
+        var _tw = 180 - (9 + sprite_get_width(spr_ui_hud_quest_toast_icon)) - 10;
+        var _lines = string_split(ANCHOR.reflow(local_get(ANCHOR.wrap_for_local(_a)), _tw, ANCHOR.get_text_font()), "\n");
+        draw_set_font(ANCHOR.get_text_font()); var _mw = 0;
+        for (var _q = 0; _q < array_length(_lines); _q++) { _mw = max(_mw, string_width(_lines[_q])); }
+        return { text_w: _tw, lines: array_length(_lines), max_line_w: _mw };
+    }
+    if (_what == "close") { var _pp = ANCHOR.get_menu(Menu.Popup); if (_pp != undefined) { _pp.close(); } } // as the gamepad's back button (MenuBack) closes the box
+    if (_what == "fill")  { for (var _i = 0; _i < real(_a); _i++) { mt_chat_hist_append({ t: _i, n: "Lab", x: "fill " + string(_i) }); } }
+    // read <marker>: whether the marker is in the session lines or the history files, never the text (the debug agent logs every result)
+    var _mk = (_what == "read") ? string(_a) : ""; // other actions pass numbers
+    var _hs = 0; var _keys = [];
+    for (var _j = 0; _j < array_length(_st.sess); _j++) {
+        var _e = _st.sess[_j];
+        if (_mk != "" && string_pos(_mk, _e.x) > 0) { _hs++; array_push(_keys, string_copy(_e.k, 1, 6)); } // c: and 4 hex, as a log may hold (PLAN-HOSTSAVE 3)
+    }
+    var _id = mt_chat_ident(string(mp_ich_save_ident() ?? ""));
+    var _f0 = (_id == "") ? undefined : try_read_json_file(mt_chat_file(_id, 0), undefined, false);
+    var _f1 = (_id == "") ? undefined : try_read_json_file(mt_chat_file(_id, 1), undefined, false);
+    var _hf = 0; var _fk = false;
+    if (is_struct(_f0)) { for (var _m = 0; _m < array_length(_f0.lines); _m++) { var _fl = _f0.lines[_m]; if (_mk != "" && string_pos(_mk, _fl.x) > 0) { _hf++; } if (struct_exists(_fl, "k")) { _fk = true; } } }
+    return { why_not: mt_chat_why_not(), rule: mt_rule("chat"), hit_sess: _hs, keys: _keys, sess_n: array_length(_st.sess), drop: _st.drop, waiting: array_length(_st.show),
+        file: (_id != ""), f0: is_struct(_f0) ? array_length(_f0.lines) : -1, f1: is_struct(_f1) ? array_length(_f1.lines) : -1, hit_file: _hf, file_has_key: _fk,
+        f0_last_n: (is_struct(_f0) && array_length(_f0.lines) > 0) ? _f0.lines[array_length(_f0.lines) - 1].n : undefined,
+        f0_last_w: (is_struct(_f0) && array_length(_f0.lines) > 0) ? _f0.lines[array_length(_f0.lines) - 1][$ "w"] : undefined };
+}
+
 // What the lab does to the lobby block: rule <key> <value> (host: like the row), noblock <true|state|false> (behave like an older build
 // that sends no block, true: and no rules in the world copy, state: only the state has none), fake <json> (send this struct as the block, "@big" in a value = 8192 characters; empty text ends it), clear.
 function mp_lab_lobby_do(_what, _a = "", _b = "") {
@@ -2096,6 +2149,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
         mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
         mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
+        mmapi_debug_register_fn("mp_lab_chat", mp_lab_chat, { description: "S52 chat: send <text> | raw <text> | long <n> | ctl | flood <n> | fill <n> | glyphs | wrap <text> | probe | close | read <marker>" });
         mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | title <host|join|off> | nofilter <bool> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
