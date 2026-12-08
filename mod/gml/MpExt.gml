@@ -12,6 +12,7 @@
 #macro MP_EXT_NONE   "-"   // "noted" before any mismatch toast; a partner without the field reads as "", which must differ from it
 #macro MP_EXT_POLL   30
 
+global.mp_ext_partner_ok = global[$ "mp_ext_partner_ok"];
 global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false };
 
 // What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension).
@@ -62,11 +63,13 @@ function mp_ext_progress(_name) {
 // Another extension (other package, or another location list, so other LocationId numbers) is no partner: events carry location
 // numbers. The toast comes once per partner value, the joiner leaves the session, the host just ignores the state. A state that is
 // still the file of the last session (its counter has not moved yet, see mp_version_check) is ignored without a verdict.
+// The verdict is also kept in global.mp_ext_partner_ok (undefined: no partner state judged yet), for the host's world copy (mp_world_tick).
 function mp_ext_partner_ok(_s) {
     var _k = string(_s[$ "ext"] ?? ""), _x = global.mp_ext;
-    if _k == mp_ext_id() { _x.noted = MP_EXT_NONE; return true; }
+    if _k == mp_ext_id() { _x.noted = MP_EXT_NONE; global.mp_ext_partner_ok = true; return true; }
     var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
     if _s[$ "t"] != undefined && (_e == undefined || !_e.moved) { return false; }
+    global.mp_ext_partner_ok = false;
     if _x.noted != _k && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         _x.noted = _k;
         show_debug_message("[MT] ext mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "'");
