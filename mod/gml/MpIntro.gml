@@ -20,13 +20,14 @@
 #macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
 // story scenes the game starts with run_scene, past request_scene (obj_pq_door, obj_pq_dragon_forge, obj_fire_trigger)
 #macro MP_DIRECT_SCENES    ["priestess_quarters_pt_2", "unlock_pq_ne", "destroy_vines_eastern_road", "narrows_secret", "beach_secret"]
+#macro MP_SCENE_PEND_MAX   64    // queued partner steps of one scene at most
 #macro MP_SCENE_GO_FRAMES  600   // how long a remote start may wait for a menu to close here
 #macro MP_SCENE_TOAST_DUCK 600   // the same waiting toast at most every 10 s (InfoToastsMenu.gml:20-25)
 
 function mp_scene_new_state() {
     return {
         f: 0, conn_f: 0, conn: false,
-        sc: "", line: undefined, n: 0, ask: false, skipped: false, want_skip: false,
+        sc: "", line: undefined, n: 0, ask: false, skipped: false, want_skip: false, pend: [],
         wait: "", wait_loc: -1,
         in_req: false,
         go: undefined,
@@ -529,8 +530,8 @@ function mp_scene_can_skip() {
 function mp_scene_lockstep_tick() {
     var _st = global.mp_scene;
     var _sc = mp_scene_id();
-    if _sc == "" || array_contains(MP_SOLO_SCENES, _sc) { _st.sc = ""; return; }
-    if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.skipped = false; _st.want_skip = false; }
+    if _sc == "" || array_contains(MP_SOLO_SCENES, _sc) { _st.sc = ""; _st.pend = []; return; }
+    if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.skipped = false; _st.want_skip = false; _st.pend = []; }
     if MIST.skip_in_progress {
         if !_st.skipped { _st.skipped = true; mp_emit_event({ k: "iskip", sc: _sc }); }
         return;
@@ -538,31 +539,43 @@ function mp_scene_lockstep_tick() {
     if _st.want_skip && mp_scene_can_skip() { _st.skipped = true; skip_current_cutscene(); return; }
     var _drv = mp_scene_driver();
     var _line = (_drv != undefined) ? _drv[$ "current_line"] : undefined;
-    if _line == undefined || _line.line_id == _st.line { return; }
-    _st.line = _line.line_id; // T2r.gml:590-592
-    _st.n += 1;
-    // the choice belongs to the line just left, if that one asked (ConversationDriver.gml:56-64)
-    mp_emit_event({ k: "iadv", sc: _sc, n: _st.n, p: _st.ask ? _drv.prompt_index_selected : undefined });
-    _st.ask = _line.next_line_behavior.type == NextLineBehaviorId.Prompts;
+    if _line != undefined && _line.line_id != _st.line {
+        _st.line = _line.line_id; // T2r.gml:590-592
+        _st.n += 1;
+        // the choice belongs to the line just left, if that one asked (ConversationDriver.gml:56-64)
+        mp_emit_event({ k: "iadv", sc: _sc, n: _st.n, p: _st.ask ? _drv.prompt_index_selected : undefined });
+        _st.ask = _line.next_line_behavior.type == NextLineBehaviorId.Prompts;
+    }
+    mp_scene_drain_adv(); // after n is current: a step queued for the line just reached must not skip it
 }
 
 function mp_intro_on_adv(_ev) {
     try { mp_scene_apply_adv(_ev); } catch (_e) { mp_prog_err("scene_adv", _e); }
 }
 
+// Steps of the partner's scene wait here until each one fits (after a reconnect the host's missed steps come in one burst,
+// while a box only takes a tap once it has settled): applied at arrival only, all but the first of a burst were lost.
 function mp_scene_apply_adv(_ev) {
     var _st = global.mp_scene;
-    if _st.sc == "" || _ev[$ "sc"] != _st.sc || _ev[$ "n"] != _st.n + 1 { return; }
+    if _st.sc == "" || _ev[$ "sc"] != _st.sc || !is_numeric(_ev[$ "n"]) || _ev.n <= _st.n || array_length(_st.pend) >= MP_SCENE_PEND_MAX { return; }
+    array_push(_st.pend, _ev);
+}
+
+function mp_scene_drain_adv() {
+    var _st = global.mp_scene;
+    while array_length(_st.pend) > 0 && _st.pend[0].n <= _st.n { array_delete(_st.pend, 0, 1); } // she got there herself
+    if array_length(_st.pend) == 0 || _st.pend[0].n != _st.n + 1 { return; }
     if MIST.skip_in_progress || MIST.skip_popup != undefined { return; }
     // the game's own tap rules (TextboxMenu.gml:474-476, 505-520): settled box, not answered yet
     var _tb = ANCHOR.get_menu(Menu.Textbox);
     if _tb == undefined || _tb.interacted || _tb.chain != undefined { return; }
+    var _ev = _st.pend[0];
     if _tb.state == TextboxState.Ask {
         var _p = _ev[$ "p"];
-        if !is_numeric(_p) || _p < 0 || _p >= _tb.option_count { return; }
+        if !is_numeric(_p) || _p < 0 || _p >= _tb.option_count { array_delete(_st.pend, 0, 1); return; }
         var _boxes = [_tb.prompt_one, _tb.prompt_two, _tb.prompt_three];
         var _box = _boxes[_p];
-        if !_box.unlocked || _box.soft_locked { return; }
+        if !_box.unlocked || _box.soft_locked { array_delete(_st.pend, 0, 1); return; }
         _tb.select_prompt_option(_p);
     } else if _tb.state == TextboxState.Say || _tb.state == TextboxState.Info {
         _tb.interact(); // advances even while the text still types (TextboxMenu.gml:1279-1287)

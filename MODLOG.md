@@ -2,6 +2,10 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – stab/5.5: Szenen-Takt nach Relay-Abriss der Joinerin
+
+- Fix in `MpIntro.gml`: iadv-Schritte der Partnerin werden in `global.mp_scene.pend` gesammelt und im Lockstep-Tick einzeln angewendet (`mp_scene_drain_adv`), statt nur beim Eintreffen. Regel: Ereignisse, die ein Fenster nur einzeln annimmt, nie beim Eintreffen anwenden und sonst verwerfen. Labor 8 grün, Bericht `tests/lab/runs/2026-12-08-stab55.md`.
+
 ## 08.12.2026 – Stabilisierungszweig stab/5.5 (Labor 8 und 10)
 
 - Zweig `stab/5.5` ab `feat/rename-550` (4ab804b, enthält 4.9 mit `p_tibr`), Arbeitsbaum `stab55`, Version bleibt 5.5.0. Nur Labor 8 (Port 7785) und Labor 10 (Port 7787).
