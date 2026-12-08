@@ -2,7 +2,9 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
-## 08.12.2026 – 5.2.0-beta4.8 (Spur b48-int, Zweig int/5.2-beta4.8)
+## 08.12.2026 – 5.2.0-beta4.8 (live seit 08.12.2026, Update seq 12; Spur b48-int, Zweig int/5.2-beta4.8)
+
+Live 08.12.2026 (Spur b48-release, Stand 77fca21, `int/5.2-beta4.8` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.7.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod`, `tools/publish-update.sh` (seq 12, Bündel-ID ad999390…3b54, gmlcheck und Tests grün), `UPDATE_SEQ=12 tools/package.sh upload` (VERSION.txt in Proton Drive gleich). Nicht geprüft: Auto-Update bei der Joinerin, Windows, echtes Steam-Relay. Rückweg: Abschnitt „Zurückrollen auf 4.7“.
 
 Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f69914), je `git merge --no-ff`: `feat/b48-scenes` (576f113), dann `feat/b48-steam` (26cc8db). Version 5.2.0-beta4.8 (`manifest.json`, `DEULO_MP_VERSION`). Inhalt:
 - Dorfbewohner-Sync (npcsync2) standardmäßig an, mit Schalter „Sync villagers“ im Co-op-Menü (nur der Host schaltet); Konfigschlüssel `npc_sync3`.
