@@ -98,23 +98,23 @@ function mp_npc_scene() {
 // Same build on the other side: only then a "npt" event is meant for it (an older mod would pass it on to the world events).
 function mp_npc_partner_ok() {
     var _p = global.mp_partner;
-    return _p != undefined && string(_p[$ "mver"] ?? "") == DEULO_MP_VERSION;
+    return _p != undefined && string(_p[$ "mver"] ?? "") == MT_VERSION;
 }
 
 // What the host's "nsy" says: the sync is on and has not switched itself off (rows and probes stop then; her stale rows must not pull her villagers back).
 function mp_npc_host_sends() {
     var _st = global[$ "mp_npc"];
-    return mp_is_host() && deulo_mp_npc_sync_enabled() && !(_st != undefined && _st.off);
+    return mp_is_host() && mt_npc_sync_enabled() && !(_st != undefined && _st.off);
 }
 
 function mp_npc_fail(_st, _e) {
     _st.fails++;
-    show_debug_message("[MOMI-MP] npc sync failed: " + string(_e));
+    show_debug_message("[MT] npc sync failed: " + string(_e));
     if _st.fails < MP_NPC_FAIL_MAX { return; }
     _st.off = true;
     mp_npc_stop(_st, true);
-    mmapi_log_info(DEULO_MP_MOD, "npc sync switched off after repeated errors: " + string(_e));
-    mmapi_log_flush(DEULO_MP_MOD);
+    mmapi_log_info(MT_MOD, "npc sync switched off after repeated errors: " + string(_e));
+    mmapi_log_flush(MT_MOD);
 }
 
 // ---- phases and the one door into the game -------------------------------------------------------------------------------
@@ -164,7 +164,7 @@ function mp_npc_jumps(_lp, _to) {
 function mp_npc_guard(_g, _i, _why) {
     _g.guard++;
     _g.gwhy = string(_i) + " " + _why;
-    show_debug_message("[MOMI-MP] npc guard: " + _g.gwhy);
+    show_debug_message("[MT] npc guard: " + _g.gwhy);
 }
 
 // Take the instance of _obj away the way the game's walk-out ends: in Dummy first, so nothing in this frame starts a path from it.
@@ -201,7 +201,7 @@ function mp_npc_do(_st, _i, _op, _a) {
     if _ok { _g.ops[_op]++; } else { _g.no[_op]++; }
     if _ok && _g.chk && _op != MP_NPC_OP_FOLLOW { // lab trace (checker on): which write, in which phase, where the data is now
         var _lt = NPCS[_i].location_position;
-        show_debug_message(format("[MOMI-MP] npc do {} op {} phase {} -> {} {} {} inst {}", _i, _op, _ph, _lt.location_id, round(_lt.pos.x), round(_lt.pos.y),
+        show_debug_message(format("[MT] npc do {} op {} phase {} -> {} {} {} inst {}", _i, _op, _ph, _lt.location_id, round(_lt.pos.x), round(_lt.pos.y),
             instance_exists(npc_id_to_gm_obj_id(_i))));
     }
     return _ok;
@@ -304,7 +304,7 @@ function mp_npc_talk_poll(_st) {
 function mp_npc_on_hold(_ev, _pid) {
     var _st = mp_npc_st();
     var _n = _ev[$ "n"];
-    if !deulo_mp_npc_sync_enabled() || _st.off || NPCS == undefined || !mp_npc_valid(_n) { return; }
+    if !mt_npc_sync_enabled() || _st.off || NPCS == undefined || !mp_npc_valid(_n) { return; }
     try {
         var _i = mp_npc_hold_index(_st, _n);
         if _ev[$ "on"] != 1 {
@@ -369,7 +369,7 @@ function mp_npc_holds_tick(_st) {
 function mp_npc_tick() {
     var _st = mp_npc_st();
     var _p  = global.mp_partner;
-    if !deulo_mp_npc_sync_enabled() || _st.off || _p == undefined || NPCS == undefined || !instance_exists(obj_ari) || mp_npc_scene() {
+    if !mt_npc_sync_enabled() || _st.off || _p == undefined || NPCS == undefined || !instance_exists(obj_ari) || mp_npc_scene() {
         if _st.live { mp_npc_stop(_st, !mp_npc_scene()); }
         return;
     }
@@ -391,7 +391,7 @@ function mp_npc_stop(_st, _write) {
             for (var _i = 0; _i < array_length(_st.holds); _i++) { mp_npc_do(_st, _st.holds[_i].n, MP_NPC_OP_RELEASE, _st.holds[_i]); }
             mp_npc_follow_end(_st, _write);
         }
-    } catch (_e) { show_debug_message("[MOMI-MP] npc stop failed: " + string(_e)); }
+    } catch (_e) { show_debug_message("[MT] npc stop failed: " + string(_e)); }
     if !_write { var _g = mp_npc_g(); _g.pend = array_create(NpcId.LEN, undefined); _g.npend = 0; } // W5: ends queued before the scene must not write after it
     _st.holds = [];
     _st.talk  = -1;
@@ -822,7 +822,7 @@ function mp_npc_check(_st, _g) {
     if _why == "" && _st != undefined && _st.talk >= 0 && !instance_exists(npc_id_to_gm_obj_id(_st.talk)) { _why = string(_st.talk) + " talk partner gone"; }
     if _why == "" { return; }
     _g.bad++;
-    if _why != _g.why { show_debug_message("[MOMI-MP] npc check: " + _why); }
+    if _why != _g.why { show_debug_message("[MT] npc check: " + _why); }
     _g.why = _why;
 }
 
@@ -888,7 +888,7 @@ function mp_lab_npc_off() {
 function mp_lab_npc_stats() {
     var _st = mp_npc_st();
     return {
-        role: deulo_mp_role(), enabled: deulo_mp_npc_sync_enabled(), live: _st.live, off: _st.off, fails: _st.fails,
+        role: mt_role(), enabled: mt_npc_sync_enabled(), live: _st.live, off: _st.off, fails: _st.fails,
         tok: _st.tok, ok: _st.ok, q: _st.q, rows_pending: array_length(_st.out), probes: array_length(_st.np), probe_n: _st.pc, proom: _st.proom,
         ktok: _st.ktok, kq: _st.kq, kpc: _st.kpc, ploc: _st.ploc, following: _st.nfol, holds: array_length(_st.holds), talk: _st.talk,
         adoptions: _st.n_adopt, resets: _st.n_reset, walked_out: _st.n_out, hold_events: _st.n_hold, ends_pending: mp_npc_g().npend,

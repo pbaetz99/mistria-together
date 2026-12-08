@@ -65,7 +65,7 @@ function mp_scene_install() {
     MIST.request_scene = method(MIST, mp_scene_request);
     MIST.__mp_run_scene = MIST.run_scene;
     MIST.run_scene = method(MIST, mp_scene_run);
-    show_debug_message("[MOMI-MP] scene gate on (request_scene wrapped)");
+    show_debug_message("[MT] scene gate on (request_scene wrapped)");
 }
 
 // The game's own request_scene; in_req lets its run_scene pass mp_scene_run. A throw (a scene whose actors are not in
@@ -116,7 +116,7 @@ function mp_scene_request(_scene) {
     if _gate == "go" {
         var _due = mp_scene_due_find(_scene); // a due scene carries the quest its first request named
         mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
-        show_debug_message("[MOMI-MP] scene " + _scene + " starts on both");
+        show_debug_message("[MT] scene " + _scene + " starts on both");
     }
     return _ok;
 }
@@ -125,7 +125,7 @@ function mp_scene_request(_scene) {
 // "seen" = played already, nothing starts. In a session there is no start for one player alone: a partner who is
 // away or not connected means "wait" (mp_scene_wait picks how).
 function mp_scene_gate(_sc) {
-    if deulo_mp_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
+    if mt_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
     if array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return ""; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return ""; } // dreams: the night starts with both in bed, each game plays its own
@@ -207,11 +207,11 @@ function mp_scene_wait(_sc) {
         if _st.wait != _sc || _st.wait_loc != CURRENT_LOCATION_ID {
             _st.wait = _sc;
             _st.wait_loc = CURRENT_LOCATION_ID;
-            show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner");
+            show_debug_message("[MT] scene " + _sc + " waits for the partner");
         }
     } else if mp_scene_quest_wait(_sc) {
         mp_qhold_begin(mp_scene_quest_hit(_sc), _sc);
-        show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner (quest area held)");
+        show_debug_message("[MT] scene " + _sc + " waits for the partner (quest area held)");
     } else {
         mp_scene_due_add(_sc);
     }
@@ -222,8 +222,8 @@ function mp_scene_wait(_sc) {
 function mp_scene_wait_toast() {
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
     var _text = (mp_scene_partner() != undefined)
-        ? deulo_mp_tr("scene_waiting", [deulo_mp_partner_name()])
-        : deulo_mp_tr("scene_waiting_off", [mp_presence_name() ?? deulo_mp_partner_name_start()]); // the name is remembered after a drop
+        ? mt_tr("scene_waiting", [mt_partner_name()])
+        : mt_tr("scene_waiting_off", [mp_presence_name() ?? mt_partner_name_start()]); // the name is remembered after a drop
     create_notification(ANCHOR.wrap_for_local(_text), MP_SCENE_TOAST_DUCK);
 }
 
@@ -285,7 +285,7 @@ function mp_scene_go_tick() {
     // a quest-area scene progresses its quest when it ends (obj_ari.gml:1276-1278, Mist.gml:518-523)
     var _q = is_string(_g.q) ? QUEST_LOG.active.get(_g.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
-    show_debug_message("[MOMI-MP] scene " + _g.sc + " started with the partner");
+    show_debug_message("[MT] scene " + _g.sc + " started with the partner");
 }
 
 // ---------------------------------------------------------------- quest-area hold
@@ -322,7 +322,7 @@ function mp_qhold_release(_h = undefined) {
         if _h != undefined && _hs[_i] != _h { continue; }
         _hs[_i].t.cutscene_location = _hs[_i].loc;
         array_delete(_hs, _i, 1);
-        show_debug_message("[MOMI-MP] quest area scene released");
+        show_debug_message("[MT] quest area scene released");
     }
 }
 
@@ -360,7 +360,7 @@ function mp_qhold_tick() {
 }
 
 function mp_qhold_step(_h) {
-    if MIST == undefined || !instance_exists(obj_ari) || deulo_mp_role() == "off" || MIST.is_running()
+    if MIST == undefined || !instance_exists(obj_ari) || mt_role() == "off" || MIST.is_running()
         || CURRENT_LOCATION_ID != _h.loc { mp_qhold_release(); return; }
     // the refused check still named its quest (obj_ari.gml:1273); a scene ending now would pay it (Mist.gml:518)
     var _a = MIST.arbitrary_quest_to_progress;
@@ -377,7 +377,7 @@ function mp_qhold_step(_h) {
 
 // A start the game cannot ask for again (the last action of a talk, a seal offering already made, a key already
 // used, fire on the vines) waits as a due scene: remembered with its room, kept in the save's side file
-// (MpMenu.gml deulo_mp_modsave_data), and started here once both players stand in that room. Solo play (role
+// (MpMenu.gml mt_modsave_data), and started here once both players stand in that room. Solo play (role
 // off) starts it as soon as she is there, so a refused scene is never lost.
 #macro MP_DUE_POLL_FRAMES 30
 #macro MP_DUE_LOAD_MAX    64
@@ -410,7 +410,7 @@ function mp_scene_due_add(_sc) {
         with par_NPC { if self.fsm.current_state_id() != NpcState.Dummy { array_push(_free, self.id); } }
     }
     _b.fresh = { d: _d, npcs: _free };
-    show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner (due)");
+    show_debug_message("[MT] scene " + _sc + " waits for the partner (due)");
 }
 
 // One frame after the refused start: the quest the game named for the scene's end (obj_seal_tablet.gml:87-88) is kept
@@ -450,7 +450,7 @@ function mp_scene_due_step(_b) {
     if _d == undefined { _b.told = ""; return; }
     if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined
         || obj_ari.fsm.current_state_id() != PlayerState.Default { return; }
-    var _gate = (deulo_mp_role() == "off") ? "go" : mp_scene_gate(_d.sc);
+    var _gate = (mt_role() == "off") ? "go" : mp_scene_gate(_d.sc);
     if _gate != "go" {
         if _gate == "wait" && _b.told != _d.sc { _b.told = _d.sc; mp_scene_wait_toast(); } // once per visit
         return;
@@ -459,7 +459,7 @@ function mp_scene_due_step(_b) {
     if !MIST.request_scene(_d.sc) { return; } // through the gate: "go" tells the partner
     var _q = is_string(_d.q) ? QUEST_LOG.active.get(_d.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
-    show_debug_message("[MOMI-MP] due scene " + _d.sc + " started");
+    show_debug_message("[MT] due scene " + _d.sc + " started");
 }
 
 // The save's side file (MpMenu.gml): undefined when nothing is due.
@@ -478,7 +478,7 @@ function mp_scene_due_load(_data) {
     if is_array(_in) && CUTSCENES != undefined {
         for (var _i = 0; _i < min(array_length(_in), MP_DUE_LOAD_MAX); _i++) {
             var _e = _in[_i];
-            if !is_struct(_e) || !is_string(_e[$ "sc"]) || !CUTSCENES.contains_key(_e.sc) || !deulo_mp_is_number(_e[$ "loc"]) { continue; }
+            if !is_struct(_e) || !is_string(_e[$ "sc"]) || !CUTSCENES.contains_key(_e.sc) || !mt_is_number(_e[$ "loc"]) { continue; }
             array_push(_l, { sc: _e.sc, loc: _e.loc, q: is_string(_e[$ "q"]) ? _e.q : undefined });
         }
     }
@@ -566,7 +566,7 @@ function mp_scene_hold_begin() {
     var _hp = array_create(NpcId.LEN, 0);
     for (var _i = 0; _i < NpcId.LEN; _i++) { _hp[_i] = NPCS[_i].heart_points; }
     global.mp_scene.hold = { hp0: _hp, hp: {} };
-    show_debug_message("[MOMI-MP] scene " + mp_scene_id() + " runs on both: shared changes come from the host");
+    show_debug_message("[MT] scene " + mp_scene_id() + " runs on both: shared changes come from the host");
 }
 
 // The running scene without its quest progress (Mist.gml:495-506); a copy, CUTSCENES itself stays untouched.
@@ -594,7 +594,7 @@ function mp_scene_hold_end() {
     }
     if _st.num.g.last != undefined { _st.num.g.last = ARI.gold; }
     if _st.num.r.last != undefined { _st.num.r.last = ARI.renown; }
-    show_debug_message("[MOMI-MP] scene hold released");
+    show_debug_message("[MT] scene hold released");
 }
 
 // ---------------------------------------------------------------- tick

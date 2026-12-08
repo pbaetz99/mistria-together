@@ -83,7 +83,7 @@ function mp_chests_patch() {
         }
         array_push(global.mp_chests_protos, _p);
     }
-    show_debug_message("[MOMI-MP] chests anywhere: " + string(array_length(global.mp_chests_protos)) + " chests, "
+    show_debug_message("[MT] chests anywhere: " + string(array_length(global.mp_chests_protos)) + " chests, "
         + string(array_length(_new)) + " extra locations");
 }
 
@@ -127,7 +127,7 @@ function mp_chests_refuse() {
     if current_time() - global.mp_chests_toast < MP_CHESTS_TOAST_MS { return; }
     global.mp_chests_toast = current_time();
     if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_str("chest_blocked")));
+        create_notification(ANCHOR.wrap_for_local(mt_str("chest_blocked")));
     }
 }
 
@@ -188,7 +188,7 @@ function mp_ich_collect(_g) {
             var _obj = create_grid_object_serialization_data(_g.node_parent[_cells[_k]], _invs);
             array_push(_out, { obj: _obj, invs: _invs.to_array() });
         } catch (_e) {
-            show_debug_message("[MOMI-MP] interior chest not captured: " + string(_e));
+            show_debug_message("[MT] interior chest not captured: " + string(_e));
         }
     }
     return _out;
@@ -279,7 +279,7 @@ function mp_ich_put(_g, _rec) {
         return _g.node_object_id[_ni] == _oid;
     } catch (_e) {
         global.mp_chests_apply = false;
-        show_debug_message("[MOMI-MP] interior chest not restored: " + string(_e));
+        show_debug_message("[MT] interior chest not restored: " + string(_e));
         return false;
     }
 }
@@ -312,19 +312,19 @@ function mp_ich_tick() {
         var _g = GRIDS[global.mp_ich_locs[_k]];
         if _recs == undefined || _g == undefined || global.mp_ich_into[$ _name] == _g || !mp_ich_ready(_g) { continue; }
         try {
-            if _g == GRID && deulo_mp_role() != "off" { mp_grid_flush(); } // Solo has no partner to diff for
+            if _g == GRID && mt_role() != "off" { mp_grid_flush(); } // Solo has no partner to diff for
             mp_ich_fill(_name, _g, _recs);
             if _g == GRID { mp_grid_rebase(); } // the partner's scan must not see them as new
         } catch (_e) { // a bad record must not throw every frame and cut the rest of the frame hook off
             global.mp_ich_into[$ _name] = _g;
-            show_debug_message("[MOMI-MP] interior chests of " + string(_name) + " not restored: " + string(_e));
+            show_debug_message("[MT] interior chests of " + string(_name) + " not restored: " + string(_e));
         }
     }
 }
 
 // World snapshot (host builds, joiner applies). The joiner's rooms become the host's, like the saved locations do.
 function mp_ich_snapshot_build(_snap) {
-    try { _snap.ichests = mp_ich_records(); } catch (_e) { show_debug_message("[MOMI-MP] snapshot ichests failed: " + string(_e)); }
+    try { _snap.ichests = mp_ich_records(); } catch (_e) { show_debug_message("[MT] snapshot ichests failed: " + string(_e)); }
 }
 
 function mp_ich_snapshot_apply(_snap) {
@@ -344,6 +344,6 @@ function mp_ich_snapshot_apply(_snap) {
             var _recs = _locs[$ _name];
             struct_remove(global.mp_ich_pending, _name); // the host's rooms replace what this save held
             mp_ich_fill(_name, _g, is_array(_recs) ? _recs : []);
-        } catch (_e) { show_debug_message("[MOMI-MP] snapshot ichests " + _name + " failed: " + string(_e)); }
+        } catch (_e) { show_debug_message("[MT] snapshot ichests " + _name + " failed: " + string(_e)); }
     }
 }

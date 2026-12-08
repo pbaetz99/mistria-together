@@ -4,7 +4,7 @@
 global.mp_xf = global[$ "mp_xf"] ?? { err: [], hook: false, music: "Music/Location Tracks/Bathhouse", shop: 0 };
 
 function mp_xf_log(_what, _e = undefined) {
-    var _s = "[MOMI-MP] xf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
+    var _s = "[MT] xf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
     if _e != undefined { array_push(global.mp_xf.err, _s); }
 }

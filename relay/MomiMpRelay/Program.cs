@@ -22,7 +22,7 @@ static class Program
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            RelayLogger.Error($"[MOMI-MP] Crashed: {(e.ExceptionObject as Exception)?.GetType().Name ?? "unknown error"}.");
+            RelayLogger.Error($"[MT] Crashed: {(e.ExceptionObject as Exception)?.GetType().Name ?? "unknown error"}.");
             RelayLogger.FileOnly(e.ExceptionObject.ToString() ?? "");
         };
         bool noArgs = args.Length == 0;
@@ -105,7 +105,7 @@ static class Program
         var instance = InstanceLock.Acquire(mpDir, restartNonce is null ? TimeSpan.Zero : TimeSpan.FromSeconds(15));
         if (instance is null)
         {
-            RelayLogger.Info($"[MOMI-MP] A relay is already running for {mpDir}; exiting.");
+            RelayLogger.Info($"[MT] A relay is already running for {mpDir}; exiting.");
             return 0;
         }
         Directory.CreateDirectory(mpDir);
@@ -128,7 +128,7 @@ static class Program
         Console.WriteLine($"│  dir  : {mpDir,-51}│");
         Console.WriteLine("└──────────────────────────────────────────────────────────┘");
         Console.WriteLine();
-        RelayLogger.FileOnly($"[MOMI-MP] Relay started: mode {mode}, port {port}, dir {mpDir}, pid {Environment.ProcessId}.");
+        RelayLogger.FileOnly($"[MT] Relay started: mode {mode}, port {port}, dir {mpDir}, pid {Environment.ProcessId}.");
 
         var reporter = new StatusReporter(mpDir);
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
@@ -213,7 +213,7 @@ static class Program
             }
             catch { }
             reporter.TryDelete();
-            RelayLogger.Info("[MOMI-MP] Stopped.");
+            RelayLogger.Info("[MT] Stopped.");
         }
 
         if (noArgs && errored)
