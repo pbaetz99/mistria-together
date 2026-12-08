@@ -293,6 +293,30 @@ function mp_lab_box(_quest, _name, _count) {
     return mp_lab_inv(_r.node.inventory);
 }
 
+// Move _count of _name from the bag into the stage's turn-in box, or (negative) from the box into the bag, like dragging it in the
+// box menu; what does not fit stays where it was. Returns the box, the bag count and what moved.
+function mp_lab_box_put(_quest, _name, _count) {
+    var _aq = QUEST_LOG.active.get(_quest);
+    if _aq == undefined { return "quest not active"; }
+    var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
+    if array_length(_bs) == 0 { return "no box at this stage"; }
+    var _r = mp_prog_box_node(_bs[0]);
+    if _r == undefined { return "box missing"; }
+    var _id = string_to_item_id(_name), _moved = 0;
+    if _count > 0 {
+        var _n = min(_count, ARI.inventory.item_id_quantity(_id));
+        var _rest = _r.node.inventory.add(_id, _n);
+        _moved = _n - _rest;
+        ARI.inventory.remove(_id, _moved);
+    } else if _count < 0 {
+        var _m = min(-_count, _r.node.inventory.item_id_quantity(_id));
+        _r.node.inventory.remove(_id, _m);
+        ARI.give_item(_id, _m);
+        _moved = -_m;
+    }
+    return { moved: _moved, bag: ARI.inventory.item_id_quantity(_id), box: mp_lab_inv(_r.node.inventory) };
+}
+
 function mp_lab_inv(_inv) {
     var _out = [];
     for (var _i = 0; _i < _inv.size(); _i++) {
@@ -1517,6 +1541,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fill", mp_lab_fill, { description: "fill the free inventory slots with one item" });
         mmapi_debug_register_fn("mp_lab_unfill", mp_lab_unfill, { description: "remove n of an item from the bag" });
         mmapi_debug_register_fn("mp_lab_box", mp_lab_box, { description: "fill/read a quest turn-in box" });
+        mmapi_debug_register_fn("mp_lab_box_put", mp_lab_box_put, { description: "move items between the bag and a quest turn-in box (negative: back to the bag)" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
