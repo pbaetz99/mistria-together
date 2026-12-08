@@ -7,6 +7,9 @@
  * ftruncate, copy_file_range, sendfile, ioctl, mmap, fallocate on a traced fd, close (with the bytes written through write/pwrite/pwritev/writev on that fd).
  * Paths under /proc, /sys, /dev are skipped. Shortcut: fd table without a lock (the path of an fd may be wrong in a race; the byte count is atomic), paths
  * cut at 255 bytes; upgrade only if a later gate needs exact counts.
+ * Gaps: link/linkat are not hooked (a link+unlink swap would show only as unlink), raw syscalls (renameat2 via syscall()) and files opened
+ * through fopen without a close line are partly invisible; the A0.8 verdict therefore also rests on the inode and the inotify watcher.
+ * The log path comes from the environment and is opened without O_NOFOLLOW and holds full home paths: lab use only, never together with --prod.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -81,7 +84,7 @@ static int note(const char *how, int dfd, const char *p, int flags, int fd) {
     return fd;
 }
 
-static mode_t mode_arg(int flags, va_list ap) { return (flags & (O_CREAT | O_TMPFILE)) ? va_arg(ap, mode_t) : 0; }
+static mode_t mode_arg(int flags, va_list ap) { return (flags & O_CREAT) || (flags & O_TMPFILE) == O_TMPFILE ? va_arg(ap, mode_t) : 0; }
 
 EXPORT int open(const char *p, int flags, ...) {
     va_list ap; va_start(ap, flags); mode_t m = mode_arg(flags, ap); va_end(ap);

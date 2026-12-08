@@ -103,6 +103,6 @@ shim-reset:
 	rm -f "$(DATA)/shim.starting" "$(DATA)/net.running"
 
 clean:
-	$(RM) -r libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
+	$(RM) -r libmomitrace.so libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
 .PHONY: all test test-channel check-hardening sanitize tsan shim-reset clean
