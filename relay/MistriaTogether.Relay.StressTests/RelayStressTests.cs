@@ -7,45 +7,24 @@ namespace MistriaTogether.Relay.StressTests;
 
 public sealed class RelayStressTests
 {
+    // The relay allows exactly one remote partner (RelayLimits.MaxRemotePeers = 1), so every
+    // profile runs one host and one joiner.
+
     [Trait("Category", "Stress")]
     [Fact(Timeout = 180000)]
-    public async Task MultipleClientsSurviveRapidStateUpdates()
+    public async Task JoinerSurvivesRapidStateUpdates()
     {
-        var clientCount = ReadSetting("MOMI_STRESS_CLIENTS", 4, 1, 20);
         var updateCount = ReadSetting("MOMI_STRESS_UPDATES", 500, 10, 10000);
-        using var workspace = new StressWorkspace(clientCount);
+        using var workspace = new StressWorkspace(1);
         var port = GetFreePort();
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
         await WriteStateAsync(workspace.HostDirectory, "host-player", 0);
+        using var client = await JoinAsync(workspace, port, 0);
 
-        var clients = new List<RelayProcess>();
-        try
-        {
-            for (var index = 0; index < clientCount; index++)
-            {
-                var directory = workspace.ClientDirectories[index];
-                try
-                {
-                    File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-                }
-                catch { }
-                var client = RelayProcess.Start("join", port, directory, "127.0.0.1");
-                clients.Add(client);
-                await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-            }
+        await SendUpdatesAsync(workspace.ClientDirectories[0], "stress-player-0", updateCount);
 
-            await Task.WhenAll(clients.Select((_, index) => SendUpdatesAsync(
-                workspace.ClientDirectories[index], $"stress-player-{index}", updateCount)));
-
-            Assert.True(await WaitUntilAsync(
-                () => HasAllPlayersAsync(Path.Combine(workspace.HostDirectory, "remote.json"), clientCount),
-                TimeSpan.FromSeconds(30)));
-        }
-        finally
-        {
-            foreach (var client in clients)
-                client.Dispose();
-        }
+        await AssertPartnerKeptUpAsync(workspace, host, "stress-player-0", updateCount - 1, TimeSpan.FromSeconds(30));
+        Assert.False(client.HasExited);
     }
 
     [Trait("Category", "Stress")]
@@ -60,13 +39,15 @@ public sealed class RelayStressTests
 
         for (var cycle = 0; cycle < cycles; cycle++)
         {
-            try
-            {
-                File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-            }
-            catch { }
-            using var client = RelayProcess.Start("join", port, workspace.ClientDirectories[0], "127.0.0.1");
-            await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+            using var client = await JoinAsync(workspace, port, 0);
+            // The host must really see the joiner (status is written every 500 ms) and its state.
+            Assert.True(await WaitUntilAsync(
+                () => HasPeerCountAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1),
+                TimeSpan.FromSeconds(20)), host.Output);
+            await WriteStateAsync(workspace.ClientDirectories[0], "stress-player-0", cycle);
+            Assert.True(await WaitUntilAsync(
+                () => HasPlayerTickAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "stress-player-0", cycle),
+                TimeSpan.FromSeconds(20)), host.Output);
             client.Dispose();
             Assert.True(await WaitUntilAsync(
                 () => HasPeerCountAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 0),
@@ -76,81 +57,47 @@ public sealed class RelayStressTests
 
     [Trait("Category", "Stress")]
     [Fact(Timeout = 240000)]
-    public async Task HigherClientCountSurvivesSustainedUpdates()
+    public async Task JoinerSurvivesSustainedUpdates()
     {
-        var clientCount = ReadSetting("MOMI_STRESS_HIGH_CLIENTS", 8, 2, 20);
         var updateCount = ReadSetting("MOMI_STRESS_HIGH_UPDATES", 2000, 100, 20000);
-        using var workspace = new StressWorkspace(clientCount);
+        using var workspace = new StressWorkspace(1);
         var port = GetFreePort();
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
         await WriteStateAsync(workspace.HostDirectory, "host-player", 0);
-        var clients = new List<RelayProcess>();
-        try
-        {
-            for (var index = 0; index < clientCount; index++)
-            {
-                try
-                {
-                    File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-                }
-                catch { }
-                var client = RelayProcess.Start("join", port, workspace.ClientDirectories[index], "127.0.0.1");
-                clients.Add(client);
-                await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-            }
+        using var client = await JoinAsync(workspace, port, 0);
 
-            await Task.WhenAll(clients.Select((_, index) => SendUpdatesAsync(
-                workspace.ClientDirectories[index], $"high-player-{index}", updateCount)));
-            Assert.True(await WaitUntilAsync(
-                () => HasNamedPlayersAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "high-player-", clientCount),
-                TimeSpan.FromSeconds(45)));
-        }
-        finally
-        {
-            foreach (var client in clients)
-                client.Dispose();
-        }
+        await SendUpdatesAsync(workspace.ClientDirectories[0], "high-player-0", updateCount);
+
+        await AssertPartnerKeptUpAsync(workspace, host, "high-player-0", updateCount - 1, TimeSpan.FromSeconds(45));
+        Assert.False(client.HasExited);
     }
 
     [Trait("Category", "Stress")]
     [Fact(Timeout = 180000)]
     public async Task SlowFilesystemConsumersDoNotStopHostUpdates()
     {
-        var clientCount = ReadSetting("MOMI_STRESS_SLOW_CLIENTS", 4, 1, 12);
         var updateCount = ReadSetting("MOMI_STRESS_SLOW_UPDATES", 500, 50, 5000);
-        using var workspace = new StressWorkspace(clientCount);
+        using var workspace = new StressWorkspace(1);
         var port = GetFreePort();
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
         await WriteStateAsync(workspace.HostDirectory, "host-player", 0);
-        var clients = new List<RelayProcess>();
-        try
-        {
-            for (var index = 0; index < clientCount; index++)
-            {
-                try
-                {
-                    File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-                }
-                catch { }
-                var client = RelayProcess.Start("join", port, workspace.ClientDirectories[index], "127.0.0.1");
-                clients.Add(client);
-                await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-            }
+        using var client = await JoinAsync(workspace, port, 0);
 
-            var updateTask = SendUpdatesAsync(workspace.ClientDirectories[0], "slow-source", updateCount);
-            var lockTasks = workspace.ClientDirectories.Select(directory =>
-                LockRemoteFileRepeatedlyAsync(directory, TimeSpan.FromSeconds(8))).ToArray();
-            await Task.WhenAll(updateTask, Task.WhenAll(lockTasks));
+        // Both sides write while both remote.json files are locked by slow consumers.
+        // (On Linux rename ignores the lock; the lock only bites on Windows.)
+        var window = TimeSpan.FromSeconds(8);
+        var clientUpdates = SendUpdatesAsync(workspace.ClientDirectories[0], "slow-source", updateCount);
+        var hostUpdates = SendUpdatesAsync(workspace.HostDirectory, "host-player", updateCount);
+        var locks = Task.WhenAll(
+            LockRemoteFileRepeatedlyAsync(workspace.HostDirectory, window),
+            LockRemoteFileRepeatedlyAsync(workspace.ClientDirectories[0], window));
+        await Task.WhenAll(clientUpdates, hostUpdates, locks);
 
-            Assert.True(await WaitUntilAsync(
-                () => HasNamedPlayersAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "slow-source", 1),
-                TimeSpan.FromSeconds(30)));
-        }
-        finally
-        {
-            foreach (var client in clients)
-                client.Dispose();
-        }
+        await AssertPartnerKeptUpAsync(workspace, host, "slow-source", updateCount - 1, TimeSpan.FromSeconds(30));
+        Assert.True(await WaitUntilAsync(
+            () => HasPlayerTickAsync(Path.Combine(workspace.ClientDirectories[0], "remote.json"), "host-player", updateCount - 1),
+            TimeSpan.FromSeconds(30)), host.Output);
+        Assert.False(client.HasExited);
     }
 
     [Trait("Category", "Stress")]
@@ -158,46 +105,101 @@ public sealed class RelayStressTests
     public async Task RelayRemainsHealthyDuringSoakPeriod()
     {
         var seconds = ReadSetting("MOMI_STRESS_SOAK_SECONDS", 30, 10, 300);
+        using var workspace = new StressWorkspace(1);
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player", 0);
+        using var client = await JoinAsync(workspace, port, 0);
+
+        var end = DateTime.UtcNow.AddSeconds(seconds);
+        var tick = 0;
+        while (DateTime.UtcNow < end)
+        {
+            await Task.WhenAll(
+                WriteStateAsync(workspace.HostDirectory, "host-player", tick),
+                WriteStateAsync(workspace.ClientDirectories[0], "soak-player-0", tick));
+            tick++;
+            await Task.Delay(50);
+        }
+
+        await AssertPartnerKeptUpAsync(workspace, host, "soak-player-0", tick - 1, TimeSpan.FromSeconds(30));
+        Assert.True(await WaitUntilAsync(
+            () => HasPlayerTickAsync(Path.Combine(workspace.ClientDirectories[0], "remote.json"), "host-player", tick - 1),
+            TimeSpan.FromSeconds(30)), host.Output);
+        Assert.False(client.HasExited);
+        Assert.False(host.HasExited);
+    }
+
+    [Trait("Category", "Stress")]
+    [Fact(Timeout = 180000)]
+    public async Task SecondJoinerIsRejectedWhileFirstKeepsRunning()
+    {
+        var updateCount = ReadSetting("MOMI_STRESS_UPDATES", 500, 10, 10000);
         using var workspace = new StressWorkspace(2);
         var port = GetFreePort();
         using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
         await WriteStateAsync(workspace.HostDirectory, "host-player", 0);
-        var clients = new List<RelayProcess>();
+        using var first = await JoinAsync(workspace, port, 0);
+
+        using var second = RelayProcess.Start("join", port, workspace.ClientDirectories[1], "127.0.0.1");
+        Assert.True(await WaitUntilAsync(
+            () => StatusIsAsync(Path.Combine(workspace.ClientDirectories[1], "mp_status.json"), "error", "session_full"),
+            TimeSpan.FromSeconds(20)), second.Output);
+
+        // The first joiner must keep working under load after the rejection.
+        await SendUpdatesAsync(workspace.ClientDirectories[0], "stress-player-0", updateCount);
+        await AssertPartnerKeptUpAsync(workspace, host, "stress-player-0", updateCount - 1, TimeSpan.FromSeconds(30));
+        // The rejected joiner gets no world data.
+        Assert.False(File.Exists(Path.Combine(workspace.ClientDirectories[1], "remote.json")));
+        Assert.False(File.Exists(Path.Combine(workspace.ClientDirectories[1], "world_snapshot.json")));
+        Assert.False(first.HasExited);
+        Assert.False(host.HasExited);
+    }
+
+    static async Task<RelayProcess> JoinAsync(StressWorkspace workspace, int port, int index)
+    {
         try
         {
-            for (var index = 0; index < 2; index++)
-            {
-                try
-                {
-                    File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
-                }
-                catch { }
-                var client = RelayProcess.Start("join", port, workspace.ClientDirectories[index], "127.0.0.1");
-                clients.Add(client);
-                await CompleteEmptySnapshotAsync(workspace.HostDirectory);
-            }
-
-            var end = DateTime.UtcNow.AddSeconds(seconds);
-            var tick = 0;
-            while (DateTime.UtcNow < end)
-            {
-                await Task.WhenAll(
-                    WriteStateAsync(workspace.ClientDirectories[0], "soak-player-0", tick),
-                    WriteStateAsync(workspace.ClientDirectories[1], "soak-player-1", tick));
-                tick++;
-                await Task.Delay(50);
-            }
-
-            Assert.True(await WaitUntilAsync(
-                () => HasNamedPlayersAsync(Path.Combine(workspace.HostDirectory, "remote.json"), "soak-player-", 2),
-                TimeSpan.FromSeconds(30)));
-            Assert.All(clients, client => Assert.False(client.HasExited));
+            File.Delete(Path.Combine(workspace.HostDirectory, "mp_snap_request"));
         }
-        finally
+        catch { }
+        var client = RelayProcess.Start("join", port, workspace.ClientDirectories[index], "127.0.0.1");
+        try
         {
-            foreach (var client in clients)
-                client.Dispose();
+            await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+            return client;
         }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+    }
+
+    // The partner's last state reached the host, the host still counts exactly one peer, and the
+    // relay never dropped the partner (a drop followed by a reconnect would otherwise pass).
+    static async Task AssertPartnerKeptUpAsync(StressWorkspace workspace, RelayProcess host, string playerId, int lastTick, TimeSpan timeout)
+    {
+        Assert.True(await WaitUntilAsync(
+            () => HasPlayerTickAsync(Path.Combine(workspace.HostDirectory, "remote.json"), playerId, lastTick),
+            timeout), host.Output);
+        Assert.True(await WaitUntilAsync(
+            () => HasPeerCountAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1),
+            TimeSpan.FromSeconds(10)), host.Output);
+        Assert.DoesNotContain("[HOST] Disconnected", host.Output);
+    }
+
+    static async Task<bool> HasPlayerTickAsync(string path, string playerId, int tick)
+    {
+        if (!File.Exists(path))
+            return false;
+        try
+        {
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            return document.RootElement.GetProperty("players").EnumerateArray().Any(player =>
+                player.GetProperty("player_id").GetString() == playerId && player.GetProperty("tick").GetInt32() == tick);
+        }
+        catch { return false; }
     }
 
     static async Task SendUpdatesAsync(string directory, string playerId, int count)
@@ -239,41 +241,27 @@ public sealed class RelayStressTests
         await File.WriteAllTextAsync(Path.Combine(directory, "mp_snap_ready"), "ready");
     }
 
-    static async Task<bool> HasAllPlayersAsync(string path, int clientCount)
-    {
-        if (!File.Exists(path))
-            return false;
-        try
-        {
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
-            var players = document.RootElement.GetProperty("players");
-            return Enumerable.Range(0, clientCount).All(index =>
-                players.EnumerateArray().Any(player =>
-                    player.GetProperty("player_id").GetString() == $"stress-player-{index}"));
-        }
-        catch { return false; }
-    }
-
-    static async Task<bool> HasNamedPlayersAsync(string path, string prefix, int count)
-    {
-        if (!File.Exists(path))
-            return false;
-        try
-        {
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
-            return document.RootElement.GetProperty("players").EnumerateArray()
-                .Count(player => player.GetProperty("player_id").GetString()?.StartsWith(prefix, StringComparison.Ordinal) == true) == count;
-        }
-        catch { return false; }
-    }
-
     static async Task<bool> HasPeerCountAsync(string path, int expected)
     {
         if (!File.Exists(path))
             return false;
         try
         {
-            return JsonDocument.Parse(await File.ReadAllTextAsync(path)).RootElement.GetProperty("peers").GetInt32() == expected;
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            return document.RootElement.GetProperty("peers").GetInt32() == expected;
+        }
+        catch { return false; }
+    }
+
+    static async Task<bool> StatusIsAsync(string path, string state, string detail)
+    {
+        if (!File.Exists(path))
+            return false;
+        try
+        {
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            var root = document.RootElement;
+            return root.GetProperty("state").GetString() == state && root.GetProperty("detail").GetString() == detail;
         }
         catch { return false; }
     }
@@ -346,8 +334,28 @@ public sealed class RelayStressTests
     sealed class RelayProcess : IDisposable
     {
         readonly Process _process;
+        readonly System.Text.StringBuilder _output = new();
 
-        RelayProcess(Process process) => _process = process;
+        RelayProcess(Process process)
+        {
+            _process = process;
+            process.OutputDataReceived += (_, e) => Append(e.Data);
+            process.ErrorDataReceived += (_, e) => Append(e.Data);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+
+        public string Output
+        {
+            get { lock (_output) return _output.ToString(); }
+        }
+
+        void Append(string? line)
+        {
+            if (line is not null)
+                lock (_output)
+                    _output.AppendLine(line);
+        }
 
         public bool HasExited => _process.HasExited;
 
@@ -360,6 +368,8 @@ public sealed class RelayStressTests
                     FileName = "dotnet",
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
                 },
             };
             process.StartInfo.ArgumentList.Add(typeof(MistriaTogether.Relay.Models.RelayPacket).Assembly.Location);
