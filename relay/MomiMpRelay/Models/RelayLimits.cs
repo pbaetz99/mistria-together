@@ -42,6 +42,20 @@ public static class RelayLimits
     /// <summary>Receive side is looser than the send side: network delay or a resend must not make two honest reports, sent a minute apart, look like a burst.</summary>
     public static readonly TimeSpan CrashReceiveMinInterval = TimeSpan.FromSeconds(30);
 
+    /// <summary>Diag reports (docs: MODLOG.md): whole report, the mod's diag_out.json, log lines taken along, reports kept per role.</summary>
+    public const int MaxDiagReportBytes = 64 * 1024;
+    public const int MaxDiagModBytes = 32 * 1024;
+    public const int DiagModLogLines = 50;
+    public const int DiagGameLogLines = 30;
+    public const int DiagLineChars = 400;
+    public const int MaxKeptDiagReports = 50;
+    public const int DiagMaxPerHour = 10;
+    public const int DiagMaxGamePerHour = 4; // game_warn / game_error, separate from the mod's kinds
+    public const int DiagMaxQueued = 4;
+    public static readonly TimeSpan DiagKindMinInterval = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan DiagSendMinInterval = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan DiagReceiveMinInterval = TimeSpan.FromSeconds(5);
+
     /// <summary>Update bundle (.mmpu), docs/PLAN-AUTOUPDATE.md: whole file, piece size, pieces per request, gap between requests, tries per bundle.</summary>
     public const long MaxUpdateBundleBytes = 200L * 1024 * 1024;
     public const int UpdateChunkBytes = SnapshotChunkBytes;

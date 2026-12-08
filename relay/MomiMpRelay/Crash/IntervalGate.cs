@@ -28,9 +28,9 @@ public sealed class IntervalGate(TimeSpan interval)
 /// Receive-side gate for crash report packets: only from a session that has bound a player, at most one per
 /// <see cref="RelayLimits.CrashReceiveMinInterval"/> per session and host-wide. Drops are logged once per interval.
 /// </summary>
-public sealed class CrashIntake(Action<string>? log = null)
+public sealed class CrashIntake(Action<string>? log = null, TimeSpan? interval = null, string tag = "[CRASH]", string what = "crash report")
 {
-    readonly IntervalGate _hostWide = new(RelayLimits.CrashReceiveMinInterval), _dropLog = new(RelayLimits.CrashSendMinInterval);
+    readonly IntervalGate _hostWide = new(interval ?? RelayLimits.CrashReceiveMinInterval), _dropLog = new(RelayLimits.CrashSendMinInterval);
     readonly Action<string> _log = log ?? RelayLogger.Info;
 
     public static IntervalGate NewSessionGate() => new(RelayLimits.CrashReceiveMinInterval);
@@ -41,7 +41,7 @@ public sealed class CrashIntake(Action<string>? log = null)
         if (bound && session.TryPass(now) && _hostWide.TryPass(now))
             return true;
         if (_dropLog.TryPass(now))
-            _log($"[CRASH] Dropped a crash report from {from}: {(bound ? "too many in a row" : "no player bound yet")}. Further drops are not logged for a minute.");
+            _log($"{tag} Dropped a {what} from {from}: {(bound ? "too many in a row" : "no player bound yet")}. Further drops are not logged for a minute.");
         return false;
     }
 }

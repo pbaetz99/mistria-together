@@ -292,7 +292,8 @@ function mp_room_pos_is_bed(_gx, _gy) {
     return _n != undefined && _n.prototype[$ "bed_kind"] != undefined;
 }
 
-function mp_safe_room_position_near(_gx, _gy) {
+// _clear_of_exits: not on a room exit either (standing on one throws her into the next room, obj_ari.gml:249)
+function mp_safe_room_position_near(_gx, _gy, _clear_of_exits = false) {
     if GRID == undefined { return undefined; }
     for (var _r = 8; _r <= 96; _r += 8) {
         for (var _dy = -_r; _dy <= _r; _dy += 8) {
@@ -302,7 +303,13 @@ function mp_safe_room_position_near(_gx, _gy) {
                 var _ty = _gy + _dy;
                 var _ni = GRID.try_node_index_for_room_position(_tx, _ty);
                 if _ni == undefined { continue; }
-                if GRID.node_object_id[_ni] == undefined && !GRID.node_collideable[_ni] { return { x: _tx, y: _ty }; }
+                if GRID.node_object_id[_ni] != undefined || GRID.node_collideable[_ni] { continue; }
+                if _clear_of_exits {
+                    var _exit = false;
+                    with obj_ari { _exit = overlap_instance(_tx, _ty, obj_roomtransition) != undefined; }
+                    if _exit { continue; }
+                }
+                return { x: _tx, y: _ty };
             }
         }
     }

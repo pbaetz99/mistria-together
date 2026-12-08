@@ -101,6 +101,13 @@ gift_received          = "{} gave you a gift!"
 # Toast when the other player turns in a quest and you get the same rewards ({} = their name)
 quest_loot             = "{} finished a quest. You get the rewards too!"
 
+# Toasts when the other player takes on, moves on or finishes a shared quest ({} = their name, then the quest's name)
+quest_partner_start    = "{} took on a quest: {}"
+quest_partner_step     = "{} made progress on a quest: {}"
+quest_partner_done     = "{} finished a quest: {}"
+# Toast when both players turned in the same quest step at the same moment; the host's counts ({} = the host's name)
+quest_both             = "{} turned in the same quest step just now. Your items and gold are back."
+
 # Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
 invite_in_game         = "{} (in game)"
 invite_none            = "No Steam friends online"
@@ -125,6 +132,15 @@ instance_main          = "main"
 
 # Toast when a story scene waits until the other player is here too ({} = their name)
 scene_waiting          = "Waiting for {} to arrive..."
+# Same, while the other player is not connected ({} = their name, or "Your partner")
+scene_waiting_off      = "{} is not connected. This scene waits until you're both here."
+
+# Offer to the free player while the other one waits at a scene ({} = their name, then the place)
+scene_tp_title         = "Waiting for you"
+scene_tp_body          = "{} is waiting for you at {}."
+scene_tp_go            = "Go there"
+scene_tp_later         = "Later"
+scene_tp_place_unknown = "a scene"
 
 # Status values
 status_solo            = "Playing solo"
@@ -155,6 +171,7 @@ ind_wait               = "Waiting for partner"
 ind_look               = "Looking for the farm..."
 ind_error              = "Can't connect"
 ind_bed                = "{} is waiting in bed"
+ind_scene              = "{} is in a cutscene"
 # Toasts when the other player changes the house or the farm ({} = their name)
 house_upgraded         = "{} upgraded the house."
 house_upper            = "{} built the upper floor."

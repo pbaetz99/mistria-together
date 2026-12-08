@@ -82,12 +82,15 @@ function mp_hook_quest_complete(_name) {
 // popup after handle_progress_output. Both are read here, before the game changes anything; this is a one-shot with no state
 // to diff, so it emits itself (like a gift). Never throws into the game.
 function mp_hook_quest_progress() {
+    // another scene's end must not pay a quest whose own scene still waits for the partner (MpIntro.gml)
+    if (mp_qhold_vetoes(self)) { mp_probe("qhold_veto"); return ProgressOutput.NextStage; }
     mp_hook_dirty("quests");
     var _its = [], _stage = self.current_stage, _skip = true;
     try {
         _skip = (deulo_mp_role() == "off") || mp_ql_is_festival(self.quest_name);
         if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
     } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
+    try { if (!_skip) { mp_prog_qown_note(self); } } catch (_e) { mp_prog_err("qown_note", _e); } // one turn-in (MpProgress.gml)
     var _snap = mp_ql_snap();
     var _r = self.__mp_progress();
     try {

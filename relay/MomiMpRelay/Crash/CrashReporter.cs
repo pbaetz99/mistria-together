@@ -195,7 +195,7 @@ public sealed class CrashReporter
     }
 
     /// <summary>Up to the cap from the start, or the last bytes with <paramref name="tail"/>; null when missing or locked.</summary>
-    static async Task<byte[]?> ReadAsync(string path, bool tail, CancellationToken ct)
+    internal static async Task<byte[]?> ReadAsync(string path, bool tail, CancellationToken ct)
     {
         try
         {
@@ -209,12 +209,12 @@ public sealed class CrashReporter
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    static byte[] LastLines(byte[] bytes)
+    internal static byte[] LastLines(byte[] bytes, int lines = RelayLimits.CrashLogTailLines)
     {
         var end = bytes.Length > 0 && bytes[^1] == (byte)'\n' ? bytes.Length - 1 : bytes.Length;
         var seen = 0;
         for (var i = end - 1; i >= 0; i--)
-            if (bytes[i] == (byte)'\n' && ++seen == RelayLimits.CrashLogTailLines)
+            if (bytes[i] == (byte)'\n' && ++seen == lines)
                 return bytes[(i + 1)..];
         return bytes;
     }

@@ -229,6 +229,14 @@ Kommt ein neues Paket (neuer Mod-Stand): neu entpacken und Setup.bat doppelklick
 Klappt Setup.bat nicht, steht im Fenster, woran es lag. Dann die Schritte von Hand (unten), oder schick mir
 die Datei %LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt.
 
+Fehlerberichte (Diag)
+---------------------
+Merkt das Spiel, dass es stark ruckelt oder der Mod einen Fehler hat, schreibt der Mod einen kurzen Bericht
+(Bildzeit, Zeit je Mod-Aufgabe, letzte Zeilen des Mod-Protokolls, neue ERROR/WARN-Zeilen des Spielprotokolls).
+Der Bericht liegt bei dir unter %LOCALAPPDATA%\FieldsOfMistria\momi_mp\diag_reports und geht als Beitretende
+automatisch an den Host, nirgendwo sonst hin. Join-Code, IP-Adressen, Steam-IDs und Benutzerordner werden vorher
+entfernt. Abschalten: in der Mod-Konfiguration (config\deulo_multiplayer) "diag_reports": false eintragen.
+
 Wieder entfernen: Uninstall.bat doppelklicken.
 
 
