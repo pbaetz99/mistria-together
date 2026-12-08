@@ -416,6 +416,7 @@ function mp_write_sleep_state() {
     var _min = {
         player_id: mp_client_id(),
         mver:      DEULO_MP_VERSION,
+        ext:       mp_ext_id(),
         sv:        2,
         name:      string(ARI.name),
         location_id: -1,

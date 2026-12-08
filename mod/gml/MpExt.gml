@@ -13,14 +13,15 @@
 #macro MP_EXT_SCENE  "mp_ext_unlock"
 #macro MP_EXT_FACT   "mt_ext_unlocked"
 #macro MP_EXT_LETTER "mt_ext_poc_letter"
+#macro MP_EXT_NONE   "-"   // "noted" before any mismatch toast; a partner without the field reads as "", which must differ from it
 #macro MP_EXT_POLL   30
 #macro MP_EXT_GATE_DX 40   // gate position: from the quest board point in town, px (tuned in the lab)
 #macro MP_EXT_GATE_DY 0
-#macro MP_EXT_TR_W    4    // transition size in 8-px steps (image scale of spr_transition, tuned in the lab)
+#macro MP_EXT_TR_W    2    // transition width in 16-px steps (image scale of spr_transition): 32 px = the opening of the arch (furniture.toml moon_gate_v1)
 #macro MP_EXT_TR_H    2
 #macro obj_mp_ext_gate object("obj_mp_ext_gate")
 
-global.mp_ext = global[$ "mp_ext"] ?? { reg: false, f: 0, err: [], noted: "", tr: undefined };
+global.mp_ext = global[$ "mp_ext"] ?? { reg: false, f: 0, err: [], noted: MP_EXT_NONE, tr: undefined };
 
 // What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension).
 function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN)); }
@@ -81,11 +82,12 @@ function mp_ext_text(_key) {
 
 function mp_ext_fact() { return T2R.read(MP_EXT_FACT) == true; }
 
-// Both games report the same ext (solo play: just this one). The fact is set and synced either way; only the way is gated.
+// Both games report the same ext (solo play, or a host nobody is connected to: just this one). The fact is set and synced either way;
+// only the way is gated. A linked partner whose state is ignored (other ext) keeps it shut: our states would name a location it lacks.
 function mp_ext_open() {
     if !mp_ext_fact() || mp_ext_id() == "" { return false; }
-    if deulo_mp_role() == "off" { return true; }
-    return mp_partner_connected() && is_struct(global.mp_partner) && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
+    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    return is_struct(global.mp_partner) && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
 }
 
 // Quest done, scene not seen: ask for it through the game's request_scene (the 4.8 gate waits for the partner, or starts at once solo).
@@ -145,10 +147,13 @@ function mp_ext_gate_use() {
 }
 
 // Another extension (other package, or another location list, so other LocationId numbers) is no partner: events carry location
-// numbers. The toast comes once per partner value, the joiner leaves the session, the host just ignores the state.
+// numbers. The toast comes once per partner value, the joiner leaves the session, the host just ignores the state. A state that is
+// still the file of the last session (its counter has not moved yet, see mp_version_check) is ignored without a verdict.
 function mp_ext_partner_ok(_s) {
     var _k = string(_s[$ "ext"] ?? ""), _x = global.mp_ext;
-    if _k == mp_ext_id() { _x.noted = ""; return true; }
+    if _k == mp_ext_id() { _x.noted = MP_EXT_NONE; return true; }
+    var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
+    if _s[$ "t"] != undefined && (_e == undefined || !_e.moved) { return false; }
     if _x.noted != _k && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         _x.noted = _k;
         show_debug_message("[MOMI-MP] ext mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "'");
@@ -157,6 +162,12 @@ function mp_ext_partner_ok(_s) {
         if deulo_mp_role() == "join" { deulo_mp_set_role("off"); }
     }
     return false;
+}
+
+// A world copy names locations by number: one from a host with another ext (or none) is not applied (mp_world_tick).
+function mp_ext_snapshot_ok(_snap) {
+    var _h = _snap[$ "header"];
+    return is_struct(_h) && string(_h[$ "ext"] ?? "") == mp_ext_id();
 }
 
 function mp_ext_tick() {
