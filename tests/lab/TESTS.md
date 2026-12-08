@@ -2360,3 +2360,57 @@ Hilfen (MMAPI): `mp_lab_lobby` (Regeln hier, eigene und kopierte, Automat, gesen
 - Erwartet: Host weg mitten in der Sitzung: b behält die Regeln seines letzten Blocks (`rule`, `scene_rule` an, „Play alone“ bleibt möglich). Neuer Beitritt ohne Host (kein Block je gelesen): `copy` leer, Vorgaben, `scene_rule` aus. Beides ist die Regel aus `docs/PLAN-LOBBY.md` 4.2; offline: `tests/gml/lobbyrun.test.js`.
 - Ergebnis 08.12.2026 (Labor 3, zwei echte Spiele): grün. Host weg: `partner_read` leer, `rule` und `scene_rule` bleiben an, `copy` = Regeln des Hosts. Rolle aus/join ohne Host: Automat `seek`, `copy` leer, `scene_rule` aus.
 - Nachlauf 08.12.2026 (LS1, LS2, LS4, LS5, LS8 auf dem Stand nach dem Review): grün. LS1 mit eigener Konfig von b beide Regeln aus, Host an: `rule` und `scene_rule` an. LS2 Wert bei der ersten Messung da, `seen` 3 = `seq` 3. LS4 vier feindliche Blöcke (Typen, `@big`, `"@@nan$$"`/`"@@infinity$$"`, `seq` -5, Liste als Regeln): nur Gültiges übernommen, keine neue Fehlerzeile bei b. LS5: Weltkopie nach `mp_lab_resync` angenommen, Log „rules from the world copy: npc=true scene_solo=true“, `sid` passt (Fenster „I overslept…“ vorher mit e schließen). LS8: Haken an, Notiz „Paused: the host's villager sync has stopped.“ (`ls8-joiner-coop-tab-paused-final.png`). I9 (teilweise): Beitritt über Rolle und Relay, Weltkopie einmal, Menü, Szene `repair_the_bridge_pt_2` auf beiden je einmal („starts on both“), keine ERROR-Zeile in beiden Logs. Kosten (Mittelwert in Mikrosekunden, 40 s, Labor 3, ein Lauf je Stand, release/1.0 `0ee298c` gegen Zweig): a `read_state` 100 gegen 103, `write_state` 119 gegen 144; b `read_state` 139 gegen 187, `write_state` 108 gegen 124, `t_tick` 297 gegen 349 (a: 387 gegen 361). Bei 20 Takten je Sekunde unter 0,1 Prozent eines Bildes, im Rauschen der Einzelläufe; keine Zwischenspeicherung gebaut.
+
+## S15 Windows-VM: Setup, Prüfen, Reparieren, Rückbau (Stand 08.12.2026)
+
+Alle Fälle: **nicht gelaufen, VM** (Windows-VM belegt, Skripte `Setup.ps1`, `Setup-Shim.ps1`, „Koop reparieren“ und `Update-Einbauen.bat` noch nicht angepasst). Vorgabe für den Lauf: frische VM-Sicherung, Spiel einmal gestartet, Spiel geschlossen. Abnahme je Fall: spielbarer Zustand (Koop, oder solo mit klarem Hinweis), nie ein Spiel, das nicht startet. Linux-Gegenstück: `tests/tools/test_setup_linux.sh` (grün).
+
+### W1 Install
+- Schritte: `Setup.bat` im entpackten Paket. Danach Spiel starten, Koop-Menü öffnen.
+- Erwartet: Original-DLL als `steam_api64_orig.dll` gesichert, Proxy und Netzteil liegen da, altes Relay aus dem Autostart genommen (Datei bleibt, Tor E3), Importprüfung der EXE gegen `native/expected-imports.txt` grün, `shim_state` der laufenden pid zeigt `net=up`.
+- Ergebnis: nicht gelaufen, VM.
+
+### W2 Install wiederholt
+- Schritte: `Setup.bat` ein zweites Mal.
+- Erwartet: keine Änderung an Dateien, Original nicht ein zweites Mal „gesichert“ (Proxy nicht als Original).
+- Ergebnis: nicht gelaufen, VM.
+
+### W3 Check
+- Schritte: `Setup-Shim.ps1 -Action Check` bei heilem Einbau, dann nach Löschen des Proxys.
+- Erwartet: heil: „in Ordnung“, Ausgang 0; Proxy fehlt: klare Meldung mit „Koop reparieren“, Ausgang ungleich 0, Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W4 Repair („Koop reparieren“, `-Action Check -Repair`)
+- Schritte: „Dateien überprüfen“ in Steam (legt die Original-DLL zurück), Spiel starten (solo, Hinweis aus dem Mod), „Koop reparieren“ doppelklicken, Spiel starten.
+- Erwartet: Hinweis „Der Koop-Teil fehlt …“ im Mod; nach der Reparatur Proxy wieder da, `net=up`, Koop geht. Ohne `steam_api64_orig.dll` aber mit bekanntem Original: Reparatur baut aus dem Original neu.
+- Ergebnis: nicht gelaufen, VM.
+
+### W5 Uninstall
+- Schritte: `Uninstall.bat`; danach Dateivergleich mit dem Stand vor W1.
+- Erwartet: Original-DLL zurück (SHA gleich `known-originals.txt`), Proxy, `net\`, `.mpold` und Marker weg; Spiel startet solo. Notweg ohne Skript: „Dateien überprüfen“.
+- Ergebnis: nicht gelaufen, VM.
+
+### W6 Smart App Control 0 (aus)
+- Schritte: Registrierungswert `VerifiedAndReputablePolicyState` = 0 nachstellen, W1.
+- Erwartet: Install ohne Rückfrage.
+- Ergebnis: nicht gelaufen, VM.
+
+### W7 Smart App Control 1 (Erzwingen)
+- Schritte: Wert = 1 nachstellen, W1.
+- Erwartet: Install bricht vor jeder Änderung ab, Meldung: Koop braucht hier eine signierte DLL; Spiel unverändert, startet solo. Danach hängt Tor E3 (Zertifikat oder Relay) an S55.
+- Ergebnis: nicht gelaufen, VM.
+
+### W8 Smart App Control 2 (Auswertung)
+- Schritte: Wert = 2 nachstellen, W1, einmal „Nein“, einmal „Ja“.
+- Erwartet: Rückfrage mit Hinweis, dass Windows später von selbst auf Erzwingen wechseln kann und das Spiel dann nicht startet. Nein: nichts verändert. Ja: Install wie W1.
+- Ergebnis: nicht gelaufen, VM.
+
+### W9 Quarantäne nachgestellt
+- Schritte: W1; nach dem Kopieren innerhalb von 10 s die Proxy-DLL löschen (wie Defender), ebenso einmal das Netzteil.
+- Erwartet: Nachprüfung nach 10 s findet die Lücke, legt das Original zurück, meldet verständlich (Defender, Ausnahme eintragen oder solo spielen); Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W10 Spiel-Update und Update-Einbauen.bat
+- Schritte: unbekannte `steam_api64.dll` (SHA nicht in der Liste) unterlegen, W1; dann `Update-Einbauen.bat` mit einem neuen Paket.
+- Erwartet: Setup weigert sich, nennt die SHA zum Weitergeben, ändert nichts. Update-Einbauen.bat baut das neue Paket ein und lässt Spielstände unberührt.
+- Ergebnis: nicht gelaufen, VM.

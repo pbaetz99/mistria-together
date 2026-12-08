@@ -133,3 +133,44 @@ user_systemctl() {
   if [[ "$TEST_MODE" == 1 ]]; then note "(Testmodus, nicht ausgeführt: systemctl --user $*)"; return 0; fi
   systemctl --user "$@"
 }
+
+# ---- Ladeteil (LD_PRELOAD-Shim) und Netzteil: gemeinsame Teile von setup-shim.sh, uninstall-shim.sh und nachpatch.sh ----
+# Alle Pfade lassen sich über Umgebungsvariablen umlenken (Test: Wegwerf-HOME).
+SHIM_DIR="${MISTRIA_SHIM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/momi}"   # hier liegt libmpshim.so (Startoption zeigt darauf)
+SHIM_SRC="${MISTRIA_SHIM_SRC:-$HERE/shim}"                                 # Paketordner mit libmpshim.so, libmpnet.so, VERSION
+GLIBC_MAX=2.34                                                             # wie GLIBC_MAX in native/shim-spike/Makefile
+EXPECTED_IMPORTS="${MISTRIA_EXPECTED_IMPORTS:-}"
+if [[ -z "$EXPECTED_IMPORTS" ]]; then
+  for EXPECTED_IMPORTS in "$HERE/expected-imports.txt" "$HERE/../native/expected-imports.txt" "$HERE/../../native/expected-imports.txt"; do
+    [[ -f "$EXPECTED_IMPORTS" ]] && break
+  done
+fi
+
+# Steam-Importe der Spiel-Datei gegen die Liste: setzt IMPORT_MISSING und IMPORT_NEW (Leerzeichen-getrennt).
+# Rückgabe 0 = gleich, 1 = anders, 2 = Datei fehlt, nicht lesbar oder Liste fehlt.
+check_imports() {
+  local bin="$GAME/FieldsOfMistria" have want
+  IMPORT_MISSING="" IMPORT_NEW=""
+  [[ -f "$bin" && -f "$EXPECTED_IMPORTS" ]] || return 2
+  have=$(nm -D --undefined-only "$bin" 2>/dev/null | awk '{print $NF}' | sed 's/@.*//' | grep -E '^Steam' | sort -u) || true
+  want=$(grep -E '^Steam' "$EXPECTED_IMPORTS" | sort -u)
+  [[ -n "$have" ]] || return 2
+  IMPORT_MISSING=$(comm -13 <(echo "$have") <(echo "$want") | tr '\n' ' ')
+  IMPORT_NEW=$(comm -23 <(echo "$have") <(echo "$want") | tr '\n' ' ')
+  [[ -z "$IMPORT_MISSING$IMPORT_NEW" ]]
+}
+game_import_die() { # Abbruchsatz zu einem Rückgabewert von check_imports
+  if (( $1 == 2 )); then
+    die "Die Spieldatei FieldsOfMistria fehlt oder ist nicht lesbar. Bitte in Steam die Spieldateien überprüfen lassen (Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen) und noch einmal starten. Es wurde nichts verändert."
+  fi
+  die "Diese Spielversion kennt das Koop-Paket noch nicht (Steam-Aufrufe geändert. Fehlen: ${IMPORT_MISSING:-keine}; neu: ${IMPORT_NEW:-keine}). Es wurde nichts verändert, das Spiel läuft wie vorher. Bitte sag Bescheid, dann kommt ein Update."
+}
+# Höchste glibc-Version, die eine Datei braucht (leer = keine).
+glibc_ceiling() { objdump -T "$1" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 | cut -c7- || true; }
+glibc_ok() { local top; top=$(glibc_ceiling "$1"); [[ -z "$top" || "$(printf '%s\n%s\n' "$top" "$GLIBC_MAX" | sort -V | tail -n 1)" == "$GLIBC_MAX" ]]; }
+# Datei nur schreiben, wenn sie anders ist (zweiter Lauf ändert nichts); erst daneben, dann umbenennen.
+put_file() { # quelle ziel
+  cmp -s "$1" "$2" 2>/dev/null && return 0
+  mkdir -p "$(dirname "$2")"
+  cp -f "$1" "$2.new" && chmod 755 "$2.new" && mv -f "$2.new" "$2"
+}
