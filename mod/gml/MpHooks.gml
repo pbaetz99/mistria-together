@@ -237,14 +237,18 @@ function mp_hook_install() {
 // Pathfinding.gml:112 crashes the game when the Rust map graph has no route. The graph has no link from player_home or the
 // farm to the town (lab 4.5 F1), and it refuses blocked or off-grid cells: a villager sent there made the game stop, on the
 // joiner's screen (S07 rot 1 to 3: "cannot get to their destination", "bad object undefined").
-// Without a route the villager does not walk (K4, docs/v6-hooks-spike.md). Within one place she stays where she is in the room the
-// player stands in (itinerary item start, start, 0; the schedule counts it as arrived, the next schedule step or the host's rows put it
-// right), elsewhere she is simply there (item end, end, 0: no instance sees the jump; an item from one place to another would hand the
-// target's coordinates to the local path of the loaded room, PathfindingUtils.gml:35-43). A villager in the room sent to another place
-// leaves with her data: her body is removed (see below). In a scene (MIST) the game's own path runs. With the role off the game is
-// untouched. Logged once per villager and day.
+// Without a route the villager does not walk (K4, docs/v6-hooks-spike.md): in the room the player stands in it stays where
+// it is (itinerary item start, start, 0; the schedule counts it as arrived, the next schedule step or the host's rows put it
+// right), outside the room it is simply there (item end, end, 0: no instance sees the jump; an item from one place to
+// another would hand the target's coordinates to the local path of the loaded room, PathfindingUtils.gml:35-43).
+// This also covers the wedding-day crash of stab/5.5 (a villager standing in the room, her target in another place, no map route):
+// she stays, no jump, no fade, no agent call (lab 08.12.2026: fresh body and one that walked before, both without "bad object" and
+// "Database mismatch"; tests/lab/runs/2026-12-08-merge55b.md). In a scene (MIST) the game's own path runs, except in the time jump
+// at its end. With the role off the game is untouched. Logged once per villager and day.
 function mp_hook_map_path(_from, _to) {
-    if (MIST != undefined && MIST.is_running()) { return self.__mp_map_path(_from, _to); }
+    // A scene's own walks use the game's path; but the time jump at the end of a scene (clean_up_scene, Mist.gml:947) runs while MIST is
+    // still running and walks every villager through this function: that one is ours (IN_NPC_TIME_JUMP).
+    if (MIST != undefined && MIST.is_running() && !IN_NPC_TIME_JUMP) { return self.__mp_map_path(_from, _to); }
     var _none = false;
     try {
         if (mt_role() != "off") {
@@ -253,34 +257,21 @@ function mp_hook_map_path(_from, _to) {
         }
     } catch (_e) { _none = true; }
     if (!_none) { return self.__mp_map_path(_from, _to); }
-    // Two places apart (stab/5.5, wedding-day crash): the subtree fades an instance in the room through its agent (PathfindingSubTree.gml:50 ->
-    // move_along_path): a villager that never walked has no itinerary there (bad object undefined, PathfindingAgent.gml:60), one that did
-    // stops on "Database mismatch" (PathfindingUtils.gml:8), because the jump below has moved her data to the target. Her body leaves with her
-    // data, so it is removed. Only when the game takes that branch (same test as PathfindingSubTree.gml:35 and :48). Within one place there
-    // is no jump: in the room the player stands in she stays where she is (S07), elsewhere she is simply at the target.
     var _here = _from.location_id == CURRENT_LOCATION_ID;
-    var _jump = _from.location_id != _to.location_id;
-    var _leaves = _jump && _to.location_id != CURRENT_LOCATION_ID;
-    var _stays = _here && !_jump;
-    mp_probe(_stays ? "map_path_stay" : "map_path_none");
-    try { // the removal, the log and the name search must not end the game from inside the shell; the answer below does not depend on them
+    mp_probe(_here ? "map_path_stay" : "map_path_none");
+    try { // the log and the name search must not end the game from inside the shell; the answer below does not depend on them
         var _who = "?";
-        var _idx = -1;
-        for (var _i = 0; _i < NpcId.LEN; _i++) { if (NPCS[_i].location_position == _from) { _who = string(_i); _idx = _i; break; } }
-        if (_leaves && _idx >= 0) {
-            var _obj = npc_id_to_gm_obj_id(_idx);
-            if (instance_exists(_obj)) { mp_npc_drop(_obj); }
-        }
+        for (var _i = 0; _i < NpcId.LEN; _i++) { if (NPCS[_i].location_position == _from) { _who = string(_i); break; } }
         var _seen = global[$ "mp_wayfail_seen"] ?? {};
         var _key = _who + "@" + string(CALENDAR.time);
         if (_seen[$ _key] == undefined) {
             global.mp_wayfail_seen = _seen;
             _seen[$ _key] = true;
             show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id)
-                + " (villager " + _who + ", " + (_stays ? "stays" : (_leaves && _here ? "leaves the room" : "arrives at once")) + ")");
+                + " (villager " + _who + ", " + (_here ? "stays" : "arrives at once") + ")");
         }
-    } catch (_e2) { show_debug_message("[MT] no map route handling failed: " + string(_e2)); }
-    var _at = _stays ? _from : _to;
+    } catch (_e2) { show_debug_message("[MT] no map route log failed: " + string(_e2)); }
+    var _at = _here ? _from : _to;
     var _items = List();
     _items.push(new ItineraryItem(_at, _at, 0));
     return new Itinerary(_items);

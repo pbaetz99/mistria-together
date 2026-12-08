@@ -145,6 +145,8 @@ instance_main          = "main"
 
 # Toast when a story scene waits until the other player is here too ({} = their name)
 scene_waiting          = "Waiting for {} to arrive..."
+# Same, while the other player is in the room with a menu or window open ({} = their name)
+scene_waiting_window   = "Waiting for {} to close their window..."
 # Same, while the other player is not connected ({} = their name, or "Your partner")
 scene_waiting_off      = "{} is not connected. This scene waits until you're both here."
 

@@ -14,7 +14,7 @@ global.mp_remote_data     = undefined;
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
-#macro MP_CLOCK_BACK minutes(5)  // her clock this far ahead of the host's text is a load of an earlier save by him (her hold keeps it at most a text interval ahead; stale texts are seconds)
+#macro MP_CLOCK_BACK minutes(5)  // the host's clock text going back this far (and her clock this far ahead of it) is a load of an earlier save by him
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
 #macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
@@ -529,15 +529,20 @@ function mp_read_state() {
             var s = players[i];
             if s[$ "whost"] != true { continue; }
             mp_day_remember_host(s);
+            // His clock text going back by itself is a load of an earlier save by him; her own jump (recipe, oversleeping, the end of a scene
+            // she played alone) only puts HER clock ahead of his text, and then her hold waits for him.
+            var _hostback = is_numeric(s[$ "clk"]) && global[$ "mp_host_clk_seen"] != undefined && s.clk < global.mp_host_clk_seen - MP_CLOCK_BACK;
+            if is_numeric(s[$ "clk"]) { global.mp_host_clk_seen = s.clk; }
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
-            // Her clock never goes back (the game refuses that itself, Clock.set_time; the villagers' schedule follows it): a text ahead
+            // Her clock goes back only with the host's load of an earlier save (_hostback), else never (the game refuses that itself,
+            // Clock.set_time; the villagers' schedule follows it): a text ahead
             // of her clock is taken, one level with it or behind it (her clock runs on between his writes, and while a menu stops his
             // clock) stops her clock with the game's own time stop until his time passes hers (lab 07.12.2026: 20 steps back per second).
-            _follow = global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true && CLOCK != undefined
+            _follow = global.mp_host_cal == CALENDAR.time && is_numeric(s[$ "clk"]) && s.clk >= hours(6) && s.clk <= hours(26) && s[$ "zz"] != true && CLOCK != undefined
                 && !mp_asleep() && (CLOCK[$ "time_stopped"] != true || global.mp_clk_held);
             if _follow {
-                if s.clk < CLOCK.time - MP_CLOCK_BACK {
+                if _hostback && s.clk < CLOCK.time - MP_CLOCK_BACK {
                     // The host loaded an earlier save of this day: his world is the truth, so her clock goes back with it (set directly: the
                     // game refuses Clock.set_time backwards; same as mp_joiner_day_tick). Without this the hold below lasts until he catches up.
                     CLOCK.time = s.clk;

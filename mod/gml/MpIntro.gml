@@ -1,11 +1,13 @@
 // Scenes together. Each player watches a scene in their own game; the mod keeps both games in step.
 // - Lockstep (any scene both run, from the prologue on): whoever advances a line advances it for both, a choice
 //   counts for both, a skip skips both. An event applies only on the same scene, on the line before it (own
-//   counter n-1) and while the textbox waits for input; anything else is dropped, no queue. Whoever is behind
+//   counter n-1) and while the textbox waits for input; a step that is early waits in a short queue (mp_scene_apply_adv), a
+//   step of another scene or a line she has passed is dropped. Whoever is behind
 //   reads at their own pace and is carried along again once the other one waits.
 // - Gate: in a co-op session (role host or join) no scene starts for one player alone, connected or not. It waits
 //   ("Waiting for {}...", or "{} is not connected...") and starts on both once the partner stands in the room. The
-//   player is never held: she walks on, and walking away is the way out. Three ways to wait, one gate:
+//   player is not held: she walks on, and walking away is the way out (the only window with no way out is the one for the partner's
+//   own wedding or birth, mp_own_wait_tick). Three ways to wait, one gate:
 //   a trigger object is re-armed; a quest area is switched off for the quest check meanwhile (mp_qhold_*); any other
 //   start (talk, seal, statue, key door) cannot be asked for again, so it is remembered as a due scene and started
 //   by the mod (mp_scene_due_*). Left alone (docs/PLAN-SCENES-TOGETHER.md): solo play, the intro and the own pet,
@@ -151,7 +153,8 @@ function mp_scene_gate(_sc) {
     if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
     var _p = mp_scene_partner();
     if (_p != undefined && mp_scene_partner_here(_p, _sc)) { return "go"; } // she came after the click: both start
-    return mp_scene_solo_is(_sc) ? "" : "wait"; // her own choice, never a timer
+    // her own choice, never a timer; but not while she stands in the room behind a window of hers (the scene starts on both when it closes)
+    return (mp_scene_solo_is(_sc) && !(_p != undefined && mp_scene_partner_window_here(_p))) ? "" : "wait";
 }
 
 // Played for good, or (a scene that repeats, like a festival morning) played today (Mist.gml:288-292).
@@ -170,6 +173,11 @@ function mp_scene_blocked() {
 function mp_scene_partner_here(_p, _sc) {
     var _pcs = _p[$ "cs"] ?? "";
     return _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && ((_pcs == "" && _p[$ "pw"] != true) || _pcs == _sc);
+}
+
+// Partner is in this room, awake, with a window of hers open (not yet "here" for a start, but not away either: no "Play alone").
+function mp_scene_partner_window_here(_p) {
+    return _p[$ "location_id"] == CURRENT_LOCATION_ID && _p[$ "zz"] != true && _p[$ "pw"] == true && (_p[$ "cs"] ?? "") == "";
 }
 
 function mp_scene_trigger_here(_sc) {
@@ -240,9 +248,10 @@ function mp_scene_wait(_sc) {
 // The same text at most every 10 s. Not connected: the scene waits all the same, the text says why.
 function mp_scene_wait_toast() {
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
-    var _text = (mp_scene_partner() != undefined)
-        ? mt_tr("scene_waiting", [mt_partner_name()])
-        : mt_tr("scene_waiting_off", [mp_presence_name() ?? mt_partner_name_start()]); // the name is remembered after a drop
+    var _p = mp_scene_partner();
+    var _text = (_p == undefined)
+        ? mt_tr("scene_waiting_off", [mp_presence_name() ?? mt_partner_name_start()]) // the name is remembered after a drop
+        : mt_tr(mp_scene_partner_window_here(_p) ? "scene_waiting_window" : "scene_waiting", [mt_partner_name()]);
     create_notification(ANCHOR.wrap_for_local(_text), MP_SCENE_TOAST_DUCK);
 }
 
@@ -586,7 +595,8 @@ function mp_intro_on_adv(_ev) {
 // while a box only takes a tap once it has settled): applied at arrival only, all but the first of a burst were lost.
 function mp_scene_apply_adv(_ev) {
     var _st = global.mp_scene;
-    if _st.sc == "" || _ev[$ "sc"] != _st.sc || !is_numeric(_ev[$ "n"]) || _ev.n <= _st.n { return; }
+    // a step beyond the queue's reach (or no number: NaN fails both tests) would stay at its head and hold every real step of the scene
+    if _st.sc == "" || _ev[$ "sc"] != _st.sc || !is_numeric(_ev[$ "n"]) || !(_ev.n > _st.n && _ev.n <= _st.n + MP_SCENE_PEND_MAX) { return; }
     if array_length(_st.pend) >= MP_SCENE_PEND_MAX { show_debug_message("[MT] scene pend full, step " + string(_ev.n) + " dropped"); return; }
     array_push(_st.pend, _ev);
 }
@@ -678,14 +688,16 @@ function mp_scene_hold_end() {
 // The partner's own wedding or birth plays in her game alone (MP_OWN_SCENES: it is hers, her wake-up starts it and her game holds
 // the people for it). Scenes are never played next to a player who walks about, so this one stands behind a window with no button
 // until the scene ends: the clock stands still for it anyway (mp_clk_hold). It ends with the partner's scene, her leaving or
-// dropping, a scene of our own, or after MP_OWN_WAIT_FRAMES; then it never opens again for the same scene.
-global.mp_own_wait = global[$ "mp_own_wait"] ?? { p: undefined, f: 0, sc: "" };
+// dropping, a scene of our own, or when MP_OWN_WAIT_FRAMES of the day are used up; then it does not open again that day.
+global.mp_own_wait = global[$ "mp_own_wait"] ?? { p: undefined, f: 0, sc: "", day: -1 };
 
 function mp_own_wait_tick() {
     var _w = global.mp_own_wait;
     var _pa = mp_scene_partner();
     var _sc = (_pa != undefined) ? string(_pa[$ "cs"] ?? "") : "";
-    if _sc != _w.sc { _w.sc = _sc; _w.f = 0; } // a new scene (or none): the count starts again
+    // The budget is per day, not per scene: a partner whose scene state flips would otherwise reopen the window for good.
+    if _w.day != CALENDAR.time { _w.day = CALENDAR.time; _w.f = 0; }
+    _w.sc = _sc;
     var _on = array_contains(MP_OWN_WAIT_SCENES, _sc) && mt_role() != "off" && instance_exists(obj_ari)
         && mp_scene_id() == "" && _w.f <= MP_OWN_WAIT_FRAMES;
     if _w.p != undefined {

@@ -140,7 +140,8 @@ function mp_scene_solo_tick() {
     }
     var _sc = (mt_role() != "off" && _st.solo == "" && mp_scene_rule()) ? mp_scene_tp_waiting() : "";
     var _pp = mp_scene_partner();
-    if _sc != "" && _pp != undefined && mp_scene_partner_here(_pp, _sc) { _sc = ""; } // she is here: the scene starts on both, nothing to ask
+    // she is here, or in the room behind a window of hers: the scene starts on both, nothing to ask (leaving the room stays the way out)
+    if _sc != "" && _pp != undefined && (mp_scene_partner_here(_pp, _sc) || mp_scene_partner_window_here(_pp)) { _sc = ""; }
     if _sc != _t.sc {
         if _t.p != undefined { _t.p.close(); _t.p = undefined; } // the wait ended or moved on
         _t.sc = _sc;

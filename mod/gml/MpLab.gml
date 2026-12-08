@@ -1958,6 +1958,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_wayfail", mp_lab_wayfail, { description: "S07: send a villager on a walk without a map path: name loc x y" });
         mmapi_debug_register_fn("mp_lab_npc_misplace", mp_lab_npc_misplace, { description: "S07: move a villager's data to another room, instance stays: name loc brain" });
+        mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager's data at room _loc and spot x y without a walk (her body appears when the player enters that room): name loc x y" });
         mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
@@ -1979,6 +1980,16 @@ function mp_lab_npc_walk(_name, _loc, _x, _y) {
     _n.brain.ticks_until_run = 0;
     _n.brain.blackboard.set("next_location", new LocationPosition(string_to_location_id(_loc), Vec2(_x, _y)));
     return "sent";
+}
+
+// A villager's data at _loc (name or number), _x, _y, no walk and no hook: her body appears when the player enters that room.
+function mp_lab_npc_put(_name, _loc, _x, _y) {
+    var _lid = is_real(_loc) ? _loc : try_string_to_location_id(string(_loc));
+    if _lid == undefined { return "unknown room"; }
+    var _n = NPCS[string_to_npc_id(_name)];
+    _n.location_position = new LocationPosition(_lid, Vec2(_x, _y));
+    _n.brain_dead = true; // else her brain may plan a walk from the new spot the moment her body spawns (lab: "Attempted to path out of bounds", Pathfinding.gml:173)
+    return "put";
 }
 
 // F1 diagnosis: map path house -> town from the bed and from free spots the game picks for a roommate (player_home_random_position).

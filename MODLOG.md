@@ -1367,3 +1367,10 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: `obj_mp_ghost` (Geben, Kuss, Fragen, Antrag) gewann gegen einen Bewohner in Reichweite (12 px) sobald sie spaeter entstanden und naeher dran war; G und E gingen dann an sie, nicht an den Bewohner.
 - Fix (MpPartner.gml `mp_ghost_yields`, obj_mp_ghost.gml): jede Bedingung der Figur fragt zusaetzlich, ob die Wahl des Spiels ohne sie einen Kandidaten mit hoeherer `selection_priority` ergibt; dann gibt sie nach. Waehrend der Frage beantwortet sie sich selbst mit "gibt nach" (`mp_gy.busy`), so bleibt sie aus der Probewahl. Kein Bewohner in Reichweite: Figur bleibt Ziel wie vorher.
 - Laborhelfer `mp_lab_pick_target` (MpLab.gml): Wahl des Spiels, Kandidatenfolge und Abstaende.
+
+## 08.12.2026 merge55b: Nachlauf zum Merge stab/5.5 (Zweig v6/merge-stab55)
+- `release/1.0` (5d9245c) hineingeholt. Review-Befunde B1 bis B8 bearbeitet, Bericht `tests/lab/runs/2026-12-08-merge55b.md`.
+- Haken `mp_hook_map_path` wieder wie `release/1.0` (Bewohnerin bleibt im Raum, auch bei Ziel in anderem Ort): Hochzeitstag-Probe auf dem reinen Haken war grün (frische und vorher gelaufene Instanz), die Entfernung des Körpers war nicht nötig. Neu nur `!IN_NPC_TIME_JUMP` für den Zeitsprung am Szenenende.
+- Uhr der Joinerin geht nur zurück, wenn der Uhrtext des Hosts selbst zurückgeht (Laden eines früheren Stands); eigene Sprünge der Joinerin werden gehalten (K4).
+- "Play alone" erscheint nicht und gilt nicht, solange die Partnerin mit offenem Fenster im Raum steht; eigener Toast "Waiting for {} to close their window...".
+- Labor: `mp_lab_npc_put` (Daten einer Bewohnerin setzen). Regeln: `mp_lab_npc_put` + Raumwechsel kann stoppen, `mist run wedding` nie in der Stadt, `mp_lab_role` und `mp_lab_goto` nie ohne Argument.
