@@ -669,7 +669,7 @@ function mp_scene_hold_end() {
 
 // ---------------------------------------------------------------- partner's own scene
 
-// The partner's own wedding or birth plays in her game alone (MP_OWN_SCENES: it is hers, her wake-up starts it and her game holds
+// The partner's own wedding, birth or animal judging plays in her game alone (MP_OWN_SCENES: it is hers, her wake-up starts it and her game holds
 // the people for it). Scenes are never played next to a player who walks about, so this one stands behind a window with no button
 // until the scene ends: the clock stands still for it anyway (mp_clk_hold). It ends with the partner's scene, her leaving or
 // dropping, a scene of our own, or after MP_OWN_WAIT_FRAMES; then it never opens again for the same scene.

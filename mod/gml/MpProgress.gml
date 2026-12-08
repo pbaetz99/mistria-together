@@ -101,6 +101,8 @@ function mp_prog_personal_rule(_name) {
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
                 "has_ever_fainted")) { return true; }
     if (string_copy(_name, 1, 4) == "rjt_") { return true; }
+    // each player judges her own animal: the name and kind the festival stand wrote are hers
+    if (string_ends_with(_name, "_animal_festival_name") || string_ends_with(_name, "_animal_festival_type")) { return true; }
     // NPC schedule simulation runs on each machine; do not overwrite it
     return string_ends_with(_name, "_eating")
         || string_ends_with(_name, "_drinking")
