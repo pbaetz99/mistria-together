@@ -122,7 +122,7 @@ public sealed partial class DiagReporter
         return new JsonObject { ["v"] = 1, ["kind"] = "env", ["sum"] = $"sac={sac} av={av} build={build}", ["sac"] = sac, ["av"] = av, ["build"] = build };
     }
 
-    /// <summary>Reports queued for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it.</summary>
+    /// <summary>Queued reports for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it. The env report is the exception: it is kept across hosts and goes to every host she joins.</summary>
     public void BeginSession(string target)
     {
         lock (_gate)
