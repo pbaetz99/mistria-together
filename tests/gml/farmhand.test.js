@@ -13,9 +13,10 @@ Object.assign(g, {
     GAME_VERSION: '1', MT_VERSION: '5.5.0',
     string: (v) => String(v), irandom: () => 42, global: {}, string_char_at: (s, i) => s.charAt(i - 1), mp_random_hex: () => 'cafe0001',
 });
-const KNOWN = { asset: ['eyes_default'], item: ['axe_worn', 'turnip'], letter: ['hello', 'bye'], perk: ['p1'], skill: ['farming'], location: ['farm'], date: ['d1'], npc: ['n1'], animal: ['mistmare'], infusion: ['sharp'], sex: ['female', 'male'], renown: ['gold', 'museum_donation', 'quest'], quest: ['q1'] };
+const realSettle = g.mt_fh_settle; // a later test replaces it
+const KNOWN = { asset: ['eyes_default'], item: ['axe_worn', 'turnip'], letter: ['hello', 'bye'], perk: ['p1'], skill: ['farming'], location: ['farm'], date: ['d1'], npc: ['n1'], animal: ['mistmare'], infusion: ['sharp'], sex: ['female', 'male'], renown: ['gold', 'museum_donation', 'quest'], quest: ['q1'], song: ['s1'], bell: ['default', 'school_bell'] };
 const has = (kind, name) => (KNOWN[kind] ?? []).includes(name);
-const sane = (it, n) => n <= 99;
+const sane = (it, n) => (n <= 99 ? 0 : 2); // 0 fine, 1 drops, 2 stack too big
 const slot = (id, n = 1) => ({ required_tags: [], item: id ? { item_id: id } : undefined, count: id ? n : 0 });
 const bag = (n = 30) => Array.from({ length: n }, () => slot());
 const armor = () => Array.from({ length: 5 }, () => slot());
@@ -200,10 +201,10 @@ test('H6: the bag keeps its start size, the armor has exactly five slots, tags a
     f = fig(); f.inv.inventory[0].required_tags = Array.from({ length: 17 }, () => 'a'); assert.equal(check(f).ok, false);
 });
 
-test('H6: a stack over the item maximum drops with a warning, an item with count 0 is bad', () => {
+test('S49-5: a stack over the item maximum makes the figure bad (nothing is dropped quietly), an item with count 0 is bad', () => {
     let f = fig(); f.inv.inventory[0] = slot('axe_worn', 999);
     let r = check(f);
-    assert.equal(r.ok, true); assert.equal(r.warns.length, 1); assert.equal(r.sec.inv.inventory[0].item, undefined);
+    assert.equal(r.ok, false); assert.match(r.bad.inv, /inventory/);
     f = fig(); f.inv.inventory[0] = { required_tags: [], item: { item_id: 'axe_worn' }, count: 0 };
     assert.equal(check(f).ok, false);
 });
@@ -361,4 +362,93 @@ test('M2: the epoch comes from the random hex helper', () => {
     g.mp_random_hex = () => 'deadbeef';
     g.global.mp_fh_ep = undefined;
     assert.equal(g.mt_fh_epoch(), 'deadbeef');
+});
+
+test('S49-3: a section without a key apply reads is bad; a figure that sets nothing is no figure', () => {
+    for (const mut of [(f) => { f.id = {}; }, (f) => { delete f.id.pronouns; }, (f) => { delete f.inv.armor; }, (f) => { delete f.look.preset_index_selected; },
+        (f) => { f.core = {}; }, (f) => { f.mail = {}; }, (f) => { f.mount = {}; }]) {
+        const f = fig(); mut(f);
+        assert.equal(check(f).ok, false);
+    }
+    for (const f of [{}, { home: { dir: 1 } }, { cheats: { a: 1 } }]) {
+        const r = check(f);
+        assert.equal(r.ok, false);
+        assert.equal(r.bad['*'], 'no section');
+    }
+    assert.equal(check({ inv: fig().inv }).ok, true); // a partial figure with whole sections still counts
+});
+
+test('S49-3: the day section no longer needs the flags apply reads (apply reads them with [$])', () => {
+    assert.equal(check({ day: { ate_soup: true }, id: fig().id }).ok, true);
+});
+
+test('S49-4: pronouns, songs, the bell and the quest artifacts are checked field by field', () => {
+    for (const mut of [(f) => { f.id.pronouns = { eng: 5 }; }, (f) => { f.id.pronouns = []; }, (f) => { f.id.pronouns = { eng: 'x'.repeat(41) }; },
+        (f) => { f.book.song_overrides = { farm: 5 }; }, (f) => { f.book.dyn_song_overrides = []; }, (f) => { f.book.bell_sound = 7; },
+        (f) => { f.book.quest_artifacts = { a: [1] }; }, (f) => { f.book.quest_artifacts = { a: { b: {} } }; }, (f) => { f.book.quest_artifacts = { ['k'.repeat(65)]: 1 }; }]) {
+        const f = fig(); mut(f);
+        assert.equal(check(f).ok, false);
+    }
+    const f = fig();
+    f.book.song_overrides = { farm: 's1', nowhere: 's1', ['farm']: 's1' }; f.book.song_overrides.n = 'bad';
+    f.book.dyn_song_overrides = { 12: 's1', x: 's1', 13: 'nope' };
+    f.book.bell_sound = 'school_bell';
+    f.book.quest_artifacts = { festival_small_placeable: { item: 'axe_worn' }, festival_selected_small_animal: 3, festival_cosmetic: null };
+    const r = check(f);
+    assert.equal(r.ok, true);
+    assert.deepEqual(Object.keys(r.sec.book.song_overrides), ['farm']);
+    assert.deepEqual(Object.keys(r.sec.book.dyn_song_overrides), ['12']);
+    assert.equal(r.sec.book.bell_sound, 'school_bell');
+    assert.equal(r.sec.book.quest_artifacts.festival_selected_small_animal, 3);
+    assert.deepEqual(r.sec.book.quest_artifacts.festival_small_placeable, { item: 'axe_worn' });
+    const u = fig(); u.book.bell_sound = 'gone';
+    const ru = check(u);
+    assert.equal(ru.ok, true); assert.equal(ru.sec.book.bell_sound, undefined); assert.equal(ru.warns.length, 1);
+});
+
+test('S49-4: the bars and their maxima start above 0', () => {
+    for (const k of ['health_current', 'base_health', 'base_stamina']) {
+        const f = fig(); f.core.stats[k] = 0;
+        assert.equal(check(f).ok, false, k);
+    }
+    const f = fig(); f.core.stats.stamina_current = 0; f.core.stats.mana_max = 0;
+    assert.equal(check(f).ok, true);
+});
+
+test('S49-5: gold in a pouch above the loot cap, a date photo and a plain stack are kept', () => {
+    let f = fig(); f.inv.inventory[0].item.gold_to_gain = 5000; f.inv.inventory[2].item.date_photo = 7;
+    let r = check(f);
+    assert.equal(r.ok, true); assert.deepEqual(r.warns, []);
+    assert.equal(r.sec.inv.inventory[0].item.gold_to_gain, 5000);
+    assert.equal(r.sec.inv.inventory[2].item.date_photo, 7);
+    for (const v of [1.5, -2, 'x', 1e9]) { f = fig(); f.inv.inventory[0].item.date_photo = v; assert.equal(check(f).ok, false, String(v)); }
+    f = fig(); f.inv.inventory[0].item.gold_to_gain = -1; assert.equal(check(f).ok, false);
+});
+
+test('S49-2: only a joiner sets the figure: after a leave (role off) the next world copy sets nothing', () => {
+    let applied = 0;
+    Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'off', mt_fh_apply: () => { applied++; return { ok: true, applied: ['id'], failed: [], bad: {}, warns: [] }; }, show_debug_message: () => {} });
+    g.mt_fh_reset();
+    const r = g.mt_fh_snapshot_apply({ farmhand: { ep: 'e5', state: 'known', seen: true, fig: { id: {} } } });
+    assert.equal(r, undefined);
+    assert.equal(applied, 0);
+    assert.equal(g.global.mp_fh_ep_applied, undefined);
+});
+
+test('S49-8: a figure file that does not match the save is used but reported, on the host and for the joiner', () => {
+    const notes = [];
+    Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', mt_fh_notice: (k) => notes.push(k), show_debug_message: () => {},
+        mt_fh_apply: () => ({ ok: true, applied: ['id'], failed: [], bad: {}, warns: [] }) });
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { ep: 'e6', state: 'known', stale: true, seen: true, fig: { id: {} } } });
+    assert.deepEqual(notes, ['fh_stale']);
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { ep: 'e7', state: 'known', stale: false, seen: true, fig: { id: {} } } });
+    assert.deepEqual(notes, ['fh_stale']);
+    Object.assign(g, { mmapi_log_warn: () => {}, MT_MOD: 'm', CALENDAR: { time: 5 }, CLOCK: { time: 6 } });
+    g.mt_fh_settle = realSettle;
+    g.mt_fh_reset();
+    g.global.mp_fh_cands = [{ file: { fp: { wcal: 99, wclk: 1 }, figs: [] }, gen: 0 }];
+    g.mt_fh_settle();
+    assert.deepEqual(notes, ['fh_stale', 'fh_stale']);
 });

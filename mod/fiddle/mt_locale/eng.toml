@@ -103,6 +103,9 @@ closed_alone           = "Keep playing alone"
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
 
+# Toast when the character saved with this game does not belong to its world state (the save was replaced from outside)
+fh_stale               = "The saved character for this game does not match the world, so items may be doubled or missing."
+
 # Toast when your character from the host's save is damaged and cannot be used: you leave the session (the world copy is still in this game, so do not save it)
 fh_leave               = "Your character from the host's save could not be loaded, so you left the session. Go back to the title screen without saving."
 
