@@ -1308,3 +1308,13 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Bekannte Grenzen: Ein Partner mit 5.5.0 wird vom Host der 5.5.1 nicht getrennt (der Host sendet nur keine Ereignisse); 5.5.0 und 5.5.1 sperren sich gegenseitig, auch ohne Paket; das Bündel aktualisiert das Paket nicht von selbst.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
 - REFINE LATER: Paket-Version im Hauptmod prüfen (Hauptmod 5.5.1 mit altem Paket); Windows-Setup mit `-Ext` im echten Windows testen; Hinweis im Spiel, wenn nur das Paket ohne Hauptmod liegt (toter Ordner).
+
+### 08.12.2026 – Abnahme 5.5.1 mit Ext-Paket (Zweig spike/ext-slice1, HEAD fc38a78, Labor 3)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc2-on.md`, Status `docs/ext-poc/STATUS-SLICE1-ACC2-ON.md`, Fotos `docs/ext-poc/slice1/acc2-on-*.png` und `acc2-off-*.png` (Hauptordner).
+- Ergebnis: Einspielen, Schalter aus (0 `zz_mt` im Protokoll), Schalter an, Titelweg Co-op, Brief (Abkürzung `mp_lab_dorf mail`), Szene 1, Tor, Reparatur mit echtem Truhenmenü (Kiste 20/20), Bauleiterin, Szene 2, Läden (Krämer kauft, Schmied um 16:30 geschlossen), Schlaf, Neuladen: bestanden. F6 und F2 bestanden (Host: "ext mismatch", "world copy not sent"; Stand der Joinerin byteweise gleich, Prüfsumme 711a0aac5229d88e).
+- Regel Labor: `hold.sh` nimmt Sekunden (400 statt 0.4 hielt die Taste 6 Minuten); `mp_lab_role` nie ohne Wert (setzt aus).
+- Regel Labor: Läden zum Stand mit `mp_xl_shop near <store> -6,22`, Taste hoch 0.25 s, dann E; Ansehen der Quest erscheint erst am Morgen danach.
+- Regel Labor: Nachweis "Weltkopie gesendet" im Host-Spielprotokoll: "world snapshot written"; "world copy not sent" bei abweichender Ext-Kennung.
+- Befunde (nur dokumentiert): Host zeigt nach F6 "Reconnecting..."/"Waiting for partner" ohne Grund; Brief-Anrede und Hinweisnamen vertauscht; Sprechername Foreman/Adeline wechselt; Uhr b 10 Minuten hinter a nach Neuverbindung (Spur stab55).
+- Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-acc2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 6e4e437a), Vergleich leer.
+- REFINE LATER: Host-Hinweis bei Ext-Abweichung mit Grund; Brief natürlich abwarten; Schmied im offenen Zustand; Namen in Hinweisen auf Partner statt eigenen Namen.
