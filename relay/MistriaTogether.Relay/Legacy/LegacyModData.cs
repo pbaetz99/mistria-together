@@ -67,7 +67,6 @@ public static class LegacyModData
                         else // only a 4.x file that changed since the round before counts: an old value the new side wrote back must not win
                             byContent = mine is not null && theirs is not null && state.TryGetValue(rel, out var known) && known == theirs
                                 && !(state.TryGetValue(OldKey + rel, out var seen) && seen == mine);
-                        dirty |= Remember(state, OldKey + rel, mine);
                     }
                     if (byAge || byContent)
                     {
@@ -79,6 +78,8 @@ public static class LegacyModData
                             ? $"4.x changed {rel} later; took the newer one (the other is kept as .pre-{stamp})"
                             : $"4.x changed {rel} after the last copy and the new file was not changed since; took the 4.x one (the other is kept as .pre-{stamp})");
                     }
+                    else if (theirs is not null)
+                        dirty |= Remember(state, OldKey + rel, mine); // seen only once decided: an unreadable target or a failed move leaves the 4.x file undecided for the next round
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
