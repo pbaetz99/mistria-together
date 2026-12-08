@@ -144,6 +144,8 @@ function mp_world_serialize() {
     global.mp_snap_jack = snapshot.joiner_ack; // and hers after her mark in her list (mp_ev_ack)
     mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     mp_ich_snapshot_build(snapshot);      // chests in rooms the game does not save (MpChests.gml)
+    var _fh = mt_fh_snapshot_part();      // her figure from the host's file, only with the config key farmhand (MpFarmhand.gml)
+    if (_fh != undefined) { snapshot.farmhand = _fh; }
     save_text_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, json_stringify(snapshot)); // compact, as out.json: save_json_file pretty-prints 2 MB on the main thread
     show_debug_message("[MT] world snapshot written: "
         + string(array_length(locations)) + " locations, "
@@ -506,6 +508,7 @@ function mp_world_apply(snapshot) {
     mp_reinsert_turn_in_boxes(_turn_in_boxes);
     mp_ich_snapshot_apply(snapshot);
     mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
+    mt_fh_snapshot_apply(snapshot);       // her figure from the host's save, after the shared gold and renown are in (MpFarmhand.gml)
 
     if header != undefined {
         var _hs = 0;

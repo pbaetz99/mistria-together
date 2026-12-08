@@ -2,6 +2,26 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+
+## 08.12.2026 – S49 Teilpaket 1: Figur im Host-Stand (Zweig v6/s49-hoststand, Labor 3)
+
+- Gebaut: `mod/gml/MpFarmhand.gml` (Prüfer, Lesen, Anwenden, Beidatei, Schnappschuss-Teil), Haken in `MpWorld.gml`, `MpBoot.gml`, `MpMenu.gml` (Schalter `farmhand`, Standard aus). Lauf und Fälle: `tests/lab/runs/2026-12-08-s49.md`, Fotos `docs/v6/s49/`.
+- REGEL: `save.game_loaded` feuert am Anfang von `load_game`, VOR Kalender und Uhr; `save.game_saving` am Anfang von `save_game`, die Uhr läuft weiter. Fingerabdruck `fp` vergleicht nur `wcal`; Wahl der Generation im ersten Bild nach dem Laden (`mt_fh_settle` aus dem Bildtakt in MpBoot, `game.room_changed` feuert für den ersten Raum nicht).
+- REGEL: kein `is_ptr` in GML (`typeof(v) == "ptr"`), das Makro heißt `GAME_VERSION` (nicht `GM_version`); `Inventory.deserialize` zählt `slot.updates` nicht hoch, Leiste und Rüstung zeichnen sich nur darauf neu (`mt_fh_touch`); `crown_cooldown` undefined = keiner.
+- REGEL Labor: `try_read_json_file`/`save_text_file` nehmen nur absolute Pfade im Datenordner der Instanz (Datei in den Ordner der anderen Instanz kopieren); MMAPI-Agent: Argumente "true"/"false" werden Booleans (neuer mmapi.py).
+- Messung (Figur 83 KB kompakt): Lesen 6 ms, Prüfen 2,5 bis 4 ms, Anwenden 7 ms, Schreiben der Beidatei 1 ms.
+- Sicherung Labor 3: `backup-s49` in Labor 3 (a-data, b-data, mistria-mods, assets.zip); zurückgespielt, `diff -rq` leer, Zeit 15:00.
+- Offen: siehe Laufbericht (Teilpaket 2). REFINE LATER: Beidatei kompakt statt eingerückt (140 KB statt ~87 KB; Buch = 86 %), Aussehen gegen Namenslisten prüfen, bei kaputter Figur am Beitritt zum Titel zurück.
+
+- Prüfrunde 08.12.2026 (Commit db3845a): Befunde H1 bis H7, M1 bis M6 behoben (Einzelheiten im Laufbericht). Prüfer baut jede Struktur aus bekannten Feldern neu (H1), Anwenden mit Rückstellung (`mt_fh_undo`), Titelbeitritt: `seen` im Figurteil, ohne `seen` bis zu 3 neue Weltkopien im Abstand von 6 s, kaputte Figur -> Rolle aus mit Hinweis `fh_leave`, `mt_fh_reset` bei New Game und im Titel, Speichern in jeder Rolle außer join. Offline rot (23 von 34) dann grün (34 von 34).
+- REGEL: `tools/gmlcalls.py` lehnt ein Spiel-Funktionsnamen ohne `()` als Wert ab; Namensmengen aus Spielfunktionen in einer anonymen Funktion aufrufen.
+- Im Spiel NICHT gelaufen: Labor 3 scheiterte am NVIDIA-Treiberkonflikt (Kernelmodul 620.73, Bibliotheken 620.85, `vulkan: failed to find physical device`), kein Mod-Fehler. Labor 3 zurückgespielt (`diff -rq` gegen `backup-s49` leer). Nachholen nach dem Neustart: HS0, HS1, HS1T, HS9, HS10, HS10A, HS21, HS22, K1 bis K5, INV-NOMOD, SG1 bis SG8, CC1 bis CC6 (Laborhilfen `mp_lab_fh_forge`, `mp_lab_fh_feed`, `mp_lab_fh_reset`).
+- REFINE LATER (abgelehnt oder verschoben): `gold_to_gain` höchstens 1000 in `mp_ql_item_sane`; zwei fehlgeschlagene Speicherungen verdrängen eine Generation; `required_tags` der Rüstung prüfen; `obj`-Regeln (song_overrides, pronouns, last_bed_used) nur nach Größe; Rückkehr zum Titel statt nur Rolle aus bei kaputter Figur (ihr Spiel behält die Weltkopie, sie darf nicht speichern, bis der temporäre Stand in Teilpaket 2 kommt); Beidatei bei jedem Solo-Speichern auch mit `figs: []`; `refresh_achievements`, Anzeige der Werte nach dem Anwenden.
+- Prüfrunde 2 08.12.2026 (Commit bae4326): Befunde 1 bis 9 abgearbeitet (Einzelheiten im Laufbericht, Abschnitt Prüfrunde 2). Pflichtschlüssel je Abschnitt, Feldprüfung für Pronomen, Lieder, Glockenton, Quest-Fundstücke, Untergrenzen der Werte, kein stilles Weglassen mehr, Figur nur bei Rolle join, Hinweis "fh_stale". Im Spiel grün: HS0, HS1, HS10, HS10A in zwei Runden.
+- BEDINGUNG vor dem Einschalten von `farmhand` im Live-Betrieb: (a) Befund 6, der Host kennt die Joinerin beim Titelbeitritt erst mit der zweiten Weltkopie; echter Fix braucht Beitritts-Handschlag oder Relay-Änderung; (b) Befund 7, Schlüssel `c:` ist selbst gemeldet, es braucht die `s:`-Identität aus S13; bis dahin nur Labor.
+- REFINE LATER: Sichern und Löschen der Beidatei per Menü (Plan §11 Nr. 14 sagt: bleibt in 1.0); `mp_lab_fh_feed` mit `stale` wahr, damit der Hinweis im Spiel gemessen werden kann.
+- REGEL Labor: `mp_lab_role` ohne Argument setzt die Rolle auf "off"; nie zum Lesen aufrufen.
+
 ## 08.12.2026 – S03 Diagnose-Berichte: Nachweis und Lücken (Zweig v6/s03-diag, Labor 7)
 
 - Nachweis: DG1 bis DG5 liefen am 07.12.2026 (Tafel hatte recht, `TESTS.md` auf release/1.0 trägt die Ergebnisse). Neu DG6 bis DG10 gelaufen, alle PASS (`tests/lab/runs/2026-12-08-s03.md`, Belege `docs/v6/s03/`).
@@ -1234,10 +1254,15 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Neu: Ausweg „Play alone“ (E15). Nur die Wartende, nie ein Zeitablauf, einmal je Szene; Regel `scene_solo` (Stand-in `mp_scene_rule()`, S51 verdrahtet). `mp_scene_gate` gibt für die gewählte Szene "" zurück; gleiche Ausnahme in `mp_scene_rearm`, `mp_qhold_step`, `mp_scene_due_step`. Kein neues Ereignis: die Historie geht als `cutscene_seen_<id>` zur Partnerin.
 - Regel: Popup-Fenster nie auf den Knopf-Rückruf allein verlassen: Esc kann das Fenster ohne Rückruf schließen; `close_callback` des Fensters setzen (PopupMenu.gml `on_close`).
 - Regel Labor: `mp_lab_scene_rule` nimmt `on`/`off`, nicht `true`/`false`; der Labor-Auslöser wird nach „Play alone“ mit einem zweiten `mp_lab_trigger` neu gesetzt.
-- REFINE LATER: Teleport-Fenster („Later“) ebenfalls mit `close_callback` absichern; Rendezvous mit echtem Bewohner testen; Regel `scene_solo` in den Lobby-Block (S51).
+- Review 08.12.2026 (Befunde 1, 3, 4, 6 behoben, Code nur gelesen, Labor wegen NVIDIA-Treiberkonflikt nicht startbar): Fenster „Play alone“ einmal je Warten (`shown`, wie Teleport; kein 180-s-Wiederholen), Gate prüft `partner_here` vor `solo`, Teleport-Fenster mit `close_callback`, `mp_scene_solo_tick` in try (`mp_prog_err("scene_solo")`). Befund 2 (Joinerin wartet) als Fälle SW2b, SW4b, SW4c, SW4d, SD1b, TP6 angelegt, nicht gelaufen. Befund 5: S51 B1 muss `mp_scene_rule()` auf `mt_rule("scene_solo")` umstellen, ohne Lobby-Block Vorgabe aus.
+- REFINE LATER: Rendezvous mit echtem Bewohner testen; Regel `scene_solo` in den Lobby-Block (S51).
 - Bericht: `tests/lab/runs/2026-12-08-s05.md`, Fälle SW1 bis SW8 in `tests/lab/TESTS.md`.
+- Zweiter Lauf 08.12.2026 (Labor 7, Stand 42c87dc, keine Codeänderung, nichts rot): ST1 bis ST5, ST8(b), ST10 bis ST12 ganz oder teilweise, TP2, TP4, TP6, L6a, SW2b, SW4b bis SW4d, SD1b, Neu-Bewaffnen mit echtem Auslöser grün; Bericht `tests/lab/runs/2026-12-08-s05-lab.md`, Fotos `docs/v6/s05/r2-*`. Herzen und Gold zählen bei einer Partnerin, die mitten in die Szene kommt, nicht doppelt (beide Richtungen).
+- Nicht gelaufen oder nur teilweise: ST6, ST7, ST9, TP5, TP2 (eigene Szene, Bett, Ladebild), ST11 (Mine, Bett), ST8(a), SW8 mit echtem Bewohner, ST12 H1 und L9 bis L11, I9 ohne `inv.sh`. Offen: Renown der Joinerin nach dem Tageswechsel (bei a ein offener Eintrag, bei b keiner).
+- Regel Labor: nach dem Halten setzt `mp_lab_trigger` den Auslöser nicht neu (zweiter Aufruf), echte Auslöser starten von selbst; `l.sh shot` nur mit absolutem Pfad; im Fenster „Play alone“ nach einer Pfeiltaste Rechts, dann E.
+- TP4 in `TESTS.md` korrigiert: die Erinnerung ist ein Text-Toast nach etwa 120 s, kein zweites Fenster.
 
-## 08.12.2026 S25 Aufgabe 3: Fest-Quests persönlich (E15), Zweig v6/s05-szenen
+## 08.12.2026 S25 Aufgabe 3: Fest-Quests persönlich (E15), Zweig v6/s25-fest
 - Gelesen: Poll, drei Applier (`p_qs`, `p_qg`, `p_qd`), `p_qc`, `p_ql`-Sender und Hinweis lassen Fest-Quests schon aus (4.8, `mp_ql_is_festival`). Zwei Lücken gefunden, nur aus dem Code, nicht im Spiel gezeigt: (1) die Quest-Fakten `quest_<q>_in_progress` / `quest_<q>_complete` (`QuestLog.gml:18,39`) liefen als Weltfakten über `p_fc` zur Gegenseite; (2) die Weltkopie der Joinerin (`mp_progress_snapshot_apply`) räumte ihr Questbuch leer und startete die Fest-Quest des Hosts.
 - Änderung (`MpProgress.gml`, 31 Zeilen): `mp_prog_personal_rule` zählt die zwei Fakten einer Fest-Quest als persönlich; die Weltkopie nimmt Fest-Quests aus `active`/`done` des Hosts nicht an und stellt ihre eigenen (laufende Objekte, erledigte mit Zeit) wieder her (`mp_prog_festival_keep`/`_restore`). Der Bau des Schnappschusses bleibt (ältere Joinerin-Stände ändern sich nicht).
 - Fälle FQ1, FQ1b, FQ3, FQ4 in `tests/lab/TESTS.md`. NICHT im Spiel gelaufen: die Grafik fiel aus (NVIDIA-Kernelmodul 620.73 gegen Bibliothek 620.85, gamescope: "vulkan: failed to find physical device"; `nvidia-smi`: Driver/library version mismatch) bis mindestens 15:41; Neustart des Host-PCs nötig. Kein Mod-Fehler.

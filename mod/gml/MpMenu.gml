@@ -62,7 +62,10 @@ function mt_config_ensure_loaded() {
     var _crash_save = _src[$ "crash_save"];
     if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save };
+    var _farmhand = _src[$ "farmhand"];
+    if (typeof(_farmhand) != "bool") { _farmhand = false; } // her figure inside the host's save (MpFarmhand.gml, S49); config key only, off until the transport part is in
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, crash_save: _crash_save, farmhand: _farmhand };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -83,6 +86,7 @@ function mt_config_ensure_loaded() {
     _rt.npc_sync      = _npc_sync;
     _rt.diag_reports  = _diag;
     _rt.crash_save    = _crash_save;
+    _rt.farmhand      = _farmhand;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -962,6 +966,7 @@ function mt_on_menu_opened(_ctx) {
         global.mp_world_adopted = false; // every load sets it again from its sidecar; New Game fires no game_loaded
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded
+        mt_fh_reset(); // the figure store belongs to the save that was running (MpFarmhand.gml)
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or
