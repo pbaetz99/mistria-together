@@ -8,7 +8,7 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Rot und grün, beide Rollen, Fotos in `docs/v6/s07/`, Bericht `tests/lab/runs/2026-12-08-s07.md`. Kosten 32 us je Bild (`f_npcinv`, 22 Instanzen). Stresstest 12 von 14 bestanden; S1 und S9 fielen einmal durch (ohne Spur der Hülle) und bestanden beim Wiederholen, auch am Stand davor.
 - Regeln: `mp_lab_wayfail` nie mit einer gesperrten oder rasterlosen Zelle im selben Raum (Absturz `cannot get to their destination`, par_NPC.gml:174, Spielverhalten, nicht die Kartenwegsuche); kein Laborbefehl, während die Nachtzusammenfassung steht.
 - Wunschbrunnen-Absturz: Quelle `obj_wishing_well.gml:65` liest `CALENDAR.season()` vor dem Spielobjekt, kein Wegsuche-Fehler (K12 war falsch zugeordnet).
-- Offen: Absturz auf gesperrte Zelle im selben Raum (lokale Wegsuche, nicht gesehen im echten Spiel); Pathfinding-Zweig des Wächters nicht im Spiel ausgelöst; Windows nicht geprüft; die 27 nativen Rust-Panics sind mit GML nicht heilbar. Wiederherstellung Labor 2: `~/.cache/mistria-lab2/backup-s07`, Diff leer.
+- Offen: Absturz auf gesperrte Zelle im selben Raum (lokale Wegsuche, nicht gesehen im echten Spiel); Pathfinding-Zweig des Wächters nicht im Spiel ausgelöst; Windows nicht geprüft; die 27 nativen Rust-Panics sind mit GML nicht heilbar. Wiederherstellung Labor 2: `backup-s07` im Labor 2, Diff leer.
 
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
