@@ -1318,3 +1318,12 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befunde (nur dokumentiert): Host zeigt nach F6 "Reconnecting..."/"Waiting for partner" ohne Grund; Brief-Anrede und Hinweisnamen vertauscht; Sprechername Foreman/Adeline wechselt; Uhr b 10 Minuten hinter a nach Neuverbindung (Spur stab55).
 - Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-acc2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 6e4e437a), Vergleich leer.
 - REFINE LATER: Host-Hinweis bei Ext-Abweichung mit Grund; Brief natürlich abwarten; Schmied im offenen Zustand; Namen in Hinweisen auf Partner statt eigenen Namen.
+
+### 08.12.2026 – Scheibe 1, Abnahme ohne Erweiterungspaket (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc2-off.md`, Fotos `docs/ext-poc/slice1/acc2-off-*.png` (Hauptordner). Code fc38a78 unverändert.
+- Bestanden: Titelweg Co-op dreimal (Load Game, Continue, New Game), Solo, Z2 (Längen 88/2733/1815/17), Almanach und Kochmenü ohne Platzhalter, neuer Stand 0 `zz_mt`, V2 (Vanilla-Spiel lädt Neuspiel- und Autospeicherstand ohne Paket, "Finished load"), K3 bis K5.
+- Mischversion 5.5.0/5.5.1 beide Richtungen ohne Absturz, nicht zu zweit spielbar. Host 5.5.0: Joinerin 5.5.1 bekommt die Welt, fällt dann auf Rolle aus, Host "Reconnecting…". Host 5.5.1: Joinerin 5.5.0 wartet unbegrenzt auf "Connected. Waiting…".
+- Regel Labor: Kochmenü ohne Küche per `mp_xl_shop cook` öffnen; E am Kamin zündet nur das Feuer. Vanilla-Kopie hat Titelknöpfe bei Load Game y 582.
+- Regel Labor: zweite Spielkopie (eigenes HOME, eigener `MISTRIA_LAB`, gleicher Port 7782, Relay je Version) für Mischversionstests; 5.5.0 per `git archive 4ab804b`.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
+- REFINE LATER: Versionshinweis für eine Titel-Joinerin mit anderer Version (Richtung Host 5.5.1, Joinerin 5.5.0); sichtbaren Hinweis beim Rückfall der 5.5.1-Joinerin prüfen.
