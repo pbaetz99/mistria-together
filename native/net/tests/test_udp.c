@@ -940,6 +940,145 @@ static void test_malformed_flood(void)
     sim_free(&s);
 }
 
+/* a datagram of merged packets (NetPacket Merged): [hello as a channeled packet, seq 0] and/or [an unreliable packet of pad bytes] */
+static size_t raw_merged(uint8_t *o, unsigned conn, int hello, size_t pad)
+{
+    size_t n = 1;
+    o[0] = (uint8_t)(LNL_P_MERGED | conn << 5);
+    if (hello) {
+        le16(o + n, 21); n += 2;
+        o[n] = (uint8_t)(LNL_P_CHANNELED | conn << 5); le16(o + n + 1, 0); o[n + 3] = 2;
+        o[n + 4] = 0x10; memset(o + n + 5, 0x33, 16);   /* MP_WIRE_HELLO and a nonce */
+        n += 21;
+    }
+    if (pad) {
+        le16(o + n, (unsigned)pad); n += 2;
+        memset(o + n, 0, pad);
+        o[n] = (uint8_t)(LNL_P_UNRELIABLE | conn << 5);
+        n += pad;
+    }
+    return n;
+}
+
+/* one unproven peer sends the merged datagram; returns what the host answered (challenge = a channeled packet, or a disconnect) */
+static void merged_probe(unsigned id, int hello, size_t pad, int *challenge, int *disconnect, size_t *total)
+{
+    sim s; sim_init(&s, 1);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL);
+    do_listen(h, 1);
+    node *r = add_raw(&s, mkaddr(10, 4, 0, id, 5000));
+    uint8_t req[128], acc[64], d[1500], out[1500];
+    inject(&s, r, h, req, raw_request(req, MP_UDP_VERSION, 777ULL, 0));
+    advance(&s, 10);
+    MP_CHECK(raw_find(r, LNL_P_CONNECT_ACCEPT, acc, sizeof acc) == 15);
+    *total = raw_merged(d, 0, hello, pad);
+    inject(&s, r, h, d, *total);
+    advance(&s, 10);
+    int c = 0, x = 0, m;
+    plat_addr from;
+    while ((m = raw_take(r, out, sizeof out, &from)) >= 0) {
+        c += (out[0] & 31) == LNL_P_CHANNELED && m > 100;
+        x += (out[0] & 31) == LNL_P_DISCONNECT && m == 9;
+    }
+    *challenge = c; *disconnect = x;
+    node_stop(h);
+    sim_free(&s);
+}
+
+/* plan section 3, Pre-Auth: no merged datagram over MP_PREAUTH_MAX_BYTES is looked at before the proof; after the proof there is no such limit */
+static void test_preproof_merged_limit(void)
+{
+    int c, x;
+    size_t n;
+    merged_probe(1, 1, 0, &c, &x, &n);
+    MP_CHECK(c == 1 && x == 0);                       /* a small merged Hello is answered */
+    merged_probe(2, 1, MP_PREAUTH_MAX_BYTES - 24u - 2u, &c, &x, &n);
+    MP_CHECK(n == MP_PREAUTH_MAX_BYTES && c == 1 && x == 0);   /* exactly the limit */
+    merged_probe(3, 1, MP_PREAUTH_MAX_BYTES - 24u - 1u, &c, &x, &n);
+    MP_CHECK(n == MP_PREAUTH_MAX_BYTES + 1u && c == 0 && x == 1);   /* one byte more: ended, the Hello inside never read */
+    merged_probe(4, 1, 600, &c, &x, &n);
+    MP_CHECK(c == 0 && x == 1);
+
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    advance(&s, 50);
+    clear_node(h);
+    uint8_t d[1500], body[4 + 20] = { LNL_P_CHANNELED, 2, 0, 2 };   /* sequence 2 is next after Hello and Auth */
+    memset(body + 4, 0x77, 20);
+    size_t k = raw_merged(d, 0, 0, 600);
+    le16(d + k, 24); memcpy(d + k + 2, body, 24); k += 26;
+    inject(&s, j, h, d, k);
+    advance(&s, 50);
+    MP_CHECK(h->nmsg == 1 && h->msg[0].len == 20 && k > MP_PREAUTH_MAX_BYTES);   /* after the proof a big merged datagram is delivered */
+    MP_CHECK(count_ev(h, MP_EV_CLOSED) == 0);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+/* the guard belongs to the session: stop + listen keeps the lockouts and the host counters (the relay has one guard per session) */
+static void test_guard_survives_relisten(void)
+{
+    static mp_guard g;
+    sim s; sim_init(&s, 5);
+    mp_guard_init(&g, NULL, 7, 0);
+    mp_udp_cfg c;
+    mp_udp_cfg_default(&c);
+    for (int i = 0; i < MP_SEND_CLASSES; i++)
+        c.ring_bytes[i] = MP_UDP_RING_DEFAULT;
+    c.guard = &g;
+    node *h = add_node(&s, HOST_ADDR, "right", &c), *j = add_node(&s, JOIN_ADDR, "wrong", NULL);
+    do_listen(h, 1);
+    for (int i = 0; i < 5; i++) {   /* five misses lock the sender for 30 s */
+        clear_node(j);
+        MP_CHECK(do_connect(j, h->addr) == MP_OK);
+        MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 3000) >= 0);
+        advance(&s, 1500);
+    }
+    h->t.ops->stop(&h->t);
+    MP_CHECK(do_listen(h, 1) == MP_OK);   /* a new listen of the same session */
+    strcpy(j->key, "right");
+    clear_node(j);
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CONNECTED, 1, 3000) < 0);   /* still locked out */
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.guard_drops >= 1);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+/* a partner that said goodbye still holds the seat until what it sent is delivered: nobody else gets in meanwhile */
+static void test_closing_peer_holds_the_seat(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j1 = add_node(&s, JOIN_ADDR, "k", NULL);
+    node *j2 = add_node(&s, mkaddr(10, 0, 0, 3, 40001), "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j1));
+    uint8_t msg[40];
+    fill(msg, sizeof msg, 3);
+    MP_CHECK(j1->t.ops->send(&j1->t, nth_ev(j1, MP_EV_CONNECTED, 0)->peer, MP_SEND_STATE, msg, sizeof msg) == MP_OK);
+    for (int i = 0; i < 4; i++) {   /* the host's application does not read: tick only */
+        s.now += STEP_MS;
+        h->t.ops->tick(&h->t, s.now); j1->t.ops->tick(&j1->t, s.now); poll_node(j1);
+    }
+    j1->t.ops->stop(&j1->t);
+    j1->live = 0;
+    MP_CHECK(do_connect(j2, h->addr) == MP_OK);
+    for (int i = 0; i < 400; i++) {
+        s.now += STEP_MS;
+        h->t.ops->tick(&h->t, s.now); j2->t.ops->tick(&j2->t, s.now); poll_node(j2);
+    }
+    MP_CHECK(count_ev(j2, MP_EV_CONNECTED) == 0);
+    MP_CHECK(count_ev(j2, MP_EV_CLOSED) == 1 && nth_ev(j2, MP_EV_CLOSED, 0)->why == MP_WHY_SESSION_FULL);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.peers == 1);
+    node_stop(h);
+    j2->t.ops->stop(&j2->t);
+    sim_free(&s);
+}
+
 /* ---------------------------------------------------------------- real loopback sockets, one process */
 typedef struct real { mp_transport t; mp_udp_cfg cfg; void *mem; } real;
 typedef struct rrec { int connected, closed, why, final, pkts; uint32_t peer, len; uint8_t *msg; } rrec;
@@ -1319,6 +1458,9 @@ int main(int argc, char **argv)
     test_preproof_rules();
     test_violation_after_proof();
     test_malformed_flood();
+    test_preproof_merged_limit();
+    test_guard_survives_relisten();
+    test_closing_peer_holds_the_seat();
     test_real_sockets();
     return mp_test_done("test_udp");
 }

@@ -12,6 +12,7 @@
  * Everything runs on the one net thread. Not wired into the session before S17: no effect until then. */
 #ifndef MP_UDP_LNL_H
 #define MP_UDP_LNL_H
+#include "guard.h"
 #include "mp_log.h"
 #include "session.h"
 
@@ -33,7 +34,9 @@ typedef struct mp_udp_cfg {
     const char *version, *other_version;      /* NULL: MP_UDP_VERSION and MP_UDP_UPDATE_VERSION */
     uint32_t ring_bytes[MP_SEND_CLASSES];     /* 0 = MP_UDP_RING_DEFAULT */
     const mp_udp_io *io;                      /* NULL: plat_udp_* sockets */
-    uint64_t seed;                            /* guard hash key; 0 = plat_random */
+    uint64_t seed;                            /* guard hash key of the transport's own guard; 0 = plat_random */
+    mp_guard *guard;                          /* the session's guard, set up by it with mp_guard_init and shared by every door (UDP, Steam),
+                                               * so that stop + listen keeps the lockouts; NULL: the transport keeps its own, fresh at each listen (tests) */
 } mp_udp_cfg;
 
 typedef struct mp_udp_stats {
