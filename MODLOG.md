@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 08.12.2026 - 5.5.2 (in Arbeit): 5.5.1 plus Test-Erweiterung Scheibe 1 (Zweig int/5.5.2-ext)
+
+- Stand: Merge von `spike/ext-slice1` (5ed382d) und `stab/5.5` (4c1a6a7, 5.5.1 mit Autostart-Fix) auf `int/5.5.2-ext`. Version 5.5.2 in `mod/manifest.json`, `mod-ext/manifest.json`, `MT_VERSION`; `tools/package.sh` bricht jetzt auch ab, wenn `mod-ext/manifest.json` eine andere Version hat. Buendel mit den ALTEN Schluesseln (kein `--new-names`), nichts ausgerollt.
+- Nachlauf nach den drei Reviews (23:30): (1) `Setup.ps1`: die Schleifenvariable `$ext` ueberschrieb den Schalter `$Ext` (PowerShell ignoriert Gross-/Kleinschreibung), Setup.bat brach in Schritt 3 ab; jetzt `$suffix`. (2) Ein Partner OHNE `ext`-Feld (4.x bis 5.5.1) gilt fuer ein Spiel ohne Paket als gleich (`mp_ext_same`, an den drei Stellen: Zustand, Weltkopie, Titel-Urteil); der Host schickt die Weltkopie ohne Urteil, wenn er kein Paket hat (eine alte Titel-Joinerin schreibt keinen Zustand). Mit Paket bleibt so ein Partner gesperrt. (3) Die Joinerin uebernimmt den Fakt `mt_ext_on` vom Host auch als "aus" (fehlt er im Weltstand, wird er auf false geschrieben); `on` gilt nur mit Paket. (4) Titel-Zustand mit `zz: true`, der Host wartet am "Next Day" nicht auf eine Titel-Joinerin. (5) `deploy.sh --prod` ohne `--ext` erneuert ein vorhandenes Paket, statt es zu loeschen; Loeschen mit `"${EXT_DEST%/}"`. (6) Uninstall (Windows und Linux) warnt, wenn das Paket mit entfernt wird; Setup meldet, wenn `--ext` wegen eines neueren Auto-Update-Stands uebergangen wird. (7) LIES-MICH: Sperre bei ungleichem Paket (auch bei Schalter aus), 5.5.1-Partner, ausgelassenes Paket nach Spiel-Update.
+- Abgelehnt: `requires_hooks` mit `game.title_entered` und `audio.music_selector` bleibt (beide stehen im Hook-Katalog von MOMI 0.18.0, `minInstallerVersion` ist 0.18.0). Paketkennung nur mit Listenlaengen (Standfeld in die Kennung: 5.5.3). `extras/` vor dem Kopieren leeren: `dist/` liegt in Proton Drive, `package.sh` loescht dort bewusst nichts.
+- Bekannte Grenzen 5.5.2: Ein Paket auf nur einem PC sperrt das Koop-Spiel auch bei Schalter aus (die Kennung haengt am eingebauten Paket; bewusst, sonst koennten Weltkopien Orte nennen, die der andere nicht kennt). Ein 5.5.1-Spiel als Titel-Joinerin gegen einen Host MIT Paket bleibt bei "Waiting" (Code von 5.5.1). Dorfbewohner-Abgleich nur bei gleicher Version (`mp_npc_partner_ok`): 5.5.1 gegen 5.5.2 ohne ihn. Windows-Setup mit `-Ext` und der Mischbetrieb 5.5.1 gegen 5.5.2 im Spiel sind nicht gefahren.
+
 ## 08.12.2026 - 5.5.1 (in Arbeit): Fixes und Titelbild, ohne Erweiterung (Zweig fix/551-autostart, ab stab/5.5)
 
 - Nutzerentscheidung 08.12.2026 23:20: 5.5.1 ohne die Test-Erweiterung (`spike/ext-slice1` bleibt draussen), nur die Fixes von `stab/5.5` seit 5.5.0 (Station neben der Partnerin 2186c67, Gebaeude 404a113, Regen-Zauber der Joinerin f82311a), Titelbild und Splash S56 und der Autostart-Fix. Bruecke wie 5.5.0: das Buendel traegt die alten Schluessel, jedes 4.x- und 5.5.0-Relay nimmt es per Auto-Update an.
@@ -1238,7 +1245,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ## 08.12.2026 – Erweiterung Scheibe 1, AP0 Zusammenführung (Zweig spike/ext-slice1)
 
-Arbeitsbaum `/home/baetz/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemergt (je erst durch `rename-mt.sh`, `--no-ff`): spike/ext-poc2, ext-map, ext-full-a, ext-full-b, ext-sprite, ext-road (dessen `tibc` verworfen, es gilt `p_tibd/p_tibr`).
+Arbeitsbaum `~/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemergt (je erst durch `rename-mt.sh`, `--no-ff`): spike/ext-poc2, ext-map, ext-full-a, ext-full-b, ext-sprite, ext-road (dessen `tibc` verworfen, es gilt `p_tibd/p_tibr`).
 - H3: Umwandler schreibt `Triggers` als TrellisPoints; K1 gemessen, Punkt aus eigener Karte gleich auf a und b (Ort 88, 220, 219); Rückfall nicht nötig. Versatz Tmx zu Spiel (+12, -13).
 - M2: alle `zz_mt_*`-Gegenstände und Prototypen, Läden in `MpExtLaden.gml`. `forageables.toml` und `locations.toml` entfernt (AP4 braucht die volle Spielliste). M7: Kistenprüfung vor Anforderungsprüfung. Anmeldung auf `game.title_entered`. Fähigkeit `slice1:89`.
 - Regel: `mp_lab_goto` nimmt die Ortsnummer (Stadt 84, zz_mt_area 88), nie den Namen (sonst Errors=1 im HUD).
@@ -1447,7 +1454,7 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Regel Labor: Bei abweichender Ext-Kennung setzt die Joinerin ihre Rolle auf aus; nach `mp_lab_ext_fake real` muss `lab.sh role b join` neu verbinden (out.json der Joinerin steht solange).
 - Regel Labor: Ereignisse sichtbar machen mit `mp_lab_ev_spam 3` auf dem Host, dann `evs` in dessen `out.json` lesen.
 - F9 (nur dokumentiert, nicht behoben): Schalter ein, dann aus: Quests, Barren und Brett-Einträge bleiben bis zum nächsten Morgen.
-- F8/B11: Umbenennung Schritt A wandert nach 5.5.2; 5.5.1 nutzt die 4.x-Bündelschlüssel (Vermerk in `plans/rename-mistria-together.md`).
+- F8/B11: Umbenennung Schritt A wandert nach 5.5.3 (Entscheidung 08.12.2026 23:30, keine Einbahnstrasse im Paket mit der Erweiterung; 5.5.2 packt mit den alten Buendel-Schluesseln); 5.5.1 nutzt die 4.x-Bündelschlüssel (Vermerk in `plans/rename-mistria-together.md`).
 - Bekannte Grenzen: Ein Partner mit 5.5.0 wird vom Host der 5.5.1 nicht getrennt (der Host sendet nur keine Ereignisse); 5.5.0 und 5.5.1 sperren sich gegenseitig, auch ohne Paket; das Bündel aktualisiert das Paket nicht von selbst.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
 - REFINE LATER: Paket-Version im Hauptmod prüfen (Hauptmod 5.5.1 mit altem Paket); Windows-Setup mit `-Ext` im echten Windows testen; Hinweis im Spiel, wenn nur das Paket ohne Hauptmod liegt (toter Ordner).

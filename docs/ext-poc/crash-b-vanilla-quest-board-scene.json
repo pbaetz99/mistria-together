@@ -52,7 +52,7 @@
       ],
       "weather_type": 0
     },
-    "last_save_path": "/home/baetz/.cache/mistria-lab2/b/data/FieldsOfMistria/saves/game-1859458102-autosave.sav",
+    "last_save_path": "~/.cache/mistria-lab2/b/data/FieldsOfMistria/saves/game-1859458102-autosave.sav",
     "player_state": {
       "animation": "idle",
       "cursor": {
