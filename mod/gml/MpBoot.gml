@@ -138,6 +138,7 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_register(deulo_multiplayer_install);
     mp_lab_register();
     mp_area_register(); // spike/tiled-room
+    try { mp_wayb_register(); } catch (_e) {} // spike/tiled-wayb
 }
 
 mmapi_mod_declare("deulo_multiplayer", DEULO_MP_VERSION);
