@@ -32,7 +32,7 @@ function mp_ext_on() { return global.mp_ext.on; }
 // the joiner follows it, also in a solo game afterwards, when her own config decides again.
 function mp_ext_refresh() {
     var _x = global.mp_ext, _fact = T2R.read(MP_EXT_FACT_ON) == true;
-    if mt_role() != "join" {
+    if mt_role() != "join" && !mp_world_apply_pending() {
         var _want = mt_ext_test_enabled();
         if _fact != _want { T2R.write(MP_EXT_FACT_ON, _want); _fact = _want; mp_ext_log("switch " + (_want ? "on" : "off")); }
     }

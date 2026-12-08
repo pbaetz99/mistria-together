@@ -167,7 +167,8 @@ function mp_w_today() { return CALENDAR.time div days(1); }
 
 function mp_w_day_step() {
     var _w = global.mp_w, _d = mp_w_today();
-    if _w.day == _d || mt_role() == "join" { return; }
+    // Only the host or solo play writes: not the joiner, nor a joiner whose role is not "join" yet while her copy of the host's world is on its way.
+    if _w.day == _d || mt_role() == "join" || mp_world_apply_pending() { return; }
     var _h = mp_w_place("kraut_", 6, string_to_object_id("zz_mt_kraut"), CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN);
     var _o = mp_w_place("erz_", 2, string_to_object_id("zz_mt_erz"), Cardinal.South);
     if _h < 0 { return; } // no grid yet: try again at the next poll
