@@ -1,0 +1,9 @@
+S07 vanilla crash 2 (join role b, hook unchanged, host in the player house): the same, in the joiner room
+script error: `"adeline cannot get to their destination: 1"`
+VM backtrace:
+   0: assets/gml/objects/system/parents/par_NPC.gml:174
+   1: assets/gml/objects/system/parents/par_NPC.gml:266
+   2: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:259
+   3: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:251
+   4: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:217
+   5: assets/gml/objects/system/parents/par_NPC.gml:1606

@@ -1,0 +1,15 @@
+S07 fix round, red 4 (host role a, b74bd96 = without the hook change): Adeline in the host's room (town), sent to the player's house (no map route)
+runtime error: bad object `undefined`
+VM backtrace:
+   0: assets/gml/scripts/GameplaySystems/Pathfinding/PathfindingAgent.gml:60
+   1: assets/gml/scripts/GameplaySystems/Pathfinding/PathfindingAgent.gml:71
+   2: assets/gml/scripts/GameplaySystems/BehaviorTrees/SubTrees/PathfindingSubTree.gml:51
+   3: assets/gml/scripts/GameplaySystems/BehaviorTrees/Leaves/VariadicLeaves.gml:75
+   4: assets/gml/scripts/GameplaySystems/BehaviorTrees/Composite.gml:29
+   5: assets/gml/scripts/GameplaySystems/BehaviorTrees/Composite.gml:66
+   6: assets/gml/scripts/GameplaySystems/BehaviorTrees/Decorator.gml:116
+   7: assets/gml/scripts/GameplaySystems/BehaviorTrees/Composite.gml:66
+   8: assets/gml/scripts/GameplaySystems/BehaviorTrees/BehaviorTree.gml:42
+   9: assets/gml/scripts/GameplaySystems/BehaviorTrees/TreeBuilders.gml:9
+  10: assets/gml/scripts/GameplaySystems/NPCs/NpcDatabase.gml:81
+  11: assets/gml/objects/Game.gml:400

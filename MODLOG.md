@@ -2,6 +2,16 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – S07 GML-Hüllen gegen die Wegsuche-Abstürze (Zweig v6/s07-huellen, Labor 2)
+
+- AP23 `mp_hook_map_path`: ohne Kartenweg im Raum des Spielers bleibt der Bewohner stehen (`ItineraryItem(start, start, 0)`), sonst springt er ans Ziel; in Szenen läuft die Wegsuche des Spiels; eine Logzeile je Bewohner und Tag. AP24 `mp_npc_inv` (nur Joinerin, jedes Bild): Default-Instanz mit Daten in einem anderen Raum (Pathfinding erst nach 61 Bildern, nicht ausgeblendet, keine Szene) wird auf Default gesetzt, Weg gelöscht, zerstört; Zähler nach Zustand und letztem Schreiber in `mp_lab_npc_stats`. AP25: `mp_lab_enter/goto/farm` antworten "not ready", solange `CALENDAR` fehlt.
+- Rot und grün, beide Rollen, Fotos in `docs/v6/s07/`, Bericht `tests/lab/runs/2026-12-08-s07.md`. Kosten 32 us je Bild (`f_npcinv`, 22 Instanzen). Stresstest 12 von 14 bestanden; S1 und S9 fielen einmal durch (ohne Spur der Hülle) und bestanden beim Wiederholen, auch am Stand davor.
+- Regeln: `mp_lab_wayfail` nie mit einer gesperrten oder rasterlosen Zelle im selben Raum (Absturz `cannot get to their destination`, par_NPC.gml:174, Spielverhalten, nicht die Kartenwegsuche); kein Laborbefehl, während die Nachtzusammenfassung steht.
+- Wunschbrunnen-Absturz: Quelle `obj_wishing_well.gml:65` liest `CALENDAR.season()` vor dem Spielobjekt, kein Wegsuche-Fehler (K12 war falsch zugeordnet).
+- Review-Nachtrag (Spur s07-fix, Labor 2, Stand d712d74): Host im Raum nachgemessen rot (`crash-rot4-a.txt`); S1 und S9 je fünfmal alt (b74bd96: je 4 von 5, die Ausfälle im ersten Lauf nach frischem Start) und neu (5 von 5): das Flackern gibt es auch ohne die Hülle, kein Befund dieses Schritts, offen für S33a. `mp_npc_inv` zählt nicht in der Pause und steht in `try`, der Haken fängt Namenssuche und Log. `f_npcinv` 41 us Mittel, 141 us Spitze (Gasthaus). Bericht Nachtrag in `tests/lab/runs/2026-12-08-s07.md`.
+- REGEL: `tools/deploy.sh` nie ohne `source <labor>/env.sh` (sonst geht es in den Standardlabor-Ordner `~/.cache/mistria-lab`); passiert am 08.12.2026 10:35, dort Mod und `assets.zip` auf Stand d712d74 gesetzt (kein Spiel lief, keine Spielstände berührt).
+- Offen: Absturz auf gesperrte Zelle im selben Raum (lokale Wegsuche, nicht gesehen im echten Spiel); Pathfinding-Zweig des Wächters nicht im Spiel ausgelöst; Windows nicht geprüft; die 27 nativen Rust-Panics sind mit GML nicht heilbar. Wiederherstellung Labor 2: `backup-s07` im Labor 2, Diff leer.
+
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
 - Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).

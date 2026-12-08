@@ -228,13 +228,15 @@ function mp_hook_install() {
 }
 
 // Pathfinding.gml:112 crashes the game when the Rust map graph has no route. The graph has no link from player_home or the
-// farm to the town (lab 4.5 F1): a spouse or roommate whose schedule sends her out of the house made the joiner crash at
-// 6:10 on every reload. Without a route the villager arrives at once, which is the game's own answer for "no path needed"
-// (empty paths, Pathfinding.gml:140; there both ends lie in one place). Across places the item starts at the target, so the
-// subtree's start_location check (PathfindingSubTree.gml:35-58) moves the villager there: it jumps, or with an instance in the
-// room it fades and teleports. An item from one place to another would hand the target's coordinates to the local path of
-// the loaded room (PathfindingUtils.gml:35-43). With the role off the game is untouched.
+// farm to the town (lab 4.5 F1), and it refuses blocked or off-grid cells: a villager sent there made the game stop, on the
+// joiner's screen (S07 rot 1 to 3: "cannot get to their destination", "bad object undefined").
+// Without a route the villager does not walk (K4, docs/v6-hooks-spike.md): in the room the player stands in it stays where
+// it is (itinerary item start, start, 0; the schedule counts it as arrived, the next schedule step or the host's rows put it
+// right), outside the room it is simply there (item end, end, 0: no instance sees the jump; an item from one place to
+// another would hand the target's coordinates to the local path of the loaded room, PathfindingUtils.gml:35-43).
+// In a scene (MIST) the game's own path runs. With the role off the game is untouched. Logged once per villager and day.
 function mp_hook_map_path(_from, _to) {
+    if (MIST != undefined && MIST.is_running()) { return self.__mp_map_path(_from, _to); }
     var _none = false;
     try {
         if (mt_role() != "off") {
@@ -243,10 +245,23 @@ function mp_hook_map_path(_from, _to) {
         }
     } catch (_e) { _none = true; }
     if (!_none) { return self.__mp_map_path(_from, _to); }
-    mp_probe("map_path_none");
-    show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
+    var _here = _from.location_id == CURRENT_LOCATION_ID;
+    mp_probe(_here ? "map_path_stay" : "map_path_none");
+    try { // the log and the name search must not end the game from inside the shell; the answer below does not depend on them
+        var _who = "?";
+        for (var _i = 0; _i < NpcId.LEN; _i++) { if (NPCS[_i].location_position == _from) { _who = string(_i); break; } }
+        var _seen = global[$ "mp_wayfail_seen"] ?? {};
+        var _key = _who + "@" + string(CALENDAR.time);
+        if (_seen[$ _key] == undefined) {
+            global.mp_wayfail_seen = _seen;
+            _seen[$ _key] = true;
+            show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id)
+                + " (villager " + _who + ", " + (_here ? "stays" : "arrives at once") + ")");
+        }
+    } catch (_e2) { show_debug_message("[MT] no map route log failed: " + string(_e2)); }
+    var _at = _here ? _from : _to;
     var _items = List();
-    _items.push(new ItineraryItem(_from.location_id == _to.location_id ? _from : _to, _to, 0));
+    _items.push(new ItineraryItem(_at, _at, 0));
     return new Itinerary(_items);
 }
 

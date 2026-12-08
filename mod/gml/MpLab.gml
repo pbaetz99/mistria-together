@@ -698,7 +698,12 @@ function mp_lab_manger_put() {
     return _done;
 }
 
+// The game exists once CALENDAR is set. A room change before that enters the room before Game and CALENDAR exist: a room object that reads
+// CALENDAR ends the game (obj_wishing_well.gml:65 on eastern_road; the same mechanism as the Continue crash of hotfix/title-crash, MODLOG 06.12.2026).
+function mp_lab_ready() { return CALENDAR != undefined; }
+
 function mp_lab_enter(_bk) {
+    if !mp_lab_ready() { return "not ready"; }
     var _b = mp_prog_find_building(_bk);
     if _b == undefined { return "no stable"; }
     goto_dynamic_location(_b.dyn_index, true);
@@ -706,11 +711,13 @@ function mp_lab_enter(_bk) {
 }
 
 function mp_lab_goto(_loc) {
+    if !mp_lab_ready() { return "not ready"; }
     goto_location_id(_loc, true);
     return "ok";
 }
 
 function mp_lab_farm() {
+    if !mp_lab_ready() { return "not ready"; }
     goto_location_id(LocationId.Farm, true);
     return "ok";
 }
@@ -1790,6 +1797,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
+        mmapi_debug_register_fn("mp_lab_wayfail", mp_lab_wayfail, { description: "S07: send a villager on a walk without a map path: name loc x y" });
+        mmapi_debug_register_fn("mp_lab_npc_misplace", mp_lab_npc_misplace, { description: "S07: move a villager's data to another room, instance stays: name loc brain" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
@@ -1825,6 +1834,40 @@ function mp_lab_mappath(_x0, _y0, _x1, _y1) {
     var _it = PATHFINDING.calculate_map_path(new LocationPosition(LocationId.PlayerHome, Vec2(_x0, _y0)), new LocationPosition(LocationId.Town, Vec2(_x1, _y1)));
     var _i0 = _it.items.get(0);
     return { n: _it.items.count(), start: _i0.start_location.location_id, target: _i0.target_location.location_id, dist: _i0.distance, home: LocationId.PlayerHome, town: LocationId.Town };
+}
+
+// S07 G-2.3: villager _name is sent on a walk the map graph cannot make: _loc (name or number), _x, _y the target. In the room the villager
+// stands in, a blocked or off-grid cell gives the game's "inaccessible position"; in another room without a map link (the town and the
+// player's house) the plain "no route". Returns where the villager was; the hook's probes (mp_lab_probe) and mp_lab_npcs show what came of it.
+function mp_lab_wayfail(_name, _loc, _x, _y) {
+    var _i  = string_to_npc_id(_name);
+    var _n  = NPCS[_i];
+    var _lp = _n.location_position;
+    var _lid = is_real(_loc) ? _loc : try_string_to_location_id(string(_loc));
+    if _lid == undefined { return "unknown room"; }
+    var _was = { loc: _lp.location_id, x: round(_lp.pos.x), y: round(_lp.pos.y), inst: instance_exists(npc_id_to_gm_obj_id(_i)) };
+    start_schedule_pathfind(_n.brain.blackboard, new LocationPosition(_lid, Vec2(_x, _y)));
+    _n.brain_dead = false;
+    _n.brain.ticks_until_run = 0;
+    return _was;
+}
+
+// S07 AP24: villager _name keeps its instance here while its data moves to room _loc (name or number): the state the joiner's invariant
+// heals. _brain true: its brain also gets a walk to the same spot there, so it computes a path at once.
+function mp_lab_npc_misplace(_name, _loc, _brain) {
+    var _i  = string_to_npc_id(_name);
+    var _n  = NPCS[_i];
+    var _lid = is_real(_loc) ? _loc : try_string_to_location_id(string(_loc));
+    if _lid == undefined || !instance_exists(npc_id_to_gm_obj_id(_i)) { return "no instance or unknown room"; }
+    var _lp = _n.location_position;
+    var _to = new LocationPosition(_lid, Vec2(_lp.pos.x, _lp.pos.y));
+    _n.location_position = _to;
+    if _brain == true {
+        start_schedule_pathfind(_n.brain.blackboard, _to);
+        _n.brain_dead = false;
+        _n.brain.ticks_until_run = 0;
+    }
+    return { loc: _lid, state: instance_find(npc_id_to_gm_obj_id(_i), 0).fsm.current_state_id() };
 }
 
 // Confirm the address (_what "ip") or the invite code ("code") in the Co-op menu as a typed entry would; returns the control sequence number.
