@@ -5,6 +5,11 @@
 #include "../bundle.h"
 #include "../mp_err.h"
 #include <stdlib.h>
+#ifdef _WIN32
+#include "t_os.h"
+#define strstr t_strstr   /* the freestanding libc has no strstr and no atoll */
+#define atoll(s) strtoll((s), NULL, 10)
+#endif
 
 static mp_bundle B;
 static uint8_t PUB[32], DATA[64 * 1024];

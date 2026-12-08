@@ -262,6 +262,38 @@ static void test_wide(void)
     MP_CHECK(plat_fs_remove_tree(path("W")) == MP_OK && plat_fs_is_dir(path("W")) == 0);
 }
 
+/* review H1/M3/L3 of the Windows layer: sync_dir wants a folder, doubled and closing separators, the prefix on remove_tree, a busy file */
+static void test_review(void)
+{
+    MP_CHECK(plat_fs_mkdir(path("R")) == MP_OK && plat_fs_mkdir(path("R/q")) == MP_OK && write_file("R/q/f", "x") == MP_OK);
+    MP_CHECK(plat_fs_sync_dir(path("R/q/f")) != MP_OK && plat_fs_sync_dir(path("R/q")) == MP_OK);   /* a file is no folder */
+    char odd[PLAT_PATH_MAX];
+    snprintf(odd, sizeof odd, "%s//R/", root);
+    MP_CHECK(plat_fs_remove_tree(odd) == MP_OK && !t_exists(path("R")));
+#ifdef _WIN32
+    /* remove_tree puts "\\?\\" on every absolute drive path, so the subtree is walked at any depth. Wine does not enforce MAX_PATH, so the one
+     * visible trace of the prefix on a short root is that "." is a name there: "R/./q" finds nothing (or is no name) and leaves q alone. */
+    MP_CHECK(plat_fs_mkdir(path("R")) == MP_OK && plat_fs_mkdir(path("R/q")) == MP_OK);
+    snprintf(odd, sizeof odd, "%s/R/./q", root);
+    (void)plat_fs_remove_tree(odd);
+    MP_CHECK(plat_fs_is_dir(path("R/q")) == 1);
+    MP_CHECK(plat_fs_remove_tree(path("R")) == MP_OK && !t_exists(path("R")));
+
+    /* a file that something holds without sharing: the open waits about 100 ms for it, then gives up with MP_E_IO; free again, it opens */
+    MP_CHECK(write_file("busy", "x") == MP_OK);
+    WCHAR wb[260];
+    MP_CHECK(t_wide(path("busy"), wb, 260));
+    HANDLE hold = CreateFileW(wb, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    MP_CHECK(hold != INVALID_HANDLE_VALUE);
+    plat_fh f;
+    uint64_t t0 = plat_mono_us();
+    MP_CHECK(plat_fs_open(&f, path("busy"), PLAT_FS_READ) == MP_E_IO && plat_mono_us() - t0 >= 80000u);
+    CloseHandle(hold);
+    MP_CHECK(plat_fs_open(&f, path("busy"), PLAT_FS_READ) == MP_OK);
+    plat_fs_close(&f);
+#endif
+}
+
 int main(void)
 {
     if (t_tmpdir(root, sizeof root) != 0) {
@@ -274,6 +306,7 @@ int main(void)
     test_list_remove();
     test_free();
     test_wide();
+    test_review();
     MP_CHECK(plat_fs_remove_tree(root) == MP_OK && !t_exists(root));
     return mp_test_done("test_plat_fs");
 }

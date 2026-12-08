@@ -13,6 +13,8 @@
 #define REPLACE_RETRY_MS 2u
 
 static int gone(DWORD err) { return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND || err == ERROR_DIRECTORY; }
+/* an entry that the walk just found and that is gone by now; ERROR_PATH_NOT_FOUND is not that, it means the path cannot be used */
+static int vanished(DWORD err) { return err == ERROR_FILE_NOT_FOUND; }
 static int busy(DWORD err) { return err == ERROR_ACCESS_DENIED || err == ERROR_SHARING_VIOLATION; }
 
 static size_t wlen(const WCHAR *w)
@@ -24,9 +26,11 @@ static size_t wlen(const WCHAR *w)
 }
 
 /* Path to UTF-16 in w (WP_MAX units); extra = units the caller appends (e.g. "\*"). Up to PLAIN_MAX units the path stays as it is
- * (the system normalises "." and ".."); a longer absolute path with a drive letter gets the "\\?\" prefix.
- * shortcut: a prefixed path is taken literally ("." and ".." are names there) and UNC paths over the limit are MP_E_LIMIT. */
-static int wpath(const char *p, WCHAR *w, size_t extra)
+ * (the system normalises "." and ".."); a longer absolute path with a drive letter gets the "\\?\" prefix. always: the prefix goes
+ * on every absolute drive path, for a caller that appends below it (remove_tree walks into names this layer made with the prefix).
+ * shortcut: a prefixed path is taken literally ("." and ".." are names there; doubled and trailing separators are dropped) and UNC
+ * paths over the limit are MP_E_LIMIT. */
+static int wpath(const char *p, WCHAR *w, size_t extra, int always)
 {
     if (!p)
         return MP_E_ARG;
@@ -39,12 +43,18 @@ static int wpath(const char *p, WCHAR *w, size_t extra)
         if (s[i] == '/')
             s[i] = '\\';
     size_t n = wlen(s);
-    if (n + extra <= PLAIN_MAX) {
+    int drive = ((s[0] | 0x20) >= 'a' && (s[0] | 0x20) <= 'z') && s[1] == ':' && s[2] == '\\';
+    if (n + extra <= PLAIN_MAX && !(always && drive)) {
         memmove(w, s, (n + 1) * sizeof(WCHAR));
         return MP_OK;
     }
-    if (!(((s[0] | 0x20) >= 'a' && (s[0] | 0x20) <= 'z') && s[1] == ':' && s[2] == '\\'))
+    if (!drive)
         return MP_E_LIMIT;
+    size_t o = 3;   /* the prefix takes names literally: collapse doubled separators and drop a closing one, as the system does without it */
+    for (size_t i = 3; s[i]; i++)
+        if (s[i] != '\\' || (s[o - 1] != '\\' && s[i + 1]))
+            s[o++] = s[i];
+    s[o] = 0;
     memcpy(w, u"\\\\?\\", 4 * sizeof(WCHAR));
     return MP_OK;
 }
@@ -61,7 +71,7 @@ int plat_fs_open(plat_fh *f, const char *path, int mode)
     if (!f)
         return MP_E_ARG;
     f->h = -1;
-    int rc = wpath(path, w, 0);
+    int rc = wpath(path, w, 0, 0);
     if (rc != MP_OK)
         return rc;
     DWORD access, disp;
@@ -71,9 +81,14 @@ int plat_fs_open(plat_fh *f, const char *path, int mode)
     case PLAT_FS_NEW:  access = GENERIC_WRITE; disp = CREATE_NEW; break;
     default: return MP_E_ARG;
     }
-    HANDLE h = CreateFileW(w, access, FILE_SHARE_ALL, NULL, disp, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    uint64_t end = plat_mono_us() + REPLACE_BUDGET_US;
+    HANDLE h;
+    DWORD err;
+    while ((h = CreateFileW(w, access, FILE_SHARE_ALL, NULL, disp, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL)) == INVALID_HANDLE_VALUE
+           && busy(err = GetLastError()) && plat_mono_us() < end)   /* a scanner holds a fresh file for a moment (plat_win.c does the same) */
+        Sleep(REPLACE_RETRY_MS);
     if (h == INVALID_HANDLE_VALUE) {
-        DWORD err = GetLastError();
+        err = GetLastError();
         if (mode == PLAT_FS_READ && gone(err))
             return MP_E_AGAIN;
         return err == ERROR_FILE_EXISTS || err == ERROR_ALREADY_EXISTS ? MP_E_STATE : MP_E_IO;
@@ -169,13 +184,13 @@ void plat_fs_close(plat_fh *f)
 int plat_fs_is_dir(const char *path)
 {
     WCHAR w[WP_MAX];
-    return wpath(path, w, 0) == MP_OK && is_dir_w(w);
+    return wpath(path, w, 0, 0) == MP_OK && is_dir_w(w);
 }
 
 int plat_fs_mkdir(const char *path)
 {
     WCHAR w[WP_MAX];
-    int rc = wpath(path, w, 0);
+    int rc = wpath(path, w, 0, 0);
     if (rc != MP_OK)
         return rc;
     if (CreateDirectoryW(w, NULL))
@@ -186,22 +201,23 @@ int plat_fs_mkdir(const char *path)
 }
 
 /* shortcut: Windows cannot flush a folder on its own (README, "Verzeichnis flushen"); durability comes from the file flushes and
- * MOVEFILE_WRITE_THROUGH. This only checks that the folder is there, like the Linux call fails on a missing one. */
+ * MOVEFILE_WRITE_THROUGH. This only checks that it is a folder, like the Linux call fails on a missing one or a file. */
 int plat_fs_sync_dir(const char *path)
 {
     WCHAR w[WP_MAX];
-    int rc = wpath(path, w, 0);
+    int rc = wpath(path, w, 0, 0);
     if (rc != MP_OK)
         return rc;
-    return GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES ? MP_OK : MP_E_IO;
+    DWORD a = GetFileAttributesW(w);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) ? MP_OK : MP_E_IO;
 }
 
 int plat_fs_rename(const char *from, const char *to, int durable)
 {
     WCHAR wf[WP_MAX], wt[WP_MAX];
-    int rc = wpath(from, wf, 0);
+    int rc = wpath(from, wf, 0, 0);
     if (rc == MP_OK)
-        rc = wpath(to, wt, 0);
+        rc = wpath(to, wt, 0, 0);
     if (rc != MP_OK)
         return !from || !to ? MP_E_ARG : rc;
     DWORD flags = durable ? MOVEFILE_WRITE_THROUGH : 0;
@@ -224,20 +240,20 @@ int plat_fs_rename(const char *from, const char *to, int durable)
 static int remove_entry(const WCHAR *buf, DWORD attrs)
 {
     BOOL ok = (attrs & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(buf) : DeleteFileW(buf);
-    return ok || gone(GetLastError()) ? MP_OK : MP_E_IO;
+    return ok || vanished(GetLastError()) ? MP_OK : MP_E_IO;
 }
 
 typedef struct { HANDLE h; size_t len; int fresh; } level;   /* fresh: the find data already holds this level's first entry */
 
 /* shortcut: a read-only file or a folder that something holds open is MP_E_IO (no SetFileAttributesW); what was removed stays removed.
- * A root of 244 units or less goes without the "\\?\" prefix, so entries below it that push a path over 259 units fail as MP_E_IO. */
+ * Every absolute drive path goes with the "\\?\" prefix here, so the walk works at any depth the layer can create. */
 int plat_fs_remove_tree(const char *path)
 {
     WCHAR buf[WP_MAX];
     WIN32_FIND_DATAW fd;
     if (!path || !path[0])
         return MP_E_ARG;
-    int rc = wpath(path, buf, 2);
+    int rc = wpath(path, buf, 2, 1);
     if (rc != MP_OK)
         return rc == MP_E_FORMAT ? MP_E_IO : rc;
     DWORD a = GetFileAttributesW(buf);
@@ -265,7 +281,7 @@ int plat_fs_remove_tree(const char *path)
         if (!have) {
             FindClose(top->h);
             sp--;
-            if (!RemoveDirectoryW(buf) && !gone(GetLastError()))
+            if (!RemoveDirectoryW(buf) && !vanished(GetLastError()))
                 rc = rc == MP_OK ? MP_E_IO : rc;
             continue;
         }
@@ -312,7 +328,7 @@ int plat_fs_list(const char *dir, void (*cb)(void *ctx, const char *name), void 
     char name[PLAT_FS_NAME_MAX];
     if (!dir || !cb)
         return MP_E_ARG;
-    if (wpath(dir, w, 2) != MP_OK)
+    if (wpath(dir, w, 2, 0) != MP_OK)
         return MP_E_ARG;
     size_t n = wlen(w);
     w[n] = '\\';
@@ -327,7 +343,7 @@ int plat_fs_list(const char *dir, void (*cb)(void *ctx, const char *name), void 
         size_t k = wlen(fd.name);
         int dots = fd.name[0] == '.' && (k == 1 || (fd.name[1] == '.' && k == 2));
         /* a name that does not fit PLAT_FS_NAME_MAX bytes (or is no valid UTF-16) is skipped, like the Linux layer */
-        if (!dots && WideCharToMultiByte(CP_UTF8, 0, fd.name, -1, name, (int)sizeof name, NULL, NULL) > 0) {
+        if (!dots && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, fd.name, -1, name, (int)sizeof name, NULL, NULL) > 0) {
             cb(ctx, name);
             count++;
         }
@@ -343,7 +359,7 @@ int plat_fs_free(const char *path, uint64_t *out)
     uint64_t avail = 0;
     if (!path || !out)
         return MP_E_ARG;
-    int rc = wpath(path, w, 0);
+    int rc = wpath(path, w, 0, 0);
     if (rc != MP_OK)
         return rc == MP_E_FORMAT ? MP_E_IO : rc;
     if (!GetDiskFreeSpaceExW(w, &avail, NULL, NULL))

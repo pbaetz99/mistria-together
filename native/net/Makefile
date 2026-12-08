@@ -126,7 +126,7 @@ $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 $(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 
-WTESTS = test_plat test_plat_fs test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp
+WTESTS = test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll
 WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win wants exit 9 and no "survived")
 WINE ?= $(shell command -v wine)

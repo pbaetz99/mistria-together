@@ -11,8 +11,15 @@
 #include "../update_int.h"
 #include "../mp_err.h"
 #include <stdlib.h>
+#ifdef _WIN32
+#include "t_os.h"   /* private folder; folder permissions are not tried on Windows (chmod cases skip) */
+#define geteuid() 0
+#define strstr(h, n) ((char *)t_strstr((h), (n)))   /* the freestanding libc has no strstr */
+#define chmod(path, mode) 0
+#else
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #define QMAX 400u
 typedef struct pkt { uint8_t d[1200]; size_t n; } pkt;
@@ -84,7 +91,11 @@ static void idhex(const uint8_t *b, size_t n, char out[65])
     fx_hex(out, h, 32);
 }
 
+#ifdef _WIN32
+static int exists(const char *p) { return t_exists(p); }
+#else
 static int exists(const char *p) { return access(p, F_OK) == 0; }
+#endif
 static char PP[PLAT_PATH_MAX + 64];
 static const char *under(const node *n, const char *rel) { snprintf(PP, sizeof PP, "%s/%s", n->dir, rel); return PP; }
 static long read_all(const char *p, char *buf, size_t cap)
@@ -124,6 +135,8 @@ static int fresh(node *n, mp_update *u, const char *name, const char *side)
     n->gets = n->offers = n->gones = n->chunks_sent = 0;
     n->first_get_at = 0;
     n->peer = NULL;
+    if (u->dir[0])
+        mp_update_close(u);   /* the last test's session may hold a file open; Windows does not delete such a folder */
     snprintf(n->dir, sizeof n->dir, "%s/%s_%s", ROOT, name, side);
     snprintf(n->status, sizeof n->status, "%s/%s_%s.status.json", ROOT, name, side);
     (void)plat_fs_remove_tree(n->dir);
@@ -366,6 +379,10 @@ static void test_init(void)
     bad = e;
     bad.dir = longdir;
     MP_CHECK(mp_update_init(&GU, &bad) == MP_E_LIMIT);
+#ifdef _WIN32
+    longdir[MP_UPDATE_DIR_WIN_MAX + 1] = 0;   /* the Windows file calls of plat_win.c take no "\\?\" prefix: a folder this long is refused up front */
+    MP_CHECK(mp_update_init(&GU, &bad) == MP_E_LIMIT);
+#endif
     bad = e;
     bad.send = NULL;
     MP_CHECK(mp_update_init(&GU, &bad) == MP_E_ARG);
@@ -946,7 +963,7 @@ static void test_attempt_rows(void)
     for (int i = 0; i < 20; i++) {
         char row[100];
         snprintf(row, sizeof row, "%064d 1\n", i);
-        strcat(text, row);
+        memcpy(text + strlen(text), row, strlen(row) + 1);
     }
     put_file(under(&G, "attempts.txt"), text, strlen(text));
     session(&G);
@@ -1357,9 +1374,14 @@ int main(void)
 {
     uint8_t secret[64];
     fx_key(0, secret, PUB);
+#ifdef _WIN32
+    if (t_tmpdir(ROOT, sizeof ROOT) != 0)
+        return 1;
+#else
     snprintf(ROOT, sizeof ROOT, "/tmp/mp_update_%d", (int)getpid());
     if (mkdir(ROOT, 0700) != 0)
         return 1;
+#endif
     build_bundles();
     test_init();
     test_end_to_end();

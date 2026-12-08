@@ -5,6 +5,10 @@
 #include "bundle_fixture.h"
 #include "../mp_err.h"
 #include <stdlib.h>
+#ifdef _WIN32
+#include "t_os.h"
+#define strstr t_strstr   /* the freestanding libc has no strstr */
+#endif
 
 static mp_bundle B;
 static uint8_t PUB[32], OTHER_PUB[32], SECRET[64];

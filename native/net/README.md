@@ -171,12 +171,12 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
   Pfade sind `MP_E_IO`, nicht `MP_E_LIMIT` (`plat.h` begrenzt nur auf `PLAT_PATH_MAX`). Der Datenordner liegt weit darunter;
   ändert sich das, kommt das Präfix dazu.
 - **`plat_fs_win.c`** (`plat_fs.h`, Update): Pfade UTF-8 nach UTF-16, `/` wird `\`; bis 247 Einheiten unverändert, darüber bekommt ein absoluter
-  Pfad mit Laufwerk `\\?\` (dann zählen `.` und `..` als Namen). Verknüpfungen (Symlink, Junction) folgt nichts: Dateien öffnen mit
+  Pfad mit Laufwerk `\\?\` (dann zählen `.` und `..` als Namen, doppelte und schließende `\` fallen weg); `plat_fs_remove_tree` setzt das Präfix auf jeden absoluten Laufwerkspfad, damit der Abstieg so tief geht, wie die Schicht anlegt. Verknüpfungen (Symlink, Junction) folgt nichts: Dateien öffnen mit
   `FILE_FLAG_OPEN_REPARSE_POINT` und lehnen eine Verknüpfung ab (`MP_E_STATE`), `plat_fs_remove_tree` löscht sie selbst und geht nie hinein.
   `pread`/`pwrite` über `OVERLAPPED` auf einem synchronen Handle, Umbenennen mit `MoveFileExW` (Datei ersetzt, Ordner nie; ohne
-  `MOVEFILE_COPY_ALLOWED`, also nie als Kopie; Zugriff verweigert/Freigabeverletzung bis 100 ms wiederholt). `plat_fs_sync_dir` prüft nur, dass
-  der Ordner da ist. Nicht gekonnt: schreibgeschützte Dateien und von anderen gehaltene Ordner löscht `plat_fs_remove_tree` nicht (`MP_E_IO`),
-  ein `PLAT_FS_READ`-Handle lässt sich nicht flushen, und unter einer Wurzel von mehr als 244 Einheiten ohne `\\?\` scheitern tiefere Pfade über 259.
+  `MOVEFILE_COPY_ALLOWED`, also nie als Kopie; Zugriff verweigert/Freigabeverletzung bis 100 ms wiederholt, ebenso beim Öffnen). `plat_fs_sync_dir` prüft nur, dass
+  es ein Ordner ist. Nicht gekonnt: schreibgeschützte Dateien und von anderen gehaltene Ordner löscht `plat_fs_remove_tree` nicht (`MP_E_IO`),
+  ein `PLAT_FS_READ`-Handle lässt sich nicht flushen. `plat_win.c` (`plat_file_*`) kennt kein Präfix; deshalb lehnt `mp_update_init` unter Windows einen Datenordner über `MP_UPDATE_DIR_WIN_MAX` (170) Bytes mit `MP_E_LIMIT` ab.
 - **Verzeichnis flushen** gibt es nicht: `durable` ruft `FlushFileBuffers` für die Datei (vor und nach dem Umbenennen) und
   `MOVEFILE_WRITE_THROUGH`, wenn auf `MoveFileEx` zurückgefallen wird.
 - **Umbenennen über eine offene Datei**: `MoveFileEx` ersetzt auf NTFS ein offenes Ziel wahrscheinlich nicht, auch nicht mit
