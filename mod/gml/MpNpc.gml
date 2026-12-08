@@ -31,6 +31,7 @@
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
 #macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
+#macro MP_NPC_WHO_FRAMES 600   // the invariant calls a villager's fault ours when we wrote it within this many frames
 #macro MP_NPC_TRAP_FRAMES 61   // lab checker: the game's trap teleport fades an instance for 59 frames before it destroys it
 #macro MP_NPC_WAIT_FRAMES 150  // a villager walking in or out (game's Dummy, 60 frames plus the door's wait) is dropped after this many open frames
 
@@ -79,7 +80,9 @@ function mp_npc_g() {
     if _g == undefined {
         _g = { fr: 0, wait: array_create(NpcId.LEN, -1), pend: array_create(NpcId.LEN, undefined), npend: 0,
             ops: array_create(MP_NPC_OP_LEN, 0), no: array_create(MP_NPC_OP_LEN, 0), shut: 0, guard: 0, gwhy: "",
-            chk: false, nchk: 0, bad: 0, why: "", latent: 0, trap: array_create(NpcId.LEN, -1) };
+            chk: false, nchk: 0, bad: 0, why: "", latent: 0, trap: array_create(NpcId.LEN, -1),
+            inv: array_create(NpcId.LEN, -1), inv_n: 0, inv_def: 0, inv_pf: 0, inv_op: 0, inv_game: 0, inv_last: "",
+            lw: array_create(NpcId.LEN, -1), lwf: array_create(NpcId.LEN, -1000000) };
         global.mp_npc_g = _g;
     }
     return _g;
@@ -198,7 +201,7 @@ function mp_npc_do(_st, _i, _op, _a) {
         }
     } else if _op == MP_NPC_OP_HOLD { _ok = mp_npc_hold_apply(_a, _ph); }
     else if _op == MP_NPC_OP_RELEASE { mp_npc_release(_a, _ph); _ok = true; }
-    if _ok { _g.ops[_op]++; } else { _g.no[_op]++; }
+    if _ok { _g.ops[_op]++; _g.lw[_i] = _op; _g.lwf[_i] = _g.fr; } else { _g.no[_op]++; }
     if _ok && _g.chk && _op != MP_NPC_OP_FOLLOW { // lab trace (checker on): which write, in which phase, where the data is now
         var _lt = NPCS[_i].location_position;
         show_debug_message(format("[MT] npc do {} op {} phase {} -> {} {} {} inst {}", _i, _op, _ph, _lt.location_id, round(_lt.pos.x), round(_lt.pos.y),
@@ -729,6 +732,41 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
 }
 
 // Every frame (MpBoot.gml).
+// The joiner's invariant (S07 AP24, spike K3), every frame before the game's step: an instance in this room whose villager data is in
+// another room is never a state the game itself makes in Default (its brain would build a path from the wrong room: "Location database
+// mismatch") nor in Pathfinding for longer than the trap teleport's fade (59 frames; PathfindingSubTree.gml:35-57). Dummy (the walk
+// out), a fading instance (image_alpha < 1), other states (a talk) and scenes are left alone. Healed as K3 says: state Default,
+// itinerary undefined, instance destroyed; the sync places the villager again from the host's row. Counted by state and by who wrote
+// last (mp_npc_do, op number, or the game itself when no write of ours lies within MP_NPC_WHO_FRAMES).
+function mp_npc_inv(_g) {
+    if NPCS == undefined || mp_npc_scene() { return; }
+    var _t0 = get_timer();
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _obj = npc_id_to_gm_obj_id(_i);
+        var _lp = NPCS[_i].location_position;
+        if !instance_exists(_obj) || _lp == undefined || _lp.location_id == CURRENT_LOCATION_ID { _g.inv[_i] = -1; continue; }
+        var _in = instance_find(_obj, 0);
+        var _sid = _in.fsm.current_state_id();
+        if _in.image_alpha < 1 || (_sid != NpcState.Default && _sid != NpcState.Pathfinding) { _g.inv[_i] = -1; continue; }
+        if _sid == NpcState.Pathfinding {
+            _g.inv[_i] = max(_g.inv[_i], 0) + 1;
+            if _g.inv[_i] <= MP_NPC_TRAP_FRAMES { continue; }
+        }
+        var _mine = _g.fr - _g.lwf[_i] <= MP_NPC_WHO_FRAMES;
+        _g.inv_n++;
+        if _sid == NpcState.Default { _g.inv_def++; } else { _g.inv_pf++; }
+        if _mine { _g.inv_op++; } else { _g.inv_game++; }
+        _g.inv_last = format("{NpcId} {} data {} here {} writer {}", _i, _sid == NpcState.Default ? "default" : "path-finding", _lp.location_id, CURRENT_LOCATION_ID,
+            _mine ? "op " + string(_g.lw[_i]) : "game");
+        show_debug_message("[MT] npc inv: " + _g.inv_last);
+        with (_in) { fsm.change_state_instant(NpcState.Default); }
+        NPCS[_i].itinerary = undefined;
+        instance_destroy(_in);
+        _g.inv[_i] = -1;
+    }
+    mp_job_done("f_npcinv", _t0);
+}
+
 function mp_npc_frame() {
     var _g  = mp_npc_g();
     var _st = global[$ "mp_npc"];
@@ -738,6 +776,7 @@ function mp_npc_frame() {
         try { mp_npc_talk_poll(_st); } catch (_e) { mp_npc_fail(_st, _e); }
     }
     mp_npc_pend_tick();
+    if mt_role() != "off" && !mp_is_host() { mp_npc_inv(_g); }
     if _st == undefined || !_st.live || mp_is_host() { if _g.chk { mp_npc_check(_st, _g); } return; }
     var _now = current_time();
     var _dt  = _now - _st.fat;
@@ -892,6 +931,8 @@ function mp_lab_npc_stats() {
         tok: _st.tok, ok: _st.ok, q: _st.q, rows_pending: array_length(_st.out), probes: array_length(_st.np), probe_n: _st.pc, proom: _st.proom,
         ktok: _st.ktok, kq: _st.kq, kpc: _st.kpc, ploc: _st.ploc, following: _st.nfol, holds: array_length(_st.holds), talk: _st.talk,
         adoptions: _st.n_adopt, resets: _st.n_reset, walked_out: _st.n_out, hold_events: _st.n_hold, ends_pending: mp_npc_g().npend,
+        inv: mp_npc_g().inv_n, inv_default: mp_npc_g().inv_def, inv_pathfinding: mp_npc_g().inv_pf, inv_ours: mp_npc_g().inv_op,
+        inv_game: mp_npc_g().inv_game, inv_last: mp_npc_g().inv_last,
         nh: mp_pf_avg_max("nh"), na: mp_pf_avg_max("na"), nw: mp_pf_avg_max("nw"), nb: mp_pf_avg_max("nb"),
     };
 }
