@@ -139,16 +139,17 @@ int mp_dg_word_at(const uint8_t *s, size_t n, size_t i)
 
 typedef size_t (*match_fn)(const uint8_t *s, size_t n, size_t i, const char *arg);
 
-/* a figure key of the host save: "s:" and 32 hex characters (docs/PLAN-HOSTSAVE.md section 3); a longer run goes whole */
+/* a figure key of the host save (docs/PLAN-HOSTSAVE.md section 3): "s:" or "c:" at a word start and 16 or more hex characters.
+ * The relay takes exactly 16 or 32 lower-case ones (\b[sc]:(?:[0-9a-f]{32}|[0-9a-f]{16})\b); here the whole run goes. */
 static size_t m_key(const uint8_t *s, size_t n, size_t i, const char *arg)
 {
     (void)arg;
     size_t j = i + 2;
-    if (i + 34 > n || s[i] != 's' || s[i + 1] != ':')
+    if (i + 18 > n || (s[i] != 's' && s[i] != 'c') || s[i + 1] != ':' || (i > 0 && (dig(s[i - 1]) || alpha(s[i - 1]) || s[i - 1] == '_')))
         return 0;
     while (j < n && hexd(s[j]))
         j++;
-    return j - i >= 34 ? j - i : 0;
+    return j - i >= 18 ? j - i : 0;
 }
 
 /* the salt of the host save: 32 hex characters. Any run of 32 or more goes whole: the salt glued to a word that ends in hex
@@ -178,12 +179,28 @@ static size_t m_lit(const uint8_t *s, size_t n, size_t i, const char *lit)
 
 static int slash(uint8_t c) { return c == '/' || c == '\\'; }
 
+/* Not in the relay: the Linux home as Wine and Proton write it, "Z:\home\<name>", also with doubled backslashes. There the OS
+ * user is not the Linux one, so the name step does not catch it. "/home/<name>" with forward slashes only stays the relay's rule. */
+static size_t m_whome(const uint8_t *s, size_t n, size_t i)
+{
+    size_t j = i + 5, start;
+    if (!slash(s[i]) || !m_lit(s, n, i + 1, "home") || j >= n || !slash(s[j]) || (s[i] != '\\' && s[j] != '\\'))
+        return 0;
+    while (j < n && slash(s[j]))
+        j++;
+    for (start = j; j < n && !slash(s[j]) && s[j] != '"' && s[j] != '\r' && s[j] != '\n';)
+        j++;
+    return j > start ? j - i : 0;
+}
+
 /* (?i)(?:[A-Z]:[\\/]{1,2}Users[\\/]{1,2}[^\\/"\r\n]+|/home/[^/"\r\n]+|/Users/[^/"\r\n]+)
  * A run of three slashes never matches: the pattern takes two, and the next character is neither "Users" nor a name. */
 static size_t m_home(const uint8_t *s, size_t n, size_t i, const char *arg)
 {
     (void)arg;
     size_t j, r, start;
+    if ((j = m_whome(s, n, i)) != 0)
+        return j;
     if (s[i] == '/') {
         if ((j = m_lit(s, n, i, "/home/")) == 0 && (j = m_lit(s, n, i, "/users/")) == 0)
             return 0;
@@ -273,6 +290,7 @@ int mp_diag_scrub(uint8_t *dst, uint8_t *tmp, size_t cap, const uint8_t *src, si
     const struct { match_fn m; const char *arg, *rep; int lit; } step[] = {
         { m_key, NULL, "<key>", 0 },    { m_salt, NULL, "<salt>", 0 },      { m_lit, user, "<user>", 1 }, { m_home, NULL, "~", 0 },
         { m_ipv4, NULL, "x.x.x.x", 0 }, { m_steam, NULL, "<steamid>", 0 }, { m_lit, ip, "<ip>", 1 },     { m_lit, code, "<code>", 1 },
+        { m_key, NULL, "<key>", 0 },    /* again: a key stands at a word start once the name or the code before it is gone */
     };
     if (!dst || !tmp || (!src && n) || cap < 10 || cap > 0x7fffffffu)
         return MP_E_ARG;
