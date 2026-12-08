@@ -9,7 +9,7 @@ const g = load(path.join(__dirname, '..', '..', 'mod', 'gml', 'MpChat.gml'), {
     is_real: (v) => typeof v === 'number', is_array: Array.isArray,
     ord: (c) => c.codePointAt(0),
     string_char_at: (s, i) => [...s][i - 1] ?? '', string_pos: (n, h) => h.indexOf(n) + 1,
-    string_copy: (s, i, n) => [...s].slice(i - 1, i - 1 + n).join(''), string_trim: (s) => s.trim(),
+    string_copy: (s, i, n) => [...s].slice(i - 1, i - 1 + n).join(''), string_trim: (s) => s.trim(), string_lower: (s) => s.toLowerCase(),
     array_delete: (a, i, n) => { a.splice(i, n); },
 });
 
@@ -17,7 +17,12 @@ const g = load(path.join(__dirname, '..', '..', 'mod', 'gml', 'MpChat.gml'), {
 
 test('a plain message passes', () => {
     assert.equal(g.mt_chat_bad('Hi! Meet me at the mines? :)', g.MT_CHAT_MAX), '');
-    assert.equal(g.mt_chat_bad('Grüße, ça va? 早上好', g.MT_CHAT_MAX), '');
+    assert.equal(g.mt_chat_bad('Grüße, ça va? Łódź, œuvre – “quoted” ’n… €5 • ok', g.MT_CHAT_MAX), '');
+});
+
+test('CH2: only characters the toast font can draw pass (Latin, Latin-1, Latin Extended-A, typographic punctuation)', () => {
+    const bad = ['早上好', '\u{1F600}', '\u3164', '\u2800', 'e\u0301', '\uFE0F', '\u{E0100}', '\uFFFF', '\uFFFC', '\u0600', '\u{1D173}', 'Ж', 'ǅ', '\u2027'];
+    for (const c of bad) { assert.equal(g.mt_chat_bad('a' + c + 'b', g.MT_CHAT_MAX), 'char', JSON.stringify(c)); }
 });
 
 test('CH2: not a string, empty or blank is refused', () => {
@@ -41,6 +46,11 @@ test('CH2: control and format characters are refused', () => {
 test('CH2: "</" (a closing tag for the toast text lookup) is refused, other angle brackets pass', () => {
     for (const s of ['a</c>', 'a</', '<c=red>red</c>']) { assert.equal(g.mt_chat_bad(s, g.MT_CHAT_MAX), 'char', s); }
     for (const s of ['<3', 'a < b', 'x>y', '<b>x', 'a< /c>', '[b]bold[/b]', '{} %s #']) { assert.equal(g.mt_chat_bad(s, g.MT_CHAT_MAX), '', s); }
+});
+
+test('M3: a name equal to the own name (any case) falls back, so a partner cannot pass as this player', () => {
+    assert.equal(g.mt_chat_name('Ari', '?', ['ari']), '?');
+    assert.equal(g.mt_chat_name('Mia', '?', ['Ari']), 'Mia');
 });
 
 test('a name is checked with the same rules and falls back when bad', () => {
@@ -90,6 +100,16 @@ test('history: a file list is rebuilt from good lines only, keys never kept', ()
     const raw = [{ t: 1, n: 'Ari', x: 'hi', k: 'c:0123456789abcdef' }, { t: 'x', n: 'A', x: 'y' }, { t: 2, n: 'B\n', x: 'ok' }, 7, { t: 3, n: 'C', x: 'z'.repeat(999) }];
     assert.deepEqual(plain(g.mt_chat_hist_clean(raw, 10)), [{ t: 1, n: 'Ari', x: 'hi' }]);
     assert.deepEqual(plain(g.mt_chat_hist_clean('nope', 10)), []);
+});
+
+test('M3: the role field w (0 host, 1 guest) is kept, anything else is left out', () => {
+    const raw = [{ t: 1, n: 'Ari', x: 'a', w: 0 }, { t: 2, n: 'Ari', x: 'b', w: 1 }, { t: 3, n: 'Ari', x: 'c', w: 'c:0123' }, { t: 4, n: 'Ari', x: 'd' }];
+    assert.deepEqual(plain(g.mt_chat_hist_clean(raw, 10)), [{ t: 1, n: 'Ari', x: 'a', w: 0 }, { t: 2, n: 'Ari', x: 'b', w: 1 }, { t: 3, n: 'Ari', x: 'c' }, { t: 4, n: 'Ari', x: 'd' }]);
+});
+
+test('N2: a sender key from the partner is c: plus 16 hex, else c:?', () => {
+    assert.equal(g.mt_chat_key('0123456789abcdef'), 'c:0123456789abcdef');
+    for (const v of ['0123456789ABCDEF', 'x'.repeat(500), '0123', undefined, 7]) { assert.equal(g.mt_chat_key(v), 'c:?', String(v)); }
 });
 
 test('the save ident for the file name keeps letters, digits, - and _ only', () => {

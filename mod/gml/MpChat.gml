@@ -10,26 +10,20 @@
 #macro MT_CHAT_RX_BURST   10      // the receiver takes twice that: events of a stalled link arrive in one batch
 #macro MT_CHAT_HIST_MAX   200     // lines in the history file; one more and the full file becomes ".chat.1.json" (the older one goes)
 #macro MT_CHAT_SESS_MAX   50      // lines kept in memory for this session
-#macro MT_CHAT_SHOW_MAX   8       // toasts waiting for a screen that can show them (a scene, a load)
+#macro MT_CHAT_SHOW_MAX   3       // chat toasts on screen at once (a toast stays 240 frames, hud_menus.toml) and waiting; more only go to session and history
+#macro MT_CHAT_SHOW_MS    4000    // ... the time a toast stays
 #macro MT_CHAT_BOX_PX     260     // width of the text box in UI pixels (the address box has 120, about 22 characters)
 #macro MT_CHAT_IDENT_CHARS "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
 
 // ---------------------------------------------------------------- pure (tests/gml/chat.test.js)
 
-// A character a toast and a log line can carry as it is: no control characters (C0, DEL, C1), no invisible format characters
-// (zero width, bidi overrides and isolates, line and paragraph separators, BOM, soft hyphen), no surrogates, no private use
-// (glyphs a font may map to icons) and no tag characters.
+// A character a toast and a log line can carry as it is: only what the toast font draws (allow list, lab 08.12.2026: every one
+// has a glyph in the game's text font). No control or format characters, no combining marks, no emoji, no other scripts.
 function mt_chat_char_ok(_c) {
-    if (_c < 32 || (_c >= 127 && _c <= 159) || _c == 173) { return false; }
-    if (_c == 1564 || _c == 6158) { return false; }                        // Arabic letter mark, Mongolian vowel separator
-    if (_c >= 8203 && _c <= 8207) { return false; }                        // U+200B..U+200F
-    if (_c >= 8232 && _c <= 8238) { return false; }                        // U+2028..U+202E
-    if (_c >= 8288 && _c <= 8303) { return false; }                        // U+2060..U+206F
-    if (_c >= 55296 && _c <= 63743) { return false; }                      // surrogates U+D800.. and private use ..U+F8FF
-    if (_c == 65279 || (_c >= 65529 && _c <= 65531)) { return false; }     // BOM, interlinear annotation
-    if (_c >= 917504 && _c <= 917631) { return false; }                    // tag characters U+E0000..U+E007F
-    if (_c >= 983040) { return false; }                                    // private use planes 15 and 16
-    return true;
+    if (_c >= 32 && _c <= 126) { return true; }                           // ASCII without controls
+    if (_c >= 160 && _c <= 383 && _c != 173) { return true; }             // Latin-1 and Latin Extended-A, no soft hyphen
+    if (_c >= 8208 && _c <= 8230) { return true; }                        // U+2010..U+2026 dashes, quotes, bullet, ellipsis
+    return (_c == 8364);                                                  // euro sign
 }
 
 // Why _s is not a message this build takes, "" when it is: "type", "empty", "long" or "char".
@@ -45,9 +39,22 @@ function mt_chat_bad(_s, _max) {
     return "";
 }
 
-// A display name that passes the same rules, else _fallback.
-function mt_chat_name(_n, _fallback) {
-    return (mt_chat_bad(_n, MT_CHAT_NAME_MAX) == "") ? _n : _fallback;
+// A display name that passes the same rules and is none of _taken (any case: the own name, so the partner cannot pass as this player), else _fallback.
+function mt_chat_name(_n, _fallback, _taken = []) {
+    if (mt_chat_bad(_n, MT_CHAT_NAME_MAX) != "") { return _fallback; }
+    for (var _i = 0; _i < array_length(_taken); _i++) {
+        if (string_lower(_n) == string_lower(string(_taken[_i]))) { return _fallback; }
+    }
+    return _n;
+}
+
+// The session key of a partner's line: c: plus the installation id as mp_client_id makes it (16 hex), else c:? (it is the partner's text).
+function mt_chat_key(_pid) {
+    if (!is_string(_pid) || string_length(_pid) != 16) { return "c:?"; }
+    for (var _i = 1; _i <= 16; _i++) {
+        if (string_pos(string_char_at(_pid, _i), "0123456789abcdef") == 0) { return "c:?"; }
+    }
+    return "c:" + _pid;
 }
 
 // The send times within the window plus _now, as a new list; undefined when _n of them are already in the window.
@@ -72,14 +79,17 @@ function mt_chat_hist_add(_cur, _line, _max) {
     return { cur: _out, old: undefined };
 }
 
-// The lines of a history file, rebuilt: only { t, n, x } of lines whose time is a number and whose name and text pass; at most _max (the newest).
+// The lines of a history file, rebuilt: only { t, n, x } of lines whose time is a number and whose name and text pass, plus w (who wrote it:
+// 0 host, 1 guest; no key, I8) when it is 0 or 1; at most _max (the newest).
 function mt_chat_hist_clean(_raw, _max) {
     var _out = [];
     if (!is_array(_raw)) { return _out; }
     for (var _i = 0; _i < array_length(_raw); _i++) {
         var _l = _raw[_i];
         if (!is_struct(_l) || !is_real(_l[$ "t"]) || mt_chat_bad(_l[$ "n"], MT_CHAT_NAME_MAX) != "" || mt_chat_bad(_l[$ "x"], MT_CHAT_MAX) != "") { continue; }
-        array_push(_out, { t: _l.t, n: _l.n, x: _l.x });
+        var _o = { t: _l.t, n: _l.n, x: _l.x };
+        if (_l[$ "w"] == 0 || _l[$ "w"] == 1) { _o.w = _l.w; }
+        array_push(_out, _o);
     }
     while (array_length(_out) > _max) { array_delete(_out, 0, 1); }
     return _out;
@@ -97,7 +107,7 @@ function mt_chat_ident(_raw) {
 // ---------------------------------------------------------------- game side
 
 function mt_chat_state() {
-    if (global[$ "mp_chat"] == undefined) { global.mp_chat = { tx: [], rx: [], sess: [], show: [], hid: "", hist: [], drop: {} }; }
+    if (global[$ "mp_chat"] == undefined) { global.mp_chat = { tx: [], rx: [], sess: [], show: [], shown: [], hid: "", hist: [], drop: {}, ok: false }; }
     return global.mp_chat;
 }
 
@@ -129,10 +139,23 @@ function mt_chat_open() {
     var _why = mt_chat_why_not();
     if (_why != "") { mt_chat_refuse(_why); return; }
     if (ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
-    mt_text_popup("popup_chat", "", mt_chat_send, [], MT_CHAT_BOX_PX).backplate.set_width(MT_CHAT_BOX_PX + 24); // the game's popup is 180 wide (PopupMenu.gml:315)
+    var _p = mt_text_popup("popup_chat", "", mt_chat_box_done, [], MT_CHAT_BOX_PX);
+    _p.backplate.set_width(MT_CHAT_BOX_PX + 24); // the game's popup is 180 wide (PopupMenu.gml:315)
+    // The game runs the callback on every close with text (Esc is cleared in mt_text_popup_tick, the gamepad back button is not):
+    // only the confirm button (Enter) sends. Steam Deck / Big Picture have no button, closing the Steam keyboard sends (anchor_utils.gml:800).
+    var _st = mt_chat_state();
+    _st.ok = (_p.buttons.count() == 0);
+    if (!_st.ok) { _p.buttons.get(0).set_tap_callback(function(_m) { mt_chat_state().ok = true; _m.close(); }, [_p]); }
 }
 
-// The box's callback (also on Esc, then with ""). Checks as the receiver will, then sends through the event list.
+function mt_chat_box_done(_text) {
+    var _st = mt_chat_state();
+    if (!_st.ok) { return; } // closed without confirm (gamepad back): the draft goes nowhere
+    _st.ok = false;
+    mt_chat_send(_text);
+}
+
+// Checks as the receiver will, then sends through the event list.
 function mt_chat_send(_text) {
     var _s = string_trim(string(_text));
     if (_s == "") { return; }
@@ -145,7 +168,7 @@ function mt_chat_send(_text) {
     _st.tx = _t;
     mp_emit_event({ k: "chat", x: _s });
     mt_chat_toast(mt_tr("chat_self", [_s]));
-    mt_chat_record("c:" + string(mp_client_id()), mt_chat_name(string(ARI.name), mt_str("partner_unknown_cap")), _s);
+    mt_chat_record("c:" + string(mp_client_id()), mt_chat_name(string(ARI.name), mt_str("partner_unknown_cap")), _s, mp_is_host() ? 0 : 1);
 }
 
 // A partner's "chat" event (mp_apply_one_event, MpMutations.gml). Nothing of the text reaches the log, only why it was dropped.
@@ -157,57 +180,76 @@ function mt_chat_on_event(_ev, _pid) {
     if (_why != "") {
         var _c = (_st.drop[$ _why] ?? 0) + 1;
         _st.drop[$ _why] = _c;
-        if (_c == 1 || _c % 100 == 0) { show_debug_message("[MT] chat: partner message dropped (" + _why + ", " + string(_c) + " so far)"); }
+        if (_c == 1 || _c == 10 || _c == 100 || _c == 1000) { show_debug_message("[MT] chat: partner message dropped (" + _why + ", " + string(_c) + " so far)"); }
         return;
     }
     _st.rx = _t;
-    var _n = mt_chat_name(mt_partner_name_start(), mt_str("partner_unknown_cap"));
+    var _fb = mt_str("partner_unknown_cap");
+    var _n = mt_chat_name(mt_partner_name_start(), _fb, [string(ARI.name)]);
+    if (mt_tr("chat_line", [_n, "x"]) == mt_tr("chat_self", ["x"])) { _n = _fb; } // a partner named "You" would look like the own echo
     mt_chat_toast(mt_tr("chat_line", [_n, _ev.x]));
-    mt_chat_record("c:" + string(_pid), _n, _ev.x);
+    mt_chat_record(mt_chat_key(_pid), _n, _ev.x, mp_is_host() ? 1 : 0);
 }
 
-// The session line keeps the sender's key; the host's file only time, name and text.
-function mt_chat_record(_key, _name, _text) {
+// The session line keeps the sender's key; the host's file only time, name, text and w (0 host, 1 guest wrote it).
+function mt_chat_record(_key, _name, _text, _w) {
     var _st = mt_chat_state();
     var _t = floor((date_current_datetime() - 25569) * 86400); // seconds since 1970-01-01, local time (GML dates count days from 1899-12-30)
     array_push(_st.sess, { t: _t, k: _key, n: _name, x: _text });
     while (array_length(_st.sess) > MT_CHAT_SESS_MAX) { array_delete(_st.sess, 0, 1); }
-    if (mp_is_host()) { mt_chat_hist_append({ t: _t, n: _name, x: _text }); }
+    if (mp_is_host()) { mt_chat_hist_append({ t: _t, n: _name, x: _text, w: _w }); }
 }
 
 function mt_chat_file(_id, _gen) {
     return mmapi_mod_data_dir(MT_MOD) + "/saves/" + _id + (_gen == 1 ? ".chat.1.json" : ".chat.json");
 }
 
-// shortcut: written in place, not through a tmp file; a crash mid-write loses the current file's lines (the older file stays). Upgrade
-// to tmp + rename as in mt_fh_write if it ever matters.
+// Written through a tmp file as mt_fh_write. A current file that is there but does not read (cut off) becomes the older file instead
+// of being overwritten. shortcut: between deleting the current file and renaming the tmp file a crash leaves only the tmp file; read it
+// back if that ever happens.
 function mt_chat_hist_append(_line) {
     try {
         var _st = mt_chat_state();
         var _id = mt_chat_ident(string(mp_ich_save_ident() ?? ""));
         if (_id == "") { return; }
+        var _f0 = mt_chat_file(_id, 0), _f1 = mt_chat_file(_id, 1), _tmp = _f0 + ".tmp";
+        var _keep = false;
         if (_st.hid != _id) {
-            var _d = try_read_json_file(mt_chat_file(_id, 0), undefined, false);
+            var _d = try_read_json_file(_f0, undefined, false);
+            _keep = file_exists(_f0) && !is_struct(_d);
             _st.hist = mt_chat_hist_clean(is_struct(_d) ? _d[$ "lines"] : undefined, MT_CHAT_HIST_MAX);
             _st.hid = _id;
         }
         var _r = mt_chat_hist_add(_st.hist, _line, MT_CHAT_HIST_MAX);
         var _dir = mmapi_mod_data_dir(MT_MOD) + "/saves";
         if (!directory_exists(_dir)) { directory_create(_dir); }
-        if (_r.old != undefined) { save_json_file(mt_chat_file(_id, 1), { ver: 1, lines: _r.old }); }
-        save_json_file(mt_chat_file(_id, 0), { ver: 1, lines: _r.cur });
+        save_json_file(_tmp, { ver: 1, lines: _r.cur });
+        if (_keep) {
+            if (file_exists(_f1)) { file_delete(_f1); }
+            file_rename(_f0, _f1);
+        } else if (_r.old != undefined) {
+            save_json_file(_f1, { ver: 1, lines: _r.old });
+        }
+        if (file_exists(_f0)) { file_delete(_f0); }
+        file_rename(_tmp, _f0);
         _st.hist = _r.cur;
     } catch (_e) {
         mmapi_log_warn(MT_MOD, "chat history not written"); // no exception text: it could quote the line
     }
 }
 
-// Every frame with a role: the key T opens the box while the player walks freely; one waiting toast per frame once toasts can show.
+// Every frame with a role: the key T opens the box while the player walks freely; a waiting toast shows once toasts can show and fewer
+// than MT_CHAT_SHOW_MAX chat toasts are on screen (the game stacks toasts without a limit, InfoToastsMenu.gml).
 function mt_chat_tick() {
     var _st = mt_chat_state();
     if (array_length(_st.show) > 0 && ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
-        create_notification(ANCHOR.wrap_for_local(_st.show[0]));
-        array_delete(_st.show, 0, 1);
+        var _t = mt_chat_rate(_st.shown, current_time(), MT_CHAT_SHOW_MAX, MT_CHAT_SHOW_MS);
+        if (_t != undefined) {
+            _st.shown = _t;
+            var _m = _st.show[0];
+            array_delete(_st.show, 0, 1); // out first: a toast that throws must not come back every frame
+            create_notification(ANCHOR.wrap_for_local(_m));
+        }
     }
     if (!keyboard_check_pressed(ord("T")) || !instance_exists(obj_ari)) { return; }
     if (obj_ari.fsm.current_state_id() != PlayerState.Default || ANCHOR.get_menu(Menu.Popup) != undefined) { return; }
