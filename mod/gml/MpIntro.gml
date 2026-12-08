@@ -575,7 +575,8 @@ function mp_scene_hold_copy() {
     var _cp = {};
     var _ks = struct_get_names(_c);
     for (var _k = 0; _k < array_length(_ks); _k++) { _cp[$ _ks[_k]] = _c[$ _ks[_k]]; }
-    _cp.quest_to_progress = undefined;
+    // a festival quest is each player's own (not synced, MpProgress.gml), so her scene still advances it
+    if !(is_string(_c[$ "quest_to_progress"]) && mp_ql_is_festival(_c.quest_to_progress)) { _cp.quest_to_progress = undefined; }
     _cp.mp_held = true;
     MIST.active_cutscene = _cp;
 }
