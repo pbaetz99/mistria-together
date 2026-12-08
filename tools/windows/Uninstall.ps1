@@ -8,10 +8,8 @@ try {
     Step '1/3  Verbindungsprogramm entfernen'
     Stop-OwnRelay
     Remove-OldStartupLinks
-    foreach ($f in @($StartupLink, $RelayExe, $WindowedExe)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
-    foreach ($exe in @($RelayExe, $WindowedExe)) {
-        foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
-    }
+    if (Test-Path -LiteralPath $StartupLink) { Remove-Item -LiteralPath $StartupLink -Force }
+    Remove-RelayFiles @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)
     # Bündel, installed.json und Journal des Auto-Updates; Spielstände und relay.log liegen woanders und bleiben.
     $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     if (Test-Path -LiteralPath $updDir) { Remove-Item -LiteralPath $updDir -Recurse -Force }

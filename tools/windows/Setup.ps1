@@ -50,7 +50,7 @@ try {
     $kept = $null
     try {
         $inst = Get-Content -LiteralPath $instFile -Raw | ConvertFrom-Json
-        if (([long]($inst.seq) -gt $seq) -and (Test-Path -LiteralPath (Join-Path $dest 'manifest.json')) -and (Test-Path -LiteralPath $RelayExe)) { $kept = $inst }
+        if (([long]($inst.seq) -gt $seq) -and (Test-Path -LiteralPath (Join-Path $dest 'manifest.json')) -and ((Test-Path -LiteralPath $RelayExe) -or (Test-Path -LiteralPath $OldRelayExe))) { $kept = $inst }   # the exe may still carry its 4.x name
     } catch { }   # kein oder kaputtes installed.json: es gilt der Stand dieses Pakets
 
     Step '3/6  Mod in den Spielordner kopieren'
@@ -59,7 +59,7 @@ try {
     # Relay-Start alles wieder "zurückrollen".
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
-    foreach ($exe in @($RelayExe, $WindowedExe)) {
+    foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
         foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
     }
     New-Item -ItemType Directory -Force $modsDir | Out-Null
@@ -88,6 +88,11 @@ try {
     Stop-OwnRelay
     if ($kept) {
         Note 'Das Verbindungsprogramm vom automatischen Update bleibt.'
+        # Still under its 4.x name: it moves to the new one (never deleted before the new name exists), then the old leftovers go.
+        foreach ($pair in @(@($OldRelayExe, $RelayExe), @($OldWindowedExe, $WindowedExe))) {
+            if ((Test-Path -LiteralPath $pair[0]) -and -not (Test-Path -LiteralPath $pair[1])) { Move-Item -LiteralPath $pair[0] -Destination $pair[1] }
+        }
+        Remove-RelayFiles @($OldRelayExe, $OldWindowedExe)
     } else {
         Copy-Item -LiteralPath $relaySrc -Destination $RelayExe -Force
         Unblock-File -LiteralPath $RelayExe   # nur unser eigenes Programm
@@ -96,8 +101,10 @@ try {
             Copy-Item -LiteralPath $windowedSrc -Destination $WindowedExe -Force
             Unblock-File -LiteralPath $WindowedExe
         }
+        Remove-RelayFiles @($OldRelayExe, $OldWindowedExe)   # one family on disk, so the autostart can only point to the current one
     }
     Remove-OldStartupLinks
+    if (-not (Test-Path -LiteralPath $RelayExe)) { throw "Das Verbindungsprogramm fehlt in $AppDir. Die Autostart-Verknüpfung wurde nicht angelegt." }
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe
     $lnk.WorkingDirectory = $AppDir

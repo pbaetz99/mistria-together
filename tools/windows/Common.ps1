@@ -11,6 +11,9 @@ $MomiSha256 = 'db3351b49fa60671406f5718d67b3bd3b2348d8907e3c4a1a1a7fff0c39e76a9'
 $AppDir      = Join-Path $env:LOCALAPPDATA 'MistriaMultiplayer'
 $RelayExe    = Join-Path $AppDir 'mt-relay.exe'
 $WindowedExe = Join-Path $AppDir 'mt-relay-mit-Fenster.exe'
+# 4.x names (until 5.5.2): a machine that was set up or updated before the rename may still have them, next to or instead of the new ones.
+$OldRelayExe    = Join-Path $AppDir 'MomiMpRelay.exe'
+$OldWindowedExe = Join-Path $AppDir 'MomiMpRelay-mit-Fenster.exe'
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mistria Co-op Helper.lnk'
 
 function Step($text) { Write-Host ''; Write-Host $text -ForegroundColor Cyan }
@@ -45,15 +48,15 @@ function Find-GameDir($steam) {
     throw 'Fields of Mistria ist über Steam nicht installiert (oder noch nicht fertig geladen). Bitte zuerst installieren und einmal starten.'
 }
 
-# Every mt-relay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
-# the new relay would quit at once and the old version keep running.
+# Every relay of either name family, also one started by hand from an unpacked package: it would hold the single-instance
+# lock, so the new relay would quit at once and the old version keep running.
 function Stop-OwnRelay {
     # Stop-Process only starts the end (asynchronous); wait until the exe file is free before it is replaced or deleted.
-    Get-Process -Name 'mt-relay','mt-relay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru |
+    Get-Process -Name 'mt-relay','mt-relay-mit-Fenster','MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru |
         Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
-# Alte, von Hand angelegte Autostart-Verknüpfungen auf eine mt-relay*.exe: sonst startet bei der Anmeldung ein zweites,
+# Alte, von Hand angelegte Autostart-Verknüpfungen auf eine mt-relay*.exe oder MomiMpRelay*.exe: sonst startet bei der Anmeldung ein zweites,
 # altes Relay neben unserem. Gelöscht wird nur die Verknüpfung, nie das Programm, auf das sie zeigt.
 function Remove-OldStartupLinks {
     $shell = New-Object -ComObject WScript.Shell
@@ -61,12 +64,19 @@ function Remove-OldStartupLinks {
     foreach ($l in @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
         if ($l.FullName -eq $StartupLink) { continue }
         try { $name = [IO.Path]::GetFileName([string]$shell.CreateShortcut($l.FullName).TargetPath) } catch { continue }
-        if ($name -like 'mt-relay*.exe') {
+        if ($name -like 'mt-relay*.exe' -or $name -like 'MomiMpRelay*.exe') {
             Remove-Item -LiteralPath $l.FullName -Force
             $removed++
         }
     }
     if ($removed -gt 0) { Note "Alte Autostart-Verknüpfungen entfernt: $removed" }
+}
+
+# The relay files of one name family (exe, windowed exe, and what an update leaves next to them).
+function Remove-RelayFiles([string[]]$exes) {
+    foreach ($exe in $exes) {
+        foreach ($ext in '', '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 # Sicherungen und halbe Entpackungen des Auto-Updates. In mods\ liest MOMI sie als zweiten Mod "Multiplayer". Setup und

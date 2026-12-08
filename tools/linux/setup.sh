@@ -86,7 +86,7 @@ if [[ "$SAVE_ROOT" != "$HOME/.local/share/FieldsOfMistria" ]]; then
 fi
 cat >"$UNIT_FILE" <<EOF
 [Unit]
-Description=Fields of Mistria Multiplayer-Relay (folgt dem Modus im Spiel: Off/Host/Join)
+Description=Mistria Together Relay (folgt dem Modus im Spiel: Off/Host/Join)
 After=network-online.target
 
 [Service]
