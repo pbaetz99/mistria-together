@@ -1157,3 +1157,14 @@ Arbeitsbaum `/home/baetz/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f11
 - Fehlversuch: ohne Rezept an `zz_mt_brot` meldet das Spiel beim Start einen Fehler; Rezept ergänzt.
 - Rauchprobe Labor 5 grün (tests/lab/runs/2026-12-08-slice1-ap0.md), Labor 5 aus `backup-slice1` zurückgesetzt, Unterschied leer.
 - REFINE LATER: Sammelplatz-Zahl Stadt a 32 gegen b 64 klären; Spenden über echte Kisten-Oberfläche; Z2 gegen Start ohne Erweiterung messen.
+Arbeitsbaum `~/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f116e). Gemergt (je erst durch `rename-mt.sh`, `--no-ff`): spike/ext-poc2, ext-map, ext-full-a, ext-full-b, ext-sprite, ext-road (dessen `tibc` verworfen, es gilt `p_tibd/p_tibr`).
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP1 Straße und Beispieldorf (Zweig spike/slice1-ap1, Labor 3)
+
+- Platzhalterkarte `zz_mt_dorf` (Tiled `art/gebiete/mt_dorf/`), Umwandler mit Zustandsebenen (`State_*`, `--state`, `--extra-tab`, schreibt `fiddle/world_mod.toml`), Tor in zwei Zuständen, Quest `mt_s1_road` (Stufe 1 Betreten-Szene, Stufe 2 `supplied_items` mit Kiste am Punkt `mt_road_box`), Bauleiterin, zwei Szenen über das 4.8-Tor. Code in `mod/gml/MpExtDorf.gml`, Einhaken je eine Zeile in MpBoot.gml und MpMenu.gml.
+- Gemessen (zwei echte Spiele): K1 bis K9 bestanden, Bericht `tests/lab/runs/2026-12-08-slice1-ap1.md`, Fotos `docs/ext-poc/slice1/ap1-*.png`. Renown 52 auf 62 genau einmal, aber erst nach dem nächsten Schlafen.
+- Regel: Nie E auf eine Abgabekiste, solange die Quest nicht auf ihrer Kistenstufe steht (Absturz `Interact.gml:754`, Bericht `docs/ext-poc/slice1/ap1-crash-turnin-box-wrong-stage.txt`). Lab-Reset (`mp_lab_dorf reset`) lässt eine Kiste stehen, wenn die Quest gerade nicht aktiv ist.
+- Regel: Der Boden vor der Bauleiterin hat keine Kollision. Für "E auf Bauleiterin" bei 148/300 stehen und nach oben schauen, nicht höher gehen, sonst gewinnt die Kiste (132/251).
+- Beobachtung: Der Host-Spielstand kennt den Renown-Eintrag der Joinerin nicht; lädt der Host nach dem Tageswechsel, ist ihr Renown weg (MpProgress, alte Regel).
+- REFINE LATER: Tor körperlich sperren (Kollisionspatch Stadt); Lab-Op `reset` soll die Kiste immer entfernen; Bauleiterin eigenes Standbild; Renown-Eintrag auch beim Host anlegen, wenn die Joinerin allein abgibt.
+- Labor 3: Sicherung `~/.cache/mistria-lab3/ap1-pre/lab3-pre-ap1.tar` und `assets.zip.pre-ap1`; zurückgespielt und verglichen (Diff leer), Spiele und Relays beendet.

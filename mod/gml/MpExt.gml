@@ -60,7 +60,7 @@ function mp_ext_register() {
             name: MP_EXT_LETTER, subject: "misc_local/mt_ext_l_subject", npc_key: "adeline", npc: try_string_to_npc_id("adeline"),
             body_key: "misc_local/mt_ext_l_body",
             can_repeat: false, items: List(), quest_to_start: MP_EXT_QUEST, quest_to_progress: undefined,
-            requirements: parse_requirements({}),
+            requirements: parse_requirements({ world_fact_is: { mt_lab_poc_mail: true } }),  // lab only: never true in a real game
         });
         mp_ext_log("letter registered");
     } catch (_e) { mp_ext_log("letter", _e); }
