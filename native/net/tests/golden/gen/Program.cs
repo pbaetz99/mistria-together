@@ -200,4 +200,5 @@ File.WriteAllText(Path.Combine(dir, "control.txt"), ctl.ToString());
     Directory.Delete(work, true);
 }
 DiagGolden.Write(dir);
+FigureGolden.Write(dir);
 Console.WriteLine($"wrote codec.txt, msg.txt ({cases.Count} cases), control.txt ({ctlCases.Count} cases) to {Path.GetFullPath(dir)}");

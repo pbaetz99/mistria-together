@@ -58,6 +58,9 @@ Crash-Marker, `dlopen`t sie und ruft `mpnet_start(&host)` (`../net/mpnet.h`, `MP
   Für die Labor-Serie das Spiel per SIGTERM an die Spiel-PID beenden und den `lab.sh stop`-Weg (kill auf gamescope) einmal messen.
 - Leeres Netzteil für die Labor-Serie (20 Starts/Enden): `make libmpnet_empty.so`, im Labor-HOME als `net/mpnet-<v>.so` plus `net/current`
   ablegen, ohne `FAKENET_*`. `mpnet_start`/`mpnet_stop` melden nur `MP_OK` und schreiben `fakenet.log`; nie in `--prod`.
+  Gelaufen am 08.12.2026 (`tests/lab/ld1.sh`, Fälle LD1 und LD2, Bericht `tests/lab/runs/2026-12-08-s09-lab.md`): 20 von 20, Prozessende 277 bis
+  372 ms nach SIGTERM, zwei SIGKILL in Folge -> `inactive`, `make shim-reset` -> `up`. `lab.sh stop` (kill auf gamescope) gemessen: das Spiel
+  ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt; für den Ladeteil ist das ein unsauberes Ende.
 
 Laborattrappe: `libmpshim_labfake.so` (`labfake.c`) beantwortet alle 26 Steam-Importe ohne Steam (`InitFlat` gelingt). Nur im
 Labor und nur hinter dem Shim laden: `LD_PRELOAD=libmpshim.so:libmpshim_labfake.so`; der Shim selbst hat keinen Fake-Zweig.

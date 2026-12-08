@@ -30,6 +30,13 @@
 #define MP_DIAG_KIND_MIN_MS             120000u
 #define MP_DIAG_SEND_MIN_MS             10000u
 #define MP_DIAG_RECEIVE_MIN_MS          5000u
+/* figure parts (kind 6, docs/PLAN-HOSTSAVE.md section 5): one section, parts a second the host takes after a burst of one whole
+ * figure, parts held for a game that does not take them, pause between two parts the joiner sends */
+#define MP_MAX_FIGURE_PART_BYTES        (256u * 1024u)
+#define MP_FIGURE_PARTS_PER_SECOND      4u
+#define MP_FIGURE_BURST                 16u
+#define MP_MAX_FIGURE_QUEUED            32u
+#define MP_FIGURE_SEND_MIN_MS           250u
 #define MP_MAX_UPDATE_BUNDLE_BYTES      (200ull * 1024u * 1024u)
 #define MP_UPDATE_CHUNK_BYTES           MP_SNAPSHOT_CHUNK_BYTES
 #define MP_UPDATE_WINDOW_CHUNKS         32u

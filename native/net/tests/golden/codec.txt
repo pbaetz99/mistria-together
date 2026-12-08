@@ -3,6 +3,7 @@ const kind_SnapshotChunk 2
 const kind_CrashReport 3
 const kind_UpdateChunk 4
 const kind_DiagReport 5
+const kind_FigurePart 6
 const file_World 1
 const file_Terrain 2
 const reject_WrongCode 1
