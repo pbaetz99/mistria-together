@@ -118,6 +118,12 @@ Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save
 - REFINE LATER: der senkrechte Platz (0, +-16) steht optisch halb vor der eigenen Figur (Sprite höher als 16 px); größerer senkrechter
   Abstand wäre schöner, ist aber nur die letzte Wahl.
 
+## 07.12.2026 – Continue im Co-op-Ablauf wählt unter den Co-op-host-Ständen (feat/coop-continue-picker, Basis b33fd43)
+- Wunsch: „coop continue soll auch gamesaves gepickt werden können, aber nur mit coop tag“. Continue des Hosts nach „Your partner joined.“: ein Co-op-host-Stand lädt direkt, mehrere zeigen die Ladeliste des Spiels nur mit diesen Ständen, keiner: kein Continue. New Game und Load Game (alle Stände) unverändert, Titel außerhalb des Ablaufs und Joinerin unverändert.
+- Umsetzung (f46a429, `MpSaves.gml`, `MpTitle.gml`): Die Liste `Setup.load_menu_data` wird beim Öffnen der Liste durch eine gefilterte Kopie ersetzt (`deulo_mp_saves_filter_on`) und beim Zurück, Abbruch und bei jeder neuen Auswahl wiederhergestellt (`deulo_mp_saves_filter_off`, wirft Einträge gelöschter Dateien raus). Keine eigene Oberfläche, keine neuen Texte. Marke je Stand aus der MMAPI-Datei (`deulo_mp_save_tag`).
+- Labor 1 (Port 7778): CC1 bis CC5 OK, Belege in TESTS.md (Abschnitt CC).
+- Abweichung: Hat der Host keinen Co-op-host-Stand, aber genau einen anderen Stand, bleibt „Load Game“ sichtbar (sonst käme er nie zu seinem Solo-Stand). Offen: Controller, Joinerin eigens.
+
 ## 07.12.2026 – 5.2.0-beta4.4
 
 - Lag der Joinerin in Menüs und Zwischensequenzen behoben (Rasterscan lief bei Pause heiß).

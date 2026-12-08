@@ -84,6 +84,7 @@ Kürzester Weg (direkt auf dem Titelbild, ohne Einstellungen):
 2. Sie: Spiel starten, „Co-op“ > „Join a farm“. Fehlen Adresse oder Code, fragt das Spiel danach. Dann „Looking for the farm...“.
 3. Sobald sie verbunden ist, zeigt ihr Fenster „Connected. Waiting for your partner to start the game...“. Bei dir erscheint „Your partner joined.“,
    und nur du wählst „Continue“, „New Game“ oder „Load Game“ („Load Game“, wenn du mehr als einen Spielstand hast).
+   „Continue“ siehst du nur, wenn du einen Co-op-Spielstand („Co-op host“) hast: bei einem lädt er direkt, bei mehreren wählst du aus einer Liste nur dieser Stände („Back“ geht zurück). Mit „Load Game“ siehst du alle Spielstände, so wird ein Solo-Hof zum ersten Mal Co-op.
    Sobald deine Welt läuft, startet ihr Spiel von selbst (ihr neuester Co-op-Spielstand, ohne einen ein neues Spiel) und sie landet in deiner Welt.
    Den Farmnamen bestimmst du: bei ihrer Figurenwahl steht dein Name, sie kann ihn nicht ändern. Im Menü „Load Game“ tragen Co-op-Spielstände den Zusatz „Co-op host“ oder „Co-op guest“.
    „Back“ bricht ab, danach spielt der jeweilige Spieler wieder „Solo“.

@@ -13,6 +13,7 @@
 function deulo_mp_title_attach(_menu) {
     var _rt = __deulo_multiplayer_runtime();
     _rt.tflow = undefined;
+    _rt.saves_all = undefined; // a new title has a new Setup with the full list
     if (_menu == undefined || _menu[$ "canvas"] == undefined) {
         mmapi_log_warn(DEULO_MP_MOD, "title: no menu or canvas in the hook; no Co-op button");
         mmapi_log_flush(DEULO_MP_MOD);
@@ -358,7 +359,8 @@ function deulo_mp_title_world_tick(_f) {
     save_json_file(mp_dir() + "/mp_resync", {});
 }
 
-// Host: Continue, New Game, Load Game (only with more than one save), Back: the game's own labels, in the order of the title.
+// Host: Continue (his Co-op host saves only: one loads at once, several are picked from the Load menu with only those), New Game,
+// Load Game (every save; it is how a solo farm becomes a co-op farm), Back: the game's own labels, in the order of the title.
 // Joiner: no choice, she starts by herself, with her newest Co-op guest save or a new game. If that start fails the stage comes back here
 // with started set, and she gets the choice.
 function deulo_mp_title_choose(_f) {
@@ -377,18 +379,46 @@ function deulo_mp_title_choose(_f) {
         }
         return;
     }
+    deulo_mp_saves_filter_off(); // back from the host-only list (or a load that did not start)
     _f.stage  = "choosing";
     _f.picked = false;
     var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(deulo_mp_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
-    var _keys = ["misc_local/continue", "misc_local/new_game", "misc_local/load_game"];
-    var _many = (array_length(Setup.save_manager.get_saves_ordered()) > 1);
+    var _keys  = ["misc_local/continue", "misc_local/new_game", "misc_local/load_game"];
+    var _saves = Setup.load_menu_data.count();
+    var _hosts = (_f.role == "host") ? array_length(deulo_mp_saves_tagged("save_tag_host")) : 0;
     for (var _i = 0; _i < array_length(_keys); _i++) {
-        if (_keys[_i] == "misc_local/load_game" && !_many) { continue; }
+        if (_f.role == "host" && _keys[_i] == "misc_local/continue") { // the game's Continue is the newest save of any kind; here it is the newest Co-op host save
+            if (_hosts > 0) { _mc.option(_keys[_i], deulo_mp_title_continue, []); }
+            continue;
+        }
+        // Load Game is redundant only when Continue already loads the one save there is (host), or when there is just one (joiner).
+        if (_keys[_i] == "misc_local/load_game" && _saves <= ((_f.role == "host" && _hosts == 0) ? 0 : 1)) { continue; }
         var _at = deulo_mp_title_find(_f.menu, _keys[_i]);
         if (_at != undefined && _at.node.unlocked) { _mc.option(_keys[_i], deulo_mp_title_go, [_keys[_i]]); }
     }
     _mc.option(ANCHOR.wrap_for_local(deulo_mp_str("title_back")), deulo_mp_title_cancel, []);
     _f.popup = _mc.popup;
+}
+
+// Host's Continue: his only Co-op host save loads at once; with several, the game's Load menu opens with just those.
+function deulo_mp_title_continue() {
+    var _f = __deulo_multiplayer_runtime()[$ "tflow"];
+    if (_f == undefined) { return; }
+    _f.picked = true;
+    var _hosts = deulo_mp_saves_tagged("save_tag_host");
+    var _one = (array_length(_hosts) == 1) ? Setup.save_manager.manifest.get(_hosts[0].path) : undefined;
+    if (_one != undefined) {
+        _f.stage = "go";
+        _f.fc    = 0;
+        _f.menu.enter_game(LoadState.Load(_one));
+    } else if (array_length(_hosts) == 1) {
+        _f.stage = "choose"; // the file went away since the list was read (deleted in the picker): back to the choice
+    } else if (array_length(_hosts) > 1) {
+        deulo_mp_saves_filter_on(_hosts);
+        deulo_mp_title_go("misc_local/load_game"); // no button: the choice comes back, which puts the full list back
+    } else {
+        _f.stage = "choose";
+    }
 }
 
 // The same as a tap on the game's own button, so its checks and its load sequence run unchanged. The role stays as chosen.
@@ -409,6 +439,7 @@ function deulo_mp_title_cancel() {
     var _rt = __deulo_multiplayer_runtime();
     var _f  = _rt[$ "tflow"];
     _rt.tflow = undefined;
+    deulo_mp_saves_filter_off();
     if (_f != undefined && _f.popup != undefined && !_f.popup.close_requested) { _f.popup.close(); }
     if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
 }
