@@ -1,4 +1,4 @@
-// Generic figure of the slice 1 kit (MpExtFiguren.gml): a mod object without NpcId. Which figure it is comes from `fid`, set right after creation;
+// Generic figure of the kit (MpExtFiguren.gml): a mod object without NpcId. Which figure it is comes from `fid`, set right after creation;
 // position and looks follow the table and the clock in every step (docs/ext-poc/FIGUREN-FORMAT.md for the sprite format).
 object_create("obj_mt_figur", object_reserve("par_interactable"), {
     sprite_index: spr_npc_mask,
@@ -20,6 +20,7 @@ object_create("obj_mt_figur", object_reserve("par_interactable"), {
         var _f = mp_exfg_fig(self.fid);
         if _f == undefined { return; }
         var _s = mp_exfg_state(_f, mp_exfg_now()), _x = global.mp_exfg;
+        if _s.hidden { return; }   // gone (inside, or in another location): the spawn step takes the instance away
         self.x = _s.x; self.y = _s.y;
         var _kind = _s.moving ? "walk" : "idle", _dir = _s.dir;
         if _x.talk != undefined && _x.talk.fid == self.fid { _kind = "idle"; _dir = "south"; } // stands and faces the player while talking
