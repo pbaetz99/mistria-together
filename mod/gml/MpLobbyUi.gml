@@ -3,9 +3,11 @@
 // (mt_title_tick) calls mt_lobby_tick. The pure part (what the state is, what the reader of the session leaves out) is MpLobby.gml.
 
 #macro MT_LOBBY_PEER_MS 200  // the title reads remote.json this often; the host's rules and "ready" reach the screen within a quarter second
+#macro MT_LOBBY_QUIET_MS 1500 // no title state goes out for this long after the lobby opens (remote.json is gone until the relay writes it again) and after the last old peer was seen
 
 global.mp_lobby_title = global[$ "mp_lobby_title"];  // the automaton of the title (host or joiner); undefined = nothing is written. B3 sets it, the lab too
-global.mp_title_peer  = global[$ "mp_title_peer"];   // the other player's title state in a running game's reader (mp_read_state), for B6; not a partner
+global.mp_title_peer  = global[$ "mp_title_peer"];   // the other player's title state in a running game's reader (mp_read_state), for B6; not a partner. Raw
+                                                      // partner data: B6 reads the block only through mt_lobby_read and never shows player_id or mver as they are
 
 // The other player's state from remote.json, fresh ones only; undefined for nobody. Any kind of state: the automaton reads the block.
 function mt_lobby_peer() {
@@ -28,6 +30,7 @@ function mt_lobby_title_open(_role) {
     var _rt = __mt_runtime();
     _rt.tl_hdr = undefined;
     _rt.tl_hdr_read = false;
+    _rt.tl_quiet_until = current_time() + MT_LOBBY_QUIET_MS; // a partner of an older build may be there; the first read of remote.json tells
     var _f = mp_dir() + "/remote.json";
     if (file_exists(_f)) { file_delete(_f); }
     global.mp_lobby_title = mt_lobby_new(_role, floor(date_current_datetime() * 86400));
@@ -66,16 +69,20 @@ function mt_lobby_tick() {
         var _last = _rt[$ "tl_at"] ?? -MT_LOBBY_PEER_MS;
         if (_now - _last >= MT_LOBBY_PEER_MS || _now < _last) {
             _rt.tl_at = _now;
-            _l = mt_lobby_step(_l, mt_lobby_peer_ev(mt_lobby_peer(), mp_client_id()));
+            var _p = mt_lobby_peer();
+            if (mt_lobby_peer_is_old(_p)) { _rt.tl_quiet_until = _now + MT_LOBBY_QUIET_MS; }
+            _l = mt_lobby_step(_l, mt_lobby_peer_ev(_p, mp_client_id()));
             global.mp_lobby_title = _l;
         }
         mt_lobby_write(_l);
     } catch (_e) { mp_prog_err("lobby", _e); }
 }
 
-// Our title state into out.json when it is due (a change of the block, else the heartbeat, mp_out_due). No block, nothing written.
+// Our title state into out.json when it is due (a change of the block, else the heartbeat, mp_out_due). No block, nothing written; nothing
+// either while the quiet time runs (opening, or a peer of an older build seen: it would count our title state as a partner).
 // mp_lab_noblock: the lab's older build, which sends none.
 function mt_lobby_write(_l) {
+    if (current_time() < (__mt_runtime()[$ "tl_quiet_until"] ?? 0)) { return; }
     var _nb = global[$ "mp_lab_noblock"];
     var _hello = (_l.role == "join" && (_l.st == "seek" || _l.st == "legacy")) ? mt_lobby_copy_sid() : -1;
     var _s  = (_nb != undefined && _nb != false) ? undefined : mt_lobby_title_state(_l, __mt_runtime().rules, mp_client_id(), global[$ "mp_lab_mv"] ?? MT_VERSION, global.mp_out_t + 1, _hello);
@@ -87,8 +94,9 @@ function mt_lobby_write(_l) {
     __mt_runtime().tl_out = true;
 }
 
-// Leaving the title lobby (role changed, Back, into the game): no more writes, and our title state goes away at once, so the other side
-// does not count us as there until the stale time (MP_PARTNER_STALE_MS) is over. The game's own state replaces it after the load.
+// Leaving the title lobby (role changed, Back, into the game): no more writes, and out.json goes, so the game's own state is due at once
+// after the load. The relay keeps our last title state for the other side until its stale time (MP_PARTNER_STALE_MS); the filter
+// (mp_read_state) makes that harmless, and a B3 that wants us gone sooner must write a state for it.
 function mt_lobby_title_close() {
     global.mp_lobby_title = undefined;
     var _rt = __mt_runtime();

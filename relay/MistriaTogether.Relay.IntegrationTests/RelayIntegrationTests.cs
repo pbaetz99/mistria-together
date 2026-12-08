@@ -226,6 +226,22 @@ public sealed class RelayIntegrationTests
         Assert.False(await ContainsPlayerAsync(clientRemote, "host-old"), await File.ReadAllTextAsync(clientRemote));
     }
 
+    // The lobby on the title (S51): a joiner on the title writes nothing until she has read the host's lobby state, so the host must send
+    // it to a session that has not sent a state yet.
+    [Fact(Timeout = 60000)]
+    public async Task HostSendsItsStateToAJoinerWhoHasSentNone()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-player-2"); // a later state of the host, the way its heartbeat is
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.ClientDirectory, "remote.json"), "host-player-2"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+    }
+
     [Fact(Timeout = 60000)]
     public async Task OutJsonFromBeforeRelayStartIsNeverPublished()
     {

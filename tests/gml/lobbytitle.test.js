@@ -131,3 +131,11 @@ test('the host takes her hello as a guest in the lobby who is not ready', () => 
     assert.equal(h.here, true);
     assert.equal(h.ok, false);
 });
+
+test('a peer who knows no lobby (a game state without a block: an older build in the world) is "old": the title state stays unsent while one is there', () => {
+    assert.equal(g.mt_lobby_peer_is_old(full(HER)), true, 'a state of the game, no block');
+    assert.equal(g.mt_lobby_peer_is_old(full(HER, { lb: { v: 1, rdy: true, seen: 3, sid: SID } })), false, 'a new build in the world sends its block');
+    assert.equal(g.mt_lobby_peer_is_old(titleOf(joiner())), false, 'a title state is of a new build');
+    assert.equal(g.mt_lobby_peer_is_old(full(HER, { lb: { v: 'x' } })), true, 'an unreadable block is none');
+    assert.equal(g.mt_lobby_peer_is_old(undefined), false, 'nobody is not old');
+});
