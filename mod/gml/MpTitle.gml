@@ -352,7 +352,7 @@ function mt_title_wait_tick(_f) {
 // answers a world request only after it has judged her ext (mp_world_tick); without a state from her both would wait for each other.
 // "t" moves with every write, or the host does not trust the state (mp_state_is_stale).
 function mt_title_write_state() {
-    var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: false, t: ++global.mp_out_t };
+    var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: true, t: ++global.mp_out_t }; // zz: true, the host must not wait for her at "Next Day" (mp_partner_lets_day_end)
     try { save_text_file(mp_dir() + "/out.json", json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
 }
 
@@ -371,7 +371,7 @@ function mt_title_host_verdict(_f) {
         var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
         if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
         _f.host_name = string(_s[$ "name"] ?? "");
-        return string(_s[$ "ext"] ?? "") == mp_ext_id();
+        return mp_ext_same(string(_s[$ "ext"] ?? ""));
     }
     return undefined;
 }

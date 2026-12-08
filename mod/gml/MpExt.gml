@@ -2,6 +2,7 @@
 // MpExtFiguren.gml (figures), MpExtLaden.gml (stands) and MpExtWelt.gml (world spots).
 //   ext     "slice1:<Location>.<Item>.<Object>.<Store>" (the LEN of each list) in the state next to mver: capability and size of the lists the world copy numbers. A partner with another
 //           value is not played with (mp_ext_partner_ok), so no event ever names a location the other game numbers differently.
+//           A partner without the field (4.x to 5.5.1) counts as "same" for a game without the package (mp_ext_same).
 //   switch  "Extension (test)" (config key ext_test, MpMenu.gml): the host decides and writes the world fact mt_ext_on; the joiner
 //           follows it. The data (locations, items, stores, map tabs, rooms, sprites) is the optional package MistriaTogetherExt (mod-ext/),
 //           not part of this mod: without it (mp_ext_pkg() false) the switch does nothing and nothing of the extension is registered.
@@ -35,6 +36,13 @@ function mp_ext_pkg() {
 // play together (vanilla numbering), a game with the package is no partner for them and the other way round.
 function mp_ext_id() { return global[$ "mp_lab_ext"] ?? ((mp_ext_pkg() ? MP_EXT_ID : "none") + ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN)); }
 
+// Does a partner's "ext" (read as "" when her state has none: 4.x, 5.5.0, 5.5.1) fit ours? Such a partner numbers the vanilla way, which is what a game
+// without the package ("none:...") does too, so they play together. A game with the package is no partner for her.
+function mp_ext_same(_k) {
+    var _me = mp_ext_id();
+    return _k == _me || (_k == "" && string_pos("none:", _me) == 1);
+}
+
 function mp_ext_log(_what, _e = undefined) {
     var _s = "[MT] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
@@ -53,7 +61,7 @@ function mp_ext_refresh() {
         var _want = mt_ext_test_enabled();
         if _fact != _want { T2R.write(MP_EXT_FACT_ON, _want); _fact = _want; mp_ext_log("switch " + (_want ? "on" : "off")); }
     }
-    _x.on = _fact;
+    _x.on = _fact && mp_ext_pkg();   // a fact left over from a game with the package means nothing without it
     _x.fresh = true;
 }
 
@@ -83,7 +91,7 @@ function mp_ext_progress(_name) {
 // The verdict is also kept in global.mp_ext_partner_ok (undefined: no partner state judged yet), for the host's world copy (mp_world_tick).
 function mp_ext_partner_ok(_s) {
     var _k = string(_s[$ "ext"] ?? ""), _x = global.mp_ext;
-    if _k == mp_ext_id() { _x.noted = MP_EXT_NONE; global.mp_ext_partner_ok = true; return true; }
+    if mp_ext_same(_k) { _x.noted = MP_EXT_NONE; global.mp_ext_partner_ok = true; return true; }
     var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
     if _s[$ "t"] != undefined && (_e == undefined || !_e.moved) { return false; }
     global.mp_ext_partner_ok = false;
@@ -100,7 +108,7 @@ function mp_ext_partner_ok(_s) {
 // A world copy names locations by number: one from a host with another ext (or none) is not applied (mp_world_tick).
 function mp_ext_snapshot_ok(_snap) {
     var _h = _snap[$ "header"];
-    return is_struct(_h) && string(_h[$ "ext"] ?? "") == mp_ext_id();
+    return is_struct(_h) && mp_ext_same(string(_h[$ "ext"] ?? ""));
 }
 
 function mp_ext_tick() {

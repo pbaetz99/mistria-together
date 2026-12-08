@@ -273,6 +273,7 @@ function mp_apply_world_facts(snapshot) {
             if mp_is_personal_fact(_name) { continue; }
             T2R.write(_name, _wf.facts[$ _name]);
         }
+        if _wf.facts[$ MP_EXT_FACT_ON] == undefined { T2R.write(MP_EXT_FACT_ON, false); } // the host never switched it on: her own old "on" must not stay (MpExt.gml)
         if _wf[$ "expirator"] != undefined { T2R.schedule_deserialize_expirator(_wf.expirator); }
         T2R.update();
         show_debug_message("[MT] adopted host world facts (areas / milestones)");
@@ -710,8 +711,8 @@ function mp_world_tick() {
         if file_exists(req) && instance_exists(obj_ari) {
             // The copy names locations and items by number: only a partner of the same extension gets it (MpExt.gml). Until her state
             // has been judged the request waits; for one with another extension (or none) it is dropped, she keeps her own world.
-            var _ok = global[$ "mp_ext_partner_ok"];
-            if _ok == undefined { return; }
+            // A game without the package sends at once: a partner from 4.x to 5.5.1 writes no state to judge (a title joiner never), and her copy check (mp_ext_snapshot_ok) still guards.
+            var _ok = global[$ "mp_ext_partner_ok"] ?? !mp_ext_pkg();
             file_delete(req);
             global.mp_ext_partner_ok = undefined;
             if !_ok { show_debug_message("[MT] world copy not sent: the partner's extension is not ours '" + mp_ext_id() + "'"); return; }
