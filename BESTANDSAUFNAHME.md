@@ -11,6 +11,12 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 - Nicht geprüft: alles auf Windows (Umbenennung der laufenden Exe, Autostart-Verknüpfung, Setup.bat, Defender). Ein 4.8-Mod im selben Spiel wie ein 5.5-Mod ebenso nicht.
 - Bericht: `tests/lab/runs/2026-12-08-rename-550.md`.
 
+## 0a. Stand 08.12.2026: S07 Hüllen gegen Wegsuche-Abstürze (Zweig v6/s07-huellen)
+
+- Ein Bewohner ohne Kartenweg bleibt jetzt stehen (im Raum des Spielers) oder springt ans Ziel; vorher stürzte die Joinerin in der Stadt ab. Eine sichtbare Figur, deren Daten in einem anderen Raum stehen, wird bei der Joinerin im nächsten Bild entfernt und vom Sync neu gesetzt.
+- Im Labor (Linux, zwei echte Spiele) vorher rot, nachher grün; Kosten 0,032 ms je Bild; Stresstest 12 von 14 bestanden, die zwei Ausfälle ließen sich nicht wiederholen.
+- Nicht geprüft: Windows; ein Bewohner auf eine gesperrte Zelle im selben Raum stürzt weiterhin ab (nur durch die Laborhilfe erzeugt). Bericht: `tests/lab/runs/2026-12-08-s07.md`.
+
 ## 1. Wie es funktioniert
 
 - Der Mod läuft im Spiel und schreibt JSON-Dateien in den Ordner `momi_mp` im Spielordner.

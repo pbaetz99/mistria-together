@@ -1,4 +1,4 @@
-S07 RED 2 (hook unchanged, join role b, host a in the player house): villager adeline sent to a blocked/off-grid cell (4,4) in the town (the joiner's room)
+S07 vanilla crash 3 (join role b, new hook): the same blocked cell still stops the game; not covered by the map hook
 script error: `"adeline cannot get to their destination: 1"`
 VM backtrace:
    0: assets/gml/objects/system/parents/par_NPC.gml:174
@@ -7,4 +7,3 @@ VM backtrace:
    3: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:251
    4: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:217
    5: assets/gml/objects/system/parents/par_NPC.gml:1606
-[gamescope] [[0;34mInfo[0m]  [0;37mxwm:[0m Screenshot saved to /home/baetz/.cache/mistria-lab2/b/full.png
