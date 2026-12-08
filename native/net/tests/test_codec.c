@@ -34,7 +34,7 @@ static void const_line(char **w)
     long v = strtol(w[2], NULL, 10);
     static const struct { const char *name; long v; } k[] = {
         { "kind_Json", MP_PKT_JSON }, { "kind_SnapshotChunk", MP_PKT_SNAPSHOT }, { "kind_CrashReport", MP_PKT_CRASH },
-        { "kind_UpdateChunk", MP_PKT_UPDATE }, { "kind_DiagReport", MP_PKT_DIAG }, { "file_World", MP_SNAP_WORLD }, { "file_Terrain", MP_SNAP_TERRAIN },
+        { "kind_UpdateChunk", MP_PKT_UPDATE }, { "kind_DiagReport", MP_PKT_DIAG }, { "kind_FigurePart", MP_PKT_FIGURE }, { "file_World", MP_SNAP_WORLD }, { "file_Terrain", MP_SNAP_TERRAIN },
         { "reject_WrongCode", MP_REJECT_WRONG_CODE }, { "reject_SessionFull", MP_REJECT_SESSION_FULL },
         { "reject_VersionMismatch", MP_REJECT_VERSION_MISMATCH }, { "steam_Hello", MP_STEAM_HELLO },
         { "steam_Accept", MP_STEAM_ACCEPT }, { "steam_Reject", MP_STEAM_REJECT }, { "steam_Ping", MP_STEAM_PING },
