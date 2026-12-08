@@ -27,7 +27,7 @@
 			{ recipe_scroll = "zz_mt_eintopf" },
 		]
 
-# Smith: own crystal; the ingot only once the road is repaired (fact of MpExtRoad.gml).
+# Smith: own crystal; the ingot only once the road is repaired (fact of MpExtDorf.gml).
 [zz_mt_schmied]
 	name = "Placeholder Smith"
 
@@ -35,6 +35,6 @@
 		icon = "spr_ui_store_category_icon_materials"
 		constant_stock = [
 			"zz_mt_kristall",
-			{ item = "zz_mt_barren", requirements = { world_fact_is = { mt_ext_road_fixed = true } } },
+			{ item = "zz_mt_barren", requirements = { world_fact_is = { mt_s1_road_fixed = true } } },
 			"copper_ingot",
 		]
