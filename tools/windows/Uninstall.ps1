@@ -22,7 +22,10 @@ try {
         $dest = Join-Path (Join-Path $game 'mods') 'Multiplayer'
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         $extDest = Join-Path (Join-Path $game 'mods') 'MistriaTogetherExt'   # the optional extension package, if it was copied in by hand
-        if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
+        if (Test-Path -LiteralPath $extDest) {
+            Warn 'Das Erweiterungspaket war eingebaut und wird auch entfernt. Spielstände, die mit ihm gespeichert wurden, lassen sich ohne es nicht laden ("Invalid Save"). Sie bleiben liegen: Paket und Mod wieder einbauen, dann laden sie.'
+            Remove-Item -LiteralPath $extDest -Recurse -Force
+        }
         Remove-ModBackups $game   # sonst baut MOMI die Sicherung eines Updates wieder ein
         Ok 'Mod-Ordner entfernt.'
 

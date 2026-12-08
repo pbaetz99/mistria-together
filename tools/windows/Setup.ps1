@@ -61,12 +61,13 @@ try {
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
-        foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
+        foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
     New-Item -ItemType Directory -Force $modsDir | Out-Null
     Remove-ModBackups $game
     if ($kept) {
         Ok "Hier ist schon eine neuere Version vom automatischen Update (Mod $($kept.version)). Sie bleibt, nichts wird zurückgestellt."
+        if ($Ext) { Note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.' }
     } else {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse

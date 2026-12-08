@@ -23,7 +23,11 @@ if [[ "$game_found" == 1 ]]; then rm -rf "$SAVE_ROOT/momi_mp/update"; fi
 ok 'Dienst und Verbindungsprogramm sind weg.'
 
 step '2/3  Mod entfernen'
-rm -rf "$MOD_DEST" "$(dirname "$MOD_DEST")/MistriaTogetherExt"   # the optional extension package too, if it was copied in by hand
+EXT_DEST="$(dirname "$MOD_DEST")/MistriaTogetherExt"   # the optional extension package, if it was copied in
+if [[ -d "$EXT_DEST" ]]; then
+  warn 'Das Erweiterungspaket war eingebaut und wird auch entfernt. Spielstände, die mit ihm gespeichert wurden, lassen sich ohne es nicht laden ("Invalid Save"). Sie bleiben liegen: Paket und Mod wieder einbauen, dann laden sie.'
+fi
+rm -rf "$MOD_DEST" "$EXT_DEST"
 ok 'Mod-Ordner entfernt.'
 
 step '3/3  Spiel ohne den Mod neu zusammensetzen (MOMI)'

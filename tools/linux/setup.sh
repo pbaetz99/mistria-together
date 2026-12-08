@@ -53,6 +53,7 @@ step '3/6  Mod bereitlegen'
 user_systemctl stop "$UNIT_NAME" 2>/dev/null || true
 if [[ -n "$kept" ]]; then
   ok "Hier ist schon eine neuere Version (Mod $kept). Sie bleibt, nichts wird zurückgestellt."
+  [[ " $* " != *" --ext "* ]] || note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.'
 else
   rm -rf "$MOD_DEST"
   mkdir -p "$(dirname "$MOD_DEST")"

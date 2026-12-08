@@ -4,15 +4,17 @@
 # Das echte Steam-Spiel nur mit --prod. Vorher prüft tools/gmlcheck.sh alle GML-Dateien (Syntax per momi-gml-check, Funktionsaufrufe per gmlcalls.py).
 # Laufende Spiele des Ziels behalten die alten Assets bis zum Neustart.
 # Das optionale Erweiterungspaket (mod-ext/, eigener Mod-Ordner MistriaTogetherExt) kommt nur mit --ext dazu; ohne --ext wird ein
-# vorhandener Ordner entfernt, das Labor hat dann genau den Stand eines Spielers ohne Paket.
+# vorhandener Ordner im Labor entfernt (genau der Stand eines Spielers ohne Paket); mit --prod bleibt ein vorhandenes Paket erhalten
+# und wird erneuert, sonst liessen sich damit gespeicherte Staende nicht mehr laden ("Invalid Save") und die Kennung wechselte still.
 # Aufruf: deploy.sh [--prod] [--ext] [checkout-pfad]
 set -euo pipefail
 
 TARGET_HOME="${MISTRIA_LAB_HOME:-$HOME/.cache/mistria-lab/home}"
 WITH_EXT=0
+PROD=0
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
-    --prod) TARGET_HOME="$HOME" ;;
+    --prod) TARGET_HOME="$HOME"; PROD=1 ;;
     --ext) WITH_EXT=1 ;;
     *) echo "unbekannte Option $1" >&2; exit 2 ;;
   esac
@@ -43,11 +45,11 @@ momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1
 "$(dirname "$0")/gmlcheck.sh" "${SRC%/mod/}"
 mkdir -p "$DEST"
 rsync -a --delete "$SRC" "$DEST"
-if [[ $WITH_EXT == 1 ]]; then
+if [[ $WITH_EXT == 1 || ( $PROD == 1 && -d $EXT_DEST ) ]]; then
   [[ -f "${SRC%mod/}mod-ext/manifest.json" ]] || { echo "kein Erweiterungspaket unter ${SRC%mod/}mod-ext/" >&2; exit 2; }
   mkdir -p "$EXT_DEST"; rsync -a --delete "${SRC%mod/}mod-ext/" "$EXT_DEST"
 else
-  rm -rf "${EXT_DEST:?}"
+  rm -rf "${EXT_DEST%/}"
 fi
 # MOMI wartet am Ende auf eine Taste und bricht mit umgeleitetem stdin ab (Exit 134) - das ist harmlos.
 ( cd "$(dirname "$MOMI")" && HOME="$TARGET_HOME" "$MOMI" </dev/null >"$LOG" 2>&1 ) || true
