@@ -36,7 +36,6 @@ function mp_ext_register() {
     var _x = global.mp_ext;
     if _x.reg || QUESTS == undefined || CUTSCENES == undefined || LETTERS == undefined || QUESTS_BY_CATEGORY == undefined { return; }
     _x.reg = true;
-    mmapi_on("game.room_transition_pre", mp_ext_on_pre); // the way back needs the town's transition before the arrival is placed
     mmapi_on("game.room_changed", mp_ext_on_room);
     try {
         quest_parse_file(QUESTS, fiddle_get("deulo_ext/quests"), QuestCategory.Fetch);
@@ -112,38 +111,29 @@ function mp_ext_gate_make() {
     mp_ext_log("gate placed");
 }
 
+function mp_ext_tr_ok() { var _t = global.mp_ext.tr; return _t != undefined && instance_exists(_t); }
+
 function mp_ext_gate_step() {
     if CURRENT_LOCATION_ID != LocationId.Town { return; }
     var _have = instance_number(obj_mp_ext_gate) > 0, _open = mp_ext_open();
     if _open && !_have { mp_ext_gate_make(); }
     if !_open && _have {
         instance_destroy(obj_mp_ext_gate);
-        if instance_exists(global.mp_ext.tr) { instance_destroy(global.mp_ext.tr); }
+        if mp_ext_tr_ok() { instance_destroy(global.mp_ext.tr); }
         mp_ext_log("gate removed");
     }
 }
 
-function mp_ext_on_pre(_ctx) {
-    try {
-        var _it = TAXI.itinerary;
-        mp_ext_log("pre dest " + string(_it != undefined ? _it.destination : "-"));
-        if _it != undefined && _it.destination == LocationId.Town && mp_ext_open() && instance_number(obj_mp_ext_gate) == 0 { mp_ext_gate_make(); }
-    } catch (_e) { mp_ext_log("pre", _e); }
-}
-
-// Fallback when the hook above ran after the arrival: put the figure where the game would have (in front of the transition).
+// game.room_changed comes after the game placed the arrival (Taxi.resolve_player_position found no transition here and used the
+// safe position), so the town's transition is made now and the figure is put where the game's rule puts it: one step in front
+// of the transition, facing away from it (center of its box, 8 px below the box).
 function mp_ext_on_room(_ctx) {
     try {
         if CURRENT_LOCATION_ID != LocationId.Town || !mp_ext_open() { return; }
-        mp_ext_log("room_changed, gate " + string(instance_number(obj_mp_ext_gate)));
         if instance_number(obj_mp_ext_gate) == 0 { mp_ext_gate_make(); }
-        var _t = global.mp_ext.tr;
-        if TAXI.location_last == string_to_location_id(MP_EXT_AREA) && instance_exists(_t) && instance_exists(obj_ari) {
-            var _w = (_t.bbox_right - _t.bbox_left) / 2, _h = (_t.bbox_bottom - _t.bbox_top) / 2;
-            if point_distance(obj_ari.x, obj_ari.y, _t.x + _w, _t.y + _h) > _w + _h + 24 {
-                mp_ext_log("arrival fallback");
-                TAXI.place_player_in_room(Vec2(_t.x + _w, _t.y + _h + _h + 8), 270);
-            }
+        if TAXI.location_last == string_to_location_id(MP_EXT_AREA) && mp_ext_tr_ok() && instance_exists(obj_ari) {
+            var _t = global.mp_ext.tr;
+            TAXI.place_player_in_room(Vec2((_t.bbox_left + _t.bbox_right) / 2, _t.bbox_bottom + 8), DirectionAngle.Down);
         }
     } catch (_e) { mp_ext_log("room", _e); }
 }
@@ -151,7 +141,7 @@ function mp_ext_on_room(_ctx) {
 // Go through the transition under the gate (the same call the game makes when the player walks onto it).
 function mp_ext_gate_use() {
     var _t = global.mp_ext.tr;
-    if instance_exists(_t) { _t.transition(); }
+    if mp_ext_tr_ok() { _t.transition(); }
 }
 
 // Another extension (other package, or another location list, so other LocationId numbers) is no partner: events carry location
@@ -196,8 +186,8 @@ function mp_lab_ext(_op = "status") {
         played: MIST.scene_history.contains(MP_EXT_SCENE), fact: mp_ext_fact(), due: mp_scene_due_find(MP_EXT_SCENE) != undefined,
         mine: mp_ext_id(), partner: (_p != undefined) ? string(_p[$ "ext"] ?? "") : "-", open: mp_ext_open(), gate: instance_number(obj_mp_ext_gate),
         at: [instance_number(obj_mp_ext_gate) > 0 ? obj_mp_ext_gate.x : -1, instance_number(obj_mp_ext_gate) > 0 ? obj_mp_ext_gate.y : -1,
-            instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_left : -1, instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_top : -1,
-            instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_right : -1, instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_bottom : -1,
+            mp_ext_tr_ok() ? global.mp_ext.tr.bbox_left : -1, mp_ext_tr_ok() ? global.mp_ext.tr.bbox_top : -1,
+            mp_ext_tr_ok() ? global.mp_ext.tr.bbox_right : -1, mp_ext_tr_ok() ? global.mp_ext.tr.bbox_bottom : -1,
             instance_exists(obj_ari) ? obj_ari.x : -1, instance_exists(obj_ari) ? obj_ari.y : -1],
     };
 }
