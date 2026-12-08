@@ -45,8 +45,7 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
   `mod/…`, `net/mpnet.dll`, `loader/steam_api64.dll`, Feld `abi`). Format 1 (Relay) liest das Netzteil nicht mehr (Fehler
   „unsupported manifest format“, kein Zählerstand): ein Relay-Bündel kommt nie über diesen Weg. Der Scan hasht und entpackt in einem Durchgang, höchstens 256 KiB je Takt.
 - `update.c` (Empfang, Entpacken, Ablage), `update_offer.c` (eigenes Bündel prüfen, anbieten, Stücke liefern), `update_int.h`
-  (nur für diese beiden), `plat_fs.h`/`plat_fs_linux.c` (Dateien: `pread`/`pwrite`, Ordner, atomar umbenennen, `fsync`;
-  `plat_fs_win.c` fehlt noch, der Windows-Bau braucht es).
+  (nur für diese beiden), `plat_fs.h`/`plat_fs_linux.c`/`plat_fs_win.c` (Dateien: `pread`/`pwrite`, Ordner, atomar umbenennen, `fsync`).
 - Ablage unter `env.dir`: `offer/bundle.mmpu`, `incoming/<id>.part`, `staged-<seq>.tmp/` (Entpacken), `staged-<seq>/`,
   `staged.json` (Commit-Punkt, zuletzt geschrieben), `installed.json` (vom Einbau, nur `seq` wird gelesen), `attempts.txt`.
   `env.min_seq` ist die Untergrenze gegen Rückschritt, wenn `installed.json` fehlt oder nicht lesbar ist: der Einhänger (S17)
@@ -55,7 +54,7 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
   neuer“ abgelehnt werden; nichts, was ein Anbieter ohne diesen Beweis erzwingen könnte. Alles andere zählt nur für die Sitzung
   (`MP_MAX_UPDATE_ATTEMPTS` je Sitzung, danach werden Angebote übergangen). Platten- und Ein-/Ausgabefehler zählen nirgends.
 - **Regel 3 (kein malloc):** einzige Ausnahme ist `opendir`/`readdir` in `plat_fs_linux.c` (libc legt den Strom selbst an,
-  selten, begrenzt, sofort freigegeben). `plat_fs_win.c` gibt es noch nicht; es soll ohne eigenen Heap auskommen.
+  selten, begrenzt, sofort freigegeben). `plat_fs_win.c` kommt ohne eigenen Heap aus.
   Der Stand für das Spiel steht in `env.status_path` (`mp_update.json`, wie beim Relay).
 - **Aus/An:** `env.pub == NULL` heißt aus (nichts wird geholt oder angeboten). Wer das Modul einhängt (S17), gibt den Schlüssel
   nur bei eingeschaltetem Schalter mit; der Schalter steht dort auf aus, bis die Live-Probe besteht.
@@ -171,6 +170,13 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
 - **Pfade** werden als UTF-8 angenommen und für `CreateFileW` umgewandelt; kürzer als 260 Zeichen (kein `\\?\`-Präfix). Längere
   Pfade sind `MP_E_IO`, nicht `MP_E_LIMIT` (`plat.h` begrenzt nur auf `PLAT_PATH_MAX`). Der Datenordner liegt weit darunter;
   ändert sich das, kommt das Präfix dazu.
+- **`plat_fs_win.c`** (`plat_fs.h`, Update): Pfade UTF-8 nach UTF-16, `/` wird `\`; bis 247 Einheiten unverändert, darüber bekommt ein absoluter
+  Pfad mit Laufwerk `\\?\` (dann zählen `.` und `..` als Namen). Verknüpfungen (Symlink, Junction) folgt nichts: Dateien öffnen mit
+  `FILE_FLAG_OPEN_REPARSE_POINT` und lehnen eine Verknüpfung ab (`MP_E_STATE`), `plat_fs_remove_tree` löscht sie selbst und geht nie hinein.
+  `pread`/`pwrite` über `OVERLAPPED` auf einem synchronen Handle, Umbenennen mit `MoveFileExW` (Datei ersetzt, Ordner nie; ohne
+  `MOVEFILE_COPY_ALLOWED`, also nie als Kopie; Zugriff verweigert/Freigabeverletzung bis 100 ms wiederholt). `plat_fs_sync_dir` prüft nur, dass
+  der Ordner da ist. Nicht gekonnt: schreibgeschützte Dateien und von anderen gehaltene Ordner löscht `plat_fs_remove_tree` nicht (`MP_E_IO`),
+  ein `PLAT_FS_READ`-Handle lässt sich nicht flushen, und unter einer Wurzel von mehr als 244 Einheiten ohne `\\?\` scheitern tiefere Pfade über 259.
 - **Verzeichnis flushen** gibt es nicht: `durable` ruft `FlushFileBuffers` für die Datei (vor und nach dem Umbenennen) und
   `MOVEFILE_WRITE_THROUGH`, wenn auf `MoveFileEx` zurückgefallen wird.
 - **Umbenennen über eine offene Datei**: `MoveFileEx` ersetzt auf NTFS ein offenes Ziel wahrscheinlich nicht, auch nicht mit

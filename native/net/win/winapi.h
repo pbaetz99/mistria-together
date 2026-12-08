@@ -34,6 +34,7 @@ typedef struct {
     WCHAR name[260], alt_name[14];
 } WIN32_FIND_DATAW;
 typedef struct { DWORD flags; HANDLE root; DWORD name_len; WCHAR name[1]; } FILE_RENAME_INFO;   /* name_len in bytes, no NUL */
+typedef struct { uintptr_t internal, internal_high; DWORD offset, offset_hi; HANDLE event; } OVERLAPPED;   /* ReadFile/WriteFile at an offset */
 typedef struct { void *p; } SRWLOCK, CONDITION_VARIABLE;
 typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *);
 
@@ -43,6 +44,7 @@ _Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && offsetof(BY_HANDLE_FI
                && offsetof(BY_HANDLE_FILE_INFORMATION, index_hi) == 44, "BY_HANDLE_FILE_INFORMATION");
 _Static_assert(sizeof(WIN32_FIND_DATAW) == 592 && offsetof(WIN32_FIND_DATAW, name) == 44, "WIN32_FIND_DATAW");
 _Static_assert(sizeof(FILE_RENAME_INFO) == 24 && offsetof(FILE_RENAME_INFO, name) == 20, "FILE_RENAME_INFO");
+_Static_assert(sizeof(OVERLAPPED) == 32 && offsetof(OVERLAPPED, offset) == 16 && offsetof(OVERLAPPED, event) == 24, "OVERLAPPED");
 _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK, CONDITION_VARIABLE");
 
 #define GENERIC_READ 0x80000000ul
@@ -51,13 +53,17 @@ _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK
 #define FILE_READ_ATTRIBUTES 0x00000080ul
 #define FILE_SHARE_ALL 0x7ul                          /* READ | WRITE | DELETE */
 #define FILE_SHARE_READ 0x1ul
+#define CREATE_NEW 1ul
 #define CREATE_ALWAYS 2ul
 #define OPEN_EXISTING 3ul
 #define OPEN_ALWAYS 4ul
 #define FILE_ATTRIBUTE_NORMAL 0x80ul
 #define FILE_ATTRIBUTE_DIRECTORY 0x10ul
+#define FILE_ATTRIBUTE_REPARSE_POINT 0x400ul          /* a symbolic link or a junction */
 #define FILE_FLAG_BACKUP_SEMANTICS 0x02000000ul       /* lets CreateFileW open a folder (stamp) */
+#define FILE_FLAG_OPEN_REPARSE_POINT 0x00200000ul     /* open the link itself, do not follow it */
 #define DELETE 0x00010000ul
+#define FileEndOfFileInfo 6                           /* FILE_INFO_BY_HANDLE_CLASS: the info is an int64 */
 #define FileRenameInfoEx 22                           /* FILE_INFO_BY_HANDLE_CLASS */
 #define FILE_RENAME_FLAG_REPLACE_IF_EXISTS 0x1ul      /* not in Wine's headers: values of the SDK's winbase.h, see check_winapi.sh */
 #define FILE_RENAME_FLAG_POSIX_SEMANTICS 0x2ul
@@ -69,6 +75,10 @@ _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK
 #define ERROR_FILE_NOT_FOUND 2ul
 #define ERROR_PATH_NOT_FOUND 3ul
 #define ERROR_ACCESS_DENIED 5ul
+#define ERROR_HANDLE_EOF 38ul
+#define ERROR_FILE_EXISTS 80ul
+#define ERROR_ALREADY_EXISTS 183ul
+#define ERROR_DIRECTORY 267ul
 #define ERROR_SHARING_VIOLATION 32ul
 #define ERROR_NO_MORE_FILES 18ul
 #define ERROR_INSUFFICIENT_BUFFER 122ul
@@ -99,8 +109,8 @@ IMP DWORD WINAPI GetCurrentProcessId(void);
 IMP DWORD WINAPI GetCurrentThreadId(void);
 IMP int WINAPI MultiByteToWideChar(unsigned cp, DWORD flags, const char *s, int n, WCHAR *w, int wn);
 IMP HANDLE WINAPI CreateFileW(const WCHAR *path, DWORD access, DWORD share, void *sec, DWORD disp, DWORD attrs, HANDLE tmpl);
-IMP BOOL WINAPI ReadFile(HANDLE, void *buf, DWORD n, DWORD *got, void *ov);
-IMP BOOL WINAPI WriteFile(HANDLE, const void *buf, DWORD n, DWORD *put, void *ov);
+IMP BOOL WINAPI ReadFile(HANDLE, void *buf, DWORD n, DWORD *got, OVERLAPPED *ov);
+IMP BOOL WINAPI WriteFile(HANDLE, const void *buf, DWORD n, DWORD *put, OVERLAPPED *ov);
 IMP BOOL WINAPI FlushFileBuffers(HANDLE);
 IMP BOOL WINAPI GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION *);
 IMP BOOL WINAPI SetFileInformationByHandle(HANDLE, int cls, void *info, DWORD size);
@@ -109,11 +119,13 @@ IMP BOOL WINAPI DeleteFileW(const WCHAR *);
 IMP HANDLE WINAPI FindFirstFileW(const WCHAR *pattern, WIN32_FIND_DATAW *);
 IMP BOOL WINAPI FindNextFileW(HANDLE, WIN32_FIND_DATAW *);
 IMP BOOL WINAPI FindClose(HANDLE);
-IMP BOOL WINAPI CreateDirectoryW(const WCHAR *, void *);   /* tests only */
-IMP BOOL WINAPI RemoveDirectoryW(const WCHAR *);           /* tests only */
+IMP BOOL WINAPI CreateDirectoryW(const WCHAR *, void *);
+IMP BOOL WINAPI RemoveDirectoryW(const WCHAR *);
+IMP DWORD WINAPI GetFileAttributesW(const WCHAR *);
+IMP int WINAPI WideCharToMultiByte(unsigned cp, DWORD flags, const WCHAR *w, int wn, char *s, int n, const char *def, int *used);
+IMP BOOL WINAPI GetDiskFreeSpaceExW(const WCHAR *dir, uint64_t *avail, uint64_t *total, uint64_t *total_free);
 IMP DWORD WINAPI GetTempPathW(DWORD n, WCHAR *);           /* tests only */
-IMP DWORD WINAPI GetFileAttributesW(const WCHAR *);        /* tests only */
-IMP int WINAPI WideCharToMultiByte(unsigned cp, DWORD flags, const WCHAR *w, int wn, char *s, int n, const char *def, int *used);   /* tests only */
+IMP unsigned char WINAPI CreateSymbolicLinkW(const WCHAR *link, const WCHAR *target, DWORD flags);   /* tests only; BOOLEAN: one byte */
 IMP HANDLE WINAPI GetStdHandle(DWORD);                     /* tests only */
 IMP __attribute__((noreturn)) void WINAPI ExitProcess(DWORD);   /* tests only */
 IMP HANDLE WINAPI LoadLibraryW(const WCHAR *);              /* tests only (loadtest.c) */

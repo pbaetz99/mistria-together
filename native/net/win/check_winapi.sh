@@ -5,7 +5,7 @@
 set -eu
 hdr=win/winapi.h; out=$1
 # functions with a struct, union or void-pointer-for-struct parameter are not compared by type (listed, so a new function is a decision)
-skip='CreateThread|InitializeSRWLock|AcquireSRWLockExclusive|ReleaseSRWLockExclusive|TryAcquireSRWLockExclusive|InitializeConditionVariable|WakeConditionVariable|WakeAllConditionVariable|SleepConditionVariableSRW|QueryPerformanceCounter|QueryPerformanceFrequency|GetSystemTimeAsFileTime|FileTimeToSystemTime|SystemTimeToTzSpecificLocalTime|CreateFileW|ReadFile|WriteFile|GetFileInformationByHandle|FindFirstFileW|FindNextFileW|CreateDirectoryW|WSAStartup|bind|getsockname|WSAIoctl|sendto|recvfrom|WSAPoll|LoadLibraryW|FreeLibrary|GetModuleFileNameW|SetFileInformationByHandle'
+skip='CreateThread|InitializeSRWLock|AcquireSRWLockExclusive|ReleaseSRWLockExclusive|TryAcquireSRWLockExclusive|InitializeConditionVariable|WakeConditionVariable|WakeAllConditionVariable|SleepConditionVariableSRW|QueryPerformanceCounter|QueryPerformanceFrequency|GetSystemTimeAsFileTime|FileTimeToSystemTime|SystemTimeToTzSpecificLocalTime|CreateFileW|ReadFile|WriteFile|GetFileInformationByHandle|FindFirstFileW|FindNextFileW|CreateDirectoryW|GetDiskFreeSpaceExW|WSAStartup|bind|getsockname|WSAIoctl|sendto|recvfrom|WSAPoll|LoadLibraryW|FreeLibrary|GetModuleFileNameW|SetFileInformationByHandle'
 allfuncs=$(sed -n 's/^IMP .*[ *]WINAPI \**\([A-Za-z0-9_]*\)(.*/\1/p' $hdr)
 funcs=$(grep -vxE "$skip" <<<"$allfuncs")
 consts=$(sed -nE 's/^#define ([A-Z][A-Za-z0-9_]*) +(\(?[0-9(][^/]*[0-9a-zA-Z)]).*/\1 \2/p' $hdr | grep -vE '^(FILE_SHARE_ALL|INVALID_HANDLE_VALUE|INVALID_SOCKET|FILE_RENAME_FLAG_[A-Z_]*) ')
@@ -30,6 +30,8 @@ _Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && offsetof(BY_HANDLE_FI
                && offsetof(BY_HANDLE_FILE_INFORMATION, nFileIndexHigh) == 44 && offsetof(BY_HANDLE_FILE_INFORMATION, nFileSizeHigh) == 32
                && offsetof(BY_HANDLE_FILE_INFORMATION, nFileIndexLow) == 48 && offsetof(BY_HANDLE_FILE_INFORMATION, nFileSizeLow) == 36, "BY_HANDLE_FILE_INFORMATION");
 _Static_assert(sizeof(WIN32_FIND_DATAW) == 592 && offsetof(WIN32_FIND_DATAW, cFileName) == 44 && offsetof(WIN32_FIND_DATAW, dwFileAttributes) == 0, "WIN32_FIND_DATAW");
+_Static_assert(sizeof(OVERLAPPED) == 32 && offsetof(OVERLAPPED, Offset) == 16 && offsetof(OVERLAPPED, OffsetHigh) == 20 && offsetof(OVERLAPPED, hEvent) == 24
+               && offsetof(OVERLAPPED, Internal) == 0 && offsetof(OVERLAPPED, InternalHigh) == 8, "OVERLAPPED");
 _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK, CONDITION_VARIABLE");
 _Static_assert(sizeof(SOCKADDR_IN) == 16 && sizeof(SOCKADDR_IN6) == 28 && sizeof(SOCKADDR_STORAGE) == 128, "sockaddr");
 _Static_assert(offsetof(SOCKADDR_IN, sin_port) == 2 && offsetof(SOCKADDR_IN, sin_addr) == 4, "sockaddr_in");
@@ -41,10 +43,10 @@ _Static_assert(sizeof(WSADATA) <= 512, "WSADATA fits the 512 bytes of WSADATA_W"
 EOT
 # the hand-written header, its struct names renamed so they do not clash with the real ones; macros it redefines are the same numbers
 echo '#pragma clang diagnostic ignored "-Wmacro-redefined"'
-for t in FILETIME SYSTEMTIME BY_HANDLE_FILE_INFORMATION WIN32_FIND_DATAW SRWLOCK CONDITION_VARIABLE WSAPOLLFD FILE_RENAME_INFO; do echo "#define $t mp_$t"; done
+for t in FILETIME SYSTEMTIME BY_HANDLE_FILE_INFORMATION WIN32_FIND_DATAW SRWLOCK CONDITION_VARIABLE WSAPOLLFD FILE_RENAME_INFO OVERLAPPED; do echo "#define $t mp_$t"; done
 for f in $allfuncs; do echo "#define $f mp_$f"; done
 echo '#include "win/winapi.h"'
-for t in FILETIME SYSTEMTIME BY_HANDLE_FILE_INFORMATION WIN32_FIND_DATAW SRWLOCK CONDITION_VARIABLE WSAPOLLFD FILE_RENAME_INFO; do echo "#undef $t"; done
+for t in FILETIME SYSTEMTIME BY_HANDLE_FILE_INFORMATION WIN32_FIND_DATAW SRWLOCK CONDITION_VARIABLE WSAPOLLFD FILE_RENAME_INFO OVERLAPPED; do echo "#undef $t"; done
 for f in $allfuncs; do echo "#undef $f"; done
 for f in $funcs; do
     echo "_Static_assert(__builtin_types_compatible_p(__typeof__(mp_$f), __typeof__($f)), \"$f differs from the real prototype\");"

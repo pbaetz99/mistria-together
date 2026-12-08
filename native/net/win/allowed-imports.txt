@@ -48,11 +48,13 @@ WS2_32 WSAIoctl
 WS2_32 sendto
 WS2_32 recvfrom
 WS2_32 WSAPoll
-KERNEL32 CreateDirectoryW test
-KERNEL32 RemoveDirectoryW test
+KERNEL32 CreateDirectoryW
+KERNEL32 RemoveDirectoryW
+KERNEL32 GetFileAttributesW
+KERNEL32 WideCharToMultiByte
+KERNEL32 GetDiskFreeSpaceExW
 KERNEL32 GetTempPathW test
-KERNEL32 GetFileAttributesW test
-KERNEL32 WideCharToMultiByte test
+KERNEL32 CreateSymbolicLinkW test
 KERNEL32 GetStdHandle test
 KERNEL32 ExitProcess test
 KERNEL32 LoadLibraryW test
