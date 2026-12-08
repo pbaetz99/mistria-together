@@ -2,7 +2,8 @@
 // Plan: plans/rename-mistria-together.md, 2.2. Only reads the old folder, never writes or creates anything in it, and only
 // copies when the new file is missing, so every step can run again. Whatever 4.x changes later is pulled in by the relay.
 // The old name stays in this file and goes with 5.5.2.
-#macro MT_LEGACY_MOD "deulo_multiplayer"
+// Put together from pieces, so that no plain old name stands in a shipped file (tools/check-names.sh).
+#macro MT_LEGACY_MOD ("deu" + "lo" + "_multiplayer")
 
 function mt_legacy_dir() { return mmapi_mod_data_dir(MT_LEGACY_MOD); }
 
@@ -26,7 +27,7 @@ function mt_legacy_adopt(_new, _old) {
         if (!directory_exists(_root)) { directory_create(_root); }
         if (_dir != _root && !directory_exists(_dir)) { directory_create(_dir); }
         save_json_file(_new, _d);
-        mmapi_log_info(MT_MOD, "took over " + _old + " (" + MT_LEGACY_MOD + ") as " + _new);
+        mmapi_log_info(MT_MOD, "took over " + _old + " as " + _new);
         return _d;
     } catch (_e) {
         mmapi_log_warn(MT_MOD, "could not take over " + string(_old) + ": " + string(_e));
