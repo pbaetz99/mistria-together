@@ -55,10 +55,10 @@ public sealed class UpdateFixture : IDisposable
 
     /// <summary>Packs a bundle with this fixture's key (or another seed).</summary>
     public string Pack(string modDir, string relayExe, long seq, string version, string? outPath = null, bool dryRun = false, string? windowed = null,
-        byte[]? seed = null, BundleMomi? momi = null)
+        byte[]? seed = null, BundleMomi? momi = null, bool newNames = false)
     {
         outPath ??= Path.Combine(Root, $"bundle-{seq}-{Guid.NewGuid():N}.mmpu");
-        UpdateBundle.Pack(seed ?? Seed, modDir, relayExe, windowed, seq, version, "abc1234", dryRun, momi ?? Momi, outPath);
+        UpdateBundle.Pack(seed ?? Seed, modDir, relayExe, windowed, seq, version, "abc1234", dryRun, momi ?? Momi, outPath, newNames: newNames);
         return outPath;
     }
 

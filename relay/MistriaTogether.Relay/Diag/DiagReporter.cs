@@ -128,6 +128,13 @@ public sealed partial class DiagReporter
         }
     }
 
+    /// <summary>A one-line state of this relay (name family, old data folder, rename tries) as its own report kind, so the host can see where a partner stands.</summary>
+    public void ReportState(string sum)
+    {
+        if (_on)
+            Emit(new JsonObject { ["v"] = 1, ["kind"] = "relay_state", ["sum"] = sum }, ReadControl(), []);
+    }
+
     JsonObject? ReadControl()
     {
         try

@@ -58,13 +58,13 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     readonly Func<string, long> _free = freeBytes ?? (path => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
 
-    /// <summary>Both shipped exes may run (and so install): the one without a window and the console copy for watching the log.</summary>
-    public static bool IsRelayExe(string path) => Path.GetFileNameWithoutExtension(path) is var name
-        && (name.Equals(LegacyNames.RelayStem, StringComparison.OrdinalIgnoreCase) || name.Equals(LegacyNames.WindowedStem, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Both shipped exes of either name family may run (and so install): the one without a window and the console copy for watching the log.</summary>
+    public static bool IsRelayExe(string path) => RelayExeNames.Of(path) is not null;
 
-    // The running exe is either of the two; both are replaced, and the restart starts the one that ran (exePath).
-    string MainPath => Path.Combine(Path.GetDirectoryName(exePath)!, LegacyNames.RelayExe);
-    string WindowedPath => Path.Combine(Path.GetDirectoryName(exePath)!, LegacyNames.WindowedExe);
+    // The running exe is either of the two of its family; both are replaced, and the restart starts the one that ran (exePath).
+    // A rollback takes the family of the exe the interrupted install ran as (journal.Exe), which may differ from the running one.
+    static (string Main, string Windowed) PathsOf(string exe) => (RelayExeNames.Of(exe) ?? RelayExeNames.Old).In(Path.GetDirectoryName(exe)!);
+    (string Main, string Windowed) PathsFor(InstallJournal journal) => PathsOf(string.IsNullOrEmpty(journal.Exe) ? exePath : journal.Exe);
     void Say(string text) => _log(text);
 
     // ---------------------------------------------------------------- journal
@@ -100,7 +100,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
         // P0: checks. Nothing is touched until all of them pass.
         if (!IsRelayExe(exePath))
-            return Fail(staged, $"this relay runs as {Path.GetFileName(exePath)}; only {LegacyNames.RelayExe} and {LegacyNames.WindowedExe} replace themselves");
+            return Fail(staged, $"this relay runs as {Path.GetFileName(exePath)}; only the relay exe replaces itself");
         if (UpdateBundle.VerifyFile(bundle, publicKey, out var header) is { } bad)
             return Fail(staged, "the staged bundle is not valid: " + bad);
         var manifest = header!.Manifest;
@@ -130,20 +130,21 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         journal = Step(journal, "extracting");
 
         // P1: unpack next to the targets, every file hashed while written.
-        var windowedThere = File.Exists(WindowedPath);
-        var mainThere = File.Exists(MainPath); // the running exe is one of them; the other may not exist
+        var (mainPath, windowedPath) = PathsOf(exePath);
+        var windowedThere = File.Exists(windowedPath);
+        var mainThere = File.Exists(mainPath); // the running exe is one of them; the other may not exist
         try
         {
             ClearNew(journal);
             UpdateBundle.Extract(bundle, header, file => file.Path switch
             {
                 var p when p.StartsWith(UpdateBundle.ModPrefix, StringComparison.Ordinal) => !modChanged ? null : Path.Combine(journal.NewDir, p[UpdateBundle.ModPrefix.Length..].Replace('/', Path.DirectorySeparatorChar)),
-                UpdateBundle.RelayExe => MainPath + ".new",
-                UpdateBundle.WindowedExe when windowedThere => WindowedPath + ".new",
+                UpdateBundle.RelayExe or UpdateBundle.NewRelayExe => mainPath + ".new",
+                UpdateBundle.WindowedExe or UpdateBundle.NewWindowedExe when windowedThere => windowedPath + ".new",
                 _ => null,
             });
             if (windowedThere && manifest.DeriveWindowed)
-                UpdateBundle.MakeWindowed(MainPath + ".new", WindowedPath + ".new");
+                UpdateBundle.MakeWindowed(mainPath + ".new", windowedPath + ".new");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -225,15 +226,15 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         try
         {
             // Stale .old files go first: once the journal says exe_swapping, a .old is taken to be this install's.
-            File.Delete(MainPath + ".old");
-            File.Delete(WindowedPath + ".old");
+            File.Delete(mainPath + ".old");
+            File.Delete(windowedPath + ".old");
             journal = Step(journal, "exe_swapping");
             if (mainThere)
-                SwapExe(MainPath);
+                SwapExe(mainPath);
             else
-                UpdateStore.TryDelete(MainPath + ".new"); // only extracted as the source of the windowed copy
+                UpdateStore.TryDelete(mainPath + ".new"); // only extracted as the source of the windowed copy
             if (windowedThere)
-                SwapExe(WindowedPath);
+                SwapExe(windowedPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -272,7 +273,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     {
         ClearNew(journal);
         if (journal.Step is "exe_swapping" or "restarting")
-            foreach (var target in new[] { MainPath, WindowedPath })
+            foreach (var target in new[] { PathsFor(journal).Main, PathsFor(journal).Windowed })
             {
                 var old = target + ".old";
                 if (!File.Exists(old))
@@ -430,7 +431,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     void ClearNew(InstallJournal journal)
     {
         TryDeleteDir(journal.NewDir);
-        foreach (var target in new[] { MainPath, WindowedPath })
+        foreach (var target in new[] { PathsFor(journal).Main, PathsFor(journal).Windowed })
             UpdateStore.TryDelete(target + ".new");
     }
 

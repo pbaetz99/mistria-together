@@ -78,20 +78,27 @@ public static class UpdateRestart
 {
     public const string Flag = "--restarted";
 
+    /// <summary>The handover of a relay that renamed itself: the same handshake as <see cref="Flag"/>, but it finishes no install and shows no "updated" hint.</summary>
+    public const string RenamedFlag = "--renamed";
+
     public static string NewNonce() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
 
-    public static string? NonceOf(string[] args) => Array.IndexOf(args, Flag) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    public static string? NonceOf(string[] args) => NonceAfter(args, Flag);
 
-    /// <summary>The original arguments (an old --restarted pair removed) plus the new nonce, as one command line.</summary>
-    public static string CommandLine(string[] args, string nonce)
+    public static string? RenamedNonceOf(string[] args) => NonceAfter(args, RenamedFlag);
+
+    static string? NonceAfter(string[] args, string flag) => Array.IndexOf(args, flag) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+
+    /// <summary>The original arguments (an old --restarted or --renamed pair removed) plus the new nonce behind <paramref name="flag"/>, as one command line.</summary>
+    public static string CommandLine(string[] args, string nonce, string flag = Flag)
     {
         var kept = new List<string>();
         for (var i = 0; i < args.Length; i++)
-            if (args[i] == Flag)
+            if (args[i] is Flag or RenamedFlag)
                 i++;
             else
                 kept.Add(args[i]);
-        kept.Add(Flag);
+        kept.Add(flag);
         kept.Add(nonce);
         return string.Join(' ', kept.Select(Quote));
     }
@@ -99,8 +106,8 @@ public static class UpdateRestart
     static string Quote(string arg) =>
         arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 
-    public static Process? Start(string exePath, string[] args, string nonce) =>
-        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce) });
+    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) =>
+        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce, flag) });
 
     public static void WriteOk(UpdateStore store, string nonce)
     {

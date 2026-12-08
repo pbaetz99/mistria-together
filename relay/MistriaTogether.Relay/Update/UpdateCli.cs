@@ -48,7 +48,7 @@ public static class UpdateCli
         var seed = UpdateKeys.ReadSeed(Opt(args, "--key") ?? UpdateKeys.DefaultKeyPath);
         var momi = new BundleMomi(Need(args, "--momi-version"), Need(args, "--momi-file"), Need(args, "--momi-url"), Need(args, "--momi-sha256"));
         var id = UpdateBundle.Pack(seed, Need(args, "--mod"), Need(args, "--relay"), Opt(args, "--relay-windowed"), long.Parse(Need(args, "--seq")),
-            Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), momi, Need(args, "--out"));
+            Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), momi, Need(args, "--out"), newNames: args.Contains("--new-names"));
         output.WriteLine(id);
         return 0;
     }

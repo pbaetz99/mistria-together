@@ -18,14 +18,13 @@ sealed class InstallRig : IDisposable
     public Func<string?> FindGame;
     public readonly List<string> Log = [];
 
-    public InstallRig(string installedVersion = "1.0.0")
+    public InstallRig(string installedVersion = "1.0.0", RelayExeNames? family = null)
     {
         GameDir = F.Dir("game");
         ModDir = Path.Combine(GameDir, "mods", "Multiplayer");
         CopyDir(F.MakeMod("old-mod", installedVersion, 1000, 77), ModDir);
         RelayDir = F.Dir("relay");
-        ExePath = Path.Combine(RelayDir, LegacyNames.RelayExe);
-        WindowedPath = Path.Combine(RelayDir, LegacyNames.WindowedExe);
+        (ExePath, WindowedPath) = (family ?? RelayExeNames.Old).In(RelayDir);
         File.WriteAllText(ExePath, "old-relay");
         MpDir = F.Dir("mp");
         Store = new UpdateStore(MpDir);
@@ -46,10 +45,10 @@ sealed class InstallRig : IDisposable
         return staged;
     }
 
-    public StagedUpdate StageNew(long seq = 2, string version = "2.0.0", bool dryRun = false, string? windowed = null, string? relayExe = null)
+    public StagedUpdate StageNew(long seq = 2, string version = "2.0.0", bool dryRun = false, string? windowed = null, string? relayExe = null, bool newNames = false)
     {
         var mod = F.MakeMod($"new-mod-{seq}", version, 1500, (int)seq);
-        return Stage(F.Pack(mod, relayExe ?? F.MakeExe($"new-{seq}.exe", $"new-relay-{seq}"), seq, version, dryRun: dryRun, windowed: windowed));
+        return Stage(F.Pack(mod, relayExe ?? F.MakeExe($"new-{seq}.exe", $"new-relay-{seq}"), seq, version, dryRun: dryRun, windowed: windowed, newNames: newNames));
     }
 
     public string ModTree() => UpdateBundle.ModTreeOfFolder(ModDir);
@@ -670,7 +669,7 @@ public sealed class UpdateInstallerTests
         var outcome = await new UpdateInstaller(rig.Store, rig.F.PublicKey, rig.FindGame, other, rig.Game, rig.Momi, rig.Swap, rig.Free).InstallAsync(staged, default);
 
         Assert.Equal(InstallResult.Failed, outcome.Result);
-        Assert.Contains($"only {LegacyNames.RelayExe} and {LegacyNames.WindowedExe}", outcome.Why);
+        Assert.Contains("only the relay exe replaces itself", outcome.Why);
         Assert.Equal("dotnet", File.ReadAllText(other));
         Assert.Equal(rig.OldTree, rig.ModTree());
     }

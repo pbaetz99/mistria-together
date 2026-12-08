@@ -11,7 +11,7 @@ public static class DiagReportStore
 {
     public const string DirectoryName = "diag_reports";
     public const string Host = "host", Joiner = "joiner";
-    static readonly string[] Kinds = ["frame", "hitch", "tick", "mod_error", "game_error", "game_warn"];
+    static readonly string[] Kinds = ["frame", "hitch", "tick", "mod_error", "game_error", "game_warn", "relay_state"];
     static readonly object Gate = new(); // own saves (poll loop) and partner saves (read loops) share the names
 
     public static string KindOf(string? kind) => Kinds.Contains(kind) ? kind! : "other";

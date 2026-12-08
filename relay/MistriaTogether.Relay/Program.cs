@@ -4,6 +4,7 @@ using MistriaTogether.Relay.Configuration;
 using MistriaTogether.Relay.Crash;
 using MistriaTogether.Relay.Diag;
 using MistriaTogether.Relay.FileSystem;
+using MistriaTogether.Relay.Legacy;
 using MistriaTogether.Relay.Logging;
 using MistriaTogether.Relay.Modes;
 using MistriaTogether.Relay.Models;
@@ -63,7 +64,7 @@ static class Program
                 joinCode = args[++i];
             else if (args[i] == "--instance" && i + 1 < args.Length)
                 instanceId = args[++i];
-            else if (args[i] == UpdateRestart.Flag && i + 1 < args.Length)
+            else if (args[i] is UpdateRestart.Flag or UpdateRestart.RenamedFlag && i + 1 < args.Length)
                 i++; // read below (UpdateRestart.NonceOf); its value must not be taken for a host name
             else if (args[i] == "--steam")
                 hostSteam = true;
@@ -102,7 +103,8 @@ static class Program
         // and be turned away by the host as "session full"; it leaves quietly instead.
         // A relay that was just replaced by an update waits for the old one to let go of the folder.
         var restartNonce = UpdateRestart.NonceOf(args);
-        var instance = InstanceLock.Acquire(mpDir, restartNonce is null ? TimeSpan.Zero : TimeSpan.FromSeconds(15));
+        var handoffNonce = restartNonce ?? UpdateRestart.RenamedNonceOf(args); // after an update or after the rename: the one that started us waits for restart_ok
+        var instance = InstanceLock.Acquire(mpDir, handoffNonce is null ? TimeSpan.Zero : TimeSpan.FromSeconds(15));
         if (instance is null)
         {
             RelayLogger.Info($"[MT] A relay is already running for {mpDir}; exiting.");
@@ -111,11 +113,13 @@ static class Program
         Directory.CreateDirectory(mpDir);
         RelayFileStore.CleanupTemporaryFiles(mpDir);
         var update = UpdateKit.For(mpDir, UpdateKeys.Public);
-        if (restartNonce is not null)
+        // First actions after the lock, before anything new can fail: restart_ok, and (after an update only) the install is final.
+        if (handoffNonce is not null)
         {
-            UpdateRestart.WriteOk(update.Store, restartNonce);
-            UpdateInstaller.MarkDone(update.Store);
-            RelayLogger.Info($"[UPDATE] restart_ok written (relay restarted after an update, seq {update.Store.InstalledSeq}).");
+            UpdateRestart.WriteOk(update.Store, handoffNonce);
+            if (restartNonce is not null)
+                UpdateInstaller.MarkDone(update.Store);
+            RelayLogger.Info($"[UPDATE] restart_ok written (relay {(restartNonce is not null ? "restarted after an update" : "handed over after the rename")}, seq {update.Store.InstalledSeq}).");
         }
         string outPath = Path.Combine(mpDir, "out.json");
         string remotePath = Path.Combine(mpDir, "remote.json");
@@ -142,6 +146,14 @@ static class Program
             await service.RunAsync(cts.Token);
             if (service.RestartWanted)
                 cts.Cancel(); // ends the relay; the restart follows below
+        });
+        // Mod data of the 4.x folder, rename to the new exe names, autostart care: in the background, every failure caught inside.
+        var (upkeep, renamer) = StartUpkeep(update, mpDir, exePath ?? Environment.ProcessPath, restartNonce is null && handoffNonce is null, diag);
+        var upkeepTask = Task.Run(async () =>
+        {
+            await upkeep.RunAsync(cts.Token);
+            if (upkeep.RenameReady is not null)
+                cts.Cancel(); // ends the relay; the handover follows below
         });
         // Started by hand, Steam runs as long as the relay does; in auto mode it follows the game (SteamSetup.GameAlive).
         RelayHost NewHost(int hostPort, string code, IPeerListener? steam) =>
@@ -209,7 +221,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask);
+                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask, upkeepTask);
             }
             catch { }
             reporter.TryDelete();
@@ -229,10 +241,37 @@ static class Program
         if (service?.RestartWanted == true && installer is not null && exePath is not null)
         {
             instance.Dispose(); // the new relay needs the folder
+            if (upkeep.RenameReady is { } ready && renamer is not null)
+                renamer.Undo(ready); // the update replaces the old-named exe; a prepared copy of the old one must not be left behind
             return await RestartAfterUpdateAsync(update.Store, installer, exePath, args);
         }
         instance.Dispose();
+        if (upkeep.RenameReady is { } plan && renamer is not null)
+        {
+            if (await renamer.HandoffAsync(plan, args))
+                return 0;
+            // Back to the old name: the same exe again, with the handover flag (so no "update installed" hint).
+            try
+            {
+                UpdateRestart.Start(plan.OldExe, args, UpdateRestart.NewNonce(), UpdateRestart.RenamedFlag);
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                RelayLogger.Error($"[MT] could not start the relay again after a failed rename: {ex.Message}");
+                return 1;
+            }
+            return 1;
+        }
         return exitCode;
+    }
+
+    /// <summary>The background upkeep. The rename only where it can work: Windows and a 4.x file name; the care only under the new one.</summary>
+    static (Upkeep Upkeep, SelfRename? Rename) StartUpkeep(UpdateKit kit, string mpDir, string? exe, bool plainStart, DiagReporter diag)
+    {
+        IAutostart? autostart = OperatingSystem.IsWindows() ? new WindowsAutostart() : null;
+        var rename = autostart is null ? null : new SelfRename(kit.Store, autostart);
+        var upkeep = new Upkeep(mpDir, kit.Store, new GameProbe(mpDir), exe ?? "", plainStart, autostart, rename, note: diag.ReportState);
+        return (upkeep, rename);
     }
 
     /// <summary>

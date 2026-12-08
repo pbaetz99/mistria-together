@@ -4,12 +4,13 @@ using System.Text;
 namespace MistriaTogether.Relay.Configuration;
 
 /// <summary>
-/// One relay per folder: a named mutex held by a thread of its own, so it can be let go of from anywhere (a mutex belongs to the
-/// thread that took it, and an async Main moves between threads). The relay that restarts itself after an update lets go before
-/// the new one starts, which then waits for it.
+/// One relay per folder: two named mutexes (the 4.x name first, then the new one, so a 4.x relay and a new one keep each other out)
+/// held by a thread of its own, so they can be let go of from anywhere (a mutex belongs to the thread that took it, and an async
+/// Main moves between threads). The relay that restarts itself after an update lets go before the new one starts, which then waits for it.
 /// </summary>
 public sealed class InstanceLock : IDisposable
 {
+    public const string MutexPrefix = @"Global\mt-relay-";
     readonly ManualResetEventSlim _release = new(false);
     Thread? _holder;
 
@@ -21,23 +22,43 @@ public sealed class InstanceLock : IDisposable
         var path = Path.GetFullPath(mpDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (OperatingSystem.IsWindows())
             path = path.ToUpperInvariant();
-        var name = Legacy.LegacyNames.MutexPrefix + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..16];
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..16];
         var result = new InstanceLock();
         using var answered = new ManualResetEventSlim(false);
         var got = false;
         result._holder = new Thread(() =>
         {
-            using var mutex = new Mutex(false, name);
+            var taken = new List<Mutex>();
             try
             {
-                got = mutex.WaitOne(wait);
+                got = true;
+                foreach (var name in new[] { Legacy.LegacyNames.MutexPrefix + hash, MutexPrefix + hash })
+                {
+                    var mutex = new Mutex(false, name);
+                    try
+                    {
+                        if (!mutex.WaitOne(wait))
+                        {
+                            mutex.Dispose();
+                            got = false;
+                            break;
+                        }
+                    }
+                    catch (AbandonedMutexException) { } // the previous relay ended without letting go: ours now
+                    taken.Add(mutex);
+                }
             }
-            catch (AbandonedMutexException) { got = true; } // the previous relay ended without letting go
-            answered.Set();
-            if (!got)
-                return;
-            result._release.Wait();
-            mutex.ReleaseMutex();
+            finally
+            {
+                answered.Set();
+            }
+            if (got)
+                result._release.Wait();
+            for (var i = taken.Count - 1; i >= 0; i--)
+            {
+                taken[i].ReleaseMutex();
+                taken[i].Dispose();
+            }
         }) { IsBackground = true, Name = "relay-instance-lock" };
         result._holder.Start();
         answered.Wait();

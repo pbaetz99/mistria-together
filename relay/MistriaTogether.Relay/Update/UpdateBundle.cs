@@ -34,6 +34,9 @@ public static class UpdateBundle
     public const int MaxPathChars = 200;
     public const string RelayExe = Legacy.LegacyNames.BundleRelayExe;
     public const string WindowedExe = Legacy.LegacyNames.BundleWindowedExe;
+    // The keys of a bundle packed for relays that already know the new names (read by this relay, written from 5.5.1 on).
+    public const string NewRelayExe = "relay/mt-relay.exe";
+    public const string NewWindowedExe = "relay/mt-relay-mit-Fenster.exe";
     public const string ModPrefix = "mod/";
     const string SignDomain = "MMPU-v1\n";
     const int PreambleBytes = 12, SignatureBytes = 64;
@@ -44,15 +47,16 @@ public static class UpdateBundle
     // ---------------------------------------------------------------- writing
 
     public static string Pack(byte[] seed, string modDir, string relayExe, string? windowedExe, long seq, string version, string commit,
-        bool dryRun, BundleMomi momi, string outPath, DateTime? created = null)
+        bool dryRun, BundleMomi momi, string outPath, DateTime? created = null, bool newNames = false)
     {
         var entries = new List<(string Path, string Source)>();
         foreach (var file in Directory.EnumerateFiles(modDir, "*", SearchOption.AllDirectories))
             entries.Add((ModPrefix + System.IO.Path.GetRelativePath(modDir, file).Replace('\\', '/'), file));
         entries.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
-        entries.Add((RelayExe, relayExe));
+        // 5.5.0 packs the 4.x keys (a 4.x relay refuses any other); a bundle for 5.5 relays only may use the new ones.
+        entries.Add((newNames ? NewRelayExe : RelayExe, relayExe));
         if (windowedExe is not null)
-            entries.Add((WindowedExe, windowedExe));
+            entries.Add((newNames ? NewWindowedExe : WindowedExe, windowedExe));
         var files = entries.Select(e => new BundleFile(e.Path, new FileInfo(e.Source).Length, HashFile(e.Source))).ToList();
         var modTree = ModTree(files.Where(f => f.Path.StartsWith(ModPrefix)).Select(f => (f.Path[ModPrefix.Length..], f.Sha256)));
         var manifest = new BundleManifest(seq, version, (created ?? DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm:ssZ"), commit, dryRun,
@@ -214,8 +218,12 @@ public static class UpdateBundle
             return "a path is both a file and a folder";
         if (!seen.Contains(ModPrefix + "manifest.json"))
             return "mod/manifest.json is missing";
-        if (!seen.Contains(RelayExe))
-            return RelayExe + " is missing";
+        var oldKeys = seen.Contains(RelayExe) || seen.Contains(WindowedExe);
+        var newKeys = seen.Contains(NewRelayExe) || seen.Contains(NewWindowedExe);
+        if (oldKeys && newKeys)
+            return "a bundle carries one relay name family, not both";
+        if (!seen.Contains(RelayExe) && !seen.Contains(NewRelayExe))
+            return "the relay exe is missing";
         if (m.Momi.Url.Length > 300 || !m.Momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) || !UpdateIds.IsId(m.Momi.Sha256) ||
             m.Momi.File.Length is < 1 or > 100 || !m.Momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || m.Momi.File.StartsWith('.') ||
             !UpdateIds.IsVersion(m.Momi.Version))
@@ -225,10 +233,10 @@ public static class UpdateBundle
 
     static string Shown(string value) => value.Length > 60 ? value[..60] + "…" : value;
 
-    /// <summary>mod/&lt;relative path&gt; or exactly one of the two relay exes; every name safe on Windows and Linux.</summary>
+    /// <summary>mod/&lt;relative path&gt; or the relay exes of one name family; every name safe on Windows and Linux.</summary>
     public static bool IsAllowedPath(string path)
     {
-        if (path is RelayExe or WindowedExe)
+        if (path is RelayExe or WindowedExe or NewRelayExe or NewWindowedExe)
             return true;
         if (path.Length is 0 or > MaxPathChars || !path.StartsWith(ModPrefix, StringComparison.Ordinal))
             return false;
