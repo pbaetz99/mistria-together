@@ -280,7 +280,12 @@ Risiko aus dem Plan: Eine Leistungsbremse in der falschen Klasse nimmt sie ihr a
   je Regel (`npc_sync3` bleibt, neu `join_right` usw.). Kein Wert im Spielstand: Die Regeln gehören zur Maschine des
   Hosts und gelten für jede seiner Sitzungen (F2).
 - **Joinerin:** `global.mp_rules` = der geprüfte Block des Hosts, gesetzt in `mp_read_state` und beim Übernehmen der
-  Weltkopie; ohne Block die Vorgaben. Bei Rolle aus oder verlorenem Host: Vorgaben.
+  Weltkopie; ohne Block die Vorgaben. Bei Rolle aus: nichts (Rollenwechsel verwirft Regeln und Automat). Verliert sie den
+  Host mitten in der Sitzung, behält sie die Regeln seines letzten lesbaren Blocks (sonst verschwände „Play alone“ genau
+  dann, wenn „isn't connected“ gilt). Hat sie noch keinen Block gelesen (Continue als Joinerin ohne Host) oder sendet der
+  Host keinen (älterer Build), gelten die Vorgaben: „Play alone“ aus. Gegenüber `dd7b378` (eigene Konfiguration der
+  Joinerin) ist das neu; Entscheidung 08.12.2026 (Nachlauf Review S51 B1), Fall LS9. Eine Weltkopie setzt ihre Regeln nur,
+  wenn ihre `sid` zur Lobby der Joinerin passt (oder sie noch keine kennt).
 - **Solo:** Regeln haben keine Wirkung (I4); `mt_rule` liefert die eigene Konfiguration.
 - **Anzeige im Co-op-Reiter** (`mt_open_category`): ein Abschnitt „Farm rules“ mit einer Zeile je Regel über
   `mt_checkbox_row(_menu, _key, _getter, _tap, _enabled)`; beim Host frei, bei ihr gesperrt (`_enabled = false`, die

@@ -1,6 +1,6 @@
 // Lobby, pure part (docs/PLAN-LOBBY.md): the rule table, the check of what the partner sends, and the state machine of the
 // waiting room. No game call and no global in this file, and no == across types: tests/gml/lobby.test.js runs it offline
-// (node --test tests/gml/). Nothing calls it yet; the title flow, the state and the Co-op tab follow (plan, section 9).
+// (node --test tests/gml/). MpLobbyRun.gml feeds it in the session (state block, Co-op tab); the title flow follows (plan, section 9).
 
 #macro MT_LOBBY_V 1
 #macro MT_LOBBY_KICK_CHARS 32  // a player id has 16 (mp_client_id); longer text from the partner is not an id

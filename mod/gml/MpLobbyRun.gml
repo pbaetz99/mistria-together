@@ -35,16 +35,19 @@ function mt_lobby_run_rules_changed() {
 }
 
 // Every read of the partner's state (mp_read_state). The joiner takes the rules of the host's block, or the defaults without one (an
-// older host). No partner (gone, stale, file missing): her last rules stay, so "Play alone" still works while the host is away.
+// older host: none read). No partner (gone, stale, file missing): her last rules stay, so "Play alone" still works while the host is away; a
+// joiner who never read a block (Continue without the host) has none, so the defaults ("Play alone" off), docs/PLAN-LOBBY.md 4.2.
 function mt_lobby_run_peer() {
-    var _l = mt_lobby_run();
-    if (_l == undefined) { return; }
-    var _p    = global.mp_partner;
-    var _here = (_p != undefined);
-    mt_lobby_run_step({ t: "peer", here: _here, got: _here, pid: _here ? string(_p[$ "player_id"]) : "", me: mp_client_id(), lb: _here ? _p[$ "lb"] : undefined });
-    if (_l.role != "join" || !_here) { return; }
-    var _hb = mt_lobby_read(_p[$ "lb"], true);
-    global.mp_rules = is_struct(_hb) ? _hb.rules : mt_rules_clean(undefined);
+    try {
+        var _l = mt_lobby_run();
+        if (_l == undefined) { return; }
+        var _p    = global.mp_partner;
+        var _here = (_p != undefined);
+        mt_lobby_run_step({ t: "peer", here: _here, got: _here, pid: _here ? string(_p[$ "player_id"]) : "", me: mp_client_id(), lb: _here ? _p[$ "lb"] : undefined });
+        if (_l.role != "join" || !_here) { return; }
+        var _hb = mt_lobby_read(_p[$ "lb"], true);
+        global.mp_rules = is_struct(_hb) ? _hb.rules : undefined; // an older host: none read, mt_rule gives the defaults
+    } catch (_e) { mp_prog_err("lobby", _e); } // never stops the read of the villagers and the clock that follows
 }
 
 // The head of a world copy carries the rules (the joiner has them before her first tick in the world). undefined: lab, an older build.
@@ -54,9 +57,12 @@ function mt_lobby_run_head() {
     return { rules: mt_rules_clean(__mt_runtime().rules), sid: (_l != undefined) ? _l.sid : -1 };
 }
 
-// The joiner applies the rules of a world copy. A head without rules (an older host) leaves hers alone.
+// The joiner applies the rules of a world copy. A head without rules (an older host) leaves hers alone, and so does a copy of
+// another lobby than the one whose block she reads (an old copy left over); before her first block (sid -1) any copy counts.
 function mt_lobby_run_head_apply(_head) {
-    if (mt_role() != "join" || !is_struct(_head) || !is_struct(_head[$ "rules"])) { return; }
+    if (mt_role() != "join" || !is_struct(_head) || !is_struct(_head[$ "rules"]) || !mt_is_number(_head[$ "sid"])) { return; }
+    var _l = mt_lobby_run();
+    if (_l == undefined || (_l.sid != -1 && _l.sid != _head.sid)) { return; }
     global.mp_rules = mt_rules_clean(_head.rules);
     show_debug_message("[MT] rules from the world copy: npc=" + string(global.mp_rules.npc) + " scene_solo=" + string(global.mp_rules.scene_solo));
 }
@@ -67,8 +73,10 @@ function mt_lobby_run_block() {
     var _fake = global[$ "mp_lab_lb_fake"];
     if (_fake != undefined) { return _fake; }
     if (global[$ "mp_lab_noblock"] != undefined && global.mp_lab_noblock != false) { return undefined; }
-    var _l = mt_lobby_run();
-    return (_l == undefined) ? undefined : mt_lobby_block(_l, __mt_runtime().rules);
+    try {
+        var _l = mt_lobby_run();
+        return (_l == undefined) ? undefined : mt_lobby_block(_l, __mt_runtime().rules);
+    } catch (_e) { mp_prog_err("lobby", _e); return undefined; } // no block, but the state still goes out
 }
 
 // What of the block makes a state due at once: a change of phase, revision, readiness or lobby id (the rules ride with the revision).

@@ -179,8 +179,15 @@ function mt_rule(_key) {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
     var _set = (_rt.role == "join") ? (global[$ "mp_rules"] ?? mt_rules_clean(undefined)) : _rt.rules;
+    if (_set[$ _key] == undefined && global[$ "mp_rule_warned"] != _key) {
+        global.mp_rule_warned = _key; // a typo in a later step would read as "off": say so once
+        show_debug_message("[MT] mt_rule: no rule called " + string(_key));
+    }
     return _set[$ _key];
 }
+
+// The joiner has read a rule block of the host (or a world copy with rules); false: an older host, or none read yet.
+function mt_rules_known() { return mt_role() != "join" || is_struct(global[$ "mp_rules"]); }
 
 // Host only (the joiner's rows are locked). A rule the table does not know or a value it does not take changes nothing.
 // Writes the config and raises the revision, so the joiner has the new value with her next state.
@@ -216,8 +223,9 @@ function mt_toggle_npc_sync() {
 function mt_rule_scene_solo() { return mt_rule("scene_solo") == true; }
 function mt_toggle_scene_solo() { mt_rule_set("scene_solo", !mt_rule("scene_solo")); }
 // The joiner's villager row shows the host's rule; this is true while it is on but the host's sync has stopped itself.
-function mt_rule_npc() { return mt_rule("npc") == true; }
-function mt_npc_rule_paused() { return mt_role() == "join" && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
+// Without a block (an older host) the row shows what her sync really does, and there is no Paused note.
+function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
+function mt_npc_rule_paused() { return mt_role() == "join" && mt_rules_known() && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
 
 // Diag reports on (config key diag_reports, default true): MpDiag.gml. No menu row.
 function mt_diag_enabled() {
