@@ -85,7 +85,7 @@ function mp_ext_fact() { return T2R.read(MP_EXT_FACT) == true; }
 function mp_ext_open() {
     if !mp_ext_fact() || mp_ext_id() == "" { return false; }
     if deulo_mp_role() == "off" { return true; }
-    return mp_partner_connected() && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
+    return mp_partner_connected() && is_struct(global.mp_partner) && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
 }
 
 // Quest done, scene not seen: ask for it through the game's request_scene (the 4.8 gate waits for the partner, or starts at once solo).
