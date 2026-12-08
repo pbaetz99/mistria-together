@@ -16,6 +16,7 @@ function mt_rules_spec() {
         npc:        { def: true,  hdef: true,  cfg: "npc_sync3" },              // villagers the same on both screens
         join:       { def: "code", hdef: "code", opts: ["code", "partner"] },    // who may join: anyone with the invite code, or the bound partner only
         scene_solo: { def: false, hdef: true,  cfg: "scene_solo" },             // "Play alone" as the way out of a scene wait (E15)
+        chat:       { def: false, hdef: true,  cfg: "chat" },                   // chat between both players (MpChat.gml, S52); an older host has none
     };
 }
 

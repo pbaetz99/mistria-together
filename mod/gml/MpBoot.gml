@@ -73,6 +73,7 @@ function mt_frame() {
     _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
     _rt.lab_fm = max(_rt[$ "lab_fm"] ?? 0, _dt_us); // longest frame since the lab last asked (mp_lab_session)
     _t = get_timer();
+    try { mt_chat_tick(); } catch (_che) { show_debug_message("[MT] chat tick failed"); } // MpChat.gml: key T, waiting toasts; no exception text (it could quote a line)
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_job_done("f_collide", _t); _t = get_timer();
     mp_sample();
