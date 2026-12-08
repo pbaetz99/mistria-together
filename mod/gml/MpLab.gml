@@ -2677,6 +2677,49 @@ function mp_lab_map_list(_what = "") {
     return _out;
 }
 
+// Every named location of the game and where the map has it, from LOCATIONS and MAP_HUBS alone (not from the list's own rules):
+// "id|name|page|hub|row": hub is the index of the hub of its page that holds it (-1: no hub holds it), row the list row that reaches it.
+function mp_lab_map_places() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    var _out = [];
+    for (var _i = 0; _i < LocationId.LEN; _i++) {
+        var _loc = LOCATIONS[_i];
+        if _loc == undefined || !is_string(_loc.name) { continue; }
+        var _pg = _loc.map_location;
+        var _hub = -1;
+        if _pg != _i && MAP_HUBS[_pg] != undefined {
+            for (var _h = 0; _h < array_length(MAP_HUBS[_pg]); _h++) {
+                if array_contains(MAP_HUBS[_pg][_h].locations, _i) { _hub = _h; break; }
+            }
+        }
+        var _row = -1;
+        if _L != undefined {
+            for (var _r = 0; _r < array_length(_L.entries); _r++) {
+                var _e = _L.entries[_r];
+                if _pg == _i { if _e.kind == "page" && _e.page == _i { _row = _r; break; } }
+                else if _e.kind == "place" && _e.page == _pg && _e.hub == _hub && _hub >= 0 { _row = _r; break; }
+            }
+        }
+        array_push(_out, string(_i) + "|" + local_get(_loc.name) + "|" + string(_pg) + "|" + string(_hub) + "|" + string(_row));
+    }
+    return _out;
+}
+
+// The positions of the icons in the hub the arrow stands over, the arrow left out (its own node does not take a slot of the pins).
+function mp_lab_map_slots() {
+    var _L = global[$ "mp_maplist"];
+    if _L == undefined || _L.arrow == undefined || _L.arrow.marked_for_death { return "no arrow"; }
+    var _node = _L.arrow.parent;
+    var _out = [];
+    for (var _c = 0; _c < array_length(_node.children); _c++) {
+        var _ch = _node.children[_c];
+        if !_ch.marked_for_death && _ch != _L.arrow { array_push(_out, [_ch.get_x(), _ch.get_y()]); }
+    }
+    return _out;
+}
+
 // The pad path without a pad: "toggle" does what the bar does, "key" what the secondary button does, "focus" gives the list the pilot, "tap N" taps row N,
 // "down"/"up" move the pilot one row, "gamepad"/"kbm" switch the input type the game believes in.
 function mp_lab_map_pad(_what) {
