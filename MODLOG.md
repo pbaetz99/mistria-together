@@ -10,6 +10,7 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Labor 9 (L2, L10, L10b, L14): bestanden; Details in `tests/lab/runs/2026-12-08-rename-550.md`. Wiederherstellung: `~/.cache/mistria-lab9/backup-r550b`, Diff leer.
 - Regel: Altänderung gewinnt über Inhalt, nicht nur über Alter; ein 5.5-Spiel, das vor dem Relay startet, liest einmal den alten Stand.
 - Offen: alle Windows-Fälle (L6, L7, L11 bis L13, Setup.ps1, COM-Verknüpfung, HandoffAsync, Care).
+- Nachlauf 2: 4.9 gemergt (795e17f), N2 und N3 behoben (zuletzt gesehener 4.x-Stand, Hash aus der Kopie mit FileShare.ReadWrite|Delete), dotnet test 660 + 18 grün (2 Läufe), Labor 9 L2, L10, L14 bestanden (`tests/lab/runs/2026-12-08-rename-550.md`, Rückspielung `backup-r550c`, Diff leer). N4 bis N6 im Plan vermerkt, nicht behoben.
 
 
 ## 08.12.2026 – 5.2.0-beta4.9 (live seit 08.12.2026, Update seq 13; Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
