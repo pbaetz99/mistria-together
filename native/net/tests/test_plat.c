@@ -1,14 +1,13 @@
-/* AP2: plat_linux.c. Threads, lock and condition with time limits (TSan via make tsan), clocks, random, atomic files with a
+/* AP2/AP3: plat_linux.c and plat_win.c, the same test for both (OS calls via t_os.h). Threads, lock and condition with time limits (TSan via make tsan), clocks, random, atomic files with a
  * concurrent reader, UDP on loopback (IPv4, IPv6 when the host has it), log ring and log file roll. */
 #define _GNU_SOURCE
 #include "../mp_err.h"
 #include "../plat.h"
 #include "mp_test.h"
+#include "t_os.h"
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 static char dir[256];
 static void path_of(char *out, size_t cap, const char *name) { snprintf(out, cap, "%s/%s", dir, name); }
@@ -53,7 +52,7 @@ static void holder(void *arg)   /* takes the lock, reports, holds it hold_ms (or
     plat_mutex_lock(&s->mu);
     atomic_store(&s->go, 1);
     if (s->hold_ms > 0) {
-        usleep((useconds_t)s->hold_ms * 1000u);
+        t_usleep((unsigned)s->hold_ms * 1000u);
         plat_mutex_unlock(&s->mu);
     }
 }
@@ -91,7 +90,7 @@ static void test_lock_timeout(void)
     s->hold_ms = 150;
     MP_CHECK(plat_thread_start(holder, s) == MP_OK);
     for (int i = 0; i < 5000 && !atomic_load(&s->go); i++)
-        usleep(100);
+        t_usleep(100);
     uint64_t t0 = plat_mono_ms();
     MP_CHECK(plat_mutex_lock_timeout(&s->mu, 20) == MP_E_TIMEOUT);
     uint64_t dt = plat_mono_ms() - t0;
@@ -108,8 +107,8 @@ static void test_lock_timeout(void)
     d->hold_ms = 0;
     MP_CHECK(plat_thread_start(holder, d) == MP_OK);
     for (int i = 0; i < 5000 && !atomic_load(&d->go); i++)
-        usleep(100);
-    usleep(20000);   /* let the holder thread end */
+        t_usleep(100);
+    t_usleep(20000);   /* let the holder thread end */
     t0 = plat_mono_ms();
     MP_CHECK(plat_mutex_lock_timeout(&d->mu, 200) == MP_E_TIMEOUT);
     dt = plat_mono_ms() - t0;
@@ -121,7 +120,7 @@ static void test_lock_timeout(void)
 static void test_clock_random(void)
 {
     uint64_t a = plat_mono_us(), m = plat_mono_ms();
-    usleep(2000);
+    t_usleep(2000);
     MP_CHECK(plat_mono_us() >= a + 2000 && plat_mono_ms() >= m + 2);
     MP_CHECK(plat_wall_ms() > 1700000000000ull);   /* after 2023 */
 
@@ -170,7 +169,7 @@ static void test_files(void)
     MP_CHECK(plat_file_read(p, NULL, 0) == MP_E_LIMIT);
     MP_CHECK(plat_file_stamp(p, &s1) == MP_OK && s1.size == 7);
     path_of(q, sizeof q, "out.json.tmp");
-    MP_CHECK(access(q, F_OK) != 0);   /* tmp is gone after the rename */
+    MP_CHECK(!t_exists(q));   /* tmp is gone after the rename */
     MP_CHECK(plat_file_write_atomic(p, "{\"a\":2}", 7, 1) == MP_OK);   /* durable path: fsync file and folder */
     MP_CHECK(plat_file_stamp(p, &s2) == MP_OK && s2.size == 7);
     MP_CHECK(s1.id != s2.id || s1.mtime_ns != s2.mtime_ns);   /* rename gives a new inode: same size still differs */
@@ -192,15 +191,16 @@ static void test_files(void)
         MP_CHECK(plat_file_write_atomic(q, "x", 1, 0) == MP_OK);
     }
     path_of(q, sizeof q, "keep.tmp");
-    MP_CHECK(mkdir(q, 0755) == 0);
+    MP_CHECK(t_mkdir(q) == 0);
     MP_CHECK(plat_dir_remove_tmp(dir) == 2);
     path_of(q, sizeof q, "remote.json");
-    MP_CHECK(access(q, F_OK) == 0 && plat_file_remove(q) == MP_OK);
+    MP_CHECK(t_exists(q) && plat_file_remove(q) == MP_OK);
     path_of(q, sizeof q, "a.tmpx");
-    MP_CHECK(access(q, F_OK) == 0 && plat_file_remove(q) == MP_OK);
+    MP_CHECK(t_exists(q) && plat_file_remove(q) == MP_OK);
     path_of(q, sizeof q, "keep.tmp");
-    MP_CHECK(rmdir(q) == 0);
+    MP_CHECK(t_rmdir(q) == 0);
     MP_CHECK(plat_dir_remove_tmp("/no/such/dir") == MP_E_IO);
+    MP_CHECK(plat_dir_remove_tmp("") == MP_E_IO);   /* never a folder at the root of the drive */
 
     /* atomic: a reader on another thread never sees a mix of two versions */
     reader_t *r = calloc(1, sizeof *r);
@@ -213,7 +213,7 @@ static void test_files(void)
         fails += (i & 1 ? plat_file_write_atomic(r->path, "bbbbbbbbbb", 10, 0) : plat_file_write_atomic(r->path, a, BIG_A, 0)) != MP_OK;
     atomic_store(&r->stop, 1);
     for (int i = 0; i < 5000 && !atomic_load(&r->done); i++)
-        usleep(1000);
+        t_usleep(1000);
     MP_CHECK(fails == 0 && atomic_load(&r->done) && atomic_load(&r->torn) == 0 && atomic_load(&r->reads) >= 50);
     plat_file_remove(r->path);
     free(r);
@@ -261,7 +261,7 @@ static void test_udp_family(const char *ip, int family)
     MP_CHECK(b.h == -1);
     MP_CHECK(plat_udp_wait(&both[1], 1, 500) == MP_E_IO);   /* stale copy of a closed socket: an error, not a timeout */
     MP_CHECK(plat_udp_send(&a, &closed, "x", 1) == MP_OK);
-    usleep(20000);
+    t_usleep(20000);
     MP_CHECK(plat_udp_recv(&a, &from, buf, sizeof buf) == MP_E_AGAIN);
     MP_CHECK(plat_udp_send(&a, &closed, "x", 1) == MP_OK);
 
@@ -316,15 +316,15 @@ static void test_logring(void)
     mp_logf(&log, MP_LOG_WARN, "peer %s\nforged [x] line\x7f", "x");
     int n = plat_logring_take(r, out, sizeof out);
     MP_CHECK(n > 0 && out[0] == '[' && out[n - 1] == '\n' && (size_t)n == strlen(out));
-    MP_CHECK(strstr(out, "] WARN peer x?forged [x] line?\n") != NULL);
+    MP_CHECK(t_strstr(out, "] WARN peer x?forged [x] line?\n") != NULL);
     mp_logf(&log, MP_LOG_ERROR, "bad");
-    MP_CHECK(plat_logring_take(r, out, sizeof out) > 0 && strstr(out, "] ERROR bad\n"));
+    MP_CHECK(plat_logring_take(r, out, sizeof out) > 0 && t_strstr(out, "] ERROR bad\n"));
 
     /* overflow: the oldest lines go, the next take reports how many */
     for (int i = 0; i < (int)PLAT_LOG_LINES + 5; i++)
         mp_logf(&log, MP_LOG_INFO, "n%d", i);
     n = plat_logring_take(r, out, sizeof out);
-    MP_CHECK(n > 0 && strstr(out, "(5 log lines lost)\n") && strstr(out, "] n5\n"));
+    MP_CHECK(n > 0 && t_strstr(out, "(5 log lines lost)\n") && t_strstr(out, "] n5\n"));
     int rest = 0;
     while (plat_logring_take(r, out, sizeof out) > 0)
         rest++;
@@ -336,7 +336,7 @@ static void test_logring(void)
     big[sizeof big - 1] = 0;
     mp_logf(&log, MP_LOG_ERROR, "%s", big);
     n = plat_logring_take(r, out, sizeof out);
-    MP_CHECK(n > 0 && (size_t)n < sizeof out && strstr(out, "...\n"));
+    MP_CHECK(n > 0 && (size_t)n < sizeof out && t_strstr(out, "...\n"));
 
     /* flush and roll */
     char p[512], p1[512];
@@ -347,7 +347,7 @@ static void test_logring(void)
     MP_CHECK(plat_logring_flush(r, p) == 2 && plat_logring_flush(r, p) == 0);
     static char file[PLAT_LOG_FILE_MAX + 4096];
     long len = plat_file_read(p, file, sizeof file);
-    MP_CHECK(len > 0 && strstr(file, "] first\n") && strstr(file, "] second\n"));
+    MP_CHECK(len > 0 && t_strstr(file, "] first\n") && t_strstr(file, "] second\n"));
     static char fill[PLAT_LOG_FILE_MAX];
     memset(fill, '.', sizeof fill);
     MP_CHECK(plat_file_write_atomic(p, fill, sizeof fill, 0) == MP_OK);
@@ -355,7 +355,7 @@ static void test_logring(void)
     MP_CHECK(plat_logring_flush(r, p) == 1);
     MP_CHECK(plat_file_read(p1, file, sizeof file) == PLAT_LOG_FILE_MAX);
     len = plat_file_read(p, file, sizeof file);
-    MP_CHECK(len > 0 && len < 100 && strstr(file, "] after roll\n"));
+    MP_CHECK(len > 0 && len < 100 && t_strstr(file, "] after roll\n"));
     MP_CHECK(plat_logring_flush(r, "/no/such/dir/x.log") == 0);   /* nothing queued: nothing to write */
     mp_logf(&log, MP_LOG_INFO, "kept");
     MP_CHECK(plat_logring_flush(r, "/no/such/dir/x.log") == MP_E_IO);
@@ -378,9 +378,8 @@ static void test_logring(void)
 
 int main(void)
 {
-    snprintf(dir, sizeof dir, "%s/plat-test-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
-    if (!mkdtemp(dir)) {
-        perror("mkdtemp");
+    if (t_tmpdir(dir, sizeof dir) != 0) {
+        fprintf(stderr, "test_plat: no temp folder\n");
         return 1;
     }
     test_threads();
@@ -389,6 +388,6 @@ int main(void)
     test_files();
     test_udp();
     test_logring();
-    rmdir(dir);
+    t_rmdir(dir);
     return mp_test_done("test_plat");
 }

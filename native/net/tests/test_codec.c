@@ -62,11 +62,15 @@ static void dec_line(char **w, int nw)
     mp_snap_chunk s;
     mp_crash cr;
     mp_upd_chunk u;
-    if (p.kind == MP_PKT_SNAPSHOT)
-        snprintf(got, sizeof got, mp_codec_snap(&p, &s) ? "snap_bad" : "snap %u %" PRId32 " %u", s.file_id, s.seq, s.len);
-    else if (p.kind == MP_PKT_CRASH)
-        snprintf(got, sizeof got, mp_codec_crash(&p, &cr) ? "crash_bad" : "crash %u %u", cr.error_len, cr.log_len);
-    else if (p.kind == MP_PKT_UPDATE) {
+    /* the call comes first: the order in which the arguments of one snprintf are evaluated is unspecified (clang for Windows goes
+     * right to left), so the fields must not be read in the same expression as the call that fills them */
+    if (p.kind == MP_PKT_SNAPSHOT) {
+        int bad = mp_codec_snap(&p, &s);
+        snprintf(got, sizeof got, bad ? "snap_bad" : "snap %u %" PRId32 " %u", s.file_id, s.seq, s.len);
+    } else if (p.kind == MP_PKT_CRASH) {
+        int bad = mp_codec_crash(&p, &cr);
+        snprintf(got, sizeof got, bad ? "crash_bad" : "crash %u %u", cr.error_len, cr.log_len);
+    } else if (p.kind == MP_PKT_UPDATE) {
         if (mp_codec_update(&p, &u))
             snprintf(got, sizeof got, "upd_bad");
         else {

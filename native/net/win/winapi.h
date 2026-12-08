@@ -1,0 +1,176 @@
+/* Hand-written Win32 and Winsock declarations for the freestanding Windows build (no windows.h, no CRT; same style as
+ * ../../shim-windows/steam_api64_proxy.c). Only what plat_win.c, rt_win.c and the tests call. Imports come from
+ * KERNEL32, WS2_32 and bcrypt only (allowed-imports.txt); the Makefile makes the import libraries from allowed-imports.txt.
+ * The numbers pinned by _Static_assert below are checked against the real headers by check_winapi.c (make check-winapi). */
+#ifndef MP_WINAPI_H
+#define MP_WINAPI_H
+#include <stddef.h>
+#include <stdint.h>
+
+#define WINAPI __stdcall
+#define IMP __declspec(dllimport)
+
+typedef void *HANDLE;
+typedef int BOOL;
+typedef unsigned long DWORD;                /* 32 bit on Windows (LLP64) */
+typedef unsigned short WCHAR;               /* UTF-16 code unit; u"" literals need no CRT */
+typedef uintptr_t SOCKET;
+
+#define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
+#define INVALID_SOCKET (~(SOCKET)0)
+#define SOCKET_ERROR (-1)
+#define INFINITE 0xFFFFFFFFul
+
+/* ---------- kernel32 ---------- */
+typedef struct { DWORD lo, hi; } FILETIME;
+typedef struct { unsigned short year, month, dow, day, hour, minute, second, ms; } SYSTEMTIME;
+typedef struct {
+    DWORD attrs; FILETIME created, accessed, written;
+    DWORD volume_serial, size_hi, size_lo, links, index_hi, index_lo;
+} BY_HANDLE_FILE_INFORMATION;
+typedef struct {
+    DWORD attrs; FILETIME created, accessed, written;
+    DWORD size_hi, size_lo, reserved0, reserved1;
+    WCHAR name[260], alt_name[14];
+} WIN32_FIND_DATAW;
+typedef struct { DWORD flags; HANDLE root; DWORD name_len; WCHAR name[1]; } FILE_RENAME_INFO;   /* name_len in bytes, no NUL */
+typedef struct { void *p; } SRWLOCK, CONDITION_VARIABLE;
+typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *);
+
+_Static_assert(sizeof(DWORD) == 4 && sizeof(BOOL) == 4 && sizeof(WCHAR) == 2 && sizeof(void *) == 8, "LLP64");
+_Static_assert(sizeof(FILETIME) == 8 && sizeof(SYSTEMTIME) == 16, "time structs");
+_Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && offsetof(BY_HANDLE_FILE_INFORMATION, written) == 20
+               && offsetof(BY_HANDLE_FILE_INFORMATION, index_hi) == 44, "BY_HANDLE_FILE_INFORMATION");
+_Static_assert(sizeof(WIN32_FIND_DATAW) == 592 && offsetof(WIN32_FIND_DATAW, name) == 44, "WIN32_FIND_DATAW");
+_Static_assert(sizeof(FILE_RENAME_INFO) == 24 && offsetof(FILE_RENAME_INFO, name) == 20, "FILE_RENAME_INFO");
+_Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK, CONDITION_VARIABLE");
+
+#define GENERIC_READ 0x80000000ul
+#define GENERIC_WRITE 0x40000000ul
+#define FILE_APPEND_DATA 0x00000004ul
+#define FILE_READ_ATTRIBUTES 0x00000080ul
+#define FILE_SHARE_ALL 0x7ul                          /* READ | WRITE | DELETE */
+#define FILE_SHARE_READ 0x1ul
+#define CREATE_ALWAYS 2ul
+#define OPEN_EXISTING 3ul
+#define OPEN_ALWAYS 4ul
+#define FILE_ATTRIBUTE_NORMAL 0x80ul
+#define FILE_ATTRIBUTE_DIRECTORY 0x10ul
+#define FILE_FLAG_BACKUP_SEMANTICS 0x02000000ul       /* lets CreateFileW open a folder (stamp) */
+#define DELETE 0x00010000ul
+#define FileRenameInfoEx 22                           /* FILE_INFO_BY_HANDLE_CLASS */
+#define FILE_RENAME_FLAG_REPLACE_IF_EXISTS 0x1ul      /* not in Wine's headers: values of the SDK's winbase.h, see check_winapi.sh */
+#define FILE_RENAME_FLAG_POSIX_SEMANTICS 0x2ul
+#define MOVEFILE_REPLACE_EXISTING 0x1ul
+#define MOVEFILE_WRITE_THROUGH 0x8ul
+#define MB_ERR_INVALID_CHARS 0x8ul
+#define CP_UTF8 65001u
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFul
+#define ERROR_FILE_NOT_FOUND 2ul
+#define ERROR_PATH_NOT_FOUND 3ul
+#define ERROR_ACCESS_DENIED 5ul
+#define ERROR_SHARING_VIOLATION 32ul
+#define ERROR_NO_MORE_FILES 18ul
+#define ERROR_INSUFFICIENT_BUFFER 122ul
+#define ERROR_TIMEOUT 1460ul
+#define DLL_PROCESS_ATTACH 1
+
+IMP HANDLE WINAPI CreateThread(void *attrs, size_t stack, LPTHREAD_START_ROUTINE fn, void *arg, DWORD flags, DWORD *id);
+IMP BOOL WINAPI CloseHandle(HANDLE);
+IMP HANDLE WINAPI GetProcessHeap(void);
+IMP void *WINAPI HeapAlloc(HANDLE heap, DWORD flags, size_t bytes);
+IMP BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, void *mem);
+IMP void WINAPI InitializeSRWLock(SRWLOCK *);
+IMP void WINAPI AcquireSRWLockExclusive(SRWLOCK *);
+IMP void WINAPI ReleaseSRWLockExclusive(SRWLOCK *);
+IMP unsigned char WINAPI TryAcquireSRWLockExclusive(SRWLOCK *);   /* BOOLEAN: one byte */
+IMP void WINAPI InitializeConditionVariable(CONDITION_VARIABLE *);
+IMP void WINAPI WakeConditionVariable(CONDITION_VARIABLE *);
+IMP void WINAPI WakeAllConditionVariable(CONDITION_VARIABLE *);
+IMP BOOL WINAPI SleepConditionVariableSRW(CONDITION_VARIABLE *, SRWLOCK *, DWORD ms, DWORD flags);
+IMP void WINAPI Sleep(DWORD ms);
+IMP DWORD WINAPI GetLastError(void);
+IMP BOOL WINAPI QueryPerformanceCounter(int64_t *);
+IMP BOOL WINAPI QueryPerformanceFrequency(int64_t *);
+IMP void WINAPI GetSystemTimeAsFileTime(FILETIME *);
+IMP BOOL WINAPI FileTimeToSystemTime(const FILETIME *, SYSTEMTIME *);
+IMP BOOL WINAPI SystemTimeToTzSpecificLocalTime(const void *tz, const SYSTEMTIME *utc, SYSTEMTIME *local);
+IMP DWORD WINAPI GetCurrentProcessId(void);
+IMP DWORD WINAPI GetCurrentThreadId(void);
+IMP int WINAPI MultiByteToWideChar(unsigned cp, DWORD flags, const char *s, int n, WCHAR *w, int wn);
+IMP HANDLE WINAPI CreateFileW(const WCHAR *path, DWORD access, DWORD share, void *sec, DWORD disp, DWORD attrs, HANDLE tmpl);
+IMP BOOL WINAPI ReadFile(HANDLE, void *buf, DWORD n, DWORD *got, void *ov);
+IMP BOOL WINAPI WriteFile(HANDLE, const void *buf, DWORD n, DWORD *put, void *ov);
+IMP BOOL WINAPI FlushFileBuffers(HANDLE);
+IMP BOOL WINAPI GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION *);
+IMP BOOL WINAPI SetFileInformationByHandle(HANDLE, int cls, void *info, DWORD size);
+IMP BOOL WINAPI MoveFileExW(const WCHAR *from, const WCHAR *to, DWORD flags);
+IMP BOOL WINAPI DeleteFileW(const WCHAR *);
+IMP HANDLE WINAPI FindFirstFileW(const WCHAR *pattern, WIN32_FIND_DATAW *);
+IMP BOOL WINAPI FindNextFileW(HANDLE, WIN32_FIND_DATAW *);
+IMP BOOL WINAPI FindClose(HANDLE);
+IMP BOOL WINAPI CreateDirectoryW(const WCHAR *, void *);   /* tests only */
+IMP BOOL WINAPI RemoveDirectoryW(const WCHAR *);           /* tests only */
+IMP DWORD WINAPI GetTempPathW(DWORD n, WCHAR *);           /* tests only */
+IMP DWORD WINAPI GetFileAttributesW(const WCHAR *);        /* tests only */
+IMP int WINAPI WideCharToMultiByte(unsigned cp, DWORD flags, const WCHAR *w, int wn, char *s, int n, const char *def, int *used);   /* tests only */
+IMP HANDLE WINAPI GetStdHandle(DWORD);                     /* tests only */
+IMP __attribute__((noreturn)) void WINAPI ExitProcess(DWORD);   /* tests only */
+IMP HANDLE WINAPI LoadLibraryW(const WCHAR *);              /* tests only (loadtest.c) */
+IMP BOOL WINAPI FreeLibrary(HANDLE);                        /* tests only */
+IMP DWORD WINAPI GetModuleFileNameW(HANDLE, WCHAR *, DWORD);   /* tests only */
+
+/* ---------- bcrypt ---------- */
+#define BCRYPT_USE_SYSTEM_PREFERRED_RNG 0x2ul
+IMP long WINAPI BCryptGenRandom(void *alg, unsigned char *buf, DWORD n, DWORD flags);   /* NTSTATUS: 0 is success */
+
+/* ---------- ws2_32 ---------- */
+#define AF_INET 2
+#define AF_INET6 23
+#define SOCK_DGRAM 2
+#define IPPROTO_IP 0
+#define IPPROTO_UDP 17
+#define IPPROTO_IPV6 41
+#define SOL_SOCKET 0xffff
+#define SO_SNDBUF 0x1001
+#define SO_RCVBUF 0x1002
+#define IP_TTL 4
+#define IP_DONTFRAGMENT 14
+#define IPV6_V6ONLY 27
+#define FIONBIO ((long)0x8004667E)
+#define SIO_UDP_CONNRESET ((DWORD)0x9800000C)
+#define POLLERR 0x1
+#define POLLHUP 0x2
+#define POLLNVAL 0x4
+#define POLLRDNORM 0x100
+#define WSAEINTR 10004
+#define WSAEWOULDBLOCK 10035
+#define WSAEMSGSIZE 10040
+#define WSAENOBUFS 10055
+#define WSAECONNRESET 10054
+#define WSAECONNREFUSED 10061
+
+typedef struct { uint16_t family, port; uint8_t addr[4]; uint8_t zero[8]; } sockaddr_in_w;
+typedef struct { uint16_t family, port; uint32_t flow; uint8_t addr[16]; uint32_t scope; } sockaddr_in6_w;
+typedef struct { uint16_t family; uint8_t pad[6]; uint64_t align; uint8_t rest[112]; } sockaddr_storage_w;
+typedef struct { SOCKET fd; short events, revents; } WSAPOLLFD;
+typedef struct { unsigned char b[512]; } WSADATA_W;   /* 408 bytes on x64; only the return value matters */
+
+_Static_assert(sizeof(sockaddr_in_w) == 16 && sizeof(sockaddr_in6_w) == 28 && sizeof(sockaddr_storage_w) == 128, "sockaddr");
+_Static_assert(offsetof(sockaddr_in6_w, addr) == 8 && offsetof(sockaddr_in6_w, scope) == 24, "sockaddr_in6");
+_Static_assert(sizeof(WSAPOLLFD) == 16 && offsetof(WSAPOLLFD, events) == 8, "WSAPOLLFD");
+
+IMP int WINAPI WSAStartup(unsigned short version, WSADATA_W *);
+IMP int WINAPI WSAGetLastError(void);
+IMP SOCKET WINAPI socket(int af, int type, int proto);
+IMP int WINAPI closesocket(SOCKET);
+IMP int WINAPI bind(SOCKET, const void *addr, int len);
+IMP int WINAPI getsockname(SOCKET, void *addr, int *len);
+IMP int WINAPI setsockopt(SOCKET, int level, int opt, const char *val, int len);
+IMP int WINAPI ioctlsocket(SOCKET, long cmd, unsigned long *arg);
+IMP int WINAPI WSAIoctl(SOCKET, DWORD code, void *in, DWORD inlen, void *out, DWORD outlen, DWORD *ret, void *ov, void *cr);
+IMP int WINAPI sendto(SOCKET, const char *buf, int len, int flags, const void *to, int tolen);
+IMP int WINAPI recvfrom(SOCKET, char *buf, int len, int flags, void *from, int *fromlen);
+IMP int WINAPI WSAPoll(WSAPOLLFD *, unsigned long n, int timeout_ms);
+
+#endif

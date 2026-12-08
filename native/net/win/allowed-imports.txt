@@ -1,0 +1,60 @@
+# Imports of the Windows net part: DLL and function. The product (mpnet.dll) may import only lines without "test"; the Makefile
+# makes the import libraries from this file, so a call to anything not listed cannot link. Lines marked "test" belong to the
+# test programs (test_plat.exe) only. Adding a DLL needs a plan decision: the allowed ones are KERNEL32, WS2_32, bcrypt.
+KERNEL32 CreateThread
+KERNEL32 CloseHandle
+KERNEL32 GetProcessHeap
+KERNEL32 HeapAlloc
+KERNEL32 HeapFree
+KERNEL32 InitializeSRWLock
+KERNEL32 AcquireSRWLockExclusive
+KERNEL32 ReleaseSRWLockExclusive
+KERNEL32 TryAcquireSRWLockExclusive
+KERNEL32 InitializeConditionVariable
+KERNEL32 WakeConditionVariable
+KERNEL32 WakeAllConditionVariable
+KERNEL32 SleepConditionVariableSRW
+KERNEL32 Sleep
+KERNEL32 GetLastError
+KERNEL32 QueryPerformanceCounter
+KERNEL32 QueryPerformanceFrequency
+KERNEL32 GetSystemTimeAsFileTime
+KERNEL32 FileTimeToSystemTime
+KERNEL32 SystemTimeToTzSpecificLocalTime
+KERNEL32 GetCurrentProcessId
+KERNEL32 GetCurrentThreadId
+KERNEL32 MultiByteToWideChar
+KERNEL32 CreateFileW
+KERNEL32 ReadFile
+KERNEL32 WriteFile
+KERNEL32 FlushFileBuffers
+KERNEL32 GetFileInformationByHandle
+KERNEL32 MoveFileExW
+KERNEL32 SetFileInformationByHandle
+KERNEL32 DeleteFileW
+KERNEL32 FindFirstFileW
+KERNEL32 FindNextFileW
+KERNEL32 FindClose
+bcrypt BCryptGenRandom
+WS2_32 WSAStartup
+WS2_32 WSAGetLastError
+WS2_32 socket
+WS2_32 closesocket
+WS2_32 bind
+WS2_32 getsockname
+WS2_32 setsockopt
+WS2_32 ioctlsocket
+WS2_32 WSAIoctl
+WS2_32 sendto
+WS2_32 recvfrom
+WS2_32 WSAPoll
+KERNEL32 CreateDirectoryW test
+KERNEL32 RemoveDirectoryW test
+KERNEL32 GetTempPathW test
+KERNEL32 GetFileAttributesW test
+KERNEL32 WideCharToMultiByte test
+KERNEL32 GetStdHandle test
+KERNEL32 ExitProcess test
+KERNEL32 LoadLibraryW test
+KERNEL32 FreeLibrary test
+KERNEL32 GetModuleFileNameW test
