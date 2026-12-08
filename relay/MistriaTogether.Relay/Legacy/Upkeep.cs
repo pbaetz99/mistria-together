@@ -106,14 +106,14 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         var target = RelayExeNames.New.In(dir).Main; // the autostart starts the windowless one
         if (!File.Exists(target))
             return;
-        // A leftover link to an old exe is the trace of an old Setup.bat: the old relay would start next to this one.
-        foreach (var link in autostart!.Links().Where(l => IsOldExe(l.Target)))
+        // A leftover link to an old exe is the trace of an old Setup.bat or of a hand setup: the old relay would start next to this one.
+        foreach (var link in autostart!.LinksToOldExe(dir))
         {
-            autostart.Retarget(link.Path, target);
+            autostart!.Retarget(link.Path, target);
             _relinked++;
             _log($"autostart link {Path.GetFileName(link.Path)} pointed to an old exe; bent back to the current one");
         }
-        var stillUsed = autostart.Links().Any(l => IsOldExe(l.Target))
+        var stillUsed = autostart!.Links().Any(l => IsOldExe(l.Target))
             || autostart.RunCommands().Any(c => c.Contains(LegacyNames.RelayStem, StringComparison.OrdinalIgnoreCase));
         if (stillUsed)
             return;

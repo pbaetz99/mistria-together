@@ -20,6 +20,10 @@ public sealed record RelayExeNames(string Main, string Windowed)
         return null;
     }
 
+    /// <summary>True when the file name of <paramref name="path"/> is the main or the windowed exe of this family, in whatever folder.</summary>
+    public bool Names(string path) => FullPath(path) is { } full && Path.GetFileName(full) is var name
+        && (name.Equals(Main, StringComparison.OrdinalIgnoreCase) || name.Equals(Windowed, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The full path, or null for an empty or unusable one (a shortcut can have no file target).</summary>
     public static string? FullPath(string path)
     {

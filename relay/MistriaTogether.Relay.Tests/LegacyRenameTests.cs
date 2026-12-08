@@ -583,6 +583,51 @@ public sealed class LegacySelfRenameTests : IDisposable
     }
 
     [Fact]
+    public void LinksToAnOldExeInAnotherFolderAreBentTooWhenTheAutostartStartsThisRelay()
+    {
+        // Hand setup next to Setup.bat (lab case L13): a second link starts the 4.x exe of the unpacked package at every logon.
+        var elsewhere = _rig.F.Dir("downloads");
+        var own = Link("relay.lnk", _rig.ExePath);
+        var foreign = Link("by-hand.lnk", Path.Combine(elsewhere, RelayExeNames.Old.Main));
+        var foreignWindowed = Link("by-hand-window.lnk", Path.Combine(elsewhere, RelayExeNames.Old.Windowed));
+        var names = RelayExeNames.New.In(_rig.RelayDir);
+
+        var plan = Renamer().Prepare(_rig.ExePath);
+
+        Assert.NotNull(plan);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == own).Target);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == foreign).Target);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == foreignWindowed).Target); // no windowed exe here: a target that exists
+        Renamer().Undo(plan!);
+        Assert.Equal(Path.Combine(elsewhere, RelayExeNames.Old.Main), _auto.Items.Single(l => l.Path == foreign).Target);
+    }
+
+    [Fact]
+    public void ARunValueForThisRelayCountsAsAutostartToo()
+    {
+        var foreign = Link("by-hand.lnk", Path.Combine(_rig.F.Dir("downloads"), RelayExeNames.Old.Main));
+        _auto.Run.Add("\"" + _rig.ExePath + "\"");
+
+        Assert.NotNull(Renamer().Prepare(_rig.ExePath));
+
+        Assert.Equal(RelayExeNames.New.In(_rig.RelayDir).Main, _auto.Items.Single(l => l.Path == foreign).Target);
+    }
+
+    [Fact]
+    public void ARelayStartedByHandDoesNotPullTheAutostartOverToItself()
+    {
+        // No link and no Run value starts this copy: the link belongs to the relay in the other folder.
+        var target = Path.Combine(_rig.F.Dir("installed"), RelayExeNames.Old.Main);
+        var link = Link("relay.lnk", target);
+
+        var plan = Renamer().Prepare(_rig.ExePath);
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan!.Links);
+        Assert.Equal(target, _auto.Items.Single(l => l.Path == link).Target);
+    }
+
+    [Fact]
     public void TheTryCounterStartsOverForANewRelayVersion()
     {
         _auto.ThrowOnRetarget = true;
@@ -821,6 +866,25 @@ public sealed class LegacyUpkeepTests : IDisposable
         Assert.False(File.Exists(old.Main + ".old"));
         Assert.False(File.Exists(old.Windowed));
         Assert.True(File.Exists(NewExe()));
+    }
+
+    [Fact]
+    public void UnderTheNewNameALinkToAnOldExeInAnotherFolderIsBentOnlyWhenTheAutostartStartsThisRelay()
+    {
+        File.WriteAllText(NewExe(), "n");
+        var startup = _rig.F.Dir("startup");
+        var foreignTarget = Path.Combine(_rig.F.Dir("downloads"), Old().Main);
+        _auto.Items.Add(new StartupLink(Path.Combine(startup, "by-hand.lnk"), foreignTarget));
+        var upkeep = Make(NewExe());
+
+        Settle(upkeep);
+
+        Assert.Equal(foreignTarget, _auto.Items.Single().Target); // started by hand: not ours to take
+        _auto.Items.Add(new StartupLink(Path.Combine(startup, "relay.lnk"), NewExe()));
+        _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
+        upkeep.Tick();
+
+        Assert.All(_auto.Items, l => Assert.Equal(NewExe(), l.Target));
     }
 
     [Fact]

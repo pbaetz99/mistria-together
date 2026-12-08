@@ -16,6 +16,25 @@ public interface IAutostart
     IReadOnlyList<string> RunCommands();
 }
 
+public static class AutostartExtensions
+{
+    /// <summary>
+    /// The autostart links to a 4.x relay exe that the relay in <paramref name="dir"/> takes over. Those to its own old exe, and with them
+    /// those to a 4.x exe in any other folder: a hand-made link to the unpacked 4.x package would start that old relay at every logon.
+    /// Only a relay that the autostart itself starts (a link or a Run value names one of its exes) takes links over; one started by hand
+    /// from some other copy must not pull the autostart into its folder, which may be deleted later.
+    /// </summary>
+    public static List<StartupLink> LinksToOldExe(this IAutostart autostart, string dir)
+    {
+        var (old, current) = (RelayExeNames.Old.In(dir), RelayExeNames.New.In(dir));
+        string[] mine = [old.Main, old.Windowed, current.Main, current.Windowed];
+        var links = autostart.Links();
+        var startsThisRelay = links.Any(l => RelayExeNames.FullPath(l.Target) is { } full && mine.Contains(full, StringComparer.OrdinalIgnoreCase))
+            || autostart.RunCommands().Any(c => mine.Any(m => c.Contains(m, StringComparison.OrdinalIgnoreCase)));
+        return startsThisRelay ? links.Where(l => RelayExeNames.Old.Names(l.Target)).ToList() : [];
+    }
+}
+
 /// <summary>The Startup folder of the user (*.lnk through WScript.Shell, like tools/windows/Common.ps1) and HKCU Run. Only built on Windows.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsAutostart : IAutostart
