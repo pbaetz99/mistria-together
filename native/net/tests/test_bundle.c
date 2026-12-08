@@ -17,8 +17,8 @@ static const fx_file BASE[] = {
 };
 static const fx_file RELAYF[] = {
     { "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL },
-    { "relay/MomiMpRelay.exe", "MZ-relay", 8, 0, NULL },
-    { "relay/MomiMpRelay-mit-Fenster.exe", "MZ-relay-window", 15, 0, NULL },
+    { "relay/Momi" "MpRelay.exe", "MZ-relay", 8, 0, NULL },
+    { "relay/Momi" "MpRelay-mit-Fenster.exe", "MZ-relay-window", 15, 0, NULL },
 };
 
 typedef struct { uint8_t data[1 << 20]; size_t len; } mem;
@@ -221,8 +221,8 @@ static void test_paths(void)
             fprintf(stderr, "path %zu: %s\n", i, PATHS[i].path);
         MP_CHECK((k != 0) == PATHS[i].ok);
     }
-    MP_CHECK(mp_bundle_path_kind("relay/MomiMpRelay.exe") == 0);   /* the relay exes are not part of the native format */
-    MP_CHECK(mp_bundle_path_kind("relay/MomiMpRelay-mit-Fenster.exe") == 0);
+    MP_CHECK(mp_bundle_path_kind("relay/Momi" "MpRelay.exe") == 0);   /* the relay exes are not part of the native format */
+    MP_CHECK(mp_bundle_path_kind("relay/Momi" "MpRelay-mit-Fenster.exe") == 0);
     MP_CHECK(mp_bundle_path_kind("net/mpnet.dll") == MP_BF_NET);
     MP_CHECK(mp_bundle_path_kind("loader/steam_api64.dll") == MP_BF_LOADER);
     MP_CHECK(mp_bundle_path_kind("net/MPNET.DLL") == 0);

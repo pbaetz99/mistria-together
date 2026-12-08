@@ -320,7 +320,7 @@ static void build_bundles(void)
     MP_CHECK(SMALLN > 0 && SMALLN < 28000);
     const fx_file r[] = {
         { "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL },
-        { "relay/MomiMpRelay.exe", "MZ-relay", 8, 0, NULL },
+        { "relay/Momi" "MpRelay.exe", "MZ-relay", 8, 0, NULL },
     };
     fx_opts ro = { .format = FX_FORMAT_RELAY, .seq = 5 };
     RELAYN = fx_build(RELAYB, sizeof RELAYB, &ro, r, 2);

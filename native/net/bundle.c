@@ -1,4 +1,4 @@
-/* Update bundle check and unpack, see bundle.h. The container and the rules of relay/MomiMpRelay/Update/UpdateBundle.cs,
+/* Update bundle check and unpack, see bundle.h. The container and the rules of relay/MistriaTogether.Relay/Update/UpdateBundle.cs,
  * for the native format only. The order of trust is the C# order: magic and length, then the signature over the raw bytes, and only then
  * is the manifest read. */
 #include "bundle.h"

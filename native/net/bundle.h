@@ -1,5 +1,5 @@
 /* Update bundle (.mmpu) check and unpack for the net part (plan section 5, AP13). Same container, signature and file rules as
- * relay/MomiMpRelay/Update/UpdateBundle.cs, but only the native format (2) is read:
+ * relay/MistriaTogether.Relay/Update/UpdateBundle.cs, but only the native format (2) is read:
  *
  *   "MMPUPD01", u32 LE manifest length, manifest JSON, 64 byte Ed25519 signature, then the files one after the other.
  *   The signature covers "MMPU-v1\n" + magic + length + manifest (SignDomain); the manifest holds size and SHA-256 of every
