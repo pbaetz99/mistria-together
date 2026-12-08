@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
+
+- Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a); Umbenennungsskript und `check-names.sh` danach grün (M5).
+- Behoben: M1 (Verknüpfung ohne Ziel), M2 (Undo löscht nur eigene Dateien), M3 (Schreibzeit statt Dateiversion, Setup.ps1 nicht gelaufen), M4 (sofortige erste Kopie plus Inhaltsmerker `.legacy-sync.json`, e9d756d), L1 bis L6. L7 bleibt offen für Frage 13 (im Plan vermerkt).
+- Prüfstand: `dotnet test` 658 + 18 grün (3 Läufe), `gmlcheck.sh` grün, `check-names.sh` text 0 / names 0.
+- Labor 9 (L2, L10, L10b, L14): bestanden; Details in `tests/lab/runs/2026-12-08-rename-550.md`. Wiederherstellung: `~/.cache/mistria-lab9/backup-r550b`, Diff leer.
+- Regel: Altänderung gewinnt über Inhalt, nicht nur über Alter; ein 5.5-Spiel, das vor dem Relay startet, liest einmal den alten Stand.
+- Offen: alle Windows-Fälle (L6, L7, L11 bis L13, Setup.ps1, COM-Verknüpfung, HandoffAsync, Care).
+
 ## 08.12.2026 – 5.2.0-beta4.8 (Spur b48-int, Zweig int/5.2-beta4.8)
 
 Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f69914), je `git merge --no-ff`: `feat/b48-scenes` (576f113), dann `feat/b48-steam` (26cc8db). Version 5.2.0-beta4.8 (`manifest.json`, `MT_VERSION`). Inhalt:

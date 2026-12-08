@@ -7,6 +7,7 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 
 - Der Mod heißt jetzt Mistria Together. Code-Präfix `mt_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`.
 - Im Labor (Linux) geprüft: Daten aus dem alten Ordner kommen mit, neuere 4.x-Stände werden nachgezogen (der verdrängte bleibt als `.pre-<Zeit>` liegen), Altordner bleibt unverändert, Relay alt und neu verbinden sich in beide Richtungen, 4.7- und 4.8-Relay nehmen das 5.5.0-Bündel an.
+- Nachgebessert (Befunde aus dem Review): Wenn das 5.5-Spiel startet, bevor das Relay die alten Daten kopiert, geht eine Änderung aus 4.x nicht mehr verloren: das Relay merkt sich den Inhalt und holt sie nach (das Spiel nutzt davor einmal den alten Stand). Im Labor mit dem echten 4.8-Mod gemessen (L2, L10, L10b, L14).
 - Nicht geprüft: alles auf Windows (Umbenennung der laufenden Exe, Autostart-Verknüpfung, Setup.bat, Defender). Ein 4.8-Mod im selben Spiel wie ein 5.5-Mod ebenso nicht.
 - Bericht: `tests/lab/runs/2026-12-08-rename-550.md`.
 
