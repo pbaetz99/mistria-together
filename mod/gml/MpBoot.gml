@@ -60,6 +60,7 @@ function mt_frame() {
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
+    mt_fhn_tick(); // her figure on its way to the host, the host's journal save waiting for it (MpFarmhandNet.gml)
     mt_fh_tick(); // the figure file of the loaded save once the load is done, a New Game, a bad figure's leave, the retry (MpFarmhand.gml)
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
@@ -143,6 +144,7 @@ function mt_register_callbacks() {
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_on("save.game_saving", mt_fh_on_saving);  // MpFarmhand.gml: the joiner's figure next to the host's save
     mmapi_on("save.game_loaded", mt_fh_on_loaded);
+    mmapi_on("save.game_saving", mt_fhn_on_saving); // MpFarmhandNet.gml: which save her morning figure belongs to
     mmapi_register(mt_install);
     mp_lab_register();
 }

@@ -505,6 +505,17 @@ void plat_logring_sink(void *ring, int level, const char *line)
     plat_mutex_unlock(&r->mu);
 }
 
+int plat_local_time(uint64_t wall_ms, plat_local *out)
+{
+    time_t t = (time_t)(wall_ms / 1000u);
+    struct tm tm;
+    if (!out || !localtime_r(&t, &tm))
+        return out ? MP_E_IO : MP_E_ARG;
+    *out = (plat_local){ (uint16_t)(tm.tm_year + 1900), (uint8_t)(tm.tm_mon + 1), (uint8_t)tm.tm_mday, (uint8_t)tm.tm_hour,
+                         (uint8_t)tm.tm_min, (uint8_t)tm.tm_sec, (int16_t)(tm.tm_gmtoff / 60) };
+    return MP_OK;
+}
+
 static size_t stamp(char *out, size_t cap, uint64_t wall_ms)
 {
     time_t t = (time_t)(wall_ms / 1000u);

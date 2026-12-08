@@ -712,6 +712,30 @@ static size_t put2(char *out, unsigned v, char after)
     return 3;
 }
 
+/* days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil) */
+static int64_t civil_days(int64_t y, unsigned m, unsigned d)
+{
+    y -= m <= 2;
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400), doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+    return era * 146097 + (int64_t)(yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468;
+}
+
+int plat_local_time(uint64_t wall_ms, plat_local *out)
+{
+    if (!out)
+        return MP_E_ARG;
+    uint64_t t = (wall_ms / 1000u * 10000000u) + UNIX_EPOCH_100NS;
+    FILETIME ft = { (DWORD)(t & 0xffffffffu), (DWORD)(t >> 32) };
+    SYSTEMTIME utc, loc;
+    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &loc))
+        return MP_E_IO;
+    int64_t ls = civil_days(loc.year, loc.month, loc.day) * 86400 + loc.hour * 3600 + loc.minute * 60 + loc.second;
+    *out = (plat_local){ loc.year, (uint8_t)loc.month, (uint8_t)loc.day, (uint8_t)loc.hour, (uint8_t)loc.minute, (uint8_t)loc.second,
+                         (int16_t)((ls - (int64_t)(wall_ms / 1000u)) / 60) };
+    return MP_OK;
+}
+
 /* "[yyyy-mm-dd hh:mm:ss] " in local time (Windows: SystemTimeToTzSpecificLocalTime), "[?] " when the conversion fails */
 static size_t stamp(char *out, size_t cap, uint64_t wall_ms)
 {

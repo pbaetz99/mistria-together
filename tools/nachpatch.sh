@@ -12,6 +12,9 @@ build=$(grep -oE '"buildid"[[:space:]]+"[0-9]+"' "$acf" 2>/dev/null | grep -oE '
 echo "Spiel: $GAME (Build ${build:-unbekannt})"
 
 rc=0; check_imports || rc=$?
+if (( rc == 3 )); then
+  echo "Prüfwerkzeug (nm, objdump) oder native/expected-imports.txt fehlt. Bitte binutils installieren und das Paket vollständig entpacken."; exit 2
+fi
 if (( rc == 2 )); then
   echo "Die Spieldatei FieldsOfMistria fehlt oder ist nicht lesbar. Bitte in Steam die Spieldateien überprüfen lassen."; exit 2
 fi

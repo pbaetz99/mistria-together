@@ -56,6 +56,15 @@ public static class RelayLimits
     public static readonly TimeSpan DiagSendMinInterval = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan DiagReceiveMinInterval = TimeSpan.FromSeconds(5);
 
+    /// <summary>Figure parts (docs/PLAN-HOSTSAVE.md section 5): one section, the joiner's list file, parts held for a game that does not take them.</summary>
+    public const int MaxFigurePartBytes = 256 * 1024;
+    public const int MaxFigureFileBytes = 4 * 1024 * 1024;
+    public const int MaxFigureQueued = 32;
+    /// <summary>The joiner sends 4 a second. The host allows the same rate after a burst of one whole figure (a night, a leave, a resend after a stall).</summary>
+    public const int FigurePartsPerSecond = 4;
+    public const int FigureBurst = 16;
+    public static readonly TimeSpan FigureSendMinInterval = TimeSpan.FromMilliseconds(250);
+
     /// <summary>Update bundle (.mmpu), docs/PLAN-AUTOUPDATE.md: whole file, piece size, pieces per request, gap between requests, tries per bundle.</summary>
     public const long MaxUpdateBundleBytes = 200L * 1024 * 1024;
     public const int UpdateChunkBytes = SnapshotChunkBytes;

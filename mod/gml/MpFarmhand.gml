@@ -40,7 +40,7 @@ function mt_fh_applied_sections() {
     return ["id", "look", "core", "inv", "mail", "book", "day", "mount"];
 }
 
-// key -> rule, per section. Rules: bool, num, name, optnum, str, any, obj, presets, bag, armor, inv, slist, renown, mail, stats,
+// key -> rule, per section. Rules: bool, num, name, optnum, str, any, bed, lpos, presets, bag, armor, inv, slist, renown, mail, stats,
 // dhist, mount, opt:<kind>, names:<kind>, okeys:<kind>, keys:<kind>.
 function mt_fh_rules(_sec) {
     switch (_sec) {
@@ -53,7 +53,7 @@ function mt_fh_rules(_sec) {
             ate_soup: "any", world_fountains: "names:location", used_wishing_well: "any", festival_date_partner: "opt:npc",
             has_seen_treasure_level_today: "bool", has_seen_ritual_level_today: "bool", has_seen_arena_level_today: "bool",
             has_gossiped_today: "bool", used_object_today: "slist", has_left_house_today: "bool" };
-        case "home":  return { last_bed_used: "obj", save_position: "obj", dir: "any" };
+        case "home":  return { last_bed_used: "bed", save_position: "lpos", dir: "optnum" };
         case "mount": return { mount: "mount" };
         case "book":  return {
             skill_xp: "keys:skill", perks: "names:perk", spells_learned: "names:spell", pinned_spell: "opt:spell",
@@ -128,7 +128,7 @@ function mt_fh_val(_rule, _v, _has, _sane, _w) {
         var _t = typeof(_v);
         return { ok: (_v == undefined || _t == "bool" || mt_fh_isnum(_v) || (is_string(_v) && string_length(_v) <= 256)), v: _v };
     }
-    if (_rule == "obj")  { return { ok: (_v == undefined || (is_struct(_v) && string_length(json_stringify(_v)) <= MT_FH_OBJ_MAX)), v: _v }; }
+    if (_rule == "bed" || _rule == "lpos") { return mt_fh_place(_v, _rule, _has, _w); }
     if (_rule == "slist")   { return mt_fh_slist(_v); }
     if (_rule == "pron")    { return mt_fh_pron(_v); }
     if (_rule == "qart")    { return mt_fh_qart(_v); }
@@ -183,6 +183,17 @@ function mt_fh_val(_rule, _v, _has, _sane, _w) {
 }
 
 // Pronouns: language -> short selection. The game swaps a selection it does not know for its default (deserialize_pronouns).
+// Bed and save position ("home"): rebuilt from the fields the game writes, never the struct that came; the place is one the game knows.
+function mt_fh_place(_v, _rule, _has, _w) {
+    if (mt_fh_nullish(_v)) { return { ok: true, v: undefined }; }
+    if (!is_struct(_v) || !is_string(_v[$ "location_id"])) { return mt_fh_bad(); }
+    if (!_has("location", _v.location_id)) { array_push(_w, "unknown location"); return { ok: true, v: undefined }; }
+    if (_rule == "bed") { return { ok: mt_fh_isnum(_v[$ "ni"]), v: { location_id: _v.location_id, ni: _v[$ "ni"] } }; }
+    var _p = _v[$ "pos"], _dyn = _v[$ "dyn_index"];
+    if (!is_struct(_p) || !mt_fh_isnum(_p[$ "x"]) || !mt_fh_isnum(_p[$ "y"]) || !(mt_fh_nullish(_dyn) || mt_fh_isnum(_dyn))) { return mt_fh_bad(); }
+    return { ok: true, v: { location_id: _v.location_id, dyn_index: mt_fh_nullish(_dyn) ? undefined : _dyn, pos: { x: _p.x, y: _p.y } } };
+}
+
 function mt_fh_pron(_v) {
     if (!is_struct(_v)) { return mt_fh_bad(); }
     var _ks = struct_get_names(_v), _o = {};
@@ -984,6 +995,7 @@ function mt_fh_reset() {
     global.mp_fh_leave = undefined;
     global.mp_fh_ident = undefined;
     global.mp_fh_state = { state: "none", stale: false, gen: -1 };
+    mt_fhn_reset(); // which save her morning figure belongs to (MpFarmhandNet.gml)
 }
 
 // save.game_saving: the host's figures go next to the save, also when there are none (a host in Solo play, an empty store): the
@@ -1083,6 +1095,7 @@ function mt_fh_snapshot_part() {
                 if (is_struct(_en) && is_array(_en[$ "keys"]) && is_struct(_en[$ "sec"]) && array_contains(_en.keys, _key)) {
                     _part.state = "known";
                     _part.fig = _en.sec;
+                    _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)
                     break;
                 }
             }
@@ -1109,7 +1122,11 @@ function mt_fh_snapshot_apply(_snap) {
     }
     global.mp_fh_retry = undefined;
     global.mp_fh_ep_applied = _ep;
-    if (_p[$ "state"] != "known" || !is_struct(_p[$ "fig"])) { return undefined; }
+    // Her figure travels to the host (MpFarmhandNet.gml) only once this epoch's figure is hers: after a failed apply the leave that
+    // follows (mt_fhn_bye) would send her own figure over the one the host holds.
+    global.mp_fhn_j = undefined;
+    if (_p[$ "state"] != "known") { mt_fhn_on_epoch(_p); return undefined; } // the host holds none: hers is the first
+    if (!is_struct(_p[$ "fig"])) { return undefined; }
     var _r = undefined;
     try {
         _r = mt_fh_apply(_p.fig);
@@ -1120,7 +1137,8 @@ function mt_fh_snapshot_apply(_snap) {
     global.mp_fh_last = _r;
     show_debug_message("[MT] figure from the host: ok=" + string(_r.ok) + " applied=" + string(array_length(_r.applied))
         + " failed=" + string(array_length(_r.failed)) + " warns=" + string(array_length(_r.warns)));
-    if (!_r.ok || array_length(_r.failed) > 0) { global.mp_fh_leave = "fh_leave"; }
-    else if (_p[$ "stale"] == true) { mt_fh_notice("fh_stale"); }
+    if (!_r.ok || array_length(_r.failed) > 0) { global.mp_fh_leave = "fh_leave"; return _r; }
+    mt_fhn_on_epoch(_p);
+    if (_p[$ "stale"] == true) { mt_fh_notice("fh_stale"); }
     return _r;
 }

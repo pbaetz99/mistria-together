@@ -122,4 +122,4 @@ gelten nicht mehr; ihre Erwartung steht jetzt in ST2.
 - Eine fällige Szene hängt am Raum, in dem sie ausgelöst wurde. Ein neues Spiel ohne Laden räumt die Liste nicht (wie die Bindungen).
 - Zwei Auslöser-Szenen im selben Raum: nur die letzte wird neu gesetzt; die andere kommt beim nächsten Betreten.
 - Rücknahme der doppelten Abgabe gibt Gegenstände ohne Sterne zurück und kann bei fast leerem Geldbeutel einen Rest stehen lassen.
-- Kronen-Wartezeit für beide, „angenommen von“ im Questbuch, Nachholen von Szenen, die vor 4.8 allein liefen: nicht gebaut.
+- Kronen-Wartezeit für beide: gebaut (S26, `mp_prog_on_quest_start` setzt `ARI.crown_cooldown = 7` bei einer Kronen-Quest des Partners; Fall S26-TC6, Labor 08.12.2026). „angenommen von“ im Questbuch, Nachholen von Szenen, die vor 4.8 allein liefen: nicht gebaut.

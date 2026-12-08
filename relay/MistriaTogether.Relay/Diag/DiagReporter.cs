@@ -122,7 +122,7 @@ public sealed partial class DiagReporter
         return new JsonObject { ["v"] = 1, ["kind"] = "env", ["sum"] = $"sac={sac} av={av} build={build}", ["sac"] = sac, ["av"] = av, ["build"] = build };
     }
 
-    /// <summary>Reports queued for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it.</summary>
+    /// <summary>Queued reports for one host never go to another: a different target empties the queue; a reconnect to the same one keeps it. The env report is the exception: it is kept across hosts and goes to every host she joins.</summary>
     public void BeginSession(string target)
     {
         lock (_gate)
@@ -373,6 +373,7 @@ public sealed partial class DiagReporter
         text = HomePath().Replace(text, "~");
         text = Ipv4().Replace(text, "x.x.x.x");
         text = SteamId().Replace(text, "<steamid>");
+        text = FigureKey().Replace(text, "<key>");
         if (literals is { Length: >= 2 })
         {
             if (literals[0].Length >= 3)
@@ -391,6 +392,9 @@ public sealed partial class DiagReporter
     private static partial Regex Ipv4();
     [GeneratedRegex(@"(?<!\d)7656119\d{10}(?!\d)")]
     private static partial Regex SteamId();
+    // The figure keys of docs/PLAN-HOSTSAVE.md section 3 count like the SteamID itself.
+    [GeneratedRegex(@"\b[sc]:(?:[0-9a-f]{32}|[0-9a-f]{16})\b")]
+    private static partial Regex FigureKey();
     [GeneratedRegex(@"^\[(?:(?<day>[0-9A-Fa-f]+) \| [^\]]*|[0-9A-Fa-f]+)\].*?\b(?<lvl>ERROR|WARN)\b\s*(?<text>.*)$")]
     private static partial Regex GameLine();
 }
