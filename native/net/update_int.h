@@ -1,4 +1,4 @@
-/* Internals shared by update.c and update_offer.c: not an API. */
+/* Internals shared by update.c, update_offer.c and the install step (install_win.c): not an API. */
 #ifndef MP_UPDATE_INT_H
 #define MP_UPDATE_INT_H
 #include "update.h"
@@ -26,8 +26,10 @@ int mp_upd_is_id(const char *s);                                       /* 64 low
 int mp_upd_attempts_get(const mp_update *u, const char *id);
 void mp_upd_attempts_bump(mp_update *u, const char *id);
 void mp_upd_json_escape(char *dst, size_t cap, const char *s);
-void mp_upd_status_write(mp_update *u, const char *state, int64_t seq, const char *version, int progress);
+/* mod_changed: the mod folder was replaced (the mod then says "updated" once it runs in that version) */
+void mp_upd_status_write(mp_update *u, const char *state, int64_t seq, const char *version, int mod_changed, int progress);
 
+int64_t mp_upd_floor_seq(const mp_update *u);                         /* what a bundle has to beat: installed.json or env.min_seq */
 int mp_upd_path_of(char *out, const mp_update *u, const char *rel);   /* u->dir/rel; MP_E_LIMIT when too long */
 int mp_upd_send_msg(mp_update *u, const mp_msg *m);
 int mp_upd_send_gone(mp_update *u, const char *id);

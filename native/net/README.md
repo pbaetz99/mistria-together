@@ -40,7 +40,8 @@ Fremdcode liegt in `../third_party/` (Monocypher, BearSSL-Teilmenge) und ist üb
 ## Update im Spiel (`bundle.*`, `update*.c`, `plat_fs.h`; Plan AP13, S14)
 
 Holt das signierte Bündel (`.mmpu`) des Partners im Hintergrund, prüft es und entpackt es in einen Ordner `staged-<seq>/`;
-bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher** (S20, S15, S17): das liest `staged.json`.
+bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**: das liest `staged.json` (unter Windows der
+nächste Abschnitt, sonst S15, S17).
 - `bundle.c`: Kopf (Magie, Länge, Manifest, Ed25519-Signatur) und Pfadregeln wie `UpdateBundle.cs`, dazu Format 2 (nativ:
   `mod/…`, `net/mpnet.dll`, `loader/steam_api64.dll`, Feld `abi`). Format 1 (Relay) liest das Netzteil nicht mehr (Fehler
   „unsupported manifest format“, kein Zählerstand): ein Relay-Bündel kommt nie über diesen Weg. Der Scan hasht und entpackt in einem Durchgang, höchstens 256 KiB je Takt.
@@ -64,6 +65,105 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
 - Packen (C#): `update-pack --format native --abi N --mod DIR [--net DLL] [--loader DLL] …`; ohne `--format` bleibt es Format 1.
   Ein laufendes Relay (nur Format 1) lehnt Format 2 mit „unsupported manifest format“ ab: Bündel für das Netzteil erst anbieten,
   wenn beide Seiten es lesen.
+
+## Einbau unter Windows (`install.h`, `install_win.c`, `install_check.c`, `zipcheck.*`; Plan 5.4, AP17, S20)
+
+Baut ein abgelegtes Bündel (`staged.json`, `staged-<seq>/`) bei laufendem Spiel ein, wirksam ab dem nächsten Start. Nur der
+Teil, der ohne Windows-VM prüfbar ist: **noch nie auf einem echten Windows gelaufen, noch nicht in die Sitzung eingehängt (S17).**
+Der Schritt entfällt, wenn Tor A0.7 (S23b) oder der Kindprozess-Fall aus A0.5 (VM) rot ausgeht.
+
+- **Ablauf** (`mp_install_tick`, ein Thread, höchstens `MP_INSTALL_BUDGET` = 4 MiB Kopieren oder Hashen je Takt, wartet nie auf MOMI):
+  Vorprüfung (Signatur des Kopfs, `seq`, `abi`, MOMI-Exe gegen die fest eingebaute SHA-256, freier Platz, Fehlversuche), dann
+  jede Datei aus `staged-<seq>/` neben ihr Ziel kopieren und dabei hashen, Exportprüfung des neuen Ladeteils, `assets.zip`
+  prüfen und sichern, Mod-Ordner tauschen, MOMI als Kindprozess, Ladeteil tauschen, Netzteil umstellen, `done`.
+- **Journal** `update/install.json` (`step`: `extracting`, `mod_swapping`, `momi_running`, `momi_done`, `loader_swapping`,
+  `net_switching`, `done`, `rolled_back`), geschrieben, bevor der Schritt etwas am Spiel ändert. `done` ist der Commit-Punkt;
+  `installed.json`, Aufräumen und das Leeren von `staged.json` danach werden beim nächsten Start nachgeholt. Alles davor wird
+  zurückgerollt, im selben Lauf oder beim nächsten `mp_install_init`. **Nach dem Rückbau** ist es der alte oder der neue Stand,
+  nie eine Mischung. Das gilt nicht für die Zeit zwischen einem harten Ende und dem Rückbau des nächsten Starts: so lange
+  liegt der Spielordner gemischt da, und das Spiel startet damit (unten, „Sperre für S17“).
+- **Rückbau** in dieser Reihenfolge: `net\current`, `assets.zip`, Mod-Ordner, zuletzt der Ladeteil. Der neue Ladeteil unter dem
+  Namen `steam_api64.dll` ist nach einem Start mit getauschtem Ladeteil die geladene DLL: sie lässt sich umbenennen, nicht
+  ersetzen. Er weicht darum nach `.mpnew` aus, dann bekommt `.mpold` den Namen zurück; `.mpnew` löscht der nächste Lauf.
+  Kann der Rückbau eine Datei nicht ansehen (Fehler, nicht „fehlt“), bleibt er stehen und löscht keine Sicherung.
+- **Nur Geprüftes:** aus `staged-<seq>/` wird nichts verwendet, das nicht in diesem Lauf gegen das signierte Manifest gehasht
+  wurde; `staged-<seq>/` selbst bleibt unverändert (ein neuer Versuch braucht es).
+- **Exportprüfung** (`mp_install_exports_ok` in `install_check.c`): jede Funktion, die `FieldsOfMistria.exe` aus `steam_api64.dll` importiert, muss
+  der neue Ladeteil beim Namen exportieren, sonst wird er nicht getauscht. PE32+ von Hand gelesen, jede Stelle gegen die
+  Dateigröße geprüft.
+- **MOMI** wird nie geladen, nur gestartet: `ModsOfMistriaInstaller-cli.exe` mit der SHA-256 aus `tools/windows/Common.ps1`
+  (`make check-momi-pin` hält beide gleich), ohne Argumente in seinem Ordner, Eingabe `NUL`, Ausgabe nach
+  `update/momi-log.txt`, höchstens `MP_INSTALL_MOMI_LIMIT_MS` (180 s), danach beendet. Erfolg heißt, was `Test-MomiLog` verlangt
+  („compile gate: OK“, „N mod(s) installed“ ohne übersprungene, erratener Spielordner gleich dem eigenen); der Exitcode zählt nicht.
+- **`assets.zip`** schreibt MOMI an Ort und Stelle (Tor A0.8). Vor dem Lauf prüft `zipcheck.c` das Archiv ganz (Endsätze auch
+  zip64, Verzeichnis, CRC-32 jedes Eintrags) und kopiert es nach `assets.zip.mpbak` (erst `.mpbak.new`, geflusht, dann
+  umbenannt). Zurück geht es mit einem einzigen Umbenennen. Das Original hat nur unkomprimierte Einträge; eine von MOMI gebaute
+  Datei hat dazu komprimierte (gemessen 45 bis 142, der größte 172 349 Byte). Die entpackt `zipcheck.c` selbst (Inflate nach
+  RFC 1951, ein Eintrag je Aufruf, höchstens `MP_ZIPCHECK_INFLATE_MAX` = 4 MiB gepackt und entpackt) und summiert sie. Hat die
+  Datei einen Eintrag, der sich nicht summieren lässt (verschlüsselt, zip64-Größen, andere Methode, zu lang), wird sie nicht
+  gesichert und der Lauf endet als Fehlversuch.
+- **Ladeteil:** die geladene `steam_api64.dll` wird in `.mpold` umbenannt, `.mpnew` bekommt ihren Namen (`MoveFileExW`).
+- **Netzteil:** `net\mpnet-<version>.dll`, `net\current` nennt die Version; die Version muss ein Dateiname nach den Regeln des
+  Ladeteils sein und sich von der laufenden unterscheiden.
+- **Versuche:** ein zurückgerollter Lauf kostet das Bündel einen Versuch (`attempts.txt`). Nach `MP_MAX_UPDATE_ATTEMPTS` (3) wird
+  dasselbe Bündel nicht mehr angefasst (Stand `needs_setup`: der Weg von Hand). Ohne Versuch und ohne Eingriff bleiben: falsche
+  oder fehlende MOMI, anderes `abi` (`needs_setup`); zu wenig Platz, ein alter Ladeteil, der noch geladen ist (wartet auf den
+  nächsten Start). Ein unlesbares Journal heißt: in dieser Sitzung wird nichts eingebaut.
+- **Stand für den Mod** (`mp_update.json`): `installing`, `installed`, `failed`, `needs_setup`, `dryrun_ok`.
+- **Nicht im Produkt:** `install_win.c`, `install_check.c`, `zipcheck.c` und `plat_proc_win.c` werden bis zum Einhängen (S17)
+  nur in die Testprogramme gebunden (`WINSTALL` im Makefile). `mpnet.dll` importiert deshalb kein `CreateProcessW`; die sechs
+  Funktionen stehen in `win/allowed-imports.txt` mit dem Wort `install`, und `check_hardening.sh` lehnt sie im Produkt ab.
+  Das Wort fällt erst, wenn der Kindprozess-Fall aus A0.5 grün ist.
+- **Prozessstart:** `plat_process_start`/`_poll`/`_kill` in `plat.h`, nur in `plat_proc_win.c` umgesetzt (`CreateProcessW` ohne Fenster;
+  das Kind erbt genau zwei Handles, `NUL` und das Log). Das Log wird ohne Löschfreigabe geöffnet: lässt es sich nicht löschen,
+  lebt noch eine MOMI der letzten Sitzung, und der Rückbau wartet auf sie (höchstens so lang wie die MOMI-Grenze, dann bleibt
+  das Journal stehen und der nächste Start versucht es wieder).
+- **Tests:** `win/tests/test_install.c` (nur `make test-win`, unter Wine): hartes Beenden an jeder der 16 Stellen
+  (`MP_AT_*`, das Testprogramm startet sich selbst als Kind und endet dort mit `ExitProcess`), hartes Beenden an jeder der
+  6 Stellen im Rückbau (`MP_AT_RB_*`), Ladeteil mit fehlendem Export, MOMI mit falscher SHA-256, vierter Versuch, MOMI hängt,
+  MOMI lässt den Mod aus, verwaiste MOMI, beschädigte `assets.zip`, verändertes oder fremd signiertes Bündel. Nach einem
+  Ladeteil-Tausch lädt der Test den neuen Ladeteil mit `LoadLibraryW`, bevor der Rückbau läuft, wie es das Spiel täte.
+  `win/tests/fakemomi.c` spielt MOMI, `win/tests/pe_fix.c` Spiel und Ladeteil. `tests/test_zipcheck.c` läuft unter Linux
+  (ASan, TSan) und Windows; die komprimierten Einträge darin stammen von zlib (`tests/deflate_fixture.h`).
+
+**Sperre für S17:** Das Einhängen in die Sitzung darf erst kommen, wenn diese Punkte gelöst oder entschieden sind
+(Laufbericht `tests/lab/runs/2026-12-08-s20-offline.md`). Bis dahin ruft nichts den Einbau auf.
+
+- **Kein Ladeteil zwischen zwei Umbenennungen:** im Tausch und im Rückbau gibt es kurz keine `steam_api64.dll`. Endet das Spiel
+  genau dort, startet es nicht mehr und kann sich nicht selbst helfen. Braucht die VM und eine Entscheidung (etwa
+  `ReplaceFileW`, ein weiterer Import, oder ein Rückbau im Ladeteil).
+- **Start mit gemischtem Stand:** endet das Spiel hart zwischen `momi_running` und `done`, lädt der nächste Start eine halbe
+  oder neue `assets.zip` und den neuen Mod, bevor dieser Code zurückbaut; eine verwaiste MOMI kann dabei weiterschreiben
+  (Plan 5.4.5: unter Windows hilft nur der Ladeteil oder der Weg von Hand). Die Plan-Abnahme „nach jedem Abbruch startet die
+  Harness-EXE“ ist damit nicht erfüllt, nur „nach dem Rückbau ist der Stand alt oder neu“.
+- **Anderes `abi`:** endet das Spiel hart nach dem Ladeteil-Tausch und vor `net\current`, lädt der neue Ladeteil das alte
+  Netzteil nicht. Dann läuft dieser Code gar nicht und der Rückbau findet nie statt.
+- **A0.7 (S23b):** hält das Spiel `assets.zip` offen, hängt daran dreierlei: ob MOMI sie unter dem laufenden Spiel umschreiben
+  darf, ob das Zurückstellen per Umbenennen geht (sonst bleibt der Rückbau jedes Mal stehen), und mit welcher Freigabe sie
+  offen ist. `begin()` fragt nicht, ob gerade eine Koop-Sitzung läuft; das gehört zum Einhängen.
+- **Rückfall des Ladeteils** auf `net\last_good` (`../shim-windows/steam_api64_proxy.c`) läuft an `installed.json` vorbei:
+  danach ist das Netzteil alt, `installed.json` nennt die neue `seq`, und das Bündel wird nie wieder angenommen. Braucht eine
+  Entscheidung: ein Feld im Manifest für Sicherheitsupdates (dann `net\last_good` und die alte `mpnet`-DLL löschen, S10b)
+  und ein Abgleich von `net\current` mit `installed.json` beim Start.
+- **Nachgeschobenes Bündel:** `update.c` lädt während des Einbaus weiter; `staged_clear()` löscht `staged.json` auch dann, wenn
+  sie inzwischen ein neueres Bündel nennt (neuer Download, kein Schaden). Beim Einhängen: nichts laden, solange
+  `mp_install_busy`.
+- **Vorhandene `mpnet-<version>.dll`:** trägt ein Bündel die Version von `net\last_good`, löscht der Lauf deren Datei.
+
+Offen und bekannt, ohne Sperre:
+
+- Nie auf echtem Windows gelaufen. In die VM gehören: alle Journal-Fälle auf NTFS, der Rückbau mit wirklich geladenem
+  Ladeteil, Defender und Smart App Control beim Kindprozess (A0.5), ob `GetExitCodeProcess` nach `TerminateProcess` schon
+  „beendet“ meldet, bevor MOMI ihre Handles geschlossen hat, und ob MOMI eigene Kinder startet (`TerminateProcess` trifft nur sie selbst).
+- Die MOMI-Exe wird in der Vorprüfung gehasht und später über ihren Pfad gestartet; wer in den Ordner schreiben darf, kann sie
+  dazwischen tauschen (er könnte auch das Netzteil selbst tauschen).
+- Ein Fehlversuch zählt auch, wenn das Spiel während des Einbaus beendet wird: dreimal in der ersten Minute beendet führt zu `needs_setup`.
+- Nicht gebaut: `Update-Einbauen.bat` und die Texte des Mods zu `needs_setup` (S21, S15), das Einhängen (S17).
+- MOMI läuft bei jedem Bündel, auch wenn sich der Mod-Ordner nicht geändert hat (jedes Mal rund 635 MB neu geschrieben).
+- Ein von MOMI gemeldeter Spielordner mit Zeichen außerhalb von ASCII wird nicht verglichen.
+- `check-winapi` vergleicht die Prototypen von `CreateProcessW` und den drei Attributlisten-Funktionen nicht (Ausnahmeliste in
+  `win/check_winapi.sh`), nur Strukturen, Konstanten, `GetExitCodeProcess` und `TerminateProcess`.
+- Der Zweig „Datei lässt sich nicht ansehen“ im Rückbau ist nur gelesen, nicht getestet (unter Wine lässt sich der Fehler nicht erzeugen).
 
 ## Kanal zum Mod (`chan.h`, `files.c`, `chan.c`, `auto.c`; Plan AP15a, AP22, S16a)
 
@@ -260,17 +360,19 @@ dem Baustein, der `mpnet.h` umsetzt); gebaut und geprüft wird, was es heute gib
 | Datei | Inhalt |
 |---|---|
 | `plat_win.c` | `plat.h` für Windows: Threads (`CreateThread`, losgelöst), Sperre und Bedingung (SRW), Uhren (QPC, Wanduhr), Zufall (`BCryptGenRandom`), atomare Dateien, UDP (Winsock), Logring |
+| `plat_proc_win.c` | der Kindprozess aus `plat.h` (`CreateProcessW`, nur für den Einbau); bis S17 nicht in `mpnet.dll` |
+| `install_win.c` | der Einbau (Abschnitt „Einbau unter Windows“); ruft selbst kein Win32 auf, nur `plat.h` und `plat_fs.h` |
 | `win/rt_win.c` | die libc-Teilmenge (`mem*`, `str*`, `snprintf`), `__chkstk`, der `/GS`-Cookie, die CFG-Haken samt Ladekonfiguration, `DllMain` (setzt nur den Cookie) |
 | `win/minifmt.c` | `vsnprintf` ohne CRT (`%d %i %u %x %X %c %s %p %%`, Flags, Breite, Genauigkeit); das Produkt braucht nur `%d %s %u` |
 | `win/winapi.h` | handgeschriebene Win32-/Winsock-Deklarationen; `make check-winapi` hält sie gegen die echten Header |
-| `win/allowed-imports.txt` | die erlaubten Importe (nur KERNEL32, WS2_32, bcrypt); aus ihr entstehen die Import-Bibliotheken, ein nicht gelisteter Aufruf lässt sich also nicht binden |
+| `win/allowed-imports.txt` | die erlaubten Importe (nur KERNEL32, WS2_32, bcrypt); aus ihr entstehen die Import-Bibliotheken, ein nicht gelisteter Aufruf lässt sich also nicht binden. Zeilen mit einem dritten Wort (`test`, `install`) darf das Produkt nicht importieren |
 | `win/include/` | ersetzt die libc-Header (`-nostdinc`): ruft Netzteil-Code etwas auf, das `rt_win.c` nicht liefert, bricht schon das Übersetzen ab |
 | `win/check_hardening.sh`, `win/check_winapi.sh` | die Prüfungen hinter den Make-Zielen |
 | `tests/t_os.h`, `tests/test_plat.c` | derselbe Plattformtest für Linux und Windows |
 
 Make-Ziele: `make win` (DLL und Härtungsprüfung), `make selftest-hardening-win` (dieselben Objekte ohne Härtungsschalter
 gebunden: die Prüfung muss sie ablehnen), `make test-win` (Testprogramme unter Wine; ohne Wine wird nur gebaut und das
-gesagt), `make check-winapi`, `make check-all` (alles: Linux-Tests, TSan, Windows).
+gesagt), `make check-winapi`, `make check-momi-pin`, `make check-all` (alles: Linux-Tests, TSan, Windows).
 `win/include/` und `win/rt_win.c` gehören zum Produktbau; `win/test_rt.c` (Konsole, `malloc`) und `win/tests/` nur den Testprogrammen.
 
 Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
@@ -302,7 +404,8 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
   veraltete Kopie eines geschlossenen Sockets ist `MP_E_IO`. Windows vergibt Socket-Handles schnell neu: wer eine Kopie eines
   geschlossenen Sockets weiterreicht, kann bei Pech einen fremden erwischen (die Netzschicht hält nur eine Kopie je Socket).
 - **Log**: Zeitstempel in Ortszeit wie unter Linux.
-- **Prozessstart** (Installation, Ladeteil) gehört nicht hierher; `plat.h` hat dafür keine Funktion.
+- **Prozessstart** gibt es nur unter Windows und nur für den Einbau (`plat_process_start`, Abschnitt „Einbau unter Windows“);
+  `plat_linux.c` setzt ihn nicht um.
 
 `/guard:cf` ohne CRT geht, braucht aber drei Dinge von Hand, die sonst die CRT liefert: die beiden Zeiger
 `__guard_check_icall_fptr` und `__guard_dispatch_icall_fptr` (Vorgabe: kein Check, einfacher Sprung; der Lader von Windows

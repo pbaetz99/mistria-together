@@ -102,12 +102,12 @@ void mp_upd_json_escape(char *dst, size_t cap, const char *s)
 }
 
 /* The same text is not written again ("at" is left out of the comparison: a write is only news when something else changed). */
-void mp_upd_status_write(mp_update *u, const char *state, int64_t seq, const char *version, int progress)
+void mp_upd_status_write(mp_update *u, const char *state, int64_t seq, const char *version, int mod_changed, int progress)
 {
     char ver[140], text[MP_UPDATE_STATUS_MAX], full[MP_UPDATE_STATUS_MAX + 40], at[24];
     mp_upd_json_escape(ver, sizeof ver, version);
-    int n = snprintf(text, sizeof text, "{\"state\":\"%s\",\"seq\":%lld,\"version\":\"%s\",\"mod_changed\":false,\"progress\":%d,\"why\":\"\","
-                     "\"game_started_during\":false}", state, (long long)seq, ver, progress);
+    int n = snprintf(text, sizeof text, "{\"state\":\"%s\",\"seq\":%lld,\"version\":\"%s\",\"mod_changed\":%s,\"progress\":%d,\"why\":\"\","
+                     "\"game_started_during\":false}", state, (long long)seq, ver, mod_changed ? "true" : "false", progress);
     if (n < 0 || (size_t)n >= sizeof text || strcmp(text, u->last_status) == 0)
         return;
     utc_text(plat_wall_ms(), at);

@@ -58,7 +58,7 @@ static int64_t installed_seq(const mp_update *u)
 }
 
 /* what a bundle has to beat to count as an update: installed, or the running build's own seq when installed.json is missing */
-static int64_t floor_seq(const mp_update *u)
+int64_t mp_upd_floor_seq(const mp_update *u)
 {
     int64_t i = installed_seq(u);
     return i > u->env.min_seq ? i : u->env.min_seq;
@@ -66,7 +66,7 @@ static int64_t floor_seq(const mp_update *u)
 
 int64_t mp_update_have_seq(const mp_update *u)
 {
-    int64_t f = floor_seq(u);
+    int64_t f = mp_upd_floor_seq(u);
     return f > u->staged_seq ? f : u->staged_seq;
 }
 
@@ -410,7 +410,7 @@ static void progress(mp_update *u, uint64_t now)
         SAY(u, "downloading %d %%", percent / 10 * 10);
     }
     if (progress_due(u, percent, now))
-        mp_upd_status_write(u, "downloading", d->seq, d->version, percent);
+        mp_upd_status_write(u, "downloading", d->seq, d->version, 0, percent);
 }
 
 /* The unpacking of a complete file failed. The id came from the partner and is nothing but its word until the whole file hashes
@@ -613,7 +613,7 @@ static void finish(mp_update *u)
 {
     char tmp[PLAT_PATH_MAX], fin[PLAT_PATH_MAX], old[PLAT_PATH_MAX], sj[PLAT_PATH_MAX], part[PLAT_PATH_MAX], text[512], version[65], ver[140];
     const int64_t seq = u->b.seq, older = u->staged_seq;
-    if (seq <= floor_seq(u)) {
+    if (seq <= mp_upd_floor_seq(u)) {
         dl_abort(u, "the bundle is not newer than what is installed", COUNT_BOUND);   /* it hashed to its id: tied */
         return;
     }
@@ -644,7 +644,7 @@ static void finish(mp_update *u)
     close_work(u);
     if (part_path(part, u, u->dl.id) == MP_OK)
         (void)plat_file_remove(part);
-    mp_upd_status_write(u, "staged", seq, version, 0);
+    mp_upd_status_write(u, "staged", seq, version, 0, 0);
     SAY(u, "staged seq %lld (%s)", (long long)seq, version);
     dl_clear(u);
     u->have_offer = 0;
