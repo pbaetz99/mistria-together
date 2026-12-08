@@ -341,6 +341,14 @@ function mt_title_wait_tick(_f) {
     }
 }
 
+// Joiner on the waiting page: the smallest state the host can judge (player_id, mver, ext, t; no ARI, the game is not in a world). His game
+// answers a world request only after it has judged her ext (mp_world_tick); without a state from her both would wait for each other.
+// "t" moves with every write, or the host does not trust the state (mp_state_is_stale).
+function mt_title_write_state() {
+    var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: false, t: ++global.mp_out_t };
+    try { save_text_file(mp_dir() + "/out.json", json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
+}
+
 // Joiner on the waiting page: ask the host's relay for the world again every few seconds (the file mp_resync, as in the world;
 // mp_request_world_resync reads CALENDAR, which the title has not). Copies from before a lost link are dropped.
 function mt_title_world_tick(_f) {
@@ -353,6 +361,7 @@ function mt_title_world_tick(_f) {
         _f.ask = MT_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
         return;
     }
+    mt_title_write_state();
     _f.ask -= MT_TITLE_POLL_FRAMES;
     if (_f.ask > 0) { return; }
     _f.ask = MT_TITLE_ASK_FRAMES;
