@@ -10,9 +10,9 @@ trap pause_at_end EXIT
 trap 'die "Unerwarteter Fehler in setup.sh, Zeile $LINENO. Deine Spielstände sind nicht verändert."' ERR
 
 MOD_SRC="$HERE/Multiplayer"
-RELAY_SRC="$HERE/MomiMpRelay"
+RELAY_SRC="$HERE/mt-relay"
 [[ -f "$MOD_SRC/manifest.json" && -f "$RELAY_SRC" ]] ||
-  die 'In diesem Ordner fehlen "Multiplayer" oder "MomiMpRelay". Bitte das ganze Paket entpacken und setup.sh im entpackten Ordner starten.'
+  die 'In diesem Ordner fehlen "Multiplayer" oder "mt-relay". Bitte das ganze Paket entpacken und setup.sh im entpackten Ordner starten.'
 VERSION=$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$MOD_SRC/manifest.json" | head -n1 | sed -E 's/.*"([^"]+)"$/\1/')
 
 printf '%sFields of Mistria zu zweit: Einrichtung (Mod %s)%s\n' "$C_STEP" "$VERSION" "$C_END"

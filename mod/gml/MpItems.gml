@@ -141,7 +141,7 @@ function mp_items_double_pickup(g) {
         if it.auto_use { if it[$ "gold_to_gain"] != undefined { ARI.modify_gold(-it.gold_to_gain); } }
         else { ARI.inventory.remove(it.item_id, 1); }
     }
-    show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
+    show_debug_message("[MT] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
 }
 
 // Furniture put down from the hand (furniture.place_guard, before the game writes it): kept a short while for mp_items_double_place.
@@ -166,7 +166,7 @@ function mp_items_double_place(_g, _o, _have) {
         var _ip = find_item_prototype(_oid);
         if _ip == undefined { return; }
         ARI.give_item(_ip.item_id, 1, false, false, false);
-        show_debug_message("[MOMI-MP] host put the same furniture on the same cell; gave the piece back");
+        show_debug_message("[MT] host put the same furniture on the same cell; gave the piece back");
         return;
     }
 }
@@ -199,7 +199,7 @@ function mp_harvest_note_drop(_ev, _inst) {
         if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
         instance_destroy(_inst);
         mp_emit_event({ k: "ipk", g: _ev.g });
-        show_debug_message("[MOMI-MP] voided the partner's drop of a crop both harvested");
+        show_debug_message("[MT] voided the partner's drop of a crop both harvested");
         return;
     }
     var _l = global.mp_harvest_drop;
@@ -249,5 +249,5 @@ function mp_harvest_race(_k, _oid, _px, _py) {
         array_delete(_l, _i, 1);
     }
     if _n < _yield { array_push(global.mp_harvest_void, { x: _px, y: _py, id: _name, t: current_time(), n: _yield - _n }); }
-    show_debug_message("[MOMI-MP] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
+    show_debug_message("[MT] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
 }

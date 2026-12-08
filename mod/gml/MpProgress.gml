@@ -17,7 +17,7 @@
 
 function mp_prog_new_state() {
     return {
-        role:   deulo_mp_role(),
+        role:   mt_role(),
         tc:     0,
         ready:  false,
         sid:    string(irandom(2147483646)),
@@ -72,7 +72,7 @@ function mp_prog_err(_where, _e) {
     var _n = (_st.errs[$ _where] == undefined) ? 0 : _st.errs[$ _where];
     _st.errs[$ _where] = _n + 1;
     mp_diag_err(_where, _e); // MpDiag.gml, after the count so the report's "errs" includes this error
-    if (_n < 3) { show_debug_message("[MOMI-MP] progress " + _where + " failed: " + string(_e)); }
+    if (_n < 3) { show_debug_message("[MT] progress " + _where + " failed: " + string(_e)); }
 }
 
 function mp_prog_sig(_v) {
@@ -384,7 +384,7 @@ function mp_prog_quest_toast(_key, _q) {
     if (_qd == undefined || mp_ql_is_festival(_q) || ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
     // "finished" right after "You get the rewards too!" (p_ql) would say the same thing twice
     if (_key == "quest_partner_done" && get_timer() - (global[$ "mp_ql_toast_t"] ?? -MP_QOWN_US) < 5000000) { return; }
-    create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [deulo_mp_partner_name_start(), local_get(_qd.name)])));
+    create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [mt_partner_name_start(), local_get(_qd.name)])));
 }
 
 // Counted requirements (sell N, defeat N) belong to both players. The game counts per player: a stage stores
@@ -541,9 +541,9 @@ function mp_prog_qown_settle(_q, _stage) {
         }
     }
     mp_probe("qown_settle");
-    show_debug_message("[MOMI-MP] quest " + _q + " stage " + string(_stage) + " turned in by both: the host's counts, hers is taken back");
+    show_debug_message("[MT] quest " + _q + " stage " + string(_stage) + " turned in by both: the host's counts, hers is taken back");
     if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("quest_both", [deulo_mp_partner_name_start()])));
+        create_notification(ANCHOR.wrap_for_local(mt_tr("quest_both", [mt_partner_name_start()])));
     }
 }
 
@@ -700,7 +700,7 @@ function mp_ql_mark(_s, _ids = undefined) {
 function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage) + ":" + string(total_days()); }
 
 function mp_ql_send(_key, _its) {
-    if (array_length(_its) == 0 || deulo_mp_role() == "off") { return; }
+    if (array_length(_its) == 0 || mt_role() == "off") { return; }
     var _seen = global[$ "mp_ql_seen"];
     if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
     _seen[$ _key] = true;
@@ -750,7 +750,7 @@ function mp_prog_on_quest_loot(_ev) {
     if (_got > 0) {
         mp_probe("ql_got", _got);
         if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
-            create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
+            create_notification(ANCHOR.wrap_for_local(mt_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
             global.mp_ql_toast_t = get_timer();
         }
     }
@@ -832,7 +832,7 @@ function mp_prog_on_tibr(_ev) {
         } catch (_e2) { mp_prog_err("tibr_item", _e2); }
     }
     mp_probe("tibr_got");
-    show_debug_message("[MOMI-MP] turn-in box: the host's box could not take part of what she put in, it is back in her bag");
+    show_debug_message("[MT] turn-in box: the host's box could not take part of what she put in, it is back in her bag");
 }
 
 // ---------------------------------------------------------------- museum + seals
@@ -936,7 +936,7 @@ function mp_prog_flap_ok(_name) {
     _st.flap[$ _name] = _c + 1;
     if (_c + 1 > MP_PROG_FLAP_LIMIT) {
         _st.vol[$ _name] = true;
-        show_debug_message("[MOMI-MP] progress: fact '" + string(_name) + "' changes too often, no longer synced");
+        show_debug_message("[MT] progress: fact '" + string(_name) + "' changes too often, no longer synced");
         return false;
     }
     return true;
@@ -1483,7 +1483,7 @@ function mp_prog_poll_due(_st, _k) {
 
 function mp_progress_tick() {
     var _st = mp_progress_state();
-    if (_st.role != deulo_mp_role()) {
+    if (_st.role != mt_role()) {
         global.mp_prog = undefined;
         _st = mp_progress_state();
     }

@@ -48,7 +48,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
   - MMAPI-Speicherdaten je Spielstand nutzen: `mmapi_modsave_register(mod, save_fn, load_fn)` (`mmapi/mmapi_modsave.gml:24`, ausgelöst über `save.game_saving`/`save.game_loaded`, `:14-22, 143`).
   - Gespeichert werden Rolle, Join-Code und Host-IP. Der Join-Code steht heute global in der Mod-Konfiguration (`MpMenu.gml:38-43`).
   - Beim Laden die Rolle nur vormerken. Gesetzt wird sie erst in der Frame-Funktion, sobald `obj_ari` existiert. Sonst läuft die harte Speicherung beim Wechsel ins Leere (`MpMenu.gml:145-147, 255-260`).
-  - `deulo_mp_hard_save` bekommt einen Parameter „nicht speichern“. Sonst erscheint bei jedem Laden ein Speicher-Toast.
+  - `mt_hard_save` bekommt einen Parameter „nicht speichern“. Sonst erscheint bei jedem Laden ein Speicher-Toast.
   - Der Wechsel auf „Off“ speichert heute nicht, also dort ein Flag setzen.
   - Den Mode-Schalter (`MpMenu.gml:167-171`) ersetzen durch `create_options_popup` (`anchor_utils.gml:467`).
   - Bleibt wie es ist: das Zurücksetzen auf Off auf dem Titelbild (`MpBoot.gml:46-52`).
@@ -93,7 +93,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
   - Port und Sync interval stehen hinter „Advanced“.
   - Instance und Sync world sind nur im Labor sichtbar.
 - **Heute:**
-  - Acht Zeilen und vier Hinweise (`MpMenu.gml:501-524`), darunter „Needs MomiMpRelay running.“ und „Instance: use p2…“ (eng.toml:32-35).
+  - Acht Zeilen und vier Hinweise (`MpMenu.gml:501-524`), darunter „Needs mt-relay running.“ und „Instance: use p2…“ (eng.toml:32-35).
   - „Sync world“ aus macht das Beitreten kaputt (`MpDay.gml:15`).
   - Statustexte wie „Relay off“, „Connected (1 peer)“, „Error: {}“ (eng.toml:52-60).
 - **Bauen:**
@@ -110,7 +110,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
 ### 5. Relay unsichtbar und nur einmal
 - **Was sie sieht:** Kein schwarzes Fenster mehr und kein Flackern von Status und Figur.
 - **Heute:**
-  - Das Relay ist ein Konsolenprogramm (`MomiMpRelay.csproj:4`, ASCII-Banner `Program.cs:57-61`).
+  - Das Relay ist ein Konsolenprogramm (`MistriaTogether.Relay.csproj:4`, ASCII-Banner `Program.cs:57-61`).
   - Die Windows-Anleitung empfiehlt Autostart *und* Doppelklick (LIES-MICH-WINDOWS.txt, Schritt 5).
   - Zwei Relays im Join-Modus: Das zweite wird mit „session full“ abgelehnt, versucht es weiter, löscht `remote.json` und überschreibt `mp_status.json` (`RelayClient.cs:72-76`).
 - **Bauen:**

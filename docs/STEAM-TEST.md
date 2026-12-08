@@ -9,8 +9,8 @@ danach als Fields of Mistria (AppID 2142790, das Spiel muss dafür geschlossen s
 ## Was ihr braucht
 
 - Beide: Steam läuft und ist angemeldet. Ihr seid Steam-Freunde.
-- Beide: das Relay-Programm aus dem Paket (`MomiMpRelay`), Linux: `relay-linux/MomiMpRelay`,
-  Windows: `MomiMpRelay.exe` aus `Mistria-Multiplayer-Windows`. Das Paket baut `tools/package.sh` (Zweig `feat/steam`).
+- Beide: das Relay-Programm aus dem Paket (`mt-relay`), Linux: `relay-linux/mt-relay`,
+  Windows: `mt-relay.exe` aus `Mistria-Multiplayer-Windows`. Das Paket baut `tools/package.sh` (Zweig `feat/steam`).
 - Beide: ungefähr gleichzeitig starten (das Programm wartet bis zu einer Minute auf den anderen).
 - Nicht auf dem Labor-PC starten, solange ein Labortest läuft (er benutzt Steam des Nutzers).
 
@@ -23,21 +23,21 @@ Das Relay ruft 33 Funktionen aus der Steam-Bibliothek des Spiels auf. Dieser Bef
 ohne Steam zu starten (also auch bei laufendem Spiel unbedenklich). Beide Seiten, besonders Windows, denn
 `steam_api64.dll` muss nicht dieselbe SDK-Version haben wie `libsteam_api.so`:
 
-    ./MomiMpRelay steam-exports                 (Linux)
-    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-exports' -Wait   (Windows, danach notepad steam-exports.txt)
+    ./mt-relay steam-exports                 (Linux)
+    Start-Process .\mt-relay.exe -ArgumentList 'steam-exports' -Wait   (Windows, danach notepad steam-exports.txt)
 
 Erwartet: letzte Zeile `RESULT: OK`. Bei `MISSING` bleibt Steam im Relay aus (eine Logzeile, keine Wiederholung);
 den Text bitte zurückschicken. Auf dem Linux-PC (Build 25915137) ist das Ergebnis `RESULT: OK, all 33 functions`.
 
 ## Schritt 1: Probe als AppID 480 (ohne Spiel)
 
-Linux (Terminal im Ordner mit `MomiMpRelay`):
+Linux (Terminal im Ordner mit `mt-relay`):
 
-    ./MomiMpRelay steam-probe --appid 480
+    ./mt-relay steam-probe --appid 480
 
-Windows (PowerShell im Ordner mit `MomiMpRelay.exe`):
+Windows (PowerShell im Ordner mit `mt-relay.exe`):
 
-    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-probe','--appid','480' -Wait
+    Start-Process .\mt-relay.exe -ArgumentList 'steam-probe','--appid','480' -Wait
     notepad steam-probe.txt
 
 Die Windows-Datei hat kein Konsolenfenster: PowerShell kehrt sofort zurück und zeigt nichts an, ohne `-Wait` ist die
@@ -50,8 +50,8 @@ Danach ist Steam bei jedem von euch kurz „Spacewar spielen“. Das ist gewollt
 
 Das Spiel dabei **nicht** starten. Gleicher Befehl ohne `--appid`:
 
-    ./MomiMpRelay steam-probe                 (Linux)
-    Start-Process .\MomiMpRelay.exe -ArgumentList 'steam-probe' -Wait   (Windows, danach notepad steam-probe.txt)
+    ./mt-relay steam-probe                 (Linux)
+    Start-Process .\mt-relay.exe -ArgumentList 'steam-probe' -Wait   (Windows, danach notepad steam-probe.txt)
 
 Danach der echte Weg: Spiel starten, Mod an. Eine hostet, eine tritt bei, mit Häkchen „Play over Steam“ im
 Menü (Beitritt: Adresse leer lassen, sie wird nicht gebraucht). Ablauf: `tests/lab/TESTS.md`, Abschnitt
@@ -134,7 +134,7 @@ Verhalten, kein Fehler im Relay, und trifft nur Sitzungen, in denen „Play over
 ## Einladung über Steam (Zweig feat/steam-invite, Plan: `docs/PLAN-STEAM-INVITE.md`) – nie auf zwei PCs gelaufen
 
 Nur mit zwei Steam-Konten, die Freunde sind, zwei Spielkopien und gleichem Paketstand. PC A = Gastgeber (Nutzer), PC B = sie. Nie starten, solange ein PC mit Steam sonst gebraucht wird.
-Relays von Hand mit Fenster (`MomiMpRelay-mit-Fenster.exe`). Steam-Kästchen auf beiden an („Play over Steam“ bei A, „Get Steam invites“ bei B), ihr Code-Feld leer, außer wo vermerkt.
+Relays von Hand mit Fenster (`mt-relay-mit-Fenster.exe`). Steam-Kästchen auf beiden an („Play over Steam“ bei A, „Get Steam invites“ bei B), ihr Code-Feld leer, außer wo vermerkt.
 Jeder Schritt: Uhrzeit, Erwartetes, Beobachtetes in die Tabelle unten. Schritt 0 zuerst: `steam-exports` muss `all 33 functions` melden (auch Windows).
 
 **T0 Sondierung** (mit `steam-probe --appid 480` oder dem Spiel; die Probe kann `SetRichPresence` und die Rückrufe noch nicht, dann gleich T1 bis T4 mit dem Spiel)

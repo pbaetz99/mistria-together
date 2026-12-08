@@ -6,29 +6,29 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 # The version the mod sends to the partner must be the one in manifest.json, or every pair would see a mismatch.
 MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
-grep -q "#macro DEULO_MP_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
-  || { echo "DEULO_MP_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
+grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
+  || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
   out="$DIST/relay-${rid%-x64}"; winexe=()
   # Windows: no console window (the relay runs from autostart in the background).
   [[ "$rid" == win-x64 ]] && out="$DIST/relay-windows" && winexe=(-p:OutputType=WinExe)
-  dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r "$rid" --self-contained true \
+  dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r "$rid" --self-contained true \
     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "${winexe[@]}" -o "$out" >/dev/null
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 # Same relay with a console window (no -p:OutputType=WinExe) to watch it live; only for testing, never autostart.
 # Own obj folder, or the apphost of the WinExe build above is reused and this one stays windowless.
-dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r win-x64 --self-contained true \
+dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
 # Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
 WIN="$DIST/Mistria-Multiplayer-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
-cp "$DIST/relay-windows/MomiMpRelay.exe" "$WIN/"
-cp "$DIST/relay-windows-fenster/MomiMpRelay.exe" "$WIN/MomiMpRelay-mit-Fenster.exe"
+cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
+cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"
 cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
 # One-click setup (Setup.bat) and its undo; MOMI itself is downloaded by the script (over 100 MB).
 cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
@@ -40,7 +40,7 @@ printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
 LIN="$DIST/Mistria-Multiplayer-Linux"
 mkdir -p "$LIN/Multiplayer"
 cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
-cp "$DIST/relay-linux/MomiMpRelay" "$LIN/"
+cp "$DIST/relay-linux/mt-relay" "$LIN/"
 cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"

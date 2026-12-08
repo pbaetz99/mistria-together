@@ -90,8 +90,8 @@ Reihenfolge nach Nutzen je Aufwand. Schritte 1 bis 4 sind **nur Mod (GML)**, Sch
 
 ### Schritt 2: Pfad kürzen und kompakt (spart ~2,7 KB je Tick)
 
-- **Fenster:** Statt `global.mp_samples` ganz (60) nur die letzten `6 × deulo_mp_sync_interval()` Bilder (18 bei Intervall 3 = 0,3 s). Das deckt fünf verpasste Ticks. Mehr braucht der Geist nicht: Verpasste Bilder macht die Interpolation zwischen den vorhandenen wett (Lücke = geradliniger Übergang), sie gehen nicht „verloren“ wie ein Ereignis. (`global.mp_samples` selbst bleibt bei 60, andere Stellen lesen es.) Kompatibel mit alten Empfängern, die nach `s.i` filtern.
-- **Form:** Jedes Bild als Zahlenliste `[i,x,y,z,c,an]` (28 statt 53 Byte). Der Empfänger (`mp_update_ghost`) nimmt beide Formen: `if is_array(s) { s = { i: s[0], x: s[1], y: s[2], z: s[3], c: s[4], an: is_nullish(s[5]) ? undefined : s[5] } }` (JSON-`null` in `an` wird sonst zu einem Wert, der nicht `undefined` ist). **Nicht rückwärtskompatibel:** Ein alter Empfänger liest `s.i` einer Liste und fällt um. Darum schreibt der Sender die Listenform nur, wenn `global.mp_partner[$ "mver"] == DEULO_MP_VERSION` (der Partner ist da und hat dieselbe Version), sonst die alte Objektform. Eine Zeile, kein Zusatzfeld.
+- **Fenster:** Statt `global.mp_samples` ganz (60) nur die letzten `6 × mt_sync_interval()` Bilder (18 bei Intervall 3 = 0,3 s). Das deckt fünf verpasste Ticks. Mehr braucht der Geist nicht: Verpasste Bilder macht die Interpolation zwischen den vorhandenen wett (Lücke = geradliniger Übergang), sie gehen nicht „verloren“ wie ein Ereignis. (`global.mp_samples` selbst bleibt bei 60, andere Stellen lesen es.) Kompatibel mit alten Empfängern, die nach `s.i` filtern.
+- **Form:** Jedes Bild als Zahlenliste `[i,x,y,z,c,an]` (28 statt 53 Byte). Der Empfänger (`mp_update_ghost`) nimmt beide Formen: `if is_array(s) { s = { i: s[0], x: s[1], y: s[2], z: s[3], c: s[4], an: is_nullish(s[5]) ? undefined : s[5] } }` (JSON-`null` in `an` wird sonst zu einem Wert, der nicht `undefined` ist). **Nicht rückwärtskompatibel:** Ein alter Empfänger liest `s.i` einer Liste und fällt um. Darum schreibt der Sender die Listenform nur, wenn `global.mp_partner[$ "mver"] == MT_VERSION` (der Partner ist da und hat dieselbe Version), sonst die alte Objektform. Eine Zeile, kein Zusatzfeld.
 - **Wirkung:** 60 Objekte 3 189 Byte → 18 Listen 505 Byte (Objektform: 955 Byte).
 
 ### Schritt 3: Nur schreiben, wenn sich etwas ändert (Stillstand: 10-mal weniger Schreibvorgänge)
@@ -118,7 +118,7 @@ Warum ein Text-Vergleich statt der vorgeschlagenen `remote.seq`: Die Mod müsste
 
 ### Schritt 5: Relay schreibt `remote.json` nur bei Änderung (eine Zeile)
 
-`RelayHost.cs`: Merke den zuletzt geschriebenen Text (`lastRemote`); `WriteRemoteAsync` wird übersprungen, wenn `BuildRemoteJson(...)` gleich ist. Wirkt, wenn sich **nur die eigene** `out.json` des Hosts ändert (heute 20 Schreibvorgänge je Sekunde mit gleichem Inhalt, auf seinem Linux-PC). Dazu: Das zweite `JsonNode.Parse(json)` je Client in `PushToAll` ließe sich sparen, ist aber nach Schritt 1 bis 3 nur noch ein ~1-KB-Text und bleibt unangetastet. Ein Test in `MomiMpRelay.Tests`: „Host schreibt `remote.json` nicht neu, wenn der Partnerzustand gleich blieb“.
+`RelayHost.cs`: Merke den zuletzt geschriebenen Text (`lastRemote`); `WriteRemoteAsync` wird übersprungen, wenn `BuildRemoteJson(...)` gleich ist. Wirkt, wenn sich **nur die eigene** `out.json` des Hosts ändert (heute 20 Schreibvorgänge je Sekunde mit gleichem Inhalt, auf seinem Linux-PC). Dazu: Das zweite `JsonNode.Parse(json)` je Client in `PushToAll` ließe sich sparen, ist aber nach Schritt 1 bis 3 nur noch ein ~1-KB-Text und bleibt unangetastet. Ein Test in `MistriaTogether.Relay.Tests`: „Host schreibt `remote.json` nicht neu, wenn der Partnerzustand gleich blieb“.
 
 ### Schritt 6 (optional, erst nach Messung): selten ändernde Felder nur bei Änderung
 

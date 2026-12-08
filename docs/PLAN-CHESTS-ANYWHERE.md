@@ -155,7 +155,7 @@ Aus `FID locations.toml` (88 Orte, Auszug der Spalten):
 
 ## Entwurf: kleinste sichere Lösung
 
-**Neu:** `Mod/MpChests.gml` (ca. 90 Zeilen). **Angepasst:** `mod/manifest.json` (`requires_hooks`: `furniture.place_guard`), `Mod/MpBoot.gml` (ein Aufruf im Bildtakt, ein `mmapi_guard`), `Mod/MpMutations.gml` (ein Schalter um `grid.load_objects` im Zweig `fspawn`, Zeile ca. 620), `mod/fiddle/deulo_multiplayer_locale/eng.toml` (ein Text, optional). Nichts am Relay, nichts am Spielstand-Format.
+**Neu:** `Mod/MpChests.gml` (ca. 90 Zeilen). **Angepasst:** `mod/manifest.json` (`requires_hooks`: `furniture.place_guard`), `Mod/MpBoot.gml` (ein Aufruf im Bildtakt, ein `mmapi_guard`), `Mod/MpMutations.gml` (ein Schalter um `grid.load_objects` im Zweig `fspawn`, Zeile ca. 620), `mod/fiddle/mt_locale/eng.toml` (ein Text, optional). Nichts am Relay, nichts am Spielstand-Format.
 
 Konstante, **an einer Stelle** (Kopf von `MpChests.gml`):
 
