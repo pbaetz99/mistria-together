@@ -505,6 +505,8 @@ function mp_lab_lobby() {
         partner_lb: mp_lab_brief(_lb), partner_read: mp_lab_brief(mt_lobby_read(_lb, mt_role() == "join")),
         npc_enabled: mt_npc_sync_enabled(), scene_rule: mp_scene_rule(),
         noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
+        title: global[$ "mp_lobby_title"], title_peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"],
+        has_partner: _p != undefined, partner_title: mt_lobby_is_title(_p),
     };
 }
 
@@ -513,7 +515,11 @@ function mp_lab_lobby() {
 function mp_lab_lobby_do(_what, _a = "", _b = "") {
     if _what == "rule" { return mt_rule_set(string(_a), (_b == true || string(_b) == "true") ? true : ((_b == false || string(_b) == "false") ? false : string(_b))); }
     if _what == "noblock" { global.mp_lab_noblock = (string(_a) == "state") ? "state" : (_a == true || string(_a) == "true"); return global.mp_lab_noblock; }
-    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; return true; }
+    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; global.mp_lab_nofilter = false; return true; }
+    // B2, the channel on the title without a picture: title <host|join|off> opens or closes the lobby of the title (the title tick writes
+    // and reads), nofilter <bool> = the reader of the session counts a title state as a partner (a build from before B2).
+    if _what == "title" { if string(_a) == "off" { mt_lobby_title_close(); return "closed"; } global.mp_lobby_title = mt_lobby_new(string(_a), floor(date_current_datetime() * 86400)); return global.mp_lobby_title; }
+    if _what == "nofilter" { global.mp_lab_nofilter = (_a == true || string(_a) == "true"); return global.mp_lab_nofilter; }
     if _what == "fake" {
         if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
         var _f = json_parse(string(_a));
@@ -1909,7 +1915,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
         mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
         mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
-        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | clear" });
+        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | title <host|join|off> | nofilter <bool> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });

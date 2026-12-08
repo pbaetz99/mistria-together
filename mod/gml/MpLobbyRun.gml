@@ -1,5 +1,5 @@
 // Lobby in the session (docs/PLAN-LOBBY.md, package B1): the host's rules travel in the block "lb" of every state, the joiner
-// takes them over (global.mp_rules, read through mt_rule in MpMenu.gml). The title screen part (B2 and on) is not here yet.
+// takes them over (global.mp_rules, read through mt_rule in MpMenu.gml). The title screen part is MpLobbyUi.gml.
 // The pure logic is MpLobby.gml; this file only holds the one automaton of the session and feeds it.
 
 global.mp_lobby_run = global[$ "mp_lobby_run"];  // the automaton of this session (host or joiner), undefined with the role off
@@ -43,7 +43,7 @@ function mt_lobby_run_peer() {
         if (_l == undefined) { return; }
         var _p    = global.mp_partner;
         var _here = (_p != undefined);
-        mt_lobby_run_step({ t: "peer", here: _here, got: _here, pid: _here ? string(_p[$ "player_id"]) : "", me: mp_client_id(), lb: _here ? _p[$ "lb"] : undefined });
+        mt_lobby_run_step(mt_lobby_peer_ev(_p, mp_client_id()));
         if (_l.role != "join" || !_here) { return; }
         var _hb = mt_lobby_read(_p[$ "lb"], true);
         global.mp_rules = is_struct(_hb) ? _hb.rules : undefined; // an older host: none read, mt_rule gives the defaults
@@ -81,7 +81,5 @@ function mt_lobby_run_block() {
 
 // What of the block makes a state due at once: a change of phase, revision, readiness or lobby id (the rules ride with the revision).
 function mt_lobby_run_sig() {
-    var _b = mt_lobby_run_block();
-    if (!is_struct(_b)) { return ""; }
-    return string(_b[$ "ph"]) + "/" + string(_b[$ "seq"]) + "/" + string(_b[$ "rdy"]) + "/" + string(_b[$ "seen"]) + "/" + string(_b[$ "sid"]);
+    return mt_lobby_sig_of(mt_lobby_run_block());
 }

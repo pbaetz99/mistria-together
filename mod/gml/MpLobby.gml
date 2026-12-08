@@ -226,3 +226,47 @@ function mt_lobby_block(_l, _rules) {
     if (_l.st != "gather" && _l.st != "start" && _l.st != "run") { return undefined; }
     return { v: MT_LOBBY_V, rdy: _l.rdy, seen: _l.seen, sid: _l.sid };
 }
+
+// ---- the channel on the title (package B2; the file side is MpLobbyUi.gml) ----
+
+// A state written on the title screen carries ti = 1 (the number; a text, a bool or a missing field does not count). The reader of the
+// session leaves such a state out of the partners: it has no place, clock or calendar (docs/PLAN-LOBBY.md 0.3 and 3.2). Not decided
+// by a missing location_id: the minimal state of a sleeping partner has location_id -1 and is a real partner.
+function mt_lobby_is_title(_s) {
+    return is_struct(_s) && mt_is_number(_s[$ "ti"]) && _s.ti == 1;
+}
+
+// The states of remote.json split in two: game (what mp_read_state goes on with: us, and every other player's state of a running
+// game) and title (the first title state of the other player, or undefined). Our own state always stays in game.
+function mt_lobby_split(_players, _me) {
+    var _out = { game: [], title: undefined };
+    for (var _i = 0; _i < array_length(_players); _i++) {
+        var _s = _players[_i];
+        if (is_struct(_s) && string(_s[$ "player_id"]) != _me && mt_lobby_is_title(_s)) {
+            if (_out.title == undefined) { _out.title = _s; }
+        } else {
+            array_push(_out.game, _s);
+        }
+    }
+    return _out;
+}
+
+// The state a player writes on the title: only who, which build, a counter that moves with every write, the marker and the block.
+// undefined when there is no block to send (mt_lobby_block): then nothing is written.
+function mt_lobby_title_state(_l, _rules, _pid, _mver, _t) {
+    var _b = mt_lobby_block(_l, _rules);
+    if (!is_struct(_b)) { return undefined; }
+    return { player_id: _pid, mver: _mver, sv: 2, t: _t, ti: 1, lb: _b };
+}
+
+// The event for mt_lobby_step from the other player's state (any kind), or undefined for nobody. The step reads the block itself.
+function mt_lobby_peer_ev(_p, _me) {
+    var _here = is_struct(_p);
+    return { t: "peer", here: _here, got: _here, pid: _here ? string(_p[$ "player_id"]) : "", me: _me, lb: _here ? _p[$ "lb"] : undefined };
+}
+
+// What of a block makes a state due at once when it changes: phase, revision, readiness, seen revision and lobby id. "" without a block.
+function mt_lobby_sig_of(_b) {
+    if (!is_struct(_b)) { return ""; }
+    return string(_b[$ "ph"]) + "/" + string(_b[$ "seq"]) + "/" + string(_b[$ "rdy"]) + "/" + string(_b[$ "seen"]) + "/" + string(_b[$ "sid"]);
+}
