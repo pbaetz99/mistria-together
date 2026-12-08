@@ -82,7 +82,7 @@ erst mit dem Netzteil (Abschnitt 3.3).
 ### 1.5 Gemischte Versionen
 
 - **Alter Host, neue Joinerin:** Er schreibt keinen Block. Sie bleibt auf der heutigen Warteseite und startet wie heute
-  (Automat `legacy`). Sie schreibt keinen Titel-Zustand, solange sie keinen Block von ihm gesehen hat. `legacy` gilt
+  (Automat `legacy`). Sie schreibt keinen Titel-Zustand, solange sie keinen Block von ihm gesehen hat und kein `sid` im Kopf der Weltkopie steht (Gruß, 3.2). `legacy` gilt
   erst, wenn ein Zustand von ihm gelesen wurde und darin kein Block steht (Ereignisfeld `got`). Zwischen „verbunden“
   und seinem ersten Zustand weiß sie noch nichts und bleibt in `seek`; sonst würde sie in dieser Lücke auf einer
   liegengebliebenen Kopie starten.
@@ -206,6 +206,8 @@ Signatur (`mp_sig_of` in `mp_write_state`), damit eine Änderung sofort schreibt
 | Start | `ph = start`, danach die Weltkopie wie heute | `mp_apply_world`, `mp_resync` (`mt_title_world_tick`) |
 | Einladen über Steam | unverändert | `steam_friends.json`, `steam_invite_req.json`, `steam_invite_ack.json` (`MpInvite.gml`) |
 | Entfernen | `kick` im Block; hart nur über neuen Code | `mt_new_code`, `mt_write_control` |
+
+**Fund aus B2 (Labor 4, 08.12.2026): Der Host schickt Zustände nur an eine Sitzung, die selbst schon einen gesendet hat** (`RelayHost.PushToAll`: `session.PlayerId is { }`; `PlayerId` setzt erst der erste Zustand der Joinerin). Eine Joinerin auf dem Titel schreibt aber nach 1.5 erst, wenn sie einen Block des Hosts gesehen hat, und sieht nie einen, solange sie nicht schreibt. Lösung ohne Relay-Umbau, gemessen in Labor 4: **der Gruß.** Der Kopf der Weltkopie (`header.sid`, seit B1) kommt beim Verbinden ohne Zustand an und beweist einen neuen Host. Mit ihm schreibt die Joinerin in `seek` oder `legacy` einen Gruß: einen Block „Gast, nicht bereit“ (`rdy` falsch, `seen` -1, `sid` aus dem Kopf). Der neue Host zählt sie als `here`, aber nie als `ok`, und schickt ab da seinen Zustand; sie liest seinen Block und der Automat geht von `seek` nach `run`/`gather`. Ein alter Host hat keine `sid` im Kopf: sie bleibt in `seek` und schreibt nichts (LB7). Der Kopf wird einmal je Weltkopie gelesen (Marke `mp_apply_world`; Kopie 1,1 MB, 20 ms). `remote.json` vom letzten Mal löscht `mt_lobby_title_open`, sonst hielte die Joinerin den alten Zustand von vorgestern für den Host (und würde `legacy`).
 
 Titel-Zustand (neu, kleinstmöglich): `{ player_id, mver, sv, t, ti, lb }`. Bewusst **ohne** `location_id`, `whost`,
 `cal`, `clk`: Nichts davon gibt es auf dem Titel. Der Filter aus 0.3 erkennt ihn am ausdrücklichen Merkmal `ti: 1`
@@ -546,8 +548,8 @@ Ergebnisse kommen beim Lauf nach `tests/lab/TESTS.md`. Hilfen: `mp_lab_lobby`, `
 | Fall | Schritte | Erwartet | rot weil |
 |---|---|---|---|
 | LB6 | `a` drückt in der Lobby „Back“, danach „Open my farm“ erneut; einmal langsam, einmal so schnell, dass `b` den Abgang nicht sieht | `b` sieht „closed the lobby“, sucht weiter, findet die neue Lobby; ihr Bereit ist weg, auch im schnellen Lauf (neue `sid`), Start bei `a` gesperrt | neu |
-| LB7 | gemischte Versionen in beiden Richtungen (Laborschalter aus LS3 auf je einer Seite) | Ablauf wie in 1.5, keine Fehlerzeile | neu |
-| LB8 | `a` in der Welt, `b` sitzt fünf Minuten in der Lobby; `a` schläft | `a` beendet den Tag ohne Warten; `global.mp_partner` bei `a` bleibt leer; kein Geist, kein Bett-Warten, kein Szenen-Warten | ohne Filter zählt ihr Titel-Zustand als Partner |
+| LB7 | gemischte Versionen in beiden Richtungen (Laborschalter aus LS3 auf je einer Seite) | Ablauf wie in 1.5, keine Fehlerzeile | neu. **Ergebnis B2 (08.12.2026, Labor 4): grün.** Alter Host (`noblock true`, kein `sid` im Kopf): Joinerin bleibt `seek`, schreibt nichts (`out.json` entsteht nicht), Host sieht niemanden. Alte Joinerin (kein Block, kein Titel-Kanal): Host sieht niemanden. Ein alter Partner in der Welt kann keinen Titel-Zustand sehen, weil nur ein neuer Host (`sid` im Kopf) einen bekommt; ohne Filter (`nofilter`) zeigte das Labor, was sonst geschähe: Tagesende und Bett gesperrt, Fehlerzeilen `progress ghost failed` |
+| LB8 | `a` in der Welt, `b` sitzt fünf Minuten in der Lobby; `a` schläft | `a` beendet den Tag ohne Warten; `global.mp_partner` bei `a` bleibt leer; kein Geist, kein Bett-Warten, kein Szenen-Warten | ohne Filter zählt ihr Titel-Zustand als Partner. **Ergebnis B2 (08.12.2026, Labor 4): rot mit `nofilter`, grün mit Filter**, Zahlen in `tests/lab/TESTS.md` |
 | LB9 | `a` wählt Start, in der Wahl „Back“ | wieder in der Lobby, Rolle bleibt, `b` wieder `gather` | heute führt „Back“ auf Solo |
 | LB10 | ganzer Ablauf LB1 nur mit Tastatur, danach nur mit Gamepad | jeder Knopf erreichbar, Fokus sichtbar, Esc / B = „Back“ | neu |
 | LB11 | `a` lädt aus den Options über Steam ein (Steam-Attrappe des Labors) | Ergebnis in der Hinweiszeile, Lobby bleibt offen | `mp_invite_open` braucht heute das Einstellungsmenü |
@@ -562,7 +564,7 @@ Rückfall nach jedem Paket: Schalterfälle des Dorfbewohner-Syncs, SD-ST5 („Jo
 |---|---|---|---|
 | B0 (dieser Zweig) | Entwurf, reiner Kern mit Offline-Tests | Offline-Tests | `docs/PLAN-LOBBY.md`, `MpLobby.gml`, `tests/gml/` |
 | B1 (gebaut 08.12.2026, Labor 3 grün, nicht gemergt) | Regelblock in der Sitzung: `mt_rule`, Block in Zustand und Weltkopie (Kopf mit `rules` und `sid`), Übernahme, Co-op-Reiter, „Paused“ als Notiz statt Zusatz | LS1 bis LS6, dazu LS7 (Play alone), LS8 (Dorfbewohner) | `MpMenu.gml`, `MpManager.gml`, `MpWorld.gml`, `MpLobbyRun.gml` (neu; Laborhelfer in `MpLab.gml`), `eng.toml` |
-| B2 | Kanal auf dem Titel: Titel-Zustand schreiben und lesen, Filter in `mp_read_state`; noch ohne Bild | LB7, LB8 | `MpLobbyUi.gml`, `MpManager.gml` |
+| B2 (gebaut 08.12.2026, Labor 4 grün, nicht gemergt) | Kanal auf dem Titel: Titel-Zustand schreiben und lesen, Filter in `mp_read_state`; noch ohne Bild. Dazu der Gruß (3.2) und ein Takt-Aufruf in `mt_title_tick` | LB7, LB8 | `MpLobbyUi.gml`, `MpLobby.gml` (reiner Teil), `MpManager.gml`, `MpTitle.gml` (eine Zeile), Laborhelfer in `MpLab.gml` |
 | B3 | Lobby-Bild, Bereit, Start, Rückweg aus der Wahl | LB1, LB2, LB6, LB9, LB10, LB13 | `MpLobbyUi.gml`, `MpTitle.gml`, `eng.toml` |
 | B4 | Regeln in der Lobby ändern und sehen | LB4 | `MpLobbyUi.gml` |
 | B5 | Entfernen, Einladen | LB3, LB11 | `MpLobbyUi.gml`, `MpInvite.gml` |
@@ -643,3 +645,5 @@ und Plan-Schritt S51): Wer behebt, prüft nicht unabhängig. Weiter nicht gelauf
 - **Debug-Agent auf dem Titel:** `mp_lab_lobby` setzt voraus, dass der MMAPI-Agent dort antwortet; nicht geprüft. Sonst
   schreibt der Titel-Takt den Automaten in eine Labordatei.
 - **Alter Partner in der Welt sieht einen Titel-Zustand** (1.5): nur zwischen zwei Updates möglich, LB7 prüft es.
+  Stand nach Review B2 (08.12.2026): `sid` im Kopf heißt nur dann „der Host filtert `ti`“, wenn kein Zwischenstand von `release/1.0` zwischen `f196eb9` (B1, schreibt `sid`) und dem Merge von B2 ausgeliefert wird: keine Zwischenausgabe in diesem Fenster schneiden. LB7 deckt die Richtung „neuer Host in der Titel-Lobby, alte Joinerin noch in der Welt“ nicht; sie wird mit B3 erreichbar und kommt in die B3-Liste.
+- **B3-Auflagen aus dem Review B2:** (1) Beim Öffnen als Joinerin Marke `mp_apply_world` und Weltkopie nicht blind löschen, sondern neu anfragen (`mp_resync`, wie `mt_title_world_tick` ohne Verbindung), sonst grüßt sie mit der `sid` einer alten Kopie. (2) `global.mp_title_peer` ist die rohe Struktur des Partners; B6 liest sie nur über `mt_lobby_read`. (3) `mt_lobby_title_close` ruft der Titel-Ablauf auf, sonst bleibt der Titel-Zustand bis zur Stale-Zeit (15 s) sichtbar. (4) Der Titel-Ablauf (nicht `lab_title.json`) öffnet die Lobby; die Steuerdatei bleibt hinter dem Laborschalter.
