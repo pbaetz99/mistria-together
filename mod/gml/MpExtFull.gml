@@ -1,5 +1,5 @@
 // Extension PoC, lab 2 (spike/ext-full-a): placeholder figure "Wanderer" + 3-quest story. All texts are placeholders.
-//   figure  obj_mp_wanderer (own sprite spr_mt_wanderer), spawned in town on every client, walks between two points by the clock
+//   figure  obj_mp_wanderer (own sprites spr_npc_mt_wanderer_*, portrait spr_portrait_mt_wanderer_neutral), spawned in town on every client, walks between two points by the clock
 //   talk    T2 conversation mt_full_talk with 3 answers; the answer is written as the world fact mt_full_choice
 //   gift    Throw on the figure: own taste table, once a day, own hearts as the fact mt_full_hearts
 //   story   letter mt_full_letter -> q1 (talk) -> scene mt_full_scene (4.8 gate) -> q2 (3 wood) -> q3 (gift) -> reward + fact mt_full_done
@@ -12,7 +12,7 @@
 #macro MPF_POLL    30
 #macro obj_mp_wanderer object("obj_mp_wanderer")
 
-global.mp_extf = global[$ "mp_extf"] ?? { reg: false, f: 0, err: [], hooked: false, labreg: false, sprite: -1 };
+global.mp_extf = global[$ "mp_extf"] ?? { reg: false, f: 0, err: [], hooked: false, labreg: false, sprite: -1, own: false, sprs: {} };
 
 function mp_extf_log(_what, _e = undefined) {
     var _s = "[MOMI-MP] extf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
@@ -62,6 +62,8 @@ function mp_extf_speaker(_sp, _ctx) {
         var _cn = string(_ctx[$ "conversation_name"] ?? "");
         if _sp == undefined || (string_pos("mt_full", _cn) == 0 && !global.mp_extf[$ "in_talk"]) { return undefined; }
         _sp.name_key = function() { return local_wrap(MPF_NAME); };
+        var _pt = mp_extf_asset("spr_portrait_mt_wanderer_neutral");
+        if _pt != undefined { _sp.portrait_assets = function() { return { sprite: mp_extf_asset("spr_portrait_mt_wanderer_neutral"), override_sound: undefined, baby: undefined, effect: undefined }; }; }
         mp_probe("extf_speaker");
         return _sp;
     } catch (_e) { mp_extf_log("speaker", _e); return undefined; }
@@ -75,6 +77,25 @@ function mp_extf_hook() {
 }
 
 // ---------------------------------------------------------------- the figure
+
+// Own sprites (tools/make_figure_sprites.py, installed by MOMI because their meta names an atlas): idle/walk x south/north/east.
+function mp_extf_asset(_name) {
+    var _s = undefined;
+    try { _s = string_to_asset(_name); } catch (_e) { _s = undefined; }
+    return (_s == -1) ? undefined : _s;
+}
+
+function mp_extf_sprite(_kind, _dir) {
+    var _x = global.mp_extf, _k = _kind + "_" + _dir, _s = _x.sprs[$ _k];
+    if _s == undefined {
+        _s = mp_extf_asset("spr_npc_mt_wanderer_" + _k);
+        _x.own = _s != undefined;
+        if _s == undefined { _s = string_to_asset("spr_npc_seridia_priestess_idle_south"); } // stand-in while the own sprites are missing
+        _x.sprs[$ _k] = _s;
+        if _kind == "walk" && _dir == "east" { _x.sprite = _s; }
+    }
+    return _s;
+}
 
 // Two points in town; position is a pure function of the clock, so both clients see her at the same place.
 function mp_extf_points() {
@@ -219,6 +240,8 @@ function mp_lab_extf(_op = "status") {
     if _op == "inbox" { ANCHOR.spawn_menu(Menu.Inbox); }
     if _op == "talk" { _r = mp_extf_talk(instance_find(obj_mp_wanderer, 0)); }
     if _op == "gift" { _r = mp_extf_gift(); }
+    if _op == "face_off" { _x.face = undefined; }
+    if string_copy(_op, 1, 5) == "face_" && _op != "face_off" { _x.face = { kind: string_copy(_op, 6, 4), dir: string_delete(_op, 1, 10) }; } // face_walk_south, face_idle_west, ...
     if _op == "tp" && instance_number(obj_mp_wanderer) > 0 { var _w = instance_find(obj_mp_wanderer, 0); obj_ari.x = _w.x - 28; obj_ari.y = _w.y + 2; obj_ari.face_dir(point_direction(obj_ari.x, obj_ari.y, _w.x, _w.y)); }
     if _op == "skip" { MIST.scene_history.insert("adeline_quest_board"); }
     if _op == "reset" {
@@ -231,7 +254,7 @@ function mp_lab_extf(_op = "status") {
     } catch (_e) { _r = string(_e); }
     var _w2 = (instance_number(obj_mp_wanderer) > 0) ? instance_find(obj_mp_wanderer, 0) : undefined;
     return {
-        r: _r, reg: _x.reg, err: _x.err, spr: _x.sprite, figs: instance_number(obj_mp_wanderer),
+        r: _r, reg: _x.reg, err: _x.err, spr: _x.sprite, own: _x.own, cur: _x[$ "cur"], figs: instance_number(obj_mp_wanderer),
         fx: (_w2 != undefined) ? round(_w2.x) : -1, fy: (_w2 != undefined) ? round(_w2.y) : -1,
         ax: round(obj_ari.x), ay: round(obj_ari.y),
         mail: ARI.inbox.contains(MPF_LETTER), q1: QUEST_LOG.active.contains_key(MPF_Q1), q1n: QUESTS.get(MPF_Q1).tasks.count(), q2n: QUESTS.get(MPF_Q2).tasks.count(), q1s: (QUEST_LOG.active.contains_key(MPF_Q1) ? QUEST_LOG.active.get(MPF_Q1).current_stage : -1), q1d: QUEST_LOG.completed.contains(MPF_Q1),
