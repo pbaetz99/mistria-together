@@ -162,7 +162,8 @@ function mp_exs_after_talk(_fid, _key) {
 // ---------------------------------------------------------------- the poll
 
 function mp_exs_duo() { return mt_role() != "off" && mp_partner_connected() && is_struct(global[$ "mp_partner"]); }
-function mp_exs_decider() { return !mp_exs_duo() || mp_is_host(); }
+// Only the host or solo play decides, never the joiner (not even while the host is away: both sides would pay out, or stay stuck at stage 0).
+function mp_exs_decider() { return mt_role() != "join" && !mp_world_apply_pending(); }
 
 function mp_exs_pt(_n) {
     var _c = global.mp_exs.pts, _p = _c[$ _n];
@@ -222,6 +223,13 @@ function mp_exs_hello_step() {
     }
 }
 
+// A quest that is done while its fact is missing (the host was away when the joiner finished it, a save from before the fact): the fact only, no second payout.
+function mp_exs_catchup() {
+    if !mp_exs_decider() { return; }
+    if mp_exs_done(MPS_Q_TOGETHER) && !mp_exs_fact("mt_s1_done") { T2R.write("mt_s1_done", true); mp_exs_log("catch-up mt_s1_done"); }
+    if mp_exs_done(MPS_Q_HELLO) && !mp_exs_fact("mt_s1_hello_done") { T2R.write("mt_s1_hello_done", true); mp_exs_log("catch-up mt_s1_hello_done"); }
+}
+
 function mp_exs_heart_ok() {
     var _h = CLOCK.hour();
     return CURRENT_LOCATION_ID == string_to_location_id(MPD_LOC) && _h >= MPS_HEART_FROM && _h < MPS_HEART_TO && !mp_exs_fact("mt_s1_herz_done")
@@ -246,7 +254,7 @@ function mp_exs_tick() {
     if !_x.labreg { _x.labreg = true; mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "slice 1 AP5 village story: status / start / reset / fallback / plate / mail / scene / fact / sprite" }); }
     if !_x.hooked { _x.hooked = true; try { mmapi_filter("dialogue.speaker", mp_exs_speaker); } catch (_e) { mp_exs_log("hook", _e); } }
     if ++_x.f % MPS_POLL != 0 || !mp_ext_on() { return; }
-    try { mp_exs_board_register(); mp_exs_board_topup(); mp_exs_village_step(); mp_exs_hello_step(); mp_exs_heart_step(); } catch (_e) { mp_exs_log("tick", _e); }
+    try { mp_exs_board_register(); mp_exs_board_topup(); mp_exs_village_step(); mp_exs_hello_step(); mp_exs_catchup(); mp_exs_heart_step(); } catch (_e) { mp_exs_log("tick", _e); }
 }
 
 // ---------------------------------------------------------------- lab
