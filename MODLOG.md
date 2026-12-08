@@ -1157,3 +1157,13 @@ Arbeitsbaum `/home/baetz/.cache/mistria-wt/slice1`, Basis feat/rename-550 (00f11
 - Fehlversuch: ohne Rezept an `zz_mt_brot` meldet das Spiel beim Start einen Fehler; Rezept ergänzt.
 - Rauchprobe Labor 5 grün (tests/lab/runs/2026-12-08-slice1-ap0.md), Labor 5 aus `backup-slice1` zurückgesetzt, Unterschied leer.
 - REFINE LATER: Sammelplatz-Zahl Stadt a 32 gegen b 64 klären; Spenden über echte Kisten-Oberfläche; Z2 gegen Start ohne Erweiterung messen.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP4 Welt (Zweig spike/slice1-ap4, Basis 2497fca)
+
+Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch, Tiere im Gebiet `zz_mt_area` (Ort 88); Host setzt Kraut und Erz beim Tageswechsel (`mp_w_tick` in `MpExt.gml`). Bericht: tests/lab/runs/2026-12-08-slice1-ap4.md.
+- Regel: `mp_lab_role` nie zum Lesen aufrufen (Setter, setzt beide Rollen aus).
+- Regel: `noone` gibt es in der Mod-GML nicht, `undefined` nehmen.
+- Regel: E/Escape ohne offenes Fenster öffnet Bett, Speichern oder Pausenmenü; nach "I overslept..." genau einmal E.
+- Regel: Angeln braucht gehaltenen Druck (0,15 s); Biss-Fenster etwa 0,5 s.
+- Befund: Die Gebietskarte hat keine Wasserfläche (Boden gid 2869), Auswerfen dort geht nicht; Fisch deshalb am Hof-Fluss (Ort 32). Fischtest mit `mp_w_force`.
+- REFINE LATER: Fisch im Gebiet (Wasserebene), natürlicher Fang prüfen, Vogelverhalten, Windows, Samen L10.
