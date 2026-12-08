@@ -23,7 +23,7 @@ if [[ "$game_found" == 1 ]]; then rm -rf "$SAVE_ROOT/momi_mp/update"; fi
 ok 'Dienst und Verbindungsprogramm sind weg.'
 
 step '2/3  Mod entfernen'
-rm -rf "$MOD_DEST"
+rm -rf "$MOD_DEST" "$(dirname "$MOD_DEST")/MistriaTogetherExt"   # the optional extension package too, if it was copied in by hand
 ok 'Mod-Ordner entfernt.'
 
 step '3/3  Spiel ohne den Mod neu zusammensetzen (MOMI)'

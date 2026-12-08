@@ -58,6 +58,11 @@ else
   mkdir -p "$(dirname "$MOD_DEST")"
   cp -a "$MOD_SRC" "$MOD_DEST"
   ok 'Mod kopiert.'
+  # Optional extension package (extras/): only with --ext, or refreshed when it is installed already.
+  EXT_SRC="$HERE/extras/MistriaTogetherExt"; EXT_DEST="$(dirname "$MOD_DEST")/MistriaTogetherExt"
+  if [[ -d "$EXT_SRC" && ( " $* " == *" --ext "* || -d "$EXT_DEST" ) ]]; then
+    rm -rf "$EXT_DEST"; cp -a "$EXT_SRC" "$EXT_DEST"; ok 'Erweiterungspaket kopiert.'
+  fi
 fi
 
 step '4/6  Mod ins Spiel einbauen (MOMI)'

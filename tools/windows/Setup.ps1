@@ -1,5 +1,6 @@
 ﻿# Einrichtung für Fields of Mistria zu zweit (Windows). Wird von Setup.bat gestartet.
 # Spielstände werden nur gesichert (kopiert), nie verändert oder gelöscht.
+param([switch]$Ext)   # -Ext: optionales Erweiterungspaket (extras\MistriaTogetherExt) mit einbauen
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
 try {
@@ -70,6 +71,14 @@ try {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
         Ok 'Mod kopiert.'
+        # Optionales Erweiterungspaket: nur mit -Ext, oder wird erneuert, wenn es schon eingebaut ist.
+        $extSrc = Join-Path (Join-Path $PSScriptRoot 'extras') 'MistriaTogetherExt'
+        $extDest = Join-Path $modsDir 'MistriaTogetherExt'
+        if ((Test-Path -LiteralPath $extSrc) -and ($Ext -or (Test-Path -LiteralPath $extDest))) {
+            if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
+            Copy-Item -LiteralPath $extSrc -Destination $extDest -Recurse
+            Ok 'Erweiterungspaket kopiert.'
+        }
     }
 
     Step '4/6  Mod ins Spiel einbauen (MOMI)'
