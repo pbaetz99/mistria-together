@@ -9,6 +9,7 @@
         "ui.menu_closed",
         "local.missing",
         "object.interact",
-        "furniture.place_guard"
+        "furniture.place_guard",
+        "game.title_entered"
     ]
 }

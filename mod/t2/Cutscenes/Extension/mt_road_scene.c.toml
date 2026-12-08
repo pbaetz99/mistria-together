@@ -1,0 +1,10 @@
+[mt_road_scene]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Placeholder: The road is open again. Thank you both."
+next = "1"
+
+[mt_road_scene.1]
+portrait = "neutral"
+local = "Placeholder: Now we can finally go west."
