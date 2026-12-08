@@ -60,3 +60,47 @@ docs/ext-poc/ mit Vorsatz `entrance-`, nicht in diesem Zweig. Alle Texte sind Pl
 - Windows; Rückkehr beim Speichern/Laden mitten im Gebiet bleibt im Haus (siehe E6).
 - E mit gezieltem Blick auf den Bogen beim Interagieren (Hinein-Gehen getestet, E-Taste nur indirekt mitgelaufen); echter Fakt-Auslöser (hier per `mp_lab_ext fact`).
 - Grundlinie ohne Erweiterung für E9.
+
+## Nachlauf nach der Durchsicht (Commit fd4f08e)
+
+Gleiches Labor 3 (a Host, b Joinerin), Fotos mit Vorsatz `entrance-fix-` unter docs/ext-poc/ im Hauptprojekt, alle angesehen. Die Tabelle oben gilt für den
+Stand davor; die Fälle E1 bis E9 wurden mit dem neuen Bau wiederholt.
+
+### Befunde
+
+| Befund | Entscheidung | Wie belegt |
+|---|---|---|
+| H1 Partner ohne Feld `ext` oder alter Zustand der letzten Sitzung wurde sofort als Abweichung gewertet | behoben: `mp_ext_partner_ok` urteilt erst, wenn der Zähler des Partners sich bewegt hat (Muster von `mp_version_check`, `mp_seen_t[...].moved`) | b ohne ext (`mp_lab_ext_fake ""`): Log "ext mismatch" auf a, Eingang zu; vorher kein Urteil bei altem Zustand |
+| H2 Weltkopie eines Hosts mit anderer Ortsliste wurde angewendet (Orte als Zahlen) | behoben: Kopf von `world_snapshot.json` trägt `ext`, `mp_ext_snapshot_ok` überspringt fremde Kopien | Log "apply: copy skipped, the host's extension is not ours"; Kontrollkopie mit gleichem ext wird angewendet |
+| H3 Schlafzustand ohne ext | behoben (Code): `mp_write_sleep_state` schreibt `ext` | **im Labor nicht nachgestellt**, der Pfad ist derselbe Code wie H1 (`mp_read_state`); offen bis zu einem echten Lauf mit fremdem ext beim Schlafen |
+| M1 Host allein, Eingang | behoben: ohne verbundenen Partner bleibt der Eingang offen; ein verbundener Partner mit fremdem ext hält ihn zu | b auf Rolle off: a `open` true, hinein, zurück vor den Bogen, `gate` 1 (entrance-fix-m1-host-alone-back-a.png) |
+| M2 Tür-Box breiter als die Bogenöffnung | behoben: `MP_EXT_TR_W` 2 (32 px = Öffnung laut furniture.toml) | Eingang-Box x 1412 bis 1443, Unterkante 1775 (`at` in `mp_lab_ext status`) |
+| L1 `noted` leer = Partner ohne ext | behoben: `MP_EXT_NONE "-"` | Code, deckt E8 mit leerem ext ab |
+| M3, M4, L2, L4, `UdpVersion` | abgelehnt für diese Runde (REFINE LATER) | siehe unten |
+
+### Wiederholte Fälle (neuer Bau)
+
+| Fall | Ergebnis | Messung |
+|---|---|---|
+| E1 vor Freischalten | GEHT | `gate` 0, `open` false auf a und b, Fotos entrance-fix-e1-* |
+| E2/E3/E4 sichtbar, hinein, b folgt | GEHT | `gate` 1 auf beiden, beide `zz_mt_area` bei (23, 152 bis 232), Namensschilder sichtbar |
+| E5 zurück | GEHT | beide `town` (1426, 1783), Mitte der Tür-Box, 8 px unter der Unterkante; entrance-fix-e5-back-in-front-*; E-Taste am Bogen geht hinein (entrance-fix-e5-e-hint-a.png) |
+| E6 Speichern im Gebiet, Neustart, Laden | GEHT, gleiche Abweichung | `mp_lab_save_here` (Ort 88), Neustart beider Spiele mit `lab-up.sh`: Continue startet im Haus (Regel `deulo_mp_title_home_start`), Dorf: `gate` 1 auf beiden, hinein (zz_mt_area 23, 210) und hinaus (town 1426, 1783), Errors=0: entrance-fix-e6-after-load-gate-a.png, -in-a/b, -out-a/b |
+| E7 neuer Tag | GEHT | Ohnmacht um 2:00 auf beiden, Tagesende-Bildschirm, E, "I overslept", neuer Tag Fr 26.: `gate` 1 und `open` true auf beiden, hinein und hinaus ohne Fehler: entrance-fix-e7-near-*, -in-*, -out-* |
+| E8 b mit fremdem ext | GEHT, **simuliert**, Erwartung geändert | Meldung auf beiden Seiten, b geht auf Rolle off, a `err []`. Alt: "Eingang auf a weg". Neu: solange der Partner mit fremdem ext verbunden bleibt, ist der Eingang zu; verlässt er die Sitzung, ist a allein und der Eingang offen (M1) |
+| E9 Fehlerzeilen | GEHT | "failed to make": 0 in `log.txt` und `gs.out` von a und b; Errors=0 in der Leiste nach allen Läufen (einzige Ausnahme: ein Laborbefehl `mp_wayb_to` ohne Argument von mir, Errors=1 (call) auf a, nicht der Mod); `ext:tick FAILED`: 0 |
+
+### Funde und Regeln
+
+- **Regel:** Nie bei offenem Gespräch "fainted" (Aufwachen nach der Ohnmacht) einen Spieler ins Dorf versetzen: das Spiel stürzt in `ConversationDriver.gml:94`
+  (`bad object undefined`). Spielfehler, nicht der Mod; Ablauf in `2026-12-08-crash-b-town-scene-during-fainted.txt`. Dialoge mit E wegklicken, dann erst `mp_wayb_to`.
+- Der Rückweg im Gebiet: die Tür liegt am linken Rand, erreichbar mit `mp_wayb_tp 40 232` und A halten (1 s); bei y 280 löst sie im Labor nicht aus.
+- Beim Laden nach Neustart steht im Protokoll `Checksums test failed! Save has been tampered` (WARN, LoadGame.gml:3) auf a und b. Wahrscheinlich vom
+  Laborbefehl `mp_lab_save_here` (er schreibt `save_position` in die Datei); nicht weiter verfolgt, Spielstand lädt normal. Bitte beobachten.
+- Der Brief `mt_ext_poc_letter` fehlt beim ersten Laden weiter (`Inbox.gml:139`), wie oben beschrieben.
+
+### REFINE LATER
+
+- M3, M4, L2, L4 aus der Durchsicht (nicht blockierend, Schönheit und Härtung).
+- `UdpVersion` anheben, sobald der Zustand dauerhaft ein neues Feld trägt (jetzt schützt `ext` allein).
+- Echter Fakt-Auslöser statt `mp_lab_ext fact`, Brief beim ersten Laden, H3 mit echtem fremden Partner beim Schlafen nachstellen.
