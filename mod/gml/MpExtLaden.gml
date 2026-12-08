@@ -40,33 +40,15 @@ function mp_xl_visit(_store) {
     create_notification(ANCHOR.wrap_for_local(mp_xl_closed_text(_store, _st)), 240);
 }
 
-// The house: a second location (fiddle-free: momi/locations + tiled/rooms zz_mt_dorf_laden) with a door pair. Its door back is in its own map;
-// the door in is the game's obj_roomtransition under the area's point, made here so the area's map stays AP1's. On arrival from the house
-// the game found no transition here yet and used the safe position, so the figure is put one step in front of the new door (as MpExt does in town).
-#macro MPL_HOUSE "zz_mt_dorf_laden"
-#macro MPL_DOOR_DY 40   // the door's centre lies this far below the village point laden_haus, px (just under the blocked house footprint)
-function mp_xl_door_step(_p, _arrived) {
-    static _tr = undefined;
-    if _tr != undefined && instance_exists(_tr) { return; }
-    _tr = instance_create_layer(_p.x - 16, _p.y + MPL_DOOR_DY - 8, "Instances", object("obj_roomtransition"),
-        { destination_id: MPL_HOUSE, player_direction: DirectionAngle.Up, image_xscale: 2, image_yscale: 1 });
-    if _arrived && TAXI.location_last == string_to_location_id(MPL_HOUSE) { TAXI.place_player_in_room(Vec2((_tr.bbox_left + _tr.bbox_right) / 2, _tr.bbox_bottom + 8), DirectionAngle.Down); }
-}
-
-// The stands (points laden_kraemer, laden_schmied) and the house door (below laden_haus) live in the village only. Instances go with the room and a room can restart without game.room_changed
-// (a new day synced from the host reloads the area under the joiner), so mt_frame polls this instead of waiting for an event: the door every frame
-// (it must stand before the player is seen at the safe position for long), the stands twice a second.
+// The stands (points laden_kraemer, laden_schmied) live in the village only (the house door is a door of fiddle/mt_ext/tueren.toml, MpExtTueren.gml). Instances go with the room
+// and a room can restart without game.room_changed (a new day synced from the host reloads the area under the joiner), so mt_frame polls this instead of waiting for an event.
 function mp_xl_pt(_name) { return trellis_point_location_position(mp_ext_home() + "/" + _name).pos; }
 
 function mp_xl_tick() {
-    static _f = 0, _was = false, _pt = undefined;
+    static _f = 0;
     if !instance_exists(obj_ari) || !mp_ext_on() { return; }
-    var _in = CURRENT_LOCATION_ID == string_to_location_id(mp_ext_home()), _arrived = _in && !_was;
-    _was = _in;
-    if !_in { return; }
+    if CURRENT_LOCATION_ID != string_to_location_id(mp_ext_home()) { return; }
     try {
-        _pt ??= mp_xl_pt("laden_haus");
-        mp_xl_door_step(_pt, _arrived);
         if ++_f % 30 != 0 { return; }
         var _names = struct_get_names(mp_xl_shops());
         for (var _i = 0; _i < array_length(_names); _i++) {
@@ -148,12 +130,7 @@ function mp_xl_shop(_op = "open", _store = MPL_STORE_DEFAULT, _arg = "") {
         var _id = string_to_item_id(_arg == "" ? "zz_mt_eintopf" : _arg);
         return { known: ari_has_recipe_anywhere(_id) == true, unlock: ARI.recipe_unlocks[_id] == true, created: ARI.recipes_created[_id] == true, scrolls: ARI.inventory.item_id_quantity(ItemId.RecipeScroll) };
     }
-    if _op == "door" {   // put the player just under the house door (walk up to enter); "inside" = the door of the house to the outside
-        if CURRENT_LOCATION_ID == string_to_location_id(MPL_HOUSE) { obj_ari.x = 7 * 16; obj_ari.y = 11 * 16 - 20; return [obj_ari.x, obj_ari.y]; }
-        var _p = mp_xl_pt("laden_haus");
-        obj_ari.x = _p.x; obj_ari.y = _p.y + MPL_DOOR_DY + 14;
-        return [obj_ari.x, obj_ari.y];
-    }
+    if _op == "door" { return mp_extt_to(_store == MPL_STORE_DEFAULT ? "haus" : _store, 0, 14); }   // under a door of the table (default: the house door; arg = door id)
     if _op == "away" { T2R.write(mp_xl_shops()[$ _store].away, _arg == "on" || _arg == "1" || _arg == "true"); return mp_xl_state(_store); }
     if _op == "visit" { mp_xl_visit(_store); }
     if _op == "near" {   // _arg "dx,dy" = offset from the stand (default 0,20)
