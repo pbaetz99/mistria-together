@@ -90,7 +90,11 @@ try {
         Note 'Das Verbindungsprogramm vom automatischen Update bleibt.'
         # Still under its 4.x name: it moves to the new one (never deleted before the new name exists), then the old leftovers go.
         foreach ($pair in @(@($OldRelayExe, $RelayExe), @($OldWindowedExe, $WindowedExe))) {
-            if ((Test-Path -LiteralPath $pair[0]) -and -not (Test-Path -LiteralPath $pair[1])) { Move-Item -LiteralPath $pair[0] -Destination $pair[1] }
+            if (-not (Test-Path -LiteralPath $pair[0])) { continue }
+            # Both families on disk: the newer file (write time) wins, so an older exe never pushes out a newer one.
+            if (-not (Test-Path -LiteralPath $pair[1]) -or (Get-Item -LiteralPath $pair[0]).LastWriteTimeUtc -gt (Get-Item -LiteralPath $pair[1]).LastWriteTimeUtc) {
+                Move-Item -LiteralPath $pair[0] -Destination $pair[1] -Force
+            }
         }
         Remove-RelayFiles @($OldRelayExe, $OldWindowedExe)
     } else {

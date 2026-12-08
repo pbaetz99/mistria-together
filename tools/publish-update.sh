@@ -62,6 +62,10 @@ RELAY="$DIST/relay-linux/mt-relay"
   --relay-windowed "$DIST/relay-windows-fenster/mt-relay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
   --momi-version "$MOMI_VER" --momi-file "$MOMI_FILE" --momi-url "$MOMI_URL" --momi-sha256 "$MOMI_SHA" \
   --out "$BUNDLE" "${DRY[@]}" >/dev/null
+# Names that must not ship: the mod files that went into the bundle, and the bundle itself (the legacy bundle keys are the only allowed strings).
+"$ROOT/tools/check-names.sh" text --tree "$STAGE"
+"$ROOT/tools/check-names.sh" names --tree "$STAGE"
+"$ROOT/tools/check-names.sh" binary "$BUNDLE"
 # Mit dem eingebauten Schlüssel prüfen: fängt „Relay mit anderem oder ohne Schlüssel gebaut“, bevor ihr Relay alles ablehnen würde.
 INFO="$("$RELAY" update-verify "$BUNDLE")"
 ID="$(sed -n 's/.* id=\([0-9a-f]*\) .*/\1/p' <<<"$INFO")"

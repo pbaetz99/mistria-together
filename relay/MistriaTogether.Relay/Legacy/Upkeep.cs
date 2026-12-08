@@ -18,6 +18,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     DateTime _nextCopy = DateTime.MinValue, _nextCare = DateTime.MinValue;
     LegacyCopyResult? _copy;
     int _relinked;
+    bool _copiedOnce;
     string? _lastNote;
 
     /// <summary>Set when a rename is ready: the caller shuts down and hands over (<see cref="SelfRename.HandoffAsync"/>).</summary>
@@ -30,10 +31,13 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             try
             {
                 Tick();
-                await Task.Delay(PollEvery, ct);
+            }
+            catch (Exception ex) { _log($"upkeep failed: {ex.Message}"); }
+            try
+            {
+                await Task.Delay(PollEvery, ct); // outside the catch above: a Tick that always throws must not spin
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception ex) { _log($"upkeep failed: {ex.Message}"); }
         }
     }
 
@@ -59,13 +63,16 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             return;
         }
         _closedSince ??= now;
-        if (now - _closedSince < UpdateService.GameClosedFor || now - _startedAt < UpdateService.RelayAge)
-            return;
-        if (now >= _nextCopy)
+        // The first copy does not wait: a game that starts before the relay's first round would read a stale 4.x sidecar (plan 4.1, "Hin und Zurück").
+        // Only the rename needs the quiet time.
+        if (!_copiedOnce || (now - _closedSince >= UpdateService.GameClosedFor && now >= _nextCopy))
         {
+            _copiedOnce = true;
             _nextCopy = now + CopyEvery;
             Guarded("copy of the 4.x mod data", () => _copy = LegacyModData.Run(Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName, _clock, _log));
         }
+        if (now - _closedSince < UpdateService.GameClosedFor || now - _startedAt < UpdateService.RelayAge)
+            return;
         if (Idle())
         {
             var family = RelayExeNames.Of(exePath);
@@ -89,8 +96,8 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     bool IsOldExe(string path)
     {
         var old = RelayExeNames.Old.In(Path.GetDirectoryName(exePath)!);
-        var full = Path.GetFullPath(path);
-        return full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase);
+        var full = RelayExeNames.FullPath(path);
+        return full is not null && (full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase));
     }
 
     void Care()

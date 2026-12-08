@@ -20,6 +20,18 @@ public sealed record RelayExeNames(string Main, string Windowed)
         return null;
     }
 
+    /// <summary>The full path, or null for an empty or unusable one (a shortcut can have no file target).</summary>
+    public static string? FullPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+    }
+
     /// <summary>The main and the windowed exe of this family in <paramref name="dir"/>.</summary>
     public (string Main, string Windowed) In(string dir) => (Path.Combine(dir, Main), Path.Combine(dir, Windowed));
 }

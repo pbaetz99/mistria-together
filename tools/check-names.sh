@@ -17,16 +17,17 @@ PATTERN="$A|$B|DeU""lo|$C|(Mod|Nummer|mods/|Nexus Mods) ?802|Fields-of-Multiplay
 # Exceptions for the text run: legacy names that exist for the migration (plan section 1, "Alte Namen stehen nach 5.5.0 nur noch hier").
 # They fall away with 5.5.1 / 5.5.2. Paths are anchored regexes over the repo-relative path.
 TEXT_EXCEPT=(
-  '^mod/gml/MpLegacy\.gml$'
   '^relay/[^/]+/Legacy/LegacyNames\.cs$'
   '^relay/[^/]+\.Tests/Legacy[A-Za-z]*Tests\.cs$'
   '^relay/[^/]+\.Tests/(UpdateBundle|UpdateInstaller|InstanceLock|DiagReport)[A-Za-z]*Tests\.cs$'
-  '^tools/windows/Common\.ps1$'
+  '^(tools/windows/)?Common\.ps1$'  # also as it lies in a package folder (--tree)
   '^tools/check-names\.sh$'
   '^tools/rename-mt\.sh$'
 )
 # Strings the binary run lets through: bundle keys of the bridge (5.5.0 packs the old keys) and the legacy exe names.
-BINARY_ALLOW='relay/Momi''MpRelay(-mit-Fenster)?\.exe|Momi''MpRelay(-mit-Fenster)?\.exe(\.old|\.new|\.bad)?|Global.Momi''MpRelay-|Momi''MpRelay(-mit-Fenster)?'
+BINARY_ALLOW='relay/Momi''MpRelay(-mit-Fenster)?\.exe|Momi''MpRelay(-mit-Fenster)?\.exe(\.old|\.new|\.bad)?|Global.Momi''MpRelay-'
+# The bare stem (LegacyNames.RelayStem) passes only as a whole name: not as the start of a longer identifier or of a namespace ("<stem>.Update").
+BINARY_ALLOW_STEM='Momi''MpRelay(-mit-Fenster)?(?![A-Za-z0-9_]|\.[A-Z]|\.dll)'
 
 dir="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
@@ -65,7 +66,7 @@ run_binary() {
   local f bad=0 out
   for f in "$@"; do
     [[ -f $f ]] || { echo "binary: $f missing" >&2; bad=1; continue; }
-    out=$( { strings -a -n 4 "$f"; strings -a -el -n 4 "$f"; } 2>/dev/null | sed -E "s#$BINARY_ALLOW##g" | grep -oiE -- "$PATTERN" | sort | uniq -c || true )
+    out=$( { strings -a -n 4 "$f"; strings -a -el -n 4 "$f"; } 2>/dev/null | sed -E "s#$BINARY_ALLOW##g" | perl -pe "s/$BINARY_ALLOW_STEM//g" | grep -oiE -- "$PATTERN" | sort | uniq -c || true )
     if [[ -n $out ]]; then echo "binary: $f"; echo "$out"; bad=1; fi
   done
   (( bad )) && return 1

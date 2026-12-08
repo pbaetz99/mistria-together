@@ -2,7 +2,30 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
-## 08.12.2026 – 5.2.0-beta4.8 (Spur b48-int, Zweig int/5.2-beta4.8)
+## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
+
+- Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).
+- Behoben: M1 (Verknüpfung ohne Ziel), M2 (Undo löscht nur eigene Dateien), M3 (Schreibzeit statt Dateiversion, Setup.ps1 nicht gelaufen), M4 (sofortige erste Kopie plus Inhaltsmerker `.legacy-sync.json`, e9d756d), L1 bis L6. L7 bleibt offen für Frage 13 (im Plan vermerkt).
+- Prüfstand: `dotnet test` 658 + 18 grün (3 Läufe), `gmlcheck.sh` grün, `check-names.sh` text 0 / names 0.
+- Labor 9 (L2, L10, L10b, L14): bestanden; Details in `tests/lab/runs/2026-12-08-rename-550.md`. Wiederherstellung: `~/.cache/mistria-lab9/backup-r550b`, Diff leer.
+- Regel: Altänderung gewinnt über Inhalt, nicht nur über Alter; ein 5.5-Spiel, das vor dem Relay startet, liest einmal den alten Stand.
+- Offen: alle Windows-Fälle (L6, L7, L11 bis L13, Setup.ps1, COM-Verknüpfung, HandoffAsync, Care).
+- Nachlauf 2: 4.9 gemergt (795e17f), N2 und N3 behoben (zuletzt gesehener 4.x-Stand, Hash aus der Kopie mit FileShare.ReadWrite|Delete), dotnet test 660 + 18 grün (2 Läufe), Labor 9 L2, L10, L14 bestanden (`tests/lab/runs/2026-12-08-rename-550.md`, Rückspielung `backup-r550c`, Diff leer). N4 bis N6 im Plan vermerkt, nicht behoben.
+
+
+## 08.12.2026 – 5.2.0-beta4.9 (live seit 08.12.2026, Update seq 13; Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
+
+Live 08.12.2026 (Spur b49-release, Stand 8987f14, `int/5.2-beta4.9` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.8.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod` (Mod 5.2.0-beta4.9 im Spiel installiert), `tools/publish-update.sh` (seq 13, Bündel-ID a98d5e93…2278, gmlcheck 27 Dateien, Tests 607 + 18 grün, `update-verify` ok), `UPDATE_SEQ=13 tools/package.sh upload` (VERSION.txt, update-seq.txt und Linux-Relay in Proton Drive gleich lokal, SHA geprüft). Nicht geprüft: Auto-Update bei der Joinerin, Windows. Beide PCs zusammen aktualisieren (Mischbetrieb 4.8/4.9 verliert bei gleichzeitigem Einlegen weiter). Rückweg auf 4.8: Relay-Binär aus `.5.2b4.8.bak` zurück, Mod aus Stand b54066e per `tools/deploy.sh --prod`, Bündel seq 12 neu veröffentlichen geht nicht rückwärts (seq nur aufwärts), also als seq 14 mit Stand 4.8.
+
+Aufgebaut auf `release/5.2-beta4` (b54066e = 4.8 live), je `git merge --no-ff`, keine Konflikte. Version 5.2.0-beta4.9 (`manifest.json`, `MT_VERSION`; das Relay trägt keine eigene Versionsnummer). Inhalt:
+- `hotfix/tib-merge` (ca52706): Abgabekisten verlieren keine gleichzeitigen Einlagen mehr. Die Joinerin schickt nur den Unterschied (`p_tibd`), der Host wendet ihn an und gibt zurück, was nicht passt (`p_tibr`). Einzelheiten und Messung oben im Abschnitt „Abgabekisten verlieren gleichzeitige Einlagen“, Bericht `tests/lab/runs/2026-12-08-tib-fix.md`. Review-Auflage (a) umgesetzt: `p_tibr` steht in `mp_ev_person_once` (`MpMutations.gml`), eine Rückgabe kommt bei Weltkopie-Wiederholung nicht zweimal. Auflage (b) (echtes Kistenmenü bei der Joinerin) ist erfüllt: Laborlauf TB-M, Bericht `tests/lab/runs/2026-12-08-b49.md`; die Anzeige im offenen Menü hinkt der Änderung des Partners 0,6 bis 2 s nach, die Daten stimmen.
+- `fix/flaky-relay-test` (ec21362): `ClientSession.Dispose` entsorgte das `WriteLock`, ein wartender Sender hing, die Spieler-ID der Joinerin blieb bis zum Relay-Neustart gesperrt. Eine Zeile; erklärt auch den zeitabhängigen Test `DisconnectWithQueuedStatesNeverLocksOutThePlayerId`.
+- Alt gegen neu: Ein Partner mit 4.8 legt weiter nach dem alten Weg ein (ganzer Kisteninhalt, `p_tib`); gleichzeitiges Legen verliert dann wie in 4.8. Der volle Schutz gilt erst, wenn beide 4.9 haben (Zustandsfeld `tibd`).
+- Prüfstand: siehe Commit-Bericht dieser Spur (gmlcheck, `dotnet build -c Release`, `dotnet test`). Nicht geprüft: Windows, echtes altes 4.8-Binär, gleichzeitige Entnahme desselben Gegenstands aus demselben Platz.
+
+## 08.12.2026 – 5.2.0-beta4.8 (live seit 08.12.2026, Update seq 12; Spur b48-int, Zweig int/5.2-beta4.8)
+
+Live 08.12.2026 (Spur b48-release, Stand 77fca21, `int/5.2-beta4.8` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.7.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod`, `tools/publish-update.sh` (seq 12, Bündel-ID ad999390…3b54, gmlcheck und Tests grün), `UPDATE_SEQ=12 tools/package.sh upload` (VERSION.txt in Proton Drive gleich). Nicht geprüft: Auto-Update bei der Joinerin, Windows, echtes Steam-Relay. Rückweg: Abschnitt „Zurückrollen auf 4.7“.
 
 Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f69914), je `git merge --no-ff`: `feat/b48-scenes` (576f113), dann `feat/b48-steam` (26cc8db). Version 5.2.0-beta4.8 (`manifest.json`, `MT_VERSION`). Inhalt:
 - Dorfbewohner-Sync (npcsync2) standardmäßig an, mit Schalter „Sync villagers“ im Co-op-Menü (nur der Host schaltet); Konfigschlüssel `npc_sync3`.
@@ -1255,3 +1278,9 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Nicht gemessen: Fakten nach Speichern und Neuladen; Windows; dritte Spielerin; Mischversion 5.5.0/5.5.1; B4 (Zusammenführen) nicht Teil dieses Auftrags.
 - REFINE LATER: Fakten-Persistenz messen; Log-Zeile des Nachholens im Log finden.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-fixes` (zurückgespielt, Vergleich leer, assets.zip 66880db1, `ext_test` weg).
+
+### 08.12.2026 – Laborlauf Beta 4.9 (int/5.2-beta4.9, Labor 8)
+- Bericht `tests/lab/runs/2026-12-08-b49.md`: TB-M (echtes Kistenmenü, gleichzeitig, Rückgabe `tibd_back`/`tibr_got` 1/1), TB-1, RL-1 (17 Runden, kein "player_id already in use"), K1, K5, K8 bestanden; kein Mod-Fehler, nichts geändert.
+- Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
+- Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
+- REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).

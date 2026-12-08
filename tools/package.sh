@@ -46,6 +46,11 @@ cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
 # Names that must not ship (plan: plans/rename-mistria-together.md): only the legacy strings of the update bridge may be inside the binaries.
 "$ROOT/tools/check-names.sh" binary "$WIN/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe" "$LIN/mt-relay" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll  # single-file bundles are compressed: the dlls are the real check
+# The texts and file names inside the package folders (docs, scripts, mod) too, not only the binaries.
+for d in "$WIN" "$LIN"; do
+  "$ROOT/tools/check-names.sh" text --tree "$d"
+  "$ROOT/tools/check-names.sh" names --tree "$d"
+done
 # The folders of the 4.x packages are not touched here; say so, so that nobody uploads them next to the new ones by mistake.
 for old in "$DIST"/Mistria-M*-Windows "$DIST"/Mistria-M*-Linux; do
   [[ -d "$old" && "$old" != "$WIN" && "$old" != "$LIN" ]] && echo "Hinweis: $old ist ein altes Paket und wird nicht angefasst; nicht mit hochladen." >&2
