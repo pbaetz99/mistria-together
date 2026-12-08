@@ -541,23 +541,49 @@ function mp_prog_qown_settle(_q, _stage) {
     }
 }
 
+// Item counts of a turn-in box by item id. The box syncs as per-item deltas against the last common state, so two players
+// who put in at the same moment both count (a full snapshot lost one of them, lab ext-road R4).
+function mp_prog_tib_counts(_inv) {
+    var _o = {};
+    for (var _i = 0; _i < _inv.size(); _i++) {
+        var _s = _inv.slot(_i);
+        if (_s.item == undefined || _s.count <= 0) { continue; }
+        var _k = string(_s.item.item_id);
+        _o[$ _k] = (_o[$ _k] ?? 0) + _s.count;
+    }
+    return _o;
+}
+
 function mp_prog_tib_poll() {
     var _st = mp_progress_state();
+    _st.tibc = _st[$ "tibc"] ?? {};
     var _ks = QUEST_LOG.active.keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _aq = QUEST_LOG.active.get(_ks[_i]);
         var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
         for (var _b = 0; _b < array_length(_bs); _b++) {
-            var _r = mp_prog_box_node(_bs[_b]);
-            if (_r == undefined || _r.node[$ "inventory"] == undefined) { continue; }
             var _key = string(_ks[_i]) + ":" + string(_b);
-            var _sig = mp_inventory_sig(_r.node.inventory);
-            if (_st.tib[$ _key] == undefined) {
-                _st.tib[$ _key] = _sig;
-            } else if (_st.tib[$ _key] != _sig) {
-                _st.tib[$ _key] = _sig;
-                mp_emit_event({ k: "p_tib", q: _ks[_i], j: _b, inv: _r.node.inventory.serialize() });
+            var _r = mp_prog_box_node(_bs[_b]);
+            if (_r == undefined || _r.node[$ "inventory"] == undefined) {
+                struct_remove(_st.tib, _key); struct_remove(_st.tibc, _key);  // box gone (turned in): a new box starts from nothing
+                continue;
             }
+            var _cnt = mp_prog_tib_counts(_r.node.inventory), _base = _st.tibc[$ _key];
+            if (_base == undefined) {
+                _st.tibc[$ _key] = _cnt;
+                _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
+                continue;
+            }
+            var _d = {}, _any = false, _names = array_concat(struct_get_names(_cnt), struct_get_names(_base));
+            for (var _n = 0; _n < array_length(_names); _n++) {
+                var _diff = (_cnt[$ _names[_n]] ?? 0) - (_base[$ _names[_n]] ?? 0);
+                if (_diff != 0) { _d[$ _names[_n]] = _diff; _any = true; }
+            }
+            if (!_any) { continue; }
+            _st.tibc[$ _key] = _cnt;
+            _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
+            // inv stays for a partner on an older build (it applies the snapshot); a new one applies d
+            mp_emit_event({ k: "p_tib", q: _ks[_i], j: _b, inv: _r.node.inventory.serialize(), d: _d });
         }
     }
 }
@@ -700,12 +726,31 @@ function mp_prog_on_tib(_ev) {
     if (_ev.j >= array_length(_bs)) { return; }
     var _r = mp_prog_box_node(_bs[_ev.j]);
     if (_r == undefined || _r.node[$ "inventory"] == undefined) { return; }
+    var _st = mp_progress_state(), _key = string(_ev.q) + ":" + string(_ev.j);
+    _st.tibc = _st[$ "tibc"] ?? {};
+    var _d = _ev[$ "d"];
+    if (is_struct(_d)) {
+        // deltas: add what the partner put in, take out what she took; what this side did since the last poll stays pending
+        var _base = _st.tibc[$ _key] ?? mp_prog_tib_counts(_r.node.inventory), _names = struct_get_names(_d);
+        for (var _n = 0; _n < array_length(_names); _n++) {
+            var _v = _d[$ _names[_n]];
+            if (!is_real(_v) || floor(_v) == 0 || abs(_v) > 9999) { continue; }
+            _v = floor(_v);
+            try {
+                if (_v > 0) { _r.node.inventory.add(real(_names[_n]), _v); } else { _r.node.inventory.remove(real(_names[_n]), -_v); }
+                _base[$ _names[_n]] = max(0, (_base[$ _names[_n]] ?? 0) + _v);
+            } catch (_e) { mp_prog_err("tib delta", _e); }
+        }
+        _st.tibc[$ _key] = _base;
+        return;
+    }
     _r.node.inventory.deserialize(_ev.inv);
     for (var _si = 0; _si < _r.node.inventory.size(); _si++) {
         var _sl = _r.node.inventory.slot(_si);
         if (_sl.item == undefined) { _sl.count = 0; }
     }
-    mp_progress_state().tib[$ (string(_ev.q) + ":" + string(_ev.j))] = mp_inventory_sig(_r.node.inventory);
+    _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
+    _st.tibc[$ _key] = mp_prog_tib_counts(_r.node.inventory);
 }
 
 // ---------------------------------------------------------------- museum + seals

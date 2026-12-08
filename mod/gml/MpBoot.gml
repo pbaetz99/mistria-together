@@ -58,6 +58,7 @@ function deulo_multiplayer_frame() {
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     mp_extf_tick(); // extension PoC lab 2 (MpExtFull.gml): placeholder figure and story, Solo too
+    mp_extr_tick(); // extension PoC lab 5 (MpExtRoad.gml): broken road, Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     deulo_mp_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     mp_job_done("f_pre", _t); _t = get_timer();
