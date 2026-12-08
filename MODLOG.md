@@ -1218,3 +1218,14 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund: Getrennte Einzel-Fertigstellung von `together` wird nicht nachgeholt, naiver Fix zahlt die gemeinsame Kasse doppelt.
 - REFINE LATER: Nachholen der gemeinsamen Quest nach Wiederverbinden; Platten-Aussehen; Q6-Ortsbedingung messen; Brett nur im Dorf zeigen; Vorlagen von einem Werkzeug lesen lassen; Windows; dritte Spielerin.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-merge2`.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP6 Härtung (Zweig spike/ext-slice1, Labor 3)
+
+- Bericht `tests/lab/runs/2026-12-08-slice1-ap6.md`, Fotos `docs/ext-poc/slice1/ap6-*`. Bestanden: M1 Kartenseite, S1 Schlafen/Laden im Dorf, S2 Beitritt mitten in Reparatur und Quests, S3 Weltkopie im Dorf, V1b andere Erweiterung (Meldung, Rolle aus). V1a (Joinerin ohne Erweiterung): Host geschützt, Befund unten. V2: Spielstand nach der Freischaltung ohne Mod gibt "Invalid Save", kein Absturz, nichts repariert.
+- Korrektur: `mp_wayb_map_links` setzt das Dorf an die erste Stelle des Nord-Pfeils der Stadt, weitere zugefügte Reiter hängen östlich; vorher war das Dorf bei zwei zugefügten Reitern nicht durch Blättern erreichbar.
+- Regel: Nach `lab-up` auf a und b je einmal E vor `goto`/`tp` ("I overslept..." sperrt auch die Weltkopie der Joinerin).
+- Regel: Mischversion = eigene Spielkopie mit eigenem `assets.zip` und eigenem `MISTRIA_LAB_HOME`; `tools/deploy.sh <Checkout>` mit `git archive` des alten Stands.
+- Regel: Titelmenü ohne Mod hat sechs Knöpfe (Continue bei y 340), mit Mod sieben (y 294).
+- Befund: Der Host schickt einer Joinerin ohne Erweiterung trotzdem die Weltkopie; sie schreibt danach einen Spielstand, den ihr Stand nicht mehr lädt. `mver` ist gleich (5.5.0) und fängt es nicht ab.
+- REFINE LATER: Host schickt keine Weltkopie an einen Zustand ohne passende Fähigkeit (`mp_ext_partner_ok` vor dem Ausliefern fragen); Gegenrichtung (neue Joinerin an altem Host) messen; Beitritt mitten in `mt_s1_together`; Joinerin nach der Weltkopie auf den Aufbaupunkt gesetzt (sichtbar, kein Fehler).
+- Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-ap6` (zurückgespielt, Vergleich leer).
