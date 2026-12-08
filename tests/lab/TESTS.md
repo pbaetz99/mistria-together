@@ -1866,12 +1866,14 @@ Im Labor gelaufen 07.12.2026 (Spur b48s-diag, Bericht `tests/lab/runs/2026-12-07
 - Schritte: (a) beide Spieler wechseln den Raum und schlafen (Tageswechsel); (b) Config `diag_reports` auf false, Spiel neu starten, DG2 wiederholen; (c) alle Berichte beider Seiten mit grep nach dem Labor-Home-Pfad, der Labor-IP und dem Join-Code durchsuchen; (d) alter Host (r52b4) mit neuer Joinerin: DG2.
 - Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende) und kein Bericht beim Tageswechsel (Ruhe auch nach Kalenderwechsel); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter. Zusatz: Relay von b neu starten, derselbe Bericht kommt nicht doppelt.
 - Ergebnis 07.12.2026: (a) Fehler, behoben (278fe14): der Tageswechsel (Stillstand 1503 ms beim Aufwachen) löste `hitch` und `frame` aus, jetzt zählt ein Kalenderwechsel wie ein Raumwechsel; danach zwei Tageswechsel ohne Bericht. (b) OK (Schalter aus, Neustart, nichts gesendet). (c) OK (Pfad, Benutzername auch mit Leerzeichen, IP, Join-Code, Steam-Kennung; Dateien 5 bis 6,5 KB, Grenze 64 KB). (d) OK mit altem Host-Relay. Relay-Neustart OK.
-- Offen: ein Platz in `diag_out.json` (ein folgender Bericht binnen 3 s überschreibt den vorigen).
+- Offen war: ein Platz in `diag_out.json`; geschlossen in S03 (DG6).
 - Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG. Ergebnis 07.12.2026: `diag_feed` 54 µs im Mittel je 0,5-s-Zug (Spitze 91 µs), `ta` an 502 bis 523 gegen aus 513 (sauberes Paar): kein Anstieg.
 
 ### DG6 Zwei Mod-Berichte binnen 3 s
 - Schritte: auf b `mp_lab_diag_log mod <text>` (Art `mod_error`), 0,3 s später das Spiel von b 0,45 s per SIGSTOP/SIGCONT anhalten (Art `hitch`); beide landen vor der nächsten Abfrage des Relays (3 s, Ruhezeit 1 s) in `diag_out.json`.
 - Erwartet: `diag_out.json` ist eine Liste mit zwei Berichten (ein einzelner Bericht bleibt ein Objekt, damit ein älteres Relay ihn liest); b und der Host haben beide Berichte (Host 10 s versetzt wegen der Sendepause); die Datei ist danach weg.
+- Prüfpunkt (Review S03): das letzte `pf.ms` jedes Berichts liegt nicht über `up_s * 1000 + 500` und die beiden Berichte tragen verschiedene Ringe (die Einträge der Liste sind fertiger Text, kein Objekt, das sich weiter ändert).
+- Wiederholung 08.12.2026 nach dem Review: PASS, `mod_error` (`up_s` 105, letztes `pf.ms` 105422) und `hitch` (`up_s` 106, 106734) bei b und Host gleich; vorher trug der erste den Ring des zweiten.
 - Ergebnis 08.12.2026 (s03, Labor 7): PASS, beide bei b 13:13:32, beim Host 13:13:32 und 13:13:42. Relay-Tests `TwoModReportsInOneFile…`, `AListThatWasNotDeletedInTime…` (rot vor der Änderung).
 
 ### DG7 Relay-Neustart, kein Doppelbericht

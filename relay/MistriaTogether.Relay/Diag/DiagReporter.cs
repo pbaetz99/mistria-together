@@ -148,7 +148,7 @@ public sealed partial class DiagReporter
         catch { return null; }
     }
 
-    /// <summary>The mod's reports if its file is new (by write time), settled and within the size cap: a JSON list of objects, or one object (older mods). Each (seq, up_s) is taken once.</summary>
+    /// <summary>The mod's reports if its file is new (by write time), settled and within the size cap: a JSON list of objects, or one object (older mods). Each (run, seq, up_s) is taken once.</summary>
     List<JsonObject> TakeModReports()
     {
         try
@@ -172,11 +172,11 @@ public sealed partial class DiagReporter
             if (File.GetLastWriteTimeUtc(_outPath) == written)
                 File.Delete(_outPath);
             var parsed = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 16 });
-            var all = parsed is JsonArray list ? list.OfType<JsonObject>().ToList() : parsed is JsonObject one ? [one] : [];
+            var all = parsed is JsonArray list ? list.OfType<JsonObject>().TakeLast(8).ToList() : parsed is JsonObject one ? [one] : [];
             // The mod may have rewritten the list (old reports plus a new one) between this read and the delete above.
             if (_takenReports.Count > 256)
                 _takenReports.Clear();
-            return all.Where(r => _takenReports.Add($"{r["seq"]}/{r["up_s"]}")).ToList();
+            return all.Where(r => _takenReports.Add($"{r["run"]}/{r["seq"]}/{r["up_s"]}")).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

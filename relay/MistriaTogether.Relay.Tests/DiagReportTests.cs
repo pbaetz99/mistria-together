@@ -267,6 +267,20 @@ public sealed class DiagReportTests : IDisposable
     }
 
     [Fact]
+    public async Task ASameSeqAfterAGameRestartIsANewReport()
+    {
+        Control("{\"mode\":\"host\"}");
+        var r = New();
+        File.WriteAllText(OutPath, "{\"v\":1,\"run\":100,\"seq\":1,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"a\"}");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        Assert.Equal(1, await r.PollAsync(default));
+        _now += TimeSpan.FromMinutes(5); // clears the per-kind rate gate
+        File.WriteAllText(OutPath, "{\"v\":1,\"run\":200,\"seq\":1,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"a\"}");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        Assert.Equal(1, await r.PollAsync(default));
+    }
+
+    [Fact]
     public async Task ScrubAlsoRemovesTheCodeGivenOnTheCommandLine()
     {
         Control("{\"mode\":\"join\",\"ip\":\"my-host.example\",\"join_code\":\"file-code-1\"}");
