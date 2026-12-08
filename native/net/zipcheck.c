@@ -1,5 +1,5 @@
-/* zipcheck.h: the end records, the central directory and the stored entries of a zip archive. Every offset and length comes
- * from the file and is checked against the file before it is used. */
+/* zipcheck.h: the end records, the central directory and the entries of a zip archive, stored or deflated. Every offset and
+ * length comes from the file and is checked against the file before it is used. */
 #include "zipcheck.h"
 #include "mp_err.h"
 #include <string.h>
@@ -121,8 +121,9 @@ static int next_entry(mp_zipcheck *z)
         return 0;
     }
     data = (uint64_t)start + sizeof l + le16(l + 26) + le16(l + 28);
-    if ((flags & 1u) || method != 0 || packed != size || packed == 0xffffffffu) {
-        z->skipped++;   /* shortcut: compressed, encrypted or zip64-sized entries are not summed (no inflate here); add one when MOMI's output turns out to hold them */
+    if ((flags & 1u) || packed == 0xffffffffu || size == 0xffffffffu || (method == 0 ? packed != size : method != 8)
+        || (method == 8 && (packed > MP_ZIPCHECK_INFLATE_MAX || size > MP_ZIPCHECK_INFLATE_MAX))) {
+        z->skipped++;   /* encrypted, zip64 sizes, a method that is neither stored nor deflated, or too long to inflate in one call */
         return 0;
     }
     if (data > z->data_end || packed > z->data_end - data)
@@ -131,7 +132,241 @@ static int next_entry(mp_zipcheck *z)
     z->left = packed;
     z->crc = 0xffffffffu;
     z->want = le32(h + 16);
+    z->size = size;
+    z->deflated = method == 8;
     return 1;
+}
+
+/* ---------- inflate (RFC 1951): what MOMI adds to assets.zip is deflated. The bytes that come out are summed and kept only as
+ * the 32 KiB a match can point back into. One entry per call; next_entry has bounded its two lengths. ---------- */
+
+typedef struct inf {
+    mp_zipcheck *z;
+    uint8_t *io;
+    size_t cap, at, have;   /* io[at..have): packed bytes that were read and are not used yet */
+    uint32_t bits;          /* nbits bits of the stream, the next one lowest; never more than 7 between two calls of in_bits */
+    int nbits, io_failed;
+    uint64_t out;           /* bytes that came out */
+} inf;
+/* a canonical code: how many codes there are of each length, and the symbols in the order of their codes */
+typedef struct huff { uint16_t count[16], symbol[288]; } huff;
+
+static int in_byte(inf *s)   /* the next packed byte, -1: there is none */
+{
+    mp_zipcheck *z = s->z;
+    if (s->at == s->have) {
+        size_t n = z->left < s->cap ? (size_t)z->left : s->cap;
+        if (n == 0)
+            return -1;
+        if (plat_fs_pread(&z->f, z->pos, s->io, n) != MP_OK) {
+            s->io_failed = 1;
+            return -1;
+        }
+        z->pos += n;
+        z->left -= n;
+        s->at = 0;
+        s->have = n;
+    }
+    return s->io[s->at++];
+}
+
+static int in_bits(inf *s, int n)   /* n bits (0 to 16) as a number, -1: the stream ended */
+{
+    while (s->nbits < n) {
+        int b = in_byte(s);
+        if (b < 0)
+            return -1;
+        s->bits |= (uint32_t)b << s->nbits;
+        s->nbits += 8;
+    }
+    uint32_t v = s->bits & ((1u << n) - 1u);
+    s->bits >>= n;
+    s->nbits -= n;
+    return (int)v;
+}
+
+static int out_byte(inf *s, uint8_t b)   /* -1: more comes out than the directory says */
+{
+    mp_zipcheck *z = s->z;
+    if (s->out >= z->size)
+        return -1;
+    z->win[s->out++ & (sizeof z->win - 1u)] = b;
+    z->crc = CRC[(z->crc ^ b) & 0xffu] ^ (z->crc >> 8);
+    return 0;
+}
+
+/* len[i] (0 to 15) is the code length of symbol i. 0: a complete code (or none at all), > 0: codes are left over, < 0: the
+ * lengths name more codes than there are */
+static int huff_build(huff *h, const uint8_t *len, int n)
+{
+    uint16_t offs[16];
+    int left = 1;
+    memset(h->count, 0, sizeof h->count);
+    for (int i = 0; i < n; i++)
+        h->count[len[i]]++;
+    if (h->count[0] == n)
+        return 0;   /* no code: huff_decode finds nothing */
+    for (int l = 1; l < 16; l++) {
+        left = (left << 1) - h->count[l];
+        if (left < 0)
+            return left;
+    }
+    offs[1] = 0;
+    for (int l = 1; l < 15; l++)
+        offs[l + 1] = (uint16_t)(offs[l] + h->count[l]);
+    for (int i = 0; i < n; i++)
+        if (len[i])
+            h->symbol[offs[len[i]]++] = (uint16_t)i;
+    return left;
+}
+
+static int huff_decode(inf *s, const huff *h)   /* the next symbol, -1: the stream ended or holds a code that is none */
+{
+    int code = 0, first = 0, index = 0;
+    for (int l = 1; l < 16; l++) {
+        int b = in_bits(s, 1), count = h->count[l];
+        if (b < 0)
+            return -1;
+        code |= b;
+        if (code - count < first)
+            return h->symbol[index + (code - first)];
+        index += count;
+        first = (first + count) << 1;
+        code <<= 1;
+    }
+    return -1;
+}
+
+static int inf_codes(inf *s, const huff *lc, const huff *dc)   /* the literals and matches of one block up to its end code */
+{
+    static const uint16_t LBASE[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
+    static const uint8_t LEXT[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+    static const uint16_t DBASE[30] = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
+    static const uint8_t DEXT[30] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+    for (;;) {
+        int sym = huff_decode(s, lc), e, d;
+        if (sym < 0)
+            return -1;
+        if (sym < 256) {
+            if (out_byte(s, (uint8_t)sym) != 0)
+                return -1;
+            continue;
+        }
+        if (sym == 256)
+            return 0;
+        if ((sym -= 257) >= 29 || (e = in_bits(s, LEXT[sym])) < 0)
+            return -1;
+        int len = LBASE[sym] + e;
+        if ((d = huff_decode(s, dc)) < 0 || d >= 30 || (e = in_bits(s, DEXT[d])) < 0)
+            return -1;
+        uint64_t dist = (uint64_t)DBASE[d] + (unsigned)e;
+        if (dist > s->out)
+            return -1;   /* points before the first byte */
+        while (len--)
+            if (out_byte(s, s->z->win[(s->out - dist) & (sizeof s->z->win - 1u)]) != 0)
+                return -1;
+    }
+}
+
+static int inflate(inf *s)   /* 0: the stream ended as a stream must, -1: it is damaged or cut off (or io_failed) */
+{
+    static const uint8_t ORDER[19] = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
+    huff lc, dc;
+    uint8_t len[320];   /* 286 + 30 code lengths at most */
+    int last, type;
+    do {
+        if ((last = in_bits(s, 1)) < 0 || (type = in_bits(s, 2)) < 0)
+            return -1;
+        if (type == 0) {   /* stored: from the next whole byte on, its length twice (the second time inverted), then the bytes */
+            int b[4];
+            s->bits = 0;
+            s->nbits = 0;
+            for (int i = 0; i < 4; i++)
+                if ((b[i] = in_byte(s)) < 0)
+                    return -1;
+            unsigned n = (unsigned)b[0] | (unsigned)b[1] << 8;
+            if (n != (~((unsigned)b[2] | (unsigned)b[3] << 8) & 0xffffu))
+                return -1;
+            while (n--) {
+                int c = in_byte(s);
+                if (c < 0 || out_byte(s, (uint8_t)c) != 0)
+                    return -1;
+            }
+        } else if (type == 1) {   /* the fixed codes */
+            memset(len, 8, 144);
+            memset(len + 144, 9, 112);
+            memset(len + 256, 7, 24);
+            memset(len + 280, 8, 8);
+            (void)huff_build(&lc, len, 288);
+            memset(len, 5, 30);
+            (void)huff_build(&dc, len, 30);
+            if (inf_codes(s, &lc, &dc) != 0)
+                return -1;
+        } else if (type == 2) {   /* codes of this block: their lengths come first, themselves coded */
+            int nlen = in_bits(s, 5), ndist = in_bits(s, 5), ncode = in_bits(s, 4), i, e;
+            if (nlen < 0 || ndist < 0 || ncode < 0 || (nlen += 257) > 286 || (ndist += 1) > 30)
+                return -1;
+            memset(len, 0, 19);
+            for (i = 0; i < ncode + 4; i++) {
+                if ((e = in_bits(s, 3)) < 0)
+                    return -1;
+                len[ORDER[i]] = (uint8_t)e;
+            }
+            if (huff_build(&lc, len, 19) != 0)
+                return -1;
+            for (i = 0; i < nlen + ndist;) {
+                int sym = huff_decode(s, &lc), rep, v = 0;
+                if (sym < 0)
+                    return -1;
+                if (sym < 16) {
+                    len[i++] = (uint8_t)sym;
+                    continue;
+                }
+                if (sym == 16) {   /* the last length again, 3 to 6 times */
+                    if (i == 0 || (rep = in_bits(s, 2)) < 0)
+                        return -1;
+                    v = len[i - 1];
+                    rep += 3;
+                } else if ((rep = in_bits(s, sym == 17 ? 3 : 7)) < 0) {
+                    return -1;
+                } else {
+                    rep += sym == 17 ? 3 : 11;   /* zeros */
+                }
+                if (i + rep > nlen + ndist)
+                    return -1;
+                while (rep--)
+                    len[i++] = (uint8_t)v;
+            }
+            if (len[256] == 0)
+                return -1;   /* no end code */
+            /* codes may be left over only when there is a single one */
+            if ((e = huff_build(&lc, len, nlen)) < 0 || (e > 0 && nlen - lc.count[0] != 1))
+                return -1;
+            if ((e = huff_build(&dc, len + nlen, ndist)) < 0 || (e > 0 && ndist - dc.count[0] != 1))
+                return -1;
+            if (inf_codes(s, &lc, &dc) != 0)
+                return -1;
+        } else {
+            return -1;
+        }
+    } while (!last);
+    return 0;
+}
+
+static int inflate_entry(mp_zipcheck *z, uint8_t *io, size_t cap)
+{
+    inf s;
+    memset(&s, 0, sizeof s);
+    s.z = z;
+    s.io = io;
+    s.cap = cap;
+    if (inflate(&s) != 0)
+        return s.io_failed ? MP_E_IO : broken(z, "a compressed entry cannot be unpacked");
+    if (s.out != z->size || z->left != 0 || s.at != s.have)
+        return broken(z, "a compressed entry is not as long as the directory says");
+    if ((z->crc ^ 0xffffffffu) != z->want)
+        return broken(z, "an entry's bytes do not match its checksum");
+    return MP_OK;
 }
 
 int mp_zipcheck_step(mp_zipcheck *z, uint8_t *io, size_t cap, uint64_t budget)
@@ -147,6 +382,15 @@ int mp_zipcheck_step(mp_zipcheck *z, uint8_t *io, size_t cap, uint64_t budget)
                 return rc;
             z->in_entry = rc;
             budget -= budget < MP_ZIPCHECK_ENTRY_COST ? budget : MP_ZIPCHECK_ENTRY_COST;
+            continue;
+        }
+        if (z->deflated) {
+            uint64_t cost = z->left + z->size;
+            int rc = inflate_entry(z, io, cap);
+            if (rc != MP_OK)
+                return rc;
+            z->in_entry = 0;
+            budget -= budget < cost ? budget : cost;
             continue;
         }
         size_t n = z->left < cap ? (size_t)z->left : cap;

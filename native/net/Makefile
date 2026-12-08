@@ -17,7 +17,7 @@ FUZZ_SECONDS ?= 30
 B = build
 TP = ../third_party
 
-LIB_SRC = $(filter-out %_win.c,$(wildcard *.c))# *_win.c (plat_win.c, install_win.c) belong to the Windows build (AP3)
+LIB_SRC = $(filter-out %_win.c,$(wildcard *.c))# *_win.c (plat_win.c, plat_proc_win.c, install_win.c) belong to the Windows build (AP3)
 TP_SRC = monocypher/monocypher.c monocypher/optional/monocypher-ed25519.c \
          $(patsubst $(TP)/%,%,$(wildcard $(TP)/bearssl/src/int/*.c $(TP)/bearssl/src/hash/*.c $(TP)/bearssl/src/codec/*.c))
 HDR = $(wildcard *.h)
@@ -97,13 +97,17 @@ fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 # win/include/ replaces the libc headers, so a libc function that rt_win.c does not supply fails at compile time, not at load time.
 W = $(B)/win
 WCC = $(CC) --target=x86_64-pc-windows-msvc
-WSRC = $(filter-out %_linux.c,$(wildcard *.c))
+# The install step (S20) is not part of mpnet.dll until S17 hooks it in: its objects go into the test programs only, so the
+# product imports no CreateProcessW before gate A0.5 has said what Defender makes of it (win/allowed-imports.txt, "install").
+WINSTALL = install_win.c install_check.c zipcheck.c plat_proc_win.c
+WSRC = $(filter-out %_linux.c $(WINSTALL),$(wildcard *.c))
 WINC = -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include -Iwin/include $(INC)
 # product hardening (README, Haertung des Produktbaus): /GS cookie (win/rt_win.c supplies it), CFG checks, zeroed locals
 WCF = -ffreestanding -fno-builtin -fshort-wchar -std=c11 -O2 $(WINC) -fstack-protector-strong -ftrivial-auto-var-init=zero -Xclang -cfguard
 WLD = /nodefaultlib /dynamicbase /nxcompat /highentropyva /largeaddressaware /guard:cf
 WLIBS = $(addprefix $(W)/imp/,KERNEL32.lib WS2_32.lib bcrypt.lib)
 WOBJ = $(addprefix $(W)/,$(WSRC:.c=.obj)) $(addprefix $(W)/tp/,$(TP_SRC:.c=.obj)) $(W)/rt_win.obj
+WIOBJ = $(addprefix $(W)/,$(WINSTALL:.c=.obj))
 
 $(W)/%.obj: %.c $(HDR) $(wildcard win/*.h)
 	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
@@ -123,9 +127,9 @@ $(W)/imp/%.lib: win/allowed-imports.txt
 
 $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 	@lld-link /dll /entry:DllMain $(WLD) /noimplib /out:$@ $(WOBJ) $(WLIBS)
-# a test program: the whole net part plus the test runtime (console, malloc), linked as a console program
-$(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
-	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
+# a test program: the whole net part, the install step and the test runtime (console, malloc), linked as a console program
+$(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
+	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
 
 WTESTS = test_install test_zipcheck test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp test_files test_auto test_chan test_snapshot test_crash test_diag test_figure
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll

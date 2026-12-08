@@ -9,7 +9,7 @@
  *   extracting    every staged file is copied next to its target and hashed while it is copied; a file that does not match the
  *                 signed manifest ends the run (invariant: nothing from staged is used that was not verified). A new loader's
  *                 exports are checked against what FieldsOfMistria.exe imports from steam_api64.dll before anything is swapped.
- *   backup        (under the journal step extracting) assets.zip is checked as a whole archive, every stored entry against its
+ *   backup        (under the journal step extracting) assets.zip is checked as a whole archive, every entry against its
  *                 CRC-32 (zipcheck.h), then copied to assets.zip.mpbak (MOMI writes assets.zip in place, gate A0.8), flushed
  *                 before the journal says momi_running; never over a backup that an unfinished run still needs.
  *   mod_swapping  mods\Multiplayer goes to momi-mp-backup\Multiplayer.bak-<seq> (kept), the new folder takes its place.
@@ -18,10 +18,13 @@
  *   loader_swapping  steam_api64.dll (loaded) is renamed to steam_api64.dll.mpold, the new one takes its name.
  *   net_switching the new net part lies as net\mpnet-<version>.dll, net\current names it.
  *   done          the commit point. installed.json, staged.json and the leftovers follow and are repeated at the next start.
- * Anything that fails, and a journal found unfinished at init (the game ended during the run), is rolled back from the journal:
- * the state is the old one or the new one, never a mix. A rollback costs the bundle one try.
+ * Anything that fails, and a journal found unfinished at init (the game ended during the run), is rolled back from the journal
+ * (net\current, assets.zip, the mod folder, the loader last): after the rollback the state is the old one or the new one, never
+ * a mix. Between a hard end and that rollback the folder is mixed and the game starts with it: README, "Sperre für S17".
+ * A rollback costs the bundle one try.
  *
- * mp_install is about 1.3 MB: the owner allocates it once, never on a stack. No malloc, no recursion, no global state. */
+ * mp_install is about 1.3 MB: the owner allocates it once, never on a stack. No malloc, no recursion, no global state.
+ * Not part of mpnet.dll until S17 hooks it in (Makefile WINSTALL): only the test programs link it. */
 #ifndef MP_INSTALL_H
 #define MP_INSTALL_H
 #include "update.h"
@@ -45,6 +48,8 @@ enum {
     MP_AT_MOMI_RUNNING, MP_AT_MOMI_STARTED, MP_AT_MOMI_DONE, MP_AT_LOADER_SWAPPING, MP_AT_LOADER_HALF, MP_AT_LOADER_SWAPPED,
     MP_AT_NET_SWITCHING, MP_AT_NET_SWITCHED, MP_AT_DONE, MP_AT_COUNT
 };
+/* the same inside a rollback, after each thing it puts back (LOADER_HALF: between the two renames of the loader) */
+enum { MP_AT_RB_NET = 32, MP_AT_RB_ASSETS, MP_AT_RB_MOD, MP_AT_RB_LOADER_HALF, MP_AT_RB_LOADER, MP_AT_RB_CLEANED, MP_AT_RB_END };
 
 typedef struct mp_install_env {
     mp_update *upd;               /* the update store: its folder, staged bundle, key (env.pub), attempts.txt, mp_update.json, log */

@@ -1,6 +1,8 @@
-# Imports of the Windows net part: DLL and function. The product (mpnet.dll) may import only lines without "test"; the Makefile
-# makes the import libraries from this file, so a call to anything not listed cannot link. Lines marked "test" belong to the
-# test programs (test_plat.exe) only. Adding a DLL needs a plan decision: the allowed ones are KERNEL32, WS2_32, bcrypt.
+# Imports of the Windows net part: DLL and function. The product (mpnet.dll) may import only lines without a third word; the
+# Makefile makes the import libraries from this file, so a call to anything not listed cannot link. Lines marked "test" belong to
+# the test programs (test_plat.exe) only. Lines marked "install" belong to the install step (S20: plat_proc_win.c), which is linked
+# into the test programs only until S17 hooks it in and gate A0.5 (a child process under Defender) is green; then the word goes.
+# Adding a DLL needs a plan decision: the allowed ones are KERNEL32, WS2_32, bcrypt.
 KERNEL32 CreateThread
 KERNEL32 CloseHandle
 KERNEL32 GetProcessHeap
@@ -53,12 +55,12 @@ KERNEL32 RemoveDirectoryW
 KERNEL32 GetFileAttributesW
 KERNEL32 WideCharToMultiByte
 KERNEL32 GetDiskFreeSpaceExW
-KERNEL32 CreateProcessW
-KERNEL32 InitializeProcThreadAttributeList
-KERNEL32 UpdateProcThreadAttribute
-KERNEL32 DeleteProcThreadAttributeList
-KERNEL32 GetExitCodeProcess
-KERNEL32 TerminateProcess
+KERNEL32 CreateProcessW install
+KERNEL32 InitializeProcThreadAttributeList install
+KERNEL32 UpdateProcThreadAttribute install
+KERNEL32 DeleteProcThreadAttributeList install
+KERNEL32 GetExitCodeProcess install
+KERNEL32 TerminateProcess install
 KERNEL32 GetCommandLineW test
 KERNEL32 GetTempPathW test
 KERNEL32 CreateSymbolicLinkW test

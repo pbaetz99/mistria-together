@@ -46,7 +46,13 @@ static int in_game(const mp_install *in, char out[PLAT_PATH_MAX], const char *re
 static int new_mod(const mp_install *in, char out[PLAT_PATH_MAX]) { return pathf(out, "%s/" MP_INSTALL_BACKUP_DIR "/Multiplayer.new-%lld", in->env.game_dir, (long long)in->j.seq); }
 static int old_mod(const mp_install *in, char out[PLAT_PATH_MAX]) { return pathf(out, "%s/" MP_INSTALL_BACKUP_DIR "/Multiplayer.bak-%lld", in->env.game_dir, (long long)in->j.seq); }
 static int net_file(const mp_install *in, char out[PLAT_PATH_MAX]) { return pathf(out, "%s/mpnet-%s.dll", in->env.net_dir, in->j.version); }
-static int exists(const char *path) { plat_stamp st; return plat_file_stamp(path, &st) == MP_OK; }
+/* 1: there, 0: not there, MP_E_IO: cannot look. A rollback must not take "cannot look" for "gone": it would drop the backup. */
+static int exists(const char *path)
+{
+    plat_stamp st;
+    int rc = plat_file_stamp(path, &st);
+    return rc == MP_OK ? 1 : rc == MP_E_AGAIN ? 0 : MP_E_IO;
+}
 
 /* a version that may be a file name part: [A-Za-z0-9][A-Za-z0-9._-]*, as the loader accepts it in net\current */
 static int ver_ok(const char *v)
@@ -224,7 +230,8 @@ static void stuck(mp_install *in, const char *what)
 static void rollback(mp_install *in)
 {
     const int s = in->j.step;
-    char a[PLAT_PATH_MAX], b[PLAT_PATH_MAX];
+    char a[PLAT_PATH_MAX], b[PLAT_PATH_MAX], c[PLAT_PATH_MAX];
+    int there;
     plat_fs_close(&in->src);
     plat_fs_close(&in->dst);
     mp_zipcheck_close(&in->zip);
@@ -256,26 +263,44 @@ static void rollback(mp_install *in)
             return;
         }
     }
-    /* the old loader lies as .mpold only while this run's swap is under way: a leftover of an earlier install went before the step */
-    if (s >= ST_LOADER_SWAPPING && in_game(in, a, MP_INSTALL_LOADER ".mpold") == MP_OK && in_game(in, b, MP_INSTALL_LOADER) == MP_OK && exists(a)
-        && plat_fs_rename(a, b, 1) != MP_OK) {
-        stuck(in, MP_INSTALL_LOADER);
-        return;
-    }
+    FAULT(in, MP_AT_RB_NET);
     if (s >= ST_MOMI_RUNNING && in_game(in, a, "assets.zip.mpbak") == MP_OK && in_game(in, b, "assets.zip") == MP_OK) {
-        if (!exists(a))
-            IWARN(in, "no backup of assets.zip (put back before, or removed by someone)");
-        else if (plat_fs_rename(a, b, 1) != MP_OK) {   /* one rename: assets.zip is the old file or what MOMI left, never a part of the backup */
+        /* one rename: assets.zip is the old file or what MOMI left, never a part of the backup */
+        if ((there = exists(a)) < 0 || (there && plat_fs_rename(a, b, 1) != MP_OK)) {
             stuck(in, "assets.zip");
             return;
         }
+        if (!there)
+            IWARN(in, "no backup of assets.zip (put back before, or removed by someone)");
     }
+    FAULT(in, MP_AT_RB_ASSETS);
     if (s >= ST_MOD_SWAPPING && old_mod(in, a) == MP_OK && in_game(in, b, "mods/Multiplayer") == MP_OK && plat_fs_is_dir(a)
         && (plat_fs_remove_tree(b) != MP_OK || plat_fs_rename(a, b, 1) != MP_OK)) {
         stuck(in, "mods\\Multiplayer");
         return;
     }
+    FAULT(in, MP_AT_RB_MOD);
+    /* The loader goes back last: one that will not move leaves the rest as it was. The old one lies as .mpold only while this
+     * run's swap is under way (a leftover of an earlier install went before the step). The file under the loader's name is then
+     * the new one, and at a start after the swap it is the DLL this game has loaded: that can be renamed, not replaced. So it
+     * steps aside to where it came from (.mpnew), and remove_new below, or the next run when it is still loaded now, removes it.
+     * Between the two renames there is no steam_api64.dll, as in the swap itself: see README, open points. */
+    if (s >= ST_LOADER_SWAPPING && in_game(in, a, MP_INSTALL_LOADER ".mpold") == MP_OK && in_game(in, b, MP_INSTALL_LOADER) == MP_OK
+        && in_game(in, c, MP_INSTALL_LOADER ".mpnew") == MP_OK && (there = exists(a)) != 0) {
+        int cur = there < 0 ? there : exists(b);
+        if (cur < 0 || (cur && plat_fs_rename(b, c, 1) != MP_OK)) {
+            stuck(in, MP_INSTALL_LOADER);
+            return;
+        }
+        FAULT(in, MP_AT_RB_LOADER_HALF);
+        if (plat_fs_rename(a, b, 1) != MP_OK) {
+            stuck(in, MP_INSTALL_LOADER);
+            return;
+        }
+    }
+    FAULT(in, MP_AT_RB_LOADER);
     remove_new(in, 1);
+    FAULT(in, MP_AT_RB_CLEANED);
     if (journal(in, ST_ROLLED_BACK) != MP_OK) {
         stuck(in, "install.json");
         return;
@@ -503,7 +528,7 @@ static void extract_step(mp_install *in)
         return;
     }
     if (in->b.has_loader) {
-        char missing[MP_INSTALL_NAME_MAX];
+        char missing[MP_INSTALL_NAME_MAX] = "";
         long n;
         if (in_game(in, from, MP_INSTALL_LOADER ".mpnew") != MP_OK || in_game(in, to, MP_INSTALL_GAME_EXE) != MP_OK
             || (n = plat_file_read(from, in->scratch, sizeof in->scratch)) <= 0 || !mp_install_exports_ok(to, in->scratch, (size_t)n, missing, sizeof missing)) {
@@ -517,8 +542,8 @@ static void extract_step(mp_install *in)
 }
 
 /* MOMI writes assets.zip in place (gate A0.8): a copy first, so a MOMI that is ended half way can be undone. The copy is only
- * worth something if the file is whole: before it, every stored entry is summed against its CRC-32 (zipcheck.h; duty 6). The
- * game's own file holds stored entries only; what a MOMI run adds may be compressed and is then checked for its place alone. */
+ * worth something if the file is whole: before it, every entry is summed against its CRC-32 (zipcheck.h; duty 6), the stored
+ * ones of the game and the deflated ones an earlier MOMI run added. A file with an entry that cannot be summed is not copied. */
 static void backup_begin(mp_install *in)
 {
     char p[PLAT_PATH_MAX];
@@ -546,7 +571,12 @@ static void zipcheck_step(mp_install *in)
         fail(in, rc == MP_E_FORMAT ? "assets.zip is damaged; no backup is made of it" : "assets.zip cannot be read");
         return;
     }
-    ISAY(in, "assets.zip is whole: %u entries, %u of them compressed and not summed", in->zip.entries, in->zip.skipped);
+    if (in->zip.skipped) {   /* not a full check then: no backup that only looks whole */
+        IWARN(in, "assets.zip: %u of %u entries cannot be summed (encrypted, zip64 sizes, an unknown method or too long)", in->zip.skipped, in->zip.entries);
+        fail(in, "assets.zip holds entries that cannot be checked; no backup is made of it");
+        return;
+    }
+    ISAY(in, "assets.zip is whole: %u entries", in->zip.entries);
     if (in_game(in, p, "assets.zip") != MP_OK || plat_fs_open(&in->src, p, PLAT_FS_READ) != MP_OK || plat_fs_size(&in->src, &size) != MP_OK) {
         fail(in, "assets.zip cannot be read");
         return;

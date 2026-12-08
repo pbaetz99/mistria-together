@@ -187,6 +187,22 @@ static int state(void)
     return mod == assets && mod == net && mod == loader ? mod : ST_MIX;
 }
 
+/* What the game of the next start has loaded: after a loader swap that is the new loader, a real image here. As on Windows a
+ * loaded DLL can be renamed, not replaced and not removed. NULL when the file there is not the new loader. */
+static HANDLE load_loader(void)
+{
+    WCHAR w[700];
+    const char *p = at(S.game, MP_INSTALL_LOADER);
+    if (!is(p, GOOD, (size_t)GOODN) || MultiByteToWideChar(CP_UTF8, 0, p, -1, w, 700) <= 0)
+        return NULL;
+    for (WCHAR *c = w; *c; c++)
+        if (*c == '/')
+            *c = '\\';
+    HANDLE m = LoadLibraryW(w);
+    MP_CHECK(m != NULL);
+    return m;
+}
+
 static int attempts(void) { return mp_upd_attempts_get(&U, U.staged_id[0] ? U.staged_id : IN.j.id); }
 static int ran(void)
 {
@@ -310,6 +326,8 @@ static void test_hard_end_at_every_step(void)
         if (!die_at(point))
             continue;
         uint64_t t0 = plat_mono_ms();
+        HANDLE held = load_loader();
+        MP_CHECK((held != NULL) == (point >= MP_AT_LOADER_SWAPPED));
         session();   /* the next game start */
         if (point == MP_AT_MOMI_STARTED) {   /* the rollback waited for the orphan, and nothing writes after it */
             MP_CHECK(plat_mono_ms() - t0 >= 300);
@@ -320,14 +338,44 @@ static void test_hard_end_at_every_step(void)
         if (got != want)
             printf("  point %d: state %d, want %d\n", point, got, want);
         if (want == ST_OLD) {
-            MP_CHECK(leftovers() == 0 && attempts() == 1 && journal_is("rolled_back") && status_is("failed"));
+            /* the new loader that this start had loaded stays as .mpnew until the game ends; the run after it removes it */
+            MP_CHECK(leftovers() - (held ? t_exists(at(S.game, MP_INSTALL_LOADER ".mpnew")) : 0) == 0);
+            MP_CHECK(attempts() == 1 && journal_is("rolled_back") && status_is("failed"));
             MP_CHECK(ran() == (point >= MP_AT_MOMI_STARTED ? 1 : 0));
             MP_CHECK(U.staged_seq == SEQ && t_exists(S.staged));   /* still staged: the start after this one tries again */
+            if (held)
+                FreeLibrary(held);
             session();
-            MP_CHECK(state() == ST_NEW && status_is("installed"));
+            MP_CHECK(state() == ST_NEW && status_is("installed") && !t_exists(at(S.game, MP_INSTALL_LOADER ".mpnew")));
         } else {
             MP_CHECK(attempts() == 0 && journal_is("done") && status_is("installed") && U.staged_seq == 0 && !t_exists(at(S.game, "assets.zip.mpbak")));
+            if (held)
+                FreeLibrary(held);
         }
+    }
+}
+
+/* The rollback is ended hard as well, after each thing it puts back: the start after that carries on from the journal. The run
+ * before came as far as a run can without being committed, so the rollback has everything to undo. */
+static void test_hard_end_in_rollback(void)
+{
+    for (int point = MP_AT_RB_NET; point < MP_AT_RB_END; point++) {
+        setup("rb", LOADER_GOOD, "ok", 0);
+        if (!die_at(MP_AT_NET_SWITCHED) || !die_at(point))
+            continue;
+        HANDLE held = load_loader();
+        MP_CHECK((held != NULL) == (point < MP_AT_RB_LOADER_HALF));   /* the loader goes back last */
+        session();
+        int got = state();
+        MP_CHECK(got == ST_OLD);
+        if (got != ST_OLD)
+            printf("  rollback point %d: state %d, want %d\n", point, got, ST_OLD);
+        MP_CHECK(leftovers() - (held ? t_exists(at(S.game, MP_INSTALL_LOADER ".mpnew")) : 0) == 0);
+        MP_CHECK(attempts() == 1 && journal_is("rolled_back") && status_is("failed") && U.staged_seq == SEQ);
+        if (held)
+            FreeLibrary(held);
+        session();
+        MP_CHECK(state() == ST_NEW && status_is("installed"));
     }
 }
 
@@ -421,6 +469,7 @@ static void test_damaged_assets(void)
         { "the central directory (the checksum of the last entry)", FXA_SIZE - 22 - 76 - 49 + 16 },
         { "the zip64 end record", FXA_SIZE - 22 - 20 - 56 + 48 },
         { "the end record", FXA_SIZE - 22 },
+        { "an entry with a method that cannot be summed (the method of the last entry)", FXA_SIZE - 22 - 76 - 49 + 10 },
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         setup("badzip", LOADER_GOOD, "ok", 0);
@@ -477,6 +526,7 @@ static int child(const char *cmd)
         DIE_AT = DIE_AT * 10 + (*p - '0');
     paths(p + 1);
     LOADER = LOADER_GOOD;
+    (void)load_loader();   /* a game that starts after a loader swap runs with the new loader */
     session();
     return 3;   /* the point was never reached */
 }
@@ -506,6 +556,7 @@ int main(void)
     test_exports();
     test_happy();
     test_hard_end_at_every_step();
+    test_hard_end_in_rollback();
     test_missing_export();
     test_wrong_momi();
     test_fourth_try_refused();

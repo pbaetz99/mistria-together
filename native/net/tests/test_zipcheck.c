@@ -1,5 +1,6 @@
-/* zipcheck.c: a whole archive of stored entries passes, with and without zip64 end records and in small steps; every kind of
- * damage is found; what cannot be summed is counted; a file changed at any byte is refused or read within its bounds. */
+/* zipcheck.c: a whole archive of stored entries passes, with and without zip64 end records and in small steps; deflated entries
+ * are inflated and summed; every kind of damage is found; what cannot be summed is counted; a file changed at any byte is refused
+ * or read within its bounds. */
 #define _GNU_SOURCE
 #include "../mp_err.h"
 #include "../plat.h"
@@ -7,6 +8,7 @@
 #include "mp_test.h"
 #include "t_os.h"
 #include "zip_fixture.h"
+#include "deflate_fixture.h"
 
 #define ENTRIES 6u
 #define ENTRY 5000u
@@ -87,11 +89,65 @@ static void test_damage(void)
 static void test_not_summed(void)
 {
     size_t n = zfx_build(ZIP, sizeof ZIP, 'a', ENTRIES, ENTRY, 1, AT), cd = AT[ENTRIES - 1] + ENTRY;
-    zfx_le(ZIP + cd + 49 + 10, 8, 2);        /* deflated: its bytes are not looked at */
+    zfx_le(ZIP + cd + 49 + 10, 99, 2);       /* a method that is neither stored nor deflated: its bytes are not looked at */
     ZIP[AT[1] + 9] ^= 1;
     zfx_le(ZIP + cd + 2 * 49 + 8, 1, 2);     /* encrypted */
     put(n);
     MP_CHECK(check(1u << 20, NULL) == MP_OK && Z.entries == ENTRIES && Z.skipped == 2);
+}
+
+/* Entry 2 becomes a deflated one, as the entries MOMI adds to assets.zip are: the stream lies where the entry's bytes were, the
+ * directory names method 8, the packed length, and the length and CRC-32 of what comes out. */
+static void deflated(const dfx_vec *v, uint32_t packed, uint32_t size)
+{
+    size_t d = AT[ENTRIES - 1] + ENTRY + 2 * 49;
+    memcpy(ZIP + AT[2], v->z, v->zn);
+    zfx_le(ZIP + d + 10, 8, 2);
+    zfx_le(ZIP + d + 16, v->crc, 4);
+    zfx_le(ZIP + d + 20, packed, 4);
+    zfx_le(ZIP + d + 24, size, 4);
+}
+
+static void test_deflated(void)
+{
+    for (unsigned k = 0; k < DFX_COUNT; k++) {
+        const dfx_vec *v = &DFX[k];
+        size_t n = zfx_build(ZIP, sizeof ZIP, 'a', ENTRIES, ENTRY, 1, AT);
+        unsigned calls = 0;
+        MP_CHECK(v->zn + 1 < ENTRY);
+        deflated(v, (uint32_t)v->zn, v->n);
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_OK && Z.entries == ENTRIES && Z.skipped == 0);
+        MP_CHECK(check(700, &calls) == MP_OK && Z.skipped == 0 && calls > 10);   /* in steps, the same answer */
+        if (Z.skipped || check(1u << 20, NULL) != MP_OK)
+            printf("  %s: not inflated\n", v->name);
+        ZIP[AT[ENTRIES - 1] + ENTRY + 2 * 49 + 16] ^= 1;   /* the checksum the directory names */
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT && t_strstr(Z.why, "checksum"));
+        deflated(v, (uint32_t)v->zn, v->n - 1);   /* more comes out than the directory says, or less */
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT);
+        deflated(v, (uint32_t)v->zn, v->n + 1);
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT);
+        deflated(v, (uint32_t)v->zn - 1, v->n);   /* the stream is cut off, or a byte follows its end */
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT);
+        deflated(v, (uint32_t)v->zn + 1, v->n);
+        put(n);
+        MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT);
+        deflated(v, (uint32_t)v->zn, v->n);
+        for (size_t i = 0; i < v->zn; i++) {
+            ZIP[AT[2] + i] ^= 0xff;   /* a damaged byte of the stream is always found */
+            put(n);
+            MP_CHECK(check(1u << 20, NULL) == MP_E_FORMAT);
+            ZIP[AT[2] + i] ^= (uint8_t)(0xff ^ (1u << (i % 8)));   /* one bit: found, or a bit that means nothing; never a read past a buffer (ASan) */
+            put(n);
+            int rc = check(1u << 20, &calls);
+            MP_CHECK((rc == MP_OK || rc == MP_E_FORMAT) && calls < 100);
+            ZIP[AT[2] + i] ^= (uint8_t)(1u << (i % 8));
+        }
+    }
 }
 
 /* Every offset and length in the file is untrusted: any single changed byte ends in MP_OK or MP_E_FORMAT, never in a read
@@ -122,6 +178,7 @@ int main(void)
     test_whole();
     test_damage();
     test_not_summed();
+    test_deflated();
     test_any_byte();
     MP_CHECK(plat_fs_remove_tree(root) == MP_OK && !t_exists(root));
     return mp_test_done("test_zipcheck");
