@@ -1416,6 +1416,7 @@ function mp_progress_snapshot_apply(_snap) {
         QUEST_LOG.active.clear();
         QUEST_LOG.completed.clear();
         QUEST_LOG.completion_timestamps.clear();
+        mp_prog_festival_restore(_own); // right after the clears: a throw below (broken copy) must not cost her festival quests
         for (var _d = 0; _d < array_length(_p.done); _d++) {
             if (mp_ql_is_festival(_p.done[_d])) { continue; }
             QUEST_LOG.completed.insert(_p.done[_d]);
@@ -1427,7 +1428,6 @@ function mp_progress_snapshot_apply(_snap) {
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
-        mp_prog_festival_restore(_own);
         mp_prog_qc_apply_left(_p[$ "qleft"]);
         // her board was rolled on its own (NewDay.gml:195): take the host's; a host build without it leaves hers
         if (is_array(_p[$ "board"])) { REQUEST_BOARD = ListFromArray(_p.board); }
