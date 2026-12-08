@@ -77,9 +77,63 @@ betroffen.
 | Ziel | Schalter | Prüfung |
 |---|---|---|
 | Linux | `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2` (mit `-O2`), `-ftrivial-auto-var-init=zero`, `-Wl,-z,relro,-z,now` | `readelf`: `__stack_chk_fail` importiert, `GNU_RELRO` vorhanden, `BIND_NOW` gesetzt |
-| Windows | `/GS` (Stapelschutz; im freistehenden Bau mit eigenem Cookie-Stub), `/guard:cf`, `/DYNAMICBASE`, `/HIGHENTROPYVA`, `/NXCOMPAT` | `llvm-readobj --file-headers`: DLL-Merkmale `DYNAMIC_BASE`, `HIGH_ENTROPY_VA`, `NX_COMPAT`, `GUARD_CF` |
+| Windows | `/GS` (`-fstack-protector-strong`; im freistehenden Bau mit eigenem Cookie-Stub), `/guard:cf` (`-Xclang -cfguard`), `/DYNAMICBASE`, `/HIGHENTROPYVA`, `/NXCOMPAT`, `-ftrivial-auto-var-init=zero` | `make check-hardening-win` (in `make win`): DLL-Merkmale `DYNAMIC_BASE`, `HIGH_ENTROPY_VA`, `NX_COMPAT`, `GUARD_CF`, Cookie und CFG-Tabelle in der Ladekonfiguration, Stapelschutz in den Objekten, nur erlaubte Importe |
 
-Stand heute baut `CF_prod` im Makefile noch ohne diese Schalter. Der Ladeteil Linux bringt sie zusammen mit dem Ziel
-`make check-hardening` mit, der Windows-Bau des Netzteils bringt die Windows-Zeile samt Prüfziel mit. Lässt sich ein
-Schalter in einem Bau nicht setzen (etwa `/guard:cf` ohne CRT), steht der Grund hier; stillschweigend weggelassen wird
-keiner. Die glibc-Obergrenze 2.34 gilt auch mit `_FORTIFY_SOURCE`.
+Stand heute baut `CF_prod` im Makefile (Linux) noch ohne diese Schalter. Der Ladeteil Linux bringt sie zusammen mit dem
+Ziel `make check-hardening` mit. Die Windows-Zeile gilt seit dem Windows-Bau des Netzteils (nächster Abschnitt). Lässt sich
+ein Schalter in einem Bau nicht setzen, steht der Grund hier; stillschweigend weggelassen wird keiner. Die
+glibc-Obergrenze 2.34 gilt auch mit `_FORTIFY_SOURCE`.
+
+## Windows-Bau (AP3, `plat_win.c`)
+
+`make win` baut `build/win/mpnet.dll` freistehend: `clang --target=x86_64-pc-windows-msvc`, `lld-link`, keine CRT, kein
+`windows.h`, keine Windows-SDK auf dem Bau-Rechner. Die DLL hat noch keine Exporte (`mpnet_start` und `mpnet_stop` kommen mit
+dem Baustein, der `mpnet.h` umsetzt); gebaut und geprüft wird, was es heute gibt: Plattformschicht, Codecs, Handshake, Krypto.
+
+| Datei | Inhalt |
+|---|---|
+| `plat_win.c` | `plat.h` für Windows: Threads (`CreateThread`, losgelöst), Sperre und Bedingung (SRW), Uhren (QPC, Wanduhr), Zufall (`BCryptGenRandom`), atomare Dateien, UDP (Winsock), Logring |
+| `win/rt_win.c` | die libc-Teilmenge (`mem*`, `str*`, `snprintf`), `__chkstk`, der `/GS`-Cookie, die CFG-Haken samt Ladekonfiguration, `DllMain` (setzt nur den Cookie) |
+| `win/minifmt.c` | `vsnprintf` ohne CRT (`%d %i %u %x %X %c %s %p %%`, Flags, Breite, Genauigkeit); das Produkt braucht nur `%d %s %u` |
+| `win/winapi.h` | handgeschriebene Win32-/Winsock-Deklarationen; `make check-winapi` hält sie gegen die echten Header |
+| `win/allowed-imports.txt` | die erlaubten Importe (nur KERNEL32, WS2_32, bcrypt); aus ihr entstehen die Import-Bibliotheken, ein nicht gelisteter Aufruf lässt sich also nicht binden |
+| `win/include/` | ersetzt die libc-Header (`-nostdinc`): ruft Netzteil-Code etwas auf, das `rt_win.c` nicht liefert, bricht schon das Übersetzen ab |
+| `win/check_hardening.sh`, `win/check_winapi.sh` | die Prüfungen hinter den Make-Zielen |
+| `tests/t_os.h`, `tests/test_plat.c` | derselbe Plattformtest für Linux und Windows |
+
+Make-Ziele: `make win` (DLL und Härtungsprüfung), `make selftest-hardening-win` (dieselben Objekte ohne Härtungsschalter
+gebunden: die Prüfung muss sie ablehnen), `make test-win` (Testprogramme unter Wine; ohne Wine wird nur gebaut und das
+gesagt), `make check-winapi`, `make check-all` (alles: Linux-Tests, TSan, Windows).
+`win/include/` und `win/rt_win.c` gehören zum Produktbau; `win/test_rt.c` (Konsole, `malloc`) und `win/tests/` nur den Testprogrammen.
+
+Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
+
+- **Pfade** werden als UTF-8 angenommen und für `CreateFileW` umgewandelt; kürzer als 260 Zeichen (kein `\\?\`-Präfix). Längere
+  Pfade sind `MP_E_IO`, nicht `MP_E_LIMIT` (`plat.h` begrenzt nur auf `PLAT_PATH_MAX`). Der Datenordner liegt weit darunter;
+  ändert sich das, kommt das Präfix dazu.
+- **Verzeichnis flushen** gibt es nicht: `durable` ruft `FlushFileBuffers` für die Datei und `MOVEFILE_WRITE_THROUGH` für das
+  Umbenennen.
+- **Umbenennen über eine offene Datei**: Leser öffnen mit `FILE_SHARE_DELETE`; Schreiber und Leser wiederholen kurz begrenzt
+  (25 mal 2 ms), wenn Windows im Augenblick des Umbenennens `ACCESS_DENIED` oder `SHARING_VIOLATION` meldet (Virenscanner halten
+  Dateien ebenso kurz).
+- **Wartezeiten**: Windows beendet eine zeitbegrenzte Wartung bis zu einen Zeitgeberschritt (rund 15 ms) zu früh. Bedingung und
+  `plat_udp_wait` warten den Rest nach, `plat_mutex_lock_timeout` prüft ohnehin auf der Monotonuhr; ein Timeout ist also nie früher
+  als verlangt. Sie können bis zu einem Schritt später enden (Mindestauflösung der Sleep-Aufrufe).
+- **UDP**: `SIO_UDP_CONNRESET` aus (ICMP-Fehler früherer Sendungen erscheinen nicht als Fehler), `IP_DONTFRAGMENT` für IPv4,
+  IPv6-Socket nur v6, abgeschnittene Datagramme (`WSAEMSGSIZE`) sind `MP_E_LIMIT`, `WSAPoll` mit `POLLNVAL` für eine
+  veraltete Kopie eines geschlossenen Sockets ist `MP_E_IO`. Windows vergibt Socket-Handles schnell neu: wer eine Kopie eines
+  geschlossenen Sockets weiterreicht, kann bei Pech einen fremden erwischen (die Netzschicht hält nur eine Kopie je Socket).
+- **Log**: Zeitstempel in Ortszeit wie unter Linux.
+- **Prozessstart** (Installation, Ladeteil) gehört nicht hierher; `plat.h` hat dafür keine Funktion.
+
+`/guard:cf` ohne CRT geht, braucht aber drei Dinge von Hand, die sonst die CRT liefert: die beiden Zeiger
+`__guard_check_icall_fptr` und `__guard_dispatch_icall_fptr` (Vorgabe: kein Check, einfacher Sprung; der Lader von Windows
+schreibt bei aktivem CFG die echten Funktionen hinein), eine Ladekonfiguration `_load_config_used` (192 Byte, in
+`win/rt_win.c`, Felder aus Symbolen, die `lld-link` selbst anlegt) und den Cookie samt `__security_check_cookie`. Der Cookie
+wird in `DllMain` beim Laden aus Zeit, Zähler, Prozess, Thread und einer Stapeladresse gebildet (obere 16 Bit null wie bei der
+CRT), sonst steht der feste Vorgabewert des Übersetzers darin. Ein Stapelüberlauf beendet den Prozess sofort (`int 0x29`,
+`FAST_FAIL_STACK_COOKIE_CHECK_FAILURE`), ohne dass ein Handler läuft; `make test-win` prüft das mit `win/tests/gsfail.c`.
+
+Nicht geprüft (kein echtes Windows hier; Wine ist kein Windows): der echte Windows-Lader mit CFG, Defender und Smart App
+Control, NTFS-Umbenennen unter Last, die 15-ms-Zeitgeber, Winsock-Eigenheiten, WSAStartup auf einem Rechner ohne IPv6, das
+Laden in den Spielprozess. Das gehört in die Live-Proben des Spielarbeiters.

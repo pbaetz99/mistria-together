@@ -4,6 +4,10 @@
 #   make test       glibc ceiling and export check of libmpnet.so, then every tests/test_*.c with ASan/UBSan and with product flags
 #                   (stack leftover checks only see real stack frames, not ASan's fake stack)
 #   make tsan       every tests/test_*.c with TSan
+#   make win        Windows build/win/mpnet.dll (clang + lld-link, freestanding) with import and hardening checks (AP3)
+#   make test-win   build/win/bin/*.exe, run under Wine when there is one (else built, not run, said so)
+#   make check-winapi  win/winapi.h against Wine's copy of the real Windows headers (compile only)
+#   make check-all  test, tsan, win, test-win, check-winapi
 #   make fuzz-smoke every fuzz/fuzz_*.c for FUZZ_SECONDS (seeds from fuzz/corpus/<name>/ if present; a finding is saved as build/fuzz/<name>-crash-*)
 SHELL = /bin/bash
 CC = clang
@@ -74,8 +78,77 @@ fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 	  echo "$$f: $$(grep -o 'stat::number_of_executed_units: *[0-9]*' $(B)/fuzz/$$f.log | grep -o '[0-9]*$$') runs in $(FUZZ_SECONDS) s, no finding"; \
 	done
 
+# ---------- Windows build (AP3, S10a): freestanding clang + lld-link like ../shim-windows/build.md, no CRT, no windows.h ----------
+# Imports only KERNEL32, WS2_32 and bcrypt: the import libraries are made from win/allowed-imports.txt, so an unlisted call cannot link.
+# win/include/ replaces the libc headers, so a libc function that rt_win.c does not supply fails at compile time, not at load time.
+W = $(B)/win
+WCC = $(CC) --target=x86_64-pc-windows-msvc
+WSRC = $(filter-out %_linux.c,$(wildcard *.c))
+WINC = -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include -Iwin/include $(INC)
+# product hardening (README, Haertung des Produktbaus): /GS cookie (win/rt_win.c supplies it), CFG checks, zeroed locals
+WCF = -ffreestanding -fno-builtin -fshort-wchar -std=c11 -O2 $(WINC) -fstack-protector-strong -ftrivial-auto-var-init=zero -Xclang -cfguard
+WLD = /nodefaultlib /dynamicbase /nxcompat /highentropyva /largeaddressaware /guard:cf
+WLIBS = $(addprefix $(W)/imp/,KERNEL32.lib WS2_32.lib bcrypt.lib)
+WOBJ = $(addprefix $(W)/,$(WSRC:.c=.obj)) $(addprefix $(W)/tp/,$(TP_SRC:.c=.obj)) $(W)/rt_win.obj
+
+$(W)/%.obj: %.c $(HDR) $(wildcard win/*.h)
+	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
+$(W)/tp/%.obj: $(TP)/%.c
+	@mkdir -p $(@D) && $(WCC) $(WCF) -Wall -c $< -o $@
+$(W)/rt_win.obj: win/rt_win.c win/minifmt.c $(wildcard win/*.h)
+	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
+$(W)/test_rt.obj: win/test_rt.c $(wildcard win/*.h)
+	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
+$(W)/tests/%.obj: tests/%.c $(HDR) $(wildcard tests/*.h win/*.h)
+	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
+$(W)/tests/%.obj: win/tests/%.c $(wildcard tests/*.h win/*.h)
+	@mkdir -p $(@D) && $(WCC) $(WCF) -Wall -Wextra -Werror -Wshadow -c $< -o $@
+$(W)/imp/%.lib: win/allowed-imports.txt
+	@mkdir -p $(@D) && { echo "LIBRARY $*.dll"; echo EXPORTS; awk -v d=$* '$$1 == d {print $$2}' win/allowed-imports.txt; } > $(@D)/$*.def \
+	  && llvm-dlltool -m i386:x86-64 -d $(@D)/$*.def -l $@
+
+$(W)/mpnet.dll: $(WOBJ) $(WLIBS)
+	@lld-link /dll /entry:DllMain $(WLD) /noimplib /out:$@ $(WOBJ) $(WLIBS)
+# a test program: the whole net part plus the test runtime (console, malloc), linked as a console program
+$(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
+	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
+
+WTESTS = test_plat test_minifmt test_rtwin loadtest
+$(W)/bin/loadtest.exe: $(W)/mpnet.dll
+WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win checks the exit code and that it never says "survived")
+WINE ?= $(shell command -v wine)
+win: $(W)/mpnet.dll check-hardening-win
+
+# checks the DLL: only the three allowed DLLs and only listed functions, DLL characteristics, stack protector, CFG tables
+check-hardening-win: $(W)/mpnet.dll
+	@./win/check_hardening.sh $< win/allowed-imports.txt $(W)
+
+# the check must not be vacuous: the same objects linked without the hardening flags have to fail it
+selftest-hardening-win: $(WOBJ) $(WLIBS)
+	@mkdir -p $(W)/neg && lld-link /dll /entry:DllMain /nodefaultlib /dynamicbase:no /nxcompat:no /highentropyva:no /fixed /noimplib /out:$(W)/neg/off.dll $(WOBJ) $(WLIBS) \
+	  && if ./win/check_hardening.sh $(W)/neg/off.dll win/allowed-imports.txt $(W) > $(W)/neg/off.log; then echo "selftest-hardening-win: unhardened DLL PASSED the check"; exit 1; \
+	     else echo "selftest-hardening-win: ok (unhardened DLL rejected: $$(head -n 1 $(W)/neg/off.log | cut -c1-90))"; fi
+
+test-win: $(addprefix $(W)/bin/,$(addsuffix .exe,$(WTESTS) $(WNEG)))
+	@if [ -z "$(WINE)" ]; then echo "test-win: built, NOT RUN (no wine; run build/win/bin/*.exe on Windows)"; exit 0; fi; \
+	  mkdir -p $(B)/wine; fail=0; run() { WINEPREFIX=$(abspath $(B)/wine) WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY= WAYLAND_DISPLAY= timeout 120 $(WINE) $(W)/bin/$$1.exe 2>&1; }; \
+	  for t in $(WTESTS); do out=$$(run $$t); rc=$$?; \
+	    grep -v '^MESA\|^pci id' <<<"$$out"; [ $$rc = 0 ] || { echo "$$t: exit $$rc"; fail=1; }; done; \
+	  for t in $(WNEG); do out=$$(run $$t); rc=$$?; \
+	    if [ $$rc = 0 ] || grep -q survived <<<"$$out"; then echo "$$t: the stack overflow was NOT stopped (exit $$rc)"; fail=1; else echo "$$t: stopped as it must (exit $$rc)"; fi; done; \
+	  [ $$fail = 0 ]
+
+# win/winapi.h is written by hand: its sizes and numbers are compared with the real headers (Wine's copy of windows.h)
+WREAL ?= /usr/include/wine
+check-winapi: win/check_winapi.sh win/winapi.h
+	@[ -f $(WREAL)/windows/windows.h ] || { echo "check-winapi: NOT RUN (no real Windows headers at $(WREAL), e.g. the wine package)"; exit 0; }
+	@mkdir -p $(W) && ./win/check_winapi.sh $(W)/check_winapi.c && $(WCC) -fsyntax-only -Wall -Werror -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include \
+	  -I$(WREAL)/msvcrt -I$(WREAL)/windows -I. $(W)/check_winapi.c && echo "check-winapi: ok"
+
+check-all: test tsan win selftest-hardening-win test-win check-winapi
+
 clean:
 	$(RM) -r $(B) libmpnet.so
 
-.PHONY: all test tsan fuzz-smoke clean
+.PHONY: all test tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-all clean
 .SECONDARY:
