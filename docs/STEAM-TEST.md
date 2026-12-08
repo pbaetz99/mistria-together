@@ -10,7 +10,7 @@ danach als Fields of Mistria (AppID 2142790, das Spiel muss dafür geschlossen s
 
 - Beide: Steam läuft und ist angemeldet. Ihr seid Steam-Freunde.
 - Beide: das Relay-Programm aus dem Paket (`mt-relay`), Linux: `relay-linux/mt-relay`,
-  Windows: `mt-relay.exe` aus `Mistria-Multiplayer-Windows`. Das Paket baut `tools/package.sh` (Zweig `feat/steam`).
+  Windows: `mt-relay.exe` aus `Mistria-Together-Windows`. Das Paket baut `tools/package.sh` (Zweig `feat/steam`).
 - Beide: ungefähr gleichzeitig starten (das Programm wartet bis zu einer Minute auf den anderen).
 - Nicht auf dem Labor-PC starten, solange ein Labortest läuft (er benutzt Steam des Nutzers).
 

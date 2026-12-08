@@ -1,4 +1,4 @@
-# MODLOG – Mistria Multiplayer
+# MODLOG – Mistria Together
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
@@ -28,7 +28,7 @@ Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f699
 
 ### Zurückrollen auf 4.7
 
-- Vorher die Beidateien beider PCs auf offene fällige Szenen prüfen. `mod_data` liegt im Datenordner des Spiels, nicht im Spielordner (Windows: `%LOCALAPPDATA%\FieldsOfMistria\mod_data\deulo_multiplayer\saves`, Linux: entsprechend unter dem Datenordner des Spiels), und nur `*.json` zählt (die `.json.bak` von MMAPI ausnehmen): `grep -l '"due"' <Datenordner>/mod_data/deulo_multiplayer/saves/*.json` (Windows: `findstr /m "\"due\"" *.json` im Ordner). 4.7 kennt das Feld `due` nicht und schreibt die Beidatei beim nächsten Speichern ohne es neu; die Szene startet danach nie mehr (das Spiel fragt sie nicht noch einmal an, ein Schlüssel ist schon verbraucht). Erst gemeinsam oder solo zu Ende spielen, dann zurückrollen.
+- Vorher die Beidateien beider PCs auf offene fällige Szenen prüfen. `mod_data` liegt im Datenordner des Spiels, nicht im Spielordner (Windows: `%LOCALAPPDATA%\FieldsOfMistria\mod_data\mistria_together\saves`, Linux: entsprechend unter dem Datenordner des Spiels), und nur `*.json` zählt (die `.json.bak` von MMAPI ausnehmen): `grep -l '"due"' <Datenordner>/mod_data/mistria_together/saves/*.json` (Windows: `findstr /m "\"due\"" *.json` im Ordner). 4.7 kennt das Feld `due` nicht und schreibt die Beidatei beim nächsten Speichern ohne es neu; die Szene startet danach nie mehr (das Spiel fragt sie nicht noch einmal an, ein Schlüssel ist schon verbraucht). Erst gemeinsam oder solo zu Ende spielen, dann zurückrollen.
 - Konfig: 4.7 liest `steam` und `npc_sync2`, beide fehlen nach 4.8, also beide aus. Nach erneutem Update beides wieder an; die eigene Wahl geht verloren.
 - Eine 4.8-Joinerin gegen einen 4.7-Host verbindet nicht (Steam ist bei ihr Standard, seine Steam-Tür ist zu): Häkchen „Play over Steam“ entfernen und die Adresse nutzen.
 - Update-Tür nach einem Steam-Beitritt: Die Update-Tür der Joinerin fragt den Host dann nicht mehr per UDP (`relay/MistriaTogether.Relay/Update/UpdateDoor.cs:76`), ein Hotfix oder Rückroll-Bündel erreicht sie nicht von selbst. Bei Steam als Standard der wichtigste Handgriff: Häkchen „Play over Steam“ entfernen und einmal per Adresse beitreten; danach kommt das Update an.
@@ -745,7 +745,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
 
 ### Auftrag
 - Nutzer: „Full features multiplayer mit eigenem savegame für mich und meine freundin“. Volle Freigabe, selbständig
-  bis zum Ergebnis. Autor D3Ulo hat laut Nutzer den Ausbau erlaubt; nur privat, nichts hochladen.
+  bis zum Ergebnis. Nur privat, nichts hochladen.
 
 ### Spiel
 - Fields of Mistria, Steam 2142790, Build 25915137, nativer Linux-Build:
@@ -757,17 +757,17 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   (gml 6,3 MB, fiddle 3,8 MB, mist_scripts 2,5 MB, data_files 3,9 MB). Entpackt aus assets.zip; Ordner danach
   `chmod -R u+rwX`, sonst fehlen Rechte.
 - Spielstände (nativ): `$XDG_DATA_HOME/FieldsOfMistria/saves` (sonst `~/.local/share/FieldsOfMistria/saves`); daneben
-  `log.txt`, `settings.json`, `momi_mp/` (Relay-Dateiaustausch), `mod_data/deulo_multiplayer`. Relay-Pfad nativ passt
+  `log.txt`, `settings.json`, `momi_mp/` (Relay-Dateiaustausch), `mod_data/<MMAPI-Modname>`. Relay-Pfad nativ passt
   (`LocalApplicationData/FieldsOfMistria`), `--dir` nur im Labor nötig.
 - Sicherungen vor dem ersten Mod-Start: `backups/saves-20261205-1941` (nur `steam_autocloud.vdf`, nie gespielt),
   `backups/settings.json`, Original-`assets.zip` unter `~/.cache/mistria-ref/orig-25915137/` und `assets.bak.zip` im Spielordner.
 
-### Mod 802 „Multiplayer“ v4.2 (Manifest 0.3.4, MOMI ≥ 0.14.0)
+### Ausgangsstand 4.2 (Mod „Multiplayer“, Manifest 0.3.4, MOMI ≥ 0.14.0)
 - Entpackt: `upstream/mod-4.2/Multiplayer - Publish/` (gml/Mp*.gml, obj_mp_ghost.gml, fiddle/…/eng.toml).
 - Hooks: ui.menu_opened, ui.menu_closed, local.missing.
 - Relay: `upstream/relay` (C#/.NET 10, LiteNetLib UDP, Dateiaustausch mit dem Spiel über den Config-Ordner der Mods).
   Relay-Pfadsuche kennt Linux nicht → `--dir` setzen.
-- Bekannte Fehler (Nexus, Stand 25.11.2026): Truhen-Desync (Gegenstände doppelt/weg), Nicht-Host hängt beim
+- Bekannte Fehler (Stand 25.11.2026): Truhen-Desync (Gegenstände doppelt/weg), Nicht-Host hängt beim
   neuen Tag, UI verschwindet beim neuen Tag für Nicht-Host, Absturz beim neuen Tag, vom Nicht-Host fallen
   gelassene Gegenstände unsichtbar, gepflanzte/geerntete Pflanzen von Spieler 2 nicht beim Host.
 - Linux/Proton-Nutzer (Aug 2026): Relay unter Proton findet das Spiel nicht (getrennte Präfixe). Autor: Ordner
@@ -1121,3 +1121,10 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - 2026-12-07 Labor 7, Spur b48s-diag (feat/b48-scenes): Diag-Berichte DG1-DG5, game_warn/error, Datenschutz, Relay-Neustart, gemischte Versionen PASS; DG4 (errs leer) und DG5a (Tageswechsel loest hitch/frame aus) FAIL_FIXED 278fe14; bcb3561 entfernt Helfer mp_lab_diag_speed (room_speed ist schreibgeschuetzt, Spiel startete nicht); 78ab750 misst diag_feed (54 us je 0,5 s, ta an 502-523 gegen aus 513: kein Anstieg). K1/K2/K5, CK1, BB1, F3, F4 (Schuld 50), P8 PASS. Offen: ein Platz diag_out.json (Ueberschreiben binnen 3 s), Host-tick-Bericht beim Resync (t_world 351 ms), Joinerin-hitch 600 ms beim Weltabbild, Scrub zu kurz ohne folgendes /, kein echter Windows-Joiner. Bericht tests/lab/runs/2026-12-07-b48s-diag.md.
 - 2026-12-08 Labor 2, Spur b48s-szenen (feat/b48-scenes): ST1-ST6, ST8(b), ST9(a) nachgestellt, ST10-ST12, TP1-TP4, TP5 (Tiefwald), L6a, SD1, Q5a PASS; ST2 FAIL_FIXED bbe73ce (Name im Hinweis, `in_req` bei Ausnahme), Goodbye-Fenster FAIL_FIXED c9de9c8 (Relay hält den Peer ~18 s), TP3 FAIL_FIXED 47160d2 (Ankunft auf Raumausgang warf in den Nachbarraum). Regeln: nie `stone_refinery_pt_2` außerhalb `mines_entry`, nie `goto`/Rollenwechsel in einer Szene, `mp_lab_role` immer mit Argument. Offen: ST7, ST9(b), ST8(a) beide, Q5b, TP5 Stall. Bericht tests/lab/runs/2026-12-07-b48s-szenen.md.
 - 2026-12-08 Spur b48s-merge (feat/b48-scenes, Labor 2): Review-Befunde: (1) fällige Szenen blieben beim Wechsel zum Titel und New Game im selben Prozess stehen und starteten im neuen Spiel, behoben 4b29a83 (`mp_scene_due_load(undefined)` im Titel-Zweig, ersetzt den Vorschlag in MpTitle); (2) gehaltene Szene bei der Joinerin nahm einer Festquest den Fortschritt (Festquests werden nicht synchronisiert), behoben e347ff6 (`mp_scene_hold_copy` behält `quest_to_progress` bei Festquests); (3) war dieselbe Ursache wie (1). Relay-Tests 607 + 18 grün, gmlcheck OK. Rauchtest Labor 2: K1 (Weltkopie 26/26 einmal), K5 (nur der harmlose steam.rs-Fehler), Szene Host zuerst und Joinerin zuerst (Hinweis mit Namen, Angebot, Start auf beiden, je Seite ein Lauf), gemeinsame Quest-Abgabe (Gold einmal auf beiden, Hinweis bei b) PASS. Nicht im Labor prüfbar: der Titelweg (Agent antwortet am Titel nicht; nur gesehen, dass der Zweig ohne Fehler läuft), Festmorgen auf beiden. Absturzregeln (Vanilla, Testfehler): nie `beach_secret` ausserhalb des Strands anfordern (auch nicht per `mp_lab_due`), nie `goto` bei offenem Truhenmenü (StorageMenu.gml:5 expired instance). Version unverändert 5.2.0-beta4.7. Bericht: tests/lab/runs/2026-12-08-crash-beach-secret-offroom.txt (Absturzauszüge).
+
+### 08.12.2026 – Umbenennung in Mistria Together (Zweig feat/rename-550, 5.5.0)
+- Code-Präfix `mt_`/`MT_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`; Paketordner `Mistria-Together-*`. Wire-Namen, Dateikanal `momi_mp`, `mp_*` und `Mp*.gml` unverändert (alte Spiele sprechen weiter mit 5.5).
+- Brücke: 5.5.0 packt das Update mit den alten Bündelnamen, damit das 4.7/4.8-Relay es noch annimmt; die Umbenennung der Exe macht das neue Relay danach selbst (Übergabe nach dem Herunterfahren, Autostart und Verknüpfungen werden mitgezogen, alte Exe bleibt, bis nichts mehr auf sie zeigt). Mod-Daten werden aus dem alten Ordner kopiert, nie gelöscht.
+- Abweichung vom Plan: Übergabe nach dem Herunterfahren statt Übernahme im selben Prozess.
+- Namensprüfung: `tools/check-names.sh` (text, names, binary, history); Umbenennungsskript `tools/rename-mt.sh`.
+- Bericht und Laborfälle: `tests/lab/runs/2026-12-08-rename-550.md`.

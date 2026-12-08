@@ -407,7 +407,7 @@ setzen, wo der Test sie prüft; Relays als `mt-relay auto --port 7778 --dir <ins
 `lab.sh stop` beendet auch das Relay der Instanz. Rolle lesen: `mode` in `momi_mp/mp_control.json`, `role` in `mp_status.json`.
 
 ### N1 Rolle je Spielstand
-- Schritte: 1) Host-Spielstand a (`mod_data/deulo_multiplayer/saves/<id>.json` mit role host), Joiner-Spielstand b (role join). 2) Beide zum
+- Schritte: 1) Host-Spielstand a (`mod_data/mistria_together/saves/<id>.json` mit role host), Joiner-Spielstand b (role join). 2) Beide zum
   Titel (`mmapi.py <i> mp_lab_to_title`), 8 s, `mode` lesen, `lab.sh continue <i>`, 20 s, `mode` lesen. 3) Beide Spiele neu starten
   (`lab.sh stop/start`, `e`, Continue) ohne Rolle zu setzen. 4) Solo-Spielstand: Host-Sitzung auf a, `mp_lab_to_title`, die Datei `<id>.json`
   im Titel wegnehmen (ersetzt einen dritten Spielstand), Continue; danach Datei zurück, Titel, Continue.
@@ -1416,7 +1416,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ## Co-op im Hauptmenü (Zweig feat/titlecoop, docs/PLAN-TITLE-COOP.md) – im Labor gelaufen (06.12.2026)
 
 Was neu ist: Knopf „Co-op“ auf dem Titelbild (Platz von „Settings“, Settings/Credits/Exit rücken nach unten), `MpTitle.gml`. Ablauf: Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“.
-Vorbereitung: **nur im Labor** (`tools/lab-up.sh` stellt die Rollen selbst; für diese Tests Spiele frisch starten und NICHT auf die Rollen aus lab-up verlassen, die Rolle kommt hier vom Titel). Screenshots mit `tools/lab.sh shot a|b <Datei>`. Tasten mit `tools/lab.sh key <inst> <Taste>`. Der Klick auf „Co-op“ ist `tools/lab.sh coop <inst>` (960,654 bei 1920x1080, gemessen 06.12.2026; Continue 960,294, New Game 960,414, Knopfabstand 120). Im Labor fragt b bei jedem Beitritt nach der Adresse, weil „127.0.0.1“ als nicht gesetzt zählt (`lab.sh type b 127.0.0.1; lab.sh key b Return`); 127.0.0.2 ist im Labor nicht erreichbar (Antworten kommen von 127.0.0.1). Der MMAPI-Agent antwortet auf dem Titelbild nicht; Konfiguration für Titeltests bei gestopptem Spiel in `deulo_multiplayer.json` ändern.
+Vorbereitung: **nur im Labor** (`tools/lab-up.sh` stellt die Rollen selbst; für diese Tests Spiele frisch starten und NICHT auf die Rollen aus lab-up verlassen, die Rolle kommt hier vom Titel). Screenshots mit `tools/lab.sh shot a|b <Datei>`. Tasten mit `tools/lab.sh key <inst> <Taste>`. Der Klick auf „Co-op“ ist `tools/lab.sh coop <inst>` (960,654 bei 1920x1080, gemessen 06.12.2026; Continue 960,294, New Game 960,414, Knopfabstand 120). Im Labor fragt b bei jedem Beitritt nach der Adresse, weil „127.0.0.1“ als nicht gesetzt zählt (`lab.sh type b 127.0.0.1; lab.sh key b Return`); 127.0.0.2 ist im Labor nicht erreichbar (Antworten kommen von 127.0.0.1). Der MMAPI-Agent antwortet auf dem Titelbild nicht; Konfiguration für Titeltests bei gestopptem Spiel in `mistria_together.json` ändern.
 Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite „Co-op helper isn't running“ (das ist TC6).
 
 ### TC1 Der Knopf ist da und die anderen Knöpfe stimmen noch
@@ -1994,7 +1994,7 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|erro
 
 Alles per Screenshot und Dateien im Labor; das Labor-Relay läuft nie mit `--steam` und liest das Kästchen nicht (fester Modus `host`/`join`).
 Der Auto-Relay mit Steam an wurde nicht gestartet (auf dem PC läuft echtes Steam); die Meldung SD-ST6 kam aus einer von Hand geschriebenen `mp_status.json`.
-Der Schlüssel in `deulo_multiplayer.json` heißt jetzt `steam2` (alter Schlüssel `steam` wird beim nächsten Schreiben verworfen, wie `npc_sync2`).
+Der Schlüssel in `mistria_together.json` heißt jetzt `steam2` (alter Schlüssel `steam` wird beim nächsten Schreiben verworfen, wie `npc_sync2`).
 
 ### SD-ST1 Neue Konfiguration: Steam an
 - Schritte: Konfigdatei löschen (Laborordner), Spiel starten, Co-op-Reiter in der Pause öffnen, `mp_control.json` lesen.
@@ -2066,3 +2066,7 @@ Regel: Nach „Your partner joined.“ zeigt der Host „Continue“ nur, wenn m
 - Befund vorher (Review 4, Befund 1): `prev` war beim Raumbetritt mit laufender Szene `{}`, am Szenenende ein `isp` je Stapel.
 - Ergebnis 08.12.2026 (Labor 9): mit Fix 6 Ton: kein `isp` nach dem Szenenende, a live 6/b live 6, nach drei Neuabgleichen (9/9 mit 3 weiteren) stabil; Variante 6 Faser am Endpunkt: Rucksack a 18 -> 24, Boden 0/0, kein `isp`. Kontrolllauf mit der Fassung 97d835b: 6 `isp` nach dem Szenenende.
 
+
+## Umbenennung Mistria Together (Zweig feat/rename-550, 5.5.0)
+Fälle L0 bis L15 stehen im Plan (`plans/rename-mistria-together.md`, Abschnitt 4.2); Ergebnisse je Lauf in `tests/lab/runs/2026-12-08-rename-550.md`. Windows-Fälle (L6, L7, L11, L12, L13) brauchen eine Windows-Maschine und sind dort einzutragen.
+Namensprüfung vor jedem Release: `tools/check-names.sh all` (text, names), danach `tools/check-names.sh binary <Exes> <mt-relay.dll>`.

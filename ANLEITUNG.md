@@ -30,8 +30,7 @@ MOMI (Mods of Mistria Installer) ist ein Programm, das Mods ins Spiel einbaut. D
    Windows: `ModsOfMistriaInstaller.exe` (Fenster) oder die `-cli`-Datei (Konsole).
 2. Den Mod-Ordner `Multiplayer` an die richtige Stelle legen. Der Ordner muss direkt `Multiplayer` heißen, nicht
    verschachtelt.
-   - Du: den Mod von Nexus Mods (Nummer 802) herunterladen und entpacken.
-   - Sie: den Ordner `dist/Multiplayer` aus dem Paket kopiert bekommen.
+   - Beide: den Ordner `Multiplayer` aus dem Paket (`dist/Multiplayer`) kopieren.
    - Linux: `~/mistria-mods/Multiplayer`
    - Windows (nicht getestet): `...\Fields of Mistria\mods\Multiplayer`, also neben `FieldsOfMistria.exe`.
 3. MOMI starten und „Install“ klicken.

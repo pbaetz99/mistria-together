@@ -11,6 +11,12 @@ In diesem Ordner:
 
 Dauer: etwa 15 Minuten. Hast du schon 5.2 beta 3.x: nur "Update von 5.2 beta 3.x" (etwa 10 Minuten).
 
+Neu ab 5.5.0: Das Programm heißt jetzt mt-relay.exe (und mt-relay-mit-Fenster.exe). Setup.bat dieses Pakets und das
+Auto-Update benennen die alten Dateien selbst um, Spielstände, Einstellungen und Autostart bleiben. Ein altes Setup.bat
+(aus einem Paket vor 5.5.0) nicht mehr benutzen: immer das Setup.bat des neuesten Pakets. Die Handschritte weiter
+unten gelten für Stände vor 5.5.0 sinngemäß; die alte Datei heißt dort anders, und die Autostart-Verknüpfung muss
+danach auf mt-relay.exe zeigen. Einfacher: nur Setup.bat.
+
 
 Einladung über Steam (Test, ohne Adresse und Code)
 -------------------------------------------------
@@ -237,7 +243,7 @@ Merkt das Spiel, dass es stark ruckelt oder der Mod einen Fehler hat, schreibt d
 (Bildzeit, Zeit je Mod-Aufgabe, letzte Zeilen des Mod-Protokolls, neue ERROR/WARN-Zeilen des Spielprotokolls).
 Der Bericht liegt bei dir unter %LOCALAPPDATA%\FieldsOfMistria\momi_mp\diag_reports und geht als Beitretende
 automatisch an den Host, nirgendwo sonst hin. Join-Code, IP-Adressen, Steam-IDs und Benutzerordner werden vorher
-entfernt. Abschalten: in der Mod-Konfiguration (config\deulo_multiplayer) "diag_reports": false eintragen.
+entfernt. Abschalten: in der Mod-Konfiguration (config\mistria_together) "diag_reports": false eintragen.
 
 Wieder entfernen: Uninstall.bat doppelklicken.
 
