@@ -507,6 +507,9 @@ function mp_lab_lobby() {
         noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
         title: global[$ "mp_lobby_title"], title_peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"],
         has_partner: _p != undefined, partner_title: mt_lobby_is_title(_p),
+        gates: { connected: mp_partner_connected(), day_end: mp_partner_lets_day_end(), bed: mp_partner_lets_bed_go(), ghosts: instance_number(obj_mp_ghost),
+                 bed_wait: global[$ "mp_bed_wait"] != undefined, sleep_locked: global[$ "mp_sleep_locked"] },
+        errs: mp_progress_state().errs,
     };
 }
 
