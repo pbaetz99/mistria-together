@@ -1327,3 +1327,11 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Regel Labor: zweite Spielkopie (eigenes HOME, eigener `MISTRIA_LAB`, gleicher Port 7782, Relay je Version) für Mischversionstests; 5.5.0 per `git archive 4ab804b`.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
 - REFINE LATER: Versionshinweis für eine Titel-Joinerin mit anderer Version (Richtung Host 5.5.1, Joinerin 5.5.0); sichtbaren Hinweis beim Rückfall der 5.5.1-Joinerin prüfen.
+
+### 08.12.2026 – Scheibe 1, Befund M1: Joinerin prüft den Host im Titel (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-m1.md`, Status `docs/ext-poc/STATUS-SLICE1-M1.md`, Fotos `docs/ext-poc/slice1/m1-*.png` (Hauptordner, nicht im Zweig). Nur `MpTitle.gml`.
+- Ursache: die Joinerin im Titel las nie die `remote.json` des Hosts; bei anderer Erweiterung wartete sie stumm oder nahm die Weltkopie. Jetzt: `mt_title_host_verdict` vergleicht `ext`; bei Abweichung Kopie löschen, Rolle aus (einmal), Text `ext_mismatch`; "bereit" erst nach gleichem `ext`.
+- Gemessen: 5.5.0-Host gegen 5.5.1-Joinerin rot vor, grün nach der Änderung; Paket/ohne Paket in beide Richtungen Hinweis; gleiche Erweiterung spielt (mit und ohne Paket), Errors=0. 5.5.0-Joinerin gegen 5.5.1-Host bleibt stumm (nicht behebbar).
+- Regeln Labor: Mischversionen in zweiter Laborkopie (`mistria-lab5x`, eigenes HOME, 5.5.0 aus `git archive 4ab804b`). `mp_lab_role` ohne Argument setzt aus, nie zum Lesen nutzen (Status aus mp_status.json). `show_debug_message` landet in `<labor>/<instanz>/gs.out`, nicht in log.txt. Labor-Relay bleibt nach Rolle aus "verbunden": Schleifen mit einer Marke schützen.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-m1` zurückgespielt, Vergleich leer, assets.zip 66880db1.
+- REFINE LATER: Host-Hinweis, wenn eine Joinerin mit anderer Kennung beitritt (hilft auch gegen 5.5.0-Joinerinnen).
