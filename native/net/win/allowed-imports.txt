@@ -53,6 +53,13 @@ KERNEL32 RemoveDirectoryW
 KERNEL32 GetFileAttributesW
 KERNEL32 WideCharToMultiByte
 KERNEL32 GetDiskFreeSpaceExW
+KERNEL32 CreateProcessW
+KERNEL32 InitializeProcThreadAttributeList
+KERNEL32 UpdateProcThreadAttribute
+KERNEL32 DeleteProcThreadAttributeList
+KERNEL32 GetExitCodeProcess
+KERNEL32 TerminateProcess
+KERNEL32 GetCommandLineW test
 KERNEL32 GetTempPathW test
 KERNEL32 CreateSymbolicLinkW test
 KERNEL32 GetStdHandle test

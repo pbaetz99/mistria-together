@@ -40,7 +40,8 @@ Fremdcode liegt in `../third_party/` (Monocypher, BearSSL-Teilmenge) und ist üb
 ## Update im Spiel (`bundle.*`, `update*.c`, `plat_fs.h`; Plan AP13, S14)
 
 Holt das signierte Bündel (`.mmpu`) des Partners im Hintergrund, prüft es und entpackt es in einen Ordner `staged-<seq>/`;
-bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher** (S20, S15, S17): das liest `staged.json`.
+bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**: das liest `staged.json` (unter Windows der
+nächste Abschnitt, sonst S15, S17).
 - `bundle.c`: Kopf (Magie, Länge, Manifest, Ed25519-Signatur) und Pfadregeln wie `UpdateBundle.cs`, dazu Format 2 (nativ:
   `mod/…`, `net/mpnet.dll`, `loader/steam_api64.dll`, Feld `abi`). Format 1 (Relay) liest das Netzteil nicht mehr (Fehler
   „unsupported manifest format“, kein Zählerstand): ein Relay-Bündel kommt nie über diesen Weg. Der Scan hasht und entpackt in einem Durchgang, höchstens 256 KiB je Takt.
@@ -64,6 +65,64 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
 - Packen (C#): `update-pack --format native --abi N --mod DIR [--net DLL] [--loader DLL] …`; ohne `--format` bleibt es Format 1.
   Ein laufendes Relay (nur Format 1) lehnt Format 2 mit „unsupported manifest format“ ab: Bündel für das Netzteil erst anbieten,
   wenn beide Seiten es lesen.
+
+## Einbau unter Windows (`install.h`, `install_win.c`, `install_check.c`, `zipcheck.*`; Plan 5.4, AP17, S20)
+
+Baut ein abgelegtes Bündel (`staged.json`, `staged-<seq>/`) bei laufendem Spiel ein, wirksam ab dem nächsten Start. Nur der
+Teil, der ohne Windows-VM prüfbar ist: **noch nie auf einem echten Windows gelaufen, noch nicht in die Sitzung eingehängt (S17).**
+Der Schritt entfällt, wenn Tor A0.7 (S23b) oder der Kindprozess-Fall aus A0.5 (VM) rot ausgeht.
+
+- **Ablauf** (`mp_install_tick`, ein Thread, höchstens `MP_INSTALL_BUDGET` = 4 MiB Kopieren oder Hashen je Takt, wartet nie auf MOMI):
+  Vorprüfung (Signatur des Kopfs, `seq`, `abi`, MOMI-Exe gegen die fest eingebaute SHA-256, freier Platz, Fehlversuche), dann
+  jede Datei aus `staged-<seq>/` neben ihr Ziel kopieren und dabei hashen, Exportprüfung des neuen Ladeteils, `assets.zip`
+  prüfen und sichern, Mod-Ordner tauschen, MOMI als Kindprozess, Ladeteil tauschen, Netzteil umstellen, `done`.
+- **Journal** `update/install.json` (`step`: `extracting`, `mod_swapping`, `momi_running`, `momi_done`, `loader_swapping`,
+  `net_switching`, `done`, `rolled_back`), geschrieben, bevor der Schritt etwas am Spiel ändert. `done` ist der Commit-Punkt;
+  `installed.json`, Aufräumen und das Leeren von `staged.json` danach werden beim nächsten Start nachgeholt. Alles davor wird
+  zurückgerollt, im selben Lauf oder beim nächsten `mp_install_init`: alter Stand oder neuer Stand, nie eine Mischung.
+- **Nur Geprüftes:** aus `staged-<seq>/` wird nichts verwendet, das nicht in diesem Lauf gegen das signierte Manifest gehasht
+  wurde; `staged-<seq>/` selbst bleibt unverändert (ein neuer Versuch braucht es).
+- **Exportprüfung** (`mp_install_exports_ok` in `install_check.c`): jede Funktion, die `FieldsOfMistria.exe` aus `steam_api64.dll` importiert, muss
+  der neue Ladeteil beim Namen exportieren, sonst wird er nicht getauscht. PE32+ von Hand gelesen, jede Stelle gegen die
+  Dateigröße geprüft.
+- **MOMI** wird nie geladen, nur gestartet: `ModsOfMistriaInstaller-cli.exe` mit der SHA-256 aus `tools/windows/Common.ps1`
+  (`make check-momi-pin` hält beide gleich), ohne Argumente in seinem Ordner, Eingabe `NUL`, Ausgabe nach
+  `update/momi-log.txt`, höchstens `MP_INSTALL_MOMI_LIMIT_MS` (180 s), danach beendet. Erfolg heißt, was `Test-MomiLog` verlangt
+  („compile gate: OK“, „N mod(s) installed“ ohne übersprungene, erratener Spielordner gleich dem eigenen); der Exitcode zählt nicht.
+- **`assets.zip`** schreibt MOMI an Ort und Stelle (Tor A0.8). Vor dem Lauf prüft `zipcheck.c` das Archiv ganz (Endsätze auch
+  zip64, Verzeichnis, CRC-32 jedes unkomprimiert abgelegten Eintrags; das Spielarchiv hat nur solche) und kopiert es nach
+  `assets.zip.mpbak` (erst `.mpbak.new`, geflusht, dann umbenannt). Zurück geht es mit einem einzigen Umbenennen.
+  Komprimierte Einträge kann `zipcheck.c` nicht summieren (kein Inflate im Netzteil): sie werden gezählt und im Log genannt.
+- **Ladeteil:** die geladene `steam_api64.dll` wird in `.mpold` umbenannt, `.mpnew` bekommt ihren Namen (`MoveFileExW`).
+- **Netzteil:** `net\mpnet-<version>.dll`, `net\current` nennt die Version; die Version muss ein Dateiname nach den Regeln des
+  Ladeteils sein und sich von der laufenden unterscheiden.
+- **Versuche:** ein zurückgerollter Lauf kostet das Bündel einen Versuch (`attempts.txt`). Nach `MP_MAX_UPDATE_ATTEMPTS` (3) wird
+  dasselbe Bündel nicht mehr angefasst (Stand `needs_setup`: der Weg von Hand). Ohne Versuch und ohne Eingriff bleiben: falsche
+  oder fehlende MOMI, anderes `abi` (`needs_setup`); zu wenig Platz, ein alter Ladeteil, der noch geladen ist (wartet auf den
+  nächsten Start). Ein unlesbares Journal heißt: in dieser Sitzung wird nichts eingebaut.
+- **Stand für den Mod** (`mp_update.json`): `installing`, `installed`, `failed`, `needs_setup`, `dryrun_ok`.
+- **Prozessstart:** `plat_process_start`/`_poll`/`_kill` in `plat.h`, nur in `plat_win.c` umgesetzt (`CreateProcessW` ohne Fenster;
+  das Kind erbt genau zwei Handles, `NUL` und das Log). Das Log wird ohne Löschfreigabe geöffnet: lässt es sich nicht löschen,
+  lebt noch eine MOMI der letzten Sitzung, und der Rückbau wartet auf sie (höchstens so lang wie die MOMI-Grenze, dann bleibt
+  das Journal stehen und der nächste Start versucht es wieder).
+- **Tests:** `win/tests/test_install.c` (nur `make test-win`, unter Wine): hartes Beenden an jeder der 16 Stellen
+  (`MP_AT_*`, das Testprogramm startet sich selbst als Kind und endet dort mit `ExitProcess`), Ladeteil mit fehlendem Export,
+  MOMI mit falscher SHA-256, vierter Versuch, MOMI hängt, MOMI lässt den Mod aus, verwaiste MOMI, beschädigte `assets.zip`,
+  verändertes oder fremd signiertes Bündel. `win/tests/fakemomi.c` spielt MOMI, `win/tests/pe_fix.c` Spiel und Ladeteil.
+  `tests/test_zipcheck.c` läuft unter Linux (ASan, TSan) und Windows.
+
+Offen und bekannt (Laufbericht `tests/lab/runs/2026-12-08-s20-offline.md`):
+
+- Zwischen den beiden Umbenennungen des Ladeteils gibt es kurz keine `steam_api64.dll`. Endet das Spiel genau dort, startet es
+  nicht mehr und kann sich nicht selbst helfen; das braucht die VM und eine Entscheidung (etwa `ReplaceFileW`).
+- Steht das Journal bei `momi_running` und das Spiel startet neu, lädt es eine halbe `assets.zip`, bevor dieser Code läuft
+  (Plan 5.4.5: unter Windows hilft nur der Ladeteil oder der Weg von Hand).
+- Die MOMI-Exe wird in der Vorprüfung gehasht und später über ihren Pfad gestartet; wer in den Ordner schreiben darf, kann sie
+  dazwischen tauschen (er könnte auch das Netzteil selbst tauschen).
+- Nicht gebaut: das Löschen von `net\last_good` und der alten `mpnet`-DLL bei einem Sicherheitsupdate (S10b, braucht ein Feld im
+  Manifest), `Update-Einbauen.bat` und die Texte des Mods zu `needs_setup` (S21, S15), das Einhängen (S17).
+- MOMI läuft bei jedem Bündel, auch wenn sich der Mod-Ordner nicht geändert hat.
+- Ein von MOMI gemeldeter Spielordner mit Zeichen außerhalb von ASCII wird nicht verglichen.
 
 ## Kanal zum Mod (`chan.h`, `files.c`, `chan.c`, `auto.c`; Plan AP15a, AP22, S16a)
 
@@ -233,7 +292,8 @@ dem Baustein, der `mpnet.h` umsetzt); gebaut und geprüft wird, was es heute gib
 
 | Datei | Inhalt |
 |---|---|
-| `plat_win.c` | `plat.h` für Windows: Threads (`CreateThread`, losgelöst), Sperre und Bedingung (SRW), Uhren (QPC, Wanduhr), Zufall (`BCryptGenRandom`), atomare Dateien, UDP (Winsock), Logring |
+| `plat_win.c` | `plat.h` für Windows: Threads (`CreateThread`, losgelöst), Sperre und Bedingung (SRW), Uhren (QPC, Wanduhr), Zufall (`BCryptGenRandom`), atomare Dateien, Kindprozess (`CreateProcessW`, nur für den Einbau), UDP (Winsock), Logring |
+| `install_win.c` | der Einbau (Abschnitt „Einbau unter Windows“); ruft selbst kein Win32 auf, nur `plat.h` und `plat_fs.h` |
 | `win/rt_win.c` | die libc-Teilmenge (`mem*`, `str*`, `snprintf`), `__chkstk`, der `/GS`-Cookie, die CFG-Haken samt Ladekonfiguration, `DllMain` (setzt nur den Cookie) |
 | `win/minifmt.c` | `vsnprintf` ohne CRT (`%d %i %u %x %X %c %s %p %%`, Flags, Breite, Genauigkeit); das Produkt braucht nur `%d %s %u` |
 | `win/winapi.h` | handgeschriebene Win32-/Winsock-Deklarationen; `make check-winapi` hält sie gegen die echten Header |
@@ -244,7 +304,7 @@ dem Baustein, der `mpnet.h` umsetzt); gebaut und geprüft wird, was es heute gib
 
 Make-Ziele: `make win` (DLL und Härtungsprüfung), `make selftest-hardening-win` (dieselben Objekte ohne Härtungsschalter
 gebunden: die Prüfung muss sie ablehnen), `make test-win` (Testprogramme unter Wine; ohne Wine wird nur gebaut und das
-gesagt), `make check-winapi`, `make check-all` (alles: Linux-Tests, TSan, Windows).
+gesagt), `make check-winapi`, `make check-momi-pin`, `make check-all` (alles: Linux-Tests, TSan, Windows).
 `win/include/` und `win/rt_win.c` gehören zum Produktbau; `win/test_rt.c` (Konsole, `malloc`) und `win/tests/` nur den Testprogrammen.
 
 Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
@@ -276,7 +336,8 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
   veraltete Kopie eines geschlossenen Sockets ist `MP_E_IO`. Windows vergibt Socket-Handles schnell neu: wer eine Kopie eines
   geschlossenen Sockets weiterreicht, kann bei Pech einen fremden erwischen (die Netzschicht hält nur eine Kopie je Socket).
 - **Log**: Zeitstempel in Ortszeit wie unter Linux.
-- **Prozessstart** (Installation, Ladeteil) gehört nicht hierher; `plat.h` hat dafür keine Funktion.
+- **Prozessstart** gibt es nur unter Windows und nur für den Einbau (`plat_process_start`, Abschnitt „Einbau unter Windows“);
+  `plat_linux.c` setzt ihn nicht um.
 
 `/guard:cf` ohne CRT geht, braucht aber drei Dinge von Hand, die sonst die CRT liefert: die beiden Zeiger
 `__guard_check_icall_fptr` und `__guard_dispatch_icall_fptr` (Vorgabe: kein Check, einfacher Sprung; der Lader von Windows
