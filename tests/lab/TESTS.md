@@ -2193,3 +2193,18 @@ Fotos: `docs/v6/s05/` (im Hauptordner des Projekts). Lauf: `tests/lab/runs/2026-
 - Schritte: `mp_lab_due <Name>_date direct` bei a, b spielt weiter.
 - Erwartet: `*_date` läuft über `run_scene` ohne das Gate (nicht in `MP_DIRECT_SCENES`), b spielt weiter, die Szene hält b nicht an; alle anderen Szenen bleiben gemeinsam.
 - Ergebnis 08.12.2026: nur teilweise geprüft. Der Start ging ohne Gate durch; im Labor warf die Szene (`beach_date`, Bewohner nicht im Raum, `Std.gml:272`), das ist kein Fehler des Mods. Ein Rendezvous mit echtem Bewohner und b im Nachbarraum steht aus (braucht Bewohner im Zielraum, Spieltest).
+
+## Fest-Quests persönlich (S25 Aufgabe 3, Tor E15; Zweig v6/s05-szenen, Labor 7)
+Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nichts davon wird gesendet oder übernommen: kein `p_qs`/`p_qg`/`p_qd`/`p_ql`/`p_qc`, keine Hinweise, keine Quest-Fakten (`quest_<q>_in_progress`, `quest_<q>_complete`), und die Weltkopie der Joinerin lässt ihre Fest-Quests (laufend und erledigt) stehen und bringt die des Hosts nicht mit. Quest: `the_spring_festival` (zwei Etappen, Zähler `spring_festival` je Spielerin). Beide Spiele laufen, a = Host, b = Joinerin; Zustand mit `mmapi.py <a|b> mp_lab_qstat the_spring_festival` und `mp_lab_fact quest_the_spring_festival_complete`.
+### FQ1 Host schläft zuerst (Tagesende des Hosts)
+- Schritte: `lab.sh cmd a "quest start the_spring_festival"` und dasselbe auf b (wie das Spiel am Festmorgen auf jeder Maschine). Auf b eine Etappe: `lab.sh cmd b "quest progress the_spring_festival"`. Auf a Tagesende der Quest nachstellen wie `Festivals.gml:307-310`: `quest progress` bis erledigt, dann `lab.sh cmd a "quest complete the_spring_festival"`. 5 s warten.
+- Erwartet: b: Quest weiter aktiv (Etappe 1), nicht erledigt, Fakten `in_progress` true und `complete` false; kein Hinweis; a: erledigt, Fakten `in_progress` false, `complete` true. Ohne die Änderung (rot): die Fakten von a erreichen b (`complete` true, `in_progress` false).
+### FQ1b Joinerin schläft zuerst
+- Schritte: wie FQ1 mit vertauschten Rollen (b stellt das Tagesende nach).
+- Erwartet: a: Quest aktiv, Fakten unberührt; b erledigt; kein Hinweis auf a.
+### FQ3 Weltkopie lässt ihre Fest-Quest stehen
+- Schritte: a und b haben die Quest, a eine Etappe weiter als b (`quest progress` auf a). `mmapi.py b mp_lab_resync`, 8 s warten (Weltkopie angenommen, Probe `world` im Log).
+- Erwartet: b: Quest aktiv auf ihrer eigenen Etappe (nicht auf der von a), `mp_lab_qstat` unverändert; eine laufende Nicht-Fest-Quest von a (`quest start repair_the_mill`) steht nach der Kopie bei b. Ohne die Änderung (rot): b steht auf der Etappe von a.
+### FQ4 Weltkopie lässt ihre erledigte Fest-Quest stehen
+- Schritte: b hat die Quest erledigt (`complete`), a hat sie aktiv. `mp_lab_resync` auf b.
+- Erwartet: b: `done` true, nicht aktiv. Ohne die Änderung (rot): b hat sie aktiv und nicht erledigt.

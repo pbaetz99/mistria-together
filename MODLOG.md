@@ -1236,3 +1236,9 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel Labor: `mp_lab_scene_rule` nimmt `on`/`off`, nicht `true`/`false`; der Labor-Auslöser wird nach „Play alone“ mit einem zweiten `mp_lab_trigger` neu gesetzt.
 - REFINE LATER: Teleport-Fenster („Later“) ebenfalls mit `close_callback` absichern; Rendezvous mit echtem Bewohner testen; Regel `scene_solo` in den Lobby-Block (S51).
 - Bericht: `tests/lab/runs/2026-12-08-s05.md`, Fälle SW1 bis SW8 in `tests/lab/TESTS.md`.
+
+## 08.12.2026 S25 Aufgabe 3: Fest-Quests persönlich (E15), Zweig v6/s05-szenen
+- Gelesen: Poll, drei Applier (`p_qs`, `p_qg`, `p_qd`), `p_qc`, `p_ql`-Sender und Hinweis lassen Fest-Quests schon aus (4.8, `mp_ql_is_festival`). Zwei Lücken gefunden, nur aus dem Code, nicht im Spiel gezeigt: (1) die Quest-Fakten `quest_<q>_in_progress` / `quest_<q>_complete` (`QuestLog.gml:18,39`) liefen als Weltfakten über `p_fc` zur Gegenseite; (2) die Weltkopie der Joinerin (`mp_progress_snapshot_apply`) räumte ihr Questbuch leer und startete die Fest-Quest des Hosts.
+- Änderung (`MpProgress.gml`, 31 Zeilen): `mp_prog_personal_rule` zählt die zwei Fakten einer Fest-Quest als persönlich; die Weltkopie nimmt Fest-Quests aus `active`/`done` des Hosts nicht an und stellt ihre eigenen (laufende Objekte, erledigte mit Zeit) wieder her (`mp_prog_festival_keep`/`_restore`). Der Bau des Schnappschusses bleibt (ältere Joinerin-Stände ändern sich nicht).
+- Fälle FQ1, FQ1b, FQ3, FQ4 in `tests/lab/TESTS.md`. NICHT im Spiel gelaufen: die Grafik fiel aus (NVIDIA-Kernelmodul 620.73 gegen Bibliothek 620.85, gamescope: "vulkan: failed to find physical device"; `nvidia-smi`: Driver/library version mismatch) bis mindestens 15:41; Neustart des Host-PCs nötig. Kein Mod-Fehler.
+- Regel: nach einem Systemupdate zuerst `nvidia-smi` prüfen, bevor ein Labor hochgefahren wird.
