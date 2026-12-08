@@ -1,0 +1,963 @@
+/* udp_lnl.c: the LiteNetLib subset in C. Part 1 runs two or more transports over a simulated network (virtual clock, loss, duplicates,
+ * reordering, partitions) through the mp_udp_io seam: connect, wrong version, session full, wrong codes and the lock, 1 MiB messages
+ * under 10 % loss, classes, disconnect, timeouts, the pre-proof limits, malformed input, protocol violations. Part 2 is one round over
+ * real loopback sockets. With arguments the same binary is a helper for tests/interop_udp.sh and CNetUdpTests.cs:
+ *   test_udp --peer host PORT KEY [--send FILE] [--room 0|1]    echo host (prints CONNECTED / PACKET len hash / CLOSED why final)
+ *   test_udp --peer join IP PORT KEY [--send FILE] [--version V]
+ *   test_udp --proxy LISTEN_PORT TARGET_PORT LOSS_PERCENT [SEED]  UDP forwarder on loopback with loss, duplicates and reordering. */
+#define _GNU_SOURCE
+#include "../codec.h"
+#include "../mp_err.h"
+#include "../mp_limits.h"
+#include "../udp_lnl.h"
+#include "mp_test.h"
+#include <malloc.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* ---------------------------------------------------------------- simulated network */
+#define STEP_MS 5u
+#define MAX_NODES 24
+#define MAX_PK 4096
+#define MAX_EV 128
+#define MAX_MSG 64
+
+typedef struct sim_pkt { uint64_t at, order; int to; plat_addr from; uint16_t len; uint8_t d[1500]; uint8_t used; } sim_pkt;
+typedef struct ev_rec { uint32_t type, peer; uint8_t why, final; char label[96]; } ev_rec;
+typedef struct msg_rec { uint32_t peer, len; uint8_t *d; uint64_t at; } msg_rec;
+struct sim;
+typedef struct node {
+    struct sim *s;
+    int idx, live;
+    plat_addr addr;
+    mp_transport t;
+    mp_udp_cfg cfg;
+    mp_udp_io io;
+    void *mem;
+    char key[64];
+    ev_rec ev[MAX_EV];
+    int nev;
+    msg_rec msg[MAX_MSG];
+    int nmsg;
+    int discard;        /* raw node that drops what it is sent */
+} node;
+typedef struct sim {
+    uint64_t now, rng, order, sent, lost;
+    sim_pkt *pk;
+    node *nodes[MAX_NODES];
+    int nn, loss_pct, dup_pct, cut;
+    unsigned latency, jitter;
+} sim;
+
+static uint64_t rnd(sim *s)
+{
+    s->rng ^= s->rng << 13; s->rng ^= s->rng >> 7; s->rng ^= s->rng << 17;
+    return s->rng;
+}
+
+static plat_addr mkaddr(unsigned a, unsigned b, unsigned c, unsigned d, unsigned port)
+{
+    plat_addr x;
+    memset(&x, 0, sizeof x);
+    x.family = 4; x.port = (uint16_t)port;
+    x.ip[0] = (uint8_t)a; x.ip[1] = (uint8_t)b; x.ip[2] = (uint8_t)c; x.ip[3] = (uint8_t)d;
+    return x;
+}
+
+static int same_addr(const plat_addr *a, const plat_addr *b)
+{
+    return a->family == b->family && a->port == b->port && memcmp(a->ip, b->ip, 16) == 0;
+}
+
+static int sim_send(void *ctx, const plat_addr *to, const void *buf, size_t len)
+{
+    node *n = ctx;
+    sim *s = n->s;
+    s->sent++;
+    if (len > 1500)
+        return MP_E_LIMIT;
+    int dest = -1;
+    for (int i = 0; i < s->nn; i++)
+        if (same_addr(&s->nodes[i]->addr, to)) { dest = i; break; }
+    if (dest >= 0 && s->nodes[dest]->discard) { s->lost++; return MP_OK; }
+    if (dest < 0 || s->cut || (int)(rnd(s) % 100) < s->loss_pct) { s->lost++; return MP_OK; }
+    for (int copy = 0; copy < 2; copy++) {
+        if (copy == 1 && (int)(rnd(s) % 100) >= s->dup_pct)
+            break;
+        for (int k = 0; k < MAX_PK; k++) {
+            sim_pkt *p = &s->pk[k];
+            if (p->used)
+                continue;
+            p->used = 1; p->to = dest; p->from = n->addr; p->len = (uint16_t)len;
+            memcpy(p->d, buf, len);
+            p->at = s->now + s->latency + (s->jitter ? rnd(s) % (s->jitter + 1u) : 0u) + (copy ? 7u : 0u);
+            p->order = s->order++;
+            break;
+        }
+    }
+    return MP_OK;
+}
+
+static long sim_recv(void *ctx, plat_addr *from, void *buf, size_t cap)
+{
+    node *n = ctx;
+    sim *s = n->s;
+    sim_pkt *best = NULL;
+    for (int k = 0; k < MAX_PK; k++) {
+        sim_pkt *p = &s->pk[k];
+        if (p->used && p->to == n->idx && p->at <= s->now && (!best || p->at < best->at || (p->at == best->at && p->order < best->order)))
+            best = p;
+    }
+    if (!best)
+        return MP_E_AGAIN;
+    best->used = 0;
+    if (best->len > cap)
+        return MP_E_LIMIT;
+    *from = best->from;
+    memcpy(buf, best->d, best->len);
+    return best->len;
+}
+
+static void sim_init(sim *s, unsigned latency)
+{
+    memset(s, 0, sizeof *s);
+    s->pk = calloc(MAX_PK, sizeof *s->pk);
+    s->rng = 0x9E3779B97F4A7C15ULL;
+    s->latency = latency;
+    s->now = 100000;
+}
+
+static void sim_free(sim *s)
+{
+    for (int i = 0; i < s->nn; i++) {
+        node *n = s->nodes[i];
+        for (int k = 0; k < n->nmsg; k++)
+            free(n->msg[k].d);
+        free(n->mem);
+        free(n);
+    }
+    free(s->pk);
+}
+
+static node *add_node(sim *s, plat_addr addr, const char *key, const mp_udp_cfg *cfg)
+{
+    node *n = calloc(1, sizeof *n);
+    n->s = s; n->idx = s->nn; n->addr = addr;
+    strncpy(n->key, key, sizeof n->key - 1);
+    s->nodes[s->nn++] = n;
+    if (cfg)
+        n->cfg = *cfg;
+    else
+        mp_udp_cfg_default(&n->cfg);
+    n->io.recv = sim_recv; n->io.send = sim_send; n->io.ctx = n;
+    n->cfg.io = &n->io;
+    n->cfg.seed = 0x5eed0000u + (uint64_t)n->idx;
+    for (int i = 0; i < MP_SEND_CLASSES; i++)
+        if (n->cfg.ring_bytes[i] == 0 && !cfg)
+            n->cfg.ring_bytes[i] = MP_UDP_RING_DEFAULT;
+    size_t need = mp_udp_mem_bytes(&n->cfg);
+    n->mem = aligned_alloc(16, need);
+    memset(n->mem, 0xA5, need);   /* uninitialised use would show */
+    MP_CHECK(mp_udp_init(&n->t, n->mem, need, &n->cfg) == MP_OK);
+    n->live = 1;
+    return n;
+}
+
+static node *add_raw(sim *s, plat_addr addr)
+{
+    node *n = calloc(1, sizeof *n);
+    n->s = s; n->idx = s->nn; n->addr = addr;
+    s->nodes[s->nn++] = n;
+    return n;
+}
+
+static int raw_take(node *n, uint8_t *out, size_t cap, plat_addr *from)   /* a raw node reads like a transport */
+{
+    long r = sim_recv(n, from, out, cap);
+    return r >= 0 ? (int)r : -1;
+}
+
+static void poll_node(node *n)
+{
+    mp_tr_event ev;
+    while (n->t.ops->next(&n->t, &ev)) {
+        if (ev.type == MP_EV_PACKET) {
+            if (n->nmsg < MAX_MSG) {
+                msg_rec *m = &n->msg[n->nmsg++];
+                m->peer = ev.peer; m->len = ev.len; m->at = n->s->now;
+                m->d = malloc(ev.len);
+                memcpy(m->d, ev.data, ev.len);
+            }
+        } else if (n->nev < MAX_EV) {
+            ev_rec *e = &n->ev[n->nev++];
+            e->type = ev.type; e->peer = ev.peer; e->why = ev.why; e->final = ev.final;
+            e->label[0] = 0;
+            if (ev.type == MP_EV_CONNECTED && ev.len < sizeof e->label) {
+                memcpy(e->label, ev.data, ev.len);
+                e->label[ev.len] = 0;
+            }
+        }
+    }
+}
+
+static void advance(sim *s, unsigned ms)
+{
+    for (unsigned i = 0; i < ms; i += STEP_MS) {
+        s->now += STEP_MS;
+        for (int k = 0; k < s->nn; k++) {
+            node *n = s->nodes[k];
+            if (n->live && n->t.ops) {
+                n->t.ops->tick(&n->t, s->now);
+                poll_node(n);
+            }
+        }
+    }
+}
+
+static int count_ev(const node *n, uint32_t type)
+{
+    int c = 0;
+    for (int i = 0; i < n->nev; i++)
+        c += n->ev[i].type == type;
+    return c;
+}
+
+static const ev_rec *nth_ev(const node *n, uint32_t type, int nth)
+{
+    for (int i = 0; i < n->nev; i++)
+        if (n->ev[i].type == type && nth-- == 0)
+            return &n->ev[i];
+    return NULL;
+}
+
+/* run until n has at least want events of type, or max_ms passed; returns elapsed ms or -1 */
+static int wait_ev(sim *s, node *n, uint32_t type, int want, unsigned max_ms)
+{
+    for (unsigned t = 0; t <= max_ms; t += STEP_MS) {
+        if (count_ev(n, type) >= want)
+            return (int)t;
+        advance(s, STEP_MS);
+    }
+    return count_ev(n, type) >= want ? (int)max_ms : -1;
+}
+
+static int wait_msgs(sim *s, node *n, int want, unsigned max_ms)
+{
+    for (unsigned t = 0; t <= max_ms; t += STEP_MS) {
+        if (n->nmsg >= want)
+            return (int)t;
+        advance(s, STEP_MS);
+    }
+    return n->nmsg >= want ? (int)max_ms : -1;
+}
+
+static void fill(uint8_t *b, uint32_t len, uint32_t seed)
+{
+    for (uint32_t i = 0; i < len; i++)
+        b[i] = (uint8_t)(i * 131u + seed + (i >> 8) * 7u);
+    if (len)
+        b[0] = (uint8_t)seed;
+}
+
+static int same_pattern(const uint8_t *b, uint32_t len, uint32_t seed)
+{
+    uint8_t *e = malloc(len);
+    fill(e, len, seed);
+    int ok = memcmp(e, b, len) == 0;
+    free(e);
+    return ok;
+}
+
+static mp_tr_target target_of(plat_addr a)
+{
+    mp_tr_target t;
+    memset(&t, 0, sizeof t);
+    t.addr = a;
+    return t;
+}
+
+static int do_listen(node *h, int room)
+{
+    mp_tr_target at = target_of(h->addr);
+    int r = h->t.ops->listen(&h->t, &at, h->key, strlen(h->key));
+    if (r == MP_OK)
+        h->t.ops->set_room(&h->t, room);
+    return r;
+}
+
+static int do_connect(node *j, plat_addr host)
+{
+    mp_tr_target to = target_of(host);
+    return j->t.ops->connect(&j->t, &to, j->key, strlen(j->key));
+}
+
+static void node_stop(node *n)
+{
+    n->t.ops->stop(&n->t);
+    mp_udp_stats st;
+    mp_udp_stats_get(&n->t, &st);
+    MP_CHECK(st.blocks_in_use == 0);
+    MP_CHECK(st.peers == 0 && st.pending == 0);
+}
+
+static void clear_node(node *n)
+{
+    n->nev = 0;
+    for (int k = 0; k < n->nmsg; k++)
+        free(n->msg[k].d);
+    n->nmsg = 0;
+}
+
+/* a connected pair: host listens at 10.0.0.1:7777, joiner comes from 10.0.0.2:40000 */
+static const plat_addr HOST_ADDR = { 4, 7777, 0, { 10, 0, 0, 1 } };
+static const plat_addr JOIN_ADDR = { 4, 40000, 0, { 10, 0, 0, 2 } };
+
+static int connect_pair(sim *s, node *h, node *j)
+{
+    if (do_listen(h, 1) != MP_OK || do_connect(j, h->addr) != MP_OK)
+        return 0;
+    return wait_ev(s, h, MP_EV_CONNECTED, 1, 3000) >= 0 && wait_ev(s, j, MP_EV_CONNECTED, 1, 3000) >= 0;
+}
+
+/* ---------------------------------------------------------------- wire helpers written from the LiteNetLib reference, not from udp_lnl.c */
+static void le16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static void le32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i)); }
+static void le64(uint8_t *p, uint64_t v) { for (int i = 0; i < 8; i++) p[i] = (uint8_t)(v >> (8 * i)); }
+static uint64_t rd64(const uint8_t *p) { uint64_t v = 0; for (int i = 7; i >= 0; i--) v = v << 8 | p[i]; return v; }
+
+static size_t raw_request(uint8_t *o, const char *ver, uint64_t time, unsigned conn_num)
+{
+    size_t vl = ver ? strlen(ver) : 0;
+    memset(o, 0, 18 + 16 + 2 + vl);
+    o[0] = (uint8_t)(6u | conn_num << 5);
+    le32(o + 1, 13);
+    le64(o + 5, time);
+    le32(o + 13, 7);
+    o[17] = 16;
+    le16(o + 18, 2);   /* socket address: family, port (big endian), address */
+    size_t n = 18 + 16;
+    if (ver) {
+        le16(o + n, (unsigned)vl + 1u);
+        memcpy(o + n + 2, ver, vl);
+        n += 2 + vl;
+    }
+    return n;
+}
+
+static void inject(sim *s, node *from, node *to, const void *d, size_t len)
+{
+    sim_send(from, &to->addr, d, len);
+    (void)s;
+}
+
+/* returns the first datagram the raw node got whose property is prop, or 0 */
+static int raw_find(node *r, int prop, uint8_t *out, size_t cap)
+{
+    uint8_t buf[1500];
+    plat_addr from;
+    int n, found = 0;
+    while ((n = raw_take(r, buf, sizeof buf, &from)) >= 0)
+        if (!found && n >= 1 && (buf[0] & 0x1f) == prop) {
+            memcpy(out, buf, (size_t)n < cap ? (size_t)n : cap);
+            found = n;
+        }
+    return found;
+}
+
+/* ---------------------------------------------------------------- tests */
+static void test_connect_and_talk(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "code-A", NULL), *j = add_node(&s, JOIN_ADDR, "code-A", NULL);
+    MP_CHECK(h->t.kind == MP_TR_UDP && h->t.max_packet == MP_MAX_UDP_MESSAGE_BYTES && !h->t.throttles_states);
+    MP_CHECK(h->t.ops->socks(&h->t, NULL, 0) == 0);
+    MP_CHECK(connect_pair(&s, h, j));
+    const ev_rec *eh = nth_ev(h, MP_EV_CONNECTED, 0), *ej = nth_ev(j, MP_EV_CONNECTED, 0);
+    MP_CHECK(eh && ej && eh->peer != 0 && ej->peer != 0);
+    MP_CHECK(eh && strcmp(eh->label, "10.0.0.2:40000") == 0);
+    MP_CHECK(ej && strcmp(ej->label, "10.0.0.1:7777") == 0);
+    uint32_t hp = eh->peer, jp = ej->peer;
+    uint8_t buf[4000];
+    for (uint32_t len = 1; len <= 3000; len += 997) {
+        fill(buf, len, 3);
+        MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_STATE, buf, len) == MP_OK);
+        MP_CHECK(j->t.ops->send(&j->t, jp, MP_SEND_CONTROL, buf, len) == MP_OK);
+    }
+    MP_CHECK(wait_msgs(&s, h, 4, 2000) >= 0 && wait_msgs(&s, j, 4, 2000) >= 0);
+    uint32_t want[4] = { 1, 998, 1995, 2992 };
+    for (int i = 0; i < 4 && i < h->nmsg && i < j->nmsg; i++) {
+        MP_CHECK(h->msg[i].len == want[i] && same_pattern(h->msg[i].d, want[i], 3) && h->msg[i].peer == hp);
+        MP_CHECK(j->msg[i].len == want[i] && same_pattern(j->msg[i].d, want[i], 3) && j->msg[i].peer == jp);
+    }
+    /* argument and state errors */
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_STATE, buf, 0) == MP_E_ARG);
+    MP_CHECK(h->t.ops->send(&h->t, hp, 9, buf, 5) == MP_E_ARG);
+    MP_CHECK(h->t.ops->send(&h->t, hp + 77, MP_SEND_STATE, buf, 5) == MP_E_STATE);
+    MP_CHECK(h->t.ops->send(&h->t, 0, MP_SEND_STATE, buf, 5) == MP_E_STATE);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_STATE, buf, MP_MAX_UDP_MESSAGE_BYTES + 1u) == MP_E_LIMIT);
+    mp_tr_target at = target_of(h->addr);
+    MP_CHECK(h->t.ops->listen(&h->t, &at, "x", 1) == MP_E_STATE);
+    MP_CHECK(h->t.ops->connect(&h->t, &at, "x", 1) == MP_E_STATE);
+    MP_CHECK(j->t.ops->connect(&j->t, &at, "x", 1) == MP_E_STATE);
+    MP_CHECK(j->t.ops->listen(&j->t, &at, "x", 1) == MP_E_STATE);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.peers == 1 && st.pending == 0 && st.violations == 0);
+    node_stop(h); node_stop(j);
+    MP_CHECK(h->t.ops->listen(&h->t, &at, "y", 1) == MP_OK);   /* idle again after stop */
+    node_stop(h);
+    sim_free(&s);
+}
+
+static void test_wrong_version(void)
+{
+    sim s; sim_init(&s, 5);
+    mp_udp_cfg old; mp_udp_cfg_default(&old);
+    old.version = "momi-mp-udp/1";
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", &old);
+    do_listen(h, 1); do_connect(j, h->addr);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 3000) >= 0);
+    const ev_rec *c = nth_ev(j, MP_EV_CLOSED, 0);
+    MP_CHECK(c && c->peer == 0 && c->why == MP_WHY_VERSION_MISMATCH && c->final == 0);
+    advance(&s, 500);
+    MP_CHECK(h->nev == 0 && j->nev == 1);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.peers == 0 && st.pending == 0);
+    /* a joiner that speaks an empty or damaged version string is a mismatch too */
+    mp_udp_cfg none; mp_udp_cfg_default(&none);
+    none.version = "";
+    node *j2 = add_node(&s, mkaddr(10, 0, 0, 3, 40001), "k", &none);
+    do_connect(j2, h->addr);
+    MP_CHECK(wait_ev(&s, j2, MP_EV_CLOSED, 1, 3000) >= 0);
+    MP_CHECK(nth_ev(j2, MP_EV_CLOSED, 0)->why == MP_WHY_VERSION_MISMATCH);
+    node_stop(h); node_stop(j); node_stop(j2);
+    sim_free(&s);
+}
+
+static void test_update_door_is_silent(void)
+{
+    sim s; sim_init(&s, 5);
+    mp_udp_cfg upd; mp_udp_cfg_default(&upd);
+    upd.version = MP_UDP_UPDATE_VERSION;
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", &upd);
+    do_listen(h, 1); do_connect(j, h->addr);
+    int at = wait_ev(&s, j, MP_EV_CLOSED, 1, 12000);
+    MP_CHECK(at >= 5000 && at <= 7000);   /* ten resends, 500 ms apart, then "unreachable" */
+    const ev_rec *c = nth_ev(j, MP_EV_CLOSED, 0);
+    MP_CHECK(c && c->peer == 0 && c->why == MP_WHY_UNREACHABLE);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(h->nev == 0 && st.peers == 0 && st.pending == 0);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_session_full(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    do_listen(h, 0);   /* no room: turned away before any proof work */
+    do_connect(j, h->addr);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 3000) >= 0);
+    MP_CHECK(nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_SESSION_FULL && nth_ev(j, MP_EV_CLOSED, 0)->peer == 0);
+    MP_CHECK(h->nev == 0);
+    /* room taken between the request and the proof: rejected after the proof */
+    clear_node(j);
+    h->t.ops->set_room(&h->t, 1);
+    do_connect(j, h->addr);
+    advance(&s, 12);
+    h->t.ops->set_room(&h->t, 0);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 3000) >= 0);
+    MP_CHECK(nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_SESSION_FULL);
+    MP_CHECK(h->nev == 0 && count_ev(j, MP_EV_CONNECTED) == 0);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_wrong_code_lock_and_tally(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "right", NULL), *j = add_node(&s, JOIN_ADDR, "wrong", NULL);
+    do_listen(h, 1);
+    for (int i = 0; i < 5; i++) {
+        clear_node(j);
+        MP_CHECK(do_connect(j, h->addr) == MP_OK);
+        MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 3000) >= 0);
+        const ev_rec *c = nth_ev(j, MP_EV_CLOSED, 0);
+        MP_CHECK(c && c->why == MP_WHY_WRONG_CODE && c->peer == 0);
+        MP_CHECK(c && c->final == (i >= 2));   /* the third refusal blocks the host for this joiner */
+        advance(&s, 1500);                     /* the sender token refills one per second */
+    }
+    MP_CHECK(h->nev == 0);
+    /* five misses: the sender is locked out for 30 s, requests are dropped without a word */
+    clear_node(j);
+    strcpy(j->key, "right");
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);
+    int at = wait_ev(&s, j, MP_EV_CLOSED, 1, 12000);
+    MP_CHECK(at >= 5000 && nth_ev(j, MP_EV_CLOSED, 0) && nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_UNREACHABLE);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.guard_drops >= 1 && st.peers == 0);
+    advance(&s, 30000);
+    clear_node(j);
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CONNECTED, 1, 3000) >= 0 && wait_ev(&s, h, MP_EV_CONNECTED, 1, 3000) >= 0);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+/* 1 MiB messages in both directions at the same time */
+static void big_exchange(unsigned loss, unsigned dup, unsigned jitter, unsigned max_ms)
+{
+    sim s; sim_init(&s, 5);
+    s.loss_pct = (int)loss; s.dup_pct = (int)dup; s.jitter = jitter;
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp = nth_ev(h, MP_EV_CONNECTED, 0)->peer, jp = nth_ev(j, MP_EV_CONNECTED, 0)->peer;
+    uint32_t len = MP_MAX_UDP_MESSAGE_BYTES;
+    uint8_t *b = malloc(len);
+    fill(b, len, 11);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_SNAPSHOT, b, len) == MP_OK);
+    fill(b, len, 12);
+    MP_CHECK(j->t.ops->send(&j->t, jp, MP_SEND_UPDATE, b, len) == MP_OK);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_SNAPSHOT, b, len) == MP_E_FULL);   /* one message fills the ring */
+    int a = wait_msgs(&s, j, 1, max_ms), c = wait_msgs(&s, h, 1, max_ms);
+    MP_CHECK(a >= 0 && c >= 0);
+    if (j->nmsg) MP_CHECK(j->msg[0].len == len && same_pattern(j->msg[0].d, len, 11));
+    if (h->nmsg) MP_CHECK(h->msg[0].len == len && same_pattern(h->msg[0].d, len, 12));
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.violations == 0);
+    if (loss == 0) {
+        MP_CHECK(a < 3000 && c < 3000);   /* 1 MiB at 5 ms one way: about 1000 fragments, 64 in flight */
+        MP_CHECK(st.window_drops == 0);
+    }
+    free(b);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_big_messages(void)
+{
+    big_exchange(0, 0, 0, 20000);
+    big_exchange(10, 3, 20, 240000);   /* 10 % loss, 3 % duplicates, reordering through jitter */
+}
+
+static void test_loss_many_messages(void)
+{
+    sim s; sim_init(&s, 8);
+    s.loss_pct = 10; s.dup_pct = 2; s.jitter = 15;
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp = nth_ev(h, MP_EV_CONNECTED, 0)->peer;
+    uint8_t buf[5000];
+    int sent = 0;
+    uint32_t lens[MAX_MSG];
+    for (int i = 0; sent < 60; i++) {
+        uint32_t len = 1 + (uint32_t)(rnd(&s) % 4500);
+        fill(buf, len, (uint32_t)sent);
+        int r = h->t.ops->send(&h->t, hp, MP_SEND_CONTROL, buf, len);
+        if (r == MP_OK)
+            lens[sent++] = len;
+        advance(&s, 15);
+        MP_CHECK(i < 5000);
+    }
+    MP_CHECK(wait_msgs(&s, j, 60, 120000) >= 0);
+    for (int i = 0; i < 60 && i < j->nmsg; i++)   /* one class: order kept */
+        MP_CHECK(j->msg[i].len == lens[i] && same_pattern(j->msg[i].d, lens[i], (uint32_t)i));
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_classes(void)
+{
+    sim s; sim_init(&s, 20);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp = nth_ev(h, MP_EV_CONNECTED, 0)->peer;
+    uint32_t big = MP_MAX_UDP_MESSAGE_BYTES;
+    uint8_t *b = malloc(big);
+    fill(b, big, 5);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_SNAPSHOT, b, big) == MP_OK);
+    advance(&s, 100);
+    uint8_t small[300];
+    for (int i = 0; i < 3; i++) {
+        fill(small, 100u + (uint32_t)i, 40u + (uint32_t)i);
+        MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_STATE, small, 100u + (uint32_t)i) == MP_OK);
+    }
+    fill(small, 150, 77);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_UPDATE, small, 150) == MP_OK);
+    MP_CHECK(wait_msgs(&s, j, 5, 20000) >= 0);
+    /* the small ones overtake the snapshot, order within the class kept; the snapshot is the 4th or 5th (update ranks below it) */
+    MP_CHECK(j->nmsg == 5);
+    for (int i = 0; i < 3 && i < j->nmsg; i++)
+        MP_CHECK(j->msg[i].len == 100u + (uint32_t)i && same_pattern(j->msg[i].d, j->msg[i].len, 40u + (uint32_t)i));
+    if (j->nmsg == 5) {
+        MP_CHECK(j->msg[3].len == big && same_pattern(j->msg[3].d, big, 5));
+        MP_CHECK(j->msg[4].len == 150);
+    }
+    free(b);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_ring_limits(void)
+{
+    sim s; sim_init(&s, 5);
+    mp_udp_cfg small; mp_udp_cfg_default(&small);
+    for (int i = 0; i < MP_SEND_CLASSES; i++)
+        small.ring_bytes[i] = 4096;
+    node *h = add_node(&s, HOST_ADDR, "k", &small), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp = nth_ev(h, MP_EV_CONNECTED, 0)->peer;
+    uint8_t buf[6000];
+    fill(buf, sizeof buf, 1);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_UPDATE, buf, 5000) == MP_E_LIMIT);   /* can never fit its ring */
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_UPDATE, buf, 3000) == MP_OK);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_UPDATE, buf, 3000) == MP_E_FULL);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.send_full[MP_SEND_UPDATE] == 1 && st.send_full[MP_SEND_STATE] == 0);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_STATE, buf, 3000) == MP_OK);   /* other classes have their own ring */
+    advance(&s, 200);
+    MP_CHECK(h->t.ops->send(&h->t, hp, MP_SEND_UPDATE, buf, 3000) == MP_OK);   /* freed once it went onto the wire */
+    MP_CHECK(wait_msgs(&s, j, 3, 3000) >= 0);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_disconnect(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp1 = nth_ev(h, MP_EV_CONNECTED, 0)->peer, jp1 = nth_ev(j, MP_EV_CONNECTED, 0)->peer;
+    h->t.ops->close(&h->t, hp1, 0);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 2000) >= 0);
+    const ev_rec *cj = nth_ev(j, MP_EV_CLOSED, 0), *ch = nth_ev(h, MP_EV_CLOSED, 0);
+    MP_CHECK(cj && cj->peer == jp1 && cj->why == MP_WHY_REMOTE && cj->final == 0);
+    MP_CHECK(ch && ch->peer == hp1 && ch->why == MP_WHY_LOCAL);
+    MP_CHECK(h->t.ops->send(&h->t, hp1, MP_SEND_STATE, (const uint8_t *)"x", 1) == MP_E_STATE);
+    MP_CHECK(j->t.ops->send(&j->t, jp1, MP_SEND_STATE, (const uint8_t *)"x", 1) == MP_E_STATE);
+    advance(&s, 3000);
+    MP_CHECK(count_ev(h, MP_EV_CLOSED) == 1 && count_ev(j, MP_EV_CLOSED) == 1);   /* exactly one each */
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.peers == 0);   /* ShutdownOk or the 2 s limit freed the slot */
+    /* again: a new handle, never the old one; this time the joiner leaves, and the host closes with a reject */
+    clear_node(j);
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CONNECTED, 1, 3000) >= 0 && wait_ev(&s, h, MP_EV_CONNECTED, 2, 3000) >= 0);
+    uint32_t hp2 = nth_ev(h, MP_EV_CONNECTED, 1)->peer, jp2 = nth_ev(j, MP_EV_CONNECTED, 0)->peer;
+    MP_CHECK(hp2 != 0 && hp2 != hp1 && jp2 != 0);
+    j->t.ops->close(&j->t, jp2, 0);
+    MP_CHECK(wait_ev(&s, h, MP_EV_CLOSED, 2, 2000) >= 0);
+    MP_CHECK(nth_ev(h, MP_EV_CLOSED, 1)->peer == hp2 && nth_ev(h, MP_EV_CLOSED, 1)->why == MP_WHY_REMOTE);
+    advance(&s, 3000);
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);   /* after a close the joiner may connect again */
+    MP_CHECK(wait_ev(&s, h, MP_EV_CONNECTED, 3, 3000) >= 0);
+    uint32_t hp3 = nth_ev(h, MP_EV_CONNECTED, 2)->peer;
+    MP_CHECK(hp3 > hp2);
+    h->t.ops->close(&h->t, hp3, MP_REJECT_VERSION_MISMATCH);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 2, 2000) >= 0);   /* j was cleared once: its own close was the first */
+    MP_CHECK(nth_ev(j, MP_EV_CLOSED, 1)->why == MP_WHY_VERSION_MISMATCH);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_stop_tells_the_partner(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    h->t.ops->stop(&h->t);
+    int before = h->nev;
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 2000) >= 0);
+    MP_CHECK(nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_REMOTE);
+    MP_CHECK(h->nev == before);   /* a stopped transport reports nothing more */
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_timeouts(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    advance(&s, 3000);                       /* pings keep it alive while silent */
+    MP_CHECK(h->nev == 1 && j->nev == 1);
+    s.cut = 1;
+    int a = wait_ev(&s, h, MP_EV_CLOSED, 1, 8000), b = wait_ev(&s, j, MP_EV_CLOSED, 1, 8000);
+    MP_CHECK(a >= 0 && b >= 0);
+    MP_CHECK(nth_ev(h, MP_EV_CLOSED, 0)->why == MP_WHY_UNREACHABLE && nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_UNREACHABLE);
+    s.cut = 0;
+    advance(&s, 8000);
+    MP_CHECK(count_ev(h, MP_EV_CLOSED) == 1 && count_ev(j, MP_EV_CLOSED) == 1);
+    clear_node(h); clear_node(j);
+    MP_CHECK(do_connect(j, h->addr) == MP_OK);   /* and it works again */
+    MP_CHECK(wait_ev(&s, h, MP_EV_CONNECTED, 1, 3000) >= 0 && wait_ev(&s, j, MP_EV_CONNECTED, 1, 3000) >= 0);
+    node_stop(h); node_stop(j);
+    /* a host that never answers: the joiner gives up with "unreachable" */
+    sim s2; sim_init(&s2, 5);
+    node *j2 = add_node(&s2, JOIN_ADDR, "k", NULL);
+    MP_CHECK(do_connect(j2, mkaddr(10, 9, 9, 9, 7777)) == MP_OK);
+    MP_CHECK(wait_ev(&s2, j2, MP_EV_CLOSED, 1, 12000) >= 0);
+    MP_CHECK(nth_ev(j2, MP_EV_CLOSED, 0)->why == MP_WHY_UNREACHABLE && nth_ev(j2, MP_EV_CLOSED, 0)->peer == 0);
+    node_stop(j2);
+    sim_free(&s); sim_free(&s2);
+}
+
+/* a host that accepts the connection and then does nothing: the joiner's attempt ends after 10 s in all */
+static void test_silent_host_after_accept(void)
+{
+    sim s; sim_init(&s, 5);
+    node *r = add_raw(&s, HOST_ADDR);
+    node *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(do_connect(j, r->addr) == MP_OK);
+    advance(&s, 30);
+    uint8_t buf[1500];
+    plat_addr from;
+    int n = raw_take(r, buf, sizeof buf, &from);
+    MP_CHECK(n > 18 && (buf[0] & 31) == 6 && buf[17] == 16 && memcmp(buf + 1, "\x0d\0\0\0", 4) == 0);
+    MP_CHECK(n >= 18 + 16 + 2 + 13 && memcmp(buf + n - 13, "momi-mp-udp/2", 13) == 0 && buf[n - 15] == 14 && buf[n - 14] == 0);
+    uint8_t acc[15] = { 7 };
+    memcpy(acc + 1, buf + 5, 8);
+    acc[9] = 0; acc[10] = 0; le32(acc + 11, 3);
+    inject(&s, r, j, acc, sizeof acc);
+    int ping_seen = 0;
+    for (int i = 0; i < 2000; i++) {
+        advance(&s, 5);
+        while ((n = raw_take(r, buf, sizeof buf, &from)) >= 0)
+            ping_seen += (buf[0] & 31) == 4;
+    }
+    MP_CHECK(ping_seen >= 1);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 4000) >= 0);
+    MP_CHECK(nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_UNREACHABLE && nth_ev(j, MP_EV_CLOSED, 0)->peer == 0);
+    MP_CHECK(count_ev(j, MP_EV_CONNECTED) == 0);
+    node_stop(j);
+    sim_free(&s);
+}
+
+static void test_pending_limits(void)
+{
+    sim s; sim_init(&s, 1);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL);
+    do_listen(h, 1);
+    node *src[12];
+    uint8_t req[128], buf[1500];
+    plat_addr from;
+    /* one sender, three ports: two slots */
+    int accepted = 0;
+    for (int i = 0; i < 3; i++) {
+        src[i] = add_raw(&s, mkaddr(10, 1, 0, 1, 5000u + (unsigned)i));
+        size_t n = raw_request(req, MP_UDP_VERSION, 1000000u + (uint64_t)i, 0);
+        inject(&s, src[i], h, req, n);
+        advance(&s, 10);
+        int got = 0, m;
+        while ((m = raw_take(src[i], buf, sizeof buf, &from)) >= 0)
+            got += (buf[0] & 31) == 7 && m == 15;
+        accepted += got;
+    }
+    MP_CHECK(accepted == 2);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == 2 && st.guard_drops + st.preauth_drops >= 1);
+    /* eight different senders fill the table, the ninth finds it full */
+    advance(&s, 1200);
+    for (int i = 3; i < 11; i++) {
+        src[i] = add_raw(&s, mkaddr(10, 1, 1, (unsigned)i, 6000));
+        size_t n = raw_request(req, MP_UDP_VERSION, 2000000u + (uint64_t)i, 0);
+        inject(&s, src[i], h, req, n);
+        uint8_t keep[3] = { 4, (uint8_t)i, 0 };   /* src[0] stays alive */
+        inject(&s, src[0], h, keep, sizeof keep);
+        advance(&s, 400);   /* stay below the host-wide rate */
+    }
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == (uint32_t)MP_PREAUTH_MAX_PEERS);
+    MP_CHECK(st.preauth_drops >= 1);
+    /* nobody proves anything. The silent ones time out after 5 s without a word; the one that keeps pinging is told to go at 10 s. */
+    unsigned seq = 100;
+    for (int i = 0; i < 14; i++) {
+        uint8_t ping[3] = { 4, 0, 0 };
+        le16(ping + 1, ++seq);
+        inject(&s, src[0], h, ping, sizeof ping);
+        advance(&s, 1000);
+        if (i == 4) {
+            mp_udp_stats_get(&h->t, &st);
+            MP_CHECK(st.pending == 1);   /* the other seven are gone, src[0] is still there */
+        }
+    }
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == 0 && h->nev == 0);
+    int disconnects = 0, m;
+    while ((m = raw_take(src[0], buf, sizeof buf, &from)) >= 0)
+        disconnects += (buf[0] & 31) == 8 && m == 9 && rd64(buf + 1) == 1000000u;
+    MP_CHECK(disconnects >= 1 && disconnects <= 8);   /* resent every 300 ms until the 2 s limit: the raw node never answers */
+    node_stop(h);
+    sim_free(&s);
+}
+
+static void test_preproof_rules(void)
+{
+    sim s; sim_init(&s, 1);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL);
+    do_listen(h, 1);
+    node *r = add_raw(&s, mkaddr(10, 2, 0, 1, 5000));
+    uint8_t req[128], buf[1500], acc[64];
+    size_t n = raw_request(req, MP_UDP_VERSION, 123456789ULL, 2);
+    inject(&s, r, h, req, n);
+    advance(&s, 10);
+    MP_CHECK(raw_find(r, 7, acc, sizeof acc) == 15);
+    MP_CHECK(rd64(acc + 1) == 123456789ULL && acc[9] == 2 && acc[10] == 0 && (int32_t)(acc[11] | acc[12] << 8 | acc[13] << 16 | (uint32_t)acc[14] << 24) >= 0);
+    /* the same request again: the accept is repeated, no second slot */
+    inject(&s, r, h, req, n);
+    advance(&s, 10);
+    MP_CHECK(raw_find(r, 7, acc, sizeof acc) == 15);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == 1);
+    /* ping: answered with the same sequence once, never for an old one */
+    uint8_t ping[3] = { (uint8_t)(4u | 2u << 5), 0, 0 };
+    unsigned seqs[5] = { 5, 5, 4, 6, 16390 };
+    int pongs = 0;
+    for (int i = 0; i < 5; i++) {
+        le16(ping + 1, seqs[i]);
+        inject(&s, r, h, ping, sizeof ping);
+        advance(&s, 10);
+        uint8_t pong[64];
+        int m = raw_find(r, 5, pong, sizeof pong);
+        if (m) {
+            pongs++;
+            MP_CHECK(m == 11 && (pong[0] >> 5) == 2 && pong[1] + (pong[2] << 8) == (int)seqs[i]);
+        }
+    }
+    MP_CHECK(pongs == 2);   /* 5 and 6; half the sequence space ahead counts as behind */
+    /* wrong connection number: ignored */
+    uint8_t ping2[3] = { (uint8_t)(4u | 1u << 5), 9, 0 };
+    inject(&s, r, h, ping2, sizeof ping2);
+    advance(&s, 10);
+    uint8_t pong[64];
+    MP_CHECK(raw_find(r, 5, pong, sizeof pong) == 0);
+    /* a first message that is not a Hello (here: over the pre-proof size): the link is ended, nobody is told, no guard miss */
+    uint8_t junk[4 + 600];
+    memset(junk, 0x42, sizeof junk);
+    junk[0] = (uint8_t)(1u | 2u << 5); le16(junk + 1, 0); junk[3] = 2;
+    inject(&s, r, h, junk, sizeof junk);
+    advance(&s, 10);
+    uint8_t dis[64];
+    int dn = raw_find(r, 8, dis, sizeof dis);
+    MP_CHECK(dn == 9 && (dis[0] >> 5) == 2 && rd64(dis + 1) == 123456789ULL);
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == 0 && h->nev == 0 && st.violations == 0);
+    /* a fragment before the proof is a violation */
+    node *r2 = add_raw(&s, mkaddr(10, 2, 0, 2, 5000));
+    n = raw_request(req, MP_UDP_VERSION, 55ULL, 0);
+    inject(&s, r2, h, req, n);
+    advance(&s, 10);
+    MP_CHECK(raw_find(r2, 7, acc, sizeof acc) == 15);
+    uint8_t frag[4 + 6 + 10] = { 1u | 0x80u, 0, 0, 2, 9, 0, 0, 0, 3, 0 };
+    inject(&s, r2, h, frag, sizeof frag);
+    advance(&s, 10);
+    MP_CHECK(raw_find(r2, 8, dis, sizeof dis) == 9);
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.pending == 0 && st.violations == 1 && h->nev == 0);
+    (void)buf;
+    node_stop(h);
+    sim_free(&s);
+}
+
+/* after the proof: a fragment that continues nothing ends the link, with a close event and no session reason */
+static void test_violation_after_proof(void)
+{
+    sim s; sim_init(&s, 5);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    uint32_t hp = nth_ev(h, MP_EV_CONNECTED, 0)->peer;
+    advance(&s, 50);
+    uint8_t frag[4 + 6 + 20] = { 1u | 0x80u, 2, 0, 2, 9, 0, 1, 0, 3, 0 };   /* sequence 2 is next after Hello and Auth, part 1 of 3 of nothing */
+    inject(&s, j, h, frag, sizeof frag);
+    MP_CHECK(wait_ev(&s, h, MP_EV_CLOSED, 1, 2000) >= 0);
+    const ev_rec *c = nth_ev(h, MP_EV_CLOSED, 0);
+    MP_CHECK(c && c->peer == hp && c->why == MP_WHY_LOCAL);
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.violations == 1);
+    MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 2000) >= 0 && nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_REMOTE);
+    node_stop(h); node_stop(j);
+    sim_free(&s);
+}
+
+static void test_malformed_flood(void)
+{
+    sim s; sim_init(&s, 1);
+    node *h = add_node(&s, HOST_ADDR, "k", NULL), *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    MP_CHECK(connect_pair(&s, h, j));
+    node *evil[16];
+    for (int i = 0; i < 16; i++) {
+        evil[i] = add_raw(&s, mkaddr(10, 3, 0, (unsigned)i + 1u, 4000u + (unsigned)i));
+        evil[i]->discard = 1;
+    }
+    clear_node(h); clear_node(j);
+    struct mallinfo2 before = mallinfo2();
+    uint8_t d[1500];
+    uint64_t seed = 99;
+    for (int round = 0; round < 100000; round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        size_t len = (size_t)((seed >> 33) % 1501u);
+        for (size_t i = 0; i < len; i++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            d[i] = (uint8_t)(seed >> 40);
+        }
+        if (len > 0 && (round & 3) == 0)
+            d[0] = (uint8_t)((d[0] & 0xe0u) | (unsigned)(round % 21));   /* every property, valid or not */
+        if (len > 3 && (round & 7) == 1)
+            d[3] = 2;   /* channel id of the reliable channel */
+        if (len > 17 && (round % 5) == 2) {
+            d[0] = (uint8_t)(6u | (d[0] & 0xe0u));   /* connect request shaped */
+            d[17] = (round & 1) ? 16 : 28;
+            le32(d + 1, 13);
+        }
+        node *from = (round % 11 == 0) ? j : evil[round % 16];
+        inject(&s, from, h, d, len);
+        if (round % 50 == 0)
+            advance(&s, STEP_MS);
+    }
+    advance(&s, 2000);
+    clear_node(h); clear_node(j);
+    struct mallinfo2 after = mallinfo2();
+    MP_CHECK(after.uordblks == before.uordblks);   /* nothing allocated by the flood */
+    mp_udp_stats st;
+    mp_udp_stats_get(&h->t, &st);
+    MP_CHECK(st.bad_datagrams > 1000 && st.datagrams >= 90000);
+    node_stop(h); node_stop(j);
+    /* the flood left no state behind: a fresh pair connects (what became of the first link does not matter) */
+    node *h2 = add_node(&s, mkaddr(10, 0, 0, 9, 7777), "k", NULL), *j2 = add_node(&s, mkaddr(10, 0, 0, 8, 40002), "k", NULL);
+    MP_CHECK(connect_pair(&s, h2, j2));
+    node_stop(h2); node_stop(j2);
+    sim_free(&s);
+}
+
+int main(int argc, char **argv)
+{
+    (void)argc; (void)argv;
+    test_connect_and_talk();
+    test_wrong_version();
+    test_update_door_is_silent();
+    test_session_full();
+    test_wrong_code_lock_and_tally();
+    test_big_messages();
+    test_loss_many_messages();
+    test_classes();
+    test_ring_limits();
+    test_disconnect();
+    test_stop_tells_the_partner();
+    test_timeouts();
+    test_silent_host_after_accept();
+    test_pending_limits();
+    test_preproof_rules();
+    test_violation_after_proof();
+    test_malformed_flood();
+    return mp_test_done("test_udp");
+}
