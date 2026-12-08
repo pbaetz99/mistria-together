@@ -1194,3 +1194,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 – stab/5.5 joiner-clock Nachbesserung (Labor 8)
 - Review: die Erkennung des Host-Rücksprungs ging verloren, wenn sie im Takt des neuen Host-Texts nicht folgte. Jetzt gegen ihre eigene Uhr (`s.clk < CLOCK.time - MP_CLOCK_BACK`), `_host_back` entfällt. Labor grün (Bericht `tests/lab/runs/2026-12-08-stab55.md`). Regel Labor: `mp_lab_clock_stop 1` auf der Joinerin hält nicht (das Spiel löscht `time_stopped` selbst).
+
+### 08.12.2026 – stab/5.5 scene-host-alone-after-host-restart (Labor 8)
+- Ursache: nach einem Host-Neustart auf einem früheren Stand hat die Joinerin die Szene noch in ihrem Verlauf; `mp_scene_go_tick` verwarf den Start des Hosts als "already played here". Jetzt trägt `sgo` das Feld `fresh` (für den Absender noch nicht gespielt) und der Empfänger spielt die Szene dann mit. Rot und grün im Labor (`tests/lab/runs/2026-12-08-stab55.md`). Kein Absturz, kein Hotfix.

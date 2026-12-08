@@ -93,9 +93,10 @@ function mp_scene_run(_scene) {
         _gate = "";
         mp_prog_err("scene_gate", _e);
     }
+    var _fresh = !mp_scene_played(_scene); // the host's word: new for the host, whatever the joiner has in her history
     MIST.__mp_run_scene(_scene);
     show_debug_message("[scene] start " + _scene + (_gate == "go" ? " both" : " alone"));
-    if _gate == "go" { mp_emit_event({ k: "sgo", sc: _scene }); }
+    if _gate == "go" { mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh }); }
 }
 
 // Never throws into the game's caller: a failing gate lets the scene start as usual.
@@ -112,11 +113,12 @@ function mp_scene_request(_scene) {
         mp_qhold_release(); // a half-made hold must not outlive the failed gate
         mp_prog_err("scene_gate", _e);
     }
+    var _fresh = !mp_scene_played(_scene);
     var _ok = mp_scene_start_raw(_scene);
     show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
         var _due = mp_scene_due_find(_scene); // a due scene carries the quest its first request named
-        mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
+        mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
         show_debug_message("[MT] scene " + _scene + " starts on both");
     }
     return _ok;
@@ -262,7 +264,7 @@ function mp_intro_on_go(_ev) {
     if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return; }
-    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], t: MP_SCENE_GO_FRAMES };
+    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true, t: MP_SCENE_GO_FRAMES };
 }
 
 // The partner started a scene here: start it too, as soon as no menu, talk or room change is in the way.
@@ -279,7 +281,8 @@ function mp_scene_go_tick() {
     if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined { return; }
     _st.go = undefined;
     var _c = CUTSCENES.get(_g.sc);
-    if _c == undefined || mp_scene_played(_g.sc) {
+    // Played here already, but the start is new for the partner (her game went back to an earlier save): host's world is the truth, play it with her.
+    if _c == undefined || (mp_scene_played(_g.sc) && !_g.fresh) {
         show_debug_message("[scene] skip " + _g.sc + " partner start, already played here");
         return;
     }
