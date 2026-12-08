@@ -518,7 +518,7 @@ function mp_lab_lobby_do(_what, _a = "", _b = "") {
     if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; global.mp_lab_nofilter = false; return true; }
     // B2, the channel on the title without a picture: title <host|join|off> opens or closes the lobby of the title (the title tick writes
     // and reads), nofilter <bool> = the reader of the session counts a title state as a partner (a build from before B2).
-    if _what == "title" { if string(_a) == "off" { mt_lobby_title_close(); return "closed"; } global.mp_lobby_title = mt_lobby_new(string(_a), floor(date_current_datetime() * 86400)); return global.mp_lobby_title; }
+    if _what == "title" { if string(_a) == "off" { mt_lobby_title_close(); return "closed"; } return mt_lobby_title_open(string(_a)); }
     if _what == "nofilter" { global.mp_lab_nofilter = (_a == true || string(_a) == "true"); return global.mp_lab_nofilter; }
     if _what == "fake" {
         if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
@@ -531,6 +531,25 @@ function mp_lab_lobby_do(_what, _a = "", _b = "") {
         return "fake set";
     }
     return "unknown";
+}
+
+// B2, lab only: MMAPI's debug agent steps inside the game, so on the title there is none. The lab drives the lobby of the title through a file
+// in the mod folder, polled once a second by the title tick (mt_lobby_tick): lab_title.json {"op": <what mp_lab_lobby_do takes, or "dump" or "role">,
+// "a": .., "b": ..}, answered in lab_title_out.json (result, the title automaton, the other player's title state, the role).
+function mp_lab_title_poll() {
+    var _rt   = __mt_runtime();
+    var _now  = current_time();
+    var _last = _rt[$ "lt_at"] ?? -1000;
+    if (_now - _last < 1000 && _now >= _last) { return; }
+    _rt.lt_at = _now;
+    var _f = mp_dir() + "/lab_title.json";
+    if (!file_exists(_f)) { return; }
+    var _c = json_parse(read_text_file(_f));
+    file_delete(_f);
+    var _op  = string(_c[$ "op"]);
+    var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? ""));
+    save_text_file(mp_dir() + "/lab_title_out.json", json_stringify({ op: _op, result: _res, role: mt_role(), title: global[$ "mp_lobby_title"],
+        peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"], noblock: global[$ "mp_lab_noblock"] }));
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).

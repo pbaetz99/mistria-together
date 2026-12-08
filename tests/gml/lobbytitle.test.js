@@ -110,3 +110,24 @@ test('no other player: no peer', () => {
     const ev = plain(g.mt_lobby_peer_ev(undefined, ME));
     assert.deepEqual(ev, { t: 'peer', here: false, got: false, pid: '', me: ME });
 });
+
+test('a joiner who has read no host block yet says hello once she knows the lobby id from the head of the world copy (the host pushes states only to a session that has sent one)', () => {
+    const hello = (st, sid, role = 'join') => plain(g.mt_lobby_title_state({ ...joiner(st), role }, RULES, HER, '1.0.0', 4, sid));
+    for (const st of ['seek', 'legacy']) {
+        assert.deepEqual(hello(st, SID).lb, { v: 1, rdy: false, seen: -1, sid: SID }, st);
+        assert.equal(hello(st, SID).ti, 1);
+    }
+    for (const bad of [-1, 0, undefined, NaN, Infinity, '5', 1e300]) { assert.equal(hello('seek', bad), undefined, String(bad)); }
+    assert.equal(hello('removed', SID), undefined, 'removed stays silent');
+    // with a block of the host read, the block of the automaton goes out, never the hello
+    assert.deepEqual(hello('run', 99).lb, { v: 1, rdy: true, seen: 3, sid: SID });
+    // the hello is only for the joiner
+    assert.equal(g.mt_lobby_title_state(plain(g.mt_lobby_new('host', SID)), RULES, ME, '1.0.0', 1, 5).lb.ph, 'open');
+});
+
+test('the host takes her hello as a guest in the lobby who is not ready', () => {
+    const s = plain(g.mt_lobby_title_state(joiner('seek'), RULES, HER, '1.0.0', 4, SID));
+    const h = plain(g.mt_lobby_step(plain(g.mt_lobby_new('host', SID)), g.mt_lobby_peer_ev(s, ME)));
+    assert.equal(h.here, true);
+    assert.equal(h.ok, false);
+});

@@ -253,8 +253,15 @@ function mt_lobby_split(_players, _me) {
 
 // The state a player writes on the title: only who, which build, a counter that moves with every write, the marker and the block.
 // undefined when there is no block to send (mt_lobby_block): then nothing is written.
-function mt_lobby_title_state(_l, _rules, _pid, _mver, _t) {
+// _hello_sid: the lobby id from the head of the world copy the relay delivered. The host's relay passes states on only to a session that
+// has sent one, so a joiner who has read no block of his yet (seek, or legacy from a leftover state) could never read it. A head with
+// a lobby id means the host has the block, so she says hello: a block of a guest who is not ready, in the lobby she names. Not in
+// removed, and never over a block of the host she has read.
+function mt_lobby_title_state(_l, _rules, _pid, _mver, _t, _hello_sid = -1) {
     var _b = mt_lobby_block(_l, _rules);
+    if (!is_struct(_b) && _l.role == "join" && (_l.st == "seek" || _l.st == "legacy") && mt_is_number(_hello_sid) && _hello_sid >= 1 && _hello_sid <= MT_LOBBY_NUM_MAX) {
+        _b = { v: MT_LOBBY_V, rdy: false, seen: -1, sid: floor(_hello_sid) };
+    }
     if (!is_struct(_b)) { return undefined; }
     return { player_id: _pid, mver: _mver, sv: 2, t: _t, ti: 1, lb: _b };
 }

@@ -22,12 +22,44 @@ function mt_lobby_peer() {
     return undefined;
 }
 
+// Open the lobby of the title for a role ("host" or "join"). A remote.json left from the last session must not be taken for the other
+// player's state of now (it would make an older host out of a new one), so it goes first; the relay writes a fresh one.
+function mt_lobby_title_open(_role) {
+    var _rt = __mt_runtime();
+    _rt.tl_hdr = undefined;
+    _rt.tl_hdr_read = false;
+    var _f = mp_dir() + "/remote.json";
+    if (file_exists(_f)) { file_delete(_f); }
+    global.mp_lobby_title = mt_lobby_new(_role, floor(date_current_datetime() * 86400));
+    return global.mp_lobby_title;
+}
+
+// The lobby id in the head of the world copy the relay delivered (mp_apply_world marks a complete copy), or -1. The copy is big, so it is
+// read once per copy: the mark goes away when the copy is used, and the next one is read again.
+function mt_lobby_copy_sid() {
+    var _rt   = __mt_runtime();
+    var _mark = file_exists(mp_dir() + "/mp_apply_world");
+    if (!_mark) { _rt.tl_hdr_read = false; return -1; }
+    if (_rt[$ "tl_hdr_read"] == true) { return _rt[$ "tl_hdr"] ?? -1; }
+    _rt.tl_hdr_read = true;
+    _rt.tl_hdr = -1;
+    var _t0 = get_timer();
+    try {
+        var _d = json_parse(read_text_file(mp_dir() + "/world_snapshot.json"));
+        var _h = is_struct(_d) ? _d[$ "header"] : undefined;
+        _rt.tl_hdr = is_struct(_h) ? mt_lobby_int(_h[$ "sid"], -1) : -1;
+    } catch (_e) { _rt.tl_hdr = -1; }
+    show_debug_message("[MT] lobby: head of the world copy read in " + string(get_timer() - _t0) + " us, lobby id " + string(_rt.tl_hdr));
+    return _rt.tl_hdr;
+}
+
 // Called every frame of the title while global.mp_lobby_title is set: read the other side, step, write our state when it is due.
 // Never throws: a title that cannot show the lobby still has to work.
 function mt_lobby_tick() {
-    var _l = global.mp_lobby_title;
-    if (!is_struct(_l)) { return; }
     try {
+        mp_lab_title_poll(); // lab only (MpLab.gml): the title has no debug agent
+        var _l = global.mp_lobby_title;
+        if (!is_struct(_l)) { return; }
         if (mt_role() != _l.role) { mt_lobby_title_close(); return; }
         var _rt  = __mt_runtime();
         var _now = current_time();
@@ -45,7 +77,8 @@ function mt_lobby_tick() {
 // mp_lab_noblock: the lab's older build, which sends none.
 function mt_lobby_write(_l) {
     var _nb = global[$ "mp_lab_noblock"];
-    var _s  = (_nb != undefined && _nb != false) ? undefined : mt_lobby_title_state(_l, __mt_runtime().rules, mp_client_id(), global[$ "mp_lab_mv"] ?? MT_VERSION, global.mp_out_t + 1);
+    var _hello = (_l.role == "join" && (_l.st == "seek" || _l.st == "legacy")) ? mt_lobby_copy_sid() : -1;
+    var _s  = (_nb != undefined && _nb != false) ? undefined : mt_lobby_title_state(_l, __mt_runtime().rules, mp_client_id(), global[$ "mp_lab_mv"] ?? MT_VERSION, global.mp_out_t + 1, _hello);
     if (_s == undefined) { return; }
     var _sig = "ti|" + mt_lobby_sig_of(_s.lb);
     if (mp_out_due(_sig) < 0) { return; }
