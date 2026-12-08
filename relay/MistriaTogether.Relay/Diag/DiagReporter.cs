@@ -31,6 +31,7 @@ public sealed partial class DiagReporter
     readonly Queue<byte[]> _queue = new();
     readonly IntervalGate _sendErrorLog = new(TimeSpan.FromMinutes(1));
     readonly HashSet<string> _seenGameLines = [];
+    readonly HashSet<string> _takenReports = [];
     readonly List<string> _gameLines = [];
     long _handledOut = -1, _logOffset = -1;
     DateTime? _lastSent;
@@ -77,7 +78,7 @@ public sealed partial class DiagReporter
     {
         var control = ReadControl();
         var on = control?["diag"] is not JsonValue d || !d.TryGetValue<bool>(out var b) || b; // a missing key counts as on
-        var modReport = TakeModReport();
+        var modReports = TakeModReports();
         var gameKinds = await TakeGameLines(ct);
         _on = on;
         if (!on)
@@ -86,8 +87,9 @@ public sealed partial class DiagReporter
             return 0;
         }
         var saved = 0;
-        if (modReport is not null && Emit(modReport, control, await ModLogTail(ct)))
-            saved++;
+        foreach (var modReport in modReports)
+            if (Emit(modReport, control, await ModLogTail(ct)))
+                saved++;
         foreach (var (kind, line) in gameKinds)
             if (Emit(new JsonObject { ["v"] = 1, ["kind"] = kind, ["sum"] = Cut(line, 200) }, control, await ModLogTail(ct)))
                 saved++;
@@ -146,34 +148,39 @@ public sealed partial class DiagReporter
         catch { return null; }
     }
 
-    /// <summary>The mod's report if its file is new (by write time), settled, within the size cap and a JSON object.</summary>
-    JsonObject? TakeModReport()
+    /// <summary>The mod's reports if its file is new (by write time), settled and within the size cap: a JSON list of objects, or one object (older mods). Each (run, seq, up_s) is taken once.</summary>
+    List<JsonObject> TakeModReports()
     {
         try
         {
             if (!File.Exists(_outPath))
-                return null;
+                return [];
             var written = File.GetLastWriteTimeUtc(_outPath);
             var now = _utcNow();
             if (_handledOut < 0)
                 _handledOut = now - written > Stale ? written.Ticks : 0; // a leftover of an earlier run is not news
             if (written.Ticks <= _handledOut || now - written < Settle)
-                return null;
+                return [];
             var info = new FileInfo(_outPath);
             _handledOut = written.Ticks;
             if (info.Length > RelayLimits.MaxDiagModBytes)
                 RelayLogger.Info($"[DIAG] Mod report dropped: {info.Length} bytes is over the {RelayLimits.MaxDiagModBytes} byte limit");
             if (info.Length is 0 or > RelayLimits.MaxDiagModBytes)
-                return null;
+                return [];
             var bytes = File.ReadAllBytes(_outPath);
             // Taken: a relay restart must not report the same file again with a new time.
             if (File.GetLastWriteTimeUtc(_outPath) == written)
                 File.Delete(_outPath);
-            return JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 16 }) as JsonObject;
+            var parsed = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 16 });
+            var all = parsed is JsonArray list ? list.OfType<JsonObject>().TakeLast(8).ToList() : parsed is JsonObject one ? [one] : [];
+            // The mod may have rewritten the list (old reports plus a new one) between this read and the delete above.
+            if (_takenReports.Count > 256)
+                _takenReports.Clear();
+            return all.Where(r => _takenReports.Add($"{r["run"]}/{r["seq"]}/{r["up_s"]}")).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return null;
+            return [];
         }
     }
 
@@ -339,7 +346,7 @@ public sealed partial class DiagReporter
     private static partial Regex HomePath();
     [GeneratedRegex(@"\b(?:\d{1,3}\.){3}\d{1,3}\b")]
     private static partial Regex Ipv4();
-    [GeneratedRegex(@"\b7656119\d{10}\b")]
+    [GeneratedRegex(@"(?<!\d)7656119\d{10}(?!\d)")]
     private static partial Regex SteamId();
     [GeneratedRegex(@"^\[(?:(?<day>[0-9A-Fa-f]+) \| [^\]]*|[0-9A-Fa-f]+)\].*?\b(?<lvl>ERROR|WARN)\b\s*(?<text>.*)$")]
     private static partial Regex GameLine();

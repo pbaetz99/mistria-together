@@ -215,6 +215,72 @@ public sealed class DiagReportTests : IDisposable
     }
 
     [Fact]
+    public async Task ASteamIdInAGameLogLineOrGluedToAWordIsScrubbed()
+    {
+        File.WriteAllLines(GameLog, ["[00] start"]);
+        var r = New();
+        await r.PollAsync(default);
+        string[] ids = ["7656119" + "8012345678", "7656119" + "8087654321", "7656119" + "8011112222"]; // built, so the repo holds no id (I8)
+        File.AppendAllLines(GameLog, [$"[22 | 6:00am] ERROR user {ids[0]} left", $"[22 | 6:01am] WARN id_{ids[1]}x and steam={ids[2]}"]);
+        _now += TimeSpan.FromSeconds(10);
+        await r.PollAsync(default);
+        Assert.NotEmpty(Files());
+        foreach (var f in Files())
+        {
+            var text = File.ReadAllText(Path.Combine(Reports, f));
+            foreach (var id in ids)
+                Assert.DoesNotContain(id, text);
+        }
+        Assert.Contains("steamid", File.ReadAllText(Path.Combine(Reports, Files()[0])));
+    }
+
+    [Fact]
+    public async Task TwoModReportsInOneFileAreBothSavedAndAnOldSingleObjectStillWorks()
+    {
+        Control("{\"mode\":\"host\"}");
+        File.WriteAllText(OutPath, "[{\"v\":1,\"seq\":1,\"up_s\":9,\"kind\":\"hitch\",\"sum\":\"one frame 400 ms\"},{\"v\":1,\"seq\":2,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"mod error in lab: boom\"}]");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        var r = New();
+        Assert.Equal(2, await r.PollAsync(default));
+        Assert.Contains(Files(), f => f.EndsWith("-host-hitch.json"));
+        Assert.Contains(Files(), f => f.EndsWith("-host-mod_error.json"));
+        Assert.False(File.Exists(OutPath)); // taken: a relay restart does not report them again
+        ModReport(3, "frame");
+        Assert.Equal(1, await r.PollAsync(default));
+    }
+
+    [Fact]
+    public async Task AListThatWasNotDeletedInTimeIsNotReportedTwice()
+    {
+        Control("{\"mode\":\"host\"}");
+        var one = "{\"v\":1,\"seq\":1,\"up_s\":9,\"kind\":\"hitch\",\"sum\":\"a\"}";
+        var two = "{\"v\":1,\"seq\":2,\"up_s\":9,\"kind\":\"frame\",\"sum\":\"b\"}";
+        var r = New();
+        File.WriteAllText(OutPath, $"[{one}]");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        Assert.Equal(1, await r.PollAsync(default));
+        // the mod rewrote the file with the old report and a new one between the relay's read and its delete
+        File.WriteAllText(OutPath, $"[{one},{two}]");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(4));
+        Assert.Equal(1, await r.PollAsync(default));
+        Assert.Equal(2, Files().Length);
+    }
+
+    [Fact]
+    public async Task ASameSeqAfterAGameRestartIsANewReport()
+    {
+        Control("{\"mode\":\"host\"}");
+        var r = New();
+        File.WriteAllText(OutPath, "{\"v\":1,\"run\":100,\"seq\":1,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"a\"}");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        Assert.Equal(1, await r.PollAsync(default));
+        _now += TimeSpan.FromMinutes(5); // clears the per-kind rate gate
+        File.WriteAllText(OutPath, "{\"v\":1,\"run\":200,\"seq\":1,\"up_s\":9,\"kind\":\"mod_error\",\"sum\":\"a\"}");
+        File.SetLastWriteTimeUtc(OutPath, _now - TimeSpan.FromSeconds(5));
+        Assert.Equal(1, await r.PollAsync(default));
+    }
+
+    [Fact]
     public async Task ScrubAlsoRemovesTheCodeGivenOnTheCommandLine()
     {
         Control("{\"mode\":\"join\",\"ip\":\"my-host.example\",\"join_code\":\"file-code-1\"}");

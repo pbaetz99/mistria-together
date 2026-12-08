@@ -1,5 +1,5 @@
 // Diag reports: the mod notices slow frames, slow mod ticks and its own errors and hands one report to the relay as
-// momi_mp/diag_out.json; the relay adds log tails and versions, removes private data, saves it and (joiner) sends it to the host.
+// momi_mp/diag_out.json (a list); the relay adds log tails and versions, removes private data, saves it and (joiner) sends it to the host.
 // No new per-frame check: mp_perf_due (MpManager.gml) calls mp_diag_feed every >= MP_BEAT_MS with the figures it takes anyway,
 // and mp_job_done puts every timed job into them. Nothing here may ever stop the sync: everything runs in try/catch.
 // The file never holds the join code, an address or a path (the relay removes them from the logs it adds).
@@ -12,12 +12,14 @@
 #macro MP_DIAG_KIND_MS        120000  // at most one report per kind in this time
 #macro MP_DIAG_GRACE_MS       60000   // quiet after the role came on
 #macro MP_DIAG_ROOM_GRACE_MS  10000   // quiet after a room change or a new day and while the load fade runs
+#macro MP_DIAG_OUT_MAX        3       // reports held in diag_out.json until the relay takes it
+#macro MP_DIAG_OUT_CHARS      28000   // and at most this many characters in it (the relay drops a file over 32 KB whole)
 #macro MP_DIAG_RING           12      // pf takes kept for the report (about 6 s)
 #macro MP_DIAG_MIN_JOB_US     300     // jobs whose max stays below this are left out of the report
 
 function mp_diag_state() {
     var _rt = __mt_runtime();
-    if (_rt[$ "diag"] == undefined) { _rt.diag = { ring: [], base: 0, seq: 0, last: {}, start: undefined, loc: undefined, loc_at: 0 }; }
+    if (_rt[$ "diag"] == undefined) { _rt.diag = { ring: [], base: 0, seq: 0, run: floor(date_current_datetime() * 86400), last: {}, start: undefined, loc: undefined, loc_at: 0 }; }
     return _rt.diag;
 }
 
@@ -114,7 +116,7 @@ function mp_diag_emit(_kind, _also, _sum, _err, _ev, _b0 = 0) {
         var _d = mp_diag_state();
         _d.last[$ _kind] = current_time();
         _d.seq++;
-        var _rep = { v: 1, seq: _d.seq, kind: _kind, also: _also, sum: string_copy(_sum, 1, 200),
+        var _rep = { v: 1, run: _d.run, seq: _d.seq, kind: _kind, also: _also, sum: string_copy(_sum, 1, 200),
             role: mp_is_host() ? "host" : "join", up_s: floor(current_time() / 1000) };
         _rep[$ "mod"] = MT_VERSION; // "mod" is a GML keyword
         if (_err != undefined) { _rep.err = _err; }
@@ -132,7 +134,25 @@ function mp_diag_emit(_kind, _also, _sum, _err, _ev, _b0 = 0) {
         try { _rep.ppf = (global[$ "mp_partner"] ?? {})[$ "pf"]; } catch (_e3) { }
         _rep.errs  = mp_progress_state().errs;
         _rep.probe = global[$ "mp_probe"];
-        save_text_file(mp_dir() + "/diag_out.json", json_stringify(_rep));
+        // A list: the relay takes the whole file and deletes it, so a second report within its 3 s poll no longer overwrites the first.
+        // The entries are finished texts: a report that stays an object would show the ring, errs and probe of a later moment.
+        // File gone = taken, start a new list. At most MP_DIAG_OUT_MAX and MP_DIAG_OUT_CHARS in it, the oldest goes first.
+        var _out = mp_dir() + "/diag_out.json";
+        if (!file_exists(_out) || _d[$ "out"] == undefined) { _d.out = []; }
+        array_push(_d.out, json_stringify(_rep));
+        while (array_length(_d.out) > 1) {
+            var _len = 0;
+            for (var _i = 0; _i < array_length(_d.out); _i++) { _len += string_length(_d.out[_i]); }
+            if (array_length(_d.out) <= MP_DIAG_OUT_MAX && _len <= MP_DIAG_OUT_CHARS) { break; }
+            array_delete(_d.out, 0, 1);
+        }
+        var _txt = _d.out[0]; // one report stays an object: an older relay reads that
+        if (array_length(_d.out) > 1) {
+            _txt = "[" + _d.out[0];
+            for (var _j = 1; _j < array_length(_d.out); _j++) { _txt += "," + _d.out[_j]; }
+            _txt += "]";
+        }
+        save_text_file(_out, _txt);
         mmapi_log_info(MT_MOD, "diag " + _kind + ": " + string_copy(_sum, 1, 200));
         mmapi_log_flush(MT_MOD);
     } catch (_e) { show_debug_message("[MT] diag emit failed: " + string(_e)); }
