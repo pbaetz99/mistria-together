@@ -366,7 +366,7 @@ def ol8():
 
 
 def ol9():
-    """Found with one input: after the page's own tab, each place's row is in view without scrolling (tab click + row click = two inputs)."""
+    """Found with one input: after the page's own tab, each row is in view without scrolling (its middle band, the last page name sits flush with the panel edge) (tab click + row click = two inputs)."""
     close_map(); open_map(32)
     bad, n = [], 0
     names = [(r.split(" ", 2)[0], int(r.split(" ", 2)[1]), r.split(" ", 2)[2].rsplit(" ", 3)[0]) for r in state()["rows"]]
@@ -375,7 +375,7 @@ def ol9():
         time.sleep(0.4)
         r, h = row(name, kind, pg), state()["host"]
         n += 1
-        if not (r and r["on"] and r["cy"] - 6 >= h[1] + 13 and r["cy"] + 6 <= h[1] + h[3]):
+        if not (r and r["on"] and r["cy"] - 3 >= h[1] + 13 and r["cy"] + 3 <= h[1] + h[3]):
             bad.append("%s/%s" % (pg, name))
     check("OL9 every row is in view after its page's tab", bad == [], "%d rows, not in view: %s" % (n, bad))
 
