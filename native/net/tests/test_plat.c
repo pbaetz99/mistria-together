@@ -200,6 +200,7 @@ static void test_files(void)
     path_of(q, sizeof q, "keep.tmp");
     MP_CHECK(t_rmdir(q) == 0);
     MP_CHECK(plat_dir_remove_tmp("/no/such/dir") == MP_E_IO);
+    MP_CHECK(plat_dir_remove_tmp("") == MP_E_IO);   /* never a folder at the root of the drive */
 
     /* atomic: a reader on another thread never sees a mix of two versions */
     reader_t *r = calloc(1, sizeof *r);

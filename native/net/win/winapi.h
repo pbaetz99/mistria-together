@@ -33,6 +33,7 @@ typedef struct {
     DWORD size_hi, size_lo, reserved0, reserved1;
     WCHAR name[260], alt_name[14];
 } WIN32_FIND_DATAW;
+typedef struct { DWORD flags; HANDLE root; DWORD name_len; WCHAR name[1]; } FILE_RENAME_INFO;   /* name_len in bytes, no NUL */
 typedef struct { void *p; } SRWLOCK, CONDITION_VARIABLE;
 typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *);
 
@@ -41,6 +42,7 @@ _Static_assert(sizeof(FILETIME) == 8 && sizeof(SYSTEMTIME) == 16, "time structs"
 _Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52 && offsetof(BY_HANDLE_FILE_INFORMATION, written) == 20
                && offsetof(BY_HANDLE_FILE_INFORMATION, index_hi) == 44, "BY_HANDLE_FILE_INFORMATION");
 _Static_assert(sizeof(WIN32_FIND_DATAW) == 592 && offsetof(WIN32_FIND_DATAW, name) == 44, "WIN32_FIND_DATAW");
+_Static_assert(sizeof(FILE_RENAME_INFO) == 24 && offsetof(FILE_RENAME_INFO, name) == 20, "FILE_RENAME_INFO");
 _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK, CONDITION_VARIABLE");
 
 #define GENERIC_READ 0x80000000ul
@@ -55,6 +57,10 @@ _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK
 #define FILE_ATTRIBUTE_NORMAL 0x80ul
 #define FILE_ATTRIBUTE_DIRECTORY 0x10ul
 #define FILE_FLAG_BACKUP_SEMANTICS 0x02000000ul       /* lets CreateFileW open a folder (stamp) */
+#define DELETE 0x00010000ul
+#define FileRenameInfoEx 22                           /* FILE_INFO_BY_HANDLE_CLASS */
+#define FILE_RENAME_FLAG_REPLACE_IF_EXISTS 0x1ul      /* not in Wine's headers: values of the SDK's winbase.h, see check_winapi.sh */
+#define FILE_RENAME_FLAG_POSIX_SEMANTICS 0x2ul
 #define MOVEFILE_REPLACE_EXISTING 0x1ul
 #define MOVEFILE_WRITE_THROUGH 0x8ul
 #define MB_ERR_INVALID_CHARS 0x8ul
@@ -97,6 +103,7 @@ IMP BOOL WINAPI ReadFile(HANDLE, void *buf, DWORD n, DWORD *got, void *ov);
 IMP BOOL WINAPI WriteFile(HANDLE, const void *buf, DWORD n, DWORD *put, void *ov);
 IMP BOOL WINAPI FlushFileBuffers(HANDLE);
 IMP BOOL WINAPI GetFileInformationByHandle(HANDLE, BY_HANDLE_FILE_INFORMATION *);
+IMP BOOL WINAPI SetFileInformationByHandle(HANDLE, int cls, void *info, DWORD size);
 IMP BOOL WINAPI MoveFileExW(const WCHAR *from, const WCHAR *to, DWORD flags);
 IMP BOOL WINAPI DeleteFileW(const WCHAR *);
 IMP HANDLE WINAPI FindFirstFileW(const WCHAR *pattern, WIN32_FIND_DATAW *);

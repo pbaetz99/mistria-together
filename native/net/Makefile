@@ -113,9 +113,9 @@ $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 $(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 
-WTESTS = test_plat test_minifmt test_rtwin loadtest
+WTESTS = test_plat test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll
-WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win checks the exit code and that it never says "survived")
+WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win wants exit 9 and no "survived")
 WINE ?= $(shell command -v wine)
 win: $(W)/mpnet.dll check-hardening-win
 
@@ -128,6 +128,9 @@ selftest-hardening-win: $(WOBJ) $(WLIBS)
 	@mkdir -p $(W)/neg && lld-link /dll /entry:DllMain /nodefaultlib /dynamicbase:no /nxcompat:no /highentropyva:no /fixed /noimplib /out:$(W)/neg/off.dll $(WOBJ) $(WLIBS) \
 	  && if ./win/check_hardening.sh $(W)/neg/off.dll win/allowed-imports.txt $(W) > $(W)/neg/off.log; then echo "selftest-hardening-win: unhardened DLL PASSED the check"; exit 1; \
 	     else echo "selftest-hardening-win: ok (unhardened DLL rejected: $$(head -n 1 $(W)/neg/off.log | cut -c1-90))"; fi
+	@lld-link /dll /entry:DllMain $(WLD) /noimplib /merge:.00cfg=.data /out:$(W)/neg/wcfg.dll $(WOBJ) $(WLIBS) \
+	  && if ./win/check_hardening.sh $(W)/neg/wcfg.dll win/allowed-imports.txt $(W) > $(W)/neg/wcfg.log; then echo "selftest-hardening-win: CFG pointers in a writable section PASSED the check"; exit 1; \
+	     else echo "selftest-hardening-win: ok (CFG pointers in .data rejected: $$(head -n 1 $(W)/neg/wcfg.log | cut -c1-90))"; fi
 
 test-win: $(addprefix $(W)/bin/,$(addsuffix .exe,$(WTESTS) $(WNEG)))
 	@if [ -z "$(WINE)" ]; then echo "test-win: built, NOT RUN (no wine; run build/win/bin/*.exe on Windows)"; exit 0; fi; \
@@ -135,7 +138,7 @@ test-win: $(addprefix $(W)/bin/,$(addsuffix .exe,$(WTESTS) $(WNEG)))
 	  for t in $(WTESTS); do out=$$(run $$t); rc=$$?; \
 	    grep -v '^MESA\|^pci id' <<<"$$out"; [ $$rc = 0 ] || { echo "$$t: exit $$rc"; fail=1; }; done; \
 	  for t in $(WNEG); do out=$$(run $$t); rc=$$?; \
-	    if [ $$rc = 0 ] || grep -q survived <<<"$$out"; then echo "$$t: the stack overflow was NOT stopped (exit $$rc)"; fail=1; else echo "$$t: stopped as it must (exit $$rc)"; fi; done; \
+	    if [ $$rc = 9 ] && ! grep -q survived <<<"$$out"; then echo "$$t: stopped as it must (exit 9, the low byte of 0xC0000409)"; else echo "$$t: NOT stopped as expected (exit $$rc, want 9)"; fail=1; fi; done; \
 	  [ $$fail = 0 ]
 
 # win/winapi.h is written by hand: its sizes and numbers are compared with the real headers (Wine's copy of windows.h)

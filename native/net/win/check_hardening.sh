@@ -29,4 +29,15 @@ grep -Eq 'GuardCFFunctionCount: [1-9]' <<<"$lc" || fail "empty CFG function tabl
 grep -q 'CF_FUNCTION_TABLE_PRESENT' <<<"$lc" || fail "CF_FUNCTION_TABLE_PRESENT not set"
 grep -Eq 'GuardCFCheckFunction: 0x[0-9A-F]*[1-9A-F]' <<<"$lc" || fail "no CFG check function pointer"
 grep -Eq 'GuardCFCheckDispatch: 0x[0-9A-F]*[1-9A-F]' <<<"$lc" || fail "no CFG dispatch pointer"
+# the two CFG pointers the loader fills must not lie in a writable section: one stray store there would switch CFG off (MSVC: .00cfg)
+base=$(sed -n 's/^ *ImageBase: 0x\([0-9A-Fa-f]*\).*/\1/p' <<<"$hdr" | head -n 1)
+secs=$(llvm-readobj --sections "$dll" | awk '/^ *Name: / {name=$2} /^ *VirtualSize: / {vs=$2} /^ *VirtualAddress: / {va=$2} \
+    /IMAGE_SCN_MEM_WRITE/ {w=1} /^ *Characteristics \[/ {w=0} /^ *Section \{/ {if (name) print name, va, vs, w; name=""; w=0} END {if (name) print name, va, vs, w}')
+for field in GuardCFCheckFunction GuardCFCheckDispatch; do
+    va=$(sed -n "s/^ *$field: 0x\([0-9A-Fa-f]*\).*/\1/p" <<<"$lc" | head -n 1)
+    rva=$((0x$va - 0x$base))
+    hit=$(while read -r n sva svs w; do [ $rva -ge $((sva)) ] && [ $rva -lt $((sva + svs)) ] && echo "$n $w"; done <<<"$secs")
+    [ -n "$hit" ] || fail "$field (rva $rva) is in no section"
+    [ "${hit#* }" = 0 ] || fail "$field lies in the writable section ${hit% *}: CFG could be switched off by one store"
+done
 echo "check-hardening-win: ok (DYNAMIC_BASE HIGH_ENTROPY_VA NX_COMPAT GUARD_CF, $(wc -l <<<"$imps") imports from $dlls)"

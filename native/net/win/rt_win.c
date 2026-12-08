@@ -167,11 +167,16 @@ __asm__(".text\n"
  * pointers through the load configuration below. lld fills the __guard_* tables and flags (symbols it defines). */
 extern char __guard_fids_table, __guard_fids_count, __guard_flags, __guard_iat_table, __guard_iat_count,
     __guard_longjmp_table, __guard_longjmp_count;
-void mp_guard_dispatch_nop(void);
-__asm__(".text\n.globl mp_guard_dispatch_nop\nmp_guard_dispatch_nop:\n  jmp *%rax\n");
-static void guard_check_nop(void *target) { (void)target; }
-void *__guard_check_icall_fptr = (void *)guard_check_nop;
-void *__guard_dispatch_icall_fptr = (void *)mp_guard_dispatch_nop;
+/* The two pointers live in ".00cfg", read-only like MSVC's: ntdll unprotects the page to write them. In writable .data a single
+ * stray store would switch CFG off for the whole DLL (check_hardening.sh checks the section). Written in assembler because C
+ * cannot name the section of a variable that the compiler itself references by a fixed symbol. */
+__asm__(".text\n"
+        "mp_guard_check_nop:\n  ret\n"                       /* rcx = target: no check */
+        "mp_guard_dispatch_nop:\n  jmp *%rax\n"              /* rax = target: a plain jump */
+        ".section .00cfg,\"dr\"\n.p2align 3\n"
+        ".globl __guard_check_icall_fptr\n__guard_check_icall_fptr:\n  .quad mp_guard_check_nop\n"
+        ".globl __guard_dispatch_icall_fptr\n__guard_dispatch_icall_fptr:\n  .quad mp_guard_dispatch_nop\n"
+        ".text\n");
 
 /* IMAGE_LOAD_CONFIG_DIRECTORY64 up to GuardLongJumpTargetCount (offset 192); the size field says so. The field values are
  * symbol addresses and counts the linker supplies, which C cannot write as constants, hence assembler. */

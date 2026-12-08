@@ -11,4 +11,7 @@ size_t strnlen(const char *, size_t);
 int strcmp(const char *, const char *);
 char *strchr(const char *, int);
 char *strncpy(char *, const char *, size_t);
+char *strcpy(char *, const char *);
+size_t strcspn(const char *, const char *);   /* strcspn and strtok: test runtime only */
+char *strtok(char *, const char *);
 #endif

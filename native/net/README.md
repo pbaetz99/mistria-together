@@ -111,11 +111,15 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
 - **Pfade** werden als UTF-8 angenommen und für `CreateFileW` umgewandelt; kürzer als 260 Zeichen (kein `\\?\`-Präfix). Längere
   Pfade sind `MP_E_IO`, nicht `MP_E_LIMIT` (`plat.h` begrenzt nur auf `PLAT_PATH_MAX`). Der Datenordner liegt weit darunter;
   ändert sich das, kommt das Präfix dazu.
-- **Verzeichnis flushen** gibt es nicht: `durable` ruft `FlushFileBuffers` für die Datei und `MOVEFILE_WRITE_THROUGH` für das
-  Umbenennen.
-- **Umbenennen über eine offene Datei**: Leser öffnen mit `FILE_SHARE_DELETE`; Schreiber und Leser wiederholen kurz begrenzt
-  (25 mal 2 ms), wenn Windows im Augenblick des Umbenennens `ACCESS_DENIED` oder `SHARING_VIOLATION` meldet (Virenscanner halten
-  Dateien ebenso kurz).
+- **Verzeichnis flushen** gibt es nicht: `durable` ruft `FlushFileBuffers` für die Datei (vor und nach dem Umbenennen) und
+  `MOVEFILE_WRITE_THROUGH`, wenn auf `MoveFileEx` zurückgefallen wird.
+- **Umbenennen über eine offene Datei**: `MoveFileEx` ersetzt auf NTFS ein offenes Ziel wahrscheinlich nicht, auch nicht mit
+  `FILE_SHARE_DELETE` (Wissen aus der Dokumentation, in Wine nicht zu sehen). Darum benennt der Schreiber über den Handle der
+  Temp-Datei um (`SetFileInformationByHandle`, `FileRenameInfoEx` mit `POSIX_SEMANTICS`, Windows 10 1709 oder neuer); bei jedem
+  anderen Fehler als Zugriff verweigert/Freigabeverletzung fällt er auf `MoveFileEx` zurück. Leser öffnen mit
+  `FILE_SHARE_DELETE`. Schreiber und Leser wiederholen höchstens 100 ms lang (nach Zeit, nicht nach Versuchen: `Sleep(2)` dauert
+  bis zu einen Zeitgeberschritt), wenn ein Leser ohne `FILE_SHARE_DELETE` (etwa .NET mit `FileShare.Read`) oder ein Virenscanner
+  die Datei kurz hält.
 - **Wartezeiten**: Windows beendet eine zeitbegrenzte Wartung bis zu einen Zeitgeberschritt (rund 15 ms) zu früh. Bedingung und
   `plat_udp_wait` warten den Rest nach, `plat_mutex_lock_timeout` prüft ohnehin auf der Monotonuhr; ein Timeout ist also nie früher
   als verlangt. Sie können bis zu einem Schritt später enden (Mindestauflösung der Sleep-Aufrufe).
@@ -128,12 +132,13 @@ Absichtliche Abkürzungen und was sich zwischen Linux und Windows unterscheidet:
 
 `/guard:cf` ohne CRT geht, braucht aber drei Dinge von Hand, die sonst die CRT liefert: die beiden Zeiger
 `__guard_check_icall_fptr` und `__guard_dispatch_icall_fptr` (Vorgabe: kein Check, einfacher Sprung; der Lader von Windows
-schreibt bei aktivem CFG die echten Funktionen hinein), eine Ladekonfiguration `_load_config_used` (192 Byte, in
+schreibt bei aktivem CFG die echten Funktionen hinein; sie liegen wie bei MSVC in der schreibgeschützten Sektion `.00cfg`,
+`check_hardening.sh` prüft, dass sie in keiner beschreibbaren Sektion stehen), eine Ladekonfiguration `_load_config_used` (192 Byte, in
 `win/rt_win.c`, Felder aus Symbolen, die `lld-link` selbst anlegt) und den Cookie samt `__security_check_cookie`. Der Cookie
 wird in `DllMain` beim Laden aus Zeit, Zähler, Prozess, Thread und einer Stapeladresse gebildet (obere 16 Bit null wie bei der
 CRT), sonst steht der feste Vorgabewert des Übersetzers darin. Ein Stapelüberlauf beendet den Prozess sofort (`int 0x29`,
 `FAST_FAIL_STACK_COOKIE_CHECK_FAILURE`), ohne dass ein Handler läuft; `make test-win` prüft das mit `win/tests/gsfail.c`.
 
 Nicht geprüft (kein echtes Windows hier; Wine ist kein Windows): der echte Windows-Lader mit CFG, Defender und Smart App
-Control, NTFS-Umbenennen unter Last, die 15-ms-Zeitgeber, Winsock-Eigenheiten, WSAStartup auf einem Rechner ohne IPv6, das
+Control (dass der Lader die `.00cfg`-Seite zum Schreiben freigibt, ist MSVC-Verhalten, hier nicht gesehen), NTFS-Umbenennen unter Last, die 15-ms-Zeitgeber, Winsock-Eigenheiten, WSAStartup auf einem Rechner ohne IPv6, das
 Laden in den Spielprozess. Das gehört in die Live-Proben des Spielarbeiters.

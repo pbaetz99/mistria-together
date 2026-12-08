@@ -27,6 +27,7 @@ static void fixed(void)
     EQ("[   42][42   ][00042][+42][ 42]", "[%5d][%-5d][%05d][%+d][% d]", 42, 42, 42, 42, 42);
     EQ("[  0042][0042]", "[%6.4d][%.4u]", 42, 42u);
     EQ("[][]", "[%.0d][%.0x]", 0, 0u);   /* zero with precision 0 prints nothing */
+    MP_CHECK(fmt(NULL, 0, "[%*d]", -2147483647 - 1, 7) == 4098);   /* INT_MIN (as a number: no limits.h in the Windows build) as the width: capped at 4096, left-justified, no overflow */
     EQ("[ab][abc    ][   abc]", "[%.2s][%-7s][%*s]", "abcdef", "abc", 6, "abc");
     EQ("[x][  y]", "[%c][%3c]", 'x', 'y');
     EQ("50%", "%d%%", 50);

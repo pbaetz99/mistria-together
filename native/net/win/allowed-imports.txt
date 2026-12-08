@@ -30,6 +30,7 @@ KERNEL32 WriteFile
 KERNEL32 FlushFileBuffers
 KERNEL32 GetFileInformationByHandle
 KERNEL32 MoveFileExW
+KERNEL32 SetFileInformationByHandle
 KERNEL32 DeleteFileW
 KERNEL32 FindFirstFileW
 KERNEL32 FindNextFileW

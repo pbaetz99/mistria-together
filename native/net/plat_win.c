@@ -12,9 +12,11 @@ _Static_assert(sizeof(SRWLOCK) <= sizeof(plat_mutex) && sizeof(CONDITION_VARIABL
 #define SRW(m) ((SRWLOCK *)(void *)(m)->b)
 #define CV(c) ((CONDITION_VARIABLE *)(void *)(c)->b)
 #define IO_RETRIES 64                  /* loops have a bound too (README rule 1) */
-#define REPLACE_RETRIES 25u            /* rename over a file that a reader or a scanner holds for a moment */
-#define REPLACE_RETRY_MS 2u
+#define REPLACE_BUDGET_US 100000u      /* rename over, or open, a file that a reader or a scanner holds for a moment: retried this long */
+#define REPLACE_RETRY_MS 2u            /* Sleep(2) lasts up to one timer tick (about 16 ms), so the budget is in time, not in tries */
 #define UNIX_EPOCH_100NS 116444736000000000ull   /* 1601-01-01 to 1970-01-01 in 100 ns steps */
+
+static int busy(DWORD err) { return err == ERROR_ACCESS_DENIED || err == ERROR_SHARING_VIOLATION; }
 
 /* ---------- threads ---------- */
 
@@ -91,6 +93,8 @@ static uint32_t left_ms(uint64_t end_us)
 
 int plat_cond_wait_timeout(plat_cond *c, plat_mutex *m, uint32_t timeout_ms)
 {
+    if (timeout_ms == INFINITE)
+        timeout_ms = INFINITE - 1;   /* INFINITE is a wait without end; here every wait ends, as on Linux */
     uint64_t end = plat_mono_us() + (uint64_t)timeout_ms * 1000u;
     uint32_t t = timeout_ms;
     for (;;) {
@@ -197,9 +201,9 @@ long plat_file_read(const char *path, void *buf, size_t cap)
         return MP_E_IO;
     /* share all, also DELETE: a writer's rename over this file must not fail because a reader is open */
     HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_ALL, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    for (unsigned i = 0; h == INVALID_HANDLE_VALUE && i < REPLACE_RETRIES; i++) {   /* the instant of a rename over the file: denied, then fine */
-        DWORD err = GetLastError();
-        if (err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION)
+    uint64_t end = plat_mono_us() + REPLACE_BUDGET_US;
+    while (h == INVALID_HANDLE_VALUE && plat_mono_us() < end) {   /* the instant of a rename over the file: denied, then fine */
+        if (!busy(GetLastError()))
             break;   /* (a folder is denied for good: costs the whole bounded wait, never happens in the product) */
         Sleep(REPLACE_RETRY_MS);
         h = CreateFileW(w, GENERIC_READ, FILE_SHARE_ALL, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -241,6 +245,46 @@ static int write_all(HANDLE h, const void *data, size_t len)
     return len ? MP_E_IO : MP_OK;
 }
 
+/* Rename of the open temp file over the target with POSIX semantics (Windows 10 1709 or later): replaces a target that a reader
+ * has open with FILE_SHARE_DELETE, which plain MoveFileEx does not on NTFS. */
+static BOOL rename_posix(HANDLE h, const WCHAR *to)
+{
+    union { FILE_RENAME_INFO i; char raw[sizeof(FILE_RENAME_INFO) + WPATH_MAX * sizeof(WCHAR)]; } u;
+    size_t n = 0;
+    while (to[n])
+        n++;
+    memset(&u, 0, sizeof u);
+    u.i.flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+    u.i.name_len = (DWORD)(n * sizeof(WCHAR));
+    memcpy(u.raw + offsetof(FILE_RENAME_INFO, name), to, n * sizeof(WCHAR));
+    return SetFileInformationByHandle(h, FileRenameInfoEx, &u, (DWORD)(sizeof(FILE_RENAME_INFO) + n * sizeof(WCHAR)));
+}
+
+/* Moves the written temp file wt over wp. First by handle with POSIX semantics; if Windows does not know that (old build, other
+ * file system) the handle is closed and MoveFileEx does it. A reader without FILE_SHARE_DELETE or a scanner makes either one fail
+ * with ACCESS_DENIED or SHARING_VIOLATION for a moment: retried for REPLACE_BUDGET_US, the net thread is held that long at most. */
+static int replace_over(HANDLE *h, const WCHAR *wt, const WCHAR *wp, int durable)
+{
+    uint64_t end = plat_mono_us() + REPLACE_BUDGET_US;
+    int posix = 1;
+    for (;;) {
+        BOOL ok = posix ? rename_posix(*h, wp)
+                        : MoveFileExW(wt, wp, MOVEFILE_REPLACE_EXISTING | (durable ? MOVEFILE_WRITE_THROUGH : 0));
+        if (ok)   /* Windows: a folder cannot be flushed on its own; durable asks the flush of the renamed file (POSIX) or write-through (MoveFileEx) */
+            return posix && durable && !FlushFileBuffers(*h) ? MP_E_IO : MP_OK;
+        DWORD err = GetLastError();
+        if (posix && !busy(err)) {
+            CloseHandle(*h);   /* MoveFileEx needs the temp file closed */
+            *h = INVALID_HANDLE_VALUE;
+            posix = 0;
+            continue;
+        }
+        if (!busy(err) || plat_mono_us() >= end)
+            return MP_E_IO;
+        Sleep(REPLACE_RETRY_MS);
+    }
+}
+
 int plat_file_write_atomic(const char *path, const void *data, size_t len, int durable)
 {
     WCHAR wt[WPATH_MAX], wp[WPATH_MAX];
@@ -258,28 +302,17 @@ int plat_file_write_atomic(const char *path, const void *data, size_t len, int d
         return MP_E_IO;
     memcpy(wt, wp, wl * sizeof(WCHAR));
     memcpy(wt + wl, u".tmp", 5 * sizeof(WCHAR));   /* same name as RelayFileStore, so the start-up cleanup finds leftovers */
-    HANDLE h = CreateFileW(wt, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    /* DELETE access: the rename below is done on this handle */
+    HANDLE h = CreateFileW(wt, GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE)
         return MP_E_IO;
     int rc = write_all(h, data, len);
     if (rc == MP_OK && durable && !FlushFileBuffers(h))
         rc = MP_E_IO;
-    if (!CloseHandle(h))
+    if (rc == MP_OK)
+        rc = replace_over(&h, wt, wp, durable);
+    if (h != INVALID_HANDLE_VALUE && !CloseHandle(h) && rc == MP_OK)
         rc = MP_E_IO;
-    if (rc == MP_OK) {
-        /* Windows: durable also asks the rename to reach the disk (MOVEFILE_WRITE_THROUGH); a folder cannot be flushed on its own */
-        DWORD flags = MOVEFILE_REPLACE_EXISTING | (durable ? MOVEFILE_WRITE_THROUGH : 0);
-        BOOL moved = MoveFileExW(wt, wp, flags);
-        for (unsigned i = 0; !moved && i < REPLACE_RETRIES; i++) {
-            DWORD err = GetLastError();
-            if (err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION)
-                break;
-            Sleep(REPLACE_RETRY_MS);
-            moved = MoveFileExW(wt, wp, flags);
-        }
-        if (!moved)
-            rc = MP_E_IO;
-    }
     if (rc != MP_OK)
         DeleteFileW(wt);
     return rc;
@@ -315,6 +348,8 @@ int plat_dir_remove_tmp(const char *dir)
     WIN32_FIND_DATAW fd;   /* 592 bytes: below the frame limit */
     if (!dir)
         return MP_E_ARG;
+    if (!*dir)
+        return MP_E_IO;   /* "" would become the pattern "\\*": the root of the current drive */
     if (to_wide(dir, pat, 2) != MP_OK)
         return MP_E_IO;
     size_t dl = 0;

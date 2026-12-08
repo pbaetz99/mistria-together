@@ -46,7 +46,7 @@ int MP_VSNPRINTF(char *buf, size_t cap, const char *fmt, va_list ap)
         if (*f == '*') {
             int w = va_arg(ap, int);
             left |= w < 0;
-            width = w < 0 ? -(long)w : w;
+            width = w < 0 ? (w < -4096 ? 4096 : -w) : w > 4096 ? 4096 : w;   /* INT_MIN must not overflow */
             f++;
         } else
             for (; *f >= '0' && *f <= '9'; f++)
