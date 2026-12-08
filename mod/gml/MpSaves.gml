@@ -1,12 +1,8 @@
 // Co-op in the game's own save screens: Load Game marks co-op saves, the Co-op flow puts the host's cursor on his newest co-op
 // save, and the joiner's farm name field is locked (the host decides it). docs/PLAN-TITLE-COOP.md, Umsetzung.
 
-// Text key of the tag a Load Game row gets, or undefined for a solo save. _cache: sidecar per farm for this pass.
-// The sidecar is the file MMAPI keeps per save (MpMenu mt_modsave_data); a save without one is solo.
-function mt_save_tag(_data, _cache) {
-    var _id = _data.load_bundle[$ "save_ident"];
-    if (_id == string(MT_BACKUP_IDENT_HOST) || _id == string(MT_BACKUP_IDENT_JOIN)) { return "save_tag_backup"; }
-    if (_id == string(MT_EMERGENCY_IDENT)) { return "save_tag_emergency"; } // MpCrashSave.gml
+// The sidecar of the save's farm (read once per pass), or undefined when there is none usable.
+function mt_save_sidecar(_data, _cache) {
     var _prefix = mmapi_modsave_prefix(_data.path);
     if (_prefix == "") { return undefined; }
     var _d = _cache[$ _prefix];
@@ -14,7 +10,25 @@ function mt_save_tag(_data, _cache) {
         _d = mt_sidecar_read(_prefix);
         _cache[$ _prefix] = is_struct(_d) ? _d : false; // false: looked, none usable
     }
-    if (!is_struct(_d)) { return undefined; }
+    return is_struct(_d) ? _d : undefined;
+}
+
+// A host's emergency save counts as one of his Co-op host saves (Co-op Continue, cursor): the crash happened in his session.
+function mt_save_is_host(_data, _tag, _cache) {
+    if (_tag == "save_tag_host") { return true; }
+    if (_tag != "save_tag_emergency") { return false; }
+    var _d = mt_save_sidecar(_data, _cache);
+    return is_struct(_d) && !mt_save_adopted(_d) && _d[$ "role"] == "host";
+}
+
+// Text key of the tag a Load Game row gets, or undefined for a solo save. _cache: sidecar per farm for this pass.
+// The sidecar is the file MMAPI keeps per save (MpMenu mt_modsave_data); a save without one is solo.
+function mt_save_tag(_data, _cache) {
+    var _id = _data.load_bundle[$ "save_ident"];
+    if (_id == string(MT_BACKUP_IDENT_HOST) || _id == string(MT_BACKUP_IDENT_JOIN)) { return "save_tag_backup"; }
+    if (_id == string(MT_EMERGENCY_IDENT)) { return "save_tag_emergency"; } // MpCrashSave.gml
+    var _d = mt_save_sidecar(_data, _cache);
+    if (_d == undefined) { return undefined; }
     if (mt_save_adopted(_d)) { return "save_tag_guest"; }
     return (_d[$ "role"] == "host") ? "save_tag_host" : undefined;
 }
@@ -25,7 +39,8 @@ function mt_saves_tagged(_tag) {
     var _out   = [];
     for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
         var _data = Setup.load_menu_data.get(_i);
-        if (mt_save_tag(_data, _cache) == _tag) { array_push(_out, _data); }
+        var _t = mt_save_tag(_data, _cache);
+        if (_t == _tag || (_tag == "save_tag_host" && mt_save_is_host(_data, _t, _cache))) { array_push(_out, _data); }
     }
     return _out;
 }
@@ -83,7 +98,7 @@ function mt_saves_decorate(_menu, _select) {
                     .set_lut(COMMON_LUT, CommonLutIndex.Header);
                 break;
             }
-            if (_want && _tag == "save_tag_host") { _want = false; _menu.pilot.try_force_select(_rows[_i]); }
+            if (_want && mt_save_is_host(_data, _tag, _cache)) { _want = false; _menu.pilot.try_force_select(_rows[_i]); }
         }
     } catch (_e) {
         mmapi_log_warn(MT_MOD, "load menu: could not tag the saves: " + string(_e));

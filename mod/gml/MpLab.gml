@@ -1427,9 +1427,34 @@ function mp_lab_interval(_n) {
 // a ghost's step event one frame later. Lab only.
 function mp_lab_crash(_kind = "dry") {
     if (_kind == "dry") { return mp_emergency_save(); }
+    if (_kind == "savefail") { // CS4: one saved room's grid missing, so save_game throws partway; the grid comes back after
+        var _i = -1;
+        for (var _k = 0; _k < LocationId.LEN; _k++) {
+            if (_k != CURRENT_LOCATION_ID && LOCATIONS[_k].serializable != false && GRIDS[_k] != undefined) { _i = _k; break; }
+        }
+        if (_i < 0) { return "no grid to break"; }
+        var _keep = GRIDS[_i];
+        GRIDS[_i] = undefined;
+        var _msg = mp_emergency_save();
+        GRIDS[_i] = _keep;
+        return _msg;
+    }
     var _g = instance_create_depth(0, 0, 0, obj_mp_ghost); // its next step event throws (no emitter), outside MMAPI's try/catch like a game error
     _g.bark_emitter = undefined;
     return "crash armed";
+}
+
+// Regular saves into a scratch slot, one time in ms each (the save acceptance: the emergency code must add under 5 ms). Lab only.
+function mp_lab_savetime(_n) {
+    var _p = exact_save_path(Game.unique_identifier, true, 1000000009);
+    var _ts = [];
+    for (var _i = 0; _i < _n; _i++) {
+        var _t = get_timer();
+        save_game(_p);
+        array_push(_ts, (get_timer() - _t) / 1000);
+    }
+    file_delete(_p);
+    return _ts;
 }
 
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
@@ -1542,7 +1567,8 @@ function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
-        mmapi_debug_register_fn("mp_lab_crash", mp_lab_crash, { description: "crash-save test: dry (emergency save now) or crash (unhandled error next frame)" });
+        mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
+        mmapi_debug_register_fn("mp_lab_crash", mp_lab_crash, { description: "crash-save test: dry (emergency save now), savefail (save_game throws partway) or crash (unhandled error next frame)" });
         mmapi_debug_register_fn("mp_lab_interval", mp_lab_interval, { description: "set the sync interval in frames (lab test, writes the config)" });
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
         mmapi_debug_register_fn("mp_lab_fact_write", mp_lab_fact_write, { description: "write a world fact: t2r (hooked), native (no hook), conv (native plus conversation-finished hook)" });

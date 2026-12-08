@@ -1498,6 +1498,7 @@ Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op g
 - SG7: b mit adoptiertem Stand und eigenem Farmnamen: nach der Kopie zeigen Karte und Load a's Namen; die Sicherung behält ihren.
 - SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld bleibt bearbeitbar (der Name des Hosts ist unbekannt, die Weltkopie setzt ihn später, falls sie einen hat), kein Absturz.
 - SG9: Gast-Sitzung, zurück zum Titel, New Game (ohne Neustart): `adopted` in der neuen Farm ist false, keine Marke „Co-op guest“.
+- Lauf 08.12.2026 (v6/s04-notspeicher, Labor 6, ein Spiel, Notfall-Slot vorhanden): SG1 nur zum Teil (Zeilen „Co-op host“ und „Emergency“ nebeneinander, 35 Dateien einer Farm, nichts überlappt, Reihenfolge nach Zeit; Solo-, Gast- und Backup-Zeilen gibt es in dieser Farm nicht). SG3, SG8 (Co-op-Weg) und die Wahl „Continue“ des Hosts mit Notfall-Stand brauchen ein zweites Spiel (Speicherregel 8 GB). SG4 nicht gelaufen: die Löschabfrage ließ sich im Laborbildschirm nicht bedienen (Taste Entf dunkelt ab, kein sichtbares Fenster, Esc und Klick auf Back ohne Wirkung; 35 Dateien unverändert).
 - Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
 
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
@@ -2091,13 +2092,19 @@ Hilfe: `mp_lab_crash dry` speichert sofort und gibt die Logzeile zurück, `mp_la
 - Erwartet: `game-<Hof>-1000000003.sav` neu (Zeit vor `error_log.json`), `emergency_save` in `error_log.json`, normaler Stand und Slot …001 unverändert (md5), Load-Menü zeigt den Eintrag mit Tag „Emergency“, Laden ergibt Gold 8888. Wiederholt nach Rückkehr zum Titel (`mp_lab_to_title`, Continue): schreibt wieder.
 ### CS2 Nicht speicherbar
 - Schritte: `mp_lab_crash dry` während Schlafen (alle 0,4 s) und im Tagesende-Bild; Absturz bei offenem Pause-Menü.
-- Erwartet: ohne Welt `skipped: not in the world`, auf Reise `skipped: travelling`, keine Datei geändert; Pause-Menü speichert. Laden, Charaktererstellung, Weltkopie-Anwendung und Titel lassen sich im Labor nicht gezielt treffen (am Titel antwortet der Agent nicht): nur Quelltext.
+- Erwartet: ohne Welt `skipped: not in the world`, bei Reise oder laufendem Skript `skipped: scene or script running`, keine Datei geändert; Pause-Menü speichert. Laden, Charaktererstellung, Weltkopie-Anwendung und Titel lassen sich im Labor nicht gezielt treffen (am Titel antwortet der Agent nicht): nur Quelltext.
 ### CS3 Joinerin und Host
 - Schritte: `mp_lab_role join`, `mp_lab_crash dry`; `mp_lab_role host`, `mp_lab_crash dry` (md5 des Slots vor und nach jedem Schritt).
-- Erwartet: Joinerin `skipped: joiner (the host's save holds her figure)`, Slot unverändert; Host schreibt. Rolle kommt nach dem Laden aus der Begleitdatei.
+- Erwartet: Joinerin `skipped: joiner`, Slot unverändert; Host schreibt. Rolle kommt nach dem Laden aus der Begleitdatei.
 ### CS4 Wiedereintritt und Fehlschlag
-- Schritte: Ordner `saves` mit `chmod a-w` sperren, `mp_lab_crash crash` (Fehler im Speichern) und `dry`; danach `chmod u+w` und `dry`.
-- Erwartet: keine Schleife; gesperrt `skipped: old slot not movable`, alter Slot gleich (md5), kein `.prev` übrig; frei `written`, genau eine Datei …1000000003. Ohne Verschieben meldete die erste Fassung hier fälschlich „written“ (alter Slot war noch da).
+- Schritte: Ordner `saves` mit `chmod a-w` sperren, `mp_lab_crash crash` (Fehler im Speichern) und `dry`; danach `chmod u+w` und `dry`. Ausnahme mitten im Speichern: `mp_lab_crash savefail` (macht ein Raster ungültig, `save_game` wirft, danach wird es hergestellt).
+- Erwartet: keine Schleife; gesperrt `skipped: old slot not movable`, alter Slot gleich (md5), kein `.prev` übrig; frei `written`, genau eine Datei …1000000003. Ohne Verschieben meldete die erste Fassung hier fälschlich „written“ (alter Slot war noch da). `savefail`: `skipped: failed (…)`, alter Slot gleiche md5, kein `.prev`, kein halber neuer Slot.
+### CS6 Notfall-Stand mit Truhe im NPC-Haus
+- Schritte: Truhe in `landens_house_f1` (`basic_wood_chest_medium`) mit Rübe x5 füllen, regulär speichern, Rübe auf x7 ändern, `mp_lab_crash crash`, Dialog schließen, Spiel neu starten (Prozess, nicht nur Titel), Notfall-Slot laden; danach neu starten, regulären Stand laden.
+- Erwartet: Begleitdatei: `ichests` Rübe 5, `emergency.ichests` Rübe 7; Notfall-Stand: Truhe mit Rübe x7, genau eine Truhe; regulärer Stand: Rübe x5; beide Schlüssel bleiben nach dem Laden erhalten.
+### CS7 Zeitmessung regulärer Speicherstände
+- Schritte: `mp_lab_savetime 12` (Labor-Speichern in Slot 1000000009, löscht ihn danach), 4 Läufe je Stand (2c8c7c3 plus nur diese Funktion gegen diesen Zweig), Rolle Host, im Hof.
+- Erwartet: Median beider Stände unter 5 ms auseinander.
 ### CS5 Verkettung und Kosten
 - Schritte: `error_log.json` eines Absturzes mit dem älteren ohne Notspeicher vergleichen (Schlüssel `context`, `game_state`, `player_state`); Dauer in der Logzeile.
 - Erwartet: Schlüssel gleich plus `emergency_save`; Speichern 0,32 bis 0,36 s; Dialog erscheint danach. Schalter: `crash_save: false` in der Konfig, Neustart, `crash` → `skipped: switched off (config crash_save)`, Slot unverändert.

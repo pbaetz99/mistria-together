@@ -21,7 +21,7 @@ festen Stand ihrer eigenen Welt an. Trotzdem vorher selbst kopieren, als Rückve
 - Linux: `cp -a ~/.local/share/FieldsOfMistria/saves ~/saves-sicherung`
 - Windows (nicht getestet): Ordner `%LocalAppData%\FieldsOfMistria\saves` im Explorer kopieren.
 
-Stürzt das Spiel mit einem Fehlerfenster ab, schreibt der Mod vorher einen Notfall-Spielstand (Slot `game-<Hof>-1000000003.sav`, immer nur einer, der neueste). Er erscheint im Load-Menü als eigener Eintrag („Emergency“) und ersetzt nie den normalen Spielstand. Das gilt für den Host und für Einzelspiel; die Mitspielerin schreibt keinen, ihre Figur liegt im Spielstand des Hosts. Abschalten: `"crash_save": false` in der Mod-Konfiguration. Bei einem Einfrieren oder Hängen kann nichts gespeichert werden.
+Stürzt das Spiel mit einem Fehlerfenster ab, schreibt der Mod vorher einen Notfall-Spielstand (Slot `game-<Hof>-1000000003.sav`, immer nur einer, der neueste). Er erscheint im Load-Menü als eigener Eintrag („Emergency“) und ersetzt nie den normalen Spielstand. Das gilt für den Host und für Einzelspiel; die Mitspielerin schreibt keinen. Schlägt das Notspeichern fehl, bleibt der vorherige Notfall-Stand unverändert. Abschalten: `"crash_save": false` in der Mod-Konfiguration. Bei einem Einfrieren oder Hängen kann nichts gespeichert werden.
 
 ## 3. MOMI und den Mod installieren
 

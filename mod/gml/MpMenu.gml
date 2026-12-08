@@ -323,6 +323,8 @@ function mt_modsave_data(_live = true) {
     if _ich != undefined { _d.ichests = _ich; }
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
+    var _es = global[$ "mp_es_extra"]; // the emergency slot's own chests and scenes (MpCrashSave.gml), kept by every later save
+    if (is_struct(_es) && _es.ident == mp_ich_save_ident()) { _d.emergency = _es; }
     return _d;
 }
 
@@ -341,8 +343,19 @@ function mt_modsave_load(_data) {
     // first join after the update replaces her own-farm backup with the host's world (MpMenu mt_hard_save).
     global.mp_world_adopted = mt_save_adopted(_data);
     mp_bond_load(_data);
+    // The sidecar is one file per farm: the emergency slot has its own chests and scenes inside it (MpCrashSave.gml).
+    var _es = is_struct(_data) ? _data[$ "emergency"] : undefined;
+    global.mp_es_extra = is_struct(_es) ? _es : undefined;
     mp_ich_load(_data); // MpChests.gml
     mp_scene_due_load(_data); // MpIntro.gml
+    if (is_struct(_es) && mp_is_emergency_path(instance_exists(Game) ? Game.last_serde_path : undefined)) {
+        // The slot's own chests and scenes go into the rooms; what the file holds for the last real save stays as it was.
+        var _ich = global.mp_ich_saved, _due = global.mp_due_box.saved;
+        mp_ich_load(_es);
+        mp_scene_due_load(_es);
+        global.mp_ich_saved = _ich;
+        global.mp_due_box.saved = _due;
+    }
     if (!is_struct(_data) || mt_role() != "off") { return; }
     // An empty code in the file (cleared once, or written before the title's code prompt set one) must not undo the
     // code the config holds: a host would get a fresh random code, a joiner "code_needed" after a plain Continue.
