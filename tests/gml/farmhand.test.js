@@ -305,6 +305,18 @@ test('H3: a copy whose host did not know who asked is not used up; one it knew i
     assert.equal(g.global.mp_fh_leave, undefined);
 });
 
+test('H3: after MT_FH_RETRY_MAX asks without a name the epoch is used up and her own figure stays (HS1T)', () => {
+    let asked = 0, now = 0;
+    Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', mp_ich_save_ident: () => 'x', mp_world_apply_pending: () => false,
+        mp_request_world_resync: () => { asked++; }, get_timer: () => now, show_debug_message: () => {}, MP_RESYNC_RETRY_TICKS: 1200 });
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { ep: 'e9', state: 'none', seen: false } });
+    for (let i = 0; i < 6; i++) { now += 7000000; g.mt_fh_tick(); }
+    assert.equal(asked, 3);
+    assert.equal(g.global.mp_fh_ep_applied, 'e9');
+    assert.equal(g.global.mp_fh_retry, undefined);
+});
+
 test('H6: a figure that fails the check or has a section that failed ends the session, no half figure runs on', () => {
     Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', show_debug_message: () => {} });
     for (const res of [{ ok: false, applied: [], failed: [], bad: { inv: 'bad' }, warns: [] }, { ok: true, applied: ['id'], failed: ['inv'], bad: {}, warns: [] }]) {
