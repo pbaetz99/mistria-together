@@ -19,6 +19,7 @@ function mt_title_attach(_menu) {
         mmapi_log_flush(MT_MOD);
         return;
     }
+    if (_menu[$ "mt_art"] == undefined) { mt_titleart_attach(_menu); } // own splash, background and logo (MpTitleArt.gml)
     if (_menu[$ "mp_enter"] == undefined) { // Continue, Load Game and the auto start all go through it (TitleMenu.gml:510)
         _menu.mp_enter = _menu.enter_game;
         _menu.enter_game = method(_menu, mt_title_enter_game);

@@ -1,0 +1,4 @@
+RESULT TB1 FAIL kein Splash vor dem Titel mit Logo (splash= title= logo_dist=101.3 at 2,2)
+RESULT TB1b FAIL zurueck zum Titel: title=0 splash=0
+RESULT TB3 PASS Schalter aus: kein Splash, Spieltitel (Bild tb3-spieltitel.png)
+RESULT TB4 FAIL kein Titel
