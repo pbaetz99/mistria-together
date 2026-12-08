@@ -2,9 +2,21 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
-## 07.12.2026 – 5.2.0-beta4.8 (in Arbeit, Spur b48-int)
+## 08.12.2026 – 5.2.0-beta4.8 (Spur b48-int, Zweig int/5.2-beta4.8)
 
-Version bleibt bis zum Schluss 5.2.0-beta4.7. Gemergt in `release/5.2-beta4` (je `git merge --no-ff`, Basis 928f724 = 4.7):
+Integrationsstand auf `release/5.2-beta4` (5f69914), je `git merge --no-ff`: `feat/b48-scenes` (576f113), dann `feat/b48-steam` (26cc8db). Version 5.2.0-beta4.8 (`manifest.json`, `DEULO_MP_VERSION`). Inhalt:
+- Dorfbewohner-Sync (npcsync2) standardmäßig an, mit Schalter „Sync villagers“ im Co-op-Menü (nur der Host schaltet); Konfigschlüssel `npc_sync3`.
+- Szenen nie allein: in der Sitzung immer „Waiting for…“, kein Rückfall ohne Verbindung; Quests gemeinsam (`p_qc`, `qleft`).
+- Teleport-Angebot an die wartende Partnerin, Anzeige „Partnerin in Zwischensequenz“.
+- Diagnose-Berichte an den Host (Relay-Paketart 5, Schlüssel `diag_reports`, Standard an, keine Menüzeile).
+- Play over Steam als Standard (Schlüssel `steam2`); Adresse und Port der Joinerin gesperrt, solange Steam an ist.
+- Der Stapel-Fix (`hotfix/b47-dup`) folgt, er ist hier nicht enthalten.
+- Konflikte: `MpMenu.gml` (Konfigstruktur trägt jetzt `steam2`, `npc_sync3`, `diag_reports`; Schalter und Diag-Funktion beide behalten), `eng.toml`, `MODLOG.md`, `tests/lab/TESTS.md` (beide Seiten behalten). Hinweis: Der Auftrag nannte `npc_sync2`, im Stand von release/5.2-beta4 heißt der Schlüssel `npc_sync3`; er bleibt so.
+- Prüfstand: `tools/gmlcheck.sh` grün (27 Dateien, Aufrufe OK); `dotnet build -c Release` 0 Warnungen, 0 Fehler; `dotnet test` 607 + 18 grün (`DisconnectWithQueuedStatesNeverLocksOutThePlayerId` schlug im ersten Lauf fehl, im zweiten bestanden: bekannt zeitabhängig). Zusammenspiel gelesen, nicht im Labor gelaufen.
+
+## 07.12.2026 – Bausteine des Dorfbewohner-Sync (Spur b48-int, vor dem Zusammenführen)
+
+Gemergt in `release/5.2-beta4` (je `git merge --no-ff`, Basis 928f724 = 4.7):
 - `feat/npcsync2` (c424288): Dorfbewohner-Sync neu gebaut (Phasen, ein Schreibweg `mp_npc_do`), Stresstest Runde 3 in Labor 5 bestanden (`tests/lab/runs/2026-12-06-npcsync2-stress.md`). Konflikte: `MpNpc.gml` ganz vom Neubau (der alte Sync mit `mp_npc_gone_here`, Reisefrist, alter Tür-Zweig entfällt); aus 4.7 bleiben `mp_npc_drop` (gleiche Fassung im Neubau, genutzt von `mp_roommate_reconcile`), `mp_lab_npt` und die Felder `act`/`spouse`/`roommate`/`nsched`/`ah`/`fsched`/`fstat` in `mp_lab_npcs`. `MpManager.gml` `mp_read_state`: Fassung von 4.7 (R12 `CLOCK.jump` und Uhr nie rückwärts). `MpBoot.gml`: Zeitmessung `f_npc` und Raumwechsel-Schleife des Labors beide. `MpLab.gml`: Laborhelfer beider Seiten (keine Namensgleichheit). `TESTS.md`, `MODLOG.md`: beide Seiten. `MpDay.gml`, `MpTitle.gml`, `MpHooks.gml` ohne Konflikt (Zweig-Fixes waren schon unter anderem Hash drin; Haken `calculate_map_path` unverändert).
 - `feat/npcsync2-toggle` (1e1911d): Schalter „Sync villagers“ im Co-op-Menü, nur der Host schaltet, die Joinerin folgt seinem `nsy` (ausgegraut). Konflikt `MpManager.gml` Signatur (4.7 `_bob` plus Schalter).
 - Danach: Bewohner-Sync standardmäßig an (Schlüssel `npc_sync2` fehlt = an, nur `false` schaltet ab; Selbstabschaltung nach `MP_NPC_FAIL_MAX` bleibt). Der Host schickt Zeilen und Proben nur an eine Joinerin mit derselben Mod-Version (`mver`, `mp_npc_partner_ok`): eine 4.7-Joinerin bekäme sonst mit von Hand gesetztem `npc_sync2: true` den alten Sync auf neue Zeilen. `mp_roommate_reconcile` vergisst das Folgen des Bewohners, den es neu setzt (wie `mp_npc_do_place`).
