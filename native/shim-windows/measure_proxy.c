@@ -6,8 +6,11 @@
  *   start v=1 utc=HHMMSS                      first SteamAPI_InitFlat of the game process; the only wall clock in the log
  *   initflat r=<result> dur_us= tid=          the real InitFlat (0 = Steam is up)
  *   zip at_ms= took_ms= handles=<n> views=<n> [h=0x..,0x..]
- *                                             A0.7: file handles and mapped views of this process on a file named assets.zip, first one
- *                                             second after the load of this DLL, then once a second until there are none (30 times at most)
+ *                                             A0.7: file handles and mapped views of this process on a file named assets.zip. Asked first
+ *                                             one second after the load of this DLL (at_ms counts from there, not from InitFlat), then
+ *                                             once a second while something is open (30 times at most), else every 5 s until the process
+ *                                             ends. A line is written for the first answer and for every answer that differs from the
+ *                                             one before: no later zip line = assets.zip was never seen open again.
  *   hb s=<n> calls= got= gap_max_us= tid=     about once a second: calls of the GetNextCallback hook, how many returned a callback, the
  *                                             largest distance between two calls, the thread of the last call
  *   gap us=<n>                                a distance of at least 100 ms between two hook calls, written by the call that ended it
@@ -37,6 +40,7 @@
 #define CB_LINES_MAX 5000u                         /* per callback id; the counts in the shutdown line go on */
 #define GAP_LINE_US 100000u
 #define ZIP_SCANS 30
+#define ZIP_IDLE_US 5000000u                       /* shortcut: a sample; an open and close between two questions is not seen, a file hook if that ever matters */
 #define SCAN_MAX 0x10000u                          /* handle values are small multiples of 4; 16 384 of them are asked */
 
 IMP void *WINAPI GetProcAddress(HANDLE, const char *);
@@ -157,17 +161,18 @@ static int scan_zip(char *list, size_t cap, int *views) {
     return n;
 }
 static DWORD WINAPI zip_main(void *arg) {
+    char was[240] = "";
     (void)arg;
-    for (unsigned i = 1; i <= ZIP_SCANS; i++) {
-        while (now_us() < i * 1000000ull) Sleep(10);
-        char list[200]; int views = 0;
+    for (uint64_t i = 1, next = 1000000;; i++) {
+        while (now_us() < next) Sleep(10);
+        char list[200], is[240]; int views = 0;
         uint64_t t = now_us();
         int n = scan_zip(list, sizeof list, &views);
-        logline("zip at_ms=%llu took_ms=%llu handles=%d views=%d%s%s", (unsigned long long)(t / 1000),
-                (unsigned long long)((now_us() - t) / 1000), n, views, n ? " h=" : "", list);
-        if (!n && !views) break;
+        snprintf(is, sizeof is, "handles=%d views=%d%s%s", n, views, n ? " h=" : "", list);
+        if (strcmp(is, was)) logline("zip at_ms=%llu took_ms=%llu %s", (unsigned long long)(t / 1000), (unsigned long long)((now_us() - t) / 1000), is);
+        memcpy(was, is, sizeof was);
+        next = t + ((n || views) && i < ZIP_SCANS ? 1000000u : ZIP_IDLE_US);
     }
-    return 0;
 }
 
 /* ---- the hb thread: once a second what the hook counted. It also is the thread whose end the shutdown and detach lines report. ---- */
