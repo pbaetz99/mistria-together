@@ -343,7 +343,9 @@ public sealed class RelayHost
                     }
                     return;
             }
-            if (session.PlayerId != state.PlayerId || session.PeerKey is null)
+            // Set once per session: a player id stated later must not move the session onto another joiner's figure.
+            // shortcut: a salt that arrives or changes after the first id is not picked up, upgrade with fh_salt (MODLOG, S49-2a).
+            if (session.PeerKey is null && session.PlayerId != state.PlayerId)
                 _reporter.PeerKey = session.PeerKey = FigureKey.Of((session.Peer as Steam.SteamPeer)?.Id, state.PlayerId, FigureKey.SaltOf(_mpDir));
             session.PlayerId = state.PlayerId;
             states[state.PlayerId] = state.Payload;

@@ -182,8 +182,9 @@ public sealed class FigurePartTests : IDisposable
         var key = FigureKey.Of(steamId, "0123456789abcdef", salt);
         Assert.Equal(expected, key);
         Assert.DoesNotContain("7656119", key);
-        Assert.Equal("c:0123456789abcdef", FigureKey.Of(steamId, "0123456789abcdef", null));    // no salt from the game yet: the fallback id
-        Assert.Equal("c:0123456789abcdef", FigureKey.Of(steamId, "0123456789abcdef", "nothex"));
+        // Over Steam the stated id is never the key: without a salt there is none, and her parts are dropped.
+        Assert.Null(FigureKey.Of(steamId, "0123456789abcdef", null));
+        Assert.Null(FigureKey.Of(steamId, "0123456789abcdef", "nothex"));
     }
 
     [Fact]
