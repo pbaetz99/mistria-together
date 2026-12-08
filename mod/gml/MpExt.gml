@@ -175,6 +175,7 @@ function mp_ext_snapshot_ok(_snap) {
 
 function mp_ext_tick() {
     mp_ext_register();
+    mp_exfg_tick();
     var _x = global.mp_ext;
     if !_x.reg || ++_x.f % MP_EXT_POLL != 0 || MIST == undefined || !instance_exists(obj_ari) { return; }
     try { mp_ext_scene_step(); mp_ext_gate_step(); } catch (_e) { mp_ext_log("tick", _e); }

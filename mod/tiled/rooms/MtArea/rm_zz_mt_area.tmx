@@ -732,5 +732,15 @@
  </objectgroup>
  <objectgroup draworder="index" id="17" name="TrellisPoints">
   <object id="2003" template="../../templates/meta/obj_trellis_point_default.tx" name="mt_area_point" type="obj_trellis_point_default" x="208" y="232"/>
+  <object id="2004" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_bau_haus" type="obj_trellis_point_default" x="64" y="72"/>
+  <object id="2005" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_bau_stand" type="obj_trellis_point_default" x="112" y="344"/>
+  <object id="2006" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_bau_platz" type="obj_trellis_point_default" x="352" y="112"/>
+  <object id="2007" template="../../templates/meta/obj_trellis_point_default.tx" name="weg_bau_1" type="obj_trellis_point_default" x="320" y="304"/>
+  <object id="2008" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_kraemer_haus" type="obj_trellis_point_default" x="64" y="420"/>
+  <object id="2009" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_kraemer_stand" type="obj_trellis_point_default" x="96" y="264"/>
+  <object id="2010" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_kraemer_teich" type="obj_trellis_point_default" x="480" y="392"/>
+  <object id="2011" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_aelteste_haus" type="obj_trellis_point_default" x="576" y="64"/>
+  <object id="2012" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_aelteste_platz" type="obj_trellis_point_default" x="448" y="176"/>
+  <object id="2013" template="../../templates/meta/obj_trellis_point_default.tx" name="figur_aelteste_brett" type="obj_trellis_point_default" x="544" y="320"/>
  </objectgroup>
 </map>
