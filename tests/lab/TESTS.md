@@ -1502,6 +1502,7 @@ Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op g
 - SG7: b mit adoptiertem Stand und eigenem Farmnamen: nach der Kopie zeigen Karte und Load a's Namen; die Sicherung behält ihren.
 - SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld bleibt bearbeitbar (der Name des Hosts ist unbekannt, die Weltkopie setzt ihn später, falls sie einen hat), kein Absturz.
 - SG9: Gast-Sitzung, zurück zum Titel, New Game (ohne Neustart): `adopted` in der neuen Farm ist false, keine Marke „Co-op guest“.
+- Ergebnis 08.12.2026 (v6/s49-hoststand, Labor 3, f0f2230; Bilder `docs/v6/s49/`): SG1, SG2 (auch ohne Altordner-Datei: keine Marke), SG3, SG4, SG5 (Tastatur), SG6 beide Hälften, SG8 (Teil) OK; SG7 nicht gelaufen (im Labor gleiche Farmnamen).
 - Ergebnis 08.12.2026 (Labor 7, release/1.0 bei 4139fa2; Bilder `docs/v6/s02/`): SG1 OK (Backup, Co-op guest, Co-op host und Solo-Zeile unverändert, `sg1-load-top.png`, `sg1-load-mid.png`, `sg1-load-end.png`). SG2 OK (Mod-Datei ohne `adopted` mit `role` join: Co-op guest; kaputte oder fehlende Datei: keine Marke, kein Absturz, `sg2-top.png`, `sg2-end.png`). SG3 OK (Co-op > Load Game mit Tastatur: Cursor liegt auf der ersten, also neuesten, „Co-op host“-Zeile, `sg3-load-cursor.png`; mit Mausklick bleibt der Cursor aus, so ist das Spiel). SG4 OK (Löschen: Liste neu aufgebaut, Marken bleiben, `sg4-rowmenu.png`, `sg4-confirm.png`, `sg4-after.png`). SG5 nur Tastatur OK (Down, Down, e; Marken nehmen keinen Fokus), Pad offen. SG6 OK, erste Hälfte (b ohne Stand, Co-op > Join: nach dem überspringbaren Vorspann steht die Figurenwahl mit dem Farmnamen von a in Grün ohne Stift-Symbol, Klick und Tippen ändern nichts, `sg6-b-farm-locked.png`, `sg6-b-typed.png`); zweite Hälfte (Load auf b zeigt a's Namen und „Co-op guest“) nicht neu gelaufen, braucht ein Tagesende bei b. SG7 nicht neu gelaufen (b mit adoptiertem Stand, Labor 8 vom 07.12.2026 bleibt der Beleg). SG8 OK (Host über Co-op geladen, Einstellungen > Exit > Return to Main Menu > Close farm: Mod-Datei weiter `role` host, Load Game zeigt „Co-op host“, `sg8-host-after-title.png`; Solo-Weg über das normale Continue: Mod-Datei auf `role` off, keine Marke, `sg8b-solo-no-mark.png`, `sg8a-top.png`); unlesbare `world_snapshot.json` bei b nicht neu gelaufen.
 - Lauf 08.12.2026 (v6/s04-notspeicher, Labor 6, ein Spiel, Notfall-Slot vorhanden): SG1 nur zum Teil (Zeilen „Co-op host“ und „Emergency“ nebeneinander, 35 Dateien einer Farm, nichts überlappt, Reihenfolge nach Zeit; Solo-, Gast- und Backup-Zeilen gibt es in dieser Farm nicht). SG3, SG8 (Co-op-Weg) und die Wahl „Continue“ des Hosts mit Notfall-Stand brauchen ein zweites Spiel (Speicherregel 8 GB). SG4 nicht gelaufen: die Löschabfrage ließ sich im Laborbildschirm nicht bedienen (Taste Entf dunkelt ab, kein sichtbares Fenster, Esc und Klick auf Back ohne Wirkung; 35 Dateien unverändert).
 - Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
@@ -2109,6 +2110,7 @@ Regel: Nach „Your partner joined.“ zeigt der Host „Continue“ nur, wenn m
 - CC5: Tastatur: Cursor in der Liste auf der ersten Zeile, Down/Up bewegen, e öffnet „Load Game / Delete“, Escape = Back; nach Back steht der Cursor auf dem ersten Eintrag der Auswahl.
 - Ergebnis 07.12.2026 (Labor 1, Port 7778, zwei echte Spielinstanzen, Relays von Hand; Bilder in scratchpad/coopcont): CC1 OK (`cc1-a-after-continue.png`, `cc1-a-loaded.png`, `cc1-b-loaded.png`), CC2 OK (zwei Läufe; zweite Zeile geladen: Spring 18, 460 Münzen, `cc2r-loaded-row2b.png`; Löschen: 2 Zeilen übrig, `cc2r-del-after.png`; danach alle Stände wieder 4 Zeilen ohne den gelöschten, `cc2r-afterdel-all-4.png`), CC3 OK (`cc3-a-choice.png`, `cc3-a-load-1.png`), CC4 OK (`cc4-load-1.png`, `cc4-solo-loaded.png`, `cc4-continue-loaded.png`), CC5 OK (Tastatur; Controller nicht geprüft, offen). Offen: Joinerin-Seite nur auf Regression gesehen (b startet nach a's Continue), nicht eigens neu getestet.
 - CC6: der einzige Co-op-host-Stand ist beim Druck auf Continue nicht mehr im Spielverzeichnis des Spiels (Liste veraltet gegen die Dateiübersicht): zurück zur Auswahl, kein Absturz, kein Laden eines anderen Stands (Zweig `e9b0096` in `mt_title_continue`).
+- Ergebnis 08.12.2026 (v6/s49-hoststand, Labor 3): CC1 bis CC4 OK, CC5 Tastatur OK (Pad offen), CC6 nicht herstellbar (Liste und Manifest bleiben im Speicher, wenn die Datei verschwindet).
 - Ergebnis 08.12.2026 (Labor 7, Port 7784, release/1.0 bei 4139fa2, zwei echte Spielinstanzen, Relays von Hand; Bilder `docs/v6/s02/`): CC1 OK (ein Co-op-host-Stand: `cc1-a-choice.png`, nach Continue 3 s später in der Welt ohne Liste `cc1-a-after-continue.png`, Spring 17, 11:50am, 60 Münzen; b startete danach selbst, `cc1-b-after.png`). CC2 teilweise (Laden und Löschen belegt, Löschen in der gefilterten Dreier-Liste mit Back nur am 07.12.2026 auf dem Feature-Zweig; drei Co-op-host-Stände plus zwei Solo-Stände plus Sicherung: genau drei Zeilen, neueste oben mit Cursor `cc2-l3-picker.png`; erste Zeile geladen, a und b in der Welt `cc2-l3-a-loaded.png`, `cc2-l3-b.png`; Löschen der letzten Host-Zeile im Fenster mit Bestätigung, also ab einem Host-Stand und nicht in der Liste mit drei Zeilen: Datei weg, danach „Load Game“ ohne die Zeile `cc6-after-delete.png`). CC3 OK (nach dem Löschen: Auswahl ohne Continue, Cursor auf New Game, Load Game vorhanden `cc3-choice-no-continue.png`). CC4 OK (Titel ohne Co-op-Ablauf: alle Zeilen, `cc4-load-top.png`, `cc4-continue-loaded.png`). CC5 OK (Tastatur, Cursor oben, Down/Up, e öffnet Zeilenmenü, Escape = Back, `cc5-*.png`). CC6: über Spielwege unerreichbar, nicht gemessen: das Spiel löscht in `LoadMenu.gml:57-64` die Datei, baut den SaveManager neu und nimmt die Zeile aus `load_menu_data` in einem Schritt, und `mt_saves_filter_off` verwirft jede Zeile ohne Datei. Eine gelistete Host-Zeile ohne Manifest-Eintrag gibt es daher nicht; ein roter Lauf bräuchte einen Eingriff in `Setup.save_manager.manifest`. Der Zweig bleibt als Absicherung, und er entfernt jetzt die veraltete Zeile vor der Rückkehr zur Auswahl, damit Continue nicht wiederkehrt (gelesen, nicht gefahren). Controller (TC9, SG5) nicht prüfbar, offen. Beim Wechsel von b in die Welt nach a's Weg zum Titel blieb b einmal im Wartefenster „Connected. Waiting for your partner to start the game...“ und fiel nach rund 25 s ohne Meldung auf den Titel zurück (a stand schon wieder in der Welt, TC9e-Lage; nicht weiter verfolgt, als offener Fund an S49 gegeben). Review `MpPresence.gml` (Szenen-Anzeige) 08.12.2026: ohne Befund.
 
 ### SC1 Lose Stapel und Szenen im selben Raum
@@ -2240,3 +2242,44 @@ Fotos: `docs/v6/s05/` (im Hauptordner des Projekts). Lauf: `tests/lab/runs/2026-
 - Ergebnis 08.12.2026 (Labor 7, Spur s05-szenen, Stand 42c87dc, zwei echte Spiele): OK. a `wait` = Szene, Gate `wait`; b kommt: innerhalb von 2 s `sc` gesetzt bei a (b `hold` true, `n` läuft gleich), Gate danach `""`, ohne zweiten Auslöser. Ende nach 24 Schritten, `seen` true und `fact` 1 auf beiden. Gegenprobe mit Rolle aus: `wait` leer, Gate `""`, `partner` false, die Szene startet sofort (`line` 12), nach dem Ende `seen` true.
 ### I9 Rauchtest Beitritt, Weltkopie, Laufen, Menü, eine Szene
 - Ergebnis 08.12.2026 (Labor 7, Spur s05-szenen, Stand 42c87dc, zwei echte Spiele): teilweise. Beide Spiele verbunden (`tools/lab-up.sh`), Laufen, Menü (Esc) und mehrere Szenen auf beiden gelaufen; keine neue ERROR-Zeile vom Mod in beiden Logs (a: nur `steam.rs:46`; b: `steam.rs:46` und ein `mt_xf_herb`-Eintrag beim Laden des Labor-Stands, kein neuer). `tests/lab/inv.sh` gibt es noch nicht (S06). Beitritt über den Titel und die Weltkopie nicht neu gelaufen.
+
+## Figur im Host-Stand (v6/s49-hoststand, Labor 3, Port 7780, Lauf 08.12.2026, Teilpaket 1)
+
+Voraussetzung: Schalter `farmhand` an (`mp_lab_fh_on true` auf a und b). a = Host, b = Joinerin. Hilfsfunktionen in `mod/gml/MpLab.gml` (`mp_lab_fh_*`), Aufruf über `tools/mmapi.py`. Pfade für Figurdateien liegen im Datenordner der Instanz.
+Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abschnitt Tests); hier steht, wie sie in Teilpaket 1 gefahren werden.
+
+### HS0 Lesen und Anwenden
+- Schritte: `mp_lab_fh_dump <pfad>` auf a, `mp_lab_fh_perturb`, `mp_lab_fh_same <pfad> ""` (erwartet: Abschnitte weichen ab), `mp_lab_fh_apply <pfad>`, `mp_lab_fh_same <pfad> ""`.
+- Erwartet: nach dem Anwenden sind alle neun Abschnitte gleich (`day` darf durch Tasten des Tests abweichen). Dieselbe Datei auf b angewendet: Name und Aussehen von a.
+
+### HS1 Beitritt lädt die Figur (laufendes Spiel)
+- Schritte: Figur von a als Datei, Namen ändern, `mp_lab_fh_stage <datei> <Kennung von b> false` auf a (Kennung steht in `b/…/momi_mp/client_id.txt`), b startet neu und tritt bei.
+- Erwartet: b trägt nach dem Beitritt Namen und Gegenstände der Host-Figur (`mp_lab_fh_same` auf b), im Spielprotokoll steht "figure from the host: ok=true".
+
+### HS1T Beitritt über den Titel: der Host kennt die Joinerin noch nicht (`seen` falsch)
+- Schritte: wie HS1, aber b tritt über den Titel (Co-op) bei. Mit `mp_lab_fh_feed <datei> false none <ep>` wird die Weltkopie ohne Kennung nachgestellt.
+- Erwartet: `ran` falsch, `mp_fh_retry` gesetzt, `ep_applied` leer (die Epoche ist nicht verbraucht); nach der Nachfrage `seen` wahr und die Figur ist gesetzt. Nach drei Nachfragen ohne Kennung bleibt ihre eigene Figur und die Epoche ist verbraucht.
+
+### HS9 Beidatei je Stand, Generation, Fingerabdruck
+- Schritte: `mp_lab_fh_stage <datei> <kennung> true` auf a (Speichern), Spiel neu laden, `mp_lab_fh_state`.
+- Erwartet: `.fh.json` und `.fh.1.json` neben dem Stand; nach dem Laden Zustand `new`, `stale` falsch. Zwei Stände desselben Tages: die Generation mit der nächstliegenden Uhr gilt (Offline: `tests/gml/farmhand.test.js`).
+
+### HS10 Gefälschte Figur (Befunde H1, H2, H6)
+- Schritte: `mp_lab_fh_forge <datei> <art>` mit art members, itemkey, bag0, bag11, armor3, mail, slotstr, namebad.
+- Erwartet: members und itemkey: angenommen, im Ergebnis fehlt die Fälschung (`clean_members`, `clean_evil` falsch); bag0, bag11, armor3, mail, slotstr, namebad: abgelehnt mit Grund; kein Fehler im Protokoll.
+
+### HS10A Fälschung beim Beitritt beendet die Sitzung (H2, H6)
+- Schritte: auf b (Rolle join) `mp_lab_fh_feed <datei> true known <ep neu> bag0`.
+- Erwartet: `leave` = "fh_leave" und nach einem Bild Rolle "off" mit Hinweis "Your character from the host's save could not be loaded…"; die eigene Figur von b unverändert (`mp_lab_fh_same` gegen ihre Sicherung).
+
+### HS21 New Game und Titel setzen den Speicher der Figuren zurück (H4)
+- Schritte: auf a `mp_lab_fh_stage <datei> <kennung> false` (Ablage hat 1 Eintrag), dann New Game (`lab.sh newgame a`) oder zurück zum Titel.
+- Erwartet: `mp_lab_fh_state`: `figs` leer, `ident` neu bzw. leer.
+
+### HS22 Speichern in der Rolle aus (Solo) und in der Rolle join (H5)
+- Schritte: a mit Rolle off speichern (nach Stage): Beidatei entsteht. b mit Rolle join speichern: es entsteht keine Beidatei.
+- Erwartet: wie beschrieben; die Beidatei von a enthält bei leerer Ablage `figs: []`.
+
+### INV-NOMOD Stand mit Beidatei, Spiel ohne Mod (I5)
+- Schritte: Stand mit `.fh.json` und `.fh.1.json` (nach HS9) sichern (SHA-256), `assets.zip` des Labors durch die Kopie ohne Mod ersetzen, Spiel starten, Continue; danach `assets.zip` des Mods zurück.
+- Erwartet: Titel ohne Co-op-Eintrag, der Stand lädt, das Spiel läuft; alle Beidateien danach byte-gleich (SHA-256 vor und nach). Das Original-`assets.zip` nur zurückspielen, wenn der Hash vorher notiert ist.
