@@ -1191,3 +1191,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 – stab/5.5 chest-menu-open-drop-item-duplicated (Labor 8)
 - Nicht reproduziert in 6 Läufen (Esc/e/Tasche, Menü 75 s offen, Ursprungsablauf), nichts geändert; Bericht `tests/lab/runs/2026-12-08-stab55.md`. Nur Holz-Dupe einmal gesehen; Verdacht Replay-Verlust bei gekürzter Ereignisliste (siehe Bericht). Kein Absturz, kein Hotfix.
+
+### 08.12.2026 – stab/5.5 joiner-clock Nachbesserung (Labor 8)
+- Review: die Erkennung des Host-Rücksprungs ging verloren, wenn sie im Takt des neuen Host-Texts nicht folgte. Jetzt gegen ihre eigene Uhr (`s.clk < CLOCK.time - MP_CLOCK_BACK`), `_host_back` entfällt. Labor grün (Bericht `tests/lab/runs/2026-12-08-stab55.md`). Regel Labor: `mp_lab_clock_stop 1` auf der Joinerin hält nicht (das Spiel löscht `time_stopped` selbst).

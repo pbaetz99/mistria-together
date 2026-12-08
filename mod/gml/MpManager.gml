@@ -14,7 +14,7 @@ global.mp_remote_data     = undefined;
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
-#macro MP_CLOCK_BACK minutes(5)  // the host's own clock this far behind his last text is a load of an earlier save, not a stale text (those are seconds)
+#macro MP_CLOCK_BACK minutes(5)  // her clock this far ahead of the host's text is a load of an earlier save by him (her hold keeps it at most a text interval ahead; stale texts are seconds)
 #macro MP_HISTORY    60
 #macro MP_TARGET_LAG 6
 #macro MP_PAIR_DX    16  // px beside the local player while both play the same scene
@@ -524,7 +524,6 @@ function mp_read_state() {
         for (var i = 0; i < array_length(players); i++) {
             var s = players[i];
             if s[$ "whost"] != true { continue; }
-            var _host_back = global.mp_host_clk != undefined && s[$ "clk"] != undefined && s.clk < global.mp_host_clk - MP_CLOCK_BACK;
             mp_day_remember_host(s);
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
@@ -534,7 +533,7 @@ function mp_read_state() {
             _follow = global.mp_host_cal == CALENDAR.time && s[$ "clk"] != undefined && s[$ "zz"] != true && CLOCK != undefined
                 && !mp_asleep() && (CLOCK[$ "time_stopped"] != true || global.mp_clk_held);
             if _follow {
-                if _host_back && s.clk < CLOCK.time {
+                if s.clk < CLOCK.time - MP_CLOCK_BACK {
                     // The host loaded an earlier save of this day: his world is the truth, so her clock goes back with it (set directly: the
                     // game refuses Clock.set_time backwards; same as mp_joiner_day_tick). Without this the hold below lasts until he catches up.
                     CLOCK.time = s.clk;
