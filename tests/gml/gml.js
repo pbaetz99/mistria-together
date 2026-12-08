@@ -13,7 +13,6 @@ const builtins = {
     gml_typeof: gmlTypeof,
     is_struct: (v) => gmlTypeof(v) === 'struct',
     is_string: (v) => typeof v === 'string',
-    is_array: (v) => Array.isArray(v),
     array_length: (a) => a.length,
     array_contains: (a, v) => a.includes(v),
     struct_get_names: (s) => Object.keys(s),

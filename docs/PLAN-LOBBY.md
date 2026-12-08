@@ -84,7 +84,7 @@ erst mit dem Netzteil (Abschnitt 3.3).
 Rein, ohne Spielbezug, in `mod/gml/MpLobby.gml`: `mt_lobby_new(_role)`, `mt_lobby_step(_l, _ev)` (liefert immer ein
 neues Struct), `mt_lobby_can_start(_l)`, `mt_lobby_block(_l, _rules)`.
 
-Struct: `{ role, st, seq, kick, ok, rdy, seen, why }`.
+Struct: `{ role, st, seq, kick, here, ok, rdy, seen, why }`.
 
 ```mermaid
 stateDiagram-v2
@@ -94,7 +94,7 @@ stateDiagram-v2
     gather --> alone: Partner weg / Entfernen
     alone --> start: Start
     gather --> start: Start, wenn ok
-    start --> alone: Back aus der Wahl
+    start --> gather: Back aus der Wahl (allein: alone)
     start --> run: in der Welt
     run --> run: Partner kommt und geht
   }
@@ -118,13 +118,15 @@ stateDiagram-v2
 | `st` | Host | `alone`, `gather`, `start`, `run` |
 | `st` | Joinerin | `seek`, `legacy`, `gather`, `start`, `run`, `removed` (endet nur über einen neuen Automaten) |
 | `seq` | Host | Stand der Regeln, steigt mit jeder Änderung |
-| `ok` | Host | die Partnerin ist bereit **und** hat `seq` gesehen |
+| `here` | Host | eine Partnerin mit Block ist in der Lobby (nicht die entfernte) |
+| `ok` | Host | sie ist bereit **und** hat `seq` gesehen |
 | `kick` | Host | `player_id`, die entfernt wurde; leer, sobald ihr Zustand einmal weg war |
 | `rdy`, `seen` | Joinerin | bereit; welchen Regelstand sie gesehen hat |
 | `why` | beide | Grund für die Hinweiszeile nach dem letzten Schritt: `not_ready`, `rules`, sonst leer |
 
-Ereignisse (`_ev.t`): `peer` (`here`, `pid`, `lb` schon geprüft oder `undefined`), `ready` (`on`), `start`, `back`,
-`world`, `rules`, `kick`. Unbekannte Ereignisse ändern nichts.
+Ereignisse (`_ev.t`): `peer` (`here`, `pid`, `me`, `lb` schon geprüft oder `undefined`), `ready` (`on`), `start`, `back`,
+`world`, `rules`, `kick` (`pid`). Unbekannte Ereignisse ändern nichts. `here = false` heißt „wirklich weg“ (kein Peer im
+Status oder Zustand veraltet), nie ein einzelner verpasster Lesetakt: Es lässt eine Entfernte wieder herein.
 
 Regeln, die der Automat festschreibt (jede hat einen Offline-Test):
 
@@ -133,6 +135,8 @@ Regeln, die der Automat festschreibt (jede hat einen Offline-Test):
 - `removed` ist endgültig; kein späteres Ereignis holt sie zurück in die Lobby.
 - Ein entfernter Partner zählt beim Host als nicht da, bis sein Zustand weg war.
 - Die Joinerin schreibt nur in `gather`, `start`, `run` einen Block (`mt_lobby_block` liefert sonst `undefined`).
+- „Back“ aus der Wahl führt mit Partnerin nach `gather`, nicht nach `alone`: Der Start bleibt gesperrt, wenn sie nicht bereit ist.
+- Ein Block ohne Phase ist für die Joinerin kein Host-Block (`legacy`); ein Host-Block auf dem Gastplatz ist kein „bereit“.
 
 ## 3. Nachrichten
 
@@ -527,14 +531,20 @@ nicht sichtbar. Entscheidung offen (F4).
 
 Das Repo hatte keinen Weg, GML ohne Spiel auszuführen. `tests/gml/gml.js` lädt eine **reine** GML-Datei in Node: Es
 ersetzt `#macro`, den Zugriff `[$ …]`, `typeof(…)` und macht aus `==` ein strenges `===`; dazu eine Handvoll Builtins
-(`is_struct`, `is_string`, `is_array`, `array_length`, `array_contains`, `struct_get_names`, `string_length`, `floor`,
-`mt_is_number`). Das prüft die Logik desselben Quelltexts, nicht die Engine: `tools/gmlcheck.sh` (Syntax, bekannte
+(`is_struct`, `is_string`, `array_length`, `array_contains`, `struct_get_names`, `string_length`, `floor`,
+`mt_is_number`). JSON-`null` hat dort wie in der Engine einen eigenen Typ und ist nicht `undefined`. Das prüft die Logik desselben Quelltexts, nicht die Engine: `tools/gmlcheck.sh` (Syntax, bekannte
 Funktionen) bleibt Pflicht, und das erste Labor mit dem Zweig prüft, dass die Datei im Spiel lädt.
 
 Regeln für Dateien, die so geprüft werden: keine Spielaufrufe, keine Globals, nur die genannten Builtins, kein
-Vergleich über Typen hinweg (das strenge `===` ist enger als GML; was hier besteht, besteht dort).
+Vergleich über Typen hinweg (das strenge `===` ist enger als das `==` der Engine; Eigenheiten der Engine selbst deckt
+der Lauf nicht ab).
 
 Aufruf: `node --test tests/gml/` und `tools/gmlcheck.sh <Arbeitsbaum>`.
+
+Stand 08.12.2026: zuerst rot gegen leere Funktionen (38 Tests, 34 rot wegen fehlendem Verhalten; Commit „test: …“), danach
+grün: 41 Tests bestanden. `node --test --experimental-test-coverage tests/gml/` meldet für `MpLobby.gml` 100 % Zeilen,
+Zweige und Funktionen. `tools/gmlcheck.sh`: „GML OK: 29 Dateien“, „GML-Aufrufe OK“. Nicht gelaufen: Labor, Relay-Tests
+(nichts am Relay geändert).
 
 ## 11. Offene Fragen an den Nutzer
 

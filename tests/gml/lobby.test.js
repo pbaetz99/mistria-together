@@ -140,6 +140,11 @@ test('a guest who leaves or never had a block leaves the host alone', () => {
     assert.equal(run(g.mt_lobby_new('host'), peer(undefined)).st, 'alone');
 });
 
+test('a host block in the guest seat is not a ready guest', () => {
+    const l = run(g.mt_lobby_new('host'), peer(hostBlock({ rdy: true })));
+    assert.equal(g.mt_lobby_can_start(l), false);
+});
+
 test('a removed guest does not count until her state was gone once', () => {
     const l = run(g.mt_lobby_new('host'), peer(guestBlock({ rdy: true })), { t: 'kick', pid: HER });
     assert.equal(l.st, 'alone');
@@ -176,6 +181,12 @@ test('start leads into the world, back from the save choice reopens the lobby', 
     assert.equal(g.mt_lobby_block(world, DEFAULTS).ph, 'run');
 });
 
+test('back from the save choice with a guest who is not ready keeps the start locked', () => {
+    const l = run(g.mt_lobby_new('host'), peer(guestBlock({ rdy: true })), { t: 'start' }, peer(guestBlock()), { t: 'back' });
+    assert.equal(l.st, 'gather');
+    assert.equal(g.mt_lobby_can_start(l), false);
+});
+
 test('a running session stays running while a guest comes, goes or is removed', () => {
     const world = run(g.mt_lobby_new('host'), { t: 'start' }, { t: 'world' });
     assert.equal(run(world, peer(guestBlock())).st, 'run');
@@ -205,6 +216,12 @@ test('a host without a block means the flow of today', () => {
     assert.equal(l.st, 'legacy');
     assert.equal(g.mt_lobby_block(l, DEFAULTS), undefined);
     assert.equal(run(l, peer(hostBlock())).st, 'gather');
+});
+
+test('a block that is not a host block is no lobby for her', () => {
+    const l = run(g.mt_lobby_new('join'), peer(guestBlock({ rdy: true })));
+    assert.equal(l.st, 'legacy');
+    assert.equal(l.seen, -1);
 });
 
 test('the host block opens her lobby, not ready, on his rule revision', () => {
