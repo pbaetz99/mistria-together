@@ -157,7 +157,10 @@ wait_connected 40 || res FAIL I4-SOLO-ZURUECK "nach dem Solo-Fall nicht wieder v
 
 # Beidatei für INV-NOMOD: Schalter farmhand an, Stand speichern (Hook save.game_saving schreibt sie neben den Stand); gezählt werden nur Dateien,
 # die dieses Speichern angelegt hat (neuer als der Zeitstempel), danach der Schalter wieder aus (er steht sonst dauerhaft in der Konfiguration des Labors)
+# Der Stand für INV-NOMOD wird im Haus gespeichert, wie das Spiel es im Bett tut: ein Stand mit save_position auf dem Hof lädt auch ohne jeden Mod nicht
+# (Laborbefund 08.12.2026: derselbe Stand mit der Hausposition lädt; Hof (700, 300) und (1032, 124) beide nicht, das Spiel meldet "Invalid Save").
 clear_dialogs
+mm a mp_lab_goto_name home >/dev/null; sleep 5
 touch "$OUT/stamp-fh"
 mm a mp_lab_fh_on true >/dev/null; mm a mp_lab_save_here >/dev/null; sleep 4
 fh="$(find "$(FOM a)/mod_data" -name '*.fh*.json' -newer "$OUT/stamp-fh" 2>/dev/null | wc -l)"
@@ -190,7 +193,7 @@ if [[ ! -f "$BZ" ]]; then res SKIP I5-NOMOD "keine assets.bak.zip (Kopie ohne Mo
   # Kein Mod heißt: der Debug-Agent von MMAPI antwortet nicht (mit Mod antwortet er, siehe K1 bis K5); dazu das Titelfoto ohne Co-op-Eintrag.
   agent="$(mm a mp_lab_where)"
   python3 -I "$IC" loaded "$OUT/log-nomod.txt"; chk_rc=$?
-  chk="Stand geladen, Debug-Agent $([[ -z "$agent" ]] && echo stumm || echo ANTWORTET)"; [[ -z "$agent" ]] || chk_rc=1
+  chk="Stand $([[ $chk_rc == 0 ]] && echo geladen || echo "NICHT geladen"), Debug-Agent $([[ -z "$agent" ]] && echo stumm || echo ANTWORTET)"; [[ -z "$agent" ]] || chk_rc=1
   errs="$(python3 -I "$IC" errors "$OUT/log-nomod.txt" 0)"
   "$T" stop a >/dev/null 2>&1; sleep 4
   hashes >"$OUT/hash-nachher.txt"
