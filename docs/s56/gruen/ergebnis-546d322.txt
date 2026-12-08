@@ -1,0 +1,8 @@
+RESULT TB1 PASS Splash dann Titel mit Logo (1.1 s Splash, logo_dist=28.0 at 0,2)
+RESULT TB1b PASS zweiter Titel ohne Splash
+RESULT TB2-key PASS Splash beendet, Titel nach 1.2 s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)
+RESULT TB2-click PASS Splash beendet, Titel nach 1.43 s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)
+RESULT TB3 PASS Schalter aus: kein Splash, Spieltitel (Bild tb3-spieltitel.png)
+RESULT TB4 PASS Co-op-Auswahl und Warteseite oeffnen, Zurueck bringt den Titel (Bilder tb4-*.png)
+MEDIAN (Engine geladen s, Titel bedienbar s): {'none': (6.52, None), 'basemod': (7.99, 9.22), 'off': (7.69, 9.12), 'on': (7.78, 9.41)}
+RESULT TB5 PASS S56-Anteil: Engine on-off=0.09 s, bis Titel bedienbar on-off=0.29 s (Grenze je 1 s); Engine mit Mod (S56 an) ueber ohne Mod: 1.26 s; Mod ohne S56 1.47 s ueber ohne Mod

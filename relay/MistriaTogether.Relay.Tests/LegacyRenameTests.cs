@@ -945,4 +945,41 @@ public sealed class LegacyUpkeepTests : IDisposable
         Assert.True(File.Exists(old.Main));
         Assert.Equal(0, _auto.Retargets);
     }
+
+    [Fact]
+    public void ARestartedRelayStillBendsALinkToTheOldExeBackToItselfButKeepsTheOldExes()
+    {
+        // 4.x relay took the 5.5.1 bundle in a session; the relay that comes up afterwards is --restarted (or --renamed), so not a plain start.
+        File.WriteAllText(NewExe(), "n");
+        var old = Old().In(_rig.RelayDir);
+        File.WriteAllText(old.Main, "o");
+        var link = Path.Combine(_rig.F.Dir("startup"), "relay.lnk");
+        _auto.Items.Add(new StartupLink(link, old.Main));
+        var upkeep = Make(NewExe(), plainStart: false);
+
+        Settle(upkeep);
+
+        Assert.Equal(NewExe(), _auto.Items.Single().Target);
+        Assert.True(File.Exists(old.Main)); // deleting old exes stays with the plain start
+        _auto.Items[0] = _auto.Items[0] with { Target = NewExe() };
+        _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
+        upkeep.Tick();
+        Assert.True(File.Exists(old.Main));
+    }
+
+    [Fact]
+    public void ARestartedRelayBendsALinkAtItsFirstTickEvenBeforeItsAge()
+    {
+        // The relay may be closed again within the first seconds: the link must be right before the quiet time is up.
+        File.WriteAllText(NewExe(), "n");
+        var old = Old().In(_rig.RelayDir);
+        File.WriteAllText(old.Main, "o");
+        _auto.Items.Add(new StartupLink(Path.Combine(_rig.F.Dir("startup"), "relay.lnk"), old.Main));
+        var upkeep = Make(NewExe(), plainStart: false);
+
+        upkeep.Tick();
+
+        Assert.Equal(NewExe(), _auto.Items.Single().Target);
+        Assert.True(File.Exists(old.Main));
+    }
 }

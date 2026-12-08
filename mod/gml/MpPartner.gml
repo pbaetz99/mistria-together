@@ -12,8 +12,19 @@ function mp_partner_awake() {
 
 // The game's prompt pick (Interactable.gml:111-115) lets a villager's priority beat only the candidates listed BEFORE it; a ghost made
 // after the villagers (room change, then the partner arrives) is listed after them and beats one in reach just by standing closer.
-// The ghost gives way when the game's pick without it has a higher priority, so G and E reach the villager. While we ask, the
-// ghost's own prompts answer "gives way" (_busy), which leaves it out of that pick.
+// The ghost gives way when the game's pick without it has a higher priority, so G and E reach the villager. It also gives way to
+// anything that takes E (station, door, chest): the ghost has no E prompt of its own, so winning on distance would swallow the press.
+// While we ask, the ghost's own prompts answer "gives way" (_busy), which leaves it out of that pick.
+function mp_pick_takes_interact(_c) {
+    var _l = _c[$ "interactions"];
+    if _l == undefined { return false; }
+    for (var _i = 0; _i < _l.count(); _i++) {
+        var _x = _l.get(_i);
+        if _x.input_id == InputId.Interact && _x.can_interact_callback() { return true; }
+    }
+    return false;
+}
+
 function mp_ghost_yields(_g) {
     var _gy = global[$ "mp_gy"];
     if _gy == undefined { _gy = { list: ds_list_create(), busy: false }; global.mp_gy = _gy; }
@@ -23,7 +34,8 @@ function mp_ghost_yields(_g) {
     try { _p = find_nearest_interactable(_gy.list, obj_ari); }
     catch (_e) { show_debug_message("[MT] ghost prompt pick failed: " + string(_e)); }
     _gy.busy = false;
-    return _p != undefined && _p.id != _g.id && (_p[$ "selection_priority"] ?? 0) > (_g[$ "selection_priority"] ?? 0);
+    return _p != undefined && _p.id != _g.id
+        && ((_p[$ "selection_priority"] ?? 0) > (_g[$ "selection_priority"] ?? 0) || mp_pick_takes_interact(_p));
 }
 
 function mp_partner_can_give(_g) {
