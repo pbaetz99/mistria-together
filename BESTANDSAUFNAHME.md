@@ -1,7 +1,14 @@
-# Bestandsaufnahme Multiplayer-Mod (Fields of Mistria)
+# Bestandsaufnahme Mistria Together (Fields of Mistria)
 
 Stand 05.12.2026. Gekürzt aus der Analyse vom selben Tag, ergänzt um die Einwände der Gegenprüfung und die
 Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
+
+## 0. Stand 08.12.2026: Umbenennung 5.5.0 (Zweig feat/rename-550)
+
+- Der Mod heißt jetzt Mistria Together. Code-Präfix `mt_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`.
+- Im Labor (Linux) geprüft: Daten aus dem alten Ordner kommen mit, neuere 4.x-Stände werden nachgezogen (der verdrängte bleibt als `.pre-<Zeit>` liegen), Altordner bleibt unverändert, Relay alt und neu verbinden sich in beide Richtungen, 4.7- und 4.8-Relay nehmen das 5.5.0-Bündel an.
+- Nicht geprüft: alles auf Windows (Umbenennung der laufenden Exe, Autostart-Verknüpfung, Setup.bat, Defender). Ein 4.8-Mod im selben Spiel wie ein 5.5-Mod ebenso nicht.
+- Bericht: `tests/lab/runs/2026-12-08-rename-550.md`.
 
 ## 1. Wie es funktioniert
 
