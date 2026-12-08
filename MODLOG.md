@@ -2,6 +2,15 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – stab/5.5: Handeinrichtung unter Windows (Laborfall L13, Windows-VM)
+
+- Fehler (VM-Lauf `win550-L13-r1`): (1) eine Hand-Verknüpfung im Autostart auf die 4.x-Exe im entpackten Paket (anderer Ordner) blieb nach der Umbenennung stehen: bei jeder Anmeldung die Windows-Abfrage zur heruntergeladenen Datei, und ein 4.x-Relay konnte neben dem neuen starten. (2) Setup.bat 5.5 löschte die Alt-Exe, obwohl ein HKCU-Run-Wert auf sie zeigte; der Wert zeigte danach ins Leere.
+- Ursache: `SelfRename.Prepare` und `Upkeep.Care` verglichen das Verknüpfungsziel nur mit der Alt-Exe im eigenen Ordner; `Setup.ps1` sah Run-Werte nie an.
+- Fix Relay (`AutostartExtensions.LinksToOldExe`, Autostart.cs; `RelayExeNames.Names`): Umbenennung und Pflege übernehmen auch Verknüpfungen auf eine Alt-Exe in einem anderen Ordner (Ziel: die eigene neue Exe; Fenster-Exe nur, wenn es sie hier gibt), aber nur, wenn der Autostart dieses Relay startet (eine Verknüpfung oder ein Run-Wert nennt eine seiner vier Exes). Ein von Hand aus einer anderen Kopie gestartetes Relay lässt die Verknüpfungen stehen, sonst zeigte der Autostart in einen Ordner, der später gelöscht wird. Das Relay schreibt weiter nie in die Registry.
+- Fix Setup (`Remove-OldStartupLinks`, Common.ps1): entfernt jetzt auch HKCU-Run-Werte, die eine Relay-Exe beider Namensfamilien starten, und läuft in Setup.ps1 vor dem Löschen der Alt-Exe; gilt damit auch für Uninstall. Meldung „Alte Autostart-Einträge entfernt: N“.
+- Grün: `dotnet test` 664 + 18 (4 neue Tests in LegacyRenameTests.cs, vorher rot), `gmlcheck.sh`, `check-names.sh` 0/0. Die PowerShell-Funktion lief einzeln in der Windows-VM (Windows PowerShell 5.1): alle drei Skripte parsen, drei Run-Werte auf Relay-Exes und eine Verknüpfung entfernt, fremde Werte (ähnlicher Name, anderes Programm, DWORD) und fremde Verknüpfung unberührt.
+- Nicht geprüft: Setup.bat 5.5 als ganzer Lauf und die Umbenennung mit dem neuen Relay in der VM (Wiederholung von L13 steht aus, Paket und Bündel dafür sind neu gebaut, siehe `tests/lab/runs/win550-runbook.md`). Geplante Aufgaben prüft weiter niemand.
+
 ## 08.12.2026 – stab/5.5: Joinerin-Tageswechsel meldet "couldn't spawn a dig site"
 
 - Fehler (joiner-dig-site-spawn-error): Archaeology-ERROR im Log der Joinerin an einzelnen Tageswechseln (Labor 8: 1 von 3 Tagen, Host nie), nur Meldung, kein Absturz.
