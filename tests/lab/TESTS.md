@@ -2528,9 +2528,9 @@ Skript: `tests/lab/ld1.sh [Läufe]` mit der Laborumgebung (`labguard.sh` prüft 
 ### LD1: 20 Starts und Enden mit Ladeteil und leerem Netzteil
 - Schritte: 20-mal: Start, warten bis zum Titel (`Main Theme` in `log.txt`), `shim_state` und Marker `net.running` lesen, Foto, SIGTERM an die Spiel-PID, Zeit bis zum Prozessende messen.
 - Erwartet: 20 von 20: `shim_state` nennt die eigene PID und `net=up netv=empty1`, der Marker liegt während des Laufs und ist nach dem Ende weg, `fakenet.log` hat je Lauf ein `start` und ein `stop`, das Spiel ist höchstens 5 s nach dem Signal weg (Hängen = über 15 s), `net/last_good` nennt `empty1`, keine neue ERROR-Zeile in `log.txt` und im Modprotokoll, keine Fehlerzeile in `shim.log`.
-- Ergebnis: rot (nie gelaufen).
+- Ergebnis 08.12.2026: grün, 20 von 20 (zweite Serie; die erste war ebenfalls 20 von 20, prüfte aber das Modprotokoll nicht wirksam). Prozessende 277 bis 372 ms nach SIGTERM, Median 325 ms; Titel nach 9 bis 11 s. Gegenprobe rot: Netzteil-Datei für die Gruppe schreibbar -> `net=load_failed`, das Skript meldet alle Läufe rot. Bericht `tests/lab/runs/2026-12-08-s09-lab.md`.
 
 ### LD2: Zwei frühe Abbrüche in Folge schalten auf inactive, danach Rückweg
 - Schritte: nach LD1 zweimal Start bis zum Titel und SIGKILL an die Spiel-PID (kein `Shutdown`), dritter Start, dann `make -C native/shim-spike shim-reset` mit dem `XDG_DATA_HOME` des Labors, vierter Start, SIGTERM.
 - Erwartet: Start 1 und 2 `net=up`, Marker bleibt mit Treffer 0, dann 1; Start 3 `net=inactive`, das Spiel kommt solo bis zum Titel, kein `start` in `fakenet.log`; nach `shim-reset` ist der Marker weg und Start 4 meldet `net=up`, Ende sauber.
-- Ergebnis: rot (nie gelaufen).
+- Ergebnis 08.12.2026: grün (zweimal gelaufen). Fund daneben: `tools/lab.sh stop` beendet gamescope, nicht das Spiel; das Spiel ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt. Zwei solche Enden unter 120 s schalten den dritten Start auf `inactive`; im Labor deshalb SIGTERM an die Spiel-PID oder `shim-reset` (für S17/S18).
