@@ -408,6 +408,20 @@ unbekannte Art. Nicht über die Ereignisliste: Die reist mit jedem Zustand erneu
 - **Beim Verlassen** (`bye`): zurück zum Titel oder Spiel beenden, soweit die Verbindung noch steht.
 - **Wenn der Host am Tagebuch speichert:** Er fordert ihren Stand an und wartet hinter der Speicher-Blende höchstens
   2 Sekunden darauf.
+  Läuft die Zeit ab, speichert er mit dem, was abgelegt ist; ihre Antwort auf genau diese Anfrage ersetzt die
+  Figur-Datei dieses Stands einmal, wenn sie binnen 10 Sekunden kommt.
+
+**Grenzen des Wegs (gemessen 08.12.2026, `tests/lab/runs/2026-12-08-s49-2a.md`):**
+
+- Kein Teil der Partnerin löst allein einen Plattenschreibvorgang aus. Der Host ersetzt eine Figur-Datei nur einmal
+  je eigenem Speichern und nur in derselben Epoche: mit ihrem Morgenstand (Nachtstand, solange kein anderes Teil des
+  neuen Tags kam) oder mit ihrer späten Antwort (Tagebuch-Stand mit Zeitablauf).
+- Zwischen ihrem eigenen Tageswechsel und der Weltkopie des Hosts sendet sie nichts.
+- Eine neue Figur legt der Host erst ab, wenn `id`, `look`, `inv` und `core` da sind; sie reist darum sofort ganz.
+  Höchstens zwei neue Figuren je Epoche.
+- Stürzt ihr Spiel zwischen dem Griff in eine Truhe und dem abgelegten Paar ab, ist der Gegenstand weg. Das Fenster
+  beginnt mit dem Aufnehmen (der Gegenstand hängt am Mauszeiger) und endet 0,2 bis 0,6 Sekunden nach dem Ablegen im
+  Beutel.
 
 **Der Host prüft alles, was kommt** (Vertrauensgrenze): Größe und JSON-Tiefe im Netzteil (Tiefe höchstens 16, wie beim
 Diagnose-Bericht), dann im Mod Epoche, Abschnittsname, Version, steigender Zähler, Typen, Anzahlen und bekannte Namen nach

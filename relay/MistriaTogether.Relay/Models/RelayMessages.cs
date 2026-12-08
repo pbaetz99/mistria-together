@@ -49,6 +49,8 @@ public enum RelayPacketKind : byte
     UpdateChunk = 4,
     /// <summary>Debug report of the joiner (diag_out.json plus log tails) for the host: the raw UTF-8 JSON, at most <see cref="RelayLimits.MaxDiagReportBytes"/>. An older relay drops the unknown kind.</summary>
     DiagReport = 5,
+    /// <summary>One section of the joiner's figure for the host (Figure/FigureParts.cs): the raw UTF-8 JSON, at most <see cref="RelayLimits.MaxFigurePartBytes"/>, joiner to host only. An older relay drops the unknown kind.</summary>
+    FigurePart = 6,
 }
 
 public readonly record struct RelayPacket(RelayPacketKind Kind, byte[] Data);

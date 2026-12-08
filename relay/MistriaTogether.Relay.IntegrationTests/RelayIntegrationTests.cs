@@ -83,6 +83,34 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task FigurePartsGoFromTheJoinerToTheHostOnly()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        var hostMp = workspace.CreateAdditionalDirectory(Path.Combine("hostdata", "momi_mp"));
+        var clientMp = workspace.CreateAdditionalDirectory(Path.Combine("clientdata", "momi_mp"));
+        await WriteStateAsync(hostMp, "host-player");
+        await WriteStateAsync(clientMp, "0123456789abcdef"); // an installation id: the host files her parts under c:<id>
+        using var host = RelayProcess.Start("host", port, hostMp);
+        using var client = RelayProcess.Start("join", port, clientMp, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(hostMp, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(Path.Combine(hostMp, "mp_status.json"), "\"peer_key\":\"c:0123456789abcdef\""), TimeSpan.FromSeconds(10)), host.Output);
+        // The wrong direction: a list in the host's folder is never sent.
+        await File.WriteAllTextAsync(Path.Combine(hostMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":9,\"d\":{}}]");
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":1,\"d\":{}},{\"v\":1,\"s\":\"core\",\"rev\":1,\"d\":{}}]");
+        var hostIn = Path.Combine(hostMp, "fh_in.json");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"s\":\"inv\""), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.True(await ContainsTextAsync(hostIn, "\"key\":\"c:0123456789abcdef\""));
+        File.Delete(hostIn); // the game took it: the second part follows in its own file
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"s\":\"core\""), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.False(File.Exists(Path.Combine(clientMp, "fh_out.json")));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.True(File.Exists(Path.Combine(hostMp, "fh_out.json")));
+        Assert.False(File.Exists(Path.Combine(clientMp, "fh_in.json")));
+        Assert.DoesNotContain("0123456789abcdef", host.Output.Replace("player_id '0123456789abcdef'", ""));
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReceivesCompleteBinaryWorldSnapshot()
     {
         using var workspace = new TestWorkspace();
