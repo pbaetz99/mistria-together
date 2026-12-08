@@ -2158,7 +2158,7 @@ Hilfe: `mp_lab_crash dry` speichert sofort und gibt die Logzeile zurück, `mp_la
 
 
 ## Szenen-Warten: Ausweg „Play alone“ (v6/s05-szenen, Labor 7, Lauf 08.12.2026)
-Regel: Nur die wartende Spielerin kann die Szene allein spielen, nie ein Zeitablauf, einmal je Szene. Fenster „Play this scene alone?“ erscheint, wenn sie 15 s frei im Raum steht (`MP_SCENESOLO_DEBOUNCE_US`), links „Keep waiting“ (Esc), rechts „Play alone“ (E); nach „Keep waiting“ frühestens nach 180 s wieder. Der Host schaltet den Knopf mit der Regel `scene_solo` ab (bis S51: Stand-in `mp_scene_rule()`, Labor `mp_lab_scene_rule on|off`). Zustand: `mp_lab_intro` (`solo`, `solo_pop`, `rule`, `sc`, `hold`, `wait`), `mp_lab_gate <Szene>`. Der Labor-Auslöser `mp_lab_trigger` wird nach „Play alone“ nicht von selbst neu gesetzt: ein zweites `mp_lab_trigger <Szene>` stellt die Szene an.
+Regel: Nur die wartende Spielerin kann die Szene allein spielen, nie ein Zeitablauf, einmal je Szene. Fenster „Play this scene alone?“ erscheint, wenn sie 15 s frei im Raum steht (`MP_SCENESOLO_DEBOUNCE_US`), links „Keep waiting“ (Esc), rechts „Play alone“ (E); nach „Keep waiting“ kommt das Fenster in diesem Warten nicht wieder (ein Fenster pausiert das Spiel für beide; wer weggeht oder dessen Warten endet, wird beim nächsten Warten wieder gefragt). Der Host schaltet den Knopf mit der Regel `scene_solo` ab (bis S51: Stand-in `mp_scene_rule()`, Labor `mp_lab_scene_rule on|off`). Zustand: `mp_lab_intro` (`solo`, `solo_pop`, `rule`, `sc`, `hold`, `wait`), `mp_lab_gate <Szene>`. Der Labor-Auslöser `mp_lab_trigger` wird nach „Play alone“ nicht von selbst neu gesetzt: ein zweites `mp_lab_trigger <Szene>` stellt die Szene an.
 Fotos: `docs/v6/s05/` (im Hauptordner des Projekts). Lauf: `tests/lab/runs/2026-12-08-s05.md`.
 
 ### SW1 Kein Knopf ohne Fenster (rot vor der Änderung)
@@ -2171,12 +2171,36 @@ Fotos: `docs/v6/s05/` (im Hauptordner des Projekts). Lauf: `tests/lab/runs/2026-
 - Ergebnis 08.12.2026 (Stand nach Fix close_callback): OK. `sc` bei a gesetzt, bei b leer; nach dem Ende `seen` true und `fact` 1 auf a und b, „Running mist scene: repair_the_bridge_pt_2“ je Log: a 1, b 0 (`sw2-alone-start-a.png`).
 ### SW3 „Keep waiting“ ist der Standard
 - Schritte: bei offenem Fenster Esc bei a; danach 20 s warten; ein Neustart des Wartens (Regel aus/an) für die Wiederholung.
-- Erwartet: Fenster zu, die Szene bleibt wartend (`sw` unverändert), kein Start; `solo_pop` false; kein neues Fenster vor Ablauf der 180 s.
+- Erwartet: Fenster zu, die Szene bleibt wartend (`sw` unverändert), kein Start; `solo_pop` false; kein neues Fenster in diesem Warten (`shown` bleibt true), erst nach Verlassen des Raums oder neuem Warten.
 - Ergebnis 08.12.2026: FAIL_FIXED. Erste Fassung: Esc schloss das Fenster, aber ohne Knopf-Rückruf; `solo_pop` blieb true und das Fenster kam nie wieder. Fix: `close_callback` des Fensters räumt den Merker (`MpSceneTp.gml`). Danach OK: Esc, `solo_pop` false, `sw` unverändert, `solo` leer, Szene wartet weiter. Hinweis: das Teleport-Fenster („Later“) hat dieselbe Bauart (`mp_scene_tp_later` über den Knopf-Rückruf) und wurde nicht geändert; sein Esc-Verhalten im Mauszeiger-Modus ist nicht untersucht (im Lauf schloss Esc es bei b sauber, `open` false). Die Anzeige der Esc- und E-Symbole an den Knöpfen wechselt mit dem Eingabemodus (`sw6-offline-a.png` mit, `sw7-wait70-a.png` ohne Symbole).
 ### SW4 Alle drei Warteformen
 - Schritte: je Form Fenster annehmen und die Szene mit zweitem `mp_lab_trigger` (Auslöser), `mp_lab_due <Szene>` (fällig) bzw. dem Quest-Bereich (`museum_donation_wanted`, `MP_QHOLD_LOC` -7777) starten.
 - Erwartet: Szene läuft bei a, bei b keine Halte; Quest-Etappe und Gold ändern sich einmal auf beiden (nicht doppelt).
 - Ergebnis 08.12.2026: OK in allen drei Formen (Auslöser, fällig, Quest-Bereich). Quest `museum_donation_wanted`: Gold +100 auf beiden, Quest auf beiden erledigt, kein Wiederholen bei b.
+### SW2b „Play alone“ der Joinerin (Review 08.12., nicht gelaufen)
+- Schritte: wie SW2 mit vertauschten Rollen: b wartet am Auslöser, a (Host) ist an anderem Ort; b nimmt das Fenster an. Danach `mp_lab_intro` bei beiden.
+- Erwartet: Szene läuft nur bei b; bei a keine Halte (`hold` false); Gold, Renown, Questetappe nach dem Ende auf beiden genau einmal geändert; `seen` true auf beiden; „Running mist scene“ b 1, a 0.
+- Ergebnis: offen (Labor wegen NVIDIA-Treiberkonflikt nicht startbar).
+### SW4b Alle drei Warteformen mit b als Wartender (nicht gelaufen)
+- Schritte: SW4 mit b als Wartender (Auslöser, fällig, Quest-Bereich `museum_donation_wanted`).
+- Erwartet: Quest-Etappe, Gold, Renown je genau einmal auf beiden, kein Wiederholen bei a.
+- Ergebnis: offen.
+### SW4c Fenster einmal je Warten (Review 08.12., nicht gelaufen)
+- Schritte: a wartet, Fenster mit Esc schließen, 200 s im Raum bleiben; danach Raum verlassen, wieder betreten, erneut warten.
+- Erwartet: im ersten Warten kein zweites Fenster (`shown` true), die Uhr läuft weiter; nach neuem Warten wieder ein Fenster.
+- Ergebnis: offen.
+### SW4d Partnerin kommt zwischen Klick und Start (nicht gelaufen)
+- Schritte: a klickt „Play alone“, die Partnerin betritt innerhalb von 30 Bildern den Raum (`mp_lab_gate <Szene>` direkt nach dem Klick).
+- Erwartet: Gate sagt „go“ (nicht ""), die Szene startet auf beiden einmal.
+- Ergebnis: offen.
+### SD1b Partnerin kommt während der Allein-Szene (nicht gelaufen)
+- Schritte: b spielt allein (SW2b); während die Szene läuft, betritt a den Raum.
+- Erwartet: a bekommt keine Halte mitten in der Szene, Herzen/Gold/Renown von b zählen nicht doppelt; Szene zählt in beiden Logs höchstens einmal je Spielerin, die sie spielt.
+- Ergebnis: offen. Wenn rot: Halte nur anlegen, wenn die Partnerin die Szene nicht allein gewählt hat (Zustand `solo` mitsenden).
+### TP6 Teleport-Fenster: Esc gibt den Merker frei (nicht gelaufen)
+- Schritte: b bekommt das Fenster „Go there“, Esc, 130 s warten.
+- Erwartet: `tp.p` leer nach Esc, danach ein Erinnerungs-Toast (Text), kein zweites Fenster.
+- Ergebnis: offen (Fix `close_callback` ist drin).
 ### SW5 Regel aus, Partnerin kommt, Verlassen
 - Schritte: `mp_lab_scene_rule off` bei a: kein Fenster; Regel an, Partnerin kommt in den Raum: Fenster verschwindet, die Szene startet auf beiden (G2); a verlässt den Raum bei offenem Fenster.
 - Erwartet: nie ein Fenster mit Regel aus; mit Partnerin im Raum kein Fenster (`_sc` leer); beim Weggehen schließt das Fenster und `solo` wird gelöscht.

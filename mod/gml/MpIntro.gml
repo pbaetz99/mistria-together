@@ -143,9 +143,9 @@ function mp_scene_gate(_sc) {
     // asks without looking at the history (obj_ari.gml:1237-1281), and the joiner's quest stays on this task until
     // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
     if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
-    if mp_scene_solo_is(_sc) { return ""; } // her own choice, never a timer
     var _p = mp_scene_partner();
-    return (_p != undefined && mp_scene_partner_here(_p, _sc)) ? "go" : "wait";
+    if (_p != undefined && mp_scene_partner_here(_p, _sc)) { return "go"; } // she came after the click: both start
+    return mp_scene_solo_is(_sc) ? "" : "wait"; // her own choice, never a timer
 }
 
 // Played for good, or (a scene that repeats, like a festival morning) played today (Mist.gml:288-292).
