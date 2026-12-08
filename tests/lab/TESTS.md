@@ -2383,3 +2383,72 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 - LS1 grün (b `rule` an, `own` aus, `copy` vom Host). LS2 grün (vier Umschaltungen, jedes Mal bei der ersten Messung nach 1 s `seen` = `seq`). LS7 grün (Regel aus: 30 s ohne Fenster; an: Fenster; „Play alone“: `solo` bei b, Szene `repair_the_bridge_pt_2` nur bei b: „Running mist scene“ b 1, a 0, `seen` und `fact` 1 auf beiden). Rauchtest I9: Beitritt über Rolle und Relay (nicht über die Titel-Knöpfe), Weltkopie angenommen (zweimal; auf `bbff798` ohne B2 ebenso, Stand des Labors einen Tag zurück), Laufen (`tx` 100 → 118), Menü, eine Szene, keine neue ERROR-Zeile (nur `steam.rs:46`), kein `[MT] progress`.
 
 Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren.
+
+## S15 Windows-VM: Setup, Prüfen, Reparieren, Rückbau (Stand 08.12.2026)
+
+Alle Fälle: **nicht gelaufen, VM** (Windows-VM belegt, Skripte `Setup.ps1`, `Setup-Shim.ps1`, „Koop reparieren“ und `Update-Einbauen.bat` noch nicht angepasst). Vorgabe für den Lauf: frische VM-Sicherung, Spiel einmal gestartet, Spiel geschlossen. Abnahme je Fall: spielbarer Zustand (Koop, oder solo mit klarem Hinweis), nie ein Spiel, das nicht startet. Linux-Gegenstück: `tests/tools/test_setup_linux.sh` (grün).
+
+### W1 Install
+- Schritte: `Setup.bat` im entpackten Paket. Danach Spiel starten, Koop-Menü öffnen.
+- Erwartet: Original-DLL als `steam_api64_orig.dll` gesichert, Proxy und Netzteil liegen da, altes Relay aus dem Autostart genommen (Datei bleibt, Tor E3), Importprüfung der EXE gegen `native/expected-imports.txt` grün, `shim_state` der laufenden pid zeigt `net=up`.
+- Ergebnis: nicht gelaufen, VM.
+
+### W2 Install wiederholt
+- Schritte: `Setup.bat` ein zweites Mal.
+- Erwartet: keine Änderung an Dateien, Original nicht ein zweites Mal „gesichert“ (Proxy nicht als Original).
+- Ergebnis: nicht gelaufen, VM.
+
+### W3 Check
+- Schritte: `Setup-Shim.ps1 -Action Check` bei heilem Einbau, dann nach Löschen des Proxys.
+- Erwartet: heil: „in Ordnung“, Ausgang 0; Proxy fehlt: klare Meldung mit „Koop reparieren“, Ausgang ungleich 0, Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W4 Repair („Koop reparieren“, `-Action Check -Repair`)
+- Schritte: „Dateien überprüfen“ in Steam (legt die Original-DLL zurück), Spiel starten (solo, Hinweis aus dem Mod), „Koop reparieren“ doppelklicken, Spiel starten.
+- Erwartet: Hinweis „Der Koop-Teil fehlt …“ im Mod; nach der Reparatur Proxy wieder da, `net=up`, Koop geht. Ohne `steam_api64_orig.dll` aber mit bekanntem Original: Reparatur baut aus dem Original neu.
+- Ergebnis: nicht gelaufen, VM.
+
+### W5 Uninstall
+- Schritte: `Uninstall.bat`; danach Dateivergleich mit dem Stand vor W1.
+- Erwartet: Original-DLL zurück (SHA gleich `known-originals.txt`), Proxy, `net\`, `.mpold` und Marker weg; Spiel startet solo. Notweg ohne Skript: „Dateien überprüfen“.
+- Ergebnis: nicht gelaufen, VM.
+
+### W6 Smart App Control 0 (aus)
+- Schritte: Registrierungswert `VerifiedAndReputablePolicyState` = 0 nachstellen, W1.
+- Erwartet: Install ohne Rückfrage.
+- Ergebnis: nicht gelaufen, VM.
+
+### W7 Smart App Control 1 (Erzwingen)
+- Schritte: Wert = 1 nachstellen, W1.
+- Erwartet: Install bricht vor jeder Änderung ab, Meldung: Koop braucht hier eine signierte DLL; Spiel unverändert, startet solo. Danach hängt Tor E3 (Zertifikat oder Relay) an S55.
+- Ergebnis: nicht gelaufen, VM.
+
+### W8 Smart App Control 2 (Auswertung)
+- Schritte: Wert = 2 nachstellen, W1, einmal „Nein“, einmal „Ja“.
+- Erwartet: Rückfrage mit Hinweis, dass Windows später von selbst auf Erzwingen wechseln kann und das Spiel dann nicht startet. Nein: nichts verändert. Ja: Install wie W1.
+- Ergebnis: nicht gelaufen, VM.
+
+### W9 Quarantäne nachgestellt
+- Schritte: W1; nach dem Kopieren innerhalb von 10 s die Proxy-DLL löschen (wie Defender), ebenso einmal das Netzteil.
+- Erwartet: Nachprüfung nach 10 s findet die Lücke, legt das Original zurück, meldet verständlich (Defender, Ausnahme eintragen oder solo spielen); Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W10 Spiel-Update und Update-Einbauen.bat
+- Schritte: unbekannte `steam_api64.dll` (SHA nicht in der Liste) unterlegen, W1; dann `Update-Einbauen.bat` mit einem neuen Paket.
+- Erwartet: Setup weigert sich, nennt die SHA zum Weitergeben, ändert nichts. Update-Einbauen.bat baut das neue Paket ein und lässt Spielstände unberührt.
+- Ergebnis: nicht gelaufen, VM.
+
+### W11 steam_api64_orig.dll verändert
+- Schritte: nach W1 die gesicherte `steam_api64_orig.dll` ändern; dann Check, Koop reparieren, Uninstall.
+- Erwartet: Zustand BROKEN; Check meldet es; Reparatur und Uninstall brechen mit klarem Satz ab und überschreiben das Original nicht.
+- Ergebnis: nicht gelaufen, VM.
+
+### W12 Koop reparieren bei Smart App Control 1
+- Schritte: W1 bei Wert 0, dann Wert = 1 nachstellen, Koop reparieren.
+- Erwartet: Der Wert wird vor dem Einbau neu gelesen; Reparatur bricht vor jeder Änderung ab wie W7.
+- Ergebnis: nicht gelaufen, VM.
+
+### W13 Spiel-EXE mit geänderten Importen
+- Schritte: EXE mit abweichender Importliste unterlegen (Plan 6.1), W1.
+- Erwartet: Setup bricht vor jeder Änderung ab, Spiel unverändert.
+- Ergebnis: nicht gelaufen, VM.
