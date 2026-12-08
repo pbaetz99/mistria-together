@@ -590,6 +590,12 @@ function mp_lab_qclick() {
     return mp_lab_qstat(_aq.quest_name);
 }
 
+// S25: feed a p_qg (partner moved quest _q to stage _st) into the apply path with _st exactly as passed (trust-boundary cases).
+function mp_lab_qg_ev(_q, _st) {
+    mp_progress_apply_event({ k: "p_qg", q: _q, st: _st });
+    return mp_lab_qstat(_q);
+}
+
 // ---------------------------------------------------------------- animals
 
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
@@ -1777,6 +1783,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qc", mp_lab_qc, { description: "counted quest requirements (own counter, needed, left); arg 2 adds to the own counter" });
         mmapi_debug_register_fn("mp_lab_qc_ev", mp_lab_qc_ev, { description: "feed a p_qc event (q, st, key, d, left; -999999 = leave out) into the apply path" });
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
+        mmapi_debug_register_fn("mp_lab_qg_ev", mp_lab_qg_ev, { description: "feed a p_qg stage event with the stage as given" });
         mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
         mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
         mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
