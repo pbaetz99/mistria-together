@@ -522,7 +522,7 @@ Ergebnisse kommen beim Lauf nach `tests/lab/TESTS.md`. Hilfen: `mp_lab_lobby`, `
 | LS1 | Konfig von `b`: Sync aus; `a`: an; Sitzung starten | bei beiden gilt an; ihr Co-op-Reiter zeigt die Zeile gesperrt mit „an“ | heute zeigt ihre Zeile ihren eigenen Wert, nur `nsy` reist |
 | LS2 | in der Sitzung schaltet `a` eine Regel um | `mp_lab_lobby` auf `b` zeigt den neuen Wert und `seen = seq` binnen eines Zustandstakts (unter 1 s) | es gibt keinen Block |
 | LS3 | `a` auf altem Stand ohne Block (Laborschalter wie `mp_lab_tibd`: Block nicht senden) | `b` verhält sich wie heute, keine Fehlerzeile | Schalter und Block fehlen |
-| LS4 | `a` sendet einen Block mit unbekanntem Schlüssel, falschem Typ, `null`, 10 000 Zeichen als Wert (Laborhelfer) | `b` übernimmt nur Gültiges, Rest Vorgabe, keine Fehlerzeile, Tick unverändert | es gibt keine Prüfung |
+| LS4 | `a` sendet einen Block mit unbekanntem Schlüssel, falschem Typ, `null`, 10 000 Zeichen als Wert und für `sid`, `seq`, `seen` die Texte `"@@nan$$"`, `"@@infinity$$"`, `"@i64@1$i64$"` (Laborhelfer) | `b` übernimmt nur Gültiges, Rest Vorgabe, keine Fehlerzeile, Tick unverändert; NaN und unendlich werden nie ein bereiter Zustand; `"@i64@1$i64$"` wird als 1 gelesen oder abgelehnt, ohne Absturz (Messung, ob die Engine die Texte zurückwandelt und was `mt_lobby_int` dann ergibt) | es gibt keine Prüfung |
 | LS5 | `b` trennt und tritt wieder bei, `a` hat inzwischen eine Regel geändert | `b` hat nach dem Beitritt den neuen Wert, vor dem ersten Takt in der Welt | kein Block in der Weltkopie |
 | LS6 | Rolle aus, Solo-Stand laden, einen Tag spielen | kein Lobby-Feld in `out.json`, kein Mod-Job mehr als heute (I4) | Rückfall, bleibt grün zu halten |
 
@@ -564,6 +564,8 @@ Rückfall nach jedem Paket: Schalterfälle des Dorfbewohner-Syncs, SD-ST5 („Jo
 | B6 | Wiederbeitritt | LB5 | `MpLobbyUi.gml`, `MpTitle.gml` |
 | B7 | Beitrittsrecht hart | LB12 | Relay oder Netzteil, siehe unten |
 | B8 | Abschluss: Texte gegenlesen (`design:ux-copy`), Bedienprüfung (`design:accessibility-review`), `MODLOG.md`, `ANLEITUNG.md`, `TESTS.md`, zwei Reviews, einer davon Sicherheit (Werte vom Partner) | alle als Rückfall | – |
+
+Aufrufer von `MpLobby.gml` (B1, B2): Der Host wendet beim Aufruf von `mt_lobby_block` dieselbe `mt_rules_clean(_rules)` an wie der Block und übergibt Werte vom richtigen Typ (bool, keine Zahl), sonst laufen Host und Gast mit verschiedenen Regeln. B5 übergibt für `kick` nur `mp_client_id` (16 Zeichen); eine Kennung über `MT_LOBBY_KICK_CHARS` wird still ignoriert.
 
 B1 zuerst und einzeln mergebar: Danach sind S05, S28, S30, S31 und S52 nicht mehr blockiert, auch wenn das Bild noch
 fehlt. B2 vor B3, weil der Filter (0.3) die Voraussetzung dafür ist, dass überhaupt jemand vom Titel aus schreibt.
