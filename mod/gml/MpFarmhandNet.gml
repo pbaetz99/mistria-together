@@ -152,6 +152,15 @@ function mt_fhn_put(_h, _r) {
     return "";
 }
 
+// mt_fh_snapshot_part: the counter her game starts from after this copy. Never below what the host took in this epoch: a game of
+// hers that ended between a bag and its stats left that bag waiting, and a new game that counted on from the filed figure used its
+// counter again, so the old bag was filed with her new stats (lab HS4b).
+function mt_fhn_copy_rev(_rev) {
+    var _h = global[$ "mp_fhn_h"];
+    var _r = mt_fh_isnum(_rev) ? _rev : 0;
+    return (_h != undefined && _h.ep == mt_fh_epoch()) ? max(_r, _h.max) : _r;
+}
+
 function mt_fhn_host_part(_h, _p) {
     var _r = undefined;
     try {
@@ -336,8 +345,10 @@ function mt_fhn_join() { return global[$ "mp_fhn_j"]; }
 // figure for her, the first round carries f "new".
 function mt_fhn_on_epoch(_p) {
     var _base = mt_fh_isnum(_p[$ "rev"]) ? _p.rev : 0;
+    var _pp = global[$ "mp_partner"]; // the host's count of parts as her game starts: what she hands out is measured against it (mt_fhn_lost)
+    var _g0 = (is_struct(_pp) && _pp[$ "fhe"] == _p.ep && mt_fh_isnum(_pp[$ "fhg"])) ? _pp.fhg : 0;
     global.mp_fhn_j = { ep: _p.ep, rev: _base, sent: {}, q: [], wrote: [], rr: 0, next: get_timer() + MT_FHN_TICK_US, kick: 0, kick_at: 0, frames: 0, asks: 0, whole: false,
-        out: 0, lost: 0, again: 0, quiet_at: undefined,
+        out: 0, lost: -_g0, again: 0, quiet_at: undefined,
         fresh: (_p[$ "state"] != "known") ? {} : undefined, eod_cal: undefined, synced: undefined, fq: undefined, fa: undefined };
 }
 
@@ -411,7 +422,7 @@ function mt_fhn_write(_j, _force = false) {
 // Her count of parts handed to the relay (out) against the host's count of parts it took (fhg in its state). A gap that is still
 // there MT_FHN_ACK_US after her last list left was dropped on the way or refused by the host (she cannot tell which section): every
 // section counts as not sent, a few times per epoch. lost is the gap already known; it starts below zero when the host counted
-// parts before this game of hers started. Pure but for _j.
+// parts before this game of hers started (mt_fhn_on_epoch, or the first look here). Pure but for _j.
 function mt_fhn_lost(_j, _got, _busy, _now) {
     if (_busy || !mt_fh_isnum(_got)) { _j.quiet_at = undefined; return false; }
     if (_j.quiet_at == undefined) { _j.quiet_at = _now; return false; }

@@ -155,7 +155,7 @@ function world(role = 'host') {
         file_exists: (p) => fs.has(p), file_delete: (p) => fs.delete(p), file_rename: (a, b) => { fs.set(b, fs.get(a)); fs.delete(a); },
         try_read_json_file: (p) => JSON.parse(fs.get(p)), save_json_file: (p, d) => fs.set(p, JSON.stringify(d)),
         mp_dir: () => '/mp', CALENDAR: { time: 86400 },
-        struct_remove: (s, k) => { delete s[k]; }, save_text_file: (p, s) => fs.set(p, s), array_concat: (a, b) => a.concat(b),
+        mmapi_modsave_prefix: () => 'farmA', Game: { last_serde_path: '' }, struct_remove: (s, k) => { delete s[k]; }, save_text_file: (p, s) => fs.set(p, s), array_concat: (a, b) => a.concat(b),
     });
     g2.mt_fh_has = () => true;
     g2.mt_fh_item_sane_json = () => 0;
@@ -489,4 +489,27 @@ test('review2 B-4: with the switch off, and for a joiner, a save leaves the tran
     w.role = 'host';
     h.mt_fhn_on_saving(undefined);
     assert.equal(h.global.mp_fhn_saved, undefined);
+});
+
+test('lab HS4b: a bag left waiting by a game of hers that ended is never filed with the stats of her next game', () => {
+    const w = world(); const { g: h } = w;
+    h.global.mp_partner = { player_id: 'aaaaaaaaaaaaaaaa' };
+    w.feed(KA, whole(1));                     // filed up to counter 3
+    w.feed(KA, [part('inv', 4, stoneBag())]); // her game ends between the bag and its stats (kill 0.3 s after a quick stack)
+    const copy = plain(h.mt_fh_snapshot_part());
+    assert.equal(copy.state, 'known');
+    const r = copy.rev + 1;                   // her next game counts on from the copy (mt_fhn_on_epoch)
+    w.feed(KA, [part('inv', r, inv()), part('core', r, core())]);
+    assert.equal(h.global.mp_fhn_h.bad, 0);
+    assert.equal(h.mt_fhn_entry(KA).sec.inv.inventory[5].count, 0); // the bag of her new game, not the one left waiting
+});
+
+test('lab HS4b: a part of her first list that the host did not take is seen as missing', () => {
+    const w = world('join'); const { g: j } = w;
+    j.global.mp_partner = { fhe: EP, fhg: 39 }; // the host's count as her game starts
+    j.mt_fhn_on_epoch({ ep: EP, state: 'known', rev: 35 });
+    const s = j.global.mp_fhn_j;
+    s.out = 9;
+    j.mt_fhn_lost(s, 47, false, 0);
+    assert.equal(j.mt_fhn_lost(s, 47, false, 5000001), true); // 9 went out, the host took 8
 });
