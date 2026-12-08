@@ -57,9 +57,7 @@ function mt_frame() {
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
-    mp_ext_tick(); // extension PoC (MpExt.gml): registers quest/scene/letter once Setup is done, Solo too
-    mp_extf_tick(); // extension PoC lab 2 (MpExtFull.gml): placeholder figure and story, Solo too
-    mp_extr_tick(); // extension PoC lab 5 (MpExtRoad.gml): broken road, Solo too
+    mp_ext_tick(); // extension (MpExt.gml): figures and world day step, Solo too
     mp_extd_tick(); // extension slice 1 AP1 (MpExtDorf.gml): road gate, village road quest, foreman, Solo too
     mp_exs_tick(); // extension slice 1 AP5 (MpExtStory.gml): village story, board, plates, heart scene, Solo too
     mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
@@ -146,8 +144,6 @@ function mt_register_callbacks() {
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_register(mt_install);
     mp_lab_register();
-    mp_area_register(); // spike/tiled-room
-    try { mp_wayb_register(); } catch (_e) {} // spike/tiled-wayb
 }
 
 mmapi_mod_declare(MT_MOD, MT_VERSION);

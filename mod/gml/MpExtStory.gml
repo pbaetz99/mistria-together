@@ -128,7 +128,7 @@ function mp_exs_talk_key(_fid) {
         if mp_exs_done(MPD_Q) && !mp_exs_has(MPS_Q_HELLO) { return "mt_s1_hello_offer"; }
         if mp_exs_done(MPS_Q_HELLO) && !mp_exs_board_ok() && (!mp_exs_has(MPS_Q_HERBS) || !mp_exs_has(MPS_Q_PARCEL)) { return "mt_s1_jobs_offer"; }
     }
-    if _fid == "kraemer" && mp_extf_active_stage_ok(MPS_Q_HERBS) != undefined { return "mt_s1_herbs_turn_in"; }
+    if _fid == "kraemer" && mp_ext_stage_ok(MPS_Q_HERBS) != undefined { return "mt_s1_herbs_turn_in"; }
     if _fid == "bau" && mp_exs_stage(MPS_Q_PARCEL) == 0 { return "mt_s1_parcel_give"; }
     return undefined;
 }
@@ -151,8 +151,8 @@ function mp_exs_after_talk(_fid, _key) {
     var _hello = mp_exs_active(MPS_Q_HELLO);
     if _key == "mt_s1_hello_offer" { mp_exs_start(MPS_Q_HELLO); }
     if _key == "mt_s1_jobs_offer" { mp_exs_start(MPS_Q_HERBS); mp_exs_start(MPS_Q_PARCEL); }
-    if _key == "mt_s1_herbs_turn_in" { mp_extf_progress(MPS_Q_HERBS); }
-    if _key == "mt_s1_parcel_give" { mp_extf_progress(MPS_Q_PARCEL); }
+    if _key == "mt_s1_herbs_turn_in" { mp_ext_progress(MPS_Q_HERBS); }
+    if _key == "mt_s1_parcel_give" { mp_ext_progress(MPS_Q_PARCEL); }
     if _hello && _key != "mt_s1_hello_offer" {
         T2R.write("mt_s1_hello_" + _fid, true);
         mp_exs_note("Greeted " + string(mp_exs_hello_count()) + " of 3");
@@ -211,14 +211,14 @@ function mp_exs_village_step() {
     _x.hold = _ok ? _x.hold + 1 : 0;
     if _x.hold >= MPS_HOLD && mp_exs_decider() {
         _x.hold = 0;
-        if mp_extf_progress(MPS_Q_TOGETHER) { T2R.write("mt_s1_done", true); mp_exs_note("The plates click. The old well is open."); }
+        if mp_ext_progress(MPS_Q_TOGETHER) { T2R.write("mt_s1_done", true); mp_exs_note("The plates click. The old well is open."); }
     }
 }
 
 // Both players greeted all three: the host (or solo) completes it, so the reward is paid once.
 function mp_exs_hello_step() {
     if mp_exs_active(MPS_Q_HELLO) && mp_exs_hello_count() >= 3 && mp_exs_decider() {
-        if mp_extf_progress(MPS_Q_HELLO) { T2R.write("mt_s1_hello_done", true); }
+        if mp_ext_progress(MPS_Q_HELLO) { T2R.write("mt_s1_hello_done", true); }
     }
 }
 

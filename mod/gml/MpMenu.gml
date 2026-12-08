@@ -988,7 +988,7 @@ function mt_on_menu_closed(_ctx) {
 
 function mt_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
-    var _ext = mp_ext_text(_ctx[$ "key"]) ?? mp_extd_text(_ctx[$ "key"]); // extension placeholders (MpExt.gml, MpExtDorf.gml)
+    var _ext = mp_extd_text(_ctx[$ "key"]); // extension placeholders (MpExtDorf.gml)
     if (_ext != undefined) { return _ext; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return mt_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return mt_tr("bed_waiting", [mt_partner_name()]); }

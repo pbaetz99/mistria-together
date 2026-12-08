@@ -1,9 +1,0 @@
-[mt_ext_poc_unlock]
-name = "misc_local/mt_ext_q_name"
-npc_for_icon = "adeline"
-description = "misc_local/mt_ext_q_desc"
-rewards = [{ gold = 100 }, { renown = 10 }]
-stages = [
-  { objective_description = "misc_local/mt_ext_q_st1", queries = [{ npc = "adeline", npc_conversation = "mt_ext_poc_talk" }] },
-  { objective_description = "misc_local/mt_ext_q_st2", requirements = { has_item = { basic_wood = 5 } }, queries = [{ npc = "adeline", npc_conversation = "mt_ext_poc_turn_in" }] },
-]

@@ -193,12 +193,12 @@ function mp_extd_talk(_inst) {
     obj_ari.set_idle_simple();
     var _key = "mt_s1_foreman_closed";
     if mp_extd_fixed() || QUEST_LOG.completed.contains(MPD_Q) { _key = "mt_s1_foreman_idle"; }
-    else if QUEST_LOG.active.contains_key(MPD_Q) { _key = (mp_extf_active_stage_ok(MPD_Q) != undefined) ? "mt_s1_foreman_done" : "mt_s1_foreman_wait"; }
+    else if QUEST_LOG.active.contains_key(MPD_Q) { _key = (mp_ext_stage_ok(MPD_Q) != undefined) ? "mt_s1_foreman_done" : "mt_s1_foreman_wait"; }
     var _path = T2R.exact_gameplay_conversation(_key);
     if _path == undefined { mp_extd_log("no conversation " + _key); return; }
     global.mp_extd.key = _key;
     play_conversation(NpcId.Adeline, _path, function(_d) {
-        try { if global.mp_extd.key == "mt_s1_foreman_done" { mp_extf_progress(MPD_Q); } } catch (_e) { mp_extd_log("progress", _e); }
+        try { if global.mp_extd.key == "mt_s1_foreman_done" { mp_ext_progress(MPD_Q); } } catch (_e) { mp_extd_log("progress", _e); }
     });
 }
 
