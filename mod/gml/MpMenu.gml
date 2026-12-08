@@ -222,6 +222,8 @@ function mt_toggle_npc_sync() {
 
 function mt_rule_scene_solo() { return mt_rule("scene_solo") == true; }
 function mt_toggle_scene_solo() { mt_rule_set("scene_solo", !mt_rule("scene_solo")); }
+function mt_rule_chat() { return mt_rule("chat") == true; }
+function mt_toggle_chat() { mt_rule_set("chat", !mt_rule("chat")); }
 // The joiner's villager row shows the host's rule; this is true while it is on but the host's sync has stopped itself.
 // Without a block (an older host) the row shows what her sync really does, and there is no Paused note.
 function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
@@ -811,9 +813,9 @@ function mt_new_code_row(_menu) {
 
 // The game's text box applies whatever is left in it on any close and blanks every key but Enter while it is open
 // (Anchor.gml:194-201), so a proposed code could not be declined: Esc, read in the frame, empties the box and closes it.
-function mt_text_popup(_title_key, _start, _callback, _args = []) {
+function mt_text_popup(_title_key, _start, _callback, _args = [], _width = 120) {
     var _rt = __mt_runtime();
-    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, 120, _callback, _args);
+    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, _width, _callback, _args); // _width: pixels, the box takes what fits
     _rt.tpopup_start = _start;
     _rt.tpopup_age = 0;
     return _rt.tpopup;
@@ -961,6 +963,8 @@ function mt_open_category() {
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : (mt_npc_rule_paused() ? "note_npc_sync_paused" : "note_npc_sync_join"))), MT_NOTE_ROW, false);
         mt_checkbox_row(_menu, "row_scene_solo", mt_rule_scene_solo, mt_toggle_scene_solo, _role == "host");
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_scene_solo" : "lobby_rules_locked")), MT_NOTE_ROW, false);
+        mt_checkbox_row(_menu, "row_chat", mt_rule_chat, mt_toggle_chat, _role == "host"); // MpChat.gml
+        _menu.element(ANCHOR.wrap_for_local(mt_str("row_chat_send")), MT_ROW, true).set_tap_callback(mt_chat_open, []);
     }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);
