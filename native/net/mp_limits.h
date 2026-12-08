@@ -1,4 +1,4 @@
-/* Fixed limits at the trust boundary, bit-equal to the C# relay (relay/MomiMpRelay/Models/RelayLimits.cs unless noted).
+/* Fixed limits at the trust boundary, bit-equal to the C# relay (relay/MistriaTogether.Relay/Models/RelayLimits.cs unless noted).
  * Change a value only together with the relay, the wire format stays frozen until 6.0.0. Times are milliseconds. */
 #ifndef MP_LIMITS_H
 #define MP_LIMITS_H

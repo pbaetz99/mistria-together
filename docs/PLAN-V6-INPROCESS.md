@@ -1,6 +1,6 @@
 # Plan v6: Netzteil in C im Spielprozess (Route A), keine Relay-Exe mehr
 
-Stand 06.12.2026. Nichts davon ist gebaut oder im Spiel geprüft. Grundlage: Entwurf `v6-inprocess-c-shim.md` (Route A), dazu übernommene Ideen aus `v6-inprocess-nativeaot.md` (Route B) und `v6-inprocess-rust.md` (Route C) und die Gegenprüfung des Vorgängerplans (Anhang B). Marken: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MomiMpRelay/` (Beta-4-Zweig), Shim-Pfade relativ zu `native/`.
+Stand 06.12.2026. Nichts davon ist gebaut oder im Spiel geprüft. Grundlage: Entwurf `v6-inprocess-c-shim.md` (Route A), dazu übernommene Ideen aus `v6-inprocess-nativeaot.md` (Route B) und `v6-inprocess-rust.md` (Route C) und die Gegenprüfung des Vorgängerplans (Anhang B). Marken: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MistriaTogether.Relay/` (Beta-4-Zweig), Shim-Pfade relativ zu `native/`.
 
 **Entscheidung des Spielers:** Das Netzteil läuft im Spielprozess, damit die Relay-Exe wegfällt, und es wird in C geschrieben, als Ausbau des vorhandenen Shims (Linux `LD_PRELOAD`, Windows Proxy-`steam_api64.dll`). Keine .NET-Laufzeit und kein Rust im Spiel. Die frühere Bewertung, in der NativeAOT vorn lag, steht als Anhang A.
 
@@ -25,7 +25,7 @@ Der Preis der Entscheidung für C, offen benannt: rund 7 000 Zeilen neues C und 
 | Ladeteil Windows | `shim-windows/steam_api64_proxy.c` → `steam_api64.dll`, Original als `steam_api64_orig.dll` | Spielordner | vorhanden, +~200 Zeilen |
 | Netzteil | `net/*.c` → `libmpnet.so` / `mpnet-<version>.dll` | Linux `<datenordner>/momi/`, Windows `%LOCALAPPDATA%\MistriaMultiplayer\net\` („Dateien überprüfen“ berührt das nicht) | neu, ~7 000 Zeilen C (Schätzung) |
 | Fremdcode | `third_party/monocypher/`, `third_party/bearssl/` | in das Netzteil gelinkt | Abschnitt 4.3 |
-| Herausgeber und Orakel | C#-Relay `MomiMpRelay` | nur beim Host: Packen, Signieren, Tests, Notbetrieb | vorhanden |
+| Herausgeber und Orakel | C#-Relay `mt-relay` | nur beim Host: Packen, Signieren, Tests, Notbetrieb | vorhanden |
 
 Ladeteil und Netzteil reden über eine feste C-Struktur `mp_host` (in `net/mpnet.h`): `abi` (Zahl), Rückgabe von `InitFlat`, Handle der echten Steam-Bibliothek, `cb_take` (Callback-Ring leeren), `steam_enter`/`steam_leave` (Steam-Sperre), `log`, Datenordner. Das Netzteil exportiert genau `mpnet_start(const mp_host*)` und `mpnet_stop(unsigned timeout_ms)`. Passt `abi` nicht, startet das Netzteil nicht und meldet `abi_mismatch`.
 
@@ -58,7 +58,7 @@ Hauptthread (Pumpe, erst 7-8 s später, ohne Steam nie; Beleg A0.1/A0.2)   Netz-
 - **Stopp:** Der `SteamAPI_Shutdown`-Hook setzt `stop` und wartet höchstens 500 ms auf den Netz-Thread (der sendet `Bye`, löscht die Rich Presence, schreibt `mp_status.json` = `stopped`). Danach nimmt er `steam_mu` **mit Zeitlimit 200 ms**, setzt `steam_dead = 1` (auch ohne Sperre, wenn das Limit abläuft) und ruft erst dann das echte `Shutdown`. `steam_enter` liefert nach `steam_dead` immer 0, das Netzteil ruft Steam dann nie mehr. Das Zeitlimit deckt den Windows-Fall aus der Gegenprüfung ab: `ExitProcess` beendet erst alle anderen Threads und lässt dann Detach-Routinen laufen. Stirbt der Netz-Thread so, während er `steam_mu` hält, darf der Hook nicht ewig warten. Umsetzung: Linux `pthread_mutex_timedlock`, Windows `TryEnterCriticalSection` in einer Schleife mit `Sleep(1)`.
 - **Kein Update-Einbau im `Shutdown`-Hook.** Der Einbau läuft im laufenden Spiel (Abschnitt 5). Der Hook wartet nur auf einen MOMI-Lauf, der gerade noch läuft, höchstens 2 s (Schätzung), und lässt ihn sonst weiterlaufen; das Journal hält den Stand.
 - **Prozessende ohne `Shutdown`** (Absturz, Task-Manager): Der Thread stirbt mit dem Prozess. `remote.json` bleibt liegen wie heute nach einem Relay-Absturz, der Mod verwirft sie über `t` und Sitzungsschlüssel. Beim nächsten Start räumt das Netzteil Restdateien auf (`RelayFileStore.CleanupTemporaryFiles`).
-- **Altes Relay läuft noch:** Unter Windows nimmt das Netzteil denselben benannten Mutex wie das Relay (`Global\MomiMpRelay-<sha16>`, `Configuration/InstanceLock.cs`). Hält ihn ein Relay, bleibt das Netzteil netzseitig still und meldet `old_relay_running`. Unter Linux schaltet der Installer den systemd-Dienst ab.
+- **Altes Relay läuft noch:** Unter Windows nimmt das Netzteil denselben benannten Mutex wie das Relay (`Global\mt-relay-<sha16>`, `Configuration/InstanceLock.cs`). Hält ihn ein Relay, bleibt das Netzteil netzseitig still und meldet `old_relay_running`. Unter Linux schaltet der Installer den systemd-Dienst ab.
 
 ### 1.4 Wenn etwas abstürzt oder nicht startet
 
@@ -250,7 +250,7 @@ EULA-Punkt aus `PLAN-V6-NETCODE.md` Abschnitt 10 gilt unverändert (keine Rechts
 | AP18 | **Meilenstein M1, Linux-Labor** (9.2): Host ohne Relay-Dienst, Windows bleibt beim alten Relay (Mischbetrieb) | Labor | 14 | SD1 bis SD8, T5, 60 min, Bild- und Takt-Maxima wie Schritt 0 | 3 |
 | AP19 | Windows-VM (9.3) | VM | 18 | alle Punkte 9.3 grün | 4 |
 | AP20 | Mod-Texte und Doku: Gründe, „Koop-Teil fehlt“, Verbindungsabbruch ohne Sofortbericht, LIES-MICH mit erstem Satz, Anleitung; Texte mit `design:ux-copy` | `mod/gml/*` (nur Texte), `docs/` | 10 | Anleitungen nennen kein Relay mehr | 4 |
-| AP21 | Zwei-PC-Abnahme (9.4) | beide PCs | 12 | alle Punkte 9.4 grün, kein `MomiMpRelay` im Prozessbaum auf beiden Seiten | 5 |
+| AP21 | Zwei-PC-Abnahme (9.4) | beide PCs | 12 | alle Punkte 9.4 grün, kein `mt-relay` im Prozessbaum auf beiden Seiten | 5 |
 | AP22 | **Speicherkanal Windows:** Netzteil-Seite hinter derselben Schnittstelle wie `files.c` (liest `mp_chan_take_out`, schreibt `mp_chan_put_in`), Mod-Seite `mp_channel_*` in `MpManager.gml` nur unter Windows, Teilen und Zusammensetzen von Nachrichten über 32 700 Byte | `chan.c`, `mod/gml/MpManager.gml` (Transport, mit Ansage) | 12 | Unit-Tests mit `common/channel.c` unter ASan/TSan, Zustand 1 MiB in Stücken; Takt in der VM (AP19) unter 1 ms statt 10,4 ms | 1 |
 | | **Summe** | | **~370** (Spanne 315 bis 450; +12 h bei rotem A0.4) | | |
 
@@ -284,7 +284,7 @@ Kritischer Pfad: AP1 (8) → längstes Paket der Welle 1 (AP9, 40) → AP15b (24
 
 - Unit-Tests aller Module mit ASan/UBSan; Ring, Sperre und Stopp mit TSan. Die C#-Testdateien (7 619 + 615 + 393 Zeilen, Beleg) sind die Fallliste; jedes Paket portiert seine Fälle.
 - Fuzzing mit libFuzzer: `fuzz_udp`, `fuzz_codec`, `fuzz_handshake`, `fuzz_json`, `fuzz_bundle`, `fuzz_invite`. Vor M1 je 1 h ohne Befund, danach nachts.
-- **C#-Relay als Gegenstelle, UDP:** Harness mit Netzteil als Host, `MomiMpRelay join` auf Loopback als Joiner und umgekehrt, je mit eigenem Datenordner. Fälle: richtiger Code, falscher Code fünfmal → Sperre 30 s, Sitzung voll, falsche Version, Zustand 1 MiB, Snapshot 64 MiB + 1 Byte, Crash-Bericht, Update-Bündel mit `seq+1` ganz übertragen, Partner bricht ab, Paketverlust und Umordnung über einen kleinen UDP-Testproxy (Teil von AP9).
+- **C#-Relay als Gegenstelle, UDP:** Harness mit Netzteil als Host, `mt-relay join` auf Loopback als Joiner und umgekehrt, je mit eigenem Datenordner. Fälle: richtiger Code, falscher Code fünfmal → Sperre 30 s, Sitzung voll, falsche Version, Zustand 1 MiB, Snapshot 64 MiB + 1 Byte, Crash-Bericht, Update-Bündel mit `seq+1` ganz übertragen, Partner bricht ab, Paketverlust und Umordnung über einen kleinen UDP-Testproxy (Teil von AP9).
 - **C#-Relay als Gegenstelle, Steam:** über die Steam-Brücke (AP10) dieselben Fälle in beiden Rollen, dazu Einladung mit Token.
 - SRP- und Ed25519-Vektoren aus dem C#-Testprojekt; Bündel aus `update-pack` werden vom C-Code geprüft und umgekehrt.
 - Windows-Bau: clang/lld-link, Importe nur KERNEL32, WS2_32, bcrypt; Exporte des Proxys gegen die Depot-DLL mit `gen_def.py`.
@@ -299,7 +299,7 @@ Das Spiel startet dort vermutlich nicht (Annahme). Geprüft wird mit einer Harne
 
 ### 9.4 Zwei PCs (Host Linux, Laptop Windows, echtes Steam, zwei Konten)
 
-Einladung bei laufendem und geschlossenem Spiel; Beitritt über UDP und über Steam; falscher Code fünfmal → Sperre; eine Stunde Spielen mit Weltkopie; Deckel zu und auf, Energiesparmodus, Sleep; Spiel auf einer Seite hart beenden (Partner meldet Abbruch, Bericht kommt in der nächsten Sitzung, Marker greift erst beim zweiten Mal); Update 6.0.0 → 6.0.1 Ende zu Ende mit Einbau im laufenden Spiel, wirksam beim nächsten Start; danach „Dateien überprüfen“ und `Koop reparieren`; keine Firewall-Abfrage; kein `MomiMpRelay` im Prozessbaum.
+Einladung bei laufendem und geschlossenem Spiel; Beitritt über UDP und über Steam; falscher Code fünfmal → Sperre; eine Stunde Spielen mit Weltkopie; Deckel zu und auf, Energiesparmodus, Sleep; Spiel auf einer Seite hart beenden (Partner meldet Abbruch, Bericht kommt in der nächsten Sitzung, Marker greift erst beim zweiten Mal); Update 6.0.0 → 6.0.1 Ende zu Ende mit Einbau im laufenden Spiel, wirksam beim nächsten Start; danach „Dateien überprüfen“ und `Koop reparieren`; keine Firewall-Abfrage; kein `mt-relay` im Prozessbaum.
 
 ## 10. Die drei größten Risiken
 
@@ -313,7 +313,7 @@ Kleiner: Umfang und Drift beim Neuschreiben (Gegenmittel: bitgleiches Format, C#
 
 ## 11. Belegt, angenommen, offen
 
-- **Belegt (06.12.2026):** A0.1 rot und A0.2 grün (`v6-gates-2026-12-06.md`); Dateikanal Windows mit Defender 10,4 ms je Takt (`board/windows-vm-2026-12-06.md`); Monocypher 4.0.2, BearSSL 0.6 und LiteNetLib-Quelle 2.0.0 geladen und geprüft (AP1); Relay 8 271 Zeilen, Tests 8 627; UDP beweist den Code per SRP in der Sitzung, Version `momi-mp-udp/2` (`RelayListener.cs`, `RelayMessages.cs`); SRP-Parameter und MACs (`SteamHandshake.cs`); Grenzen (`RelayLimits.cs`); Callback-IDs und 264 Byte (`SteamFlat.cs:30-32`); Importliste mit `GetNextCallback`, `Shutdown`, `GetAPICallResult` (`expected-imports.txt`); Bündel verlangt heute `relay/MomiMpRelay.exe` (`UpdateBundle.cs:218`); `Setup-Shim.ps1` ohne SAC-Prüfung; clang 23 mit libFuzzer vorhanden, AFL nicht; `dotnet` vorhanden; LiteNetLib nur als DLL im NuGet-Cache.
+- **Belegt (06.12.2026):** A0.1 rot und A0.2 grün (`v6-gates-2026-12-06.md`); Dateikanal Windows mit Defender 10,4 ms je Takt (`board/windows-vm-2026-12-06.md`); Monocypher 4.0.2, BearSSL 0.6 und LiteNetLib-Quelle 2.0.0 geladen und geprüft (AP1); Relay 8 271 Zeilen, Tests 8 627; UDP beweist den Code per SRP in der Sitzung, Version `momi-mp-udp/2` (`RelayListener.cs`, `RelayMessages.cs`); SRP-Parameter und MACs (`SteamHandshake.cs`); Grenzen (`RelayLimits.cs`); Callback-IDs und 264 Byte (`SteamFlat.cs:30-32`); Importliste mit `GetNextCallback`, `Shutdown`, `GetAPICallResult` (`expected-imports.txt`); Bündel verlangt heute `relay/mt-relay.exe` (`UpdateBundle.cs:218`); `Setup-Shim.ps1` ohne SAC-Prüfung; clang 23 mit libFuzzer vorhanden, AFL nicht; `dotnet` vorhanden; LiteNetLib nur als DLL im NuGet-Cache.
 - **Annahmen:** Steam aus zwei Threads verträglich; das Spiel ignoriert unbekannte Callback-IDs; `assets.zip` ist auch unter Windows kurz nach dem Start wieder zu; „Dateien überprüfen“ lässt Zusatzdateien liegen; Port 0 löst unter Windows 11 keine Firewall-Abfrage aus; das Spiel läuft nicht in der VM ohne GPU.
 - **Offen:** Ergebnisse A0.3 bis A0.8; Dauer eines MOMI-Laufs; Speicherkanal unter Windows im echten Spiel (`environment_get_variable`, Slot-Grenze 32 700); Kosten einer Codesignatur; ob UDP nach dem Zwei-PC-Test des Steam-Wegs je wegfällt (nicht in 6.0.0).
 

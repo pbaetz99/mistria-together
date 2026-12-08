@@ -141,7 +141,7 @@ Die Tests laufen erst, wenn du gerade nicht spielst. Labor: `~/.cache/mistria-la
 
 - `tools/deploy.sh` (ohne `--prod`) installiert nur ins Labor. Es ruft `tools/gmlcheck.sh` auf.
 - **Kleiner Baustein:** `tools/lab.sh` hat kein „Neues Spiel“. Nach dem Muster von `continue` (`tools/lab.sh:87`) kommt eine Zeile `newgame` dazu. Die Klickkoordinate muss vorher mit `tools/lab.sh shot a` ermittelt werden **(ungeprüft)**.
-- Nach jedem Schritt die Logs beider Spiele lesen: `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"` (dasselbe für `b`). Jeder neue `failed`-Eintrag wird sofort behoben, bevor es weitergeht.
+- Nach jedem Schritt die Logs beider Spiele lesen: `tools/lab.sh log a 300 | grep -E "\[MT\]|failed|error"` (dasselbe für `b`). Jeder neue `failed`-Eintrag wird sofort behoben, bevor es weitergeht.
 
 **Stufe 1** (Host `a` mit seinem Laborstand über `tools/lab-up.sh`, Joiner `b` frisch):
 

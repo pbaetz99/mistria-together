@@ -23,9 +23,9 @@
 // event list). A new session starts over, so a stale status file from the session before can neither toast nor count as a
 // drop; a rewrite of the control file with unchanged settings (address, port, Steam box) keeps the state.
 function mp_presence_state() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _s  = _rt[$ "pres"];
-    var _role = deulo_mp_role();
+    var _role = mt_role();
     if (_s == undefined || _s.role != _role || _s.key != _rt[$ "control_key"]) {
         var _name = (_s == undefined) ? undefined : _s.name;
         _s = {
@@ -84,8 +84,8 @@ function mp_presence_flush() {
         var _name = mp_presence_name();
         var _ready = ANCHOR.get_menu(Menu.InfoToasts) != undefined && (_e.text != undefined || _name != undefined || _age >= MP_PRESENCE_NAME_US);
         if (_ready) {
-            if (_name == undefined) { _name = deulo_mp_str(_e.lead ? "partner_unknown_cap" : "partner_unknown"); }
-            create_notification(ANCHOR.wrap_for_local(_e.text ?? deulo_mp_tr(_e.key, [_name])), MP_PRESENCE_TOAST_DUCK);
+            if (_name == undefined) { _name = mt_str(_e.lead ? "partner_unknown_cap" : "partner_unknown"); }
+            create_notification(ANCHOR.wrap_for_local(_e.text ?? mt_tr(_e.key, [_name])), MP_PRESENCE_TOAST_DUCK);
         } else if (_age < MP_PRESENCE_QUEUE_US) {
             array_push(_keep, _e);
         }
@@ -95,12 +95,12 @@ function mp_presence_flush() {
 
 // Every 30 frames (MpBoot): quit timer, connection changes, the guest's "farm closed" popup.
 function mp_presence_poll() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if (_rt[$ "quit_at"] != undefined && _rt.fc >= _rt.quit_at) {
         _rt.quit_at = undefined;
         if (_rt[$ "quit_desktop"] == true) { _rt.quit_desktop = false; game_end(); return; }
-        if (_rt[$ "quit_solo"] == true) { deulo_mp_set_role("off"); _rt.quit_solo = false; return; } // Solo from the Co-op tab, after the goodbye
-        deulo_mp_title_exit();
+        if (_rt[$ "quit_solo"] == true) { mt_set_role("off"); _rt.quit_solo = false; return; } // Solo from the Co-op tab, after the goodbye
+        mt_title_exit();
         return;
     }
     if (!instance_exists(obj_ari)) { return; }
@@ -116,7 +116,7 @@ function mp_presence_poll() {
     var _err = (_st[$ "state"] == "error") ? string(_st[$ "detail"] ?? "") : undefined;
     if (_err != _s.err) {
         _s.err = _err;
-        if (_err != undefined) { mp_presence_toast_text(deulo_mp_status_format(_st)); }
+        if (_err != undefined) { mp_presence_toast_text(mt_status_format(_st)); }
     }
     var _hb = _st[$ "hb"];
     _s.hb_same = (_hb == _s.hb) ? _s.hb_same + 1 : 0;
@@ -124,7 +124,7 @@ function mp_presence_poll() {
     // A relay that stopped writing counts as gone (same limit as the menu's status line). So does a partner whose game
     // stopped writing its state (mp_read_state drops global.mp_partner after MP_PARTNER_STALE_MS) while the relay link
     // itself is still up, e.g. a frozen or crashed game on the other side.
-    var _n = (_s.hb_same < DEULO_MP_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0 && is_struct(global[$ "mp_partner"])) ? 1 : 0;
+    var _n = (_s.hb_same < MT_STATUS_STALE_MAX && (_st[$ "peers"] ?? 0) > 0 && is_struct(global[$ "mp_partner"])) ? 1 : 0;
 
     var _now = get_timer();
     // Nobody comes back after a minute: the guest gets the farm-closed popup (with its own title), the host hears "left".
@@ -181,9 +181,9 @@ function mp_presence_closed_popup(_s) {
     _s.gone = false;
     // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
     var _p = mp_presence_popup(
-        deulo_mp_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? deulo_mp_str("partner_unknown_cap")]), deulo_mp_str("closed_body"),
-        deulo_mp_str("closed_back"), deulo_mp_title_exit, undefined,
-        deulo_mp_str("closed_alone"), deulo_mp_set_role, ["off"]);
+        mt_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? mt_str("partner_unknown_cap")]), mt_str("closed_body"),
+        mt_str("closed_back"), mt_title_exit, undefined,
+        mt_str("closed_alone"), mt_set_role, ["off"]);
     if (_gone) { _s.gone_popup = _p; }
 }
 
@@ -209,7 +209,7 @@ function mp_presence_popup(_title, _body, _l, _lcb, _largs, _r, _rcb, _rargs) {
 }
 
 // The game's own way to the title (SettingsMenu.gml:1183-1196).
-function deulo_mp_title_exit() {
+function mt_title_exit() {
     SCREEN_FADER.fade_out(FADE_SPEED_TRANSITION, function() {
         Game.exit_to_menu();
     });
@@ -217,20 +217,20 @@ function deulo_mp_title_exit() {
 
 // Tell the partner, then leave once the relay had time to deliver it (the title screen switches the relay off).
 function mp_presence_say_bye(_host) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if (_rt[$ "quit_at"] != undefined) { return; }
     mp_emit_event({ k: "mpbye", h: _host });
-    _rt.quit_at = _rt.fc + max(MP_PRESENCE_EXIT_FRAMES, deulo_mp_sync_interval() * 3);
+    _rt.quit_at = _rt.fc + max(MP_PRESENCE_EXIT_FRAMES, mt_sync_interval() * 3);
 }
 
 // "Back to title" in the Settings menu while the partner is connected.
 function mp_presence_title_tap() {
-    if (deulo_mp_role() == "off" || !mp_partner_connected()) { deulo_mp_title_exit(); return; }
-    if (deulo_mp_role() != "host") { mp_presence_say_bye(false); return; }
+    if (mt_role() == "off" || !mp_partner_connected()) { mt_title_exit(); return; }
+    if (mt_role() != "host") { mp_presence_say_bye(false); return; }
     mp_presence_popup(
-        deulo_mp_str("quit_title"), deulo_mp_tr("quit_body", [deulo_mp_partner_name()]),
-        deulo_mp_str("quit_keep"), undefined, undefined,
-        deulo_mp_str("quit_close"), mp_presence_say_bye, [true]);
+        mt_str("quit_title"), mt_tr("quit_body", [mt_partner_name()]),
+        mt_str("quit_keep"), undefined, undefined,
+        mt_str("quit_close"), mp_presence_say_bye, [true]);
 }
 
 // Settings menu: the exit page builds its rows through a callback that is a local function of the menu.
@@ -245,30 +245,30 @@ function mp_presence_hook_exit(_menu) {
         _menu.mp_vanilla_exit = _cb.arg_array[1];
         _el.set_tap_callback(_cb.func, [_cb.arg_array[0], method(_menu, mp_presence_exit_rows)], true);
     } catch (_e) {
-        mmapi_log_warn(DEULO_MP_MOD, "could not hook the exit page: " + string(_e));
-        mmapi_log_flush(DEULO_MP_MOD);
+        mmapi_log_warn(MT_MOD, "could not hook the exit page: " + string(_e));
+        mmapi_log_flush(MT_MOD);
     }
 }
 
 // Runs with self = the Settings menu (method() above).
 function mp_presence_exit_rows() {
-    if (deulo_mp_role() == "off" || !is_world_room(room()) || !mp_partner_connected()) { self.mp_vanilla_exit(); return; }
+    if (mt_role() == "off" || !is_world_room(room()) || !mp_partner_connected()) { self.mp_vanilla_exit(); return; }
     self.element("misc_local/return_to_main_menu").set_tap_callback(mp_presence_title_tap);
     self.element("misc_local/exit_to_desktop").set_tap_callback(mp_presence_desktop_tap);
 }
 
 // "Quit to desktop" while the partner is connected: tell them (mpbye), the poll ends the game once the relay had its turn.
 function mp_presence_desktop_tap() {
-    if (deulo_mp_role() == "off" || !mp_partner_connected()) { game_end(); return; }
-    __deulo_multiplayer_runtime().quit_desktop = true;
-    mp_presence_say_bye(deulo_mp_role() == "host");
+    if (mt_role() == "off" || !mp_partner_connected()) { game_end(); return; }
+    __mt_runtime().quit_desktop = true;
+    mp_presence_say_bye(mt_role() == "host");
 }
 
 // ---------------------------------------------------------------- name tag
 
 // Role off: nothing of ours stays on screen, no leave is pending.
 function mp_presence_off() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     _rt.quit_at = undefined;
     _rt.quit_desktop = false;
     _rt.quit_solo = false;
@@ -303,7 +303,7 @@ function mp_nametag_wanted(_rt, _g) {
 // Anchor text is the only text the game draws in the world (DingalingMenu.gml does the same for level-ups);
 // the plate is the toast box, the text its own font and palette (InfoToastsMenu.gml:41-57).
 function mp_nametag_tick() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _t  = _rt[$ "tag"];
     // Left over from before the Anchor was rebuilt: drop it, never free it (freeing an unknown node crashes, Anchor.gml:1692).
     if (_t != undefined && (_t.anchor != ANCHOR || _t.canvas.freed || _t.canvas.marked_for_death)) { _t = undefined; _rt.tag = undefined; }
@@ -358,7 +358,7 @@ function mp_nametag_tick() {
 // "up" partner here, "bed" partner lies in bed waiting for us, "error" the relay cannot connect, "lost" connection dropped,
 // "wait" host without a guest, "look" guest without a farm, "" show nothing. Reads the state the poll above keeps up (no file read here).
 function mp_indicator_kind() {
-    if (!deulo_mp_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
+    if (!mt_indicator_enabled() || !instance_exists(obj_ari) || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE)) { return ""; }
     var _s = mp_presence_state();
     if (_s.cur == 1) {
         var _p = global[$ "mp_partner"];
@@ -394,7 +394,7 @@ function mp_indicator_build(_hud) {
 
 // Every frame while a role is on; builds and changes text only when kind, name or HUD changed.
 function mp_indicator_tick() {
-    var _rt   = __deulo_multiplayer_runtime();
+    var _rt   = __mt_runtime();
     var _ind  = _rt[$ "ind"];
     var _kind = mp_indicator_kind();
     if (_ind == undefined && _kind == "") { return; }
@@ -415,10 +415,10 @@ function mp_indicator_tick() {
     _ind.kind = _kind;
     _ind.name = _name;
     if (_kind == "") { _ind.plate.set_alpha(0); return; }
-    var _shown = string_copy((_name != "") ? _name : deulo_mp_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS);
+    var _shown = string_copy((_name != "") ? _name : mt_str("ind_partner"), 1, MP_NAMETAG_MAX_CHARS);
     if (_kind == "up")       { _ind.text.set_text(_shown); }
-    else if (_kind == "bed") { _ind.text.set_text(deulo_mp_tr("ind_bed", [_shown])); }
-    else                     { _ind.text.set_text(deulo_mp_str("ind_" + _kind)); }
+    else if (_kind == "bed") { _ind.text.set_text(mt_tr("ind_bed", [_shown])); }
+    else                     { _ind.text.set_text(mt_str("ind_" + _kind)); }
     var _c = mp_indicator_color(_kind);
     _ind.dot_h.set_color(_c);
     _ind.dot_v.set_color(_c);
@@ -442,7 +442,7 @@ function mp_indicator_hide(_rt) {
 // Reads what the relay says about its updates (mp_update.json) and toasts each (state, seq) once, Solo included.
 // "Seen" lives in update_seen.json, which only the mod writes: { staged: seq, installed: seq, failed: seq }.
 function mp_update_tick() {
-    var _rt  = __deulo_multiplayer_runtime();
+    var _rt  = __mt_runtime();
     var _now = get_timer();
     if (_now - (_rt[$ "upd_t"] ?? -MP_UPDATE_POLL_US) < MP_UPDATE_POLL_US) { return; }
     _rt.upd_t = _now;
@@ -459,7 +459,7 @@ function mp_update_tick() {
     else if (_state == "installed") {
         // Only a new mod is news, and only once it really runs (a game started during the install still has the old one).
         if (_u[$ "mod_changed"] != true) { _key = ""; }
-        else if (_u[$ "version"] == DEULO_MP_VERSION) { _key = "toast_updated"; _arg = DEULO_MP_VERSION; }
+        else if (_u[$ "version"] == MT_VERSION) { _key = "toast_updated"; _arg = MT_VERSION; }
     }
     if (_key == undefined) { return; }
     var _file = mp_dir() + "/update_seen.json";
@@ -470,8 +470,8 @@ function mp_update_tick() {
         _rt.upd_seen = _seen;
     }
     if (_seen[$ _state] == _seq) { return; }
-    if (_key != "") { create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_arg])), MP_PRESENCE_TOAST_DUCK); }
+    if (_key != "") { create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [_arg])), MP_PRESENCE_TOAST_DUCK); }
     _seen[$ _state] = _seq;
     try { save_text_file(_file, json_stringify(_seen)); }
-    catch (_e) { show_debug_message("[MOMI-MP] could not save update_seen.json: " + string(_e)); }
+    catch (_e) { show_debug_message("[MT] could not save update_seen.json: " + string(_e)); }
 }

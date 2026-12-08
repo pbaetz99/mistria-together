@@ -7,6 +7,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../../relay/MomiMpRelay/MomiMpRelay.csproj" />
+    <ProjectReference Include="../../../../../relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" />
   </ItemGroup>
 </Project>

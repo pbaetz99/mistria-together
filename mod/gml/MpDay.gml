@@ -12,7 +12,7 @@ global.mp_resync_wait    = -1;          // ticks until a lost resync is requeste
 #macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
-    return deulo_mp_role() == "join" && deulo_mp_sync_world_enabled();
+    return mt_role() == "join" && mt_sync_world_enabled();
 }
 
 // True while rebuilding the world or rolling the day would collide with a menu,
@@ -50,7 +50,7 @@ function mp_partner_connected() {
 // connected. A partner still asleep in an earlier night does not count, or a player who woke first could
 // sleep through several days while the other one sits on the end-of-day screen.
 function mp_partner_lets_day_end() {
-    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    if mt_role() == "off" || !mp_partner_connected() { return true; }
     var _p = global.mp_partner;
     if _p == undefined { return true; }
     if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
@@ -75,7 +75,7 @@ function mp_sleep_gate_tick() {
     _btn.lock();
     global.mp_sleep_locked = true;
     global.mp_sleep_label  = _btn.text_label.text;
-    _btn.text_label.set_text(deulo_mp_tr("eod_waiting", [deulo_mp_partner_name()]));
+    _btn.text_label.set_text(mt_tr("eod_waiting", [mt_partner_name()]));
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
@@ -115,7 +115,7 @@ function mp_joiner_autosave() {
         ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX);
         save_game(exact_save_path(Game.unique_identifier, false));
     } catch (_e) {
-        show_debug_message("[MOMI-MP] joiner autosave failed: " + string(_e));
+        show_debug_message("[MT] joiner autosave failed: " + string(_e));
     }
 }
 
@@ -134,7 +134,7 @@ function mp_joiner_day_tick() {
     }
 
     if global.mp_resync_wait > 0 {
-        global.mp_resync_wait -= deulo_mp_sync_interval();
+        global.mp_resync_wait -= mt_sync_interval();
         if global.mp_resync_wait <= 0 {
             // A copy that is on its way or waits to be applied, or a scene that holds the apply back, is no lost request:
             // asking again makes the host serialize the whole world again (1.75 MB) for nothing.
@@ -162,7 +162,7 @@ function mp_joiner_day_tick() {
                 new_day();
             }
         } catch (_e) {
-            show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
+            show_debug_message("[MT] local new_day failed: " + string(_e));
         }
         ARI.end_of_day_sequence = false;
     }
@@ -211,7 +211,7 @@ function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
     var _proto = _node[$ "prototype"];
     if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
-    if global.mp_sleep_go || deulo_mp_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
+    if global.mp_sleep_go || mt_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
     if mp_partner_lets_bed_go() { return undefined; }
     var _p = popup_creator("misc_local/bed", "misc_local/mp_bed_wait");
     _p.create_button("misc_local/cancel");

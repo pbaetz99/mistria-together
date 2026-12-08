@@ -6,5 +6,5 @@ set -euo pipefail
 net="$(cd "$(dirname "$0")/.." && pwd)"
 make -s -C "$net" build/asan/bin/test_handshake
 MOMI_C_HANDSHAKE_PEER="$net/build/asan/bin/test_handshake" \
-  dotnet test "$net/../../relay/MomiMpRelay.Tests" -nologo --filter "FullyQualifiedName~CNetHandshakeTests" \
+  dotnet test "$net/../../relay/MistriaTogether.Relay.Tests" -nologo --filter "FullyQualifiedName~CNetHandshakeTests" \
     --logger "console;verbosity=normal"
