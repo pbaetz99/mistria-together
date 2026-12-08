@@ -24,7 +24,7 @@ dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" 
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
 # Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
-WIN="$DIST/Mistria-Multiplayer-Windows"
+WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
 cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
@@ -37,14 +37,20 @@ printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
 # Update counter of the bundle published with this package (publish-update.sh sets it); 0 = none. Setup.ps1 turns it into installed.json.
 printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
 # Ordner für sie (Linux): dasselbe mit setup.sh/uninstall.sh; MOMI lädt setup.sh selbst.
-LIN="$DIST/Mistria-Multiplayer-Linux"
+LIN="$DIST/Mistria-Together-Linux"
 mkdir -p "$LIN/Multiplayer"
 cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
 cp "$DIST/relay-linux/mt-relay" "$LIN/"
 cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
-if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows und -Linux (dort teilen)
+# Names that must not ship (plan: plans/rename-mistria-together.md): only the legacy strings of the update bridge may be inside the binaries.
+"$ROOT/tools/check-names.sh" binary "$WIN/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe" "$LIN/mt-relay" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll  # single-file bundles are compressed: the dlls are the real check
+# The folders of the 4.x packages are not touched here; say so, so that nobody uploads them next to the new ones by mistake.
+for old in "$DIST"/Mistria-M*-Windows "$DIST"/Mistria-M*-Linux; do
+  [[ -d "$old" && "$old" != "$WIN" && "$old" != "$LIN" ]] && echo "Hinweis: $old ist ein altes Paket und wird nicht angefasst; nicht mit hochladen." >&2
+done
+if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Together-Windows und -Linux (dort teilen)
   for d in "$WIN" "$LIN"; do
     "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$d" /my-files
   done

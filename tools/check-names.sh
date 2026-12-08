@@ -26,7 +26,7 @@ TEXT_EXCEPT=(
   '^tools/rename-mt\.sh$'
 )
 # Strings the binary run lets through: bundle keys of the bridge (5.5.0 packs the old keys) and the legacy exe names.
-BINARY_ALLOW='relay/Momi''MpRelay(-mit-Fenster)?\.exe|Momi''MpRelay(-mit-Fenster)?\.exe(\.old|\.new|\.bad)?|Momi''MpRelay(-mit-Fenster)?'
+BINARY_ALLOW='relay/Momi''MpRelay(-mit-Fenster)?\.exe|Momi''MpRelay(-mit-Fenster)?\.exe(\.old|\.new|\.bad)?|Global.Momi''MpRelay-|Momi''MpRelay(-mit-Fenster)?'
 
 dir="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
@@ -65,7 +65,7 @@ run_binary() {
   local f bad=0 out
   for f in "$@"; do
     [[ -f $f ]] || { echo "binary: $f missing" >&2; bad=1; continue; }
-    out=$( { strings -a -n 4 "$f"; strings -a -el -n 4 "$f"; } 2>/dev/null | grep -oiE -- "$PATTERN" | grep -viE -- "^($BINARY_ALLOW)$" | sort | uniq -c || true )
+    out=$( { strings -a -n 4 "$f"; strings -a -el -n 4 "$f"; } 2>/dev/null | sed -E "s#$BINARY_ALLOW##g" | grep -oiE -- "$PATTERN" | sort | uniq -c || true )
     if [[ -n $out ]]; then echo "binary: $f"; echo "$out"; bad=1; fi
   done
   (( bad )) && return 1
