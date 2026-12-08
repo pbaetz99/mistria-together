@@ -116,7 +116,7 @@ function mt_lobby_step_host(_n, _ev) {
         _n.why  = "";
     } else if (_t == "kick") {
         var _who = _ev[$ "pid"];
-        if (is_string(_who) && _who != "") {
+        if (is_string(_who) && _who != "" && string_length(_who) <= MT_LOBBY_KICK_CHARS) { // longer: the reader would drop it
             _n.kick = _who;
             _n.here = false;
             _n.ok   = false;
@@ -186,7 +186,7 @@ function mt_lobby_world_ok(_l, _sid) {
 // and on the title no state is written at all.
 function mt_lobby_block(_l, _rules) {
     if (_l.role == "host") {
-        return { v: MT_LOBBY_V, rdy: true, ph: (_l.st == "start" || _l.st == "run") ? _l.st : "open", sid: _l.sid, seq: _l.seq, rules: _rules, kick: _l.kick };
+        return { v: MT_LOBBY_V, rdy: true, ph: (_l.st == "start" || _l.st == "run") ? _l.st : "open", sid: _l.sid, seq: _l.seq, rules: mt_rules_clean(_rules), kick: _l.kick };
     }
     if (_l.st != "gather" && _l.st != "start" && _l.st != "run") { return undefined; }
     return { v: MT_LOBBY_V, rdy: _l.rdy, seen: _l.seen, sid: _l.sid };

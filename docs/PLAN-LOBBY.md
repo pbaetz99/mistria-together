@@ -522,7 +522,7 @@ Ergebnisse kommen beim Lauf nach `tests/lab/TESTS.md`. Hilfen: `mp_lab_lobby`, `
 | LS1 | Konfig von `b`: Sync aus; `a`: an; Sitzung starten | bei beiden gilt an; ihr Co-op-Reiter zeigt die Zeile gesperrt mit „an“ | heute zeigt ihre Zeile ihren eigenen Wert, nur `nsy` reist |
 | LS2 | in der Sitzung schaltet `a` eine Regel um | `mp_lab_lobby` auf `b` zeigt den neuen Wert und `seen = seq` binnen eines Zustandstakts (unter 1 s) | es gibt keinen Block |
 | LS3 | `a` auf altem Stand ohne Block (Laborschalter wie `mp_lab_tibd`: Block nicht senden) | `b` verhält sich wie heute, keine Fehlerzeile | Schalter und Block fehlen |
-| LS4 | `a` sendet einen Block mit unbekanntem Schlüssel, falschem Typ, `null`, 10 000 Zeichen als Wert (Laborhelfer) | `b` übernimmt nur Gültiges, Rest Vorgabe, keine Fehlerzeile, Tick unverändert | es gibt keine Prüfung |
+| LS4 | `a` sendet einen Block mit unbekanntem Schlüssel, falschem Typ, `null`, 10 000 Zeichen als Wert und für `sid`, `seq`, `seen` die Texte `"@@nan$$"`, `"@@infinity$$"`, `"@i64@1$i64$"` (Laborhelfer) | `b` übernimmt nur Gültiges, Rest Vorgabe, keine Fehlerzeile, Tick unverändert; die drei Texte werden nie ein bereiter Zustand (Messung, ob die Engine sie in NaN, unendlich oder int64 zurückwandelt, und dass der Vergleich in `mt_lobby_int` dann falsch ist) | es gibt keine Prüfung |
 | LS5 | `b` trennt und tritt wieder bei, `a` hat inzwischen eine Regel geändert | `b` hat nach dem Beitritt den neuen Wert, vor dem ersten Takt in der Welt | kein Block in der Weltkopie |
 | LS6 | Rolle aus, Solo-Stand laden, einen Tag spielen | kein Lobby-Feld in `out.json`, kein Mod-Job mehr als heute (I4) | Rückfall, bleibt grün zu halten |
 

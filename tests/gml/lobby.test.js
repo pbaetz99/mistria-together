@@ -96,7 +96,7 @@ test('a guest block without a usable revision has seen nothing', () => {
 });
 
 test('numbers that would not survive the way back become harmless defaults', () => {
-    for (const bad of [Infinity, -Infinity, NaN, 1e300, -1]) {
+    for (const bad of [Infinity, -Infinity, NaN, 1e300, -1, '@@nan$$', '@@infinity$$', '@i64@1$i64$']) {
         assert.equal(hostBlock({ seq: bad }).seq, 0, 'seq ' + bad);
         assert.equal(guestBlock({ seen: bad }).seen, -1, 'seen ' + bad);
         assert.equal(guestBlock({ sid: bad }).sid, 0, 'sid ' + bad);
@@ -146,6 +146,13 @@ test('a host alone may start, his block says the lobby is open', () => {
     assert.equal(l.st, 'alone');
     assert.equal(g.mt_lobby_can_start(l), true);
     assert.deepEqual(plain(g.mt_lobby_block(l, DEFAULTS)), { v: 1, rdy: true, ph: 'open', sid: SID, seq: 1, rules: DEFAULTS, kick: '' });
+});
+
+test('the host block carries only clean rules, like the reader would make them', () => {
+    const raw = { npc: 'yes', evil: 1, join: 'anyone' };
+    assert.deepEqual(plain(g.mt_lobby_block(host(), raw)).rules, DEFAULTS);
+    assert.deepEqual(plain(g.mt_lobby_block(host(), { npc: false, join: 'partner', evil: 1 })).rules, { npc: false, join: 'partner' });
+    assert.deepEqual(plain(g.mt_lobby_block(host(), undefined)).rules, DEFAULTS);
 });
 
 test('a guest who is not ready locks the start and says why', () => {
@@ -211,6 +218,14 @@ test('removing someone needs an id', () => {
         assert.equal(after.st, 'gather');
         assert.equal(after.kick, '');
     }
+});
+
+test('a removal the reader would drop is not made: the id is at most 32 characters', () => {
+    const l = run(host(), peer(guestBlock()));
+    const long = run(l, { t: 'kick', pid: 'x'.repeat(33) });
+    assert.equal(long.kick, '');
+    assert.equal(long.st, 'gather');
+    assert.equal(run(l, { t: 'kick', pid: 'x'.repeat(32) }).kick, 'x'.repeat(32));
 });
 
 test('another player is not locked out by a removal', () => {
