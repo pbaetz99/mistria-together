@@ -49,6 +49,20 @@ function mp_lab_interact(_dx, _dy) {
     return interact(GRID.node_parent[_ni]);
 }
 
+// Grow the crop on the tile _dx,_dy away to its last stage (ripe), day count and sprite included; the crop watch sends it on.
+function mp_lab_crop_ripe(_dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    var _n = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+    if _n == undefined || object_id_to_object_category(_n.object_id) != ObjectCategory.Crop { return "no crop"; }
+    var _last = _n.prototype.day_to_stage.count() - 1;
+    _n.day_count = _last;
+    _n.stage = _n.prototype.day_to_stage.get(_last);
+    if _n[$ "renderer"] != undefined && instance_exists(_n.renderer) { _n.renderer.set_sprite(_n.prototype.sprites[_n.stage]); }
+    return { stage: _n.stage, dc: _n.day_count };
+}
+
 // Use the first inventory slot holding item _name (e.g. "pick_axe_worn") like mp_lab_use.
 function mp_lab_use_item(_name, _dx, _dy) {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -1543,6 +1557,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
         mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
+        mmapi_debug_register_fn("mp_lab_crop_ripe", mp_lab_crop_ripe, { description: "grow the crop on a nearby tile to its last stage" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });

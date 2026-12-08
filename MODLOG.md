@@ -1216,3 +1216,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 08.12.2026 - stab/5.5 chest-menu-partner-slot-not-redrawn (Labor 8)
 - Ursache: `Inventory.deserialize` setzt Gegenstand und Anzahl, zählt aber `slot.updates` nicht hoch; ein offenes Kistenmenü zeichnet einen Platz nur neu, wenn sein `InventorySubscriber` einen geänderten Zähler sieht. Die Daten der Joinerin stimmten, die Anzeige blieb bis zum Wiederöffnen alt.
 - Fix: das cslot-Ereignis (MpMutations.gml) zählt `updates` des geänderten Platzes. Rein Anzeige, kein Absturz, kein Datenverlust (hotfix=false).
+
+### 08.12.2026 - stab/5.5 joiner-harvest-full-bag-item-goes-to-host (Labor 8)
+- Kein Mod-Fehler, nichts geändert: das Spiel wirft jede Ernte als Bodenstapel an der Pflanze (`drop_item` in Interact.gml), unabhängig vom Beutel; der Boden ist geteilt (Regel „Ernte und Fallgut gehen an den, dessen Spielfigur zuerst in Reichweite ist“). Bei vollem Beutel kann die Erntende ihn nicht aufnehmen, der Magnet der nahen Partnerin nimmt ihn.
+- Nur Abhilfe-Idee (REFINE LATER, Designentscheidung): Fallgut eines Erntenden mit vollem Beutel einige Sekunden für ihn reservieren. Neuer Lab-Helfer `mp_lab_crop_ripe`.
