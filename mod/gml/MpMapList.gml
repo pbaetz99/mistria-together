@@ -2,7 +2,7 @@
 // page in tab order: a click on a place turns to its page and lets an arrow bob over its hub (no teleport); a click on a page
 // name turns to the page; the mouse over a place points the arrow at its hub (or lifts the tab of another page). The panel
 // takes the game's own scroller (wheel, bar, pad) and its row look, and covers the side of the page with fewer hubs under it
-// (the arrow node on that side counts heavily); its title bar folds it away, and the choice lasts for the session.
+// (a page arrow on that side counts heavily); its title bar folds it away, and the choice lasts for the session.
 // Pad and keyboard: the "secondary" input (Q, the pad's north face button) hands the open list the pilot, up/down move it, left/right jump
 // from page name to page name, interact picks, back returns to the map, the secondary input again folds the list. A mouse move takes the
 // pilot back; a mouse click on the title bar only folds or unfolds. Inputs are taken only while the journal canvas is unlocked (not while
@@ -16,7 +16,8 @@
 #macro MP_MAPLIST_HEAD 15 // px: one page name
 #macro MP_MAPLIST_TOP 31 // px below the grid's top: under the page name plate
 #macro MP_MAPLIST_Z 90 // in front of the name plate (101) and the page arrows (102)
-#macro MP_MAPLIST_ARROW_Z 85 // the hub arrow, to be seen over the panel too (a hub under it)
+#macro MP_MAPLIST_ARROW_Z 85 // the hub arrow, in front of the map's icons
+#macro MP_MAPLIST_SETTLE 6 // frames after a page change until the side is judged again
 #macro MP_MAPLIST_PULSE_MS 2500 // how long the arrow blinks after a click
 
 function mp_maplist_enabled() {
@@ -62,7 +63,7 @@ function mp_maplist_attach(_menu) {
     if global[$ "mp_maplist_open"] == undefined { global.mp_maplist_open = true; }
     var _L = { menu: _menu, entries: mp_maplist_entries(_menu), rows: [], open: global.mp_maplist_open, failed: false, side: "", page: -1, focus: false,
         dir_seen: false, host: undefined, bar: undefined, body: undefined, scroller: undefined, pilot: _menu.new_pilot(), caret: undefined,
-        arrow: undefined, hl_page: -1, hl_hub: -1, pulse: undefined, tab_hl: undefined, tab_y: 0 };
+        arrow: undefined, settle: 0, hl_page: -1, hl_hub: -1, pulse: undefined, tab_hl: undefined, tab_y: 0 };
     global.mp_maplist = _L;
     try { mp_maplist_build(_menu, _L); } catch (_e) { // half a panel is worse than none: the map goes on without the list
         _L.failed = true;
@@ -162,8 +163,9 @@ function mp_maplist_pick(_L, _i) {
     mp_maplist_focus(_L, false);
 }
 
-// The side with fewer hubs under the panel; a page arrow on that side weighs like a crowd (the panel would cover it).
-function mp_maplist_side(_menu) {
+// The side with less under the panel: a named place counts 3, any other hub 1, a hub with icons in it now (residents, her marker, pins) 5 more,
+// and a page arrow on that side weighs like a crowd (the panel would cover it).
+function mp_maplist_side(_menu, _L) {
     var _w = _menu.grid.get_width();
     var _hubs = MAP_HUBS[_menu.selected_location_id];
     var _nbr = _menu.location_neighbors.get(_menu.selected_location_id);
@@ -172,17 +174,25 @@ function mp_maplist_side(_menu) {
     for (var _i = 0; _i < array_length(_hubs); _i++) {
         var _hx = 12 + _hubs[_i].asset_x; // the map node sits at (12, 12) in the grid
         var _wt = (_hubs[_i].type == MapHub.Locations) ? 3 : 1;
+        var _kids = _hubs[_i].node.children;
+        for (var _c = 0; _c < array_length(_kids); _c++) { if !_kids[_c].marked_for_death && _kids[_c] != _L.arrow { _wt += 5; break; } }
         if _hx < MP_MAPLIST_W + 6 { _left += _wt; }
         if _hx > _w - MP_MAPLIST_W - 6 { _right += _wt; }
     }
     return (_left <= _right) ? "left" : "right";
 }
 
-// On every page change: the panel to the better side, the list scrolled so the page's own group starts at the top.
+function mp_maplist_move(_menu, _L) {
+    _L.side = mp_maplist_side(_menu, _L);
+    _L.host.set_x((_L.side == "left") ? 3 : _menu.grid.get_width() - MP_MAPLIST_W - 3);
+}
+
+// On every page change: the panel to the better side, the list scrolled so the page's own group starts at the top. The icons of the page
+// and the pins are not all there in the first frame, so the side is judged again a few frames later.
 function mp_maplist_place(_menu, _L) {
     _L.page = _menu.selected_location_id;
-    _L.side = mp_maplist_side(_menu);
-    _L.host.set_x((_L.side == "left") ? 3 : _menu.grid.get_width() - MP_MAPLIST_W - 3);
+    _L.settle = MP_MAPLIST_SETTLE;
+    mp_maplist_move(_menu, _L);
     for (var _i = 0; _i < array_length(_L.entries); _i++) {
         if _L.entries[_i].kind == "page" && _L.entries[_i].page == _L.page {
             _L.scroller.scroll_by_amount(_L.rows[_i].get_y() - _L.scroller.get_current_y() + 1);
@@ -234,6 +244,7 @@ function mp_maplist_think(_menu, _L) {
     if _L.failed { return; }
     try {
         if _L.page != _menu.selected_location_id { mp_maplist_place(_menu, _L); }
+        if _L.settle > 0 { _L.settle -= 1; if _L.settle == 0 { mp_maplist_move(_menu, _L); } }
         if !_menu.journal.canvas.is_unlocked() { return; } // the book is turning a page: like the page arrows, no input now
         // the secondary button (the bar shows its glyph) opens or folds the list; the pad path while the list holds the pilot
         if INPUT.take_press(InputId.SecondaryInteract) { mp_maplist_key(_L); }

@@ -347,20 +347,22 @@ def ol7():
 
 
 def ol8():
-    """The panel against the page's hubs and page arrows, every tab page: what sits under it, and that the arrow is seen there."""
+    """The open panel against the page's hubs and page arrows, every tab page: no named place under it; icons and arrows under it are told."""
     close_map(); open_map(32)
-    over, total, arrows = 0, 0, 0
+    named, occ, arrows, total = 0, 0, 0, 0
     for pg in [int(t) for t in state()["tabs"]]:
         call("mp_lab_map_pad", "page %d" % pg)
-        time.sleep(0.5)
+        time.sleep(1.0)  # the side is judged again some frames after the page change
         g, h = call("mp_lab_map_geo"), state()["host"]
         cov = [x for x in g["hubs"] if h[0] - 6 < x[0] < h[0] + h[2] + 6 and h[1] - 6 < x[1] < h[1] + h[3] + 6]
         arr = [n for n in ("west_arrow", "east_arrow", "north_arrow", "south_arrow") if g[n][4] > 0 and g[n][0] < h[0] + h[2] and g[n][0] + g[n][2] > h[0] and g[n][1] < h[1] + h[3] and g[n][1] + g[n][3] > h[1]]
-        print("INFO page %d side %s: %d of %d hubs under the panel, page arrows under it %s" % (pg, state()["side"], len(cov), len(g["hubs"]), arr), flush=True)
-        over += len([x for x in cov if x[2] == 1])
-        total += len([x for x in g["hubs"] if x[2] == 1])
+        nn, oo = len([x for x in cov if x[2] == 1]), len([x for x in cov if x[3] > 0])
+        print("INFO page %d side %s: %d named hubs, %d hubs with icons under the panel (of %d), page arrows under it %s" % (pg, state()["side"], nn, oo, len(g["hubs"]), arr), flush=True)
+        named += nn
+        occ += oo
         arrows += len(arr)
-    check("OL8 named places under the panel (the rest is folded away or reached by the arrow in front)", True, "%d of %d named hubs under the open panel, %d page arrows under it" % (over, total, arrows))
+        total += len([x for x in g["hubs"] if x[2] == 1])
+    check("OL8 no named place under the open panel", named == 0, "%d of %d named hubs; %d hubs with icons and %d page arrows under it (fold the list to free them)" % (named, total, occ, arrows))
 
 
 def ol9():
