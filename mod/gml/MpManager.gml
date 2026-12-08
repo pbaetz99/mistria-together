@@ -362,13 +362,14 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
     var state = {
         player_id:   mp_client_id(),
         mver:        global[$ "mp_lab_mv"] ?? DEULO_MP_VERSION,  // mp_lab_mv: lab test only
+        ext:         mp_ext_id(),  // extension capability next to mver (MpExt.gml)
         sv:          2,  // out.json format: 2 reads the path as lists and sends "ea", "evm" (see mp_out_path, mp_ev_ack)
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,

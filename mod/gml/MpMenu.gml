@@ -985,6 +985,8 @@ function deulo_mp_on_menu_closed(_ctx) {
 
 function deulo_mp_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
+    var _ext = mp_ext_text(_ctx[$ "key"]); // extension PoC placeholders (MpExt.gml)
+    if (_ext != undefined) { return _ext; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return deulo_mp_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return deulo_mp_tr("bed_waiting", [deulo_mp_partner_name()]); }
     if (_ctx[$ "key"] == "misc_local/mp_ask_out")         { return deulo_mp_str("ask_out"); }
