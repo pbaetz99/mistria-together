@@ -605,6 +605,24 @@ function mp_lab_qclick() {
     return mp_lab_qstat(_aq.quest_name);
 }
 
+// Lab only: take quest _q out of the book (running and finished) and set its two facts to 0, so a case starts from "never played".
+function mp_lab_qreset(_q) {
+    if (QUEST_LOG.active.contains_key(_q)) { QUEST_LOG.active.remove(_q); }
+    var _ks = QUEST_LOG.completed.keys(), _keep = [];
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (_ks[_i] != _q) { array_push(_keep, { q: _ks[_i], ts: QUEST_LOG.completion_timestamps.get(_ks[_i]) }); }
+    }
+    QUEST_LOG.completed.clear();
+    QUEST_LOG.completion_timestamps.clear();
+    for (var _j = 0; _j < array_length(_keep); _j++) {
+        QUEST_LOG.completed.insert(_keep[_j].q);
+        QUEST_LOG.completion_timestamps.insert(_keep[_j].q, _keep[_j].ts);
+    }
+    t2_write_world_fact("quest_" + _q + "_in_progress", 0);
+    t2_write_world_fact("quest_" + _q + "_complete", 0);
+    return mp_lab_qstat(_q);
+}
+
 // S25: feed a p_qg (partner moved quest _q to stage _st) into the apply path with _st exactly as passed (trust-boundary cases).
 function mp_lab_qg_ev(_q, _st) {
     mp_progress_apply_event({ k: "p_qg", q: _q, st: _st });
@@ -1802,6 +1820,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_qg_ev", mp_lab_qg_ev, { description: "feed a p_qg stage event with the stage as given" });
         mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
+        mmapi_debug_register_fn("mp_lab_qreset", mp_lab_qreset, { description: "lab: take a quest out of the book and zero its facts" });
         mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
         mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });

@@ -1242,3 +1242,9 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Änderung (`MpProgress.gml`, 31 Zeilen): `mp_prog_personal_rule` zählt die zwei Fakten einer Fest-Quest als persönlich; die Weltkopie nimmt Fest-Quests aus `active`/`done` des Hosts nicht an und stellt ihre eigenen (laufende Objekte, erledigte mit Zeit) wieder her (`mp_prog_festival_keep`/`_restore`). Der Bau des Schnappschusses bleibt (ältere Joinerin-Stände ändern sich nicht).
 - Fälle FQ1, FQ1b, FQ3, FQ4 in `tests/lab/TESTS.md`. NICHT im Spiel gelaufen: die Grafik fiel aus (NVIDIA-Kernelmodul 620.73 gegen Bibliothek 620.85, gamescope: "vulkan: failed to find physical device"; `nvidia-smi`: Driver/library version mismatch) bis mindestens 15:41; Neustart des Host-PCs nötig. Kein Mod-Fehler.
 - Regel: nach einem Systemupdate zuerst `nvidia-smi` prüfen, bevor ein Labor hochgefahren wird.
+
+## 08.12.2026 S25 Aufgabe 3, Laborlauf (Labor 7, nach dem Neustart des Host-PCs)
+- FQ1, FQ1b, FQ3, FQ4 im Spiel gemessen: grün mit d6b6c2f, rot mit 0269bac (Fakten der anderen Seite erreichen die Fest-Quest; Weltkopie setzt Etappe und Erledigt um). Kein Fehler, keine Mod-Änderung außer der Laborhilfe `mp_lab_qreset(q)` (Quest samt Fakten zurücksetzen). Bericht: `tests/lab/runs/2026-12-08-s25fest.md`.
+- Regel Labor: ein offenes Quest-Abschlussfenster hält die Weltkopie zurück (`mp_apply_world` bleibt liegen), vor `mp_lab_resync` mit einem `Escape` schließen.
+- REFINE LATER: Fest-Quest über den echten Festtag und Laden über den Titel im Spieltest.
+
