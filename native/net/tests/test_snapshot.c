@@ -1,0 +1,432 @@
+/* snapshot.c against the relay (plan S13). Ported cases: SnapshotReceiverTests.cs (all seven) and HostSnapshotTests.cs (both,
+ * on a stub of the link and the clock instead of a real RelayHost on UDP). Added: 64 MiB is taken and 64 MiB plus one byte is
+ * refused on both sides, the packets of the host are those of the relay byte for byte (tests/golden/diag.txt "snapflow") and
+ * the receiving side turns them back into the files. */
+#define _GNU_SOURCE
+#include "rp_test.h"
+#include "../snapshot.h"
+#include "golden.h"
+
+static mp_snap_rx RX;
+static mp_snap_tx TX;
+static char RXD[340];   /* the receiving side of a link test writes here, as on another PC */
+static uint64_t MONO = 1000;
+static int LINK_UP = 1, TO_RX;
+#define QMAX 64u
+static struct { uint8_t d[1 + MP_SNAP_HEADER + MP_MAX_SNAPSHOT_CHUNK_BYTES]; size_t n; } OUT[QMAX];
+static unsigned NOUT;
+
+static uint64_t f_mono(void *c) { (void)c; return MONO; }
+
+static void rx_feed(const uint8_t *p, size_t n)
+{
+    mp_packet pkt;
+    mp_msg m;
+    if (mp_codec_decode(p, n, &pkt) != MP_OK)
+        return;
+    if (pkt.kind == MP_PKT_SNAPSHOT)
+        mp_snap_rx_chunk(&RX, &pkt);
+    else if (pkt.kind == MP_PKT_JSON && mp_msg_parse(pkt.data, pkt.len, &m) == MP_OK)
+        mp_snap_rx_control(&RX, &m);
+}
+
+static int f_send(void *c, const uint8_t *p, size_t n)
+{
+    (void)c;
+    if (!LINK_UP)
+        return MP_E_AGAIN;
+    if (TO_RX)
+        rx_feed(p, n);
+    if (NOUT < QMAX && n <= sizeof OUT[0].d) {
+        memcpy(OUT[NOUT].d, p, n);
+        OUT[NOUT++].n = n;
+    }
+    return MP_OK;
+}
+
+static void begin(uint8_t id, int32_t chunks, int32_t bytes)
+{
+    mp_msg m;
+    memset(&m, 0, sizeof m);
+    m.kind = MP_MSG_SNAP_BEGIN;
+    m.file_id = id;
+    m.chunks = chunks;
+    m.bytes = bytes;
+    mp_snap_rx_control(&RX, &m);
+}
+static void ctl(int kind, uint8_t id)
+{
+    mp_msg m;
+    memset(&m, 0, sizeof m);
+    m.kind = kind;
+    m.file_id = id;
+    mp_snap_rx_control(&RX, &m);
+}
+static void chunk(uint8_t id, int32_t seq, const uint8_t *data, size_t n)
+{
+    uint8_t buf[1 + MP_SNAP_HEADER + MP_MAX_SNAPSHOT_CHUNK_BYTES];
+    int k = mp_codec_enc_snap(buf, sizeof buf, id, seq, data, n);
+    MP_CHECK(k > 0);
+    rx_feed(buf, (size_t)k);
+}
+static void rx_new(void)
+{
+    fresh();
+    MP_CHECK(mp_snap_rx_init(&RX, MP, &LOG) == MP_OK);
+}
+#define WORLD   P(MP, MP_SNAP_WORLD_NAME)
+#define TERRAIN P(MP, MP_SNAP_TERRAIN_NAME)
+
+/* ---- SnapshotReceiverTests.cs ---- */
+
+static void complete_snapshot_is_moved_into_place(void)
+{
+    static const uint8_t content[] = { 10, 20, 30 };
+    uint8_t got[8];
+    rx_new();
+    begin(MP_SNAP_TERRAIN, 2, 3);
+    MP_CHECK(mp_snap_rx_busy(&RX));
+    chunk(MP_SNAP_TERRAIN, 0, content, 2);
+    chunk(MP_SNAP_TERRAIN, 1, content + 2, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_TERRAIN);
+    MP_CHECK(get(TERRAIN, got, sizeof got) == 3 && memcmp(got, content, 3) == 0);
+    MP_CHECK(!t_exists(P(MP, MP_SNAP_TERRAIN_NAME ".part")));
+    mp_snap_rx_close(&RX);
+}
+
+static void out_of_order_chunk_prevents_snapshot_commit(void)
+{
+    static const uint8_t two[] = { 2 };
+    rx_new();
+    begin(MP_SNAP_WORLD, 2, 2);
+    chunk(MP_SNAP_WORLD, 1, two, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    MP_CHECK(!t_exists(WORLD));
+    MP_CHECK(!t_exists(P(MP, MP_SNAP_WORLD_NAME ".part")));
+    mp_snap_rx_close(&RX);
+}
+
+/* the file counted as complete before it was moved into place; a failed move then let snap_done apply a stale file */
+static void a_file_that_cannot_be_moved_into_place_blocks_the_snapshot(void)
+{
+    static const uint8_t one[] = { 1 };
+    rx_new();
+    MP_CHECK(t_mkdir(WORLD) == 0);   /* the move onto a folder fails */
+    begin(MP_SNAP_WORLD, 1, 1);
+    chunk(MP_SNAP_WORLD, 0, one, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    ctl(MP_MSG_SNAP_DONE, 0);
+    MP_CHECK(!t_exists(P(MP, "mp_apply_world")));
+    MP_CHECK(!t_exists(P(MP, MP_SNAP_WORLD_NAME ".part")));
+    mp_snap_rx_close(&RX);
+}
+
+/* a terrain file dropped for a bad chunk left no trace; snap_done then applied the new world with the old terrain */
+static void a_dropped_file_still_blocks_snapshot_done(void)
+{
+    static const uint8_t one[] = { 1 }, two[] = { 2 };
+    rx_new();
+    begin(MP_SNAP_WORLD, 1, 1);
+    chunk(MP_SNAP_WORLD, 0, one, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    begin(MP_SNAP_TERRAIN, 2, 2);
+    chunk(MP_SNAP_TERRAIN, 1, two, 1);   /* out of order: dropped */
+    ctl(MP_MSG_SNAP_DONE, 0);
+    MP_CHECK(!t_exists(P(MP, "mp_apply_world")));
+    MP_CHECK(!mp_snap_rx_busy(&RX));
+    mp_snap_rx_close(&RX);
+}
+
+static void snapshot_done_waits_for_every_started_file(void)
+{
+    static const uint8_t world[] = { 1 }, terrain[] = { 2, 3 };
+    rx_new();
+    begin(MP_SNAP_WORLD, 1, 1);
+    chunk(MP_SNAP_WORLD, 0, world, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    begin(MP_SNAP_TERRAIN, 1, 2);
+    ctl(MP_MSG_SNAP_DONE, 0);
+    MP_CHECK(!t_exists(P(MP, "mp_apply_world")));
+
+    begin(MP_SNAP_WORLD, 1, 1);
+    chunk(MP_SNAP_WORLD, 0, world, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    begin(MP_SNAP_TERRAIN, 1, 2);
+    chunk(MP_SNAP_TERRAIN, 0, terrain, 2);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_TERRAIN);
+    ctl(MP_MSG_SNAP_DONE, 0);
+    MP_CHECK(t_exists(P(MP, "mp_apply_world")));
+    MP_CHECK(!mp_snap_rx_busy(&RX));
+    mp_snap_rx_close(&RX);
+}
+
+/* C#: a cancelled chunk write can be cleaned up. Here: the session ends in the middle of a file. */
+static void a_session_that_ends_during_a_file_leaves_no_part_file(void)
+{
+    static const uint8_t one[] = { 1 };
+    rx_new();
+    begin(MP_SNAP_WORLD, 2, 2);
+    chunk(MP_SNAP_WORLD, 0, one, 1);
+    MP_CHECK(t_exists(P(MP, MP_SNAP_WORLD_NAME ".part")));
+    mp_snap_rx_close(&RX);
+    mp_snap_rx_close(&RX);
+    MP_CHECK(!t_exists(P(MP, MP_SNAP_WORLD_NAME ".part")));
+    MP_CHECK(!mp_snap_rx_busy(&RX));
+}
+
+static void invalid_snapshot_metadata_does_not_create_partial_file(void)
+{
+    static const uint8_t one[] = { 1 };
+    rx_new();
+    begin(0, 1, 1);                       /* "unknown.bin": a name off the list reaches the receiver as id 0 */
+    begin(9, 1, 1);
+    begin(MP_SNAP_WORLD, -1, 1);
+    begin(MP_SNAP_WORLD, 1, -1);
+    begin(MP_SNAP_WORLD, 2, 1);           /* more pieces than bytes */
+    begin(MP_SNAP_WORLD, 1, 0);
+    begin(MP_SNAP_WORLD, 0, 1);
+    MP_CHECK(count(MP, NULL) == 0);
+    MP_CHECK(!mp_snap_rx_busy(&RX));
+    /* 64 MiB is the limit: one byte more is refused, the limit itself is taken */
+    begin(MP_SNAP_WORLD, 74566, (int32_t)MP_MAX_SNAPSHOT_FILE_BYTES + 1);
+    MP_CHECK(count(MP, NULL) == 0 && !mp_snap_rx_busy(&RX));
+    begin(MP_SNAP_WORLD, 74566, (int32_t)MP_MAX_SNAPSHOT_FILE_BYTES);
+    MP_CHECK(t_exists(P(MP, MP_SNAP_WORLD_NAME ".part")) && mp_snap_rx_busy(&RX));
+    /* a piece that would take the file past what was announced drops the file */
+    begin(MP_SNAP_TERRAIN, 1, 1);
+    chunk(MP_SNAP_TERRAIN, 0, (const uint8_t *)"ab", 2);
+    MP_CHECK(!t_exists(P(MP, MP_SNAP_TERRAIN_NAME ".part")));
+    chunk(MP_SNAP_TERRAIN, 0, one, 1);    /* nothing open under that name any more */
+    ctl(MP_MSG_SNAP_END, MP_SNAP_TERRAIN);
+    MP_CHECK(!t_exists(TERRAIN));
+    mp_snap_rx_close(&RX);
+    MP_CHECK(count(MP, NULL) == 0);
+}
+
+/* ---- HostSnapshotTests.cs ---- */
+
+static void tx_new(void)
+{
+    fresh();
+    MONO = 1000;
+    NOUT = 0;
+    LINK_UP = 1;
+    TO_RX = 0;
+    snprintf(RXD, sizeof RXD, "%s/rx", ROOT);
+    MP_CHECK(t_mkdir(RXD) == 0);
+    mp_snap_env env = { MP, f_send, f_mono, f_stamp, NULL, &LOG };
+    MP_CHECK(mp_snap_tx_init(&TX, &env) == MP_OK);
+}
+static void ticks(unsigned n, unsigned step_ms)
+{
+    for (unsigned i = 0; i < n; i++) {
+        MONO += step_ms;
+        NOW += step_ms;
+        mp_snap_tx_tick(&TX);
+    }
+}
+#define REQUEST P(MP, "mp_snap_request")
+#define READY   P(MP, "mp_snap_ready")
+
+/* the second request within 5 s was dropped for good; the joiner (one request per connect) then waited for a world that never came */
+static void a_request_that_came_too_soon_is_served_once_the_gap_has_passed(void)
+{
+    tx_new();
+    mp_snap_tx_request(&TX);
+    MP_CHECK(file_is(REQUEST, "{}") && mp_snap_tx_busy(&TX));
+    MP_CHECK(plat_file_remove(REQUEST) == MP_OK);
+    put(WORLD, "", 0);
+    puts_(READY, "ready");
+    ticks(1, 100);
+    MP_CHECK(!t_exists(READY));                       /* the first snapshot went out */
+    MP_CHECK(NOUT == 3 && !mp_snap_tx_busy(&TX));     /* snap_begin, snap_end, snap_done of an empty world */
+    uint64_t served = MONO;
+
+    mp_snap_tx_request(&TX);
+    ticks(10, 100);
+    MP_CHECK(!t_exists(REQUEST));                     /* too soon: held back */
+    mp_snap_tx_request(&TX);                          /* a third one (a reconnect) does not arm a second retry */
+    while (!t_exists(REQUEST) && MONO < 20000)
+        ticks(1, 100);
+    MP_CHECK(t_exists(REQUEST));                      /* and served without another request */
+    MP_CHECK(MONO - served >= MP_SNAPSHOT_REQUEST_MIN_MS && MONO - served <= MP_SNAPSHOT_REQUEST_MIN_MS + 200);
+    unsigned said = 0;
+    for (unsigned i = 0; i < NLOGS; i++)
+        said += t_strstr(LOGS[i], "served once the gap has passed") != NULL;
+    MP_CHECK(said == 1);
+    mp_snap_tx_close(&TX);
+    MP_CHECK(!mp_snap_tx_busy(&TX));
+}
+
+/* a ready file left over from an earlier request made the host ship whatever world file was lying there */
+static void a_ready_file_older_than_the_request_is_not_taken_for_an_answer(void)
+{
+    tx_new();
+    mp_snap_tx_request(&TX);
+    MP_CHECK(t_exists(REQUEST));
+    plat_stamp asked;
+    MP_CHECK(plat_file_stamp(REQUEST, &asked) == MP_OK);
+    put(WORLD, "", 0);
+    puts_(READY, "stale");
+    set_mtime(READY, (uint64_t)(asked.mtime_ns / 1000000) - 60000);
+    ticks(10, 100);
+    MP_CHECK(t_exists(READY) && NOUT == 0);           /* ignored, still waiting */
+    set_mtime(READY, (uint64_t)(asked.mtime_ns / 1000000) + 1);
+    ticks(1, 100);
+    MP_CHECK(!t_exists(READY) && NOUT == 3);          /* a fresh answer is taken */
+    mp_snap_tx_close(&TX);
+}
+
+static void the_game_that_never_answers_ends_the_wait_after_20_s(void)
+{
+    tx_new();
+    mp_snap_tx_request(&TX);
+    ticks(199, 100);
+    MP_CHECK(mp_snap_tx_busy(&TX) && t_exists(REQUEST));
+    ticks(3, 100);
+    MP_CHECK(!mp_snap_tx_busy(&TX) && !t_exists(REQUEST) && NOUT == 0);
+    /* a ready file without a world file sends nothing either */
+    ticks(60, 100);
+    mp_snap_tx_request(&TX);
+    puts_(READY, "ready");
+    ticks(1, 100);
+    MP_CHECK(!mp_snap_tx_busy(&TX) && NOUT == 0);
+    mp_snap_tx_close(&TX);
+}
+
+static void sparse(const char *path, uint64_t size)
+{
+    plat_fh f;
+    MP_CHECK(plat_fs_open(&f, path, PLAT_FS_RW) == MP_OK);
+    MP_CHECK(plat_fs_truncate(&f, size) == MP_OK);
+    plat_fs_close(&f);
+}
+
+static void a_world_of_64_mib_plus_one_byte_is_not_sent(void)
+{
+    tx_new();
+    sparse(WORLD, (uint64_t)MP_MAX_SNAPSHOT_FILE_BYTES + 1u);
+    mp_snap_tx_request(&TX);
+    puts_(READY, "ready");
+    ticks(2, 100);
+    MP_CHECK(NOUT == 0 && !mp_snap_tx_busy(&TX));
+    /* the terrain file has the same limit */
+    ticks(60, 100);
+    put(WORLD, "w", 1);
+    sparse(TERRAIN, (uint64_t)MP_MAX_SNAPSHOT_FILE_BYTES + 1u);
+    mp_snap_tx_request(&TX);
+    puts_(READY, "ready");
+    ticks(2, 100);
+    MP_CHECK(NOUT == 0 && !mp_snap_tx_busy(&TX));
+    /* exactly 64 MiB starts: snap_begin names 74 566 pieces */
+    ticks(60, 100);
+    sparse(TERRAIN, MP_MAX_SNAPSHOT_FILE_BYTES);
+    mp_snap_tx_request(&TX);
+    puts_(READY, "ready");
+    ticks(1, 100);
+    mp_packet p;
+    mp_msg m;
+    MP_CHECK(NOUT > 4 && mp_snap_tx_busy(&TX));
+    MP_CHECK(mp_codec_decode(OUT[3].d, OUT[3].n, &p) == MP_OK && mp_msg_parse(p.data, p.len, &m) == MP_OK);
+    MP_CHECK(m.kind == MP_MSG_SNAP_BEGIN && m.file_id == MP_SNAP_TERRAIN && m.chunks == 74566 && m.bytes == (int32_t)MP_MAX_SNAPSHOT_FILE_BYTES);
+    mp_snap_tx_close(&TX);                            /* the partner left: nothing more goes out */
+    unsigned sent = NOUT;
+    ticks(3, 100);
+    MP_CHECK(NOUT == sent && !mp_snap_tx_busy(&TX));
+}
+
+static void a_link_that_takes_nothing_gets_the_same_packet_again(void)
+{
+    static uint8_t world[2000], back[2100];
+    for (unsigned i = 0; i < sizeof world; i++)
+        world[i] = (uint8_t)(i * 7u);
+    tx_new();
+    put(WORLD, world, sizeof world);
+    mp_snap_tx_request(&TX);
+    puts_(READY, "ready");
+    LINK_UP = 0;
+    ticks(5, 100);
+    MP_CHECK(NOUT == 0 && mp_snap_tx_busy(&TX));
+    MP_CHECK(mp_snap_rx_init(&RX, RXD, &LOG) == MP_OK);   /* the other end of the link */
+    TO_RX = 1;
+    LINK_UP = 1;
+    ticks(1, 100);
+    MP_CHECK(NOUT == 6 && !mp_snap_tx_busy(&TX));     /* begin, 3 pieces, end, done */
+    MP_CHECK(t_exists(P(RXD, "mp_apply_world")));
+    MP_CHECK(get(P(RXD, MP_SNAP_WORLD_NAME), back, sizeof back) == (long)sizeof world && memcmp(back, world, sizeof world) == 0);
+    mp_snap_rx_close(&RX);
+    mp_snap_tx_close(&TX);
+}
+
+/* ---- the relay's packets ---- */
+
+static char line[GOLDEN_LINE];
+static uint8_t gw[4096], gt[4096], gp[2048], back[4096];
+
+static void test_snapflow_golden(void)
+{
+    FILE *f = golden_open();
+    unsigned lines = 0;
+    char *w[64];
+    while (f && fgets(line, sizeof line, f)) {
+        int nw = golden_words(line, w, 64);
+        if (nw < 5 || strcmp(w[0], "snapflow") != 0)
+            continue;
+        lines++;
+        int wn = golden_hex(w[1], gw, sizeof gw), has_t = strcmp(w[2], "null") != 0, tn = has_t ? golden_hex(w[2], gt, sizeof gt) : 0;
+        int want = atoi(w[3]);
+        tx_new();
+        put(WORLD, gw, (size_t)wn);
+        if (has_t)
+            put(TERRAIN, gt, (size_t)tn);
+        mp_snap_tx_request(&TX);
+        puts_(READY, "ready");
+        ticks(2, 100);
+        MP_CHECK(wn >= 0 && tn >= 0 && (int)NOUT == want && nw == 4 + want);
+        for (int i = 0; i < want && i < (int)NOUT && 4 + i < nw; i++) {
+            int n = golden_hex(w[4 + i], gp, sizeof gp);
+            mp_test_checks++;
+            if (n < 0 || (size_t)n != OUT[i].n || memcmp(gp, OUT[i].d, (size_t)n) != 0) {
+                mp_test_failed++;
+                fprintf(stderr, "snapflow line %u packet %d: C differs from C#\n", lines, i);
+            }
+        }
+        /* and the receiving side makes the same files of the relay's packets */
+        MP_CHECK(mp_snap_rx_init(&RX, RXD, &LOG) == MP_OK);
+        for (int i = 0; i < want && 4 + i < nw; i++) {
+            int n = golden_hex(w[4 + i], gp, sizeof gp);
+            if (n > 0)
+                rx_feed(gp, (size_t)n);
+        }
+        MP_CHECK(t_exists(P(RXD, "mp_apply_world")));
+        MP_CHECK(get(P(RXD, MP_SNAP_WORLD_NAME), back, sizeof back) == wn && memcmp(back, gw, (size_t)wn) == 0);
+        MP_CHECK(has_t ? get(P(RXD, MP_SNAP_TERRAIN_NAME), back, sizeof back) == tn && memcmp(back, gt, (size_t)tn) == 0
+                       : !t_exists(P(RXD, MP_SNAP_TERRAIN_NAME)));
+        mp_snap_rx_close(&RX);
+        mp_snap_tx_close(&TX);
+    }
+    if (f)
+        fclose(f);
+    MP_CHECK(lines == 4);
+    printf("diag.txt: %u snapflow lines checked against C#\n", lines);
+}
+
+int main(void)
+{
+    complete_snapshot_is_moved_into_place();
+    out_of_order_chunk_prevents_snapshot_commit();
+    a_file_that_cannot_be_moved_into_place_blocks_the_snapshot();
+    a_dropped_file_still_blocks_snapshot_done();
+    snapshot_done_waits_for_every_started_file();
+    a_session_that_ends_during_a_file_leaves_no_part_file();
+    invalid_snapshot_metadata_does_not_create_partial_file();
+    a_request_that_came_too_soon_is_served_once_the_gap_has_passed();
+    a_ready_file_older_than_the_request_is_not_taken_for_an_answer();
+    the_game_that_never_answers_ends_the_wait_after_20_s();
+    a_world_of_64_mib_plus_one_byte_is_not_sent();
+    a_link_that_takes_nothing_gets_the_same_packet_again();
+    test_snapflow_golden();
+    if (ROOT[0])
+        (void)plat_fs_remove_tree(ROOT);
+    return mp_test_done("test_snapshot");
+}
