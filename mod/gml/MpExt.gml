@@ -185,6 +185,7 @@ function mp_lab_ext(_op = "status") {
     if _op == "mail" { ARI.inbox.on_new_day(); }
     if _op == "inbox" { ANCHOR.spawn_menu(Menu.Inbox); }
     if _op == "fact" { T2R.write(MP_EXT_FACT, true); }
+    if _op == "near" && instance_number(obj_mp_ext_gate) > 0 { obj_ari.x = obj_mp_ext_gate.x; obj_ari.y = obj_mp_ext_gate.y + 24; }
     if _op == "unsee" { MIST.scene_history.remove(MP_EXT_SCENE); T2R.write(MP_EXT_FACT, false); }
     var _q = QUEST_LOG.active.get(MP_EXT_QUEST);
     var _p = (deulo_mp_role() == "off") ? undefined : global.mp_partner;
@@ -194,6 +195,10 @@ function mp_lab_ext(_op = "status") {
         stage: (_q != undefined) ? _q.current_stage : -1, tasks: QUESTS.contains_key(MP_EXT_QUEST) ? QUESTS.get(MP_EXT_QUEST).tasks.count() : -1, done: QUEST_LOG.completed.contains(MP_EXT_QUEST),
         played: MIST.scene_history.contains(MP_EXT_SCENE), fact: mp_ext_fact(), due: mp_scene_due_find(MP_EXT_SCENE) != undefined,
         mine: mp_ext_id(), partner: (_p != undefined) ? string(_p[$ "ext"] ?? "") : "-", open: mp_ext_open(), gate: instance_number(obj_mp_ext_gate),
+        at: [instance_number(obj_mp_ext_gate) > 0 ? obj_mp_ext_gate.x : -1, instance_number(obj_mp_ext_gate) > 0 ? obj_mp_ext_gate.y : -1,
+            instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_left : -1, instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_top : -1,
+            instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_right : -1, instance_exists(global.mp_ext.tr) ? global.mp_ext.tr.bbox_bottom : -1,
+            instance_exists(obj_ari) ? obj_ari.x : -1, instance_exists(obj_ari) ? obj_ari.y : -1],
     };
 }
 
