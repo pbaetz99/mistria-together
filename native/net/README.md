@@ -79,7 +79,10 @@ betroffen.
 | Linux | `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2` (mit `-O2`), `-ftrivial-auto-var-init=zero`, `-Wl,-z,relro,-z,now` | `readelf`: `__stack_chk_fail` importiert, `GNU_RELRO` vorhanden, `BIND_NOW` gesetzt |
 | Windows | `/GS` (Stapelschutz; im freistehenden Bau mit eigenem Cookie-Stub), `/guard:cf`, `/DYNAMICBASE`, `/HIGHENTROPYVA`, `/NXCOMPAT` | `llvm-readobj --file-headers`: DLL-Merkmale `DYNAMIC_BASE`, `HIGH_ENTROPY_VA`, `NX_COMPAT`, `GUARD_CF` |
 
-Stand heute baut `CF_prod` im Makefile noch ohne diese Schalter. Der Ladeteil Linux bringt sie zusammen mit dem Ziel
-`make check-hardening` mit, der Windows-Bau des Netzteils bringt die Windows-Zeile samt Prüfziel mit. Lässt sich ein
-Schalter in einem Bau nicht setzen (etwa `/guard:cf` ohne CRT), steht der Grund hier; stillschweigend weggelassen wird
-keiner. Die glibc-Obergrenze 2.34 gilt auch mit `_FORTIFY_SOURCE`.
+Linux ist umgesetzt: `CF_prod` und der Link von `libmpnet.so` tragen die Schalter (`HARD` und `LDHARD` im Makefile), `make test` prüft
+sie über `make check-hardening` (`../check-hardening.sh`, gleiches Skript wie für den Shim) und scheitert, wenn Stapelschutz,
+volles RELRO, `BIND_NOW` oder nicht ausführbarer Stapel fehlen. `-D_FORTIFY_SOURCE=2` und `-ftrivial-auto-var-init=zero` stehen nicht
+im ELF; das Skript zählt nur die `__*_chk`-Importe. Der Windows-Bau des Netzteils bringt die Windows-Zeile samt Prüfziel mit. Lässt
+sich ein Schalter in einem Bau nicht setzen (etwa `/guard:cf` ohne CRT), steht der Grund hier; stillschweigend weggelassen wird
+keiner. `-ftrivial-auto-var-init=zero` macht Stapelsonden blind: Der Reststapel-Test in `tests/test_handshake.c` markiert sein Feld
+darum mit `__attribute__((uninitialized))` (Gegenprobe: ohne die Wipes schlägt er im Produktbau an). Neue Sonden brauchen dasselbe. Die glibc-Obergrenze 2.34 gilt auch mit `_FORTIFY_SOURCE`.

@@ -5,3 +5,6 @@ libsteam_api_stub.so
 harness
 FieldsOfMistria
 t/
+libmpshim_stable1.so
+libmpnet_fake.so
+libmpnet_empty.so
