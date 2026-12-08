@@ -6,7 +6,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" MISTRIA_SETUP_NO_SERVICE=1 MISTRIA_IN_TERM=1 XDG_DATA_HOME= PATH="$T/bin:$PATH"
-unset XDG_DATA_HOME
+unset XDG_DATA_HOME MISTRIA_SHIM_DIR MISTRIA_EXPECTED_IMPORTS MISTRIA_SHIM_SRC MISTRIA_SHIM_DISABLE_RELAY
+exec </dev/null
 mkdir -p "$HOME" "$T/bin"
 fails=0
 check() { if "${@:2}" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails+1)); fi; }
@@ -61,7 +62,9 @@ check "Uninstall sagt, die Startoption zu leeren" has "$T/outu" Startoption
 # Relay-Dienst-Attrappe ohne Testmodus: Install schaltet ihn aus, Uninstall fasst ihn nicht an.
 rm -f "$T/systemctl.log"
 MISTRIA_SETUP_NO_SERVICE=0 bash "$SETUP" </dev/null >/dev/null 2>&1
-check "Relay-Dienst wird ausgeschaltet (Attrappe)" has "$T/systemctl.log" "--user disable --now mistria-relay"
+check "Relay-Dienst bleibt ohne Schalter unberuehrt" test ! -e "$T/systemctl.log"
+MISTRIA_SHIM_DISABLE_RELAY=1 MISTRIA_SETUP_NO_SERVICE=0 bash "$SETUP" </dev/null >/dev/null 2>&1
+check "Relay-Dienst wird mit Schalter ausgeschaltet (Attrappe)" has "$T/systemctl.log" "--user disable --now mistria-relay"
 MISTRIA_SETUP_NO_SERVICE=0 bash "$UNINST" </dev/null >/dev/null 2>&1
 check "Uninstall nach echtem Lauf: diff leer" diff -q "$T/before" <(snap)
 

@@ -6,7 +6,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tools/linux/common.sh
 . "$HERE/linux/common.sh"
 
-find_game || die 'Fields of Mistria ist über Steam nicht installiert.'
+find_game || { echo "Fields of Mistria ist über Steam nicht installiert. Bitte zuerst installieren." >&2; exit 2; }
 acf="$GAME/../../appmanifest_$STEAM_APP_ID.acf"
 build=$(grep -oE '"buildid"[[:space:]]+"[0-9]+"' "$acf" 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)
 echo "Spiel: $GAME (Build ${build:-unbekannt})"

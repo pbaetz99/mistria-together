@@ -2414,3 +2414,18 @@ Alle Fälle: **nicht gelaufen, VM** (Windows-VM belegt, Skripte `Setup.ps1`, `Se
 - Schritte: unbekannte `steam_api64.dll` (SHA nicht in der Liste) unterlegen, W1; dann `Update-Einbauen.bat` mit einem neuen Paket.
 - Erwartet: Setup weigert sich, nennt die SHA zum Weitergeben, ändert nichts. Update-Einbauen.bat baut das neue Paket ein und lässt Spielstände unberührt.
 - Ergebnis: nicht gelaufen, VM.
+
+### W11 steam_api64_orig.dll verändert
+- Schritte: nach W1 die gesicherte `steam_api64_orig.dll` ändern; dann Check, Koop reparieren, Uninstall.
+- Erwartet: Zustand BROKEN; Check meldet es; Reparatur und Uninstall brechen mit klarem Satz ab und überschreiben das Original nicht.
+- Ergebnis: nicht gelaufen, VM.
+
+### W12 Koop reparieren bei Smart App Control 1
+- Schritte: W1 bei Wert 0, dann Wert = 1 nachstellen, Koop reparieren.
+- Erwartet: Der Wert wird vor dem Einbau neu gelesen; Reparatur bricht vor jeder Änderung ab wie W7.
+- Ergebnis: nicht gelaufen, VM.
+
+### W13 Spiel-EXE mit geänderten Importen
+- Schritte: EXE mit abweichender Importliste unterlegen (Plan 6.1), W1.
+- Erwartet: Setup bricht vor jeder Änderung ab, Spiel unverändert.
+- Ergebnis: nicht gelaufen, VM.

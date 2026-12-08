@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Legt Ladeteil und Netzteil für das Koop-Spiel ab und gibt die Startoption für Steam aus. Start: bash setup-shim.sh
 # Ändert nichts an Spiel, Spielständen oder Steam-Einstellungen. Wiederholbar: ein zweiter Lauf ändert nichts.
+# Das alte Verbindungsprogramm bleibt an, bis MISTRIA_SHIM_DISABLE_RELAY=1 gesetzt ist (erst ausliefern, wenn der Transport im Spielprozess Standard ist, S18).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tools/linux/common.sh
@@ -36,8 +37,13 @@ put_file "$SHIM_SRC/libmpnet.so" "$NET_DIR/mpnet-$VERSION.so"
 ok "Ladeteil und Netzteil $VERSION liegen bereit."
 
 step '4/4  Altes Verbindungsprogramm ausschalten'
-user_systemctl disable --now "$UNIT_NAME" 2>/dev/null || true
-ok 'Der Hintergrunddienst startet nicht mehr mit. Seine Dateien bleiben liegen.'
+# Bis das Netzteil der Standardweg ist (S18), läuft Koop noch über das alte Programm: nur auf ausdrücklichen Wunsch ausschalten.
+if [[ "${MISTRIA_SHIM_DISABLE_RELAY:-0}" == 1 ]]; then
+  user_systemctl disable --now "$UNIT_NAME" 2>/dev/null || true
+  ok 'Der Hintergrunddienst startet nicht mehr mit. Seine Dateien bleiben liegen.'
+else
+  ok 'Das alte Verbindungsprogramm läuft weiter. Zum Ausschalten: MISTRIA_SHIM_DISABLE_RELAY=1 bash setup-shim.sh'
+fi
 
 echo
 printf '%sFast fertig. Ein Schritt bleibt in Steam:%s\n' "$C_OK" "$C_END"
