@@ -81,9 +81,9 @@ Beweis. Nichts davon ist vor S17 eingebunden, ohne Schalter hat es keine Wirkung
   in `lnl_chan.h`. Hebt das Relay LiteNetLib auf einen Stand mit `ReliableMerged`, verschiebt sich alles ab 2: dann
   `tests/interop_udp.sh` laufen lassen, es fällt sofort auf.
 - **Vor dem Beweis** (Plan Abschnitt 3): höchstens `MP_PREAUTH_MAX_PEERS` offene Partner, `MP_PREAUTH_MAX_PER_SENDER` je
-  Absender, `MP_PREAUTH_TIMEOUT_MS` zum Beweisen, Datagramme bis `MP_PREAUTH_MAX_BYTES`, keine Fragmente. Die 1-MiB-Puffer
+  Absender, `MP_PREAUTH_TIMEOUT_MS` zum Beweisen, Datagramme bis `MP_PREAUTH_MAX_BYTES` (ein größeres, auch ein zusammengefasstes, beendet die Verbindung, ohne dass sein Inhalt gelesen wird), keine Fragmente. Die 1-MiB-Puffer
   gehören erst dem bewiesenen Partner. Fünf falsche Codes sperren den Absender 30 s (`guard.c`, wie `HandshakeGuard`); ein gesperrter oder zu schneller Absender
-  bekommt keine Antwort. Ein Joiner gibt auf (`final`), wenn `MP_TALLY_MAX` Hosts "falscher Code" sagen.
+  bekommt keine Antwort. Der Wächter gehört der Sitzung (`mp_udp_cfg.guard`, eine Instanz für alle Türen wie im Relay); ohne ihn legt der Transport bei jedem `listen` einen frischen an (nur Tests). Ein Partner, der sich verabschiedet hat, hält seinen Platz, bis alles Gesendete abgeholt ist. Ein Joiner gibt auf (`final`), wenn `MP_TALLY_MAX` Hosts "falscher Code" sagen.
 - **Speicher**: nach `mp_udp_init` wird nichts mehr belegt. Alles liegt in einem Block (`mp_udp_mem_bytes`), Paketblöcke
   (224 zu 1440 Byte) kommen aus einem `mp_pool`; eine volle Warteschlange verwirft und zählt (`mp_udp_stats`).
 - **Bewusst nicht gebaut**: Zusammenfassen beim Senden (Merged wird nur empfangen), Antworten auf `PeerNotFound`,

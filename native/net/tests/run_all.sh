@@ -7,7 +7,7 @@ make -s -C "$net" test
 make -s -C "$net" tsan
 make -s -C "$net" "build/fuzz/fz/fuzz_udp"
 mkdir -p "$net/build/fuzz/corpus/run_all"
-"$net/build/fuzz/fz/fuzz_udp" -max_total_time="${FUZZ_SECONDS:-20}" -artifact_prefix="$net/build/fuzz/run_all-" \
+"$net/build/fuzz/fz/fuzz_udp" -max_total_time="${FUZZ_SECONDS:-20}" -max_len=4096 -len_control=0 -artifact_prefix="$net/build/fuzz/run_all-" \
   "$net/build/fuzz/corpus/run_all" "$net/fuzz/corpus/fuzz_udp" > "$net/build/fuzz/run_all.log" 2>&1 \
   || { tail -n 30 "$net/build/fuzz/run_all.log"; echo "fuzz_udp: FINDING"; exit 1; }
 echo "fuzz_udp smoke: no finding"

@@ -267,8 +267,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         uint8_t op = data[i++] % 8u, a = data[i++];
         uint8_t b = i < size ? data[i++] : 0, c = i < size ? data[i++] : 0;
         switch (op) {
-        case 0: case 1: {   /* a raw datagram, length in b (up to 255, c adds 256 steps), bytes from the input */
-            size_t len = (size_t)b + (c & 3u) * 256u, take = size - i < len ? size - i : len;
+        case 0: case 1: {   /* a raw datagram, length in b (up to 255, c adds 256 steps, up to a full datagram of 1500), bytes from the input */
+            size_t len = (size_t)b + (c & 7u) * 256u, take;
+            if (len > sizeof buf)
+                len = sizeof buf;
+            take = size - i < len ? size - i : len;
             if (take == 0 && len)
                 break;
             memcpy(buf, data + i, take);

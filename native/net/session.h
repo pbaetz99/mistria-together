@@ -5,7 +5,8 @@
  * checked at build time only and never touches MPNET_ABI (mpnet.h), which would turn shipped loaders away.
  *
  * A transport carries whole relay packets (first byte RelayPacketKind, codec.h) reliably to one partner. It owns the wire,
- * its peer table and the join-code proof (handshake.c, the guard): the session sees a peer only after the proof.
+ * its peer table and the join-code proof (handshake.c, the guard, which the session owns and hands in so that every door shares it):
+ * the session sees a peer only after the proof.
  * Everything runs on the one net thread; nothing here blocks, allocates or calls back. Each transport brings its own
  * header with an init function that fills an mp_transport. Results are mp_err.h codes. */
 #ifndef MP_SESSION_H

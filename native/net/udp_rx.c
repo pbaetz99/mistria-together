@@ -79,7 +79,7 @@ static unsigned live_count(const udp_state *st)
 {
     unsigned n = 0;
     for (unsigned i = 0; i < UDP_PEERS; i++)
-        n += st->peer[i].state == PS_LIVE && !st->peer[i].closing;
+        n += st->peer[i].state == PS_LIVE;
     return n;
 }
 
@@ -133,7 +133,7 @@ static void on_request(udp_state *st, const plat_addr *from, const uint8_t *d, s
         return;
     mp_sender_key key;
     mp_sender_key_of(&key, from);
-    if (mp_guard_begin(&st->guard, &key, st->now) != MP_GUARD_ALLOW) {
+    if (mp_guard_begin(st->guard, &key, st->now) != MP_GUARD_ALLOW) {
         st->stats.guard_drops++;
         return;
     }
@@ -280,6 +280,13 @@ static void on_peer_packet(udp_state *st, udp_peer *p, const uint8_t *d, size_t 
     }
     if (((d[0] >> 5) & 3u) != p->conn_num || p->closing)
         return;
+    if (p->state == PS_PENDING && len > MP_PREAUTH_MAX_BYTES) {   /* plan 3, Pre-Auth: nothing over the limit is read before the proof */
+        if (st->role == UDP_ROLE_HOST)
+            udp_peer_shut(st, p, 0);
+        else
+            udp_joiner_fail(st, p, MP_WHY_UNREACHABLE, 1);
+        return;
+    }
     p->last_rx = st->now;
     process(st, p, d, len, 0);
 }

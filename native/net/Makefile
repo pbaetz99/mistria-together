@@ -74,7 +74,7 @@ tsan: $(addprefix $(B)/tsan/bin/,$(TESTS))
 fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 	@set -e; for f in $(FUZZERS); do \
 	  c=$(B)/fuzz/corpus/$$f; mkdir -p $$c; seeds=; [ -d fuzz/corpus/$$f ] && seeds=fuzz/corpus/$$f; \
-	  $(B)/fuzz/fz/$$f -max_total_time=$(FUZZ_SECONDS) -print_final_stats=1 -artifact_prefix=$(B)/fuzz/$$f- $$c $$seeds > $(B)/fuzz/$$f.log 2>&1 \
+	  $(B)/fuzz/fz/$$f -max_total_time=$(FUZZ_SECONDS) -max_len=4096 -len_control=0 -print_final_stats=1 -artifact_prefix=$(B)/fuzz/$$f- $$c $$seeds > $(B)/fuzz/$$f.log 2>&1 \
 	    || { tail -n 40 $(B)/fuzz/$$f.log; echo "$$f: FINDING"; exit 1; }; \
 	  echo "$$f: $$(grep -o 'stat::number_of_executed_units: *[0-9]*' $(B)/fuzz/$$f.log | grep -o '[0-9]*$$') runs in $(FUZZ_SECONDS) s, no finding"; \
 	done

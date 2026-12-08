@@ -73,6 +73,7 @@ typedef struct udp_state {
     plat_sock sock[2];
     unsigned nsock;
     uint64_t now, last_ct;
+    mp_guard *guard;                     /* cfg.guard (the session's) or &own_guard */
     uint32_t next_handle;
     uint32_t ev_head, ev_count;
     uint8_t  label[UDP_LABEL];           /* the label of the CONNECTED event handed out by next() */
@@ -86,7 +87,7 @@ typedef struct udp_state {
     udp_peer peer[UDP_PEERS];
     uint8_t  rx[UDP_RX_BYTES];
     mp_srp_work srp;
-    mp_guard guard;                      /* big: last */
+    mp_guard own_guard;                  /* big: last; used only when cfg.guard is NULL */
 } udp_state;
 
 static inline uint16_t udp_rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }

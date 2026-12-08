@@ -473,11 +473,12 @@ static int op_listen(mp_transport *t, const mp_tr_target *at, const void *key, s
             open_sock(st, &other);
         }
     }
-    if (seed == 0 && plat_random(&seed, sizeof seed) != MP_OK) {
+    if (!st->cfg.guard && seed == 0 && plat_random(&seed, sizeof seed) != MP_OK) {
         close_socks(st);
         return MP_E_IO;
     }
-    mp_guard_init(&st->guard, st->cfg.log, seed, 0);
+    if (!st->cfg.guard)   /* the session's guard is not reset by stop + listen */
+        mp_guard_init(st->guard, st->cfg.log, seed, 0);
     mp_tally_init(&st->tally);
     st->key = key;
     st->key_len = key_len;
@@ -693,6 +694,7 @@ int mp_udp_init(mp_transport *t, void *mem, size_t mem_size, const mp_udp_cfg *c
     st->version_len = strlen(st->version);
     st->other_len = strlen(st->other_version);
     st->next_handle = 1;
+    st->guard = cfg->guard ? cfg->guard : &st->own_guard;
     if (mp_pool_init(&st->pool, base + l.pool, mp_pool_bytes(LNL_BLOCK, UDP_POOL_BLOCKS), LNL_BLOCK, UDP_POOL_BLOCKS) != MP_OK)
         return MP_E_ARG;
     for (unsigned i = 0; i < MP_SEND_CLASSES; i++)

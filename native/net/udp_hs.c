@@ -53,7 +53,7 @@ static void host_auth(udp_state *st, udp_peer *p, const uint8_t *auth)
     uint8_t accept[MP_HS_ACCEPT_BYTES];
     int r = mp_hs_host_verify(&p->hs.host, &st->srp, auth, MP_HS_AUTH_BYTES, accept);
     if (r == MP_E_AUTH) {
-        mp_guard_failed(&st->guard, &p->skey, st->now);
+        mp_guard_failed(st->guard, &p->skey, st->now);
         udp_peer_shut(st, p, MP_REJECT_WRONG_CODE);
         return;
     }
@@ -61,10 +61,10 @@ static void host_auth(udp_state *st, udp_peer *p, const uint8_t *auth)
         host_other(st, p);
         return;
     }
-    mp_guard_succeeded(&st->guard, &p->skey);
+    mp_guard_succeeded(st->guard, &p->skey);
     unsigned live = 0;
     for (unsigned i = 0; i < UDP_PEERS; i++)
-        live += st->peer[i].state == PS_LIVE && !st->peer[i].closing;
+        live += st->peer[i].state == PS_LIVE;
     if (!st->room || live >= MP_MAX_REMOTE_PEERS) {
         udp_peer_shut(st, p, MP_REJECT_SESSION_FULL);
         return;
