@@ -1,0 +1,11 @@
+labor-netdir: avail=20G title=13s state='loaded pid=256 init=0 net=up netv=s10b'
+labor-netdir: loaddll 1 x steam_api64.dll, 0 x steam_api64_orig.dll, 1 x mpnet-s10b.dll
+labor-netdir: 0104:trace:loaddll:build_module Loaded L"<Labor>\\home\\.local\\share\\Steam\\steamapps\\common\\Fields of Mistria\\steam_api64.dll" at 00006FFFFC590000: native
+labor-netdir: 0124:trace:loaddll:build_module Loaded L"C:\\users\\steamuser\\AppData\\Local\\MistriaMultiplayer\\net\\mpnet-s10b.dll" at 00006FFFFC280000: native
+labor-netdir: marker net.running='' last_good='s10b' state_after='loaded pid=256 init=0 net=up netv=s10b'
+labor-netdir: fakenet.log: start mpnet-s10b.dll pid=256
+labor-netdir: fakenet.log: start mpnet-s10b.dll pid=256
+labor-netdir: fakenet.log: stop mpnet-s10b.dll enter=1
+labor-netdir: shim.log: [pid 256] SteamAPI_InitFlat -> 1
+labor-netdir: shim.log: [pid 256] SteamAPI_InitFlat -> 0
+labor-netdir: quit=3ds wineserver_k=- winedevice_kill=1 gs=self rest=0 clean=yes

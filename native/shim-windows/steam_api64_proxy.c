@@ -4,8 +4,9 @@
  * - SteamAPI_InitFlat loads the original on first call (never in DllMain: LoadLibrary there is forbidden), calls it and, in the game
  *   process, writes %LOCALAPPDATA%\FieldsOfMistria\momi_mp\shim_state ("loaded|inactive pid=<p> init=<r> net=<n> [netv=<version>]",
  *   r = the real result, 0 = Steam up, n = loading while the load thread works, then none, up, rollback, inactive, abi_mismatch or
- *   load_failed) and starts the load thread (net_main). That thread reads momi_mp\net\current, loads momi_mp\net\mpnet-<version>.dll
- *   by its full path (LoadLibraryExW, search only that folder and System32) and calls mpnet_start (mpnet.h). DllMain itself only
+ *   load_failed) and starts the load thread (net_main). That thread reads net\current and loads net\mpnet-<version>.dll from
+ *   %LOCALAPPDATA%\MistriaMultiplayer (plan 1.1: outside the game's data tree, where the game's own file calls and the net part's
+ *   downloads write) by its full path (LoadLibraryExW, search only that folder and System32) and calls mpnet_start (mpnet.h). DllMain itself only
  *   sets up the stack cookie and the locks: no thread, no file, no loader call under the loader lock.
  * - SteamAPI_ManualDispatch_GetNextCallback: the real call first, then callbacks 1251, 1252 and 337 are copied (at most
  *   MPNET_CB_DATA_MAX bytes) into a ring of 16 slots under its own lock, held for one memcpy. Full: dropped and counted, never waited for.
@@ -66,6 +67,7 @@ static int g_init_done, g_active, g_marker_pending, g_dir_done;
 static char g_slot[MP_CHAN_SLOT_MAX + 1];
 static wchar16 g_wslot[MP_CHAN_SLOT_MAX + 1];
 static wchar16 g_dir[PATH_MAX_W];                 /* ...\FieldsOfMistria\momi_mp, empty if unknown */
+static wchar16 g_app[PATH_MAX_W];                 /* ...\MistriaMultiplayer: net\ lies here, not in the game's data tree */
 static char g_dir8[MPNET_DATA_DIR_MAX + 1];       /* the same in UTF-8 for the net part (host.data_dir), empty if it does not fit */
 
 #define LOAD(v) __atomic_load_n(&(v), __ATOMIC_ACQUIRE)
@@ -127,14 +129,15 @@ static void find_dir(void) {
     g_dir_done = 1;
     unsigned long n = GetEnvironmentVariableW(u"LOCALAPPDATA", g_dir, 400);
     if (!n || n >= 400) { g_dir[0] = 0; return; }
+    wcat(g_app, wcat(g_app, 0, g_dir), u"\\MistriaMultiplayer");   /* never created here: the setup makes it */
     unsigned at = wcat(g_dir, (unsigned)n, u"\\FieldsOfMistria");
     CreateDirectoryW(g_dir, 0);
     wcat(g_dir, at, u"\\momi_mp");
     CreateDirectoryW(g_dir, 0);
     if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, g_dir, -1, g_dir8, sizeof g_dir8, 0, 0) <= 0) g_dir8[0] = 0;
 }
-static void path_of(wchar16 *out, const char *name) {        /* g_dir\name; name is ASCII (a fixed name or a checked version) */
-    unsigned at = wcat(out, wcat(out, 0, g_dir), u"\\");
+static void path_of(wchar16 *out, const char *name) {        /* g_dir\name, net\... below g_app; name is ASCII (a fixed name or a checked version) */
+    unsigned at = wcat(out, wcat(out, 0, strncmp(name, "net\\", 4) ? g_dir : g_app), u"\\");
     while (*name && at < PATH_MAX_W - 1) out[at++] = (wchar16)(unsigned char)*name++;
     out[at] = 0;
 }
@@ -330,8 +333,8 @@ static int try_version(const char *ver, int strikes) {
     if (!valid_ver(ver)) { logline("net: refused version name"); return MP_E_ARG; }
     snprintf(rel, sizeof rel, "net\\mpnet-%s.dll", ver);
     path_of(p, rel);
-    /* shortcut: no owner or ACL check like the Linux loader's (it needs advapi32, a second DLL); the folder is the user's own
-     * %LOCALAPPDATA%, whoever writes there can swap the proxy too. Upgrade if the net part ever lies where others may write. */
+    /* shortcut: no owner or ACL check like the Linux loader's (it needs advapi32, a second DLL); the folder is the setup's own
+     * below %LOCALAPPDATA%, outside the game's data tree. Upgrade if the net part ever lies where others may write. */
     DWORD a = GetFileAttributesW(p);
     if (a == INVALID_FILE_ATTRIBUTES || (a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) { logline("net: no regular file for version %s", ver); return MP_E_IO; }
     snprintf(mk, sizeof mk, "%s %d\n", ver, strikes);

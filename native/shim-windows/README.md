@@ -15,7 +15,7 @@ Netzteil (S10b, 08.12.2026), dieselben vier Haken und dieselben Regeln wie unter
 
 - `SteamAPI_InitFlat`: nach dem echten Aufruf `shim_state` (`loaded|inactive pid=<p> init=<r> net=<n> [netv=<version>]`, `n` =
   `loading`, dann `none`, `up`, `rollback`, `inactive`, `abi_mismatch` oder `load_failed`) und Start des Ladethreads. Der liest
-  `momi_mp\net\current`, lädt `momi_mp\net\mpnet-<version>.dll` mit vollem Pfad (`LoadLibraryExW`, Suche nur in diesem Ordner und
+  `%LOCALAPPDATA%\MistriaMultiplayer\net\current`, lädt von dort `mpnet-<version>.dll` mit vollem Pfad (`LoadLibraryExW`, Suche nur in diesem Ordner und
   System32) und ruft `mpnet_start` (`../net/mpnet.h`). `DllMain` setzt nur den Stapel-Cookie und legt die Sperren an: kein Thread,
   keine Datei, kein Laden unter der Ladesperre.
 - `SteamAPI_ManualDispatch_GetNextCallback`: echter Aufruf zuerst, dann Callbacks 1251, 1252, 337 in einen Ring mit 16 Plätzen.
@@ -25,9 +25,14 @@ Netzteil (S10b, 08.12.2026), dieselben vier Haken und dieselben Regeln wie unter
   Aufheben eines gesperrten Netzteils: `momi_mp\net.running` löschen (gehört in die Reparatur von S15).
 - Das Netzteil bekommt den Speicherkanal über `mp_host.chan_take`/`chan_put` (`chan_msg_max` 32 700). Vor dem ersten `mp|`-Aufruf
   des Mods kommt dort nichts und wird nichts angenommen.
-- Abweichungen von Linux: keine Prüfung von Besitzer und Rechten der Netzteil-Datei (bräuchte advapi32; der Ordner ist das eigene
-  `%LOCALAPPDATA%`), nur „normale Datei, keine Verknüpfung“. Der Ordner `momi_mp\net\` folgt dem Linux-Ladeteil, nicht der Tabelle in
-  Plan 1.1 (`%LOCALAPPDATA%\MistriaMultiplayer\net\`); wo das Setup das Netzteil ablegt, entscheidet S15, hier ist es eine Zeile.
+- Ordner des Netzteils: `%LOCALAPPDATA%\MistriaMultiplayer\net\` (`current`, `last_good`, `mpnet-<version>.dll`), wie in Plan 1.1,
+  also außerhalb des Datenbaums des Spiels (`FieldsOfMistria\`): Dorthin schreiben die Dateifunktionen des Spiels und später das
+  Netzteil ungeprüfte Bytes des Partners (`momi_mp\update\`). Ein `momi_mp\net\` wird nie gelesen (Harness-Fall `load`). Der Ladeteil
+  legt den Ordner nicht an, das macht das Setup. `net.running`, `shim_state` und `shim.log` bleiben in `momi_mp\`.
+- Für das Setup (S15, S20): `net\current` ist eine Zeile ASCII ohne BOM (`[IO.File]::WriteAllText` mit `UTF8Encoding($false)`).
+  Mit BOM oder in UTF-16 lehnt der Ladeteil den Namen ab (`net=load_failed`), das Spiel läuft dann ohne Netzteil.
+- Abweichung von Linux: keine Prüfung von Besitzer und Rechten der Netzteil-Datei (bräuchte advapi32), nur „normale Datei, keine
+  Verknüpfung“. Der Linux-Ladeteil liest weiter `momi_mp/net/` (S09, S15); ob er umzieht, ist offen.
 
 Unter Wine belegt (Proton-Labor, S54, 08.12.2026): `environment_get_variable` der Windows-EXE sieht den Slot, den der Proxy
 mit `SetEnvironmentVariableW` setzt, bis 32 700 Byte. Auf echtem Windows bleibt das offen (S23b).
