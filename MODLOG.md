@@ -1299,6 +1299,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 - stab/5.5 joiner-summon-rain-no-rain (Labor 8)
 - Regel: ein Regenzauber der Joinerin gilt fuer sie bis zum Raumwechsel wie im Solospiel (Weather.on_room_start beendet ihn); der ruhige Host-Wert darf ihn nicht sofort ueberschreiben.
-- Ursache: das Wetter-Nachziehen der Joinerin (`MpManager.gml`, Ende von `mp_update_players`) setzte `WEATHER.weather` zurueck auf den Host-Wert, sobald er abwich, auch mitten im Zauber (`WEATHER.under_spell`); das Giessen (`water_all`) lief vorher einmal und kam per Weltereignis an.
+- Ursache: das Wetter-Nachziehen der Joinerin (`MpManager.gml`, Ende von `mp_read_state`) setzte `WEATHER.weather` zurueck auf den Host-Wert, sobald er abwich, auch mitten im Zauber (`WEATHER.under_spell`); das Giessen (`water_all`) lief vorher einmal und kam per Weltereignis an.
 - Fix: das Nachziehen laesst sich waehrend `under_spell` aufschieben; Vorhersage (`wfc`) wird weiter uebernommen. Preis: der Host sieht den Regen der Joinerin nicht (Wetter bleibt Host-Wert), der Zauber des Hosts erscheint weiter bei beiden.
 - Aufrufer: einzige Stelle, die der Joinerin das Wetter setzt (grep `set_weather` im Mod; MpWorld setzt nur beim Laden).
