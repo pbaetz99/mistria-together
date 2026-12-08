@@ -34,7 +34,9 @@ public sealed partial class DiagReporter
     readonly HashSet<string> _takenReports = [];
     readonly List<string> _gameLines = [];
     readonly IEnvProbe? _envProbe;
-    bool _envDone;             // one env report per start, made once this relay is a joiner and reports are on
+    bool _envDone;             // one env report per start, set once it is saved (a blocked save is tried again)
+    JsonObject? _envReport;    // the probe result, read once
+    byte[]? _envBytes;         // saved, not yet sent: goes first, never pushed out of the queue, survives a change of host
     long _handledOut = -1, _logOffset = -1;
     DateTime? _lastSent;
     volatile bool _on = true;  // last switch state PollAsync read; off drops the queue and stops sending
@@ -86,15 +88,18 @@ public sealed partial class DiagReporter
         _on = on;
         if (!on)
         {
-            lock (_gate) _queue.Clear(); // switched off: nothing made before is sent later either
+            lock (_gate) { _queue.Clear(); _envBytes = null; } // switched off: nothing made before is sent later either
             return 0;
         }
         var saved = 0;
         if (!_envDone && control?["mode"] is JsonValue m && m.TryGetValue<string>(out var mode) && mode == "join")
         {
-            _envDone = true;
-            if (Emit(await Task.Run(EnvReport, ct), control, []))
+            _envReport ??= await Task.Run(EnvReport, ct);
+            if (Emit((JsonObject)_envReport.DeepClone(), control, [], env: true))
+            {
+                _envDone = true;
                 saved++;
+            }
         }
         foreach (var modReport in modReports)
             if (Emit(modReport, control, await ModLogTail(ct)))
@@ -134,11 +139,11 @@ public sealed partial class DiagReporter
         lock (_gate)
         {
             var now = _utcNow();
-            if (!_on || _queue.Count == 0 || (_lastSent is { } last && !IntervalGate.Elapsed(last, now, RelayLimits.DiagSendMinInterval)))
+            if (!_on || (_queue.Count == 0 && _envBytes is null) || (_lastSent is { } last && !IntervalGate.Elapsed(last, now, RelayLimits.DiagSendMinInterval)))
                 return false;
             try
             {
-                if (!send(RelayPacketCodec.EncodeDiagReport(_queue.Peek())))
+                if (!send(RelayPacketCodec.EncodeDiagReport(_envBytes ?? _queue.Peek())))
                     return false;
             }
             catch (Exception ex)
@@ -147,7 +152,10 @@ public sealed partial class DiagReporter
                     _logError($"[DIAG] Sending a diag report failed, will retry (further errors are not logged for a minute): {ex.Message}");
                 return false;
             }
-            _queue.Dequeue();
+            if (_envBytes is not null)
+                _envBytes = null;
+            else
+                _queue.Dequeue();
             _lastSent = now;
             return true;
         }
@@ -258,10 +266,12 @@ public sealed partial class DiagReporter
             .Split('\n').Select(l => Cut(l.TrimEnd('\r'), RelayLimits.DiagLineChars)).ToArray();
     }
 
-    bool Emit(JsonObject report, JsonObject? control, string[] modLog)
+    bool Emit(JsonObject report, JsonObject? control, string[] modLog, bool env = false)
     {
         var now = _utcNow();
         var kind = DiagReportStore.KindOf(report["kind"] is JsonValue k && k.TryGetValue<string>(out var ks) ? ks : null);
+        if (kind == "env" && !env)
+            kind = "other"; // only the relay's own probe may make this kind
         lock (_gate)
         {
             _times.RemoveAll(t => now - t.At > TimeSpan.FromHours(1) || t.At > now);
@@ -278,9 +288,9 @@ public sealed partial class DiagReporter
         var joiner = control?["mode"] is JsonValue m && m.TryGetValue<string>(out var ms) && ms == "join";
         var literals = new[] { control?["ip"], control?["join_code"] }.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Append(_cliCode).ToArray();
         report["kind"] = kind;
+        if (env) // only its three fixed values leave the PC: no log lines, no version, and a scrub could change a fixed value
+            return Finish(report, joiner, kind, now, env: true);
         ScrubTree(report, literals);
-        if (kind == "env") // only its three fields leave the PC: no log lines, no version
-            return Finish(report, joiner, kind, now);
         report["mod_log"] = new JsonArray(modLog.Select(l => (JsonNode?)Scrub(l, literals)).ToArray());
         report["game_log"] = new JsonArray(_gameLines.Select(l => (JsonNode?)Scrub(l, literals)).ToArray());
         // After scrubbing, so the dotted version is not taken for an address.
@@ -289,7 +299,7 @@ public sealed partial class DiagReporter
         return Finish(report, joiner, kind, now);
     }
 
-    bool Finish(JsonObject report, bool joiner, string kind, DateTime now)
+    bool Finish(JsonObject report, bool joiner, string kind, DateTime now, bool env = false)
     {
         report["role"] = joiner ? DiagReportStore.Joiner : DiagReportStore.Host;
         report["at"] = now.ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz");
@@ -301,6 +311,11 @@ public sealed partial class DiagReporter
         if (joiner)
             lock (_gate)
             {
+                if (env)
+                {
+                    _envBytes = bytes;
+                    return true;
+                }
                 _queue.Enqueue(bytes);
                 while (_queue.Count > RelayLimits.DiagMaxQueued)
                     _queue.Dequeue();

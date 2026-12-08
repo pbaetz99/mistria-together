@@ -51,8 +51,8 @@ public sealed class EnvReportTests : IDisposable
     }
 
     [Theory]
-    [InlineData("C:\\Users\\bob", "Kaspersky Internet Security", "10.0.26100 at 192.168.1.2")]
-    [InlineData("7", "defender; extra", "26100\n7656119012345678901")]
+    [InlineData("C:\\Users\\bob", "Kaspersky Internet Security", "build at " + "192.168" + ".1.2")]
+    [InlineData("7", "defender; extra", "26100\n" + "7656119" + "012345678901")]
     [InlineData("", "", "")]
     public async Task AnythingOutsideTheFixedValuesBecomesUnknown(string sac, string av, string build)
     {
@@ -117,6 +117,56 @@ public sealed class EnvReportTests : IDisposable
         Assert.Contains("\"kind\":\"env\"", System.Text.Encoding.UTF8.GetString(sent!));
     }
 
+    [Fact]
+    public async Task TheEnvReportIsSentFirstAndNotPushedOutByLaterReportsOrAChangeOfHost()
+    {
+        Control("join");
+        var r = New(new FakeProbe("2", "keiner", "26100"));
+        r.BeginSession("host-a");
+        await r.PollAsync(default);
+        for (var i = 0; i < 6; i++)
+            r.ReportState($"state {i}");
+        r.BeginSession("host-b"); // the queue is emptied, the env report stays
+        var sent = new List<string>();
+        Assert.True(r.TrySendPending(p => { sent.Add(System.Text.Encoding.UTF8.GetString(p)); return true; }));
+        Assert.Contains("\"kind\":\"env\"", sent[0]);
+    }
+
+    [Fact]
+    public async Task ABlockedFirstSaveIsTriedAgainWithoutReadingTheProbeTwice()
+    {
+        Control("join");
+        var probe = new FakeProbe("0", "keiner", "26100");
+        var r = New(probe);
+        r.ReportState("x"); // uses up the relay_state slot only; make env wait by saturating the hourly budget
+        for (var i = 0; i < 40; i++)
+        {
+            _now += TimeSpan.FromMinutes(2);
+            r.ReportState($"s{i}");
+        }
+        await r.PollAsync(default);
+        Assert.Equal(1, probe.Reads);
+        for (var i = 0; i < 40 && !Files().Any(f => f.EndsWith("-joiner-env.json")); i++)
+        {
+            _now += TimeSpan.FromMinutes(5);
+            await r.PollAsync(default);
+        }
+        Assert.Single(Files(), f => f.EndsWith("-joiner-env.json"));
+        Assert.Equal(1, probe.Reads);
+    }
+
+    [Fact]
+    public async Task AModReportCannotPassForTheEnvKind()
+    {
+        Control("join");
+        var r = New(new FakeProbe("0", "keiner", "26100"));
+        File.WriteAllText(Path.Combine(_mp, "diag_out.json"), "{\"v\":1,\"kind\":\"env\",\"sum\":\"x\",\"sac\":\"0\",\"extra\":\"player in room 7\",\"run\":1,\"seq\":1,\"up_s\":1}");
+        File.SetLastWriteTimeUtc(Path.Combine(_mp, "diag_out.json"), _now - TimeSpan.FromSeconds(5));
+        await r.PollAsync(default);
+        Assert.Single(Files(), f => f.EndsWith("-joiner-env.json"));
+        Assert.Contains(Files(), f => f.EndsWith("-joiner-other.json"));
+    }
+
     [Theory]
     [InlineData("", "keiner")]
     [InlineData("Windows Defender\t266240\n", "defender")]
@@ -124,6 +174,7 @@ public sealed class EnvReportTests : IDisposable
     [InlineData("Contoso AV\t262144\nWindows Defender\t266240\n", "defender")]
     [InlineData("Contoso AV\t262144\n", "keiner")]
     [InlineData("Microsoft Defender Antivirus\t266240\r\n", "defender")]
+    [InlineData("Bitdefender Antivirus\t266240\nWindows Defender\t393472\n", "fremd")]
     public void AntivirusIsClassifiedFromTheActiveProductsWithoutKeepingNames(string output, string expected)
         => Assert.Equal(expected, WindowsEnvProbe.ClassifyAv(output));
 }

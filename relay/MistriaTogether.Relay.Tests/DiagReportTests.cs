@@ -397,6 +397,8 @@ public sealed class DiagReportTests : IDisposable
         await r.PollAsync(default);
         r.BeginSession("host-a"); // a reconnect to the same host keeps them
         r.BeginSession("host-b");
+        Assert.True(r.TrySendPending(p => Encoding.UTF8.GetString(p).Contains("\"kind\":\"env\""))); // only the env report stays
+        _now += TimeSpan.FromSeconds(11);
         Assert.False(r.TrySendPending(_ => true));
     }
 
@@ -418,6 +420,8 @@ public sealed class DiagReportTests : IDisposable
             await r.PollAsync(default);
         }
         var sent = new List<byte[]>();
+        Assert.True(r.TrySendPending(_ => true)); // the env report of this start goes first
+        _now += TimeSpan.FromSeconds(11);
         Assert.True(r.TrySendPending(p => { sent.Add(p); return true; }));
         Assert.False(r.TrySendPending(p => { sent.Add(p); return true; }));
         _now += TimeSpan.FromSeconds(11);

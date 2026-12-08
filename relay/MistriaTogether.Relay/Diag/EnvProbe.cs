@@ -18,7 +18,13 @@ public sealed class WindowsEnvProbe : IEnvProbe
 {
     const string Script = "Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | ForEach-Object { $_.displayName + [char]9 + $_.productState }";
 
-    public EnvRaw Read() => new(ReadSac(), ReadAv(), Environment.OSVersion.Version.Build.ToString());
+    public EnvRaw Read() => new(Safe(ReadSac), Safe(ReadAv), Safe(() => Environment.OSVersion.Version.Build.ToString()));
+
+    static string? Safe(Func<string?> read)
+    {
+        try { return read(); }
+        catch (Exception) { return null; } // one unreadable value must not hide the other two
+    }
 
     static string? ReadSac()
     {
@@ -32,12 +38,12 @@ public sealed class WindowsEnvProbe : IEnvProbe
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", Script])
-            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });
+            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", Script])
+            { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
             if (p is null)
                 return null;
             var output = p.StandardOutput.ReadToEndAsync();
-            if (!p.WaitForExit(10_000))
+            if (!p.WaitForExit(5_000))
             {
                 p.Kill();
                 return null;
@@ -59,7 +65,7 @@ public sealed class WindowsEnvProbe : IEnvProbe
             var parts = line.TrimEnd('\r').Split('\t');
             if (parts.Length != 2 || !long.TryParse(parts[1], out var state) || (state & 0xF000) != 0x1000)
                 continue;
-            if (!parts[0].Contains("Defender", StringComparison.OrdinalIgnoreCase))
+            if (!parts[0].StartsWith("Windows Defender", StringComparison.OrdinalIgnoreCase) && !parts[0].StartsWith("Microsoft Defender", StringComparison.OrdinalIgnoreCase))
                 return "fremd";
             defender = true;
         }
