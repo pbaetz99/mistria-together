@@ -895,23 +895,41 @@ function mp_lab_find_field(_r) {
     return { n: _best, tx: _bx * 2, ty: _by * 2 };
 }
 
-// One tool cycle on the tile _dx,_dy away (tests/lab/perf-lagen.sh, Lage werkzeug): with a crop on it water, grow ripe and harvest, then (bare
-// soil) hoe, and sow. Every step changes the grid like a swing. True when the sowing was accepted (the same answer mp_lab_fill_farm counts);
-// the crop itself appears a frame later, so it is the next cycle's harvest. False: blocked tile, no seed, nothing happened.
-function mp_lab_tool_cycle(_dx, _dy) {
+// Crops standing within _r tiles of the player (the sown seeds show a frame after the sowing, and not at all out of season).
+function mp_lab_crops_near(_r) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    _r = real(_r);
+    var _n = 0;
+    for (var _dy = -_r; _dy <= _r; _dy++) {
+        for (var _dx = -_r; _dx <= _r; _dx++) {
+            var _c = mp_lab_cell(_dx, _dy);
+            var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+            var _nd = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+            if _nd != undefined && object_id_to_object_category(_nd.object_id) == ObjectCategory.Crop { _n++; }
+        }
+    }
+    return _n;
+}
+
+// One tool cycle on the tile _dx,_dy away (tests/lab/perf-lagen.sh, Lage werkzeug). A crop on it: water, grow ripe, harvest and sow again, true when the
+// harvest worked (_prep 1: a crop stays untouched, for the set-up pass). Bare soil: hoe it, or sow it once it is hoed (the game tills a frame later, so hoeing and sowing in one call sows nothing although the
+// call says "accepted"); false, the next pass harvests. Every step changes the grid like a swing. mp_lab_crops_near shows what grew.
+function mp_lab_tool_cycle(_dx, _dy, _prep = 0) {
     if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
     var _c = mp_lab_cell(_dx, _dy);
     var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
     if _ni == undefined { return false; }
     var _n = GRID.node_parent[_ni];
     if _n != undefined && object_id_to_object_category(_n.object_id) == ObjectCategory.Crop {
+        if _prep == 1 { return false; } // set-up pass: leave standing crops alone
         mp_lab_use_item("watering_can_worn", _dx, _dy);
         mp_lab_crop_ripe(_dx, _dy);
-        mp_lab_interact(_dx, _dy);
-    } else {
-        mp_lab_use_item("hoe_worn", _dx, _dy);
+        var _done = mp_lab_interact(_dx, _dy) == true;
+        mp_lab_use_item("seed_turnip", _dx, _dy);
+        return _done;
     }
-    return mp_lab_use_item("seed_turnip", _dx, _dy) == string(UseItemSuccess.RemoveLater);
+    if GRID.node_terrain_ground_kind[_ni] == 2 { mp_lab_use_item("seed_turnip", _dx, _dy); } else { mp_lab_use_item("hoe_worn", _dx, _dy); }
+    return false;
 }
 
 // The console's clock jump, store, mines and monster commands without the console (tests/lab/perf-lagen.sh): typing into the console
@@ -2000,6 +2018,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_at", mp_lab_at, { description: "are we in the named place (see mp_lab_goto_name)" });
         mmapi_debug_register_fn("mp_lab_ver", mp_lab_ver, { description: "mod version and the progress error counters" });
         mmapi_debug_register_fn("mp_lab_find_field", mp_lab_find_field, { description: "stand where most tiles within r can be hoed" });
+        mmapi_debug_register_fn("mp_lab_crops_near", mp_lab_crops_near, { description: "crops within r tiles of the player" });
         mmapi_debug_register_fn("mp_lab_tool_cycle", mp_lab_tool_cycle, { description: "water, ripen, harvest, hoe and sow one nearby tile; true if a crop stands there after" });
         mmapi_debug_register_fn("mp_lab_crop_ripe", mp_lab_crop_ripe, { description: "grow the crop on a nearby tile to its last stage" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });

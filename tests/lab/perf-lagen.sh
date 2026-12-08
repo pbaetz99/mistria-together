@@ -76,6 +76,7 @@ if ((!OUT_GIVEN)); then # ein zweiter Lauf am selben Tag überschreibt den erste
   OUT="$ROOT/tests/lab/runs/$(date +%F)-perf.md"; n=2
   while [[ -e "$OUT" ]]; do OUT="$ROOT/tests/lab/runs/$(date +%F)-perf-$n.md"; n=$((n + 1)); done
 fi
+mkdir -p "$(dirname "$OUT")"
 COMPARABLE=1 WHY=""
 why_add() { WHY="${WHY:+$WHY; }$1"; COMPARABLE=0; }
 
@@ -144,10 +145,10 @@ KIND_hof=exakt KIND_stadt=exakt KIND_werkzeug=exakt KIND_menue=exakt KIND_laden=
 KIND_wasser=näherung KIND_mine=näherung KIND_fest=offen KIND_tageswechsel=exakt KIND_beitritt=exakt KIND_speichern=exakt
 PLACE_hof=farm PLACE_stadt=town PLACE_werkzeug=farm PLACE_menue=farm PLACE_laden=farm PLACE_wasser=beach PLACE_mine=dungeon PLACE_beitritt=farm PLACE_speichern=farm
 PAUSE_hof=zero PAUSE_stadt=zero PAUSE_werkzeug=zero PAUSE_menue=open PAUSE_laden=open PAUSE_szene=any PAUSE_wasser=zero PAUSE_mine=zero PAUSE_tageswechsel=any PAUSE_beitritt=zero PAUSE_speichern=zero
-MINOK_werkzeug=30 MINOK_mine=1 MINOK_szene=1 MINOK_tageswechsel=1 MINOK_beitritt=1 MINOK_speichern=1
+MINOK_mine=1 MINOK_szene=1 MINOK_tageswechsel=1 MINOK_beitritt=1 MINOK_speichern=1
 NOTE_wasser="Strand und Laufen am Wasser; Schwimmen und Angeln sind nicht gebaut"
 NOTE_mine="Mine betreten, alle 6 s eine Fledermaus daneben, Laufen hin und her, unverwundbar; Schwerthiebe fehlen noch (mp_lab_hit slash gibt es, die Zielwahl nicht)"
-NOTE_werkzeug="Feld um die Joinerin (Standort mit den meisten hackbaren Kacheln, mp_lab_find_field); je Kachel Gießen, Reifen, Ernten, Hacken, Säen im Kreis, damit jeder Durchgang den Zustand wieder ändert"
+NOTE_werkzeug="Feld um die Joinerin (Standort mit den meisten hackbaren Kacheln, mp_lab_find_field); Vorlauf hackt und sät es voll (mindestens 20 Pflanzen, sonst Aufbau-Befund), danach je Pflanze Gießen, Reifen, Ernten, neu Säen im Kreis, damit jeder Durchgang den Zustand wieder ändert; gezählt werden die Ernten; Rübensaat: nur im Frühling"
 MINSECS_tageswechsel=90 # bis beide ohnmächtig sind und die Morgenkopie da ist (Annahme, im Lauf geprüft)
 NOTE_fest="kein Festtag-Aufbau im Labor bekannt (Kalender setzen und Festraum laden); Fall offen, siehe Bericht"
 
@@ -176,7 +177,14 @@ setup_werkzeug() {
   need "$([[ "$(mm b mp_lab_give seed_turnip 400)" -ge 1 ]] && echo true || echo false)" "Saat nicht im Beutel"
   local f n; f="$(mm b mp_lab_find_field 4)"; n="$(jq -r '.n // 0' <<<"$f" 2>/dev/null)"
   [[ "$n" =~ ^[0-9]+$ ]] && ((n >= 30)) || AUFBAU="${AUFBAU:-kein Feld gefunden (hackbare Kacheln im 9x9-Feld: ${n:-?})}"
-  sleep 1
+  local dx dy c pass
+  # Vorlauf (ungemessen): ein Aufruf hackt, der nächste sät. Dicht hintereinander (unter 0,5 s) säen nur 3 von 8 Aufrufen, darum Pause je Kachel.
+  for pass in 1 2; do # zwei Läufe: Hacken, dann Säen (das dritte Argument 1 lässt Pflanzen stehen)
+    for dy in -4 -3 -2 -1 1 2 3 4; do for dx in -4 -3 -2 -1 1 2 3 4; do mm b mp_lab_tool_cycle "$dx" "$dy" 1 >/dev/null; sleep 0.4; done; done
+    sleep 2
+    c="$(mm b mp_lab_crops_near 4)"; [[ "$c" =~ ^[0-9]+$ ]] && ((c >= 20)) && break
+  done
+  [[ "$c" =~ ^[0-9]+$ ]] && ((c >= 20)) || AUFBAU="${AUFBAU:-Saat geht nicht an (Pflanzen nach dem Vorlauf: ${c:-?}; Rübensaat wächst nur im Frühling, das Labor steht im Sommer?)}"
 }
 act_werkzeug() {
   local end=$(($(now) + $1)) dx dy r
@@ -289,9 +297,10 @@ run_lage() {
   pause_end="$(jq -r .pause "$D/$n.where" 2>/dev/null)"; [[ "$pause_end" =~ ^[0-9]+$ ]] || pause_end=-1
   c1="$(jq -r .clock "$D/$n.where" 2>/dev/null)"
   "ende_$n"
+  local min_ok="${!ov:-0}"; [[ "$n" == werkzeug ]] && min_ok=$((secs / 2 < 10 ? 10 : secs / 2)) # eine Ernte je 2 s; 120 s Standard: 60
   jq -n --arg n "$n" --arg k "$kind" --arg note "$note" --argjson s "$secs" --argjson w "$(jq -c . "$D/$n.where" 2>/dev/null || echo null)" --argjson b "$(cat "$D/$n.b.json")" --argjson a "$(cat "$D/$n.a.json")" \
     --argjson load "$(cut -d' ' -f1 /proc/loadavg)" --argjson mem "$(mem_avail_gb)" --argjson sw "$(swap_used_kb)" --argjson so "$((post - pre))" \
-    --arg place "$place" --argjson at_end "$at_end" --arg pause "${!ev:-any}" --argjson pause_end "$pause_end" --argjson min_ok "${!ov:-0}" --argjson ok "$ACT_OK" --argjson fail "$ACT_FAIL" --arg c0 "$c0" --arg c1 "$c1" \
+    --arg place "$place" --argjson at_end "$at_end" --arg pause "${!ev:-any}" --argjson pause_end "$pause_end" --argjson min_ok "$min_ok" --argjson ok "$ACT_OK" --argjson fail "$ACT_FAIL" --arg c0 "$c0" --arg c1 "$c1" \
     '{name:$n,status:"ok",kind:$k,note:$note,secs:$s,where:$w,insts:{a:$a,b:$b},host:{load1:$load,mem_avail_gb:$mem,swap_used_kb:$sw,swapout:$so},
       expect:{place:$place,at_end:$at_end,pause:$pause,pause_end:$pause_end,min_ok:$min_ok,ok:$ok,fail:$fail,clock0:$c0,clock1:$c1}}' >"$D/$n.json" \
     || jq -n --arg n "$n" --arg k "$kind" '{name:$n,status:"aufbau",kind:$k,note:"Messwerte nicht lesbar"}' >"$D/$n.json"
