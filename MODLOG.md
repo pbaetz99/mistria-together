@@ -1212,3 +1212,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 - stab/5.5 joiner-rejoin-lands-in-day-end-summary (Labor 8)
 - Kein Fehler, nichts geändert: der Host stand schon in seiner Ohnmacht (Uhr ab 2:00, Szene und Tutorial vor seinem Tagesende-Menü, `zz` noch false); die Joinerin springt auf 2:00, fällt um und wartet laut Schlafsperre, bis er sein Tagesende-Bild erreicht (dann sofort frei). Host wirklich wach bei 1:40: sie bleibt wach, Uhr gehalten. Bericht `tests/lab/runs/2026-12-08-stab55.md`.
+
+### 08.12.2026 - stab/5.5 chest-menu-partner-slot-not-redrawn (Labor 8)
+- Ursache: `Inventory.deserialize` setzt Gegenstand und Anzahl, zählt aber `slot.updates` nicht hoch; ein offenes Kistenmenü zeichnet einen Platz nur neu, wenn sein `InventorySubscriber` einen geänderten Zähler sieht. Die Daten der Joinerin stimmten, die Anzeige blieb bis zum Wiederöffnen alt.
+- Fix: das cslot-Ereignis (MpMutations.gml) zählt `updates` des geänderten Platzes. Rein Anzeige, kein Absturz, kein Datenverlust (hotfix=false).

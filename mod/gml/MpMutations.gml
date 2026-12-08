@@ -963,6 +963,7 @@ function mp_apply_event(grid, ev, is_current) {
             node.inventory.deserialize(arr);
             var sl = node.inventory.slot(ev.si);
             if sl.item == undefined { sl.count = 0; }
+            sl.updates += 1; // deserialize leaves it: an open chest menu redraws a slot only when its counter moves (InventorySubscriber)
 
             if is_current {
                 global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sigs(node.inventory);
