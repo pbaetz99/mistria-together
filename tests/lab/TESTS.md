@@ -2310,3 +2310,46 @@ Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nic
 ### FQ5 Wiedereintritt der Joinerin am Festtag (offen, Review-Befund 6)
 - Schritte: Joinerin hat am Festtag ihre Fest-Quest laufend, verlässt die Sitzung und tritt wieder bei (Weltkopie, Figur im Host-Stand S49).
 - Erwartet: ihre Fest-Quest steht danach auf ihrer Etappe (nicht zurückgesetzt, nicht die des Hosts). Die Figur im Host-Stand trägt kein Questbuch; der temporäre Stand der Joinerin hält die Fest-Quest. Nicht gelaufen; mit dem offenen Fall „Laden über den Titel“ nachholen.
+
+## Regeln des Hosts (S51 Paket B1; Zweig v6/s51-lobby, Labor 3, Port 7780, Lauf 08.12.2026)
+Hilfen (MMAPI): `mp_lab_lobby` (Regeln hier, eigene und kopierte, Automat, gesendeter Block, Block des Partners roh und gelesen), `mp_lab_lobby_do rule <Schlüssel> <Wert>` (Host: wie die Zeile im Co-op-Reiter), `noblock true|state|false` (Verhalten eines älteren Hosts: true ohne Block und ohne Regeln im Kopf der Weltkopie, state nur ohne Block im Zustand), `fake <json>` (feindlicher Block, `"@big"` = 8192 Zeichen), `clear`; `mp_lab_scene_rule on|off` setzt jetzt die Regel des Hosts (nur als Host), ohne Argument liest es. Lauf: `tests/lab/runs/2026-12-08-s51.md`, Fotos `docs/v6/s51/`.
+
+### LS1 Regel des Hosts gilt bei beiden
+- Schritte: Konfig von b: `npc_sync3` und `scene_solo` auf false; a: beide an; Sitzung starten. `mp_lab_lobby` auf b; Co-op-Reiter von b ansehen und die gesperrten Zeilen antippen.
+- Erwartet: bei b gelten an (`rule`, `scene_rule`), die Zeilen zeigen den Haken des Hosts (gesperrt, Hinweis „Only the host can change these.“), ein Tippen ändert nichts, b's eigene Konfig bleibt false.
+- Ergebnis 08.12.2026: rot auf `dd7b378` (a stellt `scene_solo` aus, b liest weiter an; LS2 ebenso), grün mit dem Zweig: b `rule` an, `scene_rule` an, `own` false, Konfigdatei von b unverändert; Tippen auf die gesperrten Zeilen ändert nichts (`ls1-*`).
+
+### LS2 Host ändert eine Regel in der Sitzung
+- Schritte: `mp_lab_lobby_do rule scene_solo|npc <Wert>` auf a (und einmal ein echtes Tippen auf die Zeile), danach b lesen, so schnell der Agent geht.
+- Erwartet: b hat den Wert und `seen` = `seq` des Hosts binnen eines Zustandstakts (unter 1 s).
+- Ergebnis 08.12.2026: grün. Vier Umschaltungen (je `scene_solo` und `npc`, aus und an): schon die erste Messung von b nach dem Aufruf zeigte den Wert, 0,12 bis 0,22 s nach der Rückkehr des Aufrufs bei a; `seen` stieg um 1 je Änderung. Echtes Tippen auf „Allow Play alone“ bei a: Konfig geschrieben, b folgt.
+
+### LS3 Älterer Host ohne Block
+- Schritte: `mp_lab_lobby_do noblock true` auf a, b Rolle aus und wieder join.
+- Erwartet: b Automat `legacy`, Regeln wie ohne Block (`scene_solo` aus, Dorfbewohner folgen `nsy`), keine Fehlerzeile, keine Regeln im Kopf der Weltkopie.
+- Ergebnis 08.12.2026: grün (`st` legacy, `copy` = Vorgaben, `npc_enabled` an wegen `nsy`, `scene_rule` aus, kein „rules from the world copy“). Wechselt der Host mitten in der Sitzung auf „kein Block“, bleibt b in `seek` und hat die Vorgaben (gewollt, die `sid`-Bindung öffnet sich nicht).
+
+### LS4 Feindlicher Block
+- Schritte: `mp_lab_lobby_do fake <json>` auf a mit unbekanntem Schlüssel, falschen Typen, `null`, 8192 Zeichen in Regel, `kick`, `rdy`, Zusatzfeld; `sid` und `seq` als `"@@nan$$"`, `"@@infinity$$"`, `"@i64@1$i64$"`, `-5`.
+- Erwartet: b übernimmt nur Gültiges, Rest Vorgabe, keine Fehlerzeile, ihr eigener Block bleibt gültig.
+- Ergebnis 08.12.2026: grün. Unbekannter Schlüssel fällt weg, falsche Typen und `null` werden Vorgabe, `kick` über 32 Zeichen leer, `rdy` Text = false. Die Texte bleiben beim Lesen Texte (die Engine wandelt sie nicht zurück): als `sid` ist der Block unlesbar (b `seek`, Vorgaben, schreibt keinen Block mehr), als `seq` wird 0 gelesen und b schreibt `seen` 0. Nie ein bereiter Zustand, keine neue Fehlerzeile bei b. `1e999` ließ sich im Labor nicht erzeugen (der Helfer `json_parse` bricht ab, „number out of range“, Fehler beim Aufrufer a); dafür gilt nur der Offline-Test von `mt_lobby_int`.
+
+### LS5 Wiederbeitritt nach geänderter Regel
+- Schritte: b Rolle aus, a stellt `npc` aus (und `scene_solo` an), b join.
+- Erwartet: b hat den neuen Wert nach dem Beitritt, auch aus der Weltkopie (Kopf trägt `rules` und `sid`).
+- Ergebnis 08.12.2026: grün. b: `npc` false, `scene_solo` true; Log b „rules from the world copy: npc=false scene_solo=true“ (beide Werte weichen von den Vorgaben ab) beim Anwenden der Weltkopie. Die Kopie wartete, bis ein offenes Fenster („I overslept…“) zu war.
+
+### LS6 Solo ohne Rolle unverändert
+- Schritte: b Rolle aus, 12 s beobachten.
+- Erwartet: kein Block (`block` leer, Automat leer), `out.json` wird nicht geschrieben, Regeln = eigene Konfiguration.
+- Ergebnis 08.12.2026: grün für diese Teile (Änderungszeit von `out.json` blieb stehen). Nicht gelaufen: ein ganzer Spieltag solo mit Zeitmessung gegen den alten Stand.
+
+### LS7 Regel `scene_solo` vom Host („Play alone“, Pflichtpunkt B1)
+- Schritte: b wartet am Auslöser von `repair_the_bridge_pt_2` (a auf der Farm, b im Haus), a stellt `scene_solo` aus, 28 s warten; dann an, 21 s warten, Rechts, Rechts, Rechts, E.
+- Erwartet: aus: kein Fenster bei b; an: Fenster, „Play alone“ spielt die Szene nur bei b (a 0 Läufe, b 1), `seen` auf beiden.
+- Ergebnis 08.12.2026: grün (`b1-*`, `sw2b-*`). Dazu ST1 (a wartet, b kommt): Szene auf beiden einmal, Logs „starts on both“ und „started with the partner“ je einmal. Hinweis: Fokus im Fenster: das erste Rechts fokussiert nichts sichtbar, „Keep waiting“ nach dem zweiten, „Play alone“ nach dem dritten; sechs `e` im Haus von b lösen das Bett aus (Fenster „Save your progress?“, mit Esc zu).
+
+### LS8 Schalter „Sync villagers“ (Rückfall Dorfbewohner-Sync)
+- Schritte: Regel `npc` aus und an über den Host; `mp_lab_npc_off` bei a (Selbstabschaltung); Co-op-Reiter von b.
+- Erwartet: bei beiden `enabled` und `live` folgen; nach `mp_lab_npc_off` bleibt die Regel an, b `npc_enabled` aus, ihre Zeile zeigt „Paused: the host's villager sync has stopped.“
+- Ergebnis 08.12.2026: grün (`ls-joiner-coop-tab-paused.png`).

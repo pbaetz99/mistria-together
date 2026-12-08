@@ -23,6 +23,7 @@ row_steam_off          = "Get Steam invites"
 row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
 row_npc_sync           = "Sync villagers"
+row_scene_solo         = "Allow Play alone"
 row_port               = "Port"
 row_interval           = "Sync interval"
 # Test lab only
@@ -43,6 +44,10 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
 note_npc_sync          = "New: villagers do the same on both screens."
 note_npc_sync_join     = "New: only the host can change this."
+note_npc_sync_paused   = "Paused: the host's villager sync has stopped."
+# Under "Allow Play alone": the host's note, then the joiner's (farm rules are the host's to change)
+note_scene_solo        = "Whoever waits at a scene can choose to play it alone."
+lobby_rules_locked     = "Only the host can change these."
 note_steam_locked      = "Address and port are not used over Steam."
 
 # Value of a row that Play over Steam turns off (address, port)
@@ -258,4 +263,5 @@ port          = "Port"
 sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
 npc_sync3     = "Sync villagers"
+scene_solo    = "Allow Play alone"
 diag_reports  = "Send diagnostic reports"

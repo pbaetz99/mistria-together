@@ -238,7 +238,7 @@ auch in der laufenden Sitzung umstellen darf; das legt der Schritt fest, dem die
 | `npc` | Regel | bool | folgt `nsy` | an (Konfig `npc_sync3`) | S51 | jederzeit (wie heute) |
 | `join` | Regel | `code` \| `partner` | `code` | `code` | S51 (B7) | jederzeit |
 | `scene_tp` | Regel | bool | an | an | S05 | jederzeit |
-| `scene_solo` | Regel | bool | aus (Knopf gebaut in `v6/s05-szenen`; bis zur Verdrahtung durch S51 fragt `mp_scene_rule()` in `MpSceneTp.gml` eine lokale Vorgabe „an“ ab, ohne Block soll sie „aus“ liefern) | an (Tor E15) | S05 | jederzeit |
+| `scene_solo` | Regel | bool | aus (seit B1 liest `mp_scene_rule()` in `MpSceneTp.gml` `mt_rule("scene_solo")`; ohne Block „aus“) | an (Tor E15) | S05 | jederzeit |
 | `romance_split` | Regel | bool | aus | nach Tor E2 | S28 | nur in der Lobby |
 | `money` | Regel | `shared` \| `split` | `shared` | nach Tor E1 | S30 | nur in der Lobby |
 | `bank` | Regel | bool | aus | nach S31 | S31 | nur in der Lobby |
@@ -556,7 +556,7 @@ Rückfall nach jedem Paket: Schalterfälle des Dorfbewohner-Syncs, SD-ST5 („Jo
 | Paket | Inhalt | Fälle | Dateien |
 |---|---|---|---|
 | B0 (dieser Zweig) | Entwurf, reiner Kern mit Offline-Tests | Offline-Tests | `docs/PLAN-LOBBY.md`, `MpLobby.gml`, `tests/gml/` |
-| B1 | Regelblock in der Sitzung: `mt_rule`, Block in Zustand und Weltkopie (Kopf mit `rules` und `sid`), Übernahme, Co-op-Reiter mit „(paused)“ | LS1 bis LS6 | `MpMenu.gml`, `MpManager.gml`, `MpWorld.gml`, `MpLabV6.gml`, `eng.toml` |
+| B1 (gebaut 08.12.2026, Labor 3 grün, nicht gemergt) | Regelblock in der Sitzung: `mt_rule`, Block in Zustand und Weltkopie (Kopf mit `rules` und `sid`), Übernahme, Co-op-Reiter, „Paused“ als Notiz statt Zusatz | LS1 bis LS6, dazu LS7 (Play alone), LS8 (Dorfbewohner) | `MpMenu.gml`, `MpManager.gml`, `MpWorld.gml`, `MpLobbyRun.gml` (neu; Laborhelfer in `MpLab.gml`), `eng.toml` |
 | B2 | Kanal auf dem Titel: Titel-Zustand schreiben und lesen, Filter in `mp_read_state`; noch ohne Bild | LB7, LB8 | `MpLobbyUi.gml`, `MpManager.gml` |
 | B3 | Lobby-Bild, Bereit, Start, Rückweg aus der Wahl | LB1, LB2, LB6, LB9, LB10, LB13 | `MpLobbyUi.gml`, `MpTitle.gml`, `eng.toml` |
 | B4 | Regeln in der Lobby ändern und sehen | LB4 | `MpLobbyUi.gml` |

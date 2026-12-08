@@ -80,7 +80,7 @@ test('the join right has no config key before the hard join right exists', () =>
 
 test('rules go back into the config under their config keys, nothing else', () => {
     assert.deepEqual(plain(g.mt_rules_to_config({ npc: false, join: 'partner', scene_solo: true })), { npc_sync3: false, scene_solo: true });
-    assert.deepEqual(plain(g.mt_rules_to_config(undefined)), { npc_sync3: true, scene_solo: true });
+    assert.deepEqual(plain(g.mt_rules_to_config(undefined)), { npc_sync3: true, scene_solo: false }); // clean rules: the default without a block
 });
 
 // ---------------------------------------------------------------- the block from the partner
@@ -94,7 +94,7 @@ test('a block without a usable version does not exist', () => {
 
 test('the host block carries phase, rule revision, cleaned rules and the removed player', () => {
     const lb = g.mt_lobby_read({ v: 1, ph: 'start', sid: SID, seq: 4, rules: { npc: false, zz: 1 }, kick: HER, rdy: true }, true);
-    assert.deepEqual(plain(lb), { v: 1, rdy: true, ph: 'start', sid: SID, seq: 4, rules: { npc: false, join: 'code' }, kick: HER });
+    assert.deepEqual(plain(lb), { v: 1, rdy: true, ph: 'start', sid: SID, seq: 4, rules: { npc: false, join: 'code', scene_solo: false }, kick: HER });
 });
 
 test('a host block with a phase this build does not know does not exist', () => {

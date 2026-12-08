@@ -125,6 +125,8 @@ function mp_world_serialize() {
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
         farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves mt_farm_lock)
     };
+    var _lh = mt_lobby_run_head(); // the host's rules and the id of his lobby: she has them before her first tick in the world
+    if (is_struct(_lh)) { header.rules = _lh.rules; header.sid = _lh.sid; }
 
     var snapshot = {
         ver:       MP_WORLD_SNAPSHOT_VER,
@@ -425,6 +427,7 @@ function mp_world_apply(snapshot) {
     try { _private_stacks = mp_world_keep_private(); } catch (_pse) { show_debug_message("[MT] keep private stacks failed: " + string(_pse)); }
 
     var header = snapshot[$ "header"];
+    mt_lobby_run_head_apply(header);
 
     with obj_player_animal { instance_destroy(); }
 
