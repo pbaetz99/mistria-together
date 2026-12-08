@@ -463,7 +463,8 @@ static int private_free(const uint8_t *p, size_t n)
     return 1;
 }
 #define DIRTY_ERROR "{\"script\":\"C:\\\\Users\\\\Someone\\\\AppData\\\\x.gml\",\"who\":\"s:" HEX32 "\",\"id\":" STEAM "8012345678}"
-#define DIRTY_LOG   "load " HOME "zed qux/.local/share/x\nhost " NET192 ".1.20:7777 salt " HEX32 " user " USER "\nlast line\n"
+#define DIRTY_LOG   "load " HOME "zed qux/.local/share/x\nhost " NET192 ".1.20:7777 salt " HEX32 " user " USER "\nlast line\n" \
+                    "wine Z:\\ho" "me\\max\\y key c:0123456789abcdef\n"
 
 static void own_report_is_cleaned_before_it_is_saved_and_sent(void)
 {
@@ -476,7 +477,7 @@ static void own_report_is_cleaned_before_it_is_saved_and_sent(void)
     MP_CHECK(mp_crash_poll(r) && mp_crash_try_send(r, s_ok, NULL));
     MP_CHECK(SENTN > 0 && private_free(SENT, SENTN));
     MP_CHECK(in(SENT, SENTN, "\"script\":\"~\\\\AppData\\\\x.gml\",\"who\":\"<key>\",\"id\":<steamid>}"));
-    MP_CHECK(in(SENT, SENTN, "load ~/.local/share/x\nhost x.x.x.x:7777 salt <salt> user <user>\nlast line\n"));
+    MP_CHECK(in(SENT, SENTN, "load ~/.local/share/x\nhost x.x.x.x:7777 salt <salt> user <user>\nlast line\nwine Z:~\\y key <key>\n"));
     /* the copy in crash_reports is the same text */
     MP_CHECK(count(CRASHD, ".json") == 1);
     long n = get(P(CRASHD, CNT.last), BIG, sizeof BIG);

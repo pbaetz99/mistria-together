@@ -20,6 +20,7 @@
 #define REPORTS P(MP, MP_DIAG_DIR)
 #define GAMELOG P(ROOT, "log.txt")
 #define HOME    "/ho" "me/"
+#define WHOME   "\\ho" "me\\"
 #define NET192  "192.1" "68"
 #define NET10   "1" "0."
 #define STEAM   "76561" "19"
@@ -613,7 +614,12 @@ static void the_key_and_the_salt_of_the_host_save_are_removed(void)
 {
     MP_CHECK(scrub_is("key s:" HEX32 " salt " HEX32 ".", "key <key> salt <salt>.", NULL, NULL));
     MP_CHECK(scrub_is("s:" HEX32 "ab,[\"s:" HEX32 "\"]", "<key>,[\"<key>\"]", NULL, NULL));           /* a longer run goes whole */
-    MP_CHECK(scrub_is("x" HEX32 "x " HEX32 "0 c:0123456789abcdef s:0123", "x<salt>x <salt> c:0123456789abcdef s:0123", NULL, NULL));
+    /* the install key "c:" plus 16 hex characters goes like the relay's (S49); a run of 16 or more after "s:" or "c:" goes whole */
+    MP_CHECK(scrub_is("x" HEX32 "x " HEX32 "0 c:0123456789abcdef s:0123", "x<salt>x <salt> <key> s:0123", NULL, NULL));
+    MP_CHECK(scrub_is("figure c:0123456789ABCDEF12, s:0123456789abcdef. c:0123456789abcde", "figure <key>, <key>. c:0123456789abcde", NULL, NULL));
+    MP_CHECK(scrub_is("ticks:639000000000000000 npc:0123456789abcdef", "ticks:639000000000000000 npc:0123456789abcdef", NULL, NULL));   /* a word start, as in the relay */
+    /* a key that only stands at a word start once the name or the code before it is gone */
+    MP_CHECK(scrub_is(USER "s:0123456789abcdef sesam-7c:0123456789abcdef", "<user><key> <code><key>", NULL, "sesam-7"));
     MP_CHECK(scrub_is("s:" HEX32 "/" HOME "a b/c", "<key>/~/c", NULL, NULL));
     /* nothing of it survives a report, in the sum, deeper down or in a log line */
     fresh_d();
@@ -632,6 +638,14 @@ static void the_key_and_the_salt_of_the_host_save_are_removed(void)
     }
     NSENT = 0;
     MP_CHECK(mp_diag_try_send(r, s_ok, NULL) && !in(SENT[0], SENTN[0], "0123456789abcdef"));
+}
+
+/* under Wine and Proton the game names the Linux home with a drive and backslashes, and the user there is not the Linux one */
+static void a_home_path_with_backslashes_is_removed(void)
+{
+    MP_CHECK(scrub_is("open Z:" WHOME "max\\.local\\share\\x failed", "open Z:~\\.local\\share\\x failed", NULL, NULL));
+    MP_CHECK(scrub_is("Z:\\" WHOME "\\max mu\\\\x \"z:" WHOME "max\"", "Z:\\~\\\\x \"z:~\"", NULL, NULL));   /* doubled, a space in the name */
+    MP_CHECK(scrub_is("/ho" "me\\max/x \\HOME/max/x " WHOME "\" a\\homework\\x", "~/x ~/x " WHOME "\" a\\homework\\x", NULL, NULL));
 }
 
 static void a_string_that_outgrows_the_scratch_is_replaced_whole(void)
@@ -1021,7 +1035,7 @@ static void test_diag_golden(void)
     }
     if (f)
         fclose(f);
-    MP_CHECK(limits == sizeof LIMITS / sizeof LIMITS[0] && scrubs == 52 && partners == 21 && reports == 18 && bigs == 6);
+    MP_CHECK(limits == sizeof LIMITS / sizeof LIMITS[0] && scrubs == 56 && partners == 21 && reports == 18 && bigs == 6);
     printf("diag.txt: %u limit, %u scrub, %u partner, %u report and %u reportbig lines checked against C#\n", limits, scrubs, partners, reports, bigs);
 }
 
@@ -1050,6 +1064,7 @@ int main(void)
     only_the_joiner_queues_and_sends_at_most_four_with_ten_seconds_between();
     a_failing_send_keeps_the_report_and_is_logged_once_per_minute();
     the_key_and_the_salt_of_the_host_save_are_removed();
+    a_home_path_with_backslashes_is_removed();
     a_string_that_outgrows_the_scratch_is_replaced_whole();
     a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_three_seconds();
     the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod();

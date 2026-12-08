@@ -122,18 +122,25 @@ Stack.
   Datei nicht, und eine vom Relay hinterlassene wäre veraltet. Die Sitzung reicht jede Steuernachricht des Kanals an
   `mp_diag_control`; vor der ersten wird nichts ausgewertet.
 - Bereinigung: wie im Relay (Benutzername, Heimpfade auch mit Leerzeichen, IPv4, SteamID, `ip` und `join_code`), dazu
-  Figur-Schlüssel `s:` + 32 Hex-Zeichen und jeder Hex-Lauf ab 32 Zeichen (Salz, voller HMAC; `docs/PLAN-HOSTSAVE.md`
-  Abschnitt 3). Schlüssel und Salz fallen vor jedem Kürzen einer Logzeile und auch aus Eigenschaftsnamen; eine SteamID als
-  JSON-Zahl wird zu `"<steamid>"`; als SteamID gilt auch das Präfix `7656120`. Wo „gleiche Bytes wie das Relay“ und „nichts
-  Privates im Bericht“ (I8) sich widersprechen, gilt I8. Abweichungen und Abkürzungen stehen im Kopf von `diag.h` und `crash.h`.
+  jeder Hex-Lauf ab 32 Zeichen (Salz, voller HMAC; `docs/PLAN-HOSTSAVE.md` Abschnitt 3) und der Heimpfad, wie Wine und
+  Proton ihn schreiben (`Z:\home\<name>`, auch mit doppelten Backslashes). Figur-Schlüssel `s:` oder `c:` am Wortanfang
+  mit 16 oder mehr Hex-Zeichen fallen wie im Relay seit S49 (dort genau 16 oder 32 kleine, hier der ganze Lauf).
+  Schlüssel und Salz fallen vor jedem Kürzen einer Logzeile und auch aus Eigenschaftsnamen; eine SteamID als JSON-Zahl
+  wird zu `"<steamid>"`; als SteamID gilt auch das Präfix `7656120`. Wo „gleiche Bytes wie das Relay“ und „nichts
+  Privates im Bericht“ (I8) sich widersprechen, gilt I8. Abweichungen und Abkürzungen stehen im Kopf von `diag.h` und
+  `crash.h`.
 - Für S17: `mp_diag_control` bei jeder Steuernachricht, `mp_diag_session` bei jedem Verbindungsaufbau, Partnerpakete nur als
-  Host und hinter `mp_intake_accept`, `mp_diag` beim Stopp wischen (hält den Join-Code, wie `mp_auto`).
+  Host und hinter `mp_intake_accept`, `mp_diag` beim Stopp wischen (hält den Join-Code, wie `mp_auto`). Weltkopie:
+  `mp_snap_rx_*` nur als Joiner, `mp_snap_tx_request` nur als Host (ein Host, der `snap_begin` annähme, ließe sich seine
+  Welt ersetzen). `user` in `mp_diag_env` und `mp_crash_init` ist der Name, den das Betriebssystem nennt; unter Proton ist
+  das nicht der Linux-Name, dort greift die Heimpfad-Regel.
 - Vergleich mit dem Relay: `tests/golden/diag.txt` erzeugt das Relay selbst (`tests/golden/gen/DiagGolden.cs`, Aufruf wie oben:
   `cd tests/golden/gen && dotnet run -c Release`). `tests/test_snapshot.c`, `test_crash.c`, `test_diag.c` vergleichen Pakete,
   Dateinamen, Zustandsdateien, Bereinigung und ganze Berichte Byte für Byte; `fuzz/fuzz_diag.c` ist das Fuzz-Ziel für Paketart 5.
   **Falle:** Das Relay ab S55 schreibt für die Joinerin zuerst seinen `env`-Bericht. Ein neu erzeugtes `diag.txt` hat deshalb
   andere `report`-Zeilen `scrub` und `order`. Bis `env` hier gebaut ist, nur die Zeilen übernehmen, deren Eingabe man geändert
-  hat (so geschehen für `gamecut` und `cut400`: Füllbuchstabe `x` statt `a`, weil ein langer Lauf aus `a` jetzt als Salz gilt).
+  hat (so geschehen für `gamecut` und `cut400`: Füllbuchstabe `x` statt `a`, weil ein langer Lauf aus `a` jetzt als Salz gilt,
+  und für die zwei `scrub`-Eingaben mit Figur-Schlüsseln). Stand 487ca6e: alle übrigen Zeilen des heutigen Relays sind gleich.
 - Windows: `test_snapshot`, `test_crash` und `test_diag` stehen in `WTESTS`, `make test-win` fährt sie unter Wine mit.
 - Offen: der Bericht `env` (Laptop-Zustand des Joiners, im Relay seit S55) wird hier nur abgelegt, nicht erzeugt (eigene
   Spur vor S17). Der Absturzbericht kennt Hostnamen der Gegenstelle und Join-Code nicht und ist an keine Sitzung gebunden:
