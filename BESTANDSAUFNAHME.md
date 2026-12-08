@@ -22,6 +22,7 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
   Verbindungscode, Modus-Umschaltung, Welt-Übernahme beim Beitritt, Tagesende durch den Host, Live-Sync von Feldern,
   Truhen, Geld, Herzpunkten, Bodenitems und Story-Szenen. Details in Abschnitt 5.
 - Zweig b48-steam (07.12.2026, Labor): „Play over Steam“ ist beim Start an (alte Einstellungen springen einmal auf an); mit Steam sind Adresse und Port beim Beitritt gesperrt, ohne Steam frei. Im Labor ohne echtes Steam geprüft, die Verbindung über Steam selbst noch nicht.
+- Hotfix hotfix/tib-merge (08.12.2026, Labor): Abgabekisten der Quests verlieren bei gleichzeitigem Einlegen nichts mehr. Die Joinerin schickt nur, was sie dazutat oder nahm, der Host rechnet, gibt zurück, was nicht passt, und verteilt die volle Kiste. Gemessen mit zwei echten Spielen (gleichzeitig, Kiste voll, Etappe schließt, Speichern und Laden); alter Partner nur nachgebaut.
 - Noch nicht geprüft: ein echtes Spiel zu zweit über zwei Rechner, Windows, echtes LAN, Tailscale/WireGuard.
 
 ## 3. Entscheidungen (endgültig)

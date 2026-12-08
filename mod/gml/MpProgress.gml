@@ -26,6 +26,7 @@ function mp_prog_new_state() {
         museum: undefined,
         seals:  undefined,
         tib:    {},
+        tibb:   {},   // joiner: turn-in box "<quest>:<box>" -> { st, a } the box as last shared with the host (base of her delta)
         qc:     {},   // counted quest requirements: "<quest>:<stage>:<key>" -> { left } (host) or { cur } (joiner)
         qown:   {},   // joiner: quest -> her own turn-in a moment ago (mp_prog_qown_note)
         npcs:   {},
@@ -297,6 +298,11 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
         for (var _b = 0; _b < array_length(_bs); _b++) {
             var _r = mp_prog_box_node(_bs[_b]);
             if (_r == undefined) { continue; }
+            // what she put in since the last poll goes to the host first (it gives it back: the stage is over there)
+            if (mp_tibd_with_host() && _r.node[$ "inventory"] != undefined) {
+                var _qn = string(_aq.quest_name), _tk = _qn + ":" + string(_b);
+                mp_prog_tib_flush(mp_progress_state(), _tk, _qn, _b, _s, _r.node.inventory);
+            }
             // the stage's turn-in consumed these on the other side; erasing a full box drops them (GridUtils.gml:287)
             if (_r.node[$ "inventory"] != undefined) { _r.node.inventory.drain(); }
             mp_erase_object_node(_r.grid, _r.ni);
@@ -541,6 +547,57 @@ function mp_prog_qown_settle(_q, _stage) {
     }
 }
 
+// Turn-in boxes: the host's box is the truth. A joiner whose host says "tibd" sends only what she added or took since the last state
+// they shared (p_tibd), the host applies it and sends the whole box back (p_tib); anything else (an older build on either side)
+// still sends the whole box (last writer wins, the old way).
+#macro MP_TIB_MAX_ENTRIES 48    // item kinds per delta
+#macro MP_TIB_MAX_AMOUNT  9999  // per entry
+
+function mp_tibd_mine() { return global[$ "mp_lab_notibd"] != true; }
+
+// Both sides know p_tibd: our own build says so, and the host's state carries "tibd" (a build from before sends none).
+function mp_tibd_with_host() {
+    var _p = global.mp_partner;
+    return mp_tibd_mine() && !mp_is_host() && _p != undefined && (_p[$ "tibd"] ?? 0) >= 1;
+}
+
+// item sig -> { it (serialized item), n } for the slots of a serialized inventory
+function mp_prog_tib_counts(_arr) {
+    var _m = {};
+    for (var _i = 0; _i < array_length(_arr); _i++) {
+        var _s = _arr[_i];
+        if (_s.item == undefined || _s.count <= 0) { continue; }
+        var _k = json_stringify(_s.item);
+        var _e = _m[$ _k];
+        if (_e == undefined) { _m[$ _k] = { it: _s.item, n: _s.count }; } else { _e.n += _s.count; }
+    }
+    return _m;
+}
+
+function mp_prog_tib_delta(_old, _new) {
+    var _o = mp_prog_tib_counts(_old), _n = mp_prog_tib_counts(_new), _out = [];
+    var _ks = struct_get_names(_n);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _d = _n[$ _ks[_i]].n - (_o[$ _ks[_i]] != undefined ? _o[$ _ks[_i]].n : 0);
+        if (_d != 0) { array_push(_out, { it: _n[$ _ks[_i]].it, n: _d }); }
+    }
+    _ks = struct_get_names(_o);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (_n[$ _ks[_i]] == undefined) { array_push(_out, { it: _o[$ _ks[_i]].it, n: -_o[$ _ks[_i]].n }); }
+    }
+    return _out;
+}
+
+// Joiner: send what changed since the base as one delta and make the box the new base.
+function mp_prog_tib_flush(_st, _key, _q, _j, _stage, _inv) {
+    var _cur = _inv.serialize();
+    var _base = _st.tibb[$ _key];
+    _st.tibb[$ _key] = { st: _stage, a: _cur };
+    if (_base == undefined || _base.st != _stage) { return; }
+    var _d = mp_prog_tib_delta(_base.a, _cur);
+    if (array_length(_d) > 0) { mp_emit_event({ k: "p_tibd", q: _q, j: _j, st: _stage, d: _d }); mp_probe("tibd_sent"); }
+}
+
 function mp_prog_tib_poll() {
     var _st = mp_progress_state();
     var _ks = QUEST_LOG.active.keys();
@@ -554,9 +611,15 @@ function mp_prog_tib_poll() {
             var _sig = mp_inventory_sig(_r.node.inventory);
             if (_st.tib[$ _key] == undefined) {
                 _st.tib[$ _key] = _sig;
+                _st.tibb[$ _key] = { st: _aq.current_stage, a: _r.node.inventory.serialize() };
             } else if (_st.tib[$ _key] != _sig) {
                 _st.tib[$ _key] = _sig;
-                mp_emit_event({ k: "p_tib", q: _ks[_i], j: _b, inv: _r.node.inventory.serialize() });
+                if (mp_tibd_with_host()) {
+                    mp_prog_tib_flush(_st, _key, _ks[_i], _b, _aq.current_stage, _r.node.inventory);
+                } else {
+                    _st.tibb[$ _key] = { st: _aq.current_stage, a: _r.node.inventory.serialize() };
+                    mp_emit_event({ k: "p_tib", q: _ks[_i], j: _b, inv: _r.node.inventory.serialize() });
+                }
             }
         }
     }
@@ -700,12 +763,76 @@ function mp_prog_on_tib(_ev) {
     if (_ev.j >= array_length(_bs)) { return; }
     var _r = mp_prog_box_node(_bs[_ev.j]);
     if (_r == undefined || _r.node[$ "inventory"] == undefined) { return; }
+    var _st = mp_progress_state();
+    var _key = string(_ev.q) + ":" + string(_ev.j);
+    // her own change since the last poll goes to the host before the host's box replaces hers
+    if (mp_tibd_with_host()) { mp_prog_tib_flush(_st, _key, _ev.q, _ev.j, _aq.current_stage, _r.node.inventory); }
     _r.node.inventory.deserialize(_ev.inv);
     for (var _si = 0; _si < _r.node.inventory.size(); _si++) {
         var _sl = _r.node.inventory.slot(_si);
         if (_sl.item == undefined) { _sl.count = 0; }
     }
-    mp_progress_state().tib[$ (string(_ev.q) + ":" + string(_ev.j))] = mp_inventory_sig(_r.node.inventory);
+    _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
+    _st.tibb[$ _key] = { st: _aq.current_stage, a: _r.node.inventory.serialize() };
+}
+
+// Host: apply the joiner's delta to the box, give back what does not fit (or the stage is over), send the box. Nothing is lost on the way.
+function mp_prog_on_tibd(_ev) {
+    var _its = _ev[$ "d"];
+    if (!mp_is_host() || !mp_tibd_mine() || !is_string(_ev[$ "q"]) || !is_real(_ev[$ "j"]) || !is_real(_ev[$ "st"])
+        || !is_array(_its) || array_length(_its) > MP_TIB_MAX_ENTRIES) { return; }
+    var _aq = QUEST_LOG.active.get(_ev.q), _r = undefined, _back = [];
+    if (_aq != undefined && _aq.current_stage == _ev.st) {
+        var _bs = mp_prog_stage_boxes(_aq, _aq.current_stage);
+        if (_ev.j >= 0 && _ev.j < array_length(_bs)) { _r = mp_prog_box_node(_bs[_ev.j]); }
+    }
+    var _inv = (_r != undefined) ? _r.node[$ "inventory"] : undefined;
+    for (var _i = 0; _i < array_length(_its); _i++) {
+        try {
+            var _e = _its[_i], _n = _e[$ "n"];
+            if (!is_struct(_e[$ "it"]) || !is_string(_e.it[$ "item_id"]) || !is_real(_n) || _n == 0 || abs(_n) > MP_TIB_MAX_AMOUNT) { continue; }
+            _n = floor(_n);
+            if (_n > 0) {
+                var _li = deserialize_live_item(_e.it);
+                if (_li.item_id == ItemId.UnknownItem || !mp_ql_item_sane(_li)) { continue; }
+                var _rest = (_inv != undefined) ? _inv.add(_li, _n) : _n;
+                if (_rest > 0) { array_push(_back, { it: _e.it, n: _rest }); }
+            } else if (_inv != undefined) {
+                var _k = json_stringify(_e.it), _left = -_n; // an item the host took out meanwhile is not there to take: nothing to do
+                for (var _si = 0; _si < _inv.size() && _left > 0; _si++) {
+                    var _sl = _inv.slot(_si);
+                    if (_sl.item == undefined || _sl.count <= 0 || json_stringify(_sl.item.serialize()) != _k) { continue; }
+                    var _t = min(_sl.count, _left);
+                    _sl.remove(_t);
+                    _left -= _t;
+                }
+            }
+        } catch (_e2) { mp_prog_err("tibd_item", _e2); }
+    }
+    if (array_length(_back) > 0) { mp_emit_event({ k: "p_tibr", its: _back }); mp_probe("tibd_back", array_length(_back)); }
+    if (_inv != undefined) {
+        var _st = mp_progress_state();
+        _st.tib[$ (string(_ev.q) + ":" + string(_ev.j))] = mp_inventory_sig(_inv);
+        mp_emit_event({ k: "p_tib", q: _ev.q, j: _ev.j, inv: _inv.serialize() }); // always: her box shows the host's result
+    }
+    mp_probe("tibd_applied");
+}
+
+// Joiner: what the host's box could not take comes back to her bag (the bag drops what does not fit at her feet).
+function mp_prog_on_tibr(_ev) {
+    var _its = _ev[$ "its"];
+    if (!is_array(_its) || array_length(_its) > MP_TIB_MAX_ENTRIES) { return; }
+    for (var _i = 0; _i < array_length(_its); _i++) {
+        try {
+            var _e = _its[_i], _n = _e[$ "n"];
+            if (!is_struct(_e[$ "it"]) || !is_string(_e.it[$ "item_id"]) || !is_real(_n) || _n < 1 || _n > MP_TIB_MAX_AMOUNT) { continue; }
+            var _li = deserialize_live_item(_e.it);
+            if (_li.item_id == ItemId.UnknownItem || !mp_ql_item_sane(_li)) { continue; }
+            ARI.give_item(_li, floor(_n));
+        } catch (_e2) { mp_prog_err("tibr_item", _e2); }
+    }
+    mp_probe("tibr_got");
+    show_debug_message("[MOMI-MP] turn-in box: the host's box could not take part of what she put in, it is back in her bag");
 }
 
 // ---------------------------------------------------------------- museum + seals
@@ -1291,6 +1418,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.museum = _hm;
         _st.seals = mp_prog_seal_counts();
         _st.tib = {};
+        _st.tibb = {};
         _st.qc = {};   // her counters may have come with the copy: the next poll only sets the base
         _st.qown = {};
         _st.fscan = undefined; // a scan under way compares with the old world
@@ -1326,6 +1454,8 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_qc")  { mp_prog_on_quest_count(_ev); }
         else if (_k == "p_ql")  { mp_prog_on_quest_loot(_ev); }
         else if (_k == "p_tib") { mp_prog_on_tib(_ev); }
+        else if (_k == "p_tibd") { mp_prog_on_tibd(_ev); }
+        else if (_k == "p_tibr") { mp_prog_on_tibr(_ev); }
         else if (_k == "p_mu")  { mp_prog_on_museum(_ev); }
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
         else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
