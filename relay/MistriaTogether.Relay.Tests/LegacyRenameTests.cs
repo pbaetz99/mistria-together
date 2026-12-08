@@ -304,6 +304,59 @@ public sealed class LegacyModDataTests : IDisposable
     }
 
     [Fact]
+    public void AGameThatRewroteTheCopyBeforeTheNextRoundDoesNotHideAChangeMadeOn4x()
+    {
+        var oldFile = Put(_oldDir, "a.json", "v1", T0);
+        LegacyModData.Run(_root); // the first round: copy, and the content both sides share is remembered
+        var target = Path.Combine(_newDir, "a.json");
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10)); // 4.x is played again
+        File.WriteAllText(target, "v1"); // 5.x starts first and rewrites the same content: now the newer file
+        File.SetLastWriteTimeUtc(target, T0.AddMinutes(20));
+
+        var result = LegacyModData.Run(_root, () => T0.AddHours(1));
+
+        Assert.Equal(1, result.Pulled);
+        Assert.Equal("played-on-4x", File.ReadAllText(target));
+        Assert.Equal("v1", File.ReadAllText(target + ".pre-20261208-110000"));
+        Assert.Equal("played-on-4x", File.ReadAllText(oldFile));
+    }
+
+    [Fact]
+    public void AChangeMadeOn5xStaysWhenTheOldFileIsOlderOrDiffersTooButHasNoNewerAge()
+    {
+        Put(_oldDir, "a.json", "v1", T0);
+        Put(_oldDir, "b.json", "v1", T0);
+        LegacyModData.Run(_root);
+        var a = Path.Combine(_newDir, "a.json");
+        var b = Path.Combine(_newDir, "b.json");
+        File.WriteAllText(a, "chosen-on-5x"); // content changed on the new side
+        File.SetLastWriteTimeUtc(a, T0.AddMinutes(20));
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10)); // 4.x changed too, but earlier
+        File.WriteAllText(b, "chosen-on-5x");
+        File.SetLastWriteTimeUtc(b, T0.AddMinutes(20));
+
+        var result = LegacyModData.Run(_root);
+
+        Assert.Equal(0, result.Pulled);
+        Assert.Equal("chosen-on-5x", File.ReadAllText(a)); // both changed: the newer age keeps its old meaning
+        Assert.Equal("chosen-on-5x", File.ReadAllText(b));
+        Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*"));
+    }
+
+    [Fact]
+    public void WithoutARememberedStateOnlyTheAgeDecides()
+    {
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10));
+        var target = Put(_newDir, "a.json", "v1", T0.AddMinutes(20)); // no state file: nobody knows what was in sync
+
+        var result = LegacyModData.Run(_root);
+
+        Assert.Equal(0, result.Pulled);
+        Assert.Equal("v1", File.ReadAllText(target));
+        Assert.False(File.Exists(Path.Combine(_newDir, LegacyModData.StateFile + ".tmp")));
+    }
+
+    [Fact]
     public void AnOlderOrEqualOldFileLeavesTheNewOneAlone()
     {
         Put(_oldDir, "a.json", "old", T0);
