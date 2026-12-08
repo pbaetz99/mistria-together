@@ -116,6 +116,7 @@ function mp_presence_poll() {
     var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
     // Another role's status (relay not caught up yet) says nothing about this session.
     if (!is_struct(_st) || _st[$ "role"] != _s.role) { return; }
+    mt_fhn_status(_st); // has the relay bound a key to her figure (MpFarmhandNet.gml)
     // Why the relay cannot connect (wrong code, unreachable, full, Steam): the menu's own status text, once per reason.
     var _err = (_st[$ "state"] == "error") ? string(_st[$ "detail"] ?? "") : undefined;
     // After a drop our own old link holds the guest seat until the host's timeout (5 s): that is a reconnect, not a full farm.
