@@ -10,10 +10,11 @@ fasst (Microsoft-Doku, Plan Abschnitt 3 und 11). `SteamAPI_InitFlat` lädt das O
 Crash-Marker `shim.starting` und Slot-Selbsttest. Alle übrigen Exporte, auch `GetAchievement`, sind reine Forwarder auf
 `steam_api64_orig.dll`. Fehlt der Proxy oder besteht der Selbsttest nicht, nutzt der Mod weiter den Dateikanal.
 
-Offen und nur unter Windows prüfbar: ob `environment_get_variable` der Windows-EXE die Prozessumgebung liest
-(`GetEnvironmentVariableW`, dann sichtbar) oder eine CRT-Kopie (`getenv`, dann nicht sichtbar).
+Unter Wine belegt (Proton-Labor, S54, 08.12.2026): `environment_get_variable` der Windows-EXE sieht den Slot, den der Proxy
+mit `SetEnvironmentVariableW` setzt, bis 32 700 Byte. Auf echtem Windows bleibt das offen (S23b).
 
-Stand: gebaut (clang + lld-link, P1 offline 06.12.2026) und statisch geprüft, **nie unter Windows oder Wine gelaufen**. Der
+Stand: gebaut (clang + lld-link, P1 offline 06.12.2026) und statisch geprüft; die Labor-Variante lief am 08.12.2026 mit der
+echten Windows-EXE unter Proton-GE (`docs/v6-gates-2026-12-06.md`, Abschnitt „S54“), **nie unter Windows**. Der
 Kanal ist auf dem Host getestet (`../common/test_channel.c`, auch mit der Windows-Grenze). Die Brücke (UDP-Loopback zum
 Verbindungsprogramm) fehlt noch; die Schnittstelle dafür sind `mp_chan_take_out` und `mp_chan_put_in`.
 
@@ -66,36 +67,31 @@ ausgeführt und nicht einmal auf Syntax geprüft** (kein pwsh/powershell auf die
 7. Proton-Labor-Test (unten), danach Paket neu bauen.
 8. Laptop: `Setup-Shim.ps1 -Action Check -Repair`. Solange der Proxy nicht passt, läuft der Mod über den Dateikanal.
 
-## Proton-Labor-Test (nur Labor, ungetestet)
+## Proton-Labor-Test (nur Labor, gelaufen 08.12.2026)
 
-Voraussetzung: Windows-Depot geladen und das echte Spiel aus. Alles unter `~/.cache/mistria-lab/proton/`, nichts in
-`~/.local/share/FieldsOfMistria` oder der echten Steam-Installation.
+Voraussetzung: Windows-Depot geladen. Alles in einem eigenen Ordner unter `~/.cache` (am 08.12. `~/.cache/mistria-lab-proton`),
+nichts in `~/.local/share/FieldsOfMistria` oder der echten Steam-Installation. Startzeile, Beenden, Ordneraufbau und Messwerte
+stehen in `docs/v6-gates-2026-12-06.md`, Abschnitt „S54“.
 
-1. Depot-Kopie nach `~/.cache/mistria-lab/proton/game/` kopieren; dort `steam_api64.dll` in `steam_api64_orig.dll`
-   umbenennen und die **Labor-Variante** des Proxys (`-DMP_FAKE_STEAM`, `steam_api64.lab.def`) als `steam_api64.dll` ablegen.
-2. Start (Name der EXE aus dem Depot einsetzen):
-   ```
-   WINEPREFIX=$HOME/.cache/mistria-lab/proton/pfx GAMEID=umu-2142790 \
-   PROTONPATH="$HOME/.local/share/Steam/compatibilitytools.d/Proton-GE Latest" \
-   MP_LAB_FAKE_STEAM=1 umu-run $HOME/.cache/mistria-lab/proton/game/FieldsOfMistria.exe
-   ```
-   `MP_LAB_FAKE_STEAM=1` gehört nur in diese Zeile. Ohne Steam würde die echte DLL beim Start scheitern, das Spiel hätte
-   dann keinen Steam-Client und die `steam_*`-Builtins täten nichts; die Attrappen verhindern das.
-   Achtung: `umu-run` lädt beim ersten Lauf die Steam Linux Runtime 4 herunter (`~/.local/share/umu` fehlt). Das braucht
-   Freigabe. Ohne Download: Steams vorhandene `SteamLinuxRuntime_4/_v2-entry-point --verb=waitforexitandrun -- <Proton>/proton waitforexitandrun <exe>`
-   mit `STEAM_COMPAT_DATA_PATH` auf den Labor-Prefix, `STEAM_COMPAT_CLIENT_INSTALL_PATH`, `SteamAppId=SteamGameId=2142790`.
-3. Prüfen: `python3 -I tools/mmapi.py <instanz> mp_lab_shim_io 1000 20000` wie unter Linux (Messliste im Plan, Abschnitt 9,
-   Punkt 12); die Grenzwert-Prüfung in `mp_lab_shim_io` ist auf 65 524 B (Linux) gestellt und muss für Windows 32 700 B nehmen.
-4. Wie unter Linux: kein echtes Steam, kein Konto, kein Join-Code im Labor. Das Labor-Gamescope-Setup (`tools/lab.sh`)
-   ist noch nicht auf Proton eingerichtet.
+1. Depot-Kopie nach `<Labor>/home/.local/share/Steam/steamapps/common/Fields of Mistria/` kopieren; dort `steam_api64.dll` in
+   `steam_api64_orig.dll` umbenennen und die **Labor-Variante** des Proxys (`-DMP_FAKE_STEAM`, `steam_api64.lab.def`) als
+   `steam_api64.dll` ablegen. Mod mit `MISTRIA_LAB_HOME=<Labor>/home tools/deploy.sh` einbauen (MOMI nimmt die Windows-Kopie an).
+2. Start mit dem `proton`-Skript einer Kopie von Proton-GE, ohne `umu-run` und ohne Steam-Runtime-Container (kein Download),
+   in der gamescope-Hülle von `tools/lab.sh`. `MP_LAB_FAKE_STEAM=1` gehört nur in diese Zeile: Ohne Steam würde die echte DLL
+   beim Start scheitern, das Spiel hätte keinen Steam-Client und die `steam_*`-Builtins täten nichts.
+3. Prüfen in einer Welt: `MISTRIA_LAB=<Labor> python3 -I tools/mmapi.py a mp_lab_shim_io 1000 20000 32700` (dritter Wert: Grenze
+   je Nachricht, ohne ihn gilt die Linux-Grenze 65 524 B und `limit_ok` ist unter Windows falsch).
+4. Wie unter Linux: kein echtes Steam, kein Konto, kein Join-Code im Labor.
 
 ## Offene Punkte
 
-- Proxy und Skript nie unter Windows/Wine gelaufen; Forwarder und Stub müssen dort einmal geladen werden.
-- Das Windows-Depot fehlt: unbekannt, ob die EXE `steam_api64.dll` überhaupt lädt (und mit welchen Namen), ob sie eine
-  `.bind`-Sektion (Steam-DRM-Hülle) hat, und wie die echte Exportliste aussieht (Test lief nur gegen `libsteam_api.so`).
+- Proxy nie unter Windows gelaufen, Skript nie ausgeführt. Unter Wine lief nur die Labor-Variante: Die EXE importiert 26 Namen
+  aus `steam_api64.dll`, alle 26 sind dort Code, darum wurde `steam_api64_orig.dll` nie geladen. Die Forwarder der normalen
+  DLL auf das Original sind weiter ungeprüft.
+- Depot vom 06.12.2026: Die EXE lädt `steam_api64.dll` statisch, hat keine `.bind`-Sektion, die DLL exportiert 1 054 Namen.
 - Netzteil fehlt: UDP-Loopback-Thread im Proxy (Winsock) und der Gegenpart im Relay (`ILocalChannel`).
-- `environment_get_variable` der Windows-EXE und `SetEnvironmentVariableW` (siehe oben); Kosten von `SetEnvironmentVariableW` je Aufruf.
+- `environment_get_variable` der Windows-EXE und `SetEnvironmentVariableW` auf echtem Windows (unter Wine belegt, siehe oben);
+  Kosten je Aufruf dort (unter Wine gemessen, Werte in `docs/v6-gates-2026-12-06.md`).
 - Aufruf von `Setup-Shim.ps1 -Action Check` bei jedem Start (Starter-Verknüpfung oder Verbindungsprogramm) ist nicht verdrahtet.
 - Defender/SmartScreen-Verhalten bei einer unsignierten DLL ist offen; Weitergabe nur der eigenen DLL, nie von Spieldateien.
   Die EULA verbietet dem Wortlaut nach Modifikation ohne Zustimmung (Recherche), eine Rückfrage bei NPC Studio steht aus.
