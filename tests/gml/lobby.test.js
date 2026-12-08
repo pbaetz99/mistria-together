@@ -6,7 +6,7 @@ const path = require('node:path');
 const { load, plain } = require('./gml.js');
 
 const g = load(path.join(__dirname, '..', '..', 'mod', 'gml', 'MpLobby.gml'));
-const DEFAULTS = { npc: true, join: 'code' };
+const DEFAULTS = { npc: true, join: 'code', scene_solo: false }; // what holds without a block (an older host)
 const ME = 'aaaaaaaaaaaaaaaa';
 const HER = 'bbbbbbbbbbbbbbbb';
 const SID = 1765180800000; // the lobby's id: the time the host opened it
@@ -26,12 +26,12 @@ test('rules fall back to the defaults when the partner sends no struct', () => {
 });
 
 test('rules take a valid switch and a valid choice', () => {
-    assert.deepEqual(plain(g.mt_rules_clean({ npc: false, join: 'partner' })), { npc: false, join: 'partner' });
+    assert.deepEqual(plain(g.mt_rules_clean({ npc: false, join: 'partner' })), { npc: false, join: 'partner', scene_solo: false });
 });
 
 test('rules drop keys the table does not know', () => {
     const out = plain(g.mt_rules_clean({ npc: false, admin: true, __proto__x: 1, rules: { npc: true } }));
-    assert.deepEqual(out, { npc: false, join: 'code' });
+    assert.deepEqual(out, { npc: false, join: 'code', scene_solo: false });
 });
 
 test('rules keep the default for a value of the wrong type or outside the choices', () => {
@@ -52,6 +52,37 @@ test('rules come back as a new struct every time and leave the input alone', () 
     assert.deepEqual(plain(g.mt_rules_clean(undefined)), DEFAULTS);
 });
 
+test('scene_solo is a switch that is off without a block and holds the host value when he sends one', () => {
+    assert.equal(g.mt_rules_clean(undefined).scene_solo, false);
+    assert.equal(g.mt_rules_clean({ scene_solo: true }).scene_solo, true);
+    for (const bad of [1, 'true', null, {}, []]) {
+        assert.equal(g.mt_rules_clean({ scene_solo: bad }).scene_solo, false, JSON.stringify(bad));
+    }
+});
+
+// ---------------------------------------------------------------- the host's rules in his own config
+
+test('a host without rule keys in his config gets the default of a new host, which is not the default without a block', () => {
+    assert.deepEqual(plain(g.mt_rules_from_config({})), { npc: true, join: 'code', scene_solo: true });
+    for (const raw of [undefined, null, 5, 'x', []]) {
+        assert.deepEqual(plain(g.mt_rules_from_config(raw)), { npc: true, join: 'code', scene_solo: true });
+    }
+});
+
+test('the host config is read per key, a wrong type falls back to the default of a new host', () => {
+    assert.deepEqual(plain(g.mt_rules_from_config({ npc_sync3: false, scene_solo: false })), { npc: false, join: 'code', scene_solo: false });
+    assert.deepEqual(plain(g.mt_rules_from_config({ npc_sync3: 'no', scene_solo: 0 })), { npc: true, join: 'code', scene_solo: true });
+});
+
+test('the join right has no config key before the hard join right exists', () => {
+    assert.equal(g.mt_rules_from_config({ join: 'partner', join_right: 'partner' }).join, 'code');
+});
+
+test('rules go back into the config under their config keys, nothing else', () => {
+    assert.deepEqual(plain(g.mt_rules_to_config({ npc: false, join: 'partner', scene_solo: true })), { npc_sync3: false, scene_solo: true });
+    assert.deepEqual(plain(g.mt_rules_to_config(undefined)), { npc_sync3: true, scene_solo: false }); // clean rules: the default without a block
+});
+
 // ---------------------------------------------------------------- the block from the partner
 
 test('a block without a usable version does not exist', () => {
@@ -63,7 +94,7 @@ test('a block without a usable version does not exist', () => {
 
 test('the host block carries phase, rule revision, cleaned rules and the removed player', () => {
     const lb = g.mt_lobby_read({ v: 1, ph: 'start', sid: SID, seq: 4, rules: { npc: false, zz: 1 }, kick: HER, rdy: true }, true);
-    assert.deepEqual(plain(lb), { v: 1, rdy: true, ph: 'start', sid: SID, seq: 4, rules: { npc: false, join: 'code' }, kick: HER });
+    assert.deepEqual(plain(lb), { v: 1, rdy: true, ph: 'start', sid: SID, seq: 4, rules: { npc: false, join: 'code', scene_solo: false }, kick: HER });
 });
 
 test('a host block with a phase this build does not know does not exist', () => {
@@ -151,7 +182,7 @@ test('a host alone may start, his block says the lobby is open', () => {
 test('the host block carries only clean rules, like the reader would make them', () => {
     const raw = { npc: 'yes', evil: 1, join: 'anyone' };
     assert.deepEqual(plain(g.mt_lobby_block(host(), raw)).rules, DEFAULTS);
-    assert.deepEqual(plain(g.mt_lobby_block(host(), { npc: false, join: 'partner', evil: 1 })).rules, { npc: false, join: 'partner' });
+    assert.deepEqual(plain(g.mt_lobby_block(host(), { npc: false, join: 'partner', evil: 1 })).rules, { npc: false, join: 'partner', scene_solo: false });
     assert.deepEqual(plain(g.mt_lobby_block(host(), undefined)).rules, DEFAULTS);
 });
 

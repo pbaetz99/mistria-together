@@ -366,7 +366,7 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends(), mt_lobby_run_sig()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -398,6 +398,7 @@ function mp_write_state() {
         // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
         mdl:         (mp_is_host() || global.mp_world_adopted) ? MAXIMUM_REACHED_DUNGEON_LEVEL : undefined,
         appearance:  mp_appearance_cached(),
+        lb:          mt_lobby_run_block(), // the host's rules and the lobby (MpLobbyRun.gml)
     };
     mp_out_fill(state);
     global.mp_last_state = state;
@@ -407,7 +408,7 @@ function mp_write_state() {
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
     var _bond = global.mp_bond;
-    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined]);
+    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, mt_lobby_run_sig()]);
     if mp_out_due(_sig) < 0 { return; }
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
@@ -415,6 +416,7 @@ function mp_write_sleep_state() {
         _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false;
         mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
+        _s.lb = mt_lobby_run_block();
         mp_out_commit(_s, _sig);
         return;
     }
@@ -428,6 +430,7 @@ function mp_write_sleep_state() {
         x: 0, y: 0, path: [],
         whost:  mp_is_host(),
         zz:     mp_asleep(),
+        lb:     mt_lobby_run_block(),
     };
     mp_out_fill(_min);
     mp_out_commit(_min, _sig);
@@ -478,7 +481,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -516,6 +519,7 @@ function mp_read_state() {
         try { mp_apply_player_events(players[i]); } catch (_e) { mp_prog_err("events", _e); }
         mp_job_done("rs_events", _tg);
     }
+    mt_lobby_run_peer(); // the host's rules (MpLobbyRun.gml)
     var _tn = get_timer();
     mp_version_check();
     mp_perf_log_partner();

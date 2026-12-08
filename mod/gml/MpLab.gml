@@ -475,10 +475,56 @@ function mp_lab_intro() {
     };
 }
 
-// The host's rule "scene_solo" stand-in (MpSceneTp.gml): "on", "off", or anything else to read it.
+// The host's rule "scene_solo" (MpSceneTp.gml): "on" or "off" sets it (host only, like the row in the Co-op tab), anything else reads what holds here.
 function mp_lab_scene_rule(_v = "") {
-    if _v == "on" { global.mp_scene_solo_rule = true; } else if _v == "off" { global.mp_scene_solo_rule = false; }
+    if _v == "on" { mt_rule_set("scene_solo", true); } else if _v == "off" { mt_rule_set("scene_solo", false); }
     return mp_scene_rule();
+}
+
+// A value for the answer of a lab call: texts over 40 characters become their length (a hostile block must not fill the answer).
+function mp_lab_brief(_v) {
+    if is_string(_v) { return (string_length(_v) > 40) ? "<len " + string(string_length(_v)) + ">" : _v; }
+    if !is_struct(_v) { return _v; }
+    var _k = struct_get_names(_v);
+    var _o = {};
+    for (var _i = 0; _i < array_length(_k); _i++) { _o[$ _k[_i]] = mp_lab_brief(_v[$ _k[_i]]); }
+    return _o;
+}
+
+// Lobby block and host rules (S51, MpLobbyRun.gml): the rules that hold here (mt_rule), the host's own (his config), the joiner's copy
+// of the host's, the automaton, the block we send and the raw and read block of the partner.
+function mp_lab_lobby() {
+    var _rt = __mt_runtime();
+    var _p  = global[$ "mp_partner"];
+    var _lb = is_struct(_p) ? _p[$ "lb"] : undefined;
+    return {
+        role: mt_role(),
+        rule: { npc: mt_rule("npc"), scene_solo: mt_rule("scene_solo"), join: mt_rule("join") },
+        own: _rt[$ "rules"], copy: global[$ "mp_rules"],
+        run: mt_lobby_run(), block: mp_lab_brief(mt_lobby_run_block()), sig: mt_lobby_run_sig(),
+        partner_lb: mp_lab_brief(_lb), partner_read: mp_lab_brief(mt_lobby_read(_lb, mt_role() == "join")),
+        npc_enabled: mt_npc_sync_enabled(), scene_rule: mp_scene_rule(),
+        noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
+    };
+}
+
+// What the lab does to the lobby block: rule <key> <value> (host: like the row), noblock <true|state|false> (behave like an older build
+// that sends no block, true: and no rules in the world copy, state: only the state has none), fake <json> (send this struct as the block, "@big" in a value = 8192 characters; empty text ends it), clear.
+function mp_lab_lobby_do(_what, _a = "", _b = "") {
+    if _what == "rule" { return mt_rule_set(string(_a), (_b == true || string(_b) == "true") ? true : ((_b == false || string(_b) == "false") ? false : string(_b))); }
+    if _what == "noblock" { global.mp_lab_noblock = (string(_a) == "state") ? "state" : (_a == true || string(_a) == "true"); return global.mp_lab_noblock; }
+    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; return true; }
+    if _what == "fake" {
+        if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
+        var _f = json_parse(string(_a));
+        var _k = is_struct(_f) ? struct_get_names(_f) : [];
+        var _big = "x";
+        repeat (13) { _big += _big; } // 8192 characters, enough to test a long value
+        for (var _i = 0; _i < array_length(_k); _i++) { if _f[$ _k[_i]] == "@big" { _f[$ _k[_i]] = _big; } }
+        global.mp_lab_lb_fake = _f;
+        return "fake set";
+    }
+    return "unknown";
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
@@ -1699,12 +1745,13 @@ function mp_lab_slot(_s) {
 }
 
 // P1 game test of the shim (plan section 8, measurement list in section 9): shim_state, slot before the first call, echo with nonce,
-// return value, crash marker gone after the echo, three messages in one slot, 65 524 B limit (Linux; Windows 32 700), then _n echo
-// round trips of _bytes (default 20000) with times in us for send (steam_unlock_achievement), read (environment_get_variable) and
-// parse. Without the shim nothing but the one echo reaches Steam.
-function mp_lab_shim_io(_n, _bytes) {
+// return value, crash marker gone after the echo, three messages in one slot, message limit _limit (default 65 524 B, Linux; pass
+// 32700 for the Windows proxy), then _n echo round trips of _bytes (default 20000) with times in us for send
+// (steam_unlock_achievement), read (environment_get_variable) and parse. Without the shim nothing but the one echo reaches Steam.
+function mp_lab_shim_io(_n, _bytes, _limit) {
     var _count = max(1, floor(_n));
     var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
+    var _max = clamp((_limit == undefined) ? 65524 : floor(_limit), 6, 65524) - 6;   // "!echo " counts towards the limit
     var _dir = CONFIG_DIRECTORY + "/momi_mp";
     var _r = { state: "", slot_before: "", ret: undefined, echo: false, proto: -1, marker_after_echo: undefined, multi: false,
                limit_ok: false, limit_drop: false, sent: 0, received: 0, mismatched: 0, us_send: 0, us_send_max: 0, us_read: 0,
@@ -1725,12 +1772,12 @@ function mp_lab_shim_io(_n, _bytes) {
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             _r.multi = _v.ok && _v.count == 3 && _v.msgs[0] == "a" && _v.msgs[1] == "bb" && _v.msgs[2] == "ccc";
             var _big = "k";
-            while (string_length(_big) < 65518) { _big += _big; }
-            _big = string_copy(_big, 1, 65518);              // "!echo " + 65 518 = 65 524 B
+            while (string_length(_big) < _max) { _big += _big; }
+            _big = string_copy(_big, 1, _max);
             steam_unlock_achievement("mp|io|!echo " + _big);
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             var _d0 = _v.drop;
-            _r.limit_ok = _v.ok && _v.count == 1 && string_length(_v.msgs[0]) == 65518;
+            _r.limit_ok = _v.ok && _v.count == 1 && string_length(_v.msgs[0]) == _max;
             steam_unlock_achievement("mp|io|!echo " + _big + "k");
             _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
             _r.limit_drop = _v.ok && _v.count == 0 && _v.drop == _d0 + 1;
@@ -1860,7 +1907,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
-        mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule stand-in: on, off or read" });
+        mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
+        mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
+        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
@@ -1963,7 +2012,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
-        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes, optional message limit: 32700 for the Windows proxy)" });
         mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));

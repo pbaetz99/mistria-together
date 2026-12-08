@@ -238,7 +238,7 @@ auch in der laufenden Sitzung umstellen darf; das legt der Schritt fest, dem die
 | `npc` | Regel | bool | folgt `nsy` | an (Konfig `npc_sync3`) | S51 | jederzeit (wie heute) |
 | `join` | Regel | `code` \| `partner` | `code` | `code` | S51 (B7) | jederzeit |
 | `scene_tp` | Regel | bool | an | an | S05 | jederzeit |
-| `scene_solo` | Regel | bool | aus (Knopf gebaut in `v6/s05-szenen`; bis zur Verdrahtung durch S51 fragt `mp_scene_rule()` in `MpSceneTp.gml` eine lokale Vorgabe „an“ ab, ohne Block soll sie „aus“ liefern) | an (Tor E15) | S05 | jederzeit |
+| `scene_solo` | Regel | bool | aus (seit B1 liest `mp_scene_rule()` in `MpSceneTp.gml` `mt_rule("scene_solo")`; ohne Block „aus“) | an (Tor E15) | S05 | jederzeit |
 | `romance_split` | Regel | bool | aus | nach Tor E2 | S28 | nur in der Lobby |
 | `money` | Regel | `shared` \| `split` | `shared` | nach Tor E1 | S30 | nur in der Lobby |
 | `bank` | Regel | bool | aus | nach S31 | S31 | nur in der Lobby |
@@ -280,7 +280,12 @@ Risiko aus dem Plan: Eine Leistungsbremse in der falschen Klasse nimmt sie ihr a
   je Regel (`npc_sync3` bleibt, neu `join_right` usw.). Kein Wert im Spielstand: Die Regeln gehören zur Maschine des
   Hosts und gelten für jede seiner Sitzungen (F2).
 - **Joinerin:** `global.mp_rules` = der geprüfte Block des Hosts, gesetzt in `mp_read_state` und beim Übernehmen der
-  Weltkopie; ohne Block die Vorgaben. Bei Rolle aus oder verlorenem Host: Vorgaben.
+  Weltkopie; ohne Block die Vorgaben. Bei Rolle aus: nichts (Rollenwechsel verwirft Regeln und Automat). Verliert sie den
+  Host mitten in der Sitzung, behält sie die Regeln seines letzten lesbaren Blocks (sonst verschwände „Play alone“ genau
+  dann, wenn „isn't connected“ gilt). Hat sie noch keinen Block gelesen (Continue als Joinerin ohne Host) oder sendet der
+  Host keinen (älterer Build), gelten die Vorgaben: „Play alone“ aus. Gegenüber `dd7b378` (eigene Konfiguration der
+  Joinerin) ist das neu; Entscheidung 08.12.2026 (Nachlauf Review S51 B1), Fall LS9. Eine Weltkopie setzt ihre Regeln nur,
+  wenn ihre `sid` zur Lobby der Joinerin passt (oder sie noch keine kennt).
 - **Solo:** Regeln haben keine Wirkung (I4); `mt_rule` liefert die eigene Konfiguration.
 - **Anzeige im Co-op-Reiter** (`mt_open_category`): ein Abschnitt „Farm rules“ mit einer Zeile je Regel über
   `mt_checkbox_row(_menu, _key, _getter, _tap, _enabled)`; beim Host frei, bei ihr gesperrt (`_enabled = false`, die
@@ -556,7 +561,7 @@ Rückfall nach jedem Paket: Schalterfälle des Dorfbewohner-Syncs, SD-ST5 („Jo
 | Paket | Inhalt | Fälle | Dateien |
 |---|---|---|---|
 | B0 (dieser Zweig) | Entwurf, reiner Kern mit Offline-Tests | Offline-Tests | `docs/PLAN-LOBBY.md`, `MpLobby.gml`, `tests/gml/` |
-| B1 | Regelblock in der Sitzung: `mt_rule`, Block in Zustand und Weltkopie (Kopf mit `rules` und `sid`), Übernahme, Co-op-Reiter mit „(paused)“ | LS1 bis LS6 | `MpMenu.gml`, `MpManager.gml`, `MpWorld.gml`, `MpLabV6.gml`, `eng.toml` |
+| B1 (gebaut 08.12.2026, Labor 3 grün, nicht gemergt) | Regelblock in der Sitzung: `mt_rule`, Block in Zustand und Weltkopie (Kopf mit `rules` und `sid`), Übernahme, Co-op-Reiter, „Paused“ als Notiz statt Zusatz | LS1 bis LS6, dazu LS7 (Play alone), LS8 (Dorfbewohner) | `MpMenu.gml`, `MpManager.gml`, `MpWorld.gml`, `MpLobbyRun.gml` (neu; Laborhelfer in `MpLab.gml`), `eng.toml` |
 | B2 | Kanal auf dem Titel: Titel-Zustand schreiben und lesen, Filter in `mp_read_state`; noch ohne Bild | LB7, LB8 | `MpLobbyUi.gml`, `MpManager.gml` |
 | B3 | Lobby-Bild, Bereit, Start, Rückweg aus der Wahl | LB1, LB2, LB6, LB9, LB10, LB13 | `MpLobbyUi.gml`, `MpTitle.gml`, `eng.toml` |
 | B4 | Regeln in der Lobby ändern und sehen | LB4 | `MpLobbyUi.gml` |
