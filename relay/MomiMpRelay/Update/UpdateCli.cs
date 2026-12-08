@@ -47,8 +47,16 @@ public static class UpdateCli
     {
         var seed = UpdateKeys.ReadSeed(Opt(args, "--key") ?? UpdateKeys.DefaultKeyPath);
         var momi = new BundleMomi(Need(args, "--momi-version"), Need(args, "--momi-file"), Need(args, "--momi-url"), Need(args, "--momi-sha256"));
-        var id = UpdateBundle.Pack(seed, Need(args, "--mod"), Need(args, "--relay"), Opt(args, "--relay-windowed"), long.Parse(Need(args, "--seq")),
-            Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), momi, Need(args, "--out"));
+        var format = Opt(args, "--format") ?? "relay";
+        string id;
+        if (format == "native")   // the net part's bundle: mod folder, net DLL, loader DLL (both optional), abi
+            id = UpdateBundle.PackNative(seed, Need(args, "--mod"), Opt(args, "--net"), Opt(args, "--loader"), long.Parse(Need(args, "--seq")),
+                Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), int.Parse(Need(args, "--abi")), momi, Need(args, "--out"));
+        else if (format == "relay")
+            id = UpdateBundle.Pack(seed, Need(args, "--mod"), Need(args, "--relay"), Opt(args, "--relay-windowed"), long.Parse(Need(args, "--seq")),
+                Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), momi, Need(args, "--out"));
+        else
+            throw new ArgumentException("--format is relay or native");
         output.WriteLine(id);
         return 0;
     }

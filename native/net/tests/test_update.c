@@ -381,6 +381,14 @@ static void check_staged_ok(const node *g, const uint8_t *bundle, size_t n, int6
     MP_CHECK(read_all(under(g, name), buf, sizeof buf) == 6 && strcmp(buf, "MZ-net") == 0);
     snprintf(name, sizeof name, "staged-%lld/mod/manifest.json", (long long)seq);
     MP_CHECK(read_all(under(g, name), buf, sizeof buf) == (long)sizeof FX_MOD_MANIFEST - 1);
+    /* the signed head is kept for the install step */
+    snprintf(name, sizeof name, "staged-%lld/" MP_UPDATE_HEAD_FILE, (long long)seq);
+    static uint8_t head[MP_BUNDLE_HEAD_MAX];
+    long hl = (long)mp_bundle_head_length(bundle, n);
+    long got_head = read_all(under(g, name), (char *)head, sizeof head);
+    MP_CHECK(hl > 0 && got_head == hl && memcmp(head, bundle, (size_t)hl) == 0);
+    static mp_bundle hb;
+    MP_CHECK(mp_bundle_open(&hb, head, (size_t)got_head, PUB) == MP_OK && hb.seq == seq);
     MP_CHECK(read_all(under(g, "staged.json"), buf, sizeof buf) > 0);
     char idh[65];
     idhex(bundle, n, idh);

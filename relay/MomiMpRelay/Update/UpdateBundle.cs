@@ -26,7 +26,7 @@ public sealed record BundleHeader(BundleManifest Manifest, int DataOffset)
 /// A plain format on purpose (no zip: no zip-slip, no bombs). Writing and reading live here together so they cannot drift
 /// apart (docs/PLAN-AUTOUPDATE.md section 4).
 /// </summary>
-public static class UpdateBundle
+public static partial class UpdateBundle
 {
     public const string Magic = "MMPUPD01";
     public const int MaxManifestBytes = 64 * 1024;
@@ -216,12 +216,15 @@ public static class UpdateBundle
             return "mod/manifest.json is missing";
         if (!seen.Contains(RelayExe))
             return "relay/MomiMpRelay.exe is missing";
-        if (m.Momi.Url.Length > 300 || !m.Momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) || !UpdateIds.IsId(m.Momi.Sha256) ||
-            m.Momi.File.Length is < 1 or > 100 || !m.Momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || m.Momi.File.StartsWith('.') ||
-            !UpdateIds.IsVersion(m.Momi.Version))
-            return "momi entry is not acceptable";
-        return null;
+        return CheckMomi(m.Momi);
     }
+
+    static string? CheckMomi(BundleMomi momi) =>
+        momi.Url.Length > 300 || !momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) || !UpdateIds.IsId(momi.Sha256) ||
+        momi.File.Length is < 1 or > 100 || !momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || momi.File.StartsWith('.') ||
+        !UpdateIds.IsVersion(momi.Version)
+            ? "momi entry is not acceptable"
+            : null;
 
     static string Shown(string value) => value.Length > 60 ? value[..60] + "…" : value;
 

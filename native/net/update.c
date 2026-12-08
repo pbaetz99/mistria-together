@@ -631,6 +631,7 @@ static int ext_close(void *ctx, int ok)
 static void begin_verify(mp_update *u)
 {
     mp_update_dl *d = &u->dl;
+    char head_path[PLAT_PATH_MAX];
     uint64_t size;
     if (plat_fs_size(&d->part, &size) != MP_OK) {
         dl_abort(u, "disk problem", COUNT_NONE);
@@ -644,6 +645,12 @@ static void begin_verify(mp_update *u)
         return;
     if (staged_path(d->tmp_path, u, u->b.seq, ".tmp") != MP_OK || plat_fs_remove_tree(d->tmp_path) != MP_OK || plat_fs_mkdir(d->tmp_path) != MP_OK) {
         dl_abort(u, "cannot create the staging folder", COUNT_NONE);
+        return;
+    }
+    /* the signed head stays with the files, so the install step can check them against the manifest again (the id alone cannot) */
+    if (snprintf(head_path, sizeof head_path, "%s/%s", d->tmp_path, MP_UPDATE_HEAD_FILE) >= (int)sizeof head_path ||
+        plat_file_write_atomic(head_path, u->head, u->b.data_offset, 1) != MP_OK) {
+        dl_abort(u, "cannot write the bundle head", COUNT_NONE);
         return;
     }
     d->awaiting = 0;
@@ -680,7 +687,7 @@ static int sync_file(mp_update *u, const mp_bundle_file *f)
 
 static void finish(mp_update *u)
 {
-    char tmp[PLAT_PATH_MAX], fin[PLAT_PATH_MAX], old[PLAT_PATH_MAX], sj[PLAT_PATH_MAX], part[PLAT_PATH_MAX], text[512], version[65];
+    char tmp[PLAT_PATH_MAX], fin[PLAT_PATH_MAX], old[PLAT_PATH_MAX], sj[PLAT_PATH_MAX], part[PLAT_PATH_MAX], text[512], version[65], ver[140];
     const int64_t seq = u->b.seq, older = u->staged_seq;
     if (seq <= installed_seq(u)) {
         dl_abort(u, "the bundle is not newer than what is installed", COUNT_ONE);
@@ -697,8 +704,9 @@ static void finish(mp_update *u)
         dl_abort(u, "cannot move the staging folder into place", COUNT_NONE);
         return;
     }
-    int n = snprintf(text, sizeof text, "{\"id\":\"%s\",\"seq\":%lld,\"version\":\"%.64s\",\"format\":%d,\"abi\":%u,\"dry_run\":%s,\"net\":%s,\"loader\":%s,\"files\":%u}",
-                     u->dl.id, (long long)seq, version, u->b.format, (unsigned)u->b.abi, u->b.dry_run ? "true" : "false", u->b.has_net ? "true" : "false",
+    json_escape(ver, sizeof ver, version);   /* a version may hold a quote or a backslash */
+    int n = snprintf(text, sizeof text, "{\"id\":\"%s\",\"seq\":%lld,\"version\":\"%s\",\"format\":%d,\"abi\":%u,\"dry_run\":%s,\"net\":%s,\"loader\":%s,\"files\":%u}",
+                     u->dl.id, (long long)seq, ver, u->b.format, (unsigned)u->b.abi, u->b.dry_run ? "true" : "false", u->b.has_net ? "true" : "false",
                      u->b.has_loader ? "true" : "false", (unsigned)u->b.file_count);
     if (n < 0 || (size_t)n >= sizeof text || plat_file_write_atomic(sj, text, (size_t)n, 1) != MP_OK) {
         (void)plat_fs_remove_tree(fin);

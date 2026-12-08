@@ -1,4 +1,4 @@
-// Golden files for native/net/tests/test_codec.c, made by the C# relay itself: packet codec (RelayPacketCodec), relay
+// Golden files for native/net/tests/test_codec.c and test_bundle_golden.c (bundle.txt: .mmpu bundles packed by the C# packer), made by the C# relay itself: packet codec (RelayPacketCodec), relay
 // messages (RelayMessageParser, control message JSON) and mp_control.json (RelayControl). Every value is hex or a number, so
 // the C side reads lines with sscanf. "-" is an empty byte string. Run from this folder: dotnet run -c Release
 using System.Reflection;
@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using MomiMpRelay.Models;
 using MomiMpRelay.Networking;
+using MomiMpRelay.Update;
 
 var dir = args.Length > 0 ? args[0] : Path.Combine(AppContext.BaseDirectory, "../../../..");
 static string Hex(ReadOnlySpan<byte> b) => b.IsEmpty ? "-" : Convert.ToHexString(b).ToLowerInvariant();
@@ -163,4 +164,37 @@ foreach (var c in ctlCases)
     ctl.AppendLine($"control {HexS(c)} {line}");
 }
 File.WriteAllText(Path.Combine(dir, "control.txt"), ctl.ToString());
+// ---- bundle.txt: bundles made by UpdateBundle.Pack / PackNative with the test key (seed of 32 x 0x42, as in bundle_fixture.h) ----
+{
+    var seed = Enumerable.Repeat((byte)0x42, 32).ToArray();
+    var work = Path.Combine(Path.GetTempPath(), "mp-golden-bundle-" + Environment.ProcessId);
+    Directory.CreateDirectory(Path.Combine(work, "mod", "gml"));
+    File.WriteAllText(Path.Combine(work, "mod", "manifest.json"), "{\"name\":\"Multiplayer\",\"version\":\"1.2.3\"}");
+    File.WriteAllBytes(Path.Combine(work, "mod", "gml", "code.gml"), Bytes(5000));
+    File.WriteAllBytes(Path.Combine(work, "net.dll"), Bytes(1500));
+    File.WriteAllBytes(Path.Combine(work, "loader.dll"), Bytes(700));
+    File.WriteAllBytes(Path.Combine(work, "relay.exe"), Bytes(900));
+    File.WriteAllBytes(Path.Combine(work, "relay-w.exe"), Bytes(901));
+    var momi = new BundleMomi("1.0", "MOMI.exe", "https://github.com/example/momi/releases/download/1.0/MOMI.exe", new string('a', 64));
+    var mod = Path.Combine(work, "mod");
+    var when = new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc);
+    var bundle = new StringBuilder();
+    bundle.AppendLine($"pub {Hex(UpdateKeys.PublicOf(seed))}");
+    void Add(string name, int format, long seq, int abi, bool dry, string id, string file) =>
+        bundle.AppendLine($"bundle {name} {format} {seq} {abi} {(dry ? 1 : 0)} {id} {Hex(File.ReadAllBytes(file))}");
+    foreach (var (name, net, loader, dry) in new[] { ("native_both", true, true, false), ("native_net", true, false, true), ("native_mod_only", false, false, false) })
+    {
+        var file = Path.Combine(work, name + ".mmpu");
+        var id = UpdateBundle.PackNative(seed, mod, net ? Path.Combine(work, "net.dll") : null, loader ? Path.Combine(work, "loader.dll") : null, 11, "1.2.3", "abc", dry, 3, momi, file, when);
+        Add(name, 2, 11, 3, dry, id, file);
+    }
+    foreach (var (name, windowed) in new[] { ("relay_plain", false), ("relay_windowed", true) })
+    {
+        var file = Path.Combine(work, name + ".mmpu");
+        var id = UpdateBundle.Pack(seed, mod, Path.Combine(work, "relay.exe"), windowed ? Path.Combine(work, "relay-w.exe") : null, 12, "1.2.3", "abc", false, momi, file, when);
+        Add(name, 1, 12, 0, false, id, file);
+    }
+    File.WriteAllText(Path.Combine(dir, "bundle.txt"), bundle.ToString());
+    Directory.Delete(work, true);
+}
 Console.WriteLine($"wrote codec.txt, msg.txt ({cases.Count} cases), control.txt ({ctlCases.Count} cases) to {Path.GetFullPath(dir)}");

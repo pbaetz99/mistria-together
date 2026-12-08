@@ -13,7 +13,8 @@
  *   offer/bundle.mmpu        the bundle this side hands to its partner (placed by the packer or the install step)
  *   incoming/<id>.part       a download in progress; a whole number of pieces is kept for a resume
  *   staged-<seq>.tmp/        unpacking in progress; removed when anything fails and at init
- *   staged-<seq>/            a verified, unpacked bundle: mod/, net/mpnet.dll, loader/steam_api64.dll as the bundle had them
+ *   staged-<seq>/            a verified, unpacked bundle: mod/, net/mpnet.dll, loader/steam_api64.dll as the bundle had them, and
+ *                            _bundle.head (signed manifest: the install step checks signature and file hashes again)
  *   staged.json              {id, seq, version, format, abi, dry_run, net, loader, files}: which staged-<seq> is current
  *   installed.json           written by the install step; only "seq" is read here (downgrade protection)
  *   attempts.txt             "<id> <failed tries>" per line, the last 16 ids
@@ -33,6 +34,7 @@
 #define MP_UPDATE_DISK_MARGIN      (200ull << 20)    /* what a download must leave free on the disk, besides its own needs */
 #define MP_UPDATE_ATTEMPT_ROWS     16u               /* ids remembered in attempts.txt */
 #define MP_UPDATE_STATUS_MAX       512u
+#define MP_UPDATE_HEAD_FILE        "_bundle.head"    /* in staged-<seq>/: magic, manifest and signature of the bundle, as it came */
 
 typedef struct mp_update_env {
     const char *dir;                 /* the update folder; it is created (one level) when missing; at most MP_UPDATE_DIR_MAX chars */
