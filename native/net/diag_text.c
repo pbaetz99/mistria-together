@@ -226,8 +226,8 @@ static size_t m_ipv4(const uint8_t *s, size_t n, size_t i, const char *arg)
     return mp_dg_word_at(s, n, j) ? 0 : j - i;
 }
 
-/* (?<!\d)7656119\d{10}(?!\d), and the same with 7656120: SteamID64 is 76561197960265728 plus the account number, which
- * passes 7656119... at about 2.04 thousand million accounts (the relay only knows the first prefix) */
+/* (?<!\d)7656119\d{10}(?!\d), and the same with 7656120: a SteamID64 is a fixed base plus the account number, and the sum
+ * leaves the first prefix at about 2.04 thousand million accounts (the relay only knows the first prefix) */
 static size_t m_steam(const uint8_t *s, size_t n, size_t i, const char *arg)
 {
     (void)arg;

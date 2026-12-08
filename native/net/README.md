@@ -103,25 +103,42 @@ Sitzung bleibt, nur die Steam-Tür bewegt wird oder neu gestartet wird. Nichts d
 
 ## Datenpakete (`snapshot.*`, `crash.*`, `diag*.c`, `report_int.h`; Plan S13)
 
-Weltkopie, Absturzbericht und Diag-Bericht (Paketart 5) wie im C#-Relay, mit denselben Bytes, Dateinamen und Raten. Noch nicht
-an die Sitzung angeschlossen (S17); der Besitzer legt die Zustände einmal an (`mp_crash_rep` rund 513 KiB, `mp_diag` rund
-800 KiB, Arbeitspuffer für Partnerberichte `MP_DIAG_PARTNER_WORK`), nie auf einem Stack.
+Weltkopie, Absturzbericht und Diag-Bericht (Paketart 5) wie im C#-Relay, mit denselben Dateinamen und Raten und, wo nichts
+Privates im Spiel ist, denselben Bytes. Noch nicht an die Sitzung angeschlossen (S17); der Besitzer legt die Zustände einmal an
+(`mp_crash_rep` rund 1,5 MiB, `mp_diag` rund 800 KiB, Arbeitspuffer für Partnerberichte `MP_DIAG_PARTNER_WORK`), nie auf einem
+Stack.
 
 - `snapshot.c`: Empfänger (`SnapshotReceiver.cs`) und Host-Seite (`RelayHost.SendSnapshot`). Grenze 64 MiB je Datei auf beiden
-  Seiten, Stücke von 900 Byte, der Host liest die Dateien stückweise.
+  Seiten, Stücke von 900 Byte, der Host liest die Dateien stückweise. Alles, was den Ordner berührt (Anfrage und Antwort,
+  `.part`-Dateien, `mp_apply_world`), läuft über die `mp_snap_*`-Helfer aus `files.h`; `mp_snap_rx_init` und `mp_snap_env`
+  bekommen dafür das `mp_files` des Ordners.
 - `crash.c`: `CrashReporter`, `CrashReportStore`, `IntervalGate`. Im Prozess gibt es keinen Bericht im Moment des Absturzes: der
   Netzteil stirbt mit dem Spiel, findet `error_log.json` beim nächsten Start und schickt den Bericht in der nächsten Sitzung.
+  **Anders als das Relay** (Plan I8): der eigene Bericht wird vor dem Ablegen und Senden mit `mp_diag_scrub` bereinigt, auch
+  ein vom Relay hinterlassener, noch nicht gesendeter. `crash_pending.txt` darf nur einen `own-*`-Bericht nennen.
 - `diag.c` (Berichte, Ablage, Raten), `diag_text.c` (Text wie C# ihn sieht, Bereinigung), `diag_json.c` (JSON wie
   System.Text.Json es schreibt). Die Auswertung von `log.txt` und Mod-Log läuft nur im Netzthread, je Blick höchstens 256 KiB.
-  Bereinigt wird wie im Relay (Benutzername, Heimpfade auch mit Leerzeichen, IPv4, SteamID, `ip` und `join_code`), dazu
-  Figur-Schlüssel `s:` + 32 Hex-Zeichen und das Salz (`docs/PLAN-HOSTSAVE.md` Abschnitt 3). Abweichungen und Abkürzungen
-  stehen im Kopf von `diag.h`.
+  **Die Steuerung (Schalter `diag`, Rolle, `ip`, `join_code`) kommt nie aus `mp_control.json`**: beim Speicherkanal gibt es die
+  Datei nicht, und eine vom Relay hinterlassene wäre veraltet. Die Sitzung reicht jede Steuernachricht des Kanals an
+  `mp_diag_control`; vor der ersten wird nichts ausgewertet.
+- Bereinigung: wie im Relay (Benutzername, Heimpfade auch mit Leerzeichen, IPv4, SteamID, `ip` und `join_code`), dazu
+  Figur-Schlüssel `s:` + 32 Hex-Zeichen und jeder Hex-Lauf ab 32 Zeichen (Salz, voller HMAC; `docs/PLAN-HOSTSAVE.md`
+  Abschnitt 3). Schlüssel und Salz fallen vor jedem Kürzen einer Logzeile und auch aus Eigenschaftsnamen; eine SteamID als
+  JSON-Zahl wird zu `"<steamid>"`; als SteamID gilt auch das Präfix `7656120`. Wo „gleiche Bytes wie das Relay“ und „nichts
+  Privates im Bericht“ (I8) sich widersprechen, gilt I8. Abweichungen und Abkürzungen stehen im Kopf von `diag.h` und `crash.h`.
+- Für S17: `mp_diag_control` bei jeder Steuernachricht, `mp_diag_session` bei jedem Verbindungsaufbau, Partnerpakete nur als
+  Host und hinter `mp_intake_accept`, `mp_diag` beim Stopp wischen (hält den Join-Code, wie `mp_auto`).
 - Vergleich mit dem Relay: `tests/golden/diag.txt` erzeugt das Relay selbst (`tests/golden/gen/DiagGolden.cs`, Aufruf wie oben:
   `cd tests/golden/gen && dotnet run -c Release`). `tests/test_snapshot.c`, `test_crash.c`, `test_diag.c` vergleichen Pakete,
   Dateinamen, Zustandsdateien, Bereinigung und ganze Berichte Byte für Byte; `fuzz/fuzz_diag.c` ist das Fuzz-Ziel für Paketart 5.
-- Windows: Die drei Tests stehen nicht in `WTESTS`. Von Hand: `make build/win/bin/test_diag.exe` (ebenso `test_crash`,
-  `test_snapshot`) und unter Wine starten wie `make test-win` es tut.
-- Offen: der Bericht `env` (Laptop-Zustand des Joiners, im Relay seit S55) wird hier nur abgelegt, nicht erzeugt.
+  **Falle:** Das Relay ab S55 schreibt für die Joinerin zuerst seinen `env`-Bericht. Ein neu erzeugtes `diag.txt` hat deshalb
+  andere `report`-Zeilen `scrub` und `order`. Bis `env` hier gebaut ist, nur die Zeilen übernehmen, deren Eingabe man geändert
+  hat (so geschehen für `gamecut` und `cut400`: Füllbuchstabe `x` statt `a`, weil ein langer Lauf aus `a` jetzt als Salz gilt).
+- Windows: `test_snapshot`, `test_crash` und `test_diag` stehen in `WTESTS`, `make test-win` fährt sie unter Wine mit.
+- Offen: der Bericht `env` (Laptop-Zustand des Joiners, im Relay seit S55) wird hier nur abgelegt, nicht erzeugt (eigene
+  Spur vor S17). Der Absturzbericht kennt Hostnamen der Gegenstelle und Join-Code nicht und ist an keine Sitzung gebunden:
+  ein Absturz aus einer früheren Sitzung geht an die nächste Partnerin. Die Weltkopie hat keine Frist für eine Sende- oder
+  Empfangsphase, die nie endet.
 
 ## Gemeinsame Header: `mpnet.h` und `session.h`
 
