@@ -2284,3 +2284,29 @@ Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abs
 ### INV-NOMOD Stand mit Beidatei, Spiel ohne Mod (I5)
 - Schritte: Stand mit `.fh.json` und `.fh.1.json` (nach HS9) sichern (SHA-256), `assets.zip` des Labors durch die Kopie ohne Mod ersetzen, Spiel starten, Continue; danach `assets.zip` des Mods zurück.
 - Erwartet: Titel ohne Co-op-Eintrag, der Stand lädt, das Spiel läuft; alle Beidateien danach byte-gleich (SHA-256 vor und nach). Das Original-`assets.zip` nur zurückspielen, wenn der Hash vorher notiert ist.
+
+## Fest-Quests persönlich (S25 Aufgabe 3, Tor E15; Zweig v6/s25-fest, Labor 7)
+Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nichts davon wird gesendet oder übernommen: kein `p_qs`/`p_qg`/`p_qd`/`p_ql`/`p_qc`, keine Hinweise, keine Quest-Fakten (`quest_<q>_in_progress`, `quest_<q>_complete`), und die Weltkopie der Joinerin lässt ihre Fest-Quests (laufend und erledigt) stehen und bringt die des Hosts nicht mit. Quest: `the_spring_festival` (zwei Etappen, Zähler `spring_festival` je Spielerin). Beide Spiele laufen, a = Host, b = Joinerin; Zustand mit `mmapi.py <a|b> mp_lab_qstat the_spring_festival` und `mp_lab_fact quest_the_spring_festival_complete`.
+### FQ1 Host schläft zuerst (Tagesende des Hosts)
+- Schritte: `lab.sh cmd a "quest start the_spring_festival"` und dasselbe auf b (wie das Spiel am Festmorgen auf jeder Maschine). Auf b eine Etappe: `lab.sh cmd b "quest progress the_spring_festival"`. Auf a Tagesende der Quest nachstellen wie `Festivals.gml:307-310`: `quest progress` bis erledigt, dann `lab.sh cmd a "quest complete the_spring_festival"`. 5 s warten.
+- Erwartet: b: Quest weiter aktiv (Etappe 1), nicht erledigt, Fakten `in_progress` true und `complete` false; kein Hinweis; a: erledigt, Fakten `in_progress` false, `complete` true. Ohne die Änderung (rot): die Fakten von a erreichen b (`complete` true, `in_progress` false).
+- Ergebnis 08.12.2026 (Labor 7, zwei echte Spiele): grün. Ohne die Änderung (0269bac) rot: b Quest aktiv, Etappe 1, aber `in_progress` 0 und `complete` 1 (Fakten von a); mit der Änderung b Etappe 1, `in_progress` 1, `complete` 0, kein Hinweis, a erledigt (`fq1-*`, `fq1-ROT-*`).
+
+### FQ1b Joinerin schläft zuerst
+- Schritte: wie FQ1 mit vertauschten Rollen (b stellt das Tagesende nach).
+- Erwartet: a: Quest aktiv, Fakten unberührt; b erledigt; kein Hinweis auf a.
+- Ergebnis 08.12.2026: grün (a Etappe 1, Fakten 1/0 unberührt, b erledigt; `fq1b-*`). Rot ohne Änderung: beim Fall FQ4 sah man die Gegenrichtung (a: `in_progress` 0, `complete` 1 nach Abschluss von b).
+
+### FQ3 Weltkopie lässt ihre Fest-Quest stehen
+- Schritte: a und b haben die Quest, a eine Etappe weiter als b (`quest progress` auf a). `mmapi.py b mp_lab_resync`, 8 s warten (Weltkopie angenommen, Probe `world` im Log).
+- Erwartet: b: Quest aktiv auf ihrer eigenen Etappe (nicht auf der von a), `mp_lab_qstat` unverändert; eine laufende Nicht-Fest-Quest von a (`quest start repair_the_mill`) steht nach der Kopie bei b. Ohne die Änderung (rot): b steht auf der Etappe von a.
+- Ergebnis 08.12.2026: grün. Weltkopie angenommen (Datei `mp_apply_world` weg), b blieb auf Etappe 0 (a auf 1), die vorher bei b entfernte `repair_the_mill` kam mit der Kopie zurück. Rot ohne Änderung: b sprang auf Etappe 1 (`fq3-*`, `fq3-ROT-b.png`). Hinweis: ein offenes Quest-Fenster (Menü, Pause) hält die Kopie zurück; vor der Kopie schließen (ein `Escape`, ein zweites öffnet das Journal).
+
+### FQ4 Weltkopie lässt ihre erledigte Fest-Quest stehen
+- Schritte: b hat die Quest erledigt (`complete`), a hat sie aktiv. `mp_lab_resync` auf b.
+- Erwartet: b: `done` true, nicht aktiv. Ohne die Änderung (rot): b hat sie aktiv und nicht erledigt.
+- Ergebnis 08.12.2026: grün (b `done` true, nicht aktiv, a aktiv, Fakten von b 0/1 bleiben). Rot ohne Änderung: b aktiv auf Etappe 1, nicht erledigt (`fq4-*`, `fq4-ROT-b.png`).
+- Nachlauf 08.12.2026 (Labor 7, zusammengeführter Stand: release/1.0 plus s05 plus s25-fest, Relay von release/1.0, Review-Befund 7): FQ1, FQ3, FQ4 grün. FQ1: b Etappe 1, Fakten `in_progress` 1 und `complete` 0, a erledigt (0 und 1). FQ3: b blieb auf Etappe 0 (a auf 1), Weltkopie angenommen (Relay-Log „World snapshot complete → apply requested“, keine Datei `mp_apply_world` danach). FQ4: b `done` true, nicht aktiv, a aktiv, Fakten von b 0/1 bleiben. FQ1b nicht neu gelaufen (Spiegel von FQ1).
+### FQ5 Wiedereintritt der Joinerin am Festtag (offen, Review-Befund 6)
+- Schritte: Joinerin hat am Festtag ihre Fest-Quest laufend, verlässt die Sitzung und tritt wieder bei (Weltkopie, Figur im Host-Stand S49).
+- Erwartet: ihre Fest-Quest steht danach auf ihrer Etappe (nicht zurückgesetzt, nicht die des Hosts). Die Figur im Host-Stand trägt kein Questbuch; der temporäre Stand der Joinerin hält die Fest-Quest. Nicht gelaufen; mit dem offenen Fall „Laden über den Titel“ nachholen.

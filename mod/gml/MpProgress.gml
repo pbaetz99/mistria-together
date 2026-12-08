@@ -101,6 +101,11 @@ function mp_prog_personal_rule(_name) {
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
                 "has_ever_fainted")) { return true; }
     if (string_copy(_name, 1, 4) == "rjt_") { return true; }
+    // a festival quest is each player's own (E15): the host's start and end must not flip her quest facts (QuestLog.gml:18, 39)
+    if (string_copy(_name, 1, 6) == "quest_") {
+        if (string_ends_with(_name, "_in_progress")) { return mp_ql_is_festival(string_copy(_name, 7, string_length(_name) - 18)); }
+        if (string_ends_with(_name, "_complete")) { return mp_ql_is_festival(string_copy(_name, 7, string_length(_name) - 15)); }
+    }
     // NPC schedule simulation runs on each machine; do not overwrite it
     return string_ends_with(_name, "_eating")
         || string_ends_with(_name, "_drinking")
@@ -1377,6 +1382,28 @@ function mp_prog_snap_num(_k, _bal, _acks) {
     _n.last = mp_prog_num_get(_k);
 }
 
+// Her own festival quests (running objects, finished ones with their time), taken out of the quest book before the host's copy replaces it.
+function mp_prog_festival_keep() {
+    var _out = { active: [], done: [] };
+    var _ks = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (mp_ql_is_festival(_ks[_i])) { array_push(_out.active, { q: _ks[_i], aq: QUEST_LOG.active.get(_ks[_i]) }); }
+    }
+    var _ds = QUEST_LOG.completed.keys();
+    for (var _j = 0; _j < array_length(_ds); _j++) {
+        if (mp_ql_is_festival(_ds[_j])) { array_push(_out.done, { q: _ds[_j], ts: QUEST_LOG.completion_timestamps.get(_ds[_j]) }); }
+    }
+    return _out;
+}
+
+function mp_prog_festival_restore(_own) {
+    for (var _i = 0; _i < array_length(_own.active); _i++) { QUEST_LOG.active.insert(_own.active[_i].q, _own.active[_i].aq); }
+    for (var _j = 0; _j < array_length(_own.done); _j++) {
+        QUEST_LOG.completed.insert(_own.done[_j].q);
+        QUEST_LOG.completion_timestamps.insert(_own.done[_j].q, _own.done[_j].ts);
+    }
+}
+
 function mp_progress_snapshot_apply(_snap) {
     var _p = _snap[$ "progress"];
     if (_p == undefined || mp_is_host()) { return; }
@@ -1385,15 +1412,19 @@ function mp_progress_snapshot_apply(_snap) {
     try { mp_prog_snap_num("r", _p.renown, _p.acks.r); } catch (_e2) { mp_prog_err("snap_renown", _e2); }
     try {
         mp_strip_turn_in_boxes(); // before start(): stale boxes would trip initialize_requirements_on_task asserts
+        var _own = mp_prog_festival_keep(); // festival quests are each player's own (E15): the copy neither takes hers nor brings the host's
         QUEST_LOG.active.clear();
         QUEST_LOG.completed.clear();
         QUEST_LOG.completion_timestamps.clear();
+        mp_prog_festival_restore(_own); // right after the clears: a throw below (broken copy) must not cost her festival quests
         for (var _d = 0; _d < array_length(_p.done); _d++) {
+            if (mp_ql_is_festival(_p.done[_d])) { continue; }
             QUEST_LOG.completed.insert(_p.done[_d]);
             QUEST_LOG.completion_timestamps.insert(_p.done[_d], _p.done_ts[$ _p.done[_d]]);
         }
         var _an = struct_get_names(_p.active);
         for (var _a = 0; _a < array_length(_an); _a++) {
+            if (mp_ql_is_festival(_an[_a])) { continue; }
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
