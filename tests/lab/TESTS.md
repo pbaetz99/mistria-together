@@ -2029,6 +2029,18 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|erro
 - Schritte: Ein Sammelfest wie in den Fest-Fällen (T-Gruppe Dorfbewohner/Feste) durchspielen.
 - Erwartet: keine Partner-Hinweise für die Fest-Quest, kein gemeinsamer Zähler, jede Maschine wertet ihr Ergebnis selbst; Stufe und Preis wie in 4.7.
 - Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
+- Ergebnis 08.12.2026 (s25): Fest-Quest bleibt persönlich (Zustand beider Seiten gemessen, kein Hinweis); die Fest-Quests selbst (Aufgabe 3) warten auf Tor E15.
+
+### TR1 bis TR4 Offenes Abgabefenster, Partner rückt die Quest weiter (S25)
+- Hilfe: `mp_lab_qopen <q>` hält das lebende Quest-Objekt wie ein offenes Abgabefenster, `mp_lab_qclick` löst später die Abgabe darauf aus, `mp_lab_qstat <q>` liest Gold, Etappe, aktiv, erledigt.
+- TR1: Quest mit zwei Etappen aktiv. b öffnet (`qopen`), a gibt Etappe 0 ab, b klickt (`qclick`). Erwartet: Etappe 1 bleibt Etappe 1, nichts wird übersprungen, kein Fenster „abgeschlossen“, Probe `quest_stale` 1.
+- TR2: wie TR1 mit Abgabekiste (`repair_the_mill`): das Fenster hält den Knoten der Kiste, a rückt weiter, b klickt. Erwartet: kein Fehler `bad object undefined` (QuestLog.gml:108).
+- TR3: Quest mit Gold und Gegenstand, b öffnet, a gibt ab und bekommt die Belohnung, b klickt. Erwartet: Gold einmal, b behält ihre Gegenstände, kein zweites Fenster mit Belohnung.
+- TR4: beide geben dieselbe Etappe zugleich ab (wie QS6). Erwartet: Regel 4.8, die Abgabe des Hosts zählt; Gold einmal.
+- Ergebnis 08.12.2026 (Labor 3, Spur s25): ohne die Änderung TR1 (Etappe übersprungen, Quest bei beiden erledigt), TR2 (Fehler) und TR3 (Gold 700 auf 740 auf 780, Beeren von b 5 auf 0) rot; mit ihr alle vier grün. Bericht `runs/2026-12-08-s25.md`.
+- TR5 (Review): Hinweis bei veralteter Abgabe. b `qopen`, a gibt ab, b `qclick`. Erwartet: Toast "This quest step is already done. Nothing was handed in.", Probe `quest_stale` 1, nichts ausgezahlt.
+- TR6 (Review): Etappe vom Netz prüfen. `mp_lab_qg_ev <quest> <st>` auf b mit 0, -1, "abc", 1.5, 99999, 4 (mehr als Etappen): Etappe bleibt, kein Fehler; mit 1 rückt sie vor. Rot ohne die Prüfung: 1.5 setzt Etappe 1.5, 99999 setzt Etappe 99999.
+- Ergebnis 08.12.2026 (Labor 3, Review-Lauf auf dem gemergten Baum, zwei echte Spiele): TR5 grün (Bild gesehen, Probe 1). TR6 rot ohne Prüfung (Etappe 1.5 und 99999), grün mit. Regression auf demselben Stand: QL1 (a und b je 1 Gegenstand, `ql_sent` 1, `ql_got` 1), QL3 (je 1, `ql_dup` 1, `qown_settle` 1), QL4 (1) mehrstufig (Zwischenbelohnung 5 Stück bei b, Abschluss ohne Ereignis, Etappen 0 bis 2 bei b mit), QL4 (2) Trennung: b bekommt nichts nachgeliefert (bekannte Grenze, kein Fehler), Q1 (Warten, `qh` gesetzt, `qloc` -7777), Q2 (Szene auf beiden, Quest erledigt, Gold 700 auf 800 auf beiden), Q6 (fremde Szene, Quest bleibt Etappe 0, Gold gleich): bestanden. Nicht gelaufen: Q3, Q4, Q5, Q7, QL2, QL5, QL6, Story-Teil.
 
 ## Play over Steam als Standard (Zweig feat/b48-steam, Labor 8, Port 7785) – im Labor gelaufen (07.12.2026), ohne Steam
 

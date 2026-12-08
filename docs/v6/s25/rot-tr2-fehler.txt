@@ -1,0 +1,4 @@
+TR2 rot (Stand 6a38c68, ohne Fix): Klick auf das gehaltene Quest-Objekt nach Partner-Abschluss
+Meldung des Debug-Agenten: runtime error: bad object `undefined`
+Stapel: QuestLog.gml:108 <- MpHooks.gml:95 (mp_hook_quest_progress) <- MpLab.gml (mp_lab_qclick)
+Folge: Truhe des Joiners schon gelöscht, Abgabe schlägt fehl (Spiel läuft weiter, kein Absturz)
