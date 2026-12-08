@@ -72,6 +72,9 @@ test('HS17: a part of another epoch is refused', () => {
     assert.equal(accept(h, part('day', 1, day(), { ep: 'deadbeef' })).why, 'epoch');
     assert.equal(accept(h, part('day', 1, day(), { ep: undefined })).why, 'epoch');
     assert.equal(h.max, 0);
+    // Counters of another epoch are another numbering: they must not end a wait of this one (seen in the lab: 50 against 46).
+    accept(h, part('day', 50, day(), { ep: 'deadbeef' }));
+    assert.equal(h.seen, 0);
 });
 
 test('HS10: an unknown section is refused', () => {
@@ -125,4 +128,12 @@ test('the key is the installation id or the Steam key, nothing else', () => {
     assert.equal(g.mt_fhn_valid_key('c:0123'), false);
     assert.equal(g.mt_fhn_valid_key('x:0123456789abcdef'), false);
     assert.equal(g.mt_fhn_valid_key(76561198000000042), false);
+});
+
+test('HS17: her epoch is stale once the host shows another one; no host epoch yet is not stale', () => {
+    assert.equal(g.mt_fhn_stale(EP, 'beef0002'), true);
+    assert.equal(g.mt_fhn_stale(EP, EP), false);
+    assert.equal(g.mt_fhn_stale(EP, undefined), false); // an older host, or the host has not said yet
+    assert.equal(g.mt_fhn_stale(EP, ''), false);
+    assert.equal(g.mt_fhn_stale(EP, 7), false);
 });

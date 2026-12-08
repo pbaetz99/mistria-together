@@ -46,9 +46,9 @@ function mt_fhn_accept(_h, _p, _has, _sane) {
     var _r = { ok: false, why: "", s: "", rev: 0, f: "", cal: 0, put: undefined };
     if (!is_struct(_p)) { _r.why = "not a part"; return _r; }
     var _rev = _p[$ "rev"];
-    if (mt_fh_isnum(_rev) && _rev >= 1 && _rev <= MT_FHN_REV_MAX && _rev > _h.seen) { _h.seen = _rev; }
     if (_p[$ "v"] != MT_FHN_VER) { _r.why = "version"; return _r; }
     if (!is_string(_p[$ "ep"]) || _p.ep != _h.ep) { _r.why = "epoch"; return _r; }
+    if (mt_fh_isnum(_rev) && _rev >= 1 && _rev <= MT_FHN_REV_MAX && _rev > _h.seen) { _h.seen = _rev; } // this epoch's counter: ends a wait even if the part is refused below
     var _s = _p[$ "s"];
     if (!is_string(_s) || !array_contains(mt_fh_section_names(), _s)) { _r.why = "section"; return _r; }
     _r.s = _s;
@@ -334,9 +334,19 @@ function mt_fhn_flush(_j, _f, _force = false) {
     return _n;
 }
 
+// The host shows another epoch than hers: it loaded a save while her game ran on (PLAN-HOSTSAVE section 4 step 4, HS17).
+function mt_fhn_stale(_mine, _hosts) {
+    return (is_string(_hosts) && _hosts != "" && _hosts != _mine);
+}
+
+function mt_fhn_host_ep() {
+    var _p = global[$ "mp_partner"];
+    return is_struct(_p) ? _p[$ "fhe"] : undefined;
+}
+
 function mt_fhn_join_ready() {
     var _j = mt_fhn_join();
-    return (_j != undefined && mt_fh_enabled() && mt_role() == "join" && _j.ep == global[$ "mp_fh_ep_applied"]);
+    return (_j != undefined && mt_fh_enabled() && mt_role() == "join" && _j.ep == global[$ "mp_fh_ep_applied"] && !mt_fhn_stale(_j.ep, mt_fhn_host_ep()));
 }
 
 // A chest, the bin, a gift, a purchase, a turn-in (mp_hook_dirty, MpHooks.gml): bag and stats are looked at now and a moment later
@@ -354,8 +364,14 @@ function mt_fhn_bye() {
 }
 
 function mt_fhn_join_tick() {
-    if (!mt_fhn_join_ready() || !mp_partner_connected()) { return; }
     var _j = mt_fhn_join();
+    // Stale epoch: the host would refuse every part. She stops sending and asks for the world copy that carries the new epoch
+    // and her figure of the host's save (MpDay.gml asks again until it is in).
+    if (_j != undefined && mp_partner_connected() && mt_fhn_stale(_j.ep, mt_fhn_host_ep()) && global.mp_resync_wait <= 0) {
+        mp_request_world_resync();
+        global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
+    }
+    if (!mt_fhn_join_ready() || !mp_partner_connected()) { return; }
     _j.frames += 1;
     mt_fhn_write(_j);
     if (mp_asleep() || mp_world_apply_pending() || global[$ "mp_fade"] != undefined) { return; } // the night is hers alone until the morning state
@@ -404,6 +420,7 @@ function mt_fhn_fill(_s) {
         if (mp_is_host()) {
             var _h = global[$ "mp_fhn_h"];
             if (_h != undefined && _h.ep == mt_fh_epoch() && _h.q > 0) { _s.fhq = _h.q; }
+            _s.fhe = mt_fh_epoch(); // she compares it with hers (mt_fhn_stale)
             return;
         }
         if (!mt_fhn_join_ready()) { return; }
