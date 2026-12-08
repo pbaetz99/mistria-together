@@ -1047,6 +1047,31 @@ function mp_lab_partner() {
     return _g;
 }
 
+// What the interact prompt picks now (Interactable.gml): "ghost" or the villager's object name, with the candidates in the game's
+// order and the distance of each from the prompt's reach point (the game drops those beyond interact_max_radius). Own list:
+// the game keeps its collision_list.
+function mp_lab_pick_target() {
+    if global[$ "mp_lab_pick_list"] == undefined { global.mp_lab_pick_list = ds_list_create(); }
+    var _l = global.mp_lab_pick_list;
+    var _p = find_nearest_interactable(_l, obj_ari);
+    var _ax = obj_ari.x;
+    var _ay = obj_ari.y;
+    switch obj_ari.cardinal {
+        case Cardinal.East: _ax += obj_ari.interact_nudge_distance; break;
+        case Cardinal.West: _ax -= obj_ari.interact_nudge_distance; break;
+        case Cardinal.South: _ay += obj_ari.interact_nudge_distance; break;
+        case Cardinal.North: _ay -= obj_ari.interact_nudge_distance; break;
+    }
+    var _o = [];
+    for (var _i = 0; _i < ds_list_size(_l); _i++) {
+        var _c = _l[| _i];
+        var _d = -1;
+        with (_c) { if self.interactable_mode == InteractableMode.Bbox { _d = distance_to_point(_ax, _ay); } }
+        array_push(_o, object_get_name(_c.object_index) + " d" + string(_d) + " " + string(_c.has_potential_interactions()));
+    }
+    return { pick: (_p == undefined) ? "none" : object_get_name(_p.object_index), reach: obj_ari.interact_max_radius, order: _o };
+}
+
 // Give the item in toolbar slot _slot to the partner through the prompt's own functions (MpPartner.gml).
 function mp_lab_partner_give(_slot) {
     var _g = mp_lab_partner();
@@ -1668,6 +1693,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_evk", mp_lab_evk, { description: "events of kind k in the history as seq:gid" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
+        mmapi_debug_register_fn("mp_lab_pick_target", mp_lab_pick_target, { description: "what the interact prompt picks now (ghost or villager) and the candidate order" });
 
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
