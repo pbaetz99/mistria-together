@@ -6,15 +6,23 @@
 // The tab of the page that holds her (LOCATIONS[].map_location, the mine counts as the Narrows) gets its icon tinted a deeper
 // green, so the player sees from any page where to look; the tabs die with the menu, so the tint needs no cleanup on close.
 // select_location frees every hub node on each tab change, so the marker is rebuilt whenever it is found freed.
-// Nothing is created in Solo (role off) and nothing runs outside the map menu.
+// Beside her, fixed pins mark the blacksmith and the museum, and one quest pin per hub marks where an active quest wants the
+// player (the scene's room, or where the villager of the stage is now; a counter when several share a hub). The pins are built
+// per map page (select_location frees the hubs on every page change) from goals read once when the map opens, so nothing
+// is allocated per frame. The tab of another page that holds a quest goal is tinted gold. Quests without a place (gather,
+// deliver, "manual" stages) get no pin, and a scene in an open outdoor area only tints its tab; nothing is guessed. These pins work in Solo too; only her marker needs a partner.
+// Nothing runs outside the map menu.
 
 #macro MP_MAP_SLOT 11 // px: one icon slot of a hub (MapMenu.gml:201)
+#macro MP_MAP_GOAL_TINT make_color_rgb(235, 175, 40) // tab icon of a page that holds a quest goal (the partner's tab is green)
+#macro MP_MAP_QUEST_MAX_CHARS 28 // quest names on a plate (the game's longest is 36, nine in ten fit); her name keeps MP_NAMETAG_MAX_CHARS
 
 // ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
 function mp_map_on_opened(_menu) {
-    if mt_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
+    if !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
-        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
+        ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)),
+            items: mp_map_items(), pins: [], pins_gen: undefined, pins_failed: false }]);
     } catch (_e) {
         show_debug_message("[MT] map marker not installed: " + string(_e));
     }
@@ -35,19 +43,24 @@ function mp_map_loc(_p) {
     return (is_real(_l) && _l >= 0 && _l < LocationId.LEN) ? _l : -1;
 }
 
-// The hub of the shown page that holds her, or undefined (she is on another page, in the mine, or not here).
-// _lp is the watcher's own LocationPosition, refilled each frame, so nothing is allocated while the map is open.
-function mp_map_hub(_menu, _lp, _p) {
-    if _p == undefined { return undefined; }
+// The hub of the shown page that holds a place (location id and position), or undefined (it is on another page).
+// _lp is the watcher's own LocationPosition, refilled each call, so nothing is allocated while the map is open.
+function mp_map_hub_at(_menu, _lp, _loc, _x, _y) {
     var _q = global[$ "mp_map_q"]; // one queue for the whole run (find_hub_for empties it after every call); no static, the mod's GML has none elsewhere
     if _q == undefined { _q = ds_priority_create(); global.mp_map_q = _q; }
     ds_priority_clear(_q); // a call that threw halfway must not leave hubs of another page behind
-    _lp.location_id = mp_map_loc(_p);
-    _lp.pos.x = _p.x;
-    _lp.pos.y = _p.y;
-    var _loc = _menu.selected_location_id;
-    var _hub = _menu.find_hub_for(MAP_HUBS[_loc], _lp, _q, _loc);
+    _lp.location_id = _loc;
+    _lp.pos.x = _x;
+    _lp.pos.y = _y;
+    var _page = _menu.selected_location_id;
+    var _hub = _menu.find_hub_for(MAP_HUBS[_page], _lp, _q, _page);
     return (_hub == 0) ? undefined : _hub;
+}
+
+// The hub of the shown page that holds her, or undefined (she is on another page, in the mine, or not here).
+function mp_map_hub(_menu, _lp, _p) {
+    if _p == undefined { return undefined; }
+    return mp_map_hub_at(_menu, _lp, mp_map_loc(_p), _p.x, _p.y);
 }
 
 // The game's arrangement of a hub's icons (MapMenu.gml:199-236) for the icons now in it, plus _extra (the marker) last.
@@ -74,23 +87,29 @@ function mp_map_layout(_hub_node, _extra) {
     }
 }
 
+// The name plate as the world name tag builds it (MpPresence.gml mp_nametag_tick): toast box over an icon, own font, sized from the font.
+function mp_map_plate(_icon, _text) {
+    var _plate = ANCHOR.nine_slice(_icon)
+        .set_sprite(spr_ui_hud_quest_toast_box)
+        .set_align(Align.Center, Align.TopOut);
+    ANCHOR.text(_plate)
+        .set_lut(COMMON_LUT)
+        .set_align(Align.Center, Align.Middle)
+        .set_text(_text);
+    draw_set_font(ANCHOR.get_text_font());
+    _plate.set_size(string_width(_text) + 10, string_height(_text) + 6);
+    _plate.disable();
+    return _plate;
+}
+
 function mp_map_marker_build(_st, _hub_node) {
     var _name = string_copy(mt_partner_name(), 1, MP_NAMETAG_MAX_CHARS);
     var _m = ANCHOR.sprite(_hub_node)
         .set_sprite(spr_ui_generic_icon_npc_small_player)
         .set_speed(1)
         .set_color(mp_indicator_color("up"));
-    // The name plate as the world name tag builds it (MpPresence.gml mp_nametag_tick): toast box, own font, sized from the font.
-    var _plate = ANCHOR.nine_slice(_m)
-        .set_sprite(spr_ui_hud_quest_toast_box)
-        .set_align(Align.Center, Align.TopOut);
-    ANCHOR.text(_plate)
-        .set_lut(COMMON_LUT)
-        .set_align(Align.Center, Align.Middle)
-        .set_text(_name);
-    draw_set_font(ANCHOR.get_text_font());
-    _plate.set_size(string_width(_name) + 10, string_height(_name) + 6);
-    _plate.disable();
+    _m.board_set("mt_map", "partner");
+    var _plate = mp_map_plate(_m, _name);
     _st.marker = _m;
     _st.plate = _plate;
     _st.hub_node = _hub_node;
@@ -133,6 +152,7 @@ function mp_map_tab_tint(_menu, _st, _p) {
 // An error stops the marker for this map visit (it must never stop the map itself) and takes the marker down with it,
 // so the map does not keep showing her at a stale hub.
 function mp_map_think(_menu, _st) {
+    mp_map_pins_think(_menu, _st);
     if _st.failed { return; }
     try {
         var _p = mp_map_partner();
@@ -155,5 +175,152 @@ function mp_map_think(_menu, _st) {
         _st.failed = true;
         show_debug_message("[MT] map marker failed: " + string(_e));
         try { mp_map_marker_free(_st); mp_map_tab_tint(_menu, _st, undefined); } catch (_e2) { show_debug_message("[MT] map marker not freed: " + string(_e2)); }
+    }
+}
+
+// ---- Fixed places and quest goals -------------------------------------------------------------------------------------
+
+#macro MP_MAP_SMITH "blacksmith_store" // the places that always get a pin (locations.toml ids)
+#macro MP_MAP_MUSEUM "museum_entry"
+
+// The local switch for the pins and the goal tint below (not her marker): config key "map_markers", on unless set to false.
+function mp_map_pins_enabled() {
+    return (__mt_runtime()[$ "map_markers"] != false);
+}
+
+// One pin to draw: where (location id, a position for outdoor hubs, the map page of that location), what (sprite, plate text).
+// pin false keeps only the goal's page (for the tab tint): the place is known to be on that page, not where.
+function mp_map_item(_kind, _sprite, _text, _loc, _x, _y) {
+    var _page = LOCATIONS[_loc].map_location;
+    return { kind: _kind, sprite: _sprite, text: _text, loc: _loc, x: _x, y: _y, pin: true, page: (is_real(_page) && _page >= 0) ? _page : -1 };
+}
+
+// A place a quest's current stage points at, or undefined. A scene is where its room is (the middle of its area when it has
+// one; open: it has none); a villager is where the game has him now. Gather, deliver and manual stages have no place and give nothing.
+function mp_map_target_place(_t) {
+    if _t.type == QuestQueryType.Cutscene {
+        var _loc = _t.cutscene_location;
+        if !(is_real(_loc) && _loc >= 0 && _loc < LocationId.LEN) { return undefined; } // one bad goal must not end the loop over the quests
+        var _a = _t.cutscene_area;
+        var _open = (_a[0] == -infinity || _a[1] == -infinity || _a[2] == infinity || _a[3] == infinity);
+        return { loc: _loc, open: _open, x: _open ? 0 : (_a[0] + _a[2]) * 4, y: _open ? 0 : (_a[1] + _a[3]) * 4 }; // tiles are 8 px: middle = sum / 2 * 8
+    }
+    if _t.type == QuestQueryType.Npc && npc_is_unlocked(_t.npc_name) {
+        var _lp = NPCS[_t.npc_name].location_position;
+        if _lp != undefined && is_real(_lp.location_id) && _lp.location_id >= 0 && _lp.location_id < LocationId.LEN { return { loc: _lp.location_id, open: false, x: _lp.pos.x, y: _lp.pos.y }; }
+    }
+    return undefined;
+}
+
+// Read once when the map opens: the two fixed places, then one item per goal of every active quest's current stage.
+function mp_map_items() {
+    var _out = [];
+    if !mp_map_pins_enabled() { return _out; }
+    try {
+        var _smith = string_to_location_id(MP_MAP_SMITH);
+        var _museum = string_to_location_id(MP_MAP_MUSEUM);
+        array_push(_out, mp_map_item("smith", spr_ui_hud_info_building_icon, local_get(LOCATIONS[_smith].name), _smith, 0, 0));
+        array_push(_out, mp_map_item("museum", spr_ui_generic_museum_sub_icon, local_get(LOCATIONS[_museum].name), _museum, 0, 0));
+        var _names = QUEST_LOG.active.keys();
+        for (var _i = 0; _i < array_length(_names); _i++) {
+            var _aq = QUEST_LOG.active.get(_names[_i]);
+            if _aq.current_stage >= _aq.quest.tasks.count() { continue; }
+            var _qt = _aq.quest.tasks.get(_aq.current_stage).query_targets;
+            for (var _j = 0; _j < _qt.count(); _j++) {
+                var _pl = mp_map_target_place(_qt.get(_j));
+                if _pl == undefined { continue; }
+                var _it = mp_map_item("quest", spr_ui_hud_quest_toast_icon, string_copy(local_get(_aq.quest.name), 1, MP_MAP_QUEST_MAX_CHARS), _pl.loc, _pl.x, _pl.y);
+                // An open area on an outdoor page names no spot, and the hub nearest the page's corner would be a guess: no pin, tint only.
+                if _pl.open && _it.page == _pl.loc { _it.pin = false; }
+                array_push(_out, _it);
+                break; // one place per quest
+            }
+        }
+    } catch (_e) {
+        show_debug_message("[MT] map pins not read: " + string(_e));
+    }
+    return _out;
+}
+
+function mp_map_pin_free_all(_st) {
+    for (var _i = 0; _i < array_length(_st.pins); _i++) {
+        var _n = _st.pins[_i].node;
+        if !_n.marked_for_death { ANCHOR.free_node(_n); }
+    }
+    _st.pins = [];
+}
+
+function mp_map_pin_build(_st, _hub_node, _kind, _sprite, _text) {
+    var _n = ANCHOR.sprite(_hub_node).set_sprite(_sprite);
+    _n.board_set("mt_map", _kind);
+    array_push(_st.pins, { node: _n, plate: mp_map_plate(_n, _text), shown: false, hub_node: _hub_node });
+}
+
+// The pins of the shown page: built again whenever select_location has freed the hubs (the first hub's node is new then).
+// Quest goals in one hub share one pin, named after the first quest, with the number of the others.
+function mp_map_pins_build(_menu, _st) {
+    mp_map_pin_free_all(_st);
+    var _page = _menu.selected_location_id;
+    var _quests = [];
+    var _hubs_used = [];
+    for (var _i = 0; _i < array_length(_st.items); _i++) {
+        var _it = _st.items[_i];
+        if _it.page != _page || !_it.pin { continue; }
+        var _hub = mp_map_hub_at(_menu, _st.pos, _it.loc, _it.x, _it.y);
+        if _hub == undefined { continue; }
+        array_push(_hubs_used, _hub.node);
+        if _it.kind != "quest" {
+            mp_map_pin_build(_st, _hub.node, _it.kind, _it.sprite, _it.text);
+            continue;
+        }
+        var _e = undefined;
+        for (var _k = 0; _k < array_length(_quests); _k++) { if _quests[_k].hub == _hub { _e = _quests[_k]; break; } }
+        if _e == undefined { array_push(_quests, { hub: _hub, it: _it, n: 0 }); } else { _e.n += 1; }
+    }
+    for (var _k = 0; _k < array_length(_quests); _k++) {
+        var _q = _quests[_k];
+        mp_map_pin_build(_st, _q.hub.node, "quest", _q.it.sprite, (_q.n == 0) ? _q.it.text : mt_tr("map_quest_more", [_q.it.text, _q.n]));
+    }
+    for (var _h = 0; _h < array_length(_hubs_used); _h++) { mp_map_layout(_hubs_used[_h], undefined); }
+}
+
+// Tab icons of the pages that hold a quest goal, tinted while the page is not the shown one (her tab keeps her colour).
+function mp_map_goal_tint(_menu, _st) {
+    for (var _i = 0; _i < array_length(_st.items); _i++) {
+        var _it = _st.items[_i];
+        if _it.kind != "quest" || _it.page < 0 { continue; }
+        var _tab = _menu.tab_nodes.get(_it.page);
+        var _icon = (_tab == undefined || _tab.marked_for_death) ? undefined : _tab.board_get("icon");
+        if _icon == undefined || _icon == _st.tab_icon { continue; }
+        var _away = (_it.page != _menu.selected_location_id);
+        _icon.set_color(_away ? MP_MAP_GOAL_TINT : c_white);
+        if _away { _icon.set_alpha(1); }
+    }
+}
+
+// Every frame: rebuild the pins when the page changed, show a plate on the pin under the mouse (all of them on a gamepad).
+// Its own error stop, so a pin fault never takes down her marker.
+function mp_map_pins_think(_menu, _st) {
+    if _st.pins_failed || array_length(_st.items) == 0 { return; }
+    try {
+        var _hubs = MAP_HUBS[_menu.selected_location_id];
+        var _gen = (array_length(_hubs) == 0) ? undefined : _hubs[0].node;
+        if _gen != _st.pins_gen {
+            mp_map_pins_build(_menu, _st);
+            _st.pins_gen = _gen;
+        }
+        mp_map_goal_tint(_menu, _st);
+        for (var _i = 0; _i < array_length(_st.pins); _i++) {
+            var _pin = _st.pins[_i];
+            var _show = ON_GAMEPAD || ANCHOR.point_in_node(_pin.node, MOUSE_GUI_X, MOUSE_GUI_Y);
+            if _show != _pin.shown {
+                _pin.plate.set_enabled(_show);
+                _pin.shown = _show;
+            }
+        }
+    } catch (_e) {
+        _st.pins_failed = true;
+        show_debug_message("[MT] map pins failed: " + string(_e));
+        try { mp_map_pin_free_all(_st); } catch (_e2) { show_debug_message("[MT] map pins not freed: " + string(_e2)); }
     }
 }
