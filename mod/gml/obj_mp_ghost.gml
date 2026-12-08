@@ -191,11 +191,11 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             if self.mp_use_offscreen { try { obj_ari.par.render_offscreen(); } catch (_e2) {} }
             self.mp_render_fails += 1;
             if self.mp_render_fails == 1 {
-                show_debug_message("[MOMI-MP] ghost render failed: " + string(_e));
+                show_debug_message("[MT] ghost render failed: " + string(_e));
             }
             if self.mp_render_fails >= 10 {
                 self.mp_render_broken = true;
-                show_debug_message("[MOMI-MP] ghost rendering disabled this session.");
+                show_debug_message("[MT] ghost rendering disabled this session.");
             }
         }
     },

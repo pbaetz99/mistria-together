@@ -1,6 +1,6 @@
 # Momi Multiplayer Relay
 
-MomiMpRelay is a .NET 10 console relay for multiplayer state and world-snapshot data between Fields of Mistria game instances. It uses LiteNetLib for reliable ordered UDP transport and shared files for communication with the game.
+mt-relay is a .NET 10 console relay for multiplayer state and world-snapshot data between Fields of Mistria game instances. It uses LiteNetLib for reliable ordered UDP transport and shared files for communication with the game.
 
 ## Requirements
 
@@ -12,25 +12,25 @@ MomiMpRelay is a .NET 10 console relay for multiplayer state and world-snapshot 
 Build the solution:
 
 ```text
-dotnet build MomiMpRelay.slnx
+dotnet build MistriaTogether.slnx
 ```
 
 Run automatic mode, which follows the game's `mp_control.json` file:
 
 ```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj
+dotnet run --project MistriaTogether.Relay/MistriaTogether.Relay.csproj
 ```
 
 Run a host explicitly:
 
 ```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- host --port 7777
+dotnet run --project MistriaTogether.Relay/MistriaTogether.Relay.csproj -- host --port 7777
 ```
 
 Run a client explicitly:
 
 ```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7777
+dotnet run --project MistriaTogether.Relay/MistriaTogether.Relay.csproj -- join 192.168.1.5 --port 7777
 ```
 
 Use `--code <c>` to set the join code. Host and joiner must use the same code. In automatic mode the code comes from the optional `join_code` string in `mp_control.json`, and `--code` overrides the file. **The relay refuses to host or join with no code or with the old default `momi-mp`**: it exits with status `code_needed` and the Co-op tab asks for an invite code. A code with fewer than 10 characters or fewer than 5 different ones is allowed but logged as weak (the Co-op tab offers "New invite code", which makes one like `k7m2-q9xr-t4vw`). Over UDP the code never goes out: the connect request carries only the protocol version (`momi-mp-udp/2`), and both sides prove the code with SRP-6a as the first thing in the session. A host with an older version cannot tell a new joiner's version from a wrong code, so the joiner then shows `wrong_code`; its text also names a different co-op version.
@@ -40,8 +40,8 @@ Guessing the code online is limited the same way on UDP and Steam by one `Handsh
 The joiner stops asking a host after 3 `wrong_code` answers (Steam: per host, so it moves on to the next friend; UDP: the one host) and shows the status until the code is fixed.
 
 ```text
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- host --port 7777 --code blue-heron
-dotnet run --project MomiMpRelay/MomiMpRelay.csproj -- join 192.168.1.5 --port 7777 --code blue-heron
+dotnet run --project MistriaTogether.Relay/MistriaTogether.Relay.csproj -- host --port 7777 --code blue-heron
+dotnet run --project MistriaTogether.Relay/MistriaTogether.Relay.csproj -- join 192.168.1.5 --port 7777 --code blue-heron
 ```
 
 Use `--dir <path>` to override the relay directory or `--instance <id>` to target an instance-specific directory.
@@ -58,7 +58,7 @@ The repository separates tests by speed and purpose.
 
 ### Unit Tests
 
-Project: `MomiMpRelay.Tests`
+Project: `MistriaTogether.Relay.Tests`
 
 These tests run quickly and do not start network processes. They cover:
 
@@ -74,14 +74,14 @@ These tests run quickly and do not start network processes. They cover:
 Run them with:
 
 ```text
-dotnet test MomiMpRelay.Tests/MomiMpRelay.Tests.csproj
+dotnet test MistriaTogether.Relay.Tests/MistriaTogether.Relay.Tests.csproj
 ```
 
 The unit project uses xUnit and Moq.
 
 ### Integration Tests
 
-Project: `MomiMpRelay.IntegrationTests`
+Project: `MistriaTogether.Relay.IntegrationTests`
 
 These tests launch real relay processes and communicate over loopback UDP. They cover:
 
@@ -104,23 +104,23 @@ These tests launch real relay processes and communicate over loopback UDP. They 
 Run them separately with:
 
 ```text
-dotnet test MomiMpRelay.IntegrationTests/MomiMpRelay.IntegrationTests.csproj
+dotnet test MistriaTogether.Relay.IntegrationTests/MistriaTogether.Relay.IntegrationTests.csproj
 ```
 
-They are included in `MomiMpRelay.slnx` and therefore run with the normal solution test command.
+They are included in `MistriaTogether.slnx` and therefore run with the normal solution test command.
 
 ### Stress Tests
 
-Project: `MomiMpRelay.StressTests`
+Project: `MistriaTogether.Relay.StressTests`
 
 Note: these scenarios connect four or more clients and predate the two-player limit (`RelayLimits.MaxPlayers`); they fail until they are reduced to one client.
 
-Stress tests launch multiple real relay clients and apply sustained rapid state updates, repeated reconnects, and higher client counts. They are deliberately excluded from `MomiMpRelay.slnx` so routine builds and test runs remain fast and deterministic.
+Stress tests launch multiple real relay clients and apply sustained rapid state updates, repeated reconnects, and higher client counts. They are deliberately excluded from `MistriaTogether.slnx` so routine builds and test runs remain fast and deterministic.
 
 Run the stress profile explicitly:
 
 ```text
-dotnet test MomiMpRelay.StressTests/MomiMpRelay.StressTests.csproj --filter Category=Stress
+dotnet test MistriaTogether.Relay.StressTests/MistriaTogether.Relay.StressTests.csproj --filter Category=Stress
 ```
 
 The default profile runs five scenarios:
@@ -142,19 +142,19 @@ $env:MOMI_STRESS_HIGH_UPDATES = "5000"
 $env:MOMI_STRESS_SLOW_CLIENTS = "6"
 $env:MOMI_STRESS_SLOW_UPDATES = "1000"
 $env:MOMI_STRESS_SOAK_SECONDS = "60"
-dotnet test MomiMpRelay.StressTests/MomiMpRelay.StressTests.csproj --filter Category=Stress
+dotnet test MistriaTogether.Relay.StressTests/MistriaTogether.Relay.StressTests.csproj --filter Category=Stress
 ```
 
-The stress project is intended for occasional manual or scheduled runs. It is excluded from `MomiMpRelay.slnx` so normal builds and test runs remain fast and deterministic.
+The stress project is intended for occasional manual or scheduled runs. It is excluded from `MistriaTogether.slnx` so normal builds and test runs remain fast and deterministic.
 
 ## Project Structure
 
 ```text
-MomiMpRelay.slnx
+MistriaTogether.slnx
 README.md
 REFACTOR_TODO.md
-MomiMpRelay/
-  MomiMpRelay.csproj
+MistriaTogether.Relay/
+  MistriaTogether.Relay.csproj
   Program.cs
   Configuration/
     RelayDirectories.cs
@@ -187,14 +187,14 @@ MomiMpRelay/
   Status/
     StatusReporter.cs
   Steam/                   (Steam transport, see "Steam transport")
-MomiMpRelay.Tests/
-  MomiMpRelay.Tests.csproj
+MistriaTogether.Relay.Tests/
+  MistriaTogether.Relay.Tests.csproj
   *Tests.cs
-MomiMpRelay.IntegrationTests/
-  MomiMpRelay.IntegrationTests.csproj
+MistriaTogether.Relay.IntegrationTests/
+  MistriaTogether.Relay.IntegrationTests.csproj
   RelayIntegrationTests.cs
-MomiMpRelay.StressTests/
-  MomiMpRelay.StressTests.csproj
+MistriaTogether.Relay.StressTests/
+  MistriaTogether.Relay.StressTests.csproj
   RelayStressTests.cs
 ```
 
@@ -242,12 +242,12 @@ Instead of IP and port, two friends can connect over Steam (`ISteamNetworkingMes
 - Joiner: `join` without an address, `join steam`, or the box in the menu. It finds the Steam friend who is playing app 2142790 (`--partner <steamid64>` pins one account).
 - Steam messages have no connection, so `Steam/SteamWire.cs` adds one: Hello / Challenge / Auth / Accept / Reject(reason) / Ping / Bye, bytes `0x10..0x16`; relay packets stay below `0x10`. The join code never goes out: both sides prove it with a PAKE, SRP-6a from BouncyCastle.Cryptography (pinned 2.6.2, MIT), plus key-confirmation MACs bound to both SteamIDs (`Steam/SteamHandshake.cs`). A friend who sends Hello or records a handshake cannot test code guesses offline; each guess costs an online Auth, throttled by a lockout. Nothing else is processed before that. Wrong code and full session report like on UDP.
 - Only Steam friends get a session. Messages are capped at 512 KiB (Steam's limit); a full send buffer (`LimitExceeded`) is waited out. A Steam peer gets `out.json` only on change and at most 10 per second (`StateSendGate`).
-- The Steam library (`libsteam_api.so` / `steam_api64.dll`) is the game's own, found in `--game-dir`, `MOMI_GAME_DIR`, next to the relay, or in the Steam library folders. It is never shipped. Steamworks.NET is not used (its startup asks for interfaces the game's SDK lacks, e.g. `GetISteamGameSearch`): `Steam/SteamFlat.cs` binds the 33 flat-API functions the relay calls, by name, from that library. If one is missing the relay logs one line and Steam stays off (no retries). `MomiMpRelay steam-exports` lists which of them a library has, without starting Steam (writes `steam-exports.txt` too).
+- The Steam library (`libsteam_api.so` / `steam_api64.dll`) is the game's own, found in `--game-dir`, `MOMI_GAME_DIR`, next to the relay, or in the Steam library folders. It is never shipped. Steamworks.NET is not used (its startup asks for interfaces the game's SDK lacks, e.g. `GetISteamGameSearch`): `Steam/SteamFlat.cs` binds the 33 flat-API functions the relay calls, by name, from that library. If one is missing the relay logs one line and Steam stays off (no retries). `mt-relay steam-exports` lists which of them a library has, without starting Steam (writes `steam-exports.txt` too).
 - In auto mode the "Play over Steam" box only opens or closes the Steam door of the running host (`Steam/SteamDoor.cs`); UDP peers stay. A rewritten `mp_control.json` restarts the session only when mode, port, join code (host) or mode, address/Steam, port, join code (joiner) changed.
 - Steam is started only when needed (the game runs: `out.json` or `mp_control.json` written within 30 s) and let go of 60 s after the game is gone, so the relay does not show as "playing" afterwards.
 - Invitations (`docs/PLAN-STEAM-INVITE.md`, not yet run on two PCs): a hosting relay sets the rich-presence keys `connect` ("momi1 <SteamID64>", no secret) and `status`, so friends see "Join Game". `Steam/SteamInviteHost.cs` writes `steam_friends.json` (online friends, list `rev`), takes `steam_invite_req.json` (`rev`, `index`, `seq`: a row, never a SteamID) and answers in `steam_invite_ack.json`; it calls `InviteUserToGame` with "momi1 <SteamID64> <token>". The token (128 bits, 10 minutes, bound to that friend, used once) lives in memory and in the invitation only; the host answers that friend's Hello with a key made from it instead of the join code (no protocol change; a friend without a token still needs the code, and 5 wrong tries lock a friend out for 30 s).
 - The guest side (`Steam/SteamInviteListener.cs`): with mode off and the Steam box ticked, while the game shows life (`out.json`, `mp_control.json` or `mp_alive` younger than 30 s), the relay holds Steam, accepts friends' session requests and waits for callback 337 (Join Game / invitation), or for the launch command line Steam started the game with. A valid string from a friend becomes `steam_invite.json` (`seq`, `from`, `token` as true/false; the token itself stays in memory). "Join" in the game writes `invite` (that `seq`) into `mp_control.json`; the relay then joins that host with the invitation's key and pins it (`steam_partner.txt`). The wait session ends before a host or join session opens.
-- `MomiMpRelay steam-probe` checks Steam between two PCs without the game; see `docs/STEAM-TEST.md`.
+- `mt-relay steam-probe` checks Steam between two PCs without the game; see `docs/STEAM-TEST.md`.
 
 ### Limits and peer validation
 

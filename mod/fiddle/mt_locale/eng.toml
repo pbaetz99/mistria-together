@@ -1,0 +1,200 @@
+# Multiplayer - English.
+#
+# This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/mt_locale/<lang>.toml and translate the right-hand values.
+# <lang> is the game's language code: eng, spa, fra, jpn, kor, rus, zh-Hans,
+# zh-Hant, or any language code a mod has registered.
+#
+# Keep every "{}" - it is filled in with a number or name at runtime.
+# Any key you leave out falls back to this English text.
+
+# Settings menu tab
+category               = "Co-op"
+subtitle               = "Play on one farm together."
+
+# Settings rows
+row_status             = "Status"
+row_role               = "Farm"
+row_host_ip            = "Host's address"
+row_join_code          = "Invite code"
+row_new_code           = "New invite code"
+row_code_tip           = "Tip"
+row_steam              = "Play over Steam"
+row_steam_off          = "Get Steam invites"
+row_invite_friend      = "Invite a Steam friend"
+row_show_status        = "Show partner status"
+row_port               = "Port"
+row_interval           = "Sync interval"
+# Test lab only
+row_instance           = "Instance"
+row_sync_world         = "Sync world (Join)"
+
+# Popups
+popup_role             = "Choose how to play"
+popup_invite           = "Invite a friend"
+popup_host_ip          = "Host's address"
+popup_join_code        = "Invite code (ask the host)"
+popup_join_code_host   = "Invite code (tell your partner)"
+popup_port             = "Port"
+popup_interval         = "Sync every N frames (1-30)"
+
+# Note under the rows
+note_hard_save         = "A backup of your own farm is saved before you join."
+
+# Invite code value when empty
+join_code_empty        = "not set"
+
+# Tip under the invite code when it is short or simple (host only)
+hint_code_weak         = "This code is easy to guess. Tap New invite code for a stronger one."
+
+# Text on the black screen while the farm is taken over ({} = the partner's name; same ending as the game's "Loading...")
+join_loading           = "Joining {}'s farm..."
+wake_loading           = "Waking up..."
+resync_loading         = "Catching up with {}'s farm..."
+
+# "Next Day" button while the partner is still awake ({} = their name)
+eod_waiting            = "Waiting for {}..."
+
+# Bed while the partner is still up (you can get up again)
+bed_wait               = "The night starts when you're both in bed."
+bed_waiting            = "Waiting for your partner... Interact or move to get up."
+
+# Toasts when the partner comes, goes or drops out ({} = their name)
+toast_joined           = "{} joined your farm."
+toast_left             = "{} left the farm."
+toast_lost             = "Lost connection to {}. Waiting for them to come back..."
+toast_back             = "Back with {}."
+toast_went_to_bed      = "{} went to bed."
+
+# Updates of the mod and the connection program, shown once each ({} = the new version)
+toast_update_ready     = "An update is ready. It installs when you close the game."
+toast_updated          = "Updated to {}."
+toast_update_failed    = "The update did not work. Your old version is kept."
+
+# Closing the farm: the host is asked, the guest is told ({} = the partner's name)
+quit_title             = "Close the farm?"
+quit_body              = "{} will be disconnected."
+quit_close             = "Close farm"
+quit_keep              = "Keep open"
+closed_title           = "{} closed the farm."
+gone_title             = "Can't reach {}'s farm anymore."
+closed_body            = "You can keep playing on your own."
+closed_back            = "Back to title"
+closed_alone           = "Keep playing alone"
+
+# Toast when the other player gives you an item ({} = their name)
+gift_received          = "{} gave you a gift!"
+
+# Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
+invite_in_game         = "{} (in game)"
+invite_none            = "No Steam friends online"
+invite_no_steam        = "Can't reach Steam. Check that Steam is running, then try again."
+invite_sent            = "Invite sent to {}."
+invite_failed          = "Couldn't invite {}. Check that Steam is running."
+invite_stale           = "The list changed. Open it again."
+# Steam invites. Guest: the window when a friend invites you ({} = their name; the code line is for an invitation without a key)
+join_invite_title      = "Join {}'s farm?"
+join_invite_body       = "{} invited you over Steam. Your game will load their farm."
+join_invite_code       = "You'll need {}'s invite code."
+join_invite_no         = "Not now"
+join_invite_yes        = "Join"
+
+# Mode values
+role_off               = "Solo"
+role_host              = "Open my farm"
+role_join              = "Join a farm"
+
+# Instance value for the default (first) game
+instance_main          = "main"
+
+# Toast when a story scene waits until the other player is here too ({} = their name)
+scene_waiting          = "Waiting for {} to arrive..."
+
+# Status values
+status_solo            = "Playing solo"
+status_relay_off       = "Co-op helper isn't running"
+status_idle            = "Getting ready..."
+status_connecting      = "Looking for the farm..."
+status_connected_one   = "On {}'s farm"
+status_hosting         = "On your farm with {}"
+status_hosting_waiting = "Farm open, waiting for your partner"
+status_hosting_steam_off = "Farm open on your network. Steam isn't reachable, so a Steam friend can't join yet."
+status_code_needed_host = "Set an invite code first. Tap New invite code, or type your own."
+status_code_needed_join = "Set an invite code first. Ask the host for theirs."
+status_wrong_code      = "Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again."
+status_version_mismatch = "Your co-op mod doesn't match the host's. Install the same package on both PCs."
+status_unreachable     = "Can't reach the farm. Check the address and that the host's game is open."
+status_unreachable_steam = "Can't reach your partner's farm. Make sure their game is open."
+status_session_full    = "This farm already has a guest. Only two can play together."
+status_steam_off       = "Can't reach Steam. Start Steam. We'll connect as soon as it's up."
+status_steam_waiting   = "Ready for Steam invites"
+status_invite_expired  = "That invitation ran out. Ask your friend to invite you again."
+status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
+status_port_busy       = "Another program is using the co-op port. Close it, or change the port in Settings > Co-op, then open your farm again."
+status_error           = "Something went wrong. Trying again..."
+# Partner status in the HUD (a dot and these words; when connected: their name, or "Partner" before it has arrived)
+ind_partner            = "Partner"
+ind_lost               = "Reconnecting..."
+ind_wait               = "Waiting for partner"
+ind_look               = "Looking for the farm..."
+ind_error              = "Can't connect"
+ind_bed                = "{} is waiting in bed"
+# Toasts when the other player changes the house or the farm ({} = their name)
+house_upgraded         = "{} upgraded the house."
+house_upper            = "{} built the upper floor."
+house_look             = "{} gave the house a new look."
+farm_expanded          = "{} expanded the farm."
+recipe_gift            = "{} shared a recipe scroll with you."
+
+# Name when the other player's name has not arrived yet (used mid-sentence, so lower case; the housing toasts capitalise it at the start)
+partner_unknown        = "your partner"
+# Same, at the start of a sentence
+partner_unknown_cap    = "Your partner"
+
+# Marriage between the two players (MpMarriage.gml). {} is a name unless noted.
+ask_out         = "Ask Out"
+ask_out_q       = "{} would like to start dating you."
+propose_q       = "{} asks: Will you marry me?"
+not_ready       = "{} isn't ready yet."
+no_answer       = "{} didn't answer."
+busy            = "{} is busy right now."
+dating_now      = "You and {} are dating now."
+wedding_on      = "Your wedding is on {}."  # {} is a date
+wedding_today   = "Today is your wedding day! Stand next to {} to begin."
+vow_q           = "Ready to say \"I do\" to {}?"
+vow_yes         = "I do"
+vow_no          = "Not yet"
+married_now     = "You and {} are married!"
+morning_greet   = "Good morning, {}."
+daily_gift      = "{} left something for you."  # the small gift married partners give each other once a day
+row_bond        = "Partner"
+bond_none       = "Not together"
+bond_dating     = "Dating {}"
+bond_engaged    = "Engaged to {} (wedding {})"
+bond_married    = "Married to {}"
+
+# Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
+version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
+
+# Toast when a chest is put down where it does not fit (collision, doorway, dig site)
+chest_blocked = "Can't put a chest here."
+
+# Co-op entry in the title menu (MpTitle.gml)
+title_coop      = "Co-op"
+title_back      = "Back"
+title_wait_host = "Waiting for your partner..."
+title_wait_join = "Looking for the farm..."
+title_joined    = "Your partner joined."
+title_connected = "Connected to your partner's farm."
+title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
+title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm, with Steam running."
+
+# Setting names shown in the Mod Configs menu.
+# This section must stay at the end of the file.
+[mod_configs]
+host_ip       = "Host's address"
+join_code     = "Invite code"
+steam         = "Play over Steam"
+show_status   = "Show partner status"
+port          = "Port"
+sync_world    = "Sync world (Join)"
+sync_interval = "Sync interval (frames)"

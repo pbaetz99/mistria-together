@@ -9,7 +9,7 @@ $MomiUrl    = "https://github.com/Garethp/Mods-of-Mistria-Installer/releases/dow
 $MomiSha256 = 'db3351b49fa60671406f5718d67b3bd3b2348d8907e3c4a1a1a7fff0c39e76a9'
 
 $AppDir      = Join-Path $env:LOCALAPPDATA 'MistriaMultiplayer'
-$RelayExe    = Join-Path $AppDir 'MomiMpRelay.exe'
+$RelayExe    = Join-Path $AppDir 'mt-relay.exe'
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mistria Co-op Helper.lnk'
 
 function Step($text) { Write-Host ''; Write-Host $text -ForegroundColor Cyan }
@@ -44,10 +44,10 @@ function Find-GameDir($steam) {
     throw 'Fields of Mistria ist über Steam nicht installiert (oder noch nicht fertig geladen). Bitte zuerst installieren und einmal starten.'
 }
 
-# Every MomiMpRelay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
+# Every mt-relay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
 # the new relay would quit at once and the old version keep running.
 function Stop-OwnRelay {
-    Get-Process -Name 'MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'mt-relay','mt-relay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 500
 }
 

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>mt-relay</AssemblyName>
+    <RootNamespace>mt-relay</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The built-in update key (public, checked in by the publisher by the publisher, see tools/publish-update.sh); without the file the relay refuses every update. -->
+    <EmbeddedResource Include="Update\update-public.key" Condition="Exists('Update\update-public.key')" LogicalName="update-public.key" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MistriaTogether.Relay.Tests" />
+    <InternalsVisibleTo Include="MistriaTogether.Relay.IntegrationTests" />
+    <InternalsVisibleTo Include="MistriaTogether.Relay.StressTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- SRP-6a PAKE for the Steam handshake; exact version pinned on purpose. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <PackageReference Include="LiteNetLib" Version="2.0.0" />
+    <!-- No Steamworks.NET: the Steam flat API is bound by hand to the game's own library (Steam/SteamFlat.cs). -->
+  </ItemGroup>
+
+</Project>

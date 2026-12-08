@@ -187,7 +187,7 @@ Alle Dateien klein, ohne Geheimnisse; sie liegen im bekannten `mp_dir()`. Das Re
 
 ## Änderungen je Datei
 
-Relay (`relay/MomiMpRelay`):
+Relay (`relay/MistriaTogether.Relay`):
 
 - `Steam/SteamFlat.cs`: Bindungen `SetRichPresence`, `ClearRichPresence`, `InviteUserToGame`, `GetFriendPersonaState`, `GetLaunchCommandLine`, Zugriff `SteamApps_v009`;
   Konstante `GameRichPresenceJoinRequestedCallback = 337`.
@@ -207,10 +207,10 @@ Relay (`relay/MomiMpRelay`):
 Mod (`mod/`, nur Spiel-Teil):
 
 - `gml/MpMenu.gml`: Zeile „Invite a Steam friend“ (nur Rolle host + Steam an); das vorhandene Steam-Kästchen auch bei Rolle off, dort mit dem Text „Get Steam invites“;
-  Hilfsfunktionen zum Lesen der Friends-Datei und Schreiben der Anfrage; `deulo_mp_write_control` schreibt `invite`, wenn gesetzt.
+  Hilfsfunktionen zum Lesen der Friends-Datei und Schreiben der Anfrage; `mt_write_control` schreibt `invite`, wenn gesetzt.
 - `gml/MpPresence.gml`: in `mp_presence_off()` `mp_alive` schreiben und `steam_invite.json` abfragen; neues Fenster `mp_steam_invite_popup` (aus `mp_presence_popup`); Antwort-Hinweis aus `steam_invite_ack.json`.
-- `fiddle/deulo_multiplayer_locale/eng.toml`: neue Texte (unten).
-- Keine Änderung an `MpBoot.gml`, `manifest.json` oder Versionsmakro nötig (kein Protokollwechsel). Wer das Paket bauen will, beachtet `tools/package.sh` (Manifest und `DEULO_MP_VERSION` müssen gleich bleiben).
+- `fiddle/mt_locale/eng.toml`: neue Texte (unten).
+- Keine Änderung an `MpBoot.gml`, `manifest.json` oder Versionsmakro nötig (kein Protokollwechsel). Wer das Paket bauen will, beachtet `tools/package.sh` (Manifest und `MT_VERSION` müssen gleich bleiben).
 
 Doku: `relay/README.md` (Abschnitt „Steam transport“), `tests/lab/TESTS.md` (neuer Block S5 „Einladung über Steam“, noch nicht gelaufen), `docs/STEAM-TEST.md` (Verweis auf die Schritte unten), `docs/LIES-MICH-WINDOWS.txt` (ein Satz: Steam-Kästchen auch bei „off“ setzen, um Einladungen zu bekommen).
 
@@ -264,7 +264,7 @@ Relay mit dem Fake (`FakeSteamNetwork`, `FakeSteamApi`), keine echte Steam-Anmel
 ## Zwei-PC-Test (nur mit dem Nutzer, zwei Steam-Konten, zwei Spielkopien)
 
 Nie auf dem PC des Nutzers starten, solange er spielt. Vorbereitung: beide Konten sind Steam-Freunde; PC A (Gastgeber, Nutzer) und PC B (sie, Windows); gleiche Paketversion auf beiden
-(Ausgabe von `tools/package.sh`); Relays von Hand mit sichtbarem Fenster oder Log (`MomiMpRelay-mit-Fenster.exe`); Steam-Kästchen auf beiden an; ihr Code-Feld leer, außer wo vermerkt.
+(Ausgabe von `tools/package.sh`); Relays von Hand mit sichtbarem Fenster oder Log (`mt-relay-mit-Fenster.exe`); Steam-Kästchen auf beiden an; ihr Code-Feld leer, außer wo vermerkt.
 Bei jedem Schritt: Uhrzeit, Erwartetes, Beobachtetes in die Tabelle am Ende von `STEAM-TEST.md` schreiben.
 
 **T0 Sondierung (Phase 0), mit `steam-probe --appid 480` oder dem Spiel**

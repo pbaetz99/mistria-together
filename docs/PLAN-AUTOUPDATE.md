@@ -21,13 +21,13 @@ Sie macht nichts außer das Spiel zu schließen. Erst-Installation bleibt `Setup
 
 ## 1. Ausgangslage (aus dem Code)
 
-- **Relay:** `relay/MomiMpRelay` (.NET 10, LiteNetLib, optional Steam). Ein Prozess je `mpDir` (`%LOCALAPPDATA%\FieldsOfMistria\momi_mp`), gesichert durch ein benanntes Mutex (`Program.AcquireSingleInstance`). `mpDir` ist der Ordner, den auch der Mod als `mp_dir()` benutzt (`out.json`, `remote.json`, `mp_status.json`, `relay.log`).
+- **Relay:** `relay/MistriaTogether.Relay` (.NET 10, LiteNetLib, optional Steam). Ein Prozess je `mpDir` (`%LOCALAPPDATA%\FieldsOfMistria\momi_mp`), gesichert durch ein benanntes Mutex (`Program.AcquireSingleInstance`). `mpDir` ist der Ordner, den auch der Mod als `mp_dir()` benutzt (`out.json`, `remote.json`, `mp_status.json`, `relay.log`).
 - **Pakete** (`RelayPacketKind`): `Json` (=1, `mp_msg`-Steuernachrichten und Spielzustand), `SnapshotChunk` (=2), `CrashReport` (=3). Unbekannte Arten und unbekannte `mp_msg` werden still verworfen (`RelayPacketCodec.TryDecode`, `RelayMessageParser.ParseControl`), ein altes Relay stört sich also nicht an neuen Nachrichten.
 - **Kanal:** `ReliableOrdered`, Zustände und Schnappschüsse teilen sich dieselbe Reihenfolge. Schickte man 40 MB in einer Schleife wie beim Schnappschuss (`SendFile`), stünden alle Spielzustände minutenlang hinter den Update-Bytes. Darum zieht der Empfänger das Bündel **fensterweise** (Abschnitt 5).
 - **Crash-Berichte** reisen schon als eigene Paketart von Relay zu Relay, mit Mindestabstand und nur von einer „gebundenen“ Sitzung (`session.PlayerId is not null`). Derselbe Schutz gilt hier.
-- **Installation heute:** `tools/windows/Setup.ps1` + `Common.ps1`: Spiel über Steam-Registry, `libraryfolders.vdf` und `appmanifest_2142790.acf` finden, Spiel muss zu sein (`FieldsOfMistria*`), Mod nach `<Spiel>\mods\Multiplayer` kopieren, MOMI v0.18.0 (Windows-CLI, fester SHA256) nach `%LOCALAPPDATA%\MistriaMultiplayer\momi\` laden, mit leerer Eingabe laufen lassen, Protokoll auf `Guessed Location` = Spielordner, `compile gate: OK`, `mod(s) installed` prüfen (`Test-MomiLog`), Relay nach `%LOCALAPPDATA%\MistriaMultiplayer\MomiMpRelay.exe` kopieren, Autostart-Verknüpfung dorthin.
-- **Pakete** baut `tools/package.sh` nach `dist/` (Windows-Relay ohne Fenster, Windows-Relay mit Fenster, Linux-Relay, Mod-Ordner). Es prüft schon, dass `DEULO_MP_VERSION` zu `mod/manifest.json` passt.
-- **Ihre Installation** liegt entweder in `%LOCALAPPDATA%\MistriaMultiplayer` (Setup.bat) oder in einem Ordner, den sie selbst gewählt hat (`MomiMpRelay.exe` + `MomiMpRelay-mit-Fenster.exe`), dazu `<Spiel>\mods\Multiplayer` und MOMI v0.18.0.
+- **Installation heute:** `tools/windows/Setup.ps1` + `Common.ps1`: Spiel über Steam-Registry, `libraryfolders.vdf` und `appmanifest_2142790.acf` finden, Spiel muss zu sein (`FieldsOfMistria*`), Mod nach `<Spiel>\mods\Multiplayer` kopieren, MOMI v0.18.0 (Windows-CLI, fester SHA256) nach `%LOCALAPPDATA%\MistriaMultiplayer\momi\` laden, mit leerer Eingabe laufen lassen, Protokoll auf `Guessed Location` = Spielordner, `compile gate: OK`, `mod(s) installed` prüfen (`Test-MomiLog`), Relay nach `%LOCALAPPDATA%\MistriaMultiplayer\mt-relay.exe` kopieren, Autostart-Verknüpfung dorthin.
+- **Pakete** baut `tools/package.sh` nach `dist/` (Windows-Relay ohne Fenster, Windows-Relay mit Fenster, Linux-Relay, Mod-Ordner). Es prüft schon, dass `MT_VERSION` zu `mod/manifest.json` passt.
+- **Ihre Installation** liegt entweder in `%LOCALAPPDATA%\MistriaMultiplayer` (Setup.bat) oder in einem Ordner, den sie selbst gewählt hat (`mt-relay.exe` + `mt-relay-mit-Fenster.exe`), dazu `<Spiel>\mods\Multiplayer` und MOMI v0.18.0.
 
 ## 2. Entscheidungen
 
@@ -40,7 +40,7 @@ Sie macht nichts außer das Spiel zu schließen. Erst-Installation bleibt `Setup
 | Privater Schlüssel | `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC, Modus 600, **nie im Repo, nie in Proton Drive, nicht im PC-Backup** (Abschnitt 6). | Wer ihn hat, kann auf ihrem PC Programme ausführen. |
 | Reihenfolge der Stände | Ganzzahl `seq`, von `publish-update.sh` je Veröffentlichung um 1 erhöht. Die Versions-Zeichenkette ist nur Anzeige. | „Strikt neuer“ ohne Zeichenketten-Vergleich („5.2.0-beta3.2“), erlaubt auch ein bewusstes Zurückgehen (neues `seq`, älterer Inhalt). Verhindert das Einspielen eines alten signierten Bündels. |
 | Bündel | Eine Datei, eigenes schlichtes Format (Abschnitt 4), kein ZIP. | Kein Zip-Slip, keine Zip-Bomben, kein Fremdparser auf unvertrauten Daten; Format in rund 150 Zeilen prüfbar. |
-| Fenster-Exe | Im Bündel liegt **nur die Exe ohne Fenster**. `MomiMpRelay-mit-Fenster.exe` wird beim Installieren **abgeleitet**: Kopie mit Windows-Subsystem 2 → 3 (ein Wert im PE-Kopf), nur wenn die Datei neben dem Relay schon existiert. | Spart 40 MB je Update. Gemessen: die beiden Builds unterscheiden sich im Kopf nur an Byte 356 (Subsystem 2 gegen 3) und in der eingebetteten Verwaltungs-Assembly; der .NET-SDK setzt dasselbe Bit selbst, wenn er die Exe ohne Fenster baut. **Nicht auf Windows ausprobiert**, deshalb Rückfall: dasselbe Bündel kann die zweite Exe als eigene Datei tragen (Manifest-Feld), der Installer bleibt gleich. |
+| Fenster-Exe | Im Bündel liegt **nur die Exe ohne Fenster**. `mt-relay-mit-Fenster.exe` wird beim Installieren **abgeleitet**: Kopie mit Windows-Subsystem 2 → 3 (ein Wert im PE-Kopf), nur wenn die Datei neben dem Relay schon existiert. | Spart 40 MB je Update. Gemessen: die beiden Builds unterscheiden sich im Kopf nur an Byte 356 (Subsystem 2 gegen 3) und in der eingebetteten Verwaltungs-Assembly; der .NET-SDK setzt dasselbe Bit selbst, wenn er die Exe ohne Fenster baut. **Nicht auf Windows ausprobiert**, deshalb Rückfall: dasselbe Bündel kann die zweite Exe als eigene Datei tragen (Manifest-Feld), der Installer bleibt gleich. |
 | MOMI | Aus `%LOCALAPPDATA%\MistriaMultiplayer\momi\ModsOfMistriaInstaller-cli.exe` (derselbe Ort wie Setup.ps1), sonst vom Relay geladen. URL und SHA256 stehen **im signierten Manifest**. | MOMI-Wechsel ohne neues Relay möglich; die Prüfsumme ist die Autorität, nicht der Download-Weg. |
 | Installieren wann? | Nur wenn das Spiel **nicht läuft** (Prozess `FieldsOfMistria*` weg und `out.json`/`mp_control.json` seit 30 s nicht geschrieben), und das seit 20 s. | Die Mod-Dateien und `data.win` sind sonst in Benutzung. 20 s fangen „Spiel zu, gleich wieder auf“ ab. |
 | Zwei Rollen | Der Austausch ist **symmetrisch**: wer eine `offer`-Datei hat, bietet an, wer ein niedrigeres `seq` hat, holt. Egal ob Host oder Beitretender. | Wechselt sie zum Host und er tritt bei, klappt es weiter. Kein rollenabhängiger Code. Angenommen wird nur von einer angemeldeten, gebundenen Sitzung. |
@@ -99,7 +99,7 @@ Manifest:
   "files": [
     { "path": "mod/manifest.json",              "size": 412,      "sha256": "…" },
     { "path": "mod/gml/MpBoot.gml",             "size": 13040,    "sha256": "…" },
-    { "path": "relay/MomiMpRelay.exe",          "size": 40265858, "sha256": "…" }
+    { "path": "relay/mt-relay.exe",          "size": 40265858, "sha256": "…" }
   ],
   "momi": { "version": "0.18.0", "file": "ModsOfMistriaInstaller-cli.exe",
             "url": "https://github.com/Garethp/Mods-of-Mistria-Installer/releases/download/v0.18.0/ModsOfMistriaInstaller-cli.exe",
@@ -111,7 +111,7 @@ Prüfregeln (alle vor dem ersten Schreiben auf die Platte, Fehler = ganzes Bünd
 
 - Magie, `manifestLen` ≤ 64 KiB, Signatur gültig, `format` = 1.
 - `seq` ≥ 1, `version` 1 bis 64 druckbare ASCII-Zeichen.
-- **Pfadliste:** höchstens 500 Dateien, Summe der Größen ≤ 200 MiB, Pfad höchstens 200 Zeichen, nur `[A-Za-z0-9._ -]` und `/`, **erlaubt** ist `mod/<relativer Pfad>` und genau `relay/MomiMpRelay.exe` (optional genau `relay/MomiMpRelay-mit-Fenster.exe`). Abgelehnt: `..`, führender `/` oder `\`, `\`, `:`, leere Teile, Punkt oder Leerzeichen am Ende eines Teils, reservierte Windows-Namen (CON, NUL, COM1 …), doppelte Pfade auch ohne Beachtung der Groß-/Kleinschreibung.
+- **Pfadliste:** höchstens 500 Dateien, Summe der Größen ≤ 200 MiB, Pfad höchstens 200 Zeichen, nur `[A-Za-z0-9._ -]` und `/`, **erlaubt** ist `mod/<relativer Pfad>` und genau `relay/mt-relay.exe` (optional genau `relay/mt-relay-mit-Fenster.exe`). Abgelehnt: `..`, führender `/` oder `\`, `\`, `:`, leere Teile, Punkt oder Leerzeichen am Ende eines Teils, reservierte Windows-Namen (CON, NUL, COM1 …), doppelte Pfade auch ohne Beachtung der Groß-/Kleinschreibung.
 - `mod/manifest.json` ist Pflicht, enthält `"name": "Multiplayer"` und `"version"` = Manifest-`version`.
 - Länge der Datei = 76 + `manifestLen` + Summe der Größen; Hash jeder Datei stimmt (beim Entpacken, ein Durchgang).
 - `momi.url` beginnt mit `https://github.com/`, `sha256` 64 Hex-Zeichen.
@@ -121,11 +121,11 @@ Das Ziel jeder Datei bestimmt der **Installer**, nie das Bündel: `mod/*` geht u
 
 ## 5. Signatur und Schlüssel
 
-**Erzeugen (einmal):** `MomiMpRelay update-keygen` (neue Betriebsart des Relays, dieselbe Exe, die es schon gibt) schreibt 32 Byte Seed als Base64 nach `~/.config/mistria-mp/update-signing.key` (Ordner 700, Datei 600, **bricht ab, wenn die Datei existiert**) und gibt den öffentlichen Schlüssel aus. `publish-update.sh --init` ruft das auf und schreibt den öffentlichen Schlüssel nach `relay/MomiMpRelay/Update/update-public.key`. **Das Skript erzeugt den Schlüssel nie im Repo und lädt nie etwas hoch**; er selbst checkt die öffentliche Datei ein.
+**Erzeugen (einmal):** `mt-relay update-keygen` (neue Betriebsart des Relays, dieselbe Exe, die es schon gibt) schreibt 32 Byte Seed als Base64 nach `~/.config/mistria-mp/update-signing.key` (Ordner 700, Datei 600, **bricht ab, wenn die Datei existiert**) und gibt den öffentlichen Schlüssel aus. `publish-update.sh --init` ruft das auf und schreibt den öffentlichen Schlüssel nach `relay/MistriaTogether.Relay/Update/update-public.key`. **Das Skript erzeugt den Schlüssel nie im Repo und lädt nie etwas hoch**; er selbst checkt die öffentliche Datei ein.
 
-**Einbauen:** `MomiMpRelay.csproj` bekommt `<EmbeddedResource Include="Update\update-public.key" Condition="Exists('Update\update-public.key')" />`. Fehlt die Datei, baut das Relay trotzdem, `UpdateKeys.Public` ist dann `null` und das Relay **lehnt jedes Bündel ab** („kein Schlüssel eingebaut“). Tests geben stattdessen einen Wegwerf-Schlüssel in den Konstruktor.
+**Einbauen:** `MistriaTogether.Relay.csproj` bekommt `<EmbeddedResource Include="Update\update-public.key" Condition="Exists('Update\update-public.key')" />`. Fehlt die Datei, baut das Relay trotzdem, `UpdateKeys.Public` ist dann `null` und das Relay **lehnt jedes Bündel ab** („kein Schlüssel eingebaut“). Tests geben stattdessen einen Wegwerf-Schlüssel in den Konstruktor.
 
-**Signieren:** `MomiMpRelay update-pack --key <datei> --mod <ordner> --relay <exe> --seq N --version V --out <datei> [--dry-run]`. **Prüfen:** `MomiMpRelay update-verify <datei>` (mit dem eingebauten Schlüssel; gibt `seq`, `version`, `id`, Größe aus; Exit-Code 0 nur bei gültigem Bündel). Beide Betriebsarten benutzen dieselbe Klasse `UpdateBundle`, die auch das Relay beim Empfangen benutzt: Schreiben und Lesen können nicht auseinanderlaufen.
+**Signieren:** `mt-relay update-pack --key <datei> --mod <ordner> --relay <exe> --seq N --version V --out <datei> [--dry-run]`. **Prüfen:** `mt-relay update-verify <datei>` (mit dem eingebauten Schlüssel; gibt `seq`, `version`, `id`, Größe aus; Exit-Code 0 nur bei gültigem Bündel). Beide Betriebsarten benutzen dieselbe Klasse `UpdateBundle`, die auch das Relay beim Empfangen benutzt: Schreiben und Lesen können nicht auseinanderlaufen.
 
 **Pflege des Schlüssels:**
 - Muss in die **Ausnahmen von `pc-backup`** (`~/.config/pc-backup/ausnahmen`: `~/.config/mistria-mp/`), sonst läge er in Proton Drive. (Das ist eine Änderung außerhalb dieses Repos und gehört ihm.)
@@ -166,8 +166,8 @@ Zwei neue Bausteine, beide rückwärtsverträglich (ein altes Relay verwirft sie
 
 | Was | Woher das Relay es weiß |
 |---|---|
-| **Eigene Exe** | `Environment.ProcessPath`. Nur zulässig, wenn der Dateiname (ohne Endung) `MomiMpRelay` ist (also nicht `dotnet`: so kann ein Entwicklerlauf nie sich selbst ersetzen). Ersetzt wird genau diese Datei: die Autostart-Verknüpfung (`Mistria Co-op Helper.lnk`) bleibt gültig, egal ob `%LOCALAPPDATA%\MistriaMultiplayer` oder ein selbst gewählter Ordner. Der Ordner muss beschreibbar sein (Probe vor dem Start). |
-| **Fenster-Exe** | `MomiMpRelay-mit-Fenster.exe` **im selben Ordner**, nur wenn sie dort liegt. |
+| **Eigene Exe** | `Environment.ProcessPath`. Nur zulässig, wenn der Dateiname (ohne Endung) `mt-relay` ist (also nicht `dotnet`: so kann ein Entwicklerlauf nie sich selbst ersetzen). Ersetzt wird genau diese Datei: die Autostart-Verknüpfung (`Mistria Co-op Helper.lnk`) bleibt gültig, egal ob `%LOCALAPPDATA%\MistriaMultiplayer` oder ein selbst gewählter Ordner. Der Ordner muss beschreibbar sein (Probe vor dem Start). |
+| **Fenster-Exe** | `mt-relay-mit-Fenster.exe` **im selben Ordner**, nur wenn sie dort liegt. |
 | **Spielordner** | **Nicht** aus dem Eltern-Ordner von `mpDir` (das ist `%LOCALAPPDATA%\FieldsOfMistria`, der *Datenordner* des Spiels, nicht der Installationsordner). Neue Klasse `GameLocator`, eine Übersetzung von `Find-GameDir` aus `Common.ps1`: Steam-Pfad aus der Registry (`HKCU\Software\Valve\Steam\SteamPath`, **neu auch in `SteamLibrary.DefaultSteamRoots`**, das heute nur `ProgramFiles(x86)\Steam` kennt), `steamapps\libraryfolders.vdf` (vorhandenes `SteamLibrary.LibraryFolders`), `appmanifest_2142790.acf` (`installdir`), Prüfung, dass der Ordner existiert. Vorrang: `--game-dir` / `MOMI_GAME_DIR`. Das Ergebnis steht in `update/paths.json`, wird aber bei jeder Installation **neu bestimmt** und mit `Guessed Location` von MOMI verglichen. |
 | **Mod-Ordner** | `<Spiel>\mods\Multiplayer`. Muss **schon existieren** und ein `manifest.json` mit `"name": "Multiplayer"` haben: das Relay legt nie einen Mod neu an (das ist die Ersteinrichtung, also `Setup.bat`). |
 | **MOMI-CLI** | `%LOCALAPPDATA%\MistriaMultiplayer\momi\ModsOfMistriaInstaller-cli.exe` (derselbe Ort wie `Get-Momi` in `Common.ps1`). Passt der SHA256 aus dem Manifest: benutzen. Sonst laden (Abschnitt 8, Schritt 4). Wer von Hand eingerichtet hat, hat dort nichts, das Relay lädt MOMI dann einmal (etwa 130 MB, daher dauert das erste Update länger). |
@@ -235,17 +235,17 @@ Der Mod (GML, `mp_presence_poll`, alle 30 Bilder, dieselbe Stelle wie die Verbin
 | `state` | Meldung (neue Schlüssel in `eng.toml`) | Bedingung |
 |---|---|---|
 | `staged` | `toast_update_ready` = „An update is ready. It installs when you close the game.“ | Datei neu für dieses `seq`. |
-| `installed` | `toast_updated` = „Updated to {}.“ (Version) | `mod_changed` und `version` = `DEULO_MP_VERSION` (der neue Mod läuft also wirklich). Reine Relay-Updates bleiben still. |
+| `installed` | `toast_updated` = „Updated to {}.“ (Version) | `mod_changed` und `version` = `MT_VERSION` (der neue Mod läuft also wirklich). Reine Relay-Updates bleiben still. |
 | `failed` | `toast_update_failed` = „The update did not work. Your old version is kept. Details are in relay.log.“ | Datei neu für dieses `seq`. |
 
-„Schon gezeigt“ merkt sich der Mod in **seiner eigenen** Datei `update_seen.json` (`save_text_file`, ein Schreiber je Datei, das Relay schreibt dort nie). Die Meldung kommt über die vorhandene Warteschlange `mp_presence_toast`; weil die ein `{}` für den *Namen der Partnerin* füllt, bekommt sie eine kleine Schwester `mp_update_toast(_key, _arg)` mit `create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_arg])))`, nur wenn `ANCHOR.get_menu(Menu.InfoToasts) != undefined` (sonst nächster Versuch), wie `mp_version_check`. Die Version-Abweichung zwischen den Partnern meldet bereits `version_mismatch`; das bleibt.
+„Schon gezeigt“ merkt sich der Mod in **seiner eigenen** Datei `update_seen.json` (`save_text_file`, ein Schreiber je Datei, das Relay schreibt dort nie). Die Meldung kommt über die vorhandene Warteschlange `mp_presence_toast`; weil die ein `{}` für den *Namen der Partnerin* füllt, bekommt sie eine kleine Schwester `mp_update_toast(_key, _arg)` mit `create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [_arg])))`, nur wenn `ANCHOR.get_menu(Menu.InfoToasts) != undefined` (sonst nächster Versuch), wie `mp_version_check`. Die Version-Abweichung zwischen den Partnern meldet bereits `version_mismatch`; das bleibt.
 
 ## 11. Versionierung
 
 - `seq` (Ganzzahl, strikt steigend) entscheidet. Gespeichert in ihrem `installed.json`; fehlt die Datei, gilt `0`.
 - **Verhindert** Rückfall auf ein altes signiertes Bündel (Wiedereinspielen) und doppeltes Einspielen. **Erlaubt** bewusstes Zurückgehen: neues `seq`, älterer Inhalt.
 - Die Zählerdatei `~/.config/mistria-mp/update-seq` erhöht `publish-update.sh` **erst nach** erfolgreichem Packen und Prüfen. Kein `--seq` von Hand (eine zu große Zahl würde spätere Updates blockieren).
-- `version` ist die Anzeige und zugleich die Version des Mods (`manifest.json`, `DEULO_MP_VERSION`, `package.sh` prüft die Übereinstimmung schon).
+- `version` ist die Anzeige und zugleich die Version des Mods (`manifest.json`, `MT_VERSION`, `package.sh` prüft die Übereinstimmung schon).
 - **Erst-Installation und Setup.bat:** `package.sh` schreibt `update-seq.txt` mit dem `seq` des zeitgleich veröffentlichten Bündels ins Windows-Paket, `Setup.ps1` schreibt daraus `installed.json`. Damit holt ein frisch eingerichteter Rechner nicht sofort denselben Stand noch einmal.
 - Mod und Relay eines Bündels gehören zusammen; die Relay-Schnittstelle zum Mod sind nur Dateien in `mpDir`. Wer nur das Relay ändert, veröffentlicht trotzdem ein volles Bündel (`modTree` gleich → kein MOMI-Lauf).
 
@@ -260,7 +260,7 @@ publish-update.sh [--init] [--dry-run] [--out <ordner>]
 1. Vorbedingungen: Arbeitsbaum sauber (`git status --porcelain` leer), `tools/gmlcheck.sh` ohne Fehler, `dotnet test` ohne Fehler, Schlüsseldatei vorhanden (sonst Hinweis auf `--init`), `Update/update-public.key` im Repo passt zum privaten Schlüssel.
 2. `seq` = Zähler + 1 (noch nicht gespeichert).
 3. `UPDATE_SEQ=<seq> tools/package.sh` (baut Mod und die Relays einmal; das Windows-Paket enthält `update-seq.txt`).
-4. `dist/relay-linux/MomiMpRelay update-pack …` mit Mod aus `dist/Multiplayer`, Relay `dist/relay-windows/MomiMpRelay.exe`, MOMI-URL und SHA256 **aus `tools/windows/Common.ps1` gelesen** (`$MomiUrl`, `$MomiSha256`; eine einzige Quelle, keine zweite Kopie). Ausgabe `dist/update/bundle.mmpu`.
+4. `dist/relay-linux/mt-relay update-pack …` mit Mod aus `dist/Multiplayer`, Relay `dist/relay-windows/mt-relay.exe`, MOMI-URL und SHA256 **aus `tools/windows/Common.ps1` gelesen** (`$MomiUrl`, `$MomiSha256`; eine einzige Quelle, keine zweite Kopie). Ausgabe `dist/update/bundle.mmpu`.
 5. `update-verify dist/update/bundle.mmpu` (eingebauter Schlüssel!). Das fängt „Relay ohne oder mit anderem Schlüssel gebaut“ ab, **bevor** etwas ihr Relay erreicht, das dann alles ablehnen würde.
 6. Atomar in den Anbieter-Ordner: `cp` nach `<mpDir>/update/offer/bundle.mmpu.tmp`, `mv` darüber. `<mpDir>` = `MISTRIA_MP_DIR` oder `~/.local/share/FieldsOfMistria/momi_mp`. (Welchen Ordner sein laufender Relay-Dienst wirklich benutzt, steht in dessen Dienstdatei und ist beim ersten echten Lauf **einmal zu prüfen**; dieser Plan fasst den Dienst nicht an.) Sein Relay bemerkt die neue Datei in höchstens 5 s und bietet sie an, **kein Neustart nötig**.
 7. Zähler erhöhen, `last-published.json` (`seq`, `version`, `commit`, `id`) schreiben, `--out` statt Schritt 6 kopiert nur dorthin (für Tests).
@@ -275,13 +275,13 @@ Der Download braucht ein verbundenes Paar, weil die Verbindung nur steht, solang
 ## 13. Linux (seine Seite und ein Linux-Beitretender)
 
 - **Seine Seite braucht nichts außer** Signieren (`update-pack`, `update-verify`, `update-keygen` in derselben Exe) und Anbieten/Ausliefern (`UpdateTransfer`, Abschnitt 6). Sein Relay installiert nichts.
-- **Ein Linux-Relay als Empfänger** nutzt denselben `UpdateTransfer`-Code und **stellt bereit**, installiert aber nicht: `UpdateInstaller` ist nur unter Windows aktiv (`OperatingSystem.IsWindows()`). Was dort anders ist und später in `update/paths.json` stehen müsste: Mod-Ordner `~/mistria-mods/Multiplayer` (so legt es `deploy.sh` ab, MOMI sucht relativ zu `HOME`), MOMI-CLI `~/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux` (kein Download dort, das gibt es nur in `deploy.sh`), eigene Exe ersetzen = `File.Move` darüber (kein `.old`-Trick nötig), Neustart über den Dienst (`systemctl --user restart`) statt eigenem Prozess, „läuft das Spiel?“ über `/proc`. Das Manifest hat bisher nur eine **Windows**-Relay-Datei; ein Linux-Empfänger bräuchte ein eigenes Bündel (`relay/MomiMpRelay-linux`). Deshalb: **nicht Teil dieser Arbeit**, aber nichts im Entwurf verbaut es.
+- **Ein Linux-Relay als Empfänger** nutzt denselben `UpdateTransfer`-Code und **stellt bereit**, installiert aber nicht: `UpdateInstaller` ist nur unter Windows aktiv (`OperatingSystem.IsWindows()`). Was dort anders ist und später in `update/paths.json` stehen müsste: Mod-Ordner `~/mistria-mods/Multiplayer` (so legt es `deploy.sh` ab, MOMI sucht relativ zu `HOME`), MOMI-CLI `~/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux` (kein Download dort, das gibt es nur in `deploy.sh`), eigene Exe ersetzen = `File.Move` darüber (kein `.old`-Trick nötig), Neustart über den Dienst (`systemctl --user restart`) statt eigenem Prozess, „läuft das Spiel?“ über `/proc`. Das Manifest hat bisher nur eine **Windows**-Relay-Datei; ein Linux-Empfänger bräuchte ein eigenes Bündel (`relay/MistriaTogether.Relay-linux`). Deshalb: **nicht Teil dieser Arbeit**, aber nichts im Entwurf verbaut es.
 
 ## 14. GitHub (zurückgestellt) und was nebenbei auffällt
 
 Der Auftrag nannte zuerst „alles auf GitHub laden“. Der gewählte Weg ist sein PC, der Code liegt ohnehin im Git. Das Bündel-Format und die Prüfung sind **unabhängig vom Weg**: Eine spätere `GitHubUpdateSource` könnte dieselbe `.mmpu` als Release-Anhang laden (das Relay fragt `releases/latest` ab), und `UpdateBundle`/`UpdateInstaller` blieben unverändert. Vorteil wäre: Update auch ohne verbundenen Partner. Nachteile: Veröffentlichen heißt Hochladen (nichts Privates im Repo, aber ein öffentliches Release), Rate-Limit der API, eine eigene Netz-Schicht im Relay, die es heute nicht gibt (nur MOMI wird geladen). Nicht gebaut.
 
-Nebenbei: `Common.ps1` `Stop-OwnRelay` beendet auf diesem Stand noch **nach Namen** (`Get-Process -Name 'MomiMpRelay',…`). Das Relay selbst macht das nie, aber das Skript sollte wie die Windows-Skripte auf dem Zweig mit der Lehre nur Prozesse mit **vollem Pfad** beenden. Gehört nicht in diese Änderung, steht nur der Vollständigkeit halber hier.
+Nebenbei: `Common.ps1` `Stop-OwnRelay` beendet auf diesem Stand noch **nach Namen** (`Get-Process -Name 'mt-relay',…`). Das Relay selbst macht das nie, aber das Skript sollte wie die Windows-Skripte auf dem Zweig mit der Lehre nur Prozesse mit **vollem Pfad** beenden. Gehört nicht in diese Änderung, steht nur der Vollständigkeit halber hier.
 
 ## 15. Bedrohungen und was sie nicht schaffen
 
@@ -301,7 +301,7 @@ Die Verbindung selbst bleibt unverschlüsselt wie bisher; dieser Plan verspricht
 
 ## 16. Änderungen am Code (für die Umsetzung)
 
-Neu, alles unter `relay/MomiMpRelay/Update/` (je Datei unter 400 Zeilen):
+Neu, alles unter `relay/MistriaTogether.Relay/Update/` (je Datei unter 400 Zeilen):
 
 | Datei | Inhalt |
 |---|---|
@@ -314,13 +314,13 @@ Neu, alles unter `relay/MomiMpRelay/Update/` (je Datei unter 400 Zeilen):
 | `MomiRunner.cs` | laden, SHA256, ausführen, Protokoll prüfen. |
 | `UpdateService.cs` | Hintergrundlauf (Auslöser, Entprellen, Wiederholungsgrenze), Neustart. |
 
-Geändert (klein): `RelayMessages.cs` (`RelayPacketKind.UpdateChunk`, drei Steuer-Records, Parser), `RelayPacketCodec.cs` (Kodieren/Dekodieren/Grenzen), `RelayLimits.cs` (Konstanten), `RelayHost.cs` und `RelayClient.cs` (je rund 15 Zeilen: `UpdateTransfer` je Sitzung anlegen, Pakete weiterreichen, Tick), `Program.cs` (Betriebsarten `update-keygen`, `update-pack`, `update-verify`; `--restarted`; Dienst starten; Neustart nach dem `finally`; Mutex mit Wartezeit), `SteamLibrary.DefaultSteamRoots` (Registry-Wert), `MomiMpRelay.csproj` (eingebettete Ressource), `README.md` (Tabelle der Grenzen), `tools/package.sh` (`UPDATE_SEQ`, `update-seq.txt`), `tools/windows/Setup.ps1` (`installed.json` schreiben), Mod (`mp_update_toast`, Abfrage in `mp_presence_poll`, drei Schlüssel in `eng.toml`), `docs/LIES-MICH-WINDOWS.txt` (ein Absatz: ab diesem Stand aktualisiert sich das von selbst), `MODLOG.md`. Neu: `tools/publish-update.sh`.
+Geändert (klein): `RelayMessages.cs` (`RelayPacketKind.UpdateChunk`, drei Steuer-Records, Parser), `RelayPacketCodec.cs` (Kodieren/Dekodieren/Grenzen), `RelayLimits.cs` (Konstanten), `RelayHost.cs` und `RelayClient.cs` (je rund 15 Zeilen: `UpdateTransfer` je Sitzung anlegen, Pakete weiterreichen, Tick), `Program.cs` (Betriebsarten `update-keygen`, `update-pack`, `update-verify`; `--restarted`; Dienst starten; Neustart nach dem `finally`; Mutex mit Wartezeit), `SteamLibrary.DefaultSteamRoots` (Registry-Wert), `MistriaTogether.Relay.csproj` (eingebettete Ressource), `README.md` (Tabelle der Grenzen), `tools/package.sh` (`UPDATE_SEQ`, `update-seq.txt`), `tools/windows/Setup.ps1` (`installed.json` schreiben), Mod (`mp_update_toast`, Abfrage in `mp_presence_poll`, drei Schlüssel in `eng.toml`), `docs/LIES-MICH-WINDOWS.txt` (ein Absatz: ab diesem Stand aktualisiert sich das von selbst), `MODLOG.md`. Neu: `tools/publish-update.sh`.
 
 ## 17. Testplan
 
 ### 17.1 Automatisch (im Relay-Testprojekt, Wegwerf-Schlüssel, temporäre Ordner, kein Netz, kein Spiel)
 
-Alle Tests legen ihre Bäume unter `Path.GetTempPath()/MomiMpRelay.Tests/<guid>` an (wie `CrashReportTests`) und räumen auf. Kein Test benutzt Port 7777/7778, `%LOCALAPPDATA%` oder echte Prozesse außer Punkt 7.
+Alle Tests legen ihre Bäume unter `Path.GetTempPath()/MistriaTogether.Relay.Tests/<guid>` an (wie `CrashReportTests`) und räumen auf. Kein Test benutzt Port 7777/7778, `%LOCALAPPDATA%` oder echte Prozesse außer Punkt 7.
 
 1. **`UpdateBundleTests`**
    - Hin und zurück: packen, lesen, alle Dateien gleich.
@@ -343,7 +343,7 @@ Alle Tests legen ihre Bäume unter `Path.GetTempPath()/MomiMpRelay.Tests/<guid>`
    - Richtige Hash-Summe, **falsche Signatur**: am Ende abgelehnt, `.part` weg, Sperrliste zählt.
    - Angebot mit `seq` ≤ installiert, `size` 0 oder > 200 MiB, `id` kein Hex, Sitzung nicht gebunden: nicht angenommen, kein `upd_get`.
    - Anbieter: Datei ohne gültige Signatur wird **nicht** angeboten; Datei wird zwischen zwei `upd_get` ersetzt → `upd_gone`; `upd_get` für fremde `id` oder `count` 33: ignoriert.
-5. **`UpdateInstallerTests`** (Spielordner `game/` mit `steam_api64.dll` und altem `mods/Multiplayer`, Relay-Exe `app/MomiMpRelay.exe` als Attrappe, **MOMI als Attrappe** `IMomiRunner`, Spiel-Prozess als `IGameProbe`):
+5. **`UpdateInstallerTests`** (Spielordner `game/` mit `steam_api64.dll` und altem `mods/Multiplayer`, Relay-Exe `app/mt-relay.exe` als Attrappe, **MOMI als Attrappe** `IMomiRunner`, Spiel-Prozess als `IGameProbe`):
    - **Erfolg:** neuer Mod-Ordner Byte für Byte wie im Bündel, `.bak-<seq>` hält den alten, Exe neu und `.old` hält die alte, `installed.json` und `mp_update.json` stimmen, Journal `done`, MOMI genau einmal gerufen.
    - **MOMI scheitert** (kein `compile gate: OK`, falsches `Guessed Location`, leere Ausgabe, Ausnahme, Zeitüberschreitung): Mod-Ordner **Byte für Byte wie vorher**, Exe unverändert, MOMI ein zweites Mal gerufen (für den alten Mod), `failed`, `attempts` +1.
    - **Spiel läuft beim Start:** nichts angefasst (Baum-Hash vorher = nachher), Zustand bleibt `staged`.
@@ -352,13 +352,13 @@ Alle Tests legen ihre Bäume unter `Path.GetTempPath()/MomiMpRelay.Tests/<guid>`
    - **Exe-Tausch scheitert** (Attrappe wirft beim zweiten `Move`): Zurückbenennen, Mod zurück, Exe unverändert.
    - **Relay-only:** gleicher `modTree` → weder Mod-Tausch noch MOMI-Lauf, Exe getauscht.
    - **Fenster-Exe:** nur ersetzt, wenn sie vorhanden war; Subsystem 3.
-   - **Schutz:** Stand ≤ installiert, Spielordner nicht gefunden, `mods/Multiplayer` fehlt oder hat fremden `name`, Zielordner nicht beschreibbar (Linux: `chmod`), zu wenig Platz (Attrappe), Prozessname `dotnet` statt `MomiMpRelay`: jeweils **nichts verändert** (Baum-Hash), klare Meldung.
+   - **Schutz:** Stand ≤ installiert, Spielordner nicht gefunden, `mods/Multiplayer` fehlt oder hat fremden `name`, Zielordner nicht beschreibbar (Linux: `chmod`), zu wenig Platz (Attrappe), Prozessname `dotnet` statt `mt-relay`: jeweils **nichts verändert** (Baum-Hash), klare Meldung.
    - **MOMI-Download** (`HttpMessageHandler`-Attrappe): richtiger Hash → verschoben; falscher Hash → gelöscht und nicht benutzt; vorhandene Datei mit richtigem Hash → kein Netz; Weiterleitung auf fremden Host → abgelehnt; Größe über 200 MB → abgebrochen.
    - **`dryRun`:** alles bis P2, nichts getauscht, Nebenordner weg, `installed.json` unverändert, `mp_update.json` = `dryrun_ok`.
    - **Wiederholungsgrenze:** nach 3 gescheiterten Versuchen für dieselbe `id` kein vierter.
 6. **`UpdateServiceTests`** (eingespeiste Uhr und Spiel-Attrappe): löst erst nach 20 s ohne Spiel aus; ein Spiel, das nach 10 s wieder startet, setzt den Zähler zurück; Relay-Start mit bereitgestelltem Bündel installiert nach 30 s; ein neueres bereitgestelltes `seq` ersetzt ein älteres; `restart_ok` mit falscher `nonce` zählt nicht.
 7. **Prozess-Test (nur Linux/mac, übersprungen unter Windows):** Attrappen-MOMI als kleines Shell-Skript, das `Guessed Location`, `compile gate: OK`, `mod(s) installed` druckt (und eines, das nichts druckt) und über die echte `MomiRunner` mit umgeleiteter leerer Eingabe läuft; zeigt, dass Ausgabe/Fehlerausgabe/Ende ohne Tastendruck funktionieren.
-8. **Integrationstest** (`MomiMpRelay.IntegrationTests`, echtes LiteNetLib auf einem **vom System gewählten freien Port**, nicht 7777/7778): Host mit `offer/bundle.mmpu`, Beitretender mit Wegwerf-Schlüssel und eigenem `--dir`; nach dem Verbinden steht das Bündel im `staged` des Beitretenden. Gleichzeitig laufen Spielzustände weiter: `out.json` ändern, `remote.json` zieht innerhalb der üblichen Zeit nach (Beleg, dass die Fenster den Kanal nicht blockieren).
+8. **Integrationstest** (`MistriaTogether.Relay.IntegrationTests`, echtes LiteNetLib auf einem **vom System gewählten freien Port**, nicht 7777/7778): Host mit `offer/bundle.mmpu`, Beitretender mit Wegwerf-Schlüssel und eigenem `--dir`; nach dem Verbinden steht das Bündel im `staged` des Beitretenden. Gleichzeitig laufen Spielzustände weiter: `out.json` ändern, `remote.json` zieht innerhalb der üblichen Zeit nach (Beleg, dass die Fenster den Kanal nicht blockieren).
 9. **Skripte/Rest:** `bash -n tools/publish-update.sh`, `shellcheck`, falls vorhanden. Trockenlauf von `publish-update.sh --out <ordner>` mit Wegwerf-Schlüssel (`MISTRIA_UPDATE_KEY`) und einem Wegwerf-`update-public.key`; danach `update-verify`. `pwsh`-Syntaxprüfung (`[System.Management.Automation.Language.Parser]::ParseFile`, nur parsen, keine Funktion ausführen) für `Setup.ps1`. `tools/gmlcheck.sh <worktree>` für die GML-Änderung.
 10. **Vor dem Zusammenführen:** `dotnet build -c Release` und `dotnet test` im Ordner `relay`, `tools/gmlcheck.sh` für den Mod, `git status` sauber (keine Schlüssel-Datei, keine `dist`-Dateien).
 
@@ -391,11 +391,11 @@ Erst wenn Stufe 1 sauber ist (insbesondere: MOMI wurde gefunden oder geladen, Sc
 | 2. Sie schließt das Spiel, **fasst nichts an**. | `game closed for 20 s, installing seq N+1` |
 | 3. | `preflight ok`, `extracted`, `momi ok`, `mod swapped (backup Multiplayer.bak-<N>)` |
 | 4. | `momi: Guessed Location <Spielordner>`, `compile gate: OK`, `mod(s) installed` (dauert wenige Minuten; **das Spiel in dieser Zeit nicht starten**) |
-| 5. | `relay exe replaced (old kept as MomiMpRelay.exe.old)`, `restarting` |
-| 6. | Neuer Prozess: `Relay started … --restarted`, `[UPDATE] restart_ok`, im Task-Manager genau **eine** `MomiMpRelay.exe` (und keine zweite) |
+| 5. | `relay exe replaced (old kept as mt-relay.exe.old)`, `restarting` |
+| 6. | Neuer Prozess: `Relay started … --restarted`, `[UPDATE] restart_ok`, im Task-Manager genau **eine** `mt-relay.exe` (und keine zweite) |
 | 7. | `installed seq N+1 (5.2.0-beta4)`, `mp_update.json` = `installed` |
 | 8. | Sie startet das Spiel: Toast „Updated to 5.2.0-beta4.“, Co-op-Menü zeigt die neue Version, beide sind verbunden ohne „mod doesn't match“. |
-| 9. | Er prüft bei ihr (oder lässt es sich zeigen): `mods\Multiplayer` = neuer Stand, daneben `Multiplayer.bak-N`, neben der Exe `MomiMpRelay.exe.old`, Autostart-Verknüpfung zeigt unverändert auf dieselbe Exe. Windows neu anmelden: das Relay startet von selbst, Version stimmt. |
+| 9. | Er prüft bei ihr (oder lässt es sich zeigen): `mods\Multiplayer` = neuer Stand, daneben `Multiplayer.bak-N`, neben der Exe `mt-relay.exe.old`, Autostart-Verknüpfung zeigt unverändert auf dieselbe Exe. Windows neu anmelden: das Relay startet von selbst, Version stimmt. |
 
 **Fehlerübungen** (je einmal, ohne ihre Spielstände zu gefährden; sinnvoll **vor** dem Verlassen auf das Verfahren):
 - **F1 (Rückweg bei MOMI-Fehler):** ein Bündel, dessen `momi.sha256` absichtlich falsch ist (nur zum Testen, signiert), → Erwartung: `momi sha mismatch, not run`, **nichts getauscht**, `failed`, Spiel startet wie vorher, `.bak` fehlt.
@@ -405,7 +405,7 @@ Erst wenn Stufe 1 sauber ist (insbesondere: MOMI wurde gefunden oder geladen, Sc
 
 Wenn eine Übung nicht wie erwartet endet: **nicht** weitermachen, `relay.log` und `momi-<seq>.log` sichern, mit dem alten Paket von Hand zurück.
 
-**Handrückweg jederzeit:** Spiel und Relay beenden (Task-Manager, Reiter „Details“, nur diese Exe), `mods\Multiplayer` löschen und `Multiplayer.bak-N` in `Multiplayer` umbenennen, `MomiMpRelay.exe.old` über `MomiMpRelay.exe` kopieren, MOMI einmal laufen lassen (wie `LIES-MICH.txt`).
+**Handrückweg jederzeit:** Spiel und Relay beenden (Task-Manager, Reiter „Details“, nur diese Exe), `mods\Multiplayer` löschen und `Multiplayer.bak-N` in `Multiplayer` umbenennen, `mt-relay.exe.old` über `mt-relay.exe` kopieren, MOMI einmal laufen lassen (wie `LIES-MICH.txt`).
 
 ## 18. Offene Punkte, Übersprungenes, Risiken
 

@@ -4,9 +4,9 @@
 
 try {
     $modSrc   = Join-Path $PSScriptRoot 'Multiplayer'
-    $relaySrc = Join-Path $PSScriptRoot 'MomiMpRelay.exe'
+    $relaySrc = Join-Path $PSScriptRoot 'mt-relay.exe'
     if (-not (Test-Path -LiteralPath (Join-Path $modSrc 'manifest.json')) -or -not (Test-Path -LiteralPath $relaySrc)) {
-        throw 'In diesem Ordner fehlen "Multiplayer" oder "MomiMpRelay.exe". Bitte das ganze Paket entpacken (nicht aus dem ZIP heraus starten).'
+        throw 'In diesem Ordner fehlen "Multiplayer" oder "mt-relay.exe". Bitte das ganze Paket entpacken (nicht aus dem ZIP heraus starten).'
     }
     $version = (Get-Content -LiteralPath (Join-Path $modSrc 'manifest.json') -Raw | ConvertFrom-Json).version
 
@@ -75,7 +75,7 @@ try {
     Step '6/6  Verbindungsprogramm starten'
     Start-Process -FilePath $RelayExe -WorkingDirectory $AppDir
     Start-Sleep -Seconds 2
-    if (Get-Process -Name 'MomiMpRelay' -ErrorAction SilentlyContinue) { Ok 'Läuft.' }
+    if (Get-Process -Name 'mt-relay' -ErrorAction SilentlyContinue) { Ok 'Läuft.' }
     else { Warn 'Das Verbindungsprogramm läuft noch nicht. Es startet beim nächsten Windows-Start, oder doppelklicke die Verknüpfung im Autostart-Ordner.' }
 
     Write-Host ''

@@ -143,11 +143,11 @@ function mp_grid_rebase() {
 
 // Something may be changing here: the scan looks every tick. Called by the hooks that mark an area (MpHooks.gml) and by a day change.
 function mp_grid_heat() {
-    global.mp_grid_hot_to = __deulo_multiplayer_runtime().fc + MP_GRID_HOT_FRAMES;
+    global.mp_grid_hot_to = __mt_runtime().fc + MP_GRID_HOT_FRAMES;
 }
 
 function mp_grid_is_hot() {
-    return game_paused() || __deulo_multiplayer_runtime().fc < global.mp_grid_hot_to;
+    return game_paused() || __mt_runtime().fc < global.mp_grid_hot_to;
 }
 
 // Is the grid scan due this tick? Hot: always (as before). Cold: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use
@@ -166,7 +166,7 @@ function mp_grid_scan_due() {
 // Scan now if this frame has not: a change of ours that no hook marked sits unscanned until the net tick, and a partner event applied
 // to this grid would make it part of the baseline (mp_grid_rebase), so it would never be sent.
 function mp_grid_flush() {
-    if global.mp_grid_scan_fc == __deulo_multiplayer_runtime().fc { return; }
+    if global.mp_grid_scan_fc == __mt_runtime().fc { return; }
     mp_probe("grid_flush");
     mp_scan_grid(true);
 }
@@ -174,7 +174,7 @@ function mp_grid_flush() {
 function mp_scan_grid(_force = false) {
     if !instance_exists(obj_ari) { return; }
     if GRID == undefined { return; }
-    var _fc = __deulo_multiplayer_runtime().fc;
+    var _fc = __mt_runtime().fc;
 
     // two barns of one kind share a location id; the dyn index tells them apart
     var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
@@ -567,7 +567,7 @@ function mp_apply_bell(ev) {
         try {
             if ev.out { self.bell_out(false); } else { self.bell_in(false); }
         } catch (e) {
-            show_debug_message("[MOMI-MP] bell failed: " + string(e));
+            show_debug_message("[MT] bell failed: " + string(e));
         }
     }
 }
@@ -628,7 +628,7 @@ function mp_apply_player_events(state) {
     // The sender's list loses its oldest entries past MP_EV_HISTORY even when we never saw them (a long wait with a world copy
     // pending). A first entry above our mark + 1 is such a gap: the joiner asks the host for a fresh copy, the host can only log it.
     if array_length(evs) > 0 && is_struct(evs[0]) && is_real(evs[0][$ "s"]) && evs[0].s > global.mp_evseq_by_pid[$ pid] + 1 {
-        show_debug_message("[MOMI-MP] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
+        show_debug_message("[MT] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
         global.mp_evseq_by_pid[$ pid] = evs[0].s - 1;
         if !mp_is_host() && state[$ "whost"] == true && !mp_world_apply_pending() {
             mp_request_world_resync();
@@ -760,7 +760,7 @@ function mp_apply_event(grid, ev, is_current) {
             if is_current { mp_housing_after_fspawn(grid, ev); }
         } catch (e) {
             global.mp_chests_apply = false;
-            show_debug_message("[MOMI-MP] fspawn failed: " + string(e));
+            show_debug_message("[MT] fspawn failed: " + string(e));
             return false;
         }
         return true;
@@ -781,7 +781,7 @@ function mp_apply_event(grid, ev, is_current) {
                 var new_dyn = ev.dyn[$ "dyn_index"];
                 if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
                 if new_dyn != DYNAMIC_GRIDS.count() {
-                    show_debug_message("[MOMI-MP] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
+                    show_debug_message("[MT] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
                     if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
                     return false;
                 }
@@ -802,7 +802,7 @@ function mp_apply_event(grid, ev, is_current) {
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
         } catch (e) {
-            show_debug_message("[MOMI-MP] bspawn failed: " + string(e));
+            show_debug_message("[MT] bspawn failed: " + string(e));
             return false;
         }
         return true;
@@ -831,7 +831,7 @@ function mp_apply_event(grid, ev, is_current) {
                 if global.mp_store_ref[ri] == node { global.mp_store_sig[ri] = mp_inventory_sigs(node.inventory); break; }
             }
         } catch (e) {
-            show_debug_message("[MOMI-MP] cslot failed: " + string(e));
+            show_debug_message("[MT] cslot failed: " + string(e));
         }
         return false;
     }
@@ -859,7 +859,7 @@ function mp_apply_event(grid, ev, is_current) {
                 }
                 node.renderer.set_sprite(cspr);
             } catch (e) {
-                show_debug_message("[MOMI-MP] cstate sprite failed: " + string(e));
+                show_debug_message("[MT] cstate sprite failed: " + string(e));
             }
         }
 

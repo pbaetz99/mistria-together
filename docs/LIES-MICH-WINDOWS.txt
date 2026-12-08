@@ -5,8 +5,8 @@ In diesem Ordner:
 - Setup.bat          = die Einrichtung: einmal doppelklicken, fertig
 - Uninstall.bat      = macht alles wieder rückgängig (deine Spielstände bleiben)
 - Multiplayer        = der Mod
-- MomiMpRelay.exe    = das Verbindungsprogramm (braucht keine Installation, läuft unsichtbar)
-- MomiMpRelay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
+- mt-relay.exe    = das Verbindungsprogramm (braucht keine Installation, läuft unsichtbar)
+- mt-relay-mit-Fenster.exe = dasselbe mit sichtbarem Fenster, nur zum Zusehen bei Problemen
 - VERSION.txt        = Stand des Mods. Passen die Stände bei euch nicht zusammen, sagt dir das Spiel Bescheid.
 
 Dauer: etwa 15 Minuten. Hast du schon eine ältere Version: nur "Update auf 5.2 beta 3" (10 Minuten).
@@ -37,16 +37,16 @@ Update auf 5.2 beta 3 (Test, wenn ihr schon 5.2 beta 2 oder eine ältere 5.2 hab
 Das ist ein Test-Stand. Vorher die Spielstände kopieren (Windows-Taste + R, eingeben: %LOCALAPPDATA%\FieldsOfMistria,
 den Ordner "saves" auf den Desktop kopieren). Ihr beide braucht denselben Stand (VERSION.txt: "Mod 5.2.0-beta3").
 1. Das Spiel schließen.
-2. ALLE Verbindungsprogramme beenden, also jede MomiMpRelay*.exe (MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe):
-   Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > jede MomiMpRelay*.exe anklicken > "Task beenden", bis keine
+2. ALLE Verbindungsprogramme beenden, also jede mt-relay*.exe (mt-relay.exe und mt-relay-mit-Fenster.exe):
+   Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > jede mt-relay*.exe anklicken > "Task beenden", bis keine
    mehr in der Liste steht. Läuft noch eine alte, blockiert sie den Port und das neue Programm startet nicht richtig.
 3. Ersetzen, jeweils durch die Dateien aus diesem Paket:
    - im Spielordner (Steam > Rechtsklick auf das Spiel > Verwalten > Lokale Dateien durchsuchen) den Ordner mods\Multiplayer
      löschen und den neuen "Multiplayer" hineinkopieren;
-   - MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe an den Ort der alten kopieren und die alten ersetzen (am selben Ort
+   - mt-relay.exe und mt-relay-mit-Fenster.exe an den Ort der alten kopieren und die alten ersetzen (am selben Ort
      bleibt die Autostart-Verknüpfung gültig; nach Setup.bat ist das %LOCALAPPDATA%\MistriaMultiplayer).
 4. MOMI noch einmal ausführen ("Install").
-5. EIN Verbindungsprogramm starten: MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
+5. EIN Verbindungsprogramm starten: mt-relay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
    Nie zwei gleichzeitig.
 6. Das Spiel starten und auf "Continue" klicken. Meldet das Spiel "Your co-op mod doesn't match ...", hat einer von euch noch
    den alten Stand.
@@ -67,18 +67,18 @@ Update auf 5.2 beta (Test, wenn du schon 5.1.2 oder eine ältere Version hast)
 Das ist ein Test-Stand. Vorher die Spielstände kopieren (Windows-Taste + R, eingeben: %LOCALAPPDATA%\FieldsOfMistria,
 den Ordner "saves" auf den Desktop kopieren). Ihr beide braucht denselben Stand (VERSION.txt: "Mod 5.2.0-beta1").
 1. Das Spiel schließen.
-2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > MomiMpRelay.exe
+2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > mt-relay.exe
    anklicken > "Task beenden". (Es hat kein Fenster, deshalb muss es so beendet werden.)
 3. Im Spielordner (Steam > Rechtsklick auf das Spiel > Verwalten > Lokale Dateien durchsuchen) den Ordner
    mods\Multiplayer löschen und den neuen "Multiplayer" aus diesem Paket hineinkopieren.
-4. MomiMpRelay.exe und MomiMpRelay-mit-Fenster.exe aus diesem Paket an den Ort der alten MomiMpRelay.exe kopieren und die
+4. mt-relay.exe und mt-relay-mit-Fenster.exe aus diesem Paket an den Ort der alten mt-relay.exe kopieren und die
    alte ersetzen (am selben Ort bleibt deine Autostart-Verknüpfung gültig). Hast du nur den Setup.bat-Weg benutzt:
    der Ort ist %LOCALAPPDATA%\MistriaMultiplayer.
 5. MOMI noch einmal ausführen ("Install"), siehe Schritt 4 unten.
    Setup.bat ersetzt Schritte 3 bis 5 selbst, ist aber noch nie auf einem echten Windows gelaufen; nimm es nur, wenn du
    schon mit Setup.bat eingerichtet hast. Hast du von Hand eingerichtet, bleib bei den Schritten oben.
-6. MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig). Willst du zusehen: stattdessen
-   MomiMpRelay-mit-Fenster.exe doppelklicken, aber nur eines von beiden gleichzeitig (das unsichtbare vorher beenden, Schritt 2),
+6. mt-relay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig). Willst du zusehen: stattdessen
+   mt-relay-mit-Fenster.exe doppelklicken, aber nur eines von beiden gleichzeitig (das unsichtbare vorher beenden, Schritt 2),
    und das Fenster danach wieder schließen und die unsichtbare Version starten.
 7. Das Spiel starten und auf "Continue" klicken. Fertig. Meldet das Spiel "Your co-op mod doesn't match ...", hat einer von
    euch noch den alten Stand.
@@ -99,12 +99,12 @@ Neu in 5.2 beta:
 Update auf 5.1.2 (wenn du schon 5.1 oder eine ältere Version hast)
 ------------------------------------------------------------------
 1. Das Spiel schließen.
-2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > MomiMpRelay.exe
+2. Das Verbindungsprogramm beenden: Task-Manager öffnen (Strg+Umschalt+Esc) > Reiter "Details" > mt-relay.exe
    anklicken > "Task beenden". (Seit 5.1 hat es kein Fenster, deshalb muss es so beendet werden.)
 3. Den Ordner ...\Fields of Mistria\mods\Multiplayer löschen und den neuen aus diesem Paket hineinkopieren.
-4. Die alte MomiMpRelay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
+4. Die alte mt-relay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
 5. MOMI noch einmal ausführen ("Install").
-6. Die neue MomiMpRelay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
+6. Die neue mt-relay.exe einmal doppelklicken (es öffnet sich kein Fenster, das ist richtig).
 7. Das Spiel starten und auf "Continue" klicken. Fertig. VERSION.txt muss bei euch beiden gleich sein.
 
 Neu in 5.1.2:
@@ -116,9 +116,9 @@ Neu in 5.1.2:
 
 Update auf 5.1 (wenn du schon eine ältere Version hast)
 -------------------------------------------------------
-1. Das schwarze Fenster "MomiMpRelay" schließen (das alte Verbindungsprogramm).
+1. Das schwarze Fenster "mt-relay" schließen (das alte Verbindungsprogramm).
 2. Den Ordner ...\Fields of Mistria\mods\Multiplayer löschen und den neuen aus diesem Paket hineinkopieren.
-3. Die alte MomiMpRelay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
+3. Die alte mt-relay.exe durch die neue ersetzen, am selben Ort (dann gilt deine Autostart-Verknüpfung weiter).
    Die neue einmal doppelklicken. Es öffnet sich kein Fenster mehr, das ist richtig.
 4. MOMI noch einmal ausführen ("Install").
 5. Weiter bei "Gemeinsam neu anfangen" weiter unten.
@@ -196,7 +196,7 @@ Wichtig: Nach jedem Spiel-Update und nach jedem neuen Mod-Paket MOMI noch einmal
 5. Verbindungsprogramm in den Autostart legen (einmalig)
 --------------------------------------------------------
 Das Programm hat kein Fenster. Es läuft unsichtbar im Hintergrund und startet mit Windows.
-Rechtsklick auf MomiMpRelay.exe > "Verknüpfung erstellen". Dann Windows-Taste + R, eingeben:  shell:startup
+Rechtsklick auf mt-relay.exe > "Verknüpfung erstellen". Dann Windows-Taste + R, eingeben:  shell:startup
 In den Ordner, der sich öffnet, die neue Verknüpfung ziehen.
 Dann die Verknüpfung dort einmal doppelklicken (oder Windows neu starten).
 Fragt die Windows-Firewall nach: "Zugriff zulassen".
@@ -271,8 +271,8 @@ Spieleinstellungen, und er bleibt auf euren beiden PCs.
 Wenn es nicht klappt
 --------------------
 - "Co-op helper isn't running": Die Verknüpfung im Autostart-Ordner doppelklicken (Schritt 5).
-  Das heißt: MomiMpRelay.exe läuft nicht. Nachsehen: Task-Manager > Details > MomiMpRelay.exe. Fehlt sie, die
-  MomiMpRelay.exe doppelklicken (bei "Windows hat den Start des PCs geschützt": Weitere Informationen > Trotzdem ausführen).
+  Das heißt: mt-relay.exe läuft nicht. Nachsehen: Task-Manager > Details > mt-relay.exe. Fehlt sie, die
+  mt-relay.exe doppelklicken (bei "Windows hat den Start des PCs geschützt": Weitere Informationen > Trotzdem ausführen).
   Was das Programm gemacht hat, steht in %LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log (Start, Ende, Fehler); bei Rückfragen mitschicken.
 - "Invite code doesn't match": Den Code bei ihm im Co-op-Menü nachsehen und genau so eintragen.
 - "Can't reach the farm": Stimmt Host's address? Läuft bei ihm das Spiel mit "Open my farm"?
