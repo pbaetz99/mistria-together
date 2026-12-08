@@ -293,6 +293,24 @@ test('an older host without a block starts her on any copy, as today', () => {
     assert.equal(g.mt_lobby_world_ok(l, undefined), true);
 });
 
+test('a host state this build cannot read later in the session keeps her from any copy', () => {
+    for (const ph of ['open', 'start', 'run']) {
+        const l = run(g.mt_lobby_new('join'), peer(hostBlock({ ph })), peer(hostBlock({ ph: 'paused' })));
+        assert.equal(l.st, 'seek', ph);
+        assert.equal(l.rdy, false, ph);
+        assert.equal(g.mt_lobby_world_ok(l, SID), false, ph);
+        assert.equal(g.mt_lobby_world_ok(l, undefined), false, ph);
+        assert.equal(run(l, peer(hostBlock({ ph }))).st, ph === 'open' ? 'gather' : ph, ph);
+    }
+});
+
+test('an older host stays the flow of today across states, and after he was gone it is read anew', () => {
+    const l = run(g.mt_lobby_new('join'), peer(undefined), peer(undefined));
+    assert.equal(l.st, 'legacy');
+    assert.equal(run(l, peer(undefined, { here: false })).st, 'seek');
+    assert.equal(run(l, peer(undefined, { here: false }), peer(undefined)).st, 'legacy');
+});
+
 test('a reopened lobby takes her ready back without blaming the rules', () => {
     const l = run(g.mt_lobby_new('join'), peer(hostBlock()), { t: 'ready', on: true }, peer(hostBlock({ sid: SID + 9000 })));
     assert.equal(l.st, 'gather');
@@ -377,6 +395,24 @@ test('host events do nothing for a joiner', () => {
     for (const ev of [{ t: 'start' }, { t: 'kick', pid: HER }, { t: 'rules' }, { t: 'world' }, { t: 'back' }]) {
         assert.deepEqual(plain(run(l, ev)), plain(l), ev.t);
     }
+});
+
+// ---------------------------------------------------------------- the step reads the block itself
+
+test('the host step reads the guest block itself, a raw block counts only as far as it is readable', () => {
+    const raw = { rdy: true, sid: SID, seen: 1 }; // no version: not a block
+    assert.equal(run(host(), peer(raw)).here, false);
+    const ok = run(host(), peer({ v: 1, rdy: true, sid: SID, seen: 1, ph: 'run', kick: 'x', rules: { evil: 1 } }));
+    assert.equal(ok.ok, true);
+    assert.equal(ok.st, 'gather');
+});
+
+test('the join step reads the host block itself, a raw block never throws or opens a phase it does not know', () => {
+    assert.equal(run(g.mt_lobby_new('join'), peer({ v: 1, ph: 'start', sid: SID, seq: 1, rules: { evil: 1 } })).st, 'start');
+    for (const raw of [{ v: 1, ph: 'paused', sid: SID, seq: 1 }, { v: 0, ph: 'open', sid: SID, seq: 1 }, { v: 1, ph: 'open', seq: 1 }]) {
+        assert.equal(run(g.mt_lobby_new('join'), peer(raw)).st, 'legacy', JSON.stringify(raw));
+    }
+    assert.equal(run(g.mt_lobby_new('join'), peer({ v: 1, ph: 'open', sid: SID, seq: 1, kick: ME })).st, 'removed');
 });
 
 // ---------------------------------------------------------------- both

@@ -90,7 +90,7 @@ function mt_lobby_step(_l, _ev) {
 function mt_lobby_step_host(_n, _ev) {
     var _t = _ev.t;
     if (_t == "peer") {
-        var _lb   = _ev[$ "lb"];
+        var _lb   = mt_lobby_read(_ev[$ "lb"], false); // the step reads the guest's block itself: whoever calls it, only rdy, seen, sid count
         var _here = mt_lobby_true(_ev[$ "here"]);
         var _pid  = _ev[$ "pid"];
         // A removed guest counts as gone until her state was away once; after that she may join again on purpose.
@@ -135,17 +135,19 @@ function mt_lobby_step_join(_n, _ev) {
         return _n;
     }
     if (_ev.t != "peer") { return _n; }
-    var _lb   = _ev[$ "lb"];
+    var _lb   = mt_lobby_read(_ev[$ "lb"], true); // the step reads the host's block itself, so no caller can hand it a raw one
     var _me   = _ev[$ "me"];
     var _here = mt_lobby_true(_ev[$ "here"]);
     _n.why = "";
-    if (!_here || !is_struct(_lb) || !is_string(_lb[$ "ph"])) {
-        // No host, or a host without a host's block (an older build: the waiting page of today). Older build only once a
-        // state of his was read: between "connected" and his first state nothing is known, and legacy starts on any copy.
-        _n.st   = (_here && mt_lobby_true(_ev[$ "got"])) ? "legacy" : "seek";
-        _n.rdy  = false;
-        _n.seen = -1;
-        _n.sid  = -1;
+    if (!_here || !is_struct(_lb)) {
+        // No host, or no block we can read. Older build (legacy: the waiting page of today, any copy) only once a state of his
+        // was read, and only if no host block was read in this connection: a block that turns unreadable later (a newer phase)
+        // must not open the sid binding, so she waits (seek, no copy fits). Between "connected" and his first state nothing is
+        // known, so seek too. Only a host who is gone for real lets go of the lobby she was in.
+        var _old = _here && mt_lobby_true(_ev[$ "got"]) && _n.sid == -1;
+        _n.st  = _old ? "legacy" : "seek";
+        _n.rdy = false;
+        if (!_here) { _n.seen = -1; _n.sid = -1; }
         return _n;
     }
     if (_lb.kick != "" && is_string(_me) && _lb.kick == _me) { _n.st = "removed"; _n.rdy = false; return _n; }
