@@ -5,8 +5,8 @@ namespace MistriaTogether.Relay.Legacy;
 /// <summary>
 /// The background work of the rename release, never on the start path (plan: plans/rename-mistria-together.md, 3.3): copies the 4.x mod data,
 /// and, once the game has been closed for 20 s and no install is going on, either prepares the rename of a relay that still runs under a
-/// 4.x file name, or (under the new name, started the plain way) bends back autostart links that point to an old exe and then
-/// deletes the old exe files. Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
+/// 4.x file name, or (under the new name) bends back autostart links that point to an old exe and, if started the plain way (not after an
+/// update restart or the rename handover), then deletes the old exe files. Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
 /// </summary>
 public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, string exePath, bool plainStart, IAutostart? autostart, SelfRename? rename,
     Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null)
@@ -18,7 +18,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     DateTime _nextCopy = DateTime.MinValue, _nextCare = DateTime.MinValue;
     LegacyCopyResult? _copy;
     int _relinked;
-    bool _copiedOnce;
+    bool _copiedOnce, _linksChecked;
     string? _lastNote;
 
     /// <summary>Set when a rename is ready: the caller shuts down and hands over (<see cref="SelfRename.HandoffAsync"/>).</summary>
@@ -57,6 +57,12 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     {
         var now = _clock();
         _startedAt ??= now;
+        // A relay that came up after an update or the rename may be closed again within seconds: its links go back at once (a link write is harmless while the game runs).
+        if (!plainStart && !_linksChecked && autostart is not null && RelayExeNames.Of(exePath) == RelayExeNames.New && Idle())
+        {
+            _linksChecked = true;
+            Guarded("autostart links", () => BendLinks());
+        }
         if (game.Running())
         {
             _closedSince = null;
@@ -78,7 +84,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             var family = RelayExeNames.Of(exePath);
             if (family == RelayExeNames.Old && rename is not null)
                 Guarded("rename", () => RenameReady = rename.Prepare(exePath));
-            else if (family == RelayExeNames.New && plainStart && autostart is not null && now >= _nextCare)
+            else if (family == RelayExeNames.New && autostart is not null && now >= _nextCare)
             {
                 _nextCare = now + CareEvery;
                 Guarded("care", Care);
@@ -100,19 +106,27 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         return full is not null && (full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase));
     }
 
-    void Care()
+    /// <summary>A leftover link to an old exe is the trace of an old Setup.bat or of a hand setup: the old relay would start next to this one. False when our exe is not there.</summary>
+    bool BendLinks()
     {
         var dir = Path.GetDirectoryName(exePath)!;
         var target = RelayExeNames.New.In(dir).Main; // the autostart starts the windowless one
         if (!File.Exists(target))
-            return;
-        // A leftover link to an old exe is the trace of an old Setup.bat or of a hand setup: the old relay would start next to this one.
+            return false;
         foreach (var link in autostart!.LinksToOldExe(dir))
         {
             autostart!.Retarget(link.Path, target);
             _relinked++;
             _log($"autostart link {Path.GetFileName(link.Path)} pointed to an old exe; bent back to the current one");
         }
+        return true;
+    }
+
+    void Care()
+    {
+        if (!BendLinks() || !plainStart)
+            return; // restarted after an update or handed over after the rename: the links go back to us, old exes are deleted only after a normal start
+        var dir = Path.GetDirectoryName(exePath)!;
         var stillUsed = autostart!.Links().Any(l => IsOldExe(l.Target))
             || autostart.RunCommands().Any(c => c.Contains(LegacyNames.RelayStem, StringComparison.OrdinalIgnoreCase));
         if (stillUsed)
