@@ -20,6 +20,12 @@ function mp_item_gid(inst) {
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
 }
 
+// The id of a stored ground entry: on the entry (a replayed isp) or on its item list, which the game keeps when it stores
+// and restores the stack (Items.gml:687-707), so the id survives a room change where the entry itself is rebuilt.
+function mp_lost_gid(e) {
+    return e[$ "mp_gid"] ?? e.items[$ "mp_gid"];
+}
+
 // Two stacks of the same item on one tile share a base; the #n suffix keeps them apart.
 function mp_item_gid_base(g) {
     var h = string_pos("#", g);
@@ -43,6 +49,15 @@ function mp_scan_items() {
     var taken = {};
     with obj_item {
         if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
+        // A stack rebuilt from the host's world copy or from her own replayed event keeps the id it came with: it is no new drop.
+        if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) {
+            self.mp_gid = self.items.mp_gid;
+            // Appears mid-stay with an old id (a demolished building returns its stacks, obj_farm_plate.gml:170-176): the partner never saw it here.
+            // A scene's stored stacks are in cur every scan (below), so prev knows their ids even when the scene began before the first scan here; after a room change prev is reset: no event then.
+            if global.mp_items_prev != undefined && global.mp_items_prev[$ self.mp_gid] == undefined {
+                mp_emit_event({ k: "isp", g: self.mp_gid, x: self.x, y: self.y, its: mp_serialize_obj_item(self) });
+            }
+        }
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 
@@ -52,6 +67,7 @@ function mp_scan_items() {
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
             self.mp_gid = base + "#" + string(n);
+            self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
@@ -71,6 +87,12 @@ function mp_scan_items() {
         } else if (is_string(self[$ "mp_gid"])) { // a stack still flying has no id yet
             cur[$ self.mp_gid] = self.items;
         }
+    }
+
+    // Stacks a scene put away on this room's ground are known, neither new nor picked up (also when the scene began before the first scan here).
+    for (var _si = 0; _si < GRID.lost_items.count(); _si++) {
+        var _se = GRID.lost_items.get(_si), _sg = mp_lost_gid(_se);
+        if is_string(_sg) && cur[$ _sg] == undefined { cur[$ _sg] = _se.items; }
     }
 
     if global.mp_items_prev != undefined {

@@ -1061,14 +1061,16 @@ function mp_apply_event(grid, ev, is_current) {
             var llst = grid.lost_items;
             for (var li = 0; li < llst.count(); li++) {
                 var le = llst.get(li);
-                if le[$ "mp_gid"] == ev.g { return false; }
-                if le[$ "mp_gid"] == undefined && floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
+                var _lg = mp_lost_gid(le);
+                if _lg == ev.g { return false; }
+                if _lg == undefined && floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
             }
             var abs_list = List();
             for (var ai = 0; ai < array_length(ev.its); ai++) {
                 abs_list.push(deserialize_live_item(ev.its[ai]));
             }
             if abs_list.count() == 0 { return false; }
+            abs_list.mp_gid = ev.g; // the stack keeps its id when the room restores it (mp_scan_items)
             llst.push({ x: ev.x, y: ev.y, items: abs_list, mp_gid: ev.g });
             return false;
         }
@@ -1076,12 +1078,15 @@ function mp_apply_event(grid, ev, is_current) {
         var already = false;
         with obj_item {
 
-            if self[$ "mp_gid"] != undefined {
-                if self.mp_gid == to_find { already = true; }
+            var _og = self[$ "mp_gid"] ?? self.items[$ "mp_gid"]; // the scan has not adopted the id of a restored stack yet
+            if _og != undefined {
+                if _og == to_find { already = true; }
             } else if mp_item_gid(self) == mp_item_gid_base(to_find) {
                 already = true;
             }
         }
+        var _cl = grid.lost_items; // the partner may have put this stack away in a scene: it comes back with the same id
+        for (var _ci = 0; _ci < _cl.count() && !already; _ci++) { if mp_lost_gid(_cl.get(_ci)) == to_find { already = true; } }
         if already { return false; }
 
         var live_list = List();
@@ -1090,6 +1095,7 @@ function mp_apply_event(grid, ev, is_current) {
         }
         if live_list.count() == 0 { return false; }
 
+        live_list.mp_gid = ev.g; // on the list too, so a stored copy of this stack keeps the id (mp_lost_gid)
         var inst = instance_create_layer(ev.x, ev.y, "Instances", obj_item);
         inst.mp_gid  = ev.g;
         inst.final_x = ev.x;
@@ -1110,7 +1116,7 @@ function mp_apply_event(grid, ev, is_current) {
 
             var found = undefined;
             with obj_item {
-                if self[$ "mp_gid"] != undefined && self.mp_gid == ev.g {
+                if (self[$ "mp_gid"] ?? self.items[$ "mp_gid"]) == ev.g {
                     found = self;
                 }
             }
@@ -1120,11 +1126,11 @@ function mp_apply_event(grid, ev, is_current) {
         } else {
 
             global.mp_picked_up[$ ev.g] = true;
-            // Also out of that location's ground list, or the next world snapshot would bring it back.
-            var plst = grid.lost_items;
-            for (var pi = plst.count() - 1; pi >= 0; pi--) {
-                if plst.get(pi)[$ "mp_gid"] == ev.g { plst.remove(pi); }
-            }
+        }
+        // Also out of the ground list (of the current room too: a scene may have put the stack away), or it would come back.
+        var plst = grid.lost_items;
+        for (var pi = plst.count() - 1; pi >= 0; pi--) {
+            if mp_lost_gid(plst.get(pi)) == ev.g { plst.remove(pi); }
         }
         return false;
     }

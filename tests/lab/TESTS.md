@@ -1711,6 +1711,35 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 ### F7 Sprungkennungen nach Weltabbild (selten)
 - Nicht versucht (selten, braucht viele Abbilder), offen.
 
+### G1 Lose Stapel vermehren sich nicht bei Neuabgleich
+- Schritte: beide im Spielerhaus (loc 66); `mp_lab_drop basic_wood 6 400` bei a (Stapel bei x ab 500, außerhalb der begehbaren Fläche), danach mindestens fünfmal `mp_lab_resync` bei b (je 14 s warten), Einheiten bei a und b zählen (`mp_lab_lost 66 basic_wood`: gespeichert plus liegend). Zweiter Durchlauf: b hält die Kopie mit Esc ausstehend, lässt `mp_lab_drop basic_wood 3 400` fallen, Esc zu. Dritter: `mp_lab_drop basic_wood 6 400` bei a und gleichzeitig `mp_lab_resync` bei b (Wurf im Flug), auf der Farm, dreimal.
+- Erwartet: Einheiten gleich bei a und b und stabil; was die Joinerin beim Verschieben aufhebt (Rucksack b), fehlt gleichmäßig am Boden. Eigene 3 Stapel bleiben genau einmal. Farm, Flug: 6/12/18 bei beiden.
+- Ergebnis 08.12.2026 (Labor 9, nach den Review-Befunden, Spielzeit mit `mp_lab_clock_stop 1` eingefroren): Haus 6 -> a 4/b 4 nach der ersten Kopie (zwei in b's Rucksack), danach sechs Neuabgleiche 4/4; Wurf bei ausstehender Kopie 7 -> 10/10, zwei weitere Neuabgleiche 10/10; Farm im Flug 6/12/18 bei beiden. Vor 4.7 (928f724): 6 -> a 12/b 6 -> 18/12 -> 24/18.
+- Absturz-Regel (08.12.2026, Bericht `tests/lab/runs/2026-12-08-crash-take-item-void.json`): nie `mp_lab_take_item` aufrufen, solange Stapel außerhalb der begehbaren Fläche liegen (Haus, x ab 500): der Helfer stellt die Figur dorthin, das Spiel meldet „We are in the void“ im Dauerfeuer und stirbt mit „50 > 49 in clamp“. Vor dem Aufräumen im Haus die Stapel nicht per Helfer einsammeln, sondern Neustart oder nur Rucksack leeren.
+
+### G2 Lose Stapel: Host nicht im Raum, mehrere Kopien
+- Schritte: beide im Spielerhaus; a lässt `mp_lab_drop basic_wood 6 120` fallen, geht auf die Farm (32). b fordert dreimal `mp_lab_resync` an (je 10 s), geht auf die Farm und wieder ins Haus. `mp_lab_lost 66 basic_wood` bei a (Einträge mit Kennung) und bei b.
+- Erwartet: gespeichert bei a bleibt 6 (kein Zwilling), b 6 liegend, `live` bei a nach b's Wiedereintritt 0.
+- Befund vorher (Review 1, Befund 2): a 6 -> 12 -> 18 -> 24 gespeichert über drei Kopien, weil die Liste des Hosts nie eine Kennung bekam und b's neues `isp` im nicht aktuellen Raum nur über x/y verglichen wurde.
+- Ergebnis 08.12.2026 (Labor 9): Kopie 1, 2, 3 und nach dem Wiedereintritt gespeichert 6, live 0 (bei a und b 6); Kennung `#0` je Stapel unverändert.
+
+### G3 Lose Stapel: Host hebt auf, während b woanders ist, danach Kopie
+- Schritte: beide im Spielerhaus bzw. auf der Farm; a lässt Holz fallen, b erhält eine Kopie und geht in eine andere Ortschaft (27), a hebt den Stapel auf (Rucksack a), b kommt zurück. Einheiten bei a und b, `mp_lab_lost` bei b.
+- Erwartet: der Stapel verschwindet bei b genau einmal (`ipk` trifft den gespeicherten Eintrag über die Listenkennung), Rucksack a hat ihn, am Boden 0/0.
+- Befund vorher (Review 1, Befund 1): b behielt 6 gespeichert, nach der Rückkehr lagen sie doppelt.
+- Ergebnis 08.12.2026 (Labor 9): nach dem Aufheben a 0, b 0 (`stored` 0, `live` 0, `e` leer); nach der Rückkehr 0/0, Rucksack a 6.
+
+### G4 Lose Stapel: Wurf im Flug gegen Kopie
+- Schritte: (a) `mp_lab_drop basic_wood 6 120` bei a gleichzeitig mit `mp_lab_resync` bei b, Abstand 0 s und 0,4 s, Farm und Haus, b im Raum; dazu 66 mit Abstand 400. (b) `mp_lab_fly basic_wood x y` bei a zweimal auf denselben Fleck (zweiter Wurf gleichzeitig mit `mp_lab_resync`, 0, 0,3, 0,6 s), Fleck frei von Hindernissen (der Helfer wirft zufällig in Bäume und Möbel: ein Hindernis lenkt den Stapel zurück zur Werferin, dann hebt sie ihn auf; Wurf mit `wait_time` -300). Stapel pro Sekunde zählen.
+- Erwartet: nie mehr als geworfen, a gleich b, auch nicht vorübergehend. Endwert entweder alle Stapel auf beiden oder gleichzeitig weg, wenn ein Spieler sie aufhebt (Rucksack a zählt sie).
+- Befund vorher (b): a/b 2/3 am Ende (geratene Kennung `#0` gegen Host `#1`).
+- Ergebnis 08.12.2026 (Labor 9): (a) 32/0: 6/6, 32/0,4: 6/6, 66/0: 6/6 dann 2/2 (vier aufgehoben), 66/0,4: 6/6, 66/0,4 mit 400: 6/6; Höchstwert nie über 6, nie b größer a. (b) 11 Läufe, am Ende 2/2 (7 Läufe) oder beide 0/0 mit 2 im Rucksack a (4 Läufe, Hindernis oder Magnet); Höchstwert nie über 2/2, nie Zwilling.
+
+### G5 Lose Stapel: b wirft, während ihre Kopie aussteht (B3/F2)
+- Schritte: b drückt Esc (Menü hält die Kopie), `mp_lab_resync` bei b, `mp_lab_drop basic_wood 3 400` bei b, Esc zu, 25 s zählen; Farm und Haus.
+- Erwartet: der Wurf existiert genau einmal bei a und b (3/3), Rucksäcke 0.
+- Ergebnis 08.12.2026 (Labor 9): Farm 3/3, Haus 3/3, Farm 3/3, Haus 3/3 (mit Abstand 400); mit Abstand 120 vier Läufe a gleich b (3/3, 0/0, 0/0, 2/2: aufgehoben, beide Seiten gleich); nie 6/3 oder 3/0.
+
 ### F16 Rest
 - Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
 - „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
@@ -2011,3 +2040,29 @@ Regel: Nach „Your partner joined.“ zeigt der Host „Continue“ nur, wenn m
 - CC4: Titel ohne Co-op-Ablauf: Load Game zeigt alle Zeilen (Backup, Co-op host, Solo), Solo-Zeile lädt; Continue lädt den neuesten Stand des Spiels (eine Sicherungszeile), nicht den neuesten Co-op-host-Stand.
 - CC5: Tastatur: Cursor in der Liste auf der ersten Zeile, Down/Up bewegen, e öffnet „Load Game / Delete“, Escape = Back; nach Back steht der Cursor auf dem ersten Eintrag der Auswahl.
 - Ergebnis 07.12.2026 (Labor 1, Port 7778, zwei echte Spielinstanzen, Relays von Hand; Bilder in scratchpad/coopcont): CC1 OK (`cc1-a-after-continue.png`, `cc1-a-loaded.png`, `cc1-b-loaded.png`), CC2 OK (zwei Läufe; zweite Zeile geladen: Spring 18, 460 Münzen, `cc2r-loaded-row2b.png`; Löschen: 2 Zeilen übrig, `cc2r-del-after.png`; danach alle Stände wieder 4 Zeilen ohne den gelöschten, `cc2r-afterdel-all-4.png`), CC3 OK (`cc3-a-choice.png`, `cc3-a-load-1.png`), CC4 OK (`cc4-load-1.png`, `cc4-solo-loaded.png`, `cc4-continue-loaded.png`), CC5 OK (Tastatur; Controller nicht geprüft, offen). Offen: Joinerin-Seite nur auf Regression gesehen (b startet nach a's Continue), nicht eigens neu getestet.
+
+### SC1 Lose Stapel und Szenen im selben Raum
+- Schritte: beide auf der Farm (`mp_lab_clock_stop 1`), a lässt `mp_lab_drop basic_wood 6 120` fallen. (1) b löst `mp_lab_unsee farm_introduction` + `mp_lab_trigger farm_introduction` aus (Szene nur bei b, Wahlfenster per Klick auf 1360,600 bzw. 650, sonst `e`). (2) dasselbe nur bei a. (3) beide `mp_lab_unsee repair_the_bridge_pt_2`, a `mp_lab_trigger repair_the_bridge_pt_2` (gemeinsame Szene, verlegt beide in die Stadt), danach beide `mp_lab_farm`. (4) b in der Szene (1), a nimmt währenddessen die Stapel auf (`mp_lab_take_item`, auf der Farm). Nach jedem Lauf zwei bis drei `mp_lab_resync` bei b. Zählen: `mp_lab_lost 32 basic_wood` bei a und b (gespeichert plus liegend), Rucksack `mp_lab_count`.
+- Erwartet: a gleich b vor, während und nach der Szene, nach den Neuabgleichen stabil, nie Verlust, nie Zwilling. (4): beide 0, Rucksack a +6, kein Stapel kehrt nach der Szene zurück.
+- Befund vorher (Review 2, Befund 1, nur aus dem Code): das Spiel legt die Stapel zu Szenenbeginn ab und zerstört sie; der Scan meldete `ipk`, die Gegenseite entfernte sie, nach der Szene kein `isp` mehr (Liste trägt jetzt `mp_gid`).
+- Ergebnis 08.12.2026 (Labor 9, Fix abc50c3): (1) a 6/b 6 vor der Szene, in der Szene a live 6/b gespeichert 6, nach der Szene 6/6, nach zwei Neuabgleichen 6/6. (2) in der Szene a gespeichert 6/b live 6, danach 6/6, nach zwei Neuabgleichen 6/6. (3) in der Szene 6/6 gespeichert beide, nach der Rückkehr auf die Farm live 6/6, nach drei Neuabgleichen 6/6. (4) a nahm 6 auf, b gespeichert 0 schon in der Szene, danach und nach Neuabgleich 0/0, Rucksack a 6.
+
+
+### AB1 Lose Stapel: Gebäudeabriss (Stall) räumt Innenstapel auf den Hof
+- Schritte: `mp_lab_stable_build small_coop 100 52` bei a, `mp_lab_enter 100:52:1537`, `mp_lab_drop <Ding> 6 120` im Stall (Ding mit Abstand 120, sonst hebt die Figur es auf), zurück auf die Farm (`mp_lab_farm`), `mp_lab_plate` (Figur unter das Namensschild), `tools/lab.sh key a e`, Klick auf Remove (960,594), sofort `mp_lab_stand 70 50` (sonst hebt die Figur die zurückgestellten Stapel auf). Danach `mp_lab_ground <Ding>` und `mp_lab_gids` bei a und b, drei Neuabgleiche (`mp_lab_resync` bei b, je 14 s), Tageswechsel (`nextday.sh`, Uhr danach wieder mit `mp_lab_clock_stop 1` halten). Einmal als Host (a reißt ab), einmal als Joinerin (b reißt ab).
+- Erwartet: sechs Stapel mit den alten Kennungen auf dem Hof bei a und b, stabil nach Neuabgleichen und Tageswechsel, nie Verlust, nie Zwilling.
+- Befund vorher (Review 3, Befund A, aus dem Code): die Stapel erschienen nur beim Abreißenden, die Kennung wurde still übernommen, kein `isp`.
+- Ergebnis 08.12.2026 (Labor 9, Fix b47-fix4): Host, Ton: Stall mit 6 Stapeln, nach dem Abriss a 6/b 6 auf dem Hof, drei Neuabgleiche 6/6 mit denselben sechs Kennungen (`80.1:...#0`). Joinerin, Faser: nach dem Abriss a 6/b 6 (`80.2:...#0`), drei Neuabgleiche 6/6 gleiche Kennungen, nach dem Tageswechsel 6/6 (Holz 150/150 am Boden daneben). Genaue Zahlen und Grenzen in `tests/lab/runs/2026-12-08-b47-fix4.md`.
+- Hinweis: der Aufwach-Dialog nach `nextday.sh` muss weggeklickt sein, bevor eine Szene ausgelöst wird (sonst Absturz, Bericht `tests/lab/runs/2026-12-08-crash-farm-intro-open-dialog.json`).
+
+### SC1 3b Lose Stapel: gemeinsame Szene, die im selben Raum endet
+- Schritte: beide auf der Farm, a lässt `mp_lab_drop clay 6 120` fallen; beide `mp_lab_unsee the_unusual_tree_pt_1`, a `mp_lab_trigger the_unusual_tree_pt_1`; Dialog mit `e` und Klick auf 1360,550 durchklicken; danach drei Neuabgleiche.
+- Erwartet: in der Szene beide gespeichert 6, nach der Szene beide liegend 6, stabil.
+- Ergebnis 08.12.2026 (Labor 9): in der Szene a gespeichert 6/b gespeichert 6, nach der Szene a 6 liegend/b 6 liegend, nach drei Neuabgleichen 6/6.
+
+### SC1 5 Lose Stapel: Szene mit Ortswechsel, die in einem Raum mit losen Stapeln endet
+- Schritte (Skript `~/.cache/mistria-lab9/sc5.sh <Ding> drop|stand`): a geht nach Raum 27 (Bruecke), `mp_lab_drop <Ding> 6 120`, zurueck auf die Farm; beide auf der Farm (b mit Esc auf `pause` 0), beide `mp_lab_unsee repair_the_bridge_pt_2`, beide `mp_lab_evhold`, a `mp_lab_trigger repair_the_bridge_pt_2`, mit `e` durchklicken, bis `pause` 0. Danach `mp_lab_lost 27 <Ding>`, `mp_lab_count`, `mp_lab_evk isp` bei a und b. Variante `stand`: Stapel bei a mit `mp_lab_stand 137 90` und Abstand 120 genau auf den Endpunkt der Figur (tx 152, ty 92).
+- Erwartet: kein `isp` mit Nummer ueber dem `evhold`-Stand nach Szenenende, a gleich b; Variante: Rucksack plus Boden gleich Ausgangsmenge plus Wurfmenge.
+- Befund vorher (Review 4, Befund 1): `prev` war beim Raumbetritt mit laufender Szene `{}`, am Szenenende ein `isp` je Stapel.
+- Ergebnis 08.12.2026 (Labor 9): mit Fix 6 Ton: kein `isp` nach dem Szenenende, a live 6/b live 6, nach drei Neuabgleichen (9/9 mit 3 weiteren) stabil; Variante 6 Faser am Endpunkt: Rucksack a 18 -> 24, Boden 0/0, kein `isp`. Kontrolllauf mit der Fassung 97d835b: 6 `isp` nach dem Szenenende.
+

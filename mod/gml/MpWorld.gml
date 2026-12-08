@@ -15,15 +15,40 @@ global.mp_world_adopted = false;
 // (the game stores those only when the room ends, Items.gml:687). A building interior is not its template.
 function mp_world_lost_items(_grid) {
     var _shared = List(); // a private stack (quest loot) stays with its owner, also while stored
+    var _gids = [];
     for (var _i = 0; _i < _grid.lost_items.count(); _i++) {
         var _e = _grid.lost_items.get(_i);
-        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); }
+        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); array_push(_gids, mp_lost_gid(_e)); }
     }
     var out = serialize_lost_items(_shared);
+    // The id travels with the stack ("g"): the joiner's copy is rebuilt from x/y and a home room moves stacks (Grid.gml:520),
+    // so an id she made up again would not match the host's, and her scan would report every stack as new (a twin each time).
+    for (var _k = 0; _k < array_length(out); _k++) { if is_string(_gids[_k]) { out[_k].g = _gids[_k]; } }
     if _grid == GRID {
-        with obj_item { if (!(self[$ "mp_private"] ?? false)) { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); } }
+        with obj_item {
+            if (!(self[$ "mp_private"] ?? false)) {
+                var _fly = self.move_x || self.move_y;
+                var _g = self[$ "mp_gid"];
+                // A stack still flying without an id stays out of the copy: its landing spot and number are the host's to
+                // pick, and its isp after the landing is newer than the copy (ev_seq), so the joiner gets it replayed.
+                if (!_fly || is_string(_g)) {
+                    var _o = { x: _fly ? self.final_x : self.x, y: _fly ? self.final_y : self.y, items: mp_serialize_obj_item(self) };
+                    if is_string(_g) { _o.g = _g; }
+                    array_push(out, _o);
+                }
+            }
+        }
     }
     return out;
+}
+
+// deserialize_lost_items plus the ids: they ride on the item list, which the game keeps when it stores and restores the stack.
+function mp_world_load_lost(_arr) {
+    var _l = deserialize_lost_items(_arr);
+    for (var _i = 0; _i < array_length(_arr); _i++) {
+        if is_string(_arr[_i][$ "g"]) { _l.get(_i).items.mp_gid = _arr[_i].g; }
+    }
+    return _l;
 }
 
 function mp_world_serialize() {
@@ -425,7 +450,7 @@ function mp_world_apply(snapshot) {
                 var g = initialize_grid(loc, dyi);
                 DYNAMIC_GRIDS.set(i, g);
                 g.load(dg);
-                if dg[$ "lost"] != undefined { g.lost_items = deserialize_lost_items(dg.lost); }
+                if dg[$ "lost"] != undefined { g.lost_items = mp_world_load_lost(dg.lost); }
                 g.is_setup = true;
             } catch (e) {
                 show_debug_message("[MOMI-MP] apply: dyn grid " + string(i) + " failed: " + string(e));
@@ -463,7 +488,7 @@ function mp_world_apply(snapshot) {
             grid.is_setup = true;
             if GRIDS[i] != undefined { array_push(_old_grids, GRIDS[i]); }
             // A fresh grid has no items on the ground; take the host's (restored on room start, Mist.gml:1180).
-            if entry[$ "lost"] != undefined { grid.lost_items = deserialize_lost_items(entry.lost); _has_lost = true; }
+            if entry[$ "lost"] != undefined { grid.lost_items = mp_world_load_lost(entry.lost); _has_lost = true; }
             GRIDS[i] = grid;
             applied++;
         } catch (e) {

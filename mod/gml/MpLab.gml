@@ -149,6 +149,19 @@ function mp_lab_find_obj(_sub, _r) {
     return _best;
 }
 
+// Lab: stand just below the name plate of the nearest building (the plate opens the demolish menu), as its position.
+function mp_lab_plate() {
+    var _best = undefined, _bd = infinity;
+    with obj_farm_plate {
+        var _d = point_distance(x, y, obj_ari.x, obj_ari.y);
+        if _d < _bd { _bd = _d; _best = { x: x, y: y }; }
+    }
+    if _best == undefined { return "no plate"; }
+    obj_ari.x = _best.x;
+    obj_ari.y = _best.y + 12;
+    return [_best.x, _best.y];
+}
+
 // Stand just below cell _cx,_cy (lab shortcut for walking there); face up with a short key press.
 function mp_lab_stand(_cx, _cy) {
     obj_ari.x = _cx * 8 + 4;
@@ -1394,6 +1407,38 @@ function mp_lab_drop(_name, _n, _dx) {
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
+// Lab: the ground of location _loc without being there: units of _name in the stored list (plus the live stacks when this
+// is the current room), and each stored entry as "entry-id|list-id xcell xN".
+function mp_lab_lost(_loc, _name, _dyn = undefined) { // _dyn: a dynamic grid (stable interior) instead of GRIDS[_loc]
+    var _id = string_to_item_id(_name);
+    var _g = (_dyn == undefined) ? GRIDS[_loc] : DYNAMIC_GRIDS.get(_dyn);
+    if _g == undefined { return "no grid"; }
+    var _n = 0, _desc = [];
+    for (var _j = 0; _j < _g.lost_items.count(); _j++) {
+        var _e = _g.lost_items.get(_j);
+        var _u = 0;
+        for (var _k = 0; _k < _e.items.count(); _k++) { if _e.items.get(_k).item_id == _id { _u += 1; } }
+        _n += _u;
+        array_push(_desc, string(_e[$ "mp_gid"]) + "|" + string(_e.items[$ "mp_gid"]) + " x" + string(floor(_e.x)) + " n" + string(_u));
+    }
+    var _live = 0;
+    if CURRENT_LOCATION_ID == _loc && (_dyn == undefined || CURRENT_DYN_INDEX == _dyn) { with obj_item { for (var _i = 0; _i < self.items.count(); _i++) { if self.items.get(_i).item_id == _id { _live += 1; } } } }
+    return { stored: _n, live: _live, e: _desc };
+}
+// Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
+function mp_lab_fly(_name, _fx, _fy) {
+    var _inst = instance_create_layer(obj_ari.x, obj_ari.y, "Instances", obj_item);
+    _inst.final_x = _fx;
+    _inst.final_y = _fy;
+    _inst.wait_time = -300; // the long lerp must not end in the thrower's magnet
+    _inst.setup(List(new LiveItem(string_to_item_id(_name))));
+    return [obj_ari.x, obj_ari.y, _fx, _fy];
+}
+function mp_lab_clock_stop(_stop, _set = undefined) {
+    CLOCK.time_stopped = bool(_stop); // a long test round must not run into the 2 am day end
+    if (_set != undefined) { CLOCK.time = int64(_set); }
+    return [CLOCK.time_stopped, CLOCK.time];
+}
 function mp_lab_gids() {
     var _out = [];
     with (obj_item) { array_push(_out, string(self[$ "mp_gid"]) + " id" + string(id) + " " + mp_item_gid(self) + " x" + string(self.x) + " y" + string(self.y) + " fx" + string(self.final_x) + " fy" + string(self.final_y) + " mv" + string(self.move_x || self.move_y) + " ch" + string(self.lerping_to_player) + " w" + string(self.wait_time)); }
@@ -1553,8 +1598,14 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
         mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
+        mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
+        mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
+        mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
+        mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
+        mmapi_debug_register_fn("mp_lab_evhold", mp_lab_evhold, { description: "hold acked events from trimming (lab)" });
+        mmapi_debug_register_fn("mp_lab_evk", mp_lab_evk, { description: "events of kind k in the history as seq:gid" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
 
@@ -1649,4 +1700,17 @@ function mp_lab_npc_reload(_n, _name) {
     var _s2 = _see(_i);
     T2R.schedule_reload(_i, _old, CLOCK.time, _oar);
     return { reload_ok: _r1 != undefined, reload: _s1, swap: _s2, back: _see(_i), clock: CLOCK.time, utime: _ut };
+}
+
+// Lab: keep this side's events from the partner's acks on (mp_trim_floor), so mp_lab_evk still sees them after the scene.
+function mp_lab_evhold() {
+    global.mp_trim_until = current_time() + 3600000;
+    global.mp_trim_floor = global.mp_ev_seq;
+    return global.mp_ev_seq;
+}
+// Lab: the events of kind _k still in this side's event history, as "seq:gid" (an isp flood after a scene shows here).
+function mp_lab_evk(_k) {
+    var _out = [], _q = global.mp_ev_queue;
+    for (var _i = 0; _i < array_length(_q); _i++) { if _q[_i].k == _k { array_push(_out, string(_q[_i].s) + ":" + string(_q[_i][$ "g"])); } }
+    return _out;
 }
