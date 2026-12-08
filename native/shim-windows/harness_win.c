@@ -741,6 +741,9 @@ static int case_measure(void)
     CHECK(badchar == 0 && strlen(l) > 200);
     CHECK(!find(l, "abcdefgh") && !find(l, "4142434445464748") && !find(l, "4847464544434241") && !find(l, "5208208757389214273")
           && !find(l, "4702394921427289928"));
+    int run = 0, longrun = 0;                                   /* a SteamID64 has 17 digits in decimal; no value of the log comes near */
+    for (const char *c = l; *c; c++) { run = *c >= '0' && *c <= '9' ? run + 1 : 0; if (run >= 16) longrun = 1; }
+    CHECK(!longrun);
     char part[80]; unsigned pn = 0;
     for (unsigned i = 0;; i++) {
         WCHAR c = exedir[i];

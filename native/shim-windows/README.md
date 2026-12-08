@@ -88,7 +88,7 @@ eine Datei des Ladeteils. `mp|`-Aufrufe des Mods gehen unverändert an das Origi
 Spiels: Callbacks 1251, 1252 und 337 mit Abständen (nie deren Bytes), die Abstände der Aufrufe des `GetNextCallback`-Hakens je
 Sekunde, Handles und gemappte Sichten auf `assets.zip` eine Sekunde nach dem Laden der DLL (A0.7) und die Reihenfolge von
 `Shutdown`-Haken, Thread-Ende und `DLL_PROCESS_DETACH`. Das Format steht im Kopf der Quelldatei. Das Log enthält nur Kleinbuchstaben,
-Ziffern und `= _ . , -`, also keinen Pfad, keinen Namen und keine SteamID (Harness-Fall `measure`, 27 Prüfungen unter Wine).
+Ziffern und `= _ . , -`, also keinen Pfad, keinen Namen und keine SteamID (Harness-Fall `measure`, 28 Prüfungen unter Wine, darunter „keine Ziffernfolge ab 16 Stellen“).
 Anleitung für den Termin: `docs/v6/s23b/ANLEITUNG.md`. Die DLL trägt den Marker `MPSHIM-PROXY-1 measure`: `Setup-Shim.ps1` hält
 sie nie für das Original. **Nie unter Windows gelaufen**, nie Teil eines Pakets.
 

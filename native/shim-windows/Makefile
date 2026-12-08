@@ -62,6 +62,11 @@ $(T)/stable/steam_api64.dll: $(T)/stable/obj/proxy.obj $(COMMON) $(B)/steam_api6
 	@$(DLL) /def:$(B)/steam_api64.def /noimplib /out:$@ $(T)/stable/obj/proxy.obj $(COMMON)
 
 # ---------- the measuring variant (measure_proxy.c): the proxy's flags and export list, a few more KERNEL32 calls, no channel, no net part ----------
+# MEASURE_USES: every import the measuring variant may have, by name. Not the proxy's list: a channel (SetEnvironmentVariableW) or a
+# file change (DeleteFileW, MoveFileExW, ReadFile) in a "log only" DLL must fail make check.
+MEASURE_USES = CloseHandle CreateFileW CreateThread GetCurrentProcess GetCurrentProcessId GetCurrentThreadId GetFileType \
+               GetFinalPathNameByHandleW GetModuleFileNameW GetProcAddress GetSystemTimeAsFileTime K32GetMappedFileNameW LoadLibraryW \
+               QueryPerformanceCounter QueryPerformanceFrequency Sleep VirtualQuery WaitForSingleObject WriteFile
 MEASURE_K32 = QueryPerformanceFrequency GetFileType GetFinalPathNameByHandleW WaitForSingleObject VirtualQuery K32GetMappedFileNameW GetCurrentProcess
 $(B)/measure/k32.lib: kernel32_imports.def Makefile
 	@mkdir -p $(@D) && { cat $<; printf '%s\n' $(MEASURE_K32); } > $(B)/measure/k32.def && llvm-dlltool -m i386:x86-64 -d $(B)/measure/k32.def -l $@
@@ -76,7 +81,7 @@ check: $(B)/steam_api64.dll $(B)/lab/steam_api64.dll $(B)/measure/steam_api64.dl
 	@$(N)/win/check_hardening.sh $(B)/steam_api64.dll $(B)/allowed-imports.txt $(B)/obj "kernel32.dll "
 	@$(N)/win/check_hardening.sh $(B)/lab/steam_api64.dll $(B)/allowed-imports.txt $(B)/lab/obj "kernel32.dll "
 	@./check_exports.sh $(B)/steam_api64.dll ../expected-imports.txt "$(ORIG_DLL)"
-	@sed -n '3,$$s/^/KERNEL32 /p' $(B)/measure/k32.def > $(B)/measure/allowed-imports.txt
+	@printf 'KERNEL32 %s\n' $(MEASURE_USES) > $(B)/measure/allowed-imports.txt
 	@$(N)/win/check_hardening.sh $(B)/measure/steam_api64.dll $(B)/measure/allowed-imports.txt $(B)/measure/obj "kernel32.dll "
 	@./check_exports.sh $(B)/measure/steam_api64.dll ../expected-imports.txt "$(ORIG_DLL)"
 
