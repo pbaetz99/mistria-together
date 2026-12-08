@@ -966,4 +966,20 @@ public sealed class LegacyUpkeepTests : IDisposable
         upkeep.Tick();
         Assert.True(File.Exists(old.Main));
     }
+
+    [Fact]
+    public void ARestartedRelayBendsALinkAtItsFirstTickEvenBeforeItsAge()
+    {
+        // The relay may be closed again within the first seconds: the link must be right before the quiet time is up.
+        File.WriteAllText(NewExe(), "n");
+        var old = Old().In(_rig.RelayDir);
+        File.WriteAllText(old.Main, "o");
+        _auto.Items.Add(new StartupLink(Path.Combine(_rig.F.Dir("startup"), "relay.lnk"), old.Main));
+        var upkeep = Make(NewExe(), plainStart: false);
+
+        upkeep.Tick();
+
+        Assert.Equal(NewExe(), _auto.Items.Single().Target);
+        Assert.True(File.Exists(old.Main));
+    }
 }
