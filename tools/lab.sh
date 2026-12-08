@@ -10,7 +10,7 @@ LAB="${MISTRIA_LAB:-$HOME/.cache/mistria-lab}"
 # Eigene Spielkopie (tools/deploy.sh installiert nur dorthin) und eigener Port: das echte Spiel bleibt unberührt.
 GAME="${MISTRIA_GAME:-$HOME/.cache/mistria-lab/home/.local/share/Steam/steamapps/common/Fields of Mistria}"
 PORT="${MISTRIA_LAB_PORT:-7778}"
-RELAY="${MISTRIA_RELAY:-$(cd "$(dirname "$0")/.." && pwd)/relay/MomiMpRelay/bin/Release/net10.0/MomiMpRelay}"
+RELAY="${MISTRIA_RELAY:-$(cd "$(dirname "$0")/.." && pwd)/relay/MistriaTogether.Relay/bin/Release/net10.0/mt-relay}"
 REAL_SETTINGS="$HOME/.local/share/FieldsOfMistria/settings.json"
 W=1920 H=1080
 

@@ -115,5 +115,5 @@ function mp_items_double_pickup(g) {
         if it.auto_use { if it[$ "gold_to_gain"] != undefined { ARI.modify_gold(-it.gold_to_gain); } }
         else { ARI.inventory.remove(it.item_id, 1); }
     }
-    show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
+    show_debug_message("[MT] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
 }

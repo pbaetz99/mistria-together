@@ -1,6 +1,6 @@
 # v6 Route B: das Relay als NativeAOT-Bibliothek im Spielprozess
 
-Stand: 06.12.2026, Entwurf, nichts davon gebaut oder im Spiel geprüft. Grundlage: Relay-Quelle der Beta-4-Linie (`relay/MomiMpRelay`, 8 271 Zeilen, `wc -l`), Shim-Code und Plan auf `feat/v6-shim` (`native/`, `docs/PLAN-V6-NETCODE.md`), `docs/PLAN-AUTOUPDATE.md`, Dateiliste der lokalen Steam Linux Runtime 4 (nur gelesen), Microsoft Learn (abgerufen 06.12.2026). Marken: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MomiMpRelay/`, Shim-Pfade relativ zu `native/`.
+Stand: 06.12.2026, Entwurf, nichts davon gebaut oder im Spiel geprüft. Grundlage: Relay-Quelle der Beta-4-Linie (`relay/MistriaTogether.Relay`, 8 271 Zeilen, `wc -l`), Shim-Code und Plan auf `feat/v6-shim` (`native/`, `docs/PLAN-V6-NETCODE.md`), `docs/PLAN-AUTOUPDATE.md`, Dateiliste der lokalen Steam Linux Runtime 4 (nur gelesen), Microsoft Learn (abgerufen 06.12.2026). Marken: **(Beleg)** mit Quelle, **(Annahme)** ungeprüft, **(Schätzung)** Zahl ohne Messung. Relay-Pfade sind relativ zu `relay/MistriaTogether.Relay/`, Shim-Pfade relativ zu `native/`.
 
 ## 0. Kurz gesagt
 
@@ -20,7 +20,7 @@ Stand: 06.12.2026, Entwurf, nichts davon gebaut oder im Spiel geprüft. Grundlag
 | Shim Linux | C, `shim-spike/shim.c` → produktiv `libmpshim.so` | per `LD_PRELOAD`, Abfangen von `SteamAPI_InitFlat` (Beleg: shim.c:132-144) | vorhanden, erweitert |
 | Proxy Windows | C, `shim-windows/steam_api64_proxy.c` | als `steam_api64.dll` im Spielordner, Original `steam_api64_orig.dll`, `InitFlat` schon als Stub (Beleg: steam_api64_proxy.c:1-9, 149) | vorhanden, erweitert |
 | Netzteil | C#, NativeAOT-Bibliothek `libmomimpnet.so` / `MomiMpNet.dll` | Linux `$HOME/.local/share/momi/`, Windows `%LOCALAPPDATA%\MistriaMultiplayer\net\` (außerhalb des Spielordners, „Dateien überprüfen“ berührt sie nicht) | heutiger Relay-Code, neues Projekt |
-| Entwicklerwerkzeug | C#, `MomiMpRelay` als Exe | nur beim Host/Herausgeber: `update-keygen/pack/verify`, `steam-probe`, `steam-exports`, Handbetrieb `host`/`join` | vorhanden, wird nicht mehr ausgeliefert |
+| Entwicklerwerkzeug | C#, `mt-relay` als Exe | nur beim Host/Herausgeber: `update-keygen/pack/verify`, `steam-probe`, `steam-exports`, Handbetrieb `host`/`join` | vorhanden, wird nicht mehr ausgeliefert |
 
 Beide Projekte bauen aus denselben Quelldateien. Das Bibliotheksprojekt lässt `Program.cs`, `UpdateCli.cs`, `SteamProbe.cs` und `SteamExports.cs` weg und bringt eine neue Datei `NetHost.cs` mit (Abschnitt 6).
 
@@ -93,7 +93,7 @@ Heute (Windows): Das Relay lädt das signierte Bündel über die Verbindung, war
 Route B:
 
 1. **Laden und Prüfen im Spiel**: unverändert. `UpdateTransfer`, `UpdateBundle` (Ed25519 über BouncyCastle, SHA-256 je Datei, Beleg: UpdateBundle.cs:24-25, 266) und `UpdateStore` laufen im Netzteil. Ein Bündel landet nur nach bestandener Signaturprüfung in `update\staged\`.
-2. **Neue Pfade im Bündel**: Die erlaubte Liste ersetzt `relay/MomiMpRelay.exe` durch `net/MomiMpNet.dll` (PLAN-AUTOUPDATE.md:114). Den Proxy tauscht das automatische Update nicht; den ändert nur `Setup.bat`. Er ist klein und hängt nur an der ABI-Version in `momi_host`. Ändert sie sich, lehnt die neue DLL den Start ab und meldet `abi_mismatch`.
+2. **Neue Pfade im Bündel**: Die erlaubte Liste ersetzt `relay/mt-relay.exe` durch `net/MomiMpNet.dll` (PLAN-AUTOUPDATE.md:114). Den Proxy tauscht das automatische Update nicht; den ändert nur `Setup.bat`. Er ist klein und hängt nur an der ABI-Version in `momi_host`. Ändert sie sich, lehnt die neue DLL den Start ab und meldet `abi_mismatch`.
 3. **Installation bei geschlossenem Spiel, mit einem kurzen Prozess**: Ist ein geprüftes Bündel bereit, startet der Netzteil einmal
    `%SystemRoot%\System32\rundll32.exe "<update\staged\…\net\MomiMpNet.dll>",MomiApplyUpdate <SpielPid>`
    mit `CREATE_NO_WINDOW` und absolutem Pfad. `MomiApplyUpdate` ist ein dritter Export mit der rundll32-Signatur `void (HWND, HINSTANCE, LPSTR, int)` (Muster: Learn, `PassportWizardRunDll`, „function definition … is only a standard prototype for all functions that you can call using Rundll32“). Er führt die vorhandene Installationslogik aus: `UpdateService` wartet auf das geschlossene Spiel (`GameProbe`), danach laufen `UpdateInstaller` mit Journal, MOMI-Lauf und Rückweg R (PLAN-AUTOUPDATE.md:181-198). Statt der Exe tauscht er `MomiMpNet.dll` (das alte Exemplar wird `MomiMpNet.bak`), danach endet rundll32. Was dabei als Prozess läuft: `rundll32.exe` (signiert von Microsoft), nur solange ein Update ansteht, ohne Fenster, ohne Netz, ohne Autostart; dazu wie heute die MOMI-CLI-Exe während der Installation.
@@ -111,7 +111,7 @@ Route B:
   1. Prüft, ob das Spiel zu ist, und liest den SHA-256 der `steam_api64.dll` gegen `known-originals.txt`.
   2. Prüft **Smart App Control**: Registry `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState`, Wert 1 = erzwungen (Learn, „App Control and Smart App Control“). Bei 1 installiert es **keinen** Proxy und erklärt den Grund. Mit geblocktem Proxy würde das Spiel gar nicht starten.
   3. Benennt das Original in `steam_api64_orig.dll` um, kopiert den Proxy, ruft `Unblock-File` auf und kopiert `MomiMpNet.dll` nach `%LOCALAPPDATA%\MistriaMultiplayer\net\`.
-  4. **Abräumen des alten Relays**: Autostart-Verknüpfung löschen, laufendes `MomiMpRelay.exe` über seine Prozess-Id beenden, alte Exe löschen. Das verhindert doppelte Netzteile; die Instanz-Sperre bleibt als zweite Absicherung.
+  4. **Abräumen des alten Relays**: Autostart-Verknüpfung löschen, laufendes `mt-relay.exe` über seine Prozess-Id beenden, alte Exe löschen. Das verhindert doppelte Netzteile; die Instanz-Sperre bleibt als zweite Absicherung.
 - Der Proxy lädt die DLL mit `LoadLibraryExW(<absoluter Pfad>, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32)`, nie über die Suchreihenfolge und nie in `DllMain` (Learn, „Dynamic-Link Library Entry-Point Function“: LoadLibrary aus DllMain ist verboten; der Proxy hält das schon so, steam_api64_proxy.c:4).
 - „Dateien überprüfen“ stellt die Original-`steam_api64.dll` wieder her. Das ist wahrscheinlich, eine Quelle für genau diesen Fall fehlt (PLAN-V6-NETCODE.md:67). `steam_api64_orig.dll` und der Netzteil-Ordner bleiben liegen. Dann fehlt der Proxy, das Spiel läuft solo, der Mod meldet „Multiplayer aus“, und `Setup-Shim-Pruefen.bat` stellt den Zustand wieder her.
 - Rückbau: `Uninstall.ps1 -Action Uninstall` legt das Original zurück, löscht Proxy, `net\` und die Marker. Notweg ohne Skript: Steam, Eigenschaften, Spieldateien überprüfen.
@@ -209,7 +209,7 @@ Was vorher freigegeben werden muss (nach den Regeln dieses Auftrags nicht von mi
   - Fuzzing der Paketdekodierung.
 - **Linux-Labor** (zwei Spielkopien a/b, `tools/lab.sh`, Laborattrappe): Steam ist im Labor gefälscht, darum laufen dort UDP und Dateikanal. SD1 bis SD8 und T5 aus PLAN-V6-NETCODE.md:109, Spiel beenden während einer Sitzung (20 Mal, kein Absturz beim Prozessende), `net.crashed` mit Rückroll, altes Relay läuft noch (Netzteil bleibt aus, Meldung), Containerstart über `_v2-entry-point`. Die Lab-Instanz a/b braucht eine Umgebungsvariable statt `--instance` (`RelayDirectories.InstanceDir`, RelayDirectories.cs:9-15), weil es keine Kommandozeile mehr gibt.
 - **Windows-VM ohne GPU**: Das Spiel selbst startet dort vermutlich nicht (Annahme). Darum prüft die VM Installer, Rückbau, „Dateien überprüfen“-Fall, SAC-Prüfung (Evaluierungsmodus, Ereignisse 3076/3077 im CodeIntegrity-Log), Defender-Echtzeitschutz, Harness mit Proxy und `fake_steam.c` und den rundll32-Update-Lauf mit MOMI gegen eine Spielkopie.
-- **Zwei-PC-Test** (echtes Steam, Host Linux, Mitspielerin Windows-Laptop): Einladung über Steam bei laufendem und bei geschlossenem Spiel, Beitritt über Steam, Weltkopie, Partnerabsturz und Bericht, Sleep/Resume des Laptops, Update `seq+1` vollständig (Laden im Spiel, Spiel schließen, rundll32, MOMI, Neustart, neue Version im Status), Steam-Anzeige „Läuft“ während der Installation. Abnahme: kein `MomiMpRelay` im Prozessbaum auf beiden Seiten, keine Firewall-Abfrage beim Steam-Beitritt.
+- **Zwei-PC-Test** (echtes Steam, Host Linux, Mitspielerin Windows-Laptop): Einladung über Steam bei laufendem und bei geschlossenem Spiel, Beitritt über Steam, Weltkopie, Partnerabsturz und Bericht, Sleep/Resume des Laptops, Update `seq+1` vollständig (Laden im Spiel, Spiel schließen, rundll32, MOMI, Neustart, neue Version im Status), Steam-Anzeige „Läuft“ während der Installation. Abnahme: kein `mt-relay` im Prozessbaum auf beiden Seiten, keine Firewall-Abfrage beim Steam-Beitritt.
 
 ## 7. Die drei größten Risiken
 

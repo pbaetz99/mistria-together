@@ -127,8 +127,8 @@ function mp_lab_ground_all() {
 
 // Set the multiplayer role like the menu does (off/host/join).
 function mp_lab_role(_r) {
-    deulo_mp_set_role(_r);
-    return deulo_mp_role();
+    mt_set_role(_r);
+    return mt_role();
 }
 
 // Player position as location id and cell, for mp_lab_info on the other side.
@@ -291,11 +291,11 @@ function mp_lab_ghost() {
 
 // Presence state: debounced connection, toasts owed, name tag (shown or not, its text), pending leave.
 function mp_lab_presence() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _s = _rt[$ "pres"];
     var _t = _rt[$ "tag"];
     return {
-        role: deulo_mp_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
+        role: mt_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
         bye: _s == undefined ? undefined : _s.bye, closed: _s == undefined ? undefined : _s.closed,
         queued: _s == undefined ? 0 : array_length(_s.queue), name: _s == undefined ? undefined : _s.name,
         tag: _t == undefined ? undefined : { on: _t.on, name: _t.name }, quit_at: _rt[$ "quit_at"], fc: _rt.fc,
@@ -824,14 +824,14 @@ function mp_lab_give(_item, _n) {
 // max cost of each periodic job (mp_job_done names) since the previous call.
 function mp_lab_session() {
     var _in = instance_exists(obj_ari);
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _n  = _rt[$ "tick_n"] ?? 0;
     var _perf = {
         tick_us:     _rt[$ "tick_us"],
         tick_us_max: _rt[$ "tick_us_max"],
         tick_us_avg: (_n > 0) ? (_rt.tick_us_sum / _n) : undefined,
         ticks:       _n,
-        interval:    deulo_mp_sync_interval(),
+        interval:    mt_sync_interval(),
         job_us:      _rt[$ "job_us"] ?? {},
         frame_us_max: _rt[$ "lab_fm"], // longest frame (all the game's work, not only ours) since the previous call
     };
@@ -842,7 +842,7 @@ function mp_lab_session() {
     _rt.tick_n      = 0;
     return {
         perf:          _perf,
-        role:          deulo_mp_role(),
+        role:          mt_role(),
         in_world:      _in,
         loc:           _in ? CURRENT_LOCATION_ID : undefined,
         gold:          _in ? ARI.gold : undefined,
@@ -918,7 +918,7 @@ function mp_lab_ghost_rec(_on) {
             var _ts = time_source_create(time_source_game, 1, time_source_units_frames, mp_lab_rec_frame, [], -1);
             global.mp_lab_rec = { ts: _ts, n: 0, miss: 0, xs: [], ys: [], dt: [], last_t: get_timer() };
             time_source_start(_ts);
-            return { recording: true, interval: deulo_mp_sync_interval() };
+            return { recording: true, interval: mt_sync_interval() };
         } catch (_e) { global.mp_lab_rec = undefined; return { recording: false, error: string(_e) }; }
     }
     var _r = global[$ "mp_lab_rec"];
@@ -948,7 +948,7 @@ function mp_lab_ghost_rec(_on) {
     var _dtm = 0;
     for (var _j = 0; _j < array_length(_r.dt); _j++) { _dts += _r.dt[_j]; _dtm = max(_dtm, _r.dt[_j]); }
     return {
-        recording: false, interval: deulo_mp_sync_interval(), frames: _r.n, no_ghost_frames: _r.miss,
+        recording: false, interval: mt_sync_interval(), frames: _r.n, no_ghost_frames: _r.miss,
         moved_frames: _chg,                          // frames the ghost moved: less than the walking frames = it stands still between updates
         step_mean: _mean, step_max: _step_max,
         step_cv: (_mean > 0) ? (sqrt(_var) / _mean) : 0, // 0 = even steps; higher = uneven
@@ -960,8 +960,8 @@ function mp_lab_ghost_rec(_on) {
 
 // P4 interval test: set the sync interval (frames between ticks) like the Co-op tab does. Writes the config; set 3 again afterwards.
 function mp_lab_interval(_n) {
-    deulo_mp_apply_interval(string(_n));
-    return { interval: deulo_mp_sync_interval() };
+    mt_apply_interval(string(_n));
+    return { interval: mt_sync_interval() };
 }
 
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
@@ -972,9 +972,9 @@ function mp_lab_to_title() {
 
 // Host address and invite code as the Co-op tab fields set them.
 function mp_lab_conn(_ip, _code) {
-    deulo_mp_apply_ip(_ip);
-    deulo_mp_apply_join_code(_code);
-    return { ip: __deulo_multiplayer_runtime().host_ip, code: __deulo_multiplayer_runtime().join_code };
+    mt_apply_ip(_ip);
+    mt_apply_join_code(_code);
+    return { ip: __mt_runtime().host_ip, code: __mt_runtime().join_code };
 }
 
 // Pretend to run another mod version ("" = the real one), to test the version notice without a second build.
@@ -1070,8 +1070,8 @@ function mp_lab_shim_io(_n, _bytes) {
             _r.seq = _v.seq; _r.drop = _v.drop;
         }
     } catch (_e) { _r.error = string(_e); }
-    mmapi_log_info(DEULO_MP_MOD, "shim io " + string(_count) + "x" + string(_size) + " B: " + json_stringify(_r));
-    mmapi_log_flush(DEULO_MP_MOD);
+    mmapi_log_info(MT_MOD, "shim io " + string(_count) + "x" + string(_size) + " B: " + json_stringify(_r));
+    mmapi_log_flush(MT_MOD);
     return _r;
 }
 
@@ -1194,6 +1194,6 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
         mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
-        show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
+        show_debug_message("[MT] lab helpers not registered: " + string(_e));
     }
 }

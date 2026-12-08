@@ -108,7 +108,7 @@ Ein falsch gesetztes Zeichen ist harmlos: Die Abfrage vergleicht gegen die Basis
 - **Heute:** Das Relay schaut alle 50 ms in `out.json`, liest sie ganz und vergleicht (`RelayHost.cs:16, :151`, `RelayClient.cs:16, :133`, `RelayFileStore.cs`). Unter Windows rundet `Task.Delay` auf 15,6 ms, also 0 bis 64 ms, Mittel 32 ms.
 - **Bauen:** `FileSystemWatcher` auf `out.json` (Änderung von Schreibzeit und Größe). Statt `Task.Delay(PollMs)` ein Warten auf `SemaphoreSlim`, das der Beobachter freigibt, mit Zeitgrenze 100 bis 250 ms als Netz. Bei Meldung 1 bis 2 ms warten, dann der vorhandene Lese- und Parse-Code. Eine halb geschriebene Datei wird übergangen, weil die nächste Meldung folgt (GML kürzt zuerst, daher zwei bis drei Meldungen je Schreibvorgang).
 - **Nachher:** Mittel 5 ms statt 26 ms (Windows: Mittel 5 ms statt 32 ms).
-- **Aufwand:** 2–3 h plus Tests (`MomiMpRelay.Tests`, `IntegrationTests`).
+- **Aufwand:** 2–3 h plus Tests (`MistriaTogether.Relay.Tests`, `IntegrationTests`).
 - **Risiko:** Gering. Der Beobachter kann Meldungen auslassen (Puffer voll, Netzlaufwerk, synchronisierter Ordner), darum bleibt der Zeit-Fallback.
 - **Unbelegt:** Verhalten unter Windows (ein Lab-Lauf nötig). Liegt der Austauschordner (`out.json`) bei euch in einem synchronisierten Ordner, melden Beobachter unzuverlässig; dann bleibt nur der Zeit-Fallback.
 
@@ -158,7 +158,7 @@ Ein falsch gesetztes Zeichen ist harmlos: Die Abfrage vergleicht gegen die Basis
 - Zwei Spiele im Labor: Aktion links, Zeit bis zum sichtbaren Ergebnis rechts messen (Log mit Zeitstempel an `mp_emit_event` und `mp_apply_player_events`), mit und ohne 60-Bilder-Netz (Takt testweise auf 600 setzen, um zu sehen, dass der Hook allein trägt).
 - Nach dem Apply eines Partner-Events darf im Log kein zweites Event gleichen Inhalts folgen (Echo).
 - Nach Rollenwechsel, Spielladen, Tageswechsel und Resync: Wrapper noch hängt (Marker je Instanz), kein Zeichen bleibt hängen.
-- Relay-Punkte 5 und 6: Tests in `MomiMpRelay.Tests` und `IntegrationTests`, dazu ein Lauf unter Windows.
+- Relay-Punkte 5 und 6: Tests in `MistriaTogether.Relay.Tests` und `IntegrationTests`, dazu ein Lauf unter Windows.
 
 ## Summe
 

@@ -46,9 +46,9 @@ Eingaben, es folgt den Einstellungen im Spiel. Ihr startet es vor dem Spiel und 
 
 Das fertige Relay liegt im Paket `dist/`. Du brauchst dafür kein .NET.
 
-- Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./MomiMpRelay` eingeben. Startet es nicht, zuerst
-  `chmod +x MomiMpRelay` eingeben.
-- Windows (nicht getestet): `dist\relay-windows\MomiMpRelay.exe` doppelklicken. Es öffnet kein Fenster und läuft
+- Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./mt-relay` eingeben. Startet es nicht, zuerst
+  `chmod +x mt-relay` eingeben.
+- Windows (nicht getestet): `dist\relay-windows\mt-relay.exe` doppelklicken. Es öffnet kein Fenster und läuft
   im Hintergrund. Beenden über den Task-Manager.
 
 Ein zweiter Start (Autostart und Doppelklick) beendet sich gleich wieder still, es läuft immer nur ein Relay.
@@ -60,7 +60,7 @@ PC. Beide Rechner behalten eine Kopie (`own-…` und `partner-…`) in `momi_mp/
 
 
 Auf dem Host-PC (Linux) startet das Relay automatisch als Benutzerdienst `mistria-relay` (seit 05.12.2026,
-`systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `MomiMpRelay.exe` in den Ordner `shell:startup`
+`systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `mt-relay.exe` in den Ordner `shell:startup`
 legen.
 ## 5. Im Spiel einstellen
 
@@ -179,7 +179,7 @@ Alles, was hier nicht als getestet steht, ist nicht getestet.
 ## 10. Updates für sie veröffentlichen (ein Befehl)
 
 Einmalig: `tools/publish-update.sh --init` erzeugt den Signierschlüssel (nur auf diesem PC, `~/.config/mistria-mp/update-signing.key`,
-nie weitergeben, nie ins Repo) und schreibt den öffentlichen Teil nach `relay/MomiMpRelay/Update/update-public.key`.
+nie weitergeben, nie ins Repo) und schreibt den öffentlichen Teil nach `relay/MistriaTogether.Relay/Update/update-public.key`.
 Diese Datei einchecken und danach ein neues Windows-Paket bauen und ihr einmal von Hand geben (`tools/package.sh`, Abschnitt 3 der
 `LIES-MICH.txt`). Erst ein Relay mit diesem Schlüssel nimmt Updates an. Den Schlüssel sichern (Passwortmanager): ohne ihn lassen sich
 keine Updates mehr veröffentlichen.

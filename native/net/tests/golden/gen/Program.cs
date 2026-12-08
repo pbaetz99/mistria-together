@@ -4,8 +4,8 @@
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using MomiMpRelay.Models;
-using MomiMpRelay.Networking;
+using MistriaTogether.Relay.Models;
+using MistriaTogether.Relay.Networking;
 
 var dir = args.Length > 0 ? args[0] : Path.Combine(AppContext.BaseDirectory, "../../../..");
 static string Hex(ReadOnlySpan<byte> b) => b.IsEmpty ? "-" : Convert.ToHexString(b).ToLowerInvariant();
@@ -17,7 +17,7 @@ var codec = new StringBuilder();
 foreach (var k in Enum.GetValues<RelayPacketKind>()) codec.AppendLine($"const kind_{k} {(byte)k}");
 foreach (var k in Enum.GetValues<SnapshotFileId>()) codec.AppendLine($"const file_{k} {(byte)k}");
 foreach (var k in Enum.GetValues<RejectReason>()) codec.AppendLine($"const reject_{k} {(byte)k}");
-var wire = typeof(RelayPacketCodec).Assembly.GetType("MomiMpRelay.Steam.SteamWire")!;
+var wire = typeof(RelayPacketCodec).Assembly.GetType("MistriaTogether.Relay.Steam.SteamWire")!;
 foreach (var f in wire.GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.IsLiteral && f.FieldType == typeof(byte)))
     codec.AppendLine($"const steam_{f.Name} {f.GetRawConstantValue()}");
 
