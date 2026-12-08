@@ -13,10 +13,14 @@
 #include "../udp_lnl.h"
 #include "mp_test.h"
 #include "../lnl_chan.h"
+#ifndef _WIN32
 #include <malloc.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 /* ---------------------------------------------------------------- simulated network */
 #define STEP_MS 5u
@@ -902,7 +906,9 @@ static void test_malformed_flood(void)
         evil[i]->discard = 1;
     }
     clear_node(h); clear_node(j);
+#ifndef _WIN32   /* the freestanding Windows runtime has no mallinfo2: there the flood only has to survive */
     struct mallinfo2 before = mallinfo2();
+#endif
     uint8_t d[1500];
     uint64_t seed = 99;
     for (int round = 0; round < 100000; round++) {
@@ -928,8 +934,10 @@ static void test_malformed_flood(void)
     }
     advance(&s, 2000);
     clear_node(h); clear_node(j);
+#ifndef _WIN32
     struct mallinfo2 after = mallinfo2();
     MP_CHECK(after.uordblks == before.uordblks);   /* nothing allocated by the flood */
+#endif
     mp_udp_stats st;
     mp_udp_stats_get(&h->t, &st);
     MP_CHECK(st.bad_datagrams > 1000 && st.datagrams >= 90000);
@@ -1134,17 +1142,16 @@ static void test_joiner_rejects_a_host_without_the_code(void)
         false_host(v);
 }
 
+#ifdef _WIN32
+#define TEST_PID() plat_mono_ms()
+#else
+#define TEST_PID() getpid()
+#endif
+
 /* ---------------------------------------------------------------- real loopback sockets, one process */
 typedef struct real { mp_transport t; mp_udp_cfg cfg; void *mem; } real;
 typedef struct rrec { int connected, closed, why, final, pkts; uint32_t peer, len; uint8_t *msg; } rrec;
 
-static uint64_t fnv64(const uint8_t *d, size_t n)
-{
-    uint64_t h = 1469598103934665603ULL;
-    for (size_t i = 0; i < n; i++)
-        h = (h ^ d[i]) * 1099511628211ULL;
-    return h;
-}
 
 static int real_open(real *r, const char *version)
 {
@@ -1222,7 +1229,7 @@ static void test_real_sockets(void)
     memset(&hr, 0, sizeof hr);
     memset(&jr, 0, sizeof jr);
     plat_addr lo;
-    unsigned port = 20000u + (unsigned)getpid() % 20000u, tries = 0;
+    unsigned port = 20000u + (unsigned)TEST_PID() % 20000u, tries = 0;
     int r;
     do {   /* the port may be taken by someone else */
         MP_CHECK(plat_addr_parse("127.0.0.1", (uint16_t)port, &lo) == MP_OK);
@@ -1261,6 +1268,15 @@ static void test_real_sockets(void)
     real_free(h);
     real_free(j);
     real_free(x);
+}
+
+#ifndef _WIN32   /* the helper modes need files, fseek and a POSIX proxy loop: Linux only */
+static uint64_t fnv64(const uint8_t *d, size_t n)
+{
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ d[i]) * 1099511628211ULL;
+    return h;
 }
 
 /* ---------------------------------------------------------------- helper modes for tests/interop_udp.sh and CNetUdpTests.cs */
@@ -1490,12 +1506,18 @@ static int run_proxy(int argc, char **argv)
     return 0;
 }
 
+#endif
+
 int main(int argc, char **argv)
 {
+#ifndef _WIN32
     if (argc > 1 && !strcmp(argv[1], "--peer"))
         return run_peer(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--proxy"))
         return run_proxy(argc, argv);
+#else
+    (void)argc; (void)argv;
+#endif
     test_connect_and_talk();
     test_wrong_version();
     test_update_door_is_silent();

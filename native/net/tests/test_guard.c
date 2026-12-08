@@ -14,9 +14,21 @@ static void sink(void *ctx, int level, const char *line)
 {
     (void)ctx; (void)level;
     loglines++;
-    size_t n = strlen(logbuf);
-    if (n + strlen(line) + 2 < sizeof logbuf)
-        strcat(strcat(logbuf, line), "\n");
+    size_t n = strlen(logbuf), l = strlen(line);
+    if (n + l + 2 < sizeof logbuf) {   /* memcpy and strlen only: the freestanding Windows runtime has no strcat or strstr */
+        memcpy(logbuf + n, line, l);
+        logbuf[n + l] = '\n';
+        logbuf[n + l + 1] = 0;
+    }
+}
+
+static const char *find(const char *hay, const char *needle)
+{
+    size_t nl = strlen(needle);
+    for (; *hay; hay++)
+        if (memcmp(hay, needle, nl) == 0)
+            return hay;
+    return NULL;
 }
 
 static mp_guard *new_guard(uint32_t cap)
@@ -105,10 +117,10 @@ static void guard_cases(void)
     /* ALockoutIsLoggedOnceWithoutTheAttempts: once, with the length, never an address */
     g = new_guard(0);
     miss(g, who, 4);
-    MP_CHECK(strstr(logbuf, "locked out") == NULL);
+    MP_CHECK(find(logbuf, "locked out") == NULL);
     miss(g, who, 1);
-    MP_CHECK(loglines == 1 && strstr(logbuf, "locked out for 30 s") != NULL);
-    MP_CHECK(strstr(logbuf, "0.0.0.1") == NULL && strstr(logbuf, "udp:") == NULL);
+    MP_CHECK(loglines == 1 && find(logbuf, "locked out for 30 s") != NULL);
+    MP_CHECK(find(logbuf, "0.0.0.1") == NULL && find(logbuf, "udp:") == NULL);
     free(g);
 
     /* ALockoutIsPerSenderAndSurvivesTheSenderComingBack */
