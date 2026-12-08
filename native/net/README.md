@@ -65,6 +65,42 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
   Ein laufendes Relay (nur Format 1) lehnt Format 2 mit „unsupported manifest format“ ab: Bündel für das Netzteil erst anbieten,
   wenn beide Seiten es lesen.
 
+## Kanal zum Mod (`chan.h`, `files.c`, `chan.c`, `auto.c`; Plan AP15a, AP22, S16a)
+
+Was das Relay über `out.json`, `mp_control.json` und `remote.json` mit dem Mod besprach, läuft hinter einer Schnittstelle
+`mp_ch` (`chan.h`): `tick` (eine Runde begrenzte Arbeit), `recv` (neuester ganzer Zustand oder Steuerung des Mods),
+`send` (Seite der Partnerin, der Text von `remote.json`), `clear` (Sitzung zu Ende, Partnerin weg). Dahinter stehen zwei Kanäle:
+
+- **Dateikanal** (`mp_file_ch_init`, `files.c`, Name `file`): schaut höchstens alle `MP_FILES_POLL_MS` (10 ms) auf Zeit, Größe und
+  Dateinummer von `out.json` und `mp_control.json` und liest nur nach einer Änderung. `out.json` von vor dem Start (älter als
+  2 s davor) gilt als Rest einer alten Sitzung, `mp_control.json` nicht. `remote.json` wird über `.tmp` und Umbenennen
+  geschrieben und bei gleichem Text nicht noch einmal, solange die Datei da ist.
+- **Speicherkanal** (`mp_mem_ch_init`, `chan.c`, Name `mem`): über `mp_host.chan_take`/`chan_put` (Kern `../common/channel.c`).
+  Eine Kanalnachricht ist ein Stück `<Art><Nr>.<i>/<n>|<Bytes>` (`s` Zustand, `c` Steuerung, `r` Seite der Partnerin) oder eine
+  Quittung `a<Nr>.<i>`. Nachrichten über ein Stück (32 700 Byte unter Windows) werden geteilt, zwischen UTF-8-Zeichen
+  geschnitten und beim Empfänger zusammengesetzt, höchstens `MP_MAX_JSON_BYTES`. Falsche Reihenfolge, doppeltes Stück, fremde
+  Nummer und Überlänge verwerfen die ganze Nachricht (Zähler `bad`). Von einer langen Nachricht sind höchstens `MP_CH_WINDOW`
+  (4) Stücke ohne Quittung unterwegs, weil der Kern je Richtung nur 8 Nachrichten hält; bleiben Quittungen `MP_CH_STALL_MS` aus,
+  gibt der Sender auf (Zähler `stalled`) und `send` nimmt die nächste. Solange eine lange Nachricht unterwegs ist, antwortet
+  `send` mit `MP_E_AGAIN`: der Aufrufer bietet den neuesten Stand in der nächsten Runde wieder an. Das Format gilt auch für
+  die Mod-Seite (`mp_channel_*`, S16b); es steht vollständig in `chan.h`.
+
+Unabhängig vom Kanal bleiben Dateien (`files.h`): `mp_status.json` (`mp_status_set`, `mp_status_tick` alle 500 ms, Schema des
+Relays plus Feld `chan` mit `mem` oder `file`; nur feste Schlüssel aus Kleinbuchstaben, Ziffern und `_`) und die Dateien der
+Weltkopie (`mp_snap_*`: Anfrage und Antwort über `mp_snap_request`/`mp_snap_ready`, `mp_resync`, `mp_apply_world`, Empfang in
+`<name>.part` und Umbenennen erst beim Abschluss). Das Protokoll der Weltkopie gehört zu `snapshot.c` (S13).
+`auto.c` ist die Regel aus `AutoRelay.cs` als reine Funktion: `mp_auto_step` sagt zu jeder neuen `mp_control.json`, ob die
+Sitzung bleibt, nur die Steam-Tür bewegt wird oder neu gestartet wird. Nichts davon ist vor S17 eingebunden.
+
+- **Speicher**: `mp_file_ch` rund 2 MiB, `mp_mem_ch` rund 2,2 MiB, je einmal aus dem Block von `mpnet_start`; danach keine Belegung.
+- **Nicht gebaut**: die Mod-Seite (S16b), das Einhängen in die Sitzung (S17), die Felder `host`, `version` und `reason` in
+  `mp_status.json` (kommen mit S17, das Version und Gründe kennt), der Spiel-läuft-Fühler und die Update-Tür aus `AutoRelay.cs`
+  (im Spielprozess ist das Spiel nie weg), der nicht atomare Notweg von `WriteRemoteLockedAsync`.
+- **Prüfung**: `tests/test_files.c` (Fälle aus `OutFileWatcherTests.cs`, `RemoteWriteTests.cs`, `StatusReporterTests.cs`,
+  `RelayFileStoreTests.cs`), `tests/test_auto.c` (AutoRelay-Fälle aus `SteamPartsTests.cs`, `SteamInviteTests.cs`,
+  `HardeningTests.cs`), `tests/test_chan.c` (echter Kanalkern mit 32 700 Byte: 1 MiB in beiden Richtungen bitgleich,
+  Ablehnungen, Aufgeben, Echo mit dem Spiel auf eigenem Thread, dieselben Zeilen über beide Kanäle).
+
 ## Datenpakete (`snapshot.*`, `crash.*`, `diag*.c`, `report_int.h`; Plan S13)
 
 Weltkopie, Absturzbericht und Diag-Bericht (Paketart 5) wie im C#-Relay, mit denselben Bytes, Dateinamen und Raten. Noch nicht

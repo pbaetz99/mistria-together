@@ -207,11 +207,12 @@ public sealed class DiagReportTests : IDisposable
         ]);
         ModReport(1, sum: @"in C:\\Users\\Someone\\x 10.0.0.5");
         await New("5.2.0.1").PollAsync(default);
-        var text = File.ReadAllText(Path.Combine(Reports, Files()[0]));
+        var frame = Files().Single(f => f.EndsWith("-frame.json")); // a joiner also saves its env report
+        var text = File.ReadAllText(Path.Combine(Reports, frame));
         foreach (var bad in new[] { "192.168.1.20", "Someone", "Doe", "someone", "muster", "sesam-7", "my-host.example", "76561198012345678", "10.0.0.5" })
             Assert.DoesNotContain(bad, text);
         Assert.Contains("x.x.x.x", text);
-        Assert.Equal("5.2.0.1", Read(Files()[0])["relay"]!.GetValue<string>());
+        Assert.Equal("5.2.0.1", Read(frame)["relay"]!.GetValue<string>());
     }
 
     [Fact]
@@ -396,6 +397,8 @@ public sealed class DiagReportTests : IDisposable
         await r.PollAsync(default);
         r.BeginSession("host-a"); // a reconnect to the same host keeps them
         r.BeginSession("host-b");
+        Assert.True(r.TrySendPending(p => Encoding.UTF8.GetString(p).Contains("\"kind\":\"env\""))); // only the env report stays
+        _now += TimeSpan.FromSeconds(11);
         Assert.False(r.TrySendPending(_ => true));
     }
 
@@ -417,6 +420,8 @@ public sealed class DiagReportTests : IDisposable
             await r.PollAsync(default);
         }
         var sent = new List<byte[]>();
+        Assert.True(r.TrySendPending(_ => true)); // the env report of this start goes first
+        _now += TimeSpan.FromSeconds(11);
         Assert.True(r.TrySendPending(p => { sent.Add(p); return true; }));
         Assert.False(r.TrySendPending(p => { sent.Add(p); return true; }));
         _now += TimeSpan.FromSeconds(11);
