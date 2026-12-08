@@ -39,23 +39,34 @@ Fremdcode liegt in `../third_party/` (Monocypher, BearSSL-Teilmenge) und ist üb
 
 ## Gemeinsame Header: `mpnet.h` und `session.h`
 
-Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge, erhöht
-`MPNET_ABI` und zieht `tests/test_abi.c` nach; angekündigt wird es vorher in `ANSAGEN.md`. `tests/test_abi.c` hält Größen und
-Versätze mit `_Static_assert` fest, `make test` baut die Datei zusätzlich für `x86_64-pc-windows-msvc` (freistehend, nur
-Layout).
+Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge und zieht
+`tests/test_abi.c` nach; angekündigt wird es vorher in `ANSAGEN.md`. Die Zahl dazu ist je Header eine andere:
+
+- Eine Änderung an `mpnet.h` erhöht `MPNET_ABI`. Diese Zahl prüft das Netzteil beim Laden; ein schon verteilter Ladeteil
+  mit anderer Zahl bekommt `MP_E_ABI` (`abi_mismatch`, kein Koop, bis der Ladeteil neu eingerichtet ist).
+- Eine Änderung an `session.h` erhöht `MP_SESSION_REV` und **nicht** `MPNET_ABI`. Beide Seiten dieser Naht liegen in
+  derselben Bibliothek, die Zahl wird nur beim Bauen geprüft (`tests/test_abi.c`, auf Wunsch ein `_Static_assert` im
+  Transport). Kein Nutzer muss deswegen etwas neu einrichten.
+
+`tests/test_abi.c` hält Größen und Versätze mit `_Static_assert` fest, `make test` baut die Datei zusätzlich für
+`x86_64-pc-windows-msvc` (freistehend, nur Layout).
 
 - **`mpnet.h`** ist die Binärschnittstelle zwischen Ladeteil und Netzteil (zwei getrennte Bibliotheken, das Netzteil wird
   per Update getauscht). Der Ladeteil füllt `mp_host`: `abi`, Ergebnis von `SteamAPI_InitFlat`, `steam_sym` (Adresse einer
   Funktion der echten Steam-Bibliothek), `steam_enter`/`steam_leave` (Steam-Sperre, nach `steam_dead` immer 0), `cb_take`
-  (Callback-Ring, 16 Plätze, je höchstens 264 Byte), `chan_take`/`chan_put` (Speicherkanal zum Mod, `NULL` beim Dateikanal),
-  `log`, `data_dir`. Das Netzteil exportiert genau `mpnet_start(const mp_host *)` und `mpnet_stop(uint32_t timeout_ms)`.
-  Passt `abi` nicht, liest `mpnet_start` nichts weiter, startet nichts und gibt `MP_E_ABI` zurück.
+  (Callback-Ring, 16 Plätze, je höchstens 312 Byte rohe Steam-Daten ohne zugesichertes NUL), `chan_take`/`chan_put`
+  (Speicherkanal zum Mod, beide `NULL` beim Dateikanal, nie nur einer), `log`, `data_dir` (höchstens 896 Byte). Das Netzteil
+  exportiert genau `mpnet_start(const mp_host *)` und `mpnet_stop(uint32_t timeout_ms)`; Namen und Zeigertypen für den
+  Ladeteil stehen im Header (`MPNET_START_NAME`, `mpnet_start_fn`, entsprechend für `stop`). Passt `abi` nicht, liest
+  `mpnet_start` nichts weiter, startet nichts und gibt `MP_E_ABI` zurück. Die beiden Aufrufe überlappen nie; dafür sorgt
+  der Ladeteil mit seinem Zustand `loading → up → stopping`.
 - **`session.h`** ist die Naht zwischen einem Transport (UDP, Steam) und der Sitzung darüber. Ein Transport füllt
   `mp_transport` mit neun Aufrufen: `listen`, `connect`, `stop`, `tick`, `next`, `send`, `close`, `set_room`, `socks`. Er
   besitzt Drahtformat, Peer-Tabelle und Code-Beweis; die Sitzung sieht einen Partner erst nach dem Beweis
   (`MP_EV_CONNECTED`), bekommt ganze Relay-Pakete (`MP_EV_PACKET`) und genau ein `MP_EV_CLOSED` je Partner mit einem
   `MP_WHY_*`, das auf einen festen Statusschlüssel zeigt. Gesendet wird in vier Klassen mit Vorrang Zustand > Steuerung >
-  Snapshot > Update. Die SteamID steht nur in `peer_id` und wird nie geloggt.
+  Snapshot > Update. Die SteamID steht nur in `peer_id` und wird nie geloggt. Daten eines Ereignisses gelten nur bis zum
+  nächsten Aufruf irgendeiner Funktion desselben Transports.
 
 ## Härtung des Produktbaus
 

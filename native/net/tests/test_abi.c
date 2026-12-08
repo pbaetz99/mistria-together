@@ -1,17 +1,20 @@
 /* S09a: the two shared headers. mpnet.h is the binary interface loader <-> net part (two libraries, built apart, swapped by
  * updates), so its layout is pinned here for both targets; session.h is the seam transport <-> session inside the net part.
- * A change to either header is its own small merge with MPNET_ABI raised, and this file changes with it.
+ * A change to either header is its own small merge and this file changes with it: mpnet.h raises MPNET_ABI (checked when
+ * the net part is loaded), session.h raises MP_SESSION_REV (checked only here and in the transports, at build time).
  * The Windows build has no libc here (freestanding, like ../shim-windows): there only the layout is compiled. */
 #include "../mpnet.h"
 #include "../session.h"
 #include <stddef.h>
 
-_Static_assert(MPNET_ABI == 1u, "raise together with every change to mpnet.h or session.h, in a merge of its own");
+_Static_assert(MPNET_ABI == 1u, "raise together with every change to mpnet.h, in a merge of its own");
+_Static_assert(MP_SESSION_REV == 1u, "raise together with every change to session.h, in a merge of its own; never MPNET_ABI");
 _Static_assert(sizeof(void *) == 8 && sizeof(int) == 4, "x64 only, like the game");
 
 /* loader -> net part */
-_Static_assert(MPNET_CB_DATA_MAX == 264u && MPNET_CB_RING_SLOTS == 16u, "plan 1.2: at most 264 bytes, ring of 16");
-_Static_assert(sizeof(mpnet_cb) == 276 && offsetof(mpnet_cb, data) == 12, "mpnet_cb layout");
+_Static_assert(MPNET_CB_DATA_MAX == 312u && MPNET_CB_RING_SLOTS == 16u,
+               "plan 1.2: ring of 16; 312 = end of the end text of callback 1252 (SteamFlat.cs FailedEndText 184 + 128)");
+_Static_assert(sizeof(mpnet_cb) == 324 && offsetof(mpnet_cb, data) == 12, "mpnet_cb layout");
 _Static_assert(sizeof(mp_log) == 24, "mp_log is part of mp_host");
 _Static_assert(offsetof(mp_host, abi) == 0, "abi is read before anything else");
 _Static_assert(offsetof(mp_host, steam_init) == 4 && offsetof(mp_host, ctx) == 8 && offsetof(mp_host, steam_sym) == 16
@@ -22,6 +25,10 @@ _Static_assert(offsetof(mp_host, steam_init) == 4 && offsetof(mp_host, ctx) == 8
 _Static_assert(sizeof(mp_host) == 104, "mp_host size");
 _Static_assert(_Generic(&mpnet_start, int (*)(const mp_host *): 1, default: 0), "mpnet_start signature");
 _Static_assert(_Generic(&mpnet_stop, int (*)(uint32_t): 1, default: 0), "mpnet_stop signature");
+_Static_assert(_Generic(&mpnet_start, mpnet_start_fn: 1, default: 0) && _Generic(&mpnet_stop, mpnet_stop_fn: 1, default: 0),
+               "what the loader casts its lookups to");
+_Static_assert(sizeof MPNET_START_NAME == 12 && sizeof MPNET_STOP_NAME == 11, "export names are part of the abi");
+_Static_assert(MPNET_DATA_DIR_MAX == 896u && MPNET_DATA_DIR_MAX + 128u <= PLAT_PATH_MAX, "room for the net part's own subpaths");
 _Static_assert(MP_E_ABI == -12, "what mpnet_start answers to a loader of another abi");
 
 /* transport <-> session */
@@ -31,6 +38,7 @@ _Static_assert(sizeof(mp_transport_ops) == 9 * sizeof(void *), "nine transport c
 _Static_assert(MP_SEND_STATE < MP_SEND_CONTROL && MP_SEND_CONTROL < MP_SEND_SNAPSHOT && MP_SEND_SNAPSHOT < MP_SEND_UPDATE
                && MP_SEND_CLASSES == 4, "send order: state > control > snapshot > update");
 _Static_assert(MP_WHY_LOCAL == 0, "a zeroed event carries no reason");
+_Static_assert(MP_TR_LABEL_MAX == 134u, "\"steam:\" plus a cleaned name of MP_STEAM_MAX_NAME_CHARS chars");
 
 #ifndef _WIN32
 #include "../mp_err.h"
@@ -67,9 +75,10 @@ static void test_host(void)
     h.steam_leave(h.ctx);
     l.dead = 1;
     MP_CHECK(h.steam_enter(h.ctx) == 0 && l.held == 0);
-    MP_CHECK(h.cb_take(h.ctx, &cb) == 1 && cb.id == 337 && cb.len == 264u && cb.data[263] == 7);
+    MP_CHECK(h.cb_take(h.ctx, &cb) == 1 && cb.id == 337 && cb.len == 312u && cb.data[311] == 7);
     MP_CHECK(h.cb_take(h.ctx, &cb) == 0);
     MP_CHECK(strcmp(mp_err_name(MP_E_ABI), "abi") == 0);
+    MP_CHECK(strcmp(MPNET_START_NAME, "mpnet_start") == 0 && strcmp(MPNET_STOP_NAME, "mpnet_stop") == 0);
 }
 
 /* a transport as the session sees it: echoes what is sent to the one peer it "connected" */

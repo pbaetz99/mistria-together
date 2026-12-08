@@ -1,6 +1,8 @@
 /* The seam between a transport (udp_lnl.c: UDP like LiteNetLib; steam.c: Steam messages) and the session above it
  * (session.c, auto.c), plan docs/PLAN-V6-INPROCESS.md 1.2 and 8.1; the C form of IRelayPeer, IPeerListener and IClientLink
- * of the C# relay. Shared by parallel packages: a change is a small merge of its own that raises MPNET_ABI (mpnet.h).
+ * of the C# relay. Shared by parallel packages: a change is a small merge of its own, announced in ANSAGEN.md, that raises
+ * MP_SESSION_REV and tests/test_abi.c with it. Both sides of this seam are built into the same library, so the number is
+ * checked at build time only and never touches MPNET_ABI (mpnet.h), which would turn shipped loaders away.
  *
  * A transport carries whole relay packets (first byte RelayPacketKind, codec.h) reliably to one partner. It owns the wire,
  * its peer table and the join-code proof (handshake.c, the guard): the session sees a peer only after the proof.
@@ -8,9 +10,12 @@
  * header with an init function that fills an mp_transport. Results are mp_err.h codes. */
 #ifndef MP_SESSION_H
 #define MP_SESSION_H
+#include "mp_limits.h"
 #include "plat.h"
 #include <stddef.h>
 #include <stdint.h>
+
+#define MP_SESSION_REV 1u   /* a transport may pin it: _Static_assert(MP_SESSION_REV == 1u, ...) */
 
 enum { MP_TR_UDP = 1, MP_TR_STEAM = 2 };
 
@@ -37,18 +42,21 @@ enum {
 
 enum {
     MP_EV_CONNECTED = 1,   /* peer proved the code. data/len: label for logs ("ip:port", "steam:<cleaned name>"), not
-                              NUL-terminated, never a SteamID; peer_id: SteamID on Steam, 0 on UDP (never log it) */
+                              NUL-terminated, at most MP_TR_LABEL_MAX bytes, never a SteamID; peer_id: SteamID on Steam,
+                              0 on UDP (never log it) */
     MP_EV_PACKET,          /* data/len: one whole relay packet, already within max_packet; decode with mp_codec_decode */
     MP_EV_CLOSED,          /* why, final. Exactly one per connected peer, also after close(). A joiner's attempt that
                               never connected reports it with peer 0 */
     MP_EV_STATUS,          /* a listener's standing trouble: why = MP_WHY_STEAM_OFF, or MP_WHY_LOCAL once it is over */
 };
 
+#define MP_TR_LABEL_MAX (6u + 4u * MP_STEAM_MAX_NAME_CHARS)   /* "steam:" and at most 4 bytes for each char of the name */
+
 typedef struct mp_tr_event {
     uint32_t type;         /* MP_EV_* */
     uint32_t peer;         /* handle of the link: never 0 for a connected peer, never reused by this transport */
     uint64_t peer_id;
-    const uint8_t *data;   /* belongs to the transport, valid until its next tick, next or stop */
+    const uint8_t *data;   /* belongs to the transport, valid until the next call of any op on this transport */
     uint32_t len;
     uint8_t  why;          /* MP_WHY_* */
     uint8_t  final;        /* MP_EV_CLOSED for a joiner: 1 = trying again cannot help (every host asked says wrong code) */
