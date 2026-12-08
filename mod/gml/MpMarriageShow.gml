@@ -44,7 +44,7 @@ function mp_mar_show_phase(_s, _ph) {
 function mp_mar_show_married(_s) {
     if _s.toasted { return; }
     _s.toasted = true;
-    mp_mar_toast("married_now", [deulo_mp_partner_name()]);
+    mp_mar_toast("married_now", [mt_partner_name()]);
 }
 
 // Something else owns the screen: a scene, travel, the end of day, a menu that pauses the game, the mine.
@@ -87,7 +87,7 @@ function mp_mar_music_on(_s) {
         MUSIC_PLAYER.requested_track = MP_SHOW_MUSIC;
         _s.music = true;
     } catch (_e) {
-        show_debug_message("[MOMI-MP] ceremony music failed: " + string(_e));
+        show_debug_message("[MT] ceremony music failed: " + string(_e));
     }
 }
 
@@ -97,14 +97,14 @@ function mp_mar_restore_screen(_r) {
         if _r.faded && SCREEN_FADER != undefined && !SCREEN_FADER.is_in() {
             if _r.abrupt { SCREEN_FADER.snap_in(); } else { SCREEN_FADER.fade_in(MP_SHOW_FADE_FRAMES); }
         }
-    } catch (_e1) { show_debug_message("[MOMI-MP] ceremony fade restore failed: " + string(_e1)); }
+    } catch (_e1) { show_debug_message("[MT] ceremony fade restore failed: " + string(_e1)); }
     try {
         if _r.frozen && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
             obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1115-1117)
             obj_ari.par.set_animation(AnimationName.Idle);
             obj_ari.par.set_base_loop();
         }
-    } catch (_e2) { show_debug_message("[MOMI-MP] ceremony freeze restore failed: " + string(_e2)); }
+    } catch (_e2) { show_debug_message("[MT] ceremony freeze restore failed: " + string(_e2)); }
 }
 
 // The show ended while a scene, trip or the end of day owned the screen: the fade and the freeze wait here and are
@@ -134,10 +134,10 @@ function mp_mar_show_end(_abrupt) {
     if _owned { global.mp_mar_restore = _r; } else { mp_mar_restore_screen(_r); }
     try {
         if _s.music && MUSIC_PLAYER != undefined { MUSIC_PLAYER.refresh(); }
-    } catch (_e3) { show_debug_message("[MOMI-MP] ceremony music restore failed: " + string(_e3)); }
+    } catch (_e3) { show_debug_message("[MT] ceremony music restore failed: " + string(_e3)); }
     try {
         if instance_exists(obj_ari) { mp_mar_show_married(_s); }
-    } catch (_e4) { show_debug_message("[MOMI-MP] ceremony toast failed: " + string(_e4)); }
+    } catch (_e4) { show_debug_message("[MT] ceremony toast failed: " + string(_e4)); }
 }
 
 // No show possible or finished early: the kiss of before (a heart when we do not stand together), then normal.

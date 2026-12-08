@@ -136,7 +136,7 @@ Neue Datei `mod/gml/MpMarriage.gml` (unter 400 Zeilen). Anpassungen an `obj_mp_g
   - Das Doppelbett und der Kuss gehen wie bisher.
 - **Heute:**
   - Doppelbett: `mp_bed_side_tick` (`MpDay.gml:168`) rückt die Schläfer, weil das Spiel das nur für `ARI.has_spouse()` täte. Läuft unabhängig vom Stand, also nichts zu tun.
-  - Reiter: `deulo_mp_status_row` und `deulo_mp_open_category` (`MpMenu.gml:593-616`).
+  - Reiter: `mt_status_row` und `mt_open_category` (`MpMenu.gml:593-616`).
   - Herz über dem Kopf: `bark_emitter.emit(BarkId.Heart, BarkType.Speech)` (`MpPartner.gml:23, 76`).
 - **Bauen:**
   - Eine Zeile unter der Statuszeile (`MpMenu.gml:610`), Text aus dem Stand, `ANCHOR.text` mit `set_think_callback` wie `MpMenu.gml:603`.
