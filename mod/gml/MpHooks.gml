@@ -244,14 +244,17 @@ function mp_hook_map_path(_from, _to) {
     } catch (_e) { _none = true; }
     if (!_none) { return self.__mp_map_path(_from, _to); }
     mp_probe("map_path_none");
-    // The subtree fades an instance in the room through its agent's itinerary (PathfindingSubTree.gml:50 -> PathfindingAgent.gml:60), which
-    // only a villager already walking has. One that stands there (a roommate sent out at 6:20 on her wedding day) would crash the game: the
-    // jump below moves her to the target, so her body leaves with it.
-    for (var _i = 0; _i < NpcId.LEN; _i++) {
-        if (NPCS[_i].location_position != _from) { continue; }
-        var _o = instance_find(npc_id_to_gm_obj_id(_i), 0);
-        if (instance_exists(_o) && _o.pathfinding_agent.itinerary == undefined) { mp_npc_drop(_o); }
-        break;
+    // The subtree fades an instance in the room through its agent (PathfindingSubTree.gml:50 -> move_along_path): a villager that never walked
+    // has no itinerary there (bad object undefined, PathfindingAgent.gml:60), one that did stops on "Database mismatch" (PathfindingUtils.gml:8),
+    // because the jump below has moved her data to the target. Her body leaves with her data, so it is removed. Only when the game takes that
+    // branch (same test as PathfindingSubTree.gml:35 and :48): a path within one place makes no jump, her body stays.
+    if (_from.location_id != _to.location_id && _to.location_id != CURRENT_LOCATION_ID) {
+        for (var _i = 0; _i < NpcId.LEN; _i++) {
+            if (NPCS[_i].location_position != _from) { continue; }
+            var _obj = npc_id_to_gm_obj_id(_i);
+            if (instance_exists(_obj)) { mp_npc_drop(_obj); }
+            break;
+        }
     }
     show_debug_message("[MT] no map route " + location_id_to_string(_from.location_id) + " -> " + location_id_to_string(_to.location_id) + ", arrives at once");
     var _items = List();

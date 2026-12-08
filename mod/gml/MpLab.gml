@@ -1686,6 +1686,8 @@ function mp_lab_register() {
 function mp_lab_npc_walk(_name, _loc, _x, _y) {
     var _n = NPCS[string_to_npc_id(_name)];
     _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + 24, obj_ari.y));
+    var _obj = npc_id_to_gm_obj_id(string_to_npc_id(_name));
+    if (instance_exists(_obj)) { with (_obj) { x = obj_ari.x + 24; y = obj_ari.y; } } // data and body at one spot, else the game stops with "Database mismatch"
     _n.brain_dead = false;
     _n.brain.ticks_until_run = 0;
     _n.brain.blackboard.set("next_location", new LocationPosition(string_to_location_id(_loc), Vec2(_x, _y)));
