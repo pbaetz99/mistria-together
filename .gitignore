@@ -6,3 +6,4 @@ obj/
 *.user
 TestResults/
 dist/
+__pycache__/

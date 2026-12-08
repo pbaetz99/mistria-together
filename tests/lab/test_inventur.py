@@ -73,6 +73,15 @@ class DataRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out, redirect_stderr(io.StringIO()):
             self.assertEqual(inv.main(["--check", "--out", out, os.environ["MISTRIA_REF"]]), 0)
 
+    def test_class_shift_fails(self):  # a moved gate list must not pass --check silently
+        old = inv.KLASSEN["szenen_48"]
+        inv.KLASSEN["szenen_48"] = {inv.K_ALLEIN: 51, inv.K_GEMEINSAM: 138}
+        try:
+            with tempfile.TemporaryDirectory() as out, redirect_stderr(io.StringIO()):
+                self.assertEqual(inv.main(["--check", "--out", out, os.environ["MISTRIA_REF"]]), 1)
+        finally:
+            inv.KLASSEN["szenen_48"] = old
+
 
 if __name__ == "__main__":
     unittest.main()

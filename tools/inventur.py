@@ -34,7 +34,8 @@ SUMMEN = {  # Name -> erwarteter Wert
 }
 COUNTER_REQ = ("shipped_tag", "shipped_item", "defeated_monster")  # mp_prog_qc_rows: gemeinsame Zaehler (p_qc)
 CHEST_REQ = ("supplied_items",)                                    # Abgabekiste, geteilt
-DEBUG_SZENEN = ("unit_test", "cutscene_basement")  # nur vom Testlauf oder der Entwickler-Kulisse gestartet
+# unit_test: nur der Testlauf startet sie; cutscene_basement: Platzhalter-Standard von obj_fire_trigger, jede Instanz ueberschreibt ihn
+DEBUG_SZENEN = ("unit_test", "cutscene_basement")
 GRUND_UNBEKANNT = {  # Szenen ohne Spur in Daten und Code: warum das hier steht
     "unit_test": "Debug-Szene, nur der Testlauf des Spiels startet sie",
     "big_chicken": "kein Verweis in Daten oder Spielcode; der Name kommt nur als Merker beim Ei-Aufbrechen vor; Start vermutlich "
@@ -52,6 +53,11 @@ K_QCNT = "gemeinsam_zaehler"
 K_QKISTE = "gemeinsam_kiste"
 K_QFEST = "je_maschine"            # Fest-Quest: jeder Rechner schliesst seine eigene ab (mp_ql_is_festival)
 K_QFEST_E15 = "persoenlich"
+KLASSEN = {  # erwartete Verteilungen (Stand 08.12.2026); Abweichung = Gate oder MP_*-Listen oder Daten haben sich bewegt
+    "szenen_48": {K_ALLEIN: 52, K_GEMEINSAM: 137},
+    "szenen_e15": {K_ALLEIN: 52, K_GEMEINSAM: 83, K_ZUSCHAUER: 54},
+    "quests_48": {"gemeinsam": 316, "gemeinsam_zaehler": 34, "gemeinsam_kiste": 20, "je_maschine": 4},
+}
 
 HEART_RE = re.compile(r"_(two|four|six|eight|ten)_hearts$")
 HEART_N = {"two": 2, "four": 4, "six": 6, "eight": 8, "ten": 10}
@@ -218,6 +224,9 @@ def classify_scene(sid, c, links, lists, quest_scenes, run_only, date_scenes, du
     if sid in run_only and sid not in lists["MP_DIRECT_SCENES"]:
         return K_ALLEIN, "run_scene_ungegatet"
     why = "direkt_gegatet" if sid in lists["MP_DIRECT_SCENES"] else "gate"
+    # Gate fragt zur Laufzeit mp_scene_quest_hit: gemeinsam nur in der passenden Quest-Etappe, sonst laeuft sie allein
+    if why == "gate" and isinstance(t, dict) and t.get("manually_activated"):
+        why = "manuell_mit_quest"
     return K_GEMEINSAM, why
 
 
@@ -442,8 +451,11 @@ def check(fid, ref, scenes_rows, quests_rows, hundert, unknown, ctx):
     # Klassen-Summen (Stand der Daten 08.12.2026; Aenderung heisst: Gate oder Daten haben sich bewegt, nachsehen)
     for name, rows, col in (("szenen_48", scenes_rows, "klasse_48"), ("szenen_e15", scenes_rows, "klasse_e15"),
                             ("quests_48", quests_rows, "klasse_48")):
-        n = Counter(r[col] for r in rows)
-        print("%-26s %s" % (name, dict(sorted(n.items()))))
+        n = dict(sorted(Counter(r[col] for r in rows).items()))
+        ok = n == dict(sorted(KLASSEN[name].items()))
+        print("%-26s %s  %s" % (name, n, "ok" if ok else "ABWEICHUNG"))
+        if not ok:
+            bad.append(name)
     if sum(1 for r in scenes_rows if r["e15_offen"]) != 7:
         bad.append("e15_offen_datum")
     if len({r["id"] for r in scenes_rows}) != len(scenes_rows) or len({r["id"] for r in quests_rows}) != len(quests_rows):
