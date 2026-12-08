@@ -1232,3 +1232,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: der letzte Tap, der eine Szene schliesst, ist kein Zeilenwechsel und wurde nicht als Schritt gesendet (`mp_scene_lockstep_tick` sendet `iadv` nur bei neuer Zeile); die Partnerin blieb auf der letzten Zeile, bis sie selbst tippte.
 - Fix (MpIntro.gml): endet eine Szene ohne Ueberspringen, sendet `mp_scene_lockstep_tick` einen weiteren `iadv` mit n+1; er wartet in `pend` hinter den Schritten, die die Partnerin noch liest, und schliesst ihr Fenster. Ueberspringen laeuft weiter ueber `iskip`.
 - Nicht behoben: Rueckstand der Joinerin hinter einem schnell tippenden Host (bis 2 Zeilen, holt in wenigen Sekunden auf); das Spiel nimmt pro Fenster einen Tap erst nach dem Einblenden.
+
+### 08.12.2026 - stab/5.5 joiner-crash-pathfinding-agent-wedding-day (Labor 8)
+- Regel: nie den Zweig "trapped and will teleport" (PathfindingSubTree.gml:50) fuer eine Instanz ohne Laufweg erreichen lassen; `move_along_path` auf einer Agentin ohne `itinerary` wirft `bad object undefined` (PathfindingAgent.gml:60).
+- Ursache: `mp_hook_map_path` liefert ohne Kartenweg ein Ersatzstueck, das am Ziel beginnt; steht die Bewohnerin als Instanz im Raum der Joinerin (Hochzeitsmorgen: Mitbewohnerin zu Hause, Zeitplan schickt sie 6:20 in den Laden), nimmt das Spiel den Fade-Zweig und ruft die Agentin, die noch nie gelaufen ist.
+- Fix (MpHooks.gml): im Kein-Weg-Fall wird eine Instanz ohne Laufweg per `mp_npc_drop` entfernt, das Springen der Daten bleibt; Hilfe `mp_lab_npc_walk` (MpLab.gml) fuer den Nachbau.

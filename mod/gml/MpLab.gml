@@ -1673,12 +1673,23 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
+        mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));
     }
+}
+
+// Wedding-day crash (instance in the room, no map route): villager _name stands next to the player and her brain is sent to _loc at _x, _y.
+function mp_lab_npc_walk(_name, _loc, _x, _y) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + 24, obj_ari.y));
+    _n.brain_dead = false;
+    _n.brain.ticks_until_run = 0;
+    _n.brain.blackboard.set("next_location", new LocationPosition(string_to_location_id(_loc), Vec2(_x, _y)));
+    return "sent";
 }
 
 // F1 diagnosis: map path house -> town from the bed and from free spots the game picks for a roommate (player_home_random_position).
