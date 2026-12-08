@@ -26,6 +26,11 @@ function mp_map_on_opened(_menu) {
     } catch (_e) {
         show_debug_message("[MT] map marker not installed: " + string(_e));
     }
+    try {
+        mp_maplist_attach(_menu); // the place list, MpMapList.gml
+    } catch (_e) {
+        show_debug_message("[MT] map list not installed: " + string(_e));
+    }
 }
 
 // The partner's state while she is connected, else undefined (remote.json keeps no state of a gone player; the presence state is debounced).

@@ -270,6 +270,9 @@ chat_slow              = "Message not sent: you're sending too fast. Wait a few 
 # Map pin of an active quest on the journal map; with more quests in the same place ({} = the first quest's name, then how many more)
 map_quest_more = "{} (+{})"
 
+# Title of the place list on the journal map (MpMapList.gml)
+map_places = "Places"
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]
