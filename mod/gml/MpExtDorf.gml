@@ -264,7 +264,10 @@ function mp_lab_dorf(_op = "status", _a = "", _n = 0) {
             instance_destroy(obj_mp_dorf_gate);
         }
         if _op == "fact" { T2R.write(_a, _n == 1); }
-        if _op == "scene" { MIST.request_scene(_a == "gate" ? MPD_SCENE_GATE : MPD_SCENE_FIX); }
+        if _op == "scene" {                                     // same guards as mp_extd_step: a scene forced into an open conversation crashes the driver
+            if ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined || obj_ari.fsm.current_state_id() != PlayerState.Default { _r = "scene refused: conversation or menu open"; }
+            else { MIST.request_scene(_a == "gate" ? MPD_SCENE_GATE : MPD_SCENE_FIX); }
+        }
         if _op == "reset" {
             if QUEST_LOG.active.contains_key(MPD_Q) {
                 var _bx = mp_extd_box();
