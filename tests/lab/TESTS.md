@@ -2520,3 +2520,17 @@ Alle Fälle: **nicht gelaufen, VM** (Windows-VM belegt, Skripte `Setup.ps1`, `Se
 - Schritte: EXE mit abweichender Importliste unterlegen (Plan 6.1), W1.
 - Erwartet: Setup bricht vor jeder Änderung ab, Spiel unverändert.
 - Ergebnis: nicht gelaufen, VM.
+
+## Ladeteil Linux im Labor (S09 Rest; Zweig v6/s09-lab, Labor 4, Port 7781)
+
+Skript: `tests/lab/ld1.sh [Läufe]` mit der Laborumgebung (`labguard.sh` prüft sie), nur Instanz a, kein Relay. Vorher das Labor sichern, danach zurückspielen (das Skript lässt die Testattrappe `mpnet-empty1.so` mit `net/current` aktiv im Labor liegen) und den Mod des Baums einbauen (`tools/deploy.sh`), dazu `make -C native/shim-spike libmpshim.so libmpshim_labfake.so libmpnet_empty.so`. Das Skript legt das leere Netzteil als `momi_mp/net/mpnet-empty1.so` mit `net/current` ab, startet über `tools/lab.sh` mit `MISTRIA_LAB_SHIM` und `MISTRIA_LAB_FAKE_STEAM=1` und beendet das Spiel nur über die eine Spiel-PID (aus `/proc`, über `XDG_DATA_HOME` des Labors bestimmt). Bericht: `$MISTRIA_LAB/ld1/report.md`.
+
+### LD1: 20 Starts und Enden mit Ladeteil und leerem Netzteil
+- Schritte: 20-mal: Start, warten bis zum Titel (`Main Theme` in `log.txt`), `shim_state` und Marker `net.running` lesen, Foto, SIGTERM an die Spiel-PID, Zeit bis zum Prozessende messen.
+- Erwartet: 20 von 20: `shim_state` nennt die eigene PID und `net=up netv=empty1`, der Marker liegt während des Laufs und ist nach dem Ende weg, `fakenet.log` hat je Lauf ein `start` und ein `stop`, das Spiel ist höchstens 5 s nach dem Signal weg (Hängen = über 15 s), `net/last_good` nennt `empty1`, keine neue ERROR-Zeile in `log.txt` und im Modprotokoll, keine Fehlerzeile in `shim.log`, `quit request given` im `log.txt` und kein Core-Dump der Spiel-PID (`coredumpctl`).
+- Ergebnis 08.12.2026: grün, 20 von 20 (dritte Serie mit Absturzprüfung nach den Reviews: Prozessende 275 bis 465 ms nach SIGTERM, Median 327 ms, Titel nach 9 bis 11 s; die zweite Serie war ebenfalls 20 von 20 mit 277 bis 372 ms, die erste prüfte das Modprotokoll nicht wirksam). Gegenproben rot, je ein Lauf: SIGABRT an die Spiel-PID -> `kein-Quit Absturz`; ERROR-Zeile in `log.txt` und Fehlerzeile im Modprotokoll -> `Fehlerzeilen`; `SLOW_MS=1` -> `langsam`; `HANG_MS=100` -> `HAENGT`; mit `ld1.sh --ld2`: Netzteil-Datei für die Gruppe schreibbar -> `net=load_failed`, alle vier Läufe rot. Bericht `tests/lab/runs/2026-12-08-s09-lab.md`.
+
+### LD2: Zwei frühe Abbrüche in Folge schalten auf inactive, danach Rückweg
+- Schritte: nach LD1 zweimal Start bis zum Titel und SIGKILL an die Spiel-PID (kein `Shutdown`), dritter Start, dann `make -C native/shim-spike shim-reset` mit dem `XDG_DATA_HOME` des Labors, vierter Start, SIGTERM.
+- Erwartet: Start 1 und 2 `net=up`, Marker bleibt mit Treffer 0, dann 1; Start 3 `net=inactive`, das Spiel kommt solo bis zum Titel, kein `start` in `fakenet.log`; nach `shim-reset` ist der Marker weg und Start 4 meldet `net=up`, Ende sauber.
+- Ergebnis 08.12.2026: grün (dreimal gelaufen, zuletzt mit Absturzprüfung). Fund daneben: `tools/lab.sh stop` beendet gamescope, nicht das Spiel; das Spiel ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt. Zwei solche Enden unter 120 s schalten den dritten Start auf `inactive`; im Labor deshalb SIGTERM an die Spiel-PID oder den Marker des Labors löschen: `rm -f "$MISTRIA_LAB/a/data/FieldsOfMistria/momi_mp/net.running"` (für S17/S18). `make shim-reset` nur mit gesetztem `XDG_DATA_HOME` des Labors: ohne die Variable meint es den Ordner des echten Spiels.
