@@ -12,6 +12,16 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - REGEL: `tools/deploy.sh` nie ohne `source <labor>/env.sh` (sonst geht es in den Standardlabor-Ordner `~/.cache/mistria-lab`); passiert am 08.12.2026 10:35, dort Mod und `assets.zip` auf Stand d712d74 gesetzt (kein Spiel lief, keine Spielstände berührt).
 - Offen: Absturz auf gesperrte Zelle im selben Raum (lokale Wegsuche, nicht gesehen im echten Spiel); Pathfinding-Zweig des Wächters nicht im Spiel ausgelöst; Windows nicht geprüft; die 27 nativen Rust-Panics sind mit GML nicht heilbar. Wiederherstellung Labor 2: `backup-s07` im Labor 2, Diff leer.
 
+## 08.12.2026 – v6/s04-notspeicher: Notspeicher bei Absturz (Host-Stand), Schritt S04
+
+- Quelle `feat/crash-save` (253147f) umbenannt (mt_/MT_) auf `feat/rename-550` übernommen: `MpCrashSave.gml`, Haken in `mt_install`, `es_busy` in `mt_modsave_data`, `mp_lab_crash`, Tests CS1 bis CS5.
+- Beide offenen Fragen im Labor geklärt: `exception_state` ersetzt den Rückruf des Spiels, unser Rückruf ruft `create_world_error_context` zuerst auf (Verkettung, `error_log.json` hat dieselben Schlüssel plus `emergency_save`); `save_game` läuft im Rückruf (0,32 bis 0,36 s). Der Rückruf bleibt auch nach `mp_lab_to_title` und erneutem Laden wirksam.
+- Neu gegenüber dem Zweig: Joinerin schreibt nichts Dauerhaftes (`skipped: joiner`, Plan S04 Aufgabe 3); Konfigschlüssel `crash_save` (Standard an); Tag „Emergency“ im Laden-Menü (`save_tag_emergency`); Erfolg wird am Slot geprüft: der alte Slot wird vorher zu `.prev` verschoben (das Spiel listet nur `.sav`) und kommt bei Fehlschlag zurück. Die erste Fassung meldete bei gesperrtem Ordner „written“, weil der alte Slot noch lag.
+- Regel: `save_game` liefert nichts zurück und setzt `Game.last_serde_path` auf den Notfall-Slot. Im Absturzbericht steht `last_save_path` weiter der zuletzt gespeicherte reguläre Stand (der Bericht entsteht vor dem Notspeichern, gemessen: `…1326837064.sav`).
+- Continue (Einzelspiel) lädt nach einem Absturz den Notfall-Stand (neuester Zeitstempel). Im Co-op zählt ein Notfall-Stand eines Hosts als Host-Stand (`mt_save_is_host`: Continue-Auswahl, Cursor). Offen: Entscheidung, ob Einzel-Continue ihn laden soll (S02/S49).
+- Nachlauf der Befunde (08.12.2026, Labor 6): H1 alter Slot geht bei Ausnahme in `save_game` nicht mehr verloren (`mp_emergency_write`: alter Slot nach `.prev`, bei jedem Fehlschlag zurück, Rest `.prev` wird beim nächsten Lauf zurückgeholt, Begleitdatei-Schlüssel `emergency` wird zurückgenommen). H2 Notfall-Stand hat eigene Begleitdaten (`emergency` in der Begleitdatei: Truhen in NPC-Häusern, fällige Szenen) und lädt sie getrennt vom regulären Stand. `md5_file` gibt es in der Laufzeit nicht (nicht verwenden).
+- Nicht erfasst: Einfrieren, native Abstürze; kein periodisches Speichern.
+
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
 - Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).
