@@ -38,6 +38,11 @@ CF_prod = -std=c11 -O2 -fPIC -fvisibility=hidden -pthread $(HARD) $(INC)
 CF_asan = $(DBG) $(ASAN)
 CF_tsan = $(DBG) -fsanitize=thread
 CF_fuzz = $(DBG) $(ASAN) -fsanitize=fuzzer-no-link
+# vendored code is not what the fuzzers look at: no coverage counters there (they made every bignum multiply 3x slower)
+CFTP_prod = $(CF_prod)
+CFTP_asan = $(CF_asan)
+CFTP_tsan = $(CF_tsan)
+CFTP_fuzz = $(DBG) $(ASAN)
 
 all: libmpnet.so
 
@@ -46,7 +51,7 @@ define FLAVOR
 $(B)/$(1)/%.o: %.c $(HDR)
 	@mkdir -p $$(@D) && $$(CC) $$(CF_$(1)) $$(WARN) -c $$< -o $$@
 $(B)/$(1)/tp/%.o: $(TP)/%.c
-	@mkdir -p $$(@D) && $$(CC) $$(CF_$(1)) -Wall -c $$< -o $$@
+	@mkdir -p $$(@D) && $$(CC) $$(CFTP_$(1)) -Wall -c $$< -o $$@
 $(B)/$(1)/libnet.a: $(addprefix $(B)/$(1)/,$(LIB_SRC:.c=.o)) $(addprefix $(B)/$(1)/tp/,$(TP_SRC:.c=.o))
 	@rm -f $$@ && ar rcs $$@ $$^
 $(B)/$(1)/bin/%: tests/%.c $(B)/$(1)/libnet.a $(HDR) $(wildcard tests/*.h)
@@ -81,7 +86,7 @@ tsan: $(addprefix $(B)/tsan/bin/,$(TESTS))
 fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 	@set -e; for f in $(FUZZERS); do \
 	  c=$(B)/fuzz/corpus/$$f; mkdir -p $$c; seeds=; [ -d fuzz/corpus/$$f ] && seeds=fuzz/corpus/$$f; \
-	  $(B)/fuzz/fz/$$f -max_total_time=$(FUZZ_SECONDS) -print_final_stats=1 -artifact_prefix=$(B)/fuzz/$$f- $$c $$seeds > $(B)/fuzz/$$f.log 2>&1 \
+	  $(B)/fuzz/fz/$$f -max_total_time=$(FUZZ_SECONDS) -max_len=4096 -len_control=0 -print_final_stats=1 -artifact_prefix=$(B)/fuzz/$$f- $$c $$seeds > $(B)/fuzz/$$f.log 2>&1 \
 	    || { tail -n 40 $(B)/fuzz/$$f.log; echo "$$f: FINDING"; exit 1; }; \
 	  echo "$$f: $$(grep -o 'stat::number_of_executed_units: *[0-9]*' $(B)/fuzz/$$f.log | grep -o '[0-9]*$$') runs in $(FUZZ_SECONDS) s, no finding"; \
 	done
@@ -121,7 +126,7 @@ $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 $(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
 
-WTESTS = test_plat test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json
+WTESTS = test_plat test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll
 WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win wants exit 9 and no "survived")
 WINE ?= $(shell command -v wine)
