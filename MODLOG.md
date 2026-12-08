@@ -1220,3 +1220,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 08.12.2026 - stab/5.5 joiner-harvest-full-bag-item-goes-to-host (Labor 8)
 - Kein Mod-Fehler, nichts geändert: das Spiel wirft jede Ernte als Bodenstapel an der Pflanze (`drop_item` in Interact.gml), unabhängig vom Beutel; der Boden ist geteilt (Regel „Ernte und Fallgut gehen an den, dessen Spielfigur zuerst in Reichweite ist“). Bei vollem Beutel kann die Erntende ihn nicht aufnehmen, der Magnet der nahen Partnerin nimmt ihn.
 - Nur Abhilfe-Idee (REFINE LATER, Designentscheidung): Fallgut eines Erntenden mit vollem Beutel einige Sekunden für ihn reservieren. Neuer Lab-Helfer `mp_lab_crop_ripe`.
+
+### 08.12.2026 - stab/5.5 scene-partner-free-during-host-morning-scene (Labor 8)
+- Kein Mod-Fehler, nichts geändert: der Traum `the_unusual_tree_pt_2` ist eine lokale Szene im Tagesende; auf dem echten Weg (beide im Bett) wartet die Joinerin auf dem Tagesende-Bild ("Waiting for ..."). Frei wird sie nur mit der Konsole `new_day` auf einem Spiel, die die Bett-Regel umgeht.
