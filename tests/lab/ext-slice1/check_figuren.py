@@ -12,7 +12,7 @@ SAMPLES = (10 * 60, 14 * 60, 18 * 60 + 15)  # F1 times: every figure is visible 
 
 def load():
     tab = tomllib.loads((ROOT / "mod/fiddle/mt_ext/figuren.toml").read_text())
-    m = json.loads((ROOT / "tests/lab/tiled-wayb/testgebiet.tmj").read_text())
+    m = json.loads((ROOT / "art/gebiete/mt_dorf/mt_dorf.tmj").read_text())
     pts = {o["name"]: (o["x"] + OFF[0], o["y"] + OFF[1]) for l in m["layers"] if l["name"] == "Triggers" for o in l["objects"]}
     raw = {o["name"]: (o["x"], o["y"]) for l in m["layers"] if l["name"] == "Triggers" for o in l["objects"]}
     col = next(l for l in m["layers"] if l["name"] == "Collision")

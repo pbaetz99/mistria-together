@@ -4,14 +4,12 @@
 // shared, so both players see the same state. Merchant presence = world fact "mt_s1_away_<shop>" (false/unset = there); AP2's figure can write it.
 #macro obj_mp_xf_stand object("obj_mp_xf_stand")
 #macro MPL_STORE_DEFAULT "zz_mt_kraemer"
-#macro MPL_STAND_DX 32   // stands stand this far left/right of the area's point, px
-#macro MPL_STAND_DY 56   // and this far below it: the point lies in the blocked house footprint of the test map
 
 // Hours follow the game's in_time_range: from..to inclusive, whole hours.
 function mp_xl_shops() {
     static _s = {
-        zz_mt_kraemer: { from: 8, to: 18, away: "mt_s1_away_kraemer", dx: -1 },
-        zz_mt_schmied: { from: 10, to: 16, away: "mt_s1_away_schmied", dx: 1 },
+        zz_mt_kraemer: { from: 8, to: 18, away: "mt_s1_away_kraemer", pt: "laden_kraemer" },
+        zz_mt_schmied: { from: 10, to: 16, away: "mt_s1_away_schmied", pt: "laden_schmied" },
     };
     return _s;
 }
@@ -46,7 +44,7 @@ function mp_xl_visit(_store) {
 // the door in is the game's obj_roomtransition under the area's point, made here so the area's map stays AP1's. On arrival from the house
 // the game found no transition here yet and used the safe position, so the figure is put one step in front of the new door (as MpExt does in town).
 #macro MPL_HOUSE "zz_mt_dorf_laden"
-#macro MPL_DOOR_DY 40   // the door's centre lies this far below the area's point, px (just under the blocked house footprint)
+#macro MPL_DOOR_DY 40   // the door's centre lies this far below the village point laden_haus, px (just under the blocked house footprint)
 function mp_xl_door_step(_p, _arrived) {
     static _tr = undefined;
     if _tr != undefined && instance_exists(_tr) { return; }
@@ -55,24 +53,26 @@ function mp_xl_door_step(_p, _arrived) {
     if _arrived && TAXI.location_last == string_to_location_id(MPL_HOUSE) { TAXI.place_player_in_room(Vec2((_tr.bbox_left + _tr.bbox_right) / 2, _tr.bbox_bottom + 8), DirectionAngle.Down); }
 }
 
-// The stands and the house door live in the area only, next to its point. Instances go with the room and a room can restart without game.room_changed
+// The stands (points laden_kraemer, laden_schmied) and the house door (below laden_haus) live in the village only. Instances go with the room and a room can restart without game.room_changed
 // (a new day synced from the host reloads the area under the joiner), so mt_frame polls this instead of waiting for an event: the door every frame
 // (it must stand before the player is seen at the safe position for long), the stands twice a second.
+function mp_xl_pt(_name) { return trellis_point_location_position(MP_EXT_HOME + "/" + _name).pos; }
+
 function mp_xl_tick() {
     static _f = 0, _was = false, _pt = undefined;
     if !instance_exists(obj_ari) { return; }
-    var _in = CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_AREA), _arrived = _in && !_was;
+    var _in = CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_HOME), _arrived = _in && !_was;
     _was = _in;
     if !_in { return; }
     try {
-        _pt ??= trellis_point_location_position(MP_EXT_AREA + "/mt_area_point").pos;
+        _pt ??= mp_xl_pt("laden_haus");
         mp_xl_door_step(_pt, _arrived);
         if ++_f % 30 != 0 { return; }
         var _names = struct_get_names(mp_xl_shops());
         for (var _i = 0; _i < array_length(_names); _i++) {
             var _store = _names[_i], _have = false;
             with obj_mp_xf_stand { if self[$ "store"] == _store { _have = true; } }
-            if !_have { instance_create_layer(_pt.x + mp_xl_shops()[$ _store].dx * MPL_STAND_DX, _pt.y + MPL_STAND_DY, "Instances", obj_mp_xf_stand, { store: _store }); }
+            if !_have { var _sp = mp_xl_pt(mp_xl_shops()[$ _store].pt); instance_create_layer(_sp.x, _sp.y, "Instances", obj_mp_xf_stand, { store: _store }); }
         }
     } catch (_e) { show_debug_message("[MT] shops: tick FAILED " + string(_e)); }
 }
@@ -150,7 +150,7 @@ function mp_xl_shop(_op = "open", _store = MPL_STORE_DEFAULT, _arg = "") {
     }
     if _op == "door" {   // put the player just under the house door (walk up to enter); "inside" = the door of the house to the outside
         if CURRENT_LOCATION_ID == string_to_location_id(MPL_HOUSE) { obj_ari.x = 7 * 16; obj_ari.y = 11 * 16 - 20; return [obj_ari.x, obj_ari.y]; }
-        var _p = trellis_point_location_position(MP_EXT_AREA + "/mt_area_point").pos;
+        var _p = mp_xl_pt("laden_haus");
         obj_ari.x = _p.x; obj_ari.y = _p.y + MPL_DOOR_DY + 14;
         return [obj_ari.x, obj_ari.y];
     }

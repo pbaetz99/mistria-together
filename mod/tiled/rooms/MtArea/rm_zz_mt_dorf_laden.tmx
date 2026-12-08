@@ -351,7 +351,7 @@
  <objectgroup draworder="index" id="15" name="Meta">
   <object id="2" template="../../templates/obj_roomtransition.tx" type="obj_roomtransition" x="96" y="192" width="32" height="16">
    <properties>
-    <property name="destination_id" propertytype="LocationId" value="zz_mt_area"/>
+    <property name="destination_id" propertytype="LocationId" value="zz_mt_dorf"/>
     <property name="player_direction" type="int" value="270"/>
    </properties>
   </object>

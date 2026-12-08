@@ -9,6 +9,7 @@
 //   way     obj_mp_ext_gate in town (a gate sprite + the game's own obj_roomtransition pair with the area's door), only while open
 #macro MP_EXT_ID     "slice1"
 #macro MP_EXT_AREA   "zz_mt_area"
+#macro MP_EXT_HOME   "zz_mt_dorf"   // slice 1 AP7: the village holds the figures, stands and world spots (the test area keeps the PoC)
 #macro MP_EXT_QUEST  "mt_ext_poc_unlock"
 #macro MP_EXT_SCENE  "mp_ext_unlock"
 #macro MP_EXT_FACT   "mt_ext_unlocked"

@@ -132,11 +132,11 @@ function mp_xf_lab_register() {
 }
 
 // ---------------------------------------------------------------- slice 1, AP4: the world of the area
-// Trellis points of the area map (tiled/rooms/MtArea): kraut_1..3 (herb), erz_1..2 (ore), monster_1..2 (monster spot), vogel_1..2 (bird perch).
+// Trellis points of the village map (tiled/rooms/MtArea, MP_EXT_HOME): kraut_1..6 (herb), erz_1..2 (ore), monster_1..2 (monster spot), vogel_1..2 (bird perch).
 //   herb, ore   the host (or a solo player) writes them into the area's grid at the day change, where the cell is empty; the joiner gets them with the
 //               host's world copy. The converter writes no forageable fields yet (forageables = 0 in the location), so the daily spawn would stay empty.
 //   monster     every player spawns her own at room entry (monsters are not synced), once per day and spot: a kill today keeps the spot empty till tomorrow.
-//   birds       the game lets birds land only on obj_bird_landing_position instances (trees make them); the area has no trees, so the points make them.
+//   birds       the game lets birds land only on obj_bird_landing_position instances (trees make them); the village has no trees, so the points make them.
 global.mp_w = global[$ "mp_w"] ?? { day: undefined, hook: false, here: false, err: [], mon: {}, placed: [-1, -1], perch: 0 };
 
 function mp_w_log(_what, _e = undefined) {
@@ -145,10 +145,10 @@ function mp_w_log(_what, _e = undefined) {
     if _e != undefined && array_length(global.mp_w.err) < 4 { array_push(global.mp_w.err, _s); }
 }
 
-function mp_w_area() { return string_to_location_id(MP_EXT_AREA); }
+function mp_w_area() { return string_to_location_id(MP_EXT_HOME); }
 
 // Game pixels of a point of the area map.
-function mp_w_point(_name) { return trellis_point_location_position(MP_EXT_AREA + "/" + _name).pos; }
+function mp_w_point(_name) { return trellis_point_location_position(MP_EXT_HOME + "/" + _name).pos; }
 
 // _count points _prefix1.._prefixN: write the object where the (top left) cell is free. Returns how many were written, -1 without a grid.
 function mp_w_place(_prefix, _count, _object, _ctx) {
@@ -168,7 +168,7 @@ function mp_w_today() { return CALENDAR.time div days(1); }
 function mp_w_day_step() {
     var _w = global.mp_w, _d = mp_w_today();
     if _w.day == _d || mt_role() == "join" { return; }
-    var _h = mp_w_place("kraut_", 3, string_to_object_id("zz_mt_kraut"), CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN);
+    var _h = mp_w_place("kraut_", 6, string_to_object_id("zz_mt_kraut"), CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN);
     var _o = mp_w_place("erz_", 2, string_to_object_id("zz_mt_erz"), Cardinal.South);
     if _h < 0 { return; } // no grid yet: try again at the next poll
     _w.day = _d; _w.placed = [_h, _o];
@@ -220,7 +220,7 @@ function mp_w_tick() {
 function mp_w_state() {
     var _g = GRIDS[mp_w_area()], _r = { loc: CURRENT_LOCATION_ID, day: global.mp_w.day, placed: global.mp_w.placed, err: global.mp_w.err, grid: _g != undefined };
     if _g != undefined {
-        var _names = ["kraut_1", "kraut_2", "kraut_3", "erz_1", "erz_2"], _at = {};
+        var _names = ["kraut_1", "kraut_2", "kraut_3", "kraut_4", "kraut_5", "kraut_6", "erz_1", "erz_2"], _at = {};
         for (var _i = 0; _i < array_length(_names); _i++) {
             var _p = mp_w_point(_names[_i]), _o = _g.node_object_id[_g.node_index_for_cell(floor(_p.x / 16) * 2, floor(_p.y / 16) * 2)];
             _at[$ _names[_i]] = (_o == undefined) ? "-" : object_id_to_string(_o);

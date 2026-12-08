@@ -2,7 +2,7 @@
 	name = "Placeholder Shop"
 	outdoor = false
 	serializable = true
-	map_location = "zz_mt_area"
+	map_location = "zz_mt_dorf"
 	forageables = 0
 	bugs = 0
 	reset_every_night = true

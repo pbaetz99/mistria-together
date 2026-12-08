@@ -4,6 +4,9 @@
 	serializable = true
 	map_location = "zz_mt_dorf"
 	forageables = 0
-	bugs = 0
+	bugs = 4
+	bug_tag = ["standard"]
+	bird_count = [2, 3]
+	music = "Music/Location Tracks/Bathhouse"
 	reset_every_night = true
 	safe_position = [56, 280]

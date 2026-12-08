@@ -33,7 +33,7 @@ function mp_exfg_fact(_n, _d = 0) { var _v = T2R.read(_n); return (_v == undefin
 function mp_exfg_pt(_n) {
     var _c = global.mp_exfg.pts, _p = _c[$ _n];
     if _p == undefined {
-        var _tp = trellis_point_location_position(MP_EXT_AREA + "/" + _n);
+        var _tp = trellis_point_location_position(MP_EXT_HOME + "/" + _n);
         _p = { x: floor(_tp.pos.x), y: floor(_tp.pos.y) };
         _c[$ _n] = _p;
     }
@@ -188,7 +188,7 @@ function mp_exfg_inst(_fid) {
 
 // In the test area each figure that is not inside its house has exactly one instance; hidden ones are destroyed (vanilla villagers do the same).
 function mp_exfg_spawn_step() {
-    if CURRENT_LOCATION_ID != string_to_location_id(MP_EXT_AREA) { return; }
+    if CURRENT_LOCATION_ID != string_to_location_id(MP_EXT_HOME) { return; }
     var _ids = mp_exfg_tab().ids;
     for (var _i = 0; _i < array_length(_ids); _i++) {
         var _fid = _ids[_i], _s = mp_exfg_state(mp_exfg_fig(_fid), mp_exfg_now()), _o = mp_exfg_inst(_fid);
@@ -265,7 +265,7 @@ function mp_lab_exfg(_op = "status", _a = undefined, _b = undefined) {
             ch_h: mp_exfg_fact(mp_exfg_k(_fid, "choice", "h")), ch_j: mp_exfg_fact(mp_exfg_k(_fid, "choice", "j")),
         };
     }
-    return { r: _r, err: _x.err, role: mt_role(), sfx: mp_exfg_sfx(), day: total_days(), clock: CLOCK.time, min: mp_exfg_now(), figs: instance_number(obj_mt_figur), ids: array_length(_ids), talk: _x.talk, at_area: (CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_AREA)), f: _o,
+    return { r: _r, err: _x.err, role: mt_role(), sfx: mp_exfg_sfx(), day: total_days(), clock: CLOCK.time, min: mp_exfg_now(), figs: instance_number(obj_mt_figur), ids: array_length(_ids), talk: _x.talk, at_area: (CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_HOME)), f: _o,
              ax: round(obj_ari.x), ay: round(obj_ari.y) };
 }
 
