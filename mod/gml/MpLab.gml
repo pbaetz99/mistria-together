@@ -1666,7 +1666,7 @@ function mp_lab_slot(_s) {
 function mp_lab_shim_io(_n, _bytes, _limit) {
     var _count = max(1, floor(_n));
     var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
-    var _max = ((_limit == undefined) ? 65524 : floor(_limit)) - 6;   // "!echo " counts towards the limit
+    var _max = clamp((_limit == undefined) ? 65524 : floor(_limit), 6, 65524) - 6;   // "!echo " counts towards the limit
     var _dir = CONFIG_DIRECTORY + "/momi_mp";
     var _r = { state: "", slot_before: "", ret: undefined, echo: false, proto: -1, marker_after_echo: undefined, multi: false,
                limit_ok: false, limit_drop: false, sent: 0, received: 0, mismatched: 0, us_send: 0, us_send_max: 0, us_read: 0,
@@ -1921,7 +1921,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
-        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes, optional message limit: 32700 for the Windows proxy)" });
         mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));
