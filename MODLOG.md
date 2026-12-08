@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – Stabilisierungszweig stab/5.5 (Labor 8 und 10)
+
+- Zweig `stab/5.5` ab `feat/rename-550` (4ab804b, enthält 4.9 mit `p_tibr`), Arbeitsbaum `stab55`, Version bleibt 5.5.0. Nur Labor 8 (Port 7785) und Labor 10 (Port 7787).
+- Labor 10 angelegt: Reflink-Kopie von Labor 8 (Spielkopie, Mod-Ordner, Spielstände), `~/.cache/mistria-lab10/env.sh` mit Port 7787, eigenes `XDG_CACHE_HOME`. Relay beider Labore: `relay/MistriaTogether.Relay/bin/Release/net10.0/mt-relay` aus `stab55` (`dotnet build -c Release`).
+- Rauch (beide Labore, `tools/deploy.sh` dann `tools/lab-up.sh`): Mod 5.5.0 auf beiden Seiten, a Host `listening`, b Joinerin `connected`, MMAPI-Kopfzeile Errors=0, beide im Haus, Sommer 1 / 700 Münzen. Einzige ERROR-Zeile im Spielprotokoll: Steam-Start im Labor (bekannt, harmlos).
+- Sicherungen je Labor: `~/.cache/mistria-lab8|lab10/backup-stab55` (fortgeschrittener Stand Sommer 1 Jahr 1, Stufe 2, 700 Münzen, mit Mod 5.5.0) und `start-fresh` (frischer Hof Frühling 1, 6:30, 50 Münzen, Host-Spielstand von a nach b kopiert). Zurückspielen: `~/.cache/mistria-lab8/restore.sh <8|10> [backup-stab55|start-fresh]` (Spiele vorher mit `lab.sh stop`), prüft per `diff -rq`/`cmp`. Ältere Vor-5.5-Sicherung von Labor 8: `backup-vorher-beta4.8`.
+- Laborhinweis: Titel „Co-op → Open my farm“ nutzt die Konfig-Port 7777 (Live-Relay!), im Labor nie anklicken; Rollen über `mp_lab_role`, Relays von Hand (`lab-up.sh`). Frischer Hof: Titel „New Game“ (960,402), Vorspann mit `e`, Antworten per Klick, „Start Game“ (1740,1022), danach `mp_lab_save_here`.
+
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
 - Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).
