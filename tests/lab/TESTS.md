@@ -1733,3 +1733,10 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 - Schritte: beide auf der Farm, a lässt `mp_lab_drop clay 6 120` fallen; beide `mp_lab_unsee the_unusual_tree_pt_1`, a `mp_lab_trigger the_unusual_tree_pt_1`; Dialog mit `e` und Klick auf 1360,550 durchklicken; danach drei Neuabgleiche.
 - Erwartet: in der Szene beide gespeichert 6, nach der Szene beide liegend 6, stabil.
 - Ergebnis 08.12.2026 (Labor 9): in der Szene a gespeichert 6/b gespeichert 6, nach der Szene a 6 liegend/b 6 liegend, nach drei Neuabgleichen 6/6.
+
+### SC1 5 Lose Stapel: Szene mit Ortswechsel, die in einem Raum mit losen Stapeln endet
+- Schritte (Skript `~/.cache/mistria-lab9/sc5.sh <Ding> drop|stand`): a geht nach Raum 27 (Bruecke), `mp_lab_drop <Ding> 6 120`, zurueck auf die Farm; beide auf der Farm (b mit Esc auf `pause` 0), beide `mp_lab_unsee repair_the_bridge_pt_2`, beide `mp_lab_evhold`, a `mp_lab_trigger repair_the_bridge_pt_2`, mit `e` durchklicken, bis `pause` 0. Danach `mp_lab_lost 27 <Ding>`, `mp_lab_count`, `mp_lab_evk isp` bei a und b. Variante `stand`: Stapel bei a mit `mp_lab_stand 137 90` und Abstand 120 genau auf den Endpunkt der Figur (tx 152, ty 92).
+- Erwartet: kein `isp` mit Nummer ueber dem `evhold`-Stand nach Szenenende, a gleich b; Variante: Rucksack plus Boden gleich Ausgangsmenge plus Wurfmenge.
+- Befund vorher (Review 4, Befund 1): `prev` war beim Raumbetritt mit laufender Szene `{}`, am Szenenende ein `isp` je Stapel.
+- Ergebnis 08.12.2026 (Labor 9): mit Fix 6 Ton: kein `isp` nach dem Szenenende, a live 6/b live 6, nach drei Neuabgleichen (9/9 mit 3 weiteren) stabil; Variante 6 Faser am Endpunkt: Rucksack a 18 -> 24, Boden 0/0, kein `isp`. Kontrolllauf mit der Fassung 97d835b: 6 `isp` nach dem Szenenende.
+
