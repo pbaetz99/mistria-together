@@ -18,6 +18,9 @@
 #macro MP_SOLO_SCENES      ["pet_dream", "pet_arrival", "bathhouse"]  // own pet choice; a paid bath
 // bed, pass-out, own wedding morning, own child: the bed and the wake-up start them and go on only when they ran
 #macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
+// the long ones among them (minutes, the partner's figure and the clock stand still): the other player waits behind a window
+#macro MP_OWN_WAIT_SCENES  ["wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
+#macro MP_OWN_WAIT_FRAMES  72000 // 20 minutes: a partner's scene that never ends must not keep her behind the window for good
 // story scenes the game starts with run_scene, past request_scene (obj_pq_door, obj_pq_dragon_forge, obj_fire_trigger)
 #macro MP_DIRECT_SCENES    ["priestess_quarters_pt_2", "unlock_pq_ne", "destroy_vines_eastern_road", "narrows_secret", "beach_secret"]
 #macro MP_SCENE_PEND_MAX   64    // queued partner steps of one scene at most
@@ -663,6 +666,39 @@ function mp_scene_hold_end() {
     show_debug_message("[MT] scene hold released");
 }
 
+// ---------------------------------------------------------------- partner's own scene
+
+// The partner's own wedding or birth plays in her game alone (MP_OWN_SCENES: it is hers, her wake-up starts it and her game holds
+// the people for it). Scenes are never played next to a player who walks about, so this one stands behind a window with no button
+// until the scene ends: the clock stands still for it anyway (mp_clk_hold). It ends with the partner's scene, her leaving or
+// dropping, a scene of our own, or after MP_OWN_WAIT_FRAMES; then it never opens again for the same scene.
+global.mp_own_wait = global[$ "mp_own_wait"] ?? { p: undefined, f: 0, sc: "" };
+
+function mp_own_wait_tick() {
+    var _w = global.mp_own_wait;
+    var _pa = mp_scene_partner();
+    var _sc = (_pa != undefined) ? string(_pa[$ "cs"] ?? "") : "";
+    if _sc != _w.sc { _w.sc = _sc; _w.f = 0; } // a new scene (or none): the count starts again
+    var _on = array_contains(MP_OWN_WAIT_SCENES, _sc) && mt_role() != "off" && instance_exists(obj_ari)
+        && mp_scene_id() == "" && _w.f <= MP_OWN_WAIT_FRAMES;
+    if _w.p != undefined {
+        _w.f += 1;
+        if !_on || _w.p.close_requested {
+            if !_w.p.close_requested { _w.p.close(); }
+            _w.p = undefined;
+            show_debug_message("[scene] own-scene wait over (" + _w.sc + ")");
+        }
+        return;
+    }
+    if !_on || mp_world_is_busy() || ANCHOR.get_menu(Menu.Popup) != undefined { return; }
+    _w.f += 1;
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_tr("own_wait_title", [mt_partner_name()])), ANCHOR.wrap_for_local(mt_tr("own_wait_body", [mt_partner_name_start()])));
+    _p.manual_exit_listening = false; // no Esc and no click away: it closes with the scene
+    _p.spawn();
+    _w.p = _p;
+    show_debug_message("[scene] own-scene wait for " + _sc);
+}
+
 // ---------------------------------------------------------------- tick
 
 // Every frame (MpBoot.gml): a line or a skip must not slip between two sync ticks.
@@ -679,6 +715,7 @@ function mp_intro_tick() {
         mp_scene_lockstep_tick();
         mp_job_done("i_lockstep", _ti); _ti = get_timer();
         mp_scene_hold_tick();
+        mp_own_wait_tick();
         mp_job_done("i_hold", _ti);
     } catch (_e) { mp_prog_err("scene_tick", _e); } // the sync ticks after this one must still run
 }
