@@ -1,0 +1,10 @@
+[mt_s1_gate]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Here it is, the old gate. The road behind it has been closed for years."
+next = "1"
+
+[mt_s1_gate.1]
+portrait = "happy"
+local = "Placeholder: The planks are off now. Let us have a look at what lies beyond."

@@ -71,7 +71,7 @@ function mp_extr_register(_how = "tick") {
             name: MPR_LETTER, subject: local_wrap("Placeholder: The road is broken"), npc_key: "adeline", npc: try_string_to_npc_id("adeline"),
             body_key: local_wrap("Placeholder: Dear Ari, the road west of town has collapsed. Please bring stone and wood to the donation box there."),
             can_repeat: false, items: List(), quest_to_start: MPR_Q, quest_to_progress: undefined,
-            requirements: parse_requirements({}),
+            requirements: parse_requirements({ world_fact_is: { mt_lab_poc_mail: true } }),  // lab only: never true in a real game
         });
         mp_extr_log("letter registered");
     } catch (_e) { mp_extr_log("letter", _e); }

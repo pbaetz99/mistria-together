@@ -7,9 +7,12 @@ Layers: Ground->Level_0_Floor_A, Decor_Below->Level_0_Floor_D_details, Decor_Abo
 Collision (any tile) -> Tiles_Collision 1507, else 1504. Doors rectangles -> obj_roomtransition, Spawn 'start' -> safe_position.
 Map page (key M): own tab + page sprite spr_ui_map_<name> (339x179, kartenseite.png next to the map, else a placeholder drawn from Ground),
 tab icon, tab_order fiddle patch, hubs (obj_map_node) from the optional point layer MapHubs, else centre + start.
+States (slice 1): tile layer State_<Name>_<Broken|Fixed> -> Level_0_Floor_D_details_<Name>_<Variant> (visual swap), tile layer StateCol_<Name>_Fixed (any tile = blocked,
+empty = free) -> hidden Tiles_Collision_<Name>_Fixed. --state NAME=location:fact:x0,y0,x1,y1 (8-px cells) writes fiddle/world_mod.toml: while the world fact is true the Fixed
+layers show, the Broken ones go and the collision inside the area is replaced by the StateCol layer (setup_room.gml:196-282). --extra-tab keeps other own pages in the tab order.
 shortcut: only the game's own exteriors tileset (palette maps our tile ids to its gids), own PNG not installed; upgrade after the GmTileset test.
 """
-import argparse, hashlib, json, struct, sys, zlib
+import argparse, hashlib, json, re, struct, sys, zlib
 from pathlib import Path
 
 HEADER = """<?xml version="1.0" encoding="UTF-8"?>
@@ -141,6 +144,9 @@ def trellis_xml(m, lid):
                  + (f'>\n   <properties>\n    <property name="direction" type="int" propertytype="Cardinal" value="{int(d)}"/>\n   </properties>\n  </object>\n' if d is not None else "/>\n"))
     return f' <objectgroup draworder="index" id="{lid}" name="TrellisPoints"' + (f'>\n{body} </objectgroup>\n' if body else "/>\n")
 
+STATE_RE = re.compile(r"^State_([A-Za-z0-9]+)_(Broken|Fixed)$")
+STATECOL_RE = re.compile(r"^StateCol_([A-Za-z0-9]+)_Fixed$")
+
 def convert(m, name, doors, outdoor, palette):
     w, h = m["width"], m["height"]
     assert m["tilewidth"] == 16 and m["tileheight"] == 16 and not m.get("infinite"), "16-px, finite map required"
@@ -169,8 +175,18 @@ def convert(m, name, doors, outdoor, palette):
     group("Level_0_Assets")
     out.append(layer_xml(lid, "PriorityObjects", "c17a3f663f237941", "6517ec72c0df75c4", 16, w, h, grid8(w, h, lambda x, y: 0, 16))); lid += 1
     tiles(TOP_LAYERS); group("Instances")
+    for l in m["layers"]:  # state layers: visual swap (visible both in the file, setup_room hides the one that does not apply)
+        sm = STATE_RE.match(l["name"])
+        if sm and l["type"] == "tilelayer":
+            gname = f"Level_0_Floor_D_details_{sm[1]}_{sm[2]}"
+            out.append(layer_xml(lid, gname, EXT[0], EXT[1], 16, w, h, grid8(w, h, tile_cell(l, pal), 16))); lid += 1
     col = lay["Collision"]["data"]
     out.append(layer_xml(lid, "Tiles_Collision", *COLL, 8, w, h, grid8(w, h, lambda x, y: COLL_BLOCK if col[y * w + x] else COLL_FREE, 8), hidden=True)); lid += 1
+    for l in m["layers"]:  # collision of the Fixed state: blocked = 3 (1507), free = 0 (1504), hidden like Tiles_Collision
+        cm = STATECOL_RE.match(l["name"])
+        if cm and l["type"] == "tilelayer":
+            d = l["data"]
+            out.append(layer_xml(lid, f"Tiles_Collision_{cm[1]}_Fixed", *COLL, 8, w, h, grid8(w, h, lambda x, y, d=d: COLL_BLOCK if d[y * w + x] else COLL_FREE, 8), hidden=True)); lid += 1
     for gname, aid, tid, size, empty in META_LAYERS:
         out.append(layer_xml(lid, gname, aid, tid, size, w, h, grid8(w, h, lambda x, y: empty, size), hidden=True)); lid += 1
     out.append(f' <objectgroup draworder="index" id="{lid}" name="Meta">\n'); lid += 1
@@ -195,7 +211,7 @@ def convert(m, name, doors, outdoor, palette):
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("map"); a.add_argument("out"); a.add_argument("name")
-    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--title", default="Test Area"); a.add_argument("--map-location", default=None, help="page of the map menu; default: its own page (tab + kartenseite.png)")
+    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--title", default="Test Area"); a.add_argument("--state", action="append", default=[], help="NAME=location:fact:x0,y0,x1,y1 -> fiddle/world_mod.toml entry zz_mt_<name_lower>"); a.add_argument("--extra-tab", action="append", default=[], help="other own map page kept in the tab order (before this one)"); a.add_argument("--map-location", default=None, help="page of the map menu; default: its own page (tab + kartenseite.png)")
     a = a.parse_args()
     doors = {}
     for d in a.door:
@@ -218,10 +234,25 @@ def main():
         sprite_files(o, "ui_map_" + a.name, page, PAGE_W, PAGE_H)
         sprite_files(o, "ui_map_tab_icon_" + a.name, tab_icon_png(), 18, 17)
         (o / "fiddle/ui/menus").mkdir(parents=True, exist_ok=True)
-        (o / "fiddle/ui/menus/sub_menus.toml").write_text("[map]\n\ttab_order = [\n" + "".join(f'\t\t"{t}",\n' for t in TAB_ORDER + [a.name]) + "\t]\n")
+        (o / "fiddle/ui/menus/sub_menus.toml").write_text("[map]\n\ttab_order = [\n" + "".join(f'\t\t"{t}",\n' for t in TAB_ORDER + a.extra_tab + [a.name]) + "\t]\n")
+    if a.state: write_world_mod(o, m, a.state)
     mf = o / "manifest.json"
     mf.write_text(json.dumps({"manifestVersion": 1, "name": "MtArea", "author": "MpLab", "version": "0.1.0", "minInstallerVersion": "0.18.0"}, indent=1))
     print(f"wrote {rd / ('rm_' + a.name + '.tmx')} ({w_h(tmx)}), safe_position {sx},{sy}")
+
+def write_world_mod(o, m, states):
+    """One world_mod entry per --state; the layer names must exist in the map (State_<Name>_Broken/Fixed, StateCol_<Name>_Fixed)."""
+    names = {l["name"] for l in m["layers"]}
+    body = ""
+    for st in states:
+        nm, rest = st.split("=", 1); loc, fact, area = rest.split(":")
+        for need in (f"State_{nm}_Broken", f"State_{nm}_Fixed", f"StateCol_{nm}_Fixed"):
+            if need not in names: sys.exit(f"--state {nm}: layer {need} missing in the map")
+        v = f"Level_0_Floor_D_details_{nm}_"
+        body += (f'[zz_mt_{nm.lower()}]\n\tlocation_id = "{loc}"\n\trequirements.world_fact_is.{fact} = true\n'
+                 f'\tcollision_edit = {{ name = "{nm}_Fixed", replacement_area = [{area}] }}\n\tlayer_additions = ["{v}Fixed"]\n\tlayer_removals = ["{v}Broken"]\n\n')
+    (o / "fiddle").mkdir(parents=True, exist_ok=True)
+    (o / "fiddle/world_mod.toml").write_text(body)
 
 def w_h(t): return t.split('width="')[1].split('"')[0] + "x" + t.split('height="')[1].split('"')[0] + " cells"
 
