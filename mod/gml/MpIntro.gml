@@ -546,7 +546,8 @@ function mp_scene_lockstep_tick() {
         mp_emit_event({ k: "iadv", sc: _sc, n: _st.n, p: _st.ask ? _drv.prompt_index_selected : undefined });
         _st.ask = _line.next_line_behavior.type == NextLineBehaviorId.Prompts;
     }
-    mp_scene_drain_adv(); // after n is current: a step queued for the line just reached must not skip it
+    // after n is current: a step queued for the line just reached must not skip it; a throwing head is dropped, else it throws every frame
+    try { mp_scene_drain_adv(); } catch (_e) { array_delete(_st.pend, 0, 1); mp_prog_err("scene_drain", _e); }
 }
 
 function mp_intro_on_adv(_ev) {
@@ -557,7 +558,8 @@ function mp_intro_on_adv(_ev) {
 // while a box only takes a tap once it has settled): applied at arrival only, all but the first of a burst were lost.
 function mp_scene_apply_adv(_ev) {
     var _st = global.mp_scene;
-    if _st.sc == "" || _ev[$ "sc"] != _st.sc || !is_numeric(_ev[$ "n"]) || _ev.n <= _st.n || array_length(_st.pend) >= MP_SCENE_PEND_MAX { return; }
+    if _st.sc == "" || _ev[$ "sc"] != _st.sc || !is_numeric(_ev[$ "n"]) || _ev.n <= _st.n { return; }
+    if array_length(_st.pend) >= MP_SCENE_PEND_MAX { show_debug_message("[MT] scene pend full, step " + string(_ev.n) + " dropped"); return; }
     array_push(_st.pend, _ev);
 }
 

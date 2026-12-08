@@ -5,6 +5,7 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 ## 08.12.2026 – stab/5.5: Szenen-Takt nach Relay-Abriss der Joinerin
 
 - Fix in `MpIntro.gml`: iadv-Schritte der Partnerin werden in `global.mp_scene.pend` gesammelt und im Lockstep-Tick einzeln angewendet (`mp_scene_drain_adv`), statt nur beim Eintreffen. Regel: Ereignisse, die ein Fenster nur einzeln annimmt, nie beim Eintreffen anwenden und sonst verwerfen. Labor 8 grün, Bericht `tests/lab/runs/2026-12-08-stab55.md`.
+- Review-Nachbesserung: `mp_scene_drain_adv` läuft im `try` und verwirft bei Fehler den Kopf der Warteschlange (sonst wirft er jedes Bild neu); Überlauf ab `MP_SCENE_PEND_MAX` schreibt `[MT] scene pend full`. Regel: **nie eine Szene starten (mp_lab_due), solange "I overslept..." offen ist** (Spielabsturz `bad object undefined`, ConversationDriver.gml:94; Bericht in docs/crashhunt/stab55-scene-while-fainted-window-open-error_log.json).
 
 ## 08.12.2026 – Stabilisierungszweig stab/5.5 (Labor 8 und 10)
 
