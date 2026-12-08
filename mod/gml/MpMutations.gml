@@ -923,7 +923,7 @@ function mp_apply_event(grid, ev, is_current) {
                     mp_bspawn_missed("dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors");
                     return false;
                 }
-                var dg      = initialize_grid(dloc, new_dyn);
+                var dg      = mp_initialize_grid(dloc, new_dyn);
                 DYNAMIC_GRIDS.push(dg);
                 dg.load(ev.dyn);
                 dg.is_setup = true;

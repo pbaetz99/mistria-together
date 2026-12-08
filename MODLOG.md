@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – stab/5.5: Joinerin-Tageswechsel meldet "couldn't spawn a dig site"
+
+- Fehler (joiner-dig-site-spawn-error): Archaeology-ERROR im Log der Joinerin an einzelnen Tageswechseln (Labor 8: 1 von 3 Tagen, Host nie), nur Meldung, kein Absturz.
+- Ursache: `initialize_grid` hängt die Grabungs- und Sammelzellen des Raums bei jedem Aufruf an Listen, die die ganze Sitzung leben (GridInitialize.gml:10-27). Jede Weltkopie des Hosts baut die Gitter der Joinerin neu, die Listen wuchsen je Kopie um die ganze Liste (Labor: 24 statt 12 allgemeine, 10 statt 5 besondere Zellen in Raum 87). `spawn_dig_sites` wählte eine doppelte Zelle zweimal, der zweite Wurf trifft die belegte Fläche (Archaeology.gml:198). Sammelzellen zählten ebenso doppelt (weniger Fundstücke bei der Joinerin).
+- Fix (`mp_initialize_grid`, MpWorld.gml): leert vor `initialize_grid` die Listen des Raums in `ARCHAEOLOGY` und `FORAGEABLES`; die drei Aufrufer (Weltkopie: Innenräume und Orte, Anbau-Ereignis in MpMutations.gml) nutzen sie.
+- Grün: nach Neustart und Beitritt 12/5 Zellen auf beiden Seiten, nach 5 Tagen mit je einer Weltkopie unverändert 12/5, 0 Meldungen auf a und b. hotfix=false (kein Absturz, kein Datenverlust).
+- Nicht geprüft: Verhalten auf echtem Windows; Fundstellen-Zahl im Vergleich zum Host über viele Tage.
+
 ## 08.12.2026 – stab/5.5: Joinerin-Uhr nach Rückgang des Hosts auf früheren Spielstand
 
 - Fehler (joiner-clock-held-after-host-reload): Lädt der Host einen früheren Stand desselben Tages, hielt `mp_clk_hold` die Uhr der Joinerin, bis seine Zeit ihre eingeholt hatte (bis etwa 20 Spielstunden). Rot im Labor 8: Host 60 502 -> Laden -> 36 268, Joinerin blieb 60 795 über 60 s.
