@@ -28,7 +28,7 @@ Für die Mischversion: 5.5.0 aus `git archive 4ab804b` (Zweig feat/rename-550), 
 Richtung 1, Host 5.5.0, Joinerin 5.5.1:
 - Der Host (5.5.0) fragt beim Open my farm zusätzlich nach einem Einladungscode (Laborcode eingegeben), danach "Your partner joined." mit drei Knöpfen (New Game, Load Game, Back).
 - Load Game: die Weltkopie wird gesendet und von der 5.5.1-Joinerin angewendet (Relay: Snapshot 1,38 MB, "apply requested"). Beide stehen im Haus, `Errors=0` auf beiden.
-- Danach fällt die Joinerin auf Rolle aus zurück (`mp_lab_role` meldet off, `mp_control.json` mode off). Ursache im Code: die 5.5.0-Zustände tragen keinen `ext`-Schlüssel, `mp_ext_partner_ok` (MpExt.gml) urteilt "falsch" und setzt die Rolle der Joinerin auf aus. Ein Hinweis-Toast war im Foto-Fenster (ab 14 s nach dem Wechsel, dann 10 s lang jede 1,5 s) nicht zu sehen. Nach `role join` zeigt sie nur "Looking for the farm…".
+- Danach fällt die Joinerin auf Rolle aus zurück (`mp_lab_role` meldet off, `mp_control.json` mode off). Ursache im Code: die 5.5.0-Zustände tragen keinen `ext`-Schlüssel, `mp_ext_partner_ok` (MpExt.gml) urteilt "falsch" und setzt die Rolle der Joinerin auf aus. Ein Hinweis-Toast war auf keinem Foto zu sehen (erstes Foto etwa 15 s nach dem Wechsel, danach sechs Fotos im Abstand von 1,5 s nach erneutem `role join`). Dort zeigt sie nur "Looking for the farm…".
 - Der 5.5.0-Host zeigt dauerhaft "Reconnecting…" (`lost: true`), spielt solo weiter.
 
 Richtung 2, Host 5.5.1, Joinerin 5.5.0:
