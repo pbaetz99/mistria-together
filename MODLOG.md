@@ -1184,3 +1184,10 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
 - Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
 - REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).
+
+### 08.12.2026 – release/1.0 angelegt (S01, Labor 7)
+- `release/1.0` zweigt von `feat/rename-550` (5.5.0) ab, nicht von 4.8 (4.8 und 4.9 sind live). `feat/v6-ingame` wurde mit `tools/rename-mt.sh prefix` auf einem Hilfszweig umbenannt und eingemergt. Ein direkter Merge gab 31 Konflikte; der umbenannte Verzweigungspunkt wurde per `-s ours` in beide Seiten gemergt, danach blieben 3 echte Konflikte (`MpManager.gml`, `MpLab.gml`, `BESTANDSAUFNAHME.md`).
+- Geprüft: gmlcheck 28 Dateien, check-names 0/0, `make -C native/net test`, `dotnet test` 662 + 18. Rauchtest Labor 7: Titel, Koop verbunden (Mod 5.5.0), Brettquest 1550 auf 1590 bei beiden, Tageswechsel, Errors=0, `sleep_gate` und `joiner_day` in `perf.job_us`.
+- Befunde: der Tageswechsel lief zweimal (Sommer 10 auf 12), sehr wahrscheinlich blind gesendete `e` auf dem Bett ("Requesting sleep"), Laborartefakt, nicht weiter untersucht. Der Labor-Spielstand von b enthält `mt_xf_herb` (Rest des ext-Spikes): ERROR-Zeilen beim Laden, nicht aus `release/1.0`.
+- Regel Labor: kein blindes `e` auf dem Bett; `Escape` ohne Popup öffnet das Inventar und friert die Uhr ein.
+- REFINE LATER: `mp_lab_prof take` liefert "off" ohne vorheriges Einschalten (Jobs stehen trotzdem in `mp_lab_session`).
