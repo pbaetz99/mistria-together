@@ -1,9 +1,10 @@
 # Windows loader: the proxy steam_api64.dll (steam_api64_proxy.c). Freestanding like ../net (`make win` there): clang + lld-link, no CRT,
 # no windows.h, imports only KERNEL32 (kernel32_imports.def). build.md explains the steps.
-#   make          build/steam_api64.dll, build/lab/steam_api64.dll (-DMP_FAKE_STEAM: lab only, never on a PC with Steam) and `make check`
+#   make          build/steam_api64.dll, build/lab/steam_api64.dll (-DMP_FAKE_STEAM: lab only, never on a PC with Steam),
+#                 build/measure/steam_api64.dll (measure_proxy.c: the measuring variant for the two-PC date S23b, only a log) and `make check`
 #   make check    hardening and import list (../net/win/check_hardening.sh), export list (check_exports.sh)
 #   make test     check, test_gen_def.py, then harness_win.c under Wine: real marker callbacks shutdown rollback load, foreign, fake,
-#                 forwarders (every export against the game's real DLL, only with DEPOT)
+#                 measure, forwarders (every export against the game's real DLL, only with DEPOT)
 #                 (without wine: built, not run, said so; on Windows start build/t/*.exe by hand)
 # The forwarders come from the game's own DLL: DEPOT=<folder with the original steam_api64.dll>. Without it the 26 names the game
 # imports stand in (../expected-imports.txt): enough to build and test, not to ship (check_exports.sh says which one it saw).
@@ -25,7 +26,7 @@ HDR = Makefile ../common/channel.h $(wildcard $(N)/*.h $(N)/win/*.h $(N)/win/inc
 COMMON = $(addprefix $(B)/obj/,channel.obj mp_err.obj rt.obj) $(B)/k32.lib
 DLL = lld-link /dll /entry:DllMain $(WLD)
 
-all: $(B)/steam_api64.dll $(B)/lab/steam_api64.dll check
+all: $(B)/steam_api64.dll $(B)/lab/steam_api64.dll $(B)/measure/steam_api64.dll check
 
 # ---------- the proxy: product, lab variant, and the test build whose net part counts as proven after 1 s instead of 120 s ----------
 $(B)/obj/proxy.obj: steam_api64_proxy.c $(HDR)
@@ -60,16 +61,29 @@ $(B)/lab/steam_api64.dll: $(B)/lab/obj/proxy.obj $(B)/lab/obj/fake_steam.obj $(C
 $(T)/stable/steam_api64.dll: $(T)/stable/obj/proxy.obj $(COMMON) $(B)/steam_api64.def
 	@$(DLL) /def:$(B)/steam_api64.def /noimplib /out:$@ $(T)/stable/obj/proxy.obj $(COMMON)
 
+# ---------- the measuring variant (measure_proxy.c): the proxy's flags and export list, a few more KERNEL32 calls, no channel, no net part ----------
+MEASURE_K32 = QueryPerformanceFrequency GetFileType GetFinalPathNameByHandleW WaitForSingleObject VirtualQuery K32GetMappedFileNameW GetCurrentProcess
+$(B)/measure/k32.lib: kernel32_imports.def Makefile
+	@mkdir -p $(@D) && { cat $<; printf '%s\n' $(MEASURE_K32); } > $(B)/measure/k32.def && llvm-dlltool -m i386:x86-64 -d $(B)/measure/k32.def -l $@
+$(B)/measure/obj/measure.obj: measure_proxy.c $(HDR)
+	@mkdir -p $(@D) && $(WCC) $(WCF) -c $< -o $@
+$(B)/measure/steam_api64.dll: $(B)/measure/obj/measure.obj $(B)/obj/rt.obj $(B)/measure/k32.lib $(B)/steam_api64.def
+	@$(DLL) /def:$(B)/steam_api64.def /noimplib /out:$@ $(B)/measure/obj/measure.obj $(B)/obj/rt.obj $(B)/measure/k32.lib
+
 # ---------- checks ----------
-check: $(B)/steam_api64.dll $(B)/lab/steam_api64.dll
+check: $(B)/steam_api64.dll $(B)/lab/steam_api64.dll $(B)/measure/steam_api64.dll
 	@sed -n '3,$$s/^/KERNEL32 /p' kernel32_imports.def > $(B)/allowed-imports.txt
 	@$(N)/win/check_hardening.sh $(B)/steam_api64.dll $(B)/allowed-imports.txt $(B)/obj "kernel32.dll "
 	@$(N)/win/check_hardening.sh $(B)/lab/steam_api64.dll $(B)/allowed-imports.txt $(B)/lab/obj "kernel32.dll "
 	@./check_exports.sh $(B)/steam_api64.dll ../expected-imports.txt "$(ORIG_DLL)"
+	@sed -n '3,$$s/^/KERNEL32 /p' $(B)/measure/k32.def > $(B)/measure/allowed-imports.txt
+	@$(N)/win/check_hardening.sh $(B)/measure/steam_api64.dll $(B)/measure/allowed-imports.txt $(B)/measure/obj "kernel32.dll "
+	@./check_exports.sh $(B)/measure/steam_api64.dll ../expected-imports.txt "$(ORIG_DLL)"
 
 # ---------- harness (test only): the game stand-in, "the original" and the net part's stand-in ----------
 TEST_K32 = CreateProcessW WaitForSingleObject GetExitCodeProcess TerminateProcess GetCurrentProcess GetCommandLineW GetModuleHandleW \
-           CopyFileW GetStdHandle ExitProcess FindFirstFileW FindNextFileW FindClose RemoveDirectoryW
+           CopyFileW GetStdHandle ExitProcess FindFirstFileW FindNextFileW FindClose RemoveDirectoryW \
+           CreateFileMappingW MapViewOfFile UnmapViewOfFile
 TLIBS = $(B)/obj/rt.obj $(T)/k32.lib
 $(T)/k32.lib: kernel32_imports.def Makefile
 	@mkdir -p $(@D) && { cat $<; printf '%s\n' $(TEST_K32); } > $(T)/k32.def && llvm-dlltool -m i386:x86-64 -d $(T)/k32.def -l $@
@@ -82,12 +96,14 @@ $(T)/mpnet_fake.dll: $(T)/obj/fakenet_win.obj $(TLIBS)
 $(T)/FieldsOfMistria.exe: $(T)/obj/harness_win.obj $(B)/steam_api64.dll $(TLIBS)
 	@lld-link /subsystem:console /entry:entry $(WLD) /out:$@ $(T)/obj/harness_win.obj $(B)/steam_api64.lib $(TLIBS)
 
-# the "game folders": t (product), t/stable (1 s build), t/lab (lab variant), t/depot (product next to the game's real DLL; build/ is not in git)
+# the "game folders": t (product), t/stable (1 s build), t/lab (lab variant), t/measure (measuring variant), t/depot (product next to
+# the game's real DLL; build/ is not in git)
 REALNET = $(wildcard $(N)/build/win/mpnet.dll)
-harness: $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(T)/stable/steam_api64.dll $(B)/lab/steam_api64.dll
-	@mkdir -p $(T)/lab && cp $(B)/steam_api64.dll $(T)/ && cp $(T)/FieldsOfMistria.exe $(T)/harness.exe \
+harness: $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(T)/stable/steam_api64.dll $(B)/lab/steam_api64.dll $(B)/measure/steam_api64.dll
+	@mkdir -p $(T)/lab $(T)/measure && cp $(B)/steam_api64.dll $(T)/ && cp $(T)/FieldsOfMistria.exe $(T)/harness.exe \
 	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/stable/ \
-	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(B)/lab/steam_api64.dll $(T)/lab/
+	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(B)/lab/steam_api64.dll $(T)/lab/ \
+	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(B)/measure/steam_api64.dll $(T)/measure/
 	@rm -f $(T)/mpnet_real.dll; [ -z "$(REALNET)" ] || cp $(REALNET) $(T)/mpnet_real.dll
 	@rm -rf $(T)/depot; [ -z "$(ORIG_DLL)" ] || { mkdir -p $(T)/depot && cp $(T)/harness.exe $(B)/steam_api64.dll $(T)/depot/ && cp "$(ORIG_DLL)" $(T)/depot/steam_api64_orig.dll; }
 
@@ -99,7 +115,7 @@ test: check harness
 	  run() { (cd $$1 && WINEPREFIX=$(abspath $(B)/wine) WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY= WAYLAND_DISPLAY= \
 	      timeout 300 $(WINE) ./$$2 $$3 2>&1 | grep -v '^MESA\|^pci id'; exit $${PIPESTATUS[0]}) || { echo "$$3: exit $$?"; fail=1; }; }; \
 	  for c in $(CASES); do run $(T) FieldsOfMistria.exe $$c; done; \
-	  run $(T) harness.exe foreign; run $(T)/lab FieldsOfMistria.exe fake; \
+	  run $(T) harness.exe foreign; run $(T)/lab FieldsOfMistria.exe fake; run $(T)/measure FieldsOfMistria.exe measure; \
 	  if [ -d $(T)/depot ]; then run $(T)/depot harness.exe forwarders; else echo "[forwarders] NOT RUN (no original DLL, see DEPOT)"; fi; \
 	  [ $$fail = 0 ]
 

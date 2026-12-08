@@ -8,6 +8,8 @@
  *                                           (folder lab\, MP_LAB_FAKE_STEAM=1), marker = crash marker shim.starting present
  *   harness.exe foreign                     not the game: pure pass-through, no files, no slot
  *   harness.exe forwarders                  folder depot\ with the game's real DLL as the original: every export of the proxy resolves
+ *   FieldsOfMistria.exe measure             folder measure\ with the measuring variant (measure_proxy.c, two-PC date S23b): the log
+ *                                           mt_measure.log next to the program, nothing else
  *   FieldsOfMistria.exe callbacks|shutdown|rollback|load      the net-part cases of plan 1.2 to 1.4, same checks as on Linux; cases
  *                                           that need a fresh process or one that dies start this program again (run_child, run_sub)
  * Exit code = number of failed checks.
@@ -35,6 +37,9 @@ IMP BOOL WINAPI SetEnvironmentVariableW(const WCHAR *, const WCHAR *);
 IMP DWORD WINAPI GetEnvironmentVariableW(const WCHAR *, WCHAR *, DWORD);
 IMP BOOL WINAPI CopyFileW(const WCHAR *, const WCHAR *, BOOL fail_if_exists);
 IMP uint64_t WINAPI GetTickCount64(void);
+IMP HANDLE WINAPI CreateFileMappingW(HANDLE file, void *sec, DWORD protect, DWORD size_hi, DWORD size_lo, const WCHAR *name);
+IMP void *WINAPI MapViewOfFile(HANDLE map, DWORD access, DWORD off_hi, DWORD off_lo, size_t bytes);
+IMP BOOL WINAPI UnmapViewOfFile(const void *);
 void mp_rt_init(void);
 
 /* what the game imports from steam_api64.dll, as far as this test calls it */
@@ -614,6 +619,141 @@ static int case_plain(const char *mode)
     return fails;
 }
 
+/* ---- case measure: the measuring variant for the two-PC date S23b (measure_proxy.c in folder measure\). It writes mt_measure.log
+ * next to the program and does nothing else: no net part, no channel, the mod's calls pass through. ---- */
+static WCHAR *xp(const WCHAR *name)                             /* <program folder>\name */
+{
+    static WCHAR b[2][700]; static int k;
+    WCHAR *o = b[k ^= 1];
+    o[0] = 0; wcat(o, exedir); wcat(o, u"\\"); wcat(o, name);
+    return o;
+}
+static const char *mlog(void)                                   /* the whole log, "" if there is none */
+{
+    static char b[65536]; DWORD n = 0;
+    HANDLE h = CreateFileW(xp(u"mt_measure.log"), GENERIC_READ, FILE_SHARE_ALL, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, b, sizeof b - 1, &n, NULL)) n = 0; CloseHandle(h); }
+    b[n] = 0;
+    return b;
+}
+static long long val(const char *line, const char *key)         /* the number behind key in this line, -2 if the line has no such key */
+{
+    size_t k = strlen(key);
+    for (; line && *line && *line != '\n'; line++) {
+        if (strncmp(line, key, k)) continue;
+        const char *d = line + k; long long v = 0; int neg = *d == '-';
+        for (d += neg; *d >= '0' && *d <= '9'; d++) v = v * 10 + (*d - '0');
+        return neg ? -v : v;
+    }
+    return -2;
+}
+static const char *wait_mlog(const char *needle)                /* pumps like the game until the log has needle, at most 6 s */
+{
+    for (uint64_t t0 = now_ms(); now_ms() - t0 < 6000;) {
+        const char *hit = find(mlog(), needle);
+        if (hit) return hit;
+        pump(); Sleep(10);
+    }
+    return NULL;
+}
+static int ms_exit(void)                                        /* sub-process: one short game run that ends the way the game does */
+{
+    SetEnvironmentVariableW(u"STUB_INIT", u"0");
+    SteamAPI_InitFlat(NULL);
+    for (int i = 0; i < 20; i++) { pump(); Sleep(10); }
+    SteamAPI_Shutdown();
+    return fails;                                               /* entry() calls ExitProcess: the threads are torn down, then the DLLs detach */
+}
+static int case_measure(void)
+{
+    char page[4096]; DWORD w = 0;
+    DeleteFileW(xp(u"mt_measure.log"));
+    /* "the game" holds assets.zip open and mapped: the list one second after the start must name exactly this handle and this view */
+    HANDLE z = CreateFileW(xp(u"assets.zip"), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_ALL, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    memset(page, 'z', sizeof page);
+    CHECK(z != INVALID_HANDLE_VALUE && WriteFile(z, page, sizeof page, &w, NULL) && w == sizeof page);
+    HANDLE map = CreateFileMappingW(z, NULL, 2 /* PAGE_READONLY */, 0, 0, NULL);
+    void *view = map ? MapViewOfFile(map, 4 /* FILE_MAP_READ */, 0, 0, 0) : NULL;
+    CHECK(view != NULL);
+    install("1.0", 1);                                          /* a net part lies ready: the measuring variant must not touch it */
+    SetEnvironmentVariableW(u"STUB_INIT", u"0");
+    CHECK(SteamAPI_InitFlat(NULL) == 0);
+
+    /* nothing for the mod: an mp| call reaches the original like any other name, no slot appears */
+    us = SteamAPI_SteamUserStats_v013();
+    int set0 = *stub_set;
+    CHECK(SteamAPI_ISteamUserStats_SetAchievement(us, "mp|io|!echo x") == 1 && *stub_set == set0 + 1 && !slot_set());
+
+    /* callbacks whose bytes are "ABCDEFGH...": two at once, 300 ms of pumping, a pause of 400 ms, two more */
+    *stub_script_n = 0; *stub_script_pos = 0;
+    stub_script[(*stub_script_n)++] = (struct stub_cb){ 1251, 136, 'A', 0 };
+    stub_script[(*stub_script_n)++] = (struct stub_cb){ 4711, 50, 'A', 0 };   /* not ours: counted, never a line */
+    CHECK(pump() == 2);
+    for (int i = 0; i < 30; i++) { pump(); Sleep(10); }
+    Sleep(400);
+    stub_script[(*stub_script_n)++] = (struct stub_cb){ 337, 264, 'A', 0 };
+    stub_script[(*stub_script_n)++] = (struct stub_cb){ 1251, 136, 'A', 0 };
+    CHECK(pump() == 2);
+
+    /* A0.7: the handles and views on assets.zip one second after the start, and again a second later once they are closed */
+    const char *zl = wait_mlog(" zip at_ms=");
+    char want[40]; snprintf(want, sizeof want, " h=0x%x\n", (unsigned)(uintptr_t)z);
+    CHECK(zl && val(zl, " at_ms=") >= 1000 && val(zl, " at_ms=") < 3000 && val(zl, " handles=") == 1 && val(zl, " views=") == 1);
+    CHECK(zl && find(zl, want) && find(zl, want) < find(zl, "\n") + 1);
+    UnmapViewOfFile(view); CloseHandle(map); CloseHandle(z);
+    CHECK(wait_mlog(" handles=0 views=0") != NULL);
+
+    SteamAPI_Shutdown();
+    const char *l = mlog();
+    CHECK(find(l, " start v=1 utc=") && val(find(l, " initflat "), " r=") == 0);
+    /* callbacks 1251 and 337 with their distances: the first of an id has none (-1), the second 1251 came 700 ms after the first */
+    const char *c1 = find(l, " cb id=1251 size=136 gap_ms=-1 "), *c2 = c1 ? find(c1 + 1, " cb id=1251 size=136 gap_ms=") : NULL;
+    CHECK(c1 && c2 && val(c2, " gap_ms=") >= 650 && val(c2, " gap_ms=") < 3000);
+    CHECK(find(l, " cb id=337 size=264 gap_ms=-1 ") && !find(l, "id=4711"));
+    /* distances of the hook calls: the pause is a line of its own and the largest distance of some second */
+    const char *g = find(l, " gap us="), *hb = find(l, " hb s=");
+    long long worst = 0, calls = 0;
+    for (const char *h = hb; h; h = find(h + 1, " hb s=")) { if (val(h, " gap_max_us=") > worst) worst = val(h, " gap_max_us="); calls += val(h, " calls="); }
+    CHECK(g && val(g, " us=") >= 380000 && val(g, " us=") < 3000000);
+    CHECK(hb && worst >= 380000 && worst < 3000000 && calls >= 30 && val(hb, " tid=") > 0);
+    const char *se = find(l, " shutdown enter ");
+    CHECK(se && val(se, " got=") == 4 && val(se, " cb1251=") == 2 && val(se, " cb1252=") == 0 && val(se, " cb337=") == 1 && val(se, " calls=") > 30);
+    CHECK(*stub_shutdown == 1 && find(se, " shutdown done "));
+
+    /* no net part, no file of the loader: the installed version was never read or loaded */
+    char rel[] = "net\\mpnet-1.0.dll";
+    CHECK(!there("shim_state") && !there("net.running") && !there("shim.log") && !there("shim.starting") && GetModuleHandleW(wp(rel)) == NULL);
+
+    /* the end of a game run: Shutdown hook first, with the measuring thread alive; at the detach the thread is gone */
+    CHECK(run_sub("ms-exit") == 0);
+    l = mlog();
+    const char *st = NULL;
+    for (const char *s2 = find(l, " start v=1"); s2; s2 = find(s2 + 1, " start v=1")) st = s2;   /* the sub-process's part of the log */
+    const char *e = st ? find(st, " shutdown enter ") : NULL, *d = e ? find(e, " shutdown done ") : NULL, *x = d ? find(d, " detach ") : NULL;
+    CHECK(st && st != find(l, " start v=1") && e && d && x);
+    CHECK(e && find(e, " thread=alive") && find(e, " thread=alive") < find(e, "\n"));
+    CHECK(x && val(x, " exit=") == 1 && find(x, " thread=gone") && val(x, " since_shutdown_ms=") >= 0);
+
+    /* nothing personal: only small letters, digits and = _ . , - (so no path, no drive, no quoted text), none of the callback
+     * bytes in any form, no part of the folder this runs in */
+    int badchar = 0;
+    for (const char *c = l; *c; c++) if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || strchr(" =_.,-\n", *c))) badchar++;
+    CHECK(badchar == 0 && strlen(l) > 200);
+    CHECK(!find(l, "abcdefgh") && !find(l, "4142434445464748") && !find(l, "4847464544434241") && !find(l, "5208208757389214273")
+          && !find(l, "4702394921427289928"));
+    char part[80]; unsigned pn = 0;
+    for (unsigned i = 0;; i++) {
+        WCHAR c = exedir[i];
+        if (c && c != '\\' && c != '/') { if (pn < sizeof part - 1) part[pn++] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c); continue; }
+        part[pn] = 0;
+        if (pn >= 3 && find(l, part)) { fails++; say("FAIL: the log carries the folder name %s\n", part); }
+        pn = 0;
+        if (!c) break;
+    }
+    checks++;
+    return fails;
+}
+
 /* ---- case forwarders: here steam_api64_orig.dll is the game's real DLL (folder depot\). Nothing of Steam is called. ---- */
 static int case_forwarders(void)
 {
@@ -685,6 +825,7 @@ static int run(void)
     static const struct { const char *name; int (*fn)(void); } cases[] = {
         { "callbacks", case_callbacks }, { "shutdown", case_shutdown }, { "rollback", case_rollback }, { "load", case_load },
         { "sd-clean", sd_clean }, { "sd-hang", sd_hang }, { "sd-held", sd_held }, { "sd-loading", sd_loading }, { "sd-starting", sd_starting },
+        { "measure", case_measure }, { "ms-exit", ms_exit },
     };
     if (!strcmp(mode, "run")) {
         long ms = 0;

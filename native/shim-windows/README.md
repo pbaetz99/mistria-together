@@ -52,6 +52,7 @@ Host getestet (`../common/test_channel.c`, auch mit der Windows-Grenze).
 | `steam_api64_proxy.c` | Proxy: die vier Haken, Ladethread, Marker und Rückroll, `shim_state`, Slot per `SetEnvironmentVariableW`, Marker `MPSHIM-PROXY-1` |
 | `Makefile` | `make` (Produkt- und Labor-DLL, Prüfung), `make check`, `make test` (Harness unter Wine) |
 | `check_exports.sh` | Exportliste gegen `../expected-imports.txt` und die Depot-DLL; die Härtung prüft `../net/win/check_hardening.sh` |
+| `measure_proxy.c` | Mess-Variante für den Zwei-PC-Termin S23b: dieselben Bau-Schalter und dieselbe Exportliste, schreibt nur `mt_measure.log`, kein Netzteil, kein Kanal (Abschnitt „Mess-Variante“) |
 | `harness_win.c`, `stub_orig.c`, `fakenet_win.c` | nur Test: Spiel-Platzhalter, Platzhalter für das Original und für das Netzteil (Fälle wie `../shim-spike/harness.c`) |
 | `gen_def.py` | schreibt `steam_api64.def` (Forwarder) aus PE-DLL, ELF-`.so` oder einer älteren `.def` |
 | `test_gen_def.py` | Selbsttest für `gen_def.py` |
@@ -78,6 +79,18 @@ mit anderer DLL), OUTDATED (älterer Proxy), BROKEN (Original fehlt oder veränd
 Eine DLL, deren SHA256 nicht in `known-originals.txt` steht, wird nie angefasst. `Setup-Shim.ps1` ist **nicht
 ausgeführt und nicht einmal auf Syntax geprüft** (kein pwsh/powershell auf diesem PC); Stil und Aufbau folgen
 `Setup.ps1`, aber vor dem ersten Lauf muss es auf dem Laptop (oder mit `pwsh`) einmal geparst werden.
+
+## Mess-Variante für S23b (nur Log)
+
+`make` baut zusätzlich `build/measure/steam_api64.dll` aus `measure_proxy.c`: freistehend, gehärtet und geprüft wie der Proxy
+(`make check`: Härtung, 19 Importe nur aus KERNEL32, Exportliste gleich der des Proxys), aber ohne Netzteil, ohne Kanal und ohne
+eine Datei des Ladeteils. `mp|`-Aufrufe des Mods gehen unverändert an das Original. Sie schreibt `mt_measure.log` neben die EXE des
+Spiels: Callbacks 1251, 1252 und 337 mit Abständen (nie deren Bytes), die Abstände der Aufrufe des `GetNextCallback`-Hakens je
+Sekunde, Handles und gemappte Sichten auf `assets.zip` eine Sekunde nach dem Laden der DLL (A0.7) und die Reihenfolge von
+`Shutdown`-Haken, Thread-Ende und `DLL_PROCESS_DETACH`. Das Format steht im Kopf der Quelldatei. Das Log enthält nur Kleinbuchstaben,
+Ziffern und `= _ . , -`, also keinen Pfad, keinen Namen und keine SteamID (Harness-Fall `measure`, 27 Prüfungen unter Wine).
+Anleitung für den Termin: `docs/v6/s23b/ANLEITUNG.md`. Die DLL trägt den Marker `MPSHIM-PROXY-1 measure`: `Setup-Shim.ps1` hält
+sie nie für das Original. **Nie unter Windows gelaufen**, nie Teil eines Pakets.
 
 ## Nachpatch nach einem Spiel-Update
 
