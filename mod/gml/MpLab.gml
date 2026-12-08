@@ -567,6 +567,29 @@ function mp_lab_qturnin(_q) {
     return { stage: QUEST_LOG.active.contains_key(_q) ? _aq.current_stage : "done", gold: ARI.gold };
 }
 
+// S25: the quest popup keeps the quest object it was opened with (QuestLogMenu.gml:679). qopen takes that object, qclick
+// presses the turn-in button on it later, after a partner event came in, exactly like the talk-await does (progress, then
+// handle_progress_output). qstat: where the quest stands and the purse.
+function mp_lab_qstat(_q) {
+    var _aq = QUEST_LOG.active.get(_q);
+    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold };
+}
+
+function mp_lab_qopen(_q) {
+    var _aq = QUEST_LOG.active.get(_q);
+    if _aq == undefined { return "not active"; }
+    global.mp_lab_qheld = _aq;
+    return mp_lab_qstat(_q);
+}
+
+function mp_lab_qclick() {
+    var _aq = global[$ "mp_lab_qheld"];
+    if _aq == undefined { return "nothing held"; }
+    global.mp_lab_qheld = undefined;
+    _aq.handle_progress_output(_aq.progress());
+    return mp_lab_qstat(_aq.quest_name);
+}
+
 // ---------------------------------------------------------------- animals
 
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
@@ -1754,6 +1777,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qc", mp_lab_qc, { description: "counted quest requirements (own counter, needed, left); arg 2 adds to the own counter" });
         mmapi_debug_register_fn("mp_lab_qc_ev", mp_lab_qc_ev, { description: "feed a p_qc event (q, st, key, d, left; -999999 = leave out) into the apply path" });
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
+        mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
+        mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
+        mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
         mmapi_debug_register_fn("mp_lab_stable_build", mp_lab_stable_build, { description: "build a stable on the farm" });
         mmapi_debug_register_fn("mp_lab_animal_buy", mp_lab_animal_buy, { description: "adopt an adult into a stable" });
         mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });
