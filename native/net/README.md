@@ -37,6 +37,35 @@ Neue Bausteine legen nur Dateien an: `<name>.c`/`<name>.h` hier (`*_win.c` baut 
 `fuzz/fuzz_<name>.c` (`LLVMFuzzerTestOneInput`), Startkorpus optional in `fuzz/corpus/fuzz_<name>/`. Das Makefile findet sie.
 Fremdcode liegt in `../third_party/` (Monocypher, BearSSL-Teilmenge) und ist über `-I` erreichbar.
 
+## Update im Spiel (`bundle.*`, `update*.c`, `plat_fs.h`; Plan AP13, S14)
+
+Holt das signierte Bündel (`.mmpu`) des Partners im Hintergrund, prüft es und entpackt es in einen Ordner `staged-<seq>/`;
+bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher** (S20, S15, S17): das liest `staged.json`.
+- `bundle.c`: Kopf (Magie, Länge, Manifest, Ed25519-Signatur) und Pfadregeln wie `UpdateBundle.cs`, dazu Format 2 (nativ:
+  `mod/…`, `net/mpnet.dll`, `loader/steam_api64.dll`, Feld `abi`). Format 1 (Relay) liest das Netzteil nicht mehr (Fehler
+  „unsupported manifest format“, kein Zählerstand): ein Relay-Bündel kommt nie über diesen Weg. Der Scan hasht und entpackt in einem Durchgang, höchstens 256 KiB je Takt.
+- `update.c` (Empfang, Entpacken, Ablage), `update_offer.c` (eigenes Bündel prüfen, anbieten, Stücke liefern), `update_int.h`
+  (nur für diese beiden), `plat_fs.h`/`plat_fs_linux.c` (Dateien: `pread`/`pwrite`, Ordner, atomar umbenennen, `fsync`;
+  `plat_fs_win.c` fehlt noch, der Windows-Bau braucht es).
+- Ablage unter `env.dir`: `offer/bundle.mmpu`, `incoming/<id>.part`, `staged-<seq>.tmp/` (Entpacken), `staged-<seq>/`,
+  `staged.json` (Commit-Punkt, zuletzt geschrieben), `installed.json` (vom Einbau, nur `seq` wird gelesen), `attempts.txt`.
+  `env.min_seq` ist die Untergrenze gegen Rückschritt, wenn `installed.json` fehlt oder nicht lesbar ist: der Einhänger (S17)
+  setzt sie auf die `seq` des laufenden Bündels; ein Bündel mit `seq` bis zu dieser Zahl wird nicht angenommen.
+- **Zählen:** `attempts.txt` (16 Zeilen) zählt nur Bündel, deren ganze Datei zu ihrer Kennung hasht oder die danach als „nicht
+  neuer“ abgelehnt werden; nichts, was ein Anbieter ohne diesen Beweis erzwingen könnte. Alles andere zählt nur für die Sitzung
+  (`MP_MAX_UPDATE_ATTEMPTS` je Sitzung, danach werden Angebote übergangen). Platten- und Ein-/Ausgabefehler zählen nirgends.
+- **Regel 3 (kein malloc):** einzige Ausnahme ist `opendir`/`readdir` in `plat_fs_linux.c` (libc legt den Strom selbst an,
+  selten, begrenzt, sofort freigegeben). `plat_fs_win.c` gibt es noch nicht; es soll ohne eigenen Heap auskommen.
+  Der Stand für das Spiel steht in `env.status_path` (`mp_update.json`, wie beim Relay).
+- **Aus/An:** `env.pub == NULL` heißt aus (nichts wird geholt oder angeboten). Wer das Modul einhängt (S17), gibt den Schlüssel
+  nur bei eingeschaltetem Schalter mit; der Schalter steht dort auf aus, bis die Live-Probe besteht.
+- Tests: `tests/test_bundle.c`, `test_bundle_golden.c` (von C# gepackte Bündel, `tests/golden/bundle.txt`, erzeugt mit
+  `cd tests/golden/gen && dotnet run -c Release`), `test_plat_fs.c`, `test_update.c` (zwei Knoten gegeneinander und gegen
+  einen gespielten Host), `fuzz/fuzz_bundle.c`. Alles auf einmal: `make test && make tsan`.
+- Packen (C#): `update-pack --format native --abi N --mod DIR [--net DLL] [--loader DLL] …`; ohne `--format` bleibt es Format 1.
+  Ein laufendes Relay (nur Format 1) lehnt Format 2 mit „unsupported manifest format“ ab: Bündel für das Netzteil erst anbieten,
+  wenn beide Seiten es lesen.
+
 ## Gemeinsame Header: `mpnet.h` und `session.h`
 
 Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge und zieht
