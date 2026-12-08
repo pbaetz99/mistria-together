@@ -17,6 +17,19 @@
 #define MP_MAX_KEPT_CRASH_REPORTS       20u
 #define MP_CRASH_SEND_MIN_MS            60000u
 #define MP_CRASH_RECEIVE_MIN_MS         30000u
+/* diag reports (kind 5): whole report, the mod's diag_out.json, log lines taken along, reports kept per role, rates */
+#define MP_MAX_DIAG_REPORT_BYTES        (64u * 1024u)
+#define MP_MAX_DIAG_MOD_BYTES           (32u * 1024u)
+#define MP_DIAG_MOD_LOG_LINES           50u
+#define MP_DIAG_GAME_LOG_LINES          30u
+#define MP_DIAG_LINE_CHARS              400u        /* UTF-16 units, as C# counts them */
+#define MP_MAX_KEPT_DIAG_REPORTS        50u
+#define MP_DIAG_MAX_PER_HOUR            10u
+#define MP_DIAG_MAX_GAME_PER_HOUR       4u          /* game_warn / game_error, separate from the mod's kinds */
+#define MP_DIAG_MAX_QUEUED              4u
+#define MP_DIAG_KIND_MIN_MS             120000u
+#define MP_DIAG_SEND_MIN_MS             10000u
+#define MP_DIAG_RECEIVE_MIN_MS          5000u
 #define MP_MAX_UPDATE_BUNDLE_BYTES      (200ull * 1024u * 1024u)
 #define MP_UPDATE_CHUNK_BYTES           MP_SNAPSHOT_CHUNK_BYTES
 #define MP_UPDATE_WINDOW_CHUNKS         32u

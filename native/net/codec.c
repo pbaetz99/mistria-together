@@ -70,6 +70,12 @@ int mp_codec_decode(const uint8_t *pkt, size_t n, mp_packet *out)
         if (!is_update(d, len))
             return MP_E_FORMAT;
         break;
+    case MP_PKT_DIAG:
+        if (len == 0)
+            return MP_E_FORMAT;
+        if (len > MP_MAX_DIAG_REPORT_BYTES)
+            return MP_E_LIMIT;
+        break;
     default:
         return MP_E_FORMAT;
     }
@@ -123,6 +129,17 @@ int mp_codec_enc_json(uint8_t *dst, size_t cap, const uint8_t *json, size_t len)
     return (int)(1 + len);
 }
 
+int mp_codec_enc_diag(uint8_t *dst, size_t cap, const uint8_t *json, size_t len)
+{
+    if (!dst || !json || len == 0 || len > MP_MAX_DIAG_REPORT_BYTES)
+        return MP_E_ARG;
+    if (cap < 1 + len)
+        return MP_E_FULL;
+    dst[0] = MP_PKT_DIAG;
+    memcpy(dst + 1, json, len);
+    return (int)(1 + len);
+}
+
 int mp_codec_enc_snap(uint8_t *dst, size_t cap, uint8_t file_id, int32_t seq, const uint8_t *data, size_t len)
 {
     if (!dst || !data || !known_file(file_id) || seq < 0 || len == 0 || len > MP_MAX_SNAPSHOT_CHUNK_BYTES)
@@ -145,9 +162,10 @@ int mp_codec_enc_crash(uint8_t *dst, size_t cap, const uint8_t *error, size_t er
         return MP_E_FULL;
     dst[0] = MP_PKT_CRASH;
     wr32(dst + 1, (int32_t)error_len);
-    memcpy(dst + 1 + MP_CRASH_HEADER, error, error_len);
+    /* memmove: crash.c builds the packet in place, both parts already stand where they go */
+    memmove(dst + 1 + MP_CRASH_HEADER, error, error_len);
     if (log_len)
-        memcpy(dst + 1 + MP_CRASH_HEADER + error_len, log, log_len);
+        memmove(dst + 1 + MP_CRASH_HEADER + error_len, log, log_len);
     return (int)(1 + MP_CRASH_HEADER + error_len + log_len);
 }
 
