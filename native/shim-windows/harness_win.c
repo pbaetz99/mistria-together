@@ -353,7 +353,7 @@ static int sd_clean(void)
     CHECK(count_of("fakenet.log", "start mpnet-1.0.dll") == 1 && count_of("fakenet.log", "stop mpnet-1.0.dll enter=1") == 1);   /* stop came before steam_dead */
     CHECK(count_of("fakenet.log", "overlap") == 0);
     CHECK(dead_for_good(h));
-    CHECK(!there("net.running"));                                              /* clean stop: marker gone ... */
+    CHECK(!there("net\\running"));                                              /* clean stop: marker gone ... */
     CHECK(is("net\\last_good", "1.0\n"));                                      /* ... and this version is the one to roll back to */
     say("[shutdown] clean: hook took %d ms\n", ms);
     return fails;
@@ -369,7 +369,7 @@ static int sd_hang(void)
     CHECK(ms >= 450 && ms < 900);                                              /* waits its 500 ms, then goes on */
     CHECK(*stub_shutdown == 1);
     CHECK(h && dead_for_good(h));
-    CHECK(there("net.running") && !there("net\\last_good"));                   /* not a clean stop */
+    CHECK(there("net\\running") && !there("net\\last_good"));                   /* not a clean stop */
     say("[shutdown] hang: hook took %d ms\n", ms);
     return fails;
 }
@@ -401,7 +401,7 @@ static int sd_loading(void)
     int held = (int)(now_ms() - t0);
     Sleep(2300);
     CHECK(count_of("fakenet.log", "start") == 0);                              /* mpnet_start never ran after Shutdown */
-    CHECK(!there("net.running"));
+    CHECK(!there("net\\running"));
     say("[shutdown] while loading: hook took %d ms, the loader lock stayed busy for another %d ms\n", ms, held);
     return fails;
 }
@@ -415,7 +415,7 @@ static int sd_starting(void)
     int ms = elapsed_shutdown();
     CHECK(ms > 100 && ms < 800 && *stub_shutdown == 1);
     CHECK(count_of("fakenet.log", "stop mpnet-1.0.dll") == 1 && count_of("fakenet.log", "overlap") == 0);   /* stop only after start returned */
-    CHECK(!there("net.running"));
+    CHECK(!there("net\\running"));
     say("[shutdown] while starting: hook took %d ms\n", ms);
     return fails;
 }
@@ -439,36 +439,54 @@ static int case_rollback(void)
     /* a version that proved itself becomes net\last_good; a new one that dies early is replaced by it at once */
     fresh(); install("1.0", 1);
     CHECK(run_child("clean", 0, NULL) == 0);
-    CHECK(state_is("up", "1.0") && !there("net.running") && is("net\\last_good", "1.0\n"));
+    CHECK(state_is("up", "1.0") && !there("net\\running") && is("net\\last_good", "1.0\n"));
     install("2.0", 1);
     CHECK(run_child("crash", 0, NULL) == 0);
-    CHECK(state_is("up", "2.0") && is("net.running", "2.0 0\n"));
+    CHECK(state_is("up", "2.0") && is("net\\running", "2.0 0\n"));
     CHECK(is("net\\last_good", "1.0\n"));
     CHECK(run_child("clean", 0, NULL) == 0);
     CHECK(state_is("rollback", "1.0"));
     CHECK(is("net\\current", "1.0\n"));
     CHECK(count_of("fakenet.log", "start mpnet-2.0.dll") == 1 && count_of("fakenet.log", "start mpnet-1.0.dll") == 2);
-    CHECK(!there("net.running"));
+    CHECK(!there("net\\running"));
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "1.0"));         /* and it stays on 1.0 */
 
     /* no good version to fall back to: two early unclean ends in a row switch the net part off, the game runs solo */
     fresh(); install("3.0", 1);
     CHECK(run_child("crash", 0, NULL) == 0 && state_is("up", "3.0"));
     CHECK(run_child("crash", 0, NULL) == 0 && state_is("up", "3.0"));          /* one strike is not enough */
-    CHECK(is("net.running", "3.0 1\n"));
+    CHECK(is("net\\running", "3.0 1\n"));
     CHECK(run_child("clean", 0, NULL) == 0);
     CHECK(state_is("inactive", NULL) && count_of("fakenet.log", "start mpnet-3.0.dll") == 2);   /* not loaded the third time */
-    CHECK(is("net.running", "3.0 1\n"));                                       /* stays until the owner resets it */
+    CHECK(is("net\\running", "3.0 1\n"));                                       /* stays until the owner resets it */
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("inactive", NULL));
-    DeleteFileW(wp("net.running"));                                            /* what the repair step of the setup will do */
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "3.0") && !there("net.running"));
+    DeleteFileW(wp("net\\running"));                                            /* what the repair step of the setup will do */
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "3.0") && !there("net\\running"));
 
     /* a run that lasts long enough clears the marker and the count, even when the game dies later */
     fresh(); install("4.0", 1);
-    CHECK(run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n"));
+    CHECK(run_child("crash", 0, NULL) == 0 && is("net\\running", "4.0 0\n"));
     CHECK(run_child("crash", 2400, stable) == 0 && state_is("up", "4.0"));     /* MP_NET_STABLE_S is 1 in that build */
-    CHECK(!there("net.running") && is("net\\last_good", "4.0\n"));
-    CHECK(run_child("crash", 0, NULL) == 0 && is("net.running", "4.0 0\n"));   /* count started again */
+    CHECK(!there("net\\running") && is("net\\last_good", "4.0\n"));
+    CHECK(run_child("crash", 0, NULL) == 0 && is("net\\running", "4.0 0\n"));   /* count started again */
+
+    /* a file net.running in the game's data tree (where the game's own file calls may write; ".\\" is dirw) is not the marker:
+     * it neither rolls an update back nor switches the net part off */
+    fresh(); install("1.0", 1);
+    CHECK(run_child("clean", 0, NULL) == 0 && is("net\\last_good", "1.0\n"));
+    install("2.0", 1); put(".\\net.running", "2.0 0\n");
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "2.0") && is("net\\current", "2.0\n"));
+    put(".\\net.running", "x 1\n");
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "2.0") && is(".\\net.running", "x 1\n"));
+
+    /* an update that must not be undone (a security fix) takes net\last_good and the old file away: an early unclean end then
+     * stays on the new version, the old one never runs again */
+    fresh(); install("1.0", 1);
+    CHECK(run_child("clean", 0, NULL) == 0 && is("net\\last_good", "1.0\n"));
+    install("2.0", 1); DeleteFileW(wp("net\\last_good")); DeleteFileW(wp("net\\mpnet-1.0.dll"));
+    CHECK(run_child("crash", 0, NULL) == 0 && is("net\\running", "2.0 0\n"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "2.0") && is("net\\current", "2.0\n"));
+    CHECK(count_of("fakenet.log", "start mpnet-1.0.dll") == 1 && is("net\\last_good", "2.0\n"));
     return fails;
 }
 
@@ -476,15 +494,15 @@ static int case_rollback(void)
 static int case_load(void)
 {
     fresh();                                                                   /* nothing installed */
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("none", NULL) && !there("net.running"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("none", NULL) && !there("net\\running"));
     fresh(); install("1.0", 0); put("net\\current", "..\\evil\n");             /* a name that is not a version */
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && count_of("fakenet.log", "start") == 0);
     fresh(); install("1.0", 0); put("net\\current", "9.9\n");                  /* file missing */
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net\\running"));
     fresh(); install("1.0", 0); put("net\\mpnet-5.0.dll", "this is not a library"); put("net\\current", "5.0\n");
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net\\running"));
     fresh(); install("1.0", 0); CreateDirectoryW(wp("net\\mpnet-6.0.dll"), NULL); put("net\\current", "6.0\n");   /* a folder of that name */
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net\\running"));
 
     /* a net part inside the game's data tree (where the game's own file calls may write) is never loaded; ".\\net" is dirw\net */
     WCHAR fake[600];
@@ -494,10 +512,10 @@ static int case_load(void)
 
     SetEnvironmentVariableW(u"FAKENET_BAD", u"abi@7.0");                       /* net part built for another loader */
     fresh(); install("7.0", 1);
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("abi_mismatch", NULL) && !there("net.running") && !there("net\\last_good"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("abi_mismatch", NULL) && !there("net\\running") && !there("net\\last_good"));
     SetEnvironmentVariableW(u"FAKENET_BAD", u"err@8.0");                       /* mpnet_start fails otherwise */
     fresh(); install("8.0", 1);
-    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
+    CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net\\running"));
     SetEnvironmentVariableW(u"FAKENET_BAD", u"abi@9.0");                       /* with a good version behind it: back to that one */
     fresh(); install("1.0", 1);
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "1.0"));
@@ -511,7 +529,7 @@ static int case_load(void)
     if (GetFileAttributesW(realnet) == INVALID_FILE_ATTRIBUTES) say("[load] real net part not built (make -C ../net win): not checked\n");
     else {
         fresh(); install_from(realnet, "0.9", 1);
-        CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net.running"));
+        CHECK(run_child("clean", 0, NULL) == 0 && state_is("load_failed", NULL) && !there("net\\running"));
         CHECK(count_of("shim.log", "version 0.9 has no mpnet_start") == 1 && count_of("shim.log", "cannot load") == 0);
     }
     return fails;
@@ -722,7 +740,7 @@ static int case_measure(void)
 
     /* no net part, no file of the loader: the installed version was never read or loaded */
     char rel[] = "net\\mpnet-1.0.dll";
-    CHECK(!there("shim_state") && !there("net.running") && !there("shim.log") && !there("shim.starting") && GetModuleHandleW(wp(rel)) == NULL);
+    CHECK(!there("shim_state") && !there("net\\running") && !there("shim.log") && !there("shim.starting") && GetModuleHandleW(wp(rel)) == NULL);
 
     /* the end of a game run: Shutdown hook first, with the measuring thread alive; at the detach the thread is gone */
     CHECK(run_sub("ms-exit") == 0);
