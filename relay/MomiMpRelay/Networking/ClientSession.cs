@@ -44,6 +44,6 @@ sealed class ClientSession : IDisposable
         _closed.Cancel();
         Inbox.Writer.TryComplete();
         Outbox.Writer.TryComplete();
-        WriteLock.Dispose();
+        // WriteLock is not disposed: a sender may still be waiting on it, and Dispose does not wake it, which kept its read loop (and the player id) alive for good.
     }
 }
