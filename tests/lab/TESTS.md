@@ -2306,3 +2306,7 @@ Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nic
 - Schritte: b hat die Quest erledigt (`complete`), a hat sie aktiv. `mp_lab_resync` auf b.
 - Erwartet: b: `done` true, nicht aktiv. Ohne die Änderung (rot): b hat sie aktiv und nicht erledigt.
 - Ergebnis 08.12.2026: grün (b `done` true, nicht aktiv, a aktiv, Fakten von b 0/1 bleiben). Rot ohne Änderung: b aktiv auf Etappe 1, nicht erledigt (`fq4-*`, `fq4-ROT-b.png`).
+- Nachlauf 08.12.2026 (Labor 7, zusammengeführter Stand: release/1.0 plus s05 plus s25-fest, Relay von release/1.0, Review-Befund 7): FQ1, FQ3, FQ4 grün. FQ1: b Etappe 1, Fakten `in_progress` 1 und `complete` 0, a erledigt (0 und 1). FQ3: b blieb auf Etappe 0 (a auf 1), Weltkopie angenommen (Relay-Log „World snapshot complete → apply requested“, keine Datei `mp_apply_world` danach). FQ4: b `done` true, nicht aktiv, a aktiv, Fakten von b 0/1 bleiben. FQ1b nicht neu gelaufen (Spiegel von FQ1).
+### FQ5 Wiedereintritt der Joinerin am Festtag (offen, Review-Befund 6)
+- Schritte: Joinerin hat am Festtag ihre Fest-Quest laufend, verlässt die Sitzung und tritt wieder bei (Weltkopie, Figur im Host-Stand S49).
+- Erwartet: ihre Fest-Quest steht danach auf ihrer Etappe (nicht zurückgesetzt, nicht die des Hosts). Die Figur im Host-Stand trägt kein Questbuch; der temporäre Stand der Joinerin hält die Fest-Quest. Nicht gelaufen; mit dem offenen Fall „Laden über den Titel“ nachholen.

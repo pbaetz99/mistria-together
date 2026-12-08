@@ -1273,4 +1273,4 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - FQ1, FQ1b, FQ3, FQ4 im Spiel gemessen: grün mit d6b6c2f, rot mit 0269bac (Fakten der anderen Seite erreichen die Fest-Quest; Weltkopie setzt Etappe und Erledigt um). Kein Fehler, keine Mod-Änderung außer der Laborhilfe `mp_lab_qreset(q)` (Quest samt Fakten zurücksetzen). Bericht: `tests/lab/runs/2026-12-08-s25fest.md`.
 - Regel Labor: ein offenes Quest-Abschlussfenster hält die Weltkopie zurück (`mp_apply_world` bleibt liegen), vor `mp_lab_resync` mit einem `Escape` schließen.
 - REFINE LATER: Fest-Quest über den echten Festtag und Laden über den Titel im Spieltest.
-
+- Review-Nachlauf 08.12.2026: zusammengeführt mit release/1.0 und `v6/s05-szenen`; FQ1, FQ3, FQ4 auf dem zusammengeführten Stand mit dem Relay von release/1.0 grün (Befund 7), Überschrift korrigiert (Befund 8). Offen (Befund 6): FQ5 Wiedereintritt am Festtag.
