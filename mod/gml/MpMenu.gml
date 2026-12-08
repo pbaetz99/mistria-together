@@ -182,6 +182,7 @@ function mt_toggle_npc_sync() {
 
 // Extension (test) (MpExt.gml): off unless set (config key ext_test). Solo and the host decide; the joiner shows what the host's world says.
 function mt_ext_test_enabled() {
+    if (!mp_ext_pkg()) { return false; } // the data is the optional package MistriaTogetherExt; without it the switch is dead
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
     if (_rt.role == "join") { return mp_ext_on(); }
@@ -911,8 +912,10 @@ function mt_open_category() {
     }
     if (_role != "off")  { mt_checkbox_row(_menu, "row_show_status", mt_indicator_enabled, mt_toggle_indicator); }
     // Also while playing solo; the joiner sees the host's choice and cannot change it.
-    mt_checkbox_row(_menu, "row_ext_test", mt_ext_test_enabled, mt_toggle_ext_test, _role != "join");
-    _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "join") ? "note_ext_test_join" : "note_ext_test")), MT_NOTE_ROW, false);
+    // Greyed out with a hint while the package is not installed (MpExt.gml mp_ext_pkg).
+    var _ext_pkg = mp_ext_pkg();
+    mt_checkbox_row(_menu, "row_ext_test", mt_ext_test_enabled, mt_toggle_ext_test, _ext_pkg && _role != "join");
+    _menu.element(ANCHOR.wrap_for_local(mt_str(!_ext_pkg ? "note_ext_test_missing" : (_role == "join") ? "note_ext_test_join" : "note_ext_test")), MT_NOTE_ROW, false);
     if (_role != "off")  {
         mt_checkbox_row(_menu, "row_npc_sync", mt_npc_sync_enabled, mt_toggle_npc_sync, _role == "host");
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), MT_NOTE_ROW, false);

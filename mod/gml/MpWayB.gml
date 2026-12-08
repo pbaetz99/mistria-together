@@ -3,7 +3,7 @@
 // Map menu (key M): the game hard-codes the paging neighbours (MapMenu.gml location_neighbors), so every tab of an added area gets its links here,
 // when the menu opens: the area lies north of the town (while the town has no north neighbour), the way back is south. Vanilla tabs already have an entry and are skipped.
 function mp_wayb_map_links(_menu) {
-    if !is_struct(_menu) || _menu[$ "location_neighbors"] == undefined || _menu[$ "tab_nodes"] == undefined { return; }
+    if !mp_ext_pkg() || !is_struct(_menu) || _menu[$ "location_neighbors"] == undefined || _menu[$ "tab_nodes"] == undefined { return; }
     // Switch off: the data adds the village's tab to the page list anyway, so the tab leaves and no arrow leads there. Standing in the
     // village (the switch went off meanwhile), its page stays and gets a way back only: every arrow reads the page's entry each frame (crash3).
     // The menu dies with the page, so nothing needs undoing.

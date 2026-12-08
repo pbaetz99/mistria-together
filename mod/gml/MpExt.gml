@@ -3,7 +3,9 @@
 //   ext     "slice1:<Location>.<Item>.<Object>.<Store>" (the LEN of each list) in the state next to mver: capability and size of the lists the world copy numbers. A partner with another
 //           value is not played with (mp_ext_partner_ok), so no event ever names a location the other game numbers differently.
 //   switch  "Extension (test)" (config key ext_test, MpMenu.gml): the host decides and writes the world fact mt_ext_on; the joiner
-//           follows it. Mod data (locations, items, stores, map tabs) is installed either way; the runtime parts (letters, gate,
+//           follows it. The data (locations, items, stores, map tabs, rooms, sprites) is the optional package MistriaTogetherExt (mod-ext/),
+//           not part of this mod: without it (mp_ext_pkg() false) the switch does nothing and nothing of the extension is registered.
+//           With it the data is installed either way; the runtime parts (letters, gate,
 //           figures, day-change world, music, map links, board refill) run only while mp_ext_on() is true. Quests and scenes stay
 //           registered always, because a save load drops the ones it does not know.
 #macro MP_EXT_ID     "slice1"
@@ -15,8 +17,23 @@
 global.mp_ext_partner_ok = global[$ "mp_ext_partner_ok"];
 global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false };
 
-// What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension).
-function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN)); }
+// Is the optional extension package (mod folder MistriaTogetherExt, built from mod-ext/) installed? Its figure table is the marker. Decided once Setup is
+// through (QUESTS exists); before that "no" is not remembered. Without the package every runtime part of the extension stays dormant (no data, no trace).
+function mp_ext_pkg() {
+    var _x = global.mp_ext;
+    if _x[$ "pkg"] == undefined {
+        if QUESTS == undefined { return false; }
+        var _t = undefined;
+        try { _t = fiddle_get("mt_ext/figuren"); } catch (_e) { _t = undefined; }
+        _x.pkg = is_struct(_t);
+        mp_ext_log("package " + (_x.pkg ? "found" : "not installed"));
+    }
+    return _x.pkg;
+}
+
+// What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension). Without the package "none" plus the same lengths: such games
+// play together (vanilla numbering), a game with the package is no partner for them and the other way round.
+function mp_ext_id() { return global[$ "mp_lab_ext"] ?? ((mp_ext_pkg() ? MP_EXT_ID : "none") + ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN)); }
 
 function mp_ext_log(_what, _e = undefined) {
     var _s = "[MT] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");

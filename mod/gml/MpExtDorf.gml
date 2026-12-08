@@ -75,7 +75,7 @@ function mp_extd_clone_scene(_id, _base_id, _end_position, _refresh) {
 // After Setup, before any save loads (LoadGame needs the quest by name). Scenes first: the quest query names the scene.
 function mp_extd_register() {
     var _x = global.mp_extd;
-    if _x.reg || QUESTS == undefined || CUTSCENES == undefined || LETTERS == undefined || QUESTS_BY_CATEGORY == undefined { return; }
+    if _x.reg || QUESTS == undefined || CUTSCENES == undefined || LETTERS == undefined || QUESTS_BY_CATEGORY == undefined || !mp_ext_pkg() { return; }
     _x.reg = true;
     try { mp_extd_clone_scene(MPD_SCENE_GATE, "adeline_quest_board", undefined, false); mp_extd_log("scene gate registered"); } catch (_e) { mp_extd_log("scene gate", _e); }
     try { mp_extd_clone_scene(MPD_SCENE_FIX, "repair_the_bridge_pt_2", MPD_LOC + "/szene_repair_end", true); mp_extd_log("scene repair registered"); } catch (_e) { mp_extd_log("scene repair", _e); }
