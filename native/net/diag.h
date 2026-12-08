@@ -10,10 +10,12 @@
  * until the first one came nothing is polled. For S17: call mp_diag_session at every connect, take a partner's packet only as
  * host and behind mp_intake_accept, and wipe mp_diag when the net part stops (it holds the join code, like mp_auto).
  *
- * What is removed (mp_diag_scrub): a key "s:" plus 32 hex characters and any other run of 32 or more hex characters (the
- * salt, the HMAC the key is cut from), docs/PLAN-HOSTSAVE.md section 3, which the relay does not know; then, as the relay
- * does: the user name, home paths (also with a space in the user name), IPv4 addresses, Steam ids (7656119 or 7656120 plus
- * ten digits; the relay only knows 7656119), the ip and the join code of the control. Key and salt go from a log before its
+ * What is removed (mp_diag_scrub): a key "s:" or "c:" at a word start plus 16 or more hex characters (the relay since S49:
+ * exactly 16 or 32 lower-case ones) and any other run of 32 or more hex characters (the salt, the HMAC the key is cut from;
+ * docs/PLAN-HOSTSAVE.md section 3, the relay does not know it); then, as the relay does: the user name, home paths (also
+ * with a space in the user name; and, which the relay does not know, the Linux home as Wine and Proton write it,
+ * "Z:\home\<name>", where the OS user is not the Linux one), IPv4 addresses, Steam ids (7656119 or 7656120 plus ten digits;
+ * the relay only knows 7656119), the ip and the join code of the control. Key and salt go from a log before its
  * lines are cut and from property names; a Steam id that is a JSON number becomes the string "<steamid>". Where the relay's
  * bytes and "nothing private in a report" (plan I8) disagree, I8 wins.
  *

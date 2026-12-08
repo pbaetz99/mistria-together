@@ -1,0 +1,8 @@
+# make -C native/shim-windows test, neue Pruefungen im Fall measure gegen den Mess-Proxy vor der Aenderung (9ab33dc), 08.12.2026 22:17
+[foreign] 9 checks, 0 failed
+FAIL line 728: z != INVALID_HANDLE_VALUE && wait_mlog(" handles=1 views=0") != NULL
+FAIL line 732: zips == 3
+[ms-exit] 3 checks, 0 failed
+[measure] 30 checks, 2 failed
+measure: exit 2
+make: *** [Makefile:119: test] Error 1

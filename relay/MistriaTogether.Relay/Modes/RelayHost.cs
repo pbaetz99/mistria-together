@@ -81,17 +81,18 @@ public sealed class RelayHost
         var guard = new HandshakeGuard();
         void PushToAll(bool throttledOnly = false)
         {
+            // Also to a session that has sent no state yet (PlayerId null: nothing to leave out): a joiner on the title writes nothing
+            // before she has read the host's lobby state (docs/PLAN-LOBBY.md 3.2).
             foreach (var (session, _) in sessions)
-                if (session.PlayerId is { } pid)
-                {
-                    if (throttledOnly && !session.Peer.ThrottlesStates)
-                        continue;
-                    var json = BuildRemoteJson(states, pid);
-                    if (!session.Gate.ShouldSend(json, Environment.TickCount64))
-                        continue;
-                    if (!session.Push(new RelayStateUpdate(json)))
-                        RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
-                }
+            {
+                if (throttledOnly && !session.Peer.ThrottlesStates)
+                    continue;
+                var json = BuildRemoteJson(states, session.PlayerId);
+                if (!session.Gate.ShouldSend(json, Environment.TickCount64))
+                    continue;
+                if (!session.Push(new RelayStateUpdate(json)))
+                    RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
+            }
         }
         // remote.json holds only the partner: a change of the host's own out.json leaves it as it was, so it is not written again.
         // Built, compared and written under one lock: two states close together must reach the file in order.

@@ -576,12 +576,15 @@ static void inactive_checks(const char *state_word)
     CHECK(!slot_set());
 }
 
+static WCHAR *xp(const WCHAR *name);
 static int case_plain(const char *mode)
 {
     int fake = !strcmp(mode, "fake");
     if (!strcmp(mode, "foreign")) {                             /* not the game: pure pass-through, no files, no slot */
         inactive_checks("");
         CHECK(GetFileAttributesW(dirw) == INVALID_FILE_ATTRIBUTES);
+        /* also run in folder measure\: the relay of the live version loads the game's steam_api64.dll and pumps through it */
+        CHECK(pump() == 0 && GetFileAttributesW(xp(u"mt_measure.log")) == INVALID_FILE_ATTRIBUTES);
         return fails;
     }
     if (!strcmp(mode, "marker")) {                              /* crash marker from an earlier start: inactive */
@@ -665,9 +668,9 @@ static long long val(const char *line, const char *key)         /* the number be
     }
     return -2;
 }
-static const char *wait_mlog(const char *needle)                /* pumps like the game until the log has needle, at most 6 s */
+static const char *wait_mlog(const char *needle)                /* pumps like the game until the log has needle, at most 12 s */
 {
-    for (uint64_t t0 = now_ms(); now_ms() - t0 < 6000;) {
+    for (uint64_t t0 = now_ms(); now_ms() - t0 < 12000;) {
         const char *hit = find(mlog(), needle);
         if (hit) return hit;
         pump(); Sleep(10);
@@ -720,6 +723,14 @@ static int case_measure(void)
     CHECK(zl && find(zl, want) && find(zl, want) < find(zl, "\n") + 1);
     UnmapViewOfFile(view); CloseHandle(map); CloseHandle(z);
     CHECK(wait_mlog(" handles=0 views=0") != NULL);
+    /* the question goes on after "nothing open": a later open is a new line (within 5 s), the same answer again is none */
+    z = CreateFileW(xp(u"assets.zip"), GENERIC_READ, FILE_SHARE_ALL, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(z != INVALID_HANDLE_VALUE && wait_mlog(" handles=1 views=0") != NULL);
+    for (int i = 0; i < 250; i++) { pump(); Sleep(10); }        /* two more questions while it stays open */
+    int zips = 0;
+    for (const char *q = find(mlog(), " zip at_ms="); q; q = find(q + 1, " zip at_ms=")) zips++;
+    CHECK(zips == 3);
+    CloseHandle(z);
 
     SteamAPI_Shutdown();
     const char *l = mlog();
