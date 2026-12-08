@@ -11,6 +11,7 @@ Object.assign(g, {
     json_stringify: JSON.stringify, string_pos: (n, h) => h.indexOf(n) + 1, array_push: (a, v) => a.push(v),
     string_copy: (s, i, n) => s.substr(i - 1, n), struct_remove: (s, k) => delete s[k], int64: (v) => v,
     GAME_VERSION: '1', MT_VERSION: '5.5.0',
+    mt_fhn_on_epoch: () => {}, // MpFarmhandNet.gml: the transport starts with the epoch, not part of these tests
     string: (v) => String(v), irandom: () => 42, global: {}, string_char_at: (s, i) => s.charAt(i - 1), mp_random_hex: () => 'cafe0001',
 });
 const realSettle = g.mt_fh_settle; // a later test replaces it

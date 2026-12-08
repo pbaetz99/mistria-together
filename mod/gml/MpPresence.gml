@@ -241,6 +241,7 @@ function mt_title_exit() {
 function mp_presence_say_bye(_host) {
     var _rt = __mt_runtime();
     if (_rt[$ "quit_at"] != undefined) { return; }
+    if (!_host) { mt_fhn_bye(); } // her figure as she leaves, while the link still stands (MpFarmhandNet.gml)
     mp_emit_event({ k: "mpbye", h: _host });
     _rt.quit_at = _rt.fc + max(MP_PRESENCE_EXIT_FRAMES, mt_sync_interval() * 3);
 }

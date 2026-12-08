@@ -1083,6 +1083,7 @@ function mt_fh_snapshot_part() {
                 if (is_struct(_en) && is_array(_en[$ "keys"]) && is_struct(_en[$ "sec"]) && array_contains(_en.keys, _key)) {
                     _part.state = "known";
                     _part.fig = _en.sec;
+                    _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)
                     break;
                 }
             }
@@ -1109,6 +1110,7 @@ function mt_fh_snapshot_apply(_snap) {
     }
     global.mp_fh_retry = undefined;
     global.mp_fh_ep_applied = _ep;
+    mt_fhn_on_epoch(_p); // from here on her figure travels to the host (MpFarmhandNet.gml)
     if (_p[$ "state"] != "known" || !is_struct(_p[$ "fig"])) { return undefined; }
     var _r = undefined;
     try {
