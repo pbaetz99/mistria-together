@@ -2423,7 +2423,17 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 ### LB7 Gemischte Versionen
 - Schritte: (1) a `noblock true` vor dem Relay (alter Host: kein Block, kein `sid` im Kopf), b `title join`. (2) a neu, b `noblock true` und `title join` (alte Joinerin).
 - Erwartet: wie PLAN-LOBBY 1.5, keine Fehlerzeile.
-- Ergebnis 08.12.2026: grün. (1) b bleibt `seek`, `out.json` entsteht nicht, bei a `has_partner` false, `title_peer` leer, `errs` leer. (2) b schreibt nichts, a ebenso unberührt. Ein alter Partner in der Welt kann den Titel-Zustand nicht sehen (nur ein neuer Host bekommt einen); was geschähe, zeigt das rote LB8.
+- Ergebnis 08.12.2026: grün. (1) b bleibt `seek` (nach dem Nachlauf B2: `legacy`, sobald sie den Zustand des Hosts ohne Block liest), `out.json` entsteht nicht, bei a `has_partner` false, `title_peer` leer, `errs` leer. (2) b schreibt nichts, a ebenso unberührt. Ein alter Partner in der Welt kann den Titel-Zustand nicht sehen (nur ein neuer Host bekommt einen); was geschähe, zeigt das rote LB8.
+
+### TT1 Titel gegen Titel (Nachlauf B2)
+- Schritte: beide Spiele auf dem Titel, a `role host` und `title host`, b `role join` und `title join` (`lab_title.json`), Relays an.
+- Erwartet: b liest den Block von a und geht von `seek` nach `gather`; a geht von `alone` nach `gather` (`here`).
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Relay von vorher (a `alone`, b `seek`, nach 12 s unverändert, `remote.json` von b leer); grün mit der Änderung in `RelayHost.PushToAll`: a `gather` mit `here`, b `gather` (`sid` des Hosts), `out.json` von b 123 Byte, `remote.json` von b mit dem Titel-Block des Hosts, nach 14 s.
+
+### LB7c Alte Joinerin in der Welt, neuer Host auf dem Titel (Nachlauf B2)
+- Schritte: b in der Welt mit `noblock true` und `nofilter true` (Stand von vorher), a Titel-Lobby, Relays an.
+- Erwartet: b zählt a nicht als Partner (Bett und Tagesende frei), keine Fehlerzeilen ohne Ende.
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Mod von `458b834`: `has_partner` wahr, `partner_title` wahr, Bett und Tagesende gesperrt, 687 Fehlerzeilen „progress ghost“ nach 25 s und weiter steigend. Grün mit `mt_lobby_peer_is_old`: a schreibt vier Zustände, bevor der erste Zustand von b gelesen ist, dann nichts mehr; b sieht a bis zur Stale-Zeit (15 s), 302 Fehlerzeilen, danach `has_partner` falsch, Bett und Tagesende frei, die Zahl steigt nicht mehr. Grenze: bis zu 15 s Sicht, ein Rückruf ist über das Relay nicht möglich.
 
 ### TK1 Der Gruß (Fund B2)
 - Schritte: neuer Host in der Welt, b auf dem Titel mit `title join`, Relay verbunden, b hat noch nie geschrieben.
@@ -2433,7 +2443,7 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 ### Rückfall B2 (Labor 4, beide Spiele in der Welt, Konfig von b: beide Regeln aus)
 - LS1 grün (b `rule` an, `own` aus, `copy` vom Host). LS2 grün (vier Umschaltungen, jedes Mal bei der ersten Messung nach 1 s `seen` = `seq`). LS7 grün (Regel aus: 30 s ohne Fenster; an: Fenster; „Play alone“: `solo` bei b, Szene `repair_the_bridge_pt_2` nur bei b: „Running mist scene“ b 1, a 0, `seen` und `fact` 1 auf beiden). Rauchtest I9: Beitritt über Rolle und Relay (nicht über die Titel-Knöpfe), Weltkopie angenommen (zweimal; auf `bbff798` ohne B2 ebenso, Stand des Labors einen Tag zurück), Laufen (`tx` 100 → 118), Menü, eine Szene, keine neue ERROR-Zeile (nur `steam.rs:46`), kein `[MT] progress`.
 
-Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren.
+Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren und im Labor nicht fahrbar: das Labor steuert über den Debug-Agenten, der denselben Schalter braucht (`tools/lab.sh start` setzt `debug_enabled`); belegt nur offline und durch den Code.
 
 ## S15 Windows-VM: Setup, Prüfen, Reparieren, Rückbau (Stand 08.12.2026)
 

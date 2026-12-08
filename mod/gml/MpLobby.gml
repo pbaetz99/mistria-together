@@ -277,3 +277,10 @@ function mt_lobby_sig_of(_b) {
     if (!is_struct(_b)) { return ""; }
     return string(_b[$ "ph"]) + "/" + string(_b[$ "seq"]) + "/" + string(_b[$ "rdy"]) + "/" + string(_b[$ "seen"]) + "/" + string(_b[$ "sid"]);
 }
+
+// The other player's state is one of a build that knows no lobby: a state of a running game without a readable block (an older build in the
+// world, B1 sends its block in every state). It does not filter "ti", so a title state sent to it would count as a partner there (bed, day
+// end and scenes blocked, "progress ghost failed"; plan 1.5). Nobody there is not old.
+function mt_lobby_peer_is_old(_p) {
+    return is_struct(_p) && !mt_lobby_is_title(_p) && !is_struct(mt_lobby_read(_p[$ "lb"], false));
+}

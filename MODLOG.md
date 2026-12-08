@@ -10,6 +10,14 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - REGEL Labor: der Titel hat keinen Debug-Agenten; Titel-Helfer laufen über `lab_title.json` (`s51b2-t.sh`). `tests/lab/runs/2026-12-08-s51-b2.md`.
 - REFINE LATER: Der Titel-Zustand bleibt nach dem Weggehen bis zur Stale-Zeit (15 s) sichtbar, solange `mt_lobby_title_close` nicht gerufen wird (B3 ruft es beim Zurück und beim Start). Der Kopf der Weltkopie wird als ganze Datei gelesen (20 ms, einmal je Kopie); ein kleiner Kopf als eigene Datei im Relay wäre billiger (Relay-Kette, nicht B2). Szenen-Warten bei einer Titel-Partnerin nur mittelbar belegt (`mp_partner` leer).
 
+## 08.12.2026 – S51 B2 Review-Nachlauf (Labor 5, Port 7782; Labor 4 gehörte s56)
+
+- MITTEL 1 (Titel gegen Titel kommt nie zustande) behoben: `RelayHost.PushToAll` sendet auch an eine Sitzung ohne `PlayerId`. Test `HostSendsItsStateToAJoinerWhoHasSentNone` rot, grün; im Spiel TT1 rot (altes Relay) und grün. Das Netzteil braucht dasselbe (Anforderung S17, PLAN-LOBBY 3.2).
+- MITTEL 2 (Host-Titelzustand trifft alte Joinerin) gemildert, nicht ausgeschlossen: `mt_lobby_peer_is_old`, `MT_LOBBY_QUIET_MS`. Grenze: bis 15 s Sicht, solange das Relay den letzten Zustand behält (LB7c).
+- Belegfehler Plan/TESTS: der Satz „Schalter aus liest nichts“ aus dem Plan ist im Labor nicht fahrbar (Agent braucht den Schalter), nur offline belegt; Plan-Statuszeile angeglichen.
+- Befunde 3 (Selbst-Unsichtbarmachen, entspricht dem Stecker ziehen), 4 (Kommentar `mp_title_peer`), 5 (Kommentar `mt_lobby_title_close`) in Kommentare; 6 (Laborhaken) kein Fix nötig.
+- Regel Labor: ein Titel-Zustand lässt sich nicht zurückrufen; ein Test mit altem Leser braucht `nofilter true` und `noblock true` in der Welt.
+
 ## 08.12.2026 – v6/merge-stab55: stab/5.5 (a4db98a, 21 Fixes seit 4ab804b) in release/1.0 (dd7b378), noch nicht gemergt (Labor 7)
 
 - Konflikte: MODLOG (beide Seiten), MpLab (beide Laborhelfer), `mp_hook_map_path`: im selben Ort bleibt die Bewohnerin im Raum stehen (v6, S07), bei einem Ortswechsel springen die Daten zum Ziel und ihr Körper im Raum wird entfernt (5.5, Hochzeitstag), nicht im Raum: kommt am Ziel an. Folge: der S07-Fall "im Raum, Ziel in anderem Ort" endet mit Ortswechsel statt Stehenbleiben (Probe `map_path_none`), kein Absturz.

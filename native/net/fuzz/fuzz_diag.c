@@ -1,8 +1,9 @@
-/* libFuzzer target for packet kind 5 (diag report, plan S13): what the host does with a report of the partner, and the cleaning
- * the sender runs on the same bytes. Invariants: no crash or sanitizer finding; a report the host takes is written anew as one
- * JSON object with "role":"joiner", at most six times as long, and writing that anew changes nothing; cleaned text is valid
- * UTF-8, fits the scratch and holds no Steam id (either prefix), no figure key and no hex run of 32 or more (the salt); a
- * cleaned JSON tree is still JSON and holds no figure key, in a property name either. No file is written. */
+/* libFuzzer target for packet kind 5 (diag report, plan S13): what the host does with a report of the partner, and the
+ * cleaning the sender runs on the same bytes. Invariants: no crash or sanitizer finding; a report the host takes is written
+ * anew as one JSON object with "role":"joiner", at most six times as long, and writing that anew changes nothing; cleaned text
+ * is valid UTF-8, fits the scratch and holds no Steam id (either prefix), no figure key ("s:" or "c:" at a word start plus 16
+ * or more hex) and no hex run of 32 or more (the salt); a cleaned JSON tree is still JSON and holds no figure key, in a
+ * property name either. No file is written. */
 #include "../codec.h"
 #include "../diag_int.h"
 #include "../mp_err.h"
@@ -30,10 +31,11 @@ static void no_id_no_key(const uint8_t *s, size_t n, int text)
             if (k == 17)
                 abort();
         }
-        if (i + 34 <= n && s[i] == 's' && s[i + 1] == ':') {
+        if (i + 18 <= n && (s[i] == 's' || s[i] == 'c') && s[i + 1] == ':' &&
+            (i == 0 || !(hexd(s[i - 1]) || ((s[i - 1] | 32) >= 'g' && (s[i - 1] | 32) <= 'z') || s[i - 1] == '_'))) {
             for (k = 2; i + k < n && hexd(s[i + k]);)
                 k++;
-            if (k >= 34)
+            if (k >= 18)
                 abort();
         }
     }
