@@ -1272,3 +1272,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 08.12.2026 - stab/5.5 quest-both-toast-without-double-turn-in (Labor 8)
 - Ursache: `mp_prog_qown_settle` zeigte den Hinweis `quest_both` immer, auch wenn nichts zurueckzugeben war: bei einer Etappe ohne Gegenstaende und Gold, die beide Spieler selbst weiterschalten (Szene ohne Halten, Brief), steht dort "Your items and gold are back" ohne Wirkung. Das Zurueckgeben selbst war richtig.
 - Fix (MpProgress.gml): Hinweis nur, wenn `_rec.items` oder `_rec.gold` etwas zurueckgeben. Regel: ein Hinweis verspricht nie mehr, als die Funktion tut.
+
+### 08.12.2026 - stab/5.5 ghost-adjacent-blocks-station-e (Labor 10)
+- Regel: ein Ziel der Prompt-Wahl ohne E-Aktion (die Partnerfigur) darf kein Ziel mit E-Aktion verdraengen; `find_nearest_interactable` waehlt nur nach Abstand, der E-Druck geht dann ins Leere.
+- Ursache: `obj_mp_ghost` hat nur Throw/SecondaryInteract; stand sie naeher als Kueche, Werkbank, Tuer oder Truhe, gewann sie die Wahl und E tat nichts.
+- Fix (MpPartner.gml `mp_pick_takes_interact`, `mp_ghost_yields`): die Figur gibt auch nach, wenn die Wahl ohne sie eine verfuegbare E-Aktion hat. Preis: Kuss/Geben direkt an einer Station nicht mehr, die Station hat Vorrang.
