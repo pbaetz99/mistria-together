@@ -439,6 +439,7 @@ function mp_lab_presence() {
         role: deulo_mp_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
         bye: _s == undefined ? undefined : _s.bye, closed: _s == undefined ? undefined : _s.closed,
         queued: _s == undefined ? 0 : array_length(_s.queue), name: _s == undefined ? undefined : _s.name,
+        tp: { shown: global.mp_scene_tp.shown, open: global.mp_scene_tp.p != undefined, quiet_in_s: (get_timer() - global.mp_scene_tp.quiet_until) / -1000000 },
         tag: _t == undefined ? undefined : { on: _t.on, name: _t.name }, quit_at: _rt[$ "quit_at"], fc: _rt.fc,
     };
 }
