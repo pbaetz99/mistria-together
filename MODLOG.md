@@ -1229,3 +1229,17 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund: Der Host schickt einer Joinerin ohne Erweiterung trotzdem die Weltkopie; sie schreibt danach einen Spielstand, den ihr Stand nicht mehr lädt. `mver` ist gleich (5.5.0) und fängt es nicht ab.
 - REFINE LATER: Host schickt keine Weltkopie an einen Zustand ohne passende Fähigkeit (`mp_ext_partner_ok` vor dem Ausliefern fragen); Gegenrichtung (neue Joinerin an altem Host) messen; Beitritt mitten in `mt_s1_together`; Joinerin nach der Weltkopie auf den Aufbaupunkt gesetzt (sichtbar, kein Fehler).
 - Wiederherstellung Labor 3: `~/.cache/mistria-lab3/backup-ap6` (zurückgespielt, Vergleich leer).
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP8 Gesamtlauf (Zweig spike/ext-slice1, Labor 5)
+
+- Bericht `tests/lab/runs/2026-12-08-slice1-ap8.md`, Album `docs/ext-poc/slice1/ALBUM.md`, Fotos `docs/ext-poc/slice1/ap8-*`. Kein Quellcode geändert.
+- Strecke auf einem Mitspielstand direkt nach der Brücke (Tag 52 bis 57, fünf Tageswechsel): Brief, Straße, gemeinsame Reparatur, Szenen, Tor, Dorf, alle Figuren je Spielerin, Herz-Szene, Läden (Kauf, Ladenzeit), vier Dorf-Quests, Brett, Kraut, Erz, Kartenseite, Speichern, Neustart, Beitritt. Alles bestanden, `err` leer, Fehlerzähler nach Neustart 0.
+- Ausgangsstand (M5): `tests/lab/ext-slice1/start-state-ap8/` mit Prüfsummen.
+- Regel: `mp_lab_dorf q` nie auf eine aktive Quest (setzt sie auf Stufe 0).
+- Regel: nach `nextday.sh` kein E am Bett (zweiter Tageswechsel).
+- Regel: Teleport nur in begehbare Felder (Dorf y 283 bis 300; Stadt nach `goto 84` zuerst `mp_lab_dorf tp 97,1064`).
+- Regel: Ladenstand braucht Blick auf den Stand (`w` antippen) und `mp_xl_shop near zz_mt_kraemer -6,22`.
+- Regel: Klickpunkte aus Fotos verdoppeln (Foto halbe Größe); Gespräch mit "Goodbye" schließen.
+- Befund: Fakten `mt_s1_done` und `mt_s1_hello_done` lesen nach echtem Abschluss falsch (nichts im Mod liest sie).
+- REFINE LATER: Fakten-Abweichung klären; Name der Partnerin in den Hinweisen; Host schickt Weltkopie an Joinerin ohne Erweiterung (aus AP6); Briefkasten zu Fuß; Rückfall-Aufträge des Bretts; Beitritt mitten in `together` und Herz-Szene; Windows; dritte Spielerin.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-ap8` (zurückgespielt, Vergleich leer).
