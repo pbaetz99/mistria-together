@@ -82,6 +82,9 @@ function mp_hook_quest_complete(_name) {
 // popup after handle_progress_output. Both are read here, before the game changes anything; this is a one-shot with no state
 // to diff, so it emits itself (like a gift). Never throws into the game.
 function mp_hook_quest_progress() {
+    // a turn-in popup holds the object from when it opened; if the partner moved the quest on meanwhile, the object is no longer
+    // the live one. Paying it would double the rewards or finish the quest again, so it does nothing (S25).
+    if (QUEST_LOG.active.get(self.quest_name) != self) { mp_probe("quest_stale"); return ProgressOutput.NextStage; }
     // another scene's end must not pay a quest whose own scene still waits for the partner (MpIntro.gml)
     if (mp_qhold_vetoes(self)) { mp_probe("qhold_veto"); return ProgressOutput.NextStage; }
     mp_hook_dirty("quests");

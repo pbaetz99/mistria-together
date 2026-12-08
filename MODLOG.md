@@ -1211,3 +1211,11 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Befunde: der Tageswechsel lief zweimal (Sommer 10 auf 12), sehr wahrscheinlich blind gesendete `e` auf dem Bett ("Requesting sleep"), Laborartefakt, nicht weiter untersucht. Der Labor-Spielstand von b enthält `mt_xf_herb` (Rest des ext-Spikes): ERROR-Zeilen beim Laden, nicht aus `release/1.0`.
 - Regel Labor: kein blindes `e` auf dem Bett; `Escape` ohne Popup öffnet das Inventar und friert die Uhr ein.
 - REFINE LATER: `mp_lab_prof take` liefert "off" ohne vorheriges Einschalten (Jobs stehen trotzdem in `mp_lab_session`).
+
+### 08.12.2026 – S25 Abgabe nur auf den gesehenen Stand (Zweig v6/s25-quests, Labor 3)
+- Fehler: ein offenes Abgabefenster hält das Quest-Objekt; ein Partnerereignis veränderte oder löschte es (doppelte Auszahlung, Etappe übersprungen, `bad object undefined` an der gelöschten Kiste).
+- Fix: `mp_prog_on_quest_stage` legt ein neues `ActiveQuest` an (Zähler übernommen), `mp_hook_quest_progress` weist veraltete Objekte oben ab (Probe `quest_stale`, `ProgressOutput.NextStage` ist ein sicherer Nichts-Tun).
+- Gemessen rot/grün: `tests/lab/runs/2026-12-08-s25.md` (TR1 bis TR3 rot ohne Fix, alle grün mit Fix; TR4, QS1 bis QS6, QS8, NT1, NT2 bestanden). Laborhilfen `mp_lab_qopen`, `mp_lab_qclick`, `mp_lab_qstat`.
+- Regel Labor: `mp_lab_clock_stop` und `mp_lab_role` immer mit Argument; abgeschlossene Quests nie neu starten, erst aus `completed` nehmen; nach Quests kommt je Spieler ein Abschlussfenster (Escape).
+- Ungeprüft: Regression QL/Q, QS7(a), echte Gleichzeitigkeit. Fest-Quests (Aufgabe 3) warten auf Tor E15.
+- REFINE LATER: Hinweis „same quest step“ wurde nicht fotografiert; Bild QS8 ersetzen.

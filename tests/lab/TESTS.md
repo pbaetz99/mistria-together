@@ -2003,6 +2003,15 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|erro
 - Schritte: Ein Sammelfest wie in den Fest-Fällen (T-Gruppe Dorfbewohner/Feste) durchspielen.
 - Erwartet: keine Partner-Hinweise für die Fest-Quest, kein gemeinsamer Zähler, jede Maschine wertet ihr Ergebnis selbst; Stufe und Preis wie in 4.7.
 - Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
+- Ergebnis 08.12.2026 (s25): Fest-Quest bleibt persönlich (Zustand beider Seiten gemessen, kein Hinweis); die Fest-Quests selbst (Aufgabe 3) warten auf Tor E15.
+
+### TR1 bis TR4 Offenes Abgabefenster, Partner rückt die Quest weiter (S25)
+- Hilfe: `mp_lab_qopen <q>` hält das lebende Quest-Objekt wie ein offenes Abgabefenster, `mp_lab_qclick` löst später die Abgabe darauf aus, `mp_lab_qstat <q>` liest Gold, Etappe, aktiv, erledigt.
+- TR1: Quest mit zwei Etappen aktiv. b öffnet (`qopen`), a gibt Etappe 0 ab, b klickt (`qclick`). Erwartet: Etappe 1 bleibt Etappe 1, nichts wird übersprungen, kein Fenster „abgeschlossen“, Probe `quest_stale` 1.
+- TR2: wie TR1 mit Abgabekiste (`repair_the_mill`): das Fenster hält den Knoten der Kiste, a rückt weiter, b klickt. Erwartet: kein Fehler `bad object undefined` (QuestLog.gml:108).
+- TR3: Quest mit Gold und Gegenstand, b öffnet, a gibt ab und bekommt die Belohnung, b klickt. Erwartet: Gold einmal, b behält ihre Gegenstände, kein zweites Fenster mit Belohnung.
+- TR4: beide geben dieselbe Etappe zugleich ab (wie QS6). Erwartet: Regel 4.8, die Abgabe des Hosts zählt; Gold einmal.
+- Ergebnis 08.12.2026 (Labor 3, Spur s25): ohne die Änderung TR1 (Etappe übersprungen, Quest bei beiden erledigt), TR2 (Fehler) und TR3 (Gold 700 auf 740 auf 780, Beeren von b 5 auf 0) rot; mit ihr alle vier grün. Bericht `runs/2026-12-08-s25.md`.
 
 ## Play over Steam als Standard (Zweig feat/b48-steam, Labor 8, Port 7785) – im Labor gelaufen (07.12.2026), ohne Steam
 

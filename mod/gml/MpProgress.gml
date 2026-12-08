@@ -340,7 +340,12 @@ function mp_prog_on_quest_stage(_ev) {
     }
     if (_aq.current_stage >= _ev.st) { return; }
     mp_prog_erase_stage_boxes(_aq, _aq.current_stage, _ev.st);
-    _aq.current_stage = _ev.st;
+    // a new object, never a changed one: an open turn-in popup still holds the old one and mp_hook_quest_progress rejects it
+    var _old = _aq;
+    _aq = new ActiveQuest(_old.quest, _old.quest_name, _ev.st);
+    _aq.blackboard = _old.blackboard; // counters carry over
+    QUEST_LOG.active.insert(_ev.q, _aq);
+    mp_hook_wrap_aq(_aq);
     if (_ev.st < _aq.quest.tasks.count()) { _aq.initialize_requirements_on_task(_ev.st); }
     var _st = mp_progress_state();
     if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = _ev.st; }
