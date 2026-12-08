@@ -1175,3 +1175,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
 - Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
 - REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).
+
+### 08.12.2026 – stab/5.5 chest-menu-open-drop-item-duplicated (Labor 8)
+- Nicht reproduziert in 6 Läufen (Esc/e/Tasche, Menü 75 s offen, Ursprungsablauf), nichts geändert; Bericht `tests/lab/runs/2026-12-08-stab55.md`. Nur Holz-Dupe einmal gesehen; Verdacht Replay-Verlust bei gekürzter Ereignisliste (siehe Bericht). Kein Absturz, kein Hotfix.
