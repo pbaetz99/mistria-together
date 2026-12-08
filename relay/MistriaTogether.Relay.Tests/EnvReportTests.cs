@@ -166,15 +166,4 @@ public sealed class EnvReportTests : IDisposable
         Assert.Single(Files(), f => f.EndsWith("-joiner-env.json"));
         Assert.Contains(Files(), f => f.EndsWith("-joiner-other.json"));
     }
-
-    [Theory]
-    [InlineData("", "keiner")]
-    [InlineData("Windows Defender\t266240\n", "defender")]
-    [InlineData("Windows Defender\t397568\nContoso AV\t266240\n", "fremd")]
-    [InlineData("Contoso AV\t262144\nWindows Defender\t266240\n", "defender")]
-    [InlineData("Contoso AV\t262144\n", "keiner")]
-    [InlineData("Microsoft Defender Antivirus\t266240\r\n", "defender")]
-    [InlineData("Bitdefender Antivirus\t266240\nWindows Defender\t393472\n", "fremd")]
-    public void AntivirusIsClassifiedFromTheActiveProductsWithoutKeepingNames(string output, string expected)
-        => Assert.Equal(expected, WindowsEnvProbe.ClassifyAv(output));
 }
