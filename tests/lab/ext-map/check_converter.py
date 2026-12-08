@@ -38,7 +38,17 @@ def main():
         m2["layers"].append({"type": "objectgroup", "name": "MapHubs", "id": 99, "objects": [{"id": 90 + i, "point": True, "x": x, "y": y, "name": "", "type": "", "width": 0, "height": 0, "rotation": 0, "visible": True} for i, (x, y) in enumerate(HUBS)]})
         _, hubs2 = convert(m2, base / "hubs")
         assert [(int(x), int(y)) for x, y in hubs2] == HUBS, hubs2
-    print("OK: page 339x179, tab icon 18x17, tab order, map_location, hubs (default and MapHubs layer)")
+        # 3. own page of the wrong size: the tool must refuse (340x179 header, rest is never read)
+        bad = base / "bad"; bad.mkdir()
+        (bad / "kartenseite.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (340).to_bytes(4, "big") + (179).to_bytes(4, "big"))
+        (bad / "m.tmj").write_text(json.dumps(m))
+        r = subprocess.run([sys.executable, "-I", str(TOOL), str(bad / "m.tmj"), str(bad / "o"), "mt_testgebiet", "--door", "tuer_farm=farm"], capture_output=True, text=True)
+        assert r.returncode != 0 and "339x179" in r.stderr, (r.returncode, r.stderr[-200:])
+        # 4. the replaced tab list still equals the game's (only when the game's sources are at hand)
+        game = Path.home() / ".cache/mistria-ref/build-25915137/assets/fiddle/ui/menus/sub_menus.toml"
+        if game.exists():
+            assert re.findall(r'"([a-z_]+)"', re.search(r"\[map\].*?tab_order\s*=\s*\[(.*?)\]", game.read_text(), re.S).group(1)) == order[:-1], "TAB_ORDER differs from the game's sub_menus.toml"
+    print("OK: page 339x179, tab icon 18x17, tab order, map_location, hubs (default and MapHubs layer), wrong page size refused, tab list equals the game")
 
 def struct_size(png):
     import struct

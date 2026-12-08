@@ -89,7 +89,10 @@ def png_size(b):
 
 def map_hubs(m, spawn):
     """Hubs of the map page: points of the optional object layer MapHubs, else the middle of the map and the start point. -> [(room x, room y)]"""
-    pts = [(int(o["x"]), int(o["y"])) for l in m["layers"] if l["type"] == "objectgroup" and l["name"] == "MapHubs" for o in l["objects"] if o.get("point")]
+    layer = [l for l in m["layers"] if l["type"] == "objectgroup" and l["name"] == "MapHubs"]
+    pts = [(int(o["x"]), int(o["y"])) for l in layer for o in l["objects"] if o.get("point")]
+    assert all(0 <= x < m["width"] * 16 and 0 <= y < m["height"] * 16 for x, y in pts), f"MapHubs point outside the map: {pts}"
+    if layer and not pts: print("warning: layer MapHubs has no point objects, using the default hubs")
     return pts or [(m["width"] * 8, m["height"] * 8), spawn]
 
 def hubs_xml(m, hubs, lid):
@@ -187,6 +190,7 @@ def main():
         own = Path(a.map).with_name("kartenseite.png")
         page = own.read_bytes() if own.exists() else page_png(m, lambda t: t)
         assert png_size(page) == (PAGE_W, PAGE_H), f"kartenseite.png must be {PAGE_W}x{PAGE_H}, is {png_size(page)}"
+        print(f"map page {PAGE_W}x{PAGE_H}: the map (hub points) lies at x,y,w,h = {island_rect(m['width'], m['height'])} on the page; a self-drawn kartenseite.png must put the map there")
         sprite_files(o, "ui_map_" + a.name, page, PAGE_W, PAGE_H)
         sprite_files(o, "ui_map_tab_icon_" + a.name, tab_icon_png(), 18, 17)
         (o / "fiddle/ui/menus").mkdir(parents=True, exist_ok=True)

@@ -1,17 +1,19 @@
-// spike/tiled-wayb: test hooks for the MOMI-installed area mt_testgebiet (tests/lab/tiled-wayb). Debug-only, nothing runs unless called.
+// spike/tiled-wayb: test hooks for the MOMI-installed area mt_testgebiet (tests/lab/tiled-wayb). Debug helpers run only when called; mp_wayb_map_links runs from the map hook (MpMap.gml).
 function mp_wayb_id() { return string_to_location_id("mt_testgebiet"); }
 
-// Map menu (key M): the game hard-codes the paging neighbours (MapMenu.gml location_neighbors), so the area's own page gets its links here,
-// when the menu opens: the area lies north of the town (the town has no north neighbour), the way back is south. Nothing existing is changed.
+// Map menu (key M): the game hard-codes the paging neighbours (MapMenu.gml location_neighbors), so every tab of an added area gets its links here,
+// when the menu opens: the area lies north of the town (while the town has no north neighbour), the way back is south. Vanilla tabs already have an entry and are skipped.
 function mp_wayb_map_links(_menu) {
-    if !is_struct(_menu) || _menu[$ "location_neighbors"] == undefined { return; }
-    if !array_contains(_menu.data.tab_order, "mt_testgebiet") { return; } // area not installed with its page (string_to_location_id would assert)
-    var _a = mp_wayb_id();
+    if !is_struct(_menu) || _menu[$ "location_neighbors"] == undefined || _menu[$ "tab_nodes"] == undefined { return; }
     var _nb = _menu.location_neighbors;
-    if !_menu.tab_nodes.contains_key(_a) || _nb.contains_key(_a) { return; }
-    _nb.insert(_a, { north: undefined, south: LocationId.Town, west: undefined, east: undefined });
-    var _town = _nb.get(LocationId.Town);
-    if _town.north == undefined { _town.north = _a; }
+    var _ids = _menu.tab_nodes.keys();
+    for (var _i = 0; _i < array_length(_ids); _i++) {
+        var _id = real(_ids[_i]);
+        if _nb.contains_key(_id) { continue; } // contains_key: the game's Map has no try_get (crash3)
+        _nb.insert(_id, { north: undefined, south: LocationId.Town, west: undefined, east: undefined });
+        var _town = _nb.get(LocationId.Town);
+        if _town.north == undefined { _town.north = _id; }
+    }
 }
 
 function mp_wayb_to(_name) { goto_location_id(string_to_location_id(_name), true); return _name; }
