@@ -330,6 +330,7 @@ public sealed partial class DiagReporter
         text = HomePath().Replace(text, "~");
         text = Ipv4().Replace(text, "x.x.x.x");
         text = SteamId().Replace(text, "<steamid>");
+        text = FigureKey().Replace(text, "<key>");
         if (literals is { Length: >= 2 })
         {
             if (literals[0].Length >= 3)
@@ -348,6 +349,9 @@ public sealed partial class DiagReporter
     private static partial Regex Ipv4();
     [GeneratedRegex(@"(?<!\d)7656119\d{10}(?!\d)")]
     private static partial Regex SteamId();
+    // The figure keys of docs/PLAN-HOSTSAVE.md section 3 count like the SteamID itself.
+    [GeneratedRegex(@"\b[sc]:(?:[0-9a-f]{32}|[0-9a-f]{16})\b")]
+    private static partial Regex FigureKey();
     [GeneratedRegex(@"^\[(?:(?<day>[0-9A-Fa-f]+) \| [^\]]*|[0-9A-Fa-f]+)\].*?\b(?<lvl>ERROR|WARN)\b\s*(?<text>.*)$")]
     private static partial Regex GameLine();
 }
