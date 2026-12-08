@@ -29,7 +29,7 @@ kein CRT, kein `windows.h`; die libc-Teilmenge, der `/GS`-Cookie und die CFG-Hak
 
 ```sh
 cd native/shim-windows
-make                 # build/steam_api64.dll, build/lab/steam_api64.dll, danach make check
+make                 # build/steam_api64.dll, build/lab/steam_api64.dll, build/measure/steam_api64.dll (Mess-Variante S23b), danach make check
 make check           # Härtung und Importe (../net/win/check_hardening.sh), Exporte (check_exports.sh)
 make test            # check, test_gen_def.py, Harness unter Wine (ohne Wine: gebaut, nicht gelaufen, wird gesagt)
 make DEPOT=<Ordner>  # Ordner mit der echten steam_api64.dll; Vorgabe ~/.cache/mistria-lab/windows-depot
@@ -44,7 +44,7 @@ make DEPOT=<Ordner>  # Ordner mit der echten steam_api64.dll; Vorgabe ~/.cache/m
   der echten DLL. Ohne Depot sagt die Ausgabe, dass nur gegen die 26 Importe geprüft wurde (reicht nicht zum Ausliefern).
 - `make test` läuft in `build/t/` (Spielordner-Platzhalter). Auf Windows dieselben Dateien von Hand starten:
   `FieldsOfMistria.exe real|marker|callbacks|shutdown|rollback|load`, `harness.exe foreign`, `lab\FieldsOfMistria.exe fake`,
-  `depot\harness.exe forwarders`; Rückgabewert = Zahl der fehlgeschlagenen Prüfungen.
+  `measure\FieldsOfMistria.exe measure`, `depot\harness.exe forwarders`; Rückgabewert = Zahl der fehlgeschlagenen Prüfungen.
 
 ## 1. mingw-w64 (ungetestet, Stand vor S10b)
 
