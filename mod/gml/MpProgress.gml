@@ -544,7 +544,8 @@ function mp_prog_qown_settle(_q, _stage) {
     }
     mp_probe("qown_settle");
     show_debug_message("[MT] quest " + _q + " stage " + string(_stage) + " turned in by both: the host's counts, hers is taken back");
-    if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
+    // the notice promises items and gold back: a stage without either (a scene or a letter both ran) has nothing to say
+    if ((array_length(_rec.items) > 0 || _rec.gold != 0) && ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
         create_notification(ANCHOR.wrap_for_local(mt_tr("quest_both", [mt_partner_name_start()])));
     }
 }

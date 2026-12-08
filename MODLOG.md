@@ -1268,3 +1268,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: `the_animal_festival` stand in keiner der beiden Listen; die Abgabe der Joinerin bekam das Tor "go" (Host frei), ihr `sgo` ging ohne `fresh` (Szene stand schon im Verlauf), der Host ueberspringt sie als schon gespielt: sie lief nur bei ihr, ohne Wartefenster beim Host. Die Szene waehlt Platzierung und Texte nach dem eigenen Tier, jede Spielerin gibt ihres ab.
 - Fix (MpIntro.gml): `the_animal_festival` in `MP_OWN_SCENES` und `MP_OWN_WAIT_SCENES`: beide Abgaben laufen nur im Spiel der Abgebenden, die andere steht hinter "Waiting for <Name>...".
 - Laborhinweis: die Szene liest die Weltfakten `small_animal_festival_name` und `small_animal_festival_type` (setzt das Auswahlfenster am Stand); fehlen sie, stuerzen beide Spiele im Textfeld ab (Laboraufbau, kein Mod-Fehler).
+
+### 08.12.2026 - stab/5.5 quest-both-toast-without-double-turn-in (Labor 8)
+- Ursache: `mp_prog_qown_settle` zeigte den Hinweis `quest_both` immer, auch wenn nichts zurueckzugeben war: bei einer Etappe ohne Gegenstaende und Gold, die beide Spieler selbst weiterschalten (Szene ohne Halten, Brief), steht dort "Your items and gold are back" ohne Wirkung. Das Zurueckgeben selbst war richtig.
+- Fix (MpProgress.gml): Hinweis nur, wenn `_rec.items` oder `_rec.gold` etwas zurueckgeben. Regel: ein Hinweis verspricht nie mehr, als die Funktion tut.
