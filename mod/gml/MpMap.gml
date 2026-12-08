@@ -10,11 +10,12 @@
 // player (the scene's room, or where the villager of the stage is now; a counter when several share a hub). The pins are built
 // per map page (select_location frees the hubs on every page change) from goals read once when the map opens, so nothing
 // is allocated per frame. The tab of another page that holds a quest goal is tinted gold. Quests without a place (gather,
-// deliver, "manual" stages) get no pin; nothing is guessed. These pins work in Solo too; only her marker needs a partner.
+// deliver, "manual" stages) get no pin, and a scene in an open outdoor area only tints its tab; nothing is guessed. These pins work in Solo too; only her marker needs a partner.
 // Nothing runs outside the map menu.
 
 #macro MP_MAP_SLOT 11 // px: one icon slot of a hub (MapMenu.gml:201)
 #macro MP_MAP_GOAL_TINT make_color_rgb(235, 175, 40) // tab icon of a page that holds a quest goal (the partner's tab is green)
+#macro MP_MAP_QUEST_MAX_CHARS 28 // quest names on a plate (the game's longest is 36, nine in ten fit); her name keeps MP_NAMETAG_MAX_CHARS
 
 // ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
 function mp_map_on_opened(_menu) {
@@ -188,22 +189,25 @@ function mp_map_pins_enabled() {
 }
 
 // One pin to draw: where (location id, a position for outdoor hubs, the map page of that location), what (sprite, plate text).
+// pin false keeps only the goal's page (for the tab tint): the place is known to be on that page, not where.
 function mp_map_item(_kind, _sprite, _text, _loc, _x, _y) {
     var _page = LOCATIONS[_loc].map_location;
-    return { kind: _kind, sprite: _sprite, text: _text, loc: _loc, x: _x, y: _y, page: (is_real(_page) && _page >= 0) ? _page : -1 };
+    return { kind: _kind, sprite: _sprite, text: _text, loc: _loc, x: _x, y: _y, pin: true, page: (is_real(_page) && _page >= 0) ? _page : -1 };
 }
 
 // A place a quest's current stage points at, or undefined. A scene is where its room is (the middle of its area when it has
-// one); a villager is where the game has him now. Gather, deliver and manual stages have no place and give nothing.
+// one; open: it has none); a villager is where the game has him now. Gather, deliver and manual stages have no place and give nothing.
 function mp_map_target_place(_t) {
     if _t.type == QuestQueryType.Cutscene {
+        var _loc = _t.cutscene_location;
+        if !(is_real(_loc) && _loc >= 0 && _loc < LocationId.LEN) { return undefined; } // one bad goal must not end the loop over the quests
         var _a = _t.cutscene_area;
         var _open = (_a[0] == -infinity || _a[1] == -infinity || _a[2] == infinity || _a[3] == infinity);
-        return { loc: _t.cutscene_location, x: _open ? 0 : (_a[0] + _a[2]) * 4, y: _open ? 0 : (_a[1] + _a[3]) * 4 }; // tiles are 8 px: middle = sum / 2 * 8
+        return { loc: _loc, open: _open, x: _open ? 0 : (_a[0] + _a[2]) * 4, y: _open ? 0 : (_a[1] + _a[3]) * 4 }; // tiles are 8 px: middle = sum / 2 * 8
     }
     if _t.type == QuestQueryType.Npc && npc_is_unlocked(_t.npc_name) {
         var _lp = NPCS[_t.npc_name].location_position;
-        if _lp != undefined && is_real(_lp.location_id) && _lp.location_id >= 0 && _lp.location_id < LocationId.LEN { return { loc: _lp.location_id, x: _lp.pos.x, y: _lp.pos.y }; }
+        if _lp != undefined && is_real(_lp.location_id) && _lp.location_id >= 0 && _lp.location_id < LocationId.LEN { return { loc: _lp.location_id, open: false, x: _lp.pos.x, y: _lp.pos.y }; }
     }
     return undefined;
 }
@@ -225,7 +229,10 @@ function mp_map_items() {
             for (var _j = 0; _j < _qt.count(); _j++) {
                 var _pl = mp_map_target_place(_qt.get(_j));
                 if _pl == undefined { continue; }
-                array_push(_out, mp_map_item("quest", spr_ui_hud_quest_toast_icon, local_get(_aq.quest.name), _pl.loc, _pl.x, _pl.y));
+                var _it = mp_map_item("quest", spr_ui_hud_quest_toast_icon, string_copy(local_get(_aq.quest.name), 1, MP_MAP_QUEST_MAX_CHARS), _pl.loc, _pl.x, _pl.y);
+                // An open area on an outdoor page names no spot, and the hub nearest the page's corner would be a guess: no pin, tint only.
+                if _pl.open && _it.page == _pl.loc { _it.pin = false; }
+                array_push(_out, _it);
                 break; // one place per quest
             }
         }
@@ -258,7 +265,7 @@ function mp_map_pins_build(_menu, _st) {
     var _hubs_used = [];
     for (var _i = 0; _i < array_length(_st.items); _i++) {
         var _it = _st.items[_i];
-        if _it.page != _page { continue; }
+        if _it.page != _page || !_it.pin { continue; }
         var _hub = mp_map_hub_at(_menu, _st.pos, _it.loc, _it.x, _it.y);
         if _hub == undefined { continue; }
         array_push(_hubs_used, _hub.node);
