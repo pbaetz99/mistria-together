@@ -51,7 +51,11 @@ libmpnet.so: $(B)/prod/libnet.a
 $(B)/fuzz/fz/%: fuzz/%.c $(B)/fuzz/libnet.a $(HDR)
 	@mkdir -p $(@D) && $(CC) $(DBG) $(WARN) $(ASAN) -fsanitize=fuzzer $< $(B)/fuzz/libnet.a -o $@
 
-test: libmpnet.so $(addprefix $(B)/asan/bin/,$(TESTS)) $(addprefix $(B)/prod/bin/,$(TESTS))
+# mpnet.h and session.h must lay out the same for Windows; freestanding like ../shim-windows/build.md, the full Windows build is AP3
+$(B)/win/test_abi.obj: tests/test_abi.c $(HDR)
+	@mkdir -p $(@D) && $(CC) --target=x86_64-pc-windows-msvc -ffreestanding -fno-builtin -std=c11 $(WARN) -c $< -o $@
+
+test: libmpnet.so $(addprefix $(B)/asan/bin/,$(TESTS)) $(addprefix $(B)/prod/bin/,$(TESTS)) $(B)/win/test_abi.obj
 	@top=$$(objdump -T libmpnet.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 | cut -c7-); \
 	  echo "glibc ceiling of libmpnet.so: $$top (limit $(GLIBC_MAX))"; \
 	  [ "$$(printf '%s\n%s\n' $$top $(GLIBC_MAX) | sort -V | tail -n 1)" = "$(GLIBC_MAX)" ] || { echo "glibc symbol too new"; exit 1; }

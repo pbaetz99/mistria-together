@@ -36,3 +36,39 @@ Datei in diesem Ordner diese Regeln; ein Review lehnt ab, was dagegen verstößt
 Neue Bausteine legen nur Dateien an: `<name>.c`/`<name>.h` hier (`*_win.c` baut nur der Windows-Bau), `tests/test_<name>.c` (eigenes `main`, `tests/mp_test.h`),
 `fuzz/fuzz_<name>.c` (`LLVMFuzzerTestOneInput`), Startkorpus optional in `fuzz/corpus/fuzz_<name>/`. Das Makefile findet sie.
 Fremdcode liegt in `../third_party/` (Monocypher, BearSSL-Teilmenge) und ist über `-I` erreichbar.
+
+## Gemeinsame Header: `mpnet.h` und `session.h`
+
+Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge, erhöht
+`MPNET_ABI` und zieht `tests/test_abi.c` nach; angekündigt wird es vorher in `ANSAGEN.md`. `tests/test_abi.c` hält Größen und
+Versätze mit `_Static_assert` fest, `make test` baut die Datei zusätzlich für `x86_64-pc-windows-msvc` (freistehend, nur
+Layout).
+
+- **`mpnet.h`** ist die Binärschnittstelle zwischen Ladeteil und Netzteil (zwei getrennte Bibliotheken, das Netzteil wird
+  per Update getauscht). Der Ladeteil füllt `mp_host`: `abi`, Ergebnis von `SteamAPI_InitFlat`, `steam_sym` (Adresse einer
+  Funktion der echten Steam-Bibliothek), `steam_enter`/`steam_leave` (Steam-Sperre, nach `steam_dead` immer 0), `cb_take`
+  (Callback-Ring, 16 Plätze, je höchstens 264 Byte), `chan_take`/`chan_put` (Speicherkanal zum Mod, `NULL` beim Dateikanal),
+  `log`, `data_dir`. Das Netzteil exportiert genau `mpnet_start(const mp_host *)` und `mpnet_stop(uint32_t timeout_ms)`.
+  Passt `abi` nicht, liest `mpnet_start` nichts weiter, startet nichts und gibt `MP_E_ABI` zurück.
+- **`session.h`** ist die Naht zwischen einem Transport (UDP, Steam) und der Sitzung darüber. Ein Transport füllt
+  `mp_transport` mit neun Aufrufen: `listen`, `connect`, `stop`, `tick`, `next`, `send`, `close`, `set_room`, `socks`. Er
+  besitzt Drahtformat, Peer-Tabelle und Code-Beweis; die Sitzung sieht einen Partner erst nach dem Beweis
+  (`MP_EV_CONNECTED`), bekommt ganze Relay-Pakete (`MP_EV_PACKET`) und genau ein `MP_EV_CLOSED` je Partner mit einem
+  `MP_WHY_*`, das auf einen festen Statusschlüssel zeigt. Gesendet wird in vier Klassen mit Vorrang Zustand > Steuerung >
+  Snapshot > Update. Die SteamID steht nur in `peer_id` und wird nie geloggt.
+
+## Härtung des Produktbaus
+
+Das Netzteil verarbeitet Eingaben vor dem Code-Beweis im Spielprozess. Darum gelten für jeden Produktbau von Netzteil und
+Ladeteil diese Schalter; ein Bau ohne sie wird nicht ausgeliefert. Test-, Sanitizer- und Fuzz-Bauten sind davon nicht
+betroffen.
+
+| Ziel | Schalter | Prüfung |
+|---|---|---|
+| Linux | `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2` (mit `-O2`), `-ftrivial-auto-var-init=zero`, `-Wl,-z,relro,-z,now` | `readelf`: `__stack_chk_fail` importiert, `GNU_RELRO` vorhanden, `BIND_NOW` gesetzt |
+| Windows | `/GS` (Stapelschutz; im freistehenden Bau mit eigenem Cookie-Stub), `/guard:cf`, `/DYNAMICBASE`, `/HIGHENTROPYVA`, `/NXCOMPAT` | `llvm-readobj --file-headers`: DLL-Merkmale `DYNAMIC_BASE`, `HIGH_ENTROPY_VA`, `NX_COMPAT`, `GUARD_CF` |
+
+Stand heute baut `CF_prod` im Makefile noch ohne diese Schalter. Der Ladeteil Linux bringt sie zusammen mit dem Ziel
+`make check-hardening` mit, der Windows-Bau des Netzteils bringt die Windows-Zeile samt Prüfziel mit. Lässt sich ein
+Schalter in einem Bau nicht setzen (etwa `/guard:cf` ohne CRT), steht der Grund hier; stillschweigend weggelassen wird
+keiner. Die glibc-Obergrenze 2.34 gilt auch mit `_FORTIFY_SOURCE`.
