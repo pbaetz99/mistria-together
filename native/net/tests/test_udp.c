@@ -7,6 +7,7 @@
  *   test_udp --proxy LISTEN_PORT TARGET_PORT LOSS_PERCENT [SEED]  UDP forwarder on loopback with loss, duplicates and reordering. */
 #define _GNU_SOURCE
 #include "../codec.h"
+#include "../handshake.h"
 #include "../mp_err.h"
 #include "../mp_limits.h"
 #include "../udp_lnl.h"
@@ -1079,6 +1080,60 @@ static void test_closing_peer_holds_the_seat(void)
     sim_free(&s);
 }
 
+/* the joiner checks the host as well (mutual proof): a raw node plays a host that never knew the code. variant 0: a public value of
+ * zero; 1: a well-formed challenge and then an Accept that does not carry the host's proof; 2: an Accept before any Auth */
+static void false_host(int variant)
+{
+    sim s; sim_init(&s, 1);
+    node *j = add_node(&s, JOIN_ADDR, "k", NULL);
+    node *fh = add_raw(&s, HOST_ADDR);
+    uint8_t d[1500], out[600];
+    MP_CHECK(do_connect(j, HOST_ADDR) == MP_OK);
+    advance(&s, 10);
+    int n = raw_find(fh, LNL_P_CONNECT_REQUEST, d, sizeof d);
+    MP_CHECK(n >= 18);
+    uint64_t ctime = rd64(d + 5);
+    unsigned conn = (d[0] >> 5) & 3u;
+    uint8_t acc[15] = { LNL_P_CONNECT_ACCEPT };
+    le64(acc + 1, ctime); acc[9] = (uint8_t)conn;
+    inject(&s, fh, j, acc, sizeof acc);
+    advance(&s, 20);
+    MP_CHECK(raw_find(fh, LNL_P_CHANNELED, d, sizeof d) == 4 + (int)MP_HS_HELLO_BYTES);   /* the Hello */
+    size_t k = 0;
+    out[k++] = (uint8_t)(LNL_P_CHANNELED | conn << 5); le16(out + k, 0); k += 2; out[k++] = 2;
+    if (variant == 2) {
+        out[k++] = MP_WIRE_ACCEPT; memset(out + k, 7, 32); k += 32;
+    } else {
+        out[k++] = MP_WIRE_CHALLENGE; memset(out + k, 5, 16); k += 16;
+        memset(out + k, variant == 0 ? 0 : 9, MP_SRP_BYTES); k += MP_SRP_BYTES;
+        if (variant == 1) out[k - MP_SRP_BYTES] = 0x42;
+    }
+    inject(&s, fh, j, out, k);
+    advance(&s, 20);
+    if (variant == 1) {   /* the joiner answered with its Auth; the false host sends a proof it cannot compute */
+        MP_CHECK(raw_find(fh, LNL_P_CHANNELED, d, sizeof d) == 4 + (int)MP_HS_AUTH_BYTES);
+        k = 0;
+        out[k++] = (uint8_t)(LNL_P_CHANNELED | conn << 5); le16(out + k, 1); k += 2; out[k++] = 2;
+        out[k++] = MP_WIRE_ACCEPT; memset(out + k, 7, 32); k += 32;
+        inject(&s, fh, j, out, k);
+    }
+    if (variant == 2) {   /* nothing is concluded from an Accept the joiner did not ask for: it keeps waiting and gives up on the clock */
+        advance(&s, 500);
+        MP_CHECK(count_ev(j, MP_EV_CLOSED) == 0 && count_ev(j, MP_EV_CONNECTED) == 0);
+    } else {
+        MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 2000) >= 0);
+        MP_CHECK(nth_ev(j, MP_EV_CLOSED, 0)->why == MP_WHY_WRONG_CODE && nth_ev(j, MP_EV_CONNECTED, 0) == NULL);
+    }
+    node_stop(j);
+    sim_free(&s);
+}
+
+static void test_joiner_rejects_a_host_without_the_code(void)
+{
+    for (int v = 0; v < 3; v++)
+        false_host(v);
+}
+
 /* ---------------------------------------------------------------- real loopback sockets, one process */
 typedef struct real { mp_transport t; mp_udp_cfg cfg; void *mem; } real;
 typedef struct rrec { int connected, closed, why, final, pkts; uint32_t peer, len; uint8_t *msg; } rrec;
@@ -1461,6 +1516,7 @@ int main(int argc, char **argv)
     test_preproof_merged_limit();
     test_guard_survives_relisten();
     test_closing_peer_holds_the_seat();
+    test_joiner_rejects_a_host_without_the_code();
     test_real_sockets();
     return mp_test_done("test_udp");
 }

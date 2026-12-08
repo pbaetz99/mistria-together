@@ -11,9 +11,19 @@ namespace MistriaTogether.Relay.Tests;
 /// <summary>
 /// The C net part's UDP transport (native/net/udp_lnl.c, plan AP9) against the relay's real LiteNetLib listener and client, in both
 /// roles, over loopback. native/net/tests/interop_udp.sh sets MOMI_C_UDP_PEER to the C test binary (ASan/UBSan), which plays host
-/// (--peer host) or joiner (--peer join) in its own process, or a lossy forwarder (--proxy); without the variable these tests do nothing.
+/// (--peer host) or joiner (--peer join) in its own process, or a lossy forwarder (--proxy); without the variable they are reported as skipped, never as passed.
 /// Every process is killed by the PID this class started, and every port is one that was free a moment ago.
 /// </summary>
+/// <summary>A fact that is skipped, not passed, when MOMI_C_UDP_PEER is not set.</summary>
+sealed class NeedsCBinaryFactAttribute : FactAttribute
+{
+    public NeedsCBinaryFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("MOMI_C_UDP_PEER") is null)
+            Skip = "MOMI_C_UDP_PEER is not set (native/net/tests/interop_udp.sh sets it)";
+    }
+}
+
 public sealed class CNetUdpTests
 {
     const string Code = "udp-interop-code-1234";
@@ -147,11 +157,9 @@ public sealed class CNetUdpTests
         Assert.Equal(Fnv(message.AsSpan(1)), Fnv(back.Data));
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_RelayJoiner_connects_and_echoes_one_MiB()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         using var host = await CHost(port, null, "--echo");
         var (link, peer) = await Join(port);
@@ -164,11 +172,9 @@ public sealed class CNetUdpTests
         Assert.Equal(9, (await ReadPacket(link, 5000)).Data.Length);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_wrong_version_is_answered_with_version_mismatch()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         using var host = await CHost(port);
         var link = new LiteNetClientLink("127.0.0.1", port, Key, version: "bogus-version/9");
@@ -178,11 +184,9 @@ public sealed class CNetUdpTests
         Assert.Equal("version_mismatch", link.Failure);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_without_room_says_session_full_and_with_a_wrong_code_says_wrong_code()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         using var full = await CHost(port, null, "--room", "0");
         var link = new LiteNetClientLink("127.0.0.1", port, Key);
@@ -203,11 +207,9 @@ public sealed class CNetUdpTests
         }
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_locks_a_sender_for_30_seconds_after_five_wrong_codes()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         using var host = await CHost(port);
         for (var i = 0; i < 5; i++)
@@ -227,11 +229,9 @@ public sealed class CNetUdpTests
         Assert.False(host.Has("CONNECTED"), host.Log);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_RelayJoiner_one_MiB_survives_ten_percent_loss()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         var front = FreeUdpPort();
         using var host = await CHost(port, null, "--echo");
@@ -241,11 +241,9 @@ public sealed class CNetUdpTests
         await EchoRoundTrip(link, peer, 60_000);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_closing_ends_the_relay_joiner_and_the_relay_joiner_ending_is_seen()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         using var closer = await CHost(port, null, "--close-after", "1");
         var (link, peer) = await Join(port);
@@ -266,11 +264,9 @@ public sealed class CNetUdpTests
         }
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task CHost_that_dies_is_given_up_after_the_timeout()
     {
-        if (Binary is null)
-            return;
         var port = FreeUdpPort();
         var host = await CHost(port);
         var (link, peer) = await Join(port);
@@ -346,11 +342,9 @@ public sealed class CNetUdpTests
         return path;
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task RelayHost_CJoiner_connects_and_echoes_one_MiB()
     {
-        if (Binary is null)
-            return;
         using var host = new RelayHostFixture(echo: true);
         var message = Message(Big, 77);
         var file = WriteTemp(message);
@@ -366,11 +360,9 @@ public sealed class CNetUdpTests
         finally { File.Delete(file); }
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task RelayHost_answers_the_C_joiner_with_the_reasons()
     {
-        if (Binary is null)
-            return;
         using var host = new RelayHostFixture(echo: false);
         using (var bogus = new CProcess("--peer", "join", "127.0.0.1", host.Port.ToString(), Key, "--version", "bogus-version/9", "--seconds", "20"))
         {
@@ -387,11 +379,9 @@ public sealed class CNetUdpTests
         Assert.Equal(0, host.Connected);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task RelayHost_wrong_code_is_final_on_the_third_try()
     {
-        if (Binary is null)
-            return;
         using var host = new RelayHostFixture(echo: false, clockScale: 50); // the guard's rate limit refills fast, the three tries are not dropped
         using var joiner = new CProcess("--peer", "join", "127.0.0.1", host.Port.ToString(), WrongKey, "--attempts", "3", "--seconds", "40");
         Assert.Equal(0, await joiner.ExitCode(45_000));
@@ -400,11 +390,9 @@ public sealed class CNetUdpTests
         Assert.Equal(0, host.Connected);
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task RelayHost_CJoiner_one_MiB_survives_ten_percent_loss()
     {
-        if (Binary is null)
-            return;
         using var host = new RelayHostFixture(echo: true);
         var front = FreeUdpPort();
         using var proxy = await Proxy(front, host.Port, 10, 9);
@@ -419,11 +407,9 @@ public sealed class CNetUdpTests
         finally { File.Delete(file); }
     }
 
-    [Fact]
+    [NeedsCBinaryFact]
     public async Task RelayHost_ending_the_link_is_seen_by_the_C_joiner_and_a_dead_C_joiner_times_out()
     {
-        if (Binary is null)
-            return;
         using var host = new RelayHostFixture(echo: false);
         using (var joiner = new CProcess("--peer", "join", "127.0.0.1", host.Port.ToString(), Key, "--seconds", "30"))
         {
