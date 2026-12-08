@@ -1209,3 +1209,6 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 - stab/5.5 joiner-quit-loses-chest-takes (Labor 8)
 - Ursache: der Beutel der Joinerin steht nur in ihrem eigenen Spielstand, die Kiste gehört dem Host. Entnahme (oder Einlegen) kam beim Host sofort an, in ihren Stand aber erst beim nächsten Speichern; beendete sie vorher das Spiel, fehlten die Gegenstände (beim Einlegen wären sie doppelt). Jetzt setzt jedes ihrer `cslot`-Ereignisse `mp_chest_save_due`; `mp_chest_save_tick` (MpDay.gml, im Sync-Takt) speichert ihren Stand, sobald das Menü zu ist und der Host alle `cslot` bestätigt hat. Rot und grün im Labor (`tests/lab/runs/2026-12-08-stab55.md`). Kein Absturz; Datenverlust nur für Gegenstände, hotfix=false. Offen: Host beendet ohne Speichern nach Entnahme der Joinerin (Kiste wieder voll, Gegenstand auch bei ihr).
+
+### 08.12.2026 - stab/5.5 joiner-rejoin-lands-in-day-end-summary (Labor 8)
+- Kein Fehler, nichts geändert: der Host stand schon in seiner Ohnmacht (Uhr ab 2:00, Szene und Tutorial vor seinem Tagesende-Menü, `zz` noch false); die Joinerin springt auf 2:00, fällt um und wartet laut Schlafsperre, bis er sein Tagesende-Bild erreicht (dann sofort frei). Host wirklich wach bei 1:40: sie bleibt wach, Uhr gehalten. Bericht `tests/lab/runs/2026-12-08-stab55.md`.
