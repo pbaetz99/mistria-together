@@ -15,7 +15,7 @@ global.mp_roommate_due = false;         // a status fact or a world copy arrived
 #macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
-    return deulo_mp_role() == "join" && deulo_mp_sync_world_enabled();
+    return mt_role() == "join" && mt_sync_world_enabled();
 }
 
 // True while rebuilding the world or rolling the day would collide with a menu,
@@ -53,7 +53,7 @@ function mp_partner_connected() {
 // connected. A partner still asleep in an earlier night does not count, or a player who woke first could
 // sleep through several days while the other one sits on the end-of-day screen.
 function mp_partner_lets_day_end() {
-    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    if mt_role() == "off" || !mp_partner_connected() { return true; }
     var _p = global.mp_partner;
     if _p == undefined { return true; }
     if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
@@ -78,7 +78,7 @@ function mp_sleep_gate_tick() {
     _btn.lock();
     global.mp_sleep_locked = true;
     global.mp_sleep_label  = _btn.text_label.text;
-    _btn.text_label.set_text(deulo_mp_tr("eod_waiting", [deulo_mp_partner_name()]));
+    _btn.text_label.set_text(mt_tr("eod_waiting", [mt_partner_name()]));
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
@@ -126,7 +126,7 @@ function mp_joiner_autosave() {
         ARI.save_position = mp_save_position();
         save_game(exact_save_path(Game.unique_identifier, false));
     } catch (_e) {
-        show_debug_message("[MOMI-MP] joiner autosave failed: " + string(_e));
+        show_debug_message("[MT] joiner autosave failed: " + string(_e));
     }
 }
 
@@ -174,7 +174,7 @@ function mp_roommate_reconcile() {
         for (var _k = 0; _k < array_length(_sel.actions); _k++) { process_t2_action(_sel.actions[_k], _i); }
         roommate_to_sleep(_n);
         if _n.is_spouse() { _n.brain_dead = false; }
-        show_debug_message("[MOMI-MP] villager " + string(_i) + " is a roommate: started " + _nm + " (was " + string(_cur) + ")");
+        show_debug_message("[MT] villager " + string(_i) + " is a roommate: started " + _nm + " (was " + string(_cur) + ")");
     }
 }
 
@@ -197,7 +197,7 @@ function mp_joiner_day_tick() {
         var _bins = shipping_bins();
         var _n = 0;
         for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
-        if _n > 0 { show_debug_message("[MOMI-MP] shipping bin left to the host: " + string(_n) + " items"); }
+        if _n > 0 { show_debug_message("[MT] shipping bin left to the host: " + string(_n) + " items"); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
         global.mp_store_ref = [];
     } else if ANCHOR.get_menu(Menu.Eod) != undefined && ARI.end_of_day_sequence != false {
@@ -206,7 +206,7 @@ function mp_joiner_day_tick() {
     }
 
     if global.mp_resync_wait > 0 {
-        global.mp_resync_wait -= deulo_mp_sync_interval();
+        global.mp_resync_wait -= mt_sync_interval();
         if global.mp_resync_wait <= 0 {
             // A copy that is on its way or waits to be applied, or a scene that holds the apply back, is no lost request:
             // asking again makes the host serialize the whole world again (1.75 MB) for nothing.
@@ -239,9 +239,9 @@ function mp_joiner_day_tick() {
                 new_day();
             }
             npcs_on_room_start(); // the time jump took the villagers out of this room (the console's new_day does the same)
-            show_debug_message("[MOMI-MP] rolled " + string(_n) + " missed day(s) before the host's world");
+            show_debug_message("[MT] rolled " + string(_n) + " missed day(s) before the host's world");
         } catch (_e) {
-            show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
+            show_debug_message("[MT] local new_day failed: " + string(_e));
         }
         ARI.end_of_day_sequence = false;
     }
@@ -291,7 +291,7 @@ function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
     var _proto = _node[$ "prototype"];
     if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
-    if global.mp_sleep_go || deulo_mp_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
+    if global.mp_sleep_go || mt_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
     if mp_partner_lets_bed_go() { return undefined; }
     var _p = popup_creator("misc_local/bed", "misc_local/mp_bed_wait");
     _p.create_button("misc_local/cancel");

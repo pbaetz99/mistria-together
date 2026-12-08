@@ -119,7 +119,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Schritte: Do T1 to T4 first.
 1) a on the farm: tools/lab.sh cmd a "mist run post_water_seal" ; tools/lab.sh key a Escape ; tools/lab.sh key a e  (skip the cutscene)
 2) Wait 3 s. tools/mmapi.py a mp_lab_scene post_water_seal
-3) tools/lab.sh cmd a "clock jump 25 58" ; wait about 40 s until both pass out ; press tools/lab.sh key a e until the end-of-day screens are gone ; wait for '[MOMI-MP] adopted host world facts' in tools/lab.sh log b 50
+3) tools/lab.sh cmd a "clock jump 25 58" ; wait about 40 s until both pass out ; press tools/lab.sh key a e until the end-of-day screens are gone ; wait for '[MT] adopted host world facts' in tools/lab.sh log b 50
 4) tools/mmapi.py b mp_lab_scene post_water_seal ; on both: mp_lab_seal water lantern_moth 0, mp_lab_museum roly_poly, mp_lab_museum sand_bug
 - Erwartet: Step 2 on a: history=true, rain=true, mana_max >= 8. Step 4: seals equal on a and b (the joiner took the host's version). roly_poly and sand_bug donated=true on both, and the renown value is the same on both. Today (bug), on b: post_water_seal history=true but rain=false and mana_max unchanged, so the joiner can never learn summon_rain. With the mp_adopt_scene fix: rain=true, mana_max >= 8.
 
@@ -187,7 +187,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 
 ### T5 day-ending scene on the joiner (finding 4, Shooting Star class)
 - Schritte: tools/mmapi.py a mp_lab_npc adeline and tools/mmapi.py b mp_lab_npc adeline (note cal). lab.sh cmd b "mist run sleep" (sleep scene, ends_day = true like the summit scenes). Wait until b's end-of-day menu has passed (lab.sh shot b). Compare cal on a and b again. lab.sh cmd a "new_day"; wait 20 s. Compare cal again. lab.sh log b 40.
-- Erwartet: After the scene, b's cal is one day ahead of a's and b's clock runs on its own; a is unchanged. After a's new_day the cal values match again, b does not roll a second day, and the log has no "[MOMI-MP] local new_day failed". No crash on either instance.
+- Erwartet: After the scene, b's cal is one day ahead of a's and b's clock runs on its own; a is unchanged. After a's new_day the cal values match again, b does not roll a second day, and the log has no "[MT] local new_day failed". No crash on either instance.
 
 ### T6 host marriage, child facts after the joiner's day roll (finding 3)
 - Schritte: lab.sh cmd a "npc set_spouse adeline" (advances the day); wait 20 s. lab.sh cmd a "player give_child ellie"; lab.sh key a e (confirms the name); wait 5 s. tools/mmapi.py a mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_npc adeline. Then three times: lab.sh cmd a "new_day"; wait 20 s; tools/mmapi.py a mp_lab_fact child_0_status.
@@ -197,7 +197,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ## Farm and economy: shipping bin and purse, shops, blueprints and buildings, farm expansion, house upgrades and decor, chests, factories and sprinklers, trees, rocks, forageables, debris, weather
 
 ### T1 stale chest registry after world re-sync
-- Schritte: Prerequisite for all tests: tools/lab-up.sh (a=host, b=joiner, connected), new mp_lab_* helpers deployed. 1) lab.sh cmd a "goto farm"; lab.sh cmd b "goto farm". 2) lab.sh cmd a "grid write basic_wood_chest_light south". 3) mmapi.py a mp_lab_find_chest 1 -> {cx,cy}. 4) mmapi.py a mp_lab_chest_set <cx> <cy> 0 basic_wood 10; wait 3 s; mmapi.py b mp_lab_chest_get <cx> <cy>. 5) mmapi.py b mp_lab_storage basic_wood -> note nodes=N, qty=Q. 6) mmapi.py b mp_lab_resync; wait until lab.sh log b 80 shows '[MOMI-MP] world applied'. 7) mmapi.py b mp_lab_storage basic_wood.
+- Schritte: Prerequisite for all tests: tools/lab-up.sh (a=host, b=joiner, connected), new mp_lab_* helpers deployed. 1) lab.sh cmd a "goto farm"; lab.sh cmd b "goto farm". 2) lab.sh cmd a "grid write basic_wood_chest_light south". 3) mmapi.py a mp_lab_find_chest 1 -> {cx,cy}. 4) mmapi.py a mp_lab_chest_set <cx> <cy> 0 basic_wood 10; wait 3 s; mmapi.py b mp_lab_chest_get <cx> <cy>. 5) mmapi.py b mp_lab_storage basic_wood -> note nodes=N, qty=Q. 6) mmapi.py b mp_lab_resync; wait until lab.sh log b 80 shows '[MT] world applied'. 7) mmapi.py b mp_lab_storage basic_wood.
 - Erwartet: a: chest shows 0:basic_woodx10 throughout. b, step 4: ["0:basic_woodx10"]. b, step 7 today (bug): nodes > N and qty >= Q+10, because the old chest copies are still registered. b, step 7 after the fix: nodes == N and qty == Q.
 
 ### T2 removed chest drops its contents only once
@@ -213,7 +213,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Erwartet: b: object "turn_in_box". Today (bug): a: object "none". After the fix: a: "turn_in_box", and step 5 shows ["0:ore_stonex5"] on a.
 
 ### T5 farm expansion by the joiner survives the next adoption
-- Schritte: 1) mmapi.py a mp_lab_flags; mmapi.py b mp_lab_flags (both farm_expanded must be false, otherwise skip). 2) lab.sh cmd b "farm expand". 3) Wait 3 s; mmapi.py a mp_lab_flags. 4) mmapi.py b mp_lab_resync; wait for '[MOMI-MP] world applied' in lab.sh log b 80. 5) mmapi.py b mp_lab_flags.
+- Schritte: 1) mmapi.py a mp_lab_flags; mmapi.py b mp_lab_flags (both farm_expanded must be false, otherwise skip). 2) lab.sh cmd b "farm expand". 3) Wait 3 s; mmapi.py a mp_lab_flags. 4) mmapi.py b mp_lab_resync; wait for '[MT] world applied' in lab.sh log b 80. 5) mmapi.py b mp_lab_flags.
 - Erwartet: Today (bug): a farm_expanded false at step 3; b false again at step 5 (purchase lost). After the fix: a true within seconds, and b stays true.
 
 ### T6 essence placed by the joiner reaches the host
@@ -257,13 +257,13 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 
 ### Kuss
 - Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
-- Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
+- Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MT] partner kiss: heart“, beim zweiten Mal „partner kiss:
   kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
 - Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Herzzweig OK. Gehen und Küssen im Labor nicht prüfbar: die Lab-Farm ist zugewachsen, `try_path_ari_to` findet keinen Weg (kein Modfehler). Nötig: `mp_lab_fill_farm` bzw. freigeräumte Farm.
 
 ## Intro und Szenen gemeinsam (Zweig feat/intro)
 
-Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"`
+Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "\[MT\]|failed|error"`
 (dasselbe für b); jede neue `failed`-Zeile zuerst beheben. Zustand der Szenen: `mmapi.py <a|b> mp_lab_intro`
 (sc, n, line, p, tb, wait, go, hold, gate), Geist: `mmapi.py <a|b> mp_lab_ghost`. Neues Spiel: `lab.sh newgame <inst>`
 (Klickpunkt 960,402 aus der Klickkarte, vorher mit `lab.sh shot` prüfen), Figur mit „Start Game“ (1748,1022).
@@ -432,7 +432,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 ### N6 Ein Relay je Ordner
 - Schritte: Relay läuft in `<dir>`. 1) Zweiter Start mit demselben `--dir`: `echo $?` und Zeit. 2) Erstes Relay beenden (`kill <pid>`), neu starten, wieder ein zweiter Start.
   3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
-- Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
+- Erwartet: „[MT] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
 - Ergebnis 06.12.2026: OK. Zweites `auto` auf denselben Ordner: „A relay is already running for …; exiting.“, Exit 0, 37 ms; erstes Relay bleibt `listening`.
 
@@ -482,7 +482,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Hintergrund: 5.1 hatte alle 3 s einen Tick von 20 bis 25 ms (`mp_prog_fact_poll` las und verglich alle Weltfakten auf einmal, `mp_progress_tick` max 19 bis 22 ms,
   `mp_tick` max 5 bis 7 ms durch `mp_scan_storage`). Jetzt: Fakten in Scheiben über 60 Bilder (`mp_prog_fact_begin`/`mp_prog_fact_step`), die 7 Abfragen auf verschiedenen Ticks,
   Truhen-Scan in Scheiben, Statusdatei-Lesen (`partner_up`) nicht mehr auf einem Tick-Bild.
-- Schritte: a Host, b Join, verbunden (tools/lab-up.sh). Für Sync-Intervall 3 und danach 6 (`deulo_mp_apply_interval` / Co-op-Tab „Advanced“), je auf a und b:
+- Schritte: a Host, b Join, verbunden (tools/lab-up.sh). Für Sync-Intervall 3 und danach 6 (`mt_apply_interval` / Co-op-Tab „Advanced“), je auf a und b:
   1) auf der Farm: 6 s warten, `mmapi.py <a|b> mp_lab_session` einmal aufrufen (setzt die Zähler zurück), 62 s auf der Farm hin- und herlaufen (Pfeiltasten über `lab.sh key`
   oder von Hand), `mmapi.py <a|b> mp_lab_session` noch einmal; `perf.tick_us_max`, `perf.tick_us_avg` und `perf.job_us` lesen (Höchstwert je Job in µs).
   2) dasselbe in der Stadt (`lab.sh cmd <a|b> "warp town"` o. ä., beide dort).
@@ -690,7 +690,7 @@ Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; s
 ## Haus und Deko (Zweig feat/housing)
 
 Alle Tests: noch nicht im Labor gelaufen, Zweig gebaut ohne Spielstart. Vorbereitung: Zweig deployen (nur Labor), `tools/lab-up.sh`, beide
-`mmapi.py <a|b> mp_lab_farm`. Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"` (und b); jede neue `failed`-Zeile
+`mmapi.py <a|b> mp_lab_farm`. Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "\[MT\]|failed|error"` (und b); jede neue `failed`-Zeile
 zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wallpapers, floorings, recipe_bridge, recipe_stairs, scrolls),
 `mp_lab_rugs`, `mp_lab_table <cx> <cy>`. Änderungen am Haus mit `mp_lab_house <was> <wert>` (zahlt nichts, nimmt kein Material).
 
@@ -1074,7 +1074,7 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 ### CA1 Start: Truhen erkannt, Orte ergänzt, Farm unverändert (noch nicht im Labor gelaufen)
 - Schritte: Spiel starten, `lab.sh log a 200`, nach `chests anywhere` suchen. Danach auf der Farm: Truhe in die Leiste, Vorschau über einer Zelle, die
   die Farm sonst ablehnt (Weg, Wand, Fels), dann über freiem Gras; platzieren auf Gras.
-- Erwartet: eine Zeile `[MOMI-MP] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
+- Erwartet: eine Zeile `[MT] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
   Festtruhe, Kühlschränke und Eiskisten; N = gespeicherte Orte außer Dungeon, Geschichtsorten (Siegel, Priesterinnen-Räume, Geheimorte) und den schon erlaubten; ohne Mod-Fehler). Zahlen notieren. Farm: Platzieren auf Gras geht, auf Wegen, Wänden und Felsen nicht (Vorschau ist grün, beim Klick Veto mit Toast „Can't put a chest here.“; Cursor-Vorschau gleich wie in neuen Orten). Truhe steht auf Gras.
 
 ### CA2 Truhe beim Zimmermann (Haydens Farm) und in der Stadt setzen (im Labor gelaufen 07.12.2026)
@@ -1150,7 +1150,7 @@ Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `l
 - Schritte: Nach CA13 speichern (Bett oder Menü), `mp_lab_ichests` (`saved` hat beide Häuser), Spielstand neu laden (nicht Spiel beenden), `mp_lab_ichests` sofort, dann das Haus betreten.
 - Erwartet: Nach dem Laden `pending` mit den Häusern, spätestens beim ersten Bild im Spiel `rooms` mit den Truhen (die Orte außerhalb werden sofort eingesetzt, das Haus, in dem man steht, nach dem Raumstart).
   Truhe sichtbar, Inhalt gleich, die Truhe ist einmal da (kein Doppel auf derselben Zelle, `rooms` = 1). Stand man im Haus beim Laden: Truhe sofort sichtbar und benutzbar.
-- Ungeprüft, hier prüfen: ob `save.game_loaded` vor oder nach dem Aufbau der Gitter läuft (egal für das Ergebnis, aber im Log `[MOMI-MP]` nach „interior chest not restored“ suchen: darf nicht stehen).
+- Ungeprüft, hier prüfen: ob `save.game_loaded` vor oder nach dem Aufbau der Gitter läuft (egal für das Ergebnis, aber im Log `[MT]` nach „interior chest not restored“ suchen: darf nicht stehen).
 - Ergebnis 07.12.2026: OK. Nach dem Neuladen `pending`, dann `rooms` mit den Truhen, Inhalt gleich, kein Doppel, keine Zeile „interior chest not restored“.
 
 ### CA15 Tageswechsel und Spielneustart (noch nicht im Labor gelaufen)
@@ -1161,7 +1161,7 @@ Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `l
 ### CA16 Der Spieler lädt den Stand, in dem er beim Laden im Haus steht (im Labor gelaufen 07.12.2026)
 - Schritte: Im Haus des Schreiners speichern (Spielstand mit Truhe im selben Raum), Spiel neu starten, Fortsetzen.
 - Erwartet: Spieler startet im Haus, Truhe nach höchstens einem Bild da, mit Bild (Renderer) und Inhalt; keine unsichtbare Truhe, die man nicht öffnen kann; Platzieren daneben geht.
-- Ergebnis 07.12.2026: OK, aber anders als beschrieben (Entwurf, kein Fehler): Ein Spielstand außerhalb des Hauses wird beim Fortsetzen ins Haus verschoben (`deulo_mp_title_home_start`, MpTitle.gml, Absturzschutz); gespeichert wird nur zu Hause. Test: im Haus gespeicherten Stand fortsetzen, Truhe da und benutzbar.
+- Ergebnis 07.12.2026: OK, aber anders als beschrieben (Entwurf, kein Fehler): Ein Spielstand außerhalb des Hauses wird beim Fortsetzen ins Haus verschoben (`mt_title_home_start`, MpTitle.gml, Absturzschutz); gespeichert wird nur zu Hause. Test: im Haus gespeicherten Stand fortsetzen, Truhe da und benutzbar.
 
 ### CA17 Partner sieht und benutzt die Truhe (noch nicht im Labor gelaufen)
 - Schritte: a Host, b Beitretende, beide auf der Farm. a: `goto landens_house_f1`, Truhe setzen, füllen (`mp_lab_chest_set`). b: `goto landens_house_f1`, `mp_lab_find_chest 6`, `mp_lab_chest_get`.
@@ -1328,7 +1328,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 
 ### B12 Kaputter Partnerzustand legt die Geisterfigur nicht lahm
 - Schritte: a und b verbunden. Im Labor in b's `momi_mp/remote.json`-Zulieferung (Relay-Testmodus) einmal `"held": 5` bzw. `"appearance": {"assets": null}` einschleusen, danach wieder normalen Zustand senden; gleichzeitig a eine Pflanze gießen.
-- Erwartet: Auf b kein Absturz, ein Logeintrag `[MOMI-MP] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.
+- Erwartet: Auf b kein Absturz, ein Logeintrag `[MT] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.
 
 ### B13 Versandkiste der Gastspielerin ohne Host
 - Schritte: b allein auf der übernommenen Farm (a hat die Farm geschlossen, b spielt weiter: „Keep playing alone“, Rolle noch „join“). b legt eine Rübe in die Versandkiste und geht schlafen.
@@ -1394,8 +1394,8 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 
 ### TC1 Der Knopf ist da und die anderen Knöpfe stimmen noch
 - Schritte: Spiel a frisch starten, Intro abwarten, `lab.sh shot a tc1-title.png`. Dann `lab.sh click a 960 294` (Continue) NICHT drücken; stattdessen Maus über jeden Knopf und Screenshot (`tc1-hover.png`).
-- Erwartet: Reihenfolge Continue, New Game, Load Game (nur mit Spielständen), Co-op, Settings, Credits, Exit; gleicher Abstand, gleiche Breite und Schrift wie die anderen, Aufschrift „Co-op“; Hover-Rahmen wie bei den anderen. Continue und New Game stehen bei y=294 und y=414 (sieben Knöpfe: das Logo rückt 12 Zeilen hoch, `deulo_mp_title_fit`). In `lab.sh log a 50` steht „title: Co-op button inserted at line N“, keine Warnung „could not add“. Weitere Rückkehr zum Titelbild (Spiel → Menü → „Back to title“): der Knopf ist wieder da, genau einmal.
-- Ergebnis 06.12.2026: Fehler, behoben. Reihenfolge, Breite, Schrift, Hover-Rahmen OK; „Exit“ war bei 1920x1080 unten abgeschnitten (sieben Knöpfe überschreiten die 270 Zeilen des Titel-Canvas), bei 1280x720 auch das Logo oben. Fix: `deulo_mp_title_fit` (683ce0e, 16929ac). Danach OK, Logzeile wie TC8.
+- Erwartet: Reihenfolge Continue, New Game, Load Game (nur mit Spielständen), Co-op, Settings, Credits, Exit; gleicher Abstand, gleiche Breite und Schrift wie die anderen, Aufschrift „Co-op“; Hover-Rahmen wie bei den anderen. Continue und New Game stehen bei y=294 und y=414 (sieben Knöpfe: das Logo rückt 12 Zeilen hoch, `mt_title_fit`). In `lab.sh log a 50` steht „title: Co-op button inserted at line N“, keine Warnung „could not add“. Weitere Rückkehr zum Titelbild (Spiel → Menü → „Back to title“): der Knopf ist wieder da, genau einmal.
+- Ergebnis 06.12.2026: Fehler, behoben. Reihenfolge, Breite, Schrift, Hover-Rahmen OK; „Exit“ war bei 1920x1080 unten abgeschnitten (sieben Knöpfe überschreiten die 270 Zeilen des Titel-Canvas), bei 1280x720 auch das Logo oben. Fix: `mt_title_fit` (683ce0e, 16929ac). Danach OK, Logzeile wie TC8.
 
 ### TC2 Tastatur und Controller
 - Schritte: Titelbild, Maus nicht bewegen. `lab.sh key a Down` bis auf „Co-op“, `lab.sh shot a tc2-sel.png`, `lab.sh key a e`. Danach die Auswahl mit `Down`/`Up`, `Escape`.
@@ -1463,7 +1463,7 @@ Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op g
 
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
 - Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
-- Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).
+- Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `mt_title_attach` verwenden).
 - Ergebnis 06.12.2026: OK. Log a: „watching for the main menu“ → „column over by 12 rows (canvas 270); logo up 12, gaps closed by 0“ → „Co-op button inserted at line 3“; nach Rückkehr zum Titel genau einmal wieder. 1280x720 (b, `settings.window_x/y` in `settings.json`): „column over by 27 rows (canvas 240); logo up 7, gaps closed by 4“, alle sieben Knöpfe und das Logo im Bild (vorher ragten Logo-Oberkante und Exit heraus; Fix 16929ac).
 ## Partner auf der Karte (Zweig feat/mapmarker) – im Labor gelaufen (06.12.2026)
 
@@ -1657,7 +1657,7 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 
 ### F1 Joinerin stürzt nach `npc set_spouse` (Pathfinding.gml:125/135)
 - Schritte: Host `npc set_spouse adeline`, Szene durchklicken, Host zur Farm, Joinerin geht auf 6:10 weiter; dazu Variante Laden (b neu starten).
-- Erwartet: b lebt, höchstens eine Zeile „[MOMI-MP] no map route“, Probe `map_path_none` 1.
+- Erwartet: b lebt, höchstens eine Zeile „[MT] no map route“, Probe `map_path_none` 1.
 - Ergebnis: ohne Fix stürzt b (`No path could be constructed`, Karte hat keine Kante Haus -> Stadt). Mit Fix `map_path_none` 1, b lebt, Laden-Variante 60 s ohne Absturz. Kein Absturz auch mit zusätzlich aufgespieltem 44de502 (Reina `npc set_spouse reina`, b landet auf roommate_schedule, keine „no map route“-Zeile). Nicht einzeln geprüft: `player give_child ellie`, `npc_sync` aus (der Haken ist allgemein).
 - Offen: bei b steht Adeline bis zum Tageswechsel in der Stadt, bei a im Haus.
 

@@ -1,7 +1,7 @@
 // Marriage between the two players: Ask Out, a proposal with the engagement ring, a wedding day picked in the
 // game's calendar, and a short ceremony of our own (MpMarriageShow.gml). Docs: docs/PLAN-MARRY.md.
 // - The bond is ours alone: a record in global.mp_bonds, kept in the mod's own per-save file (MpMenu.gml,
-//   deulo_mp_modsave_data). It never touches ARI.wedding_date, <npc>_status or the wedding scene: a save loaded
+//   mt_modsave_data). It never touches ARI.wedding_date, <npc>_status or the wedding scene: a save loaded
 //   without the mod would marry Juniper (AriUtils.gml:85-87, Mist.gml:1012-1016).
 // - A record belongs to one partner: the partner's character name (pn) and the host's save id (wid). Only the
 //   record that matches the partner we are connected to is active (global.mp_bond); any other stays untouched.
@@ -47,7 +47,7 @@ global.mp_mar  = mp_mar_new();
 
 // ---------------------------------------------------------------- small helpers
 
-function mp_mar_fc() { return __deulo_multiplayer_runtime().fc; }
+function mp_mar_fc() { return __mt_runtime().fc; }
 
 function mp_mar_day_of(_t) { return real(_t) div real(days(1)); }
 
@@ -58,7 +58,7 @@ function mp_mar_pid() {
 
 function mp_mar_toast(_key, _args) {
     if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
-    create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, _args)), MP_MAR_TOAST_FRAMES);
+    create_notification(ANCHOR.wrap_for_local(mt_tr(_key, _args)), MP_MAR_TOAST_FRAMES);
 }
 
 // A villager who is engaged or married to us blocks the bond; dating villagers do not (nothing is cancelled).
@@ -134,7 +134,7 @@ function mp_bond_apply(_b, _wd, _v, _quiet) {
     _o.b = _b; _o.wd = _day; _o.v = _v;
     if !mp_bond_stored(_o) { array_push(global.mp_bonds, _o); }
     if _quiet == true { return true; }
-    var _n = deulo_mp_partner_name();
+    var _n = mt_partner_name();
     if _b == "dating" { mp_mar_toast("dating_now", [_n]); }
     if _b == "engaged" && _day >= 0 { mp_mar_toast("wedding_on", [localize_date(days(_day), false)]); }
     if _b == "married" { mp_mar_toast("married_now", [_n]); }
@@ -165,11 +165,11 @@ function mp_bond_shown() {
 
 function mp_bond_text() {
     var _b = mp_bond_shown();
-    var _n = (_b.pn != "") ? _b.pn : deulo_mp_partner_name();
-    if _b.b == "dating"  { return deulo_mp_tr("bond_dating", [_n]); }
-    if _b.b == "engaged" { return deulo_mp_tr("bond_engaged", [_n, localize_date(days(max(_b.wd, 0)), false)]); }
-    if _b.b == "married" { return deulo_mp_tr("bond_married", [_n]); }
-    return deulo_mp_str("bond_none");
+    var _n = (_b.pn != "") ? _b.pn : mt_partner_name();
+    if _b.b == "dating"  { return mt_tr("bond_dating", [_n]); }
+    if _b.b == "engaged" { return mt_tr("bond_engaged", [_n, localize_date(days(max(_b.wd, 0)), false)]); }
+    if _b.b == "married" { return mt_tr("bond_married", [_n]); }
+    return mt_str("bond_none");
 }
 
 // Per-save file (MpMenu.gml): written only once there is something to remember, so solo saves get no new data.
@@ -264,13 +264,13 @@ function mp_mar_show(_q) {
     var _wed = (_q.q == "w");
     var _key = _wed ? "vow_q" : ((_q.q == "a") ? "ask_out_q" : "propose_q");
     try {
-        var _p = popup_creator(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_q.from])));
+        var _p = popup_creator(ANCHOR.wrap_for_local(mt_tr(_key, [_q.from])));
         _p.create_button(_wed ? "misc_local/mp_vow_no"  : "misc_local/no",  mp_mar_answer, [_q.q, false]);
         _p.create_button(_wed ? "misc_local/mp_vow_yes" : "misc_local/yes", mp_mar_answer, [_q.q, true]);
         _p.spawn();
         _q.pop = _p;
     } catch (_e) {
-        show_debug_message("[MOMI-MP] marriage question failed: " + string(_e));
+        show_debug_message("[MT] marriage question failed: " + string(_e));
         mp_mar_answer(_q.q, false);
     }
 }
@@ -304,7 +304,7 @@ function mp_mar_date_ok(_t) {
     var _keep = ARI.proposal_date;
     ARI.proposal_date = CALENDAR.time;
     var _ok = false;
-    try { _ok = date_eligible_for_wedding(_t); } catch (_e) { show_debug_message("[MOMI-MP] date filter failed: " + string(_e)); }
+    try { _ok = date_eligible_for_wedding(_t); } catch (_e) { show_debug_message("[MT] date filter failed: " + string(_e)); }
     ARI.proposal_date = _keep;
     return _ok;
 }
@@ -355,7 +355,7 @@ function mp_mar_check_wed() {
     var _w = _m.wed;
     if _w == undefined { return; }
     if _w.me == false || _w.they == false {
-        if _w.they == false { mp_mar_toast("not_ready", [deulo_mp_partner_name_start()]); }
+        if _w.they == false { mp_mar_toast("not_ready", [mt_partner_name_start()]); }
         _m.wed = undefined;
         _m.cool = mp_mar_day_of(CALENDAR.time); // a clear No: the next try is tomorrow
         mp_mar_drop_vow_window();
@@ -380,12 +380,12 @@ function mp_mar_ceremony_tick(_day) {
     if _b.b != "engaged" || _b.wd < 0 || _day < _b.wd { return; }
     if _m.wtoast != _day {
         _m.wtoast = _day;
-        mp_mar_toast("wedding_today", [deulo_mp_partner_name()]);
+        mp_mar_toast("wedding_today", [mt_partner_name()]);
     }
     if !mp_is_host() || _m.cool == _day || _fc < _m.retry || _m.inq != undefined || _m.show != undefined
         || !mp_partner_awake() || !mp_mar_idle() || !mp_mar_near() { return; }
     _m.wed = { f: _fc, me: undefined, they: undefined };
-    _m.inq = { q: "w", from: deulo_mp_partner_name(), f: _fc };
+    _m.inq = { q: "w", from: mt_partner_name(), f: _fc };
     mp_emit_event({ k: "mpq", q: "w", to: mp_mar_pid(), from: string(ARI.name) });
 }
 
@@ -405,14 +405,14 @@ function mp_marriage_tick() {
     var _m = global.mp_mar;
     var _fc = mp_mar_fc();
     try { mp_mar_show_tick(); } catch (_es) { // a failing step must never leave the screen black or the player frozen
-        show_debug_message("[MOMI-MP] ceremony tick failed: " + string(_es));
+        show_debug_message("[MT] ceremony tick failed: " + string(_es));
         mp_mar_show_end(true);
     }
     var _ready = mp_bond_ready();
     mp_mar_reconcile();
     if _m.out != undefined && _fc - _m.out.f > MP_MAR_ASK_FRAMES {
         _m.out = undefined;
-        mp_mar_toast("no_answer", [deulo_mp_partner_name_start()]);
+        mp_mar_toast("no_answer", [mt_partner_name_start()]);
     }
     if _m.inq != undefined { mp_mar_inq_tick(); }
     if _fc - _m.poll < MP_MAR_POLL_FRAMES { return; }
@@ -428,7 +428,7 @@ function mp_marriage_tick() {
     if global.mp_bond.b == "married" && _m.show == undefined && mp_partner_awake() && mp_mar_idle() {
         if _m.greet != _day {
             _m.greet = _day;
-            mp_mar_toast("morning_greet", [deulo_mp_partner_name()]);
+            mp_mar_toast("morning_greet", [mt_partner_name()]);
             obj_ari.bark_emitter.emit(BarkId.Heart, BarkType.Speech);
         }
         mp_mar_gift_tick(_day);
@@ -458,7 +458,7 @@ function mp_marriage_on_event(_ev, _pid) {
                 mp_emit_event({ k: "mpr", to: string(_pid), q: _q, y: false });
             } else {
                 if _q == "w" { _m.wed = { f: mp_mar_fc(), me: undefined, they: undefined }; }
-                _m.inq = { q: _q, from: string(_ev[$ "from"] ?? ((_q == "w") ? deulo_mp_partner_name() : deulo_mp_partner_name_start())),
+                _m.inq = { q: _q, from: string(_ev[$ "from"] ?? ((_q == "w") ? mt_partner_name() : mt_partner_name_start())),
                            f: mp_mar_fc() };
             }
         } else if _q == "w" {
@@ -468,7 +468,7 @@ function mp_marriage_on_event(_ev, _pid) {
                     _m.wed = undefined;
                     _m.retry = mp_mar_fc() + MP_MAR_RETRY_FRAMES;
                     mp_mar_drop_vow_window();
-                    mp_mar_toast("busy", [deulo_mp_partner_name_start()]);
+                    mp_mar_toast("busy", [mt_partner_name_start()]);
                 } else {
                     _m.wed.they = (_ev[$ "y"] == true);
                     mp_mar_check_wed();
@@ -480,11 +480,11 @@ function mp_marriage_on_event(_ev, _pid) {
                 mp_bond_apply(_ev[$ "nb"], _ev[$ "nwd"], _ev[$ "nv"]);
                 if _q == "p" { _m.cal = true; }
             } else {
-                mp_mar_toast(_ev[$ "bz"] == true ? "busy" : "not_ready", [deulo_mp_partner_name_start()]);
+                mp_mar_toast(_ev[$ "bz"] == true ? "busy" : "not_ready", [mt_partner_name_start()]);
             }
         }
     } catch (_e) {
-        show_debug_message("[MOMI-MP] marriage event " + _ev.k + " failed: " + string(_e));
+        show_debug_message("[MT] marriage event " + _ev.k + " failed: " + string(_e));
     }
     _m.poll = mp_mar_fc() - MP_MAR_POLL_FRAMES; // the 30-frame block (calendar, ceremony) runs in this same tick, right after the apply
     return true;

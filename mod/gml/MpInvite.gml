@@ -19,22 +19,22 @@ function mp_invite_name(_name) {
 
 // The row's label of the list's value: the popup passes the row number (as text) back to us.
 function mp_invite_label(_v) {
-    var _e = __deulo_multiplayer_runtime()[$ "inv_rows"][$ _v];
+    var _e = __mt_runtime()[$ "inv_rows"][$ _v];
     return is_struct(_e) ? _e.label : "";
 }
 
 function mp_invite_open() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _f    = try_read_json_file(mp_dir() + "/steam_friends.json", undefined, false);
     var _list = is_struct(_f) ? _f[$ "friends"] : undefined;
     var _rows = {};
     var _ids  = [];
-    if (is_array(_list) && deulo_mp_is_number(_f[$ "rev"])) {
+    if (is_array(_list) && mt_is_number(_f[$ "rev"])) {
         for (var _i = 0; _i < array_length(_list) && array_length(_ids) < MP_INVITE_MAX_LIST; _i++) {
             var _e = _list[_i];
             if (!is_struct(_e) || !is_string(_e[$ "name"])) { continue; }
             var _name = mp_invite_name(_e.name);
-            _rows[$ string(_i)] = { name: _name, label: (_e[$ "playing"] == true) ? deulo_mp_tr("invite_in_game", [_name]) : _name };
+            _rows[$ string(_i)] = { name: _name, label: (_e[$ "playing"] == true) ? mt_tr("invite_in_game", [_name]) : _name };
             array_push(_ids, string(_i));
         }
     }
@@ -44,7 +44,7 @@ function mp_invite_open() {
     _rt.inv_rows = _rows;
     _rt.inv_rev  = _f.rev;
     create_options_popup(
-        ANCHOR.wrap_for_local(deulo_mp_str("popup_invite")),
+        ANCHOR.wrap_for_local(mt_str("popup_invite")),
         ListFromArray(_ids),
         mp_invite_label,
         mp_invite_pick,
@@ -53,7 +53,7 @@ function mp_invite_open() {
 }
 
 function mp_invite_pick(_v) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _e  = _rt[$ "inv_rows"][$ _v];
     if (!is_struct(_e)) { return; }
     var _seq = max(floor(current_time()), (_rt[$ "inv_seq"] ?? 0) + 1); // never repeats, also after a restart of the game
@@ -64,7 +64,7 @@ function mp_invite_pick(_v) {
 
 // Every 30 frames while a role is on (mp_presence_poll): the relay's answer to the last invitation, or silence after five seconds.
 function mp_invite_ack_tick() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _w  = _rt[$ "inv_wait"];
     if (_w == undefined) { return; }
     var _a = try_read_json_file(mp_dir() + "/steam_invite_ack.json", undefined, false);
@@ -81,9 +81,9 @@ function mp_invite_ack_tick() {
 
 // Every frame while the role is off (mp_presence_off). Nothing happens unless the Steam box is ticked.
 function mp_invite_off_tick() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     _rt.inv_wait = undefined;
-    if (!deulo_mp_steam_enabled()) { return; }
+    if (!mt_steam_enabled()) { return; }
     var _now = current_time();
     if (_now >= (_rt[$ "inv_alive_at"] ?? 0)) {
         _rt.inv_alive_at = _now + MP_INVITE_ALIVE_MS;
@@ -93,26 +93,26 @@ function mp_invite_off_tick() {
     _rt.inv_poll_at = _now + MP_INVITE_POLL_MS;
     if (!instance_exists(obj_ari) || mp_presence_blocked()) { return; }
     var _f = try_read_json_file(mp_dir() + "/steam_invite.json", undefined, false);
-    if (!is_struct(_f) || !deulo_mp_is_number(_f[$ "seq"]) || !is_string(_f[$ "from"]) || _f.seq == (_rt[$ "inv_seen"] ?? -1)) { return; }
+    if (!is_struct(_f) || !mt_is_number(_f[$ "seq"]) || !is_string(_f[$ "from"]) || _f.seq == (_rt[$ "inv_seen"] ?? -1)) { return; }
     _rt.inv_seen = _f.seq; // once per invitation, whatever she answers
     var _from = mp_invite_name(_f.from);
     // Without a token in the invitation (a click on "Join Game") the invite code is still needed.
     var _need_code = (_f[$ "token"] != true && string(_rt[$ "join_code"] ?? "") == "");
     mp_presence_popup(
-        deulo_mp_tr("join_invite_title", [_from]),
-        _need_code ? deulo_mp_tr("join_invite_code", [_from]) : deulo_mp_tr("join_invite_body", [_from]),
-        deulo_mp_str("join_invite_no"), mp_invite_decline, [_f.seq],
-        deulo_mp_str("join_invite_yes"), _need_code ? mp_invite_ask_code : mp_invite_accept, [_f.seq]);
+        mt_tr("join_invite_title", [_from]),
+        _need_code ? mt_tr("join_invite_code", [_from]) : mt_tr("join_invite_body", [_from]),
+        mt_str("join_invite_no"), mp_invite_decline, [_f.seq],
+        mt_str("join_invite_yes"), _need_code ? mp_invite_ask_code : mp_invite_accept, [_f.seq]);
 }
 
 // "Join" without a code: the same code box as the Co-op menu, then the join (nothing happens when she cancels).
 function mp_invite_ask_code(_seq) {
-    deulo_mp_text_popup("popup_join_code", "", mp_invite_code_entered, [_seq]);
+    mt_text_popup("popup_join_code", "", mp_invite_code_entered, [_seq]);
 }
 
 function mp_invite_code_entered(_text, _seq) {
-    deulo_mp_apply_join_code(_text);
-    if (string(__deulo_multiplayer_runtime()[$ "join_code"] ?? "") == "") { return; }
+    mt_apply_join_code(_text);
+    if (string(__mt_runtime()[$ "join_code"] ?? "") == "") { return; }
     mp_invite_accept(_seq);
 }
 
@@ -127,7 +127,7 @@ function mp_invite_accept(_seq) {
     // The relay drops the file when the invitation runs out (ten minutes): then there is nothing to join.
     var _f = try_read_json_file(mp_dir() + "/steam_invite.json", undefined, false);
     if (!is_struct(_f) || _f[$ "seq"] != _seq) { mp_mar_toast("status_invite_expired", []); return; }
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     _rt.invite = _seq;
-    deulo_mp_set_role("join");
+    mt_set_role("join");
 }

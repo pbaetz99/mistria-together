@@ -75,7 +75,7 @@ Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save
 
 ## 06.12.2026 – Spielstand-Marken und Farmname des Hosts (feat/title-hostdecides)
 
-- Neu `MpSaves.gml`: Load Game zeigt „Co-op host“ / „Co-op guest“ / „Backup“ hinter dem Namen (MMAPI-Datei je Farm, Regel `deulo_mp_save_adopted` aus MpMenu geteilt), Cursor des Hosts im Co-op-Ablauf auf seiner neuesten Co-op-Zeile, Farmname-Feld der Joinerin gesperrt. `MpWorld.gml`: `farm_name` im Header, geprueft uebernommen (`mp_world_farm_name`). `MpTitle.gml`: Joinerin startet mit ihrem neuesten Co-op-guest-Stand, sonst New Game. Texte `save_tag_*` in eng.toml. Labor SG1-SG8, TC9f/g offen.
+- Neu `MpSaves.gml`: Load Game zeigt „Co-op host“ / „Co-op guest“ / „Backup“ hinter dem Namen (MMAPI-Datei je Farm, Regel `mt_save_adopted` aus MpMenu geteilt), Cursor des Hosts im Co-op-Ablauf auf seiner neuesten Co-op-Zeile, Farmname-Feld der Joinerin gesperrt. `MpWorld.gml`: `farm_name` im Header, geprueft uebernommen (`mp_world_farm_name`). `MpTitle.gml`: Joinerin startet mit ihrem neuesten Co-op-guest-Stand, sonst New Game. Texte `save_tag_*` in eng.toml. Labor SG1-SG8, TC9f/g offen.
 
 ## 06.12.2026 – Titel-Co-op: Host entscheidet (feat/title-hostdecides)
 
@@ -118,8 +118,8 @@ Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save
 
 ## 06.12.2026 – hotfix/title-crash: Absturz beim Fortsetzen (obj_wishing_well.gml:65)
 
-- Live beim Host: Titel, Co-op > Open my farm, Partnerin verbindet, Continue -> „Executing a swap to 'eastern_road'“ -> bad object `undefined` in obj_wishing_well.gml:65. Ursache: Die Mod-Sicherung (`deulo_mp_hard_save`, MpMenu.gml) und das Joiner-Autosave (`mp_joiner_autosave`, MpDay.gml) schrieben den Spielstand mit dem aktuellen Ort. Continue betritt den Raum des neuesten Stands, bevor `Game`/`CALENDAR` existieren (Setup.gml:349-366); außer im Haus liest dort ein Raumobjekt CALENDAR. Vanilla speichert nur im Haus.
-- Fix: `mp_save_position` (MpDay.gml): im Haus der Platz, sonst `player_wake_position` (Bett). Am Titel prüft `deulo_mp_title_enter_game` (MpTitle.gml, umhüllt `enter_game` des Titelmenüs: Continue, Load Game, Autostart) den Stand; liegt er außerhalb des Hauses, startet er an `player_home_safe_position` (184, 244/308), Log „title: save starts at …, moved into the house“.
+- Live beim Host: Titel, Co-op > Open my farm, Partnerin verbindet, Continue -> „Executing a swap to 'eastern_road'“ -> bad object `undefined` in obj_wishing_well.gml:65. Ursache: Die Mod-Sicherung (`mt_hard_save`, MpMenu.gml) und das Joiner-Autosave (`mp_joiner_autosave`, MpDay.gml) schrieben den Spielstand mit dem aktuellen Ort. Continue betritt den Raum des neuesten Stands, bevor `Game`/`CALENDAR` existieren (Setup.gml:349-366); außer im Haus liest dort ein Raumobjekt CALENDAR. Vanilla speichert nur im Haus.
+- Fix: `mp_save_position` (MpDay.gml): im Haus der Platz, sonst `player_wake_position` (Bett). Am Titel prüft `mt_title_enter_game` (MpTitle.gml, umhüllt `enter_game` des Titelmenüs: Continue, Load Game, Autostart) den Stand; liegt er außerhalb des Hauses, startet er an `player_home_safe_position` (184, 244/308), Log „title: save starts at …, moved into the house“.
 - Labor 3: vorher nachgestellt (Sicherung an der eastern_road, Absturz identisch), nachher Continue -> player_home, Spielstand geladen, Joinerin bekommt die Welt (26/26). Neue Sicherung an der eastern_road steht auf player_home (120,124). Auch 5.2.0-beta3.x schreibt so (seit der Basis 293aba0), dort ohne Titel-Co-op.
 ## 06.12.2026 – fix/steam-release: Steam lässt nach dem Spiel schneller los
 
@@ -157,7 +157,7 @@ Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren:
 - Konflikte: `MODLOG.md` (beide Seiten); `MpProgress.gml` (Anschlagbrett des Hosts dreimal unabhängig gebaut: ein `board`-Schlüssel mit `undefined`-Prüfung bleibt); `MpMenu.gml` (gleicher Code, Kommentar); `MpPresence.gml` („can't reach the farm“: 01610c1 schließt das Fenster bei der Rückkehr, offen oder noch ausstehend; aus 9b4f26c bleibt `mp_presence_alone`, das „Keep playing alone“ ignoriert, wenn der Partner schon zurück ist, für das Fenster „closed the farm“); `MpLab.gml` (Laborhelfer beider Seiten, `mp_lab_bag` war doppelt, die Fassung mit Platznummern bleibt); `MpItems.gml` (Doppel-Platzieren und Doppel-Ernte nebeneinander); `MpMutations.gml` (Gebäude des Hosts passt nicht: dieselbe Weltkopie-Anfrage zweimal gebaut, `mp_bspawn_missed` bleibt, es deckt besetzte Zelle und nicht übernommenes Gebäude ab); `MpNpc.gml` (`mp_npc_unfollow`: `mp_npc_drop` aus lab7 statt `instance_destroy`, `interrupt_npc` und der Tür-Zweig aus lab6 bleiben; keine neue Logik).
 - Dorfbewohner-Sync standardmäßig aus (`npc_sync` fehlt = aus, `true` schaltet ihn ein): mit ihm stürzte das Spiel der Joinerin beim Raumwechsel in der Stadt ab; er wird neu gebaut und vorher unter Last geprüft. **L-N1** (Ursachenanalyse 06.12.2026): 311aff7 (lab6, Tür-Zweig in `mp_npc_unfollow` ruft `mp_npc_adopt(…, true, false)`) und 74ff5bb (lab8, `mp_npc_adopt` kehrt bei `_dloc && _w.ar == 0 && !_dsch` sofort zurück) heben sich gemeinsam auf, der lab6-Türabsturz ist mit eingeschaltetem Sync wieder möglich. Beide stehen textlich drin; nicht einschalten, bevor der Neubau das löst.
 - Der Host kann den Einladungscode nicht mehr mit „-“ oder „none“ löschen (Review zu 3de49b0, eine Farm ohne Code öffnet nicht); Joiner dürfen weiter löschen.
-- Version 5.2.0-beta4 in `manifest.json` und `DEULO_MP_VERSION`.
+- Version 5.2.0-beta4 in `manifest.json` und `MT_VERSION`.
 - Update-Weg von 5.2.0-beta3.4 mit bestehendem Spielstand im Labor geprüft (`tests/lab/runs/2026-12-06-upgrade.md`), dabei Fixes 0e1b540 (erstes Beitreten nach dem Update behält die Sicherung der eigenen Farm) und 8cb438e (Farm ohne Code bekommt einen starken).
 - Prüfstand: `tools/gmlcheck.sh` GML OK 24 Dateien, Aufruf-Prüfung OK; Relay Release-Build 0 Warnungen, 0 Fehler; Tests 539 Modul- und 17 Integrationstests grün.
 - Offen: der zusammengeführte Stand ist als Ganzes nicht im Labor gelaufen (nur die einzelnen Spuren); gemischte Versionen, echter Steam-Weg, Windows (PowerShell nur statisch geprüft) und echtes Auto-Update nicht geprüft; Logzeile „we lost our path“ der Joinerin beim Raumwechsel aus der Stadt (kam vom Dorfbewohner-Sync); L-N1 und der Rest der Ursachenanalyse für den Neubau des Sync.
@@ -224,7 +224,7 @@ Zwei Zweige mit --no-ff nach release/5.2-beta4: feat/sechard, dann feat/autoupda
 
 Vier Zweige mit --no-ff nach release/5.2-beta4: feat/titlecoop, feat/mapmarker, feat/steam-invite, feat/perf2 (in dieser Reihenfolge, nach jedem Merge gmlcheck, Release-Build und Tests).
 - Port belegt (titlecoop gegen 3cdaa22): beide Fassungen setzen `port_busy` in `RelayHost.RunAsync`; Beta-4-Fassung behalten (eine Stelle, ein Locale-Schlüssel `status_port_busy`, Beta-4-Text), `RelayHostTests` des titlecoop-Zweigs läuft weiter. In `eng.toml` bleibt auch `status_error` der Beta-4-Fassung („Trying again...“).
-- `MpMenu.gml`: titlecoop (Weltkopie-Reste, `backup_due`) und Beta 4 beide behalten; Fehlerliste in `deulo_mp_status_format` um `port_busy`, `unreachable_steam` und `invite_expired` ergänzt; `_d` wird einmal gelesen.
+- `MpMenu.gml`: titlecoop (Weltkopie-Reste, `backup_due`) und Beta 4 beide behalten; Fehlerliste in `mt_status_format` um `port_busy`, `unreachable_steam` und `invite_expired` ergänzt; `_d` wird einmal gelesen.
 - `AutoRelay.cs` (steam-invite): Trim der Adresse der Beta-4-Fassung und `invite`/`waits` im Vergleichstupel zusammen; Einladungsbeitritt nutzt die getrimmte Adresse nur im Normalfall.
 - `eng.toml` (steam-invite): Beta-4-Text von `status_steam_off` plus `status_steam_waiting` und `status_invite_expired`.
 - `MpMutations.gml` (perf2): Beta 4 hat den Ereignisrumpf in `mp_apply_one_event` ausgelagert (mit try/catch); `mp_grid_flush()` vor dem Anwenden eines Ereignisses auf der aktuellen Karte dort eingefügt, die Schleife bleibt die der Beta-4-Fassung.
@@ -250,8 +250,8 @@ Relay: JSON-Paket 1 MiB statt 4; UDP-Joiner bekommt den Partnerzustand nur bei �
 Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Release` 0 Warnungen, `dotnet test` 225 Modul- und 17 Integrationstests grün). **Im Spiel ist nichts davon gelaufen** (Labor belegt). Sechs Befunde aus dem Review des Titel-Ablaufs, je ein Commit:
 - Host ohne Einladungscode und Joiner mit Code konnten sich nie finden (das Relay schlüsselt die Verbindung auf den Code, `RelayProtocol.KeyFor`): „Open my farm“ fragt jetzt wie „Join a farm“ nach dem Code, wenn keiner gespeichert ist (`popup_join_code_host`). Beide Seiten haben damit immer einen Code.
 - Die Texteingabefenster für Adresse und Code lassen sich mit Esc, B oder Klick daneben schließen (`manual_exit_listening = true`); dann wird nichts gespeichert und der Ablauf endet ohne Rolle. Die unberührte Vorgabe `127.0.0.1` wird nicht mehr als Startwert angeboten.
-- Alte Weltkopie: Das Relay schreibt `world_snapshot.json` plus `mp_apply_world` in den Ordner des Joiners, auch wenn das Spiel noch auf dem Titel steht; „Back“ ließ beides liegen und der nächste Beitritt (Tage später, anderer Host) hätte die alte Welt übernommen. `deulo_mp_set_role` löscht beide Dateien, wenn eine Join-Sitzung beginnt oder endet (nicht beim Wiederherstellen der Rolle mit dem Spielstand).
-- Backup des Hosts: Auf dem Titel gibt es noch keine Welt zu sichern; die Sicherung war still entfallen. Jetzt merkt sich `deulo_mp_set_role` die Schuld (`backup_due`) und `deulo_mp_backup_due` (aus dem Takt, MpBoot) schreibt sie im ersten Bild ohne Ladeblende oder Szene. Gilt auch für den Joiner (idempotent, `mp_world_apply` findet dann „backup exists“).
+- Alte Weltkopie: Das Relay schreibt `world_snapshot.json` plus `mp_apply_world` in den Ordner des Joiners, auch wenn das Spiel noch auf dem Titel steht; „Back“ ließ beides liegen und der nächste Beitritt (Tage später, anderer Host) hätte die alte Welt übernommen. `mt_set_role` löscht beide Dateien, wenn eine Join-Sitzung beginnt oder endet (nicht beim Wiederherstellen der Rolle mit dem Spielstand).
+- Backup des Hosts: Auf dem Titel gibt es noch keine Welt zu sichern; die Sicherung war still entfallen. Jetzt merkt sich `mt_set_role` die Schuld (`backup_due`) und `mt_backup_due` (aus dem Takt, MpBoot) schreibt sie im ersten Bild ohne Ladeblende oder Szene. Gilt auch für den Joiner (idempotent, `mp_world_apply` findet dann „backup exists“).
 - Relay: `net.Start` lieferte bei belegtem Port false und der Host meldete trotzdem „listening“; die Warteseite zeigte dauerhaft „Waiting for your partner...“. Jetzt `error`/`port_busy`, Rückgabe 1 (AutoRelay startet beim nächsten Schreiben der Steuerdatei neu); Text `status_port_busy`, Unit-Test `RelayHostTests`.
 - Joiner zuerst ist auf dem Titel der Normalfall: statt „Can't reach the farm. Check the address...“ sagt die Warteseite „Can't see the farm yet. Your partner needs to choose Open my farm...“ (`title_wait_open`, nur Titel, nur Joiner, nur bei `unreachable`). Der Reiter in den Einstellungen behält den alten Text. Nicht gemacht: Wiederholabstand des Relays (bis 10 s) kürzen; nach „Open my farm“ kann der Text bis zu etwa 15 s stehen bleiben.
 - Live-relevant für 5.2.0-beta3.2 (Code, den beide gerade spielen): alte Weltkopie beim Rollenwechsel, `port_busy` im Relay. Alles andere betrifft nur den Titel-Ablauf dieses Zweigs.
@@ -260,11 +260,11 @@ Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Re
 ## 06.12.2026 – Co-op im Hauptmenü (Zweig feat/titlecoop, Basis release/5.2-beta3 plus Co-op-Reiter ohne Advanced-Schalter, 5.2.0-beta3.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: GML OK 21 Dateien, Aufruf-Prüfung OK). **Im Spiel ist nichts davon gelaufen**: das Labor war belegt (ihr spielt gerade), kein Spielstart, kein MMAPI, kein Deploy.
-Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken in `MpMenu.gml` (Titelzweig von `deulo_mp_on_menu_opened`, `status_data` in `deulo_mp_status_refresh`, Textschlüssel `misc_local/mp_title_coop`), Felder `status_data`/`tflow` in `MpBoot.gml`, sechs Texte `title_*` in `eng.toml`, `lab.sh coop`.
+Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken in `MpMenu.gml` (Titelzweig von `mt_on_menu_opened`, `status_data` in `mt_status_refresh`, Textschlüssel `misc_local/mp_title_coop`), Felder `status_data`/`tflow` in `MpBoot.gml`, sechs Texte `title_*` in `eng.toml`, `lab.sh coop`.
 - Neu auf dem Titelbild: Knopf „Co-op“ auf dem Platz von „Settings“. Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite („Waiting for your partner...“ / „Looking for the farm...“, dann „Your partner joined.“ / „Connected to your partner's farm.“) → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“ → Spiel. „Continue“ usw. tippen den echten Titelknopf an (`ANCHOR.tap_node`), Spielprüfungen und Ladeablauf bleiben die des Spiels.
 - „Join a farm“ ohne gespeicherte Adresse oder ohne Code fragt mit den Texteingabefenstern des Spiels nach (dieselben Funktionen wie der Co-op-Reiter). Der Reiter in den Einstellungen bleibt für die Feineinstellungen.
 - „Back“, Esc, B oder Klick daneben: Rolle zurück auf Solo, sonst nichts. Wer nie „Co-op“ drückt, merkt nichts.
-- Technik: Der Mod-Takt läuft auf dem Titel nicht (nur Game begin_step). Ein Beobachter-Knoten unter der Titel-Leinwand (think-Callback) wartet auf `button_root` und `allow_skipping == false`, fügt den Knopf einmal ein (Zeile in `pilot.map` per `array_insert`, untere Knöpfe um Schritt 30 nach unten) und treibt danach den Ablauf (Popups folgen erst, wenn `ANCHOR.popup_is_open()` false ist). Die Warteseite liest `mp_status.json` alle 15 Bilder selbst (`deulo_mp_status_refresh`, jetzt mit `status_data`) und zählt den Status nur, wenn seine `role` zur Wahl passt. Ohne passenden Status nach 180 Bildern: „Co-op helper isn't running“.
+- Technik: Der Mod-Takt läuft auf dem Titel nicht (nur Game begin_step). Ein Beobachter-Knoten unter der Titel-Leinwand (think-Callback) wartet auf `button_root` und `allow_skipping == false`, fügt den Knopf einmal ein (Zeile in `pilot.map` per `array_insert`, untere Knöpfe um Schritt 30 nach unten) und treibt danach den Ablauf (Popups folgen erst, wenn `ANCHOR.popup_is_open()` false ist). Die Warteseite liest `mp_status.json` alle 15 Bilder selbst (`mt_status_refresh`, jetzt mit `status_data`) und zählt den Status nur, wenn seine `role` zur Wahl passt. Ohne passenden Status nach 180 Bildern: „Co-op helper isn't running“.
 - Klickkarte: „Co-op“ (960,526) ist **geschätzt** (Continue 340, New Game 402, Load Game 464, Schritt 62); mit `lab.sh shot` messen und `tools/lab.sh coop` nachtragen.
 - Offen, nur im Spiel prüfbar: Zeitpunkt des Hooks `ui.menu_opened` gegenüber `setup_main_screen` (der Beobachter deckt beide Fälle ab, steht aber nicht belegt fest); ob `array_insert` auf `pilot.map` die Richtungssteuerung sauber hält; Knopfposition bei kleinen Auflösungen; Abbruchverhalten von Texteingabe (Steam-Tastatur) und Mehrfachauswahl; „New Game“ mit gewählter Rolle bis ins Spiel; ob „Continue“ einen Moment gesperrt ist (dann fragt die Auswahl nach 30 Bildern erneut). Tests: tests/lab/TESTS.md TC1 bis TC8.
 - Berichtigt: PLAN-NATIVE.md behauptete, der Mod-Takt laufe auf dem Titel. Er läuft dort nicht.
@@ -282,7 +282,7 @@ Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel ge
 
 - Wunsch: „man soll sich auf der minimap sehen“. Gemeint ist die Karte im Tagebuch (Taste M, `MapMenu.gml`); eine Minimap im HUD gibt es im Spiel nicht.
 - Wie das Spiel Symbole setzt: keine Pixelkarte, sondern „Hubs“ je Kartenseite (`MAP_HUBS`). `MapMenu.find_hub_for(hubs, LocationPosition, pq, seite)` wählt den Hub: Außenhub nach Abstand zur Position, Innenräume über die Liste `locations` des Hubs. Das Spiel nimmt dasselbe für das eigene Symbol, Dorfbewohner, Haustier und Kinder. Die Symbole eines Hubs liegen in einem Raster (11 px je Platz) und werden bei jedem `select_location` neu gebaut (alle Hub-Knoten werden freigegeben).
-- Änderung: neue Datei `mod/gml/MpMap.gml` und eine Zeile in `deulo_mp_on_menu_opened` (`MpMenu.gml`: `Menu.Map` ruft `mp_map_on_opened`).
+- Änderung: neue Datei `mod/gml/MpMap.gml` und eine Zeile in `mt_on_menu_opened` (`MpMenu.gml`: `Menu.Map` ruft `mp_map_on_opened`).
   - Der Hook setzt einen Beobachterknoten (`ANCHOR.positional` auf `grid`) mit Think-Callback; er hängt am Menü und wird mit ihm freigegeben. Rolle `off`: es wird nichts angelegt.
   - Je Bild: `mp_map_hub` ruft `find_hub_for` mit dem Stand der Partnerin (`global.mp_partner`: `location_id`, `x`, `y`; nur wenn `mp_presence_state().cur == 1`). Ist der Hub ein anderer als der des Symbols, oder wurde das Symbol freigegeben (Seitenwechsel), wird es neu gebaut. Gebäude und andere Gebiete ergeben sich wie beim eigenen Symbol aus dem Hub; liegt sie nicht auf der gezeigten Seite, gibt es kein Symbol.
   - Symbol: `spr_ui_generic_icon_npc_small_player`, mit `mp_indicator_color("up")` (Grün der HUD-Anzeige) getönt. `mp_map_layout` legt die Symbole des Hubs wie das Spiel (`MapMenu.gml:199-236`) neu, mit dem Symbol der Partnerin als letztem; beim Entfernen rücken die anderen wieder zusammen.
@@ -290,7 +290,7 @@ Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel ge
 - Je Bild wird nichts angelegt: LocationPosition des Wächters und die Prioritätsschlange (global.mp_map_q) werden wiederverwendet.
 - Nicht gebaut: Einstellung zum Abschalten, Symbol der Partnerin in der Mine (die Mine hat keinen Kartenpunkt, auch nicht für das eigene Symbol), neue Texte (nur ihr Name).
 - Geprüft: `tools/gmlcheck.sh` (Syntax und Aufrufe) ok. Im Spiel nichts gelaufen; Labortests `tests/lab/TESTS.md` MM1 bis MM6.
-- Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`deulo_mp_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
+- Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`mt_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
 - Ungeprüft: ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
 
 ## 06.12.2026 – Steam-Einladung: Prüfrunde (Zweig feat/steam-invite, nur offline: `tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test` 279 + 17)
@@ -469,7 +469,7 @@ Nur offline gebaut (`tools/gmlcheck.sh`: 19 Dateien ok). **Im Spiel ist nichts d
   Text, Farbe und Größe werden nur bei Änderung von Art oder Name gesetzt. Kein neuer Dateizugriff.
 - Farben aus dem Spiel: grün 92/201/123 (`perk_vfx.stamina_flash`, fiddle/misc.toml:545), bernstein 255/206/74 (Gold-Zuwachs, InfoHudMenu.gml:362), grau 145/121/138 (Einstellungs-Trenner, SettingsMenu.gml:94).
   Platte `spr_ui_hud_quest_toast_box`, Schrift `COMMON_LUT`, Punkt aus zwei `spr_pixel_nine_slice`-Balken (5x3 und 3x5): keine neue Grafik.
-- Einstellung: Kästchenzeile „Show partner status“ im Co-op-Reiter (nur bei Rolle ungleich Solo, unter „Play over Steam“), Schlüssel `show_status` in der Mod-Konfiguration, Standard an, fehlender Schlüssel gilt als an. Gleiche Zeilenart wie die übrigen (`deulo_mp_checkbox_row`).
+- Einstellung: Kästchenzeile „Show partner status“ im Co-op-Reiter (nur bei Rolle ungleich Solo, unter „Play over Steam“), Schlüssel `show_status` in der Mod-Konfiguration, Standard an, fehlender Schlüssel gilt als an. Gleiche Zeilenart wie die übrigen (`mt_checkbox_row`).
 - Texte (`eng.toml`): `row_show_status`, `ind_partner`, `ind_lost`, `ind_wait`, `ind_look`. „Looking for the farm...“ und „Reconnecting...“ wie die vorhandenen Texte (`status_connecting`, `toast_lost`).
 - Geändert: `MpPresence.gml` (Abschnitt „connection indicator“, `mp_presence_off` blendet aus), `MpBoot.gml` (ein Aufruf je Bild), `MpMenu.gml` (Konfiguration, Zeile), `eng.toml`.
 - Ungeprüft: ob `bottom_backplate` mit den Kindknoten wie erwartet ausgerichtet ist (`BottomOut`, `RightIn`) und ob die Platte bei Höhe 15 (ohne Essenz) das Taschen-Symbol berührt; `text.measure()` im selben Bild nach `set_text`;
@@ -503,8 +503,8 @@ Im Spiel nichts gelaufen; Tests CA13 bis CA22 in tests/lab/TESTS.md, alle offen.
 ### Änderung
 - `MP_CHESTS_NPC_INTERIORS = true`. Die Orte werden NICHT mehr serialisierbar gemacht (`mp_chests_patch` setzt `serializable` nicht mehr); sie bekommen nur die Truhen-Erlaubnis. Der Mod führt sie in `global.mp_ich_locs`.
 - Ablage: der Sidecar des Mods je Spielstand (`mmapi_modsave`, Schlüssel `ichests`, wie `bonds`): je Ort die Einträge `{obj, invs}`, das ist genau das, was `create_grid_object_serialization_data` für `fspawn` liefert
-  (Objekt, Zelle, Drehung, volle Belegung). Geschrieben bei jedem Speichern des Spiels (Hauptpfad `deulo_mp_modsave_data(true)`). Ohne Mod bleibt die Datei unberührt, die Truhen kommen mit dem Mod zurück.
-- Der Sidecar eilt dem Spielstand nie voraus: der Rollenwechsel schreibt `deulo_mp_modsave_data(false)`, also den Stand der letzten Speicherung. Grund: nach einem Absturz mit älterem Spielstand kämen die Truhen samt Inhalt sonst doppelt.
+  (Objekt, Zelle, Drehung, volle Belegung). Geschrieben bei jedem Speichern des Spiels (Hauptpfad `mt_modsave_data(true)`). Ohne Mod bleibt die Datei unberührt, die Truhen kommen mit dem Mod zurück.
+- Der Sidecar eilt dem Spielstand nie voraus: der Rollenwechsel schreibt `mt_modsave_data(false)`, also den Stand der letzten Speicherung. Grund: nach einem Absturz mit älterem Spielstand kämen die Truhen samt Inhalt sonst doppelt.
   Nicht umgesetzt: „bei jeder Truhenänderung schreiben“ (siehe oben); die Änderung steht im Speicher und im Abgleich, in der Datei erst beim Speichern.
 - Wiederherstellen: `mp_ich_tick` (jedes Bild, billig solange nichts wartet). Ein Ort wird gefüllt, sobald sein Gitter steht: ein Ort, in dem der Spieler nicht ist, sofort; der Ort des Spielers erst nach dem Raumstart
   (`node_counter > 0`), sonst bekäme der Knoten keinen Renderer. Eingesetzt über `grid.load_objects` (wie `fspawn`), mit `global.mp_chests_apply`, damit der Wächter nicht urteilt.
@@ -598,7 +598,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   danach Vergleich und Löschprüfung, alles im selben Tick. Kosten wachsen mit der Zahl der Weltfakten (Tausende), das ist der Ausreißer. Nicht allein gemessen, nur aus Code und Takt geschlossen.
 - Die 7 Abfragen (Quests, Kisten, Museum, Siegel, Dorfbewohner, Tiere, Haus) liefen alle im selben Tick (alle 60 Bilder); `mp_prog_npc_poll` (`NpcId.LEN` mal `json_stringify`) und
   `mp_prog_animal_poll` sind davon die größten. `mp_scan_storage` (alle 30 Bilder, alle Truhen der Welt mit `serialize` plus `json_stringify` je Platz) erklärt `mp_tick` max 5 bis 7 ms.
-  Alle 30 Bilder liest außerdem `deulo_mp_unfocus_tick` die Statusdatei (`mp_partner_connected`), auf einem Tick-Bild.
+  Alle 30 Bilder liest außerdem `mt_unfocus_tick` die Statusdatei (`mp_partner_connected`), auf einem Tick-Bild.
 - Pro Tick gleichbleibend (kein Ausreißer, nicht angefasst): `write_state` (JSON plus Datei schreiben), `read_state` (Datei lesen plus Parse), `mp_scan_grid`, `mp_scan_items`, `mp_scan_animals`, `mp_world_tick` (file_exists).
 
 ### Änderung
@@ -793,7 +793,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   (`LOAD_SEQUENCE`): „Joining <Name>'s farm...“ beim Beitritt, „Waking up...“ jeden Morgen. Danach Einblenden, sobald der
   Raumwechsel durch ist (`TAXI.is_traveling()`). Nichts während Szene, Figurenerstellung oder anderem Ausblenden. Jeder Fehlerweg
   und ein Zeitlimit von 900 Frames blenden wieder ein. Der Text steht in `eng.toml` (`join_loading`, `wake_loading`).
-- Sicherung (Punkt 13): `deulo_mp_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
+- Sicherung (Punkt 13): `mt_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
   (`game-<id>-1000000001.sav` Host, `...02.sav` Join), nur wenn sie und der Marker im Mod-Datenordner fehlen. Vorher kam bei jedem
   Rollenwechsel eine neue `game-<id>-<Zufallszahl>.sav` in die Laden-Liste (SerdeUtils.gml:8, SaveManager.gml:57-69); die Kennung muss
   nur aus Ziffern bestehen. Nie überschrieben, also kein Spielstand geht verloren.
@@ -816,7 +816,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Partnerin im Raum (dann feuert die Spiel-Prüfung im nächsten Bild von selbst, fragt das Tor erneut, „go“, `sgo` an beide;
   keine zweite Startlogik, die Quest-Bedingungen gelten weiter) · Partnerin weg/getrennt (spielt dann allein) · Figur verlässt den
   Bereich oder den Raum · irgendeine Szene läuft · Quest-Etappe weitergegangen · Tagesende · Rolle „off“ · Titelbild (kein `obj_ari`,
-  `game.title_entered` gibt es im Spiel-GML nicht; der Rahmen-Haken erkennt es wie in `deulo_multiplayer_frame`) · jeder Fehler im Tick ·
+  `game.title_entered` gibt es im Spiel-GML nicht; der Rahmen-Haken erkennt es wie in `mt_frame`) · jeder Fehler im Tick ·
   Partnerinnen-Start (`mp_scene_go_tick`) · Fehler im Tor.
 - Warum sicher: Das Ziel steckt in `QUESTS` (`Setup.gml:185`, einmal je Prozess, überlebt Titel und Neuladen), nicht im Spielstand.
   `SaveGame.gml:237-243` schreibt je aktiver Quest nur Name, Etappe und Blackboard, nie ein Abfrageziel. `MpProgress` liest nur
@@ -886,7 +886,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ehe dauerhaft; nur `mp_lab_bond_reset` (Labor) setzt zurück.
 - Zeitablauf und „busy“ (Menü offen): Antwort `mpr` mit `bz`, erneute Frage am selben Tag nach 90 s (`MP_MAR_RETRY_FRAMES`); „Not yet“ gilt weiter bis zum nächsten Tag. Fenster, die offen bleiben, schließen sich nach ihrer Lebensdauer.
 - Bindung: Einträge in der Zusatzdatei (`bonds`) je Partnername (`pn`) und Host-Spielstand (`wid` = `Game.unique_identifier`); fremde Einträge werden ignoriert und nie überschrieben; Welle-1-Daten ohne Schlüssel werden nicht übernommen. out.json trägt `mpn`, `wid`.
-- Einmaliger Toast, Ersatzname am Satzanfang groß (`deulo_mp_partner_name_start`).
+- Einmaliger Toast, Ersatzname am Satzanfang groß (`mt_partner_name_start`).
 - Nicht gebaut: Kamera (folgt `obj_ari`), echte Hochzeitsszene, Fest, Tagesende, Trennen.
 - Ungeprüft (nie im Spiel gelaufen): FMOD-Pfad und Schleife des Titels außerhalb einer Szene; Setzen von `MUSIC_PLAYER.requested_track` und ob `refresh()` ihn korrekt zurückgibt; `PlayerState.Cutscene`-Einfrieren und Freigeben außerhalb von MIST und ob Menüs währenddessen aufgehen; `__move_instant`-Muster und `calculate_local_path` als Prüfung; Kussreichweite des Gasts (48 px); Zeitpunkt von `mps`; Stabilität von `Game.unique_identifier` je Farm; ältere Hosts ohne `wid`/`mpn`; Ausgewogenheit des Geschenks, `LiveItem(...).serialize()`, `try_string_to_item_id`; ob `mp_world_is_busy` mit game_paused zuverlässig abbricht.
 - Tests: `tests/lab/TESTS.md` „Heirat Welle 2“ M9 bis M16, alle noch nicht im Labor gelaufen.
@@ -907,7 +907,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Uninstall: Relay stoppen, Verknüpfung und Relay löschen, `mods\Multiplayer` löschen, MOMI noch einmal laufen lassen
   (Spiel ohne Mod neu bauen), MOMI-Kopie löschen. Spielstände und `backups` bleiben.
 - Warum MOMI-CLI statt GUI: die Windows-CLI hat 137 MB statt 207 MB und läuft ohne Fenster; `win-x86` wäre 32 Bit, nicht gewählt.
-- Versionsabgleich: `DEULO_MP_VERSION` (MpBoot.gml, gleich `manifest.json`, `package.sh` bricht sonst ab) geht als Feld `mver` (nicht `mv`: das ist der Zähler des Paarstands aus feat/marry)
+- Versionsabgleich: `MT_VERSION` (MpBoot.gml, gleich `manifest.json`, `package.sh` bricht sonst ab) geht als Feld `mver` (nicht `mv`: das ist der Zähler des Paarstands aus feat/marry)
   in jeden `out.json`-Stand (MpManager.gml, `mp_write_state`/`mp_write_sleep_state`); das Relay reicht den Stand unverändert
   weiter. `mp_version_check` (am Ende der Spielerschleife in `mp_read_state`, also im bestehenden Sync-Takt, nur ein
   String-Vergleich) zeigt einmal je Partner-Version und Sitzung den Toast `version_mismatch` (eng.toml). Fehlt `mver` (altes

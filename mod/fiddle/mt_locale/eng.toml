@@ -1,6 +1,6 @@
 # Multiplayer - English.
 #
-# This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/deulo_multiplayer_locale/<lang>.toml and translate the right-hand values.
+# This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/mt_locale/<lang>.toml and translate the right-hand values.
 # <lang> is the game's language code: eng, spa, fra, jpn, kor, rus, zh-Hans,
 # zh-Hant, or any language code a mod has registered.
 #

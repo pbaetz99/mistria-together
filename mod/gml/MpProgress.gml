@@ -17,7 +17,7 @@
 
 function mp_prog_new_state() {
     return {
-        role:   deulo_mp_role(),
+        role:   mt_role(),
         tc:     0,
         ready:  false,
         sid:    string(irandom(2147483646)),
@@ -68,7 +68,7 @@ function mp_prog_err(_where, _e) {
     var _st = mp_progress_state();
     var _n = (_st.errs[$ _where] == undefined) ? 0 : _st.errs[$ _where];
     _st.errs[$ _where] = _n + 1;
-    if (_n < 3) { show_debug_message("[MOMI-MP] progress " + _where + " failed: " + string(_e)); }
+    if (_n < 3) { show_debug_message("[MT] progress " + _where + " failed: " + string(_e)); }
 }
 
 function mp_prog_sig(_v) {
@@ -451,7 +451,7 @@ function mp_ql_mark(_s, _ids = undefined) {
 function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage) + ":" + string(total_days()); }
 
 function mp_ql_send(_key, _its) {
-    if (array_length(_its) == 0 || deulo_mp_role() == "off") { return; }
+    if (array_length(_its) == 0 || mt_role() == "off") { return; }
     var _seen = global[$ "mp_ql_seen"];
     if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
     _seen[$ _key] = true;
@@ -501,7 +501,7 @@ function mp_prog_on_quest_loot(_ev) {
     if (_got > 0) {
         mp_probe("ql_got", _got);
         if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
-            create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
+            create_notification(ANCHOR.wrap_for_local(mt_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
         }
     }
 }
@@ -622,7 +622,7 @@ function mp_prog_flap_ok(_name) {
     _st.flap[$ _name] = _c + 1;
     if (_c + 1 > MP_PROG_FLAP_LIMIT) {
         _st.vol[$ _name] = true;
-        show_debug_message("[MOMI-MP] progress: fact '" + string(_name) + "' changes too often, no longer synced");
+        show_debug_message("[MT] progress: fact '" + string(_name) + "' changes too often, no longer synced");
         return false;
     }
     return true;
@@ -1161,7 +1161,7 @@ function mp_prog_poll_due(_st, _k) {
 
 function mp_progress_tick() {
     var _st = mp_progress_state();
-    if (_st.role != deulo_mp_role()) {
+    if (_st.role != mt_role()) {
         global.mp_prog = undefined;
         _st = mp_progress_state();
     }

@@ -6,8 +6,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 # The version the mod sends to the partner must be the one in manifest.json, or every pair would see a mismatch.
 MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
-grep -q "#macro DEULO_MP_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
-  || { echo "DEULO_MP_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
+grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
+  || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
