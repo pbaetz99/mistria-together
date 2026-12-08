@@ -640,6 +640,7 @@ int mp_diag_init(mp_diag *d, const mp_diag_env *env)
     d->env.r.data_dir = d->data_dir;
     d->env.version = d->version;
     d->env.user = d->user;
+    d->ip[0] = d->code[0] = 0;
     d->handled_out = d->log_off = -1;
     return MP_OK;
 }
