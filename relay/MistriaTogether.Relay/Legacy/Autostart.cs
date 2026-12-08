@@ -32,7 +32,9 @@ public sealed class WindowsAutostart : IAutostart
         foreach (var file in Directory.EnumerateFiles(dir, "*.lnk"))
             try
             {
-                result.Add(new StartupLink(file, (string)shell.CreateShortcut(file).TargetPath));
+                var target = (string)shell.CreateShortcut(file).TargetPath;
+                if (!string.IsNullOrWhiteSpace(target)) // no file target (store app, installer link): not ours
+                    result.Add(new StartupLink(file, target));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { } // not readable: not ours
         return result;

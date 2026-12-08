@@ -20,7 +20,7 @@ public sealed partial class DiagReporter
     const int MaxGameLogRead = 256 * 1024, MaxContextLines = 60;
     static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3), Settle = TimeSpan.FromSeconds(1), Stale = TimeSpan.FromMinutes(10);
 
-    readonly string _mpDir, _outPath, _controlPath, _gameLogPath, _modLogPath;
+    readonly string _mpDir, _outPath, _controlPath, _gameLogPath, _modLogPath, _legacyModLogPath;
     readonly Func<DateTime> _utcNow;
     readonly Func<string> _relayVersion;
     readonly Action<string> _logError;
@@ -50,6 +50,8 @@ public sealed partial class DiagReporter
         _controlPath = Path.Combine(mpDir, ControlFile);
         _gameLogPath = Path.Combine(dataDir, LogFile);
         _modLogPath = Path.Combine(dataDir, "mod_data", "mistria_together", "logs", "mistria_together.log");
+        // A 4.x mod that still runs writes its log in the old folder; the report takes it while the new one does not exist.
+        _legacyModLogPath = Path.Combine(dataDir, "mod_data", Legacy.LegacyNames.ModDataFolder, "logs", Legacy.LegacyNames.ModLogFile);
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -221,7 +223,7 @@ public sealed partial class DiagReporter
 
     async Task<string[]> ModLogTail(CancellationToken ct)
     {
-        var bytes = await CrashReporter.ReadAsync(_modLogPath, tail: true, ct);
+        var bytes = await CrashReporter.ReadAsync(!File.Exists(_modLogPath) && File.Exists(_legacyModLogPath) ? _legacyModLogPath : _modLogPath, tail: true, ct);
         if (bytes is not { Length: > 0 })
             return [];
         return Encoding.UTF8.GetString(CrashReporter.LastLines(bytes, RelayLimits.DiagModLogLines)).TrimEnd('\n')

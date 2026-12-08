@@ -34,7 +34,17 @@ public sealed class InstanceLock : IDisposable
                 got = true;
                 foreach (var name in new[] { Legacy.LegacyNames.MutexPrefix + hash, MutexPrefix + hash })
                 {
-                    var mutex = new Mutex(false, name);
+                    Mutex mutex;
+                    try
+                    {
+                        mutex = new Mutex(false, name);
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException && taken.Count > 0)
+                    {
+                        // The new name is only a second lock: if it cannot be made, the old name alone still keeps 4.x relays out.
+                        Logging.RelayLogger.Info($"[MT] Could not create the second instance lock ({ex.Message}); running with the first only.");
+                        break;
+                    }
                     try
                     {
                         if (!mutex.WaitOne(wait))

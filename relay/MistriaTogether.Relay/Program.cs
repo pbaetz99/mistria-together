@@ -126,7 +126,7 @@ static class Program
 
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
-        Console.WriteLine("┌─ MOMI Multiplayer Relay ─────────────────────────────────┐");
+        Console.WriteLine("┌─ Mistria Together Relay ─────────────────────────────────┐");
         Console.WriteLine($"│  mode : {mode,-51}│");
         Console.WriteLine($"│  port : {port,-51}│");
         Console.WriteLine($"│  dir  : {mpDir,-51}│");

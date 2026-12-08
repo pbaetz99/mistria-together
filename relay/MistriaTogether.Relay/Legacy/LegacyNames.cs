@@ -21,4 +21,5 @@ public static class LegacyNames
     // The old mod data folder (MMAPI mod name, under <data>/mod_data). Put together at run time from pieces so that the compiler does not fold it into one plain string.
     static string Join(params string[] parts) => string.Concat(parts);
     public static readonly string ModDataFolder = Join("deu", "lo", "_multiplayer");
+    public static readonly string ModLogFile = ModDataFolder + ".log";
 }

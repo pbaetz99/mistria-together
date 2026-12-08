@@ -177,6 +177,24 @@ public sealed class DiagReportTests : IDisposable
     }
 
     [Fact]
+    public async Task ReportTakesTheLogOfAnOldModOnlyWhileTheNewOneIsMissing()
+    {
+        var legacy = Path.Combine(_root, "mod_data", Legacy.LegacyNames.ModDataFolder, "logs", Legacy.LegacyNames.ModLogFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(legacy)!);
+        File.WriteAllLines(legacy, ["from the old folder"]);
+        ModReport(1);
+        await New().PollAsync(default);
+        var first = Files()[0];
+        Assert.Equal("from the old folder", Read(first)["mod_log"]!.AsArray()[^1]!.GetValue<string>());
+
+        Directory.CreateDirectory(Path.GetDirectoryName(ModLog)!);
+        File.WriteAllLines(ModLog, ["from the new folder"]);
+        ModReport(2);
+        await New().PollAsync(default);
+        Assert.Equal("from the new folder", Read(Files().Single(f => f != first))["mod_log"]!.AsArray()[^1]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task ScrubRemovesHomePathsIpsCodeSteamIdsButKeepsTheVersion()
     {
         Control("{\"mode\":\"join\",\"ip\":\"my-host.example\",\"join_code\":\"sesam-7\"}");
