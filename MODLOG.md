@@ -2,7 +2,9 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
-## 08.12.2026 – 5.2.0-beta4.9 (Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
+## 08.12.2026 – 5.2.0-beta4.9 (live seit 08.12.2026, Update seq 13; Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
+
+Live 08.12.2026 (Spur b49-release, Stand 8987f14, `int/5.2-beta4.9` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.8.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod` (Mod 5.2.0-beta4.9 im Spiel installiert), `tools/publish-update.sh` (seq 13, Bündel-ID a98d5e93…2278, gmlcheck 27 Dateien, Tests 607 + 18 grün, `update-verify` ok), `UPDATE_SEQ=13 tools/package.sh upload` (VERSION.txt, update-seq.txt und Linux-Relay in Proton Drive gleich lokal, SHA geprüft). Nicht geprüft: Auto-Update bei der Joinerin, Windows. Beide PCs zusammen aktualisieren (Mischbetrieb 4.8/4.9 verliert bei gleichzeitigem Einlegen weiter). Rückweg auf 4.8: Relay-Binär aus `.5.2b4.8.bak` zurück, Mod aus Stand b54066e per `tools/deploy.sh --prod`, Bündel seq 12 neu veröffentlichen geht nicht rückwärts (seq nur aufwärts), also als seq 14 mit Stand 4.8.
 
 Aufgebaut auf `release/5.2-beta4` (b54066e = 4.8 live), je `git merge --no-ff`, keine Konflikte. Version 5.2.0-beta4.9 (`manifest.json`, `DEULO_MP_VERSION`; das Relay trägt keine eigene Versionsnummer). Inhalt:
 - `hotfix/tib-merge` (ca52706): Abgabekisten verlieren keine gleichzeitigen Einlagen mehr. Die Joinerin schickt nur den Unterschied (`p_tibd`), der Host wendet ihn an und gibt zurück, was nicht passt (`p_tibr`). Einzelheiten und Messung oben im Abschnitt „Abgabekisten verlieren gleichzeitige Einlagen“, Bericht `tests/lab/runs/2026-12-08-tib-fix.md`. Review-Auflage (a) umgesetzt: `p_tibr` steht in `mp_ev_person_once` (`MpMutations.gml`), eine Rückgabe kommt bei Weltkopie-Wiederholung nicht zweimal. Auflage (b) (echtes Kistenmenü bei der Joinerin) ist erfüllt: Laborlauf TB-M, Bericht `tests/lab/runs/2026-12-08-b49.md`; die Anzeige im offenen Menü hinkt der Änderung des Partners 0,6 bis 2 s nach, die Daten stimmen.
