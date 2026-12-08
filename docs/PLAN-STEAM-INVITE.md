@@ -207,10 +207,10 @@ Relay (`relay/MomiMpRelay`):
 Mod (`mod/`, nur Spiel-Teil):
 
 - `gml/MpMenu.gml`: Zeile „Invite a Steam friend“ (nur Rolle host + Steam an); das vorhandene Steam-Kästchen auch bei Rolle off, dort mit dem Text „Get Steam invites“;
-  Hilfsfunktionen zum Lesen der Friends-Datei und Schreiben der Anfrage; `deulo_mp_write_control` schreibt `invite`, wenn gesetzt.
+  Hilfsfunktionen zum Lesen der Friends-Datei und Schreiben der Anfrage; `mt_write_control` schreibt `invite`, wenn gesetzt.
 - `gml/MpPresence.gml`: in `mp_presence_off()` `mp_alive` schreiben und `steam_invite.json` abfragen; neues Fenster `mp_steam_invite_popup` (aus `mp_presence_popup`); Antwort-Hinweis aus `steam_invite_ack.json`.
-- `fiddle/deulo_multiplayer_locale/eng.toml`: neue Texte (unten).
-- Keine Änderung an `MpBoot.gml`, `manifest.json` oder Versionsmakro nötig (kein Protokollwechsel). Wer das Paket bauen will, beachtet `tools/package.sh` (Manifest und `DEULO_MP_VERSION` müssen gleich bleiben).
+- `fiddle/mt_locale/eng.toml`: neue Texte (unten).
+- Keine Änderung an `MpBoot.gml`, `manifest.json` oder Versionsmakro nötig (kein Protokollwechsel). Wer das Paket bauen will, beachtet `tools/package.sh` (Manifest und `MT_VERSION` müssen gleich bleiben).
 
 Doku: `relay/README.md` (Abschnitt „Steam transport“), `tests/lab/TESTS.md` (neuer Block S5 „Einladung über Steam“, noch nicht gelaufen), `docs/STEAM-TEST.md` (Verweis auf die Schritte unten), `docs/LIES-MICH-WINDOWS.txt` (ein Satz: Steam-Kästchen auch bei „off“ setzen, um Einladungen zu bekommen).
 

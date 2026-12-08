@@ -218,8 +218,8 @@ function mp_lab_ground_all() {
 
 // Set the multiplayer role like the menu does (off/host/join).
 function mp_lab_role(_r) {
-    deulo_mp_set_role(_r);
-    return deulo_mp_role();
+    mt_set_role(_r);
+    return mt_role();
 }
 
 // Player position as location id and cell, for mp_lab_info on the other side.
@@ -432,11 +432,11 @@ function mp_lab_ghost() {
 
 // Presence state: debounced connection, toasts owed, name tag (shown or not, its text), pending leave.
 function mp_lab_presence() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _s = _rt[$ "pres"];
     var _t = _rt[$ "tag"];
     return {
-        role: deulo_mp_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
+        role: mt_role(), cur: _s == undefined ? undefined : _s.cur, lost: _s == undefined ? undefined : _s.lost,
         bye: _s == undefined ? undefined : _s.bye, closed: _s == undefined ? undefined : _s.closed,
         queued: _s == undefined ? 0 : array_length(_s.queue), name: _s == undefined ? undefined : _s.name,
         tag: _t == undefined ? undefined : { on: _t.on, name: _t.name }, quit_at: _rt[$ "quit_at"], fc: _rt.fc,
@@ -1124,7 +1124,7 @@ function mp_lab_mine() {
 // Cost profile of every mp_job_done job (MpBoot.gml f_*, t_*; MpManager.gml; MpProgress.gml; MpIntro.gml): "on" starts it, "off" stops it,
 // "take" returns { job: [average us, max us, count, total ms] } plus "frames" (frame_dt) and resets. Costs nothing while off.
 function mp_lab_prof(_cmd) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if _cmd == "on" { _rt.prof = {}; return "on"; }
     if _cmd == "off" { _rt.prof = undefined; return "off"; }
     var _p = _rt[$ "prof"];
@@ -1143,7 +1143,7 @@ function mp_lab_prof(_cmd) {
 // Clock trace (lab, clock rewind): how CLOCK.time moved from frame to frame. "on" starts, "off" stops, "take" returns and resets:
 // frames, steps back (count, sum and largest in game seconds), largest step forward, frames with the clock still, longest frame in us.
 function mp_lab_clk(_cmd) {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if _cmd == "on" { _rt.clkp = { last: CLOCK.time, n: 0, bn: 0, bs: 0, bmax: 0, fmax: 0, still: 0, fr_max: 0, sets: 0 }; return "on"; }
     if _cmd == "off" { _rt.clkp = undefined; return "off"; }
     var _c = _rt[$ "clkp"];
@@ -1153,7 +1153,7 @@ function mp_lab_clk(_cmd) {
     return _out;
 }
 
-// Called every frame from deulo_multiplayer_frame while the trace is on.
+// Called every frame from mt_frame while the trace is on.
 function mp_lab_clk_frame(_c, _dt_us) {
     var _d = CLOCK.time - _c.last;
     _c.last = CLOCK.time;
@@ -1169,14 +1169,14 @@ function mp_lab_clk_frame(_c, _dt_us) {
 // max cost of each periodic job (mp_job_done names) since the previous call.
 function mp_lab_session() {
     var _in = instance_exists(obj_ari);
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _n  = _rt[$ "tick_n"] ?? 0;
     var _perf = {
         tick_us:     _rt[$ "tick_us"],
         tick_us_max: _rt[$ "tick_us_max"],
         tick_us_avg: (_n > 0) ? (_rt.tick_us_sum / _n) : undefined,
         ticks:       _n,
-        interval:    deulo_mp_sync_interval(),
+        interval:    mt_sync_interval(),
         job_us:      _rt[$ "job_us"] ?? {},
         frame_us_max: _rt[$ "lab_fm"], // longest frame (all the game's work, not only ours) since the previous call
     };
@@ -1187,7 +1187,7 @@ function mp_lab_session() {
     _rt.tick_n      = 0;
     return {
         perf:          _perf,
-        role:          deulo_mp_role(),
+        role:          mt_role(),
         in_world:      _in,
         loc:           _in ? CURRENT_LOCATION_ID : undefined,
         gold:          _in ? ARI.gold : undefined,
@@ -1256,9 +1256,9 @@ function mp_lab_rec_frame() {
 }
 
 function mp_lab_ghost_rec(_on) {
-    if (_on == true) {  // mp_lab_rec_frame runs from deulo_multiplayer_frame (this runtime has no time_source_create)
+    if (_on == true) {  // mp_lab_rec_frame runs from mt_frame (this runtime has no time_source_create)
         global.mp_lab_rec = { n: 0, miss: 0, xs: [], ys: [], dt: [], last_t: get_timer() };
-        return { recording: true, interval: deulo_mp_sync_interval() };
+        return { recording: true, interval: mt_sync_interval() };
     }
     var _r = global[$ "mp_lab_rec"];
     if (_r == undefined) { return { recording: false, error: "not recording" }; }
@@ -1286,7 +1286,7 @@ function mp_lab_ghost_rec(_on) {
     var _dtm = 0;
     for (var _j = 0; _j < array_length(_r.dt); _j++) { _dts += _r.dt[_j]; _dtm = max(_dtm, _r.dt[_j]); }
     return {
-        recording: false, interval: deulo_mp_sync_interval(), frames: _r.n, no_ghost_frames: _r.miss,
+        recording: false, interval: mt_sync_interval(), frames: _r.n, no_ghost_frames: _r.miss,
         moved_frames: _chg,                          // frames the ghost moved: less than the walking frames = it stands still between updates
         step_mean: _mean, step_max: _step_max,
         step_cv: (_mean > 0) ? (sqrt(_var) / _mean) : 0, // 0 = even steps; higher = uneven
@@ -1369,8 +1369,8 @@ function mp_lab_npc_hop_frame() {
 
 // P4 interval test: set the sync interval (frames between ticks) like the Co-op tab does. Writes the config; set 3 again afterwards.
 function mp_lab_interval(_n) {
-    deulo_mp_apply_interval(string(_n));
-    return { interval: deulo_mp_sync_interval() };
+    mt_apply_interval(string(_n));
+    return { interval: mt_sync_interval() };
 }
 
 // Back to the title screen the way the settings menu does it (SettingsMenu.gml:1187).
@@ -1381,9 +1381,9 @@ function mp_lab_to_title() {
 
 // Host address and invite code as the Co-op tab fields set them.
 function mp_lab_conn(_ip, _code) {
-    deulo_mp_apply_ip(_ip);
-    deulo_mp_apply_join_code(_code);
-    return { ip: __deulo_multiplayer_runtime().host_ip, code: __deulo_multiplayer_runtime().join_code };
+    mt_apply_ip(_ip);
+    mt_apply_join_code(_code);
+    return { ip: __mt_runtime().host_ip, code: __mt_runtime().join_code };
 }
 
 // Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
@@ -1565,7 +1565,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
     } catch (_e) {
-        show_debug_message("[MOMI-MP] lab helpers not registered: " + string(_e));
+        show_debug_message("[MT] lab helpers not registered: " + string(_e));
     }
 }
 
@@ -1598,8 +1598,8 @@ function mp_lab_mappath(_x0, _y0, _x1, _y1) {
 
 // Confirm the address (_what "ip") or the invite code ("code") in the Co-op menu as a typed entry would; returns the control sequence number.
 function mp_lab_ctrl(_what, _val) {
-    if (_what == "ip") { deulo_mp_apply_ip(_val); } else { deulo_mp_apply_join_code(_val); }
-    return __deulo_multiplayer_runtime().control_seq;
+    if (_what == "ip") { mt_apply_ip(_val); } else { mt_apply_join_code(_val); }
+    return __mt_runtime().control_seq;
 }
 
 // Write a manual save with the player standing in the current room (the journal only saves at home), then Continue starts there.

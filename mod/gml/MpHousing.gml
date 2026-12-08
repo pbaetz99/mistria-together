@@ -13,14 +13,14 @@ global.mp_rsig_empty = { n: -1, s: "" };
 
 // The partner's name for the start of a sentence: the lower-case fallback gets a capital.
 function mp_housing_name() {
-    var _n = deulo_mp_partner_name();
-    if _n == deulo_mp_str("partner_unknown") { _n = string_upper(string_char_at(_n, 1)) + string_delete(_n, 1, 1); }
+    var _n = mt_partner_name();
+    if _n == mt_str("partner_unknown") { _n = string_upper(string_char_at(_n, 1)) + string_delete(_n, 1, 1); }
     return _n;
 }
 
 function mp_housing_toast(_key) {
     if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [mp_housing_name()])));
+        create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [mp_housing_name()])));
     }
 }
 
@@ -61,7 +61,7 @@ function mp_housing_on_home(_was, _ev) {
         if _uf { mp_housing_give_recipe(ItemId.Stairs); }
         mp_housing_show_look(_was, _ev);
     } catch (_e) {
-        show_debug_message("[MOMI-MP] housing on_home failed: " + string(_e));
+        show_debug_message("[MT] housing on_home failed: " + string(_e));
     }
 }
 
@@ -190,7 +190,7 @@ function mp_housing_after_fspawn(_grid, _ev) {
         var _ni = _grid.try_node_index_for_cell(_ev.obj.top_left_x, _ev.obj.top_left_y);
         if _ni != undefined { mp_housing_show_children(_grid, _grid.node_parent[_ni]); }
     } catch (_e) {
-        show_debug_message("[MOMI-MP] housing after_fspawn failed: " + string(_e));
+        show_debug_message("[MT] housing after_fspawn failed: " + string(_e));
     }
 }
 
@@ -201,7 +201,7 @@ function mp_housing_apply(_grid, _ev, _is_current) {
         if _ev.k == "rgone"  { return mp_housing_apply_rgone(_grid, _ev); }
         if _ev.k == "csub"   { return mp_housing_apply_csub(_grid, _ev, _is_current); }
     } catch (_e) {
-        show_debug_message("[MOMI-MP] housing " + string(_ev.k) + " failed: " + string(_e));
+        show_debug_message("[MT] housing " + string(_ev.k) + " failed: " + string(_e));
     }
     return false;
 }

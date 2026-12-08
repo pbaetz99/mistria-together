@@ -26,7 +26,7 @@ global.mp_extr = global[$ "mp_extr"] ?? { reg: false, f: 0, err: [], labreg: fal
 mmapi_on("game.title_entered", function(_ctx) { mp_extr_register("title"); });
 
 function mp_extr_log(_what, _e = undefined) {
-    var _s = "[MOMI-MP] extr: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
+    var _s = "[MT] extr: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
     if _e != undefined { array_push(global.mp_extr.err, _s); }
 }
@@ -137,7 +137,7 @@ function mp_extr_scenery() {
 
 function mp_extr_step() {
     var _x = global.mp_extr;
-    var _solo_or_host = (deulo_mp_role() == "off") || mp_is_host();
+    var _solo_or_host = (mt_role() == "off") || mp_is_host();
     // the box is full: the host (or solo) turns the stage in; the game takes the items out and removes the box (the mod syncs both)
     if _solo_or_host && QUEST_LOG.active.contains_key(MPR_Q) && mp_extr_box() != undefined && mp_extf_active_stage_ok(MPR_Q) != undefined {
         mp_extf_progress(MPR_Q);

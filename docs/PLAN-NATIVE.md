@@ -48,7 +48,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
   - MMAPI-Speicherdaten je Spielstand nutzen: `mmapi_modsave_register(mod, save_fn, load_fn)` (`mmapi/mmapi_modsave.gml:24`, ausgelöst über `save.game_saving`/`save.game_loaded`, `:14-22, 143`).
   - Gespeichert werden Rolle, Join-Code und Host-IP. Der Join-Code steht heute global in der Mod-Konfiguration (`MpMenu.gml:38-43`).
   - Beim Laden die Rolle nur vormerken. Gesetzt wird sie erst in der Frame-Funktion, sobald `obj_ari` existiert. Sonst läuft die harte Speicherung beim Wechsel ins Leere (`MpMenu.gml:145-147, 255-260`).
-  - `deulo_mp_hard_save` bekommt einen Parameter „nicht speichern“. Sonst erscheint bei jedem Laden ein Speicher-Toast.
+  - `mt_hard_save` bekommt einen Parameter „nicht speichern“. Sonst erscheint bei jedem Laden ein Speicher-Toast.
   - Der Wechsel auf „Off“ speichert heute nicht, also dort ein Flag setzen.
   - Den Mode-Schalter (`MpMenu.gml:167-171`) ersetzen durch `create_options_popup` (`anchor_utils.gml:467`).
   - Bleibt wie es ist: das Zurücksetzen auf Off auf dem Titelbild (`MpBoot.gml:46-52`).
