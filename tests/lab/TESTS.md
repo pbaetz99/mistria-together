@@ -2194,3 +2194,7 @@ Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abs
 ### HS22 Speichern in der Rolle aus (Solo) und in der Rolle join (H5)
 - Schritte: a mit Rolle off speichern (nach Stage): Beidatei entsteht. b mit Rolle join speichern: es entsteht keine Beidatei.
 - Erwartet: wie beschrieben; die Beidatei von a enthält bei leerer Ablage `figs: []`.
+
+### INV-NOMOD Stand mit Beidatei, Spiel ohne Mod (I5)
+- Schritte: Stand mit `.fh.json` und `.fh.1.json` (nach HS9) sichern (SHA-256), `assets.zip` des Labors durch die Kopie ohne Mod ersetzen, Spiel starten, Continue; danach `assets.zip` des Mods zurück.
+- Erwartet: Titel ohne Co-op-Eintrag, der Stand lädt, das Spiel läuft; alle Beidateien danach byte-gleich (SHA-256 vor und nach). Das Original-`assets.zip` nur zurückspielen, wenn der Hash vorher notiert ist.
