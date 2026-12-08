@@ -563,7 +563,9 @@ function mp_read_state() {
             if _want == undefined && WEATHER[$ "forecast"] != undefined {
                 _want = WEATHER.forecast[CALENDAR.day()];
             }
-            if _want != undefined && _want != WEATHER.weather {
+            // Her own rain spell (Spells.gml sets under_spell) lasts until she leaves the room, as in solo: the host's calm weather must not wipe it
+            // at once (lab 08.12.2026: rain never showed). on_room_start ends the spell, then she follows the host again.
+            if _want != undefined && _want != WEATHER.weather && WEATHER[$ "under_spell"] != true {
                 WEATHER.set_weather(_want);
                 global.mp_last_weather = _want;
             }
