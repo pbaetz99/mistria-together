@@ -49,6 +49,20 @@ function mp_lab_interact(_dx, _dy) {
     return interact(GRID.node_parent[_ni]);
 }
 
+// Grow the crop on the tile _dx,_dy away to its last stage (ripe), day count and sprite included; the crop watch sends it on.
+function mp_lab_crop_ripe(_dx, _dy) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    var _n = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+    if _n == undefined || object_id_to_object_category(_n.object_id) != ObjectCategory.Crop { return "no crop"; }
+    var _last = _n.prototype.day_to_stage.count() - 1;
+    _n.day_count = _last;
+    _n.stage = _n.prototype.day_to_stage.get(_last);
+    if _n[$ "renderer"] != undefined && instance_exists(_n.renderer) { _n.renderer.set_sprite(_n.prototype.sprites[_n.stage]); }
+    return { stage: _n.stage, dc: _n.day_count };
+}
+
 // Use the first inventory slot holding item _name (e.g. "pick_axe_worn") like mp_lab_use.
 function mp_lab_use_item(_name, _dx, _dy) {
     if !instance_exists(obj_ari) { return "no player"; }
@@ -1102,6 +1116,31 @@ function mp_lab_partner() {
     return _g;
 }
 
+// What the interact prompt picks now (Interactable.gml): "ghost" or the villager's object name, with the candidates in the game's
+// order and the distance of each from the prompt's reach point (the game drops those beyond interact_max_radius). Own list:
+// the game keeps its collision_list.
+function mp_lab_pick_target() {
+    if global[$ "mp_lab_pick_list"] == undefined { global.mp_lab_pick_list = ds_list_create(); }
+    var _l = global.mp_lab_pick_list;
+    var _p = find_nearest_interactable(_l, obj_ari);
+    var _ax = obj_ari.x;
+    var _ay = obj_ari.y;
+    switch obj_ari.cardinal {
+        case Cardinal.East: _ax += obj_ari.interact_nudge_distance; break;
+        case Cardinal.West: _ax -= obj_ari.interact_nudge_distance; break;
+        case Cardinal.South: _ay += obj_ari.interact_nudge_distance; break;
+        case Cardinal.North: _ay -= obj_ari.interact_nudge_distance; break;
+    }
+    var _o = [];
+    for (var _i = 0; _i < ds_list_size(_l); _i++) {
+        var _c = _l[| _i];
+        var _d = -1;
+        with (_c) { if self.interactable_mode == InteractableMode.Bbox { _d = distance_to_point(_ax, _ay); } }
+        array_push(_o, object_get_name(_c.object_index) + " d" + string(_d) + " " + string(_c.has_potential_interactions()));
+    }
+    return { pick: (_p == undefined) ? "none" : object_get_name(_p.object_index), reach: obj_ari.interact_max_radius, order: _o };
+}
+
 // Give the item in toolbar slot _slot to the partner through the prompt's own functions (MpPartner.gml).
 function mp_lab_partner_give(_slot) {
     var _g = mp_lab_partner();
@@ -1793,6 +1832,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
         mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
+        mmapi_debug_register_fn("mp_lab_crop_ripe", mp_lab_crop_ripe, { description: "grow the crop on a nearby tile to its last stage" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });
@@ -1910,6 +1950,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_evk", mp_lab_evk, { description: "events of kind k in the history as seq:gid" });
         mmapi_debug_register_fn("mp_lab_bad_event", mp_lab_bad_event, { description: "queue a hit event without dmg" });
         mmapi_debug_register_fn("mp_lab_ghost_par", mp_lab_ghost_par, { description: "drop the ghost's puppet (draw error path)" });
+        mmapi_debug_register_fn("mp_lab_pick_target", mp_lab_pick_target, { description: "what the interact prompt picks now (ghost or villager) and the candidate order" });
 
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
@@ -1917,6 +1958,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_wayfail", mp_lab_wayfail, { description: "S07: send a villager on a walk without a map path: name loc x y" });
         mmapi_debug_register_fn("mp_lab_npc_misplace", mp_lab_npc_misplace, { description: "S07: move a villager's data to another room, instance stays: name loc brain" });
+        mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
@@ -1925,6 +1967,18 @@ function mp_lab_register() {
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));
     }
+}
+
+// Wedding-day crash (instance in the room, no map route): villager _name stands next to the player and her brain is sent to _loc at _x, _y.
+function mp_lab_npc_walk(_name, _loc, _x, _y) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + 24, obj_ari.y));
+    var _obj = npc_id_to_gm_obj_id(string_to_npc_id(_name));
+    if (instance_exists(_obj)) { with (_obj) { x = obj_ari.x + 24; y = obj_ari.y; } } // data and body at one spot, else the game stops with "Database mismatch"
+    _n.brain_dead = false;
+    _n.brain.ticks_until_run = 0;
+    _n.brain.blackboard.set("next_location", new LocationPosition(string_to_location_id(_loc), Vec2(_x, _y)));
+    return "sent";
 }
 
 // F1 diagnosis: map path house -> town from the bed and from free spots the game picks for a roommate (player_home_random_position).

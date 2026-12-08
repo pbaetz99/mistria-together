@@ -148,6 +148,10 @@ scene_waiting          = "Waiting for {} to arrive..."
 # Same, while the other player is not connected ({} = their name, or "Your partner")
 scene_waiting_off      = "{} is not connected. This scene waits until you're both here."
 
+# Window while the other player plays a scene of their own (wedding, birth), no button ({} = their name)
+own_wait_title         = "Waiting for {}..."
+own_wait_body          = "{} is in a scene of their own. The day goes on when it is over."
+
 # Offer to the free player while the other one waits at a scene ({} = their name, then the place)
 scene_tp_title         = "Waiting for you"
 scene_tp_body          = "{} is waiting for you at {}."

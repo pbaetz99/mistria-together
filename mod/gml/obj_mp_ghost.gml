@@ -55,18 +55,18 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         }
         self.register_interaction(InputId.Throw, "misc_local/give_item",
             function() { mp_partner_give(self); },
-            function() { return mp_partner_can_give(self); });
+            function() { return mp_partner_can_give(self) && !mp_ghost_yields(self); });
         self.register_interaction(InputId.SecondaryInteract, "misc_local/kiss",
             function() { mp_partner_kiss(self); },
-            function() { return mp_partner_can_kiss(self); },
+            function() { return mp_partner_can_kiss(self) && !mp_ghost_yields(self); },
             false);
         // Marriage (MpMarriage.gml): the conditions never meet give_item's (empty hand / ring in hand).
         self.register_interaction(InputId.Throw, "misc_local/mp_ask_out",
             function() { mp_marriage_ask_out(self); },
-            function() { return mp_marriage_can_ask_out(self); });
+            function() { return mp_marriage_can_ask_out(self) && !mp_ghost_yields(self); });
         self.register_interaction(InputId.Throw, "misc_local/propose",
             function() { mp_marriage_propose(self); },
-            function() { return mp_marriage_can_propose(self); });
+            function() { return mp_marriage_can_propose(self) && !mp_ghost_yields(self); });
     },
     step: function() {
 

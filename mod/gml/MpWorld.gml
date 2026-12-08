@@ -154,6 +154,15 @@ function mp_world_serialize() {
     return array_length(locations);
 }
 
+// initialize_grid appends the room's dig-site and forageable cells to lists that live for the whole session (GridInitialize.gml:10-27).
+// Every world copy builds the grids anew, so without this reset each cell is listed once more per copy: spawn_dig_sites then
+// picks one cell twice and logs "couldn't spawn a dig site" (Archaeology.gml:198), forageables count twice too.
+function mp_initialize_grid(_loc, _dyn = undefined) {
+    ARCHAEOLOGY.dig_sites_per_room[_loc] = undefined;
+    FORAGEABLES.candidate_positions[_loc] = undefined;
+    return initialize_grid(_loc, _dyn);
+}
+
 // The joiner's private stacks (quest loot overflow) are in no sync list, so the host's world would wipe them. Taken before the
 // copy: the ones lying in this room (loc -1) and the stored ones of every room; put back after it by mp_world_restore_private.
 function mp_world_keep_private() {
@@ -449,7 +458,7 @@ function mp_world_apply(snapshot) {
             try {
                 var loc = string_to_location_id(dg.location_id);
                 var dyi = (dg.dyn_index == -1) ? undefined : dg.dyn_index;
-                var g = initialize_grid(loc, dyi);
+                var g = mp_initialize_grid(loc, dyi);
                 DYNAMIC_GRIDS.set(i, g);
                 g.load(dg);
                 if dg[$ "lost"] != undefined { g.lost_items = mp_world_load_lost(dg.lost); }
@@ -469,7 +478,7 @@ function mp_world_apply(snapshot) {
         var data  = entry.data;
 
         try {
-            var grid = initialize_grid(i);
+            var grid = mp_initialize_grid(i);
 
             if i == LocationId.PlayerHome {
                 DECOR.size_upgrade = -1;
