@@ -7,7 +7,7 @@
 #macro MP_SCENETP_COORD_MAX   16384      // sanity bound for the partner's position (room pixels)
 #macro MP_SCENETP_SPOT_OFFSET 16         // land this far beside the waiting player
 
-global.mp_scene_tp = global[$ "mp_scene_tp"] ?? { p: undefined, since: undefined, quiet_until: 0 };
+global.mp_scene_tp = global[$ "mp_scene_tp"] ?? { p: undefined, since: undefined, quiet_until: 0, shown: false };
 
 // The scene this player is held at for the partner ("" = not waiting). Sent as "sw" in the state (MpManager).
 function mp_scene_tp_waiting() {
@@ -16,8 +16,10 @@ function mp_scene_tp_waiting() {
     if (_st.wait != "" && _st.wait_loc == CURRENT_LOCATION_ID) { return _st.wait; }
     var _hs = global.mp_qhold_box.hs;
     for (var _i = 0; _i < array_length(_hs); _i++) { if (!_hs[_i].seen) { return _hs[_i].sc; } }
+    // A due scene counts only once the due step saw her in the room, free, and the gate said "wait" (or it was just refused):
+    // standing in a room with a due scene alone is not waiting.
     var _d = mp_scene_due_here();
-    return (_d != undefined) ? _d.sc : "";
+    return (_d != undefined && global.mp_due_box.told == _d.sc) ? _d.sc : "";
 }
 
 // Place the button may lead to: a known, ordinary overworld or indoor location (no mine, no dynamic interior, no locked area).
@@ -32,6 +34,8 @@ function mp_scene_tp_can_go(_p) {
 }
 
 function mp_scene_tp_place(_loc) {
+    // the partner's number, unchecked on the text-only path
+    if (!deulo_mp_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return deulo_mp_str("scene_tp_place_unknown"); }
     var _l = LOCATIONS[_loc];
     if (_loc == LocationId.Farm || _l.map_location == LocationId.Farm) { return string(ARI.farm_name); }
     var _n = (_l.name != undefined) ? local_get(_l.name) : undefined;
@@ -52,6 +56,7 @@ function mp_scene_tp_tick() {
         if (_t.p != undefined) { _t.p.close(); _t.p = undefined; } // her wait ended, or she left
         _t.since = undefined;
         _t.quiet_until = 0;
+        _t.shown = false;
         return;
     }
     if (_t.p != undefined) { return; }
@@ -60,10 +65,12 @@ function mp_scene_tp_tick() {
     if (_t.since == undefined) { _t.since = _now; }
     if (_now - _t.since < MP_SCENETP_DEBOUNCE_US || _now < _t.quiet_until) { return; }
     _t.quiet_until = _now + MP_SCENETP_REMIND_US;
-    if (!mp_scene_tp_can_go(_p)) {
+    // A popup pauses the game (and so her clock, MpManager), so it opens once per wait; the reminders are toasts.
+    if (_t.shown || !mp_scene_tp_can_go(_p)) {
         mp_presence_toast_text(deulo_mp_tr("scene_tp_body", [deulo_mp_partner_name(), mp_scene_tp_place(_p.location_id)]));
         return;
     }
+    _t.shown = true;
     // Left (Esc) = later, right (E) = go: a stray Esc never moves her.
     _t.p = mp_presence_popup(
         deulo_mp_str("scene_tp_title"), deulo_mp_tr("scene_tp_body", [deulo_mp_partner_name(), mp_scene_tp_place(_p.location_id)]),

@@ -440,7 +440,7 @@ function mp_prog_qc_poll() {
 
 // Joiner: needed = her counter + what is left for both (never more than the stage asks for).
 function mp_prog_qc_set_left(_aq, _row, _left) {
-    if (!is_real(_left) || _left < 0) { return; }
+    if (!is_real(_left) || !(_left >= 0)) { return; } // not NaN
     _aq.blackboard.insert(_row.key, _row.cur + min(floor(_left), _row.n));
 }
 
@@ -455,7 +455,7 @@ function mp_prog_on_quest_count(_ev) {
         if (!mp_is_host()) { mp_prog_qc_set_left(_aq, _row, _ev[$ "left"]); return; }
         var _d = _ev[$ "d"];
         var _need = _aq.blackboard.get(_row.key);
-        if (!is_real(_d) || _d < 1 || _need == undefined) { return; }
+        if (!is_real(_d) || !(_d >= 1) || _need == undefined) { return; } // not NaN
         _aq.blackboard.insert(_row.key, max(_row.cur, _need - min(floor(_d), MP_QC_MAX_D))); // left never below 0
         mp_hook_dirty("quests"); // the next poll sends what is left now
         return;

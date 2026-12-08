@@ -152,6 +152,8 @@ public sealed partial class DiagReporter
                 return null;
             var info = new FileInfo(_outPath);
             _handledOut = written.Ticks;
+            if (info.Length > RelayLimits.MaxDiagModBytes)
+                RelayLogger.Info($"[DIAG] Mod report dropped: {info.Length} bytes is over the {RelayLimits.MaxDiagModBytes} byte limit");
             if (info.Length is 0 or > RelayLimits.MaxDiagModBytes)
                 return null;
             var bytes = File.ReadAllBytes(_outPath);

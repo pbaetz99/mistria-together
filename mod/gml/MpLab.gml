@@ -406,7 +406,7 @@ function mp_lab_intro() {
         qh: array_length(global.mp_qhold_box.hs) > 0 ? global.mp_qhold_box.hs[0].sc : undefined,
         qloc: array_length(global.mp_qhold_box.hs) > 0 ? global.mp_qhold_box.hs[0].t.cutscene_location : undefined,
         qn: array_length(global.mp_qhold_box.hs),
-        due: mp_scene_due_save(),
+        due: mp_scene_due_list(),
         sw: mp_scene_tp_waiting(),
     };
 }
@@ -466,12 +466,12 @@ function mp_lab_gate(_sc) {
 function mp_lab_due(_sc, _direct = false) {
     if !instance_exists(obj_ari) || CUTSCENES.get(_sc) == undefined { return "no player or no scene"; }
     if _direct == true || _direct == "direct" { MIST.run_scene(_sc); } else { MIST.request_scene(_sc); }
-    return { running: mp_scene_id(), due: mp_scene_due_save() };
+    return { running: mp_scene_id(), due: mp_scene_due_list() };
 }
 
 // Forget all due scenes (between two tests).
 function mp_lab_due_clear() {
-    global.mp_due_box = { l: [], fresh: undefined, told: "", f: 0 };
+    global.mp_due_box = { l: [], fresh: undefined, told: "", f: 0, saved: undefined };
     return "cleared";
 }
 

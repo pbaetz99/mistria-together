@@ -315,7 +315,7 @@ function deulo_mp_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
-    var _due = mp_scene_due_save(); // MpIntro.gml: scenes that still wait for both players
+    var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     return _d;
 }

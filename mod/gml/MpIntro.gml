@@ -256,6 +256,11 @@ function mp_scene_rearm() {
 }
 
 function mp_intro_on_go(_ev) {
+    // Trust boundary: a scene the gate would never hold back is never started by the partner either (and a non-string would throw every frame).
+    var _sc = _ev[$ "sc"];
+    if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
+    var _c = CUTSCENES.get(_sc);
+    if _c == undefined || _c.when_sleeping { return; }
     global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], t: MP_SCENE_GO_FRAMES };
 }
 
@@ -382,12 +387,26 @@ function mp_qhold_step(_h) {
 #macro MP_DUE_POLL_FRAMES 30
 #macro MP_DUE_LOAD_MAX    64
 
-global.mp_due_box = global[$ "mp_due_box"] ?? { l: [], fresh: undefined, told: "", f: 0 };
+global.mp_due_box = global[$ "mp_due_box"] ?? { l: [], fresh: undefined, told: "", f: 0, saved: undefined };
 
 function mp_scene_due_find(_sc) {
     var _l = global.mp_due_box.l;
     for (var _i = 0; _i < array_length(_l); _i++) { if _l[_i].sc == _sc { return _l[_i]; } }
     return undefined;
+}
+
+// Undo what the game's run_scene set before the scene script threw (Mist.gml:321-335): running, the pause flag, the player's
+// state. Only while the scene's runtime was not built yet; one that exists ends the scene its own way.
+function mp_scene_start_abort() {
+    if !MIST.is_running() || MIST.runtime != undefined { return; }
+    MIST.running = false;
+    PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
+    if instance_exists(obj_ari) { obj_ari.fsm.change_state(PlayerState.Default); }
+}
+
+function mp_scene_due_drop(_sc) {
+    var _l = global.mp_due_box.l;
+    for (var _i = array_length(_l) - 1; _i >= 0; _i--) { if _l[_i].sc == _sc { array_delete(_l, _i, 1); } }
 }
 
 // The due scene of this room, or undefined.
@@ -404,17 +423,16 @@ function mp_scene_due_add(_sc) {
     array_push(_b.l, _d);
     _b.told = _sc;
     // What the game does right after the refused request is put right on the next frame (mp_scene_due_fresh).
-    // Villagers only when a talk is open: that is where the game freezes the one talked to (T2r.gml:1075-1079).
-    var _free = [];
-    if ANCHOR.get_menu(Menu.Textbox) != undefined {
-        with par_NPC { if self.fsm.current_state_id() != NpcState.Dummy { array_push(_free, self.id); } }
-    }
-    _b.fresh = { d: _d, npcs: _free };
+    // Only the villager of an open talk: that is the one the game freezes (T2r.gml:1075-1079).
+    var _m = ANCHOR.get_menu(Menu.Textbox);
+    var _n = (_m != undefined && _m.driver != undefined && mp_npc_valid(_m.driver.npc_owner)) ? _m.driver.npc_owner : -1;
+    _b.fresh = { d: _d, npc: _n };
     show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner (due)");
 }
 
 // One frame after the refused start: the quest the game named for the scene's end (obj_seal_tablet.gml:87-88) is kept
-// for the real start, and the villager frozen for the scene walks on (as MpNpc.gml mp_npc_release does).
+// for the real start, and the villager frozen for the scene walks on (as MpNpc.gml mp_npc_release does), unless the npc sync
+// holds it or it is not the game's own Dummy there (mp_npc_phase: only SPIEL).
 function mp_scene_due_fresh(_b) {
     var _f = _b.fresh;
     _b.fresh = undefined;
@@ -423,11 +441,9 @@ function mp_scene_due_fresh(_b) {
         _f.d.q = _a.quest_name;
         MIST.arbitrary_quest_to_progress = undefined;
     }
-    for (var _i = 0; _i < array_length(_f.npcs); _i++) {
-        var _in = _f.npcs[_i];
-        if instance_exists(_in) && _in.fsm.current_state_id() == NpcState.Dummy {
-            _in.fsm.change_state(_in.me.itinerary != undefined ? NpcState.Pathfinding : NpcState.Default);
-        }
+    if _f.npc >= 0 && mp_npc_phase(mp_npc_st(), _f.npc) == MP_NPC_SPIEL {
+        var _in = instance_find(npc_id_to_gm_obj_id(_f.npc), 0);
+        _in.fsm.change_state(_in.me.itinerary != undefined ? NpcState.Pathfinding : NpcState.Default);
     }
 }
 
@@ -456,19 +472,35 @@ function mp_scene_due_step(_b) {
         return;
     }
     obj_ari.set_idle_simple();
-    if !MIST.request_scene(_d.sc) { return; } // through the gate: "go" tells the partner
+    var _started = false;
+    try { _started = MIST.request_scene(_d.sc); } // through the gate: "go" tells the partner
+    catch (_e) {
+        // It would throw again every poll and hold the player in a scene that never runs: drop it, undo the half start.
+        mp_scene_due_drop(_d.sc);
+        mp_scene_start_abort();
+        mp_prog_err("scene_due_start", _e);
+        return;
+    }
+    if !_started { return; }
     var _q = is_string(_d.q) ? QUEST_LOG.active.get(_d.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
     show_debug_message("[MOMI-MP] due scene " + _d.sc + " started");
 }
 
-// The save's side file (MpMenu.gml): undefined when nothing is due.
-function mp_scene_due_save() {
+// The due scenes as plain values, undefined when nothing is due.
+function mp_scene_due_list() {
     var _l = global.mp_due_box.l;
     if array_length(_l) == 0 { return undefined; }
     var _out = [];
     for (var _i = 0; _i < array_length(_l); _i++) { array_push(_out, { sc: _l[_i].sc, loc: _l[_i].loc, q: _l[_i].q }); }
     return _out;
+}
+
+// The save's side file (MpMenu.gml). _live (a game save) takes the list as it is; not live (a write on a role change) gives the
+// list of the last save or load, so the file is never ahead of the game's save (as mp_ich_data does for the chests).
+function mp_scene_due_save(_live) {
+    if _live { global.mp_due_box.saved = mp_scene_due_list(); }
+    return global.mp_due_box.saved;
 }
 
 // Every load, also without a file (then nothing is due): only known scenes and plain values are taken.
@@ -482,7 +514,8 @@ function mp_scene_due_load(_data) {
             array_push(_l, { sc: _e.sc, loc: _e.loc, q: is_string(_e[$ "q"]) ? _e.q : undefined });
         }
     }
-    global.mp_due_box = { l: _l, fresh: undefined, told: "", f: 0 };
+    global.mp_due_box = { l: _l, fresh: undefined, told: "", f: 0, saved: undefined };
+    mp_scene_due_save(true); // what the file holds now
 }
 
 // ---------------------------------------------------------------- lockstep
