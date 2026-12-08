@@ -15,18 +15,43 @@ geprüft, die Messliste für den Spieltest steht im Plan, Abschnitt 9, „P1 off
 Protokoll und Grenzen im Kopf von `../common/channel.h`, Kern in `../common/channel.c` (für Linux und Windows gleich). Der
 Pufferweg über `buffer_get_address`, die Bit-Abfrage über `GetAchievement` und das Verschlucken von `StoreStats` (`skip_store`)
 sind entfallen; `GetAchievement` und `StoreStats` gehen unberührt an Steam. Alle anderen Namen gehen unverändert an die echte
-`libsteam_api.so` (`dlsym(RTLD_NEXT)`); der Shim exportiert nur `SteamAPI_InitFlat` und `SteamAPI_ISteamUserStats_SetAchievement`.
+`libsteam_api.so` (`dlsym(RTLD_NEXT)`); der Shim exportiert nur `SteamAPI_InitFlat`, `SteamAPI_Shutdown`, `SteamAPI_ManualDispatch_GetNextCallback` und `SteamAPI_ISteamUserStats_SetAchievement`.
 
 Laufzeit im Spielprozess:
 - Lazy-Init: Der Konstruktor tut nichts. Erst der erste `mp|`-Aufruf legt Slot, Crash-Marker und Log an, und nur wenn
   `/proc/self/exe` auf `/FieldsOfMistria` endet; in Fremdprozessen der Steam-Kette bleibt der Shim ein reiner Durchreicher.
 - Selbsttest: nach `putenv` muss `getenv("MOMI_MP_IN")` den eigenen Puffer liefern, sonst bleibt der Shim inaktiv.
-- `momi_mp/shim_state`: nach `SteamAPI_InitFlat` im Spielprozess `loaded pid=<p> init=<r>` (bei Crash-Marker `inactive …`);
-  `init` ist das echte Ergebnis, 0 = Steam läuft. Keine Datei = Shim nicht geladen. Der Mod löscht sie nach dem Lesen (Plan, Rückfallpfad).
+- `momi_mp/shim_state` (atomar ersetzt): nach `SteamAPI_InitFlat` im Spielprozess `loaded pid=<p> init=<r> net=<n> [netv=<v>]` (bei Crash-Marker
+  `inactive …`); `init` ist das echte Ergebnis, 0 = Steam läuft. `net=` zuerst `loading`, dann `none` (kein `net/current`, der Relay-Weg),
+  `up`, `rollback` (auf `net/last_good` zurückgestellt und gestartet), `inactive` (zwei frühe Abstürze in Folge), `abi_mismatch`
+  (`mpnet_start` antwortet `MP_E_ABI`) oder `load_failed`. `netv` ist die laufende Fassung. Keine Datei = Shim nicht geladen. Die Datei
+  wird später noch einmal ersetzt (`loading` -> Endwert); der Mod vergleicht `pid` mit seinem eigenen Prozess, statt sie zu löschen.
 - Crash-Marker `momi_mp/shim.starting`: angelegt beim Lazy-Init, gelöscht nach dem ersten Echo. Liegt er beim Start, bleibt der Shim
   inaktiv und der Mod läuft über Dateien; aufheben mit `make shim-reset` (gleiches `XDG_DATA_HOME` wie das Spiel).
 - Datenordner: `$XDG_DATA_HOME`, sonst `~/.local/share`, dann `FieldsOfMistria/momi_mp`; Log dort in `shim.log`.
 - `mp|`-Aufrufe laufen unter dem Mutex des Kanals, mit festen Puffern und Längenprüfung, und beenden das Spiel nie.
+
+## Ladeteil (Netzteil im Spielprozess)
+
+Nach `SteamAPI_InitFlat` startet der Shim einen Ladefaden (Signale blockiert, abgekoppelt). Er liest `momi_mp/net/current` (Fassung `<v>`,
+nur `[A-Za-z0-9][A-Za-z0-9._-]*`), prüft `net/mpnet-<v>.so` (regulär, dem Nutzer gehörig, nicht für andere schreibbar), schreibt den
+Crash-Marker, `dlopen`t sie und ruft `mpnet_start(&host)` (`../net/mpnet.h`, `MPNET_ABI` 1). Kein Konstruktor, kein `atexit`, kein
+`dlclose`, kein `join`: Der Prozess darf mit lebendem Netzfaden enden.
+
+- Host-Tabelle: `steam_sym` (echte Bibliothek per `RTLD_NEXT`; `InitFlat`, `Shutdown` und `ManualDispatch_*` bleiben dem Spiel und
+  liefern `NULL`), `steam_enter`/`steam_leave` (Mutex mit 200 ms Grenze; danach gilt Steam als tot und `steam_enter` antwortet 0),
+  `cb_take` (Ring), `log` (in `shim.log`), `data_dir`. Keine Kanalfunktionen: auf Linux sind es Dateien.
+- Rückrufe: `GetNextCallback` ruft zuerst das Original, dann werden 1251, 1252 und 337 (höchstens 312 Byte) in einen Ring von 16 Plätzen
+  kopiert (eigener Mutex, nur für ein `memcpy`). Voll: verwerfen und zählen, nie warten.
+- `SteamAPI_Shutdown`: Zustand `loading/starting/up -> stopping` (atomar), so beginnt nach Shutdown kein `mpnet_start` mehr und
+  `mpnet_stop` überlappt keinen Start (höchstens 500 ms Wartezeit); danach `steam_mu` höchstens 200 ms, `steam_dead` setzen, erst
+  dann das echte `Shutdown`.
+- Absturzmarker `net.running` (`<Fassung> <Treffer>`): vor dem Laden geschrieben, nach sauberem `mpnet_stop` oder nach 120 s Laufzeit
+  (`MP_NET_STABLE_S`) gelöscht. Liegt er beim Start: erster Treffer bei einer Fassung, die nicht `net/last_good` ist -> `net/current` zurück
+  auf `last_good` (`net=rollback`); zweiter Treffer in Folge -> `net=inactive` bis `make shim-reset`. `net/last_good` schreibt der Lader
+  selbst, sobald eine Fassung sauber endete oder 120 s stand. Dasselbe Zurückstellen gilt, wenn eine neue Fassung sich nicht laden lässt
+  oder `mpnet_start` sie ablehnt.
+- Nie im Fremdprozess, nie ohne `net/current`.
 
 Laborattrappe: `libmpshim_labfake.so` (`labfake.c`) beantwortet alle 26 Steam-Importe ohne Steam (`InitFlat` gelingt). Nur im
 Labor und nur hinter dem Shim laden: `LD_PRELOAD=libmpshim.so:libmpshim_labfake.so`; der Shim selbst hat keinen Fake-Zweig.
@@ -35,15 +60,20 @@ Labor und nur hinter dem Shim laden: `LD_PRELOAD=libmpshim.so:libmpshim_labfake.
 
 ```
 cd native/shim-spike
-make test        # Shim, Attrappe, Stub und Prüfstelle bauen; glibc-Obergrenze 2.34 und Exporte gegen ../expected-imports.txt prüfen;
-                 # Kanal-Test dreimal (ASan/UBSan, TSan, Windows-Grenze 32 700); Prüfstelle in vier Läufen
+make test        # Shim, Attrappe, Stub und Prüfstelle bauen; Härtung (../check-hardening.sh), glibc-Obergrenze 2.34 und Exporte
+                 # gegen ../expected-imports.txt prüfen; Kanal-Test dreimal (ASan/UBSan, TSan, Windows-Grenze 32 700); Prüfstelle in acht Läufen
+make sanitize    # die vier Netzfälle (callbacks, shutdown, rollback, load) unter ASan/UBSan
+make tsan        # dieselben unter TSan
 ```
 
 Die Prüfstelle `harness.c` wird zweimal gebaut: als `FieldsOfMistria` (der Shim hält sie für das Spiel) und als `harness`
 (Fremdprozess). Beide linken gegen `libsteam_api_stub.so` (das „Original“) und laufen mit `LD_PRELOAD`, also genauso gebunden wie das
 Spiel, jeweils mit eigenem `XDG_DATA_HOME` unter `t/`. Läufe: `real` (Steam aus: `InitFlat` scheitert, `init=1`), `fake`
 (Attrappe, `init=0`), `marker` (Crash-Marker liegt: inaktiv, alles geht an Steam), `foreign` (kein Spielprozess: kein Slot, keine
-Dateien). Geprüft: Weiterleitung, Lazy-Init, `shim_state`, Crash-Marker, Echo, drei Nachrichten je Slot, leerer Aufruf, falsches
+Dateien); dazu die Netzfälle mit `libmpnet_fake.so` (`fakenet.c`, nur Testattrappe) als Netzteil: `callbacks` (Ring, 312-Byte-Schnitt, Überlauf,
+Reihenfolge, `steam_sym`-Sperrliste), `shutdown` (fünf Kindprozesse: sauber, `mpnet_stop` hängt, `steam_mu` gehalten, während Laden,
+während Start; jeweils die Dauer des Hooks), `rollback` (Absturz ohne Shutdown per `exit_group`, Marker, zwei Treffer, `make shim-reset`,
+Stabil-Regel mit `libmpshim_stable1.so`, das 1 s statt 120 s nimmt), `load` (nichts installiert, Name mit `../`, Datei fehlt oder kein ELF, für andere beschreibbar, ABI-Fehler, `mpnet_start` scheitert, neue Fassung lädt nicht -> Rückfall). Geprüft: Weiterleitung, Lazy-Init, `shim_state`, Crash-Marker, Echo, drei Nachrichten je Slot, leerer Aufruf, falsches
 Kommando, Nicht-UTF-8, 65 524 Byte und eins mehr, Ringüberlauf ohne Brücke, 1000 Runden mit 20 KB. Gleichzeitiges Schreiben
 (Brücken-Thread) und Lesen (Spiel-Thread) prüft `../common/test_channel.c` unter TSan. Exit-Code = Zahl der Fehler.
 

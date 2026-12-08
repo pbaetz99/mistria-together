@@ -25,7 +25,12 @@ WARN = -Wall -Wextra -Werror -Wshadow -Wvla -Wframe-larger-than=16384
 DBG = -std=c11 -O1 -g -fno-omit-frame-pointer -pthread $(INC)
 ASAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 
-CF_prod = -std=c11 -O2 -fPIC -fvisibility=hidden -pthread $(INC)
+# product hardening (README.md "Härtung des Produktbaus"); ../check-hardening.sh checks the result in the ELF. -U first: some distros
+# define _FORTIFY_SOURCE themselves and a second definition is an error. -ftrivial-auto-var-init=zero: an uninitialised local reads
+# as zero, not as what an earlier call left on the stack.
+HARD = -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ftrivial-auto-var-init=zero
+LDHARD = -Wl,-z,relro,-z,now
+CF_prod = -std=c11 -O2 -fPIC -fvisibility=hidden -pthread $(HARD) $(INC)
 CF_asan = $(DBG) $(ASAN)
 CF_tsan = $(DBG) -fsanitize=thread
 CF_fuzz = $(DBG) $(ASAN) -fsanitize=fuzzer-no-link
@@ -46,7 +51,7 @@ endef
 $(foreach f,prod asan tsan fuzz,$(eval $(call FLAVOR,$(f))))
 
 libmpnet.so: $(B)/prod/libnet.a
-	$(CC) -shared -pthread -Wl,--no-undefined -o $@ -Wl,--whole-archive $< -Wl,--no-whole-archive
+	$(CC) -shared -pthread -Wl,--no-undefined $(LDHARD) -o $@ -Wl,--whole-archive $< -Wl,--no-whole-archive
 
 $(B)/fuzz/fz/%: fuzz/%.c $(B)/fuzz/libnet.a $(HDR)
 	@mkdir -p $(@D) && $(CC) $(DBG) $(WARN) $(ASAN) -fsanitize=fuzzer $< $(B)/fuzz/libnet.a -o $@
@@ -55,7 +60,10 @@ $(B)/fuzz/fz/%: fuzz/%.c $(B)/fuzz/libnet.a $(HDR)
 $(B)/win/test_abi.obj: tests/test_abi.c $(HDR)
 	@mkdir -p $(@D) && $(CC) --target=x86_64-pc-windows-msvc -ffreestanding -fno-builtin -std=c11 $(WARN) -c $< -o $@
 
-test: libmpnet.so $(addprefix $(B)/asan/bin/,$(TESTS)) $(addprefix $(B)/prod/bin/,$(TESTS)) $(B)/win/test_abi.obj
+check-hardening: libmpnet.so
+	../check-hardening.sh libmpnet.so
+
+test: libmpnet.so check-hardening $(addprefix $(B)/asan/bin/,$(TESTS)) $(addprefix $(B)/prod/bin/,$(TESTS)) $(B)/win/test_abi.obj
 	@top=$$(objdump -T libmpnet.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 | cut -c7-); \
 	  echo "glibc ceiling of libmpnet.so: $$top (limit $(GLIBC_MAX))"; \
 	  [ "$$(printf '%s\n%s\n' $$top $(GLIBC_MAX) | sort -V | tail -n 1)" = "$(GLIBC_MAX)" ] || { echo "glibc symbol too new"; exit 1; }
@@ -77,5 +85,5 @@ fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 clean:
 	$(RM) -r $(B) libmpnet.so
 
-.PHONY: all test tsan fuzz-smoke clean
+.PHONY: all test check-hardening tsan fuzz-smoke clean
 .SECONDARY:

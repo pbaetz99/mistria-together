@@ -215,7 +215,8 @@ static __attribute__((noinline)) void stack_join_start(void)
 /* Counts the code in the stack region the call above used; unsigned char with its address taken is never a trap value. */
 static __attribute__((noinline)) int stack_code_hits(void)
 {
-    volatile uint8_t below[8192];
+    /* uninitialized: the product flags (-ftrivial-auto-var-init=zero) would zero it and blind the probe */
+    volatile uint8_t below[8192] __attribute__((uninitialized));
     int hits = 0;
     for (size_t i = 0; i + sizeof stack_code - 1 <= sizeof below; i++) {
         size_t k = 0;

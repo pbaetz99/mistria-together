@@ -1,8 +1,12 @@
-# Linux shim. `make test` builds, checks glibc ceiling and exports, runs the channel unit test (ASan/UBSan, TSan, Windows size
-# limit) and the harness against the stub "original": Steam not running, lab fake, crash marker, foreign process.
+# Linux loader (shim). `make test` builds, checks glibc ceiling, exports and hardening, runs the channel unit test (ASan/UBSan, TSan,
+# Windows size limit) and the harness against the stub "original" and a fake net part (fakenet.c): Steam not running, lab fake,
+# crash marker, foreign process, callbacks, shutdown, rollback, load. `make sanitize` runs the harness with ASan/UBSan, `make tsan` with TSan.
 SHELL = /bin/bash
 CC ?= gcc
 CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -pthread
+# Product build hardening (net/README.md, "Härtung des Produktbaus"); checked by `make check-hardening`
+HARD = -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ftrivial-auto-var-init=zero
+LDHARD = -Wl,-z,relro,-z,now
 GLIBC_MAX = 2.34# the shim gets by with 2.34 (measured); the game itself needs 2.39, the Steam Linux Runtime container has 2.41, the host more
 IMPORTS = ../expected-imports.txt
 T = $(CURDIR)/t
@@ -10,8 +14,19 @@ DATA = $${XDG_DATA_HOME:-$$HOME/.local/share}/FieldsOfMistria/momi_mp
 
 all: libmpshim.so libmpshim_labfake.so libmpgates.so
 
-libmpshim.so: shim.c flat.h ../common/channel.c ../common/channel.h
-	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ shim.c ../common/channel.c -ldl
+SHIM_SRC = shim.c ../common/channel.c ../net/mp_err.c
+SHIM_DEP = Makefile shim.c ../net/mp_err.c flat.h ../common/channel.c ../common/channel.h ../net/mpnet.h ../net/mp_err.h ../net/mp_log.h
+
+libmpshim.so: $(SHIM_DEP)
+	$(CC) $(CFLAGS) $(HARD) -fvisibility=hidden -shared $(LDHARD) -o $@ $(SHIM_SRC) -ldl
+
+# test build: the net part counts as proven after 1 s instead of 120 s (harness case rollback), everything else identical
+libmpshim_stable1.so: $(SHIM_DEP)
+	$(CC) $(CFLAGS) $(HARD) -DMP_NET_STABLE_S=1 -fvisibility=hidden -shared $(LDHARD) -o $@ $(SHIM_SRC) -ldl
+
+# the net part's stand-in for the harness, never shipped
+libmpnet_fake.so: fakenet.c ../net/mpnet.h ../net/mp_err.h ../net/mp_log.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ fakenet.c -ldl
 
 libmpshim_labfake.so: labfake.c flat.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ labfake.c
@@ -29,6 +44,9 @@ FieldsOfMistria: harness.c flat.h ../common/channel.h libsteam_api_stub.so
 harness: FieldsOfMistria
 	cp $< $@
 
+NETCASES = callbacks shutdown rollback load
+NETRUN = env FAKENET_SO=$(CURDIR)/libmpnet_fake.so STABLE_SHIM=$(CURDIR)/libmpshim_stable1.so
+
 CHAN = ../common/channel.c ../common/test_channel.c
 test-channel:
 	@mkdir -p $(T)
@@ -36,7 +54,10 @@ test-channel:
 	$(CC) -std=c11 -Wall -Wextra -Werror -O1 -fsanitize=thread -pthread $(CHAN) -o $(T)/tct && $(T)/tct
 	$(CC) -std=c11 -Wall -Wextra -Werror -O1 -DMP_CHAN_MSG_MAX=32700u -fsanitize=address,undefined -pthread $(CHAN) -o $(T)/tcw && $(T)/tcw
 
-test: all FieldsOfMistria harness test-channel
+check-hardening: libmpshim.so libmpshim_stable1.so
+	../check-hardening.sh libmpshim.so libmpshim_stable1.so
+
+test: all libmpshim_stable1.so libmpnet_fake.so FieldsOfMistria harness test-channel check-hardening
 	@top=$$(objdump -T libmpshim.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 | cut -c7-); \
 	  echo "glibc ceiling of the shim: $$top (limit $(GLIBC_MAX))"; \
 	  [ "$$(printf '%s\n%s\n' $$top $(GLIBC_MAX) | sort -V | tail -n 1)" = "$(GLIBC_MAX)" ] || { echo "glibc symbol too new"; exit 1; }
@@ -45,19 +66,34 @@ test: all FieldsOfMistria harness test-channel
 	  extra=$$(exp libmpshim.so | comm -23 - <(echo "$$want")); [ -z "$$extra" ] || { echo "shim exports Steam names the game does not import: $$extra"; exit 1; }; \
 	  [ "$$(exp libmpshim_labfake.so)" = "$$want" ] || { echo "labfake exports differ from $(IMPORTS)"; exit 1; }; \
 	  echo "exports: shim $$(exp libmpshim.so | tr '\n' ' ')(subset of $(IMPORTS)), labfake all $$(echo "$$want" | wc -l)"
-	@rm -rf $(T)/d && mkdir -p $(T)/d/real $(T)/d/fake $(T)/d/foreign $(T)/d/marker/FieldsOfMistria/momi_mp
+	@rm -rf $(T)/d && mkdir -p $(T)/d/real $(T)/d/fake $(T)/d/foreign $(T)/d/marker/FieldsOfMistria/momi_mp $(addprefix $(T)/d/,$(NETCASES))
 	@touch $(T)/d/marker/FieldsOfMistria/momi_mp/shim.starting
 	@XDG_DATA_HOME=$(T)/d/real LD_PRELOAD=$(CURDIR)/libmpshim.so ./FieldsOfMistria real
 	@XDG_DATA_HOME=$(T)/d/fake LD_PRELOAD=$(CURDIR)/libmpshim.so:$(CURDIR)/libmpshim_labfake.so ./FieldsOfMistria fake
 	@XDG_DATA_HOME=$(T)/d/marker LD_PRELOAD=$(CURDIR)/libmpshim.so ./FieldsOfMistria marker
 	@XDG_DATA_HOME=$(T)/d/foreign LD_PRELOAD=$(CURDIR)/libmpshim.so ./harness foreign
+	@set -e; for c in $(NETCASES); do $(NETRUN) XDG_DATA_HOME=$(T)/d/$$c LD_PRELOAD=$(CURDIR)/libmpshim.so ./FieldsOfMistria $$c; done
 	@rm -rf $(T)
+
+# The harness and the loader under sanitizers (the fake net part and the stub too); ASan needs its runtime first in the list
+SAN_sanitize = -fsanitize=address,undefined -fno-sanitize-recover=all
+SAN_tsan = -fsanitize=thread
+SANENV_sanitize = ASAN_OPTIONS=verify_asan_link_order=0:detect_leaks=0
+SANENV_tsan = TSAN_OPTIONS=halt_on_error=1
+sanitize tsan: %: libsteam_api_stub.so
+	@mkdir -p $(T)/$* && cd $(T)/$* && S=$(CURDIR); K="-std=gnu11 -O1 -g -fno-omit-frame-pointer -Wall -Wextra -Werror -fPIC -pthread $(SAN_$*)"; \
+	  $(CC) $$K -fvisibility=hidden -shared -DMP_NET_STABLE_S=1 -o libmpshim.so $$S/shim.c $$S/../common/channel.c $$S/../net/mp_err.c -ldl && \
+	  $(CC) $$K -fvisibility=hidden -shared -o libmpnet_fake.so $$S/fakenet.c -ldl && \
+	  $(CC) $$K -o FieldsOfMistria $$S/harness.c -L$$S -lsteam_api_stub -Wl,-rpath,$$S -ldl && \
+	  set -e; for c in $(NETCASES); do mkdir -p d/$$c; env $(SANENV_$*) FAKENET_SO=$$PWD/libmpnet_fake.so STABLE_SHIM=$$PWD/libmpshim.so \
+	    XDG_DATA_HOME=$$PWD/d/$$c LD_PRELOAD=$$PWD/libmpshim.so ./FieldsOfMistria $$c; done
+	@rm -rf $(T)/$*
 
 # Lift the crash marker on purpose (plan section 5) after the cause is fixed.
 shim-reset:
-	rm -f "$(DATA)/shim.starting"
+	rm -f "$(DATA)/shim.starting" "$(DATA)/net.running"
 
 clean:
-	$(RM) -r libmpshim.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
+	$(RM) -r libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
-.PHONY: all test test-channel shim-reset clean
+.PHONY: all test test-channel check-hardening sanitize tsan shim-reset clean
