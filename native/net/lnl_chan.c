@@ -55,7 +55,6 @@ static void release_taken(lnl_chan *c)
     if (c->rx_blk[idx]) mp_pool_put(c->pool, c->rx_blk[idx]);
     c->rx_blk[idx] = NULL;
     c->rx_next = (uint16_t)((c->rx_next + 1u) % LNL_MAX_SEQ);
-    c->cur = 0;
     c->taken = 0;
 }
 
@@ -155,7 +154,7 @@ int lnl_chan_rx(lnl_chan *c, const uint8_t *pkt, size_t len)
         process_ack(c, pkt, len);
         return 0;
     }
-    if (prop != LNL_P_CHANNELED && prop != LNL_P_RELIABLE_MERGED)
+    if (prop != LNL_P_CHANNELED)
         return 0;
     if (prop == LNL_P_CHANNELED && (pkt[0] & 0x80u) && len < LNL_HDR + LNL_FRAG_HDR)
         return 0;
@@ -241,18 +240,7 @@ int lnl_chan_next(lnl_chan *c, const uint8_t **msg, uint32_t *len)
         if (!b)
             return 0;
         size_t blen = c->rx_len[idx];
-        if ((b[0] & 0x1fu) == LNL_P_RELIABLE_MERGED) {
-            size_t pos = c->cur ? c->cur : LNL_HDR;
-            if (pos + 2u <= blen) {
-                size_t size = rd16(b + pos);
-                if (size != 0 && pos + 2u + size <= blen) {
-                    *msg = b + pos + 2u;
-                    *len = (uint32_t)size;
-                    c->cur = (uint16_t)(pos + 2u + size);
-                    return 1;
-                }
-            }
-        } else if (b[0] & 0x80u) {
+        if (b[0] & 0x80u) {
             int done = -1, r = take_fragment(c, b, blen, &done);
             if (r == LNL_BAD)
                 return LNL_BAD;

@@ -11,6 +11,7 @@
 #include "../mp_limits.h"
 #include "../udp_lnl.h"
 #include "mp_test.h"
+#include "../lnl_chan.h"
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -330,7 +331,7 @@ static size_t raw_request(uint8_t *o, const char *ver, uint64_t time, unsigned c
 {
     size_t vl = ver ? strlen(ver) : 0;
     memset(o, 0, 18 + 16 + 2 + vl);
-    o[0] = (uint8_t)(6u | conn_num << 5);
+    o[0] = (uint8_t)(LNL_P_CONNECT_REQUEST | conn_num << 5);
     le32(o + 1, 13);
     le64(o + 5, time);
     le32(o + 13, 7);
@@ -720,9 +721,9 @@ static void test_silent_host_after_accept(void)
     uint8_t buf[1500];
     plat_addr from;
     int n = raw_take(r, buf, sizeof buf, &from);
-    MP_CHECK(n > 18 && (buf[0] & 31) == 6 && buf[17] == 16 && memcmp(buf + 1, "\x0d\0\0\0", 4) == 0);
+    MP_CHECK(n > 18 && (buf[0] & 31) == LNL_P_CONNECT_REQUEST && buf[17] == 16 && memcmp(buf + 1, "\x0d\0\0\0", 4) == 0);
     MP_CHECK(n >= 18 + 16 + 2 + 13 && memcmp(buf + n - 13, "momi-mp-udp/2", 13) == 0 && buf[n - 15] == 14 && buf[n - 14] == 0);
-    uint8_t acc[15] = { 7 };
+    uint8_t acc[15] = { LNL_P_CONNECT_ACCEPT };
     memcpy(acc + 1, buf + 5, 8);
     acc[9] = 0; acc[10] = 0; le32(acc + 11, 3);
     inject(&s, r, j, acc, sizeof acc);
@@ -730,7 +731,7 @@ static void test_silent_host_after_accept(void)
     for (int i = 0; i < 2000; i++) {
         advance(&s, 5);
         while ((n = raw_take(r, buf, sizeof buf, &from)) >= 0)
-            ping_seen += (buf[0] & 31) == 4;
+            ping_seen += (buf[0] & 31) == LNL_P_PING;
     }
     MP_CHECK(ping_seen >= 1);
     MP_CHECK(wait_ev(&s, j, MP_EV_CLOSED, 1, 4000) >= 0);
@@ -757,7 +758,7 @@ static void test_pending_limits(void)
         advance(&s, 10);
         int got = 0, m;
         while ((m = raw_take(src[i], buf, sizeof buf, &from)) >= 0)
-            got += (buf[0] & 31) == 7 && m == 15;
+            got += (buf[0] & 31) == LNL_P_CONNECT_ACCEPT && m == 15;
         accepted += got;
     }
     MP_CHECK(accepted == 2);
@@ -770,7 +771,7 @@ static void test_pending_limits(void)
         src[i] = add_raw(&s, mkaddr(10, 1, 1, (unsigned)i, 6000));
         size_t n = raw_request(req, MP_UDP_VERSION, 2000000u + (uint64_t)i, 0);
         inject(&s, src[i], h, req, n);
-        uint8_t keep[3] = { 4, (uint8_t)i, 0 };   /* src[0] stays alive */
+        uint8_t keep[3] = { LNL_P_PING, (uint8_t)i, 0 };   /* src[0] stays alive */
         inject(&s, src[0], h, keep, sizeof keep);
         advance(&s, 400);   /* stay below the host-wide rate */
     }
@@ -780,7 +781,7 @@ static void test_pending_limits(void)
     /* nobody proves anything. The silent ones time out after 5 s without a word; the one that keeps pinging is told to go at 10 s. */
     unsigned seq = 100;
     for (int i = 0; i < 14; i++) {
-        uint8_t ping[3] = { 4, 0, 0 };
+        uint8_t ping[3] = { LNL_P_PING, 0, 0 };
         le16(ping + 1, ++seq);
         inject(&s, src[0], h, ping, sizeof ping);
         advance(&s, 1000);
@@ -793,7 +794,7 @@ static void test_pending_limits(void)
     MP_CHECK(st.pending == 0 && h->nev == 0);
     int disconnects = 0, m;
     while ((m = raw_take(src[0], buf, sizeof buf, &from)) >= 0)
-        disconnects += (buf[0] & 31) == 8 && m == 9 && rd64(buf + 1) == 1000000u;
+        disconnects += (buf[0] & 31) == LNL_P_DISCONNECT && m == 9 && rd64(buf + 1) == 1000000u;
     MP_CHECK(disconnects >= 1 && disconnects <= 8);   /* resent every 300 ms until the 2 s limit: the raw node never answers */
     node_stop(h);
     sim_free(&s);
@@ -809,17 +810,17 @@ static void test_preproof_rules(void)
     size_t n = raw_request(req, MP_UDP_VERSION, 123456789ULL, 2);
     inject(&s, r, h, req, n);
     advance(&s, 10);
-    MP_CHECK(raw_find(r, 7, acc, sizeof acc) == 15);
+    MP_CHECK(raw_find(r, LNL_P_CONNECT_ACCEPT, acc, sizeof acc) == 15);
     MP_CHECK(rd64(acc + 1) == 123456789ULL && acc[9] == 2 && acc[10] == 0 && (int32_t)(acc[11] | acc[12] << 8 | acc[13] << 16 | (uint32_t)acc[14] << 24) >= 0);
     /* the same request again: the accept is repeated, no second slot */
     inject(&s, r, h, req, n);
     advance(&s, 10);
-    MP_CHECK(raw_find(r, 7, acc, sizeof acc) == 15);
+    MP_CHECK(raw_find(r, LNL_P_CONNECT_ACCEPT, acc, sizeof acc) == 15);
     mp_udp_stats st;
     mp_udp_stats_get(&h->t, &st);
     MP_CHECK(st.pending == 1);
     /* ping: answered with the same sequence once, never for an old one */
-    uint8_t ping[3] = { (uint8_t)(4u | 2u << 5), 0, 0 };
+    uint8_t ping[3] = { (uint8_t)(LNL_P_PING | 2u << 5), 0, 0 };
     unsigned seqs[5] = { 5, 5, 4, 6, 16390 };
     int pongs = 0;
     for (int i = 0; i < 5; i++) {
@@ -827,7 +828,7 @@ static void test_preproof_rules(void)
         inject(&s, r, h, ping, sizeof ping);
         advance(&s, 10);
         uint8_t pong[64];
-        int m = raw_find(r, 5, pong, sizeof pong);
+        int m = raw_find(r, LNL_P_PONG, pong, sizeof pong);
         if (m) {
             pongs++;
             MP_CHECK(m == 11 && (pong[0] >> 5) == 2 && pong[1] + (pong[2] << 8) == (int)seqs[i]);
@@ -835,11 +836,11 @@ static void test_preproof_rules(void)
     }
     MP_CHECK(pongs == 2);   /* 5 and 6; half the sequence space ahead counts as behind */
     /* wrong connection number: ignored */
-    uint8_t ping2[3] = { (uint8_t)(4u | 1u << 5), 9, 0 };
+    uint8_t ping2[3] = { (uint8_t)(LNL_P_PING | 1u << 5), 9, 0 };
     inject(&s, r, h, ping2, sizeof ping2);
     advance(&s, 10);
     uint8_t pong[64];
-    MP_CHECK(raw_find(r, 5, pong, sizeof pong) == 0);
+    MP_CHECK(raw_find(r, LNL_P_PONG, pong, sizeof pong) == 0);
     /* a first message that is not a Hello (here: over the pre-proof size): the link is ended, nobody is told, no guard miss */
     uint8_t junk[4 + 600];
     memset(junk, 0x42, sizeof junk);
@@ -847,7 +848,7 @@ static void test_preproof_rules(void)
     inject(&s, r, h, junk, sizeof junk);
     advance(&s, 10);
     uint8_t dis[64];
-    int dn = raw_find(r, 8, dis, sizeof dis);
+    int dn = raw_find(r, LNL_P_DISCONNECT, dis, sizeof dis);
     MP_CHECK(dn == 9 && (dis[0] >> 5) == 2 && rd64(dis + 1) == 123456789ULL);
     mp_udp_stats_get(&h->t, &st);
     MP_CHECK(st.pending == 0 && h->nev == 0 && st.violations == 0);
@@ -856,11 +857,11 @@ static void test_preproof_rules(void)
     n = raw_request(req, MP_UDP_VERSION, 55ULL, 0);
     inject(&s, r2, h, req, n);
     advance(&s, 10);
-    MP_CHECK(raw_find(r2, 7, acc, sizeof acc) == 15);
+    MP_CHECK(raw_find(r2, LNL_P_CONNECT_ACCEPT, acc, sizeof acc) == 15);
     uint8_t frag[4 + 6 + 10] = { 1u | 0x80u, 0, 0, 2, 9, 0, 0, 0, 3, 0 };
     inject(&s, r2, h, frag, sizeof frag);
     advance(&s, 10);
-    MP_CHECK(raw_find(r2, 8, dis, sizeof dis) == 9);
+    MP_CHECK(raw_find(r2, LNL_P_DISCONNECT, dis, sizeof dis) == 9);
     mp_udp_stats_get(&h->t, &st);
     MP_CHECK(st.pending == 0 && st.violations == 1 && h->nev == 0);
     (void)buf;
@@ -915,7 +916,7 @@ static void test_malformed_flood(void)
         if (len > 3 && (round & 7) == 1)
             d[3] = 2;   /* channel id of the reliable channel */
         if (len > 17 && (round % 5) == 2) {
-            d[0] = (uint8_t)(6u | (d[0] & 0xe0u));   /* connect request shaped */
+            d[0] = (uint8_t)(LNL_P_CONNECT_REQUEST | (d[0] & 0xe0u));   /* connect request shaped */
             d[17] = (round & 1) ? 16 : 28;
             le32(d + 1, 13);
         }
@@ -1140,6 +1141,14 @@ static int peer_start(real *r, const peer_opts *o, const void *key, size_t key_l
     return r->t.ops->connect(&r->t, &t, key, key_len) == MP_OK;
 }
 
+static int peer_done(real *r, uint8_t *send_buf, int code)
+{
+    r->t.ops->stop(&r->t);
+    free(send_buf);
+    real_free(r);
+    return code;
+}
+
 static int run_peer(int argc, char **argv)
 {
     peer_opts o;
@@ -1181,14 +1190,14 @@ static int run_peer(int argc, char **argv)
                     continue;
                 if (ev.final || --left <= 0) {
                     real_step(r, 50);   /* lets a goodbye of our own go out */
-                    return 0;
+                    return peer_done(r, send_buf, 0);
                 }
                 peer_start(r, &o, o.key, strlen(o.key));
             }
         }
         if (plat_mono_ms() > end) {
             SAY("TIMEOUT\n");
-            return 3;
+            return peer_done(r, send_buf, 3);
         }
     }
 }

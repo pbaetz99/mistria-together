@@ -9,7 +9,7 @@
 static size_t header_size(unsigned prop)
 {
     switch (prop) {
-    case LNL_P_CHANNELED: case LNL_P_ACK: case LNL_P_RELIABLE_MERGED: return 4;
+    case LNL_P_CHANNELED: case LNL_P_ACK: return 4;
     case LNL_P_PING: return 3;
     case LNL_P_PONG: return 11;
     case LNL_P_DISCONNECT: return 9;
@@ -245,7 +245,7 @@ static void process(udp_state *st, udp_peer *p, const uint8_t *d, size_t len, in
             udp_rtt_sample(p, st->now - p->ping_sent);
         }
         break;
-    case LNL_P_CHANNELED: case LNL_P_RELIABLE_MERGED: case LNL_P_ACK:
+    case LNL_P_CHANNELED: case LNL_P_ACK:
         if (lnl_chan_rx(&p->chan, d, len) == 1)
             st->stats.window_drops++;
         break;

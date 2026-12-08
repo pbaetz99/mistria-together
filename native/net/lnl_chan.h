@@ -1,6 +1,6 @@
 /* The one reliable channel of LiteNetLib 2.0.0 that the relay uses (ReliableOrdered, channel 0 = channelId 2; ReliableChannel.cs),
  * wire-equal in both directions: window 64, sequence numbers modulo 32768, ack packets of 13 bytes with a bit per window slot,
- * resend after a delay, fragments (id, part, total) of up to 1014 bytes, reliable-merged packets on receive. Internal to udp_lnl.c;
+ * resend after a delay, fragments (id, part, total) of up to 1014 bytes. Internal to udp_lnl.c;
  * a separate file so tests and the fuzzer can drive it without sockets. No allocation: packet blocks come from an mp_pool the owner
  * shares among its channels, a message of many fragments is assembled in the one buffer the owner gives (none before the proof).
  * Not thread-safe: one owner thread.
@@ -29,9 +29,10 @@
 #define LNL_MAX_FRAGMENTS 65535u                 /* NetManager.MaxFragmentsCount */
 #define LNL_ASM_SLOTS     2u                     /* messages assembled at once: another thread of the relay may send between fragments */
 
-/* LiteNetLib packet properties (NetPacket.cs, low 5 bits of byte 0; bits 5-6 connection number, bit 7 fragmented) */
+/* LiteNetLib packet properties as the shipped LiteNetLib.dll 2.0.0 numbers them (no ReliableMerged; the source checkout has one
+ * and numbers everything after Channeled one higher). Low 5 bits of byte 0; bits 5-6 connection number, bit 7 fragmented) */
 enum {
-    LNL_P_UNRELIABLE, LNL_P_CHANNELED, LNL_P_RELIABLE_MERGED, LNL_P_ACK, LNL_P_PING, LNL_P_PONG, LNL_P_CONNECT_REQUEST,
+    LNL_P_UNRELIABLE, LNL_P_CHANNELED, LNL_P_ACK, LNL_P_PING, LNL_P_PONG, LNL_P_CONNECT_REQUEST,
     LNL_P_CONNECT_ACCEPT, LNL_P_DISCONNECT, LNL_P_UNCONNECTED, LNL_P_MTU_CHECK, LNL_P_MTU_OK, LNL_P_BROADCAST, LNL_P_MERGED,
     LNL_P_SHUTDOWN_OK, LNL_P_PEER_NOT_FOUND, LNL_P_INVALID_PROTOCOL, LNL_P_NAT, LNL_P_EMPTY, LNL_P_TOTAL
 };
@@ -52,7 +53,7 @@ typedef struct lnl_chan {
     uint64_t tx_time[LNL_WINDOW];
     uint8_t  tx_sent[LNL_WINDOW];
     /* receive */
-    uint16_t rx_next, rx_start, cur;             /* next sequence to deliver, ack window start, offset inside a merged slot */
+    uint16_t rx_next, rx_start;                  /* next sequence to deliver, ack window start */
     uint8_t  must_ack, taken;
     struct { uint32_t len; uint16_t id, part, total; uint8_t on; } asm_slot[LNL_ASM_SLOTS];
     uint8_t  acks[(LNL_WINDOW - 1u) / 8u + 2u];  /* bit per slot, 9 bytes */
@@ -67,7 +68,7 @@ void lnl_chan_init(lnl_chan *c, mp_pool *pool, uint8_t conn_num, unsigned win, u
 void lnl_chan_reset(lnl_chan *c);
 void lnl_chan_set_window(lnl_chan *c, unsigned win);
 
-/* A Channeled, ReliableMerged or Ack datagram of this connection, length checked by the caller (property, size >= header, fragment
+/* A Channeled or Ack datagram of this connection, length checked by the caller (property, size >= header, fragment
  * header present, len <= LNL_MAX_DATAGRAM). 0: handled or harmlessly ignored; 1: a data packet was dropped because the window or
  * the pool had no room (counted by the caller, the partner will resend). */
 int lnl_chan_rx(lnl_chan *c, const uint8_t *pkt, size_t len);

@@ -1,5 +1,5 @@
 /* lnl_chan.c: the reliable channel of LiteNetLib 2.0.0 (ReliableChannel.cs) between two C channels and against hand-made
- * datagrams in the exact LiteNetLib layout: order, duplicates, the ack packet, window rules, reliable-merged parts, fragments
+ * datagrams in the exact LiteNetLib layout: order, duplicates, the ack packet, window rules, fragments
  * (also two open at once and every broken rule), pool exhaustion, sequence wrap, 30 % loss both ways. */
 #include "mp_test.h"
 #include "../lnl_chan.h"
@@ -64,7 +64,7 @@ static unsigned flow(lnl_chan *from, lnl_chan *to, uint64_t now, unsigned loss)
             continue;
         MP_CHECK(len <= LNL_MAX_DATAGRAM);
         uint8_t prop = p[0] & 0x1f;
-        MP_CHECK(prop == LNL_P_CHANNELED || prop == LNL_P_ACK || prop == LNL_P_RELIABLE_MERGED);
+        MP_CHECK(prop == LNL_P_CHANNELED || prop == LNL_P_ACK);
         lnl_chan_rx(to, p, len);
     }
     return n;
@@ -246,61 +246,6 @@ static void test_window_rules(void)
     while (take_one(&p, out, &len) == 1) got++;
     MP_CHECK(got == 4);
     lnl_chan_reset(&p);
-}
-
-static void test_merged(void)
-{
-    setup();
-    lnl_chan b;
-    ch_init(&b, 1, 64, 1);
-    uint8_t body[200], pk[300], out[300];
-    uint32_t len;
-    /* [u16 size][data] x3: each part is a message of its own */
-    size_t o = 0;
-    static const uint8_t sizes[3] = { 5, 1, 40 };
-    for (unsigned i = 0; i < 3; i++) {
-        body[o++] = sizes[i]; body[o++] = 0;
-        memset(body + o, 'x' + i, sizes[i]);
-        o += sizes[i];
-    }
-    size_t n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 0, body, o);
-    MP_CHECK(lnl_chan_rx(&b, pk, n) == 0);
-    for (unsigned i = 0; i < 3; i++) {
-        MP_CHECK(take_one(&b, out, &len) == 1 && len == sizes[i] && out[0] == 'x' + i && out[len - 1] == 'x' + i);
-    }
-    MP_CHECK(take_one(&b, out, &len) == 0);
-    /* a part with size 0 ends the packet, the next packet still comes */
-    lnl_chan_reset(&b);
-    o = 0;
-    body[o++] = 2; body[o++] = 0; body[o++] = 'p'; body[o++] = 'q';
-    body[o++] = 0; body[o++] = 0; body[o++] = 3; body[o++] = 0; body[o++] = 1; body[o++] = 2; body[o++] = 3;
-    n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 0, body, o);
-    lnl_chan_rx(&b, pk, n);
-    body[0] = 1; body[1] = 0; body[2] = 'z';
-    n = raw_chan(pk, LNL_P_CHANNELED, 1, 1, body, 3);
-    lnl_chan_rx(&b, pk, n);
-    MP_CHECK(take_one(&b, out, &len) == 1 && len == 2 && out[0] == 'p');
-    MP_CHECK(take_one(&b, out, &len) == 1 && len == 3 && out[0] == 1 && out[1] == 0 && out[2] == 'z');   /* channeled body is not parsed as merged */
-    MP_CHECK(take_one(&b, out, &len) == 0);
-    lnl_chan_reset(&b);
-    ch_init(&b, 1, 64, 1);
-    /* a part that overruns the packet ends it; a lone size byte too; an empty merged packet delivers nothing but still takes a sequence */
-    o = 0;
-    body[o++] = 1; body[o++] = 0; body[o++] = 'a';
-    body[o++] = 50; body[o++] = 0; body[o++] = 'b';      /* overrun */
-    n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 0, body, o);
-    lnl_chan_rx(&b, pk, n);
-    n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 1, body, 1);   /* one stray byte */
-    lnl_chan_rx(&b, pk, n);
-    n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 2, body, 0);
-    lnl_chan_rx(&b, pk, n);
-    body[0] = 1; body[1] = 0; body[2] = 'k';
-    n = raw_chan(pk, LNL_P_RELIABLE_MERGED, 1, 3, body, 3);
-    lnl_chan_rx(&b, pk, n);
-    MP_CHECK(take_one(&b, out, &len) == 1 && len == 1 && out[0] == 'a');
-    MP_CHECK(take_one(&b, out, &len) == 1 && len == 1 && out[0] == 'k');
-    MP_CHECK(take_one(&b, out, &len) == 0);
-    lnl_chan_reset(&b);
 }
 
 static void test_fragments(void)
@@ -526,7 +471,6 @@ int main(void)
     test_basic_and_order();
     test_order_dup_ack_format();
     test_window_rules();
-    test_merged();
     test_fragments();
     test_acks_and_pool();
     test_wrap_and_loss();

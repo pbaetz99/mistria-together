@@ -1,7 +1,7 @@
 /* UDP transport: the subset of LiteNetLib 2.0.0 that the C# relay uses, wire-compatible in both roles (plan AP9, section 3).
  * Version string "momi-mp-udp/2" (RelayMessages.cs UdpVersion). One reliable ordered channel (channel 0, channelId 2) with window 64,
  * acks, resends and fragments up to MP_MAX_UDP_MESSAGE_BYTES, connect request/accept/reject, ping/pong, timeouts, disconnect.
- * Received: every packet kind LiteNetLib sends with the relay's settings (channeled, reliable-merged, merged, ack, ping, pong,
+ * Received: every packet kind LiteNetLib sends with the relay's settings (channeled, merged, ack, ping, pong,
  * connect, disconnect, shutdown-ok), nothing else is answered. Sent: only what is needed (no merging, MTU stays 1024).
  * The proof of the join code (handshake.c) and the guards (guard.c) run inside, so the session sees a peer only after the proof.
  *
