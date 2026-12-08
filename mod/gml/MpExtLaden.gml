@@ -56,12 +56,12 @@ function mp_xl_door_step(_p, _arrived) {
 // The stands (points laden_kraemer, laden_schmied) and the house door (below laden_haus) live in the village only. Instances go with the room and a room can restart without game.room_changed
 // (a new day synced from the host reloads the area under the joiner), so mt_frame polls this instead of waiting for an event: the door every frame
 // (it must stand before the player is seen at the safe position for long), the stands twice a second.
-function mp_xl_pt(_name) { return trellis_point_location_position(MP_EXT_HOME + "/" + _name).pos; }
+function mp_xl_pt(_name) { return trellis_point_location_position(mp_ext_home() + "/" + _name).pos; }
 
 function mp_xl_tick() {
     static _f = 0, _was = false, _pt = undefined;
     if !instance_exists(obj_ari) || !mp_ext_on() { return; }
-    var _in = CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_HOME), _arrived = _in && !_was;
+    var _in = CURRENT_LOCATION_ID == string_to_location_id(mp_ext_home()), _arrived = _in && !_was;
     _was = _in;
     if !_in { return; }
     try {

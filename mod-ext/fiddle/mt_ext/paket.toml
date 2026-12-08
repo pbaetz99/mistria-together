@@ -1,0 +1,11 @@
+# Kit format 1: the header of an extension package. The mod reads it (mod/gml/MpExt.gml); a package without it is no extension.
+#   format   the kit format of the tables (this mod reads 1); another number keeps the package dormant and says so once
+#   name     short id of the package, a-z 0-9 _ up to 32 characters; part of the extension id (both players need the same package)
+#   home     the location that figures, shops and world spots belong to unless a table names another (fiddle/momi location id)
+#   praefix  the start of the names of the facts and conversations the package owns (<praefix><figure>_hp_h ...)
+#   probe    arrays under a key arrive doubled from fiddle (it merges a mod file twice); this one entry shows how often. Keep exactly one entry.
+format = 1
+name = "slice1"
+home = "zz_mt_dorf"
+praefix = "mt_s1_"
+probe = [1]

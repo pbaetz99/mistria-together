@@ -1,40 +1,142 @@
-// Extension, shared parts (slice 1). The extension itself is in MpExtDorf.gml (road, gate, quests), MpExtStory.gml (village story),
-// MpExtFiguren.gml (figures), MpExtLaden.gml (stands) and MpExtWelt.gml (world spots).
-//   ext     "slice1:<Location>.<Item>.<Object>.<Store>" (the LEN of each list) in the state next to mver: capability and size of the lists the world copy numbers. A partner with another
-//           value is not played with (mp_ext_partner_ok), so no event ever names a location the other game numbers differently.
-//           A partner without the field (4.x to 5.5.1) counts as "same" for a game without the package (mp_ext_same).
-//   switch  "Extension (test)" (config key ext_test, MpMenu.gml): the host decides and writes the world fact mt_ext_on; the joiner
-//           follows it. The data (locations, items, stores, map tabs, rooms, sprites) is the optional package MistriaTogetherExt (mod-ext/),
-//           not part of this mod: without it (mp_ext_pkg() false) the switch does nothing and nothing of the extension is registered.
-//           With it the data is installed either way; the runtime parts (letters, gate,
-//           figures, day-change world, music, map links, board refill) run only while mp_ext_on() is true. Quests and scenes stay
-//           registered always, because a save load drops the ones it does not know.
-#macro MP_EXT_ID     "slice1"
-#macro MP_EXT_HOME   "zz_mt_dorf"   // the village: figures, stands and world spots
+// Extension (kit), shared parts. The extension is the optional package MistriaTogetherExt (mod-ext/, made with the kit): data only, read from tables
+// under fiddle/mt_ext/. This mod knows no name, point or id of a package; it reads them:
+//   paket    marker and header: format, name, home (the default location of figures, shops and world spots), praefix (of the facts and conversations the
+//            package owns), probe (arrays arrive doubled when it has two entries, see mp_ext_arr)
+//   tueren   doors between locations (MpExtTueren.gml)       figuren  villagers, hearts, talk rules (MpExtFiguren.gml)    laeden  shops (MpExtLaden.gml)
+//   welt     herbs, ore, monsters, birds (MpExtWelt.gml)     musik    music by fact (MpExtWelt.gml)                        story   quests, letters, scenes, board, goals (MpExtStory.gml)
+//   ext     "<name>:<Location>.<Item>.<Object>.<Store>.<hash>" in the state next to mver: capability, size of the lists the world copy numbers, and a hash of every
+//           kit table: a partner with another value is not played with (mp_ext_partner_ok), so no event names a location the other game numbers differently, and
+//           no two different tables play together. A partner without the field (4.x to 5.5.1) counts as "same" for a game without the package (mp_ext_same).
+//   switch  "Extension (test)" (config key ext_test, MpMenu.gml): the host decides and writes the world fact mt_ext_on; the joiner follows it. Without the package
+//           (mp_ext_pkg() false) the switch does nothing and nothing of the extension is registered. With it the data is installed either way; the runtime parts
+//           (letters, doors, figures, day-change world, music, map links, board refill) run only while mp_ext_on() is true. Quests and scenes stay registered
+//           always, because a save load drops the ones it does not know.
+//   format  a package with another format (or no usable header) stays dormant, tells so once, and still counts in the id ("bad:..."), so it never plays with a good one.
+#macro MP_EXT_FORMAT  1
 #macro MP_EXT_FACT_ON "mt_ext_on"
 #macro MP_EXT_NONE   "-"   // "noted" before any mismatch toast; a partner without the field reads as "", which must differ from it
 #macro MP_EXT_POLL   30
 
 global.mp_ext_partner_ok = global[$ "mp_ext_partner_ok"];
-global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false };
+global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false, tabs: {}, paket: undefined, ok: false, idc: undefined, why: "", badnote: false, unk: {} };
 
-// Is the optional extension package (mod folder MistriaTogetherExt, built from mod-ext/) installed? Its figure table is the marker. Decided once Setup is
-// through (QUESTS exists); before that "no" is not remembered. Without the package every runtime part of the extension stays dormant (no data, no trace).
-function mp_ext_pkg() {
+// The kit tables the mod reads, in the order they go into the id (a missing table counts as empty).
+function mp_ext_table_names() { return ["paket", "tueren", "figuren", "laeden", "welt", "musik", "story"]; }
+
+// Is the optional extension package (mod folder MistriaTogetherExt, made with the kit) installed? Its header table is the marker. Decided once Setup is
+// through (QUESTS exists); before that "no" is not remembered. Without a usable package every runtime part of the extension stays dormant (no data, no trace).
+function mp_ext_installed() {
     var _x = global.mp_ext;
     if _x[$ "pkg"] == undefined {
         if QUESTS == undefined { return false; }
         var _t = undefined;
-        try { _t = fiddle_get("mt_ext/figuren"); } catch (_e) { _t = undefined; }
+        try { _t = fiddle_get("mt_ext/paket"); } catch (_e) { _t = undefined; }
         _x.pkg = is_struct(_t);
-        mp_ext_log("package " + (_x.pkg ? "found" : "not installed"));
+        _x.paket = _x.pkg ? _t : undefined;
+        _x.ok = _x.pkg && mp_ext_header_ok(_t);
+        mp_ext_log("package " + (_x.pkg ? (_x.ok ? "found" : "found, unusable: " + _x.why) : "not installed"));
     }
     return _x.pkg;
 }
 
+// Usable: header of this kit format, a name of [a-z0-9_] up to 32 characters (not "none"), a home location.
+function mp_ext_header_ok(_t) {
+    var _x = global.mp_ext, _n = string(_t[$ "name"] ?? "");
+    if _t[$ "format"] != MP_EXT_FORMAT { _x.why = "format " + string(_t[$ "format"]) + ", this mod reads " + string(MP_EXT_FORMAT); return false; }
+    var _len = string_length(_n);
+    if _len < 1 || _len > 32 || _n == "none" { _x.why = "name"; return false; }
+    for (var _i = 1; _i <= _len; _i++) {
+        var _c = ord(string_char_at(_n, _i));
+        if !((_c >= 97 && _c <= 122) || (_c >= 48 && _c <= 57) || _c == 95) { _x.why = "name has other characters than a-z 0-9 _"; return false; }
+    }
+    if !is_string(_t[$ "home"]) || _t.home == "" || !is_string(_t[$ "praefix"]) { _x.why = "home or praefix missing"; return false; }
+    return true;
+}
+
+// The package is installed and usable.
+function mp_ext_pkg() { return mp_ext_installed() && global.mp_ext.ok; }
+
+function mp_ext_paket() { return mp_ext_pkg() ? global.mp_ext.paket : undefined; }
+function mp_ext_home() { return mp_ext_paket().home; }
+function mp_ext_prefix() { return mp_ext_paket().praefix; }
+
+// A table of the package (fiddle/mt_ext/<name>.toml), or undefined. Read once.
+function mp_ext_tab(_n) {
+    if !mp_ext_pkg() { return undefined; }
+    var _c = global.mp_ext.tabs, _t = _c[$ _n];
+    if _t == undefined {
+        try { _t = fiddle_get("mt_ext/" + _n); } catch (_e) { _t = undefined; }
+        _t = is_struct(_t) ? _t : false;
+        _c[$ _n] = _t;
+    }
+    return is_struct(_t) ? _t : undefined;
+}
+
+// fiddle merges a mod file twice and an array that hangs on a key arrives doubled (lab 2). The header's "probe" array tells how often (2 = doubled, 1 = not).
+function mp_ext_dbl() {
+    var _p = global.mp_ext.paket;
+    if !is_struct(_p) || !is_array(_p[$ "probe"]) { return 1; }
+    return max(1, array_length(_p.probe));
+}
+
+// An array of a table as the author wrote it (cut back to the first copy). Anything that is not an array reads as empty.
+function mp_ext_arr(_a) {
+    if !is_array(_a) { return []; }
+    var _f = mp_ext_dbl(), _n = array_length(_a), _r = [];
+    if _f > 1 && _n mod _f == 0 { _n = _n div _f; }
+    for (var _i = 0; _i < _n; _i++) { array_push(_r, _a[_i]); }
+    return _r;
+}
+
+// Feeds a value into a hash: structs by sorted key (the order the engine keeps keys in must not matter), arrays in order. Per token, so no long string is ever indexed.
+function mp_ext_hash_add(_st, _v) {
+    if is_struct(_v) {
+        var _n = struct_get_names(_v);
+        array_sort(_n, true);
+        mp_ext_hash_str(_st, "{");
+        for (var _i = 0; _i < array_length(_n); _i++) { mp_ext_hash_str(_st, _n[_i] + ":"); mp_ext_hash_add(_st, _v[$ _n[_i]]); }
+        mp_ext_hash_str(_st, "}");
+    } else if is_array(_v) {
+        mp_ext_hash_str(_st, "[");
+        for (var _i = 0; _i < array_length(_v); _i++) { mp_ext_hash_add(_st, _v[_i]); }
+        mp_ext_hash_str(_st, "]");
+    } else { mp_ext_hash_str(_st, string(_v) + ","); }
+}
+
+function mp_ext_hash_str(_st, _s) {
+    var _h = _st.h, _n = string_length(_s);
+    for (var _i = 1; _i <= _n; _i++) { _h = (_h * 33 + ord(string_char_at(_s, _i))) mod 4294967291; }
+    _st.h = _h;
+}
+
+// Hash of every kit table and of the quest files the story table names (what the mod reads, the quests being what both games must progress alike).
+function mp_ext_hash() {
+    var _st = { h: 5381 }, _names = mp_ext_table_names();
+    if !global.mp_ext.ok { mp_ext_hash_add(_st, global.mp_ext.paket); } // an unusable package: its header is all there is to tell two of them apart
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _t = mp_ext_tab(_names[_i]);
+        mp_ext_hash_str(_st, _names[_i] + "=");
+        mp_ext_hash_add(_st, _t == undefined ? "-" : _t);
+    }
+    var _s = mp_ext_tab("story"), _q = (_s == undefined) ? [] : mp_ext_arr(_s[$ "quests_dateien"]);
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        var _f = undefined;
+        try { _f = fiddle_get(string(_q[_i])); } catch (_e) { _f = undefined; }
+        mp_ext_hash_add(_st, _f ?? "-");
+    }
+    return string(_st.h);
+}
+
 // What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension). Without the package "none" plus the same lengths: such games
 // play together (vanilla numbering), a game with the package is no partner for them and the other way round.
-function mp_ext_id() { return global[$ "mp_lab_ext"] ?? ((mp_ext_pkg() ? MP_EXT_ID : "none") + ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN)); }
+function mp_ext_id() {
+    var _o = global[$ "mp_lab_ext"];
+    if _o != undefined { return _o; }
+    var _x = global.mp_ext, _lens = ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN);
+    if !mp_ext_installed() { return "none" + _lens; }
+    if _x.idc == undefined { _x.idc = (_x.ok ? string(_x.paket.name) : "bad") + _lens + "." + mp_ext_hash(); mp_ext_log("id " + _x.idc); }
+    return _x.idc;
+}
 
 // Does a partner's "ext" (read as "" when her state has none: 4.x, 5.5.0, 5.5.1) fit ours? Such a partner numbers the vanilla way, which is what a game
 // without the package ("none:...") does too, so they play together. A game with the package is no partner for her.
@@ -114,9 +216,50 @@ function mp_ext_snapshot_ok(_snap) {
 function mp_ext_tick() {
     var _x = global.mp_ext;
     if MIST == undefined || !instance_exists(obj_ari) { _x.on = false; _x.fresh = false; return; }
+    if mp_ext_installed() && !_x.ok && !_x.badnote && ANCHOR.get_menu(Menu.InfoToasts) != undefined { // a package that is not of this kit format: said once, and again at the next start
+        _x.badnote = true;
+        create_notification(ANCHOR.wrap_for_local(mt_str("ext_bad_format")));
+    }
     if !_x.fresh || ++_x.f % MP_EXT_POLL == 0 { try { mp_ext_refresh(); } catch (_e) { _x.on = false; _x.fresh = true; mp_ext_log("switch", _e); } }
     if !_x.on { return; }
     mp_exfg_tick();
     if _x.f % MP_EXT_POLL != 0 { return; }
     try { mp_w_tick(); } catch (_e) { mp_ext_log("tick", _e); }
+}
+
+// ---------------------------------------------------------------- conditions
+// One small language for "when" in every table (doors, talk rules, scenes, board, music, goals): a table of tests that must all hold.
+//   quest_fertig = "q"   completed       quest_aktiv = "q"    active          quest_neu = "q"       neither active nor completed
+//   stufe = "q:n"        active, stage n (from 0)                              stufe_ok = "q"        active and its stage is complete (boxes full, requirements met)
+//   ein_quest_neu = ["a", "b"]   at least one of them neither active nor completed
+//   fakt = "f" / kein_fakt = "f"   world fact set / not set                    ort = "loc"           the player is in that location
+//   von_stunde = n / bis_stunde = n   game hour from n (inclusive) / until n (exclusive)
+//   herzen = "fid:pts"   the figure has at least pts heart points with either player                 brett_fehlt = true   the village board object is not there
+// An unknown test counts as false (and is logged once), so a typo never opens something.
+function mp_ext_cond(_c) {
+    if !is_struct(_c) { return true; }
+    var _k = struct_get_names(_c);
+    for (var _i = 0; _i < array_length(_k); _i++) { if !mp_ext_cond1(_k[_i], _c[$ _k[_i]]) { return false; } }
+    return true;
+}
+
+function mp_ext_cond1(_key, _v) {
+    switch (_key) {
+        case "quest_fertig": return QUEST_LOG.completed.contains(_v);
+        case "quest_aktiv": return QUEST_LOG.active.contains_key(_v);
+        case "quest_neu": return !QUEST_LOG.active.contains_key(_v) && !QUEST_LOG.completed.contains(_v);
+        case "stufe": { var _p = string_split(string(_v), ":"); return array_length(_p) == 2 && mp_exs_stage(_p[0]) == real(_p[1]); }
+        case "stufe_ok": return mp_ext_stage_ok(_v) != undefined;
+        case "ein_quest_neu": { var _a = mp_ext_arr(_v); for (var _i = 0; _i < array_length(_a); _i++) { if !mp_exs_has(_a[_i]) { return true; } } return false; }
+        case "fakt": return T2R.read(_v) == true;
+        case "kein_fakt": return T2R.read(_v) != true;
+        case "ort": return CURRENT_LOCATION_ID == string_to_location_id(_v);
+        case "von_stunde": return CLOCK.hour() >= _v;
+        case "bis_stunde": return CLOCK.hour() < _v;
+        case "herzen": { var _h = string_split(string(_v), ":"); return array_length(_h) == 2 && max(mp_exfg_hp(_h[0], "h"), mp_exfg_hp(_h[0], "j")) >= real(_h[1]); }
+        case "brett_fehlt": return (_v == true) != mp_exs_board_ok();
+    }
+    var _u = global.mp_ext.unk;
+    if _u[$ _key] == undefined { _u[$ _key] = true; mp_ext_log("unknown condition " + _key); }
+    return false;
 }

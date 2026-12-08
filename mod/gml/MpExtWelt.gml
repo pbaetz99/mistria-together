@@ -132,7 +132,7 @@ function mp_xf_lab_register() {
 }
 
 // ---------------------------------------------------------------- slice 1, AP4: the world of the area
-// Trellis points of the village map (tiled/rooms/MtArea, MP_EXT_HOME): kraut_1..6 (herb), erz_1..2 (ore), monster_1..2 (monster spot), vogel_1..2 (bird perch).
+// Trellis points of the village map (tiled/rooms/MtArea, mp_ext_home()): kraut_1..6 (herb), erz_1..2 (ore), monster_1..2 (monster spot), vogel_1..2 (bird perch).
 //   herb, ore   the host (or a solo player) writes them into the area's grid at the day change, where the cell is empty; the joiner gets them with the
 //               host's world copy. The converter writes no forageable fields yet (forageables = 0 in the location), so the daily spawn would stay empty.
 //   monster     every player spawns her own at room entry (monsters are not synced), once per day and spot: a kill today keeps the spot empty till tomorrow.
@@ -145,10 +145,10 @@ function mp_w_log(_what, _e = undefined) {
     if _e != undefined && array_length(global.mp_w.err) < 4 { array_push(global.mp_w.err, _s); }
 }
 
-function mp_w_area() { return string_to_location_id(MP_EXT_HOME); }
+function mp_w_area() { return string_to_location_id(mp_ext_home()); }
 
 // Game pixels of a point of the area map.
-function mp_w_point(_name) { return trellis_point_location_position(MP_EXT_HOME + "/" + _name).pos; }
+function mp_w_point(_name) { return trellis_point_location_position(mp_ext_home() + "/" + _name).pos; }
 
 // _count points _prefix1.._prefixN: write the object where the (top left) cell is free. Returns how many were written, -1 without a grid.
 function mp_w_place(_prefix, _count, _object, _ctx) {
