@@ -1243,3 +1243,15 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund: Fakten `mt_s1_done` und `mt_s1_hello_done` lesen nach echtem Abschluss falsch (nichts im Mod liest sie).
 - REFINE LATER: Fakten-Abweichung klären; Name der Partnerin in den Hinweisen; Host schickt Weltkopie an Joinerin ohne Erweiterung (aus AP6); Briefkasten zu Fuß; Rückfall-Aufträge des Bretts; Beitritt mitten in `together` und Herz-Szene; Windows; dritte Spielerin.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-ap8` (zurückgespielt, Vergleich leer).
+
+## 08.12.2026 – Erweiterung Scheibe 1, Befunde-Nachbesserung (Zweig spike/ext-slice1, Labor 5)
+
+- Commits (eine je Befund, HEAD c730f98): f4fbc10 B2 Reste des Spikes raus; 44f30e1 B1 Schalter "Extension (test)", Standard aus (enthält B9, Platzhalter `[Ari]`); a5ba8ac B3 Weltkopie nur an Partnerin mit gleicher Erweiterung; cec8d02 B5 Fakt `mt_s1_road_fixed` im Laden; eb0e73b B8 Kennung mit ItemId/ObjectId/Store-Längen; b738671 B10 nur Host/Solo schreiben Tageswechsel-Welt und Schalter; c730f98 B6 nur Host/Solo entscheiden together/hello, Nachholen schreibt nur den Fakt.
+- AP8-Befund Partnername: kein Fehler im Mod. Im AP8-Bericht waren die Namen a und b vertauscht (a = "Ari", b = "Mia"); die Hinweise nennen die Partnerin richtig (`mp_partner.name`).
+- Fakten-Abweichung: Das Labor-Kommando `done` und der alte Spike-Weg schlossen Quests ohne den Fakt zu schreiben. Echte Schreiber sind nur der Dorf-Schritt (together), der Hello-Schritt und das Nachholen des Hosts. Messung: `done mt_s1_hello` nur auf b, danach lesen a und b den Fakt `mt_s1_hello_done` nach unter 4 s, Quest auf beiden erledigt. Der Schreiber wurde nicht aus dem Log bestätigt (Zeile "[MT] exs: catch-up" nicht in log.txt gefunden).
+- Smoke Labor 5: Schalter aus (zwei Spiele, Stadt): kein Brief, kein Tor, kein Dorf-Reiter, kein Pfeil, Errors=0. Schalter ein: Brief und Tor da.
+- Regel: "Kein Tor" bei Schalter aus nur in der Stadt prüfen (zu Hause wird das Tor nicht behandelt, der Test beweist dort nichts).
+- Regel: `mmapi a global.mp_ext` geht nicht ("receiver unresolved"); nur registrierte `mp_lab_*` nutzen. env.sh in jeder Shell-Zeile laden.
+- Nicht gemessen: Fakten nach Speichern und Neuladen; Windows; dritte Spielerin; Mischversion 5.5.0/5.5.1; B4 (Zusammenführen) nicht Teil dieses Auftrags.
+- REFINE LATER: Fakten-Persistenz messen; Log-Zeile des Nachholens im Log finden.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-fixes` (zurückgespielt, Vergleich leer, assets.zip 66880db1, `ext_test` weg).
