@@ -231,6 +231,11 @@ title_wait_start = "Connected. Waiting for your partner to start the game..."
 title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
 title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm with Play over Steam ticked. Or untick Play over Steam in Settings > Co-op and use their address."
 
+# Shop stands of the extension area: closed before opening time ({} = the opening hour), after closing time, or the merchant is away
+xl_early = "Closed for now. Opens at {}."
+xl_late  = "Closed for today. Opens at {} tomorrow."
+xl_away  = "Nobody is here right now."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]

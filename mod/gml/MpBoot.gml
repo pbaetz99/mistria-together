@@ -60,6 +60,7 @@ function mt_frame() {
     mp_ext_tick(); // extension PoC (MpExt.gml): registers quest/scene/letter once Setup is done, Solo too
     mp_extf_tick(); // extension PoC lab 2 (MpExtFull.gml): placeholder figure and story, Solo too
     mp_extr_tick(); // extension PoC lab 5 (MpExtRoad.gml): broken road, Solo too
+    mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     mp_job_done("f_pre", _t); _t = get_timer();

@@ -22,7 +22,7 @@
 	icon_sprite = "spr_ui_item_miner_mushroom_stew"
 	stars = 1
 	value = { store = 300 }
-	recipe_is_default = true
+	recipe_is_default = false   # learned from the recipe scroll the grocer sells (fiddle/stores.toml)
 	restore = "dish"
 	crafting_level_requirement = 1
 	kitchen_tier_requirement = 1
