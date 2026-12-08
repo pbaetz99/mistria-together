@@ -20,11 +20,13 @@
  *   and a slot self-test. The net part reaches the same channel through mp_host.chan_take / chan_put.
  * No detach code, no FreeLibrary, no wait for a thread at the end: the process may end with any thread alive.
  *
- * Crash marker net.running ("<version> <strikes>"): written before the library is loaded, removed after a clean mpnet_stop or after
- * MP_NET_STABLE_S seconds up. One found at start is an unclean end: the first one of a version that is not net\last_good (the
- * version that once ran cleanly) puts net\current back to last_good (net=rollback); the second in a row leaves the net part off
+ * Crash marker net\running ("<version> <strikes>", next to net\current: a file in the game's data tree must never decide which
+ * version runs): written before the library is loaded, removed after a clean mpnet_stop or after MP_NET_STABLE_S seconds up.
+ * One found at start is an unclean end: the first one of a version that is not net\last_good (the version that once ran
+ * cleanly) puts net\current back to last_good (net=rollback); the second in a row leaves the net part off
  * (net=inactive, the game runs solo) until the marker is deleted. The same switch back happens when a new version cannot be loaded,
- * is refused by mpnet_start with MP_E_ABI or fails to start.
+ * is refused by mpnet_start with MP_E_ABI or fails to start. There is no going back without net\last_good: an update that must
+ * not be undone (a security fix) removes that file and the old library (the updater's duty, S17).
  *
  * The hooks never call GetProcAddress once InitFlat ran: it waits for the loader lock that LoadLibraryExW of the net part holds.
  * InitFlat resolves the three real functions before the load thread exists.
@@ -255,7 +257,7 @@ static void write_state(const char *net) {
 /* A start that ended cleanly or stayed up long enough: no marker, and this version is the one to go back to. Once. */
 static void net_proven(void) {
     if (__atomic_exchange_n(&proven, 1, __ATOMIC_ACQ_REL)) return;
-    delete_file("net.running");
+    delete_file("net\\running");
     char line[VER_MAX + 2];
     snprintf(line, sizeof line, "%s\n", netv);
     write_atomic("net\\last_good", line);
@@ -338,23 +340,23 @@ static int try_version(const char *ver, int strikes) {
     DWORD a = GetFileAttributesW(p);
     if (a == INVALID_FILE_ATTRIBUTES || (a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) { logline("net: no regular file for version %s", ver); return MP_E_IO; }
     snprintf(mk, sizeof mk, "%s %d\n", ver, strikes);
-    write_atomic("net.running", mk);                         /* before the library is loaded: its DllMain may kill the game */
+    write_atomic("net\\running", mk);                         /* before the library is loaded: its DllMain may kill the game */
     HANDLE lib = LoadLibraryExW(p, 0, NET_LOAD_FLAGS);       /* full path: only that folder and System32 are searched for what it imports */
     mpnet_start_fn start = lib ? (mpnet_start_fn)GetProcAddress(lib, MPNET_START_NAME) : 0;
     mpnet_stop_fn stop = lib ? (mpnet_stop_fn)GetProcAddress(lib, MPNET_STOP_NAME) : 0;
     if (!start || !stop) {
         if (lib) logline("net: version %s has no mpnet_start or mpnet_stop", ver); else logline("net: cannot load version %s (error %lu)", ver, GetLastError());
-        delete_file("net.running");
+        delete_file("net\\running");
         return MP_E_IO;
     }
     net_stop = stop;                                         /* before STARTING: a Shutdown that sees STARTING waits on S_RUNNING and stops */
     STORE(start_res, S_RUNNING);
-    if (!cas(&net_state, N_LOADING, N_STARTING)) { STORE(start_res, S_NONE); delete_file("net.running"); return TRY_ABORT; }
+    if (!cas(&net_state, N_LOADING, N_STARTING)) { STORE(start_res, S_NONE); delete_file("net\\running"); return TRY_ABORT; }
     int rc = start(&host);
     if (rc != MP_OK) {
         logline("net: mpnet_start of %s: %s", ver, mp_err_name(rc));
         STORE(start_res, S_FAILED);
-        delete_file("net.running");
+        delete_file("net\\running");
         return cas(&net_state, N_STARTING, N_LOADING) ? rc : TRY_ABORT;
     }
     snprintf(netv, sizeof netv, "%s", ver);
@@ -378,7 +380,7 @@ static DWORD WINAPI net_main(void *arg) {
     if (!g_dir8[0] || (g_dir[1] != ':' && (g_dir[0] != '\\' || g_dir[1] != '\\'))) goto done;   /* data_dir must be absolute and fit (mpnet.h) */
     if (read_line("net\\current", cur, sizeof cur) < 0) { status = "none"; goto done; }   /* nothing installed */
     if (read_line("net\\last_good", good, sizeof good) < 0 || !valid_ver(good)) good[0] = 0;
-    if (read_line("net.running", mk, sizeof mk) >= 0) {      /* the last start did not end cleanly */
+    if (read_line("net\\running", mk, sizeof mk) >= 0) {      /* the last start did not end cleanly */
         char *sp = strchr(mk, ' ');
         int n = 0;
         for (const char *c = sp ? sp + 1 : ""; *c >= '0' && *c <= '9' && n < 1000; c++) n = n * 10 + (*c - '0');
