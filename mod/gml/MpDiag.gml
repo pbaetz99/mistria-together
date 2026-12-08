@@ -16,7 +16,7 @@
 #macro MP_DIAG_MIN_JOB_US     300     // jobs whose max stays below this are left out of the report
 
 function mp_diag_state() {
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     if (_rt[$ "diag"] == undefined) { _rt.diag = { ring: [], base: 0, seq: 0, last: {}, start: undefined, loc: undefined, loc_at: 0 }; }
     return _rt.diag;
 }
@@ -73,7 +73,7 @@ function mp_diag_top(_jobs) {
 // Called by mp_perf_due with the figures it took (_pf: out.json "pf", _x: the raw running figures, which it resets right after).
 function mp_diag_feed(_pf, _x) {
     try {
-        if (!deulo_mp_diag_enabled()) { return; }
+        if (!mt_diag_enabled()) { return; }
         var _d   = mp_diag_state();
         var _now = current_time();
         if (_d.start == undefined) { _d.start = _now; }
@@ -99,7 +99,7 @@ function mp_diag_feed(_pf, _x) {
         var _sum = "frame avg " + string(round(_ev.fa * 10) / 10) + " ms/" + string(MP_DIAG_WIN_MS div 1000) + " s (usual " + string(round(_b0 * 10) / 10)
             + "), max " + string(_ev.fm) + " ms; tick avg " + string(round(_ev.ta)) + " us, max " + string(_ev.tm) + " us" + mp_diag_top(_d.ring[array_length(_d.ring) - 1].x);
         mp_diag_emit(_kind, _ok, _sum, undefined, _ev, _b0);
-    } catch (_e) { show_debug_message("[MOMI-MP] diag feed failed: " + string(_e)); }
+    } catch (_e) { show_debug_message("[MT] diag feed failed: " + string(_e)); }
 }
 
 function mp_diag_kind_due(_kind, _now) {
@@ -116,14 +116,14 @@ function mp_diag_emit(_kind, _also, _sum, _err, _ev, _b0 = 0) {
         _d.seq++;
         var _rep = { v: 1, seq: _d.seq, kind: _kind, also: _also, sum: string_copy(_sum, 1, 200),
             role: mp_is_host() ? "host" : "join", up_s: floor(current_time() / 1000) };
-        _rep[$ "mod"] = DEULO_MP_VERSION; // "mod" is a GML keyword
+        _rep[$ "mod"] = MT_VERSION; // "mod" is a GML keyword
         if (_err != undefined) { _rep.err = _err; }
         try { _rep.game = { cal: CALENDAR.time, clk: CLOCK.time, loc: CURRENT_LOCATION_ID }; } catch (_e1) { }
         try {
-            var _rt = __deulo_multiplayer_runtime();
-            _rep.state = { si: deulo_mp_sync_interval(), scene: mp_scene_id(), coop_menu: _rt[$ "menu"] != undefined, ps: PAUSE_STATUS,
+            var _rt = __mt_runtime();
+            _rep.state = { si: mt_sync_interval(), scene: mp_scene_id(), coop_menu: _rt[$ "menu"] != undefined, ps: PAUSE_STATUS,
                 eod: mp_asleep(), bed_wait: global[$ "mp_bed_wait"] != undefined, local_only: mp_local_only(), fade: global[$ "mp_fade"] != undefined,
-                apply_pending: mp_world_apply_pending(), npc_sync: deulo_mp_npc_sync_enabled(), partner: mp_partner_connected() };
+                apply_pending: mp_world_apply_pending(), npc_sync: mt_npc_sync_enabled(), partner: mp_partner_connected() };
         } catch (_e2) { _rep.state_err = string_copy(string(_e2), 1, 200); }
         if (_ev != undefined) {
             _rep.win = { fa: _ev.fa, fm: _ev.fm, ta: round(_ev.ta), tm: _ev.tm, base_fa: _b0, n: _ev.n, span_ms: _ev.span };
@@ -133,15 +133,15 @@ function mp_diag_emit(_kind, _also, _sum, _err, _ev, _b0 = 0) {
         _rep.errs  = mp_progress_state().errs;
         _rep.probe = global[$ "mp_probe"];
         save_text_file(mp_dir() + "/diag_out.json", json_stringify(_rep));
-        mmapi_log_info(DEULO_MP_MOD, "diag " + _kind + ": " + string_copy(_sum, 1, 200));
-        mmapi_log_flush(DEULO_MP_MOD);
-    } catch (_e) { show_debug_message("[MOMI-MP] diag emit failed: " + string(_e)); }
+        mmapi_log_info(MT_MOD, "diag " + _kind + ": " + string_copy(_sum, 1, 200));
+        mmapi_log_flush(MT_MOD);
+    } catch (_e) { show_debug_message("[MT] diag emit failed: " + string(_e)); }
 }
 
 // A mod error (mp_prog_err). The per-kind rate check comes first, so an error that repeats every tick costs one lookup.
 function mp_diag_err(_where, _e) {
     try {
-        if (!deulo_mp_diag_enabled() || !mp_diag_kind_due("mod_error", current_time())) { return; }
+        if (!mt_diag_enabled() || !mp_diag_kind_due("mod_error", current_time())) { return; }
         var _txt = string_copy(_where + ": " + string(_e), 1, 500);
         mp_diag_emit("mod_error", [], "mod error in " + _txt, _txt, undefined);
     } catch (_e2) { }
@@ -163,7 +163,7 @@ function mp_lab_diag_eval(_a) {
 // Lab only: the diag state (switch, base, report counter, last emit per kind, takes held).
 function mp_lab_diag() {
     var _d = mp_diag_state();
-    return { on: deulo_mp_diag_enabled(), base: _d.base, seq: _d.seq, last: _d.last, ring: array_length(_d.ring), now: current_time(), start: _d.start };
+    return { on: mt_diag_enabled(), base: _d.base, seq: _d.seq, last: _d.last, ring: array_length(_d.ring), now: current_time(), start: _d.start };
 }
 
 // Lab only: what the ring holds, summed up: takes, mean frame and tick time, and per job [mean us, max us, runs per second] (jobs whose max stays under the report floor are left out).

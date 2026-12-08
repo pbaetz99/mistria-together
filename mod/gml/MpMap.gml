@@ -12,17 +12,17 @@
 
 // ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
 function mp_map_on_opened(_menu) {
-    if deulo_mp_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
+    if mt_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
         ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);
     } catch (_e) {
-        show_debug_message("[MOMI-MP] map marker not installed: " + string(_e));
+        show_debug_message("[MT] map marker not installed: " + string(_e));
     }
 }
 
 // The partner's state while she is connected, else undefined (remote.json keeps no state of a gone player; the presence state is debounced).
 function mp_map_partner() {
-    if deulo_mp_role() == "off" { return undefined; }
+    if mt_role() == "off" { return undefined; }
     var _p = global[$ "mp_partner"];
     // is_real: the fields come from the other player's build over the relay; JSON null is not undefined here, and a string in point_distance throws.
     if !is_struct(_p) || !is_real(_p[$ "x"]) || !is_real(_p[$ "y"]) || mp_presence_state().cur != 1 { return undefined; }
@@ -75,7 +75,7 @@ function mp_map_layout(_hub_node, _extra) {
 }
 
 function mp_map_marker_build(_st, _hub_node) {
-    var _name = string_copy(deulo_mp_partner_name(), 1, MP_NAMETAG_MAX_CHARS);
+    var _name = string_copy(mt_partner_name(), 1, MP_NAMETAG_MAX_CHARS);
     var _m = ANCHOR.sprite(_hub_node)
         .set_sprite(spr_ui_generic_icon_npc_small_player)
         .set_speed(1)
@@ -153,7 +153,7 @@ function mp_map_think(_menu, _st) {
         }
     } catch (_e) {
         _st.failed = true;
-        show_debug_message("[MOMI-MP] map marker failed: " + string(_e));
-        try { mp_map_marker_free(_st); mp_map_tab_tint(_menu, _st, undefined); } catch (_e2) { show_debug_message("[MOMI-MP] map marker not freed: " + string(_e2)); }
+        show_debug_message("[MT] map marker failed: " + string(_e));
+        try { mp_map_marker_free(_st); mp_map_tab_tint(_menu, _st, undefined); } catch (_e2) { show_debug_message("[MT] map marker not freed: " + string(_e2)); }
     }
 }

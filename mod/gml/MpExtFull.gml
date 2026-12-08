@@ -15,7 +15,7 @@
 global.mp_extf = global[$ "mp_extf"] ?? { reg: false, f: 0, err: [], hooked: false, labreg: false, sprite: -1 };
 
 function mp_extf_log(_what, _e = undefined) {
-    var _s = "[MOMI-MP] extf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
+    var _s = "[MT] extf: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
     if _e != undefined { array_push(global.mp_extf.err, _s); }
 }
@@ -177,7 +177,7 @@ function mp_extf_gift() {
 // ---------------------------------------------------------------- story steps (polled)
 
 function mp_extf_story_step() {
-    var _solo_or_host = (deulo_mp_role() == "off") || mp_is_host();
+    var _solo_or_host = (mt_role() == "off") || mp_is_host();
     // q1 done, scene not seen: request it through the 4.8 gate (waits for the partner, solo starts at once)
     if QUEST_LOG.completed.contains(MPF_Q1) && !mp_extf_fact("mt_full_scene_seen") && CUTSCENES.contains_key(MPF_SCENE)
         && !MIST.scene_history.contains(MPF_SCENE) && mp_scene_due_find(MPF_SCENE) == undefined && !MIST.is_running()

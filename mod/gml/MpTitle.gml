@@ -1,48 +1,48 @@
 // Co-op in the title menu (docs/PLAN-TITLE-COOP.md): Co-op -> Open my farm / Join a farm -> waiting page -> Continue / New Game /
 // Load Game -> in the game. The multiplayer frame hangs on Game begin_step and does not run on the title, so everything here
-// is driven by one think callback on a node under the title canvas (deulo_mp_title_attach).
+// is driven by one think callback on a node under the title canvas (mt_title_attach).
 
-#macro DEULO_MP_TITLE_COOP_KEY    "misc_local/mp_title_coop"
-#macro DEULO_MP_TITLE_POLL_FRAMES 15   // status file read on the waiting page
-#macro DEULO_MP_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
-#macro DEULO_MP_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
-#macro DEULO_MP_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
-#macro DEULO_MP_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
+#macro MT_TITLE_COOP_KEY    "misc_local/mp_title_coop"
+#macro MT_TITLE_POLL_FRAMES 15   // status file read on the waiting page
+#macro MT_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
+#macro MT_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
+#macro MT_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
+#macro MT_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
 
-// Called when the title opens (deulo_mp_on_menu_opened). A fresh title is a fresh flow.
-function deulo_mp_title_attach(_menu) {
-    var _rt = __deulo_multiplayer_runtime();
+// Called when the title opens (mt_on_menu_opened). A fresh title is a fresh flow.
+function mt_title_attach(_menu) {
+    var _rt = __mt_runtime();
     _rt.tflow = undefined;
     if (_menu == undefined || _menu[$ "canvas"] == undefined) {
-        mmapi_log_warn(DEULO_MP_MOD, "title: no menu or canvas in the hook; no Co-op button");
-        mmapi_log_flush(DEULO_MP_MOD);
+        mmapi_log_warn(MT_MOD, "title: no menu or canvas in the hook; no Co-op button");
+        mmapi_log_flush(MT_MOD);
         return;
     }
     if (_menu[$ "mp_enter"] == undefined) { // Continue, Load Game and the auto start all go through it (TitleMenu.gml:510)
         _menu.mp_enter = _menu.enter_game;
-        _menu.enter_game = method(_menu, deulo_mp_title_enter_game);
+        _menu.enter_game = method(_menu, mt_title_enter_game);
     }
     if (_menu[$ "mp_watch"] != undefined) { return; }
-    _menu.mp_watch = ANCHOR.positional(_menu.canvas).set_think_callback(deulo_mp_title_tick, [_menu]);
-    mmapi_log_info(DEULO_MP_MOD, "title: watching for the main menu");
-    mmapi_log_flush(DEULO_MP_MOD);
+    _menu.mp_watch = ANCHOR.positional(_menu.canvas).set_think_callback(mt_title_tick, [_menu]);
+    mmapi_log_info(MT_MOD, "title: watching for the main menu");
+    mmapi_log_flush(MT_MOD);
 }
 
 // The title menu's enter_game (self). A save written by the mod outside the house (backup or joiner autosave up to
 // 5.2.0-beta4.1) would enter that room before the game exists and crash (mp_save_position): it starts in the house instead.
-function deulo_mp_title_enter_game(_ls) {
+function mt_title_enter_game(_ls) {
     try {
-        if (_ls.type == LoadStateId.Load) { deulo_mp_title_home_start(_ls.loader); }
+        if (_ls.type == LoadStateId.Load) { mt_title_home_start(_ls.loader); }
     } catch (_e) {
-        mmapi_log_warn(DEULO_MP_MOD, "title: save position check failed: " + string(_e));
-        mmapi_log_flush(DEULO_MP_MOD);
+        mmapi_log_warn(MT_MOD, "title: save position check failed: " + string(_e));
+        mmapi_log_flush(MT_MOD);
     }
     self.mp_enter(_ls);
 }
 
 // The loader parses each file anew (Loader.gml:10-18) for Setup.enter_game and load_game alike, so its "player" file is
 // patched on every read. The spot is player_home_safe_position (AriUtils.gml:328-336); DECOR does not exist yet.
-function deulo_mp_title_home_start(_loader) {
+function mt_title_home_start(_loader) {
     var _p  = _loader.load_file("player");
     var _sp = is_struct(_p) ? _p[$ "save_position"] : undefined;
     // An old save with "position" starts at its home_location (Setup.gml:352-357, Patches.gml:366).
@@ -55,12 +55,12 @@ function deulo_mp_title_home_start(_loader) {
         }
         return _d;
     });
-    mmapi_log_warn(DEULO_MP_MOD, "title: save starts at " + string(_sp.location_id) + ", moved into the house");
-    mmapi_log_flush(DEULO_MP_MOD);
+    mmapi_log_warn(MT_MOD, "title: save starts at " + string(_sp.location_id) + ", moved into the house");
+    mmapi_log_flush(MT_MOD);
 }
 
 // A vanilla title button by its text key: { node, row } (row = its line in the pilot), or undefined.
-function deulo_mp_title_find(_menu, _key) {
+function mt_title_find(_menu, _key) {
     var _map = _menu.pilot.map;
     for (var _i = 0; _i < array_length(_map); _i++) {
         var _row = _map[_i];
@@ -74,13 +74,13 @@ function deulo_mp_title_find(_menu, _key) {
 
 // The Co-op button takes the place of Settings; Settings, Credits and Exit move down one button. The same recipe as the game's
 // own buttons (TitleMenu.gml:298-345), put in by hand into the pilot (every button has its own line there).
-function deulo_mp_title_insert(_menu) {
+function mt_title_insert(_menu) {
     _menu.mp_coop = false; // one try only
     try {
-        var _at = deulo_mp_title_find(_menu, "misc_local/settings");
+        var _at = mt_title_find(_menu, "misc_local/settings");
         if (_at == undefined || _at.node[$ "update_width"] == undefined) {
-            mmapi_log_warn(DEULO_MP_MOD, "title: Settings button not found; no Co-op button");
-            mmapi_log_flush(DEULO_MP_MOD);
+            mmapi_log_warn(MT_MOD, "title: Settings button not found; no Co-op button");
+            mmapi_log_flush(MT_MOD);
             return;
         }
         var _ref   = _at.node;
@@ -92,8 +92,8 @@ function deulo_mp_title_insert(_menu) {
             .set_y(_ref.get_y())
             .set_sprites_from_key("spr_ui_main_menu_button")
             .set_locked_sprite(spr_ui_main_menu_button_main)
-            .set_tap_callback(deulo_mp_title_coop_tap, [_menu])
-            .add_text_label(DEULO_MP_TITLE_COOP_KEY, COMMON_LUT, CommonLutIndex.BlackOnBeige)
+            .set_tap_callback(mt_title_coop_tap, [_menu])
+            .add_text_label(MT_TITLE_COOP_KEY, COMMON_LUT, CommonLutIndex.BlackOnBeige)
             .add_hover_outline(spr_ui_main_menu_button_hover_outline);
         _b.text_label.add_y(-1);
         _b.update_width = _ref.update_width; // same width rule as the other buttons
@@ -111,19 +111,19 @@ function deulo_mp_title_insert(_menu) {
         _pilot.placement_cursor.y += 1;
         _menu.button_root.set_height(_menu.button_root.get_height() + _step);
         _menu.total_height += _step;
-        deulo_mp_title_fit(_menu, _pilot);
+        mt_title_fit(_menu, _pilot);
         _menu.mp_coop = _b;
-        mmapi_log_info(DEULO_MP_MOD, "title: Co-op button inserted at line " + string(_at.row));
+        mmapi_log_info(MT_MOD, "title: Co-op button inserted at line " + string(_at.row));
     } catch (_e) {
-        mmapi_log_warn(DEULO_MP_MOD, "title: could not add the Co-op button: " + string(_e));
+        mmapi_log_warn(MT_MOD, "title: could not add the Co-op button: " + string(_e));
     }
-    mmapi_log_flush(DEULO_MP_MOD);
+    mmapi_log_flush(MT_MOD);
 }
 
 // Seven buttons overflow the game's canvas (270 rows at 1080p, 240 at 720p and 1440p; Exit's lower edge left the screen). The
 // column hangs off the logo (TitleMenu.gml:350): lift the logo as far as its top margin allows, then close the gaps between
 // the buttons for the rest. Nothing moves when the column fits (no saves: five buttons).
-function deulo_mp_title_fit(_menu, _pilot) {
+function mt_title_fit(_menu, _pilot) {
     var _margin   = 4;
     var _canvas_h = _menu.canvas.get_height();
     var _logo_h   = _menu.logo.get_height();
@@ -136,7 +136,7 @@ function deulo_mp_title_fit(_menu, _pilot) {
     var _rest = _over - _lift;
     var _rows = array_length(_pilot.map);
     var _d    = (_rest <= 0 || _rows < 2) ? 0 : ceil(_rest / (_rows - 1));
-    mmapi_log_info(DEULO_MP_MOD, "title: column over by " + string(_over) + " rows (canvas " + string(_canvas_h) + "); logo up "
+    mmapi_log_info(MT_MOD, "title: column over by " + string(_over) + " rows (canvas " + string(_canvas_h) + "); logo up "
         + string(_lift) + ", gaps closed by " + string(_d));
     if (_d <= 0) { return; }
     for (var _i = 1; _i < _rows; _i++) {
@@ -149,14 +149,14 @@ function deulo_mp_title_fit(_menu, _pilot) {
     _menu.total_height -= (_rows - 1) * _d;
 }
 
-function deulo_mp_title_tick(_menu) {
+function mt_title_tick(_menu) {
     if (_menu[$ "mp_coop"] == undefined) {
         // Not before the intro is done: its eases bake in each button's position. allow_skipping is cleared by the last link
         // of the title's own chain (TitleMenu.gml:419), also after a skipped intro.
-        if (_menu[$ "button_root"] != undefined && _menu.allow_skipping == false) { deulo_mp_title_insert(_menu); }
+        if (_menu[$ "button_root"] != undefined && _menu.allow_skipping == false) { mt_title_insert(_menu); }
         return;
     }
-    var _rt = __deulo_multiplayer_runtime();
+    var _rt = __mt_runtime();
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     _f.fc += 1;
@@ -165,7 +165,7 @@ function deulo_mp_title_tick(_menu) {
             if (_f.popup == undefined || _f.popup.close_requested) { _rt.tflow = undefined; }
             break;
         case "route":
-            if (!ANCHOR.popup_is_open()) { deulo_mp_title_route(_f); }
+            if (!ANCHOR.popup_is_open()) { mt_title_route(_f); }
             break;
         case "ask":
             if (_f.answered) { _f.stage = "route"; break; }
@@ -177,21 +177,21 @@ function deulo_mp_title_tick(_menu) {
             }
             if (_f.popup.close_requested) {
                 _f.closed += 1;
-                if (_f.closed > DEULO_MP_TITLE_GRACE) { deulo_mp_title_cancel(); } // closed empty (Esc, B, click outside, Steam keyboard)
+                if (_f.closed > MT_TITLE_GRACE) { mt_title_cancel(); } // closed empty (Esc, B, click outside, Steam keyboard)
             }
             break;
         case "wait":
-            deulo_mp_title_wait_tick(_f);
+            mt_title_wait_tick(_f);
             break;
         case "choose":
-            if (!ANCHOR.popup_is_open()) { deulo_mp_title_choose(_f); }
+            if (!ANCHOR.popup_is_open()) { mt_title_choose(_f); }
             break;
         case "choosing": // Esc, B or a click outside the choice
-            if (_f.popup.close_requested && !_f.picked) { deulo_mp_title_cancel(); }
+            if (_f.popup.close_requested && !_f.picked) { mt_title_cancel(); }
             break;
         case "go": // Continue / New Game: the load sequence takes over. If it never starts (bad save), ask again.
             if (LOAD_SEQUENCE.is_active() || ANCHOR.popup_is_open()) { _f.fc = 0; }
-            else if (_f.fc > DEULO_MP_TITLE_GO_FRAMES) { _f.stage = "choose"; }
+            else if (_f.fc > MT_TITLE_GO_FRAMES) { _f.stage = "choose"; }
             break;
         case "load": // back from the Load Game list
             if (_f.fc > 20 && _menu.menu_target == Menu.Title && _menu.top_menu == undefined && !LOAD_SEQUENCE.is_active() && !ANCHOR.popup_is_open()) {
@@ -203,29 +203,29 @@ function deulo_mp_title_tick(_menu) {
 
 // ---------------------------------------------------------------- the flow
 
-function deulo_mp_title_pick_label(_item) {
-    if (_item == "host") { return deulo_mp_str("role_host"); }
-    if (_item == "join") { return deulo_mp_str("role_join"); }
-    return deulo_mp_str("title_back");
+function mt_title_pick_label(_item) {
+    if (_item == "host") { return mt_str("role_host"); }
+    if (_item == "join") { return mt_str("role_join"); }
+    return mt_str("title_back");
 }
 
-function deulo_mp_title_coop_tap(_menu) {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_title_coop_tap(_menu) {
+    var _rt = __mt_runtime();
     if (_rt[$ "tflow"] != undefined) { return; }
     var _f = { stage: "pick", menu: _menu, role: "", fc: 0, popup: undefined, answered: false, closed: 0, asked_ip: false, asked_code: false,
-               poll: 0, shown: "", body_h: 0, picked: false, hb0: undefined, ask: DEULO_MP_TITLE_ASK_FRAMES, started: false };
+               poll: 0, shown: "", body_h: 0, picked: false, hb0: undefined, ask: MT_TITLE_ASK_FRAMES, started: false };
     _rt.tflow = _f;
     _f.popup = create_options_popup(
-        ANCHOR.wrap_for_local(deulo_mp_str("title_coop")),
+        ANCHOR.wrap_for_local(mt_str("title_coop")),
         List("host", "join", "off"),
-        deulo_mp_title_pick_label,
-        deulo_mp_title_picked,
+        mt_title_pick_label,
+        mt_title_picked,
         undefined,
         1);
 }
 
-function deulo_mp_title_picked(_role) {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_title_picked(_role) {
+    var _rt = __mt_runtime();
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     if (_role == "off") { _rt.tflow = undefined; return; } // Back: no side effects
@@ -235,32 +235,32 @@ function deulo_mp_title_picked(_role) {
 
 // No address or invite code saved: ask in the game's own text popup. Both sides need a code: the relay keys the connection
 // on it (RelayProtocol.KeyFor), so a host without one and a joiner with one never match.
-function deulo_mp_title_route(_f) {
-    var _rt = __deulo_multiplayer_runtime();
-    deulo_multiplayer_config_ensure_loaded();
+function mt_title_route(_f) {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
     if (_f.role == "join") {
         var _ip = string(_rt.host_ip);
-        if (!_f.asked_ip && !deulo_mp_steam_enabled() && (_ip == "" || _ip == "127.0.0.1")) { // 127.0.0.1 is the untouched default
+        if (!_f.asked_ip && !mt_steam_enabled() && (_ip == "" || _ip == "127.0.0.1")) { // 127.0.0.1 is the untouched default
             _f.asked_ip = true;
-            deulo_mp_title_ask(_f, "popup_host_ip", (_ip == "127.0.0.1") ? "" : _ip, deulo_mp_apply_ip);
+            mt_title_ask(_f, "popup_host_ip", (_ip == "127.0.0.1") ? "" : _ip, mt_apply_ip);
             return;
         }
     }
     if (!_f.asked_code && string(_rt[$ "join_code"] ?? "") == "") {
         _f.asked_code = true;
-        deulo_mp_title_ask(_f, (_f.role == "host") ? "popup_join_code_host" : "popup_join_code", "", deulo_mp_apply_join_code);
+        mt_title_ask(_f, (_f.role == "host") ? "popup_join_code_host" : "popup_join_code", "", mt_apply_join_code);
         return;
     }
-    deulo_mp_set_role(_f.role);
+    mt_set_role(_f.role);
     _rt.status_prev_hb = undefined;
     _rt.status_stale = 0;
-    deulo_mp_status_refresh();
+    mt_status_refresh();
     _f.hb0 = is_struct(_rt.status_data) ? _rt.status_data[$ "hb"] : undefined; // a status file that never beats again is old, not live
     _f.fc = 0;
-    _f.poll = DEULO_MP_TITLE_POLL_FRAMES;
-    var _text = deulo_mp_title_wait_state(_f).text;
-    var _p = popup_creator(ANCHOR.wrap_for_local(deulo_mp_str("title_coop")), ANCHOR.wrap_for_local(_text));
-    _p.create_button(ANCHOR.wrap_for_local(deulo_mp_str("title_back")));
+    _f.poll = MT_TITLE_POLL_FRAMES;
+    var _text = mt_title_wait_state(_f).text;
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("title_coop")), ANCHOR.wrap_for_local(_text));
+    _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
     _p.spawn();
     _f.popup  = _p;
     _f.shown  = _text;
@@ -268,11 +268,11 @@ function deulo_mp_title_route(_f) {
     _f.stage  = "wait";
 }
 
-function deulo_mp_title_ask(_f, _title_key, _start, _apply) {
+function mt_title_ask(_f, _title_key, _start, _apply) {
     _f.stage    = "ask";
     _f.answered = false;
     _f.closed   = 0;
-    _f.popup = text_input_popup(ANCHOR.wrap_for_local(deulo_mp_str(_title_key)), _start, 120, deulo_mp_title_answer, [_apply]);
+    _f.popup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, 120, mt_title_answer, [_apply]);
     // B on the pad or a click outside close it (the name box forbids that; here one wrong click must have a way out); Esc is
     // read in the ask stage. The popup's own Await link skips the callback only for an empty box: a box closed with text
     // in it (click outside, B) counts as confirmed.
@@ -280,8 +280,8 @@ function deulo_mp_title_ask(_f, _title_key, _start, _apply) {
 }
 
 // The text popup passes the text first, then our argument.
-function deulo_mp_title_answer(_text, _apply) {
-    var _f = __deulo_multiplayer_runtime()[$ "tflow"];
+function mt_title_answer(_text, _apply) {
+    var _f = __mt_runtime()[$ "tflow"];
     if (_f == undefined) { return; }
     _apply(_text);
     _f.answered = true;
@@ -289,44 +289,44 @@ function deulo_mp_title_answer(_text, _apply) {
 
 // What the waiting page says, from the relay's last status: { text, ready }. Ready: the partner is there. The relay status
 // counts only once it reports our role (until then it may still show the last session).
-function deulo_mp_title_wait_state(_f) {
-    var _d     = __deulo_multiplayer_runtime()[$ "status_data"];
+function mt_title_wait_state(_f) {
+    var _d     = __mt_runtime()[$ "status_data"];
     var _host  = (_f.role == "host");
-    var _text  = deulo_mp_str(_host ? "title_wait_host" : "title_wait_join");
+    var _text  = mt_str(_host ? "title_wait_host" : "title_wait_join");
     var _ready = false;
     if (is_struct(_d) && _d[$ "role"] == _f.role && _d[$ "hb"] != _f[$ "hb0"]) {
         var _st    = _d[$ "state"];
         var _peers = _d[$ "peers"];
-        if (!deulo_mp_is_number(_peers)) { _peers = 0; }
+        if (!mt_is_number(_peers)) { _peers = 0; }
         if (_st == "connected" || (_st == "listening" && _peers > 0)) {
             // The joiner starts only once the host's world copy is here: the host's game answers a world request only inside
             // his world, so the copy arriving is the signal that he has started.
             if (_host || file_exists(mp_dir() + "/mp_apply_world")) {
                 _ready = true;
-                _text  = deulo_mp_str(_host ? "title_joined" : "title_connected");
+                _text  = mt_str(_host ? "title_joined" : "title_connected");
             } else {
-                _text = deulo_mp_str("title_wait_start");
+                _text = mt_str("title_wait_start");
             }
         } else if (_st == "error" && !_host && (_d[$ "detail"] == "unreachable" || _d[$ "detail"] == "unreachable_steam")) {
             // The normal case on the title: the host's game is open, they just have not chosen Open my farm yet. Still waiting, not failed.
-            _text = deulo_mp_str(_d[$ "detail"] == "unreachable" ? "title_wait_open" : "title_wait_open_steam");
+            _text = mt_str(_d[$ "detail"] == "unreachable" ? "title_wait_open" : "title_wait_open_steam");
         } else if (_st == "error") {
-            _text = deulo_mp_status_format(_d);
+            _text = mt_status_format(_d);
         }
-    } else if (_f.fc > DEULO_MP_TITLE_NO_RELAY) {
-        _text = deulo_mp_str("status_relay_off");
+    } else if (_f.fc > MT_TITLE_NO_RELAY) {
+        _text = mt_str("status_relay_off");
     }
     return { text: _text, ready: _ready };
 }
 
-function deulo_mp_title_wait_tick(_f) {
-    if (_f.popup.close_requested) { deulo_mp_title_cancel(); return; } // Back, Esc, B or a click outside
+function mt_title_wait_tick(_f) {
+    if (_f.popup.close_requested) { mt_title_cancel(); return; } // Back, Esc, B or a click outside
     _f.poll -= 1;
     if (_f.poll > 0) { return; }
-    _f.poll = DEULO_MP_TITLE_POLL_FRAMES;
-    deulo_mp_status_refresh();
-    var _s = deulo_mp_title_wait_state(_f);
-    if (_f.role == "join") { deulo_mp_title_world_tick(_f); }
+    _f.poll = MT_TITLE_POLL_FRAMES;
+    mt_status_refresh();
+    var _s = mt_title_wait_state(_f);
+    if (_f.role == "join") { mt_title_world_tick(_f); }
     if (_s.ready) {
         _f.popup.close();
         _f.stage = "choose";
@@ -342,61 +342,61 @@ function deulo_mp_title_wait_tick(_f) {
 
 // Joiner on the waiting page: ask the host's relay for the world again every few seconds (the file mp_resync, as in the world;
 // mp_request_world_resync reads CALENDAR, which the title has not). Copies from before a lost link are dropped.
-function deulo_mp_title_world_tick(_f) {
-    var _d = __deulo_multiplayer_runtime()[$ "status_data"];
+function mt_title_world_tick(_f) {
+    var _d = __mt_runtime()[$ "status_data"];
     var _st = is_struct(_d) ? _d[$ "state"] : undefined;
     var _peers = is_struct(_d) ? _d[$ "peers"] : 0;
-    if (!(_st == "connected" || (_st == "listening" && deulo_mp_is_number(_peers) && _peers > 0))) {
+    if (!(_st == "connected" || (_st == "listening" && mt_is_number(_peers) && _peers > 0))) {
         var _old = mp_dir() + "/mp_apply_world";
         if (file_exists(_old)) { file_delete(_old); }
-        _f.ask = DEULO_MP_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
+        _f.ask = MT_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
         return;
     }
-    _f.ask -= DEULO_MP_TITLE_POLL_FRAMES;
+    _f.ask -= MT_TITLE_POLL_FRAMES;
     if (_f.ask > 0) { return; }
-    _f.ask = DEULO_MP_TITLE_ASK_FRAMES;
+    _f.ask = MT_TITLE_ASK_FRAMES;
     save_json_file(mp_dir() + "/mp_resync", {});
 }
 
 // Host: Continue, New Game, Load Game (only with more than one save), Back: the game's own labels, in the order of the title.
 // Joiner: no choice, she starts by herself, with her newest Co-op guest save or a new game. If that start fails the stage comes back here
 // with started set, and she gets the choice.
-function deulo_mp_title_choose(_f) {
+function mt_title_choose(_f) {
     if (_f.role == "join" && !_f.started) {
         _f.started = true;
         // Her newest save that already holds a host's world (Co-op guest); never her newest solo farm, which the copy would replace.
         // None: New Game (character creation, farm name locked to his), not Continue.
-        var _path = deulo_mp_saves_newest_guest();
+        var _path = mt_saves_newest_guest();
         if (_path != undefined) {
             _f.picked = true;
             _f.stage  = "go";
             _f.fc     = 0;
             _f.menu.enter_game(LoadState.Load(Setup.save_manager.manifest.get(_path)));
         } else {
-            deulo_mp_title_go("misc_local/new_game");
+            mt_title_go("misc_local/new_game");
         }
         return;
     }
     _f.stage  = "choosing";
     _f.picked = false;
-    var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(deulo_mp_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
+    var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
     var _keys = ["misc_local/continue", "misc_local/new_game", "misc_local/load_game"];
     var _many = (array_length(Setup.save_manager.get_saves_ordered()) > 1);
     for (var _i = 0; _i < array_length(_keys); _i++) {
         if (_keys[_i] == "misc_local/load_game" && !_many) { continue; }
-        var _at = deulo_mp_title_find(_f.menu, _keys[_i]);
-        if (_at != undefined && _at.node.unlocked) { _mc.option(_keys[_i], deulo_mp_title_go, [_keys[_i]]); }
+        var _at = mt_title_find(_f.menu, _keys[_i]);
+        if (_at != undefined && _at.node.unlocked) { _mc.option(_keys[_i], mt_title_go, [_keys[_i]]); }
     }
-    _mc.option(ANCHOR.wrap_for_local(deulo_mp_str("title_back")), deulo_mp_title_cancel, []);
+    _mc.option(ANCHOR.wrap_for_local(mt_str("title_back")), mt_title_cancel, []);
     _f.popup = _mc.popup;
 }
 
 // The same as a tap on the game's own button, so its checks and its load sequence run unchanged. The role stays as chosen.
-function deulo_mp_title_go(_key) {
-    var _f = __deulo_multiplayer_runtime()[$ "tflow"];
+function mt_title_go(_key) {
+    var _f = __mt_runtime()[$ "tflow"];
     if (_f == undefined) { return; }
     _f.picked = true;
-    var _at = deulo_mp_title_find(_f.menu, _key);
+    var _at = mt_title_find(_f.menu, _key);
     // tap_node ignores the lock state; the game's own button would be locked (personal flag, not the canvas lock of our popups).
     if (_at == undefined || !_at.node.unlocked) { _f.stage = "choose"; return; }
     _f.stage = (_key == "misc_local/load_game") ? "load" : "go";
@@ -405,10 +405,10 @@ function deulo_mp_title_go(_key) {
 }
 
 // Back from anywhere: Solo again, the relay goes idle (set_role writes the control file).
-function deulo_mp_title_cancel() {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_title_cancel() {
+    var _rt = __mt_runtime();
     var _f  = _rt[$ "tflow"];
     _rt.tflow = undefined;
     if (_f != undefined && _f.popup != undefined && !_f.popup.close_requested) { _f.popup.close(); }
-    if (deulo_mp_role() != "off") { deulo_mp_set_role("off"); }
+    if (mt_role() != "off") { mt_set_role("off"); }
 }

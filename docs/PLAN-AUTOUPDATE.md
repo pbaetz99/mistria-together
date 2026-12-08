@@ -26,7 +26,7 @@ Sie macht nichts außer das Spiel zu schließen. Erst-Installation bleibt `Setup
 - **Kanal:** `ReliableOrdered`, Zustände und Schnappschüsse teilen sich dieselbe Reihenfolge. Schickte man 40 MB in einer Schleife wie beim Schnappschuss (`SendFile`), stünden alle Spielzustände minutenlang hinter den Update-Bytes. Darum zieht der Empfänger das Bündel **fensterweise** (Abschnitt 5).
 - **Crash-Berichte** reisen schon als eigene Paketart von Relay zu Relay, mit Mindestabstand und nur von einer „gebundenen“ Sitzung (`session.PlayerId is not null`). Derselbe Schutz gilt hier.
 - **Installation heute:** `tools/windows/Setup.ps1` + `Common.ps1`: Spiel über Steam-Registry, `libraryfolders.vdf` und `appmanifest_2142790.acf` finden, Spiel muss zu sein (`FieldsOfMistria*`), Mod nach `<Spiel>\mods\Multiplayer` kopieren, MOMI v0.18.0 (Windows-CLI, fester SHA256) nach `%LOCALAPPDATA%\MistriaMultiplayer\momi\` laden, mit leerer Eingabe laufen lassen, Protokoll auf `Guessed Location` = Spielordner, `compile gate: OK`, `mod(s) installed` prüfen (`Test-MomiLog`), Relay nach `%LOCALAPPDATA%\MistriaMultiplayer\MomiMpRelay.exe` kopieren, Autostart-Verknüpfung dorthin.
-- **Pakete** baut `tools/package.sh` nach `dist/` (Windows-Relay ohne Fenster, Windows-Relay mit Fenster, Linux-Relay, Mod-Ordner). Es prüft schon, dass `DEULO_MP_VERSION` zu `mod/manifest.json` passt.
+- **Pakete** baut `tools/package.sh` nach `dist/` (Windows-Relay ohne Fenster, Windows-Relay mit Fenster, Linux-Relay, Mod-Ordner). Es prüft schon, dass `MT_VERSION` zu `mod/manifest.json` passt.
 - **Ihre Installation** liegt entweder in `%LOCALAPPDATA%\MistriaMultiplayer` (Setup.bat) oder in einem Ordner, den sie selbst gewählt hat (`MomiMpRelay.exe` + `MomiMpRelay-mit-Fenster.exe`), dazu `<Spiel>\mods\Multiplayer` und MOMI v0.18.0.
 
 ## 2. Entscheidungen
@@ -236,19 +236,19 @@ Der Mod (GML, `mp_presence_poll`, alle 30 Bilder, dieselbe Stelle wie die Verbin
 |---|---|---|
 | `staged` | `update_ready_*` = „Update ready“ / „It installs when you close the game. Takes about a minute.“ | Datei neu für dieses `seq`. |
 | `installing`, oder `installed` mit `game_started_during` und alter Version | `update_busy_*` = „Update is being installed“ / „Please close the game and wait about a minute.“ | gemerkt als `installing`. |
-| `installed` | `update_done_*` = „Update installed“ / „You now have version {}.“ | `mod_changed` und `version` = `DEULO_MP_VERSION`. Reine Relay-Updates bleiben still. |
+| `installed` | `update_done_*` = „Update installed“ / „You now have version {}.“ | `mod_changed` und `version` = `MT_VERSION`. Reine Relay-Updates bleiben still. |
 | `failed` | `update_failed_*` = „The update did not work“ / „Your old version is kept. Please send relay.log.“ | Datei neu für dieses `seq`. |
 
 Seit feat/update-popups sind das Spiel-Popups mit „OK“ statt Toasts (nie über Menü, Szene, Fade oder anderem Popup); unter Windows zeigt das Relay zusätzlich Desktop-Hinweise (`UpdateNotice.cs`).
 
-„Schon gezeigt“ merkt sich der Mod in **seiner eigenen** Datei `update_seen.json` (`save_text_file`, ein Schreiber je Datei, das Relay schreibt dort nie). Die Meldung kommt über die vorhandene Warteschlange `mp_presence_toast`; weil die ein `{}` für den *Namen der Partnerin* füllt, bekommt sie eine kleine Schwester `mp_update_toast(_key, _arg)` mit `create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [_arg])))`, nur wenn `ANCHOR.get_menu(Menu.InfoToasts) != undefined` (sonst nächster Versuch), wie `mp_version_check`. Die Version-Abweichung zwischen den Partnern meldet bereits `version_mismatch`; das bleibt.
+„Schon gezeigt“ merkt sich der Mod in **seiner eigenen** Datei `update_seen.json` (`save_text_file`, ein Schreiber je Datei, das Relay schreibt dort nie). Die Meldung kommt über die vorhandene Warteschlange `mp_presence_toast`; weil die ein `{}` für den *Namen der Partnerin* füllt, bekommt sie eine kleine Schwester `mp_update_toast(_key, _arg)` mit `create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [_arg])))`, nur wenn `ANCHOR.get_menu(Menu.InfoToasts) != undefined` (sonst nächster Versuch), wie `mp_version_check`. Die Version-Abweichung zwischen den Partnern meldet bereits `version_mismatch`; das bleibt.
 
 ## 11. Versionierung
 
 - `seq` (Ganzzahl, strikt steigend) entscheidet. Gespeichert in ihrem `installed.json`; fehlt die Datei, gilt `0`.
 - **Verhindert** Rückfall auf ein altes signiertes Bündel (Wiedereinspielen) und doppeltes Einspielen. **Erlaubt** bewusstes Zurückgehen: neues `seq`, älterer Inhalt.
 - Die Zählerdatei `~/.config/mistria-mp/update-seq` erhöht `publish-update.sh` **erst nach** erfolgreichem Packen und Prüfen. Kein `--seq` von Hand (eine zu große Zahl würde spätere Updates blockieren).
-- `version` ist die Anzeige und zugleich die Version des Mods (`manifest.json`, `DEULO_MP_VERSION`, `package.sh` prüft die Übereinstimmung schon).
+- `version` ist die Anzeige und zugleich die Version des Mods (`manifest.json`, `MT_VERSION`, `package.sh` prüft die Übereinstimmung schon).
 - **Erst-Installation und Setup.bat:** `package.sh` schreibt `update-seq.txt` mit dem `seq` des zeitgleich veröffentlichten Bündels ins Windows-Paket, `Setup.ps1` schreibt daraus `installed.json`. Damit holt ein frisch eingerichteter Rechner nicht sofort denselben Stand noch einmal.
 - Mod und Relay eines Bündels gehören zusammen; die Relay-Schnittstelle zum Mod sind nur Dateien in `mpDir`. Wer nur das Relay ändert, veröffentlicht trotzdem ein volles Bündel (`modTree` gleich → kein MOMI-Lauf).
 
