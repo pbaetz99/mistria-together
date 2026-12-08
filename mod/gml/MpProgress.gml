@@ -506,7 +506,7 @@ function mp_prog_qc_apply_left(_ql) {
     var _qs = struct_get_names(_ql);
     for (var _i = 0; _i < array_length(_qs); _i++) {
         var _aq = QUEST_LOG.active.get(_qs[_i]);
-        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]])) { continue; }
+        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]]) || mp_ql_is_festival(_qs[_i])) { continue; } // festival quests are each player's own (E15)
         var _rows = mp_prog_qc_rows(_aq);
         for (var _j = 0; _j < array_length(_rows); _j++) { mp_prog_qc_set_left(_aq, _rows[_j], _ql[$ _qs[_i]][$ _rows[_j].key]); }
     }
