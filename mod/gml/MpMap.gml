@@ -12,6 +12,7 @@
 
 // ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
 function mp_map_on_opened(_menu) {
+    try { mp_wayb_map_links(_menu); } catch (_e) { show_debug_message("[MT] map links not set: " + string(_e)); } // spike/ext-map: own page of the test area, also in Solo
     if mt_role() == "off" || !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
         ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)) }]);

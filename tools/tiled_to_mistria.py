@@ -5,9 +5,11 @@ usage: tiled_to_mistria.py MAP.tmj OUTDIR NAME [--door NAME=DEST[:KEY[:DIR]]]...
 Writes OUTDIR/{manifest.json, tiled/rooms/MtArea/rm_NAME.tmx + .meta.toml, momi/locations/NAME.toml}.
 Layers: Ground->Level_0_Floor_A, Decor_Below->Level_0_Floor_D_details, Decor_Above->Level_1_Treetop (all exteriors tileset),
 Collision (any tile) -> Tiles_Collision 1507, else 1504. Doors rectangles -> obj_roomtransition, Spawn 'start' -> safe_position.
+Map page (key M): own tab + page sprite spr_ui_map_<name> (339x179, kartenseite.png next to the map, else a placeholder drawn from Ground),
+tab icon, tab_order fiddle patch, hubs (obj_map_node) from the optional point layer MapHubs, else centre + start.
 shortcut: only the game's own exteriors tileset (palette maps our tile ids to its gids), own PNG not installed; upgrade after the GmTileset test.
 """
-import argparse, hashlib, json, sys
+import argparse, hashlib, json, struct, sys, zlib
 from pathlib import Path
 
 HEADER = """<?xml version="1.0" encoding="UTF-8"?>
@@ -30,6 +32,76 @@ SHADOWS = ("a2ff959ef550efd7", "ea9db02a78ef4409")  # empty layer; the game look
 META_LAYERS = [("FootstepTiles", "9b6388374855b54b", "5fc72aa2902dea7", 16, 0),
                ("Tiles_Forces", "f17d1b45bb73e182", "74f9b4b6babbfd35", 16, 0), ("Tiles_Rules", "f525790c1101b1a1", "a3b6ca91b299d4f5", 8, 0),
                ("Pathfinding", "6d2460f008fb99d4", "264fe6c9523400a1", 8, 0)]
+
+PAGE_W, PAGE_H = 339, 179  # spr_ui_map_* of the game (measured), the grid of spr_ui_map_grid is 20 px
+TAB_ORDER = ["farm", "town", "narrows", "haydens_farm", "beach", "western_ruins", "summit", "eastern_road", "deep_woods", "dragonsworn_glade"]
+BG, GRIDLINE, SAND, RIM = (153, 155, 119), (138, 136, 102), (228, 217, 179), (158, 119, 90)  # colours sampled from spr_ui_map_farm
+PAGE_COLORS = {1: (210, 202, 163), 2: SAND, 3: (166, 155, 139), 4: (150, 172, 168), 5: (210, 202, 163), 6: (194, 145, 104)}  # per palette key
+PAGE_MARGIN = 14  # px between the island and the page edge
+
+def png_bytes(w, h, px):
+    """RGBA PNG from px[y][x] = (r, g, b[, a]); stdlib only."""
+    raw = b"".join(b"\0" + b"".join(bytes(c + (255,) if len(c) == 3 else c) for c in row) for row in px)
+    def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+
+def island_rect(w, h):
+    """Where the map lies on the page (x0, y0, iw, ih): fitted, centred, aspect kept."""
+    k = min((PAGE_W - 2 * PAGE_MARGIN) / w, (PAGE_H - 2 * PAGE_MARGIN) / h)
+    iw, ih = int(w * k), int(h * k)
+    return (PAGE_W - iw) // 2, (PAGE_H - ih) // 2, iw, ih
+
+def page_png(m, palette_key):
+    """Placeholder page: grid ground like the game's pages, the Ground layer shrunk to an island with a sand ring and a brown rim."""
+    w, h = m["width"], m["height"]
+    x0, y0, iw, ih = island_rect(w, h)
+    g = next(l for l in m["layers"] if l["name"] == "Ground")["data"]
+    first = m["tilesets"][0]["firstgid"]
+    px = [[GRIDLINE if (x % 20 == 19 or y % 20 == 19) else BG for x in range(PAGE_W)] for y in range(PAGE_H)]
+    for y in range(y0 - 3, y0 + ih + 3):
+        for x in range(x0 - 3, x0 + iw + 3):
+            inside = x0 <= x < x0 + iw and y0 <= y < y0 + ih
+            if inside:
+                px[y][x] = PAGE_COLORS.get(palette_key(g[((y - y0) * h // ih) * w + (x - x0) * w // iw] - first + 1), PAGE_COLORS[1])
+            else:
+                edge = x in (x0 - 3, x0 + iw + 2) or y in (y0 - 3, y0 + ih + 2)
+                px[y][x] = RIM if edge else SAND
+    return png_bytes(PAGE_W, PAGE_H, px)
+
+def tab_icon_png():
+    """18x17 tab icon in the game's style (black outline, flat colours): a hill with a sun. Own art, replace by a PNG of the same size."""
+    pal = {".": (0, 0, 0, 0), "B": (36, 28, 24, 255), "S": (120, 170, 190, 255), "Y": (240, 205, 90, 255), "G": (110, 160, 80, 255), "D": (80, 120, 60, 255)}
+    rows = ["..BBBBBBBBBBBBBB..", ".BSSSSSSSSSSSSSSB.", "BSSSSSSSSSSSSSSSSB", "BSSSSSSSSSSSYYSSSB", "BSSSSSSSSSSSYYSSSB", "BSSSSSSSSSSSSSSSSB",
+            "BSSSSSGGGSSSSSSSSB", "BSSSSGGGGGSSSSSSSB", "BSSSGGGGGGGGSSSSSB", "BSSGGGGGGGGGGSSSSB", "BSGGGGGGGGGGGGSSSB", "BGGGGGGGGGGGGGGGGB",
+            "BGGDGGGGGGGDGGGGGB", "BGGGGGGGGGGGGGGGGB", "BDGGGGGDGGGGGGGDGB", ".BGGGGGGGGGGGGGGB.", "..BBBBBBBBBBBBBB.."]
+    return png_bytes(18, 17, [[pal[c] for c in r] for r in rows])
+
+def sprite_files(out, name, png, w, h):
+    """Animation asset spr_<name>.png + .meta.toml (mirrors the game's animations/ layout, atlas UI)."""
+    d = out / "animations/MtArea"; d.mkdir(parents=True, exist_ok=True)
+    (d / f"spr_{name}.png").write_bytes(png)
+    sid = hashlib.sha256(("spr_" + name).encode()).hexdigest()[:16]
+    (d / f"spr_{name}.meta.toml").write_text(f'[meta_properties]\nid = "{sid}"\nasset_kind = "Animation"\n\n[asset_properties]\nframe_size = [{w}, {h}]\natlas = "UI"\n')
+
+def png_size(b):
+    assert b[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+    return struct.unpack(">II", b[16:24])
+
+def map_hubs(m, spawn):
+    """Hubs of the map page: points of the optional object layer MapHubs, else the middle of the map and the start point. -> [(room x, room y)]"""
+    layer = [l for l in m["layers"] if l["type"] == "objectgroup" and l["name"] == "MapHubs"]
+    pts = [(int(o["x"]), int(o["y"])) for l in layer for o in l["objects"] if o.get("point")]
+    assert all(0 <= x < m["width"] * 16 and 0 <= y < m["height"] * 16 for x, y in pts), f"MapHubs point outside the map: {pts}"
+    if layer and not pts: print("warning: layer MapHubs has no point objects, using the default hubs")
+    return pts or [(m["width"] * 8, m["height"] * 8), spawn]
+
+def hubs_xml(m, hubs, lid):
+    x0, y0, iw, ih = island_rect(m["width"], m["height"])
+    objs = "".join(
+        f'  <object id="{1000 + i}" template="../../templates/meta/obj_map_node.tx" type="obj_map_node" x="{x}" y="{y}">\n   <properties>\n'
+        f'    <property name="asset_x" type="float" value="{x0 + x * iw // (m["width"] * 16)}"/>\n    <property name="asset_y" type="float" value="{y0 + y * ih // (m["height"] * 16)}"/>\n'
+        f'   </properties>\n  </object>\n' for i, (x, y) in enumerate(hubs))
+    return f' <objectgroup draworder="index" id="{lid}" name="MapHubs">\n{objs} </objectgroup>\n'
 
 def grid8(w, h, cell, size):
     """CSV rows for a layer on the 8-px grid; cell(tx, ty)->gid in 16-px tiles. size 16: even cells only, size 8: every cell."""
@@ -58,7 +130,7 @@ def convert(m, name, doors, outdoor, palette):
         return lambda x, y: mapper(d[y * w + x] - first + 1 if d[y * w + x] else 0)
     ground = lay["Ground"]["data"]
     assert all(ground), "Ground has gaps"
-    out = [HEADER.format(w=w * 2, h=h * 2, nl=30, no=len(doors) + 2)]
+    out = [HEADER.format(w=w * 2, h=h * 2, nl=30, no=1100)]
     out += [f' <tileset firstgid="{g}" source="../../{s}"/>\n' for g, s in TILESETS]
     lid = 2
     pal = lambda t: palette.get(t, 0) if t else 0
@@ -90,25 +162,39 @@ def convert(m, name, doors, outdoor, palette):
                            f'    <property name="destination_id" propertytype="LocationId" value="{dest}"/>\n'
                            + (f'    <property name="player_direction" type="int" value="{dr}"/>\n' if dr is not None else "")
                            + (f'    <property name="specific_key" value="{key}"/>\n' if key else "") + "   </properties>\n  </object>\n")
-    out.append(' </objectgroup>\n <objectgroup draworder="index" id="%d" name="TrellisPoints"/>\n</map>\n' % lid)
-    return "".join(out), spawn or (w * 8, h * 8)
+    spawn = spawn or (w * 8, h * 8)
+    out.append(' </objectgroup>\n')
+    hubs = map_hubs(m, spawn)
+    out.append(hubs_xml(m, hubs, lid)); lid += 1
+    out.append(' <objectgroup draworder="index" id="%d" name="TrellisPoints"/>\n</map>\n' % lid)
+    return "".join(out), spawn
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("map"); a.add_argument("out"); a.add_argument("name")
-    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--map-location", default="farm"); a.add_argument("--title", default="Test Area")
+    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--title", default="Test Area"); a.add_argument("--map-location", default=None, help="page of the map menu; default: its own page (tab + kartenseite.png)")
     a = a.parse_args()
     doors = {}
     for d in a.door:
         n, v = d.split("=", 1); p = (v.split(":") + [None, None])[:3]
         doors[n] = (p[0], p[1] or None, int(p[2]) if p[2] else None)
     pal = dict(PALETTE); pal.update({int(k): int(v) for k, v in (s.split("=") for s in a.palette.split(",") if s)})
-    tmx, (sx, sy) = convert(json.loads(Path(a.map).read_text()), a.name, doors, a.outdoor, pal)
+    m = json.loads(Path(a.map).read_text())
+    tmx, (sx, sy) = convert(m, a.name, doors, a.outdoor, pal)
     o = Path(a.out); rd = o / "tiled/rooms/MtArea"; rd.mkdir(parents=True, exist_ok=True); (o / "momi/locations").mkdir(parents=True, exist_ok=True)
     (rd / f"rm_{a.name}.tmx").write_text(tmx)
     rid = hashlib.sha256(a.name.encode()).hexdigest()[:15]
     (rd / f"rm_{a.name}.meta.toml").write_text(f'[meta_properties]\nid = "{rid}"\nasset_kind = "MistriaRoom"\n\n[asset_properties]\n')
     (o / "momi/locations" / f"{a.name}.toml").write_text(
-        f'[{a.name}]\n\tname = "{a.title}"\n\toutdoor = {str(a.outdoor).lower()}\n\tserializable = true\n\tmap_location = "{a.map_location}"\n\tforageables = 0\n\tbugs = 0\n\treset_every_night = true\n\tsafe_position = [{sx}, {sy}]\n')
+        f'[{a.name}]\n\tname = "{a.title}"\n\toutdoor = {str(a.outdoor).lower()}\n\tserializable = true\n\tmap_location = "{a.map_location or a.name}"\n\tforageables = 0\n\tbugs = 0\n\treset_every_night = true\n\tsafe_position = [{sx}, {sy}]\n')
+    if not a.map_location:  # own map page: sprite, tab icon, tab order
+        own = Path(a.map).with_name("kartenseite.png")
+        page = own.read_bytes() if own.exists() else page_png(m, lambda t: t)
+        assert png_size(page) == (PAGE_W, PAGE_H), f"kartenseite.png must be {PAGE_W}x{PAGE_H}, is {png_size(page)}"
+        print(f"map page {PAGE_W}x{PAGE_H}: the map (hub points) lies at x,y,w,h = {island_rect(m['width'], m['height'])} on the page; a self-drawn kartenseite.png must put the map there")
+        sprite_files(o, "ui_map_" + a.name, page, PAGE_W, PAGE_H)
+        sprite_files(o, "ui_map_tab_icon_" + a.name, tab_icon_png(), 18, 17)
+        (o / "fiddle/ui/menus").mkdir(parents=True, exist_ok=True)
+        (o / "fiddle/ui/menus/sub_menus.toml").write_text("[map]\n\ttab_order = [\n" + "".join(f'\t\t"{t}",\n' for t in TAB_ORDER + [a.name]) + "\t]\n")
     mf = o / "manifest.json"
     mf.write_text(json.dumps({"manifestVersion": 1, "name": "MtArea", "author": "MpLab", "version": "0.1.0", "minInstallerVersion": "0.18.0"}, indent=1))
     print(f"wrote {rd / ('rm_' + a.name + '.tmx')} ({w_h(tmx)}), safe_position {sx},{sy}")
