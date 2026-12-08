@@ -17,6 +17,10 @@ Auto-Update benennen die alten Dateien selbst um, Spielstände, Einstellungen un
 unten gelten für Stände vor 5.5.0 sinngemäß; die alte Datei heißt dort anders, und die Autostart-Verknüpfung muss
 danach auf mt-relay.exe zeigen. Einfacher: nur Setup.bat.
 
+Neu in 5.5.1: eigenes Titelbild mit kurzem Startbild (mit Taste oder Klick überspringbar). Abschalten: Einstellungen >
+"Co-op" > "Custom title screen". Dazu Fehlerbehebungen im gemeinsamen Spiel und ein Autostart, der nach einem Update
+immer auf das neue mt-relay.exe zeigt.
+
 
 Einladung über Steam (Test, ohne Adresse und Code)
 -------------------------------------------------
