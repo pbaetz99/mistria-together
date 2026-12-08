@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – v6/merge-stab55: stab/5.5 (a4db98a, 21 Fixes seit 4ab804b) in release/1.0 (dd7b378), noch nicht gemergt (Labor 7)
+
+- Konflikte: MODLOG (beide Seiten), MpLab (beide Laborhelfer), `mp_hook_map_path`: im selben Ort bleibt die Bewohnerin im Raum stehen (v6, S07), bei einem Ortswechsel springen die Daten zum Ziel und ihr Körper im Raum wird entfernt (5.5, Hochzeitstag), nicht im Raum: kommt am Ziel an. Folge: der S07-Fall "im Raum, Ziel in anderem Ort" endet mit Ortswechsel statt Stehenbleiben (Probe `map_path_none`), kein Absturz.
+- Im Spiel grün (zwei echte Spiele, Labor 7): I9, ST1, SW2b, Hochzeitsszene mit Wartefenster, Fenster-offen (Partnerin wartet, Start auf beiden nach dem Schließen), Wegsuche-Haken (Stadt/Haus, Hochzeitstag, vorher gelaufene Bewohnerin), FQ1, FQ1b. Bericht `tests/lab/runs/2026-12-08-merge55.md`, Fotos `docs/v6/merge55/`.
+- REGEL Labor: nach `lab-up.sh` auf a zuerst `e` ("I overslept..."), erst dann Szene auslösen (Absturz ConversationDriver.gml:94); `mp_lab_goto` nie ohne Argument. `lab.sh shot` nur mit absolutem Pfad.
+- REFINE LATER: Angebot "Play this scene alone? <Name> isn't here yet" erscheint auch bei einer Partnerin im Raum mit offenem Fenster.
+
 
 ## 08.12.2026 – S49 Teilpaket 1: Figur im Host-Stand (Zweig v6/s49-hoststand, Labor 3)
 
