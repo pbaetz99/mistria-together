@@ -422,6 +422,19 @@ unbekannte Art. Nicht über die Ereignisliste: Die reist mit jedem Zustand erneu
 - Stürzt ihr Spiel zwischen dem Griff in eine Truhe und dem abgelegten Paar ab, ist der Gegenstand weg. Das Fenster
   beginnt mit dem Aufnehmen (der Gegenstand hängt am Mauszeiger) und endet 0,2 bis 0,6 Sekunden nach dem Ablegen im
   Beutel.
+- Dasselbe Fenster gibt es beim Ablegen in eine Truhe, dort als Doppelung: Mit der Schnellablage ändern sich Beutel
+  und Truhe in einem Zug, die Truhe ist beim Host 0,2 bis 0,4 Sekunden nach dem Klick geändert, das Paar erst 0,5 bis
+  0,7 Sekunden danach abgelegt. Endet ihr Spiel dazwischen, liegt der Gegenstand in der Truhe und in ihrer Figur
+  (gemessen als Zustand, in sechs Abbrüchen nicht getroffen; nachgestellt mit verlorenem Paar: 9 Rüben zu 18). Vor
+  dem Einschalten von `farmhand` gehören Truhenänderung und Paar zusammen (MODLOG, Bedingung f).
+- Die eine Ausnahme von "auf die Platte nur beim Speichern" ist das Nachziehen in die Datei eines eben geschriebenen
+  Stands: ihr Morgenstand höchstens 60 Sekunden nach dem Nachtspeichern, ihre späte Antwort höchstens 10 Sekunden nach
+  einem Tagebuch-Stand mit Zeitablauf. Danach schreibt erst das nächste Speichern.
+- Der Zähler eines Teils darf höchstens 1 000 000 über dem zuletzt abgelegten liegen.
+- Der Host nennt, wie viele Teile er genommen hat. Fehlt ihr 5 Sekunden nach der letzten Liste etwas, sendet sie
+  alles neu, höchstens fünfmal je Epoche. Nach einer Weltkopie zählt sie über allem weiter, was der Host in dieser
+  Epoche genommen hat.
+- Der Host wartet am Tagesende nur, wenn sein Relay ihr einen Schlüssel gebunden hat.
 
 **Der Host prüft alles, was kommt** (Vertrauensgrenze): Größe und JSON-Tiefe im Netzteil (Tiefe höchstens 16, wie beim
 Diagnose-Bericht), dann im Mod Epoche, Abschnittsname, Version, steigender Zähler, Typen, Anzahlen und bekannte Namen nach
