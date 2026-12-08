@@ -178,7 +178,7 @@ function mp_ext_tick() {
     mp_exfg_tick();
     var _x = global.mp_ext;
     if !_x.reg || ++_x.f % MP_EXT_POLL != 0 || MIST == undefined || !instance_exists(obj_ari) { return; }
-    try { mp_ext_scene_step(); mp_ext_gate_step(); } catch (_e) { mp_ext_log("tick", _e); }
+    try { mp_ext_scene_step(); mp_ext_gate_step(); mp_w_tick(); } catch (_e) { mp_ext_log("tick", _e); }
 }
 
 // ---------------------------------------------------------------- lab

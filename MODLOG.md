@@ -1193,3 +1193,13 @@ Basis spike/ext-slice1 (2497fca). Fünf `zz_mt_*`-Gegenstände, zwei Läden (`Mp
 - Lab-Befund: `stash bin` zählt doppelt (Lab-Artefakt); b's Beutel im Labor-Stand enthält `unknown_item` auf Platz 10 (Ursache nicht untersucht).
 - REFINE LATER: Läden ins Haus verlegen (Stand drinnen am Punkt `mt_laden_point`), eigenes Icon, Haus mit echtem Innen-Tileset, Speichern und Laden im Gebiet prüfen, Fehlerprotokoll von `mp_xl_tick` auf einmal begrenzen.
 
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP4 Welt (Zweig spike/slice1-ap4, Basis 2497fca)
+
+Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch, Tiere im Gebiet `zz_mt_area` (Ort 88); Host setzt Kraut und Erz beim Tageswechsel (`mp_w_tick` in `MpExt.gml`). Bericht: tests/lab/runs/2026-12-08-slice1-ap4.md.
+- Regel: `mp_lab_role` nie zum Lesen aufrufen (Setter, setzt beide Rollen aus).
+- Regel: `noone` gibt es in der Mod-GML nicht, `undefined` nehmen.
+- Regel: E/Escape ohne offenes Fenster öffnet Bett, Speichern oder Pausenmenü; nach "I overslept..." genau einmal E.
+- Regel: Angeln braucht gehaltenen Druck (0,15 s); Biss-Fenster etwa 0,5 s.
+- Befund: Die Gebietskarte hat keine Wasserfläche (Boden gid 2869), Auswerfen dort geht nicht; Fisch deshalb am Hof-Fluss (Ort 32). Fischtest mit `mp_w_force`.
+- REFINE LATER: Fisch im Gebiet (Wasserebene), natürlicher Fang prüfen, Vogelverhalten, Windows, Samen L10.
