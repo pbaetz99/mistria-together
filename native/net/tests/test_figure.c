@@ -287,6 +287,7 @@ static void test_key(void)
  * without ASan, whose fake stack hides leftovers: the prod run of make test and make tsan check it. */
 static const uint8_t stack_id[] = "steam:1234567890123";
 static const uint8_t stack_salt[] = { 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x07, 0x18, 0x29, 0x3a, 0x4b, 0x5c, 0x6d, 0x7e, 0x8f, 0x90 };
+static const uint8_t stack_digits[] = "3210987654321";   /* the id as the key function builds it, last digit first */
 
 static __attribute__((noinline)) void stack_key(void)
 {
@@ -316,6 +317,8 @@ int main(void)
     MP_CHECK(stack_hits(stack_id, sizeof stack_id - 1) == 0);
     stack_key();
     MP_CHECK(stack_hits(stack_salt, sizeof stack_salt) == 0);
+    stack_key();
+    MP_CHECK(stack_hits(stack_digits, sizeof stack_digits - 1) == 0);
     test_golden();
     test_one_section();
     test_size();
