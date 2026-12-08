@@ -1284,3 +1284,12 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
 - Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
 - REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).
+
+### 08.12.2026 – Abnahme Scheibe 1, Schalter aus (Zweig spike/ext-slice1, Labor 5)
+- Bericht `tests/lab/runs/2026-12-08-slice1-acc-off.md`, Status `docs/ext-poc/STATUS-SLICE1-ACC-OFF.md`, Fotos `docs/ext-poc/slice1/acc-off-*.png` (Hauptordner, nicht im Zweig). Code unverändert.
+- Schalter aus solo und Co-op: kein Brief, kein Tor, kein Dorf-Reiter, keine Figuren, Tageswechsel gut. Z2: LocationId 88 auf 90, ItemId 2733 auf 2739, ObjectId 1815 auf 1817, Store 17 auf 19, keine Vanilla-Nummer verschoben. K3 bis K5 bestanden.
+- Befund 1: Titelweg Co-op hängt schalterunabhängig seit B3 (`mp_world_tick` wartet auf `mp_ext_partner_ok`, die Joinerin im Titel schreibt keinen Zustand, `mt_title_wait_state` wartet auf `mp_apply_world`). Umweg: b Back, dann Continue. Nicht behoben.
+- Befund 2 (V2): Stand 5.5.1 mit Schalter aus ohne Mod geladen gibt "Invalid Save" (25 zz_mt-Stellen im Stand: Orte, Läden, had_item_*); Stand 5.5.0 lädt. Beide Dateien unverändert. Die Prüfsummenwarnung kommt bei beiden.
+- Regeln Labor: `mp_lab_role` ohne Argument setzt aus; `mp_lab_dorf` nie während der Nachtauswertung; Konsole `add_item <id> <n>`; `mp_lab_story` braucht vier Argumente; `nextday.sh` kann zwei Nächte laufen.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-accoff` zurückgespielt, Vergleich leer, assets.zip 66880db1.
+- REFINE LATER: Titel-Joinerin sendet `ext`-Schlüssel (oder Host sendet bei bekannter Titel-Joinerin); Abwehr, dass ein Stand mit Mod-Daten ohne Mod "Invalid Save" meldet (nur Hinweis ans Spielervolk).
