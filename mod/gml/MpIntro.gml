@@ -545,6 +545,9 @@ function mp_scene_can_skip() {
 function mp_scene_lockstep_tick() {
     var _st = global.mp_scene;
     var _sc = mp_scene_id();
+    // a scene that ended (not skipped) was closed by a tap past its last line, which is no line change: send it as one
+    // more step, so the partner's box on the last line closes too (it waits in pend behind any steps she is still reading)
+    if _st.sc != "" && _st.sc != _sc && _st.n > 0 && !_st.skipped { mp_emit_event({ k: "iadv", sc: _st.sc, n: _st.n + 1 }); }
     if _sc == "" || array_contains(MP_SOLO_SCENES, _sc) { _st.sc = ""; _st.pend = []; return; }
     if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.skipped = false; _st.want_skip = false; _st.pend = []; }
     if MIST.skip_in_progress {

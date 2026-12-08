@@ -1227,3 +1227,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 08.12.2026 - stab/5.5 scene-started-host-alone-while-joiner-has-popup-open (Labor 8)
 - Ursache: der Host startete die Szene, obwohl bei der Joinerin ein Fenster (Tutorial, Menü) offen war; ihr Start (`mp_scene_go_tick`) wartet auf das geschlossene Fenster, zählte dabei aber seine 600 Bilder ab und verfiel nach 10 s, sie spielte die Szene nie.
 - Fix: neues Zustandsfeld `pw` (Fenster offen, `mp_scene_blocked`), `mp_scene_partner_here` wertet eine Partnerin mit offenem Fenster als nicht da (Host wartet wie sonst, Trigger wird neu gesetzt); ein wartender Start zählt nicht herunter, solange ein Fenster offen ist, und verfällt, wenn die Partnerin die Szene schon verlassen hat. Kein Absturz, kein Datenverlust (hotfix=false).
+
+### 08.12.2026 - stab/5.5 scene-joiner-held-on-last-line-after-host-end (Labor 8)
+- Ursache: der letzte Tap, der eine Szene schliesst, ist kein Zeilenwechsel und wurde nicht als Schritt gesendet (`mp_scene_lockstep_tick` sendet `iadv` nur bei neuer Zeile); die Partnerin blieb auf der letzten Zeile, bis sie selbst tippte.
+- Fix (MpIntro.gml): endet eine Szene ohne Ueberspringen, sendet `mp_scene_lockstep_tick` einen weiteren `iadv` mit n+1; er wartet in `pend` hinter den Schritten, die die Partnerin noch liest, und schliesst ihr Fenster. Ueberspringen laeuft weiter ueber `iskip`.
+- Nicht behoben: Rueckstand der Joinerin hinter einem schnell tippenden Host (bis 2 Zeilen, holt in wenigen Sekunden auf); das Spiel nimmt pro Fenster einen Tap erst nach dem Einblenden.
