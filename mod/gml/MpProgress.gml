@@ -325,6 +325,9 @@ function mp_prog_on_quest_start(_ev) {
     if (mp_ql_is_festival(_ev.q)) { return; } // a 4.7 peer still sends them
     if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
     QUEST_LOG.start(_ev.q, 0);
+    // The board's accept button sets the crown cooldown (QuestLogMenu.gml:388): both players wait, the host's board rolls the requests.
+    var _qd = QUESTS.get(_ev.q);
+    if (_qd != undefined && _qd.category == QuestCategory.Crown) { ARI.crown_cooldown = 7; }
     mp_prog_board_drop(_ev.q);
     var _st = mp_progress_state();
     if (_st.quests != undefined) { _st.quests.active[$ _ev.q] = 0; }
@@ -503,7 +506,7 @@ function mp_prog_qc_apply_left(_ql) {
     var _qs = struct_get_names(_ql);
     for (var _i = 0; _i < array_length(_qs); _i++) {
         var _aq = QUEST_LOG.active.get(_qs[_i]);
-        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]])) { continue; }
+        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]]) || mp_ql_is_festival(_qs[_i])) { continue; } // festival quests are each player's own (E15)
         var _rows = mp_prog_qc_rows(_aq);
         for (var _j = 0; _j < array_length(_rows); _j++) { mp_prog_qc_set_left(_aq, _rows[_j], _ql[$ _qs[_i]][$ _rows[_j].key]); }
     }

@@ -1,4 +1,6 @@
 # NOT ACTIVE: lives under native/shim-windows/ci/. To use it copy it to .github/workflows/ (needs a push to the public repo).
+# STALE since S10b (08.12.2026): the proxy now also needs ../net/mp_err.c, ../net/win/rt_win.c and the hardening flags of the Makefile;
+# the build step below still has the old command lines. Bring it in line with the Makefile before activating.
 name: shim-windows
 on:
   workflow_dispatch:

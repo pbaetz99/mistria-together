@@ -58,7 +58,8 @@ function mp_partner_lets_day_end() {
     var _p = global.mp_partner;
     if _p == undefined { return true; }
     if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
-    return _p.cal > CALENDAR.time || (_p[$ "zz"] == true && _p.cal == CALENDAR.time);
+    if !(_p.cal > CALENDAR.time || (_p[$ "zz"] == true && _p.cal == CALENDAR.time)) { return false; }
+    return mt_fhn_day_ok(); // the host also waits for her figure "before the night", at most 5 s (MpFarmhandNet.gml)
 }
 
 // Lock "Next Day" on the end-of-day screen until the partner sleeps too.

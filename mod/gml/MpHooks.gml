@@ -32,6 +32,7 @@ function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
         mp_progress_state().dirty[$ _area] = _passes;
         if (_area == "subs" || _area == "store") { mp_grid_heat(); } // a use, an interaction or crafting: the grid scan looks every tick for a while
         mp_probe("hook_" + _area);
+        mt_fhn_kick(); // something may have changed hands: her bag and stats go to the host now (MpFarmhandNet.gml)
     } catch (_e) { mp_prog_err("hook_" + _area, _e); }
 }
 

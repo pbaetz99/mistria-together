@@ -416,6 +416,15 @@ function mp_world_farm_name(_v) {
     return (_s == "") ? undefined : string_copy(_s, 1, 40);
 }
 
+// Her figure carries her kill and sale counters, which the quest counters read (needed = counter + left). The copy set
+// "needed" with her old counters, so put what is left for both on the new ones (idempotent). Returns mt_fh_snapshot_apply's result.
+function mp_world_apply_figure(snapshot) {
+    var _r = mt_fh_snapshot_apply(snapshot);
+    var _p = snapshot[$ "progress"];
+    if (_r != undefined && is_struct(_p)) { mp_prog_qc_apply_left(_p[$ "qleft"]); }
+    return _r;
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
@@ -520,7 +529,7 @@ function mp_world_apply(snapshot) {
     mp_reinsert_turn_in_boxes(_turn_in_boxes);
     mp_ich_snapshot_apply(snapshot);
     mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
-    mt_fh_snapshot_apply(snapshot);       // her figure from the host's save, after the shared gold and renown are in (MpFarmhand.gml)
+    mp_world_apply_figure(snapshot);      // her figure from the host's save, after the shared gold and renown are in (MpFarmhand.gml)
 
     if header != undefined {
         var _hs = 0;

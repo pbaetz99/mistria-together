@@ -15,6 +15,8 @@ sealed class ClientSession : IDisposable
     public readonly Channel<RelayPacket> Inbox = Channel.CreateBounded<RelayPacket>(
         new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait });
     public readonly SemaphoreSlim WriteLock = new(1, 1);
+    /// <summary>The key her figure parts are filed under (Figure/FigureKey), set once with the first player id.</summary>
+    public volatile string? PeerKey;
     public bool MismatchLogged;
     /// <summary>Our hello went out / the partner's was logged: once per session each.</summary>
     public bool HelloSent, HelloLogged;
