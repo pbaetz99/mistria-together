@@ -10,6 +10,7 @@
 
 #macro MT_FHN_VER 1
 #macro MT_FHN_REV_MAX 1000000000000
+#macro MT_FHN_REV_STEP 1000000         // a counter may be this far above the last filed one, not further (a jump to the top would freeze the figure)
 #macro MT_FHN_FIG_MAX 1048576        // one figure, all sections together (PLAN-HOSTSAVE 1.1)
 #macro MT_FHN_PARTS_MAX 32           // parts in one file of the relay
 #macro MT_FHN_TICK_US 2000000        // her check beat: one section per beat, so a round over all takes under 30 s
@@ -19,6 +20,9 @@
 #macro MT_FHN_SAVE_WAIT_US 2000000   // the host's journal save waits this long for her figure
 #macro MT_FHN_MORN_QUIET_US 1500000  // her morning parts are written once none came for this long
 #macro MT_FHN_LATE_US 10000000       // a journal save that ran out of time takes her answer this long after it
+#macro MT_FHN_MORN_MAX_US 60000000   // her morning figure belongs to the night save this long after it (lab: 7 s), later parts are the new day's
+#macro MT_FHN_ACK_US 5000000         // parts the host has not counted this long after her last list left are sent again
+#macro MT_FHN_AGAIN_MAX 5            // that often per epoch
 #macro MT_FHN_NEW_MAX 2              // figures of new players filed per epoch (a partner who changes her id cannot fill the store)
 #macro MT_FHN_STALE_ASKS 5           // world copies she asks for after the host changed its epoch
 
@@ -36,7 +40,8 @@ function mt_fhn_valid_key(_k) {
 }
 
 // The host's view of one joiner in one epoch: base is her counter as the save had it, max the last one filed, seen the highest one
-// that arrived (also a dropped one: the waits end on it; never a bag alone, which is not filed before its stats), srev the counter
+// that arrived (also a dropped one: the waits end on it; never a bag alone, which is not filed before its stats), got the parts
+// taken (she compares it with what she sent, fhg), srev the counter
 // per section, pend a bag waiting for its stats, wait a new player's figure until it is whole (mt_fhn_put).
 function mt_fhn_host_new(_ep, _key, _base) {
     return { ep: _ep, key: _key, base: _base, max: _base, seen: _base, srev: {}, pend: undefined, got: 0, bad: 0, why: "", q: 0, size: {}, morn_at: undefined, wait: undefined };
@@ -53,11 +58,11 @@ function mt_fhn_accept(_h, _p, _has, _sane) {
     if (_p[$ "v"] != MT_FHN_VER) { _r.why = "version"; return _r; }
     if (!is_string(_p[$ "ep"]) || _p.ep != _h.ep) { _r.why = "epoch"; return _r; }
     // This epoch's counter ends a wait even if the part is refused below. Not the bag: it is filed with its stats, the wait ends there.
-    if (_p[$ "s"] != "inv" && mt_fh_isnum(_rev) && _rev >= 1 && _rev <= MT_FHN_REV_MAX && _rev > _h.seen) { _h.seen = _rev; }
+    if (_p[$ "s"] != "inv" && mt_fh_isnum(_rev) && _rev >= 1 && _rev <= _h.max + MT_FHN_REV_STEP && _rev > _h.seen) { _h.seen = _rev; }
     var _s = _p[$ "s"];
     if (!is_string(_s) || !array_contains(mt_fh_section_names(), _s)) { _r.why = "section"; return _r; }
     _r.s = _s;
-    if (!mt_fh_isnum(_rev) || _rev != floor(_rev) || _rev < 1 || _rev > MT_FHN_REV_MAX || _rev < _h.max || _rev <= (_h.srev[$ _s] ?? _h.base)) { _r.why = "counter"; return _r; }
+    if (!mt_fh_isnum(_rev) || _rev != floor(_rev) || _rev < 1 || _rev > MT_FHN_REV_MAX || _rev > _h.max + MT_FHN_REV_STEP || _rev < _h.max || _rev <= (_h.srev[$ _s] ?? _h.base)) { _r.why = "counter"; return _r; }
     if (!mt_fh_isnum(_p[$ "cal"]) || _p.cal < 0) { _r.why = "cal"; return _r; }
     if (!is_string(_p[$ "f"]) || !array_contains(mt_fhn_flags(), _p.f)) { _r.why = "flag"; return _r; }
     if (!is_struct(_p[$ "d"])) { _r.why = "type"; return _r; }
@@ -115,7 +120,7 @@ function mt_fhn_put(_h, _r) {
     var _p = global[$ "mp_partner"];
     var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
     var _ck = mt_fh_valid_cid(_cid) ? mt_fh_key(_cid) : undefined;
-    if (_ck != undefined && !array_contains(_en.keys, _ck)) {
+    if (_ck != undefined && string_copy(_h.key, 1, 2) == "s:" && !array_contains(_en.keys, _ck)) {
         if (mt_fhn_entry(_ck) != undefined) { return "key"; }
         if (array_length(_en.keys) < 8) { array_push(_en.keys, _ck); }
     }
@@ -147,6 +152,15 @@ function mt_fhn_put(_h, _r) {
     return "";
 }
 
+// mt_fh_snapshot_part: the counter her game starts from after this copy. Never below what the host took in this epoch: a game of
+// hers that ended between a bag and its stats left that bag waiting, and a new game that counted on from the filed figure used its
+// counter again, so the old bag was filed with her new stats (lab HS4b).
+function mt_fhn_copy_rev(_rev) {
+    var _h = global[$ "mp_fhn_h"];
+    var _r = mt_fh_isnum(_rev) ? _rev : 0;
+    return (_h != undefined && _h.ep == mt_fh_epoch()) ? max(_r, _h.max) : _r;
+}
+
 function mt_fhn_host_part(_h, _p) {
     var _r = undefined;
     try {
@@ -156,12 +170,12 @@ function mt_fhn_host_part(_h, _p) {
             // that save's file, after what her morning brought so far went in. Parts of her day before (cal) may still be on the way.
             var _sv = global[$ "mp_fhn_saved"];
             var _night = (is_struct(_sv) && _sv.open && _sv.night && _sv.ep == _h.ep);
-            if (_night && _r.f == "morn") { _h.morn_at = get_timer(); }
-            else if (_night && _r.cal >= _sv.cal) {
+            if (_night && _r.f == "morn" && get_timer() - _sv.t0 < MT_FHN_MORN_MAX_US) { _h.morn_at = get_timer(); }
+            else if (_night && (_r.f == "morn" || _r.cal >= _sv.cal)) { // also a "morn" after the minute: she cannot hold the file open
                 if (_h.morn_at != undefined) { mt_fhn_morn_write(); } else { _sv.open = false; }
             }
             var _why = (_r.put != undefined) ? mt_fhn_put(_h, _r) : "";
-            if (_why != "") { _r.ok = false; _r.why = _why; }
+            if (_why != "") { _r.ok = false; _r.why = _why; _h.got -= array_length(struct_get_names(_r.put)); } // not filed, not counted (fhg)
         }
     } catch (_e) {
         _r = { ok: false, why: "threw", s: "" };
@@ -187,10 +201,17 @@ function mt_fhn_host_poll() {
     return _n;
 }
 
+// mp_presence_poll (MpPresence.gml), the host relay's status: has it bound a key to her? Without one (Steam without fh_salt) it
+// drops every part of hers, so nothing can arrive and the host waits for nothing. Only that the key is there is read, never the key.
+function mt_fhn_status(_st) {
+    global.mp_fhn_bound = is_string(_st[$ "peer_key"]);
+}
+
 // The partner's state says how far her figure went out (fhr) in which epoch (fhe). Has the host got that far?
 function mt_fhn_host_has(_p) {
     var _h = global[$ "mp_fhn_h"];
     if (!is_struct(_p) || !mt_fh_isnum(_p[$ "fhr"]) || _p[$ "fhe"] != mt_fh_epoch()) { return true; } // she sends no figure (switch off, older mod, other epoch)
+    if (global[$ "mp_fhn_bound"] != true) { return true; }
     if (_h != undefined && _h.ep == mt_fh_epoch()) { return (_h.seen >= _p.fhr); }
     var _en = mt_fhn_entry(mt_fh_key(_p[$ "player_id"])); // nothing came yet in this epoch: what the save holds is what she started from
     return (_p.fhr <= ((_en != undefined && mt_fh_isnum(_en[$ "rev"])) ? _en.rev : 0));
@@ -209,13 +230,16 @@ function mt_fhn_day_ok() {
 // save may be replaced once: by her morning figure (the night's save, the autosave) or by her answer to a journal save that ran
 // out of time (q). The night's save needs no q: her morning parts carry everything.
 function mt_fhn_on_saving(_ctx) {
-    var _id = mt_fh_ident(_ctx.save_path);
-    var _night = (string_copy(_id, string_length(_id) - 7, 8) == "autosave");
-    global.mp_fhn_saved = { path: _ctx.save_path, ep: mt_fh_epoch(), open: true, night: _night, cal: CALENDAR.time,
-        q: _night ? undefined : global[$ "mp_fhn_late"], t0: get_timer() };
-    global.mp_fhn_late = undefined;
-    var _h = global[$ "mp_fhn_h"];
-    if (_h != undefined) { _h.morn_at = undefined; }
+    if (!mt_fh_enabled() || mt_role() == "join") { return; } // like mt_fh_on_saving: with the switch off a save runs none of this
+    try {
+        var _id = mt_fh_ident(_ctx.save_path);
+        var _night = (string_copy(_id, string_length(_id) - 7, 8) == "autosave");
+        global.mp_fhn_saved = { path: _ctx.save_path, ep: mt_fh_epoch(), open: true, night: _night, cal: CALENDAR.time,
+            q: _night ? undefined : global[$ "mp_fhn_late"], t0: get_timer() };
+        global.mp_fhn_late = undefined;
+        var _h = global[$ "mp_fhn_h"];
+        if (_h != undefined) { _h.morn_at = undefined; }
+    } catch (_e) { show_debug_message("[MT] figure part: save not noted: " + string(_e)); }
 }
 
 // mt_fh_reset: a load, a New Game, the title. The save written before is not this game's.
@@ -321,7 +345,10 @@ function mt_fhn_join() { return global[$ "mp_fhn_j"]; }
 // figure for her, the first round carries f "new".
 function mt_fhn_on_epoch(_p) {
     var _base = mt_fh_isnum(_p[$ "rev"]) ? _p.rev : 0;
+    var _pp = global[$ "mp_partner"]; // the host's count of parts as her game starts: what she hands out is measured against it (mt_fhn_lost)
+    var _g0 = (is_struct(_pp) && _pp[$ "fhe"] == _p.ep && mt_fh_isnum(_pp[$ "fhg"])) ? _pp.fhg : 0;
     global.mp_fhn_j = { ep: _p.ep, rev: _base, sent: {}, q: [], wrote: [], rr: 0, next: get_timer() + MT_FHN_TICK_US, kick: 0, kick_at: 0, frames: 0, asks: 0, whole: false,
+        out: 0, lost: -_g0, again: 0, quiet_at: undefined,
         fresh: (_p[$ "state"] != "known") ? {} : undefined, eod_cal: undefined, synced: undefined, fq: undefined, fa: undefined };
 }
 
@@ -386,7 +413,26 @@ function mt_fhn_write(_j, _force = false) {
     save_text_file(_tmp, json_stringify(_list));
     file_rename(_tmp, _path);
     _j.wrote = _list;
+    _j.out += array_length(_j.q);
+    _j.quiet_at = undefined;
     _j.q = [];
+    return true;
+}
+
+// Her count of parts handed to the relay (out) against the host's count of parts it took (fhg in its state). A gap that is still
+// there MT_FHN_ACK_US after her last list left was dropped on the way or refused by the host (she cannot tell which section): every
+// section counts as not sent, a few times per epoch. lost is the gap already known; it starts below zero when the host counted
+// parts before this game of hers started (mt_fhn_on_epoch, or the first look here). Pure but for _j.
+function mt_fhn_lost(_j, _got, _busy, _now) {
+    if (_busy || !mt_fh_isnum(_got)) { _j.quiet_at = undefined; return false; }
+    if (_j.quiet_at == undefined) { _j.quiet_at = _now; return false; }
+    if (_now - _j.quiet_at < MT_FHN_ACK_US) { return false; }
+    var _d = _j.out - _got;
+    if (_d <= _j.lost) { _j.lost = _d; return false; }
+    _j.lost = _d;
+    if (_j.again >= MT_FHN_AGAIN_MAX) { return false; }
+    _j.again += 1;
+    _j.sent = {};
     return true;
 }
 
@@ -477,6 +523,11 @@ function mt_fhn_join_tick() {
     }
     if (get_timer() < _j.next) { return; }
     _j.next = get_timer() + MT_FHN_TICK_US;
+    if (mt_fhn_lost(_j, is_struct(_p) ? _p[$ "fhg"] : undefined, file_exists(mp_dir() + "/fh_out.json"), get_timer())) {
+        show_debug_message("[MT] figure part: the host took fewer parts than went out, everything goes out again");
+        mt_fhn_flush(_j, "");
+        return;
+    }
     var _round = mt_fhn_round();
     var _t2 = get_timer();
     mt_fhn_emit(_j, [_round[_j.rr % array_length(_round)]], "");
@@ -489,14 +540,16 @@ function mt_fhn_join_tick() {
 
 // mp_out_fill (MpManager.gml): what rides in every state. She: how far her figure went out (fhr), in which epoch (fhe), which
 // request of the host she answered (fha). The moment she sleeps, everything changed goes out first (f "eod"), so the host's night
-// waits for exactly this counter. The host: its request counter (fhq).
+// waits for exactly this counter. The host: its request counter (fhq) and how many parts it took in this epoch (fhg, mt_fhn_lost).
 function mt_fhn_fill(_s) {
-    struct_remove(_s, "fhr"); struct_remove(_s, "fhe"); struct_remove(_s, "fha"); struct_remove(_s, "fhq");
+    struct_remove(_s, "fhr"); struct_remove(_s, "fhe"); struct_remove(_s, "fha"); struct_remove(_s, "fhq"); struct_remove(_s, "fhg");
     try {
         if (!mt_fh_enabled()) { return; }
         if (mp_is_host()) {
             var _h = global[$ "mp_fhn_h"];
-            if (_h != undefined && _h.ep == mt_fh_epoch() && _h.q > 0) { _s.fhq = _h.q; }
+            var _mine = (_h != undefined && _h.ep == mt_fh_epoch());
+            if (_mine && _h.q > 0) { _s.fhq = _h.q; }
+            _s.fhg = _mine ? _h.got : 0;
             _s.fhe = mt_fh_epoch(); // she compares it with hers (mt_fhn_stale)
             return;
         }

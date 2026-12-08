@@ -155,11 +155,13 @@ function world(role = 'host') {
         file_exists: (p) => fs.has(p), file_delete: (p) => fs.delete(p), file_rename: (a, b) => { fs.set(b, fs.get(a)); fs.delete(a); },
         try_read_json_file: (p) => JSON.parse(fs.get(p)), save_json_file: (p, d) => fs.set(p, JSON.stringify(d)),
         mp_dir: () => '/mp', CALENDAR: { time: 86400 },
+        mmapi_modsave_prefix: () => 'farmA', Game: { last_serde_path: '' }, struct_remove: (s, k) => { delete s[k]; }, save_text_file: (p, s) => fs.set(p, s), array_concat: (a, b) => a.concat(b),
     });
     g2.mt_fh_has = () => true;
     g2.mt_fh_item_sane_json = () => 0;
     g2.mt_fh_enabled = () => true;
     g2.mt_fh_notice = () => {};
+    g2.mt_fhn_status?.({ peer_key: 'c:aaaaaaaaaaaaaaaa' }); // the relay has bound her key (mp_status.json)
     w.g = g2;
     w.feed = (key, parts) => { fs.set('/mp/fh_in.json', JSON.stringify({ key, parts })); return g2.mt_fhn_host_poll(); };
     w.tick = (us) => { w.now += us; g2.mt_fhn_host_tick(); };
@@ -352,4 +354,162 @@ test('review B-F4: an installation id another figure carries is not bound to a s
     assert.equal(h.global.mp_fhn_h.why, 'key');
     assert.equal(h.mt_fh_store().length, 1);
     assert.deepEqual(plain(h.mt_fh_store()[0].keys), ['c:' + VICTIM]);
+});
+
+// ---------------------------------------------------------------- second review follow-up (2026-12-08)
+
+test('review2 B-1: a counter far above the last filed one is refused; it neither freezes the figure nor ends a wait', () => {
+    const h = host(5);
+    assert.equal(accept(h, part('day', 1e12, day())).why, 'counter');
+    assert.equal(h.max, 5);
+    assert.equal(h.seen, 5); // a wait of the host does not end on it either
+    assert.equal(accept(h, part('day', 6, day())).ok, true); // her honest next part still passes
+    assert.equal(accept(h, part('day', 6 + 1000000, day())).ok, true); // the step itself is allowed
+    assert.equal(accept(h, part('day', 6 + 1000000 + 1000001, day())).why, 'counter');
+});
+
+test('review2 B-2: her morning figure goes into the night save\'s file only for a minute after that save', () => {
+    const w = world(); const { g: h } = w;
+    w.feed(KA, whole(1, 'eod'));
+    const night = nightSave(w);
+    w.now += 60e6;
+    w.feed(KA, [part('inv', 5, stoneBag(), { f: 'morn' }), part('core', 5, core(), { f: 'morn' })]);
+    w.tick(1500001);
+    assert.equal(w.fs.get(FILE), night);
+    assert.equal(h.global.mp_fhn_saved.open, false);
+});
+
+test('review2 B-2: parts flagged "morn" that keep coming do not hold the file open past the minute', () => {
+    const w = world();
+    w.feed(KA, whole(1, 'eod'));
+    nightSave(w);
+    w.now += 1e6;
+    w.feed(KA, [part('day', 5, { ...day(), has_gossiped_today: true }, { f: 'morn' })]);
+    for (let i = 0; i < 58; i++) { w.tick(1e6); w.feed(KA, [part('day', 6 + i, { ...day(), has_gossiped_today: true, ate_soup: i % 2 === 0 }, { f: 'morn' })]); }
+    w.tick(1e6); // 60 s after the save
+    w.feed(KA, [part('inv', 100, stoneBag(), { f: 'morn' }), part('core', 100, core(), { f: 'morn' })]);
+    w.tick(1500001);
+    const disk = JSON.parse(w.fs.get(FILE));
+    assert.equal(disk.figs[0].sec.day.has_gossiped_today, true); // what came in time went in
+    assert.equal(disk.figs[0].sec.inv.inventory[5].count, 0);    // what came after the minute did not
+});
+
+test('review2 A-3: without a key bound by the relay (Steam without salt) the host waits for nothing', () => {
+    const w = world(); const { g: h } = w;
+    h.global.mp_partner = { player_id: 'aaaaaaaaaaaaaaaa', fhr: 9, fhe: EP };
+    assert.equal(h.mt_fhn_day_ok(), false); // bound: the night waits for her figure
+    w.now += 5000001;
+    assert.equal(h.mt_fhn_day_ok(), true);
+    h.mt_fhn_status({ role: 'host' });      // no peer_key: her parts are dropped by the relay, nothing can arrive
+    h.global.mp_fhn_day = undefined;
+    assert.equal(h.mt_fhn_day_ok(), true); // (the journal's save is not held either: mt_fhn_save_begin wants a part of this epoch)
+    h.mt_fhn_status({ role: 'host', peer_key: 7 });
+    assert.equal(h.mt_fhn_day_ok(), true);
+});
+
+test('review2 A-2: the host says how many parts it took; a refused part and a figure that is not filed do not count', () => {
+    const w = world(); const { g: h } = w;
+    const said = () => { const s = { fhg: 'old' }; h.mt_fhn_fill(s); return s.fhg; };
+    assert.equal(said(), 0);
+    w.feed(KA, whole(1));
+    assert.equal(said(), 4);
+    w.feed(KA, [part('day', 9, { has_gossiped_today: 'yes' })]); // refused by the check
+    assert.equal(said(), 4);
+    w.feed(KA, [part('inv', 10, inv())]); // a bag whose stats never come is not filed, she sees one part missing
+    assert.equal(said(), 5);
+    for (const k of ['1', '2', '3']) { w.feed('c:' + k.repeat(16), whole(1)); } // the third new figure: store full, pair not filed
+    assert.equal(h.global.mp_fhn_h.why, 'store full');
+    assert.equal(said(), 0); // nothing of a figure that finds no place counts
+});
+
+test('review2 A-2: she counts the parts she hands to the relay, and sends everything again when the host took fewer', () => {
+    const w = world('join'); const { g: j } = w;
+    j.mt_fhn_on_epoch({ ep: EP, state: 'known', rev: 40 });
+    const s = j.global.mp_fhn_j;
+    s.q.push(part('inv', 41, inv()), part('core', 41, core()));
+    s.sent.inv = 'x'; s.sent.core = 'y';
+    assert.equal(j.mt_fhn_write(s), true);
+    assert.equal(s.out, 2);
+    s.q.push(part('day', 42, day()));
+    assert.equal(j.mt_fhn_write(s), false); // the relay has not taken the list before
+    assert.equal(s.out, 2);
+    w.fs.delete('/mp/fh_out.json'); // taken, and lost on the way
+    assert.equal(j.mt_fhn_write(s), true);
+    assert.equal(s.out, 3);
+    const lost = (got, busy = false) => j.mt_fhn_lost(s, got, busy, w.now);
+    assert.equal(lost(1, true), false);          // a list still lies there: not yet
+    assert.equal(lost(1), false);                // quiet from here
+    w.now += 4e6;
+    assert.equal(lost(1), false);
+    w.now += 1000001;
+    assert.equal(lost(undefined), false);        // an older host says nothing: never
+    assert.equal(lost(1), false);                // quiet starts over
+    w.now += 5000001;
+    assert.equal(lost(1), true);                 // 3 handed out, 1 taken, 5 s of quiet
+    assert.deepEqual(plain(s.sent), {});         // every section goes out once more
+    assert.equal(s.again, 1);
+    const wrote = (n) => { s.out += n; s.quiet_at = undefined; }; // as mt_fhn_write leaves it
+    wrote(3);                                    // the three again, all taken this time
+    lost(4); w.now += 5000001;
+    assert.equal(lost(4), false);                // the old gap is known, nothing new is missing
+    for (let i = 0; i < 6; i++) { wrote(1); lost(4); w.now += 5000001; lost(4); }
+    assert.equal(s.again, 5);                    // a host that keeps refusing is not sent to for ever
+});
+
+test('review2 A-2: what the host counted before her game started is no gap', () => {
+    const w = world('join'); const { g: j } = w;
+    j.mt_fhn_on_epoch({ ep: EP, state: 'known', rev: 40 });
+    const s = j.global.mp_fhn_j;
+    j.mt_fhn_lost(s, 30, false, 0);
+    assert.equal(j.mt_fhn_lost(s, 30, false, 5000001), false);
+    s.out = 2; s.quiet_at = undefined; // a pair went out and never arrived
+    assert.equal(j.mt_fhn_lost(s, 30, false, 6000000), false);
+    assert.equal(j.mt_fhn_lost(s, 30, false, 12000000), true);
+});
+
+test('review2 B-3: an id she states later is not hung on a figure that came under an installation key', () => {
+    const w = world(); const { g: h } = w;
+    h.global.mp_partner = { player_id: 'aaaaaaaaaaaaaaaa' };
+    w.feed(KA, whole(1));
+    h.global.mp_partner = { player_id: 'bbbbbbbbbbbbbbbb' };
+    w.feed(KA, [part('day', 9, day())]);
+    assert.deepEqual(plain(h.mt_fhn_entry(KA).keys), [KA]);
+    assert.equal(h.mt_fhn_entry('c:bbbbbbbbbbbbbbbb'), undefined);
+});
+
+test('review2 B-4: with the switch off, and for a joiner, a save leaves the transport alone and cannot throw', () => {
+    const w = world(); const { g: h } = w;
+    h.mt_fh_enabled = () => false;
+    h.mt_fhn_on_saving({ save_path: SAV });
+    assert.equal(h.global.mp_fhn_saved, undefined);
+    h.mt_fh_enabled = () => true;
+    w.role = 'join';
+    h.mt_fhn_on_saving({ save_path: SAV });
+    assert.equal(h.global.mp_fhn_saved, undefined);
+    w.role = 'host';
+    h.mt_fhn_on_saving(undefined);
+    assert.equal(h.global.mp_fhn_saved, undefined);
+});
+
+test('lab HS4b: a bag left waiting by a game of hers that ended is never filed with the stats of her next game', () => {
+    const w = world(); const { g: h } = w;
+    h.global.mp_partner = { player_id: 'aaaaaaaaaaaaaaaa' };
+    w.feed(KA, whole(1));                     // filed up to counter 3
+    w.feed(KA, [part('inv', 4, stoneBag())]); // her game ends between the bag and its stats (kill 0.3 s after a quick stack)
+    const copy = plain(h.mt_fh_snapshot_part());
+    assert.equal(copy.state, 'known');
+    const r = copy.rev + 1;                   // her next game counts on from the copy (mt_fhn_on_epoch)
+    w.feed(KA, [part('inv', r, inv()), part('core', r, core())]);
+    assert.equal(h.global.mp_fhn_h.bad, 0);
+    assert.equal(h.mt_fhn_entry(KA).sec.inv.inventory[5].count, 0); // the bag of her new game, not the one left waiting
+});
+
+test('lab HS4b: a part of her first list that the host did not take is seen as missing', () => {
+    const w = world('join'); const { g: j } = w;
+    j.global.mp_partner = { fhe: EP, fhg: 39 }; // the host's count as her game starts
+    j.mt_fhn_on_epoch({ ep: EP, state: 'known', rev: 35 });
+    const s = j.global.mp_fhn_j;
+    s.out = 9;
+    j.mt_fhn_lost(s, 47, false, 0);
+    assert.equal(j.mt_fhn_lost(s, 47, false, 5000001), true); // 9 went out, the host took 8
 });
