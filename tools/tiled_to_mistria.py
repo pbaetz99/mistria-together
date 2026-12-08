@@ -95,7 +95,7 @@ def convert(m, name, doors, outdoor, palette):
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("map"); a.add_argument("out"); a.add_argument("name")
-    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--map-location", default="farm")
+    a.add_argument("--door", action="append", default=[]); a.add_argument("--outdoor", action="store_true"); a.add_argument("--palette", default=""); a.add_argument("--map-location", default="farm"); a.add_argument("--title", default="Test Area")
     a = a.parse_args()
     doors = {}
     for d in a.door:
@@ -108,7 +108,7 @@ def main():
     rid = hashlib.sha256(a.name.encode()).hexdigest()[:15]
     (rd / f"rm_{a.name}.meta.toml").write_text(f'[meta_properties]\nid = "{rid}"\nasset_kind = "MistriaRoom"\n\n[asset_properties]\n')
     (o / "momi/locations" / f"{a.name}.toml").write_text(
-        f'[{a.name}]\n\tname = "Test Area"\n\toutdoor = {str(a.outdoor).lower()}\n\tserializable = true\n\tmap_location = "{a.map_location}"\n\tforageables = 0\n\tbugs = 0\n\treset_every_night = true\n\tsafe_position = [{sx}, {sy}]\n')
+        f'[{a.name}]\n\tname = "{a.title}"\n\toutdoor = {str(a.outdoor).lower()}\n\tserializable = true\n\tmap_location = "{a.map_location}"\n\tforageables = 0\n\tbugs = 0\n\treset_every_night = true\n\tsafe_position = [{sx}, {sy}]\n')
     mf = o / "manifest.json"
     mf.write_text(json.dumps({"manifestVersion": 1, "name": "MtArea", "author": "MpLab", "version": "0.1.0", "minInstallerVersion": "0.18.0"}, indent=1))
     print(f"wrote {rd / ('rm_' + a.name + '.tmx')} ({w_h(tmx)}), safe_position {sx},{sy}")

@@ -494,7 +494,7 @@ function mp_read_state() {
     var players = [];
     for (var i = 0; i < array_length(data.players); i++) {
         var _s = data.players[i];
-        if string(_s[$ "player_id"]) == mp_client_id() || !mp_state_is_stale(_s) { array_push(players, _s); }
+        if string(_s[$ "player_id"]) == mp_client_id() || (!mp_state_is_stale(_s) && mp_ext_partner_ok(_s)) { array_push(players, _s); } // another extension: not played with (MpExt.gml)
     }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {
