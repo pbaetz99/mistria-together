@@ -4,7 +4,7 @@ Run with the lab's env sourced (MISTRIA_LAB), the game running on a save, role o
     python3 -I tests/lab/ol.py [case ...] [--shots DIR]
 Real mouse input through lab.sh (xdotool); state through the MMAPI probes mp_lab_map_list / mp_lab_map_pad / mp_lab_nodes.
 One line per check: PASS or FAIL, name, detail. Exit 1 on any FAIL."""
-import json, os, subprocess, sys, time
+import json, math, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, "..", "..", "tools")
@@ -108,6 +108,33 @@ def hub_index_of(page, name):
     return -1
 
 
+def grid(n):
+    """The game's arrangement of n icons in a hub (MapMenu.gml:199-236), written out here on its own: the slots in child order."""
+    box = math.ceil(math.sqrt(n))
+    xx, yy, it, out = -5.5 * box, -5.5 * math.ceil(n / max(box, 1)), 0, []
+    for _ in range(box):
+        if it >= n:
+            break
+        for _ in range(box):
+            if it >= n:
+                break
+            out.append((xx, yy))
+            xx += 11
+            it += 1
+        xx = -5.5 * min(box, n - it)
+        yy += 11
+    return out
+
+
+def slots_ok(page, name):
+    """The icons of the hub sit where the game's grid puts them for their own count (the list's arrow takes no slot)."""
+    s = call("mp_lab_map_slots", hub_index_of(page, name))
+    if not isinstance(s, list):
+        return False, s
+    want = grid(len(s))
+    return len(s) > 0 and all(abs(a[0] - b[0]) < 0.01 and abs(a[1] - b[1]) < 0.01 for a, b in zip(s, want)), "%s want %s" % (s, want)
+
+
 def ol0():
     """Every named hub of every tab page is a row under its page, every page a header."""
     open_map(32)
@@ -128,6 +155,21 @@ def ol0():
         if k == "place":
             got.append((int(p), rest.rsplit(" ", 3)[0]))
     check("OL0 places", want == got, "%d of %d" % (len(got), len(want)))
+    # independent of the list's own rule: every named location of the game (LOCATIONS) that a hub of a tab page holds has a row that reaches it
+    locked = state()["deep_locked"]
+    miss, nohub, wings = [], [], 0
+    for line in call("mp_lab_map_places"):
+        i, name, pg, hub, rw = line.split("|")
+        pg, hub, rw = int(pg), int(hub), int(rw)
+        if str(pg) not in state()["tabs"] or (pg == 22 and locked and int(i) != 22):
+            continue
+        if hub < 0 and pg != int(i):
+            nohub.append(name)  # no hub of the map holds it: the game's map has no spot for it
+        elif rw < 0:
+            miss.append(name)
+        elif pg != int(i) and state()["rows"][rw].split(" ", 2)[2].rsplit(" ", 3)[0] != name:
+            wings += 1  # a wing or room of a hub: the hub's row reaches it
+    check("OL0 every named place a hub holds has a row", miss == [], "missing %s; %d wings/rooms share their hub's row; no hub on the map for %s" % (miss, wings, nohub))
 
 
 def ol1():
@@ -147,6 +189,13 @@ def ol1():
     a = s.get("arrow")
     check("OL1 arrow over the hub", bool(a) and abs(a[0] - a[2]) < 10 and 8 < a[3] - a[1] < 40, a)
     shot("ol1-b-after-click")
+    ok, d = slots_ok(64, "Museum")
+    check("OL1 pins keep their grid while the arrow stands", ok, d)
+    at(40, 20)
+    time.sleep(3.0)
+    check("OL1 blink over", not state()["pulse"] and state()["hl"] == "none")
+    ok, d = slots_ok(64, "Museum")
+    check("OL1 pins keep their grid after the arrow is gone", ok, d)
 
 
 def ol2():
@@ -235,6 +284,12 @@ def ol5k():
     check("OL5k Down x3: page unchanged, pilot moved", s["page"] == 32 and (s["hl"] != "none" or s["tab_hl"] != -1), "page %s hl %s tab %s" % (s["page"], s["hl"], s["tab_hl"]))
     shot("ol5k-a-keyboard-focus")
     lab("key", "Escape"); time.sleep(0.5)
+    lab("key", "q"); time.sleep(0.5)
+    lab("key", "Right"); time.sleep(0.4)
+    check("OL5k Right jumps to the next page name", state()["tab_hl"] == 84, state()["tab_hl"])
+    lab("key", "Left"); time.sleep(0.4)
+    check("OL5k Left jumps back to the page's own name", state()["tab_hl"] == -1 and state()["page"] == 32, "tab %s page %s" % (state()["tab_hl"], state()["page"]))
+    lab("key", "Escape"); time.sleep(0.5)
     s = state()
     check("OL5k Escape: list gives the pilot back, map stays open", s.get("focus") is False and "rows" in s, s.get("focus"))
     lab("key", "q"); time.sleep(0.4)
@@ -263,6 +318,10 @@ def ol6():
     b = state()["bar"]
     lab("click", px(b[0] + 30), px(b[1] + 6)); time.sleep(0.6)
     check("OL6 unfold", state()["open"] and row("Home", "place")["on"])
+    check("OL6 a mouse unfold does not take the pilot", state()["focus"] is False, state()["focus"])
+    lab("key", "Escape"); time.sleep(1.5)
+    check("OL6 Escape after a mouse unfold closes the map", state().get("error") == "map closed", state().get("error"))
+    open_map(32)
     close_map()
     call("mp_lab_map_switch", "map_list", "false")
     open_map(32)
@@ -285,6 +344,37 @@ def ol7():
     check("OL7 50x open/close, nodes", n1 == n0, "%s -> %s" % (n0, n1))
     open_map(32)
     check("OL7 list still there", state().get("failed") is False and len(state()["rows"]) > 0)
+
+
+def ol8():
+    """The panel against the page's hubs and page arrows, every tab page: what sits under it, and that the arrow is seen there."""
+    close_map(); open_map(32)
+    over, total = 0, 0
+    for pg in [int(t) for t in state()["tabs"]]:
+        call("mp_lab_map_pad", "page %d" % pg)
+        time.sleep(0.5)
+        g, h = call("mp_lab_map_geo"), state()["host"]
+        cov = [x for x in g["hubs"] if h[0] - 6 < x[0] < h[0] + h[2] + 6 and h[1] - 6 < x[1] < h[1] + h[3] + 6]
+        arr = [n for n in ("west_arrow", "east_arrow", "north_arrow", "south_arrow") if g[n][4] and g[n][0] < h[0] + h[2] and g[n][0] + g[n][2] > h[0] and g[n][1] < h[1] + h[3] and g[n][1] + g[n][3] > h[1]]
+        print("INFO page %d side %s: %d of %d hubs under the panel, page arrows under it %s" % (pg, state()["side"], len(cov), len(g["hubs"]), arr), flush=True)
+        over += len(cov) + len(arr)
+        total += len(g["hubs"])
+    check("OL8 nothing under the panel (hubs, page arrows)", over == 0, "%d of %d hubs and arrows" % (over, total))
+
+
+def ol9():
+    """Found with one input: after the page's own tab, each place's row is in view without scrolling (tab click + row click = two inputs)."""
+    close_map(); open_map(32)
+    bad, n = [], 0
+    names = [(r.split(" ", 2)[0], int(r.split(" ", 2)[1]), r.split(" ", 2)[2].rsplit(" ", 3)[0]) for r in state()["rows"]]
+    for kind, pg, name in names:
+        call("mp_lab_map_pad", "page %d" % pg)  # the tab's own handler
+        time.sleep(0.4)
+        r, h = row(name, kind, pg), state()["host"]
+        n += 1
+        if not (r and r["on"] and r["cy"] - 6 >= h[1] + 13 and r["cy"] + 6 <= h[1] + h[3]):
+            bad.append("%s/%s" % (pg, name))
+    check("OL9 every row is in view after its page's tab", bad == [], "%d rows, not in view: %s" % (n, bad))
 
 
 GOLD, GREEN, WHITE = "2666475", "5286436", "16777215"
@@ -314,6 +404,13 @@ def z1():
     open_map(64)
     check("Z1 quest pin at the museum hub", any("quest" in h and "museum" in h for h in pins()["hubs"]), pins()["hubs"])
     shot("z1-a-narrows-quest-pin-with-list")
+    r = reach("Museum")
+    at(r["cx"], r["cy"])
+    ok, d = slots_ok(64, "Museum")
+    check("Z1 two pins keep their grid under the arrow", ok, d)
+    at(40, 20)
+    ok, d = slots_ok(64, "Museum")
+    check("Z1 two pins keep their grid after it", ok, d)
     close_map()
     console("quest start unlocking_the_mines_pt_1")
     open_map(64)
@@ -354,7 +451,7 @@ def cost():
     check("COST attach under 2 ms", r["attach_us"] < 2000 and r["entries_us"] < 2000, r)
 
 
-CASES = {"z1": z1, "z4": z4, "cost": cost, "ol0": ol0, "ol1": ol1, "ol2": ol2, "ol3": ol3, "ol4": ol4, "ol5": ol5, "ol5k": ol5k, "ol6": ol6, "ol7": ol7}
+CASES = {"z1": z1, "z4": z4, "cost": cost, "ol0": ol0, "ol1": ol1, "ol2": ol2, "ol3": ol3, "ol4": ol4, "ol5": ol5, "ol5k": ol5k, "ol6": ol6, "ol7": ol7, "ol8": ol8, "ol9": ol9}
 
 if __name__ == "__main__":
     args = sys.argv[1:]

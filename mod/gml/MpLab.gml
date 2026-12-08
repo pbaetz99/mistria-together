@@ -2635,7 +2635,7 @@ function mp_lab_map_geo() {
     for (var _i = 0; _i < array_length(_g); _i++) {
         var _n = _m[$ _g[_i]];
         var _sp = ANCHOR.get_screen_position(_n);
-        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height()];
+        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height(), _n.get_enabled()];
     }
     var _hubs = MAP_HUBS[_m.selected_location_id];
     var _h = [];
