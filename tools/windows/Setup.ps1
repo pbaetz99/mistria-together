@@ -86,6 +86,7 @@ try {
     Step '5/6  Verbindungsprogramm einrichten'
     New-Item -ItemType Directory -Force $AppDir | Out-Null
     Stop-OwnRelay
+    Remove-OldStartupLinks   # first the entries, then the old exe files they may point to
     if ($kept) {
         Note 'Das Verbindungsprogramm vom automatischen Update bleibt.'
         # Still under its 4.x name: it moves to the new one (never deleted before the new name exists), then the old leftovers go.
@@ -107,7 +108,6 @@ try {
         }
         Remove-RelayFiles @($OldRelayExe, $OldWindowedExe)   # one family on disk, so the autostart can only point to the current one
     }
-    Remove-OldStartupLinks
     if (-not (Test-Path -LiteralPath $RelayExe)) { throw "Das Verbindungsprogramm fehlt in $AppDir. Die Autostart-Verknüpfung wurde nicht angelegt." }
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe

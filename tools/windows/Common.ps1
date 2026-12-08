@@ -1,5 +1,6 @@
 ﻿# Gemeinsame Teile von Setup.ps1 und Uninstall.ps1. Nichts hier schaltet Windows-Schutz ab, ändert die Firewall,
-# Steam-Startoptionen oder etwas außerhalb von HKCU (Registry wird nur gelesen).
+# Steam-Startoptionen oder etwas außerhalb von HKCU. Registry wird nur gelesen, mit einer Ausnahme: HKCU-Run-Werte, die ein
+# Relay starten, entfernt Remove-OldStartupLinks.
 $ErrorActionPreference = 'Stop'
 
 $SteamAppId = '2142790'
@@ -56,8 +57,9 @@ function Stop-OwnRelay {
         Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
-# Alte, von Hand angelegte Autostart-Verknüpfungen auf eine mt-relay*.exe oder MomiMpRelay*.exe: sonst startet bei der Anmeldung ein zweites,
-# altes Relay neben unserem. Gelöscht wird nur die Verknüpfung, nie das Programm, auf das sie zeigt.
+# Alte, von Hand angelegte Autostart-Einträge auf eine mt-relay*.exe oder MomiMpRelay*.exe (Verknüpfungen im Autostart-Ordner und
+# HKCU-Run-Werte): sonst startet bei der Anmeldung ein zweites, altes Relay neben unserem, oder der Eintrag zeigt nach dem Löschen
+# der alten Exe ins Leere. Gelöscht wird nur der Eintrag, nie das Programm, auf das er zeigt. Vor Remove-RelayFiles aufrufen.
 function Remove-OldStartupLinks {
     $shell = New-Object -ComObject WScript.Shell
     $removed = 0
@@ -69,7 +71,17 @@ function Remove-OldStartupLinks {
             $removed++
         }
     }
-    if ($removed -gt 0) { Note "Alte Autostart-Verknüpfungen entfernt: $removed" }
+    $run = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Run', $true)
+    if ($run) {
+        foreach ($n in @($run.GetValueNames())) {
+            if ([string]$run.GetValue($n) -match '(^|[\\/"\s])(mt-relay|MomiMpRelay)(-mit-Fenster)?\.exe') {
+                $run.DeleteValue($n)
+                $removed++
+            }
+        }
+        $run.Close()
+    }
+    if ($removed -gt 0) { Note "Alte Autostart-Einträge entfernt: $removed" }
 }
 
 # The relay files of one name family (exe, windowed exe, and what an update leaves next to them).
