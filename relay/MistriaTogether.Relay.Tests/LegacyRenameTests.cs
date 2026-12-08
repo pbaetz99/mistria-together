@@ -363,6 +363,51 @@ public sealed class LegacyModDataTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*"));
     }
 
+    // The setup of both tests: 4.x was played after the copy and 5.x rewrote the same content later, so only the content rule can take the 4.x file.
+    string ChangedOn4xAndRewrittenOn5x()
+    {
+        Put(_oldDir, "a.json", "v1", T0);
+        LegacyModData.Run(_root);
+        var target = Path.Combine(_newDir, "a.json");
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10));
+        File.WriteAllText(target, "v1");
+        File.SetLastWriteTimeUtc(target, T0.AddMinutes(20));
+        return target;
+    }
+
+    [Fact]
+    public void A4xChangeIsTakenInALaterRoundWhenTheTargetCouldNotBeReadInTheRoundThatSawIt()
+    {
+        var target = ChangedOn4xAndRewrittenOn5x();
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None)) // held: Hash(target) fails
+            Assert.Equal(0, LegacyModData.Run(_root, () => T0.AddHours(1)).Pulled); // nothing was decided about the 4.x file in this round
+
+        var result = LegacyModData.Run(_root, () => T0.AddHours(2));
+
+        Assert.Equal(1, result.Pulled); // the 4.x file was not "seen" while it was undecided
+        Assert.Equal("played-on-4x", File.ReadAllText(target));
+        Assert.Equal("v1", File.ReadAllText(target + ".pre-20261208-120000"));
+    }
+
+    [Fact]
+    public void A4xChangeIsTriedAgainWhenTheMoveToThePreCopyFailed()
+    {
+        var target = ChangedOn4xAndRewrittenOn5x();
+        var blocked = target + ".pre-20261208-110000";
+        Directory.CreateDirectory(blocked); // File.Move onto a directory fails
+        var failed = LegacyModData.Run(_root, () => T0.AddHours(1));
+        Assert.Equal(new LegacyCopyResult(true, 0, 0, 1), failed);
+        Directory.Delete(blocked);
+
+        var result = LegacyModData.Run(_root, () => T0.AddHours(2));
+
+        Assert.Equal(new LegacyCopyResult(true, 0, 1, 0), result); // "the next round tries again" holds
+        Assert.Equal("played-on-4x", File.ReadAllText(target));
+        Assert.Equal("v1", File.ReadAllText(target + ".pre-20261208-120000"));
+    }
+
+    // Linux note: FileOpen with FileShare.ReadWrite|Delete next to a writer also works with a plain File.OpenRead here, so this test proves the
+    // remembered hash only; the FileShare part of the read is provable on Windows only.
     [Fact]
     public void TheRememberedStateIsTheContentThatWasCopiedAndTheCopyIsHashedWithoutLockingOutTheGame()
     {
