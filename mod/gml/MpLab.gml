@@ -778,6 +778,54 @@ function mp_lab_goto(_loc) {
     return "ok";
 }
 
+// Named places for the lab scripts (tests/lab/perf-lagen.sh): the location ids are enum values the debug agent cannot spell.
+function mp_lab_goto_name(_n) {
+    if !mp_lab_ready() { return "not ready"; }
+    var _id = undefined;
+    if (_n == "farm") { _id = LocationId.Farm; }
+    else if (_n == "town") { _id = LocationId.Town; }
+    else if (_n == "beach") { _id = LocationId.Beach; }
+    else if (_n == "mines") { _id = LocationId.MinesEntry; }
+    else if (_n == "dungeon") { _id = LocationId.Dungeon; }
+    else if (_n == "eastern_road") { _id = LocationId.EasternRoad; }
+    else if (_n == "home") { _id = LocationId.PlayerHome; }
+    else if (_n == "inn") { _id = LocationId.Inn; }
+    if (_id == undefined) { return "unknown place"; }
+    goto_location_id(_id, true);
+    return _n;
+}
+
+// The console's clock jump, store, mines and monster commands without the console (tests/lab/perf-lagen.sh): typing into the console
+// leaves it open when a command opens a menu, and every later key press lands in its input line.
+function mp_lab_clock_jump(_h, _m) {
+    var _t = hours(real(_h)) + minutes(real(_m));
+    if (CLOCK.time > _t) { return "backwards"; }
+    CLOCK.jump(_t);
+    return clock_time_to_string(_t);
+}
+
+function mp_lab_shop(_store) {
+    ANCHOR.spawn_menu(Menu.Store, string_to_store(_store));
+    return "ok";
+}
+
+function mp_lab_mine_enter() {
+    enter_dungeon();
+    return "ok";
+}
+
+function mp_lab_monster(_name) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    spawn_monster(obj_ari.x, obj_ari.y, string_to_monster_id(_name));
+    return "ok";
+}
+
+function mp_lab_god(_on) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    obj_ari.god_mode = bool(_on);
+    return obj_ari.god_mode;
+}
+
 function mp_lab_farm() {
     if !mp_lab_ready() { return "not ready"; }
     goto_location_id(LocationId.Farm, true);
@@ -1244,8 +1292,8 @@ function mp_lab_mine() {
 // "take" returns { job: [average us, max us, count, total ms] } plus "frames" (frame_dt) and resets. Costs nothing while off.
 function mp_lab_prof(_cmd) {
     var _rt = __mt_runtime();
-    if _cmd == "on" { _rt.prof = {}; return "on"; }
-    if _cmd == "off" { _rt.prof = undefined; return "off"; }
+    if _cmd == "on" { _rt.prof = {}; _rt.prof_tk = undefined; return "on"; }
+    if _cmd == "off" { _rt.prof = undefined; _rt.prof_tk = undefined; return "off"; }
     var _p = _rt[$ "prof"];
     if _p == undefined { return "off"; }
     var _out = {};
@@ -1255,6 +1303,8 @@ function mp_lab_prof(_cmd) {
         _out[$ _ks[_i]] = [round(_e[0] / _e[1]), _e[2], _e[1], round(_e[0] / 1000)];
     }
     _rt.prof = {};
+    _out.tick_hist = _rt[$ "prof_tk"] ?? []; // ticks per 100 us of cost (MP_PROF_BUCKETS), for the percentile (tests/lab/perf-lagen.sh)
+    _rt.prof_tk = undefined;
     if (GRID != undefined) { _out.grid_dx_dy_n = [GRID.dims.x, GRID.dims.y, array_length(GRID.node_object_id), CURRENT_LOCATION_ID]; } // size of the grid the terrain/object signatures stringify
     return _out;
 }
@@ -1793,6 +1843,12 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
         mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
+        mmapi_debug_register_fn("mp_lab_clock_jump", mp_lab_clock_jump, { description: "clock jump <hour 0-26> <minute> like the console" });
+        mmapi_debug_register_fn("mp_lab_shop", mp_lab_shop, { description: "open a store menu by name (hayden, merri, ...)" });
+        mmapi_debug_register_fn("mp_lab_mine_enter", mp_lab_mine_enter, { description: "enter the mines dungeon" });
+        mmapi_debug_register_fn("mp_lab_monster", mp_lab_monster, { description: "spawn a monster (bat_blue, ...) at the player" });
+        mmapi_debug_register_fn("mp_lab_god", mp_lab_god, { description: "invulnerable on/off" });
+        mmapi_debug_register_fn("mp_lab_goto_name", mp_lab_goto_name, { description: "go to a named place: farm, town, beach, mines, dungeon, eastern_road, home, inn" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_info", mp_lab_info, { description: "cell contents" });

@@ -2310,3 +2310,23 @@ Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nic
 ### FQ5 Wiedereintritt der Joinerin am Festtag (offen, Review-Befund 6)
 - Schritte: Joinerin hat am Festtag ihre Fest-Quest laufend, verlässt die Sitzung und tritt wieder bei (Weltkopie, Figur im Host-Stand S49).
 - Erwartet: ihre Fest-Quest steht danach auf ihrer Etappe (nicht zurückgesetzt, nicht die des Hosts). Die Figur im Host-Stand trägt kein Questbuch; der temporäre Stand der Joinerin hält die Fest-Quest. Nicht gelaufen; mit dem offenen Fall „Laden über den Titel“ nachholen.
+
+## Messlatte (S06, Zweig v6/s06-messlatte): `tests/lab/inv.sh` und `tests/lab/perf-lagen.sh`
+
+Beide laufen mit der Laborumgebung (`MISTRIA_LAB`, `MISTRIA_LAB_HOME`, `MISTRIA_GAME`, `MISTRIA_LAB_PORT`, `MISTRIA_RELAY`) in jedem Labor; vorher das Labor sichern (`inv.sh --lab` ändert Stände und `assets.zip` des Labors, Letzteres stellt es mit SHA-256-Prüfung selbst zurück).
+Offline-Tests des Urteilsteils: `python3 -I tests/lab/test_inv_check.py`, `python3 -I tests/lab/test_perf_lagen.py` (beide auch über `inv.sh --selftest` bzw. `perf-lagen.sh --selftest`).
+
+### INV Invarianten-Lauf (`tests/lab/inv.sh [--lab] [--tree <Baum>] [--quick]`)
+- Ohne `--lab`: I1 `tools/gmlcheck.sh`, I2 `dotnet test` (relay), I3 `make -C native/net test tsan fuzz-smoke` (`--quick`: nur `make test`).
+- Mit `--lab` (baut den Mod ins Labor, startet a und b mit `tools/lab-up.sh`, stoppt sie am Ende):
+  - I9-K1 Rollen host/join, beide verbunden. I9-K2 b geht und tritt wieder bei: genau eine Weltkopie angekommen, `mp_apply_world` weg, `adopted`. I9-K3 b läuft 1,5 s (Zelle ändert sich), ihr Abbild bei a wandert. I9-K4 Esc öffnet das Menü (`pause` ungleich 0), Esc schließt es. I9-K5 Szene `the_unusual_tree_pt_1` (SW9): a löst aus, beide spielen sie, Überspringen, danach bei beiden im Verlauf.
+  - INV-SOLO (I4): beide Rolle off, `mp_lab_prof` 12 s: nur `f_chests`, `f_pre`, `f_role` laufen (`mt_frame` kehrt danach zurück), `out.json` unverändert; danach Rollen zurück und verbunden.
+  - INV-ERROR: keine ERROR-Zeile im Spielprotokoll und im Modprotokoll von a und b (nur `steam.rs:46`, das Labor hat kein Steam, ist erlaubt).
+  - INV-NOMOD (I5): Beidatei durch `mp_lab_fh_on true` und Speichern, beide Spiele aus, SHA-256 der Stände und Beidateien, `assets.zip` gegen die Kopie ohne Mod (`assets.bak.zip`), Start, Continue (Titel ohne Co-op-Eintrag: Klick bei y 340 statt 294). Erwartet: Stand lädt (`Finished load` im Log), Spiel lebt, der MMAPI-Debug-Agent antwortet nicht, keine ERROR-Zeile, Hashes vorher = nachher; `assets.zip` danach SHA-256-gleich zurück.
+- Rote Gegenproben der Urteile (Offline und an echten Daten): `inv_check.py solo` auf ein Profil einer Rolle-an-Lage nennt viele Jobs (rot), auf das Solo-Profil keinen (grün); `inv_check.py errors` auf ein Log mit eingestreutem ERROR meldet die Zeile (rot).
+
+### PERF Lagen (`tests/lab/perf-lagen.sh [--lagen a,b] [--seconds N] [--ignore-gate]`)
+- Regel: nie die Spielkonsole (`lab.sh cmd`) aus einem Messskript benutzen; sie bleibt nach Befehlen, die ein Menü öffnen, offen, und jede spätere Taste landet in ihrer Eingabezeile. Es gibt dafür `mp_lab_clock_jump`, `mp_lab_shop`, `mp_lab_mine_enter`, `mp_lab_monster`, `mp_lab_god` (MpLab.gml). Und: `mp_lab_clock_stop true <Sekunden>` setzt die Uhr hart und zerstört die Tageszeit des Labors (das Labor lief danach mit Uhr über 26 h); `perf-lagen.sh` stoppt die Uhren nur und springt mit `mp_lab_clock_jump`.
+- Misst bei b (Joinerin, K3) und a: Tick-Mittel, 99. Perzentil (aus der Zählung `tick_hist` des Mods, Stufen zu 100 µs), Tick-Maximum, Bild-Maximum, drei teuerste Jobs (`mp_lab_prof`), dazu Last, verfügbaren Speicher, Auslagerung. Bricht ab (Exit 3), wenn die Auslagerung über null liegt oder mehr als zwei weitere Labore Spiele laufen haben.
+- Lagen: hof, stadt (Mittag, Laufen), werkzeug (Hacke, Saat, Gießkanne auf 9 x 9 Feldern), menue (30 s), laden (`mp_lab_shop hayden`), szene (SW9), wasser (Näherung: Strand), mine (Näherung: Mine, alle 6 s eine Fledermaus, Laufen, unverwundbar), fest (offen: kein Festtag-Aufbau im Labor bekannt), tageswechsel (Host springt mit `mp_lab_clock_jump 25 58`, mindestens 90 s Fenster), beitritt (Rolle off und join), speichern (`mp_lab_save_here`).
+- Bericht: `tests/lab/runs/<datum>-perf.md`. K3 rot = Mittel bei b über 2 ms (Exit 1); p99 unter 4 ms und Maximum unter 8 ms stehen als E21 daneben.

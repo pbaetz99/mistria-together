@@ -1274,3 +1274,10 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel Labor: ein offenes Quest-Abschlussfenster hält die Weltkopie zurück (`mp_apply_world` bleibt liegen), vor `mp_lab_resync` mit einem `Escape` schließen.
 - REFINE LATER: Fest-Quest über den echten Festtag und Laden über den Titel im Spieltest.
 - Review-Nachlauf 08.12.2026: zusammengeführt mit release/1.0 und `v6/s05-szenen`; FQ1, FQ3, FQ4 auf dem zusammengeführten Stand mit dem Relay von release/1.0 grün (Befund 7), Überschrift korrigiert (Befund 8). Offen (Befund 6): FQ5 Wiedereintritt am Festtag.
+
+## 08.12.2026 – S06 Messlatte (Zweig v6/s06-messlatte, Labor 9)
+
+- Gebaut: `tests/lab/inv.sh` (I1 bis I3, mit `--lab` I9 K1 bis K5, INV-SOLO, INV-NOMOD, neue ERROR-Zeilen) und `tests/lab/perf-lagen.sh` (elf Lagen, fest offen; Abbruch bei Auslagerung über null oder mehr als zwei weiteren Laboren, `--ignore-gate` markiert "NICHT VERGLEICHBAR"). Urteilsteile in Python mit Offline-Tests (`tests/lab/test_*.py`). Mod: nur Labor-/Messhilfen (`tick_hist` in `mp_lab_prof`, `mp_lab_clock_jump`, `mp_lab_shop`, `mp_lab_mine_enter`, `mp_lab_monster`, `mp_lab_god`, `mp_lab_goto_name`).
+- Lauf und Fälle: `tests/lab/runs/2026-12-08-s06.md`, Funktionstest der Lagen `tests/lab/runs/2026-12-08-perf-funktionstest.md`, Fotos `docs/v6/s06/`. Grundmessung NICHT gefahren (Messfenster fehlte); sie steht aus.
+- REGEL: nie `lab.sh cmd` (Spielkonsole) in einem Messskript; nie `mp_lab_clock_stop true <Sekunden>` (harte Uhr zerstört die Tageszeit des Labors). Der Debug-Agent antwortet bei zu großen Ergebnissen `"<too-large>"` (darum Zählung statt Tickliste).
+- REFINE LATER: Lage Fest bauen; Wasser mit Schwimmen und Angeln; Mine mit Schwerthieben; Tageszeit je Lage prüfen und im Bericht nennen; p99 mit feinerer Auflösung als 100 µs, falls E21 es braucht; Aufgabe 4 (Windows-`pf`) und 5 (`fact_read`) offen.

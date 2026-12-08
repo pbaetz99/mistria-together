@@ -111,6 +111,7 @@ function mt_frame() {
         _rt.pf_ts       = (_rt[$ "pf_ts"] ?? 0) + _us; // the same cost, summed since the last pf figures (mp_perf_due)
         _rt.pf_tn       = (_rt[$ "pf_tn"] ?? 0) + 1;
         _rt.pf_tm       = max(_rt[$ "pf_tm"] ?? 0, _us);
+        if (_rt[$ "prof"] != undefined) { mp_prof_add("tick", _us); mp_prof_tick(_us); } // the whole tick for mp_lab_prof: average, max, count and every value
     }
     // Phase 7, not 0: the status-file read must not land on a frame that also runs a tick (frames at multiples of the interval).
     var _chk = _rt.fc % MT_UNFOCUS_FRAMES == 7;

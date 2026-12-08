@@ -11,6 +11,7 @@ global.mp_remote_data     = undefined;
 
 #macro MP_PF_LOG_MS 60000        // host logs the partner's perf figures this often
 #macro MP_BEAT_MS 500            // out.json is written at least this often, and only on a change in between (mp_write_state)
+#macro MP_PROF_BUCKETS 250      // mp_lab_prof counts tick costs in buckets of 100 us (the last one is "25 ms and more") for the 99th percentile (tests/lab/perf-lagen.sh)
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
@@ -96,6 +97,16 @@ function mp_prof_add(_name, _us) {
     var _e = _p[$ _name];
     if (_e == undefined) { _e = [0, 0, 0]; _p[$ _name] = _e; }
     _e[0] += _us; _e[1]++; _e[2] = max(_e[2], _us);
+}
+
+// Lab profile: how many ticks cost [i*100, i*100+100) us, the last bucket everything above; taken and cleared by mp_lab_prof. A list of every
+// tick is too big for the debug agent's answer after about a minute, the counts stay small.
+function mp_prof_tick(_us) {
+    var _rt = __mt_runtime();
+    var _h  = _rt[$ "prof_tk"];
+    if (_h == undefined) { _h = array_create(MP_PROF_BUCKETS, 0); _rt.prof_tk = _h; }
+    var _i = min(floor(_us / 100), MP_PROF_BUCKETS - 1);
+    _h[_i] += 1;
 }
 
 function mp_timed(_name, _fn) {
