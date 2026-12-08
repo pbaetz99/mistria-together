@@ -1,9 +1,7 @@
 # Exports that fake_steam.c implements in the lab build (steam_api64.def is generated with --code-file on this list).
-SteamAPI_Shutdown
 SteamAPI_GetHSteamPipe
 SteamAPI_ManualDispatch_Init
 SteamAPI_ManualDispatch_RunFrame
-SteamAPI_ManualDispatch_GetNextCallback
 SteamAPI_ManualDispatch_FreeLastCallback
 SteamAPI_ManualDispatch_GetAPICallResult
 SteamAPI_SteamApps_v009

@@ -7,6 +7,7 @@
  *   FieldsOfMistria.exe real|fake|marker    real = Steam not running (the stub's InitFlat fails), fake = lab variant of the proxy
  *                                           (folder lab\, MP_LAB_FAKE_STEAM=1), marker = crash marker shim.starting present
  *   harness.exe foreign                     not the game: pure pass-through, no files, no slot
+ *   harness.exe forwarders                  folder depot\ with the game's real DLL as the original: every export of the proxy resolves
  *   FieldsOfMistria.exe callbacks|shutdown|rollback|load      the net-part cases of plan 1.2 to 1.4, same checks as on Linux; cases
  *                                           that need a fresh process or one that dies start this program again (run_child, run_sub)
  * Exit code = number of failed checks.
@@ -389,10 +390,13 @@ static int sd_loading(void)
     Sleep(200);                                                 /* the load thread sits in LoadLibraryExW and holds the loader lock */
     int ms = elapsed_shutdown();                                /* the hook must not need that lock (no GetProcAddress in it) */
     CHECK(ms < 300 && *stub_shutdown == 1);
+    uint64_t t0 = now_ms();
+    GetModuleHandleW(u"kernel32.dll");                          /* under Wine this waits for the loader lock: how long the load thread still held it */
+    int held = (int)(now_ms() - t0);
     Sleep(2300);
     CHECK(count_of("fakenet.log", "start") == 0);                              /* mpnet_start never ran after Shutdown */
     CHECK(!there("net.running"));
-    say("[shutdown] while loading: hook took %d ms\n", ms);
+    say("[shutdown] while loading: hook took %d ms, the loader lock stayed busy for another %d ms\n", ms, held);
     return fails;
 }
 static int sd_starting(void)
@@ -603,6 +607,24 @@ static int case_plain(const char *mode)
     return fails;
 }
 
+/* ---- case forwarders: here steam_api64_orig.dll is the game's real DLL (folder depot\). Nothing of Steam is called. ---- */
+static int case_forwarders(void)
+{
+    const uint8_t *b = (const uint8_t *)proxy;                  /* the export directory of the loaded proxy: every name it exports */
+    const uint32_t *e = (const uint32_t *)(b + *(const uint32_t *)(b + *(const uint32_t *)(b + 0x3c) + 24 + 112));
+    uint32_t n = e[6], fw = 0, code = 0, bad = 0;               /* NumberOfNames; AddressOfNames is e[8] */
+    for (uint32_t i = 0; i < n; i++) {
+        const char *name = (const char *)(b + ((const uint32_t *)(b + e[8]))[i]);
+        void *p = GetProcAddress(proxy, name), *o = GetProcAddress(orig, name);
+        if (p && p == o) fw++;                                  /* the loader followed the forwarder into the original */
+        else if (p && (o || !strcmp(name, "mp_shim_marker"))) code++;   /* a hook: the proxy's own code in front of the original's */
+        else { bad++; say("FAIL export %s: proxy %p, original %p\n", name, p, o); }
+    }
+    CHECK(bad == 0 && code == 5 && fw == n - 5);
+    say("[forwarders] %u names: %u resolve to the same address as in the original, %u are the proxy's own (4 hooks, the marker), %u wrong\n", n, fw, code, bad);
+    return fails;
+}
+
 static int run(void)
 {
     /* command line: "<program>" mode [end] [ms] */
@@ -643,6 +665,7 @@ static int run(void)
     CHECK(proxy && GetProcAddress(proxy, "mp_shim_marker") != NULL);   /* it is our proxy that the program got */
     CHECK(!slot_set());                                         /* loading the proxy does nothing */
     if (!proxy || !orig) return fails;
+    if (!strcmp(mode, "forwarders")) { case_forwarders(); say("[%s] %d checks, %d failed\n", mode, checks, fails); return fails; }
     stub_set = GetProcAddress(orig, "stub_set"); stub_get = GetProcAddress(orig, "stub_get"); stub_store = GetProcAddress(orig, "stub_store");
     stub_init = GetProcAddress(orig, "stub_init"); stub_shutdown = GetProcAddress(orig, "stub_shutdown");
     stub_script_n = GetProcAddress(orig, "stub_script_n"); stub_script_pos = GetProcAddress(orig, "stub_script_pos");

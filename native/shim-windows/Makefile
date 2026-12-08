@@ -2,7 +2,8 @@
 # no windows.h, imports only KERNEL32 (kernel32_imports.def). build.md explains the steps.
 #   make          build/steam_api64.dll, build/lab/steam_api64.dll (-DMP_FAKE_STEAM: lab only, never on a PC with Steam) and `make check`
 #   make check    hardening and import list (../net/win/check_hardening.sh), export list (check_exports.sh)
-#   make test     check, test_gen_def.py, then harness_win.c under Wine: real marker callbacks shutdown rollback load, foreign, fake
+#   make test     check, test_gen_def.py, then harness_win.c under Wine: real marker callbacks shutdown rollback load, foreign, fake,
+#                 forwarders (every export against the game's real DLL, only with DEPOT)
 #                 (without wine: built, not run, said so; on Windows start build/t/*.exe by hand)
 # The forwarders come from the game's own DLL: DEPOT=<folder with the original steam_api64.dll>. Without it the 26 names the game
 # imports stand in (../expected-imports.txt): enough to build and test, not to ship (check_exports.sh says which one it saw).
@@ -81,13 +82,14 @@ $(T)/mpnet_fake.dll: $(T)/obj/fakenet_win.obj $(TLIBS)
 $(T)/FieldsOfMistria.exe: $(T)/obj/harness_win.obj $(B)/steam_api64.dll $(TLIBS)
 	@lld-link /subsystem:console /entry:entry $(WLD) /out:$@ $(T)/obj/harness_win.obj $(B)/steam_api64.lib $(TLIBS)
 
-# three folders, each the "game folder" of one proxy build: t (product), t/stable (1 s build), t/lab (lab variant)
+# the "game folders": t (product), t/stable (1 s build), t/lab (lab variant), t/depot (product next to the game's real DLL; build/ is not in git)
 REALNET = $(wildcard $(N)/build/win/mpnet.dll)
 harness: $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(T)/stable/steam_api64.dll $(B)/lab/steam_api64.dll
 	@mkdir -p $(T)/lab && cp $(B)/steam_api64.dll $(T)/ && cp $(T)/FieldsOfMistria.exe $(T)/harness.exe \
 	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/stable/ \
 	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(B)/lab/steam_api64.dll $(T)/lab/
 	@rm -f $(T)/mpnet_real.dll; [ -z "$(REALNET)" ] || cp $(REALNET) $(T)/mpnet_real.dll
+	@rm -rf $(T)/depot; [ -z "$(ORIG_DLL)" ] || { mkdir -p $(T)/depot && cp $(T)/harness.exe $(B)/steam_api64.dll $(T)/depot/ && cp "$(ORIG_DLL)" $(T)/depot/steam_api64_orig.dll; }
 
 CASES = real marker callbacks shutdown rollback load
 test: check harness
@@ -98,6 +100,7 @@ test: check harness
 	      timeout 300 $(WINE) ./$$2 $$3 2>&1 | grep -v '^MESA\|^pci id'; exit $${PIPESTATUS[0]}) || { echo "$$3: exit $$?"; fail=1; }; }; \
 	  for c in $(CASES); do run $(T) FieldsOfMistria.exe $$c; done; \
 	  run $(T) harness.exe foreign; run $(T)/lab FieldsOfMistria.exe fake; \
+	  if [ -d $(T)/depot ]; then run $(T)/depot harness.exe forwarders; else echo "[forwarders] NOT RUN (no original DLL, see DEPOT)"; fi; \
 	  [ $$fail = 0 ]
 
 clean:

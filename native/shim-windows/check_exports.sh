@@ -5,6 +5,7 @@
 # - every Steam name the game imports (expected-imports.txt) is exported
 # - with the original DLL: the proxy exports every named export of it and nothing else but the marker
 set -u
+export LC_ALL=C
 dll=$1; imports=$2; orig=${3:-}
 fail() { echo "check-exports: $*"; exit 1; }
 exports() { llvm-readobj --coff-exports "$1" | awk '/^ *Name: /{n=$2} /^ *ForwardedTo: /{f=$2} /^ *}/{if (n != "") print n, (f == "" ? "-" : f); n=""; f=""}' | sort; }

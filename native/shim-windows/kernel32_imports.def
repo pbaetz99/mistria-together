@@ -27,3 +27,4 @@ Sleep
 GetTickCount64
 GetSystemTimeAsFileTime
 QueryPerformanceCounter
+GetLastError
