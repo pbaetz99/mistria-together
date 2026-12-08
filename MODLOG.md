@@ -13,6 +13,11 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Sicherung Labor 3: `backup-s49` in Labor 3 (a-data, b-data, mistria-mods, assets.zip); zurückgespielt, `diff -rq` leer, Zeit 15:00.
 - Offen: siehe Laufbericht (Teilpaket 2). REFINE LATER: Beidatei kompakt statt eingerückt (140 KB statt ~87 KB; Buch = 86 %), Aussehen gegen Namenslisten prüfen, bei kaputter Figur am Beitritt zum Titel zurück.
 
+- Prüfrunde 08.12.2026 (Commit db3845a): Befunde H1 bis H7, M1 bis M6 behoben (Einzelheiten im Laufbericht). Prüfer baut jede Struktur aus bekannten Feldern neu (H1), Anwenden mit Rückstellung (`mt_fh_undo`), Titelbeitritt: `seen` im Figurteil, ohne `seen` bis zu 3 neue Weltkopien im Abstand von 6 s, kaputte Figur -> Rolle aus mit Hinweis `fh_leave`, `mt_fh_reset` bei New Game und im Titel, Speichern in jeder Rolle außer join. Offline rot (23 von 34) dann grün (34 von 34).
+- REGEL: `tools/gmlcalls.py` lehnt ein Spiel-Funktionsnamen ohne `()` als Wert ab; Namensmengen aus Spielfunktionen in einer anonymen Funktion aufrufen.
+- Im Spiel NICHT gelaufen: Labor 3 scheiterte am NVIDIA-Treiberkonflikt (Kernelmodul 620.73, Bibliotheken 620.85, `vulkan: failed to find physical device`), kein Mod-Fehler. Labor 3 zurückgespielt (`diff -rq` gegen `backup-s49` leer). Nachholen nach dem Neustart: HS0, HS1, HS1T, HS9, HS10, HS10A, HS21, HS22, K1 bis K5, INV-NOMOD, SG1 bis SG8, CC1 bis CC6 (Laborhilfen `mp_lab_fh_forge`, `mp_lab_fh_feed`, `mp_lab_fh_reset`).
+- REFINE LATER (abgelehnt oder verschoben): `gold_to_gain` höchstens 1000 in `mp_ql_item_sane`; zwei fehlgeschlagene Speicherungen verdrängen eine Generation; `required_tags` der Rüstung prüfen; `obj`-Regeln (song_overrides, pronouns, last_bed_used) nur nach Größe; Rückkehr zum Titel statt nur Rolle aus bei kaputter Figur (ihr Spiel behält die Weltkopie, sie darf nicht speichern, bis der temporäre Stand in Teilpaket 2 kommt); Beidatei bei jedem Solo-Speichern auch mit `figs: []`; `refresh_achievements`, Anzeige der Werte nach dem Anwenden.
+
 ## 08.12.2026 – S03 Diagnose-Berichte: Nachweis und Lücken (Zweig v6/s03-diag, Labor 7)
 
 - Nachweis: DG1 bis DG5 liefen am 07.12.2026 (Tafel hatte recht, `TESTS.md` auf release/1.0 trägt die Ergebnisse). Neu DG6 bis DG10 gelaufen, alle PASS (`tests/lab/runs/2026-12-08-s03.md`, Belege `docs/v6/s03/`).

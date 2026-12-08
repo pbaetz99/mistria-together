@@ -2155,3 +2155,40 @@ Hilfe: `mp_lab_crash dry` speichert sofort und gibt die Logzeile zurück, `mp_la
 ### CS5 Verkettung und Kosten
 - Schritte: `error_log.json` eines Absturzes mit dem älteren ohne Notspeicher vergleichen (Schlüssel `context`, `game_state`, `player_state`); Dauer in der Logzeile.
 - Erwartet: Schlüssel gleich plus `emergency_save`; Speichern 0,32 bis 0,36 s; Dialog erscheint danach. Schalter: `crash_save: false` in der Konfig, Neustart, `crash` → `skipped: switched off (config crash_save)`, Slot unverändert.
+
+## Figur im Host-Stand (v6/s49-hoststand, Labor 3, Port 7780, Lauf 08.12.2026, Teilpaket 1)
+
+Voraussetzung: Schalter `farmhand` an (`mp_lab_fh_on true` auf a und b). a = Host, b = Joinerin. Hilfsfunktionen in `mod/gml/MpLab.gml` (`mp_lab_fh_*`), Aufruf über `tools/mmapi.py`. Pfade für Figurdateien liegen im Datenordner der Instanz.
+Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abschnitt Tests); hier steht, wie sie in Teilpaket 1 gefahren werden.
+
+### HS0 Lesen und Anwenden
+- Schritte: `mp_lab_fh_dump <pfad>` auf a, `mp_lab_fh_perturb`, `mp_lab_fh_same <pfad> ""` (erwartet: Abschnitte weichen ab), `mp_lab_fh_apply <pfad>`, `mp_lab_fh_same <pfad> ""`.
+- Erwartet: nach dem Anwenden sind alle neun Abschnitte gleich (`day` darf durch Tasten des Tests abweichen). Dieselbe Datei auf b angewendet: Name und Aussehen von a.
+
+### HS1 Beitritt lädt die Figur (laufendes Spiel)
+- Schritte: Figur von a als Datei, Namen ändern, `mp_lab_fh_stage <datei> <Kennung von b> false` auf a (Kennung steht in `b/…/momi_mp/client_id.txt`), b startet neu und tritt bei.
+- Erwartet: b trägt nach dem Beitritt Namen und Gegenstände der Host-Figur (`mp_lab_fh_same` auf b), im Spielprotokoll steht "figure from the host: ok=true".
+
+### HS1T Beitritt über den Titel: der Host kennt die Joinerin noch nicht (`seen` falsch)
+- Schritte: wie HS1, aber b tritt über den Titel (Co-op) bei. Mit `mp_lab_fh_feed <datei> false none <ep>` wird die Weltkopie ohne Kennung nachgestellt.
+- Erwartet: `ran` falsch, `mp_fh_retry` gesetzt, `ep_applied` leer (die Epoche ist nicht verbraucht); nach der Nachfrage `seen` wahr und die Figur ist gesetzt. Nach drei Nachfragen ohne Kennung bleibt ihre eigene Figur und die Epoche ist verbraucht.
+
+### HS9 Beidatei je Stand, Generation, Fingerabdruck
+- Schritte: `mp_lab_fh_stage <datei> <kennung> true` auf a (Speichern), Spiel neu laden, `mp_lab_fh_state`.
+- Erwartet: `.fh.json` und `.fh.1.json` neben dem Stand; nach dem Laden Zustand `new`, `stale` falsch. Zwei Stände desselben Tages: die Generation mit der nächstliegenden Uhr gilt (Offline: `tests/gml/farmhand.test.js`).
+
+### HS10 Gefälschte Figur (Befunde H1, H2, H6)
+- Schritte: `mp_lab_fh_forge <datei> <art>` mit art members, itemkey, bag0, bag11, armor3, mail, slotstr, namebad.
+- Erwartet: members und itemkey: angenommen, im Ergebnis fehlt die Fälschung (`clean_members`, `clean_evil` falsch); bag0, bag11, armor3, mail, slotstr, namebad: abgelehnt mit Grund; kein Fehler im Protokoll.
+
+### HS10A Fälschung beim Beitritt beendet die Sitzung (H2, H6)
+- Schritte: auf b (Rolle join) `mp_lab_fh_feed <datei> true known <ep neu> bag0`.
+- Erwartet: `leave` = "fh_leave" und nach einem Bild Rolle "off" mit Hinweis "Your character from the host's save could not be loaded…"; die eigene Figur von b unverändert (`mp_lab_fh_same` gegen ihre Sicherung).
+
+### HS21 New Game und Titel setzen den Speicher der Figuren zurück (H4)
+- Schritte: auf a `mp_lab_fh_stage <datei> <kennung> false` (Ablage hat 1 Eintrag), dann New Game (`lab.sh newgame a`) oder zurück zum Titel.
+- Erwartet: `mp_lab_fh_state`: `figs` leer, `ident` neu bzw. leer.
+
+### HS22 Speichern in der Rolle aus (Solo) und in der Rolle join (H5)
+- Schritte: a mit Rolle off speichern (nach Stage): Beidatei entsteht. b mit Rolle join speichern: es entsteht keine Beidatei.
+- Erwartet: wie beschrieben; die Beidatei von a enthält bei leerer Ablage `figs: []`.
