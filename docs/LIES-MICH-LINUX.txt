@@ -61,6 +61,8 @@ CachyOS
 ---------------------
 Spiel über Steam starten. Auf dem Titelbild "Co-op" > "Join a farm".
 Das Spiel fragt nach der Adresse des Gastgebers und nach dem Einladungscode. Beides sagt dir der Gastgeber.
+Ab 4.8 ist "Play over Steam" standardmäßig angehakt; dann sind Adresse und Port gesperrt. Für eine Adresse zuerst das Häkchen
+"Play over Steam" unter Einstellungen > Co-op entfernen.
 Steht "Connected to your partner's farm.": "Continue" (euer Spielstand) oder "New Game" (neu anfangen).
 Adresse und Code merkt sich das Spiel. Ab dann reicht "Continue".
 

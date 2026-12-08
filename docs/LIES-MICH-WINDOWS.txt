@@ -14,9 +14,11 @@ Dauer: etwa 15 Minuten. Hast du schon 5.2 beta 3.x: nur "Update von 5.2 beta 3.x
 
 Einladung über Steam (Test, ohne Adresse und Code)
 -------------------------------------------------
-Nur wenn ihr es ausprobieren wollt. Ohne das Häkchen bleibt Steam aus und alles läuft wie bisher.
+Ab 4.8 ist Steam der Standard: "Play over Steam" ist angehakt (der Steam-Weg lief noch nie auf zwei echten PCs). Solange das Häkchen
+steht, sind "Host's address" und "Port" gesperrt (ausgegraut, "via Steam"). Willst du lieber über eine Adresse verbinden (WLAN,
+Tailscale): zuerst das Häkchen "Play over Steam" entfernen, dann die Adresse eintragen. Den Host zuerst aktualisieren.
 1. Ihr beide seid Steam-Freunde und habt dasselbe Paket (VERSION.txt gleich).
-2. Du: im Spiel Einstellungen > Co-op, bei "Farm: Solo" das Häkchen "Get Steam invites" setzen. Dann wartet das Spiel auf Einladungen.
+2. Du: im Spiel Einstellungen > Co-op, bei "Farm: Solo" steht das Häkchen "Get Steam invites" (Standard: gesetzt). Dann wartet das Spiel auf Einladungen.
 3. Dein Partner: "Farm: Open my farm", Häkchen "Play over Steam", dann "Invite a Steam friend" und dich in der Liste wählen.
    (Statt der Einladung geht auch: in Steam bei ihm "Spiel beitreten".)
 4. Bei dir: In Steam die Einladung annehmen. Im Spiel kommt "Join ...'s farm?" - "Join" drücken, die Farm lädt.
@@ -69,7 +71,7 @@ Neu in 5.2 beta 3:
 - Das Namensschild erscheint nur noch, wenn du mit der Maus auf die andere zeigst (Gamepad: wenn sie dein Interaktionsziel ist)
   und kurz, wenn sie in deiner Nähe auftaucht.
 - Weniger Fehlstarts: kein doppeltes Laden beim Beitritt, und Ereignisse gehen beim Speichern der Einstellungen nicht mehr verloren.
-- Steam bleibt aus (Häkchen "Play over Steam" nicht setzen).
+- Steam: damals aus, ab 4.8 an (siehe "Einladung über Steam" oben).
 - Nichts davon ist schon im Spiel getestet. Das ist der Zweck. Auffälliges mit Uhrzeit aufschreiben; relay.log und der Ordner
   crash_reports (beide in %LOCALAPPDATA%\FieldsOfMistria\momi_mp) helfen. Zurück auf beta 2: das alte Paket auf dieselbe Weise wieder einspielen.
 
@@ -102,7 +104,7 @@ Neu in 5.2 beta:
 - Beitritt und jeder Morgen laufen hinter einem Ladebild. Story-Szenen warten, bis die andere da ist.
 - Haus und Deko (Erweiterung, Obergeschoss, Fassade, Tapete, Boden, Teppiche, Dinge auf Tischen) gleichen sich ab.
 - Heirat zwischen euch beiden (Ask Out, Antrag mit Ring, Hochzeit mit Kuss). Nur wenn ihr es selbst anstoßt.
-- Steam als zweiter Weg ("Play over Steam" im Co-op-Menü) ist eingebaut, aber aus. Lass das Häkchen aus, dann läuft alles wie bisher.
+- Steam als zweiter Weg ("Play over Steam" im Co-op-Menü): damals eingebaut, aber aus; ab 4.8 an (siehe "Einladung über Steam" oben).
 - Nichts davon ist schon im Spiel getestet. Das ist der Zweck. Auffälliges (Schwarzbild das bleibt, Hänger, Abstürze)
   mit Uhrzeit aufschreiben; die Dateien relay.log und der Ordner crash_reports (beide in %LOCALAPPDATA%\FieldsOfMistria\momi_mp)
   helfen. Zurück auf 5.1.2: das alte Paket auf dieselbe Weise wieder einspielen.
@@ -290,6 +292,7 @@ Ab dann musst du nur noch das Spiel starten. Ein zweiter Doppelklick schadet nic
 Spiel starten. Neues Spiel mit deiner eigenen Figur anlegen (oder deinen Spielstand laden).
 Dann: Esc > Zahnrad (Einstellungen) > "Co-op". Dort:
 - Farm: anklicken und "Join a farm" wählen.
+- Ab 4.8 ist "Play over Steam" angehakt, und "Host's address" und "Port" sind dann gesperrt. Für eine Adresse zuerst das Häkchen entfernen.
 - Host's address: anklicken und  192.168.178.28  eintragen (seine Adresse im gemeinsamen WLAN). Bestätigen.
   Seid ihr nicht im selben WLAN: seine Tailscale-Adresse, siehe unten.
 - Invite code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.

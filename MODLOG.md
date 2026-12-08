@@ -10,9 +10,19 @@ Integrationsstand auf `release/5.2-beta4` (5f69914), je `git merge --no-ff`: `fe
 - Teleport-Angebot an die wartende Partnerin, Anzeige „Partnerin in Zwischensequenz“.
 - Diagnose-Berichte an den Host (Relay-Paketart 5, Schlüssel `diag_reports`, Standard an, keine Menüzeile).
 - Play over Steam als Standard (Schlüssel `steam2`); Adresse und Port der Joinerin gesperrt, solange Steam an ist.
+- „Continue“ im Co-op-Ablauf wählt unter den Co-op-host-Ständen (`feat/coop-continue-picker`, gemergt mit `--no-ff`; Konflikte nur MODLOG und TESTS, beide Seiten behalten).
 - Der Stapel-Fix (`hotfix/b47-dup`) folgt, er ist hier nicht enthalten.
+- Rollout (Entscheidung des Nutzers): Play over Steam bleibt Standard. Der Host wird immer zuerst aktualisiert; die Joinerin bekommt 4.8 nur über das Auto-Update vom Host-Relay. Der Steam-Weg lief noch nie auf zwei echten PCs. Wer über eine Adresse verbindet, muss das Häkchen „Play over Steam“ zuerst entfernen (Adresse und Port sind sonst gesperrt; `docs/LIES-MICH-WINDOWS.txt`, `LIES-MICH-LINUX.txt` sagen es jetzt).
+- Erwartung: Der Dorfbewohner-Sync geht auf beiden schon installierten PCs mit 4.8 von selbst an (der Schlüssel `npc_sync3` fehlt dort, fehlend = an; die alten Schlüssel `npc_sync`/`npc_sync2` werden nicht mehr gelesen). Abschalten: Schalter „Sync villagers“ beim Host. Der frühere Absatz „nach dem Update aus“ galt nur für `npc_sync2` und ist überholt.
+- Nacharbeit (08.12.2026, Spur b48-polish, aus Merge- und Sicherheits-Review): Teleport-Angebot als Fenster nur einmal je Wartezeit, Erinnerungen als Toast, eine fällige Szene gilt nur als wartend, wenn der Fälligkeitsschritt sie im Raum warten sah (`mp_due_box.told`); `due` in der Beidatei steht bei Schreiben ohne Spielspeichern auf dem Stand des letzten Speicherns oder Ladens (`mp_scene_due_save(_live)`); ein fehlgeschlagener Start einer fälligen Szene nimmt den Eintrag und den halben Start zurück (`mp_scene_start_abort`; derselbe Fehler in `mp_scene_go_tick` bleibt, schon in 4.7); `mp_scene_due_fresh` gibt nur den Gesprächspartner frei und nur in der Phase SPIEL; `sgo` wird wie vom Gate geprüft (Zeichenkette, Ausnahmelisten, `when_sleeping`); Ort vor `mp_scene_tp_place` geprüft; `p_qc` weist NaN ab; Relay loggt eine verworfene `diag_out.json`; `eng.toml` `[mod_configs]` kennt `npc_sync3` und `diag_reports`.
 - Konflikte: `MpMenu.gml` (Konfigstruktur trägt jetzt `steam2`, `npc_sync3`, `diag_reports`; Schalter und Diag-Funktion beide behalten), `eng.toml`, `MODLOG.md`, `tests/lab/TESTS.md` (beide Seiten behalten). Hinweis: Der Auftrag nannte `npc_sync2`, im Stand von release/5.2-beta4 heißt der Schlüssel `npc_sync3`; er bleibt so.
 - Prüfstand: `tools/gmlcheck.sh` grün (27 Dateien, Aufrufe OK); `dotnet build -c Release` 0 Warnungen, 0 Fehler; `dotnet test` 607 + 18 grün (`DisconnectWithQueuedStatesNeverLocksOutThePlayerId` schlug im ersten Lauf fehl, im zweiten bestanden: bekannt zeitabhängig). Zusammenspiel gelesen, nicht im Labor gelaufen.
+
+### Zurückrollen auf 4.7
+
+- Vorher die Beidateien beider PCs auf offene fällige Szenen prüfen: `grep -l '"due"' <Spielordner>/mod_data/deulo_multiplayer/saves/*` (Windows: `findstr /m "\"due\"" ...`). 4.7 kennt das Feld `due` nicht und schreibt die Beidatei beim nächsten Speichern ohne es neu; die Szene startet danach nie mehr (das Spiel fragt sie nicht noch einmal an, ein Schlüssel ist schon verbraucht). Erst gemeinsam oder solo zu Ende spielen, dann zurückrollen.
+- Konfig: 4.7 liest `steam` und `npc_sync2`, beide fehlen nach 4.8, also beide aus. Nach erneutem Update beides wieder an; die eigene Wahl geht verloren.
+- Eine 4.8-Joinerin gegen einen 4.7-Host verbindet nicht (Steam ist bei ihr Standard, seine Steam-Tür ist zu): Häkchen „Play over Steam“ entfernen und die Adresse nutzen.
 
 ## 07.12.2026 – Bausteine des Dorfbewohner-Sync (Spur b48-int, vor dem Zusammenführen)
 
