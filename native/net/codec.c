@@ -70,6 +70,12 @@ int mp_codec_decode(const uint8_t *pkt, size_t n, mp_packet *out)
         if (!is_update(d, len))
             return MP_E_FORMAT;
         break;
+    case MP_PKT_DIAG:
+        if (len == 0)
+            return MP_E_FORMAT;
+        if (len > MP_MAX_DIAG_REPORT_BYTES)
+            return MP_E_LIMIT;
+        break;
     default:
         return MP_E_FORMAT;
     }
@@ -119,6 +125,17 @@ int mp_codec_enc_json(uint8_t *dst, size_t cap, const uint8_t *json, size_t len)
     if (cap < 1 + len)
         return MP_E_FULL;
     dst[0] = MP_PKT_JSON;
+    memcpy(dst + 1, json, len);
+    return (int)(1 + len);
+}
+
+int mp_codec_enc_diag(uint8_t *dst, size_t cap, const uint8_t *json, size_t len)
+{
+    if (!dst || !json || len == 0 || len > MP_MAX_DIAG_REPORT_BYTES)
+        return MP_E_ARG;
+    if (cap < 1 + len)
+        return MP_E_FULL;
+    dst[0] = MP_PKT_DIAG;
     memcpy(dst + 1, json, len);
     return (int)(1 + len);
 }
