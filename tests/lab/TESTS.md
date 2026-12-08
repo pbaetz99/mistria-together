@@ -1869,6 +1869,30 @@ Im Labor gelaufen 07.12.2026 (Spur b48s-diag, Bericht `tests/lab/runs/2026-12-07
 - Offen: ein Platz in `diag_out.json` (ein folgender Bericht binnen 3 s überschreibt den vorigen).
 - Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG. Ergebnis 07.12.2026: `diag_feed` 54 µs im Mittel je 0,5-s-Zug (Spitze 91 µs), `ta` an 502 bis 523 gegen aus 513 (sauberes Paar): kein Anstieg.
 
+### DG6 Zwei Mod-Berichte binnen 3 s
+- Schritte: auf b `mp_lab_diag_log mod <text>` (Art `mod_error`), 0,3 s später das Spiel von b 0,45 s per SIGSTOP/SIGCONT anhalten (Art `hitch`); beide landen vor der nächsten Abfrage des Relays (3 s, Ruhezeit 1 s) in `diag_out.json`.
+- Erwartet: `diag_out.json` ist eine Liste mit zwei Berichten (ein einzelner Bericht bleibt ein Objekt, damit ein älteres Relay ihn liest); b und der Host haben beide Berichte (Host 10 s versetzt wegen der Sendepause); die Datei ist danach weg.
+- Ergebnis 08.12.2026 (s03, Labor 7): PASS, beide bei b 13:13:32, beim Host 13:13:32 und 13:13:42. Relay-Tests `TwoModReportsInOneFile…`, `AListThatWasNotDeletedInTime…` (rot vor der Änderung).
+
+### DG7 Relay-Neustart, kein Doppelbericht
+- Schritte: Relay von b beenden, `mp_lab_diag_log mod <text>` (Datei liegt unabgeholt), Relay starten, nach 8 s noch einmal neu starten.
+- Erwartet: genau ein `mod_error`; nach beiden Starts je ein `relay_state` (gewollt), sonst nichts Neues.
+- Ergebnis 08.12.2026: PASS (Berichte 27, 29 nach dem ersten, 30 nach dem zweiten Start).
+
+### DG8 Zustand `npc_sync` im Bericht
+- Erwartet: `state.npc_sync` im Bericht beider Rollen (Host: eigener Schalter `npc_sync3`, Joinerin: Wert des Hosts), Standard `true`.
+- Ergebnis 08.12.2026: PASS, `true` bei Host und Joinerin. Der alte Schlüsselname `npc_sync2` kommt nicht mehr vor.
+
+### DG9 Datenschutz mit allen Mustern
+- Schritte: `mp_lab_diag_log error "ERROR … <SteamID> in <Heimpfad> <IP>"`, danach alle neuen Berichte beider Seiten nach Heimpfad, Benutzername, IP, Join-Code, `7656119` und Laborpfad durchsuchen; Relay-Test mit einer SteamID, die an einem Wort klebt (`id_7656…`).
+- Erwartet: keine Treffer außer `~/…` (Heimpfad zu `~`); `<steamid>`, `x.x.x.x` im Text.
+- Ergebnis 08.12.2026: PASS (22 neue Berichte). Relay-Test war rot (`\b` greift nicht an `_`), jetzt Regel `(?<!\d)7656119\d{10}(?!\d)`.
+
+### DG10 Abnahme: Lag und ERROR-Zeile bei b liegen binnen 10 s beim Host
+- Schritte: (a) `mp_lab_diag_log error …` auf b; (b) Spiel von b mit `taskset -a` auf einen Kern, dort 20 Rechenprozesse für 16 s (sechs reichen nur für `tick`).
+- Erwartet: Bericht beim Host binnen 10 s; kein Heimpfad, keine IP, kein Join-Code, keine SteamID.
+- Ergebnis 08.12.2026: PASS. (a) `game_error` bei b und Host im selben Sekundenschritt (13:14:29), (b) `frame` 7,8 s nach Beginn der Last beim Host (Bildzeit 24,7 ms gegen üblich 17,5 ms), danach `hitch` 10 s später (Sendepause). Belege `docs/v6/s03/`.
+
 ## Szenen nur gemeinsam, Quests gemeinsam (Zweig feat/b48-scenes, 5.2.0-beta4.8)
 
 Alle Fälle: noch nicht im Labor gelaufen (Stand 07.12.2026). Plan: `docs/PLAN-SCENES-TOGETHER.md`. Voraussetzung: `tools/lab-up.sh` im eigenen Labor

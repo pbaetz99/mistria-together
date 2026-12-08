@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – S03 Diagnose-Berichte: Nachweis und Lücken (Zweig v6/s03-diag, Labor 7)
+
+- Nachweis: DG1 bis DG5 liefen am 07.12.2026 (Tafel hatte recht, `TESTS.md` auf release/1.0 trägt die Ergebnisse). Neu DG6 bis DG10 gelaufen, alle PASS (`tests/lab/runs/2026-12-08-s03.md`, Belege `docs/v6/s03/`).
+- Lücke geschlossen: `diag_out.json` ist eine Liste (bis 3 Berichte, `MP_DIAG_OUT_MAX`), ein einzelner Bericht bleibt ein Objekt. Relay nimmt beides und jeden (`seq`/`up_s`) nur einmal. SteamID-Muster ohne `\b` (`id_7656…` blieb stehen). `npc_sync` stand schon im Zustand (Konfigschlüssel `npc_sync3`).
+- Messung: erzwungener Lag (20 Rechenprozesse auf dem Kern des Spiels, 16 s) -> `frame` beim Host 7,8 s nach Lastbeginn; ERROR-Zeile -> beim Host im selben Sekundenschritt. Sendepause 10 s je Joinerin hält den zweiten Bericht zurück.
+- REGEL: Lag im Labor braucht 20 Rechenprozesse auf dem Kern (6 erzeugen nur `tick`); Affinität danach mit `taskset -a -p ffffff <PID>` zurücksetzen. Sicherung Labor 7: `backup-s03-a`, `backup-s03-b`, `backup-s03-mistria-mods` im Laborordner.
+
 ## 08.12.2026 – S07 GML-Hüllen gegen die Wegsuche-Abstürze (Zweig v6/s07-huellen, Labor 2)
 
 - AP23 `mp_hook_map_path`: ohne Kartenweg im Raum des Spielers bleibt der Bewohner stehen (`ItineraryItem(start, start, 0)`), sonst springt er ans Ziel; in Szenen läuft die Wegsuche des Spiels; eine Logzeile je Bewohner und Tag. AP24 `mp_npc_inv` (nur Joinerin, jedes Bild): Default-Instanz mit Daten in einem anderen Raum (Pathfinding erst nach 61 Bildern, nicht ausgeblendet, keine Szene) wird auf Default gesetzt, Weg gelöscht, zerstört; Zähler nach Zustand und letztem Schreiber in `mp_lab_npc_stats`. AP25: `mp_lab_enter/goto/farm` antworten "not ready", solange `CALENDAR` fehlt.
