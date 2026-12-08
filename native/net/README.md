@@ -68,6 +68,34 @@ Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in 
   Snapshot > Update. Die SteamID steht nur in `peer_id` und wird nie geloggt. Daten eines Ereignisses gelten nur bis zum
   nächsten Aufruf irgendeiner Funktion desselben Transports.
 
+## UDP-Transport (`udp_lnl.c`, `udp_rx.c`, `udp_hs.c`, `lnl_chan.c`, `lnl_ring.c`)
+
+Die Teilmenge von LiteNetLib, die das C#-Relay braucht, in C und auf dem Draht kompatibel in beiden Rollen (Host und
+Joiner). Versionstext `momi-mp-udp/2`, Update-Tür `momi-mp-upd/2` (wird ohne Antwort verworfen). Ein zuverlässiger,
+geordneter Kanal (Kanal 0, Fenster 64) mit Acks, Wiederholung und Fragmenten bis `MP_MAX_UDP_MESSAGE_BYTES` (1 MiB + 1).
+Der Code-Beweis (`handshake.c`) und der Wächter (`guard.c`) laufen darin: die Sitzung sieht einen Partner erst nach dem
+Beweis. Nichts davon ist vor S17 eingebunden, ohne Schalter hat es keine Wirkung.
+
+- **Nummern folgen der ausgelieferten `LiteNetLib.dll`**, nicht dem Quellstand 2.0.0: die DLL meldet Assembly 1.3.5.0, kennt
+  weder `ReliableMerged` noch `LiteNetManager`, und `Ack` hat die Nummer 2 (Quellstand: 3). Die Nummern stehen als `LNL_P_*`
+  in `lnl_chan.h`. Hebt das Relay LiteNetLib auf einen Stand mit `ReliableMerged`, verschiebt sich alles ab 2: dann
+  `tests/interop_udp.sh` laufen lassen, es fällt sofort auf.
+- **Vor dem Beweis** (Plan Abschnitt 3): höchstens `MP_PREAUTH_MAX_PEERS` offene Partner, `MP_PREAUTH_MAX_PER_SENDER` je
+  Absender, `MP_PREAUTH_TIMEOUT_MS` zum Beweisen, Datagramme bis `MP_PREAUTH_MAX_BYTES`, keine Fragmente. Die 1-MiB-Puffer
+  gehören erst dem bewiesenen Partner. Fünf falsche Codes sperren den Absender 30 s (`guard.c`, wie `HandshakeGuard`); ein gesperrter oder zu schneller Absender
+  bekommt keine Antwort. Ein Joiner gibt auf (`final`), wenn `MP_TALLY_MAX` Hosts "falscher Code" sagen.
+- **Speicher**: nach `mp_udp_init` wird nichts mehr belegt. Alles liegt in einem Block (`mp_udp_mem_bytes`), Paketblöcke
+  (224 zu 1440 Byte) kommen aus einem `mp_pool`; eine volle Warteschlange verwirft und zählt (`mp_udp_stats`).
+- **Bewusst nicht gebaut**: Zusammenfassen beim Senden (Merged wird nur empfangen), Antworten auf `PeerNotFound`,
+  `InvalidProtocol` und MTU-Prüfung, unzuverlässige Kanäle. Zwei Zusammenbau-Plätze: ein drittes gleichzeitiges
+  Fragment-Paket oder ein Fragment außer der Reihe schließt die Verbindung.
+- **Prüfung**: `tests/test_udp.c` (simuliertes Netz mit Verlust, Doppelung, Umordnung, Trennung; dazu ein Durchlauf über echte
+  Loopback-Sockets), `tests/test_lnl_chan.c`, `fuzz/fuzz_udp.c`. `tests/run_all.sh` startet alle Stub-Tests und einen kurzen
+  Fuzzlauf. `tests/interop_udp.sh` lässt die C-Seite als Host und als Joiner gegen das echte LiteNetLib des Relays laufen
+  (Verbindung, falsche Version, Sitzung voll, falscher Code samt Sperre, 1 MiB, 10 % Verlust, Trennen, Zeitüberschreitung);
+  es braucht `dotnet` und die Relay-Quellen. Hilfsmodi von `test_udp`: `--peer` (Host oder Joiner) und `--proxy` (Weiterleitung
+  mit Verlust).
+
 ## Härtung des Produktbaus
 
 Das Netzteil verarbeitet Eingaben vor dem Code-Beweis im Spielprozess. Darum gelten für jeden Produktbau von Netzteil und

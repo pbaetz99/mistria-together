@@ -29,6 +29,11 @@ CF_prod = -std=c11 -O2 -fPIC -fvisibility=hidden -pthread $(INC)
 CF_asan = $(DBG) $(ASAN)
 CF_tsan = $(DBG) -fsanitize=thread
 CF_fuzz = $(DBG) $(ASAN) -fsanitize=fuzzer-no-link
+# vendored code is not what the fuzzers look at: no coverage counters there (they made every bignum multiply 3x slower)
+CFTP_prod = $(CF_prod)
+CFTP_asan = $(CF_asan)
+CFTP_tsan = $(CF_tsan)
+CFTP_fuzz = $(DBG) $(ASAN)
 
 all: libmpnet.so
 
@@ -37,7 +42,7 @@ define FLAVOR
 $(B)/$(1)/%.o: %.c $(HDR)
 	@mkdir -p $$(@D) && $$(CC) $$(CF_$(1)) $$(WARN) -c $$< -o $$@
 $(B)/$(1)/tp/%.o: $(TP)/%.c
-	@mkdir -p $$(@D) && $$(CC) $$(CF_$(1)) -Wall -c $$< -o $$@
+	@mkdir -p $$(@D) && $$(CC) $$(CFTP_$(1)) -Wall -c $$< -o $$@
 $(B)/$(1)/libnet.a: $(addprefix $(B)/$(1)/,$(LIB_SRC:.c=.o)) $(addprefix $(B)/$(1)/tp/,$(TP_SRC:.c=.o))
 	@rm -f $$@ && ar rcs $$@ $$^
 $(B)/$(1)/bin/%: tests/%.c $(B)/$(1)/libnet.a $(HDR) $(wildcard tests/*.h)
