@@ -16,10 +16,11 @@
 // Character creation (between prologue and day_zero) runs outside any scene, so it stays per player.
 
 #macro MP_SOLO_SCENES      ["pet_dream", "pet_arrival", "bathhouse"]  // own pet choice; a paid bath
-// bed, pass-out, own wedding morning, own child: the bed and the wake-up start them and go on only when they ran
-#macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
+// bed, pass-out, own wedding morning, own child, own animal judging: the bed, the wake-up and the turn-in start them and go on only
+// when they ran (the judging reads the turner's own animal, each player turns in her own)
+#macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery", "the_animal_festival"]
 // the long ones among them (minutes, the partner's figure and the clock stand still): the other player waits behind a window
-#macro MP_OWN_WAIT_SCENES  ["wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
+#macro MP_OWN_WAIT_SCENES  ["wedding", "player_delivery", "spouse_delivery", "stork_delivery", "the_animal_festival"]
 #macro MP_OWN_WAIT_FRAMES  72000 // 20 minutes: a partner's scene that never ends must not keep her behind the window for good
 // story scenes the game starts with run_scene, past request_scene (obj_pq_door, obj_pq_dragon_forge, obj_fire_trigger)
 #macro MP_DIRECT_SCENES    ["priestess_quarters_pt_2", "unlock_pq_ne", "destroy_vines_eastern_road", "narrows_secret", "beach_secret"]

@@ -1262,3 +1262,9 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: `obj_mp_ghost` (Geben, Kuss, Fragen, Antrag) gewann gegen einen Bewohner in Reichweite (12 px) sobald sie spaeter entstanden und naeher dran war; G und E gingen dann an sie, nicht an den Bewohner.
 - Fix (MpPartner.gml `mp_ghost_yields`, obj_mp_ghost.gml): jede Bedingung der Figur fragt zusaetzlich, ob die Wahl des Spiels ohne sie einen Kandidaten mit hoeherer `selection_priority` ergibt; dann gibt sie nach. Waehrend der Frage beantwortet sie sich selbst mit "gibt nach" (`mp_gy.busy`), so bleibt sie aus der Probewahl. Kein Bewohner in Reichweite: Figur bleibt Ziel wie vorher.
 - Laborhelfer `mp_lab_pick_target` (MpLab.gml): Wahl des Spiels, Kandidatenfolge und Abstaende.
+
+### 08.12.2026 - stab/5.5 animal-festival-joiner-ceremony-alone (Labor 8)
+- Regel: nie eine Szene, die den Zustand der Spielerin liest (`get_small_animal_tier`: eigenes Tier), als gemeinsame Szene laufen lassen; sie gehoert in `MP_OWN_SCENES` und, wenn lang, in `MP_OWN_WAIT_SCENES`.
+- Ursache: `the_animal_festival` stand in keiner der beiden Listen; die Abgabe der Joinerin bekam das Tor "go" (Host frei), ihr `sgo` ging ohne `fresh` (Szene stand schon im Verlauf), der Host ueberspringt sie als schon gespielt: sie lief nur bei ihr, ohne Wartefenster beim Host. Die Szene waehlt Platzierung und Texte nach dem eigenen Tier, jede Spielerin gibt ihres ab.
+- Fix (MpIntro.gml): `the_animal_festival` in `MP_OWN_SCENES` und `MP_OWN_WAIT_SCENES`: beide Abgaben laufen nur im Spiel der Abgebenden, die andere steht hinter "Waiting for <Name>...".
+- Laborhinweis: die Szene liest die Weltfakten `small_animal_festival_name` und `small_animal_festival_type` (setzt das Auswahlfenster am Stand); fehlen sie, stuerzen beide Spiele im Textfeld ab (Laboraufbau, kein Mod-Fehler).
