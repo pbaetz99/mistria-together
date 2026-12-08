@@ -1141,3 +1141,9 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel: Gemeinsam beschreibbare Inhalte nie als ganzen Zustand überschreiben, immer Unterschied gegen den letzten gemeinsamen Stand an die Instanz (Host) schicken. Nie tausende Stück auf einmal ins Labor geben (`give_item` über die Rucksackgröße wirft sie auf den Boden, ein `isp` über 1 MiB stoppt den Ereignisstrom).
 - Ungeprüft: Kistenfenster auf dem Bildschirm, echtes altes 4.8-Binär (Windows), gleichzeitige Entnahme desselben Gegenstands (könnte doppelt in beide Rucksäcke gehen, kein Verlust).
 - REFINE LATER: Hinweis (Toast) bei zurückgegebenen Gegenständen; zu große Ereignisse (`isp` > 1 MiB) zerlegen statt den Strom zu stoppen; Zusammenführung mit spike/ext-road (eigener Delta-Abgleich derselben Kisten, `tibc`).
+
+### 08.12.2026 – Laborlauf Beta 4.9 (int/5.2-beta4.9, Labor 8)
+- Bericht `tests/lab/runs/2026-12-08-b49.md`: TB-M (echtes Kistenmenü, gleichzeitig, Rückgabe `tibd_back`/`tibr_got` 1/1), TB-1, RL-1 (17 Runden, kein "player_id already in use"), K1, K5, K8 bestanden; kein Mod-Fehler, nichts geändert.
+- Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
+- Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
+- REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).
