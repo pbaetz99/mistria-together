@@ -286,7 +286,7 @@ static void on_offer(mp_update *u, const mp_msg *m)
     if (u->dl.phase != MP_UPD_IDLE && strcmp(u->dl.id, m->id) != 0) {
         if (m->seq <= u->dl.seq)
             return;
-        dl_abort(u, "a newer offer came", COUNT_NONE);
+        dl_abort(u, "a newer offer came", u->ext.idcheck ? COUNT_SESSION : COUNT_NONE);   /* a failure being id-checked stays counted */
     }
     if (u->dl.phase != MP_UPD_IDLE)
         return;   /* the same bundle again */
@@ -298,7 +298,7 @@ static void on_offer(mp_update *u, const mp_msg *m)
 static void on_gone(mp_update *u, const mp_msg *m)
 {
     if (u->dl.phase != MP_UPD_IDLE && strcmp(u->dl.id, m->id) == 0)
-        dl_abort(u, "the partner no longer has this bundle", COUNT_NONE);
+        dl_abort(u, "the partner no longer has this bundle", u->ext.idcheck ? COUNT_SESSION : COUNT_NONE);
     if (u->have_offer && strcmp(u->offer.id, m->id) == 0)
         u->have_offer = 0;
 }
@@ -409,16 +409,13 @@ static void progress(mp_update *u, uint64_t now)
         mp_upd_status_write(u, "downloading", d->seq, d->version, percent);
 }
 
-/* A bundle failed its checks. The id came from the partner and is nothing but its word until the whole file hashes to it, so the
- * failure is only held against the id after that (verify_step, idcheck). Before the file is complete there is nothing to hash:
- * the failure counts for the session only. The staging folder goes at once. */
-static void fail_bundle(mp_update *u, const char *why, int complete)
+/* The unpacking of a complete file failed. The id came from the partner and is nothing but its word until the whole file hashes
+ * to it, so the failure is only held against the id after that (idcheck_step). The staging folder goes at once. Header failures
+ * (header_check) never come here: seq, version and size are the offer's word too, and a true file with a lying offer must not
+ * burn its id. */
+static void fail_bundle(mp_update *u, const char *why)
 {
     mp_update_ext *e = &u->ext;
-    if (!complete) {
-        dl_abort(u, why, COUNT_SESSION);
-        return;
-    }
     if (u->dl.tmp_path[0])
         (void)plat_fs_remove_tree(u->dl.tmp_path);
     u->dl.tmp_path[0] = 0;
@@ -464,7 +461,7 @@ static int header_check(mp_update *u, int complete)
         else if (r != MP_E_AGAIN && u->b.why)
             why = u->b.why;
     }
-    fail_bundle(u, why, complete);
+    dl_abort(u, why, COUNT_SESSION);   /* the header is the partner's word (seq, version, size): never tied to the id */
     return 0;
 }
 
@@ -710,7 +707,7 @@ static void verify_step(mp_update *u)
         if (r == MP_E_IO)   /* the disk or the part file: nothing to hold against the bundle */
             dl_abort(u, u->b.why ? u->b.why : "disk problem", COUNT_NONE);
         else if (r != MP_OK)
-            fail_bundle(u, u->b.why ? u->b.why : "the bundle is not valid", 1);
+            fail_bundle(u, u->b.why ? u->b.why : "the bundle is not valid");
         else if (mp_bundle_id_hex(&u->b, hex), strcmp(hex, u->dl.id) != 0)
             dl_abort(u, "the bundle does not match its id", COUNT_SESSION);   /* it is a bundle, but not the one that was offered */
         else

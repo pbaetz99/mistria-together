@@ -35,6 +35,8 @@ static char ROOT[200];
 static uint8_t PUB[32];
 static node H, G;
 static mp_update HU, GU;
+static uint8_t SMALLB[8000];
+static size_t SMALLN;
 static uint8_t OKB[400000], OKB2[400000], BADSIG[400000], TAMPER[400000], RELAYB[400000], SCRATCH[400000];
 static size_t OKN, OKN2, BADSIGN, TAMPERN, RELAYN;
 static char OKID[65], OKID2[65];
@@ -310,6 +312,12 @@ static void build_bundles(void)
     memcpy(TAMPER, OKB, OKN);
     TAMPERN = OKN;
     TAMPER[OKN - 100] ^= 0xFF;   /* inside mod/gml/a.gml: the signature holds, the file hash does not */
+    const fx_file sm[] = {
+        { "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL },
+        { "mod/data/b.txt", "bee", 3, 0, NULL },
+    };
+    SMALLN = fx_build(SMALLB, sizeof SMALLB, &o, sm, 2);   /* a good signed bundle that is complete by the first window */
+    MP_CHECK(SMALLN > 0 && SMALLN < 28000);
     const fx_file r[] = {
         { "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL },
         { "relay/MomiMpRelay.exe", "MZ-relay", 8, 0, NULL },
@@ -561,7 +569,7 @@ static void test_bad_bundles(void)
     bad_case("seqlie", OKB, OKN, NULL, 9, 0, "1.0", 0, 32);                          /* the offer promised another seq */
     bad_case("verlie", OKB, OKN, NULL, 5, 0, "2.0", 0, 32);                          /* ... another version */
     bad_case("sizelie", OKB, OKN, NULL, 5, (int64_t)OKN + 900, "1.0", 0, 0);         /* ... another size */
-    bad_case("relayfmt", RELAYB, RELAYN, NULL, 5, 0, "1.0", 1, 32);                  /* the relay format is refused; the whole file is the bundle of its id: one try */
+    bad_case("relayfmt", RELAYB, RELAYN, NULL, 5, 0, "1.0", 0, 32);                  /* the relay format is refused: the header is the offer's word too, the session counts it */
     /* a piece corrupted in transit: the whole-file hash and the file hashes catch it; the file is not the bundle its id names */
     corrupt_piece = 20;
     bad_case("flip", OKB, OKN, OKID, 5, 0, "1.0", 0, 0);
@@ -579,6 +587,68 @@ static void test_bad_bundles(void)
     session(&G);
     feed_offer(&G, tid, 5, "1.0", (int64_t)TAMPERN);
     MP_CHECK(!G.u->have_offer);
+}
+
+/* A true file under its true id with a lying offer (seq, version, size) must not burn the id, whether the file is complete at the
+ * first look (a small bundle, or a part left by a dropped link) or not. */
+static void test_header_lie_not_bound(void)
+{
+    char sid[65];
+    idhex(SMALLB, SMALLN, sid);
+    bad_case("smallseq", SMALLB, SMALLN, NULL, 9, 0, "1.0", 0, 0);
+    bad_case("smallver", SMALLB, SMALLN, NULL, 5, 0, "2.0", 0, 0);
+    MP_CHECK(G.u->refusals == 1);
+    /* three lies in one session, then the honest offer in the next session is still taken */
+    NOW = 100000;
+    MP_CHECK(fresh(&G, &GU, "smalllies", "g") == MP_OK);
+    session(&G);
+    for (int i = 0; i < (int)MP_MAX_UPDATE_ATTEMPTS; i++) {
+        feed_offer(&G, sid, 9, "1.0", (int64_t)SMALLN);
+        NOW += 16000;
+        run_scripted(SMALLB, SMALLN, sid, 120000);
+    }
+    MP_CHECK(attempts_of(&G, sid) == 0 && !exists(under(&G, "attempts.txt")));
+    session(&G);
+    feed_offer(&G, sid, 5, "1.0", (int64_t)SMALLN);
+    MP_CHECK(G.u->have_offer);
+    /* a whole part file kept from before (resume) with a lying offer: the same */
+    for (int round = 0; round < (int)MP_MAX_UPDATE_ATTEMPTS; round++) {
+        NOW = 100000;
+        MP_CHECK(fresh(&G, &GU, "partlie", "g") == MP_OK);
+        char part[PLAT_PATH_MAX];
+        (void)plat_fs_mkdir(under(&G, "incoming"));   // may exist already
+        snprintf(part, sizeof part, "%s/%s.part", under(&G, "incoming"), OKID);
+        put_file(part, OKB, OKN);
+        session(&G);
+        feed_offer(&G, OKID, 9, "1.0", (int64_t)OKN);
+        NOW += 16000;
+        run_scripted(OKB, OKN, OKID, 120000);
+        MP_CHECK(!mp_update_downloading(G.u) && attempts_of(&G, OKID) == 0 && G.u->refusals == 1);
+    }
+}
+
+/* A failure that is being checked against its id keeps counting for the session when the partner cuts it short (gone, or a
+ * newer offer): otherwise a manipulated bundle could be fed again and again without ever reaching the limit. */
+static void test_idcheck_interrupted(void)
+{
+    for (int by_gone = 0; by_gone < 2; by_gone++) {
+        NOW = 100000;
+        MP_CHECK(fresh(&G, &GU, by_gone ? "idgone" : "idnewer", "g") == MP_OK);
+        session(&G);
+        feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+        NOW += 16000;
+        for (int i = 0; i < 4000 && !G.u->ext.idcheck; i++) {
+            NOW += 100;
+            mp_update_tick(G.u);
+            scripted_serve(&G, TAMPER, TAMPERN, OKID);
+        }
+        MP_CHECK(G.u->ext.idcheck);
+        if (by_gone)
+            feed_gone(&G, OKID);
+        else
+            feed_offer(&G, OKID2, 6, "1.0", (int64_t)OKN2);
+        MP_CHECK(G.u->refusals == 1 && attempts_of(&G, OKID) == 0);
+    }
 }
 
 /* A partner cannot use a real bundle's id to lock that bundle out: it offers the id and sends something else. */
@@ -1297,6 +1367,8 @@ int main(void)
     test_downgrade_vs_staged();
     test_bad_bundles();
     test_counter_poison();
+    test_header_lie_not_bound();
+    test_idcheck_interrupted();
     test_mod_manifest_mismatch();
     test_pieces();
     test_resume();
