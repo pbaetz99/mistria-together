@@ -14,7 +14,7 @@ Tests von heute. Spiel: Steam 2142790, Build 25915137, nativer Linux-Build.
 ## 0a. Stand 08.12.2026: S07 Hüllen gegen Wegsuche-Abstürze (Zweig v6/s07-huellen)
 
 - Ein Bewohner ohne Kartenweg bleibt jetzt stehen (im Raum des Spielers) oder springt ans Ziel; vorher stürzte die Joinerin in der Stadt ab. Eine sichtbare Figur, deren Daten in einem anderen Raum stehen, wird bei der Joinerin im nächsten Bild entfernt und vom Sync neu gesetzt.
-- Im Labor (Linux, zwei echte Spiele) vorher rot, nachher grün; Kosten 0,032 ms je Bild; Stresstest 12 von 14 bestanden, die zwei Ausfälle ließen sich nicht wiederholen.
+- Im Labor (Linux, zwei echte Spiele) vorher rot, nachher grün; Kosten 0,032 ms je Bild; Stresstest S1 und S9 je fünfmal alt und neu: die seltenen Ausfälle (je 1 von 5) gibt es auch ohne die Hülle, mit ihr 0 von 10.
 - Nicht geprüft: Windows; ein Bewohner auf eine gesperrte Zelle im selben Raum stürzt weiterhin ab (nur durch die Laborhilfe erzeugt). Bericht: `tests/lab/runs/2026-12-08-s07.md`.
 
 ## 1. Wie es funktioniert
