@@ -1,0 +1,26 @@
+// Lab helpers for the villager sync review (S33a, MpNpc.gml). Registered from MpLab.gml (mp_lab_register); the mod itself never calls them.
+
+function mp_lab_npc2_register() {
+    mmapi_debug_register_fn("mp_lab_npc_feed", mp_lab_npc_feed, { description: "S33a joiner: feed one host value as JSON through the real ingest (ns row without q, np row, npt event)" });
+    mmapi_debug_register_fn("mp_lab_npc_lpath", mp_lab_npc_lpath, { description: "S33a: the game's local path between two room points, and whether their cells are taken" });
+}
+
+// _kind "ns": _json is a row without its counter [i, loc, x, y, arrived, name, (dyn_index)]; "np": a probe row [i, x, y, cardinal, (anim)]
+// of this room; "npt": an event struct. Runs like mp_npc_apply / the event apply does, errors count in mp_npc_fail.
+function mp_lab_npc_feed(_kind, _json) {
+    var _st = mp_npc_st();
+    try {
+        var _v = json_parse(_json);
+        if _kind == "ns" { array_insert(_v, 0, _st.kq + 1); mp_npc_ingest(_st, _st.ktok, [_v]); }
+        else if _kind == "np" { mp_npc_ingest_p(_st, [_st.ktok, CURRENT_LOCATION_ID, [[_st.kpc + 1, 0, [_v], CURRENT_LOCATION_ID]]]); }
+        else if _kind == "npt" { mp_npc_on_hold(_v, 0); }
+        else { return "kind: ns, np or npt"; }
+    } catch (_e) { mp_npc_fail(_st, _e); return "fail " + string(_e); }
+    return { fails: _st.fails, off: _st.off, kq: _st.kq, kpc: _st.kpc, following: _st.nfol, guard: mp_npc_g().guard, gwhy: mp_npc_g().gwhy };
+}
+
+function mp_lab_npc_lpath(_x0, _y0, _x1, _y1) {
+    var _p = PATHFINDING.calculate_local_path(_x0, _y0, _x1, _y1, true);
+    return { ok: _p != undefined, err: string(PATHFINDING.last_error), taken0: PATHFINDING.get_local_position_is_taken(_x0 div 8, _y0 div 8),
+        taken1: PATHFINDING.get_local_position_is_taken(_x1 div 8, _y1 div 8), grid0: GRID.try_node_index_for_room_position(_x0, _y0) != undefined };
+}

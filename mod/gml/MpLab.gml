@@ -2094,6 +2094,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fh_feed", mp_lab_fh_feed, { description: "S49: hand a farmhand part to the world apply (path, seen, state, ep, forge kind)" });
         mmapi_debug_register_fn("mp_lab_fh_reset", mp_lab_fh_reset_lab, { description: "S49: mt_fh_reset as the title does" });
         mp_lab_fh2_register(); // S49-2a: her figure on its way to the host (MpLabFh2.gml)
+        mp_lab_npc2_register(); // S33a: villager sync review helpers (MpLabNpc2.gml)
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
