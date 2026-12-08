@@ -262,6 +262,8 @@ function mp_scan_grid(_force = false) {
         }
     }
 
+    mp_housing_diff_gone(prev, cur);
+
     var cur_keys = struct_get_names(cur.nodes);
     for (var i = 0; i < array_length(cur_keys); i++) {
         var k = cur_keys[i];

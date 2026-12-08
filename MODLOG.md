@@ -13,6 +13,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – stab/5.5: Fehler "failed to make small_coop" beim Joiner nach dem Coop-Bau (Labor 10)
+
+- Fehler: baut ein Spieler aus dem Bauplan das Gebaeude, steht beim anderen im Spielprotokoll `ERROR failed to make small_coop @ ...` (Grid.gml, load_objects), danach ein unnoetiger Welt-Neuabgleich ("bspawn: it does not fit here").
+- Ursache: der Bauplan liegt als Fuellteppiche (`BlueprintFiller`, `node_rug_id`) auf jeder Zelle; beim Bauen entfernt das Spiel sie (`erase_rug_node`). `mp_scan_grid` sendete die Ereignisse in der Reihenfolge Objekt weg, Objekt neu (`bspawn`), erst danach Teppich weg (`rgone`, `mp_housing_diff`): beim Partner lagen die Teppiche noch, `write_building_to_location` scheiterte (can_write_object_on_node, Teppich auf der Zelle).
+- Fix: `mp_housing_diff_gone` (MpHousing.gml) sendet die `rgone` vor den neuen Objekten (Aufruf in `mp_scan_grid`, MpMutations.gml); `mp_housing_diff` behaelt `rspawn` und Tische danach.
+- Nur Anzeige und ein Neuabgleich, kein Absturz, kein Datenverlust (hotfix=false).
+
 ## 08.12.2026 – stab/5.5: Handeinrichtung unter Windows (Laborfall L13, Windows-VM)
 
 - Fehler (VM-Lauf `win550-L13-r1`): (1) eine Hand-Verknüpfung im Autostart auf die 4.x-Exe im entpackten Paket (anderer Ordner) blieb nach der Umbenennung stehen: bei jeder Anmeldung die Windows-Abfrage zur heruntergeladenen Datei, und ein 4.x-Relay konnte neben dem neuen starten. (2) Setup.bat 5.5 löschte die Alt-Exe, obwohl ein HKCU-Run-Wert auf sie zeigte; der Wert zeigte danach ins Leere.
@@ -1283,3 +1290,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 08.12.2026 - stab/5.5 quest-both-toast-without-double-turn-in (Labor 8)
 - Ursache: `mp_prog_qown_settle` zeigte den Hinweis `quest_both` immer, auch wenn nichts zurueckzugeben war: bei einer Etappe ohne Gegenstaende und Gold, die beide Spieler selbst weiterschalten (Szene ohne Halten, Brief), steht dort "Your items and gold are back" ohne Wirkung. Das Zurueckgeben selbst war richtig.
 - Fix (MpProgress.gml): Hinweis nur, wenn `_rec.items` oder `_rec.gold` etwas zurueckgeben. Regel: ein Hinweis verspricht nie mehr, als die Funktion tut.
+
+### 08.12.2026 - stab/5.5 ghost-adjacent-blocks-station-e (Labor 10)
+- Regel: ein Ziel der Prompt-Wahl ohne E-Aktion (die Partnerfigur) darf kein Ziel mit E-Aktion verdraengen; `find_nearest_interactable` waehlt nur nach Abstand, der E-Druck geht dann ins Leere.
+- Ursache: `obj_mp_ghost` hat nur Throw/SecondaryInteract; stand sie naeher als Kueche, Werkbank, Tuer oder Truhe, gewann sie die Wahl und E tat nichts.
+- Fix (MpPartner.gml `mp_pick_takes_interact`, `mp_ghost_yields`): die Figur gibt auch nach, wenn die Wahl ohne sie eine verfuegbare E-Aktion hat. Preis: Kuss/Geben direkt an einer Station nicht mehr, die Station hat Vorrang.
