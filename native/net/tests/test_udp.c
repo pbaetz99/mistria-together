@@ -939,9 +939,360 @@ static void test_malformed_flood(void)
     sim_free(&s);
 }
 
+/* ---------------------------------------------------------------- real loopback sockets, one process */
+typedef struct real { mp_transport t; mp_udp_cfg cfg; void *mem; } real;
+typedef struct rrec { int connected, closed, why, final, pkts; uint32_t peer, len; uint8_t *msg; } rrec;
+
+static uint64_t fnv64(const uint8_t *d, size_t n)
+{
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ d[i]) * 1099511628211ULL;
+    return h;
+}
+
+static int real_open(real *r, const char *version)
+{
+    mp_udp_cfg_default(&r->cfg);
+    if (version)
+        r->cfg.version = version;
+    size_t need = mp_udp_mem_bytes(&r->cfg);
+    r->mem = aligned_alloc(16, need);
+    return r->mem && mp_udp_init(&r->t, r->mem, need, &r->cfg) == MP_OK;
+}
+
+static void real_free(real *r)
+{
+    free(r->mem);
+    free(r);
+}
+
+static void real_step(real *r, unsigned wait_ms)
+{
+    plat_sock s[2];
+    unsigned n = r->t.ops->socks(&r->t, s, 2);
+    plat_udp_wait(s, n, wait_ms);
+    r->t.ops->tick(&r->t, plat_mono_ms());
+}
+
+static void real_poll(real *r, rrec *o)
+{
+    mp_tr_event ev;
+    while (r->t.ops->next(&r->t, &ev)) {
+        if (ev.type == MP_EV_CONNECTED) {
+            o->connected++;
+            o->peer = ev.peer;
+        } else if (ev.type == MP_EV_CLOSED) {
+            o->closed++;
+            o->why = ev.why;
+            o->final = ev.final;
+        } else if (ev.type == MP_EV_PACKET) {
+            o->pkts++;
+            free(o->msg);
+            o->msg = malloc(ev.len);
+            memcpy(o->msg, ev.data, ev.len);
+            o->len = ev.len;
+        }
+    }
+}
+
+/* both transports in turns until done() or ms passed */
+static int real_run(real *a, rrec *ar, real *b, rrec *br, int (*done)(const rrec *, const rrec *), unsigned ms)
+{
+    uint64_t end = plat_mono_ms() + ms;
+    for (;;) {
+        real_step(a, 2);
+        real_step(b, 2);
+        real_poll(a, ar);
+        real_poll(b, br);
+        if (done(ar, br))
+            return 1;
+        if (plat_mono_ms() > end)
+            return 0;
+    }
+}
+
+static int both_up(const rrec *a, const rrec *b) { return a->connected && b->connected; }
+static int b_got(const rrec *a, const rrec *b) { (void)a; return b->pkts >= 1; }
+static int a_got(const rrec *a, const rrec *b) { (void)b; return a->pkts >= 1; }
+static int a_closed(const rrec *a, const rrec *b) { (void)b; return a->closed >= 1; }
+
+static void test_real_sockets(void)
+{
+    static const char key[] = "real-socket-key";
+    MP_CHECK(plat_net_init() == MP_OK);
+    real *h = calloc(1, sizeof *h), *j = calloc(1, sizeof *j), *x = calloc(1, sizeof *x);
+    MP_CHECK(real_open(h, NULL) && real_open(j, NULL) && real_open(x, NULL));
+    rrec hr, jr;
+    memset(&hr, 0, sizeof hr);
+    memset(&jr, 0, sizeof jr);
+    plat_addr lo;
+    unsigned port = 20000u + (unsigned)getpid() % 20000u, tries = 0;
+    int r;
+    do {   /* the port may be taken by someone else */
+        MP_CHECK(plat_addr_parse("127.0.0.1", (uint16_t)port, &lo) == MP_OK);
+        mp_tr_target at = target_of(lo);
+        r = h->t.ops->listen(&h->t, &at, key, sizeof key - 1);
+        if (r != MP_OK)
+            port++;
+    } while (r != MP_OK && ++tries < 20);
+    MP_CHECK(r == MP_OK);
+    h->t.ops->set_room(&h->t, 1);
+    {
+        mp_tr_target at = target_of(lo);
+        MP_CHECK(x->t.ops->listen(&x->t, &at, key, sizeof key - 1) == MP_E_IO);   /* the port is taken */
+        MP_CHECK(h->t.ops->listen(&h->t, &at, key, sizeof key - 1) == MP_E_STATE);
+        mp_tr_target to = target_of(lo);
+        MP_CHECK(j->t.ops->connect(&j->t, &to, key, sizeof key - 1) == MP_OK);
+    }
+    MP_CHECK(real_run(h, &hr, j, &jr, both_up, 5000));
+    uint32_t big = 200u * 1024u;
+    uint8_t *m = malloc(big);
+    fill(m, big, 0x31);
+    MP_CHECK(h->t.ops->send(&h->t, hr.peer, MP_SEND_STATE, m, big) == MP_OK);
+    MP_CHECK(real_run(h, &hr, j, &jr, b_got, 5000));
+    MP_CHECK(jr.len == big && same_pattern(jr.msg, big, 0x31));
+    fill(m, big / 2, 0x77);
+    MP_CHECK(j->t.ops->send(&j->t, jr.peer, MP_SEND_CONTROL, m, big / 2) == MP_OK);
+    MP_CHECK(real_run(h, &hr, j, &jr, a_got, 5000));
+    MP_CHECK(hr.len == big / 2 && same_pattern(hr.msg, big / 2, 0x77));
+    j->t.ops->stop(&j->t);
+    MP_CHECK(real_run(h, &hr, j, &jr, a_closed, 3000));
+    MP_CHECK(hr.closed == 1 && hr.why == MP_WHY_REMOTE);
+    h->t.ops->stop(&h->t);
+    free(m);
+    free(hr.msg);
+    free(jr.msg);
+    real_free(h);
+    real_free(j);
+    real_free(x);
+}
+
+/* ---------------------------------------------------------------- helper modes for tests/interop_udp.sh and CNetUdpTests.cs */
+#define SAY(...) do { printf(__VA_ARGS__); fflush(stdout); } while (0)
+
+typedef struct peer_opts {
+    int host, room, attempts, close_after, echo;
+    unsigned port, seconds;
+    const char *ip, *key, *send_file, *version;
+} peer_opts;
+
+static uint8_t *read_file(const char *path, uint32_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *b = malloc(n > 0 ? (size_t)n : 1u);
+    if (!b || (n > 0 && fread(b, 1, (size_t)n, f) != (size_t)n)) {
+        fclose(f);
+        free(b);
+        return NULL;
+    }
+    fclose(f);
+    *len = (uint32_t)n;
+    return b;
+}
+
+static int parse_peer(int argc, char **argv, peer_opts *o)
+{
+    int i = 2;
+    memset(o, 0, sizeof *o);
+    o->room = 1; o->attempts = 1; o->seconds = 60; o->ip = "127.0.0.1";
+    if (argc < 5)
+        return 0;
+    o->host = strcmp(argv[i++], "host") == 0;
+    if (!o->host)
+        o->ip = argv[i++];
+    o->port = (unsigned)atoi(argv[i++]);
+    o->key = argv[i++];
+    for (; i < argc; i++) {
+        const char *a = argv[i];
+        if (!strcmp(a, "--echo"))
+            o->echo = 1;
+        else if (i + 1 >= argc)
+            return 0;
+        else if (!strcmp(a, "--send")) o->send_file = argv[++i];
+        else if (!strcmp(a, "--room")) o->room = atoi(argv[++i]);
+        else if (!strcmp(a, "--version")) o->version = argv[++i];
+        else if (!strcmp(a, "--attempts")) o->attempts = atoi(argv[++i]);
+        else if (!strcmp(a, "--close-after")) o->close_after = atoi(argv[++i]);
+        else if (!strcmp(a, "--seconds")) o->seconds = (unsigned)atoi(argv[++i]);
+        else return 0;
+    }
+    return o->port > 0 && o->port < 65536;
+}
+
+static int peer_start(real *r, const peer_opts *o, const void *key, size_t key_len)
+{
+    plat_addr a;
+    if (plat_net_init() != MP_OK || plat_addr_parse(o->ip, (uint16_t)o->port, &a) != MP_OK)
+        return 0;
+    mp_tr_target t = target_of(a);
+    if (o->host) {
+        if (r->t.ops->listen(&r->t, &t, key, key_len) != MP_OK)
+            return 0;
+        r->t.ops->set_room(&r->t, o->room);
+        return 1;
+    }
+    return r->t.ops->connect(&r->t, &t, key, key_len) == MP_OK;
+}
+
+static int run_peer(int argc, char **argv)
+{
+    peer_opts o;
+    uint32_t send_len = 0;
+    uint8_t *send_buf = NULL;
+    real *r = calloc(1, sizeof *r);
+    if (!parse_peer(argc, argv, &o) || !real_open(r, o.version) || !peer_start(r, &o, o.key, strlen(o.key))) {
+        fprintf(stderr, "usage: test_udp --peer host PORT KEY | join IP PORT KEY [--send FILE] [--room 0|1] [--version V] [--attempts N] "
+                        "[--close-after N] [--echo] [--seconds N]\n");
+        return 2;
+    }
+    if (o.send_file && !(send_buf = read_file(o.send_file, &send_len))) {
+        fprintf(stderr, "cannot read %s\n", o.send_file);
+        return 2;
+    }
+    SAY("READY\n");
+    uint64_t end = plat_mono_ms() + 1000ull * o.seconds;
+    int got = 0, left = o.attempts;
+    for (;;) {
+        real_step(r, 10);
+        mp_tr_event ev;
+        while (r->t.ops->next(&r->t, &ev)) {
+            if (ev.type == MP_EV_CONNECTED) {
+                SAY("CONNECTED\n");
+                if (send_buf && r->t.ops->send(&r->t, ev.peer, MP_SEND_STATE, send_buf, send_len) == MP_OK)
+                    SAY("SENT %u %016llx\n", send_len, (unsigned long long)fnv64(send_buf, send_len));
+            } else if (ev.type == MP_EV_PACKET) {
+                got++;
+                SAY("PACKET %u %016llx\n", ev.len, (unsigned long long)fnv64(ev.data, ev.len));
+                if (o.close_after && got >= o.close_after) {
+                    r->t.ops->close(&r->t, ev.peer, 0);
+                    SAY("CLOSING\n");
+                } else if (o.echo) {
+                    r->t.ops->send(&r->t, ev.peer, MP_SEND_STATE, ev.data, ev.len);
+                }
+            } else if (ev.type == MP_EV_CLOSED) {
+                SAY("CLOSED %d %d\n", ev.why, ev.final);
+                if (o.host)
+                    continue;
+                if (ev.final || --left <= 0) {
+                    real_step(r, 50);   /* lets a goodbye of our own go out */
+                    return 0;
+                }
+                peer_start(r, &o, o.key, strlen(o.key));
+            }
+        }
+        if (plat_mono_ms() > end) {
+            SAY("TIMEOUT\n");
+            return 3;
+        }
+    }
+}
+
+/* a UDP forwarder on loopback: LISTEN_PORT <-> TARGET_PORT, loss and duplicates both ways, packets delayed 0..40 ms (so reordered) */
+typedef struct dpkt { uint64_t due; uint16_t len; uint8_t dir, used; uint8_t d[1500]; } dpkt;
+#define DQ 8192
+
+typedef struct proxy {
+    plat_sock listen_sock, up_sock;
+    plat_addr client, target;
+    int have_client, loss;
+    uint64_t rng;
+    dpkt *q;
+} proxy;
+
+static uint64_t proxy_rnd(proxy *p)
+{
+    p->rng ^= p->rng << 13; p->rng ^= p->rng >> 7; p->rng ^= p->rng << 17;
+    return p->rng;
+}
+
+static void proxy_queue(proxy *p, int dir, const uint8_t *d, size_t len, uint64_t now)
+{
+    if ((int)(proxy_rnd(p) % 100) < p->loss)
+        return;
+    int copies = 1 + ((int)(proxy_rnd(p) % 100) < 2);
+    for (int c = 0; c < copies; c++)
+        for (int k = 0; k < DQ; k++) {
+            dpkt *q = &p->q[k];
+            if (q->used)
+                continue;
+            q->used = 1; q->dir = (uint8_t)dir; q->len = (uint16_t)len;
+            q->due = now + proxy_rnd(p) % 41u;
+            memcpy(q->d, d, len);
+            break;
+        }
+}
+
+static void proxy_read(proxy *p, const plat_sock *s, int dir, uint64_t now)
+{
+    uint8_t buf[1500];
+    for (int n = 0; n < 256; n++) {
+        plat_addr from;
+        long r = plat_udp_recv(s, &from, buf, sizeof buf);
+        if (r == MP_E_AGAIN)
+            return;
+        if (r <= 0)
+            continue;
+        if (dir == 0) {
+            p->client = from;
+            p->have_client = 1;
+        } else if (!p->have_client) {
+            continue;
+        }
+        proxy_queue(p, dir, buf, (size_t)r, now);
+    }
+}
+
+static int run_proxy(int argc, char **argv)
+{
+    if (argc < 5) {
+        fprintf(stderr, "usage: test_udp --proxy LISTEN_PORT TARGET_PORT LOSS_PERCENT [SEED]\n");
+        return 2;
+    }
+    proxy *p = calloc(1, sizeof *p);
+    p->q = calloc(DQ, sizeof *p->q);
+    p->loss = atoi(argv[4]);
+    p->rng = (argc > 5 ? strtoull(argv[5], NULL, 10) : 1ull) * 0x9E3779B97F4A7C15ULL | 1ull;
+    plat_addr la, any;
+    if (plat_net_init() != MP_OK || plat_addr_parse("127.0.0.1", (uint16_t)atoi(argv[2]), &la) != MP_OK ||
+        plat_addr_parse("127.0.0.1", (uint16_t)atoi(argv[3]), &p->target) != MP_OK || plat_addr_parse("127.0.0.1", 0, &any) != MP_OK ||
+        plat_udp_open(&p->listen_sock, &la) != MP_OK || plat_udp_open(&p->up_sock, &any) != MP_OK) {
+        fprintf(stderr, "proxy: cannot open the sockets\n");
+        return 2;
+    }
+    SAY("READY\n");
+    uint64_t end = plat_mono_ms() + 300000u;
+    while (plat_mono_ms() < end) {
+        plat_sock w[2] = { p->listen_sock, p->up_sock };
+        plat_udp_wait(w, 2, 2);
+        uint64_t now = plat_mono_ms();
+        proxy_read(p, &p->listen_sock, 0, now);
+        proxy_read(p, &p->up_sock, 1, now);
+        for (int k = 0; k < DQ; k++) {
+            dpkt *q = &p->q[k];
+            if (!q->used || q->due > now)
+                continue;
+            q->used = 0;
+            if (q->dir == 0)
+                plat_udp_send(&p->up_sock, &p->target, q->d, q->len);
+            else
+                plat_udp_send(&p->listen_sock, &p->client, q->d, q->len);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    (void)argc; (void)argv;
+    if (argc > 1 && !strcmp(argv[1], "--peer"))
+        return run_peer(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--proxy"))
+        return run_proxy(argc, argv);
     test_connect_and_talk();
     test_wrong_version();
     test_update_door_is_silent();
@@ -959,5 +1310,6 @@ int main(int argc, char **argv)
     test_preproof_rules();
     test_violation_after_proof();
     test_malformed_flood();
+    test_real_sockets();
     return mp_test_done("test_udp");
 }
