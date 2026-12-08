@@ -40,9 +40,9 @@ function mp_extd_log(_what, _e = undefined) {
 function mp_extd_fact(_n) { return T2R.read(_n) == true; }
 function mp_extd_fixed() { return mp_extd_fact(MPD_FACT_FIXED); }
 
-// Both games carry the same extension (solo: yes). A linked partner with another ext is no partner (mp_ext_partner_ok).
+// The switch is on (MpExt.gml) and both games carry the same extension (solo: yes). A linked partner with another ext is no partner (mp_ext_partner_ok).
 function mp_extd_compat() {
-    if mp_ext_id() == "" { return false; }
+    if !mp_ext_on() || mp_ext_id() == "" { return false; }
     if mt_role() == "off" || !mp_partner_connected() { return true; }
     return is_struct(global.mp_partner) && string(global.mp_partner[$ "ext"] ?? "") == mp_ext_id();
 }
@@ -94,9 +94,9 @@ function mp_extd_register() {
     try {
         LETTERS.insert(MPD_LETTER, {
             name: MPD_LETTER, subject: local_wrap("Placeholder: An old road"), npc_key: "adeline", npc: try_string_to_npc_id("adeline"),
-            body_key: local_wrap("Placeholder: Dear Ari, I found an old road out of town, closed for years. Meet me at the gate at the edge of town."),
+            body_key: local_wrap("Placeholder: Dear [Ari], I found an old road out of town, closed for years. Meet me at the gate at the edge of town."),
             can_repeat: false, items: List(), quest_to_start: MPD_Q, quest_to_progress: undefined,
-            requirements: parse_requirements({ completed_quest: { quest: "repair_the_bridge", days_after: 3 } }),
+            requirements: parse_requirements({ completed_quest: { quest: "repair_the_bridge", days_after: 3 }, world_fact_is: { mt_ext_on: true } }),
         });
         mp_extd_log("letter registered");
     } catch (_e) { mp_extd_log("letter", _e); }
@@ -232,7 +232,7 @@ function mp_extd_tick() {
     if !_x.reg || MIST == undefined || !instance_exists(obj_ari) { return; }
     if !_x.labreg { _x.labreg = true; mmapi_debug_register_fn("mp_lab_dorf", mp_lab_dorf, { description: "slice 1 AP1 village road: status / bridge / mail / q / tp / add / dep / box / gate / scene / reset" }); }
     if ++_x.f % MPD_POLL != 0 { return; }
-    try { mp_extd_gate_step(); mp_extd_foreman_step(); mp_extd_step(); } catch (_e) { mp_extd_log("tick", _e); }
+    try { mp_extd_gate_step(); if mp_ext_on() { mp_extd_foreman_step(); mp_extd_step(); } } catch (_e) { mp_extd_log("tick", _e); }
 }
 
 // ---------------------------------------------------------------- lab

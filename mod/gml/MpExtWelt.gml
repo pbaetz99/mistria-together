@@ -80,7 +80,7 @@ function mp_xf_fish(_dx = 0, _dy = 0) {
 
 // ---- mood: world fact mt_s1_mood (synced like any fact) switches the town music
 function mp_xf_music(_value, _ctx) {
-    if T2R.read("mt_s1_mood") == true { return global.mp_xf.music; }
+    if mp_ext_on() && T2R.read("mt_s1_mood") == true { return global.mp_xf.music; }
     return _value;
 }
 
@@ -192,7 +192,7 @@ function mp_w_on_room(_ctx) {
     var _k = struct_get_names(_w.mon);
     for (var _i = 0; _i < array_length(_k); _i++) { _w.mon[$ _k[_i]].inst = undefined; }
     try {
-        if CURRENT_LOCATION_ID != mp_w_area() || !instance_exists(obj_ari) { return; }
+        if CURRENT_LOCATION_ID != mp_w_area() || !instance_exists(obj_ari) || !mp_ext_on() { return; }
         _w.here = true;
         var _id = string_to_monster_id("zz_mt_sapling");
         for (var _i = 1; _i <= 2; _i++) {

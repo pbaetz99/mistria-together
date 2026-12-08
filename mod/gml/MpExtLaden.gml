@@ -60,7 +60,7 @@ function mp_xl_pt(_name) { return trellis_point_location_position(MP_EXT_HOME + 
 
 function mp_xl_tick() {
     static _f = 0, _was = false, _pt = undefined;
-    if !instance_exists(obj_ari) { return; }
+    if !instance_exists(obj_ari) || !mp_ext_on() { return; }
     var _in = CURRENT_LOCATION_ID == string_to_location_id(MP_EXT_HOME), _arrived = _in && !_was;
     _was = _in;
     if !_in { return; }

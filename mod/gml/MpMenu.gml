@@ -56,10 +56,14 @@ function mt_config_ensure_loaded() {
     var _npc_sync = _src[$ "npc_sync3"];
     if (typeof(_npc_sync) != "bool") { _npc_sync = true; }
 
+    // Key ext_test: the extension (MpExt.gml) is a proof of work and stays off unless the player turns it on; the host decides.
+    var _ext_test = _src[$ "ext_test"];
+    if (typeof(_ext_test) != "bool") { _ext_test = false; }
+
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, ext_test: _ext_test, diag_reports: _diag };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -78,6 +82,7 @@ function mt_config_ensure_loaded() {
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.npc_sync      = _npc_sync;
+    _rt.ext_test      = _ext_test;
     _rt.diag_reports  = _diag;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
@@ -172,6 +177,23 @@ function mt_toggle_npc_sync() {
     var _rt = __mt_runtime();
     _rt.npc_sync         = !mt_npc_sync_enabled();
     _rt.config.npc_sync3 = _rt.npc_sync;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// Extension (test) (MpExt.gml): off unless set (config key ext_test). Solo and the host decide; the joiner shows what the host's world says.
+function mt_ext_test_enabled() {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    if (_rt.role == "join") { return mp_ext_on(); }
+    return (_rt[$ "ext_test"] == true);
+}
+
+// Not for the joiner: the host's switch counts. The world fact follows within half a second (mp_ext_tick).
+function mt_toggle_ext_test() {
+    if (mt_role() == "join") { return; }
+    var _rt = __mt_runtime();
+    _rt.ext_test         = !mt_ext_test_enabled();
+    _rt.config.ext_test  = _rt.ext_test;
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
@@ -888,6 +910,9 @@ function mt_open_category() {
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_invite_friend")), MT_ROW, true).set_tap_callback(mp_invite_open, []);
     }
     if (_role != "off")  { mt_checkbox_row(_menu, "row_show_status", mt_indicator_enabled, mt_toggle_indicator); }
+    // Also while playing solo; the joiner sees the host's choice and cannot change it.
+    mt_checkbox_row(_menu, "row_ext_test", mt_ext_test_enabled, mt_toggle_ext_test, _role != "join");
+    _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "join") ? "note_ext_test_join" : "note_ext_test")), MT_NOTE_ROW, false);
     if (_role != "off")  {
         mt_checkbox_row(_menu, "row_npc_sync", mt_npc_sync_enabled, mt_toggle_npc_sync, _role == "host");
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), MT_NOTE_ROW, false);

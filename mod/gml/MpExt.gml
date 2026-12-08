@@ -12,7 +12,7 @@
 #macro MP_EXT_NONE   "-"   // "noted" before any mismatch toast; a partner without the field reads as "", which must differ from it
 #macro MP_EXT_POLL   30
 
-global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE };
+global.mp_ext = global[$ "mp_ext"] ?? { f: 0, err: [], noted: MP_EXT_NONE, on: false, fresh: false };
 
 // What this game reports as "ext" (mp_lab_ext_fake "" = a build without the extension).
 function mp_ext_id() { return global[$ "mp_lab_ext"] ?? (MP_EXT_ID + ":" + string(LocationId.LEN)); }
@@ -21,6 +21,22 @@ function mp_ext_log(_what, _e = undefined) {
     var _s = "[MT] ext: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
     if _e != undefined && array_length(global.mp_ext.err) < 4 { array_push(global.mp_ext.err, _s); }
+}
+
+// The switch as the running game sees it: the world fact mt_ext_on, cached at each poll (a script that runs every frame must not ask T2R).
+// False while no game is loaded. Every runtime part of the extension asks this; quests and scenes stay registered either way.
+function mp_ext_on() { return global.mp_ext.on; }
+
+// Only solo play and the host decide (the config key ext_test, MpMenu.gml) and write the fact, which syncs like any fact;
+// the joiner follows it, also in a solo game afterwards, when her own config decides again.
+function mp_ext_refresh() {
+    var _x = global.mp_ext, _fact = T2R.read(MP_EXT_FACT_ON) == true;
+    if mt_role() != "join" {
+        var _want = mt_ext_test_enabled();
+        if _fact != _want { T2R.write(MP_EXT_FACT_ON, _want); _fact = _want; mp_ext_log("switch " + (_want ? "on" : "off")); }
+    }
+    _x.on = _fact;
+    _x.fresh = true;
 }
 
 // The quest the player is on, if its current stage is complete (every donation box of the stage exists and the requirements hold), else undefined.
@@ -68,9 +84,11 @@ function mp_ext_snapshot_ok(_snap) {
 }
 
 function mp_ext_tick() {
-    mp_exfg_tick();
     var _x = global.mp_ext;
-    if ++_x.f % MP_EXT_POLL != 0 || MIST == undefined || !instance_exists(obj_ari) { return; }
+    if MIST == undefined || !instance_exists(obj_ari) { _x.on = false; _x.fresh = false; return; }
+    if !_x.fresh || ++_x.f % MP_EXT_POLL == 0 { try { mp_ext_refresh(); } catch (_e) { _x.on = false; _x.fresh = true; mp_ext_log("switch", _e); } }
+    if !_x.on { return; }
+    mp_exfg_tick();
+    if _x.f % MP_EXT_POLL != 0 { return; }
     try { mp_w_tick(); } catch (_e) { mp_ext_log("tick", _e); }
 }
-

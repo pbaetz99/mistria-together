@@ -78,9 +78,9 @@ function mp_exs_register() {
         _its.push({ item: _bread, count: 2, listing: Listing.Item(_bread, undefined, 2) });
         LETTERS.insert(MPS_LETTER2, {
             name: MPS_LETTER2, subject: local_wrap("Welcome to the hamlet"), npc_key: "adeline", npc: try_string_to_npc_id("adeline"),
-            body_key: local_wrap("Dear Ari, thank you for opening the road. Please come by the hamlet and say hello to everyone. I have put two loaves from our oven in with this letter."),
+            body_key: local_wrap("Dear [Ari], thank you for opening the road. Please come by the hamlet and say hello to everyone. I have put two loaves from our oven in with this letter."),
             can_repeat: false, items: _its, quest_to_start: MPS_Q_HELLO, quest_to_progress: undefined,
-            requirements: parse_requirements({ completed_quest: { quest: MPD_Q, days_after: 1 } }),
+            requirements: parse_requirements({ completed_quest: { quest: MPD_Q, days_after: 1 }, world_fact_is: { mt_ext_on: true } }),
         });
         mp_exs_log("letter registered");
     } catch (_e) { mp_exs_log("letter", _e); }
@@ -93,7 +93,7 @@ function mp_exs_board_register() {
     _x.board_reg = true;
     mp_exs_known_quests();
     var _n = [MPS_Q_HERBS, MPS_Q_PARCEL];
-    for (var _i = 0; _i < 2; _i++) { REQUEST_BOARD_ENTRIES.insert(_n[_i], { randomly_selected: false, requirements: parse_requirements({ completed_quest: MPD_Q }) }); }
+    for (var _i = 0; _i < 2; _i++) { REQUEST_BOARD_ENTRIES.insert(_n[_i], { randomly_selected: false, requirements: parse_requirements({ completed_quest: MPD_Q, world_fact_is: { mt_ext_on: true } }) }); }
     mp_exs_log("board entries registered");
 }
 
@@ -245,7 +245,7 @@ function mp_exs_tick() {
     if !_x.reg || MIST == undefined || !instance_exists(obj_ari) { return; }
     if !_x.labreg { _x.labreg = true; mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "slice 1 AP5 village story: status / start / reset / fallback / plate / mail / scene / fact / sprite" }); }
     if !_x.hooked { _x.hooked = true; try { mmapi_filter("dialogue.speaker", mp_exs_speaker); } catch (_e) { mp_exs_log("hook", _e); } }
-    if ++_x.f % MPS_POLL != 0 { return; }
+    if ++_x.f % MPS_POLL != 0 || !mp_ext_on() { return; }
     try { mp_exs_board_register(); mp_exs_board_topup(); mp_exs_village_step(); mp_exs_hello_step(); mp_exs_heart_step(); } catch (_e) { mp_exs_log("tick", _e); }
 }
 
