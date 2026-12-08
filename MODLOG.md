@@ -1219,3 +1219,5 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Regel Labor: `mp_lab_clock_stop` und `mp_lab_role` immer mit Argument; abgeschlossene Quests nie neu starten, erst aus `completed` nehmen; nach Quests kommt je Spieler ein Abschlussfenster (Escape).
 - Ungeprüft: Regression QL/Q, QS7(a), echte Gleichzeitigkeit. Fest-Quests (Aufgabe 3) warten auf Tor E15.
 - REFINE LATER: Hinweis „same quest step“ wurde nicht fotografiert; Bild QS8 ersetzen.
+- Review 08.12.2026: Befund 2 (stumme Abweisung) behoben: Toast `quest_stale` ("This quest step is already done. Nothing was handed in."), Bild gesehen. Befund 3 (Eingang `st` ungeprüft) behoben: ganze Zahl von 1 bis Etappenzahl, sonst nichts; rot gemessen (1.5, 99999), grün. Befund 1 (Regression) gemessen: QL1, QL3, QL4, Q1, Q2, Q6 grün (`tests/lab/TESTS.md`, TR5/TR6). Befund 4 bleibt REFINE LATER. Offen: Q3, Q4, Q5, Q7, QL2, QL5, QL6, Story-Teil, QS7(a).
+- Hinweis: nach einer Weltkopie beim Wiederbeitritt zeigt ein noch offenes Abgabefenster ebenfalls "already done" (Objekt ersetzt, Etappe gleich); nichts geht verloren.
