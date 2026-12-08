@@ -113,9 +113,7 @@ They are included in `MistriaTogether.slnx` and therefore run with the normal so
 
 Project: `MistriaTogether.Relay.StressTests`
 
-Note: these scenarios connect four or more clients and predate the two-player limit (`RelayLimits.MaxPlayers`); they fail until they are reduced to one client.
-
-Stress tests launch multiple real relay clients and apply sustained rapid state updates, repeated reconnects, and higher client counts. They are deliberately excluded from `MistriaTogether.slnx` so routine builds and test runs remain fast and deterministic.
+Stress tests launch real relay processes (one host, one joiner, as the two-player limit allows) and apply sustained rapid state updates, repeated reconnects, and a rejected second joiner. They are deliberately excluded from `MistriaTogether.slnx` so routine builds and test runs remain fast and deterministic.
 
 Run the stress profile explicitly:
 
@@ -123,23 +121,21 @@ Run the stress profile explicitly:
 dotnet test MistriaTogether.Relay.StressTests/MistriaTogether.Relay.StressTests.csproj --filter Category=Stress
 ```
 
-The default profile runs five scenarios:
+The default profile runs six scenarios:
 
-- Four clients with 500 updates per client
-- Five client reconnect cycles
-- Eight clients with 2,000 updates per client
-- Four clients while repeatedly locking their `remote.json` files to simulate slow filesystem consumers
-- A 30-second two-client soak run with continuous state updates
+- One joiner with 500 updates
+- Five joiner reconnect cycles
+- One joiner with 2,000 updates
+- One joiner while repeatedly locking its `remote.json` to simulate a slow filesystem consumer
+- A 30-second soak run with continuous state updates in both directions
+- A second joiner is rejected (`session_full`) while the first keeps running under load
 
 Configure the profiles with environment variables:
 
 ```powershell
-$env:MOMI_STRESS_CLIENTS = "8"
 $env:MOMI_STRESS_UPDATES = "2000"
 $env:MOMI_STRESS_RECONNECTS = "10"
-$env:MOMI_STRESS_HIGH_CLIENTS = "12"
 $env:MOMI_STRESS_HIGH_UPDATES = "5000"
-$env:MOMI_STRESS_SLOW_CLIENTS = "6"
 $env:MOMI_STRESS_SLOW_UPDATES = "1000"
 $env:MOMI_STRESS_SOAK_SECONDS = "60"
 dotnet test MistriaTogether.Relay.StressTests/MistriaTogether.Relay.StressTests.csproj --filter Category=Stress
