@@ -206,6 +206,32 @@ Stack.
   ein Absturz aus einer früheren Sitzung geht an die nächste Partnerin. Die Weltkopie hat keine Frist für eine Sende- oder
   Empfangsphase, die nie endet.
 
+## Figur der Joinerin (`figure.*`, Paketart 6 in `codec.*`; Plan S13, `docs/PLAN-HOSTSAVE.md` Abschnitte 3 und 5)
+
+Ein Abschnitt ihrer Figur reist als Paketart 6 `FigurePart` zum Host: rohes UTF-8-JSON, 1 Byte bis 256 KiB, nur Joinerin an
+Host. Wie im Relay (`Figure/FigureParts.cs`, `RelayPacketCodec.cs`) und noch nicht an die Sitzung angeschlossen (S17).
+
+- `codec.*`: `MP_PKT_FIGURE`, `mp_codec_enc_figure`, der Fall in `mp_codec_decode` (leer `MP_E_FORMAT`, über 256 KiB
+  `MP_E_LIMIT`). Ein Netzteil oder Relay von vor der Paketart 6 verwirft sie als unbekannte Art.
+- `figure.c`, `mp_figure_accept`: was ein Host nimmt, in der Reihenfolge von `FigureInbox.Refusal`: Richtung (eine Joinerin
+  nimmt nie ein Figurenpaket), Art und Größe, gebundene Partnerin, Rate (4 je Sekunde nach einem Stoß von 16, vor dem Lesen des
+  JSON gezählt), ein JSON-Objekt mit höchstens 16 Ebenen. **Den Inhalt prüft der Mod**, das Netzteil nur Größe und Tiefe.
+- `mp_figure_key`: der Schlüssel, unter dem der Host ihre Figur ablegt (`peer_key` im Status), als reine Funktion:
+  `s:` + die ersten 32 Hex-Zeichen von HMAC-SHA256(Salz, `steam:` + SteamID64), ohne Steam `c:` + Installationskennung. Über
+  Steam ohne Salz gibt es keinen Schlüssel. **SteamID und Salz gehören dem Aufrufer und erreichen nie Log, Status oder Bericht**;
+  vom Schlüssel höchstens die ersten 4 Hex-Zeichen. `figure.c` loggt nichts und wischt, was es auf den Stack legte.
+- Abweichungen vom Relay, alle strenger oder ohne Wirkung: kaputtes UTF-8 und einzelne Surrogate werden abgelehnt (`json.h`);
+  die Rate rechnet in ganzen Millisekunden und Tausendsteln statt mit Gleitkomma (der Windows-Bau hat keins).
+- Für S17 und S12: genommene Teile samt Schlüssel an den Mod reichen (im Relay `fh_in.json`), dabei höchstens
+  `MP_MAX_FIGURE_QUEUED` halten; als Joinerin die Liste des Mods holen und ein Teil je `MP_FIGURE_SEND_MIN_MS` senden, beim
+  Verlassen den Rest auf einmal; das Salz kommt über den Steuerkanal, die SteamID aus der Steam-Schicht; `mp_figure_key` einmal
+  je Sitzung mit der ersten Kennung rufen, eine später genannte Kennung ändert den Schlüssel nicht. `mp_figure_rx` einmal je
+  Host-Lauf anlegen, nicht je Verbindung (sonst kauft ein Neuverbinden einen neuen Stoß).
+- Prüfung: `tests/test_figure.c` gegen `tests/golden/figure.txt` (vom Relay selbst, `tests/golden/gen/FigureGolden.cs`: Paketbytes,
+  Grenzen, Urteile von `FigureInbox`, Ratenfolge, Schlüssel mit Attrappen-IDs), `fuzz/fuzz_figure.c` mit Korpus; `test_figure`
+  steht in `WTESTS`. `figure.txt` allein neu erzeugen: Generator in einen leeren Ordner schreiben lassen
+  (`dotnet run -c Release -- <ordner>`) und nur diese Datei übernehmen (Falle bei `diag.txt`, siehe oben).
+
 ## Gemeinsame Header: `mpnet.h` und `session.h`
 
 Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge und zieht
