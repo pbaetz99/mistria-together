@@ -2121,6 +2121,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_text_w", mp_lab_text_w, { description: "S35: width of a text in the UI font, tab icon width of a page" });
         mmapi_debug_register_fn("mp_lab_map_pins", mp_lab_map_pins, { description: "S35: pins per hub and tab colours of the open map (S34 regression)" });
         mmapi_debug_register_fn("mp_lab_map_cost", mp_lab_map_cost, { description: "S35: microseconds to read the entries, build the list, run one think" });
+        mmapi_debug_register_fn("mp_lab_map_places", mp_lab_map_places, { description: "S35: every named location with its page, hub and list row (from LOCATIONS and MAP_HUBS)" });
+        mmapi_debug_register_fn("mp_lab_map_slots", mp_lab_map_slots, { description: "S35: positions of the icons of a hub of the shown page, the list's arrow left out" });
         mmapi_debug_register_fn("mp_lab_nodes", mp_lab_nodes, { description: "S35: node count of the whole UI" });
         mmapi_debug_register_fn("mp_lab_map_switch", mp_lab_map_switch, { description: "S35: set a key of the running mod config (not saved)" });
         mmapi_debug_register_fn("mp_lab_map_geo", mp_lab_map_geo, { description: "S35: GUI rectangles of the map pieces and hubs (map open)" });
@@ -2707,15 +2709,16 @@ function mp_lab_map_places() {
     return _out;
 }
 
-// The positions of the icons in the hub the arrow stands over, the arrow left out (its own node does not take a slot of the pins).
-function mp_lab_map_slots() {
+// The positions of the icons in a hub of the shown page, the list's arrow left out (it takes no slot of the pins).
+function mp_lab_map_slots(_hub) {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
     var _L = global[$ "mp_maplist"];
-    if _L == undefined || _L.arrow == undefined || _L.arrow.marked_for_death { return "no arrow"; }
-    var _node = _L.arrow.parent;
+    var _node = MAP_HUBS[_m.selected_location_id][_hub].node;
     var _out = [];
     for (var _c = 0; _c < array_length(_node.children); _c++) {
         var _ch = _node.children[_c];
-        if !_ch.marked_for_death && _ch != _L.arrow { array_push(_out, [_ch.get_x(), _ch.get_y()]); }
+        if !_ch.marked_for_death && (_L == undefined || _ch != _L.arrow) { array_push(_out, [_ch.get_x(), _ch.get_y()]); }
     }
     return _out;
 }
