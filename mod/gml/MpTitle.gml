@@ -412,7 +412,10 @@ function mt_title_continue() {
         _f.fc    = 0;
         _f.menu.enter_game(LoadState.Load(_one));
     } else if (array_length(_hosts) == 1) {
-        _f.stage = "choose"; // the file went away since the list was read (deleted in the picker): back to the choice
+        // the save is no longer in the manifest: drop its stale row, so the choice does not offer Continue again
+        var _at = Setup.load_menu_data.find_lazy(_hosts[0]);
+        if (_at != undefined) { Setup.load_menu_data.remove(_at); }
+        _f.stage = "choose";
     } else if (array_length(_hosts) > 1) {
         mt_saves_filter_on(_hosts);
         mt_title_go("misc_local/load_game"); // no button: the choice comes back, which puts the full list back
