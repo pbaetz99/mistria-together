@@ -4,7 +4,7 @@
 # Beruehrt nie das echte Spiel, Steam, den Relay-Dienst oder ~/.local/opt/mistria-relay.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d)" || exit 1; trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" MISTRIA_SETUP_NO_SERVICE=1 MISTRIA_IN_TERM=1 XDG_DATA_HOME= PATH="$T/bin:$PATH"
 unset XDG_DATA_HOME MISTRIA_SHIM_DIR MISTRIA_EXPECTED_IMPORTS MISTRIA_SHIM_SRC MISTRIA_SHIM_DISABLE_RELAY
 exec </dev/null
@@ -60,6 +60,7 @@ check "Uninstall: Ausgangszustand (diff leer)" diff -q "$T/before" <(snap)
 check "Uninstall sagt, die Startoption zu leeren" has "$T/outu" Startoption
 
 # Relay-Dienst-Attrappe ohne Testmodus: Install schaltet ihn aus, Uninstall fasst ihn nicht an.
+[[ "$(command -v systemctl)" == "$T/bin/systemctl" ]] || { echo "Attrappe nicht vorn im PATH"; exit 1; }
 rm -f "$T/systemctl.log"
 MISTRIA_SETUP_NO_SERVICE=0 bash "$SETUP" </dev/null >/dev/null 2>&1
 check "Relay-Dienst bleibt ohne Schalter unberuehrt" test ! -e "$T/systemctl.log"
@@ -67,6 +68,63 @@ MISTRIA_SHIM_DISABLE_RELAY=1 MISTRIA_SETUP_NO_SERVICE=0 bash "$SETUP" </dev/null
 check "Relay-Dienst wird mit Schalter ausgeschaltet (Attrappe)" has "$T/systemctl.log" "--user disable --now mistria-relay"
 MISTRIA_SETUP_NO_SERVICE=0 bash "$UNINST" </dev/null >/dev/null 2>&1
 check "Uninstall nach echtem Lauf: diff leer" diff -q "$T/before" <(snap)
+
+# Dienst laesst sich nicht ausschalten (Attrappe: disable scheitert, Unit da): Warnung statt Erfolg
+bash "$UNINST" >/dev/null 2>&1
+printf '#!/bin/sh\ncase "$*" in *disable*) exit 1;; esac\nexit 0\n' >"$T/bin/systemctl"
+MISTRIA_SHIM_DISABLE_RELAY=1 MISTRIA_SETUP_NO_SERVICE=0 bash "$SETUP" >"$T/outr" 2>&1
+check "Dienst nicht ausschaltbar: Warnung mit Handgriff" has "$T/outr" "von Hand: systemctl --user disable --now"
+check "Dienst nicht ausschaltbar: kein Erfolgssatz" bash -c "! grep -q 'startet nicht mehr mit' '$T/outr'"
+printf '#!/bin/sh\necho "$*" >>"%s/systemctl.log"\n' "$T" >"$T/bin/systemctl"
+bash "$UNINST" >/dev/null 2>&1
+
+# Sperre nach frueheren Abstuerzen: Setup hebt die Marker auf
+MP="$HOME/.local/share/FieldsOfMistria/momi_mp"; bash "$SETUP" >/dev/null 2>&1
+echo "1.0.0 2" >"$MP/net.running"; : >"$MP/shim.starting"
+bash "$SETUP" >/dev/null 2>&1
+check "Setup hebt Sperrmarker auf" test ! -e "$MP/net.running" -a ! -e "$MP/shim.starting"
+# Symlink an current und an der Neu-Datei: nichts ausserhalb wird beschrieben
+echo orig >"$T/victim"; rm -f "$MP/net/current"; ln -s "$T/victim" "$MP/net/current"
+bash "$SETUP" >/dev/null 2>&1
+check "current als Symlink: Ziel unberuehrt" has "$T/victim" orig
+check "current danach regulaere Datei" test -f "$MP/net/current" -a ! -L "$MP/net/current"
+echo mark >"$T/victim2"; echo new >"$SRC/libmpnet.so.x"; rm -f "$SRC/libmpnet.so.x"
+rm -f "$MP/net/mpnet-1.0.0.so"; ln -s "$T/victim2" "$MP/net/mpnet-1.0.0.so.new"
+bash "$SETUP" >/dev/null 2>&1
+check "Neu-Datei als Symlink: Ziel unberuehrt" has "$T/victim2" mark
+check "Netzteil danach regulaere Datei" test -f "$MP/net/mpnet-1.0.0.so" -a ! -L "$MP/net/mpnet-1.0.0.so"
+bash "$UNINST" >/dev/null 2>&1; rm -f "$T/victim" "$T/victim2"
+check "shim.log bleibt nach Uninstall als Diagnose" bash -c "mkdir -p '$MP'; echo l >'$MP/shim.log'; bash '$UNINST' >/dev/null 2>&1; test -f '$MP/shim.log'"
+rm -rf "$MP"
+
+# XDG_DATA_HOME gesetzt: Ladeteil und Netzteil liegen beide darunter, dort sucht auch der Ladeteil
+XDG_DATA_HOME="$HOME/xdg" bash "$SETUP" >/dev/null 2>&1
+check "XDG: Ladeteil unter XDG" test -f "$HOME/xdg/momi/libmpshim.so"
+check "XDG: Netzteil unter XDG/FieldsOfMistria" test -f "$HOME/xdg/FieldsOfMistria/momi_mp/net/current"
+XDG_DATA_HOME="$HOME/xdg" bash "$UNINST" >/dev/null 2>&1; rm -rf "$HOME/xdg"
+check "XDG: Uninstall stellt Ausgang her" diff -q "$T/before" <(snap)
+
+# Zu lange Versionsnummer (Ladeteil lehnt ab 64 Zeichen ab): Setup bricht ab
+printf '%070d' 1 >"$SRC/VERSION"
+bash "$SETUP" >"$T/outv" 2>&1; rc=$?
+check "70-Zeichen-Fassung: Abbruch" test "$rc" != 0
+check "70-Zeichen-Fassung: nichts abgelegt" diff -q "$T/before" <(snap)
+echo 1.0.0 >"$SRC/VERSION"
+
+# Importliste mit CRLF zaehlt wie ohne
+sed 's/$/\r/' "$T/imports.txt" >"$T/imports-crlf.txt"
+check "CRLF-Liste: Setup geht durch" env MISTRIA_EXPECTED_IMPORTS="$T/imports-crlf.txt" bash "$SETUP"
+bash "$UNINST" >/dev/null 2>&1
+# Liste fehlt: eigener Satz, nicht "Spieldatei fehlt"
+MISTRIA_EXPECTED_IMPORTS="$T/nope" bash "$SETUP" >"$T/outl" 2>&1; rc=$?
+check "fehlende Liste: Abbruch" test "$rc" != 0
+check "fehlende Liste: eigener Satz" has "$T/outl" "expected-imports.txt fehlt"
+check "fehlende Liste: nicht Spieldateien pruefen" bash -c "! grep -q 'Spieldateien überprüfen' '$T/outl'"
+# nm fehlt (leerer PATH-Ordner mit Basiswerkzeugen ohne nm)
+mkdir -p "$T/nonm"; for b in bash sh cat tr grep sed awk sort comm cmp cp mv rm mkdir dirname readlink find tail cut head uname id date stat rmdir chmod env ls; do ln -sf "$(command -v $b)" "$T/nonm/$b" 2>/dev/null; done
+PATH="$T/nonm" bash "$SETUP" >"$T/outt" 2>&1; rc=$?
+check "ohne nm: Abbruch mit eigenem Satz" bash -c "test $rc != 0 && grep -q 'Prüfwerkzeug' '$T/outt'"
+check "ohne nm: nichts abgelegt" diff -q "$T/before" <(snap)
 
 # Nachpatch auf installiertem Stand, Spiel unveraendert
 bash "$SETUP" >/dev/null 2>&1
