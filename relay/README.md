@@ -126,7 +126,7 @@ The default profile runs six scenarios:
 - One joiner with 500 updates
 - Five joiner reconnect cycles
 - One joiner with 2,000 updates
-- One joiner while repeatedly locking its `remote.json` to simulate a slow filesystem consumer
+- Host and joiner both writing while both `remote.json` files are repeatedly locked (slow filesystem consumers; the lock only bites on Windows)
 - A 30-second soak run with continuous state updates in both directions
 - A second joiner is rejected (`session_full`) while the first keeps running under load
 
