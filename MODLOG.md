@@ -1181,3 +1181,15 @@ Basis spike/ext-slice1 (2497fca). Drei Figuren aus einer Tabelle: Bauleiterin, K
 - Rauchprobe Labor 2: F1 bis F7 bestanden (tests/lab/runs/2026-12-08-slice1-ap2.md), Labor 2 aus `backup-ap2` zurückgesetzt, Unterschied leer.
 - Ungeprüft: Windows, dritte Spielerin, echter Neustart der Joinerin, Zeilenwechsel ab Herz 2 bei Krämerin und Ältester.
 - REFINE LATER: Stimmungsporträts, echte Stimme; gehende Figuren über gemeinsame Uhr auf den Pixel gleich; `plan_vor`, Wegpunkte über ein Teilstück hinaus.
+
+## 08.12.2026 – Erweiterung Scheibe 1, AP3 Gegenstände und Läden (Zweig spike/slice1-ap3, Labor 7)
+
+Basis spike/ext-slice1 (2497fca). Fünf `zz_mt_*`-Gegenstände, zwei Läden (`MpExtLaden.gml`, `stores.toml`), Rezeptrolle, Haus `zz_mt_dorf_laden`. Bericht tests/lab/runs/2026-12-08-slice1-ap3.md, Fälle L1 bis L7 grün (Windows, Speichern und Laden im Gebiet offen).
+- Regel: Stände auf Gras unter dem gesperrten Hausumriss (`point + 56`), im Umriss keine Eingabe. Kein `game.room_changed` bei Neustart im selben Ort: `mp_xl_tick` in `mt_frame` legt Stände und Tür an.
+- Regel: Ankunft an einer Tür liegt auf der dem `player_direction` der Tür entgegengesetzten Seite, 8 px dahinter. Innentür am unteren Rand: `player_direction 270`.
+- Regel: Rezeptrolle kaufen setzt nur `recipes_created`; gelernt wird mit E halten auf der gehaltenen Rolle, je Spielerin. Beim Kauf freie Beutelplätze, sonst fällt die Rolle zu Boden. Gold ist gemeinsam.
+- Regel: Uhr nie rückwärts stellen (Tageswechsel, Raumneuladen). G versendet den ganzen Stapel. `noone` gibt es hier nicht und `instance_exists(-4)` wirft: `undefined` prüfen.
+- Ein zusätzlicher Ort verschiebt die Fähigkeit `slice1:<LocationId.LEN>` (jetzt 90) und `mp_lab_goto` (Haus 89). Beim Zusammenführen mit Paketen, die Orte anlegen, neu messen.
+- Lab-Befund: `stash bin` zählt doppelt (Lab-Artefakt); b's Beutel im Labor-Stand enthält `unknown_item` auf Platz 10 (Ursache nicht untersucht).
+- REFINE LATER: Läden ins Haus verlegen (Stand drinnen am Punkt `mt_laden_point`), eigenes Icon, Haus mit echtem Innen-Tileset, Speichern und Laden im Gebiet prüfen, Fehlerprotokoll von `mp_xl_tick` auf einmal begrenzen.
+
