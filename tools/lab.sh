@@ -55,10 +55,19 @@ case "$cmd" in
     # hebt gamescope auf nice -12, das Gewicht gibt dem echten Spiel trotzdem Vorrang. vsync=1 (lab_settings) begrenzt auf
     # 60 fps: ungebremst nahm ein Laborspiel ~50 % der GPU.
     steam_env=(-u SteamAppId -u SteamGameId HOME="$LAB/home"); [[ "${MISTRIA_LAB_STEAM:-0}" == 1 ]] && steam_env=(SteamAppId=2142790 SteamGameId=2142790)
+    # Optional shim (native/shim-spike): MISTRIA_LAB_SHIM=/pfad/libmpshim.so preloads the shim into the game only (not gamescope);
+    # MISTRIA_LAB_FAKE_STEAM=1 additionally preloads libmpshim_labfake.so from the same folder (lab without Steam). Log: $fom/momi_mp/shim.log.
+    # MISTRIA_LAB_GATES=1 puts libmpgates.so (lab-only measurement, gates.c) between shim and fake. Log: $fom/momi_mp/gates.log.
+    if [[ -n "${MISTRIA_LAB_SHIM:-}" ]]; then
+      pre="$MISTRIA_LAB_SHIM"; sd="$(dirname "$MISTRIA_LAB_SHIM")"
+      [[ "${MISTRIA_LAB_GATES:-0}" == 1 ]] && pre+=":$sd/libmpgates.so"
+      [[ "${MISTRIA_LAB_FAKE_STEAM:-0}" == 1 ]] && pre+=":$sd/libmpshim_labfake.so"
+      steam_env+=(MP_SHIM_PRELOAD="$pre")
+    fi
     ( cd "$GAME" && exec env -u WAYLAND_DISPLAY "${steam_env[@]}" XDG_DATA_HOME="$dir/data" \
         MISTRIA_GAME_ARGS="${MISTRIA_GAME_ARGS---debug-tools=true}" \
         systemd-run --user --scope --quiet -p CPUWeight=20 -p IOWeight=20 nice -n 10 gamescope --backend headless -W $W -H $H -w $W -h $H -- \
-        sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria $MISTRIA_GAME_ARGS' \
+        sh -c 'echo "$GAMESCOPE_WAYLAND_DISPLAY" > "$1"; echo "$DISPLAY" > "$0"; [ -z "$MP_SHIM_PRELOAD" ] || export LD_PRELOAD="$MP_SHIM_PRELOAD"; SDL_VIDEODRIVER=x11 exec ./FieldsOfMistria $MISTRIA_GAME_ARGS' \
         "$dir/gs.display" "$dir/gs.wl" ) \
         >"$dir/gs.out" 2>&1 &
     echo $! >"$dir/gs.pid"

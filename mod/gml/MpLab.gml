@@ -1529,6 +1529,138 @@ function mp_lab_tibd(_on) {
     return mp_tibd_mine();
 }
 
+// Shim channel (docs/PLAN-V6-NETCODE.md section 3, native/common/channel.h): the slot MOMI_MP_IN holds SEP proto|seq|drop|count, then
+// count times SEP message. SEP (0x1e) is the first character, so GML takes it from the slot and needs no literal.
+function mp_lab_slot(_s) {
+    var _r = { ok: false, proto: -1, seq: -1, drop: -1, count: -1, msgs: [] };
+    if (string_length(_s) < 2) { return _r; }
+    var _sep = string_char_at(_s, 1);
+    var _rest = string_delete(_s, 1, 1);
+    var _parts = [];
+    var _p = string_pos(_sep, _rest);
+    while (_p > 0) {
+        array_push(_parts, string_copy(_rest, 1, _p - 1));
+        _rest = string_delete(_rest, 1, _p);
+        _p = string_pos(_sep, _rest);
+    }
+    array_push(_parts, _rest);
+    var _h = _parts[0];
+    var _f = [];
+    _p = string_pos("|", _h);
+    while (_p > 0) { array_push(_f, real(string_copy(_h, 1, _p - 1))); _h = string_delete(_h, 1, _p); _p = string_pos("|", _h); }
+    array_push(_f, real(_h));
+    if (array_length(_f) != 4) { return _r; }
+    _r.proto = _f[0]; _r.seq = _f[1]; _r.drop = _f[2]; _r.count = _f[3];
+    for (var _i = 1; _i < array_length(_parts); _i++) { array_push(_r.msgs, _parts[_i]); }
+    _r.ok = (array_length(_r.msgs) == _r.count);
+    return _r;
+}
+
+// P1 game test of the shim (plan section 8, measurement list in section 9): shim_state, slot before the first call, echo with nonce,
+// return value, crash marker gone after the echo, three messages in one slot, 65 524 B limit (Linux; Windows 32 700), then _n echo
+// round trips of _bytes (default 20000) with times in us for send (steam_unlock_achievement), read (environment_get_variable) and
+// parse. Without the shim nothing but the one echo reaches Steam.
+function mp_lab_shim_io(_n, _bytes) {
+    var _count = max(1, floor(_n));
+    var _size = (_bytes == undefined) ? 20000 : max(0, floor(_bytes));
+    var _dir = CONFIG_DIRECTORY + "/momi_mp";
+    var _r = { state: "", slot_before: "", ret: undefined, echo: false, proto: -1, marker_after_echo: undefined, multi: false,
+               limit_ok: false, limit_drop: false, sent: 0, received: 0, mismatched: 0, us_send: 0, us_send_max: 0, us_read: 0,
+               us_read_max: 0, us_parse: 0, us_parse_max: 0, ms_total: 0, seq: -1, drop: -1, error: "" };
+    try {
+        if (file_exists(_dir + "/shim_state")) { _r.state = string_trim(read_text_file(_dir + "/shim_state")); }
+        _r.slot_before = string(environment_get_variable("MOMI_MP_IN"));
+        var _nonce = "n" + string(get_timer());
+        _r.ret = steam_unlock_achievement("mp|io|!echo " + _nonce);
+        var _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
+        _r.proto = _v.proto;
+        _r.echo = _v.ok && _v.count == 1 && _v.msgs[0] == _nonce;
+        _r.marker_after_echo = file_exists(_dir + "/shim.starting");
+        if (!_r.echo) { _r.error = "no echo: see state (no file = shim not loaded, init != 0 = Steam not running)"; }
+        else {
+            var _sep = string_char_at(environment_get_variable("MOMI_MP_IN"), 1);
+            steam_unlock_achievement("mp|io|!echo a" + _sep + "bb" + _sep + "ccc");
+            _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
+            _r.multi = _v.ok && _v.count == 3 && _v.msgs[0] == "a" && _v.msgs[1] == "bb" && _v.msgs[2] == "ccc";
+            var _big = "k";
+            while (string_length(_big) < 65518) { _big += _big; }
+            _big = string_copy(_big, 1, 65518);              // "!echo " + 65 518 = 65 524 B
+            steam_unlock_achievement("mp|io|!echo " + _big);
+            _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
+            var _d0 = _v.drop;
+            _r.limit_ok = _v.ok && _v.count == 1 && string_length(_v.msgs[0]) == 65518;
+            steam_unlock_achievement("mp|io|!echo " + _big + "k");
+            _v = mp_lab_slot(environment_get_variable("MOMI_MP_IN"));
+            _r.limit_drop = _v.ok && _v.count == 0 && _v.drop == _d0 + 1;
+            var _pay = "x";
+            while (string_length(_pay) < _size) { _pay += _pay; }
+            _pay = string_copy(_pay, 1, _size);
+            var _t0 = current_time();
+            for (var _i = 0; _i < _count; _i++) {
+                var _msg = string(_i) + ":" + _pay;
+                var _t1 = get_timer();
+                steam_unlock_achievement("mp|io|!echo " + _msg);
+                var _t2 = get_timer();
+                var _s = environment_get_variable("MOMI_MP_IN");
+                var _t3 = get_timer();
+                _v = mp_lab_slot(_s);
+                var _t4 = get_timer();
+                _r.sent += 1;
+                if (_v.ok && _v.count == 1 && _v.msgs[0] == _msg) { _r.received += 1; } else { _r.mismatched += 1; }
+                _r.us_send += _t2 - _t1; if (_t2 - _t1 > _r.us_send_max) { _r.us_send_max = _t2 - _t1; }
+                _r.us_read += _t3 - _t2; if (_t3 - _t2 > _r.us_read_max) { _r.us_read_max = _t3 - _t2; }
+                _r.us_parse += _t4 - _t3; if (_t4 - _t3 > _r.us_parse_max) { _r.us_parse_max = _t4 - _t3; }
+            }
+            _r.ms_total = current_time() - _t0;
+            _r.us_send /= _count; _r.us_read /= _count; _r.us_parse /= _count;
+            _r.seq = _v.seq; _r.drop = _v.drop;
+        }
+    } catch (_e) { _r.error = string(_e); }
+    mmapi_log_info(MT_MOD, "shim io " + string(_count) + "x" + string(_size) + " B: " + json_stringify(_r));
+    mmapi_log_flush(MT_MOD);
+    return _r;
+}
+
+// Step 0 of the v6 plan: with mp_lab_shim_mirror(true) every sync tick also runs the shim path on the real payload, next to the file
+// channel: mp_out_commit sends "mp|io|!echo <out.json text>", a tick without a write sends an empty "mp|io|", then the slot is read and
+// split. Figures per kind as [sum us, count, max us]: sj send with json, se empty send, rd environment_get_variable, sp split (mp_lab_slot),
+// ss split with string_split, by bytes.
+function mp_lab_mirror_io(_json) {
+    var _m = global.mp_lab_mirror;
+    if (_json == undefined && _m.wrote) { _m.wrote = false; return; } // this tick already went through mp_out_commit
+    var _t0 = get_timer();
+    steam_unlock_achievement((_json == undefined) ? "mp|io|" : "mp|io|!echo " + _json);
+    var _t1 = get_timer();
+    var _s = environment_get_variable("MOMI_MP_IN");
+    var _t2 = get_timer();
+    var _v = mp_lab_slot(_s);
+    var _t3 = get_timer();
+    var _a = string_split(_s, string_char_at(_s, 1)); // the cheaper split a product would use: ["", "proto|seq|drop|count", msg...]
+    var _sq = real(string_split(_a[1], "|")[1]);
+    var _t4 = get_timer();
+    var _k = (_json == undefined) ? "se" : "sj";
+    var _add = function(_m, _k, _v) { var _e = _m[$ _k] ?? [0, 0, 0]; _e[0] += _v; _e[1]++; _e[2] = max(_e[2], _v); _m[$ _k] = _e; };
+    _add(_m, _k, _t1 - _t0);
+    _add(_m, "rd", _t2 - _t1);
+    _add(_m, "sp", _t3 - _t2);
+    _add(_m, "ss", _t4 - _t3);
+    if (_sq != _v.seq || array_length(_a) != _v.count + 2) { _m.bad_ss++; }
+    if (_json != undefined) {
+        _add(_m, "by", string_byte_length(_json));
+        _m.wrote = true;
+        if (!(_v.ok && _v.count == 1 && _v.msgs[0] == _json)) { _m.bad++; }
+    } else if (!_v.ok) { _m.bad++; }
+    _m.seq = _v.seq; _m.drop = _v.drop;
+}
+
+// Switch the mirror on (true: fresh figures) or off (false); returns the figures gathered so far.
+function mp_lab_shim_mirror(_on) {
+    var _old = global[$ "mp_lab_mirror"];
+    global.mp_lab_mirror = (_on == true) ? { wrote: false, bad: 0, bad_ss: 0, seq: -1, drop: -1, t0: current_time() } : undefined;
+    if (_old != undefined) { _old.ms = current_time() - _old.t0; }
+    return _old;
+}
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
@@ -1661,6 +1793,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
         mmapi_debug_register_fn("mp_lab_bag", mp_lab_bag, { description: "bag slots with items" });
         mmapi_debug_register_fn("mp_lab_dyn_pad", mp_lab_dyn_pad, { description: "one more interior than the partner (B15)" });
+        mmapi_debug_register_fn("mp_lab_shim_io", mp_lab_shim_io, { description: "P1 shim channel: echo, three messages per slot, size limit, n round trips (optional payload bytes)" });
+        mmapi_debug_register_fn("mp_lab_shim_mirror", mp_lab_shim_mirror, { description: "step 0: mirror every sync tick through the shim (true on, false off), returns the figures" });
     } catch (_e) {
         show_debug_message("[MT] lab helpers not registered: " + string(_e));
     }

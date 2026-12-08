@@ -537,6 +537,23 @@ Ungeprüft (alles Annahmen aus dem gelesenen Spiel-GML):
 
 Ausgelassen: Fortschritt der Reise (`pg`), Aufholen mit schnellerem Gehen, periodische Sicherung der Zeilen (statt dessen Quittung und Vollliste bei Token-Wechsel), gemeinsame Zwischenfunktion mit `obj_mp_ghost` (eigene kleine Glättung), Versionsnummer nicht angehoben, kein Menüpunkt. Risiken: Flackern oder Dauerübernahmen, wenn ihr Gehirn gegen das Folgen läuft (Schalter `npc_sync` aus); Bewohner an Türen, deren Instanz erst mit der nächsten Zeile verschwindet (bis 2 s bei verlorener Zeile); zwei Gespräche mit demselben Bewohner im 100-ms-Fenster bleiben möglich.
 
+## 06.12.2026 – Spike P0 im Labor gelaufen: Go mit Änderungen (Zweig feat/v6-shim)
+
+Linux-Labor, Spielkopie, gamescope, Steam-Attrappe; zusätzlich ein Start im echten Steam-Linux-Runtime-4-Container (`_v2-entry-point`, Runtime nur lesend) und einer mit echter `libsteam_api.so` ohne Steam. Tabelle mit Belegen: `native/shim-spike/README.md`, Abschnitt „P0-Ergebnis 06.12.2026“.
+Kurz: Shim lädt, auch im Container (`--ld-preloads`), `steam_unlock_achievement("mp|…")` trifft `SetAchievement` in 110 ns. **`buffer_get_address` liefert ein `ptr`-Userdata, keine Zahl**; jede Wandlung wirft, `string()` zeigt die Box, nicht die Daten. Der Pufferweg aus dem Plan fällt weg. Ersatz, gemessen: Shim hält einen festen `MOMI_MP_IN=`-Slot im Environment (`putenv` einmal, dann `memcpy`), GML liest mit `environment_get_variable`. 20 KB: Senden 4 bis 9 µs, Lesen 2 µs, 65 524 B gehen, 65 525 B werden verworfen. `SetAchievement` muss `false` zurückgeben: bei `true` ruft das Spiel nach jedem Aufruf `StoreStats`. Ohne laufendes Steam (`InitFlat` → Fehler) ruft das Spiel die Builtins nie, der Kanal ist tot. 10-Minuten-Lauf: 277 000 Nachrichten à 20 KB, 0 Fehler, 59,9 fps, RSS +117 MB in der ersten Minute, dann flach, Sprung +167 MB am Ende (unerklärt, `setenv`-Fassung).
+Code: `shim.c` (`env|`, `dump|`, `direct|`, `ret|`, Adresse als `<user_data 0x…>`, StoreStats-Zähler, eigener Hex-Parser statt `strtoull`), Harness 42 Fälle, glibc-Grenze 2.34, `MpLab.gml` (`mp_lab_shim_cmd`, `_probe`, `_addr`, `_env_roundtrip`).
+Nicht geprüft: Toast und Overlay mit echtem Steam, RSS der `putenv`-Fassung über 10 min, Mehrthread, Windows.
+Plan auf P0-Stand gebracht: `docs/PLAN-V6-NETCODE.md` Kopf, Abschnitt 1, 3 (Rückweg über Environment-Slot, Pufferweg als verworfen), 4 (Containerbefund, glibc 2.34), 5 (Voraussetzung Steam läuft), 7, 8 (Ergebnis je Punkt) und 9 bis 12.
+Konsistenzdurchgang am Plan (docs: v6 plan consistency fixes): Lazy-Init auch für `putenv` des Slots; Schritt 0 als erster Schritt von P1; Windows-Env-Slot-Größengrenze (etwa 32 767 Zeichen, nicht nachgeprüft) als offenes Risiko; Diagnose „Steam nicht gestartet“ über `shim_state` statt Rückgabewert; Zeitzahlen und glibc-Angabe mit Fassung beziehungsweise Beleg versehen. `native/shim-spike/README.md` bewusst nicht angefasst (Spike-Stand, der Plan verweist darauf).
+
+## 06.12.2026 – Version 6: Plan für den Steam-Shim im Prozess, Linux-Spike und Windows-Skelett (Zweig feat/v6-shim)
+
+Gebaut: `docs/PLAN-V6-NETCODE.md` neu gefasst (Kanal über den eingebauten String-Weg `SetAchievement`, Lader je Betriebssystem, Proton-Labor). `native/shim-spike/`: Linux-`LD_PRELOAD`-Shim mit Loopback-Kanal, Harness und Steam-Attrappe. `native/common/`: Kanal-Kern in C11. `native/shim-windows/`: `steam_api64`-Proxy, `.def`-Generator, Einrichtungsskizze, CI-Datei (nicht aktiv). `tools/lab.sh` lädt den Shim nur mit `MISTRIA_LAB_SHIM`; `MpLab.gml` hat `mp_lab_shim_roundtrip`.
+Offline geprüft: `make -C native/shim-spike test` (32 Prüfungen je Modus, 0 Fehler, 1000 Round Trips mit 20 KB, im Mittel etwa 2,5 µs nur für Shim und Speicherkopie), Host-Test des Kanals mit ASan und UBSan, `gen_def.py`-Selbsttest, Proxy und Labor-DLL bauen als PE32+ unter `-Werror`, `tools/gmlcheck.sh` grün, `bash -n tools/lab.sh`.
+Windows-Depot (06.12.2026, 05:27): `download_depot 2142790 2142791 4096513097437897078` über die Steam-Konsole; Steam lief dafür kurz auf einem Xvfb-Display, weil Xwayland ohne Monitor keine Ausgänge meldet und der Steam-Client dann kein Fenster öffnet. Ablage: `~/.cache/mistria-lab/windows-depot/` (627 MB, 8 Dateien: EXE, `steam_api64.dll`, SDL3, fmod, assets.zip). Befund: Die EXE importiert `steam_api64.dll` direkt (dieselben 26 Symbole wie unter Linux, jetzt in `native/expected-imports.txt`), keine DRM-Hülle sichtbar, `version.dll` wird nicht importiert (Rückfall nur über `winmm.dll`). Echte DLL: 1054 Exporte, Hash in `install/known-originals.txt`. Proxy mit der echten Exportliste gebaut: 1055 Exporte, 1051 Forwarder, nur KERNEL32-Import, 129 KB, alle 26 EXE-Importe abgedeckt. Nie unter Windows oder Wine gelaufen.
+**Im Spiel ist nichts davon gelaufen.** Das Labor war belegt, kein Spielstart, kein Wine oder Proton.
+Es fehlt: Beleg, dass `buffer_get_address` einen nutzbaren Zeiger liefert (sonst bleibt nur der 1-Bit-Rückweg, der für den Netcode nicht reicht); Preload im Steam-Container und `process_vm_*` dort; echte Rufzeit der Builtins; Windows-Depot (lädt die EXE `steam_api64.dll`, DRM-Hülle, echte Exportliste); Netzteil und Relay-Anbindung; Hash-Check beim Start; `Setup-Shim.ps1` ist nie ausgeführt oder geparst; ASan und Mehrthread-Test für den Linux-Shim; EULA-Rückfrage bei NPC Studio; Signierung.
+
 ## 06.12.2026 – Version 5.2.0-beta3 (Zweig release/5.2-beta3, Basis release/5.2-beta2 plus Hotfix e6ef09d = 5.2.0-beta2.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh` inklusive neuer Aufruf-Prüfung, `dotnet build -c Release`, `dotnet test`: 224 Modul-, 17 Integrationstests). **Im Spiel ist nichts davon gelaufen.** Das Labor war belegt (ihr spielt gerade), also kein Spielstart, kein MMAPI, kein Upload.
@@ -814,7 +831,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Escape in Zwischensequenz → „Skip cutscene“, `e` = Ja. Escape öffnet das Journal (genau einmal drücken):
   Einstellungs-Zahnrad (1756,912), Eintrag Multiplayer (446,826) im Spiel bzw. (446,918) im Titel, Zeile Mode (1290,678)
   schaltet Off → Host → Join. Laufen: xdotool keydown/keyup w/a/s/d.
-- Root-Befehle ohne Passwort: `/etc/sudoers.d/99-baetz-nopasswd` (Wunsch des Nutzers 05.12.2026).
+- Root-Befehle ohne Passwort: `/etc/sudoers.d/99-<konto>-nopasswd` (Wunsch des Nutzers 05.12.2026).
 
 ### Stufe 0 bestätigt (05.12.2026, Mod 4.2 unverändert)
 - Labor a = Host (Ari, Mistgrove Farm), b = Join (Mia), Relays host/join über 127.0.0.1:7777.
