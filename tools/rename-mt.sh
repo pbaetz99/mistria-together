@@ -47,7 +47,7 @@ RELAY_RULES = [
     (r"%sRelay\.dll" % MM, "mt-relay.dll", "assembly file"),
     (r"%sRelay\.([A-Z][A-Za-z]*)" % MM, r"MistriaTogether.Relay.\1", "namespaces"),
     (r"(net10\.0/)%sRelay\b" % MM, r"\1mt-relay", "linux binary path"),
-    (r"(?<=(namespace|using) )%sRelay\b" % MM, "MistriaTogether.Relay", "namespace line"),
+    (r"(?:(?<=namespace )|(?<=using ))%sRelay\b" % MM, "MistriaTogether.Relay", "namespace line"),
     (r"(?<=relay/)%sRelay\b" % MM, "MistriaTogether.Relay", "project folder after relay/"),
     (r"%sRelay(?=/)" % MM, "MistriaTogether.Relay", "project folder before a slash"),
     (r"%sRelay\b" % MM, "mt-relay", "program name (linux binary, usage text)"),

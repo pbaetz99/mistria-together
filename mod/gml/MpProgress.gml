@@ -832,7 +832,7 @@ function mp_prog_on_tibr(_ev) {
         } catch (_e2) { mp_prog_err("tibr_item", _e2); }
     }
     mp_probe("tibr_got");
-    show_debug_message("[MOMI-MP] turn-in box: the host's box could not take part of what she put in, it is back in her bag");
+    show_debug_message("[MT] turn-in box: the host's box could not take part of what she put in, it is back in her bag");
 }
 
 // ---------------------------------------------------------------- museum + seals
