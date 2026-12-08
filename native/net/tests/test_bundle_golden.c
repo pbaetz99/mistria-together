@@ -30,15 +30,16 @@ static void one(char **w)
     MP_CHECK(n > 0);
     if (n <= 0)
         return;
+    if (format != MP_BUNDLE_FORMAT_NATIVE) {   /* what the live relays write (928f724): signed and well formed, and refused here */
+        MP_CHECK(mp_bundle_open(&B, DATA, (size_t)n, PUB) == MP_E_FORMAT && strstr(B.why, "unsupported manifest format") != NULL);
+        return;
+    }
     mem m = { DATA, (size_t)n };
     MP_CHECK(mp_bundle_open(&B, DATA, (size_t)n, PUB) == MP_OK);
     MP_CHECK(B.format == format && B.seq == seq && B.abi == (uint32_t)abi && B.dry_run == dry && strcmp(B.version, "1.2.3") == 0);
     MP_CHECK(B.total_length == (uint64_t)n);
-    if (format == MP_BUNDLE_FORMAT_NATIVE) {
-        MP_CHECK(B.has_net == (strcmp(name, "native_mod_only") != 0));
-        MP_CHECK(B.has_loader == (strcmp(name, "native_both") == 0));
-    } else
-        MP_CHECK(!B.has_net && !B.has_loader);
+    MP_CHECK(B.has_net == (strcmp(name, "native_mod_only") != 0));
+    MP_CHECK(B.has_loader == (strcmp(name, "native_both") == 0));
     MP_CHECK(mp_bundle_scan(&B, rd_mem, &m, NULL, 1u << 30) == MP_OK);
     mp_bundle_id_hex(&B, id);
     MP_CHECK(strcmp(id, w[6]) == 0);
@@ -74,6 +75,6 @@ int main(void)
     }
     fclose(f);
     MP_CHECK(have_pub && bundles == 5);
-    printf("bundle.txt: %d bundles from the C# packer opened and scanned\n", bundles);
+    printf("bundle.txt: %d bundles from the C# packer (the relay format ones refused)\n", bundles);
     return mp_test_done("test_bundle_golden");
 }

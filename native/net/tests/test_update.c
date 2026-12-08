@@ -8,6 +8,7 @@
 #include "mp_test.h"
 #include "bundle_fixture.h"
 #include "../update.h"
+#include "../update_int.h"
 #include "../mp_err.h"
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -29,7 +30,7 @@ typedef struct node {
     uint64_t first_get_at;
 } node;
 
-static uint64_t NOW;
+static uint64_t NOW, MONO_STEP;   /* MONO_STEP: every read of the clock by the code under test moves it on (a slow disk) */
 static char ROOT[200];
 static uint8_t PUB[32];
 static node H, G;
@@ -66,7 +67,7 @@ static int n_send(void *c, const uint8_t *p, size_t len)
 }
 static int n_bound(void *c) { return ((node *)c)->bound; }
 static int n_busy(void *c) { return ((node *)c)->busy; }
-static uint64_t n_mono(void *c) { (void)c; return NOW; }
+static uint64_t n_mono(void *c) { (void)c; NOW += MONO_STEP; return NOW; }
 static int n_free(void *c, const char *path, uint64_t *out)
 {
     (void)path;
@@ -313,7 +314,7 @@ static void build_bundles(void)
         { "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL },
         { "relay/MomiMpRelay.exe", "MZ-relay", 8, 0, NULL },
     };
-    fx_opts ro = { .format = MP_BUNDLE_FORMAT_RELAY, .seq = 5 };
+    fx_opts ro = { .format = FX_FORMAT_RELAY, .seq = 5 };
     RELAYN = fx_build(RELAYB, sizeof RELAYB, &ro, r, 2);
     MP_CHECK(RELAYN > 0);
 }
@@ -541,6 +542,8 @@ static void bad_case(const char *name, const uint8_t *bundle, size_t n, const ch
     }
     MP_CHECK(!mp_update_downloading(G.u));
     only_clean_leftovers(&G);
+    if (attempts_of(&G, id) != want_attempts)
+        fprintf(stderr, "bad_case %s: %d tries, wanted %d\n", name, attempts_of(&G, id), want_attempts);
     MP_CHECK(attempts_of(&G, id) == want_attempts);
     MP_CHECK(count_prefix(under(&G, "incoming"), "") == 0);
     if (max_pieces)
@@ -550,29 +553,66 @@ static void bad_case(const char *name, const uint8_t *bundle, size_t n, const ch
 
 static void test_bad_bundles(void)
 {
+    /* Only a failure of a file that hashes to the id it was offered under is written to attempts.txt (the id is the
+     * partner's word until then): a tampered file with its own id is one, everything else is not. */
     bad_case("tamper", TAMPER, TAMPERN, NULL, 5, 0, "1.0", 1, 0);                    /* a file whose hash does not hold */
-    bad_case("wrongid", OKB, OKN, OKID2, 5, 0, "1.0", 1, 0);                         /* a good bundle under another id */
-    bad_case("badsig", BADSIG, BADSIGN, NULL, 5, 0, "1.0", 1, 32);                   /* refused after the first window */
-    bad_case("seqlie", OKB, OKN, NULL, 9, 0, "1.0", 1, 32);                          /* the offer promised another seq */
-    bad_case("verlie", OKB, OKN, NULL, 5, 0, "2.0", 1, 32);                          /* ... another version */
-    bad_case("sizelie", OKB, OKN, NULL, 5, (int64_t)OKN + 900, "1.0", 1, 0);         /* ... another size */
-    bad_case("relayfmt", RELAYB, RELAYN, NULL, 5, 0, "1.0", 3, 32);                  /* the relay format: never fetched again */
-    /* a piece corrupted in transit: the whole-file hash and the file hashes catch it */
+    bad_case("wrongid", OKB, OKN, OKID2, 5, 0, "1.0", 0, 0);                         /* a good bundle under another id */
+    bad_case("badsig", BADSIG, BADSIGN, NULL, 5, 0, "1.0", 0, 32);                   /* refused after the first window */
+    bad_case("seqlie", OKB, OKN, NULL, 9, 0, "1.0", 0, 32);                          /* the offer promised another seq */
+    bad_case("verlie", OKB, OKN, NULL, 5, 0, "2.0", 0, 32);                          /* ... another version */
+    bad_case("sizelie", OKB, OKN, NULL, 5, (int64_t)OKN + 900, "1.0", 0, 0);         /* ... another size */
+    bad_case("relayfmt", RELAYB, RELAYN, NULL, 5, 0, "1.0", 1, 32);                  /* the relay format is refused; the whole file is the bundle of its id: one try */
+    /* a piece corrupted in transit: the whole-file hash and the file hashes catch it; the file is not the bundle its id names */
     corrupt_piece = 20;
-    bad_case("flip", OKB, OKN, OKID, 5, 0, "1.0", 1, 0);
+    bad_case("flip", OKB, OKN, OKID, 5, 0, "1.0", 0, 0);
     corrupt_piece = -1;
-    /* three failures: the fourth offer is not taken */
-    MP_CHECK(attempts_of(&G, OKID) == 1);
-    set_attempts(&G, OKID, 2);
+    /* three failures of a bundle tied to its id: the fourth offer is not taken */
+    char tid[65];
+    idhex(TAMPER, TAMPERN, tid);
+    bad_case("tamper3", TAMPER, TAMPERN, NULL, 5, 0, "1.0", 1, 0);
+    set_attempts(&G, tid, 2);
     session(&G);
-    corrupt_piece = 3;
-    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    feed_offer(&G, tid, 5, "1.0", (int64_t)TAMPERN);
     NOW += 16000;
-    run_scripted(OKB, OKN, OKID, 120000);
-    corrupt_piece = -1;
-    MP_CHECK(attempts_of(&G, OKID) == 3);
-    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    run_scripted(TAMPER, TAMPERN, tid, 120000);
+    MP_CHECK(attempts_of(&G, tid) == 3);
+    session(&G);
+    feed_offer(&G, tid, 5, "1.0", (int64_t)TAMPERN);
     MP_CHECK(!G.u->have_offer);
+}
+
+/* A partner cannot use a real bundle's id to lock that bundle out: it offers the id and sends something else. */
+static void test_counter_poison(void)
+{
+    NOW = 100000;
+    MP_CHECK(fresh(&G, &GU, "poison", "g") == MP_OK);
+    session(&G);
+    NOW += 16000;
+    for (int round = 0; round < (int)MP_MAX_UPDATE_ATTEMPTS; round++) {
+        feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+        MP_CHECK(G.u->have_offer);
+        run_scripted(TAMPER, TAMPERN, OKID, 120000);   /* the right id, a tampered file */
+        MP_CHECK(!mp_update_downloading(G.u) && G.u->staged_seq == 0);
+    }
+    MP_CHECK(attempts_of(&G, OKID) == 0 && !exists(under(&G, "attempts.txt")));
+    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);      /* the session has had enough of this partner */
+    MP_CHECK(!G.u->have_offer);
+    /* the real bundle comes in the next session and is taken */
+    session(&G);
+    NOW += 16000;
+    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    MP_CHECK(G.u->have_offer);
+    run_scripted(OKB, OKN, OKID, 120000);
+    MP_CHECK(G.u->staged_seq == 5 && status_state(&G, "staged"));
+    /* the same with a wrong signature and with a wrong promise: no count either */
+    MP_CHECK(fresh(&G, &GU, "poison2", "g") == MP_OK);
+    session(&G);
+    NOW += 16000;
+    feed_offer(&G, OKID, 5, "1.0", (int64_t)BADSIGN);
+    run_scripted(BADSIG, BADSIGN, OKID, 120000);
+    feed_offer(&G, OKID, 9, "1.0", (int64_t)OKN);
+    run_scripted(OKB, OKN, OKID, 120000);
+    MP_CHECK(attempts_of(&G, OKID) == 0 && G.u->staged_seq == 0);
 }
 
 static void test_mod_manifest_mismatch(void)
@@ -840,17 +880,17 @@ static void test_attempt_rows(void)
     }
     put_file(under(&G, "attempts.txt"), text, strlen(text));
     session(&G);
-    corrupt_piece = 2;
-    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    char tid[65];
+    idhex(TAMPER, TAMPERN, tid);
+    feed_offer(&G, tid, 5, "1.0", (int64_t)TAMPERN);
     NOW += 16000;
-    run_scripted(OKB, OKN, OKID, 60000);
-    corrupt_piece = -1;
+    run_scripted(TAMPER, TAMPERN, tid, 60000);
     char buf[3000];
     MP_CHECK(read_all(under(&G, "attempts.txt"), buf, sizeof buf) > 0);
     int lines = 0;
     for (char *p = buf; *p; p++)
         lines += *p == '\n';
-    MP_CHECK(lines == (int)MP_UPDATE_ATTEMPT_ROWS && attempts_of(&G, OKID) == 1);
+    MP_CHECK(lines == (int)MP_UPDATE_ATTEMPT_ROWS && attempts_of(&G, tid) == 1);
     MP_CHECK(strstr(buf, "0000000000000000000000000000000000000000000000000000000000000000 1") == NULL);   /* the oldest went */
 }
 
@@ -925,6 +965,9 @@ static void test_serving(void)
         MP_CHECK(mp_codec_decode(p->d, p->n, &k) == MP_OK && mp_codec_update(&k, &uc) == MP_OK);
         MP_CHECK(uc.index == total - 1 && uc.len == OKN - (size_t)(total - 1) * 900 && memcmp(uc.data, OKB + (total - 1) * 900, uc.len) == 0);
     }
+    NOW += 100;
+    feed_get(&H, OKID, 0, (int32_t)MP_UPDATE_WINDOW_CHUNKS + 1);
+    MP_CHECK(H.chunks_sent == c0 + 6);                    /* a window of more pieces than the receiver ever asks for */
     H.bound = 0;
     NOW += 100;
     feed_get(&H, OKID, 0, 1);
@@ -949,13 +992,14 @@ static void test_serving(void)
         mp_update_tick(H.u);
     }
     MP_CHECK(H.gones == gones + 1 && H.u->sent_id[0] == 0 && H.u->src_id[0] == 0);
-    /* a bundle of the relay format is offered as it is (a C# partner reads it) */
+    /* a bundle of the relay format is not offered: this side reads and writes the native format only */
+    int offers = H.offers;
     place_offer(&H, RELAYB, RELAYN);
     for (int i = 0; i < 100; i++) {
         NOW += 100;
         mp_update_tick(H.u);
     }
-    MP_CHECK(H.u->src_id[0] != 0 && H.last_offer.size == (int64_t)RELAYN);
+    MP_CHECK(H.u->src_id[0] == 0 && H.offers == offers);
 }
 
 /* the check of a big offer is spread over ticks: no tick hashes more than its budget */
@@ -1071,6 +1115,174 @@ static void test_verify_interrupt(void)
     only_clean_leftovers(&G);
 }
 
+/* the bundle in the offer folder is rewritten with the same content after the partner was told it is there: the partner is
+ * told it is gone when it asks, and is told again afterwards (the same id again must not be taken for "already told") */
+static void test_serving_same_content_rewritten(void)
+{
+    NOW = 100000;
+    MP_CHECK(fresh(&H, &HU, "rewrite", "h") == MP_OK);
+    session(&H);
+    place_offer(&H, OKB, OKN);
+    for (int i = 0; i < 100; i++) {
+        NOW += 100;
+        mp_update_tick(H.u);
+    }
+    MP_CHECK(H.offers == 1 && strcmp(H.u->sent_id, OKID) == 0);
+    NOW += 1000;
+    place_offer(&H, OKB, OKN);   /* a new file with the same bytes: another stamp */
+    int gones = H.gones, c0 = H.chunks_sent;
+    feed_get(&H, OKID, 0, 1);
+    MP_CHECK(H.gones == gones + 1 && H.chunks_sent == c0 && H.u->sent_id[0] == 0 && H.u->src_id[0] == 0);
+    for (int i = 0; i < 200 && H.offers < 2; i++) {
+        NOW += 100;
+        mp_update_tick(H.u);
+    }
+    MP_CHECK(H.offers == 2 && strcmp(H.last_offer.id, OKID) == 0 && strcmp(H.u->sent_id, OKID) == 0);
+    NOW += 200;
+    feed_get(&H, OKID, 0, 1);
+    MP_CHECK(H.chunks_sent == c0 + 1);
+}
+
+/* a bundle in the offer folder that cannot be opened: said once per session, tried again later */
+static void test_offer_unreadable(void)
+{
+    NOW = 100000;
+    MP_CHECK(fresh(&H, &HU, "noopen", "h") == MP_OK);
+    session(&H);
+    place_offer(&H, OKB, OKN);
+    MP_CHECK(chmod(under(&H, "offer/bundle.mmpu"), 0) == 0);
+    for (int i = 0; i < 100; i++) {
+        NOW += 100;
+        mp_update_tick(H.u);
+    }
+    int said = (H.u->said >> SAY_NO_OPEN) & 1;
+    MP_CHECK(chmod(under(&H, "offer/bundle.mmpu"), 0600) == 0);
+    if (geteuid() != 0)   /* root opens anything */
+        MP_CHECK(said == 1 && H.offers == 0);
+    for (int i = 0; i < 100; i++) {
+        NOW += 100;
+        mp_update_tick(H.u);
+    }
+    MP_CHECK(H.offers == 1);
+    session(&H);
+    MP_CHECK(((H.u->said >> SAY_NO_OPEN) & 1) == 0);
+}
+
+/* the running build's seq is a floor even when installed.json is missing or does not say */
+static void test_min_seq(void)
+{
+    NOW = 100000;
+    MP_CHECK(fresh(&G, &GU, "minseq", "g") == MP_OK);
+    mp_update_env e;
+    make_env(&G, &GU, &e);
+    e.min_seq = 5;
+    MP_CHECK(mp_update_init(&GU, &e) == MP_OK);
+    session(&G);
+    MP_CHECK(mp_update_have_seq(G.u) == 5);
+    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    MP_CHECK(!G.u->have_offer);
+    put_str(under(&G, "installed.json"), "garbage");    /* damaged: the floor still holds */
+    feed_offer(&G, OKID, 4, "1.0", (int64_t)OKN);
+    MP_CHECK(!G.u->have_offer && mp_update_have_seq(G.u) == 5);
+    put_str(under(&G, "installed.json"), "{\"seq\":9}");   /* installed is higher: that one counts */
+    MP_CHECK(mp_update_have_seq(G.u) == 9);
+    feed_offer(&G, OKID2, 6, "1.0", (int64_t)OKN2);
+    MP_CHECK(!G.u->have_offer);
+    (void)plat_file_remove(under(&G, "installed.json"));
+    feed_offer(&G, OKID2, 6, "1.0", (int64_t)OKN2);
+    MP_CHECK(G.u->have_offer);
+    /* the floor also holds at the end of the unpacking (the file said 6, the build moved on meanwhile) */
+    session(&G);
+    NOW += 16000;
+    feed_offer(&G, OKID2, 6, "1.0", (int64_t)OKN2);
+    for (int i = 0; i < 4000 && G.u->dl.phase != MP_UPD_VERIFY; i++) {
+        NOW += 100;
+        mp_update_tick(G.u);
+        scripted_serve(&G, OKB2, OKN2, OKID2);
+    }
+    MP_CHECK(G.u->dl.phase == MP_UPD_VERIFY);
+    G.u->env.min_seq = 6;
+    for (int i = 0; i < 100 && mp_update_downloading(G.u); i++) {
+        NOW += 100;
+        mp_update_tick(G.u);
+    }
+    MP_CHECK(G.u->staged_seq == 0 && attempts_of(&G, OKID2) == 1);   /* tied to its id by then: counted */
+    only_clean_leftovers(&G);
+}
+
+/* a file of the staging folder that is already there is never written into (PLAT_FS_NEW): the unpacking stops, and a disk
+ * problem is nothing to hold against the bundle */
+static void test_staging_plant(void)
+{
+    NOW = 100000;
+    MP_CHECK(fresh(&G, &GU, "plant", "g") == MP_OK);
+    session(&G);
+    feed_offer(&G, OKID, 5, "1.0", (int64_t)OKN);
+    NOW += 16000;
+    for (int i = 0; i < 4000 && G.u->dl.phase != MP_UPD_VERIFY; i++) {
+        NOW += 100;
+        mp_update_tick(G.u);
+        scripted_serve(&G, OKB, OKN, OKID);
+    }
+    MP_CHECK(G.u->dl.phase == MP_UPD_VERIFY && G.u->dl.tmp_path[0]);
+    char p[PLAT_PATH_MAX + 64];
+    snprintf(p, sizeof p, "%s/mod", G.u->dl.tmp_path);
+    MP_CHECK(plat_fs_mkdir(p) == MP_OK);
+    snprintf(p, sizeof p, "%s/mod/gml", G.u->dl.tmp_path);
+    MP_CHECK(plat_fs_mkdir(p) == MP_OK);
+    snprintf(p, sizeof p, "%s/mod/gml/a.gml", G.u->dl.tmp_path);
+    put_str(p, "planted");
+    for (int i = 0; i < 100 && mp_update_downloading(G.u); i++) {
+        NOW += 100;
+        mp_update_tick(G.u);
+    }
+    MP_CHECK(!mp_update_downloading(G.u) && G.u->staged_seq == 0 && attempts_of(&G, OKID) == 0 && G.u->refusals == 0);
+    only_clean_leftovers(&G);
+}
+
+/* the durability pass takes at least one file per tick and then stops when the tick has used its time */
+static void test_sync_time_budget(void)
+{
+    static uint8_t many[100000];
+    static fx_file f[41];
+    static char names[41][24];
+    f[0] = (fx_file){ "mod/manifest.json", FX_MOD_MANIFEST, sizeof FX_MOD_MANIFEST - 1, 0, NULL };
+    for (int i = 1; i <= 40; i++) {
+        snprintf(names[i], sizeof names[i], "mod/f%d", i);
+        f[i] = (fx_file){ names[i], "x", 1, 0, NULL };
+    }
+    fx_opts o = { .seq = 5 };
+    size_t n = fx_build(many, sizeof many, &o, f, 41);
+    char id[65];
+    MP_CHECK(n > 0);
+    idhex(many, n, id);
+    for (int slow = 0; slow < 2; slow++) {
+        NOW = 100000;
+        MONO_STEP = 0;
+        MP_CHECK(fresh(&G, &GU, slow ? "syncslow" : "syncfast", "g") == MP_OK);
+        session(&G);
+        feed_offer(&G, id, 5, "1.0", (int64_t)n);
+        NOW += 16000;
+        for (int i = 0; i < 4000 && G.u->dl.phase != MP_UPD_VERIFY; i++) {
+            NOW += 100;
+            mp_update_tick(G.u);
+            scripted_serve(&G, many, n, id);
+        }
+        MP_CHECK(G.u->dl.phase == MP_UPD_VERIFY);
+        MONO_STEP = slow ? 10 : 0;
+        uint32_t most = 0;
+        for (int i = 0; i < 400 && mp_update_downloading(G.u); i++) {
+            uint32_t before = G.u->ext.sync_idx;
+            mp_update_tick(G.u);
+            if (G.u->ext.sync_idx > before && G.u->ext.sync_idx - before > most)
+                most = G.u->ext.sync_idx - before;
+        }
+        MONO_STEP = 0;
+        MP_CHECK(G.u->staged_seq == 5);
+        MP_CHECK(slow ? most == 1 : most == 41);
+    }
+}
+
 int main(void)
 {
     uint8_t secret[64];
@@ -1084,6 +1296,7 @@ int main(void)
     test_offer_rules();
     test_downgrade_vs_staged();
     test_bad_bundles();
+    test_counter_poison();
     test_mod_manifest_mismatch();
     test_pieces();
     test_resume();
@@ -1094,6 +1307,11 @@ int main(void)
     test_attempt_rows();
     test_serving();
     test_serving_budget();
+    test_serving_same_content_rewritten();
+    test_offer_unreadable();
+    test_min_seq();
+    test_staging_plant();
+    test_sync_time_budget();
     test_session_reset();
     test_status_file();
     test_verify_interrupt();

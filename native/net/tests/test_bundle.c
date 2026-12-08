@@ -121,25 +121,20 @@ static void test_valid(void)
     MP_CHECK(mp_bundle_scan(&B, rd_mem, NULL, NULL, 10) == MP_E_STATE);   /* done: nothing more to do */
 }
 
-static void test_relay_format(void)
+/* format 1 (the relay exes) is not read: refused as an unsupported format, however well it is built and signed */
+static void test_relay_format_refused(void)
 {
-    fx_opts o = { .format = MP_BUNDLE_FORMAT_RELAY, .seq = 7, .version = "1.0" };
+    fx_opts o = { .format = FX_FORMAT_RELAY, .seq = 7, .version = "1.0" };
     size_t n = build(&o, RELAYF, 3);
-    MP_CHECK(open_then_scan(BUF, n) == MP_OK);
-    MP_CHECK(B.format == MP_BUNDLE_FORMAT_RELAY && B.seq == 7 && strcmp(B.version, "1.0") == 0 && B.abi == 0);
-    /* the relay format needs the relay exe; the native names are not for it */
-    n = build(&o, BASE, 3);
-    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT);
+    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT && strstr(B.why, "unsupported manifest format") != NULL);
+    MP_CHECK(B.file_count == 0);
+    n = build(&o, BASE, 3);   /* native names under the old format number: the same refusal */
+    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT && strstr(B.why, "unsupported manifest format") != NULL);
     fx_opts p = { 0 };
-    n = build(&p, RELAYF, 3);   /* relay exes in a native bundle */
-    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT);
+    n = build(&p, RELAYF, 3);   /* relay exes in a native bundle: not an allowed path */
+    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT && strstr(B.why, "path") != NULL);
     o.format = 3;
-    n = build(&o, RELAYF, 3);
-    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT);
-    o.format = MP_BUNDLE_FORMAT_RELAY;
-    n = build(&o, RELAYF, 2);   /* without the windowed exe: fine */
-    MP_CHECK(open_then_scan(BUF, n) == MP_OK);
-    n = build(&o, RELAYF, 1);   /* without the relay exe: refused */
+    n = build(&o, BASE, 3);
     MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT);
 }
 
@@ -221,28 +216,25 @@ static const struct { const char *path; int ok; } PATHS[] = {
 static void test_paths(void)
 {
     for (size_t i = 0; i < sizeof PATHS / sizeof *PATHS; i++) {
-        int k = mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, PATHS[i].path);
+        int k = mp_bundle_path_kind(PATHS[i].path);
         if ((k != 0) != PATHS[i].ok)
             fprintf(stderr, "path %zu: %s\n", i, PATHS[i].path);
         MP_CHECK((k != 0) == PATHS[i].ok);
-        MP_CHECK((mp_bundle_path_kind(MP_BUNDLE_FORMAT_RELAY, PATHS[i].path) != 0) == PATHS[i].ok);
     }
-    /* the two formats differ exactly in the fixed names */
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_RELAY, "relay/MomiMpRelay.exe") == MP_BF_RELAY);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_RELAY, "relay/MomiMpRelay-mit-Fenster.exe") == MP_BF_RELAY_WIN);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_RELAY, "net/mpnet.dll") == 0);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, "relay/MomiMpRelay.exe") == 0);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, "net/mpnet.dll") == MP_BF_NET);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, "loader/steam_api64.dll") == MP_BF_LOADER);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, "net/MPNET.DLL") == 0);
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, "net/other.dll") == 0);
-    MP_CHECK(mp_bundle_path_kind(3, "mod/a") == 0 && mp_bundle_path_kind(1, NULL) == 0);
+    MP_CHECK(mp_bundle_path_kind("relay/MomiMpRelay.exe") == 0);   /* the relay exes are not part of the native format */
+    MP_CHECK(mp_bundle_path_kind("relay/MomiMpRelay-mit-Fenster.exe") == 0);
+    MP_CHECK(mp_bundle_path_kind("net/mpnet.dll") == MP_BF_NET);
+    MP_CHECK(mp_bundle_path_kind("loader/steam_api64.dll") == MP_BF_LOADER);
+    MP_CHECK(mp_bundle_path_kind("net/MPNET.DLL") == 0);
+    MP_CHECK(mp_bundle_path_kind("net/other.dll") == 0);
+    MP_CHECK(mp_bundle_path_kind(NULL) == 0);
+    MP_CHECK(mp_bundle_path_kind("mod/com0") == 0 && mp_bundle_path_kind("mod/LPT0.txt") == 0);   /* UpdateBundle.Reserved, as C# has them */
     char longp[300] = "mod/";
     memset(longp + 4, 'a', 200);
     longp[204] = 0;
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, longp) == 0);   /* 204 characters: over the limit of 200 */
+    MP_CHECK(mp_bundle_path_kind(longp) == 0);   /* 204 characters: over the limit of 200 */
     longp[200] = 0;
-    MP_CHECK(mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, longp) == MP_BF_MOD);   /* exactly 200 */
+    MP_CHECK(mp_bundle_path_kind(longp) == MP_BF_MOD);   /* exactly 200 */
 }
 
 static int open_with(const fx_opts *o, const fx_file *f, size_t n)
@@ -321,7 +313,7 @@ static void test_momi(void)
         { "http://github.com/x/MOMI.exe", "MOMI.exe", 0 },
         { "https://evil.example/MOMI.exe", "MOMI.exe", 0 },
         { "https://github.com.evil.example/MOMI.exe", "MOMI.exe", 0 },
-        { "https://github.com/x/MOMI.exe", "..\\MOMI.exe", 0 },
+        { "https://github.com/x/MOMI.exe", "..\\\\MOMI.exe", 0 },   /* JSON text ..\\MOMI.exe: one backslash */
         { "https://github.com/x/MOMI.exe", ".hidden", 0 },
         { "https://github.com/x/MOMI.exe", "a/b.exe", 0 },
         { "https://github.com/x/MOMI.exe", "", 0 },
@@ -330,8 +322,7 @@ static void test_momi(void)
         fx_opts o = { .momi_url = C[i].url, .momi_file = C[i].file };
         size_t n = build(&o, BASE, 3);
         MP_CHECK(n > 0);
-        /* the backslash goes into the JSON text as an escape in the fixture, so it reaches the parser as \\ -> one backslash */
-        MP_CHECK((mp_bundle_open(&B, BUF, n, PUB) == MP_OK) == (C[i].ok != 0) || strchr(C[i].file, '\\') != NULL);
+        MP_CHECK((mp_bundle_open(&B, BUF, n, PUB) == MP_OK) == (C[i].ok != 0));
     }
     char url[400] = "https://github.com/";
     memset(url + 19, 'a', 281);
@@ -470,6 +461,59 @@ static void test_zero_length(void)
     MP_CHECK(r.opens == 3 && r.closes_ok == 3);
 }
 
+/* L1: a bundle that was not accepted has no files: a scan of it ends in a state error and never reaches a sink */
+static void test_scan_after_failed_open(void)
+{
+    fx_opts o = { 0 };
+    size_t n = build(&o, BASE, 3);
+    static mem m;
+    memcpy(m.data, BUF, n);
+    m.len = n;
+    rec r = { 0 };
+    mp_bundle_sink sink = { s_open, s_write, s_close, &r };
+    MP_CHECK(mp_bundle_open(&B, BUF, n, OTHER_PUB) == MP_E_AUTH);
+    MP_CHECK(mp_bundle_scan(&B, rd_mem, &m, &sink, 1u << 20) == MP_E_STATE);
+    fx_opts v = { .version = "" };
+    n = build(&v, BASE, 3);
+    MP_CHECK(mp_bundle_open(&B, BUF, n, PUB) == MP_E_FORMAT);
+    MP_CHECK(mp_bundle_scan(&B, rd_mem, &m, &sink, 1u << 20) == MP_E_STATE);
+    MP_CHECK(r.opens == 0 && r.writes == 0 && r.closes_ok == 0 && r.closes_bad == 0);
+}
+
+/* the length limit is on the whole file, header included: it is what the receiver is told to expect and to stop at */
+static void test_total_length(void)
+{
+    fx_opts o = { 0 };
+    long mm = (long)sizeof FX_MOD_MANIFEST - 1, first_ok = -1;
+    long limit = (long)MP_MAX_UPDATE_BUNDLE_BYTES;
+    for (long claim = limit - mm - 1; claim > limit - mm - 5000; claim--) {
+        fx_file f[] = { BASE[0], { "mod/x", NULL, 0, claim, NULL } };
+        size_t n = build(&o, f, 2);
+        MP_CHECK(n > 0);
+        if (mp_bundle_open(&B, BUF, n, PUB) == MP_OK) {
+            first_ok = claim;
+            break;
+        }
+    }
+    MP_CHECK(first_ok > 0);
+    MP_CHECK(B.total_length == MP_MAX_UPDATE_BUNDLE_BYTES);   /* the biggest one that fits is exactly the limit */
+    fx_file f[] = { BASE[0], { "mod/x", NULL, 0, first_ok + 1, NULL } };
+    MP_CHECK(open_with(&o, f, 2) == MP_E_FORMAT && strstr(B.why, "too big") != NULL);
+    fx_file g[] = { BASE[0], { "mod/x", NULL, 0, limit - mm - 1, NULL } };   /* the files alone fit; with the header it is over */
+    MP_CHECK(open_with(&o, g, 2) == MP_E_FORMAT && strstr(B.why, "too big") != NULL);
+}
+
+/* staged-<seq> folders are parsed with 18 digits: a seq of 19 digits is refused at the door */
+static void test_seq_limit(void)
+{
+    fx_opts a = { .seq = 999999999999999999ll };
+    MP_CHECK(open_with(&a, BASE, 3) == MP_OK && B.seq == 999999999999999999ll);
+    fx_opts b = { .seq = 1000000000000000000ll };
+    MP_CHECK(open_with(&b, BASE, 3) == MP_E_FORMAT && strstr(B.why, "seq") != NULL);
+    fx_opts c = { .seq = 9223372036854775807ll };
+    MP_CHECK(open_with(&c, BASE, 3) == MP_E_FORMAT);
+}
+
 int main(void)
 {
     uint8_t seed[32];
@@ -477,7 +521,7 @@ int main(void)
     crypto_ed25519_key_pair(SECRET, PUB, seed);
     fx_key(9, SECRET, OTHER_PUB);
     test_valid();
-    test_relay_format();
+    test_relay_format_refused();
     test_keys();
     test_every_byte();
     test_lengths();
@@ -491,5 +535,8 @@ int main(void)
     test_sink();
     test_reader_error();
     test_zero_length();
+    test_scan_after_failed_open();
+    test_total_length();
+    test_seq_limit();
     return mp_test_done("test_bundle");
 }

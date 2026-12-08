@@ -17,7 +17,7 @@
  *                            _bundle.head (signed manifest: the install step checks signature and file hashes again)
  *   staged.json              {id, seq, version, format, abi, dry_run, net, loader, files}: which staged-<seq> is current
  *   installed.json           written by the install step; only "seq" is read here (downgrade protection)
- *   attempts.txt             "<id> <failed tries>" per line, the last 16 ids
+ *   attempts.txt             "<id> <failed tries>" per line, the last 16 ids; only for bundles whose whole file hashed to the id
  * and env.status_path (mp_update.json) for the mod, written atomically and only when its content changes. */
 #ifndef MP_UPDATE_H
 #define MP_UPDATE_H
@@ -39,6 +39,8 @@
 typedef struct mp_update_env {
     const char *dir;                 /* the update folder; it is created (one level) when missing; at most MP_UPDATE_DIR_MAX chars */
     const char *status_path;         /* mp_update.json */
+    int64_t min_seq;                 /* seq of the build that is running: no bundle at or below it is taken, whatever installed.json says
+                                      * (a missing or damaged file must not open the door to a downgrade); 0 = none known */
     const uint8_t *pub;              /* the update key (32 bytes), NULL: none built in, nothing is fetched or offered */
     /* sends one relay packet (kind byte included) to the partner: MP_OK sent, anything else not sent (try again later) */
     int (*send)(void *ctx, const uint8_t *pkt, size_t len);
@@ -70,6 +72,10 @@ typedef struct mp_update_sink_state {  /* the unpacking and what follows it */
     char dir_synced[PLAT_PATH_MAX];    /* the folder synced last: files come in order, so most share it with the one before */
     uint32_t sync_idx;                 /* the durability pass: files made safe so far */
     int scanned;                       /* 1 when the scan is done and the id held */
+    int idcheck;                       /* 1: the bundle failed; the whole file is being hashed to see whether it is what its id names */
+    const char *fail_why;              /* static text: why it failed */
+    uint64_t idpos;
+    br_sha256_context idh;
 } mp_update_ext;
 
 typedef struct mp_update {
@@ -77,6 +83,7 @@ typedef struct mp_update {
     char dir[MP_UPDATE_DIR_MAX + 1];
     uint64_t connected_at;
     uint32_t said;                      /* bit per message that was logged once this session */
+    uint32_t refusals;                  /* bundles that failed this session; at MP_MAX_UPDATE_ATTEMPTS no more are fetched until the next */
     /* what is staged (staged.json and its folder) */
     char staged_id[MP_UPD_ID_HEX + 1];
     int64_t staged_seq;
@@ -107,7 +114,7 @@ typedef struct mp_update {
 /* Sets everything up: creates env.dir, removes unfinished unpacking and stray temporary files, reads staged.json (a staged
  * folder without it, or the other way round, is not staged). MP_OK, MP_E_ARG, MP_E_LIMIT (path too long), MP_E_IO. */
 int mp_update_init(mp_update *u, const mp_update_env *env);
-/* A new session with a partner: nothing of the old one is left (the partial download stays on disk for a resume), the partner
+/* A new session with a partner: nothing of the old one is left (the partial download stays on disk for a resume; the session's refusals are forgotten), the partner
  * is told about the offer again, the start delay counts from now. */
 void mp_update_session_start(mp_update *u);
 /* The session is over: the download is dropped, the part file stays. Safe to call twice. */
@@ -120,7 +127,7 @@ void mp_update_on_control(mp_update *u, const mp_msg *m);
 void mp_update_on_chunk(mp_update *u, const mp_packet *pkt);
 /* 1 while a bundle is being fetched or unpacked. */
 int mp_update_downloading(const mp_update *u);
-/* Highest seq that is installed or staged (what an offer has to beat). */
+/* Highest seq that is installed, staged or the running build's (env.min_seq): what an offer has to beat. */
 int64_t mp_update_have_seq(const mp_update *u);
 
 #endif

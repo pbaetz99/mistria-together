@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#define FX_FORMAT_RELAY 1   /* the relay format: only built to see it refused */
+
 typedef struct fx_file {
     const char *path;
     const void *data;
@@ -49,7 +51,7 @@ static inline int fx_manifest(char *out, size_t cap, const fx_opts *o, const fx_
                      "\"dryRun\":%s,\"modTree\":\"%s\",", format, o->seq ? o->seq : 1, o->version ? o->version : "1.0",
                      o->dry_run ? "true" : "false", o->tree ? o->tree : "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
     k = (size_t)w;
-    if (format == MP_BUNDLE_FORMAT_RELAY)
+    if (format == FX_FORMAT_RELAY)
         k += (size_t)snprintf(out + k, cap - k, "\"deriveWindowed\":true,");
     else if (o->abi >= 0)
         k += (size_t)snprintf(out + k, cap - k, "\"abi\":%ld,", o->abi ? o->abi : 1);

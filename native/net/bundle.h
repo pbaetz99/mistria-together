@@ -1,15 +1,15 @@
-/* Update bundle (.mmpu) check and unpack for the net part (plan section 5, AP13), bit-equal to relay/MomiMpRelay/Update/
- * UpdateBundle.cs for the relay format and extended by a native format for the in-process net part:
+/* Update bundle (.mmpu) check and unpack for the net part (plan section 5, AP13). Same container, signature and file rules as
+ * relay/MomiMpRelay/Update/UpdateBundle.cs, but only the native format (2) is read:
  *
  *   "MMPUPD01", u32 LE manifest length, manifest JSON, 64 byte Ed25519 signature, then the files one after the other.
  *   The signature covers "MMPU-v1\n" + magic + length + manifest (SignDomain); the manifest holds size and SHA-256 of every
  *   file. A plain format on purpose (no zip: no zip-slip, no bombs).
  *
- *   format 1 (relay):  files mod/<path>, relay/MomiMpRelay.exe (needed), relay/MomiMpRelay-mit-Fenster.exe. What the live
- *                      relays (928f724) read and write. The manifest has deriveWindowed, no abi.
  *   format 2 (native): files mod/<path>, net/mpnet.dll, loader/steam_api64.dll (both optional). The manifest has abi (what
- *                      the net part and the mod in this bundle speak to the loader), no deriveWindowed. A relay of 928f724
- *                      refuses it at the first check ("unsupported manifest format"), so it can never half-install one.
+ *                      the net part and the mod in this bundle speak to the loader). A relay of 928f724 refuses it at the
+ *                      first check ("unsupported manifest format"), so it can never half-install one.
+ *   format 1 (relay, the relay exes) is not read here: the in-process net part has no relay program to update, and its
+ *   exe names are the one thing the rename to mt- changes. It is refused as "unsupported manifest format".
  *
  * Trust: nothing in the manifest is parsed before the signature held. Every length is bounded before it is used, every
  * name passes the rules below before it can reach a sink, and the sink only ever sees bytes whose file hash held. No malloc,
@@ -28,16 +28,15 @@
 #define MP_BUNDLE_MAX_PATH     200u                      /* UpdateBundle.MaxPathChars */
 #define MP_BUNDLE_MAX_DEPTH    8u                        /* path parts, "mod" counts (new; the mod has 3) */
 #define MP_BUNDLE_MAX_ABI      65535u
+#define MP_BUNDLE_MAX_SEQ      999999999999999999ll      /* 18 digits: staged-<seq> folder names are parsed with 18 */
 #define MP_BUNDLE_MOD_MANIFEST_MAX (64u * 1024u)         /* mod/manifest.json is read into memory to check its name and version */
 /* bytes of the header: preamble, manifest, signature. The caller needs this many bytes of the file to call mp_bundle_open */
 #define MP_BUNDLE_HEAD_MAX     (MP_BUNDLE_PREAMBLE + MP_BUNDLE_MAX_MANIFEST + MP_ED25519_SIG)
-#define MP_BUNDLE_RELAY_EXE    "relay/MomiMpRelay.exe"
-#define MP_BUNDLE_RELAY_WIN    "relay/MomiMpRelay-mit-Fenster.exe"
 #define MP_BUNDLE_NET_DLL      "net/mpnet.dll"
 #define MP_BUNDLE_LOADER_DLL   "loader/steam_api64.dll"
 
-enum { MP_BUNDLE_FORMAT_RELAY = 1, MP_BUNDLE_FORMAT_NATIVE = 2 };
-enum { MP_BF_MOD = 1, MP_BF_RELAY, MP_BF_RELAY_WIN, MP_BF_NET, MP_BF_LOADER };
+enum { MP_BUNDLE_FORMAT_NATIVE = 2 };
+enum { MP_BF_MOD = 1, MP_BF_NET, MP_BF_LOADER };
 
 typedef struct mp_bundle_file {
     char path[MP_BUNDLE_MAX_PATH + 1];
@@ -48,9 +47,9 @@ typedef struct mp_bundle_file {
 
 typedef struct mp_bundle {
     /* what mp_bundle_open filled in (all of it from a manifest whose signature held) */
-    int format;                          /* MP_BUNDLE_FORMAT_* */
+    int format;                          /* MP_BUNDLE_FORMAT_NATIVE */
     int64_t seq;
-    uint32_t abi;                        /* native format; 0 in the relay format (it carries no net part) */
+    uint32_t abi;
     int dry_run, has_net, has_loader;
     char version[65];                    /* 1 to 64 printable ASCII characters */
     uint8_t mod_tree[MP_SHA256_BYTES];   /* hash over the sorted mod file list, as the relay computes it (not checked here) */
@@ -86,16 +85,16 @@ int mp_bundle_head_length(const uint8_t *prefix, size_t n);
  * than allowed). b->why says which. The whole of b is rewritten. */
 int mp_bundle_open(mp_bundle *b, const uint8_t *prefix, size_t n, const uint8_t *pub);
 
-/* UpdateBundle.IsAllowedPath plus the two native names: the MP_BF_* kind a path has in this format, 0 = not allowed. */
-int mp_bundle_path_kind(int format, const char *path);
+/* UpdateBundle.IsAllowedPath plus the two native names: the MP_BF_* kind a path has, 0 = not allowed. */
+int mp_bundle_path_kind(const char *path);
 
 /* Reads len bytes at off of the bundle file into buf: MP_OK, or an error (a file that ends first is MP_E_FORMAT). */
 typedef int (*mp_bundle_read_fn)(void *ctx, uint64_t off, void *buf, size_t len);
 
 /* Where the files go (unpacking). open: MP_OK to write this file, 1 to skip it (it is still hashed), an error stops the scan.
  * write gets the bytes in order. close(ok = 1) comes after the file's hash held, close(ok = 0) when the scan stops inside the
- * file; its return value matters for ok = 1 only (a failed fsync stops the scan). A sink never sees bytes of a file whose
- * hash did not hold as a "finished" file: it is told ok = 0 and must remove what it wrote. */
+ * file; its return value matters for ok = 1 only (a failed fsync stops the scan). The sink gets a file's bytes while they are
+ * hashed, so before it is known that the hash holds: only close(ok = 1) says so, and close(ok = 0) means "remove what you wrote". */
 typedef struct mp_bundle_sink {
     int (*open)(void *ctx, const mp_bundle_file *f);
     int (*write)(void *ctx, const void *data, size_t len);

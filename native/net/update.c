@@ -6,12 +6,11 @@
 #include <string.h>
 
 #define CHUNK MP_UPDATE_CHUNK_BYTES
-#define SYNC_FILES_PER_TICK 8u    /* files made durable per tick after unpacking: a fsync costs milliseconds */
-#define ATT MP_UPDATE_ATTEMPT_ROWS
 
-enum { COUNT_NONE, COUNT_ONE, COUNT_EXHAUST };
-
-
+/* What a failed bundle costs. The id in an offer is the partner's word until the whole file hashes to it, so only a failure of
+ * a file that does hash to its id is written to attempts.txt (COUNT_BOUND); any other refusal only counts for this session. */
+enum { COUNT_NONE, COUNT_SESSION, COUNT_BOUND };
+#define SYNC_TICK_MS 4u   /* durability work per tick: at least one file, then until this much time has passed */
 
 static size_t bounded_len(const char *s, size_t max)
 {
@@ -19,15 +18,6 @@ static size_t bounded_len(const char *s, size_t max)
     while (n < max && s[n])
         n++;
     return n;
-}
-
-static int is_id(const char *s)
-{
-    size_t i;
-    for (i = 0; i < MP_UPD_ID_HEX; i++)
-        if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f')))
-            return 0;
-    return s[i] == 0;
 }
 
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
@@ -67,10 +57,17 @@ static int64_t installed_seq(const mp_update *u)
     return seq;
 }
 
-int64_t mp_update_have_seq(const mp_update *u)
+/* what a bundle has to beat to count as an update: installed, or the running build's own seq when installed.json is missing */
+static int64_t floor_seq(const mp_update *u)
 {
     int64_t i = installed_seq(u);
-    return i > u->staged_seq ? i : u->staged_seq;
+    return i > u->env.min_seq ? i : u->env.min_seq;
+}
+
+int64_t mp_update_have_seq(const mp_update *u)
+{
+    int64_t f = floor_seq(u);
+    return f > u->staged_seq ? f : u->staged_seq;
 }
 
 static void staged_load(mp_update *u)
@@ -84,113 +81,12 @@ static void staged_load(mp_update *u)
     if (mp_upd_path_of(p, u, "staged.json") != MP_OK || (n = plat_file_read(p, buf, sizeof buf)) <= 0)
         return;
     if (mp_json_check(buf, (size_t)n, MP_JSON_UNIQUE_KEYS, names, 2, v) != MP_OK || mp_json_str(buf, &v[0], id, sizeof id) != (int)MP_UPD_ID_HEX ||
-        !is_id(id) || mp_json_int(buf, &v[1], 1, INT64_MAX, &seq) != MP_OK)
+        !mp_upd_is_id(id) || mp_json_int(buf, &v[1], 1, MP_BUNDLE_MAX_SEQ, &seq) != MP_OK)
         return;
     if (staged_path(folder, u, seq, "") != MP_OK || !plat_fs_is_dir(folder))
         return;
     memcpy(u->staged_id, id, sizeof u->staged_id);
     u->staged_seq = seq;
-}
-
-/* attempts.txt: "<id> <tries>" per line, oldest first, at most ATT lines */
-typedef struct att_row { char id[MP_UPD_ID_HEX + 1]; int n; } att_row;
-
-static int attempts_load(const mp_update *u, att_row *rows)
-{
-    char p[PLAT_PATH_MAX], buf[2048];   /* a longer file than 16 rows is read in part */
-    long len;
-    int count = 0;
-    if (mp_upd_path_of(p, u, "attempts.txt") != MP_OK || (len = plat_file_read(p, buf, sizeof buf - 1)) <= 0)
-        return 0;
-    buf[len] = 0;
-    for (const char *s = buf; *s && count < (int)ATT;) {
-        const char *eol = strchr(s, '\n');
-        size_t l = eol ? (size_t)(eol - s) : strlen(s);
-        if (l >= MP_UPD_ID_HEX + 2 && l <= MP_UPD_ID_HEX + 5 && s[MP_UPD_ID_HEX] == ' ') {
-            int n = 0;
-            size_t i;
-            for (i = MP_UPD_ID_HEX + 1; i < l && s[i] >= '0' && s[i] <= '9'; i++)
-                n = n * 10 + (s[i] - '0');
-            memcpy(rows[count].id, s, MP_UPD_ID_HEX);
-            rows[count].id[MP_UPD_ID_HEX] = 0;
-            if (i == l && is_id(rows[count].id)) {
-                rows[count].n = n;
-                count++;
-            }
-        }
-        s += l + (eol ? 1 : 0);
-        if (!eol)
-            break;
-    }
-    return count;
-}
-
-static int attempts_get(const mp_update *u, const char *id)
-{
-    att_row rows[ATT];
-    int n = attempts_load(u, rows);
-    for (int i = 0; i < n; i++)
-        if (strcmp(rows[i].id, id) == 0)
-            return rows[i].n;
-    return 0;
-}
-
-static void attempts_bump(mp_update *u, const char *id, int exhaust)
-{
-    att_row rows[ATT + 1];
-    char p[PLAT_PATH_MAX], text[(ATT + 1) * 80];
-    int n = attempts_load(u, rows), at = -1, k = 0;
-    for (int i = 0; i < n; i++)
-        if (strcmp(rows[i].id, id) == 0)
-            at = i;
-    if (at < 0) {
-        memcpy(rows[n].id, id, MP_UPD_ID_HEX + 1);
-        rows[n].n = 0;
-        at = n++;
-    }
-    rows[at].n = exhaust ? (rows[at].n > (int)MP_MAX_UPDATE_ATTEMPTS ? rows[at].n : (int)MP_MAX_UPDATE_ATTEMPTS) : rows[at].n + 1;
-    for (int i = n > (int)ATT ? n - (int)ATT : 0; i < n; i++)
-        k += snprintf(text + k, sizeof text - (size_t)k, "%s %d\n", rows[i].id, rows[i].n);
-    if (mp_upd_path_of(p, u, "attempts.txt") == MP_OK && plat_file_write_atomic(p, text, (size_t)k, 0) != MP_OK)
-        WARN(u, "could not write attempts.txt");
-}
-
-/* ---- mp_update.json for the mod ---- */
-
-static void utc_text(uint64_t wall_ms, char out[24])
-{
-    int64_t secs = (int64_t)(wall_ms / 1000), days = secs / 86400, rem = secs % 86400;
-    int64_t z = days + 719468, era = (z >= 0 ? z : z - 146096) / 146097;
-    int64_t doe = z - era * 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    int64_t y = yoe + era * 400, doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
-    int64_t d = doy - (153 * mp + 2) / 5 + 1, m = mp < 10 ? mp + 3 : mp - 9;
-    snprintf(out, 24, "%04d-%02d-%02dT%02d:%02d:%02dZ", (int)(y + (m <= 2)), (int)m, (int)d, (int)(rem / 3600), (int)(rem % 3600 / 60), (int)(rem % 60));
-}
-
-static void json_escape(char *dst, size_t cap, const char *s)
-{
-    size_t k = 0;
-    for (; *s && k + 3 < cap; s++) {
-        if (*s == '"' || *s == '\\')
-            dst[k++] = '\\';
-        dst[k++] = *s;
-    }
-    dst[k] = 0;
-}
-
-/* The same text is not written again ("at" is left out of the comparison: a write is only news when something else changed). */
-static void status_write(mp_update *u, const char *state, int64_t seq, const char *version, int progress)
-{
-    char ver[140], text[MP_UPDATE_STATUS_MAX], full[MP_UPDATE_STATUS_MAX + 40], at[24];
-    json_escape(ver, sizeof ver, version);
-    int n = snprintf(text, sizeof text, "{\"state\":\"%s\",\"seq\":%lld,\"version\":\"%s\",\"mod_changed\":false,\"progress\":%d,\"why\":\"\","
-                     "\"game_started_during\":false}", state, (long long)seq, ver, progress);
-    if (n < 0 || (size_t)n >= sizeof text || strcmp(text, u->last_status) == 0)
-        return;
-    utc_text(plat_wall_ms(), at);
-    int k = snprintf(full, sizeof full, "%.*s,\"at\":\"%s\"}", n - 1, text, at);
-    if (k > 0 && (size_t)k < sizeof full && plat_file_write_atomic(u->env.status_path, full, (size_t)k, 0) == MP_OK)
-        memcpy(u->last_status, text, (size_t)n + 1);
 }
 
 /* a download figure is worth writing: every 5 points and 5 s, and 100 % */
@@ -250,8 +146,9 @@ static void check_cancel(mp_update *u)
     }
 }
 
-/* Ends the download or the unpacking: the part and the unfinished folder go, the offer is dropped (the partner offers again),
- * and a bundle that is bad counts as a failed try. A disk error does not count: it says nothing about the bundle. */
+/* Ends the download or the unpacking: the part and the unfinished folder go and the offer is dropped. A bundle that failed
+ * counts for the session (COUNT_SESSION), and in attempts.txt too when it is tied to its id (COUNT_BOUND). A disk error counts
+ * for nothing: it says nothing about the bundle. */
 static void dl_abort(mp_update *u, const char *why, int count)
 {
     char path[PLAT_PATH_MAX], id[MP_UPD_ID_HEX + 1];
@@ -263,7 +160,9 @@ static void dl_abort(mp_update *u, const char *why, int count)
     if (part_path(path, u, id) == MP_OK)
         (void)plat_file_remove(path);
     if (count != COUNT_NONE)
-        attempts_bump(u, id, count == COUNT_EXHAUST);
+        u->refusals++;
+    if (count == COUNT_BOUND)
+        mp_upd_attempts_bump(u, id);
     dl_clear(u);
     u->have_offer = 0;
     SAY(u, "download of seq %lld stopped: %s", seq, why);
@@ -344,6 +243,7 @@ void mp_update_session_start(mp_update *u)
     mp_update_close(u);
     u->sent_id[0] = 0;
     u->said = 0;
+    u->refusals = 0;
     u->has_served = 0;
     u->connected_at = mp_upd_now(u);
 }
@@ -354,7 +254,7 @@ int mp_update_downloading(const mp_update *u) { return u && u->dl.phase != MP_UP
 
 static int offer_ok(const mp_msg *m)
 {
-    return m->kind == MP_MSG_UPD_OFFER && is_id(m->id) && m->seq >= 1 && m->size >= 1 && m->size <= (int64_t)MP_MAX_UPDATE_BUNDLE_BYTES &&
+    return m->kind == MP_MSG_UPD_OFFER && mp_upd_is_id(m->id) && m->seq >= 1 && m->seq <= MP_BUNDLE_MAX_SEQ && m->size >= 1 && m->size <= (int64_t)MP_MAX_UPDATE_BUNDLE_BYTES &&
            m->chunks == (int32_t)((m->size + (int64_t)CHUNK - 1) / (int64_t)CHUNK);
 }
 
@@ -367,13 +267,18 @@ static void on_offer(mp_update *u, const mp_msg *m)
     }
     if (!offer_ok(m))
         return;
+    if (u->refusals >= MP_MAX_UPDATE_ATTEMPTS) {
+        if (mp_upd_once(u, SAY_REFUSED))
+            SAY(u, "%u bundles of the partner failed their checks this session; no more are fetched until the next session", u->refusals);
+        return;
+    }
     int64_t have = mp_update_have_seq(u);
     if (m->seq <= have) {
         if (mp_upd_once(u, SAY_OLD))
             SAY(u, "offer seq %lld is not newer than seq %lld; ignored", (long long)m->seq, (long long)have);
         return;
     }
-    if (attempts_get(u, m->id) >= (int)MP_MAX_UPDATE_ATTEMPTS) {
+    if (mp_upd_attempts_get(u, m->id) >= (int)MP_MAX_UPDATE_ATTEMPTS) {
         if (mp_upd_once(u, SAY_FAILED_BEFORE))
             SAY(u, "offer seq %lld failed %u times before; ignored", (long long)m->seq, MP_MAX_UPDATE_ATTEMPTS);
         return;
@@ -501,7 +406,29 @@ static void progress(mp_update *u, uint64_t now)
         SAY(u, "downloading %d %%", percent / 10 * 10);
     }
     if (progress_due(u, percent, now))
-        status_write(u, "downloading", d->seq, d->version, percent);
+        mp_upd_status_write(u, "downloading", d->seq, d->version, percent);
+}
+
+/* A bundle failed its checks. The id came from the partner and is nothing but its word until the whole file hashes to it, so the
+ * failure is only held against the id after that (verify_step, idcheck). Before the file is complete there is nothing to hash:
+ * the failure counts for the session only. The staging folder goes at once. */
+static void fail_bundle(mp_update *u, const char *why, int complete)
+{
+    mp_update_ext *e = &u->ext;
+    if (!complete) {
+        dl_abort(u, why, COUNT_SESSION);
+        return;
+    }
+    if (u->dl.tmp_path[0])
+        (void)plat_fs_remove_tree(u->dl.tmp_path);
+    u->dl.tmp_path[0] = 0;
+    plat_fs_close(&e->fh);
+    e->idcheck = 1;
+    e->fail_why = why;
+    e->idpos = 0;
+    br_sha256_init(&e->idh);
+    u->dl.awaiting = 0;
+    u->dl.phase = MP_UPD_VERIFY;
 }
 
 /* The header of the part: signature, rules, and the offer's promises. 1 = fine, or not complete yet (when !complete);
@@ -527,10 +454,6 @@ static int header_check(mp_update *u, int complete)
         return 1;   /* header not complete yet: look again after the next window */
     if (total >= 0) {
         int r = mp_bundle_open(&u->b, u->head, n, u->env.pub);
-        if (r == MP_OK && u->b.format != MP_BUNDLE_FORMAT_NATIVE) {
-            dl_abort(u, "a bundle of the relay format: this net part reads the native format only", COUNT_EXHAUST);
-            return 0;
-        }
         if (r == MP_OK && (u->b.seq != d->seq || strcmp(u->b.version, d->version) != 0 || u->b.total_length != (uint64_t)d->size))
             why = "the bundle does not hold what the offer promised";
         else if (r == MP_OK) {
@@ -541,7 +464,7 @@ static int header_check(mp_update *u, int complete)
         else if (r != MP_E_AGAIN && u->b.why)
             why = u->b.why;
     }
-    dl_abort(u, why, COUNT_ONE);
+    fail_bundle(u, why, complete);
     return 0;
 }
 
@@ -638,7 +561,7 @@ static void begin_verify(mp_update *u)
         return;
     }
     if (size != (uint64_t)d->size) {
-        dl_abort(u, "the file has the wrong length", COUNT_ONE);
+        dl_abort(u, "the file has the wrong length", COUNT_SESSION);   /* a file of another length cannot be what the id names */
         return;
     }
     if (!header_check(u, 1))
@@ -689,8 +612,8 @@ static void finish(mp_update *u)
 {
     char tmp[PLAT_PATH_MAX], fin[PLAT_PATH_MAX], old[PLAT_PATH_MAX], sj[PLAT_PATH_MAX], part[PLAT_PATH_MAX], text[512], version[65], ver[140];
     const int64_t seq = u->b.seq, older = u->staged_seq;
-    if (seq <= installed_seq(u)) {
-        dl_abort(u, "the bundle is not newer than what is installed", COUNT_ONE);
+    if (seq <= floor_seq(u)) {
+        dl_abort(u, "the bundle is not newer than what is installed", COUNT_BOUND);   /* it hashed to its id: tied */
         return;
     }
     memcpy(tmp, u->dl.tmp_path, sizeof tmp);
@@ -704,7 +627,7 @@ static void finish(mp_update *u)
         dl_abort(u, "cannot move the staging folder into place", COUNT_NONE);
         return;
     }
-    json_escape(ver, sizeof ver, version);   /* a version may hold a quote or a backslash */
+    mp_upd_json_escape(ver, sizeof ver, version);   /* a version may hold a quote or a backslash */
     int n = snprintf(text, sizeof text, "{\"id\":\"%s\",\"seq\":%lld,\"version\":\"%s\",\"format\":%d,\"abi\":%u,\"dry_run\":%s,\"net\":%s,\"loader\":%s,\"files\":%u}",
                      u->dl.id, (long long)seq, ver, u->b.format, (unsigned)u->b.abi, u->b.dry_run ? "true" : "false", u->b.has_net ? "true" : "false",
                      u->b.has_loader ? "true" : "false", (unsigned)u->b.file_count);
@@ -720,40 +643,84 @@ static void finish(mp_update *u)
     close_work(u);
     if (part_path(part, u, u->dl.id) == MP_OK)
         (void)plat_file_remove(part);
-    status_write(u, "staged", seq, version, 0);
+    mp_upd_status_write(u, "staged", seq, version, 0);
     SAY(u, "staged seq %lld (%s)", (long long)seq, version);
     dl_clear(u);
     u->have_offer = 0;
 }
 
+/* After a failure: hashes the whole part file, a slice per tick. The failure is held against the id (attempts.txt) only when
+ * the file is what the id names; otherwise it is the partner's wrong word and counts for this session only. */
+static void idcheck_step(mp_update *u)
+{
+    mp_update_ext *e = &u->ext;
+    uint8_t buf[4096];
+    uint64_t budget = MP_UPDATE_SCAN_BUDGET, size = (uint64_t)u->dl.size;
+    while (e->idpos < size && budget > 0) {
+        size_t want = size - e->idpos < sizeof buf ? (size_t)(size - e->idpos) : sizeof buf;
+        if (plat_fs_pread(&u->dl.part, e->idpos, buf, want) != MP_OK) {
+            dl_abort(u, "disk problem", COUNT_NONE);
+            return;
+        }
+        br_sha256_update(&e->idh, buf, want);
+        e->idpos += want;
+        budget -= want;
+    }
+    if (e->idpos < size)
+        return;
+    uint8_t h[MP_SHA256_BYTES];
+    char hex[MP_UPD_ID_HEX + 1];
+    br_sha256_out(&e->idh, h);
+    for (unsigned i = 0; i < sizeof h; i++) {
+        hex[2 * i] = "0123456789abcdef"[h[i] >> 4];
+        hex[2 * i + 1] = "0123456789abcdef"[h[i] & 15];
+    }
+    hex[MP_UPD_ID_HEX] = 0;
+    dl_abort(u, e->fail_why, strcmp(hex, u->dl.id) == 0 ? COUNT_BOUND : COUNT_SESSION);
+}
+
+/* the durability pass: one file at least per tick, then as long as SYNC_TICK_MS has not passed (a fsync takes milliseconds
+ * and the net thread has state packets to send). */
+static void sync_step(mp_update *u)
+{
+    mp_update_ext *e = &u->ext;
+    uint64_t t0 = mp_upd_now(u);
+    do {
+        if (sync_file(u, &u->b.files[e->sync_idx]) != MP_OK) {
+            dl_abort(u, "disk problem", COUNT_NONE);
+            return;
+        }
+        e->sync_idx++;
+    } while (e->sync_idx < u->b.file_count && mp_upd_now(u) - t0 < SYNC_TICK_MS);
+}
+
 static void verify_step(mp_update *u)
 {
     mp_update_ext *e = &u->ext;
+    if (e->idcheck) {
+        idcheck_step(u);
+        return;
+    }
     if (!e->scanned) {
         mp_bundle_sink sink = { ext_open, ext_write, ext_close, u };
         char hex[MP_UPD_ID_HEX + 1];
         int r = mp_bundle_scan(&u->b, mp_upd_rd_fh, &u->dl.part, &sink, MP_UPDATE_SCAN_BUDGET);
         if (r == MP_E_AGAIN)
             return;
-        if (r != MP_OK) {
-            dl_abort(u, u->b.why ? u->b.why : "the bundle is not valid", r == MP_E_IO ? COUNT_NONE : COUNT_ONE);
-            return;
-        }
-        mp_bundle_id_hex(&u->b, hex);
-        if (strcmp(hex, u->dl.id) != 0) {
-            dl_abort(u, "the bundle does not match its id", COUNT_ONE);
-            return;
-        }
-        e->scanned = 1;
+        if (r == MP_E_IO)   /* the disk or the part file: nothing to hold against the bundle */
+            dl_abort(u, u->b.why ? u->b.why : "disk problem", COUNT_NONE);
+        else if (r != MP_OK)
+            fail_bundle(u, u->b.why ? u->b.why : "the bundle is not valid", 1);
+        else if (mp_bundle_id_hex(&u->b, hex), strcmp(hex, u->dl.id) != 0)
+            dl_abort(u, "the bundle does not match its id", COUNT_SESSION);   /* it is a bundle, but not the one that was offered */
+        else
+            e->scanned = 1;
         return;
     }
-    for (unsigned k = 0; k < SYNC_FILES_PER_TICK && e->sync_idx < u->b.file_count; k++, e->sync_idx++)
-        if (sync_file(u, &u->b.files[e->sync_idx]) != MP_OK) {
-            dl_abort(u, "disk problem", COUNT_NONE);
-            return;
-        }
-    if (e->sync_idx < u->b.file_count)
+    if (e->sync_idx < u->b.file_count) {
+        sync_step(u);   /* the folder sync and the commit are the next tick's work */
         return;
+    }
     if (plat_fs_sync_dir(u->dl.tmp_path) != MP_OK) {
         dl_abort(u, "disk problem", COUNT_NONE);
         return;

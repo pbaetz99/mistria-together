@@ -1,5 +1,5 @@
-/* Update bundle check and unpack, see bundle.h. Port of relay/MomiMpRelay/Update/UpdateBundle.cs (relay format) plus the
- * native format. The order of trust is the C# order: magic and length, then the signature over the raw bytes, and only then
+/* Update bundle check and unpack, see bundle.h. The container and the rules of relay/MomiMpRelay/Update/UpdateBundle.cs,
+ * for the native format only. The order of trust is the C# order: magic and length, then the signature over the raw bytes, and only then
  * is the manifest read. */
 #include "bundle.h"
 #include "json.h"
@@ -14,7 +14,7 @@
 #define MOMI_URL_PREFIX "https://github.com/"
 
 /* UpdateBundle.Reserved: device names Windows will not let a file have, with any extension */
-static const char *const RESERVED[] = { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+static const char *const RESERVED[] = { "CON", "PRN", "AUX", "NUL", "COM0", "LPT0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
     "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
 
 static uint32_t rd_u32le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -90,26 +90,17 @@ static int mod_path_ok(const char *path, size_t len)
     return 1;
 }
 
-int mp_bundle_path_kind(int format, const char *path)
+int mp_bundle_path_kind(const char *path)
 {
     if (!path)
         return 0;
     size_t len = 0;
     while (len <= MP_BUNDLE_MAX_PATH && path[len])
         len++;
-    if (format == MP_BUNDLE_FORMAT_RELAY) {
-        if (strcmp(path, MP_BUNDLE_RELAY_EXE) == 0)
-            return MP_BF_RELAY;
-        if (strcmp(path, MP_BUNDLE_RELAY_WIN) == 0)
-            return MP_BF_RELAY_WIN;
-    } else if (format == MP_BUNDLE_FORMAT_NATIVE) {
-        if (strcmp(path, MP_BUNDLE_NET_DLL) == 0)
-            return MP_BF_NET;
-        if (strcmp(path, MP_BUNDLE_LOADER_DLL) == 0)
-            return MP_BF_LOADER;
-    } else {
-        return 0;
-    }
+    if (strcmp(path, MP_BUNDLE_NET_DLL) == 0)
+        return MP_BF_NET;
+    if (strcmp(path, MP_BUNDLE_LOADER_DLL) == 0)
+        return MP_BF_LOADER;
     return mod_path_ok(path, len) ? MP_BF_MOD : 0;
 }
 
@@ -191,7 +182,7 @@ static int parse_file(mp_bundle *b, const uint8_t *p, size_t n, mp_bundle_file *
     if (mp_json_str(p, &v[2], hash, sizeof hash) != 64 || !hex64(hash, f->sha256))
         return bad(b, "a hash is not 64 lower-case hex characters");
     f->size = (uint64_t)size;
-    f->kind = (uint8_t)mp_bundle_path_kind(b->format, f->path);
+    f->kind = (uint8_t)mp_bundle_path_kind(f->path);
     if (!f->kind)
         return bad(b, "path not allowed");
     return MP_OK;
@@ -201,7 +192,7 @@ static int parse_file(mp_bundle *b, const uint8_t *p, size_t n, mp_bundle_file *
 static int check_files(mp_bundle *b)
 {
     uint64_t sum = 0;
-    int have_mod_manifest = 0, have_relay = 0;
+    int have_mod_manifest = 0;
     for (uint32_t i = 0; i < b->file_count; i++) {
         const mp_bundle_file *f = &b->files[i];
         size_t fl = strlen(f->path);
@@ -209,7 +200,6 @@ static int check_files(mp_bundle *b)
         if (sum > MP_MAX_UPDATE_BUNDLE_BYTES)
             return bad(b, "bundle is too big");
         have_mod_manifest |= strcmp(f->path, MOD_MANIFEST) == 0;
-        have_relay |= f->kind == MP_BF_RELAY;
         b->has_net |= f->kind == MP_BF_NET;
         b->has_loader |= f->kind == MP_BF_LOADER;
         for (uint32_t j = 0; j < b->file_count; j++) {
@@ -223,8 +213,8 @@ static int check_files(mp_bundle *b)
     }
     if (!have_mod_manifest)
         return bad(b, "mod/manifest.json is missing");
-    if (b->format == MP_BUNDLE_FORMAT_RELAY && !have_relay)
-        return bad(b, "relay/MomiMpRelay.exe is missing");
+    if (b->data_offset + sum > MP_MAX_UPDATE_BUNDLE_BYTES)   /* the file as a whole, header included: what the receiver is told to expect */
+        return bad(b, "bundle is too big");
     b->total_length = b->data_offset + sum;
     return MP_OK;
 }
@@ -284,10 +274,10 @@ static int manifest_ok(mp_bundle *b, const uint8_t *p, size_t n)
     int64_t x;
     if (mp_json_check(p, n, MP_JSON_UNIQUE_KEYS, names, F_COUNT, v) != MP_OK)
         return bad(b, "manifest is malformed");
-    if (mp_json_int(p, &v[F_FORMAT], MP_BUNDLE_FORMAT_RELAY, MP_BUNDLE_FORMAT_NATIVE, &x) != MP_OK)
+    if (mp_json_int(p, &v[F_FORMAT], MP_BUNDLE_FORMAT_NATIVE, MP_BUNDLE_FORMAT_NATIVE, &x) != MP_OK)
         return bad(b, "unsupported manifest format");
     b->format = (int)x;
-    if (mp_json_int(p, &v[F_SEQ], 1, INT64_MAX, &b->seq) != MP_OK)
+    if (mp_json_int(p, &v[F_SEQ], 1, MP_BUNDLE_MAX_SEQ, &b->seq) != MP_OK)
         return bad(b, "seq must be 1 or more");
     int vl = mp_json_str(p, &v[F_VERSION], b->version, sizeof b->version);
     if (vl < 0 || !version_ok(b->version, (size_t)vl))
@@ -295,16 +285,14 @@ static int manifest_ok(mp_bundle *b, const uint8_t *p, size_t n)
     b->dry_run = v[F_DRY].type == MP_JSON_TRUE;
     if (mp_json_str(p, &v[F_TREE], tree, sizeof tree) != 64 || !hex64(tree, b->mod_tree))
         return bad(b, "a hash is not 64 lower-case hex characters");
-    if (b->format == MP_BUNDLE_FORMAT_NATIVE) {
-        if (mp_json_int(p, &v[F_ABI], 1, MP_BUNDLE_MAX_ABI, &x) != MP_OK)
-            return bad(b, "abi must be 1 to 65535");
-        b->abi = (uint32_t)x;
-    }
+    if (mp_json_int(p, &v[F_ABI], 1, MP_BUNDLE_MAX_ABI, &x) != MP_OK)
+        return bad(b, "abi must be 1 to 65535");
+    b->abi = (uint32_t)x;
     int r = files_ok(b, p, &v[F_FILES]);
     return r != MP_OK ? r : momi_ok(b, p, &v[F_MOMI]);
 }
 
-int mp_bundle_open(mp_bundle *b, const uint8_t *prefix, size_t n, const uint8_t *pub)
+static int open_head(mp_bundle *b, const uint8_t *prefix, size_t n, const uint8_t *pub)
 {
     if (!b || !prefix)
         return MP_E_ARG;
@@ -344,6 +332,15 @@ int mp_bundle_open(mp_bundle *b, const uint8_t *prefix, size_t n, const uint8_t 
     br_sha256_init(&b->id_hash);
     br_sha256_update(&b->id_hash, prefix, (size_t)total);
     return MP_OK;
+}
+
+/* A bundle that was not accepted has no files, so a scan of it stops at once and never reaches a sink. */
+int mp_bundle_open(mp_bundle *b, const uint8_t *prefix, size_t n, const uint8_t *pub)
+{
+    int r = open_head(b, prefix, n, pub);
+    if (r != MP_OK && r != MP_E_ARG)
+        b->file_count = 0;
+    return r;
 }
 
 /* ---------------------------------------------------------------- scan */

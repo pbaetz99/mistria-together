@@ -23,15 +23,15 @@ static int zero_reader(void *ctx, uint64_t off, void *buf, size_t len)
 static void check_accepted(const mp_bundle *b)
 {
     uint64_t sum = 0;
-    if (b->file_count < 1 || b->file_count > MP_BUNDLE_MAX_FILES || (b->format != MP_BUNDLE_FORMAT_RELAY && b->format != MP_BUNDLE_FORMAT_NATIVE))
+    if (b->file_count < 1 || b->file_count > MP_BUNDLE_MAX_FILES || b->format != MP_BUNDLE_FORMAT_NATIVE)
         abort();
     for (uint32_t i = 0; i < b->file_count; i++) {
         size_t n = strlen(b->files[i].path);
-        if (n == 0 || n > MP_BUNDLE_MAX_PATH || b->files[i].kind != mp_bundle_path_kind(b->format, b->files[i].path))
+        if (n == 0 || n > MP_BUNDLE_MAX_PATH || b->files[i].kind != mp_bundle_path_kind(b->files[i].path))
             abort();
         sum += b->files[i].size;
     }
-    if (b->data_offset + sum != b->total_length || b->total_length > MP_MAX_UPDATE_BUNDLE_BYTES)
+    if (b->data_offset + sum != b->total_length || b->total_length > MP_MAX_UPDATE_BUNDLE_BYTES || b->seq < 1 || b->seq > MP_BUNDLE_MAX_SEQ)
         abort();
 }
 
@@ -78,8 +78,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
             n = sizeof path - 1;
         memcpy(path, rest, n);
         path[n] = 0;
-        (void)mp_bundle_path_kind(MP_BUNDLE_FORMAT_RELAY, path);
-        (void)mp_bundle_path_kind(MP_BUNDLE_FORMAT_NATIVE, path);
+        (void)mp_bundle_path_kind(path);
         break;
     }
     }

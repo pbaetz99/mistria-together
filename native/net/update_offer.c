@@ -44,8 +44,11 @@ static void check_begin(mp_update *u, const plat_stamp *st)
     char p[PLAT_PATH_MAX];
     uint64_t size;
     u->scanned_valid = 0;
-    if (mp_upd_path_of(p, u, "offer/bundle.mmpu") != MP_OK || plat_fs_open(&u->src_fh, p, PLAT_FS_READ) != MP_OK)
-        return;   /* locked right now (being copied in): look again on the next round */
+    if (mp_upd_path_of(p, u, "offer/bundle.mmpu") != MP_OK || plat_fs_open(&u->src_fh, p, PLAT_FS_READ) != MP_OK) {
+        if (mp_upd_once(u, SAY_NO_OPEN))   /* usually a copy still going on: looked at again on the next round, said once */
+            WARN(u, "the bundle in the offer folder cannot be opened right now");
+        return;
+    }
     if (plat_fs_size(&u->src_fh, &size) != MP_OK || size != st->size) {
         plat_fs_close(&u->src_fh);
         return;
@@ -155,12 +158,14 @@ void mp_upd_serve(mp_update *u, const mp_msg *m)
     int64_t chunks = (u->src_size + (int64_t)CHUNK - 1) / (int64_t)CHUNK;
     if (!u->src_id[0] || strcmp(u->src_id, m->id) != 0 || !mp_upd_bound(u))
         return;
-    if (m->from < 0 || m->count < 1 || (int64_t)m->from + m->count > chunks || (u->has_served && now - u->last_served < MP_UPDATE_REQUEST_MIN_MS))
+    if (m->from < 0 || m->count < 1 || m->count > (int32_t)MP_UPDATE_WINDOW_CHUNKS || (int64_t)m->from + m->count > chunks || (u->has_served && now - u->last_served < MP_UPDATE_REQUEST_MIN_MS))
         return;
     u->has_served = 1;
     u->last_served = now;
     if (stat_offer(u, &st) != MP_OK || !same_stamp(&st, &u->scanned_stamp)) {   /* the file changed since the check: no piece of it is sent */
         (void)mp_upd_send_gone(u, u->src_id);
+        u->src_id[0] = 0;   /* nothing is offered until the new file is checked; the same content is then offered again, as new */
+        u->sent_id[0] = 0;
         u->scanned_valid = 0;
         u->has_refresh = 0;
         return;

@@ -4,7 +4,7 @@
 #include "update.h"
 #include <stdio.h>
 
-enum { SAY_NO_KEY, SAY_OLD, SAY_FAILED_BEFORE, SAY_DISK, SAY_STRAY, SAY_BAD_PIECE, SAY_NO_READ };
+enum { SAY_NO_KEY, SAY_OLD, SAY_FAILED_BEFORE, SAY_DISK, SAY_STRAY, SAY_BAD_PIECE, SAY_NO_READ, SAY_NO_OPEN, SAY_REFUSED };
 
 #define SAY(u, ...) mp_logf((u)->env.log, MP_LOG_INFO, "[UPDATE] " __VA_ARGS__)
 #define WARN(u, ...) mp_logf((u)->env.log, MP_LOG_WARN, "[UPDATE] " __VA_ARGS__)
@@ -20,6 +20,13 @@ static inline int mp_upd_once(mp_update *u, unsigned bit)
     return 1;
 }
 static inline int mp_upd_rd_fh(void *ctx, uint64_t off, void *buf, size_t len) { return plat_fs_pread((const plat_fh *)ctx, off, buf, len); }
+
+/* update_store.c: attempts.txt and mp_update.json */
+int mp_upd_is_id(const char *s);                                       /* 64 lower-case hex characters */
+int mp_upd_attempts_get(const mp_update *u, const char *id);
+void mp_upd_attempts_bump(mp_update *u, const char *id);
+void mp_upd_json_escape(char *dst, size_t cap, const char *s);
+void mp_upd_status_write(mp_update *u, const char *state, int64_t seq, const char *version, int progress);
 
 int mp_upd_path_of(char *out, const mp_update *u, const char *rel);   /* u->dir/rel; MP_E_LIMIT when too long */
 int mp_upd_send_msg(mp_update *u, const mp_msg *m);
