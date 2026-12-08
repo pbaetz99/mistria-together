@@ -1,0 +1,57 @@
+labor: avail=19G title=13s
+labor: loaddll 1 x steam_api64.dll, 1 x steam_api64_orig.dll, 0 x mpnet*.dll
+labor: log 53 Zeilen, 0 davon mit anderen Zeichen als a-z 0-9 = _ . , -
+labor: log: 7 start v=1 utc=193654
+labor: log: 7 initflat r=0 dur_us=2506 tid=284
+labor: log: 1009 hb s=1 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 1148 zip at_ms=1004 took_ms=143 handles=0 views=0
+labor: log: 2011 hb s=2 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 3012 hb s=3 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 4013 hb s=4 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 5014 hb s=5 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 6016 hb s=6 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 7017 hb s=7 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 8018 hb s=8 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 9019 hb s=9 calls=0 got=0 gap_max_us=0 tid=0
+labor: log: 10020 hb s=10 calls=1 got=0 gap_max_us=0 tid=264
+labor: log: 11022 hb s=11 calls=0 got=0 gap_max_us=0 tid=264
+labor: log: 11423 gap us=1565879
+labor: log: 12023 hb s=12 calls=39 got=0 gap_max_us=1565879 tid=264
+labor: log: 13024 hb s=13 calls=59 got=0 gap_max_us=33308 tid=264
+labor: log: 14025 hb s=14 calls=60 got=0 gap_max_us=33547 tid=264
+labor: log: 15027 hb s=15 calls=61 got=0 gap_max_us=33384 tid=264
+labor: log: 16028 hb s=16 calls=60 got=0 gap_max_us=32745 tid=264
+labor: log: 17029 hb s=17 calls=60 got=0 gap_max_us=33409 tid=264
+labor: log: 18030 hb s=18 calls=61 got=0 gap_max_us=33374 tid=264
+labor: log: 19031 hb s=19 calls=60 got=0 gap_max_us=33392 tid=264
+labor: log: 20033 hb s=20 calls=60 got=0 gap_max_us=33382 tid=264
+labor: log: 21034 hb s=21 calls=60 got=0 gap_max_us=33369 tid=264
+labor: log: 22035 hb s=22 calls=60 got=0 gap_max_us=33353 tid=264
+labor: log: 23036 hb s=23 calls=59 got=0 gap_max_us=33370 tid=264
+labor: log: 24037 hb s=24 calls=61 got=0 gap_max_us=33428 tid=264
+labor: log: 25039 hb s=25 calls=53 got=0 gap_max_us=33376 tid=264
+labor: log: 25661 gap us=734018
+labor: log: 26040 hb s=26 calls=25 got=0 gap_max_us=734018 tid=264
+labor: log: 27041 hb s=27 calls=60 got=0 gap_max_us=41373 tid=264
+labor: log: 28042 hb s=28 calls=59 got=0 gap_max_us=39319 tid=264
+labor: log: 29044 hb s=29 calls=61 got=0 gap_max_us=42923 tid=264
+labor: log: 30045 hb s=30 calls=61 got=0 gap_max_us=33380 tid=264
+labor: log: 31046 hb s=31 calls=60 got=0 gap_max_us=33403 tid=264
+labor: log: 32047 hb s=32 calls=60 got=0 gap_max_us=33365 tid=264
+labor: log: 33049 hb s=33 calls=59 got=0 gap_max_us=33369 tid=264
+labor: log: 34051 hb s=34 calls=61 got=0 gap_max_us=41373 tid=264
+labor: log: 35052 hb s=35 calls=59 got=0 gap_max_us=33377 tid=264
+labor: log: 36053 hb s=36 calls=61 got=0 gap_max_us=33341 tid=264
+labor: log: 37054 hb s=37 calls=60 got=0 gap_max_us=33367 tid=264
+labor: log: 38055 hb s=38 calls=59 got=0 gap_max_us=33381 tid=264
+labor: log: 39057 hb s=39 calls=61 got=0 gap_max_us=33344 tid=264
+labor: log: 40058 hb s=40 calls=60 got=0 gap_max_us=33371 tid=264
+labor: log: 41059 hb s=41 calls=60 got=0 gap_max_us=33402 tid=264
+labor: log: 42060 hb s=42 calls=60 got=0 gap_max_us=33416 tid=264
+labor: log: 43061 hb s=43 calls=61 got=0 gap_max_us=33409 tid=264
+labor: log: 44063 hb s=44 calls=60 got=0 gap_max_us=33508 tid=264
+labor: log: 45064 hb s=45 calls=60 got=0 gap_max_us=33368 tid=264
+labor: log: 45462 shutdown enter tid=264 thread=alive calls=1997 got=0 cb1251=0 cb1252=0 cb337=0 scan=0x0
+labor: log: 45462 shutdown done dur_us=2 thread=alive
+labor: log: 45593 detach exit=1 thread=gone beat_age_ms=29 since_shutdown_ms=131
+labor: quit=3ds wineserver_k=- winedevice_kill=1 gs=self rest=0 clean=yes

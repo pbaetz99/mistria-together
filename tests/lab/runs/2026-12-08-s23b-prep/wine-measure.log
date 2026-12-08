@@ -1,0 +1,18 @@
+2 start v=1 utc=193533
+2 initflat r=0 dur_us=67 tid=36
+2 cb id=1251 size=136 gap_ms=-1 n=1
+704 gap us=410121
+704 cb id=337 size=264 gap_ms=-1 n=1
+704 cb id=1251 size=136 gap_ms=702 n=2
+1002 hb s=1 calls=66 got=4 gap_max_us=410121 tid=36
+1097 zip at_ms=1008 took_ms=88 handles=1 views=1 h=0x34
+2003 hb s=2 calls=98 got=0 gap_max_us=10451 tid=36
+2084 zip at_ms=2002 took_ms=81 handles=0 views=0
+2091 shutdown enter tid=36 thread=alive calls=172 got=4 cb1251=2 cb1252=0 cb337=1 scan=0x0
+2091 shutdown done dur_us=2 thread=alive
+0 start v=1 utc=193535
+0 initflat r=0 dur_us=49 tid=316
+201 shutdown enter tid=316 thread=alive calls=20 got=0 cb1251=0 cb1252=0 cb337=0 scan=0x0
+201 shutdown done dur_us=1 thread=alive
+201 detach exit=1 thread=gone beat_age_ms=1 since_shutdown_ms=0
+2299 detach exit=1 thread=gone beat_age_ms=95 since_shutdown_ms=207

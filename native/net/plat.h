@@ -44,6 +44,10 @@ uint64_t plat_mono_ms(void);                    /* monotonic, for guards and tim
 uint64_t plat_mono_us(void);
 uint64_t plat_wall_ms(void);                    /* Unix time in ms, same epoch as plat_stamp.mtime_ns */
 
+/* Local calendar time of a wall clock value (report names, their "at" field). off_min: minutes east of UTC. MP_OK or MP_E_IO. */
+typedef struct plat_local { uint16_t year; uint8_t month, day, hour, minute, second; int16_t off_min; } plat_local;
+int plat_local_time(uint64_t wall_ms, plat_local *out);
+
 /* --- random: the OS generator only. MP_OK, MP_E_LIMIT (len > PLAT_RANDOM_MAX) or MP_E_RANDOM (error or short read: the
  * buffer is wiped and the caller ends the session, there is no fallback, plan 4.1 c). */
 int plat_random(void *buf, size_t len);

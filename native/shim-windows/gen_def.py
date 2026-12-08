@@ -14,9 +14,11 @@ import struct
 import subprocess
 import sys
 
-CODE_DEFAULT = [
+CODE_DEFAULT = [                                 # the hooks of steam_api64_proxy.c
     "SteamAPI_InitFlat",
     "SteamAPI_ISteamUserStats_SetAchievement",
+    "SteamAPI_ManualDispatch_GetNextCallback",
+    "SteamAPI_Shutdown",
 ]
 
 
