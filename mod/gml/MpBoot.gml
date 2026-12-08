@@ -137,10 +137,11 @@ function mt_register_callbacks() {
     mmapi_guard("crafting.pay_component_costs", mp_hook_craft_guard); // Recipe.gml pay_component_costs top
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
+    mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_register(mt_install);
     mp_lab_register();
 }
 
-mmapi_mod_declare("deulo_multiplayer", MT_VERSION);
+mmapi_mod_declare(MT_MOD, MT_VERSION);
 mt_register();
 mt_register_callbacks();

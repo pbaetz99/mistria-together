@@ -64,7 +64,7 @@ public sealed class DiagReportTests : IDisposable
     string Reports => Path.Combine(_mp, "diag_reports");
     string OutPath => Path.Combine(_mp, "diag_out.json");
     string GameLog => Path.Combine(_root, "log.txt");
-    string ModLog => Path.Combine(_root, "mod_data", "deulo_multiplayer", "logs", "deulo_multiplayer.log");
+    string ModLog => Path.Combine(_root, "mod_data", "mistria_together", "logs", "mistria_together.log");
     DiagReporter New(string version = "5.2.0.0") => new(_mp, () => _now, () => version, _ => { });
     string[] Files() => Directory.Exists(Reports) ? Directory.GetFiles(Reports).Select(f => Path.GetFileName(f)!).Order().ToArray() : [];
     JsonObject Read(string file) => JsonNode.Parse(File.ReadAllText(Path.Combine(Reports, file)))!.AsObject();

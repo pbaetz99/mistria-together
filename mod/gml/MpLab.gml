@@ -229,6 +229,18 @@ function mp_lab_ground_all() {
     return _out;
 }
 
+// What the take-over of the 4.x data (MpLegacy.gml) produced for the loaded save: role, adopted flag, which files exist, and the settings read.
+function mp_lab_legacy() {
+    var _rt = __mt_runtime();
+    var _prefix = mmapi_modsave_prefix(exact_save_path(Game.unique_identifier, false));
+    return "role=" + string(mt_role()) + " adopted=" + string(global.mp_world_adopted == true) + " prefix=" + _prefix
+        + " cfg_new=" + string(file_exists(mmapi_mod_data_dir(MT_MOD) + "/" + MT_MOD + ".json"))
+        + " side_new=" + string(file_exists(mmapi_modsave_file(MT_MOD, _prefix)))
+        + " side_old=" + string(file_exists(mt_legacy_dir() + "/saves/" + _prefix + ".json"))
+        + " bonds=" + string(mp_bond_save() != undefined)
+        + " ip=" + string(_rt.host_ip) + " code=" + string(_rt[$ "join_code"] ?? "");
+}
+
 // Set the multiplayer role like the menu does (off/host/join).
 function mp_lab_role(_r) {
     mt_set_role(_r);
@@ -1495,6 +1507,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ghost_rec", mp_lab_ghost_rec, { description: "per-frame partner ghost record (true starts, false stops and returns numbers)" });
         mmapi_debug_register_fn("mp_lab_fact_write", mp_lab_fact_write, { description: "write a world fact: t2r (hooked), native (no hook), conv (native plus conversation-finished hook)" });
         mmapi_debug_register_fn("mp_lab_probe", mp_lab_probe, { description: "instant-sync hook counters (arg true resets)" });
+        mmapi_debug_register_fn("mp_lab_legacy", mp_lab_legacy, { description: "take-over of the 4.x data: role, adopted, which files exist" });
         mmapi_debug_register_fn("mp_lab_conn", mp_lab_conn, { description: "set host IP and join code like the Co-op tab" });
         mmapi_debug_register_fn("mp_lab_fake_version", mp_lab_fake_version, { description: "send another mod version to the partner" });
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });

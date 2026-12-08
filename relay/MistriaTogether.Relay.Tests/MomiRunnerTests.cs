@@ -30,7 +30,7 @@ public sealed class MomiLogTests
     public void ASkippedModIsRefusedThoughTheGateSaysOk()
     {
         // From the Windows VM test of 06.12.2026 (bundle seq 3, mod with a GML syntax error).
-        const string skipped = "Guessed Location: x\n! skipped mod 'deulo.multiplayer' v5.2.0-beta4.2: Compile Error … MpBoot.gml:125: parse error\n" +
+        const string skipped = "Guessed Location: x\n! skipped mod 'mistria_together.multiplayer' v5.2.0-beta4.2: Compile Error … MpBoot.gml:125: parse error\n" +
             "compile gate: OK\n0 mod(s) installed, 1 skipped\n";
         Assert.Contains("skipped the mod", MomiLog.Check(skipped, "x")!);
         Assert.Contains("skipped the mod", MomiLog.Check("compile gate: OK\n1 mod(s) installed, 1 skipped", "x")!);

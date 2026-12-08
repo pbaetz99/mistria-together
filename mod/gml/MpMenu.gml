@@ -1,4 +1,4 @@
-#macro MT_MOD            "deulo_multiplayer"
+#macro MT_MOD            "mistria_together"
 #macro MT_CONFIG_VERSION 1
 #macro MT_CATEGORY       "multiplayer"
 #macro MT_ROW            33
@@ -19,6 +19,7 @@ function mt_config_ensure_loaded() {
     var _rt = __mt_runtime();
     if (_rt.config_loaded) { return; }
 
+    mt_legacy_adopt_config(); // MpLegacy.gml: before the first read, which writes the defaults
     var _src = mmapi_config_read_valid(MT_MOD, MT_CONFIG_VERSION);
 
     var _ip = _src[$ "host_ip"];
@@ -539,7 +540,9 @@ function mt_hard_save(_reason, _role) {
         var _ident  = (_role == "host") ? MT_BACKUP_IDENT_HOST : MT_BACKUP_IDENT_JOIN;
         var _path   = exact_save_path(Game.unique_identifier, true, _ident);
         var _dir    = mmapi_mod_data_dir(MT_MOD);
-        var _marker = _dir + "/backup_" + string(Game.unique_identifier) + "_" + string(_role) + ".json";
+        var _mname  = "backup_" + string(Game.unique_identifier) + "_" + string(_role) + ".json";
+        var _marker = _dir + "/" + _mname;
+        mt_legacy_adopt_marker(_marker, _mname);
         // A join from her own world refreshes the backup (weeks of solo play since the last join would otherwise be lost
         // on a restore); a join from an adopted world keeps it, or the host's farm would replace her own.
         if ((_role != "join" || global.mp_world_adopted) && (file_exists(_path) || file_exists(_marker))) {

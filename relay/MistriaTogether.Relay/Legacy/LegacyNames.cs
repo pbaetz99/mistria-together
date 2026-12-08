@@ -18,8 +18,7 @@ public static class LegacyNames
     /// <summary>Prefix of the single-instance mutex of a 4.x relay (followed by a hash of the data folder).</summary>
     public const string MutexPrefix = @"Global\" + RelayStem + "-";
 
-    // The old mod data folder (MMAPI mod name). Put together at run time from pieces so that the compiler does not fold it into one plain string.
+    // The old mod data folder (MMAPI mod name, under <data>/mod_data). Put together at run time from pieces so that the compiler does not fold it into one plain string.
     static string Join(params string[] parts) => string.Concat(parts);
     public static readonly string ModDataFolder = Join("deu", "lo", "_multiplayer");
-    public static string ModLogPath(string dataDir) => Path.Combine(dataDir, "mod_data", ModDataFolder, "logs", ModDataFolder + ".log");
 }

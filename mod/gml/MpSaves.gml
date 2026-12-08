@@ -10,7 +10,7 @@ function mt_save_tag(_data, _cache) {
     if (_prefix == "") { return undefined; }
     var _d = _cache[$ _prefix];
     if (_d == undefined) {
-        _d = try_read_json_file(mmapi_modsave_file(MT_MOD, _prefix), undefined, false);
+        _d = mt_sidecar_read(_prefix);
         _cache[$ _prefix] = is_struct(_d) ? _d : false; // false: looked, none usable
     }
     if (!is_struct(_d)) { return undefined; }

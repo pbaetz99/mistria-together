@@ -49,7 +49,7 @@ public sealed partial class DiagReporter
         _outPath = Path.Combine(mpDir, OutFile);
         _controlPath = Path.Combine(mpDir, ControlFile);
         _gameLogPath = Path.Combine(dataDir, LogFile);
-        _modLogPath = Legacy.LegacyNames.ModLogPath(dataDir);
+        _modLogPath = Path.Combine(dataDir, "mod_data", "mistria_together", "logs", "mistria_together.log");
     }
 
     public async Task RunAsync(CancellationToken ct)
