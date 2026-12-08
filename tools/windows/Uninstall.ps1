@@ -7,7 +7,12 @@ try {
 
     Step '1/3  Verbindungsprogramm entfernen'
     Stop-OwnRelay
-    foreach ($f in @($StartupLink, $RelayExe)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
+    Remove-OldStartupLinks
+    if (Test-Path -LiteralPath $StartupLink) { Remove-Item -LiteralPath $StartupLink -Force }
+    Remove-RelayFiles @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)
+    # Bündel, installed.json und Journal des Auto-Updates; Spielstände und relay.log liegen woanders und bleiben.
+    $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
+    if (Test-Path -LiteralPath $updDir) { Remove-Item -LiteralPath $updDir -Recurse -Force }
     Ok 'Autostart-Verknüpfung und Verbindungsprogramm sind weg.'
 
     Step '2/3  Mod aus dem Spielordner entfernen'
@@ -16,6 +21,7 @@ try {
     if ($game) {
         $dest = Join-Path (Join-Path $game 'mods') 'Multiplayer'
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+        Remove-ModBackups $game   # sonst baut MOMI die Sicherung eines Updates wieder ein
         Ok 'Mod-Ordner entfernt.'
 
         Step '3/3  Spiel ohne den Mod neu zusammensetzen (MOMI)'

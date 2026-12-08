@@ -43,6 +43,7 @@ int  plat_fs_sync_dir(const char *path);
 int  plat_fs_remove_tree(const char *path);
 /* Calls cb(ctx, name) for every entry of dir (not "." and ".."), at most PLAT_FS_LIST_MAX. cb may remove the entry it got.
  * Count, or MP_E_AGAIN (no such folder), MP_E_IO. */
+/* Linux: opendir allocates its stream inside libc (the one allowed exception to "no malloc", README rule 3: rare, bounded, freed at once). */
 int  plat_fs_list(const char *dir, void (*cb)(void *ctx, const char *name), void *ctx);
 /* Free bytes for an unprivileged writer on the volume of path. */
 int  plat_fs_free(const char *path, uint64_t *out);

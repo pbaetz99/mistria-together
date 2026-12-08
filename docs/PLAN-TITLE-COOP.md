@@ -8,16 +8,16 @@ Ablauf: Titel, Button "Co-op", Auswahl "Open my farm" oder "Join a farm", Wartes
 
 ## 0. Wichtigste Erkenntnis vorweg
 
-**Der Mod-Takt laeuft im Titelraum nicht.** `deulo_multiplayer_frame` (MpBoot.gml) und der MMAPI-Installationslauf samt Debug-Agent haengen nur an `Game` begin_step (mmapi_events.gml:29; Kommentar in MpMenu.gml).
+**Der Mod-Takt laeuft im Titelraum nicht.** `mt_frame` (MpBoot.gml) und der MMAPI-Installationslauf samt Debug-Agent haengen nur an `Game` begin_step (mmapi_events.gml:29; Kommentar in MpMenu.gml).
 Die Annahme "der Takt laeuft auch im Titel" im Auftrag und in `PLAN-NATIVE.md:238-247` stimmt nicht und ist zu berichtigen.
 Folge: Alles auf dem Titel muss an Anchor-Knoten haengen (think-Callback, Chain-Links) oder im `ui.menu_opened`-Hook sitzen. Es gibt keinen "Frame", in den man den Ablauf legen koennte.
-Auch `deulo_mp_status_refresh` (Relay-Status lesen) wird auf dem Titel nicht von selbst aufgerufen. Der Wartebildschirm muss es selbst anstossen (Abschnitt 4).
+Auch `mt_status_refresh` (Relay-Status lesen) wird auf dem Titel nicht von selbst aufgerufen. Der Wartebildschirm muss es selbst anstossen (Abschnitt 4).
 
 ## 1. Button zur Laufzeit ins Titelmenue einfuegen
 
 ### 1.1 Wann
 
-- Hook `ui.menu_opened` (Kontext `{kind, menu}`). Der Mod hat ihn schon: `deulo_mp_on_menu_opened` in MpMenu.gml:721, Titelzweig ganz oben (setzt die Rolle beim Eintreffen auf "off"). Dort haengen wir ein.
+- Hook `ui.menu_opened` (Kontext `{kind, menu}`). Der Mod hat ihn schon: `mt_on_menu_opened` in MpMenu.gml:721, Titelzweig ganz oben (setzt die Rolle beim Eintreffen auf "off"). Dort haengen wir ein.
 - Beim Spielstart laeuft `TitleMenu.start()` (TitleMenu.gml:69) eine Chain: Logos nur beim ersten Start ausserhalb von Debug, dann `setup_background`, dann `setup_main_screen` (:172, Zeile 83 haengt es als `LinkId.Function` an). `setup_main_screen` wird spaet aus `self` gelesen. Es laesst sich also ersetzen: `menu.setup_main_screen = method(menu, ...)`.
 - `button_root` wird erst in `setup_main_screen` angelegt (:350). Zwei Faelle:
   1. `button_root` existiert schon (Rueckkehr aus dem Spiel, Rueckkehr aus Load/Settings): sofort einfuegen.
@@ -30,7 +30,7 @@ Auch `deulo_mp_status_refresh` (Relay-Status lesen) wird auf dem Titel nicht von
 - Neu: **Co-op direkt nach Load Game**, ohne Spielstaende direkt nach New Game. Continue (y=340) und New Game (y=402) behalten ihre Koordinaten, `tools/lab.sh` bleibt dafuer gueltig.
 - Settings, Credits, Exit rutschen um eine Buttonhoehe plus 6 px nach unten (`button.get_height() + 6`, :341), ca. 62 px bei 1080p. Das geschieht ueber eine eigene Ease (BackOut wie die Vanilla-Buttons, damit es nicht ruckelt) oder, einfacher, ein direktes `set_y`, weil nach der Einblendung nichts mehr animiert.
 - `button_root.set_height(total_height)` (:411) und `update_width` neu rechnen und Co-op-Button wie die anderen mit `ANCHOR.nine_slice(self.button_root)` bauen (:299). Die Rezeptur wird nicht erfunden, sondern aus :299-341 uebernommen (ein Klon der Zeilen, mit unserem Text und Callback).
-- Beschriftung: Schluessel `misc_local/mp_title_coop`, Text "Co-op". Der Mod hat dafuer den `local.missing`-Filter (neue Schluessel `misc_local/mp_*`), Text steht in `mod/fiddle/deulo_multiplayer_locale/eng.toml`.
+- Beschriftung: Schluessel `misc_local/mp_title_coop`, Text "Co-op". Der Mod hat dafuer den `local.missing`-Filter (neue Schluessel `misc_local/mp_*`), Text steht in `mod/fiddle/mt_locale/eng.toml`.
 
 ### 1.3 Pilot (Tastatur und Gamepad)
 
@@ -45,13 +45,13 @@ Auch `deulo_mp_status_refresh` (Relay-Status lesen) wird auf dem Titel nicht von
 
 ## 2. Ablauf mit den Spiel-Popups
 
-Zustandsautomat `_rt.tflow` mit den Zustaenden `idle`, `pick`, `ask`, `waiting`, `choose`, `go`, `load`. Getaktet wird vom think-Callback des Co-op-Buttons (`node.event_callbacks.think`, Anchor.gml:628-631), nicht vom Mod-Takt (Abschnitt 0). Der Knoten lebt, solange der Titel offen ist. Beim Verlassen des Titels setzt `deulo_mp_on_menu_opened` bzw. der Spielstart den Zustand auf `idle`.
+Zustandsautomat `_rt.tflow` mit den Zustaenden `idle`, `pick`, `ask`, `waiting`, `choose`, `go`, `load`. Getaktet wird vom think-Callback des Co-op-Buttons (`node.event_callbacks.think`, Anchor.gml:628-631), nicht vom Mod-Takt (Abschnitt 0). Der Knoten lebt, solange der Titel offen ist. Beim Verlassen des Titels setzt `mt_on_menu_opened` bzw. der Spielstart den Zustand auf `idle`.
 
 ### Stufe 0: Auswahl
 
-- `create_options_popup` (anchor_utils.gml:467, gibt das Popup zurueck, `columns=1`), so wie SettingsMenu.gml:308-318 und wie der Rollen-Waehler in `deulo_mp_pick_role` (MpMenu.gml:221).
+- `create_options_popup` (anchor_utils.gml:467, gibt das Popup zurueck, `columns=1`), so wie SettingsMenu.gml:308-318 und wie der Rollen-Waehler in `mt_pick_role` (MpMenu.gml:221).
 - Titel: "Co-op". Optionen: "Open my farm" (Host), "Join a farm" (Gast), "Back".
-- Nach der Wahl: `deulo_mp_set_role("host"|"join")`. Das ist auf dem Titel gefahrlos (kein harter Speichervorgang ohne `obj_ari`).
+- Nach der Wahl: `mt_set_role("host"|"join")`. Das ist auf dem Titel gefahrlos (kein harter Speichervorgang ohne `obj_ari`).
 
 ### Stufe 1: Angaben fuer "Join" (nur wenn Eintraege fehlen)
 
@@ -68,15 +68,15 @@ Zustandsautomat `_rt.tflow` mit den Zustaenden `idle`, `pick`, `ask`, `waiting`,
   - Host, `connected`: "{} joined." (mit Partnername, siehe unten)
   - Gast, `connected`: "Connected to {}'s farm."
   - `error`: die `detail`-Zeile des Relays, darunter nur "Back".
-- Datenquelle: `mp_status.json` (Relay schreibt state idle/connecting/listening/connected/error, peers, detail, hb). `deulo_mp_status_refresh` (MpMenu.gml:443) liest es schon; wir ergaenzen minimal, dass die Rohwerte (state, peers, detail) im `_rt` liegen bleiben, damit der Titelzweig nicht noch einmal parst. Aufgerufen wird es vom think-Callback, mit demselben Intervall wie im Spiel.
+- Datenquelle: `mp_status.json` (Relay schreibt state idle/connecting/listening/connected/error, peers, detail, hb). `mt_status_refresh` (MpMenu.gml:443) liest es schon; wir ergaenzen minimal, dass die Rohwerte (state, peers, detail) im `_rt` liegen bleiben, damit der Titelzweig nicht noch einmal parst. Aufgerufen wird es vom think-Callback, mit demselben Intervall wie im Spiel.
 - **Partnername**: das Relay liefert keinen. Der Name kommt im Spiel aus `mp_partner` (`mp_tick`). Auf dem Titel gibt es also nur den Ersatz "your partner" ("Your partner joined." / "Connected to your partner's farm."). Ehrlich so festhalten, nicht erfinden.
-- Zurueck: Rolle auf "off" (`deulo_mp_set_role("off")`), Relay-Steuerdatei auf idle (`deulo_mp_write_control`), Zustand `idle`.
+- Zurueck: Rolle auf "off" (`mt_set_role("off")`), Relay-Steuerdatei auf idle (`mt_write_control`), Zustand `idle`.
 - Abbruch ohne Button (B-Taste, Escape, Klick daneben): am Popup `close_requested` pruefen. Ist es gesetzt und `phase != "go"`, gilt es als "Back".
 
 ### Stufe 3: Wahl, wenn bereit
 
 - `MultipleChoicePopup(...).option(label, cb, args)` (anchor_utils.gml:1696) mit der Frage "Your partner joined." bzw. "Connected to the farm.".
-- Optionen, nur wenn vorhanden: "Continue" (wenn der Vanilla-Continue-Knoten existiert), "New Game", "Load Game" (nur bei mehr als einem Spielstand), "Back".
+- Optionen, nur wenn vorhanden: "Continue" (beim Host nur mit mindestens einem Co-op-host-Stand, siehe unten; bei der Joinerin gibt es keine Auswahl), "New Game", "Load Game" (nur bei mehr als einem Spielstand), "Back".
 - Reihenfolge und Beschriftung wie im Titel, damit nichts Neues gelernt werden muss.
 
 ## 3. Continue, New Game, Load wie die Spiel-Buttons ausloesen
@@ -95,12 +95,12 @@ Zustandsautomat `_rt.tflow` mit den Zustaenden `idle`, `pick`, `ask`, `waiting`,
 | Title kommt auf (Hook) | "off" (bleibt wie heute) |
 | Stufe 0 gewaehlt | "host" oder "join" |
 | Back / Abbruch irgendwo | "off", Relay auf idle |
-| Continue | bleibt; `deulo_mp_modsave_load` laesst die auf dem Titel gewaehlte Rolle gewinnen (MpMenu.gml:247) |
+| Continue | bleibt; `mt_modsave_load` laesst die auf dem Titel gewaehlte Rolle gewinnen (MpMenu.gml:247) |
 | New Game | bleibt; neuer Spielstand startet in der Rolle |
 | Load Game | bleibt; gleiche Regel wie Continue |
 | Fehlgeschlagener Start | "off" |
 
-Hinweis: `deulo_mp_set_role` auf dem Titel ist unkritisch, weil ohne `obj_ari` kein harter Speichervorgang ausgeloest wird (MpMenu.gml:183). Die Regel "Titel gewinnt" gilt nur fuer diesen Weg. Wird der Titel nicht benutzt, gilt die gespeicherte Rolle wie heute.
+Hinweis: `mt_set_role` auf dem Titel ist unkritisch, weil ohne `obj_ari` kein harter Speichervorgang ausgeloest wird (MpMenu.gml:183). Die Regel "Titel gewinnt" gilt nur fuer diesen Weg. Wird der Titel nicht benutzt, gilt die gespeicherte Rolle wie heute.
 
 ## 5. Text fuer die Oberflaeche (Englisch, wie das Spiel)
 
@@ -128,7 +128,7 @@ Nur Schrift, Palette, Sounds und Bausteine des Spiels. Keine eigenen Farben oder
 1. **Zeitpunkt von `ui.menu_opened`** ist nicht belegt: Feuert er vor oder nach `setup_main_screen`? Die Doppellogik in 1.1 deckt beides ab, muss aber im Labor ueberprueft werden (nach dem Umbau, nicht jetzt).
 2. **Titelanimationen und Logos**: nur Einfuegen nach `allow_skipping = false`, sonst Sprung beim Einblenden. NPC-Studio- und FMOD-Logos laufen nur beim ersten Start ausserhalb von Debug. Der Button darf erst nach den Logos erscheinen. Ein Tastendruck beim Ueberspringen darf nicht in unseren Zustandsautomaten rutschen.
 3. **Controller-Fokus**: Pilot neu aufbauen, Auswahl wiederherstellen. Nach dem Schliessen eines Popups muss der Fokus auf dem Co-op-Button landen, nicht auf Continue. Mit Gamepad testen.
-4. **Rollenregel auf dem Titel**: siehe Abschnitt 4. Offen bleibt, was passiert, wenn man auf dem Titel "Host" waehlt, dann Continue auf einen Spielstand mit gespeicherter Rolle "join". Plan: die Titelwahl gewinnt (wie `deulo_mp_modsave_load` heute). Test noetig.
+4. **Rollenregel auf dem Titel**: siehe Abschnitt 4. Offen bleibt, was passiert, wenn man auf dem Titel "Host" waehlt, dann Continue auf einen Spielstand mit gespeicherter Rolle "join". Plan: die Titelwahl gewinnt (wie `mt_modsave_load` heute). Test noetig.
 5. **Kein Partnername auf dem Titel** (nur "your partner"), siehe Stufe 2.
 6. **Partner geht nach der Wahlseite**: nicht erkannt, solange die Wahl offen ist. Option: Status weiter lesen und bei `connected -> listening` auf die Warteseite zurueck. Nicht Teil der ersten Fassung, als Risiko vermerkt.
 7. **Popup-Reihenfolge**: `ANCHOR.popup_is_open()` statt `get_menu(Menu.Popup)` verwenden (letzteres loest unter `DEBUG_ASSERTIONS` eine Pruefung aus).
@@ -150,7 +150,7 @@ Nur Schrift, Palette, Sounds und Bausteine des Spiels. Keine eigenen Farben oder
 
 1. Button einfuegen, Verschieben, Pilot neu aufbauen, Hook fuer beide Zeitpunkte. Nur Anzeige, Klick macht nichts. (ca. 3 Stunden, davon die Haelfte Labor)
 2. Stufe 0 und Rollenregel, Back. (ca. 1 Stunde)
-3. Warteseite mit Statusanzeige und `deulo_mp_status_refresh`-Ergaenzung. (ca. 2 Stunden)
+3. Warteseite mit Statusanzeige und `mt_status_refresh`-Ergaenzung. (ca. 2 Stunden)
 4. Wahlseite und die drei `tap_node`-Wege, Fehlerpfade. (ca. 2 Stunden)
 5. Stufe 1 (Eingabe fuer fehlende Angaben). (ca. 1 Stunde)
 6. Locale-Texte, `lab.sh`, MODLOG, ANLEITUNG (`ANLEITUNG.md:121-123`) und `PLAN-NATIVE.md:238-247` berichtigen. (ca. 1 Stunde)
@@ -181,5 +181,9 @@ Gebaut in `mod/gml/MpTitle.gml`, abweichend vom Entwurf in zwei Punkten:
 - Kein Umhuellen von `setup_main_screen`. Der Hook `ui.menu_opened` legt nur einen Beobachter-Knoten unter die Titel-Leinwand (think-Callback). Der wartet, bis `button_root` da ist und `allow_skipping` false ist, und fuegt den Knopf dann einmal ein. Das deckt beide moegliche Hook-Zeitpunkte ab.
 - Der Knopf steht auf dem Platz von "Settings"; Settings, Credits und Exit ruecken einen Knopf nach unten. Continue und New Game behalten ihre Koordinaten. Er wird per `array_insert` in `pilot.map` eingefuegt (eine Zeile je Knopf), nicht per Neuaufbau.
 - Ablauf: Co-op -> Auswahl (Open my farm / Join a farm / Back) -> bei "Join" ohne gespeicherte Adresse bzw. Code Texteingabe des Spiels -> Warteseite (Popup, Text folgt dem Relay-Status, nur wenn dessen `role` zur Wahl passt) -> Auswahl Continue / New Game / Load Game (Load nur bei mehr als einem Spielstand) / Back -> `ANCHOR.tap_node` auf den echten Knopf.
-- Back und Esc ueberall: Rolle zurueck auf Solo (`deulo_mp_set_role("off")`), sonst keine Wirkung.
+- Back und Esc ueberall: Rolle zurueck auf Solo (`mt_set_role("off")`), sonst keine Wirkung.
+- Host entscheidet (06.12.2026, Zweig feat/title-hostdecides): Nur der Host bekommt Continue / New Game / Load Game. Die Joinerin bleibt auf der Warteseite („Connected. Waiting for your partner to start the game...“) und startet selbst (Continue, ohne Spielstand New Game), sobald die Weltkopie des Hosts auf der Platte liegt (`mp_apply_world`). Grund: sein Spiel beantwortet eine Weltanfrage nur in seiner Welt (`MpWorld.gml`, `obj_ari` da), die fertige Kopie ist also das Signal „Host-Welt laeuft“; `mp_status.json` und `remote.json` sagen darauf nichts. Bis dahin fragt sie alle 27 s per Datei `mp_resync` nach (die Relay-Anfrage des Hosts wartet 20 s, danach 5 s Pause; eine fruehere Nachfrage wuerde dort warten und nach dem Start eine zweite Weltkopie ausloesen, Labor 8 L2). Das heilt auch „Joiner kommt vor dem Host-Spielstand, bekommt keine Welt“. Kein Relay-Wechsel; aeltere Relays reichen (`mp_resync` und die Weltanfrage gibt es seit dem Baseline-Stand). Scheitert ihr Start (Popup kaputter Spielstand), kommt die alte Auswahl zurueck.
+- Spielstand-Marken und Farmname (06.12.2026, `mod/gml/MpSaves.gml`): Das Load-Menue haengt hinter den Namen „Co-op host“, „Co-op guest“ oder „Backup“ (Quelle: die MMAPI-Datei je Farm mit `role`/`adopted`, gemeinsame Regel `mt_save_adopted`; Sicherungen am `save_ident`). Im Co-op-Ablauf steht der Cursor des Hosts auf seiner neuesten Co-op-host-Zeile (keine Sortierung). Der Host schreibt `farm_name` in den Header der Weltkopie; die Joinerin sperrt das Farmnamen-Feld der Figurenwahl auf diesen Namen und uebernimmt ihn beim Anwenden (`mp_world_farm_name`: String, getrimmt, nicht leer, hoechstens 40 Zeichen). Ihr Start nimmt ihren neuesten Co-op-guest-Stand, sonst New Game statt Continue, damit ihr Solo-Stand nicht ueberschrieben wird.
+- Continue wählt unter Co-op-host-Ständen (07.12.2026, Zweig feat/coop-continue-picker): In der Host-Auswahl steht „Continue“ nur, wenn ein Stand die Marke „Co-op host“ trägt. Ein Stand: `enter_game(LoadState.Load(...))` direkt. Mehrere: `Setup.load_menu_data` wird gegen eine gefilterte Liste getauscht (`mt_saves_filter_on`) und die Ladeliste des Spiels geöffnet (Zeilen, Cursor, Löschen wie im Spiel; „Back“ zurück zur Auswahl). Zurückgetauscht wird beim Verlassen der Liste, beim Abbruch und vor jeder neuen Auswahl (`mt_saves_filter_off`, Einträge gelöschter Dateien fallen weg). „Load Game“ zeigt alle Stände (so wird ein Solo-Hof zum ersten Mal Co-op). Hat der Host keinen Co-op-host-Stand und nur einen anderen Stand, bleibt „Load Game“ sichtbar.
+- Offen (Review 06.12.2026): TC9c/e/f, TC9g und SG1-SG8 stehen im Labor aus; siehe TESTS.md.
 - Offen (nur im Spiel pruefbar): Hook-Zeitpunkt, Knopf-Koordinate y=526, Tastatur-/Pad-Reihenfolge, Abbruch der Texteingabe, New Game mit gewaehlter Rolle. Siehe tests/lab/TESTS.md, TC1 bis TC8.

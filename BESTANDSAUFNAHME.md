@@ -1,9 +1,17 @@
-# Bestandsaufnahme Multiplayer-Mod (Fields of Mistria)
+# Bestandsaufnahme Mistria Together (Fields of Mistria)
 
 Stand 06.12.2026, Mod 5.2.0-beta3.2 (Zweig release/5.2-beta3). Fortschreibung der Fassung vom 05.12.2026 (Mod 5.0.0).
 Quellen sind MODLOG.md, docs/, tests/lab/TESTS.md und der Code des Zweigs. Spiel: Steam 2142790, Build 25915137.
 Ich spiele auf dem nativen Linux-Build, die Mitspielerin auf einem Windows-Laptop. Was nur auf anderen Zweigen liegt,
 steht am Ende von Abschnitt 6 und gilt nicht als ausgeliefert.
+
+## 0. Stand 08.12.2026: Umbenennung 5.5.0 (Zweig feat/rename-550)
+
+- Der Mod heißt jetzt Mistria Together. Code-Präfix `mt_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`.
+- Im Labor (Linux) geprüft: Daten aus dem alten Ordner kommen mit, neuere 4.x-Stände werden nachgezogen (der verdrängte bleibt als `.pre-<Zeit>` liegen), Altordner bleibt unverändert, Relay alt und neu verbinden sich in beide Richtungen, 4.7- und 4.8-Relay nehmen das 5.5.0-Bündel an.
+- Nachgebessert (Befunde aus dem Review): Wenn das 5.5-Spiel startet, bevor das Relay die alten Daten kopiert, geht eine Änderung aus 4.x nicht mehr verloren: das Relay merkt sich den Inhalt und holt sie nach (das Spiel nutzt davor einmal den alten Stand). Im Labor mit dem echten 4.8-Mod gemessen (L2, L10, L10b, L14).
+- Nicht geprüft: alles auf Windows (Umbenennung der laufenden Exe, Autostart-Verknüpfung, Setup.bat, Defender). Ein 4.8-Mod im selben Spiel wie ein 5.5-Mod ebenso nicht.
+- Bericht: `tests/lab/runs/2026-12-08-rename-550.md`.
 
 ## 1. Wie es funktioniert
 
@@ -48,6 +56,8 @@ Labor, zwei Spiele auf einem PC (Quelle: MODLOG.md, tests/lab/TESTS.md; Testnumm
 Offline gebaut und geprüft
 - Zum Stand beta3: `tools/gmlcheck.sh` mit Aufruf-Prüfung, 224 Modul- und 17 Integrationstests (MODLOG.md, 06.12.2026).
 - Für beta3.1 und beta3.2 sind nur die Commits belegt. Labortests SD1 bis SD8 zu den schlanken Daten stehen aus.
+- Zweig b48-steam (07.12.2026, Labor): „Play over Steam“ ist beim Start an (alte Einstellungen springen einmal auf an); mit Steam sind Adresse und Port beim Beitritt gesperrt, ohne Steam frei. Im Labor ohne echtes Steam geprüft, die Verbindung über Steam selbst noch nicht.
+- Hotfix hotfix/tib-merge (08.12.2026, Labor): Abgabekisten der Quests verlieren bei gleichzeitigem Einlegen nichts mehr. Die Joinerin schickt nur, was sie dazutat oder nahm, der Host rechnet, gibt zurück, was nicht passt, und verteilt die volle Kiste. Gemessen mit zwei echten Spielen (gleichzeitig, Kiste voll, Etappe schließt, Speichern und Laden); alter Partner nur nachgebaut.
 
 Live auf zwei echten PCs im Heimnetz, 05. und 06.12.2026
 - Wir haben zusammen gespielt, Host auf Linux, Mitspielerin auf dem Windows-Laptop. Die Versionen gingen von 5.1 über 5.1.1,
@@ -165,6 +175,7 @@ Aufwände sind Schätzungen aus dem Lesen des Codes und der Pläne, nicht gemess
   und offen.
 - Stufe 3, Beziehungen und Tiere: Herzpunkte im Labor getestet. Tiere, Heirat und Geschenke sind gebaut und nicht getestet.
 - Stufe 4, NPC-Positionen und Festivals. Mine bleibt getrennt.
+- Ruckeln der Joinerin in Szenen und Menüs: Ursache behoben (kein Dauer-Scan mehr bei Pause), im Labor gemessen; Hof-Takt heiß noch ca. 3,9 ms. Nachweis bei ihr live offen.
 
 Für Beta 4 in Arbeit (nicht im Release, im Spiel ungetestet):
 

@@ -6,13 +6,16 @@ global.mp_sleep_locked   = false;       // we locked "Next Day" and have to unlo
 global.mp_sleep_label    = undefined;   // original button text while we show "Waiting for ..."
 global.mp_host_cal       = undefined;   // latest host calendar/clock seen by the joiner
 global.mp_host_clk       = undefined;
+global.mp_clk_held       = false;       // her clock stands for the host's (mp_clk_hold, MpManager.gml)
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
+global.mp_roommate_done = {};          // villager -> day of the last reconcile
+global.mp_roommate_due = false;         // a status fact or a world copy arrived: check the roommate schedules once (an event, not a timer: is_roommate() is native reads for every villager)
 #macro MP_RESYNC_RETRY_TICKS 1200  // frames, not ticks
 
 function mp_joiner_active() {
-    return deulo_mp_role() == "join" && deulo_mp_sync_world_enabled();
+    return mt_role() == "join" && mt_sync_world_enabled();
 }
 
 // True while rebuilding the world or rolling the day would collide with a menu,
@@ -50,7 +53,7 @@ function mp_partner_connected() {
 // connected. A partner still asleep in an earlier night does not count, or a player who woke first could
 // sleep through several days while the other one sits on the end-of-day screen.
 function mp_partner_lets_day_end() {
-    if deulo_mp_role() == "off" || !mp_partner_connected() { return true; }
+    if mt_role() == "off" || !mp_partner_connected() { return true; }
     var _p = global.mp_partner;
     if _p == undefined { return true; }
     if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
@@ -75,7 +78,7 @@ function mp_sleep_gate_tick() {
     _btn.lock();
     global.mp_sleep_locked = true;
     global.mp_sleep_label  = _btn.text_label.text;
-    _btn.text_label.set_text(deulo_mp_tr("eod_waiting", [deulo_mp_partner_name()]));
+    _btn.text_label.set_text(mt_tr("eod_waiting", [mt_partner_name()]));
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
@@ -109,32 +112,102 @@ function mp_day_on_world_applied() {
     global.mp_resync_wait = -1;
 }
 
+// Where a save the mod writes starts: here only in a house, like the journal (Interact.gml:641-656), else at the bed like the
+// end of day (EodMenu.gml:950). Continue enters the save's room before the game exists (Setup.gml:349-366): outside the house a
+// room object reads CALENDAR there and the game crashes (obj_wishing_well.gml:65 on eastern_road).
+function mp_save_position() {
+    if is_home_location(CURRENT_LOCATION_ID) { return new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX); }
+    return player_wake_position();
+}
+
 // Joiner autosave: her own character progress goes to her slot.
 function mp_joiner_autosave() {
     try {
-        ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y), CURRENT_DYN_INDEX);
+        ARI.save_position = mp_save_position();
         save_game(exact_save_path(Game.unique_identifier, false));
     } catch (_e) {
-        show_debug_message("[MOMI-MP] joiner autosave failed: " + string(_e));
+        show_debug_message("[MT] joiner autosave failed: " + string(_e));
+    }
+}
+
+// She sells her bin alone: what she put in while the host could not hear it is sold now (the purse delta reaches him on
+// reconnect), so the queued slot events must not also put those items into his bin, or he sells them a second time.
+function mp_ev_drop_bin_slots() {
+    var _bins = shipping_bins();
+    var _q = global.mp_ev_queue;
+    var _keep = [];
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        var _ev = _q[_i];
+        var _bin = false;
+        if _ev[$ "k"] == "cslot" {
+            for (var _b = 0; _b < _bins.count() && !_bin; _b++) {
+                var _n = _bins.get(_b);
+                _bin = _n.top_left_x == _ev[$ "tx"] && _n.top_left_y == _ev[$ "ty"] && _n.object_id == _ev[$ "oid"];
+            }
+        }
+        if !_bin { array_push(_keep, _ev); }
+    }
+    if array_length(_keep) != array_length(_q) { global.mp_ev_queue = _keep; }
+}
+
+// A villager who is the joiner's spouse or roommate but still walks a normal schedule (the host's status fact came after her own
+// day roll: npcs_on_new_day, NpcDatabase.gml:321, chose by the status of that moment). Her instance then stands on the roommate spot
+// while the schedule sends her to town, and the path search throws (Pathfinding.gml:135). Start her on the roommate schedule as the
+// next new day would.
+function mp_roommate_reconcile() {
+    for (var _i = 0; _i < NpcId.LEN; _i++) {
+        var _n = NPCS[_i];
+        if !_n.is_roommate() { continue; }
+        var _cur = T2R.schedule_name(_i);
+        if is_string(_cur) && string_pos("roommate_schedule", _cur) > 0 { continue; }
+        var _day = CALENDAR.time div days(1);
+        if global.mp_roommate_done[$ string(_i)] == _day { continue; } // once a day: a schedule that is meant to differ is not forced again
+        global.mp_roommate_done[$ string(_i)] = _day;
+        var _nm = "Schedules/roommate_schedule";
+        if CALENDAR.day_type() == Day.Friday { _nm = "Schedules/roommate_schedule_friday"; }
+        else if todays_festival() != undefined { _nm = "Schedules/roommate_schedule_festival"; }
+        var _obj = npc_id_to_gm_obj_id(_i);
+        if instance_exists(_obj) { mp_npc_drop(_obj); }
+        if global[$ "mp_npc"] != undefined { mp_npc_forget(global.mp_npc, _i); } // as mp_npc_do_place: drop, forget the following, place
+        interrupt_npc(_n);
+        var _sel = T2R.schedule_start(_i, _nm);
+        _n.location_position = trellis_point_location_position(_sel.point);
+        for (var _k = 0; _k < array_length(_sel.actions); _k++) { process_t2_action(_sel.actions[_k], _i); }
+        roommate_to_sleep(_n);
+        if _n.is_spouse() { _n.brain_dead = false; }
+        show_debug_message("[MT] villager " + string(_i) + " is a roommate: started " + _nm + " (was " + string(_cur) + ")");
     }
 }
 
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
+    if global.mp_roommate_due && !mp_world_is_busy() {
+        global.mp_roommate_due = false;
+        mp_roommate_reconcile();
+    }
 
     // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the
     // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the
     // session nobody else sells, so the bin stays and her own sale runs as in solo.
     var _p = global[$ "mp_partner"];
-    if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true {
+    // A host who sleeps this night (zz), already slept it (cal ahead) or is still here awake (he sells when he sleeps) sells;
+    // one who said goodbye (mpbye) before her end of day does not, even while his state is still fresh.
+    if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true
+        && (_p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time)
+            || (mp_partner_connected() && !mp_presence_state().bye)) {
         var _bins = shipping_bins();
-        for (var _i = 0; _i < _bins.count(); _i++) { _bins.get(_i).inventory.drain(); }
+        var _n = 0;
+        for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
+        if _n > 0 { show_debug_message("[MT] shipping bin left to the host: " + string(_n) + " items"); }
         global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
         global.mp_store_ref = [];
+    } else if ANCHOR.get_menu(Menu.Eod) != undefined && ARI.end_of_day_sequence != false {
+        // Only after her sale: the game sets this in the fade callback right before selling (EodMenu.gml:70/94).
+        mp_ev_drop_bin_slots();
     }
 
     if global.mp_resync_wait > 0 {
-        global.mp_resync_wait -= deulo_mp_sync_interval();
+        global.mp_resync_wait -= mt_sync_interval();
         if global.mp_resync_wait <= 0 {
             // A copy that is on its way or waits to be applied, or a scene that holds the apply back, is no lost request:
             // asking again makes the host serialize the whole world again (1.75 MB) for nothing.
@@ -143,8 +216,10 @@ function mp_joiner_day_tick() {
         }
     }
 
-    if global.mp_host_cal == undefined || global.mp_synced_cal == undefined { return; }
-    if global.mp_host_cal == global.mp_synced_cal { return; }
+    // A rejoin with her save of the host's world (B14): the days the host slept since are missed days too.
+    var _synced = global.mp_synced_cal ?? (global.mp_world_adopted ? CALENDAR.time : undefined);
+    if global.mp_host_cal == undefined || _synced == undefined { return; }
+    if global.mp_host_cal == _synced { return; }
     if global.mp_host_cal < CALENDAR.time { return; }   // we are ahead (own pass-out); wait for the host
     if mp_world_is_busy() { return; }
 
@@ -155,14 +230,19 @@ function mp_joiner_day_tick() {
         try {
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
-            var _n = min(7, global.mp_host_cal - CALENDAR.time);
+            var _n = clamp((global.mp_host_cal - CALENDAR.time) div days(1), 1, 7); // CALENDAR.time counts seconds (Calendar.gml:36)
             repeat (_n) {
                 festival_end_day();            // EndDay.gml:8, completes her festival quest
                 SATURDAY_MARKET.on_end_day();  // EndDay.gml:7
+                // the villagers' day ends first as at bedtime (EodMenu.gml:73-77); new_day skips it while end_of_day_sequence
+                // is set (NewDay.gml:32), and T2R then logs "schedule ended prematurely" for every villager
+                if CLOCK.time < hours(26) { var _t = CLOCK.time; CLOCK.time = hours(26); npcs_time_jump(hours(26), _t, true); }
                 new_day();
             }
+            npcs_on_room_start(); // the time jump took the villagers out of this room (the console's new_day does the same)
+            show_debug_message("[MT] rolled " + string(_n) + " missed day(s) before the host's world");
         } catch (_e) {
-            show_debug_message("[MOMI-MP] local new_day failed: " + string(_e));
+            show_debug_message("[MT] local new_day failed: " + string(_e));
         }
         ARI.end_of_day_sequence = false;
     }
@@ -177,8 +257,8 @@ function mp_joiner_day_tick() {
     mp_request_world_resync();
 }
 
-// Two players in one double bed: host on the left, joiner on the right. The game shifts sleepers only for a
-// spouse (Furniture.gml:1928-1932); without this both would lie on exactly the same spot.
+// Two players in one bed: host on the left, joiner on the right, as far apart as the game puts a spouse (Furniture.gml:1928-1932:
+// 10 px in a double bed, 6 in a single one). The game shifts sleepers only for a spouse; without this both lie on the same spot.
 function mp_bed_side_tick() {
     if !instance_exists(obj_ari) { return; }
     var _ba = obj_ari.par.base_animation();
@@ -187,9 +267,10 @@ function mp_bed_side_tick() {
     var _b = ARI.last_bed_used;
     if _b == undefined || _b.location_id != CURRENT_LOCATION_ID { return; }
     var _n = GRID.node_parent[_b.ni];
-    if _n == undefined || _n.prototype[$ "bed_kind"] != BedKind.Double { return; }
+    if _n == undefined || _n.prototype[$ "bed_kind"] == undefined { return; }
     var _c = _n.top_left_x * 8 + bed_sleep_offset(_n.object_id).x;
-    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -10 : 10); }
+    var _off = (_n.prototype.bed_kind == BedKind.Double) ? 10 : 6;
+    if abs(obj_ari.x - _c) < 1 { obj_ari.x = _c + (mp_is_host() ? -_off : _off); }
 }
 
 // Abort sleep: in multiplayer the bed first only lays you down. The real sleep (end of day) starts once the
@@ -211,7 +292,7 @@ function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
     var _proto = _node[$ "prototype"];
     if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
-    if global.mp_sleep_go || deulo_mp_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
+    if global.mp_sleep_go || mt_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
     if mp_partner_lets_bed_go() { return undefined; }
     var _p = popup_creator("misc_local/bed", "misc_local/mp_bed_wait");
     _p.create_button("misc_local/cancel");
@@ -246,8 +327,12 @@ function mp_bed_wait_tick() {
     var _pzw = global.mp_partner != undefined && (global.mp_partner[$ "zw"] == true || global.mp_partner[$ "zz"] == true);
     var _was = global.mp_partner_zw;
     global.mp_partner_zw = _pzw;
-    // Not while we lie there too (the night starts anyway) or sit on our own end-of-day screen.
-    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep() { mp_presence_toast("toast_went_to_bed", true); }
+    // Not while we lie there too (the night starts anyway), sit on our own end-of-day screen, or at 2:00, when the partner
+    // fainted (her clock can run a few seconds behind his).
+    if _pzw && !_was && global.mp_bed_wait == undefined && !mp_asleep()
+        && CLOCK != undefined && CLOCK.time < hours(25) + minutes(59) {
+        mp_presence_toast("toast_went_to_bed", true);
+    }
 
     var _w = global.mp_bed_wait;
     if _w == undefined { return; }

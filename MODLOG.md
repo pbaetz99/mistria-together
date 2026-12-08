@@ -1,6 +1,297 @@
-# MODLOG – Mistria Multiplayer
+# MODLOG – Mistria Together
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
+
+## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
+
+- Gemergt: `fix/flaky-relay-test` (9f5e80e), `hotfix/tib-merge` (daa1d3a), `release/5.2-beta4` (4.9 live, Seq 13, in Hilfszweig mit `rename-mt.sh` umbenannt; einziger Code-Unterschied `p_tibr` in `mt_ev_person_once`, Version bleibt 5.5.0); Umbenennungsskript und `check-names.sh` danach grün (M5).
+- Behoben: M1 (Verknüpfung ohne Ziel), M2 (Undo löscht nur eigene Dateien), M3 (Schreibzeit statt Dateiversion, Setup.ps1 nicht gelaufen), M4 (sofortige erste Kopie plus Inhaltsmerker `.legacy-sync.json`, e9d756d), L1 bis L6. L7 bleibt offen für Frage 13 (im Plan vermerkt).
+- Prüfstand: `dotnet test` 658 + 18 grün (3 Läufe), `gmlcheck.sh` grün, `check-names.sh` text 0 / names 0.
+- Labor 9 (L2, L10, L10b, L14): bestanden; Details in `tests/lab/runs/2026-12-08-rename-550.md`. Wiederherstellung: `~/.cache/mistria-lab9/backup-r550b`, Diff leer.
+- Regel: Altänderung gewinnt über Inhalt, nicht nur über Alter; ein 5.5-Spiel, das vor dem Relay startet, liest einmal den alten Stand.
+- Offen: alle Windows-Fälle (L6, L7, L11 bis L13, Setup.ps1, COM-Verknüpfung, HandoffAsync, Care).
+- Nachlauf 2: 4.9 gemergt (795e17f), N2 und N3 behoben (zuletzt gesehener 4.x-Stand, Hash aus der Kopie mit FileShare.ReadWrite|Delete), dotnet test 660 + 18 grün (2 Läufe), Labor 9 L2, L10, L14 bestanden (`tests/lab/runs/2026-12-08-rename-550.md`, Rückspielung `backup-r550c`, Diff leer). N4 bis N6 im Plan vermerkt, nicht behoben.
+
+
+## 08.12.2026 – 5.2.0-beta4.9 (live seit 08.12.2026, Update seq 13; Hotfix-Stapel; Spur b49, Zweig int/5.2-beta4.9)
+
+Live 08.12.2026 (Spur b49-release, Stand 8987f14, `int/5.2-beta4.9` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.8.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod` (Mod 5.2.0-beta4.9 im Spiel installiert), `tools/publish-update.sh` (seq 13, Bündel-ID a98d5e93…2278, gmlcheck 27 Dateien, Tests 607 + 18 grün, `update-verify` ok), `UPDATE_SEQ=13 tools/package.sh upload` (VERSION.txt, update-seq.txt und Linux-Relay in Proton Drive gleich lokal, SHA geprüft). Nicht geprüft: Auto-Update bei der Joinerin, Windows. Beide PCs zusammen aktualisieren (Mischbetrieb 4.8/4.9 verliert bei gleichzeitigem Einlegen weiter). Rückweg auf 4.8: Relay-Binär aus `.5.2b4.8.bak` zurück, Mod aus Stand b54066e per `tools/deploy.sh --prod`, Bündel seq 12 neu veröffentlichen geht nicht rückwärts (seq nur aufwärts), also als seq 14 mit Stand 4.8.
+
+Aufgebaut auf `release/5.2-beta4` (b54066e = 4.8 live), je `git merge --no-ff`, keine Konflikte. Version 5.2.0-beta4.9 (`manifest.json`, `MT_VERSION`; das Relay trägt keine eigene Versionsnummer). Inhalt:
+- `hotfix/tib-merge` (ca52706): Abgabekisten verlieren keine gleichzeitigen Einlagen mehr. Die Joinerin schickt nur den Unterschied (`p_tibd`), der Host wendet ihn an und gibt zurück, was nicht passt (`p_tibr`). Einzelheiten und Messung oben im Abschnitt „Abgabekisten verlieren gleichzeitige Einlagen“, Bericht `tests/lab/runs/2026-12-08-tib-fix.md`. Review-Auflage (a) umgesetzt: `p_tibr` steht in `mp_ev_person_once` (`MpMutations.gml`), eine Rückgabe kommt bei Weltkopie-Wiederholung nicht zweimal. Auflage (b) (echtes Kistenmenü bei der Joinerin) ist erfüllt: Laborlauf TB-M, Bericht `tests/lab/runs/2026-12-08-b49.md`; die Anzeige im offenen Menü hinkt der Änderung des Partners 0,6 bis 2 s nach, die Daten stimmen.
+- `fix/flaky-relay-test` (ec21362): `ClientSession.Dispose` entsorgte das `WriteLock`, ein wartender Sender hing, die Spieler-ID der Joinerin blieb bis zum Relay-Neustart gesperrt. Eine Zeile; erklärt auch den zeitabhängigen Test `DisconnectWithQueuedStatesNeverLocksOutThePlayerId`.
+- Alt gegen neu: Ein Partner mit 4.8 legt weiter nach dem alten Weg ein (ganzer Kisteninhalt, `p_tib`); gleichzeitiges Legen verliert dann wie in 4.8. Der volle Schutz gilt erst, wenn beide 4.9 haben (Zustandsfeld `tibd`).
+- Prüfstand: siehe Commit-Bericht dieser Spur (gmlcheck, `dotnet build -c Release`, `dotnet test`). Nicht geprüft: Windows, echtes altes 4.8-Binär, gleichzeitige Entnahme desselben Gegenstands aus demselben Platz.
+
+## 08.12.2026 – 5.2.0-beta4.8 (live seit 08.12.2026, Update seq 12; Spur b48-int, Zweig int/5.2-beta4.8)
+
+Live 08.12.2026 (Spur b48-release, Stand 77fca21, `int/5.2-beta4.8` per `--ff-only` nach `release/5.2-beta4`, nichts gepusht): Host-Relay-Dienst `mistria-relay` auf den neuen Linux-Build gesetzt (alter als `.5.2b4.7.bak` daneben, UDP 7777 gebunden), `tools/deploy.sh --prod`, `tools/publish-update.sh` (seq 12, Bündel-ID ad999390…3b54, gmlcheck und Tests grün), `UPDATE_SEQ=12 tools/package.sh upload` (VERSION.txt in Proton Drive gleich). Nicht geprüft: Auto-Update bei der Joinerin, Windows, echtes Steam-Relay. Rückweg: Abschnitt „Zurückrollen auf 4.7“.
+
+Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f69914), je `git merge --no-ff`: `feat/b48-scenes` (576f113), dann `feat/b48-steam` (26cc8db). Version 5.2.0-beta4.8 (`manifest.json`, `MT_VERSION`). Inhalt:
+- Dorfbewohner-Sync (npcsync2) standardmäßig an, mit Schalter „Sync villagers“ im Co-op-Menü (nur der Host schaltet); Konfigschlüssel `npc_sync3`.
+- Szenen nie allein: in der Sitzung immer „Waiting for…“, kein Rückfall ohne Verbindung; Quests gemeinsam (`p_qc`, `qleft`).
+- Teleport-Angebot an die wartende Partnerin, Anzeige „Partnerin in Zwischensequenz“.
+- Diagnose-Berichte an den Host (Relay-Paketart 5, Schlüssel `diag_reports`, Standard an, keine Menüzeile).
+- Play over Steam als Standard (Schlüssel `steam2`); Adresse und Port der Joinerin gesperrt, solange Steam an ist.
+- „Continue“ im Co-op-Ablauf wählt unter den Co-op-host-Ständen (`feat/coop-continue-picker`, gemergt mit `--no-ff`; Konflikte nur MODLOG und TESTS, beide Seiten behalten).
+- Rollout (Entscheidung des Nutzers): Play over Steam bleibt Standard. Der Host wird immer zuerst aktualisiert; die Joinerin bekommt 4.8 nur über das Auto-Update vom Host-Relay. Der Steam-Weg lief noch nie auf zwei echten PCs. Wer über eine Adresse verbindet, muss das Häkchen „Play over Steam“ zuerst entfernen (Adresse und Port sind sonst gesperrt; `docs/LIES-MICH-WINDOWS.txt`, `LIES-MICH-LINUX.txt` sagen es jetzt).
+- Erwartung: Der Dorfbewohner-Sync geht auf beiden schon installierten PCs mit 4.8 von selbst an (der Schlüssel `npc_sync3` fehlt dort, fehlend = an; die alten Schlüssel `npc_sync`/`npc_sync2` werden nicht mehr gelesen). Abschalten: Schalter „Sync villagers“ beim Host. Der frühere Absatz „nach dem Update aus“ galt nur für `npc_sync2` und ist überholt.
+- Nacharbeit (08.12.2026, Spur b48-polish, aus Merge- und Sicherheits-Review): Teleport-Angebot als Fenster nur einmal je Wartezeit, Erinnerungen als Toast, eine fällige Szene gilt nur als wartend, wenn der Fälligkeitsschritt sie im Raum warten sah (`mp_due_box.told`); `due` in der Beidatei steht bei Schreiben ohne Spielspeichern auf dem Stand des letzten Speicherns oder Ladens (`mp_scene_due_save(_live)`); ein fehlgeschlagener Start einer fälligen Szene nimmt den Eintrag und den halben Start zurück (`mp_scene_start_abort`; derselbe Fehler in `mp_scene_go_tick` bleibt, schon in 4.7); `mp_scene_due_fresh` gibt nur den Gesprächspartner frei und nur in der Phase SPIEL; `sgo` wird wie vom Gate geprüft (Zeichenkette, Ausnahmelisten, `when_sleeping`); Ort vor `mp_scene_tp_place` geprüft; `p_qc` weist NaN ab; Relay loggt eine verworfene `diag_out.json`; `eng.toml` `[mod_configs]` kennt `npc_sync3` und `diag_reports`.
+- Konflikte: `MpMenu.gml` (Konfigstruktur trägt jetzt `steam2`, `npc_sync3`, `diag_reports`; Schalter und Diag-Funktion beide behalten), `eng.toml`, `MODLOG.md`, `tests/lab/TESTS.md` (beide Seiten behalten). Hinweis: Der Auftrag nannte `npc_sync2`, im Stand von release/5.2-beta4 heißt der Schlüssel `npc_sync3`; er bleibt so.
+- Prüfstand: `tools/gmlcheck.sh` grün (27 Dateien, Aufrufe OK); `dotnet build -c Release` 0 Warnungen, 0 Fehler; `dotnet test` 607 + 18 grün (`DisconnectWithQueuedStatesNeverLocksOutThePlayerId` schlug im ersten Lauf fehl, im zweiten bestanden: bekannt zeitabhängig). Zusammenspiel gelesen; der Laborlauf folgte in b48-polish (nächster Punkt).
+- Prüfstand nach dem Stapel-Fix-Merge: `tools/gmlcheck.sh` grün (27 Dateien), `dotnet build -c Release` 0 Warnungen, 0 Fehler, `dotnet test` 607 + 18 grün (erster Lauf, `DisconnectWithQueuedStatesNeverLocksOutThePlayerId` bestand). Im Labor nur die Wartefälle oben offen.
+- Laborlauf b48-polish (08.12.2026, Labor 8, Stand c476546): Continue-Auswahl CC1 bis CC3 und CC5, Teleport-Angebot K3 (Host zuerst, Joinerin zuerst), fällige Szene ST4, Brett-Quest K5, Tageswechsel K8 ohne Modfehler; nicht gelaufen: CC4, K3 „Go there“-Sprung, ST6. Bericht `tests/lab/runs/2026-12-08-b48-polish.md`. Nachholen vor dem Ausrollen: ST6 (abgewiesenes Gespräch) und ein echter Wartefall der fälligen Szene (Partnerin in anderem Raum; erwartet: Bewohner läuft im nächsten Bild weiter, `due` und `sw` gesetzt, Fenster einmal, Szene startet auf beiden, sobald sie da ist), dazu einmal „Keep playing alone“ nach gespielter fälliger Szene und die Beidatei auf `due` ansehen. ST4 lief mit beiden im selben Raum und deckt `mp_scene_due_add`, `mp_scene_due_fresh`, den try-Zweig in `mp_scene_due_step`, `told` und `mp_scene_due_save(false)` nicht ab.
+- REFINE LATER: `mp_scene_start_abort` (`MpIntro.gml:400-405`, `:475-483`) greift nur bei einem Wurf vor `START_SCENE` (`Mist.gml:321-365`), wo kaum etwas wirft. Wirft es danach (ab `Mist.gml:371`), existiert `runtime` schon und der Abbruch tut nichts; das Spiel räumt selbst auf und markiert die Szene als gespielt. Bei `begin_with_fade_out` liegt der Wurf im Fader-Callback, außerhalb des try. Der Eintrag wird in jedem gefangenen Fall entfernt (keine Schleife), die Szene ist dann aber still verloren, nur eine Logzeile. Im Labor nachstellen.
+- Stapel-Fix `hotfix/b47-dup` (fe584dc), mit `--no-ff` gemergt (Konflikte nur `MpLab.gml`, `tests/lab/TESTS.md`, beide Seiten behalten): Er ist Teil von 4.8. Die Nachträge b47-fix bis b47-fix5 stehen hier statt im Abschnitt 4.7; die Version blieb dort 5.2.0-beta4.7, gilt jetzt als 4.8.
+- Nachtrag Spur b47-fix (hotfix/b47-dup, Labor 9, nur Labor): lose Bodenstapel vermehrten sich bei jeder Neusynchronisation (Haus, Stapel jenseits der begehbaren Fläche: +6 je Weltkopie, auch in 4.6; Wurf im Flug bei Neuabgleich: Zwillinge auf beiden Seiten). Ursache: die Weltkopie trug keine Stapelkennung (mp_gid); die Joinerin baute die Stapel aus x/y neu, der Spielcode schiebt sie im Spielerhaus Richtung Raummitte (Grid.gml:520), ihr Scan vergab neue Kennungen aus der verschobenen Lage und meldete jeden Stapel als neues isp, der Host legte einen Zwilling an. Behebung (MpWorld.gml mp_world_lost_items/mp_world_load_lost, MpItems.gml mp_scan_items, MpMutations.gml isp-Zweig): die Kennung reist mit der Weltkopie und dem nachgespielten eigenen isp auf der Item-Liste (`items.mp_gid`), der Scan übernimmt sie still; fliegende Stapel gehen mit ihrer Landestelle (final_x/y) in die Kopie. Eigene Handlungen der Joinerin bei ausstehender Kopie (B3/F2) bleiben erhalten. Der Zweig „replayed … own events“ bleibt für isp/ipk stumm (mp_apply_event liefert dort immer false), das ist kein Fehler. Version bleibt 5.2.0-beta4.7.
+- Nachtrag Spur b47-fix2 (08.12.2026, Labor 9, Review der Spur b47-fix, alle drei Befunde bestätigt und behoben): (1) Der Host hob einen Stapel auf, während die Joinerin woanders war: `ipk` im nicht aktuellen Raum fand den gespeicherten Eintrag nicht, weil die Kennung nur auf der Item-Liste hing; (2) die Item-Liste des Hosts bekam nie eine Kennung (eigene Stapel und `isp` im aktuellen Raum), die nächste Kopie hatte kein `g`, jede Kopie ergab einen Zwilling; (3) fliegende Stapel bekamen eine geratene Kennung (final_x/y, `#0`). Behebung: `mp_lost_gid(e)` (Eintrag, sonst Liste) in MpItems.gml; Scan setzt `items.mp_gid`; `isp` (aktuell und nicht aktuell) und `ipk` (beide Zweige) lesen Eintrag und Liste und setzen `live_list.mp_gid`/`abs_list.mp_gid`; fliegende Stapel ohne Kennung bleiben aus der Kopie (ihr `isp` nach der Landung ist jünger als `ev_seq` und wird nachgespielt, `mp_ev_hold`). Der Satz zu final_x/y oben gilt nicht mehr. Labor (TESTS.md G1 bis G5): Haus 6 -> 4/4 über sechs Neuabgleiche, Host nicht im Raum drei Kopien 6/6, Host hebt auf: 0/0, Wurf im Flug nie über der Wurfmenge, Wurf bei ausstehender Kopie genau einmal, Farm 6/12/18. Labor-Hilfen: `mp_lab_lost`, `mp_lab_clock_stop`, `mp_lab_fly` mit wait_time -300. REGEL: nie `mp_lab_take_item` (oder ein Aufräumen damit) aufrufen, solange Stapel außerhalb der begehbaren Fläche liegen: die Figur läuft in die Leere, Absturz „50 > 49 in clamp“ (tests/lab/runs/2026-12-08-crash-take-item-void.json). Beobachtung: ein Spieltag dauert rund 14 Minuten, um 2 Uhr hält der Tagesbericht Weltkopien an; Labor mit `mp_lab_clock_stop 1` einfrieren. Version bleibt 5.2.0-beta4.7.
+- Nachtrag Spur b47-fix3 (08.12.2026, Labor 9, zweites Review, Befund 1): Szenen im selben Raum legen lose Stapel ab und zerstören sie (`Mist.gml:410-411`), stellen sie am Ende wieder her (:1180). Der Scan meldete sie als `ipk`, die Liste trug `mp_gid`, also kam nach der Szene kein `isp`: Stapel fehlte beim Partner. Fix abc50c3: (a) `MpItems.gml` Scan: ein in `GRID.lost_items` abgelegter Stapel (Kennung `mp_lost_gid`) gilt nicht als aufgehoben, alter Stand bleibt; (b) `MpMutations.gml` `ipk`: die Entfernung aus `lost_items` läuft auch im aktuellen Raum. Labor SC1 (1) Szene nur Joinerin, (2) nur Host, (3) beide, (4) Partner hebt während der Szene auf: a gleich b vor/während/nach, nach Neuabgleichen stabil, G1 und G2 erneut bestanden (`tests/lab/runs/2026-12-08-b47-fix3.md`). Gebäudeabriss (`obj_farm_plate.gml:170-176`) damals nicht im Labor nachgestellt und nicht behoben: der Scan übernahm die Listenkennung still (kein `isp`), der Partner bekam die zurückgesetzten Stapel nicht (behoben in b47-fix4). Offen (nicht angegangen): V1 (Stapel ohne Kennung im Stall/ungescannten Räumen), V2 (Marke `mp_picked_up` auch ohne Treffer), V3 (`mp_recv_pickup` nur beim Raumwechsel geleert).
+- Nachtrag Spur b47-fix4 (08.12.2026, Labor 9, nur Labor, Befund A bis C des dritten Reviews): (A) Beim Abriss eines Gebäudes stellt `obj_farm_plate.gml:170-176` die Innenstapel (Stall/Haus, `d_grid.lost_items`) auf den Hof zurück; `restore_lost_items` baut obj_item ohne Zusammenführung. `MpItems.gml` übernahm die alte Kennung still, ohne `isp`, der Partner sah den Stapel nie. Fix: taucht mitten im Aufenthalt ein Stapel mit übernommener Kennung auf, die `mp_items_prev` nicht kennt, sendet der Scan `isp` mit der alten Kennung (nach Raumwechsel/Weltkopie ist `prev` undefined, dort kein Zwilling; die Aussage "nach Szene ist `prev` bekannt" galt nur fuer Szenen, die nach dem ersten Scan im Raum begannen, berichtigt in b47-fix5); im `isp`-Empfänger des aktuellen Raums gilt `already`, wenn `grid.lost_items` dieselbe Kennung hält (Partner hat den Stapel in einer Szene abgelegt). (B) Scan: die Kennungen der abgelegten Stapel werden einmal je Scan gesammelt (`_stored`, träge) statt je Stapel durchsucht. (C) Satz im Nachtrag b47-fix3 berichtigt (Abriss war nicht behoben). Neue Laborhelfer: `mp_lab_plate` (nächstes Namensschild, stellt die Figur darunter), `mp_lab_lost` kennt jetzt Stall-Innenräume (dyn). Labor AB1 (Abriss im Stall, Host und Joinerin, Nacht), SC1 1 bis 4 und 3b, G1, G2: a gleich b, nie Verlust, nie Zwilling (`tests/lab/runs/2026-12-08-b47-fix4.md`). Regeln: nie eine Szene auslösen, solange der Aufwach-Dialog nach `nextday.sh` offen ist (Absturz `tests/lab/runs/2026-12-08-crash-farm-intro-open-dialog.json`); `mp_lab_take_item` bleibt verboten, solange Stapel außerhalb der begehbaren Fläche liegen. Nicht geprüft: Basisstand ohne Fix (Kontrolllauf), Abriss mit Zwischenspeichern. Sicherung der Labor-9-Spielstände: `~/.cache/mistria-lab9/backup-b47fix4-a` und `-b`.
+- Nachtrag Spur b47-fix5 (08.12.2026, Labor 9, nur Labor, viertes Review, Befund 1 bis 3): (1) `MpItems.gml` sendete `isp` auch am Ende von Szenen, die vor dem ersten Scan im Raum begannen (Szene mit Ortswechsel, Dates, Szenenstart in den ersten Frames): `prev` war `{}`, die vom Spiel wiederhergestellten Stapel galten als neu mit alter Kennung, ein `isp` je Bodenstapel; hebt die Partnerin einen Stapel vorher auf, baut ihr Empfaenger ihn neu (Zwilling). Fix: die abgelegten Stapel des aktuellen Raums (`GRID.lost_items`, Kennung `mp_lost_gid`) kommen in jedem Scan in `cur`, damit kennt `prev` sie immer; die `_stored`-Sammlung ist weg (der Abriss bleibt gedeckt: seine Stapel kommen aus `d_grid.lost_items`, nicht aus `GRID.lost_items`). (2) Der Kommentar `MpItems.gml:56` und der Satz im Nachtrag b47-fix4 sind berichtigt. (3) G2 aus b47-fix4 (12 -> 8 ohne Rucksackzaehlung) ist nicht belegt und bleibt offen. Labor SC1 5 (gemeinsame Szene `repair_the_bridge_pt_2`, Start Farm, Ende Bruecke mit 6 losen Stapeln): kein `isp` nach Szenenende (alte Fassung im Kontrolllauf: 6 `isp`), a gleich b; Variante Stapel am Endpunkt der Figur: Rucksack plus Boden gleich Wurfmenge (18 + 6 = 24, Boden 0/0). Regression SC1 1, 3b, AB1 (Host), G1 bestanden (`tests/lab/runs/2026-12-08-b47-fix5.md`). Neue Laborhelfer: `mp_lab_evhold` (haelt Ereignisse gegen die Bestaetigung der Partnerin, sonst sind `isp` nach dem Szenenende nicht mehr zu sehen), `mp_lab_evk`. Nicht geprueft: Date-Szene, Szenenstart in den ersten Frames, V1 bis V3. Sicherung der Labor-9-Spielstaende: `~/.cache/mistria-lab9/backup-b47fix5-a` und `-b` (zurueckgespielt, diff leer).
+
+### Zurückrollen auf 4.7
+
+- Vorher die Beidateien beider PCs auf offene fällige Szenen prüfen. `mod_data` liegt im Datenordner des Spiels, nicht im Spielordner (Windows: `%LOCALAPPDATA%\FieldsOfMistria\mod_data\mistria_together\saves`, Linux: entsprechend unter dem Datenordner des Spiels), und nur `*.json` zählt (die `.json.bak` von MMAPI ausnehmen): `grep -l '"due"' <Datenordner>/mod_data/mistria_together/saves/*.json` (Windows: `findstr /m "\"due\"" *.json` im Ordner). 4.7 kennt das Feld `due` nicht und schreibt die Beidatei beim nächsten Speichern ohne es neu; die Szene startet danach nie mehr (das Spiel fragt sie nicht noch einmal an, ein Schlüssel ist schon verbraucht). Erst gemeinsam oder solo zu Ende spielen, dann zurückrollen.
+- Konfig: 4.7 liest `steam` und `npc_sync2`, beide fehlen nach 4.8, also beide aus. Nach erneutem Update beides wieder an; die eigene Wahl geht verloren.
+- Eine 4.8-Joinerin gegen einen 4.7-Host verbindet nicht (Steam ist bei ihr Standard, seine Steam-Tür ist zu): Häkchen „Play over Steam“ entfernen und die Adresse nutzen.
+- Update-Tür nach einem Steam-Beitritt: Die Update-Tür der Joinerin fragt den Host dann nicht mehr per UDP (`relay/MistriaTogether.Relay/Update/UpdateDoor.cs:76`), ein Hotfix oder Rückroll-Bündel erreicht sie nicht von selbst. Bei Steam als Standard der wichtigste Handgriff: Häkchen „Play over Steam“ entfernen und einmal per Adresse beitreten; danach kommt das Update an.
+
+## 07.12.2026 – Bausteine des Dorfbewohner-Sync (Spur b48-int, vor dem Zusammenführen)
+
+Gemergt in `release/5.2-beta4` (je `git merge --no-ff`, Basis 928f724 = 4.7):
+- `feat/npcsync2` (c424288): Dorfbewohner-Sync neu gebaut (Phasen, ein Schreibweg `mp_npc_do`), Stresstest Runde 3 in Labor 5 bestanden (`tests/lab/runs/2026-12-06-npcsync2-stress.md`). Konflikte: `MpNpc.gml` ganz vom Neubau (der alte Sync mit `mp_npc_gone_here`, Reisefrist, alter Tür-Zweig entfällt); aus 4.7 bleiben `mp_npc_drop` (gleiche Fassung im Neubau, genutzt von `mp_roommate_reconcile`), `mp_lab_npt` und die Felder `act`/`spouse`/`roommate`/`nsched`/`ah`/`fsched`/`fstat` in `mp_lab_npcs`. `MpManager.gml` `mp_read_state`: Fassung von 4.7 (R12 `CLOCK.jump` und Uhr nie rückwärts). `MpBoot.gml`: Zeitmessung `f_npc` und Raumwechsel-Schleife des Labors beide. `MpLab.gml`: Laborhelfer beider Seiten (keine Namensgleichheit). `TESTS.md`, `MODLOG.md`: beide Seiten. `MpDay.gml`, `MpTitle.gml`, `MpHooks.gml` ohne Konflikt (Zweig-Fixes waren schon unter anderem Hash drin; Haken `calculate_map_path` unverändert).
+- `feat/npcsync2-toggle` (1e1911d): Schalter „Sync villagers“ im Co-op-Menü, nur der Host schaltet, die Joinerin folgt seinem `nsy` (ausgegraut). Konflikt `MpManager.gml` Signatur (4.7 `_bob` plus Schalter).
+- Danach: Bewohner-Sync standardmäßig an (Schlüssel `npc_sync3` fehlt = an, nur ein gespeichertes `false` schaltet ab; Selbstabschaltung nach `MP_NPC_FAIL_MAX` bleibt). Der Host schickt Zeilen und Proben nur an eine Joinerin mit derselben Mod-Version (`mver`, `mp_npc_partner_ok`): eine 4.7-Joinerin bekäme sonst mit von Hand gesetztem `npc_sync2: true` den alten Sync auf neue Zeilen. `mp_roommate_reconcile` vergisst das Folgen des Bewohners, den es neu setzt (wie `mp_npc_do_place`).
+- Schlüssel: Die Lader von 4.5 bis 4.7 schrieben `npc_sync` (true) und `npc_sync2` (false) bei jedem Start in die Konfig, ohne dass jemand gewählt hatte. Darum liest 4.8 beide nicht mehr, sondern `npc_sync3` (fehlt oder kein Bool = an); beide alten Schlüssel fallen beim nächsten Schreiben weg. `MT_CONFIG_VERSION` bleibt (eine höhere Fassung würde IP, Port und Code verwerfen).
+- Prüfstand: `tools/gmlcheck.sh` grün (25 Dateien, Aufrufe OK); Relay Release-Build 0 Warnungen, 0 Fehler; Tests 583 + 17 grün (ohne Wiederholung). Nicht im Labor gelaufen (Spuren b48-stress, b48-smoke).
+- Rauchtest Spur b48-smoke (Labor 1, Stand 23aeed1): K1/K2/K3/K5, CK1/CK2, SD1, BB1, L6a, F3, F4, P8, Schalter und gemischte Versionen bestanden, kein Quelltext geändert; Bericht `tests/lab/runs/2026-12-07-b48-smoke.md`. Hinweis: Versionsstring noch 4.7, vor dem Ausliefern erhöhen, sonst gilt `mp_npc_partner_ok` für einen echten 4.7-Mitspieler als gleiche Version (harmlos, er schickt kein `nk`).
+- Stresstest Spur b48-stress (Labor 5, Stand 23aeed1, zwei echte Spiele): S1-S11, W2, W4, A7 mit REPS 3, S8 20 Wiederholungen (etwa 12 min) und 15 min freies Spiel (neuer Lauf FREE in `npc-stress.sh`) bestanden, `fails` 0, Prüfer beim Host 0; Z1 (`npc set_spouse` samt Neustart der Joinerin und 6:10), Z2 (Haus nach Stadt ohne Kartenweg), Z3 (Hostsprung über 2 h), Z4 (Weltkopie beim Folgen), Z5 (Schalter aus und zur Laufzeit wieder an) bestanden. Tick der Joinerin im Mittel 0,37 ms an gegen 0,34 ms aus (Bildzeit 16,7 ms gleich); Tageswechsel der Joinerin 1,1 s mit und ohne Sync. Kein Quelltext des Mods geändert, zwei Testskript-Commits (7daf2d0, f5a6d30); Bericht `tests/lab/runs/2026-12-07-b48-stress.md`. Regel: `npc-stress.sh` nie bearbeiten, solange ein Lauf läuft.
+- Spur b48-merge (08.12.2026, Labor 1, Stand 5f69914): Review-Befunde (mittel und höher) gegen Code und Spiel geprüft, drei bestätigt, einer zurückgenommen, einer dem Hauptlauf überlassen.
+  - Befund Schlüssel (hoch, doppelt als `npc_sync_set`): bestätigt, behoben mit 206a422. Die Lader 4.5 bis 4.7 schreiben `npc_sync2: false` in jede Konfig; 4.8 liest nur noch `npc_sync3` (fehlt oder kein Bool = an, nur ein gespeichertes `false` schaltet ab). Labor: Kaltstart mit alter Konfig (`npc_sync2: false`) schrieb `npc_sync3: true`, Sync lief auf beiden Seiten; mit gespeichertem `npc_sync3: false` bleibt der Host aus, die Joinerin folgt (`enabled` false auf beiden), die Datei behält `false`.
+  - Befund `nsy` unehrlich nach Selbstabschaltung: bestätigt, behoben mit 0dde7e2 (`mp_npc_host_sends()`). Labor mit dem neuen Helfer `mp_lab_npc_off` (9c46c0e): Rückgabe `false`, die Joinerin `enabled` false binnen 6 s, `following` 0, `adoptions` bleibt bei 28 (keine weitere Übernahme).
+  - Befund Neu-Setzen je Gnadenfrist: Änderung 1fc0feb (einmal je Zeile) im Labor widerlegt und mit 5f69914 zurückgenommen. S3 (hemlock, REPS 3) scheiterte mit ihr 3 von 3 Mal (NS1: die Bewohnerin der Joinerin blieb im Gasthaus, beim Host stand sie angekommen in der Stadt), ohne sie 0 von 2 (Gegenprobe mit dem Zweig minus einer Zeile, danach auf dem Endstand S1 und S3 bestanden). Das wiederholte Setzen ist es, das die Joinerin angleicht; in b48-stress (S1-S11, 15 min Freispiel, `fails` 0) war es unschädlich. Bleibt in REFINE LATER: das Wiederholen sieht beim Host-Bewohner im Zwischenzustand (angekommen, Ort = Stadt, Zeitplanpunkt im Gasthaus) wie ein Respawn-Kreislauf aus, ein Schaden wurde nicht gemessen.
+  - Befund Versionsstring: bewusst nicht angefasst, der Hauptlauf erhöht ihn mit dem Stapel-Fix aus `hotfix/b47-dup`. Solange er auf 4.7 steht, hält die `mver`-Sperre eine echte 4.7-Joinerin nicht ab (harmlos, sie schickt kein `nk`).
+  - Prüfstand: `tools/gmlcheck.sh` grün (25 Dateien), Relay Release-Build 0 Warnungen, 0 Fehler, Tests grün.
+  - Rauchtest Labor 1 (zwei echte Spiele, Sync an): K1 beide Spiele laufen, Sync live; K2 Joinerin über 40 s `t_tick` Mittel 360 µs, Höchstwert 926 µs (804 Takte), Bildzeit Mittel 16,7 ms, Höchstwert 42,6 ms; K5 keine neuen ERROR-Zeilen in beiden Spielprotokollen, Relay-Protokolle ohne Fehler (nur `steam.rs:46`, bekannt). Stresstest `npc-stress.sh` auf dem Endstand: S1 und S3 mit REPS 3 bestanden (`fails` 0, Prüfer beim Host 0, Fallen-Teleports 0); 10 min Freispiel (20 Schritte, Raumwechsel beider Seiten, Gespräche, Geschenke, ein Tageswechsel) bestanden, `bad` 0.
+  - Regel: Nie `t2 schedule` mit einem unbekannten Zeitplannamen aufrufen (Rust-Panik `no entry found for key`, t2.rs:382, beendet das Spiel des Hosts; für hemlock heißt es `s/spring_saturday` und `summer_wednesday`) und nie in einer laufenden Szene (nach dem ersten `goto town` läuft `adeline_quest_board`). Kein Mod-Fehler: der erste S1-Lauf stürzte daran ab. Ein Lauf des Skripts beginnt auch nicht in der Szene: zuerst zu Ende klicken, dann starten.
+  - Stand danach: Labor 1 gestoppt, Port 7778 frei, Saves, `mod_data`, `momi_mp` und `settings.json` beider Spiele aus `backup-b48-merge` zurückgespielt und verglichen (gleich). Nicht geprüft: echter Kaltstart auf dem Haupt-PC, Windows, Gamepad, zweiter PC.
+
+## 07.12.2026 – Szenen nur gemeinsam, Quests gemeinsam (Spur b48s-design, Zweig feat/b48-scenes, für 4.8)
+
+Entscheidung vom 07.12.2026: keine Zwischensequenz für nur einen Spieler, Quests werden gemeinsam erledigt. Plan `docs/PLAN-SCENES-TOGETHER.md`, Fälle ST1 bis ST12 und QS1 bis QS8 in `tests/lab/TESTS.md`. Gebaut, `tools/gmlcheck.sh` grün, **nicht im Labor gelaufen**.
+- Gate (`MpIntro.gml` `mp_scene_gate`): in der Sitzung nur noch „go“, „wait“, „seen“ oder Ausnahme. Der Rückfall „ohne Verbindung allein“ (G3, Q4) ist weg; der Toast heißt dann `scene_waiting_off`.
+- Drei Formen zu warten: Auslöser neu setzen (wie bisher), Quest-Bereich halten (jetzt eine Liste `global.mp_qhold_box.hs`, mehrere zugleich), sonst „fällig“ (`global.mp_due_box`, Beidatei-Feld `due` = `[{sc, loc, q}]`, `mp_scene_due_tick` vor der Rollenprüfung in `MpBoot.gml`). Fällig sind Starts, die das Spiel nicht wiederholt: Gespräch (`T2r.gml:1074`), Siegel, Statue und über den neuen Haken auf `MIST.run_scene` die Szenen in `MP_DIRECT_SCENES` (Schlüsseltür, Drachenschmiede, Ranken, zwei Geheimnisse).
+- Neu im Gate: wiederholbare Auslöser (Festmorgen; „gespielt“ heißt dort `scenes_played_today`, `mp_scene_played`), Quest-Bereiche mit handgesetztem Auslöser, `dragon_tablet_pt_4`. Ausnahmen in `MP_LOCAL_SCENES`, `MP_SOLO_SCENES`, `MP_OWN_SCENES`, dazu Träume, Fest-Ergebnisse, Mine.
+- Fallen: (1) Das Spiel nennt die Quest auch bei abgewiesener Szene (`obj_ari.gml:1273`) und zahlt sie mit dem nächsten Szenenende aus (`Mist.gml:518-523`): `mp_qhold_vetoes` im `progress()`-Haken (`MpHooks.gml`), nie für Fest-Quests (`Festivals.gml:309` ruft `progress()` in einer Schleife) und nie für eine Halte „schon gespielt“. (2) Nach einem abgewiesenen Gespräch friert das Spiel die Person ein (`T2r.gml:1077`): im nächsten Bild wieder frei, nur wenn beim Abweisen ein Textfenster offen war. (3) Der Haken auf `run_scene` muss den eigenen Aufruf aus `request_scene` durchlassen (`in_req`).
+- Quests (`MpProgress.gml`): Hinweise `quest_partner_start/step/done` nur aus Live-Ereignissen; Zähler als eine Zahl beim Host (`p_qc` mit `d` von der Joinerin und `left` vom Host, `qleft` in der Weltkopie, Basis `_st.qc`); doppelte Abgabe: die des Hosts zählt, die Joinerin nimmt ihre zurück (`_st.qown`, 60 s, `mp_prog_qown_settle`, Toast `quest_both`).
+- Neue Laborhelfer: `mp_lab_gate`, `mp_lab_due`, `mp_lab_due_clear`, `mp_lab_qc`, `mp_lab_qturnin`; `mp_lab_intro` zeigt `qn`, `due`, `sw`.
+- Protokoll: neue Ereignisart `p_qc` und Snapshot-Feld `qleft`; eine 4.7-Gegenseite übergeht beides. Kein Relay-Update nötig.
+- Nicht gebaut: Kronen-Wartezeit für beide, Fest-Quests (bleiben je Maschine), Nachholen von Szenen aus der Zeit vor 4.8.
+
+## 07.12.2026 – Play over Steam als Standard (Spur b48-steam, feat/b48-steam auf 928f724, Labor 8)
+
+- Neuer Konfigschluessel `steam2`, Standard an; der alte `steam` wird beim naechsten Schreiben verworfen, bestehende Konfigs springen so einmal auf an, danach zaehlt die Wahl (wie `npc_sync2`). Mod-Configs-Name `steam2` = "Play over Steam".
+- Rolle join und Steam an: Zeilen Adresse und Port gesperrt (`mt_locked_row`: `set_soft_locked()`, Wert "via Steam"), ein Hinweissatz; Einladungscode bleibt. Host: Port bleibt frei. Steam aus: alles wie bisher. Meldung ohne Steam nennt jetzt den Ausweg (Kaestchen loesen).
+- Lab: SD-ST1 bis SD-ST7 in TESTS.md, alle OK ohne echtes Steam (Labor-Relay liest das Kaestchen nicht, S3 per Hand geschriebener Status). Rest offen: echter Auto-Relay mit Steam, S4.
+- Regel: mit Steam an nie einen Auto-Relay im Labor starten, solange auf dem PC echtes Steam laeuft.
+- Risiko: Standard an laesst den Relay bei Solo-Spielern auf Einladungen warten (`mp_alive`), ohne Relay steht in der Statuszeile "helper isn't running".
+
+## 07.12.2026 – 5.2.0-beta4.7 (Spur b45-merge)
+
+Version 4.7, nicht 4.5: 4.5 (c20f085) und 4.6 (28084c3) sind laut Lagetafel schon live; `hotfix/b46` ist zuerst gemergt (die Labor-Cherry-Picks bb5c245/def8508 sind gleichen Inhalts wie 12b1be1/dd5d9ee, Git erkennt sie). Danach `lab/b45-offen`, `lab/b45-test1`, `lab/b45-test2` (`--no-ff`, Konflikte nur MODLOG/TESTS/MpLab: beide Seiten behalten).
+- Aus den Labor-Zweigen neu gegenüber 4.6: 3fcf53c (Host quittiert nach dem Bau einer Weltkopie die Ereignisse der Joinerin nur bis zur Kopiemarke), cd22f43 (Herzpunkte beider Spielerinnen innerhalb der Sync-Zeit addieren sich), 6824f96 (zwei Käufe gegen einen Geldbeutel: Schuld beim Host), 44de502 (Joinerin stellt Ehepartner/Mitbewohner auf den Mitbewohner-Plan), 1f31fd3 (Keep playing alone bei noch „verbundenem“ Host), dazu Laborhilfen und Laborberichte.
+- Review-Befunde: (1) `mp_hook_map_path` liefert bei verschiedenen Orten `ItineraryItem(_to, _to, 0)`: der Zweig „jumping/trapped and will teleport“ (PathfindingSubTree.gml:35-58) verschiebt die Figur, statt dem lokalen Weg des geladenen Raums Zielkoordinaten eines anderen Ortes zu geben (PathfindingUtils.gml:35-43); gleicher Ort bleibt `(_from, _to)`. Aus dem Code, im Labor nicht reproduziert. (2) 3fcf53c und def8508 stehen jetzt gemeinsam im Zweig (`mp_ev_trim` kehrt bei `mp_world_apply_pending()` zurück, auch bei aufgeschobener Weltkopie im Dungeon): kein weiterer Code. (3) Laborbericht sceneoverlap nennt keinen lokalen Scratchpad-Pfad mehr. (4) def8508 steht über `hotfix/b46` im Zweig: erledigt. (5) `mp_roommate_reconcile` läuft nur noch, wenn ein `*_status`-Fakt ankam oder eine Weltkopie angewendet wurde (`global.mp_roommate_due`), nicht alle 20 Takte; `is_roommate()` macht je Bewohner bis zu drei native Lesungen (Npc.gml:633-637), die Messung fehlt weiterhin, der Aufruf ist aber aus dem heißen Pfad.
+- Abgelehnt: nichts; Befund 2 und 4 brauchten nur die Zusammenführung.
+- Schlusstest Labor 1 (Port 7778, 07.12.2026, 4.7): Co-op über den Titel (Joinerin startet selbst, Welt einmal), Laufen/Menü 30 s/eine Szene (Tick im Mittel 0,70 ms, Uhr ohne Rücksprung), keine neuen ERROR-Zeilen (nur steam.rs:46 und Fehlaufrufe der eigenen Prüfhelfer). Kernfälle: F1 (`mp_lab_mappath`: Ersatzstück beginnt am Ziel, Strecke 0), Mitbewohner-Wechsel nach `npc set_spouse` binnen 10 s, F2 (Wurf des Hosts erscheint nach Neuabgleich bei b, nichts doppelt, 43/43), F3 (Relay-Sperre, +20 und +30 Herzpunkte, danach 50 auf beiden), F4 (zwei Käufe à 800 bei 1000 Gold in der Sperre, beide Gold 0, beide Tiere auf beiden), „Keep playing alone“ (Rolle off, b spielt weiter). Nicht ausgelöst: der Wiedereinspielzweig „replayed … own events“ (F2) und die Mitbewohner-Hotpath-Kosten (nicht gemessen).
+- Beobachtungen ohne Änderung: bei `lab-up` wendet b die Welt zweimal an (der Schritt „sleep“ löst einen Neuabgleich aus); ein offener Dialog („I overslept…“) hält Weltkopien auf b an, bis er weggeklickt ist; im Labor-Raum wuchs die Zahl der Holzstapel um 6 je Neuabgleich, bis die Nacht darüber ging (danach stabil 43/43), Ursache nicht untersucht (MpItems/MpMutations unverändert gegenüber 4.6). Neuer Laborhelfer `mp_lab_mappath`.
+- Offen/nicht geändert: ältere Planungsdokumente und Hilfsskripte enthalten Heimpfade der Referenz (docs/PLAN-*.md, tools/gmlcalls.py), nicht Teil der Befunde.
+
+## 07.12.2026 – 5.2.0-beta4.6
+
+Zwei Labor-Fixes auf 5.2.0-beta4.5 (c20f085), je `cherry-pick -x`, sofort live:
+- def8508 (Spur b45-test1, B3): Die Joinerin kürzt ihre Ereignisliste nicht, solange eine Weltkopie aussteht; ihre eigenen Handlungen nach dem Bau der Kopie werden auf die Kopie nachgespielt (vorher gingen z. B. fallen gelassene Gegenstände verloren). MpMutations.gml `mp_ev_trim`.
+- bb5c245 (Spur b45-offen, F1): Ein Bewohner ohne Kartenweg (Ehepartner im Haus, Zeitplan in der Stadt; der Karten-Graph hat keine Verbindung von player_home/Hof in die Stadt) kommt sofort an, statt die Joinerin bei jedem Neuladen um 6:10 abstürzen zu lassen (Pathfinding.gml:112). Haken auf `PATHFINDING.calculate_map_path` in MpHooks.gml, nur mit Rolle; baut dieselbe Antwort wie das Spiel bei leeren Wegen (Pathfinding.gml:140).
+
+## 07.12.2026 – Labor Beta 4.5, Spur b45-hotfix
+
+Stand c20f085, Labor 1 (Port 7778), zwei echte Spiele. Alle Fälle der fünf Hotfix-Zweige (CK1, CK2, R12, SD1, BB1 bis BB4, L6a), Schalter `npc_sync`/`npc_sync2`, Rauchtest K1 bis K5 und Regression Tagesende, Museum T1/T2, Siegel T3 bestanden, keine Korrektur nötig. Lag der Joinerin: `t_tick` 0,9 ms in Ruhe, Menü und Szene, 3,10 ms im Mittel bei Dauer-Werkzeugnutzung (Ziel 3 ms knapp verfehlt, Zweig maß 3,93 ms). Nicht prüfbar im Labor: Windows-Joinerin, Steam-Einladung. Bericht: `tests/lab/runs/2026-12-07-b45-hotfix.md`.
+
+## 07.12.2026 – Labor Beta 4.5, Spur b45-test1 (Zweig lab/b45-test1)
+
+Lauf: H2, H3, H4, B3, B5, B6, B8, B18, B23, CA2 bis CA22 (Auswahl), SD1 bis SD8 (Auswahl); Ergebnisse je Test in `tests/lab/TESTS.md`, Lauf in `tests/lab/runs/2026-12-07-b45-test1.md`.
+- B3 Fehler, behoben (def8508): `mp_ev_trim` (MpMutations.gml) kürzte bei der Joinerin eigene Ereignisse, während die Weltkopie wartete; jetzt Rückkehr bei `mp_world_apply_pending()`. Live (c20f085) hat die Kürzung ohne Sperre: für 4.6 übernehmen.
+- Regel: nie `farm_introduction` per `mp_lab_trigger` auslösen (Vanilla-Assert Std.gml:403 „we could not pathfind because: 1“, Absturz zweimal, im Haus und auf der Farm).
+- Regel: Feste Relays (`host`/`join` mit `--code`) löschen `mp_status.json` beim Beenden und melden `port_busy` nicht; für B23 den AutoRelay mit `--port`, `--dir`, `--code` nutzen.
+- Neue Laborhilfen: `mp_lab_where` (+`dyn`), `mp_lab_ctrl`, `mp_lab_save_here`.
+- Offen: SD4 Szenenteil, CA22 viele Truhen, Beta-3-Vergleich in SD1/SD7 (Labor geteiltes Mod-Verzeichnis), B6 Relay-Neustart und Steam-Haken.
+
+## 07.12.2026 – 5.2.0-beta4.5
+
+Zusammengeführt (je `git merge --no-ff`, Basis b33fd43 = 5.2.0-beta4.4):
+- `hotfix/scene-lag`: Nachbesserung Lag der Joinerin (heißer Scan ohne Signaturen ist kein Vollscan, Truhen/Pflanzen heiß nur alle 9 Bilder). Laborhilfe `mp_lab_fill` des Zweigs heißt hier `mp_lab_fill_farm`, weil `mp_lab_fill <item>` (quest-loot) den Namen schon trägt.
+- `hotfix/clock-rewind`: Uhr der Joinerin geht nie rückwärts, sie wartet per Zeitstopp (CK1, CK2; Laborhilfe `mp_lab_clk`).
+- `hotfix/scene-double`: eine hier schon gespielte Szene startet für die Joinerin nie ein zweites Mal (Gate „seen“ in MpIntro.gml, SD1).
+- `hotfix/berry-double`: Beerenbusch-Ernte kommt bei der Gegenseite an, ein Busch wird nur einmal geerntet (BB1 bis BB4; `mp_lab_bush`, `mp_lab_goto`).
+- `hotfix/scene-partner-overlap`: Partnerfigur steht in gemeinsamen Szenen auf freiem Platz (L6a; `mp_lab_unsee`).
+
+Aus `feat/npcsync2` (nur Fixes am Live-Code, Bewohner-Sync selbst bleibt draußen), je `cherry-pick -x`:
+- `5eb8c1c` (R12): springt die Uhr des Hosts am selben Tag mehr als 30 Spielminuten vor ihre, springt ihre Uhr mit `CLOCK.jump` (`npcs_time_jump`) statt `CLOCK.time =` (Absturz „Location database mismatch“ nach „clock jump“ des Hosts). Mit `clock-rewind` vereint: nie rückwärts, große Sprünge über `CLOCK.jump`, kleine Schritte direkt (MpManager.gml `mp_read_state`). Nur der Teil am Mod-Code, Plan-Doku bleibt im Zweig.
+- `513111e`: Schalter des Bewohner-Syncs unter Konfig-Schlüssel `npc_sync2` (alte Installationen, die `npc_sync: true` geschrieben haben, starten aus). Nur MpMenu.gml/MpNpc.gml-Kommentar, Tests und Doku des Zweigs bleiben draußen.
+- Schon in 5.2-beta4 vorhanden (gleiche Änderung unter anderem Hash): `3c4424d` (= 40a1256, ein Tag je verpasstem Tag), `ec03e8a` (= 39536fa), `77283a6` (= 4dfa69f), `b3c314c` (= ff101ff, Sync standardmäßig aus).
+- Bewohner-Sync (`npc_sync2`) ist in diesem Zweig standardmäßig aus (fehlt der Schlüssel, ist er aus).
+
+Nicht in diesem Stand (gehen nach v6): feat/scene-wait-teleport, feat/crash-save, feat/diag-reports, feat/coop-continue-picker, feat/scene-indicator, feat/linux-autoupdate, feat/partner-save-backup, feat/npcsync2(-toggle).
+
+## 07.12.2026 – Partnerfigur in gemeinsamen Szenen auf freiem Platz (hotfix/scene-partner-overlap, Basis b33fd43)
+
+- Fehler: In gemeinsamen Zwischensequenzen stand die Partnerfigur fest 16 px neben der eigenen (`obj_ari.x + mp_pair`) und steckte
+  dort in Dorfbewohnern oder Wänden (Meldung: "zweiter Spieler glitcht in andere Figur").
+- Fix (`mod/gml/MpCollide.gml` `mp_pair_offset`, aufgerufen aus `obj_mp_ghost.gml`; `MpIntro.gml` unberührt): Reihenfolge rechts, links, hinter
+  (oben), vor (unten) im Abstand 16 px, dann dasselbe mit 32 px. Frei = kein `par_NPC`/`obj_cameo`/`par_animal` im Kasten 14 x 8 px um die Füße
+  und kein Sperrknoten (`GRID.node_collideable`, wie `mp_safe_room_position_near`). Die Wahl bleibt für die Szene stehen; neu gewählt wird
+  nur, wenn sich die eigene Figur bewegt hat (oder alle 15 Bilder) und der alte Platz belegt ist. Ist nichts frei, gilt der alte feste Platz.
+  Kosten: höchstens 8 Kastenprüfungen über die NPC-Liste je Neuwahl, nur beim Szenenstart, bei Bewegung und alle 15 Bilder.
+- Labor 2 (Port 7779), zwei echte Spiele, Belege in `tests/lab/runs/2026-12-07-sceneoverlap.md`: repair_the_inn_pt_2 (Stadtplatz und Gasthaus innen),
+  adeline_quest_board, repair_the_bridge_pt_1, jos_cooking_class, stinky_stamina_potion; `hit` nie wahr, Platz wechselt beim Gehen.
+- Regel: nie `goto` (Ortswechsel per Konsole) während eine Szene läuft: Absturz `propery access on object without an instance`
+  (`Mist/Std.gml:440`, Szenenskript läuft im neuen Raum weiter). Fehler im Testablauf, nicht im Mod. Bericht im Laufdokument.
+- Neue Laborhilfe `mp_lab_unsee <szene>` (Szene aus dem Verlauf nehmen, damit sie noch einmal läuft); `mp_lab_ghost` meldet jetzt
+  `off`, `hit`, `solid`, `def_blocked`.
+- REFINE LATER: der senkrechte Platz (0, +-16) steht optisch halb vor der eigenen Figur (Sprite höher als 16 px); größerer senkrechter
+  Abstand wäre schöner, ist aber nur die letzte Wahl.
+
+## 07.12.2026 – Continue im Co-op-Ablauf wählt unter den Co-op-host-Ständen (feat/coop-continue-picker, Basis b33fd43)
+- Wunsch: „coop continue soll auch gamesaves gepickt werden können, aber nur mit coop tag“. Continue des Hosts nach „Your partner joined.“: ein Co-op-host-Stand lädt direkt, mehrere zeigen die Ladeliste des Spiels nur mit diesen Ständen, keiner: kein Continue. New Game und Load Game (alle Stände) unverändert, Titel außerhalb des Ablaufs und Joinerin unverändert.
+- Umsetzung (f46a429, `MpSaves.gml`, `MpTitle.gml`): Die Liste `Setup.load_menu_data` wird beim Öffnen der Liste durch eine gefilterte Kopie ersetzt (`mt_saves_filter_on`) und beim Zurück, Abbruch und bei jeder neuen Auswahl wiederhergestellt (`mt_saves_filter_off`, wirft Einträge gelöschter Dateien raus). Keine eigene Oberfläche, keine neuen Texte. Marke je Stand aus der MMAPI-Datei (`mt_save_tag`).
+- Labor 1 (Port 7778): CC1 bis CC5 OK, Belege in TESTS.md (Abschnitt CC).
+- Abweichung: Hat der Host keinen Co-op-host-Stand, aber genau einen anderen Stand, bleibt „Load Game“ sichtbar (sonst käme er nie zu seinem Solo-Stand). Offen: Controller, Joinerin eigens.
+
+## 07.12.2026 – 5.2.0-beta4.4
+
+- Lag der Joinerin in Menüs und Zwischensequenzen behoben (Rasterscan lief bei Pause heiß).
+- Titel-Co-op: nur der Host wählt Weiter/Neu/Laden, die Joinerin startet von selbst; Co-op-Spielstände markiert; Farmname vom Host.
+- Questbelohnungen (Gegenstände) für beide, Überlauf landet privat vor den Füßen.
+- Relay: Update-Download ohne 20-s-Stocken, Fenster-Relay baut Updates ein, Hinweisfenster nach vorn.
+
+## 06.12.2026 – Spielstand-Marken und Farmname des Hosts (feat/title-hostdecides)
+
+- Neu `MpSaves.gml`: Load Game zeigt „Co-op host“ / „Co-op guest“ / „Backup“ hinter dem Namen (MMAPI-Datei je Farm, Regel `mt_save_adopted` aus MpMenu geteilt), Cursor des Hosts im Co-op-Ablauf auf seiner neuesten Co-op-Zeile, Farmname-Feld der Joinerin gesperrt. `MpWorld.gml`: `farm_name` im Header, geprueft uebernommen (`mp_world_farm_name`). `MpTitle.gml`: Joinerin startet mit ihrem neuesten Co-op-guest-Stand, sonst New Game. Texte `save_tag_*` in eng.toml. Labor SG1-SG8, TC9f/g offen.
+
+## 06.12.2026 – Titel-Co-op: Host entscheidet (feat/title-hostdecides)
+
+- MpTitle.gml: Joinerin bekommt keine Auswahl mehr, wartet auf die Weltkopie des Hosts (`mp_apply_world`, Nachfrage alle 27 s per `mp_resync`, nie waehrend eine Anfrage im Host-Relay wartet) und startet dann selbst (Continue, sonst New Game). Neuer Text `title_wait_start`. Kein Relay-Wechsel. Labor TC9a-f offen.
+## 06.12.2026 – feat/quest-loot: Questbelohnung für beide
+
+- Ereignis `p_ql` `{key, from, its:[{it: LiveItem.serialize(), n}]}`, Schlüssel `Quest:Stufe|d:Tag`. Sender: `mp_hook_quest_progress` (liest vor dem Original `tasks[stage].reward_list`; NextStage sendet sofort, Complete hält zurück) und `mp_hook_quest_output` (Wrapper um `ActiveQuest.handle_progress_output`; liest bei Complete `quest.reward_list`, Tiers über `last_tier`, ein Ereignis). Die Belohnung selbst vergibt weiter das Spiel (Popup), der Mod liest nur mit.
+- Empfang `mp_prog_on_quest_loot` (MpProgress.gml): Liste höchstens 24, Menge 1 bis 999, Item-Id bekannt (`UnknownItem` verworfen), Kosmetik nur wenn noch nicht vorhanden, je Eintrag try/catch, dann `ARI.give_item` (voller Beutel: Rest per `drop_item_stack` vor die Füße, wie beim Abgeber). `p_ql` steht in `mp_ev_person_once` (Weltkopie-Replay gibt nichts doppelt).
+- Keine Mehrfachbelohnung: die p_qg/p_qd-Anwender der anderen vergeben nichts; der Schlüssel steht beim Abgeber und beim Empfänger in `global.mp_ql_seen`, gleichzeitige Abgabe beider gibt jedem genau einmal. Rest-Lücke: gibt B im Millisekundenfenster nach Eintreffen von A's Ereignis, aber vor p_qg ab, bekommt B doppelt.
+- Je Belohnungsart: Gegenstände, Rezept-/Bauplanrollen, Tiers, Tier-/Spielerkosmetik an beide; Gold einmal (gemeinsamer Beutel, p_nd); Ansehen einmal (p_nb); Folgequest einmal (p_qs); LookupKey (Festival-Tierpreise) bleibt beim Abgeber; Festival-Quests ausgenommen (jede Seite schließt sie am Tagesende selbst ab); Quests, die ohne `handle_progress_output` enden (Ansehen-Quests, Siegeltafel), senden nichts.
+- Trennung nach der Abgabe: das Ereignis bleibt in der Warteschlange und kommt bei Rückkehr in derselben Sitzung an; nach Neustart der anderen wird es übersprungen, dann entfällt es. Schläft die andere (kein Spieler im Raum), landet es in `lost_items` des Hauses, als privater Stapel (Markierung am Listenobjekt, die Weltkopie der Joinerin stellt solche Stapel wieder her). Alte Mod-Versionen ignorieren `p_ql` ohne Absturz und bekommen nichts.
+- Labor-Helfer `mp_lab_qturn <quest>` (wie das NPC-Popup) und `mp_lab_fill <item>` (freie Plätze füllen). Fälle QL1-QL5 in tests/lab/TESTS.md, noch nicht gelaufen.
+
+## 06.12.2026 – feat/scene-wait-teleport: Angebot „Go there“, solange die Partnerin an einer Szene wartet
+
+- Neu `mod/gml/MpSceneTp.gml`; `out.json` bekommt `sw` (Szene, an der sie wartet, sonst "") und `swd` (dynamischer Innenraum); `sw` steht in der Signatur (sofort gesendet). Aufruf `mp_scene_tp_tick` in `mp_presence_poll`.
+- Freie Mitspielerin (Idle-Test wie Heirat, nicht gesperrt, nicht schlafend, 5 s entprellt) bekommt das Zwei-Knopf-Fenster; „Go there“ prüft den Zustand der Partnerin neu, nimmt `goto_location_id(...).set_exact_position`, im Ankunfts-Rückruf freies Feld neben ihr (`mp_safe_room_position_near`), sonst der Spawn des Spiels. Ihr Warten endet über den vorhandenen Pfad (`mp_scene_partner_here`), kein neuer Ereignistyp. „Later“: Erinnerung nach 2 Minuten. Mine, dynamische Innenräume, Tiefwald ohne ThornyStairs: nur Hinweistext.
+- Vertrauensgrenze: Ort muss in `LOCATIONS` stehen, Koordinaten Zahlen in 0..16384, Feld wird auf dem neuen Raster geprüft. Labor: TP1-TP5, noch nicht gelaufen.
+
+## 06.12.2026 – feat/diag-reports: Debug-Berichte (Diag)
+
+- Anlass: Mitspielerin hatte Lag, am Host blieben nur die Minuten-Zeilen „partner perf“ ohne Uhrzeit und ohne Aufschlüsselung. Jetzt Bericht mit Zeit, Zustand, Aufgaben-Zeiten und Log-Auszügen; Behebung bleibt von Hand.
+- Mod (`MpDiag.gml`): kein neuer Prüfschritt je Bild; `mp_perf_due` ruft alle >= 500 ms `mp_diag_feed` mit den ohnehin gezogenen Zahlen, `mp_job_done` legt jede gemessene Aufgabe in `pf_x` (Ring von 12 Zügen, nur Aufgaben mit Max >= 300 µs). Arten: `frame` (5-s-Mittel > 22 ms und > 1,25 x eigener Üblichwert, mind. 8 Züge über >= 3,5 s), `hitch` (ein Bild > 250 ms), `tick` (Mittel > 5 ms oder ein Tick > 50 ms), `mod_error` (`mp_prog_err`). Ruhe: 60 s nach Rollenstart, 10 s nach Raumwechsel und beim Ladeblende; höchstens 1 je Art in 2 min. Datei `momi_mp/diag_out.json` (<= 32 KB), Mod-Logzeile `diag <art>: <kurz>`.
+- Relay (`Diag/DiagReporter.cs`, `DiagReportStore.cs`): holt `diag_out.json` (je neue Schreibzeit einmal) und neue ERROR/WARN-Zeilen aus `log.txt` (`game_error`, `game_warn`; nur Zeilen `[<Tag> | …`, `[00]`-Startzeilen nur als Kontext, gleicher Text einmal), ergänzt Mod-Log (50 Zeilen), Spiel-Log (30), Zeit, Relay-Version, OS, Rolle, entfernt Home-Pfade, Benutzername, IPv4, Steam-IDs, IP und Code aus `mp_control.json`, kappt auf 64 KB (zuerst alte Mod-Log-Zeilen, dann Spiel-Log, dann halber pf-Ring), speichert `momi_mp/diag_reports/<JJJJMMTT-HHMMSS>-<host|joiner>-<art>.json` (je Rolle die neuesten 50). Relay: höchstens 1 je Art in 2 min, 10 je Stunde.
+- Versand: nur die Joinerin, neue Paketart `DiagReport = 5` (rohes JSON <= 64 KB, höchstens 4 gehalten, 1 je 10 s, erst nach dem ersten Spielerzustand). Host: nur von gebundener Sitzung, 1 je 5 s je Sitzung und insgesamt, Datei als `joiner`, Relay-Log `[DIAG] partner report <art>: <kurz>`; eigene Berichte `[DIAG] own report …`, nie gesendet. Alter Host: unbekannte Art -> eine Zeile „Malformed … dropped“ je Bericht, Sitzung läuft weiter.
+- Schalter: Config `diag_reports` (Standard an, keine Menüzeile); der Mod schreibt `diag` in `mp_control.json`, fehlt der Schlüssel, gilt „an“. Lesen: `tools/diag-summary.sh [-n N] [Ordner]`.
+- Nicht gebaut: automatisches Beheben, Versand an andere Stellen als das Partner-Relay, Teil-Timer in `MpBoot`/`obj_mp_ghost` (kommen mit `hotfix/scene-lag` über `mp_job_done` von selbst in die Berichte). Schwellen sind erste Schätzungen.
+
+## 06.12.2026 – 5.2.0-beta4.3.3
+
+- Frisch gebaut (Build-Ordner geleert), sonst wie 4.3.2: zweiter Live-Test des automatischen Updates mit Popups und Desktop-Hinweisen bei der Mitspielerin.
+
+## 06.12.2026 – 5.2.0-beta4.3.2
+
+- Relay: Hallo mit Versionen beim Verbinden (im Relay-Log beider Seiten), Download-Fortschritt der Partnerin im Host-Log, Update auch ohne Weltkopie sobald angemeldet; Update-Tür mit dem gewählten Code (Schalterdatei update/allow_weak_door beim Host); der Host schickt seine eigenen Absturzberichte nicht mehr an die Partnerin.
+
+## 06.12.2026 – feat/relay-hello: Hallo mit Versionen, Update-Fortschritt im Host-Log, Update auch ohne Spielstand
+
+- Relay-Hallo (`mp_msg` `hello`: `mod` = `mver` aus out.json, `relay` = Version aus update/installed.json, `seq`, `os`, `role`), je Verbindung einmal mit dem ersten eigenen Zustand (Host: sobald der Zustand der Joinerin ankommt). Log je Seite: `[HOST] Partner: mod 5.2.0-beta4.3, relay seq 0, Linux, joiner`, bei anderer Mod-Version `MOD VERSIONS DIFFER …`, nach Wiederkehr mit neuem Stand `Partner now has seq 5 / version … (was seq 0 / …)`. Keine Spielernamen. Abwärtskompatibel ohne Aushandeln: alte Relays (beta4.x) werfen ein unbekanntes `mp_msg` wortlos weg (RelayMessageParser → null), Paket-Typ bleibt Json, also auch über Steam kein „Malformed“.
+- Host-Log beim Ausliefern eines Bündels (`UpdateTransfer.ServeAsync`): `[UPDATE] partner has fetched 25|50|75|100 % of seq N (version)`, je Schwelle und Bündel einmal.
+- Angebot und Download laufen, sobald die Gegenseite mit dem Code angemeldet ist (vorher erst nach dem ersten Spielerzustand; Host am Titel bot so nie an, live 18:41). Weltkopie hat weiter Vorrang (`_snapshotBusy`).
+- Tests 573 + 17 grün. Loopback (eigene Ordner, Ports 17781–17783, weil 7781 von linupd belegt war): neu/neu Hallo in beiden Logs; neuer Host gegen altes Relay (r52b4) als Joinerin und alter Host gegen neue Joinerin bleiben verbunden, Zustände laufen beidseitig.
+
+## 06.12.2026 – 5.2.0-beta4.3.1
+
+- Nur Versionssprung, um das automatische Update auf ihrem PC im echten Betrieb zu prüfen (Mod und Relay inhaltlich wie 4.3).
+
+## 06.12.2026 – 5.2.0-beta4.3
+
+- Gemergt: fix/steam-release (Relay lässt Steam ~6 s nach dem Spielende los statt bis zu 90 s; behebt „Steam zeigt noch läuft“), feat/update-popups (Update-Popups im Spiel, Desktop-Hinweis auf Windows), feat/update-door (Updates ohne laufendes Spiel über eine reine Update-Tür, in der Windows-VM Ende zu Ende geprüft).
+
+## 06.12.2026 – 5.2.0-beta4.2 (Hotfix Live-Absturz)
+
+- Live-Absturz beim Host (17:37): Der Mod schrieb seine Sicherung beim Aktivieren der Rolle und den Autosave der Joinerin am aktuellen Ort; Continue betrat dann z. B. eastern_road, bevor CALENDAR existierte (obj_wishing_well.gml:65). Fix 4dfa69f: Mod-Spielstände nur noch mit Hausposition, vorhandene Stände außerhalb des Hauses starten im Haus. Im Labor 3 vorher/nachher nachgewiesen. Auch 5.2.0-beta3.x betroffen (kein Rückport, beide Spieler sind auf Beta 4).
+
+## 06.12.2026 – hotfix/title-crash: Absturz beim Fortsetzen (obj_wishing_well.gml:65)
+
+- Live beim Host: Titel, Co-op > Open my farm, Partnerin verbindet, Continue -> „Executing a swap to 'eastern_road'“ -> bad object `undefined` in obj_wishing_well.gml:65. Ursache: Die Mod-Sicherung (`mt_hard_save`, MpMenu.gml) und das Joiner-Autosave (`mp_joiner_autosave`, MpDay.gml) schrieben den Spielstand mit dem aktuellen Ort. Continue betritt den Raum des neuesten Stands, bevor `Game`/`CALENDAR` existieren (Setup.gml:349-366); außer im Haus liest dort ein Raumobjekt CALENDAR. Vanilla speichert nur im Haus.
+- Fix: `mp_save_position` (MpDay.gml): im Haus der Platz, sonst `player_wake_position` (Bett). Am Titel prüft `mt_title_enter_game` (MpTitle.gml, umhüllt `enter_game` des Titelmenüs: Continue, Load Game, Autostart) den Stand; liegt er außerhalb des Hauses, startet er an `player_home_safe_position` (184, 244/308), Log „title: save starts at …, moved into the house“.
+- Labor 3: vorher nachgestellt (Sicherung an der eastern_road, Absturz identisch), nachher Continue -> player_home, Spielstand geladen, Joinerin bekommt die Welt (26/26). Neue Sicherung an der eastern_road steht auf player_home (120,124). Auch 5.2.0-beta3.x schreibt so (seit der Basis 293aba0), dort ohne Titel-Co-op.
+## 06.12.2026 – fix/steam-release: Steam lässt nach dem Spiel schneller los
+
+- Steam zeigte das Spiel nach dem Beenden noch bis ~90 s als laufend (Relay hielt die Steam-API mit der App-ID des Spiels, bis die Dateien 30 s alt und dann 60 s Gnadenfrist um waren). Jetzt prüft `SteamRuntime` je Sekunde zusätzlich den Prozess `FieldsOfMistri*` (`SteamSetup.GameProcessRunning`, nur lesen): war er da und ist 5 s weg, lässt es Steam los (Rich Presence wird gelöscht) und startet Steam erst wieder, wenn ein Spielprozess läuft. Läuft der Prozess, oder wurde er nie gesehen, gilt die alte Regel (Dateien + 60 s). Gilt auch für das von Hand gestartete Relay, sobald es einen Spielprozess gesehen hat.
+## 06.12.2026 – feat/update-popups: Update-Popups im Spiel, Hinweisfenster unter Windows
+
+- Mod (`mp_update_tick`, MpPresence.gml): statt Toasts ein Spiel-Popup mit „OK“ (`misc_local/ok`), je (state, seq) einmal (`update_seen.json`), nur wenn `mp_presence_blocked()` nichts meldet (Menü, Szene, Bett, Fade, anderes Popup), sonst nächster Versuch nach 2 s. Schlüssel `update_{ready,busy,done,failed}_{title,body}` in eng.toml (die drei `toast_update*` sind weg). Neu: `installing` oder `installed` mit `game_started_during` und alter Version → „Update is being installed“ (gemerkt als `installing`).
+- Relay (`UpdateNotice.cs`): unter Windows MessageBoxW auf eigenem Hintergrund-Thread (TOPMOST, SETFOREGROUND, Info), nie abgewartet, nicht ohne interaktive Sitzung (UserInteractive, Sitzung ≠ 0), nicht bei laufendem Spiel. „installing“ → Fenster „being installed“; Ende des Einbaus schließt es (EnumThreadWindows, Klasse #32770, WM_CLOSE); „failed“ → Fehlerfenster; „installed“ meldet das neu gestartete Relay (`--restarted`, liest mp_update.json), weil das alte endet. Angehängt über `UpdateStore.StatusWritten`.
+- Tests: `UpdateNoticeTests` (Attrappe `FakeDesktop`), 551 + 17 grün; gmlcheck grün.
+## 06.12.2026 – feat/update-door: Updates ohne laufendes Spiel
+
+- Bei Rolle `off` (Titelbild, Spiel zu) öffnet das Relay eine Update-Tür (`Modes/UpdateDoor.cs`, PLAN-AUTOUPDATE.md Abschnitt 19): zuletzt Host lauscht mit dem letzten Code auf dem letzten Port, zuletzt Beitreter (direkte Verbindung) fragt alle 2 Minuten, bei Fehlern bis 32 Minuten Abstand. Nur Update-Pakete, keine Spielzustände, keine Weltkopie, `mp_status.json` bleibt `idle`.
+- Letzte echte Sitzung in `update/last_session.json` (Modus 600 unter Linux, nie im Log).
+- Eigene Anmeldekennung `momi-mp-upd/2`: Host im Spiel und Tür verwerfen die Anfrage der jeweils anderen Art wortlos.
+- Linux-Dienst und Windows-Autostart unverändert.
+
+## 06.12.2026 – 5.2.0-beta4.1 (Abend-Update, automatisch über das Relay)
+
+- Gemergt nach dem frühen Abend-Build: lab/b4-robust, lab/b4-spiel-hof, lab/b4-spiel-mine (zwei Läufe, davon der erste lange Lauf des zusammengeführten Builds: 37 bestanden, 4 behoben, kein Absturz) und lab/b4-winvm (Befunde aus dem Windows-VM-Test W1–W5: ausgelassener Mod gilt nicht mehr als installiert, Setup stuft nach Auto-Update nicht zurück, Meldung bei fehlender VC++-Laufzeit, Warnung bei Smart App Control im Prüfmodus, Sicherung erst nach Tausch gelöscht).
+- Erstes Update, das an die Mitspielerin automatisch über das Relay des Hosts geht (seq 2, signiert). Fallback: Setup.bat mit dem Paket aus Proton Drive.
+- Dorfbewohner-Sync bleibt standardmäßig aus (Neubau auf feat/npcsync2).
+
+## 06.12.2026 – lab/b4-winvm: Befunde aus dem Windows-VM-Test
+
+Bericht des VM-Tests (Win11, Defender an, Smart App Control in Evaluierung): Setup, Update beta3.4 → beta4, Auto-Update seq 2.
+- W1 (hoch): MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und schreibt trotzdem `compile gate: OK` und `0 mod(s) installed, 1 skipped`; Relay (`MomiLog.Check`), Setup (`Test-MomiLog`) und `tools/deploy.sh` (`momi_ok`, mit Selbstprüfung) werten jetzt nur noch mindestens einen eingebauten und keinen ausgelassenen Mod als Erfolg. Beim Auto-Update greift damit der normale Rückweg (alter Mod, MOMI für ihn), Setup sagt „MOMI hat den Mod ausgelassen …“.
+- W2 (mittel): Setup.bat nach einem Auto-Update stufte still auf den Paketstand zurück. Ist die `seq` in `momi_mp\update\installed.json` höher als `update-seq.txt` des Pakets (und Mod und Relay sind da), bleiben Mod-Ordner, Relay und `installed.json`; Setup lässt nur MOMI laufen und sagt „Hier ist schon eine neuere Version vom automatischen Update …“.
+- W3 (mittel): Endet MOMI mit `exit -1073741515` (0xC0000135, `VCRUNTIME140.dll` fehlt auf einem frischen Windows), sagen Setup und Relay jetzt „Spiel einmal über Steam starten und beenden, dann Setup.bat noch einmal“ statt nur „kein erfolgreicher Prüflauf“.
+- W4 (niedrig): Intelligente App-Steuerung auf „Evaluierung“ (`VerifiedAndReputablePolicyState` = 2): Setup warnt gelb und läuft weiter (bei 1 bricht es wie bisher ab).
+- W5 (niedrig): Das Auto-Update löschte ältere Sicherungen (`momi-mp-backup\Multiplayer.bak-*`, alte in `mods\`) schon vor dem Tausch des Mod-Ordners; schlug der Tausch fehl, war der Notanker weg. Jetzt erst nach gelungenem Tausch (vor MOMI); vorher nur eine gleichnamige Sicherung des laufenden Stands.
+
+## 06.12.2026 – 5.2.0-beta4 (früher Abend-Build 06.12.2026)
+
+Zweig `release/5.2-beta4`. Mit `--no-ff` gemergt, feste Stände der Laborspuren: lab/b4-windows 00faf42, lab/b4-tag 1a047e2, lab/b4-heirat 2d89247, lab/b4-robust 58aea7f, lab/b4-hof 6d6fde6, lab/b4-tiere 34fc95f, lab/b4-spiel-hof b9df33c, lab/b4-spiel-mine ff101ff.
+- Konflikte: `MODLOG.md` (beide Seiten); `MpProgress.gml` (Anschlagbrett des Hosts dreimal unabhängig gebaut: ein `board`-Schlüssel mit `undefined`-Prüfung bleibt); `MpMenu.gml` (gleicher Code, Kommentar); `MpPresence.gml` („can't reach the farm“: 01610c1 schließt das Fenster bei der Rückkehr, offen oder noch ausstehend; aus 9b4f26c bleibt `mp_presence_alone`, das „Keep playing alone“ ignoriert, wenn der Partner schon zurück ist, für das Fenster „closed the farm“); `MpLab.gml` (Laborhelfer beider Seiten, `mp_lab_bag` war doppelt, die Fassung mit Platznummern bleibt); `MpItems.gml` (Doppel-Platzieren und Doppel-Ernte nebeneinander); `MpMutations.gml` (Gebäude des Hosts passt nicht: dieselbe Weltkopie-Anfrage zweimal gebaut, `mp_bspawn_missed` bleibt, es deckt besetzte Zelle und nicht übernommenes Gebäude ab); `MpNpc.gml` (`mp_npc_unfollow`: `mp_npc_drop` aus lab7 statt `instance_destroy`, `interrupt_npc` und der Tür-Zweig aus lab6 bleiben; keine neue Logik).
+- Dorfbewohner-Sync standardmäßig aus (`npc_sync` fehlt = aus, `true` schaltet ihn ein): mit ihm stürzte das Spiel der Joinerin beim Raumwechsel in der Stadt ab; er wird neu gebaut und vorher unter Last geprüft. **L-N1** (Ursachenanalyse 06.12.2026): 311aff7 (lab6, Tür-Zweig in `mp_npc_unfollow` ruft `mp_npc_adopt(…, true, false)`) und 74ff5bb (lab8, `mp_npc_adopt` kehrt bei `_dloc && _w.ar == 0 && !_dsch` sofort zurück) heben sich gemeinsam auf, der lab6-Türabsturz ist mit eingeschaltetem Sync wieder möglich. Beide stehen textlich drin; nicht einschalten, bevor der Neubau das löst.
+- Der Host kann den Einladungscode nicht mehr mit „-“ oder „none“ löschen (Review zu 3de49b0, eine Farm ohne Code öffnet nicht); Joiner dürfen weiter löschen.
+- Version 5.2.0-beta4 in `manifest.json` und `MT_VERSION`.
+- Update-Weg von 5.2.0-beta3.4 mit bestehendem Spielstand im Labor geprüft (`tests/lab/runs/2026-12-06-upgrade.md`), dabei Fixes 0e1b540 (erstes Beitreten nach dem Update behält die Sicherung der eigenen Farm) und 8cb438e (Farm ohne Code bekommt einen starken).
+- Prüfstand: `tools/gmlcheck.sh` GML OK 24 Dateien, Aufruf-Prüfung OK; Relay Release-Build 0 Warnungen, 0 Fehler; Tests 539 Modul- und 17 Integrationstests grün.
+- Offen: der zusammengeführte Stand ist als Ganzes nicht im Labor gelaufen (nur die einzelnen Spuren); gemischte Versionen, echter Steam-Weg, Windows (PowerShell nur statisch geprüft) und echtes Auto-Update nicht geprüft; Logzeile „we lost our path“ der Joinerin beim Raumwechsel aus der Stadt (kam vom Dorfbewohner-Sync); L-N1 und der Rest der Ursachenanalyse für den Neubau des Sync.
+
+## 06.12.2026 – feat/npcsync2: Dorfbewohner-Sync neu gebaut (offline)
+
+Zweig `feat/npcsync2` von `release/5.2-beta4`. Grundlage `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` (Abschnitt 4 mit allen Änderungen aus 6,
+Umsetzung in Abschnitt 7), Kurzfassung `docs/PLAN-NPCSYNC.md` Abschnitt 11.
+- Vorab übernommen: Schalter `npc_sync` standardmäßig aus (Cherry-Pick des Labor-Commits ff101ff); im Labor per Konfig an.
+- `MpNpc.gml`: Phasen je Bewohner (WEG, RAUS, REIN, RAUM, HALT, SPIEL), ein gesperrter Schreibweg `mp_npc_do`, Setzen wie der
+  Zeitplantausch des Spiels mit Sprungprüfung, Host-Proben nur mit Daten im Raum und ohne Dummy, Proben mit Raum, Folgenende in einer
+  Liste außerhalb des Sync-Zustands (auch nach dem Abschalten), Halte sofort lösen, Token je Host-Tag und Tagessperre bei der Joinerin.
+  Die Laborflicken lab6/lab7/lab8 sind nicht übernommen, nur als Fälle gelesen.
+- Stresstest: `mp_lab_npc_check` (Prüfer jedes Bild, Wächter-, Eingriffs- und Phasenzähler), `mp_lab_npc_hop` (Raumwechsel-Schleife,
+  auch direkt hinter einem Bewohner), `tests/lab/npc-stress.sh` (Läufe NS16 bis NS30, PASS/FAIL je Lauf, Abbruch beim ersten Absturz).
+  Skript nur gegen Attrappen von `lab.sh`/`mmapi.py` probiert (PASS-, FAIL- und Abbruchweg).
+- Prüfpunkte vor allen übrigen Läufen (im Code `MP_NPC_ASSUME`): A1 Kartenweg ab Eingangsknoten, A2 `t2_schedule_reload`, A3
+  Zeiteinheit der Zeitpläne, A4 Trellis-Suche nach Position.
+- Prüfstand: `tools/gmlcheck.sh` grün (24 Dateien). **Im Spiel nicht gelaufen**, kein Labor, nichts gepusht, nicht zusammengeführt.
 
 ## 06.12.2026 – Labor Beta 4, Stufe Aufbau und Grundlauf
 
@@ -14,6 +305,18 @@ Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Mod
 - 934a375: nach `invite_expired` blieb die Einladungsnummer in der Steuerdatei, auch nach Steam-Kästchen aus oder „Join a farm“; beides verwirft sie jetzt.
 - Laborfallen: in Einstellungen braucht es drei Esc bis zum Spiel (Kategorie → Tagebuch → zu); Mausrad über dem Spiel wechselt den Werkzeugplatz; `mp_lab_role off` mit verbundener Partnerin kehrt erst nach dem Abschied zurück (Ergebnis zeigt noch die alte Rolle); `lab.sh relay` startet feste Modi, die Rollenwechsel nicht folgen, für Rollen-, Code- und Steam-Tests das Relay mit `auto --port 7778` starten.
 - Nicht im Labor: echter Steam-Weg (S1, S2, S4, Token-Beitritt, `unreachable_steam`), Gamepad (MM6), Bildrate mit/ohne HUD-Feld, Intro-Gleichschritt nach New Game, N3.
+
+## 06.12.2026 – lab/b4-windows: Befunde der statischen Windows-Prüfung
+
+- H1: Setup und Uninstall löschen alte, von Hand angelegte Autostart-Verknüpfungen auf `mt-relay*.exe` (nur die Verknüpfung).
+- H2: Die Mod-Sicherung des Auto-Updates liegt in `<Spiel>\momi-mp-backup`, nicht mehr in `mods\`; Setup/Uninstall räumen alte `mods\Multiplayer.bak-*` vor MOMI weg.
+- H3: Setup bricht bei eingeschalteter Intelligenter App-Steuerung (`VerifiedAndReputablePolicyState` = 1) mit Erklärung ab, nur lesend; Hinweis in LIES-MICH.
+- M4: Fehlen „Guessed Location“ und „compile gate: OK“, melden Setup und Relay „MOMI findet das Spiel nicht“ (MOMI liest `libraryfolders.vdf` nicht).
+- M5: Setup beendet das Relay vor dem Mod-Tausch und löscht Journal und `.old/.new/.bad`, damit kein Relay-Start Setup zurückrollt.
+- M6: LIES-MICH, schneller Weg: Firewall-Abfrage für mt-relay zulassen, wenn sie selbst Host ist.
+- M7: LIES-MICH-Abschnitt „Update von 5.2 beta 3.x“ mit Setup.bat; Versionsnummer nicht angehoben (offen, vor package.sh).
+- L8–L11: Stop-OwnRelay wartet per `Wait-Process`; `libraryfolders.vdf`/`.acf` als UTF-8; Setup kopiert die Fenster-Exe nach `%LOCALAPPDATA%\MistriaMultiplayer`; Uninstall entfernt `momi_mp\update` und Exe-Reste.
+- Prüfstand: Release-Build 0 Warnungen, Tests 539 + 17 Integration grün. PowerShell nur statisch geprüft (kein pwsh), unter Windows nicht gelaufen.
 
 ## 06.12.2026 – release/5.2-beta4: NPC-Sync zusammengeführt
 
@@ -52,7 +355,7 @@ Zwei Zweige mit --no-ff nach release/5.2-beta4: feat/sechard, dann feat/autoupda
 
 Vier Zweige mit --no-ff nach release/5.2-beta4: feat/titlecoop, feat/mapmarker, feat/steam-invite, feat/perf2 (in dieser Reihenfolge, nach jedem Merge gmlcheck, Release-Build und Tests).
 - Port belegt (titlecoop gegen 3cdaa22): beide Fassungen setzen `port_busy` in `RelayHost.RunAsync`; Beta-4-Fassung behalten (eine Stelle, ein Locale-Schlüssel `status_port_busy`, Beta-4-Text), `RelayHostTests` des titlecoop-Zweigs läuft weiter. In `eng.toml` bleibt auch `status_error` der Beta-4-Fassung („Trying again...“).
-- `MpMenu.gml`: titlecoop (Weltkopie-Reste, `backup_due`) und Beta 4 beide behalten; Fehlerliste in `deulo_mp_status_format` um `port_busy`, `unreachable_steam` und `invite_expired` ergänzt; `_d` wird einmal gelesen.
+- `MpMenu.gml`: titlecoop (Weltkopie-Reste, `backup_due`) und Beta 4 beide behalten; Fehlerliste in `mt_status_format` um `port_busy`, `unreachable_steam` und `invite_expired` ergänzt; `_d` wird einmal gelesen.
 - `AutoRelay.cs` (steam-invite): Trim der Adresse der Beta-4-Fassung und `invite`/`waits` im Vergleichstupel zusammen; Einladungsbeitritt nutzt die getrimmte Adresse nur im Normalfall.
 - `eng.toml` (steam-invite): Beta-4-Text von `status_steam_off` plus `status_steam_waiting` und `status_invite_expired`.
 - `MpMutations.gml` (perf2): Beta 4 hat den Ereignisrumpf in `mp_apply_one_event` ausgelagert (mit try/catch); `mp_grid_flush()` vor dem Anwenden eines Ereignisses auf der aktuellen Karte dort eingefügt, die Schleife bleibt die der Beta-4-Fassung.
@@ -78,8 +381,8 @@ Relay: JSON-Paket 1 MiB statt 4; UDP-Joiner bekommt den Partnerzustand nur bei �
 Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Release` 0 Warnungen, `dotnet test` 225 Modul- und 17 Integrationstests grün). **Im Spiel ist nichts davon gelaufen** (Labor belegt). Sechs Befunde aus dem Review des Titel-Ablaufs, je ein Commit:
 - Host ohne Einladungscode und Joiner mit Code konnten sich nie finden (das Relay schlüsselt die Verbindung auf den Code, `RelayProtocol.KeyFor`): „Open my farm“ fragt jetzt wie „Join a farm“ nach dem Code, wenn keiner gespeichert ist (`popup_join_code_host`). Beide Seiten haben damit immer einen Code.
 - Die Texteingabefenster für Adresse und Code lassen sich mit Esc, B oder Klick daneben schließen (`manual_exit_listening = true`); dann wird nichts gespeichert und der Ablauf endet ohne Rolle. Die unberührte Vorgabe `127.0.0.1` wird nicht mehr als Startwert angeboten.
-- Alte Weltkopie: Das Relay schreibt `world_snapshot.json` plus `mp_apply_world` in den Ordner des Joiners, auch wenn das Spiel noch auf dem Titel steht; „Back“ ließ beides liegen und der nächste Beitritt (Tage später, anderer Host) hätte die alte Welt übernommen. `deulo_mp_set_role` löscht beide Dateien, wenn eine Join-Sitzung beginnt oder endet (nicht beim Wiederherstellen der Rolle mit dem Spielstand).
-- Backup des Hosts: Auf dem Titel gibt es noch keine Welt zu sichern; die Sicherung war still entfallen. Jetzt merkt sich `deulo_mp_set_role` die Schuld (`backup_due`) und `deulo_mp_backup_due` (aus dem Takt, MpBoot) schreibt sie im ersten Bild ohne Ladeblende oder Szene. Gilt auch für den Joiner (idempotent, `mp_world_apply` findet dann „backup exists“).
+- Alte Weltkopie: Das Relay schreibt `world_snapshot.json` plus `mp_apply_world` in den Ordner des Joiners, auch wenn das Spiel noch auf dem Titel steht; „Back“ ließ beides liegen und der nächste Beitritt (Tage später, anderer Host) hätte die alte Welt übernommen. `mt_set_role` löscht beide Dateien, wenn eine Join-Sitzung beginnt oder endet (nicht beim Wiederherstellen der Rolle mit dem Spielstand).
+- Backup des Hosts: Auf dem Titel gibt es noch keine Welt zu sichern; die Sicherung war still entfallen. Jetzt merkt sich `mt_set_role` die Schuld (`backup_due`) und `mt_backup_due` (aus dem Takt, MpBoot) schreibt sie im ersten Bild ohne Ladeblende oder Szene. Gilt auch für den Joiner (idempotent, `mp_world_apply` findet dann „backup exists“).
 - Relay: `net.Start` lieferte bei belegtem Port false und der Host meldete trotzdem „listening“; die Warteseite zeigte dauerhaft „Waiting for your partner...“. Jetzt `error`/`port_busy`, Rückgabe 1 (AutoRelay startet beim nächsten Schreiben der Steuerdatei neu); Text `status_port_busy`, Unit-Test `RelayHostTests`.
 - Joiner zuerst ist auf dem Titel der Normalfall: statt „Can't reach the farm. Check the address...“ sagt die Warteseite „Can't see the farm yet. Your partner needs to choose Open my farm...“ (`title_wait_open`, nur Titel, nur Joiner, nur bei `unreachable`). Der Reiter in den Einstellungen behält den alten Text. Nicht gemacht: Wiederholabstand des Relays (bis 10 s) kürzen; nach „Open my farm“ kann der Text bis zu etwa 15 s stehen bleiben.
 - Live-relevant für 5.2.0-beta3.2 (Code, den beide gerade spielen): alte Weltkopie beim Rollenwechsel, `port_busy` im Relay. Alles andere betrifft nur den Titel-Ablauf dieses Zweigs.
@@ -88,11 +391,11 @@ Nur offline geprüft (`tools/gmlcheck.sh` GML OK 21 Dateien, `dotnet build -c Re
 ## 06.12.2026 – Co-op im Hauptmenü (Zweig feat/titlecoop, Basis release/5.2-beta3 plus Co-op-Reiter ohne Advanced-Schalter, 5.2.0-beta3.1)
 
 Nur offline gebaut und geprüft (`tools/gmlcheck.sh`: GML OK 21 Dateien, Aufruf-Prüfung OK). **Im Spiel ist nichts davon gelaufen**: das Labor war belegt (ihr spielt gerade), kein Spielstart, kein MMAPI, kein Deploy.
-Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken in `MpMenu.gml` (Titelzweig von `deulo_mp_on_menu_opened`, `status_data` in `deulo_mp_status_refresh`, Textschlüssel `misc_local/mp_title_coop`), Felder `status_data`/`tflow` in `MpBoot.gml`, sechs Texte `title_*` in `eng.toml`, `lab.sh coop`.
+Plan: docs/PLAN-TITLE-COOP.md. Code: `mod/gml/MpTitle.gml` (neu), kleine Haken in `MpMenu.gml` (Titelzweig von `mt_on_menu_opened`, `status_data` in `mt_status_refresh`, Textschlüssel `misc_local/mp_title_coop`), Felder `status_data`/`tflow` in `MpBoot.gml`, sechs Texte `title_*` in `eng.toml`, `lab.sh coop`.
 - Neu auf dem Titelbild: Knopf „Co-op“ auf dem Platz von „Settings“. Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite („Waiting for your partner...“ / „Looking for the farm...“, dann „Your partner joined.“ / „Connected to your partner's farm.“) → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“ → Spiel. „Continue“ usw. tippen den echten Titelknopf an (`ANCHOR.tap_node`), Spielprüfungen und Ladeablauf bleiben die des Spiels.
 - „Join a farm“ ohne gespeicherte Adresse oder ohne Code fragt mit den Texteingabefenstern des Spiels nach (dieselben Funktionen wie der Co-op-Reiter). Der Reiter in den Einstellungen bleibt für die Feineinstellungen.
 - „Back“, Esc, B oder Klick daneben: Rolle zurück auf Solo, sonst nichts. Wer nie „Co-op“ drückt, merkt nichts.
-- Technik: Der Mod-Takt läuft auf dem Titel nicht (nur Game begin_step). Ein Beobachter-Knoten unter der Titel-Leinwand (think-Callback) wartet auf `button_root` und `allow_skipping == false`, fügt den Knopf einmal ein (Zeile in `pilot.map` per `array_insert`, untere Knöpfe um Schritt 30 nach unten) und treibt danach den Ablauf (Popups folgen erst, wenn `ANCHOR.popup_is_open()` false ist). Die Warteseite liest `mp_status.json` alle 15 Bilder selbst (`deulo_mp_status_refresh`, jetzt mit `status_data`) und zählt den Status nur, wenn seine `role` zur Wahl passt. Ohne passenden Status nach 180 Bildern: „Co-op helper isn't running“.
+- Technik: Der Mod-Takt läuft auf dem Titel nicht (nur Game begin_step). Ein Beobachter-Knoten unter der Titel-Leinwand (think-Callback) wartet auf `button_root` und `allow_skipping == false`, fügt den Knopf einmal ein (Zeile in `pilot.map` per `array_insert`, untere Knöpfe um Schritt 30 nach unten) und treibt danach den Ablauf (Popups folgen erst, wenn `ANCHOR.popup_is_open()` false ist). Die Warteseite liest `mp_status.json` alle 15 Bilder selbst (`mt_status_refresh`, jetzt mit `status_data`) und zählt den Status nur, wenn seine `role` zur Wahl passt. Ohne passenden Status nach 180 Bildern: „Co-op helper isn't running“.
 - Klickkarte: „Co-op“ (960,526) ist **geschätzt** (Continue 340, New Game 402, Load Game 464, Schritt 62); mit `lab.sh shot` messen und `tools/lab.sh coop` nachtragen.
 - Offen, nur im Spiel prüfbar: Zeitpunkt des Hooks `ui.menu_opened` gegenüber `setup_main_screen` (der Beobachter deckt beide Fälle ab, steht aber nicht belegt fest); ob `array_insert` auf `pilot.map` die Richtungssteuerung sauber hält; Knopfposition bei kleinen Auflösungen; Abbruchverhalten von Texteingabe (Steam-Tastatur) und Mehrfachauswahl; „New Game“ mit gewählter Rolle bis ins Spiel; ob „Continue“ einen Moment gesperrt ist (dann fragt die Auswahl nach 30 Bildern erneut). Tests: tests/lab/TESTS.md TC1 bis TC8.
 - Berichtigt: PLAN-NATIVE.md behauptete, der Mod-Takt laufe auf dem Titel. Er läuft dort nicht.
@@ -110,7 +413,7 @@ Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel ge
 
 - Wunsch: „man soll sich auf der minimap sehen“. Gemeint ist die Karte im Tagebuch (Taste M, `MapMenu.gml`); eine Minimap im HUD gibt es im Spiel nicht.
 - Wie das Spiel Symbole setzt: keine Pixelkarte, sondern „Hubs“ je Kartenseite (`MAP_HUBS`). `MapMenu.find_hub_for(hubs, LocationPosition, pq, seite)` wählt den Hub: Außenhub nach Abstand zur Position, Innenräume über die Liste `locations` des Hubs. Das Spiel nimmt dasselbe für das eigene Symbol, Dorfbewohner, Haustier und Kinder. Die Symbole eines Hubs liegen in einem Raster (11 px je Platz) und werden bei jedem `select_location` neu gebaut (alle Hub-Knoten werden freigegeben).
-- Änderung: neue Datei `mod/gml/MpMap.gml` und eine Zeile in `deulo_mp_on_menu_opened` (`MpMenu.gml`: `Menu.Map` ruft `mp_map_on_opened`).
+- Änderung: neue Datei `mod/gml/MpMap.gml` und eine Zeile in `mt_on_menu_opened` (`MpMenu.gml`: `Menu.Map` ruft `mp_map_on_opened`).
   - Der Hook setzt einen Beobachterknoten (`ANCHOR.positional` auf `grid`) mit Think-Callback; er hängt am Menü und wird mit ihm freigegeben. Rolle `off`: es wird nichts angelegt.
   - Je Bild: `mp_map_hub` ruft `find_hub_for` mit dem Stand der Partnerin (`global.mp_partner`: `location_id`, `x`, `y`; nur wenn `mp_presence_state().cur == 1`). Ist der Hub ein anderer als der des Symbols, oder wurde das Symbol freigegeben (Seitenwechsel), wird es neu gebaut. Gebäude und andere Gebiete ergeben sich wie beim eigenen Symbol aus dem Hub; liegt sie nicht auf der gezeigten Seite, gibt es kein Symbol.
   - Symbol: `spr_ui_generic_icon_npc_small_player`, mit `mp_indicator_color("up")` (Grün der HUD-Anzeige) getönt. `mp_map_layout` legt die Symbole des Hubs wie das Spiel (`MapMenu.gml:199-236`) neu, mit dem Symbol der Partnerin als letztem; beim Entfernen rücken die anderen wieder zusammen.
@@ -118,7 +421,7 @@ Drei Befunde aus der Gegenprüfung des Zweigs, je ein Commit, nichts im Spiel ge
 - Je Bild wird nichts angelegt: LocationPosition des Wächters und die Prioritätsschlange (global.mp_map_q) werden wiederverwendet.
 - Nicht gebaut: Einstellung zum Abschalten, Symbol der Partnerin in der Mine (die Mine hat keinen Kartenpunkt, auch nicht für das eigene Symbol), neue Texte (nur ihr Name).
 - Geprüft: `tools/gmlcheck.sh` (Syntax und Aufrufe) ok. Im Spiel nichts gelaufen; Labortests `tests/lab/TESTS.md` MM1 bis MM6.
-- Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`deulo_mp_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
+- Hook-Zeitpunkt geklärt (06.12.2026, Review): `ui.menu_opened` feuert nach dem Konstruktor. Beleg: derselbe Handler (`mt_on_menu_opened`) liest für `Menu.Settings` `_menu.categories` und ruft `_menu.create_category`, beides entsteht erst im Konstruktorrumpf (`SettingsMenu.gml:299`), und der Co-op-Tab läuft live in 5.2.0-beta3.x. Für `Menu.Map` sind `grid`, `find_hub_for` und `selected_location_id` also da; die Wache in `mp_map_on_opened` überspringt nichts.
 - Ungeprüft: ob die Tönung das Symbol lesbar lässt (Grün mal Farbe des Symbols; Farbe nur in `mp_map_marker_build`); Lage des Schilds (`Align.TopOut`) und Tiefe gegenüber anderen Symbolen; ob die Trefferfläche des Symbols (`cache_bbox_*`) schon im ersten Bild stimmt; dass `children` eines Hub-Knotens nur Bewohner-Symbole enthält.
 
 ## 06.12.2026 – Steam-Einladung: Prüfrunde (Zweig feat/steam-invite, nur offline: `tools/gmlcheck.sh`, `dotnet build -c Release`, `dotnet test` 279 + 17)
@@ -197,12 +500,12 @@ Ungeprüft/Risiko: Ein stilles Verwerfen sieht für den Joiner wie „unreachabl
 Nur offline gebaut und geprüft (`dotnet build -c Release` ohne Warnungen, `dotnet test`: 403 Modul- und 17 Integrationstests, `tools/gmlcheck.sh`). **Weder Windows noch das Spiel noch ein echtes MOMI sind dabei gelaufen.**
 
 Was es tut: Sein PC baut mit `tools/publish-update.sh` ein signiertes Bündel `.mmpu` (Mod, Windows-Relay, MOMI-Eintrag) und legt es nach `<mpDir>/update/offer/bundle.mmpu`. Sein Relay bietet es ihrem Relay an (`upd_offer`), ihres holt es in Fenstern zu 32 Stücken (`upd_get`, Paketart `UpdateChunk=4`) mit Wiederaufnahme, prüft Signatur (Ed25519), Hashes und `seq` (kein Zurückgehen) und legt es bereit. Eingebaut wird erst, wenn das Spiel 20 s zu ist: Mod-Ordner atomar tauschen (`.bak-<seq>` bleibt), MOMI laufen lassen (einmal mit SHA256-Prüfung geladen, falls es fehlt), laufende Exe umbenennen (`.old`), über den Autostart-Weg neu starten, Rückfall bei jedem Fehler. Ein Prozess wird nie über den Namen beendet. Der Mod zeigt drei Meldungen aus `mp_update.json` (`toast_update_ready`, `toast_updated`, `toast_update_failed`), je Stand einmal (`update_seen.json`). Das Linux-Relay reicht Bündel weiter und legt sie bereit, installiert nie.
-Format `.mmpu`: Magic `MMPUPD01`, Länge, Manifest-JSON, 64 Byte Signatur über `MMPU-v1\n` plus Kopf, dann die Dateien. Erlaubt: `mod/<rel>`, `relay/MomiMpRelay.exe`, `relay/MomiMpRelay-mit-Fenster.exe`, höchstens 500 Dateien und 200 MiB, MOMI-URL nur `https://github.com/`. Alte Relays verwerfen die neuen Nachrichten still.
-Dateien: `relay/MomiMpRelay/Update/*` (Keys, Bundle, Store, OfferSource, Transfer, Installer, MomiRunner, GameLocator, Service, Cli, Kit), Änderungen in Codec, Host, Client, ClientSession, SnapshotReceiver, SteamLibrary (Registry-Wert), InstanceLock, Program (`update-keygen`, `update-pack`, `update-verify`, `--restarted`), `tools/publish-update.sh`, `tools/package.sh` und `Setup.ps1` (`update-seq.txt` wird zu `installed.json`), `MpPresence.gml` (`mp_update_tick`, auch im Solo-Spiel).
+Format `.mmpu`: Magic `MMPUPD01`, Länge, Manifest-JSON, 64 Byte Signatur über `MMPU-v1\n` plus Kopf, dann die Dateien. Erlaubt: `mod/<rel>`, `relay/mt-relay.exe`, `relay/mt-relay-mit-Fenster.exe`, höchstens 500 Dateien und 200 MiB, MOMI-URL nur `https://github.com/`. Alte Relays verwerfen die neuen Nachrichten still.
+Dateien: `relay/MistriaTogether.Relay/Update/*` (Keys, Bundle, Store, OfferSource, Transfer, Installer, MomiRunner, GameLocator, Service, Cli, Kit), Änderungen in Codec, Host, Client, ClientSession, SnapshotReceiver, SteamLibrary (Registry-Wert), InstanceLock, Program (`update-keygen`, `update-pack`, `update-verify`, `--restarted`), `tools/publish-update.sh`, `tools/package.sh` und `Setup.ps1` (`update-seq.txt` wird zu `installed.json`), `MpPresence.gml` (`mp_update_tick`, auch im Solo-Spiel).
 Gefunden durch die Tests: Das Journal wurde mit großen Anfangsbuchstaben geschrieben und mit kleinen gelesen; ein neu gestartetes Relay hätte den Einbau nie als fertig markiert. Behoben (beide Richtungen nutzen jetzt dieselben Web-Optionen).
 Abweichung vom Plan: Der Fehlertext des Mods sagt nicht „Details are in relay.log“ (sie kann damit nichts anfangen); die Einzelheiten stehen im Log.
 
-**Der öffentliche Schlüssel `relay/MomiMpRelay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
+**Der öffentliche Schlüssel `relay/MistriaTogether.Relay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
 
 Ungeprüft (alles Windows oder echtes Spiel): echtes MOMI auf Windows (Ausgabe, Dauer, Exit-Code), Umbenennen der laufenden Exe und Neustart über Autostart, Virenscanner, der Dateien im Mod-Ordner festhält, ob `GameLocator` ihren Spielordner und ihre Exe findet (Steam-Registry, andere Bibliothek), die Spielprozess-Erkennung, `mpDir` seines Relay-Dienstes (Ziel von `publish-update.sh`, `MISTRIA_MP_DIR`), ob `%LOCALAPPDATA%\FieldsOfMistria\momi_mp` bei ihr der Ordner ist, den das Relay wählt (sonst holt sie das erste Bündel einmal doppelt), die Meldungen im Spiel. Stufenplan für den ersten echten Lauf: Abschnitt 18 des Plans.
 
@@ -314,7 +617,7 @@ Nur offline gebaut (`tools/gmlcheck.sh`: 19 Dateien ok). **Im Spiel ist nichts d
   Text, Farbe und Größe werden nur bei Änderung von Art oder Name gesetzt. Kein neuer Dateizugriff.
 - Farben aus dem Spiel: grün 92/201/123 (`perk_vfx.stamina_flash`, fiddle/misc.toml:545), bernstein 255/206/74 (Gold-Zuwachs, InfoHudMenu.gml:362), grau 145/121/138 (Einstellungs-Trenner, SettingsMenu.gml:94).
   Platte `spr_ui_hud_quest_toast_box`, Schrift `COMMON_LUT`, Punkt aus zwei `spr_pixel_nine_slice`-Balken (5x3 und 3x5): keine neue Grafik.
-- Einstellung: Kästchenzeile „Show partner status“ im Co-op-Reiter (nur bei Rolle ungleich Solo, unter „Play over Steam“), Schlüssel `show_status` in der Mod-Konfiguration, Standard an, fehlender Schlüssel gilt als an. Gleiche Zeilenart wie die übrigen (`deulo_mp_checkbox_row`).
+- Einstellung: Kästchenzeile „Show partner status“ im Co-op-Reiter (nur bei Rolle ungleich Solo, unter „Play over Steam“), Schlüssel `show_status` in der Mod-Konfiguration, Standard an, fehlender Schlüssel gilt als an. Gleiche Zeilenart wie die übrigen (`mt_checkbox_row`).
 - Texte (`eng.toml`): `row_show_status`, `ind_partner`, `ind_lost`, `ind_wait`, `ind_look`. „Looking for the farm...“ und „Reconnecting...“ wie die vorhandenen Texte (`status_connecting`, `toast_lost`).
 - Geändert: `MpPresence.gml` (Abschnitt „connection indicator“, `mp_presence_off` blendet aus), `MpBoot.gml` (ein Aufruf je Bild), `MpMenu.gml` (Konfiguration, Zeile), `eng.toml`.
 - Ungeprüft: ob `bottom_backplate` mit den Kindknoten wie erwartet ausgerichtet ist (`BottomOut`, `RightIn`) und ob die Platte bei Höhe 15 (ohne Essenz) das Taschen-Symbol berührt; `text.measure()` im selben Bild nach `set_text`;
@@ -348,8 +651,8 @@ Im Spiel nichts gelaufen; Tests CA13 bis CA22 in tests/lab/TESTS.md, alle offen.
 ### Änderung
 - `MP_CHESTS_NPC_INTERIORS = true`. Die Orte werden NICHT mehr serialisierbar gemacht (`mp_chests_patch` setzt `serializable` nicht mehr); sie bekommen nur die Truhen-Erlaubnis. Der Mod führt sie in `global.mp_ich_locs`.
 - Ablage: der Sidecar des Mods je Spielstand (`mmapi_modsave`, Schlüssel `ichests`, wie `bonds`): je Ort die Einträge `{obj, invs}`, das ist genau das, was `create_grid_object_serialization_data` für `fspawn` liefert
-  (Objekt, Zelle, Drehung, volle Belegung). Geschrieben bei jedem Speichern des Spiels (Hauptpfad `deulo_mp_modsave_data(true)`). Ohne Mod bleibt die Datei unberührt, die Truhen kommen mit dem Mod zurück.
-- Der Sidecar eilt dem Spielstand nie voraus: der Rollenwechsel schreibt `deulo_mp_modsave_data(false)`, also den Stand der letzten Speicherung. Grund: nach einem Absturz mit älterem Spielstand kämen die Truhen samt Inhalt sonst doppelt.
+  (Objekt, Zelle, Drehung, volle Belegung). Geschrieben bei jedem Speichern des Spiels (Hauptpfad `mt_modsave_data(true)`). Ohne Mod bleibt die Datei unberührt, die Truhen kommen mit dem Mod zurück.
+- Der Sidecar eilt dem Spielstand nie voraus: der Rollenwechsel schreibt `mt_modsave_data(false)`, also den Stand der letzten Speicherung. Grund: nach einem Absturz mit älterem Spielstand kämen die Truhen samt Inhalt sonst doppelt.
   Nicht umgesetzt: „bei jeder Truhenänderung schreiben“ (siehe oben); die Änderung steht im Speicher und im Abgleich, in der Datei erst beim Speichern.
 - Wiederherstellen: `mp_ich_tick` (jedes Bild, billig solange nichts wartet). Ein Ort wird gefüllt, sobald sein Gitter steht: ein Ort, in dem der Spieler nicht ist, sofort; der Ort des Spielers erst nach dem Raumstart
   (`node_counter > 0`), sonst bekäme der Knoten keinen Renderer. Eingesetzt über `grid.load_objects` (wie `fspawn`), mit `global.mp_chests_apply`, damit der Wächter nicht urteilt.
@@ -420,7 +723,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   das Rezept kommt als Schriftrolle zur anderen.
 - Heirat zwischen euch beiden: Ask Out, Antrag mit Ring, Hochzeit mit Abblenden und Kuss, Gruß am Morgen, kleines Tagesgeschenk. Nur wenn ihr es selbst anstoßt.
 - Das Spiel meldet, wenn eure Mod-Stände nicht zusammenpassen (Feld `mver` in out.json; `mv` bleibt der Heirats-Zähler).
-- Setup.bat / Uninstall.bat im Paket (richtet alles per Doppelklick ein). Das Paket hat zusätzlich `MomiMpRelay-mit-Fenster.exe`: dasselbe Programm mit sichtbarem Fenster, zum Zusehen.
+- Setup.bat / Uninstall.bat im Paket (richtet alles per Doppelklick ein). Das Paket hat zusätzlich `mt-relay-mit-Fenster.exe`: dasselbe Programm mit sichtbarem Fenster, zum Zusehen.
 - Steam als zweiter Weg (Häkchen „Play over Steam“ im Co-op-Menü) ist eingebaut, aber **aus**. Wer es nicht anhakt, merkt nichts:
   Adresse, Port und Code laufen wie in 5.1.2 (gemerkte Adresse bleibt gültig). Nur nutzen, wenn ihr es bewusst testen wollt.
 
@@ -443,7 +746,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   danach Vergleich und Löschprüfung, alles im selben Tick. Kosten wachsen mit der Zahl der Weltfakten (Tausende), das ist der Ausreißer. Nicht allein gemessen, nur aus Code und Takt geschlossen.
 - Die 7 Abfragen (Quests, Kisten, Museum, Siegel, Dorfbewohner, Tiere, Haus) liefen alle im selben Tick (alle 60 Bilder); `mp_prog_npc_poll` (`NpcId.LEN` mal `json_stringify`) und
   `mp_prog_animal_poll` sind davon die größten. `mp_scan_storage` (alle 30 Bilder, alle Truhen der Welt mit `serialize` plus `json_stringify` je Platz) erklärt `mp_tick` max 5 bis 7 ms.
-  Alle 30 Bilder liest außerdem `deulo_mp_unfocus_tick` die Statusdatei (`mp_partner_connected`), auf einem Tick-Bild.
+  Alle 30 Bilder liest außerdem `mt_unfocus_tick` die Statusdatei (`mp_partner_connected`), auf einem Tick-Bild.
 - Pro Tick gleichbleibend (kein Ausreißer, nicht angefasst): `write_state` (JSON plus Datei schreiben), `read_state` (Datei lesen plus Parse), `mp_scan_grid`, `mp_scan_items`, `mp_scan_animals`, `mp_world_tick` (file_exists).
 
 ### Änderung
@@ -474,7 +777,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
 2. Absturzbericht-Tests (im Labor, nur mit Scratch-Ordner und Scratch-Ports): Bericht der Joinerin kommt beim Host an und
    umgekehrt; Bericht bleibt bei getrenntem Partner liegen und geht beim Verbinden raus; kaputte crash_last.txt
    schluckt keinen Bericht; Begrenzung (nicht mehr als einer je Minute angenommen). In tests/lab/TESTS.md fehlt dafür
-   noch ein Abschnitt; Unit- und Integrationstests: relay/MomiMpRelay.Tests/CrashReportTests.cs.
+   noch ein Abschnitt; Unit- und Integrationstests: relay/MistriaTogether.Relay.Tests/CrashReportTests.cs.
 3. N1–N6 (Eingebaut, Welle 1), noch nie im Labor gelaufen.
 4. Danach: tools/deploy.sh --prod, tools/package.sh upload, VERSION.txt vergleichen lassen.
 
@@ -482,7 +785,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
 
 ### Auftrag
 - Nutzer: „Full features multiplayer mit eigenem savegame für mich und meine freundin“. Volle Freigabe, selbständig
-  bis zum Ergebnis. Autor D3Ulo hat laut Nutzer den Ausbau erlaubt; nur privat, nichts hochladen.
+  bis zum Ergebnis. Nur privat, nichts hochladen.
 
 ### Spiel
 - Fields of Mistria, Steam 2142790, Build 25915137, nativer Linux-Build:
@@ -494,17 +797,17 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   (gml 6,3 MB, fiddle 3,8 MB, mist_scripts 2,5 MB, data_files 3,9 MB). Entpackt aus assets.zip; Ordner danach
   `chmod -R u+rwX`, sonst fehlen Rechte.
 - Spielstände (nativ): `$XDG_DATA_HOME/FieldsOfMistria/saves` (sonst `~/.local/share/FieldsOfMistria/saves`); daneben
-  `log.txt`, `settings.json`, `momi_mp/` (Relay-Dateiaustausch), `mod_data/deulo_multiplayer`. Relay-Pfad nativ passt
+  `log.txt`, `settings.json`, `momi_mp/` (Relay-Dateiaustausch), `mod_data/<MMAPI-Modname>`. Relay-Pfad nativ passt
   (`LocalApplicationData/FieldsOfMistria`), `--dir` nur im Labor nötig.
 - Sicherungen vor dem ersten Mod-Start: `backups/saves-20261205-1941` (nur `steam_autocloud.vdf`, nie gespielt),
   `backups/settings.json`, Original-`assets.zip` unter `~/.cache/mistria-ref/orig-25915137/` und `assets.bak.zip` im Spielordner.
 
-### Mod 802 „Multiplayer“ v4.2 (Manifest 0.3.4, MOMI ≥ 0.14.0)
+### Ausgangsstand 4.2 (Mod „Multiplayer“, Manifest 0.3.4, MOMI ≥ 0.14.0)
 - Entpackt: `upstream/mod-4.2/Multiplayer - Publish/` (gml/Mp*.gml, obj_mp_ghost.gml, fiddle/…/eng.toml).
 - Hooks: ui.menu_opened, ui.menu_closed, local.missing.
 - Relay: `upstream/relay` (C#/.NET 10, LiteNetLib UDP, Dateiaustausch mit dem Spiel über den Config-Ordner der Mods).
   Relay-Pfadsuche kennt Linux nicht → `--dir` setzen.
-- Bekannte Fehler (Nexus, Stand 25.11.2026): Truhen-Desync (Gegenstände doppelt/weg), Nicht-Host hängt beim
+- Bekannte Fehler (Stand 25.11.2026): Truhen-Desync (Gegenstände doppelt/weg), Nicht-Host hängt beim
   neuen Tag, UI verschwindet beim neuen Tag für Nicht-Host, Absturz beim neuen Tag, vom Nicht-Host fallen
   gelassene Gegenstände unsichtbar, gepflanzte/geerntete Pflanzen von Spieler 2 nicht beim Host.
 - Linux/Proton-Nutzer (Aug 2026): Relay unter Proton findet das Spiel nicht (getrennte Präfixe). Autor: Ordner
@@ -575,7 +878,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Gegenstände über Nacht am Boden.
 
 ### Paket für den zweiten PC
-- `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/MomiMpRelay.exe`, `dist/relay-linux/MomiMpRelay`
+- `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/mt-relay.exe`, `dist/relay-linux/mt-relay`
   (eigenständig, ohne .NET, je ~37 MB) + ANLEITUNG.md. dist/ ist nicht im Git.
 
 ### Abend 05.12.2026: Freigabe und Labortrennung
@@ -587,7 +890,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   selbst (Rust-steamworks), `SteamAppId` wegzulassen reicht nicht (gameprocess_log: „adding PID … as a tracked process“).
   Lösung (05.12.2026): `lab.sh` startet das Laborspiel mit HOME=~/.cache/mistria-lab/home (dort kein ~/.steam) →
   „Failed to initialize Steam“, das Spiel läuft trotzdem, Steam führt es nicht. `MISTRIA_LAB_STEAM=1` schaltet das ab.
-- Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MomiMpRelay`, auto).
+- Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MistriaTogether.Relay`, auto).
 - Labortests: „Beide schlafen“ und „Versandkiste zahlt einmal“ bestanden (Gold 50 → 60 bei beiden); 36 offen.
 - Labor-Hinweise: Frühling 7 Nacht Haustier-Traum bei beiden (Auswahl mit gehaltenem Klick 547,347, dann `e`; sie
   bekommt evtl. ein zweites Haustier, ungeprüft); Frühling 8 Haustier-Szene und Tutorial (Next 960,896 dann 1120,896);
@@ -638,7 +941,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   (`LOAD_SEQUENCE`): „Joining <Name>'s farm...“ beim Beitritt, „Waking up...“ jeden Morgen. Danach Einblenden, sobald der
   Raumwechsel durch ist (`TAXI.is_traveling()`). Nichts während Szene, Figurenerstellung oder anderem Ausblenden. Jeder Fehlerweg
   und ein Zeitlimit von 900 Frames blenden wieder ein. Der Text steht in `eng.toml` (`join_loading`, `wake_loading`).
-- Sicherung (Punkt 13): `deulo_mp_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
+- Sicherung (Punkt 13): `mt_hard_save` schreibt ohne „Save complete“-Hinweis und je Rolle eine feste Datei
   (`game-<id>-1000000001.sav` Host, `...02.sav` Join), nur wenn sie und der Marker im Mod-Datenordner fehlen. Vorher kam bei jedem
   Rollenwechsel eine neue `game-<id>-<Zufallszahl>.sav` in die Laden-Liste (SerdeUtils.gml:8, SaveManager.gml:57-69); die Kennung muss
   nur aus Ziffern bestehen. Nie überschrieben, also kein Spielstand geht verloren.
@@ -661,7 +964,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Partnerin im Raum (dann feuert die Spiel-Prüfung im nächsten Bild von selbst, fragt das Tor erneut, „go“, `sgo` an beide;
   keine zweite Startlogik, die Quest-Bedingungen gelten weiter) · Partnerin weg/getrennt (spielt dann allein) · Figur verlässt den
   Bereich oder den Raum · irgendeine Szene läuft · Quest-Etappe weitergegangen · Tagesende · Rolle „off“ · Titelbild (kein `obj_ari`,
-  `game.title_entered` gibt es im Spiel-GML nicht; der Rahmen-Haken erkennt es wie in `deulo_multiplayer_frame`) · jeder Fehler im Tick ·
+  `game.title_entered` gibt es im Spiel-GML nicht; der Rahmen-Haken erkennt es wie in `mt_frame`) · jeder Fehler im Tick ·
   Partnerinnen-Start (`mp_scene_go_tick`) · Fehler im Tor.
 - Warum sicher: Das Ziel steckt in `QUESTS` (`Setup.gml:185`, einmal je Prozess, überlebt Titel und Neuladen), nicht im Spielstand.
   `SaveGame.gml:237-243` schreibt je aktiver Quest nur Name, Etappe und Blackboard, nie ein Abfrageziel. `MpProgress` liest nur
@@ -731,7 +1034,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ehe dauerhaft; nur `mp_lab_bond_reset` (Labor) setzt zurück.
 - Zeitablauf und „busy“ (Menü offen): Antwort `mpr` mit `bz`, erneute Frage am selben Tag nach 90 s (`MP_MAR_RETRY_FRAMES`); „Not yet“ gilt weiter bis zum nächsten Tag. Fenster, die offen bleiben, schließen sich nach ihrer Lebensdauer.
 - Bindung: Einträge in der Zusatzdatei (`bonds`) je Partnername (`pn`) und Host-Spielstand (`wid` = `Game.unique_identifier`); fremde Einträge werden ignoriert und nie überschrieben; Welle-1-Daten ohne Schlüssel werden nicht übernommen. out.json trägt `mpn`, `wid`.
-- Einmaliger Toast, Ersatzname am Satzanfang groß (`deulo_mp_partner_name_start`).
+- Einmaliger Toast, Ersatzname am Satzanfang groß (`mt_partner_name_start`).
 - Nicht gebaut: Kamera (folgt `obj_ari`), echte Hochzeitsszene, Fest, Tagesende, Trennen.
 - Ungeprüft (nie im Spiel gelaufen): FMOD-Pfad und Schleife des Titels außerhalb einer Szene; Setzen von `MUSIC_PLAYER.requested_track` und ob `refresh()` ihn korrekt zurückgibt; `PlayerState.Cutscene`-Einfrieren und Freigeben außerhalb von MIST und ob Menüs währenddessen aufgehen; `__move_instant`-Muster und `calculate_local_path` als Prüfung; Kussreichweite des Gasts (48 px); Zeitpunkt von `mps`; Stabilität von `Game.unique_identifier` je Farm; ältere Hosts ohne `wid`/`mpn`; Ausgewogenheit des Geschenks, `LiveItem(...).serialize()`, `try_string_to_item_id`; ob `mp_world_is_busy` mit game_paused zuverlässig abbricht.
 - Tests: `tests/lab/TESTS.md` „Heirat Welle 2“ M9 bis M16, alle noch nicht im Labor gelaufen.
@@ -752,7 +1055,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Uninstall: Relay stoppen, Verknüpfung und Relay löschen, `mods\Multiplayer` löschen, MOMI noch einmal laufen lassen
   (Spiel ohne Mod neu bauen), MOMI-Kopie löschen. Spielstände und `backups` bleiben.
 - Warum MOMI-CLI statt GUI: die Windows-CLI hat 137 MB statt 207 MB und läuft ohne Fenster; `win-x86` wäre 32 Bit, nicht gewählt.
-- Versionsabgleich: `DEULO_MP_VERSION` (MpBoot.gml, gleich `manifest.json`, `package.sh` bricht sonst ab) geht als Feld `mver` (nicht `mv`: das ist der Zähler des Paarstands aus feat/marry)
+- Versionsabgleich: `MT_VERSION` (MpBoot.gml, gleich `manifest.json`, `package.sh` bricht sonst ab) geht als Feld `mver` (nicht `mv`: das ist der Zähler des Paarstands aus feat/marry)
   in jeden `out.json`-Stand (MpManager.gml, `mp_write_state`/`mp_write_sleep_state`); das Relay reicht den Stand unverändert
   weiter. `mp_version_check` (am Ende der Spielerschleife in `mp_read_state`, also im bestehenden Sync-Takt, nur ein
   String-Vergleich) zeigt einmal je Partner-Version und Sitzung den Toast `version_mismatch` (eng.toml). Fehlt `mver` (altes
@@ -766,7 +1069,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Nutzer: „lab unabhängig von Steam runnen und so“. Darum alles ohne Steam-Aufruf auf diesem PC gebaut und nur mit
   Attrappe getestet (`dotnet test`: 141 Modul-, 16 Integrationstests). Nichts hochgeladen, kein Paket gebaut.
 - Naht: `IRelayPeer`/`IPeerListener`/`IClientTransport` um LiteNetLib; Steam ist eine zweite Verkehrsart daneben
-  (`relay/MomiMpRelay/Steam/`). Der Host lauscht auf UDP und Steam zugleich; der Beitritt nimmt Steam, wenn die Adresse
+  (`relay/MistriaTogether.Relay/Steam/`). Der Host lauscht auf UDP und Steam zugleich; der Beitritt nimmt Steam, wenn die Adresse
   leer ist oder `steam` heißt.
 - Steam über `ISteamNetworkingMessages` (Steamworks.NET 2024.8.0), Bibliothek aus dem Spielordner, nie mitgeliefert.
   Zuverlässig, Kanal 0, nur Freunde; eigener Handschlag (Hello/Accept/Reject/Ping/Bye), Beitrittscode wie bei UDP.
@@ -775,7 +1078,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
   Ende wird beendet, damit das Spiel nicht in Steam „läuft“.
 - Mod: Zeile „Play over Steam“ (vorhandene Kästchenzeile), Feld `steam` in `mp_control.json`; Adresszeile beim Beitritt
   weg, wenn angehakt. Das Menü nimmt eine leere Adresse nicht an, darum gibt es keinen Hinweis „leer lassen“.
-- Probe: `MomiMpRelay steam-probe` (AppID 480 oder 2142790); Anleitung `docs/STEAM-TEST.md`. Labortest `tests/lab/TESTS.md`, S1 bis S4.
+- Probe: `mt-relay steam-probe` (AppID 480 oder 2142790); Anleitung `docs/STEAM-TEST.md`. Labortest `tests/lab/TESTS.md`, S1 bis S4.
 - Ungeprüft: alles an Steams echtem Verhalten (Anmeldung als zweiter Prozess unter der Spiel-AppID, „spielt gerade“-Anzeige,
   Verbindung ohne Portfreigabe, Sendegeschwindigkeit, Steam nach Shutdown erneut starten, AppID über Umgebung, Steamworks-DLL je
   Betriebssystem im Einzeldatei-Paket), das Aussehen und der Wortlaut im Menü.
@@ -804,3 +1107,87 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - **NS-6** (Caldarus): `npt` nur, wenn die Instanz hier existiert. Commit „talk event only for a villager that is here ...“.
 - **A3**, **NS-PERF-4** (Doku): 34 statt 56 Bewohner, Ruhelast der Vollprobe richtiggestellt, Labortests NS14 und NS15. Commit „NpcId.LEN is 34 ...“.
 - Offen: NS6 (doppelte Ankunftsaktionen) bleibt Laborfrage. Soft-Adoption (verfolgt, gleicher Ort) und Zurückhalten bei lokal vorne sind im Labor mit NS14 zu prüfen.
+
+### 06.12.2026 – Szenen- und Menü-Lag der Beitretenden (Zweig hotfix/scene-lag, Labor 7)
+- Befund: `mp_grid_is_hot()` (MpMutations.gml) hielt `game_paused()` (Menü, Szene, Ladebild) für heiß. Heiß heißt: jeder Takt `json_stringify` der Objekt-IDs und beider Geländeschichten (57k Zellen Hof, 97k Dorf) plus Listen. Im Labor je Takt 4,8 bis 5,6 ms in jeder Szene und bei offenem Menü statt 0,6 ms (Raster-Scan 3,0 bis 5,2 ms, davon sg_tsig 1,5 bis 2,8, sg_kept 1,9 bis 2,4). Dasselbe galt für `mp_scan_storage` (Truhen alle 30 Frames).
+- Auch ohne Pause: nach jedem Werkzeugschlag 180 Frames heiß, Takt 4,4 ms (Gießkanne alle 2 s, Labor).
+- Fix (2d171a2): Pause ist nicht mehr von sich aus heiß, ihr Ende heizt (`mp_grid_scan_due`); heiß nimmt die beiden großen Signaturen nur alle `MP_GRID_HOT_SIG_FRAMES` (9) Frames, Trefferpunkte, Truhen, Pflanzen weiter jeden Takt. Gemessen Joinerin: Pausenmenü 5,9 -> 0,75 ms, Szenen 4,8-5,6 -> 0,7-1,8 ms, heiß 4,4 -> 2,4 ms, Hof im Leerlauf 0,4-0,7 ms. Gelände (Hacke, Gießen) kam beim Host an.
+- Regel: Nie eine Dauerlast (json_stringify großer Felder, Listenläufe) an `game_paused()` oder eine Szene hängen; Menüs melden ihre Änderungen über die Hooks.
+- Messwerkzeug: `mp_lab_prof` (on/off/take, MpLab.gml) mit Teil-Timern über `mp_job_done`; Commits 7eaead9, 33e3942.
+- Offen (REFINE LATER): `t2_read_world` (Faktennetz) ist ein einziger nativer Aufruf von 11 bis 15 ms alle 3000 Frames und nach jeder Szene; Kaltnetz alle 30 Frames noch 1,5 bis 2,8 ms je Hälfte; Schwimmen/Bad (Ort 84) im Labor nicht nachgestellt; 69 ms live nicht erreicht (Labor 5-6 ms, also Faktor mehr als 10 auf der Joinerin: Hofgröße, GC, Drosselung).
+
+### 07.12.2026 – Szenen-Lag, Nachbesserung nach Review (Zweig hotfix/scene-lag, Labor 8)
+- Fix 7c3efc4: `mp_scan_grid` setzt `mp_grid_scan_fc` nur noch bei einem Takt mit Signaturen (sonst übersprang `mp_grid_flush` nach einem Takt ohne Signaturen den Abgleich); `mp_scan_node_state(snap, _bulk)`: Truhen und Pflanzen heiß nur im 9-Frame-Takt, Trefferpunkte und Ess/Subs weiter jeden Takt.
+- Test d305107: `mp_lab_fill_farm(truhen, pflanzen, items, radius)` (MpLab.gml) füllt einen Labor-Hof (20 Truhen, 156 Pflanzen, 150 Bodengegenstände gemessen).
+- Zahlen (Labor 8, Beitretende, Hof gefüllt, avg us): `sg_nstate` heiß 1331 -> 501; Takt heiß 4,10 -> 3,93 ms (Ziel unter 3 ms verfehlt: `sg_hps` ca. 0,86 ms, `sg_kept`, `sg_tsig` bleiben); ruhig 1,08 ms; Pausenmenü 0,94 ms; Szene allein auf b 0,83 vorher, 1,34 nachher (Labor-Rauschen, n=400); `scan_items` 150 bis 180 us, nicht geändert. Das Labor ist auf 60 fps gedeckelt (frame_dt 16,67 ms), das Frame-Ziel hat darum keine Trennschärfe; die 69 ms live sind nicht nachgestellt.
+- 2d171a2 plus diese Änderung ist nur eine Teillösung; der Nachweis steht live bei der Joinerin aus.
+- Nicht belegt: gemeinsame Szene (`repair_the_bridge_pt_2` auf a, beide im Hof) zweimal ungültig, weil b noch in der vorigen Szene stand (pause 5); nicht wiederholt.
+- Regel: `farm_introduction` nie auf b auslösen, solange ein Start-Tag-Gespräch („fainted“) läuft: Vanilla-Absturz ConversationDriver.gml:94, kein Mod-Fehler (Bericht: scratchpad `crash-b-0041-vanilla-conversation.json`, nicht ins Repo).
+- REFINE LATER: ganze Raster als json-String je heißem Takt (Punkt 5); `t2_read_world` nativ 14 bis 15 ms Labor, ca. 100 ms bei ihr (Punkt 6: Zähler/Dirty-Rechtecke, Fakten erst lesen, wenn die Figur sich bewegt); `sg_hps` und `sg_kept` heiß.
+- Sicherung/Rückstellung: Labor 8 gestoppt (PID), Saves aus `~/.cache/mistria-lab8/pre-scenelag2/{a,b}-saves` zurückgespielt und verglichen.
+
+### 07.12.2026 – Uhr der Beitretenden lief rückwärts (Zweig hotfix/clock-rewind, Labor 7)
+- Verdacht: Hängen der Windows-Beitretenden (Figur beim Host eingefroren, kein Absturzbericht, Relay schloss und verband neu). Befund im Labor: Der Verdacht auf Rückwärtssprünge der Uhr stimmt, das Hängen selbst ließ sich nicht nachstellen.
+- Ursache: `mp_read_state` setzte `CLOCK.time = s.clk` bei jedem frischen Host-Text (und bei „gleicher Text wie zuvor“). Der Host-Text ist 0 bis 3 Frames alt, die lokale Uhr läuft in der Zwischenzeit weiter: Sägezahn. Auch bei offenem Menü des Hosts (Uhr steht) wurde sie bei jedem Herzschlag auf dessen älteren Wert zurückgesetzt. Die „Halte“-Prüfung (`mp_host_clk_seen`) hielt nichts.
+- Messung vorher (Labor 7, `mp_lab_clk`, Joinerin, je 45 bis 120 s, Host/Joinerin gehen oder öffnen das Inventar): Intervall 3: 30 % der Bilder ein Schritt zurück (385 bis 2 436 Schritte je Fall, kleinster Schritt -4 bis -5 Spielsekunden, Summe -1 234 bis -7 808), Intervall 6: 217 bis 1 257 Schritte, bis -9/-10 Spielsekunden. Nach vorn je Herzschlag bis 58 Spielsekunden. Alle Fälle mit Host-Menü: weiter Rückwärtsschritte.
+- Hängen nicht nachgestellt: rund 17 Minuten rückwärtslastiger Läufe vorher, 14 Minuten nachher, kein Hängen, keine `t2`/`schedule`-Zeile, Bild max 33 bis 68 ms, Takt max 12 bis 33 ms (einmalig 420 bis 537 ms im ersten Messfenster eines Laufs: Szenenladen vom Tageswechsel davor, kein Rückwärtseffekt). Also keine Aussage, ob der native Zeitplan (t2) bei rückwärts gesetzter Uhr hängt. Die Uhr nicht mehr rückwärts zu setzen nimmt die Möglichkeit.
+- Fix (f0e9967): Die Uhr der Beitretenden geht nie zurück. Ist der Host-Text voraus (`s.clk > CLOCK.time`), wird sie gesetzt. Ist er gleich oder dahinter, hält sie mit dem Zeitstopp des Spiels (`CLOCK.time_stopped`), den `mp_clk_hold` setzt und freigibt; `global.mp_clk_held` merkt, dass der Stopp von der Mod stammt, ein vom Spiel gesetzter Stopp (Eod-Menü) wird nie von uns gelöst. Freigabe sobald sie nicht folgt: anderer Kalendertag, Host schläft (`zz`), eigenes Eod-Menü, Rolle aus/Host, kein Host-Text, `remote.json` weg. `mp_joiner_day_tick` (Tageswechsel, `npcs_time_jump`) und der Schlafsprung des Hosts bleiben unverändert.
+- Messung nachher (gleiche Fälle, Intervall 3 und 6, dazu Joinerin stellt Intervall 3 -> 6 -> 3 um, während der Host geht): Rückwärtsschritte 0 in allen 11 Fällen (Bilder 3 180 bis 7 990 je Fall), Fehler im Spiellog 0, `still` (Uhr steht) 2 311 bis 7 792 je Fall, Abstand Joinerin minus Host -22 bis +38 Spielsekunden (unter einer Spielminute, etwa 0,3 s), `time_stopped` danach frei, Uhr läuft. Tageswechsel mit Schlafen beider (`nextday.sh`): Kalender bei beiden gleich weiter, Uhren 36 470/36 486 und laufen; in diesem Tagesfenster 1 Rückwärtsschritt der Joinerin von -91 Spielsekunden zusätzlich zum Tagesrücksetzen (beabsichtigt, `mp_joiner_day_tick`).
+- Regel: Nie `CLOCK.time` aus einem Netztext zurücksetzen; nur vorwärts, sonst mit dem Zeitstopp des Spiels warten. Eine vom Spiel gesetzte Marke (`time_stopped` durch das Eod-Menü) nie selbst lösen.
+- Messwerkzeug: `mp_lab_clk` (on/off/take, MpLab.gml): Schritte zurück, größter Schritt, Bilder mit Stillstand, längstes Bild.
+- Ungeprüft: Windows-Beitretende (Labor ist Linux, Faktor mehr als 10 zur Live-Joinerin bei Bildzeit), das echte Hängen, Auswirkung des vielen Anhaltens (jedes Herzschlagintervall) auf Dinge, die an `time_stopped` hängen (nur Clock.update und Eod-Menü gefunden), Schlaf der Beitretenden vor dem Host ohne `zz`.
+- Offen: Läuft das Spiel der Beitretenden live weiter hängend, ist die Uhr nicht die Ursache. Dann Hängen mit Log (`log.txt`, `t2`) auf ihrem Rechner aufzeichnen.
+
+### 07.12.2026 – Doppelte Szene bei der Beitretenden (Zweig hotfix/scene-double, Labor 4)
+- Meldung: Brückenszene am Fluss lief nur bei der Joinerin zweimal, danach stand sie fest (Ort 84, Spiel lief weiter). Host sah sie einmal.
+- Ursache (im Labor nachgestellt, Strand-Brücke `repair_the_beach_bridge_pt_1`): `quest_handle_queries` (Spiel, obj_ari.gml:1237-1281) fragt die Quest-Szene jeden Frame an und prüft `scene_history` nie; es setzt dabei jeden Frame `set_idle_simple()` (daher das Festsitzen). Die Beitretenden-Sperre (`mp_scene_hold_*`, MpIntro.gml) lässt ihre Quest auf Stufe 0, bis der Host-Fortschritt kommt. Endet sie zuerst, fragt die Quest die Szene erneut an, `mp_scene_gate` hatte keinen Verlaufs-Test und sagte „go“ (Host steht noch in derselben Szene) -> zweiter Durchlauf.
+- Fix: Gate-Antwort „seen“, wenn die Szene im Verlauf steht und (Auslöser hier oder Quest-Bereich frei). Dann `mp_scene_skip` (kein Start, Quest-Halt `mp_qhold_*` bis zum Fortschritt des Hosts, Halt endet, sobald Szene im Verlauf steht). Zusätzlich ein Logzeile je Start/Annahme/Überspringen: `[scene] start|adopt|skip <name> <warum>` (MpIntro.gml, MpWorld.gml `mp_adopt_scene`).
+- Messung Labor 4 (zwei echte Spiele): vorher bei b zweiter `Running mist scene` nach Ende der ersten (ev/before-b-beachbridge.log, Bild before-b-second-play.png); nachher je Seite genau 1, b bewegt sich frei (tx 156 -> 174), nach Host-Ende Quest Stufe 1 und Halt gelöst. Reihenfolgen: Joinerin zuerst (T1), beide gleichzeitig (T3), Weltkopie und Relay-Abbruch direkt danach (T4), veralteter Auslöser nach spätem Fakt (skip auf beiden Seiten).
+- Regel: Eine Szene, die lokal gelaufen ist oder läuft, wird nie durch Partnersignal, späten Fakt oder Quest-Abfrage neu gestartet (Name + Verlauf).
+- Offen: Host-zuerst und „einer im Menü“ nur über den Code abgedeckt, nicht als eigener Lauf; Auslöser-Pfad vorher nicht gemessen (nur aus dem Code erschlossen).
+
+### 07.12.2026 – Beerenbüsche ernten doppelt (Zweig hotfix/berry-double, Labor 9)
+- Meldung (live 5.2.0-beta4.3.3): Nach der Ernte eines Beerenbuschs kann die Gegenseite ihn nochmals ernten, die Beeren fallen doppelt.
+- Ursache: Ein Busch (`ObjectCategory.Bush`) trägt nur `day_count`; die Ernte setzt ihn auf 0 und wirft `count` Stück (`Interact.gml:223-250`, `day_count = 0` in Zeile 229, reif ab `day_count >= regrow_days`, Zeile 22-24). Büsche standen in keiner Sync-Liste (`mp_grid_snapshot` nahm nur `Crop`, `mp_scan_node_state` nur `snap.crops`), die Gegenseite blieb bei `day_count` 28 und durfte erneut ernten. Basislauf im Labor: Joinerin `dc` 28 nach 3 s.
+- Fix (Commit „berry bush harvest reaches the partner“): `mp_is_crop_like` (Crop oder Bush) in `mp_grid_snapshot`, `mp_node_state_baseline_from`; `mp_scan_node_state` sendet für Büsche `cstate` mit `dc`; `mp_apply_bush_state` setzt `day_count` und das Sprite (auch in nicht aktuellen Räumen); die Ernte läuft durch `mp_harvest_race` (Host gewinnt, Beeren der Gegenseite werden entwertet).
+- Zwei Fehler im Ernte-Rennen, die erst beim Büschetest auffielen (galten schon für Pflanzen): (1) `mp_harvest_drop` wurde in `mp_harvest_race` nicht nach Alter bereinigt, alte Drops der Gegenseite verbrauchten die Menge, ihre echten Beeren blieben (Lauf C3: Host +3 und Joinerin +3 bis +4); (2) Radius 48 px zu klein, Büsche streuen bis ca. 50 px (gemessen 50,6): jetzt `MP_HARVEST_RADIUS` 64.
+- Messung (Labor 9, a Host, b Joinerin, Heidelbeerbusch): Zustand bei b nach 0,12 bis 0,38 s; Gleichzeitig-Rennen 10 Runden, 4 echte Doppeldrücke, Host +3, Joinerin 0, nie doppelt; Raum später betreten und Rückrichtung ok; Wildbeerbusch ok; zwei Büsche kurz nacheinander ok; Wachstum bei b nach 0,22 s. Belege: scratchpad `berry/` (`baseline-A.txt`, `fix-C1.txt`, `fix-C3d.txt`, `fix-D.txt`, `fix-E.txt`).
+- Labor-Hilfen: `mp_lab_bush`, `mp_lab_goto` (MpLab.gml). Regel: Zwei `mmapi.py`-Aufrufe hintereinander sind 50 bis 100 ms auseinander, echte Gleichzeitigkeit nur mit zwei kurz hintereinander geschriebenen `control.json`.
+- Rebase auf `hotfix/scene-lag` 33257c8 (heißer Takt 9 Frames, Knotenstand alle 9 Frames): Läufe D/E und Rennen C3e (8 Runden, 6 mit zweimal „true“) auf dem Rebase-Bau; Joinerin nie doppelt. Einmal (Runde 2) bekam der Host nur 2 statt 3 Beeren: Zweig „we took her drop already“ in `mp_harvest_race` (`ARI.inventory.remove`) zieht eine ab, obwohl er ihr Stück nicht genommen hatte; gilt auch für Pflanzen, offen.
+- REFINE LATER: Glühbeerbusch `ripe` im Labor (Bushes.gml:167); Rennen nur Host gewinnt, die Joinerin sieht ihre Beeren erst nach ca. 0,7 s verschwinden (Item-Takt).
+- 07.12.2026 Labor Beta 4.5, Spur b45-offen (lab/b45-offen, Basis c20f085): F1 Absturz Joinerin nach set_spouse (Haken auf calculate_map_path, bb5c245), F2 Wurf bei Weltabbild (3fcf53c), F3 Geschenk-Rennen addiert Herzen (cd22f43), F4 Kauf ueber die Boerse als Schuld des Hosts (6824f96) behoben und im Labor 4 bestaetigt; F5 Entwurf offen, F6/F7/F16-Rest im Labor nicht pruefbar. Alle vier Fixes liegen in Code, der auch live (b33fd43) steht. Bericht tests/lab/runs/2026-12-07-b45-offen.md.
+- 2026-12-07 Labor Beta 4.5, Spur b45-test2: Funde und Commits: 44de502 (Joiner-Mitbewohnerabgleich, Absturz "No path could be constructed", liveRelevant), 1f31fd3 ("Keep playing alone" bei verbundenem Partner, liveRelevant), d751d3f/bc9f15c (nur Labor). PASS: Geschenk, P2/P5/P4.9, P7, P9, P10, V2/V3/V5. Nicht gelaufen (Zeit): Intro, Title, N3, QL5, W1, NS. Lauf: tests/lab/runs/2026-12-07-b45-test2.md
+- 2026-12-07 Labor 4, Spur b48s-quests (feat/b48-scenes): QS1-QS7(b), Story T1/T2/T4-T6, Brett, Gegenstandsbelohnung, Hinweis, Etappenwechsel in Szene, Partner getrennt, Tageswechsel PASS; QS8 FAIL_FIXED 05e8428 (Fest-Quests nicht mehr synchronisiert, `mp_ql_is_festival`); Hilfe `mp_lab_qc_ev` (37e7caa, 1224ca9). Regeln: nie `player set_inventory_size` über 30 (Absturz InventoryMenu.gml:26), nie `quest start` für erledigte Quest. Bericht tests/lab/runs/2026-12-07-b48s-quests.md.
+- 2026-12-07 Labor 7, Spur b48s-diag (feat/b48-scenes): Diag-Berichte DG1-DG5, game_warn/error, Datenschutz, Relay-Neustart, gemischte Versionen PASS; DG4 (errs leer) und DG5a (Tageswechsel loest hitch/frame aus) FAIL_FIXED 278fe14; bcb3561 entfernt Helfer mp_lab_diag_speed (room_speed ist schreibgeschuetzt, Spiel startete nicht); 78ab750 misst diag_feed (54 us je 0,5 s, ta an 502-523 gegen aus 513: kein Anstieg). K1/K2/K5, CK1, BB1, F3, F4 (Schuld 50), P8 PASS. Offen: ein Platz diag_out.json (Ueberschreiben binnen 3 s), Host-tick-Bericht beim Resync (t_world 351 ms), Joinerin-hitch 600 ms beim Weltabbild, Scrub zu kurz ohne folgendes /, kein echter Windows-Joiner. Bericht tests/lab/runs/2026-12-07-b48s-diag.md.
+- 2026-12-08 Labor 2, Spur b48s-szenen (feat/b48-scenes): ST1-ST6, ST8(b), ST9(a) nachgestellt, ST10-ST12, TP1-TP4, TP5 (Tiefwald), L6a, SD1, Q5a PASS; ST2 FAIL_FIXED bbe73ce (Name im Hinweis, `in_req` bei Ausnahme), Goodbye-Fenster FAIL_FIXED c9de9c8 (Relay hält den Peer ~18 s), TP3 FAIL_FIXED 47160d2 (Ankunft auf Raumausgang warf in den Nachbarraum). Regeln: nie `stone_refinery_pt_2` außerhalb `mines_entry`, nie `goto`/Rollenwechsel in einer Szene, `mp_lab_role` immer mit Argument. Offen: ST7, ST9(b), ST8(a) beide, Q5b, TP5 Stall. Bericht tests/lab/runs/2026-12-07-b48s-szenen.md.
+- 2026-12-08 Spur b48s-merge (feat/b48-scenes, Labor 2): Review-Befunde: (1) fällige Szenen blieben beim Wechsel zum Titel und New Game im selben Prozess stehen und starteten im neuen Spiel, behoben 4b29a83 (`mp_scene_due_load(undefined)` im Titel-Zweig, ersetzt den Vorschlag in MpTitle); (2) gehaltene Szene bei der Joinerin nahm einer Festquest den Fortschritt (Festquests werden nicht synchronisiert), behoben e347ff6 (`mp_scene_hold_copy` behält `quest_to_progress` bei Festquests); (3) war dieselbe Ursache wie (1). Relay-Tests 607 + 18 grün, gmlcheck OK. Rauchtest Labor 2: K1 (Weltkopie 26/26 einmal), K5 (nur der harmlose steam.rs-Fehler), Szene Host zuerst und Joinerin zuerst (Hinweis mit Namen, Angebot, Start auf beiden, je Seite ein Lauf), gemeinsame Quest-Abgabe (Gold einmal auf beiden, Hinweis bei b) PASS. Nicht im Labor prüfbar: der Titelweg (Agent antwortet am Titel nicht; nur gesehen, dass der Zweig ohne Fehler läuft), Festmorgen auf beiden. Absturzregeln (Vanilla, Testfehler): nie `beach_secret` ausserhalb des Strands anfordern (auch nicht per `mp_lab_due`), nie `goto` bei offenem Truhenmenü (StorageMenu.gml:5 expired instance). Version unverändert 5.2.0-beta4.7. Bericht: tests/lab/runs/2026-12-08-crash-beach-secret-offroom.txt (Absturzauszüge).
+
+### 08.12.2026 – Umbenennung in Mistria Together (Zweig feat/rename-550, 5.5.0)
+- Code-Präfix `mt_`/`MT_`, Relay-Projekt `MistriaTogether.Relay`, Programm `mt-relay.exe`; Paketordner `Mistria-Together-*`. Wire-Namen, Dateikanal `momi_mp`, `mp_*` und `Mp*.gml` unverändert (alte Spiele sprechen weiter mit 5.5).
+- Brücke: 5.5.0 packt das Update mit den alten Bündelnamen, damit das 4.7/4.8-Relay es noch annimmt; die Umbenennung der Exe macht das neue Relay danach selbst (Übergabe nach dem Herunterfahren, Autostart und Verknüpfungen werden mitgezogen, alte Exe bleibt, bis nichts mehr auf sie zeigt). Mod-Daten werden aus dem alten Ordner kopiert, nie gelöscht.
+- Abweichung vom Plan: Übergabe nach dem Herunterfahren statt Übernahme im selben Prozess.
+- Namensprüfung: `tools/check-names.sh` (text, names, binary, history); Umbenennungsskript `tools/rename-mt.sh`.
+- Bericht und Laborfälle: `tests/lab/runs/2026-12-08-rename-550.md`.
+
+### 08.12.2026 – Abgabekisten verlieren gleichzeitige Einlagen (Zweig hotfix/tib-merge nach 4.8, Labor 4)
+- Meldung: Quest-Abgabekisten (repair_the_mill, repair_the_bridge) synchronisieren mit `p_tib`. Der Takt sendet den ganzen Kisteninhalt, die Gegenseite überschreibt ohne Schloss: bei gleichzeitigem Einlegen geht eine Einlage dauerhaft verloren.
+- Gemessen vorher (zwei echte Spiele): a 20 Holz und b 30 Stein gleichzeitig: Kisten vertauscht (a nur Stein 30, b nur Holz 20), Rucksäcke trotzdem um 20 und 30 kleiner. a 10 Holz und b 7 Holz: a Kiste 7, b Kiste 10, nie 17, die Kisten bleiben verschieden.
+- Fix (04d02a5, MpProgress.gml, MpManager.gml, MpLab.gml): Der Host ist die Instanz. Die Joinerin schickt nur den Unterschied gegen den letzten bestätigten Stand (`p_tibd`: Gegenstand mit Zahl, plus oder minus, Schlüssel ist die Gegenstandsmarke, Güte bleibt erhalten). Der Host wendet ihn an (`add`/`remove`), schickt zurück, was nicht passt (`p_tibr`, Joinerin bekommt es per `ARI.give_item`), und sendet immer die volle Kiste (`p_tib`), die die Joinerin übernimmt. Vor jedem Überschreiben durch den Host und vor dem Abgeben der Stufe schickt die Joinerin erst ihren offenen Unterschied. Stimmt die Etappe im Ereignis nicht mehr (Stufe geschlossen), kommt alles Positive zurück.
+- Alt gegen neu: neues Zustandsfeld `tibd` (1 = kann `p_tibd`), wie `nsy`/`mver` gelesen. Joinerin mit neuem Stand und altem Host (kein `tibd`) sendet wie bisher das ganze `p_tib`; ein alter Joiner sendet an einen neuen Host das ganze `p_tib`, und der Host überschreibt wie in 4.8 (letzter Schreiber gewinnt, bekannte Lücke nur für diese Paarung).
+- Messung nachher (Bericht `tests/lab/runs/2026-12-08-tib-fix.md`): T1 gleichzeitig 5/5 ohne Verlust, T2/T3 einzeln, T4 Kiste voll (b bekommt 9 Samen zurück) und Stufe schließt beim Legen (5 Holz zurück), T5 Abgabe (Gold einmal -1000, beide fertig), T6 halbe Kiste über Speichern und Neustart gleich, T7 nur im Nachbau (`mp_lab_tibd false`).
+- Regel: Gemeinsam beschreibbare Inhalte nie als ganzen Zustand überschreiben, immer Unterschied gegen den letzten gemeinsamen Stand an die Instanz (Host) schicken. Nie tausende Stück auf einmal ins Labor geben (`give_item` über die Rucksackgröße wirft sie auf den Boden, ein `isp` über 1 MiB stoppt den Ereignisstrom).
+- Ungeprüft: Kistenfenster auf dem Bildschirm, echtes altes 4.8-Binär (Windows), gleichzeitige Entnahme desselben Gegenstands (könnte doppelt in beide Rucksäcke gehen, kein Verlust).
+- REFINE LATER: Hinweis (Toast) bei zurückgegebenen Gegenständen; zu große Ereignisse (`isp` > 1 MiB) zerlegen statt den Strom zu stoppen; Zusammenführung mit spike/ext-road (eigener Delta-Abgleich derselben Kisten, `tibc`).
+
+### 08.12.2026 – Laborlauf Beta 4.9 (int/5.2-beta4.9, Labor 8)
+- Bericht `tests/lab/runs/2026-12-08-b49.md`: TB-M (echtes Kistenmenü, gleichzeitig, Rückgabe `tibd_back`/`tibr_got` 1/1), TB-1, RL-1 (17 Runden, kein "player_id already in use"), K1, K5, K8 bestanden; kein Mod-Fehler, nichts geändert.
+- Befunde: Menüanzeige hinkt dem Partner 0,6 bis 2 s nach (Daten stimmen). Ansehen der Brett-Quest (+20) wird erst nach dem Tageswechsel-Autospeichern verbucht: Laden des Tageswechselstands zeigt 52 statt 72, gleich auf beiden Seiten; Vergleich mit dem Spiel allein offen.
+- Regel Labor: `e` wählt in Caldarus-Gesprächen und Tutorials nichts, dort Mausklick (Antwort 1, Next, Close). Den Titelweg Co-op braucht gestartete Relays (`lab.sh relay`), sonst "Co-op helper isn't running". `log.txt` vor dem Neustart sichern.
+- REFINE LATER: Ansehen vor dem Autospeichern verbuchen (falls das Spiel allein es auch anders macht).
+
+### 08.12.2026 – release/1.0 angelegt (S01, Labor 7)
+- `release/1.0` zweigt von `feat/rename-550` (5.5.0) ab, nicht von 4.8 (4.8 und 4.9 sind live). `feat/v6-ingame` wurde mit `tools/rename-mt.sh prefix` auf einem Hilfszweig umbenannt und eingemergt. Ein direkter Merge gab 31 Konflikte; der umbenannte Verzweigungspunkt wurde per `-s ours` in beide Seiten gemergt, danach blieben 3 echte Konflikte (`MpManager.gml`, `MpLab.gml`, `BESTANDSAUFNAHME.md`).
+- Geprüft: gmlcheck 28 Dateien, check-names 0/0, `make -C native/net test`, `dotnet test` 662 + 18. Rauchtest Labor 7: Titel, Koop verbunden (Mod 5.5.0), Brettquest 1550 auf 1590 bei beiden, Tageswechsel, Errors=0, `sleep_gate` und `joiner_day` in `perf.job_us`.
+- Befunde: der Tageswechsel lief zweimal (Sommer 10 auf 12), sehr wahrscheinlich blind gesendete `e` auf dem Bett ("Requesting sleep"), Laborartefakt, nicht weiter untersucht. Der Labor-Spielstand von b enthält `mt_xf_herb` (Rest des ext-Spikes): ERROR-Zeilen beim Laden, nicht aus `release/1.0`.
+- Regel Labor: kein blindes `e` auf dem Bett; `Escape` ohne Popup öffnet das Inventar und friert die Uhr ein.
+- REFINE LATER: `mp_lab_prof take` liefert "off" ohne vorheriges Einschalten (Jobs stehen trotzdem in `mp_lab_session`).

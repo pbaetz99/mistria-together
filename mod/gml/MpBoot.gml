@@ -1,9 +1,9 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro DEULO_MP_VERSION "5.2.0-beta3.2"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.0"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
-function __deulo_multiplayer_runtime() {
-    if (global[$ "__deulo_multiplayer"] == undefined) {
-        global.__deulo_multiplayer = {
+function __mt_runtime() {
+    if (global[$ "__mt"] == undefined) {
+        global.__mt = {
             registered:    undefined,
             hooks:         undefined,
             installed:     undefined,
@@ -26,57 +26,80 @@ function __deulo_multiplayer_runtime() {
             tflow:         undefined,
         };
     }
-    return global.__deulo_multiplayer;
+    return global.__mt;
 }
 
-function deulo_multiplayer_register() {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_register() {
+    var _rt = __mt_runtime();
     if (_rt.registered != undefined) { return; }
     _rt.registered = true;
-    mmapi_register(deulo_multiplayer_frame);
+    mmapi_register(mt_frame);
 }
 
-function deulo_multiplayer_install() {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_install() {
+    var _rt = __mt_runtime();
     if (_rt.installed != undefined) { return; }
     _rt.installed = true;
-    deulo_multiplayer_config_ensure_loaded();
-    deulo_mp_write_control();
+    mt_config_ensure_loaded();
+    mt_write_control();
 }
 
-function deulo_multiplayer_frame() {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_frame() {
+    var _rt = __mt_runtime();
     var _now_us = get_timer();
     var _dt_us  = _now_us - (_rt[$ "pf_last"] ?? _now_us); // frame time for the "pf" figures (mp_perf_due)
     _rt.pf_last = _now_us;
-    try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MOMI-MP] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
-    mp_update_tick(); // update toasts (MpPresence.gml): Solo too, before the role check, self-throttled
+    var _t = _now_us; // the "f_*" job timers below show where a frame's own cost goes (mp_lab_prof)
+    if (_rt[$ "prof"] != undefined) { mp_prof_add("frame_dt", _dt_us); }
+    if (_rt[$ "clkp"] != undefined) { mp_lab_clk_frame(_rt.clkp, _dt_us); }
+    if (global[$ "mp_lab_rec"] != undefined) { mp_lab_rec_frame(); }
+    try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MT] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
+    mp_job_done("f_chests", _t); _t = get_timer();
+    mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
-    deulo_mp_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
-    if (instance_exists(obj_ari)) { deulo_mp_restore_role(); deulo_mp_backup_due(); }
-    deulo_mp_menu_redraw_tick();
+    mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
+    mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
+    mp_job_done("f_pre", _t); _t = get_timer();
+    if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
+    mt_menu_redraw_tick();
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
-    if (deulo_mp_role() == "off") { mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    mp_job_done("f_role", _t);
+    if (mt_role() == "off") { mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
 
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
     _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
     _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
     _rt.lab_fm = max(_rt[$ "lab_fm"] ?? 0, _dt_us); // longest frame since the lab last asked (mp_lab_session)
+    _t = get_timer();
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
+    mp_job_done("f_collide", _t); _t = get_timer();
     mp_sample();
+    mp_job_done("f_sample", _t); _t = get_timer();
     mp_bed_side_tick();
     mp_bed_wait_tick();
+    mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
     mp_indicator_tick();
+    mp_job_done("f_tags", _t);
     _rt.fc += 1;
+    _t = get_timer();
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
+    mp_job_done("f_npc", _t); _t = get_timer();
+    if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
-    if (_rt.fc % deulo_mp_sync_interval() == 0) {
+    mp_job_done("f_intro", _t); _t = get_timer();
+    mp_store_reroll(); // the guest's shops show the host's goods (MpWorld.gml)
+    mp_job_done("f_store", _t);
+    if (_rt.fc % mt_sync_interval() == 0) {
         var _t0 = get_timer();
         mp_progress_tick(); // MP_PROGRESS_HOOK
+        mp_job_done("t_progress", _t0); _t = get_timer();
         mp_tick();
+        mp_job_done("t_tick", _t); _t = get_timer();
         mp_world_tick();
+        mp_job_done("t_world", _t); _t = get_timer();
         mp_marriage_tick();
+        mp_job_done("t_marriage", _t);
         // cost of this tick in microseconds, for the lab (mp_lab_session reads and resets max/sum)
         var _us = get_timer() - _t0;
         _rt.tick_us     = _us;
@@ -88,22 +111,23 @@ function deulo_multiplayer_frame() {
         _rt.pf_tm       = max(_rt[$ "pf_tm"] ?? 0, _us);
     }
     // Phase 7, not 0: the status-file read must not land on a frame that also runs a tick (frames at multiples of the interval).
-    var _chk = _rt.fc % DEULO_MP_UNFOCUS_FRAMES == 7;
+    var _chk = _rt.fc % MT_UNFOCUS_FRAMES == 7;
     var _tu  = _chk ? get_timer() : 0;
-    deulo_mp_unfocus_tick(_chk);
+    mt_unfocus_tick(_chk);
     if (_chk) { mp_presence_poll(); mp_job_done("partner_up", _tu); } // the one read of the status file; mp_partner_connected uses its state
+    mp_job_done("f_all", _now_us); // our whole share of this frame (from the first line; the game's own work is frame_dt minus this)
 }
 
-function deulo_multiplayer_register_callbacks() {
-    var _rt = __deulo_multiplayer_runtime();
+function mt_register_callbacks() {
+    var _rt = __mt_runtime();
     if (_rt.hooks != undefined) { return; }
     _rt.hooks = true;
 
-    mmapi_filter("local.missing", deulo_mp_local_missing);
+    mmapi_filter("local.missing", mt_local_missing);
     mmapi_override("object.interact", mp_bed_interact);
     mmapi_guard("furniture.place_guard", mp_chests_guard);
-    mmapi_on("ui.menu_opened", deulo_mp_on_menu_opened);
-    mmapi_on("ui.menu_closed", deulo_mp_on_menu_closed);
+    mmapi_on("ui.menu_opened", mt_on_menu_opened);
+    mmapi_on("ui.menu_closed", mt_on_menu_closed);
     // Instant sync (MpHooks.gml): they only mark an area dirty. Not in requires_hooks: an older MOMI lacks them, the polls stay as the net.
     mmapi_filter("npc.heart_points", mp_hook_npc_heart);  // Npc.gml add_heart_points top
     mmapi_on("npc.gift_received", mp_hook_npc_gift);      // par_NPC.gml receive_gift top
@@ -112,11 +136,12 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_on("dialogue.conversation_finished", mp_hook_conversation); // ConversationDriver.finish_conversation end
     mmapi_guard("crafting.pay_component_costs", mp_hook_craft_guard); // Recipe.gml pay_component_costs top
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
-    mmapi_modsave_register(DEULO_MP_MOD, deulo_mp_modsave_data, deulo_mp_modsave_load);
-    mmapi_register(deulo_multiplayer_install);
+    mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
+    mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
+    mmapi_register(mt_install);
     mp_lab_register();
 }
 
-mmapi_mod_declare("deulo_multiplayer", DEULO_MP_VERSION);
-deulo_multiplayer_register();
-deulo_multiplayer_register_callbacks();
+mmapi_mod_declare(MT_MOD, MT_VERSION);
+mt_register();
+mt_register_callbacks();

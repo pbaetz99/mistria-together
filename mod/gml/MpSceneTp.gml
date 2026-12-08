@@ -1,0 +1,110 @@
+// Scene wait offer: while one player is held at a shared scene until the other arrives (MpIntro), the other one,
+// when free, is offered a trip to the waiting player. The warp is the game's own taxi; once she stands in the
+// room the existing wait logic (mp_scene_partner_here) lets the scene start on both, nothing else to do.
+
+#macro MP_SCENETP_DEBOUNCE_US 5000000    // free this long before the offer shows
+#macro MP_SCENETP_REMIND_US   120000000  // "Later" (or a text-only hint) is repeated after this long while the wait lasts
+#macro MP_SCENETP_COORD_MAX   16384      // sanity bound for the partner's position (room pixels)
+#macro MP_SCENETP_SPOT_OFFSET 16         // land this far beside the waiting player
+
+global.mp_scene_tp = global[$ "mp_scene_tp"] ?? { p: undefined, since: undefined, quiet_until: 0, shown: false };
+
+// The scene this player is held at for the partner ("" = not waiting). Sent as "sw" in the state (MpManager).
+function mp_scene_tp_waiting() {
+    if (!instance_exists(obj_ari) || mp_scene_id() != "") { return ""; }
+    var _st = global.mp_scene;
+    if (_st.wait != "" && _st.wait_loc == CURRENT_LOCATION_ID) { return _st.wait; }
+    var _hs = global.mp_qhold_box.hs;
+    for (var _i = 0; _i < array_length(_hs); _i++) { if (!_hs[_i].seen) { return _hs[_i].sc; } }
+    // A due scene counts only once the due step saw her in the room, free, and the gate said "wait" (or it was just refused):
+    // standing in a room with a due scene alone is not waiting.
+    var _d = mp_scene_due_here();
+    return (_d != undefined && global.mp_due_box.told == _d.sc) ? _d.sc : "";
+}
+
+// Place the button may lead to: a known, ordinary overworld or indoor location (no mine, no dynamic interior, no locked area).
+// The partner's numbers are checked here, before they reach the taxi.
+function mp_scene_tp_can_go(_p) {
+    var _loc = _p[$ "location_id"];
+    if (!mt_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return false; }
+    if (!mt_is_number(_p[$ "x"]) || !mt_is_number(_p[$ "y"])
+        || _p.x < 0 || _p.y < 0 || _p.x > MP_SCENETP_COORD_MAX || _p.y > MP_SCENETP_COORD_MAX) { return false; }
+    if (_p[$ "swd"] == true || _loc == LocationId.Dungeon || is_dungeon_room(LOCATIONS[_loc].gm_room)) { return false; }
+    return !(_loc == LocationId.DeepWoods && !world_mod_enabled(WorldMod.ThornyStairs));
+}
+
+function mp_scene_tp_place(_loc) {
+    // the partner's number, unchecked on the text-only path
+    if (!mt_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return mt_str("scene_tp_place_unknown"); }
+    var _l = LOCATIONS[_loc];
+    if (_loc == LocationId.Farm || _l.map_location == LocationId.Farm) { return string(ARI.farm_name); }
+    var _n = (_l.name != undefined) ? local_get(_l.name) : undefined;
+    if (_n == undefined || _n == "MISSING NAME") {
+        var _h = LOCATIONS[_l.map_location];
+        _n = (_h != undefined && _h.name != undefined) ? local_get(_h.name) : undefined;
+    }
+    return (_n == undefined || _n == "MISSING NAME") ? mt_str("scene_tp_place_unknown") : string(_n);
+}
+
+// Every 30 frames (mp_presence_poll).
+function mp_scene_tp_tick() {
+    var _t = global.mp_scene_tp;
+    var _p = global[$ "mp_partner"];
+    var _on = mt_role() != "off" && is_struct(_p) && is_string(_p[$ "sw"]) && _p.sw != "" && _p[$ "zz"] != true
+        && mt_is_number(_p[$ "location_id"]) && _p.location_id != CURRENT_LOCATION_ID;
+    if (!_on) {
+        if (_t.p != undefined) { _t.p.close(); _t.p = undefined; } // her wait ended, or she left
+        _t.since = undefined;
+        _t.quiet_until = 0;
+        _t.shown = false;
+        return;
+    }
+    if (_t.p != undefined) { return; }
+    if (!mp_mar_idle() || mp_presence_blocked() || mp_asleep()) { _t.since = undefined; return; }
+    var _now = get_timer();
+    if (_t.since == undefined) { _t.since = _now; }
+    if (_now - _t.since < MP_SCENETP_DEBOUNCE_US || _now < _t.quiet_until) { return; }
+    _t.quiet_until = _now + MP_SCENETP_REMIND_US;
+    // A popup pauses the game (and so her clock, MpManager), so it opens once per wait; the reminders are toasts.
+    if (_t.shown || !mp_scene_tp_can_go(_p)) {
+        mp_presence_toast_text(mt_tr("scene_tp_body", [mt_partner_name(), mp_scene_tp_place(_p.location_id)]));
+        return;
+    }
+    _t.shown = true;
+    // Left (Esc) = later, right (E) = go: a stray Esc never moves her.
+    _t.p = mp_presence_popup(
+        mt_str("scene_tp_title"), mt_tr("scene_tp_body", [mt_partner_name(), mp_scene_tp_place(_p.location_id)]),
+        mt_str("scene_tp_later"), mp_scene_tp_later, undefined,
+        mt_str("scene_tp_go"), mp_scene_tp_go, undefined);
+}
+
+function mp_scene_tp_later() {
+    global.mp_scene_tp.p = undefined;
+}
+
+// Check the partner's state again (it may have changed while the popup was open), then take the game's own taxi.
+function mp_scene_tp_go() {
+    global.mp_scene_tp.p = undefined;
+    var _p = global[$ "mp_partner"];
+    if (!is_struct(_p) || !is_string(_p[$ "sw"]) || _p.sw == "" || !mp_scene_tp_can_go(_p) || _p.location_id == CURRENT_LOCATION_ID
+        || TAXI.is_traveling() || MIST.is_running()) { return; }
+    goto_location_id(_p.location_id, false)
+        .set_exact_position(_p.x, _p.y)
+        .set_arrival_callback(mp_scene_tp_arrive, [_p.x, _p.y]);
+}
+
+// The room is built and the new grid is in place: stand beside her on a free tile. Her spot outside this room's grid
+// (stale or wrong numbers) means the game's own arrival spot.
+function mp_scene_tp_arrive(_x, _y) {
+    if (!instance_exists(obj_ari) || GRID == undefined) { return; }
+    var _spot = undefined;
+    if (GRID.try_node_index_for_room_position(_x, _y) != undefined) {
+        _spot = mp_safe_room_position_near(_x + MP_SCENETP_SPOT_OFFSET, _y, true) ?? { x: _x, y: _y };
+    } else {
+        var _d = TAXI.resolve_player_position();
+        _spot = { x: _d.position.x, y: _d.position.y };
+    }
+    obj_ari.x = _spot.x;
+    obj_ari.y = _spot.y;
+    CAMERA.follow_instance_instant(obj_ari);
+}

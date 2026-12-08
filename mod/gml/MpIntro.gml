@@ -3,15 +3,23 @@
 //   counts for both, a skip skips both. An event applies only on the same scene, on the line before it (own
 //   counter n-1) and while the textbox waits for input; anything else is dropped, no queue. Whoever is behind
 //   reads at their own pace and is carried along again once the other one waits.
-// - Gate: while the partner is connected, a scene from a trigger object or a quest area does not start for one
-//   player alone. It waits ("Waiting for {}...") and starts on both once the partner is here. A trigger is re-armed;
-//   a quest area is switched off for the quest check meanwhile (mp_qhold_*), so the player stays free. Any other
-//   start (talk, seal, statue) cannot wait safely; it still pulls in the partner when she is here.
+// - Gate: in a co-op session (role host or join) no scene starts for one player alone, connected or not. It waits
+//   ("Waiting for {}...", or "{} is not connected...") and starts on both once the partner stands in the room. The
+//   player is never held: she walks on, and walking away is the way out. Three ways to wait, one gate:
+//   a trigger object is re-armed; a quest area is switched off for the quest check meanwhile (mp_qhold_*); any other
+//   start (talk, seal, statue, key door) cannot be asked for again, so it is remembered as a due scene and started
+//   by the mod (mp_scene_due_*). Left alone (docs/PLAN-SCENES-TOGETHER.md): solo play, the intro and the own pet,
+//   bed, pass-out and dreams (the bed rule covers the night), the own wedding and child, own festival results and
+//   dates, the mine, and what the game starts with run_scene outside MP_DIRECT_SCENES.
 // - Hold: on the joiner, a scene the host runs too leaves the shared changes (quest progress, purse, hearts) to
 //   the host's copy, which syncs them; doing them twice would count them twice.
 // Character creation (between prologue and day_zero) runs outside any scene, so it stays per player.
 
 #macro MP_SOLO_SCENES      ["pet_dream", "pet_arrival", "bathhouse"]  // own pet choice; a paid bath
+// bed, pass-out, own wedding morning, own child: the bed and the wake-up start them and go on only when they ran
+#macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery"]
+// story scenes the game starts with run_scene, past request_scene (obj_pq_door, obj_pq_dragon_forge, obj_fire_trigger)
+#macro MP_DIRECT_SCENES    ["priestess_quarters_pt_2", "unlock_pq_ne", "destroy_vines_eastern_road", "narrows_secret", "beach_secret"]
 #macro MP_SCENE_GO_FRAMES  600   // how long a remote start may wait for a menu to close here
 #macro MP_SCENE_TOAST_DUCK 600   // the same waiting toast at most every 10 s (InfoToastsMenu.gml:20-25)
 
@@ -20,8 +28,10 @@ function mp_scene_new_state() {
         f: 0, conn_f: 0, conn: false,
         sc: "", line: undefined, n: 0, ask: false, skipped: false, want_skip: false,
         wait: "", wait_loc: -1,
+        in_req: false,
         go: undefined,
         hold: undefined,
+        skip_f: -9999,
     };
 }
 global.mp_scene = mp_scene_new_state();
@@ -36,10 +46,11 @@ function mp_scene_driver() {
     return MIST.runtime.blackboard.get("driver");
 }
 
-// Partner state while the relay reports a peer (checked twice a second).
+// Partner state while the relay reports a peer (checked twice a second). A goodbye (Solo, Back to title) counts at
+// once: the relay keeps the peer for about 18 s, and a scene must not start "on both" with someone who has left.
 function mp_scene_partner() {
     var _st = global.mp_scene;
-    if _st.f >= _st.conn_f { _st.conn_f = _st.f + 30; _st.conn = mp_partner_connected(); }
+    if _st.f >= _st.conn_f { _st.conn_f = _st.f + 30; _st.conn = mp_partner_connected() && !mp_presence_state().bye; }
     return _st.conn ? global.mp_partner : undefined;
 }
 
@@ -52,7 +63,38 @@ function mp_scene_install() {
     global.mp_scene = mp_scene_new_state();
     MIST.__mp_request_scene = MIST.request_scene;
     MIST.request_scene = method(MIST, mp_scene_request);
-    show_debug_message("[MOMI-MP] scene gate on (request_scene wrapped)");
+    MIST.__mp_run_scene = MIST.run_scene;
+    MIST.run_scene = method(MIST, mp_scene_run);
+    show_debug_message("[MT] scene gate on (request_scene wrapped)");
+}
+
+// The game's own request_scene; in_req lets its run_scene pass mp_scene_run. A throw (a scene whose actors are not in
+// this room) clears in_req and goes on, so the direct scenes stay gated.
+function mp_scene_start_raw(_sc) {
+    var _st = global.mp_scene;
+    _st.in_req = true;
+    var _ok = false;
+    try { _ok = MIST.__mp_request_scene(_sc); } catch (_e) { _st.in_req = false; throw _e; }
+    _st.in_req = false;
+    return _ok;
+}
+
+// run_scene, called by the game directly: the named story scenes take the gate, everything else passes
+// (request_scene's own call, a queued chain, dates, intro, arena, crafting, pass-out). A scene that may start
+// starts through the game's run_scene as before (no queue); a failing gate lets it start.
+function mp_scene_run(_scene) {
+    if global.mp_scene.in_req || !array_contains(MP_DIRECT_SCENES, _scene) { return MIST.__mp_run_scene(_scene); }
+    var _gate = "";
+    try {
+        _gate = mp_scene_gate(_scene);
+        if _gate == "wait" { mp_scene_wait(_scene); return; }
+    } catch (_e) {
+        _gate = "";
+        mp_prog_err("scene_gate", _e);
+    }
+    MIST.__mp_run_scene(_scene);
+    show_debug_message("[scene] start " + _scene + (_gate == "go" ? " both" : " alone"));
+    if _gate == "go" { mp_emit_event({ k: "sgo", sc: _scene }); }
 }
 
 // Never throws into the game's caller: a failing gate lets the scene start as usual.
@@ -62,34 +104,47 @@ function mp_scene_request(_scene) {
     try {
         _gate = mp_scene_gate(_scene);
         if _gate == "wait" { mp_scene_wait(_scene); return false; }
+        if _gate == "seen" { mp_scene_skip(_scene); return false; }
         if _gate == "go" { _q = mp_scene_quest_hit(_scene); }
     } catch (_e) {
         _gate = "";
         mp_qhold_release(); // a half-made hold must not outlive the failed gate
         mp_prog_err("scene_gate", _e);
     }
-    var _ok = MIST.__mp_request_scene(_scene);
+    var _ok = mp_scene_start_raw(_scene);
+    show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
-        mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : undefined });
-        show_debug_message("[MOMI-MP] scene " + _scene + " starts on both");
+        var _due = mp_scene_due_find(_scene); // a due scene carries the quest its first request named
+        mp_emit_event({ k: "sgo", sc: _scene, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
+        show_debug_message("[MT] scene " + _scene + " starts on both");
     }
     return _ok;
 }
 
-// "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner comes.
+// "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner is here,
+// "seen" = played already, nothing starts. In a session there is no start for one player alone: a partner who is
+// away or not connected means "wait" (mp_scene_wait picks how).
 function mp_scene_gate(_sc) {
-    if deulo_mp_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
-    if array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) { return ""; }
+    if mt_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
+    if array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return ""; }
     var _c = CUTSCENES.get(_sc);
-    if _c == undefined || _c.can_repeat || _c.when_sleeping || _c.ends_day { return ""; }
-    if _c.trigger != undefined && _c.trigger.manually_activated { return ""; } // festival results: never re-spawned
-    if ARI.end_of_day_status != undefined || CURRENT_LOCATION_ID == LocationId.Dungeon { return ""; }
+    if _c == undefined || _c.when_sleeping { return ""; } // dreams: the night starts with both in bed, each game plays its own
+    // A festival result or festival date: every player has an own one, spawned by hand and never again
+    // (Festivals.gml:222-250). With a quest area it is a story scene (repair_haydens_barn_pt_1) and waits.
+    if _c.trigger != undefined && _c.trigger.manually_activated && mp_scene_quest_hit(_sc) == undefined { return ""; }
+    if ARI.end_of_day_status != undefined || CURRENT_LOCATION_ID == LocationId.Dungeon { return ""; } // the mine is per player
+    // Played here already: a late quest check or a stale trigger must not start it again. The game's quest check
+    // asks without looking at the history (obj_ari.gml:1237-1281), and the joiner's quest stays on this task until
+    // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
+    if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
     var _p = mp_scene_partner();
-    if _p == undefined { return ""; } // alone: plays as usual
-    if mp_scene_partner_here(_p, _sc) { return "go"; }
-    // A trigger object waits by being re-armed, a quest area by switching its quest check off (mp_qhold_begin).
-    // A talk leaves its NPC frozen (T2r.gml:1075-1079), a seal or statue has already paid: those cannot wait.
-    return (mp_scene_trigger_here(_sc) || mp_scene_quest_wait(_sc)) ? "wait" : "";
+    return (_p != undefined && mp_scene_partner_here(_p, _sc)) ? "go" : "wait";
+}
+
+// Played for good, or (a scene that repeats, like a festival morning) played today (Mist.gml:288-292).
+function mp_scene_played(_sc) {
+    var _c = CUTSCENES.get(_sc);
+    return (_c != undefined && _c.can_repeat) ? MIST.scenes_played_today.contains(_sc) : MIST.scene_history.contains(_sc);
 }
 
 // Partner is in this room, awake, and either outside a scene or in this one.
@@ -128,13 +183,18 @@ function mp_scene_in_area(_t) {
 }
 
 // Only the quest check itself may be held: the player stands free inside the area (the check runs in these two
-// states, AriFsm.gml:157, 4233) with no talk open, and no scene has just ended. The last one matters because the
-// game sets arbitrary_quest_to_progress even when the scene was refused (obj_ari.gml:1273) and Mist.gml:518-523
-// would pay it out with that scene's end.
+// states, AriFsm.gml:157, 4233) with no talk open. A scene that has just ended does not matter any more: the game
+// sets arbitrary_quest_to_progress even when the scene was refused (obj_ari.gml:1273) and Mist.gml:518-523 would
+// pay it out with that scene's end, which mp_qhold_vetoes stops.
 function mp_scene_quest_wait(_sc) {
+    if mp_scene_quest_hit(_sc) == undefined || ANCHOR.get_menu(Menu.Textbox) != undefined { return false; }
+    return mp_scene_quest_free(_sc);
+}
+
+// The quest check is what asks: its task names _sc here and the player stands free inside the area.
+function mp_scene_quest_free(_sc) {
     var _hit = mp_scene_quest_hit(_sc);
-    if _hit == undefined || global.mp_qhold_box.h != undefined // one hold at a time: two would re-ask each other every frame
-        || MIST.last_cutscene != undefined || ANCHOR.get_menu(Menu.Textbox) != undefined { return false; }
+    if _hit == undefined { return false; }
     var _s = obj_ari.fsm.current_state_id();
     return (_s == PlayerState.Default || _s == PlayerState.MountDefault) && mp_scene_in_area(_hit.t);
 }
@@ -143,38 +203,64 @@ function mp_scene_quest_wait(_sc) {
 // itself after asking (obj_cutscene_trigger.gml:22-24); mp_scene_rearm puts it back.
 function mp_scene_wait(_sc) {
     var _st = global.mp_scene;
-    var _hit = mp_scene_trigger_here(_sc) ? undefined : mp_scene_quest_hit(_sc);
-    if _hit != undefined {
-        mp_qhold_begin(_hit, _sc);
-        show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner (quest area held)");
-    } else if _st.wait != _sc || _st.wait_loc != CURRENT_LOCATION_ID {
-        _st.wait = _sc;
-        _st.wait_loc = CURRENT_LOCATION_ID;
-        show_debug_message("[MOMI-MP] scene " + _sc + " waits for the partner");
+    if mp_scene_trigger_here(_sc) {
+        if _st.wait != _sc || _st.wait_loc != CURRENT_LOCATION_ID {
+            _st.wait = _sc;
+            _st.wait_loc = CURRENT_LOCATION_ID;
+            show_debug_message("[MT] scene " + _sc + " waits for the partner");
+        }
+    } else if mp_scene_quest_wait(_sc) {
+        mp_qhold_begin(mp_scene_quest_hit(_sc), _sc);
+        show_debug_message("[MT] scene " + _sc + " waits for the partner (quest area held)");
+    } else {
+        mp_scene_due_add(_sc);
     }
-    if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-        create_notification(ANCHOR.wrap_for_local(deulo_mp_tr("scene_waiting", [deulo_mp_partner_name()])), MP_SCENE_TOAST_DUCK);
-    }
+    mp_scene_wait_toast();
 }
 
-// A held trigger scene is armed again once the player steps out of its area, or at once when the partner is here.
+// The same text at most every 10 s. Not connected: the scene waits all the same, the text says why.
+function mp_scene_wait_toast() {
+    if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
+    var _text = (mp_scene_partner() != undefined)
+        ? mt_tr("scene_waiting", [mt_partner_name()])
+        : mt_tr("scene_waiting_off", [mp_presence_name() ?? mt_partner_name_start()]); // the name is remembered after a drop
+    create_notification(ANCHOR.wrap_for_local(_text), MP_SCENE_TOAST_DUCK);
+}
+
+// Refused, played already: nothing starts. A quest area is switched off for the quest check like a wait, so the
+// player stays free (the check would freeze her every frame, AriFsm.gml:157) until the quest moves on or she leaves.
+function mp_scene_skip(_sc) {
+    var _st = global.mp_scene;
+    var _hit = mp_scene_trigger_here(_sc) ? undefined : mp_scene_quest_hit(_sc);
+    if _hit != undefined { mp_qhold_begin(_hit, _sc, true); }
+    if _st.f - _st.skip_f > 300 { show_debug_message("[scene] skip " + _sc + " already played here"); }
+    _st.skip_f = _st.f;
+}
+
+// A held trigger scene is armed again once the player steps out of its area (walking in again asks again), or at
+// once when the partner is here.
 // Leaving the room drops it: the room start spawns the trigger again (Mist.gml:446-455).
 function mp_scene_rearm() {
     var _st = global.mp_scene;
     if _st.wait == "" || _st.f % 30 != 0 { return; }
     if !instance_exists(obj_ari) || CURRENT_LOCATION_ID != _st.wait_loc || mp_scene_id() == _st.wait
-        || MIST.scene_history.contains(_st.wait) { _st.wait = ""; return; }
+        || mp_scene_played(_st.wait) { _st.wait = ""; return; }
     if MIST.is_running() { return; }
     var _tr = CUTSCENES.get(_st.wait).trigger;
     if _tr == undefined || mp_scene_trigger_here(_st.wait) { return; }
     var _b = _tr[$ "bbox"] ?? [0, 0, room_width() div 8, room_height() div 8];
     var _inside = point_in_rectangle(obj_ari.x, obj_ari.y, _b[0] * 8, _b[1] * 8, _b[2] * 8, _b[3] * 8);
-    // still inside: only once the partner is here, or gone (then it plays alone)
-    if _inside && mp_scene_partner() != undefined && mp_scene_gate(_st.wait) != "go" { return; }
+    // still inside: only once the partner is here
+    if _inside && mp_scene_gate(_st.wait) != "go" { return; }
     if MIST.check_cutscene_eligible(_st.wait) { MIST.spawn_trigger(_st.wait); }
 }
 
 function mp_intro_on_go(_ev) {
+    // Trust boundary: a scene the gate would never hold back is never started by the partner either (and a non-string would throw every frame).
+    var _sc = _ev[$ "sc"];
+    if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
+    var _c = CUTSCENES.get(_sc);
+    if _c == undefined || _c.when_sleeping { return; }
     global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], t: MP_SCENE_GO_FRAMES };
 }
 
@@ -185,21 +271,26 @@ function mp_scene_go_tick() {
     if _g == undefined { return; }
     _g.t -= 1;
     if _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && CURRENT_LOCATION_ID != _g.loc) {
+        show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room")));
         _st.go = undefined;
         return;
     }
     if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined { return; }
     _st.go = undefined;
     var _c = CUTSCENES.get(_g.sc);
-    if _c == undefined || (MIST.scene_history.contains(_g.sc) && !_c.can_repeat) { return; }
+    if _c == undefined || mp_scene_played(_g.sc) {
+        show_debug_message("[scene] skip " + _g.sc + " partner start, already played here");
+        return;
+    }
     with obj_cutscene_trigger { if self.cutscene == _g.sc { instance_destroy(); } } // would play it again afterwards
     mp_qhold_release(); // the partner's start replaces our own wait for this scene
     obj_ari.set_idle_simple();
-    MIST.__mp_request_scene(_g.sc);
+    mp_scene_start_raw(_g.sc);
+    show_debug_message("[scene] start " + _g.sc + " partner");
     // a quest-area scene progresses its quest when it ends (obj_ari.gml:1276-1278, Mist.gml:518-523)
     var _q = is_string(_g.q) ? QUEST_LOG.active.get(_g.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
-    show_debug_message("[MOMI-MP] scene " + _g.sc + " started with the partner");
+    show_debug_message("[MT] scene " + _g.sc + " started with the partner");
 }
 
 // ---------------------------------------------------------------- quest-area hold
@@ -209,26 +300,48 @@ function mp_scene_go_tick() {
 // player moves on. The target lives in QUESTS (Setup.gml:185, once per process, longer than any Mist), so the
 // change must never survive its reason: mp_qhold_begin and mp_qhold_release are the only two writers, the box
 // outlives mp_scene's resets, and mp_qhold_tick (every frame, even with role off) ends the hold when the
-// partner is here or gone, the player leaves the area or room, any scene runs, the task moved on, the role is
-// off or the title is back. When the partner is here the release hands over to the game's own check on the
-// next frame, which asks the gate again, now "go": no second start logic, the quest's requirements still apply.
+// partner is here, the player leaves the area or room, any scene runs, the task moved on, the role is off or
+// the title is back. A partner who is not connected ends nothing: the scene waits. When the partner is here the
+// release hands over to the game's own check on the next frame, which asks the gate again, now "go": no second
+// start logic, the quest's requirements still apply. Several quests can be held at once (hs), one entry per
+// target: a held target is not found again by mp_scene_quest_hit, so no entry is made twice.
 #macro MP_QHOLD_LOC -7777        // no LocationId
 #macro MP_QHOLD_POLL_FRAMES 30   // partner, area and task are looked at twice a second
 
-global.mp_qhold_box = global[$ "mp_qhold_box"] ?? { h: undefined }; // kept on a script reload: it still names a target to restore
+global.mp_qhold_box = global[$ "mp_qhold_box"] ?? { hs: [] }; // kept on a script reload: it still names targets to restore
+if !is_array(global.mp_qhold_box[$ "hs"]) { // a box from before the list: its one hold moves over
+    var _mp_old = global.mp_qhold_box[$ "h"];
+    global.mp_qhold_box = { hs: (_mp_old != undefined) ? [_mp_old] : [] };
+}
 
-function mp_qhold_begin(_hit, _sc) {
-    mp_qhold_release();
-    global.mp_qhold_box.h = { sc: _sc, name: _hit.name, t: _hit.t, loc: _hit.t.cutscene_location, f: 0 };
+// _seen: held because the scene was played here already (mp_scene_skip), not because it waits.
+function mp_qhold_begin(_hit, _sc, _seen = false) {
+    array_push(global.mp_qhold_box.hs, { sc: _sc, name: _hit.name, t: _hit.t, loc: _hit.t.cutscene_location, f: 0, seen: _seen });
     _hit.t.cutscene_location = MP_QHOLD_LOC;
 }
 
-function mp_qhold_release() {
-    var _b = global.mp_qhold_box;
-    if _b.h == undefined { return; }
-    _b.h.t.cutscene_location = _b.h.loc;
-    _b.h = undefined;
-    show_debug_message("[MOMI-MP] quest area scene released");
+// One hold, or all of them (_h undefined).
+function mp_qhold_release(_h = undefined) {
+    var _hs = global.mp_qhold_box.hs;
+    for (var _i = array_length(_hs) - 1; _i >= 0; _i--) {
+        if _h != undefined && _hs[_i] != _h { continue; }
+        _hs[_i].t.cutscene_location = _hs[_i].loc;
+        array_delete(_hs, _i, 1);
+        show_debug_message("[MT] quest area scene released");
+    }
+}
+
+// A waiting quest must not be paid by another scene's end: the game names the quest even when its scene was
+// refused (obj_ari.gml:1273) and Mist.gml:518-523 then runs its progress(). Asked by the progress wrapper
+// (MpHooks.gml mp_hook_quest_progress). A hold for a played scene (seen) never vetoes: that payout is the real one.
+function mp_qhold_vetoes(_aq) {
+    if MIST == undefined || MIST.last_cutscene == undefined || MIST.arbitrary_quest_to_progress != _aq
+        || mp_ql_is_festival(_aq.quest_name) { return false; } // a festival quest is run in a loop until it completes (Festivals.gml:309)
+    var _hs = global.mp_qhold_box.hs;
+    for (var _i = 0; _i < array_length(_hs); _i++) {
+        if _hs[_i].name == _aq.quest_name && !_hs[_i].seen { return true; }
+    }
+    return false;
 }
 
 // The held quest still has this target as its current task.
@@ -240,14 +353,19 @@ function mp_qhold_current(_h) {
     return false;
 }
 
-// Every frame (MpBoot.gml, before the role check). Any failure ends the hold.
+// Every frame (MpBoot.gml, before the role check). Any failure ends all holds.
 function mp_qhold_tick() {
-    if global.mp_qhold_box.h == undefined { return; }
-    try { mp_qhold_step(global.mp_qhold_box.h); } catch (_e) { mp_qhold_release(); mp_prog_err("qhold", _e); }
+    var _hs = global.mp_qhold_box.hs;
+    if array_length(_hs) == 0 { return; }
+    try {
+        for (var _i = array_length(_hs) - 1; _i >= 0; _i--) {
+            if _i < array_length(_hs) { mp_qhold_step(_hs[_i]); } // a step may release all
+        }
+    } catch (_e) { mp_qhold_release(); mp_prog_err("qhold", _e); }
 }
 
 function mp_qhold_step(_h) {
-    if MIST == undefined || !instance_exists(obj_ari) || deulo_mp_role() == "off" || MIST.is_running()
+    if MIST == undefined || !instance_exists(obj_ari) || mt_role() == "off" || MIST.is_running()
         || CURRENT_LOCATION_ID != _h.loc { mp_qhold_release(); return; }
     // the refused check still named its quest (obj_ari.gml:1273); a scene ending now would pay it (Mist.gml:518)
     var _a = MIST.arbitrary_quest_to_progress;
@@ -255,8 +373,149 @@ function mp_qhold_step(_h) {
     _h.f += 1;
     if _h.f % MP_QHOLD_POLL_FRAMES != 0 { return; }
     var _p = mp_scene_partner();
-    if _p == undefined || mp_scene_partner_here(_p, _h.sc) || ARI.end_of_day_status != undefined
-        || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(); }
+    // a scene played here is held until the quest moves on (the host's progress) or she leaves, whoever is here
+    var _go = !mp_scene_played(_h.sc) && _p != undefined && mp_scene_partner_here(_p, _h.sc);
+    if _go || ARI.end_of_day_status != undefined || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(_h); }
+}
+
+// ---------------------------------------------------------------- due scenes
+
+// A start the game cannot ask for again (the last action of a talk, a seal offering already made, a key already
+// used, fire on the vines) waits as a due scene: remembered with its room, kept in the save's side file
+// (MpMenu.gml mt_modsave_data), and started here once both players stand in that room. Solo play (role
+// off) starts it as soon as she is there, so a refused scene is never lost.
+#macro MP_DUE_POLL_FRAMES 30
+#macro MP_DUE_LOAD_MAX    64
+
+global.mp_due_box = global[$ "mp_due_box"] ?? { l: [], fresh: undefined, told: "", f: 0, saved: undefined };
+
+function mp_scene_due_find(_sc) {
+    var _l = global.mp_due_box.l;
+    for (var _i = 0; _i < array_length(_l); _i++) { if _l[_i].sc == _sc { return _l[_i]; } }
+    return undefined;
+}
+
+// Undo what the game's run_scene set before the scene script threw (Mist.gml:321-335): running, the pause flag, the player's
+// state. Only while the scene's runtime was not built yet; one that exists ends the scene its own way.
+function mp_scene_start_abort() {
+    if !MIST.is_running() || MIST.runtime != undefined { return; }
+    MIST.running = false;
+    PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
+    if instance_exists(obj_ari) { obj_ari.fsm.change_state(PlayerState.Default); }
+}
+
+function mp_scene_due_drop(_sc) {
+    var _l = global.mp_due_box.l;
+    for (var _i = array_length(_l) - 1; _i >= 0; _i--) { if _l[_i].sc == _sc { array_delete(_l, _i, 1); } }
+}
+
+// The due scene of this room, or undefined.
+function mp_scene_due_here() {
+    var _l = global.mp_due_box.l;
+    for (var _i = 0; _i < array_length(_l); _i++) { if _l[_i].loc == CURRENT_LOCATION_ID { return _l[_i]; } }
+    return undefined;
+}
+
+function mp_scene_due_add(_sc) {
+    var _b = global.mp_due_box;
+    if mp_scene_due_find(_sc) != undefined { return; }
+    var _d = { sc: _sc, loc: CURRENT_LOCATION_ID, q: undefined };
+    array_push(_b.l, _d);
+    _b.told = _sc;
+    // What the game does right after the refused request is put right on the next frame (mp_scene_due_fresh).
+    // Only the villager of an open talk: that is the one the game freezes (T2r.gml:1075-1079).
+    var _m = ANCHOR.get_menu(Menu.Textbox);
+    var _n = (_m != undefined && _m.driver != undefined && mp_npc_valid(_m.driver.npc_owner)) ? _m.driver.npc_owner : -1;
+    _b.fresh = { d: _d, npc: _n };
+    show_debug_message("[MT] scene " + _sc + " waits for the partner (due)");
+}
+
+// One frame after the refused start: the quest the game named for the scene's end (obj_seal_tablet.gml:87-88) is kept
+// for the real start, and the villager frozen for the scene walks on (as MpNpc.gml mp_npc_release does), unless the npc sync
+// holds it or it is not the game's own Dummy there (mp_npc_phase: only SPIEL).
+function mp_scene_due_fresh(_b) {
+    var _f = _b.fresh;
+    _b.fresh = undefined;
+    var _a = MIST.arbitrary_quest_to_progress;
+    if _a != undefined && !MIST.is_running() {
+        _f.d.q = _a.quest_name;
+        MIST.arbitrary_quest_to_progress = undefined;
+    }
+    if _f.npc >= 0 && mp_npc_phase(mp_npc_st(), _f.npc) == MP_NPC_SPIEL {
+        var _in = instance_find(npc_id_to_gm_obj_id(_f.npc), 0);
+        _in.fsm.change_state(_in.me.itinerary != undefined ? NpcState.Pathfinding : NpcState.Default);
+    }
+}
+
+// Every frame (MpBoot.gml, before the role check: solo play starts a due scene too).
+function mp_scene_due_tick() {
+    var _b = global.mp_due_box;
+    if (array_length(_b.l) == 0 && _b.fresh == undefined) || MIST == undefined || !instance_exists(obj_ari) { return; }
+    try {
+        if _b.fresh != undefined { mp_scene_due_fresh(_b); }
+        _b.f += 1;
+        if _b.f % MP_DUE_POLL_FRAMES == 0 { mp_scene_due_step(_b); }
+    } catch (_e) { mp_prog_err("scene_due", _e); }
+}
+
+function mp_scene_due_step(_b) {
+    for (var _i = array_length(_b.l) - 1; _i >= 0; _i--) { // played meanwhile: with the partner, or counted from hers
+        if mp_scene_played(_b.l[_i].sc) { array_delete(_b.l, _i, 1); }
+    }
+    var _d = mp_scene_due_here();
+    if _d == undefined { _b.told = ""; return; }
+    if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined
+        || obj_ari.fsm.current_state_id() != PlayerState.Default { return; }
+    var _gate = (mt_role() == "off") ? "go" : mp_scene_gate(_d.sc);
+    if _gate != "go" {
+        if _gate == "wait" && _b.told != _d.sc { _b.told = _d.sc; mp_scene_wait_toast(); } // once per visit
+        return;
+    }
+    obj_ari.set_idle_simple();
+    var _started = false;
+    try { _started = MIST.request_scene(_d.sc); } // through the gate: "go" tells the partner
+    catch (_e) {
+        // It would throw again every poll and hold the player in a scene that never runs: drop it, undo the half start.
+        mp_scene_due_drop(_d.sc);
+        mp_scene_start_abort();
+        mp_prog_err("scene_due_start", _e);
+        return;
+    }
+    if !_started { return; }
+    var _q = is_string(_d.q) ? QUEST_LOG.active.get(_d.q) : undefined;
+    if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
+    show_debug_message("[MT] due scene " + _d.sc + " started");
+}
+
+// The due scenes as plain values, undefined when nothing is due.
+function mp_scene_due_list() {
+    var _l = global.mp_due_box.l;
+    if array_length(_l) == 0 { return undefined; }
+    var _out = [];
+    for (var _i = 0; _i < array_length(_l); _i++) { array_push(_out, { sc: _l[_i].sc, loc: _l[_i].loc, q: _l[_i].q }); }
+    return _out;
+}
+
+// The save's side file (MpMenu.gml). _live (a game save) takes the list as it is; not live (a write on a role change) gives the
+// list of the last save or load, so the file is never ahead of the game's save (as mp_ich_data does for the chests).
+function mp_scene_due_save(_live) {
+    if _live { global.mp_due_box.saved = mp_scene_due_list(); }
+    return global.mp_due_box.saved;
+}
+
+// Every load, also without a file (then nothing is due): only known scenes and plain values are taken.
+function mp_scene_due_load(_data) {
+    var _l = [];
+    var _in = is_struct(_data) ? _data[$ "due"] : undefined;
+    if is_array(_in) && CUTSCENES != undefined {
+        for (var _i = 0; _i < min(array_length(_in), MP_DUE_LOAD_MAX); _i++) {
+            var _e = _in[_i];
+            if !is_struct(_e) || !is_string(_e[$ "sc"]) || !CUTSCENES.contains_key(_e.sc) || !mt_is_number(_e[$ "loc"]) { continue; }
+            array_push(_l, { sc: _e.sc, loc: _e.loc, q: is_string(_e[$ "q"]) ? _e.q : undefined });
+        }
+    }
+    global.mp_due_box = { l: _l, fresh: undefined, told: "", f: 0, saved: undefined };
+    mp_scene_due_save(true); // what the file holds now
 }
 
 // ---------------------------------------------------------------- lockstep
@@ -340,7 +599,7 @@ function mp_scene_hold_begin() {
     var _hp = array_create(NpcId.LEN, 0);
     for (var _i = 0; _i < NpcId.LEN; _i++) { _hp[_i] = NPCS[_i].heart_points; }
     global.mp_scene.hold = { hp0: _hp, hp: {} };
-    show_debug_message("[MOMI-MP] scene " + mp_scene_id() + " runs on both: shared changes come from the host");
+    show_debug_message("[MT] scene " + mp_scene_id() + " runs on both: shared changes come from the host");
 }
 
 // The running scene without its quest progress (Mist.gml:495-506); a copy, CUTSCENES itself stays untouched.
@@ -349,7 +608,8 @@ function mp_scene_hold_copy() {
     var _cp = {};
     var _ks = struct_get_names(_c);
     for (var _k = 0; _k < array_length(_ks); _k++) { _cp[$ _ks[_k]] = _c[$ _ks[_k]]; }
-    _cp.quest_to_progress = undefined;
+    // a festival quest is each player's own (not synced, MpProgress.gml), so her scene still advances it
+    if !(is_string(_c[$ "quest_to_progress"]) && mp_ql_is_festival(_c.quest_to_progress)) { _cp.quest_to_progress = undefined; }
     _cp.mp_held = true;
     MIST.active_cutscene = _cp;
 }
@@ -367,7 +627,7 @@ function mp_scene_hold_end() {
     }
     if _st.num.g.last != undefined { _st.num.g.last = ARI.gold; }
     if _st.num.r.last != undefined { _st.num.r.last = ARI.renown; }
-    show_debug_message("[MOMI-MP] scene hold released");
+    show_debug_message("[MT] scene hold released");
 }
 
 // ---------------------------------------------------------------- tick
@@ -379,9 +639,13 @@ function mp_intro_tick() {
         mp_scene_install();
         var _st = global.mp_scene;
         _st.f += 1;
+        var _ti = get_timer();
         mp_scene_rearm();
         mp_scene_go_tick();
+        mp_job_done("i_rearm_go", _ti); _ti = get_timer();
         mp_scene_lockstep_tick();
+        mp_job_done("i_lockstep", _ti); _ti = get_timer();
         mp_scene_hold_tick();
+        mp_job_done("i_hold", _ti);
     } catch (_e) { mp_prog_err("scene_tick", _e); } // the sync ticks after this one must still run
 }

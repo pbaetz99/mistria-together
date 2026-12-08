@@ -9,7 +9,11 @@ $MomiUrl    = "https://github.com/Garethp/Mods-of-Mistria-Installer/releases/dow
 $MomiSha256 = 'db3351b49fa60671406f5718d67b3bd3b2348d8907e3c4a1a1a7fff0c39e76a9'
 
 $AppDir      = Join-Path $env:LOCALAPPDATA 'MistriaMultiplayer'
-$RelayExe    = Join-Path $AppDir 'MomiMpRelay.exe'
+$RelayExe    = Join-Path $AppDir 'mt-relay.exe'
+$WindowedExe = Join-Path $AppDir 'mt-relay-mit-Fenster.exe'
+# 4.x names (until 5.5.2): a machine that was set up or updated before the rename may still have them, next to or instead of the new ones.
+$OldRelayExe    = Join-Path $AppDir 'MomiMpRelay.exe'
+$OldWindowedExe = Join-Path $AppDir 'MomiMpRelay-mit-Fenster.exe'
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mistria Co-op Helper.lnk'
 
 function Step($text) { Write-Host ''; Write-Host $text -ForegroundColor Cyan }
@@ -23,12 +27,12 @@ function Get-SteamPath {
     return $p
 }
 
-# Spielordner über die Steam-Bibliotheken (libraryfolders.vdf) und das Manifest der App.
+# Spielordner über die Steam-Bibliotheken (libraryfolders.vdf) und das Manifest der App. Steam schreibt beide als UTF-8 ohne BOM.
 function Find-GameDir($steam) {
     $libs = @($steam)
     $vdf = Join-Path (Join-Path $steam 'steamapps') 'libraryfolders.vdf'
     if (Test-Path -LiteralPath $vdf) {
-        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw -Encoding UTF8), '"path"\s+"([^"]+)"')) {
             $libs += ($m.Groups[1].Value -replace '\\\\', '\')
         }
     }
@@ -37,18 +41,55 @@ function Find-GameDir($steam) {
         $acf  = Join-Path $apps "appmanifest_$SteamAppId.acf"
         if (-not (Test-Path -LiteralPath $acf)) { continue }
         $dir = 'Fields of Mistria'
-        if ((Get-Content -LiteralPath $acf -Raw) -match '"installdir"\s+"([^"\\/]+)"') { $dir = $Matches[1] }
+        if ((Get-Content -LiteralPath $acf -Raw -Encoding UTF8) -match '"installdir"\s+"([^"\\/]+)"') { $dir = $Matches[1] }
         $game = Join-Path (Join-Path $apps 'common') $dir
         if (Test-Path -LiteralPath $game) { return $game }
     }
     throw 'Fields of Mistria ist über Steam nicht installiert (oder noch nicht fertig geladen). Bitte zuerst installieren und einmal starten.'
 }
 
-# Every MomiMpRelay, also one started by hand from an unpacked package: it would hold the single-instance lock, so
-# the new relay would quit at once and the old version keep running.
+# Every relay of either name family, also one started by hand from an unpacked package: it would hold the single-instance
+# lock, so the new relay would quit at once and the old version keep running.
 function Stop-OwnRelay {
-    Get-Process -Name 'MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Milliseconds 500
+    # Stop-Process only starts the end (asynchronous); wait until the exe file is free before it is replaced or deleted.
+    Get-Process -Name 'mt-relay','mt-relay-mit-Fenster','MomiMpRelay','MomiMpRelay-mit-Fenster' -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru |
+        Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+}
+
+# Alte, von Hand angelegte Autostart-Verknüpfungen auf eine mt-relay*.exe oder MomiMpRelay*.exe: sonst startet bei der Anmeldung ein zweites,
+# altes Relay neben unserem. Gelöscht wird nur die Verknüpfung, nie das Programm, auf das sie zeigt.
+function Remove-OldStartupLinks {
+    $shell = New-Object -ComObject WScript.Shell
+    $removed = 0
+    foreach ($l in @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+        if ($l.FullName -eq $StartupLink) { continue }
+        try { $name = [IO.Path]::GetFileName([string]$shell.CreateShortcut($l.FullName).TargetPath) } catch { continue }
+        if ($name -like 'mt-relay*.exe' -or $name -like 'MomiMpRelay*.exe') {
+            Remove-Item -LiteralPath $l.FullName -Force
+            $removed++
+        }
+    }
+    if ($removed -gt 0) { Note "Alte Autostart-Verknüpfungen entfernt: $removed" }
+}
+
+# The relay files of one name family (exe, windowed exe, and what an update leaves next to them).
+function Remove-RelayFiles([string[]]$exes) {
+    foreach ($exe in $exes) {
+        foreach ($ext in '', '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Sicherungen und halbe Entpackungen des Auto-Updates. In mods\ liest MOMI sie als zweiten Mod "Multiplayer". Setup und
+# Uninstall stellen den Mod selbst vollständig her, die Sicherung wird danach nicht mehr gebraucht.
+function Remove-ModBackups($game) {
+    $mods = Join-Path $game 'mods'
+    if (Test-Path -LiteralPath $mods) {
+        Get-ChildItem -LiteralPath $mods -Directory -Force |
+            Where-Object { $_.Name -like 'Multiplayer.bak-*' -or $_.Name -like '.Multiplayer.new-*' } |
+            ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    }
+    $bak = Join-Path $game 'momi-mp-backup'   # wie UpdateInstaller.BackupDir im Relay
+    if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
 }
 
 function Assert-GameClosed {
@@ -96,7 +137,16 @@ function Test-MomiLog($text, $game) {
         $seen = $m.Groups[1].Value.Trim().TrimEnd('\', '/') -replace '/', '\'
         if ($seen -ne ($game.TrimEnd('\', '/') -replace '/', '\')) { return "MOMI hat einen anderen Spielordner gewählt: $seen" }
     }
-    if ($text -notmatch 'compile gate: OK') { return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).' }
-    if ($text -notmatch 'mod\(s\) installed') { return 'MOMI meldet keine installierten Mods.' }
+    if ($text -notmatch 'compile gate: OK') {
+        # 0xC0000135 (DLL fehlt): dem Spiel fehlt VCRUNTIME140.dll, Steam installiert sie beim ersten Spielstart.
+        if ($text -match '-1073741515|0xC0000135') { return 'Das Spiel startet auf diesem PC noch nicht, weil ein Windows-Baustein fehlt. Bitte Fields of Mistria einmal über Steam starten und wieder beenden, dann Setup.bat noch einmal doppelklicken.' }
+        # MOMI liest libraryfolders.vdf nicht: Liegt die Steam-Bibliothek nicht an einem üblichen Ort, fehlt die Zeile ganz.
+        if (-not $m.Success) { return "MOMI findet das Spiel nicht. Es sucht nur an den üblichen Steam-Orten, dein Spiel liegt aber in: $game`n  Abhilfe steht in LIES-MICH.txt unter `"Wenn es nicht klappt`"." }
+        return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).'
+    }
+    # MOMI lässt einen Mod aus, der sich nicht übersetzen lässt, und schreibt trotzdem "compile gate: OK", dann "0 mod(s) installed, 1 skipped".
+    $n = [regex]::Match($text, '(\d+) mod\(s\) installed(?:, (\d+) skipped)?')
+    if ($n.Groups[2].Value -match '[1-9]') { return 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.' }
+    if ($n.Groups[1].Value -notmatch '[1-9]') { return 'MOMI meldet keine installierten Mods.' }
     return $null
 }

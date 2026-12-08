@@ -14,11 +14,41 @@ global.mp_world_adopted = false;
 // Items on the ground of a grid: the stored ones plus, for the current room's grid, the live ones
 // (the game stores those only when the room ends, Items.gml:687). A building interior is not its template.
 function mp_world_lost_items(_grid) {
-    var out = serialize_lost_items(_grid.lost_items);
+    var _shared = List(); // a private stack (quest loot) stays with its owner, also while stored
+    var _gids = [];
+    for (var _i = 0; _i < _grid.lost_items.count(); _i++) {
+        var _e = _grid.lost_items.get(_i);
+        if (!(_e.items[$ "mp_private"] ?? false)) { _shared.push(_e); array_push(_gids, mp_lost_gid(_e)); }
+    }
+    var out = serialize_lost_items(_shared);
+    // The id travels with the stack ("g"): the joiner's copy is rebuilt from x/y and a home room moves stacks (Grid.gml:520),
+    // so an id she made up again would not match the host's, and her scan would report every stack as new (a twin each time).
+    for (var _k = 0; _k < array_length(out); _k++) { if is_string(_gids[_k]) { out[_k].g = _gids[_k]; } }
     if _grid == GRID {
-        with obj_item { array_push(out, { x: self.x, y: self.y, items: mp_serialize_obj_item(self) }); }
+        with obj_item {
+            if (!(self[$ "mp_private"] ?? false)) {
+                var _fly = self.move_x || self.move_y;
+                var _g = self[$ "mp_gid"];
+                // A stack still flying without an id stays out of the copy: its landing spot and number are the host's to
+                // pick, and its isp after the landing is newer than the copy (ev_seq), so the joiner gets it replayed.
+                if (!_fly || is_string(_g)) {
+                    var _o = { x: _fly ? self.final_x : self.x, y: _fly ? self.final_y : self.y, items: mp_serialize_obj_item(self) };
+                    if is_string(_g) { _o.g = _g; }
+                    array_push(out, _o);
+                }
+            }
+        }
     }
     return out;
+}
+
+// deserialize_lost_items plus the ids: they ride on the item list, which the game keeps when it stores and restores the stack.
+function mp_world_load_lost(_arr) {
+    var _l = deserialize_lost_items(_arr);
+    for (var _i = 0; _i < array_length(_arr); _i++) {
+        if is_string(_arr[_i][$ "g"]) { _l.get(_i).items.mp_gid = _arr[_i].g; }
+    }
+    return _l;
 }
 
 function mp_world_serialize() {
@@ -93,6 +123,7 @@ function mp_world_serialize() {
         wallpapers:       DECOR.serialize_wallpapers(),
         has_farm_terrain: farm_terrain_saved,
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
+        farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves mt_farm_lock)
     };
 
     var snapshot = {
@@ -110,14 +141,45 @@ function mp_world_serialize() {
     };
 
     mp_ev_hold(snapshot.ev_seq); // events after this one must stay in our list until the joiner has applied the copy
+    global.mp_snap_jack = snapshot.joiner_ack; // and hers after her mark in her list (mp_ev_ack)
     mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     mp_ich_snapshot_build(snapshot);      // chests in rooms the game does not save (MpChests.gml)
     save_text_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, json_stringify(snapshot)); // compact, as out.json: save_json_file pretty-prints 2 MB on the main thread
-    show_debug_message("[MOMI-MP] world snapshot written: "
+    show_debug_message("[MT] world snapshot written: "
         + string(array_length(locations)) + " locations, "
         + string(array_length(dyn_grids)) + " dyn grids, farm_terrain="
         + string(farm_terrain_saved));
     return array_length(locations);
+}
+
+// The joiner's private stacks (quest loot overflow) are in no sync list, so the host's world would wipe them. Taken before the
+// copy: the ones lying in this room (loc -1) and the stored ones of every room; put back after it by mp_world_restore_private.
+function mp_world_keep_private() {
+    var _out = [];
+    with obj_item {
+        if (self[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items }); }
+    }
+    if (GRIDS == undefined) { return _out; }
+    for (var _i = 0; _i < LocationId.LEN; _i++) {
+        var _g = GRIDS[_i];
+        if (_g == undefined) { continue; }
+        for (var _j = 0; _j < _g.lost_items.count(); _j++) {
+            var _e = _g.lost_items.get(_j);
+            if (_e.items[$ "mp_private"] ?? false) { array_push(_out, { loc: _i, grid: _g, x: _e.x, y: _e.y, items: _e.items }); }
+        }
+    }
+    return _out;
+}
+
+// _room_cleared: the live items of this room were destroyed (the copy brought its own ground list), so they go back as stored
+// ones; the stored ones return only to a grid the copy replaced.
+function mp_world_restore_private(_kept, _room_cleared) {
+    for (var _i = 0; _i < array_length(_kept); _i++) {
+        var _k = _kept[_i], _g = undefined;
+        if (_k.loc == -1) { if (_room_cleared) { _g = GRID; } }
+        else if (GRIDS[_k.loc] != _k.grid) { _g = GRIDS[_k.loc]; }
+        if (_g != undefined) { _g.lost_items.push({ x: _k.x, y: _k.y, items: _k.items }); }
+    }
 }
 
 function mp_collect_turn_in_boxes() {
@@ -140,7 +202,7 @@ function mp_collect_turn_in_boxes() {
                 var _obj = create_grid_object_serialization_data(_p, _invlist);
                 array_push(_out, { loc: _i, obj: _obj, invs: _invlist.to_array() });
             } catch (_ce) {
-                show_debug_message("[MOMI-MP] capture turn-in box @ " + string(_i) + " failed: " + string(_ce));
+                show_debug_message("[MT] capture turn-in box @ " + string(_i) + " failed: " + string(_ce));
             }
         }
     }
@@ -159,7 +221,7 @@ function mp_strip_turn_in_boxes() {
             var _p = _g.node_parent[_ni];
             if _p != undefined && _p[$ "inventory"] != undefined { _p.inventory.drain(); }
             try { erase_object_node(_g, _ni); }
-            catch (_ee) { show_debug_message("[MOMI-MP] strip turn-in box @ " + string(_i) + " failed: " + string(_ee)); }
+            catch (_ee) { show_debug_message("[MT] strip turn-in box @ " + string(_i) + " failed: " + string(_ee)); }
         }
     }
 }
@@ -180,7 +242,7 @@ function mp_reinsert_turn_in_boxes(_boxes) {
             }
             _g.load_objects([_entry.obj], _invs);
         } catch (_re) {
-            show_debug_message("[MOMI-MP] reinsert turn-in box @ " + string(_entry.loc) + " failed: " + string(_re));
+            show_debug_message("[MT] reinsert turn-in box @ " + string(_entry.loc) + " failed: " + string(_re));
         }
     }
 }
@@ -203,8 +265,8 @@ function mp_apply_world_facts(snapshot) {
         }
         if _wf[$ "expirator"] != undefined { T2R.schedule_deserialize_expirator(_wf.expirator); }
         T2R.update();
-        show_debug_message("[MOMI-MP] adopted host world facts (areas / milestones)");
-    } catch (_e) { show_debug_message("[MOMI-MP] adopt world facts failed: " + string(_e)); }
+        show_debug_message("[MT] adopted host world facts (areas / milestones)");
+    } catch (_e) { show_debug_message("[MT] adopt world facts failed: " + string(_e)); }
 }
 
 // Host's played scenes count for her too (e.g. repaired bridge); her own scenes stay.
@@ -213,7 +275,7 @@ function mp_apply_scene_history(snapshot) {
     if !is_array(_sh) { return; }
     try {
         for (var _i = 0; _i < array_length(_sh); _i++) { mp_adopt_scene(_sh[_i]); }
-    } catch (_e) { show_debug_message("[MOMI-MP] adopt scene history failed: " + string(_e)); }
+    } catch (_e) { show_debug_message("[MT] adopt scene history failed: " + string(_e)); }
 }
 
 // Played by each player on their own trigger (tutorial, dream, pet choice); adopting would block it (Mist.gml:288).
@@ -228,8 +290,9 @@ function mp_adopt_scene(_id) {
     if _c == undefined { return; }
     if MIST.is_running() && MIST.active_cutscene.id == _id { return; } // playing it right now: vanilla grants
     MIST.scene_history.insert(_id);
+    show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
-    catch (_e) { show_debug_message("[MOMI-MP] scene removals " + string(_id) + " failed: " + string(_e)); }
+    catch (_e) { show_debug_message("[MT] scene removals " + string(_id) + " failed: " + string(_e)); }
     if _c.can_repeat { return; } // repeatable scenes play for each player anyway
     if _c.spell_to_unlock != undefined { ARI.learn_spell(_c.spell_to_unlock); }
     if _c.mana_to_set != undefined && ARI.mana_max < _c.mana_to_set { ARI.mana_max = _c.mana_to_set; ARI.set_mana(_c.mana_to_set); }
@@ -254,7 +317,8 @@ function mp_room_pos_is_bed(_gx, _gy) {
     return _n != undefined && _n.prototype[$ "bed_kind"] != undefined;
 }
 
-function mp_safe_room_position_near(_gx, _gy) {
+// _clear_of_exits: not on a room exit either (standing on one throws her into the next room, obj_ari.gml:249)
+function mp_safe_room_position_near(_gx, _gy, _clear_of_exits = false) {
     if GRID == undefined { return undefined; }
     for (var _r = 8; _r <= 96; _r += 8) {
         for (var _dy = -_r; _dy <= _r; _dy += 8) {
@@ -264,7 +328,13 @@ function mp_safe_room_position_near(_gx, _gy) {
                 var _ty = _gy + _dy;
                 var _ni = GRID.try_node_index_for_room_position(_tx, _ty);
                 if _ni == undefined { continue; }
-                if GRID.node_object_id[_ni] == undefined && !GRID.node_collideable[_ni] { return { x: _tx, y: _ty }; }
+                if GRID.node_object_id[_ni] != undefined || GRID.node_collideable[_ni] { continue; }
+                if _clear_of_exits {
+                    var _exit = false;
+                    with obj_ari { _exit = overlap_instance(_tx, _ty, obj_roomtransition) != undefined; }
+                    if _exit { continue; }
+                }
+                return { x: _tx, y: _ty };
             }
         }
     }
@@ -299,7 +369,7 @@ function mp_world_joiner_sess() {
 // Joiner, right after the copy is in place: her own queued grid events above _ack go onto the new grids (data only, the room
 // is rebuilt afterwards). Other kinds (gifts, scenes, progress) are not world state and stay with the host.
 function mp_world_replay_own(_ack) {
-    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "tgk", "tw", "isp", "ipk"];
+    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "tgk", "tw", "isp", "ipk"];
     var _q = global.mp_ev_queue;
     var _n = 0;
     for (var _i = 0; _i < array_length(_q); _i++) {
@@ -310,9 +380,9 @@ function mp_world_replay_own(_ack) {
         var edi = ev[$ "di"];
         var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
         if egrid == undefined || egrid.location_id != eloc { continue; }
-        try { if mp_apply_event(egrid, ev, false) { _n++; } } catch (_e) { show_debug_message("[MOMI-MP] replay " + ev.k + " failed: " + string(_e)); }
+        try { if mp_apply_event(egrid, ev, false) { _n++; } } catch (_e) { show_debug_message("[MT] replay " + ev.k + " failed: " + string(_e)); }
     }
-    if _n > 0 { show_debug_message("[MOMI-MP] replayed " + string(_n) + " own events onto the world copy"); }
+    if _n > 0 { show_debug_message("[MT] replayed " + string(_n) + " own events onto the world copy"); }
 }
 
 // Sync baselines belong to the grid they were taken on; the world copy swaps it (apply and again on arrival).
@@ -325,21 +395,32 @@ function mp_world_reset_baselines() {
     global.mp_bldg_out    = {};
 }
 
+// The host's farm name from his copy (trust boundary: his game's data): a non-empty string without line breaks, 40 characters
+// at most (the game's own field is limited by width, 143 px), else undefined.
+function mp_world_farm_name(_v) {
+    if !is_string(_v) { return undefined; }
+    var _s = string_trim(string_replace_all(string_replace_all(_v, "\n", ""), "\r", ""));
+    return (_s == "") ? undefined : string_copy(_s, 1, 40);
+}
+
 function mp_world_apply(snapshot) {
     if snapshot == undefined { return false; }
     if snapshot[$ "locations"] == undefined { return false; }
     if GRIDS == undefined { return false; }
     if !instance_exists(obj_ari) { return false; }
 
-    if !deulo_mp_sync_world_enabled() { return false; }
+    if !mt_sync_world_enabled() { return false; }
 
+    var _first = !global.mp_world_adopted; // her first copy of the host's world: her solo progress must not leak into it
     if !global.mp_world_adopted {
-        deulo_mp_hard_save("client joining host — preserving original world", "join");
+        mt_hard_save("client joining host — preserving original world", "join");
         global.mp_world_adopted = true;
     }
 
     var _turn_in_boxes = [];
     try { _turn_in_boxes = mp_collect_turn_in_boxes(); } catch (_tibe) {}
+    var _private_stacks = [];
+    try { _private_stacks = mp_world_keep_private(); } catch (_pse) { show_debug_message("[MT] keep private stacks failed: " + string(_pse)); }
 
     var header = snapshot[$ "header"];
 
@@ -369,10 +450,10 @@ function mp_world_apply(snapshot) {
                 var g = initialize_grid(loc, dyi);
                 DYNAMIC_GRIDS.set(i, g);
                 g.load(dg);
-                if dg[$ "lost"] != undefined { g.lost_items = deserialize_lost_items(dg.lost); }
+                if dg[$ "lost"] != undefined { g.lost_items = mp_world_load_lost(dg.lost); }
                 g.is_setup = true;
             } catch (e) {
-                show_debug_message("[MOMI-MP] apply: dyn grid " + string(i) + " failed: " + string(e));
+                show_debug_message("[MT] apply: dyn grid " + string(i) + " failed: " + string(e));
             }
         }
     }
@@ -407,11 +488,11 @@ function mp_world_apply(snapshot) {
             grid.is_setup = true;
             if GRIDS[i] != undefined { array_push(_old_grids, GRIDS[i]); }
             // A fresh grid has no items on the ground; take the host's (restored on room start, Mist.gml:1180).
-            if entry[$ "lost"] != undefined { grid.lost_items = deserialize_lost_items(entry.lost); _has_lost = true; }
+            if entry[$ "lost"] != undefined { grid.lost_items = mp_world_load_lost(entry.lost); _has_lost = true; }
             GRIDS[i] = grid;
             applied++;
         } catch (e) {
-            show_debug_message("[MOMI-MP] apply: location " + string(i) + " failed: " + string(e));
+            show_debug_message("[MT] apply: location " + string(i) + " failed: " + string(e));
         }
     }
 
@@ -444,13 +525,16 @@ function mp_world_apply(snapshot) {
 
             _hs = 7;
             if header[$ "max_dungeon"] != undefined {
-                MAXIMUM_REACHED_DUNGEON_LEVEL = max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
+                MAXIMUM_REACHED_DUNGEON_LEVEL = _first ? header.max_dungeon : max(MAXIMUM_REACHED_DUNGEON_LEVEL, header.max_dungeon);
             }
             _hs = 8;
             if header[$ "floorings"]  != undefined { DECOR.floorings  = deserialize_floorings(header.floorings); }
             _hs = 9;
             if header[$ "wallpapers"] != undefined { DECOR.wallpapers = deserialize_wallpapers(header.wallpapers); }
             _hs = 10;
+            var _fn = mp_world_farm_name(header[$ "farm_name"]);
+            if _fn != undefined { ARI.farm_name = _fn; }
+            _hs = 11;
             if header[$ "weather"] != undefined {
                 WEATHER.deserialize(header.weather);
                 // Not set_weather: its water_all(GRIDS[Farm]) throws on the rebuilt farm grid (no node renderers yet)
@@ -460,7 +544,7 @@ function mp_world_apply(snapshot) {
                 WEATHER.set_atmosphere(weather_to_atmosphere(_w, CALENDAR.time));
             }
         } catch (e) {
-            show_debug_message("[MOMI-MP] apply: header failed at step " + string(_hs) + ": " + string(e));
+            show_debug_message("[MT] apply: header failed at step " + string(_hs) + ": " + string(e));
         }
     }
 
@@ -479,6 +563,7 @@ function mp_world_apply(snapshot) {
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
     if _has_lost { with obj_item { instance_destroy(); } }
+    try { mp_world_restore_private(_private_stacks, _has_lost); } catch (_pse2) { show_debug_message("[MT] restore private stacks failed: " + string(_pse2)); }
     mp_day_on_world_applied();
     if global.mp_day_save_pending {
         global.mp_day_save_pending = false;
@@ -501,7 +586,7 @@ function mp_world_apply(snapshot) {
         global.mp_evseq_by_pid[$ string(_hp)] = snapshot.ev_seq;
     }
 
-    show_debug_message("[MOMI-MP] world applied: " + string(applied) + "/"
+    show_debug_message("[MT] world applied: " + string(applied) + "/"
         + string(array_length(locs)) + " locations");
 
     var keep_x   = obj_ari.x;
@@ -530,7 +615,7 @@ function mp_world_apply(snapshot) {
         }
         obj_ari.x = target_x;
         obj_ari.y = target_y;
-        show_debug_message("[MOMI-MP] player overlapped a host object on apply; teleport "
+        show_debug_message("[MT] player overlapped a host object on apply; teleport "
             + (_moved ? ("-> (" + string(target_x) + "," + string(target_y) + ")")
                       : "FAILED (no clear tile; kept original)"));
     }
@@ -546,19 +631,20 @@ function mp_world_apply(snapshot) {
         obj_ari.face_dir(kdir);
     }, [target_x, target_y, keep_dir]);
     TAXI.taxi_player(itin);
+    global.mp_roommate_due = true;
     return true;
 }
 
 // The host's state packets say which day she is on (mp_day_remember_host); a copy from an earlier day is old news.
 function mp_world_snapshot_stale(_snap) {
     var _h = _snap[$ "header"];
-    return is_struct(_h) && deulo_mp_is_number(_h[$ "cal"]) && global.mp_host_cal != undefined && _h.cal < global.mp_host_cal;
+    return is_struct(_h) && mt_is_number(_h[$ "cal"]) && global.mp_host_cal != undefined && _h.cal < global.mp_host_cal;
 }
 
 function mp_request_world_resync() {
     if mp_is_host() { return; }
     save_json_file(mp_dir() + "/mp_resync", { t: CALENDAR.time });
-    show_debug_message("[MOMI-MP] new day — requesting world re-sync from host");
+    show_debug_message("[MT] new day — requesting world re-sync from host");
 }
 
 function mp_client_reset_watered() {
@@ -587,7 +673,7 @@ function mp_client_reset_watered() {
             global.mp_animal_prev = {};
             global.mp_bldg_out    = {};
         }
-    } catch (_e) { show_debug_message("[MOMI-MP] reset watered retile failed: " + string(_e)); }
+    } catch (_e) { show_debug_message("[MT] reset watered retile failed: " + string(_e)); }
 }
 
 // A world copy has arrived (the relay writes mp_apply_world when it is complete) and waits to be applied, or is being applied.
@@ -622,14 +708,16 @@ function mp_world_tick() {
     var apply_trig = mp_dir() + "/mp_apply_world";
     if file_exists(apply_trig) {
         if mp_world_is_busy() || mp_world_fade_blocked() { return; }
+        // a rejoin behind the host rolls her missed days first (mp_joiner_day_tick), then takes the copy
+        if global.mp_synced_cal == undefined && global.mp_world_adopted && global.mp_host_cal != undefined && global.mp_host_cal > CALENDAR.time { return; }
         file_delete(apply_trig);
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {
-            show_debug_message("[MOMI-MP] apply: no world_snapshot.json in " + mp_dir());
+            show_debug_message("[MT] apply: no world_snapshot.json in " + mp_dir());
         } else if mp_world_snapshot_stale(snap) {
             // A copy from before the host's night (received while she slept) would roll the joiner's morning back
             // for one fade; the day tick asks for a fresh one, and MP_RESYNC_RETRY_TICKS is the net when it already has.
-            show_debug_message("[MOMI-MP] apply: copy from day " + string(snap.header.cal) + " skipped, host is on day " + string(global.mp_host_cal));
+            show_debug_message("[MT] apply: copy from day " + string(snap.header.cal) + " skipped, host is on day " + string(global.mp_host_cal));
         } else {
             mp_world_fade_start(snap);
         }
@@ -660,12 +748,12 @@ function mp_world_fade_start(_snap) {
     try {
         // finish() frees the sequence's text node once (LoadSequence.gml:48); a second start would write to a dead node
         if LOAD_SEQUENCE.text.marked_for_death || LOAD_SEQUENCE.text.freed { LOAD_SEQUENCE = new LoadSequence(); }
-        LOAD_SEQUENCE.start(ANCHOR.wrap_for_local(deulo_mp_tr(_key, [deulo_mp_partner_name()])),
+        LOAD_SEQUENCE.start(ANCHOR.wrap_for_local(mt_tr(_key, [mt_partner_name()])),
             mp_world_apply_behind_fade, [], FADE_SPEED_TRANSITION);
         GLYPH_GUIDE.canvas.disable(); // the "E Interact" glyph sits on the load text; the game hides it the same way (Interact.gml:646)
     } catch (_e) {
         // the snapshot trigger is already deleted: apply right away, as before the fade existed
-        show_debug_message("[MOMI-MP] fade start failed: " + string(_e));
+        show_debug_message("[MT] fade start failed: " + string(_e));
         global.mp_fade.black = true;
         mp_world_swap_when_clear();
     }
@@ -689,7 +777,7 @@ function mp_world_swap_when_clear() {
     _st.step = "swap";
     _st.f    = 0;
     var _ok = false;
-    try { _ok = mp_world_apply(_st.snap); } catch (_e) { show_debug_message("[MOMI-MP] apply failed: " + string(_e)); }
+    try { _ok = mp_world_apply(_st.snap); } catch (_e) { show_debug_message("[MT] apply failed: " + string(_e)); }
     if !_ok { mp_world_fade_end(); }
 }
 
@@ -699,7 +787,7 @@ function mp_world_fade_end() {
     try {
         if LOAD_SEQUENCE.is_active() { LOAD_SEQUENCE.finish(); } else { SCREEN_FADER.fade_in(); }
     } catch (_e) {
-        show_debug_message("[MOMI-MP] fade end failed: " + string(_e));
+        show_debug_message("[MT] fade end failed: " + string(_e));
         try { SCREEN_FADER.snap_in(); } catch (_e2) {}
     }
 }
@@ -719,5 +807,27 @@ function mp_world_fade_tick() {
         // never applied (game stayed busy): ask for the same snapshot again once the screen is back
         if _st.step == "out" { save_json_file(mp_dir() + "/mp_apply_world", {}); }
         mp_world_fade_end();
+    }
+}
+
+// Guest: a shop rolls its goods from the save id and the day (Stores.gml:132). Hers is not the host's, so the inn and every shop with
+// random goods showed other wares than on the host's screen. A shop just opened gets its goods again with the host's id.
+function mp_store_reroll() {
+    if mp_is_host() { return; }
+    var _m = ANCHOR.get_menu(Menu.Store);
+    if _m == undefined || _m[$ "mp_rolled"] == true || _m[$ "categories"] == undefined { return; }
+    _m.mp_rolled = true;
+    var _w = mp_world_id();
+    if _w == "" { return; }
+    var _own = Game.unique_identifier;
+    try {
+        Game.unique_identifier = real(_w);
+        _m.categories = create_store_stock(_m.store.id);
+        Game.unique_identifier = _own;
+        _m.select_category(0);
+        if _m.stock.first() != undefined { _m.spawn_tooltip(_m.stock.first()); }
+    } catch (_e) {
+        Game.unique_identifier = _own;
+        show_debug_message("[MT] shop goods from the host's id failed: " + string(_e));
     }
 }

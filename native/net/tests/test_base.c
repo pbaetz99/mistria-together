@@ -27,7 +27,7 @@ static void test_err(void)
     MP_CHECK(strcmp(mp_err_name(MP_OK), "ok") == 0);
     MP_CHECK(strcmp(mp_err_name(MP_E_LIMIT), "limit") == 0);
     MP_CHECK(strcmp(mp_err_name(MP_E_STOPPED), "stopped") == 0);
-    MP_CHECK(strcmp(mp_err_name(-12), "unknown") == 0);
+    MP_CHECK(strcmp(mp_err_name(-13), "unknown") == 0);
     MP_CHECK(strcmp(mp_err_name(5), "unknown") == 0);
     MP_CHECK(strcmp(mp_err_name(-2147483647 - 1), "unknown") == 0);
 }

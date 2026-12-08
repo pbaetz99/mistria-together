@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KEY="${MISTRIA_UPDATE_KEY:-$HOME/.config/mistria-mp/update-signing.key}"
 CONF="$(dirname "$KEY")"
-PUB="$ROOT/relay/MomiMpRelay/Update/update-public.key"
+PUB="$ROOT/relay/MistriaTogether.Relay/Update/update-public.key"
 MP_DIR="${MISTRIA_MP_DIR:-$HOME/.local/share/FieldsOfMistria/momi_mp}"
 INIT=0; DRY=(); OUT=""
 while (($#)); do
@@ -26,14 +26,14 @@ die() { echo "publish-update: $*" >&2; exit 1; }
 
 if ((INIT)); then
   [[ -e "$KEY" ]] && die "Schlüssel $KEY gibt es schon, nichts überschrieben"
-  dotnet run --project "$ROOT/relay/MomiMpRelay" -c Release -- update-keygen --key "$KEY" --public-out "$PUB"
+  dotnet run --project "$ROOT/relay/MistriaTogether.Relay" -c Release -- update-keygen --key "$KEY" --public-out "$PUB"
   echo "Jetzt den öffentlichen Schlüssel einchecken, sonst lehnt jedes Relay alle Updates ab:"
-  echo "  git add relay/MomiMpRelay/Update/update-public.key && git commit -m 'chore: update public key'"
+  echo "  git add relay/MistriaTogether.Relay/Update/update-public.key && git commit -m 'chore: update public key'"
   exit 0
 fi
 
 [[ -f "$KEY" ]] || die "kein Signierschlüssel unter $KEY (einmalig: tools/publish-update.sh --init)"
-git -C "$ROOT" ls-files --error-unmatch relay/MomiMpRelay/Update/update-public.key >/dev/null 2>&1 \
+git -C "$ROOT" ls-files --error-unmatch relay/MistriaTogether.Relay/Update/update-public.key >/dev/null 2>&1 \
   || die "update-public.key ist nicht eingecheckt (tools/publish-update.sh --init, dann einchecken)"
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || die "Arbeitsbaum nicht sauber, erst committen"
 "$ROOT/tools/gmlcheck.sh" "$ROOT"
@@ -57,11 +57,15 @@ COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 mkdir -p "$DIST/update"; rm -f "$BUNDLE"
 # package.sh only adds to dist/Multiplayer; pack from a fresh copy so a deleted or renamed mod file cannot ride along.
 STAGE="$(mktemp -d)"; cp -a "$ROOT/mod/." "$STAGE/"; trap 'rm -rf "$STAGE"' EXIT
-RELAY="$DIST/relay-linux/MomiMpRelay"
-"$RELAY" update-pack --key "$KEY" --mod "$STAGE" --relay "$DIST/relay-windows/MomiMpRelay.exe" \
-  --relay-windowed "$DIST/relay-windows-fenster/MomiMpRelay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
+RELAY="$DIST/relay-linux/mt-relay"
+"$RELAY" update-pack --key "$KEY" --mod "$STAGE" --relay "$DIST/relay-windows/mt-relay.exe" \
+  --relay-windowed "$DIST/relay-windows-fenster/mt-relay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
   --momi-version "$MOMI_VER" --momi-file "$MOMI_FILE" --momi-url "$MOMI_URL" --momi-sha256 "$MOMI_SHA" \
   --out "$BUNDLE" "${DRY[@]}" >/dev/null
+# Names that must not ship: the mod files that went into the bundle, and the bundle itself (the legacy bundle keys are the only allowed strings).
+"$ROOT/tools/check-names.sh" text --tree "$STAGE"
+"$ROOT/tools/check-names.sh" names --tree "$STAGE"
+"$ROOT/tools/check-names.sh" binary "$BUNDLE"
 # Mit dem eingebauten Schlüssel prüfen: fängt „Relay mit anderem oder ohne Schlüssel gebaut“, bevor ihr Relay alles ablehnen würde.
 INFO="$("$RELAY" update-verify "$BUNDLE")"
 ID="$(sed -n 's/.* id=\([0-9a-f]*\) .*/\1/p' <<<"$INFO")"

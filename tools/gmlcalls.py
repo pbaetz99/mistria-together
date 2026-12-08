@@ -45,9 +45,10 @@ def main():
     called, bare_used = set(), set()   # game names only ever called: using one as a plain value is the current_time bug (crash in the beta2.1 marriage check)
     for text in mod.values():
         known.update(g for m in DEF.findall(text) for g in m if g)
-    for ref in REFS:
+    for i, ref in enumerate(REFS):
         for p in ref.rglob("*.gml"):
-            if "deulo_multiplayer" in p.parts: continue   # an installed copy of this mod would vouch for its own calls
+            # MOMI reference (REFS[1]): only the MMAPI scripts count; an installed copy of this mod would vouch for its own calls
+            if i == 1 and p.relative_to(ref).parts[:2] != ("scripts", "mmapi"): continue
             text = read(p)
             known.update(CALL.findall(text))
             called.update(CALL.findall(text)); bare_used.update(BARE.findall(text))

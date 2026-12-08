@@ -4,17 +4,26 @@ global.mp_recv_pickup = {};
 global.mp_picked_up   = {};
 global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for the double-pickup rule
 #macro MP_PICKUP_RACE_MS 10000
+global.mp_my_places   = [];   // { loc, di, x, y, oid, t }: furniture this player put down from the hand, for the double-place rule
 
 function mp_local_pid() {
     return mp_client_id();
 }
 
+// From where the stack lies, not final_x: a rebound changes final_x after landing (obj_item.gml:235), and a world copy or a
+// room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
 function mp_item_gid(inst) {
     return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(inst.final_x)) + ":"
-         + string(floor(inst.final_y)) + ":"
+         + string(floor(inst.x)) + ":"
+         + string(floor(inst.y)) + ":"
          + string(inst.items.count()) + ":"
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
+}
+
+// The id of a stored ground entry: on the entry (a replayed isp) or on its item list, which the game keeps when it stores
+// and restores the stack (Items.gml:687-707), so the id survives a room change where the entry itself is rebuilt.
+function mp_lost_gid(e) {
+    return e[$ "mp_gid"] ?? e.items[$ "mp_gid"];
 }
 
 // Two stacks of the same item on one tile share a base; the #n suffix keeps them apart.
@@ -39,15 +48,26 @@ function mp_scan_items() {
 
     var taken = {};
     with obj_item {
+        if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
+        // A stack rebuilt from the host's world copy or from her own replayed event keeps the id it came with: it is no new drop.
+        if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) {
+            self.mp_gid = self.items.mp_gid;
+            // Appears mid-stay with an old id (a demolished building returns its stacks, obj_farm_plate.gml:170-176): the partner never saw it here.
+            // A scene's stored stacks are in cur every scan (below), so prev knows their ids even when the scene began before the first scan here; after a room change prev is reset: no event then.
+            if global.mp_items_prev != undefined && global.mp_items_prev[$ self.mp_gid] == undefined {
+                mp_emit_event({ k: "isp", g: self.mp_gid, x: self.x, y: self.y, its: mp_serialize_obj_item(self) });
+            }
+        }
         if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
     }
 
     with obj_item {
-        if self[$ "mp_gid"] == undefined {
+        if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
             var base = mp_item_gid(self);
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
             self.mp_gid = base + "#" + string(n);
+            self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
@@ -58,15 +78,21 @@ function mp_scan_items() {
                 mp_emit_event({
                     k:   "isp",
                     g:   self.mp_gid,
-                    x:   self.final_x,
-                    y:   self.final_y,
+                    x:   self.x,
+                    y:   self.y,
                     its: its,
                 });
                 cur[$ self.mp_gid] = self.items;
             }
-        } else if (is_string(self.mp_gid)) {
+        } else if (is_string(self[$ "mp_gid"])) { // a stack still flying has no id yet
             cur[$ self.mp_gid] = self.items;
         }
+    }
+
+    // Stacks a scene put away on this room's ground are known, neither new nor picked up (also when the scene began before the first scan here).
+    for (var _si = 0; _si < GRID.lost_items.count(); _si++) {
+        var _se = GRID.lost_items.get(_si), _sg = mp_lost_gid(_se);
+        if is_string(_sg) && cur[$ _sg] == undefined { cur[$ _sg] = _se.items; }
     }
 
     if global.mp_items_prev != undefined {
@@ -115,5 +141,113 @@ function mp_items_double_pickup(g) {
         if it.auto_use { if it[$ "gold_to_gain"] != undefined { ARI.modify_gold(-it.gold_to_gain); } }
         else { ARI.inventory.remove(it.item_id, 1); }
     }
-    show_debug_message("[MOMI-MP] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
+    show_debug_message("[MT] host picked up the same stack; gave back " + string(lst.count()) + " item(s)");
+}
+
+// Furniture put down from the hand (furniture.place_guard, before the game writes it): kept a short while for mp_items_double_place.
+function mp_items_note_place(_c) {
+    if !instance_exists(obj_ari) || mp_is_host() || _c.grid != GRID || !_c.grid.is_setup || global.mp_chests_apply { return; } // loads and copies are no hand
+    var _it = ARI.held_item();
+    if _it == undefined || _it.prototype[$ "object"] != _c.proto.object_id { return; }
+    array_push(global.mp_my_places, { loc: _c.grid.location_id, di: _c.grid.dyn_index, x: _c.x, y: _c.y, oid: _c.proto.object_id, t: current_time() });
+    if array_length(global.mp_my_places) > 8 { array_delete(global.mp_my_places, 0, 1); }
+}
+
+// Both players put the same furniture on the same cell before hearing of the other: one stands, the host's. Like a double
+// pickup, the joiner gets her piece back, so neither pays for a piece that is not there.
+function mp_items_double_place(_g, _o, _have) {
+    var _oid = is_string(_o[$ "object_id"]) ? try_string_to_object_id(_o.object_id) : undefined;
+    if mp_is_host() || _oid == undefined || _oid != _have { return; }
+    for (var i = array_length(global.mp_my_places) - 1; i >= 0; i--) { // newest first: the same cell can be in the list twice
+        var p = global.mp_my_places[i];
+        if p.loc != _g.location_id || p.di != _g.dyn_index || p.x != _o.top_left_x || p.y != _o.top_left_y || p.oid != _oid { continue; }
+        array_delete(global.mp_my_places, i, 1);
+        if current_time() - p.t > MP_PICKUP_RACE_MS { return; }
+        var _ip = find_item_prototype(_oid);
+        if _ip == undefined { return; }
+        ARI.give_item(_ip.item_id, 1, false, false, false);
+        show_debug_message("[MT] host put the same furniture on the same cell; gave the piece back");
+        return;
+    }
+}
+
+// Both harvested the same crop before hearing of the other (lab 06.12.2026: one tomato with count 1 gave two). The host wins, as with a
+// stack picked up twice: the host voids the partner's harvest drops it holds, its scan then sends their pickup and the partner's
+// double-pickup rule (mp_items_double_pickup) takes her copy back. A crop the harvest removes sends "gone", a regrowing one "cstate".
+#macro MP_HARVEST_RACE_MS 3000
+#macro MP_HARVEST_RADIUS 64 // drops scatter up to ~50 px from a bush (lab 07.12.2026: 50.6)
+global.mp_harvest_cut  = {};  // host: own crop removals, "cx:cy" -> time
+global.mp_harvest_drop = [];  // host: the partner's recent drops in this room, { g, x, y, id, t }
+global.mp_harvest_void = [];  // host: contested crops whose partner drops still come, { x, y, id, t, n }
+
+function mp_harvest_note(_p) {
+    if !mp_is_host() || object_id_to_object_category(_p.oid) != ObjectCategory.Crop { return; }
+    global.mp_harvest_cut[$ string(_p.cx) + ":" + string(_p.cy)] = current_time();
+}
+
+function mp_harvest_note_drop(_ev, _inst) {
+    if !mp_is_host() || !is_array(_ev[$ "its"]) || array_length(_ev.its) == 0 { return; }
+    var _it = _ev.its[0];
+    var _id = is_struct(_it) ? _it[$ "item_id"] : undefined; // LiveItem.serialize (LiveItem.gml:307)
+    _id = is_string(_id) ? _id : "";
+    // Her drop of a crop both of us harvested: it comes after her "gone" (her scan sends the grid first), void it on arrival.
+    var _v = global.mp_harvest_void;
+    while array_length(_v) > 0 && current_time() - _v[0].t > MP_HARVEST_RACE_MS { array_delete(_v, 0, 1); }
+    for (var _i = 0; _i < array_length(_v); _i++) {
+        if _v[_i].id != _id || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > MP_HARVEST_RADIUS { continue; }
+        _v[_i].n -= 1; // only as many as that crop yields: a neighbour she harvests next is hers
+        if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
+        instance_destroy(_inst);
+        mp_emit_event({ k: "ipk", g: _ev.g });
+        show_debug_message("[MT] voided the partner's drop of a crop both harvested");
+        return;
+    }
+    var _l = global.mp_harvest_drop;
+    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
+    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time() });
+}
+
+// A regrowing crop is harvested when its regrow cycle moves on (its node stays): the same note under "r" and its top-left cell.
+function mp_harvest_note_regrow(_key, _old_sig, _node) {
+    if !mp_is_host() || !is_string(_old_sig) { return; }
+    var _parts = string_split(_old_sig, "|");
+    if object_id_to_object_category(_node.object_id) == ObjectCategory.Bush { // a bush is picked when its day count drops to 0
+        if array_length(_parts) > 1 && _parts[1] != "0" && _node.day_count == 0 { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
+        return;
+    }
+    if array_length(_parts) > 2 && _parts[2] != string(_node[$ "regrow_cycle"]) { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
+}
+
+// The partner's harvest of a crop we harvested ourselves just now (her "gone" finds it gone here, her "cstate" finds the same state):
+// key _k as noted, crop object _oid, its cell in px _px, _py.
+function mp_harvest_race(_k, _oid, _px, _py) {
+    if !mp_is_host() || !is_real(_oid) || !mp_is_crop_like(_oid) { return; }
+    var _t = global.mp_harvest_cut[$ _k];
+    if _t == undefined || current_time() - _t > MP_HARVEST_RACE_MS { return; }
+    struct_remove(global.mp_harvest_cut, _k);
+    var _h = NODE_PROTOTYPES[_oid][$ "harvest"];
+    if _h == undefined { return; }
+    var _name = item_id_to_string(_h);
+    var _yield = NODE_PROTOTYPES[_oid][$ "count"] ?? 1;
+    var _l = global.mp_harvest_drop;
+    while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); } // old drops of hers are not this harvest
+    var _n = 0;
+    for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
+        var _d = _l[_i];
+        if _n >= _yield || _d.id != _name || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
+        var _found = false;
+        with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } }
+        if _found || global.mp_recv_pickup[$ _d.g] != undefined {
+            // Gone here (or she took it): her copy goes, or her double-pickup rule gives it back. Sent here, not by the scan,
+            // which never saw a drop that came and went in one batch.
+            if is_struct(global.mp_items_prev) { struct_remove(global.mp_items_prev, _d.g); }
+            mp_emit_event({ k: "ipk", g: _d.g });
+        } else {
+            ARI.inventory.remove(_h, 1); // we took her drop already: our own harvest stays
+        }
+        _n++;
+        array_delete(_l, _i, 1);
+    }
+    if _n < _yield { array_push(global.mp_harvest_void, { x: _px, y: _py, id: _name, t: current_time(), n: _yield - _n }); }
+    show_debug_message("[MT] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
 }

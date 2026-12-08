@@ -17,6 +17,7 @@ enum {
     MP_E_RANDOM  =  -9,  /* the OS gave no random bytes: abort the session, there is no fallback (plan 4.1 c) */
     MP_E_TIMEOUT = -10,
     MP_E_STOPPED = -11,  /* the net part is stopping or Steam is dead */
+    MP_E_ABI     = -12,  /* loader and net part were built for different MPNET_ABI (mpnet.h) */
 };
 
 /* Short stable name for logs and mp_status.json ("ok", "limit", ...); "unknown" for anything else. */

@@ -7,7 +7,7 @@
 // player object to land in and would be lost at the next world copy.
 function mp_partner_awake() {
     var _p = global.mp_partner;
-    return _p != undefined && _p[$ "zz"] != true;
+    return _p != undefined && _p[$ "zz"] != true && !mp_presence_state().bye; // a partner who said goodbye is leaving: no greeting, gift or kiss
 }
 
 function mp_partner_can_give(_g) {
@@ -90,14 +90,14 @@ function mp_partner_on_event(_ev, _pid) {
             }
             ARI.give_item(deserialize_live_item(_ev.it), 1); // a full inventory drops it at her/his feet
             if ANCHOR.get_menu(Menu.InfoToasts) != undefined {
-                create_notification(ANCHOR.wrap_for_local(deulo_mp_tr(_daily ? "daily_gift" : "gift_received", [_ev.from])));
+                create_notification(ANCHOR.wrap_for_local(mt_tr(_daily ? "daily_gift" : "gift_received", [_ev.from])));
             }
         } else if instance_exists(obj_ari) {
             var _near = mp_partner_kiss_or_heart(_pid);
-            show_debug_message("[MOMI-MP] partner kiss: " + (_near ? "kiss" : "heart"));
+            show_debug_message("[MT] partner kiss: " + (_near ? "kiss" : "heart"));
         }
     } catch (_e) {
-        show_debug_message("[MOMI-MP] partner event " + _ev.k + " failed: " + string(_e));
+        show_debug_message("[MT] partner event " + _ev.k + " failed: " + string(_e));
     }
     return true;
 }

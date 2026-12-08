@@ -1,6 +1,6 @@
 # Anleitung: zu zweit spielen
 
-Du bist der Host. Deine Welt ist die gemeinsame Welt. Deine Freundin (die Joinerin) spielt mit ihrer eigenen Figur
+Du bist der Host. Deine Welt ist die gemeinsame Welt. Deine Mitspielerin (die Joinerin) spielt mit ihrer eigenen Figur
 in deiner Welt. Ihr braucht jeder eine eigene Kopie von Fields of Mistria auf Steam. Nur privat nutzen.
 
 **Stand: 05.12.2026.** Getestet wurde mit zwei Spielen auf einem einzigen PC. Ein Test über zwei echte Rechner
@@ -30,8 +30,7 @@ MOMI (Mods of Mistria Installer) ist ein Programm, das Mods ins Spiel einbaut. D
    Windows: `ModsOfMistriaInstaller.exe` (Fenster) oder die `-cli`-Datei (Konsole).
 2. Den Mod-Ordner `Multiplayer` an die richtige Stelle legen. Der Ordner muss direkt `Multiplayer` heißen, nicht
    verschachtelt.
-   - Du: den Mod von Nexus Mods (Nummer 802) herunterladen und entpacken.
-   - Sie: den Ordner `dist/Multiplayer` aus dem Paket kopiert bekommen.
+   - Beide: den Ordner `Multiplayer` aus dem Paket (`dist/Multiplayer`) kopieren.
    - Linux: `~/mistria-mods/Multiplayer`
    - Windows (nicht getestet): `...\Fields of Mistria\mods\Multiplayer`, also neben `FieldsOfMistria.exe`.
 3. MOMI starten und „Install“ klicken.
@@ -46,9 +45,9 @@ Eingaben, es folgt den Einstellungen im Spiel. Ihr startet es vor dem Spiel und 
 
 Das fertige Relay liegt im Paket `dist/`. Du brauchst dafür kein .NET.
 
-- Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./MomiMpRelay` eingeben. Startet es nicht, zuerst
-  `chmod +x MomiMpRelay` eingeben.
-- Windows (nicht getestet): `dist\relay-windows\MomiMpRelay.exe` doppelklicken. Es öffnet kein Fenster und läuft
+- Linux: Im Ordner `dist/relay-linux` ein Terminal öffnen und `./mt-relay` eingeben. Startet es nicht, zuerst
+  `chmod +x mt-relay` eingeben.
+- Windows (nicht getestet): `dist\relay-windows\mt-relay.exe` doppelklicken. Es öffnet kein Fenster und läuft
   im Hintergrund. Beenden über den Task-Manager.
 
 Ein zweiter Start (Autostart und Doppelklick) beendet sich gleich wieder still, es läuft immer nur ein Relay.
@@ -60,7 +59,7 @@ PC. Beide Rechner behalten eine Kopie (`own-…` und `partner-…`) in `momi_mp/
 
 
 Auf dem Host-PC (Linux) startet das Relay automatisch als Benutzerdienst `mistria-relay` (seit 05.12.2026,
-`systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `MomiMpRelay.exe` in den Ordner `shell:startup`
+`systemctl --user status mistria-relay`). Unter Windows: Verknüpfung zu `mt-relay.exe` in den Ordner `shell:startup`
 legen.
 ## 5. Im Spiel einstellen
 
@@ -82,8 +81,12 @@ Kürzester Weg (direkt auf dem Titelbild, ohne Einstellungen):
 
 1. Du: Spiel starten, „Co-op“ > „Open my farm“. Das Fenster zeigt „Waiting for your partner...“.
 2. Sie: Spiel starten, „Co-op“ > „Join a farm“. Fehlen Adresse oder Code, fragt das Spiel danach. Dann „Looking for the farm...“.
-3. Sobald ihr verbunden seid („Your partner joined.“ bzw. „Connected to your partner's farm.“), wählt ihr beide „Continue“ oder „New Game“
-   („Load Game“, wenn ihr mehr als einen Spielstand habt). „Back“ bricht ab, danach spielt ihr wieder „Solo“.
+3. Sobald sie verbunden ist, zeigt ihr Fenster „Connected. Waiting for your partner to start the game...“. Bei dir erscheint „Your partner joined.“,
+   und nur du wählst „Continue“, „New Game“ oder „Load Game“ („Load Game“, wenn du mehr als einen Spielstand hast).
+   „Continue“ siehst du nur, wenn du einen Co-op-Spielstand („Co-op host“) hast: bei einem lädt er direkt, bei mehreren wählst du aus einer Liste nur dieser Stände („Back“ geht zurück). Mit „Load Game“ siehst du alle Spielstände, so wird ein Solo-Hof zum ersten Mal Co-op.
+   Sobald deine Welt läuft, startet ihr Spiel von selbst (ihr neuester Co-op-Spielstand, ohne einen ein neues Spiel) und sie landet in deiner Welt.
+   Den Farmnamen bestimmst du: bei ihrer Figurenwahl steht dein Name, sie kann ihn nicht ändern. Im Menü „Load Game“ tragen Co-op-Spielstände den Zusatz „Co-op host“ oder „Co-op guest“.
+   „Back“ bricht ab, danach spielt der jeweilige Spieler wieder „Solo“.
 
 Der ältere Weg geht weiter:
 
@@ -143,6 +146,7 @@ Getestet (zwei Spiele auf einem PC):
 - Herzpunkte bei den Dorfbewohnern.
 - Gegenstände am Boden: Heben beide gleichzeitig denselben Stapel auf, behält ihn der Host. Es entsteht kein Duplikat.
 - Story-Szenen: Jeder sieht sie in seinem Spiel. Eine Szene, die du schon gesehen hast, gilt auch für sie als gesehen.
+- Wartet deine Partnerin an einer Szene auf dich, bekommst du (wenn du frei bist) das Angebot „Go there“ und landest neben ihr; „Later“ erinnert nach 2 Minuten.
 - Datum und Uhrzeit: bei beiden gleich.
 
 Pro Spieler (getestet): Inventar, Werkzeuge, Fertigkeiten.
@@ -151,6 +155,7 @@ Pro Spieler (getestet): Mine. Jeder hat seine eigene, ihr seht euch dort nicht. 
 
 Nicht getestet:
 
+- Questbelohnung: Gibt einer eine Quest ab, bekommt die andere die Gegenstände ebenfalls (Gold einmal); was nicht in den Beutel passt, fällt vor die Füße.
 - Quests, Anschlagbrett, Museum, Siegel, Ansehen: nur im Code geprüft.
 - Tiere, Festivals: Festivals nur dokumentiert.
 - Ehe, Abgabekisten, NPC-Positionen, Gebäude bauen.
@@ -179,7 +184,7 @@ Alles, was hier nicht als getestet steht, ist nicht getestet.
 ## 10. Updates für sie veröffentlichen (ein Befehl)
 
 Einmalig: `tools/publish-update.sh --init` erzeugt den Signierschlüssel (nur auf diesem PC, `~/.config/mistria-mp/update-signing.key`,
-nie weitergeben, nie ins Repo) und schreibt den öffentlichen Teil nach `relay/MomiMpRelay/Update/update-public.key`.
+nie weitergeben, nie ins Repo) und schreibt den öffentlichen Teil nach `relay/MistriaTogether.Relay/Update/update-public.key`.
 Diese Datei einchecken und danach ein neues Windows-Paket bauen und ihr einmal von Hand geben (`tools/package.sh`, Abschnitt 3 der
 `LIES-MICH.txt`). Erst ein Relay mit diesem Schlüssel nimmt Updates an. Den Schlüssel sichern (Passwortmanager): ohne ihn lassen sich
 keine Updates mehr veröffentlichen.

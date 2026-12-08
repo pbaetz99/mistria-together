@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MistriaTogether.Relay.IntegrationTests/MistriaTogether.Relay.IntegrationTests.csproj" />
+  <Project Path="MistriaTogether.Relay.Tests/MistriaTogether.Relay.Tests.csproj" />
+  <Project Path="MistriaTogether.Relay/MistriaTogether.Relay.csproj" />
+</Solution>

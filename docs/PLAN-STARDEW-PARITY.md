@@ -35,7 +35,7 @@ und der Test auf zwei PCs mit Windows steht aus. Deshalb ist der erste Schritt k
 | Einladungscode, Wiederverbinden | Code; Rolle je Spielstand gemerkt; Ladebild beim Beitritt; Toasts bei Kommen und Gehen; Anzeige „Partner verbunden“ |
 | Eigenes Inventar, Fertigkeiten, Post | je Spieler |
 | Gemeinsame Truhen, Hausbau | Truhen in allen gespeicherten Orten, Dorfhaus-Truhen, Hausausbau und Einrichtung gleichen sich ab |
-| Quests, Museum, Siegel, Tiere | geteilt (Spende der anderen leert den offenen Museumskorb) |
+| Quests, Museum, Siegel, Tiere | geteilt (Spende der anderen leert den offenen Museumskorb). Questbelohnung: gibt einer ab, bekommen beide die Gegenstände (Ereignis `p_ql`); Gold und Ansehen bleiben einmal (gemeinsamer Beutel), Festival-Quests ausgenommen. Voller Beutel: der Rest fällt vor die Füße des Empfängers. Siehe MODLOG „feat/quest-loot“ |
 | Tag endet, wenn alle im Bett sind | beide müssen schlafen, Doppelbett, gemeinsame Versandkiste |
 | Name über dem Mitspieler, Kollision | gebaut (Name beim Zeigen, Spieler laufen nicht durcheinander) |
 | Geschenke, Heirat unter Spielern | Geschenk, Kuss, Antrag, Bindung gebaut |

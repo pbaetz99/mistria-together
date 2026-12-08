@@ -1,7 +1,7 @@
 {
     "name": "Multiplayer",
-    "author": "DeUlo",
-    "version": "5.2.0-beta3.2",
+    "author": "Mistria Together",
+    "version": "5.5.0",
     "minInstallerVersion": "0.18.0",
     "manifestVersion": 1,
     "requires_hooks": [

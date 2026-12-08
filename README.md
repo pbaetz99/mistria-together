@@ -1,7 +1,6 @@
-# Mistria Multiplayer
+# Mistria Together
 
-Privater Mod für Fields of Mistria: zwei Spieler spielen eine gemeinsame Welt. Der Mod stammt von D3Ulo
-(Nexus Mods 802). Nur privat nutzen.
+Privater Mod für Fields of Mistria: zwei Spieler spielen eine gemeinsame Welt. Nur privat nutzen.
 
 Stand: 05.12.2026. Getestet mit zwei Spielen auf einem PC, ein Test über zwei Rechner steht aus.
 

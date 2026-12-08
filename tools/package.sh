@@ -6,29 +6,29 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 # The version the mod sends to the partner must be the one in manifest.json, or every pair would see a mismatch.
 MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
-grep -q "#macro DEULO_MP_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
-  || { echo "DEULO_MP_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
+grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
+  || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
   out="$DIST/relay-${rid%-x64}"; winexe=()
   # Windows: no console window (the relay runs from autostart in the background).
   [[ "$rid" == win-x64 ]] && out="$DIST/relay-windows" && winexe=(-p:OutputType=WinExe)
-  dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r "$rid" --self-contained true \
+  dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r "$rid" --self-contained true \
     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "${winexe[@]}" -o "$out" >/dev/null
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 # Same relay with a console window (no -p:OutputType=WinExe) to watch it live; only for testing, never autostart.
 # Own obj folder, or the apphost of the WinExe build above is reused and this one stays windowless.
-dotnet publish "$ROOT/relay/MomiMpRelay/MomiMpRelay.csproj" -c Release -r win-x64 --self-contained true \
+dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
 # Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
-WIN="$DIST/Mistria-Multiplayer-Windows"
+WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
-cp "$DIST/relay-windows/MomiMpRelay.exe" "$WIN/"
-cp "$DIST/relay-windows-fenster/MomiMpRelay.exe" "$WIN/MomiMpRelay-mit-Fenster.exe"
+cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
+cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"
 cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
 # One-click setup (Setup.bat) and its undo; MOMI itself is downloaded by the script (over 100 MB).
 cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
@@ -36,7 +36,28 @@ printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
   "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
 # Update counter of the bundle published with this package (publish-update.sh sets it); 0 = none. Setup.ps1 turns it into installed.json.
 printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
-if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Multiplayer-Windows (dort teilen)
-  "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$WIN" /my-files
+# Ordner für sie (Linux): dasselbe mit setup.sh/uninstall.sh; MOMI lädt setup.sh selbst.
+LIN="$DIST/Mistria-Together-Linux"
+mkdir -p "$LIN/Multiplayer"
+cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
+cp "$DIST/relay-linux/mt-relay" "$LIN/"
+cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
+cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
+cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
+# Names that must not ship (plan: plans/rename-mistria-together.md): only the legacy strings of the update bridge may be inside the binaries.
+"$ROOT/tools/check-names.sh" binary "$WIN/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe" "$LIN/mt-relay" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll  # single-file bundles are compressed: the dlls are the real check
+# The texts and file names inside the package folders (docs, scripts, mod) too, not only the binaries.
+for d in "$WIN" "$LIN"; do
+  "$ROOT/tools/check-names.sh" text --tree "$d"
+  "$ROOT/tools/check-names.sh" names --tree "$d"
+done
+# The folders of the 4.x packages are not touched here; say so, so that nobody uploads them next to the new ones by mistake.
+for old in "$DIST"/Mistria-M*-Windows "$DIST"/Mistria-M*-Linux; do
+  [[ -d "$old" && "$old" != "$WIN" && "$old" != "$LIN" ]] && echo "Hinweis: $old ist ein altes Paket und wird nicht angefasst; nicht mit hochladen." >&2
+done
+if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Together-Windows und -Linux (dort teilen)
+  for d in "$WIN" "$LIN"; do
+    "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$d" /my-files
+  done
 fi
 du -sh "$DIST"/*

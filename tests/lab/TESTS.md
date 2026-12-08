@@ -8,6 +8,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 ### Beide schlafen
 - Schritte: Host schläft zuerst (Bett, `e`, `e`). Auf seinem Tagesende-Bild steht „Waiting for <Name von b>...“ (Zweig feat/presence; vorher „Waiting...“) und `e` tut nichts. Ihre Uhr läuft weiter (`clk` in ihrer out.json steigt, springt nicht auf 2:00). Dann sie: `lab.sh cmd b "clock jump 25 55"`, sie wird um 2:00 ohnmächtig.
 - Erwartet: Sein Knopf wird wieder „Next Day“. Beide `e`: beide gleicher `cal`, keine Laufzeitfehler, sie übernimmt seine Welt.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Host schläft zuerst, Joinerin wartet, beide Next Day; Gold 650 -> 660 bei beiden genau einmal (Versandkiste), `cal` gleich, Bodenstapel bei beiden gleich, keine Laufzeitfehler.
 
 ### Versandkiste zahlt einmal
 - Schritte: beide auf der Farm, `mmapi.py b mp_lab_find_chest 40` (Versandkiste), `mp_lab_chest_set <cx> <cy> 0 basic_wood 5` auf b, auf a mit `mp_lab_chest_get` prüfen. Dann `lab.sh cmd a "clock jump 25 50"`, beide ohnmächtig, beide Next Day.
@@ -77,6 +78,18 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 9. Optional: den Tag beenden wie im Labortest zum Tageswechsel, dann mp_lab_story auf a und b.
 - Erwartet: Schritt 3 auf a: ["ore_stonex60"]. Schritt 5 auf b: ore_stonex60 und basic_woodx60. Schritt 8 auf b: stage "none", done true, die Kiste meldet "quest not active". Schritt 9: renown auf a und b genau R+30, nicht R+60. Dieser Test sollte schon heute bestehen; er sichert den bestehenden Code ab.
 
+### TB Abgabekiste: beide legen gleichzeitig ein (repair_the_mill, Zweig hotfix/tib-merge)
+- Schritte: Voraussetzung: lab-up.sh, Quest `quest start repair_the_mill`, dann `quest progress repair_the_mill` (Etappe 1, Kiste leer). Beide Rucksäcke mit Holz, Stein, Kupferbarren füllen (`add_item`, nie tausende Stück: ein `give_item` über die Rucksackgröße wirft sie auf den Boden und der `isp`-Ereignisstapel sprengt das Relay-Limit von 1 MiB). Skript `tests/lab/tib-box.py <Quest> sim <ItemA> <nA> <ItemB> <nB>` (a und b legen im selben Moment ein, wartet, bis beide Kisten gleich bleiben, rechnet nach); `solo <a|b> <Item> <n>`; `show`.
+1. `sim basic_wood 20 ore_stone 30` fünfmal, dann `sim basic_wood 10 basic_wood 7` (gleicher Gegenstand).
+2. Nur Host legt (`solo a`), nur Joinerin legt (`solo b`), Entnahme mit negativer Zahl (`mp_lab_box_put Q Item -n`).
+3. Kiste voll: 9 Plätze mit 999 Stein, a legt Holz in den letzten freien Platz, b gleichzeitig Samen: b bekommt die Samen zurück (Probe `tibd_back` auf a, `tibr_got` auf b).
+4. Stufe schließt während b legt: Kiste erfüllt, a `mp_lab_qturnin`, b legt zugleich 5 Holz: die 5 Holz kommen zurück in den Rucksack von b.
+5. Halbe Kiste, Tag beenden (beide schlafen), beide Spiele neu starten (`up.sh` ohne `reset`): Kiste auf beiden gleich. Dann a legt 50 Stein, b 20 Holz gleichzeitig, `mp_lab_qturnin` auf a.
+6. Alter Partner: `mmapi.py b mp_lab_tibd false` (Nachbau der 4.8-Fassung: kein `tibd` im Zustand, nur ganzes `p_tib`), gleiche Läufe; danach `mp_lab_tibd true`.
+- Erwartet: Beide Kisten nach dem Einpendeln gleich und gleich Kiste vorher plus beide Mengen; jeder Rucksack verlor genau, was er legte; kein Verlust. Schritt 3: Rucksack b wieder 9 Samen, Kiste ohne Samen. Schritt 4: Rucksack b wieder auf dem Stand vor dem Legen, Quest auf beiden fertig, Gold einmal abgezogen. Schritt 5: Kiste halb voll nach dem Laden, danach Stufe erledigt, Kiste weg, Gold einmal abgezogen. Schritt 6: Einzelne Läufe gleich, gleichzeitiges Legen verliert wie in 4.8 (letzter Schreiber gewinnt), kein Absturz.
+- Heute vor dem Fix (Fehler): gleichzeitiges Legen vertauscht die Kisten (a: nur Stein 30, b: nur Holz 20; Holz 220 -> 200 insgesamt), gleicher Gegenstand 10 und 7: a Kiste 7, b Kiste 10, keine 17.
+- Ergebnis 08.12.2026 (Labor 4): siehe `tests/lab/runs/2026-12-08-tib-fix.md`.
+
 ## Museum and seals (donations, set rewards, seal offerings, seal completion, essence/altar)
 
 ### T1 Museum: joiner donation reaches host, set reward paid once
@@ -88,6 +101,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 5) Wait 3 s. Run tools/mmapi.py a mp_lab_museum roly_poly ; tools/mmapi.py b mp_lab_count treasure_box_wood ; tools/mmapi.py a mp_lab_count treasure_box_wood
 6) tools/mmapi.py a mp_lab_museum_basket roly_poly , then tools/lab.sh key a Escape
 - Erwartet: Step 3 on b returns types [1,1,1,1,2] (4x ProgressMade, then CompletedSet). On a: roly_poly donated=true and a still carries its own 5 spring insects (carried=1). On b: treasure_box_wood = 1 (reward 1 of the insect wing). On a: treasure_box_wood = 0, because only the donor gets the reward. Step 6 on a returns "basket refuses" (a menu opened after the sync blocks the donated item).
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Spende der Joinerin kommt beim Host an (`[1,1,1,1,2]`), Belohnung genau einmal an die Spenderin, Gegenseite zeigt „gespendet“.
 
 ### T2 Museum: stale donation menu pays the set reward twice (fails today)
 - Schritte: Do T1 first (spring set complete on both).
@@ -98,12 +112,14 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 5) Wait 3 s. tools/mmapi.py a mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
 6) tools/mmapi.py b mp_lab_museum_donate ; tools/lab.sh key b e (3x) ; tools/mmapi.py b mp_lab_count treasure_box_copper ; tools/mmapi.py b mp_lab_museum sand_bug
 - Erwartet: Step 4 on a returns [2]. On a: treasure_box_copper = 1 (insect reward 2). Step 5 on b: sand_bug donated=true. Today (bug), step 6 on b returns [2]: b also gets treasure_box_copper = 1, carried sand_bug = 0, and pending renown goes up by one more. With the stale-basket fix, step 6 returns [] because the basket was emptied, b carries sand_bug = 1 again and b's treasure_box_copper stays 0.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Alte Spende (Korb von vorher) liefert `[]`, keine zweite Belohnung; der offene Korb der Gegenseite wird durch die Spende geleert (bba6e6f).
 
 ### T3 Seals: sequential and concurrent offerings
 - Schritte: 1) tools/mmapi.py a mp_lab_seal water lantern_moth 0 ; tools/mmapi.py b mp_lab_seal water lantern_moth 0  (baseline, normally [])
 2) Sequential: tools/mmapi.py a mp_lab_seal water lantern_moth 1 ; wait 3 s ; tools/mmapi.py b mp_lab_seal water stone_loach 1 ; wait 3 s ; read both with ... mp_lab_seal water lantern_moth 0
 3) Concurrent: tools/mmapi.py a mp_lab_seal water lantern_moth 1 & tools/mmapi.py b mp_lab_seal water stone_loach 1 & wait ; wait 5 s ; read both again. If both come out equal, repeat step 3 up to 3 times.
 - Erwartet: Step 2: both show lantern_mothx1 and stone_loachx1. Step 3, correct result: both show lantern_mothx2 and stone_loachx2 (any slot order) and stay equal. Today (bug): at least one run leaves a and b different. Each misses the other's latest offering (for example a has stone_loachx2 and lantern_mothx1), and it stays that way.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Eine Runde nacheinander und drei gleichzeitige Runden: Zähler additiv, auf beiden Seiten gleich.
 
 ### T4 Seals: joiner breaks a seal, host world must know
 - Schritte: 1) tools/lab.sh cmd b "fulfill_requirement broke_water_seal"  (the game's own path: marks break_water_seal as seen and removes water_seal_door)
@@ -115,7 +131,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Schritte: Do T1 to T4 first.
 1) a on the farm: tools/lab.sh cmd a "mist run post_water_seal" ; tools/lab.sh key a Escape ; tools/lab.sh key a e  (skip the cutscene)
 2) Wait 3 s. tools/mmapi.py a mp_lab_scene post_water_seal
-3) tools/lab.sh cmd a "clock jump 25 58" ; wait about 40 s until both pass out ; press tools/lab.sh key a e until the end-of-day screens are gone ; wait for '[MOMI-MP] adopted host world facts' in tools/lab.sh log b 50
+3) tools/lab.sh cmd a "clock jump 25 58" ; wait about 40 s until both pass out ; press tools/lab.sh key a e until the end-of-day screens are gone ; wait for '[MT] adopted host world facts' in tools/lab.sh log b 50
 4) tools/mmapi.py b mp_lab_scene post_water_seal ; on both: mp_lab_seal water lantern_moth 0, mp_lab_museum roly_poly, mp_lab_museum sand_bug
 - Erwartet: Step 2 on a: history=true, rain=true, mana_max >= 8. Step 4: seals equal on a and b (the joiner took the host's version). roly_poly and sand_bug donated=true on both, and the renown value is the same on both. Today (bug), on b: post_water_seal history=true but rain=false and mana_max unchanged, so the joiner can never learn summon_rain. With the mp_adopt_scene fix: rain=true, mana_max >= 8.
 
@@ -183,16 +199,17 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 
 ### T5 day-ending scene on the joiner (finding 4, Shooting Star class)
 - Schritte: tools/mmapi.py a mp_lab_npc adeline and tools/mmapi.py b mp_lab_npc adeline (note cal). lab.sh cmd b "mist run sleep" (sleep scene, ends_day = true like the summit scenes). Wait until b's end-of-day menu has passed (lab.sh shot b). Compare cal on a and b again. lab.sh cmd a "new_day"; wait 20 s. Compare cal again. lab.sh log b 40.
-- Erwartet: After the scene, b's cal is one day ahead of a's and b's clock runs on its own; a is unchanged. After a's new_day the cal values match again, b does not roll a second day, and the log has no "[MOMI-MP] local new_day failed". No crash on either instance.
+- Erwartet: After the scene, b's cal is one day ahead of a's and b's clock runs on its own; a is unchanged. After a's new_day the cal values match again, b does not roll a second day, and the log has no "[MT] local new_day failed". No crash on either instance.
 
 ### T6 host marriage, child facts after the joiner's day roll (finding 3)
 - Schritte: lab.sh cmd a "npc set_spouse adeline" (advances the day); wait 20 s. lab.sh cmd a "player give_child ellie"; lab.sh key a e (confirms the name); wait 5 s. tools/mmapi.py a mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_fact child_0_status; tools/mmapi.py b mp_lab_npc adeline. Then three times: lab.sh cmd a "new_day"; wait 20 s; tools/mmapi.py a mp_lab_fact child_0_status.
 - Erwartet: After the marriage, b shows status "spouse" and spouse:0, and child_0_status is the same non-null stage on a and b. After each new_day, a must still show the stage. Today (bug, timing race): at least one round shows null on a, because b's own report_children_facts reached the host before the snapshot.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Fehler, behoben (44de502, Absturz). Kinderfakt: Säugling auf a und b nach 3 neuen Tagen, OK. Beim Joiner blieb nach dem Tageswurf `roommate` wahr bei Nicht-Mitbewohner-Plan; der Pfadabsturz „No path could be constructed“ (Pathfinding.gml:135) vom Mitbewohnerplatz aus kam im sauberen zweiten Lauf nicht wieder. Fix: `mp_roommate_reconcile` (MpDay.gml) stellt den Mitbewohnerplan einmal je Tag und Figur her; Logzeile „villager N is a roommate: started …“ im echten Ablauf gesehen, synthetischer Test mit einer zweiten Figur OK.
 
 ## Farm and economy: shipping bin and purse, shops, blueprints and buildings, farm expansion, house upgrades and decor, chests, factories and sprinklers, trees, rocks, forageables, debris, weather
 
 ### T1 stale chest registry after world re-sync
-- Schritte: Prerequisite for all tests: tools/lab-up.sh (a=host, b=joiner, connected), new mp_lab_* helpers deployed. 1) lab.sh cmd a "goto farm"; lab.sh cmd b "goto farm". 2) lab.sh cmd a "grid write basic_wood_chest_light south". 3) mmapi.py a mp_lab_find_chest 1 -> {cx,cy}. 4) mmapi.py a mp_lab_chest_set <cx> <cy> 0 basic_wood 10; wait 3 s; mmapi.py b mp_lab_chest_get <cx> <cy>. 5) mmapi.py b mp_lab_storage basic_wood -> note nodes=N, qty=Q. 6) mmapi.py b mp_lab_resync; wait until lab.sh log b 80 shows '[MOMI-MP] world applied'. 7) mmapi.py b mp_lab_storage basic_wood.
+- Schritte: Prerequisite for all tests: tools/lab-up.sh (a=host, b=joiner, connected), new mp_lab_* helpers deployed. 1) lab.sh cmd a "goto farm"; lab.sh cmd b "goto farm". 2) lab.sh cmd a "grid write basic_wood_chest_light south". 3) mmapi.py a mp_lab_find_chest 1 -> {cx,cy}. 4) mmapi.py a mp_lab_chest_set <cx> <cy> 0 basic_wood 10; wait 3 s; mmapi.py b mp_lab_chest_get <cx> <cy>. 5) mmapi.py b mp_lab_storage basic_wood -> note nodes=N, qty=Q. 6) mmapi.py b mp_lab_resync; wait until lab.sh log b 80 shows '[MT] world applied'. 7) mmapi.py b mp_lab_storage basic_wood.
 - Erwartet: a: chest shows 0:basic_woodx10 throughout. b, step 4: ["0:basic_woodx10"]. b, step 7 today (bug): nodes > N and qty >= Q+10, because the old chest copies are still registered. b, step 7 after the fix: nodes == N and qty == Q.
 
 ### T2 removed chest drops its contents only once
@@ -208,7 +225,7 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
 - Erwartet: b: object "turn_in_box". Today (bug): a: object "none". After the fix: a: "turn_in_box", and step 5 shows ["0:ore_stonex5"] on a.
 
 ### T5 farm expansion by the joiner survives the next adoption
-- Schritte: 1) mmapi.py a mp_lab_flags; mmapi.py b mp_lab_flags (both farm_expanded must be false, otherwise skip). 2) lab.sh cmd b "farm expand". 3) Wait 3 s; mmapi.py a mp_lab_flags. 4) mmapi.py b mp_lab_resync; wait for '[MOMI-MP] world applied' in lab.sh log b 80. 5) mmapi.py b mp_lab_flags.
+- Schritte: 1) mmapi.py a mp_lab_flags; mmapi.py b mp_lab_flags (both farm_expanded must be false, otherwise skip). 2) lab.sh cmd b "farm expand". 3) Wait 3 s; mmapi.py a mp_lab_flags. 4) mmapi.py b mp_lab_resync; wait for '[MT] world applied' in lab.sh log b 80. 5) mmapi.py b mp_lab_flags.
 - Erwartet: Today (bug): a farm_expanded false at step 3; b false again at step 5 (purchase lost). After the fix: a true within seconds, and b stays true.
 
 ### T6 essence placed by the joiner reaches the host
@@ -248,15 +265,17 @@ und die Spielkonsole `tools/lab.sh cmd <a|b> "<zeile>"`. a = Host, b = Joinerin.
   `mmapi.py b mp_lab_count coffee` merken (N), `mmapi.py a mp_lab_partner_give <slot mit Kaffee>`.
 - Erwartet: Rückgabe "coffee" (falscher Slot: "empty slot" oder "cannot give <item>"); bei a Kaffee 0 und ein Herz über
   ihrer Figur; nach 3 s bei b Kaffee N+1 und zwei Hinweise („{name} gave you a gift!“ und die Aufheben-Meldung).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK. Rückgabe, Herz bei a, Gabe bei b angekommen (Anzahl vorher nicht gemessen, nur nachher).
 
 ### Kuss
 - Schritte: mindestens 6 Kacheln Abstand (`mp_lab_where`), `mmapi.py a mp_lab_partner_kiss`; nach 3 s noch einmal.
-- Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MOMI-MP] partner kiss: heart“, beim zweiten Mal „partner kiss:
+- Erwartet: a läuft hin und küsst, Herzen bei a; b-Log „[MT] partner kiss: heart“, beim zweiten Mal „partner kiss:
   kiss“, b küsst an Ort und Stelle, Herzen auf beiden Bildschirmen; keine „runtime error“ in beiden Logs.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Herzzweig OK. Gehen und Küssen im Labor nicht prüfbar: die Lab-Farm ist zugewachsen, `try_path_ari_to` findet keinen Weg (kein Modfehler). Nötig: `mp_lab_fill_farm` bzw. freigeräumte Farm.
 
 ## Intro und Szenen gemeinsam (Zweig feat/intro)
 
-Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"`
+Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "\[MT\]|failed|error"`
 (dasselbe für b); jede neue `failed`-Zeile zuerst beheben. Zustand der Szenen: `mmapi.py <a|b> mp_lab_intro`
 (sc, n, line, p, tb, wait, go, hold, gate), Geist: `mmapi.py <a|b> mp_lab_ghost`. Neues Spiel: `lab.sh newgame <inst>`
 (Klickpunkt 960,402 aus der Klickkarte, vorher mit `lab.sh shot` prüfen), Figur mit „Start Game“ (1748,1022).
@@ -290,6 +309,16 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 - Erwartet: Nur b in der Szene: der Geist bleibt sichtbar und steht auf der echten Position (`mp_lab_ghost`: `visible: true`,
   `pair: undefined`). Beide in derselben Szene: `pair` = 16 auf a (Geist rechts), -16 auf b (Geist links), `x` = eigene x ± 16,
   Blickrichtung wie die eigene Figur; auf den Fotos stehen beide Figuren nebeneinander, nicht übereinander.
+
+### L6a Geist steht in Szenen auf freiem Platz
+- Schritte: Beide am selben Ort, `mp_lab_unsee <szene>` auf beiden, `mp_lab_trigger <szene>` auf a (zum Beispiel `repair_the_inn_pt_2`,
+  `adeline_quest_board`, `jos_cooking_class`, `repair_the_bridge_pt_1`). Mit `e` (bei Auswahlmenüs ein Klick auf die erste Antwort) auf
+  beiden weiterblättern; nie `goto` während der Szene. Alle 2,5 s `mp_lab_ghost` auf a und b lesen, Fotos beider Seiten ansehen.
+- Erwartet: `hit` ist immer `false`. Ist der alte Platz belegt (`def_blocked: true`), steht der Geist trotzdem frei (`off` links statt
+  rechts, oder oben/unten); geht die eigene Figur und der gewählte Platz würde belegt, wechselt `off`; auf den Fotos steckt der Geist in
+  keiner Figur und in keiner Wand. Ohne freien Platz fällt er auf den alten festen Platz zurück.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. `adeline_quest_board` und `jos_cooking_class`: `hit` in über 80 Stichproben nie wahr.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (Spur b48s-szenen): `the_unusual_tree_pt_1` auf beiden, zwei Figuren nebeneinander, `hit` in 12 Stichproben nie wahr, `pair` ±16.
 
 ### L7 Haustier
 - Schritte: Nur, wenn der Laborstand Frühling 7 erreicht. Beide schlafen.
@@ -331,6 +360,31 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 - Erwartet: Beide in der Szene (`mp_lab_intro` `sc` gleich), Log a „starts on both“, Log b „started with the partner“. `n` folgt
   in beide Richtungen. Nach der Szene `history: true` auf beiden, die Szene startet beim nächsten Betreten nicht noch einmal.
 
+### TP1 Angebot erscheint, solange a wartet
+- Schritte: Wie G1 (a wartet, b an anderem Ort, b frei auf Default-Zustand, kein Menü). 6 s warten, Bildschirmfoto b.
+- Erwartet: Auf b Fenster „Waiting for you“ / „<Name von a> is waiting for you at <Ort>.“ mit „Later“ (Esc) und „Go there“ (E). `mp_lab_partner` b zeigt `sw` gleich der Szene. Bei a kein Fenster. Gilt mit a als Host und als Joinerin.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Fenster „Waiting for you“ mit Name und Ort nach etwa 5 s, „Later“ links, „Go there“ rechts.
+
+### TP2 Nur wenn b frei ist
+- Schritte: Wie TP1, aber b zuerst (1) im Inventarmenü, (2) in einer eigenen Szene, (3) im Bett/Schlafen, (4) im Ladebild; je 10 s.
+- Erwartet: In keinem Fall ein Fenster; erst nach Schließen/Ende und ca. 5 s Freisein erscheint es.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: bei offenem Inventar 12 s lang kein Fenster, 3 s nach dem Schließen noch keins, nach etwa 7 s da. Eigene Szene, Bett und Ladebild nur über den Code geprüft (`mp_presence_blocked`, `mp_mar_idle`, `mp_asleep`).
+
+### TP3 „Go there“ bringt b neben a, Szene startet
+- Schritte: Nach TP1 `lab.sh key b e`, 8 s warten, dann G2-Ablauf (`lab.sh key b e` im Takt).
+- Erwartet: b lädt den Raum von a (`mp_lab_where` gleiches `loc`), steht frei neben a (nicht in Wand/Objekt), Bild folgt der Figur; a „starts on both“, Szene läuft bei beiden, kein hängender Wartezustand (`wait: ""`). Auch mit a in einem Innenraum.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): FAIL_FIXED (F2): Stand a am Ausgang des Hofs, b sprang „Go there“ und wurde sofort in die Stadt geworfen (zwei `Executing a swap`, Szene startete nie). Ursache: die Ankunftsstelle lag auf dem Raumausgang (`obj_roomtransition`, obj_ari.gml:249). Fix 47160d2 (Ankunft meidet Ausgänge). Danach: ein Wechsel, b steht frei beim Partner, Szene startet auf beiden, `wait` leer.
+
+### TP4 „Later“ und Erinnerung
+- Schritte: Nach TP1 `lab.sh key b esc`, 130 s warten, a wartet weiter.
+- Erwartet: Fenster schließt, kein Teleport, nach ca. 2 Minuten erneut das Fenster. Endet a’s Wartezeit (Szene startet/Ort verlassen), verschwindet ein offenes Fenster auf b innerhalb von 1 s.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. „Later“ schließt ohne Sprung, das Fenster kehrt etwa 116 s nach dem ersten wieder (Takt 120 s ab Anzeige); endet a’s Wartezeit (a verlässt den Ort), ist das Fenster beim nächsten Blick (2,5 s) zu.
+
+### TP5 Orte ohne Knopf
+- Schritte: a wartet (G1-Weg) in (1) der Mine, (2) einem Stall/Kuhhaus (dynamischer Innenraum), (3) Tiefwald ohne `ThornyStairs`.
+- Erwartet: Auf b nur der Hinweis „<Name> is waiting for you at <Ort>.“ ohne Knopf, kein Teleport; Ortsname nie „MISSING NAME“.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: Tiefwald ohne Dornentreppe nur Hinweis „<Name> is waiting for you at The Deep Woods.“ ohne Knopf, kein Sprung. Mine ist wegen der Ausnahme nie wartend, Stall/dynamischer Innenraum im Labor nicht vorhanden.
+
 ### G3 Ohne Verbindung spielt die Szene allein
 - Schritte: Relay von b beenden (`kill "$(cat ~/.cache/mistria-lab/b/relay.pid)"`), 5 s warten, auf a `mp_lab_trigger` mit einer
   noch nicht gesehenen Szene (z. B. `beach_secret`).
@@ -361,11 +415,11 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ## Eingebaut (native Welle 1: Rolle je Spielstand, Rollen-Popup, Fokus, Relay-Abweisungen, Co-op-Tab, ein Relay je Ordner)
 
 Vorbereitung: `tools/deploy.sh` (nur Labor), beide Spiele per Continue, `fulfill_requirement sleep` auf beiden. Rollen NICHT von Hand
-setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <inst>/data/FieldsOfMistria/momi_mp` (folgt `mp_control.json`).
+setzen, wo der Test sie prüft; Relays als `mt-relay auto --port 7778 --dir <inst>/data/FieldsOfMistria/momi_mp` (folgt `mp_control.json`).
 `lab.sh stop` beendet auch das Relay der Instanz. Rolle lesen: `mode` in `momi_mp/mp_control.json`, `role` in `mp_status.json`.
 
 ### N1 Rolle je Spielstand
-- Schritte: 1) Host-Spielstand a (`mod_data/deulo_multiplayer/saves/<id>.json` mit role host), Joiner-Spielstand b (role join). 2) Beide zum
+- Schritte: 1) Host-Spielstand a (`mod_data/mistria_together/saves/<id>.json` mit role host), Joiner-Spielstand b (role join). 2) Beide zum
   Titel (`mmapi.py <i> mp_lab_to_title`), 8 s, `mode` lesen, `lab.sh continue <i>`, 20 s, `mode` lesen. 3) Beide Spiele neu starten
   (`lab.sh stop/start`, `e`, Continue) ohne Rolle zu setzen. 4) Solo-Spielstand: Host-Sitzung auf a, `mp_lab_to_title`, die Datei `<id>.json`
   im Titel wegnehmen (ersetzt einen dritten Spielstand), Continue; danach Datei zurück, Titel, Continue.
@@ -392,7 +446,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 ### N4 Abweisungsgründe des Relays
 - Schritte: a Host, b Join, verbunden. 1) `mmapi.py b mp_lab_conn 127.0.0.1 wrongcode99`; 12 s; `mp_status.json` von b; Co-op-Tab von b, Screenshot.
   2) `mmapi.py b mp_lab_conn 192.0.2.1 <richtiger Code>` (unerreichbar); 14 s; `mp_status.json`, Screenshot. 3) Dritter Client: erst b trennen oder
-  ein zweites Relay `MomiMpRelay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
+  ein zweites Relay `mt-relay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
   Danach `mp_lab_conn 127.0.0.1 <richtiger Code>`.
 - Erwartet: `detail` wrong_code / unreachable / session_full, jeweils `state` error. Im Co-op-Tab steht der Text unter „Status“ komplett lesbar:
   „Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
@@ -415,8 +469,8 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 
 ### N6 Ein Relay je Ordner
 - Schritte: Relay läuft in `<dir>`. 1) Zweiter Start mit demselben `--dir`: `echo $?` und Zeit. 2) Erstes Relay beenden (`kill <pid>`), neu starten, wieder ein zweiter Start.
-  3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
-- Erwartet: „[MOMI-MP] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
+  3) `ss -uanp | grep mt-relay`, `ps -o tty` der Relays.
+- Erwartet: „[MT] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
 - Ergebnis 06.12.2026: OK. Zweites `auto` auf denselben Ordner: „A relay is already running for …; exiting.“, Exit 0, 37 ms; erstes Relay bleibt `listening`.
 
@@ -436,6 +490,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Zusatz Host: Host steht im Stall, wirft dort einen Gegenstand, b löst eine Kopie aus, b geht in denselben Stall.
 - Erwartet: b steht danach im selben Stall (nicht in einem leeren Stall derselben Art), Tiere und Bodengegenstände wie vor der Kopie; `mp_lab_ground_all` des Hosts zeigt den
   Gegenstand in der Liste dieses Stalls, nicht im Stall-Muster; Autosave von b legt die Position im Stall ab. Vorher: leerer Stall, Gegenstände im falschen Gitter.
+- Ergebnis 07.12.2026: OK (Labor Beta 4.5, Spur b45-test1). Nach Weltkopie und Relay-Neustart steht b im selben Stall (`dyn` 1, nicht im Muster), Tiere und Bodengegenstände wie vorher; Host-Zusatz gleich. Autosave-Position nicht gemessen (Code: `mp_save_position` behält `CURRENT_DYN_INDEX`).
 
 ### H3 Rolle wechseln, während sie im Bett wartet
 - Schritte: a Host, b Joinerin verbunden. Host steht wach am Bett-Rand und schläft nicht. b geht zu ihrem Bett (`e`) und wählt „Sleep“ (Wartebild, sie liegt, `mp_lab_where` / Gesicht SleepLoop).
@@ -443,6 +498,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Erwartet: sie steht sofort auf (Zustand Default, läuft mit den Pfeiltasten), kein Liegen ohne Ausgang; `global.mp_bed_wait` leer (`zw` in `out.json` false).
   Danach `mp_lab_role join` und wieder ins Bett: Wartebild erscheint wie vorher. Vorher: sie blieb liegen, bis die Rolle wieder an war.
   Gegenprobe: eine Szene hat sie übernommen (Zustand nicht Dummy): Rollenwechsel greift nicht in den Zustand ein.
+- Ergebnis 07.12.2026: OK. b im Bett (`zw` true), Rolle aus: steht auf und läuft (Feld 14 nach 16), `zw` false; Rolle wieder join, verbunden, Bett erneut: Wartebild. Gegenprobe mit Szene nicht gelaufen.
 
 ### H4 Abgabekiste offen, während der Partner die Stufe abgibt
 - Schritte: eine Quest mit Abgabekiste (wie in der Abgabekisten-Probe oben: `quest start repair_the_mill`, Kiste steht bei beiden). b öffnet die Kiste (`e` an der Kiste, Lagerfenster
@@ -450,6 +506,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Dasselbe mit der letzten Stufe (`p_qd`). Zusatz: a hebt eine Truhe auf (Hacke/Pick), die b gerade offen hat; b schließt das Fenster.
 - Erwartet: das Lagerfenster von b geht von selbst zu (oder lässt sich ohne Fehler schließen), kein Laufzeitfehler „renderer“/„node“ im Log von b (StorageMenu.gml:4-8),
   die Kiste ist bei b weg. Vorher: Absturz beim Schließen auf der zerstörten Kisten-Instanz.
+- Ergebnis 07.12.2026: OK für die letzte Stufe (`p_qd`) und die Truhe, die a aufhebt: das Lagerfenster von b schließt sich selbst, die Kiste ist weg, Meldung „quest not active“, kein neuer Fehler. Die Stufe `p_qg` nicht gelaufen: `repair_the_mill` hat die Kiste nur in der letzten Stufe.
 
 ### H5 Spiel des Partners endet, das Relay läuft weiter
 - Schritte: a Host, b Joinerin verbunden (Relay beider Seiten läuft). Auf b schläft sie ein: Bett, `e`, `e` (Tagesende-Bild, `zz` true in ihrer `out.json`). Auf a steht der Host wach am Bett.
@@ -463,7 +520,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 - Hintergrund: 5.1 hatte alle 3 s einen Tick von 20 bis 25 ms (`mp_prog_fact_poll` las und verglich alle Weltfakten auf einmal, `mp_progress_tick` max 19 bis 22 ms,
   `mp_tick` max 5 bis 7 ms durch `mp_scan_storage`). Jetzt: Fakten in Scheiben über 60 Bilder (`mp_prog_fact_begin`/`mp_prog_fact_step`), die 7 Abfragen auf verschiedenen Ticks,
   Truhen-Scan in Scheiben, Statusdatei-Lesen (`partner_up`) nicht mehr auf einem Tick-Bild.
-- Schritte: a Host, b Join, verbunden (tools/lab-up.sh). Für Sync-Intervall 3 und danach 6 (`deulo_mp_apply_interval` / Co-op-Tab „Advanced“), je auf a und b:
+- Schritte: a Host, b Join, verbunden (tools/lab-up.sh). Für Sync-Intervall 3 und danach 6 (`mt_apply_interval` / Co-op-Tab „Advanced“), je auf a und b:
   1) auf der Farm: 6 s warten, `mmapi.py <a|b> mp_lab_session` einmal aufrufen (setzt die Zähler zurück), 62 s auf der Farm hin- und herlaufen (Pfeiltasten über `lab.sh key`
   oder von Hand), `mmapi.py <a|b> mp_lab_session` noch einmal; `perf.tick_us_max`, `perf.tick_us_avg` und `perf.job_us` lesen (Höchstwert je Job in µs).
   2) dasselbe in der Stadt (`lab.sh cmd <a|b> "warp town"` o. ä., beide dort).
@@ -478,6 +535,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   Fakt-Sync wie vorher: jeder Testfakt kommt in höchstens etwa 4 s an (alter Stand: 3 s plus Zustellung), der geänderte Fakt trägt den neuen Wert, in `lab.sh log a|b 50` keine
   „progress ... failed“-Zeilen, keine Wiederholung des Fakts vom Empfänger (kein Echo: `mp_lab_session` `evq` wächst danach nicht um weitere `p_fc`).
 - Nach einer Welt-Kopie (`mmapi.py b mp_lab_resync`, 10 s warten) dieselbe Fakt-Probe noch einmal: Sync läuft weiter, kein Schwall alter Fakten von b an a.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK; natives `t2_read_world` 10 bis 15 ms.
 
 ### P5 Kein Ruckler mehr beim Laufen (Zweig feat/perf2) – im Labor gelaufen (06.12.2026), nicht auf zwei echten PCs
 - Hintergrund: Live (5.2.0-beta3.2) einzelne Sync-Ticks von 15 bis 32 ms alle paar Sekunden, Bildzeit-Maximum 30 bis 40 ms. Ursachen: der volle Weltfakten-Lauf (`t2_read_world` etwa 11,7 ms am Stück,
@@ -494,6 +552,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
   (der Fakt kam trotzdem an, nur spät: bis 50 s im Stand, bis 5 min beim Dauerlaufen) und er gehört ins MODLOG. Nach Tageswechsel (`ffound_day`), Gespräch (`ffound_conv`), Szene (`ffound_scene`),
   Weltkopie (`ffound_world`) läuft je genau ein Lauf, nicht im selben Bild wie `scan_grid`/`scan_storage`. Raster: Platzierung durch den Partner und eigene Änderung danach gehen nicht verloren
   (`probes.grid_flush` zählt die Zwangs-Läufe vor dem Anwenden von Partner-Ereignissen). Labor-Ergebnis: Tick-Maximum beim Laufen 10 bis 15 ms (nur der native Fakten-Lauf), im Stand 3 ms; Bild-Maximum im Labor 33 bis 47 ms mit und ohne Mod, deshalb dort nicht beurteilbar.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK.
 
 ## Partnerin als Person: Namensschild, Meldungen, sauberes Beenden (Zweig feat/presence)
 
@@ -545,21 +604,25 @@ auf beiden (`tools/lab.sh cmd a "mmapi agent on"`, ebenso b), beide auf der Farm
 - Erwartet: Fenster „Close the farm?“ mit „<Name b> will be disconnected.“, Knöpfe „Keep open“ (Esc) und „Close farm“ (E). „Keep open“ lässt alles wie vorher
   (`mp_lab_presence` `quit_at` leer, b verbunden). „Close farm“ blendet nach etwa 1 bis 1,5 s zum Titelbild aus, `quit_at` wird gesetzt und danach leer.
   Unterdrückt: Ist b nicht verbunden (Relay von b beendet), erscheint **kein** Fenster, das Spiel geht wie bisher zum Titel.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fenster, Keep open, Close farm, Titel nach 1 bis 1,5 s).
 
 ### P8 Gast erfährt vom Schließen
 - Schritte: P7 mit „Close farm“; auf b ein Foto 3 s danach. Nacheinander (neu aufbauen) „Back to title“ und „Keep playing alone“ prüfen.
 - Erwartet: Auf b erscheint „<Name a> closed the farm.“ mit „You can keep playing on your own.“ und den Knöpfen „Back to title“ (Esc) und „Keep playing alone“ (E);
   vorher **keine** Meldung „Lost connection“. „Back to title“ blendet zum Titelbild aus. „Keep playing alone“ lässt b weiterspielen, `mp_lab_presence` `role: "off"`,
-  kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt).
+  kein Schild, keine Meldungen mehr. Während b in einem Menü, einer Szene oder in der Mine ist, kommt das Fenster erst danach (ungeprüft: Rückkehr zur Welt). Weg zum Schließen: Esc, Reiter Einstellungen (Zahnrad), „Exit“, „Return to Main Menu“, „Close farm“ (E).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): Fehler, behoben (1f31fd3). „Keep playing alone“ wurde ignoriert, solange der Partner verbunden war (Lab-Relay des Hosts lebt nach dem Titel weiter). `mp_presence_alone` wirkt jetzt, wenn der Partner weg ist oder `bye` gesetzt ist; danach `role off`, kein Schild. „Back to title“ OK.
 
 ### P9 Gast geht: Host wird informiert
 - Schritte: Auf b Escape, „Exit“, „Return to main menu“.
 - Erwartet: Kein Fenster auf b, nach 1 bis 1,5 s Titelbild. Auf a erscheint „<Name b> left the farm.“, **nicht** „Lost connection“ (`bye: true` in `mp_lab_presence` a).
   Lädt b wieder und tritt bei, erscheint auf a wieder „<Name b> joined your farm.“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK. Kein Fenster auf b, Titel nach etwa 1 bis 1,5 s, auf a Hinweis „<Name b> left the farm.“, `bye: true`. Wiederbeitritt nicht erneut geprüft.
 
 ### P10 Solo bleibt wie bisher
 - Schritte: `tools/lab.sh role a off`, Escape, „Exit“, „Return to main menu“. Vorher `tools/mmapi.py a mp_lab_presence`.
 - Erwartet: Kein Fenster, direkt Titelbild wie im Originalspiel. `tag` leer, `queued: 0`, keine Meldungen. Die Zeile „Quit to desktop“ steht weiter da.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK, kein Fenster, direkt Titelbild (Foto).
 
 
 ## Beitritt und Aufwachen ohne Ruckeln (Zweig feat/joinflow)
@@ -650,6 +713,7 @@ Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; s
   `lab.sh cmd a "goto museum_entry"` ohne verbundene Partnerin (b noch aus).
 - Erwartet: (a) `loc` L schon nach 1 s, kein -7777 mit Rolle off. (b) Nach dem Neuladen `loc` L; ohne Partnerin startet die Szene sofort
   (nicht -7777, kein Dauer-Warten bis zum Neustart des Spiels).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (a) OK: mit Rolle aus ist `loc` nach 1 s wieder L, die Szene startet allein. (b) nicht gelaufen.
 
 ### Q6 Ein fremdes Szenenende zahlt die Quest nicht aus
 - Schritte: Wie Q1 Schritt 1-4 (a hält). Auf a eine kurze, noch nicht gesehene, nicht quest-bezogene Szene per Konsole abspielen (z. B. `lab.sh cmd a "mist run <szene>"`;
@@ -665,7 +729,7 @@ Ungeprüft in allen Tests: dass die Konsole `goto museum_entry` den Ort kennt; s
 ## Haus und Deko (Zweig feat/housing)
 
 Alle Tests: noch nicht im Labor gelaufen, Zweig gebaut ohne Spielstart. Vorbereitung: Zweig deployen (nur Labor), `tools/lab-up.sh`, beide
-`mmapi.py <a|b> mp_lab_farm`. Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "MOMI-MP|failed|error"` (und b); jede neue `failed`-Zeile
+`mmapi.py <a|b> mp_lab_farm`. Nach jedem Schritt `tools/lab.sh log a 300 | grep -E "\[MT\]|failed|error"` (und b); jede neue `failed`-Zeile
 zuerst beheben. Zustand: `mp_lab_flags` (farm_expanded, home, upper, variant, wallpapers, floorings, recipe_bridge, recipe_stairs, scrolls),
 `mp_lab_rugs`, `mp_lab_table <cx> <cy>`. Änderungen am Haus mit `mp_lab_house <was> <wert>` (zahlt nichts, nimmt kein Material).
 
@@ -834,20 +898,24 @@ trocken gelaufen.
   PCs.“ (in der Toast-Box im Spielstil, nicht abgeschnitten). Log a: genau eine Zeile „partner runs mod version '5.0.9', ours is 5.2.0-beta1“,
   auch nach 30 s keine zweite. Auf b erscheint der Toast erst nach dem Fälschen auf a (a sendet 5.1.1), Log b: eine Zeile mit '5.1.1'.
   Vorher (nur b gefälscht) kein Toast auf b, weil a die echte 5.2.0-beta1 sendet. Beide Spieler laufen und handeln weiter (kein Block).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### V3 Zurück auf die echte Version: kein neuer Hinweis, später anderer Wert wieder ein Hinweis
 - Schritte: `tools/mmapi.py b mp_lab_fake_version ""` , 10 s warten, Log a prüfen. Dann `mp_lab_fake_version 5.0.8` auf b, 5 s warten.
 - Erwartet: Beim Zurücksetzen kein Toast. Bei 5.0.8 (anderer Wert) ein zweiter Toast auf a.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### V4 Ältere Version ohne „mv“ (Partner sendet nichts)
 - Schritte: Nur mit einem alten Paket auf einer Seite prüfbar (es sendet kein „mv“). Dann auf der neuen Seite Log und Bild ansehen.
 - Erwartet: ungeprüft. Nach dem Code zählt ein fehlendes „mv“ als Abweichung (leerer Text ≠ „5.2.0-beta1“) und gibt den Toast und die
   Logzeile „partner runs mod version ''“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): im Labor nicht prüfbar (braucht Bau ohne „mv“).
 
 ### V5 Hinweis wartet auf das Toast-Fenster
 - Schritte: V2 wiederholen, aber `mp_lab_fake_version` setzen, während auf a ein Vollbildmenü offen ist (Esc, Journal).
 - Erwartet: Der Toast erscheint nach dem Schließen des Menüs (nicht verloren, nicht doppelt). Ob das Toast-Menü beim offenen
   Journal fehlt, ist ungeprüft; sonst erscheint er sofort, und der Test zeigt nur „kein Absturz“.
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK (Fotos).
 
 ### W1 Setup.ps1 Trockenlauf auf Linux (Syntax und Teilfunktionen)
 - Schritte: `~/.cache/pwsh/7.7.0/pwsh -NoProfile -Command '$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("tools/windows/Setup.ps1",[ref]$t,[ref]$e);$e'` für Setup, Uninstall und Common.
@@ -859,11 +927,11 @@ trocken gelaufen.
 - Erwartet: Fenster zeigt 6 Schritte, „Fertig“, bleibt bis zur Taste offen. Backup-Ordner unter
   `%LOCALAPPDATA%\MistriaMultiplayer\backups\saves-<Datum>` mit den Spielständen. `<Spiel>\mods\Multiplayer` vorhanden.
   `%LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt` enthält „Guessed Location: <Spielordner>“, „compile gate: OK“ und
-  „1 mod(s) installed“. `MomiMpRelay.exe` läuft ohne Fenster (Task-Manager), Verknüpfung „Mistria Co-op Helper“ im Autostart-Ordner
+  „1 mod(s) installed“. `mt-relay.exe` läuft ohne Fenster (Task-Manager), Verknüpfung „Mistria Co-op Helper“ im Autostart-Ordner
   (`shell:startup`). Im Spiel gibt es den Reiter „Co-op“, Status nicht „Co-op helper isn't running“.
   Ungeprüft (alles nur aus dem Code gelesen): ob die Windows-CLI von MOMI das Spiel selbst findet und ohne Tastenabfrage endet
   (`Console.ReadKey` bei umgeleiteter Eingabe wirft wie unter Linux), ob der Prozess `FieldsOfMistria` heißt (Spiel-läuft-Prüfung),
-  ob die Zeile „Guessed Location“ unter Windows genauso ausgegeben wird, ob SmartScreen die Datei `MomiMpRelay.exe` trotz
+  ob die Zeile „Guessed Location“ unter Windows genauso ausgegeben wird, ob SmartScreen die Datei `mt-relay.exe` trotz
   `Unblock-File` beim Start prüft, ob ohne Firewall-Regel ihr Router mitspielt.
 - Zweiter Lauf: `Setup.bat` noch einmal doppelklicken. Erwartet: MOMI wird nicht erneut geladen (Prüfsumme passt), Ergebnis gleich,
   kein zweites Relay, kein zweiter Autostart-Eintrag.
@@ -888,7 +956,7 @@ Das Relay des Labors darf nie mit `--steam` laufen (ein zweiter Prozess würde s
 
 ### S2 Menü: Kästchen „Play over Steam“ (noch nicht im Labor gelaufen)
 - Schritte: auf a im Co-op-Menü Host wählen, dann b Join. In beiden Menüs das Kästchen setzen und lösen; `mp_control.json`
-  jeweils lesen (`steam`); bei gesetztem Kästchen sieht b keine IP-Zeile.
+  jeweils lesen (`steam`); bei gesetztem Kästchen sind Adresse und Port bei b ausgegraut („via Steam“), siehe SD-ST3 (ab Zweig feat/b48-steam; vorher verschwand die Zeile).
   Die Labor-Relays starten mit `host` und `join`, nicht mit `auto`: sie lesen das Kästchen nicht und melden sich nie bei Steam.
   Geprüft wird hier nur die Datei und die Menüzeile.
 - Erwartet: `steam` in `mp_control.json` folgt dem Kästchen (`true`/`false`), `seq` steigt bei jeder Änderung, die IP-Zeile erscheint
@@ -1032,6 +1100,7 @@ Kein zweites Ereignis auf der empfangenden Seite (kein Echo). Keine neue Zeile `
   Danach dasselbe mit Läufer a und Aufzeichnung auf b. Zum Schluss `mp_lab_interval 3` auf beiden zurücksetzen (die Zahl steht in der Konfiguration).
 - Erwartet und zu entscheiden: Je Intervall `step_cv` (Gleichmäßigkeit, kleiner ist besser), `hold_max_frames` (längster Stillstand der Figur beim Laufen), `step_max`, `frame_ms_max` und `perf.tick_us_avg/max`. Ein kleineres Intervall wird nur zum Standard, wenn `step_cv` und `hold_max_frames` deutlich besser sind
   (zum Beispiel `hold_max_frames` von 1 auf 0 oder `step_cv` um ein Drittel kleiner) und `tick_us_max` unter etwa 5 ms bleibt, `frame_ms_max` nicht höher als bei 3 und die Relay-CPU nicht merklich steigt. Die Zahlen unter MODLOG eintragen, `time_source_*` im Spiel ungeprüft (meldet `recording: false` und einen Fehler, wenn nicht).
+- Ergebnis 07.12.2026 (Beta 4.5, b45-test2): OK, Takt 3 bleibt.
 
 
 ## Truhen überall (Zweig feat/chests-anywhere, docs/PLAN-CHESTS-ANYWHERE.md)
@@ -1044,20 +1113,22 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 ### CA1 Start: Truhen erkannt, Orte ergänzt, Farm unverändert (noch nicht im Labor gelaufen)
 - Schritte: Spiel starten, `lab.sh log a 200`, nach `chests anywhere` suchen. Danach auf der Farm: Truhe in die Leiste, Vorschau über einer Zelle, die
   die Farm sonst ablehnt (Weg, Wand, Fels), dann über freiem Gras; platzieren auf Gras.
-- Erwartet: eine Zeile `[MOMI-MP] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
+- Erwartet: eine Zeile `[MT] chests anywhere: C chests, N extra locations` (C etwa 53 von 62 Truhen mit `belongs_to_ari`: ohne Versandkiste, Abgabekiste, Stall-, Drachen-, Mimic-,
   Festtruhe, Kühlschränke und Eiskisten; N = gespeicherte Orte außer Dungeon, Geschichtsorten (Siegel, Priesterinnen-Räume, Geheimorte) und den schon erlaubten; ohne Mod-Fehler). Zahlen notieren. Farm: Platzieren auf Gras geht, auf Wegen, Wänden und Felsen nicht (Vorschau ist grün, beim Klick Veto mit Toast „Can't put a chest here.“; Cursor-Vorschau gleich wie in neuen Orten). Truhe steht auf Gras.
 
-### CA2 Truhe beim Zimmermann (Haydens Farm) und in der Stadt setzen (noch nicht im Labor gelaufen)
+### CA2 Truhe beim Zimmermann (Haydens Farm) und in der Stadt setzen (im Labor gelaufen 07.12.2026)
 - Schritte: a: `lab.sh cmd a "goto haydens_farm"` (zu Fuß, falls `goto` den Namen nicht kennt), freie Wiese ohne Baum und Haus. `grid write basic_wood_chest_light south`
   oder Truhe aus der Leiste. `mp_lab_find_chest 5` → `{cx,cy}`, `mp_lab_chest_set <cx> <cy> 0 turnip 5`, `mp_lab_chest_get <cx> <cy>`. Truhe öffnen (`e`), Gegenstand einlegen und herausnehmen.
   Dasselbe in der Stadt (`goto town`) auf freiem Platz.
 - Erwartet: Truhe steht, lässt sich öffnen, Inhalt bleibt. Truhe aus der Leiste ist weg (je ein Stück). Danach zum Tagesende schlafen, am Morgen im selben Ort: Truhe samt Inhalt noch da.
+- Ergebnis 07.12.2026: OK. Truhe auf Haydens Farm und in der Stadt gesetzt, Inhalt gesetzt und gelesen, nach Nacht und Neustart da.
 
-### CA3 Hindernis: Baum, Hauswand, Felsen, Wasser (noch nicht im Labor gelaufen)
+### CA3 Hindernis: Baum, Hauswand, Felsen, Wasser (im Labor gelaufen 07.12.2026)
 - Schritte: `goto town`. Truhe aus der Leiste, `mp_lab_count basic_wood_chest_light` merken. Platzieren (`mp_lab_use <slot> <dx> <dy>`) mit der Truhe (4x2 Zellen) über (1) einem Baum
   oder Stamm, (2) einer Hauswand, (3) einer halb auf Hindernis, halb frei liegenden Fläche, (4) Wasser. Jeweils 3 s warten.
 - Erwartet: keine Truhe entsteht; der Toast „Can't put a chest here.“ erscheint höchstens einmal je 1,5 s; Anzahl der Truhen in der Leiste bleibt gleich (Veto verbraucht nichts);
   `mp_lab_info <loc> <cx> <cy>` über den Zellen zeigt keine Truhe. Fällt das Veto aus (Truhe steht auf Hindernis): Fehler, bitte Zellkoordinaten und Ort notieren.
+- Ergebnis 07.12.2026: OK. Baum, Fels und halb belegte Fläche: keine Truhe, Anzahl in der Leiste gleich, Toast höchstens einmal je 1,5 s. Wasser: nicht gezielt geprüft.
 
 ### CA4 Türzone (noch nicht im Labor gelaufen)
 - Schritte: `goto town`, neben der Tür eines Hauses (z. B. Hayden oder Ladentür) und neben einem Ortswechsel-Streifen (Kartenrand). Truhe so legen, dass ihr Rand 1, 2, 3 und 4 Zellen von der Tür
@@ -1065,15 +1136,17 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 - Erwartet: bis 3 Zellen Abstand Veto mit Toast, ab 4 Zellen Platzierung. Die Tür bleibt erreichbar, der Weg zum Ortswechsel auch. Offen: ob die Zone genügt, wenn ein Gespräch (NPC)
   seinen Zielpunkt dahinter hat.
 
-### CA5 Alles Vorhandene bleibt wie vorher: Haus, Gewächshaus, Museum, Farm-Ablehnung (noch nicht im Labor gelaufen)
+### CA5 Alles Vorhandene bleibt wie vorher: Haus, Gewächshaus, Museum, Farm-Ablehnung (im Labor gelaufen 07.12.2026)
 - Schritte: Truhe im eigenen Haus (`player_home`) auf Boden und auf Teppich, im Gewächshaus, im Mini-Museum: platzieren wie gewohnt. Auf der Farm auf Wegen und nicht begehbaren Zellen versuchen.
   Danach von dort in einen neuen Ort (Stadt) und zurück.
 - Erwartet: gleiche Zellen werden abgelehnt wie ohne Mod (Farm, Haus: Regel „Placeable“, jetzt durch den Wächter; dort darf der Toast erscheinen). Wichtig: Truhe in der Stadt setzen, speichern, Spiel neu laden
   (Start auf der Farm): Truhe und Inhalt in der Stadt noch da (sonst greift die Regel beim Laden und wirft sie weg).
+- Ergebnis 07.12.2026: Teilweise OK. Haus und Farm: Veto und Annahme gesehen; es gab keinen Vergleich ohne Mod, Gewächshaus und Museum nicht geprüft.
 
-### CA6 NPC-Häuser nehmen Truhen, Dungeon und Ruinen nicht (noch nicht im Labor gelaufen)
+### CA6 NPC-Häuser nehmen Truhen, Dungeon und Ruinen nicht (im Labor gelaufen 07.12.2026)
 - Schritte: In ein NPC-Haus (Allgemeinladen, Haydens Haus, Gasthaus) gehen, Truhe aus der Leiste, Vorschau und Platzieren. Dann im Dungeon und in `abandoned_mines` versuchen.
 - Erwartet: Im Haus geht es (Wächter wie in neuen Orten: Kollision, Tür mit 3 Zellen Rand, sonst Toast); Dungeon und `abandoned_*`: Platzieren geht nicht (Spielregel „Ort nicht erlaubt“), kein Toast. Weiter bei CA13.
+- Ergebnis 07.12.2026: OK für NPC-Haus (nimmt Truhen) und `abandoned_mines` (Platzieren abgelehnt, kein Toast). Dungeon nicht geprüft.
 
 ### CA7 Abgleich: a setzt in der Stadt, b ist woanders und kommt später (noch nicht im Labor gelaufen)
 - Schritte: a: `goto town`, Truhe setzen, `mp_lab_chest_set <cx> <cy> 0 turnip 5`. b auf der Farm lassen; nach 5 s `mp_lab_where` auf beiden. Dann b: `goto town`, `mp_lab_find_chest 40`,
@@ -1085,10 +1158,11 @@ im Paket (Manifest `requires_hooks`). Eine Truhe legt man auf zwei Arten: `lab.s
 - Schritte: a und b beide in der Stadt, beide legen im selben Moment eine Truhe auf dieselbe Zelle (zwei `lab.sh cmd`-Aufrufe unmittelbar nacheinander).
 - Erwartet: genau eine Truhe bleibt (die zweite wird vom Spiel wegen belegter Zelle abgelehnt: `fspawn` gibt `false`), kein Spielfehler, keine Doppelzahlung; gleicher Zustand bei beiden.
 
-### CA9 Nächte, Speichern, Neustart (noch nicht im Labor gelaufen)
+### CA9 Nächte, Speichern, Neustart (im Labor gelaufen 07.12.2026)
 - Schritte: Truhen in Stadt, Östliche Straße (`eastern_road`) und Haydens Farm, gefüllt. Beide schlafen (je zwei Nächte). Speichern, Spiel beenden, `lab.sh continue a`, `lab.sh continue b`.
 - Erwartet: alle Truhen samt Inhalt da (Orte mit `reset_every_night` setzen nur Prioritätsobjekte neu); kein Gegenstand auf der Truhe oder in ihr; Log ohne Fehler beim Laden.
   Ungeprüft: ob ein Prioritätsobjekt (Baum, Fels) in der Truhe-Zelle neu erscheint, wenn ihr dort eine Truhe gelegt habt.
+- Ergebnis 07.12.2026: OK. Truhen in Stadt und Haydens Farm samt Inhalt nach Nächten und Neustart da, kein Fehler beim Laden im Log. Ungeprüft: ob ein Prioritätsobjekt in der Truhe-Zelle neu erscheint.
 
 ### CA10 Solo spielt dasselbe (noch nicht im Labor gelaufen)
 - Schritte: Rolle `off` (`lab.sh role a off`, kein Relay). CA1, CA2, CA3, CA4 mit a allein.
@@ -1111,29 +1185,32 @@ Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `l
 - Erwartet: Truhe und Inhalt da, `rooms` = 1, `saved` leer (noch nicht gespeichert). Im Haus sieht man die Truhe, Rechtsklick öffnet sie.
 - Danach `landens_house_f2` genauso; beide Stockwerke getrennt zählen.
 
-### CA14 Speichern und Neuladen (noch nicht im Labor gelaufen)
+### CA14 Speichern und Neuladen (im Labor gelaufen 07.12.2026)
 - Schritte: Nach CA13 speichern (Bett oder Menü), `mp_lab_ichests` (`saved` hat beide Häuser), Spielstand neu laden (nicht Spiel beenden), `mp_lab_ichests` sofort, dann das Haus betreten.
 - Erwartet: Nach dem Laden `pending` mit den Häusern, spätestens beim ersten Bild im Spiel `rooms` mit den Truhen (die Orte außerhalb werden sofort eingesetzt, das Haus, in dem man steht, nach dem Raumstart).
   Truhe sichtbar, Inhalt gleich, die Truhe ist einmal da (kein Doppel auf derselben Zelle, `rooms` = 1). Stand man im Haus beim Laden: Truhe sofort sichtbar und benutzbar.
-- Ungeprüft, hier prüfen: ob `save.game_loaded` vor oder nach dem Aufbau der Gitter läuft (egal für das Ergebnis, aber im Log `[MOMI-MP]` nach „interior chest not restored“ suchen: darf nicht stehen).
+- Ungeprüft, hier prüfen: ob `save.game_loaded` vor oder nach dem Aufbau der Gitter läuft (egal für das Ergebnis, aber im Log `[MT]` nach „interior chest not restored“ suchen: darf nicht stehen).
+- Ergebnis 07.12.2026: OK. Nach dem Neuladen `pending`, dann `rooms` mit den Truhen, Inhalt gleich, kein Doppel, keine Zeile „interior chest not restored“.
 
 ### CA15 Tageswechsel und Spielneustart (noch nicht im Labor gelaufen)
 - Schritte: Truhe mit Inhalt im Haus, schlafen (zwei Nächte), Haus betreten. Dann speichern, Spiel beenden, `lab.sh continue a`, Haus betreten.
 - Erwartet: Truhe und Inhalt nach jeder Nacht da, und nach dem Neustart noch. `saved` ändert sich nur beim Speichern, nicht zwischen den Speicherungen. Mit zwei Speicherständen derselben Farm (alter Stand laden):
   die Truhen des Sidecars gelten für beide Stände, es entsteht kein Doppel (die Zelle ist schon belegt, wenn die Truhe schon stand).
 
-### CA16 Der Spieler lädt den Stand, in dem er beim Laden im Haus steht (noch nicht im Labor gelaufen)
+### CA16 Der Spieler lädt den Stand, in dem er beim Laden im Haus steht (im Labor gelaufen 07.12.2026)
 - Schritte: Im Haus des Schreiners speichern (Spielstand mit Truhe im selben Raum), Spiel neu starten, Fortsetzen.
 - Erwartet: Spieler startet im Haus, Truhe nach höchstens einem Bild da, mit Bild (Renderer) und Inhalt; keine unsichtbare Truhe, die man nicht öffnen kann; Platzieren daneben geht.
+- Ergebnis 07.12.2026: OK, aber anders als beschrieben (Entwurf, kein Fehler): Ein Spielstand außerhalb des Hauses wird beim Fortsetzen ins Haus verschoben (`mt_title_home_start`, MpTitle.gml, Absturzschutz); gespeichert wird nur zu Hause. Test: im Haus gespeicherten Stand fortsetzen, Truhe da und benutzbar.
 
 ### CA17 Partner sieht und benutzt die Truhe (noch nicht im Labor gelaufen)
 - Schritte: a Host, b Beitretende, beide auf der Farm. a: `goto landens_house_f1`, Truhe setzen, füllen (`mp_lab_chest_set`). b: `goto landens_house_f1`, `mp_lab_find_chest 6`, `mp_lab_chest_get`.
   b ändert Platz 1, a liest. Danach b in einem anderen Ort, a ändert Platz 2, b kommt zurück und liest.
 - Erwartet: b sieht die Truhe samt Inhalt, beide Änderungen bleiben (Platz 1 und 2). Auch wenn b erst nach a das Haus betritt oder gar nicht dort ist, wenn a die Truhe setzt (Eintritt später: Truhe da).
 
-### CA18 Beitretende setzt eine Truhe, der Host speichert sie (noch nicht im Labor gelaufen)
+### CA18 Beitretende setzt eine Truhe, der Host speichert sie (im Labor gelaufen 07.12.2026)
 - Schritte: b im Haus des Schreiners (a woanders), Truhe setzen, füllen. a: `goto landens_house_f1`, `mp_lab_ichests`. a speichert, Spiel beenden, `lab.sh continue a` (Host wie vorher), Haus betreten.
 - Erwartet: Truhe bei a da (über `fspawn` mit `loc`), nach dem Neustart noch. `mp_lab_ichests` bei a zeigt sie in `saved`. Entfernt b die Truhe (Abbauen), verschwindet sie bei a ohne Gegenstandsverlust (Inhalt in b's Tasche).
+- Ergebnis 07.12.2026: OK. Truhe der Beitretenden beim Host sichtbar, nach Speichern und Neustart des Hosts in `saved` und im Haus da.
 
 ### CA19 Welt-Abbild trägt die Häuser (noch nicht im Labor gelaufen)
 - Schritte: a mit einer Truhe samt Inhalt in `landens_house_f1` und einer in `haydens_house`. b startet mit einem anderen Spielstand (ohne diese Truhen, mit eigener Truhe im Schreinerhaus) und tritt bei.
@@ -1149,10 +1226,11 @@ Ablauf mit a allein (Solo, `lab.sh role a off`), Ort `landens_house_f1`, dann `l
 - Schritte: Truhe in `landens_house_f1` setzen und füllen, NICHT speichern. Rolle wechseln (Solo, Host, neuer Code), Spiel beenden ohne zu speichern, `lab.sh continue a`.
 - Erwartet: die Truhe ist weg (Stand der letzten Speicherung; die Datei eilt dem Spielstand nie voraus, sonst käme sie bei einem älteren Stand doppelt zurück). Danach dasselbe mit Speichern: Truhe da.
 
-### CA22 Eingeschränkte Fälle (noch nicht im Labor gelaufen)
+### CA22 Eingeschränkte Fälle (im Labor gelaufen 07.12.2026)
 - Truhe auf einem belegten Platz (Möbel am Zielort geändert): der Eintrag bleibt als `keep` stehen und wird mit der nächsten Speicherung wieder geschrieben (nicht verloren).
 - Truhe im Dungeon oder in `abandoned_mines` setzen: nicht möglich. Sidecar ohne Schlüssel `ichests` (alter Stand): keine Truhen, keine Fehler.
 - Viele Truhen (je Haus drei, zehn Häuser): Speichern bleibt unmerklich (kein Ruckeln; die Suche läuft nur beim Speichern über die Haus-Gitter).
+- Ergebnis 07.12.2026: Teilweise OK. `keep`: Sidecar mit doppelter Zelle (anderes Objekt) bearbeitet, Eintrag bleibt in `keep` und wird beim Speichern neu geschrieben. Alter Stand ohne `ichests`: keine Truhen, kein Fehler. Mine: Platzieren abgelehnt. Viele Truhen (zehn Häuser): nicht gelaufen.
 
 ## Anzeige „Partner verbunden“ im HUD (Zweig feat/indicator) – im Labor gelaufen (06.12.2026)
 
@@ -1188,7 +1266,7 @@ Vorbereitung: nur im Labor (`tools/lab-up.sh`, a = Host, b = Gast). Screenshots 
   Keine neue Zeile `failed`, `runtime error` oder `invalid node` in `lab.sh log a|b 300`, auch nach mehrfachem Ortswechsel und „Back to title“ (das Feld hängt am HUD und wird mit ihm freigegeben).
 - Ergebnis 06.12.2026: OK. 640x360: Feld rechtsbündig unter dem Gold-Feld; Name mit 20 Zeichen auf 16 gekürzt („…-Long“). Bildrate-Vergleich nicht gemessen.
 
-## Schlanke Daten (Zweig feat/slimdata, `docs/PLAN-SLIMDATA.md`) – noch nicht im Labor gelaufen
+## Schlanke Daten (Zweig feat/slimdata, `docs/PLAN-SLIMDATA.md`) – im Labor gelaufen (07.12.2026): SD1, SD3 bis SD6, SD8; SD2 und SD7 nicht
 
 Was neu ist: `out.json` wird nur bei Änderung geschrieben (Herzschlag alle 500 ms), Ereignisse werden vom Partner quittiert (`ea`) und danach entfernt, der Weg ist eine kurze Liste statt Struktur (nur wenn der Partner `sv >= 2` meldet), `remote.json` wird vom Host nur bei geändertem Inhalt neu geschrieben, `read_text_file` je Takt, `json_parse` nur bei geändertem Text. Die Zeile `pf` im Host-Log und `partner_pf` in `mp_lab_session` zeigen die Messwerte.
 Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf dieser Fassung. Größe der Datei: `wc -c` auf `momi_mp/out.json` der jeweiligen Instanz; Messwerte: `tools/mmapi.py a mp_lab_session` (`pf`, `partner_pf`).
@@ -1197,6 +1275,7 @@ Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf di
 - Schritte: zuerst Zweig `release/5.2-beta3` (Paket bauen und einspielen, nur im Labor), a und b verbunden, a läuft 30 s im Kreis, danach 30 s still. Je Phase `pf` (`by` = Bytes je Schreibvorgang, `wr` = Schreibvorgänge/s, `js` und `jp` in µs) notieren. Dann dasselbe mit dieser Fassung.
 - Erwartet: Beta 3 (Vergleichswert): `wr` etwa 20, `by` mehrere KB, wachsend mit der Ereigniszahl. Neu: Laufen etwa 1,2 KB und `wr` etwa 20; still etwa 0,8 KB und `wr` etwa 2; `by` bleibt bei vielen alten Ereignissen klein (kein Wachsen mit der Spieldauer). `js` und `jp` sinken um eine Größenordnung; `pr` (Parse je Sekunde) beim stehenden Partner etwa 2.
   Beide Werte als Zahlen ins MODLOG übernehmen (Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin).
+- Ergebnis 07.12.2026: Neu gemessen (Labor-PC, Beta 4.5): still `wr` 1,8 bis 2,9/s, `by` 881 bis 1136, `js` 34 bis 46 µs, `jp` 47 bis 87 µs, `pr` 1,4 bis 2/s; laufend `wr` 18 bis 20/s, `by` etwa 1150 bis 1310, `js` 37 bis 58 µs, `jp` 41 bis 45 µs. Die Vergleichsmessung mit Beta 3 nicht gelaufen.
 
 ### SD2 Ereignisse genau einmal (Relay-Neustart, Wiederverbinden, evsess-Wechsel)
 - Schritte: a und b verbunden. a löst zehn Ereignisse aus (Truhe öffnen, Geschenk, Spende; Rolle b prüfen, dass jedes einmal ankommt). Dann nacheinander: (1) Relay von b beenden und nach 5 s wieder starten, in der Zwischenzeit weitere Ereignisse auf a, auch noch kurz nach dem Wiederverbinden, während die Weltkopie (1,75 MB, das Relay fordert sie bei jedem Verbinden an) unterwegs ist: sie müssen nach der Übernahme der Kopie auf b ankommen (der Host hält sie nach dem Bau einer Kopie 60 s lang, `mp_ev_hold`); (2) b trennen (`lab.sh role b off`) und wieder `join`; (3) Spiel b neu starten (neue `evsess` auf b), a löst weitere Ereignisse aus; (4) Spiel a neu starten (neue `evsess` auf a).
@@ -1205,26 +1284,32 @@ Vorbereitung: Labor (`tools/lab-up.sh`, a = Host, b = Gast), beide Seiten auf di
 ### SD3 Veralteter Partner wird weiter erkannt
 - Schritte: a und b verbunden, b steht still (nur Herzschlag). Das Spiel von b mit `kill -STOP` auf die Instanz von b anhalten (nur die Labor-Instanz, PID aus `lab.sh status`), 20 s warten, mit `kill -CONT` fortsetzen. Zweiter Durchlauf: Relay von b beenden statt Spiel anhalten.
 - Erwartet: auf a nach etwa 15 s (`MP_PARTNER_STALE_MS`) gilt b als veraltet (Anzeige „Reconnecting...“, Geist erstarrt oder weg, wie in Beta 3); ein stehender, aber lebender b (Herzschlag alle 500 ms) wird nie als veraltet erkannt. Die Figur von b auf a wird bei Stillstand nicht nach 3 s ausgeblendet (Geist-Zeitgrenze 180 Bilder wird vom Herzschlag gehalten).
+- Ergebnis 07.12.2026: OK. Spiel von b angehalten: auf a gilt b nach 15 bis 18 s als weg, nach dem Fortsetzen wieder da; Relay beendet: nach etwa 9 s weg. Stehendes b über 3 Minuten wird nie als weg erkannt, Geist nach 7 s noch sichtbar.
 
 ### SD4 Szenen und Weltübernahme verlieren nichts
 - Schritte: (1) Szene zusammen (`mp_lab_story`, zwei Szenen hintereinander, auch Überspringen) während a läuft und Ereignisse auslöst; (2) b tritt bei, a hält eine Weltkopie bereit (Weltübernahme von b läuft: Bild „waiting for the farm“); während der Übernahme löst a Ereignisse aus (Truhe, Geschenk); (3) Schlafen auf beiden bis zum neuen Tag mit Ereignissen kurz davor.
 - Erwartet: Nach der Übernahme sind alle Ereignisse von a, die nach dem Stand der Weltkopie liegen, auf b angekommen (je genau einmal); in `out.json` von b fehlt `ea` solange die Weltkopie aussteht (`mp_world_apply_pending`), danach ist es wieder da. Szenen laufen auf beiden Seiten gleich ab, nichts bleibt hängen („waiting for partner“ endet). Beim Schlafen kommt der Schlafzustand (`mp_write_sleep_state`) an, b sieht den Schlaf von a.
+- Ergebnis 07.12.2026: Teilweise OK. `ea` fehlt, solange die Weltkopie aussteht, und ist danach wieder da; Ereignisse des Hosts während der Kopie kamen je einmal an. Szenen und Schlafen nicht gelaufen: `mp_lab_trigger farm_introduction` stürzt im Spiel ab (siehe MODLOG, Std.gml:403).
 
 ### SD5 Geist läuft nach Stillstand ohne Sprung und Gleiten
 - Schritte: b steht 5 s still (Herzschlag mit einer Wegprobe), geht dann los; a fotografiert die Figur von b in kurzem Abstand (`lab.sh shot a`) beim Losgehen. Dann b auf der Karte wechseln (Haus betreten) und zurück.
 - Erwartet: Der Geist von b startet mit dem ersten echten Schritt ohne Gleiten aus der alten Stelle und ohne Sprung; kein Rückwärtslaufen, keine „Wegproben“-Lücke (`mp_buf` leer, `mp_play` -1 bei Lücke mit gleicher Position). Beim Ortswechsel kein Aufblitzen am alten Ort.
+- Ergebnis 07.12.2026: OK. Erster Schritt halb (9,7), danach etwa 20 je 0,12 s, kein Rückwärtslaufen, kein Gleiten; beim Verlassen der Stadt wird die Figur unsichtbar.
 
 ### SD6 Uhr des Beitretenden
 - Schritte: b tritt bei, während a die Tageszeit weiterlaufen lässt; nach 10 s `mp_lab_session` auf beiden: `clk` vergleichen. Zweimal wiederholen mit längerem Stillstand von a (nur Herzschlag).
 - Erwartet: Die Uhr von b liegt nach dem Beitritt beim Wert von a (Abweichung wenige Sekunden, wie in Beta 3), sie wird nur bei neuem Text nachgezogen und hängt nie an einem alten `clk` aus dem Zwischenspeicher.
+- Ergebnis 07.12.2026: OK. Uhr von b weicht nach dem Beitritt um 18 Einheiten von a ab.
 
 ### SD7 Gemischte Fassungen (Beta 3 und diese)
 - Schritte: a mit dieser Fassung, b mit Beta 3 (und umgekehrt), beide verbunden, 2 Minuten spielen mit Ereignissen.
 - Erwartet: keine Fehlermeldung (`failed`, `runtime error`) in `lab.sh log a|b 300`. Die neue Fassung schreibt für den Beta-3-Partner den Weg als Struktur (`sv` fehlt dort), liest beide Formen; Ereignisse kommen auch ohne Quittung an (Beta 3 quittiert nie, die Liste wächst bis zur Grenze 320, danach fallen die ältesten heraus wie bisher). Die Version-Warnung (`version_mismatch`) erscheint nur, wenn die Fassungen sich wirklich unterscheiden.
+- Ergebnis 07.12.2026: Nicht prüfbar im Labor: beide Instanzen teilen ein Mod-Verzeichnis, Beta 3 ist abgelöst.
 
 ### SD8 Relay schreibt `remote.json` nur bei Änderung
 - Schritte: a ist Host, b verbunden und still. Änderungszeit von `remote.json` auf a zweimal im Abstand von 5 s lesen (`stat -c %y`), danach b gehen lassen.
 - Erwartet: Die Änderungszeit bleibt bei stehendem b etwa im 500-ms-Takt stehen (Herzschlag von b), nie 20-mal je Sekunde; sie bewegt sich nicht, wenn nur a (Host) schreibt. Ohne Datei (gelöscht) wird sie beim nächsten Takt neu angelegt.
+- Ergebnis 07.12.2026: OK. Stehendes b: etwa 2 Änderungen/s; laufender Host etwa 2/s; b laufend 37 je 10 s; gelöschte Datei nach 0,1 s neu angelegt.
 
 ## Beta-4-Fehlerrunde (Zweig release/5.2-beta4, 06.12.2026) – im Labor gelaufen (06.12.2026): B7, B9, B24, B25; übrige noch nicht
 
@@ -1241,6 +1326,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B3 Eigene Handlungen überleben die Weltkopie
 - Schritte: b tritt bei (a hält die Kopie bereit, Bild „Joining ...“ steht noch nicht). Sobald `world snapshot written` im Log von a steht und bevor b die Kopie anwendet (b sitzt in einem Menü), nimmt b ein Schwert aus Truhenplatz 3 und gießt zwei Felder; dann Menü schließen, Kopie wird übernommen. Zweiter Durchlauf: dasselbe mit einer Truhenänderung im Takt vor dem Schlafen (Tageswechsel-Kopie).
 - Erwartet: Nach der Übernahme ist Platz 3 bei b leer (Schwert nur im Rucksack), die zwei Felder sind nass; Log von b: `replayed N own events onto the world copy`. `evs` in `out.json` von b wird nicht geleert, bis a quittiert (`ea`). Im Snapshot von a stehen `joiner_ack` und `joiner_sess`.
+- Ergebnis 07.12.2026: Fehler gefunden und behoben (def8508), danach OK. Ursache: `mp_ev_trim` kürzte auf der Joinerin ihre eigenen, vom Host schon quittierten Ereignisse, während die Weltkopie noch wartete; die Kopie kannte sie nicht (Schwert kam in Truhenplatz 3 zurück, Gießen verloren). Jetzt kürzt sie nicht, solange `mp_world_apply_pending()` gilt; Log `replayed 4 own events onto the world copy`, Platz 3 leer, Felder nass, gleich wie bei a.
 
 ### B4 Weltkopie kompakt
 - Schritte: b tritt bei; danach `wc -c` und `head -c 200` auf `momi_mp/world_snapshot.json` von a; Zeit von `world snapshot written` im Log von a gegen Beta 3 vergleichen (Standbild beim Host).
@@ -1249,10 +1335,12 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B5 Anwesenheit nur noch aus dem Presence-Zustand
 - Schritte: a und b verbunden, b öffnet den Tagesabschluss (Eod) und wartet 20 s; `strace -e openat -p <PID b>` oder `tools/mmapi.py b mp_lab_session` (`jobs`: `partner_up`) beobachten. Dann das Relay von b hart beenden (`kill -STOP` auf die Relay-PID von b aus `lab.sh status`), 10 s warten.
 - Erwartet: `mp_status.json` wird auf b nur noch alle 30 Bilder einmal geöffnet (nicht mehr je Takt). Nach dem Einfrieren des Relays wechselt die HUD-Anzeige von b auf „Reconnecting...“ und zugleich gilt die Partnerin als weg: der Eod-Knopf „Next Day“ wird frei, das Fenster pausiert wieder im Hintergrund, „Back to title“ führt ohne Nachfrage zum Titel. Danach `kill -CONT`.
+- Ergebnis 07.12.2026: OK. Relay von b eingefroren: b `cur` 0 und `lost` true, Eod-Knopf auf a bleibt gesperrt (Host im Tagesabschluss gibt keine Kopie); nach dem Auftauen beide `cur` 1, `lost` false.
 
 ### B6 Steuerdatei neu schreiben ohne Sitzungswechsel
 - Schritte: a und b verbunden. Auf a im Co-op-Menü den Haken „Play over Steam“ aus- und wieder einschalten, danach die Adresse neu bestätigen (gleicher Wert). Danach den Einladungscode auf a ändern.
 - Erwartet: Bei Haken und Adresse kein zweiter Toast „... joined your farm“, HUD-Anzeige bleibt grün. Erst der neue Einladungscode startet die Sitzung neu (Relay verbindet neu, b fällt mit `wrong_code` heraus, Anzeige wechselt).
+- Ergebnis 07.12.2026: Hälfte im Labor: Adresse und Code über `mp_lab_ctrl` bestätigt, `seq` 4, 5, 6 geschrieben, Relay-PID gleich, kein zweiter Toast, `cur` 1. Der Neustart des Relays bei neuem Code ist im Labor nicht prüfbar (feste Relays mit `--code`; der AutoRelay-Ablauf braucht den echten Start über das Spiel). Der Steam-Haken lässt sich ohne Steam nicht prüfen.
 
 ### B7 HUD-Anzeige zeigt, dass der Partner im Bett wartet
 - Schritte: a und b verbunden, b ist weit weg auf der Karte. a geht ins Bett und wartet (Schlaf-Dialog bestätigen).
@@ -1262,6 +1350,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B8 Partnerspiel eingefroren, Relay-Verbindung steht
 - Schritte: a und b verbunden. Auf b das Spiel anhalten (`kill -STOP` auf den Spielprozess im Labor), Relay von b weiterlaufen lassen. 20 s warten, dann `kill -CONT`.
 - Erwartet: Auf a nach ca. 15–17 s Toast „Lost connection to <b>. ...“, HUD-Anzeige gold „Reconnecting...“; nach `kill -CONT` innerhalb weniger Sekunden „Back with <b>.“ und wieder grün. Vorher blieb die Anzeige grün, solange nur das Relay von b lebte.
+- Ergebnis 07.12.2026: OK. `kill -STOP` auf das Spiel von b: auf a `cur` 1 nach 15 s, 0 nach 18 s, HUD gold „Reconnecting...“; nach `kill -CONT` Toast „Back with ...“, grün (Bilder b8-frozen, b8-lost, b8-back). Zweiter Lauf: Relay von b beendet: a erkennt den Verlust nach etwa 9 s.
 
 ### B9 Beitritt scheitert: Grund wird im Spiel gezeigt
 - Schritte: a hostet mit Code „abc“. b trägt Code „xyz“ ein und wählt die Farm. Danach auf a die Farm schließen (Rolle aus) und b erneut verbinden lassen.
@@ -1278,7 +1367,7 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 
 ### B12 Kaputter Partnerzustand legt die Geisterfigur nicht lahm
 - Schritte: a und b verbunden. Im Labor in b's `momi_mp/remote.json`-Zulieferung (Relay-Testmodus) einmal `"held": 5` bzw. `"appearance": {"assets": null}` einschleusen, danach wieder normalen Zustand senden; gleichzeitig a eine Pflanze gießen.
-- Erwartet: Auf b kein Absturz, ein Logeintrag `[MOMI-MP] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.
+- Erwartet: Auf b kein Absturz, ein Logeintrag `[MT] ghost ...` (höchstens dreimal), das Gießen von a kommt trotzdem an, die Figur von a läuft nach dem nächsten guten Zustand weiter.
 
 ### B13 Versandkiste der Gastspielerin ohne Host
 - Schritte: b allein auf der übernommenen Farm (a hat die Farm geschlossen, b spielt weiter: „Keep playing alone“, Rolle noch „join“). b legt eine Rübe in die Versandkiste und geht schlafen.
@@ -1301,8 +1390,9 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 - Erwartet: Die Code-Zeile auf a zeigt sofort sechs Hex-Zeichen statt „not set“, der Code steht auch nach Neustart in der Konfiguration. b ohne Code: `wrong_code`; mit Code: verbunden.
 
 ### B18 Einladungscode löschen
-- Schritte: Auf a (Host) die Code-Zeile antippen, „-“ eingeben, bestätigen. Dann b ohne Code beitreten lassen.
-- Erwartet: Zeile zeigt „not set“, Konfiguration ohne Code, Relay startet neu. b kommt ohne Code hinein. Eingabe „none“ wirkt gleich; jeder andere Text bleibt als Code stehen.
+- Schritte: Auf a (Host) die Code-Zeile antippen, „-“ eingeben, bestätigen. Dann auf b (Beitretende) dasselbe. Zusatz: auf beiden einen anderen Text eingeben.
+- Erwartet (seit 7fcccca): Beim Host bleibt der Code stehen („-“ und „none“ ändern nichts: eine Farm ohne Code öffnet nicht). Bei der Beitretenden löschen „-“ und „none“ den Code (Zeile „not set“, Konfiguration leer). Jeder andere Text bleibt als Code stehen (zugeschnitten, höchstens 32 Zeichen).
+- Ergebnis 07.12.2026: OK nach dem neuen Text: Host mit „-“ und „none“ behält den Code; Beitretende löscht ihn; anderer Text wird übernommen und zugeschnitten.
 
 ### B19 Ladetext bei einer Nachsynchronisation
 - Schritte: b ist auf a's Farm. Im Labor eine Ereignislücke erzwingen (b 20 s mit `kill -STOP` anhalten, a reichlich gießen, `kill -CONT`), sodass b eine Weltkopie anfordert.
@@ -1323,6 +1413,8 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ### B23 Belegter Port wird im Menü gemeldet
 - Schritte: Auf dem Host-PC vor dem Spielstart ein anderes Programm an UDP 7777 binden (z. B. `nc -u -l 7777`). Spiel starten, Co-op-Menü, „Meine Farm öffnen“.
 - Erwartet: Statuszeile zeigt den Text zu `status_port_busy` statt „Farm open, waiting…“; mp_status.json enthält `state: error, detail: port_busy`. Nach Freigabe des Ports und erneutem „Meine Farm öffnen“ (neue seq) öffnet die Farm normal.
+  Hinweis: Ein Relay im festen Modus (`host --port ... --code ...`, wie es das Labor startet) löscht `mp_status.json` beim Beenden und meldet `port_busy` nicht; die Meldung kommt vom AutoRelay (Start nur mit Flags, liest `mp_control.json`). Im Labor deshalb den AutoRelay mit `--port`, `--dir` und `--code` starten.
+- Ergebnis 07.12.2026: OK mit AutoRelay (Labor 2 allein): mit belegtem Port `state: error, detail: port_busy`, nach Freigabe und neuer `seq` `listening`.
 
 ### B24 Host ohne Steam sieht es in der Statuszeile
 - Schritte: Auf dem Host-PC das Spiel ohne laufendes Steam starten (oder die Steam-Bibliothek unerreichbar machen, z. B. `--steam` mit falschem Pfad), Co-op-Menü, „Meine Farm öffnen“, kein Partner verbunden.
@@ -1336,13 +1428,13 @@ Was neu ist: Härtung der Ereignis- und Geist-Verarbeitung, Anwesenheit aus dem 
 ## Co-op im Hauptmenü (Zweig feat/titlecoop, docs/PLAN-TITLE-COOP.md) – im Labor gelaufen (06.12.2026)
 
 Was neu ist: Knopf „Co-op“ auf dem Titelbild (Platz von „Settings“, Settings/Credits/Exit rücken nach unten), `MpTitle.gml`. Ablauf: Co-op → „Open my farm“ / „Join a farm“ / „Back“ → Warteseite → „Continue“ / „New Game“ / „Load Game“ (nur bei mehr als einem Spielstand) / „Back“.
-Vorbereitung: **nur im Labor** (`tools/lab-up.sh` stellt die Rollen selbst; für diese Tests Spiele frisch starten und NICHT auf die Rollen aus lab-up verlassen, die Rolle kommt hier vom Titel). Screenshots mit `tools/lab.sh shot a|b <Datei>`. Tasten mit `tools/lab.sh key <inst> <Taste>`. Der Klick auf „Co-op“ ist `tools/lab.sh coop <inst>` (960,654 bei 1920x1080, gemessen 06.12.2026; Continue 960,294, New Game 960,414, Knopfabstand 120). Im Labor fragt b bei jedem Beitritt nach der Adresse, weil „127.0.0.1“ als nicht gesetzt zählt (`lab.sh type b 127.0.0.1; lab.sh key b Return`); 127.0.0.2 ist im Labor nicht erreichbar (Antworten kommen von 127.0.0.1). Der MMAPI-Agent antwortet auf dem Titelbild nicht; Konfiguration für Titeltests bei gestopptem Spiel in `deulo_multiplayer.json` ändern.
+Vorbereitung: **nur im Labor** (`tools/lab-up.sh` stellt die Rollen selbst; für diese Tests Spiele frisch starten und NICHT auf die Rollen aus lab-up verlassen, die Rolle kommt hier vom Titel). Screenshots mit `tools/lab.sh shot a|b <Datei>`. Tasten mit `tools/lab.sh key <inst> <Taste>`. Der Klick auf „Co-op“ ist `tools/lab.sh coop <inst>` (960,654 bei 1920x1080, gemessen 06.12.2026; Continue 960,294, New Game 960,414, Knopfabstand 120). Im Labor fragt b bei jedem Beitritt nach der Adresse, weil „127.0.0.1“ als nicht gesetzt zählt (`lab.sh type b 127.0.0.1; lab.sh key b Return`); 127.0.0.2 ist im Labor nicht erreichbar (Antworten kommen von 127.0.0.1). Der MMAPI-Agent antwortet auf dem Titelbild nicht; Konfiguration für Titeltests bei gestopptem Spiel in `mistria_together.json` ändern.
 Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite „Co-op helper isn't running“ (das ist TC6).
 
 ### TC1 Der Knopf ist da und die anderen Knöpfe stimmen noch
 - Schritte: Spiel a frisch starten, Intro abwarten, `lab.sh shot a tc1-title.png`. Dann `lab.sh click a 960 294` (Continue) NICHT drücken; stattdessen Maus über jeden Knopf und Screenshot (`tc1-hover.png`).
-- Erwartet: Reihenfolge Continue, New Game, Load Game (nur mit Spielständen), Co-op, Settings, Credits, Exit; gleicher Abstand, gleiche Breite und Schrift wie die anderen, Aufschrift „Co-op“; Hover-Rahmen wie bei den anderen. Continue und New Game stehen bei y=294 und y=414 (sieben Knöpfe: das Logo rückt 12 Zeilen hoch, `deulo_mp_title_fit`). In `lab.sh log a 50` steht „title: Co-op button inserted at line N“, keine Warnung „could not add“. Weitere Rückkehr zum Titelbild (Spiel → Menü → „Back to title“): der Knopf ist wieder da, genau einmal.
-- Ergebnis 06.12.2026: Fehler, behoben. Reihenfolge, Breite, Schrift, Hover-Rahmen OK; „Exit“ war bei 1920x1080 unten abgeschnitten (sieben Knöpfe überschreiten die 270 Zeilen des Titel-Canvas), bei 1280x720 auch das Logo oben. Fix: `deulo_mp_title_fit` (683ce0e, 16929ac). Danach OK, Logzeile wie TC8.
+- Erwartet: Reihenfolge Continue, New Game, Load Game (nur mit Spielständen), Co-op, Settings, Credits, Exit; gleicher Abstand, gleiche Breite und Schrift wie die anderen, Aufschrift „Co-op“; Hover-Rahmen wie bei den anderen. Continue und New Game stehen bei y=294 und y=414 (sieben Knöpfe: das Logo rückt 12 Zeilen hoch, `mt_title_fit`). In `lab.sh log a 50` steht „title: Co-op button inserted at line N“, keine Warnung „could not add“. Weitere Rückkehr zum Titelbild (Spiel → Menü → „Back to title“): der Knopf ist wieder da, genau einmal.
+- Ergebnis 06.12.2026: Fehler, behoben. Reihenfolge, Breite, Schrift, Hover-Rahmen OK; „Exit“ war bei 1920x1080 unten abgeschnitten (sieben Knöpfe überschreiten die 270 Zeilen des Titel-Canvas), bei 1280x720 auch das Logo oben. Fix: `mt_title_fit` (683ce0e, 16929ac). Danach OK, Logzeile wie TC8.
 
 ### TC2 Tastatur und Controller
 - Schritte: Titelbild, Maus nicht bewegen. `lab.sh key a Down` bis auf „Co-op“, `lab.sh shot a tc2-sel.png`, `lab.sh key a e`. Danach die Auswahl mit `Down`/`Up`, `Escape`.
@@ -1381,9 +1473,36 @@ Ein Relay je Seite muss laufen (a: host, b: join), sonst zeigt die Warteseite �
 - Erwartet: „New Game“ startet die Figurenwahl wie im Titel („Co-op“ ändert nichts daran), die Rolle bleibt bis ins Spiel (kein „role off“ im Log); Intro läuft bei beiden im Gleichschritt (PLAN joinflow). „Load Game“ öffnet die Ladeliste des Spiels; nach dem Laden steht die Rolle (die vom Titel gewählte gewinnt über die im Spielstand). Zurück aus der Ladeliste (Back der Liste): die Auswahl „Continue / New Game“ erscheint wieder.
 - Ergebnis 06.12.2026: OK (nur bis zur Rollenwahl, ohne neuen Spielstand). „New Game“ auf a (Host) startet den Prolog (die Figurenwahl liegt im Spiel in der Prologszene), Rolle bleibt host (`mp_status.json` host/listening, keine „role off“-Zeile), kein neuer Spielstand in `saves/`; zurück per `mp_lab_to_title` (wie Spiel beenden: Rolle aus). „Load Game“ aus der Auswahl öffnet die Ladeliste, Esc/Back: die Auswahl „Your partner joined.“ steht wieder, Rolle host. Gleichschritt des Intros nicht geprüft (L-Tests).
 
+### TC9 Host entscheidet, die Joinerin startet selbst (Zweig feat/title-hostdecides) – Labor 8 teilweise gelaufen (L1-L5), TC9c/e/f offen
+- Neue Erwartung für TC3, TC6 „Joiner zuerst“ und TC7: b bekommt nie die Auswahl; statt „Connected to your partner's farm.“ steht auf b „Connected. Waiting for your partner to start the game...“ (nur Back), bis a seine Welt gestartet hat. Nur a wählt Continue / New Game / Load Game.
+- TC9a: `lab.sh coop a`, „Open my farm“; `lab.sh coop b`, „Join a farm“. 40 s warten: b ohne Auswahl, kein `mp_apply_world` in `momi_mp` von b, im Relay-Log von a etwa alle 27 s „did not write a snapshot“ (Nachfrage der Joinerin alle 27 s). a „Continue“: b startet in wenigen Sekunden selbst (Continue, dann „Joining ...'s farm...“). `lab.sh log b 50`: „hard save written (activating join)“ vor dem Anwenden; `gs.out` von b genau ein „world applied“, auch 60 s später; Relay b „World snapshot complete“.
+- TC9b: a „Load Game“, dann Escape: b wartet weiter. a „Continue“: b startet.
+- TC9c: a „Back“ in der Auswahl: b zeigt wieder „Can't see the farm yet...“ und startet nicht; a öffnet die Farm neu: b zeigt den Wartetext und startet erst nach a's neuem Continue (keine alte Kopie).
+- TC9d: b Escape auf der Warteseite: solo, `mp_control.json` mode off, `mp_apply_world` und `world_snapshot.json` weg.
+- TC9e: a schon in der Welt, b tritt vom Titel bei: b startet wenige Sekunden nach der Verbindung.
+- TC9f: nur `saves` von b beiseite legen: b bekommt New Game (Figurenwahl), Farmname dort mit a's Namen in grün und gesperrt (Tippen tut nichts; Name, Geburtstag, Outfit gehen; Outfit-Vorlage wechseln behält die Sperre), und übernimmt a's Welt nach day_zero; Karte und Load Game von b zeigen a's Farmnamen. Ordner danach zurück. Log: `title`/`customization` ohne Warnung.
+- Ergebnis 06.12.2026 (Labor 8, Port 7785, Relays von Hand gestartet): TC9a OK (b wartet ohne Auswahl, startet nach a's Continue selbst, genau eine Weltkopie; Nachfrage-Takt zuerst 10 s: zweite Kopie, auf 27 s gestellt, danach eine). TC9b OK. TC9d OK (solo, mode off, kein `mp_apply_world`/`world_snapshot.json`/`mp_resync`). TC3/6/7: b startet nach a's Continue bzw. 2 s nach Start Game (New Game), Auswahl nie bei b. Regression Beitritt in der Welt OK (Rolle per `mp_lab_role`, nicht per Klick auf „Join a farm“).
+- OFFEN: TC9c (Relay lief im Labor nach a's Back weiter, deshalb nie „Can't see the farm yet“; echtes Spiel stoppt das Relay), TC9e (a in der Welt, b vom Titel; nur der Beitritt in der Welt lief), TC9f (b ohne Spielstand) und der Klickpfad „Join a farm“. Nach b's Back stand `mp_status.json` noch auf „connected“ (Handrelay lief weiter), im echten Spiel zu prüfen.
+- Gebaut 06.12.2026 (MpSaves.gml): Farmname im Weltkopie-Header, gesperrtes Feld, Co-op-Marken im Load-Menü; im Labor noch nicht gelaufen (SG1-SG8, TC9f). Dass die Weltkopie während der Figurenwahl wartet, belegt bisher nur der Code (`mp_world_game_is_busy`).
+- TC9g: b hat einen Co-op-guest-Stand und einen neueren Solo-Stand: b startet mit dem Co-op-guest-Stand (nicht Continue), der Solo-Stand bleibt unberührt. b hat nur Solo-Stände: New Game mit gesperrtem Farmnamen, kein Solo-Stand wird überschrieben.
+- Ergebnis 07.12.2026 (Labor 8, Port 7785, zwei echte Spielinstanzen, Relays von Hand): SG1-SG8 OK (SG5 nur Tastatur, Pad offen), TC9c OK (Relay von a per PID gestoppt, um den Stopp des echten Spiels nachzustellen), TC9e OK (Verbindung bis Weltkopie unter 5 s), TC9f OK, TC9g beide Teile OK (Co-op-guest-Stand gewinnt gegen den neueren Solo-Stand; nur Solo-Stände: New Game mit gesperrtem Namen, Hashes der Solo-Stände vor und nach gleich). Fund: die Zeilen-Marken fehlten zuerst, weil die Laufzeit kein `instanceof` kennt (Fix 87e24be, `[$ "text"]`). Beobachtet: erste Sicherung eines Joiners ist nur „Backup“, „Co-op guest“ erst nach dem ersten Tagesende; Stift-Symbol bleibt auf dem gesperrten Feld (Kosmetik); Einladungscode zeigt im Labor „undefined" (Handrelay).
+
+### SG Spielstand-Marken und Farmname (Zweig feat/title-hostdecides, MpSaves.gml) – Labor offen
+Marke = Textanhang hinter dem Namen im Load-Menü: „Co-op host“ / „Co-op guest“ / „Backup“, Header-Farbe; Quelle ist die MMAPI-Datei je Farm (`role`, `adopted`), Sicherungen an `save_ident` 1000000001/2.
+- SG1: a/ mit Solo-, Host-, adoptiertem Stand und Sicherung: Load Game zeigt die drei Marken, Solo-Zeile unverändert; Bild mit langem Namen (ca. 143 px) neben der Uhr, kein Überlappen.
+- SG2: Mod-Datei ohne `adopted` und `role` „join“: „Co-op guest“. Kaputtes JSON, JSON-Liste, fehlende Datei: keine Marke, kein Absturz.
+- SG3: Host über Co-op > Load Game: Cursor auf der neuesten „Co-op host“-Zeile (und sichtbar); Reihenfolge unverändert. Normales Load Game: Cursor oben.
+- SG4: Spielstand löschen: Liste neu aufgebaut, Marken bleiben.
+- SG5: nur Tastatur, wenn möglich Pad: Marken nehmen nie den Fokus.
+- SG6: b ohne Stand: Co-op > Join > Figurenwahl: Farmname von a in grün, Tippen tut nichts; danach auf b: Load zeigt a's Farmnamen und „Co-op guest“.
+- SG7: b mit adoptiertem Stand und eigenem Farmnamen: nach der Kopie zeigen Karte und Load a's Namen; die Sicherung behält ihren.
+- SG8: Host spielt Co-op > Settings > Back to title > Load Game: weiter „Co-op host“. Host wählt in der Welt Solo, zurück zum Titel: keine Marke. `world_snapshot.json` von b unlesbar vor der Figurenwahl: Feld bleibt bearbeitbar (der Name des Hosts ist unbekannt, die Weltkopie setzt ihn später, falls sie einen hat), kein Absturz.
+- SG9: Gast-Sitzung, zurück zum Titel, New Game (ohne Neustart): `adopted` in der neuen Farm ist false, keine Marke „Co-op guest“.
+- Risiko: wählt a „New Game“, beantwortet sein Spiel eventuell schon im Prolog; b übernähme dann eine frühe Welt (prüfen).
+
 ### TC8 Hook-Zeitpunkt, Rückkehr, Mausrad und kleine Fenster
 - Schritte: Frischer Start (Logos), `lab.sh log a 50` auf „title: watching“ und „inserted“; danach Spiel → „Back to title“ → Knopf prüfen; Titelbild bei 1280x720 (Spiel-Einstellung Fenstergröße) ansehen.
-- Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `deulo_mp_title_attach` verwenden).
+- Erwartet: „watching“ steht vor „inserted“; der Knopf erscheint erst, wenn die Knöpfe eingeblendet sind (kein Sprung der unteren Knöpfe während der Einblendung); bei kleiner Auflösung ragt die Knopfreihe nicht über den Rand. Fehlt der Knopf: Warnung im Log lesen („no menu or canvas in the hook“ = Hook liefert das Menü nicht, dann `ANCHOR.get_menu(Menu.Title)` in `mt_title_attach` verwenden).
 - Ergebnis 06.12.2026: OK. Log a: „watching for the main menu“ → „column over by 12 rows (canvas 270); logo up 12, gaps closed by 0“ → „Co-op button inserted at line 3“; nach Rückkehr zum Titel genau einmal wieder. 1280x720 (b, `settings.window_x/y` in `settings.json`): „column over by 27 rows (canvas 240); logo up 7, gaps closed by 4“, alle sieben Knöpfe und das Logo im Bild (vorher ragten Logo-Oberkante und Exit heraus; Fix 16929ac).
 ## Partner auf der Karte (Zweig feat/mapmarker) – im Labor gelaufen (06.12.2026)
 
@@ -1432,7 +1551,7 @@ Vorbereitung: `tools/lab-up.sh`, a = Host, b = Gast, verbunden, beide in der Wel
 
 ## NPC-Sync: Dorfbewohner gleich bei beiden (Zweig feat/npcsync, `docs/PLAN-NPCSYNC.md`) – noch nicht im Labor gelaufen
 
-Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 34 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync` (Standard an) in `config`; nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
+Was neu ist: Der Host simuliert die Dorfbewohner, die Joinerin übernimmt. **S** (`ns`/`nk` in `out.json`): Ort, Zeitplanname und „angekommen“ aller 34 Bewohner, nur bei Änderung, bestätigt (Zeilen bleiben, bis die Joinerin sie quittiert); eine Vollliste (mit Namen) beim Start, nach einer Szene, nach Trennung. **P** (`np`): im selben Raum Position, Blick und Animation der Instanzen alle 100 ms, die Joinerin gleitet nach (Sprung ab 40 px). **H** (Ereignis `npt`): wer einen Bewohner anspricht oder beschenkt, hält ihn bei der Gegenseite an und dreht ihn zum Sprecher, bis das Gespräch zu Ende ist (oder 120 s). Schalter `npc_sync3` in `config` (Stand 4.8: Standard an; 4.5 bis 4.7 schrieben `npc_sync2`, das nicht mehr gelesen wird); nach fünf Fehlern schaltet sich der NPC-Sync selbst aus.
 Hilfen (MMAPI-Debug, `tools/mmapi.py a|b …`): `mp_lab_npc_all` (alle Bewohner: `[i, loc, di, Zeitplan, angekommen, x, y, Zustand, Flags]`, Flags 1 folgt, 2 gehalten, 4 Instanz da), `mp_lab_npcs <Name|Nr>` (einer in voller Länge), `mp_lab_npc_stats` (Token, offene Zeilen, Adoptionen, Rücksetzungen, Halte, `nh/na/nw/nb`). `mp_lab_session` zeigt `pf` mit `nh` (Host-Scan und Probe, µs je Tick), `na` (Anwenden je frischem Text, µs), `nw` (Folgen je Bild, µs), `nb` (Bytes der NPC-Felder je Schreiben), `nr` (Rücksetzungen), `nd` (Adoptionen); der Host loggt die Zahlen der Partnerin in der Zeile „partner perf“.
 Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich a/b: beide Ausgaben von `mp_lab_npc_all` nebeneinander (Zeile für Zeile, `diff`).
 
@@ -1485,9 +1604,9 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 - Erwartet: keine festen Bewohner (NS8), `mp_lab_npc_stats` b: `live` falsch während der Trennung, `following` 0, nach dem Verbinden neue Vollliste (`tok` ≠ vorher), gleiche Orte.
 
 ### NS13 Messung
-- Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit ausgeschaltetem Sync (Config `npc_sync` auf false, Spiel neu starten).
+- Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit ausgeschaltetem Sync (Config `npc_sync3` auf false, Spiel neu starten).
 - Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand (gemeinsamer Raum) die Vollprobe alle 4 s, etwa 500 bis 600 Byte bei 20 Bewohnern; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nw` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
-  Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync` aus.
+  Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync3` aus.
 
 ### NS14 Ankunft ohne Zurückspringen und ohne Blitz
 - Schritte: a und b in Aldaria, `clock jump` bis mehrere Bewohner gleichzeitig ankommen und aufbrechen (Festraum, 20 und mehr). Danach Umkehrprobe: b allein in einem Raum, ihr Bewohner kommt vor dem des Hosts an (Host in anderem Raum, Bewohner mit weitem Weg).
@@ -1496,3 +1615,470 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS15 Tür, Haltenachlass, Folgenende
 - Schritte: (1) NS10 mit Blick auf Zustand: `mp_lab_npc_all` auf b nach dem Eintreten eines Bewohners; der Host verlässt danach den Raum. (2) a spricht einen Bewohner mit Tätigkeitsanimation an (essen, trinken), Gespräch beenden. (3) a löst eine Meldung mit Caldarus aus, ohne mit ihm zu sprechen (z. B. „kann hier nicht pflanzen“), b im Raum mit Caldarus. (4) Host verlässt den Raum, solange b einen Bewohner folgt (Unfollow), mehrmals, an Ecken.
 - Erwartet: (1) kein Bewohner bleibt im Zustand `Dummy` (Flag 1 gesetzt, Zustand 5 oder wie `NpcState.Dummy`), er ist ansprechbar, nach dem Folgenende läuft er weiter. (2) Nach dem Gespräch hat der Bewohner bei b seine Animation und Blickrichtung wieder (`mp_lab_npcs`: `anim`). (3) Caldarus wird bei b nicht gehalten (`hold` falsch, `anim` bleibt `eyes_closed`). (4) Kein Absturz („crash“ im Log) nach dem Unfollow, Bewohner läuft von der letzten Host-Position weiter.
+
+### CK1 Uhr der Beitretenden geht nie zurück
+- Schritte: Labor mit zwei Spielen, beide `lab.sh cmd <i> "goto town"`, `mmapi.py a|b mp_lab_clk on`; Fälle je bei `mp_lab_interval 3` und `6`: (1) Host öffnet 30 s das Inventar (Escape), Beitretende geht; (2) Beitretende öffnet 30 s, Host geht; (3) 10 mal schnell öffnen/schließen auf der einen Seite, die andere geht; (4) Host öffnet 100 s; (5) Beitretende stellt `mp_lab_interval` 3 -> 6 -> 3 um, während der Host geht. Danach `mmapi.py b mp_lab_clk take`.
+- Erwartet: `back_n` 0 und `back_sum` 0 bei der Beitretenden in jedem Fall, `fwd_max` höchstens etwa 60 Spielsekunden, keine Zeile `t2` oder `schedule` im Spiellog, Bild max unter 100 ms, Abstand ihrer Uhr zu der des Host (`mp_lab_mine`, `clk`) zwischen etwa -30 und +40 Spielsekunden, nach dem Menü des Host läuft ihre Uhr weiter (`still` steigt dann nicht mehr).
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Abstand 3 und 6: `back_n` 0, `back_sum` 0, Abstand b minus a zwischen -27 und +10 Spielsekunden, `fwd_max` höchstens 58. Fälle 2 und 5 zuerst ungültig (Menü von a offen), wiederholt mit offenem Menü: OK. R12 (zwei `clock jump` auf 14:00 und 16:00, b in der Stadt und im Haus): kein Absturz, Uhren innerhalb 13 s, `back_n` 0.
+
+### CK2 Tageswechsel und Schlaf mit Uhrhaltung
+- Schritte: `nextday.sh` (Host springt auf 1:55, beide schlafen, beide Neuer Tag), danach 10 s in einem Raum stehen.
+- Erwartet: Kalender bei beiden um einen Tag weiter, Uhren innerhalb weniger Spielsekunden gleich und laufend (`mp_lab_mine` zweimal im Abstand von 4 s), `CLOCK.time_stopped` bei der Beitretenden frei, kein Aufhängen im „Neuer Tag“-Menü; ein einmaliger Rückwärtsschritt vom Tageswechsel (`mp_joiner_day_tick`) ist gewollt.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Kalender und Uhren gleich, Tag zurück wie vorgesehen (`back_n` 3), keine Fehlerzeile.
+
+## Questbelohnung für beide (Zweig feat/quest-loot) – im Labor gelaufen am 06.12.2026 (Stand 78344c7)
+
+Vorher: `tools/deploy.sh`, `tools/lab-up.sh`, `mmapi agent on` auf a und b, beide wach auf der Farm. Eine Quest mit Gegenstandsbelohnung wählen (ihre Namen mit `mp_lab_story`), auf beiden aktiv. Abgabe mit `tools/mmapi.py a mp_lab_qturn <quest>`; Zählen mit `mp_lab_count`; Zähler `ql_sent`, `ql_got`, `ql_dup` in `mp_lab_session` (probe).
+
+### QL1 Einer gibt ab
+- Schritte: a `mp_lab_qturn`, 3 s warten, Popup auf a schließen.
+- Erwartet: a bekommt die Belohnung einmal, b dieselben Gegenstände und Mengen einmal (Hinweis „finished a quest“), Gold nur einmal im gemeinsamen Beutel, Quest bei b ebenfalls abgeschlossen. `ql_sent` 1 auf a, `ql_got` 1 auf b.
+
+### QL2 Beutel voll
+- Schritte: `mp_lab_fill <item>` auf b, dann QL1.
+- Erwartet: bei b fällt, was nicht passt, als Gegenstand vor ihre Füße (auch für a mit gefülltem Beutel), nichts geht verloren, kein Fehler im Log. Der Stapel gehört nur diesem Spieler (`mp_private`, ohne Sync-Id in `mp_lab_gids`): ein Partner daneben nimmt ihn nicht. Gilt auch für den Abgebenden mit vollem Beutel (Popup-Aufruf wird umhüllt).
+
+### QL3 Beide gleichzeitig
+- Schritte: dieselbe Quest, `mp_lab_qturn` auf a und b im Abstand unter 1 s.
+- Erwartet: jeder bekommt die Belohnung genau einmal (`ql_dup` 1 auf mindestens einer Seite).
+
+### QL4 Mehrstufig und Trennung
+- Schritte: (1) Quest mit Zwischenbelohnung: Stufe abgeben. (2) b trennen (`lab.sh role b off`), a gibt ab, b wieder verbinden.
+- Erwartet: (1) b bekommt die Zwischenbelohnung bei Stufenwechsel, die Abschlussbelohnung beim Abschluss, je einmal. (2) Trennung genau bei der Abgabe: ein Ereignis, das b verpasst, wird nach der Rückkehr nicht nachgeliefert (Grenze, wie bei anderen Einmal-Ereignissen); trennt b erst nach dem Senden (Sekunden danach), hat b die Belohnung einmal.
+
+### QL5 Ausnahmen
+- Schritte: Festival-Quest am Tagesende; Quest mit Goldbelohnung; alte Mod-Version bei b (falls vorhanden).
+- Erwartet: Festival: kein `ql_sent`, jede Seite wie bisher. Gold: im gemeinsamen Beutel einmal, nicht doppelt. Alte Version: kein Absturz, b bekommt nichts extra.
+
+Ergebnis 06.12.2026 (Labor 9, zwei echte Spiele; Belege im Sitzungs-Scratch):
+- QL1/QL2 (a und b geben ab, Gold 100 einmal im Beutel 700 auf 800 auf beiden Seiten, Gegenstände einmal, Hinweis bei der Partnerseite): bestanden.
+- QL2 (Beutel voll, Empfänger und Abgebender): Stapel liegt privat zu Füßen (ohne Sync-Id), Partner nimmt ihn nicht, nach Platzschaffen einmal aufgenommen, nichts verloren: bestanden.
+- QL3 (gleichzeitig, `friday_at_the_sleeping_dragon_inn`): je ein `mixed_fruit_juice` pro Seite, `ql_dup` 1 auf beiden: bestanden.
+- QL4 (1) mehrstufig (`the_dragonsworn_tablet`, Zwischenbelohnung 4 Ausrüstungen und Kosmetik je einmal bei b, Abschluss ohne Belohnung ohne Ereignis): bestanden. (2) Trennung bei der Abgabe: b bekommt nichts nachgeliefert (Grenze, nicht behoben); Trennen und Wiederverbinden gleich nach der Abgabe: einmal bei b: bestanden.
+- QL6 Weltkopie (Überlauf-Stapel privat, b voll, a gibt `request_for_copper_beetle` ab): `mp_lab_resync` auf b, Stapel nach der Kopie noch da (andere Instanz-ID in `mp_lab_gids`), einmal aufgenommen, a unverändert: bestanden (Stand nach den Review-Fixes). Gleiches mit vollem Abgebenden (`request_for_hay`): bestanden. Gespeicherter Stapel eines anderen Raums: nicht im Labor gelaufen (Logik gleich, Raum verlassen fehlt).
+- QL5 Festival und alte Mod-Version: nicht im Labor gelaufen (offen).
+
+## Doppelte Quest-Szene bei der Beitretenden (Zweig hotfix/scene-double) – im Labor gelaufen (07.12.2026)
+
+### SD1 Szene läuft nicht zweimal, wenn die Joinerin zuerst fertig ist
+- Schritte: a und b verbunden. Auf a `quest start repair_the_beach_bridge`, beide `goto beach`. b läuft die Brückenszene durch (Klicks bis zum Ende), a startet erst danach (oder gar nicht, Host noch in der Szene).
+- Erwartet: bei b genau ein `Running mist scene` für `repair_the_beach_bridge_pt_1`, im Log `[scene] skip repair_the_beach_bridge_pt_1 already played here`; b bleibt beweglich (Position ändert sich). Nach dem Ende der Szene bei a steht die Quest bei beiden auf Stufe 1, der Halt ist gelöst.
+- Zusatz: beide gleichzeitig (`[scene] start ... both`, das Partnersignal wird mit `skip ... partner start, running here` verworfen); Weltkopie (`mp_lab_resync`) und Relay-Abbruch direkt nach dem Ende: keine zweite Szene.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Je Seite genau ein Szenenlauf, Zeile `[scene] skip`, Stufe 1, b bewegt sich. Die Varianten „Joinerin zuerst“ und „Host zuerst“ nicht getrennt gelaufen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK mit „Joinerin zuerst“: b hält am Strand (`qh`), a kommt, `start … both`, je Seite ein Lauf von `repair_the_beach_bridge_pt_1`, Quest Etappe 1, beide beweglich; dazu `the_unusual_tree_pt_1` mit `mp_lab_resync` danach: keine zweite Runde.
+
+## Beerenbüsche (Zweig hotfix/berry-double, Version 5.2.0-beta4.3.x, Labor 9 am 07.12.2026)
+Vorbereitung: beide im Ort 27 (`mp_lab_goto 27`), a bei `mp_lab_stand 102 26`, b bei `mp_lab_stand 104 26`. Heidelbeerbusch bei Zelle (102,26), Wildbeerbusch (26,38). `mp_lab_bush <ort> list|info|ripe|pick <cx> <cy>` (MpLab.gml); gleichzeitig auslösen mit zwei `control.json`, die kurz hintereinander geschrieben werden (siehe MODLOG 07.12.2026).
+
+### BB1 Ernte erreicht die Gegenseite, zweite Ernte abgelehnt
+- Schritte: `ripe` auf a, 3 s warten; `pick` auf a; auf b `info` im 0,3-s-Takt, danach `pick` auf b. Dasselbe mit vertauschten Rollen und mit dem Wildbeerbusch.
+- Erwartet: b zeigt `dc` 0 binnen 0,4 s (gemessen 0,12 bis 0,38 s), `pick` auf b meldet „not ripe“, Zahl der Beeren steigt nur bei a um 3. Vorher (ohne Fix): b blieb bei `dc` 28 und erntete nochmals.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK (Heidelbeere und Wildbeere, beide Rollen).
+
+### BB2 Gleichzeitig ernten: einer gewinnt
+- Schritte: `ripe` auf a, 3 s warten, `pick` auf a und b in derselben Sekunde (beide `control.json` zugleich), 6 s warten, Beeren zählen; 10 Runden.
+- Erwartet: Host-Zähler steigt je Runde um 3, Joinerin um 0 (Host gewinnt, ihre Beeren werden zurückgegeben). Gemessen: 10 Runden, davon 4 mit zweimal „true“, nie doppelt. Im Host-Log „both harvested the crop at r102:26“ und „voided ... drops“.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. 10 Runden, nie doppelt.
+
+### BB3 Raum später betreten
+- Schritte: b in einen anderen Ort (32); a erntet den Busch in 27; b geht zurück nach 27, `info`, `pick`. Dann umgekehrt (a geht nach 32, b erntet, a kommt zurück).
+- Erwartet: der Busch steht bei der Eintretenden auf `dc` 0 (Sprite „unreif“), `pick` meldet „not ripe“, kein Gewinn.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. `dc` 0 bei der Eintretenden, „not ripe“.
+
+### BB4 Zwei Büsche kurz nacheinander und Wachstum
+- Schritte: a erntet Heidelbeer- und Wildbeerbusch hintereinander, nach 1,5 s `info` auf b für beide. Später `ripe` auf a (Wachstum über `level_up_bush`), `info` auf b im 0,3-s-Takt.
+- Erwartet: beide `dc` 0 bei b, `pick` „not ripe“; nach `ripe` wird `dc` 3 bei b binnen 0,3 s (gemessen 0,22 s).
+- Offen: `ripe` auf dem Glühbeerbusch bricht im Spiel (Bushes.gml:167) bei der Laborhilfe ab, der Zustand wird trotzdem übertragen.
+- Ergebnis 07.12.2026 (Labor Beta 4.5, Spur b45-hotfix, Stand c20f085, zwei echte Spiele): OK. Erster Versuch traf das Tagesende (wiederholt, OK).
+
+## Offene Befunde auf Beta 4.5 (Zweig lab/b45-offen, Labor 4, 07.12.2026)
+
+Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6824f96 (F4). Bericht: `tests/lab/runs/2026-12-07-b45-offen.md`.
+
+### F1 Joinerin stürzt nach `npc set_spouse` (Pathfinding.gml:125/135)
+- Schritte: Host `npc set_spouse adeline`, Szene durchklicken, Host zur Farm, Joinerin geht auf 6:10 weiter; dazu Variante Laden (b neu starten).
+- Erwartet: b lebt, höchstens eine Zeile „[MT] no map route“, Probe `map_path_none` 1.
+- Ergebnis: ohne Fix stürzt b (`No path could be constructed`, Karte hat keine Kante Haus -> Stadt). Mit Fix `map_path_none` 1, b lebt, Laden-Variante 60 s ohne Absturz. Kein Absturz auch mit zusätzlich aufgespieltem 44de502 (Reina `npc set_spouse reina`, b landet auf roommate_schedule, keine „no map route“-Zeile). Nicht einzeln geprüft: `player give_child ellie`, `npc_sync` aus (der Haken ist allgemein).
+- Offen: bei b steht Adeline bis zum Tageswechsel in der Stadt, bei a im Haus.
+
+### F2 Wurf bei Weltabbild geht nicht verloren
+- Schritte: `mp_lab_drop` 3 `basic_wood` bei a, Weltabbild über Esc-Menü, danach zwei weitere Abbilder und weitere Würfe.
+- Erwartet: a und b zählen gleich. Gemessen: ohne Fix a=3 b=0; mit Fix a=3 b=3, Abbilder 2 und 3 a=3 b=3, +2 Würfe 5/5, Wurf des Hosts 6/6.
+
+### F3 Geschenk-Rennen
+- Schritte: Relay von b einfrieren (`kill -STOP`, unter 8 s), beide schenken demselben Dorfbewohner, auftauen, Herzen lesen.
+- Erwartet: Herzen beider addiert, bei beiden gleich. Ohne Fix: der größere Wert gewinnt (ein Geschenk verloren). Mit Fix addieren sich beide; nacheinander geschenkt (ein Geschenk am Tag) unverändert.
+
+### F4 Kauf über die gemeinsame Börse
+- Schritte: beide kaufen gleichzeitig mehr, als die Börse trägt (Relay von b eingefroren).
+- Erwartet: Börse nicht unter 0 gedrückt, kein Gold aus dem Nichts. Ohne Fix klemmt `set_gold` (Ari.gml:362) bei 0 und die Differenz fehlt bei der Gegenseite. Mit Fix hält der Host den Fehlbetrag als Schuld, neues Gold zahlt sie zuerst ab, die gesendete Börse ist Guthaben minus Schuld; bei a und b gleiches Gold.
+- Ergebnis 07.12.2026 (b48s-diag, Zweig 4.8): OK. Börse 100, a gibt 80 aus, b 70 (Relay von b eingefroren, `player set_gold 20` auf a, `30` auf b); danach beide 0, Schuld 50; `set_gold 50` auf a: beide 0 (Schuld gezahlt), `set_gold 80`: beide 80.
+
+### F5 Minenboden 10: Text nur für den ersten Spieler (DungeonRunner.gml:115)
+- Nicht gebaut: Entwurfsfrage (jede Spielerin hat ihre eigene Mine). Offen.
+
+### F6 Doppeltes Aufheben / Ernte beim schlafenden Host
+- Doppeltes Aufheben: mit dem Laborhelfer nicht auszulösen (nicht reproduziert). Ernte bei schlafendem Host: kein reifes Beet vorhanden, im Labor nicht prüfbar.
+
+### F7 Sprungkennungen nach Weltabbild (selten)
+- Nicht versucht (selten, braucht viele Abbilder), offen.
+
+### G1 Lose Stapel vermehren sich nicht bei Neuabgleich
+- Schritte: beide im Spielerhaus (loc 66); `mp_lab_drop basic_wood 6 400` bei a (Stapel bei x ab 500, außerhalb der begehbaren Fläche), danach mindestens fünfmal `mp_lab_resync` bei b (je 14 s warten), Einheiten bei a und b zählen (`mp_lab_lost 66 basic_wood`: gespeichert plus liegend). Zweiter Durchlauf: b hält die Kopie mit Esc ausstehend, lässt `mp_lab_drop basic_wood 3 400` fallen, Esc zu. Dritter: `mp_lab_drop basic_wood 6 400` bei a und gleichzeitig `mp_lab_resync` bei b (Wurf im Flug), auf der Farm, dreimal.
+- Erwartet: Einheiten gleich bei a und b und stabil; was die Joinerin beim Verschieben aufhebt (Rucksack b), fehlt gleichmäßig am Boden. Eigene 3 Stapel bleiben genau einmal. Farm, Flug: 6/12/18 bei beiden.
+- Ergebnis 08.12.2026 (Labor 9, nach den Review-Befunden, Spielzeit mit `mp_lab_clock_stop 1` eingefroren): Haus 6 -> a 4/b 4 nach der ersten Kopie (zwei in b's Rucksack), danach sechs Neuabgleiche 4/4; Wurf bei ausstehender Kopie 7 -> 10/10, zwei weitere Neuabgleiche 10/10; Farm im Flug 6/12/18 bei beiden. Vor 4.7 (928f724): 6 -> a 12/b 6 -> 18/12 -> 24/18.
+- Absturz-Regel (08.12.2026, Bericht `tests/lab/runs/2026-12-08-crash-take-item-void.json`): nie `mp_lab_take_item` aufrufen, solange Stapel außerhalb der begehbaren Fläche liegen (Haus, x ab 500): der Helfer stellt die Figur dorthin, das Spiel meldet „We are in the void“ im Dauerfeuer und stirbt mit „50 > 49 in clamp“. Vor dem Aufräumen im Haus die Stapel nicht per Helfer einsammeln, sondern Neustart oder nur Rucksack leeren.
+
+### G2 Lose Stapel: Host nicht im Raum, mehrere Kopien
+- Schritte: beide im Spielerhaus; a lässt `mp_lab_drop basic_wood 6 120` fallen, geht auf die Farm (32). b fordert dreimal `mp_lab_resync` an (je 10 s), geht auf die Farm und wieder ins Haus. `mp_lab_lost 66 basic_wood` bei a (Einträge mit Kennung) und bei b.
+- Erwartet: gespeichert bei a bleibt 6 (kein Zwilling), b 6 liegend, `live` bei a nach b's Wiedereintritt 0.
+- Befund vorher (Review 1, Befund 2): a 6 -> 12 -> 18 -> 24 gespeichert über drei Kopien, weil die Liste des Hosts nie eine Kennung bekam und b's neues `isp` im nicht aktuellen Raum nur über x/y verglichen wurde.
+- Ergebnis 08.12.2026 (Labor 9): Kopie 1, 2, 3 und nach dem Wiedereintritt gespeichert 6, live 0 (bei a und b 6); Kennung `#0` je Stapel unverändert.
+
+### G3 Lose Stapel: Host hebt auf, während b woanders ist, danach Kopie
+- Schritte: beide im Spielerhaus bzw. auf der Farm; a lässt Holz fallen, b erhält eine Kopie und geht in eine andere Ortschaft (27), a hebt den Stapel auf (Rucksack a), b kommt zurück. Einheiten bei a und b, `mp_lab_lost` bei b.
+- Erwartet: der Stapel verschwindet bei b genau einmal (`ipk` trifft den gespeicherten Eintrag über die Listenkennung), Rucksack a hat ihn, am Boden 0/0.
+- Befund vorher (Review 1, Befund 1): b behielt 6 gespeichert, nach der Rückkehr lagen sie doppelt.
+- Ergebnis 08.12.2026 (Labor 9): nach dem Aufheben a 0, b 0 (`stored` 0, `live` 0, `e` leer); nach der Rückkehr 0/0, Rucksack a 6.
+
+### G4 Lose Stapel: Wurf im Flug gegen Kopie
+- Schritte: (a) `mp_lab_drop basic_wood 6 120` bei a gleichzeitig mit `mp_lab_resync` bei b, Abstand 0 s und 0,4 s, Farm und Haus, b im Raum; dazu 66 mit Abstand 400. (b) `mp_lab_fly basic_wood x y` bei a zweimal auf denselben Fleck (zweiter Wurf gleichzeitig mit `mp_lab_resync`, 0, 0,3, 0,6 s), Fleck frei von Hindernissen (der Helfer wirft zufällig in Bäume und Möbel: ein Hindernis lenkt den Stapel zurück zur Werferin, dann hebt sie ihn auf; Wurf mit `wait_time` -300). Stapel pro Sekunde zählen.
+- Erwartet: nie mehr als geworfen, a gleich b, auch nicht vorübergehend. Endwert entweder alle Stapel auf beiden oder gleichzeitig weg, wenn ein Spieler sie aufhebt (Rucksack a zählt sie).
+- Befund vorher (b): a/b 2/3 am Ende (geratene Kennung `#0` gegen Host `#1`).
+- Ergebnis 08.12.2026 (Labor 9): (a) 32/0: 6/6, 32/0,4: 6/6, 66/0: 6/6 dann 2/2 (vier aufgehoben), 66/0,4: 6/6, 66/0,4 mit 400: 6/6; Höchstwert nie über 6, nie b größer a. (b) 11 Läufe, am Ende 2/2 (7 Läufe) oder beide 0/0 mit 2 im Rucksack a (4 Läufe, Hindernis oder Magnet); Höchstwert nie über 2/2, nie Zwilling.
+
+### G5 Lose Stapel: b wirft, während ihre Kopie aussteht (B3/F2)
+- Schritte: b drückt Esc (Menü hält die Kopie), `mp_lab_resync` bei b, `mp_lab_drop basic_wood 3 400` bei b, Esc zu, 25 s zählen; Farm und Haus.
+- Erwartet: der Wurf existiert genau einmal bei a und b (3/3), Rucksäcke 0.
+- Ergebnis 08.12.2026 (Labor 9): Farm 3/3, Haus 3/3, Farm 3/3, Haus 3/3 (mit Abstand 400); mit Abstand 120 vier Läufe a gleich b (3/3, 0/0, 0/0, 2/2: aufgehoben, beide Seiten gleich); nie 6/3 oder 3/0.
+
+### F16 Rest
+- Grabungsfeld-Fehler, Gamepad TC9/SG5, Klickweg „Join a farm“, Stift am gesperrten Farmnamen: im Labor ohne Pad und ohne Windows nicht prüfbar.
+- „Back with“ statt „joined“ nach Kaltstart: aus dem Code nicht ableitbar (MpPresence.gml 125-175: erster Zustand setzt keine Meldung, ein veralteter Statusstand wird abgefangen); Toasttext ist im Labor nicht lesbar, offen.
+### Stresstest Neubau 2 (Zweig `feat/npcsync2`, `docs/PLAN-NPCSYNC2-ROOTCAUSE.md` Abschnitt 5 und 6.3) – noch nicht im Labor gelaufen
+
+Skript: `tests/lab/npc-stress.sh [Lauf …]` fährt die Läufe der Reihe nach und schreibt je Lauf PASS, FAIL oder SKIP (fehlender
+Parameter oder Zustand nicht erreicht) nach `summary.txt` im Belegordner (`OUT`, Vorgabe im Laborordner). Parameter per Umgebung:
+`NPC`, `SCHED_A`/`SCHED_B` (zwei Zeitpläne des Bewohners, erstes Ziel in `ROOM_A` bzw. `ROOM_B`, Namen per Tab-Ergänzung von
+`t2 schedule`), `ROOM_A`/`ROOM_B` (zwei Räume mit Tür dazwischen, Vorgabe `town`/`inn`, Namen per Tab-Ergänzung von `goto` prüfen),
+`GIFT` (S10), `SCENE` (S11), `ACTIVITY` (A7), `REPS` (alle Wiederholungen, z. B. `REPS=2` als Probelauf), `REST` (Ruhe vor der
+Endprüfung, 15 s). Vorbereitung: `tools/lab-up.sh`, Bewohner-Sync beim Host an (ab 5.2.0-beta4.8 Standard, Schalter „Sync villagers“; die Joinerin folgt dem Host).
+Hilfen: `mp_lab_npc_check on|off|reset` (Prüfer jedes Bild am Ende von `mp_npc_frame`; liest `bad` mit Grund `why`, `guard` mit
+`guard_why` = Eingriffe, die der Sync wegen einer Absturzbedingung ausgelassen hat, `done`/`refused` je Eingriff [place, follow,
+setpos, hold, release], `shut` = zurückgehalten in Pause/Gespräch/Überblendung/Szene, `phases` = Bewohner je Phase [WEG, RAUS, REIN,
+RAUM, HALT, SPIEL], `latent` = Tür-/Randdaten ohne Weg außer Sicht, zählt nicht als Fehler), `mp_lab_npc_hop <A> <B> <Bilder> <n>`
+(Raumwechsel-Schleife) bzw. `mp_lab_npc_hop <A> <B> 1 1 <npc>` (geht in dem Bild nach A oder B, in dem die Daten des Bewohners dort
+ankommen), `mp_lab_npc_all` hat jetzt Flag 8 (Ende des Folgens offen) und als zehnte Spalte die Phase.
+Erfolg je Lauf: beide Spiele leben; kein `crash`, `assert`, `Location database mismatch`, `lost our path` oder Wegfindungs-`ERROR` im
+Log, bei b auch kein `was trapped and will teleport`; `bad` 0 auf b (auf a nur berichtet: der Host-Sync schreibt nichts ins Spiel, eine
+Falle dort ist die des Spiels, Labor 06.12.2026 S2); `fails` auf b unverändert, `off` falsch; NS8 (keine Phase HALT übrig) und NS1 (stehende Bewohner gleich nach `REST`).
+Abbruchregel: stirbt ein Spiel oder steht ein Absturz im Log, sichert das Skript Logs, `mp_lab_npc_all`, `mp_lab_npc_check` und
+`mp_lab_npcs <NPC>` und hört auf. Erst nach der Behebung von vorn.
+
+Prüfpunkte zuerst (Annahmen über den Rust-Teil, im Code als `MP_NPC_ASSUME`): A1 `calculate_map_path` ab einem Eingangsknoten kehrt
+zurück (keine Panik), sein erstes Teilstück kann im Nachbarraum liegen; A2 `t2_schedule_reload` führt keine Aktionen aus,
+`schedule_prior_destination` danach wie nach `schedule_start`; A3 Zeitplanzeiten sind Uhrzeiten wie in `npcs_time_jump`; A4
+`trellis_point_find_by_position` findet den Punkt, auf dem ein Bewohner steht. Bestätigt werden sie mit S1 und W2 (`guard_why` mit
+„would jump“ beweist A1, kein `assert` im Log A4), S6 (A2, A3: keine doppelten Briefe, NS6) – vor den übrigen Läufen.
+
+### NS16 S1 Tür-Pendel (L1, L2, L-N1, L-N3)
+- Schritte: a und b in `ROOM_A`; auf a im Wechsel `t2 schedule <NPC> <SCHED_A>` und `<SCHED_B>`, je 20 s. 50 Durchgänge.
+- Erwartet: Erfolgskriterium oben; `refused` bei follow/setpos nur, solange der Bewohner durch die Tür geht.
+
+### NS17 S2 Host geht mit (L2, L-N1, L-N3)
+- Schritte: wie NS16, a geht dem Bewohner nach (`goto <NPC>`, sobald dessen Daten auf a den Raum verlassen), dann zurück. 50.
+
+### NS18 S3 Gegenläufig (L3, L-N12, L-N4)
+- Schritte: a in `ROOM_A`, b in `ROOM_B`, beide `mp_lab_npc_hop` alle 3 s gegenläufig, 50 je Seite; der Bewohner pendelt dabei.
+
+### NS19 S4 Eintritt beim Wechsel (L-N12, L-N3)
+- Schritte: a auf der Farm, b in `ROOM_A`; b geht in dem Bild nach `ROOM_B`, in dem die Daten des Bewohners dort ankommen. 30.
+
+### NS20 W4 Dicht hinter einem gefolgten Bewohner (L-N16)
+- Schritte: wie NS19, aber a bleibt in `ROOM_A` (b folgt dem Bewohner dort, bevor sie ihm nachgeht). 30.
+- Erwartet: keine Position aus dem alten Raum (`bad` 0, kein „Database mismatch“ über 40 px).
+
+### NS21 S5 Trennen im Folgen (L-N1, L-N3, E7, W5)
+- Schritte: a und b in `ROOM_A`; `lab.sh role a off`, 5 s, `role a host`; jede zweite Wiederholung genau dann, wenn auf a ein Bewohner
+  im Dummy steht. 30.
+- Erwartet: zusätzlich `ends_pending` in `mp_lab_npc_stats` auf b nach 2 s wieder 0, kein Bewohner bleibt im Dummy (NS8).
+
+### NS22 S9 Gespräch beim Raumwechsel und Rennen (L-N4, NS7)
+- Schritte: b spricht `NPC` an und lässt das Textfeld offen, a geht zur Farm und zurück (20); danach a und b sprechen ihn im selben
+  Moment an (20).
+- Erwartet: `talk partner gone` nie im Prüfer; SKIP, wenn kein Gespräch aufging (Position vor dem Bewohner von Hand prüfen).
+
+### NS23 S10 Geschenk in zwei Räumen (L-N8, L-N5)
+- Schritte: a auf der Farm, b schenkt `NPC` ein `GIFT` (das erste am Tag zählt). 10.
+
+### NS24 W2 Umplanen im Nachbarraum der Joinerin
+- Schritte: a auf der Farm, b in `ROOM_B`; a setzt `SCHED_A`/`SCHED_B` im 10-s-Wechsel, während der Bewohner in `ROOM_A` läuft. 20.
+- Erwartet: `guard_why` darf „would jump“ zeigen (dann ist A1 bestätigt und der Wächter hat gegriffen), `bad` bleibt 0.
+
+### NS25 A7 Aktivität (L-N7)
+- Schritte: a und b in `ROOM_A`; `npc request_activity <NPC> <ACTIVITY>`, 15 s, `npc end_activity <NPC>`. 10.
+
+### NS26 S11 Szene (L-N13, W5)
+- Schritte: a und b in `ROOM_A`, `mp_lab_trigger <SCENE>` auf a, 60 s. 5.
+- Erwartet: `shut` steigt während der Szene, `done` nicht; nach der Szene keine Positionen von vorher (NS1).
+
+### NS27 S6 Zeitsprünge (L-N9, L4, L5, W2)
+- Schritte: a und b in verschiedenen Räumen, a springt in 20-min-Schritten bis 24:00; neuer Tag; dasselbe im selben Raum; neuer Tag; b
+  springt selbst (10).
+- Erwartet: zusätzlich NS6 (Briefe genau einmal) von Hand prüfen.
+
+### NS28 S7 Tageswechsel mitten im Gang (L-N10, L-N12, W6)
+- Schritte: 23:50 auf a, `new_day 1` auf a; dreimal.
+- Erwartet: binnen 30 s nach ihrem Tageswechsel `ktok` (b) gleich `tok` (a); vorher nimmt b keine Zeilen des neuen Tages an.
+
+### NS29 S8 Beschleunigt (alles, L-N5)
+- Schritte: `minutes_per_day 3` auf a und b, beide in `ROOM_A`, b wechselt alle 30 s den Raum, 20 Minuten; danach alter Wert zurück.
+
+### NS30 Von Hand (ohne Skript)
+- W3: b verabredet sich oder löst eine Gesprächsszene aus, a im Raum: der Bewohner steht in Phase SPIEL (`mp_lab_npc_all` Spalte 10 = 5),
+  der Sync rührt ihn nicht an, kein Zeitlimit. L-N14, L-N15 bleiben ohne Lauf.
+
+## Diag-Berichte (feat/diag-reports)
+
+Im Labor gelaufen 07.12.2026 (Spur b48s-diag, Bericht `tests/lab/runs/2026-12-07-b48s-diag.md`): DG1 bis DG5 PASS, zwei Funde behoben (278fe14). Eigener Labor-Port, nie 7777; Spielprozesse nur über die genaue PID anhalten (SIGSTOP/SIGCONT) und wieder weiterlaufen lassen. Echtes Bildlag nur mit CPU-Last auf dem Kern des Spiels (`taskset` und Rechenlast), STOP/CONT erzeugt nur `hitch`. Nie `room_speed` setzen.
+
+### DG1 Auswertung ohne Spiel
+- Schritte: über `tools/mmapi.py` `mp_diag_eval` mit künstlichen Ringen aufrufen (je 10 Züge im Abstand von 500 ms): fa 30/ta 1000; fa 16; fa 30 mit Üblichwert 30; fm 300; ta 8000; nur 5 Züge fa 30.
+- Erwartet: `["frame"]`; leer; leer (Üblichwert); `["hitch"]`; `["tick"]`; leer (zu wenige Züge).
+
+### DG2 Ruckler
+- Schritte: Joinerin (b) läuft 2 min, dann ihr Spielprozess 400 ms per SIGSTOP/SIGCONT anhalten.
+- Erwartet: b `momi_mp/diag_out.json` Art `hitch`, Mod-Log `diag hitch: …`, `diag_reports/*-joiner-hitch.json` auf b und auf dem Host, Host-Relay-Log `[DIAG] partner report hitch:`. Inhalt prüfen: Zustand (`state`), `pf` mit Aufgaben-Zeiten, `mod_log` 50 Zeilen, `relay` Version.
+
+### DG3 Dauerlag
+- Schritte: Rechenlast auf den Kern von b legen (Spielprozess per `taskset` auf einen Kern, dort einen oder mehrere Rechenprozesse), 8 bis 10 s; danach noch einmal innerhalb von 2 min.
+- Erwartet: ein Bericht `frame` (`sum` zeigt Bildzeit und teuerste Aufgaben), je Art kein zweiter innerhalb 2 min; nach dem Lauf wieder normal. Abwechselndes STOP/CONT zeigt nur `hitch`.
+- Ergebnis 07.12.2026: OK (`frame`, `tick`, `hitch` je ein Bericht, zweiter je Art unterdrückt).
+
+### DG4 Mod-Fehler
+- Schritte: per `tools/mmapi.py` auf b `mp_prog_err("lab", "boom")` aufrufen, zweimal kurz hintereinander.
+- Erwartet: ein Bericht `mod_error` mit `err` "lab: boom", `errs` zählt den Fehler (`lab` 1 beim ersten Aufruf), kein zweiter Bericht innerhalb 2 min.
+- Ergebnis 07.12.2026: Fehler, behoben (278fe14): `errs` war leer, `mp_prog_err` zählte erst nach dem Bericht. Nachher `errs {lab:1}`. `mp_lab_diag_log warn|error` liefert Berichte `game_warn` und `game_error`.
+
+### DG5 Keine Berichte bei Raum- und Tageswechsel, Schalter, Datenschutz
+- Schritte: (a) beide Spieler wechseln den Raum und schlafen (Tageswechsel); (b) Config `diag_reports` auf false, Spiel neu starten, DG2 wiederholen; (c) alle Berichte beider Seiten mit grep nach dem Labor-Home-Pfad, der Labor-IP und dem Join-Code durchsuchen; (d) alter Host (r52b4) mit neuer Joinerin: DG2.
+- Erwartet: (a) kein `hitch` im Raumwechsel (10 s Ruhe, Ladeblende) und kein Bericht beim Tageswechsel (Ruhe auch nach Kalenderwechsel); (b) weder `diag_out.json` noch Bericht; (c) keine Treffer; (d) eine Zeile „Malformed … dropped“ je Bericht im alten Host-Log, Sitzung bleibt verbunden, Bewegung läuft weiter. Zusatz: Relay von b neu starten, derselbe Bericht kommt nicht doppelt.
+- Ergebnis 07.12.2026: (a) Fehler, behoben (278fe14): der Tageswechsel (Stillstand 1503 ms beim Aufwachen) löste `hitch` und `frame` aus, jetzt zählt ein Kalenderwechsel wie ein Raumwechsel; danach zwei Tageswechsel ohne Bericht. (b) OK (Schalter aus, Neustart, nichts gesendet). (c) OK (Pfad, Benutzername auch mit Leerzeichen, IP, Join-Code, Steam-Kennung; Dateien 5 bis 6,5 KB, Grenze 64 KB). (d) OK mit altem Host-Relay. Relay-Neustart OK.
+- Offen: ein Platz in `diag_out.json` (ein folgender Bericht binnen 3 s überschreibt den vorigen).
+- Messung: `ta` in `mp_lab_session` vorher/nachher auf einem ruhigen Hof, Anstieg höchstens 50 µs; Zahl ins MODLOG. Ergebnis 07.12.2026: `diag_feed` 54 µs im Mittel je 0,5-s-Zug (Spitze 91 µs), `ta` an 502 bis 523 gegen aus 513 (sauberes Paar): kein Anstieg.
+
+## Szenen nur gemeinsam, Quests gemeinsam (Zweig feat/b48-scenes, 5.2.0-beta4.8)
+
+Alle Fälle: noch nicht im Labor gelaufen (Stand 07.12.2026). Plan: `docs/PLAN-SCENES-TOGETHER.md`. Voraussetzung: `tools/lab-up.sh` im eigenen Labor
+(a = Host, b = Joinerin, verbunden), jeder Aufruf mit der Umgebung des eigenen Labors. Helfer: `mp_lab_intro` (neu: `qn` Zahl der Halten, `due` Liste
+der fälligen Szenen, `sw` die Szene, die der Partner als „wartet“ sieht), `mp_lab_gate <szene>` (Antwort des Gates, nur lesend), `mp_lab_due <szene>`
+(Anfrage wie ein Gespräch oder Siegel; `mp_lab_due <szene> direct` wie eine Schlüsseltür), `mp_lab_due_clear`, `mp_lab_trigger`, `mp_lab_scene`,
+`mp_lab_qc <quest> [n]` (Zähler: `cur`, `needed`, `left`; mit n den eigenen Zähler erhöhen), `mp_lab_qturnin <quest>` (Etappe abgeben wie das Spiel).
+Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|error"`. Nie `farm_introduction` auslösen. Die Fälle G3, Q4 und Q5b
+(Szene spielt allein ohne Verbindung) gelten ab 4.8 nicht mehr: erwartet wird ST2.
+
+### ST1 Auslöser wartet, Partner kommt, Start auf beiden (Rückfall G1, G2, TP1, TP3)
+- Schritte: G1 und G2 wie oben (`repair_the_bridge_pt_2`, a wartet, b anderer Ort), aber b kommt über das Angebot: 6 s warten, `lab.sh key b e` („Go there“).
+- Erwartet: a Toast „Waiting for <Name von b> to arrive...“, `wait` gesetzt, a läuft frei (`mp_lab_where` ändert sich beim Laufen), Uhr von a läuft weiter.
+  Nach der Ankunft von b Szene auf beiden, Log a „starts on both“, Log b „started with the partner“, danach `history: true` auf beiden, kein zweiter Start.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK in beiden Richtungen (Host zuerst, Joinerin zuerst). Hinweis „Waiting for <Name>…“, keine Szene allein, nach Ankunft Start auf beiden, je Seite genau ein `Running mist scene`.
+
+### ST2 Ohne Verbindung wartet die Szene weiter (ersetzt G3, Q4)
+- Schritte: (a) Relay von b über die PID aus der pid-Datei des eigenen Labors beenden, 8 s warten. Auf a `mp_lab_trigger beach_secret` (noch nicht gesehen).
+  (b) Wie Q1 Schritt 1 bis 4 (a hält `museum_donation_wanted`), dann das Relay von b beenden, 10 s warten. (c) Relay von b wieder starten, b in den Raum von a.
+- Erwartet: (a) keine Szene, Toast „<Name von b> is not connected. This scene waits until you're both here.“ (vor dem ersten Kontakt „Your partner is
+  not connected. …“), `wait: "beach_secret"`, `mp_lab_gate beach_secret` → `gate: "wait"`, `partner: false`. (b) `qh` bleibt gesetzt, `qloc: -7777`, keine Szene,
+  a läuft frei. (c) Szene startet auf beiden, Quest einmal weiter, Gold einmal.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (a, b, c). Ohne Verbindung wartet die Szene mit Hinweis samt Namen (Fund F1: vorher „Your partner“, behoben in bbe73ce); nach dem Zurückkommen Start auf beiden.
+
+### ST3 Ausweg: weggehen, später wiederkommen
+- Schritte: a wartet wie ST1 (Auslöser) und wie Q1 (Quest-Bereich). a verlässt den Raum (`lab.sh cmd a "goto farm"`), kommt zurück.
+- Erwartet: nach dem Verlassen `wait: ""`, `qn: 0`, Ziel der Quest wieder am echten Ort; kein Fenster, keine festgehaltene Figur. Beim Zurückkommen wieder
+  der Hinweis, höchstens alle 10 s. Auf b verschwindet ein offenes Angebot innerhalb 1 s nach dem Verlassen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Weggehen gibt frei (`wait` leer, Figur frei), Wiederkommen fragt erneut.
+
+### ST4 Fällige Szene: Gespräch oder Siegel wartet, startet später von selbst
+- Schritte: b auf der Farm, a in der Stadt. `mmapi.py a mp_lab_due stone_refinery_pt_2` (oder eine andere ungesehene Szene ohne Auslöser). `mp_lab_intro` a.
+  a geht aus dem Raum und zurück. Dann b in die Stadt (`goto town`), 3 s warten.
+- Erwartet: keine Szene, Toast „Waiting for…“, `due` enthält die Szene mit `loc` der Stadt, `sw` gleich der Szene, b bekommt das Angebot. Nach dem
+  Zurückkommen von a ein Hinweis (einmal je Besuch), kein Start. Sobald b im Raum steht und a frei ist (kein Menü, kein Gespräch): Start auf beiden
+  innerhalb etwa 1 s, Log a „due scene … started“ und „starts on both“, danach `due` leer (undefined), `history: true` auf beiden.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Fällige Szene bleibt in `due`, startet beim Eintreffen des Partners auf beiden, danach `due` leer.
+
+### ST5 Fällige Szene übersteht Speichern und Laden, Solo spielt sie
+- Schritte: Wie ST4 bis `due` gesetzt ist. Auf a schlafen oder `mp_lab_save_here`, zum Titel, „Continue“. `mp_lab_intro` a. Danach (b weiter weg)
+  `mmapi.py a mp_lab_role off`, a betritt den Raum der Szene.
+- Erwartet: Nach dem Laden steht die Szene wieder in `due` (Beidatei des Spielstands, Feld `due`). Mit Rolle Host kein Start. Mit Rolle aus startet sie
+  beim Betreten des Raums allein, danach `due` leer. Ein Spielstand ohne `due` lädt wie bisher.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (gestellt). `due` überlebt Speichern und Laden; mit Rolle aus startet sie allein beim Betreten.
+
+### ST6 Abgewiesenes Gespräch: Dorfbewohnerin bleibt nicht eingefroren
+- Schritte: Eine Quest, deren Abgabe-Gespräch eine Szene startet (z. B. Herz-Quest mit Szene im Gespräch; `ryis_two_hearts`), auf a bis zur Abgabe bringen,
+  b an anderem Ort. a spricht die Person an und gibt ab. 5 s beobachten, Bildschirmfoto.
+- Erwartet: Gespräch endet normal, Toast „Waiting for…“, die Person läuft ihren Tagesplan weiter (Position ändert sich, ansprechbar), Szene in `due`.
+  Kommt b in den Raum, startet die Szene auf beiden. Findet sich keine solche Quest, mit `mp_lab_due <szene>` bei offenem Gespräch nachstellen und als „nachgestellt“ vermerken.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK (nachgestellt mit `mp_lab_due` bei offenem Gespräch). Person läuft weiter, Szene in `due`, startet mit dem Partner auf beiden.
+
+### ST7 Mehrere Quest-Bereiche, fremdes Szenenende (Rückfall Q6, Q7c)
+- Schritte: Wie Q1 (a hält). (a) Eine zweite Quest mit Quest-Bereich im selben Raum aktivieren, falls eine Paarung existiert. (b) b steht in einem Nachbarraum. Auf a `mp_lab_trigger` mit einer kurzen ungesehenen Szene, b kommt herein, beide spielen sie bis zum Ende,
+  b geht sofort wieder hinaus (die gehaltene Quest-Szene darf dabei nicht starten: b verlässt den Raum vor dem Szenenende per `goto`, sobald `sc` leer ist).
+- Erwartet: (a) `qn: 2`, beide warten, kein Flackern, Figur frei. (b) Nach dem Ende der anderen Szene steht die gehaltene Quest noch auf ihrer Etappe,
+  Gold unverändert (`mp_lab_story`), Probe `qhold_veto` höchstens einmal; die Halte ist wieder da.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): nicht gelaufen (kein frischer Quest-Bereich-Halter mehr im Labor-Stand, siehe Lauf-Bericht).
+
+### ST8 Fest-Morgen und Quest-Bereich mit handgesetztem Auslöser warten
+- Schritte: (a) Festtag (`lab.sh cmd a "calendar …"` auf den Morgen des Frühlingsfests ab Jahr 2 oder per `mp_lab_trigger spring_festival_morning`), a geht
+  allein auf den Hof, dann b dazu. (b) `mp_lab_gate hayden_four_hearts` auf a, wenn die Herz-Quest auf der Etappe mit der Szene steht und a im Bereich bei Haydens Hof ist.
+- Erwartet: (a) allein Hinweis und keine Szene; zusammen Szene auf beiden, am selben Tag kein zweites Mal (`mp_lab_gate` → `played: true`). (b) `gate: "wait"`,
+  ohne die Quest `gate: ""` (handgesetzter Auslöser ohne Quest-Bereich bleibt Ausnahme).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (b) OK: Herz-Quest `hayden_four_hearts` und `repair_the_beach_bridge` halten (`qh` gesetzt, `qloc` -7777, Figur frei), mit dem Partner Start auf beiden, Quest eine Etappe weiter, je Seite ein Lauf. (a) nur das Gate geprüft (Festmorgen `wait` mit b woanders), die Szene selbst mit beiden nicht gelaufen.
+
+### ST9 Siegel und Tagesende-Szene gemeinsam
+- Schritte: (a) Siegel-Opfer auf a vervollständigen, b nicht im Siegelraum (oder `mp_lab_due break_water_seal`). Dann b in den Raum. (b) Dasselbe mit
+  `dragon_tablet_pt_4` (beendet den Tag), nur wenn ein passender Stand vorhanden ist.
+- Erwartet: (a) Opfergaben bleiben im Siegel, Szene fällig, Quest noch nicht weiter; mit b im Raum Szene auf beiden, Quest genau eine Etappe weiter
+  (`due` trug die Quest in `q`), Welt bei beiden gleich (T4 Siegel). (b) Beide sehen die Szene, beide landen im Tagesende-Bild, der Tag wechselt einmal,
+  kein Hängen auf „Waiting for…“. Fehlschlag hier ist ein Befund für die Merge-Spur (Risiko im Plan genannt).
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): (a) OK (nachgestellt mit `mp_lab_due break_water_seal` im Siegelraum, `q` leer): wartet bei b woanders, mit b im Raum Start auf beiden nach `water_seal`, je Seite ein Lauf. Quest-Etappe nicht geprüft. (b) nicht gelaufen (kein passender Stand).
+
+### ST10 Direkt gestartete Story-Szene (Schlüsseltür, Ranken)
+- Schritte: b an anderem Ort. `mmapi.py a mp_lab_due beach_secret direct`. Danach b in den Raum von a.
+- Erwartet: keine Szene, `due` gesetzt, Log a „waits for the partner (due)“; mit b im Raum Start auf beiden. Direkt gestartete Szenen außerhalb von
+  `MP_DIRECT_SCENES` (Rendezvous, Arena, Handwerks-Einführung) laufen wie bisher am Gate vorbei; nicht per Helfer auslösen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. Direkt gestartete Szene wartet in `due`, startet mit b im Raum auf beiden (`stone_refinery_pt_2` am Ort `mines_entry`). Regel: nie außerhalb ihres Orts anfordern (Absturz, Lauf-Bericht).
+
+### ST11 Ausnahmen bleiben frei
+- Schritte: Mit verbundener b, b an anderem Ort: `mp_lab_gate` auf a für `sleep`, `dying`, `wedding`, `pet_arrival`, `bathhouse`, `full_restore`,
+  `spring_festival_first_place`, `shooting_star_solo`; a geht ins Bett und schläft; a in der Mine `mp_lab_gate unlocking_the_mines_pt_2`.
+- Erwartet: überall `gate: ""`; Bett und Nacht wie bisher (Bett-Warteregel, Traum-Szenen laufen), kein „Waiting for … to arrive“ beim Schlafen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): OK. `mp_lab_gate` ist `""` für `sleep`, `dying`, `pet_arrival`, `full_restore`, `shooting_star_solo`, `spring_festival_first_place`, `bathhouse`; Bad läuft allein, Bett nur mit der Bett-Regel, kein Szenen-Hinweis beim Schlafen; Mine ausgenommen. `wedding` nicht gelaufen.
+
+### ST12 Rückfall: Solo, Doppelstart, Gleichschritt
+- Schritte: SD1 (keine zweite Runde bei der Joinerin), H1 (geteilte Folgen einmal), L9 bis L11 (Blättern, Auswahl, Überspringen), P10/J5 (Solo:
+  `mp_lab_role off`, Auslöser- und Quest-Szene starten sofort, kein Hinweis), Q5a (Rolle aus löst jede Halte in 1 s).
+- Erwartet: wie in den Einzelfällen.
+- Ergebnis 08.12.2026 (Labor 2, Spur b48s-szenen, Stand 47160d2, zwei echte Spiele): teilweise OK: SD1, L6a, Q5a, P10/J5 und der Tageswechsel (einmal) liefen; H1, L9 bis L11 und Q5b nicht getrennt gelaufen.
+
+### QS1 Hinweis beim Partner
+- Schritte: `lab.sh cmd a "quest start request_for_berries_gold"`; 3 s; Bildschirmfoto b. Auf a `mp_lab_give wild_berries 5`, `mp_lab_qturnin request_for_berries_gold`; 3 s; Bildschirmfoto b.
+  Danach b zum Titel und neu beitreten.
+- Erwartet: b sieht „<Name von a> took on a quest: Request for Berries“ und „<Name von a> finished a quest: Request for Berries“, je einmal. Beim Beitritt und
+  nach der Weltkopie am Morgen kein Hinweis. Mit Gegenstandsbelohnung (`request_for_berries`) nur „… You get the rewards too!“, nicht zusätzlich „finished“.
+
+### QS2 Gold einmal, Gegenstände für beide (Rückfall QL, T6)
+- Schritte: Gold G auf beiden notieren. QS1 mit `request_for_berries_gold` (40 Gold) durch a; dann `request_for_berries` (Rezeptrolle) durch b.
+- Erwartet: Gold G+40 auf beiden, nicht G+80; Rezeptrolle bei beiden einmal; Quest `done: true` auf beiden, vom Brett verschwunden.
+
+### QS3 Gemeinsamer Zähler: Monster
+- Schritte: `lab.sh cmd a "quest start green_sapling_surprise"`; 3 s. `mp_lab_qc green_sapling_surprise` auf a und b (`left: 20`). `mp_lab_qc green_sapling_surprise 8` auf b,
+  5 s, dann `… 7` auf a, 5 s, `mp_lab_qc` beide. Dann `… 5` auf b, 5 s, `mp_lab_qturnin green_sapling_surprise` auf b.
+- Erwartet: nach b+8: `left: 12` auf beiden; nach a+7: `left: 5` auf beiden; nach b+5: `left: 0` auf beiden, das Questbuch zeigt 20/20. Abgabe durch b gelingt, Quest bei beiden
+  erledigt, Belohnung einmal je Spieler. Kein Toast je Zählschritt.
+
+### QS4 Zähler überlebt die Weltkopie am Morgen
+- Schritte: QS3 bis `left: 12`. Beide schlafen, neuer Tag. `mp_lab_qc` auf b.
+- Erwartet: `left: 12` auf beiden (vorher: b wieder 20). Danach b+3 → `left: 9` auf beiden (kein doppeltes Zählen nach der Kopie).
+
+### QS5 Gemeinsamer Zähler: Verkauf
+- Schritte: `quest start crown_request_crops` auf a. Beide legen Feldfrüchte in die Versandkiste (zusammen 12). Beide schlafen. `mp_lab_qc crown_request_crops` auf a und b.
+- Erwartet: `left: 18` auf beiden (der Host verkauft die gemeinsame Kiste und zählt beide Beiträge). Bei 0 kann jeder abgeben.
+
+### QS6 Beide geben dieselbe Etappe zugleich ab
+- Schritte: `request_for_berries_gold` aktiv, a und b je 5 `wild_berries`, Gold G notieren. Relay von b per SIGSTOP auf die PID aus der pid-Datei anhalten,
+  `mp_lab_qturnin request_for_berries_gold` auf a und auf b, SIGCONT. 10 s warten. `mp_lab_where`, `mp_lab_items` beider.
+- Erwartet: Quest bei beiden erledigt. Gold G+40 auf beiden, nicht G+80. b hat ihre 5 Beeren wieder, a nicht. b sieht „<Name von a> turned in the same quest step just now.
+  Your items and gold are back.“, Log b „turned in by both“. Ansehen am Tagesende einmal +20. Gegenprobe ohne Anhalten (a gibt ab, b 5 s später `mp_lab_qturnin`): b bekommt
+  „not active“, nichts wird zurückgegeben.
+
+### QS7 Ältere Gegenseite und Vertrauensgrenze
+- Schritte: (a) Host 4.7, Joinerin 4.8 und umgekehrt: QS1 und QS3. (b) Auf b per `tools/mmapi.py` ein Ereignis `p_qc` mit fremdem Schlüssel, falscher Etappe, `d: -5`, `d: 100000`
+  und `left: -1` an `mp_progress_apply_event` geben.
+- Erwartet: (a) kein Fehler, kein Absturz; Zähler bleiben je Spieler wie in 4.7, Hinweise nur auf der 4.8-Seite. (b) nichts ändert sich außer bei `d: 100000`
+  (auf 999 begrenzt, `left` nie unter 0).
+- Hilfe für (b): `mp_lab_qc_ev <q> <st> <key> <d> <left>` (-999999 = Feld weglassen) gibt ein `p_qc`-Ereignis in `mp_progress_apply_event`. Ergebnis 07.12.2026: (b) PASS, (a) NOT_TESTABLE_LAB.
+
+### QS8 Fest-Quest unverändert
+- Schritte: Ein Sammelfest wie in den Fest-Fällen (T-Gruppe Dorfbewohner/Feste) durchspielen.
+- Erwartet: keine Partner-Hinweise für die Fest-Quest, kein gemeinsamer Zähler, jede Maschine wertet ihr Ergebnis selbst; Stufe und Preis wie in 4.7.
+- Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
+
+## Play over Steam als Standard (Zweig feat/b48-steam, Labor 8, Port 7785) – im Labor gelaufen (07.12.2026), ohne Steam
+
+Alles per Screenshot und Dateien im Labor; das Labor-Relay läuft nie mit `--steam` und liest das Kästchen nicht (fester Modus `host`/`join`).
+Der Auto-Relay mit Steam an wurde nicht gestartet (auf dem PC läuft echtes Steam); die Meldung SD-ST6 kam aus einer von Hand geschriebenen `mp_status.json`.
+Der Schlüssel in `mistria_together.json` heißt jetzt `steam2` (alter Schlüssel `steam` wird beim nächsten Schreiben verworfen, wie `npc_sync2`).
+
+### SD-ST1 Neue Konfiguration: Steam an
+- Schritte: Konfigdatei löschen (Laborordner), Spiel starten, Co-op-Reiter in der Pause öffnen, `mp_control.json` lesen.
+- Erwartet: Kästchen „Play over Steam“ (Rolle join) / „Get Steam invites“ (Rolle solo/host) gesetzt, `steam` true, `steam2` true in der Konfigdatei.
+- Ergebnis 07.12.2026: Standard im Code true; Spiel b zeigte nach dem Start `steam2` true und gesetztes Kästchen. Mit gelöschter Konfigdatei nicht eigens gelaufen (offen, klein).
+
+### SD-ST2 Alte Konfiguration mit `steam: false` wird einmal auf an gestellt
+- Schritte: Konfig nur mit `"steam": false` (ohne `steam2`) schreiben, Spiel starten.
+- Erwartet: Kästchen an, `steam2` true, der Schlüssel `steam` fehlt nach dem ersten Schreiben. Danach ausgeschaltet, Neustart: bleibt aus (`steam2` false).
+- Ergebnis 07.12.2026: OK, mit der echten alten Laborkonfig und einer von Hand gebauten. Auswahl der Spielerin bleibt nach Neustart erhalten.
+
+### SD-ST3 Steam an, Rolle join: Adresse und Port gesperrt
+- Schritte: Rolle join, Steam an, Co-op-Reiter öffnen und nach unten scrollen.
+- Erwartet: Zeilen „Host's address“ und „Port“ ausgegraut (Beschriftung und Wert halb durchsichtig) mit Wert „via Steam“, nicht anklickbar; Einladungscode bleibt bedienbar; darunter ein Satz „Address and port are not used over Steam.“.
+- Ergebnis 07.12.2026: OK (Screenshots ev-steam-on-join-top, u6). Als Host bleibt der Port bedienbar (die UDP-Tür bindet ihn weiter).
+
+### SD-ST4 Steam aus: Felder frei, Umschalten live
+- Schritte: im Reiter das Kästchen lösen und wieder setzen, auch bei bestehender Verbindung.
+- Erwartet: Adresse und Port sofort bearbeitbar, Hinweis weg; `mp_control.json` `steam` folgt, `seq` steigt; die Verbindung (Labor-Relay über IP) bleibt `connected`.
+- Ergebnis 07.12.2026: OK. Mit Verbindung zur Host-Welt (b verbunden, `peers` 1): Steam gelöst, Adresszeile frei, `steam2` false, `steam` false, Status weiter `connected`.
+
+### SD-ST5 Titel: „Join a farm“
+- Erwartet: Steam an: nur Frage nach dem Code, keine Adresse; Steam aus: Frage nach der Adresse wie bisher.
+- Ergebnis 07.12.2026: OK (Screenshots v3, ev-title-join-steam-off-asks-address). Die Einstellungs-Seite im Titel baut ihre Zeilen nicht live neu (vorhandenes Verhalten); im Spiel (Pause) tut sie es.
+
+### SD-ST6 Steam nicht erreichbar: klare Meldung, keine Sackgasse
+- Schritte: `mp_status.json` von Hand wiederholt schreiben (`state` error, `role` join, `detail` steam_off), Co-op-Reiter öffnen; danach „Play over Steam“ lösen.
+- Erwartet: Statuszeile „Can't reach Steam. Start Steam to connect, or untick Play over Steam to use an address.“ (passt in die Zeile, gemessen 5 Zeilen); Kästchen bleibt bedienbar, nach Lösen sind Adresse und Port frei.
+- Ergebnis 07.12.2026: OK (Screenshots ev-s3-steam-off-message-final, v6). Echter Auto-Relay und `steam_off` mit echtem Relay nicht gelaufen (offen, braucht Steam-Test).
+
+### SD-ST7 Beitritt mit Steam aus über die Adresse (wie K1)
+- Schritte: `lab-up.sh` (feste Relays, 127.0.0.1), a Host, b Join; Verbindung abwarten.
+- Erwartet: `mp_status.json` b `connected`, `peers` 1, Weltkopie komplett („World snapshot complete“); Menü in der Pause zeigt „Status On Ari's farm“.
+- Ergebnis 07.12.2026: OK. Hinweis: dieser Weg liest das Kästchen nicht; er belegt nur, dass der UDP-Weg unverändert ist.
+
+Offen: Beitritt über echtes Steam (S4, `docs/STEAM-TEST.md`), `steam_no_partner`, Gamepad-Bedienung der gesperrten Zeilen.
+
+### CC Continue im Co-op-Ablauf wählt unter den Co-op-host-Ständen (Zweig feat/coop-continue-picker, MpSaves.gml, MpTitle.gml)
+Regel: Nach „Your partner joined.“ zeigt der Host „Continue“ nur, wenn mindestens ein Spielstand die Marke „Co-op host“ trägt. Genau einer: lädt direkt. Mehrere: Ladeliste mit nur diesen Zeilen (neueste zuerst, Cursor oben), „Back“ führt zur Auswahl. „New Game“ und „Load Game“ (alle Stände) unverändert. Außerhalb des Co-op-Ablaufs bleiben Continue und Load Game des Spiels wie im Original. Joinerin unverändert. Labor: `lab.sh coop a` (Down, e = Open my farm), `lab.sh coop b` (Down Down e, Adresse `127.0.0.1`), Relays von Hand (`MISTRIA_RELAY` auf ein gebautes Relay setzen, `lab.sh relay a host`, `lab.sh relay b join`).
+- CC1: ein Co-op-host-Stand (Marken-Dateien der anderen beiseite): Auswahl mit Continue, Continue lädt ohne Liste den Stand (Spring 19, 6:40am, 700 Münzen). b startet danach selbst, beide in der Welt.
+- CC2: drei Co-op-host-Stände plus zwei Solo-Stände (plus eine „Backup“-Zeile): Continue zeigt genau die drei Zeilen, neueste oben mit Cursor; Auswahl einer Zeile + „Load Game“ lädt sie als Host; „Back“ der Liste führt zur Auswahl; „Load Game“ dort zeigt wieder alle Zeilen. Löschen in der Liste (Delete): Datei weg, nach „Back“ zeigt „Load Game“ ohne die gelöschte Zeile (kein veralteter Eintrag).
+- CC3: kein Stand mit Marke „Co-op host“: Auswahl ohne Continue (Cursor auf „New Game“), „Load Game“ zeigt alle Stände.
+- CC4: Titel ohne Co-op-Ablauf: Load Game zeigt alle Zeilen (Backup, Co-op host, Solo), Solo-Zeile lädt; Continue lädt den neuesten Stand des Spiels (eine Sicherungszeile), nicht den neuesten Co-op-host-Stand.
+- CC5: Tastatur: Cursor in der Liste auf der ersten Zeile, Down/Up bewegen, e öffnet „Load Game / Delete“, Escape = Back; nach Back steht der Cursor auf dem ersten Eintrag der Auswahl.
+- Ergebnis 07.12.2026 (Labor 1, Port 7778, zwei echte Spielinstanzen, Relays von Hand; Bilder in scratchpad/coopcont): CC1 OK (`cc1-a-after-continue.png`, `cc1-a-loaded.png`, `cc1-b-loaded.png`), CC2 OK (zwei Läufe; zweite Zeile geladen: Spring 18, 460 Münzen, `cc2r-loaded-row2b.png`; Löschen: 2 Zeilen übrig, `cc2r-del-after.png`; danach alle Stände wieder 4 Zeilen ohne den gelöschten, `cc2r-afterdel-all-4.png`), CC3 OK (`cc3-a-choice.png`, `cc3-a-load-1.png`), CC4 OK (`cc4-load-1.png`, `cc4-solo-loaded.png`, `cc4-continue-loaded.png`), CC5 OK (Tastatur; Controller nicht geprüft, offen). Offen: Joinerin-Seite nur auf Regression gesehen (b startet nach a's Continue), nicht eigens neu getestet.
+
+### SC1 Lose Stapel und Szenen im selben Raum
+- Schritte: beide auf der Farm (`mp_lab_clock_stop 1`), a lässt `mp_lab_drop basic_wood 6 120` fallen. (1) b löst `mp_lab_unsee farm_introduction` + `mp_lab_trigger farm_introduction` aus (Szene nur bei b, Wahlfenster per Klick auf 1360,600 bzw. 650, sonst `e`). (2) dasselbe nur bei a. (3) beide `mp_lab_unsee repair_the_bridge_pt_2`, a `mp_lab_trigger repair_the_bridge_pt_2` (gemeinsame Szene, verlegt beide in die Stadt), danach beide `mp_lab_farm`. (4) b in der Szene (1), a nimmt währenddessen die Stapel auf (`mp_lab_take_item`, auf der Farm). Nach jedem Lauf zwei bis drei `mp_lab_resync` bei b. Zählen: `mp_lab_lost 32 basic_wood` bei a und b (gespeichert plus liegend), Rucksack `mp_lab_count`.
+- Erwartet: a gleich b vor, während und nach der Szene, nach den Neuabgleichen stabil, nie Verlust, nie Zwilling. (4): beide 0, Rucksack a +6, kein Stapel kehrt nach der Szene zurück.
+- Befund vorher (Review 2, Befund 1, nur aus dem Code): das Spiel legt die Stapel zu Szenenbeginn ab und zerstört sie; der Scan meldete `ipk`, die Gegenseite entfernte sie, nach der Szene kein `isp` mehr (Liste trägt jetzt `mp_gid`).
+- Ergebnis 08.12.2026 (Labor 9, Fix abc50c3): (1) a 6/b 6 vor der Szene, in der Szene a live 6/b gespeichert 6, nach der Szene 6/6, nach zwei Neuabgleichen 6/6. (2) in der Szene a gespeichert 6/b live 6, danach 6/6, nach zwei Neuabgleichen 6/6. (3) in der Szene 6/6 gespeichert beide, nach der Rückkehr auf die Farm live 6/6, nach drei Neuabgleichen 6/6. (4) a nahm 6 auf, b gespeichert 0 schon in der Szene, danach und nach Neuabgleich 0/0, Rucksack a 6.
+
+
+### AB1 Lose Stapel: Gebäudeabriss (Stall) räumt Innenstapel auf den Hof
+- Schritte: `mp_lab_stable_build small_coop 100 52` bei a, `mp_lab_enter 100:52:1537`, `mp_lab_drop <Ding> 6 120` im Stall (Ding mit Abstand 120, sonst hebt die Figur es auf), zurück auf die Farm (`mp_lab_farm`), `mp_lab_plate` (Figur unter das Namensschild), `tools/lab.sh key a e`, Klick auf Remove (960,594), sofort `mp_lab_stand 70 50` (sonst hebt die Figur die zurückgestellten Stapel auf). Danach `mp_lab_ground <Ding>` und `mp_lab_gids` bei a und b, drei Neuabgleiche (`mp_lab_resync` bei b, je 14 s), Tageswechsel (`nextday.sh`, Uhr danach wieder mit `mp_lab_clock_stop 1` halten). Einmal als Host (a reißt ab), einmal als Joinerin (b reißt ab).
+- Erwartet: sechs Stapel mit den alten Kennungen auf dem Hof bei a und b, stabil nach Neuabgleichen und Tageswechsel, nie Verlust, nie Zwilling.
+- Befund vorher (Review 3, Befund A, aus dem Code): die Stapel erschienen nur beim Abreißenden, die Kennung wurde still übernommen, kein `isp`.
+- Ergebnis 08.12.2026 (Labor 9, Fix b47-fix4): Host, Ton: Stall mit 6 Stapeln, nach dem Abriss a 6/b 6 auf dem Hof, drei Neuabgleiche 6/6 mit denselben sechs Kennungen (`80.1:...#0`). Joinerin, Faser: nach dem Abriss a 6/b 6 (`80.2:...#0`), drei Neuabgleiche 6/6 gleiche Kennungen, nach dem Tageswechsel 6/6 (Holz 150/150 am Boden daneben). Genaue Zahlen und Grenzen in `tests/lab/runs/2026-12-08-b47-fix4.md`.
+- Hinweis: der Aufwach-Dialog nach `nextday.sh` muss weggeklickt sein, bevor eine Szene ausgelöst wird (sonst Absturz, Bericht `tests/lab/runs/2026-12-08-crash-farm-intro-open-dialog.json`).
+
+### SC1 3b Lose Stapel: gemeinsame Szene, die im selben Raum endet
+- Schritte: beide auf der Farm, a lässt `mp_lab_drop clay 6 120` fallen; beide `mp_lab_unsee the_unusual_tree_pt_1`, a `mp_lab_trigger the_unusual_tree_pt_1`; Dialog mit `e` und Klick auf 1360,550 durchklicken; danach drei Neuabgleiche.
+- Erwartet: in der Szene beide gespeichert 6, nach der Szene beide liegend 6, stabil.
+- Ergebnis 08.12.2026 (Labor 9): in der Szene a gespeichert 6/b gespeichert 6, nach der Szene a 6 liegend/b 6 liegend, nach drei Neuabgleichen 6/6.
+
+### SC1 5 Lose Stapel: Szene mit Ortswechsel, die in einem Raum mit losen Stapeln endet
+- Schritte (Skript `~/.cache/mistria-lab9/sc5.sh <Ding> drop|stand`): a geht nach Raum 27 (Bruecke), `mp_lab_drop <Ding> 6 120`, zurueck auf die Farm; beide auf der Farm (b mit Esc auf `pause` 0), beide `mp_lab_unsee repair_the_bridge_pt_2`, beide `mp_lab_evhold`, a `mp_lab_trigger repair_the_bridge_pt_2`, mit `e` durchklicken, bis `pause` 0. Danach `mp_lab_lost 27 <Ding>`, `mp_lab_count`, `mp_lab_evk isp` bei a und b. Variante `stand`: Stapel bei a mit `mp_lab_stand 137 90` und Abstand 120 genau auf den Endpunkt der Figur (tx 152, ty 92).
+- Erwartet: kein `isp` mit Nummer ueber dem `evhold`-Stand nach Szenenende, a gleich b; Variante: Rucksack plus Boden gleich Ausgangsmenge plus Wurfmenge.
+- Befund vorher (Review 4, Befund 1): `prev` war beim Raumbetritt mit laufender Szene `{}`, am Szenenende ein `isp` je Stapel.
+- Ergebnis 08.12.2026 (Labor 9): mit Fix 6 Ton: kein `isp` nach dem Szenenende, a live 6/b live 6, nach drei Neuabgleichen (9/9 mit 3 weiteren) stabil; Variante 6 Faser am Endpunkt: Rucksack a 18 -> 24, Boden 0/0, kein `isp`. Kontrolllauf mit der Fassung 97d835b: 6 `isp` nach dem Szenenende.
+
+
+## Umbenennung Mistria Together (Zweig feat/rename-550, 5.5.0)
+Fälle L0 bis L15 stehen im Plan (`plans/rename-mistria-together.md`, Abschnitt 4.2); Ergebnisse je Lauf in `tests/lab/runs/2026-12-08-rename-550.md`. Windows-Fälle (L6, L7, L11, L12, L13) brauchen eine Windows-Maschine und sind dort einzutragen.
+Namensprüfung vor jedem Release: `tools/check-names.sh all` (text, names), danach `tools/check-names.sh binary <Exes> <mt-relay.dll>`.

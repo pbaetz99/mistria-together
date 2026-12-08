@@ -5,10 +5,12 @@ global.mp_ev_queue     = [];
 global.mp_ev_session   = "";
 global.mp_evseq_by_pid = {};
 global.mp_evsess_by_pid = {};
+global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
+global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
 global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot signatures
 global.mp_store_sig    = [];
 global.mp_store_cal    = undefined;
@@ -16,8 +18,11 @@ global.mp_store_tc     = 0;
 global.mp_grid_hot_to  = 0;    // frame until which the grid scan runs every tick (mp_grid_heat)
 global.mp_grid_scan_fc = -1;   // frame of the last grid scan (mp_grid_flush)
 global.mp_grid_cal     = undefined;
+global.mp_grid_hot_n   = 0;       // hot scans so far (every MP_GRID_HOT_SIG_FRAMES one takes the signatures)
+global.mp_grid_paused  = false;   // game_paused() at the last grid scan check: the end of a pause heats the scan
 
 #macro MP_GRID_HOT_FRAMES   180  // after a use, interaction, placement or a menu: the grid scan runs every tick for this long (tool swings land late)
+#macro MP_GRID_HOT_SIG_FRAMES 9  // while hot, the object-id and terrain signatures (3 to 5 ms) are taken once per this many frames
 #macro MP_GRID_NET_FRAMES   30   // otherwise it looks once per this many frames: the net for what no hook marked
 #macro MP_STORE_COLD_FRAMES 120  // chests in other rooms: one look at each per this many frames while nothing is marked (30 while hot)
 
@@ -30,7 +35,7 @@ global.mp_trim_until   = 0;
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], ess: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
@@ -50,7 +55,9 @@ function mp_grid_snapshot() {
         // quest boxes sync through MpProgress (p_tib); a building blueprint's box syncs like a chest
         if p.object_id == ObjectId.TurnInBox && p[$ "building_box"] != true { continue; }
 
-        var key = string(p.top_left_x) + ":" + string(p.top_left_y);
+        // The object id belongs to the key: a tree's top-left cell can hold a rock with the same top-left (lab 06.12.2026, farm 20,104),
+        // and under one key the tree was never watched, so its hits and its fall never reached the partner.
+        var key = string(p.top_left_x) + ":" + string(p.top_left_y) + ":" + string(p.object_id);
         if nodes[$ key] == undefined {
             var e = {
                 tlx:  p.top_left_x,
@@ -64,8 +71,9 @@ function mp_grid_snapshot() {
             nodes[$ key] = e;
             if e.hp != undefined { array_push(snap.hps, e); }
             if p[$ "inventory"] != undefined { array_push(snap.chests, e); }
-            if object_id_to_object_category(p.object_id) == ObjectCategory.Crop { array_push(snap.crops, e); }
+            if mp_is_crop_like(p.object_id) { array_push(snap.crops, e); }
             if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
+            if p.prototype[$ "essence_machine"] != undefined { array_push(snap.ess, e); }
         }
     }
 
@@ -95,8 +103,10 @@ function mp_grid_nodes_kept(_b) {
 function mp_grid_take_terrain(_b, _emit) {
     var _gk  = GRID.node_terrain_ground_kind;
     var _wt  = GRID.node_terrain_is_watered;
+    var _tt  = get_timer();
     var _sig = json_stringify([_gk, _wt]);
-    if _sig == _b.tsig { return; }
+    mp_job_done("sg_tsig", _tt);
+    if (_sig == _b.tsig) { return; }
     var _n   = array_length(_gk);
     var _cgk = array_create(_n, undefined);
     var _cw  = array_create(_n, undefined);
@@ -111,6 +121,8 @@ function mp_grid_take_terrain(_b, _emit) {
 function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
     var w_cells = GRID.dims.x;
     var n_len   = array_length(cur_gk);
+    // Ground first, water after: write_ground clears the watered flag of the whole 2x2 tile (Terrain.gml:28), so a tile tilled
+    // in the rain (Hoe.gml:44) arrived with its top row dry when tgk and tw went out cell by cell.
     for (var ni = 0; ni < n_len; ni++) {
         var new_gk = cur_gk[ni];
         var old_gk = prev_gk[ni];
@@ -119,6 +131,8 @@ function mp_terrain_diff(prev_gk, prev_w, cur_gk, cur_w) {
             var cx = ni - cy * w_cells;
             mp_emit_event({ k: "tgk", cx: cx, cy: cy, gk: new_gk });
         }
+    }
+    for (var ni = 0; ni < n_len; ni++) {
         var new_w = cur_w[ni];
         var old_w = prev_w[ni];
         if new_w != old_w {
@@ -143,11 +157,13 @@ function mp_grid_rebase() {
 
 // Something may be changing here: the scan looks every tick. Called by the hooks that mark an area (MpHooks.gml) and by a day change.
 function mp_grid_heat() {
-    global.mp_grid_hot_to = __deulo_multiplayer_runtime().fc + MP_GRID_HOT_FRAMES;
+    global.mp_grid_hot_to = __mt_runtime().fc + MP_GRID_HOT_FRAMES;
 }
 
+// A pause (menu, scene, loading screen) is not hot by itself: hot scans stringify both terrain layers and the object ids every tick
+// (5 ms in the lab, 70 ms live in a scene). What a menu changes is marked by the hooks; the end of the pause heats (mp_grid_scan_due).
 function mp_grid_is_hot() {
-    return game_paused() || __deulo_multiplayer_runtime().fc < global.mp_grid_hot_to;
+    return __mt_runtime().fc < global.mp_grid_hot_to;
 }
 
 // Is the grid scan due this tick? Hot: always (as before). Cold: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use
@@ -157,6 +173,9 @@ function mp_grid_scan_due() {
         if global.mp_grid_cal != undefined { mp_grid_heat(); }
         global.mp_grid_cal = CALENDAR.time;
     }
+    var _pz = game_paused();
+    if global.mp_grid_paused && !_pz { mp_grid_heat(); } // a menu closed: what it changed is looked at every tick for a while
+    global.mp_grid_paused = _pz;
     if mp_grid_is_hot() { mp_probe("grid_hot_scan"); return true; }
     var _p = mp_ticks(MP_GRID_NET_FRAMES);
     if global.mp_store_tc % _p == _p div 2 { mp_probe("grid_net_scan"); return true; }
@@ -166,7 +185,7 @@ function mp_grid_scan_due() {
 // Scan now if this frame has not: a change of ours that no hook marked sits unscanned until the net tick, and a partner event applied
 // to this grid would make it part of the baseline (mp_grid_rebase), so it would never be sent.
 function mp_grid_flush() {
-    if global.mp_grid_scan_fc == __deulo_multiplayer_runtime().fc { return; }
+    if global.mp_grid_scan_fc == __mt_runtime().fc { return; }
     mp_probe("grid_flush");
     mp_scan_grid(true);
 }
@@ -174,7 +193,7 @@ function mp_grid_flush() {
 function mp_scan_grid(_force = false) {
     if !instance_exists(obj_ari) { return; }
     if GRID == undefined { return; }
-    var _fc = __deulo_multiplayer_runtime().fc;
+    var _fc = __mt_runtime().fc;
 
     // two barns of one kind share a location id; the dyn index tells them apart
     var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
@@ -196,14 +215,21 @@ function mp_scan_grid(_force = false) {
     }
 
     if !_force && !mp_grid_scan_due() { return; }
+    mp_job_done("sg_due", get_timer()); // count of scans that ran (the time is 0)
 
     // Cold net: the terrain signature (both layers as json, 3 to 4 ms in town) and the check below (2 to 3 ms) take turns, so no tick pays both.
     var _hot = _force || mp_grid_is_hot();
     if !_hot && (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 1 { mp_grid_take_terrain(prev, true); return; }
 
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
-    if mp_grid_nodes_kept(prev) {
-        global.mp_grid_scan_fc = _fc;
+    // Hot: the two big signatures (object ids, terrain) only every MP_GRID_HOT_SIG_FRAMES, hit points, chests and crops every tick.
+    var _sig = !_hot || _force || (global.mp_grid_hot_n++ % mp_ticks(MP_GRID_HOT_SIG_FRAMES)) == 0;
+    var _tk = get_timer();
+    var _kept = !_sig || mp_grid_nodes_kept(prev);
+    if _sig { mp_job_done("sg_kept", _tk); }
+    if _kept {
+        if _sig { global.mp_grid_scan_fc = _fc; } // a tick without the signatures is no complete scan: a partner event must still flush
+        var _tg = get_timer();
         for (var i = 0; i < array_length(prev.hps); i++) {
             var e = prev.hps[i];
             var h = e.node[$ "hitpoints"];
@@ -212,9 +238,12 @@ function mp_scan_grid(_force = false) {
             }
             e.hp = h;
         }
-        mp_scan_node_state(prev);
+        mp_job_done("sg_hps", _tg); _tg = get_timer();
+        mp_scan_node_state(prev, _sig);
+        mp_job_done("sg_nstate", _tg); _tg = get_timer();
         mp_housing_scan_subs(prev);
-        if _hot { mp_grid_take_terrain(prev, true); }
+        mp_job_done("sg_housing", _tg);
+        if _hot && _sig { mp_grid_take_terrain(prev, true); }
         return;
     }
 
@@ -229,6 +258,7 @@ function mp_scan_grid(_force = false) {
         if cur.nodes[$ k] == undefined {
             var p = prev_nodes[$ k];
             mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
+            mp_harvest_note(p);
         }
     }
 
@@ -254,9 +284,10 @@ function mp_scan_grid(_force = false) {
     global.mp_grid_base = cur;
 }
 
-// Chest slots and crop states of the snapshot's nodes against their last signatures.
-function mp_scan_node_state(snap) {
-    for (var i = 0; i < array_length(snap.chests); i++) {
+// Chest slots and crop states of the snapshot's nodes against their last signatures. _bulk false (hot tick without the signatures):
+// only the cheap supply checks; chest and crop signatures cost 0.1 ms per chest/crop and run once per MP_GRID_HOT_SIG_FRAMES.
+function mp_scan_node_state(snap, _bulk = true) {
+    for (var i = 0; _bulk && i < array_length(snap.chests); i++) {
         var cc = snap.chests[i];
         var np = cc.node;
         var ckey = string(cc.tlx) + ":" + string(cc.tly);
@@ -272,13 +303,29 @@ function mp_scan_node_state(snap) {
         }
     }
 
-    for (var i = 0; i < array_length(snap.crops); i++) {
+    // Essence put into a sprinkler or statue (Interact.gml:850) changes no object id: compare the supply like a chest slot.
+    for (var i = 0; i < array_length(snap.ess); i++) {
+        var ec = snap.ess[i];
+        mp_ess_check(ec.tlx, ec.tly, ec.node, false);
+    }
+    // the ocarina statue sits on its base's child grid (Furniture.gml:617), looked up each tick: it can be put on later
+    for (var i = 0; i < array_length(snap.subs); i++) {
+        var sc = snap.subs[i];
+        mp_ess_check(sc.tlx, sc.tly, mp_ess_child(sc.node), true);
+    }
+
+    for (var i = 0; _bulk && i < array_length(snap.crops); i++) {
         var pc = snap.crops[i];
         var pn = pc.node;
         var pkey = string(pc.tlx) + ":" + string(pc.tly);
         var psig = mp_crop_sig(pn);
         if global.mp_crop_prev[$ pkey] != psig {
+            mp_harvest_note_regrow(pkey, global.mp_crop_prev[$ pkey], pn);
             global.mp_crop_prev[$ pkey] = psig;
+            if object_id_to_object_category(pc.oid) == ObjectCategory.Bush { // a berry bush has only the day count (Interact.gml:229 sets 0)
+                mp_emit_event({ k: "cstate", tx: pc.tlx, ty: pc.tly, oid: pc.oid, dc: pn.day_count });
+                continue;
+            }
             mp_emit_event({
                 k:  "cstate",
                 tx: pc.tlx, ty: pc.tly, oid: pc.oid,
@@ -375,6 +422,7 @@ function mp_events_reset() {
     global.mp_ev_session    = mp_random_hex(8);
     global.mp_evseq_by_pid  = {};
     global.mp_evsess_by_pid = {};
+    global.mp_evpers_by_pid = {};
     global.mp_trim_until    = 0;
     mp_npc_reset();
 }
@@ -392,7 +440,11 @@ function mp_ev_ack() {
     if _p == undefined || mp_world_apply_pending() { return undefined; }
     var _pid = string(_p[$ "player_id"]);
     var _n   = global.mp_evseq_by_pid[$ _pid];
-    return (_n == undefined) ? undefined : [global.mp_evsess_by_pid[$ _pid], _n];
+    if _n == undefined { return undefined; }
+    // Host, after building a copy: she replays her events above its mark onto it (mp_world_replay_own), so she must still have them.
+    var _jk = global[$ "mp_snap_jack"];
+    if mp_is_host() && is_real(_jk) && current_time() < global.mp_trim_until { _n = min(_n, _jk); }
+    return [global.mp_evsess_by_pid[$ _pid], _n];
 }
 
 // A world copy was built at event _seq. Its joiner may apply it much later (the relay asks for a copy on every reconnect, the game
@@ -406,6 +458,9 @@ function mp_ev_hold(_seq) {
 // The partner's "ea" (see mp_ev_ack): drop our events it has applied. Another session or an older (lower) mark cuts nothing.
 function mp_ev_trim(_ea) {
     if !is_array(_ea) || array_length(_ea) < 2 || string(_ea[0]) != global.mp_ev_session { return; }
+    // A joiner with a copy on its way keeps her list whole: the host acks events its copy was built without, and the copy
+    // replays them (mp_world_replay_own) only if they are still here when it is applied.
+    if mp_world_apply_pending() { return; }
     var _upto = _ea[1];
     if current_time() < global.mp_trim_until { _upto = min(_upto, global.mp_trim_floor); }
     var _q = global.mp_ev_queue;
@@ -489,6 +544,12 @@ function mp_slot_sigs(arr) {
     return out;
 }
 
+// Watched like a crop: crops and berry/forage bushes (their harvest only sets day_count to 0, nothing else marks it).
+function mp_is_crop_like(_oid) {
+    var _c = object_id_to_object_category(_oid);
+    return _c == ObjectCategory.Crop || _c == ObjectCategory.Bush;
+}
+
 function mp_crop_sig(node) {
     return string(node[$ "stage"]) + "|" + string(node[$ "day_count"]) + "|"
          + string(node[$ "regrow_cycle"]) + "|" + string(node[$ "managed_timer"]) + "|"
@@ -501,9 +562,32 @@ function mp_animal_sig(an) {
          + "|" + string(an[$ "production_days"]);
 }
 
+// The essence machine on a base's child grid (ocarina statue on ocarina_sprite_statue_base, 2x2 cells), else undefined.
+function mp_ess_child(_base) {
+    var _cg = (_base == undefined) ? undefined : _base[$ "child_grid"];
+    if _cg == undefined { return undefined; }
+    for (var _i = 0; _i < array_length(_cg.node_parent); _i++) {
+        var _c = _cg.node_parent[_i];
+        if _c != undefined && _c.prototype[$ "essence_machine"] != undefined { return _c; }
+    }
+    return undefined;
+}
+
+// Supply of the machine at (tx, ty) against the last one seen there; an empty base counts as 0 so a statue put on it later starts known.
+function mp_ess_check(_tx, _ty, _node, _sub) {
+    var _key = string(_tx) + ":" + string(_ty);
+    var _es = (_node == undefined) ? 0 : _node.essence_supply;
+    var _prev = global.mp_ess_prev[$ _key];
+    global.mp_ess_prev[$ _key] = _es;
+    if _node != undefined && _prev != undefined && _prev != _es {
+        mp_emit_event({ k: "estate", tx: _tx, ty: _ty, oid: _node.object_id, es: _es, sub: _sub });
+    }
+}
+
 function mp_node_state_baseline_from(nodes) {
     global.mp_chest_prev = {};
     global.mp_crop_prev  = {};
+    global.mp_ess_prev   = {};
     var keys = struct_get_names(nodes);
     for (var i = 0; i < array_length(keys); i++) {
         var c = nodes[$ keys[i]];
@@ -512,8 +596,14 @@ function mp_node_state_baseline_from(nodes) {
         if p[$ "inventory"] != undefined {
             global.mp_chest_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_inventory_sigs(p.inventory);
         }
-        if object_id_to_object_category(p.object_id) == ObjectCategory.Crop {
+        if mp_is_crop_like(p.object_id) {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
+        }
+        if p.prototype[$ "essence_machine"] != undefined {
+            global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = p.essence_supply;
+        } else if p[$ "child_grid"] != undefined {
+            var _ec = mp_ess_child(p);
+            global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = (_ec == undefined) ? 0 : _ec.essence_supply;
         }
     }
 }
@@ -567,7 +657,7 @@ function mp_apply_bell(ev) {
         try {
             if ev.out { self.bell_out(false); } else { self.bell_in(false); }
         } catch (e) {
-            show_debug_message("[MOMI-MP] bell failed: " + string(e));
+            show_debug_message("[MT] bell failed: " + string(e));
         }
     }
 }
@@ -628,7 +718,7 @@ function mp_apply_player_events(state) {
     // The sender's list loses its oldest entries past MP_EV_HISTORY even when we never saw them (a long wait with a world copy
     // pending). A first entry above our mark + 1 is such a gap: the joiner asks the host for a fresh copy, the host can only log it.
     if array_length(evs) > 0 && is_struct(evs[0]) && is_real(evs[0][$ "s"]) && evs[0].s > global.mp_evseq_by_pid[$ pid] + 1 {
-        show_debug_message("[MOMI-MP] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
+        show_debug_message("[MT] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
         global.mp_evseq_by_pid[$ pid] = evs[0].s - 1;
         if !mp_is_host() && state[$ "whost"] == true && !mp_world_apply_pending() {
             mp_request_world_resync();
@@ -653,9 +743,22 @@ function mp_apply_player_events(state) {
     if applied_current { mp_grid_rebase(); }
 }
 
+// Gifts, quest loot, kisses, marriage questions, scene steps, goodbyes and villager talks go to the player, not to the world. A world copy
+// sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
+// item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
+function mp_ev_person_once(_ev, _pid) {
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr"], _ev.k) { return true; }
+    var _sess = global.mp_evsess_by_pid[$ _pid];
+    var _m = global.mp_evpers_by_pid[$ _pid];
+    if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
+    global.mp_evpers_by_pid[$ _pid] = [_sess, _ev.s];
+    return true;
+}
+
 // One event of the partner's list. Returns true when it changed the grid the player stands on (rebase afterwards).
 function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
+    if !mp_ev_person_once(ev, pid) { return false; }
     // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
     if ev.k == "iadv"   { mp_intro_on_adv(ev); return false; }
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
@@ -691,6 +794,33 @@ function mp_erase_object_node(_grid, _ni) {
     return _done;
 }
 
+// A partner's building could not be put in place here: only a world copy makes both farms (and interior lists) equal again.
+function mp_bspawn_missed(_why) {
+    show_debug_message("[MT] bspawn: " + _why + ", asking for a world copy");
+    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+}
+
+// The partner picked a bush (day count 0) or it grew: take her count and redraw the bush like Interact.gml:223 / Bushes.gml:150 do.
+// Both picked it before hearing of the other: on the host the harvest race voids her drops (the host wins), as with crops.
+function mp_apply_bush_state(node, ev, is_current) {
+    if is_current && node.day_count == 0 && ev.dc == 0 { mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8); }
+    node.day_count = ev.dc;
+    if is_current {
+        global.mp_crop_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_crop_sig(node);
+        var _r = node[$ "renderer"];
+        if _r != undefined && instance_exists(_r) {
+            try {
+                var _spr = node.prototype.sprites[CALENDAR.season()];
+                var _st = min(node.day_count >= node.prototype.regrow_days, array_length(_spr) - 1);
+                _r.set_sprite(_spr[_st]);
+                if node.prototype.target_terrain == TerrainKind.Water { _r.water_base_renderer.sprite_index = node.prototype.water_bases[_st]; }
+            } catch (e) {
+                show_debug_message("[MT] bush sprite failed: " + string(e));
+            }
+        }
+    }
+}
+
 function mp_apply_event(grid, ev, is_current) {
     if grid == undefined { return false; }
     var kind = ev.k;
@@ -718,7 +848,10 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "gone" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] == undefined { return false; }
+        if grid.node_object_id[ni] == undefined {
+            if is_current { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8); }
+            return false;
+        }
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
 
@@ -745,7 +878,7 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj" ] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        if grid.node_object_id[ni] != undefined { mp_items_double_place(grid, ev.obj, grid.node_object_id[ni]); return false; }
         try {
             var invs = ev[$ "invs"] != undefined ? ev.invs : [];
             for (var ii = 0; ii < array_length(invs); ii++) {
@@ -760,7 +893,7 @@ function mp_apply_event(grid, ev, is_current) {
             if is_current { mp_housing_after_fspawn(grid, ev); }
         } catch (e) {
             global.mp_chests_apply = false;
-            show_debug_message("[MOMI-MP] fspawn failed: " + string(e));
+            show_debug_message("[MT] fspawn failed: " + string(e));
             return false;
         }
         return true;
@@ -770,7 +903,12 @@ function mp_apply_event(grid, ev, is_current) {
         if ev[$ "obj"] == undefined { return false; }
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
-        if grid.node_object_id[ni] != undefined { return false; }
+        var boid = is_string(ev.obj[$ "object_id"]) ? try_string_to_object_id(ev.obj.object_id) : ev.obj[$ "object_id"];
+        if grid.node_object_id[ni] != undefined {
+            // Already standing (a replay after a copy) is fine; anything else in its place means the farms differ.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("its cell holds something else"); }
+            return false;
+        }
         if DYNAMIC_GRIDS == undefined { return false; }
         try {
 
@@ -781,8 +919,7 @@ function mp_apply_event(grid, ev, is_current) {
                 var new_dyn = ev.dyn[$ "dyn_index"];
                 if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
                 if new_dyn != DYNAMIC_GRIDS.count() {
-                    show_debug_message("[MOMI-MP] bspawn: dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors, asking for a world copy");
-                    if !mp_is_host() && !mp_world_apply_pending() { mp_request_world_resync(); global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+                    mp_bspawn_missed("dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors");
                     return false;
                 }
                 var dg      = initialize_grid(dloc, new_dyn);
@@ -801,8 +938,10 @@ function mp_apply_event(grid, ev, is_current) {
             }
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
+            // load_objects leaves a building out whose footprint is not free here (the farms differ): the copy brings it.
+            if grid.node_object_id[ni] != boid { mp_bspawn_missed("it does not fit here"); return false; }
         } catch (e) {
-            show_debug_message("[MOMI-MP] bspawn failed: " + string(e));
+            show_debug_message("[MT] bspawn failed: " + string(e));
             return false;
         }
         return true;
@@ -831,7 +970,28 @@ function mp_apply_event(grid, ev, is_current) {
                 if global.mp_store_ref[ri] == node { global.mp_store_sig[ri] = mp_inventory_sigs(node.inventory); break; }
             }
         } catch (e) {
-            show_debug_message("[MOMI-MP] cslot failed: " + string(e));
+            show_debug_message("[MT] cslot failed: " + string(e));
+        }
+        return false;
+    }
+
+    if kind == "estate" {
+        var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
+        if ni == undefined || !is_real(ev[$ "es"]) { return false; }
+        var node = grid.node_parent[ni];
+        if ev[$ "sub"] == true { node = mp_ess_child(node); } // ocarina statue: tx/ty name its base
+        if node == undefined || node.object_id != ev.oid || node.prototype[$ "essence_machine"] == undefined { return false; }
+        node.essence_supply = ev.es;
+        if is_current {
+            global.mp_ess_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = ev.es;
+            if node[$ "renderer"] != undefined && instance_exists(node.renderer) {
+                try { // the stone on the machine is drawn from essence_supply when the renderer is set up (Furniture.gml:1315)
+                    instance_destroy(node.renderer);
+                    grid.initialize_node_renderer(node);
+                } catch (e) {
+                    show_debug_message("[MT] estate renderer failed: " + string(e));
+                }
+            }
         }
         return false;
     }
@@ -842,6 +1002,10 @@ function mp_apply_event(grid, ev, is_current) {
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
         if node.object_id != ev.oid { return false; }
+        if object_id_to_object_category(ev.oid) == ObjectCategory.Bush { mp_apply_bush_state(node, ev, is_current); return false; }
+        if is_current && node[$ "regrow_cycle"] == ev.rc && node[$ "stage"] == ev.st { // harvested here too just now?
+            mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8);
+        }
         node.stage         = ev.st;
         node.day_count     = ev.dc;
         node.regrow_cycle  = ev.rc;
@@ -859,7 +1023,7 @@ function mp_apply_event(grid, ev, is_current) {
                 }
                 node.renderer.set_sprite(cspr);
             } catch (e) {
-                show_debug_message("[MOMI-MP] cstate sprite failed: " + string(e));
+                show_debug_message("[MT] cstate sprite failed: " + string(e));
             }
         }
 
@@ -872,6 +1036,8 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "tgk" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
+        // write_ground sets the whole 2x2 tile and dries it (Terrain.gml:22-28): the tile's next cell would undo the "tw" just applied
+        if grid.node_terrain_kind[ni] == TerrainKind.Ground && grid.node_terrain_ground_kind[ni] == ev.gk { return false; }
 
         grid.write_ground(ev.cx, ev.cy, ev.gk);
         return true;
@@ -895,14 +1061,16 @@ function mp_apply_event(grid, ev, is_current) {
             var llst = grid.lost_items;
             for (var li = 0; li < llst.count(); li++) {
                 var le = llst.get(li);
-                if le[$ "mp_gid"] == ev.g { return false; }
-                if le[$ "mp_gid"] == undefined && floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
+                var _lg = mp_lost_gid(le);
+                if _lg == ev.g { return false; }
+                if _lg == undefined && floor(le.x) == floor(ev.x) && floor(le.y) == floor(ev.y) { return false; }
             }
             var abs_list = List();
             for (var ai = 0; ai < array_length(ev.its); ai++) {
                 abs_list.push(deserialize_live_item(ev.its[ai]));
             }
             if abs_list.count() == 0 { return false; }
+            abs_list.mp_gid = ev.g; // the stack keeps its id when the room restores it (mp_scan_items)
             llst.push({ x: ev.x, y: ev.y, items: abs_list, mp_gid: ev.g });
             return false;
         }
@@ -910,12 +1078,15 @@ function mp_apply_event(grid, ev, is_current) {
         var already = false;
         with obj_item {
 
-            if self[$ "mp_gid"] != undefined {
-                if self.mp_gid == to_find { already = true; }
+            var _og = self[$ "mp_gid"] ?? self.items[$ "mp_gid"]; // the scan has not adopted the id of a restored stack yet
+            if _og != undefined {
+                if _og == to_find { already = true; }
             } else if mp_item_gid(self) == mp_item_gid_base(to_find) {
                 already = true;
             }
         }
+        var _cl = grid.lost_items; // the partner may have put this stack away in a scene: it comes back with the same id
+        for (var _ci = 0; _ci < _cl.count() && !already; _ci++) { if mp_lost_gid(_cl.get(_ci)) == to_find { already = true; } }
         if already { return false; }
 
         var live_list = List();
@@ -924,11 +1095,13 @@ function mp_apply_event(grid, ev, is_current) {
         }
         if live_list.count() == 0 { return false; }
 
+        live_list.mp_gid = ev.g; // on the list too, so a stored copy of this stack keeps the id (mp_lost_gid)
         var inst = instance_create_layer(ev.x, ev.y, "Instances", obj_item);
         inst.mp_gid  = ev.g;
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
+        mp_harvest_note_drop(ev, inst);
         return false;
     }
 
@@ -943,7 +1116,7 @@ function mp_apply_event(grid, ev, is_current) {
 
             var found = undefined;
             with obj_item {
-                if self[$ "mp_gid"] != undefined && self.mp_gid == ev.g {
+                if (self[$ "mp_gid"] ?? self.items[$ "mp_gid"]) == ev.g {
                     found = self;
                 }
             }
@@ -953,11 +1126,11 @@ function mp_apply_event(grid, ev, is_current) {
         } else {
 
             global.mp_picked_up[$ ev.g] = true;
-            // Also out of that location's ground list, or the next world snapshot would bring it back.
-            var plst = grid.lost_items;
-            for (var pi = plst.count() - 1; pi >= 0; pi--) {
-                if plst.get(pi)[$ "mp_gid"] == ev.g { plst.remove(pi); }
-            }
+        }
+        // Also out of the ground list (of the current room too: a scene may have put the stack away), or it would come back.
+        var plst = grid.lost_items;
+        for (var pi = plst.count() - 1; pi >= 0; pi--) {
+            if mp_lost_gid(plst.get(pi)) == ev.g { plst.remove(pi); }
         }
         return false;
     }
