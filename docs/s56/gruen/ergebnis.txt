@@ -1,0 +1,11 @@
+RESULT TB1 PASS Splash dann Titel mit Logo (1.1 s Splash, logo_dist=28.0 at 0,2)
+RESULT TB1b PASS zweiter Titel ohne Splash
+RESULT TB2-key PASS Splash beendet, Titel nach 1.19 s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)
+RESULT TB2-click PASS Splash beendet, Titel nach 1.47 s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)
+RESULT TB3 PASS Schalter aus: kein Splash, Spieltitel (Bild tb3-spieltitel.png)
+RESULT TB4 PASS Co-op-Auswahl und Warteseite oeffnen, Zurueck bringt den Titel (Bilder tb4-*.png)
+RESULT TB5 PASS S56-Anteil (Schalter an gegen aus, Splash per Taste uebersprungen): Engine on-off=-0.93 s, bis Titel bedienbar on-off=-1.14 s (Grenze je 1 s)
+RESULT TB6-alt FAIL (rot erwartet: Stand 546d322 ohne Schutz stuerzt ab, Bild tb6-alt.png) title_built=0 alive=1 class=other
+RESULT TB6-neu PASS Update-Bruch: Spieltitel mit Co-op-Knopf, Spiel laeuft
+RESULT TB2-shift PASS Splash beendet, Titel nach 1.18 s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)
+INFO TB5-Plankriterium (hoechstens 1 s laenger als ohne Mod): NICHT erfuellt. Engine mit Mod und S56 an ueber ohne Mod: 1.29 s; Mod ohne S56 allein 2.58 s; Titel bedienbar ohne Mod nicht gemessen. Ursache ist das Basis-Mod, nicht S56; Planbesitzer entscheidet.

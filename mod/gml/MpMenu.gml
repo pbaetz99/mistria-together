@@ -59,7 +59,13 @@ function mt_config_ensure_loaded() {
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag };
+    // Own title screen (MpTitleArt.gml): on unless switched off. The test lab clicks the title at fixed spots and must not wait for a
+    // splash, so there a missing key means off; a lab that tests the title sets it to true.
+    var _lab = (mmapi_config_get(mmapi_config_load("mmapi"), "debug_enabled", false) == true);
+    var _title_art = _src[$ "title_art"];
+    if (typeof(_title_art) != "bool") { _title_art = !_lab; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, diag_reports: _diag, title_art: _title_art };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -79,10 +85,11 @@ function mt_config_ensure_loaded() {
     _rt.sync_interval = _sync_interval;
     _rt.npc_sync      = _npc_sync;
     _rt.diag_reports  = _diag;
+    _rt.title_art     = _title_art;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
-    _rt.lab           = (mmapi_config_get(mmapi_config_load("mmapi"), "debug_enabled", false) == true);
+    _rt.lab           = _lab;
     _rt.config_loaded = true;
 
     mmapi_log_info(MT_MOD,
@@ -172,6 +179,20 @@ function mt_toggle_npc_sync() {
     var _rt = __mt_runtime();
     _rt.npc_sync         = !mt_npc_sync_enabled();
     _rt.config.npc_sync3 = _rt.npc_sync;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// Custom title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
+function mt_title_art_enabled() {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    return (_rt[$ "title_art"] != false);
+}
+
+function mt_toggle_title_art() {
+    var _rt = __mt_runtime();
+    _rt.title_art        = !mt_title_art_enabled();
+    _rt.config.title_art = _rt.title_art;
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
@@ -899,6 +920,8 @@ function mt_open_category() {
     _rt.advanced_node = undefined; // no "Advanced" toggle any more: port and sync interval are always shown
     if (_role == "join" && _steam) { mt_locked_row(_menu, "row_port"); } else { mt_port_row(_menu); }
     mt_interval_row(_menu);
+    mt_checkbox_row(_menu, "row_title_art", mt_title_art_enabled, mt_toggle_title_art);
+    _menu.element(ANCHOR.wrap_for_local(mt_str("note_title_art")), MT_NOTE_ROW, false);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
     if (_rt.lab) {
         mt_instance_row(_menu);

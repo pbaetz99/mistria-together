@@ -1,0 +1,1 @@
+logo_dist=28.0 at 0,2
