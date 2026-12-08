@@ -1720,3 +1720,16 @@ Basis c20f085 (5.2.0-beta4.5), Fixes bb5c245 (F1), 3fcf53c (F2), cd22f43 (F3), 6
 - Erwartet: a gleich b vor, während und nach der Szene, nach den Neuabgleichen stabil, nie Verlust, nie Zwilling. (4): beide 0, Rucksack a +6, kein Stapel kehrt nach der Szene zurück.
 - Befund vorher (Review 2, Befund 1, nur aus dem Code): das Spiel legt die Stapel zu Szenenbeginn ab und zerstört sie; der Scan meldete `ipk`, die Gegenseite entfernte sie, nach der Szene kein `isp` mehr (Liste trägt jetzt `mp_gid`).
 - Ergebnis 08.12.2026 (Labor 9, Fix abc50c3): (1) a 6/b 6 vor der Szene, in der Szene a live 6/b gespeichert 6, nach der Szene 6/6, nach zwei Neuabgleichen 6/6. (2) in der Szene a gespeichert 6/b live 6, danach 6/6, nach zwei Neuabgleichen 6/6. (3) in der Szene 6/6 gespeichert beide, nach der Rückkehr auf die Farm live 6/6, nach drei Neuabgleichen 6/6. (4) a nahm 6 auf, b gespeichert 0 schon in der Szene, danach und nach Neuabgleich 0/0, Rucksack a 6.
+
+
+### AB1 Lose Stapel: Gebäudeabriss (Stall) räumt Innenstapel auf den Hof
+- Schritte: `mp_lab_stable_build small_coop 100 52` bei a, `mp_lab_enter 100:52:1537`, `mp_lab_drop <Ding> 6 120` im Stall (Ding mit Abstand 120, sonst hebt die Figur es auf), zurück auf die Farm (`mp_lab_farm`), `mp_lab_plate` (Figur unter das Namensschild), `tools/lab.sh key a e`, Klick auf Remove (960,594), sofort `mp_lab_stand 70 50` (sonst hebt die Figur die zurückgestellten Stapel auf). Danach `mp_lab_ground <Ding>` und `mp_lab_gids` bei a und b, drei Neuabgleiche (`mp_lab_resync` bei b, je 14 s), Tageswechsel (`nextday.sh`, Uhr danach wieder mit `mp_lab_clock_stop 1` halten). Einmal als Host (a reißt ab), einmal als Joinerin (b reißt ab).
+- Erwartet: sechs Stapel mit den alten Kennungen auf dem Hof bei a und b, stabil nach Neuabgleichen und Tageswechsel, nie Verlust, nie Zwilling.
+- Befund vorher (Review 3, Befund A, aus dem Code): die Stapel erschienen nur beim Abreißenden, die Kennung wurde still übernommen, kein `isp`.
+- Ergebnis 08.12.2026 (Labor 9, Fix b47-fix4): Host, Ton: Stall mit 6 Stapeln, nach dem Abriss a 6/b 6 auf dem Hof, drei Neuabgleiche 6/6 mit denselben sechs Kennungen (`80.1:...#0`). Joinerin, Faser: nach dem Abriss a 6/b 6 (`80.2:...#0`), drei Neuabgleiche 6/6 gleiche Kennungen, nach dem Tageswechsel 6/6 (Holz 150/150 am Boden daneben). Genaue Zahlen und Grenzen in `tests/lab/runs/2026-12-08-b47-fix4.md`.
+- Hinweis: der Aufwach-Dialog nach `nextday.sh` muss weggeklickt sein, bevor eine Szene ausgelöst wird (sonst Absturz, Bericht `tests/lab/runs/2026-12-08-crash-farm-intro-open-dialog.json`).
+
+### SC1 3b Lose Stapel: gemeinsame Szene, die im selben Raum endet
+- Schritte: beide auf der Farm, a lässt `mp_lab_drop clay 6 120` fallen; beide `mp_lab_unsee the_unusual_tree_pt_1`, a `mp_lab_trigger the_unusual_tree_pt_1`; Dialog mit `e` und Klick auf 1360,550 durchklicken; danach drei Neuabgleiche.
+- Erwartet: in der Szene beide gespeichert 6, nach der Szene beide liegend 6, stabil.
+- Ergebnis 08.12.2026 (Labor 9): in der Szene a gespeichert 6/b gespeichert 6, nach der Szene a 6 liegend/b 6 liegend, nach drei Neuabgleichen 6/6.
