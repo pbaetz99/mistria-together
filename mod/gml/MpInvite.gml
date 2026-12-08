@@ -1,5 +1,5 @@
 // Steam invites: the host picks a Steam friend from a list, the guest gets a "Join {name}'s farm?" window.
-// The relay does the Steam work (relay/MomiMpRelay/Steam/SteamInvite*.cs); this file only reads and writes small files in mp_dir():
+// The relay does the Steam work (relay/MistriaTogether.Relay/Steam/SteamInvite*.cs); this file only reads and writes small files in mp_dir():
 //   steam_friends.json     relay -> game   {rev, friends: [{name, online, playing}]}
 //   steam_invite_req.json  game -> relay   {rev, index, seq}   a row of that list; no SteamID ever passes through GML
 //   steam_invite_ack.json  relay -> game   {seq, ok, name, why}

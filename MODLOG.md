@@ -31,7 +31,7 @@ Integrationsstand auf `release/5.2-beta4` (zuletzt gemergt b0edf7b, vorher 5f699
 - Vorher die Beidateien beider PCs auf offene fällige Szenen prüfen. `mod_data` liegt im Datenordner des Spiels, nicht im Spielordner (Windows: `%LOCALAPPDATA%\FieldsOfMistria\mod_data\deulo_multiplayer\saves`, Linux: entsprechend unter dem Datenordner des Spiels), und nur `*.json` zählt (die `.json.bak` von MMAPI ausnehmen): `grep -l '"due"' <Datenordner>/mod_data/deulo_multiplayer/saves/*.json` (Windows: `findstr /m "\"due\"" *.json` im Ordner). 4.7 kennt das Feld `due` nicht und schreibt die Beidatei beim nächsten Speichern ohne es neu; die Szene startet danach nie mehr (das Spiel fragt sie nicht noch einmal an, ein Schlüssel ist schon verbraucht). Erst gemeinsam oder solo zu Ende spielen, dann zurückrollen.
 - Konfig: 4.7 liest `steam` und `npc_sync2`, beide fehlen nach 4.8, also beide aus. Nach erneutem Update beides wieder an; die eigene Wahl geht verloren.
 - Eine 4.8-Joinerin gegen einen 4.7-Host verbindet nicht (Steam ist bei ihr Standard, seine Steam-Tür ist zu): Häkchen „Play over Steam“ entfernen und die Adresse nutzen.
-- Update-Tür nach einem Steam-Beitritt: Die Update-Tür der Joinerin fragt den Host dann nicht mehr per UDP (`relay/MomiMpRelay/Update/UpdateDoor.cs:76`), ein Hotfix oder Rückroll-Bündel erreicht sie nicht von selbst. Bei Steam als Standard der wichtigste Handgriff: Häkchen „Play over Steam“ entfernen und einmal per Adresse beitreten; danach kommt das Update an.
+- Update-Tür nach einem Steam-Beitritt: Die Update-Tür der Joinerin fragt den Host dann nicht mehr per UDP (`relay/MistriaTogether.Relay/Update/UpdateDoor.cs:76`), ein Hotfix oder Rückroll-Bündel erreicht sie nicht von selbst. Bei Steam als Standard der wichtigste Handgriff: Häkchen „Play over Steam“ entfernen und einmal per Adresse beitreten; danach kommt das Update an.
 
 ## 07.12.2026 – Bausteine des Dorfbewohner-Sync (Spur b48-int, vor dem Zusammenführen)
 
@@ -285,12 +285,12 @@ Labor a = Host, b = Joinerin, beide auf diesem Zweig; Relays ab der Mitte im Mod
 
 ## 06.12.2026 – lab/b4-windows: Befunde der statischen Windows-Prüfung
 
-- H1: Setup und Uninstall löschen alte, von Hand angelegte Autostart-Verknüpfungen auf `MomiMpRelay*.exe` (nur die Verknüpfung).
+- H1: Setup und Uninstall löschen alte, von Hand angelegte Autostart-Verknüpfungen auf `mt-relay*.exe` (nur die Verknüpfung).
 - H2: Die Mod-Sicherung des Auto-Updates liegt in `<Spiel>\momi-mp-backup`, nicht mehr in `mods\`; Setup/Uninstall räumen alte `mods\Multiplayer.bak-*` vor MOMI weg.
 - H3: Setup bricht bei eingeschalteter Intelligenter App-Steuerung (`VerifiedAndReputablePolicyState` = 1) mit Erklärung ab, nur lesend; Hinweis in LIES-MICH.
 - M4: Fehlen „Guessed Location“ und „compile gate: OK“, melden Setup und Relay „MOMI findet das Spiel nicht“ (MOMI liest `libraryfolders.vdf` nicht).
 - M5: Setup beendet das Relay vor dem Mod-Tausch und löscht Journal und `.old/.new/.bad`, damit kein Relay-Start Setup zurückrollt.
-- M6: LIES-MICH, schneller Weg: Firewall-Abfrage für MomiMpRelay zulassen, wenn sie selbst Host ist.
+- M6: LIES-MICH, schneller Weg: Firewall-Abfrage für mt-relay zulassen, wenn sie selbst Host ist.
 - M7: LIES-MICH-Abschnitt „Update von 5.2 beta 3.x“ mit Setup.bat; Versionsnummer nicht angehoben (offen, vor package.sh).
 - L8–L11: Stop-OwnRelay wartet per `Wait-Process`; `libraryfolders.vdf`/`.acf` als UTF-8; Setup kopiert die Fenster-Exe nach `%LOCALAPPDATA%\MistriaMultiplayer`; Uninstall entfernt `momi_mp\update` und Exe-Reste.
 - Prüfstand: Release-Build 0 Warnungen, Tests 539 + 17 Integration grün. PowerShell nur statisch geprüft (kein pwsh), unter Windows nicht gelaufen.
@@ -477,12 +477,12 @@ Ungeprüft/Risiko: Ein stilles Verwerfen sieht für den Joiner wie „unreachabl
 Nur offline gebaut und geprüft (`dotnet build -c Release` ohne Warnungen, `dotnet test`: 403 Modul- und 17 Integrationstests, `tools/gmlcheck.sh`). **Weder Windows noch das Spiel noch ein echtes MOMI sind dabei gelaufen.**
 
 Was es tut: Sein PC baut mit `tools/publish-update.sh` ein signiertes Bündel `.mmpu` (Mod, Windows-Relay, MOMI-Eintrag) und legt es nach `<mpDir>/update/offer/bundle.mmpu`. Sein Relay bietet es ihrem Relay an (`upd_offer`), ihres holt es in Fenstern zu 32 Stücken (`upd_get`, Paketart `UpdateChunk=4`) mit Wiederaufnahme, prüft Signatur (Ed25519), Hashes und `seq` (kein Zurückgehen) und legt es bereit. Eingebaut wird erst, wenn das Spiel 20 s zu ist: Mod-Ordner atomar tauschen (`.bak-<seq>` bleibt), MOMI laufen lassen (einmal mit SHA256-Prüfung geladen, falls es fehlt), laufende Exe umbenennen (`.old`), über den Autostart-Weg neu starten, Rückfall bei jedem Fehler. Ein Prozess wird nie über den Namen beendet. Der Mod zeigt drei Meldungen aus `mp_update.json` (`toast_update_ready`, `toast_updated`, `toast_update_failed`), je Stand einmal (`update_seen.json`). Das Linux-Relay reicht Bündel weiter und legt sie bereit, installiert nie.
-Format `.mmpu`: Magic `MMPUPD01`, Länge, Manifest-JSON, 64 Byte Signatur über `MMPU-v1\n` plus Kopf, dann die Dateien. Erlaubt: `mod/<rel>`, `relay/MomiMpRelay.exe`, `relay/MomiMpRelay-mit-Fenster.exe`, höchstens 500 Dateien und 200 MiB, MOMI-URL nur `https://github.com/`. Alte Relays verwerfen die neuen Nachrichten still.
-Dateien: `relay/MomiMpRelay/Update/*` (Keys, Bundle, Store, OfferSource, Transfer, Installer, MomiRunner, GameLocator, Service, Cli, Kit), Änderungen in Codec, Host, Client, ClientSession, SnapshotReceiver, SteamLibrary (Registry-Wert), InstanceLock, Program (`update-keygen`, `update-pack`, `update-verify`, `--restarted`), `tools/publish-update.sh`, `tools/package.sh` und `Setup.ps1` (`update-seq.txt` wird zu `installed.json`), `MpPresence.gml` (`mp_update_tick`, auch im Solo-Spiel).
+Format `.mmpu`: Magic `MMPUPD01`, Länge, Manifest-JSON, 64 Byte Signatur über `MMPU-v1\n` plus Kopf, dann die Dateien. Erlaubt: `mod/<rel>`, `relay/mt-relay.exe`, `relay/mt-relay-mit-Fenster.exe`, höchstens 500 Dateien und 200 MiB, MOMI-URL nur `https://github.com/`. Alte Relays verwerfen die neuen Nachrichten still.
+Dateien: `relay/MistriaTogether.Relay/Update/*` (Keys, Bundle, Store, OfferSource, Transfer, Installer, MomiRunner, GameLocator, Service, Cli, Kit), Änderungen in Codec, Host, Client, ClientSession, SnapshotReceiver, SteamLibrary (Registry-Wert), InstanceLock, Program (`update-keygen`, `update-pack`, `update-verify`, `--restarted`), `tools/publish-update.sh`, `tools/package.sh` und `Setup.ps1` (`update-seq.txt` wird zu `installed.json`), `MpPresence.gml` (`mp_update_tick`, auch im Solo-Spiel).
 Gefunden durch die Tests: Das Journal wurde mit großen Anfangsbuchstaben geschrieben und mit kleinen gelesen; ein neu gestartetes Relay hätte den Einbau nie als fertig markiert. Behoben (beide Richtungen nutzen jetzt dieselben Web-Optionen).
 Abweichung vom Plan: Der Fehlertext des Mods sagt nicht „Details are in relay.log“ (sie kann damit nichts anfangen); die Einzelheiten stehen im Log.
 
-**Der öffentliche Schlüssel `relay/MomiMpRelay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
+**Der öffentliche Schlüssel `relay/MistriaTogether.Relay/Update/update-public.key` gibt es noch nicht.** Ohne ihn lehnt jedes Relay alle Bündel ab, und `publish-update.sh` bricht ab. Einmal: `tools/publish-update.sh --init` (erzeugt den privaten Schlüssel unter `~/.config/mistria-mp/update-signing.key`, nur auf seinem PC), die öffentliche Datei einchecken, dann ein neues Paket bauen. Das erste Paket mit diesem Relay muss sie noch von Hand einspielen.
 
 Ungeprüft (alles Windows oder echtes Spiel): echtes MOMI auf Windows (Ausgabe, Dauer, Exit-Code), Umbenennen der laufenden Exe und Neustart über Autostart, Virenscanner, der Dateien im Mod-Ordner festhält, ob `GameLocator` ihren Spielordner und ihre Exe findet (Steam-Registry, andere Bibliothek), die Spielprozess-Erkennung, `mpDir` seines Relay-Dienstes (Ziel von `publish-update.sh`, `MISTRIA_MP_DIR`), ob `%LOCALAPPDATA%\FieldsOfMistria\momi_mp` bei ihr der Ordner ist, den das Relay wählt (sonst holt sie das erste Bündel einmal doppelt), die Meldungen im Spiel. Stufenplan für den ersten echten Lauf: Abschnitt 18 des Plans.
 
@@ -683,7 +683,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   das Rezept kommt als Schriftrolle zur anderen.
 - Heirat zwischen euch beiden: Ask Out, Antrag mit Ring, Hochzeit mit Abblenden und Kuss, Gruß am Morgen, kleines Tagesgeschenk. Nur wenn ihr es selbst anstoßt.
 - Das Spiel meldet, wenn eure Mod-Stände nicht zusammenpassen (Feld `mver` in out.json; `mv` bleibt der Heirats-Zähler).
-- Setup.bat / Uninstall.bat im Paket (richtet alles per Doppelklick ein). Das Paket hat zusätzlich `MomiMpRelay-mit-Fenster.exe`: dasselbe Programm mit sichtbarem Fenster, zum Zusehen.
+- Setup.bat / Uninstall.bat im Paket (richtet alles per Doppelklick ein). Das Paket hat zusätzlich `mt-relay-mit-Fenster.exe`: dasselbe Programm mit sichtbarem Fenster, zum Zusehen.
 - Steam als zweiter Weg (Häkchen „Play over Steam“ im Co-op-Menü) ist eingebaut, aber **aus**. Wer es nicht anhakt, merkt nichts:
   Adresse, Port und Code laufen wie in 5.1.2 (gemerkte Adresse bleibt gültig). Nur nutzen, wenn ihr es bewusst testen wollt.
 
@@ -737,7 +737,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
 2. Absturzbericht-Tests (im Labor, nur mit Scratch-Ordner und Scratch-Ports): Bericht der Joinerin kommt beim Host an und
    umgekehrt; Bericht bleibt bei getrenntem Partner liegen und geht beim Verbinden raus; kaputte crash_last.txt
    schluckt keinen Bericht; Begrenzung (nicht mehr als einer je Minute angenommen). In tests/lab/TESTS.md fehlt dafür
-   noch ein Abschnitt; Unit- und Integrationstests: relay/MomiMpRelay.Tests/CrashReportTests.cs.
+   noch ein Abschnitt; Unit- und Integrationstests: relay/MistriaTogether.Relay.Tests/CrashReportTests.cs.
 3. N1–N6 (Eingebaut, Welle 1), noch nie im Labor gelaufen.
 4. Danach: tools/deploy.sh --prod, tools/package.sh upload, VERSION.txt vergleichen lassen.
 
@@ -838,7 +838,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   Gegenstände über Nacht am Boden.
 
 ### Paket für den zweiten PC
-- `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/MomiMpRelay.exe`, `dist/relay-linux/MomiMpRelay`
+- `tools/package.sh` → `dist/Multiplayer` (Mod) + `dist/relay-windows/mt-relay.exe`, `dist/relay-linux/mt-relay`
   (eigenständig, ohne .NET, je ~37 MB) + ANLEITUNG.md. dist/ ist nicht im Git.
 
 ### Abend 05.12.2026: Freigabe und Labortrennung
@@ -850,7 +850,7 @@ marry, winsetup, steam. Alle 5.1.2-Fixes sind drin (Absturzschutz, Absturzberich
   selbst (Rust-steamworks), `SteamAppId` wegzulassen reicht nicht (gameprocess_log: „adding PID … as a tracked process“).
   Lösung (05.12.2026): `lab.sh` startet das Laborspiel mit HOME=~/.cache/mistria-lab/home (dort kein ~/.steam) →
   „Failed to initialize Steam“, das Spiel läuft trotzdem, Steam führt es nicht. `MISTRIA_LAB_STEAM=1` schaltet das ab.
-- Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MomiMpRelay`, auto).
+- Relay des Hosts startet automatisch: Benutzerdienst `mistria-relay` (`~/.local/opt/mistria-relay/MistriaTogether.Relay`, auto).
 - Labortests: „Beide schlafen“ und „Versandkiste zahlt einmal“ bestanden (Gold 50 → 60 bei beiden); 36 offen.
 - Labor-Hinweise: Frühling 7 Nacht Haustier-Traum bei beiden (Auswahl mit gehaltenem Klick 547,347, dann `e`; sie
   bekommt evtl. ein zweites Haustier, ungeprüft); Frühling 8 Haustier-Szene und Tutorial (Next 960,896 dann 1120,896);
@@ -1029,7 +1029,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Nutzer: „lab unabhängig von Steam runnen und so“. Darum alles ohne Steam-Aufruf auf diesem PC gebaut und nur mit
   Attrappe getestet (`dotnet test`: 141 Modul-, 16 Integrationstests). Nichts hochgeladen, kein Paket gebaut.
 - Naht: `IRelayPeer`/`IPeerListener`/`IClientTransport` um LiteNetLib; Steam ist eine zweite Verkehrsart daneben
-  (`relay/MomiMpRelay/Steam/`). Der Host lauscht auf UDP und Steam zugleich; der Beitritt nimmt Steam, wenn die Adresse
+  (`relay/MistriaTogether.Relay/Steam/`). Der Host lauscht auf UDP und Steam zugleich; der Beitritt nimmt Steam, wenn die Adresse
   leer ist oder `steam` heißt.
 - Steam über `ISteamNetworkingMessages` (Steamworks.NET 2024.8.0), Bibliothek aus dem Spielordner, nie mitgeliefert.
   Zuverlässig, Kanal 0, nur Freunde; eigener Handschlag (Hello/Accept/Reject/Ping/Bye), Beitrittscode wie bei UDP.
@@ -1038,7 +1038,7 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
   Ende wird beendet, damit das Spiel nicht in Steam „läuft“.
 - Mod: Zeile „Play over Steam“ (vorhandene Kästchenzeile), Feld `steam` in `mp_control.json`; Adresszeile beim Beitritt
   weg, wenn angehakt. Das Menü nimmt eine leere Adresse nicht an, darum gibt es keinen Hinweis „leer lassen“.
-- Probe: `MomiMpRelay steam-probe` (AppID 480 oder 2142790); Anleitung `docs/STEAM-TEST.md`. Labortest `tests/lab/TESTS.md`, S1 bis S4.
+- Probe: `mt-relay steam-probe` (AppID 480 oder 2142790); Anleitung `docs/STEAM-TEST.md`. Labortest `tests/lab/TESTS.md`, S1 bis S4.
 - Ungeprüft: alles an Steams echtem Verhalten (Anmeldung als zweiter Prozess unter der Spiel-AppID, „spielt gerade“-Anzeige,
   Verbindung ohne Portfreigabe, Sendegeschwindigkeit, Steam nach Shutdown erneut starten, AppID über Umgebung, Steamworks-DLL je
   Betriebssystem im Einzeldatei-Paket), das Aussehen und der Wortlaut im Menü.

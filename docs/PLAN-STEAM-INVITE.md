@@ -187,7 +187,7 @@ Alle Dateien klein, ohne Geheimnisse; sie liegen im bekannten `mp_dir()`. Das Re
 
 ## Änderungen je Datei
 
-Relay (`relay/MomiMpRelay`):
+Relay (`relay/MistriaTogether.Relay`):
 
 - `Steam/SteamFlat.cs`: Bindungen `SetRichPresence`, `ClearRichPresence`, `InviteUserToGame`, `GetFriendPersonaState`, `GetLaunchCommandLine`, Zugriff `SteamApps_v009`;
   Konstante `GameRichPresenceJoinRequestedCallback = 337`.
@@ -264,7 +264,7 @@ Relay mit dem Fake (`FakeSteamNetwork`, `FakeSteamApi`), keine echte Steam-Anmel
 ## Zwei-PC-Test (nur mit dem Nutzer, zwei Steam-Konten, zwei Spielkopien)
 
 Nie auf dem PC des Nutzers starten, solange er spielt. Vorbereitung: beide Konten sind Steam-Freunde; PC A (Gastgeber, Nutzer) und PC B (sie, Windows); gleiche Paketversion auf beiden
-(Ausgabe von `tools/package.sh`); Relays von Hand mit sichtbarem Fenster oder Log (`MomiMpRelay-mit-Fenster.exe`); Steam-Kästchen auf beiden an; ihr Code-Feld leer, außer wo vermerkt.
+(Ausgabe von `tools/package.sh`); Relays von Hand mit sichtbarem Fenster oder Log (`mt-relay-mit-Fenster.exe`); Steam-Kästchen auf beiden an; ihr Code-Feld leer, außer wo vermerkt.
 Bei jedem Schritt: Uhrzeit, Erwartetes, Beobachtetes in die Tabelle am Ende von `STEAM-TEST.md` schreiben.
 
 **T0 Sondierung (Phase 0), mit `steam-probe --appid 480` oder dem Spiel**

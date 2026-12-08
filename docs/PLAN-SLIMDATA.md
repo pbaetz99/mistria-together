@@ -118,7 +118,7 @@ Warum ein Text-Vergleich statt der vorgeschlagenen `remote.seq`: Die Mod müsste
 
 ### Schritt 5: Relay schreibt `remote.json` nur bei Änderung (eine Zeile)
 
-`RelayHost.cs`: Merke den zuletzt geschriebenen Text (`lastRemote`); `WriteRemoteAsync` wird übersprungen, wenn `BuildRemoteJson(...)` gleich ist. Wirkt, wenn sich **nur die eigene** `out.json` des Hosts ändert (heute 20 Schreibvorgänge je Sekunde mit gleichem Inhalt, auf seinem Linux-PC). Dazu: Das zweite `JsonNode.Parse(json)` je Client in `PushToAll` ließe sich sparen, ist aber nach Schritt 1 bis 3 nur noch ein ~1-KB-Text und bleibt unangetastet. Ein Test in `MomiMpRelay.Tests`: „Host schreibt `remote.json` nicht neu, wenn der Partnerzustand gleich blieb“.
+`RelayHost.cs`: Merke den zuletzt geschriebenen Text (`lastRemote`); `WriteRemoteAsync` wird übersprungen, wenn `BuildRemoteJson(...)` gleich ist. Wirkt, wenn sich **nur die eigene** `out.json` des Hosts ändert (heute 20 Schreibvorgänge je Sekunde mit gleichem Inhalt, auf seinem Linux-PC). Dazu: Das zweite `JsonNode.Parse(json)` je Client in `PushToAll` ließe sich sparen, ist aber nach Schritt 1 bis 3 nur noch ein ~1-KB-Text und bleibt unangetastet. Ein Test in `MistriaTogether.Relay.Tests`: „Host schreibt `remote.json` nicht neu, wenn der Partnerzustand gleich blieb“.
 
 ### Schritt 6 (optional, erst nach Messung): selten ändernde Felder nur bei Änderung
 

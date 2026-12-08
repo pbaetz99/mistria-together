@@ -8,7 +8,7 @@ In diesem Ordner:
 - uninstall.sh    = macht alles wieder rückgängig. Deine Spielstände bleiben.
 - common.sh       = gehört zu den beiden Skripten, nicht selbst starten
 - Multiplayer     = der Mod
-- MomiMpRelay     = das Verbindungsprogramm (läuft unsichtbar im Hintergrund)
+- mt-relay     = das Verbindungsprogramm (läuft unsichtbar im Hintergrund)
 - VERSION.txt     = Stand des Mods. Passen eure Stände nicht zusammen, sagt dir das Spiel Bescheid.
 
 

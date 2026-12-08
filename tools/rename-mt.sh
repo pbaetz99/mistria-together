@@ -42,10 +42,15 @@ RELAY_RULES = [
     (r"%sRelay\.exe" % MM, "mt-relay.exe", "exe name"),
     (r"%sRelay\.slnx" % MM, "MistriaTogether.slnx", "solution file"),
     (r"%sRelay\.(Tests|IntegrationTests|StressTests)\b" % MM, r"MistriaTogether.Relay.\1", "test projects"),
+    (r"\.\.\\%sRelay\\" % MM, r"..\\MistriaTogether.Relay\\", "project reference path"),
     (r"%sRelay\.csproj" % MM, "MistriaTogether.Relay.csproj", "csproj"),
+    (r"%sRelay\.dll" % MM, "mt-relay.dll", "assembly file"),
     (r"%sRelay\.([A-Z][A-Za-z]*)" % MM, r"MistriaTogether.Relay.\1", "namespaces"),
     (r"(net10\.0/)%sRelay\b" % MM, r"\1mt-relay", "linux binary path"),
-    (r"%sRelay\b" % MM, "MistriaTogether.Relay", "project folder / name"),
+    (r"(?<=(namespace|using) )%sRelay\b" % MM, "MistriaTogether.Relay", "namespace line"),
+    (r"(?<=relay/)%sRelay\b" % MM, "MistriaTogether.Relay", "project folder after relay/"),
+    (r"%sRelay(?=/)" % MM, "MistriaTogether.Relay", "project folder before a slash"),
+    (r"%sRelay\b" % MM, "mt-relay", "program name (linux binary, usage text)"),
 ]
 
 PATH_RULES_PREFIX = [(r"^mod/fiddle/%s_multiplayer_locale(/|$)" % OLD, r"mod/fiddle/mt_locale\1")]

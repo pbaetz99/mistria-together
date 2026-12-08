@@ -93,7 +93,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
   - Port und Sync interval stehen hinter „Advanced“.
   - Instance und Sync world sind nur im Labor sichtbar.
 - **Heute:**
-  - Acht Zeilen und vier Hinweise (`MpMenu.gml:501-524`), darunter „Needs MomiMpRelay running.“ und „Instance: use p2…“ (eng.toml:32-35).
+  - Acht Zeilen und vier Hinweise (`MpMenu.gml:501-524`), darunter „Needs mt-relay running.“ und „Instance: use p2…“ (eng.toml:32-35).
   - „Sync world“ aus macht das Beitreten kaputt (`MpDay.gml:15`).
   - Statustexte wie „Relay off“, „Connected (1 peer)“, „Error: {}“ (eng.toml:52-60).
 - **Bauen:**
@@ -110,7 +110,7 @@ Die Reihenfolge ist zugleich die Bau-Reihenfolge.
 ### 5. Relay unsichtbar und nur einmal
 - **Was sie sieht:** Kein schwarzes Fenster mehr und kein Flackern von Status und Figur.
 - **Heute:**
-  - Das Relay ist ein Konsolenprogramm (`MomiMpRelay.csproj:4`, ASCII-Banner `Program.cs:57-61`).
+  - Das Relay ist ein Konsolenprogramm (`MistriaTogether.Relay.csproj:4`, ASCII-Banner `Program.cs:57-61`).
   - Die Windows-Anleitung empfiehlt Autostart *und* Doppelklick (LIES-MICH-WINDOWS.txt, Schritt 5).
   - Zwei Relays im Join-Modus: Das zweite wird mit „session full“ abgelehnt, versucht es weiter, löscht `remote.json` und überschreibt `mp_status.json` (`RelayClient.cs:72-76`).
 - **Bauen:**

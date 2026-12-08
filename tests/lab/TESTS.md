@@ -403,7 +403,7 @@ Vorbereitung: Zweig deployen (`tools/deploy.sh`, nur Labor). Nach jedem Schritt 
 ## Eingebaut (native Welle 1: Rolle je Spielstand, Rollen-Popup, Fokus, Relay-Abweisungen, Co-op-Tab, ein Relay je Ordner)
 
 Vorbereitung: `tools/deploy.sh` (nur Labor), beide Spiele per Continue, `fulfill_requirement sleep` auf beiden. Rollen NICHT von Hand
-setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <inst>/data/FieldsOfMistria/momi_mp` (folgt `mp_control.json`).
+setzen, wo der Test sie prüft; Relays als `mt-relay auto --port 7778 --dir <inst>/data/FieldsOfMistria/momi_mp` (folgt `mp_control.json`).
 `lab.sh stop` beendet auch das Relay der Instanz. Rolle lesen: `mode` in `momi_mp/mp_control.json`, `role` in `mp_status.json`.
 
 ### N1 Rolle je Spielstand
@@ -434,7 +434,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 ### N4 Abweisungsgründe des Relays
 - Schritte: a Host, b Join, verbunden. 1) `mmapi.py b mp_lab_conn 127.0.0.1 wrongcode99`; 12 s; `mp_status.json` von b; Co-op-Tab von b, Screenshot.
   2) `mmapi.py b mp_lab_conn 192.0.2.1 <richtiger Code>` (unerreichbar); 14 s; `mp_status.json`, Screenshot. 3) Dritter Client: erst b trennen oder
-  ein zweites Relay `MomiMpRelay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
+  ein zweites Relay `mt-relay join 127.0.0.1 --port 7778 --dir <leeres Verzeichnis> --code <Code>` verbinden, dann b starten; `mp_status.json`, Screenshot.
   Danach `mp_lab_conn 127.0.0.1 <richtiger Code>`.
 - Erwartet: `detail` wrong_code / unreachable / session_full, jeweils `state` error. Im Co-op-Tab steht der Text unter „Status“ komplett lesbar:
   „Invite code or co-op version doesn't match. Ask the host to check both, fix the code here, then choose your farm again.“, „Can't reach the farm. Check the address and that the host's game is open.“,
@@ -457,7 +457,7 @@ setzen, wo der Test sie prüft; Relays als `MomiMpRelay auto --port 7778 --dir <
 
 ### N6 Ein Relay je Ordner
 - Schritte: Relay läuft in `<dir>`. 1) Zweiter Start mit demselben `--dir`: `echo $?` und Zeit. 2) Erstes Relay beenden (`kill <pid>`), neu starten, wieder ein zweiter Start.
-  3) `ss -uanp | grep MomiMpRelay`, `ps -o tty` der Relays.
+  3) `ss -uanp | grep mt-relay`, `ps -o tty` der Relays.
 - Erwartet: „[MT] A relay is already running for <dir>; exiting.“, Exit-Code 0, unter 100 ms; das laufende Relay bleibt `connected`/`listening`.
   Nach dem Beenden ist der Ordner wieder frei. Auf Linux kein Fenster, keine Konsole (TTY ?), nur UDP-Sockets auf 7778 und einen Ephemeral-Port.
 - Ergebnis 06.12.2026: OK. Zweites `auto` auf denselben Ordner: „A relay is already running for …; exiting.“, Exit 0, 37 ms; erstes Relay bleibt `listening`.
@@ -915,11 +915,11 @@ trocken gelaufen.
 - Erwartet: Fenster zeigt 6 Schritte, „Fertig“, bleibt bis zur Taste offen. Backup-Ordner unter
   `%LOCALAPPDATA%\MistriaMultiplayer\backups\saves-<Datum>` mit den Spielständen. `<Spiel>\mods\Multiplayer` vorhanden.
   `%LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt` enthält „Guessed Location: <Spielordner>“, „compile gate: OK“ und
-  „1 mod(s) installed“. `MomiMpRelay.exe` läuft ohne Fenster (Task-Manager), Verknüpfung „Mistria Co-op Helper“ im Autostart-Ordner
+  „1 mod(s) installed“. `mt-relay.exe` läuft ohne Fenster (Task-Manager), Verknüpfung „Mistria Co-op Helper“ im Autostart-Ordner
   (`shell:startup`). Im Spiel gibt es den Reiter „Co-op“, Status nicht „Co-op helper isn't running“.
   Ungeprüft (alles nur aus dem Code gelesen): ob die Windows-CLI von MOMI das Spiel selbst findet und ohne Tastenabfrage endet
   (`Console.ReadKey` bei umgeleiteter Eingabe wirft wie unter Linux), ob der Prozess `FieldsOfMistria` heißt (Spiel-läuft-Prüfung),
-  ob die Zeile „Guessed Location“ unter Windows genauso ausgegeben wird, ob SmartScreen die Datei `MomiMpRelay.exe` trotz
+  ob die Zeile „Guessed Location“ unter Windows genauso ausgegeben wird, ob SmartScreen die Datei `mt-relay.exe` trotz
   `Unblock-File` beim Start prüft, ob ohne Firewall-Regel ihr Router mitspielt.
 - Zweiter Lauf: `Setup.bat` noch einmal doppelklicken. Erwartet: MOMI wird nicht erneut geladen (Prüfsumme passt), Ergebnis gleich,
   kein zweites Relay, kein zweiter Autostart-Eintrag.

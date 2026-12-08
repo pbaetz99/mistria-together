@@ -296,7 +296,7 @@ Maßstab: Dateien, die in keinem Befund (behoben oder abgelehnt) vorkommen und v
 die abgelehnte `sgo`-Meldung gestreift). Damit fehlt der Blick auf: Truhen-Registry und Slot-Konflikte, Kollision, die Hook-Installation
 selbst, Haus/Deko-Abgleich, Lokalisierung, Quest/Museum-Logik im Detail.
 
-**Relay (`relay/MomiMpRelay/`)**: `Crash/*` (CrashReporter, CrashReportStore, IntervalGate), `Configuration/RelayDirectories.cs`,
+**Relay (`relay/MistriaTogether.Relay/`)**: `Crash/*` (CrashReporter, CrashReportStore, IntervalGate), `Configuration/RelayDirectories.cs`,
 `Logging/*`, `FileSystem/OutFileWatcher.cs`, `Networking/PeerGuards.cs`, `RelayListener.cs`, `RelayTransport.cs`, `StateSendGate.cs`,
 `Status/StatusReporter.cs`, `Steam/*` außer `SteamClientTransport`, `SteamHostListener`, `SteamRuntime` (also Door, Exports, Flat,
 FriendFinder, Handshake, Library, Output, PartnerPin, Peer, Probe, Setup, Wire, SteamworksApi, ISteamApi). Nicht geprüft:
