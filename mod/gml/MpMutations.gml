@@ -470,6 +470,7 @@ function mp_ev_trim(_ea) {
 }
 
 function mp_emit_event(ev) {
+    if ev[$ "k"] == "cslot" && mt_role() == "join" { global.mp_chest_save_due = true; } // mp_chest_save_tick (MpDay.gml)
     global.mp_ev_seq++;
     ev.s = global.mp_ev_seq;
 
