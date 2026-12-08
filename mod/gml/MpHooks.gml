@@ -241,9 +241,14 @@ function mp_hook_install() {
 // it is (itinerary item start, start, 0; the schedule counts it as arrived, the next schedule step or the host's rows put it
 // right), outside the room it is simply there (item end, end, 0: no instance sees the jump; an item from one place to
 // another would hand the target's coordinates to the local path of the loaded room, PathfindingUtils.gml:35-43).
-// In a scene (MIST) the game's own path runs. With the role off the game is untouched. Logged once per villager and day.
+// This also covers the wedding-day crash of stab/5.5 (a villager standing in the room, her target in another place, no map route):
+// she stays, no jump, no fade, no agent call (lab 08.12.2026: fresh body and one that walked before, both without "bad object" and
+// "Database mismatch"; tests/lab/runs/2026-12-08-merge55b.md). In a scene (MIST) the game's own path runs, except in the time jump
+// at its end. With the role off the game is untouched. Logged once per villager and day.
 function mp_hook_map_path(_from, _to) {
-    if (MIST != undefined && MIST.is_running()) { return self.__mp_map_path(_from, _to); }
+    // A scene's own walks use the game's path; but the time jump at the end of a scene (clean_up_scene, Mist.gml:947) runs while MIST is
+    // still running and walks every villager through this function: that one is ours (IN_NPC_TIME_JUMP).
+    if (MIST != undefined && MIST.is_running() && !IN_NPC_TIME_JUMP) { return self.__mp_map_path(_from, _to); }
     var _none = false;
     try {
         if (mt_role() != "off") {

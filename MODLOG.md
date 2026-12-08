@@ -2,6 +2,13 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – v6/merge-stab55: stab/5.5 (a4db98a, 21 Fixes seit 4ab804b) in release/1.0 (dd7b378), noch nicht gemergt (Labor 7)
+
+- Konflikte: MODLOG (beide Seiten), MpLab (beide Laborhelfer), `mp_hook_map_path`: im selben Ort bleibt die Bewohnerin im Raum stehen (v6, S07), bei einem Ortswechsel springen die Daten zum Ziel und ihr Körper im Raum wird entfernt (5.5, Hochzeitstag), nicht im Raum: kommt am Ziel an. Folge: der S07-Fall "im Raum, Ziel in anderem Ort" endet mit Ortswechsel statt Stehenbleiben (Probe `map_path_none`), kein Absturz.
+- Im Spiel grün (zwei echte Spiele, Labor 7): I9, ST1, SW2b, Hochzeitsszene mit Wartefenster, Fenster-offen (Partnerin wartet, Start auf beiden nach dem Schließen), Wegsuche-Haken (Stadt/Haus, Hochzeitstag, vorher gelaufene Bewohnerin), FQ1, FQ1b. Bericht `tests/lab/runs/2026-12-08-merge55.md`, Fotos `docs/v6/merge55/`.
+- REGEL Labor: nach `lab-up.sh` auf a zuerst `e` ("I overslept..."), erst dann Szene auslösen (Absturz ConversationDriver.gml:94); `mp_lab_goto` nie ohne Argument. `lab.sh shot` nur mit absolutem Pfad.
+- REFINE LATER: Angebot "Play this scene alone? <Name> isn't here yet" erscheint auch bei einer Partnerin im Raum mit offenem Fenster.
+
 
 ## 08.12.2026 – S49 Teilpaket 1: Figur im Host-Stand (Zweig v6/s49-hoststand, Labor 3)
 
@@ -48,6 +55,35 @@ Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 - Continue (Einzelspiel) lädt nach einem Absturz den Notfall-Stand (neuester Zeitstempel). Im Co-op zählt ein Notfall-Stand eines Hosts als Host-Stand (`mt_save_is_host`: Continue-Auswahl, Cursor). Offen: Entscheidung, ob Einzel-Continue ihn laden soll (S02/S49).
 - Nachlauf der Befunde (08.12.2026, Labor 6): H1 alter Slot geht bei Ausnahme in `save_game` nicht mehr verloren (`mp_emergency_write`: alter Slot nach `.prev`, bei jedem Fehlschlag zurück, Rest `.prev` wird beim nächsten Lauf zurückgeholt, Begleitdatei-Schlüssel `emergency` wird zurückgenommen). H2 Notfall-Stand hat eigene Begleitdaten (`emergency` in der Begleitdatei: Truhen in NPC-Häusern, fällige Szenen) und lädt sie getrennt vom regulären Stand. `md5_file` gibt es in der Laufzeit nicht (nicht verwenden).
 - Nicht erfasst: Einfrieren, native Abstürze; kein periodisches Speichern.
+
+## 08.12.2026 – stab/5.5: Joinerin-Tageswechsel meldet "couldn't spawn a dig site"
+
+- Fehler (joiner-dig-site-spawn-error): Archaeology-ERROR im Log der Joinerin an einzelnen Tageswechseln (Labor 8: 1 von 3 Tagen, Host nie), nur Meldung, kein Absturz.
+- Ursache: `initialize_grid` hängt die Grabungs- und Sammelzellen des Raums bei jedem Aufruf an Listen, die die ganze Sitzung leben (GridInitialize.gml:10-27). Jede Weltkopie des Hosts baut die Gitter der Joinerin neu, die Listen wuchsen je Kopie um die ganze Liste (Labor: 24 statt 12 allgemeine, 10 statt 5 besondere Zellen in Raum 87). `spawn_dig_sites` wählte eine doppelte Zelle zweimal, der zweite Wurf trifft die belegte Fläche (Archaeology.gml:198). Sammelzellen zählten ebenso doppelt (weniger Fundstücke bei der Joinerin).
+- Fix (`mp_initialize_grid`, MpWorld.gml): leert vor `initialize_grid` die Listen des Raums in `ARCHAEOLOGY` und `FORAGEABLES`; die drei Aufrufer (Weltkopie: Innenräume und Orte, Anbau-Ereignis in MpMutations.gml) nutzen sie.
+- Grün: nach Neustart und Beitritt 12/5 Zellen auf beiden Seiten, nach 5 Tagen mit je einer Weltkopie unverändert 12/5, 0 Meldungen auf a und b. hotfix=false (kein Absturz, kein Datenverlust).
+- Nicht geprüft: Verhalten auf echtem Windows; Fundstellen-Zahl im Vergleich zum Host über viele Tage.
+
+## 08.12.2026 – stab/5.5: Joinerin-Uhr nach Rückgang des Hosts auf früheren Spielstand
+
+- Fehler (joiner-clock-held-after-host-reload): Lädt der Host einen früheren Stand desselben Tages, hielt `mp_clk_hold` die Uhr der Joinerin, bis seine Zeit ihre eingeholt hatte (bis etwa 20 Spielstunden). Rot im Labor 8: Host 60 502 -> Laden -> 36 268, Joinerin blieb 60 795 über 60 s.
+- Ursache: Die Halte-Regel ("nie zurück", 07.12.) kann einen Host-Ladevorgang nicht von einem veralteten Text oder einem Host-Menü unterscheiden.
+- Fix (`mp_read_state`, MpManager.gml): Fällt `clk` des Hosts gegenüber seinem letzten Text um mehr als `MP_CLOCK_BACK` (5 Spielminuten; Hosts Uhr geht sonst nie zurück, veraltete Texte sind Sekunden alt), setzt sie `CLOCK.time` direkt zurück (wie `mp_joiner_day_tick`) und löst den Halt.
+- Grün: Wiederholung 36 724/36 681 gleich nach dem Laden, danach beide laufen (39 000/38 995). Nachbar: Host-Uhr 20 s eingefroren, Joinerin hält (Rückwärtsschritte `back_n` 0 über 1 770 Bilder), danach läuft sie mit. hotfix=false (kein Absturz, kein Datenverlust).
+- Nicht geprüft: Joinerin, die mit späterer Zeit als der Host neu beitritt (kein vorheriger Host-Text, Halt bleibt), Tagesrückgang des Hosts.
+
+## 08.12.2026 – stab/5.5: Szenen-Takt nach Relay-Abriss der Joinerin
+
+- Fix in `MpIntro.gml`: iadv-Schritte der Partnerin werden in `global.mp_scene.pend` gesammelt und im Lockstep-Tick einzeln angewendet (`mp_scene_drain_adv`), statt nur beim Eintreffen. Regel: Ereignisse, die ein Fenster nur einzeln annimmt, nie beim Eintreffen anwenden und sonst verwerfen. Labor 8 grün, Bericht `tests/lab/runs/2026-12-08-stab55.md`.
+- Review-Nachbesserung: `mp_scene_drain_adv` läuft im `try` und verwirft bei Fehler den Kopf der Warteschlange (sonst wirft er jedes Bild neu); Überlauf ab `MP_SCENE_PEND_MAX` schreibt `[MT] scene pend full`. Regel: **nie eine Szene starten (mp_lab_due), solange "I overslept..." offen ist** (Spielabsturz `bad object undefined`, ConversationDriver.gml:94; Bericht in docs/crashhunt/stab55-scene-while-fainted-window-open-error_log.json).
+
+## 08.12.2026 – Stabilisierungszweig stab/5.5 (Labor 8 und 10)
+
+- Zweig `stab/5.5` ab `feat/rename-550` (4ab804b, enthält 4.9 mit `p_tibr`), Arbeitsbaum `stab55`, Version bleibt 5.5.0. Nur Labor 8 (Port 7785) und Labor 10 (Port 7787).
+- Labor 10 angelegt: Reflink-Kopie von Labor 8 (Spielkopie, Mod-Ordner, Spielstände), `~/.cache/mistria-lab10/env.sh` mit Port 7787, eigenes `XDG_CACHE_HOME`. Relay beider Labore: `relay/MistriaTogether.Relay/bin/Release/net10.0/mt-relay` aus `stab55` (`dotnet build -c Release`).
+- Rauch (beide Labore, `tools/deploy.sh` dann `tools/lab-up.sh`): Mod 5.5.0 auf beiden Seiten, a Host `listening`, b Joinerin `connected`, MMAPI-Kopfzeile Errors=0, beide im Haus, Sommer 1 / 700 Münzen. Einzige ERROR-Zeile im Spielprotokoll: Steam-Start im Labor (bekannt, harmlos).
+- Sicherungen je Labor: `~/.cache/mistria-lab8|lab10/backup-stab55` (fortgeschrittener Stand Sommer 1 Jahr 1, Stufe 2, 700 Münzen, mit Mod 5.5.0) und `start-fresh` (frischer Hof Frühling 1, 6:30, 50 Münzen, Host-Spielstand von a nach b kopiert). Zurückspielen: `~/.cache/mistria-lab8/restore.sh <8|10> [backup-stab55|start-fresh]` (Spiele vorher mit `lab.sh stop`), prüft per `diff -rq`/`cmp`. Ältere Vor-5.5-Sicherung von Labor 8: `backup-vorher-beta4.8`.
+- Laborhinweis: Titel „Co-op → Open my farm“ nutzt die Konfig-Port 7777 (Live-Relay!), im Labor nie anklicken; Rollen über `mp_lab_role`, Relays von Hand (`lab-up.sh`). Frischer Hof: Titel „New Game“ (960,402), Vorspann mit `e`, Antworten per Klick, „Start Game“ (1740,1022), danach `mp_lab_save_here`.
 
 ## 08.12.2026 – 5.5.0 Umbenennung, Nachlauf der Befunde (Zweig feat/rename-550, Labor 9)
 
@@ -1275,6 +1311,69 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - REFINE LATER: Fest-Quest über den echten Festtag und Laden über den Titel im Spieltest.
 - Review-Nachlauf 08.12.2026: zusammengeführt mit release/1.0 und `v6/s05-szenen`; FQ1, FQ3, FQ4 auf dem zusammengeführten Stand mit dem Relay von release/1.0 grün (Befund 7), Überschrift korrigiert (Befund 8). Offen (Befund 6): FQ5 Wiedereintritt am Festtag.
 
+### 08.12.2026 – stab/5.5 chest-menu-open-drop-item-duplicated (Labor 8)
+- Nicht reproduziert in 6 Läufen (Esc/e/Tasche, Menü 75 s offen, Ursprungsablauf), nichts geändert; Bericht `tests/lab/runs/2026-12-08-stab55.md`. Nur Holz-Dupe einmal gesehen; Verdacht Replay-Verlust bei gekürzter Ereignisliste (siehe Bericht). Kein Absturz, kein Hotfix.
+
+### 08.12.2026 – stab/5.5 joiner-clock Nachbesserung (Labor 8)
+- Review: die Erkennung des Host-Rücksprungs ging verloren, wenn sie im Takt des neuen Host-Texts nicht folgte. Jetzt gegen ihre eigene Uhr (`s.clk < CLOCK.time - MP_CLOCK_BACK`), `_host_back` entfällt. Labor grün (Bericht `tests/lab/runs/2026-12-08-stab55.md`). Regel Labor: `mp_lab_clock_stop 1` auf der Joinerin hält nicht (das Spiel löscht `time_stopped` selbst).
+
+### 08.12.2026 – stab/5.5 scene-host-alone-after-host-restart (Labor 8)
+- Ursache: nach einem Host-Neustart auf einem früheren Stand hat die Joinerin die Szene noch in ihrem Verlauf; `mp_scene_go_tick` verwarf den Start des Hosts als "already played here". Jetzt trägt `sgo` das Feld `fresh` (für den Absender noch nicht gespielt) und der Empfänger spielt die Szene dann mit. Rot und grün im Labor (`tests/lab/runs/2026-12-08-stab55.md`). Kein Absturz, kein Hotfix.
+- Nachbesserung nach Review: `fresh` zählt nur beim Empfang durch die Joinerin (`mp_is_host()` geprüft), damit eine Szene, die nur sie auslöst, beim Host nicht zur Wiederholung in der Wahrheitswelt wird. Labor 8 grün in beide Richtungen.
+
+### 08.12.2026 - stab/5.5 joiner-quit-loses-chest-takes (Labor 8)
+- Ursache: der Beutel der Joinerin steht nur in ihrem eigenen Spielstand, die Kiste gehört dem Host. Entnahme (oder Einlegen) kam beim Host sofort an, in ihren Stand aber erst beim nächsten Speichern; beendete sie vorher das Spiel, fehlten die Gegenstände (beim Einlegen wären sie doppelt). Jetzt setzt jedes ihrer `cslot`-Ereignisse `mp_chest_save_due`; `mp_chest_save_tick` (MpDay.gml, im Sync-Takt) speichert ihren Stand, sobald das Menü zu ist und der Host alle `cslot` bestätigt hat. Rot und grün im Labor (`tests/lab/runs/2026-12-08-stab55.md`). Kein Absturz; Datenverlust nur für Gegenstände, hotfix=false. Offen: Host beendet ohne Speichern nach Entnahme der Joinerin (Kiste wieder voll, Gegenstand auch bei ihr).
+
+### 08.12.2026 - stab/5.5 joiner-rejoin-lands-in-day-end-summary (Labor 8)
+- Kein Fehler, nichts geändert: der Host stand schon in seiner Ohnmacht (Uhr ab 2:00, Szene und Tutorial vor seinem Tagesende-Menü, `zz` noch false); die Joinerin springt auf 2:00, fällt um und wartet laut Schlafsperre, bis er sein Tagesende-Bild erreicht (dann sofort frei). Host wirklich wach bei 1:40: sie bleibt wach, Uhr gehalten. Bericht `tests/lab/runs/2026-12-08-stab55.md`.
+
+### 08.12.2026 - stab/5.5 chest-menu-partner-slot-not-redrawn (Labor 8)
+- Ursache: `Inventory.deserialize` setzt Gegenstand und Anzahl, zählt aber `slot.updates` nicht hoch; ein offenes Kistenmenü zeichnet einen Platz nur neu, wenn sein `InventorySubscriber` einen geänderten Zähler sieht. Die Daten der Joinerin stimmten, die Anzeige blieb bis zum Wiederöffnen alt.
+- Fix: das cslot-Ereignis (MpMutations.gml) zählt `updates` des geänderten Platzes. Rein Anzeige, kein Absturz, kein Datenverlust (hotfix=false).
+
+### 08.12.2026 - stab/5.5 joiner-harvest-full-bag-item-goes-to-host (Labor 8)
+- Kein Mod-Fehler, nichts geändert: das Spiel wirft jede Ernte als Bodenstapel an der Pflanze (`drop_item` in Interact.gml), unabhängig vom Beutel; der Boden ist geteilt (Regel „Ernte und Fallgut gehen an den, dessen Spielfigur zuerst in Reichweite ist“). Bei vollem Beutel kann die Erntende ihn nicht aufnehmen, der Magnet der nahen Partnerin nimmt ihn.
+- Nur Abhilfe-Idee (REFINE LATER, Designentscheidung): Fallgut eines Erntenden mit vollem Beutel einige Sekunden für ihn reservieren. Neuer Lab-Helfer `mp_lab_crop_ripe`.
+
+### 08.12.2026 - stab/5.5 scene-partner-free-during-host-morning-scene (Labor 8)
+- Kein Mod-Fehler, nichts geändert: der Traum `the_unusual_tree_pt_2` ist eine lokale Szene im Tagesende; auf dem echten Weg (beide im Bett) wartet die Joinerin auf dem Tagesende-Bild ("Waiting for ..."). Frei wird sie nur mit der Konsole `new_day` auf einem Spiel, die die Bett-Regel umgeht.
+
+### 08.12.2026 - stab/5.5 scene-started-host-alone-while-joiner-has-popup-open (Labor 8)
+- Ursache: der Host startete die Szene, obwohl bei der Joinerin ein Fenster (Tutorial, Menü) offen war; ihr Start (`mp_scene_go_tick`) wartet auf das geschlossene Fenster, zählte dabei aber seine 600 Bilder ab und verfiel nach 10 s, sie spielte die Szene nie.
+- Fix: neues Zustandsfeld `pw` (Fenster offen, `mp_scene_blocked`), `mp_scene_partner_here` wertet eine Partnerin mit offenem Fenster als nicht da (Host wartet wie sonst, Trigger wird neu gesetzt); ein wartender Start zählt nicht herunter, solange ein Fenster offen ist, und verfällt, wenn die Partnerin die Szene schon verlassen hat. Kein Absturz, kein Datenverlust (hotfix=false).
+
+### 08.12.2026 - stab/5.5 scene-joiner-held-on-last-line-after-host-end (Labor 8)
+- Ursache: der letzte Tap, der eine Szene schliesst, ist kein Zeilenwechsel und wurde nicht als Schritt gesendet (`mp_scene_lockstep_tick` sendet `iadv` nur bei neuer Zeile); die Partnerin blieb auf der letzten Zeile, bis sie selbst tippte.
+- Fix (MpIntro.gml): endet eine Szene ohne Ueberspringen, sendet `mp_scene_lockstep_tick` einen weiteren `iadv` mit n+1; er wartet in `pend` hinter den Schritten, die die Partnerin noch liest, und schliesst ihr Fenster. Ueberspringen laeuft weiter ueber `iskip`.
+- Nicht behoben: Rueckstand der Joinerin hinter einem schnell tippenden Host (bis 2 Zeilen, holt in wenigen Sekunden auf); das Spiel nimmt pro Fenster einen Tap erst nach dem Einblenden.
+
+### 08.12.2026 - stab/5.5 joiner-crash-pathfinding-agent-wedding-day (Labor 8)
+- Regel: nie den Zweig "trapped and will teleport" (PathfindingSubTree.gml:50) fuer eine Instanz ohne Laufweg erreichen lassen; `move_along_path` auf einer Agentin ohne `itinerary` wirft `bad object undefined` (PathfindingAgent.gml:60).
+- Ursache: `mp_hook_map_path` liefert ohne Kartenweg ein Ersatzstueck, das am Ziel beginnt; steht die Bewohnerin als Instanz im Raum der Joinerin (Hochzeitsmorgen: Mitbewohnerin zu Hause, Zeitplan schickt sie 6:20 in den Laden), nimmt das Spiel den Fade-Zweig und ruft die Agentin, die noch nie gelaufen ist.
+- Fix (MpHooks.gml): im Kein-Weg-Fall wird eine Instanz ohne Laufweg per `mp_npc_drop` entfernt, das Springen der Daten bleibt; Hilfe `mp_lab_npc_walk` (MpLab.gml) fuer den Nachbau.
+
+### 08.12.2026 - stab/5.5 Nachbesserung map-path-Haken nach Review (Labor 8)
+- Regel: nie `instance_exists` auf das Ergebnis von `instance_find` (undefined, wirft); erst `instance_exists(<Objekt>)`, dann `instance_find`. Nie `mp_lab_npc_walk` ohne den Koerper mitzusetzen: Daten und Instanz an verschiedenen Orten stoppen das Spiel mit "Database mismatch" (PathfindingUtils.gml:8).
+- Befund (Review): das Entfernen lief bei jedem Kein-Weg-Fall. Fix (MpHooks.gml): nur wenn das Spiel den Sprungzweig nimmt (`_from.location_id != _to.location_id && _to.location_id != CURRENT_LOCATION_ID`, gleiche Pruefung wie PathfindingSubTree.gml:35/48).
+- Zweiter Fund aus dem Laborlauf: die Bedingung `itinerary == undefined` war falsch. Hat die Bewohnerin schon einen Laufweg (vorher im Raum gelaufen), nimmt das Spiel im Sprungzweig `move_along_path` und stoppt mit "Database mismatch" (Daten sind schon am Ziel). Jetzt wird die Instanz im Sprungfall immer entfernt (Absturzbericht: docs/crashhunt/stab55-map-path-hook-walking-villager-database-mismatch-error_log.json).
+
+### 08.12.2026 - stab/5.5 wedding-scene-runs-host-alone-joiner-free (Labor 8)
+- Regel: nie eine eigene Szene der Partnerin (`MP_OWN_SCENES`) mit einer Figur daneben laufen lassen, die frei geht; die lange Szene (Hochzeit, Geburt) steht hinter einem Fenster ohne Knopf.
+- Ursache: `wedding` und die drei Geburtsszenen stehen in `MP_OWN_SCENES` (starten im Aufwachen des Betroffenen, laufen nur in seinem Spiel: die Szene braucht seinen Verlobten, bei der Gegenseite waere es Juniper); das Tor liess sie ohne jede Wartestelle bei der anderen Spielerin, die Minuten frei herumlief.
+- Fix (MpIntro.gml, `mp_own_wait_tick`, Text in eng.toml): meldet die Partnerin `cs` in `MP_OWN_WAIT_SCENES`, oeffnet das Spiel ein Fenster "Waiting for <Name>..." ohne Knopf (kein Esc, kein Klick weg). Es schliesst mit dem Ende der Szene, ihrem Weggehen oder Abbruch, einer eigenen Szene oder nach 20 min.
+
+### 08.12.2026 - stab/5.5 gift-goes-to-partner-when-standing-close (Labor 8)
+- Regel: die Prompt-Wahl des Spiels (`find_nearest_interactable`) hat keine echte Vorrangstufe: `selection_priority` (Bewohner 1) schlaegt nur Kandidaten, die VOR dem Bewohner in der Liste stehen; die Liste folgt dem Alter der Instanzen. Eine Partnerfigur, die nach den Bewohnern entstand (Raumwechsel, dann kommt die Partnerin), steht dahinter und gewinnt allein durch geringeren Abstand.
+- Ursache: `obj_mp_ghost` (Geben, Kuss, Fragen, Antrag) gewann gegen einen Bewohner in Reichweite (12 px) sobald sie spaeter entstanden und naeher dran war; G und E gingen dann an sie, nicht an den Bewohner.
+- Fix (MpPartner.gml `mp_ghost_yields`, obj_mp_ghost.gml): jede Bedingung der Figur fragt zusaetzlich, ob die Wahl des Spiels ohne sie einen Kandidaten mit hoeherer `selection_priority` ergibt; dann gibt sie nach. Waehrend der Frage beantwortet sie sich selbst mit "gibt nach" (`mp_gy.busy`), so bleibt sie aus der Probewahl. Kein Bewohner in Reichweite: Figur bleibt Ziel wie vorher.
+- Laborhelfer `mp_lab_pick_target` (MpLab.gml): Wahl des Spiels, Kandidatenfolge und Abstaende.
+
+## 08.12.2026 merge55b: Nachlauf zum Merge stab/5.5 (Zweig v6/merge-stab55)
+- `release/1.0` (5d9245c) hineingeholt. Review-Befunde B1 bis B8 bearbeitet, Bericht `tests/lab/runs/2026-12-08-merge55b.md`.
+- Haken `mp_hook_map_path` wieder wie `release/1.0` (Bewohnerin bleibt im Raum, auch bei Ziel in anderem Ort): Hochzeitstag-Probe auf dem reinen Haken war grün (frische und vorher gelaufene Instanz), die Entfernung des Körpers war nicht nötig. Neu nur `!IN_NPC_TIME_JUMP` für den Zeitsprung am Szenenende.
+- Uhr der Joinerin geht nur zurück, wenn der Uhrtext des Hosts selbst zurückgeht (Laden eines früheren Stands); eigene Sprünge der Joinerin werden gehalten (K4).
+- "Play alone" erscheint nicht und gilt nicht, solange die Partnerin mit offenem Fenster im Raum steht; eigener Toast "Waiting for {} to close their window...".
+- Labor: `mp_lab_npc_put` (Daten einer Bewohnerin setzen). Regeln: `mp_lab_npc_put` + Raumwechsel kann stoppen, `mist run wedding` nie in der Stadt, `mp_lab_role` und `mp_lab_goto` nie ohne Argument.
 ## 08.12.2026 S51 Paket B1: Regeln des Hosts (Zweig v6/s51-lobby, aus release/1.0 dd7b378)
 - Gebaut: Regeltabelle um `scene_solo` erweitert (`def` aus ohne Block, `hdef` an für einen neuen Host, `cfg` = Schlüssel in der Konfiguration), `mt_rules_from_config` / `mt_rules_to_config` / `mt_rule_valid` (rein, 103 Offline-Tests grün). Neue Datei `MpLobbyRun.gml`: der eine Automat der Sitzung (Host: frisch und laufend, Joinerin: liest den Host-Block), `lb` im Zustand (`mp_write_state`, Schlafzustand), `rules` und `sid` im Kopf der Weltkopie, Anwenden vor dem ersten Takt. `MpMenu.gml`: `mt_rule(key)` (ein Abfragepunkt), `mt_rule_set(key, value)` (nur Host, schreibt die Konfig, hebt `seq`), Zeilen „Sync villagers“ und neu „Allow Play alone“ (bei der Joinerin gesperrt, Wert des Hosts, Notiz „Only the host can change these.“; „Paused: …“, wenn der Host-Sync gestoppt ist). `mp_scene_rule()` liest `mt_rule("scene_solo")`: ohne Block aus (Pflichtpunkt B1, Review S05). Rolle wechselt: Automat und kopierte Regeln werden verworfen.
 - Entscheidungen: (1) Die kopierten Regeln der Joinerin bleiben stehen, solange der Host nicht erreichbar ist (sonst verschwände „Play alone“ genau dann, wenn „isn't connected“ gilt); sie werden bei Rollenwechsel, bei einem Host ohne Block und beim Lesen eines neuen Blocks überschrieben. (2) `nsy` bleibt als Ist-Zustand neben `rules.npc` (Plan F7, Zustimmung offen). (3) Vorgabe eines neuen Hosts für `scene_solo` ist an (E15), ohne Block aus. (4) Die `sid` steht im Kopf der Weltkopie, geprüft wird sie erst mit B3.

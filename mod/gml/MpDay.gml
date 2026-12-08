@@ -9,6 +9,7 @@ global.mp_host_clk       = undefined;
 global.mp_clk_held       = false;       // her clock stands for the host's (mp_clk_hold, MpManager.gml)
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
+global.mp_chest_save_due = false;      // she moved items in or out of a chest: her own save follows once the host has them
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
 global.mp_roommate_done = {};          // villager -> day of the last reconcile
 global.mp_roommate_due = false;         // a status fact or a world copy arrived: check the roommate schedules once (an event, not a timer: is_roommate() is native reads for every villager)
@@ -128,6 +129,23 @@ function mp_joiner_autosave() {
     } catch (_e) {
         show_debug_message("[MT] joiner autosave failed: " + string(_e));
     }
+}
+
+// A chest is shared, her bag is in her own save. Items she took out (or put in) must reach her save as soon as the host holds
+// the slot change, or quitting without saving gives the host's chest and her old bag two different histories (items lost, or
+// doubled). Waits for the chest menu to close and for the host's ack of every cslot (the list is cut by acks, mp_ev_trim).
+function mp_chest_save_tick() {
+    if !global.mp_chest_save_due { return; }
+    if !mp_joiner_active() || global.mp_partner == undefined || mp_world_is_busy() { return; }
+    var _q = global.mp_ev_queue;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        if _q[_i][$ "k"] == "cslot" { return; }
+    }
+    global.mp_chest_save_due = false;
+    // save_game empties this room's ground list (SaveGame.gml:45), as in the day-start save (MpWorld.gml)
+    var _items = ListFromArray(GRID.lost_items.to_array());
+    mp_joiner_autosave();
+    GRID.lost_items = _items;
 }
 
 // She sells her bin alone: what she put in while the host could not hear it is sold now (the purse delta reaches him on
