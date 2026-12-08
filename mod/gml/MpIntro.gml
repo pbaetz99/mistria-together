@@ -259,12 +259,13 @@ function mp_scene_rearm() {
 }
 
 function mp_intro_on_go(_ev) {
+    // only the host's word lifts the "played here" guard: a joiner who triggers a scene the host missed must not make him replay it
     // Trust boundary: a scene the gate would never hold back is never started by the partner either (and a non-string would throw every frame).
     var _sc = _ev[$ "sc"];
     if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return; }
-    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true, t: MP_SCENE_GO_FRAMES };
+    global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true && !mp_is_host(), t: MP_SCENE_GO_FRAMES };
 }
 
 // The partner started a scene here: start it too, as soon as no menu, talk or room change is in the way.

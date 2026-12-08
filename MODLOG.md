@@ -1197,3 +1197,4 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 08.12.2026 – stab/5.5 scene-host-alone-after-host-restart (Labor 8)
 - Ursache: nach einem Host-Neustart auf einem früheren Stand hat die Joinerin die Szene noch in ihrem Verlauf; `mp_scene_go_tick` verwarf den Start des Hosts als "already played here". Jetzt trägt `sgo` das Feld `fresh` (für den Absender noch nicht gespielt) und der Empfänger spielt die Szene dann mit. Rot und grün im Labor (`tests/lab/runs/2026-12-08-stab55.md`). Kein Absturz, kein Hotfix.
+- Nachbesserung nach Review: `fresh` zählt nur beim Empfang durch die Joinerin (`mp_is_host()` geprüft), damit eine Szene, die nur sie auslöst, beim Host nicht zur Wiederholung in der Wahrheitswelt wird. Labor 8 grün in beide Richtungen.
