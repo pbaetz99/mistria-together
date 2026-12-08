@@ -264,7 +264,7 @@ function mp_lab_role(_r) {
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
-    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1 };
+    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1, clock: (CALENDAR != undefined) ? clock_time_to_string(CLOCK.time) : "?", ut: (CALENDAR != undefined) ? CALENDAR.unified_time() : -1 };
 }
 
 // ---------------------------------------------------------------- story, letters, turn-in boxes
@@ -936,6 +936,134 @@ function mp_lab_goto(_loc) {
     return "ok";
 }
 
+// Named places for the lab scripts (tests/lab/perf-lagen.sh): the location ids are enum values the debug agent cannot spell.
+function mp_lab_place_id(_n) {
+    if (_n == "farm") { return LocationId.Farm; }
+    if (_n == "town") { return LocationId.Town; }
+    if (_n == "beach") { return LocationId.Beach; }
+    if (_n == "mines") { return LocationId.MinesEntry; }
+    if (_n == "dungeon") { return LocationId.Dungeon; }
+    if (_n == "eastern_road") { return LocationId.EasternRoad; }
+    if (_n == "home") { return LocationId.PlayerHome; }
+    if (_n == "inn") { return LocationId.Inn; }
+    return undefined;
+}
+
+function mp_lab_goto_name(_n) {
+    if !mp_lab_ready() { return "not ready"; }
+    var _id = mp_lab_place_id(_n);
+    if (_id == undefined) { return "unknown place"; }
+    if (_n == "dungeon") { return "use mp_lab_mine_enter"; } // the dungeon is entered through the mines (enter_dungeon); goto_location_id to it fails (lab test 08.12.2026)
+    goto_location_id(_id, true);
+    return _n;
+}
+
+// Are we in the named place now (the room change takes a moment after mp_lab_goto_name)? The script waits on this before it measures.
+function mp_lab_at(_n) {
+    var _id = mp_lab_place_id(_n);
+    return { at: _id != undefined && mp_lab_ready() && CURRENT_LOCATION_ID == _id, loc: mp_lab_ready() ? CURRENT_LOCATION_ID : undefined, want: _id };
+}
+
+// Mod version, the error counters of the progress jobs (mp_prog_err) and the villager-sync rule, for the report header and the ERROR search
+// of tests/lab/inv.sh and the check that the Lage stadt really runs with the villager sync on.
+function mp_lab_ver() {
+    return { ver: MT_VERSION, errs: mp_progress_state().errs, npc: mt_rule_npc() };
+}
+
+// Stand where the most tiles within _r tiles can be hoed (tests/lab/perf-lagen.sh, Lage werkzeug): the farm is overgrown, a fixed spot is a guess.
+// Returns { n: hoeable tiles in the (2r+1) square, tx, ty: where we stand now (cells) }.
+function mp_lab_find_field(_r) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    _r = real(_r);
+    var _tw = floor(GRID.dims.x / 2), _th = floor(GRID.dims.y / 2), _best = -1, _bx = 0, _by = 0;
+    for (var _cy = _r + 1; _cy < _th - _r - 1; _cy += 2) {
+        for (var _cx = _r + 1; _cx < _tw - _r - 1; _cx += 2) {
+            var _n = 0;
+            for (var _dy = -_r; _dy <= _r; _dy++) {
+                for (var _dx = -_r; _dx <= _r; _dx++) {
+                    var _ni = GRID.try_node_index_for_cell((_cx + _dx) * 2, (_cy + _dy) * 2);
+                    if _ni != undefined && can_hoe_node(GRID, _ni) { _n++; }
+                }
+            }
+            if _n > _best { _best = _n; _bx = _cx; _by = _cy; }
+        }
+    }
+    obj_ari.x = _bx * 16 + 8;
+    obj_ari.y = _by * 16 + 8;
+    return { n: _best, tx: _bx * 2, ty: _by * 2 };
+}
+
+// Crops standing within _r tiles of the player (the sown seeds show a frame after the sowing, and not at all out of season).
+function mp_lab_crops_near(_r) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    _r = real(_r);
+    var _n = 0;
+    for (var _dy = -_r; _dy <= _r; _dy++) {
+        for (var _dx = -_r; _dx <= _r; _dx++) {
+            var _c = mp_lab_cell(_dx, _dy);
+            var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+            var _nd = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+            if _nd != undefined && object_id_to_object_category(_nd.object_id) == ObjectCategory.Crop { _n++; }
+        }
+    }
+    return _n;
+}
+
+// One tool cycle on the tile _dx,_dy away (tests/lab/perf-lagen.sh, Lage werkzeug). A crop on it: water, grow ripe, harvest and sow again, true when the
+// harvest worked (_prep 1: a crop stays untouched, for the set-up pass). Bare soil: hoe it, or sow it once it is hoed (the game tills a frame later, so hoeing and sowing in one call sows nothing although the
+// call says "accepted"); false, the next pass harvests. Every step changes the grid like a swing. mp_lab_crops_near shows what grew.
+function mp_lab_tool_cycle(_dx, _dy, _prep = 0) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    if _ni == undefined { return false; }
+    var _n = GRID.node_parent[_ni];
+    if _n != undefined && object_id_to_object_category(_n.object_id) == ObjectCategory.Crop {
+        if _prep == 1 { return false; } // set-up pass: leave standing crops alone
+        mp_lab_use_item("watering_can_worn", _dx, _dy);
+        mp_lab_crop_ripe(_dx, _dy);
+        var _done = mp_lab_interact(_dx, _dy) == true;
+        mp_lab_use_item("seed_turnip", _dx, _dy);
+        return _done;
+    }
+    if GRID.node_terrain_ground_kind[_ni] == 2 { mp_lab_use_item("seed_turnip", _dx, _dy); } else { mp_lab_use_item("hoe_worn", _dx, _dy); }
+    return false;
+}
+
+// The console's clock jump, store, mines and monster commands without the console (tests/lab/perf-lagen.sh): typing into the console
+// leaves it open when a command opens a menu, and every later key press lands in its input line.
+function mp_lab_clock_jump(_h, _m) {
+    if !mp_lab_ready() { return "not ready"; }
+    var _t = hours(real(_h)) + minutes(real(_m));
+    if (CLOCK.time > _t) { return "backwards"; }
+    CLOCK.jump(_t);
+    return clock_time_to_string(_t);
+}
+
+function mp_lab_shop(_store) {
+    if !mp_lab_ready() { return "not ready"; }
+    ANCHOR.spawn_menu(Menu.Store, string_to_store(_store));
+    return "ok";
+}
+
+function mp_lab_mine_enter() {
+    if !mp_lab_ready() { return "not ready"; }
+    enter_dungeon();
+    return "ok";
+}
+
+function mp_lab_monster(_name) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    spawn_monster(obj_ari.x, obj_ari.y, string_to_monster_id(_name));
+    return "ok";
+}
+
+function mp_lab_god(_on) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    obj_ari.god_mode = bool(_on);
+    return obj_ari.god_mode;
+}
+
 function mp_lab_farm() {
     if !mp_lab_ready() { return "not ready"; }
     goto_location_id(LocationId.Farm, true);
@@ -1427,8 +1555,8 @@ function mp_lab_mine() {
 // "take" returns { job: [average us, max us, count, total ms] } plus "frames" (frame_dt) and resets. Costs nothing while off.
 function mp_lab_prof(_cmd) {
     var _rt = __mt_runtime();
-    if _cmd == "on" { _rt.prof = {}; return "on"; }
-    if _cmd == "off" { _rt.prof = undefined; return "off"; }
+    if _cmd == "on" { _rt.prof = {}; _rt.prof_tk = undefined; return "on"; }
+    if _cmd == "off" { _rt.prof = undefined; _rt.prof_tk = undefined; return "off"; }
     var _p = _rt[$ "prof"];
     if _p == undefined { return "off"; }
     var _out = {};
@@ -1438,6 +1566,8 @@ function mp_lab_prof(_cmd) {
         _out[$ _ks[_i]] = [round(_e[0] / _e[1]), _e[2], _e[1], round(_e[0] / 1000)];
     }
     _rt.prof = {};
+    _out.tick_hist = _rt[$ "prof_tk"] ?? []; // ticks per 100 us of cost (MP_PROF_BUCKETS), for the percentile (tests/lab/perf-lagen.sh)
+    _rt.prof_tk = undefined;
     if (GRID != undefined) { _out.grid_dx_dy_n = [GRID.dims.x, GRID.dims.y, array_length(GRID.node_object_id), CURRENT_LOCATION_ID]; } // size of the grid the terrain/object signatures stringify
     return _out;
 }
@@ -1978,6 +2108,17 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
         mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
+        mmapi_debug_register_fn("mp_lab_clock_jump", mp_lab_clock_jump, { description: "clock jump <hour 0-26> <minute> like the console" });
+        mmapi_debug_register_fn("mp_lab_shop", mp_lab_shop, { description: "open a store menu by name (hayden, merri, ...)" });
+        mmapi_debug_register_fn("mp_lab_mine_enter", mp_lab_mine_enter, { description: "enter the mines dungeon" });
+        mmapi_debug_register_fn("mp_lab_monster", mp_lab_monster, { description: "spawn a monster (bat_blue, ...) at the player" });
+        mmapi_debug_register_fn("mp_lab_god", mp_lab_god, { description: "invulnerable on/off" });
+        mmapi_debug_register_fn("mp_lab_goto_name", mp_lab_goto_name, { description: "go to a named place: farm, town, beach, mines, eastern_road, home, inn (dungeon: only mp_lab_at; enter it with mp_lab_mine_enter)" });
+        mmapi_debug_register_fn("mp_lab_at", mp_lab_at, { description: "are we in the named place (see mp_lab_goto_name)" });
+        mmapi_debug_register_fn("mp_lab_ver", mp_lab_ver, { description: "mod version and the progress error counters" });
+        mmapi_debug_register_fn("mp_lab_find_field", mp_lab_find_field, { description: "stand where most tiles within r can be hoed" });
+        mmapi_debug_register_fn("mp_lab_crops_near", mp_lab_crops_near, { description: "crops within r tiles of the player" });
+        mmapi_debug_register_fn("mp_lab_tool_cycle", mp_lab_tool_cycle, { description: "water, ripen, harvest, hoe and sow one nearby tile; true if a crop stands there after" });
         mmapi_debug_register_fn("mp_lab_crop_ripe", mp_lab_crop_ripe, { description: "grow the crop on a nearby tile to its last stage" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });

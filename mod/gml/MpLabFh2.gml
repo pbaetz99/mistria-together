@@ -4,7 +4,7 @@
 function mp_lab_fh2_register() {
     mmapi_debug_register_fn("mp_lab_fh2_state", mp_lab_fh2_state, { description: "S49-2a: transport state of both roles (counters, drops, waits)" });
     mmapi_debug_register_fn("mp_lab_fh2_dump", mp_lab_fh2_dump, { description: "S49-2a host: write the filed figure of the partner to a path (compare on the joiner with mp_lab_fh_same)" });
-    mmapi_debug_register_fn("mp_lab_fh2_forge", mp_lab_fh2_forge, { description: "S49-2a joiner: send a forged part (epoch, rev, section, type, big, item, slots)" });
+    mmapi_debug_register_fn("mp_lab_fh2_forge", mp_lab_fh2_forge, { description: "S49-2a joiner: send a forged part (epoch, rev, jump, section, type, big, item, slots)" });
     mmapi_debug_register_fn("mp_lab_fh2_flush", mp_lab_fh2_flush, { description: "S49-2a joiner: everything changed goes out now, flag as arg (empty, eod, morn, bye)" });
     mmapi_debug_register_fn("mp_lab_fh2_journal", mp_lab_fh2_journal, { description: "S49-2a host: the journal's save as the game runs it (LOAD_SEQUENCE.start), time until the save ran" });
     mmapi_debug_register_fn("mp_lab_fh2_cost", mp_lab_fh2_cost, { description: "S49-2a: read and stringify time (us) and bytes per section, as her beat pays them" });
@@ -12,7 +12,7 @@ function mp_lab_fh2_register() {
 
 function mp_lab_fh2_state() {
     var _h = global[$ "mp_fhn_h"], _j = global[$ "mp_fhn_j"], _p = global[$ "mp_partner"];
-    var _o = { on: mt_fh_enabled(), role: mt_role(), save_wait: global[$ "mp_fhn_save"] != undefined, journal: global[$ "mp_lab_fh2_j"],
+    var _o = { on: mt_fh_enabled(), role: mt_role(), bound: global[$ "mp_fhn_bound"], save_wait: global[$ "mp_fhn_save"] != undefined, journal: global[$ "mp_lab_fh2_j"],
                saved: (global[$ "mp_fhn_saved"] != undefined) ? mt_fh_ident(global.mp_fhn_saved.path) : undefined, wrapped: (LOAD_SEQUENCE != undefined && LOAD_SEQUENCE[$ "__mt_fhn_start"] != undefined) };
     if (_h != undefined) {
         _o.host = { ep4: string_copy(_h.ep, 1, 4), key6: string_copy(_h.key, 1, 6), base: _h.base, max: _h.max, seen: _h.seen, got: _h.got, bad: _h.bad,
@@ -20,9 +20,9 @@ function mp_lab_fh2_state() {
     }
     if (_j != undefined) {
         _o.join = { ep4: string_copy(_j.ep, 1, 4), rev: _j.rev, queued: array_length(_j.q), sent: struct_get_names(_j.sent), fq: _j.fq, fa: _j.fa,
-                    fresh: _j.fresh != undefined, eod_cal: _j.eod_cal, kick: _j.kick, ready: mt_fhn_join_ready() };
+                    fresh: _j.fresh != undefined, eod_cal: _j.eod_cal, kick: _j.kick, ready: mt_fhn_join_ready(), out: _j.out, lost: _j.lost, again: _j.again };
     }
-    if (is_struct(_p)) { _o.partner = { fhr: _p[$ "fhr"], fhe4: string_copy(string(_p[$ "fhe"] ?? ""), 1, 4), fha: _p[$ "fha"], fhq: _p[$ "fhq"], zz: _p[$ "zz"] }; }
+    if (is_struct(_p)) { _o.partner = { fhr: _p[$ "fhr"], fhe4: string_copy(string(_p[$ "fhe"] ?? ""), 1, 4), fha: _p[$ "fha"], fhq: _p[$ "fhq"], fhg: _p[$ "fhg"], zz: _p[$ "zz"] }; }
     return _o;
 }
 
@@ -48,6 +48,7 @@ function mp_lab_fh2_forge(_kind) {
     switch (_kind) {
         case "epoch":   _ep = "deadbeef"; break;
         case "rev":     _rev = 1; break;
+        case "jump":    _rev = MT_FHN_REV_MAX; break; // a valid part with the highest counter: it must not be filed
         case "section": _s = "pockets"; break;
         case "type":    _d.has_gossiped_today = "yes"; break;
         case "big":
@@ -66,7 +67,7 @@ function mp_lab_fh2_forge(_kind) {
             break;
         default: return { ok: false, why: "unknown kind" };
     }
-    if (_kind != "rev") { _j.rev = _rev; }
+    if (_kind != "rev" && _kind != "jump") { _j.rev = _rev; }
     var _parts = [{ v: MT_FHN_VER, ep: _ep, s: _s, rev: _rev, cal: int64(CALENDAR.time), f: "", d: _d }];
     if (_s == "inv") { array_push(_parts, { v: MT_FHN_VER, ep: _ep, s: "core", rev: _rev, cal: int64(CALENDAR.time), f: "", d: mt_fh_clone(mt_fh_read_section("core")) }); }
     var _txt = json_stringify(_parts);

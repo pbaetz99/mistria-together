@@ -1099,6 +1099,7 @@ function mt_fh_snapshot_part() {
                     break;
                 }
             }
+            _part.rev = mt_fhn_copy_rev(_part[$ "rev"]); // and above every part the host took in this epoch
         }
     } catch (_ex) {
         show_debug_message("[MT] figure: not added to the world copy: " + string(_ex));
