@@ -83,6 +83,41 @@ public sealed class RelayIntegrationTests
     }
 
     [Fact(Timeout = 60000)]
+    public async Task FigurePartsGoFromTheJoinerToTheHostOnly()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        var hostMp = workspace.CreateAdditionalDirectory(Path.Combine("hostdata", "momi_mp"));
+        var clientMp = workspace.CreateAdditionalDirectory(Path.Combine("clientdata", "momi_mp"));
+        await WriteStateAsync(hostMp, "host-player");
+        await WriteStateAsync(clientMp, "0123456789abcdef"); // an installation id: the host files her parts under c:<id>
+        using var host = RelayProcess.Start("host", port, hostMp);
+        using var client = RelayProcess.Start("join", port, clientMp, "127.0.0.1");
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(hostMp, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(Path.Combine(hostMp, "mp_status.json"), "\"peer_key\":\"c:0123456789abcdef\""), TimeSpan.FromSeconds(10)), host.Output);
+        // The wrong direction: a list in the host's folder is never sent.
+        await File.WriteAllTextAsync(Path.Combine(hostMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":9,\"d\":{}}]");
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":1,\"d\":{}},{\"v\":1,\"s\":\"core\",\"rev\":1,\"d\":{}}]");
+        var hostIn = Path.Combine(hostMp, "fh_in.json");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"s\":\"inv\""), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.True(await ContainsTextAsync(hostIn, "\"key\":\"c:0123456789abcdef\""));
+        File.Delete(hostIn); // the game took it: the second part follows in its own file
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"s\":\"core\""), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.False(File.Exists(Path.Combine(clientMp, "fh_out.json")));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.True(File.Exists(Path.Combine(hostMp, "fh_out.json")));
+        Assert.False(File.Exists(Path.Combine(clientMp, "fh_in.json")));
+        // A player id stated later does not move the session onto another joiner's figure: its key stays.
+        File.Delete(hostIn);
+        await WriteStateAsync(clientMp, "fedcba9876543210");
+        Assert.True(await WaitUntilAsync(() => Task.FromResult(host.Output.Contains("switched player_id")), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        await File.WriteAllTextAsync(Path.Combine(clientMp, "fh_out.json"), "[{\"v\":1,\"s\":\"inv\",\"rev\":2,\"d\":{}}]");
+        Assert.True(await WaitUntilAsync(() => ContainsTextAsync(hostIn, "\"rev\":2"), TimeSpan.FromSeconds(10)), host.Output + client.Output);
+        Assert.True(await ContainsTextAsync(hostIn, "\"key\":\"c:0123456789abcdef\""), await File.ReadAllTextAsync(hostIn));
+        Assert.DoesNotContain("0123456789abcdef", host.Output.Replace("player_id '0123456789abcdef'", ""));
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task ClientReceivesCompleteBinaryWorldSnapshot()
     {
         using var workspace = new TestWorkspace();
@@ -224,6 +259,22 @@ public sealed class RelayIntegrationTests
         await WriteStateAsync(workspace.HostDirectory, "host-new");
         Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(clientRemote, "host-new"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
         Assert.False(await ContainsPlayerAsync(clientRemote, "host-old"), await File.ReadAllTextAsync(clientRemote));
+    }
+
+    // The lobby on the title (S51): a joiner on the title writes nothing until she has read the host's lobby state, so the host must send
+    // it to a session that has not sent a state yet.
+    [Fact(Timeout = 60000)]
+    public async Task HostSendsItsStateToAJoinerWhoHasSentNone()
+    {
+        using var workspace = new TestWorkspace();
+        var port = GetFreePort();
+        using var host = RelayProcess.Start("host", port, workspace.HostDirectory);
+        await WriteStateAsync(workspace.HostDirectory, "host-player");
+        using var client = RelayProcess.Start("join", port, workspace.ClientDirectory, "127.0.0.1");
+        await CompleteEmptySnapshotAsync(workspace.HostDirectory);
+        Assert.True(await WaitUntilAsync(() => StatusHasPeersAsync(Path.Combine(workspace.HostDirectory, "mp_status.json"), 1), TimeSpan.FromSeconds(15)), host.Output + client.Output);
+        await WriteStateAsync(workspace.HostDirectory, "host-player-2"); // a later state of the host, the way its heartbeat is
+        Assert.True(await WaitUntilAsync(() => ContainsPlayerAsync(Path.Combine(workspace.ClientDirectory, "remote.json"), "host-player-2"), TimeSpan.FromSeconds(15)), host.Output + client.Output);
     }
 
     [Fact(Timeout = 60000)]

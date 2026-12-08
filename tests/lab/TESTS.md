@@ -2300,6 +2300,17 @@ Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abs
 - Schritte: Stand mit `.fh.json` und `.fh.1.json` (nach HS9) sichern (SHA-256), `assets.zip` des Labors durch die Kopie ohne Mod ersetzen, Spiel starten, Continue; danach `assets.zip` des Mods zurück.
 - Erwartet: Titel ohne Co-op-Eintrag, der Stand lädt, das Spiel läuft; alle Beidateien danach byte-gleich (SHA-256 vor und nach). Das Original-`assets.zip` nur zurückspielen, wenn der Hash vorher notiert ist.
 
+### HS4 bis HS7, HS10, HS17 über den Transport (S49-2a, Paketart 6)
+Beide Spiele laufen, a = Host, b = Joinerin, `farmhand` auf beiden an (`mmapi.py <a|b> mp_lab_fh_on true`, dann neu beitreten). Zustand: `mp_lab_fh2_state` (Host: `got`, `bad`, `why`, `max`, `seen`, `q`; Joinerin: `rev`, `ep4`, `fq`, `fa`). Abgelegte Figur des Hosts als Datei: `mp_lab_fh2_dump <pfad im Datenordner von a>`, Vergleich auf b mit `mp_lab_fh_same <pfad> ""`. Das Spiel schreibt nur in seinen eigenen Datenordner.
+- HS4: b steht vor einer Truhe (`mp_lab_stand <cx> <cy>`, `w`, `e`), Gegenstand per Maus in den Beutel, 1 s später `kill -9` auf Spiel und Relay von b (genaue PIDs). Erwartet: `got` des Hosts stieg um das Paar, Gegenstand in der abgelegten Figur und nicht in der Truhe; nach dem Wiederbeitritt genau einmal bei ihr.
+- HS5: Host mitten am Tag `kill -9`, beide neu. Erwartet: ihre Figur gleich der Figur-Datei des letzten Host-Stands, nichts doppelt.
+- HS6: Host schläft zuerst, dann b. Erwartet: "Waiting for …" beim Host, bis `seen` ihren `fhr` erreicht; nach dem Nachtspeicher `.fh.json` neu und `.fh.1.json` = Vornacht; nach `morn` nur `.fh.json` ersetzt (SHA-256 je Sekunde mitschreiben), Fingerabdruck = Nachtstand.
+- HS7: Host speichert am Tagebuch (Nachttisch) oder `mp_lab_fh2_journal`. Erwartet: `q` steigt, ihr `fa` folgt, Figur-Datei des Stands gleich ihrem Beutel.
+- HS10: auf b `mp_lab_fh2_forge <art>` mit epoch, rev, section, type, item, slots, big. Erwartet: `bad` steigt, `why` nennt den Grund, `got` und die Prüfsumme der abgelegten Figur bleiben; big verlässt ihr Relay nicht.
+- HS17: b nimmt etwas aus der Truhe, Host-Spiel `kill -9` (Relay des Hosts bleibt), Host neu und Continue. Erwartet: neue `ep4` beim Host, b fordert die Weltkopie an und hat danach die Figur des Host-Stands (Fenster bei b vorher schließen), Gegenstand nur in der Truhe, alte Teile `why` = "epoch", `seen` nicht über `max`.
+- Ergebnis 08.12.2026: alle grün, HS17 nach zwei Korrekturen. Zahlen in `tests/lab/runs/2026-12-08-s49-2a.md`.
+- Nachlauf 08.12.2026 (nach den Reviews): HS4 mit zwei Zeitpunkten fahren. Erst prüfen, dass der Griff ankam (Truhe beim Host ohne den Stapel), dann ablegen, dann `kill -9` nach 0,3 s und nach 1,5 s. 0,3 s: Verlust (nur der Beutel kam an), bekannte Grenze; 1,5 s: grün. HS6 auch mit "Host zuerst" fahren (nur a drückt weiter, b bleibt 15 s auf dem Tagesende-Bild): der Morgenstand ersetzt die neueste Generation genau einmal. HS7 mit Zeitablauf: Relay von b mit `kill -STOP` 3,5 s anhalten, dann `kill -CONT`; die Datei des Stands wird einmal ersetzt ("late answer written" im Mod-Log). Vor jedem Klick in die Truhe den Mauszeiger auf eine leere Stelle legen.
+
 ## Fest-Quests persönlich (S25 Aufgabe 3, Tor E15; Zweig v6/s25-fest, Labor 7)
 Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nichts davon wird gesendet oder übernommen: kein `p_qs`/`p_qg`/`p_qd`/`p_ql`/`p_qc`, keine Hinweise, keine Quest-Fakten (`quest_<q>_in_progress`, `quest_<q>_complete`), und die Weltkopie der Joinerin lässt ihre Fest-Quests (laufend und erledigt) stehen und bringt die des Hosts nicht mit. Quest: `the_spring_festival` (zwei Etappen, Zähler `spring_festival` je Spielerin). Beide Spiele laufen, a = Host, b = Joinerin; Zustand mit `mmapi.py <a|b> mp_lab_qstat the_spring_festival` und `mp_lab_fact quest_the_spring_festival_complete`.
 ### FQ1 Host schläft zuerst (Tagesende des Hosts)
@@ -2387,7 +2398,17 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 ### LB7 Gemischte Versionen
 - Schritte: (1) a `noblock true` vor dem Relay (alter Host: kein Block, kein `sid` im Kopf), b `title join`. (2) a neu, b `noblock true` und `title join` (alte Joinerin).
 - Erwartet: wie PLAN-LOBBY 1.5, keine Fehlerzeile.
-- Ergebnis 08.12.2026: grün. (1) b bleibt `seek`, `out.json` entsteht nicht, bei a `has_partner` false, `title_peer` leer, `errs` leer. (2) b schreibt nichts, a ebenso unberührt. Ein alter Partner in der Welt kann den Titel-Zustand nicht sehen (nur ein neuer Host bekommt einen); was geschähe, zeigt das rote LB8.
+- Ergebnis 08.12.2026: grün. (1) b bleibt `seek` (nach dem Nachlauf B2: `legacy`, sobald sie den Zustand des Hosts ohne Block liest), `out.json` entsteht nicht, bei a `has_partner` false, `title_peer` leer, `errs` leer. (2) b schreibt nichts, a ebenso unberührt. Ein alter Partner in der Welt kann den Titel-Zustand nicht sehen (nur ein neuer Host bekommt einen); was geschähe, zeigt das rote LB8.
+
+### TT1 Titel gegen Titel (Nachlauf B2)
+- Schritte: beide Spiele auf dem Titel, a `role host` und `title host`, b `role join` und `title join` (`lab_title.json`), Relays an.
+- Erwartet: b liest den Block von a und geht von `seek` nach `gather`; a geht von `alone` nach `gather` (`here`).
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Relay von vorher (a `alone`, b `seek`, nach 12 s unverändert, `remote.json` von b leer); grün mit der Änderung in `RelayHost.PushToAll`: a `gather` mit `here`, b `gather` (`sid` des Hosts), `out.json` von b 123 Byte, `remote.json` von b mit dem Titel-Block des Hosts, nach 14 s.
+
+### LB7c Alte Joinerin in der Welt, neuer Host auf dem Titel (Nachlauf B2)
+- Schritte: b in der Welt mit `noblock true` und `nofilter true` (Stand von vorher), a Titel-Lobby, Relays an.
+- Erwartet: b zählt a nicht als Partner (Bett und Tagesende frei), keine Fehlerzeilen ohne Ende.
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Mod von `458b834`: `has_partner` wahr, `partner_title` wahr, Bett und Tagesende gesperrt, 687 Fehlerzeilen „progress ghost“ nach 25 s und weiter steigend. Grün mit `mt_lobby_peer_is_old`: a schreibt vier Zustände, bevor der erste Zustand von b gelesen ist, dann nichts mehr; b sieht a bis zur Stale-Zeit (15 s), 302 Fehlerzeilen, danach `has_partner` falsch, Bett und Tagesende frei, die Zahl steigt nicht mehr. Grenze: bis zu 15 s Sicht, ein Rückruf ist über das Relay nicht möglich.
 
 ### TK1 Der Gruß (Fund B2)
 - Schritte: neuer Host in der Welt, b auf dem Titel mit `title join`, Relay verbunden, b hat noch nie geschrieben.
@@ -2397,7 +2418,7 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 ### Rückfall B2 (Labor 4, beide Spiele in der Welt, Konfig von b: beide Regeln aus)
 - LS1 grün (b `rule` an, `own` aus, `copy` vom Host). LS2 grün (vier Umschaltungen, jedes Mal bei der ersten Messung nach 1 s `seen` = `seq`). LS7 grün (Regel aus: 30 s ohne Fenster; an: Fenster; „Play alone“: `solo` bei b, Szene `repair_the_bridge_pt_2` nur bei b: „Running mist scene“ b 1, a 0, `seen` und `fact` 1 auf beiden). Rauchtest I9: Beitritt über Rolle und Relay (nicht über die Titel-Knöpfe), Weltkopie angenommen (zweimal; auf `bbff798` ohne B2 ebenso, Stand des Labors einen Tag zurück), Laufen (`tx` 100 → 118), Menü, eine Szene, keine neue ERROR-Zeile (nur `steam.rs:46`), kein `[MT] progress`.
 
-Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren.
+Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren und im Labor nicht fahrbar: das Labor steuert über den Debug-Agenten, der denselben Schalter braucht (`tools/lab.sh start` setzt `debug_enabled`); belegt nur offline und durch den Code.
 
 ## S15 Windows-VM: Setup, Prüfen, Reparieren, Rückbau (Stand 08.12.2026)
 

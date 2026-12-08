@@ -293,6 +293,7 @@ function mp_out_fill(_s) {
     if _pf != undefined { _s.pf = _pf; }
     mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
+    mt_fhn_fill(_s); // how far her figure went out (fhr, fhe, fha), the host's request for it (fhq), see MpFarmhandNet.gml
 }
 
 // Is a write due? Only when the sig changed or MP_BEAT_MS passed since the last write (the heartbeat: "t" moves, the partner's

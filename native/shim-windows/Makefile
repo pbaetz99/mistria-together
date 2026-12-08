@@ -108,7 +108,8 @@ harness: $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll 
 	@mkdir -p $(T)/lab $(T)/measure && cp $(B)/steam_api64.dll $(T)/ && cp $(T)/FieldsOfMistria.exe $(T)/harness.exe \
 	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/stable/ \
 	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(B)/lab/steam_api64.dll $(T)/lab/ \
-	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(B)/measure/steam_api64.dll $(T)/measure/
+	  && cp $(T)/FieldsOfMistria.exe $(T)/steam_api64_orig.dll $(T)/mpnet_fake.dll $(B)/measure/steam_api64.dll $(T)/measure/ \
+	  && cp $(T)/harness.exe $(T)/measure/
 	@rm -f $(T)/mpnet_real.dll; [ -z "$(REALNET)" ] || cp $(REALNET) $(T)/mpnet_real.dll
 	@rm -rf $(T)/depot; [ -z "$(ORIG_DLL)" ] || { mkdir -p $(T)/depot && cp $(T)/harness.exe $(B)/steam_api64.dll $(T)/depot/ && cp "$(ORIG_DLL)" $(T)/depot/steam_api64_orig.dll; }
 
@@ -116,11 +117,11 @@ CASES = real marker callbacks shutdown rollback load
 test: check harness
 	python3 -I test_gen_def.py $(ORIG_DLL)
 	@if [ -z "$(WINE)" ]; then echo "test: harness built, NOT RUN (no wine; run build/t/*.exe on Windows)"; exit 0; fi; \
-	  rm -rf $(T)/d $(T)/lab/d; fail=0; \
+	  rm -rf $(T)/d $(T)/lab/d $(T)/measure/mt_measure.log; fail=0; \
 	  run() { (cd $$1 && WINEPREFIX=$(abspath $(B)/wine) WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY= WAYLAND_DISPLAY= \
 	      timeout 300 $(WINE) ./$$2 $$3 2>&1 | grep -v '^MESA\|^pci id'; exit $${PIPESTATUS[0]}) || { echo "$$3: exit $$?"; fail=1; }; }; \
 	  for c in $(CASES); do run $(T) FieldsOfMistria.exe $$c; done; \
-	  run $(T) harness.exe foreign; run $(T)/lab FieldsOfMistria.exe fake; run $(T)/measure FieldsOfMistria.exe measure; \
+	  run $(T) harness.exe foreign; run $(T)/lab FieldsOfMistria.exe fake; run $(T)/measure harness.exe foreign; run $(T)/measure FieldsOfMistria.exe measure; \
 	  if [ -d $(T)/depot ]; then run $(T)/depot harness.exe forwarders; else echo "[forwarders] NOT RUN (no original DLL, see DEPOT)"; fi; \
 	  [ $$fail = 0 ]
 

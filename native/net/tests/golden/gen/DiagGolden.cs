@@ -46,6 +46,8 @@ static class DiagGolden
             "name @USER@ here, upper @USERUP@, glued x@USER@y, %H%@USER@/save, C:\\Users\\@USER@\\AppData", "ünïcödé 日本語 😀 %H%ü ser/x %T%0.0.1😀",
             "tab\there \u0001 ctl \u007f del \"quote\" back\\slash <a>&'+` /", "%N%.1.300 256.1.1.1 0.0.0.0 1.2.3.4:80 [1.2.3.4] (%T%1.2.3)", "%H%x", "/Users/x y", "C:\\Users\\x",
             "sesam-7sesam-7 my-host.examplemy-host.example", "%H%a %H%b", "path=%H%someone;next", "~ x.x.x.x <steamid> <user> <ip> <code>",
+            // figure keys (S49): only forms the relay and the net part treat alike, see m_key in diag_text.c
+            "figure c:0123456789abcdef and s:00112233445566778899aabbccddeeff, tick 12", "ticks:639000000000000000 npc:0123456789abcdef s:0123456789abcdef.",
         ];
         foreach (var t in lines)
         {
