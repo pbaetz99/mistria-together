@@ -64,7 +64,7 @@ function mp_exfg_state(_f, _min) {
     var _to = mp_exfg_pt(_cur.punkt, _o);
     _r.x = _to.x; _r.y = _to.y;
     if !_walk { return _r; }
-    var _v = [mp_exfg_pt(_prev.punkt, _o)], _wp = mp_ext_arr(_cur[$ "weg"]), _len = 0;
+    var _v = [mp_exfg_pt(_prev.punkt, _o)], _wp = mp_ext_list(_cur[$ "weg"]), _len = 0;
     for (var _k = 0; _k < array_length(_wp); _k++) { array_push(_v, mp_exfg_pt(_wp[_k], _o)); }
     array_push(_v, _to);
     for (var _k = 1; _k < array_length(_v); _k++) { _len += point_distance(_v[_k - 1].x, _v[_k - 1].y, _v[_k].x, _v[_k].y); }
@@ -148,14 +148,22 @@ function mp_exfg_face(_inst) {
     obj_ari.set_idle_simple();
 }
 
+// The first talk rule (figuren.toml, regeln) whose condition holds, or undefined.
+function mp_exfg_rule(_fid) {
+    var _r = mp_ext_arr(mp_exfg_fig(_fid)[$ "regeln"]);
+    for (var _i = 0; _i < array_length(_r); _i++) { if mp_ext_cond(_r[_i][$ "wenn"]) { return _r[_i]; } }
+    return undefined;
+}
+
 function mp_exfg_talk(_fid, _inst = undefined) {
     if !ari_can_talk() || global.mp_exfg.talk != undefined { return "cannot"; }
     mp_exfg_face(_inst);
-    var _f = mp_exfg_fig(_fid), _fall = mp_exfg_hearts(_fid) ? (mp_ext_prefix() + _fid + "_talk_" + mp_exfg_tier(mp_exfg_hp(_fid))) : string(_f[$ "standard"] ?? "");
-    var _key = mp_exs_talk_key(_fid) ?? _fall; // a story conversation wins (MpExtStory.gml)
-    global.mp_exfg.talk = { fid: _fid, key: _key };
+    var _f = mp_exfg_fig(_fid), _rule = mp_exfg_rule(_fid), _pre = mp_exs_talk_pre(_fid);
+    var _fall = mp_exfg_hearts(_fid) ? (mp_ext_prefix() + _fid + "_talk_" + mp_exfg_tier(mp_exfg_hp(_fid))) : string(_f[$ "standard"] ?? "");
+    var _key = (_rule != undefined && _rule[$ "gespraech"] != undefined) ? string(_rule.gespraech) : _fall; // a story rule wins over the heart-tier talk
+    global.mp_exfg.talk = { fid: _fid, key: _key, rule: _rule, pre: _pre };
     mp_exfg_conv(_key, function(_d) {
-        var _fid = global.mp_exfg.talk.fid, _k = global.mp_exfg.talk.key, _pts = 0;
+        var _t = global.mp_exfg.talk, _fid = _t.fid, _pts = 0;
         global.mp_exfg.talk = undefined;
         if _d.conversation_name != undefined && _d.prompt_index_selected != undefined { T2R.write(mp_exfg_k(_fid, "choice"), _d.prompt_index_selected + 1); }
         if mp_exfg_hearts(_fid) {
@@ -165,7 +173,7 @@ function mp_exfg_talk(_fid, _inst = undefined) {
             }
             mp_exfg_note(_fid, _pts);
         }
-        try { mp_exs_after_talk(_fid, _k); } catch (_e) { mp_exfg_log("story", _e); }
+        try { mp_exs_after_talk(_fid, _t.rule, _t.pre); } catch (_e) { mp_exfg_log("story", _e); }
     });
     return _key;
 }

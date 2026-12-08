@@ -199,3 +199,80 @@ function mp_w_lab_register() {
     mmapi_debug_register_fn("mp_w_again", mp_w_again, { description: "AP4: write today's herb and ore again (host/solo)" });
     mmapi_debug_register_fn("mp_w_to", mp_w_to, { description: "AP4: put the player next to a point (name, dx, dy)" });
 }
+
+// ---------------------------------------------------------------- lab ops for the story of the example package (they know its names; the runtime does not)
+
+function mp_exs_lab_register() {
+    mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "example story: status / start / done / reset / road / bridge / mail / pushmail / scene / fact / tp / xy / npc / plate / add / dep / board / fallback / sprite" });
+}
+
+// Resets everything the example's quests and goals wrote.
+function mp_lab_exs_reset() {
+    var _x = global.mp_exs, _q = _x.quests;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        if QUEST_LOG.active.contains_key(_q[_i]) { QUEST_LOG.active.remove(_q[_i]); }
+        if QUEST_LOG.completed.contains(_q[_i]) { QUEST_LOG.completed.remove(_q[_i]); }
+    }
+    var _bx = mp_exs_box(mp_exs_sub("kisten").strasse);
+    if _bx != undefined { erase_object_node(_bx.grid, _bx.ni); }
+    var _sc = mp_exs_keys(mp_exs_sub("szenen"));
+    for (var _i = 0; _i < array_length(_sc); _i++) { if MIST.scene_history.contains(_sc[_i]) { MIST.scene_history.remove(_sc[_i]); } }
+    var _f = ["mt_s1_hello_bau", "mt_s1_hello_kraemer", "mt_s1_hello_aelteste", "mt_s1_hello_done", "mt_s1_done", "mt_s1_herz_done", "mt_s1_road_fixed", "mt_s1_gate_open"];
+    for (var _i = 0; _i < array_length(_f); _i++) { T2R.write(_f[_i], false); }
+}
+
+function mp_lab_exs(_op = "status", _a = "", _b = 0) {
+    var _x = global.mp_exs, _r = undefined, _ql = _x.quests, _home = mp_ext_home();
+    try {
+        if _op == "start" { QUEST_LOG.start(_a); create_quest_popup(_a); }
+        if _op == "fallback" { _x.fallback = (_a == "1" || _a == 1); }
+        if _op == "done" { if QUEST_LOG.active.contains_key(_a) { QUEST_LOG.active.remove(_a); } if !QUEST_LOG.completed.contains(_a) { QUEST_LOG.completed.insert(_a); } }
+        if _op == "plate" { var _p = mp_exs_pt(_home, "platte_" + string(_a)); obj_ari.x = _p.x; obj_ari.y = _p.y; }
+        if _op == "tp" { var _t = mp_exs_pt(_home, _a); obj_ari.x = _t.x; obj_ari.y = _t.y; }
+        if _op == "xy" { var _c = string_split(_a, ","); obj_ari.x = real(_c[0]); obj_ari.y = real(_c[1]); }
+        if _op == "mail" { ARI.inbox.on_new_day(); }
+        if _op == "pushmail" { if !ARI.inbox.contains(_a) { ARI.inbox.push_mail(_a); } }
+        if _op == "scene" { MIST.request_scene(_a); }
+        if _op == "fact" { T2R.write(_a, _b == 1); }
+        if _op == "add" { ARI.inventory.add(string_to_item_id(_a), _b); }
+        if _op == "bridge" { // the game's "Repair the Bridge" done 4 days ago (the first letter needs 3)
+            if !QUEST_LOG.completed.contains("repair_the_bridge") { QUEST_LOG.completed.insert("repair_the_bridge"); }
+            QUEST_LOG.completion_timestamps.insert("repair_the_bridge", CALENDAR.time - 4 * 86400);
+        }
+        if _op == "road" { // road quest done _a days ago, fixed fact set (no scene)
+            if !QUEST_LOG.completed.contains("mt_s1_road") { QUEST_LOG.completed.insert("mt_s1_road"); }
+            QUEST_LOG.completion_timestamps.insert("mt_s1_road", CALENDAR.time - real(_a == "" ? 0 : _a) * 86400);
+            T2R.write("mt_s1_road_fixed", true);
+        }
+        if _op == "dep" { // deposit like the donation menu: bag to box
+            var _bx = mp_exs_box(mp_exs_sub("kisten").strasse);
+            if _bx == undefined { _r = "no box"; } else {
+                var _id = string_to_item_id(_a), _k = min(ARI.inventory.item_id_quantity(_id), _b);
+                ARI.inventory.remove(_id, _k); _bx.node.inventory.add(_id, _k); _r = _k;
+            }
+        }
+        if _op == "npc" { var _n = NPCS[string_to_npc_id(_a)]; _r = [_n.location_position.location_id, _n.location_position.pos.x, _n.location_position.pos.y]; }
+        if _op == "sprite" { var _s = mp_exfg_asset(_a); _r = (_s == undefined) ? "none" : [sprite_get_width(_s), sprite_get_height(_s), sprite_get_xoffset(_s), sprite_get_yoffset(_s)]; }
+        if _op == "board" { mp_exs_board_topup(); }
+        if _op == "reset" { mp_lab_exs_reset(); }
+    } catch (_e) { _r = string(_e); }
+    var _qs = {}, _bd = [];
+    for (var _i = 0; _i < array_length(_ql); _i++) {
+        var _n = _ql[_i], _q = QUESTS.contains_key(_n) ? QUESTS.get(_n) : undefined;
+        _qs[$ _n] = { reg: _q != undefined, tasks: (_q != undefined) ? _q.tasks.count() : -1, rw: (_q != undefined) ? _q.reward_list.count() : -1, act: mp_exs_active(_n), st: mp_exs_stage(_n), done: mp_exs_done(_n) };
+    }
+    if REQUEST_BOARD != undefined { for (var _i = 0; _i < REQUEST_BOARD.count(); _i++) { array_push(_bd, string(REQUEST_BOARD.get(_i))); } }
+    var _pp = global[$ "mp_partner"], _bc = undefined, _sc = mp_exs_keys(mp_exs_sub("szenen")), _sn = {}, _gz = mp_exs_sub("ziele");
+    try { _bc = mp_exs_box_counts(mp_exs_sub("kisten").strasse); } catch (_e2) { _bc = undefined; }
+    for (var _i = 0; _i < array_length(_sc); _i++) { _sn[$ _sc[_i]] = [CUTSCENES.contains_key(_sc[_i]), MIST.scene_history.contains(_sc[_i])]; }
+    return {
+        r: _r, err: _x.err, reg: _x.reg, board_reg: _x.board_reg, board_ok: _x.board_ok, fallback: _x.fallback, q: _qs, board: _bd, topped: _x.topped,
+        letters: [LETTERS.contains_key("mt_s1_letter"), ARI.inbox.contains("mt_s1_letter"), LETTERS.contains_key("mt_s1_letter2"), ARI.inbox.contains("mt_s1_letter2")], mails: ARI.inbox.contents.count(),
+        hello: (_gz[$ "hello"] != undefined) ? mp_exs_hello_count(_gz.hello) : -1, facts: { done: mp_exs_fact("mt_s1_done"), hello: mp_exs_fact("mt_s1_hello_done"), herz: mp_exs_fact("mt_s1_herz_done"), fixed: mp_exs_fact("mt_s1_road_fixed"), gate: mp_exs_fact("mt_s1_gate_open") },
+        scenes: _sn, plates: instance_number(obj_mp_platte), goals: _x.gs, duo: mp_exs_duo(), decider: mp_exs_decider(), doors: mp_extt_state(), box: _bc,
+        px: (is_struct(_pp) ? _pp[$ "x"] : -1), py: (is_struct(_pp) ? _pp[$ "y"] : -1), ploc: (is_struct(_pp) ? _pp[$ "location_id"] : -1),
+        hp_k: [mp_exfg_hp("kraemer", "h"), mp_exfg_hp("kraemer", "j")], hour: CLOCK.hour(), loc: CURRENT_LOCATION_ID, day: total_days(), gold: ARI.get_gold(), renown: ARI.renown,
+        ax: round(obj_ari.x), ay: round(obj_ari.y), role: mt_role(),
+        bag: { kraut: ARI.inventory.item_id_quantity(string_to_item_id("zz_mt_kraut")), brot: ARI.inventory.item_id_quantity(string_to_item_id("zz_mt_brot")), kristall: ARI.inventory.item_id_quantity(string_to_item_id("zz_mt_kristall")), stone: ARI.inventory.item_id_quantity(ItemId.OreStone), wood: ARI.inventory.item_id_quantity(ItemId.BasicWood) },
+    };
+}

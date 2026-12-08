@@ -80,6 +80,8 @@ function mp_ext_dbl() {
 }
 
 // An array of a table as the author wrote it (cut back to the first copy). Anything that is not an array reads as empty.
+// Only for an array that hangs on a key of a table (that is what fiddle doubles). An array INSIDE an element of an array (a plan row's "weg", a rule's "starte") is not doubled:
+// read that one with mp_ext_list, where a doubled copy would not matter anyway (sets of names).
 function mp_ext_arr(_a) {
     if !is_array(_a) { return []; }
     var _f = mp_ext_dbl(), _n = array_length(_a), _r = [];
@@ -87,6 +89,8 @@ function mp_ext_arr(_a) {
     for (var _i = 0; _i < _n; _i++) { array_push(_r, _a[_i]); }
     return _r;
 }
+
+function mp_ext_list(_a) { return is_array(_a) ? _a : []; }
 
 // Feeds a value into a hash: structs by sorted key (the order the engine keeps keys in must not matter), arrays in order. Per token, so no long string is ever indexed.
 function mp_ext_hash_add(_st, _v) {
@@ -251,7 +255,7 @@ function mp_ext_cond1(_key, _v) {
         case "quest_neu": return !QUEST_LOG.active.contains_key(_v) && !QUEST_LOG.completed.contains(_v);
         case "stufe": { var _p = string_split(string(_v), ":"); return array_length(_p) == 2 && mp_exs_stage(_p[0]) == real(_p[1]); }
         case "stufe_ok": return mp_ext_stage_ok(_v) != undefined;
-        case "ein_quest_neu": { var _a = mp_ext_arr(_v); for (var _i = 0; _i < array_length(_a); _i++) { if !mp_exs_has(_a[_i]) { return true; } } return false; }
+        case "ein_quest_neu": { var _a = mp_ext_list(_v); for (var _i = 0; _i < array_length(_a); _i++) { if !mp_exs_has(_a[_i]) { return true; } } return false; }
         case "fakt": return T2R.read(_v) == true;
         case "kein_fakt": return T2R.read(_v) != true;
         case "ort": return CURRENT_LOCATION_ID == string_to_location_id(_v);
