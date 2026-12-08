@@ -15,9 +15,13 @@
  *         'r' the partner's side (remote.json), net part to mod; no bytes = no partner any more (the file would be gone).
  *   seq   decimal uint32, the sender's number of this message; i piece number from 0, n pieces in all (both decimal).
  *   Pieces of one message come in order with nothing of the same kind in between, and are cut between UTF-8 characters.
- *   A control message is always one piece (at most MP_CH_CONTROL_MAX bytes).
+ *   A control message is always one piece (at most MP_CH_CONTROL_MAX bytes). It has no ack, and the core drops it without a
+ *   word when MP_CHAN_SLOTS newer messages come before the net part looks (a file would lie there, a message does not). So
+ *   the mod sends its current control again, same text and same "seq" inside, whenever the drop count in the slot head goes
+ *   up, and about once a second anyway; the same "seq" twice changes nothing here (mp_auto_step keeps).
  * The receiver drops the whole message and counts it when a piece comes out of order or twice, belongs to another seq, names
- * another n, or the bytes add up to more than MP_MAX_JSON_BYTES; it then waits for the next piece 0. A piece 0 always starts over.
+ * another n, or the bytes add up to more than MP_MAX_JSON_BYTES; it then waits for the next piece 0. A piece 0 always starts
+ * over, also over a whole state nobody fetched yet (not counted: out.json written again before anyone looked).
  * Flow: the channel core keeps MP_CHAN_SLOTS (8) messages per direction and drops the oldest. A message of one piece is sent at
  * once (the newest wins). Of a longer one at most MP_CH_WINDOW pieces may be without an ack; the receiver acks every piece it
  * took. A sender whose acks stop for MP_CH_STALL_MS gives the message up and goes on with the next one (new seq). */
@@ -43,11 +47,16 @@ typedef struct mp_ch_ops {
     void (*tick)(mp_ch *c, uint64_t now_ms);
     /* The mod's newest whole message of kind (MP_CH_*) that was not handed out yet: its length (> 0) and *msg, which stays
      * valid until the next tick; 0 = nothing new. Call it for every kind after every tick: a message left lying is replaced
-     * by a newer one. The bytes are unchecked (the caller parses: PlayerState, mp_control_parse). MP_E_ARG. */
+     * by a newer one, and one handed out does not come again (the relay read out.json anew every round: a session that
+     * holds a state back keeps its own copy). The bytes are unchecked (the caller parses: PlayerState, mp_control_parse).
+     * The last control stays in the channel's buffer with its join code: the session wipes the channel state when it stops,
+     * together with mp_auto. MP_E_ARG. */
     long (*recv)(mp_ch *c, int kind, const uint8_t **msg);
     /* Hands the partner's side (the relay's remote.json text) to the mod. MP_OK; MP_E_LIMIT (longer than MP_MAX_JSON_BYTES);
      * MP_E_AGAIN (memory channel: a long message is still on its way, offer the newest again next round); MP_E_FORMAT (memory
-     * channel: NUL or 0x1e in the text); MP_E_IO. The file channel does not write a text again that remote.json already holds. */
+     * channel: NUL or 0x1e in the text); MP_E_IO. The file channel does not write a text again that remote.json already holds;
+     * the memory channel sends every call, so the session offers a text only when it changed. len 0 means "no partner" to
+     * the memory channel and an empty remote.json to the file channel: use clear for that. */
     int  (*send)(mp_ch *c, const uint8_t *json, uint32_t len);
     /* The session ended: the mod must not see the old partner any more (AutoRelay deletes remote.json). */
     void (*clear)(mp_ch *c);

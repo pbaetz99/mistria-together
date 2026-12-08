@@ -27,7 +27,7 @@ int main(void)
     mp_auto_init(&A, 7777);
     MP_CHECK(step("{\"mode\":\"host\",\"seq\":1,\"join_code\":\"c\"}", 0) == MP_AUTO_START && started(MP_AUTO_HOST, "", 7777, "c"));
     MP_CHECK(strcmp(act.state, "listening") == 0 && strcmp(act.role, "host") == 0 && act.steam == 0);
-    MP_CHECK(step("{\"mode\":\"host\",\"seq\":2,\"join_code\":\"c\",\"ip\":\"10.0.0.9\"}", 1) == MP_AUTO_KEEP);
+    MP_CHECK(step("{\"mode\":\"host\",\"seq\":2,\"join_code\":\"c\",\"ip\":\"192.0.2.9\"}", 1) == MP_AUTO_KEEP);
     MP_CHECK(step("{\"mode\":\"host\",\"seq\":2,\"join_code\":\"x\"}", 1) == MP_AUTO_KEEP);   /* the same seq is not looked at again */
 
     /* AutoRelayOnlyMovesTheSteamDoorWhenTheSteamBoxChanges */
@@ -44,14 +44,14 @@ int main(void)
 
     /* AutoRelayRestartsWhenModePortOrCodeChanges */
     static const struct { const char *a, *b; int mode2; } restart[] = {
-        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":1}",
-          "{\"mode\":\"host\",\"port\":7778,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":2}", MP_AUTO_HOST },
-        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":1}",
-          "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"b\",\"ip\":\"10.0.0.2\",\"seq\":2}", MP_AUTO_HOST },
-        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":1}",
-          "{\"mode\":\"join\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":2}", MP_AUTO_JOIN },
-        { "{\"mode\":\"join\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":1}",
-          "{\"mode\":\"off\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"10.0.0.2\",\"seq\":2}", MP_AUTO_OFF },
+        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":1}",
+          "{\"mode\":\"host\",\"port\":7778,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":2}", MP_AUTO_HOST },
+        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":1}",
+          "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"b\",\"ip\":\"192.0.2.2\",\"seq\":2}", MP_AUTO_HOST },
+        { "{\"mode\":\"host\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":1}",
+          "{\"mode\":\"join\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":2}", MP_AUTO_JOIN },
+        { "{\"mode\":\"join\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":1}",
+          "{\"mode\":\"off\",\"port\":7777,\"join_code\":\"a\",\"ip\":\"192.0.2.2\",\"seq\":2}", MP_AUTO_OFF },
     };
     for (unsigned i = 0; i < sizeof restart / sizeof restart[0]; i++) {
         mp_auto_init(&A, 7777);
@@ -62,9 +62,9 @@ int main(void)
 
     /* AutoRelayRestartsAJoinerWhenTheAddressChangesButNotTheHost */
     mp_auto_init(&A, 7777);
-    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"seq\":1}", 0) == MP_AUTO_START && started(MP_AUTO_JOIN, "10.0.0.2", 7777, ""));
+    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"192.0.2.2\",\"seq\":1}", 0) == MP_AUTO_START && started(MP_AUTO_JOIN, "192.0.2.2", 7777, ""));
     MP_CHECK(strcmp(act.state, "connecting") == 0 && strcmp(act.role, "join") == 0);
-    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"10.0.0.3\",\"seq\":2}", 1) == MP_AUTO_START && started(MP_AUTO_JOIN, "10.0.0.3", 7777, ""));
+    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"192.0.2.3\",\"seq\":2}", 1) == MP_AUTO_START && started(MP_AUTO_JOIN, "192.0.2.3", 7777, ""));
 
     /* AutoRelayStartsASessionThatEndedByItselfAgain: e.g. the port was busy */
     mp_auto_init(&A, 7777);
@@ -73,10 +73,10 @@ int main(void)
 
     /* AutoRelayPassesJoinCodeFromControlFile: a pasted address with stray spaces, the default port */
     mp_auto_init(&A, 7777);
-    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\" 10.0.0.2 \",\"seq\":1,\"join_code\":\"s3cret\"}", 0) == MP_AUTO_START);
-    MP_CHECK(started(MP_AUTO_JOIN, "10.0.0.2", 7777, "s3cret") && act.want.invite == 0);
+    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\" 192.0.2.2 \",\"seq\":1,\"join_code\":\"s3cret\"}", 0) == MP_AUTO_START);
+    MP_CHECK(started(MP_AUTO_JOIN, "192.0.2.2", 7777, "s3cret") && act.want.invite == 0);
     mp_auto_init(&A, 7777);
-    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"10.0.0.2\",\"port\":7790.0,\"seq\":0}", 0) == MP_AUTO_START && act.want.port == 7790);
+    MP_CHECK(step("{\"mode\":\"join\",\"ip\":\"192.0.2.2\",\"port\":7790.0,\"seq\":0}", 0) == MP_AUTO_START && act.want.port == 7790);
 
     /* AutoRelayWaitsForInvitationsOnlyWithRoleOffAndTheSteamBoxAndKeepsWaitingOnAReWrite */
     mp_auto_init(&A, 7777);
@@ -98,11 +98,11 @@ int main(void)
     MP_CHECK(step("{\"mode\":\"join\",\"seq\":2,\"steam\":true}", 1) == MP_AUTO_KEEP);
     MP_CHECK(step("{\"mode\":\"join\",\"seq\":3,\"ip\":\"  \"}", 1) == MP_AUTO_KEEP);
     MP_CHECK(step("{\"mode\":\"join\",\"seq\":4,\"ip\":\" Steam \"}", 1) == MP_AUTO_KEEP);
-    MP_CHECK(step("{\"mode\":\"join\",\"seq\":5,\"ip\":\"10.0.0.2\"}", 1) == MP_AUTO_START && started(MP_AUTO_JOIN, "10.0.0.2", 7777, ""));
+    MP_CHECK(step("{\"mode\":\"join\",\"seq\":5,\"ip\":\"192.0.2.2\"}", 1) == MP_AUTO_START && started(MP_AUTO_JOIN, "192.0.2.2", 7777, ""));
 
     /* a host ignores the invitation number and the address; an unknown mode is off without the wait */
     mp_auto_init(&A, 7777);
-    MP_CHECK(step("{\"mode\":\"host\",\"seq\":1,\"invite\":9,\"ip\":\"10.0.0.2\"}", 0) == MP_AUTO_START && act.want.invite == 0 && act.want.where[0] == 0);
+    MP_CHECK(step("{\"mode\":\"host\",\"seq\":1,\"invite\":9,\"ip\":\"192.0.2.2\"}", 0) == MP_AUTO_START && act.want.invite == 0 && act.want.where[0] == 0);
     MP_CHECK(step("{\"mode\":\"lurk\",\"seq\":2,\"steam\":true}", 1) == MP_AUTO_START && act.want.mode == MP_AUTO_OFF && act.want.waits == 0);
 
     MP_CHECK(mp_auto_step(NULL, NULL, 0, &act) == MP_E_ARG && mp_auto_step(&A, NULL, 0, &act) == MP_E_ARG);

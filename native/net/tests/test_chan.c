@@ -363,6 +363,43 @@ static void test_stall(void)
     tick();
     MP_CHECK(M.stalled == 1 && ch.ops->send(&ch, (const uint8_t *)"{}", 2) == MP_OK);
     game_say("", &v);
+
+    /* an ack that comes late, for the message given up, does not move the window of a later one */
+    char late[32];
+    MP_CHECK(ch.ops->send(&ch, big, 6 * PIECE) == MP_OK && M.out_seq != old);
+    snprintf(late, sizeof late, "a%u.%u", (unsigned)old, (unsigned)MP_CH_WINDOW - 1);
+    game_say(late, &v);
+    tick();
+    MP_CHECK(M.out_i == MP_CH_WINDOW && M.out_acked == 0 && M.out_flight);
+    ch.ops->clear(&ch);
+    do
+        game_say("", &v);
+    while (v.count);
+}
+
+/* A control message has no ack: pushed out of the core's ring by MP_CHAN_SLOTS newer messages it is gone and the net part
+ * cannot know. The mod sees its drop count go up and sends the control again (rule in chan.h); twice the same is harmless. */
+static void test_control_again(void)
+{
+    static const char ctl[] = "c9.0/1|{\"mode\":\"off\",\"seq\":9}";
+    view_t v;
+    char s[48];
+    tick();   /* the ring empty: the last acks of the echo may still lie in it */
+    game_say("", &v);
+    uint32_t drop = v.drop, bad = M.bad;
+    game_say(ctl, &v);
+    for (unsigned k = 0; k < MP_CHAN_SLOTS; k++) {
+        snprintf(s, sizeof s, "s%u.0/1|{\"t\":%u}", 300 + k, k);
+        game_say(s, &v);
+    }
+    MP_CHECK(v.drop == drop + 1);
+    tick();
+    MP_CHECK(recv_is(MP_CH_CONTROL, NULL) && M.bad == bad && recv_is(MP_CH_STATE, "{\"t\":7}"));
+    for (int twice = 0; twice < 2; twice++) {
+        game_say(ctl, &v);
+        tick();
+        MP_CHECK(recv_is(MP_CH_CONTROL, ctl + 7) && recv_is(MP_CH_CONTROL, NULL));
+    }
 }
 
 /* ---------- the echo over the channel, game and net part on their own threads ---------- */
@@ -484,5 +521,6 @@ int main(void)
     test_stall();
     test_one_interface();
     test_echo();
+    test_control_again();   /* last: it makes the core drop a message, the others want a drop count of 0 */
     return mp_test_done("test_chan");
 }
