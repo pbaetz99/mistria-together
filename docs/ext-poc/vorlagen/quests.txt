@@ -1,0 +1,54 @@
+# Vorlage quests.txt, ausgefuellt mit Scheibe 1 (Stand 08.12.2026). Ein Block je Quest.
+# Kennung klein, in jeder Datei gleich. Wird von Hand in fiddle/mt_s1/*.toml uebertragen (Zahlen und Texte 1:1).
+# Start: kennt Brief, Gespraech, "nach Quest X", "Questbrett".
+# Etappe N erledigt durch: kennt Gespraech mit ..., Gegenstand abgeben (Zahl), Ort betreten, Material in die Spendenkiste (Liste), beide gemeinsam (Kartenpunkte).
+# Belohnung: Gold einmal in der gemeinsamen Kasse; Gegenstaende und Rezepte einmal je Spielerin; Ansehen einmal gemeinsam.
+
+# quest: mt_s1_road
+Titel: The Road to the Hamlet
+Kurztext: Adeline has found an old road out of town. It is blocked by a landslide, and the hamlet beyond needs help.
+Wer vergibt: Adeline (Brief "An old road", kommt einen Tag nach der Reparatur der Bruecke)
+Start: Brief
+Etappe 1 Ziel: Meet Adeline at the road gate at the edge of town.
+Etappe 1 erledigt durch: Ort betreten (Strip am Stadttor), Szene mt_s1_gate
+Etappe 2 Ziel: Put 20 Stone and 20 Wood into the Donation Box at the landslide, then talk to the Foreman.
+Etappe 2 erledigt durch: Material in die Spendenkiste (20 Stein, 20 Holz, Punkt mt_road_box), dann Gespraech mit der Bauleiterin
+Belohnung: Ansehen 10
+
+# quest: mt_s1_hello
+Titel: Say Hello
+Kurztext: The Elder asks you to greet the three people who keep the hamlet running.
+Wer vergibt: Aelteste (Gespraech mt_s1_hello_offer, sobald die Strasse repariert ist)
+Start: Gespraech
+Etappe 1 Ziel: Talk to the Site Lead, the Grocer and the Elder. It counts when either of you does.
+Etappe 1 erledigt durch: Gespraech mit Bauleiterin, Kraemerin und Aeltester (je einmal, von einer der beiden Spielerinnen)
+Belohnung: 50 Gold, 1 Kristall (zz_mt_kristall), startet mt_s1_together
+
+# quest: mt_s1_herbs
+Titel: Herbs for the Grocer
+Kurztext: The Grocer has run out of herbs for the stew pot.
+Wer vergibt: Questbrett im Dorf (ohne Brett: die Aelteste im Gespraech mt_s1_jobs_offer)
+Start: Questbrett
+Etappe 1 Ziel: Bring 3 Herbs to the Grocer. They grow around the village.
+Etappe 1 erledigt durch: Gegenstand abgeben (3 Kraut, zz_mt_kraut), Gespraech mit der Kraemerin (mt_s1_herbs_turn_in)
+Belohnung: 80 Gold, Rezeptrolle Eintopf (zz_mt_eintopf)
+
+# quest: mt_s1_parcel
+Titel: A Parcel for Adeline
+Kurztext: The Site Lead has a parcel that has to reach Adeline in town.
+Wer vergibt: Questbrett im Dorf (ohne Brett: die Aelteste im Gespraech mt_s1_jobs_offer)
+Start: Questbrett
+Etappe 1 Ziel: Collect the parcel from the Site Lead.
+Etappe 1 erledigt durch: Gespraech mit der Bauleiterin (mt_s1_parcel_give), sie gibt 1 Paket (zz_mt_brot)
+Etappe 2 Ziel: Take the parcel to Adeline in town.
+Etappe 2 erledigt durch: Gespraech mit Adeline in der Stadt (mt_s1_parcel_turn_in), das Paket wird abgegeben
+Belohnung: 60 Gold, Ansehen 5
+
+# quest: mt_s1_together
+Titel: Together at the Well
+Kurztext: The old well only opens for two.
+Wer vergibt: folgt aus mt_s1_hello (Belohnung dort)
+Start: nach Quest mt_s1_hello
+Etappe 1 Ziel: Stand on one plate each at the well. On your own, one plate is enough.
+Etappe 1 erledigt durch: beide gemeinsam (Kartenpunkte platte_1 und platte_2, 4 Sekunden halten; allein genuegt eine Platte). Der Host entscheidet, Fakt mt_s1_done.
+Belohnung: 300 Gold, Ansehen 10, 2 Kristall (zz_mt_kristall)

@@ -1203,3 +1203,18 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Regel: Angeln braucht gehaltenen Druck (0,15 s); Biss-Fenster etwa 0,5 s.
 - Befund: Die Gebietskarte hat keine Wasserfläche (Boden gid 2869), Auswerfen dort geht nicht; Fisch deshalb am Hof-Fluss (Ort 32). Fischtest mit `mp_w_force`.
 - REFINE LATER: Fisch im Gebiet (Wasserebene), natürlicher Fang prüfen, Vogelverhalten, Windows, Samen L10.
+
+## 08.12.2026 – Erweiterung Scheibe 1, Zusammenführung 2, AP7 Einzug, AP5 Dorf-Quests (Zweig spike/ext-slice1, Labor 5)
+
+- Zusammenführung von `spike/slice1-ap1..ap4`, Rauchtest bestanden: `tests/lab/runs/2026-12-08-slice1-merge2.md`.
+- AP7: Figuren, Läden und Weltpunkte stehen im Beispieldorf (`MP_EXT_HOME "zz_mt_dorf"`, Ort 89); Punkte aus einer Tabelle `PT` in `art/gebiete/mt_dorf/make_dorf.py`. Testgebiet `zz_mt_area` bleibt (sonst ändert sich die Fähigkeit `slice1:<LocationId.LEN>`). Bericht `2026-12-08-slice1-ap7.md`.
+- AP5: vier Dorf-Quests, Brett mit Rückfall (Älteste `mt_s1_jobs_offer`), Brief 2 (`mt_s1_letter2`), Herz-Szene über `MIST.request_scene`, gemeinsame Quest an zwei Platten (Fakt `mt_s1_done`). Code in `MpExtStory.gml`. Bericht `2026-12-08-slice1-ap5.md`, Q1 bis Q7 bestanden.
+- Laborbefehle neu: `mp_lab_exs done <quest>` (Quest als erledigt eintragen), `mp_lab_exs status` liefert `l2` = [Anzahl Brief 2, davon mit genommenem Anhang].
+- Regel: Quests aus Mod-Dateien erst in `CONTENT_REGISTRY.quests` schieben (`mp_exs_known_quests`), sonst "Quest does not exist".
+- Regel: Fiddle liest Mod-Dateien doppelt, Listen kommen doppelt an und werden nach `quest_parse_file` gekürzt.
+- Regel: `reset` der Herz-Szene löst sie sofort wieder aus, solange Herzen und Uhrzeit passen; vorher Herzen auf 10 setzen oder außerhalb des Fensters zurücksetzen.
+- Regel: Während der Nachtzusammenfassung keine E-Taste und keine Laboraufrufe senden (b schlief doppelt, a hing auf "Waiting for ...").
+- Regel: Nach einem Tageswechsel genau einmal E; `nextday` nur aus dem Haus (goto 66).
+- Befund: Getrennte Einzel-Fertigstellung von `together` wird nicht nachgeholt, naiver Fix zahlt die gemeinsame Kasse doppelt.
+- REFINE LATER: Nachholen der gemeinsamen Quest nach Wiederverbinden; Platten-Aussehen; Q6-Ortsbedingung messen; Brett nur im Dorf zeigen; Vorlagen von einem Werkzeug lesen lassen; Windows; dritte Spielerin.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-merge2`.

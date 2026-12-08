@@ -131,10 +131,10 @@ function mp_exfg_face(_inst) {
 function mp_exfg_talk(_fid, _inst = undefined) {
     if !ari_can_talk() || global.mp_exfg.talk != undefined { return "cannot"; }
     mp_exfg_face(_inst);
-    var _key = "mt_s1_" + _fid + "_talk_" + mp_exfg_tier(mp_exfg_hp(_fid));
-    global.mp_exfg.talk = { fid: _fid };
+    var _key = mp_exs_talk_key(_fid) ?? ("mt_s1_" + _fid + "_talk_" + mp_exfg_tier(mp_exfg_hp(_fid))); // a story conversation wins (MpExtStory.gml)
+    global.mp_exfg.talk = { fid: _fid, key: _key };
     mp_exfg_conv(_key, function(_d) {
-        var _fid = global.mp_exfg.talk.fid, _pts = 0;
+        var _fid = global.mp_exfg.talk.fid, _k = global.mp_exfg.talk.key, _pts = 0;
         global.mp_exfg.talk = undefined;
         if _d.conversation_name != undefined && _d.prompt_index_selected != undefined { T2R.write(mp_exfg_k(_fid, "choice"), _d.prompt_index_selected + 1); }
         if mp_exfg_fact(mp_exfg_k(_fid, "td"), -1) != total_days() { // the first talk of a day counts
@@ -142,6 +142,7 @@ function mp_exfg_talk(_fid, _inst = undefined) {
             _pts = 10; mp_exfg_hp_add(_fid, _pts);
         }
         mp_exfg_note(_fid, _pts);
+        try { mp_exs_after_talk(_fid, _k); } catch (_e) { mp_exfg_log("story", _e); }
     });
     return _key;
 }
