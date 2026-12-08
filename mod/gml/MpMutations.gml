@@ -428,6 +428,7 @@ function mp_events_reset() {
 }
 
 // What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays).
+// A partner of another ext is no partner (mp_read_state leaves global.mp_partner undefined), so she gets no events: they name locations and items by number.
 function mp_ev_out() {
     return (global.mp_partner == undefined) ? [] : global.mp_ev_queue;
 }
