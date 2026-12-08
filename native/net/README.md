@@ -65,6 +65,28 @@ bietet das eigene Bündel dem Partner an. **Installieren gehört nicht hierher**
   Ein laufendes Relay (nur Format 1) lehnt Format 2 mit „unsupported manifest format“ ab: Bündel für das Netzteil erst anbieten,
   wenn beide Seiten es lesen.
 
+## Datenpakete (`snapshot.*`, `crash.*`, `diag*.c`, `report_int.h`; Plan S13)
+
+Weltkopie, Absturzbericht und Diag-Bericht (Paketart 5) wie im C#-Relay, mit denselben Bytes, Dateinamen und Raten. Noch nicht
+an die Sitzung angeschlossen (S17); der Besitzer legt die Zustände einmal an (`mp_crash_rep` rund 513 KiB, `mp_diag` rund
+800 KiB, Arbeitspuffer für Partnerberichte `MP_DIAG_PARTNER_WORK`), nie auf einem Stack.
+
+- `snapshot.c`: Empfänger (`SnapshotReceiver.cs`) und Host-Seite (`RelayHost.SendSnapshot`). Grenze 64 MiB je Datei auf beiden
+  Seiten, Stücke von 900 Byte, der Host liest die Dateien stückweise.
+- `crash.c`: `CrashReporter`, `CrashReportStore`, `IntervalGate`. Im Prozess gibt es keinen Bericht im Moment des Absturzes: der
+  Netzteil stirbt mit dem Spiel, findet `error_log.json` beim nächsten Start und schickt den Bericht in der nächsten Sitzung.
+- `diag.c` (Berichte, Ablage, Raten), `diag_text.c` (Text wie C# ihn sieht, Bereinigung), `diag_json.c` (JSON wie
+  System.Text.Json es schreibt). Die Auswertung von `log.txt` und Mod-Log läuft nur im Netzthread, je Blick höchstens 256 KiB.
+  Bereinigt wird wie im Relay (Benutzername, Heimpfade auch mit Leerzeichen, IPv4, SteamID, `ip` und `join_code`), dazu
+  Figur-Schlüssel `s:` + 32 Hex-Zeichen und das Salz (`docs/PLAN-HOSTSAVE.md` Abschnitt 3). Abweichungen und Abkürzungen
+  stehen im Kopf von `diag.h`.
+- Vergleich mit dem Relay: `tests/golden/diag.txt` erzeugt das Relay selbst (`tests/golden/gen/DiagGolden.cs`, Aufruf wie oben:
+  `cd tests/golden/gen && dotnet run -c Release`). `tests/test_snapshot.c`, `test_crash.c`, `test_diag.c` vergleichen Pakete,
+  Dateinamen, Zustandsdateien, Bereinigung und ganze Berichte Byte für Byte; `fuzz/fuzz_diag.c` ist das Fuzz-Ziel für Paketart 5.
+- Windows: Die drei Tests stehen nicht in `WTESTS`. Von Hand: `make build/win/bin/test_diag.exe` (ebenso `test_crash`,
+  `test_snapshot`) und unter Wine starten wie `make test-win` es tut.
+- Offen: der Bericht `env` (Laptop-Zustand des Joiners, im Relay seit S55) wird hier nur abgelegt, nicht erzeugt.
+
 ## Gemeinsame Header: `mpnet.h` und `session.h`
 
 Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in einem eigenen kleinen Merge und zieht

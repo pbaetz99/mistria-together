@@ -369,8 +369,8 @@ int mp_crash_init(mp_crash_rep *c, const mp_report_env *env)
         return MP_E_LIMIT;
     memset(c, 0, offsetof(mp_crash_rep, pkt));
     c->env = *env;
-    strcpy(c->mp_dir, env->mp_dir);
-    strcpy(c->data_dir, env->data_dir);
+    memcpy(c->mp_dir, env->mp_dir, strlen(env->mp_dir) + 1);
+    memcpy(c->data_dir, env->data_dir, strlen(env->data_dir) + 1);
     c->env.mp_dir = c->mp_dir;
     c->env.data_dir = c->data_dir;
     return MP_OK;

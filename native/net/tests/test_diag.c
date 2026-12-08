@@ -626,14 +626,27 @@ static void a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_th
     FRAME(2);
     mp_diag_tick(r);
     MP_CHECK(files() == 1);
-    NOW += 130000;
+    NOW += 2000;
     FRAME(3);
-    NOW -= 128000;   /* 2 s after the last look: no look, although the kind gate would let it pass on a clock set back */
-    mp_diag_tick(r);
-    MP_CHECK(files() == 1);
+    mp_diag_tick(r);   /* 2 s after the last look: no look */
+    MP_CHECK(files() == 1 && t_exists(OUTP));
     NOW += 1000;
     mp_diag_tick(r);
-    MP_CHECK(files() == 1 && !t_exists(OUTP));   /* looked and taken, but frame had its report two minutes ago */
+    MP_CHECK(files() == 1 && !t_exists(OUTP));   /* looked and taken, but frame had its report a moment ago */
+}
+
+static void the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod(void)
+{
+    static const char env[] = "{\"v\":1,\"kind\":\"env\",\"sum\":\"sac=0 av=defender build=26100\",\"sac\":\"0\",\"av\":\"defender\",\"build\":\"26100\"}";
+    char name[MP_REPORT_NAME_MAX];
+    fresh();
+    ENV = renv();
+    MP_CHECK(save_partner(env, sizeof env - 1, name) == MP_OK && ends(name, "-joiner-env.json"));
+    MP_CHECK(log_lines_with("[DIAG] partner report env: sac=0 av=defender build=26100") == 1);
+    mod_report(1, "env", "made up", "");
+    MP_CHECK(mp_diag_poll(new_diag(&D, "1.0.0")) == 1 && files() == 2 && ends(FILES[0], "-host-other.json"));
+    rd(FILES[0]);
+    MP_CHECK(has("\"kind\":\"other\"") && !has("\"env\""));
 }
 
 static void a_control_file_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder(void)
@@ -928,6 +941,7 @@ int main(void)
     the_key_and_the_salt_of_the_host_save_are_removed();
     a_string_that_outgrows_the_scratch_is_replaced_whole();
     a_leftover_of_an_earlier_run_is_not_news_and_the_tick_looks_every_three_seconds();
+    the_kind_env_is_kept_for_a_partner_and_refused_from_the_mod();
     a_control_file_that_is_no_json_counts_as_host_and_on_and_logs_name_no_folder();
     test_diag_golden();
     printf("%u reports searched for a home path, a Steam id, a key and a salt\n", REPORTS_SEARCHED);

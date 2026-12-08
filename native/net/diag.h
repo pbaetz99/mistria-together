@@ -21,6 +21,10 @@
  * shortcut: a game log line is looked at up to MP_DIAG_LINE_RAW bytes (ERROR/WARN further right is not seen), the mod log
  * tail is read once per poll, a sum that is an object or a list is empty in the last-resort report (the relay prints it).
  *
+ * The kind "env" (the laptop state the joiner's relay reports since S55) is known to the store, so a partner's env report
+ * keeps its name; a report of the mod that calls itself "env" becomes "other", as in the relay. Making that report here (the
+ * probe for Smart App Control, antivirus and Windows build) is not part of this file yet.
+ *
  * README rules: no malloc (mp_diag is about 800 KiB, the owner allocates it once, never on a stack), no recursion (JSON is
  * walked with a depth counter, at most MP_DIAG_JSON_DEPTH), bounded loops, mp_err.h codes. One thread calls everything, the
  * net thread: a poll reads at most MP_DIAG_GAME_READ bytes of log.txt, MP_MAX_CRASH_PART_BYTES of the mod log and
@@ -46,7 +50,7 @@
 #define MP_DIAG_SEEN_LINES  512u
 #define MP_DIAG_TAKEN       256u
 #define MP_DIAG_MOD_REPORTS 8u                  /* the last reports of one diag_out.json that are taken */
-#define MP_DIAG_KINDS       8u                  /* frame hitch tick mod_error game_error game_warn relay_state other */
+#define MP_DIAG_KINDS       9u                  /* frame hitch tick mod_error game_error game_warn relay_state env other */
 
 typedef struct mp_diag_env {
     mp_report_env r;
