@@ -164,6 +164,24 @@ function mp_npc_jumps(_lp, _to) {
     return _it.items.get(0).start_location.location_id != _lp.location_id;
 }
 
+// Where the end of following puts a villager, its next walk starts: not on a cell the game's local path finding counts as taken there
+// (a start inside a blocked area fails, par_NPC.gml:174 "cannot get to their destination", lab S33a). Off grid and door/edge as above.
+// shortcut: any taken cell, also a seat's edge cell a walk can leave; such an end is placed like the game instead (a small jump).
+function mp_npc_start_ok(_x, _y) {
+    return mp_npc_spot_ok(_x, _y) && !PATHFINDING.get_local_position_is_taken(_x div 8, _y div 8);
+}
+
+// The values of a write that come from the partner (host rows and probes, a hold) are ones the game can take: a known room, arrived 0/1,
+// a schedule name, numbers for a spot, a cardinal 0-3 (any other stops the game, NpcAnimationHandler.gml:100), an animation name.
+function mp_npc_arg_ok(_op, _a) {
+    if _a == undefined || _op == MP_NPC_OP_RELEASE || _op == MP_NPC_OP_HOLD { return true; } // a hold's spot is made a number in mp_npc_on_hold
+    if _op == MP_NPC_OP_PLACE {
+        return is_real(_a.loc) && _a.loc >= 0 && _a.loc < LocationId.LEN && (_a.ar == 0 || _a.ar == 1) && (is_string(_a.nm) || _a.nm == 0);
+    }
+    return is_real(_a.loc) && is_real(_a.ax) && is_real(_a.ay) && is_real(_a.bx) && is_real(_a.by)
+        && is_real(_a.c) && _a.c == floor(_a.c) && _a.c >= 0 && _a.c < Cardinal.LEN && (_a.an == undefined || is_string(_a.an));
+}
+
 function mp_npc_guard(_g, _i, _why) {
     _g.guard++;
     _g.gwhy = string(_i) + " " + _why;
@@ -185,6 +203,13 @@ function mp_npc_drop(_obj) {
 function mp_npc_do(_st, _i, _op, _a) {
     var _g = mp_npc_g();
     if _op != MP_NPC_OP_RELEASE && !mp_npc_open(_st) { _g.shut++; return false; }
+    if !mp_npc_arg_ok(_op, _a) { // not written and not tried again: the next row or probe of the host brings new values
+        mp_npc_guard(_g, _i, "partner value the game cannot take");
+        if _op == MP_NPC_OP_FOLLOW { mp_npc_forget(_st, _i); }
+        if _op == MP_NPC_OP_PLACE && _st.want[_i] == _a { _st.want[_i] = undefined; }
+        _g.no[_op]++;
+        return false;
+    }
     var _ph = mp_npc_phase(_st, _i);
     if _ph != MP_NPC_RAUS && _ph != MP_NPC_REIN { _g.wait[_i] = -1; }
     var _ok = false;
@@ -196,8 +221,8 @@ function mp_npc_do(_st, _i, _op, _a) {
         }
     } else if _op == MP_NPC_OP_SETPOS {
         if _ph == MP_NPC_RAUM && _a.loc == CURRENT_LOCATION_ID {
-            if mp_npc_spot_ok(_a.bx, _a.by) { mp_npc_setpos(_i, _a); _ok = true; }
-            else { mp_npc_guard(_g, _i, "end of following on a door/edge/off-grid spot"); }
+            if mp_npc_start_ok(_a.bx, _a.by) { mp_npc_setpos(_i, _a); _ok = true; }
+            else { mp_npc_guard(_g, _i, "end of following on a door/edge/off-grid/taken spot"); }
         }
     } else if _op == MP_NPC_OP_HOLD { _ok = mp_npc_hold_apply(_a, _ph); }
     else if _op == MP_NPC_OP_RELEASE { mp_npc_release(_a, _ph); _ok = true; }
@@ -317,7 +342,8 @@ function mp_npc_on_hold(_ev, _pid) {
         } else if _i >= 0 {
             _st.holds[_i].ends = current_time() + MP_NPC_HOLD_MS;
         } else {
-            array_push(_st.holds, { n: _n, ends: current_time() + MP_NPC_HOLD_MS, sx: _ev[$ "x"] ?? 0, sy: _ev[$ "y"] ?? 0, dummy: false, over: false });
+            var _sx = _ev[$ "x"], _sy = _ev[$ "y"]; // the speaker's spot only turns the villager: anything but numbers faces it the default way
+            array_push(_st.holds, { n: _n, ends: current_time() + MP_NPC_HOLD_MS, sx: is_real(_sx) ? _sx : 0, sy: is_real(_sy) ? _sy : 0, dummy: false, over: false });
             _st.n_hold++;
             mp_npc_holds_tick(_st);
         }
