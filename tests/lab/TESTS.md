@@ -2381,3 +2381,5 @@ Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer f
 
 ### Rückfall B2 (Labor 4, beide Spiele in der Welt, Konfig von b: beide Regeln aus)
 - LS1 grün (b `rule` an, `own` aus, `copy` vom Host). LS2 grün (vier Umschaltungen, jedes Mal bei der ersten Messung nach 1 s `seen` = `seq`). LS7 grün (Regel aus: 30 s ohne Fenster; an: Fenster; „Play alone“: `solo` bei b, Szene `repair_the_bridge_pt_2` nur bei b: „Running mist scene“ b 1, a 0, `seen` und `fact` 1 auf beiden). Rauchtest I9: Beitritt über Rolle und Relay (nicht über die Titel-Knöpfe), Weltkopie angenommen (zweimal; auf `bbff798` ohne B2 ebenso, Stand des Labors einen Tag zurück), Laufen (`tx` 100 → 118), Menü, eine Szene, keine neue ERROR-Zeile (nur `steam.rs:46`), kein `[MT] progress`.
+
+Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren.

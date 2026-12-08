@@ -541,14 +541,16 @@ function mp_lab_lobby_do(_what, _a = "", _b = "") {
 // "a": .., "b": ..}, answered in lab_title_out.json (result, the title automaton, the other player's title state, the role).
 function mp_lab_title_poll() {
     var _rt   = __mt_runtime();
+    if (_rt[$ "lab"] != true) { return; } // the same gate as the debug agent (MpMenu.gml): a player's game never reads this file
     var _now  = current_time();
     var _last = _rt[$ "lt_at"] ?? -1000;
     if (_now - _last < 1000 && _now >= _last) { return; }
     _rt.lt_at = _now;
     var _f = mp_dir() + "/lab_title.json";
     if (!file_exists(_f)) { return; }
-    var _c = json_parse(read_text_file(_f));
-    file_delete(_f);
+    var _txt = read_text_file(_f);
+    file_delete(_f); // before the parse: a broken file must not throw again every second
+    var _c = json_parse(_txt);
     var _op  = string(_c[$ "op"]);
     var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? ""));
     save_text_file(mp_dir() + "/lab_title_out.json", json_stringify({ op: _op, result: _res, role: mt_role(), title: global[$ "mp_lobby_title"],
