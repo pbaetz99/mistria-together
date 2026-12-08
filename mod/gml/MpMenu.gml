@@ -182,7 +182,7 @@ function mt_toggle_npc_sync() {
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
-// Own title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
+// Custom title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
 function mt_title_art_enabled() {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
