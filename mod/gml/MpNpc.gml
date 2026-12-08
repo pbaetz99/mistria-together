@@ -171,15 +171,20 @@ function mp_npc_start_ok(_x, _y) {
     return mp_npc_spot_ok(_x, _y) && !PATHFINDING.get_local_position_is_taken(_x div 8, _y div 8);
 }
 
-// The values of a write that come from the partner (host rows and probes, a hold) are ones the game can take: a known room, arrived 0/1,
-// a schedule name, numbers for a spot, a cardinal 0-3 (any other stops the game, NpcAnimationHandler.gml:100), an animation name.
+// The values of a write that come from the partner are ones the game can take: a host row a known room, arrived 0/1 and a schedule name.
+// A probe sample is checked where it comes in (mp_npc_probe_ok: once per sample, not in every frame of following); a hold's spot is made
+// a number in mp_npc_on_hold.
 function mp_npc_arg_ok(_op, _a) {
-    if _a == undefined || _op == MP_NPC_OP_RELEASE || _op == MP_NPC_OP_HOLD { return true; } // a hold's spot is made a number in mp_npc_on_hold
-    if _op == MP_NPC_OP_PLACE {
-        return is_real(_a.loc) && _a.loc >= 0 && _a.loc < LocationId.LEN && (_a.ar == 0 || _a.ar == 1) && (is_string(_a.nm) || _a.nm == 0);
-    }
-    return is_real(_a.loc) && is_real(_a.ax) && is_real(_a.ay) && is_real(_a.bx) && is_real(_a.by)
-        && is_real(_a.c) && _a.c == floor(_a.c) && _a.c >= 0 && _a.c < Cardinal.LEN && (_a.an == undefined || is_string(_a.an));
+    if _a == undefined || _op != MP_NPC_OP_PLACE { return true; }
+    return is_real(_a.loc) && _a.loc >= 0 && _a.loc < LocationId.LEN && (_a.ar == 0 || _a.ar == 1) && (is_string(_a.nm) || _a.nm == 0);
+}
+
+// A probe row [i, x, y, cardinal, (animation)]: a villager, numbers for the spot, a cardinal 0-3 (any other stops the game,
+// NpcAnimationHandler.gml:100), an animation name.
+function mp_npc_probe_ok(_r) {
+    if !is_array(_r) || array_length(_r) < 4 || !mp_npc_valid(_r[0]) || !is_real(_r[1]) || !is_real(_r[2]) { return false; }
+    var _c = _r[3];
+    return is_real(_c) && _c == floor(_c) && _c >= 0 && _c < Cardinal.LEN && (array_length(_r) < 5 || is_string(_r[4]));
 }
 
 function mp_npc_guard(_g, _i, _why) {
@@ -203,10 +208,9 @@ function mp_npc_drop(_obj) {
 function mp_npc_do(_st, _i, _op, _a) {
     var _g = mp_npc_g();
     if _op != MP_NPC_OP_RELEASE && !mp_npc_open(_st) { _g.shut++; return false; }
-    if !mp_npc_arg_ok(_op, _a) { // not written and not tried again: the next row or probe of the host brings new values
+    if !mp_npc_arg_ok(_op, _a) { // not written and not tried again: the host's next row of this villager brings new values
         mp_npc_guard(_g, _i, "partner value the game cannot take");
-        if _op == MP_NPC_OP_FOLLOW { mp_npc_forget(_st, _i); }
-        if _op == MP_NPC_OP_PLACE && _st.want[_i] == _a { _st.want[_i] = undefined; }
+        if _st.want[_i] == _a { _st.want[_i] = undefined; }
         _g.no[_op]++;
         return false;
     }
@@ -622,7 +626,10 @@ function mp_npc_ingest_p(_st, _np) {
         var _seen = (_pr[1] == 1) ? array_create(NpcId.LEN, false) : undefined;
         for (var _j = 0; _j < array_length(_pr[2]); _j++) {
             var _r = _pr[2][_j];
-            if !is_array(_r) || array_length(_r) < 4 || !mp_npc_valid(_r[0]) { continue; }
+            if !mp_npc_probe_ok(_r) {
+                if is_array(_r) && array_length(_r) > 0 && mp_npc_valid(_r[0]) { mp_npc_guard(mp_npc_g(), _r[0], "partner value the game cannot take"); }
+                continue;
+            }
             if _seen != undefined { _seen[_r[0]] = true; }
             if !mp_npc_spot_ok(_r[1], _r[2]) { mp_npc_guard(mp_npc_g(), _r[0], "sample on a door/edge/off-grid spot ignored"); continue; }
             var _f = _st.fol[_r[0]];
