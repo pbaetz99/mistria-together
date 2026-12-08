@@ -2,6 +2,14 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 08.12.2026 – stab/5.5: Joinerin-Uhr nach Rückgang des Hosts auf früheren Spielstand
+
+- Fehler (joiner-clock-held-after-host-reload): Lädt der Host einen früheren Stand desselben Tages, hielt `mp_clk_hold` die Uhr der Joinerin, bis seine Zeit ihre eingeholt hatte (bis etwa 20 Spielstunden). Rot im Labor 8: Host 60 502 -> Laden -> 36 268, Joinerin blieb 60 795 über 60 s.
+- Ursache: Die Halte-Regel ("nie zurück", 07.12.) kann einen Host-Ladevorgang nicht von einem veralteten Text oder einem Host-Menü unterscheiden.
+- Fix (`mp_read_state`, MpManager.gml): Fällt `clk` des Hosts gegenüber seinem letzten Text um mehr als `MP_CLOCK_BACK` (5 Spielminuten; Hosts Uhr geht sonst nie zurück, veraltete Texte sind Sekunden alt), setzt sie `CLOCK.time` direkt zurück (wie `mp_joiner_day_tick`) und löst den Halt.
+- Grün: Wiederholung 36 724/36 681 gleich nach dem Laden, danach beide laufen (39 000/38 995). Nachbar: Host-Uhr 20 s eingefroren, Joinerin hält (Rückwärtsschritte `back_n` 0 über 1 770 Bilder), danach läuft sie mit. hotfix=false (kein Absturz, kein Datenverlust).
+- Nicht geprüft: Joinerin, die mit späterer Zeit als der Host neu beitritt (kein vorheriger Host-Text, Halt bleibt), Tagesrückgang des Hosts.
+
 ## 08.12.2026 – stab/5.5: Szenen-Takt nach Relay-Abriss der Joinerin
 
 - Fix in `MpIntro.gml`: iadv-Schritte der Partnerin werden in `global.mp_scene.pend` gesammelt und im Lockstep-Tick einzeln angewendet (`mp_scene_drain_adv`), statt nur beim Eintreffen. Regel: Ereignisse, die ein Fenster nur einzeln annimmt, nie beim Eintreffen anwenden und sonst verwerfen. Labor 8 grün, Bericht `tests/lab/runs/2026-12-08-stab55.md`.
