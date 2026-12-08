@@ -44,7 +44,7 @@ make DEPOT=<Ordner>  # Ordner mit der echten steam_api64.dll; Vorgabe ~/.cache/m
   der echten DLL. Ohne Depot sagt die Ausgabe, dass nur gegen die 26 Importe geprüft wurde (reicht nicht zum Ausliefern).
 - `make test` läuft in `build/t/` (Spielordner-Platzhalter). Auf Windows dieselben Dateien von Hand starten:
   `FieldsOfMistria.exe real|marker|callbacks|shutdown|rollback|load`, `harness.exe foreign`, `lab\FieldsOfMistria.exe fake`,
-  `measure\FieldsOfMistria.exe measure`, `depot\harness.exe forwarders`; Rückgabewert = Zahl der fehlgeschlagenen Prüfungen.
+  `measure\harness.exe foreign`, `measure\FieldsOfMistria.exe measure`, `depot\harness.exe forwarders`; Rückgabewert = Zahl der fehlgeschlagenen Prüfungen.
 
 ## 1. mingw-w64 (ungetestet, Stand vor S10b)
 
