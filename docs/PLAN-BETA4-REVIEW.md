@@ -165,7 +165,7 @@ L etwa 1 Woche, XL mehr. Reihenfolge = empfohlene Reihenfolge.
 | K9 | Labor-Helfer: kaputten Partnerzustand einschleusen (`x` als String), damit `mp_map_think`-catch und B12 reproduzierbar sind | tools / MpLab | S | B12, MM8 ohne Handarbeit an remote.json |
 | K10 | `text_input_popup`-Abbruch bei Einladung: Datei und `inv_seen` zurücksetzen, sonst kommt das Popup bis zur nächsten Einladung nicht wieder | steaminvite / MpInvite | S | Einladung, Abbrechen, Co-op-Menü zeigt sie weiterhin |
 | K11 | `Program.cs NewInvitedClient` testbar machen (F4 Relay-Seite hat keinen Test) | relay | S | Unit-Test grün |
-| K12 | `deulo_mp_backup_due`: Save im ersten Frame nach der Blende prüfen; wenn zu früh, Marker nur bei Erfolg (heute: keine Wiederholung) | titlecoop / MpBoot | S | TC3-Logzeile „hard save written“ mit gültiger Datei |
+| K12 | `mt_backup_due`: Save im ersten Frame nach der Blende prüfen; wenn zu früh, Marker nur bei Erfolg (heute: keine Wiederholung) | titlecoop / MpBoot | S | TC3-Logzeile „hard save written“ mit gültiger Datei |
 | K13 | `PLAN-STARDEW-PARITY.md` fortschreiben (Tab-Tönung des Markers, diese Liste) | docs | S | – |
 
 ### C. Fehlende Features (nach Wert durch Aufwand)

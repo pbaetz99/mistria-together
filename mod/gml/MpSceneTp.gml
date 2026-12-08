@@ -26,8 +26,8 @@ function mp_scene_tp_waiting() {
 // The partner's numbers are checked here, before they reach the taxi.
 function mp_scene_tp_can_go(_p) {
     var _loc = _p[$ "location_id"];
-    if (!deulo_mp_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return false; }
-    if (!deulo_mp_is_number(_p[$ "x"]) || !deulo_mp_is_number(_p[$ "y"])
+    if (!mt_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return false; }
+    if (!mt_is_number(_p[$ "x"]) || !mt_is_number(_p[$ "y"])
         || _p.x < 0 || _p.y < 0 || _p.x > MP_SCENETP_COORD_MAX || _p.y > MP_SCENETP_COORD_MAX) { return false; }
     if (_p[$ "swd"] == true || _loc == LocationId.Dungeon || is_dungeon_room(LOCATIONS[_loc].gm_room)) { return false; }
     return !(_loc == LocationId.DeepWoods && !world_mod_enabled(WorldMod.ThornyStairs));
@@ -35,7 +35,7 @@ function mp_scene_tp_can_go(_p) {
 
 function mp_scene_tp_place(_loc) {
     // the partner's number, unchecked on the text-only path
-    if (!deulo_mp_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return deulo_mp_str("scene_tp_place_unknown"); }
+    if (!mt_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return mt_str("scene_tp_place_unknown"); }
     var _l = LOCATIONS[_loc];
     if (_loc == LocationId.Farm || _l.map_location == LocationId.Farm) { return string(ARI.farm_name); }
     var _n = (_l.name != undefined) ? local_get(_l.name) : undefined;
@@ -43,15 +43,15 @@ function mp_scene_tp_place(_loc) {
         var _h = LOCATIONS[_l.map_location];
         _n = (_h != undefined && _h.name != undefined) ? local_get(_h.name) : undefined;
     }
-    return (_n == undefined || _n == "MISSING NAME") ? deulo_mp_str("scene_tp_place_unknown") : string(_n);
+    return (_n == undefined || _n == "MISSING NAME") ? mt_str("scene_tp_place_unknown") : string(_n);
 }
 
 // Every 30 frames (mp_presence_poll).
 function mp_scene_tp_tick() {
     var _t = global.mp_scene_tp;
     var _p = global[$ "mp_partner"];
-    var _on = deulo_mp_role() != "off" && is_struct(_p) && is_string(_p[$ "sw"]) && _p.sw != "" && _p[$ "zz"] != true
-        && deulo_mp_is_number(_p[$ "location_id"]) && _p.location_id != CURRENT_LOCATION_ID;
+    var _on = mt_role() != "off" && is_struct(_p) && is_string(_p[$ "sw"]) && _p.sw != "" && _p[$ "zz"] != true
+        && mt_is_number(_p[$ "location_id"]) && _p.location_id != CURRENT_LOCATION_ID;
     if (!_on) {
         if (_t.p != undefined) { _t.p.close(); _t.p = undefined; } // her wait ended, or she left
         _t.since = undefined;
@@ -67,15 +67,15 @@ function mp_scene_tp_tick() {
     _t.quiet_until = _now + MP_SCENETP_REMIND_US;
     // A popup pauses the game (and so her clock, MpManager), so it opens once per wait; the reminders are toasts.
     if (_t.shown || !mp_scene_tp_can_go(_p)) {
-        mp_presence_toast_text(deulo_mp_tr("scene_tp_body", [deulo_mp_partner_name(), mp_scene_tp_place(_p.location_id)]));
+        mp_presence_toast_text(mt_tr("scene_tp_body", [mt_partner_name(), mp_scene_tp_place(_p.location_id)]));
         return;
     }
     _t.shown = true;
     // Left (Esc) = later, right (E) = go: a stray Esc never moves her.
     _t.p = mp_presence_popup(
-        deulo_mp_str("scene_tp_title"), deulo_mp_tr("scene_tp_body", [deulo_mp_partner_name(), mp_scene_tp_place(_p.location_id)]),
-        deulo_mp_str("scene_tp_later"), mp_scene_tp_later, undefined,
-        deulo_mp_str("scene_tp_go"), mp_scene_tp_go, undefined);
+        mt_str("scene_tp_title"), mt_tr("scene_tp_body", [mt_partner_name(), mp_scene_tp_place(_p.location_id)]),
+        mt_str("scene_tp_later"), mp_scene_tp_later, undefined,
+        mt_str("scene_tp_go"), mp_scene_tp_go, undefined);
 }
 
 function mp_scene_tp_later() {
