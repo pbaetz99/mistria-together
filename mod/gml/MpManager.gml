@@ -472,6 +472,7 @@ function mp_clk_hold(_on) {
 }
 
 function mp_read_state() {
+    global.mp_ext_partner_ok = undefined; // every reading judges the partner again (MpExt.gml mp_ext_partner_ok); a verdict from an earlier partner must not stand
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
