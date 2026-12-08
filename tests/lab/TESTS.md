@@ -2048,6 +2048,21 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|erro
 - Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
 - Ergebnis 08.12.2026 (s25): Fest-Quest bleibt persönlich (Zustand beider Seiten gemessen, kein Hinweis); die Fest-Quests selbst (Aufgabe 3) warten auf Tor E15.
 
+### S26-TC1 bis S26-TC6 Gemeinsame Zähler und Kronen-Abklingzeit (S26)
+- Hilfe: `mp_lab_qc <q> [n]` (Zähler), `mp_lab_qc_ev` (fremdes Ereignis einspeisen), `mp_lab_qtake <q> [cc]` (annehmen wie der Knopf am Brett: Kronen-Auftrag setzt die Abklingzeit auf 7),
+  `mp_lab_cc [n]` (Abklingzeit lesen, mit n setzen), `mp_lab_qstat <q>` (jetzt mit `cc`), `mp_lab_qreset <q>` auf beiden und dann etwa 6 s warten, bevor `qtake` kommt (sonst hat die Abfrage das Verschwinden nicht gesehen und schickt keinen Start).
+  Quest mit fünf Monstern: `malicious_mimics` (Ziel 5), mit zwanzig: `green_sapling_surprise`. Tageswechsel: Host `clock jump 25 55`, danach beide `Escape` und `e` abwechselnd, bis `cal` steigt (ein Aufstiegsfenster am Tagesende braucht `Escape`).
+- S26-TC1: a nimmt `malicious_mimics` an, b erhöht ihren Zähler um 3 (`mp_lab_qc malicious_mimics 3`), 6 s warten, Tageswechsel. Erwartet: vorher bei beiden `left 2`, nach dem Morgen bei beiden wieder `left 2` (nicht 5), b: `needed = cur + 2`.
+- S26-TC2: Beitrag beider addiert sich: `green_sapling_surprise`, b +8, a +7. Erwartet: `left 12`, dann `left 5` bei beiden; am Morgen `left 5`.
+- S26-TC3: Wiederbeitritt: b-Relay über die PID aus `b/relay.pid` beenden, 8 s warten, b +2 (offline), Relay neu starten, 25 s warten. Erwartet: `left` vorher 5, danach 3 bei beiden (ihr Zuwachs zählt einmal, nicht doppelt).
+- S26-TC4: fremde Werte auf b (`mp_lab_qc_ev q 0 <key> -999999 <left>`): `left` 999 und 1000000000000 ergeben `left 5` (Ziel), -1, falscher Schlüssel, falsche Etappe ändern nichts.
+- S26-TC5: fremde Werte auf a (`… <d> -999999`): `d` -5, 0, falscher Schlüssel, falsche Etappe, unbekannte Quest ändern nichts; `d` 1 senkt `left` um 1; `d` 100000 setzt `left` auf 0 (nie darunter), b folgt.
+- S26-TC6: Kronen-Abklingzeit für beide: beide `mp_lab_cc 0`. (a) b nimmt `crown_request_crops` mit `mp_lab_qtake` an, 5 s warten: `mp_lab_cc` auf a UND b = 7. (b) a nimmt `crown_request_monster_materials` an: b = 7. (c) Gegenprobe: a nimmt `malicious_mimics` oder `request_for_wood` an: beide bleiben 0.
+- FQ2 (Fortschritt der Joinerin aus dem Alleinspiel): a nimmt `request_for_berries_gold` an, b-Relay beenden, b gibt ab (`mp_lab_give wild_berries 5`, `mp_lab_qturnin`), Relay neu starten, 30 s warten. Erwartet: Quest bei a erledigt, Gold gleich.
+- S26-FH (Review-Nachlauf, Figur nach der Weltkopie): `mp_lab_fh_on true` auf b, Figurdatei mit 8 Erlegten (`monsters_killed: {mimic: 8}`, Datei im Datenordner von b), `malicious_mimics` aktiv bei beiden (`left 5`, b `cur 0`). `mp_lab_fh_feed <datei> true known <ep> "" malicious_mimics mimic_needed 5` auf b (läuft wie `mp_world_apply`: `mp_world_apply_figure`). Erwartet: b `cur 8 needed 13 left 5`, a unverändert (`left 5`). Ohne die Nachführung: b `cur 8 needed 5 left 0` (Quest sähe erfüllt aus).
+- Grenze: Hat die Joinerin im Alleinspiel erlegt und das Spiel wurde danach neu gestartet, zählt dieser Zuwachs nicht für den gemeinsamen Zähler (die Weltkopie setzt ihre Basis neu); nie doppelt. Ein Offline-Zuwachs im selben Spielprozess (Relay-Neustart, TC3) zählt einmal, auch wenn danach eine Weltkopie kommt (Ereignis wird vor der Kopie nachgeliefert).
+- Ergebnis 08.12.2026 (Labor 5, Spur s26, zwei echte Spiele): TC6 vor der Änderung rot (a nahm an, b `cc` null; Foto `rot-tc6-a-vor-fix.png`), danach (a), (b), (c) grün; TC1 bis TC5 grün, FQ2 grün. Bericht `runs/2026-12-08-s26.md`.
+
 ### TR1 bis TR4 Offenes Abgabefenster, Partner rückt die Quest weiter (S25)
 - Hilfe: `mp_lab_qopen <q>` hält das lebende Quest-Objekt wie ein offenes Abgabefenster, `mp_lab_qclick` löst später die Abgabe darauf aus, `mp_lab_qstat <q>` liest Gold, Etappe, aktiv, erledigt.
 - TR1: Quest mit zwei Etappen aktiv. b öffnet (`qopen`), a gibt Etappe 0 ab, b klickt (`qclick`). Erwartet: Etappe 1 bleibt Etappe 1, nichts wird übersprungen, kein Fenster „abgeschlossen“, Probe `quest_stale` 1.

@@ -677,7 +677,22 @@ function mp_lab_qturnin(_q) {
 // handle_progress_output). qstat: where the quest stands and the purse.
 function mp_lab_qstat(_q) {
     var _aq = QUEST_LOG.active.get(_q);
-    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold };
+    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold, cc: ARI.crown_cooldown };
+}
+
+// S26: accept quest _q like the board's accept button does (QuestLogMenu.gml:384-390): start it, and a crown request sets the
+// crown cooldown to 7. The console's "quest start" skips that line. _cc >= 0 first sets the cooldown (-1 leaves it).
+function mp_lab_qtake(_q, _cc = -1) {
+    if (_cc >= 0) { ARI.crown_cooldown = _cc; }
+    QUEST_LOG.start(_q);
+    if (QUESTS.get(_q).category == QuestCategory.Crown) { ARI.crown_cooldown = 7; }
+    return mp_lab_qstat(_q);
+}
+
+// S26: read the crown cooldown; _v >= 0 sets it first (a case starts from a known value).
+function mp_lab_cc(_v = -1) {
+    if (_v >= 0) { ARI.crown_cooldown = _v; }
+    return ARI.crown_cooldown;
 }
 
 function mp_lab_qopen(_q) {
@@ -1952,6 +1967,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_qg_ev", mp_lab_qg_ev, { description: "feed a p_qg stage event with the stage as given" });
         mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
+        mmapi_debug_register_fn("mp_lab_qtake", mp_lab_qtake, { description: "accept a quest like the board button does (crown request sets the cooldown to 7); arg 2 >= 0 first sets the cooldown" });
+        mmapi_debug_register_fn("mp_lab_cc", mp_lab_cc, { description: "read the crown cooldown; arg >= 0 sets it first" });
         mmapi_debug_register_fn("mp_lab_qreset", mp_lab_qreset, { description: "lab: take a quest out of the book and zero its facts" });
         mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
         mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
@@ -2351,12 +2368,15 @@ function mp_lab_fh_forge(_path, _kind) {
 }
 
 // Stand-in for the world copy of the host: hand a farmhand part to the joiner's apply and report what it set off.
-function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind) {
+// S26: _q/_key/_left (all three) put a host quest-counter "left" into the copy too (progress.qleft), as the copy brings it.
+function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind, _q = "", _key = "", _left = -1) {
     var _f = try_read_json_file(_path, undefined, false);
     if (_kind != undefined && _kind != "") { _f = mp_lab_fh_mutate(_f, _kind); }
     var _part = { farm: "lab", ep: string(_ep), state: string(_state), stale: false, seen: (_seen == true || _seen == "true") };
     if (_state == "known") { _part.fig = _f; }
-    var _r = mt_fh_snapshot_apply({ farmhand: _part });
+    var _snap = { farmhand: _part };
+    if (_q != "") { var _o = {}; _o[$ _key] = _left; var _ql = {}; _ql[$ _q] = _o; _snap.progress = { qleft: _ql }; mp_progress_state().qc = {}; } // as the copy's progress apply sets her base afresh
+    var _r = mp_world_apply_figure(_snap);
     return { ran: _r != undefined, ok: _r == undefined ? undefined : _r.ok, failed: _r == undefined ? undefined : array_length(_r.failed),
              bad: _r == undefined ? undefined : _r.bad, leave: global[$ "mp_fh_leave"], retry: global[$ "mp_fh_retry"],
              ep_applied: global[$ "mp_fh_ep_applied"], role: mt_role() };
