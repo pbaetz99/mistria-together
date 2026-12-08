@@ -1228,3 +1228,11 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - REFINE LATER: Hinweis „same quest step“ wurde nicht fotografiert; Bild QS8 ersetzen.
 - Review 08.12.2026: Befund 2 (stumme Abweisung) behoben: Toast `quest_stale` ("This quest step is already done. Nothing was handed in."), Bild gesehen. Befund 3 (Eingang `st` ungeprüft) behoben: ganze Zahl von 1 bis Etappenzahl, sonst nichts; rot gemessen (1.5, 99999), grün. Befund 1 (Regression) gemessen: QL1, QL3, QL4, Q1, Q2, Q6 grün (`tests/lab/TESTS.md`, TR5/TR6). Befund 4 bleibt REFINE LATER. Offen: Q3, Q4, Q5, Q7, QL2, QL5, QL6, Story-Teil, QS7(a).
 - Hinweis: nach einer Weltkopie beim Wiederbeitritt zeigt ein noch offenes Abgabefenster ebenfalls "already done" (Objekt ersetzt, Etappe gleich); nichts geht verloren.
+
+## 08.12.2026 S05 Szenen-Warten (Zweig v6/s05-szenen, aus release/1.0)
+- TP2b-Fix (Ankunft am Raumausgang) war schon in release/1.0; Labor 7: b landet neben der Wartenden (TP3).
+- Neu: Ausweg „Play alone“ (E15). Nur die Wartende, nie ein Zeitablauf, einmal je Szene; Regel `scene_solo` (Stand-in `mp_scene_rule()`, S51 verdrahtet). `mp_scene_gate` gibt für die gewählte Szene "" zurück; gleiche Ausnahme in `mp_scene_rearm`, `mp_qhold_step`, `mp_scene_due_step`. Kein neues Ereignis: die Historie geht als `cutscene_seen_<id>` zur Partnerin.
+- Regel: Popup-Fenster nie auf den Knopf-Rückruf allein verlassen: Esc kann das Fenster ohne Rückruf schließen; `close_callback` des Fensters setzen (PopupMenu.gml `on_close`).
+- Regel Labor: `mp_lab_scene_rule` nimmt `on`/`off`, nicht `true`/`false`; der Labor-Auslöser wird nach „Play alone“ mit einem zweiten `mp_lab_trigger` neu gesetzt.
+- REFINE LATER: Teleport-Fenster („Later“) ebenfalls mit `close_callback` absichern; Rendezvous mit echtem Bewohner testen; Regel `scene_solo` in den Lobby-Block (S51).
+- Bericht: `tests/lab/runs/2026-12-08-s05.md`, Fälle SW1 bis SW8 in `tests/lab/TESTS.md`.

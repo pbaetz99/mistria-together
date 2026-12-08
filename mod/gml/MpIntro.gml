@@ -28,6 +28,7 @@ function mp_scene_new_state() {
         f: 0, conn_f: 0, conn: false,
         sc: "", line: undefined, n: 0, ask: false, skipped: false, want_skip: false,
         wait: "", wait_loc: -1,
+        solo: "", solo_loc: -1, // "Play alone" chosen by the waiting player (MpSceneTp.gml): this scene, this room, starts for her alone
         in_req: false,
         go: undefined,
         hold: undefined,
@@ -121,6 +122,11 @@ function mp_scene_request(_scene) {
     return _ok;
 }
 
+// She chose "Play alone" for this scene here (mp_scene_solo_go): the gate lets it start for her alone.
+function mp_scene_solo_is(_sc) {
+    return global.mp_scene.solo == _sc && global.mp_scene.solo_loc == CURRENT_LOCATION_ID;
+}
+
 // "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner is here,
 // "seen" = played already, nothing starts. In a session there is no start for one player alone: a partner who is
 // away or not connected means "wait" (mp_scene_wait picks how).
@@ -137,6 +143,7 @@ function mp_scene_gate(_sc) {
     // asks without looking at the history (obj_ari.gml:1237-1281), and the joiner's quest stays on this task until
     // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
     if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
+    if mp_scene_solo_is(_sc) { return ""; } // her own choice, never a timer
     var _p = mp_scene_partner();
     return (_p != undefined && mp_scene_partner_here(_p, _sc)) ? "go" : "wait";
 }
@@ -250,8 +257,8 @@ function mp_scene_rearm() {
     if _tr == undefined || mp_scene_trigger_here(_st.wait) { return; }
     var _b = _tr[$ "bbox"] ?? [0, 0, room_width() div 8, room_height() div 8];
     var _inside = point_in_rectangle(obj_ari.x, obj_ari.y, _b[0] * 8, _b[1] * 8, _b[2] * 8, _b[3] * 8);
-    // still inside: only once the partner is here
-    if _inside && mp_scene_gate(_st.wait) != "go" { return; }
+    // still inside: only once the partner is here (or she chose to play alone)
+    if _inside && mp_scene_gate(_st.wait) != "go" && !mp_scene_solo_is(_st.wait) { return; }
     if MIST.check_cutscene_eligible(_st.wait) { MIST.spawn_trigger(_st.wait); }
 }
 
@@ -374,7 +381,7 @@ function mp_qhold_step(_h) {
     if _h.f % MP_QHOLD_POLL_FRAMES != 0 { return; }
     var _p = mp_scene_partner();
     // a scene played here is held until the quest moves on (the host's progress) or she leaves, whoever is here
-    var _go = !mp_scene_played(_h.sc) && _p != undefined && mp_scene_partner_here(_p, _h.sc);
+    var _go = !mp_scene_played(_h.sc) && ((_p != undefined && mp_scene_partner_here(_p, _h.sc)) || mp_scene_solo_is(_h.sc));
     if _go || ARI.end_of_day_status != undefined || !mp_qhold_current(_h) || !mp_scene_in_area(_h.t) { mp_qhold_release(_h); }
 }
 
@@ -467,7 +474,7 @@ function mp_scene_due_step(_b) {
     if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined
         || obj_ari.fsm.current_state_id() != PlayerState.Default { return; }
     var _gate = (mt_role() == "off") ? "go" : mp_scene_gate(_d.sc);
-    if _gate != "go" {
+    if _gate != "go" && !mp_scene_solo_is(_d.sc) {
         if _gate == "wait" && _b.told != _d.sc { _b.told = _d.sc; mp_scene_wait_toast(); } // once per visit
         return;
     }

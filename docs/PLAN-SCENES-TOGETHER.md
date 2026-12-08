@@ -9,6 +9,9 @@ Pfade ab `assets/gml/`), `FID` = Spieldaten der Referenz (`assets/fiddle/`). Zei
 1. In einer Co-op-Sitzung startet keine Zwischensequenz für nur einen Spieler. Wer sie auslöst, sieht „Waiting for <Name> to arrive...“, bis
    beide im Raum sind; dann läuft sie auf beiden einmal. Der Wartende bleibt frei, der andere bekommt das Teleport-Angebot. Es gibt kein
    automatisches Allein-Abspielen, auch nicht ohne Verbindung. Solo-Spiel bleibt, wie es ist.
+   Nachtrag v6/s05 (Tor E15): Ein Knopf „Play alone“ ist der ausdrückliche Ausweg. Nur die Wartende drückt ihn, nie ein Zeitablauf, einmal je Szene; der Host
+   kann ihn mit der Regel `scene_solo` abschalten. Die Szene läuft dann nur bei ihr (`mp_scene_solo_is` in `MpIntro.gml`, Fenster in `MpSceneTp.gml`), die
+   Szenen-Historie erreicht die Partnerin als gewohnter Fakt `cutscene_seen_<id>`: für sie startet sie nie noch einmal.
 2. Quests werden gemeinsam erledigt: ein Questbuch, gemeinsamer Fortschritt je Etappe, ein Abschluss, Gegenstände für beide, Gold einmal,
    der Host entscheidet bei Zählern und gleichzeitigen Abgaben.
 

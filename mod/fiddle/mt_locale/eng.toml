@@ -149,6 +149,13 @@ scene_tp_go            = "Go there"
 scene_tp_later         = "Later"
 scene_tp_place_unknown = "a scene"
 
+# Way out of a scene wait, only for the waiting player ({} = their name, or "Your partner")
+scene_solo_title       = "Play this scene alone?"
+scene_solo_body        = "{} isn't here yet. If you play it alone, they won't see it."
+scene_solo_body_off    = "{} isn't connected. If you play it alone, they won't see it."
+scene_solo_keep        = "Keep waiting"
+scene_solo_go          = "Play alone"
+
 # Status values
 status_solo            = "Playing solo"
 status_relay_off       = "Co-op helper isn't running"

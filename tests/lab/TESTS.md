@@ -2155,3 +2155,41 @@ Hilfe: `mp_lab_crash dry` speichert sofort und gibt die Logzeile zurück, `mp_la
 ### CS5 Verkettung und Kosten
 - Schritte: `error_log.json` eines Absturzes mit dem älteren ohne Notspeicher vergleichen (Schlüssel `context`, `game_state`, `player_state`); Dauer in der Logzeile.
 - Erwartet: Schlüssel gleich plus `emergency_save`; Speichern 0,32 bis 0,36 s; Dialog erscheint danach. Schalter: `crash_save: false` in der Konfig, Neustart, `crash` → `skipped: switched off (config crash_save)`, Slot unverändert.
+
+
+## Szenen-Warten: Ausweg „Play alone“ (v6/s05-szenen, Labor 7, Lauf 08.12.2026)
+Regel: Nur die wartende Spielerin kann die Szene allein spielen, nie ein Zeitablauf, einmal je Szene. Fenster „Play this scene alone?“ erscheint, wenn sie 15 s frei im Raum steht (`MP_SCENESOLO_DEBOUNCE_US`), links „Keep waiting“ (Esc), rechts „Play alone“ (E); nach „Keep waiting“ frühestens nach 180 s wieder. Der Host schaltet den Knopf mit der Regel `scene_solo` ab (bis S51: Stand-in `mp_scene_rule()`, Labor `mp_lab_scene_rule on|off`). Zustand: `mp_lab_intro` (`solo`, `solo_pop`, `rule`, `sc`, `hold`, `wait`), `mp_lab_gate <Szene>`. Der Labor-Auslöser `mp_lab_trigger` wird nach „Play alone“ nicht von selbst neu gesetzt: ein zweites `mp_lab_trigger <Szene>` stellt die Szene an.
+Fotos: `docs/v6/s05/` (im Hauptordner des Projekts). Lauf: `tests/lab/runs/2026-12-08-s05.md`.
+
+### SW1 Kein Knopf ohne Fenster (rot vor der Änderung)
+- Schritte: a steht am Auslöser von `repair_the_bridge_pt_2` und wartet (`mp_lab_unsee` auf beiden, `mp_lab_trigger`), b ist an anderem Ort (Haus oder Hof). 40 s warten, Bildschirmfoto a.
+- Erwartet: nach 15 s bei a das Fenster „Play this scene alone?“ mit „Keep waiting“ und „Play alone“; ohne die Änderung nie (nur Weggehen).
+- Ergebnis 08.12.2026: rot ohne Änderung (`sw1-red-a.png`: a wartet am Hofausgang, kein Fenster, nur Weggehen als Ausweg), grün mit Änderung (`sw1-green-a.png`, `sw7-wait70-a.png`: Fenster mit Name der Partnerin, „Keep waiting“ markiert).
+### SW2 „Play alone“ spielt die Szene nur bei ihr, einmal
+- Schritte: nach SW1 `lab.sh key a e`, danach ein zweites `mp_lab_trigger <Szene>` bei a, mit `e` durchklicken; b in der Zeit untätig. Danach `mp_lab_story <Szene> "" "" ""` und `mp_lab_intro` bei beiden; Log beider Seiten auf „Running mist scene“ zählen.
+- Erwartet: bei a `solo` = Szene, Szene läuft (`sc` gesetzt); bei b `sc` leer, `hold` false; nach dem Ende `seen` true auf beiden, Szene genau einmal bei a und nullmal bei b.
+- Ergebnis 08.12.2026 (Stand nach Fix close_callback): OK. `sc` bei a gesetzt, bei b leer; nach dem Ende `seen` true und `fact` 1 auf a und b, „Running mist scene: repair_the_bridge_pt_2“ je Log: a 1, b 0 (`sw2-alone-start-a.png`).
+### SW3 „Keep waiting“ ist der Standard
+- Schritte: bei offenem Fenster Esc bei a; danach 20 s warten; ein Neustart des Wartens (Regel aus/an) für die Wiederholung.
+- Erwartet: Fenster zu, die Szene bleibt wartend (`sw` unverändert), kein Start; `solo_pop` false; kein neues Fenster vor Ablauf der 180 s.
+- Ergebnis 08.12.2026: FAIL_FIXED. Erste Fassung: Esc schloss das Fenster, aber ohne Knopf-Rückruf; `solo_pop` blieb true und das Fenster kam nie wieder. Fix: `close_callback` des Fensters räumt den Merker (`MpSceneTp.gml`). Danach OK: Esc, `solo_pop` false, `sw` unverändert, `solo` leer, Szene wartet weiter. Hinweis: das Teleport-Fenster („Later“) hat dieselbe Bauart (`mp_scene_tp_later` über den Knopf-Rückruf) und wurde nicht geändert; sein Esc-Verhalten im Mauszeiger-Modus ist nicht untersucht (im Lauf schloss Esc es bei b sauber, `open` false). Die Anzeige der Esc- und E-Symbole an den Knöpfen wechselt mit dem Eingabemodus (`sw6-offline-a.png` mit, `sw7-wait70-a.png` ohne Symbole).
+### SW4 Alle drei Warteformen
+- Schritte: je Form Fenster annehmen und die Szene mit zweitem `mp_lab_trigger` (Auslöser), `mp_lab_due <Szene>` (fällig) bzw. dem Quest-Bereich (`museum_donation_wanted`, `MP_QHOLD_LOC` -7777) starten.
+- Erwartet: Szene läuft bei a, bei b keine Halte; Quest-Etappe und Gold ändern sich einmal auf beiden (nicht doppelt).
+- Ergebnis 08.12.2026: OK in allen drei Formen (Auslöser, fällig, Quest-Bereich). Quest `museum_donation_wanted`: Gold +100 auf beiden, Quest auf beiden erledigt, kein Wiederholen bei b.
+### SW5 Regel aus, Partnerin kommt, Verlassen
+- Schritte: `mp_lab_scene_rule off` bei a: kein Fenster; Regel an, Partnerin kommt in den Raum: Fenster verschwindet, die Szene startet auf beiden (G2); a verlässt den Raum bei offenem Fenster.
+- Erwartet: nie ein Fenster mit Regel aus; mit Partnerin im Raum kein Fenster (`_sc` leer); beim Weggehen schließt das Fenster und `solo` wird gelöscht.
+- Ergebnis 08.12.2026: OK (Fenster erschien einmal fälschlich bei anwesender Partnerin, behoben mit `mp_scene_partner_here`-Prüfung; danach OK).
+### SW6 Partnerin nicht verbunden
+- Schritte: Relay von b beenden, a wartet an einem Auslöser.
+- Erwartet: Fenster mit Text „<Name> isn't connected. If you play it alone, they won't see it.“ (Variante `scene_solo_body_off`; verbunden: „… isn't here yet. …“), „Play alone“ startet die Szene.
+- Ergebnis 08.12.2026: OK (`sw6-offline-a.png`).
+### SW7 Beobachtung: Warten über 60 s ohne Hinweis (alter Hänger)
+- Schritte: a wartet, b frei auf der Farm; 70 s lang beobachten, Bildschirmfoto beider.
+- Erwartet: zu keinem Zeitpunkt Warten ohne Hinweis: b bekommt „Waiting for you“ (nach 5 s), a das Fenster „Play this scene alone?“ (nach 15 s). Ein Warten über 60 s ohne Fenster oder Hinweis wäre ein Fund.
+- Ergebnis 08.12.2026: OK, kein Fund. b: Fenster nach etwa 8 s (`tp.shown` true), a: nach etwa 24 s `solo_pop` true; bei 70 s beide Fenster offen (`sw7-wait70-a.png`, `sw7-wait70-b.png`).
+### SW8 Rendezvous (E15: nur wer drin ist, sieht es)
+- Schritte: `mp_lab_due <Name>_date direct` bei a, b spielt weiter.
+- Erwartet: `*_date` läuft über `run_scene` ohne das Gate (nicht in `MP_DIRECT_SCENES`), b spielt weiter, die Szene hält b nicht an; alle anderen Szenen bleiben gemeinsam.
+- Ergebnis 08.12.2026: nur teilweise geprüft. Der Start ging ohne Gate durch; im Labor warf die Szene (`beach_date`, Bewohner nicht im Raum, `Std.gml:272`), das ist kein Fehler des Mods. Ein Rendezvous mit echtem Bewohner und b im Nachbarraum steht aus (braucht Bewohner im Zielraum, Spieltest).

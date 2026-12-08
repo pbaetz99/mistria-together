@@ -108,3 +108,72 @@ function mp_scene_tp_arrive(_x, _y) {
     obj_ari.y = _spot.y;
     CAMERA.follow_instance_instant(obj_ari);
 }
+
+// ---------------------------------------------------------------- way out of the wait: "Play alone"
+// The player who waits (and only she, never a timer) may choose to play the scene without the partner. The gate then
+// lets it start for her alone (mp_scene_solo_is, MpIntro.gml) through the same three wait forms. Nothing else is sent:
+// the history reaches the partner as the usual "cutscene_seen_" fact, so she never plays it again, and a scene she
+// played alone has no hold on the partner's side (her changes count once, through the normal sync). Leaving the room
+// stays a way out too.
+
+#macro MP_SCENESOLO_DEBOUNCE_US 15000000   // waiting this long (free, standing in the room) before the button shows
+#macro MP_SCENESOLO_REMIND_US   180000000  // "Keep waiting" is asked again after this long, while the same wait lasts
+
+global.mp_scene_solo = global[$ "mp_scene_solo"] ?? { sc: "", since: undefined, quiet_until: 0, p: undefined };
+// The host's rule "scene_solo" (docs/PLAN-LOBBY.md, default on). The lobby block does not carry it yet: until S51 wires it in
+// this is the one place that answers, and the lab sets it (mp_lab_scene_rule).
+global.mp_scene_solo_rule = global[$ "mp_scene_solo_rule"] ?? true;
+
+function mp_scene_rule() {
+    return global.mp_scene_solo_rule == true;
+}
+
+// Every 30 frames (mp_presence_poll).
+function mp_scene_solo_tick() {
+    var _t = global.mp_scene_solo;
+    var _st = global.mp_scene;
+    // her choice ends with its scene: played, or she left the room (or the session is over)
+    if _st.solo != "" && (mt_role() == "off" || !instance_exists(obj_ari) || CURRENT_LOCATION_ID != _st.solo_loc || mp_scene_played(_st.solo)) {
+        _st.solo = "";
+        _st.solo_loc = -1;
+    }
+    var _sc = (mt_role() != "off" && _st.solo == "" && mp_scene_rule()) ? mp_scene_tp_waiting() : "";
+    var _pp = mp_scene_partner();
+    if _sc != "" && _pp != undefined && mp_scene_partner_here(_pp, _sc) { _sc = ""; } // she is here: the scene starts on both, nothing to ask
+    if _sc != _t.sc {
+        if _t.p != undefined { _t.p.close(); _t.p = undefined; } // the wait ended or moved on
+        _t.sc = _sc;
+        _t.since = undefined;
+        _t.quiet_until = 0;
+    }
+    if _sc == "" || _t.p != undefined { return; }
+    if !mp_mar_idle() || mp_presence_blocked() || mp_asleep() { _t.since = undefined; return; }
+    var _now = get_timer();
+    if _t.since == undefined { _t.since = _now; }
+    if _now - _t.since < MP_SCENESOLO_DEBOUNCE_US || _now < _t.quiet_until { return; }
+    _t.quiet_until = _now + MP_SCENESOLO_REMIND_US;
+    var _name = (_pp != undefined) ? mt_partner_name_start() : (mp_presence_name() ?? mt_partner_name_start());
+    // Left (Esc) = keep waiting, right (E) = play alone: a stray Esc or tap never starts a scene without the partner.
+    _t.p = mp_presence_popup(
+        mt_str("scene_solo_title"), mt_tr((_pp != undefined) ? "scene_solo_body" : "scene_solo_body_off", [_name]),
+        mt_str("scene_solo_keep"), mp_scene_solo_keep, undefined,
+        mt_str("scene_solo_go"), mp_scene_solo_go, undefined);
+    // Esc can close the popup without its button callback (seen in the lab, mouse-pointer mode): the close hook frees the slot.
+    _t.p.close_callback = function() { global.mp_scene_solo.p = undefined; };
+}
+
+function mp_scene_solo_keep() {
+    global.mp_scene_solo.p = undefined;
+}
+
+// Checked again: she may have left, the rule may have gone off or the partner may have come while the popup was open.
+function mp_scene_solo_go() {
+    var _t = global.mp_scene_solo;
+    _t.p = undefined;
+    var _st = global.mp_scene;
+    // _t.sc is "" when the partner is in the room (mp_scene_solo_tick)
+    if mt_role() == "off" || !mp_scene_rule() || _t.sc == "" || mp_scene_tp_waiting() != _t.sc { return; }
+    _st.solo = _t.sc;
+    _st.solo_loc = CURRENT_LOCATION_ID;
+    show_debug_message("[MT] scene " + _t.sc + " plays alone (her choice)");
+}
