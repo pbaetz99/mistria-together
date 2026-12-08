@@ -1,6 +1,7 @@
 [zz_mt_fisch]
 	item = "<..>"
-	water_type = "river"
+	water_type = ["river", "pond"]
+	locations = ["farm", "zz_mt_area"]
 	size = "small"
 	rarity = "common"
 	retrieval = "fishing"

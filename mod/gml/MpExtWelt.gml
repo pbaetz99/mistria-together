@@ -127,5 +127,167 @@ function mp_xf_lab_register() {
     mmapi_debug_register_fn("mp_xf_kill", mp_xf_kill, { description: "ext-full: kill all monsters" });
     mmapi_debug_register_fn("mp_xf_state", mp_xf_state, { description: "ext-full: counts of items, monsters, stands, mood" });
     mmapi_debug_register_fn("mp_xf_fish", mp_xf_fish, { description: "ext-full: is the new fish in the vote at this spot" });
+    mp_w_lab_register();
     mmapi_debug_register_fn("mp_xf_mood", mp_xf_mood, { description: "ext-full: world fact mt_s1_mood on/off (town music)" });
+}
+
+// ---------------------------------------------------------------- slice 1, AP4: the world of the area
+// Trellis points of the area map (tiled/rooms/MtArea): kraut_1..3 (herb), erz_1..2 (ore), monster_1..2 (monster spot), vogel_1..2 (bird perch).
+//   herb, ore   the host (or a solo player) writes them into the area's grid at the day change, where the cell is empty; the joiner gets them with the
+//               host's world copy. The converter writes no forageable fields yet (forageables = 0 in the location), so the daily spawn would stay empty.
+//   monster     every player spawns her own at room entry (monsters are not synced), once per day and spot: a kill today keeps the spot empty till tomorrow.
+//   birds       the game lets birds land only on obj_bird_landing_position instances (trees make them); the area has no trees, so the points make them.
+global.mp_w = global[$ "mp_w"] ?? { day: undefined, hook: false, here: false, err: [], mon: {}, placed: [-1, -1], perch: 0 };
+
+function mp_w_log(_what, _e = undefined) {
+    var _s = "[MT] welt: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
+    show_debug_message(_s);
+    if _e != undefined && array_length(global.mp_w.err) < 4 { array_push(global.mp_w.err, _s); }
+}
+
+function mp_w_area() { return string_to_location_id(MP_EXT_AREA); }
+
+// Game pixels of a point of the area map.
+function mp_w_point(_name) { return trellis_point_location_position(MP_EXT_AREA + "/" + _name).pos; }
+
+// _count points _prefix1.._prefixN: write the object where the (top left) cell is free. Returns how many were written, -1 without a grid.
+function mp_w_place(_prefix, _count, _object, _ctx) {
+    var _g = GRIDS[mp_w_area()];
+    if _g == undefined { return -1; }
+    var _n = 0;
+    for (var _i = 1; _i <= _count; _i++) {
+        var _p = mp_w_point(_prefix + string(_i)), _cx = floor(_p.x / 16) * 2, _cy = floor(_p.y / 16) * 2;
+        if _g.node_object_id[_g.node_index_for_cell(_cx, _cy)] != undefined { continue; }
+        if _g.write_node(_cx, _cy, _object, _ctx) != undefined { _n++; }
+    }
+    return _n;
+}
+
+function mp_w_today() { return CALENDAR.time div days(1); }
+
+function mp_w_day_step() {
+    var _w = global.mp_w, _d = mp_w_today();
+    if _w.day == _d || mt_role() == "join" { return; }
+    var _h = mp_w_place("kraut_", 3, string_to_object_id("zz_mt_kraut"), CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN);
+    var _o = mp_w_place("erz_", 2, string_to_object_id("zz_mt_erz"), Cardinal.South);
+    if _h < 0 { return; } // no grid yet: try again at the next poll
+    _w.day = _d; _w.placed = [_h, _o];
+    mp_w_log("day " + string(_d) + ": herb " + string(_h) + ", ore " + string(_o) + " written");
+}
+
+// A monster of the spot is gone while the player stayed in the room: it was killed (leaving the room clears the flag first).
+function mp_w_kill_step() {
+    var _w = global.mp_w;
+    if !_w.here { return; }
+    var _k = struct_get_names(_w.mon);
+    for (var _i = 0; _i < array_length(_k); _i++) {
+        var _m = _w.mon[$ _k[_i]];
+        if _m.inst != undefined && !instance_exists(_m.inst) { _m.inst = undefined; _m.killed = mp_w_today(); mp_w_log(_k[_i] + " killed on day " + string(_m.killed)); }
+    }
+}
+
+function mp_w_on_room(_ctx) {
+    var _w = global.mp_w;
+    _w.here = false;
+    var _k = struct_get_names(_w.mon);
+    for (var _i = 0; _i < array_length(_k); _i++) { _w.mon[$ _k[_i]].inst = undefined; }
+    try {
+        if CURRENT_LOCATION_ID != mp_w_area() || !instance_exists(obj_ari) { return; }
+        _w.here = true;
+        var _id = string_to_monster_id("zz_mt_sapling");
+        for (var _i = 1; _i <= 2; _i++) {
+            var _name = "monster_" + string(_i), _m = _w.mon[$ _name] ?? { inst: undefined, killed: -1 };
+            _w.mon[$ _name] = _m;
+            if _m.killed == mp_w_today() { continue; }
+            var _p = mp_w_point(_name);
+            _m.inst = spawn_monster(_p.x, _p.y, _id);
+        }
+        for (var _i = 1; _i <= 2; _i++) { // the perches stay with the room, so they are made again at every entry
+            var _q = mp_w_point("vogel_" + string(_i));
+            instance_create_depth(_q.x, _q.y, 0, obj_bird_landing_position);
+        }
+    } catch (_e) { mp_w_log("room", _e); }
+}
+
+// Called from the extension's poll (MpExt.gml).
+function mp_w_tick() {
+    var _w = global.mp_w;
+    if !_w.hook { _w.hook = true; mmapi_on("game.room_changed", mp_w_on_room); }
+    try { mp_w_day_step(); mp_w_kill_step(); } catch (_e) { mp_w_log("tick", _e); }
+}
+
+// Lab: what stands at the points, what lives in the room.
+function mp_w_state() {
+    var _g = GRIDS[mp_w_area()], _r = { loc: CURRENT_LOCATION_ID, day: global.mp_w.day, placed: global.mp_w.placed, err: global.mp_w.err, grid: _g != undefined };
+    if _g != undefined {
+        var _names = ["kraut_1", "kraut_2", "kraut_3", "erz_1", "erz_2"], _at = {};
+        for (var _i = 0; _i < array_length(_names); _i++) {
+            var _p = mp_w_point(_names[_i]), _o = _g.node_object_id[_g.node_index_for_cell(floor(_p.x / 16) * 2, floor(_p.y / 16) * 2)];
+            _at[$ _names[_i]] = (_o == undefined) ? "-" : object_id_to_string(_o);
+        }
+        _r.at = _at;
+    }
+    _r.monsters = instance_number(par_monster); _r.bugs = instance_number(obj_bug); _r.birds = instance_number(obj_bird); _r.perches = instance_number(obj_bird_landing_position);
+    _r.herb = mp_lab_count("zz_mt_kraut"); _r.crystal = mp_lab_count("zz_mt_kristall");
+    _r.pts = {};
+    var _pn = ["kraut_1", "erz_1", "monster_1", "vogel_1"];
+    for (var _i = 0; _i < array_length(_pn); _i++) { var _q = mp_w_point(_pn[_i]); _r.pts[$ _pn[_i]] = [_q.x, _q.y]; }
+    if instance_exists(obj_ari) { _r.ari = [obj_ari.x, obj_ari.y]; }
+    _r.clock = CLOCK.time;
+    return _r;
+}
+
+// Lab: write today's herb and ore again, as after a day change.
+function mp_w_again() { global.mp_w.day = undefined; mp_w_day_step(); return global.mp_w.placed; }
+
+// Lab: put the player next to a point.
+function mp_w_to(_name, _dx = 0, _dy = 24) { var _p = mp_w_point(_name); obj_ari.x = _p.x + _dx; obj_ari.y = _p.y + _dy; return [obj_ari.x, obj_ari.y]; }
+
+// Lab: where is water in a location (fishing needs TerrainKind.Water): count, bounding cells and a dry cell west of a water run.
+function mp_w_water(_loc) {
+    var _g = GRIDS[_loc], _n = 0, _x0 = 9999, _x1 = -1, _y0 = 9999, _y1 = -1, _dry = [];
+    for (var _y = 0; _y < _g.dims.y; _y += 2) {
+        for (var _x = 0; _x < _g.dims.x; _x += 2) {
+            if _g.node_terrain_kind[_g.node_index_for_cell(_x, _y)] != TerrainKind.Water { continue; }
+            _n++; _x0 = min(_x0, _x); _x1 = max(_x1, _x); _y0 = min(_y0, _y); _y1 = max(_y1, _y);
+            if _x >= 2 && array_length(_dry) < 3 && _g.node_terrain_kind[_g.node_index_for_cell(_x - 2, _y)] == TerrainKind.Ground { array_push(_dry, [_x - 2, _y]); }
+        }
+    }
+    return { n: _n, x0: _x0, x1: _x1, y0: _y0, y1: _y1, dry: _dry };
+}
+
+// Lab: the fish that is about to bite (bite_timer > 0 means a click now lands it).
+function mp_w_fish() {
+    var _f = FISHING.interested_fish;
+    return { bite: FISHING.bite_timer, fish: (_f == undefined) ? "" : item_id_to_string(_f.item.item_id) };
+}
+
+// Lab: how often the fish pool at the player's spot (small fish, _water 1 pond/2 river) names each fish, over _n draws.
+function mp_w_pool(_water, _n) {
+    var _cv = populate_fish(FishSpawn.Fish, FishSize.Small, _water, obj_ari.x, obj_ari.y), _out = {};
+    for (var _i = 0; _i < _n; _i++) {
+        var _f = _cv.get_candidate();
+        if _f == undefined { continue; }
+        var _k = fish_id_to_string(_f);
+        _out[$ _k] = (_out[$ _k] ?? 0) + 1;
+    }
+    return _out;
+}
+
+// Lab: put the fish _name next to the bobber, so the real bite and catch run (needs a cast bobber in the water).
+function mp_w_force(_name) {
+    if !instance_exists(obj_bobber) { return "no bobber"; }
+    var _fi = instance_create_depth(obj_bobber.x, obj_bobber.y, 0, obj_fishy);
+    _fi.initialise(new Fish(string_to_fish_id(_name)));
+    return "ok";
+}
+
+function mp_w_lab_register() {
+    mmapi_debug_register_fn("mp_w_pool", mp_w_pool, { description: "AP4: fish pool draw counts at the player's spot" });
+    mmapi_debug_register_fn("mp_w_force", mp_w_force, { description: "AP4: put a fish next to the bobber" });
+    mmapi_debug_register_fn("mp_w_fish", mp_w_fish, { description: "AP4: bite timer and the fish that is interested" });
+    mmapi_debug_register_fn("mp_w_water", mp_w_water, { description: "AP4: water cells of a location (loc id)" });
+    mmapi_debug_register_fn("mp_w_state", mp_w_state, { description: "AP4: nodes at the herb/ore points, monsters, bugs, birds" });
+    mmapi_debug_register_fn("mp_w_again", mp_w_again, { description: "AP4: write today's herb and ore again (host/solo)" });
+    mmapi_debug_register_fn("mp_w_to", mp_w_to, { description: "AP4: put the player next to a point (name, dx, dy)" });
 }
