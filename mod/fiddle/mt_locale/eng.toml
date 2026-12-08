@@ -217,8 +217,8 @@ bond_married    = "Married to {}"
 # Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
 version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
 
-# Toast when the other player's extension (areas, LocationId list) differs; the co-op session does not run then
-ext_mismatch           = "The co-op extension of {} doesn't match yours, so you can't play together. Install the same package on both PCs."
+# Toast when the other player's mod, extension package or game build differs (the id lists are numbered differently); the co-op session does not run then
+ext_mismatch           = "Your mod or game version doesn't match {}'s, so you can't play together. Install the same packages on both PCs."
 
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
