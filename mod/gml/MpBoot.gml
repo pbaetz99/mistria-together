@@ -137,6 +137,7 @@ function deulo_multiplayer_register_callbacks() {
     mmapi_modsave_register(DEULO_MP_MOD, deulo_mp_modsave_data, deulo_mp_modsave_load);
     mmapi_register(deulo_multiplayer_install);
     mp_lab_register();
+    mp_area_register(); // spike/tiled-room
 }
 
 mmapi_mod_declare("deulo_multiplayer", DEULO_MP_VERSION);
