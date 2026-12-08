@@ -10,6 +10,7 @@
         "local.missing",
         "object.interact",
         "furniture.place_guard",
-        "game.title_entered"
+        "game.title_entered",
+        "audio.music_selector"
     ]
 }

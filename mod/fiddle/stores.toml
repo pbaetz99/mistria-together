@@ -1,0 +1,9 @@
+[mt_xf_stand]
+	name = "Placeholder Stand"
+
+	[[mt_xf_stand.categories]]
+		icon = "spr_ui_store_category_icon_seeds"
+		constant_stock = [
+			"mt_xf_crystal",
+			"mt_xf_herb",
+		]
