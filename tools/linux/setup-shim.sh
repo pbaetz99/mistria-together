@@ -25,7 +25,7 @@ ok 'Die Spielversion passt zum Koop-Paket.'
 
 step '3/4  Dateien ablegen'
 VERSION=$(tr -d '[:space:]' <"$SHIM_SRC/VERSION" 2>/dev/null || true)
-[[ -f "$SHIM_SRC/libmpshim.so" && -f "$SHIM_SRC/libmpnet.so" && "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+[[ -f "$SHIM_SRC/libmpshim.so" && -f "$SHIM_SRC/libmpnet.so" && "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] ||
   die 'Im Paket fehlt der Ordner "shim" (libmpshim.so, libmpnet.so, VERSION). Bitte das ganze Paket entpacken und im entpackten Ordner noch einmal starten. Es wurde nichts verändert.'
 for f in libmpshim.so libmpnet.so; do
   glibc_ok "$SHIM_SRC/$f" || die "$f braucht eine neuere Systembibliothek als erlaubt (glibc über $GLIBC_MAX). Das Paket muss neu gebaut werden. Es wurde nichts verändert."
@@ -33,14 +33,21 @@ done
 NET_DIR="$SAVE_ROOT/momi_mp/net"
 put_file "$SHIM_SRC/libmpshim.so" "$SHIM_DIR/libmpshim.so"
 put_file "$SHIM_SRC/libmpnet.so" "$NET_DIR/mpnet-$VERSION.so"
-[[ "$(cat "$NET_DIR/current" 2>/dev/null)" == "$VERSION" ]] || printf '%s' "$VERSION" >"$NET_DIR/current"
+if [[ "$(cat "$NET_DIR/current" 2>/dev/null)" != "$VERSION" ]]; then
+  rm -f "$NET_DIR/current.new"; printf '%s' "$VERSION" >"$NET_DIR/current.new" && mv -f "$NET_DIR/current.new" "$NET_DIR/current"
+fi
+# Neues Einrichten hebt eine Sperre nach früheren Abstürzen auf (Marker des Ladeteils).
+rm -f "$SAVE_ROOT/momi_mp/net.running" "$SAVE_ROOT/momi_mp/shim.starting"
 ok "Ladeteil und Netzteil $VERSION liegen bereit."
 
 step '4/4  Altes Verbindungsprogramm ausschalten'
 # Bis das Netzteil der Standardweg ist (S18), läuft Koop noch über das alte Programm: nur auf ausdrücklichen Wunsch ausschalten.
 if [[ "${MISTRIA_SHIM_DISABLE_RELAY:-0}" == 1 ]]; then
-  user_systemctl disable --now "$UNIT_NAME" 2>/dev/null || true
-  ok 'Der Hintergrunddienst startet nicht mehr mit. Seine Dateien bleiben liegen.'
+  if user_systemctl disable --now "$UNIT_NAME" 2>/dev/null || ! user_systemctl cat "$UNIT_NAME" >/dev/null 2>&1; then
+    ok 'Der Hintergrunddienst startet nicht mehr mit. Seine Dateien bleiben liegen.'
+  else
+    warn "Der Hintergrunddienst ließ sich nicht ausschalten. Bitte von Hand: systemctl --user disable --now $UNIT_NAME"
+  fi
 else
   ok 'Das alte Verbindungsprogramm läuft weiter. Zum Ausschalten: MISTRIA_SHIM_DISABLE_RELAY=1 bash setup-shim.sh'
 fi
