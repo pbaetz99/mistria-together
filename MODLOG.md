@@ -1293,3 +1293,18 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Regeln Labor: `mp_lab_role` ohne Argument setzt aus; `mp_lab_dorf` nie während der Nachtauswertung; Konsole `add_item <id> <n>`; `mp_lab_story` braucht vier Argumente; `nextday.sh` kann zwei Nächte laufen.
 - Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-accoff` zurückgespielt, Vergleich leer, assets.zip 66880db1.
 - REFINE LATER: Titel-Joinerin sendet `ext`-Schlüssel (oder Host sendet bei bekannter Titel-Joinerin); Abwehr, dass ein Stand mit Mod-Daten ohne Mod "Invalid Save" meldet (nur Hinweis ans Spielervolk).
+
+### 08.12.2026 – Scheibe 1, Runde 2 (Zweig spike/ext-slice1, Labor 5): Erweiterung als eigenes, freiwilliges Paket
+- Bericht `tests/lab/runs/2026-12-08-slice1-r2.md`, Status `docs/ext-poc/STATUS-SLICE1-R2.md`, Fotos `docs/ext-poc/slice1/r2-*.png` (Hauptordner, nicht im Zweig). Commits (eine je Befund): ebefd3d F1, 34add3e F2, d27e3a2 F6, a83e611 F7, f6c65a3 F3 bis F5, 8b9cf2f Auslieferung unter extras/. HEAD 8b9cf2f.
+- Entscheidung: Paket MACHBAR (ja). MOMI 0.18 lädt einen zweiten, reinen Datenordner (`MistriaTogetherExt`) neben dem Hauptmod: "2 mod(s) installed", Compile-Tor OK. Ohne ihn "1 mod(s) installed", Aufzählungslängen 88/2733/1815/17 (Stand 5.5.0), Ext-Kennung "none:...". Mit ihm 90/2739/1817/19, Kennung "slice1:...".
+- Paketmarke im Spiel: `fiddle_get("mt_ext/figuren")` (`mp_ext_pkg()`). Ohne Paket: Dorf-, Figuren- und Weltcode aus, Schalter "Extension (test)" grau mit Hinweis, `mt_ext_test_enabled()` falsch.
+- Auslieferung: Paket liegt unter `extras/MistriaTogetherExt` (nicht im Mods-Ordner); Setup mit `--ext` (Linux) bzw. `-Ext` (Windows), Uninstall entfernt beide. `tools/deploy.sh --ext` für das Labor, ohne `--ext` wird der Paketordner entfernt.
+- Regel: MOMI hat keine Abhängigkeitsangabe. Ein Paket ohne Hauptmod lädt als tote Daten; Uninstall muss beide entfernen.
+- Regel: Ein Stand, der MIT Paket gespeichert wurde, meldet ohne Paket "Invalid Save" (zz_mt-Einträge). Ein Stand ohne Paket (0 zz_mt) lädt mit und ohne Mod (Test: Vanilla-Spiel lädt ihn, Log "Finished load", kein Fenster).
+- Regel Labor: Bei abweichender Ext-Kennung setzt die Joinerin ihre Rolle auf aus; nach `mp_lab_ext_fake real` muss `lab.sh role b join` neu verbinden (out.json der Joinerin steht solange).
+- Regel Labor: Ereignisse sichtbar machen mit `mp_lab_ev_spam 3` auf dem Host, dann `evs` in dessen `out.json` lesen.
+- F9 (nur dokumentiert, nicht behoben): Schalter ein, dann aus: Quests, Barren und Brett-Einträge bleiben bis zum nächsten Morgen.
+- F8/B11: Umbenennung Schritt A wandert nach 5.5.2; 5.5.1 nutzt die 4.x-Bündelschlüssel (Vermerk in `plans/rename-mistria-together.md`).
+- Bekannte Grenzen: Ein Partner mit 5.5.0 wird vom Host der 5.5.1 nicht getrennt (der Host sendet nur keine Ereignisse); 5.5.0 und 5.5.1 sperren sich gegenseitig, auch ohne Paket; das Bündel aktualisiert das Paket nicht von selbst.
+- Wiederherstellung Labor 5: `~/.cache/mistria-lab5/backup-r2` zurückgespielt (a-data, b-data, mistria-mods, assets.zip 66880db1), Vergleich leer.
+- REFINE LATER: Paket-Version im Hauptmod prüfen (Hauptmod 5.5.1 mit altem Paket); Windows-Setup mit `-Ext` im echten Windows testen; Hinweis im Spiel, wenn nur das Paket ohne Hauptmod liegt (toter Ordner).
