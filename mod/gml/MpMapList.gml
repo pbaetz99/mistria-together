@@ -3,8 +3,10 @@
 // name turns to the page; the mouse over a place points the arrow at its hub (or lifts the tab of another page). The panel
 // takes the game's own scroller (wheel, bar, pad) and its row look, and covers the side of the page with fewer hubs under it
 // (the arrow node on that side counts heavily); its title bar folds it away, and the choice lasts for the session.
-// Pad and keyboard: the "secondary" input (Q, the pad's north face button) opens it and hands it the pilot, up/down move, interact picks,
-// back returns to the map, the secondary input again folds it. A mouse move takes the pilot back.
+// Pad and keyboard: the "secondary" input (Q, the pad's north face button) hands the open list the pilot, up/down move it, left/right jump
+// from page name to page name, interact picks, back returns to the map, the secondary input again folds the list. A mouse move takes the
+// pilot back; a mouse click on the title bar only folds or unfolds. Inputs are taken only while the journal canvas is unlocked (not while
+// the book turns a page).
 // Everything dies with the menu's nodes; nothing runs outside the map. The local switch is the config key "map_list".
 
 #macro MP_MAPLIST_W 118 // px: panel width (scroll bar included); the widest name is "Blacksmith's Shop", 95 px in the game's font
@@ -14,6 +16,7 @@
 #macro MP_MAPLIST_HEAD 15 // px: one page name
 #macro MP_MAPLIST_TOP 31 // px below the grid's top: under the page name plate
 #macro MP_MAPLIST_Z 90 // in front of the name plate (101) and the page arrows (102)
+#macro MP_MAPLIST_ARROW_Z 85 // the hub arrow, to be seen over the panel too (a hub under it)
 #macro MP_MAPLIST_PULSE_MS 2500 // how long the arrow blinks after a click
 
 function mp_maplist_enabled() {
@@ -61,6 +64,14 @@ function mp_maplist_attach(_menu) {
         dir_seen: false, host: undefined, bar: undefined, body: undefined, scroller: undefined, pilot: _menu.new_pilot(), caret: undefined,
         arrow: undefined, hl_page: -1, hl_hub: -1, pulse: undefined, tab_hl: undefined, tab_y: 0 };
     global.mp_maplist = _L;
+    try { mp_maplist_build(_menu, _L); } catch (_e) { // half a panel is worse than none: the map goes on without the list
+        _L.failed = true;
+        show_debug_message("[MT] map list not built: " + string(_e));
+        mp_maplist_drop(_menu, _L);
+    }
+}
+
+function mp_maplist_build(_menu, _L) {
     var _gh = _menu.grid.get_height();
     var _bodyh = _gh - MP_MAPLIST_TOP - MP_MAPLIST_BAR - 6;
     _L.host = ANCHOR.positional(_menu.grid, MP_MAPLIST_Z).set_xy(3, MP_MAPLIST_TOP).set_size(MP_MAPLIST_W, MP_MAPLIST_BAR);
@@ -97,16 +108,32 @@ function mp_maplist_show(_L) {
     _L.host.set_size(MP_MAPLIST_W, _L.open ? MP_MAPLIST_BAR + _L.body.get_height() : MP_MAPLIST_BAR);
 }
 
+// The bar (a mouse click) and the secondary button's last step: fold or unfold; a fold gives the pilot back. Never takes the pilot
+// (a click that unfolded would leave Escape and the arrows to the list instead of the journal).
 function mp_maplist_toggle(_L) {
     _L.open = !_L.open;
     global.mp_maplist_open = _L.open;
     mp_maplist_show(_L);
-    mp_maplist_focus(_L, _L.open);
+    if !_L.open { mp_maplist_focus(_L, false); }
 }
 
-// The secondary button: open the list, then take the pilot, then fold it.
+// The secondary button: a folded list opens, an open one takes the pilot, a list with the pilot folds.
 function mp_maplist_key(_L) {
     if _L.open && !_L.focus { mp_maplist_focus(_L, true); } else { mp_maplist_toggle(_L); }
+}
+
+// Left and right with the pilot: to the next page name after it, or the last one before it (the list is long; one press skips a group).
+function mp_maplist_jump(_L, _dir) {
+    var _y = _L.pilot.position.y;
+    var _to = -1;
+    for (var _i = 0; _i < array_length(_L.entries); _i++) {
+        if _L.entries[_i].kind != "page" { continue; }
+        if _dir > 0 && _i > _y { _to = _i; break; }
+        if _dir < 0 && _i < _y { _to = _i; }
+    }
+    if _to < 0 { return; }
+    _L.pilot.set_position(0, _to);
+    ANCHOR.try_pilot_hover(false);
 }
 
 // The list takes the pad's pilot (on) or gives it back to the map (off), on the page's own row. dir_seen: the control has been
@@ -169,7 +196,8 @@ function mp_maplist_point(_menu, _L, _page, _hub, _blink) {
     var _node = MAP_HUBS[_page][_hub].node;
     if _L.arrow == undefined || _L.arrow.marked_for_death || _L.arrow.parent != _node {
         if _L.arrow != undefined && !_L.arrow.marked_for_death { ANCHOR.free_node(_L.arrow); }
-        _L.arrow = ANCHOR.sprite(_node, MP_MAPLIST_Z - 5).set_sprites_from_key("spr_ui_map_arrow_down").set_unlocked(true).set_x(-8); // unlocked: else the grey "disabled" art
+        _L.arrow = ANCHOR.sprite(_node, MP_MAPLIST_ARROW_Z).set_sprites_from_key("spr_ui_map_arrow_down").set_unlocked(true).set_x(-8); // unlocked: else the grey "disabled" art
+        _L.arrow.board_set("mt_list", true); // mp_map_layout leaves it out of the hub's grid
     }
     _L.hl_page = _page;
     _L.hl_hub = _hub;
@@ -206,6 +234,7 @@ function mp_maplist_think(_menu, _L) {
     if _L.failed { return; }
     try {
         if _L.page != _menu.selected_location_id { mp_maplist_place(_menu, _L); }
+        if !_menu.journal.canvas.is_unlocked() { return; } // the book is turning a page: like the page arrows, no input now
         // the secondary button (the bar shows its glyph) opens or folds the list; the pad path while the list holds the pilot
         if INPUT.take_press(InputId.SecondaryInteract) { mp_maplist_key(_L); }
         if _L.focus {
@@ -214,7 +243,9 @@ function mp_maplist_think(_menu, _L) {
             else {
                 GLYPH_GUIDE.set_input(InputId.MenuBack, "misc_local/back");
                 // taken here, ahead of the page arrows (their think runs after: nodes run newest first), so the pad's d-pad moves the list, not the page
-                INPUT.take_press(InputId.Up); INPUT.take_press(InputId.Down); INPUT.take_press(InputId.Left); INPUT.take_press(InputId.Right);
+                INPUT.take_press(InputId.Up); INPUT.take_press(InputId.Down);
+                if INPUT.take_press(InputId.Left) { mp_maplist_jump(_L, -1); }
+                if INPUT.take_press(InputId.Right) { mp_maplist_jump(_L, 1); }
                 if INPUT.take_press(InputId.MenuBack) { mp_maplist_focus(_L, false); }
             }
         }
@@ -235,6 +266,13 @@ function mp_maplist_think(_menu, _L) {
     } catch (_e) {
         _L.failed = true;
         show_debug_message("[MT] map list failed: " + string(_e));
-        try { mp_maplist_unpoint(_L); mp_maplist_peek(_menu, _L, undefined); ANCHOR.free_node(_L.host); } catch (_e2) { show_debug_message("[MT] map list not freed: " + string(_e2)); }
+        mp_maplist_drop(_menu, _L);
     }
+}
+
+// Takes the panel down: the pilot back to the map, the arrow and the tab lift undone, the nodes freed. Each step on its own, so one failing leaves no rest.
+function mp_maplist_drop(_menu, _L) {
+    try { mp_maplist_focus(_L, false); } catch (_e) { show_debug_message("[MT] map list pilot not freed: " + string(_e)); }
+    try { mp_maplist_unpoint(_L); mp_maplist_peek(_menu, _L, undefined); } catch (_e) { show_debug_message("[MT] map list marks not freed: " + string(_e)); }
+    try { if _L.host != undefined && !_L.host.marked_for_death { ANCHOR.free_node(_L.host); } } catch (_e) { show_debug_message("[MT] map list not freed: " + string(_e)); }
 }

@@ -73,7 +73,7 @@ function mp_map_layout(_hub_node, _extra) {
     var _icons = [];
     for (var _i = 0; _i < array_length(_hub_node.children); _i++) {
         var _c = _hub_node.children[_i];
-        if !_c.marked_for_death && _c != _extra { array_push(_icons, _c); }
+        if !_c.marked_for_death && _c != _extra && _c.board_get("mt_list") == undefined { array_push(_icons, _c); } // the place list's arrow takes no slot
     }
     if _extra != undefined { array_push(_icons, _extra); }
     var _count = array_length(_icons);

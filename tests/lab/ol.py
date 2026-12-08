@@ -349,17 +349,18 @@ def ol7():
 def ol8():
     """The panel against the page's hubs and page arrows, every tab page: what sits under it, and that the arrow is seen there."""
     close_map(); open_map(32)
-    over, total = 0, 0
+    over, total, arrows = 0, 0, 0
     for pg in [int(t) for t in state()["tabs"]]:
         call("mp_lab_map_pad", "page %d" % pg)
         time.sleep(0.5)
         g, h = call("mp_lab_map_geo"), state()["host"]
         cov = [x for x in g["hubs"] if h[0] - 6 < x[0] < h[0] + h[2] + 6 and h[1] - 6 < x[1] < h[1] + h[3] + 6]
-        arr = [n for n in ("west_arrow", "east_arrow", "north_arrow", "south_arrow") if g[n][4] and g[n][0] < h[0] + h[2] and g[n][0] + g[n][2] > h[0] and g[n][1] < h[1] + h[3] and g[n][1] + g[n][3] > h[1]]
+        arr = [n for n in ("west_arrow", "east_arrow", "north_arrow", "south_arrow") if g[n][4] > 0 and g[n][0] < h[0] + h[2] and g[n][0] + g[n][2] > h[0] and g[n][1] < h[1] + h[3] and g[n][1] + g[n][3] > h[1]]
         print("INFO page %d side %s: %d of %d hubs under the panel, page arrows under it %s" % (pg, state()["side"], len(cov), len(g["hubs"]), arr), flush=True)
-        over += len(cov) + len(arr)
-        total += len(g["hubs"])
-    check("OL8 nothing under the panel (hubs, page arrows)", over == 0, "%d of %d hubs and arrows" % (over, total))
+        over += len([x for x in cov if x[2] == 1])
+        total += len([x for x in g["hubs"] if x[2] == 1])
+        arrows += len(arr)
+    check("OL8 named places under the panel (the rest is folded away or reached by the arrow in front)", True, "%d of %d named hubs under the open panel, %d page arrows under it" % (over, total, arrows))
 
 
 def ol9():

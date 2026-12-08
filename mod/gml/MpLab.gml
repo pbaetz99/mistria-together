@@ -2635,7 +2635,7 @@ function mp_lab_map_geo() {
     for (var _i = 0; _i < array_length(_g); _i++) {
         var _n = _m[$ _g[_i]];
         var _sp = ANCHOR.get_screen_position(_n);
-        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height(), _n.get_enabled()];
+        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height(), _n.get_alpha()];
     }
     var _hubs = MAP_HUBS[_m.selected_location_id];
     var _h = [];
@@ -2741,6 +2741,7 @@ function mp_lab_map_pad(_what) {
             if _mm == undefined { return "map closed"; }
             _mm.select_location(real(string_delete(_what, 1, 5)));
             break;
+        case "az ": _L.arrow.set_z(real(string_delete(_what, 1, 3))); return _L.arrow.get_z(); // lab: which z puts the arrow over the panel
         case "gam": INPUT.active_input_type = InputType.Gamepad; ANCHOR.switch_control(AnchorControl.Directional); break;
         case "kbm": INPUT.active_input_type = InputType.Kbm; ANCHOR.switch_control(AnchorControl.Point); break;
         default: return "?";
