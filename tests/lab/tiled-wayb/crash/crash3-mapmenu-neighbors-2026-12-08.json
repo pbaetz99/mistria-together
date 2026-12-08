@@ -1,0 +1,6 @@
+{
+ "report": "runtime error: bad object `undefined`\nVM backtrace:\n   0: assets/gml/scripts/UI/Anchor/Menus/MapMenu.gml:474\n   1: <callback 0x55a6f9193720>\n   2: assets/gml/scripts/Utilities/Misc/function_execute_alt.gml:3\n   3: assets/gml/scripts/UI/Anchor/Anchor.gml:632\n   4: assets/gml/objects/Game.gml:583: bad object `undefined`",
+ "current_room": "rm_mt_testgebiet",
+ "position": "56x232",
+ "note": "M pressed in mt_testgebiet; hook mp_wayb_map_links had not set the area's neighbours yet (MapMenu.gml:474 east arrow think)"
+}
