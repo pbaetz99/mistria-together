@@ -4,9 +4,12 @@
 
 #macro MT_LOBBY_V 1
 #macro MT_LOBBY_KICK_CHARS 32  // a player id has 16 (mp_client_id); longer text from the partner is not an id
+#macro MT_LOBBY_NUM_MAX 9007199254740992  // 2^53: a number above it (or not finite) would not survive the block we send back
 
 // The rules the host sets for both players. def: what holds without a block (an older host), so the behaviour from before the
 // rule existed. opts: the allowed texts of a choice; a rule without opts is a switch. A later step adds its rule as one line.
+// A rule that is a number needs min and max here and the clamp in mt_rules_clean; it comes with the first such rule.
+// join: "partner" has no effect before the hard join right exists (plan, B7); until then no menu and no config writes it.
 function mt_rules_spec() {
     return {
         npc:  { def: true },                              // villagers the same on both screens (the host's config key npc_sync3)
@@ -16,6 +19,11 @@ function mt_rules_spec() {
 
 function mt_lobby_true(_v) {
     return typeof(_v) == "bool" && _v;
+}
+
+// A whole number from the partner, or _bad: not a number, negative, not finite or too large to send back.
+function mt_lobby_int(_v, _bad) {
+    return (mt_is_number(_v) && _v >= 0 && _v <= MT_LOBBY_NUM_MAX) ? floor(_v) : _bad;
 }
 
 // The partner's rules made safe: only keys of the table, each with the right type and an allowed value, else the default.
@@ -35,39 +43,45 @@ function mt_rules_clean(_raw) {
 }
 
 // The partner's lobby block from their state, made safe. undefined: there is none this build can read (no block, an older
-// build, a phase of a newer one), and the flow of today applies. _from_host: only a host's block carries the phase, the rules
-// and a removal; whatever a guest puts into those fields is not read.
+// build, a phase of a newer one, no lobby id), and the flow of today applies. _from_host: only a host's block carries the
+// phase, the rules and a removal; whatever a guest puts into those fields is not read. sid: the id of the lobby (host: his own,
+// guest: the one she is in).
 function mt_lobby_read(_raw, _from_host) {
     if (!is_struct(_raw) || !mt_is_number(_raw[$ "v"]) || _raw.v < 1) { return undefined; }
     var _rdy = mt_lobby_true(_raw[$ "rdy"]);
     if (!_from_host) {
-        return { v: MT_LOBBY_V, rdy: _rdy, seen: mt_is_number(_raw[$ "seen"]) ? floor(_raw.seen) : -1 };
+        return { v: MT_LOBBY_V, rdy: _rdy, seen: mt_lobby_int(_raw[$ "seen"], -1), sid: mt_lobby_int(_raw[$ "sid"], 0) };
     }
-    var _ph = _raw[$ "ph"];
-    if (!is_string(_ph) || !array_contains(["open", "start", "run"], _ph)) { return undefined; }
-    var _seq  = _raw[$ "seq"];
+    var _ph  = _raw[$ "ph"];
+    var _sid = mt_lobby_int(_raw[$ "sid"], 0);
+    if (!is_string(_ph) || !array_contains(["open", "start", "run"], _ph) || _sid < 1) { return undefined; }
     var _kick = _raw[$ "kick"];
     return {
-        v: MT_LOBBY_V, rdy: _rdy, ph: _ph,
-        seq:   (mt_is_number(_seq) && _seq >= 0) ? floor(_seq) : 0,
+        v: MT_LOBBY_V, rdy: _rdy, ph: _ph, sid: _sid,
+        seq:   mt_lobby_int(_raw[$ "seq"], 0),
         rules: mt_rules_clean(_raw[$ "rules"]),
         kick:  (is_string(_kick) && string_length(_kick) <= MT_LOBBY_KICK_CHARS) ? _kick : "",
     };
 }
 
-// A fresh lobby for one side (plan, section 2). Host: st alone / gather / start / run, seq = revision of his rules, kick = the
-// removed player's id, here = a guest with a block is in the lobby, ok = she is ready on the current rules. Joiner: st seek /
-// legacy / gather / start / run / removed, rdy, seen = the revision she saw. why: reason of the last step for the hint line.
-function mt_lobby_new(_role) {
+// A fresh lobby for one side (plan, section 2). Host: st alone / gather / start / run, sid = id of this lobby, seq = revision
+// of his rules, kick = the removed player's id, here = a guest with a block is in the lobby, ok = she is ready in this lobby on
+// the current rules. Joiner: st seek / legacy / gather / start / run / removed, rdy, sid = the lobby she is in (-1: none),
+// seen = the revision she saw. why: reason of the last step for the hint line.
+// _seed (host): the wall clock time he opens the lobby as a whole number, so that no two of his lobbies share an id; the
+// caller reads the clock, this file stays pure. The id also goes into the head of every world copy (mt_lobby_world_ok).
+function mt_lobby_new(_role, _seed) {
     var _host = is_string(_role) && _role == "host";
-    return { role: _host ? "host" : "join", st: _host ? "alone" : "seek", seq: 1, kick: "", here: false, ok: false, rdy: false, seen: -1, why: "" };
+    var _sid  = _host ? max(1, mt_lobby_int(_seed, 1)) : -1;
+    return { role: _host ? "host" : "join", st: _host ? "alone" : "seek", sid: _sid, seq: 1, kick: "", here: false, ok: false, rdy: false, seen: -1, why: "" };
 }
 
-// One event, one new struct; the old one is left alone. Events (_ev.t): peer { here, pid, me, lb } (lb from mt_lobby_read),
-// ready { on }, start, back, world, rules, kick { pid }. Anything else changes nothing. here false means the partner is gone
-// for real (no peer in the status, or a stale state), never one missed read: it lets a removed guest back in.
+// One event, one new struct; the old one is left alone. Events (_ev.t): peer { here, got, pid, me, lb } (lb from
+// mt_lobby_read; got: a state of the partner was read, not only "connected" in the status), ready { on }, start, back, world,
+// rules, kick { pid }. Anything else changes nothing. here false means the partner is gone for real (no peer in the status, or
+// a stale state), never one missed read: it lets a removed guest back in.
 function mt_lobby_step(_l, _ev) {
-    var _n = { role: _l.role, st: _l.st, seq: _l.seq, kick: _l.kick, here: _l.here, ok: _l.ok, rdy: _l.rdy, seen: _l.seen, why: _l.why };
+    var _n = { role: _l.role, st: _l.st, sid: _l.sid, seq: _l.seq, kick: _l.kick, here: _l.here, ok: _l.ok, rdy: _l.rdy, seen: _l.seen, why: _l.why };
     if (!is_struct(_ev) || !is_string(_ev[$ "t"])) { return _n; }
     return (_n.role == "host") ? mt_lobby_step_host(_n, _ev) : mt_lobby_step_join(_n, _ev);
 }
@@ -81,8 +95,9 @@ function mt_lobby_step_host(_n, _ev) {
         var _pid  = _ev[$ "pid"];
         // A removed guest counts as gone until her state was away once; after that she may join again on purpose.
         if (_n.kick != "" && !_here) { _n.kick = ""; }
-        _n.here = _here && is_struct(_lb) && !(_n.kick != "" && is_string(_pid) && _pid == _n.kick);
-        _n.ok   = _n.here && mt_lobby_true(_lb[$ "rdy"]) && _lb[$ "seen"] == _n.seq;
+        // An id that cannot be read keeps her out too: in doubt the removal holds.
+        _n.here = _here && is_struct(_lb) && !(_n.kick != "" && (!is_string(_pid) || _pid == _n.kick));
+        _n.ok   = _n.here && mt_lobby_true(_lb[$ "rdy"]) && _lb[$ "sid"] == _n.sid && _lb[$ "seen"] == _n.seq;
         if (_n.st == "alone" || _n.st == "gather") { _n.st = _n.here ? "gather" : "alone"; }
         _n.why = "";
     } else if (_t == "start") {
@@ -120,17 +135,26 @@ function mt_lobby_step_join(_n, _ev) {
         return _n;
     }
     if (_ev.t != "peer") { return _n; }
-    var _lb = _ev[$ "lb"];
-    var _me = _ev[$ "me"];
+    var _lb   = _ev[$ "lb"];
+    var _me   = _ev[$ "me"];
+    var _here = mt_lobby_true(_ev[$ "here"]);
     _n.why = "";
-    if (!mt_lobby_true(_ev[$ "here"]) || !is_struct(_lb) || !is_string(_lb[$ "ph"])) {
-        // No host, or a host without a host's block (an older build: the waiting page of today).
-        _n.st   = mt_lobby_true(_ev[$ "here"]) ? "legacy" : "seek";
+    if (!_here || !is_struct(_lb) || !is_string(_lb[$ "ph"])) {
+        // No host, or a host without a host's block (an older build: the waiting page of today). Older build only once a
+        // state of his was read: between "connected" and his first state nothing is known, and legacy starts on any copy.
+        _n.st   = (_here && mt_lobby_true(_ev[$ "got"])) ? "legacy" : "seek";
         _n.rdy  = false;
         _n.seen = -1;
+        _n.sid  = -1;
         return _n;
     }
     if (_lb.kick != "" && is_string(_me) && _lb.kick == _me) { _n.st = "removed"; _n.rdy = false; return _n; }
+    if (_lb.sid != _n.sid) {
+        // Another lobby (he closed and opened again): her ready belonged to the old one.
+        _n.sid  = _lb.sid;
+        _n.rdy  = false;
+        _n.seen = -1;
+    }
     if (_lb.seq != _n.seen) {
         // New rules: nobody starts under rules they have not seen.
         if (_n.rdy) { _n.why = "rules"; }
@@ -147,12 +171,21 @@ function mt_lobby_can_start(_l) {
     return _l.role == "host" && (_l.st == "alone" || (_l.st == "gather" && _l.ok));
 }
 
+// Joiner: may she start on the world copy whose head carries _sid? Only on one written in the lobby she is in, and only once
+// the host has started: a copy left over from an earlier session would put her on an old world. legacy (an older host, no
+// id anywhere): any copy, as today.
+function mt_lobby_world_ok(_l, _sid) {
+    if (_l.role != "join") { return false; }
+    if (_l.st == "legacy") { return true; }
+    return (_l.st == "start" || _l.st == "run") && mt_is_number(_sid) && _sid == _l.sid;
+}
+
 // Our block for the state we send. undefined: nothing to say (a joiner who has not seen a host's block yet, or was removed),
 // and on the title no state is written at all.
 function mt_lobby_block(_l, _rules) {
     if (_l.role == "host") {
-        return { v: MT_LOBBY_V, rdy: true, ph: (_l.st == "start" || _l.st == "run") ? _l.st : "open", seq: _l.seq, rules: _rules, kick: _l.kick };
+        return { v: MT_LOBBY_V, rdy: true, ph: (_l.st == "start" || _l.st == "run") ? _l.st : "open", sid: _l.sid, seq: _l.seq, rules: _rules, kick: _l.kick };
     }
     if (_l.st != "gather" && _l.st != "start" && _l.st != "run") { return undefined; }
-    return { v: MT_LOBBY_V, rdy: _l.rdy, seen: _l.seen };
+    return { v: MT_LOBBY_V, rdy: _l.rdy, seen: _l.seen, sid: _l.sid };
 }

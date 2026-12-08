@@ -18,6 +18,7 @@ const builtins = {
     struct_get_names: (s) => Object.keys(s),
     string_length: (s) => [...s].length,
     floor: Math.floor,
+    max: Math.max,
     mt_is_number: (v) => typeof v === 'number', // MpMenu.gml
 };
 
