@@ -13,7 +13,7 @@ konst=("${@:-H}"); [[ $# -gt 0 ]] || konst=(H J B F)
 erg="$here/inventur/ergebnis/$paket.csv"
 log="$MISTRIA_LAB/s37-faelle/$paket.log"; mkdir -p "$(dirname "$log")"
 fertig() {  # result present and not a lab failure
-  [[ -f "$erg" ]] && grep -E "^$1,$2,(gruen|rot|na|offen)" "$erg" | grep -vq ',offen:Labor:' 2>/dev/null
+  [[ -f "$erg" ]] && grep -E "^$1,$2,\"?(gruen|rot|na|offen)" "$erg" | tail -n 1 | grep -vq ',"\?offen:Labor:' 2>/dev/null  # csv quotes a reason with a comma
 }
 n=0; while read -r key _; do
   [[ -z "$key" || "$key" == \#* ]] && continue

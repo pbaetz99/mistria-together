@@ -94,6 +94,20 @@ class Stand(unittest.TestCase):
         self.assertEqual(fall.regel_stand("gemeinsam", "a", self.V, n2, gold=0, ansehen=20),
                          ["a: Ansehen +40, erwartet +20", "b: Ansehen +40, erwartet +20"])
 
+    def test_every_renown_quest_ends_the_day(self):
+        # renown is paid at the end of the day: without a day change "renown once" is never checked
+        self.assertTrue(fall.braucht_tag("gemeinsam", 20))
+        self.assertTrue(fall.braucht_tag("gemeinsam_zaehler", 0))
+        self.assertFalse(fall.braucht_tag("gemeinsam", 0))
+        self.assertFalse(fall.braucht_tag("persoenlich", 20))
+
+    def test_day_change_presses_e_only_on_a_window(self):
+        # e next to the bed with nothing open is "Sleep": a second night (probe 08.12.2026, cal +2 days)
+        self.assertFalse(fall.taste_noetig({}, 0))
+        self.assertTrue(fall.taste_noetig({"zz": True}, 0))
+        self.assertTrue(fall.taste_noetig({"pw": "x"}, 0))
+        self.assertTrue(fall.taste_noetig({}, 1))
+
     def test_personal_quest_only_for_the_actor(self):
         n = {"a": dict(self.V["a"], done=True), "b": dict(self.V["b"])}
         self.assertEqual(fall.regel_stand("persoenlich", "a", self.V, n, gold=0), [])
@@ -111,12 +125,26 @@ class Gegenstaende(unittest.TestCase):
         self.assertEqual(fall.regel_belohnung({"a": 1, "b": 2}, 1, "gemeinsam", "a"), ["b: Belohnung 2 Stueck, erwartet 1"])
 
 
+class Absturz(unittest.TestCase):
+    def test_new_crash_report_is_red(self):
+        # march_two_hearts H (probe 08.12.2026): the host froze, the case only timed out as a lab failure
+        self.assertEqual(fall.regel_absturz({"a": ["own-1.json", "own-1.log.txt"], "b": []}), ["a: Absturzbericht own-1.json"])
+        self.assertEqual(fall.regel_absturz({"a": [], "b": []}), [])
+
+
 class Beitritt(unittest.TestCase):
     def test_same_state_after_rejoin(self):
         s = {"gold": 740, "stage": "none", "done": True, "seen": True}
         self.assertEqual(fall.regel_beitritt({"a": s, "b": dict(s)}), [])
         self.assertEqual(fall.regel_beitritt({"a": s, "b": dict(s, done=False)}),
                          ["nach Wiederbeitritt ungleich: done a True, b False"])
+
+    def test_personal_quest_may_differ_after_rejoin(self):
+        # her own quest stays hers (probe 08.12.2026, F-probe-s37-2 was this false alarm); gold still has to match
+        s = {"gold": 740, "stage": "none", "done": True}
+        self.assertEqual(fall.regel_beitritt({"a": s, "b": dict(s, done=False)}, "persoenlich"), [])
+        self.assertEqual(fall.regel_beitritt({"a": s, "b": dict(s, gold=0)}, "persoenlich"),
+                         ["nach Wiederbeitritt ungleich: gold a 740, b 0"])
 
 
 class Matrix(unittest.TestCase):

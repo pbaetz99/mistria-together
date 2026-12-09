@@ -105,9 +105,25 @@ def regel_belohnung(gewinn, n, klasse, ausl):
     return [f"{s}: Belohnung {gewinn[s]} Stueck, erwartet {soll[s]}" for s in SEITEN if gewinn[s] != soll[s]]
 
 
-def regel_beitritt(st):
+def regel_absturz(neu):
+    """No crash report written by the mod (momi_mp/crash_reports) on either side during the case."""
+    return [f"{s}: Absturzbericht {f}" for s in sorted(neu) for f in neu[s] if f.endswith(".json")]
+
+
+def regel_beitritt(st, klasse=""):
+    keys = ("gold",) if klasse == "persoenlich" else ("gold", "stage", "done", "seen")  # her own quest stays hers
     return [f"nach Wiederbeitritt ungleich: {k} a {st['a'].get(k)}, b {st['b'].get(k)}"
-            for k in ("gold", "stage", "done", "seen") if k in st["a"] and st["a"].get(k) != st["b"].get(k)]
+            for k in keys if k in st["a"] and st["a"].get(k) != st["b"].get(k)]
+
+
+def taste_noetig(o, pause):
+    """During the day change e only where something is open: e next to the bed with nothing open sleeps a second night."""
+    return bool(o.get("zz") or o.get("pw") or pause)
+
+
+def braucht_tag(klasse, renown):
+    """Renown is paid at the end of the day, so every shared quest with renown ends the day (counter quests always)."""
+    return klasse == "gemeinsam_zaehler" or (klasse != "persoenlich" and renown > 0)
 
 
 # ---------------------------------------------------------------- lab access
@@ -262,15 +278,22 @@ class Lab:
 
     def tageswechsel(self):
         """Host jumps to 1:55, both pass out, both continue (no goto in between, plan S37)."""
+        for s in SEITEN:
+            self.frei(s)  # an open "You completed this quest!" popup (Escape) holds the night back
         c0 = self.out("a").get("cal", 0)
         self.cmd("a", "clock jump 25 55")
         if not self.warte_auf(lambda: self.out("a").get("zz") and self.out("b").get("zz"), 120, 2):
             raise LabFehler("Tagesende: keine Ohnmacht auf beiden")
         ok = False
-        for _ in range(40):
+        for i in range(40):
             time.sleep(3)
-            self.sh("key", "a", "e")
-            self.sh("key", "b", "e")
+            for s in SEITEN:
+                try:
+                    w = self.call(s, "mp_lab_where")
+                except (LabFehler, subprocess.TimeoutExpired):
+                    w = {"pause": 1}  # loading the new day: the old loop pressed e here too
+                if taste_noetig(self.out(s), w.get("pause") if isinstance(w, dict) else 1):
+                    self.sh("key", s, "Escape" if i % 2 else "e")  # the renown "Level Up!" popup closes only with Escape
             oa, ob = self.out("a"), self.out("b")
             if oa.get("cal", 0) > c0 and ob.get("cal", 0) > c0 and not oa.get("zz") and not ob.get("zz"):
                 ok = True
@@ -294,9 +317,10 @@ class Lab:
         for s in SEITEN:
             self.sh("stop", s)
         time.sleep(3)
-        frei = int(subprocess.run(["free", "-g"], capture_output=True, text=True).stdout.split("\n")[1].split()[6])
-        if frei < FREI_GB:
-            raise LabFehler(f"nur {frei} GB frei, mindestens {FREI_GB} (warten)")
+        def frei_gb():
+            return int(subprocess.run(["free", "-g"], capture_output=True, text=True).stdout.split("\n")[1].split()[6])
+        if not self.warte_auf(lambda: frei_gb() >= FREI_GB, 900, 20):  # swarm rule: wait, other lanes free memory
+            raise LabFehler(f"nur {frei_gb()} GB frei nach 15 min, mindestens {FREI_GB}")
         for s in SEITEN:
             subprocess.run(["rsync", "-a", "--delete", f"{self.dir}/s37-grund/{s}/", f"{self.fom(s)}/saves/"], check=True)
         subprocess.run([str(LABUP)], capture_output=True, text=True, timeout=300)
@@ -352,12 +376,18 @@ def ausloesen(lab, s, sc, ausl, ort):
         lab.goto(s, ort)  # entering the area is the trigger
         return None
     lab.goto(s, ort or "town")
+    if any(lab.out(x).get("cs") not in ("", None, sc) for x in SEITEN):
+        # an area scene of the base state fired on arrival (town: adeline_quest_board); a request made during it is
+        # adopted by the partner instead of watched (probe 08.12.2026, ryis_two_hearts B): play it out first
+        lab.weiter()
+        time.sleep(3)
+        lab.frei(s)
     if ausl == "ausloeser_objekt":
         lab.call(s, "mp_lab_trigger", sc)
         return None
     # dates and code starts use run_scene, talks, tablets and festivals request_scene
     r = lab.call(s, "mp_lab_due", sc, *(["direct"] if ausl in ("date", "code_run", "code_objekt") else []))
-    due = [d for d in (r or {}).get("due", []) if isinstance(d, dict) and d.get("sc") == sc] if isinstance(r, dict) else []
+    due = [d for d in ((r or {}).get("due") or []) if isinstance(d, dict) and d.get("sc") == sc] if isinstance(r, dict) else []
     return due[0].get("loc") if due else None
 
 
@@ -477,7 +507,7 @@ def szene_fall(lab, r, konst):
     soll_seen = {s: klasse != "allein_je_spieler" or s == t for s in SEITEN}
     g += [f"{s}: Merker gesehen {nach[s].get('seen')}, erwartet {soll_seen[s]}" for s in SEITEN if nach[s].get("seen") != soll_seen[s]]
     if konst == "F":
-        g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN})
+        g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN}, klasse)
     return ("rot" if g else "gruen"), g, waits
 
 
@@ -575,7 +605,7 @@ def quest_fall(lab, typ, r, konst):
     time.sleep(4)
     if lab.stand(t, q).get("stage") == "none":
         return "offen", [f"quest start {q} greift nicht"], []
-    waits, ernte, tag, g = [], {}, False, []
+    waits, ernte, tag, g, konsole = [], {}, False, [], False
     zaehler = klasse == "gemeinsam_zaehler" and konst != "F"  # F: no day change while she is away, only at the end
     for si, st in enumerate(d["stages"]):
         cut = [x for x in st.get("queries", []) if "cutscene" in x]
@@ -595,6 +625,7 @@ def quest_fall(lab, typ, r, konst):
             if why and "custom" not in why:
                 return "offen", [f"Etappe {si}: {why}"], waits
             lab.cmd(t, f"quest progress {q}")
+            konsole = True
             lab.p(f"Etappe {si} (manuell) per Konsole auf {t} weiter: nur Konsole")
             time.sleep(4)
             continue
@@ -616,7 +647,7 @@ def quest_fall(lab, typ, r, konst):
             g += regel_stand(klasse, t, nach, nach, gold=None, etappe=si + 1) if klasse != "persoenlich" else []
     if konst == "F":
         lab.beitreten()
-    if klasse == "gemeinsam_zaehler":
+    if braucht_tag(klasse, renown):
         lab.tageswechsel()  # renown is paid at the end of the day: counted once, on both
         tag = True
     time.sleep(4)
@@ -632,8 +663,8 @@ def quest_fall(lab, typ, r, konst):
         if len(gew) == 2:
             g += regel_belohnung(gew, n, klasse, t)
     if konst == "F":
-        g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN})
-    return ("rot" if g else "gruen"), g, waits
+        g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN}, klasse)
+    return ("rot" if g else "gruen:nur Konsole" if konsole else "gruen"), g, waits  # S38a: a console step is not a trigger
 
 
 # ---------------------------------------------------------------- result files
@@ -684,6 +715,9 @@ def main(argv):
     key = f"{typ}:{r['id']}" if ":" not in key else key
     lab = Lab()
     t0 = time.time()
+    berichte = lambda: {s: set(os.listdir(lab.fom(s) / "momi_mp/crash_reports")) if (lab.fom(s) / "momi_mp/crash_reports").is_dir() else set() for s in SEITEN}
+    b0 = berichte()
+    absturz = lambda: regel_absturz({s: sorted(f for f in berichte()[s] - b0[s]) for s in SEITEN})
     try:
         if frisch or not lab.bereit():
             lab.grund_laden()
@@ -691,9 +725,16 @@ def main(argv):
         erg, gruende, waits = szene_fall(lab, r, konst) if typ == "s" else quest_fall(lab, typ, r, konst)
     except (LabFehler, subprocess.TimeoutExpired) as e:
         lab.p(f"LABOR: {e}")
+        if absturz():  # a frozen game is a finding, not a lab failure
+            erg, gruende = "rot", absturz() + [f"Labor: {e}"]
+            fund = schreiben(paket, key, konst, erg, gruende, lab) if paket else ""
+            lab.p(f"ERGEBNIS {key} {konst}: {erg} {fund} ({time.time() - t0:.0f} s)" + "".join(f"\n  - {x}" for x in gruende))
+            return 1
         if paket:
             schreiben(paket, key, konst, "offen", [f"Labor: {e}"], lab)
         return 3
+    if absturz():
+        erg, gruende = "rot", gruende + absturz()
     fund = schreiben(paket, key, konst, erg, gruende, lab) if paket else ""
     lab.p(f"ERGEBNIS {key} {konst}: {erg} {fund} ({time.time() - t0:.0f} s)" + "".join(f"\n  - {x}" for x in gruende))
     return {"gruen": 0, "rot": 1}.get(erg, 2)

@@ -2360,3 +2360,32 @@ Hilfen (MMAPI): `mp_lab_lobby` (Regeln hier, eigene und kopierte, Automat, gesen
 - Erwartet: Host weg mitten in der Sitzung: b behält die Regeln seines letzten Blocks (`rule`, `scene_rule` an, „Play alone“ bleibt möglich). Neuer Beitritt ohne Host (kein Block je gelesen): `copy` leer, Vorgaben, `scene_rule` aus. Beides ist die Regel aus `docs/PLAN-LOBBY.md` 4.2; offline: `tests/gml/lobbyrun.test.js`.
 - Ergebnis 08.12.2026 (Labor 3, zwei echte Spiele): grün. Host weg: `partner_read` leer, `rule` und `scene_rule` bleiben an, `copy` = Regeln des Hosts. Rolle aus/join ohne Host: Automat `seek`, `copy` leer, `scene_rule` aus.
 - Nachlauf 08.12.2026 (LS1, LS2, LS4, LS5, LS8 auf dem Stand nach dem Review): grün. LS1 mit eigener Konfig von b beide Regeln aus, Host an: `rule` und `scene_rule` an. LS2 Wert bei der ersten Messung da, `seen` 3 = `seq` 3. LS4 vier feindliche Blöcke (Typen, `@big`, `"@@nan$$"`/`"@@infinity$$"`, `seq` -5, Liste als Regeln): nur Gültiges übernommen, keine neue Fehlerzeile bei b. LS5: Weltkopie nach `mp_lab_resync` angenommen, Log „rules from the world copy: npc=true scene_solo=true“, `sid` passt (Fenster „I overslept…“ vorher mit e schließen). LS8: Haken an, Notiz „Paused: the host's villager sync has stopped.“ (`ls8-joiner-coop-tab-paused-final.png`). I9 (teilweise): Beitritt über Rolle und Relay, Weltkopie einmal, Menü, Szene `repair_the_bridge_pt_2` auf beiden je einmal („starts on both“), keine ERROR-Zeile in beiden Logs. Kosten (Mittelwert in Mikrosekunden, 40 s, Labor 3, ein Lauf je Stand, release/1.0 `0ee298c` gegen Zweig): a `read_state` 100 gegen 103, `write_state` 119 gegen 144; b `read_state` 139 gegen 187, `write_state` 108 gegen 124, `t_tick` 297 gegen 349 (a: 387 gegen 361). Bei 20 Takten je Sekunde unter 0,1 Prozent eines Bildes, im Rauschen der Einzelläufe; keine Zwischenspeicherung gebaut.
+
+## Testmatrix und Laufzeug (S37, Zweig v6/s37-matrix)
+
+Werkzeug: `tests/lab/fall.sh <key> <H|J|B|F> [--frisch] [--paket NAME]` (Kern `tests/lab/fall.py`), Serien mit Wiederaufnahme
+`tests/lab/paket.sh inventur/<paket>.txt [H J B F]`, Matrix `python3 -I tests/lab/matrix.py` (schreibt `inventur/matrix.csv` und
+`inventur/paket-a1.txt` bis `paket-c2.txt` aus der Inventur S36 und `inventur/ergebnis/*.csv`). Offline-Test der Prüfregeln:
+`python3 -I tests/lab/test_fall.py`. Grundstand einmal anlegen: `fall.py --grund-sichern` (Saves von a und b nach `$MISTRIA_LAB/s37-grund`).
+Konstellationen: H Host löst aus, Joinerin woanders; J umgekehrt; B beide im Raum; F Joinerin getrennt (ihr Relay per PID beendet), tritt danach bei.
+Prüfregeln (Code in `fall.py`, je eine Funktion `regel_*`): keine neue ERROR- oder `[MT] … failed`-Zeile in `gs.out` und `log.txt`
+beider Seiten (bekannte Würfe des Originalspiels ausgenommen: `VANILLA`); jedes Warten zeigt binnen 60 s einen Ausweg (Angebot bei der
+Partnerin oder „Play alone“); Szene je Seite so oft wie die Klasse (gemeinsam und „sieht zu“: 1/1, allein: 1/0); Merker „gesehen“ nach
+Klasse; Quest-Stand beider Seiten gleich, Etappe nicht übersprungen; Gold einmal (gleich der Belohnung), Ansehen einmal nach dem
+Tagesende (jede gemeinsame Quest mit Ansehen endet den Tag; Zähler-Quests: halber Zähler, Tageswechsel, Rest, Abgabe, Tageswechsel); Belohnungsgegenstände bei beiden; ein Busch gibt
+einmal Ertrag; nach Wiederbeitritt (F) gleicher Stand (persönliche Quest: nur Gold); kein neuer Absturzbericht des Mods (`momi_mp/crash_reports`). In H und J hält die Partnerin das Abgabefenster offen und klickt nach der Abgabe (TR1).
+
+### MX1 Altfehler werden gefunden (Test zuerst)
+- Schritte: je ein temporärer Arbeitsbaum ab release/1.0 (bbff798) mit zurückgeholtem Fehler, nichts committet, per `tools/deploy.sh <baum>` ins Labor:
+  (a) Gate „seen“ in `mp_scene_gate` aus (Szene doppelt bei der Joinerin, vgl. SD1): `fall.sh s:repair_the_beach_bridge_pt_1 J --frisch`;
+  (b) `mp_is_crop_like` nur Feldfrüchte (Beerenbusch doppelt, vgl. BB1): `fall.sh q:request_for_berries_gold B --frisch`;
+  (c) Etappe ändert das lebende Quest-Objekt, Prüfung auf veraltetes Objekt aus (vgl. TR1/TR3): `fall.sh q:request_for_berries_gold H --frisch`.
+- Erwartet: alter Stand rot mit dem passenden Grund, release/1.0 grün.
+- Ergebnis 08.12.2026 (Labor 3, zwei echte Spiele): (a) rot „b: Szene 2-mal gelaufen, erwartet 1“; (b) rot „Busch gab 6 Stueck, erwartet hoechstens 3“
+  (a 3, b 3); (c) rot „a: Gold +80, erwartet +40“, „b: Gold +80, erwartet +40“. Auf release/1.0 alle drei grün.
+
+### MX2 Probe: zehn Quests und zehn Szenen in H, J, B, F (Abnahme S37)
+- Schritte: `tests/lab/paket.sh inventur/probe-s37.txt` (Liste `inventur/probe-s37.txt`), Labor 3, Grundstand `s37-grund`, je Fall frisch geladen; rote Fälle wiederholt.
+- Erwartet: alle 80 Zellen ohne Handgriff; mindestens vier von fünf Fällen automatisch auslösbar; Falsch-Alarme unter einem von zehn; Zähler- und Ansehens-Quests tragen über einen Tageswechsel.
+- Ergebnis 09.12.2026 (Labor 3, zwei echte Spiele, drei Runden, 132 Fallläufe ohne Handgriff): 65 grün, 4 grün „nur Konsole“ (`the_shooting_star_festival`, Etappe `manual`), 5 rot, 6 offen. Automatisch auslösbar 18 von 20 Fällen (nicht: `deep_woods_picnic_date`, Spiel wirft ohne Bewohner im Raum; `the_shooting_star_festival` nur per Konsole). Falsch-Alarme 7 von 132 Läufen (5 %), alle im Laufzeug behoben (Tageswechsel: e neben dem Bett schlief eine zweite Nacht und „Level Up!“ schließt nur Escape; persönliche Quest beim Wiederbeitritt; Ankunftsszene `adeline_quest_board` lief beim Auslösen noch). Tageswechsel: jede Quest mit Ansehen endet jetzt den Tag, `crown_request_stone` und `green_sapling_surprise` mit zwei Tageswechseln grün in allen vier. Echte Funde: `destroy_vines_eastern_road` (Partnerin: „Unexpected NpcId: destroy_vines_ari“, sechsmal), `march_two_hearts` H (Host steht, Absturzbericht dreimal gleich), offen `break_water_seal` J (zweimal rot, Ursache nicht getrennt), `shooting_star_solo` F (Wiederbeitritt dreimal nicht verbunden). Von Hand gegengeprüft: `tall_dark_and_mysterious` H (Gold 900 bei b, Foto), `repair_the_beach_bridge_pt_1` H (Szene auf beiden, Fotos), `adeline_quest_board` B (`log.txt` je 1 Lauf, nur die Steam-Zeile vor dem Fall), `museum_donation_wanted` B (Gold 700 auf 800, Ansehen 52 auf 72, beide), `ryis_two_hearts` B (Foto zeigte die Ankunftsszene, daraus der Laufzeug-Fix). Funde: `tests/lab/funde/probe-s37.md`.
+- Regel: `march_two_hearts` H nicht erneut laufen lassen, bevor F-probe-s37-16 geklärt ist (dreimal derselbe Hänger).
