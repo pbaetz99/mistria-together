@@ -695,6 +695,16 @@ public sealed class LegacySelfRenameTests : IDisposable
     }
 
     [Fact]
+    public void ATryCounterWithANumberThatIsNoIntCountsAsNoTriesInsteadOfThrowing()
+    {
+        _rig.Store.SetInstalled(new InstalledUpdate(1, "5.5.0", "a"));
+        Directory.CreateDirectory(_rig.Store.Root);
+        File.WriteAllText(Path.Combine(_rig.Store.Root, "rename.json"), "{\"version\":\"1:5.5.0\",\"attempts\":1e99}");
+
+        Assert.Equal(0, Renamer().Attempts);
+    }
+
+    [Fact]
     public void WhenAnAutostartLinkCannotBePutBackNothingIsDeleted()
     {
         File.WriteAllText(_rig.WindowedPath, "old-windowed");

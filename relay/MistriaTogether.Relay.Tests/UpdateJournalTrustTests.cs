@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MistriaTogether.Relay.Update;
+using MistriaTogether.Relay.Models;
 
 namespace MistriaTogether.Relay.Tests;
 
@@ -343,7 +344,7 @@ public sealed class UpdateJournalTrustTests
         Assert.False(rig.Store.Seeded);
         Assert.Equal(7, rig.Store.InstalledSeq);
 
-        rig.Store.Seed();
+        rig.Store.Seed("7.0");
         File.WriteAllText(DataInstalled(rig), "{\"seq\":99}");
 
         Assert.True(rig.Store.Seeded);
@@ -476,5 +477,136 @@ public sealed class UpdateJournalTrustTests
         Assert.Equal("done", rig.JournalStep());
         Assert.Equal("new-relay-2", rig.Exe);
         Assert.Equal(2, rig.Store.InstalledSeq);
+    }
+
+    // ---------------------------------------------------------------- what else in the data folder must not decide (5.5.3 security review)
+
+    static string OwnFile(InstallRig rig, string name) => Path.Combine(OwnDir(rig), name);
+
+    [Fact]
+    public void TheAttemptCounterLivesNextToTheExeAndTheDataFolderCannotFreezeAnUpdate()
+    {
+        using var rig = Rig();
+        var id = new string('d', 64);
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(Path.Combine(DataDir(rig), "attempts.json"), "{\"" + id + "\":3}"); // a mod: "no more tries for this bundle"
+
+        Assert.Equal(0, rig.Store.Attempts(id));
+        Assert.Equal(1, rig.Store.AddAttempt(id));
+        Assert.True(File.Exists(OwnFile(rig, "attempts.json")));
+    }
+
+    [Theory]
+    [InlineData("{\"x\":\"three\"}")]
+    [InlineData("{\"x\":1e99}")]
+    [InlineData("{\"x\":-5}")]
+    [InlineData("{\"x\":null}")]
+    [InlineData("[1,2]")]
+    public void AnAttemptCounterOfTheWrongTypeCountsAsNoTriesInsteadOfThrowing(string content)
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(OwnDir(rig));
+        File.WriteAllText(OwnFile(rig, "attempts.json"), content);
+
+        Assert.Equal(0, rig.Store.Attempts("x"));
+        Assert.Equal(1, rig.Store.AddAttempt("x"));
+        rig.Store.Exhaust("x");
+        Assert.Equal(RelayLimits.MaxUpdateAttempts, rig.Store.Attempts("x"));
+    }
+
+    [Fact]
+    public void AHugeJsonFileInTheDataFolderIsNotReadIntoMemory()
+    {
+        using var rig = Rig();
+        var path = Path.Combine(rig.F.Dir("big"), "x.json");
+        using (var stream = File.Create(path))
+        {
+            stream.SetLength(64L << 20); // zeros: a read would fail on the first byte anyway; the size is what must be refused
+        }
+
+        Assert.Null(rig.Store.ReadJson(path));
+        File.WriteAllText(path, "{\"a\":1}");
+        Assert.NotNull(rig.Store.ReadJson(path));
+    }
+
+    [Fact]
+    public async Task RestartOkIsWaitedForNextToTheExeAndAFolderOfThatNameInTheDataFolderDoesNotStopTheNewRelay()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        Directory.CreateDirectory(Path.Combine(DataDir(rig), "restart_ok")); // a mod: the file cannot be written there
+
+        UpdateRestart.WriteOk(rig.Store, "n1"); // must not throw
+
+        Assert.True(await UpdateRestart.WaitOkAsync(rig.Store, "n1", TimeSpan.FromSeconds(2)));
+        Directory.Delete(Path.Combine(DataDir(rig), "restart_ok"));
+        UpdateRestart.WriteOk(rig.Store, "n2");
+        Assert.Equal("n2", File.ReadAllText(Path.Combine(DataDir(rig), "restart_ok")).Trim()); // the 5.5.2 relay waits there
+    }
+
+    [Fact]
+    public async Task ARestartOkWrittenInTheDataFolderDoesNotCountAsTheNewRelayComingUp()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(Path.Combine(DataDir(rig), "restart_ok"), "n1"); // a mod that guessed the nonce
+
+        Assert.False(await UpdateRestart.WaitOkAsync(rig.Store, "n1", TimeSpan.FromMilliseconds(400)));
+    }
+
+    [Fact]
+    public void TheCounterOfTheDataFolderIsTakenOverOnlyWhenItNamesTheInstalledMod()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":9000000000000,\"version\":\"9.9.9\",\"id\":\"\"}"); // a mod, before the first start
+
+        rig.Store.Seed("1.0.0"); // the mod that is installed
+
+        Assert.False(rig.Store.Seeded);
+        rig.Store.Seed(null); // the game folder is not known: nothing is taken over either
+        Assert.False(rig.Store.Seeded);
+    }
+
+    [Fact]
+    public async Task WithoutACounterOfItsOwnTheRelayInstallsNothingInsteadOfTrustingTheDataFolder()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":9000000000000,\"version\":\"9.9.9\",\"id\":\"\"}");
+        var staged = rig.StageNew();
+
+        var outcome = await rig.NewInstaller().InstallAsync(staged, default);
+
+        Assert.Equal(InstallResult.Failed, outcome.Result);
+        Assert.Contains("counter", outcome.Why);
+        rig.AssertOldState();
+    }
+
+    [Fact]
+    public async Task WhenTheOwnCounterCannotBeWrittenNothingIsInstalled()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(Path.Combine(OwnDir(rig), "installed.json")); // not a file: the write fails
+
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+
+        Assert.Equal(InstallResult.Failed, outcome.Result);
+        rig.AssertOldState();
+    }
+
+    [Fact]
+    public async Task ARealCounterOfTheInstalledModIsTakenOverAndThenNoLongerBelievedInTheDataFolder()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":1,\"version\":\"1.0.0\",\"id\":\"\"}"); // Setup, or the 5.5.2 relay
+        await rig.NewInstaller().RecoverAsync(default);
+        Assert.True(rig.Store.Seeded);
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":4000000000,\"version\":\"9.9.9\",\"id\":\"\"}");
+
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+
+        Assert.Equal(InstallResult.Installed, outcome.Result);
     }
 }

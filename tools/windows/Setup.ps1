@@ -39,8 +39,9 @@ try {
         Note 'Noch keine Spielstände vorhanden, nichts zu sichern.'
     }
 
-    # update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht in installed.json eine höhere, hat das Auto-Update Mod und
-    # Programm schon neuer eingebaut: die bleiben (sonst stuft Setup still zurück), nur MOMI läuft noch einmal.
+    # update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht im Zähler des Programms (update\installed.json NEBEN der Exe) eine höhere,
+    # hat das Auto-Update Mod und Programm schon neuer eingebaut: die bleiben (sonst stuft Setup still zurück), nur MOMI läuft noch einmal.
+    # Die Datei im Spiel-Datenordner zählt hier nie: jeder Mod im Spiel kann sie schreiben und so die Reparatur lahmlegen.
     $updDir   = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
     $ownUpd   = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms liegen neben ihm, dort kann das Spiel nicht schreiben
@@ -51,9 +52,9 @@ try {
     if (Test-Path -LiteralPath $seqFile) { if (-not [long]::TryParse((Get-Content -LiteralPath $seqFile -Raw).Trim(), [ref]$seq)) { $seq = 0 } }
     $kept = $null
     try {
-        $inst = Get-Content -LiteralPath $instFile -Raw | ConvertFrom-Json
+        $inst = Get-Content -LiteralPath (Join-Path $ownUpd 'installed.json') -Raw | ConvertFrom-Json
         if (([long]($inst.seq) -gt $seq) -and (Test-Path -LiteralPath (Join-Path $dest 'manifest.json')) -and ((Test-Path -LiteralPath $RelayExe) -or (Test-Path -LiteralPath $OldRelayExe))) { $kept = $inst }   # the exe may still carry its 4.x name
-    } catch { }   # kein oder kaputtes installed.json: es gilt der Stand dieses Pakets
+    } catch { }   # kein oder kaputter eigener Zähler: es gilt der Stand dieses Pakets
 
     Step '3/6  Mod in den Spielordner kopieren'
     # Setup stellt Mod, Programm und installed.json vollständig neu her (außer ein neuerer Auto-Update-Stand bleibt). Ein
