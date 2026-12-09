@@ -79,7 +79,7 @@ function mp_npc_g() {
     var _g = global[$ "mp_npc_g"];
     if _g == undefined {
         _g = { fr: 0, wait: array_create(NpcId.LEN, -1), pend: array_create(NpcId.LEN, undefined), npend: 0,
-            ops: array_create(MP_NPC_OP_LEN, 0), no: array_create(MP_NPC_OP_LEN, 0), shut: 0, guard: 0, gwhy: "",
+            ops: array_create(MP_NPC_OP_LEN, 0), no: array_create(MP_NPC_OP_LEN, 0), shut: 0, guard: 0, gwhy: "", gn: {},
             chk: false, nchk: 0, bad: 0, why: "", latent: 0, trap: array_create(NpcId.LEN, -1),
             inv: array_create(NpcId.LEN, -1), inv_n: 0, inv_def: 0, inv_pf: 0, inv_op: 0, inv_game: 0, inv_last: "",
             lw: array_create(NpcId.LEN, -1), lwf: array_create(NpcId.LEN, -1000000) };
@@ -187,9 +187,15 @@ function mp_npc_probe_ok(_r) {
     return is_real(_c) && _c == floor(_c) && _c >= 0 && _c < Cardinal.LEN && (array_length(_r) < 5 || is_string(_r[4]));
 }
 
+// Counted by reason (lab: mp_lab_npc_guards); a note is only counted, a guard is a write or sample left out.
+function mp_npc_note(_g, _why) {
+    _g.gn[$ _why] = (_g.gn[$ _why] ?? 0) + 1;
+}
+
 function mp_npc_guard(_g, _i, _why) {
     _g.guard++;
     _g.gwhy = string(_i) + " " + _why;
+    mp_npc_note(_g, _why);
     show_debug_message("[MT] npc guard: " + _g.gwhy);
 }
 
@@ -632,6 +638,10 @@ function mp_npc_ingest_p(_st, _np) {
             }
             if _seen != undefined { _seen[_r[0]] = true; }
             if !mp_npc_spot_ok(_r[1], _r[2]) { mp_npc_guard(mp_npc_g(), _r[0], "sample on a door/edge/off-grid spot ignored"); continue; }
+            // Not onto a cell the game counts as taken (the host's villager walking into a door niche): ours waits on its last free sample.
+            // An end without a write would leave the data there, and a walk from it ends the game (par_NPC.gml:503, lab S33a S8).
+            // Only counted: a villager standing on such a cell sends it with every probe.
+            if PATHFINDING.get_local_position_is_taken(_r[1] div 8, _r[2] div 8) { mp_npc_note(mp_npc_g(), "sample on a taken cell ignored"); continue; }
             var _f = _st.fol[_r[0]];
             if _f == undefined {
                 _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], c: _r[3], an: undefined, iid: -1, loc: _room };
@@ -751,9 +761,18 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
         _st.n_reset++;
         mp_pf_add("nr", 1);
     }
-    if point_distance(_f.ax, _f.ay, _f.bx, _f.by) > MP_NPC_SNAP_PX { _f.ax = _f.bx; _f.ay = _f.by; }
-    else { _f.ax += (_f.bx - _f.ax) * _st.k; _f.ay += (_f.by - _f.ay) * _st.k; }
-    if GRID.try_node_index_for_room_position(_f.ax, _f.ay) == undefined { _f.ax = _f.bx; _f.ay = _f.by; } // between two samples, off the grid: the sample
+    var _d = point_distance(_f.ax, _f.ay, _f.bx, _f.by);
+    if _d > MP_NPC_SNAP_PX || _d < 0.5 { _f.ax = _f.bx; _f.ay = _f.by; } // the sample passed mp_npc_spot_ok where it came in
+    else {
+        _f.ax += (_f.bx - _f.ax) * _st.k;  _f.ay += (_f.by - _f.ay) * _st.k;
+        // Between two samples a glide cuts corners: off the grid or onto a cell the game counts as taken, the sample. An end without a
+        // write (her room, a scene, a new day) leaves the data here, and a walk from a taken cell ends the game (par_NPC.gml:503 "failed to
+        // build fallback path", lab S33a S8).
+        if GRID.try_node_index_for_room_position(_f.ax, _f.ay) == undefined || PATHFINDING.get_local_position_is_taken(_f.ax div 8, _f.ay div 8) {
+            _f.ax = _f.bx;  _f.ay = _f.by;
+            mp_npc_note(mp_npc_g(), "glide off the grid or on a taken cell: the sample");
+        }
+    }
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
     // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk.
