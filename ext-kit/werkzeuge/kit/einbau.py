@@ -16,7 +16,7 @@ MAX_PAKET_BYTES = 200 * 1024 * 1024
 MAX_RAND_BYTES = 1024 * 1024          # Platz für ERWEITERUNG.json, Prüfsummen, LIES-MICH
 MAX_EINTRAEGE = 5000
 MAX_ZIP_BYTES = MAX_PAKET_BYTES + 4 * MAX_RAND_BYTES      # Größe der .zip selbst (Deflate macht Unzusammendrückbares nur minimal größer)
-MAX_BILD_PIXEL = 64 * 2**20                               # 8192 x 8192: ein PNG mit größeren Maßen im Kopf lässt MOMI oder das Spiel hängen
+MAX_BILD_PIXEL = bild.MAX_BILD_PIXEL
 PAKET_ROOT_DATEIEN = {"ERWEITERUNG.json", "SHA256SUMS.txt", "LIES-MICH.txt"}
 # Ausführbares darf in keinem Weitergabe-Paket stecken, egal wo (das Paket besteht nur aus Daten)
 AUSFUEHRBAR = {".bat", ".cmd", ".ps1", ".sh", ".exe", ".com", ".vbs", ".js", ".lnk", ".dll", ".msi", ".scr", ".py", ".gml", ".so", ".dylib"}
@@ -210,7 +210,7 @@ def keine_spielbilder(paket, o):
     sums = pruefen.spielbild_summen(o)
     if sums is None:
         raise Abbruch("Zum Weitergeben müssen die Spielinhalte geholt sein: nur so kann das Werkzeug prüfen, dass kein Bild aus dem Spiel in deinem Paket steckt.\nDoppelklick auf '2-Spielinhalte-holen', danach noch einmal.")
-    treffer = [str(p.relative_to(paket)) for p in sorted(Path(paket).rglob("*.png")) if (lambda d: bild.inhalt_hash(d) in sums or hashlib.sha1(d).hexdigest() in sums)(p.read_bytes())]
+    treffer = [str(p.relative_to(paket)) for p in sorted(Path(paket).rglob("*")) if p.is_file() and p.suffix.lower() == ".png" and (lambda d: bild.inhalt_hash(d) in sums or hashlib.sha1(d).hexdigest() in sums)(p.read_bytes())]
     if treffer:
         raise Abbruch("Das Paket enthält Bilder, die aus dem Spiel stammen (auch neu gespeicherte Kopien zählen):\n  " + "\n  ".join(treffer[:6])
                       + "\nSpielbilder werden nicht weitergegeben. Verweise stattdessen per Kennung auf das Spielbild oder zeichne ein eigenes.")
@@ -336,6 +336,15 @@ def paket_info(wurzel, paket):
         raise nein("paket.toml passt nicht zu ERWEITERUNG.json (Format oder Name).")
     # Beide Angaben werden neu gerechnet: SHA256SUMS.txt liegt im selben Paket und schützt nur vor Übertragungsfehlern. Die Kennung geht ins Spiel
     # (Gleichheitsprüfung der beiden Mitspielenden), ein Paket darf sich also nicht mit fremdem Inhalt unter einer anderen Kennung ausgeben.
+    for p in sorted(paket.rglob("*")):
+        if p.is_file() and p.suffix.lower() == ".png":
+            b = p.read_bytes()
+            try:
+                sauber = bild.bereinigt(b) == b
+            except bild.PngFehler as e:
+                raise nein(f"{p.relative_to(paket).as_posix()}: {e}")
+            if not sauber:       # die Kennung zählt die bereinigte Datei, eingebaut wird die Datei selbst: beide müssen dasselbe sein
+                raise nein(f"Das Bild {p.relative_to(paket).as_posix()} enthält Zusatzdaten (Texte, Blöcke hinter dem Bild). Ein Paket aus dem Baukasten trägt sie nicht.")
     summe = bauen.pruefsumme(paket)
     if info["pruefsumme"] != summe or kopf.get("kennung") != summe:
         raise nein("Der Inhalt passt nicht zur angegebenen Prüfsumme und Kennung (ERWEITERUNG.json, paket.toml). Das Paket wurde nach dem Bauen verändert oder stammt nicht aus diesem Baukasten.")

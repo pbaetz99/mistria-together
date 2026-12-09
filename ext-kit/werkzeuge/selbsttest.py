@@ -175,6 +175,7 @@ def laufen(a):
                 shutil.rmtree(d, ignore_errors=True)      # jede Kopie der Spielinhalte ist bis 300 MB: nicht alle zugleich im Speicher des Rechners halten
         say("\n3. Einbau, Zurückstellen und Schutz (mit Ersatz-MOMI, ohne Spiel)")
         einbau_tests(tmp0)
+        kennung_tests(tmp0)
         say("\n3a. Spielinhalte holen: nichts Fremdes überschreiben (Ersatzspiel mit winzigem Archiv)")
         holen_tests(tmp0)
         say("\n3b. Windows-Starter (statische Prüfung, ohne Windows)")
@@ -517,6 +518,9 @@ def einbau_tests(tmp0):
         e[pt] = re.sub(rb'(?m)^kennung = "[0-9a-f]{12}"', b'kennung = "' + b"a" * 12 + b'"', e[pt])
     ablehnen("Ein Paket mit fremder Kennung in paket.toml wird abgelehnt", "k-kennung.zip", andere_kennung, "Kennung", summe_neu=False)
     ablehnen("Ein Paket mit PNG-Bombe im Kopf (riesige Maße) wird abgelehnt", "k-bombe-png.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/animations/MtItems/riesig.png", png_mit_kopf(60000, 60000)), "zu groß")
+    ablehnen("Ein Paket mit einem Bild, das Zusatzdaten trägt (nicht die bereinigte Datei), wird abgelehnt", "k-zusatz.zip",
+             lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/animations/MtItems/zusatz.png", png_mit_text(bild_png(4, 4), b"Author\0x")), "Zusatzdaten")
+    ablehnen("Ein Paket mit Bild .PNG (Großbuchstaben) und riesigen Maßen wird abgelehnt", "k-bombe-PNG.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/animations/MtItems/riesig2.PNG", png_mit_kopf(60000, 60000)), "zu groß")
     mit_rueck = Path(tmp0) / "k-rueck.zip"
     with zipfile.ZipFile(z) as zin, zipfile.ZipFile(mit_rueck, "w") as zout:
         for n in zin.namelist():
@@ -573,6 +577,52 @@ def einbau_tests(tmp0):
     pruefe("Entfernen nimmt die Erweiterung aus mods und hebt sie auf", not (mods / "MistriaTogetherExt").exists() and any((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-sicherung").glob("*/MistriaTogetherExt/manifest.json")))
     pruefe("Spielstände sind nach allem unverändert", (saves / "stand1.json").read_text() == "{}")
 
+
+
+def kennung_tests(tmp0):
+    """Kennung des Pakets und Schutz vor Entpack-Bomben: die Kennung deckt jedes Byte ab, das ins Spiel geht; fremde Bilder werden nie ohne Grenze entpackt."""
+    import struct, time, tracemalloc, zlib
+    def block(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    def palette_png(plte, trns=None):
+        kopf = struct.pack(">IIBBBBB", 2, 2, 8, 3, 0, 0, 0)
+        mitte = block(b"PLTE", plte) + (block(b"tRNS", trns) if trns else b"")
+        return bild.SIG + block(b"IHDR", kopf) + mitte + block(b"IDAT", zlib.compress(b"\0\0\1\0\1\0")) + block(b"IEND", b"")
+    def summe(name, daten):
+        d = Path(tmp0) / "kennung-tmp"
+        shutil.rmtree(d, ignore_errors=True)
+        (d / "animations/MtItems").mkdir(parents=True)
+        (d / "animations/MtItems" / name).write_bytes(daten)
+        return bauen.pruefsumme(d)
+    say("\n3c. Kennung deckt alles ab, Entpack-Bomben")
+    rot, blau = bytes([255, 0, 0, 0, 0, 255]), bytes([0, 255, 0, 0, 0, 255])
+    pruefe("Zwei Bilder, die sich nur in der Palette (PLTE) unterscheiden, haben verschiedene Kennungen", summe("a.png", palette_png(rot)) != summe("a.png", palette_png(blau)))
+    pruefe("Zwei Bilder, die sich nur in tRNS unterscheiden, haben verschiedene Kennungen", summe("a.png", palette_png(rot, b"\x00\xff")) != summe("a.png", palette_png(rot, b"\xff\xff")))
+    pruefe("Endung .PNG zählt wie .png (Palette zählt auch dort)", summe("b.PNG", palette_png(rot)) != summe("b.PNG", palette_png(blau)))
+    pruefe("Zusatzdaten in einem Bild mit Endung .PNG ändern die Kennung nicht (die Endung wird ohne Groß/Klein erkannt, das Bild wird bereinigt)", summe("b.PNG", palette_png(rot)) == summe("b.PNG", png_mit_text(palette_png(rot), b"Author\0Anna")))
+    pruefe("Zusatzdaten im Bild des Autors ändern die Kennung nicht (gezählt wird die bereinigte Datei, wie sie weitergegeben wird)", summe("a.png", palette_png(rot)) == summe("a.png", png_mit_text(palette_png(rot), b"Author\0Anna")))
+    # Bombe: kleiner Kopf (16 x 16), aber die Bilddaten entpacken sich zu 200 MB
+    bombe_roh = bytearray(zlib.compress(b"\0" * (200 * 2**20), 9))
+    kopf = struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0)
+    bombe = bild.SIG + block(b"IHDR", kopf) + block(b"IDAT", bytes(bombe_roh)) + block(b"IEND", b"")
+    tracemalloc.start()
+    t0 = time.time()
+    try:
+        bild.pixel_rgba(bombe); text = ""
+    except bild.PngFehler as e:
+        text = str(e)
+    h = bild.inhalt_hash(bombe)
+    s = summe("bombe.png", bombe)
+    spitze = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    pruefe("Bilddaten, die sich zu viel größer entpacken als die Maße sagen, werden mit Meldung abgelehnt", "mehr Daten" in text, text[:120])
+    pruefe("Die Prüfsummen eines solchen Bildes entpacken es nicht (Speicherspitze unter 64 MB)", spitze < 64 * 2**20 and len(h) == 40 and len(s) == 12, f"{spitze // 2**20} MB, {time.time() - t0:.1f} s")
+    riesig = png_mit_kopf(60000, 60000)
+    try:
+        bild.pixel_rgba(riesig); text = ""
+    except bild.PngFehler as e:
+        text = str(e)
+    pruefe("Maße über der Grenze werden vor dem Entpacken abgelehnt", "zu groß" in text, text[:120])
 
 
 def anonym_test():

@@ -817,8 +817,8 @@ Das Werkzeug prüft dabei streng:
 
 - Es sind nur Daten erlaubt. Dateien wie `.bat`, `.ps1`, `.sh`, `.exe`, `.gml`, `.py` werden abgelehnt.
 - Der entpackte Inhalt darf höchstens 200 MB groß sein und höchstens 5000 Einträge haben.
-- Die Prüfsummen müssen stimmen. Format und Namen in `ERWEITERUNG.json` und `paket.toml` müssen zum Baukasten passen. Die Paket-Prüfsumme und die Kennung rechnet dein Werkzeug aus dem Inhalt selbst neu; stimmen sie nicht, wird nichts eingebaut.
-- Die `.zip` darf höchstens 204 MB groß sein, und kein Bild darf größere Maße als 8192 x 8192 Pixel haben.
+- Die Prüfsummen müssen stimmen. Format und Namen in `ERWEITERUNG.json` und `paket.toml` müssen zum Baukasten passen. Die Paket-Prüfsumme und die Kennung rechnet dein Werkzeug aus dem Inhalt selbst neu; stimmen sie nicht, wird nichts eingebaut. Gezählt wird jede Datei mit genau den Bytes, die eingebaut werden (bei Bildern samt Palette und Transparenz-Angaben), Text mit normierten Zeilenenden; Groß- und Kleinschreibung der Endung (`.png`, `.PNG`) macht keinen Unterschied. Bilder mit Zusatzdaten (Texte, Blöcke hinter dem Bild) lehnt der Einbau ab.
+- Die `.zip` darf höchstens 204 MB groß sein, und kein Bild darf größere Maße als 8192 x 8192 Pixel haben, und seine Bilddaten dürfen sich nicht zu mehr entpacken, als die Maße zulassen.
 - Das Paket darf nur an den Orten Dateien haben, die das Bauwerkzeug selbst füllt. `manifest.json` schreibt dein Werkzeug neu, nie das fremde Paket.
 
 Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Paket-Prüfsumme ...) eingebaut."
