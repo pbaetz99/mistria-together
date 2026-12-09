@@ -247,6 +247,38 @@ function mp_prog_mark_quest_letters() {
     }
 }
 
+// A letter's purse (only the museum letter) pays into the one shared purse. Both inboxes get the letter (Inbox.gml:106) and each
+// player takes her own attachment (InboxMenu.gml:50-66, 260-272), so the gold would come twice. The host's copy pays; while she
+// is a joiner the letter lists only its other items. The full lists return when the role changes. Runs every frame, Solo too.
+function mp_letter_purses_tick() {
+    if (LETTERS == undefined) { return; }
+    var _cut = global[$ "mp_letter_items"];
+    var _join = (mt_role() == "join");
+    if (_join && _cut == undefined) { global.mp_letter_items = mp_letter_purses_cut(); }
+    if (!_join && _cut != undefined) { mp_letter_purses_back(_cut); global.mp_letter_items = undefined; }
+}
+
+function mp_letter_purses_back(_cut) {
+    var _ns = struct_get_names(_cut);
+    for (var _i = 0; _i < array_length(_ns); _i++) { LETTERS.get(_ns[_i]).items = _cut[$ _ns[_i]]; }
+}
+
+// Replaces each letter's item list that holds a purse by one without it; returns the original lists by letter name.
+function mp_letter_purses_cut() {
+    var _cut = {};
+    var _ks = LETTERS.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _l = LETTERS.get(_ks[_i]);
+        var _kept = List();
+        for (var _j = 0; _j < _l.items.count(); _j++) {
+            var _e = _l.items.get(_j);
+            if (!(is_struct(_e[$ "item"]) && _e.item.item_id == ItemId.Purse)) { _kept.push(_e); }
+        }
+        if (_kept.count() != _l.items.count()) { _cut[$ _ks[_i]] = _l.items; _l.items = _kept; }
+    }
+    return _cut;
+}
+
 function mp_prog_quest_poll() {
     mp_prog_mark_quest_letters();
     mp_hook_sweep_quests(); // quests that came from a save have their own unwrapped progress()
