@@ -403,7 +403,7 @@ class Lab:
             subprocess.run(["rsync", "-a", "--delete", f"{self.fom(s)}/saves/", f"{self.dir}/s37-grund/{s}/"], check=True)
         self.p(f"Grundstand gesichert: {self.dir}/s37-grund")
 
-    def grund_laden(self):
+    def grund_laden(self, fall_id=""):
         if not (self.dir / "s37-grund/a").is_dir():
             raise LabFehler("kein Grundstand, zuerst fall.py --grund-sichern")
         for s in SEITEN:
@@ -420,7 +420,8 @@ class Lab:
             raise LabFehler("nach dem Laden keine Verbindung")
         for s in SEITEN:
             self.frei(s, 20)
-            self.gesehen(s, "adeline_quest_board")
+            if fall_id != "adeline_quest_board":  # its own case: a seen-then-unseen flag came back from the host's history (J, 09.12.2026)
+                self.gesehen(s, "adeline_quest_board")
         self.p("Grundstand geladen, verbunden, Ankunftsszene als gesehen")
 
     def gesehen(self, s, sc):
@@ -883,7 +884,7 @@ def main(argv):
     absturz = lambda: regel_absturz({s: sorted(f for f in berichte()[s] - b0[s]) for s in SEITEN})
     try:
         if frisch or not lab.bereit():
-            lab.grund_laden()
+            lab.grund_laden(r["id"])
         lab.p(f"Fall {key} {konst} (Klasse {r['klasse_e15']}, Ausloeser {r.get('ausloeser')})")
         erg, gruende, waits = szene_fall(lab, r, konst) if typ == "s" else quest_fall(lab, typ, r, konst)
     except (LabFehler, subprocess.TimeoutExpired) as e:

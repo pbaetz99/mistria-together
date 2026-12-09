@@ -115,3 +115,10 @@ Nummern F-probe-s37c-<n>; Verzeichnis: tests/lab/funde.md
 - Gefunden 2026-12-09 08:22 von tests/lab/fall.py, Stand 038df1c
 - b: Merker gesehen True, erwartet False
 - Status: offen (Triage nach S43)
+
+## F-probe-s37c-19 q:rice_ball_challenge J
+
+- Gefunden 2026-12-09 08:26 von tests/lab/fall.py, Stand 7eccf77
+- a: Ansehen +0, erwartet +100
+- b: Ansehen +0, erwartet +100
+- Status: offen (Triage nach S43)
