@@ -53,11 +53,15 @@ function mp_w_day_step() {
     for (var _i = 0; _i < array_length(_g); _i++) {
         var _k = _g[_i].key, _e = _g[_i].d;
         if _w.day[$ _k] == _d { continue; }
-        var _ctx = (_e.art == "sammeln") ? (CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN) : Cardinal.South;
-        var _n = mp_w_place(mp_w_ort(_e), string(_e.punkte), _e.anzahl, string_to_object_id(string(_e.objekt)), _ctx);
-        if _n < 0 { continue; } // no grid yet: try again at the next poll
-        _w.day[$ _k] = _d; _w.placed[$ _k] = _n;
-        mp_w_log("day " + string(_d) + ": " + _k + " " + string(_n) + " written");
+        try {
+            var _ctx = (_e.art == "sammeln") ? (CropFlag.FORAGEABLE | CropFlag.SPAWN_GROWN) : Cardinal.South;
+            var _oid = string_to_object_id(string(_e[$ "objekt"] ?? ""));
+            var _n = 0;
+            if _oid == undefined { mp_w_log("group " + _k + ": unknown object '" + string(_e[$ "objekt"]) + "', skipped"); } else { _n = mp_w_place(mp_w_ort(_e), string(_e.punkte), real(_e.anzahl), _oid, _ctx); }
+            if _n < 0 { continue; } // no grid yet: try again at the next poll
+            _w.day[$ _k] = _d; _w.placed[$ _k] = _n;
+            mp_w_log("day " + string(_d) + ": " + _k + " " + string(_n) + " written");
+        } catch (_x) { _w.day[$ _k] = _d; mp_w_log("group " + _k, _x); } // said once for today, the other groups go on
     }
 }
 
@@ -84,8 +88,9 @@ function mp_w_on_room(_ctx) {
             var _e = _mg[_g].d, _ort = mp_w_ort(_e);
             if string_to_location_id(_ort) != CURRENT_LOCATION_ID { continue; }
             _w.here = true;
-            var _id = string_to_monster_id(string(_e.monster));
-            for (var _i = 1; _i <= _e.anzahl; _i++) {
+            var _id = string_to_monster_id(string(_e[$ "monster"] ?? ""));
+            if _id == undefined { mp_w_log("group " + _mg[_g].key + ": unknown monster '" + string(_e[$ "monster"]) + "', skipped"); continue; }
+            for (var _i = 1; _i <= real(_e.anzahl); _i++) {
                 var _name = _ort + "/" + string(_e.punkte) + string(_i), _m = _w.mon[$ _name] ?? { inst: undefined, killed: -1 };
                 _w.mon[$ _name] = _m;
                 if _m.killed == mp_w_today() { continue; }
@@ -96,7 +101,7 @@ function mp_w_on_room(_ctx) {
         for (var _g = 0; _g < array_length(_bg); _g++) { // the perches stay with the room, so they are made again at every entry
             var _e = _bg[_g].d, _ort = mp_w_ort(_e);
             if string_to_location_id(_ort) != CURRENT_LOCATION_ID { continue; }
-            for (var _i = 1; _i <= _e.anzahl; _i++) {
+            for (var _i = 1; _i <= real(_e.anzahl); _i++) {
                 var _q = mp_w_point(string(_e.punkte) + string(_i), _ort);
                 instance_create_depth(_q.x, _q.y, 0, obj_bird_landing_position);
             }
@@ -115,6 +120,10 @@ function mp_w_tick() {
 
 // audio.music_selector filter: the first rule of musik.toml that holds gives the track.
 function mp_ext_music(_value, _ctx) {
+    try { return mp_ext_music1(_value); } catch (_e) { mp_w_log("music", _e); return _value; }
+}
+
+function mp_ext_music1(_value) {
     if !mp_ext_on() { return _value; }
     var _t = mp_ext_tab("musik");
     if _t == undefined { return _value; }
@@ -124,7 +133,8 @@ function mp_ext_music(_value, _ctx) {
         var _d = _t[$ _n[_i]];
         if !is_struct(_d) || !mp_ext_cond(_d[$ "wenn"]) { continue; }
         if _d[$ "ort"] != undefined && string_to_location_id(string(_d.ort)) != CURRENT_LOCATION_ID { continue; }
-        return string(_d.spur);
+        if !is_string(_d[$ "spur"]) { continue; }
+        return _d.spur;
     }
     return _value;
 }

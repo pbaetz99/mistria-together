@@ -248,6 +248,9 @@ xl_early = "Closed for now. Opens at {}."
 xl_late  = "Closed for today. Opens at {} tomorrow."
 xl_away  = "Nobody is here right now."
 
+# A table of the extension holds a value this mod cannot use (a text where a number belongs, an id that does not exist): the action is skipped, the details are in the log
+ext_table_bad = "Something in this extension's tables is not right, so this does not work. Check the extension with the kit (3-Check)."
+
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
 [mod_configs]

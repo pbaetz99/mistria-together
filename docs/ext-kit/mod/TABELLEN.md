@@ -17,9 +17,10 @@ name = "slice1"            # a-z0-9_, 1 bis 32 Zeichen, nicht "none"; steht in d
 home = "zz_mt_dorf"        # Standardort der Tabellen
 praefix = "mt_s1_"         # Vorsatz der Fakten und Gespraechsnamen (Namen <praefix><figur>_talk_h0 usw.)
 probe = [1]                # genau ein Eintrag, Schutz gegen Array-Verdopplung (s. oben)
+kennung = "a1b2c3d4e5f6"   # optional, schreibt der Baukasten: Prüfsumme des ganzen Pakets (Bilder, Karten, Texte); hängt an der Erweiterungs-Kennung
 ```
 
-Erweiterungs-Kennung: `<name>:<LocationId.Anzahl>.<ItemId.Anzahl>.<ObjectId.Anzahl>.<Store.Anzahl>.<hash>`, Beispiel `slice1:90.2739.1817.19.2388191415`. Der Hash umfasst alle Tabellen (`paket, tueren, figuren, laeden, welt, musik, story`) und die in `story.toml` genannten Questdateien, kanonisch (Reihenfolge der Schlüssel egal). Andere Tabelle = andere Kennung; ein Partner ohne Paket meldet `none:...`, ein unbrauchbares Paket meldet `bad:...`.
+Erweiterungs-Kennung: `<name>:<LocationId.Anzahl>.<ItemId.Anzahl>.<ObjectId.Anzahl>.<Store.Anzahl>.<hash>`, Beispiel `slice1:90.2739.1817.19.2388191415`. Steht `kennung` in `paket.toml`, hängt `.<kennung>` hinten dran: so gelten auch geänderte Bilder, Karten und Texte als andere Erweiterung (ohne das Feld, wie in Scheibe 1, ändert sich nichts). Der Hash umfasst alle Tabellen (`paket, tueren, figuren, laeden, welt, musik, story`) und die in `story.toml` genannten Questdateien, kanonisch (Reihenfolge der Schlüssel egal). Andere Tabelle = andere Kennung; ein Partner ohne Paket meldet `none:...`, ein unbrauchbares Paket meldet `bad:...`.
 
 ## Bedingungssprache (`wenn`, `offen`, `sichtbar`, `ausloeser`)
 

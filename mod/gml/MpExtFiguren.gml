@@ -156,6 +156,10 @@ function mp_exfg_rule(_fid) {
 }
 
 function mp_exfg_talk(_fid, _inst = undefined) {
+    try { return mp_exfg_talk1(_fid, _inst); } catch (_e) { global.mp_exfg.talk = undefined; mp_ext_bad_note("talk " + string(_fid), _e); return "bad table"; }
+}
+
+function mp_exfg_talk1(_fid, _inst = undefined) {
     if !ari_can_talk() || global.mp_exfg.talk != undefined { return "cannot"; }
     mp_exfg_face(_inst);
     var _f = mp_exfg_fig(_fid), _rule = mp_exfg_rule(_fid), _pre = mp_exs_talk_pre(_fid);
@@ -165,6 +169,14 @@ function mp_exfg_talk(_fid, _inst = undefined) {
     mp_exfg_conv(_key, function(_d) {
         var _t = global.mp_exfg.talk, _fid = _t.fid, _pts = 0;
         global.mp_exfg.talk = undefined;
+        try { mp_exfg_after_talk(_d, _t, _fid); } catch (_e) { mp_ext_bad_note("after talk " + string(_fid), _e); }
+    });
+    return _key;
+}
+
+function mp_exfg_after_talk(_d, _t, _fid) {
+    var _pts = 0;
+    {
         if _d.conversation_name != undefined && _d.prompt_index_selected != undefined { T2R.write(mp_exfg_k(_fid, "choice"), _d.prompt_index_selected + 1); }
         if mp_exfg_hearts(_fid) {
             if mp_exfg_fact(mp_exfg_k(_fid, "td"), -1) != total_days() { // the first talk of a day counts
@@ -174,8 +186,7 @@ function mp_exfg_talk(_fid, _inst = undefined) {
             mp_exfg_note(_fid, _pts);
         }
         try { mp_exs_after_talk(_fid, _t.rule, _t.pre); } catch (_e) { mp_exfg_log("story", _e); }
-    });
-    return _key;
+    }
 }
 
 // ---------------------------------------------------------------- gifts

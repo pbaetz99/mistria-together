@@ -12,7 +12,7 @@
 #macro obj_mp_tuer object("obj_mp_tuer")
 #macro MP_EXTT_LABEL "misc_local/mt_ext_door"
 
-global.mp_extt = global[$ "mp_extt"] ?? { loc: -2, ids: [], tr: {}, pt: {}, arrived: false, err: [], hooked: false };
+global.mp_extt = global[$ "mp_extt"] ?? { loc: -2, ids: [], tr: {}, pt: {}, arrived: false, err: [], hooked: false, dead: {} };
 
 mmapi_on("game.room_changed", function(_ctx) { mp_extt_on_room(); });
 
@@ -85,6 +85,7 @@ function mp_extt_arrive(_d, _tr) {
 
 // The way through exists only while the door is open; walking into it (or using the gate) leads to the destination.
 function mp_extt_tr_make(_id, _d) {
+    if string_to_location_id(string(_d[$ "ziel"] ?? "")) == undefined { throw "unknown destination '" + string(_d[$ "ziel"]) + "'"; }
     var _x = global.mp_extt, _p = mp_extt_pt(_id), _w = _d[$ "breite"] ?? 2, _h = _d[$ "hoehe"] ?? 2;
     var _tr = instance_create_layer(_p.x - _w * 8, _p.y - _h * 8, "Instances", object("obj_roomtransition"),
         { destination_id: string(_d.ziel), player_direction: mp_extt_dir(_d[$ "richtung"]), image_xscale: _w, image_yscale: _h });
@@ -113,7 +114,8 @@ function mp_extt_step() {
     if !instance_exists(obj_ari) || !mp_ext_pkg() { return; }
     var _x = global.mp_extt, _ids = mp_extt_here(), _t = mp_extt_tab();
     for (var _i = 0; _i < array_length(_ids); _i++) {
-        try { mp_extt_door(_ids[_i], _t[$ _ids[_i]]); } catch (_e) { mp_extt_log("door " + _ids[_i], _e); }
+        if _x.dead[$ _ids[_i]] { continue; }
+        try { mp_extt_door(_ids[_i], _t[$ _ids[_i]]); } catch (_e) { _x.dead[$ _ids[_i]] = true; mp_extt_log("door " + _ids[_i] + " switched off", _e); } // a door with an unusable value is left alone, not tried (and logged) every frame
     }
     _x.arrived = false;
 }
@@ -124,9 +126,11 @@ function mp_extt_on_room() {
 }
 
 function mp_extd_use(_id) {
-    var _d = mp_extt_tab()[$ _id];
-    if mp_ext_cond(_d[$ "offen"]) { var _tr = global.mp_extt.tr[$ _id]; if _tr != undefined && instance_exists(_tr) { _tr.transition(); } return; }
-    create_notification(ANCHOR.wrap_for_local(string(_d[$ "text_zu"] ?? "")));
+    try {
+        var _d = mp_extt_tab()[$ _id];
+        if mp_ext_cond(_d[$ "offen"]) { var _tr = global.mp_extt.tr[$ _id]; if _tr != undefined && instance_exists(_tr) { _tr.transition(); } return; }
+        create_notification(ANCHOR.wrap_for_local(string(_d[$ "text_zu"] ?? "")));
+    } catch (_e) { mp_ext_bad_note("door " + string(_id), _e); }
 }
 
 // Label of the gate's interaction (mt_local_missing, MpMenu.gml): the first door with a body in this location.

@@ -15,7 +15,9 @@ function mp_xl_shops() {
     for (var _i = 0; _i < array_length(_n); _i++) {
         var _d = _t[$ _n[_i]];
         if !is_struct(_d) { continue; }
-        _o[$ _n[_i]] = { from: _d[$ "von"] ?? 0, to: _d[$ "bis"] ?? 24, away: string(_d[$ "abwesend"] ?? ""), pt: string(_d.punkt), ort: string(_d[$ "ort"] ?? mp_ext_home()) };
+        var _from = _d[$ "von"] ?? 0, _to = _d[$ "bis"] ?? 24;
+        if !is_real(_from) || !is_real(_to) { mp_ext_log("shop " + _n[_i] + ": von/bis must be numbers, using 0 and 24"); if !is_real(_from) { _from = 0; } if !is_real(_to) { _to = 24; } }
+        _o[$ _n[_i]] = { from: _from, to: _to, away: string(_d[$ "abwesend"] ?? ""), pt: string(_d[$ "punkt"] ?? ""), ort: string(_d[$ "ort"] ?? mp_ext_home()) };
     }
     _s = _o;
     return _o;
@@ -47,9 +49,11 @@ function mp_xl_open(_store = mp_xl_default()) { ANCHOR.spawn_menu(Menu.Store, st
 
 // Interact on a stand: the shop when it is open, else a toast that says why not.
 function mp_xl_visit(_store) {
-    var _st = mp_xl_state(_store);
-    if _st == "open" { mp_xl_open(_store); return; }
-    create_notification(ANCHOR.wrap_for_local(mp_xl_closed_text(_store, _st)), 240);
+    try {
+        var _st = mp_xl_state(_store);
+        if _st == "open" { mp_xl_open(_store); return; }
+        create_notification(ANCHOR.wrap_for_local(mp_xl_closed_text(_store, _st)), 240);
+    } catch (_e) { mp_ext_bad_note("shop " + string(_store), _e); }
 }
 
 // The stands live in their shop's location only (the house door is a door of fiddle/mt_ext/tueren.toml, MpExtTueren.gml). Instances go with the room

@@ -139,7 +139,10 @@ function mp_ext_id() {
     if _o != undefined { return _o; }
     var _x = global.mp_ext, _lens = ":" + string(LocationId.LEN) + "." + string(ItemId.LEN) + "." + string(ObjectId.LEN) + "." + string(Store.LEN);
     if !mp_ext_installed() { return "none" + _lens; }
-    if _x.idc == undefined { _x.idc = (_x.ok ? string(_x.paket.name) : "bad") + _lens + "." + mp_ext_hash(); mp_ext_log("id " + _x.idc); }
+    if _x.idc == undefined {
+        var _k = (_x.ok && is_string(_x.paket[$ "kennung"])) ? "." + _x.paket.kennung : ""; // the kit's checksum of the whole package (images, maps, texts), not only of the tables
+        _x.idc = (_x.ok ? string(_x.paket.name) : "bad") + _lens + "." + mp_ext_hash() + _k; mp_ext_log("id " + _x.idc);
+    }
     return _x.idc;
 }
 
@@ -245,8 +248,22 @@ function mp_ext_tick() {
 function mp_ext_cond(_c) {
     if !is_struct(_c) { return true; }
     var _k = struct_get_names(_c);
-    for (var _i = 0; _i < array_length(_k); _i++) { if !mp_ext_cond1(_k[_i], _c[$ _k[_i]]) { return false; } }
+    for (var _i = 0; _i < array_length(_k); _i++) {
+        var _ok = false;
+        try { _ok = mp_ext_cond1(_k[_i], _c[$ _k[_i]]); } catch (_e) { // a value of the wrong type (a text for an hour, a number for a name): counts as false, said once
+            var _u = global.mp_ext.unk;
+            if _u[$ "bad:" + _k[_i]] == undefined { _u[$ "bad:" + _k[_i]] = true; mp_ext_log("condition " + _k[_i] + " has an unusable value", _e); }
+        }
+        if !_ok { return false; }
+    }
     return true;
+}
+
+// A table problem seen while the player acts (not in a poll): said once in the log, once on screen per session.
+function mp_ext_bad_note(_what, _e) {
+    mp_ext_log(_what, _e);
+    var _x = global.mp_ext;
+    if !(_x[$ "badtoast"] ?? false) && ANCHOR.get_menu(Menu.InfoToasts) != undefined { _x.badtoast = true; create_notification(ANCHOR.wrap_for_local(mt_str("ext_table_bad"))); }
 }
 
 function mp_ext_cond1(_key, _v) {
