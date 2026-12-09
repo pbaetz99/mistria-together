@@ -203,7 +203,7 @@ function mp_w_lab_register() {
 // ---------------------------------------------------------------- lab ops for the story of the example package (they know its names; the runtime does not)
 
 function mp_exs_lab_register() {
-    mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "example story: status / start / done / reset / road / bridge / mail / pushmail / scene / fact / tp / xy / npc / plate / add / dep / board / fallback / sprite" });
+    mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "example story: status / switch <0|1> / go <location> / start / done / reset / road / bridge / mail / pushmail / scene / fact / tp / xy / npc / plate / add / dep / board / fallback / sprite" });
 }
 
 // Resets everything the example's quests and goals wrote.
@@ -224,6 +224,8 @@ function mp_lab_exs_reset() {
 function mp_lab_exs(_op = "status", _a = "", _b = 0) {
     var _x = global.mp_exs, _r = undefined, _ql = _x.quests, _home = mp_ext_home();
     try {
+        if _op == "switch" { if mt_ext_test_enabled() != (_a == "1" || _a == 1) { mt_toggle_ext_test(); } _r = [mt_ext_test_enabled(), mp_ext_on()]; } // the menu's own switch (host or solo)
+        if _op == "go" { goto_location_id(string_to_location_id(_a), true); _r = "ok"; } // _a = location name, like "town"
         if _op == "start" { QUEST_LOG.start(_a); create_quest_popup(_a); }
         if _op == "fallback" { _x.fallback = (_a == "1" || _a == 1); }
         if _op == "done" { if QUEST_LOG.active.contains_key(_a) { QUEST_LOG.active.remove(_a); } if !QUEST_LOG.completed.contains(_a) { QUEST_LOG.completed.insert(_a); } }
@@ -266,7 +268,7 @@ function mp_lab_exs(_op = "status", _a = "", _b = 0) {
     try { _bc = mp_exs_box_counts(mp_exs_sub("kisten").strasse); } catch (_e2) { _bc = undefined; }
     for (var _i = 0; _i < array_length(_sc); _i++) { _sn[$ _sc[_i]] = [CUTSCENES.contains_key(_sc[_i]), MIST.scene_history.contains(_sc[_i])]; }
     return {
-        r: _r, err: _x.err, reg: _x.reg, board_reg: _x.board_reg, board_ok: _x.board_ok, fallback: _x.fallback, q: _qs, board: _bd, topped: _x.topped,
+        r: _r, dbl: mp_ext_dbl(), id: mp_ext_id(), err: _x.err, reg: _x.reg, board_reg: _x.board_reg, board_ok: _x.board_ok, fallback: _x.fallback, q: _qs, board: _bd, topped: _x.topped,
         letters: [LETTERS.contains_key("mt_s1_letter"), ARI.inbox.contains("mt_s1_letter"), LETTERS.contains_key("mt_s1_letter2"), ARI.inbox.contains("mt_s1_letter2")], mails: ARI.inbox.contents.count(),
         hello: (_gz[$ "hello"] != undefined) ? mp_exs_hello_count(_gz.hello) : -1, facts: { done: mp_exs_fact("mt_s1_done"), hello: mp_exs_fact("mt_s1_hello_done"), herz: mp_exs_fact("mt_s1_herz_done"), fixed: mp_exs_fact("mt_s1_road_fixed"), gate: mp_exs_fact("mt_s1_gate_open") },
         scenes: _sn, plates: instance_number(obj_mp_platte), goals: _x.gs, duo: mp_exs_duo(), decider: mp_exs_decider(), doors: mp_extt_state(), box: _bc,

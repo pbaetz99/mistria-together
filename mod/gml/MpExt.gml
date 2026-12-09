@@ -1,7 +1,7 @@
 // Extension (kit), shared parts. The extension is the optional package MistriaTogetherExt (mod-ext/, made with the kit): data only, read from tables
 // under fiddle/mt_ext/. This mod knows no name, point or id of a package; it reads them:
 //   paket    marker and header: format, name, home (the default location of figures, shops and world spots), praefix (of the facts and conversations the
-//            package owns), probe (arrays arrive doubled when it has two entries, see mp_ext_arr)
+//            package owns), probe (one entry; two would mean fiddle doubles inline arrays, see mp_ext_arr)
 //   tueren   doors between locations (MpExtTueren.gml)       figuren  villagers, hearts, talk rules (MpExtFiguren.gml)    laeden  shops (MpExtLaden.gml)
 //   welt     herbs, ore, monsters, birds (MpExtWelt.gml)     musik    music by fact (MpExtWelt.gml)                        story   quests, letters, scenes, board, goals (MpExtStory.gml)
 //   ext     "<name>:<Location>.<Item>.<Object>.<Store>.<hash>" in the state next to mver: capability, size of the lists the world copy numbers, and a hash of every
@@ -72,7 +72,8 @@ function mp_ext_tab(_n) {
     return is_struct(_t) ? _t : undefined;
 }
 
-// fiddle merges a mod file twice and an array that hangs on a key arrives doubled (lab 2). The header's "probe" array tells how often (2 = doubled, 1 = not).
+// fiddle merges a mod file twice: a [[table]] array arrives doubled (lab 9: inline arrays "a = [..]" did not, the probe below says 1). The kit tables use inline arrays only;
+// the header's "probe" array stays as a guard: if a game version ever doubles inline arrays too, it reads 2 and every array is cut back to the first copy.
 function mp_ext_dbl() {
     var _p = global.mp_ext.paket;
     if !is_struct(_p) || !is_array(_p[$ "probe"]) { return 1; }
