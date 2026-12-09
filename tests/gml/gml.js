@@ -24,15 +24,20 @@ const builtins = {
     mt_is_number: (v) => typeof v === 'number', // MpMenu.gml
 };
 
-// _path: one file or an array (they share one context); _stubs: game functions and globals the file calls (the glue files).
-function load(_path, _stubs = {}) {
+// _path: one file or an array (they share one context); _stubs: game functions and globals the file calls (the glue files);
+// _only: take just these functions (pure ones from a file that is not pure as a whole); a function ends at the first "}" in column 0.
+function load(_path, _stubs = {}, _only) {
     const ctx = vm.createContext({ ...builtins, ..._stubs });
-    for (const path of [].concat(_path)) { run(path, ctx); }
+    for (const path of [].concat(_path)) { run(path, ctx, _only); }
     return ctx;
 }
 
-function run(path, ctx) {
-    const src = fs.readFileSync(path, 'utf8')
+function run(path, ctx, only) {
+    let src = fs.readFileSync(path, 'utf8');
+    if (only) { // also GML's "if cond {" without parentheses (one line, no "{" in the condition)
+        src = only.map((n) => src.match(new RegExp(`^function ${n}\\([\\s\\S]*?^}`, 'm'))[0]).join('\n').replace(/\bif\s+([^{\n]*?)\s*\{/g, 'if ($1) {');
+    }
+    src = src
         .replace(/^#macro\s+(\w+)\s+(.*)$/gm, 'var $1 = $2')
         .replace(/\[\$\s*/g, '[')
         .replace(/\btypeof\s*\(/g, 'gml_typeof(')
