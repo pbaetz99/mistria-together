@@ -105,7 +105,7 @@ run_momi() {
   mkdir -p "$(dirname "$MOMI_GAME_LINK")" "$MOMI_HOME/mistria-mods"
   ln -sfn "$GAME" "$MOMI_GAME_LINK"
   # 2>/dev/null: sonst meldet bash das erwartete Abbrechen am Ende ("Aborted"), das verunsichert nur.
-  ( cd "$(dirname "$MOMI")" && HOME="$MOMI_HOME" timeout 600 "$MOMI" </dev/null >"$MOMI_LOG" 2>&1 ) 2>/dev/null || true
+  ( ulimit -c 0; cd "$(dirname "$MOMI")" && HOME="$MOMI_HOME" timeout 600 "$MOMI" </dev/null >"$MOMI_LOG" 2>&1 ) 2>/dev/null || true
 }
 
 # Erfolg wie momi_ok in tools/deploy.sh: "compile gate: OK" und mindestens ein eingebauter, kein ausgelassener Mod.

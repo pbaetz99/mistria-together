@@ -16,7 +16,7 @@
 #macro MPS_POLL       15
 #macro obj_mp_platte  object("obj_mp_platte")
 
-global.mp_exs = global[$ "mp_exs"] ?? { reg: false, board_reg: false, f: 0, err: [], hooked: false, labreg: false, board_ok: false, fallback: false, pts: {}, gs: {}, topped: 0, seen: {}, boxseen: {}, quests: [] };
+global.mp_exs = global[$ "mp_exs"] ?? { reg: false, board_reg: false, f: 0, err: [], hooked: false, labreg: false, board_ok: false, fallback: false, pts: {}, gs: {}, topped: 0, seen: {}, boxseen: {}, quests: [], dead: {} };
 
 mmapi_on("game.title_entered", function(_ctx) { mp_exs_register(); });
 
@@ -299,11 +299,14 @@ function mp_exs_catchup(_d) {
 }
 
 function mp_exs_goals_step() {
-    var _g = mp_exs_sub("ziele"), _k = mp_exs_keys(_g);
+    var _g = mp_exs_sub("ziele"), _k = mp_exs_keys(_g), _x = global.mp_exs;
     for (var _i = 0; _i < array_length(_k); _i++) {
         var _d = _g[$ _k[_i]];
-        if _d[$ "art"] == "platten" { mp_exs_plates_step(_k[_i], _d); } else if _d[$ "art"] == "begruessen" { mp_exs_hello_step(_d); }
-        if _d[$ "fertig_fakt"] != undefined { mp_exs_catchup(_d); }
+        if _x.dead[$ _k[_i]] { continue; }
+        try {
+            if _d[$ "art"] == "platten" { mp_exs_plates_step(_k[_i], _d); } else if _d[$ "art"] == "begruessen" { mp_exs_hello_step(_d); }
+            if _d[$ "fertig_fakt"] != undefined { mp_exs_catchup(_d); }
+        } catch (_e) { _x.dead[$ _k[_i]] = true; mp_exs_log("goal " + _k[_i] + " switched off", _e); } // one unusable goal row stops neither the others nor the steps after it
     }
 }
 
@@ -362,5 +365,8 @@ function mp_exs_tick() {
     if !_x.labreg { _x.labreg = true; mp_exs_lab_register(); }
     if !_x.hooked { _x.hooked = true; try { mmapi_filter("dialogue.speaker", mp_exs_speaker); } catch (_e) { mp_exs_log("hook", _e); } }
     if ++_x.f % MPS_POLL != 0 || !mp_ext_on() { return; }
-    try { mp_exs_board_register(); mp_exs_board_topup(); mp_exs_board_step(); mp_exs_goals_step(); mp_exs_scene_step(); mp_exs_boxes_step(); } catch (_e) { mp_exs_log("tick", _e); }
+    try { mp_exs_board_register(); mp_exs_board_topup(); mp_exs_board_step(); } catch (_e) { mp_exs_log("board", _e); }
+    try { mp_exs_goals_step(); } catch (_e) { mp_exs_log("goals", _e); }
+    try { mp_exs_scene_step(); } catch (_e) { mp_exs_log("scene", _e); }
+    try { mp_exs_boxes_step(); } catch (_e) { mp_exs_log("boxes", _e); }
 }

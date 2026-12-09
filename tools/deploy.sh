@@ -52,7 +52,8 @@ else
   rm -rf "${EXT_DEST%/}"
 fi
 # MOMI wartet am Ende auf eine Taste und bricht mit umgeleitetem stdin ab (Exit 134) - das ist harmlos.
-( cd "$(dirname "$MOMI")" && HOME="$TARGET_HOME" "$MOMI" </dev/null >"$LOG" 2>&1 ) || true
+# Ohne Kernabbild und ohne die Shell-Meldung "Aborted (core dumped)": der Abbruch ist erwartet, ein Abbild ist nur Ballast.
+( ulimit -c 0; cd "$(dirname "$MOMI")" && HOME="$TARGET_HOME" "$MOMI" </dev/null >"$LOG" 2>&1 ) 2>/dev/null || true
 
 grep -E "Guessed Location|compile (gate|pass)|[Ee]rror|FAIL|mod\(s\) installed|[Ss]kipp" "$LOG" | grep -v "Console.ReadKey\|at System\." || true
 if ! grep -qF "Guessed Location: $GAME" "$LOG"; then
