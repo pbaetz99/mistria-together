@@ -27,6 +27,7 @@ WARTE_MAX = 60          # s: a wait must show a way out (offer to the partner, "
 SZENE_MAX = 300         # s: one scene case, trigger to end on both sides
 FREI_GB = 8             # GB available memory before the games start (swarm rule)
 CHOICE_XY = (1360, 690) # last choice of a scene dialogue (measured 08.12.2026, full 1920x1080); a click there also advances
+NEXT_XY = (960, 896)    # "Next" of a tutorial window (the full_restore dream after shooting_star_solo, 09.12.2026); e does not close it
 BUSCH = {"wild_berries": (27, 26, 38, 3)}  # item: location, cell x, cell y, yield (TESTS.md, berry bush cases BB1 to BB4)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # Errors of the original game seen in the lab without a mod cause (reports s05-lab, merge55: vanilla throws); they do not
@@ -326,6 +327,8 @@ class Lab:
                 self.sh("key", s, "e")
                 if k % 3 == 2:
                     self.sh("click", s, *CHOICE_XY)
+                elif k % 3 == 1:
+                    self.sh("click", s, *NEXT_XY)
             k += 1
             time.sleep(0.4)
         raise LabFehler(f"Szene nach {sek} s nicht zu Ende")
