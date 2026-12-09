@@ -17,6 +17,14 @@ Auto-Update benennen die alten Dateien selbst um, Spielstände, Einstellungen un
 unten gelten für Stände vor 5.5.0 sinngemäß; die alte Datei heißt dort anders, und die Autostart-Verknüpfung muss
 danach auf mt-relay.exe zeigen. Einfacher: nur Setup.bat.
 
+Neu in 5.5.3: Unten links im Titelbild steht jetzt "Mistria Together v5.5.3". Fehlerbehebungen im gemeinsamen Spiel: Die
+Mitspielerin folgt dem Host, wenn er einen älteren Spielstand lädt; Bett-Wartezeit, doppelt genommene Kisten-Stapel und
+Szenenverlauf sind behoben. Setup und Update vertragen sich besser mit anderen Mods in MOMI (sie werden nicht mehr als
+Fehler gezählt, beim Entfernen bleiben sie unberührt). Das Auto-Update unter Windows prüft seine Aufzeichnungen jetzt streng.
+Für Mod-Entwicklerinnen: die Laufzeit des Erweiterungs-Baukastens ist eingebaut; ohne Erweiterungspaket ändert sich
+nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (die Paketkennung trägt jetzt einen Hash:
+5.5.3 mit Paket passt nicht zu 5.5.2 mit Paket; ohne Paket spielen 5.5.2 und 5.5.3 zusammen).
+
 Neu in 5.5.1: eigenes Titelbild mit kurzem Startbild (mit Taste oder Klick überspringbar). Abschalten: Einstellungen >
 "Co-op" > "Custom title screen". Dazu Fehlerbehebungen im gemeinsamen Spiel und ein Autostart, der nach einem Update
 immer auf das neue mt-relay.exe zeigt.

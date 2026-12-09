@@ -1,5 +1,19 @@
 # MODLOG – Mistria Together
 
+## 09.12.2026 – 5.5.3 (noch nicht live; Zweig int/5.5.3, ab release/5.5 e5e5130)
+
+Vorbereitet, nicht ausgerollt, nichts hochgeladen, nichts gepusht. Gemergt mit `--no-ff` der Reihe nach: `feat/title-version` e935fc9, `fix/momi-foreign` 83be781, `fix/update-journal` 2d2e79b, `stab/5.5` e791323, `feat/ext-kit` 0694544. Version 5.5.3 in `mod/manifest.json`, `mod-ext/manifest.json` und `MT_VERSION`.
+
+- Titel: Zeile "Mistria Together v<Version>" unten links über der MOMI-Zeile.
+- Fixes aus `stab/5.5` seit 5.5.1: Joinerin folgt dem Host, wenn er einen älteren Stand lädt (Bett-Wartezeit, Aufstehen neben dem Bett); gleichzeitiges Nehmen desselben Kisten-Stapels verdoppelt ihn nicht mehr; Szenenverlauf (`mp_lab_unsee`).
+- Einrichtung und Update mit fremden Mods in MOMI (`fix/momi-foreign`): Auswertung je Mod, Linux-Entfernen lässt fremde Mods, Ledger und Profile liegen.
+- Sicherheitskorrektur am Updater-Journal des Relays (`fix/update-journal`, Eintrag unten): das Relay ändert sich, der Dienst `mistria-relay` muss beim Rollout auf den neuen Bau gesetzt werden (Linux installiert nie selbst, das Verhalten bleibt gleich).
+- Erweiterungs-Baukasten (`feat/ext-kit`): tabellengetriebene Laufzeit `mod/gml/MpExt*.gml` statt der festen Scheibe 1; `MpExtDorf.gml` bleibt gelöscht, die Laborwache für das Kürzel "scene" (verweigert bei offenem Textfeld/Popup/nicht Default, aus 561860f) steht in `MpExtLab.gml`. Baukasten verlangt Mistria Together 5.5.3 (`kit.json` `mod_min`).
+- WICHTIG Kennung: die Erweiterungs-Kennung trägt jetzt einen Hash der Tabellen. 5.5.3 MIT Erweiterungspaket passt nicht zu 5.5.2 MIT Paket (Koop gesperrt, gleiche Regel wie bei verschiedenen Paketen). OHNE Paket spielen 5.5.2 und 5.5.3 zusammen.
+- Nicht enthalten: Schritt A (neue Bündel-Schlüssel, Altordner löschen) kommt in 5.5.4; die Code-Schicht (SDK, `plans/ext-sdk.md`) ist getrennt.
+- Merge: einzige Konflikte `MODLOG.md` (beide Seiten behalten) und `mod/gml/MpExtDorf.gml` (Löschung behalten).
+- Ungeprüft: alles unter Windows (Setup.ps1, Uninstall.ps1, Umstieg des Journals, Junctions); Erweiterungs-Laufzeit im Spiel nur über die Laborberichte der Zweige.
+
 ## 09.12.2026 – 5.5.3 (in Arbeit): Updater-Journal des Relays (Sicherheitskorrektur, Zweig fix/update-journal)
 
 Befund: Journal `install.json` und Zähler `installed.json` des Auto-Updates lagen nur unter `<Spiel-Datenordner>/momi_mp/update`, also dort, wo jeder Mod im Spiel schreiben kann. Beim Relay-Start nahm `RecoverAsync` die Pfade aus dem Journal ungeprüft: ein gefälschtes Journal löschte einen beliebigen Ordner (`NewDir`), schob einen beliebigen Ordner über den Mod (`Backup`), arbeitete in einem fremden Spiel- oder Programmordner (`GameDir`, `Exe`) und gab MOMI-Datei und Prüfsumme vor; ein zurückgedrehtes `installed.json` ließ ein älteres, gültig signiertes Bündel wieder herein. Alle Punkte sind als Tests belegt (`UpdateJournalTrustTests`, vor der Korrektur 24 von 25 rot).
