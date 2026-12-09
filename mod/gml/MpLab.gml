@@ -437,6 +437,16 @@ function mp_lab_seal(_seal, _name, _count) {
     return mp_lab_inv(_inv);
 }
 
+// Offer at the seal tablet in this room as the Offer button does (obj_seal_tablet.gml:79): the box is empty, the seal storage
+// (mp_lab_seal) already holds what the recipe asks for, so the game requests the seal scene and names its quest.
+function mp_lab_seal_offer(_seal) {
+    var _sid = string_to_seal(_seal);
+    with obj_seal_tablet {
+        if self.seal_id == _sid { self.complete_donation({ close: function() {} }); return "offered"; }
+    }
+    return "no tablet here";
+}
+
 // Played-scene record, its fact (Mist.gml:1219-1222) and the post-seal personal rewards.
 function mp_lab_scene(_name) {
     return {
@@ -1609,6 +1619,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
+        mmapi_debug_register_fn("mp_lab_seal_offer", mp_lab_seal_offer, { description: "offer at the seal tablet here (lab)" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });

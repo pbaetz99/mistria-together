@@ -35,6 +35,7 @@ function mp_scene_new_state() {
         wait: "", wait_loc: -1,
         in_req: false,
         go: undefined,
+        late: undefined,
         hold: undefined,
         skip_f: -9999,
     };
@@ -122,10 +123,23 @@ function mp_scene_request(_scene) {
     show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
         var _due = mp_scene_due_find(_scene); // a due scene carries the quest its first request named
-        mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
+        var _qn = (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined);
+        // A joiner's seal offering names its quest only after this call returns (obj_seal_tablet.gml:87-88), and her hold drops it
+        // (mp_scene_hold_tick): the host, whose world is the truth, has to progress it, so the start goes out one tick later with it.
+        if _qn == undefined && !mp_is_host() { global.mp_scene.late = { sc: _scene, fresh: _fresh }; }
+        else { mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: _qn }); }
         show_debug_message("[MT] scene " + _scene + " starts on both");
     }
     return _ok;
+}
+
+// Every frame, before the hold: the start held back by mp_scene_request goes out with the quest the game named meanwhile.
+function mp_scene_late_tick() {
+    var _l = global.mp_scene.late;
+    if _l == undefined { return; }
+    global.mp_scene.late = undefined;
+    var _a = MIST.arbitrary_quest_to_progress;
+    mp_emit_event({ k: "sgo", sc: _l.sc, fresh: _l.fresh, q: (_a != undefined) ? _a.quest_name : undefined });
 }
 
 // "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner is here,
@@ -711,6 +725,7 @@ function mp_intro_tick() {
         _st.f += 1;
         var _ti = get_timer();
         mp_scene_rearm();
+        mp_scene_late_tick();
         mp_scene_go_tick();
         mp_job_done("i_rearm_go", _ti); _ti = get_timer();
         mp_scene_lockstep_tick();
