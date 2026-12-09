@@ -692,13 +692,15 @@ function mp_apply_animal_state(ev) {
             var an = stalls.get(si);
             if an == undefined { continue; }
             if an.idx != ev.idx { continue; }
+            // Same action done on both sides at once (both pet, or both feed): its hearts count once, so keep the larger value.
+            var _dup = (ev[$ "pat"] == true && an.has_been_pat) || (ev[$ "eat"] == true && an.has_eaten);
             if ev[$ "pat"] != undefined { an.has_been_pat     = ev.pat; }
             if ev[$ "eat"] != undefined { an.has_eaten        = ev.eat; }
             if ev[$ "out"] != undefined { an.has_been_outside = ev.out; }
             // Hearts: his value when we stand on his base; else we gained meanwhile too (pet and feed at once), so add his gain.
             if is_real(ev[$ "hpts"]) {
                 if is_real(ev[$ "bh"]) && an.heart_points != ev.bh {
-                    an.heart_points = clamp(an.heart_points + ev.hpts - ev.bh, 0, animal_heart_level_to_points(10));
+                    an.heart_points = _dup ? max(an.heart_points, ev.hpts) : clamp(an.heart_points + ev.hpts - ev.bh, 0, animal_heart_level_to_points(10));
                 } else {
                     an.heart_points = ev.hpts;
                 }
