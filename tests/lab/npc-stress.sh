@@ -301,7 +301,7 @@ PY
 one_run() {
   local run=$1 off_a off_b fails0 r hits bad_a bad_b fails off holds n1
   WHY=""; NOTE=""
-  for i in a b; do call "$i" mp_lab_npc_check on >/dev/null; call "$i" mp_lab_npc_check reset >/dev/null; done
+  for i in a b; do call "$i" mp_lab_npc_check on >/dev/null; call "$i" mp_lab_npc_check reset >/dev/null; call "$i" mp_lab_npc_guards reset >/dev/null; done
   off_a=$(stat -c %s "$(logf a)" 2>/dev/null || echo 0); off_b=$(stat -c %s "$(logf b)" 2>/dev/null || echo 0)
   fails0="$(res b mp_lab_npc_stats 'r["fails"]')"
   echo "== $run $(date +%T)"
@@ -320,7 +320,10 @@ one_run() {
   [[ -z "$why" && ( "$fails" != "$fails0" || "$off" != False ) ]] && why="fails $fails0 -> $fails, off $off"
   [[ -z "$why" && "$holds" != 0 ]] && why="NS8: $holds gehalten ohne Gespräch"
   [[ -z "$why" && "$n1" != 0 ]] && why="NS1: $n1 stehende Bewohner anders"
-  local guard; guard="$(res b mp_lab_npc_check '"%s (%s)" % (r["guard"], r["guard_why"])')"
+  # a real host's values always fit: a refusal of one hides a bug of the sync, not of the partner
+  local pv; pv="$(res b mp_lab_npc_guards 'r.get("partner value the game cannot take", 0)')"
+  [[ -z "$why" && "$pv" != 0 ]] && why="$pv Werte des echten Host abgewiesen"
+  local guard; guard="$(res b mp_lab_npc_check '"%s (%s)" % (r["guard"], r["guard_why"])') je Grund $(res b mp_lab_npc_guards '"; ".join("%s %s" % (v, k) for k, v in sorted(r.items()))')"
   if [[ -z "$why" ]]; then
     echo "PASS $run (Wächter b: $guard; Prüfer a, Spiel des Hosts: $bad_a; Fallen-Teleports b: $traps)" | tee -a "$OUT/summary.txt"; return 0
   fi
