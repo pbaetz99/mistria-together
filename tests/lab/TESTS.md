@@ -2542,21 +2542,29 @@ Werkzeug: `tests/lab/fall.sh <key> <H|J|B|F> [--frisch] [--paket NAME]` (Kern `t
 `inventur/paket-a1.txt` bis `paket-c2.txt` aus der Inventur S36 und `inventur/ergebnis/*.csv`). Offline-Test der Prüfregeln:
 `python3 -I tests/lab/test_fall.py`. Grundstand einmal anlegen: `fall.py --grund-sichern` (Saves von a und b nach `$MISTRIA_LAB/s37-grund`).
 Konstellationen: H Host löst aus, Joinerin woanders; J umgekehrt; B beide im Raum; F Joinerin getrennt (ihr Relay per PID beendet), tritt danach bei.
-Prüfregeln (Code in `fall.py`, je eine Funktion `regel_*`): keine neue ERROR- oder `[MT] … failed`-Zeile in `gs.out` und `log.txt`
-beider Seiten (bekannte Würfe des Originalspiels ausgenommen: `VANILLA`); jedes Warten zeigt binnen 60 s einen Ausweg (Angebot bei der
-Partnerin oder „Play alone“); Szene je Seite so oft wie die Klasse (gemeinsam und „sieht zu“: 1/1, allein: 1/0); Merker „gesehen“ nach
-Klasse; Quest-Stand beider Seiten gleich, Etappe nicht übersprungen; Gold einmal (gleich der Belohnung), Ansehen einmal nach dem
-Tagesende (jede gemeinsame Quest mit Ansehen endet den Tag; Zähler-Quests: halber Zähler, Tageswechsel, Rest, Abgabe, Tageswechsel); Belohnungsgegenstände bei beiden; ein Busch gibt
-einmal Ertrag; nach Wiederbeitritt (F) gleicher Stand (persönliche Quest: nur Gold); kein neuer Absturzbericht des Mods (`momi_mp/crash_reports`). In H und J hält die Partnerin das Abgabefenster offen und klickt nach der Abgabe (TR1).
+Prüfregeln (Code in `fall.py`, je eine Funktion `regel_*`, offline in `test_fall.py`):
+- Fehler: keine neue Zeile nach `inv_check.ERROR` (S06: ERROR, FATAL, panicked, Unhandled exception, Traceback, `[MT] … failed:`) in `gs.out`, `log.txt` und `relay.out` beider Seiten. Bekannte Würfe des Originalspiels (`VANILLA`) zählen nur nicht, wenn die Zeile keinen Rahmen aus `mistria_together_multiplayer/` (außer `MpLab.gml`) trägt.
+- Tick: keine Meldung `diag tick:` des Mods im Fall (mit seiner Ruhe nach Raumwechsel und neuem Tag, `MpDiag.gml`), deren teuerster Job `MP_DIAG_TICK_MAX_US` (50 ms) erreicht. Meldungen, in denen alle Jobs klein bleiben (MX1 c: Tick 416 ms, jeder Job um 1 ms), sind ein Halt außerhalb der Arbeit des Mods und zählen nicht.
+- Warten: jedes Warten zeigt binnen 60 s ab dem Auslösen einen Ausweg (Angebot bei der Partnerin oder „Play alone“).
+- Szene je Seite so oft wie die Klasse (gemeinsam und „sieht zu“: 1/1, allein: 1/0). Merker „gesehen“: geteilt, aber bei 2-, 4-, 6-Herz-Szenen und Dates (`_two/_four/_six_hearts`, `_date`) und bei „allein“ nur bei der Auslösenden (E15 b, S27); bei 2-, 4-, 6-Herz-Szenen bleiben die Herzpunkte der Zuschauerin gleich. Bis S27 im Stand ist, sind diese Herz-Szenen deshalb rot (erwartet).
+- Quest: Stand beider Seiten gleich, Etappe nicht übersprungen; persönliche Quest bei der Auslösenden erledigt und bei der Partnerin nicht; Gold einmal (gleich der Belohnung, bei `has_gold` Belohnung oder Belohnung minus Bedingung), Ansehen einmal nach dem Tagesende (jede gemeinsame Quest mit Ansehen endet den Tag; Zähler-Quests: halber Zähler, Tageswechsel, Rest, Abgabe, Tageswechsel); Belohnungsgegenstände bei beiden (auch in F nach dem Wiederbeitritt); ein Busch gibt einmal Ertrag.
+- F: nach Wiederbeitritt gleicher Stand (persönliche Quest: nur Gold); scheitert der Wiederbeitritt, ist der Fall rot (Fund), nicht Labor.
+- Kein neuer Absturzbericht des Mods (`momi_mp/crash_reports`).
+Ein Grün heißt: keine Auffälligkeit bei diesen Regeln. Nicht geprüft werden Herzpunkte außer bei 2-, 4-, 6-Herz-Szenen, verbrauchte Gegenstände, Rezept- und Bastelrollen, Tiere, Kosmetik, Fakten außer „gesehen“ und Ansehen bei persönlichen Quests.
+
+Ablauf: Grundstand je Fall frisch geladen; danach `adeline_quest_board` auf beiden als gesehen (sonst startet die Ankunftsszene bei jedem Betreten der Stadt, auch mitten in einem Fall). Konstellation: Auslösende in der Stadt oder im Raum der Szene, Partnerin auf der Farm (H, J) oder im selben Raum (B), auch bei Quests. Raum einer Szene: Ort der Inventur, sonst aus den Spieldaten (`cutscenes.toml`: Ort von Beute, entfernten Objekten, Auslöser; sonst das Auslöseobjekt `obj_<ort>_*.gml`), sonst die Stadt. Wirft der Start oder die Szene „Unexpected NpcId: <x>“ und ist `<x>` ein Wegpunkt aus `walk(…)` der Szene, fehlt dem Raum der Wegpunkt: `offen:Raum` (Laufzeug), kein Fund. Andere Würfe beim Start stehen mit Text im Log; mit Rahmen des Mods rot, sonst `offen` (Originalspiel). Nie per Laborhelfer (Ergebnis `na`): `farm_introduction`, `prologue`, `day_zero`, Szenen der Art `debug` (nur im Durchlauf S41).
+Ergebnisse: Spuren committen nur `inventur/ergebnis/<paket>.csv` und `funde/<paket>.md`. `matrix.csv` und `funde.md` erzeugt `python3 -I tests/lab/matrix.py` nach dem Merge in release/1.0 (im Merge-Ablauf unter `r60.lock`); je Zelle gilt das neueste Ergebnis (Spalte `zeit`). In jedem Fund steht der Stand (`+lokal`, wenn `mod/`, `fall.py` oder `paket.sh` nicht committet waren).
+Automatisch auslösbar (vorab aus den Spieldaten gezählt, 09.12.2026, obere Grenze): a1 82 %, a2 90 %, a3 97 %, b1 und b2 100 %, b3 66 % (15 von 44: 13 Zähler nach Kategorie, 2 mit mehreren Zeilen; `mp_lab_qc` füllt nur die erste Zeile), b4 0 % (30 Brett-Annahmen, kein Laborhelfer), c1 98 %, c2 98 %. Für b3 und b4 greift das Abbruchkriterium: Frage an den Nutzer zu K6, nicht selbst geändert.
 
 ### MX1 Altfehler werden gefunden (Test zuerst)
-- Schritte: je ein temporärer Arbeitsbaum ab release/1.0 (bbff798) mit zurückgeholtem Fehler, nichts committet, per `tools/deploy.sh <baum>` ins Labor:
+- Schritte: je ein temporärer Arbeitsbaum mit zurückgeholtem Fehler (`git apply tests/lab/mx1/<a|b|c>-*.patch`, nichts committet), per `tools/deploy.sh` aus diesem Baum ins Labor:
   (a) Gate „seen“ in `mp_scene_gate` aus (Szene doppelt bei der Joinerin, vgl. SD1): `fall.sh s:repair_the_beach_bridge_pt_1 J --frisch`;
   (b) `mp_is_crop_like` nur Feldfrüchte (Beerenbusch doppelt, vgl. BB1): `fall.sh q:request_for_berries_gold B --frisch`;
   (c) Etappe ändert das lebende Quest-Objekt, Prüfung auf veraltetes Objekt aus (vgl. TR1/TR3): `fall.sh q:request_for_berries_gold H --frisch`.
 - Erwartet: alter Stand rot mit dem passenden Grund, release/1.0 grün.
 - Ergebnis 08.12.2026 (Labor 3, zwei echte Spiele): (a) rot „b: Szene 2-mal gelaufen, erwartet 1“; (b) rot „Busch gab 6 Stueck, erwartet hoechstens 3“
   (a 3, b 3); (c) rot „a: Gold +80, erwartet +40“, „b: Gold +80, erwartet +40“. Auf release/1.0 alle drei grün.
+- Wiederholung 09.12.2026 nach den Reviews (Labor 3, Laufzeug 4705d33, Patches `tests/lab/mx1/*.patch`, Ergebniszeilen `tests/lab/mx1/ergebnis-2026-12-09.txt`): (a) rot „b: Szene 2-mal gelaufen, erwartet 1“ (199 s); (b) rot „Busch gab 6 Stueck, erwartet hoechstens 3“, Ernte a 3, b 3 (209 s); (c) rot „a: Gold +80, erwartet +40“, „b: Gold +80, erwartet +40“ (158 s). In (c) meldete die erste Tick-Regel zusätzlich einen Tick von 416 ms, bei dem jeder Job des Mods um 1 ms blieb; daraus die Regel „teuerster Job“ (Falsch-Alarm vermieden).
 
 ### MX2 Probe: zehn Quests und zehn Szenen in H, J, B, F (Abnahme S37)
 - Schritte: `tests/lab/paket.sh inventur/probe-s37.txt` (Liste `inventur/probe-s37.txt`), Labor 3, Grundstand `s37-grund`, je Fall frisch geladen; rote Fälle wiederholt.

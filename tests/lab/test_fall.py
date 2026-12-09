@@ -217,8 +217,13 @@ class ReviewS37(unittest.TestCase):
         self.assertEqual(len(fall.regel_fehler(neu)), 1)
 
     def test_tick_report_of_the_mod_is_red(self):
-        self.assertEqual(fall.regel_tick({"a": "INFO [mistria_together] diag tick: frame avg 17 ms, tick max 195216 us\n", "b": "diag hitch: x\n"}),
-                         ["a: Tick ueber der Grenze des Mods: diag tick: frame avg 17 ms, tick max 195216 us"])
+        slow = "INFO [mistria_together] diag tick: frame avg 17.6 ms/5 s (usual 16.7), max 200.7 ms; tick avg 4002 us, max 195216 us; top f_all 9953/195932 us, t_tick 28280/195025 us"
+        self.assertEqual(fall.regel_tick({"a": slow + "\n", "b": "diag hitch: x\n"}), ["a: Tick ueber der Grenze des Mods: " + slow[slow.index("diag"):]])
+
+    def test_tick_report_without_a_slow_mod_job_passes(self):
+        # MX1 (c) 09.12.2026: tick max 416 ms while every job of the mod stayed near 1 ms (a stall outside the mod's work)
+        stall = "diag tick: frame avg 18.4 ms/5 s (usual 16.7), max 427.5 ms; tick avg 6352 us, max 416470 us; top f_all 294/1263 us, t_tick 350/1086 us"
+        self.assertEqual(fall.regel_tick({"a": stall, "b": ""}), [])
 
     def test_personal_quest_done_and_paid_once(self):
         v = {"a": {"gold": 100, "renown": 0, "stage": "none", "done": False}, "b": {"gold": 100, "renown": 0, "stage": "none", "done": False}}

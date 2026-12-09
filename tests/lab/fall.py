@@ -34,6 +34,8 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 VANILLA = re.compile(r"Fish\.gml:370|Std\.gml:(403|272)|Archaeology\.gml:198|steam\.rs:46")
 MODRAHMEN = re.compile(r"mistria_together_multiplayer/(?!MpLab\.gml)")  # a frame of the mod (not the lab helper) in a backtrace
 TICK = re.compile(r"diag tick: .*")  # the mod's own report: a tick above MP_DIAG_TICK_MAX_US (MpDiag.gml), outside room change and new day
+JOBMAX = re.compile(r"\w+ \d+/(\d+) us")  # "top f_all 294/1263 us": average/max of the costliest jobs
+TICK_MAX_US = 50000  # MP_DIAG_TICK_MAX_US (MpDiag.gml)
 NPCID = re.compile(r"Unexpected NpcId: (\w+)")
 # Plan traps and scenes of one player's own start: never through a lab helper (farm_introduction crashes the original game);
 # they run only in the full playthrough S41. MP_LOCAL_SCENES (MpWorld.gml) with a code start.
@@ -120,8 +122,16 @@ def regel_belohnung(gewinn, n, klasse, ausl):
 
 
 def regel_tick(neu):
-    """Tick maximum in the case: no 'diag tick' report of the mod (its threshold, its grace after room change and new day)."""
-    return [f"{s}: Tick ueber der Grenze des Mods: {m.group(0).strip()}" for s in sorted(neu) for m in TICK.finditer(neu[s])]
+    """Tick maximum in the case: no 'diag tick' report of the mod (its grace after room change and new day) whose costliest
+    job reached MP_DIAG_TICK_MAX_US. A report whose jobs all stayed small is a stall outside the mod's work (MX1 c, 416 ms
+    with every job near 1 ms) and does not count."""
+    out = []
+    for s in sorted(neu):
+        for m in TICK.finditer(neu[s]):
+            jobs = [int(x) for x in JOBMAX.findall(m.group(0).split("top", 1)[-1])]
+            if jobs and max(jobs) >= TICK_MAX_US:
+                out.append(f"{s}: Tick ueber der Grenze des Mods: {m.group(0).strip()}")
+    return out
 
 
 def merker_soll(sc, klasse, ausl):
