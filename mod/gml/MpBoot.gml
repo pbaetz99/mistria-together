@@ -81,6 +81,7 @@ function mt_frame() {
     mp_job_done("f_sample", _t); _t = get_timer();
     mp_bed_side_tick();
     mp_bed_wait_tick();
+    mp_clock_guard_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
     mp_indicator_tick();

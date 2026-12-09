@@ -6,6 +6,18 @@ Vorbereitet, nicht ausgerollt, nichts hochgeladen, nichts gepusht. Gemergt mit `
 
 - Titel: Zeile "Mistria Together v<Version>" unten links über der MOMI-Zeile.
 - Fixes aus `stab/5.5` seit 5.5.1: Joinerin folgt dem Host, wenn er einen älteren Stand lädt (Bett-Wartezeit, Aufstehen neben dem Bett); gleichzeitiges Nehmen desselben Kisten-Stapels verdoppelt ihn nicht mehr; Szenenverlauf (`mp_lab_unsee`).
+- Weitere Fixes aus `stab/5.5` (e791323 bis adb616f, `--no-ff` in `int/5.5.3-stab`), aus Spielersicht:
+  - Kaufen beide im selben Moment das letzte Tier in einen Stall, behält der Host sein Tier und die Joinerin bekommt ihr Geld zurück, statt dass beide zahlen und eines verschwindet.
+  - Streicheln die eine und füttert die andere dasselbe Tier gleichzeitig, zählen beide Aktionen und beide Herzgewinne.
+  - Streicheln oder füttern beide dasselbe Tier gleichzeitig, zählen die Herzen nur einmal, nicht doppelt.
+  - Ohnmacht oder Tod kostet bei verbundener Partnerin nicht mehr den Vormittag: kein Sprung auf 10:00, die geteilte Uhr trifft nie nur eine.
+  - Bietet die Joinerin die letzte Gabe am Siegel an, rückt die Quest vor (vorher blieb sie auf Stufe 1, die Drachen-Geschichte hing).
+  - Ändert der Host die Abgabekiste, zeichnet die Joinerin ihr offenes Kistenmenü neu.
+  - Ein Skip der Partnerin schließt das eigene offene Skip-Fenster zuerst; vorher stürzte die Joinerin bei gleichzeitigem Überspringen einer Szene ab.
+  - Nach einem Antrag wählt nur der Host den Hochzeitstag, die Joinerin übernimmt ihn: beide Kalender enden auf demselben Tag, es gibt eine Hochzeit statt zwei.
+  - Der eigene Hochzeitskalender gibt sein Flag auch frei, wenn der Aufbau fehlschlägt, damit spätere Kalender im Dorf nicht aus dem Takt geraten.
+  - Laborhelfer `mp_lab_drop`/`mp_lab_fly` lehnen Kosmetik sowie Rezepte und Handwerksrollen ohne Daten ab (zwei Commits); kein Spielerweg, nur Laborschutz vor einem Absturz.
+  - Nur Doku (a2847dd, adb616f): Laborvermerke zu Siegel und Hochzeit.
 - Einrichtung und Update mit fremden Mods in MOMI (`fix/momi-foreign`): Auswertung je Mod, Linux-Entfernen lässt fremde Mods, Ledger und Profile liegen.
 - Sicherheitskorrektur am Updater-Journal des Relays (`fix/update-journal`, Eintrag unten): das Relay ändert sich, der Dienst `mistria-relay` muss beim Rollout auf den neuen Bau gesetzt werden (Linux installiert nie selbst, das Verhalten bleibt gleich).
 - Erweiterungs-Baukasten (`feat/ext-kit`): tabellengetriebene Laufzeit `mod/gml/MpExt*.gml` statt der festen Scheibe 1; `MpExtDorf.gml` bleibt gelöscht, die Laborwache für das Kürzel "scene" (verweigert bei offenem Textfeld/Popup/nicht Default, aus 561860f) steht in `MpExtLab.gml`. Baukasten verlangt Mistria Together 5.5.3 (`kit.json` `mod_min`).
@@ -1596,3 +1608,49 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Baukasten: Regeln R36 bis R40 (Namen, Arten der Werte, Sprecher, Gegenstandsbild `spr_`, Tore), R26 auch für Kachelsätze und per Bildinhalt (neu gespeicherte Spielbilder), R13 für Bilder in .tsx, R17 Hinweis ohne Bilder, Gericht ohne Rezept (R24). Weitergeben bricht ohne geholte Spielinhalte ab und prüft jedes Bild im Paket gegen die Spielbilder. Einbau: strenge Prüfung von ERWEITERUNG.json und paket.toml, Format, eigener Sicherungsordner je Einbau, `manifest.json` schreibt das Werkzeug neu, Wiederherstellen-Name geprüft. Holen überschreibt nie einen fremden Ordner (vorige Fassung bleibt als `spielinhalte.alt`). Starter: Python-Suche liefert ein Feld (`return ,(@($exe) + $arg)`), kein Ziehen auf die .bat, kein `__pycache__`.
 - Labor: Bericht `tests/lab/runs/2026-12-09-ext-kit-fix.md`. Fund: ein einziger unbekannter Monstername brach den ganzen Raum ab; je Gruppe abgesichert.
 - Wiederherstellung Labor 9: `~/.cache/mistria-lab9/backup-extfix` zurückgespielt, Vergleich leer.
+
+### 09.12.2026 - stab/5.5 animal-last-slot-race-second-purchase-lost (Labor 8)
+- Ursache: kaufen beide gleichzeitig in den letzten freien Platz eines Stalls, verwirft jede Seite das Tier der anderen (`mp_prog_on_animal_new`: Stall voll, Rueckkehr ohne Folge); beide zahlen, jede behaelt nur ihr eigenes Tier, ein Resync des Joiners loescht dessen Tier.
+- Fix: `mp_prog_adoption_yields` (MpProgress.gml). Die Host-Welt gilt: der Joiner nimmt seinen eigenen, dem Host noch nicht bekannten Kauf (noch nicht gesendet oder vor weniger als 15 s, heute gekauft laut GAME_STATS) zurueck, bekommt den Preis zurueck und nimmt das Tier des Hosts auf. Umzug und Geburt werden nie zurueckgenommen. Der Host aendert nichts. Das Laborwerkzeug `mp_lab_animal_buy` traegt den Kauf wie das Geschaeft in GAME_STATS ein.
+- Regel Labor: gleichzeitige Kaeufe sind per Handaufruf kaum zu treffen (Ereignis kommt in unter einem Bild an); sicher geht es mit `kill -STOP` auf das Relay des Joiners (genaue PID), beide Kaeufe, dann `kill -CONT`.
+
+### 09.12.2026 - stab/5.5 animal-pet-feed-simultaneous-state-swap (Labor 8)
+- Ursache: das Ereignis `astate` trug alle Flags und die Herzpunkte absolut; `mp_apply_animal_state` ueberschrieb damit die eigene Aenderung. Streicheln durch die eine und Fuettern durch die andere Seite im selben Bild tauschte die Flags (je Seite nur die fremde Aktion), hp 5 statt 10, bis zum Tagesende.
+- Fix (MpMutations.gml): ein Flag geht nur noch hinaus, wenn diese Seite es geaendert hat; Herzpunkte gehen mit ihrem Ausgangswert (`bh`) hinaus. Beim Anwenden zaehlt der absolute Wert nur, wenn die eigene Zahl noch auf `bh` steht, sonst wird der fremde Zuwachs aufgeschlagen (Obergrenze Herzstufe 10). Der Stand der Abfrage (`mp_animal_prev`) ist jetzt ein Abbild (`mp_animal_snap`) statt nur der Pruefzeichenkette.
+- Regel Labor: gleichzeitige Aktionen sicher per `kill -STOP` auf das Relay des Joiners (genaue PID), beide Aufrufe, `kill -CONT`.
+
+### 09.12.2026 - stab/5.5 joiner-loses-morning-after-host-death (Labor 8)
+- Ursache: der Sprung auf 10:00 nach Tod oder Ohnmacht (AriUtils.gml:129) lief nur beim Host durch; die Uhr der Joinerin folgt der des Hosts, ihr eigener Sprung ging an der Host-Uhr verloren. Folge: Host stirbt, beide verlieren den Vormittag; Joinerin stirbt, keiner.
+- Fix (MpDay.gml, MpBoot.gml): Wächter vor `CLOCK.jump` (jede neue Uhr, NewDay.gml:49), verwirft den Sprung auf 10:00 bei gesetztem `end_of_day_status` und verbundenem Partner. Ohne Partner wie im Solospiel.
+- Regel Labor: `grep -q` auf /proc/PID/cmdline findet nichts (Binärdatei): mit `tr '\0' ' '` prüfen, dann per genauer PID beenden.
+
+### 09.12.2026 - stab/5.5 water-seal-offer-quest-not-progressed (Labor 8)
+- Ursache: bietet die Joinerin die letzte Gabe am Siegel an, nennt das Spiel die Quest erst nach `request_scene` (`MIST.arbitrary_quest_to_progress`, obj_seal_tablet.gml:87-88). Der `sgo`-Start ging davor ohne Quest an den Host (nur Quest-Bereichs-Szenen und wartende Szenen trugen sie), und ihre Haltung (`mp_scene_hold_tick`) verwirft die eigene Auszahlung: niemand zahlte die Quest, beide blieben auf Stufe 1. Bietet der Host an oder wartet die Szene (due), lief es.
+- Fix (MpIntro.gml): ohne bekannte Quest sendet die Joinerin `sgo` einen Takt später (`mp_scene_late_tick`) mit der Quest, die das Spiel inzwischen genannt hat; der Host setzt sie wie bisher in `mp_scene_go_tick`. Laborwerkzeug `mp_lab_seal_offer` (MpLab.gml) bietet am Siegel der Stube an.
+- Regel Labor: vor Laborbefehlen jedes Fenster schliessen ("I overslept...", Mine-Tutorial mit 14 Klicks auf Weiter bei a); `mp_lab_role ""` schaltet die Rolle ab, nie zum Lesen benutzen; die Spiegelung der Quests an b kommt erst nach dem Weltabgleich (Minuten nach dem Start).
+
+### 09.12.2026 - stab/5.5 joiner-donation-box-not-redrawn-on-host-change (Labor 8)
+- Ursache: `mp_prog_on_tib` (MpProgress.gml) setzt die Abgabekiste der Joinerin mit `Inventory.deserialize`, das `slot.updates` nicht zählt; ein offenes Kistenmenü zeichnet einen Platz nur bei geändertem Zähler (gleiche Lücke wie beim cslot, dort schon behoben). Die Daten stimmten, die Anzeige blieb bis zum Wiederöffnen alt.
+- Fix: `mp_prog_on_tib` zählt `updates` jedes Platzes. Rein Anzeige, kein Absturz, kein Datenverlust (hotfix=false). Weitere `deserialize`-Aufrufer geprüft: fspawn/bspawn/Welt-Schnappschuss bauen neue Inventare für neue Objekte, der Siegel-Speicher wird nur im Beitritts-Schnappschuss gesetzt, beides ohne offenes Menü.
+
+### 09.12.2026 - stab/5.5 joiner-crash-quest-board-scene-skip-both (Labor 8)
+- Ursache: ein Skip des Partners (`want_skip`, MpIntro.gml) ruft `skip_current_cutscene` auch, wenn die Spielerin selbst das Skip-Fenster offen hat; drückt sie danach Yes, startet das Spiel einen zweiten Skip, dessen `fade_out` zuerst den Abschluss des ersten ausführt (`runtime` wird undefined) und dann seinen eigenen Rückruf `MIST.runtime.end_scene()` auf nichts (Mist.gml:1239): "bad object undefined", Absturz. Vanilla kann das nicht (Esc nur bei `skip_in_progress == false`).
+- Fix: vor dem Skip des Partners wird ein offenes eigenes Skip-Fenster geschlossen (`MIST.skip_popup.close()`). Einziger Aufrufer von `skip_current_cutscene` im Mod. Absturz, kein Datenverlust; hotfix=true (Absturz der Joinerin bei gewöhnlicher Bedienung).
+
+### 09.12.2026 - stab/5.5 joiner-crash-obj-item-started-in-collision-after-lab-drop-home (Labor 8)
+- Ursache: Laborhelfer `mp_lab_drop cosmetic` baut ein `LiveItem(Cosmetic)` ohne Kosmetik-Daten; `obj_item.setup` wirft in `get_ui_icon` (`player_assets.get(undefined)`), bevor `started_in_collision` gesetzt ist, die halbfertige Instanz stürzt im nächsten Step ab. Kein Spielweg: echte Kosmetik-Stapel tragen `cosmetic`, der Mod überträgt sie unverändert (`LiveItem.serialize`), `MpProgress` setzt das Feld. Vanilla-Code (`drop_item`) ist derselbe Pfad; Ursache liegt allein im Laborhelfer.
+- Fix: `mp_lab_bare_item` in MpLab.gml, `mp_lab_drop` und `mp_lab_fly` lehnen Kosmetik, Tierkosmetik und Haustierkosmetik ab. Regel: kein `drop_item`/`setup` mit einem Gegenstand, der Zusatzdaten braucht, ohne sie zu setzen. Kein Absturz im Spiel, kein Datenverlust, hotfix=false.
+
+### 09.12.2026 - stab/5.5 villager-proposal-two-wedding-calendars-different-dates (Labor 8)
+- Ursache: `process_proposal` (AriUtils.gml:623) läuft am Szenenende auf beiden Seiten und öffnet je einen Hochzeitskalender; der Mod kannte den Aufruf nicht, jede Seite wählte ein eigenes Datum in `ARI.wedding_date` (Host a 7, Joinerin b 8).
+- Fix (MpMarriage.gml, Haken in MpMenu.gml und MpMutations.gml): nur der Host wählt. Die Joinerin schließt den Kalender mit dem Banner "select_your_wedding_day" (Tick, `mp_wed_cal_tick`), der Host sendet beim Schließen `wdd` mit seinem Tag, die Joinerin übernimmt ihn nur am Antragstag. Der eigene Kalender für den Spieler-Antrag ist per `mp_wed_own` ausgenommen. Kein Absturz, kein Datenverlust, hotfix=false.
+
+### 09.12.2026 - stab/5.5 Review-Nachlauf zum Hochzeitskalender (Labor 8)
+- Befund 1 behoben: `mp_mar_open_calendar` setzt `mp_wed_own` zurück, auch wenn der Aufbau wirft (try/catch mit throw; die GML-Prüfung kennt kein finally).
+- Befund 2 abgelehnt: der Host sendet `wdd` erst nach Auswahl und Bestätigung eines Menschen, die Joinerin führt `process_proposal` am selben Szenenende aus, ein Puffer wäre ungeprüfter Code. Im Labor lag die Übernahme zuverlässig an. Wieder öffnen, falls es in der vollen Szene abweicht.
+- Befund 3: Regelfrage für den v6-Heiratsplan (die Joinerin wählt ihren Hochzeitstag nicht selbst), keine Codeänderung.
+
+### 09.12.2026 - stab/5.5 villager-wedding-twice-on-joiner-with-juniper-as-groom (Labor 8)
+- Ursache: Folge der abweichenden Hochzeitstage (Host Tag 7, Joinerin Tag 8): die Hochzeit lief am Tag 7 beim Host, `ARI.fiance()` der Joinerin war nach deren Status `spouse` leer, am Tag 8 startete bei ihr `wake_up_sequence` die Szene nochmals ("no fiance, using Juniper"). Mit dem einen Hochzeitstag aus 82089ac/13b99b1 kann das nicht mehr entstehen; keine weitere Codeänderung.
+- Grün (Stand 13b99b1, volle Strecke: Antrag, Host wählt Tag, fünf Nächte, Hochzeitsmorgen): beide Seiten starten die Szene am selben Morgen, beide enden ohne Fehler, am Folgetag keine zweite Hochzeit, March `spouse` auf beiden, Juniper unberührt, "Using Juniper" 0. Kein Absturz, kein Datenverlust (hotfix=false).
+- Offen: weichen die Tage doch ab (der Host bestätigt vor `process_proposal` der Joinerin, `wdd` kommt nicht an), wiederholt sich der Ablauf; nicht nachgestellt.

@@ -389,3 +389,21 @@ function mp_bed_wait_tick() {
     }
     if _w.f % 600 == 0 { create_notification("misc_local/mp_bed_waiting", 240); }
 }
+
+// A death or pass-out wakes you at 10:00 (wake_up_sequence, AriUtils.gml:129). The clock is shared (she follows his), so the host's
+// penalty cost her the morning too, while her own jump was overwritten by his clock (nobody lost it). With a partner connected the
+// jump is dropped for both; health, stamina and the villager's remark stay. new_day builds a new Clock every day (NewDay.gml:49),
+// so the guard goes on again every frame it is missing.
+function mp_clock_guard_tick() {
+    if CLOCK == undefined || CLOCK[$ "mp_jump_orig"] != undefined { return; }
+    CLOCK.mp_jump_orig = CLOCK.jump;
+    CLOCK.jump = method(CLOCK, mp_clock_jump);
+}
+
+function mp_clock_jump(_time) { // self = CLOCK
+    if _time == OVERSLEEP_TIME_TARGET && ARI.end_of_day_status != undefined && mp_partner_connected() {
+        show_debug_message("[MT] oversleep penalty: the clock stays, it is shared with " + mt_partner_name());
+        return;
+    }
+    self.mp_jump_orig(_time);
+}
