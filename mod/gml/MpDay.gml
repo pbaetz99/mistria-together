@@ -238,7 +238,10 @@ function mp_joiner_day_tick() {
     var _synced = global.mp_synced_cal ?? (global.mp_world_adopted ? CALENDAR.time : undefined);
     if global.mp_host_cal == undefined || _synced == undefined { return; }
     if global.mp_host_cal == _synced { return; }
-    if global.mp_host_cal < CALENDAR.time { return; }   // we are ahead (own pass-out); wait for the host
+    // We are ahead of the host: our own pass-out (his day is not older than the world we took) means wait for him; his day older
+    // than our last copy means he loaded an earlier save in this session, his world is the truth, so we go back with him.
+    var _rewound = global.mp_synced_cal != undefined && global.mp_host_cal < global.mp_synced_cal;
+    if global.mp_host_cal < CALENDAR.time && !_rewound { return; }
     if mp_world_is_busy() { return; }
 
     // Host is a day (or, after she slept several nights alone, several days) ahead: roll our own character's day
@@ -267,7 +270,7 @@ function mp_joiner_day_tick() {
     CALENDAR.time = global.mp_host_cal;
     CLOCK.time    = global.mp_host_clk;
     mp_client_reset_watered();
-    mp_joiner_autosave(); // her rolled day is safe even if the host's snapshot never comes
+    if !_rewound { mp_joiner_autosave(); } // her rolled day is safe even if the host's snapshot never comes (a rewind rolled none)
 
     global.mp_synced_cal  = global.mp_host_cal;
     global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
