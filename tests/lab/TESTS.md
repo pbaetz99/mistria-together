@@ -1565,63 +1565,78 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS1 Gleiche Orte zu jeder Zeit, auch in verschiedenen Räumen
 - Schritte: a auf der Farm, b in einem Haus. Drei Spieltage lang je zwei Stunden `clock jump 2 0`; nach jedem Sprung 5 s warten, `mp_lab_npc_all` auf a und b vergleichen.
 - Erwartet: `loc`, `di`, Zeitplanname und „angekommen“ gleich bei allen 34 (Bewohner auf Reise dürfen einen Wegpunkt abweichen). Vorher (beta3.2): Orte weichen ab. `mp_lab_npc_stats` auf b: `adoptions` steigt nur um wenige je Sprung, im Ruhezustand (keine Sprünge, 2 Min) bleibt es bei 0 bis 2 je Minute.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Tag 1-3 je 2 h `clock jump`: gleich nach Sprung/Tageswechsel bis 9 stehende Abweichungen nach 5 s, bei der nächsten Messung abgebaut; Tag 6 mit Nachmessung: 0 Abweichungen an jedem Sprung; Ruhe 1 min `adoptions` 0/min; Prüfer a und b `bad` 0, keine Absturzzeile. Tag 4 ungültig (Testtreiber: Konsolen-`new_day` während des 2:00-Umfallens, a und b auf verschiedenen Tagen).
 
 ### NS2 Positionen im selben Raum
 - Schritte: a und b in Aldaria. 60 s lang alle 5 s `mp_lab_npc_all` auf a und b; Screenshot-Paar (`lab.sh shot`) bei einem gehenden Bewohner.
 - Erwartet: je Bewohner Abstand höchstens 12 px (100 ms Probe plus Gleiten), kein Flackern. `mp_lab_npc_stats` b: `following` gleich Zahl der Bewohner im Raum, `resets` im Ruhezustand unter 6 je Minute (jeder Rücksetzer ist ein Bewohner, dessen Gehirn gegen das Folgen anlief), `adoptions` unter 2 je Minute.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Stadt Samstag Mittag, 26 Bewohner: max 0 px über 60 s, `following` = Instanzen = 26, `resets` 0, `adoptions` 0 im Ruhezustand. Gehprobe: max 9 px, ein Ausreißer 26 px beim abendlichen Auszug.
 
 ### NS3 Langsamer Rechner
 - Schritte: b mit gedrosselter Bildrate (`gamescope -r 30`, oder wie in `lab.sh` vorgesehen). NS2 wiederholen.
 - Erwartet: gleiches Ergebnis, die Abdrift wächst nicht. `nw` auf b (µs je Bild) unter 100.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK mit Behelf. Eine Bildratengrenze gibt es im Labor nicht (`game_set_speed` über den Agenten nicht aufrufbar, Konsole `fps` liest nur); b 75 s per SIGSTOP/SIGCONT (17/16 ms) auf etwa halbe Bildrate gedrosselt: 26 Bewohner max 6 px, dann 0, `resets` 0, Spiel lebt. ROT bleibt die Zahl: `nw` auf b im Mittel 306-440 µs je Bild bei 26 gefolgten Bewohnern (ungedrosselt gemessen), erwartet unter 100; offen mit K3 (Messfenster, `perf-lagen.sh` S06).
 
 ### NS4 Gespräch hält den Bewohner bei der Gegenseite
 - Schritte: a und b in Aldaria, a spricht einen gehenden Bewohner an (Taste e). Danach b spricht einen anderen an.
 - Erwartet: bei b bleibt der Bewohner binnen 0,5 s stehen, schaut zu a (`mp_lab_npcs <Name>`: `anim`/`card`, `hold` wahr, Zustand `Dummy`), nach Gesprächsende (`npt` mit `on` 0) läuft er bei beiden weiter, gleiche Position (12 px) nach 3 s, `hold` falsch. Gegenprobe b spricht, a sieht dasselbe. Er lässt sich auf der anderen Seite währenddessen nicht ansprechen.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. a spricht Adeline: bei b `hold` wahr, Phase HALT, Zustand Dummy; nach Gesprächsende bei beiden gleiche Stelle, `hold` falsch, Animation/Blick wieder gleich. Gegenprobe b spricht Celine: bei a dasselbe, a kann Celine währenddessen nicht ansprechen (e öffnet das Gespräch mit Hayden daneben).
 
 ### NS5 Geschenk in verschiedenen Räumen
 - Schritte: b gibt in der Wirtschaft einem Bewohner ein Geschenk, a ist auf der Farm.
 - Erwartet: `mp_lab_npcs <Name>` auf a zeigt `hold` während des Gesprächs (Bewohner steht in a als reine Daten: `brain_in` bleibt mindestens 30), danach freigegeben, Zeitplan läuft weiter; bei b kein Sprung, wenn das Gespräch endet. Ein Gespräch über 120 s (Fenster offen lassen): `hold` fällt nach 120 s von allein.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. b bei Henrietta (Haus), a auf der Farm: Gespräch hält sie bei a (`hold` wahr), nach 120 s offenem Fenster fällt `hold` von allein; danach Zeitplan bei a weiter. `mp_lab_gift` allein (ohne Gesprächsfenster) hält nicht (kein `npt`, erwartet).
 
 ### NS6 Briefe und Aktionen
 - Schritte: einen Bewohner mit Brief-Aktion im Zeitplan beobachten (Uhr bis kurz davor, `clock jump`).
 - Erwartet: der Brief kommt bei beiden genau einmal (Weltfakten laufen über `mp_prog_*`). Gilt als offen, bis es einmal gesehen ist: `schedule_reload` kann eine Aktion wiederholen oder überspringen.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): NICHT GELAUFEN. Kein Bewohner-Zeitplan mit Brief-Aktion gefunden (`assets/t2/Schedules` ohne letter/mail); bleibt offen wie im Plan.
 
 ### NS7 Rennen
 - Schritte: a und b sprechen im selben 100-ms-Fenster denselben Bewohner an (`lab.sh key a e` und `key b e` in einem Aufruf).
 - Erwartet: kein Absturz, kein festhängender Bewohner (NS8 danach grün). Zwei Gespräche sind erlaubt (bekanntes Restrisiko, kein Schutz im Plan).
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Celine: beide Gespräche gleichzeitig offen (erlaubtes Restrisiko); Reina, Adeline, Juniper: ein Gespräch, bei der Gegenseite gehalten. Danach NS8 grün, beide Spiele leben, Prüfer b 0, keine Absturzzeile.
 
 ### NS8 Keine Festhänger
 - Schritte: nach jedem Test NS2 bis NS7 `mp_lab_npc_all` auf a und b.
 - Erwartet: kein Bewohner mit Flag 2 ohne laufendes Gespräch, keiner im Zustand `Dummy` außerhalb einer Szene, `holds` in `mp_lab_npc_stats` 0; `lab.sh cmd b "clock jump 0 20"` bewegt alle weiter.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK nach NS4, NS5, NS7, NS11, NS12: kein Flag 2 ohne Gespräch, kein Dummy außerhalb einer Szene auf b, `holds` 0/0; `clock jump 0 20` auf b, danach Prüfer 0. Während NS12 stand auf a (Host) Landen im Dummy (Spiel des Host, vom Sync nicht geschrieben), nach dem Verbinden nicht mehr.
 
 ### NS9 Beitritt in einen belegten Raum
 - Schritte: a 30 s allein in Aldaria, dann b betritt Aldaria (Tür).
 - Erwartet: binnen 2 s stehen alle Bewohner bei b auf 12 px (erste Vollprobe `np` mit Flag 1 beim Raumwechsel). Umgekehrt: b ist schon da, a kommt dazu: ebenso.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Abends wenige Bewohner: b tritt ein: nach 2 s max 0 px, nach 4 s max 8 px; a tritt ein: 5 bzw. 6 px.
 
 ### NS10 Bewohner wechselt den Raum
 - Schritte: a und b in Aldaria, ein Bewohner geht durch eine sichtbare Tür (z. B. in die Wirtschaft) und später wieder heraus.
 - Erwartet: beide sehen ihn zur Tür gehen und verschwinden (bei b binnen 0,5 s nach a), kein Stehenbleiben an der Tür; beim Herauskommen erscheint er einmal. `adoptions` auf b steigt dabei um höchstens 2.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): TEILWEISE. Kein eigener Lauf; abgedeckt durch NS16 (S1 Tür-Pendel town/inn, 50 Runden, PASS) und NS17 (S2, PASS): kein Absturz, Prüfer 0, nur Proben an Tür/Rand verworfen. `adoptions` je Raumwechsel nicht einzeln gezählt.
 
 ### NS11 Szene
 - Schritte: eine MIST-Szene mit dem Szenen-Gleichschritt starten (z. B. Beitritt zu einem Fest oder eine Cutscene mit Bewohnern).
 - Erwartet: während der Szene kein Anpassen (`adoptions` unverändert, `following` 0, `live` falsch in `mp_lab_npc_stats` beider Seiten), nach der Szene neue Vollliste (`tok` neu, `ktok` auf b gleich), Bewohner danach gleich (NS1-Vergleich).
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. `repair_the_bridge_pt_2`: während der Szene `live` falsch auf beiden, `following` 0, `adoptions` 50 → 50; danach `tok` neu, `ktok` gleich; NS1-Vergleich: 1 Abweichung (Dell „angekommen“ 0/1 an derselben Stelle, bekannte Ankunftsabweichung), 0 stehend.
 
 ### NS12 Trennung
 - Schritte: Relay von b trennen (oder `lab.sh role b off`), 2 Minuten spielen, wieder verbinden.
 - Erwartet: keine festen Bewohner (NS8), `mp_lab_npc_stats` b: `live` falsch während der Trennung, `following` 0, nach dem Verbinden neue Vollliste (`tok` ≠ vorher), gleiche Orte.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Relay b getötet (genaue PID), 2 min mit Raumwechsel: b `live` falsch, `following` 0, `holds` 0; nach dem Verbinden `tok` neu und `ktok` gleich, 0 Abweichungen, max 4 px, NS8 grün.
 
 ### NS13 Messung
 - Schritte: 5 Minuten Aldaria mit mindestens fünf gehenden Bewohnern, danach 5 Minuten still (Spieler stehen, Bewohner im Haus). `pf` und `partner_pf` aus `mp_lab_session` ablesen, `wc -c` auf `out.json` beider Seiten, Vergleich mit ausgeschaltetem Sync (Config `npc_sync3` auf false, Spiel neu starten).
 - Erwartet (Schätzung, hier nicht gemessen): `nb` im Gehen etwa 100 bis 250 Byte, im Ruhezustand (gemeinsamer Raum) die Vollprobe alle 4 s, etwa 500 bis 600 Byte bei 20 Bewohnern; `nh` etwa 50 bis 110 µs je Tick (Host), `na` etwa 20 µs je frischem Text, `nw` etwa 40 µs je Bild (Joinerin); `ta` auf b steigt um höchstens 0,2 ms im Mittel; `wr` im Gehen bis etwa 10/s mehr als ohne.
   Zahlen ins MODLOG übernehmen; Messung auf dem Labor-PC, nicht auf dem Rechner der Partnerin. Wenn `ta` dort spürbar steigt: Schalter `npc_sync3` aus.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): GEMESSEN (Labor-PC, je 10 s gemittelt). Stadt 17 Uhr (5 → 0 gefolgt, 2 min): b `ta` 822 µs, `wr` 2,5/s, `by` 1150 B, `nw` 134 µs (max 545), `na` 29 µs; a `nh` 40 µs (max 85), `nb` 49 B (max 244). Still im Haus (1,5 min): `ta` 560, `nw` 0, `na` 3, `nh` 26, `nb` 4. Stadt 23 Uhr (2 gefolgt): `nw` 44, `nh` 32. Sync zur Laufzeit aus (`mp_lab_npc_off` statt Config und Neustart): `nh`/`nb`/`nw`/`na` 0, `ta` 1200 (Streuung größer als der Sync-Anteil). `out.json` a 1086 B, b 1488 B. 26 Bewohner Mittag: siehe NS3 (`nw` 306-440).
 
 ### NS14 Ankunft ohne Zurückspringen und ohne Blitz
 - Schritte: a und b in Aldaria, `clock jump` bis mehrere Bewohner gleichzeitig ankommen und aufbrechen (Festraum, 20 und mehr). Danach Umkehrprobe: b allein in einem Raum, ihr Bewohner kommt vor dem des Hosts an (Host in anderem Raum, Bewohner mit weitem Weg).
 - Erwartet: `adoptions` auf b steigt bei Ankunft/Aufbruch verfolgter Bewohner nicht (nur `schedule_reload`, kein Instanzwechsel, kein Blinken); ein bei b schon angekommener Bewohner wird nicht auf „unterwegs“ zurückgesetzt (kein 3-s-Zyklus, `mp_lab_npcs <Name>`: `arrived` bleibt wahr); kommt der des Hosts zuerst an und b allein im Raum ist, steht der Bewohner bei b auf dem Ziel und nicht mitten auf dem Weg. Gilt NS6 (doppelte Ankunftsaktionen) weiter als offen.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): TEILWEISE. Kein eigener Lauf mit Festraum; in NS1 (Sprünge) und dem Tageslauf (siehe Lauf) keine Rücksetzung angekommener Bewohner gesehen, `adoptions` nur nach Sprüngen und Tageswechseln. Festraum offen (Fest Sommer 28 im Labor nicht erreicht).
 
 ### NS15 Tür, Haltenachlass, Folgenende
 - Schritte: (1) NS10 mit Blick auf Zustand: `mp_lab_npc_all` auf b nach dem Eintreten eines Bewohners; der Host verlässt danach den Raum. (2) a spricht einen Bewohner mit Tätigkeitsanimation an (essen, trinken), Gespräch beenden. (3) a löst eine Meldung mit Caldarus aus, ohne mit ihm zu sprechen (z. B. „kann hier nicht pflanzen“), b im Raum mit Caldarus. (4) Host verlässt den Raum, solange b einen Bewohner folgt (Unfollow), mehrmals, an Ecken.
 - Erwartet: (1) kein Bewohner bleibt im Zustand `Dummy` (Flag 1 gesetzt, Zustand 5 oder wie `NpcState.Dummy`), er ist ansprechbar, nach dem Folgenende läuft er weiter. (2) Nach dem Gespräch hat der Bewohner bei b seine Animation und Blickrichtung wieder (`mp_lab_npcs`: `anim`). (3) Caldarus wird bei b nicht gehalten (`hold` falsch, `anim` bleibt `eyes_closed`). (4) Kein Absturz („crash“ im Log) nach dem Unfollow, Bewohner läuft von der letzten Host-Position weiter.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): TEILWEISE. (2) OK: Hemlock beim Trinken angesprochen, bei b gehalten (`sit`), danach `drink`, Blick 1 wieder wie bei a. (1) und (4) über NS16/NS17 (S1/S2 PASS, kein Absturz nach Unfollow). (3) Caldarus-Meldung NICHT GELAUFEN (Auslöser im Labor nicht gebaut).
 
 ### CK1 Uhr der Beitretenden geht nie zurück
 - Schritte: Labor mit zwei Spielen, beide `lab.sh cmd <i> "goto town"`, `mmapi.py a|b mp_lab_clk on`; Fälle je bei `mp_lab_interval 3` und `6`: (1) Host öffnet 30 s das Inventar (Escape), Beitretende geht; (2) Beitretende öffnet 30 s, Host geht; (3) 10 mal schnell öffnen/schließen auf der einen Seite, die andere geht; (4) Host öffnet 100 s; (5) Beitretende stellt `mp_lab_interval` 3 -> 6 -> 3 um, während der Host geht. Danach `mmapi.py b mp_lab_clk take`.
@@ -1840,6 +1855,7 @@ zurück (keine Panik), sein erstes Teilstück kann im Nachbarraum liegen; A2 `t2
 
 ### NS29 S8 Beschleunigt (alles, L-N5)
 - Schritte: `minutes_per_day 3` auf a und b, beide in `ROOM_A`, b wechselt alle 30 s den Raum, 20 Minuten; danach alter Wert zurück.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand 4c5ed86, ganzer `npc-stress.sh`, `tests/lab/runs/2026-12-08-s33a.md`): ROT. Nach etwa 6 min stirbt b (Joinerin) im Spielcode: `failed to build fallback path for olric / 0` (`par_NPC.gml:503`, Wegfindung im Zustand Pathfinding, Ersatzweg nach Blockade durch einen anderen Bewohner). Olric stand bei b auf town (790.77, 1154.16), Zelle 98x144 liegt auf beiden Seiten mitten in einem belegten Block (kein lokaler Weg zum Ziel 712,984, auf a ebenso). Kurz vorher: b fiel um 2:00 um, Statusgespräch „fainted“ um 10:03, Folgenende (SETPOS) für Olric auf 712,987. Ursache nicht geklärt, Offline-Studie nötig; S8 bis dahin nicht wiederholen. Beleg `docs/v6/s33a/crash-s8-olric-fallback-path-b.txt`. Die übrigen 13 Läufe davor PASS.
 
 ### NS30 Von Hand (ohne Skript)
 - W3: b verabredet sich oder löst eine Gesprächsszene aus, a im Raum: der Bewohner steht in Phase SPIEL (`mp_lab_npc_all` Spalte 10 = 5),

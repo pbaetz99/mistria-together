@@ -2,6 +2,16 @@
 
 Journal. Pfade, IDs, Formate, Fehlversuche, nächster Schritt.
 
+## 09.12.2026 – S33a Dorfbewohner-Sync fertigstellen (Zweig v6/s33a-npc, Labor 6)
+
+- Gebaut: F1 (Partnerwerte, die das Spiel nicht nehmen kann, werden in `mp_npc_do` bzw. beim Eingang der Probe abgewiesen: Blick 0-3, Animation Text, Raum bekannt, Zeitplanname Text), F2 (Folgenende nicht auf eine belegte Zelle), Laborhilfen `MpLabNpc2.gml`. Rot/grün im Labor, Bericht `tests/lab/runs/2026-12-08-s33a.md`.
+- FUND: Blickrichtung außerhalb 0-3 beendet das Spiel nativ (`NpcAnimationHandler.gml:100`, an try/catch vorbei).
+- FUND: town (790, 1154), Zelle 98x144, liegt auf beiden Seiten in einem belegten Block (Sitzplatz); von dort kein lokaler Weg.
+- REGEL Labor: `npc-stress.sh S8` (mpd 3, b pendelt) nicht wieder fahren, bevor der Absturz `par_NPC.gml:503` „failed to build fallback path for olric / 0“ offline untersucht ist (Beleg `docs/v6/s33a/crash-s8-olric-fallback-path-b.txt`).
+- REGEL Labor: kein Konsolen-`new_day` während des 2:00-Umfallens; Tageszusammenfassung „Next Day“ per `lab.sh click <i> 1775 1020`; am Festtag Gipfel betreten startet `shooting_star_solo` und beendet den Tag.
+- Wiederherstellen: Labor 6 aus `~/.cache/mistria-lab6/backup-s33a`.
+- REFINE LATER: `nw` (Folgen je Bild) 306-440 µs bei 26 Bewohnern; mit K3 messen (`perf-lagen.sh`, S06).
+
 ## 08.12.2026 – S51 Paket B2: Kanal auf dem Titel (Zweig v6/s51-b2-titelkanal, Labor 4)
 
 - Gebaut: `MpLobbyUi.gml` (Titel-Zustand schreiben, Gegenstelle lesen, `mt_lobby_tick`), reiner Teil in `MpLobby.gml` (`mt_lobby_is_title`, `mt_lobby_split`, `mt_lobby_title_state`, `mt_lobby_peer_ev`, `mt_lobby_sig_of`), Filter in `mp_read_state` (Titel-Zustand mit `ti` = 1 ist kein Partner, liegt in `global.mp_title_peer`), eine Zeile in `mt_title_tick`. Offline 124 Tests (neu `tests/gml/lobbytitle.test.js`, 12 Fälle).
