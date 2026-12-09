@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # S56 title cases TB1-TB8 (docs: tests/lab/TESTS.md). One lab game (instance a), screenshots judged by tests/lab/tb_img.py.
-# Aufruf (mit der Umgebung des Labors, z. B. source <lab>/s56-env.sh):  tests/lab/tb.sh <TB1..TB8|all> <label>  (TB5 mit BASEDIR=<Mod ohne S56> misst den S56-Anteil richtig)
+# Aufruf (mit der Umgebung des Labors, z. B. source <lab>/s56-env.sh):  tests/lab/tb.sh <TB1..TB8|TB3b|all> <label>  (TB5 mit BASEDIR=<Mod ohne S56> misst den S56-Anteil richtig)
 # Bilder und Protokoll: <Labor>/tb-out/<label>/ (nicht im Repo: die Fotos zeigen Spielgrafik; TB_OUT aendert den Ort). Jede Zeile "RESULT TBn PASS|FAIL ..." ist ein Befund; Exit 1, wenn einer FAIL ist.
 # Nur Laborordner: schreibt die Konfiguration der Instanz a, startet und beendet nur dieses Spiel (per PID aus lab.sh).
 set -uo pipefail
@@ -53,7 +53,10 @@ tb1() {
      && python3 -c "import sys;sys.exit(0 if float('$(echo $lg | sed 's/logo_dist=\([0-9.]*\).*/\1/')')<=40 else 1)"; then res TB1 PASS "Splash dann Titel mit Logo ($d s Splash, $lg)"
   else res TB1 FAIL "kein Splash vor dem Titel mit Logo (splash=$s0 title=$t0 $lg)"; fi
   # once per start: into the world and back to the title, no second splash
-  "$LAB_SH" continue a; sleep 25
+  sleep 4  # the buttons take clicks only after the title has faded in
+  "$LAB_SH" click a 960 342; sleep 25   # Continue (lab.sh continue aims at the game's title; the own logo moves the buttons down)
+  local cw; cw=$(shot tb1b-welt | cut -d' ' -f1)
+  [[ "$cw" == other ]] || { res TB1b FAIL "Continue hat das Spiel nicht betreten (Klasse $cw)"; stop_a; return; }
   python3 -I "$HERE/tools/mmapi.py" a mp_lab_to_title >/dev/null 2>&1; : >"$OUT/tb1b.seq"; local n=0 c seen_splash=0 got_title=0
   for _ in $(seq 1 40); do c=$(shot tb1b-last | cut -d' ' -f1); echo "$c" >>"$OUT/tb1b.seq"; [[ "$c" == splash ]] && seen_splash=1; [[ "$c" == title-art ]] && { got_title=1; break; }; done
   cp "$OUT/tb1b-last.png" "$OUT/tb1b-titel-nach-spiel.png"
@@ -80,6 +83,21 @@ tb3() { # switch off = the game's title
   cp "$OUT/tb3-last.png" "$OUT/tb3-spieltitel.png"
   if [[ -z "$sp" && -n "$t" ]]; then res TB3 PASS "Schalter aus: kein Splash, Spieltitel (Bild tb3-spieltitel.png)"; else res TB3 FAIL "splash=$sp titel=$t"; fi
   stop_a; cfg true
+}
+
+tb3b() { # the switch row in Settings > Co-op: a tap writes title_art false into the configuration, a second tap true again
+  cfg true; start_a
+  wait_class splash 60 tb3b-s >/dev/null || true
+  "$LAB_SH" key a Shift_L; wait_class title-art 10 tb3b-titel >/dev/null || { res TB3b FAIL "kein Titel"; stop_a; return; }
+  "$LAB_SH" click a 960 774; sleep 2; "$LAB_SH" click a 380 918; sleep 2   # Settings, category Co-op
+  export DISPLAY; DISPLAY="$(cat "$L/a/gs.display")"; xdotool mousemove 1300 600; sleep 0.3; for _ in 1 2 3 4 5 6; do xdotool click 5; sleep 0.2; done; sleep 1
+  "$LAB_SH" shot a "$OUT/tb3b-1-zeile.png" >/dev/null
+  local v0 v1 v2; v0=$(grep -o '"title_art": *[a-z]*' "$CFG" | grep -o '[a-z]*$')
+  "$LAB_SH" click a 1010 782; sleep 2; v1=$(grep -o '"title_art": *[a-z]*' "$CFG" | grep -o '[a-z]*$'); "$LAB_SH" shot a "$OUT/tb3b-2-aus.png" >/dev/null
+  "$LAB_SH" click a 1010 782; sleep 2; v2=$(grep -o '"title_art": *[a-z]*' "$CFG" | grep -o '[a-z]*$')
+  echo "TB3b title_art: $v0 -> $v1 -> $v2"
+  if [[ "$v0" == true && "$v1" == false && "$v2" == true ]]; then res TB3b PASS "Zeile 'Custom title screen' schreibt title_art aus und wieder an (Bilder tb3b-*.png)"; else res TB3b FAIL "$v0 $v1 $v2"; fi
+  stop_a
 }
 
 tb4() { # Co-op entry and waiting page stay usable
@@ -210,8 +228,8 @@ PY
 }
 
 case "${1:-all}" in
-  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB4) tb4 ;; TB5) tb5 ;; TB6) tb6 ;; TB7) tb7 ;; TB8) tb8 ;;
-  all) tb1; tb2; tb3; tb4; tb6; tb7; tb8; tb5 ;;
+  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB3b) tb3b ;; TB4) tb4 ;; TB5) tb5 ;; TB6) tb6 ;; TB7) tb7 ;; TB8) tb8 ;;
+  all) tb1; tb2; tb3; tb3b; tb4; tb6; tb7; tb8; tb5 ;;
   *) echo "TB1..TB8 oder all" >&2; exit 2 ;;
 esac
 echo "FAILS=$FAILS"; [[ $FAILS -eq 0 ]]

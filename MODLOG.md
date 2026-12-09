@@ -1,5 +1,16 @@
 # MODLOG – Mistria Together
 
+## 09.12.2026 - S56 nach release/1.0 (Zweig v6/s56-titel-rel, neu aus release/1.0, nur die S56-Commits)
+
+- Neuaufbau statt Merge: `v6/s56-titel` hatte 9 fremde Commits aus `stab/5.5` mitgebracht (Review HOCH 1). Der neue Zweig nimmt nur S56 (die drei S56-Commits per cherry-pick ohne die Belegfotos, dazu die `try`-Stelle in `mt_titleart_close` aus 70bc4c7). `stab/5.5` bringt den Rest ueber `merge55` nach `release/1.0`.
+- Review MITTEL 2: `mt_titleart_close` faengt einen Fehler beim Freigeben der Hintergrundflaeche ab (der Schritt in das Spiel darf nicht daran haengen).
+- Review MITTEL 3: TB4 und der Titelkanal von S51 B2 (neu TB8: `lab_title.json` hinter dem Splash und auf dem eigenen Titel) mit `title_art: true` gefahren; der Laborschluessel bleibt aus, solange er fehlt (feste Klickstellen anderer Spuren).
+- Review MITTEL 4/7: TB5 misst den S56-Anteil gegen das Mod ohne S56 (`BASEDIR`), das Planwort steht als eigene Zeile `PLANWORT TB5` und wird nicht als gruen gemeldet; `TESTS.md` und `tb.sh` stimmen ueberein. Die Atlasseite der Sprites wird auch bei Schalter aus geladen, darum ist an gegen aus nicht der S56-Anteil.
+- Review MITTEL 5: Vertrag zwischen `MpTitle.gml` (eine Zeile) und `MpTitleArt.gml` steht im Kopf der Datei, in `docs/v6/s56/spike.md` und im Plan (S49, S51, S56). Eigene `ui.menu_opened`-Registrierung waere von der Reihenfolge in `MpBoot.gml` abhaengig, nicht sicherer.
+- Review NIEDRIG 8: neuer Fall TB7 (Sprite logo, bg oder splash fehlt: Spieltitel, Spiel laeuft, ein Protokollhinweis). NIEDRIG 9: Belegfotos nicht mehr im Repo (`tb.sh` schreibt nach `<Labor>/tb-out`).
+- Fund beim Neubau: TB1b (kein zweiter Splash nach der Welt) war leer: `lab.sh continue` trifft mit dem eigenen Logo den Knopf nicht, das Spiel blieb auf dem Titel. Jetzt Klick auf Continue (960, 342) nach 4 s Einblenden, Bild aus der Welt muss kein Titel sein.
+- Abgelehnt, MITTEL 4 (Grafiken): Die Sprites aus `art/title-final/` gehen auf ausdrueckliche Entscheidung des Nutzers vom 08.12.2026 in 5.5.1 (Plan S56, Stand 22:50), `stab/5.5` liefert dieselben Dateien schon aus. Die Freigabe im Spiel durch Nutzer und Mitspielerin bleibt als offener Punkt der Abnahme.
+
 ## 08.12.2026 - 5.5.1 (kommend), S56: eigener Titel und Splash (Zweig v6/s56-titel, ab stab/5.5)
 
 - Weg (Spike): Das Spiel baut seinen Titel in `TitleMenu.gml` in einer Kette (`start()`: Studio-Logo, FMOD-Logo, dann `setup_background`, `setup_main_screen`). Der Hook `ui.menu_opened` kommt zwischen `spawn_menu` und `start()`; die Kette liest die beiden Methoden erst beim Ablauf, darum ersetzt `MpTitleArt.gml` sie auf dem Menue-Objekt (Original bleibt als `mt_art_*_orig`, Schalter aus = nichts wird ersetzt). Der Hintergrund ist ein Bildknoten auf eigener Leinwand hinter allem (bleibt auch hinter Settings und Load Game), der Splash ein Bildknoten plus schwarzer Grund als `LinkId.Await` vor dem Aufbau des Hauptbilds (also nach den Logos des Spiels, vor dem Menue), das Logo tauscht das Bild von `menu.logo` und waechst nach oben in den freien Streifen und behaelt seine Unterkante; der Streifen ist danach weg, `mt_title_fit` schliesst deshalb zwei Zeilen der Luecken zwischen den Knoepfen (Abstand 60 auf 56 Pixel im 960er-Bild, Continue sitzt etwa 24 Pixel tiefer, Exit gleich), die festen Klickstellen des Labors treffen die Knoepfe weiter.

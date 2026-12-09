@@ -2599,7 +2599,7 @@ Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot,
 Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB8|all> <label>`; Bilder und `ergebnis.txt` landen in `<Labor>/tb-out/<label>/` (nicht im Repo, die Fotos zeigen Spielgrafik; `TB_OUT` aendert den Ort). Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
 
 ### TB1 Start zeigt Splash, dann Titel mit Logo (und nur einmal je Start)
-- Schritte: Schalter an, Spiel starten, Bilder im Abstand von etwa 0,5 s bis der Titel steht. Danach Continue, in der Welt `mp_lab_to_title`.
+- Schritte: Schalter an, Spiel starten, Bilder im Abstand von etwa 0,5 s bis der Titel steht. Danach Klick auf Continue (960, 342; `lab.sh continue` zielt auf den Titel des Spiels, das eigene Logo schiebt die Knoepfe nach unten), Bild aus der Welt (muss kein Titel sein), dort `mp_lab_to_title`.
 - Erwartet: Reihenfolge Ladebild, Splash (hoechstens 3 s zu sehen), Titel mit eigenem Hintergrund und Logo (Logo-Abstand <= 40). Zurueck auf dem Titel kein zweiter Splash (TB1b).
 
 ### TB2 Taste und Maus beenden den Splash sofort
@@ -2609,6 +2609,10 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB8|all> <label>`; Bilde
 ### TB3 Schalter aus = Spieltitel
 - Schritte: `title_art: false`, Spiel starten.
 - Erwartet: kein Splash, Titel des Spiels (weder Splash- noch Mod-Hintergrund erkannt).
+
+### TB3b Schalterzeile in den Einstellungen
+- Schritte: Titel, Settings, Reiter Co-op, nach unten scrollen, Haken "Custom title screen" zweimal antippen.
+- Erwartet: Zeile mit Hinweis "Splash and artwork. Applies next time the title opens." sichtbar; `title_art` in der Konfiguration wird false, dann wieder true.
 
 ### TB4 Co-op-Eintrag und Warteseite bleiben bedienbar
 - Schritte: Titel, Klick auf Co-op, Auswahl "Open my farm", Einladungscode eintippen, Warteseite, Esc.
