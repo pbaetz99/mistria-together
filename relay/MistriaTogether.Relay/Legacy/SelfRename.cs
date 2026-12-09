@@ -28,7 +28,7 @@ public sealed class SelfRename(UpdateStore store, IAutostart autostart, Action<s
 
     System.Text.Json.Nodes.JsonNode? Counter() => store.ReadJson(CounterFile) is { } node && node["version"]?.ToString() == Version ? node : null;
 
-    public int Attempts => Counter()?["attempts"] is { } n && n.GetValueKind() == System.Text.Json.JsonValueKind.Number ? n.GetValue<int>() : 0;
+    public int Attempts => Counter()?["attempts"] is System.Text.Json.Nodes.JsonValue n && n.TryGetValue<int>(out var count) ? count : 0;
 
     /// <summary>Copies, bends the links, reads them back. Null when it is not time, the tries are used up, or a step failed (then everything is undone).</summary>
     public RenamePlan? Prepare(string exePath)

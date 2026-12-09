@@ -40,11 +40,15 @@ public sealed class UpdateStore
 
     /// <summary>Where relays up to 5.5.2 kept the journal.</summary>
     public string LegacyJournalFile => Path.Combine(Root, "install.json");
-    public string RestartOkFile => Path.Combine(Root, "restart_ok");
+    /// <summary>The new relay says it came up here; the relay that started it waits here. The data folder's copy is only for a 5.5.2 relay (<see cref="LegacyRestartOkFile"/>).</summary>
+    public string RestartOkFile => Path.Combine(Safe, "restart_ok");
+
+    /// <summary>Where a relay up to 5.5.2 waits for restart_ok.</summary>
+    public string LegacyRestartOkFile => Path.Combine(Root, "restart_ok");
     string InstalledFile => Path.Combine(Root, "installed.json"); // Setup and relays up to 5.5.2 read and write this one
     string SafeInstalledFile => Path.Combine(Safe, "installed.json");
     string StagedFile => Path.Combine(Root, "staged.json");
-    string AttemptsFile => Path.Combine(Root, "attempts.json");
+    string AttemptsFile => Path.Combine(Safe, "attempts.json"); // a mod that wrote "3" there would stop every update for ever
     public string StagedBundle(string id) => Path.Combine(StagedDir, id + ".mmpu");
     public string IncomingPart(string id) => Path.Combine(IncomingDir, id + ".part");
 
@@ -78,12 +82,21 @@ public sealed class UpdateStore
 
     /// <summary>
     /// At a start with no install under way and no counter of its own yet: the relay takes over what the data folder says (Setup
-    /// or a relay up to 5.5.2 wrote it). Only this once; later the data folder cannot turn the counter back.
+    /// or a relay up to 5.5.2 wrote it). Only this once; later the data folder cannot turn the counter back. Only a counter that names
+    /// the mod that is installed (<paramref name="modVersion"/>, null when it is not known) is taken; any other claim is not believed
+    /// and the relay stays without a counter of its own (it then installs nothing; Setup writes a fitting one).
     /// </summary>
-    public void Seed()
+    public void Seed(string? modVersion)
     {
-        if (Safe != Root && !Seeded)
-            WriteInstalled(SafeInstalledFile, ReadInstalled(InstalledFile) ?? new InstalledUpdate(0, "", ""));
+        if (Safe == Root || Seeded || modVersion is null)
+            return;
+        var data = ReadInstalled(InstalledFile);
+        if (data is not null && data.Version != modVersion)
+        {
+            RelayLogger.Error($"[UPDATE] installed.json names mod {data.Version}, the installed mod is {modVersion}; the counter is not taken over (Setup repairs it)");
+            return;
+        }
+        WriteInstalled(SafeInstalledFile, data ?? new InstalledUpdate(0, "", ""));
     }
 
     /// <summary>
@@ -127,14 +140,17 @@ public sealed class UpdateStore
             TryDelete(StagedFile);
     }
 
-    public int Attempts(string id) => ReadJson(AttemptsFile)?[id]?.GetValue<int>() ?? 0;
+    /// <summary>A number of tries from a file: anything that is not a whole number above 0 counts as none.</summary>
+    static int Count(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var n) && n > 0 ? n : 0;
+
+    public int Attempts(string id) => Count(ReadJson(AttemptsFile)?[id]);
 
     public int AddAttempt(string id)
     {
         lock (_gate)
         {
             var node = ReadJson(AttemptsFile) ?? new JsonObject();
-            var count = (node[id]?.GetValue<int>() ?? 0) + 1;
+            var count = Count(node[id]) + 1;
             node[id] = count;
             WriteJson(AttemptsFile, node);
             return count;
@@ -147,7 +163,7 @@ public sealed class UpdateStore
         lock (_gate)
         {
             var node = ReadJson(AttemptsFile) ?? new JsonObject();
-            node[id] = Math.Max(node[id]?.GetValue<int>() ?? 0, MistriaTogether.Relay.Models.RelayLimits.MaxUpdateAttempts);
+            node[id] = Math.Max(Count(node[id]), MistriaTogether.Relay.Models.RelayLimits.MaxUpdateAttempts);
             WriteJson(AttemptsFile, node);
         }
     }
@@ -208,10 +224,15 @@ public sealed class UpdateStore
                 TryDelete(file);
     }
 
+    /// <summary>No file of ours is bigger; a bigger one (a mod can write the data folder) is not read.</summary>
+    const long MaxJsonBytes = 256 << 10;
+
     public JsonObject? ReadJson(string path)
     {
         try
         {
+            if (new FileInfo(path).Length > MaxJsonBytes)
+                return null;
             return JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }

@@ -3,7 +3,7 @@
 export PYTHONDONTWRITEBYTECODE=1
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for PY in "$HIER/werkzeuge/python/bin/python3" python3 python; do
-  if command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+  if command -v "$PY" >/dev/null 2>&1 && "$PY" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
     exec "$PY" -I -X utf8 "$HIER/werkzeuge/baukasten.py" staende "$HIER/Meine-Erweiterung" "$@"
   fi
 done

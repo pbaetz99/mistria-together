@@ -36,15 +36,17 @@ else
   [[ -d "$SAVE_ROOT" ]] || warn 'Das Spiel war hier wohl noch nie gestartet. Bitte nach der Einrichtung einmal starten, bis das Titelbild kommt.'
 fi
 
-# update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht in installed.json eine höhere, ist ein neuerer Stand schon
-# eingebaut: Mod und Programm bleiben (sonst stuft setup.sh still zurück), nur MOMI läuft noch einmal. Wie Setup.ps1.
+# update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht im Zähler des Programms (update/installed.json NEBEN dem Programm) eine
+# höhere, ist ein neuerer Stand schon eingebaut: Mod und Programm bleiben (sonst stuft setup.sh still zurück), nur MOMI läuft noch
+# einmal. Wie Setup.ps1: die Datei im Spiel-Datenordner zählt nie (jeder Mod kann sie schreiben und die Reparatur lahmlegen).
 UPD_DIR="$SAVE_ROOT/momi_mp/update"
 INST_FILE="$UPD_DIR/installed.json"
 seq=$(tr -dc '0-9' <"$HERE/update-seq.txt" 2>/dev/null || true); seq=$((10#${seq:-0}))
-inst_seq=$(grep -oE '"seq"[[:space:]]*:[[:space:]]*[0-9]+' "$INST_FILE" 2>/dev/null | grep -oE '[0-9]+$' || true)
+OWN_INST="$RELAY_DIR/update/installed.json"
+inst_seq=$(grep -oE '"seq"[[:space:]]*:[[:space:]]*[0-9]+' "$OWN_INST" 2>/dev/null | grep -oE '[0-9]+$' || true)
 kept=""
 if (( 10#${inst_seq:-0} > seq )) && [[ -f "$MOD_DEST/manifest.json" && -x "$RELAY_BIN" ]]; then
-  kept=$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$INST_FILE" | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
+  kept=$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$OWN_INST" | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
   kept="${kept:-neuer}"
 fi
 

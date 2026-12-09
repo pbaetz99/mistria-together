@@ -111,8 +111,16 @@ public static class UpdateRestart
 
     public static void WriteOk(UpdateStore store, string nonce)
     {
-        Directory.CreateDirectory(store.Root);
+        Directory.CreateDirectory(Path.GetDirectoryName(store.RestartOkFile)!);
         File.WriteAllText(store.RestartOkFile, nonce);
+        if (store.LegacyRestartOkFile == store.RestartOkFile)
+            return;
+        try
+        {
+            Directory.CreateDirectory(store.Root);
+            File.WriteAllText(store.LegacyRestartOkFile, nonce); // for the 5.5.2 relay that started this one; a mod can block it, then that relay rolls back
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Waits until restart_ok holds this nonce. A file with another nonce does not count.</summary>

@@ -184,6 +184,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     {
         if (game.Running())
             return new InstallOutcome(InstallResult.Deferred, "the game is running");
+        SeedIfIdle(); // before the counter is read: a number a mod put in the data folder must not decide
         var bundle = store.StagedBundle(staged.Id);
 
         // P0: checks. Nothing is touched until all of them pass.
@@ -192,8 +193,8 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         if (UpdateBundle.VerifyFile(bundle, publicKey, out var header) is { } bad)
             return Fail(staged, "the staged bundle is not valid: " + bad);
         var manifest = header!.Manifest;
-        if (manifest.Seq != staged.Seq || manifest.Seq <= store.InstalledSeq)
-            return Fail(staged, "the staged bundle is not newer than what is installed");
+        if (manifest.Seq != staged.Seq)
+            return Fail(staged, "the staged bundle is not the one that was announced");
         if (findGame() is not { } gameDir)
             return Fail(staged, "Fields of Mistria was not found (start the relay with --game-dir <folder>)");
         var modsDir = Path.Combine(gameDir, "mods");
@@ -206,6 +207,11 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         foreach (var dir in new[] { modsDir, Path.GetDirectoryName(exePath)!, store.Root })
             if (!CanWrite(dir))
                 return Fail(staged, $"cannot write to {dir}");
+        // Only now: the earlier failures name their own cause (no game folder, no write access). What counts as installed is the relay's own counter.
+        if (store.Safe != store.Root && !store.Seeded)
+            return Fail(staged, "this relay has no installed counter of its own yet (the counter in the data folder names another mod, or the file cannot be written); Setup repairs it");
+        if (manifest.Seq <= store.InstalledSeq)
+            return Fail(staged, "the staged bundle is not newer than what is installed");
         if (_free(modsDir) < needed || _free(store.Root) < needed)
             return Fail(staged, "not enough free disk space");
         Say($"preflight ok (write access exe/mods/update), installing seq {manifest.Seq}{(manifest.DryRun ? " (dry run)" : "")}");
@@ -449,8 +455,24 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         if (store.Seeded && store.ReadJson(store.LegacyJournalFile)?["step"]?.ToString() is not (null or "done" or "rolled_back"))
             PutAside(store.LegacyJournalFile, "this relay keeps its journal next to its exe");
         await UndoHalfDoneAsync(ct);
+        SeedIfIdle();
+    }
+
+    /// <summary>With no install under way: takes over the counter of the data folder, once, if it names the installed mod (<see cref="UpdateStore.Seed"/>).</summary>
+    void SeedIfIdle()
+    {
         if (store.JournalStep is null or "done" or "rolled_back")
-            store.Seed();
+            store.Seed(findGame() is { } gameDir ? ModVersionOf(gameDir) : null);
+    }
+
+    static string? ModVersionOf(string gameDir)
+    {
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(Path.Combine(gameDir, "mods", "Multiplayer", "manifest.json")));
+            return node?["name"]?.GetValue<string>() == "Multiplayer" ? node["version"]?.GetValue<string>() : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return null; }
     }
 
     async Task UndoHalfDoneAsync(CancellationToken ct)

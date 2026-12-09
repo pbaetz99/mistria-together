@@ -220,14 +220,22 @@ def fehlende_gespraeche(a, vorhanden):
 
 
 def pruefsumme(paket):
-    """Inhaltssumme des Pakets (ohne BAUKASTEN.txt und ohne die Zeile 'kennung' in paket.toml): Text mit LF, PNG über die Bildinhalte. Gleich auf Windows und Linux."""
+    """Kennung des Pakets (ohne BAUKASTEN.txt und ohne die Zeile 'kennung' in paket.toml): je Datei Pfad und genau die Bytes, die eingebaut werden.
+    Text mit LF; PNG als bereinigte Datei (IHDR, PLTE, tRNS, IDAT, IEND), so wie die Weitergabe sie schreibt. Gleich auf Windows und Linux, beim Bauen und beim Einbau."""
     h = hashlib.sha1()
     for p in sorted(Path(paket).rglob("*")):
         if not p.is_file() or p.name == "BAUKASTEN.txt":
             continue
-        h.update(str(p.relative_to(paket)).replace("\\", "/").encode() + b"\0")
+        rel = str(p.relative_to(paket)).replace("\\", "/")
+        h.update(rel.encode() + b"\0")
         b = p.read_bytes()
         if p.name == "paket.toml":
             b = b"".join(z for z in b.replace(b"\r\n", b"\n").splitlines(True) if not z.startswith(b"kennung"))
-        h.update(bild.inhalt_hash(b).encode() if p.suffix == ".png" else b.replace(b"\r\n", b"\n"))
+        if p.suffix.lower() == ".png":
+            try:
+                h.update(bild.bereinigt(b))
+            except bild.PngFehler as e:
+                raise Abbruch(f"Das Bild {rel} ist kein vollständiges PNG: {e}")
+        else:
+            h.update(b.replace(b"\r\n", b"\n"))
     return h.hexdigest()[:12]
