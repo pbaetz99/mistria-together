@@ -314,7 +314,9 @@ function mp_hook_craft_guard(_ctx) {
     for (var _i = 0; _i < _comps.count(); _i++) {
         var _c = _comps.get(_i);
         if (_c.type != RecipeComponentType.Item) { continue; }
-        global.mp_craft_paid[$ string(_c.item_id)] = { t: current_time(), res: _ctx.item_id, n: _ctx.quantity, per: get_modified_component_count(_c, _ctx.context, _ctx.item_id) };
+        var _per = get_modified_component_count(_c, _ctx.context, _ctx.item_id);
+        if ARI.inventory.item_id_quantity(_c.item_id) >= _per * _ctx.quantity { continue; } // paid from the bag, no chest slot changes
+        global.mp_craft_paid[$ string(_c.item_id)] = { t: current_time(), res: _ctx.item_id, n: _ctx.quantity, per: _per };
     }
     return undefined;
 }
