@@ -827,7 +827,7 @@ Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Paket-Prüfsumm
 
 **Spielstand:** Auch dein Partner testet auf einem neuen Spiel, nie auf dem echten Hof.
 
-**Vertrauen:** Ein Paket enthält nur Daten, keine Programme: Das Werkzeug baut nichts Ausführbares ein. Szenen darin sind aber Skripte (`.mist`), und die dürfen im Spiel einiges, zum Beispiel Weltfakten setzen oder die Spielfigur versetzen. Baue deshalb nur Pakete von Leuten ein, die du kennst. Dein Vorwort (`praefix`) muss eigen sein: Quests und Fakten, die nicht damit beginnen, startet und setzt die Erweiterung nicht.
+**Vertrauen:** Ein Paket enthält nur Daten, keine Programme: Das Werkzeug baut nichts Ausführbares ein. Szenen, Gespräche und Tabellen eines Pakets können aber den Spielstand beider Spieler frei ändern: Gold, Gegenstände, Quests, Beziehungen und Weltfakten. Baue deshalb nur Pakete von Menschen ein, denen du vertraust. Vor dem Einbau werden deine Spielstände gesichert.
 
 **So erkennst du, dass es geklappt hat**
 
@@ -1156,7 +1156,7 @@ regeln = [{ wenn = { stufe_ok = "mt_s1_herbs" }, gespraech = "mt_s1_herbs_turn_i
 
 - Plan: nach Stunde `ab` sortiert, `punkt` Punkt des Ortes, `innen = true` Haus (Figur unsichtbar), `weg` Zwischenpunkte auf dem Weg in diesen Eintrag, je Zeile optional `ort`. Zwischen zwei Orten verschwindet die Figur an der Tür.
 - Gespräche (T2): `<praefix><fid>_talk_h0|h2|h4` je Herzstufe, `<praefix>gift_<art>` bei Geschenken.
-- `regeln`: die erste, deren `wenn` zutrifft, ersetzt das Herzgespräch. `danach` (nach dem Gespräch beim Sprecher): `starte = [Quests]`, `weiter = Quest` (nächste Stufe, wenn sie erfüllt ist), `fakt = [Fakten]`. Fakten, die ein Paket setzt (hier, bei `ziele` und bei `fertig_fakt`), müssen mit dem Vorwort (`praefix`) deiner Erweiterung beginnen. Andere ignoriert das Spiel und schreibt eine Zeile ins Protokoll: ein Paket vom Partner darf keine Fakten des Spiels setzen. Bei Briefen gilt für `anzahl` 1 bis 99.
+- `regeln`: die erste, deren `wenn` zutrifft, ersetzt das Herzgespräch. `danach` (nach dem Gespräch beim Sprecher): `starte = [Quests]`, `weiter = Quest` (nächste Stufe, wenn sie erfüllt ist), `fakt = [Fakten]`. Fakten, die ein Paket setzt (hier, bei `ziele` und bei `fertig_fakt`), müssen mit dem Vorwort (`praefix`) deiner Erweiterung beginnen. Andere ignoriert das Spiel und schreibt eine Zeile ins Protokoll. Das vermeidet Namenskonflikte mit dem Spiel; vor einem Paket, dem du nicht traust, schützt es nicht (siehe Vertrauen). Bei Briefen gilt für `anzahl` 1 bis 99.
 
 ### laeden.toml (Läden)
 

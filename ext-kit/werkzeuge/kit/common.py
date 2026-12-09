@@ -25,17 +25,17 @@ PRAEFIX_MIN = 4
 # das erste Wort jedes Fakts, jeder Quest und jeder Figur der Spielinhalte, "mp"/"s" und alles, was ein Anfang von mt_ext_on (dem Schalter des Mods) ist.
 # Dieselbe Liste und Regel stehen in mod/gml/MpExt.gml (mp_ext_prefix_ok); der Selbsttest vergleicht beide.
 SPERR_WOERTER = frozenset("""
-    a abandoned acquired adeline adelines aldaria all an apiaries aquatic baby balor balors batch bathhouse beach becoming beet bell bird blacksmith
-    breaking broke caldarus celine celines chief chocolate clinic closed collect complete completed cop crafting creating crispy crown crystal custom
-    cutscene darcy deep default defeated delivering dell dells disabled do donated dozy dragon dragonsworn dungeon earned earth eastern eiland eilands
-    eligible elsie elsies enchantern end errol errols essence extra farm festival find fire flame flying for friday general gold golden good gossip
-    green greet gryphon harvest has hayden haydens health held hemlock henrietta herb holt horsing in incredibly inn invert is jo jos josephine
-    juniper landen landens large lava lemonade life lost louis luc lucs malicious mana manor many maple maples march medium meet merri met mill mines
-    mini most mp museum mushroom narrows next nora olric omelet opened or perk pie player potions priestess procuring proposed quest reach reached
-    real received reina reinas renown repair repaired replenishing request rice rock rubber ruins ryis s saturday scene seen seridia seridias shield
-    shipped shooting shopping sleep small somethings speak spring staggering stamina stillwell stinky stone summit sunken supplied surprise tag
-    taliferro tall tea terithia terithias the tide town unlocked unlocking upgrade upper use valen veggie vera void water weather wedding western
-    whatever wheedle working world zorel
+    a abandoned acquired adeline adelines aldaria all an apiaries aquatic ari baby balor balors batch bathhouse beach becoming beet bell bird
+    blacksmith breaking broke caldarus celine celines chief child chocolate clinic closed collect complete completed cop crafting creating crispy
+    crown crystal custom cutscene darcy date deep default defeated delivering dell dells disabled do donated dozy dragon dragonsworn dungeon earned
+    earth eastern eiland eilands eligible elsie elsies enchantern end errol errols essence extra farm festival find fire flame flying for friday gave
+    general gift gold golden good gossip green greet gryphon harvest has hayden haydens health held hemlock henrietta herb holt horsing in incredibly
+    inn invert is jo jos josephine juniper landen landens large lava lemonade life lost louis luc lucs malicious mana manor many maple maples march
+    medium meet merri met mill mines mini most mp museum mushroom narrows next nora olric omelet opened or pending perk pie player potions priestess
+    procuring proposed quest reach reached read real received reina reinas renown repair repaired replenishing request rice rjt rock rubber ruins ryis
+    s saturday scene seen seridia seridias shield shipped shooting shopping sleep slept small somethings speak spouse spring staggering stamina
+    stillwell stinky stone stork summit sunken supplied surprise tag taliferro tall tea terithia terithias the tide town unlocked unlocking upgrade
+    upper use utero valen veggie vera void water weather wedding western whatever wheedle working world zorel
 """.split())
 
 
