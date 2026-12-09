@@ -16,7 +16,7 @@ function Finde-Python {
     foreach ($k in $kand) {
         try {
             $exe = $k[0]; $arg = @($k | Select-Object -Skip 1)
-            $v = & $exe @arg -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+            $v = & $exe @arg -I -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
             if ($LASTEXITCODE -eq 0 -and $v -match '^(\d+)\.(\d+)$' -and ([int]$Matches[1] -gt 3 -or ([int]$Matches[1] -eq 3 -and [int]$Matches[2] -ge 11))) { return ,(@($exe) + $arg) }
         } catch { }
     }

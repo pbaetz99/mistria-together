@@ -152,6 +152,7 @@ def laufen(a):
         pruefe("Mit gesetzten Punkten bleibt nur die Tür der neuen Innenkarte offen", {m["regel"] for m in bn.fehler} <= erwartet, bn.text(6))
         say("\n1d. Sicherung beim Bauen")
         sicherung_test(tmp0)
+        anonym_test()
         say("\n2. Je Regel ein kaputtes Beispiel")
         n = 0
         for regel, name, edits, frag, hinweis, braucht_lab in fall_liste():
@@ -284,6 +285,21 @@ def vergleiche_mit_scheibe1(paket):
     return out
 
 
+def png_mit_text(b, text):
+    """Dasselbe PNG mit einem tEXt-Block vor IEND."""
+    import struct, zlib
+    chunk = struct.pack(">I", len(text)) + b"tEXt" + text + struct.pack(">I", zlib.crc32(b"tEXt" + text))
+    return b[:-12] + chunk + b[-12:]
+
+
+def png_mit_kopf(w, h):
+    """Ein PNG mit diesen Maßen im Kopf (die Bilddaten sind winzig und gehören nicht dazu: so sieht eine PNG-Bombe aus)."""
+    import struct, zlib
+    def block(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return bild.SIG + block(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + block(b"IDAT", zlib.compress(b"\0")) + block(b"IEND", b"")
+
+
 def einbau_tests(tmp0):
     import os
     base = tmp0 / "spiel"
@@ -369,10 +385,16 @@ def einbau_tests(tmp0):
         text = str(e)
     pruefe("Weitergeben bricht ab, wenn ein Bild des Pakets dem Inhalt nach ein Spielbild ist", "aus dem Spiel stammen" in text and not (w / "_weitergabe").exists(), text[:150])
     sums.write_text("0" * 40 + "\t" + "1" * 40 + "\tanimations/x.png\n")
+    quell_png = next((w / "bilder").rglob("*.png"))                       # ein Bild mit Angaben des Autors (Text, Pfad), wie Zeichenprogramme sie schreiben
+    quell_png.write_bytes(png_mit_text(quell_png.read_bytes(), b"Author\0Anna /home/anna/bilder/x.xcf"))
     einbau.weitergeben(A, w)
     z = next((w / "_weitergabe").glob("*.zip"))
     import zipfile
     namen = zipfile.ZipFile(z).namelist()
+    with zipfile.ZipFile(z) as zz:
+        pngs = [zz.read(n) for n in namen if n.endswith(".png")]
+        pruefe("Weitergabe: Bilder tragen nur IHDR, PLTE, tRNS, IDAT, IEND (keine Angaben des Autors)", bool(pngs) and all({t for t, _ in bild.chunks(b)} <= {b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"} for b in pngs) and not any(b"Anna" in b for b in pngs))
+        pruefe("Weitergabe: feste Zeitstempel in der .zip (keine Änderungszeit des Autors)", {i.date_time for i in zz.infolist()} == {(2020, 1, 1, 0, 0, 0)}, str({i.date_time for i in zz.infolist()}))
     pruefe("Weitergabe ist eine einzige .zip mit Paket, Prüfsummen und Hinweisen", any(n.endswith("SHA256SUMS.txt") for n in namen) and any(n.endswith("ERWEITERUNG.json") for n in namen))
     pruefe("Weitergabe enthält nichts Ausführbares (keine .bat/.ps1/.sh/.exe/.cmd, kein gml)", not any(n.lower().endswith((".bat", ".ps1", ".sh", ".exe", ".cmd", ".dll", ".gml", ".py")) for n in namen), str([n for n in namen if "/" not in n.split("/", 1)[1]]))
     pruefe("Weitergabe: nur paket/, ERWEITERUNG.json, SHA256SUMS.txt, LIES-MICH.txt", all(n.split("/", 1)[1] in ("ERWEITERUNG.json", "SHA256SUMS.txt", "LIES-MICH.txt") or n.split("/", 1)[1].startswith("paket/MistriaTogetherExt/") for n in namen))
@@ -400,19 +422,41 @@ def einbau_tests(tmp0):
             zout.writestr(n, zin.read(n))
         for n, d in extra:
             zout.writestr(n, d)
-    def zip_neu(zname, aendern):
+    def summen_neu(eintr):
+        """Rechnet Paket-Prüfsumme und Kennung nach einer Änderung neu (wie der Baukasten des Absenders): so geht nur noch die Paketprüfung des Einbaus dazwischen."""
+        d = Path(tmp0) / "summe-tmp"
+        shutil.rmtree(d, ignore_errors=True)
+        for n, data in eintr.items():
+            rel = n.split("/", 1)[1]
+            if rel.startswith("paket/MistriaTogetherExt/"):
+                (d / rel[len("paket/MistriaTogetherExt/"):]).parent.mkdir(parents=True, exist_ok=True)
+                (d / rel[len("paket/MistriaTogetherExt/"):]).write_bytes(data)
+        summe = bauen.pruefsumme(d)
+        pt = f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml"
+        if pt in eintr:
+            eintr[pt] = re.sub(rb'(?m)^kennung = "[0-9a-f]{12}"', b'kennung = "' + summe.encode() + b'"', eintr[pt])
+        ej = f"{wurzel_n}/ERWEITERUNG.json"
+        try:
+            j = json.loads(eintr[ej])
+        except ValueError:
+            return
+        if isinstance(j, dict) and isinstance(j.get("pruefsumme"), str) and re.fullmatch(r"[0-9a-f]{12}", j["pruefsumme"]):
+            eintr[ej] = json.dumps({**j, "pruefsumme": summe}).encode()
+    def zip_neu(zname, aendern, summe_neu=True):
         """Wie z, aber Einträge verändert (dict Name -> Bytes) und SHA256SUMS.txt neu gerechnet: so geht nur noch die Paketprüfung des Einbaus dazwischen."""
         out = Path(tmp0) / zname
         with zipfile.ZipFile(z) as zin:
             eintr = {n: zin.read(n) for n in zin.namelist()}
         aendern(eintr)
+        if summe_neu:
+            summen_neu(eintr)
         eintr[f"{wurzel_n}/SHA256SUMS.txt"] = ("\n".join(sorted(f"{hashlib.sha256(d).hexdigest()}  {n.split('/', 1)[1]}" for n, d in eintr.items() if n.split("/", 1)[1].startswith("paket/"))) + "\n").encode()
         with zipfile.ZipFile(out, "w") as zout:
             for n, d in eintr.items():
                 zout.writestr(n, d)
         return str(out)
-    def ablehnen(titel, zname, aendern, erwartet):
-        A.paket = zip_neu(zname, aendern)
+    def ablehnen(titel, zname, aendern, erwartet, summe_neu=True):
+        A.paket = zip_neu(zname, aendern, summe_neu)
         vor = sorted(p.name for p in mods.iterdir())
         try:
             einbau.einbauen(A, w); text = ""
@@ -466,24 +510,36 @@ def einbau_tests(tmp0):
     lehnt_ab("bad-bombe.zip", bombe, "größer", "Ein Paket als Größenbombe (kleine .zip, riesig entpackt) wird abgelehnt")
     pruefe("Nach den Ablehnungen ist nichts in ext-einbau-tmp entpackt worden, was böse wäre", not list((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-einbau-tmp").rglob("boese*")))
     pruefe("Der zuletzt gebaute Stand liegt unverändert in mods", (mods / "MistriaTogetherExt" / "manifest.json").exists())
+    # Prüfsumme und Kennung werden beim Einbau neu gerechnet (die Zip-Prüfsummen allein schützen nur vor Übertragungsfehlern)
+    ablehnen("Ein Paket mit verändertem Inhalt und alter Prüfsumme/Kennung wird abgelehnt", "k-inhalt.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/zusatz.toml", b"x = 1\n"), "Prüfsumme", summe_neu=False)
+    def andere_kennung(e):
+        pt = f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml"
+        e[pt] = re.sub(rb'(?m)^kennung = "[0-9a-f]{12}"', b'kennung = "' + b"a" * 12 + b'"', e[pt])
+    ablehnen("Ein Paket mit fremder Kennung in paket.toml wird abgelehnt", "k-kennung.zip", andere_kennung, "Kennung", summe_neu=False)
+    ablehnen("Ein Paket mit PNG-Bombe im Kopf (riesige Maße) wird abgelehnt", "k-bombe-png.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/animations/MtItems/riesig.png", png_mit_kopf(60000, 60000)), "zu groß")
+    mit_rueck = Path(tmp0) / "k-rueck.zip"
+    with zipfile.ZipFile(z) as zin, zipfile.ZipFile(mit_rueck, "w") as zout:
+        for n in zin.namelist():
+            zout.writestr(n, (zin.read(n) + b"0" * 64 + b"  paket\\..\\..\\x.txt\n") if n.endswith("SHA256SUMS.txt") else zin.read(n))
+    A.paket = str(mit_rueck)
+    try:
+        einbau.einbauen(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("SHA256SUMS mit Rückstrich im Pfad wird abgelehnt", "beschädigt" in text, text[:150])
+    gross = Path(tmp0) / "k-gross.zip"
+    with open(gross, "wb") as f:
+        f.truncate(einbau.MAX_ZIP_BYTES + 1)                       # sparse: kostet keinen Platz
+    A.paket = str(gross)
+    try:
+        einbau.einbauen(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Eine .zip über der Größengrenze wird abgelehnt, bevor sie geöffnet wird", "größer als erlaubt" in text, text[:150])
     # MOMI-Fehler: der Ersatz-MOMI meldet Fehler bei fiddle/FEHLER.toml
     A.paket = paket_mit("momi-fehler.zip", lambda zi, zo: zip_kopie(zi, zo))
-    mit_f = Path(tmp0) / "momi-fehler.zip"
-    with zipfile.ZipFile(z) as zin, zipfile.ZipFile(mit_f, "w") as zout:
-        summen = []
-        for n in zin.namelist():
-            d = zin.read(n)
-            if n.endswith("SHA256SUMS.txt"):
-                continue
-            zout.writestr(n, d)
-            rel = n.split("/", 1)[1]
-            if rel.startswith("paket/"):
-                summen.append(f"{hashlib.sha256(d).hexdigest()}  {rel}")
-        fx = b"x"
-        zout.writestr(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/FEHLER.toml", fx)
-        summen.append(f"{hashlib.sha256(fx).hexdigest()}  paket/MistriaTogetherExt/fiddle/FEHLER.toml")
-        zout.writestr(f"{wurzel_n}/SHA256SUMS.txt", "\n".join(sorted(summen)) + "\n")
-    A.paket = str(mit_f)
+    mit_f = zip_neu("momi-fehler.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/FEHLER.toml", b"x"))
+    A.paket = mit_f
     try:
         einbau.einbauen(A, w); text = ""
     except Exception as e:
@@ -516,6 +572,19 @@ def einbau_tests(tmp0):
     einbau.entfernen(A, w)
     pruefe("Entfernen nimmt die Erweiterung aus mods und hebt sie auf", not (mods / "MistriaTogetherExt").exists() and any((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-sicherung").glob("*/MistriaTogetherExt/manifest.json")))
     pruefe("Spielstände sind nach allem unverändert", (saves / "stand1.json").read_text() == "{}")
+
+
+
+def anonym_test():
+    """Der Fehlerbericht verrät den Benutzernamen nicht: auch Python-Meldungen (doppelte Rückstriche), andere Laufwerke, \\\\?\\-Pfade und /run/media."""
+    from unittest import mock
+    probe = ("FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\Anna\\\\x'\n"
+             "D:\\Spiele\\Anna\\Mistria\n\\\\?\\C:\\Users\\ANNA\\a\n/run/media/anna/Spiele\n/home/Anna/mods\n"
+             "E:\\Bib\\anna\n/mnt/spiele/Anna/x\nAnna Karenina bleibt\n")
+    with mock.patch.object(Path, "home", classmethod(lambda cls: Path("/home/Anna"))), mock.patch.object(einbau.getpass, "getuser", lambda: "Anna"):
+        roh = einbau._anonym(probe)
+    rest = roh.replace("Anna Karenina", "").lower()
+    pruefe("Fehlerbericht: der Benutzername kommt nirgends mehr vor (doppelte Rückstriche, D:\\, \\\\?\\, /run/media), ein Satz mit demselben Wort bleibt", "anna" not in rest and "Anna Karenina bleibt" in roh, roh[:300])
 
 
 def sicherung_test(tmp0):

@@ -27,6 +27,12 @@ function mp_exs_log(_what, _e = undefined) {
 }
 
 function mp_exs_fact(_n) { return T2R.read(_n) == true; }
+// A package sets only facts of its own prefix: a partner's package must not be able to set the game's world facts (or another package's).
+function mp_exs_set_fact(_n) {
+    _n = string(_n);
+    if string_pos(mp_ext_prefix(), _n) != 1 { mp_exs_log("fact outside the package prefix ignored: " + _n); return; }
+    T2R.write(_n, true);
+}
 function mp_exs_active(_q) { return QUEST_LOG.active.contains_key(_q); }
 function mp_exs_done(_q) { return QUEST_LOG.completed.contains(_q); }
 function mp_exs_has(_q) { return mp_exs_active(_q) || mp_exs_done(_q); }
@@ -121,7 +127,7 @@ function mp_exs_register() {
         try {
             var _b = _lt[$ _lk[_i]], _its = List(), _gi = mp_ext_arr(_b[$ "gegenstaende"]);
             for (var _g = 0; _g < array_length(_gi); _g++) {
-                var _it = string_to_item_id(string(_gi[_g].item)), _cnt = _gi[_g][$ "anzahl"] ?? 1;
+                var _it = string_to_item_id(string(_gi[_g].item)), _cnt = clamp(floor(real(_gi[_g][$ "anzahl"] ?? 1)), 1, 99); // a package cannot hand out a thousand of an item
                 _its.push({ item: _it, count: _cnt, listing: Listing.Item(_it, undefined, _cnt) });
             }
             LETTERS.insert(_lk[_i], {
@@ -209,12 +215,12 @@ function mp_exs_after_talk(_fid, _rule, _pre) {
         var _s = mp_ext_list(_a[$ "starte"]), _f = mp_ext_list(_a[$ "fakt"]);
         for (var _i = 0; _i < array_length(_s); _i++) { mp_exs_start(_s[_i]); }
         if _a[$ "weiter"] != undefined { mp_ext_progress(_a.weiter); }
-        for (var _i = 0; _i < array_length(_f); _i++) { T2R.write(_f[_i], true); }
+        for (var _i = 0; _i < array_length(_f); _i++) { mp_exs_set_fact(_f[_i]); }
     }
     var _g = mp_exs_sub("ziele");
     for (var _i = 0; _i < array_length(_pre); _i++) {
         var _d = _g[$ _pre[_i]];
-        T2R.write(string(_d.fakt) + _fid, true);
+        mp_exs_set_fact(string(_d.fakt) + _fid);
         mp_exs_note(mp_exs_text(_d[$ "text"] ?? "{n} of {max}", mp_exs_hello_count(_d), array_length(mp_ext_arr(_d.figuren))));
     }
 }
@@ -281,7 +287,7 @@ function mp_exs_plates_step(_k, _d) {
     _s.hold = _ok ? _s.hold + 1 : 0;
     if _s.hold >= (_d[$ "halten"] ?? 4) && mp_exs_decider() {
         _s.hold = 0;
-        if mp_ext_progress(_q) { T2R.write(string(_d.fertig_fakt), true); mp_exs_note(string(_d[$ "text_fertig"] ?? "")); }
+        if mp_ext_progress(_q) { mp_exs_set_fact(_d.fertig_fakt); mp_exs_note(string(_d[$ "text_fertig"] ?? "")); }
     }
 }
 
@@ -289,13 +295,13 @@ function mp_exs_plates_step(_k, _d) {
 function mp_exs_hello_step(_d) {
     var _q = string(_d.quest);
     if mp_exs_active(_q) && mp_exs_hello_count(_d) >= array_length(mp_ext_arr(_d.figuren)) && mp_exs_decider() {
-        if mp_ext_progress(_q) { T2R.write(string(_d.fertig_fakt), true); }
+        if mp_ext_progress(_q) { mp_exs_set_fact(_d.fertig_fakt); }
     }
 }
 
 // A quest that is done while its fact is missing (the host was away when the joiner finished it, a save from before the fact): the fact only, no second payout.
 function mp_exs_catchup(_d) {
-    if mp_exs_decider() && mp_exs_done(string(_d.quest)) && !mp_exs_fact(string(_d.fertig_fakt)) { T2R.write(string(_d.fertig_fakt), true); mp_exs_log("catch-up " + string(_d.fertig_fakt)); }
+    if mp_exs_decider() && mp_exs_done(string(_d.quest)) && !mp_exs_fact(string(_d.fertig_fakt)) { mp_exs_set_fact(_d.fertig_fakt); mp_exs_log("catch-up " + string(_d.fertig_fakt)); }
 }
 
 function mp_exs_goals_step() {

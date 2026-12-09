@@ -18,6 +18,26 @@ def chunks(b):
         i += 12 + n
 
 
+BEHALTEN = {b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"}
+
+
+def bereinigt(b):
+    """Dasselbe Bild ohne Zusatzdaten: nur IHDR, PLTE, tRNS, IDAT, IEND (Texte, EXIF, Pfade und Programmnamen des Autors fallen weg, ebenso alles hinter IEND)."""
+    if b[:8] != SIG:
+        raise PngFehler("Das ist keine PNG-Datei.")
+    out, i = [SIG], 8
+    while i + 12 <= len(b):
+        n, t = struct.unpack(">I4s", b[i:i + 8])
+        if i + 12 + n > len(b):
+            raise PngFehler("Die PNG-Datei ist abgeschnitten.")
+        if t in BEHALTEN:
+            out.append(b[i:i + 12 + n])
+        i += 12 + n
+        if t == b"IEND":
+            return b"".join(out)
+    raise PngFehler("Der Abschluss (IEND) der PNG-Datei fehlt.")
+
+
 def kopf(b):
     """-> dict(breite, hoehe, tiefe, farbtyp, interlace)"""
     for t, d in chunks(b):
