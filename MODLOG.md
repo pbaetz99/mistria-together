@@ -1702,3 +1702,8 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 ### 09.12.2026 - stab/5.5 board-stale-accept-removes-wrong-entry (Labor 8)
 - Befund war dieselbe Ursache wie joiner-crash-stale-board-accept: veraltete Annehmen-Zeile im Brett-Menue, `REQUEST_BOARD.remove(find_lazy(..))` (QuestLogMenu.gml:385) mit -1. Bei einem Restposten wählt `List.remove(-1)` mit count 1 `swap_remove(0)` und entfernt den falschen, einzigen Eintrag still statt abzubrechen.
 - Kein neuer Code: der Neuaufbau aus d3cff25 (`mp_prog_board_menu_refresh`) verhindert schon die veraltete Zeile. Rot auf d3cff25^ plus Laborhilfe, gruen auf d3cff25 (Nachweis tests/lab/runs/2026-12-08-stab55.md). Fotos docs/stab55/r15/.
+
+### 09.12.2026 - stab/5.5 quest-restart-resets-counter-unsynced (Labor 8)
+- Befund: Ein erneutes `QUEST_LOG.start` einer laufenden Quest (veraltetes Tali-/Stillwell-/Brett-Menue, Renown-Folgequest, Inbox) ersetzt die `ActiveQuest` und setzt die Zaehlerziele (`blackboard`) dieser Seite neu; kein Sync-Ereignis, die andere Seite behaelt ihren Stand (Spielerfehler im Spiel, im Koop ein Desync).
+- Fix: `mp_hook_quest_start` (MpHooks.gml) ignoriert den Start, wenn die Quest schon laeuft und die Rolle nicht `off` ist (Rueckgabe true wie das Spiel). Aufrufer von `QUEST_LOG.start`: Spiel (Festivals, T2r, Mist, QuestLog-Belohnung, QuestLogMenu, InboxMenu, Ari/Renown, LoadGame auf frischem QuestLog aus Game.gml) und Mod (`mp_prog_on_quest_start` prueft schon, Snapshot leert `active` vorher, MpLab); keiner braucht den Neustart einer laufenden Quest.
+- Absturz kein, Datenverlust nein (Fortschritt der Seite springt zurueck); hotfix=true (klein, sicher).

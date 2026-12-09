@@ -67,6 +67,9 @@ function mp_hook_fact_forget(_name) {
 // ---------------------------------------------------------------- wrappers (self = the wrapped object)
 
 function mp_hook_quest_start(_name, _stage = 0) {
+    // start() replaces a running quest by a new ActiveQuest: its counters restart on this side only (a stale board or
+    // Tali/Stillwell menu offers it again). In a session the quest runs on, as the other player's copy does.
+    if (mt_role() != "off" && self.active.contains_key(_name)) { mp_probe("quest_restart_ignored"); return true; }
     mp_hook_dirty("quests");
     var _r = self.__mp_start(_name, _stage);
     try { mp_hook_wrap_aq(self.active.get(_name)); } catch (_e) { mp_prog_err("hook_wrap_aq", _e); }
