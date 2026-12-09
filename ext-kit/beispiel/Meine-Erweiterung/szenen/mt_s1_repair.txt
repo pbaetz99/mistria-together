@@ -1,0 +1,10 @@
+# Szene der Beispiel-Erweiterung (siehe vorlagen\szene.txt).
+
+[szene mt_s1_repair]
+ort: zz_mt_dorf
+figur: ari rechts szene_repair_ari
+kamera: ari
+sprecher: adeline
+(happy) Placeholder: The landslide is cleared. The road is open!
+(neutral) Placeholder: The hamlet is just ahead. Let us go and meet them.
+fakt: mt_s1_road_fixed

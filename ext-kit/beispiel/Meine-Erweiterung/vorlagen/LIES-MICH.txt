@@ -1,0 +1,24 @@
+Vorlagen zum Abschreiben
+========================
+Jede Datei hier zeigt EINE Art von Inhalt, ausgefüllt und Zeile für Zeile erklärt. Die Dateien werden nie gebaut. Du kopierst den Block, den du brauchst,
+in die passende Datei deiner Erweiterung und änderst die Namen.
+
+Schneller geht es mit '7-Neu-anlegen': dort legst du Figur, Gegenstand, Quest, Ort, Gespräch, Szene oder Brief mit einem Doppelklick an.
+
+  figur.toml        Dorfbewohnerin: Aussehen, Tagesplan, Geschenke, Herzen        -> tabellen\figuren.toml
+  gespraech.txt     Gespräche und Szenentexte                                     -> gespraeche\*.txt
+  szene.txt         Drehbuch einer Szene                                          -> szenen\*.txt
+  gegenstand.toml   Gegenstand, Essen, Rezept, Sammelbares, Erz                   -> spieldaten\items\...\items.toml
+  quest.toml        Quest mit mehreren Stufen, gemeinsame Quests                  -> spieldaten\...\quests.toml
+  brief.toml        Brief, Brett, Szene, Kiste, Ziele                             -> tabellen\story.toml
+  laden.toml        Laden und Waren                                               -> tabellen\laeden.toml und spieldaten\stores.toml
+  tuer.toml         Tür zwischen Orten und zum Hauptspiel                         -> tabellen\tueren.toml (oder Klasse Tür in Tiled)
+  welt.toml         Sammelstellen, Erz, Monsterplätze, Vogelplätze                -> tabellen\welt.toml
+  monster.toml      eigene Monsterart                                             -> spieldaten\monsters\...
+  fisch.toml        Fisch                                                         -> spieldaten\fish.toml
+  licht.toml        Licht                                                         -> spieldaten\lights.toml
+  musik.toml        Musik nach Bedingung (Grenze: draußen gilt die Musik des Orts) -> tabellen\musik.toml
+  ort.txt           Ort draußen und drinnen in Tiled (Ebenen, Klassen, Eigenschaften)
+
+Die Kennungen von Gegenständen, Orten, Bildern usw. schlägst du im Katalog nach: spielinhalte\katalog\index.html (nach '2-Spielinhalte-holen').
+Das Werkzeug '3-Pruefen' sagt dir auf Deutsch, was nicht stimmt, mit Datei und Zeile.

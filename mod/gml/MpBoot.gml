@@ -58,8 +58,8 @@ function mt_frame() {
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     mp_ext_tick(); // extension (MpExt.gml): figures and world day step, Solo too
-    mp_extd_tick(); // extension slice 1 AP1 (MpExtDorf.gml): road gate, village road quest, foreman, Solo too
-    mp_exs_tick(); // extension slice 1 AP5 (MpExtStory.gml): village story, board, plates, heart scene, Solo too
+    mp_extt_step(); // extension doors (MpExtTueren.gml), every frame, Solo too
+    mp_exs_tick(); // extension story (MpExtStory.gml): registration, board, goals, scenes, donation boxes, Solo too
     mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too

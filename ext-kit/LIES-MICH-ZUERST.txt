@@ -1,0 +1,43 @@
+Mistria-Together-Baukasten: die ersten 15 Minuten
+==================================================
+Mit dem Baukasten baust du eigene Orte, Figuren, Gespräche und Quests für Mistria Together.
+Du musst nicht programmieren. Alles, was du selbst machst, liegt im Ordner 'Meine-Erweiterung'.
+
+Vorher (einmal, etwa 10 Minuten plus Download)
+  1. Diesen Ordner nach C:\Mistria-Baukasten legen (kurzer Pfad, nicht in OneDrive).
+     Die heruntergeladene .zip vorher mit Rechtsklick > Eigenschaften > Zulassen entsperren.
+  2. Python 3.11 oder neuer installieren: https://www.python.org/downloads/
+     Im ersten Fenster den Haken bei "Add python.exe to PATH" setzen.
+  3. Tiled installieren (die Karten-Software): https://www.mapeditor.org/
+  4. Mistria Together 5.5.3 oder neuer muss mit dem Setup eingerichtet sein.
+  Der Baukasten lädt nichts aus dem Internet. Das alles installierst du selbst.
+
+Dann, je ein Doppelklick (Reihenfolge einhalten)
+  1-Einrichten.bat           prüft deinen PC und legt 'Meine-Erweiterung' an.
+                             Gut ist: lauter [OK]. Bei [FEHLT] steht dahinter, was zu tun ist.
+  2-Spielinhalte-holen.bat   holt Kacheln und Kennungslisten aus DEINEM Spiel. Dauert ein paar Minuten.
+                             Diese Dateien bleiben auf deinem PC und gehen nie an andere.
+  3-Pruefen.bat              sagt dir auf Deutsch, was fehlt. Gut ist: "Die Prüfung ist bestanden."
+  4-Ausprobieren.bat         baut deine Erweiterung ins Spiel ein und startet das Spiel.
+                             Spiel vorher beenden. Deine Spielstände werden vorher gesichert.
+
+Im Spiel
+  Starte ein NEUES Spiel mit dem Namen "Test", nie deinen echten Hof.
+  Einstellungen > Co-op > Schalter "Extension (test)" einschalten (die Beschriftung ist englisch).
+
+Wenn du das geschafft hast, funktioniert alles. Danach baust du etwas Eigenes:
+  7-Neu-anlegen.bat          legt eine Figur, Quest, Karte ... aus einer Vorlage an
+  0-Tiled-oeffnen.bat        hier zeichnest du Karten
+  5-Weitergeben.bat          packt eine .zip für deine Mitspielerin (nur Daten)
+  Erweiterung-vom-Partner-einbauen.bat   doppelklicken, dann die erhaltene .zip wählen (nicht auf das Symbol ziehen)
+  6-Erweiterung-entfernen.bat, 9-Spielstaende.bat, 8-Fehlerbericht.bat   zurückbauen, Sicherungen, Hilfe
+
+Die ausführliche Anleitung mit einem durchgehenden Beispiel (dein erster Ort mit einer Figur,
+einem Dialog und einer Quest) ist die Datei ANLEITUNG.html. Doppelklick, sie öffnet sich im Browser.
+Dieselbe Anleitung als Text: ANLEITUNG.md.
+
+Wenn etwas nicht klappt: Lies die Meldung von oben nach unten, besonders die Zeile "So geht es weiter".
+Der volle Bericht steht in Pruefbericht.txt. Hilft das nicht: 8-Fehlerbericht.bat und die Datei an die
+Entwicklerin schicken.
+
+Linux: dieselben Schritte mit den .sh-Dateien (zum Beispiel 1-einrichten.sh).

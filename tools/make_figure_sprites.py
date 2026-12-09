@@ -52,17 +52,17 @@ def frame(direction, step, hair, robe):
     d.rectangle([cx - 5, feet - 2 - lf, cx - 2, feet - lf], fill=shade(robe, 0.55))
     d.rectangle([cx + 2, feet - 2 - rf, cx + 5, feet - rf], fill=shade(robe, 0.55))
     # robe (trapezoid) and arms
-    for i, y in enumerate(range(feet - 3, feet - 17 + bob, -1)):
-        half = 7 - i // 4
+    for i, y in enumerate(range(feet - 3, feet - 14 + bob, -1)):
+        half = 7 - i // 3
         d.line([cx - half, y, cx + half, y], fill=robe if i % 5 else robe_sh)
-    arm_y = feet - 14 + bob
+    arm_y = feet - 12 + bob
     if direction == "east":
         d.rectangle([cx - 1, arm_y, cx + 2, arm_y + 6], fill=robe_sh)
     else:
         d.rectangle([cx - 9, arm_y, cx - 7, arm_y + 6], fill=robe_sh)
         d.rectangle([cx + 7, arm_y, cx + 9, arm_y + 6], fill=robe_sh)
     # head
-    hy = feet - 30 + bob
+    hy = feet - 21 + bob                                  # the figure is 30 px high, like the game's villagers (28 to 30)
     d.rectangle([cx - 6, hy + 2, cx + 6, hy + 12], fill=SKIN)
     d.rectangle([cx - 6, hy + 11, cx + 6, hy + 12], fill=SKIN_SH)
     if direction == "south":
