@@ -12,12 +12,12 @@
 #macro MPG_POLL    10
 #macro obj_mt_figur object("obj_mt_figur")
 
-global.mp_exfg = global[$ "mp_exfg"] ?? { tab: undefined, pts: {}, sprs: {}, err: [], f: 0, hooked: false, labreg: false, talk: undefined, last: undefined, face: undefined };
+global.mp_exfg = global[$ "mp_exfg"] ?? { tab: undefined, pts: {}, sprs: {}, err: [], bad: {}, f: 0, hooked: false, labreg: false, talk: undefined, last: undefined, face: undefined };
 
 function mp_exfg_log(_what, _e = undefined) {
     var _s = "[MT] exfg: " + _what + ((_e != undefined) ? " FAILED " + string(_e) : "");
     show_debug_message(_s);
-    if _e != undefined { array_push(global.mp_exfg.err, _s); }
+    if _e != undefined && array_length(global.mp_exfg.err) < 8 { array_push(global.mp_exfg.err, _s); }
 }
 
 function mp_exfg_tab() {
@@ -229,16 +229,28 @@ function mp_exfg_inst(_fid) {
     return undefined;
 }
 
+// A figure whose table row cannot be used (no plan, a row without "ab" or "punkt", a point the location lacks) is switched off: its instance goes, the others carry on, nothing is logged every frame.
+function mp_exfg_off(_fid, _e) {
+    global.mp_exfg.bad[$ _fid] = true;
+    var _o = mp_exfg_inst(_fid);
+    if _o != undefined { instance_destroy(_o); }
+    mp_exfg_log("figure " + string(_fid) + " switched off", _e);
+}
+
 // In the location of its current plan row each figure that is not inside its house has exactly one instance; hidden ones are destroyed (vanilla villagers do the same).
 function mp_exfg_spawn_step() {
     var _ids = mp_exfg_ids();
     for (var _i = 0; _i < array_length(_ids); _i++) {
-        var _fid = _ids[_i], _s = mp_exfg_state(mp_exfg_fig(_fid), mp_exfg_now()), _o = mp_exfg_inst(_fid);
-        if _o == undefined && !_s.hidden {
-            _o = instance_create_layer(_s.x, _s.y, "Instances", obj_mt_figur);
-            _o.fid = _fid;
-            mp_exfg_log("placed " + _fid);
-        } else if _o != undefined && _s.hidden && global.mp_exfg.talk == undefined { instance_destroy(_o); }
+        var _fid = _ids[_i];
+        if global.mp_exfg.bad[$ _fid] { continue; }
+        try {
+            var _s = mp_exfg_state(mp_exfg_fig(_fid), mp_exfg_now()), _o = mp_exfg_inst(_fid);
+            if _o == undefined && !_s.hidden {
+                _o = instance_create_layer(_s.x, _s.y, "Instances", obj_mt_figur);
+                _o.fid = _fid;
+                mp_exfg_log("placed " + _fid);
+            } else if _o != undefined && _s.hidden && global.mp_exfg.talk == undefined { instance_destroy(_o); }
+        } catch (_e) { mp_exfg_off(_fid, _e); }
     }
 }
 
