@@ -147,22 +147,27 @@ def trellis_xml(m, lid):
 STATE_RE = re.compile(r"^State_([A-Za-z0-9]+)_(Broken|Fixed)$")
 STATECOL_RE = re.compile(r"^StateCol_([A-Za-z0-9]+)_Fixed$")
 
-def convert(m, name, doors, outdoor, palette):
+def convert(m, name, doors, outdoor, palette, ctx=None):
+    """ctx (the extension kit, ext-kit/werkzeuge/kit/karten.py): raw = layer data already holds the game's gids (no palette);
+    floor / top = [(game layer, our layer, animation id, tileset id, tile size)]; tilesets = [(firstgid, source)] of the room file."""
+    ctx = ctx or {}
+    raw = ctx.get("raw")
+    floor_layers, top_layers = ctx.get("floor", FLOOR_LAYERS), ctx.get("top", TOP_LAYERS)
     w, h = m["width"], m["height"]
     assert m["tilewidth"] == 16 and m["tileheight"] == 16 and not m.get("infinite"), "16-px, finite map required"
-    ts = m["tilesets"][0]; first = ts["firstgid"]
+    first = 1 if raw else m["tilesets"][0]["firstgid"]
     lay = {l["name"]: l for l in m["layers"]}
     for need in ("Ground", "Collision"):
         if need not in lay: sys.exit(f"layer {need} missing")
     def tile_cell(l, mapper):
         d = l["data"] if l else [0] * (w * h)
-        return lambda x, y: mapper(d[y * w + x] - first + 1 if d[y * w + x] else 0)
+        return lambda x, y: mapper(d[y * w + x] if raw else d[y * w + x] - first + 1 if d[y * w + x] else 0)
     ground = lay["Ground"]["data"]
     assert all(ground), "Ground has gaps"
     out = [HEADER.format(w=w * 2, h=h * 2, nl=30, no=1100)]
-    out += [f' <tileset firstgid="{g}" source="../../{s}"/>\n' for g, s in TILESETS]
+    out += [f' <tileset firstgid="{g}" source="../../{s}"/>\n' for g, s in ctx.get("tilesets", TILESETS)]
     lid = 2
-    pal = lambda t: palette.get(t, 0) if t else 0
+    pal = (lambda t: t) if raw else (lambda t: palette.get(t, 0) if t else 0)
     def tiles(layers):
         nonlocal lid
         for gname, ours, aid, tid, size in layers:
@@ -170,16 +175,16 @@ def convert(m, name, doors, outdoor, palette):
     def group(name):
         nonlocal lid
         out.append(' <objectgroup draworder="index" id="%d" name="%s"/>\n' % (lid, name)); lid += 1
-    tiles(FLOOR_LAYERS); group("Level_0_FloorSprites")
+    tiles(floor_layers); group("Level_0_FloorSprites")
     out.append(layer_xml(lid, "Level_0_Shadows", *SHADOWS, 16, w, h, grid8(w, h, lambda x, y: 0, 16))); lid += 1
     group("Level_0_Assets")
     out.append(layer_xml(lid, "PriorityObjects", "c17a3f663f237941", "6517ec72c0df75c4", 16, w, h, grid8(w, h, lambda x, y: 0, 16))); lid += 1
-    tiles(TOP_LAYERS); group("Instances")
+    tiles(top_layers); group("Instances")
     for l in m["layers"]:  # state layers: visual swap (visible both in the file, setup_room hides the one that does not apply)
         sm = STATE_RE.match(l["name"])
         if sm and l["type"] == "tilelayer":
             gname = f"Level_0_Floor_D_details_{sm[1]}_{sm[2]}"
-            out.append(layer_xml(lid, gname, EXT[0], EXT[1], 16, w, h, grid8(w, h, tile_cell(l, pal), 16))); lid += 1
+            out.append(layer_xml(lid, gname, *ctx.get("state_ids", {}).get(l["name"], EXT), 16, w, h, grid8(w, h, tile_cell(l, pal), 16))); lid += 1
     col = lay["Collision"]["data"]
     out.append(layer_xml(lid, "Tiles_Collision", *COLL, 8, w, h, grid8(w, h, lambda x, y: COLL_BLOCK if col[y * w + x] else COLL_FREE, 8), hidden=True)); lid += 1
     for l in m["layers"]:  # collision of the Fixed state: blocked = 3 (1507), free = 0 (1504), hidden like Tiles_Collision
