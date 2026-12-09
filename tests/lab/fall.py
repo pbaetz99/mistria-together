@@ -33,6 +33,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # make a case red. shortcut: matched by file:line only, when a mod change starts to cause one of them it hides; S43 rechecks.
 VANILLA = re.compile(r"Fish\.gml:370|Std\.gml:(403|272)|Archaeology\.gml:198|steam\.rs:46")
 MODRAHMEN = re.compile(r"mistria_together_multiplayer/(?!MpLab\.gml)")  # a frame of the mod (not the lab helper) in a backtrace
+INTERPRETER = re.compile(r"GameplaySystems/Mist/(MistRuntime|Callable)\.gml")  # the scene interpreter of the original game
 TICK = re.compile(r"diag tick: .*")  # the mod's own report: a tick above MP_DIAG_TICK_MAX_US (MpDiag.gml), outside room change and new day
 JOBMAX = re.compile(r"\w+ \d+/(\d+) us")  # "top f_all 294/1263 us": average/max of the costliest jobs
 TICK_MAX_US = 50000  # MP_DIAG_TICK_MAX_US (MpDiag.gml)
@@ -51,12 +52,21 @@ def other(s):
 
 # ---------------------------------------------------------------- rules (pure, tested in test_fall.py)
 
+def mod_ursache(text):
+    """A backtrace points at the mod when a mod frame (not the lab helper) lies between the throw and the scene interpreter,
+    or when there is no interpreter frame. Mod frames below the interpreter only started the scene (MpIntro.gml:93 hands
+    run_scene through); the throw then sits in the original game's own scene steps."""
+    m = MODRAHMEN.search(text)
+    i = INTERPRETER.search(text)
+    return bool(m) and (i is None or m.start() < i.start())
+
+
 def regel_fehler(neu):
     """No new ERROR line (game or mod) in the log of either side."""
     out = []
     for s in sorted(neu):
         seen = set()
-        for ln in (x.strip() for x in neu[s].splitlines() if FEHLER.search(x) and not (VANILLA.search(x) and not MODRAHMEN.search(x))):
+        for ln in (x.strip() for x in neu[s].splitlines() if FEHLER.search(x) and not (VANILLA.search(x) and not mod_ursache(x))):
             k = KERN.search(ln)
             k = k.groups() if k else ln  # gs.out and log.txt carry the same game line in two layouts: once
             if k not in seen:
@@ -161,9 +171,9 @@ def wurf(text, wegpunkte):
     kurz = text.split("\\n")[0][:200]
     if m and m.group(1) in wegpunkte:
         return "offen", f"Raum: Wegpunkt {m.group(1)} fehlt im Raum des Laufzeugs ({kurz})"
-    if MODRAHMEN.search(text):
-        return "rot", f"Wurf beim Start mit Rahmen des Mods: {kurz}"
-    return "offen", f"Originalspiel wirft beim Start: {kurz}"
+    if mod_ursache(text):
+        return "rot", f"Wurf beim Start im Code des Mods: {kurz}"
+    return "offen", f"Originalspiel wirft in den Schritten der Szene (Start ueber den Mod): {kurz}"
 
 
 def regel_absturz(neu):
@@ -618,8 +628,7 @@ def szene_fall(lab, r, konst):
         lab.trennen()
     vor = {s: lab.stand(s, q, sc) for s in SEITEN}
     npc = herz_npc(sc)
-    nid = lab.call("a", "string_to_npc_id", npc) if npc else None
-    h0 = {s: lab.call(s, "mp_lab_hearts", nid, 0) for s in SEITEN} if npc else {}
+    h0 = {s: lab.call(s, "mp_lab_npc", npc)["hp"] for s in SEITEN} if npc else {}
     laeufe, waits, beigetreten, m = szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, konst != "F")
     if laeufe is None:
         if konst == "F":
@@ -645,7 +654,7 @@ def szene_fall(lab, r, konst):
     soll_seen = merker_soll(sc, klasse, t)
     g += [f"{s}: Merker gesehen {nach[s].get('seen')}, erwartet {soll_seen[s]}" for s in SEITEN if nach[s].get("seen") != soll_seen[s]]
     if npc:
-        g += regel_herzen(t, h0, {s: lab.call(s, "mp_lab_hearts", nid, 0) for s in SEITEN})
+        g += regel_herzen(t, h0, {s: lab.call(s, "mp_lab_npc", npc)["hp"] for s in SEITEN})
     if konst == "F":
         g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN}, klasse)
     return ("rot" if g else "gruen"), g, waits

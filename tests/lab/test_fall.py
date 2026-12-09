@@ -214,15 +214,19 @@ class ReviewS37(unittest.TestCase):
 
     def test_throw_at_start_is_sorted(self):
         bt = "runtime error: Unexpected NpcId: destroy_vines_ari\\nVM backtrace:\\n 0: assets/gml/scripts/GameplaySystems/Mist/Std.gml:43\\n"
-        mod = bt + " 20: assets/gml/scripts/mistria_together_multiplayer/MpIntro.gml:93\\n"
-        lab = bt + " 9: assets/gml/scripts/mistria_together_multiplayer/MpLab.gml:900\\n"
-        self.assertEqual(fall.wurf(mod, {"destroy_vines_ari"})[0], "offen")   # waypoint of another room: the harness chose the room
-        self.assertEqual(fall.wurf(mod.replace("destroy_vines_ari", "ryis"), set())[0], "rot")  # a mod frame: a finding
-        self.assertEqual(fall.wurf(lab.replace("destroy_vines_ari", "ryis"), set())[0], "offen")  # only the lab helper: original game
+        run = " 5: assets/gml/scripts/GameplaySystems/Mist/MistRuntime.gml:580\\n 20: assets/gml/scripts/mistria_together_multiplayer/MpIntro.gml:93\\n"
+        self.assertEqual(fall.wurf(bt + run, {"destroy_vines_ari"})[0], "offen")  # waypoint of another room: the harness chose the room
+        # the mod only started the scene (MpIntro.gml:93 passes run_scene through); the throw is in the scene's own steps
+        self.assertEqual(fall.wurf((bt + run).replace("destroy_vines_ari", "ryis"), set())[0], "offen")
+        hook = bt.replace("destroy_vines_ari", "ryis") + " 1: assets/gml/scripts/mistria_together_multiplayer/MpNpc.gml:12\\n" + run
+        self.assertEqual(fall.wurf(hook, set())[0], "rot")  # a mod frame between the throw and the scene interpreter: a finding
+        self.assertEqual(fall.wurf("runtime error: x\\n 0: assets/gml/scripts/mistria_together_multiplayer/MpIntro.gml:40\\n", set())[0], "rot")
 
     def test_vanilla_line_with_a_mod_frame_counts(self):
         neu = {"a": "ERROR Std.gml:403 -- no path; 3: assets/gml/scripts/mistria_together_multiplayer/MpNpc.gml:12\n", "b": ""}
         self.assertEqual(len(fall.regel_fehler(neu)), 1)
+        ok = {"a": "ERROR Std.gml:403 -- no path; 5: GameplaySystems/Mist/MistRuntime.gml:580; 9: mistria_together_multiplayer/MpIntro.gml:93\n", "b": ""}
+        self.assertEqual(fall.regel_fehler(ok), [])
 
     def test_tick_report_of_the_mod_is_red(self):
         slow = "INFO [mistria_together] diag tick: frame avg 17.6 ms/5 s (usual 16.7), max 200.7 ms; tick avg 4002 us, max 195216 us; top f_all 9953/195932 us, t_tick 28280/195025 us"
