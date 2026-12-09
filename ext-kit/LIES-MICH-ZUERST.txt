@@ -1,0 +1,23 @@
+Mistria-Together-Baukasten
+==========================
+Mit diesem Baukasten baust du eigene Orte, Figuren, Quests und mehr für Mistria Together, ohne zu programmieren. Alles, was du selbst machst, liegt im Ordner
+'Meine-Erweiterung'. Alles andere (werkzeuge, Beispiel-Erweiterung) fasst du nicht an.
+
+Die Reihenfolge, einmal Doppelklick pro Zeile:
+  1-Einrichten.bat            prüft deinen PC und legt 'Meine-Erweiterung' an (als Kopie des Beispiels)
+  2-Spielinhalte-holen.bat    holt Kacheln, Katalog und Kennungslisten aus DEINEM Spiel (bleibt auf deinem PC, wird nie weitergegeben)
+  0-Tiled-oeffnen.bat         zeichnest du Karten (Tiled muss installiert sein, siehe Anleitung)
+  3-Pruefen.bat               sagt dir auf Deutsch, was noch fehlt oder falsch ist
+  4-Ausprobieren.bat          baut deine Erweiterung in dein Spiel ein und startet das Spiel
+  5-Weitergeben.bat           packt eine .zip-Datei für deine Mitspielerin; sie entpackt sie und macht Doppelklick auf 'Einbauen.bat'
+  6-Erweiterung-entfernen.bat nimmt die Erweiterung wieder aus dem Spiel
+  7-Neu-anlegen.bat           legt eine neue Figur, einen Gegenstand, eine Quest, einen Ort ... aus einer Vorlage an
+  8-Fehlerbericht.bat         packt Protokolle zum Verschicken, wenn etwas nicht klappt
+  9-Spielstaende.bat          zeigt die gesicherten Spielstände
+
+Gut zu wissen:
+  - Deine Spielstände werden vor jedem Einbau gesichert und nie verändert oder gelöscht.
+  - Es wird nichts aus dem Internet geladen. Python und Tiled installierst du selbst (die Anleitung sagt, wo und wie).
+  - Verschiebe diesen Ordner an einen kurzen Pfad, zum Beispiel C:\Mistria-Baukasten, nicht in OneDrive.
+  - Unter Linux gelten dieselben Schritte mit den .sh-Dateien.
+Die ausführliche Anleitung liegt in der Datei Anleitung.html (Anleitung wird getrennt geliefert).

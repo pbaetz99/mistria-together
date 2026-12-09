@@ -1,0 +1,14 @@
+# Quests in spieldaten\<vorwort>\quests.toml (Datei in tabellen\story.toml unter quests_dateien eintragen). Nur Klammer-Listen in EINER Zeile oder untereinander
+# mit eckigen Klammern; nie [[doppelte Klammern]] (das Spiel liest sie doppelt, das Werkzeug meldet es).
+[mein_dorf_kuchen]
+	name = "Ein Kuchen für das Dorf"
+	npc_for_icon = "adeline"                    # Figur, deren Bild im Questbuch steht
+	description = "Die Bäckerin braucht Hilfe."
+	rewards = [{ gold = 80 }, { item = "mein_dorf_apfelkuchen", count = 2 }, { renown = 5 }]      # { quest = "..." } startet gleich die nächste Quest
+	stages = [
+		{ objective_description = "Sprich mit der Bäckerin.", queries = [{ manual = true }] },
+		{ objective_description = "Bringe 5 Zucker zur Bäckerin.", requirements = { supplied_items = { items = { sugar = 5 }, point = "mein_dorf_wiese/spende_kiste" } }, queries = [{ manual = true }] },
+		# Szene bei Betreten eines Bereichs: queries = [{ cutscene = "meine_szene", location = "mein_dorf_wiese", area = "@bereich:mein_dorf_wiese/tor" }]
+		# ("@bereich:<karte>/<name>" wird zu den Zahlen des Rechtecks der Klasse Auslöser in Tiled)
+	]
+# Gemeinsam spielen: Gold und Ansehen gehören beiden, Gegenstände und Rezepte bekommt jeder einmal. Wie eine Quest anfängt: brief.toml (startet), figur.toml (danach.starte), Brett.

@@ -22,6 +22,14 @@ MAX_PFAD = 90          # Zeichen des Arbeitsordner-Pfads, darüber meckert Windo
 HEX16 = lambda s: hashlib.sha1(s.encode()).hexdigest()[:16]
 
 
+def beispiel_pfad():
+    """Die mitgelieferte Beispiel-Erweiterung (im gepackten Baukasten 'Beispiel-Erweiterung', im Repo ext-kit/beispiel/Meine-Erweiterung)."""
+    for p in (KIT_ROOT / "Beispiel-Erweiterung", KIT_ROOT / "beispiel" / "Meine-Erweiterung"):
+        if p.is_dir():
+            return p
+    raise Abbruch("Die Beispiel-Erweiterung fehlt im Baukasten-Ordner. Entpacke den Baukasten noch einmal ganz.")
+
+
 def kit_info():
     p = KIT_DIR / "kit.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"kit_format": 1, "mod_min": "0.0.0"}
@@ -29,7 +37,10 @@ def kit_info():
 
 # ---------- Ausgabe ([OK] / [FEHLT] / [ACHTUNG], nie nur Farbe) ----------
 def say(text=""):
-    print(text, flush=True)
+    try:
+        print(text, flush=True)
+    except BrokenPipeError:
+        pass
 
 def ok(text): say(f"  [OK] {text}")
 def fehlt(text): say(f"  [FEHLT] {text}")
@@ -114,7 +125,9 @@ class Bericht:
 
     def _add(self, liste, regel, datei, zeile, was, tun):
         ort = f"{self.rel(datei)}" + (f", Zeile {zeile}" if zeile else "") if datei else ""
-        liste.append({"regel": regel, "ort": ort, "was": was, "tun": tun})
+        eintrag = {"regel": regel, "ort": ort, "was": was, "tun": tun}
+        if eintrag not in liste:                 # dieselbe Meldung nur einmal (zum Beispiel ein Punkt, der im Tagesplan zweimal vorkommt)
+            liste.append(eintrag)
 
     def f(self, regel, datei, was, tun="", zeile=None):
         self._add(self.fehler, regel, datei, zeile, was, tun)

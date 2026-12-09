@@ -1,0 +1,11 @@
+# Drehbuch einer Szene in szenen\*.txt (Kamera, Figuren, Text, Merker). Die Szene wird in tabellen\story.toml unter [szenen.<name>] angemeldet
+# (wie = eine Szene des Spiels als Vorlage, ausloeser = wann sie startet, ende = wo die Spielerin danach steht).
+[szene mein_dorf_ankunft]
+ort: mein_dorf_wiese            # Ort der Szene (deine Karte oder ein Ort des Spiels)
+figur: ari rechts szene_ankunft_ari    # figur: <wer> <Blickrichtung rechts|links|oben|unten> <Punkt>
+figur: baeckerin links szene_ankunft_baeckerin
+kamera: ari                     # Kamera folgt dieser Figur
+sprecher: baeckerin
+(happy) Willkommen im Dorf!
+(neutral) Komm mit, ich zeige dir den Platz.
+fakt: mein_dorf_angekommen      # Merker, der nach der Szene gesetzt ist (für Bedingungen: fakt / kein_fakt)

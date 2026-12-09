@@ -146,8 +146,8 @@ def neu_brief(o, a, bid, pre):
     if _gibt_es(sp, f"briefe.{n}"):
         raise Abbruch(f"Den Brief '{n}' gibt es schon.")
     _anhaengen(sp, f'[briefe.{n}]\n\tvon = "adeline"\n\tbetreff = "Ein Brief (Platzhalter)"\n\ttext = "Lieber [Ari], ... (Platzhalter)"\n'
-               f'\t# startet = "meine_quest"   # eine Quest, die der Brief startet\n\t# gegenstaende = [{{ item = "basic_wood", anzahl = 2 }}]\n\tbedingung = {{ days_after_start = 1 }}')
-    ok(f"Brief '{n}' angelegt in tabellen\\story.toml. Die Bedingung (bedingung) ersetzt du nach vorlagen\\brief.toml.")
+               f'\t# startet = "meine_quest"   # eine Quest, die der Brief startet\n\t# gegenstaende = [{{ item = "basic_wood", anzahl = 2 }}]\n\t# bedingung = {{ completed_quest = {{ quest = "meine_quest", days_after = 1 }} }}   # wann der Brief kommt; ohne Zeile: sobald die Erweiterung an ist')
+    ok(f"Brief '{n}' angelegt in tabellen\\story.toml. Wann er kommt, stellst du mit 'bedingung' ein (vorlagen\\brief.toml).")
 
 
 TYPEN = {

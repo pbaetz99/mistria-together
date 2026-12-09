@@ -5,7 +5,7 @@ import hashlib, json, os, re, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 
 from . import bauen, pruefen, spiel
-from .common import EXT_MOD_NAME, KIT_ROOT, Abbruch, achtung, fehlt, kit_info, ok, say, schreibe, schritt, version_tuple
+from .common import EXT_MOD_NAME, KIT_ROOT, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, say, schreibe, schritt, version_tuple
 
 ERLAUBTE_ENDUNGEN = {".toml", ".png", ".tmx", ".tsx", ".mist", ".json", ".txt"}
 ERLAUBTE_WURZELN = {"animations", "fiddle", "mist_scripts", "momi", "t2", "tiled"}
@@ -310,6 +310,13 @@ def fehlerbericht(a, o):
 
 # ---------- Einrichten ----------
 def einrichten(a, o):
+    if not (o / "erweiterung.toml").exists():
+        if o.exists() and any(o.iterdir()):
+            raise Abbruch(f"Der Ordner '{o}' ist nicht leer und enthält keine erweiterung.toml. Benenne ihn um, damit nichts überschrieben wird.")
+        shutil.copytree(beispiel_pfad(), o, dirs_exist_ok=True)
+        ok(f"Dein Arbeitsordner 'Meine-Erweiterung' wurde als Kopie des Beispiels angelegt: {o}")
+    else:
+        ok("Dein Arbeitsordner 'Meine-Erweiterung' ist schon da (er wird nie überschrieben).")
     schritt("Prüfe diesen PC")
     ok(f"Python {sys.version.split()[0]}")
     tiled = shutil.which("tiled") or shutil.which("Tiled")

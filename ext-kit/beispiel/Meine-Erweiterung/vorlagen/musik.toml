@@ -1,0 +1,5 @@
+# Musik nach Bedingung (tabellen\musik.toml). GRENZE: Das Spiel wertet diese Regel nur im Dungeon aus. Für Musik draußen schreibst du in Tiled bei der Karte die Eigenschaft 'musik'.
+[stimmung]
+	wenn = { fakt = "mein_dorf_fest" }
+	spur = "Music/Location Tracks/Bathhouse"
+	ort = "mein_dorf_wiese"

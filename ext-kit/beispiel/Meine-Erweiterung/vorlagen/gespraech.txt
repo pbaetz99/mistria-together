@@ -1,0 +1,12 @@
+# Gespräche in gespraeche\*.txt. Pro Block ein Gespräch. Der Name steht in eckigen Klammern und beginnt mit deinem Vorwort.
+[gespraech mein_dorf_baeckerin_talk_h0]
+sprecher: baeckerin                      # optional: wer spricht (Figur oder Spielfigur des Spiels, zum Beispiel adeline)
+(neutral) Guten Morgen! Was darf es sein?
+# Stimmungen mit Bild (erprobt): neutral, happy, think. Eine Antwortzeile bietet dem Spieler eine Wahl an:
+Antwort: Wie läuft das Geschäft? -> (happy) Bestens, danke der Nachfrage.
+Antwort: Ich schaue nur. -> (neutral) Lass dir Zeit.
+# Höchstens drei Antworten. Mehrere Textzeilen untereinander werden nacheinander gesprochen:
+# (neutral) Erste Zeile.
+# (think) Zweite Zeile.
+# Texte in [Eckigen Klammern] setzt das Spiel ein, zum Beispiel [Ari] für den Namen der Spielfigur.
+# Geschenk-Antworten, für alle Figuren gleich: <vorwort>gift_loved, gift_liked, gift_disliked, gift_neutral.

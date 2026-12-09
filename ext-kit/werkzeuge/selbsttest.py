@@ -5,9 +5,9 @@ import json, re, shutil, subprocess, sys, tempfile, tomllib
 from pathlib import Path
 
 from kit import bauen, bild, pruefen, einbau, spiel, tmx
-from kit.common import KIT_ROOT, say
+from kit.common import KIT_ROOT, beispiel_pfad, say
 
-BEISPIEL = KIT_ROOT / "beispiel" / "Meine-Erweiterung"
+BEISPIEL = beispiel_pfad()
 ERG = {"ok": 0, "fehl": 0}
 
 
@@ -152,6 +152,8 @@ def laufen(a):
             pruefe(f"{regel} {name} -> {frag!r}", ok_, b.text(3) or "keine Meldung")
         say("\n3. Einbau, Zurückstellen und Schutz (mit Ersatz-MOMI, ohne Spiel)")
         einbau_tests(tmp0)
+        say("\n3b. Windows-Starter (statische Prüfung, ohne Windows)")
+        starter_pruefen()
         if getattr(a, "tiled", False):
             say("\n4. Gegenprobe mit Tiled")
             tiled_test(tmp0, lab)
@@ -364,3 +366,23 @@ def tiled_test(tmp0, lab=None):
         ts = json.loads(out.read_text())["tilesets"] if out.exists() else []
         soll = [int(x) for x in re.findall(r'<tileset firstgid="(\d+)"', k.read_text(encoding="utf-8"))]
         pruefe(f"Tiled liest {k.name} ohne Fehler und findet alle Kachelsätze", p.returncode == 0 and [x["firstgid"] for x in ts] == soll, f"{[x['firstgid'] for x in ts]} statt {soll} {(p.stderr or '')[:100]}")
+
+
+def starter_pruefen():
+    """Ohne Windows prüfbar: .bat nur ASCII mit CRLF, .ps1 ohne Syntax, die PowerShell 5.1 nicht kennt, ausgewogene Klammern, keine Download-Befehle."""
+    dirs = [KIT_ROOT / "starter", KIT_ROOT / "werkzeuge", KIT_ROOT / "werkzeuge" / "weitergabe"]
+    bats = [p for d in dirs if d.is_dir() for p in d.glob("*.bat")]
+    pss = [p for d in dirs if d.is_dir() for p in d.glob("*.ps1")]
+    pruefe(f"{len(bats)} .bat-Dateien: nur ASCII und Zeilenende CRLF", all(b.read_bytes().isascii() and b"\r\n" in b.read_bytes() and b"\n" not in b.read_bytes().replace(b"\r\n", b"") for b in bats))
+    for p in pss:
+        s = p.read_text(encoding="utf-8")
+        schlecht = [m for m in (" ?? ", " ?. ", "&& ", "|| ", "$ext ", "$ext=") if m in s]
+        ok_klammern = all(s.count(a) == s.count(b) for a, b in (("{", "}"), ("(", ")")))
+        ok_ascii = p.read_bytes().isascii() or p.read_bytes().startswith(b"\xef\xbb\xbf")
+        offen = [z for z in s.splitlines() if re.search(r"\b(Test-Path|Get-Content|Copy-Item|Move-Item|Remove-Item|Get-ChildItem|Get-FileHash|Set-Content)\b", z) and "-LiteralPath" not in z and "-Path" not in z and not z.lstrip().startswith("#") and "$(" not in z]
+        pruefe(f"{p.name}: kein Syntax über PowerShell 5.1, Klammern ausgewogen, -LiteralPath, ASCII oder BOM", not schlecht and ok_klammern and ok_ascii and not offen, f"{schlecht} {offen[:2]}")
+        pruefe(f"{p.name}: kein Download-Befehl", not re.search(r"Invoke-WebRequest|Invoke-RestMethod|DownloadFile|Start-BitsTransfer", s))
+    for d in dirs:
+        for p in d.glob("*.sh"):
+            r = subprocess.run(["bash", "-n", str(p)], capture_output=True, text=True)
+            pruefe(f"{p.name}: Bash-Syntax", r.returncode == 0, r.stderr[:100])

@@ -1,0 +1,21 @@
+# Stellen, an denen täglich etwas wächst oder lebt (tabellen\welt.toml). Die Punkte heißen <punkte>1 bis <punkte>N und stehen als Klasse Punkt in der Karte.
+[kraeuter]
+	art = "sammeln"                     # Sammelpflanze, jeden Tag neu
+	punkte = "kraut_"
+	anzahl = 6
+	objekt = "mein_dorf_kraut"          # ein Gegenstand/Objekt (spieldaten\object_prototypes oder des Spiels)
+[erz]
+	art = "objekt"                      # irgendein Objekt, zum Beispiel Erz
+	punkte = "erz_"
+	anzahl = 2
+	objekt = "mein_dorf_erz"
+[wiesenmonster]
+	art = "monster"                     # je Spielerin einmal pro Tag und Punkt
+	punkte = "monster_"
+	anzahl = 2
+	monster = "mein_dorf_sapling"
+[voegel]
+	art = "vogel"
+	punkte = "vogel_"
+	anzahl = 2
+# ort = "..." gibt den Ort an (sonst dein Standardort home aus erweiterung.toml)

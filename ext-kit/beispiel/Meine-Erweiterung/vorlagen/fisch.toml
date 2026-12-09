@@ -1,0 +1,8 @@
+# Fisch in spieldaten\fish.toml (der Gegenstand dazu in items.toml mit tags = ["fishable"]).
+[mein_dorf_karpfen]
+	item = "mein_dorf_karpfen"
+	water_type = ["river", "pond"]
+	locations = ["mein_dorf_wiese"]     # wo man ihn fängt (deine Karte oder ein Ort des Spiels)
+	size = "small"
+	rarity = "common"
+	retrieval = "fishing"

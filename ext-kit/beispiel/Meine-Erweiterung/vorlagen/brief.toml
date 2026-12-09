@@ -1,0 +1,24 @@
+# Briefe, Brett, Szenen, Kisten und Ziele stehen in tabellen\story.toml.
+[briefe.mein_dorf_post]
+	von = "adeline"                              # Absenderin (Figur des Spiels oder deine)
+	betreff = "Eine Neuigkeit"
+	text = "Lieber [Ari], ... "                  # [Ari] setzt der Name der Spielfigur ein
+	startet = "mein_dorf_kuchen"                 # optional: Quest, die der Brief startet
+	gegenstaende = [{ item = "mein_dorf_apfelkuchen", anzahl = 2 }]    # optional: Anhang
+	bedingung = { completed_quest = { quest = "mein_dorf_strasse", days_after = 1 } }    # wann der Brief kommt (Anforderungs-Syntax des Spiels)
+
+[brett]                                          # das Aushang-Brett des Dorfes
+	quests = ["mein_dorf_kuchen"]
+	wenn = { quest_fertig = "mein_dorf_strasse" }
+	ort = "mein_dorf_wiese"  punkt = "brett"     # optional: eigenes Brett an diesem Punkt
+
+[kisten.spende]                                  # Spendenkiste für eine Queststufe
+	ort = "mein_dorf_wiese"  punkt = "spende_kiste"
+	titel = "Zucker für den Kuchen"
+	bedarf = { sugar = 5 }
+	anzeige = { sugar = "Zucker" }
+
+[ziele.begruessen]                               # Quest endet, wenn alle Figuren der Liste angesprochen wurden
+	art = "begruessen"
+	quest = "mein_dorf_hallo"  figuren = ["baeckerin"]
+	fakt = "mein_dorf_hallo_"  fertig_fakt = "mein_dorf_hallo_fertig"  text = "Begrüßt: {n} von {max}"

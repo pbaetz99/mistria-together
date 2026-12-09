@@ -1,0 +1,4 @@
+# Licht in spieldaten\lights.toml. Gesetzt wird es in Tiled mit einem Lichtobjekt; die Bilder sind Bilder des Spiels.
+[mein_dorf_laterne]
+	sprites = ["spr_fx_light_circle_width_100_inner", "spr_fx_light_circle_width_100_middle", "spr_fx_light_circle_width_100_outer"]
+	size = 100

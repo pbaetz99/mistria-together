@@ -1,0 +1,11 @@
+# Monsterart in spieldaten\monsters\<vorwort>.toml. Die Bilder sind Bilder des Spiels (Kennungen im Katalog); eigene Monsterbilder sind nicht möglich.
+[mein_dorf_sapling]
+	hp = 6
+	damage = 1
+	essence = 5
+	coin_count = [1, 5]
+	drops = [{ item = "mein_dorf_apfelkuchen", chance = 100 }]
+	[mein_dorf_sapling.sprites]
+		idle.north = "spr_monster_sapling_main_idle_north"
+		idle.south = "spr_monster_sapling_main_idle_south"
+		# ... weitere Zustände wie in spieldaten\monsters\sap.toml des Beispiels (walk, windup, attack, tired, hurt, dying ...)

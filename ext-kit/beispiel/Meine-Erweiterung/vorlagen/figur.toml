@@ -1,0 +1,18 @@
+# Eine Dorfbewohnerin in tabellen\figuren.toml. Zuerst die Kennung in die Liste 'ids' ganz oben in der Datei eintragen.
+[baeckerin]                       # Kennung: a-z, 0-9, _
+name = "Bäckerin"                 # angezeigter Name
+sprite = "mein_dorf_baeckerin"    # Bilder: bilder\figuren\<sprite>\ (7 Dateien, '7-Neu-anlegen figur' macht Platzhalter)
+# Tagesplan: ab = Stunde (6 = 6 Uhr), punkt = Punkt deiner Karte (Klasse Punkt in Tiled), innen = true: sie verschwindet im Haus,
+# weg = Zwischenpunkte auf dem Weg dorthin. Die Wartezeit auf dem Weg ist walk_min (oben in der Datei).
+plan = [{ ab = 6, punkt = "baeckerin_haus", innen = true }, { ab = 8, punkt = "baeckerin_stand" }, { ab = 19, punkt = "baeckerin_haus", innen = true }]
+# Geschenke (Kennungen aus dem Katalog): geliebt +30, gemocht +20, sonst +10, ungeliebt +0 (10 Punkte = 1 Herz)
+geliebt = ["tulip"]
+gemocht = ["daffodil"]
+ungeliebt = ["ore_stone"]
+# herzen = false      # nur Plaudern, keine Herzen und Geschenke
+# standard = "..."    # dann das Gespräch, das sie sagt (und wenn keine Regel passt)
+# Regeln: die erste, deren Bedingung stimmt, gewinnt. wenn = Bedingung (siehe unten), gespraech = Name des Gesprächs,
+# danach = { starte = ["quest"], weiter = "quest", fakt = ["merker"] }
+regeln = [{ wenn = { quest_fertig = "mein_dorf_strasse" }, gespraech = "mein_dorf_baeckerin_danke", danach = { starte = ["mein_dorf_kuchen"] } }]
+# Bedingungen (Wörter): quest_fertig quest_aktiv quest_neu stufe ("quest:0") stufe_ok ein_quest_neu fakt kein_fakt ort von_stunde bis_stunde herzen ("figur:20") brett_fehlt
+# Pflicht-Gespräche für jede Figur mit Herzen: <vorwort><kennung>_talk_h0, _talk_h2, _talk_h4 (fehlen sie, setzt das Werkzeug einen Platzhalter ein)
