@@ -20,10 +20,15 @@ global.mp_grid_scan_fc = -1;   // frame of the last grid scan (mp_grid_flush)
 global.mp_grid_cal     = undefined;
 global.mp_grid_hot_n   = 0;       // hot scans so far (every MP_GRID_HOT_SIG_FRAMES one takes the signatures)
 global.mp_grid_paused  = false;   // game_paused() at the last grid scan check: the end of a pause heats the scan
+global.mp_grid_was_hot = false;   // the last due check was hot: the first cold one takes a closing full scan (mp_grid_scan_due)
+global.mp_grid_full    = 0;       // the scan now due is a full one: 1 closing scan after a hot spell, 2 the day's cross-check
+global.mp_grid_chk_cal = undefined; // CALENDAR.time of the last cross-check (mp_grid_check_due)
+global.mp_grid_mute    = false;   // lab only (mp_lab_grid_check): marks do not heat, so RH1 can show red
 
 #macro MP_GRID_HOT_FRAMES   180  // after a use, interaction, placement or a menu: the grid scan runs every tick for this long (tool swings land late)
 #macro MP_GRID_HOT_SIG_FRAMES 9  // while hot, the object-id and terrain signatures (3 to 5 ms) are taken once per this many frames
 #macro MP_GRID_NET_FRAMES   30   // otherwise it looks once per this many frames: the net for what no hook marked
+#macro MP_GRID_CHECK_HOUR   18   // the day's cross-check runs at the first cold tick from this hour on (S24a)
 #macro MP_STORE_COLD_FRAMES 120  // chests in other rooms: one look at each per this many frames while nothing is marked (30 while hot)
 
 #macro MP_EV_HISTORY 320
@@ -166,8 +171,22 @@ function mp_grid_is_hot() {
     return __mt_runtime().fc < global.mp_grid_hot_to;
 }
 
-// Is the grid scan due this tick? Hot: always (as before). Cold: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use
-// for its own reference pass (half a period apart). A new day (rain, crops, machines) heats it.
+// Grid hooks (S24a, local config key grid_hooks, default on): the scan runs only while a hook heated it (mp_grid_mark), then one closing
+// full scan; once per game day a full cross-check, whose finds are what no hook marked (mp_grid_found). Off: the old cold net.
+function mp_grid_hooks_on() {
+    return __mt_runtime()[$ "grid_hooks"] != false;
+}
+
+// The day's cross-check is due: first cold tick from MP_GRID_CHECK_HOUR on, once per CALENDAR.time.
+function mp_grid_check_due() {
+    if global.mp_grid_chk_cal == CALENDAR.time || CLOCK.time < hours(MP_GRID_CHECK_HOUR) { return false; }
+    global.mp_grid_chk_cal = CALENDAR.time;
+    return true;
+}
+
+// Is the grid scan due this tick? Hot: always (as before). Hooks on: a closing full scan when a hot spell ends, the day's cross-check,
+// else nothing. Hooks off: once per MP_GRID_NET_FRAMES, on a tick the chest scan does not use for its own reference pass (half a period
+// apart). A new day (rain, crops, machines) heats it.
 function mp_grid_scan_due() {
     if global.mp_grid_cal != CALENDAR.time {
         if global.mp_grid_cal != undefined { mp_grid_heat(); }
@@ -176,7 +195,12 @@ function mp_grid_scan_due() {
     var _pz = game_paused();
     if global.mp_grid_paused && !_pz { mp_grid_heat(); } // a menu closed: what it changed is looked at every tick for a while
     global.mp_grid_paused = _pz;
-    if mp_grid_is_hot() { mp_probe("grid_hot_scan"); return true; }
+    if mp_grid_is_hot() { global.mp_grid_was_hot = true; mp_probe("grid_hot_scan"); return true; }
+    if mp_grid_hooks_on() {
+        if global.mp_grid_was_hot { global.mp_grid_was_hot = false; global.mp_grid_full = 1; mp_probe("grid_close_scan"); return true; }
+        if !_pz && mp_grid_check_due() { global.mp_grid_full = 2; return true; }
+        return false;
+    }
     var _p = mp_ticks(MP_GRID_NET_FRAMES);
     if global.mp_store_tc % _p == _p div 2 { mp_probe("grid_net_scan"); return true; }
     return false;
@@ -187,7 +211,40 @@ function mp_grid_scan_due() {
 function mp_grid_flush() {
     if global.mp_grid_scan_fc == __mt_runtime().fc { return; }
     mp_probe("grid_flush");
+    var _cold = mp_grid_hooks_on() && !mp_grid_is_hot() && !global.mp_grid_was_hot;
+    var _s0 = global.mp_ev_seq;
     mp_scan_grid(true);
+    if _cold { mp_grid_found("flush", _s0); } // cold and not closed yet: nothing marked what this scan sends
+}
+
+// The cross-check: a forced full scan of a cold grid; what it sends no hook marked. Also the lab's mp_lab_grid_check.
+function mp_grid_check() {
+    var _tc = get_timer();
+    var _s0 = global.mp_ev_seq;
+    mp_probe("grid_check");
+    mp_scan_grid(true);
+    mp_grid_found("check", _s0);
+    mp_job_done("sg_check", _tc);
+}
+
+// A full scan on a cold grid sent events since mp_ev_seq _s0: those are changes no hook marked (S24a, RH1). Counted in probes
+// grid_unmarked and grid_unmarked_<why>, the first 40 kept in mp_grid_unmarked for the lab, and one log line per find. Each is a finding:
+// a write path of the game that no hook covers.
+function mp_grid_found(_why, _s0) {
+    var _d = global.mp_ev_seq - _s0;
+    if _d <= 0 { return; }
+    mp_probe("grid_unmarked", _d);
+    mp_probe("grid_unmarked_" + _why, _d);
+    var _q = global.mp_ev_queue;
+    var _l = global[$ "mp_grid_unmarked"];
+    if _l == undefined { _l = []; global.mp_grid_unmarked = _l; }
+    var _ks = "";
+    for (var _i = max(0, array_length(_q) - _d); _i < array_length(_q); _i++) {
+        var _k = _q[_i][$ "k"];
+        _ks += " " + string(_k);
+        if array_length(_l) < 40 { array_push(_l, _why + ":" + string(_k) + "@" + string(_q[_i][$ "cx"] ?? _q[_i][$ "tx"]) + "," + string(_q[_i][$ "cy"] ?? _q[_i][$ "ty"])); }
+    }
+    show_debug_message("[MT] grid " + _why + " found " + string(_d) + " change(s) no hook marked:" + _ks);
 }
 
 function mp_scan_grid(_force = false) {
@@ -216,14 +273,17 @@ function mp_scan_grid(_force = false) {
 
     if !_force && !mp_grid_scan_due() { return; }
     mp_job_done("sg_due", get_timer()); // count of scans that ran (the time is 0)
+    var _full = global.mp_grid_full; // 1 closing scan, 2 the day's cross-check (mp_grid_scan_due): all signatures, like _force
+    global.mp_grid_full = 0;
+    if _full == 2 { mp_grid_check(); return; }
 
     // Cold net: the terrain signature (both layers as json, 3 to 4 ms in town) and the check below (2 to 3 ms) take turns, so no tick pays both.
-    var _hot = _force || mp_grid_is_hot();
+    var _hot = _force || _full == 1 || mp_grid_is_hot();
     if !_hot && (global.mp_store_tc div mp_ticks(MP_GRID_NET_FRAMES)) % 2 == 1 { mp_grid_take_terrain(prev, true); return; }
 
     // Usual tick: nothing came or went, so only hit points, chests, crops and terrain can have changed.
     // Hot: the two big signatures (object ids, terrain) only every MP_GRID_HOT_SIG_FRAMES, hit points, chests and crops every tick.
-    var _sig = !_hot || _force || (global.mp_grid_hot_n++ % mp_ticks(MP_GRID_HOT_SIG_FRAMES)) == 0;
+    var _sig = !_hot || _force || _full == 1 || (global.mp_grid_hot_n++ % mp_ticks(MP_GRID_HOT_SIG_FRAMES)) == 0;
     var _tk = get_timer();
     var _kept = !_sig || mp_grid_nodes_kept(prev);
     if _sig { mp_job_done("sg_kept", _tk); }

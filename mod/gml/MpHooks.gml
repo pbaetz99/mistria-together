@@ -30,10 +30,31 @@ function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
     try {
         if (mt_role() == "off") { return; }
         mp_progress_state().dirty[$ _area] = _passes;
-        if (_area == "subs" || _area == "store") { mp_grid_heat(); } // a use, an interaction or crafting: the grid scan looks every tick for a while
+        if (_area != "npcs" && _area != "fscan") { mp_grid_mark(_area); } // a use, interaction, crafting, quest step, animal: the grid scan looks every tick for a while
         mp_probe("hook_" + _area);
         mt_fhn_kick(); // something may have changed hands: her bag and stats go to the host now (MpFarmhandNet.gml)
     } catch (_e) { mp_prog_err("hook_" + _area, _e); }
+}
+
+// The grid may change now (S24a): the grid scan runs every tick for a while (mp_grid_heat), the only way it runs between the day's
+// cross-checks (MpMutations.gml mp_grid_scan_due). _why names the hook in the probes (grid_mark_<why>). Lab: mp_grid_mute drops it (RH1 red).
+function mp_grid_mark(_why) {
+    if (global.mp_grid_mute) { return; }
+    mp_grid_heat();
+    mp_probe("grid_mark_" + _why);
+}
+
+// tool.targets is a filter in the Tool state (AriFsm.gml): every frame of a charge and at the swing that hoes, waters, chops, picks or digs.
+// A charge can outlast the heat of the use that started it (items.use_guard); undefined keeps the cells.
+function mp_hook_tool_targets(_targets, _ctx) {
+    try { if (mt_role() != "off") { mp_grid_mark("tool"); } } catch (_e) { mp_prog_err("hook_tool", _e); }
+    return undefined;
+}
+
+// player.sword_swing_guard: each swing of a combo (grass, weeds, breakables). Only a real false vetoes.
+function mp_hook_sword(_ctx) {
+    try { if (mt_role() != "off") { mp_grid_mark("sword"); } } catch (_e) { mp_prog_err("hook_sword", _e); }
+    return undefined;
 }
 
 // For a scan outside the progress tick (chests, tables): true once per mark pass, then the mark runs down like a poll's.
@@ -294,6 +315,7 @@ function mp_hook_museum(_ctx) { mp_hook_dirty("museum"); }
 
 // animal.heart_points is a filter (Animal.gml add_heart_points top): eating from the manger and petting come through it.
 // The manger content is part of the animal poll; the poll does not look at hearts, so petting only costs one poll.
+// Grazing comes through it too (Animal.feed, then AnimalFsm.gml cleanup_food erases the grass or crop): mp_hook_dirty marks the grid.
 function mp_hook_animal_heart(_amount, _animal) {
     mp_hook_dirty("animals");
     return undefined;
@@ -327,7 +349,7 @@ function mp_hook_menu_closed(_ctx) {
         if (_k == Menu.QuestLog || _k == Menu.Inbox) {
             mp_hook_dirty("quests");
         } else if (_k == Menu.Storage) {
-            mp_grid_heat(); // slots moved in a chest: the last look comes within a few ticks
+            mp_grid_mark("storage"); // slots moved in a chest: the last look comes within a few ticks
             mp_hook_dirty("boxes");
             mp_hook_dirty("museum");
             mp_hook_dirty("seals");

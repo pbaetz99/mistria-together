@@ -59,6 +59,9 @@ function mt_config_ensure_loaded() {
     var _diag = _src[$ "diag_reports"];
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
+    var _grid_hooks = _src[$ "grid_hooks"];
+    if (typeof(_grid_hooks) != "bool") { _grid_hooks = true; } // grid scan only after a hook, cross-check once a day (S24a, MpMutations.gml); false = the old 30-frame net; config key only, no menu row
+
     var _crash_save = _src[$ "crash_save"];
     if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row
 
@@ -71,7 +74,7 @@ function mt_config_ensure_loaded() {
     var _title_art = _src[$ "title_art"];
     if (typeof(_title_art) != "bool") { _title_art = !_lab; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, diag_reports: _diag, title_art: _title_art, crash_save: _crash_save, farmhand: _farmhand };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, diag_reports: _diag, title_art: _title_art, crash_save: _crash_save, farmhand: _farmhand, grid_hooks: _grid_hooks };
     mt_config_put_rules(_cfg, _rules);
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
@@ -94,6 +97,7 @@ function mt_config_ensure_loaded() {
     _rt.diag_reports  = _diag;
     _rt.crash_save    = _crash_save;
     _rt.farmhand      = _farmhand;
+    _rt.grid_hooks    = _grid_hooks;
     _rt.title_art     = _title_art;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);

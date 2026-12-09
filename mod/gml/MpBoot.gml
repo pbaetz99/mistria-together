@@ -142,6 +142,8 @@ function mt_register_callbacks() {
     mmapi_on("dialogue.conversation_finished", mp_hook_conversation); // ConversationDriver.finish_conversation end
     mmapi_guard("crafting.pay_component_costs", mp_hook_craft_guard); // Recipe.gml pay_component_costs top
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
+    mmapi_filter("tool.targets", mp_hook_tool_targets);               // AriFsm.gml Tool state: charge and swing (S24a grid hooks)
+    mmapi_guard("player.sword_swing_guard", mp_hook_sword);           // AriFsm.gml Sword state next_swing() top
     mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_on("save.game_saving", mt_fh_on_saving);  // MpFarmhand.gml: the joiner's figure next to the host's save
