@@ -2596,14 +2596,14 @@ Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot,
 - Nachlauf 09.12.2026 (mit Messung): 4 von 4 grün; Herzpunkte, Gold, Beutel unverändert auf beiden Seiten.
 
 ## Eigener Titel und Splash (Zweig v6/s56-titel, S56)
-Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB5|all> <label>`; Bilder und `ergebnis.txt` landen in `docs/s56/<label>/`. Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
+Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB6|all> <label>`; Bilder und `ergebnis.txt` landen in `docs/s56/<label>/`. Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
 
 ### TB1 Start zeigt Splash, dann Titel mit Logo (und nur einmal je Start)
 - Schritte: Schalter an, Spiel starten, Bilder im Abstand von etwa 0,5 s bis der Titel steht. Danach Continue, in der Welt `mp_lab_to_title`.
 - Erwartet: Reihenfolge Ladebild, Splash (hoechstens 3 s zu sehen), Titel mit eigenem Hintergrund und Logo (Logo-Abstand <= 40). Zurueck auf dem Titel kein zweiter Splash (TB1b).
 
 ### TB2 Taste und Maus beenden den Splash sofort
-- Schritte: Splash abwarten, dann Leertaste (Lauf 1) beziehungsweise Mausklick (Lauf 2).
+- Schritte: Splash abwarten, dann Leertaste (Lauf 1), Mausklick (Lauf 2) beziehungsweise Shift links (Lauf 3: der Weg des Mods allein, das Spiel kennt Shift nicht als Ueberspringen).
 - Erwartet: Titel nach hoechstens 2 s inklusive Bildaufnahme. Gamepad: nicht im Labor pruefbar (kein Pad); derselbe Weg wie die Taste (`gamepad_check_any`), siehe Plan S46.
 
 ### TB3 Schalter aus = Spieltitel
@@ -2617,3 +2617,8 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB5|all> <label>`; Bilde
 ### TB5 Ladezeit bis zum Titel
 - Schritte: je dreimal Spiel ohne Mod (das unveraenderte Archiv des Spiels), Mod mit Schalter aus, Mod mit Schalter an und Splash sofort per Taste uebersprungen. Marken: "Entering main loop" im Spielprotokoll (Engine geladen) und "Co-op button inserted" im Mod-Protokoll (Titel bedienbar).
 - Erwartet: Engine-Zeit mit Mod und Schalter an hoechstens 1 s ueber der ohne Mod; Zeit bis Titel bereit mit Schalter an hoechstens 1 s ueber Schalter aus.
+- Lesart: Der Test wertet den S56-Anteil (Schalter an gegen aus, Splash per Taste uebersprungen; ein echter Start ist bis zu 2,5 s Splash laenger, gewollt). Das Plankriterium gegen ohne Mod wird nur als INFO-Zeile gemeldet: es ist wegen des Basis-Mods nicht erfuellt (Titel ohne Mod nicht gemessen); Planbesitzer entscheidet. Messwerte schwanken mit der Last der anderen Labore (Ausreisser ueber 1 s).
+
+### TB6 Ein Spiel-Update bricht den Titelumbau: Spieltitel statt Absturz
+- Schritte: Das Mod wird mit umbenanntem Feld `skip_in_progress` (Spiel-Update simuliert) eingespielt, einmal mit dem Stand ohne Schutz (`TB6_OLD`, Standard 546d322) und einmal mit dem aktuellen, Spiel starten.
+- Erwartet: alt = rot (Absturzfenster "no such field", Titel nie gebaut); neu = Spieltitel mit Co-op-Knopf, Spiel laeuft, Protokollzeile "the game's title menu changed".

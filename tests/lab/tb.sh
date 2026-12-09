@@ -11,14 +11,17 @@ IMG="python3 -I $HERE/tests/lab/tb_img.py"
 L="${MISTRIA_LAB:?Umgebung des Labors fehlt}"
 CFG="$L/a/data/FieldsOfMistria/mod_data/mistria_together/mistria_together.json"
 MODLOG="$L/a/data/FieldsOfMistria/mod_data/mistria_together/logs/mistria_together.log"
-OUT="$HERE/docs/s56/${2:-run}"; mkdir -p "$OUT"
+OUT="$HERE/docs/s56/${2:-run}"; mkdir -p "$OUT" "$(dirname "$MODLOG")"
 FAILS=0
 now() { date +%s.%N; }
 res() { echo "RESULT $1 $2 $3" | tee -a "$OUT/ergebnis.txt"; [[ "$2" == PASS ]] || FAILS=$((FAILS+1)); }
 cfg() { python3 -I - "$CFG" "$1" <<'PY'
 import json, sys
 p, v = sys.argv[1], sys.argv[2] == "true"
-d = json.load(open(p)); d["title_art"] = v; json.dump(d, open(p, "w"), indent=2)
+import os
+try: d = json.load(open(p))
+except OSError: d = {}   # a fresh lab has no configuration yet
+os.makedirs(os.path.dirname(p), exist_ok=True); d["title_art"] = v; json.dump(d, open(p, "w"), indent=2)
 PY
 }
 start_a() { "$LAB_SH" stop a; sleep 3; T0=$(now); "$LAB_SH" start a >/dev/null; }
