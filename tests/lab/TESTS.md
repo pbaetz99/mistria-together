@@ -2534,3 +2534,63 @@ Skript: `tests/lab/ld1.sh [Läufe]` mit der Laborumgebung (`labguard.sh` prüft 
 - Schritte: nach LD1 zweimal Start bis zum Titel und SIGKILL an die Spiel-PID (kein `Shutdown`), dritter Start, dann `make -C native/shim-spike shim-reset` mit dem `XDG_DATA_HOME` des Labors, vierter Start, SIGTERM.
 - Erwartet: Start 1 und 2 `net=up`, Marker bleibt mit Treffer 0, dann 1; Start 3 `net=inactive`, das Spiel kommt solo bis zum Titel, kein `start` in `fakenet.log`; nach `shim-reset` ist der Marker weg und Start 4 meldet `net=up`, Ende sauber.
 - Ergebnis 08.12.2026: grün (dreimal gelaufen, zuletzt mit Absturzprüfung). Fund daneben: `tools/lab.sh stop` beendet gamescope, nicht das Spiel; das Spiel ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt. Zwei solche Enden unter 120 s schalten den dritten Start auf `inactive`; im Labor deshalb SIGTERM an die Spiel-PID oder den Marker des Labors löschen: `rm -f "$MISTRIA_LAB/a/data/FieldsOfMistria/momi_mp/net.running"` (für S17/S18). `make shim-reset` nur mit gesetztem `XDG_DATA_HOME` des Labors: ohne die Variable meint es den Ordner des echten Spiels.
+
+## Herz-Szenen mit Holen der Partnerin: Stresslauf vor S27 (Spur s27a; Auflage der Gegenprüfung zu Tor E15; Labor 4, Port 7781)
+
+Hintergrund: Nach E15 (b) wird die Partnerin bei jeder Herz-Szene per Teleport in einen Raum mit Dorfbewohnern im Szenen-Zustand geholt; Raumwechsel waren die Absturzstelle des Dorfbewohner-Syncs (`mistria-npcsync-full`), und der Szenen-Teleport (`MpSceneTp.gml`) lief für Herz-Szenen bisher nur mit Laborauslösern. Hier läuft er mit den echten Herz-Szenen (Quest-Bereich-Auslöser des Spiels, `mist run` nie).
+Ablauf je Wiederholung (Skript `tests/lab/hh.py`): Herz-Stufe mit der Konsole `npc set_heart_level <npc> <stufe>`, Quest der Stufe mit `quest start <quest>` (der Brief-Weg über den Brief des Spiels ist derselbe Quest-Bereich-Auslöser; die Quest-Anforderungen der Vorgänger überspringt die Konsole), Szene und Quest beider Seiten zurücksetzen (`mp_lab_unsee`, `mp_lab_qreset`), beide Spiele verbunden, Dorfbewohner-Sync an. Der Auslöser ist der Eintritt der Wartenden in den Quest-Bereich (`goto <raum>`); die Partnerin steht je Fall woanders. Ende der Wiederholung: beide Spiele leben, Szene zu Ende (`sc` leer auf beiden), `seen` und Fakt je nach Fall, Zähler „Running mist scene“ je Seite, Logs beider Seiten ohne neue ERROR-, Absturz- oder Hängerzeile, kein Warten über 60 s ohne Fenster oder Hinweis.
+Bewohner und Quests (aus `fiddle/letters.toml`, `fiddle/quests/heart_quests.toml`): Stufe 2: `hayden` (`a_get_together`, `haydens_house`), `celine` (`the_unusual_seed`, `celines_room`), `reina` (`pie_in_the_sky`, `inn`). Stufe 4: `adeline` (`a_rewarding_choice`, `adelines_office`), `celine` (`water_and_soil`, `celines_room`), `reina` (`shopping_buddy`, `general_store_store`). Stufe 6: `celine` (`a_change_of_greenery`, `celines_room`), `reina` (`farm_fresh_sous_chef`, `inn`), `hayden` (`real_fine_day`, `general_store_store`).
+Gemessen je Wiederholung (vorher und nach der Szene, beide Seiten): Herzpunkte des Bewohners, Gold, Ansehen, Beutel, `seen` und Quest erledigt, dazu die Zähler `ok`, `fails`, `adoptions`, `resets`, `walked_out` aus `mp_lab_npc_stats`. `fails` darf nicht steigen (sonst rot), die Quest muss bei jeder, die die Szene sehen soll, erledigt sein (sonst rot). `ok` ist ein reines Host-Flag (`mp_npc_host_tick`, `MpNpc.gml`): auf der Joinerin steht es immer auf falsch.
+**Nach S27 (Tor E15 b) ändern sich die Erwartungen aller HH-Fälle:** Szene und Holen bleiben gemeinsam (je Seite 1 Lauf, außer „Play alone“), aber `seen`, Quest erledigt und Herzpunkte ändern sich nur bei der Auslösenden (der Wartenden), bei der Partnerin bleiben sie unverändert. Lauf dafür: `HH_RULE=s27 tests/lab/hh.py <Fall>`; ohne die Variable gilt die Regel von heute (beide Seiten gleich). Wer „Auslösende“ ist, legt S27 fest; `hh.py` nimmt die Wartende.
+Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot, bis jede Wiederholung ein Ergebnis hat; Absturz, Hänger und Fehlstart sind rote Fälle mit Log-Auszug im Laufbericht `tests/lab/runs/2026-12-08-s27a.md`.
+
+### HH1a Stufe 2, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Schritte: b auf dem Hof, a betritt den Quest-Bereich; 6 s warten, bei b „Go there“ (E).
+- Erwartet: a Hinweis „Waiting for…“ und läuft frei, b bekommt das Fenster, steht nach „Go there“ frei neben a (nicht im Ausgang), Szene startet auf beiden einmal, beide Spiele leben, keine neue ERROR-Zeile.
+- Ergebnis 08./09.12.2026: 5 von 5 grün (Labor 4, Stand ea4a4aa, zwei echte Spiele, Dorfbewohner-Sync an; hayden, celine, reina; Angebot nach 3,7 bis 4,8 s, Partnerin im selben Raum, Szene 58 bis 72 s, je Seite 1 Lauf). Bericht `tests/lab/runs/2026-12-08-s27a.md`.
+
+### HH1b Stufe 2, b löst aus, Partnerin (a) auf dem Hof, Angebot angenommen
+- Schritte: wie HH1a mit vertauschten Rollen.
+- Erwartet: wie HH1a.
+- Ergebnis 09.12.2026: 5 von 5 grün (wie HH1a mit b als Wartender; Angebot 4,7 bis 4,9 s, Szene 58 bis 75 s).
+- Nachlauf 09.12.2026 mit Messung von Herzpunkten, Gold, Beutel, Sync-Zählern: 3 von 3 grün.
+
+### HH2a Stufe 4, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis 09.12.2026: 5 von 5 grün (adeline, celine, reina; Angebot 3,7 bis 4,9 s, Szene 52 bis 112 s).
+- Nachlauf 09.12.2026 (mit Messung): 3 von 3 grün.
+
+### HH2b Stufe 4, b löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis 09.12.2026: 4 von 5 grün, 1 formal rot: Wiederholung 5 trug eine Zeile des Spiels (`Fish.gml:370`, Angelplatz), keine des Mods; alle anderen Prüfungen jener Wiederholung grün (adeline, celine, reina; Angebot 4,8 s, Szene 54 bis 115 s).
+- Nachlauf 09.12.2026 (mit Messung, `Fish.gml:370` bleibt in `BENIGN`, trat nicht auf): 5 von 5 grün, `fails` 0 vor und nach.
+
+### HH3a Stufe 6, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis 09.12.2026: 4 von 5 grün, 1 formal rot: Wiederholung 3 trug dieselbe Spielzeile `Fish.gml:370`; sonst grün (celine, hayden, reina; Angebot 3,6 bis 4,9 s, Szene 141 bis 219 s).
+- Nachlauf 09.12.2026 (mit Messung): 5 von 5 grün; Belohnung des Spiels (Kirsch-Cobbler, Honig-Curry) kam bei beiden Seiten je einmal, außer Wdh. 4 (nur a).
+
+### HH3b Stufe 6, b löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis 09.12.2026: 5 von 5 grün (Angebot 3,7 bis 4,8 s, Szene 139 bis 218 s).
+- Nachlauf 09.12.2026 (mit Messung): 3 von 3 grün.
+
+### HH4 Partnerin in der Mine (Stufe 4, Auslöser wechselt a/b)
+- Schritte: die Partnerin steht in der Mine (`mp_lab_mine_enter`), die andere betritt den Quest-Bereich; 15 s beobachten.
+- Erwartet: Mine ist eigener Raum je Spieler (Plan, Ausnahmenliste): Angebot erscheint nicht oder nur als Hinweis ohne Knopf, kein Teleport aus der Mine, kein Absturz; die Wartende wird nie festgehalten; nach dem Verlassen der Mine durch die Partnerin gilt HH1.
+- Ergebnis 09.12.2026: 5 von 5 grün: in der Mine kein Angebot (`tp.shown` falsch, 12 s), die Partnerin wird nie bewegt; nach dem Verlassen der Mine Angebot nach 4,8 s, Annahme, Szene auf beiden. Beim ersten Besuch der Mine hielt das Lehrfenster „Tutorial: The Mines“ das Angebot zurück wie jedes Menü.
+- **Nachlauf 09.12.2026: ROT, 6 von 12 grün.** 3 Mal lief die Szene nur bei der Geholten (Wartende über 120 s im Hinweis „Mia is in a cutscene“, danach per Fakt „gesehen“, nie selbst gespielt); 3 Mal kein Angebot in 30 s nach dem Verlassen der Mine (zwei davon vermutlich Lehrfenster). Ohne Mine in keiner von 62 Wiederholungen. Befund für S05/S27 (Live-Code `MpSceneTp.gml`, `MpIntro.gml`), Beleg im Bericht Abschnitt „Nachlauf“, Fotos `docs/v6/s27a/harness2/`.
+
+### HH5 Partnerin im Menü (Stufe 2, Auslöser wechselt a/b)
+- Schritte: die Partnerin hat das Inventar offen (Esc), die andere betritt den Quest-Bereich; 12 s beobachten, dann Menü schließen, auf das Fenster warten, „Go there“.
+- Erwartet: solange das Menü offen ist kein Fenster (`tp.shown` false), nach dem Schließen nach etwa 6 s das Angebot, Annahme wie HH1; kein Absturz.
+- Ergebnis 09.12.2026: 5 von 5 grün: bei offenem Menü kein Fenster (12 s, `tp.shown` falsch), nach dem Schließen Angebot nach 4,8 bis 6,0 s.
+- Nachlauf 09.12.2026 (mit Messung): 5 von 5 grün (1 Wiederholung nicht gewertet: Quest einer anderen Stufe war aktiv geblieben).
+
+### HH6 Angebot abgelehnt („Later“), Partnerin geht danach selbst hin (Stufe 6, Auslöser wechselt a/b)
+- Schritte: wie HH1, aber Esc statt E; 10 s warten (keine Szene, kein Teleport), dann die Partnerin per `goto <raum>` in den Raum der Wartenden.
+- Erwartet: Fenster schließt ohne Sprung, die Szene wartet weiter, nach der Ankunft der Partnerin Start auf beiden einmal.
+- Ergebnis 09.12.2026: 5 von 5 grün: „Later“ gab keinen Sprung und keinen Start, die Wartende wartete weiter, nach `goto` der Partnerin Start auf beiden (Szene 140 bis 218 s).
+- Nachlauf 09.12.2026 (mit Messung): 3 von 3 grün.
+
+### HH7 „Play alone“ der Wartenden (Stufe 4, Auslöser wechselt a/b)
+- Schritte: die Wartende nimmt nach etwa 15 s das Fenster „Play this scene alone?“ mit „Play alone“; die Partnerin bleibt auf dem Hof.
+- Erwartet: Szene läuft nur bei der Wartenden (`Running mist scene` dort 1, bei der Partnerin 0), `seen` und Quest erledigt auf beiden, Herzpunkte vor und nach der Szene gelesen (die Szenen dieser Quests buchen heute keine); kein Absturz, die Partnerin wird nicht geholt.
+- Ergebnis 09.12.2026: 5 von 5 grün: Fenster „Play alone“ nach 8,4 bis 9,5 s, Szene nur bei der Wartenden (1 Lauf, bei der Partnerin 0), `seen` und Quest auf beiden.
+- Nachlauf 09.12.2026 (mit Messung): 4 von 4 grün; Herzpunkte, Gold, Beutel unverändert auf beiden Seiten.
