@@ -119,6 +119,7 @@ function mp_scene_request(_scene) {
         mp_prog_err("scene_gate", _e);
     }
     var _fresh = !mp_scene_played(_scene);
+    var _a0 = MIST.arbitrary_quest_to_progress; // what it was before this request: a late start sends the quest only if it changed meanwhile
     var _ok = mp_scene_start_raw(_scene);
     show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
@@ -126,7 +127,7 @@ function mp_scene_request(_scene) {
         var _qn = (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined);
         // A joiner's seal offering names its quest only after this call returns (obj_seal_tablet.gml:87-88), and her hold drops it
         // (mp_scene_hold_tick): the host, whose world is the truth, has to progress it, so the start goes out one tick later with it.
-        if _qn == undefined && !mp_is_host() { global.mp_scene.late = { sc: _scene, fresh: _fresh }; }
+        if _qn == undefined && !mp_is_host() { global.mp_scene.late = { sc: _scene, fresh: _fresh, a0: _a0 }; }
         else { mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: _qn }); }
         show_debug_message("[MT] scene " + _scene + " starts on both");
     }
@@ -139,7 +140,7 @@ function mp_scene_late_tick() {
     if _l == undefined { return; }
     global.mp_scene.late = undefined;
     var _a = MIST.arbitrary_quest_to_progress;
-    mp_emit_event({ k: "sgo", sc: _l.sc, fresh: _l.fresh, q: (_a != undefined) ? _a.quest_name : undefined });
+    mp_emit_event({ k: "sgo", sc: _l.sc, fresh: _l.fresh, q: (_a != undefined && _a != _l.a0) ? _a.quest_name : undefined });
 }
 
 // "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner is here,

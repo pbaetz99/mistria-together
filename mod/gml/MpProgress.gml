@@ -1057,7 +1057,7 @@ function mp_prog_on_facts(_ev) {
             ARI.proposal_date = CALENDAR.time;
             ARI.wedding_date = CALENDAR.time;
             while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
-            mp_emit_event({ k: "wdd", d: ARI.wedding_date }); // the joiner proposed: she takes this day, birthdays differ per player
+            if mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); } // the joiner proposed: she takes this day, birthdays differ per player
         }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
@@ -1254,7 +1254,7 @@ function mp_prog_adoption_yields(_b) {
         if (_st.animals[$ _key] == mp_prog_bkey(_b) && (_sent == undefined || current_time() - _sent > 15000)) { continue; }
         for (var _gi = 0; _gi < array_length(GAME_STATS.animals); _gi++) {
             var _g = GAME_STATS.animals[_gi];
-            if (_g.idx != _an.idx || _g.source != "adoption" || _g.day != total_days()) { continue; }
+            if (_g[$ "source"] != "adoption" || _g[$ "idx"] != _an.idx || _g[$ "day"] != total_days()) { continue; }
             if (_an.instance != undefined) { instance_destroy(_an.instance); }
             _b.stable.deregister(_an);
             array_delete(GAME_STATS.animals, _gi, 1);

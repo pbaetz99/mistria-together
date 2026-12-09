@@ -321,7 +321,7 @@ function mp_wed_cal_tick() {
     if ANCHOR.get_menu(Menu.Calendar) != _m { global.mp_wed_cal = undefined; return; }
     if _m.text_for_banner != "misc_local/select_your_wedding_day" { global.mp_wed_cal = undefined; return; } // the journal's calendar
     _w.mine = true;
-    if mt_role() == "join" && mp_partner_connected() { _m.close(); }
+    if mt_role() == "join" && mp_partner_connected() && mp_npc_partner_ok() { _m.close(); } // a 5.5.2 host sends no wdd: she keeps her own calendar
 }
 
 // ui.menu_closed for Menu.Calendar: the host's calendar is done (confirmed day, or Escape on the first free day).
@@ -329,7 +329,7 @@ function mp_wed_cal_closed() {
     var _w = global.mp_wed_cal;
     if _w == undefined || !_w.mine { return; }
     global.mp_wed_cal = undefined;
-    if mt_role() == "host" { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
+    if mt_role() == "host" && mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
 }
 
 // Joiner: the host's wedding day, kept and applied as soon as she proposed today (her process_proposal has run), so it lands

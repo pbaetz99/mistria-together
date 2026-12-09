@@ -641,16 +641,18 @@ function mp_scan_animals() {
             if prev == undefined {
                 global.mp_animal_prev[$ key] = mp_animal_snap(an);
             } else if mp_animal_sig(prev) != mp_animal_sig(an) {
-                // A flag goes out only when this side changed it, and hearts with their base: the partner pets while we feed in the same
-                // moment, and each side must keep its own change on top of the other's instead of taking an absolute copy.
+                // The flags always go out absolute (5.5.2 reads ev.pat, ev.eat, ev.out with a dot and throws on a missing one); "ch" names
+                // the ones this side changed, and hearts go with their base: the partner pets while we feed in the same moment, and each
+                // side must keep its own change on top of the other's instead of taking an absolute copy.
                 var _ev = {
                     k: "astate",
                     btlx: b.top_left_x, btly: b.top_left_y, oid: b.object_id, idx: an.idx,
                     hpts: an.heart_points, bh: prev.heart_points, prod: an[$ "production_days"],
+                    pat: an.has_been_pat, eat: an.has_eaten, out: an.has_been_outside, ch: [],
                 };
-                if prev.has_been_pat != an.has_been_pat { _ev.pat = an.has_been_pat; }
-                if prev.has_eaten != an.has_eaten { _ev.eat = an.has_eaten; }
-                if prev.has_been_outside != an.has_been_outside { _ev.out = an.has_been_outside; }
+                if prev.has_been_pat != an.has_been_pat { array_push(_ev.ch, "pat"); }
+                if prev.has_eaten != an.has_eaten { array_push(_ev.ch, "eat"); }
+                if prev.has_been_outside != an.has_been_outside { array_push(_ev.ch, "out"); }
                 global.mp_animal_prev[$ key] = mp_animal_snap(an);
                 mp_emit_event(_ev);
             }
@@ -694,10 +696,14 @@ function mp_apply_animal_state(ev) {
             if an == undefined { continue; }
             if an.idx != ev.idx { continue; }
             // Same action done on both sides at once (both pet, or both feed): its hearts count once, so keep the larger value.
-            var _dup = (ev[$ "pat"] == true && an.has_been_pat) || (ev[$ "eat"] == true && an.has_eaten);
-            if ev[$ "pat"] != undefined { an.has_been_pat     = ev.pat; }
-            if ev[$ "eat"] != undefined { an.has_eaten        = ev.eat; }
-            if ev[$ "out"] != undefined { an.has_been_outside = ev.out; }
+            // "ch" lists what the sender changed; a 5.5.2 sender has none and its flags are all absolute copies.
+            var _ch = is_array(ev[$ "ch"]) ? ev.ch : ["pat", "eat", "out"];
+            var _pat = ev[$ "pat"] != undefined && array_contains(_ch, "pat");
+            var _eat = ev[$ "eat"] != undefined && array_contains(_ch, "eat");
+            var _dup = (_pat && ev.pat == true && an.has_been_pat) || (_eat && ev.eat == true && an.has_eaten);
+            if _pat { an.has_been_pat = ev.pat; }
+            if _eat { an.has_eaten = ev.eat; }
+            if ev[$ "out"] != undefined && array_contains(_ch, "out") { an.has_been_outside = ev.out; }
             // Hearts: his value when we stand on his base; else we gained meanwhile too (pet and feed at once), so add his gain.
             if is_real(ev[$ "hpts"]) {
                 if is_real(ev[$ "bh"]) && an.heart_points != ev.bh {
