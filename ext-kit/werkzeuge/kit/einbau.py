@@ -195,6 +195,9 @@ Diese Datei enthält nur Daten (Bilder, Karten, Texte), kein Programm. Du baust 
 Du brauchst dafür den Mistria-Together-Baukasten (als Werkzeug, nicht zum Bauen) und Python 3.11 oder neuer (Anleitung im Baukasten, Kapitel Voraussetzungen).
 Entpacken musst du diese Datei nicht.
 
+Vertrauen: Szenen, Gespräche und Tabellen in diesem Paket können den Spielstand von euch beiden frei ändern: Gold, Gegenstände, Quests, Beziehungen und
+Weltfakten. Baue nur Pakete von Menschen ein, denen du vertraust. Vor dem Einbau werden deine Spielstände gesichert.
+
 Was passiert: Das Spiel muss zu sein. Deine Spielstände werden vorher gesichert. Das Werkzeug prüft die Datei (nur erlaubte Daten, Prüfsummen), baut
 sie ein (dazu läuft das Programm MOMI wie beim Einrichten von Mistria Together) und stellt den alten Stand zurück, wenn etwas schiefgeht.
 Es wird nichts aus dem Internet geladen. Ein Paket mit .bat, .ps1, .sh, .exe oder Programmcode lehnt das Werkzeug ab.

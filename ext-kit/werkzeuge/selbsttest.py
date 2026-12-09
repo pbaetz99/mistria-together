@@ -52,7 +52,7 @@ def fall_liste():
     def f(regel, name, edits, frag, hinweis=False, lab=False):
         F.append((regel, name, edits, frag, hinweis, lab))
     f("R01", "Name mit Leerzeichen", [("erweiterung.toml", sub(r'name = "slice1"', 'name = "Mein Dorf"'))], "ist nicht erlaubt")
-    for vw in ("s_", "mt_", "mp_", "mt_ext_", "adeline_", "gold_is_", "a_b_", "Mein_dorf_", "mein__dorf_"):
+    for vw in ("s_", "mt_", "mp_", "mt_ext_", "adeline_", "child_0_", "gold_is_", "a_b_", "Mein_dorf_", "mein__dorf_"):
         f("R01", f"Vorwort {vw} ist nicht erlaubt", [("erweiterung.toml", sub(r'praefix = "mt_s1_"', f'praefix = "{vw}"'))], "Vorwort")
     f("R01", "Vorwort ohne Unterstrich", [("erweiterung.toml", sub(r'praefix = "mt_s1_"', 'praefix = "mt_s1"'))], "Vorwort")
     f("R02", "Tabelle mit Syntaxfehler", [("tabellen/figuren.toml", lambda t: t + "\nkaputt = [1, 2\n")], "figuren.toml")
@@ -467,7 +467,7 @@ def einbau_tests(tmp0):
         except Exception as e:
             text = str(e)
         pruefe(titel, erwartet in text and "unerwartet" not in text and sorted(p.name for p in mods.iterdir()) == vor, text[:200])
-    for vw in (b"s", b"s_", b"mt_", b"mt_ext_", b"adeline_", b"mein__dorf_"):
+    for vw in (b"s", b"s_", b"mt_", b"mt_ext_", b"adeline_", b"child_0_", b"mein__dorf_"):
         ablehnen(f"praefix = {vw.decode()} wird beim Einbau abgelehnt", "p-" + vw.decode() + ".zip", lambda e, vw=vw: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml", e[f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml"].replace(b'praefix = "mt_s1_"', b'praefix = "' + vw + b'"')), "Vorwort")
     ablehnen("ERWEITERUNG.json als Liste wird mit deutscher Meldung abgelehnt", "j-liste.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", b"[1, 2]"), "gültigen Namen")
     ablehnen("ERWEITERUNG.json mit Steuerzeichen im Namen wird abgelehnt", "j-name.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", json.dumps({"name": "a\u001b[31mb", "fassung": 1, "pruefsumme": "0" * 12}).encode()), "gültigen Namen")

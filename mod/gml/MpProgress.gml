@@ -1265,7 +1265,7 @@ function mp_prog_adoption_yields(_b) {
             struct_remove(_st.astat, _key);
             struct_remove(_st.apend, _key);
             mp_probe("adoption_yield");
-            show_debug_message("[MT] the host's animal took the last place; my adoption of " + _an.name + " is undone, " + string(_g.cost) + " back");
+            show_debug_message("[MT] the host's animal took the last place; my adoption of " + _an.name + " is undone, " + string(_g[$ "cost"] ?? 0) + " back");
             return true;
         }
     }
