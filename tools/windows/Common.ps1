@@ -164,6 +164,8 @@ function Test-MomiLog($text, $game, [bool]$withExt = $false) {
         if (@($skipped | Where-Object { $_ -like 'mistria_together.*' }).Count -gt 0) { return 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.' }
         if ($installing -cnotcontains 'Multiplayer') { return 'MOMI hat unseren Mod nicht eingebaut.' }
         if ($withExt -and ($installing -cnotcontains 'MistriaTogetherExt')) { return 'MOMI hat das Erweiterungspaket nicht eingebaut.' }
+        # Die Summe muss trotzdem mindestens einen eingebauten Mod nennen (eine Zeile "Installing" kommt vor dem Schreiben).
+        if ([regex]::Match($text, '(\d+) mod\(s\) installed').Groups[1].Value -notmatch '[1-9]') { return 'MOMI meldet keine installierten Mods.' }
         return $null
     }
     # Keine Zeilen je Mod: die Summen.

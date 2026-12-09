@@ -316,23 +316,73 @@ public sealed class UpdateJournalTrustTests
     }
 
     [Fact]
-    public void TheHigherOfTheTwoCountersCountsAndOnlyTheRelayItselfLowersIt()
+    public void OnceTheRelayHasItsOwnCounterTheDataFolderCanNeitherRaiseNorLowerIt()
     {
         using var rig = Rig();
         rig.Store.SetInstalled(new InstalledUpdate(5, "5.0", "a"));
 
-        File.WriteAllText(DataInstalled(rig), "{\"seq\":7,\"version\":\"7.0\",\"id\":\"b\"}"); // a relay up to 5.5.2, in place again, installed something newer
-        Assert.Equal(new InstalledUpdate(7, "7.0", "b"), rig.Store.Installed);
-        File.WriteAllText(DataInstalled(rig), "{\"seq\":1,\"version\":5,\"id\":null}");
-        Assert.Equal(5, rig.Store.InstalledSeq);
-        File.WriteAllText(DataInstalled(rig), "{\"seq\":1e99}");
-        Assert.Equal(5, rig.Store.InstalledSeq);
+        foreach (var text in new[] { "{\"seq\":7,\"version\":\"7.0\",\"id\":\"b\"}", "{\"seq\":1,\"version\":5,\"id\":null}", "{\"seq\":1e99}", "{\"seq\":9223372036854775807}" })
+        {
+            File.WriteAllText(DataInstalled(rig), text);
+            Assert.Equal(new InstalledUpdate(5, "5.0", "a"), rig.Store.Installed);
+        }
 
         rig.Store.SetInstalled(new InstalledUpdate(4, "4.0", "c")); // the relay's own rollback
         Assert.Equal(4, rig.Store.InstalledSeq);
         rig.Store.ClearInstalled();
         Assert.Null(rig.Store.Installed);
         Assert.True(rig.Store.Seeded); // still its own state: a journal in the data folder stays unbelieved
+    }
+
+    [Fact]
+    public void BeforeTheRelayHasItsOwnCounterTheDataFolderCountsAndIsTakenOverOnce()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(DataDir(rig));
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":7,\"version\":\"7.0\",\"id\":\"b\"}"); // Setup, or a relay up to 5.5.2, wrote it
+        Assert.False(rig.Store.Seeded);
+        Assert.Equal(7, rig.Store.InstalledSeq);
+
+        rig.Store.Seed();
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":99}");
+
+        Assert.True(rig.Store.Seeded);
+        Assert.Equal(7, rig.Store.InstalledSeq);
+    }
+
+    [Fact]
+    public async Task AHugeCounterWrittenByAModDoesNotFreezeUpdates()
+    {
+        using var rig = Rig();
+        await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+        UpdateInstaller.MarkDone(rig.Store);
+        await rig.NewInstaller().RecoverAsync(default); // a normal start
+
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":4000000000,\"version\":\"9.9.9\",\"id\":\"\"}");
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(seq: 3, version: "3.0.0"), default);
+
+        Assert.Equal(InstallResult.Installed, outcome.Result);
+        Assert.Equal(3, rig.Store.InstalledSeq);
+    }
+
+    [Fact]
+    public async Task AHugeCounterDoesNotHideARealInterruptedInstall()
+    {
+        using var rig = Rig();
+        await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+        UpdateInstaller.MarkDone(rig.Store);
+        await rig.NewInstaller().RecoverAsync(default);
+        var staged = rig.StageNew(seq: 3, version: "3.0.0");
+        rig.Swap = new FlakySwap { CrashOnCall = 3 };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.NewInstaller().InstallAsync(staged, default));
+
+        File.WriteAllText(DataInstalled(rig), "{\"seq\":4000000000,\"version\":\"9.9.9\",\"id\":\"\"}");
+        await rig.NewInstaller(new FlakySwap()).RecoverAsync(default);
+
+        Assert.Equal("rolled_back", rig.JournalStep()); // not ticked off as done
+        Assert.Equal("new-relay-2", rig.Exe);
+        Assert.Contains("2.0.0", File.ReadAllText(Path.Combine(rig.ModDir, "manifest.json")));
+        Assert.Equal(2, rig.Store.InstalledSeq);
     }
 
     [Fact]

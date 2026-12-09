@@ -45,8 +45,11 @@ public sealed class MomiLogTests
     {
         var log = Foreign + "Installing Multiplayer 5.5.3 ...\n1 mod(s) installed, 1 skipped\n";
         Assert.Null(MomiLog.Check(log, "x"));
-        Assert.Equal(["someone.cooltrees"], MomiLog.ForeignSkipped(log));
     }
+
+    [Fact]
+    public void ALineForOurModWithoutAnInstalledModInTheTotalIsAFailure() =>
+        Assert.Contains("no installed mods", MomiLog.Check("compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n0 mod(s) installed\n", "x")!);
 
     [Fact]
     public void OurModSkippedIsAFailureEvenIfForeignModsWereInstalled()
@@ -54,7 +57,6 @@ public sealed class MomiLogTests
         var log = "Guessed Location: x\n! skipped mod 'mistria_together.multiplayer' v5.5.3: Compile Error\ncompile gate: OK\n" +
             "Installing CoolTrees 1.0 ...\n1 mod(s) installed, 1 skipped\n";
         Assert.Contains("skipped the mod", MomiLog.Check(log, "x")!);
-        Assert.Empty(MomiLog.ForeignSkipped(log));
     }
 
     [Fact]

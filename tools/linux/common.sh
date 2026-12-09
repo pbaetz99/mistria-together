@@ -129,7 +129,9 @@ momi_check() {
     grep -qiE "skipped mod 'mistria_together\." <<<"$t" &&
       { echo 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.'; return; }
     grep -qE '^[[:space:]]*Installing Multiplayer ' <<<"$t" || { echo 'MOMI hat unseren Mod nicht eingebaut.'; return; }
-    [[ $ext != 1 ]] || grep -qE '^[[:space:]]*Installing MistriaTogetherExt ' <<<"$t" || echo 'MOMI hat das Erweiterungspaket nicht eingebaut.'
+    [[ $ext != 1 ]] || grep -qE '^[[:space:]]*Installing MistriaTogetherExt ' <<<"$t" || { echo 'MOMI hat das Erweiterungspaket nicht eingebaut.'; return; }
+    # Die Summe muss trotzdem mindestens einen eingebauten Mod nennen (eine Zeile "Installing" kommt vor dem Schreiben).
+    grep -qE '(^|[^0-9])0*[1-9][0-9]* mod\(s\) installed' <<<"$t" || echo 'MOMI meldet keinen erfolgreichen Einbau.'
     return
   fi
   grep -qE '[0-9]+ mod\(s\) installed, 0*[1-9][0-9]* skipped' <<<"$t" &&
@@ -143,7 +145,7 @@ _f=$'! skipped mod \'a.b\' v1: Compile Error\n'
 [[ -z $(momi_check "$_f$_t, 1 skipped") && $(momi_foreign "$_f$_t") == a.b && -z $(momi_check "$_t") ]] &&
   [[ -n $(momi_check $'! skipped mod \'mistria_together.multiplayer\' v1: x\n'"$_t") && -n $(momi_check $'compile gate: OK\nInstalling Cool 1 ...\n1 mod(s) installed') ]] &&
   [[ -n $(momi_check "$_t" 1) && -z $(momi_check "$_t"$'\nInstalling MistriaTogetherExt 5.5.3 ...' 1) ]] &&
-  [[ -n $(momi_check $'compile gate: OK\n0 mod(s) installed, 1 skipped') ]] || { echo "Selbstprüfung momi_check fehlgeschlagen" >&2; exit 3; }
+  [[ -n $(momi_check $'compile gate: OK\n0 mod(s) installed, 1 skipped') && -n $(momi_check $'compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n0 mod(s) installed') ]] || { echo "Selbstprüfung momi_check fehlgeschlagen" >&2; exit 3; }
 
 # Leer = eingebaut, sonst der Grund (wie Test-MomiLog in Common.ps1).
 momi_why() {

@@ -50,15 +50,12 @@ public sealed class UpdateStore
 
     public long InstalledSeq => Installed?.Seq ?? 0;
 
-    /// <summary>The higher of the two counters: one turned back in the data folder does not let an older signed bundle in again.</summary>
-    public InstalledUpdate? Installed
-    {
-        get
-        {
-            var data = ReadInstalled(InstalledFile);
-            return ReadInstalled(SafeInstalledFile) is { } own && own.Seq >= (data?.Seq ?? 0) ? own : data;
-        }
-    }
+    /// <summary>
+    /// The counter that counts. Once this relay keeps its own (<see cref="Seeded"/>) only that one does: the copy in the data folder can be
+    /// written by any mod, so neither a number turned back nor a huge one there changes anything. Before that the data folder's counts
+    /// (Setup or a relay up to 5.5.2 wrote it, and Setup removes the relay's own counter when it replaces the relay).
+    /// </summary>
+    public InstalledUpdate? Installed => ReadInstalled(Seeded ? SafeInstalledFile : InstalledFile);
 
     InstalledUpdate? ReadInstalled(string path) =>
         ReadJson(path) is { } node && node["seq"] is JsonValue seq && seq.TryGetValue<long>(out var value) && value > 0

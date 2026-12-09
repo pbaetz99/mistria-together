@@ -11,4 +11,5 @@ Check 'keine Zeile zu uns' ($null -ne (Test-MomiLog "compile gate: OK`nInstallin
 Check 'Paket verlangt, fehlt' ($null -ne (Test-MomiLog $t 'x' $true))
 Check 'Paket verlangt, da' ($null -eq (Test-MomiLog "$t`nInstalling MistriaTogetherExt 5.5.3 ..." 'x' $true))
 Check 'Summen ohne Zeilen je Mod' ($null -ne (Test-MomiLog "compile gate: OK`n0 mod(s) installed, 1 skipped" 'x'))
+Check 'Zeile zu uns, Summe null' ($null -ne (Test-MomiLog "compile gate: OK`nInstalling Multiplayer 5.5.3 ...`n0 mod(s) installed" 'x'))
 Write-Host 'momi-foreign-selftest: OK'

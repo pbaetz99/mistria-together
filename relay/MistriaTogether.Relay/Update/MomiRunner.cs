@@ -35,7 +35,7 @@ public static partial class MomiLog
                 : $"MOMI did not find the game (no Guessed Location, no compile gate): it only looks in the usual Steam folders, not in {gameDir}";
         }
         // MOMI skips a mod that does not compile and still prints "compile gate: OK". Judged per mod: only OUR mods count,
-        // a skipped foreign mod of the player is no failure (see ForeignSkipped).
+        // a skipped foreign mod of the player is no failure. The total must still say that something was installed.
         var skipped = SkippedIds(text);
         var installing = InstallingNames(text);
         if (skipped.Count > 0 || installing.Count > 0)
@@ -46,7 +46,7 @@ public static partial class MomiLog
                 return "MOMI reports no installed mods: no line for our mod";
             if (withExt && !installing.Contains("MistriaTogetherExt"))
                 return "MOMI reports no installed mods: no line for the extension package";
-            return null;
+            return AboveZero(ModCount().Match(text).Groups[1].Value) ? null : "MOMI reports no installed mods";
         }
         // No per-mod lines at all: fall back to the totals.
         var count = ModCount().Match(text);
@@ -56,9 +56,6 @@ public static partial class MomiLog
             return "MOMI reports no installed mods";
         return null;
     }
-
-    /// <summary>Ids of mods of other authors that MOMI left out; the caller may mention them, they are no failure.</summary>
-    public static IReadOnlyList<string> ForeignSkipped(string text) => SkippedIds(text).FindAll(id => !IsOurId(id));
 
     static bool IsOurId(string id) => id.StartsWith("mistria_together.", StringComparison.OrdinalIgnoreCase);
 
