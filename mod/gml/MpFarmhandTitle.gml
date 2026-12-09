@@ -16,15 +16,16 @@ global.mp_fht_fhblock = global[$ "mp_fht_fhblock"]; // the loaded save's sidecar
 // ---------------------------------------------------------------- pure
 
 // Her saves for a start, newest first: { path, tag (mt_save_tag), farm (sidecar), name (header) }. The temporary save of this farm and her
-// newest unmarked guest save; a temporary save of another farm, a solo farm, a host save, a backup never.
+// newest unmarked guest save; a temporary save of another farm, a solo farm, a host save, a backup never. No farm (the start as before the
+// figure file, e.g. the switch off on her side): a temporary save counts as the guest save it was before it was marked.
 function mt_fht_pick_saves(_rows, _farm) {
     var _out = { temp: undefined, guest: undefined };
     var _here = is_string(_farm) && _farm != "";
     for (var _i = 0; _i < array_length(_rows); _i++) {
         var _r = _rows[_i];
-        if (_r.tag == "save_tag_temp") {
-            if (_out.temp == undefined && _here && _r.farm == _farm) { _out.temp = { path: _r.path, name: _r.name }; }
-        } else if (_r.tag == "save_tag_guest" && _out.guest == undefined) {
+        if (_r.tag == "save_tag_temp" && _here) {
+            if (_out.temp == undefined && _r.farm == _farm) { _out.temp = { path: _r.path, name: _r.name }; }
+        } else if ((_r.tag == "save_tag_guest" || _r.tag == "save_tag_temp") && _out.guest == undefined) {
             _out.guest = _r.path;
         }
     }

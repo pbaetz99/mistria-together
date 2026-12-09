@@ -24,11 +24,11 @@ test('her saves: the temporary save of this farm and the newest unmarked guest s
     assert.deepEqual(saves(rows), { temp: { path: 't-this', name: 'Mia' }, guest: 'guest' });
 });
 
-test('a temporary save of another farm is never hers here, and none counts without a farm', () => {
+test('a temporary save of another farm is never hers here; without a farm (the start as before) her newest temporary save is her guest save', () => {
     const rows = [row('t-other', 'save_tag_temp', '999'), row('solo', undefined)];
     assert.deepEqual(saves(rows), {});
-    assert.deepEqual(saves([row('t', 'save_tag_temp', '')], ''), {});
-    assert.deepEqual(plain(g.mt_fht_pick_saves([row('t', 'save_tag_temp', FARM)], undefined)), {}); // plain() drops undefined fields
+    assert.deepEqual(plain(g.mt_fht_pick_saves([row('t', 'save_tag_temp', FARM), row('g', 'save_tag_guest')], undefined)), { guest: 't' }); // plain() drops undefined fields
+    assert.deepEqual(plain(g.mt_fht_pick_saves([row('solo', undefined), row('t', 'save_tag_temp', '')], '')), { guest: 't' });
 });
 
 test('known: her temporary save of this farm when it carries the figure\'s name, else New Game filled from the figure', () => {
