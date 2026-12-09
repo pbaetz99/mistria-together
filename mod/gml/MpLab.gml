@@ -378,6 +378,19 @@ function mp_lab_craft(_item, _stale = false) {
     return "crafted";
 }
 
+// The end of a real crafting menu (CraftingMenu.gml:977): pays the recipe, then drains the results into the bag. No check at OK,
+// as a menu that checked before the partner took the ingredient (craft-simultaneous-chest-pay-duplicates-items).
+function mp_lab_craft_menu(_item) {
+    var _id = string_to_item_id(_item);
+    var _m = ANCHOR.get_menu(Menu.Crafting) ?? spawn_crafting_menu(COOKING_UI_DATA, undefined, undefined, ObjectId.AdeptKitchen);
+    _m.item = new LiveItem(_id);
+    _m.item_lists.clear();
+    _m.item_lists.push(List(new LiveItem(_id)));
+    _m.run_post_sequence();
+    _m.close();
+    return "menu crafted";
+}
+
 // A chest in any saved location (mp_lab_chest_get reads only the room the player is in).
 function mp_lab_chest_at(_loc, _cx, _cy) {
     var _g = GRIDS[_loc];
@@ -1734,6 +1747,7 @@ function mp_lab_register() {
 
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
+        mmapi_debug_register_fn("mp_lab_craft_menu", mp_lab_craft_menu, { description: "pay and drain like the end of a crafting menu" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
