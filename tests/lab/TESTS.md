@@ -2534,3 +2534,52 @@ Skript: `tests/lab/ld1.sh [Läufe]` mit der Laborumgebung (`labguard.sh` prüft 
 - Schritte: nach LD1 zweimal Start bis zum Titel und SIGKILL an die Spiel-PID (kein `Shutdown`), dritter Start, dann `make -C native/shim-spike shim-reset` mit dem `XDG_DATA_HOME` des Labors, vierter Start, SIGTERM.
 - Erwartet: Start 1 und 2 `net=up`, Marker bleibt mit Treffer 0, dann 1; Start 3 `net=inactive`, das Spiel kommt solo bis zum Titel, kein `start` in `fakenet.log`; nach `shim-reset` ist der Marker weg und Start 4 meldet `net=up`, Ende sauber.
 - Ergebnis 08.12.2026: grün (dreimal gelaufen, zuletzt mit Absturzprüfung). Fund daneben: `tools/lab.sh stop` beendet gamescope, nicht das Spiel; das Spiel ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt. Zwei solche Enden unter 120 s schalten den dritten Start auf `inactive`; im Labor deshalb SIGTERM an die Spiel-PID oder den Marker des Labors löschen: `rm -f "$MISTRIA_LAB/a/data/FieldsOfMistria/momi_mp/net.running"` (für S17/S18). `make shim-reset` nur mit gesetztem `XDG_DATA_HOME` des Labors: ohne die Variable meint es den Ordner des echten Spiels.
+
+## Herz-Szenen mit Holen der Partnerin: Stresslauf vor S27 (Spur s27a; Auflage der Gegenprüfung zu Tor E15; Labor 4, Port 7781)
+
+Hintergrund: Nach E15 (b) wird die Partnerin bei jeder Herz-Szene per Teleport in einen Raum mit Dorfbewohnern im Szenen-Zustand geholt; Raumwechsel waren die Absturzstelle des Dorfbewohner-Syncs (`mistria-npcsync-full`), und der Szenen-Teleport (`MpSceneTp.gml`) lief für Herz-Szenen bisher nur mit Laborauslösern. Hier läuft er mit den echten Herz-Szenen (Quest-Bereich-Auslöser des Spiels, `mist run` nie).
+Ablauf je Wiederholung (Skript `tests/lab/hh.sh`): Herz-Stufe mit der Konsole `npc set_heart_level <npc> <stufe>`, Quest der Stufe mit `quest start <quest>` (der Brief-Weg über den Brief des Spiels ist derselbe Quest-Bereich-Auslöser; die Quest-Anforderungen der Vorgänger überspringt die Konsole), Szene und Quest beider Seiten zurücksetzen (`mp_lab_unsee`, `mp_lab_qreset`), beide Spiele verbunden, Dorfbewohner-Sync an. Der Auslöser ist der Eintritt der Wartenden in den Quest-Bereich (`goto <raum>`); die Partnerin steht je Fall woanders. Ende der Wiederholung: beide Spiele leben, Szene zu Ende (`sc` leer auf beiden), `seen` und Fakt je nach Fall, Zähler „Running mist scene“ je Seite, Logs beider Seiten ohne neue ERROR-, Absturz- oder Hängerzeile, kein Warten über 60 s ohne Fenster oder Hinweis.
+Bewohner und Quests (aus `fiddle/letters.toml`, `fiddle/quests/heart_quests.toml`): Stufe 2: `hayden` (`a_get_together`, `haydens_house`), `celine` (`the_unusual_seed`, `celines_room`), `reina` (`pie_in_the_sky`, `inn`). Stufe 4: `adeline` (`a_rewarding_choice`, `adelines_office`), `celine` (`water_and_soil`, `celines_room`), `reina` (`shopping_buddy`, `general_store_store`). Stufe 6: `celine` (`a_change_of_greenery`, `celines_room`), `reina` (`farm_fresh_sous_chef`, `inn`), `hayden` (`real_fine_day`, `general_store_store`).
+Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot, bis jede Wiederholung ein Ergebnis hat; Absturz, Hänger und Fehlstart sind rote Fälle mit Log-Auszug im Laufbericht `tests/lab/runs/2026-12-08-s27a.md`.
+
+### HH1a Stufe 2, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Schritte: b auf dem Hof, a betritt den Quest-Bereich; 6 s warten, bei b „Go there“ (E).
+- Erwartet: a Hinweis „Waiting for…“ und läuft frei, b bekommt das Fenster, steht nach „Go there“ frei neben a (nicht im Ausgang), Szene startet auf beiden einmal, beide Spiele leben, keine neue ERROR-Zeile.
+- Ergebnis: kein Ergebnis (rot).
+
+### HH1b Stufe 2, b löst aus, Partnerin (a) auf dem Hof, Angebot angenommen
+- Schritte: wie HH1a mit vertauschten Rollen.
+- Erwartet: wie HH1a.
+- Ergebnis: kein Ergebnis (rot).
+
+### HH2a Stufe 4, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis: kein Ergebnis (rot).
+
+### HH2b Stufe 4, b löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis: kein Ergebnis (rot).
+
+### HH3a Stufe 6, a löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis: kein Ergebnis (rot).
+
+### HH3b Stufe 6, b löst aus, Partnerin auf dem Hof, Angebot angenommen
+- Ergebnis: kein Ergebnis (rot).
+
+### HH4 Partnerin in der Mine (Stufe 4, Auslöser wechselt a/b)
+- Schritte: die Partnerin steht in der Mine (`mp_lab_mine_enter`), die andere betritt den Quest-Bereich; 15 s beobachten.
+- Erwartet: Mine ist eigener Raum je Spieler (Plan, Ausnahmenliste): Angebot erscheint nicht oder nur als Hinweis ohne Knopf, kein Teleport aus der Mine, kein Absturz; die Wartende wird nie festgehalten; nach dem Verlassen der Mine durch die Partnerin gilt HH1.
+- Ergebnis: kein Ergebnis (rot).
+
+### HH5 Partnerin im Menü (Stufe 2, Auslöser wechselt a/b)
+- Schritte: die Partnerin hat das Inventar offen (Esc), die andere betritt den Quest-Bereich; 12 s beobachten, dann Menü schließen, auf das Fenster warten, „Go there“.
+- Erwartet: solange das Menü offen ist kein Fenster (`tp.shown` false), nach dem Schließen nach etwa 6 s das Angebot, Annahme wie HH1; kein Absturz.
+- Ergebnis: kein Ergebnis (rot).
+
+### HH6 Angebot abgelehnt („Later“), Partnerin geht danach selbst hin (Stufe 6, Auslöser wechselt a/b)
+- Schritte: wie HH1, aber Esc statt E; 10 s warten (keine Szene, kein Teleport), dann die Partnerin per `goto <raum>` in den Raum der Wartenden.
+- Erwartet: Fenster schließt ohne Sprung, die Szene wartet weiter, nach der Ankunft der Partnerin Start auf beiden einmal.
+- Ergebnis: kein Ergebnis (rot).
+
+### HH7 „Play alone“ der Wartenden (Stufe 4, Auslöser wechselt a/b)
+- Schritte: die Wartende nimmt nach etwa 15 s das Fenster „Play this scene alone?“ mit „Play alone“; die Partnerin bleibt auf dem Hof.
+- Erwartet: Szene läuft nur bei der Wartenden (`Running mist scene` dort 1, bei der Partnerin 0), `seen` auf beiden, Herzen und Quest auf beiden einmal; kein Absturz, die Partnerin wird nicht geholt.
+- Ergebnis: kein Ergebnis (rot).
