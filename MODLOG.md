@@ -1682,3 +1682,9 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund 5 (Verhalten, keine Änderung): das Laden eines Ohnmacht-Spielstands springt beim Laden auf 10:00, die Rolle ist dann noch aus, wie im Solospiel.
 - deploy.sh: "DEPLOY FEHLGESCHLAGEN" trotz Einbau trat in Labor 5 auf, das zeitweise von drei Spuren zugleich belegt war. Ursache (wahrscheinlich): alle Einbauten schrieben ins selbe `mistria-deploy.log`, ein zweiter Lauf kürzte die Datei, der erste las ein Log mit Lücken ohne Summenzeile. Das Log ist jetzt je Lauf eigen (`mktemp`, Logs über 7 Tage werden gelöscht). Nicht nachgestellt; in Labor 7 allein lief derselbe Befehl mit "DEPLOY OK".
 - Beobachtet: einmaliger Absturz "expired instance" in `obj_pet.gml:647` (Haustier getragen, Labor-Uhrsprung auf 1:55); Absturz im Spielcode, nicht ohne Mod nachgestellt, kein Eingriff.
+
+### 09.12.2026 - stab/5.5 joiner-crash-stale-board-accept (Labor 8)
+- Ursache: Nimmt der Partner einen Brett-Auftrag an, entfernt `mp_prog_board_drop` ihn aus `REQUEST_BOARD`, ein dort offenes Brett-Menue behaelt aber die Zeile und die Annehmen-Schaltflaeche; deren Spiel-Callback (QuestLogMenu.gml:385) ruft `REQUEST_BOARD.remove(find_lazy(...))` ohne Pruefung, `List.remove(-1)` bricht ab.
+- Fix: `mp_prog_board_drop` ruft neu `mp_prog_board_menu_refresh` (MpProgress.gml): ein offenes Quest-Menue ausser dem Tagebuch baut die linke Liste neu wie die eigene Annahme des Spiels, die rechte Seite nur, wenn sie den weggenommenen Auftrag zeigt. Aufrufer von `mp_prog_board_drop`: Partner-Start und Welt-Schnappschuss (beide geprueft, `REQUEST_BOARD.remove` steht im Mod nur dort). Hilfe `mp_lab_board` (open, list, pick) in MpLab.gml.
+- Absturz der Joinerin bei gewoehnlicher Bedienung (zwei am Brett), kein Datenverlust; hotfix=true.
+- Vermutlich mit behoben, nicht eigens geprueft: Tali-/Stillwell-Brett mit veralteter Annahme (Quest-Neustart), gleiche Neuaufbau-Zeile.

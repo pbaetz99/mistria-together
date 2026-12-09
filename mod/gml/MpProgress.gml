@@ -317,6 +317,16 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
 function mp_prog_board_drop(_q) {
     var _rb = (REQUEST_BOARD != undefined) ? REQUEST_BOARD.find_lazy(_q) : undefined;
     if (_rb != undefined) { REQUEST_BOARD.remove(_rb); }
+    mp_prog_board_menu_refresh(_q);
+}
+
+// A board menu open on this side lists the request just dropped, and its Accept callback removes it from the board
+// unchecked (QuestLogMenu.gml:385: List.remove(-1) aborts) and restarts the quest: rebuild the list like the game's own accept does.
+function mp_prog_board_menu_refresh(_q) {
+    var _m = ANCHOR.get_menu(Menu.QuestLog);
+    if (_m == undefined || _m.context == QuestLogContext.Journal || _m.left_scroller == undefined) { return; }
+    if (_m.active_quest == _q) { _m.reset_right_page(); _m.right_scroller = undefined; _m.active_quest = undefined; }
+    _m.setup_left_page(_m.left_scroller.get_current_y());
 }
 
 function mp_prog_on_quest_start(_ev) {

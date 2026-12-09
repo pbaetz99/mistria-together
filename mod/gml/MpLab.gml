@@ -416,6 +416,16 @@ function mp_lab_museum_basket(_name) {
     return _m.left.item_id_quantity(_id);
 }
 
+// The request board menu without walking to the board: "open", "list" (the board's quests), "pick <quest>" (its details on the right, like a click on its row).
+function mp_lab_board(_what, _quest = "") {
+    var _m = ANCHOR.get_menu(Menu.QuestLog);
+    if _what == "open" { if _m == undefined { spawn_request_board_menu(); } return "open"; }
+    if _what == "list" { return REQUEST_BOARD.to_array(); }
+    if _m == undefined { return "no menu"; }
+    if _what == "pick" { REQUEST_BOARD_READ_ENTRIES.insert(_quest); _m.setup_right_page(_quest); return _m.active_quest; }
+    return "unknown";
+}
+
 // Press Donate on the open museum menu: the steps of its tap callback (MuseumDonationMenu.gml:32-47).
 function mp_lab_museum_donate() {
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -1627,6 +1637,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_tibd", mp_lab_tibd, { description: "turn-in box delta on/off (off: act like an older build)" });
         mmapi_debug_register_fn("mp_lab_box_put", mp_lab_box_put, { description: "move items between the bag and a quest turn-in box (negative: back to the bag)" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
+        mmapi_debug_register_fn("mp_lab_board", mp_lab_board, { description: "request board menu: open / list / pick <quest>" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
