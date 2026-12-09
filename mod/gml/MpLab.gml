@@ -448,8 +448,10 @@ function mp_lab_scene(_name) {
 }
 
 // Lab: forget that a scene was played (the lab saves have seen most of them), so it can run again as a first time.
+// The fact goes too (Mist.gml:1222): left at 1, the scene's end writes no change and the other player never adopts it.
 function mp_lab_unsee(_sc) {
     MIST.scene_history.remove(_sc);
+    T2R.write("cutscene_seen_" + _sc, undefined);
     return MIST.scene_history.contains(_sc);
 }
 
