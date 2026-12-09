@@ -376,6 +376,7 @@ function mt_modsave_data(_live = true) {
     if _due != undefined { _d.due = _due; }
     var _es = global[$ "mp_es_extra"]; // the emergency slot's own chests and scenes (MpCrashSave.gml), kept by every later save
     if (is_struct(_es) && _es.ident == mp_ich_save_ident()) { _d.emergency = _es; }
+    mt_fht_side(_d); // her temporary save (temp, farm) or the host's figure files (fh), MpFarmhandTitle.gml
     return _d;
 }
 
@@ -399,6 +400,7 @@ function mt_modsave_load(_data) {
     global.mp_es_extra = is_struct(_es) ? _es : undefined;
     mp_ich_load(_data); // MpChests.gml
     mp_scene_due_load(_data); // MpIntro.gml
+    mt_fht_side_load(_data); // MpFarmhandTitle.gml
     if (is_struct(_es) && mp_is_emergency_path(instance_exists(Game) ? Game.last_serde_path : undefined)) {
         // The slot's own chests and scenes go into the rooms; what the file holds for the last real save stays as it was.
         var _ich = global.mp_ich_saved, _due = global.mp_due_box.saved;
@@ -1019,6 +1021,7 @@ function mt_on_menu_opened(_ctx) {
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded
         mt_fh_reset(); // the figure store belongs to the save that was running (MpFarmhand.gml)
+        mt_fht_reset(); // her temporary save and the creation fill too (MpFarmhandTitle.gml)
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or

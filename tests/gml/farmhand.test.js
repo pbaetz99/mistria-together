@@ -11,7 +11,8 @@ Object.assign(g, {
     json_stringify: JSON.stringify, string_pos: (n, h) => h.indexOf(n) + 1, array_push: (a, v) => a.push(v),
     string_copy: (s, i, n) => s.substr(i - 1, n), struct_remove: (s, k) => delete s[k], int64: (v) => v,
     GAME_VERSION: '1', MT_VERSION: '5.5.0',
-    mt_fhn_on_epoch: () => {}, mt_fhn_reset: () => {}, mt_fhn_copy_rev: (r) => r, // MpFarmhandNet.gml: the transport starts with the epoch, not part of these tests
+    mt_fhn_on_epoch: () => {}, mt_fhn_reset: () => {}, mt_fhn_copy_rev: (r) => r,
+    mt_fht_after_apply: () => false, mt_fht_game_tick: () => {}, mt_fht_once: () => {}, mt_fht_host_unknown: () => undefined, // MpFarmhandTitle.gml // MpFarmhandNet.gml: the transport starts with the epoch, not part of these tests
     string: (v) => String(v), irandom: () => 42, global: {}, string_char_at: (s, i) => s.charAt(i - 1), mp_random_hex: () => 'cafe0001',
 });
 const realSettle = g.mt_fh_settle; // a later test replaces it
@@ -307,6 +308,26 @@ test('H3: a copy whose host did not know who asked is not used up; one it knew i
     assert.equal(g.global.mp_fh_leave, undefined);
 });
 
+test('S49-2b: ask is not used up (the host still chooses); bad ends the session and starts no transport; a seen copy marks her save a visit', () => {
+    let started = 0;
+    Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', show_debug_message: () => {}, mt_fhn_on_epoch: () => { started++; } });
+    g.mt_fh_reset(); g.global.mp_fht_temp = undefined;
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e4', state: 'ask', seen: true } });
+    assert.equal(g.global.mp_fh_ep_applied, undefined);
+    assert.equal(plain(g.global.mp_fh_retry).n, 0);
+    assert.equal(g.global.mp_fht_temp, undefined);
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e5', state: 'bad', seen: true } });
+    assert.equal(g.global.mp_fh_leave, 'fh_leave');
+    assert.equal(started, 0);
+    assert.equal(g.global.mp_fht_temp, undefined);
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e6', state: 'new', seen: true } });
+    assert.equal(started, 1);
+    assert.deepEqual(plain(g.global.mp_fht_temp), { farm: '618' });
+    g.mt_fhn_on_epoch = () => {};
+});
+
 test('H3: after MT_FH_RETRY_MAX asks without a name the epoch is used up and her own figure stays (HS1T)', () => {
     let asked = 0, now = 0;
     Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', mp_ich_save_ident: () => 'x', mp_world_apply_pending: () => false,
@@ -342,10 +363,22 @@ test('H2: on the host a broken entry in the store or the file never throws out o
     g.global.mp_partner = { player_id: 'not hex ../' };
     assert.equal(plain(g.mt_fh_snapshot_part()).seen, false);
     g.global.mp_partner = { player_id: '0123456789abcdef' };
-    g.global.mp_fh_figs = [{ keys: ['c:0123456789abcdef'], sec: { id: { name: 'A' } } }];
+    g.global.mp_fh_figs = [{ keys: ['c:0123456789abcdef'], sec: { id: { name: 'A' } }, cal: 7 }];
+    const realCheck = g.mt_fh_check_now;
+    g.mt_fh_check_now = () => ({ ok: true, warns: [], bad: {} });
     const k = plain(g.mt_fh_snapshot_part());
     assert.equal(k.state, 'known');
     assert.deepEqual(k.fig, { id: { name: 'A' } });
+    assert.equal(k.cal, 7);
+    g.mt_fh_check_now = () => ({ ok: false, warns: [], bad: { id: 'missing birthday' } }); // HS16: a broken figure is not sent
+    const b = plain(g.mt_fh_snapshot_part());
+    assert.equal(b.state, 'bad');
+    assert.equal(b.fig, undefined);
+    g.mt_fh_check_now = realCheck;
+    g.global.mp_partner = undefined;                                   // on the title she is only a title state (MpFarmhandTitle.gml)
+    g.global.mp_title_peer = { player_id: '0123456789abcdef', ti: 1 };
+    assert.equal(plain(g.mt_fh_snapshot_part()).seen, true);
+    g.global.mp_title_peer = undefined;
 });
 
 test('H2: a figure file with broken entries does not count', () => {

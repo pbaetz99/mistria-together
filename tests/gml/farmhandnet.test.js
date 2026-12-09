@@ -8,6 +8,7 @@ const { load, plain } = require('./gml.js');
 const dir = path.join(__dirname, '..', '..', 'mod', 'gml');
 const g = load([path.join(dir, 'MpFarmhand.gml'), path.join(dir, 'MpFarmhandNet.gml')]);
 Object.assign(g, {
+    mt_fht_after_apply: () => false, mt_fht_game_tick: () => {}, mt_fht_once: () => {}, mt_fht_host_unknown: () => undefined, // MpFarmhandTitle.gml
     is_real: (v) => typeof v === 'number', is_array: Array.isArray, abs: Math.abs,
     json_stringify: JSON.stringify, string_pos: (n, h) => h.indexOf(n) + 1, array_push: (a, v) => a.push(v),
     string_copy: (s, i, n) => s.substr(i - 1, n), string: (v) => String(v), string_char_at: (s, i) => s.charAt(i - 1), global: {},
@@ -146,6 +147,7 @@ function world(role = 'host') {
     const w = { fs, now: 0, role, connected: true };
     const g2 = load([path.join(dir, 'MpFarmhand.gml'), path.join(dir, 'MpFarmhandNet.gml')]);
     Object.assign(g2, {
+        mt_fht_after_apply: () => false, mt_fht_game_tick: () => {}, mt_fht_once: () => {}, mt_fht_host_unknown: () => undefined, // MpFarmhandTitle.gml
         is_real: (v) => typeof v === 'number', is_array: Array.isArray, abs: Math.abs, min: Math.min,
         json_stringify: JSON.stringify, string_pos: (n, h) => h.indexOf(n) + 1, array_push: (a, v) => a.push(v),
         string_copy: (s, i, n) => s.substr(i - 1, n), string: (v) => String(v), string_char_at: (s, i) => s.charAt(i - 1), global: {},

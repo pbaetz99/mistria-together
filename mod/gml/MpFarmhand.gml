@@ -995,6 +995,9 @@ function mt_fh_reset() {
     global.mp_fh_leave = undefined;
     global.mp_fh_ident = undefined;
     global.mp_fh_state = { state: "none", stale: false, gen: -1 };
+    global.mp_fht_ask = undefined;     // the host's question and its answers belong to this save (MpFarmhandTitle.gml)
+    global.mp_fht_said_new = {};
+    global.mp_fht_said = {};
     mt_fhn_reset(); // which save her morning figure belongs to (MpFarmhandNet.gml)
 }
 
@@ -1046,6 +1049,7 @@ function mt_fh_notice(_k) {
 // the leave after a bad figure, and the retry of a copy the host made before it knew who asked.
 function mt_fh_tick() {
     if (!mt_fh_enabled()) { return; }
+    mt_fht_game_tick(); // her temporary save loaded alone, the host's question (MpFarmhandTitle.gml)
     var _id = mp_ich_save_ident();
     var _was = global[$ "mp_fh_ident"];
     if (_was != undefined && _id != undefined && _id != _was) { mt_fh_reset(); }
@@ -1082,7 +1086,7 @@ function mt_fh_snapshot_part() {
     var _part = undefined;
     try {
         mt_fh_settle();
-        var _p = global[$ "mp_partner"];
+        var _p = global[$ "mp_partner"] ?? global[$ "mp_title_peer"]; // on the title she says who she is with a title state (MpFarmhandTitle.gml)
         var _stt = global[$ "mp_fh_state"] ?? { state: "none", stale: false, gen: -1 };
         _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? ""), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false };
         var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
@@ -1090,15 +1094,28 @@ function mt_fh_snapshot_part() {
             _part.seen = true;
             var _key = mt_fh_key(_cid);
             var _st = mt_fh_store();
+            var _found = false;
             for (var _i = 0; _i < array_length(_st); _i++) {
                 var _en = _st[_i];
                 if (is_struct(_en) && is_array(_en[$ "keys"]) && is_struct(_en[$ "sec"]) && array_contains(_en.keys, _key)) {
+                    _found = true;
+                    // Checked here too: a broken figure starts no session, and the host learns why (HS16). Unknown names only warn.
+                    var _chk = mt_fh_check_now(_en.sec);
+                    if (!_chk.ok) {
+                        _part.state = "bad";
+                        mt_fht_once("fh_bad_host");
+                        break;
+                    }
+                    if (array_length(_chk.warns) > 0) { mt_fht_once("fh_warn_host"); }
                     _part.state = "known";
                     _part.fig = _en.sec;
+                    _part.cal = _en[$ "cal"]; // her day, for the rest rule (MpFarmhandTitle.gml)
                     _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)
                     break;
                 }
             }
+            if (!_found) { _part.state = mt_fht_host_unknown(_key) ?? _part.state; } // a stored figure nobody plays: the host is asked
+            if (_part.state == "none" && global[$ "mp_fht_fhblock"] == true) { mt_fht_once("fh_none_host"); } // the file of this save is gone
             _part.rev = mt_fhn_copy_rev(_part[$ "rev"]); // and above every part the host took in this epoch
         }
     } catch (_ex) {
@@ -1117,7 +1134,7 @@ function mt_fh_snapshot_apply(_snap) {
     if (!mt_fh_enabled() || mt_role() != "join" || !is_struct(_p) || !is_string(_p[$ "ep"])) { return undefined; } // a joiner only: the fade runs on after a leave
     var _ep = _p.ep;
     if (global[$ "mp_fh_ep_applied"] == _ep) { return undefined; }
-    if (_p[$ "seen"] != true) {
+    if (_p[$ "seen"] != true || _p[$ "state"] == "ask") { // ask: the host still chooses which figure is hers; the next copy tells
         if (global[$ "mp_fh_retry"] == undefined) { global.mp_fh_retry = { n: 0, due: get_timer() + MT_FH_RETRY_US, ep: _ep }; }
         return undefined;
     }
@@ -1126,6 +1143,8 @@ function mt_fh_snapshot_apply(_snap) {
     // Her figure travels to the host (MpFarmhandNet.gml) only once this epoch's figure is hers: after a failed apply the leave that
     // follows (mt_fhn_bye) would send her own figure over the one the host holds.
     global.mp_fhn_j = undefined;
+    if (_p[$ "state"] == "bad") { global.mp_fh_leave = "fh_leave"; return undefined; } // broken at the host: she sends nothing over it
+    if (is_string(_p[$ "farm"]) && _p.farm != "" && string_length(_p.farm) <= MT_FH_STR_MAX) { global.mp_fht_temp = { farm: _p.farm }; } // her save is now a visit
     if (_p[$ "state"] != "known") { mt_fhn_on_epoch(_p); return undefined; } // the host holds none: hers is the first
     if (!is_struct(_p[$ "fig"])) { return undefined; }
     var _r = undefined;
@@ -1139,6 +1158,8 @@ function mt_fh_snapshot_apply(_snap) {
     show_debug_message("[MT] figure from the host: ok=" + string(_r.ok) + " applied=" + string(array_length(_r.applied))
         + " failed=" + string(array_length(_r.failed)) + " warns=" + string(array_length(_r.warns)));
     if (!_r.ok || array_length(_r.failed) > 0) { global.mp_fh_leave = "fh_leave"; return _r; }
+    if (array_length(_r.warns) > 0) { mt_fht_once("fh_warn"); }
+    mt_fht_after_apply(_p); // rest rule and her bed (MpFarmhandTitle.gml)
     mt_fhn_on_epoch(_p);
     if (_p[$ "stale"] == true) { mt_fh_notice("fh_stale"); }
     return _r;

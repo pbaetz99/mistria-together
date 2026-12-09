@@ -59,6 +59,7 @@ value_via_steam        = "via Steam"
 # Tag after the name in Load Game (MpSaves.gml)
 save_tag_host          = "Co-op host"
 save_tag_guest         = "Co-op guest"
+save_tag_temp          = "Co-op visit"
 save_tag_backup        = "Backup"
 save_tag_emergency     = "Emergency"
 
@@ -116,6 +117,19 @@ fh_stale               = "The saved character for this game does not match the w
 
 # Toast when your character from the host's save is damaged and cannot be used: you leave the session (the world copy is still in this game, so do not save it)
 fh_leave               = "Your character from the host's save could not be loaded, so you left the session. Go back to the title screen without saving."
+
+# Her character on the host (MpFarmhandTitle.gml). fh_warn: at the joiner, fh_warn_host: at the host, when names of this game version are missing
+fh_warn                = "Some items or details of your character don't exist in this version of the game, so they were left out."
+fh_warn_host           = "Some items or details of your partner's character don't exist in this version of the game, so they were left out."
+# At the host: the character stored for the partner is damaged, so the partner goes back to the title
+fh_bad_host            = "Your partner's character in this save is damaged, so they couldn't join. Your save hasn't changed."
+# At the host: this save had character files once, but none is there now; the partner joins with the character from their own save
+fh_none_host           = "No character is stored with this save, so your partner joins with the one from their own save."
+# At the joiner: a co-op visit save was loaded outside Co-op
+fh_temp_alone          = "This is a co-op visit save. What you do here alone won't count: when you join again, your character from the host's save is used."
+# At the host: a player he does not know joins while a stored character waits. The options are the characters' names and fh_ask_new
+fh_ask_title           = "A player is joining. Which character is theirs?"
+fh_ask_new             = "A new character"
 
 # Toast when the other player turns in a quest and you get the same rewards ({} = their name)
 quest_loot             = "{} finished a quest. You get the rewards too!"
@@ -255,6 +269,9 @@ title_wait_join = "Looking for the farm..."
 title_joined    = "Your partner joined."
 title_connected = "Connected to your partner's farm."
 title_wait_start = "Connected. Waiting for your partner to start the game..."
+title_fh_wait = "Connected. Getting your character from your partner's save..."
+title_fh_ask = "Connected. Your partner is choosing which character is yours..."
+title_fh_bad = "Your character in your partner's save is damaged, so you can't join. Their save hasn't changed."
 title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
 title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm with Play over Steam ticked. Or untick Play over Steam in Settings > Co-op and use their address."
 

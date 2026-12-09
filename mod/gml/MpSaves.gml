@@ -29,6 +29,7 @@ function mt_save_tag(_data, _cache) {
     if (_id == string(MT_EMERGENCY_IDENT)) { return "save_tag_emergency"; } // MpCrashSave.gml
     var _d = mt_save_sidecar(_data, _cache);
     if (_d == undefined) { return undefined; }
+    if (_d[$ "temp"] == true) { return "save_tag_temp"; } // her temporary save of a host farm (MpFarmhandTitle.gml)
     if (mt_save_adopted(_d)) { return "save_tag_guest"; }
     return (_d[$ "role"] == "host") ? "save_tag_host" : undefined;
 }
@@ -45,10 +46,11 @@ function mt_saves_tagged(_tag) {
     return _out;
 }
 
-// Path of the joiner's newest Co-op guest save, or undefined.
-function mt_saves_newest_guest() {
-    var _guest = mt_saves_tagged("save_tag_guest");
-    return (array_length(_guest) > 0) ? _guest[0].path : undefined;
+// Path of the joiner's start save (docs/PLAN-HOSTSAVE.md 6): her temporary save of the farm _farm, else her newest unmarked Co-op guest
+// save, else undefined. A temporary save of another farm never counts (MpFarmhandTitle.gml).
+function mt_saves_newest_guest(_farm = undefined) {
+    var _s = mt_fht_saves(_farm);
+    return (_s.temp != undefined) ? _s.temp.path : _s.guest;
 }
 
 // The Co-op flow's Load Game list for the host's Continue: the Load menu builds its rows from Setup.load_menu_data
@@ -134,6 +136,7 @@ function mt_farm_lock(_menu) {
             if (_menu.mp_farm == "") { return; } // the host's name is unknown (older build, unreadable copy): leave the field editable
             _menu.ari.farm_name = _menu.mp_farm;
             _menu.farm_field.text_node.set_text(_menu.mp_farm);
+            mt_fht_fill(_menu); // her figure on the host fills and locks the rest (MpFarmhandTitle.gml)
         }
         _menu.farm_field.listen_for_taps(false); // read-only: no pencil, no hover, taps and confirm ignored
         _menu.farm_field.text_node.set_lut(COMMON_LUT, CommonLutIndex.Green);

@@ -8,6 +8,46 @@ function mp_lab_fh2_register() {
     mmapi_debug_register_fn("mp_lab_fh2_flush", mp_lab_fh2_flush, { description: "S49-2a joiner: everything changed goes out now, flag as arg (empty, eod, morn, bye)" });
     mmapi_debug_register_fn("mp_lab_fh2_journal", mp_lab_fh2_journal, { description: "S49-2a host: the journal's save as the game runs it (LOAD_SEQUENCE.start), time until the save ran" });
     mmapi_debug_register_fn("mp_lab_fh2_cost", mp_lab_fh2_cost, { description: "S49-2a: read and stringify time (us) and bytes per section, as her beat pays them" });
+    mmapi_debug_register_fn("mp_lab_fht_break", mp_lab_fht_break, { description: "S49-2b host: break the stored figure of the partner (struct: no pronouns; item: an unknown item name)" });
+    mmapi_debug_register_fn("mp_lab_fht_unbed", mp_lab_fht_unbed, { description: "S49-2b host: take away the bed her stored figure sleeps in" });
+    mmapi_debug_register_fn("mp_lab_fht_state", mp_lab_fht_state, { description: "S49-2b: temporary save mark, fill, question, notices said" });
+}
+
+// Host: her stored entry (the one key there is when the partner is gone), or undefined.
+function mp_lab_fht_entry() {
+    var _st = mt_fh_store();
+    return (array_length(_st) > 0) ? _st[0] : undefined;
+}
+
+function mp_lab_fht_break(_kind) {
+    var _en = mp_lab_fht_entry();
+    if (_en == undefined) { return { ok: false, why: "no figure" }; }
+    if (_kind == "struct") { struct_remove(_en.sec.id, "pronouns"); return { ok: true }; }
+    var _inv = _en.sec.inv.inventory;
+    for (var _i = 0; _i < array_length(_inv); _i++) {
+        if (is_struct(_inv[_i][$ "item"])) { _inv[_i].item.item_id = "mt_lab_no_such_item"; return { ok: true, slot: _i }; }
+    }
+    return { ok: false, why: "empty bag" };
+}
+
+function mp_lab_fht_unbed() {
+    var _en = mp_lab_fht_entry();
+    var _b = (_en != undefined) ? _en.sec[$ "home"][$ "last_bed_used"] : undefined;
+    if (!is_struct(_b)) { return { ok: false, why: "no bed" }; }
+    var _g = GRIDS[try_string_to_location_id(_b.location_id)];
+    var _n = _g.node_parent[_b.ni];
+    if (_n == undefined) { return { ok: false, why: "no object there" }; }
+    var _id = _n.object_id;
+    return { ok: erase_object_node(_g, _b.ni), was: object_id_to_string(_id), loc: _b.location_id, ni: _b.ni };
+}
+
+function mp_lab_fht_state() {
+    var _a = global[$ "mp_fht_ask"];
+    return { temp: global[$ "mp_fht_temp"], fill: is_struct(global[$ "mp_fht_fill"]), fhblock: global[$ "mp_fht_fhblock"], hint: global[$ "mp_fht_hint"],
+             ask: (_a != undefined) ? { open: _a.open, key4: string_copy(_a.key, 1, 4) } : undefined, said: global[$ "mp_fht_said"], said_new: struct_get_names(global[$ "mp_fht_said_new"] ?? {}),
+             bed: ARI.last_bed_used, loc: instance_exists(obj_ari) ? location_id_to_string(CURRENT_LOCATION_ID) : undefined,
+             x: instance_exists(obj_ari) ? obj_ari.x : undefined, y: instance_exists(obj_ari) ? obj_ari.y : undefined,
+             stamina: ARI.get_stamina(), max_stamina: ARI.get_max_stamina(), cal: CALENDAR.time };
 }
 
 function mp_lab_fh2_state() {
