@@ -357,6 +357,7 @@ test('H2: on the host a broken entry in the store or the file never throws out o
     g.mt_fh_reset();
     g.global.mp_fh_figs = [{ name: 'broken' }];                       // no .keys
     g.global.mp_partner = { player_id: '0123456789abcdef' };
+    g.global.mp_fh_loaded = true;                                      // a save without a figure file: none (the bridge until S50)
     const r = plain(g.mt_fh_snapshot_part());
     assert.equal(r.seen, true);
     assert.equal(r.state, 'none');
@@ -379,6 +380,24 @@ test('H2: on the host a broken entry in the store or the file never throws out o
     g.global.mp_title_peer = { player_id: '0123456789abcdef', ti: 1 };
     assert.equal(plain(g.mt_fh_snapshot_part()).seen, true);
     g.global.mp_title_peer = undefined;
+});
+
+test('review 2b F3: a fresh farm (New Game, never loaded) says new, a loaded save without a file says none; the farm is known before the first save', () => {
+    Object.assign(g, { mt_fh_enabled: () => true, mt_fh_settle: () => {}, show_debug_message: () => {}, mp_partner_id: undefined,
+        mmapi_modsave_prefix: (p) => (/game-(\w+)-/.exec(String(p)) ?? [])[1] ?? '', exact_save_path: (id, m) => `/s/game-${id}-autosave.sav`,
+        Game: { last_serde_path: undefined, unique_identifier: 77 }, mp_ich_save_ident: () => '77' });
+    const realLoadAll = g.mt_fh_load_all;
+    g.mt_fh_reset();                                                   // New Game: no save.game_loaded
+    g.global.mp_partner = { player_id: '0123456789abcdef' };
+    const n = plain(g.mt_fh_snapshot_part());
+    assert.equal(n.state, 'new');
+    assert.equal(n.farm, '77');
+    g.mt_fh_load_all = () => [];
+    g.mt_fh_on_loaded({ save_path: '/s/game-77-autosave.sav' });       // the same farm loaded from a file without figure file
+    g.Game.last_serde_path = '/s/game-77-autosave.sav';
+    assert.equal(plain(g.mt_fh_snapshot_part()).state, 'none');
+    g.global.mp_partner = undefined;
+    g.mt_fh_load_all = realLoadAll;
 });
 
 test('H2: a figure file with broken entries does not count', () => {

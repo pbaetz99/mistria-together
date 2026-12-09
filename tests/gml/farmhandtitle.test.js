@@ -71,3 +71,107 @@ test('rest rule: once her day lies before the world\'s, not on the same day, not
     assert.equal(g.mt_fht_behind(undefined, 6 * D, D), false);
     assert.equal(g.mt_fht_behind('3', 6 * D, D), false);
 });
+
+// ---------------------------------------------------------------- the glue (review 2b, F5 to F7): the whole file with stubs for the game
+const glue = () => {
+    const c = load(path.join(__dirname, '..', '..', 'mod', 'gml', 'MpFarmhandTitle.gml'), {
+        global: {}, is_real: (v) => typeof v === 'number', is_array: Array.isArray, show_debug_message: () => {}, mmapi_log_info: () => {},
+        mmapi_log_flush: () => {}, mmapi_log_warn: () => {}, MT_MOD: 'mt', MT_TITLE_POLL_FRAMES: 15, PauseStatus: { CUTSCENE: 1, MENU: 4 },
+        PAUSE_STATUS: 0, has_flag: (v, f) => (v & f) !== 0, hud_should_show: () => true, obj_ari: 1, instance_exists: () => true,
+        ANCHOR: { popup_is_open: () => false, wrap_for_local: (t) => t }, mt_str: (k) => k, mt_role: () => 'host', mt_fh_enabled: () => true,
+        __mt_runtime: () => ({}), mt_fh_store: () => [],
+    });
+    c.opened = 0;
+    c.MultipleChoicePopup = function () { c.opened += 1; this.popup = { close_requested: false }; this.option = () => {}; };
+    return c;
+};
+
+test('F7: her save carries temp and farm, the host\'s save the block fh; a joiner without a temporary save writes neither', () => {
+    const c = glue();
+    const d1 = {}; c.global.mp_fht_temp = { farm: FARM }; c.mt_fht_side(d1);
+    assert.deepEqual(plain(d1), { temp: true, farm: FARM });
+    const d2 = {}; c.global.mp_fht_temp = undefined; c.mt_fht_side(d2);
+    assert.deepEqual(plain(d2), { fh: { v: 1 } });
+    const d3 = {}; c.mt_role = () => 'join'; c.mt_fht_side(d3);
+    assert.deepEqual(plain(d3), {});
+    const d4 = {}; c.mt_role = () => 'host'; c.mt_fh_enabled = () => false; c.mt_fht_side(d4);
+    assert.deepEqual(plain(d4), {});
+});
+
+test('F7: loading her temporary save alone sets the notice; inside the Co-op flow of the title it does not', () => {
+    const c = glue();
+    c.mt_fht_side_load({ temp: true, farm: FARM, fh: { v: 1 } });
+    assert.deepEqual(plain(c.global.mp_fht_temp), { farm: FARM });
+    assert.equal(c.global.mp_fht_hint, true);
+    assert.equal(c.global.mp_fht_fhblock, true);
+    c.__mt_runtime = () => ({ tflow: { role: 'join' } });
+    c.mt_fht_side_load({ temp: true, farm: FARM });
+    assert.equal(c.global.mp_fht_hint, false);
+    c.mt_fht_side_load(undefined);
+    assert.equal(c.global.mp_fht_temp, undefined);
+    assert.equal(c.global.mp_fht_fhblock, false);
+    c.mt_fht_side_load({ temp: true }); // no farm: not a visit save
+    assert.equal(c.global.mp_fht_temp, undefined);
+});
+
+test('F7: the host asks only when a stored figure waits; "a new character" is remembered per key, a picked figure gets the key once', () => {
+    const c = glue();
+    assert.equal(c.mt_fht_host_unknown('c:aa'), undefined);                 // nothing stored: a first join
+    const st = [{ name: 'Mia', keys: ['c:old'] }];
+    c.mt_fh_store = () => st;
+    assert.equal(c.mt_fht_host_unknown('c:aa'), 'ask');
+    assert.equal(c.global.mp_fht_ask.key, 'c:aa');
+    c.mt_fht_ask_answer(0);
+    assert.deepEqual(plain(st[0].keys), ['c:old', 'c:aa']);
+    assert.equal(c.global.mp_fht_ask, undefined);
+    c.mt_fht_ask_answer(0);                                                   // no question open: nothing
+    assert.deepEqual(plain(st[0].keys), ['c:old', 'c:aa']);
+    c.mt_fht_host_unknown('c:bb'); c.mt_fht_ask_answer(-1);
+    assert.equal(c.mt_fht_host_unknown('c:bb'), undefined);
+    st[0].keys = Array.from({ length: 8 }, (_, i) => `c:${i}`);               // a full key list takes no ninth key
+    c.mt_fht_host_unknown('c:cc'); c.mt_fht_ask_answer(0);
+    assert.equal(st[0].keys.length, 8);
+});
+
+test('F5: the host\'s question waits for a scene, a talk or a menu to end; she asks again only every 30 s', () => {
+    const c = glue();
+    c.mt_fh_store = () => [{ name: 'Mia', keys: [] }];
+    c.global.mp_fht_ask = { key: 'c:aa', open: false, popup: undefined };
+    c.PAUSE_STATUS = 1; c.mt_fht_ask_tick(); assert.equal(c.opened, 0);      // scene
+    c.PAUSE_STATUS = 4; c.mt_fht_ask_tick(); assert.equal(c.opened, 0);      // menu
+    c.PAUSE_STATUS = 0; c.hud_should_show = () => false; c.mt_fht_ask_tick(); assert.equal(c.opened, 0); // talk (Mist runs)
+    c.hud_should_show = () => true; c.mt_fht_ask_tick(); assert.equal(c.opened, 1);
+    assert.ok(c.MT_FHT_ASK_AGAIN >= 1800);
+});
+
+test('F6: the host gone while she waits for her character: back to the waiting page, no start', () => {
+    const c = glue();
+    let closed = 0, refreshed = 0;
+    c.mt_status_refresh = () => { refreshed += 1; };
+    const f = { stage: 'fh', popup: { close_requested: false, close: () => { closed += 1; } }, fht: { done: false, d: { act: 'wait' }, fc: 0, asked: false, tries: 0 } };
+    c.__mt_runtime = () => ({ status_data: { state: 'connected', peers: 1 } });
+    c.mt_fht_hello = () => {}; c.mp_dir = () => '/x'; c.file_exists = () => false; c.file_delete = () => {}; c.save_json_file = () => {};
+    c.mt_fht_tick(f);
+    assert.equal(f.stage, 'fh');
+    for (const sd of [undefined, { state: 'error', detail: 'unreachable' }, { state: 'listening', peers: 0 }]) {
+        f.fht.poll = 1; c.__mt_runtime = () => ({ status_data: sd });
+        c.mt_fht_tick(f);
+        assert.equal(f.stage, 'route');
+        assert.equal(f.fht, undefined);
+        f.stage = 'fh'; f.fht = { done: false, d: { act: 'wait' }, fc: 0, asked: false, tries: 0 };
+    }
+    assert.equal(closed, 3);
+    assert.ok(refreshed >= 4);
+    assert.equal(c.mt_fht_linked({ state: 'listening', peers: 2 }), true);
+});
+
+test('F7: after her figure is set the rest rule runs once when her day lies behind; a failing bed does not stop it', () => {
+    const c = glue();
+    let rests = 0;
+    Object.assign(c, { CALENDAR: { time: 6 * 86400 }, days: (n) => n * 86400, ARI: { last_bed_used: undefined } });
+    c.mt_fht_rest = () => { rests += 1; };
+    c.mt_fht_bed = () => { throw new Error('no grid'); };
+    assert.equal(c.mt_fht_after_apply({ cal: 3 * 86400, fig: { home: {} } }), true);
+    assert.equal(c.mt_fht_after_apply({ cal: 6 * 86400 + 5, fig: { home: {} } }), false);
+    assert.equal(rests, 1);
+});

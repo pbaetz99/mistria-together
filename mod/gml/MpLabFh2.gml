@@ -11,6 +11,7 @@ function mp_lab_fh2_register() {
     mmapi_debug_register_fn("mp_lab_fht_break", mp_lab_fht_break, { description: "S49-2b host: break the stored figure of the partner (struct: no pronouns; item: an unknown item name)" });
     mmapi_debug_register_fn("mp_lab_fht_unbed", mp_lab_fht_unbed, { description: "S49-2b host: take away the bed her stored figure sleeps in" });
     mmapi_debug_register_fn("mp_lab_fht_state", mp_lab_fht_state, { description: "S49-2b: temporary save mark, fill, question, notices said" });
+    mmapi_debug_register_fn("mp_lab_fht_checkcost", mp_lab_fht_checkcost, { description: "S49-2b host: time (us) of the check each world copy runs on her stored figure, mean and max of n runs" });
 }
 
 // Host: her stored entry (the one key there is when the partner is gone), or undefined.
@@ -39,6 +40,19 @@ function mp_lab_fht_unbed() {
     if (_n == undefined) { return { ok: false, why: "no object there" }; }
     var _id = _n.object_id;
     return { ok: erase_object_node(_g, _b.ni), was: object_id_to_string(_id), loc: _b.location_id, ni: _b.ni };
+}
+
+function mp_lab_fht_checkcost(_n = 20) {
+    var _en = mp_lab_fht_entry();
+    if (_en == undefined) { return { ok: false, why: "no figure" }; }
+    var _sum = 0, _max = 0;
+    for (var _i = 0; _i < _n; _i++) {
+        var _t = get_timer();
+        mt_fh_check_now(_en.sec);
+        var _d = get_timer() - _t;
+        _sum += _d; _max = max(_max, _d);
+    }
+    return { ok: true, n: _n, mean_us: _sum / _n, max_us: _max };
 }
 
 function mp_lab_fht_state() {

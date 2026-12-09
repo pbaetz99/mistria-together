@@ -7,7 +7,7 @@
 #macro MT_FHT_HELLO_FRAMES 60    // her title state needs about this long to reach the host before she asks for a copy (title tick: every frame)
 #macro MT_FHT_COPY_FRAMES 1500   // a copy that has not come this long after the ask is asked for again (his relay waits 20 s for his game)
 #macro MT_FHT_TRIES 4            // copies she asks for while the host does not know her; then the start as before the figure file (mt_fh_tick asks on)
-#macro MT_FHT_ASK_AGAIN 360      // while the host chooses (ask), a new copy every 6 s
+#macro MT_FHT_ASK_AGAIN 1800     // while the host chooses (ask), a new copy every 30 s (each one costs him a world copy and a check)
 
 global.mp_fht_temp = global[$ "mp_fht_temp"];       // { farm } while the running game is her temporary save of that host farm
 global.mp_fht_fill = global[$ "mp_fht_fill"];       // { id, look } of her figure for the creation of a New Game, set by the title
@@ -164,12 +164,31 @@ function mt_fht_hello() {
     mp_out_commit({ player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, sv: 2, t: global.mp_out_t, ti: 1 }, _sig);
 }
 
+// The relay's last status (MpMenu mt_status_refresh) says the host is there: what the waiting page counts as linked (mt_title_wait_state).
+function mt_fht_linked(_d) {
+    if (!is_struct(_d)) { return false; }
+    var _st = _d[$ "state"], _peers = _d[$ "peers"];
+    return _st == "connected" || (_st == "listening" && mt_is_number(_peers) && _peers > 0);
+}
+
 // Stage "fh" (MpTitle mt_title_tick): say who she is, ask for a new copy, read it, decide. A copy is asked for only once the last ask has
 // been answered (the mark mp_apply_world comes back) or timed out: a queued ask would bring a copy after she has started.
 function mt_fht_tick(_f) {
     var _h = _f.fht;
     if (_f.popup.close_requested) { mt_title_cancel(); return; }
     if (_h.d.act == "bad") { return; }
+    _h.poll = (_h[$ "poll"] ?? 0) - 1;
+    if (_h.poll <= 0) { // the host gone: back to the waiting page, never a start without him
+        _h.poll = MT_TITLE_POLL_FRAMES;
+        mt_status_refresh();
+        if (!mt_fht_linked(__mt_runtime()[$ "status_data"])) {
+            mmapi_log_info(MT_MOD, "title: the link to the host was lost while getting her character, back to waiting");
+            _f.popup.close();
+            _f.fht = undefined;
+            _f.stage = "route"; // mt_title_route sets the role again and opens the waiting page (code and address are known)
+            return;
+        }
+    }
     mt_fht_hello();
     _h.fc += 1;
     var _mark = mp_dir() + "/mp_apply_world";
@@ -287,6 +306,8 @@ function mt_fht_ask_tick() {
         return;
     }
     if (mt_role() != "host" || !instance_exists(obj_ari) || ANCHOR.popup_is_open()) { return; }
+    // Not over a scene, a talk or a menu (Pause.gml, anchor_utils.gml hud_should_show): it waits until he is free.
+    if (!hud_should_show() || has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) || has_flag(PAUSE_STATUS, PauseStatus.MENU)) { return; }
     _a.open = true;
     var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str("fh_ask_title")), undefined);
     var _st = mt_fh_store();

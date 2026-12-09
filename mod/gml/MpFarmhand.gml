@@ -995,6 +995,7 @@ function mt_fh_reset() {
     global.mp_fh_leave = undefined;
     global.mp_fh_ident = undefined;
     global.mp_fh_state = { state: "none", stale: false, gen: -1 };
+    global.mp_fh_loaded = false;       // the running game came from a save file (mt_fh_on_loaded); a New Game did not
     global.mp_fht_ask = undefined;     // the host's question and its answers belong to this save (MpFarmhandTitle.gml)
     global.mp_fht_said_new = {};
     global.mp_fht_said = {};
@@ -1020,6 +1021,7 @@ function mt_fh_on_saving(_ctx) {
 function mt_fh_on_loaded(_ctx) {
     mt_fh_reset();                        // a new epoch and an empty store for every load
     global.mp_fh_ident = mp_ich_save_ident();
+    global.mp_fh_loaded = true;
     if (!mt_fh_enabled()) { return; }
     try {
         var _c = mt_fh_load_all(_ctx.save_path);
@@ -1088,7 +1090,9 @@ function mt_fh_snapshot_part() {
         mt_fh_settle();
         var _p = global[$ "mp_partner"] ?? global[$ "mp_title_peer"]; // on the title she says who she is with a title state (MpFarmhandTitle.gml)
         var _stt = global[$ "mp_fh_state"] ?? { state: "none", stale: false, gen: -1 };
-        _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? ""), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false };
+        // A New Game has no save path yet: the farm is the save it will be written to (SerdeUtils.gml exact_save_path).
+        _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? exact_save_path(Game.unique_identifier, false)), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false };
+        if (_part.state == "none" && global[$ "mp_fh_loaded"] != true) { _part.state = "new"; } // a fresh farm: nothing of hers to carry over
         var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
         if (mt_fh_valid_cid(_cid)) {
             _part.seen = true;
