@@ -1359,7 +1359,16 @@ function mp_prog_home_poll() {
     _st.home = _sig;
 }
 
-function mp_prog_on_home(_ev) {
+// The house polls on their own for the ticks the other polls wait (her world copy not applied yet, her rolled day). A baseline is
+// taken at once: a change before the first due poll would be the baseline.
+function mp_prog_home_tick(_st) {
+    mp_prog_home_scalars(_st);
+    if (_st.home == undefined) { mp_prog_guarded("home", mp_prog_home_poll); return; }
+    mp_prog_run(_st, 6, "home", mp_prog_home_poll);
+}
+
+// _own: her own event, replayed onto a world copy (mp_world_replay_own): the data only, she saw it happen when she bought it.
+function mp_prog_on_home(_ev, _own = false) {
     var _was = mp_prog_home_state(); // for the toast and the new look (MpHousing.gml)
     if (_ev.fx && FARM_EXPANDED != true) {
         expand_farm();
@@ -1370,7 +1379,7 @@ function mp_prog_on_home(_ev) {
     if (_ev[$ "vr"] != undefined) { DECOR.variant = _ev.vr; } // the outside is drawn at the next room entry (Decor.gml:458)
     DECOR.wallpapers = deserialize_wallpapers(_ev.wp);
     DECOR.floorings = deserialize_floorings(_ev.fl);
-    mp_housing_on_home(_was, _ev); // toast, recipe scroll, wallpaper and flooring of the room you stand in
+    if !_own { mp_housing_on_home(_was, _ev); } // toast, recipe scroll, wallpaper and flooring of the room you stand in
     mp_progress_state().home = json_stringify(mp_prog_home_state());
 }
 
@@ -1543,13 +1552,19 @@ function mp_progress_tick() {
     mp_hook_install(); // per object instance, see MpHooks.gml
     mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
-    if (!_st.ready) { return; }
+    if (!_st.ready) {
+        // Her save already holds the host's world: a house change before her copy is applied (menus open) goes out now, or the
+        // copy's re-baseline (mp_progress_snapshot_apply) takes it as the host's state and it never leaves her.
+        if (global.mp_world_adopted) { _st.tc += 1; mp_prog_home_tick(_st); }
+        return;
+    }
     _st.tc += 1;
     mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
     mp_prog_guarded("renown", function() { mp_prog_num_tick("r"); });
     // Her rolled day (MpDay.gml:85) or own pass-out waits for the host world: its newborns, mangers and
     // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
     if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) {
+        mp_prog_home_tick(_st); // her house is not a local guess: a purchase now must reach the host
         mp_prog_fact_abort(_st);
         mp_prog_dirty_clear(_st);
         return;

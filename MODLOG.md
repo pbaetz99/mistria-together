@@ -1688,3 +1688,8 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Fix: `mp_prog_board_drop` ruft neu `mp_prog_board_menu_refresh` (MpProgress.gml): ein offenes Quest-Menue ausser dem Tagebuch baut die linke Liste neu wie die eigene Annahme des Spiels, die rechte Seite nur, wenn sie den weggenommenen Auftrag zeigt. Aufrufer von `mp_prog_board_drop`: Partner-Start und Welt-Schnappschuss (beide geprueft, `REQUEST_BOARD.remove` steht im Mod nur dort). Hilfe `mp_lab_board` (open, list, pick) in MpLab.gml.
 - Absturz der Joinerin bei gewoehnlicher Bedienung (zwei am Brett), kein Datenverlust; hotfix=true.
 - Vermutlich mit behoben, nicht eigens geprueft: Tali-/Stillwell-Brett mit veralteter Annahme (Quest-Neustart), gleiche Neuaufbau-Zeile.
+
+### 09.12.2026 - stab/5.5 house-upgrade-lost-when-joiner-world-apply-pending (Labor 10)
+- Ursache (zwei Stellen): (1) Eine Joinerin mit aufgeschobener Weltkopie ueberschreibt beim Anwenden Haus und Hof mit dem aelteren Stand des Hosts (Kopf `home_upgrade`, `upper_floor`, ...), `mp_world_replay_own` spielte nur Gitterereignisse nach, nicht ihr `p_hm`. (2) Vor der ersten Kopie (`_st.ready` false) und waehrend `mp_resync_wait` lief der Haus-Abgleich gar nicht: der Kauf erzeugte kein Ereignis, die Neu-Basis in `mp_progress_snapshot_apply` hielt ihn fuer den Hoststand.
+- Fix: `mp_world_replay_own` wendet eigene `p_hm` ueber dem Ack nach dem Kopf an (`mp_prog_on_home(ev, true)`, nur Daten, kein Toast, keine Rezeptrolle); neu `mp_prog_home_tick` laeuft auch vor der ersten Kopie (nur wenn `mp_world_adopted`) und waehrend des Wartens auf die Kopie.
+- Absturz kein, Datenverlust ja (bezahlter Ausbau ohne Wirkung); hotfix=true.
