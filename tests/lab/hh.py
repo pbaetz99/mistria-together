@@ -17,7 +17,9 @@ T = os.path.join(ROOT, "tools", "lab.sh")
 OUT = os.environ.get("OUT", os.path.join(LAB, "s27a-out"))
 PHOTOS = os.environ.get("PHOTOS", "")
 BENIGN = ("steam.rs:46",  # the lab has no Steam: every start logs this line
-          "Fish.gml:370")  # the game's own fish spawner on an evening farm (seen once, HH2b 5): not the mod
+          "Fish.gml:370")  # the game's own fish spawner (HH2b 5 at 7:55pm, HH3a 3 at 12:00pm); the same line stands in tests/lab/runs/2026-12-06-spiel-mine.md:127 without the mod involved
+# After S27 (Tor E15 b) values and flags change only for the triggering player (the waiting one): HH_RULE=s27 expects exactly that. "heute" = both sides alike.
+RULE = os.environ.get("HH_RULE", "heute")
 BAD = re.compile(r"ERROR|panic|assert|crash|Location database mismatch|lost our path|unhandled|runtime error", re.I)
 NPCS = {  # tier -> (npc, quest, room, scene)
     2: [("hayden", "a_get_together", "haydens_house", "hayden_two_hearts"),
@@ -94,6 +96,14 @@ def log_since(inst, off):
 
 def alive():
     return all(sh(T, "win", i).stdout.strip() for i in "ab")
+
+
+def snap(i, npc, quest, sc):
+    """What a scene can change: hearts of the villager, gold, renown, bag, scene and quest flags, and the villager sync counters."""
+    r = {"hp": (call(i, "mp_lab_npc", npc) or {}).get("hp"), "bag": sorted(call(i, "mp_lab_bag") or [])}
+    r.update({k: v for k, v in (call(i, "mp_lab_story", sc, quest, "", "") or {}).items() if k in ("gold", "renown", "seen", "done")})
+    r["st"] = {k: v for k, v in (call(i, "mp_lab_npc_stats") or {}).items() if k in ("ok", "fails", "adoptions", "resets", "walked_out")}
+    return r
 
 
 def where(i):
@@ -198,7 +208,7 @@ def poll(fn, secs, step=1.0):
     return None
 
 
-def scene_end(sc, solo_side=None, limit=240):
+def scene_end(sc, solo_side=None, limit=420):
     """Click through the lines until no scene runs on either side. Hang = no line counter change on a running side for 60 s."""
     t0, last, tn = time.time(), None, time.time()
     while time.time() - t0 < limit:
@@ -237,6 +247,10 @@ def run_rep(case, n, ctx):
             raise Fail("Spiel weg vor der Wiederholung")
         h = clock_h("a")
         if h is not None and (h >= 20 or h < 6.5):
+            # never jump the clock through a running scene: the day ends under it and the game dies in Std.gml:496 (seen 09.12.2026 on b after a red rep left a scene open)
+            if poll(lambda: not intro("a").get("sc") and not intro("b").get("sc"), 90) is None:
+                res["abort"] = True
+                raise Fail("Szene läuft noch vor dem Tageswechsel (kein Uhrsprung)")
             next_day()
         # reset: both on the farm, scene and quest forgotten, hearts and quest set up
         for i in "ab":
@@ -247,7 +261,8 @@ def run_rep(case, n, ctx):
                 raise Fail("Hof nicht erreicht bei " + i)
             call(i, "mp_lab_unsee", sc)
             call(i, "mp_lab_fact_write", "cutscene_seen_" + sc, 0, "native")  # a stale 1 hides the arrival of the fact the partner adopts the scene from
-            call(i, "mp_lab_qreset", quest)
+            for q in sorted({x[1] for t in NPCS.values() for x in t if x[0] == npc}):  # a quest of another tier left active by an aborted rep would fire its own scene in the same room
+                call(i, "mp_lab_qreset", q)
         for i in "ab":
             cmd(i, "npc set_heart_level %s %d" % (npc, tier))
         cmd("a", "quest start " + quest)
@@ -257,8 +272,8 @@ def run_rep(case, n, ctx):
             time.sleep(1)
         else:
             raise Fail("Quest nicht aktiv auf beiden")
-        res["hearts"] = [(call(i, "mp_lab_npc", npc) or {}).get("hp") for i in "ab"]
-        stats0 = (call("b", "mp_lab_npc_stats") or {})
+        before = {i: snap(i, npc, quest, sc) for i in "ab"}
+        res["hearts"] = [before[i]["hp"] for i in "ab"]
         # the partner's place
         if ppos == "mine":
             call(p, "mp_lab_mine_enter"), call(p, "mp_lab_god", "true")
@@ -282,8 +297,11 @@ def run_rep(case, n, ctx):
             tp = pres(p)
             res["offer_in_mine"] = {"shown": tp.get("shown"), "open": tp.get("open")}
             res["partner_loc_after"] = where(p).get("loc")
+            res["mine_pause"] = where(p).get("pause")  # != 0: the first-visit tutorial popup of the mine is open and holds the offer back like any menu
             if res["partner_loc_after"] != loc_p0:
                 res["note"] = "Partnerin wurde in der Mine bewegt"
+            photo("%s-mine-%d" % (case, n + 1), p) if res["mine_pause"] else None
+            settle(p)
             call(p, "mp_lab_god", "false")
             if not go(p, "farm"):
                 raise Fail("Partnerin kommt nicht aus der Mine")
@@ -298,7 +316,9 @@ def run_rep(case, n, ctx):
         t_off = poll(lambda: (pres(p).get("open")), 30)
         res["t_offer_s"] = None if t_off is None else round(t_off, 1)
         if t_off is None:
-            raise Fail("kein Angebot bei der Partnerin (tp.open nie wahr in 30 s)")
+            t_late = poll(lambda: pres(p).get("open"), 90)  # does it come at all? (a hang is no offer for 120 s)
+            res["late_offer_s"] = None if t_late is None else round(30 + t_late)
+            raise Fail("kein Angebot bei der Partnerin in 30 s (%s)" % ("kommt nach %s s" % res["late_offer_s"] if t_late is not None else "auch nach 120 s nicht"))
         if ctx["first"]:
             photo("%s-angebot" % case, p, w)
         if act == "accept":
@@ -331,7 +351,10 @@ def run_rep(case, n, ctx):
         want = [w] if act == "alone" else ["a", "b"]
         t_st = poll(lambda: all(intro(i).get("sc") for i in want), 40)
         if t_st is None:
-            raise Fail("Szene startet nicht in 40 s (%s)" % {i: intro(i).get("sc") for i in "ab"})
+            seen_at40 = {i: intro(i).get("sc") for i in "ab"}
+            t_late = poll(lambda: all(intro(i).get("sc") for i in want), 80)  # does the waiting side start later, or is it stuck (hang = 120 s)?
+            res["late_start_s"] = None if t_late is None else round(40 + t_late)
+            raise Fail("Szene startet nicht in 40 s (%s; %s)" % (seen_at40, "später nach %s s" % res["late_start_s"] if t_late is not None else "auch nach 120 s nicht"))
         res["t_start_s"] = round(t_st, 1)
         if act != "alone":
             wa, wp = where(w), where(p)
@@ -345,17 +368,27 @@ def run_rep(case, n, ctx):
         res["t_scene_s"] = round(scene_end(sc, w if act == "alone" else None), 1)
         for i in "ab":
             settle(i)
-        # result: seen on both, the scene ran once where it should, nothing new in the logs
+        # result: seen and quest done where the rule says, the scene ran once where it should, nothing new in the logs
+        mine = {w} if RULE == "s27" else {"a", "b"}  # who must have seen the scene and finished the quest
         for i in "ab":
             for _ in range(15):  # the scene reaches the other side as a fact: allow the next send interval
                 s = call(i, "mp_lab_story", sc, quest, "", "") or {}
-                if s.get("seen"):
+                if bool(s.get("seen")) == (i in mine):
                     break
                 time.sleep(1)
-            if not s.get("seen"):
-                raise Fail("Szene nicht als gesehen gebucht bei " + i)
-            if not s.get("done"):
-                res.setdefault("note", "Quest nicht erledigt bei " + i)
+            if bool(s.get("seen")) != (i in mine):
+                raise Fail("Szene bei %s %sgesehen gebucht" % (i, "nicht " if i in mine else ""))
+            if i in mine and not s.get("done"):
+                raise Fail("Quest nicht erledigt bei " + i)
+        time.sleep(8)  # hearts and gold reach the other side with the next send interval
+        after = {i: snap(i, npc, quest, sc) for i in "ab"}
+        res["delta"] = {i: {"hp": after[i]["hp"] - before[i]["hp"], "gold": after[i]["gold"] - before[i]["gold"],
+                            "bag": [x for x in after[i]["bag"] if x not in before[i]["bag"]] + ["-" + x for x in before[i]["bag"] if x not in after[i]["bag"]]} for i in "ab"}
+        res["npc_st"] = {i: [before[i]["st"], after[i]["st"]] for i in "ab"}
+        if RULE == "s27" and res["delta"][p]["hp"] != 0:
+            raise Fail("Herzpunkte der Partnerin änderten sich nach S27-Regel: %s" % res["delta"][p]["hp"])
+        if RULE != "s27" and after["a"]["hp"] != after["b"]["hp"]:
+            res.setdefault("note", "Herzpunkte beider Seiten verschieden: %s/%s" % (after["a"]["hp"], after["b"]["hp"]))
         runs = {i: sum(1 for l in log_since(i, offs[i]) if "Running mist scene: " + sc in l) for i in "ab"}
         res["runs"] = runs
         exp = {w: 1, p: 0} if act == "alone" else {"a": 1, "b": 1}
@@ -367,8 +400,9 @@ def run_rep(case, n, ctx):
                     res.setdefault("log_hits", []).append("%s: %s" % (i, l.strip()[:200]))
         if res.get("log_hits"):
             raise Fail("neue Fehlerzeilen im Log")
-        st1 = call("b", "mp_lab_npc_stats") or {}
-        res["npc_fails"] = [stats0.get("fails"), st1.get("fails")]
+        for i in "ab":  # the villager sync must not have failed during the scene (fails is a counter of failed rows)
+            if (after[i]["st"].get("fails") or 0) > (before[i]["st"].get("fails") or 0):
+                raise Fail("Bewohner-Sync fails gestiegen bei %s: %s -> %s" % (i, before[i]["st"].get("fails"), after[i]["st"].get("fails")))
         if not alive():
             raise Fail("Spiel weg nach der Wiederholung")
         res["result"] = "PASS"
@@ -376,6 +410,9 @@ def run_rep(case, n, ctx):
         res["result"] = "FAIL"
         res["why"] = str(e)
         res["alive"] = alive()
+        for i in "ab":
+            res["intro_" + i] = {k: v for k, v in intro(i).items() if v not in (None, "", False)}
+            res["tp_" + i] = pres(i)
         for i in "ab":
             res.setdefault("log_tail_" + i, [l.strip()[:200] for l in log_since(i, offs[i]) if l.strip()][-8:])
         photo("%s-rot-%d" % (case, n + 1), "a", "b")
@@ -397,6 +434,9 @@ def main():
         if r["result"] == "FAIL" and not r.get("alive", True):
             print("Spiel gestorben: Lauf abgebrochen", flush=True)
             sys.exit(3)
+        if r.get("abort"):
+            print("Szene offen: Lauf abgebrochen (Labor neu starten)", flush=True)
+            sys.exit(4)
 
 
 if __name__ == "__main__":
