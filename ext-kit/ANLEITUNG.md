@@ -809,7 +809,7 @@ Das Werkzeug macht vier Schritte:
 Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten, doppelklickt darauf 'Erweiterung-vom-Partner-einbauen' und wählt die Datei aus. Entpacken muss sie nichts.
 ```
 
-Die `.zip` enthält **nur Daten** (Tabellen, Texte, deine Bilder und Karten): einen Ordner `paket`, `ERWEITERUNG.json`, `SHA256SUMS.txt` und `LIES-MICH.txt`. Sie enthält **keine Programme** und **keine Dateien aus dem Spiel**. Das Werkzeug prüft das vor dem Packen.
+Die `.zip` enthält **nur Daten** (Tabellen, Texte, deine Bilder und Karten): einen Ordner `paket`, `ERWEITERUNG.json`, `SHA256SUMS.txt` und `LIES-MICH.txt`. Sie enthält **keine Programme** und **keine Bilder aus dem Spiel**. Das Werkzeug vergleicht vor dem Packen jedes Bild mit den Spielbildern (Texte und Karten prüft es nicht gegen das Spiel: schreibe sie selbst). Bilder werden beim Packen auf die reinen Bilddaten gekürzt: Texte, Pfade und Programmnamen, die dein Zeichenprogramm hineingeschrieben hat, kommen nicht mit. Auch die Zeitstempel in der `.zip` sind fest.
 
 **Dein Partner baut ein:** Er hat auch den Baukasten (nur dafür, nicht zum Bauen). Er doppelklickt auf `Erweiterung-vom-Partner-einbauen.bat` und wählt die `.zip` aus. (Die Datei auf das Symbol zu ziehen geht nicht: Sonderzeichen im Dateinamen würde Windows vorher auswerten.)
 
@@ -817,7 +817,8 @@ Das Werkzeug prüft dabei streng:
 
 - Es sind nur Daten erlaubt. Dateien wie `.bat`, `.ps1`, `.sh`, `.exe`, `.gml`, `.py` werden abgelehnt.
 - Der entpackte Inhalt darf höchstens 200 MB groß sein und höchstens 5000 Einträge haben.
-- Die Prüfsummen müssen stimmen. Format und Namen in `ERWEITERUNG.json` und `paket.toml` müssen zum Baukasten passen.
+- Die Prüfsummen müssen stimmen. Format und Namen in `ERWEITERUNG.json` und `paket.toml` müssen zum Baukasten passen. Die Paket-Prüfsumme und die Kennung rechnet dein Werkzeug aus dem Inhalt selbst neu; stimmen sie nicht, wird nichts eingebaut.
+- Die `.zip` darf höchstens 204 MB groß sein, und kein Bild darf größere Maße als 8192 x 8192 Pixel haben.
 - Das Paket darf nur an den Orten Dateien haben, die das Bauwerkzeug selbst füllt. `manifest.json` schreibt dein Werkzeug neu, nie das fremde Paket.
 
 Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Paket-Prüfsumme ...) eingebaut."
@@ -955,10 +956,10 @@ Wenn etwas nicht klappt und du nicht weiterkommst:
 
 ```
 [OK] Fehlerbericht: ...\Fehlerbericht-<Zeit>.zip
-Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Person, die dir den Baukasten gegeben hat.
+Er enthält nur Protokolle und keine Spielstände; Heimordner und Benutzername sind unkenntlich gemacht. Das Protokoll von MOMI nennt aber deinen Spielordner und die Namen deiner anderen Mods: schau vor dem Versenden kurz in die Datei. Schicke sie an die Person, die dir den Baukasten gegeben hat.
 ```
 
-Du kannst die Datei ohne Sorge schicken. Sie enthält keine Spielstände, und dein Benutzername und die Ordnerpfade sind unkenntlich gemacht.
+Die Datei enthält keine Spielstände, und dein Benutzername und dein Heimordner sind unkenntlich gemacht. Das Protokoll von MOMI nennt trotzdem den Spielordner und die Liste deiner anderen Mods: öffne die `.zip` vor dem Versenden und sieh dir `momi-log.txt` an.
 
 **So erkennst du, dass es geklappt hat**
 Im Arbeitsordner liegt `Fehlerbericht-<Zeit>.zip`.
@@ -1153,7 +1154,7 @@ regeln = [{ wenn = { stufe_ok = "mt_s1_herbs" }, gespraech = "mt_s1_herbs_turn_i
 
 - Plan: nach Stunde `ab` sortiert, `punkt` Punkt des Ortes, `innen = true` Haus (Figur unsichtbar), `weg` Zwischenpunkte auf dem Weg in diesen Eintrag, je Zeile optional `ort`. Zwischen zwei Orten verschwindet die Figur an der Tür.
 - Gespräche (T2): `<praefix><fid>_talk_h0|h2|h4` je Herzstufe, `<praefix>gift_<art>` bei Geschenken.
-- `regeln`: die erste, deren `wenn` zutrifft, ersetzt das Herzgespräch. `danach` (nach dem Gespräch beim Sprecher): `starte = [Quests]`, `weiter = Quest` (nächste Stufe, wenn sie erfüllt ist), `fakt = [Fakten]`.
+- `regeln`: die erste, deren `wenn` zutrifft, ersetzt das Herzgespräch. `danach` (nach dem Gespräch beim Sprecher): `starte = [Quests]`, `weiter = Quest` (nächste Stufe, wenn sie erfüllt ist), `fakt = [Fakten]`. Fakten, die ein Paket setzt (hier, bei `ziele` und bei `fertig_fakt`), müssen mit dem Vorwort (`praefix`) deiner Erweiterung beginnen. Andere ignoriert das Spiel und schreibt eine Zeile ins Protokoll: ein Paket vom Partner darf keine Fakten des Spiels setzen. Bei Briefen gilt für `anzahl` 1 bis 99.
 
 ### laeden.toml (Läden)
 

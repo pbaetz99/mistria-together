@@ -1,7 +1,7 @@
 """Einbauen in das Spiel (Ausprobieren), Weitergeben, Entfernen, Spielstände, Fehlerbericht, Einrichten.
 Regeln: Spiel muss zu sein; vor jedem Einbau werden die Spielstände gesichert; schlägt MOMI fehl, wird der alte Stand zurückgestellt;
 nichts wird gelöscht (das Alte wandert in einen Sicherungsordner außerhalb von mods); kein Download."""
-import hashlib, json, os, re, shutil, stat, subprocess, sys, time, tomllib, zipfile
+import getpass, hashlib, json, os, re, shutil, stat, subprocess, sys, time, tomllib, zipfile
 from pathlib import Path
 
 from . import bauen, bild, pruefen, spiel
@@ -15,6 +15,8 @@ ERLAUBTE_DATEIEN = {"manifest.json", "BAUKASTEN.txt"}
 MAX_PAKET_BYTES = 200 * 1024 * 1024
 MAX_RAND_BYTES = 1024 * 1024          # Platz für ERWEITERUNG.json, Prüfsummen, LIES-MICH
 MAX_EINTRAEGE = 5000
+MAX_ZIP_BYTES = MAX_PAKET_BYTES + 4 * MAX_RAND_BYTES      # Größe der .zip selbst (Deflate macht Unzusammendrückbares nur minimal größer)
+MAX_BILD_PIXEL = 64 * 2**20                               # 8192 x 8192: ein PNG mit größeren Maßen im Kopf lässt MOMI oder das Spiel hängen
 PAKET_ROOT_DATEIEN = {"ERWEITERUNG.json", "SHA256SUMS.txt", "LIES-MICH.txt"}
 # Ausführbares darf in keinem Weitergabe-Paket stecken, egal wo (das Paket besteht nur aus Daten)
 AUSFUEHRBAR = {".bat", ".cmd", ".ps1", ".sh", ".exe", ".com", ".vbs", ".js", ".lnk", ".dll", ".msi", ".scr", ".py", ".gml", ".so", ".dylib"}
@@ -62,6 +64,14 @@ def paket_erlaubt(ordner):
             gruende.append(f"{rel}: Dieser Ort ist in einer Erweiterung nicht erlaubt (Programmcode und fremde Ordner gehören nicht hinein)")
         elif p.suffix.lower() not in ERLAUBTE_ENDUNGEN:
             gruende.append(f"{rel}: Dateityp '{p.suffix}' ist nicht erlaubt")
+        elif p.suffix.lower() == ".png":
+            try:
+                with open(p, "rb") as f:
+                    k = bild.kopf(f.read(64))
+                if k["breite"] * k["hoehe"] > MAX_BILD_PIXEL:
+                    gruende.append(f"{rel}: das Bild ist mit {k['breite']} x {k['hoehe']} Pixeln zu groß (erlaubt: {MAX_BILD_PIXEL // 2**20} Millionen Pixel)")
+            except bild.PngFehler:
+                gruende.append(f"{rel}: keine gültige PNG-Datei")
     if gesamt > MAX_PAKET_BYTES:
         gruende.append(f"das Paket ist mit {gesamt // 2**20} MB größer als erlaubt ({MAX_PAKET_BYTES // 2**20} MB)")
     return gruende
@@ -206,6 +216,14 @@ def keine_spielbilder(paket, o):
                       + "\nSpielbilder werden nicht weitergegeben. Verweise stattdessen per Kennung auf das Spielbild oder zeichne ein eigenes.")
 
 
+def _eintrag(z, name, daten):
+    """Schreibt einen Eintrag mit festem Zeitstempel und festen Rechten: die Änderungszeit der Dateien des Autors gehört nicht ins Paket."""
+    info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    z.writestr(info, daten.encode("utf-8") if isinstance(daten, str) else daten)
+
+
 def weitergeben(a, o):
     b = pruefen.pruefen(o)
     if b.fehler:
@@ -225,13 +243,19 @@ def weitergeben(a, o):
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(r["paket"].rglob("*")):
             if p.is_file():
-                rel = f"{ordnername}/paket/{EXT_MOD_NAME}/" + str(p.relative_to(r["paket"])).replace("\\", "/")
-                z.write(p, rel)
-                summen.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  paket/{EXT_MOD_NAME}/" + str(p.relative_to(r["paket"])).replace("\\", "/"))
+                rel = str(p.relative_to(r["paket"])).replace("\\", "/")
+                daten = p.read_bytes()
+                if p.suffix.lower() == ".png":
+                    try:
+                        daten = bild.bereinigt(daten)           # keine Angaben des Autors (Texte, Pfade, Programm) im Paket
+                    except bild.PngFehler as e:
+                        raise Abbruch(f"Das Bild {rel} lässt sich nicht für die Weitergabe vorbereiten: {e}")
+                _eintrag(z, f"{ordnername}/paket/{EXT_MOD_NAME}/{rel}", daten)
+                summen.append(f"{hashlib.sha256(daten).hexdigest()}  paket/{EXT_MOD_NAME}/{rel}")
         info = {"name": r["name"], "fassung": r["fassung"], "pruefsumme": r["pruefsumme"], "mod_min": ki.get("mod_min", "0.0.0"), "kit_format": ki.get("kit_format", 1)}
-        z.writestr(f"{ordnername}/ERWEITERUNG.json", json.dumps(info, indent=2) + "\n")
-        z.writestr(f"{ordnername}/SHA256SUMS.txt", "\n".join(sorted(summen)) + "\n")
-        z.writestr(f"{ordnername}/LIES-MICH.txt", HANDOVER_README.format(name=r["name"], fassung=r["fassung"], summe=r["pruefsumme"], mod_min=info["mod_min"]))
+        _eintrag(z, f"{ordnername}/ERWEITERUNG.json", (json.dumps(info, indent=2) + "\n").encode())
+        _eintrag(z, f"{ordnername}/SHA256SUMS.txt", ("\n".join(sorted(summen)) + "\n").encode())
+        _eintrag(z, f"{ordnername}/LIES-MICH.txt", HANDOVER_README.format(name=r["name"], fassung=r["fassung"], summe=r["pruefsumme"], mod_min=info["mod_min"]))
     ok(f"Fertig: {zp}")
     say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten, doppelklickt darauf 'Erweiterung-vom-Partner-einbauen' und wählt die Datei aus. Entpacken muss sie nichts.")
     return 0
@@ -243,6 +267,8 @@ def entpacke_sicher(zp, ziel):
     erlaubte Orte (paket/<Mod>/..., ERWEITERUNG.json, SHA256SUMS.txt, LIES-MICH.txt), keine ausführbare Datei. Beim Schreiben wird die Grenze je Byte erzwungen.
     Gibt den Ordner der Paketwurzel zurück."""
     ziel = Path(ziel)
+    if Path(zp).stat().st_size > MAX_ZIP_BYTES:
+        raise Abbruch(f"Dieses Paket wird nicht eingebaut: Die Datei ist größer als erlaubt ({MAX_ZIP_BYTES // 2**20} MB).")
     with zipfile.ZipFile(zp) as z:
         infos = z.infolist()
         if len(infos) > MAX_EINTRAEGE:
@@ -308,6 +334,11 @@ def paket_info(wurzel, paket):
         raise nein("fiddle/mt_ext/paket.toml fehlt oder ist unlesbar.")
     if kopf.get("format") != 1 or kopf.get("name") != info["name"]:
         raise nein("paket.toml passt nicht zu ERWEITERUNG.json (Format oder Name).")
+    # Beide Angaben werden neu gerechnet: SHA256SUMS.txt liegt im selben Paket und schützt nur vor Übertragungsfehlern. Die Kennung geht ins Spiel
+    # (Gleichheitsprüfung der beiden Mitspielenden), ein Paket darf sich also nicht mit fremdem Inhalt unter einer anderen Kennung ausgeben.
+    summe = bauen.pruefsumme(paket)
+    if info["pruefsumme"] != summe or kopf.get("kennung") != summe:
+        raise nein("Der Inhalt passt nicht zur angegebenen Prüfsumme und Kennung (ERWEITERUNG.json, paket.toml). Das Paket wurde nach dem Bauen verändert oder stammt nicht aus diesem Baukasten.")
     return info
 
 
@@ -340,7 +371,7 @@ def einbauen(a, o):
     else:
         for z in sp_datei.read_text(encoding="utf-8").splitlines():
             h, _, rel = z.partition("  ")
-            if not rel.startswith("paket/") or ".." in rel.split("/"):
+            if not rel.startswith("paket/") or ".." in rel.split("/") or "\\" in rel:
                 fehlerhaft.append(rel or z)
                 continue
             gelistet.add(rel)
@@ -395,9 +426,16 @@ def staende(a, o):
 
 # ---------- Fehlerbericht ----------
 def _anonym(text):
-    h = str(Path.home())
-    text = text.replace(h, "~").replace(h.replace("\\", "/"), "~")
-    return re.sub(r"(?i)(users[\\/])[^\\/\s]+", r"\1<Name>", text)
+    """Heimordner und Benutzername unkenntlich machen: auch in Python-Meldungen (dort stehen Pfade mit doppelten Rückstrichen), auf anderen Laufwerken,
+    in \\\\?\\-Pfaden und unter /run/media. Ein Pfadbestandteil, der dem Namen gleicht (Groß/Klein egal), wird zu <Name>."""
+    text = text.replace("\\\\", "\\")
+    heim = str(Path.home())
+    for h in {heim, heim.replace("\\", "/"), heim.replace("/", "\\")}:
+        text = re.sub(re.escape(h), "~", text, flags=re.I)
+    namen = {n for n in (getpass.getuser(), Path(heim).name) if n and len(n) > 1}
+    for n in sorted(namen, key=len, reverse=True):
+        text = re.sub(r"(?i)(?<=[\\/])" + re.escape(n) + r"(?=[\\/\s'\"]|$)", "<Name>", text)
+    return re.sub(r"(?i)((?:users|home|media)[\\/])[^\\/\s'\"]+", r"\1<Name>", text)
 
 
 def fehlerbericht(a, o):
@@ -410,7 +448,8 @@ def fehlerbericht(a, o):
             if p.exists():
                 z.writestr(n, _anonym(p.read_text(encoding="utf-8", errors="replace")))
     ok(f"Fehlerbericht: {ziel}")
-    say("Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Person, die dir den Baukasten gegeben hat.")
+    say("Er enthält nur Protokolle und keine Spielstände; Heimordner und Benutzername sind unkenntlich gemacht. Das Protokoll von MOMI nennt aber deinen Spielordner und die Namen deiner anderen Mods: "
+        "schau vor dem Versenden kurz in die Datei. Schicke sie an die Person, die dir den Baukasten gegeben hat.")
     return 0
 
 
