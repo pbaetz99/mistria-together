@@ -2,7 +2,7 @@
 # S24a Regression Sofort-Sync des Rasters (P3/P4-Art, Truhe CA-Art): eine Änderung auf der einen Seite über den Spielweg (use_item, interact,
 # Truhenmenü schließen) ist auf der anderen Seite da; je Fall die Zeit in ms (Schleife über den Debug-Agenten, etwa 0,1 bis 0,2 s genau).
 # Fälle je Richtung (b→a, a→b): hacken, gießen, Truhe setzen, Truhe füllen (Menü offen, Slot setzen, Menü zu), Truhe aufheben.
-# Grün: jeder Fall kommt binnen LIMIT ms (Vorgabe 3000; erwartet unter 1000) an und auf der ändernden Seite blieb grid_unmarked 0.
+# Grün: jeder Fall kommt binnen LIMIT ms (Vorgabe 3000; erwartet unter 1000) an und auf beiden Seiten blieb grid_unmarked 0.
 # Voraussetzung: Labor läuft, beide auf dem Hof (das Skript geht hin), Mod mit S24a. Exit 0 grün, 1 rot.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,7 +24,7 @@ for dir in "b a" "a b"; do
   set -- $dir; S=$1 R=$2
   clear_dialogs; mm a mp_lab_goto_name farm >/dev/null; mm b mp_lab_goto_name farm >/dev/null; sleep 4; clear_dialogs
   mm "$S" mp_lab_find_field 4 >/dev/null; sleep 2 # S steht am Feld (wie rh1.sh)
-  mm "$S" mp_lab_grid_check reset >/dev/null
+  mm a mp_lab_grid_check reset >/dev/null; mm b mp_lab_grid_check reset >/dev/null
   mm "$S" mp_lab_give basic_wood_chest_light 1 >/dev/null
   w="$(mm "$S" mp_lab_where)"; L="$(jq -r .loc <<<"$w")"; PX=$(($(jq -r .tx <<<"$w") / 2)); PY=$(($(jq -r .ty <<<"$w") / 2))
   # zwei freie Kacheln (16 px = 2x2 Zellen) im Umkreis: eine ungehackte (Boden 1) zum Hacken, eine leere für die Truhe
@@ -65,7 +65,10 @@ for dir in "b a" "a b"; do
   sleep 1; clear_dialogs; mm "$S" mp_lab_chest_set "$CX" "$CY" 0 "" 0 >/dev/null; mm "$S" mp_lab_interact "$KX" "$KY" >/dev/null; sleep 1; "$T" key "$S" Escape >/dev/null 2>&1; sleep 2; clear_dialogs
   t0=$(ms); mm "$S" mp_lab_use_item pick_axe_worn "$KX" "$KY" >/dev/null
   res "$S→$R Truhe aufheben" "$(wait_for "$R" '.object | test("chest") | not' "$L" "$CX" "$CY" "$t0")"
-  sleep 4; u="$(mm "$S" mp_lab_grid_check now | jq -r '.unmarked // "busy"')"
-  [[ "$u" == 0 ]] && echo "PASS $S grid_unmarked 0" || { echo "FAIL $S grid_unmarked $u ($(mm "$S" mp_lab_grid_check | jq -c .list))"; RC=1; }
+  sleep 4
+  for i in "$S" "$R"; do # beide Seiten: die empfangende wendet die Ereignisse an (Echo wäre ein Fund)
+    u="$(mm "$i" mp_lab_grid_check now | jq -r '.unmarked // "busy"')"
+    [[ "$u" == 0 ]] && echo "PASS $i grid_unmarked 0" || { echo "FAIL $i grid_unmarked $u ($(mm "$i" mp_lab_grid_check | jq -c .list))"; RC=1; }
+  done
 done
 exit "$RC"

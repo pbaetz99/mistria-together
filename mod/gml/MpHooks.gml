@@ -26,11 +26,14 @@ function mp_prog_ev_probe(_s0, _label) {
 
 // ---------------------------------------------------------------- marks
 
-function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
+// _grid false: the mark comes from the partner's event (no grid write here, MpProgress.gml mp_prog_qc).
+function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES, _grid = true) {
     try {
         if (mt_role() == "off") { return; }
         mp_progress_state().dirty[$ _area] = _passes;
-        if (_area != "npcs" && _area != "fscan") { mp_grid_mark(_area); } // a use, interaction, crafting, quest step, animal: the grid scan looks every tick for a while
+        // only areas with a write path into the grid: a use or interaction (subs), crafting (store), a quest step (QuestLog.gml:117 erases
+        // objects), an animal (grazing erases grass), home decor (floor, upgrade). Museum, seals, boxes: no grid write; the chest menu marks itself.
+        if (_grid && (_area == "subs" || _area == "store" || _area == "quests" || _area == "animals" || _area == "home")) { mp_grid_mark(_area); }
         mp_probe("hook_" + _area);
         mt_fhn_kick(); // something may have changed hands: her bag and stats go to the host now (MpFarmhandNet.gml)
     } catch (_e) { mp_prog_err("hook_" + _area, _e); }
@@ -39,7 +42,8 @@ function mp_hook_dirty(_area, _passes = MP_HOOK_PASSES) {
 // The grid may change now (S24a): the grid scan runs every tick for a while (mp_grid_heat), the only way it runs between the day's
 // cross-checks (MpMutations.gml mp_grid_scan_due). _why names the hook in the probes (grid_mark_<why>). Lab: mp_grid_mute drops it (RH1 red).
 function mp_grid_mark(_why) {
-    if (global.mp_grid_mute) { return; }
+    var _m = global.mp_grid_mute; // lab: true mutes all, a string "tool,subs" the named hooks
+    if (_m == true || (is_string(_m) && string_pos("," + _why + ",", "," + _m + ",") > 0)) { return; }
     mp_grid_heat();
     mp_probe("grid_mark_" + _why);
 }
@@ -55,6 +59,27 @@ function mp_hook_tool_targets(_targets, _ctx) {
 function mp_hook_sword(_ctx) {
     try { if (mt_role() != "off") { mp_grid_mark("sword"); } } catch (_e) { mp_prog_err("hook_sword", _e); }
     return undefined;
+}
+
+// spells.cast_done (Spells.gml cast_spell end, also the pinned-spell key without a menu): Growth levels crops, grass, trees and bushes
+// around, SummonRain waters the whole grid (Weather.gml water_all). FireBreath mows while fire_breath_time (frames) runs: heated that long too.
+function mp_hook_spell(_spell) {
+    try {
+        if (mt_role() == "off") { return; }
+        mp_grid_mark("spell");
+        if (_spell == Spell.FireBreath && !(global.mp_grid_mute == true)) {
+            global.mp_grid_hot_to = max(global.mp_grid_hot_to, __mt_runtime().fc + max(0, ARI.fire_breath_time) + MP_GRID_HOT_FRAMES);
+        }
+    } catch (_e) { mp_prog_err("hook_spell", _e); }
+}
+
+// game.room_transition_pre (Taxi.gml taxi_player, still in the old room): a full scan sends what changed here since the last one, so a
+// change no hook marked is not lost with the room's baseline; on a cold grid each hit counts as a find (mp_grid_found "leave").
+function mp_hook_room_leave(_ctx) {
+    try {
+        if (mt_role() == "off" || mp_local_only() || CURRENT_LOCATION_ID == LocationId.Dungeon || !mp_grid_hooks_on()) { return; }
+        mp_grid_flush("leave");
+    } catch (_e) { mp_prog_err("hook_room_leave", _e); }
 }
 
 // For a scan outside the progress tick (chests, tables): true once per mark pass, then the mark runs down like a poll's.

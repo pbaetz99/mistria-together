@@ -60,7 +60,7 @@ function mt_config_ensure_loaded() {
     if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
 
     var _grid_hooks = _src[$ "grid_hooks"];
-    if (typeof(_grid_hooks) != "bool") { _grid_hooks = true; } // grid scan only after a hook, cross-check once a day (S24a, MpMutations.gml); false = the old 30-frame net; config key only, no menu row
+    if (typeof(_grid_hooks) != "bool") { _grid_hooks = true; } // grid scan only after a hook, cross-check every 10 s and on leaving a room (S24a, MpMutations.gml); false = the old 30-frame net; config key only, no menu row
 
     var _crash_save = _src[$ "crash_save"];
     if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row

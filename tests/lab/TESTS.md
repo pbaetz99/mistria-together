@@ -2653,16 +2653,28 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB8|all> <label>`; Bilde
 
 ## Raster: Haken statt Abfrage (S24a; Zweig v6/s24a-raster, Labor 6, Port 7783)
 
-Der Raster-Scan läuft nur nach einem Haken (`mp_grid_mark`), danach ein abschließender Vollscan; einmal je Spieltag ab 18:00 eine Gegenprobe.
-Zähler und Liste: `tools/mmapi.py <a|b> mp_lab_grid_check` (`unmarked`, `list`, `marks`, `checks`); `now` startet die Gegenprobe sofort (nur kalt),
-`mute true` schaltet das Anheizen der Haken ab, `reset` setzt zurück. Schalter: Konfigurationsschlüssel `grid_hooks` (aus = altes 30-Bilder-Netz).
+Der Raster-Scan läuft nur nach einem Haken (`mp_grid_mark`: Benutzen, Interaktion, Werkzeug `tool.targets`, Schwert, Zauber `spells.cast_done`,
+Quests, Tiere, Heim, Truhenmenü), danach ein abschließender Vollscan. Kalt prüft alle 10 s eine Gegenprobe (Vollscan, schwerlastgetaktet, nicht in
+einer Pause), und vor jedem Raumwechsel (`game.room_transition_pre`) läuft ein Vollscan des alten Raums. Was ein Vollscan auf kaltem Raster sendet,
+hat kein Haken gemeldet: Fund (`grid_unmarked_check|leave|flush`, Logzeile `[MT] grid … found`, die ersten 40).
+Zähler und Liste: `tools/mmapi.py <a|b> mp_lab_grid_check` (`unmarked`, `list`, `marks`, `checks`, `leave_scans`); `now` startet die Gegenprobe
+sofort (nur kalt), `mute true|false|<Liste>` schaltet das Anheizen aller oder einzelner Haken ab (`tool,subs`), `reset` setzt zurück.
+`mp_lab_cast growth|rain|breath` ruft `cast_spell` wie die Zaubertaste. Schalter: Konfigurationsschlüssel `grid_hooks` (aus = altes 30-Bilder-Netz).
 
 ### RH1 Jede Rasteränderung des Tages war vorher gemeldet
-- Schritte: `tests/lab/rh1.sh` (beide Rollen, je ein Spieltag mit Tageswechsel); rot-Probe: `tests/lab/rh1.sh --mute --no-day`.
-- Erwartet: je Rolle `unmarked` 0, mindestens zwei Gegenproben, davon eine von selbst um 18 Uhr; mit `--mute` `unmarked` größer 0.
-- Ergebnis 09.12.2026: grün in beiden Rollen; mit `--mute` rot (b 52, a 82). Bericht `tests/lab/runs/2026-12-08-s24a.md`.
+- Schritte: `tests/lab/rh1.sh` (beide Rollen, je ein Spieltag: Werkzeuge, Säen, Ernte, Truhe, Zauber; 12:00, 18:05; Kaltfenster 70 s; Raumwechsel;
+  Tageswechsel). Rot-Proben: `--mute` (alle Haken stumm), `--only spell --mute-hooks spell`, `--only tools --mute-hooks subs,tool,sword`.
+  Einzel-Haken: `--only tools --mute-hooks subs` (Werkzeug- und Schwert-Haken müssen allein tragen).
+- Erwartet: je Rolle `unmarked` 0 auf der handelnden UND der empfangenden Seite, mindestens zwei Gegenproben; die Rot-Proben haben `unmarked` größer 0.
+- Ergebnis 09.12.2026 (Review-Nachlauf): grün in beiden Rollen, beide Seiten 0; Rot-Proben rot (spell 11, Werkzeuge 50). Bericht `tests/lab/runs/2026-12-09-s24a.md`.
 
-### RH2 Sofort-Sync des Rasters und der Truhe (Regression P3/P4, CA)
+### RH2 Sofort-Sync des Rasters und der Truhe
 - Schritte: `tests/lab/rh-sync.sh` (hacken, gießen, Truhe setzen, über das Menü füllen, aufheben; b→a und a→b).
-- Erwartet: jeder Fall auf der anderen Seite unter 1 s (Grenze 3 s), `grid_unmarked` danach 0. SKIP: die Aktion wirkte auf der ändernden Seite nicht.
-- Ergebnis 09.12.2026: grün (Zeiten im Bericht).
+- Erwartet: jeder Fall auf der anderen Seite unter 1 s (Grenze 3 s), `grid_unmarked` danach 0 auf beiden Seiten. SKIP: die Aktion wirkte auf der ändernden Seite nicht.
+- Ergebnis 09.12.2026: grün, Zeiten im Bericht.
+
+### RH3 Regression P3.5, P4.4, CA17 mit Raster-Haken
+- Schritte: `tests/lab/rh-p.sh` (Tapete und Boden im Haus; Tisch stellen, Öllampe auflegen, über die Interaktion abnehmen; Truhe im Inn: a setzt und
+  füllt, b ändert Platz 1, b geht weg, a ändert Platz 2, b kommt zurück).
+- Erwartet: jeder Fall bei der anderen Seite unter 3 s, `grid_unmarked` 0 auf beiden Seiten.
+- Ergebnis 09.12.2026: grün (Tapete 334 ms, Tisch 850/2165 ms, CA17 117–218 ms). Die Interaktion mit dem Tisch nimmt nichts ab; Abnehmen = Aufheben.

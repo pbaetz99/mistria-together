@@ -144,6 +144,8 @@ function mt_register_callbacks() {
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_filter("tool.targets", mp_hook_tool_targets);               // AriFsm.gml Tool state: charge and swing (S24a grid hooks)
     mmapi_guard("player.sword_swing_guard", mp_hook_sword);           // AriFsm.gml Sword state next_swing() top
+    mmapi_on("spells.cast_done", mp_hook_spell);                      // Spells.gml cast_spell end (S24a grid hooks)
+    mmapi_on("game.room_transition_pre", mp_hook_room_leave);         // Taxi.gml taxi_player, before the room changes (S24a)
     mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_on("save.game_saving", mt_fh_on_saving);  // MpFarmhand.gml: the joiner's figure next to the host's save
