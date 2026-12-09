@@ -142,7 +142,7 @@ function Invoke-Momi($exe) {
 }
 
 # $null = MOMI hat den Mod eingebaut (gleiche Erfolgszeilen wie tools/deploy.sh), sonst der Grund.
-function Test-MomiLog($text, $game) {
+function Test-MomiLog($text, $game, [bool]$withExt = $false) {
     $text = [string]$text
     $m = [regex]::Match($text, 'Guessed Location:\s*(.+)')
     if ($m.Success) {
@@ -156,9 +156,24 @@ function Test-MomiLog($text, $game) {
         if (-not $m.Success) { return "MOMI findet das Spiel nicht. Es sucht nur an den üblichen Steam-Orten, dein Spiel liegt aber in: $game`n  Abhilfe steht in LIES-MICH.txt unter `"Wenn es nicht klappt`"." }
         return 'MOMI meldet keinen erfolgreichen Prüflauf (compile gate).'
     }
-    # MOMI lässt einen Mod aus, der sich nicht übersetzen lässt, und schreibt trotzdem "compile gate: OK", dann "0 mod(s) installed, 1 skipped".
+    # MOMI lässt einen Mod aus, der sich nicht übersetzen lässt, und schreibt trotzdem "compile gate: OK". Je Mod urteilen:
+    # nur UNSERE Mods zählen, ein ausgelassener fremder Mod ist kein Fehlschlag (Get-MomiForeign nennt ihn).
+    $skipped = @([regex]::Matches($text, "skipped mod '([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+    $installing = @([regex]::Matches($text, '(?m)^\s*Installing (\S+) ') | ForEach-Object { $_.Groups[1].Value })
+    if ($skipped.Count -gt 0 -or $installing.Count -gt 0) {
+        if (@($skipped | Where-Object { $_ -like 'mistria_together.*' }).Count -gt 0) { return 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.' }
+        if ($installing -cnotcontains 'Multiplayer') { return 'MOMI hat unseren Mod nicht eingebaut.' }
+        if ($withExt -and ($installing -cnotcontains 'MistriaTogetherExt')) { return 'MOMI hat das Erweiterungspaket nicht eingebaut.' }
+        return $null
+    }
+    # Keine Zeilen je Mod: die Summen.
     $n = [regex]::Match($text, '(\d+) mod\(s\) installed(?:, (\d+) skipped)?')
     if ($n.Groups[2].Value -match '[1-9]') { return 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.' }
     if ($n.Groups[1].Value -notmatch '[1-9]') { return 'MOMI meldet keine installierten Mods.' }
     return $null
+}
+
+# Fremde Mods (nicht von uns), die MOMI ausgelassen hat: je Kennung ein Eintrag.
+function Get-MomiForeign($text) {
+    @([regex]::Matches([string]$text, "skipped mod '([^']+)'") | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notlike 'mistria_together.*' })
 }

@@ -75,6 +75,7 @@ why=$(momi_why "$MOMI_LOG")
 [[ -z "$why" ]] || die "Der Einbau hat nicht geklappt: $why
   Protokoll: $MOMI_LOG"
 ok 'Mod eingebaut.'
+while IFS= read -r id; do [[ -z $id ]] || warn "MOMI hat den fremden Mod '$id' ausgelassen (nicht von uns; er passt nicht zu dieser Spielversion). Unser Mod ist davon nicht betroffen."; done < <(momi_foreign "$(cat "$MOMI_LOG")")
 
 step '5/6  Verbindungsprogramm einrichten'
 mkdir -p "$RELAY_DIR" "$(dirname "$UNIT_FILE")"

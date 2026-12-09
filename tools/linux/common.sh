@@ -119,13 +119,49 @@ momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1
   ! momi_ok $'compile gate: OK\n0 mod(s) installed, 1 skipped' && ! momi_ok $'compile gate: OK\n0 mod(s) installed' &&
   ! momi_ok $'1 mod(s) installed' || { echo "Selbstprüfung momi_ok fehlgeschlagen" >&2; exit 3; }
 
+# Je Mod urteilen: leer = UNSER Mod ist eingebaut, sonst der Grund. Ein ausgelassener fremder Mod ist kein Fehlschlag
+# (momi_foreign nennt ihn). $1 = Protokolltext, $2 = 1, wenn auch das Erweiterungspaket eingebaut sein soll.
+# Ohne Zeilen je Mod gelten die Summen (momi_ok).
+momi_check() {
+  local t=$1 ext=${2:-0}
+  grep -q 'compile gate: OK' <<<"$t" || { echo 'MOMI meldet keinen erfolgreichen Einbau.'; return; }
+  if grep -qE "skipped mod '|^[[:space:]]*Installing [^ ]+ " <<<"$t"; then
+    grep -qiE "skipped mod 'mistria_together\." <<<"$t" &&
+      { echo 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.'; return; }
+    grep -qE '^[[:space:]]*Installing Multiplayer ' <<<"$t" || { echo 'MOMI hat unseren Mod nicht eingebaut.'; return; }
+    [[ $ext != 1 ]] || grep -qE '^[[:space:]]*Installing MistriaTogetherExt ' <<<"$t" || echo 'MOMI hat das Erweiterungspaket nicht eingebaut.'
+    return
+  fi
+  grep -qE '[0-9]+ mod\(s\) installed, 0*[1-9][0-9]* skipped' <<<"$t" &&
+    { echo 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.'; return; }
+  momi_ok "$t" || echo 'MOMI meldet keinen erfolgreichen Einbau.'
+}
+# Fremde Mods, die MOMI ausgelassen hat (je Zeile eine Kennung).
+momi_foreign() { grep -oE "skipped mod '[^']+'" <<<"$1" | sed -E "s/^skipped mod '(.*)'$/\1/" | grep -viE '^mistria_together\.' || true; }
+_t=$'compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n1 mod(s) installed'
+_f=$'! skipped mod \'a.b\' v1: Compile Error\n'
+[[ -z $(momi_check "$_f$_t, 1 skipped") && $(momi_foreign "$_f$_t") == a.b && -z $(momi_check "$_t") ]] &&
+  [[ -n $(momi_check $'! skipped mod \'mistria_together.multiplayer\' v1: x\n'"$_t") && -n $(momi_check $'compile gate: OK\nInstalling Cool 1 ...\n1 mod(s) installed') ]] &&
+  [[ -n $(momi_check "$_t" 1) && -z $(momi_check "$_t"$'\nInstalling MistriaTogetherExt 5.5.3 ...' 1) ]] &&
+  [[ -n $(momi_check $'compile gate: OK\n0 mod(s) installed, 1 skipped') ]] || { echo "Selbstprüfung momi_check fehlgeschlagen" >&2; exit 3; }
+
 # Leer = eingebaut, sonst der Grund (wie Test-MomiLog in Common.ps1).
 momi_why() {
-  local text; text=$(cat "$1" 2>/dev/null || true)
+  local text ext=0; text=$(cat "$1" 2>/dev/null || true)
   grep -qF "Guessed Location: $MOMI_GAME_LINK" <<<"$text" || { echo 'MOMI hat den Spielordner nicht gefunden oder einen anderen gewählt.'; return; }
-  grep -qE '[0-9]+ mod\(s\) installed, 0*[1-9][0-9]* skipped' <<<"$text" &&
-    { echo 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.'; return; }
-  momi_ok "$text" || echo 'MOMI meldet keinen erfolgreichen Einbau.'
+  [[ -d "$(dirname "$MOD_DEST")/MistriaTogetherExt" ]] && ext=1
+  momi_check "$text" "$ext"
+}
+
+# Das private MOMI-HOME aufräumen, aber nur Eigenes: den Spielordner-Link und leere Ordner. Liegen dort fremde Mods,
+# Ledger oder Profile, bleibt alles stehen; die Meldung dazu steht in MOMI_LEFT (leer = alles weg).
+clean_momi_home() {
+  MOMI_LEFT=""
+  [[ -d "$MOMI_HOME" ]] || return 0
+  rm -f "$MOMI_GAME_LINK"
+  find "$MOMI_HOME" -depth -type d -empty -delete
+  [[ -e "$MOMI_HOME" ]] || return 0
+  MOMI_LEFT="$MOMI_HOME ($(find "$MOMI_HOME" -mindepth 1 \( -type f -o -type l \) | wc -l) Dateien, darunter: $(ls -A "$MOMI_HOME/mistria-mods" 2>/dev/null | head -n3 | paste -sd, -))"
 }
 
 # systemctl --user, im Testmodus nur angesagt.

@@ -36,7 +36,9 @@ if [[ "$game_found" == 1 ]]; then
   run_momi
   ok "MOMI ist durchgelaufen (Protokoll: $MOMI_LOG)."
   note 'Zeigt das Spiel danach noch "Co-op": Steam > Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen.'
-  rm -rf "$APP_DIR/momi" "$MOMI_HOME"   # die 150 MB wieder freigeben
+  rm -rf "$APP_DIR/momi"   # die 150 MB wieder freigeben
+  clean_momi_home
+  [[ -z "$MOMI_LEFT" ]] || warn "Fremde Mods oder Daten im privaten MOMI-Ordner bleiben stehen: $MOMI_LEFT. Sie gehören nicht zu uns und wurden nicht angefasst."
 else
   warn 'Das Spiel wurde nicht gefunden. Falls es noch installiert ist: Steam > Rechtsklick auf das Spiel > Eigenschaften > Installierte Dateien > Spieldateien überprüfen.'
 fi
