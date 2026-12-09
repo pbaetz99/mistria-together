@@ -1406,3 +1406,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Befund 1 behoben: `mp_mar_open_calendar` setzt `mp_wed_own` zurück, auch wenn der Aufbau wirft (try/catch mit throw; die GML-Prüfung kennt kein finally).
 - Befund 2 abgelehnt: der Host sendet `wdd` erst nach Auswahl und Bestätigung eines Menschen, die Joinerin führt `process_proposal` am selben Szenenende aus, ein Puffer wäre ungeprüfter Code. Im Labor lag die Übernahme zuverlässig an. Wieder öffnen, falls es in der vollen Szene abweicht.
 - Befund 3: Regelfrage für den v6-Heiratsplan (die Joinerin wählt ihren Hochzeitstag nicht selbst), keine Codeänderung.
+
+### 09.12.2026 - stab/5.5 villager-wedding-twice-on-joiner-with-juniper-as-groom (Labor 8)
+- Ursache: Folge der abweichenden Hochzeitstage (Host Tag 7, Joinerin Tag 8): die Hochzeit lief am Tag 7 beim Host, `ARI.fiance()` der Joinerin war nach deren Status `spouse` leer, am Tag 8 startete bei ihr `wake_up_sequence` die Szene nochmals ("no fiance, using Juniper"). Mit dem einen Hochzeitstag aus 82089ac/13b99b1 kann das nicht mehr entstehen; keine weitere Codeänderung.
+- Grün (Stand 13b99b1, volle Strecke: Antrag, Host wählt Tag, fünf Nächte, Hochzeitsmorgen): beide Seiten starten die Szene am selben Morgen, beide enden ohne Fehler, am Folgetag keine zweite Hochzeit, March `spouse` auf beiden, Juniper unberührt, "Using Juniper" 0. Kein Absturz, kein Datenverlust (hotfix=false).
+- Offen: weichen die Tage doch ab (der Host bestätigt vor `process_proposal` der Joinerin, `wdd` kommt nicht an), wiederholt sich der Ablauf; nicht nachgestellt.
