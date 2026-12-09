@@ -789,6 +789,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "wdd"    { mp_wed_on_date(ev); return false; } // the host's wedding day after a villager's proposal (MpMarriage.gml)
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
