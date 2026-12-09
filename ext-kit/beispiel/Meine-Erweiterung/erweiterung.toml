@@ -1,0 +1,4 @@
+# Wer bin ich? Name (a-z, 0-9, _; höchstens 32 Zeichen), Vorwort der Gespräche und Fakten, Standardort der Tabellen.
+name = "slice1"
+praefix = "mt_s1_"
+home = "zz_mt_dorf"

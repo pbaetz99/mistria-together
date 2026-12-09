@@ -1,0 +1,46 @@
+# placeholder monster variant: vanilla sapling sprites, 6 hp, drops the placeholder crystal
+[zz_mt_sapling]
+	hp = 6
+	damage = 1
+	essence = 5
+	coin_count = [1, 5]
+	drops = [
+		{ item = "zz_mt_kristall", chance = 100 },
+	]
+
+	[zz_mt_sapling.sprites]
+		idle.north = "spr_monster_sapling_main_idle_north"
+		idle.south = "spr_monster_sapling_main_idle_south"
+
+		acknowledgment.north = "spr_monster_sapling_main_alert_north"
+		acknowledgment.south = "spr_monster_sapling_main_alert_south"
+
+		walk.north = "spr_monster_sapling_main_walk_north"
+		walk.south = "spr_monster_sapling_main_walk_south"
+
+		windup.north = "spr_monster_sapling_main_windup_north"
+		windup.south = "spr_monster_sapling_main_windup_south"
+
+		attack.north = "spr_monster_sapling_main_attack_jump_south"
+		attack.south = "spr_monster_sapling_main_attack_jump_south"
+
+		tired.north = "spr_monster_sapling_main_tired_north"
+		tired.south = "spr_monster_sapling_main_tired_south"
+
+		hurt.north = "spr_monster_sapling_main_hurt_north"
+		hurt.south = "spr_monster_sapling_main_hurt_south"
+
+		splitting.north = "spr_monster_sapling_main_hurt_north"
+		splitting.south = "spr_monster_sapling_main_hurt_south"
+
+		dying.north = "spr_monster_sapling_main_death_south"
+		dying.south = "spr_monster_sapling_main_death_south"
+
+		# misc sprites, not tied to a state
+		misc.idle_variant = "spr_monster_sapling_main_idle_2_south"
+		misc.landing_north = "spr_monster_sapling_main_land_north"
+		misc.landing_south = "spr_monster_sapling_main_land_south"
+		misc.sap_particle = "spr_part_sapling_bits"
+		misc.hit_back_north = "spr_monster_sapling_main_hit_back_south"
+		misc.hit_back_south = "spr_monster_sapling_main_hit_back_south"
+

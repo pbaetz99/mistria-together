@@ -1,0 +1,366 @@
+"""Selbsttest des Baukastens. Für jede Prüfregel gibt es ein kaputtes Beispiel, das genau diese Meldung auslösen muss; das gute Beispiel muss grün sein
+und gebaut dem Paket der Scheibe 1 entsprechen. Aufruf: python baukasten.py selbsttest [--lab <spielinhalte-Ordner>] [--tiled]
+Ohne --lab laufen nur die Tests ohne Spielinhalte; die Kennungsregeln (R04, R15 gegen Spielorte, R26, R34) brauchen geholte Spielinhalte."""
+import json, re, shutil, subprocess, sys, tempfile, tomllib
+from pathlib import Path
+
+from kit import bauen, bild, pruefen, einbau, spiel, tmx
+from kit.common import KIT_ROOT, say
+
+BEISPIEL = KIT_ROOT / "beispiel" / "Meine-Erweiterung"
+ERG = {"ok": 0, "fehl": 0}
+
+
+def pruefe(name, bedingung, einzel=""):
+    ERG["ok" if bedingung else "fehl"] += 1
+    say(f"  [{'OK' if bedingung else 'FEHLER'}] {name}" + (f"  ({einzel})" if einzel and not bedingung else ""))
+
+
+def kopie(tmp, lab=None):
+    w = Path(tmp) / "arb"
+    shutil.copytree(BEISPIEL, w)
+    if lab:
+        shutil.copytree(lab, w / "spielinhalte")
+    return w
+
+
+def aendere(w, rel, f):
+    p = w / rel
+    t = p.read_text(encoding="utf-8")
+    n = f(t)
+    assert n != t, f"Test-Aufbau: {rel} ließ sich nicht verändern"
+    p.write_text(n, encoding="utf-8", newline="\n")
+
+
+def sub(muster, neu, count=1, flags=re.S):
+    return lambda t: re.sub(muster, neu, t, count=count, flags=flags)
+
+
+def sucht(w, code, fragment, hinweis=False):
+    b = pruefen.pruefen(w)
+    liste = b.hinweise if hinweis else b.fehler
+    return any(m["regel"] == code and fragment in (m["ort"] + " " + m["was"]) for m in liste), b
+
+
+# Jede Zeile: (Regel, Name, Veränderung, Textstück der Meldung, Hinweis statt Fehler, braucht Spielinhalte)
+def fall_liste():
+    def anhaengen(rel, text):
+        return (rel, lambda t: t + text)
+    def datei_ersetzen(rel, data):
+        return lambda w: (w / rel).write_bytes(data)
+    F = []
+    def f(regel, name, edits, frag, hinweis=False, lab=False):
+        F.append((regel, name, edits, frag, hinweis, lab))
+    f("R01", "Name mit Leerzeichen", [("erweiterung.toml", sub(r'name = "slice1"', 'name = "Mein Dorf"'))], "ist nicht erlaubt")
+    f("R01", "Vorwort ohne Unterstrich", [("erweiterung.toml", sub(r'praefix = "mt_s1_"', 'praefix = "mt_s1"'))], "Vorwort")
+    f("R02", "Tabelle mit Syntaxfehler", [("tabellen/figuren.toml", lambda t: t + "\nkaputt = [1, 2\n")], "figuren.toml")
+    f("R03", "Doppelte eckige Klammern", [("tabellen/story.toml", lambda t: t + "\n[[x]]\na = 1\n")], "doppelten eckigen Klammern")
+    f("R04", "Unbekannter Gegenstand", [("tabellen/figuren.toml", sub(r'geliebt = \["ore_copper"\]', 'geliebt = ["gibt_es_nicht"]'))], "gibt_es_nicht", lab=True)
+    f("R05", "Spielinhalte fehlen", [], "Spielinhalte fehlen", hinweis=True)
+    f("R06", "Unendliche Karte", [("karten/zz_mt_dorf_laden.tmx", sub(r'infinite="0"', 'infinite="1"'))], "unendlich")
+    f("R07", "Lücke im Boden", [("karten/zz_mt_dorf_laden.tmx", sub(r'(<layer id="1" name="Boden".*?<data encoding="csv">\n)207', r"\g<1>0"))], "leere Kacheln")
+    f("R08", "Kein Startpunkt", [("karten/zz_mt_dorf_laden.tmx", sub(r'<objectgroup id="21" name="Startpunkt">.*?</objectgroup>', '<objectgroup id="21" name="Startpunkt"></objectgroup>'))], "keinen Startpunkt")
+    f("R09", "Kartenname mit Leerzeichen", [("KOPIE", "karten/zz_mt_dorf_laden.tmx", "karten/Mein Laden.tmx")], "nicht erlaubt")
+    f("R10", "Tür ohne Ziel", [("karten/zz_mt_dorf_laden.tmx", sub(r'<property name="ziel" value="zz_mt_dorf"/>', '<property name="ziel" value="bitte_waehlen"/>'))], "noch kein Ziel")
+    f("R11", "Tür ohne Rückweg", [("karten/zz_mt_dorf_laden.tmx", sub(r'<objectgroup id="20" name="Türen">.*?</objectgroup>', '<objectgroup id="20" name="Türen"></objectgroup>'))], "keine Tür zurück", hinweis=True)
+    
+    f("R12", "Name doppelt", [("karten/zz_mt_dorf.tmx", sub(r'name="brett"', 'name="platte_1"'))], "mehrfach")
+    f("R13", "Kachelsatz fehlt", [("karten/zz_mt_dorf_laden.tmx", sub(r'tile_main_exteriors_spring\.tsx', 'tile_gibt_es_nicht.tsx'))], "Kachelsatz")
+    f("R14", "Eine Ebene mit zwei Kachelsätzen", [("karten/zz_mt_dorf_laden.tmx", sub(r'(<layer id="1" name="Boden".*?<data encoding="csv">\n)207', r"\g<1>4097"))], "Ebene")
+    f("R15", "Unbekannter Punkt", [("tabellen/figuren.toml", sub(r'punkt = "figur_bau_stand", weg', 'punkt = "gibt_es_nicht", weg'))], "gibt_es_nicht")
+    f("R16", "Unbekannter Ort", [("tabellen/tueren.toml", sub(r'ziel = "zz_mt_dorf_laden"', 'ziel = "nirgendwo"'))], "nirgendwo")
+    f("R18", "Figurenbild falsch groß", [], "es muss 80 x 80 sein")  # wird unten besonders aufgebaut
+    f("R19", "Gespräch fehlt", [("DEL", "gespraeche/mt_s1_figuren.txt")], "fehlt", hinweis=True)
+    f("R20", "Quest ohne Start", [("spieldaten/mt_s1/quests.toml", lambda t: t + '\n[mt_s1_waise]\n\tname = "Placeholder"\n\tdescription = "x"\n\tstages = [ { objective_description = "x", queries = [{ manual = true }] } ]\n')], "wird von nichts gestartet", hinweis=True)
+    f("R21", "Gespräch mit Tippfehler", [("gespraeche/mt_s1_dorf.txt", lambda t: t.replace("(neutral)", "(neutral", 1))], "Zeile")
+    f("R22", "Quest ohne Stufen", [("spieldaten/mt_s1/quests.toml", lambda t: t + '\n[mt_s1_leer]\n\tname = "x"\n\tdescription = "x"\n\tstages = []\n')], "keine Stufen")
+    f("R24", "Gegenstand ohne Icon", [("spieldaten/items/zz_mt/items.toml", sub(r'\ticon_sprite = "spr_ui_item_crystal"\n', ''))], "icon_sprite")
+    f("R25", "Szene ohne Ort", [("szenen/mt_s1_repair.txt", sub(r"ort: zz_mt_dorf\n", ""))], "ort", )
+    f("R26", "Spielbild im Paket", [], "Bild aus dem Spiel", lab=True)
+    f("R27", "Halbdurchsichtige Pixel", [], "halbdurchsichtig", hinweis=True)
+    f("R28", "Datei nicht UTF-8", [("RAW", "gespraeche/mt_s1_dorf.txt")], "UTF-8", hinweis=True)
+    f("R29", "Name ohne Vorwort", [("tabellen/story.toml", lambda t: t)], "", hinweis=True)   # unten ersetzt
+    f("R30", "Zu langer Pfad", [], "Zeichen lang", hinweis=True)
+    f("R31", "Kennung war eingebaut", [("NEU", "_bau/ids-eingebaut.txt", "slice1_alt\nbau\n")], "slice1_alt")
+    f("R32", "Zustand ohne Fakt", [("karten/zz_mt_dorf.tmx", sub(r'<property name="fakt" value="mt_s1_road_fixed"/>', '<property name="fakt" value=""/>'))], "keinen Fakt")
+    f("R33", "Unbekannter Auslöser", [("spieldaten/mt_s1/dorf.toml", lambda t: t + '\n[mt_s1_x]\n\tname = "x"\n\tdescription = "x"\n\tstages = [ { objective_description = "x", queries = [{ cutscene = "a", location = "zz_mt_dorf", area = "@bereich:zz_mt_dorf/gibt_es_nicht" }] } ]\n')], "gibt_es_nicht")
+    f("R34", "Gegenstand schon im Spiel", [("spieldaten/items/zz_mt/items.toml", sub(r"\[zz_mt_kristall\]", "[basic_wood]"))], "gibt es schon im Spiel", lab=True)
+    f("R35", "Figur ohne Tabelle", [("tabellen/figuren.toml", sub(r'ids = \["bau",', 'ids = ["geist", "bau",'))], "geist")
+    return F
+
+
+def laufen(a):
+    import os
+    lab = Path(a.lab).resolve() if getattr(a, "lab", None) else None
+    if lab and not (lab / "ids" / "items.txt").exists():
+        say(f"Der Ordner {lab} enthält keine geholten Spielinhalte (ids/items.txt fehlt).")
+        return 2
+    tmp0 = Path(tempfile.mkdtemp(prefix="kit-selbsttest-"))
+    try:
+        say("1. Gutes Beispiel")
+        w = kopie(tmp0 / "gut", lab) if (tmp0 / "gut").mkdir() is None else None
+        b = pruefen.pruefen(w)
+        erlaubt = {"R05"} if not lab else set()
+        pruefe("Beispiel besteht die Prüfung", not b.fehler, b.text(3))
+        pruefe("Beispiel hat keine unerwarteten Hinweise", all(m["regel"] in erlaubt for m in b.hinweise), b.text(3))
+        r = bauen.bauen(w)
+        pruefe("Beispiel lässt sich bauen", r["dateien"] > 50, str(r["dateien"]))
+        gleich = vergleiche_mit_scheibe1(r["paket"])
+        pruefe("Gebautes Paket entspricht dem Paket der Scheibe 1 (Tabellen, Karten, Gespräche)", not gleich, "; ".join(gleich[:3]))
+        pruefe("Gebautes Paket enthält nur erlaubte Dateien", not einbau.paket_erlaubt(r["paket"]), "; ".join(einbau.paket_erlaubt(r["paket"])[:2]))
+        r2 = bauen.bauen(w)
+        pruefe("Zweimal bauen gibt dieselbe Kennung und Fassung", (r["pruefsumme"], r["fassung"]) == (r2["pruefsumme"], r2["fassung"]))
+        aendere(w, "tabellen/figuren.toml", sub(r'name = "Grocer"', 'name = "Grocer2"'))
+        pruefe("Geänderter Inhalt gibt eine andere Kennung und die nächste Fassung", (lambda x: x["pruefsumme"] != r["pruefsumme"] and x["fassung"] == r["fassung"] + 1)(bauen.bauen(w)))
+        say("\n1b. Kartenvorlagen (von Tiled gespeichert, mit Objektvorlagen)")
+        for vn, erwartet in (("vorlage-aussen", set()), ("vorlage-innen", {"R10"})):
+            v = tmp0 / f"v-{vn}"
+            v.mkdir()
+            wv = kopie(v, lab)
+            shutil.copyfile(wv / "vorlagen" / f"{vn}.tmx", wv / "karten" / "mein_ort.tmx")
+            bv = pruefen.pruefen(wv)
+            pruefe(f"{vn}: als neue Karte kopiert gibt es nur die erwartete Meldung {sorted(erwartet) or 'keine'}", {m["regel"] for m in bv.fehler} == erwartet, bv.text(3))
+        say("\n1c. 'Neu anlegen' (jede Art, dann Punkte setzen, dann bauen)")
+        from kit import vorlagen
+        v = tmp0 / "neu"
+        v.mkdir()
+        wn = kopie(v, lab)
+        for typ, nm in (("figur", "probe"), ("gegenstand", "probe"), ("quest", "probe"), ("gespraech", "dialog"), ("szene", "szene"), ("brief", "post"), ("ort-aussen", "wiese"), ("ort-innen", "haus")):
+            vorlagen.neu(wn, typ, nm)
+        bn = pruefen.pruefen(wn)
+        pruefe("Nach 'neu figur' fehlen genau die beiden Punkte in der Karte", {m["regel"] for m in bn.fehler} == {"R10", "R15"}, bn.text(6))
+        aendere(wn, "karten/zz_mt_dorf.tmx", lambda s: s.replace('<objectgroup id="22" name="Punkte">', '<objectgroup id="22" name="Punkte">\n  <object id="901" name="figur_probe_haus" type="Punkt" x="100" y="100"><point/></object>\n  <object id="902" name="figur_probe_platz" type="Punkt" x="120" y="100"><point/></object>\n  <object id="903" name="szene_szene_ari" type="Punkt" x="140" y="100"><point/></object>', 1))
+        bn = pruefen.pruefen(wn)
+        erwartet = {"R10"}   # die neue Innenkarte hat eine Tür ohne Ziel
+        pruefe("Mit gesetzten Punkten bleibt nur die Tür der neuen Innenkarte offen", {m["regel"] for m in bn.fehler} <= erwartet, bn.text(6))
+        say("\n2. Je Regel ein kaputtes Beispiel")
+        n = 0
+        for regel, name, edits, frag, hinweis, braucht_lab in fall_liste():
+            if braucht_lab and not lab:
+                say(f"  [UEBERSPRUNGEN] {regel} {name} (braucht --lab)")
+                continue
+            d = tmp0 / f"f{n}"
+            d.mkdir()
+            n += 1
+            w = kopie(d, lab if regel != "R05" else None)
+            try:
+                w = bau_fall(w, regel, name, edits) or w
+            except AssertionError as e:
+                pruefe(f"{regel} {name}", False, str(e))
+                continue
+            ok_, b = sucht(w, regel, frag, hinweis)
+            pruefe(f"{regel} {name} -> {frag!r}", ok_, b.text(3) or "keine Meldung")
+        say("\n3. Einbau, Zurückstellen und Schutz (mit Ersatz-MOMI, ohne Spiel)")
+        einbau_tests(tmp0)
+        if getattr(a, "tiled", False):
+            say("\n4. Gegenprobe mit Tiled")
+            tiled_test(tmp0, lab)
+        say(f"\nErgebnis: {ERG['ok']} bestanden, {ERG['fehl']} fehlgeschlagen.")
+        return 1 if ERG["fehl"] else 0
+    finally:
+        shutil.rmtree(tmp0, ignore_errors=True)
+
+
+def bau_fall(w, regel, name, edits):
+    if regel == "R26":
+        lab = w / "spielinhalte" / "animations"
+        png = next(p for p in lab.rglob("spr_ui_item_*.png"))
+        (w / "bilder" / "gegenstaende").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(png, w / "bilder" / "gegenstaende" / "mt_s1_x.png")
+        return
+    if regel == "R27":
+        (w / "bilder/figuren/mt_bau/spr_npc_mt_bau_idle_south.png").write_bytes(bild_png(80, 80, alpha=128))
+        return
+    if regel == "R30":
+        tief = w.parent / ("sehr-lang-" * 6) / "arb"
+        tief.parent.mkdir(); shutil.move(str(w), str(tief))
+        return tief
+    if regel == "R18":
+        (w / "bilder/figuren/mt_bau/spr_npc_mt_bau_idle_south.png").write_bytes(
+            bild_png(16, 16))
+        return
+    if regel == "R29":
+        aendere(w, "gespraeche/mt_s1_dorf.txt", lambda t: t.replace("[gespraech mt_s1_", "[gespraech fremd_", 1))
+        return
+    if regel == "R26":
+        return
+    for e in edits:
+        if e[0] == "DEL":
+            (w / e[1]).unlink()
+        elif e[0] == "RAW":
+            p = w / e[1]
+            p.write_bytes(p.read_text(encoding="utf-8").replace("Placeholder", "Platzhalter-ä").encode("cp1252"))
+        elif e[0] == "KOPIE":
+            shutil.copyfile(w / e[1], w / e[2])
+        elif e[0] == "NEU":
+            (w / e[1]).parent.mkdir(parents=True, exist_ok=True)
+            (w / e[1]).write_text(e[2], encoding="utf-8")
+        else:
+            aendere(w, e[0], e[1])
+
+
+def bild_png(w, h, alpha=255):
+    import tiled_to_mistria as T
+    return T.png_bytes(w, h, [[(10, 20, 30, alpha)] * w for _ in range(h)])
+
+
+def vergleiche_mit_scheibe1(paket):
+    """Unterschiede zum Paket der Scheibe 1 (mod-ext/ im Repo), ohne die erwartbaren (erzeugte Kennungen, Kopfzeilen, BAUKASTEN.txt)."""
+    ref = KIT_ROOT.parent / "mod-ext"
+    if not ref.exists():
+        return []
+    out = []
+    for p in sorted(ref.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(ref)
+        q = Path(paket) / rel
+        if not q.exists():
+            out.append(f"fehlt: {rel}")
+            continue
+        if rel.name in ("manifest.json", "paket.toml") or rel.name.endswith(".meta.toml") and rel.parts[0] == "mist_scripts":
+            continue
+        if rel.suffix == ".toml" and (rel.parts[0] in ("t2",)):
+            if tomllib.loads(p.read_text(encoding="utf-8")) != tomllib.loads(q.read_text(encoding="utf-8")):
+                out.append(f"anders: {rel}")
+        elif rel.suffix == ".png":
+            if bild.inhalt_hash(p.read_bytes()) != bild.inhalt_hash(q.read_bytes()):
+                out.append(f"Bild anders: {rel}")
+        elif p.read_bytes().replace(b"\r\n", b"\n") != q.read_bytes().replace(b"\r\n", b"\n"):
+            if rel.suffix == ".toml" and rel.parts[:2] == ("fiddle", "mt_ext"):
+                if tomllib.loads(p.read_text(encoding="utf-8")) == tomllib.loads(q.read_text(encoding="utf-8")):
+                    continue
+            out.append(f"anders: {rel}")
+    for q in Path(paket).rglob("*"):
+        if q.is_file() and not (ref / q.relative_to(paket)).exists() and q.name != "BAUKASTEN.txt":
+            out.append(f"neu: {q.relative_to(paket)}")
+    return out
+
+
+def einbau_tests(tmp0):
+    import os
+    base = tmp0 / "spiel"
+    spielordner, mods, appdir = base / "Fields of Mistria", base / "mods", base / "app"
+    for d in (spielordner, mods / "Multiplayer", appdir):
+        d.mkdir(parents=True)
+    (spielordner / "Maybe.toml").write_text("x\n")
+    (mods / "Multiplayer" / "manifest.json").write_text(json.dumps({"version": "9.9.9"}))
+    momi = base / "momi.py"
+    momi.write_text("import os,sys,pathlib\nm=pathlib.Path(os.environ['TMOD'])\nok=(m/'MistriaTogetherExt'/'fiddle'/'FEHLER.toml').exists()==False\n"
+                    f"print('Guessed Location: {spielordner}')\nprint('compile gate: OK' if ok else 'compile gate: FAILED')\nprint('1 mod(s) installed, 0 skipped' if ok else '0 mod(s) installed, 1 skipped')\n")
+    sh = base / "momi"
+    sh.write_text(f"#!/bin/sh\nexec {sys.executable} {momi}\n")
+    sh.chmod(0o755)
+    os.environ.update({"TMOD": str(mods), "HOME": str(base / "home"), "MISTRIA_MODS": str(mods), "MISTRIA_GAME": str(spielordner), "MISTRIA_MOMI": str(sh)})
+    (base / "home").mkdir()
+    saves = Path(os.environ["HOME"]) / ".local/share/FieldsOfMistria/saves"
+    saves.mkdir(parents=True)
+    (saves / "stand1.json").write_text("{}")
+    w = kopie(base / "x") if (base / "x").mkdir() is None else None
+
+    import types
+    A = types.SimpleNamespace(spiel=str(spielordner), mods=str(mods), momi=str(sh), ohne_start=True, paket=None)
+    gut = einbau.ausprobieren(A, w)
+    pruefe("Ausprobieren baut ein (Ersatz-MOMI meldet Erfolg)", gut == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists())
+    sich = list((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/backups").glob("saves-*")) if (Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/backups").exists() else []
+    pruefe("Spielstände wurden vor dem Einbau gesichert", bool(sich) and (sich[0] / "stand1.json").exists())
+    vorher = (mods / "MistriaTogetherExt" / "BAUKASTEN.txt").read_text()
+    # Fehlschlag: MOMI meldet einen Fehler, wenn FEHLER im Mod liegt -> alter Stand muss zurück
+    aendere(w, "tabellen/figuren.toml", sub(r'name = "Grocer"', 'name = "Grocer3"'))
+    import kit.bauen as B
+    orig = B.bauen
+    def mit_fehler(*a, **k):
+        r = orig(*a, **k)
+        (r["paket"] / "fiddle" / "FEHLER.toml").write_text("x")
+        return r
+    EXT = "MistriaTogetherExt"
+    einbau.bauen.bauen = mit_fehler
+    try:
+        try:
+            einbau.ausprobieren(A, w)
+            fehl = False
+        except Exception as e:
+            fehl = "nicht geklappt" in str(e)
+            if not fehl:
+                say(f"    Unerwartet: {e}")
+    finally:
+        einbau.bauen.bauen = orig
+    nachher = (mods / "MistriaTogetherExt" / "BAUKASTEN.txt").read_text() if (mods / "MistriaTogetherExt").exists() else ""
+    pruefe("Fehlschlag von MOMI: Meldung auf Deutsch, alter Stand ist zurückgestellt", fehl and nachher == vorher)
+    pruefe("Nach dem Fehlschlag liegt nichts Fremdes in mods (MOMI würde es mitbauen)", sorted(p.name for p in mods.iterdir()) == ["MistriaTogetherExt", "Multiplayer"], str(sorted(p.name for p in mods.iterdir())))
+    # Weitergeben und Einbau beim Partner
+    A.paket = None
+    einbau.weitergeben(A, w)
+    z = next((w / "_weitergabe").glob("*.zip"))
+    import zipfile
+    namen = zipfile.ZipFile(z).namelist()
+    pruefe("Weitergabe ist eine einzige .zip mit Paket, Prüfsummen und Einbau-Skripten", any(n.endswith("SHA256SUMS.txt") for n in namen) and any(n.endswith("Einbauen.bat") for n in namen))
+    pruefe("Weitergabe enthält nichts außer Daten (kein gml, keine .exe)", not any(n.lower().endswith((".gml", ".exe", ".dll")) for n in namen))
+    shutil.rmtree(mods / "MistriaTogetherExt")
+    A.paket = str(z)
+    pruefe("Einbau beim Partner aus der .zip klappt", einbau.einbauen(A, w) == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists())
+    # dasselbe mit dem mitgelieferten Skript einbauen.sh (so baut es die Mitspielerin unter Linux ein)
+    ex = Path(tmp0) / "ex"
+    zipfile.ZipFile(z).extractall(ex)
+    d = next(ex.iterdir())
+    shutil.rmtree(mods / "MistriaTogetherExt", ignore_errors=True)
+    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
+    pruefe("einbauen.sh baut das Paket ein", pr.returncode == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists(), pr.stdout + pr.stderr)
+    (d / "paket/MistriaTogetherExt/fiddle/mt_ext/boese.gml").write_text("x")
+    shutil.rmtree(mods / "MistriaTogetherExt", ignore_errors=True)
+    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
+    pruefe("einbauen.sh lehnt Programmcode ab und baut nichts ein", pr.returncode == 2 and "Unerlaubt" in pr.stderr and not (mods / "MistriaTogetherExt").exists(), pr.stdout + pr.stderr)
+    (d / "paket/MistriaTogetherExt/fiddle/mt_ext/boese.gml").unlink()
+    (d / "paket/MistriaTogetherExt/fiddle/FEHLER.toml").write_text("x")
+    import hashlib
+    (d / "SHA256SUMS.txt").write_text("".join(f"{hashlib.sha256(q.read_bytes()).hexdigest()}  {q.relative_to(d).as_posix()}\n" for q in sorted((d / "paket").rglob("*")) if q.is_file()))
+    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
+    pruefe("einbauen.sh: MOMI-Fehler stellt den alten Stand zurück", pr.returncode == 2 and "nicht geklappt" in pr.stderr and not (mods / "MistriaTogetherExt" / "fiddle" / "FEHLER.toml").exists(), pr.stdout + pr.stderr)
+    (mods / "MistriaTogetherExt").exists() and shutil.rmtree(mods / "MistriaTogetherExt")
+    shutil.copytree(d / "paket/MistriaTogetherExt", mods / "MistriaTogetherExt", ignore=shutil.ignore_patterns("FEHLER.toml"))
+    # manipuliertes Paket
+    bad = Path(tmp0) / "bad.zip"
+    with zipfile.ZipFile(z) as zin, zipfile.ZipFile(bad, "w") as zout:
+        for n in zin.namelist():
+            zout.writestr(n, zin.read(n))
+        zout.writestr(namen[0].split("/")[0] + "/paket/MistriaTogetherExt/gml/boese.gml", "x")
+    A.paket = str(bad)
+    try:
+        einbau.einbauen(A, w); abgelehnt = False
+    except Exception as e:
+        abgelehnt = "nicht eingebaut" in str(e)
+    pruefe("Ein Paket mit Programmcode (gml) wird abgelehnt", abgelehnt)
+    bad2 = Path(tmp0) / "bad2.zip"
+    with zipfile.ZipFile(z) as zin, zipfile.ZipFile(bad2, "w") as zout:
+        for n in zin.namelist():
+            zout.writestr(n, zin.read(n) + (b"x" if n.endswith("figuren.toml") else b""))
+    A.paket = str(bad2)
+    try:
+        einbau.einbauen(A, w); abgelehnt = False
+    except Exception as e:
+        abgelehnt = "beschädigt" in str(e)
+    pruefe("Ein verändertes Paket (Prüfsumme) wird abgelehnt", abgelehnt)
+    # Spiel läuft nicht? Entfernen
+    A.paket = None
+    einbau.entfernen(A, w)
+    pruefe("Entfernen nimmt die Erweiterung aus mods und hebt sie auf", not (mods / "MistriaTogetherExt").exists() and any((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-sicherung").glob("*/MistriaTogetherExt/manifest.json")))
+    pruefe("Spielstände sind nach allem unverändert", (saves / "stand1.json").read_text() == "{}")
+
+
+def tiled_test(tmp0, lab=None):
+    tiled = shutil.which("tiled")
+    if not tiled:
+        say("  [UEBERSPRUNGEN] Tiled ist nicht installiert")
+        return
+    w = Path(tmp0) / "tt"
+    shutil.copytree(BEISPIEL, w)
+    if lab:
+        (w / "spielinhalte").symlink_to(lab)
+    for k in sorted((w / "karten").glob("*.tmx")) + sorted((w / "vorlagen").glob("*.tmx")):
+        out = tmp0 / (k.stem + ".json")
+        p = subprocess.run([tiled, "--resolve-types-and-properties", "--export-map", "json", str(k), str(out)], capture_output=True, text=True, timeout=120,
+                           env={"QT_QPA_PLATFORM": "offscreen", "HOME": str(tmp0), "PATH": "/usr/bin:/bin"})
+        # Findet Tiled einen Kachelsatz nicht, rechnet es die Nummern der folgenden Sätze neu (firstgid wandert): so erkennt man es ohne Fenster.
+        ts = json.loads(out.read_text())["tilesets"] if out.exists() else []
+        soll = [int(x) for x in re.findall(r'<tileset firstgid="(\d+)"', k.read_text(encoding="utf-8"))]
+        pruefe(f"Tiled liest {k.name} ohne Fehler und findet alle Kachelsätze", p.returncode == 0 and [x["firstgid"] for x in ts] == soll, f"{[x['firstgid'] for x in ts]} statt {soll} {(p.stderr or '')[:100]}")

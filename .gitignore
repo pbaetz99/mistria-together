@@ -6,3 +6,13 @@ obj/
 *.user
 TestResults/
 dist/
+
+# Baukasten: nichts davon gehört ins Repo (Spielinhalte sind Dateien des Spiels, der Rest wird erzeugt)
+spielinhalte/
+ext-kit/**/_bau/
+ext-kit/**/_weitergabe/
+ext-kit/**/Sicherungen/
+ext-kit/**/Pruefbericht.txt
+ext-kit/**/Werkzeug-Fehler.txt
+ext-kit/**/Fehlerbericht-*.zip
+__pycache__/

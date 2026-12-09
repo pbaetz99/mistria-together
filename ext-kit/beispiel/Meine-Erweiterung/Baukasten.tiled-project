@@ -1,0 +1,223 @@
+{
+    "automappingRulesFile": "",
+    "commands": [],
+    "compatibilityVersion": 1100,
+    "extensionsPath": "extensions",
+    "folders": [
+        "karten",
+        "kachelsaetze",
+        "vorlagen",
+        "spielinhalte/tiled"
+    ],
+    "properties": [],
+    "propertyTypes": [
+        {
+            "id": 1,
+            "name": "Richtung",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "bitte_waehlen",
+                "rechts",
+                "links",
+                "oben",
+                "unten"
+            ],
+            "valuesAsFlags": false
+        },
+        {
+            "id": 2,
+            "name": "Punktart",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "normal",
+                "tuer",
+                "kamera",
+                "objekt",
+                "sitz",
+                "kiste",
+                "vitrine"
+            ],
+            "valuesAsFlags": false
+        },
+        {
+            "id": 3,
+            "name": "Ziel",
+            "storageType": "string",
+            "type": "enum",
+            "values": [
+                "bitte_waehlen",
+                "zz_mt_dorf",
+                "zz_mt_dorf_laden"
+            ],
+            "valuesAsFlags": false
+        },
+        {
+            "id": 4,
+            "name": "Tür",
+            "type": "class",
+            "color": "#ff8c1a",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": [
+                {
+                    "name": "ziel",
+                    "type": "string",
+                    "value": "bitte_waehlen",
+                    "propertyType": "Ziel"
+                },
+                {
+                    "name": "blick",
+                    "type": "string",
+                    "value": "bitte_waehlen",
+                    "propertyType": "Richtung"
+                },
+                {
+                    "name": "schluessel",
+                    "type": "string",
+                    "value": ""
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "name": "Startpunkt",
+            "type": "class",
+            "color": "#2ecc40",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": []
+        },
+        {
+            "id": 6,
+            "name": "Punkt",
+            "type": "class",
+            "color": "#1e90ff",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": [
+                {
+                    "name": "art",
+                    "type": "string",
+                    "value": "normal",
+                    "propertyType": "Punktart"
+                },
+                {
+                    "name": "blick",
+                    "type": "string",
+                    "value": "bitte_waehlen",
+                    "propertyType": "Richtung"
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "name": "Auslöser",
+            "type": "class",
+            "color": "#b10dc9",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": []
+        },
+        {
+            "id": 8,
+            "name": "Kartenpunkt",
+            "type": "class",
+            "color": "#ffdc00",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": []
+        },
+        {
+            "id": 9,
+            "name": "Sperrfläche",
+            "type": "class",
+            "color": "#ff4136",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": []
+        },
+        {
+            "id": 10,
+            "name": "Zustand",
+            "type": "class",
+            "color": "#7fdbff",
+            "drawFill": true,
+            "useAs": [
+                "object"
+            ],
+            "members": [
+                {
+                    "name": "fakt",
+                    "type": "string",
+                    "value": ""
+                }
+            ]
+        },
+        {
+            "id": 11,
+            "name": "Ort",
+            "type": "class",
+            "color": "#aaaaaa",
+            "drawFill": true,
+            "useAs": [
+                "map"
+            ],
+            "members": [
+                {
+                    "name": "anzeigename",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "draussen",
+                    "type": "bool",
+                    "value": true
+                },
+                {
+                    "name": "kartenseite",
+                    "type": "string",
+                    "value": "eigene"
+                },
+                {
+                    "name": "musik",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "kaefer",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "voegel_min",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "voegel_max",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "kraeuter",
+                    "type": "int",
+                    "value": 0
+                }
+            ]
+        }
+    ]
+}

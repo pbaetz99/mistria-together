@@ -1,0 +1,10 @@
+# Szene der Beispiel-Erweiterung (siehe vorlagen\szene.txt).
+
+[szene mt_s1_herz_probe]
+ort: zz_mt_dorf
+figur: ari rechts szene_herz_ari
+figur: adeline unten szene_ankunft_1
+kamera: ari
+sprecher: adeline
+(happy) Probe: a vanilla actor stands in the village.
+fakt: mt_s1_herz_probe_done
