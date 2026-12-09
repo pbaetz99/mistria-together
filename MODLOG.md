@@ -1401,3 +1401,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 ### 09.12.2026 - stab/5.5 villager-proposal-two-wedding-calendars-different-dates (Labor 8)
 - Ursache: `process_proposal` (AriUtils.gml:623) läuft am Szenenende auf beiden Seiten und öffnet je einen Hochzeitskalender; der Mod kannte den Aufruf nicht, jede Seite wählte ein eigenes Datum in `ARI.wedding_date` (Host a 7, Joinerin b 8).
 - Fix (MpMarriage.gml, Haken in MpMenu.gml und MpMutations.gml): nur der Host wählt. Die Joinerin schließt den Kalender mit dem Banner "select_your_wedding_day" (Tick, `mp_wed_cal_tick`), der Host sendet beim Schließen `wdd` mit seinem Tag, die Joinerin übernimmt ihn nur am Antragstag. Der eigene Kalender für den Spieler-Antrag ist per `mp_wed_own` ausgenommen. Kein Absturz, kein Datenverlust, hotfix=false.
+
+### 09.12.2026 - stab/5.5 Review-Nachlauf zum Hochzeitskalender (Labor 8)
+- Befund 1 behoben: `mp_mar_open_calendar` setzt `mp_wed_own` zurück, auch wenn der Aufbau wirft (try/catch mit throw; die GML-Prüfung kennt kein finally).
+- Befund 2 abgelehnt: der Host sendet `wdd` erst nach Auswahl und Bestätigung eines Menschen, die Joinerin führt `process_proposal` am selben Szenenende aus, ein Puffer wäre ungeprüfter Code. Im Labor lag die Übernahme zuverlässig an. Wieder öffnen, falls es in der vollen Szene abweicht.
+- Befund 3: Regelfrage für den v6-Heiratsplan (die Joinerin wählt ihren Hochzeitstag nicht selbst), keine Codeänderung.

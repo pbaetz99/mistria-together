@@ -351,18 +351,23 @@ function mp_mar_open_calendar() {
     var _t = CALENDAR.time + days(5);
     for (var _i = 0; _i < 60 && !mp_mar_date_ok(_t); _i++) { _t += days(1); }
     global.mp_wed_own = true; // ui.menu_opened fires inside spawn_calendar_ui: this one is ours, not a villager's
-    spawn_calendar_ui(_t)
-        .with_filter(mp_mar_date_ok)
-        .with_today(CALENDAR.time)
-        .with_banner("misc_local/select_your_wedding_day")
-        .enable_selection(function(_ui) {
-            var _p = popup_creator("misc_local/confirmation",
-                ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false))));
-            _p.create_button("misc_local/no");
-            _p.create_button("misc_local/yes", mp_mar_set_date, [_ui]);
-            _p.spawn();
-        })
-        .build();
+    try {
+        spawn_calendar_ui(_t)
+            .with_filter(mp_mar_date_ok)
+            .with_today(CALENDAR.time)
+            .with_banner("misc_local/select_your_wedding_day")
+            .enable_selection(function(_ui) {
+                var _p = popup_creator("misc_local/confirmation",
+                    ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false))));
+                _p.create_button("misc_local/no");
+                _p.create_button("misc_local/yes", mp_mar_set_date, [_ui]);
+                _p.spawn();
+            })
+            .build();
+    } catch (_e) {
+        global.mp_wed_own = false; // the build threw: a stuck flag would leave later villager calendars unsynced
+        throw _e;
+    }
     global.mp_wed_own = false;
 }
 
