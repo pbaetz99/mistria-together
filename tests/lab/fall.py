@@ -460,6 +460,18 @@ def raum(sc, ort):
     return ""
 
 
+def ausloeser_platz(sc):
+    """Where a player stands to set off a trigger object that names the scene: below the middle of its area, in pixels.
+    Only literal numbers in instance_create_layer(x, y, ..., {image_xscale, image_yscale, cutscene}); else None."""
+    for f in sorted((REF / "gml/objects").glob("obj_*.gml")):
+        m = re.search(r"instance_create_layer\(\s*(\d+),\s*(\d+),[^{]*\{\s*image_xscale:\s*(\d+),\s*image_yscale:\s*(\d+),"
+                      r"\s*cutscene:\s*\"" + re.escape(sc) + '"', f.read_text(encoding="utf8", errors="replace"))
+        if m:
+            x, y, w, h = map(int, m.groups())
+            return x + w // 2, y + h + 16
+    return None
+
+
 def wegpunkte(sc):
     """Walk targets in the scene's script: walk(npc, <waypoint>)."""
     f = next(iter(sorted((REF / "mist_scripts").rglob(f"{sc}.mist"))), None)
@@ -496,6 +508,10 @@ def ausloesen(lab, s, sc, ausl, ort):
         lab.weiter()
         time.sleep(3)
         lab.frei(s)
+    platz = ausloeser_platz(sc) if ausl == "code_objekt" else None
+    if platz:  # from the room's entry the scene's first walk finds no path (probe 09.12.2026, Std.gml:403)
+        lab.p(f"{s} steht am Ausloeseobjekt: {lab.call(s, 'mp_lab_stand', platz[0] // 8, platz[1] // 8 - 2)}")
+        time.sleep(1)
     if ausl == "ausloeser_objekt":
         lab.call(s, "mp_lab_trigger", sc)
         return None

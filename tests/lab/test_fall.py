@@ -204,6 +204,12 @@ class ReviewS37(unittest.TestCase):
         self.assertEqual(fall.raum("x", "beach"), "beach")
         self.assertEqual(fall.raum("crafting_tutorial", ""), "")
 
+    def test_stand_next_to_a_trigger_object(self):
+        # probe 09.12.2026: from the room's entry Ari cannot pathfind to destroy_vines_ari (Std.gml:403), a player burns the vines
+        # standing below the fire trigger (obj_eastern_road_thorny_steps: 1016, 160, scale 114 x 60)
+        self.assertEqual(fall.ausloeser_platz("destroy_vines_eastern_road"), (1073, 236))
+        self.assertIsNone(fall.ausloeser_platz("narrows_secret"))  # size from the sprite at run time: not known offline
+
     def test_throw_at_start_is_sorted(self):
         bt = "runtime error: Unexpected NpcId: destroy_vines_ari\\nVM backtrace:\\n 0: assets/gml/scripts/GameplaySystems/Mist/Std.gml:43\\n"
         mod = bt + " 20: assets/gml/scripts/mistria_together_multiplayer/MpIntro.gml:93\\n"
