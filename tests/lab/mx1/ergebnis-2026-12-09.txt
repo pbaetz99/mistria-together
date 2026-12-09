@@ -1,0 +1,11 @@
+=== a-szene-doppelt s:repair_the_beach_bridge_pt_1 J 03:16:30
+03:19:58 ERGEBNIS s:repair_the_beach_bridge_pt_1 J: rot  (199 s)
+  - b: Szene 2-mal gelaufen, erwartet 1
+=== b-busch-doppelt q:request_for_berries_gold B 03:19:58
+03:23:35 ERGEBNIS q:request_for_berries_gold B: rot  (209 s)
+  - Busch gab 6 Stueck, erwartet hoechstens 3
+=== c-etappe-objekt q:request_for_berries_gold H 03:23:35
+03:26:21 ERGEBNIS q:request_for_berries_gold H: rot  (158 s)
+  - b: Tick ueber der Grenze des Mods: diag tick: frame avg 18.4 ms/5 s (usual 16.7), max 427.5 ms; tick avg 6352 us, max 416470 us; top f_all 294/1263 us, t_tick 350/1086 us
+  - a: Gold +80, erwartet +40
+  - b: Gold +80, erwartet +40
