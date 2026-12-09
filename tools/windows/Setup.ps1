@@ -89,9 +89,10 @@ try {
     $log = Invoke-Momi $momi
     # MOMI may print some of its lines on stderr (Invoke-Momi keeps it in a second file): check both.
     $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
-    $why = Test-MomiLog $text $game
+    $why = Test-MomiLog $text $game (Test-Path -LiteralPath (Join-Path $modsDir 'MistriaTogetherExt'))
     if ($why) { throw "Der Einbau hat nicht geklappt: $why`n  Protokoll: $log" }
     Ok 'Mod eingebaut.'
+    foreach ($id in (Get-MomiForeign $text)) { Warn "MOMI hat den fremden Mod '$id' ausgelassen (nicht von uns; er passt nicht zu dieser Spielversion). Unser Mod ist davon nicht betroffen." }
 
     Step '5/6  Verbindungsprogramm einrichten'
     New-Item -ItemType Directory -Force $AppDir | Out-Null
