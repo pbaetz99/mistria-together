@@ -150,6 +150,8 @@ def laufen(a):
         bn = pruefen.pruefen(wn)
         erwartet = {"R10"}   # die neue Innenkarte hat eine Tür ohne Ziel
         pruefe("Mit gesetzten Punkten bleibt nur die Tür der neuen Innenkarte offen", {m["regel"] for m in bn.fehler} <= erwartet, bn.text(6))
+        say("\n1d. Sicherung beim Bauen")
+        sicherung_test(tmp0)
         say("\n2. Je Regel ein kaputtes Beispiel")
         n = 0
         for regel, name, edits, frag, hinweis, braucht_lab in fall_liste():
@@ -514,6 +516,37 @@ def einbau_tests(tmp0):
     einbau.entfernen(A, w)
     pruefe("Entfernen nimmt die Erweiterung aus mods und hebt sie auf", not (mods / "MistriaTogetherExt").exists() and any((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-sicherung").glob("*/MistriaTogetherExt/manifest.json")))
     pruefe("Spielstände sind nach allem unverändert", (saves / "stand1.json").read_text() == "{}")
+
+
+def sicherung_test(tmp0):
+    """Die Sicherung beim Bauen packt weder frühere Sicherungen noch sich selbst ein (sonst wächst sie ohne Ende, bis die Platte voll ist)."""
+    import os, zipfile
+    from kit.common import sichere_arbeit
+    d = tmp0 / "sich"
+    d.mkdir()
+    w = kopie(d)
+    s = w / "Sicherungen"
+    s.mkdir()
+    (s / "Meine-Erweiterung-20000101-000000.zip").write_bytes(os.urandom(200_000))    # eine frühere Sicherung (nicht zusammendrückbar)
+    alt = None
+    try:
+        import resource                       # nur Linux: eine Rückkehr des Fehlers soll mit einem Schreibfehler enden, nicht die Platte füllen
+        alt = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (50 * 2**20, alt[1]))
+    except (ImportError, ValueError, OSError):
+        alt = None
+    try:
+        zp = sichere_arbeit(w, s)
+        namen = zipfile.ZipFile(zp).namelist()
+        pruefe("Sicherung packt keine früheren Sicherungen und nicht sich selbst ein", not any(n.startswith("Sicherungen/") for n in namen), "; ".join(n for n in namen if n.startswith("Sicherungen/"))[:120])
+        pruefe("Sicherung enthält die Arbeit (Tabellen)", "tabellen/figuren.toml" in namen)
+        pruefe("Sicherung bleibt klein", zp.stat().st_size < 2**20, str(zp.stat().st_size))
+    except OSError as e:
+        pruefe("Sicherung wächst nicht ohne Ende", False, str(e))
+    finally:
+        if alt:
+            import resource
+            resource.setrlimit(resource.RLIMIT_FSIZE, alt)
 
 
 def holen_tests(tmp0):
