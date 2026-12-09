@@ -2650,3 +2650,19 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB8|all> <label>`; Bilde
 ### TB8 Titelkanal von S51 B2 mit dem eigenen Titel
 - Schritte: Schalter an; hinter dem Splash `dump` an `lab_title.json` (Antwort in `lab_title_out.json`), auf dem Titel `role host`, `title host`, `dump`, `title off`, `role off` (ein Spiel, kein Relay).
 - Erwartet: jede Frage wird beantwortet (auch hinter dem Splash), nach `title host` zeigt `dump` den Lobby-Zustand, der Titel bleibt nach jedem Schritt der eigene Titel. Gegenstueck mit zwei Spielen (TT1, LB8) braucht ein Relay und bleibt den S51-Laeufen (B3) vorbehalten.
+
+## Raster: Haken statt Abfrage (S24a; Zweig v6/s24a-raster, Labor 6, Port 7783)
+
+Der Raster-Scan läuft nur nach einem Haken (`mp_grid_mark`), danach ein abschließender Vollscan; einmal je Spieltag ab 18:00 eine Gegenprobe.
+Zähler und Liste: `tools/mmapi.py <a|b> mp_lab_grid_check` (`unmarked`, `list`, `marks`, `checks`); `now` startet die Gegenprobe sofort (nur kalt),
+`mute true` schaltet das Anheizen der Haken ab, `reset` setzt zurück. Schalter: Konfigurationsschlüssel `grid_hooks` (aus = altes 30-Bilder-Netz).
+
+### RH1 Jede Rasteränderung des Tages war vorher gemeldet
+- Schritte: `tests/lab/rh1.sh` (beide Rollen, je ein Spieltag mit Tageswechsel); rot-Probe: `tests/lab/rh1.sh --mute --no-day`.
+- Erwartet: je Rolle `unmarked` 0, mindestens zwei Gegenproben, davon eine von selbst um 18 Uhr; mit `--mute` `unmarked` größer 0.
+- Ergebnis 09.12.2026: grün in beiden Rollen; mit `--mute` rot (b 52, a 82). Bericht `tests/lab/runs/2026-12-08-s24a.md`.
+
+### RH2 Sofort-Sync des Rasters und der Truhe (Regression P3/P4, CA)
+- Schritte: `tests/lab/rh-sync.sh` (hacken, gießen, Truhe setzen, über das Menü füllen, aufheben; b→a und a→b).
+- Erwartet: jeder Fall auf der anderen Seite unter 1 s (Grenze 3 s), `grid_unmarked` danach 0. SKIP: die Aktion wirkte auf der ändernden Seite nicht.
+- Ergebnis 09.12.2026: grün (Zeiten im Bericht).

@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
+
+- `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Gegenprobe einmal je Spieltag ab 18:00 (`mp_grid_check`), ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid check found`).
+- Neue Haken: `tool.targets` (Werkzeug-Ladung und Hieb), `player.sword_swing_guard`; `mp_hook_dirty` heizt für alle Bereiche außer `npcs`/`fscan` (Quests, Tiere/Grasen, Heim). Schalter `grid_hooks` (Standard an; aus = altes Netz).
+- RH1 grün in beiden Rollen über einen Spieltag, rot mit stummen Haken (52/82 ungemeldet); Sofort-Sync Raster und Truhe unter 1 s beide Richtungen. K3 (Lage werkzeug, Messfenster) offen. Bericht `tests/lab/runs/2026-12-08-s24a.md`.
+- REGEL: eine Rasteränderung ohne Haken wird bis zur Gegenprobe des Tages nicht gesendet; neue Schreibwege des Spiels brauchen einen Haken (Muster `mp_grid_mark`).
+
 ## 09.12.2026 - S56 nach release/1.0 (Zweig v6/s56-titel-rel, neu aus release/1.0, nur die S56-Commits)
 
 - Neuaufbau statt Merge: `v6/s56-titel` hatte 9 fremde Commits aus `stab/5.5` mitgebracht (Review HOCH 1). Der neue Zweig nimmt nur S56 (die drei S56-Commits per cherry-pick ohne die Belegfotos, dazu die `try`-Stelle in `mt_titleart_close` aus 70bc4c7). `stab/5.5` bringt den Rest ueber `merge55` nach `release/1.0`.
