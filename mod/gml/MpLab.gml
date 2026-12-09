@@ -1491,7 +1491,11 @@ function mp_lab_conn(_ip, _code) {
 // Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
 // queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
 // one event without its damage field, and a ghost whose puppet is gone for one draw.
+// A cosmetic without its data makes obj_item.setup throw (LiveItem.get_ui_icon) after the instance exists: the half-built stack then
+// kills the game in its next step (missing field started_in_collision). The helpers below refuse such a bare item.
+function mp_lab_bare_item(_id) { return _id == ItemId.Cosmetic || _id == ItemId.AnimalCosmetic || _id == ItemId.PetCosmetic; }
 function mp_lab_drop(_name, _n, _dx) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its cosmetic data"; }
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
@@ -1515,6 +1519,7 @@ function mp_lab_lost(_loc, _name, _dyn = undefined) { // _dyn: a dynamic grid (s
 }
 // Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
 function mp_lab_fly(_name, _fx, _fy) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its cosmetic data"; }
     var _inst = instance_create_layer(obj_ari.x, obj_ari.y, "Instances", obj_item);
     _inst.final_x = _fx;
     _inst.final_y = _fy;
