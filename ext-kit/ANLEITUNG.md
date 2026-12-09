@@ -26,7 +26,7 @@ Inhalt
 15. Hilfe holen
 16. Was der Baukasten nicht kann
 
-Anhang A: Tiled auf Deutsch. Anhang B: Alle Prüfregeln.
+Anhang A: Tiled auf Deutsch. Anhang B: Alle Prüfregeln. Anhang C: Alle Tabellenformate und Bedingungen. Anhang D: Figurenbilder im Detail.
 
 ---
 
@@ -55,7 +55,7 @@ Anhang A: Tiled auf Deutsch. Anhang B: Alle Prüfregeln.
 **Was du brauchst**
 
 - Einen Windows-PC (Linux geht auch, siehe unten) mit dem Spiel Fields of Mistria über Steam.
-- Mistria Together in Fassung **5.5.2 oder neuer**, eingerichtet mit dem Setup. Der Baukasten baut die Erweiterung über MOMI ein, das mit Mistria Together kommt.
+- Mistria Together in Fassung **5.5.3 oder neuer**, eingerichtet mit dem Setup. Der Baukasten baut die Erweiterung über MOMI ein, das mit Mistria Together kommt.
 - Python 3.11 oder neuer (Kapitel 1).
 - Tiled, die Karten-Software (Kapitel 1).
 
@@ -104,7 +104,7 @@ Tiled startet auf Deutsch, wenn dein Windows auf Deutsch läuft. In Anhang A ste
 
 **5. Mistria Together einrichten**
 
-Mistria Together muss mit dem Setup eingerichtet sein, in Fassung 5.5.2 oder neuer. Der Baukasten prüft das gleich in Kapitel 2.
+Mistria Together muss mit dem Setup eingerichtet sein, in Fassung 5.5.3 oder neuer. Der Baukasten prüft das gleich in Kapitel 2.
 
 **So erkennst du, dass es geklappt hat**
 
@@ -133,7 +133,7 @@ Prüfe diesen PC
 [OK] Python 3.x.y
 [OK] Tiled ist installiert.
 [OK] Spiel gefunden: ...
-[OK] Mistria Together 5.5.2 (nötig ab 5.5.2)
+[OK] Mistria Together 5.5.3 (nötig ab 5.5.3)
 [OK] MOMI ist da.
 ```
 
@@ -169,7 +169,7 @@ Damit ist die Beispiel-Erweiterung im Spiel eingebaut und eingeschaltet. Dein ei
 
 **Typische Fehler**
 
-- "[FEHLT] Mistria Together 5.5.1 (nötig ab 5.5.2)". Aktualisiere Mistria Together mit dem Setup, dann `1-Einrichten.bat` noch einmal.
+- "[FEHLT] Mistria Together 5.5.2 (nötig ab 5.5.3)". Der Baukasten braucht Mistria Together 5.5.3 oder neuer; auf 5.5.2 und älter läuft er nicht. Aktualisiere Mistria Together mit dem Setup, dann `1-Einrichten.bat` noch einmal.
 - "[FEHLT] MOMI (das Programm, das Mods ins Spiel einbaut) wurde nicht gefunden. Richte zuerst Mistria Together mit Setup ein. Der Baukasten lädt nichts aus dem Internet." Richte Mistria Together mit dem Setup ein.
 - "Fields of Mistria läuft noch. Beende das Spiel ganz und versuche es dann noch einmal." Schließe das Spiel, auch im Hintergrund (Task-Manager, falls nötig).
 - "Der Einbau hat nicht geklappt: ..." Die Zeile danach nennt den Grund auf Deutsch. Dein Spiel bleibt dabei unverändert, der alte Zustand wird wiederhergestellt. Mehr in Kapitel 11.
@@ -255,7 +255,7 @@ Du findest alle Dateien aus der Tabelle und weißt, wo etwas hingehört.
 | `tiled\` | Kachelsätze (`.tsx`), Spielkarten und Objektvorlagen des Spiels. Tiled zeigt sie dir. |
 | `animations\` | Die Bilder dazu. |
 | `ids\` | Listen aller Kennungen, eine je Zeile: `items.txt`, `orte.txt`, `npcs.txt`, `quests.txt`, `punkte-<ort>.txt` (Punkte jedes Ortes), `lieder.txt`, `fische.txt`, `monster.txt` ... Damit prüft `3-Pruefen`, ob ein Name im Spiel existiert. |
-| `katalog\` | `index.html`: Gegenstände, Figuren, Orte, Objekte und Kachelsätze mit Bild und Kennung. |
+| `katalog\` | `index.html`: Gegenstände, Figuren, Orte, Objekte und Kachelsätze mit Bild und Kennung. Figuren zeigen sich von vorn mit Porträt, Orte mit einer groben Farbvorschau (ein Pixel je Kachel). Die Vorschauen werden hier auf deinem PC erzeugt und gehören nie in eine Erweiterung. |
 | `stand.txt` | Version des Spiels, aus der es stammt. |
 
 **Katalog öffnen:** Doppelklick auf `spielinhalte\katalog\index.html`, er öffnet sich im Browser. Suche dort zum Beispiel nach "fiber". Kopiere die Kennung, die dort steht (hier `fiber`), in deine Tabelle. Schreibe Kennungen immer genau so.
@@ -526,7 +526,7 @@ Das Werkzeug hat sieben Platzhalter-Bilder angelegt, damit du sofort testen kann
 Wenn du eigene Bilder zeichnest, ersetzt du diese Dateien und behältst die **Namen und Größen**. Dazu die Regeln:
 
 - Nach **links** gibt es keine Datei. Das Spiel spiegelt `east`. Zeichne also keine Seite, die gespiegelt falsch aussieht.
-- Der **Fußpunkt** liegt in jedem Bild bei x = 40 und y = 54: Die Sohlen enden in Zeile 54, die Figur steht in der Mitte (Spalte 40). Die Figur selbst ist deutlich kleiner als das Bild, ungefähr 30 mal 40 Pixel. Zum Vergleich: Ari, die Spielfigur, ist etwa so groß. Zeichne deine Figur nicht größer, sonst überragt sie Türen und Möbel.
+- Der **Fußpunkt** liegt in jedem Bild bei x = 40 und y = 54: Die Sohlen enden in Zeile 54, die Figur steht in der Mitte (Spalte 40). Die Figur selbst ist deutlich kleiner als das Bild. Gemessen an den 34 Dorfbewohnern des Spiels: meist 28 bis 30 Pixel hoch (Kopf bis Sohle) und etwa 18 Pixel breit, ganz kleine 17, die größten 33. Adeline ist 29 Pixel hoch. Die Beispielfiguren sind 31 Pixel hoch. Zeichne deine Figur nicht deutlich größer, sonst überragt sie Türen und Möbel.
 - Die Bilder sind RGBA mit 8 Bit. Jedes Pixel ist **ganz durchsichtig oder ganz deckend**. Keine Verläufe, kein weiches Radieren. Halbdurchsichtige Pixel meldet die Prüfung.
 - Das Porträt ist ein Streifen mit zwei Bildern zu je 296 x 180. Kopf und Schultern etwas kleiner und unten bündig sehen im Spiel besser aus.
 - Das Werkzeug legt die nötigen Begleitdateien selbst an. Du kopierst nur PNG-Dateien.
@@ -548,7 +548,7 @@ Geschenk-Antworten sind Gespräche mit festen Namen, die für alle Figuren gelte
 - "In 'ids' steht 'baeckerin', aber es gibt keine Tabelle [baeckerin] für diese Figur." (R35) Der Abschnitt `[baeckerin]` fehlt oder heißt anders.
 - "Das Bild ist ... x ... Pixel groß, es muss 80 x 80 sein." (R18) Deine Zeichnung hat die falsche Größe. Die Zahlen stehen in der Tabelle oben.
 - Figuren-Bilder fehlen (R17). Hat die Figur noch gar keine eigenen Bilder, ist das nur ein Hinweis: Im Spiel steht eine Ersatzfigur. Fehlen nur einige, ist es ein Fehler: Alle sieben Dateien müssen da sein, mit genau diesen Namen.
-- "Dieses Bild ist byteweise identisch mit einem Bild aus dem Spiel. ..." (R26) Du hast ein Bild aus dem Spiel kopiert. Zeichne ein eigenes.
+- "Dieses Bild stammt aus dem Spiel (gleicher Bildinhalt wie ein Bild des Spiels, auch wenn es neu gespeichert wurde). ..." (R26) Du hast ein Bild aus dem Spiel kopiert, auch eine neu gespeicherte Kopie fällt auf. Zeichne ein eigenes.
 - Halbdurchsichtige Pixel (R27) Radiere sie hart oder fülle sie ganz. Die Meldung nennt das Bild.
 - Du hast den Abschnitt `[baeckerin]` doppelt. Das Werkzeug legt nie doppelt an: Es meldet "Die Figur 'baeckerin' gibt es schon in tabellen\figuren.toml." und tut nichts.
 
@@ -667,7 +667,7 @@ regeln = [
 - `wenn = { quest_neu = "..." }`: Die Quest ist weder aktiv noch erledigt. Dann sagt die Bäckerin `mt_s1_kuchen_bitte` und `danach` **startet** sie die Quest.
 - `wenn = { stufe_ok = "..." }`: Die Quest ist aktiv und die Stufe ist erfüllt (du hast 3 Fasern). Dann sagt sie `mt_s1_kuchen_danke` und `weiter` schaltet die Quest eine Stufe weiter. Bei der letzten Stufe ist die Quest erledigt und du bekommst die Belohnung.
 
-Weitere Bedingungen für `wenn`: `quest_aktiv`, `quest_fertig`, `stufe = "q:n"`, `fakt = "f"`, `kein_fakt = "f"` und andere. Die ganze Liste steht in `docs\ext-kit\mod\TABELLEN.md` des Hauptprojekts, in Kurzform in `vorlagen\figur.toml`.
+Weitere Bedingungen für `wenn`: `quest_aktiv`, `quest_fertig`, `stufe = "q:n"`, `fakt = "f"`, `kein_fakt = "f"` und andere. Die ganze Liste steht in Anhang C (Abschnitt „Bedingungssprache“), in Kurzform in `vorlagen\figur.toml`.
 
 Alternativ startet ein **Brief** die Quest (`startet = "..."`) oder das **Brett** (Kapitel 14).
 
@@ -792,6 +792,7 @@ Das Werkzeug macht vier Schritte:
 
   Bei einem Fehler stellt das Werkzeug den alten Zustand wieder her. Dein Spiel bleibt, wie es war. Die Zeile "MOMI-Protokoll: ..." nennt die Datei zum Nachlesen.
 - "Diese Erweiterung braucht Mistria Together ab Fassung ..., eingebaut ist ... Aktualisiere Mistria Together zuerst (Setup)."
+- Im MOMI-Protokoll (`momi-log.txt`) steht am Ende "Aborted (core dumped)" oder Fehlercode 134, davor aber "compile gate: OK" und "1 mod(s) installed". Das ist harmlos: MOMI wartet am Ende auf eine Taste und bricht ab, wenn keine Eingabe da ist. Der Baukasten wertet das Protokoll aus, nicht diesen Abbruch.
 - Der Schalter **Extension (test)** lässt sich nicht einschalten und zeigt "Needs the extension package (see the guide).". Das Paket ist nicht eingebaut. Starte `4-Ausprobieren.bat` noch einmal.
 - Du findest den neuen Ort nicht. Der Torbogen steht an einer anderen Stelle als gedacht. Verschiebe ihn mit `dx` und `dy` (Kapitel 6) oder prüfe, ob in `town` noch der Punkt gleich dem des Beispiel-Tores ist.
 - Die Bäckerin fehlt. Prüfe, ob der Schalter **Extension (test)** an ist, ob `ort = "mt_s1_wiese"` in `figuren.toml` steht und ob die Spieluhr zwischen 9 und 20 Uhr steht.
@@ -1060,4 +1061,274 @@ Tipp: Wenn ein Wort im Menü anders heißt, als hier steht, liegt es an der Vers
 | R39 | Gegenstandsbild falsch benannt (`spr_`) oder ohne Umriss (Hinweis) |
 | R40 | Mehrere Tore mit eigener Beschriftung im selben Ort (Hinweis) |
 
-Weitere Dokumente, wenn du tiefer einsteigen willst: Im Hauptprojekt stehen `docs\ext-kit\mod\TABELLEN.md` (alle Tabellenformate und Bedingungen) und `docs\ext-poc\FIGUREN-FORMAT.md` (Figurenbilder im Detail). Du brauchst sie für deinen ersten Ort nicht.
+Zum Nachschlagen stehen am Ende dieser Anleitung Anhang C (alle Tabellenformate und Bedingungen) und Anhang D (Figurenbilder im Detail). Du brauchst sie für deinen ersten Ort nicht.
+
+## Anhang C: Alle Tabellenformate und Bedingungen
+
+Zum Nachschlagen. Die Tabellen stehen in `tabellen\` deines Arbeitsordners (`paket`-Angaben in `erweiterung.toml`), die Vorlagen in `vorlagen\` (Kapitel 14) zeigen dieselben Formate zum Abschreiben. Der Baukasten prüft jede Tabelle (Anhang B) und baut daraus die Dateien, die das Spiel liest.
+
+Regeln für alle Tabellen:
+
+- Nur Inline-Arrays (`a = [1, 2]`, `plan = [{ ... }, { ... }]`). Ein `[[tabelle]]`-Array liefert das Spiel verdoppelt aus (es liest eine Mod-Datei zweimal). Die Prüfung lehnt `[[` in Tabellen und Questdateien ab.
+- Eine Tabelle je Eintrag (`[name]`), Schlüssel in Kleinbuchstaben und Unterstrich. Ein unbekannter Schlüssel wird ignoriert, eine unbekannte Bedingung ist falsch (einmal im Log).
+- Punkte sind Trellis-Punkte der Karte (Tiled-Objekte im Punkt-Layer). `ort` ist ein Ortsname des Spiels (`town`) oder ein eigener (`zz_mt_dorf`); ohne `ort` gilt `home` aus `paket.toml`.
+- Texte in den Beispielen sind Platzhalter (Englisch, sie laufen durch die Textumbrüche des Spiels). Ersetze sie durch deine.
+
+### paket.toml (Pflicht: Kopf des Pakets)
+
+```
+format = 1                 # Format dieses Mods; ein anderer Wert: Paket "unbrauchbar", bleibt aus, Hinweis einmal
+name = "slice1"            # a-z0-9_, 1 bis 32 Zeichen, nicht "none"; steht in der Erweiterungs-Kennung
+home = "zz_mt_dorf"        # Standardort der Tabellen
+praefix = "mt_s1_"         # Vorsatz der Fakten und Gespraechsnamen (Namen <praefix><figur>_talk_h0 usw.)
+probe = [1]                # genau ein Eintrag, Schutz gegen Array-Verdopplung (s. oben)
+kennung = "a1b2c3d4e5f6"   # schreibt der Baukasten, nicht du: Prüfsumme des ganzen Pakets (Bilder, Karten, Texte); hängt an der Erweiterungs-Kennung
+```
+
+Erweiterungs-Kennung: `<name>:<LocationId.Anzahl>.<ItemId.Anzahl>.<ObjectId.Anzahl>.<Store.Anzahl>.<hash>`, Beispiel `slice1:90.2739.1817.19.2388191415`. Steht `kennung` in `paket.toml`, hängt `.<kennung>` hinten dran: so gelten auch geänderte Bilder, Karten und Texte als andere Erweiterung. Der Hash umfasst alle Tabellen (`paket, tueren, figuren, laeden, welt, musik, story`) und die in `story.toml` genannten Questdateien, kanonisch (Reihenfolge der Schlüssel egal). Andere Tabelle = andere Kennung; ein Partner ohne Paket meldet `none:...`, ein unbrauchbares Paket meldet `bad:...`.
+
+### Bedingungssprache (`wenn`, `offen`, `sichtbar`, `ausloeser`)
+
+Eine Tabelle von Prüfungen, alle müssen stimmen (fehlt die Tabelle: wahr).
+
+| Schlüssel | Bedeutung |
+|---|---|
+| `quest_fertig = "q"` | Quest erledigt |
+| `quest_aktiv = "q"` | Quest läuft |
+| `quest_neu = "q"` | weder aktiv noch erledigt |
+| `stufe = "q:n"` | Quest aktiv und in Stufe n (ab 0) |
+| `stufe_ok = "q"` | aktiv und die Stufe ist erfüllt (Kisten voll, Bedingungen erfüllt) |
+| `ein_quest_neu = ["a", "b"]` | mindestens eine der Quests ist neu |
+| `fakt = "f"` / `kein_fakt = "f"` | Weltfakt gesetzt / nicht gesetzt |
+| `ort = "loc"` | Spielfigur ist in diesem Ort |
+| `von_stunde = n` / `bis_stunde = n` | Spielstunde ab n (einschl.) / bis n (ausschl.) |
+| `herzen = "fid:punkte"` | die Figur hat bei einem der Spieler mindestens so viele Herzpunkte |
+| `brett_fehlt = true` | das Aushangbrett des Dorfes steht nicht da (siehe story.toml `brett`) |
+
+### tueren.toml (Türen, Tore)
+
+```
+[tor]
+	ort = "town"                              # wo sie hängt
+	punkt = "north_west_routine_entrance"     # Trellis-Punkt dieses Ortes (auch Punkt einer Spielkarte)
+	dx = 0                                    # Versatz in Pixeln (Standard 0)
+	dy = -40
+	ziel = "zz_mt_dorf"                       # Zielort
+	richtung = "right"                        # wie sie am Ziel blickt: up down left right
+	ankunft = "rechts"                        # wo sie bei der Rueckkehr steht: rechts links oben unten
+	breite = 2                                # Durchgang in 16-px-Schritten
+	hoehe = 2
+	sichtbar = { ... }                        # Bedingung, Standard immer
+	offen = { fakt = "mt_s1_gate_open" }      # Bedingung, Standard immer
+	bild_zu = "spr_prop_lumber_plank_horizontal_medium_spring"   # mit Bild: ein Tor zum Benutzen; ohne: nur ein Durchgang (Rahmen steckt in der Karte)
+	bild_offen = "spr_decor_moon_gate_v1_spring"
+	text_zu = "Placeholder: The road is closed. Planks block the gate."
+	beschriftung = "Gate (placeholder)"
+```
+
+Eine Tür gibt es nur bei eingeschalteter Erweiterung und, mit Partner, nur wenn beide dieselbe Kennung haben. Der Zielort braucht eine Rückkehr: eine zweite Tür oder einen Übergang in der Karte (Tiled: `player_direction` setzen, sonst landet die Spielfigur 8 Pixel unter dem Übergang in einer Wand).
+
+### figuren.toml (Dorfbewohner)
+
+```
+text_herzen = "Placeholder: {name} {hp}/{max} (+{pts})"     # Meldung nach einem Gespraech (nur bei Herzen)
+ids = ["bau", "kraemer", "aelteste", "bauleiterin"]          # die Figuren in dieser Reihenfolge
+walk_min = 30                                                # Spielminuten, die ein Weg dauert
+# optionale Zahlen mit Standard: stufe2 (20) stufe4 (40) max_punkte (100) punkte_gespraech (10)
+#   punkte_geliebt (30) punkte_gemocht (20) punkte_neutral (10) punkte_ungeliebt (0)
+#   ersatz (Spiel-Sprite, solange eine Figur keine eigenen hat)
+
+[kraemer]
+name = "Grocer"
+sprite = "mt_kraemer"        # Sprite-Satz: mod/animations/NPCs/<Ordner>/spr_npc_<sprite>_* plus Portrait spr_portrait_<sprite>_neutral
+ort = "zz_mt_dorf"           # optional, Standard home
+plan = [{ ab = 6, punkt = "figur_kraemer_haus", innen = true }, { ab = 9, punkt = "figur_kraemer_stand" }, { ab = 20, punkt = "figur_kraemer_haus", innen = true, weg = ["weg_kraemer_1"] }]
+geliebt = ["tulip"]          # Geschenke: Item-Ids
+gemocht = ["daffodil"]
+ungeliebt = ["ore_stone"]
+herzen = false               # optional: keine Herzen und keine Geschenke (reiner Redner)
+standard = "mt_s1_foreman_closed"   # Gespraech, wenn keine Regel und keine Herzstufe greift
+regeln = [{ wenn = { stufe_ok = "mt_s1_herbs" }, gespraech = "mt_s1_herbs_turn_in", danach = { weiter = "mt_s1_herbs" } }]
+```
+
+- Plan: nach Stunde `ab` sortiert, `punkt` Punkt des Ortes, `innen = true` Haus (Figur unsichtbar), `weg` Zwischenpunkte auf dem Weg in diesen Eintrag, je Zeile optional `ort`. Zwischen zwei Orten verschwindet die Figur an der Tür.
+- Gespräche (T2): `<praefix><fid>_talk_h0|h2|h4` je Herzstufe, `<praefix>gift_<art>` bei Geschenken.
+- `regeln`: die erste, deren `wenn` zutrifft, ersetzt das Herzgespräch. `danach` (nach dem Gespräch beim Sprecher): `starte = [Quests]`, `weiter = Quest` (nächste Stufe, wenn sie erfüllt ist), `fakt = [Fakten]`.
+
+### laeden.toml (Läden)
+
+```
+standard = "zz_mt_kraemer"        # Laden, den ein Stand oeffnet, dem nichts anderes gesagt wurde
+
+[zz_mt_kraemer]                   # Name wie der Laden in stores.toml
+	punkt = "laden_kraemer"       # Punkt des Standes
+	ort = "zz_mt_dorf"            # optional
+	von = 8                       # geoeffnet von (volle Stunde)
+	bis = 18                      # bis einschliesslich (18 = bis 18:59)
+	abwesend = "mt_s1_away_kraemer"   # Weltfakt: Haendler ist weg, Laden zu
+```
+
+Warenangebot im Spielformat in `stores.toml` (unveraendert Sache des Pakets).
+
+### welt.toml (Fundstellen, Erz, Monster, Vögel)
+
+```
+[kraut]  art = "sammeln"  punkte = "kraut_"   anzahl = 6  objekt = "zz_mt_kraut"    # Sammelpflanze, taeglich geschrieben, wo die Zelle frei ist
+[erz]    art = "objekt"   punkte = "erz_"     anzahl = 2  objekt = "zz_mt_erz"      # beliebiges Objekt (Erz)
+[sapling] art = "monster" punkte = "monster_" anzahl = 2  monster = "zz_mt_sapling" # je Spieler einmal pro Tag und Punkt
+[voegel] art = "vogel"    punkte = "vogel_"   anzahl = 2                           # Sitzplaetze fuer Voegel
+```
+
+`ort` optional (Standard home). Punkte heißen `<punkte>1` bis `<punkte>N`. Sammeln und Objekt schreibt der Host oder der Alleinspieler zum Tageswechsel, die Joinerin bekommt sie mit der Weltkopie.
+
+### musik.toml (Musik nach Bedingung)
+
+```
+[stimmung]
+	wenn = { fakt = "mt_s1_mood" }
+	spur = "Music/Location Tracks/Bathhouse"
+	ort = "zz_mt_dorf"            # optional
+```
+
+Die erste Regel (nach Schlüsselname), deren Bedingung stimmt, setzt die Spur. Grenze: Das Spiel wertet diese Musikregeln nur im Dungeon-Zweig aus. Für die Musik eines Ortes draußen gilt `music = "..."` in der Ortsdatei (`momi/locations/<ort>.toml`).
+
+### story.toml (Quests, Briefe, Szenen, Brett, Kisten, Ziele)
+
+```
+quests_dateien = ["mt_s1/quests", "mt_s1/dorf"]     # fiddle-Tabellen im Questformat des Spiels
+
+[szenen.mt_s1_repair]            # Szene mt_s1_repair.mist + Gespraech mt_s1_repair
+	wie = "repair_the_bridge_pt_2"                      # Spielszene als Vorlage
+	ende = "zz_mt_dorf/szene_repair_end"                # optional: Punkt, an dem sie danach steht
+	ebenen_neu = true                                   # optional: die Szene aendert Kartenebenen
+	sprecher = "kraemer"                                # optional: Figur, deren Name und Portrait die Gespraeche zeigen
+	ausloeser = { quest_fertig = "mt_s1_road", kein_fakt = "mt_s1_road_fixed" }   # optional: wann beide Spiele die Szene anfordern
+
+[briefe.mt_s1_letter2]
+	von = "adeline"  betreff = "..."  text = "..."
+	startet = "mt_s1_hello"                             # optional: Quest, die der Brief startet
+	gegenstaende = [{ item = "zz_mt_brot", anzahl = 2 }]
+	bedingung = { completed_quest = { quest = "mt_s1_road", days_after = 1 } }   # Anforderungs-Syntax des Spiels, mt_ext_on kommt dazu
+
+[brett]
+	quests = ["mt_s1_herbs", "mt_s1_parcel"]            # Aushang des Spiels
+	wenn = { quest_fertig = "mt_s1_road" }              # nur quest_fertig und fakt
+	ort = "zz_mt_dorf"  punkt = "brett"                 # optional: eigenes Brett (obj_noticeboard) an diesem Punkt
+
+[kisten.strasse]                                        # Spendenkiste, die eine Queststufe schreibt: Meldung bei jeder Aenderung
+	ort = "zz_mt_dorf"  punkt = "mt_road_box"
+	titel = "Placeholder: Road repair"
+	bedarf = { ore_stone = 20, basic_wood = 20 }
+	anzeige = { ore_stone = "stone", basic_wood = "wood" }
+
+[ziele.hello]
+	art = "begruessen"        # Quest endet, wenn jede Figur der Liste von einem der Spieler angesprochen wurde
+	quest = "mt_s1_hello"  figuren = ["bau", "kraemer", "aelteste"]
+	fakt = "mt_s1_hello_"  fertig_fakt = "mt_s1_hello_done"  text = "Greeted {n} of {max}"
+
+[ziele.zusammen]
+	art = "platten"           # zwei Platten (Punkte <punkte>1, <punkte>2), gemeinsam betreten; allein genuegt eine
+	quest = "mt_s1_together"  ort = "zz_mt_dorf"  punkte = "platte_"  radius = 22  halten = 4
+	bild_an = "spr_prop_empty_plate_wildberry_pie"  bild_aus = "spr_prop_empty_plate_green"
+	fertig_fakt = "mt_s1_done"  text_platten = "Plates pressed: {n} of {max}"  text_fertig = "..."
+```
+
+Belohnungen: Gold gemeinsam, Gegenstände und Rezepte je Spieler einmal, Ansehen gemeinsam (wirkt erst zum Tageswechsel). Quests und Szenen werden immer registriert (ein Spielstand kennt sie), die Laufzeitteile nur bei eingeschalteter Erweiterung.
+
+Questdatei (`quests_dateien`) im Spielformat; nur Inline-Arrays: `stages = [{ objective_description = "...", queries = [{ manual = true }] }, ...]`, `rewards = [{ gold = 80 }, { item = "...", count = 1 }, { quest = "..." }]`.
+
+### Der Schalter im Spiel
+
+`Erweiterung (Test)` aus: keine Tür, keine Figur, kein Stand, keine Monster, keine Vogelplätze, keine Platten, kein Brett-Objekt, keine Szenenanforderung. Quests, Szenen und Briefe bleiben registriert, ihre Bedingungen enthalten `mt_ext_on`.
+
+## Anhang D: Figurenbilder im Detail
+
+Für alle, die Figuren von Hand zeichnen. Du kopierst in `bilder\figuren\<name>\` nur PNG-Dateien; der Baukasten legt die Begleitdateien (`.meta.toml`) selbst an. Die Dateinamen unten tragen den Namen deiner Figur statt `mt_wanderer`.
+
+### D1. Das Wichtigste in drei Sätzen
+
+1. Jede Figur braucht **7 Bilddateien** (je mit einer Meta-Datei daneben): Stehen und Gehen in drei Richtungen, dazu ein Porträt.
+2. In jeder Meta-Datei **muss** die Zeile `atlas = ...` stehen. Ohne sie überspringt der Installer die Bilddatei still, und das Spiel meldet später „not found in archive“.
+3. Die Zeichnungen sind Pixelgrafik ohne Verlauf: jedes Pixel ist entweder ganz durchsichtig oder ganz deckend.
+
+### D2. Dateien einer Figur
+
+Ordner im Mod: `mod/animations/NPCs/<Figurenname>/`. Alle Dateien eines Namens liegen **im selben Ordner**, die Meta-Datei direkt neben dem PNG.
+
+Namensschema (Beispiel Figur `mt_wanderer`; der Name hat nur Kleinbuchstaben, Ziffern und Unterstriche, der Präfix `mt_` ist unser Mod-Präfix):
+
+| Datei (jeweils `.png` und `.meta.toml`) | Bildgröße | Bilder | Zeit je Bild |
+|---|---|---|---|
+| `spr_npc_mt_wanderer_idle_south` | 80 × 80 | 1 | – |
+| `spr_npc_mt_wanderer_idle_north` | 80 × 80 | 1 | – |
+| `spr_npc_mt_wanderer_idle_east` | 80 × 80 | 1 | – |
+| `spr_npc_mt_wanderer_walk_south` | 320 × 80 | 4 | 0,15 s |
+| `spr_npc_mt_wanderer_walk_north` | 320 × 80 | 4 | 0,15 s |
+| `spr_npc_mt_wanderer_walk_east` | 320 × 80 | 4 | 0,15 s |
+| `spr_portrait_mt_wanderer_neutral` | 592 × 180 | 2 | 0,2 s |
+
+**Richtungen:** `south` (zum Betrachter), `north` (weg vom Betrachter), `east` (nach rechts). **Nach links (`west`) gibt es keine Datei**: das Spiel spiegelt `east`. Darum darf die Figur in `east` keine Seite haben, die gespiegelt falsch aussieht (kein Text, keine Waffe nur auf einer Seite, die man nicht spiegeln darf).
+
+**Reihenfolge der Bilder im Streifen:** alle Bilder liegen **nebeneinander in einer Zeile**, von links nach rechts. Gehen: Bild 1 bis 4 werden in dieser Reihenfolge abgespielt (je 0,15 s), danach beginnt es wieder bei Bild 1. Die Beispielfiguren nutzen als Zyklus: Bild 1 Stand, Bild 2 linker Fuß hoch, Bild 3 Stand, Bild 4 rechter Fuß hoch, jeweils mit 1 Pixel Auf und Ab des Körpers; das ist unsere Wahl, kein Maß aus dem Spiel. Porträt: zwei Bilder (je 0,2 s). Bild 1 Mund zu, Bild 2 Mund offen ist ebenfalls unsere Wahl; dass das Spiel beim Sprechen wechselt, haben wir nicht geprüft.
+
+Das Stehen-Bild ist ein einzelnes Bild von 80 × 80, ohne Streifen.
+
+### D3. Raster, Ankerpunkt, Größen
+
+- Ein Bild der Figur ist **80 × 80 Pixel**. Die Figur selbst ist deutlich kleiner. Gemessen an den 34 Dorfbewohnern des Spiels (Bild "idle south"): meist 28 bis 30 Pixel hoch und etwa 18 breit, die Sohlen enden in Zeile 54 (Adeline: 29 hoch). Die Beispielfiguren sind 31 hoch und 21 breit.
+- Der **Ankerpunkt** (die Stelle der Füße auf dem Boden) liegt bei **x = 40, y = 54**. Zeichne die Füße so, dass die Sohlen bei Zeile 54 enden und die Figur waagerecht mittig bei Spalte 40 steht.
+- Eine Kachel der Welt ist 16 × 16 Pixel.
+- Das Porträt ist **296 × 180 pro Bild** (der Streifen also 592 × 180). Das Spiel zeigt es links im Bild über dem Textfeld, Schulter und Kopf wie bei den Dorfbewohnern. Im Test wirkte ein Kopf, der das ganze Bild füllt, zu groß: lieber Kopf und Schultern etwas kleiner und unten bündig.
+
+### D4. Die Meta-Dateien
+
+Eine Meta-Datei heißt wie das Bild, mit `.meta.toml` am Ende. Beispiel Gehen:
+
+```toml
+[meta_properties]
+id = "2a6c3034a5f2ed2a"
+asset_kind = "Animation"
+
+[asset_properties]
+frame_size = [80, 80]
+frame_len = 4
+duration = 0.15
+atlas = "Default"
+
+[asset_properties.offset]
+horizontal = 40.0
+vertical = 54.0
+```
+
+Stehen: dieselben Zeilen **ohne** `frame_len` und `duration`. Porträt:
+
+```toml
+[meta_properties]
+id = "f9d5cd71c2aeef47"
+asset_kind = "Animation"
+
+[asset_properties]
+frame_size = [296, 180]
+frame_len = 2
+duration = 0.2
+atlas = "PortraitsMisc"
+```
+
+Regeln:
+
+- `id`: 16 Zeichen aus `0-9a-f`, **für jede Datei ein anderer Wert**. Der Installer vergibt sie neu, sie müssen nur eindeutig und gültig sein. Der Baukasten legt die Meta-Dateien selbst an, du musst sie nicht schreiben.
+- `atlas` **ist Pflicht** und hat zwei feste Werte: **`"Default"` für alle Figurenbilder** (stehen und gehen), **`"PortraitsMisc"` für das Porträt**.
+  - Warum nicht `PortraitsSummer`? Das Spiel hält zu jedem Zeitpunkt nur die Porträts der aktuellen Jahreszeit im Speicher (`PortraitsSpring`, `PortraitsSummer`, `PortraitsAutumn`, `PortraitsWinter`). Ein Porträt im Sommer-Atlas blieb im Frühling **unsichtbar** (Textfeld und Name erschienen, das Bild fehlte). `PortraitsMisc` ist immer geladen und wirkt in jeder Jahreszeit.
+- Zahlen mit Punkt (`40.0`), keine Kommas.
+- **Die PNG-Datei muss neben ihrer Meta-Datei liegen.** Eine Meta-Datei allein oder ein PNG allein bleibt unbenutzt.
+
+### D5. Farben und Zeichenregeln (wie die Figuren des Spiels)
+
+, an den Figuren des Spiels gemessen:
+
+- **Pixelgrafik, keine Kantenglättung.** Jedes Pixel hat Alpha 0 (durchsichtig) oder 255 (deckend). Keine halbdurchsichtigen Pixel, keine weichen Kanten.
+- **Eine dunkle Außenlinie**, 1 Pixel breit, um die ganze Figur (bei den Beispielfiguren die Farbe 34/24/40). Sie ist nicht schwarz, sondern ein dunkles Violett.
+- **Wenige Töne je Fläche**: Grundfarbe plus ein dunklerer Ton für die Schattenseite. Kein Farbverlauf. (Die Beispielfiguren nehmen etwa 70 bis 80 % der Helligkeit, das ist unsere Wahl.)
+- Farbraum sRGB, 8 Bit je Kanal, **RGBA**-PNG. Hintergrund ganz durchsichtig.
+- Schatten unter der Figur: die Beispielfigur zeichnet keinen, und im Spiel war unter ihm auch keiner zu sehen. Ob die Figuren des Spiels ihren Schatten aus einem eigenen Bild bekommen, ist nicht geklärt.
+- Alle Bilder eines Streifens haben dieselbe Größe und denselben Ankerpunkt. Die Figur darf von Bild zu Bild nur um die Schrittbewegung wandern (1 Pixel nach oben beim Schritt), nicht seitlich.

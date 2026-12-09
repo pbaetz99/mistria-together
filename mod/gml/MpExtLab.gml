@@ -235,7 +235,10 @@ function mp_lab_exs(_op = "status", _a = "", _b = 0) {
         if _op == "xy" { var _c = string_split(_a, ","); obj_ari.x = real(_c[0]); obj_ari.y = real(_c[1]); }
         if _op == "mail" { ARI.inbox.on_new_day(); }
         if _op == "pushmail" { if !ARI.inbox.contains(_a) { ARI.inbox.push_mail(_a); } }
-        if _op == "scene" { MIST.request_scene(_a); }
+        if _op == "scene" {                                     // same guards as mp_exs_step: a scene forced into an open conversation crashes the driver
+            if ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined || obj_ari.fsm.current_state_id() != PlayerState.Default { _r = "scene refused: conversation or menu open"; }
+            else { MIST.request_scene(_a); }
+        }
         if _op == "fact" { T2R.write(_a, _b == 1); }
         if _op == "add" { ARI.inventory.add(string_to_item_id(_a), _b); }
         if _op == "bridge" { // the game's "Repair the Bridge" done 4 days ago (the first letter needs 3)

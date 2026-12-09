@@ -436,7 +436,10 @@ def einrichten(a, o):
         ok(f"Spiel gefunden: {sp}")
         mods = spiel.mods_ordner(getattr(a, "mods", None))
         v, mn = spiel.mod_version(mods), kit_info().get("mod_min", "0")
-        (ok if version_tuple(v) >= version_tuple(mn) else fehlt)(f"Mistria Together {v} (nötig ab {mn})")
+        if version_tuple(v) >= version_tuple(mn):
+            ok(f"Mistria Together {v} (nötig ab {mn})")
+        else:
+            fehlt(f"Mistria Together {v} ist zu alt: der Baukasten braucht Mistria Together {mn} oder neuer. Aktualisiere Mistria Together mit dem Setup und starte dann 1-Einrichten noch einmal.")
         try:
             spiel.momi_exe(getattr(a, "momi", None)); ok("MOMI ist da.")
         except Abbruch as e:

@@ -32,7 +32,9 @@ function mp_w_point(_name, _ort = mp_ext_home()) { return trellis_point_location
 
 // _count points _prefix1.._prefixN: write the object where the (top left) cell is free. Returns how many were written, -1 without a grid.
 function mp_w_place(_ort, _prefix, _count, _object, _ctx) {
-    var _g = GRIDS[string_to_location_id(_ort)];
+    var _lid = string_to_location_id(_ort);
+    if _lid == undefined { mp_w_log("unknown location '" + _ort + "', group skipped"); return 0; } // a typo in "ort" is said once, not thrown
+    var _g = GRIDS[_lid];
     if _g == undefined { return -1; }
     var _n = 0;
     for (var _i = 1; _i <= _count; _i++) {

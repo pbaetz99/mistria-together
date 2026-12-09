@@ -161,18 +161,21 @@ def laufen(a):
             n += 1
             w = kopie(d, lab if regel != "R05" and "ohne Spielinhalte" not in name else None)
             try:
-                w = bau_fall(w, regel, name, edits) or w
-            except AssertionError as e:
-                pruefe(f"{regel} {name}", False, str(e))
-                continue
-            ok_, b = sucht(w, regel, frag, hinweis)
-            pruefe(f"{regel} {name} -> {frag!r}", ok_, b.text(3) or "keine Meldung")
+                try:
+                    w = bau_fall(w, regel, name, edits) or w
+                except AssertionError as e:
+                    pruefe(f"{regel} {name}", False, str(e))
+                    continue
+                ok_, b = sucht(w, regel, frag, hinweis)
+                pruefe(f"{regel} {name} -> {frag!r}", ok_, b.text(3) or "keine Meldung")
+            finally:
+                shutil.rmtree(d, ignore_errors=True)      # jede Kopie der Spielinhalte ist bis 300 MB: nicht alle zugleich im Speicher des Rechners halten
         say("\n3. Einbau, Zurückstellen und Schutz (mit Ersatz-MOMI, ohne Spiel)")
         einbau_tests(tmp0)
         say("\n3a. Spielinhalte holen: nichts Fremdes überschreiben (Ersatzspiel mit winzigem Archiv)")
         holen_tests(tmp0)
         say("\n3b. Windows-Starter (statische Prüfung, ohne Windows)")
-        starter_pruefen()
+        starter_pruefen(); anleitung_pruefen()
         if getattr(a, "tiled", False):
             say("\n4. Gegenprobe mit Tiled")
             tiled_test(tmp0, lab)
@@ -302,6 +305,20 @@ def einbau_tests(tmp0):
 
     import types
     A = types.SimpleNamespace(spiel=str(spielordner), mods=str(mods), momi=str(sh), ohne_start=True, paket=None)
+    # Live-Stand 5.5.2: der Baukasten braucht 5.5.3 und sagt es klar (Einrichten und Einbau)
+    mf = mods / "Multiplayer" / "manifest.json"
+    mf.write_text(json.dumps({"version": "5.5.2"}))
+    import io, contextlib
+    puffer = io.StringIO()
+    with contextlib.redirect_stdout(puffer):
+        einbau.einrichten(A, w)
+    pruefe("Einrichten auf Mistria Together 5.5.2: [FEHLT] mit 'braucht Mistria Together 5.5.3'", "[FEHLT]" in puffer.getvalue() and "braucht Mistria Together 5.5.3" in puffer.getvalue(), puffer.getvalue()[-200:])
+    try:
+        einbau.ausprobieren(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Ausprobieren auf Mistria Together 5.5.2 bricht ab, nichts wird eingebaut", "5.5.3" in text and not (mods / "MistriaTogetherExt").exists(), text[:150])
+    mf.write_text(json.dumps({"version": "9.9.9"}))
     gut = einbau.ausprobieren(A, w)
     pruefe("Ausprobieren baut ein (Ersatz-MOMI meldet Erfolg)", gut == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists())
     sich = list((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/backups").glob("saves-*")) if (Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/backups").exists() else []
@@ -542,12 +559,35 @@ def tiled_test(tmp0, lab=None):
         pruefe(f"Tiled liest {k.name} ohne Fehler und findet alle Kachelsätze", p.returncode == 0 and [x["firstgid"] for x in ts] == soll, f"{[x['firstgid'] for x in ts]} statt {soll} {(p.stderr or '')[:100]}")
 
 
+def anleitung_pruefen():
+    """Jede Bedingung für `wenn`, die der Prüfer kennt, steht in Anhang C der Anleitung (die Liste darf nicht veralten); Anhang D nennt das Maß der Figur."""
+    from kit.typen import BEDINGUNG
+    t = (KIT_ROOT / "ANLEITUNG.md").read_text(encoding="utf-8")
+    c = t[t.index("## Anhang C"):]
+    fehlt = [k for k in BEDINGUNG if f"`{k}" not in c]
+    pruefe(f"Anhang C der Anleitung nennt alle {len(BEDINGUNG)} Bedingungen für 'wenn'", not fehlt, str(fehlt))
+    pruefe("Die Anleitung verweist auf keine Datei außerhalb des Baukastens (docs\\, Hauptprojekt)", "docs\\" not in t and "Hauptprojekt" not in t)
+
+
 def starter_pruefen():
     """Ohne Windows prüfbar: .bat nur ASCII mit CRLF, .ps1 ohne Syntax, die PowerShell 5.1 nicht kennt, ausgewogene Klammern, keine Download-Befehle."""
-    dirs = [KIT_ROOT / "starter", KIT_ROOT / "werkzeuge"]
+    dirs = [KIT_ROOT / "starter", KIT_ROOT / "werkzeuge", KIT_ROOT]       # Quelle: starter/, gepacktes Kit: Wurzel (dort liegen die Starter)
     bats = [p for d in dirs if d.is_dir() for p in d.glob("*.bat")]
+    pruefe("mindestens 11 .bat-Starter gefunden (im gepackten Kit liegen sie in der Wurzel)", len(bats) >= 11, str(len(bats)))
     pss = [p for d in dirs if d.is_dir() for p in d.glob("*.ps1")]
     pruefe(f"{len(bats)} .bat-Dateien: nur ASCII und Zeilenende CRLF", all(b.read_bytes().isascii() and b"\r\n" in b.read_bytes() and b"\n" not in b.read_bytes().replace(b"\r\n", b"") for b in bats))
+    verben = set(re.findall(r'add\("(\w+)"', (KIT_ROOT / "werkzeuge" / "baukasten.py").read_text(encoding="utf-8"))) | {"tiled"}     # tiled öffnet starter.ps1 selbst
+    for b in bats:
+        t = b.read_bytes().decode("ascii", "replace")
+        m = re.search(r'-File "%~dp0werkzeuge\\starter\.ps1" (\w+)\r?$', t, re.M)
+        verb = m.group(1) if m else None
+        pruefe(f"{b.name}: ruft werkzeuge\\starter.ps1 mit einem Befehl des Baukastens auf ({verb})", verb in verben and (KIT_ROOT / "werkzeuge" / "starter.ps1").exists())
+        sh = b.with_name(b.stem.lower() + ".sh")
+        if not sh.exists():
+            sh = KIT_ROOT / "starter" / (b.stem.lower() + ".sh") if (KIT_ROOT / "starter" / (b.stem.lower() + ".sh")).exists() else sh
+        if sh.exists():
+            ms = re.search(r'baukasten\.py" (\w+)', sh.read_text(encoding="utf-8"))
+            pruefe(f"{b.name} und {sh.name} rufen denselben Befehl auf", bool(ms) and ms.group(1) == verb, f"{verb} / {ms and ms.group(1)}")
     for p in pss:
         s = p.read_text(encoding="utf-8")
         schlecht = [m for m in (" ?? ", " ?. ", "&& ", "|| ", "$ext ", "$ext=") if m in s]

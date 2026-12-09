@@ -9,7 +9,7 @@ Vorher (einmal, etwa 10 Minuten plus Download)
   2. Python 3.11 oder neuer installieren: https://www.python.org/downloads/
      Im ersten Fenster den Haken bei "Add python.exe to PATH" setzen.
   3. Tiled installieren (die Karten-Software): https://www.mapeditor.org/
-  4. Mistria Together 5.5.2 oder neuer muss mit dem Setup eingerichtet sein.
+  4. Mistria Together 5.5.3 oder neuer muss mit dem Setup eingerichtet sein.
   Der Baukasten lädt nichts aus dem Internet. Das alles installierst du selbst.
 
 Dann, je ein Doppelklick (Reihenfolge einhalten)
@@ -29,7 +29,7 @@ Wenn du das geschafft hast, funktioniert alles. Danach baust du etwas Eigenes:
   7-Neu-anlegen.bat          legt eine Figur, Quest, Karte ... aus einer Vorlage an
   0-Tiled-oeffnen.bat        hier zeichnest du Karten
   5-Weitergeben.bat          packt eine .zip für deine Mitspielerin (nur Daten)
-  Erweiterung-vom-Partner-einbauen.bat   eine erhaltene .zip auf dieses Symbol ziehen
+  Erweiterung-vom-Partner-einbauen.bat   doppelklicken, dann die erhaltene .zip wählen (nicht auf das Symbol ziehen)
   6-Erweiterung-entfernen.bat, 9-Spielstaende.bat, 8-Fehlerbericht.bat   zurückbauen, Sicherungen, Hilfe
 
 Die ausführliche Anleitung mit einem durchgehenden Beispiel (dein erster Ort mit einer Figur,

@@ -4,7 +4,7 @@ Repo, ins Baukasten-Paket oder in ein Weitergabe-Paket."""
 import hashlib, html, posixpath, re, shutil, sys, time, tomllib, zipfile
 from pathlib import Path
 
-from . import bild as png, spiel
+from . import bild as png, spiel, vorschau
 from .pruefen import kurzer_pfad_tipp as pruefen_tipp
 from .common import Abbruch, achtung, leeren_ordner, ok, say, schritt, schreibe, MAX_PFAD
 
@@ -198,8 +198,28 @@ def holen(a, ordner):
                  f'<h1>{titel}</h1><p><a href="index.html">zurück</a> · <input id="s" placeholder="suchen ..." autofocus></p><p>Die Kennung (die Spalte mit der Schrift) trägst du in deine Tabellen ein.</p>'
                  f'<table>{koerper}</table><script>s.oninput=()=>{{const q=s.value.toLowerCase();for(const r of document.querySelectorAll("tr"))r.hidden=q&&!r.dataset.s.includes(q)}}</script>')
     seite("gegenstaende.html", f"Gegenstände ({len(items)})", [(i, str(v.get("name", "")), bild(v.get("icon_sprite", ""))) for i, v in sorted(items.items())])
-    seite("figuren.html", f"Figuren ({len(figuren)})", [(i, str(v.get("name", "")), bild(f"spr_portrait_{i}_neutral")) for i, v in sorted(figuren.items())])
-    seite("orte.html", f"Orte ({len(listen['orte'])})", [(o, str(orte.get(o, {}).get("name", "")), f'<a href="../tiled/{html.escape(raeume[o][len("assets/tiled/"):])}">Karte</a>' if o in raeume else "") for o in listen["orte"]])
+    def figur_bild(i):      # Figur von vorn (kürzester Name mit idle_south, die Jahreszeit steht im Namen) und ein Porträt
+        vorn = sorted((n for n in sprites if n.startswith(f"spr_npc_{i}_") and n.endswith("_idle_south")), key=lambda n: (len(n), n))
+        port = sorted((n for n in sprites if n.startswith(f"spr_portrait_{i}_") and n.endswith("_neutral")), key=lambda n: (len(n), n))
+        return (bild(vorn[0]) if vorn else "") + (bild(port[0]) if port else "") or bild(f"spr_portrait_{i}_neutral")
+    seite("figuren.html", f"Figuren ({len(figuren)})", [(i, str(v.get("name", "")), figur_bild(i)) for i, v in sorted(figuren.items())])
+    vorschauen, t1 = {}, time.time()
+    sage_vorschau = bool(raeume)
+    if sage_vorschau:
+        say(f"  Vorschaubilder der Orte werden erstellt ({len(raeume)} Karten) ...")
+    satz_cache = {}
+    for o, n in sorted(raeume.items()):
+        try:
+            b = vorschau.ort_vorschau(neu / n[len("assets/"):], satz_cache)
+        except Exception:
+            b = None                                   # eine Karte ohne Vorschau ist kein Fehler
+        if b:
+            (k / "orte").mkdir(parents=True, exist_ok=True)
+            (k / "orte" / f"{o}.png").write_bytes(b)
+            vorschauen[o] = f'<span class="bild"><img loading="lazy" style="max-width:240px;image-rendering:pixelated" src="orte/{html.escape(o)}.png" alt=""></span> '
+    if sage_vorschau:
+        ok(f"{len(vorschauen)} Vorschaubilder der Orte in {int(time.time() - t1)} Sekunden.")
+    seite("orte.html", f"Orte ({len(listen['orte'])})", [(o, str(orte.get(o, {}).get("name", "")), vorschauen.get(o, "") + (f'<a href="../tiled/{html.escape(raeume[o][len("assets/tiled/"):])}">Karte</a>' if o in raeume else "")) for o in listen["orte"]])
     seite("objekte.html", f"Objekte ({len(objekte)})", [(o, "", bild(o.replace("obj_", "spr_"))) for o in sorted(objekte)])
     def satz_bild(rel):
         p = neu / "tiled" / rel
