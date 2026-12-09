@@ -122,8 +122,9 @@ function mt_title_insert(_menu) {
     mmapi_log_flush(MT_MOD);
 }
 
-// "Mistria Together v<version>" in the lower left corner, one row above MOMI's line. The corner's rows are 12 high: the game's
-// version on row 0, "tools" and "asserts" above it when the runner has them on, then MOMI's line (its patch in TitleMenu.gml).
+// "Mistria Together v<version>" in the lower left corner, above the game's rows and, when MOMI's patch is in, above MOMI's line.
+// The corner's rows are 12 high: the game's version on row 0, "tools" and "asserts" above it when the runner has them on, then
+// MOMI's line (its patch in TitleMenu.gml). The row formula is the one of MOMI 0.18.0; a MOMI that picks its row differently needs it here too.
 function mt_title_version(_menu) {
     _menu.mt_ver = false; // one try only
     try {
