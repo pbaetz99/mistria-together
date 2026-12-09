@@ -2116,6 +2116,17 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_god", mp_lab_god, { description: "invulnerable on/off" });
         mmapi_debug_register_fn("mp_lab_goto_name", mp_lab_goto_name, { description: "go to a named place: farm, town, beach, mines, eastern_road, home, inn (dungeon: only mp_lab_at; enter it with mp_lab_mine_enter)" });
         mmapi_debug_register_fn("mp_lab_at", mp_lab_at, { description: "are we in the named place (see mp_lab_goto_name)" });
+        mmapi_debug_register_fn("mp_lab_map_hubs", mp_lab_map_hubs, { description: "S35: hubs of every map page with names" });
+        mmapi_debug_register_fn("mp_lab_map_list", mp_lab_map_list, { description: "S35: place list of the open map: state, rows with centres, highlight, node count" });
+        mmapi_debug_register_fn("mp_lab_map_pad", mp_lab_map_pad, { description: "S35: pad path without a pad: toggle, key, focus, unfocus, tap N, page N, down, up, gamepad, kbm" });
+        mmapi_debug_register_fn("mp_lab_text_w", mp_lab_text_w, { description: "S35: width of a text in the UI font, tab icon width of a page" });
+        mmapi_debug_register_fn("mp_lab_map_pins", mp_lab_map_pins, { description: "S35: pins per hub and tab colours of the open map (S34 regression)" });
+        mmapi_debug_register_fn("mp_lab_map_cost", mp_lab_map_cost, { description: "S35: microseconds to read the entries, build the list, run one think" });
+        mmapi_debug_register_fn("mp_lab_map_places", mp_lab_map_places, { description: "S35: every named location with its page, hub and list row (from LOCATIONS and MAP_HUBS)" });
+        mmapi_debug_register_fn("mp_lab_map_slots", mp_lab_map_slots, { description: "S35: positions of the icons of a hub of the shown page, the list's arrow left out" });
+        mmapi_debug_register_fn("mp_lab_nodes", mp_lab_nodes, { description: "S35: node count of the whole UI" });
+        mmapi_debug_register_fn("mp_lab_map_switch", mp_lab_map_switch, { description: "S35: set a key of the running mod config (not saved)" });
+        mmapi_debug_register_fn("mp_lab_map_geo", mp_lab_map_geo, { description: "S35: GUI rectangles of the map pieces and hubs (map open)" });
         mmapi_debug_register_fn("mp_lab_ver", mp_lab_ver, { description: "mod version and the progress error counters" });
         mmapi_debug_register_fn("mp_lab_find_field", mp_lab_find_field, { description: "stand where most tiles within r can be hoed" });
         mmapi_debug_register_fn("mp_lab_crops_near", mp_lab_crops_near, { description: "crops within r tiles of the player" });
@@ -2586,4 +2597,226 @@ function mp_lab_fh_settle(_run) {
     var _pending = global[$ "mp_fh_cands"] != undefined;
     if (_run == true) { mt_fh_settle(); }
     return { pending: _pending, now: global[$ "mp_fh_state"], cal: int64(CALENDAR.time) };
+}
+
+// ---------------------------------------------------------------- map (S35, tests/lab/runs/2026-12-08-s35.md)
+
+// The hubs of one map page (location id) with their place names: type (0 outdoor position, 1 places), position, locations.
+// -1: the page ids of the tabs, in tab order.
+function mp_lab_map_hubs(_p) {
+    if _p < 0 { return string_to_location_ids_lab(); }
+    var _hubs = MAP_HUBS[_p];
+    if _hubs == undefined { return "none"; }
+    var _hs = [];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _h = _hubs[_i];
+        var _names = [];
+        for (var _k = 0; _k < array_length(_h.locations); _k++) { var _nm = LOCATIONS[_h.locations[_k]].name; array_push(_names, is_string(_nm) ? local_get(_nm) : "?"); }
+        array_push(_hs, { t: _h.type, x: _h.x, y: _h.y, ax: _h.asset_x, ay: _h.asset_y, n: _names });
+    }
+    return { page: _p, name: is_string(LOCATIONS[_p].name) ? local_get(LOCATIONS[_p].name) : "?", hubs: _hs };
+}
+
+function string_to_location_ids_lab() {
+    return array_map(fiddle_get("ui/menus/sub_menus/map/tab_order"), string_to_location_id);
+}
+
+// Where the map's pieces are in GUI pixels (the list must keep clear of the hubs).
+function mp_lab_map_geo() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _out = { screen: [ANCHOR.screen_canvas.get_width(), ANCHOR.screen_canvas.get_height()], page: _m.selected_location_id };
+    var _names = ["book", "left_page", "right_page"];
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _n = _m.journal[$ _names[_i]];
+        var _sp = ANCHOR.get_screen_position(_n);
+        _out[$ _names[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height()];
+    }
+    var _g = ["grid", "map", "name_backplate", "north_arrow", "south_arrow", "west_arrow", "east_arrow"];
+    for (var _i = 0; _i < array_length(_g); _i++) {
+        var _n = _m[$ _g[_i]];
+        var _sp = ANCHOR.get_screen_position(_n);
+        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height(), _n.get_alpha()];
+    }
+    var _hubs = MAP_HUBS[_m.selected_location_id];
+    var _h = [];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _sp = ANCHOR.get_screen_position(_hubs[_i].node);
+        var _kids = 0; // icons in the hub now, the list's arrow not counted
+        for (var _c = 0; _c < array_length(_hubs[_i].node.children); _c++) {
+            var _ch = _hubs[_i].node.children[_c];
+            if !_ch.marked_for_death && _ch != (global[$ "mp_maplist"] != undefined ? global.mp_maplist.arrow : undefined) { _kids += 1; }
+        }
+        array_push(_h, [_sp.x, _sp.y, _hubs[_i].type, _kids]);
+    }
+    _out.hubs = _h;
+    return _out;
+}
+
+// The place list of the open map (MpMapList.gml): panel state and one string per row "kind page text cx cy enabled" (GUI px,
+// centre of the row), the highlight, and the node count (tests/lab/runs/2026-12-08-s35.md). "focus"/"toggle" drive the pad path.
+function mp_lab_map_list(_what = "") {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    if _L == undefined || _L.menu != _m { return "no list"; }
+    var _out = { nodes: ds_list_size(ANCHOR.node_registrar), page: _m.selected_location_id, screen_w: ANCHOR.screen_canvas.get_width(), open: _L.open, failed: _L.failed, side: _L.side, focus: _L.focus, rows: [] };
+    var _hp = ANCHOR.get_screen_position(_L.host);
+    _out.host = [_hp.x, _hp.y, _L.host.get_width(), _L.host.get_height()];
+    var _ap = ANCHOR.get_screen_position(_L.bar);
+    _out.bar = [_ap.x, _ap.y, _L.bar.get_width(), _L.bar.get_height()];
+    _out.scroll = _L.scroller.get_current_y();
+    _out.tabs = _m.tab_nodes.keys();
+    _out.deep_locked = !world_mod_enabled(WorldMod.ThornyStairs);
+    _out.hl = (_L.arrow == undefined || _L.arrow.marked_for_death) ? "none" : string(_L.hl_page) + ":" + string(_L.hl_hub);
+    if _out.hl != "none" {
+        var _ar = ANCHOR.get_screen_position(_L.arrow);
+        var _hn = ANCHOR.get_screen_position(MAP_HUBS[_L.hl_page][_L.hl_hub].node);
+        _out.arrow = [_ar.x, _ar.y, _hn.x, _hn.y, _L.arrow.get_alpha()];
+    }
+    _out.tab_hl = (_L.tab_hl == undefined) ? -1 : _L.tab_hl;
+    _out.pulse = (_L.pulse != undefined);
+    for (var _i = 0; _i < array_length(_L.entries); _i++) {
+        var _e = _L.entries[_i];
+        var _n = _L.rows[_i];
+        var _p = ANCHOR.get_screen_position(_n);
+        array_push(_out.rows, string(_e.kind) + " " + string(_e.page) + " " + _e.text + " " + string(_p.x + _n.get_width() / 2) + " " + string(_p.y + _n.get_height() / 2) + " " + string(_n.get_enabled()));
+    }
+    return _out;
+}
+
+// Every named location of the game and where the map has it, from LOCATIONS and MAP_HUBS alone (not from the list's own rules):
+// "id|name|page|hub|row": hub is the index of the hub of its page that holds it (-1: no hub holds it), row the list row that reaches it.
+function mp_lab_map_places() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    var _out = [];
+    for (var _i = 0; _i < LocationId.LEN; _i++) {
+        var _loc = LOCATIONS[_i];
+        if _loc == undefined || !is_string(_loc.name) { continue; }
+        var _pg = _loc.map_location;
+        var _hub = -1;
+        if _pg != _i && MAP_HUBS[_pg] != undefined {
+            for (var _h = 0; _h < array_length(MAP_HUBS[_pg]); _h++) {
+                if array_contains(MAP_HUBS[_pg][_h].locations, _i) { _hub = _h; break; }
+            }
+        }
+        var _row = -1;
+        if _L != undefined {
+            for (var _r = 0; _r < array_length(_L.entries); _r++) {
+                var _e = _L.entries[_r];
+                if _pg == _i { if _e.kind == "page" && _e.page == _i { _row = _r; break; } }
+                else if _e.kind == "place" && _e.page == _pg && _e.hub == _hub && _hub >= 0 { _row = _r; break; }
+            }
+        }
+        array_push(_out, string(_i) + "|" + local_get(_loc.name) + "|" + string(_pg) + "|" + string(_hub) + "|" + string(_row));
+    }
+    return _out;
+}
+
+// The positions of the icons in a hub of the shown page, the list's arrow left out (it takes no slot of the pins).
+function mp_lab_map_slots(_hub) {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    var _node = MAP_HUBS[_m.selected_location_id][_hub].node;
+    var _out = [];
+    for (var _c = 0; _c < array_length(_node.children); _c++) {
+        var _ch = _node.children[_c];
+        if !_ch.marked_for_death && (_L == undefined || _ch != _L.arrow) { array_push(_out, [_ch.get_x(), _ch.get_y()]); }
+    }
+    return _out;
+}
+
+// The pad path without a pad: "toggle" does what the bar does, "key" what the secondary button does, "focus" gives the list the pilot, "tap N" taps row N,
+// "down"/"up" move the pilot one row, "gamepad"/"kbm" switch the input type the game believes in.
+function mp_lab_map_pad(_what) {
+    var _L = global[$ "mp_maplist"];
+    if _L == undefined { return "no list"; }
+    switch (string_copy(_what, 1, 3)) {
+        case "tog": mp_maplist_toggle(_L); break;
+        case "key": mp_maplist_key(_L); break;
+        case "foc": mp_maplist_focus(_L, true); break;
+        case "unf": mp_maplist_focus(_L, false); break;
+        case "tap": ANCHOR.tap_node(_L.rows[real(string_delete(_what, 1, 4))]); break;
+        case "dow": _L.pilot.position.y += 1; ANCHOR.try_pilot_hover(false); break;
+        case "up": _L.pilot.position.y -= 1; ANCHOR.try_pilot_hover(false); break;
+        case "pag":
+            var _mm = ANCHOR.get_menu(Menu.Map);
+            if _mm == undefined { return "map closed"; }
+            _mm.select_location(real(string_delete(_what, 1, 5)));
+            break;
+        case "gam": INPUT.active_input_type = InputType.Gamepad; ANCHOR.switch_control(AnchorControl.Directional); break;
+        case "kbm": INPUT.active_input_type = InputType.Kbm; ANCHOR.switch_control(AnchorControl.Point); break;
+        default: return "?";
+    }
+    return "ok";
+}
+
+// Node count of the whole UI and a config key set on the running mod (map_list false: tests the switch; the config file stays as it is).
+function mp_lab_nodes() { return ds_list_size(ANCHOR.node_registrar); }
+function mp_lab_map_switch(_key, _val) { __mt_runtime()[$ _key] = _val; return __mt_runtime()[$ _key]; }
+
+// Width of a text in the UI font, and the width of the tab icon of a page (sizing the place list).
+function mp_lab_text_w(_t, _page = -1) {
+    draw_set_font(ANCHOR.get_text_font());
+    var _o = { w: string_width(_t), h: string_height(_t) };
+    if _page >= 0 { _o.icon = sprite_get_width(string_to_asset(fmt("spr_ui_map_tab_icon_{LocationId}", _page))); }
+    return _o;
+}
+
+// What the map shows beside the list (S34 regression): per hub of the shown page the kinds of pin in it (board "mt_map") and their plate texts,
+// per tab "page:colour:alpha" of its icon, and the partner-here green for comparison.
+function mp_lab_map_pins() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _out = { page: _m.selected_location_id, hubs: [], tabs: [] };
+    var _hubs = MAP_HUBS[_m.selected_location_id];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _k = "";
+        for (var _c = 0; _c < array_length(_hubs[_i].node.children); _c++) {
+            var _ch = _hubs[_i].node.children[_c];
+            if _ch.marked_for_death { continue; }
+            var _kind = _ch.board_get("mt_map");
+            if _kind != undefined {
+                var _txt = (array_length(_ch.children) > 0 && array_length(_ch.children[0].children) > 0) ? "=" + string(_ch.children[0].children[0].get_text()) : ""; // the plate's text
+                _k += ((_k == "") ? "" : ",") + string(_kind) + _txt;
+            }
+        }
+        if _k != "" { array_push(_out.hubs, string(_i) + ":" + _k); }
+    }
+    var _keys = _m.tab_nodes.keys();
+    for (var _t = 0; _t < array_length(_keys); _t++) {
+        var _ic = _m.tab_nodes.get(real(_keys[_t])).board_get("icon");
+        array_push(_out.tabs, string(_keys[_t]) + ":" + string(_ic.get_color()) + ":" + string(_ic.get_alpha()));
+    }
+    return _out;
+}
+
+// Cost of the list: building it on the open map (and taking it down again), and one frame of its think, in microseconds.
+function mp_lab_map_cost(_n = 20) {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _old = global.mp_maplist;
+    var _b = 0;
+    var _e = 0;
+    for (var _i = 0; _i < _n; _i++) {
+        var _t0 = get_timer();
+        mp_maplist_entries(_m);
+        var _t1 = get_timer();
+        mp_maplist_attach(_m);
+        var _t2 = get_timer();
+        _e += _t1 - _t0;
+        _b += _t2 - _t1;
+        ANCHOR.free_node(global.mp_maplist.host);
+        global.mp_maplist = _old;
+    }
+    var _t = 0;
+    for (var _i = 0; _i < 200; _i++) {
+        var _t3 = get_timer();
+        mp_maplist_think(_m, _old);
+        _t += get_timer() - _t3;
+    }
+    return { entries_us: _e / _n, attach_us: _b / _n, think_us: _t / 200 };
 }

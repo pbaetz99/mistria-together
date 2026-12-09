@@ -1,5 +1,5 @@
-/* Shared by diag.c, diag_text.c and diag_json.c only: text as C# sees it (UTF-16 units, U+FFFD for bad UTF-8, the word test of
- * its patterns) and JSON as System.Text.Json writes it. No function here allocates or recurses. */
+/* Shared by diag.c, diag_text.c and diag_json.c only (figure.c takes mp_dg_depth): text as C# sees it (UTF-16 units, U+FFFD for
+ * bad UTF-8, the word test of its patterns) and JSON as System.Text.Json writes it. No function here allocates or recurses. */
 #ifndef MP_DIAG_INT_H
 #define MP_DIAG_INT_H
 #include "diag.h"

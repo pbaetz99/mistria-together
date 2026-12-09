@@ -7,7 +7,8 @@
 #   make win        Windows build/win/mpnet.dll (clang + lld-link, freestanding) with import and hardening checks (AP3)
 #   make test-win   build/win/bin/*.exe, run under Wine when there is one (else built, not run, said so)
 #   make check-winapi  win/winapi.h against Wine's copy of the real Windows headers (compile only)
-#   make check-all  test, tsan, win, test-win, check-winapi
+#   make check-momi-pin  the MOMI hash in install_win.c against tools/windows/Common.ps1
+#   make check-all  test, tsan, win, test-win, check-winapi, check-momi-pin
 #   make fuzz-smoke every fuzz/fuzz_*.c for FUZZ_SECONDS (seeds from fuzz/corpus/<name>/ if present; a finding is saved as build/fuzz/<name>-crash-*)
 SHELL = /bin/bash
 CC = clang
@@ -16,7 +17,7 @@ FUZZ_SECONDS ?= 30
 B = build
 TP = ../third_party
 
-LIB_SRC = $(filter-out %_win.c,$(wildcard *.c))# *_win.c (plat_win.c, install_win.c) belong to the Windows build (AP3)
+LIB_SRC = $(filter-out %_win.c,$(wildcard *.c))# *_win.c (plat_win.c, plat_proc_win.c, install_win.c) belong to the Windows build (AP3)
 TP_SRC = monocypher/monocypher.c monocypher/optional/monocypher-ed25519.c \
          $(patsubst $(TP)/%,%,$(wildcard $(TP)/bearssl/src/int/*.c $(TP)/bearssl/src/hash/*.c $(TP)/bearssl/src/codec/*.c))
 HDR = $(wildcard *.h)
@@ -96,13 +97,17 @@ fuzz-smoke: $(addprefix $(B)/fuzz/fz/,$(FUZZERS))
 # win/include/ replaces the libc headers, so a libc function that rt_win.c does not supply fails at compile time, not at load time.
 W = $(B)/win
 WCC = $(CC) --target=x86_64-pc-windows-msvc
-WSRC = $(filter-out %_linux.c,$(wildcard *.c))
+# The install step (S20) is not part of mpnet.dll until S17 hooks it in: its objects go into the test programs only, so the
+# product imports no CreateProcessW before gate A0.5 has said what Defender makes of it (win/allowed-imports.txt, "install").
+WINSTALL = install_win.c install_check.c zipcheck.c plat_proc_win.c
+WSRC = $(filter-out %_linux.c $(WINSTALL),$(wildcard *.c))
 WINC = -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include -Iwin/include $(INC)
 # product hardening (README, Haertung des Produktbaus): /GS cookie (win/rt_win.c supplies it), CFG checks, zeroed locals
 WCF = -ffreestanding -fno-builtin -fshort-wchar -std=c11 -O2 $(WINC) -fstack-protector-strong -ftrivial-auto-var-init=zero -Xclang -cfguard
 WLD = /nodefaultlib /dynamicbase /nxcompat /highentropyva /largeaddressaware /guard:cf
 WLIBS = $(addprefix $(W)/imp/,KERNEL32.lib WS2_32.lib bcrypt.lib)
 WOBJ = $(addprefix $(W)/,$(WSRC:.c=.obj)) $(addprefix $(W)/tp/,$(TP_SRC:.c=.obj)) $(W)/rt_win.obj
+WIOBJ = $(addprefix $(W)/,$(WINSTALL:.c=.obj))
 
 $(W)/%.obj: %.c $(HDR) $(wildcard win/*.h)
 	@mkdir -p $(@D) && $(WCC) $(WCF) $(WARN) -c $< -o $@
@@ -122,12 +127,25 @@ $(W)/imp/%.lib: win/allowed-imports.txt
 
 $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 	@lld-link /dll /entry:DllMain $(WLD) /noimplib /out:$@ $(WOBJ) $(WLIBS)
-# a test program: the whole net part plus the test runtime (console, malloc), linked as a console program
-$(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(W)/test_rt.obj $(WLIBS)
-	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(W)/test_rt.obj $(WLIBS)
+# a test program: the whole net part, the install step and the test runtime (console, malloc), linked as a console program
+$(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
+	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
 
-WTESTS = test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp test_files test_auto test_chan test_snapshot test_crash test_diag
+WTESTS = test_install test_zipcheck test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp test_files test_auto test_chan test_snapshot test_crash test_diag test_figure
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll
+# test_install (S20): fakemomi.exe stands in for MOMI; pe/ holds a program that imports three functions from steam_api64.dll,
+# a loader that exports them and one that lacks one (win/tests/pe_fix.c, never run)
+WPE = $(W)/bin/pe
+WFIX = $(W)/bin/fakemomi.exe $(addprefix $(WPE)/,game.exe loader_good.dll loader_bad.dll)
+$(WPE)/steam_api64.lib:
+	@mkdir -p $(@D) && printf 'LIBRARY steam_api64.dll\nEXPORTS\nSteamAPI_InitFlat\nSteamAPI_Shutdown\nSteamAPI_RunCallbacks\n' > $(WPE)/steam_api64.def \
+	  && llvm-dlltool -m i386:x86-64 -d $(WPE)/steam_api64.def -l $@
+$(WPE)/game.exe: win/tests/pe_fix.c $(WPE)/steam_api64.lib
+	@$(WCC) -ffreestanding -DPE_GAME -c $< -o $(WPE)/game.obj && lld-link /subsystem:console /entry:start /nodefaultlib /out:$@ $(WPE)/game.obj $(WPE)/steam_api64.lib
+$(WPE)/loader_good.dll: win/tests/pe_fix.c
+	@mkdir -p $(@D) && $(WCC) -ffreestanding -c $< -o $(WPE)/good.obj && lld-link /dll /noentry /nodefaultlib /noimplib /out:$@ $(WPE)/good.obj
+$(WPE)/loader_bad.dll: win/tests/pe_fix.c
+	@mkdir -p $(@D) && $(WCC) -ffreestanding -DPE_MISSING -c $< -o $(WPE)/bad.obj && lld-link /dll /noentry /nodefaultlib /noimplib /out:$@ $(WPE)/bad.obj
 WNEG = gsfail# must die: a stack overflow with /GS ends the process (make test-win wants exit 9 and no "survived")
 WINE ?= $(shell command -v wine)
 win: $(W)/mpnet.dll check-hardening-win
@@ -145,7 +163,7 @@ selftest-hardening-win: $(WOBJ) $(WLIBS)
 	  && if ./win/check_hardening.sh $(W)/neg/wcfg.dll win/allowed-imports.txt $(W) > $(W)/neg/wcfg.log; then echo "selftest-hardening-win: CFG pointers in a writable section PASSED the check"; exit 1; \
 	     else echo "selftest-hardening-win: ok (CFG pointers in .data rejected: $$(head -n 1 $(W)/neg/wcfg.log | cut -c1-90))"; fi
 
-test-win: $(addprefix $(W)/bin/,$(addsuffix .exe,$(WTESTS) $(WNEG)))
+test-win: $(addprefix $(W)/bin/,$(addsuffix .exe,$(WTESTS) $(WNEG))) $(WFIX)
 	@if [ -z "$(WINE)" ]; then echo "test-win: built, NOT RUN (no wine; run build/win/bin/*.exe on Windows)"; exit 0; fi; \
 	  mkdir -p $(B)/wine; fail=0; run() { WINEPREFIX=$(abspath $(B)/wine) WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY= WAYLAND_DISPLAY= timeout 120 $(WINE) $(W)/bin/$$1.exe 2>&1; }; \
 	  for t in $(WTESTS); do out=$$(run $$t); rc=$$?; \
@@ -161,10 +179,14 @@ check-winapi: win/check_winapi.sh win/winapi.h
 	@mkdir -p $(W) && ./win/check_winapi.sh $(W)/check_winapi.c && $(WCC) -fsyntax-only -Wall -Werror -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include \
 	  -I$(WREAL)/msvcrt -I$(WREAL)/windows -I. $(W)/check_winapi.c && echo "check-winapi: ok"
 
-check-all: test tsan win selftest-hardening-win test-win check-winapi
+# the MOMI the install step starts is the one the setup scripts check
+check-momi-pin:
+	@sh win/check_momi_pin.sh
+
+check-all: test tsan win selftest-hardening-win test-win check-winapi check-momi-pin
 
 clean:
 	$(RM) -r $(B) libmpnet.so
 
-.PHONY: all test check-hardening tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-all clean
+.PHONY: all test check-hardening tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-momi-pin check-all clean
 .SECONDARY:

@@ -1,5 +1,5 @@
 /* Hand-written Win32 and Winsock declarations for the freestanding Windows build (no windows.h, no CRT; same style as
- * ../../shim-windows/steam_api64_proxy.c). Only what plat_win.c, rt_win.c and the tests call. Imports come from
+ * ../../shim-windows/steam_api64_proxy.c). Only what plat_win.c, plat_fs_win.c, rt_win.c and the tests call. Imports come from
  * KERNEL32, WS2_32 and bcrypt only (allowed-imports.txt); the Makefile makes the import libraries from allowed-imports.txt.
  * The numbers pinned by _Static_assert below are checked against the real headers by check_winapi.c (make check-winapi). */
 #ifndef MP_WINAPI_H
@@ -36,6 +36,14 @@ typedef struct {
 typedef struct { DWORD flags; HANDLE root; DWORD name_len; WCHAR name[1]; } FILE_RENAME_INFO;   /* name_len in bytes, no NUL */
 typedef struct { uintptr_t internal, internal_high; DWORD offset, offset_hi; HANDLE event; } OVERLAPPED;   /* ReadFile/WriteFile at an offset */
 typedef struct { void *p; } SRWLOCK, CONDITION_VARIABLE;
+/* CreateProcessW (plat_process_start, S20) */
+typedef struct { DWORD len; void *descriptor; BOOL inherit; } SECURITY_ATTRIBUTES;
+typedef struct {
+    DWORD cb; WCHAR *reserved, *desktop, *title; DWORD x, y, x_size, y_size, x_chars, y_chars, fill, flags;
+    unsigned short show, cb_reserved2; unsigned char *reserved2; HANDLE std_in, std_out, std_err;
+} STARTUPINFOW;
+typedef struct { STARTUPINFOW si; void *attrs; } STARTUPINFOEXW;
+typedef struct { HANDLE process, thread; DWORD pid, tid; } PROCESS_INFORMATION;
 typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *);
 
 _Static_assert(sizeof(DWORD) == 4 && sizeof(BOOL) == 4 && sizeof(WCHAR) == 2 && sizeof(void *) == 8, "LLP64");
@@ -46,6 +54,10 @@ _Static_assert(sizeof(WIN32_FIND_DATAW) == 592 && offsetof(WIN32_FIND_DATAW, nam
 _Static_assert(sizeof(FILE_RENAME_INFO) == 24 && offsetof(FILE_RENAME_INFO, name) == 20, "FILE_RENAME_INFO");
 _Static_assert(sizeof(OVERLAPPED) == 32 && offsetof(OVERLAPPED, offset) == 16 && offsetof(OVERLAPPED, event) == 24, "OVERLAPPED");
 _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK, CONDITION_VARIABLE");
+_Static_assert(sizeof(SECURITY_ATTRIBUTES) == 24 && offsetof(SECURITY_ATTRIBUTES, inherit) == 16, "SECURITY_ATTRIBUTES");
+_Static_assert(sizeof(STARTUPINFOW) == 104 && offsetof(STARTUPINFOW, flags) == 60 && offsetof(STARTUPINFOW, std_in) == 80
+               && sizeof(STARTUPINFOEXW) == 112 && offsetof(STARTUPINFOEXW, attrs) == 104, "STARTUPINFOEXW");
+_Static_assert(sizeof(PROCESS_INFORMATION) == 24 && offsetof(PROCESS_INFORMATION, pid) == 16, "PROCESS_INFORMATION");
 
 #define GENERIC_READ 0x80000000ul
 #define GENERIC_WRITE 0x40000000ul
@@ -53,6 +65,7 @@ _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK
 #define FILE_READ_ATTRIBUTES 0x00000080ul
 #define FILE_SHARE_ALL 0x7ul                          /* READ | WRITE | DELETE */
 #define FILE_SHARE_READ 0x1ul
+#define FILE_SHARE_WRITE 0x2ul
 #define CREATE_NEW 1ul
 #define CREATE_ALWAYS 2ul
 #define OPEN_EXISTING 3ul
@@ -85,6 +98,11 @@ _Static_assert(sizeof(SRWLOCK) == 8 && sizeof(CONDITION_VARIABLE) == 8, "SRWLOCK
 #define ERROR_INSUFFICIENT_BUFFER 122ul
 #define ERROR_TIMEOUT 1460ul
 #define DLL_PROCESS_ATTACH 1
+#define CREATE_NO_WINDOW 0x08000000ul
+#define EXTENDED_STARTUPINFO_PRESENT 0x00080000ul
+#define STARTF_USESTDHANDLES 0x100ul
+#define PROC_THREAD_ATTRIBUTE_HANDLE_LIST 0x00020002ul   /* the child inherits the listed handles and no others */
+#define STILL_ACTIVE 259ul
 
 IMP HANDLE WINAPI CreateThread(void *attrs, size_t stack, LPTHREAD_START_ROUTINE fn, void *arg, DWORD flags, DWORD *id);
 IMP BOOL WINAPI CloseHandle(HANDLE);
@@ -125,6 +143,14 @@ IMP BOOL WINAPI RemoveDirectoryW(const WCHAR *);
 IMP DWORD WINAPI GetFileAttributesW(const WCHAR *);
 IMP int WINAPI WideCharToMultiByte(unsigned cp, DWORD flags, const WCHAR *w, int wn, char *s, int n, const char *def, int *used);
 IMP BOOL WINAPI GetDiskFreeSpaceExW(const WCHAR *dir, uint64_t *avail, uint64_t *total, uint64_t *total_free);
+IMP BOOL WINAPI CreateProcessW(const WCHAR *app, WCHAR *cmd, SECURITY_ATTRIBUTES *psa, SECURITY_ATTRIBUTES *tsa, BOOL inherit, DWORD flags,
+                               void *env, const WCHAR *cwd, STARTUPINFOW *si, PROCESS_INFORMATION *pi);
+IMP BOOL WINAPI InitializeProcThreadAttributeList(void *list, DWORD count, DWORD flags, size_t *size);
+IMP BOOL WINAPI UpdateProcThreadAttribute(void *list, DWORD flags, uintptr_t attr, void *value, size_t size, void *prev, size_t *ret);
+IMP void WINAPI DeleteProcThreadAttributeList(void *list);
+IMP BOOL WINAPI GetExitCodeProcess(HANDLE, DWORD *code);
+IMP BOOL WINAPI TerminateProcess(HANDLE, unsigned code);
+IMP WCHAR *WINAPI GetCommandLineW(void);                    /* tests only */
 IMP DWORD WINAPI GetTempPathW(DWORD n, WCHAR *);           /* tests only */
 IMP unsigned char WINAPI CreateSymbolicLinkW(const WCHAR *link, const WCHAR *target, DWORD flags);   /* tests only; BOOLEAN: one byte */
 IMP HANDLE WINAPI GetStdHandle(DWORD);                     /* tests only */

@@ -1,5 +1,5 @@
 /* Platform layer of the net part (plan AP2 Linux plat_linux.c, AP3 Windows plat_win.c): threads, lock and condition with a
- * time limit, clocks, OS random, atomic files, UDP sockets, a log ring. Only this header and its two .c files touch the OS.
+ * time limit, clocks, OS random, atomic files, a child process (Windows), UDP sockets, a log ring. Only this header and its two .c files touch the OS.
  * Types are opaque storage so the header includes no OS header (same pattern as ../common/channel.h).
  * Errors are mp_err.h codes. Nothing here allocates after start except where noted (plat_dir_remove_tmp, first localtime). */
 #ifndef PLAT_H
@@ -64,6 +64,19 @@ int plat_file_remove(const char *path);         /* MP_OK also when it was missin
 /* RelayFileStore.CleanupTemporaryFiles: removes *.tmp and *.part in dir (not below). Count removed, or MP_E_IO.
  * Allocates (opendir): call at start only. */
 int plat_dir_remove_tmp(const char *dir);
+
+/* --- child process (S20). Windows only: the install step starts MOMI there; Linux has no self-install and no such function. */
+typedef struct plat_proc { intptr_t h; } plat_proc;   /* h == 0: none */
+/* Starts exe with the command line "<exe>" plus args (NULL or text that is appended as it is) in the folder cwd, without a
+ * window and without waiting for it. The child reads nothing (NUL) and writes what it prints to log_path (replaced). It
+ * inherits these two handles and no other one of this process. While it lives, log_path cannot be removed or renamed
+ * (opened without delete sharing): that is how a later start of the game sees that a child of the last one is still at work.
+ * MP_OK, MP_E_AGAIN (no such exe), MP_E_LIMIT (a path or the command line is too long), MP_E_IO. */
+int  plat_process_start(plat_proc *p, const char *exe, const char *args, const char *cwd, const char *log_path);
+/* 1: it ended, *code is its exit code and p is closed. 0: still running. MP_E_ARG: no child. */
+int  plat_process_poll(plat_proc *p, uint32_t *code);
+/* Ends the child at once (it cannot clean up). plat_process_poll says when it is gone. */
+void plat_process_kill(plat_proc *p);
 
 /* --- UDP. One socket per family like LiteNetLib (IPv6 socket is v6-only, IPv4 sets don't-fragment for MTU discovery). */
 typedef struct plat_sock { intptr_t h; uint16_t family; } plat_sock;   /* h < 0: closed; family 4 or 6 */

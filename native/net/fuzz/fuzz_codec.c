@@ -31,6 +31,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     case MP_PKT_DIAG:
         n = mp_codec_enc_diag(enc, sizeof enc, p.data, p.len);
         break;
+    case MP_PKT_FIGURE:
+        n = mp_codec_enc_figure(enc, sizeof enc, p.data, p.len);
+        break;
     case MP_PKT_SNAPSHOT:
         if (mp_codec_snap(&p, &s) != MP_OK || !inside(s.data, s.len, data, size))
             abort();

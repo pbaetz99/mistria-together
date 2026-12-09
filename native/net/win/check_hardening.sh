@@ -13,10 +13,10 @@ for f in IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE IMAGE_DLL_CHARACTERISTICS_HIGH_E
 done
 grep -Eq 'BaseRelocationTableRVA: 0x[0-9A-F]*[1-9A-F]' <<<"$hdr" || fail "no base relocations (DYNAMICBASE would be empty)"
 
-# only listed functions of the three allowed DLLs; allowed-imports.txt lines tagged "test" belong to the test programs only
+# only listed functions of the three allowed DLLs; allowed-imports.txt lines with a third word ("test", "install") are not the product's
 imps=$(llvm-readobj --coff-imports "$dll" | awk '/^ *Name: / {dll=$2} /^ *Symbol: / {print dll " " $2}')
 [ -n "$imps" ] || fail "no imports found"
-allow=$(grep -v '^#' "$allowed" | awk 'NF >= 2 && $3 != "test" {print tolower($1) " " $2}')
+allow=$(grep -v '^#' "$allowed" | awk 'NF == 2 {print tolower($1) " " $2}')
 bad=$(while read -r d fn; do d=${d%.dll}; grep -qxF "$(tr 'A-Z' 'a-z' <<<"$d") $fn" <<<"$allow" || echo "$d $fn"; done <<<"$imps")
 [ -z "$bad" ] || fail "imports not on the allowed list:"$'\n'"$bad"
 dlls=$(awk '{print tolower($1)}' <<<"$imps" | sort -u | tr '\n' ' ')
