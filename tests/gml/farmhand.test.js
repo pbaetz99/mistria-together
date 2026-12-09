@@ -11,7 +11,8 @@ Object.assign(g, {
     json_stringify: JSON.stringify, string_pos: (n, h) => h.indexOf(n) + 1, array_push: (a, v) => a.push(v),
     string_copy: (s, i, n) => s.substr(i - 1, n), struct_remove: (s, k) => delete s[k], int64: (v) => v,
     GAME_VERSION: '1', MT_VERSION: '5.5.0',
-    mt_fhn_on_epoch: () => {}, mt_fhn_reset: () => {}, mt_fhn_copy_rev: (r) => r, // MpFarmhandNet.gml: the transport starts with the epoch, not part of these tests
+    mt_fhn_on_epoch: () => {}, mt_fhn_reset: () => {}, mt_fhn_copy_rev: (r) => r,
+    mt_fht_after_apply: () => false, mt_fht_game_tick: () => {}, mt_fht_once: () => {}, mt_fht_host_unknown: () => undefined, // MpFarmhandTitle.gml // MpFarmhandNet.gml: the transport starts with the epoch, not part of these tests
     string: (v) => String(v), irandom: () => 42, global: {}, string_char_at: (s, i) => s.charAt(i - 1), mp_random_hex: () => 'cafe0001',
 });
 const realSettle = g.mt_fh_settle; // a later test replaces it
@@ -307,6 +308,26 @@ test('H3: a copy whose host did not know who asked is not used up; one it knew i
     assert.equal(g.global.mp_fh_leave, undefined);
 });
 
+test('S49-2b: ask is not used up (the host still chooses); bad ends the session and starts no transport; a seen copy marks her save a visit', () => {
+    let started = 0;
+    Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', show_debug_message: () => {}, mt_fhn_on_epoch: () => { started++; } });
+    g.mt_fh_reset(); g.global.mp_fht_temp = undefined;
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e4', state: 'ask', seen: true } });
+    assert.equal(g.global.mp_fh_ep_applied, undefined);
+    assert.equal(plain(g.global.mp_fh_retry).n, 0);
+    assert.equal(g.global.mp_fht_temp, undefined);
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e5', state: 'bad', seen: true } });
+    assert.equal(g.global.mp_fh_leave, 'fh_leave');
+    assert.equal(started, 0);
+    assert.equal(g.global.mp_fht_temp, undefined);
+    g.mt_fh_reset();
+    g.mt_fh_snapshot_apply({ farmhand: { farm: '618', ep: 'e6', state: 'new', seen: true } });
+    assert.equal(started, 1);
+    assert.deepEqual(plain(g.global.mp_fht_temp), { farm: '618' });
+    g.mt_fhn_on_epoch = () => {};
+});
+
 test('H3: after MT_FH_RETRY_MAX asks without a name the epoch is used up and her own figure stays (HS1T)', () => {
     let asked = 0, now = 0;
     Object.assign(g, { mt_fh_enabled: () => true, mt_role: () => 'join', mp_ich_save_ident: () => 'x', mp_world_apply_pending: () => false,
@@ -336,16 +357,47 @@ test('H2: on the host a broken entry in the store or the file never throws out o
     g.mt_fh_reset();
     g.global.mp_fh_figs = [{ name: 'broken' }];                       // no .keys
     g.global.mp_partner = { player_id: '0123456789abcdef' };
+    g.global.mp_fh_loaded = true;                                      // a save without a figure file: none (the bridge until S50)
     const r = plain(g.mt_fh_snapshot_part());
     assert.equal(r.seen, true);
     assert.equal(r.state, 'none');
     g.global.mp_partner = { player_id: 'not hex ../' };
     assert.equal(plain(g.mt_fh_snapshot_part()).seen, false);
     g.global.mp_partner = { player_id: '0123456789abcdef' };
-    g.global.mp_fh_figs = [{ keys: ['c:0123456789abcdef'], sec: { id: { name: 'A' } } }];
+    g.global.mp_fh_figs = [{ keys: ['c:0123456789abcdef'], sec: { id: { name: 'A' } }, cal: 7 }];
+    const realCheck = g.mt_fh_check_now;
+    g.mt_fh_check_now = () => ({ ok: true, warns: [], bad: {} });
     const k = plain(g.mt_fh_snapshot_part());
     assert.equal(k.state, 'known');
     assert.deepEqual(k.fig, { id: { name: 'A' } });
+    assert.equal(k.cal, 7);
+    g.mt_fh_check_now = () => ({ ok: false, warns: [], bad: { id: 'missing birthday' } }); // HS16: a broken figure is not sent
+    const b = plain(g.mt_fh_snapshot_part());
+    assert.equal(b.state, 'bad');
+    assert.equal(b.fig, undefined);
+    g.mt_fh_check_now = realCheck;
+    g.global.mp_partner = undefined;                                   // on the title she is only a title state (MpFarmhandTitle.gml)
+    g.global.mp_title_peer = { player_id: '0123456789abcdef', ti: 1 };
+    assert.equal(plain(g.mt_fh_snapshot_part()).seen, true);
+    g.global.mp_title_peer = undefined;
+});
+
+test('review 2b F3: a fresh farm (New Game, never loaded) says new, a loaded save without a file says none; the farm is known before the first save', () => {
+    Object.assign(g, { mt_fh_enabled: () => true, mt_fh_settle: () => {}, show_debug_message: () => {}, mp_partner_id: undefined,
+        mmapi_modsave_prefix: (p) => (/game-(\w+)-/.exec(String(p)) ?? [])[1] ?? '', exact_save_path: (id, m) => `/s/game-${id}-autosave.sav`,
+        Game: { last_serde_path: undefined, unique_identifier: 77 }, mp_ich_save_ident: () => '77' });
+    const realLoadAll = g.mt_fh_load_all;
+    g.mt_fh_reset();                                                   // New Game: no save.game_loaded
+    g.global.mp_partner = { player_id: '0123456789abcdef' };
+    const n = plain(g.mt_fh_snapshot_part());
+    assert.equal(n.state, 'new');
+    assert.equal(n.farm, '77');
+    g.mt_fh_load_all = () => [];
+    g.mt_fh_on_loaded({ save_path: '/s/game-77-autosave.sav' });       // the same farm loaded from a file without figure file
+    g.Game.last_serde_path = '/s/game-77-autosave.sav';
+    assert.equal(plain(g.mt_fh_snapshot_part()).state, 'none');
+    g.global.mp_partner = undefined;
+    g.mt_fh_load_all = realLoadAll;
 });
 
 test('H2: a figure file with broken entries does not count', () => {

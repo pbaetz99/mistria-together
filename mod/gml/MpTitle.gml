@@ -189,6 +189,9 @@ function mt_title_tick(_menu) {
         case "choose":
             if (!ANCHOR.popup_is_open()) { mt_title_choose(_f); }
             break;
+        case "fh": // joiner: the host looks up her figure (MpFarmhandTitle.gml)
+            mt_fht_tick(_f);
+            break;
         case "choosing": // Esc, B or a click outside the choice
             if (_f.popup.close_requested && !_f.picked) { mt_title_cancel(); }
             break;
@@ -367,10 +370,11 @@ function mt_title_world_tick(_f) {
 // with started set, and she gets the choice.
 function mt_title_choose(_f) {
     if (_f.role == "join" && !_f.started) {
+        if (mt_fht_hold(_f)) { return; } // S49: her figure on the host decides her start (MpFarmhandTitle.gml, stage "fh")
         _f.started = true;
-        // Her newest save that already holds a host's world (Co-op guest); never her newest solo farm, which the copy would replace.
-        // None: New Game (character creation, farm name locked to his), not Continue.
-        var _path = mt_saves_newest_guest();
+        // Her temporary save of this farm or her newest save that already holds a host's world (Co-op guest); never her newest solo farm,
+        // which the copy would replace. None: New Game (character creation, farm name locked to his), not Continue.
+        var _path = is_struct(_f[$ "fht"]) ? _f.fht.path : mt_saves_newest_guest();
         if (_path != undefined) {
             _f.picked = true;
             _f.stage  = "go";
