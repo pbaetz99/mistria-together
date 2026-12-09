@@ -200,7 +200,9 @@ class ReviewS37(unittest.TestCase):
 
     def test_room_from_game_data(self):
         self.assertEqual(fall.raum("destroy_vines_eastern_road", ""), "eastern_road")  # trigger object obj_eastern_road_*
-        self.assertEqual(fall.raum("break_water_seal", ""), "water_seal")             # cutscenes.toml drop_items location
+        # drops and removed objects name where the scene's effect lands, not where it plays: goto water_seal crashed the
+        # joiner (enter_dungeon.gml:25, probe 09.12.2026), the seal scene plays where it is requested
+        self.assertEqual(fall.raum("break_water_seal", ""), "")
         self.assertEqual(fall.raum("x", "beach"), "beach")
         self.assertEqual(fall.raum("crafting_tutorial", ""), "")
 

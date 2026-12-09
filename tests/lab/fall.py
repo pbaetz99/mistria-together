@@ -436,21 +436,15 @@ _ORTE = {}
 
 
 def raum(sc, ort):
-    """The room a scene plays in: the inventory's place, else the game data: a location in cutscenes.toml (drops, removed
-    objects, trigger) or the trigger object that names the scene (obj_<location>_*.gml). Empty: unknown, the case uses town.
+    """The room a scene plays in: the inventory's place (the trigger location of cutscenes.toml), else the trigger object
+    that names the scene (obj_<location>_*.gml). Empty: unknown, the case uses town. Never a room from drops or removed
+    objects: that is where the effect lands (goto water_seal crashed the joiner, enter_dungeon.gml:25, probe 09.12.2026).
     shortcut: talks and code starts without such data stay unknown; a waypoint throw then marks the case open (wurf)."""
     if ort:
         return ort
     if not _ORTE:
         _ORTE["locs"] = set(tomllib.loads((REF / "fiddle/locations.toml").read_text(encoding="utf8")))
-        _ORTE["cs"] = tomllib.loads((REF / "fiddle/cutscenes.toml").read_text(encoding="utf8"))
-    locs, c = _ORTE["locs"], _ORTE["cs"].get(sc, {})
-    hints = [x["location"].split("/")[0] for k in ("drop_items", "object_removals", "object_additions")
-             for x in c.get(k, []) or [] if isinstance(x, dict) and x.get("location")]
-    hints += [c["trigger"]["location"]] if isinstance(c.get("trigger"), dict) and c["trigger"].get("location") else []
-    for h in hints:
-        if h in locs:
-            return h
+    locs = _ORTE["locs"]
     for f in sorted((REF / "gml/objects").glob("obj_*.gml")):
         if f'"{sc}"' in f.read_text(encoding="utf8", errors="replace"):
             name = f.stem[4:]
