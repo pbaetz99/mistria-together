@@ -1052,12 +1052,14 @@ function mp_prog_on_facts(_ev) {
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
         // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
-        if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance"
-            && (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time)) {
-            ARI.proposal_date = CALENDAR.time;
-            ARI.wedding_date = CALENDAR.time;
-            while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
-            if mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); } // the joiner proposed: she takes this day, birthdays differ per player
+        if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance") {
+            if (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time) {
+                ARI.proposal_date = CALENDAR.time;
+                ARI.wedding_date = CALENDAR.time;
+                while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
+            }
+            // also a day kept from an earlier engagement (still ahead): the joiner takes the host's day either way, birthdays differ per player
+            if mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
         }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
@@ -1258,7 +1260,7 @@ function mp_prog_adoption_yields(_b) {
             if (_an.instance != undefined) { instance_destroy(_an.instance); }
             _b.stable.deregister(_an);
             array_delete(GAME_STATS.animals, _gi, 1);
-            ARI.modify_gold(_g.cost);
+            ARI.modify_gold(_g[$ "cost"] ?? 0);
             struct_remove(_st.animals, _key);
             struct_remove(_st.astat, _key);
             struct_remove(_st.apend, _key);

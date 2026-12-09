@@ -25,9 +25,11 @@ DEST="$TARGET_HOME/mistria-mods/Multiplayer/"
 EXT_DEST="$TARGET_HOME/mistria-mods/MistriaTogetherExt/"
 GAME="$TARGET_HOME/.local/share/Steam/steamapps/common/Fields of Mistria"
 MOMI="${MOMI_CLI:-$HOME/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux}"
-# Ein Log je Ziel: zwei Einbauten gleichzeitig (mehrere Spuren, ein Labor) schrieben in dieselbe Datei, kürzten sich gegenseitig die Datei,
-# und der eine las ein Log mit Lücken (NUL-Bytes, Summenzeile fehlt): "FEHLGESCHLAGEN" trotz vollständigem Einbau.
-LOG="${XDG_CACHE_HOME:-$HOME/.cache}/mistria-deploy-$(printf %s "$TARGET_HOME" | cksum | cut -d' ' -f1).log"
+# Ein Log je Lauf (mktemp): zwei Einbauten gleichzeitig (mehrere Spuren, ein Labor) schrieben in dieselbe Datei, kürzten sich gegenseitig die Datei,
+# und der eine las ein Log mit Lücken (NUL-Bytes, Summenzeile fehlt): "FEHLGESCHLAGEN" trotz vollständigem Einbau (wahrscheinliche Ursache, nicht nachgestellt).
+LOGDIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+find "$LOGDIR" -maxdepth 1 -name 'mistria-deploy-*.log' -mtime +7 -delete 2>/dev/null || true
+LOG="$(mktemp "$LOGDIR/mistria-deploy-XXXXXX.log")"
 
 # Erfolg wie MomiLog.Check (Relay) und Test-MomiLog (Setup): "compile gate: OK" und mindestens ein eingebauter, kein
 # ausgelassener Mod. MOMI lässt einen Mod, der sich nicht übersetzen lässt, aus und meldet trotzdem "compile gate: OK".

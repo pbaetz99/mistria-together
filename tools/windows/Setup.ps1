@@ -44,7 +44,7 @@ try {
     # Die Datei im Spiel-Datenordner zählt hier nie: jeder Mod im Spiel kann sie schreiben und so die Reparatur lahmlegen.
     $updDir   = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
-    $ownUpd   = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms liegen neben ihm, dort kann das Spiel nicht schreiben
+    $ownUpd   = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms liegen neben ihm; schützt vor einem fehlerhaften Mod, nicht vor einem böswilligen (der erreicht es per '..')
     $modsDir  = Join-Path $game 'mods'
     $dest     = Join-Path $modsDir 'Multiplayer'
     $seqFile  = Join-Path $PSScriptRoot 'update-seq.txt'

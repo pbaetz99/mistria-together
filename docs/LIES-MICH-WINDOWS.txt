@@ -24,6 +24,11 @@ Fehler gezählt, beim Entfernen bleiben sie unberührt). Das Auto-Update unter W
 Für Mod-Entwicklerinnen: die Laufzeit des Erweiterungs-Baukastens ist eingebaut; ohne Erweiterungspaket ändert sich
 nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (die Paketkennung trägt jetzt einen Hash:
 5.5.3 mit Paket passt nicht zu 5.5.2 mit Paket; ohne Paket spielen 5.5.2 und 5.5.3 zusammen).
+Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Auto-Update das 5.5.3-Paket neu ein (Setup.bat -Ext). Läuft 5.5.2 bei der einen und 5.5.3
+bei der anderen, gehen beim gleichzeitigen Streicheln und Füttern desselben Tiers einmal Herzen verloren, und die Hochzeitstage können
+auseinanderlaufen; am besten aktualisieren beide, bevor ihr zusammen spielt.
+Zur Sicherheit: Die Ablage des Auto-Updates neben dem Programm schützt vor fehlerhaften Mods, nicht vor böswilligen. Jeder Mod im Spiel ist
+ein Programm mit allen Rechten deines Benutzers, auch außerhalb des Spielordners. Installiere nur Mods aus Quellen, denen du traust.
 
 Neu in 5.5.1: eigenes Titelbild mit kurzem Startbild (mit Taste oder Klick überspringbar). Abschalten: Einstellungen >
 "Co-op" > "Custom title screen". Dazu Fehlerbehebungen im gemeinsamen Spiel und ein Autostart, der nach einem Update
