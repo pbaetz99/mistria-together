@@ -7,6 +7,7 @@ global.mp_evseq_by_pid = {};
 global.mp_evsess_by_pid = {};
 global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
+global.mp_chest_touch  = {};   // "tx:ty:slot" -> time this player last changed that chest slot (mp_chest_slot_race)
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
@@ -300,7 +301,8 @@ function mp_scan_node_state(snap, _bulk = true) {
         if prev == undefined || array_length(prev) != array_length(sigs) { continue; }
         for (var si = 0; si < array_length(sigs); si++) {
             if prev[si] != sigs[si] {
-                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si] });
+                global.mp_chest_touch[$ ckey + ":" + string(si)] = current_time();
+                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si], fr: prev[si] }); // fr: the slot as this change began, see mp_chest_slot_race
             }
         }
     }
@@ -961,7 +963,7 @@ function mp_apply_event(grid, ev, is_current) {
         try {
             var arr = node.inventory.serialize();
             if ev.si < 0 || ev.si >= array_length(arr) { return false; }
-            arr[ev.si] = ev.sl;
+            arr[ev.si] = is_current ? mp_chest_slot_race(arr[ev.si], ev) : ev.sl;
             node.inventory.deserialize(arr);
             var sl = node.inventory.slot(ev.si);
             if sl.item == undefined { sl.count = 0; }
