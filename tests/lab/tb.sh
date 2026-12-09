@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# S56 title cases TB1-TB5 (docs: tests/lab/TESTS.md). One lab game (instance a), screenshots judged by tests/lab/tb_img.py.
-# Aufruf (mit der Umgebung des Labors, z. B. source <lab>/s56-env.sh):  tests/lab/tb.sh <TB1|TB2|TB3|TB4|TB5|all> <label>
-# Bilder und Protokoll: docs/s56/<label>/ . Jede Zeile "RESULT TBn PASS|FAIL ..." ist ein Befund; Exit 1, wenn einer FAIL ist.
+# S56 title cases TB1-TB8 (docs: tests/lab/TESTS.md). One lab game (instance a), screenshots judged by tests/lab/tb_img.py.
+# Aufruf (mit der Umgebung des Labors, z. B. source <lab>/s56-env.sh):  tests/lab/tb.sh <TB1..TB8|all> <label>  (TB5 mit BASEDIR=<Mod ohne S56> misst den S56-Anteil richtig)
+# Bilder und Protokoll: <Labor>/tb-out/<label>/ (nicht im Repo: die Fotos zeigen Spielgrafik; TB_OUT aendert den Ort). Jede Zeile "RESULT TBn PASS|FAIL ..." ist ein Befund; Exit 1, wenn einer FAIL ist.
 # Nur Laborordner: schreibt die Konfiguration der Instanz a, startet und beendet nur dieses Spiel (per PID aus lab.sh).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -11,7 +11,7 @@ IMG="python3 -I $HERE/tests/lab/tb_img.py"
 L="${MISTRIA_LAB:?Umgebung des Labors fehlt}"
 CFG="$L/a/data/FieldsOfMistria/mod_data/mistria_together/mistria_together.json"
 MODLOG="$L/a/data/FieldsOfMistria/mod_data/mistria_together/logs/mistria_together.log"
-OUT="$HERE/docs/s56/${2:-run}"; mkdir -p "$OUT" "$(dirname "$MODLOG")"
+OUT="${TB_OUT:-$L/tb-out}/${2:-run}"; mkdir -p "$OUT" "$(dirname "$MODLOG")"
 FAILS=0
 now() { date +%s.%N; }
 res() { echo "RESULT $1 $2 $3" | tee -a "$OUT/ergebnis.txt"; [[ "$2" == PASS ]] || FAILS=$((FAILS+1)); }
@@ -105,7 +105,7 @@ tb6() { # a game update renames a field the title code reads: the game's own tit
   local sim; sim=$(mktemp -d); local v ok
   for v in alt neu; do
     mkdir -p "$sim/$v"; cp -a "$HERE/mod" "$sim/$v/mod"
-    [[ $v == alt ]] && git -C "$HERE" show "${TB6_OLD:-546d322}:mod/gml/MpTitleArt.gml" >"$sim/$v/mod/gml/MpTitleArt.gml"
+    [[ $v == alt ]] && git -C "$HERE" show "${TB6_OLD:-$(git -C "$HERE" log --format=%h --grep="own title screen and splash" -1)}:mod/gml/MpTitleArt.gml" >"$sim/$v/mod/gml/MpTitleArt.gml"
     sed -i 's/skip_in_progress/skip_in_progress_renamed/g' "$sim/$v/mod/gml/MpTitleArt.gml"
     XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$sim/$v" | tail -1
     cfg true; : >"$MODLOG"; start_a; ok=0
@@ -118,6 +118,47 @@ tb6() { # a game update renames a field the title code reads: the game's own tit
     stop_a
   done
   XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$HERE" | tail -1; rm -r "$sim"
+}
+
+tb7() { # the installer left a sprite out: the game's own title, the Co-op button, no crash, no error window
+  local sim; sim=$(mktemp -d); local v ok
+  for v in logo bg splash; do
+    mkdir -p "$sim/$v"; cp -a "$HERE/mod" "$sim/$v/mod"
+    rm -f "$sim/$v/mod/animations/UI/MistriaTogether/spr_mt_title_$v".*
+    XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$sim/$v" | tail -1
+    cfg true; : >"$MODLOG"; start_a; ok=0
+    for _ in $(seq 1 60); do grep -q "Co-op button inserted" "$MODLOG" 2>/dev/null && { ok=1; break; }; sleep 1; done
+    sleep 3; "$LAB_SH" shot a "$OUT/tb7-$v.png" >/dev/null
+    local alive=0; kill -0 "$(cat "$L/a/gs.pid")" 2>/dev/null && alive=1
+    local c; c=$($IMG classify "$OUT/tb7-$v.png" "$ART" | cut -d' ' -f1)
+    local w; w=$(grep -c "title art: sprites missing\|title art: not used" "$MODLOG")
+    echo "TB7 ohne $v: title_built=$ok alive=$alive class=$c; Mod-Protokoll $w Zeile(n) 'sprites missing/not used'"
+    if [[ $ok == 1 && $alive == 1 && $c == other && $w -ge 1 ]]; then res TB7-$v PASS "Sprite $v fehlt: Spieltitel mit Co-op-Knopf, Spiel laeuft, ein Hinweis im Protokoll"; else res TB7-$v FAIL "title_built=$ok alive=$alive class=$c hinweis=$w"; fi
+    stop_a
+  done
+  XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$HERE" | tail -1; rm -r "$sim"
+}
+
+# Title channel of S51 B2 with the own title on (lab_title.json, answered in lab_title_out.json; MpLab.gml): the poll runs on the title tick, which must
+# keep running behind the splash and the new background. One game: role host, title host, dump, title off, role off.
+tb8() {
+  local D="$L/a/data/FieldsOfMistria/momi_mp"
+  t8() { rm -f "$D/lab_title_out.json"; python3 -I -c 'import json,sys;a=sys.argv[2:];d={"op":a[0]}
+if len(a)>1:d["a"]=a[1]
+json.dump(d,open(sys.argv[1]+"/lab_title.json","w"))' "$D" "$@"
+    for _ in $(seq 40); do [[ -f "$D/lab_title_out.json" ]] && { sleep 0.2; cat "$D/lab_title_out.json"; return 0; }; sleep 0.25; done; echo "no answer"; return 1; }
+  cfg true; start_a
+  local ts; ts=$(wait_class splash 60 tb8-splash) || { res TB8 FAIL "kein Splash gesehen"; stop_a; return; }
+  local r0; r0=$(t8 dump) || true                       # asked while the splash is up
+  wait_class title-art 10 tb8-titel >/dev/null || { res TB8 FAIL "kein Titel"; stop_a; return; }
+  local r1 r2 r3 r4; r1=$(t8 role host) || true; r2=$(t8 title host) || true; r3=$(t8 dump) || true; sleep 1
+  local c; c=$(shot tb8-nach-host | cut -d' ' -f1)
+  r4=$(t8 title off) || true; t8 role off >/dev/null || true; sleep 1; local c2; c2=$(shot tb8-nach-aus | cut -d' ' -f1)
+  echo "TB8 dump hinter dem Splash: $r0"; echo "TB8 title host: $r2"; echo "TB8 nach host: $c; nach aus: $c2"
+  if [[ "$r0" == *'"op":"dump"'* && "$r2" == *'"op":"title"'* && "$r3" == *'"title"'* && "$r3" != *'"title":null'* && "$c" == title-art && "$c2" == title-art ]]; then
+    res TB8 PASS "Titelkanal antwortet hinter dem Splash und auf dem eigenen Titel (dump, role host, title host, title off), Titel bleibt stehen"
+  else res TB8 FAIL "r0=$r0 r2=$r2 r3=$r3 c=$c c2=$c2"; fi
+  stop_a
 }
 
 tb5() { # load time, three runs each: no mod / mod without S56 (stab/5.5) / mod, switch off / mod, switch on with the splash skipped
@@ -151,20 +192,26 @@ def med(v, k):
     return st.median(xs) if xs else None
 m = {v: (med(v, 2), med(v, 3)) for v in ("none", "basemod", "off", "on")}
 print("MEDIAN (Engine geladen s, Titel bedienbar s):", m)
-need = (m["none"][0], m["on"][0], m["off"][1], m["on"][1])
-ok = None not in need and m["on"][0] - m["off"][0] <= 1.0 and m["on"][1] - m["off"][1] <= 1.0
-base = (m["basemod"][0] - m["none"][0]) if m["basemod"][0] and m["none"][0] else None
-print("RESULT TB5 %s S56-Anteil (Schalter an gegen aus, Splash per Taste uebersprungen): Engine on-off=%.2f s, bis Titel bedienbar on-off=%.2f s (Grenze je 1 s)" % (
-    "PASS" if ok else "FAIL", m["on"][0] - m["off"][0], m["on"][1] - m["off"][1]))
+# The sprites' atlas page is loaded whatever the switch says, so on-off misses it: the share of S56 is on against the mod without S56 (BASEDIR).
+ref = "basemod" if m["basemod"][0] is not None and m["basemod"][1] is not None else "off"
+need = (m["none"][0], m["on"][0], m[ref][0], m["on"][1], m[ref][1])
+if None in need:
+    print("RESULT TB5-S56 FAIL ein Messlauf ohne Wert (NA): %s" % (m,)); sys.exit(0)
+d_eng, d_rdy = m["on"][0] - m[ref][0], m["on"][1] - m[ref][1]
+ok = d_eng <= 1.0 and d_rdy <= 1.0
+print("RESULT TB5-S56 %s S56-Anteil (Schalter an, Splash per Taste uebersprungen, gegen %s): Engine %+.2f s, bis Titel bedienbar %+.2f s (Grenze je 1 s)" % (
+    "PASS" if ok else "FAIL", "Mod ohne S56" if ref == "basemod" else "Schalter aus (ohne BASEDIR: Atlas nicht erfasst)", d_eng, d_rdy))
 over = m["on"][0] - m["none"][0]
-print("INFO TB5-Plankriterium (hoechstens 1 s laenger als ohne Mod): %s. Engine mit Mod und S56 an ueber ohne Mod: %.2f s%s; Titel bedienbar ohne Mod nicht gemessen. Ursache ist das Basis-Mod, nicht S56; Planbesitzer entscheidet." % (
-    "ERFUELLT" if over <= 1.0 else "NICHT erfuellt", over, ("; Mod ohne S56 allein %.2f s" % base) if base is not None else ""))
+base = (m["basemod"][0] - m["none"][0]) if m["basemod"][0] is not None and m["none"][0] is not None else None
+print("PLANWORT TB5 (hoechstens 1 s laenger als ohne Mod): %s. Engine mit Mod und S56 an ueber ohne Mod: %+.2f s%s; Titel bedienbar ohne Mod nicht gemessen. Ursache ist das Basis-Mod; Planbesitzer entscheidet, wie das Kriterium lautet." % (
+    "erfuellt" if over <= 1.0 else "NICHT erfuellt", over, ("; Mod ohne S56 allein %+.2f s" % base) if base is not None else ""))
 PY
+  ! grep -q 'RESULT TB5-S56 FAIL' "$OUT/ergebnis.txt" || FAILS=$((FAILS+1))
 }
 
 case "${1:-all}" in
-  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB4) tb4 ;; TB5) tb5 ;; TB6) tb6 ;;
-  all) tb1; tb2; tb3; tb4; tb6; tb5 ;;
-  *) echo "TB1..TB6 oder all" >&2; exit 2 ;;
+  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB4) tb4 ;; TB5) tb5 ;; TB6) tb6 ;; TB7) tb7 ;; TB8) tb8 ;;
+  all) tb1; tb2; tb3; tb4; tb6; tb7; tb8; tb5 ;;
+  *) echo "TB1..TB8 oder all" >&2; exit 2 ;;
 esac
 echo "FAILS=$FAILS"; [[ $FAILS -eq 0 ]]

@@ -2595,8 +2595,8 @@ Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot,
 - Ergebnis 09.12.2026: 5 von 5 grün: Fenster „Play alone“ nach 8,4 bis 9,5 s, Szene nur bei der Wartenden (1 Lauf, bei der Partnerin 0), `seen` und Quest auf beiden.
 - Nachlauf 09.12.2026 (mit Messung): 4 von 4 grün; Herzpunkte, Gold, Beutel unverändert auf beiden Seiten.
 
-## Eigener Titel und Splash (Zweig v6/s56-titel, S56)
-Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB6|all> <label>`; Bilder und `ergebnis.txt` landen in `docs/s56/<label>/`. Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
+## Eigener Titel und Splash (Zweig v6/s56-titel-rel, S56)
+Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB8|all> <label>`; Bilder und `ergebnis.txt` landen in `<Labor>/tb-out/<label>/` (nicht im Repo, die Fotos zeigen Spielgrafik; `TB_OUT` aendert den Ort). Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
 
 ### TB1 Start zeigt Splash, dann Titel mit Logo (und nur einmal je Start)
 - Schritte: Schalter an, Spiel starten, Bilder im Abstand von etwa 0,5 s bis der Titel steht. Danach Continue, in der Welt `mp_lab_to_title`.
@@ -2616,9 +2616,17 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB6|all> <label>`; Bilde
 
 ### TB5 Ladezeit bis zum Titel
 - Schritte: je dreimal Spiel ohne Mod (das unveraenderte Archiv des Spiels), Mod mit Schalter aus, Mod mit Schalter an und Splash sofort per Taste uebersprungen. Marken: "Entering main loop" im Spielprotokoll (Engine geladen) und "Co-op button inserted" im Mod-Protokoll (Titel bedienbar).
-- Erwartet: Engine-Zeit mit Mod und Schalter an hoechstens 1 s ueber der ohne Mod; Zeit bis Titel bereit mit Schalter an hoechstens 1 s ueber Schalter aus.
-- Lesart: Der Test wertet den S56-Anteil (Schalter an gegen aus, Splash per Taste uebersprungen; ein echter Start ist bis zu 2,5 s Splash laenger, gewollt). Das Plankriterium gegen ohne Mod wird nur als INFO-Zeile gemeldet: es ist wegen des Basis-Mods nicht erfuellt (Titel ohne Mod nicht gemessen); Planbesitzer entscheidet. Messwerte schwanken mit der Last der anderen Labore (Ausreisser ueber 1 s).
+- Erwartet (S56-Anteil, Zeile `RESULT TB5-S56`): Schalter an gegen das Mod ohne S56 (`BASEDIR=<Mod ohne S56>`; ohne `BASEDIR` gegen Schalter aus, das erfasst die Atlasseite der Sprites nicht, weil sie bei aus ebenso geladen wird) hoechstens 1 s mehr bei Engine und bei Titel bedienbar, Splash per Taste uebersprungen (ein echter Start ist bis zu 2,5 s Splash laenger, gewollt).
+- Planwort (Zeile `PLANWORT TB5`, keine Pass-Fail-Zeile): hoechstens 1 s laenger als ohne Mod. Wegen des Basis-Mods nicht erfuellt; Titel bedienbar ohne Mod nicht gemessen. Der Planbesitzer entscheidet, wie das Kriterium lautet; bis dahin gilt die Abnahme "TB1 bis TB5 gruen" nicht als eingetragen. Messwerte schwanken mit der Last der anderen Labore (Ausreisser ueber 1 s).
 
 ### TB6 Ein Spiel-Update bricht den Titelumbau: Spieltitel statt Absturz
-- Schritte: Das Mod wird mit umbenanntem Feld `skip_in_progress` (Spiel-Update simuliert) eingespielt, einmal mit dem Stand ohne Schutz (`TB6_OLD`, Standard 546d322) und einmal mit dem aktuellen, Spiel starten.
+- Schritte: Das Mod wird mit umbenanntem Feld `skip_in_progress` (Spiel-Update simuliert) eingespielt, einmal mit dem Stand ohne Schutz (`TB6_OLD`, Standard: der Commit "own title screen and splash") und einmal mit dem aktuellen, Spiel starten.
 - Erwartet: alt = rot (Absturzfenster "no such field", Titel nie gebaut); neu = Spieltitel mit Co-op-Knopf, Spiel laeuft, Protokollzeile "the game's title menu changed".
+
+### TB7 Ein Sprite fehlt: Spieltitel statt Fehler
+- Schritte: Das Mod wird einmal ohne `spr_mt_title_logo`, einmal ohne `spr_mt_title_bg`, einmal ohne `spr_mt_title_splash` (Datei und Meta) eingespielt (Installer hat sie ausgelassen), Schalter an, Spiel starten.
+- Erwartet: Spieltitel mit Co-op-Knopf, Spiel laeuft, kein Fehlerfenster, genau ein Hinweis im Mod-Protokoll ("sprites missing" oder "not used").
+
+### TB8 Titelkanal von S51 B2 mit dem eigenen Titel
+- Schritte: Schalter an; hinter dem Splash `dump` an `lab_title.json` (Antwort in `lab_title_out.json`), auf dem Titel `role host`, `title host`, `dump`, `title off`, `role off` (ein Spiel, kein Relay).
+- Erwartet: jede Frage wird beantwortet (auch hinter dem Splash), nach `title host` zeigt `dump` den Lobby-Zustand, der Titel bleibt nach jedem Schritt der eigene Titel. Gegenstueck mit zwei Spielen (TT1, LB8) braucht ein Relay und bleibt den S51-Laeufen (B3) vorbehalten.

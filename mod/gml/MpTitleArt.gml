@@ -3,6 +3,9 @@
 // The sprites come with the mod (animations/UI/MistriaTogether, made by tools/make_title_art.py). Switch: config key title_art
 // (Settings > Co-op, "Custom title screen"); off = the game's title exactly as before.
 //
+// Contract with MpTitle.gml (docs/v6/s56/spike.md): mt_title_attach calls mt_titleart_attach before start(); mt_title_fit sizes the buttons by the
+// logo height set in mt_titleart_main_build. Change either side: run TB1 and TB4 with title_art true (tests/lab/TESTS.md).
+//
 // Where it hooks (TitleMenu.gml): Setup spawns the menu and then calls start(); the hook ui.menu_opened comes in between, so the two
 // methods the title's chain looks up when it runs can be replaced here: setup_background (after the studio logos) and setup_main_screen.
 
@@ -159,5 +162,8 @@ function mt_titleart_main_build(_menu) {
 // self = the title menu, leaving for the game.
 function mt_titleart_close() {
     self.mt_art_close_orig();
-    if (self.mt_art.canvas != undefined) { ANCHOR.free_node(self.mt_art.canvas); self.mt_art.canvas = undefined; }
+    if (self.mt_art.canvas != undefined) {
+        try { ANCHOR.free_node(self.mt_art.canvas); } catch (_e) { mmapi_log_warn(MT_MOD, "title art: canvas not freed: " + string(_e)); }
+        self.mt_art.canvas = undefined;
+    }
 }
