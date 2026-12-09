@@ -1654,3 +1654,9 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Ursache: Folge der abweichenden Hochzeitstage (Host Tag 7, Joinerin Tag 8): die Hochzeit lief am Tag 7 beim Host, `ARI.fiance()` der Joinerin war nach deren Status `spouse` leer, am Tag 8 startete bei ihr `wake_up_sequence` die Szene nochmals ("no fiance, using Juniper"). Mit dem einen Hochzeitstag aus 82089ac/13b99b1 kann das nicht mehr entstehen; keine weitere Codeänderung.
 - Grün (Stand 13b99b1, volle Strecke: Antrag, Host wählt Tag, fünf Nächte, Hochzeitsmorgen): beide Seiten starten die Szene am selben Morgen, beide enden ohne Fehler, am Folgetag keine zweite Hochzeit, March `spouse` auf beiden, Juniper unberührt, "Using Juniper" 0. Kein Absturz, kein Datenverlust (hotfix=false).
 - Offen: weichen die Tage doch ab (der Host bestätigt vor `process_proposal` der Joinerin, `wdd` kommt nicht an), wiederholt sich der Ablauf; nicht nachgestellt.
+
+### 09.12.2026 - stab/5.5 Review-Nachlauf Hochzeitstag (Labor 8)
+- Befund 1 behoben (MpMarriage.gml): die Joinerin merkt sich `wdd` in `global.mp_wed_wdd` (mit dem Tag) und übernimmt es im Sync-Tick, sobald ihr `process_proposal` gelaufen ist (`ARI.proposal_date` = heute). Ein zu früher oder erneut gesendeter Tag geht nicht mehr verloren, eine Kopie von einem anderen Tag wird verworfen.
+- Befund 2 behoben (MpProgress.gml): rechnet der Host nach der Tatsache "fiance" einen eigenen Tag, sendet er ihn als `wdd`; die Joinerin übernimmt ihn, auch wenn Geburtstage die ersten freien Tage verschieden machen.
+- Befund 3 teilweise: Labor mit `mp_lab_propose` (Spieler-Szene nicht nachgestellt, die echte Antragsszene bleibt offen).
+- Befund 4 abgelehnt: ein Sicherheitsnetz am Morgen wäre ungeprüfter Code, 1 und 2 beheben die Ursache.

@@ -301,9 +301,11 @@ function mp_mar_inq_tick() {
 
 // process_proposal (AriUtils.gml:623) opens "Select Your Wedding Day" on both sides at the end of the shared scene. The date is
 // the host world's (ARI.wedding_date, the villager's status), so only the host picks: the joiner's calendar closes and she takes
-// the day the host's calendar ends with (event wdd). Each side already holds the same first free day from process_proposal.
+// the day the host's calendar ends with (event wdd). The day is kept until her own process_proposal has run, so an early or
+// resent wdd still lands; birthdays differ per player, so the first free day alone may differ by a day.
 global.mp_wed_own = false;   // mp_mar_open_calendar is spawning (the player-to-player wedding, MpMarriage.gml)
 global.mp_wed_cal = undefined; // the calendar seen open that may be the villager one
+global.mp_wed_wdd = undefined;  // joiner: { d: wedding day from the host, t: CALENDAR.time it arrived on }
 
 // ui.menu_opened for Menu.Calendar: the hook comes before with_banner, so the next tick decides what it is.
 function mp_wed_cal_opened(_menu) {
@@ -312,6 +314,7 @@ function mp_wed_cal_opened(_menu) {
 
 // Every sync tick. A calendar with the wedding banner and no own spawn is the villager's.
 function mp_wed_cal_tick() {
+    mp_wed_apply_date();
     var _w = global.mp_wed_cal;
     if _w == undefined || _w.mine { return; }
     var _m = _w.menu;
@@ -329,10 +332,21 @@ function mp_wed_cal_closed() {
     if mt_role() == "host" { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
 }
 
-// Joiner: the host's wedding day. Only on the day she proposed (her process_proposal has run), so a late copy changes nothing.
+// Joiner: the host's wedding day, kept and applied as soon as she proposed today (her process_proposal has run), so it lands
+// whether wdd came before or after it. A copy from another day is dropped.
 function mp_wed_on_date(_ev) {
-    if mt_role() != "join" || ARI.proposal_date != CALENDAR.time || !is_real(_ev[$ "d"]) { return; }
-    ARI.wedding_date = _ev.d;
+    if mt_role() != "join" || !is_real(_ev[$ "d"]) { return; }
+    global.mp_wed_wdd = { d: _ev.d, t: CALENDAR.time };
+    mp_wed_apply_date();
+}
+
+function mp_wed_apply_date() {
+    var _p = global.mp_wed_wdd;
+    if _p == undefined { return; }
+    if _p.t != CALENDAR.time { global.mp_wed_wdd = undefined; return; }
+    if ARI.proposal_date != CALENDAR.time { return; }
+    ARI.wedding_date = _p.d;
+    global.mp_wed_wdd = undefined;
 }
 
 // ---------------------------------------------------------------- wedding day (calendar)

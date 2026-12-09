@@ -1057,6 +1057,7 @@ function mp_prog_on_facts(_ev) {
             ARI.proposal_date = CALENDAR.time;
             ARI.wedding_date = CALENDAR.time;
             while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
+            mp_emit_event({ k: "wdd", d: ARI.wedding_date }); // the joiner proposed: she takes this day, birthdays differ per player
         }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
