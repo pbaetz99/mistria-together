@@ -1339,5 +1339,5 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 
 ### 09.12.2026 - stab/5.5 joiner-stuck-ahead-after-host-loads-older-save (Labor 8)
 - Fehler: Laedt der Host mitten in der Sitzung einen aelteren Stand (Titel, Load Game), bleibt die Joinerin im spaeteren Tag mit eigener Uhr, beide zeigen "online".
-- Ursache: `mp_joiner_day_tick` (MpDay.gml) las `host_cal < CALENDAR.time` immer als "eigene Ohnmacht, auf den Host warten" gelesen; ein zurueckgesetzter Host kam nie wieder auf ihren Tag.
+- Ursache: `mp_joiner_day_tick` (MpDay.gml) las `host_cal < CALENDAR.time` immer als "eigene Ohnmacht, auf den Host warten"; ein zurueckgesetzter Host kam nie wieder auf ihren Tag.
 - Fix: Ist der Host-Tag aelter als der zuletzt uebernommene Weltstand (`mp_synced_cal`), hat er einen frueheren Stand geladen: die Joinerin geht mit (Kalender, Uhr, neue Weltkopie), ohne Tage abzurollen und ohne Autosave ihres Standes. Eigene Ohnmacht (Host-Tag nicht aelter als `mp_synced_cal`) wartet weiter.
