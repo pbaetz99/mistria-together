@@ -256,19 +256,20 @@ public sealed class UpdateStoreTests : IDisposable
         Assert.Equal(0, store.InstalledSeq);
         Assert.Null(store.Staged);
 
+        var idx = new string('d', 64); // a staged id is the bundle's SHA256; anything else is not taken as a file name
         store.SetInstalled(new InstalledUpdate(3, "3.0", "id3"));
         Directory.CreateDirectory(store.StagedDir);
-        File.WriteAllText(store.StagedBundle("idx"), "x");
-        store.SetStaged(new StagedUpdate("idx", 4, "4.0"));
+        File.WriteAllText(store.StagedBundle(idx), "x");
+        store.SetStaged(new StagedUpdate(idx, 4, "4.0"));
 
         Assert.Equal(3, store.InstalledSeq);
-        Assert.Equal(new StagedUpdate("idx", 4, "4.0"), store.Staged);
-        Assert.Equal(1, store.AddAttempt("idx"));
-        Assert.Equal(2, store.AddAttempt("idx"));
+        Assert.Equal(new StagedUpdate(idx, 4, "4.0"), store.Staged);
+        Assert.Equal(1, store.AddAttempt(idx));
+        Assert.Equal(2, store.AddAttempt(idx));
         store.Exhaust("other");
         Assert.Equal(RelayLimits.MaxUpdateAttempts, store.Attempts("other"));
 
-        store.ClearStaged("idx");
+        store.ClearStaged(idx);
         Assert.Null(store.Staged);
         store.ClearInstalled();
         Assert.Equal(0, store.InstalledSeq);

@@ -95,8 +95,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     /// <summary>No install is going on and none is waiting: the exe files and the mod folder are nobody's right now.</summary>
     bool Idle()
     {
-        var step = store.ReadJson(store.JournalFile)?["step"]?.ToString();
-        return (step is null or "done" or "rolled_back") && !(store.Staged is { } staged && staged.Seq > store.InstalledSeq);
+        return (store.JournalStep is null or "done" or "rolled_back") && !(store.Staged is { } staged && staged.Seq > store.InstalledSeq);
     }
 
     bool IsOldExe(string path)

@@ -13,6 +13,8 @@ try {
     # Bündel, installed.json und Journal des Auto-Updates; Spielstände und relay.log liegen woanders und bleiben.
     $updDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     if (Test-Path -LiteralPath $updDir) { Remove-Item -LiteralPath $updDir -Recurse -Force }
+    $ownUpd = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms
+    if (Test-Path -LiteralPath $ownUpd) { Remove-Item -LiteralPath $ownUpd -Recurse -Force }
     Ok 'Autostart-Verknüpfung und Verbindungsprogramm sind weg.'
 
     Step '2/3  Mod aus dem Spielordner entfernen'

@@ -10,7 +10,8 @@ public sealed record InstalledUpdate(long Seq, string Version, string Id);
 
 /// <summary>
 /// What the update code keeps in &lt;mpDir&gt;/update: offer/, incoming/, staged/, installed.json, attempts.json, and the
-/// mp_update.json the mod reads (written atomically, only when it changes).
+/// mp_update.json the mod reads (written atomically, only when it changes). Every mod in the game can write that folder, so what
+/// decides over deleting, moving and starting (the install journal, the installed counter) is kept in <see cref="Safe"/>.
 /// </summary>
 public sealed class UpdateStore
 {
@@ -20,19 +21,28 @@ public sealed class UpdateStore
     long _lastProgressAt;
     int _lastProgress = -100;
 
-    public UpdateStore(string mpDir)
+    /// <param name="safeDir">A folder only the relay writes (next to its exe). Without one (a relay that never installs, most tests) it is <see cref="Root"/>.</param>
+    public UpdateStore(string mpDir, string? safeDir = null)
     {
         Root = Path.Combine(mpDir, "update");
+        Safe = safeDir ?? Root;
         _statusPath = Path.Combine(mpDir, "mp_update.json");
     }
 
     public string Root { get; }
+
+    /// <summary>Not in the game's data folder: the game (and so a mod in it) cannot write here.</summary>
+    public string Safe { get; }
     public string OfferFile => Path.Combine(Root, "offer", "bundle.mmpu");
     public string IncomingDir => Path.Combine(Root, "incoming");
     public string StagedDir => Path.Combine(Root, "staged");
-    public string JournalFile => Path.Combine(Root, "install.json");
+    public string JournalFile => Path.Combine(Safe, "install.json");
+
+    /// <summary>Where relays up to 5.5.2 kept the journal.</summary>
+    public string LegacyJournalFile => Path.Combine(Root, "install.json");
     public string RestartOkFile => Path.Combine(Root, "restart_ok");
-    string InstalledFile => Path.Combine(Root, "installed.json");
+    string InstalledFile => Path.Combine(Root, "installed.json"); // Setup and relays up to 5.5.2 read and write this one
+    string SafeInstalledFile => Path.Combine(Safe, "installed.json");
     string StagedFile => Path.Combine(Root, "staged.json");
     string AttemptsFile => Path.Combine(Root, "attempts.json");
     public string StagedBundle(string id) => Path.Combine(StagedDir, id + ".mmpu");
@@ -40,19 +50,61 @@ public sealed class UpdateStore
 
     public long InstalledSeq => Installed?.Seq ?? 0;
 
+    /// <summary>The higher of the two counters: one turned back in the data folder does not let an older signed bundle in again.</summary>
     public InstalledUpdate? Installed
     {
         get
         {
-            var node = ReadJson(InstalledFile);
-            return node?["seq"] is { } seq && seq.GetValueKind() == JsonValueKind.Number
-                ? new InstalledUpdate(seq.GetValue<long>(), node["version"]?.GetValue<string>() ?? "", node["id"]?.GetValue<string>() ?? "")
-                : null;
+            var data = ReadInstalled(InstalledFile);
+            return ReadInstalled(SafeInstalledFile) is { } own && own.Seq >= (data?.Seq ?? 0) ? own : data;
         }
     }
 
-    public void SetInstalled(InstalledUpdate value) =>
-        WriteJson(InstalledFile, new JsonObject { ["seq"] = value.Seq, ["version"] = value.Version, ["id"] = value.Id, ["at"] = DateTime.UtcNow.ToString("o") });
+    InstalledUpdate? ReadInstalled(string path) =>
+        ReadJson(path) is { } node && node["seq"] is JsonValue seq && seq.TryGetValue<long>(out var value) && value > 0
+            ? new InstalledUpdate(value, Text(node["version"]), Text(node["id"]))
+            : null;
+
+    static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
+
+    public void SetInstalled(InstalledUpdate value)
+    {
+        foreach (var file in new[] { InstalledFile, SafeInstalledFile }.Distinct())
+            WriteInstalled(file, value);
+    }
+
+    void WriteInstalled(string file, InstalledUpdate value) =>
+        WriteJson(file, new JsonObject { ["seq"] = value.Seq, ["version"] = value.Version, ["id"] = value.Id, ["at"] = DateTime.UtcNow.ToString("o") });
+
+    /// <summary>True once this relay keeps its own counter: from then on a journal in the data folder is not believed any more.</summary>
+    public bool Seeded => Safe != Root && File.Exists(SafeInstalledFile);
+
+    /// <summary>
+    /// At a start with no install under way and no counter of its own yet: the relay takes over what the data folder says (Setup
+    /// or a relay up to 5.5.2 wrote it). Only this once; later the data folder cannot turn the counter back.
+    /// </summary>
+    public void Seed()
+    {
+        if (Safe != Root && !Seeded)
+            WriteInstalled(SafeInstalledFile, ReadInstalled(InstalledFile) ?? new InstalledUpdate(0, "", ""));
+    }
+
+    /// <summary>
+    /// The install journal that counts, and whether it is the one in the data folder: that one is only looked at until this relay has
+    /// state of its own (an install the 5.5.2 relay began), and the installer checks every path in it.
+    /// </summary>
+    public JsonObject? ReadJournal(out bool legacy)
+    {
+        legacy = false;
+        var own = ReadJson(JournalFile);
+        if (own is not null || Safe == Root || Seeded)
+            return own;
+        legacy = true;
+        return ReadJson(LegacyJournalFile);
+    }
+
+    /// <summary>The step of that journal; null when there is none.</summary>
+    public string? JournalStep => ReadJournal(out _)?["step"]?.ToString();
 
     /// <summary>The staged bundle whose file still exists; null when none.</summary>
     public StagedUpdate? Staged
@@ -60,9 +112,11 @@ public sealed class UpdateStore
         get
         {
             var node = ReadJson(StagedFile);
-            if (node?["id"]?.GetValue<string>() is not { } id || node["seq"] is null || node["version"] is null || !File.Exists(StagedBundle(id)))
+            // The id becomes a file name: only a real one (64 hex characters) is taken from a file a mod in the game can write.
+            if (node is null || Text(node["id"]) is not { } id || !Models.UpdateIds.IsId(id) || node["seq"] is not JsonValue seq || !seq.TryGetValue<long>(out var value)
+                || Text(node["version"]) is not { Length: > 0 } version || !File.Exists(StagedBundle(id)))
                 return null;
-            return new StagedUpdate(id, node["seq"]!.GetValue<long>(), node["version"]!.GetValue<string>());
+            return new StagedUpdate(id, value, version);
         }
     }
 
@@ -101,7 +155,12 @@ public sealed class UpdateStore
         }
     }
 
-    public void ClearInstalled() => TryDelete(InstalledFile);
+    public void ClearInstalled()
+    {
+        TryDelete(InstalledFile);
+        if (Seeded)
+            WriteInstalled(SafeInstalledFile, new InstalledUpdate(0, "", "")); // kept, so a journal in the data folder stays unbelieved
+    }
 
     /// <summary>Told (state, version) after each mp_update.json write; the Windows desktop hints listen here (UpdateNotice).</summary>
     public Action<string, string>? StatusWritten { get; set; }
