@@ -1570,12 +1570,12 @@ Vorbereitung: Labor, a = Host, b = Joinerin, beide auf dieser Fassung. Vergleich
 ### NS2 Positionen im selben Raum
 - Schritte: a und b in Aldaria. 60 s lang alle 5 s `mp_lab_npc_all` auf a und b; Screenshot-Paar (`lab.sh shot`) bei einem gehenden Bewohner.
 - Erwartet: je Bewohner Abstand höchstens 12 px (100 ms Probe plus Gleiten), kein Flackern. `mp_lab_npc_stats` b: `following` gleich Zahl der Bewohner im Raum, `resets` im Ruhezustand unter 6 je Minute (jeder Rücksetzer ist ein Bewohner, dessen Gehirn gegen das Folgen anlief), `adoptions` unter 2 je Minute.
-- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK. Stadt Samstag Mittag, 26 Bewohner: max 0 px über 60 s, `following` = Instanzen = 26, `resets` 0, `adoptions` 0 im Ruhezustand. Gehprobe: max 9 px, ein Ausreißer 26 px beim abendlichen Auszug.
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): TEILWEISE (Review-Nachlauf 09.12.: zu mild als OK eingetragen). Stehend erfüllt: Stadt Samstag Mittag, 26 Bewohner max 0 px über 60 s, `following` = Instanzen = 26, `resets` 0, `adoptions` 0 im Ruhezustand. Gehend nicht erfüllt: max 9 px, aber ein Ausreißer 26 px beim abendlichen Auszug und im Tageslauf eine Runde mit 154 px (erwartet höchstens 12 px).
 
 ### NS3 Langsamer Rechner
 - Schritte: b mit gedrosselter Bildrate (`gamescope -r 30`, oder wie in `lab.sh` vorgesehen). NS2 wiederholen.
 - Erwartet: gleiches Ergebnis, die Abdrift wächst nicht. `nw` auf b (µs je Bild) unter 100.
-- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): OK mit Behelf. Eine Bildratengrenze gibt es im Labor nicht (`game_set_speed` über den Agenten nicht aufrufbar, Konsole `fps` liest nur); b 75 s per SIGSTOP/SIGCONT (17/16 ms) auf etwa halbe Bildrate gedrosselt: 26 Bewohner max 6 px, dann 0, `resets` 0, Spiel lebt. ROT bleibt die Zahl: `nw` auf b im Mittel 306-440 µs je Bild bei 26 gefolgten Bewohnern (ungedrosselt gemessen), erwartet unter 100; offen mit K3 (Messfenster, `perf-lagen.sh` S06).
+- Ergebnis 09.12.2026 (Labor 6, Spur s33a, Stand efc4ff9/4c5ed86, Lauf `tests/lab/runs/2026-12-08-s33a.md`): ROT (Review-Nachlauf 09.12.: vorher als OK mit Behelf eingetragen). Die Zahl `nw` ist rot, und eine Bildratengrenze gibt es im Labor nicht (`game_set_speed` über den Agenten nicht aufrufbar, Konsole `fps` liest nur); b 75 s per SIGSTOP/SIGCONT (17/16 ms) auf etwa halbe Bildrate gestottert (keine echte Bildratengrenze): 26 Bewohner max 6 px, dann 0, `resets` 0, Spiel lebt. ROT bleibt die Zahl: `nw` auf b im Mittel 306-440 µs je Bild bei 26 gefolgten Bewohnern (ungedrosselt gemessen), erwartet unter 100; offen mit K3 (Messfenster, `perf-lagen.sh` S06).
 
 ### NS4 Gespräch hält den Bewohner bei der Gegenseite
 - Schritte: a und b in Aldaria, a spricht einen gehenden Bewohner an (Taste e). Danach b spricht einen anderen an.
