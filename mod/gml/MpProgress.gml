@@ -44,6 +44,7 @@ function mp_prog_new_state() {
         vol:    {},
         animals: undefined,
         astat:  {},
+        apend:  {},   // animal idx -> current_time() its p_an went out (mp_prog_adoption_yields)
         manger: {},
         home:   undefined,
         hs:     undefined,  // home scalars (MpHooks.gml)
@@ -1206,6 +1207,7 @@ function mp_prog_animal_poll() {
             var _care = json_stringify(mp_prog_animal_care(_an));
             if (_st.animals != undefined && _st.animals[$ _key] != _bk) {
                 mp_emit_event({ k: "p_an", bk: _bk, a: _an.serialize() });
+                _st.apend[$ _key] = current_time();
                 _st.astat[$ _key] = _care;
             } else if (_st.astat[$ _key] != undefined && _st.astat[$ _key] != _care) {
                 var _c = mp_prog_animal_care(_an);
@@ -1235,20 +1237,51 @@ function mp_prog_animal_poll() {
     _st.animals = _seen;
 }
 
+// Both players adopted into the last free place of one stable at once: each side dropped the other's animal and both paid.
+// The host's world is the truth, so the joiner takes back her own purchase (a moved or born animal is never undone) and gets
+// the price back. Her animal counts as "at once" while the host has not seen it: not sent yet, or sent within the last 15 s.
+function mp_prog_adoption_yields(_b) {
+    if (mp_is_host()) { return false; }
+    var _st = mp_progress_state();
+    if (_st.animals == undefined) { return false; }
+    for (var _si = 0; _si < _b.stable.stalls.count(); _si++) {
+        var _an = _b.stable.stalls.get(_si);
+        if (_an == undefined) { continue; }
+        var _key = string(_an.idx);
+        var _sent = _st.apend[$ _key];
+        if (_st.animals[$ _key] == mp_prog_bkey(_b) && (_sent == undefined || current_time() - _sent > 15000)) { continue; }
+        for (var _gi = 0; _gi < array_length(GAME_STATS.animals); _gi++) {
+            var _g = GAME_STATS.animals[_gi];
+            if (_g.idx != _an.idx || _g.source != "adoption" || _g.day != total_days()) { continue; }
+            if (_an.instance != undefined) { instance_destroy(_an.instance); }
+            _b.stable.deregister(_an);
+            array_delete(GAME_STATS.animals, _gi, 1);
+            ARI.modify_gold(_g.cost);
+            struct_remove(_st.animals, _key);
+            struct_remove(_st.astat, _key);
+            struct_remove(_st.apend, _key);
+            mp_probe("adoption_yield");
+            show_debug_message("[MT] the host's animal took the last place; my adoption of " + _an.name + " is undone, " + string(_g.cost) + " back");
+            return true;
+        }
+    }
+    return false;
+}
+
 function mp_prog_on_animal_new(_ev) {
     var _b = mp_prog_find_building(_ev.bk);
     if (_b == undefined) { return; }
     var _have = find_animal(_ev.a.idx, true);
     if (_have != undefined) {
         if (!_have.in_daycare() && _have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
-        if (_b.stable.availability() <= 0) { return; }
+        if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
         if (_have.in_daycare()) { DAYCARE.remove(DAYCARE.find_lazy(_have)); }
         else if (_have.stable != undefined) { _have.stable.deregister(_have); }
     } else {
         _have = new PlayerAnimal(string_to_animal_kind(_ev.a.kind), _ev.a.variant, string_to_sex(_ev.a.sex), true);
         _have.deserialize(_ev.a);
     }
-    if (_b.stable.availability() <= 0) { return; }
+    if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
     _b.stable.register(_have, true);
     var _st = mp_progress_state();
     if (_st.animals != undefined) { _st.animals[$ string(_have.idx)] = _ev.bk; }

@@ -612,6 +612,7 @@ function mp_lab_animal_buy(_bk, _kind, _sex, _cost) {
     ARI.modify_gold(-_cost);
     initialize_new_animal_for_ari(_an);
     _b.stable.register(_an);
+    array_push(GAME_STATS.animals, { source: "adoption", animal_kind: _kind, sex: _sex, variant: _an.variant, day: total_days(), cost: _cost, idx: _an.idx }); // as AdoptionMenu.gml:192
     return _an.idx;
 }
 
