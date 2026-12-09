@@ -185,6 +185,9 @@ class ReviewS37(unittest.TestCase):
         self.assertEqual(fall.merker_soll("ryis_eight_hearts", "partnerin_sieht_zu", "a"), {"a": True, "b": True})
         self.assertEqual(fall.merker_soll("crafting_tutorial", "gemeinsam_wartet", "a"), {"a": True, "b": True})
         self.assertEqual(fall.merker_soll("x", "allein_je_spieler", "b"), {"a": False, "b": True})
+        # S27: shooting_star_*, tutorials and harvest_festival_dance keep a shared flag although each plays alone; the
+        # partner gets it with the day's sync (probe 09.12.2026, shooting_star_solo B): not checked on her side
+        self.assertEqual(fall.merker_soll("shooting_star_solo", "allein_je_spieler", "a"), {"a": True, "b": None})
         self.assertEqual(fall.herz_npc("march_two_hearts"), "march")
         self.assertIsNone(fall.herz_npc("march_ten_hearts"))
 

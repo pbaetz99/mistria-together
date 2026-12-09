@@ -42,6 +42,7 @@ NPCID = re.compile(r"Unexpected NpcId: (\w+)")
 # they run only in the full playthrough S41. MP_LOCAL_SCENES (MpWorld.gml) with a code start.
 SPERRE = {"farm_introduction", "prologue", "day_zero"}
 JE_SPIELER = re.compile(r"_(two|four|six)_hearts$|_date$")  # S27/E15(b): these flags and values stay with the one who triggers
+GETEILT = re.compile(r"^shooting_star_|_tutorial$|^harvest_festival_dance$")  # S27: shared flags, though each plays alone
 KERN = re.compile(r"(\S+\.(?:gml|rs):\d+)\S*\s+--\s+(.*)")
 SEITEN = ("a", "b")
 
@@ -147,6 +148,8 @@ def regel_tick(neu):
 def merker_soll(sc, klasse, ausl):
     """Flag 'seen' per side after the scene: per player for 'allein' and for the 2/4/6 heart scenes and dates (S27, E15b)."""
     je = klasse == "allein_je_spieler" or bool(JE_SPIELER.search(sc))
+    if je and GETEILT.search(sc) and not JE_SPIELER.search(sc):
+        return {s: True if s == ausl else None for s in SEITEN}  # her flag follows with the day's sync: either is right
     return {s: (s == ausl) if je else True for s in SEITEN}
 
 
@@ -367,11 +370,15 @@ class Lab:
             self.frei(s)  # an open "You completed this quest!" popup (Escape) holds the night back
         c0 = self.out("a").get("cal", 0)
         self.cmd("a", "clock jump 25 55")
-        if not self.warte_auf(lambda: self.out("a").get("zz") and self.out("b").get("zz"), 120, 2):
+        szene = lambda: any(self.out(s).get("cs") for s in SEITEN)
+        if not self.warte_auf(lambda: (self.out("a").get("zz") and self.out("b").get("zz")) or szene(), 120, 2):
             raise LabFehler("Tagesende: keine Ohnmacht auf beiden")
         ok = False
         for i in range(40):
             time.sleep(3)
+            if szene():  # a dream at pass-out (full_restore from the base state, 09.12.2026): play it out, tutorial windows too
+                self.weiter()
+                continue
             for s in SEITEN:
                 try:
                     w = self.call(s, "mp_lab_where")
@@ -654,7 +661,8 @@ def szene_fall(lab, r, konst):
     g = fehler + regel_tick(neu) + regel_szene(klasse, t, laeufe) + regel_warten(waits)
     g += regel_stand("gemeinsam", t, vor, nach, gold=None) if q else []
     soll_seen = merker_soll(sc, klasse, t)
-    g += [f"{s}: Merker gesehen {nach[s].get('seen')}, erwartet {soll_seen[s]}" for s in SEITEN if nach[s].get("seen") != soll_seen[s]]
+    g += [f"{s}: Merker gesehen {nach[s].get('seen')}, erwartet {soll_seen[s]}" for s in SEITEN
+          if soll_seen[s] is not None and nach[s].get("seen") != soll_seen[s]]
     if npc:
         g += regel_herzen(t, h0, {s: lab.call(s, "mp_lab_npc", npc)["hp"] for s in SEITEN})
     if konst == "F":

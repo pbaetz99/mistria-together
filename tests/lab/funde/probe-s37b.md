@@ -74,3 +74,9 @@ Nummern F-probe-s37b-<n>; Verzeichnis: tests/lab/funde.md
 - Gefunden 2026-12-09 03:59 von tests/lab/fall.py, Stand b66ff59
 - Wurf beim Start mit Rahmen des Mods: a: mp_lab_due ('deep_woods_picnic_date', 'direct'): "runtime error: type error, expected UserData, found undefined
 - Status: offen (Triage nach S43)
+
+## F-probe-s37b-12 s:shooting_star_solo B
+
+- Gefunden 2026-12-09 04:16 von tests/lab/fall.py, Stand 30debd3
+- b: Merker gesehen True, erwartet False
+- Status: offen (Triage nach S43)
