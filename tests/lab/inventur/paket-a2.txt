@@ -1,0 +1,10 @@
+q:museum_donation_wanted
+q:breaking_the_ruins_seal
+q:complete_the_museum
+s:museum_donation_wanted
+s:break_water_seal
+s:break_earth_seal
+s:break_fire_seal
+s:break_ruins_seal_pt_2
+s:break_ruins_seal_pt_3
+s:dragon_tablet_pt_4

@@ -1,0 +1,81 @@
+key,konst,ergebnis,fund,zeit
+q:tall_dark_and_mysterious,H,gruen,,2026-12-08T22:04
+q:tall_dark_and_mysterious,J,gruen,,2026-12-08T22:05
+q:tall_dark_and_mysterious,B,gruen,,2026-12-08T22:07
+q:tall_dark_and_mysterious,F,gruen,,2026-12-08T22:08
+q:crown_request_stone,H,gruen,,2026-12-09T01:23
+q:crown_request_stone,B,gruen,,2026-12-09T01:29
+q:crown_request_stone,F,gruen,,2026-12-09T01:32
+q:green_sapling_surprise,H,gruen,,2026-12-09T01:35
+q:green_sapling_surprise,J,gruen,,2026-12-09T01:38
+q:green_sapling_surprise,B,gruen,,2026-12-08T22:36
+q:green_sapling_surprise,F,gruen,,2026-12-08T22:39
+q:rice_ball_challenge,H,gruen,,2026-12-08T22:41
+q:rice_ball_challenge,J,gruen,,2026-12-08T22:43
+q:rice_ball_challenge,B,gruen,,2026-12-08T22:46
+q:rice_ball_challenge,F,gruen,,2026-12-08T22:48
+s:repair_the_beach_bridge_pt_1,H,gruen,,2026-12-08T22:57
+s:repair_the_beach_bridge_pt_1,J,gruen,,2026-12-08T22:59
+s:repair_the_beach_bridge_pt_1,B,gruen,,2026-12-08T23:01
+s:repair_the_beach_bridge_pt_1,F,gruen,,2026-12-08T23:04
+s:somethings_bugging_me,H,gruen,,2026-12-08T23:07
+s:somethings_bugging_me,J,gruen,,2026-12-08T23:09
+s:somethings_bugging_me,B,gruen,,2026-12-08T23:12
+s:somethings_bugging_me,F,gruen,,2026-12-08T23:15
+s:adeline_quest_board,H,gruen,,2026-12-08T23:17
+s:adeline_quest_board,J,gruen,,2026-12-08T23:19
+s:adeline_quest_board,B,gruen,,2026-12-08T23:20
+s:adeline_quest_board,F,gruen,,2026-12-08T23:23
+s:crafting_tutorial,H,gruen,,2026-12-08T23:25
+s:crafting_tutorial,J,gruen,,2026-12-08T23:27
+s:crafting_tutorial,F,gruen,,2026-12-08T23:31
+s:break_water_seal,H,gruen,,2026-12-08T23:34
+s:break_water_seal,F,gruen,,2026-12-08T23:40
+s:march_two_hearts,H,rot,F-probe-s37-16,2026-12-09T03:05
+s:march_two_hearts,J,gruen,,2026-12-08T23:48
+s:march_two_hearts,B,gruen,,2026-12-08T23:51
+s:march_two_hearts,F,gruen,,2026-12-08T23:54
+s:ryis_two_hearts,H,gruen,,2026-12-08T23:57
+s:ryis_two_hearts,J,gruen,,2026-12-08T23:59
+s:ryis_two_hearts,F,gruen,,2026-12-09T00:05
+s:deep_woods_picnic_date,H,"offen:Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner",,2026-12-09T01:55
+s:deep_woods_picnic_date,J,"offen:Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner",,2026-12-09T01:57
+s:deep_woods_picnic_date,B,"offen:Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner",,2026-12-09T01:58
+s:deep_woods_picnic_date,F,"offen:Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner",,2026-12-09T02:00
+s:shooting_star_solo,B,gruen,,2026-12-09T00:16
+s:shooting_star_solo,F,offen:Labor: Wiederbeitritt nach 120 s nicht verbunden,,2026-12-09T02:48
+s:destroy_vines_eastern_road,B,"offen:Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner",,2026-12-09T02:05
+q:request_for_berries_gold,H,gruen,,2026-12-09T00:34
+q:request_for_berries_gold,J,gruen,,2026-12-09T00:36
+q:request_for_berries_gold,B,gruen,,2026-12-09T00:39
+q:request_for_berries_gold,F,gruen,,2026-12-09T00:41
+q:request_for_wild_leek,H,gruen,,2026-12-09T00:44
+q:request_for_wild_leek,J,gruen,,2026-12-09T00:46
+q:request_for_wild_leek,B,gruen,,2026-12-09T00:48
+q:request_for_wild_leek,F,gruen,,2026-12-09T02:23
+q:request_for_gardening_supplies,H,gruen,,2026-12-09T00:50
+q:request_for_gardening_supplies,J,gruen,,2026-12-09T02:25
+q:request_for_gardening_supplies,B,gruen,,2026-12-09T00:52
+q:request_for_gardening_supplies,F,gruen,,2026-12-09T00:55
+q:museum_donation_wanted,H,gruen,,2026-12-09T00:58
+q:museum_donation_wanted,J,gruen,,2026-12-09T01:00
+q:museum_donation_wanted,B,gruen,,2026-12-09T01:03
+q:museum_donation_wanted,F,gruen,,2026-12-09T01:07
+q:repair_the_mill,H,gruen,,2026-12-09T01:10
+q:repair_the_mill,J,gruen,,2026-12-09T01:13
+q:repair_the_mill,B,gruen,,2026-12-09T01:16
+q:repair_the_mill,F,gruen,,2026-12-09T01:20
+q:crown_request_stone,J,gruen,,2026-12-09T01:26
+q:the_shooting_star_festival,H,gruen:nur Konsole,,2026-12-09T01:39
+q:the_shooting_star_festival,J,gruen:nur Konsole,,2026-12-09T01:40
+q:the_shooting_star_festival,B,gruen:nur Konsole,,2026-12-09T01:42
+q:the_shooting_star_festival,F,gruen:nur Konsole,,2026-12-09T01:44
+s:crafting_tutorial,B,gruen,,2026-12-09T02:27
+s:break_water_seal,J,rot,F-probe-s37-12,2026-12-09T02:29
+s:break_water_seal,B,gruen,,2026-12-09T02:31
+s:ryis_two_hearts,B,gruen,,2026-12-09T02:40
+s:shooting_star_solo,H,gruen,,2026-12-09T02:42
+s:shooting_star_solo,J,gruen,,2026-12-09T02:44
+s:destroy_vines_eastern_road,H,rot,F-probe-s37-13,2026-12-09T02:50
+s:destroy_vines_eastern_road,J,rot,F-probe-s37-14,2026-12-09T02:52
+s:destroy_vines_eastern_road,F,rot,F-probe-s37-15,2026-12-09T02:55

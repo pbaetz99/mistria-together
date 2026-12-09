@@ -1,0 +1,21 @@
+# S37 Probe auf dem Endstand nach den Reviews (09.12.2026): dieselben 20 Faelle wie probe-s37, geaenderte zuerst, march_two_hearts zuletzt
+s:destroy_vines_eastern_road
+s:break_water_seal
+s:ryis_two_hearts
+s:deep_woods_picnic_date
+s:shooting_star_solo
+q:request_for_berries_gold
+q:request_for_wild_leek
+q:request_for_gardening_supplies
+q:museum_donation_wanted
+q:repair_the_mill
+q:tall_dark_and_mysterious
+q:crown_request_stone
+q:green_sapling_surprise
+q:rice_ball_challenge
+q:the_shooting_star_festival
+s:repair_the_beach_bridge_pt_1
+s:somethings_bugging_me
+s:adeline_quest_board
+s:crafting_tutorial
+s:march_two_hearts
