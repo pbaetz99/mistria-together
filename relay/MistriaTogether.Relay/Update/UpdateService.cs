@@ -106,7 +106,7 @@ public static class UpdateRestart
     static string Quote(string arg) =>
         arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 
-    /// <summary>Not through the shell: for an exe that cannot start it shows an error dialog, and the old relay would wait on it for ever (Windows W7b). Now Start throws and the rollback runs at once.</summary>
+    /// <summary>Not through the shell (UseShellExecute = false). This does NOT fix Windows W7b: an exe that cannot start still shows an error dialog and the old relay waits on it (VM 09.12.2026: dialog despite false, 3 min 21 s). Open, comes in 5.5.4: SetErrorMode / PE check.</summary>
     public static ProcessStartInfo StartInfo(string exePath, string[] args, string nonce, string flag = Flag) =>
         new(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = false, Arguments = CommandLine(args, nonce, flag) };
 

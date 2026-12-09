@@ -21,6 +21,8 @@ nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (di
 Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Update das 5.5.3-Paket neu ein (deploy.sh --ext). Läuft 5.5.2 bei der einen und 5.5.3
 bei der anderen, gehen beim gleichzeitigen Streicheln und Füttern desselben Tiers einmal Herzen verloren, und die Hochzeitstage können
 auseinanderlaufen; am besten aktualisieren beide, bevor ihr zusammen spielt.
+Bekannte Grenze: Liegt die Mitspielerin gerade in der Bett-Wartezeit, folgt sie einem Rücksprung des Hosts auf einen älteren
+Stand erst nach dem Aufstehen oder neuem Laden (einmal beobachtet, nicht nachgestellt).
 Zur Sicherheit: Die Ablage des Auto-Updates neben dem Programm schützt vor fehlerhaften Mods, nicht vor böswilligen. Jeder Mod im Spiel ist
 ein Programm mit allen Rechten deines Benutzers, auch außerhalb des Spielordners. Installiere nur Mods aus Quellen, denen du traust.
 
