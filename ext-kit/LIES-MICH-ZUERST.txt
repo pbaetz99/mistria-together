@@ -9,7 +9,8 @@ Die Reihenfolge, einmal Doppelklick pro Zeile:
   0-Tiled-oeffnen.bat         zeichnest du Karten (Tiled muss installiert sein, siehe Anleitung)
   3-Pruefen.bat               sagt dir auf Deutsch, was noch fehlt oder falsch ist
   4-Ausprobieren.bat          baut deine Erweiterung in dein Spiel ein und startet das Spiel
-  5-Weitergeben.bat           packt eine .zip-Datei für deine Mitspielerin; sie entpackt sie und macht Doppelklick auf 'Einbauen.bat'
+  5-Weitergeben.bat           packt eine .zip-Datei (nur Daten) für deine Mitspielerin
+  Erweiterung-vom-Partner-einbauen.bat   eine erhaltene .zip auf dieses Symbol ziehen: wird geprüft und eingebaut (auch von dir, wenn sie dir etwas schickt)
   6-Erweiterung-entfernen.bat nimmt die Erweiterung wieder aus dem Spiel
   7-Neu-anlegen.bat           legt eine neue Figur, einen Gegenstand, eine Quest, einen Ort ... aus einer Vorlage an
   8-Fehlerbericht.bat         packt Protokolle zum Verschicken, wenn etwas nicht klappt

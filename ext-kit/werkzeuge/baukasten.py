@@ -69,10 +69,12 @@ def cmd_selbsttest(a):
     return selbsttest.laufen(a)
 
 
-def lazy(modul, funktion):
+def lazy(modul, funktion, ohne_arbeitsordner=False):
+    """ohne_arbeitsordner: Befehle, die nur das Spiel betreffen (Einbau eines fremden Pakets, Entfernen) und keine eigene Erweiterung brauchen."""
     def f(a):
         import importlib
-        return getattr(importlib.import_module("kit." + modul), funktion)(a, ordner_von(a))
+        o = Path(a.ordner or ".").resolve() if ohne_arbeitsordner else ordner_von(a)
+        return getattr(importlib.import_module("kit." + modul), funktion)(a, o)
     return f
 
 
@@ -91,8 +93,8 @@ def main(argv=None):
     add("holen", lazy("holen", "holen"), (["--spiel"], {"help": "Spielordner (sonst automatisch)"}), (["--nach"], {"help": "Zielordner (sonst spielinhalte im Arbeitsordner)"}))
     add("ausprobieren", lazy("einbau", "ausprobieren"), (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}), (["--ohne-start"], {"action": "store_true"}))
     add("weitergeben", lazy("einbau", "weitergeben"))
-    add("einbauen", lazy("einbau", "einbauen"), (["--paket"], {}), (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))
-    add("entfernen", lazy("einbau", "entfernen"), (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))
+    add("einbauen", lazy("einbau", "einbauen", True), (["--paket"], {}), (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))
+    add("entfernen", lazy("einbau", "entfernen", True), (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))
     add("staende", lazy("einbau", "staende"), (["--spiel"], {}), (["--wiederherstellen"], {}), (["--momi"], {}))
     add("fehlerbericht", lazy("einbau", "fehlerbericht"), (["--spiel"], {}))
     add("einrichten", cmd_einrichten, (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))

@@ -1,7 +1,7 @@
 """Einbauen in das Spiel (Ausprobieren), Weitergeben, Entfernen, Spielstände, Fehlerbericht, Einrichten.
 Regeln: Spiel muss zu sein; vor jedem Einbau werden die Spielstände gesichert; schlägt MOMI fehl, wird der alte Stand zurückgestellt;
 nichts wird gelöscht (das Alte wandert in einen Sicherungsordner außerhalb von mods); kein Download."""
-import hashlib, json, os, re, shutil, subprocess, sys, time, zipfile
+import hashlib, json, os, re, shutil, stat, subprocess, sys, time, zipfile
 from pathlib import Path
 
 from . import bauen, pruefen, spiel
@@ -11,6 +11,11 @@ ERLAUBTE_ENDUNGEN = {".toml", ".png", ".tmx", ".tsx", ".mist", ".json", ".txt"}
 ERLAUBTE_WURZELN = {"animations", "fiddle", "mist_scripts", "momi", "t2", "tiled"}
 ERLAUBTE_DATEIEN = {"manifest.json", "BAUKASTEN.txt"}
 MAX_PAKET_BYTES = 200 * 1024 * 1024
+MAX_RAND_BYTES = 1024 * 1024          # Platz für ERWEITERUNG.json, Prüfsummen, LIES-MICH
+MAX_EINTRAEGE = 5000
+PAKET_ROOT_DATEIEN = {"ERWEITERUNG.json", "SHA256SUMS.txt", "LIES-MICH.txt"}
+# Ausführbares darf in keinem Weitergabe-Paket stecken, egal wo (das Paket besteht nur aus Daten)
+AUSFUEHRBAR = {".bat", ".cmd", ".ps1", ".sh", ".exe", ".com", ".vbs", ".js", ".lnk", ".dll", ".msi", ".scr", ".py", ".gml", ".so", ".dylib"}
 
 
 def _spiel_und_mods(a):
@@ -161,16 +166,17 @@ def entfernen(a, o):
 # ---------- Weitergeben ----------
 HANDOVER_README = """Erweiterung '{name}', Fassung {fassung} (Kennung {summe})
 
-So baust du sie ein (ein Schritt):
-  Windows: Doppelklick auf 'Einbauen.bat'.
-  Linux:   in diesem Ordner 'bash einbauen.sh' ausführen.
+Diese Datei enthält nur Daten (Bilder, Karten, Texte), kein Programm. Du baust sie mit DEINEM Baukasten ein (ein Schritt):
+  Windows: Ziehe die .zip-Datei auf 'Erweiterung-vom-Partner-einbauen.bat' (oder doppelklicke darauf und wähle die Datei aus).
+  Linux:   'bash erweiterung-vom-partner-einbauen.sh <Pfad zur .zip>'.
+Du brauchst den Mistria-Together-Baukasten nur als Werkzeug; entpacken musst du diese Datei nicht.
 
-Was passiert: Das Spiel muss zu sein. Deine Spielstände werden vorher gesichert. Die Erweiterung wird in das Spiel eingebaut (dazu
-läuft das Programm MOMI wie beim Einrichten von Mistria Together). Es werden nur Daten (Bilder, Karten, Texte) eingebaut, kein Programmcode.
-Geht etwas schief, wird der alte Stand zurückgestellt. Es wird nichts aus dem Internet geladen.
+Was passiert: Das Spiel muss zu sein. Deine Spielstände werden vorher gesichert. Das Werkzeug prüft die Datei (nur erlaubte Daten, Prüfsummen), baut
+sie ein (dazu läuft das Programm MOMI wie beim Einrichten von Mistria Together) und stellt den alten Stand zurück, wenn etwas schiefgeht.
+Es wird nichts aus dem Internet geladen. Ein Paket mit .bat, .ps1, .sh, .exe oder Programmcode lehnt das Werkzeug ab.
 
 Du brauchst Mistria Together ab Fassung {mod_min}. Beide Mitspielenden müssen dieselbe Kennung ({summe}) haben, sonst meldet das Spiel 'ext mismatch'.
-Wieder entfernen: dieselbe Datei mit dem Zusatz 'entfernen' ('Einbauen.bat entfernen').
+Wieder entfernen: '6-Erweiterung-entfernen' im Baukasten.
 """
 
 
@@ -188,7 +194,6 @@ def weitergeben(a, o):
     wd = o / "_weitergabe"
     wd.mkdir(exist_ok=True)
     zp = wd / (ordnername + ".zip")
-    vorl = KIT_ROOT / "werkzeuge" / "weitergabe"
     summen = []
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(r["paket"].rglob("*")):
@@ -200,18 +205,63 @@ def weitergeben(a, o):
         z.writestr(f"{ordnername}/ERWEITERUNG.json", json.dumps(info, indent=2) + "\n")
         z.writestr(f"{ordnername}/SHA256SUMS.txt", "\n".join(sorted(summen)) + "\n")
         z.writestr(f"{ordnername}/LIES-MICH.txt", HANDOVER_README.format(name=r["name"], fassung=r["fassung"], summe=r["pruefsumme"], mod_min=info["mod_min"]))
-        for n in ("Einbauen.bat", "einbauen.ps1", "einbauen.sh"):
-            if (vorl / n).exists():
-                z.write(vorl / n, f"{ordnername}/{n}")
     ok(f"Fertig: {zp}")
-    say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie entpackt sie und macht einen Doppelklick auf 'Einbauen.bat'.")
+    say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten und zieht die .zip auf 'Erweiterung-vom-Partner-einbauen' (oder doppelklickt darauf und wählt die Datei). Entpacken muss sie nichts.")
     return 0
+
+
+def entpacke_sicher(zp, ziel):
+    """Entpackt ein Weitergabe-Paket (.zip) nur, wenn es nur erlaubte Daten enthält und die Größengrenzen hält; kein extractall.
+    Prüft vor dem Schreiben: Zahl der Einträge, Summe der angegebenen Größen, Pfade (kein '..', kein absoluter Pfad, kein Laufwerk, keine Verknüpfung),
+    erlaubte Orte (paket/<Mod>/..., ERWEITERUNG.json, SHA256SUMS.txt, LIES-MICH.txt), keine ausführbare Datei. Beim Schreiben wird die Grenze je Byte erzwungen.
+    Gibt den Ordner der Paketwurzel zurück."""
+    ziel = Path(ziel)
+    with zipfile.ZipFile(zp) as z:
+        infos = z.infolist()
+        if len(infos) > MAX_EINTRAEGE:
+            raise Abbruch(f"Dieses Paket wird nicht eingebaut: Es enthält {len(infos)} Einträge (erlaubt: {MAX_EINTRAEGE}).")
+        if sum(i.file_size for i in infos) > MAX_PAKET_BYTES + MAX_RAND_BYTES:
+            raise Abbruch(f"Dieses Paket wird nicht eingebaut: Es ist entpackt größer als erlaubt ({MAX_PAKET_BYTES // 2**20} MB).")
+        gruende = []
+        namen = [i.filename for i in infos]
+        erste = {n.split("/")[0] for n in namen}
+        wurzel = (erste.pop() + "/") if len(erste) == 1 and all("/" in n.rstrip("/") or n.endswith("/") for n in namen) else ""
+        for i in infos:
+            n = i.filename
+            teile = n.split("/")
+            if n.startswith("/") or "\\" in n or ":" in n or ".." in teile or stat.S_ISLNK(i.external_attr >> 16):
+                raise Abbruch(f"Dieses Paket wird nicht eingebaut: Die Datei enthält einen unerlaubten Pfad oder eine Verknüpfung ({n}).")
+            if i.is_dir():
+                continue
+            rel = n[len(wurzel):]
+            if Path(rel).suffix.lower() in AUSFUEHRBAR or any(Path(t).suffix.lower() in AUSFUEHRBAR for t in teile):
+                gruende.append(f"{rel}: ausführbare Datei oder Programmcode (ein Weitergabe-Paket enthält nur Daten)")
+            elif rel not in PAKET_ROOT_DATEIEN and not rel.startswith(f"paket/{EXT_MOD_NAME}/"):
+                gruende.append(f"{rel}: liegt an einer Stelle, an der ein Paket nichts haben darf")
+        if gruende:
+            raise Abbruch("Dieses Paket wird nicht eingebaut:\n  " + "\n  ".join(gruende[:6]))
+        gesamt = 0
+        for i in infos:
+            if i.is_dir():
+                continue
+            out = ziel / i.filename
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(i) as src, open(out, "wb") as dst:
+                while True:
+                    block = src.read(65536)
+                    if not block:
+                        break
+                    gesamt += len(block)
+                    if gesamt > MAX_PAKET_BYTES + MAX_RAND_BYTES:
+                        raise Abbruch("Dieses Paket wird nicht eingebaut: Es ist beim Entpacken größer geworden als erlaubt.")
+                    dst.write(block)
+    return ziel / wurzel.rstrip("/") if wurzel else ziel
 
 
 def einbauen(a, o):
     """Einbau eines Weitergabe-Pakets (Ordner oder .zip) auf diesem PC, mit denselben Schutzregeln wie das Ausprobieren."""
     quelle = Path(getattr(a, "paket", None) or "")
-    if not quelle.exists():
+    if not getattr(a, "paket", None) or not quelle.exists():
         raise Abbruch("Gib mit --paket den Weitergabe-Ordner oder die .zip-Datei an.")
     sp, mods = _spiel_und_mods(a)
     momi = spiel.momi_exe(getattr(a, "momi", None))
@@ -220,32 +270,39 @@ def einbauen(a, o):
         shutil.rmtree(tmp)
     tmp.mkdir(parents=True)
     if quelle.is_file():
-        with zipfile.ZipFile(quelle) as z:
-            for n in z.namelist():
-                parts = Path(n).parts
-                if n.startswith("/") or ".." in parts or ":" in n:
-                    raise Abbruch(f"Die Datei enthält einen unerlaubten Pfad ({n}) und wird nicht eingebaut.")
-            z.extractall(tmp)
-        kinder = [p for p in tmp.iterdir() if p.is_dir()]
-        wurzel = kinder[0] if len(kinder) == 1 and not (tmp / "ERWEITERUNG.json").exists() else tmp
+        wurzel = entpacke_sicher(quelle, tmp)
     else:
         wurzel = quelle
+        schlecht = [str(p.relative_to(quelle)) for p in quelle.rglob("*") if p.is_file() and p.suffix.lower() in AUSFUEHRBAR]
+        if schlecht:
+            raise Abbruch("Dieses Paket wird nicht eingebaut:\n  " + "\n  ".join(f"{r}: ausführbare Datei oder Programmcode" for r in schlecht[:6]))
     paket = wurzel / "paket" / EXT_MOD_NAME
     gruende = paket_erlaubt(paket) if paket.exists() else ["der Ordner paket\\" + EXT_MOD_NAME + " fehlt"]
     if gruende:
         raise Abbruch("Dieses Paket wird nicht eingebaut:\n  " + "\n  ".join(gruende[:6]))
-    fehlerhaft = []
-    for z in (wurzel / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() if (wurzel / "SHA256SUMS.txt").exists() else ["x"]:
-        if z == "x":
-            fehlerhaft.append("SHA256SUMS.txt fehlt")
-            break
-        h, _, rel = z.partition("  ")
-        pf = wurzel / rel
-        if not pf.is_file() or hashlib.sha256(pf.read_bytes()).hexdigest() != h:
-            fehlerhaft.append(rel)
+    fehlerhaft, gelistet = [], set()
+    sp_datei = wurzel / "SHA256SUMS.txt"
+    if not sp_datei.is_file():
+        fehlerhaft.append("SHA256SUMS.txt fehlt")
+    else:
+        for z in sp_datei.read_text(encoding="utf-8").splitlines():
+            h, _, rel = z.partition("  ")
+            if not rel.startswith("paket/") or ".." in rel.split("/"):
+                fehlerhaft.append(rel or z)
+                continue
+            gelistet.add(rel)
+            pf = wurzel / rel
+            if not pf.is_file() or hashlib.sha256(pf.read_bytes()).hexdigest() != h:
+                fehlerhaft.append(rel)
+        vorhanden = {p.relative_to(wurzel).as_posix() for p in paket.rglob("*") if p.is_file()}
+        fehlerhaft += sorted(vorhanden - gelistet)       # Dateien ohne Prüfsumme sind nicht erlaubt
     if fehlerhaft:
         raise Abbruch("Das Paket ist beschädigt oder verändert worden (Prüfsumme stimmt nicht): " + ", ".join(fehlerhaft[:3]))
-    info = json.loads((wurzel / "ERWEITERUNG.json").read_text(encoding="utf-8"))
+    try:
+        info = json.loads((wurzel / "ERWEITERUNG.json").read_text(encoding="utf-8"))
+        info["name"], info["fassung"], info["pruefsumme"]
+    except (OSError, ValueError, KeyError):
+        raise Abbruch("Dieses Paket wird nicht eingebaut: ERWEITERUNG.json fehlt oder ist unlesbar.")
     pruef_vor_einbau(sp, mods, info)
     sichere_und_melde()
     sich = installiere(paket, sp, mods, momi)

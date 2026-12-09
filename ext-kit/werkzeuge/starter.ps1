@@ -46,6 +46,18 @@ try {
         $name = Read-Host 'Name (nur a-z, 0-9 und _, zum Beispiel baecker)'
         $Rest = @($typ, $name)
     }
+    if ($Befehl -eq 'einbauen') {
+        $zip = if ($Rest) { $Rest[0] } else { '' }
+        if (-not $zip) {
+            Add-Type -AssemblyName System.Windows.Forms
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Title = 'Erweiterung auswaehlen (.zip-Datei, die dir jemand geschickt hat)'
+            $dlg.Filter = 'Erweiterung (*.zip)|*.zip'
+            if ($dlg.ShowDialog() -ne 'OK') { Write-Host 'Nichts ausgewaehlt. Es wurde nichts veraendert.'; exit 1 }
+            $zip = $dlg.FileName
+        }
+        $Rest = @('--paket', $zip)
+    }
     & $py[0] @arg -I -X utf8 $script $Befehl $Arb @Rest
     exit $LASTEXITCODE
 } catch {

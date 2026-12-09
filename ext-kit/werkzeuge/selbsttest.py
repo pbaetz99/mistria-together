@@ -296,30 +296,85 @@ def einbau_tests(tmp0):
     z = next((w / "_weitergabe").glob("*.zip"))
     import zipfile
     namen = zipfile.ZipFile(z).namelist()
-    pruefe("Weitergabe ist eine einzige .zip mit Paket, Prüfsummen und Einbau-Skripten", any(n.endswith("SHA256SUMS.txt") for n in namen) and any(n.endswith("Einbauen.bat") for n in namen))
-    pruefe("Weitergabe enthält nichts außer Daten (kein gml, keine .exe)", not any(n.lower().endswith((".gml", ".exe", ".dll")) for n in namen))
+    pruefe("Weitergabe ist eine einzige .zip mit Paket, Prüfsummen und Hinweisen", any(n.endswith("SHA256SUMS.txt") for n in namen) and any(n.endswith("ERWEITERUNG.json") for n in namen))
+    pruefe("Weitergabe enthält nichts Ausführbares (keine .bat/.ps1/.sh/.exe/.cmd, kein gml)", not any(n.lower().endswith((".bat", ".ps1", ".sh", ".exe", ".cmd", ".dll", ".gml", ".py")) for n in namen), str([n for n in namen if "/" not in n.split("/", 1)[1]]))
+    pruefe("Weitergabe: nur paket/, ERWEITERUNG.json, SHA256SUMS.txt, LIES-MICH.txt", all(n.split("/", 1)[1] in ("ERWEITERUNG.json", "SHA256SUMS.txt", "LIES-MICH.txt") or n.split("/", 1)[1].startswith("paket/MistriaTogetherExt/") for n in namen))
     shutil.rmtree(mods / "MistriaTogetherExt")
     A.paket = str(z)
     pruefe("Einbau beim Partner aus der .zip klappt", einbau.einbauen(A, w) == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists())
-    # dasselbe mit dem mitgelieferten Skript einbauen.sh (so baut es die Mitspielerin unter Linux ein)
-    ex = Path(tmp0) / "ex"
-    zipfile.ZipFile(z).extractall(ex)
-    d = next(ex.iterdir())
-    shutil.rmtree(mods / "MistriaTogetherExt", ignore_errors=True)
-    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
-    pruefe("einbauen.sh baut das Paket ein", pr.returncode == 0 and (mods / "MistriaTogetherExt" / "manifest.json").exists(), pr.stdout + pr.stderr)
-    (d / "paket/MistriaTogetherExt/fiddle/mt_ext/boese.gml").write_text("x")
-    shutil.rmtree(mods / "MistriaTogetherExt", ignore_errors=True)
-    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
-    pruefe("einbauen.sh lehnt Programmcode ab und baut nichts ein", pr.returncode == 2 and "Unerlaubt" in pr.stderr and not (mods / "MistriaTogetherExt").exists(), pr.stdout + pr.stderr)
-    (d / "paket/MistriaTogetherExt/fiddle/mt_ext/boese.gml").unlink()
-    (d / "paket/MistriaTogetherExt/fiddle/FEHLER.toml").write_text("x")
+    # MOMI-Fehler beim Einbau eines Pakets: alter Stand kommt zurück
     import hashlib
-    (d / "SHA256SUMS.txt").write_text("".join(f"{hashlib.sha256(q.read_bytes()).hexdigest()}  {q.relative_to(d).as_posix()}\n" for q in sorted((d / "paket").rglob("*")) if q.is_file()))
-    pr = subprocess.run(["bash", str(d / "einbauen.sh")], capture_output=True, text=True, env=dict(os.environ))
-    pruefe("einbauen.sh: MOMI-Fehler stellt den alten Stand zurück", pr.returncode == 2 and "nicht geklappt" in pr.stderr and not (mods / "MistriaTogetherExt" / "fiddle" / "FEHLER.toml").exists(), pr.stdout + pr.stderr)
-    (mods / "MistriaTogetherExt").exists() and shutil.rmtree(mods / "MistriaTogetherExt")
-    shutil.copytree(d / "paket/MistriaTogetherExt", mods / "MistriaTogetherExt", ignore=shutil.ignore_patterns("FEHLER.toml"))
+    def paket_mit(zname, aendere_fn):
+        out = Path(tmp0) / zname
+        with zipfile.ZipFile(z) as zin, zipfile.ZipFile(out, "w") as zout:
+            aendere_fn(zin, zout)
+        return str(out)
+    def lehnt_ab(zname, fn, erwartet, titel, vorbedingung=None):
+        A.paket = paket_mit(zname, fn)
+        vor = sorted(p.name for p in mods.iterdir())
+        try:
+            einbau.einbauen(A, w); text = ""
+        except Exception as e:
+            text = str(e)
+        pruefe(titel, erwartet in text and sorted(p.name for p in mods.iterdir()) == vor, text[:200])
+    wurzel_n = namen[0].split("/")[0]
+    def zip_kopie(zin, zout, extra=()):
+        for n in zin.namelist():
+            zout.writestr(n, zin.read(n))
+        for n, d in extra:
+            zout.writestr(n, d)
+    lehnt_ab("bad-bat.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/Einbauen.bat", "@echo off\r\ncalc\r\n")]), "ausführbare", "Ein Paket mit .bat wird abgelehnt")
+    lehnt_ab("bad-ps1.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/x.ps1", "x")]), "ausführbare", "Ein Paket mit .ps1 tief im Paket wird abgelehnt")
+    lehnt_ab("bad-sh.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/einbauen.sh", "x")]), "ausführbare", "Ein Paket mit .sh wird abgelehnt")
+    lehnt_ab("bad-exe.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/paket/MistriaTogetherExt/t2/a.exe", "MZ")]), "ausführbare", "Ein Paket mit .exe wird abgelehnt")
+    lehnt_ab("bad-gml.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/paket/MistriaTogetherExt/gml/boese.gml", "x")]), "ausführbare", "Ein Paket mit Programmcode (gml) wird abgelehnt")
+    lehnt_ab("bad-pfad.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/../../boese.txt", "x")]), "unerlaubten Pfad", "Ein Paket mit '..' im Pfad wird abgelehnt")
+    lehnt_ab("bad-abs.zip", lambda zi, zo: zip_kopie(zi, zo, [("/etc/boese.txt", "x")]), "unerlaubten Pfad", "Ein Paket mit absolutem Pfad wird abgelehnt")
+    lehnt_ab("bad-laufwerk.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/C:/boese.txt", "x")]), "unerlaubten Pfad", "Ein Paket mit Laufwerk im Pfad wird abgelehnt")
+    def mit_link(zi, zo):
+        zip_kopie(zi, zo)
+        info = zipfile.ZipInfo(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/link.toml")
+        info.create_system = 3
+        info.external_attr = 0o120777 << 16
+        zo.writestr(info, "/etc/passwd")
+    lehnt_ab("bad-link.zip", mit_link, "Verknüpfung", "Ein Paket mit Verknüpfung wird abgelehnt")
+    def fremder_ort(zi, zo):
+        zip_kopie(zi, zo, [(f"{wurzel_n}/zusatz/daten.txt", "x")])
+    lehnt_ab("bad-ort.zip", fremder_ort, "Stelle", "Ein Paket mit Datei an fremdem Ort wird abgelehnt")
+    def viele(zi, zo):
+        zip_kopie(zi, zo)
+        for i in range(einbau.MAX_EINTRAEGE + 1):
+            zo.writestr(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/f{i}.toml", "")
+    lehnt_ab("bad-viele.zip", viele, "Einträge", "Ein Paket mit zu vielen Einträgen wird abgelehnt")
+    def bombe(zi, zo):
+        zip_kopie(zi, zo)
+        zo.writestr(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/gross.toml", b"\0" * (einbau.MAX_PAKET_BYTES + 2 * 2**20), compress_type=zipfile.ZIP_DEFLATED)
+    lehnt_ab("bad-bombe.zip", bombe, "größer", "Ein Paket als Größenbombe (kleine .zip, riesig entpackt) wird abgelehnt")
+    pruefe("Nach den Ablehnungen ist nichts in ext-einbau-tmp entpackt worden, was böse wäre", not list((Path(os.environ["HOME"]) / ".local/share/MistriaMultiplayer/ext-einbau-tmp").rglob("boese*")))
+    pruefe("Der zuletzt gebaute Stand liegt unverändert in mods", (mods / "MistriaTogetherExt" / "manifest.json").exists())
+    # MOMI-Fehler: der Ersatz-MOMI meldet Fehler bei fiddle/FEHLER.toml
+    A.paket = paket_mit("momi-fehler.zip", lambda zi, zo: zip_kopie(zi, zo))
+    mit_f = Path(tmp0) / "momi-fehler.zip"
+    with zipfile.ZipFile(z) as zin, zipfile.ZipFile(mit_f, "w") as zout:
+        summen = []
+        for n in zin.namelist():
+            d = zin.read(n)
+            if n.endswith("SHA256SUMS.txt"):
+                continue
+            zout.writestr(n, d)
+            rel = n.split("/", 1)[1]
+            if rel.startswith("paket/"):
+                summen.append(f"{hashlib.sha256(d).hexdigest()}  {rel}")
+        fx = b"x"
+        zout.writestr(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/FEHLER.toml", fx)
+        summen.append(f"{hashlib.sha256(fx).hexdigest()}  paket/MistriaTogetherExt/fiddle/FEHLER.toml")
+        zout.writestr(f"{wurzel_n}/SHA256SUMS.txt", "\n".join(sorted(summen)) + "\n")
+    A.paket = str(mit_f)
+    try:
+        einbau.einbauen(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Einbau eines Pakets: MOMI-Fehler stellt den alten Stand zurück", "nicht geklappt" in text and (mods / "MistriaTogetherExt" / "manifest.json").exists() and not (mods / "MistriaTogetherExt" / "fiddle" / "FEHLER.toml").exists(), text[:200])
     # manipuliertes Paket
     bad = Path(tmp0) / "bad.zip"
     with zipfile.ZipFile(z) as zin, zipfile.ZipFile(bad, "w") as zout:
@@ -370,7 +425,7 @@ def tiled_test(tmp0, lab=None):
 
 def starter_pruefen():
     """Ohne Windows prüfbar: .bat nur ASCII mit CRLF, .ps1 ohne Syntax, die PowerShell 5.1 nicht kennt, ausgewogene Klammern, keine Download-Befehle."""
-    dirs = [KIT_ROOT / "starter", KIT_ROOT / "werkzeuge", KIT_ROOT / "werkzeuge" / "weitergabe"]
+    dirs = [KIT_ROOT / "starter", KIT_ROOT / "werkzeuge"]
     bats = [p for d in dirs if d.is_dir() for p in d.glob("*.bat")]
     pss = [p for d in dirs if d.is_dir() for p in d.glob("*.ps1")]
     pruefe(f"{len(bats)} .bat-Dateien: nur ASCII und Zeilenende CRLF", all(b.read_bytes().isascii() and b"\r\n" in b.read_bytes() and b"\n" not in b.read_bytes().replace(b"\r\n", b"") for b in bats))
