@@ -775,6 +775,7 @@ function mp_prog_on_tib(_ev) {
     for (var _si = 0; _si < _r.node.inventory.size(); _si++) {
         var _sl = _r.node.inventory.slot(_si);
         if (_sl.item == undefined) { _sl.count = 0; }
+        _sl.updates += 1; // deserialize leaves it: an open box menu redraws a slot only when its counter moves (InventorySubscriber)
     }
     _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
     _st.tibb[$ _key] = { st: _aq.current_stage, a: _r.node.inventory.serialize() };
