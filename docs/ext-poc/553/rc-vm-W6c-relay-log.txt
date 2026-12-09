@@ -1,0 +1,10 @@
+[2026-12-09 10:36:02] [UPDATE] game closed for 20 s, installing seq 18
+[2026-12-09 10:36:02] [UPDATE] preflight ok (write access exe/mods/update), installing seq 18
+[2026-12-09 10:36:02] [UPDATE] mod swapped (backup Multiplayer.bak-17)
+[2026-12-09 10:36:17] [UPDATE] MOMI ok (compile gate OK, mods installed)
+[2026-12-09 10:36:17] [UPDATE] relay exe replaced (old one kept as .old)
+[2026-12-09 10:36:17] [UPDATE] installed seq 18 (5.5.4-lab)
+[2026-12-09 10:36:22] [UPDATE] restarting with the new relay.
+[2026-12-09 10:36:47] [UPDATE] restart_ok written (relay restarted after an update, seq 18).
+[2026-12-09 10:36:47] [UPDATE] ready: key D53D78C5, exe C:\Users\tester\AppData\Local\MistriaMultiplayer\mt-relay.exe, game c:\program files (x86)\steam\steamapps\common\Fields of Mistria, seq 18.
+[2026-12-09 10:36:47] [UPDATE] new relay is up.
