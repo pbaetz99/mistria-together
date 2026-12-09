@@ -88,23 +88,27 @@ function mp_w_on_room(_ctx) {
             var _e = _mg[_g].d, _ort = mp_w_ort(_e);
             if string_to_location_id(_ort) != CURRENT_LOCATION_ID { continue; }
             _w.here = true;
-            var _id = string_to_monster_id(string(_e[$ "monster"] ?? ""));
-            if _id == undefined { mp_w_log("group " + _mg[_g].key + ": unknown monster '" + string(_e[$ "monster"]) + "', skipped"); continue; }
-            for (var _i = 1; _i <= real(_e.anzahl); _i++) {
-                var _name = _ort + "/" + string(_e.punkte) + string(_i), _m = _w.mon[$ _name] ?? { inst: undefined, killed: -1 };
-                _w.mon[$ _name] = _m;
-                if _m.killed == mp_w_today() { continue; }
-                var _p = mp_w_point(string(_e.punkte) + string(_i), _ort);
-                _m.inst = spawn_monster(_p.x, _p.y, _id);
-            }
+            try { // one bad group (unknown monster, text for a number) must not stop the others
+                var _id = string_to_monster_id(string(_e[$ "monster"] ?? ""));
+                if _id == undefined { mp_w_log("group " + _mg[_g].key + ": unknown monster '" + string(_e[$ "monster"]) + "', skipped"); continue; }
+                for (var _i = 1; _i <= real(_e.anzahl); _i++) {
+                    var _name = _ort + "/" + string(_e.punkte) + string(_i), _m = _w.mon[$ _name] ?? { inst: undefined, killed: -1 };
+                    _w.mon[$ _name] = _m;
+                    if _m.killed == mp_w_today() { continue; }
+                    var _p = mp_w_point(string(_e.punkte) + string(_i), _ort);
+                    _m.inst = spawn_monster(_p.x, _p.y, _id);
+                }
+            } catch (_x) { mp_w_log("group " + _mg[_g].key, _x); }
         }
         for (var _g = 0; _g < array_length(_bg); _g++) { // the perches stay with the room, so they are made again at every entry
             var _e = _bg[_g].d, _ort = mp_w_ort(_e);
             if string_to_location_id(_ort) != CURRENT_LOCATION_ID { continue; }
-            for (var _i = 1; _i <= real(_e.anzahl); _i++) {
-                var _q = mp_w_point(string(_e.punkte) + string(_i), _ort);
-                instance_create_depth(_q.x, _q.y, 0, obj_bird_landing_position);
-            }
+            try {
+                for (var _i = 1; _i <= real(_e.anzahl); _i++) {
+                    var _q = mp_w_point(string(_e.punkte) + string(_i), _ort);
+                    instance_create_depth(_q.x, _q.y, 0, obj_bird_landing_position);
+                }
+            } catch (_x) { mp_w_log("group " + _bg[_g].key, _x); }
         }
     } catch (_e) { mp_w_log("room", _e); }
 }

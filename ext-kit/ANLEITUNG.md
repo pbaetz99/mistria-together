@@ -263,7 +263,7 @@ Du findest alle Dateien aus der Tabelle und weißt, wo etwas hingehört.
 **Wichtig**
 
 - Dieser Ordner **bleibt auf deinem PC**. Er geht nie in die `.zip` für deine Mitspielerin und nie in ein Archiv des Baukastens. Dort stehen nur Namen, jede Spielerin benutzt ihre eigenen Spieldateien.
-- Du darfst den Ordner jederzeit löschen. `2-Spielinhalte-holen.bat` legt ihn neu an.
+- Du darfst den Ordner jederzeit löschen. `2-Spielinhalte-holen.bat` legt ihn neu an. **Ändere darin nichts:** Beim nächsten Holen wird der Ordner ersetzt, der vorige Stand bleibt einmal als `spielinhalte.alt` liegen. Ein Ordner `spielinhalte`, den das Werkzeug nicht angelegt hat, wird nie überschrieben (das Holen bricht dann ab).
 - Nach einem Update von Fields of Mistria führst du `2-Spielinhalte-holen.bat` noch einmal aus. Sonst meldet die Prüfung "Das Spiel wurde aktualisiert, die geholten Spielinhalte sind von der alten Fassung." (Regel R05, nur ein Hinweis).
 
 **So erkennst du, dass es geklappt hat**
@@ -321,7 +321,7 @@ Rechts sind die Fenster **Ebenen**, **Eigenschaften** und **Kachelsätze**. Die 
 | Ebene | Wozu |
 |---|---|
 | `Boden` | Der Boden. **Jedes Feld muss gefüllt sein**, sonst meldet die Prüfung eine Lücke (R07). |
-| `Boden 2`, `Boden 3` | Weitere Bodenschichten, zum Beispiel Wege über Gras. |
+| `Boden 2`, `Boden 3` | Weitere Bodenschichten, zum Beispiel Wege über Gras. Die Vorlage hat sie noch nicht: Lege in Tiled eine neue Kachelebene mit genau diesem Namen an (Menü Ebene, Neu, Kachelebene), sie wird beim Bauen übernommen. |
 | `Deko unten` | Dinge am Boden, Blumen, Steine. |
 | `Über der Figur` | Dinge, hinter denen die Figur verschwindet, zum Beispiel Baumkronen. |
 | `Sperrfläche` | Hier dürfen Figuren nicht laufen. Du siehst es als rote Marke. |
@@ -505,6 +505,8 @@ Zwei Zeilen, die du nur bei Bedarf einfügst:
 - `herzen = false`: nur Plaudern, keine Herzen und keine Geschenke.
 - `standard = "mt_s1_..."`: das Gespräch, das sie sagt, wenn keine Regel und keine Herzstufe passt.
 
+- `text_herzen = "Placeholder: ..."` (steht oben in der Beispiel-`figuren.toml`): Das ist der Text, der im Spiel beim Gespräch die Herzen anzeigt. "Placeholder:" kennzeichnet nur das Beispiel. Streiche das Wort in deiner Erweiterung, sonst steht es auch im Spiel.
+
 Die ausführliche Erklärung steht oben in `figuren.toml` im Kommentar und in `vorlagen\figur.toml`.
 
 **3. Das Aussehen**
@@ -524,7 +526,7 @@ Das Werkzeug hat sieben Platzhalter-Bilder angelegt, damit du sofort testen kann
 Wenn du eigene Bilder zeichnest, ersetzt du diese Dateien und behältst die **Namen und Größen**. Dazu die Regeln:
 
 - Nach **links** gibt es keine Datei. Das Spiel spiegelt `east`. Zeichne also keine Seite, die gespiegelt falsch aussieht.
-- Der **Fußpunkt** liegt in jedem Bild bei x = 40 und y = 54: Die Sohlen enden in Zeile 54, die Figur steht in der Mitte (Spalte 40). Die Figur selbst ist deutlich kleiner als das Bild, ungefähr 30 mal 40 Pixel.
+- Der **Fußpunkt** liegt in jedem Bild bei x = 40 und y = 54: Die Sohlen enden in Zeile 54, die Figur steht in der Mitte (Spalte 40). Die Figur selbst ist deutlich kleiner als das Bild, ungefähr 30 mal 40 Pixel. Zum Vergleich: Ari, die Spielfigur, ist etwa so groß. Zeichne deine Figur nicht größer, sonst überragt sie Türen und Möbel.
 - Die Bilder sind RGBA mit 8 Bit. Jedes Pixel ist **ganz durchsichtig oder ganz deckend**. Keine Verläufe, kein weiches Radieren. Halbdurchsichtige Pixel meldet die Prüfung.
 - Das Porträt ist ein Streifen mit zwei Bildern zu je 296 x 180. Kopf und Schultern etwas kleiner und unten bündig sehen im Spiel besser aus.
 - Das Werkzeug legt die nötigen Begleitdateien selbst an. Du kopierst nur PNG-Dateien.
@@ -545,7 +547,7 @@ Geschenk-Antworten sind Gespräche mit festen Namen, die für alle Figuren gelte
 - "Den Punkt 'figur_baeckerin_haus' gibt es in der Karte 'zz_mt_dorf' nicht." (R15) mit "So geht es weiter: Setze in Tiled ein Objekt der Klasse 'Punkt' mit diesem Namen oder ändere den Namen in der Tabelle." Du hast die Zeile `ort = "mt_s1_wiese"` vergessen. Oder die Punkte sind auf einer anderen Karte.
 - "In 'ids' steht 'baeckerin', aber es gibt keine Tabelle [baeckerin] für diese Figur." (R35) Der Abschnitt `[baeckerin]` fehlt oder heißt anders.
 - "Das Bild ist ... x ... Pixel groß, es muss 80 x 80 sein." (R18) Deine Zeichnung hat die falsche Größe. Die Zahlen stehen in der Tabelle oben.
-- Figuren-Bilder fehlen (R17). Alle sieben Dateien müssen da sein, mit genau diesen Namen.
+- Figuren-Bilder fehlen (R17). Hat die Figur noch gar keine eigenen Bilder, ist das nur ein Hinweis: Im Spiel steht eine Ersatzfigur. Fehlen nur einige, ist es ein Fehler: Alle sieben Dateien müssen da sein, mit genau diesen Namen.
 - "Dieses Bild ist byteweise identisch mit einem Bild aus dem Spiel. ..." (R26) Du hast ein Bild aus dem Spiel kopiert. Zeichne ein eigenes.
 - Halbdurchsichtige Pixel (R27) Radiere sie hart oder fülle sie ganz. Die Meldung nennt das Bild.
 - Du hast den Abschnitt `[baeckerin]` doppelt. Das Werkzeug legt nie doppelt an: Es meldet "Die Figur 'baeckerin' gibt es schon in tabellen\figuren.toml." und tut nichts.
@@ -560,7 +562,7 @@ Gespräche sind Textdateien im Ordner `gespraeche\`. Pro Block ein Gespräch.
 
 ```
 [gespraech mt_s1_kuchen_bitte]
-sprecher: baeckerin
+sprecher: adeline
 (happy) Schön, dass du da bist! Meine Schachteln müssen verschnürt werden.
 (neutral) Bringst du mir 3 Fasern?
 Antwort: Gern, bis gleich. -> (happy) Danke dir!
@@ -568,7 +570,7 @@ Antwort: Was ist Faser? -> (think) Das wächst im Gras. Schneide es mit der Sich
 ```
 
 - `[gespraech name]`: der Name des Gesprächs, beginnt mit deinem Vorwort (`mt_s1_`).
-- `sprecher:`: wer spricht, eine Figur von dir oder des Spiels (zum Beispiel `adeline`). Dann zeigt das Spiel ihren Namen und ihr Porträt.
+- `sprecher:`: wer spricht. Das muss eine **Figur des Spiels** sein (zum Beispiel `adeline`): Das Spiel zeigt dann ihren Namen und ihr Porträt. Eine Figur von dir (hier `baeckerin`) kennt der Sprecher-Befehl des Spiels nicht, das Spiel bricht ab; die Prüfung meldet es als Fehler (R38). Lass die Zeile bei deinen eigenen Figuren weg: Ihr Gespräch gehört schon zu ihr.
 - `(stimmung) Text`: eine Zeile, die gesprochen wird. Mehrere Zeilen werden nacheinander gesprochen. Erprobte Stimmungen: `neutral`, `happy`, `think`. Andere zeigen kein Porträt (Hinweis R21).
 - `Antwort: Frage -> (stimmung) Antwort`: dem Spieler wird eine Wahl angeboten. **Höchstens drei** Antworten, und sie stehen **am Ende** des Blocks (danach keine Textzeile mehr).
 - Texte in [Eckigen Klammern] setzt das Spiel ein, zum Beispiel `[Ari]` für den Namen der Spielfigur.
@@ -803,22 +805,23 @@ Das Werkzeug macht vier Schritte:
 
 ```
 [OK] Fertig: ...\Meine-Erweiterung\_weitergabe\Erweiterung-slice1-<Kennung>.zip
-Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten und zieht die .zip auf 'Erweiterung-vom-Partner-einbauen' (oder doppelklickt darauf und wählt die Datei). Entpacken muss sie nichts.
+Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten, doppelklickt darauf 'Erweiterung-vom-Partner-einbauen' und wählt die Datei aus. Entpacken muss sie nichts.
 ```
 
 Die `.zip` enthält **nur Daten** (Tabellen, Texte, deine Bilder und Karten): einen Ordner `paket`, `ERWEITERUNG.json`, `SHA256SUMS.txt` und `LIES-MICH.txt`. Sie enthält **keine Programme** und **keine Dateien aus dem Spiel**. Das Werkzeug prüft das vor dem Packen.
 
-**Dein Partner baut ein:** Er hat auch den Baukasten (nur dafür, nicht zum Bauen). Er zieht die `.zip` mit der Maus auf `Erweiterung-vom-Partner-einbauen.bat`. Oder er doppelklickt darauf und wählt die Datei.
+**Dein Partner baut ein:** Er hat auch den Baukasten (nur dafür, nicht zum Bauen). Er doppelklickt auf `Erweiterung-vom-Partner-einbauen.bat` und wählt die `.zip` aus. (Die Datei auf das Symbol zu ziehen geht nicht: Sonderzeichen im Dateinamen würde Windows vorher auswerten.)
 
 Das Werkzeug prüft dabei streng:
 
 - Es sind nur Daten erlaubt. Dateien wie `.bat`, `.ps1`, `.sh`, `.exe`, `.gml`, `.py` werden abgelehnt.
 - Der entpackte Inhalt darf höchstens 200 MB groß sein und höchstens 5000 Einträge haben.
-- Die Prüfsummen müssen stimmen.
+- Die Prüfsummen müssen stimmen. Format und Namen in `ERWEITERUNG.json` und `paket.toml` müssen zum Baukasten passen.
+- Das Paket darf nur an den Orten Dateien haben, die das Bauwerkzeug selbst füllt. `manifest.json` schreibt dein Werkzeug neu, nie das fremde Paket.
 
-Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Kennung ...) eingebaut."
+Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Paket-Prüfsumme ...) eingebaut."
 
-**Beide Seiten gleich:** Beide Spieler müssen **dieselbe** Erweiterung benutzen. Die Kennung im Spiel wird über alle Tabellen berechnet. Ändert eine Seite etwas, passen die Kennungen nicht mehr zusammen, und das Spiel meldet "Your mod or game version doesn't match ...". Dann schickst du die neue `.zip` oder ihr benutzt dieselbe.
+**Beide Seiten gleich:** Beide Spieler müssen **dieselbe** Erweiterung benutzen. Die Kennung im Spiel wird über alle Tabellen und die Prüfsumme des ganzen Pakets (auch Bilder und Karten) berechnet. Ändert eine Seite etwas, passen die Kennungen nicht mehr zusammen, und das Spiel meldet "Your mod or game version doesn't match ...". Dann schickst du die neue `.zip` oder ihr benutzt dieselbe.
 
 **Spielstand:** Auch dein Partner testet auf einem neuen Spiel, nie auf dem echten Hof.
 
@@ -830,6 +833,8 @@ Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Kennung ...) ei
 **Typische Fehler**
 
 - "Weitergegeben wird erst, wenn die Prüfung keine Fehler mehr meldet." Führe `3-Pruefen.bat` aus und repariere die Fehler.
+- "Zum Weitergeben müssen die Spielinhalte geholt sein ..." Führe zuerst `2-Spielinhalte-holen.bat` aus. Nur so kann das Werkzeug sicherstellen, dass kein Bild des Spiels in deinem Paket steckt.
+- "Das Paket enthält Bilder, die aus dem Spiel stammen ..." Auch ein neu gespeichertes Spielbild zählt. Zeichne ein eigenes oder verweise per Kennung auf das Spielbild.
 - "Dieses Paket wird nicht eingebaut: Es enthält N Einträge (erlaubt: 5000)." oder "Es ist entpackt größer als erlaubt (200 MB)." Zu viele oder zu große Bilder.
 - "Dieses Paket wird nicht eingebaut: Die Datei enthält einen unerlaubten Pfad oder eine Verknüpfung (...)."
 - "Dieses Paket wird nicht eingebaut: ... ausführbare Datei oder Programmcode". Die `.zip` enthält etwas, das kein Datenpaket ist. Es wird nicht eingebaut. Packe sie neu mit `5-Weitergeben.bat`.
@@ -867,7 +872,7 @@ Bei jedem Bauen legt das Werkzeug eine Kopie deines Arbeitsordners in `Sicherung
 
 1. `6-Erweiterung-entfernen.bat`.
 2. Das Spiel startet wieder ohne Erweiterung.
-3. `8-Fehlerbericht.bat` (Kapitel 15) und schicke den Bericht an die Entwicklerin.
+3. `8-Fehlerbericht.bat` (Kapitel 15) und schicke den Bericht an die Person, die dir den Baukasten gegeben hat.
 
 **So erkennst du, dass es geklappt hat**
 
@@ -923,6 +928,11 @@ Du hast die Vorlage kopiert, die Namen mit deinem Vorwort angepasst, und `3-Prue
 
 **Typische Fehler**
 
+- "Ein eigenes Gegenstandsbild muss mit 'spr_' beginnen ..." (R39) Benenne die Bilddatei `spr_<kennung>.png`, `icon_sprite` trägt denselben Namen. Daneben gehört `spr_<kennung>_outline.png` (weißer Umriss); ohne sie läuft das Spiel, schreibt aber eine Warnung (Hinweis R39).
+- "Der Sprecher '...' ist keine Figur des Spiels." (R38) Nimm eine Figur des Spiels oder streiche die Zeile `sprecher:`.
+- "... enthält ein Zeichen, das nicht erlaubt ist" (R36) oder "... muss eine Zahl sein, steht aber als Text da" (R37): Namen nur mit a-z, 0-9 und `_`, Zahlen ohne Anführungszeichen. Die Meldung nennt Datei und Zeile.
+- "Im Ort '...' haben mehrere Tore eine eigene Beschriftung" (R40, Hinweis) Das Spiel zeigt für alle Tore eines Ortes dieselbe. Nimm eine für alle.
+- Ein Gericht (Essen) ohne Rezept meldet die Prüfung (R24): Ohne Rezept lässt es sich nicht kochen.
 - "Dem Gegenstand '...' fehlt '...'." (R24) Ein Pflichtfeld fehlt (`name`, `description`, `icon_sprite`, `value`, ...). Die Vorlage zeigt alle.
 - "'...' gibt es schon im Spiel." oder "Der Gegenstand '...' steht auch in ..." (R34) Die Kennung ist vergeben. Nimm dein Vorwort davor.
 - "Der Laden '...' hat keine Warenliste." (R35) Der Laden in `laeden.toml` hat keinen Eintrag in `stores.toml`.
@@ -944,7 +954,7 @@ Wenn etwas nicht klappt und du nicht weiterkommst:
 
 ```
 [OK] Fehlerbericht: ...\Fehlerbericht-<Zeit>.zip
-Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Entwicklerin.
+Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Person, die dir den Baukasten gegeben hat.
 ```
 
 Du kannst die Datei ohne Sorge schicken. Sie enthält keine Spielstände, und dein Benutzername und die Ordnerpfade sind unkenntlich gemacht.
@@ -1026,7 +1036,7 @@ Tipp: Wenn ein Wort im Menü anders heißt, als hier steht, liegt es an der Vers
 | R14 | Eine Ebene benutzt mehrere Kachelsätze |
 | R15 | Verweis auf einen Punkt, den es nicht gibt |
 | R16 | Verweis auf einen Ort, den es nicht gibt |
-| R17 | Figuren-Bilder fehlen |
+| R17 | Figuren-Bilder fehlen (ganz: Hinweis, teilweise: Fehler) |
 | R18 | Figuren-Bild hat die falsche Größe |
 | R19 | Gespräch fehlt (Hinweis) |
 | R20 | Quest ohne Start (Hinweis) |
@@ -1044,5 +1054,10 @@ Tipp: Wenn ein Wort im Menü anders heißt, als hier steht, liegt es an der Vers
 | R33 | Auslöser unbekannt |
 | R34 | Kennung doppelt vergeben |
 | R35 | Tabelle verweist auf etwas, das fehlt |
+| R36 | Name mit unerlaubten Zeichen |
+| R37 | Wert mit falscher Art (Text statt Zahl o. Ä.) oder unbekannte Bedingung |
+| R38 | Sprecher ist keine Figur des Spiels |
+| R39 | Gegenstandsbild falsch benannt (`spr_`) oder ohne Umriss (Hinweis) |
+| R40 | Mehrere Tore mit eigener Beschriftung im selben Ort (Hinweis) |
 
 Weitere Dokumente, wenn du tiefer einsteigen willst: Im Hauptprojekt stehen `docs\ext-kit\mod\TABELLEN.md` (alle Tabellenformate und Bedingungen) und `docs\ext-poc\FIGUREN-FORMAT.md` (Figurenbilder im Detail). Du brauchst sie für deinen ersten Ort nicht.
