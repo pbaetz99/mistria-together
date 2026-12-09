@@ -25,7 +25,8 @@ class Fehlerzeilen(unittest.TestCase):
 
     def test_same_game_line_in_both_logs_once_and_vanilla_ignored(self):
         neu = {"a": "ERROR [D0 | 1:27pm]  assets/gml/x.gml:5 -- boom\n[D0 | 1:27pm]  ERROR assets/gml/x.gml:5 -- boom\n"
-                    "ERROR assets/gml/scripts/GameplaySystems/Fishing/Fish.gml:370 -- no fish\n", "b": ""}
+                    "ERROR assets/gml/scripts/GameplaySystems/Fishing/Fish.gml:370 -- no fish\n"
+                    "ERROR assets/gml/scripts/GameplaySystems/Fishing/Fish.gml:411 -- spawner wants a giant fish, no fish\n", "b": ""}
         self.assertEqual(fall.regel_fehler(neu), ["a: neue Fehlerzeile: ERROR [D0 | 1:27pm]  assets/gml/x.gml:5 -- boom"])
 
     def test_clean_logs_pass(self):

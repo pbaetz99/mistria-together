@@ -30,8 +30,8 @@ CHOICE_XY = (1360, 690) # last choice of a scene dialogue (measured 08.12.2026, 
 BUSCH = {"wild_berries": (27, 26, 38, 3)}  # item: location, cell x, cell y, yield (TESTS.md, berry bush cases BB1 to BB4)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # Errors of the original game seen in the lab without a mod cause (reports s05-lab, merge55: vanilla throws); they do not
-# make a case red. shortcut: matched by file:line only, when a mod change starts to cause one of them it hides; S43 rechecks.
-VANILLA = re.compile(r"Fish\.gml:370|Std\.gml:(403|272)|Archaeology\.gml:198|steam\.rs:46")
+# make a case red (Fish.gml:411: fish spawner without fish, probe 09.12.2026 march_two_hearts H). shortcut: matched by file:line only, when a mod change starts to cause one of them it hides; S43 rechecks.
+VANILLA = re.compile(r"Fish\.gml:(370|411)|Std\.gml:(403|272)|Archaeology\.gml:198|steam\.rs:46")
 MODRAHMEN = re.compile(r"mistria_together_multiplayer/(?!MpLab\.gml)")  # a frame of the mod (not the lab helper) in a backtrace
 INTERPRETER = re.compile(r"GameplaySystems/Mist/(MistRuntime|Callable)\.gml")  # the scene interpreter of the original game
 TICK = re.compile(r"diag tick: .*")  # the mod's own report: a tick above MP_DIAG_TICK_MAX_US (MpDiag.gml), outside room change and new day
