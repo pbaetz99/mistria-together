@@ -1698,3 +1698,7 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund 1 (hoch): Vor der ersten Weltkopie lief kein Gold-Abgleich, der Ryis-Kauf (`ARI.modify_gold`) ging nicht zum Host, die Kopie setzte das Gold auf den Hoststand: Ausbau umsonst. Fix: der Nicht-bereit-Zweig in `mp_progress_tick` tickt jetzt `mp_prog_num_tick("g")` vor dem Haus (nur bei `mp_world_adopted`).
 - Befund 2 (niedrig): Der Look (`vr`, `wp`, `fl`) ist absolut und kommt vor der ersten Kopie aus ihrem alten Spielstand; er haette den neueren Look des Hosts zurueckgesetzt. Fix: `mp_prog_home_state(_pre)` sendet vor der ersten Kopie nur `fx`, `hu`, `uf`; `mp_prog_on_home` setzt `wp`/`fl` nur, wenn sie im Ereignis stehen, `mp_housing_show_look` bricht ohne `wp` ab.
 - GML-Falle: eine `function() {}` im Aufruf faengt Argumente nicht ein (erster Lauf: Fehler `no such field _pre`); darum die benannte `mp_prog_home_poll_pre`.
+
+### 09.12.2026 - stab/5.5 board-stale-accept-removes-wrong-entry (Labor 8)
+- Befund war dieselbe Ursache wie joiner-crash-stale-board-accept: veraltete Annehmen-Zeile im Brett-Menue, `REQUEST_BOARD.remove(find_lazy(..))` (QuestLogMenu.gml:385) mit -1. Bei einem Restposten wählt `List.remove(-1)` mit count 1 `swap_remove(0)` und entfernt den falschen, einzigen Eintrag still statt abzubrechen.
+- Kein neuer Code: der Neuaufbau aus d3cff25 (`mp_prog_board_menu_refresh`) verhindert schon die veraltete Zeile. Rot auf d3cff25^ plus Laborhilfe, gruen auf d3cff25 (Nachweis tests/lab/runs/2026-12-08-stab55.md). Fotos docs/stab55/r15/.
