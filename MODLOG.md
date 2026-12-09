@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
+
+- `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).
+- Haken: `tool.targets`, `player.sword_swing_guard`, `spells.cast_done` (Wachstum, Regen, Feueratem), Wetteränderung (die Joinerin folgt dem Host-Wetter mit `set_weather`, das gießt), `mp_hook_dirty` für `subs`/`store`/`quests`/`animals`/`home`. Schalter `grid_hooks` (Standard an; aus = altes Netz).
+- RH1 grün in beiden Rollen, auf beiden Seiten 0; Rot-Proben je Haken; RH2/RH3 (P3.5, P4.4, CA17) grün. K3 (Lage werkzeug) offen: der heiße Takt bleibt, eigener Schritt (Plan S24a Teil 2). Bericht `tests/lab/runs/2026-12-09-s24a.md`.
+- REGEL: eine Rasteränderung ohne Haken wird erst von der nächsten Gegenprobe (bis 10 s) oder beim Verlassen des Raums gesendet und zählt als Fund; neue Schreibwege des Spiels bekommen einen Haken (Muster `mp_grid_mark`).
+- REGEL Labor: Tische nimmt die Interaktion nicht ab, nur das Aufheben (Pick). Nach mehreren RH1-Läufen ist die Tasche voll (`mp_lab_give` gibt dann 0): `mp_lab_unfill`.
+
 ## 09.12.2026 - S49-2b: ihr temporärer Stand, Titelablauf der Joinerin, Review-Nachlauf (Zweig v6/s49-2b-tempstand, Labor 4)
 
 - Gebaut (d572028): `mod/gml/MpFarmhandTitle.gml`. Die Joinerin startet am Titel nach dem Zustand ihrer Figur beim Host: `known` ihren temporären Stand dieses Hofs (Name gleich) oder New Game mit vorbelegter, gesperrter Erstellung; `new` New Game frei; `none` ihr temporärer Stand dieses Hofs, sonst ihr neuester Gast-Stand (Brücke bis S50); `ask` wartet auf die Rückfrage beim Host; `bad` startet nicht. Merker `temp`/`farm` in ihrer Beidatei, Etikett "Co-op visit", Hinweis beim Laden allein, Ruheregel (Abschnitt 7 ohne Dorfbewohner). Haken in `MpTitle.gml` (Stufe `fh`), `MpSaves.gml`, `MpMenu.gml`, `MpFarmhand.gml`. Der Mod löscht nie einen Stand.

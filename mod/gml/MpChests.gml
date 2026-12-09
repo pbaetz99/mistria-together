@@ -135,7 +135,7 @@ function mp_chests_refuse() {
 // Not judged: other furniture, a chest on a table (stack_count), the partner's chest, a grid that is not the room (loading,
 // snapshot) or still loading.
 function mp_chests_guard(_c) {
-    mp_grid_heat(); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
+    mp_grid_mark("place"); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
     mp_items_note_place(_c);
     var _m = _c.proto[$ "mp_chest"];
     if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }

@@ -1,0 +1,15 @@
+# MX1 (b) bushes not crop-like: a berry bush yields on both (BB1); case: fall.sh q:request_for_berries_gold B --frisch
+# apply in a temporary worktree only: git apply tests/lab/mx1/b-busch-doppelt.patch (never commit)
+diff --git a/mod/gml/MpMutations.gml b/mod/gml/MpMutations.gml
+index 17c06d0..2567923 100644
+--- a/mod/gml/MpMutations.gml
++++ b/mod/gml/MpMutations.gml
+@@ -548,7 +548,7 @@ function mp_slot_sigs(arr) {
+ // Watched like a crop: crops and berry/forage bushes (their harvest only sets day_count to 0, nothing else marks it).
+ function mp_is_crop_like(_oid) {
+     var _c = object_id_to_object_category(_oid);
+-    return _c == ObjectCategory.Crop || _c == ObjectCategory.Bush;
++    return _c == ObjectCategory.Crop;
+ }
+ 
+ function mp_crop_sig(node) {
