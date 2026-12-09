@@ -2594,3 +2594,26 @@ Je Fall 5 Wiederholungen, die Bewohner reihum (1, 2, 3, 1, 2). Ein Fall ist rot,
 - Erwartet: Szene läuft nur bei der Wartenden (`Running mist scene` dort 1, bei der Partnerin 0), `seen` und Quest erledigt auf beiden, Herzpunkte vor und nach der Szene gelesen (die Szenen dieser Quests buchen heute keine); kein Absturz, die Partnerin wird nicht geholt.
 - Ergebnis 09.12.2026: 5 von 5 grün: Fenster „Play alone“ nach 8,4 bis 9,5 s, Szene nur bei der Wartenden (1 Lauf, bei der Partnerin 0), `seen` und Quest auf beiden.
 - Nachlauf 09.12.2026 (mit Messung): 4 von 4 grün; Herzpunkte, Gold, Beutel unverändert auf beiden Seiten.
+
+## Eigener Titel und Splash (Zweig v6/s56-titel, S56)
+Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB5|all> <label>`; Bilder und `ergebnis.txt` landen in `docs/s56/<label>/`. Das Skript beurteilt die Bildschirmfotos mit `tests/lab/tb_img.py` (Abstand zu den Grafiken des Mods, 0 = gleich). Im Labor gilt der Schalter nur, wenn `title_art: true` in der Konfiguration steht (fehlt der Schluessel, ist er im Labor aus, damit die festen Klickstellen von `lab.sh` und der Start ohne Splash anderer Spuren nicht kippen).
+
+### TB1 Start zeigt Splash, dann Titel mit Logo (und nur einmal je Start)
+- Schritte: Schalter an, Spiel starten, Bilder im Abstand von etwa 0,5 s bis der Titel steht. Danach Continue, in der Welt `mp_lab_to_title`.
+- Erwartet: Reihenfolge Ladebild, Splash (hoechstens 3 s zu sehen), Titel mit eigenem Hintergrund und Logo (Logo-Abstand <= 40). Zurueck auf dem Titel kein zweiter Splash (TB1b).
+
+### TB2 Taste und Maus beenden den Splash sofort
+- Schritte: Splash abwarten, dann Leertaste (Lauf 1) beziehungsweise Mausklick (Lauf 2).
+- Erwartet: Titel nach hoechstens 2 s inklusive Bildaufnahme. Gamepad: nicht im Labor pruefbar (kein Pad); derselbe Weg wie die Taste (`gamepad_check_any`), siehe Plan S46.
+
+### TB3 Schalter aus = Spieltitel
+- Schritte: `title_art: false`, Spiel starten.
+- Erwartet: kein Splash, Titel des Spiels (weder Splash- noch Mod-Hintergrund erkannt).
+
+### TB4 Co-op-Eintrag und Warteseite bleiben bedienbar
+- Schritte: Titel, Klick auf Co-op, Auswahl "Open my farm", Einladungscode eintippen, Warteseite, Esc.
+- Erwartet: Auswahlfenster und Warteseite oeffnen sich lesbar ueber dem eigenen Hintergrund, Zurueck zeigt den Titel mit Hintergrund.
+
+### TB5 Ladezeit bis zum Titel
+- Schritte: je dreimal Spiel ohne Mod (das unveraenderte Archiv des Spiels), Mod mit Schalter aus, Mod mit Schalter an und Splash sofort per Taste uebersprungen. Marken: "Entering main loop" im Spielprotokoll (Engine geladen) und "Co-op button inserted" im Mod-Protokoll (Titel bedienbar).
+- Erwartet: Engine-Zeit mit Mod und Schalter an hoechstens 1 s ueber der ohne Mod; Zeit bis Titel bereit mit Schalter an hoechstens 1 s ueber Schalter aus.
