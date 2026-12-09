@@ -264,7 +264,7 @@ function mp_lab_role(_r) {
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }
-    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1 };
+    return { loc: CURRENT_LOCATION_ID, tx: floor(obj_ari.x / 16) * 2, ty: floor(obj_ari.y / 16) * 2, gold: ARI.gold, pause: PAUSE_STATUS, dyn: CURRENT_DYN_INDEX ?? -1, clock: (CALENDAR != undefined) ? clock_time_to_string(CLOCK.time) : "?", ut: (CALENDAR != undefined) ? CALENDAR.unified_time() : -1 };
 }
 
 // ---------------------------------------------------------------- story, letters, turn-in boxes
@@ -505,7 +505,65 @@ function mp_lab_lobby() {
         partner_lb: mp_lab_brief(_lb), partner_read: mp_lab_brief(mt_lobby_read(_lb, mt_role() == "join")),
         npc_enabled: mt_npc_sync_enabled(), scene_rule: mp_scene_rule(),
         noblock: global[$ "mp_lab_noblock"], fake: global[$ "mp_lab_lb_fake"] != undefined,
+        title: global[$ "mp_lobby_title"], title_peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"],
+        has_partner: _p != undefined, partner_title: mt_lobby_is_title(_p),
+        gates: { connected: mp_partner_connected(), day_end: mp_partner_lets_day_end(), bed: mp_partner_lets_bed_go(), ghosts: instance_number(obj_mp_ghost),
+                 bed_wait: global[$ "mp_bed_wait"] != undefined, sleep_locked: global[$ "mp_sleep_locked"] },
+        errs: mp_progress_state().errs,
     };
+}
+
+// S52 chat (MpChat.gml). send <text>: as the text box does (all checks); raw <text>: straight into the event list, no check (a partner
+// build that does not check); long <n>: raw, n characters; ctl: raw, with control and bidi characters; flood <n>: n raw at once;
+// fill <n>: n lines straight into the host's history (rotation); read <marker>: counts and where the marker is, no text.
+function mp_lab_chat(_what, _a = "") {
+    var _st = mt_chat_state();
+    if (_what == "send")  { mt_chat_send(_a); }
+    if (_what == "raw")   { mp_emit_event({ k: "chat", x: _a }); }
+    if (_what == "long")  { var _l = ""; repeat (real(_a)) { _l += "x"; } mp_emit_event({ k: "chat", x: _l }); }
+    if (_what == "ctl")   { mp_emit_event({ k: "chat", x: json_parse("\"a\\n\\u001b[31mred\\u202eb\"") }); } // newline, ESC, right-to-left override
+    if (_what == "flood") { repeat (real(_a)) { mp_emit_event({ k: "chat", x: "flood" }); } }
+    if (_what == "probe") { // what the toast's text lookup makes of each character class (local_get, InfoToastsMenu.gml)
+        var _pr = ["plain", "a[b]c", "a]b", "a{}b", "a{x}b", "a%sb", "a#b", "a<c=red>b", "a\\b", "a/b", "misc_local/ok", "a@b", "a|b", "a`b", "a~b", "a&b", "a$b", "a^b", "a*b", "a_b", "a=b", "a:b", "a;b", "a'b", "a\"b", "a?b!", "<3", "<b>x", "<c=red>x", "a < b", "x>y"];
+        var _po = [];
+        for (var _p = 0; _p < array_length(_pr); _p++) { array_push(_po, _pr[_p] + " => " + string(local_get(ANCHOR.wrap_for_local(_pr[_p])))); }
+        return _po;
+    }
+    if (_what == "glyphs") { // allowed characters (mt_chat_char_ok) without a glyph in the toast font, as code points
+        draw_set_font(ANCHOR.get_text_font()); var _miss = []; var _ok = 0; var _hx = "0123456789abcdef"; // width 0 = no glyph
+        for (var _c = 32; _c <= 8400; _c++) {
+            if (!mt_chat_char_ok(_c)) { continue; }
+            _ok++;
+            var _u = ""; var _v = _c; repeat (4) { _u = string_char_at(_hx, (_v mod 16) + 1) + _u; _v = _v div 16; }
+            if (string_width(json_parse("\"\\u" + _u + "\"")) <= 0) { array_push(_miss, _c); }
+        }
+        return { allowed: _ok, missing: _miss };
+    }
+    if (_what == "wrap") { // how the toast breaks a test text (InfoToastsMenu.gml: reflow to the text width, box at most 180)
+        var _tw = 180 - (9 + sprite_get_width(spr_ui_hud_quest_toast_icon)) - 10;
+        var _lines = string_split(ANCHOR.reflow(local_get(ANCHOR.wrap_for_local(_a)), _tw, ANCHOR.get_text_font()), "\n");
+        draw_set_font(ANCHOR.get_text_font()); var _mw = 0;
+        for (var _q = 0; _q < array_length(_lines); _q++) { _mw = max(_mw, string_width(_lines[_q])); }
+        return { text_w: _tw, lines: array_length(_lines), max_line_w: _mw };
+    }
+    if (_what == "close") { var _pp = ANCHOR.get_menu(Menu.Popup); if (_pp != undefined) { _pp.close(); } } // as the gamepad's back button (MenuBack) closes the box
+    if (_what == "fill")  { for (var _i = 0; _i < real(_a); _i++) { mt_chat_hist_append({ t: _i, n: "Lab", x: "fill " + string(_i) }); } }
+    // read <marker>: whether the marker is in the session lines or the history files, never the text (the debug agent logs every result)
+    var _mk = (_what == "read") ? string(_a) : ""; // other actions pass numbers
+    var _hs = 0; var _keys = [];
+    for (var _j = 0; _j < array_length(_st.sess); _j++) {
+        var _e = _st.sess[_j];
+        if (_mk != "" && string_pos(_mk, _e.x) > 0) { _hs++; array_push(_keys, string_copy(_e.k, 1, 6)); } // c: and 4 hex, as a log may hold (PLAN-HOSTSAVE 3)
+    }
+    var _id = mt_chat_ident(string(mp_ich_save_ident() ?? ""));
+    var _f0 = (_id == "") ? undefined : try_read_json_file(mt_chat_file(_id, 0), undefined, false);
+    var _f1 = (_id == "") ? undefined : try_read_json_file(mt_chat_file(_id, 1), undefined, false);
+    var _hf = 0; var _fk = false;
+    if (is_struct(_f0)) { for (var _m = 0; _m < array_length(_f0.lines); _m++) { var _fl = _f0.lines[_m]; if (_mk != "" && string_pos(_mk, _fl.x) > 0) { _hf++; } if (struct_exists(_fl, "k")) { _fk = true; } } }
+    return { why_not: mt_chat_why_not(), rule: mt_rule("chat"), hit_sess: _hs, keys: _keys, sess_n: array_length(_st.sess), drop: _st.drop, waiting: array_length(_st.show),
+        file: (_id != ""), f0: is_struct(_f0) ? array_length(_f0.lines) : -1, f1: is_struct(_f1) ? array_length(_f1.lines) : -1, hit_file: _hf, file_has_key: _fk,
+        f0_last_n: (is_struct(_f0) && array_length(_f0.lines) > 0) ? _f0.lines[array_length(_f0.lines) - 1].n : undefined,
+        f0_last_w: (is_struct(_f0) && array_length(_f0.lines) > 0) ? _f0.lines[array_length(_f0.lines) - 1][$ "w"] : undefined };
 }
 
 // What the lab does to the lobby block: rule <key> <value> (host: like the row), noblock <true|state|false> (behave like an older build
@@ -513,7 +571,11 @@ function mp_lab_lobby() {
 function mp_lab_lobby_do(_what, _a = "", _b = "") {
     if _what == "rule" { return mt_rule_set(string(_a), (_b == true || string(_b) == "true") ? true : ((_b == false || string(_b) == "false") ? false : string(_b))); }
     if _what == "noblock" { global.mp_lab_noblock = (string(_a) == "state") ? "state" : (_a == true || string(_a) == "true"); return global.mp_lab_noblock; }
-    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; return true; }
+    if _what == "clear" { global.mp_lab_noblock = false; global.mp_lab_lb_fake = undefined; global.mp_lab_nofilter = false; return true; }
+    // B2, the channel on the title without a picture: title <host|join|off> opens or closes the lobby of the title (the title tick writes
+    // and reads), nofilter <bool> = the reader of the session counts a title state as a partner (a build from before B2).
+    if _what == "title" { if string(_a) == "off" { mt_lobby_title_close(); return "closed"; } return mt_lobby_title_open(string(_a)); }
+    if _what == "nofilter" { global.mp_lab_nofilter = (_a == true || string(_a) == "true"); return global.mp_lab_nofilter; }
     if _what == "fake" {
         if string(_a) == "" { global.mp_lab_lb_fake = undefined; return "cleared"; }
         var _f = json_parse(string(_a));
@@ -525,6 +587,27 @@ function mp_lab_lobby_do(_what, _a = "", _b = "") {
         return "fake set";
     }
     return "unknown";
+}
+
+// B2, lab only: MMAPI's debug agent steps inside the game, so on the title there is none. The lab drives the lobby of the title through a file
+// in the mod folder, polled once a second by the title tick (mt_lobby_tick): lab_title.json {"op": <what mp_lab_lobby_do takes, or "dump" or "role">,
+// "a": .., "b": ..}, answered in lab_title_out.json (result, the title automaton, the other player's title state, the role).
+function mp_lab_title_poll() {
+    var _rt   = __mt_runtime();
+    if (_rt[$ "lab"] != true) { return; } // the same gate as the debug agent (MpMenu.gml): a player's game never reads this file
+    var _now  = current_time();
+    var _last = _rt[$ "lt_at"] ?? -1000;
+    if (_now - _last < 1000 && _now >= _last) { return; }
+    _rt.lt_at = _now;
+    var _f = mp_dir() + "/lab_title.json";
+    if (!file_exists(_f)) { return; }
+    var _txt = read_text_file(_f);
+    file_delete(_f); // before the parse: a broken file must not throw again every second
+    var _c = json_parse(_txt);
+    var _op  = string(_c[$ "op"]);
+    var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? ""));
+    save_text_file(mp_dir() + "/lab_title_out.json", json_stringify({ op: _op, result: _res, role: mt_role(), title: global[$ "mp_lobby_title"],
+        peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"], noblock: global[$ "mp_lab_noblock"] }));
 }
 
 // Location the current task of quest _q points its first cutscene target at (-7777 while held, MpIntro.gml).
@@ -647,7 +730,22 @@ function mp_lab_qturnin(_q) {
 // handle_progress_output). qstat: where the quest stands and the purse.
 function mp_lab_qstat(_q) {
     var _aq = QUEST_LOG.active.get(_q);
-    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold };
+    return { active: _aq != undefined, stage: (_aq == undefined) ? undefined : _aq.current_stage, done: QUEST_LOG.completed.contains(_q), gold: ARI.gold, cc: ARI.crown_cooldown };
+}
+
+// S26: accept quest _q like the board's accept button does (QuestLogMenu.gml:384-390): start it, and a crown request sets the
+// crown cooldown to 7. The console's "quest start" skips that line. _cc >= 0 first sets the cooldown (-1 leaves it).
+function mp_lab_qtake(_q, _cc = -1) {
+    if (_cc >= 0) { ARI.crown_cooldown = _cc; }
+    QUEST_LOG.start(_q);
+    if (QUESTS.get(_q).category == QuestCategory.Crown) { ARI.crown_cooldown = 7; }
+    return mp_lab_qstat(_q);
+}
+
+// S26: read the crown cooldown; _v >= 0 sets it first (a case starts from a known value).
+function mp_lab_cc(_v = -1) {
+    if (_v >= 0) { ARI.crown_cooldown = _v; }
+    return ARI.crown_cooldown;
 }
 
 function mp_lab_qopen(_q) {
@@ -836,6 +934,134 @@ function mp_lab_goto(_loc) {
     if !mp_lab_ready() { return "not ready"; }
     goto_location_id(_loc, true);
     return "ok";
+}
+
+// Named places for the lab scripts (tests/lab/perf-lagen.sh): the location ids are enum values the debug agent cannot spell.
+function mp_lab_place_id(_n) {
+    if (_n == "farm") { return LocationId.Farm; }
+    if (_n == "town") { return LocationId.Town; }
+    if (_n == "beach") { return LocationId.Beach; }
+    if (_n == "mines") { return LocationId.MinesEntry; }
+    if (_n == "dungeon") { return LocationId.Dungeon; }
+    if (_n == "eastern_road") { return LocationId.EasternRoad; }
+    if (_n == "home") { return LocationId.PlayerHome; }
+    if (_n == "inn") { return LocationId.Inn; }
+    return undefined;
+}
+
+function mp_lab_goto_name(_n) {
+    if !mp_lab_ready() { return "not ready"; }
+    var _id = mp_lab_place_id(_n);
+    if (_id == undefined) { return "unknown place"; }
+    if (_n == "dungeon") { return "use mp_lab_mine_enter"; } // the dungeon is entered through the mines (enter_dungeon); goto_location_id to it fails (lab test 08.12.2026)
+    goto_location_id(_id, true);
+    return _n;
+}
+
+// Are we in the named place now (the room change takes a moment after mp_lab_goto_name)? The script waits on this before it measures.
+function mp_lab_at(_n) {
+    var _id = mp_lab_place_id(_n);
+    return { at: _id != undefined && mp_lab_ready() && CURRENT_LOCATION_ID == _id, loc: mp_lab_ready() ? CURRENT_LOCATION_ID : undefined, want: _id };
+}
+
+// Mod version, the error counters of the progress jobs (mp_prog_err) and the villager-sync rule, for the report header and the ERROR search
+// of tests/lab/inv.sh and the check that the Lage stadt really runs with the villager sync on.
+function mp_lab_ver() {
+    return { ver: MT_VERSION, errs: mp_progress_state().errs, npc: mt_rule_npc() };
+}
+
+// Stand where the most tiles within _r tiles can be hoed (tests/lab/perf-lagen.sh, Lage werkzeug): the farm is overgrown, a fixed spot is a guess.
+// Returns { n: hoeable tiles in the (2r+1) square, tx, ty: where we stand now (cells) }.
+function mp_lab_find_field(_r) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    _r = real(_r);
+    var _tw = floor(GRID.dims.x / 2), _th = floor(GRID.dims.y / 2), _best = -1, _bx = 0, _by = 0;
+    for (var _cy = _r + 1; _cy < _th - _r - 1; _cy += 2) {
+        for (var _cx = _r + 1; _cx < _tw - _r - 1; _cx += 2) {
+            var _n = 0;
+            for (var _dy = -_r; _dy <= _r; _dy++) {
+                for (var _dx = -_r; _dx <= _r; _dx++) {
+                    var _ni = GRID.try_node_index_for_cell((_cx + _dx) * 2, (_cy + _dy) * 2);
+                    if _ni != undefined && can_hoe_node(GRID, _ni) { _n++; }
+                }
+            }
+            if _n > _best { _best = _n; _bx = _cx; _by = _cy; }
+        }
+    }
+    obj_ari.x = _bx * 16 + 8;
+    obj_ari.y = _by * 16 + 8;
+    return { n: _best, tx: _bx * 2, ty: _by * 2 };
+}
+
+// Crops standing within _r tiles of the player (the sown seeds show a frame after the sowing, and not at all out of season).
+function mp_lab_crops_near(_r) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    _r = real(_r);
+    var _n = 0;
+    for (var _dy = -_r; _dy <= _r; _dy++) {
+        for (var _dx = -_r; _dx <= _r; _dx++) {
+            var _c = mp_lab_cell(_dx, _dy);
+            var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+            var _nd = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
+            if _nd != undefined && object_id_to_object_category(_nd.object_id) == ObjectCategory.Crop { _n++; }
+        }
+    }
+    return _n;
+}
+
+// One tool cycle on the tile _dx,_dy away (tests/lab/perf-lagen.sh, Lage werkzeug). A crop on it: water, grow ripe, harvest and sow again, true when the
+// harvest worked (_prep 1: a crop stays untouched, for the set-up pass). Bare soil: hoe it, or sow it once it is hoed (the game tills a frame later, so hoeing and sowing in one call sows nothing although the
+// call says "accepted"); false, the next pass harvests. Every step changes the grid like a swing. mp_lab_crops_near shows what grew.
+function mp_lab_tool_cycle(_dx, _dy, _prep = 0) {
+    if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
+    var _c = mp_lab_cell(_dx, _dy);
+    var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
+    if _ni == undefined { return false; }
+    var _n = GRID.node_parent[_ni];
+    if _n != undefined && object_id_to_object_category(_n.object_id) == ObjectCategory.Crop {
+        if _prep == 1 { return false; } // set-up pass: leave standing crops alone
+        mp_lab_use_item("watering_can_worn", _dx, _dy);
+        mp_lab_crop_ripe(_dx, _dy);
+        var _done = mp_lab_interact(_dx, _dy) == true;
+        mp_lab_use_item("seed_turnip", _dx, _dy);
+        return _done;
+    }
+    if GRID.node_terrain_ground_kind[_ni] == 2 { mp_lab_use_item("seed_turnip", _dx, _dy); } else { mp_lab_use_item("hoe_worn", _dx, _dy); }
+    return false;
+}
+
+// The console's clock jump, store, mines and monster commands without the console (tests/lab/perf-lagen.sh): typing into the console
+// leaves it open when a command opens a menu, and every later key press lands in its input line.
+function mp_lab_clock_jump(_h, _m) {
+    if !mp_lab_ready() { return "not ready"; }
+    var _t = hours(real(_h)) + minutes(real(_m));
+    if (CLOCK.time > _t) { return "backwards"; }
+    CLOCK.jump(_t);
+    return clock_time_to_string(_t);
+}
+
+function mp_lab_shop(_store) {
+    if !mp_lab_ready() { return "not ready"; }
+    ANCHOR.spawn_menu(Menu.Store, string_to_store(_store));
+    return "ok";
+}
+
+function mp_lab_mine_enter() {
+    if !mp_lab_ready() { return "not ready"; }
+    enter_dungeon();
+    return "ok";
+}
+
+function mp_lab_monster(_name) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    spawn_monster(obj_ari.x, obj_ari.y, string_to_monster_id(_name));
+    return "ok";
+}
+
+function mp_lab_god(_on) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    obj_ari.god_mode = bool(_on);
+    return obj_ari.god_mode;
 }
 
 function mp_lab_farm() {
@@ -1329,8 +1555,8 @@ function mp_lab_mine() {
 // "take" returns { job: [average us, max us, count, total ms] } plus "frames" (frame_dt) and resets. Costs nothing while off.
 function mp_lab_prof(_cmd) {
     var _rt = __mt_runtime();
-    if _cmd == "on" { _rt.prof = {}; return "on"; }
-    if _cmd == "off" { _rt.prof = undefined; return "off"; }
+    if _cmd == "on" { _rt.prof = {}; _rt.prof_tk = undefined; return "on"; }
+    if _cmd == "off" { _rt.prof = undefined; _rt.prof_tk = undefined; return "off"; }
     var _p = _rt[$ "prof"];
     if _p == undefined { return "off"; }
     var _out = {};
@@ -1340,6 +1566,8 @@ function mp_lab_prof(_cmd) {
         _out[$ _ks[_i]] = [round(_e[0] / _e[1]), _e[2], _e[1], round(_e[0] / 1000)];
     }
     _rt.prof = {};
+    _out.tick_hist = _rt[$ "prof_tk"] ?? []; // ticks per 100 us of cost (MP_PROF_BUCKETS), for the percentile (tests/lab/perf-lagen.sh)
+    _rt.prof_tk = undefined;
     if (GRID != undefined) { _out.grid_dx_dy_n = [GRID.dims.x, GRID.dims.y, array_length(GRID.node_object_id), CURRENT_LOCATION_ID]; } // size of the grid the terrain/object signatures stringify
     return _out;
 }
@@ -1865,6 +2093,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fh_forge", mp_lab_fh_forge, { description: "S49: check a figure file after a forgery (members, itemkey, bag0, bag11, armor3, mail, slotstr, namebad)" });
         mmapi_debug_register_fn("mp_lab_fh_feed", mp_lab_fh_feed, { description: "S49: hand a farmhand part to the world apply (path, seen, state, ep, forge kind)" });
         mmapi_debug_register_fn("mp_lab_fh_reset", mp_lab_fh_reset_lab, { description: "S49: mt_fh_reset as the title does" });
+        mp_lab_fh2_register(); // S49-2a: her figure on its way to the host (MpLabFh2.gml)
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
@@ -1879,6 +2108,28 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_use", mp_lab_use, { description: "use toolbar slot on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_bush", mp_lab_bush, { description: "berry bushes: list / info / ripe / pick at a top-left cell of a location" });
         mmapi_debug_register_fn("mp_lab_goto", mp_lab_goto, { description: "go to a location id (lab shortcut)" });
+        mmapi_debug_register_fn("mp_lab_clock_jump", mp_lab_clock_jump, { description: "clock jump <hour 0-26> <minute> like the console" });
+        mmapi_debug_register_fn("mp_lab_shop", mp_lab_shop, { description: "open a store menu by name (hayden, merri, ...)" });
+        mmapi_debug_register_fn("mp_lab_mine_enter", mp_lab_mine_enter, { description: "enter the mines dungeon" });
+        mmapi_debug_register_fn("mp_lab_monster", mp_lab_monster, { description: "spawn a monster (bat_blue, ...) at the player" });
+        mmapi_debug_register_fn("mp_lab_god", mp_lab_god, { description: "invulnerable on/off" });
+        mmapi_debug_register_fn("mp_lab_goto_name", mp_lab_goto_name, { description: "go to a named place: farm, town, beach, mines, eastern_road, home, inn (dungeon: only mp_lab_at; enter it with mp_lab_mine_enter)" });
+        mmapi_debug_register_fn("mp_lab_at", mp_lab_at, { description: "are we in the named place (see mp_lab_goto_name)" });
+        mmapi_debug_register_fn("mp_lab_map_hubs", mp_lab_map_hubs, { description: "S35: hubs of every map page with names" });
+        mmapi_debug_register_fn("mp_lab_map_list", mp_lab_map_list, { description: "S35: place list of the open map: state, rows with centres, highlight, node count" });
+        mmapi_debug_register_fn("mp_lab_map_pad", mp_lab_map_pad, { description: "S35: pad path without a pad: toggle, key, focus, unfocus, tap N, page N, down, up, gamepad, kbm" });
+        mmapi_debug_register_fn("mp_lab_text_w", mp_lab_text_w, { description: "S35: width of a text in the UI font, tab icon width of a page" });
+        mmapi_debug_register_fn("mp_lab_map_pins", mp_lab_map_pins, { description: "S35: pins per hub and tab colours of the open map (S34 regression)" });
+        mmapi_debug_register_fn("mp_lab_map_cost", mp_lab_map_cost, { description: "S35: microseconds to read the entries, build the list, run one think" });
+        mmapi_debug_register_fn("mp_lab_map_places", mp_lab_map_places, { description: "S35: every named location with its page, hub and list row (from LOCATIONS and MAP_HUBS)" });
+        mmapi_debug_register_fn("mp_lab_map_slots", mp_lab_map_slots, { description: "S35: positions of the icons of a hub of the shown page, the list's arrow left out" });
+        mmapi_debug_register_fn("mp_lab_nodes", mp_lab_nodes, { description: "S35: node count of the whole UI" });
+        mmapi_debug_register_fn("mp_lab_map_switch", mp_lab_map_switch, { description: "S35: set a key of the running mod config (not saved)" });
+        mmapi_debug_register_fn("mp_lab_map_geo", mp_lab_map_geo, { description: "S35: GUI rectangles of the map pieces and hubs (map open)" });
+        mmapi_debug_register_fn("mp_lab_ver", mp_lab_ver, { description: "mod version and the progress error counters" });
+        mmapi_debug_register_fn("mp_lab_find_field", mp_lab_find_field, { description: "stand where most tiles within r can be hoed" });
+        mmapi_debug_register_fn("mp_lab_crops_near", mp_lab_crops_near, { description: "crops within r tiles of the player" });
+        mmapi_debug_register_fn("mp_lab_tool_cycle", mp_lab_tool_cycle, { description: "water, ripen, harvest, hoe and sow one nearby tile; true if a crop stands there after" });
         mmapi_debug_register_fn("mp_lab_crop_ripe", mp_lab_crop_ripe, { description: "grow the crop on a nearby tile to its last stage" });
         mmapi_debug_register_fn("mp_lab_interact", mp_lab_interact, { description: "interact with the object on a nearby tile" });
         mmapi_debug_register_fn("mp_lab_hit", mp_lab_hit, { description: "one chop/pick/slash hit on a nearby tile" });
@@ -1909,7 +2160,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_scene_names", mp_lab_scene_names, { description: "scene ids that contain a text" });
         mmapi_debug_register_fn("mp_lab_scene_rule", mp_lab_scene_rule, { description: "scene_solo rule (host sets it): on, off or read" });
         mmapi_debug_register_fn("mp_lab_lobby", mp_lab_lobby, { description: "S51: rules that hold here, own and copied, automaton, block sent, partner block raw and read" });
-        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | clear" });
+        mmapi_debug_register_fn("mp_lab_chat", mp_lab_chat, { description: "S52 chat: send <text> | raw <text> | long <n> | ctl | flood <n> | fill <n> | glyphs | wrap <text> | probe | close | read <marker>" });
+        mmapi_debug_register_fn("mp_lab_lobby_do", mp_lab_lobby_do, { description: "S51: rule <key> <value> | noblock <bool> | fake <json> | title <host|join|off> | nofilter <bool> | clear" });
         mmapi_debug_register_fn("mp_lab_qtarget", mp_lab_qtarget, { description: "location a quest cutscene target points at (-7777 held)" });
         mmapi_debug_register_fn("mp_lab_ghost", mp_lab_ghost, { description: "partner ghost position and scene pairing" });
         mmapi_debug_register_fn("mp_lab_presence", mp_lab_presence, { description: "presence state: connection, toasts, name tag, pending leave" });
@@ -1922,6 +2174,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_qturnin", mp_lab_qturnin, { description: "turn in a quest's running stage like the game (requirements must be met)" });
         mmapi_debug_register_fn("mp_lab_qg_ev", mp_lab_qg_ev, { description: "feed a p_qg stage event with the stage as given" });
         mmapi_debug_register_fn("mp_lab_qstat", mp_lab_qstat, { description: "where a quest stands (active, stage, done) and the purse" });
+        mmapi_debug_register_fn("mp_lab_qtake", mp_lab_qtake, { description: "accept a quest like the board button does (crown request sets the cooldown to 7); arg 2 >= 0 first sets the cooldown" });
+        mmapi_debug_register_fn("mp_lab_cc", mp_lab_cc, { description: "read the crown cooldown; arg >= 0 sets it first" });
         mmapi_debug_register_fn("mp_lab_qreset", mp_lab_qreset, { description: "lab: take a quest out of the book and zero its facts" });
         mmapi_debug_register_fn("mp_lab_qopen", mp_lab_qopen, { description: "hold a quest's running object like an open turn-in popup does" });
         mmapi_debug_register_fn("mp_lab_qclick", mp_lab_qclick, { description: "press the turn-in button on the held quest object (progress, then its output)" });
@@ -2321,12 +2575,15 @@ function mp_lab_fh_forge(_path, _kind) {
 }
 
 // Stand-in for the world copy of the host: hand a farmhand part to the joiner's apply and report what it set off.
-function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind) {
+// S26: _q/_key/_left (all three) put a host quest-counter "left" into the copy too (progress.qleft), as the copy brings it.
+function mp_lab_fh_feed(_path, _seen, _state, _ep, _kind, _q = "", _key = "", _left = -1) {
     var _f = try_read_json_file(_path, undefined, false);
     if (_kind != undefined && _kind != "") { _f = mp_lab_fh_mutate(_f, _kind); }
     var _part = { farm: "lab", ep: string(_ep), state: string(_state), stale: false, seen: (_seen == true || _seen == "true") };
     if (_state == "known") { _part.fig = _f; }
-    var _r = mt_fh_snapshot_apply({ farmhand: _part });
+    var _snap = { farmhand: _part };
+    if (_q != "") { var _o = {}; _o[$ _key] = _left; var _ql = {}; _ql[$ _q] = _o; _snap.progress = { qleft: _ql }; mp_progress_state().qc = {}; } // as the copy's progress apply sets her base afresh
+    var _r = mp_world_apply_figure(_snap);
     return { ran: _r != undefined, ok: _r == undefined ? undefined : _r.ok, failed: _r == undefined ? undefined : array_length(_r.failed),
              bad: _r == undefined ? undefined : _r.bad, leave: global[$ "mp_fh_leave"], retry: global[$ "mp_fh_retry"],
              ep_applied: global[$ "mp_fh_ep_applied"], role: mt_role() };
@@ -2339,4 +2596,226 @@ function mp_lab_fh_settle(_run) {
     var _pending = global[$ "mp_fh_cands"] != undefined;
     if (_run == true) { mt_fh_settle(); }
     return { pending: _pending, now: global[$ "mp_fh_state"], cal: int64(CALENDAR.time) };
+}
+
+// ---------------------------------------------------------------- map (S35, tests/lab/runs/2026-12-08-s35.md)
+
+// The hubs of one map page (location id) with their place names: type (0 outdoor position, 1 places), position, locations.
+// -1: the page ids of the tabs, in tab order.
+function mp_lab_map_hubs(_p) {
+    if _p < 0 { return string_to_location_ids_lab(); }
+    var _hubs = MAP_HUBS[_p];
+    if _hubs == undefined { return "none"; }
+    var _hs = [];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _h = _hubs[_i];
+        var _names = [];
+        for (var _k = 0; _k < array_length(_h.locations); _k++) { var _nm = LOCATIONS[_h.locations[_k]].name; array_push(_names, is_string(_nm) ? local_get(_nm) : "?"); }
+        array_push(_hs, { t: _h.type, x: _h.x, y: _h.y, ax: _h.asset_x, ay: _h.asset_y, n: _names });
+    }
+    return { page: _p, name: is_string(LOCATIONS[_p].name) ? local_get(LOCATIONS[_p].name) : "?", hubs: _hs };
+}
+
+function string_to_location_ids_lab() {
+    return array_map(fiddle_get("ui/menus/sub_menus/map/tab_order"), string_to_location_id);
+}
+
+// Where the map's pieces are in GUI pixels (the list must keep clear of the hubs).
+function mp_lab_map_geo() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _out = { screen: [ANCHOR.screen_canvas.get_width(), ANCHOR.screen_canvas.get_height()], page: _m.selected_location_id };
+    var _names = ["book", "left_page", "right_page"];
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        var _n = _m.journal[$ _names[_i]];
+        var _sp = ANCHOR.get_screen_position(_n);
+        _out[$ _names[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height()];
+    }
+    var _g = ["grid", "map", "name_backplate", "north_arrow", "south_arrow", "west_arrow", "east_arrow"];
+    for (var _i = 0; _i < array_length(_g); _i++) {
+        var _n = _m[$ _g[_i]];
+        var _sp = ANCHOR.get_screen_position(_n);
+        _out[$ _g[_i]] = [_sp.x, _sp.y, _n.get_width(), _n.get_height(), _n.get_alpha()];
+    }
+    var _hubs = MAP_HUBS[_m.selected_location_id];
+    var _h = [];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _sp = ANCHOR.get_screen_position(_hubs[_i].node);
+        var _kids = 0; // icons in the hub now, the list's arrow not counted
+        for (var _c = 0; _c < array_length(_hubs[_i].node.children); _c++) {
+            var _ch = _hubs[_i].node.children[_c];
+            if !_ch.marked_for_death && _ch != (global[$ "mp_maplist"] != undefined ? global.mp_maplist.arrow : undefined) { _kids += 1; }
+        }
+        array_push(_h, [_sp.x, _sp.y, _hubs[_i].type, _kids]);
+    }
+    _out.hubs = _h;
+    return _out;
+}
+
+// The place list of the open map (MpMapList.gml): panel state and one string per row "kind page text cx cy enabled" (GUI px,
+// centre of the row), the highlight, and the node count (tests/lab/runs/2026-12-08-s35.md). "focus"/"toggle" drive the pad path.
+function mp_lab_map_list(_what = "") {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    if _L == undefined || _L.menu != _m { return "no list"; }
+    var _out = { nodes: ds_list_size(ANCHOR.node_registrar), page: _m.selected_location_id, screen_w: ANCHOR.screen_canvas.get_width(), open: _L.open, failed: _L.failed, side: _L.side, focus: _L.focus, rows: [] };
+    var _hp = ANCHOR.get_screen_position(_L.host);
+    _out.host = [_hp.x, _hp.y, _L.host.get_width(), _L.host.get_height()];
+    var _ap = ANCHOR.get_screen_position(_L.bar);
+    _out.bar = [_ap.x, _ap.y, _L.bar.get_width(), _L.bar.get_height()];
+    _out.scroll = _L.scroller.get_current_y();
+    _out.tabs = _m.tab_nodes.keys();
+    _out.deep_locked = !world_mod_enabled(WorldMod.ThornyStairs);
+    _out.hl = (_L.arrow == undefined || _L.arrow.marked_for_death) ? "none" : string(_L.hl_page) + ":" + string(_L.hl_hub);
+    if _out.hl != "none" {
+        var _ar = ANCHOR.get_screen_position(_L.arrow);
+        var _hn = ANCHOR.get_screen_position(MAP_HUBS[_L.hl_page][_L.hl_hub].node);
+        _out.arrow = [_ar.x, _ar.y, _hn.x, _hn.y, _L.arrow.get_alpha()];
+    }
+    _out.tab_hl = (_L.tab_hl == undefined) ? -1 : _L.tab_hl;
+    _out.pulse = (_L.pulse != undefined);
+    for (var _i = 0; _i < array_length(_L.entries); _i++) {
+        var _e = _L.entries[_i];
+        var _n = _L.rows[_i];
+        var _p = ANCHOR.get_screen_position(_n);
+        array_push(_out.rows, string(_e.kind) + " " + string(_e.page) + " " + _e.text + " " + string(_p.x + _n.get_width() / 2) + " " + string(_p.y + _n.get_height() / 2) + " " + string(_n.get_enabled()));
+    }
+    return _out;
+}
+
+// Every named location of the game and where the map has it, from LOCATIONS and MAP_HUBS alone (not from the list's own rules):
+// "id|name|page|hub|row": hub is the index of the hub of its page that holds it (-1: no hub holds it), row the list row that reaches it.
+function mp_lab_map_places() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    var _out = [];
+    for (var _i = 0; _i < LocationId.LEN; _i++) {
+        var _loc = LOCATIONS[_i];
+        if _loc == undefined || !is_string(_loc.name) { continue; }
+        var _pg = _loc.map_location;
+        var _hub = -1;
+        if _pg != _i && MAP_HUBS[_pg] != undefined {
+            for (var _h = 0; _h < array_length(MAP_HUBS[_pg]); _h++) {
+                if array_contains(MAP_HUBS[_pg][_h].locations, _i) { _hub = _h; break; }
+            }
+        }
+        var _row = -1;
+        if _L != undefined {
+            for (var _r = 0; _r < array_length(_L.entries); _r++) {
+                var _e = _L.entries[_r];
+                if _pg == _i { if _e.kind == "page" && _e.page == _i { _row = _r; break; } }
+                else if _e.kind == "place" && _e.page == _pg && _e.hub == _hub && _hub >= 0 { _row = _r; break; }
+            }
+        }
+        array_push(_out, string(_i) + "|" + local_get(_loc.name) + "|" + string(_pg) + "|" + string(_hub) + "|" + string(_row));
+    }
+    return _out;
+}
+
+// The positions of the icons in a hub of the shown page, the list's arrow left out (it takes no slot of the pins).
+function mp_lab_map_slots(_hub) {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _L = global[$ "mp_maplist"];
+    var _node = MAP_HUBS[_m.selected_location_id][_hub].node;
+    var _out = [];
+    for (var _c = 0; _c < array_length(_node.children); _c++) {
+        var _ch = _node.children[_c];
+        if !_ch.marked_for_death && (_L == undefined || _ch != _L.arrow) { array_push(_out, [_ch.get_x(), _ch.get_y()]); }
+    }
+    return _out;
+}
+
+// The pad path without a pad: "toggle" does what the bar does, "key" what the secondary button does, "focus" gives the list the pilot, "tap N" taps row N,
+// "down"/"up" move the pilot one row, "gamepad"/"kbm" switch the input type the game believes in.
+function mp_lab_map_pad(_what) {
+    var _L = global[$ "mp_maplist"];
+    if _L == undefined { return "no list"; }
+    switch (string_copy(_what, 1, 3)) {
+        case "tog": mp_maplist_toggle(_L); break;
+        case "key": mp_maplist_key(_L); break;
+        case "foc": mp_maplist_focus(_L, true); break;
+        case "unf": mp_maplist_focus(_L, false); break;
+        case "tap": ANCHOR.tap_node(_L.rows[real(string_delete(_what, 1, 4))]); break;
+        case "dow": _L.pilot.position.y += 1; ANCHOR.try_pilot_hover(false); break;
+        case "up": _L.pilot.position.y -= 1; ANCHOR.try_pilot_hover(false); break;
+        case "pag":
+            var _mm = ANCHOR.get_menu(Menu.Map);
+            if _mm == undefined { return "map closed"; }
+            _mm.select_location(real(string_delete(_what, 1, 5)));
+            break;
+        case "gam": INPUT.active_input_type = InputType.Gamepad; ANCHOR.switch_control(AnchorControl.Directional); break;
+        case "kbm": INPUT.active_input_type = InputType.Kbm; ANCHOR.switch_control(AnchorControl.Point); break;
+        default: return "?";
+    }
+    return "ok";
+}
+
+// Node count of the whole UI and a config key set on the running mod (map_list false: tests the switch; the config file stays as it is).
+function mp_lab_nodes() { return ds_list_size(ANCHOR.node_registrar); }
+function mp_lab_map_switch(_key, _val) { __mt_runtime()[$ _key] = _val; return __mt_runtime()[$ _key]; }
+
+// Width of a text in the UI font, and the width of the tab icon of a page (sizing the place list).
+function mp_lab_text_w(_t, _page = -1) {
+    draw_set_font(ANCHOR.get_text_font());
+    var _o = { w: string_width(_t), h: string_height(_t) };
+    if _page >= 0 { _o.icon = sprite_get_width(string_to_asset(fmt("spr_ui_map_tab_icon_{LocationId}", _page))); }
+    return _o;
+}
+
+// What the map shows beside the list (S34 regression): per hub of the shown page the kinds of pin in it (board "mt_map") and their plate texts,
+// per tab "page:colour:alpha" of its icon, and the partner-here green for comparison.
+function mp_lab_map_pins() {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _out = { page: _m.selected_location_id, hubs: [], tabs: [] };
+    var _hubs = MAP_HUBS[_m.selected_location_id];
+    for (var _i = 0; _i < array_length(_hubs); _i++) {
+        var _k = "";
+        for (var _c = 0; _c < array_length(_hubs[_i].node.children); _c++) {
+            var _ch = _hubs[_i].node.children[_c];
+            if _ch.marked_for_death { continue; }
+            var _kind = _ch.board_get("mt_map");
+            if _kind != undefined {
+                var _txt = (array_length(_ch.children) > 0 && array_length(_ch.children[0].children) > 0) ? "=" + string(_ch.children[0].children[0].get_text()) : ""; // the plate's text
+                _k += ((_k == "") ? "" : ",") + string(_kind) + _txt;
+            }
+        }
+        if _k != "" { array_push(_out.hubs, string(_i) + ":" + _k); }
+    }
+    var _keys = _m.tab_nodes.keys();
+    for (var _t = 0; _t < array_length(_keys); _t++) {
+        var _ic = _m.tab_nodes.get(real(_keys[_t])).board_get("icon");
+        array_push(_out.tabs, string(_keys[_t]) + ":" + string(_ic.get_color()) + ":" + string(_ic.get_alpha()));
+    }
+    return _out;
+}
+
+// Cost of the list: building it on the open map (and taking it down again), and one frame of its think, in microseconds.
+function mp_lab_map_cost(_n = 20) {
+    var _m = ANCHOR.get_menu(Menu.Map);
+    if _m == undefined { return "map closed"; }
+    var _old = global.mp_maplist;
+    var _b = 0;
+    var _e = 0;
+    for (var _i = 0; _i < _n; _i++) {
+        var _t0 = get_timer();
+        mp_maplist_entries(_m);
+        var _t1 = get_timer();
+        mp_maplist_attach(_m);
+        var _t2 = get_timer();
+        _e += _t1 - _t0;
+        _b += _t2 - _t1;
+        ANCHOR.free_node(global.mp_maplist.host);
+        global.mp_maplist = _old;
+    }
+    var _t = 0;
+    for (var _i = 0; _i < 200; _i++) {
+        var _t3 = get_timer();
+        mp_maplist_think(_m, _old);
+        _t += get_timer() - _t3;
+    }
+    return { entries_us: _e / _n, attach_us: _b / _n, think_us: _t / 200 };
 }

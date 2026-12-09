@@ -1,4 +1,4 @@
-// Golden files for native/net/tests/test_codec.c and test_bundle_golden.c (bundle.txt: .mmpu bundles packed by the C# packer), made by the C# relay itself: packet codec (RelayPacketCodec), relay
+// Golden files for native/net/tests/test_codec.c (and diag.txt for test_snapshot.c, test_crash.c, test_diag.c: see DiagGolden.cs) and test_bundle_golden.c (bundle.txt: .mmpu bundles packed by the C# packer), made by the C# relay itself: packet codec (RelayPacketCodec), relay
 // messages (RelayMessageParser, control message JSON) and mp_control.json (RelayControl). Every value is hex or a number, so
 // the C side reads lines with sscanf. "-" is an empty byte string. Run from this folder: dotnet run -c Release
 using System.Reflection;
@@ -38,6 +38,8 @@ foreach (var (e, l) in new[] { (1, 0), (12, 11), (300, 2000) })
     var err = Bytes(e); var log = Bytes(l);
     codec.AppendLine($"enc_crash {Hex(err)} {Hex(log)} {Hex(RelayPacketCodec.EncodeCrashReport(err, log))}");
 }
+foreach (var json in new[] { "{\"a\":1}", "{\"kind\":\"frame\",\"sum\":\"\u00e9\"}" })
+    codec.AppendLine($"enc_diag {HexS(json)} {Hex(RelayPacketCodec.EncodeDiagReport(Encoding.UTF8.GetBytes(json)))}");
 foreach (var (id, idx, n) in new[] { (Id, 0, 900), ("ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100", 7, 1), (Id, int.MaxValue, 33) })
 {
     var data = Bytes(n);
@@ -197,4 +199,6 @@ File.WriteAllText(Path.Combine(dir, "control.txt"), ctl.ToString());
     File.WriteAllText(Path.Combine(dir, "bundle.txt"), bundle.ToString());
     Directory.Delete(work, true);
 }
+DiagGolden.Write(dir);
+FigureGolden.Write(dir);
 Console.WriteLine($"wrote codec.txt, msg.txt ({cases.Count} cases), control.txt ({ctlCases.Count} cases) to {Path.GetFullPath(dir)}");

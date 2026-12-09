@@ -60,6 +60,7 @@ function mt_frame() {
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
+    mt_fhn_tick(); // her figure on its way to the host, the host's journal save waiting for it (MpFarmhandNet.gml)
     mt_fh_tick(); // the figure file of the loaded save once the load is done, a New Game, a bad figure's leave, the retry (MpFarmhand.gml)
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
@@ -73,6 +74,7 @@ function mt_frame() {
     _rt.pf_fm = max(_rt[$ "pf_fm"] ?? 0, _dt_us);
     _rt.lab_fm = max(_rt[$ "lab_fm"] ?? 0, _dt_us); // longest frame since the lab last asked (mp_lab_session)
     _t = get_timer();
+    try { mt_chat_tick(); } catch (_che) { show_debug_message("[MT] chat tick failed"); } // MpChat.gml: key T, waiting toasts; no exception text (it could quote a line)
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_job_done("f_collide", _t); _t = get_timer();
     mp_sample();
@@ -112,6 +114,7 @@ function mt_frame() {
         _rt.pf_ts       = (_rt[$ "pf_ts"] ?? 0) + _us; // the same cost, summed since the last pf figures (mp_perf_due)
         _rt.pf_tn       = (_rt[$ "pf_tn"] ?? 0) + 1;
         _rt.pf_tm       = max(_rt[$ "pf_tm"] ?? 0, _us);
+        if (_rt[$ "prof"] != undefined) { mp_prof_add("tick", _us); mp_prof_tick(_us); } // the whole tick for mp_lab_prof: average, max, count and every value
     }
     // Phase 7, not 0: the status-file read must not land on a frame that also runs a tick (frames at multiples of the interval).
     var _chk = _rt.fc % MT_UNFOCUS_FRAMES == 7;
@@ -143,6 +146,7 @@ function mt_register_callbacks() {
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
     mmapi_on("save.game_saving", mt_fh_on_saving);  // MpFarmhand.gml: the joiner's figure next to the host's save
     mmapi_on("save.game_loaded", mt_fh_on_loaded);
+    mmapi_on("save.game_saving", mt_fhn_on_saving); // MpFarmhandNet.gml: which save her morning figure belongs to
     mmapi_register(mt_install);
     mp_lab_register();
 }

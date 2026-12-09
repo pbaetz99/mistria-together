@@ -138,7 +138,7 @@ static class Program
         var statusTask = Task.Run(() => reporter.RunAsync(cts.Token), cts.Token);
         var crash = new CrashReporter(mpDir);
         var crashTask = Task.Run(() => crash.RunAsync(cts.Token), cts.Token);
-        var diag = new DiagReporter(mpDir, relayVersion: () => update?.Store?.Installed?.Version is { Length: > 0 } v ? v : $"seq {update?.Store?.InstalledSeq ?? 0}", cliCode: joinCode);
+        var diag = new DiagReporter(mpDir, relayVersion: () => update?.Store?.Installed?.Version is { Length: > 0 } v ? v : $"seq {update?.Store?.InstalledSeq ?? 0}", cliCode: joinCode, envProbe: OperatingSystem.IsWindows() ? new WindowsEnvProbe() : null);
         var diagTask = Task.Run(() => diag.RunAsync(cts.Token), cts.Token);
         var (service, installer, exePath) = StartUpdates(update, mpDir, gameDir, restartNonce is not null);
         var serviceTask = service is null ? Task.CompletedTask : Task.Run(async () =>

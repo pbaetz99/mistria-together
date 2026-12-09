@@ -1,7 +1,8 @@
 /* LAB BUILD ONLY (-DMP_FAKE_STEAM). Pretends Steam initialised so the game creates its Steam client and the
  * steam_* builtins reach the channel in an environment without Steam (Proton lab). Never ship this DLL and never
  * install it on a PC that has Steam: it also needs MP_LAB_FAKE_STEAM=1 in the process environment, otherwise
- * InitFlat reports failure like a missing Steam. The export list is fake_exports.txt. */
+ * InitFlat reports failure like a missing Steam. The export list is fake_exports.txt. SteamAPI_Shutdown and
+ * SteamAPI_ManualDispatch_GetNextCallback are the proxy's own hooks in every build; here they end in the two mp_fake_* below. */
 #include <stddef.h>
 typedef unsigned short wchar16;
 __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableW(const wchar16 *, wchar16 *, unsigned long);
@@ -15,11 +16,11 @@ int mp_fake_init(char *err) {
     for (int i = 0; (err[i] = m[i]); i++) {}
     return 1;
 }
-void SteamAPI_Shutdown(void) {}
+void mp_fake_shutdown(void) {}                    /* what the proxy's own Shutdown and GetNextCallback hooks call as "the original" */
 int SteamAPI_GetHSteamPipe(void) { return 1; }
 void SteamAPI_ManualDispatch_Init(void) {}
 void SteamAPI_ManualDispatch_RunFrame(int pipe) { (void)pipe; }
-unsigned char SteamAPI_ManualDispatch_GetNextCallback(int pipe, void *msg) { (void)pipe; (void)msg; return 0; }
+unsigned char mp_fake_next_callback(int pipe, void *msg) { (void)pipe; (void)msg; return 0; }
 void SteamAPI_ManualDispatch_FreeLastCallback(int pipe) { (void)pipe; }
 unsigned char SteamAPI_ManualDispatch_GetAPICallResult(int pipe, unsigned long long c, void *p, int n, int e, unsigned char *f) {
     (void)pipe; (void)c; (void)p; (void)n; (void)e; (void)f; return 0;

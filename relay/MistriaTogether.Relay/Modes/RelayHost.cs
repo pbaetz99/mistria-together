@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using LiteNetLib;
 using MistriaTogether.Relay.Crash;
 using MistriaTogether.Relay.Diag;
+using MistriaTogether.Relay.Figure;
 using MistriaTogether.Relay.FileSystem;
 using MistriaTogether.Relay.Logging;
 using MistriaTogether.Relay.Models;
@@ -69,6 +70,8 @@ public sealed class RelayHost
         ClientSession? snapshotPending = null;
         var crashIntake = new CrashIntake();
         var diagIntake = new CrashIntake(interval: RelayLimits.DiagReceiveMinInterval, tag: "[DIAG]", what: "diag report");
+        var figures = new FigureInbox(_mpDir);
+        figures.Clear(); // a file an earlier session left is not this partner's
         var hostToken = new object();
         string? hostPid = null;
         string? lastRemote = null;
@@ -78,17 +81,18 @@ public sealed class RelayHost
         var guard = new HandshakeGuard();
         void PushToAll(bool throttledOnly = false)
         {
+            // Also to a session that has sent no state yet (PlayerId null: nothing to leave out): a joiner on the title writes nothing
+            // before she has read the host's lobby state (docs/PLAN-LOBBY.md 3.2).
             foreach (var (session, _) in sessions)
-                if (session.PlayerId is { } pid)
-                {
-                    if (throttledOnly && !session.Peer.ThrottlesStates)
-                        continue;
-                    var json = BuildRemoteJson(states, pid);
-                    if (!session.Gate.ShouldSend(json, Environment.TickCount64))
-                        continue;
-                    if (!session.Push(new RelayStateUpdate(json)))
-                        RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
-                }
+            {
+                if (throttledOnly && !session.Peer.ThrottlesStates)
+                    continue;
+                var json = BuildRemoteJson(states, session.PlayerId);
+                if (!session.Gate.ShouldSend(json, Environment.TickCount64))
+                    continue;
+                if (!session.Push(new RelayStateUpdate(json)))
+                    RelayLogger.Error($"[HOST] Outbox full for {session.Peer.Address}; state update dropped.");
+            }
         }
         // remote.json holds only the partner: a change of the host's own out.json leaves it as it was, so it is not written again.
         // Built, compared and written under one lock: two states close together must reach the file in order.
@@ -144,6 +148,7 @@ public sealed class RelayHost
             session.Inbox.Writer.TryComplete();
             sessions.TryRemove(session, out _);
             session.Dispose();
+            _reporter.PeerKey = null;
             Refresh();
             RelayLogger.Info($"[HOST] Disconnected {peer.Address}: {closed.Reason}");
         }
@@ -207,6 +212,7 @@ public sealed class RelayHost
                     // One bad state must never end the session.
                     RelayLogger.Error($"[HOST] Local state update failed: {ex.Message}");
                 }
+                figures.Flush(); // the game took the last figure part: the next held one follows
                 // A throttled (Steam) peer may have been held back by the 100 ms gap; the next due state goes out here.
                 PushToAll(throttledOnly: true);
                 // The host keeps its own crash reports (saved locally); only the joiner sends hers to the host.
@@ -281,6 +287,11 @@ public sealed class RelayHost
                     DiagReportStore.SavePartner(_mpDir, packet, DateTime.Now);
                 return;
             }
+            if (packet.Kind == RelayPacketKind.FigurePart)
+            {
+                figures.Accept(packet, session.PeerKey, DateTime.UtcNow, session.Peer.Address.ToString());
+                return;
+            }
             if (packet.Kind == RelayPacketKind.UpdateChunk)
             {
                 if (session.Update is { } receiver)
@@ -333,6 +344,10 @@ public sealed class RelayHost
                     }
                     return;
             }
+            // Set once per session: a player id stated later must not move the session onto another joiner's figure.
+            // shortcut: a salt that arrives or changes after the first id is not picked up, upgrade with fh_salt (MODLOG, S49-2a).
+            if (session.PeerKey is null && session.PlayerId != state.PlayerId)
+                _reporter.PeerKey = session.PeerKey = FigureKey.Of((session.Peer as Steam.SteamPeer)?.Id, state.PlayerId, FigureKey.SaltOf(_mpDir));
             session.PlayerId = state.PlayerId;
             states[state.PlayerId] = state.Payload;
             if (hostPid is not null)

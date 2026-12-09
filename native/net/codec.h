@@ -11,7 +11,9 @@
 #include <stdint.h>
 
 /* RelayPacketKind: first byte of every relay packet on UDP and Steam */
-enum { MP_PKT_JSON = 1, MP_PKT_SNAPSHOT = 2, MP_PKT_CRASH = 3, MP_PKT_UPDATE = 4 };
+enum { MP_PKT_JSON = 1, MP_PKT_SNAPSHOT = 2, MP_PKT_CRASH = 3, MP_PKT_UPDATE = 4,
+       MP_PKT_DIAG = 5, /* the joiner's diag report for the host: raw UTF-8 JSON, 1 to MP_MAX_DIAG_REPORT_BYTES; an older relay drops the kind */
+       MP_PKT_FIGURE = 6 /* one section of the joiner's figure for the host (figure.h): raw UTF-8 JSON, 1 to MP_MAX_FIGURE_PART_BYTES; an older relay drops the kind */ };
 /* SnapshotFileId, and the only names a snapshot may have (SnapshotReceiver.TryGetFileId) */
 enum { MP_SNAP_WORLD = 1, MP_SNAP_TERRAIN = 2 };
 #define MP_SNAP_WORLD_NAME   "world_snapshot.json"
@@ -48,11 +50,13 @@ int mp_codec_snap(const mp_packet *pkt, mp_snap_chunk *out);
 int mp_codec_crash(const mp_packet *pkt, mp_crash *out);
 int mp_codec_update(const mp_packet *pkt, mp_upd_chunk *out);
 
-/* Encoders (EncodeJson, EncodeSnapshotChunk, EncodeCrashReport, EncodeUpdateChunk). They refuse with MP_E_ARG what the decoder
+/* Encoders (EncodeJson, EncodeSnapshotChunk, EncodeCrashReport, EncodeDiagReport, EncodeFigurePart, EncodeUpdateChunk). They refuse with MP_E_ARG what the decoder
  * would drop (empty or oversized parts, unknown file id, negative number, id not 64 hex), so a bug never reaches the partner. */
 int mp_codec_enc_json(uint8_t *dst, size_t cap, const uint8_t *json, size_t len);
 int mp_codec_enc_snap(uint8_t *dst, size_t cap, uint8_t file_id, int32_t seq, const uint8_t *data, size_t len);
 int mp_codec_enc_crash(uint8_t *dst, size_t cap, const uint8_t *error, size_t error_len, const uint8_t *log, size_t log_len);
+int mp_codec_enc_diag(uint8_t *dst, size_t cap, const uint8_t *json, size_t len);
+int mp_codec_enc_figure(uint8_t *dst, size_t cap, const uint8_t *json, size_t len);
 int mp_codec_enc_update(uint8_t *dst, size_t cap, const char *id_hex, int32_t index, const uint8_t *data, size_t len);
 
 /* ---- relay messages (the JSON inside an MP_PKT_JSON packet) ---- */

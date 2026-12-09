@@ -56,7 +56,8 @@ run_text() {
 
 run_names() {
   local n
-  n=$(list_files | grep -iE -- "$PATTERN" | grep -vE -- '^tools/(check-names|rename-mt)\.sh$' || true)
+  # Also chat histories (S52): they hold the players' messages and never go into the repo (I8).
+  n=$( { list_files | grep -iE -- "$PATTERN" | grep -vE -- '^tools/(check-names|rename-mt)\.sh$'; list_files | grep -E -- '\.chat(\.1)?\.json(\.tmp)?$'; } || true)
   [[ -n $n ]] && echo "$n"
   echo "names: $(grep -c . <<<"$n" || true) path(s) with a hit"
   [[ -z $n ]]

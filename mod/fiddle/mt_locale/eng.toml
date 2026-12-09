@@ -24,6 +24,8 @@ row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
 row_npc_sync           = "Sync villagers"
 row_scene_solo         = "Allow Play alone"
+row_chat               = "Allow chat"
+row_chat_send          = "Send a message (T)"
 row_port               = "Port"
 row_interval           = "Sync interval"
 # Test lab only
@@ -38,6 +40,7 @@ popup_join_code        = "Invite code (ask the host)"
 popup_join_code_host   = "Invite code (tell your partner)"
 popup_port             = "Port"
 popup_interval         = "Sync every N frames (1-30)"
+popup_chat             = "Message to your partner"
 
 # Note under the rows
 note_hard_save         = "A backup of your own farm is saved before you join."
@@ -255,8 +258,20 @@ title_wait_start = "Connected. Waiting for your partner to start the game..."
 title_wait_open = "Can't see the farm yet. Your partner needs to choose Open my farm. If they already did, check the address in Settings > Co-op."
 title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Open my farm with Play over Steam ticked. Or untick Play over Steam in Settings > Co-op and use their address."
 
+# Chat (MpChat.gml). chat_line: {} = the partner's name, then the message. chat_self: {} = your own message.
+chat_line              = "{}: {}"
+chat_self              = "You: {}"
+chat_off               = "Chat is off on this farm. The host can turn it on in Settings > Co-op."
+chat_alone             = "Can't chat: {} isn't connected."
+chat_long              = "Message not sent: keep it to {} characters."
+chat_char              = "Message not sent: it has characters chat can't show. Remove them and try again."
+chat_slow              = "Message not sent: you're sending too fast. Wait a few seconds."
+
 # Map pin of an active quest on the journal map; with more quests in the same place ({} = the first quest's name, then how many more)
 map_quest_more = "{} (+{})"
+
+# Title of the place list on the journal map (MpMapList.gml)
+map_places = "Places"
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
@@ -270,4 +285,5 @@ sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
 npc_sync3     = "Sync villagers"
 scene_solo    = "Allow Play alone"
+chat          = "Allow chat"
 diag_reports  = "Send diagnostic reports"

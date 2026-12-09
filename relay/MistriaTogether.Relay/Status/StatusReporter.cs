@@ -11,6 +11,9 @@ public sealed class StatusReporter
     int _peers;
     string? _detail;
 
+    /// <summary>Host: the key the bound partner's figure is filed under (Figure/FigureParts.cs), null while nobody is bound. Never a SteamID.</summary>
+    public volatile string? PeerKey;
+
     public StatusReporter(string mpDir) => _path = Path.Combine(mpDir, "mp_status.json");
 
     public void Set(string state, string role, int peers, string? detail = null)
@@ -44,6 +47,8 @@ public sealed class StatusReporter
             ["peers"] = _peers,
             ["detail"] = _detail,
         };
+        if (PeerKey is { } key)
+            obj["peer_key"] = key;
         try
         {
             var tmp = _path + ".tmp";

@@ -1,8 +1,9 @@
 #!/bin/bash
 # Checks a Windows net-part DLL (make win): hardening bits, import list, stack protector, CFG tables. Exit 1 on the first gap.
-# usage: check_hardening.sh <dll> <allowed-imports.txt> <obj dir>
+# usage: check_hardening.sh <dll> <allowed-imports.txt> <obj dir> [<expected DLL set>]   (the set: lower case, sorted, each followed by a
+# blank; default the net part's three, the loader in ../shim-windows passes "kernel32.dll ")
 set -u
-dll=$1; allowed=$2; objs=$3
+dll=$1; allowed=$2; objs=$3; want_dlls=${4:-bcrypt.dll kernel32.dll ws2_32.dll }
 fail() { echo "check-hardening-win: $*"; exit 1; }
 
 hdr=$(llvm-readobj --file-headers "$dll") || fail "cannot read $dll"
@@ -12,14 +13,14 @@ for f in IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE IMAGE_DLL_CHARACTERISTICS_HIGH_E
 done
 grep -Eq 'BaseRelocationTableRVA: 0x[0-9A-F]*[1-9A-F]' <<<"$hdr" || fail "no base relocations (DYNAMICBASE would be empty)"
 
-# only listed functions of the three allowed DLLs; allowed-imports.txt lines tagged "test" belong to the test programs only
+# only listed functions of the three allowed DLLs; allowed-imports.txt lines with a third word ("test", "install") are not the product's
 imps=$(llvm-readobj --coff-imports "$dll" | awk '/^ *Name: / {dll=$2} /^ *Symbol: / {print dll " " $2}')
 [ -n "$imps" ] || fail "no imports found"
-allow=$(grep -v '^#' "$allowed" | awk 'NF >= 2 && $3 != "test" {print tolower($1) " " $2}')
+allow=$(grep -v '^#' "$allowed" | awk 'NF == 2 {print tolower($1) " " $2}')
 bad=$(while read -r d fn; do d=${d%.dll}; grep -qxF "$(tr 'A-Z' 'a-z' <<<"$d") $fn" <<<"$allow" || echo "$d $fn"; done <<<"$imps")
 [ -z "$bad" ] || fail "imports not on the allowed list:"$'\n'"$bad"
 dlls=$(awk '{print tolower($1)}' <<<"$imps" | sort -u | tr '\n' ' ')
-[ "$dlls" = "bcrypt.dll kernel32.dll ws2_32.dll " ] || fail "unexpected DLL set: $dlls"
+[ "$dlls" = "$want_dlls" ] || fail "unexpected DLL set: $dlls"
 
 # /GS: the compiled code calls the cookie check; the load config names the cookie. CFG: function table, check and dispatch pointers
 llvm-nm -u "$objs"/*.obj | grep -q '__security_check_cookie' || fail "no stack protector in the objects"

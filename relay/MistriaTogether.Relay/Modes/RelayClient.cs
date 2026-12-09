@@ -2,6 +2,7 @@ using System.Text;
 using System.Threading.Channels;
 using MistriaTogether.Relay.Crash;
 using MistriaTogether.Relay.Diag;
+using MistriaTogether.Relay.Figure;
 using MistriaTogether.Relay.FileSystem;
 using MistriaTogether.Relay.Logging;
 using MistriaTogether.Relay.Models;
@@ -20,6 +21,7 @@ public sealed class RelayClient
     readonly CrashReporter? _crash; readonly DiagReporter? _diag; readonly CrashIntake _crashIntake = new();
     readonly SemaphoreSlim _writeLock = new(1, 1);
     readonly UpdateKit? _update;
+    readonly FigureOutbox _figures;
     volatile bool _stateSent; // the host knows our player id
     volatile bool _helloLogged; // the host's hello on this link
     volatile string _ownMod = ""; // "mver" of the last state we sent
@@ -39,6 +41,7 @@ public sealed class RelayClient
         _outPath = outPath;
         _remotePath = remotePath;
         _reporter = reporter;
+        _figures = new FigureOutbox(mpDir);
     }
 
     public async Task<int> RunAsync(CancellationToken ct)
@@ -162,12 +165,20 @@ public sealed class RelayClient
                 {
                     _crash?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
                     _diag?.TrySendPending(packet => RelayTransport.SendEncoded(peer, packet));
+                    _figures.Pump(packet => RelayTransport.SendEncoded(peer, packet)); // her figure for the host, one part every 250 ms
                 }
                 await outWatcher.WaitAsync(peer.ThrottlesStates, ct); // wakes when out.json changes, else after at most 100 ms
             }
-            catch (OperationCanceledException) { return; }
+            catch (OperationCanceledException) { break; }
             catch (Exception ex) { RelayLogger.Error($"[CLIENT] Send: {ex.Message}"); return; }
         }
+        // She leaves (role off, back to the title): what the game still handed over goes out before the link closes.
+        try
+        {
+            if (_stateSent && peer.IsConnected && _figures.Drain(packet => RelayTransport.SendEncoded(peer, packet)) > 0)
+                await Task.Delay(250, CancellationToken.None);
+        }
+        catch (Exception ex) { RelayLogger.Error($"[CLIENT] Last figure parts: {ex.Message}"); }
     }
 
     async Task ReceiveLoop(ChannelReader<RelayPacket> messages, UpdateTransfer? transfer, CancellationToken ct)

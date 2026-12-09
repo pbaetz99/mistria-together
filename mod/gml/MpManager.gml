@@ -11,6 +11,7 @@ global.mp_remote_data     = undefined;
 
 #macro MP_PF_LOG_MS 60000        // host logs the partner's perf figures this often
 #macro MP_BEAT_MS 500            // out.json is written at least this often, and only on a change in between (mp_write_state)
+#macro MP_PROF_BUCKETS 250      // mp_lab_prof counts tick costs in buckets of 100 us (the last one is "25 ms and more") for the 99th percentile (tests/lab/perf-lagen.sh)
 #macro MP_PATH_TICKS 6           // sync ticks of path history a write carries: it covers five ticks the partner's game missed
 #macro MP_PARTNER_STALE_MS 15000  // the relay resends the last out.json of a game that quit or crashed
 #macro MP_CLOCK_JUMP minutes(30) // the host's clock this far ahead of hers is a jump (both clocks run; at 3 min a day a beat is 4 min)
@@ -97,6 +98,16 @@ function mp_prof_add(_name, _us) {
     var _e = _p[$ _name];
     if (_e == undefined) { _e = [0, 0, 0]; _p[$ _name] = _e; }
     _e[0] += _us; _e[1]++; _e[2] = max(_e[2], _us);
+}
+
+// Lab profile: how many ticks cost [i*100, i*100+100) us, the last bucket everything above; taken and cleared by mp_lab_prof. A list of every
+// tick is too big for the debug agent's answer after about a minute, the counts stay small.
+function mp_prof_tick(_us) {
+    var _rt = __mt_runtime();
+    var _h  = _rt[$ "prof_tk"];
+    if (_h == undefined) { _h = array_create(MP_PROF_BUCKETS, 0); _rt.prof_tk = _h; }
+    var _i = min(floor(_us / 100), MP_PROF_BUCKETS - 1);
+    _h[_i] += 1;
 }
 
 function mp_timed(_name, _fn) {
@@ -293,6 +304,7 @@ function mp_out_fill(_s) {
     if _pf != undefined { _s.pf = _pf; }
     mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
+    mt_fhn_fill(_s); // how far her figure went out (fhr, fhe, fha), the host's request for it (fhq), see MpFarmhandNet.gml
 }
 
 // Is a write due? Only when the sig changed or MP_BEAT_MS passed since the last write (the heartbeat: "t" moves, the partner's
@@ -481,7 +493,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; global.mp_title_peer = undefined; mp_clk_hold(false); mt_lobby_run_peer(); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -504,6 +516,14 @@ function mp_read_state() {
     for (var i = 0; i < array_length(data.players); i++) {
         var _s = data.players[i];
         if string(_s[$ "player_id"]) == mp_client_id() || !mp_state_is_stale(_s) { array_push(players, _s); }
+    }
+    // A joiner who waits in the lobby on the title writes a state with the marker ti: it has no place, clock or calendar, so it is no partner
+    // (not for the day end, the bed, a scene, the ghost). Lab: mp_lab_nofilter = a build from before.
+    global.mp_title_peer = undefined;
+    if global[$ "mp_lab_nofilter"] != true {
+        var _sp = mt_lobby_split(players, mp_client_id());
+        players = _sp.game;
+        global.mp_title_peer = _sp.title;
     }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {

@@ -2048,6 +2048,21 @@ Nach jedem Schritt `lab.sh log <a|b> 300 | grep -E "\[MT\]|\[scene\]|failed|erro
 - Ergebnis 07.12.2026 (b48s-quests): vor 05e8428 FAIL (Fest-Quest wurde der Partnerin kopiert), danach PASS; siehe `runs/2026-12-07-b48s-quests.md`.
 - Ergebnis 08.12.2026 (s25): Fest-Quest bleibt persönlich (Zustand beider Seiten gemessen, kein Hinweis); die Fest-Quests selbst (Aufgabe 3) warten auf Tor E15.
 
+### S26-TC1 bis S26-TC6 Gemeinsame Zähler und Kronen-Abklingzeit (S26)
+- Hilfe: `mp_lab_qc <q> [n]` (Zähler), `mp_lab_qc_ev` (fremdes Ereignis einspeisen), `mp_lab_qtake <q> [cc]` (annehmen wie der Knopf am Brett: Kronen-Auftrag setzt die Abklingzeit auf 7),
+  `mp_lab_cc [n]` (Abklingzeit lesen, mit n setzen), `mp_lab_qstat <q>` (jetzt mit `cc`), `mp_lab_qreset <q>` auf beiden und dann etwa 6 s warten, bevor `qtake` kommt (sonst hat die Abfrage das Verschwinden nicht gesehen und schickt keinen Start).
+  Quest mit fünf Monstern: `malicious_mimics` (Ziel 5), mit zwanzig: `green_sapling_surprise`. Tageswechsel: Host `clock jump 25 55`, danach beide `Escape` und `e` abwechselnd, bis `cal` steigt (ein Aufstiegsfenster am Tagesende braucht `Escape`).
+- S26-TC1: a nimmt `malicious_mimics` an, b erhöht ihren Zähler um 3 (`mp_lab_qc malicious_mimics 3`), 6 s warten, Tageswechsel. Erwartet: vorher bei beiden `left 2`, nach dem Morgen bei beiden wieder `left 2` (nicht 5), b: `needed = cur + 2`.
+- S26-TC2: Beitrag beider addiert sich: `green_sapling_surprise`, b +8, a +7. Erwartet: `left 12`, dann `left 5` bei beiden; am Morgen `left 5`.
+- S26-TC3: Wiederbeitritt: b-Relay über die PID aus `b/relay.pid` beenden, 8 s warten, b +2 (offline), Relay neu starten, 25 s warten. Erwartet: `left` vorher 5, danach 3 bei beiden (ihr Zuwachs zählt einmal, nicht doppelt).
+- S26-TC4: fremde Werte auf b (`mp_lab_qc_ev q 0 <key> -999999 <left>`): `left` 999 und 1000000000000 ergeben `left 5` (Ziel), -1, falscher Schlüssel, falsche Etappe ändern nichts.
+- S26-TC5: fremde Werte auf a (`… <d> -999999`): `d` -5, 0, falscher Schlüssel, falsche Etappe, unbekannte Quest ändern nichts; `d` 1 senkt `left` um 1; `d` 100000 setzt `left` auf 0 (nie darunter), b folgt.
+- S26-TC6: Kronen-Abklingzeit für beide: beide `mp_lab_cc 0`. (a) b nimmt `crown_request_crops` mit `mp_lab_qtake` an, 5 s warten: `mp_lab_cc` auf a UND b = 7. (b) a nimmt `crown_request_monster_materials` an: b = 7. (c) Gegenprobe: a nimmt `malicious_mimics` oder `request_for_wood` an: beide bleiben 0.
+- FQ2 (Fortschritt der Joinerin aus dem Alleinspiel): a nimmt `request_for_berries_gold` an, b-Relay beenden, b gibt ab (`mp_lab_give wild_berries 5`, `mp_lab_qturnin`), Relay neu starten, 30 s warten. Erwartet: Quest bei a erledigt, Gold gleich.
+- S26-FH (Review-Nachlauf, Figur nach der Weltkopie): `mp_lab_fh_on true` auf b, Figurdatei mit 8 Erlegten (`monsters_killed: {mimic: 8}`, Datei im Datenordner von b), `malicious_mimics` aktiv bei beiden (`left 5`, b `cur 0`). `mp_lab_fh_feed <datei> true known <ep> "" malicious_mimics mimic_needed 5` auf b (läuft wie `mp_world_apply`: `mp_world_apply_figure`). Erwartet: b `cur 8 needed 13 left 5`, a unverändert (`left 5`). Ohne die Nachführung: b `cur 8 needed 5 left 0` (Quest sähe erfüllt aus).
+- Grenze: Hat die Joinerin im Alleinspiel erlegt und das Spiel wurde danach neu gestartet, zählt dieser Zuwachs nicht für den gemeinsamen Zähler (die Weltkopie setzt ihre Basis neu); nie doppelt. Ein Offline-Zuwachs im selben Spielprozess (Relay-Neustart, TC3) zählt einmal, auch wenn danach eine Weltkopie kommt (Ereignis wird vor der Kopie nachgeliefert).
+- Ergebnis 08.12.2026 (Labor 5, Spur s26, zwei echte Spiele): TC6 vor der Änderung rot (a nahm an, b `cc` null; Foto `rot-tc6-a-vor-fix.png`), danach (a), (b), (c) grün; TC1 bis TC5 grün, FQ2 grün. Bericht `runs/2026-12-08-s26.md`.
+
 ### TR1 bis TR4 Offenes Abgabefenster, Partner rückt die Quest weiter (S25)
 - Hilfe: `mp_lab_qopen <q>` hält das lebende Quest-Objekt wie ein offenes Abgabefenster, `mp_lab_qclick` löst später die Abgabe darauf aus, `mp_lab_qstat <q>` liest Gold, Etappe, aktiv, erledigt.
 - TR1: Quest mit zwei Etappen aktiv. b öffnet (`qopen`), a gibt Etappe 0 ab, b klickt (`qclick`). Erwartet: Etappe 1 bleibt Etappe 1, nichts wird übersprungen, kein Fenster „abgeschlossen“, Probe `quest_stale` 1.
@@ -2285,6 +2300,24 @@ Die Fälle HS1 bis HS20 und ihre Vorgaben stehen in `docs/PLAN-HOSTSAVE.md` (Abs
 - Schritte: Stand mit `.fh.json` und `.fh.1.json` (nach HS9) sichern (SHA-256), `assets.zip` des Labors durch die Kopie ohne Mod ersetzen, Spiel starten, Continue; danach `assets.zip` des Mods zurück.
 - Erwartet: Titel ohne Co-op-Eintrag, der Stand lädt, das Spiel läuft; alle Beidateien danach byte-gleich (SHA-256 vor und nach). Das Original-`assets.zip` nur zurückspielen, wenn der Hash vorher notiert ist.
 
+### HS4 bis HS7, HS10, HS17 über den Transport (S49-2a, Paketart 6)
+Beide Spiele laufen, a = Host, b = Joinerin, `farmhand` auf beiden an (`mmapi.py <a|b> mp_lab_fh_on true`, dann neu beitreten). Zustand: `mp_lab_fh2_state` (Host: `got`, `bad`, `why`, `max`, `seen`, `q`; Joinerin: `rev`, `ep4`, `fq`, `fa`). Abgelegte Figur des Hosts als Datei: `mp_lab_fh2_dump <pfad im Datenordner von a>`, Vergleich auf b mit `mp_lab_fh_same <pfad> ""`. Das Spiel schreibt nur in seinen eigenen Datenordner.
+- HS4: b steht vor einer Truhe (`mp_lab_stand <cx> <cy>`, `w`, `e`), Gegenstand per Maus in den Beutel, 1 s später `kill -9` auf Spiel und Relay von b (genaue PIDs). Erwartet: `got` des Hosts stieg um das Paar, Gegenstand in der abgelegten Figur und nicht in der Truhe; nach dem Wiederbeitritt genau einmal bei ihr.
+- HS5: Host mitten am Tag `kill -9`, beide neu. Erwartet: ihre Figur gleich der Figur-Datei des letzten Host-Stands, nichts doppelt.
+- HS6: Host schläft zuerst, dann b. Erwartet: "Waiting for …" beim Host, bis `seen` ihren `fhr` erreicht; nach dem Nachtspeicher `.fh.json` neu und `.fh.1.json` = Vornacht; nach `morn` nur `.fh.json` ersetzt (SHA-256 je Sekunde mitschreiben), Fingerabdruck = Nachtstand.
+- HS7: Host speichert am Tagebuch (Nachttisch) oder `mp_lab_fh2_journal`. Erwartet: `q` steigt, ihr `fa` folgt, Figur-Datei des Stands gleich ihrem Beutel.
+- HS10: auf b `mp_lab_fh2_forge <art>` mit epoch, rev, section, type, item, slots, big. Erwartet: `bad` steigt, `why` nennt den Grund, `got` und die Prüfsumme der abgelegten Figur bleiben; big verlässt ihr Relay nicht.
+- HS17: b nimmt etwas aus der Truhe, Host-Spiel `kill -9` (Relay des Hosts bleibt), Host neu und Continue. Erwartet: neue `ep4` beim Host, b fordert die Weltkopie an und hat danach die Figur des Host-Stands (Fenster bei b vorher schließen), Gegenstand nur in der Truhe, alte Teile `why` = "epoch", `seen` nicht über `max`.
+- Ergebnis 08.12.2026: alle grün, HS17 nach zwei Korrekturen. Zahlen in `tests/lab/runs/2026-12-08-s49-2a.md`.
+- Nachlauf 08.12.2026 (nach den Reviews): HS4 mit zwei Zeitpunkten fahren. Erst prüfen, dass der Griff ankam (Truhe beim Host ohne den Stapel), dann ablegen, dann `kill -9` nach 0,3 s und nach 1,5 s. 0,3 s: Verlust (nur der Beutel kam an), bekannte Grenze; 1,5 s: grün. HS6 auch mit "Host zuerst" fahren (nur a drückt weiter, b bleibt 15 s auf dem Tagesende-Bild): der Morgenstand ersetzt die neueste Generation genau einmal. HS7 mit Zeitablauf: Relay von b mit `kill -STOP` 3,5 s anhalten, dann `kill -CONT`; die Datei des Stands wird einmal ersetzt ("late answer written" im Mod-Log). Vor jedem Klick in die Truhe den Mauszeiger auf eine leere Stelle legen.
+- Zweiter Nachlauf 08.12.2026: Zustand zeigt zusätzlich `bound` (Host), `out`, `lost`, `again` (Joinerin) und `fhg` (was der Host genommen hat). Nie zwei Aufrufer zugleich am Debug-Agenten einer Instanz.
+- HS4b Ablegen in die Truhe: b hat einen Stapel, den es in der Truhe schon gibt, Truhe offen, Klick auf die Schnellablage (erster Knopf über dem Beutel, 1216 154), `kill -9` auf Spiel und Relay von b nach 0,3 bis 0,9 s, wieder beitreten. Erwartet: Summe aus ihrem Beutel und der Truhe wie vorher (entweder kam nichts an oder alles). Der Zustand "Truhe geändert, Paar noch nicht abgelegt" (`pend` wahr) dauert bis 0,35 s; ein Abbruch darin verdoppelt (bekannte Grenze, Bedingung f im MODLOG). Nachstellen: Relay von b mit `kill -STOP` anhalten, Schnellablage, `fh_out.json` von b löschen, `kill -CONT`, nach 1,5 s Spiel und Relay von b beenden.
+- HS4c verworfenes Teil: Relay von b mit `kill -STOP` anhalten, `mp_lab_give` und `mp_lab_fh2_flush ""` auf b, `fh_out.json` von b löschen, `kill -CONT`. Erwartet: `out` von b steigt um 2, `got` des Hosts nicht; nach 5 bis 8 s `again` 1, alle 9 Abschnitte reisen neu, die abgelegte Figur hat den Gegenstand.
+- HS6 mit spätem Morgen: nur a drückt weiter, b bleibt über 60 s auf dem Tagesende-Bild. Erwartet: `.fh.json` des Nachtstands bleibt, wie das Speichern sie schrieb (`morn` bleibt falsch); kommt b binnen 60 s, wird sie einmal ersetzt.
+- HS10 zusätzlich `mp_lab_fh2_forge jump` (gültiges Teil mit Höchstzähler): `why` = "counter", `max` und `seen` bleiben, das nächste ehrliche Teil wird abgelegt.
+- HS4 nach einem Abbruch zwischen Beutel und Werten (`pend` wahr beim Host): nach dem Wiederbeitritt `bad` unverändert und die abgelegte Figur gleich ihrem Beutel (ihr Zähler beginnt über dem liegengebliebenen Beutel).
+- Ergebnis zweiter Nachlauf: grün; Zahlen in `tests/lab/runs/2026-12-08-s49-2a.md`, Abschnitt "Zweiter Nachlauf".
+
 ## Fest-Quests persönlich (S25 Aufgabe 3, Tor E15; Zweig v6/s25-fest, Labor 7)
 Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nichts davon wird gesendet oder übernommen: kein `p_qs`/`p_qg`/`p_qd`/`p_ql`/`p_qc`, keine Hinweise, keine Quest-Fakten (`quest_<q>_in_progress`, `quest_<q>_complete`), und die Weltkopie der Joinerin lässt ihre Fest-Quests (laufend und erledigt) stehen und bringt die des Hosts nicht mit. Quest: `the_spring_festival` (zwei Etappen, Zähler `spring_festival` je Spielerin). Beide Spiele laufen, a = Host, b = Joinerin; Zustand mit `mmapi.py <a|b> mp_lab_qstat the_spring_festival` und `mp_lab_fact quest_the_spring_festival_complete`.
 ### FQ1 Host schläft zuerst (Tagesende des Hosts)
@@ -2310,6 +2343,31 @@ Regel: Eine Fest-Quest (`mp_ql_is_festival`) gehört jeder Spielerin allein. Nic
 ### FQ5 Wiedereintritt der Joinerin am Festtag (offen, Review-Befund 6)
 - Schritte: Joinerin hat am Festtag ihre Fest-Quest laufend, verlässt die Sitzung und tritt wieder bei (Weltkopie, Figur im Host-Stand S49).
 - Erwartet: ihre Fest-Quest steht danach auf ihrer Etappe (nicht zurückgesetzt, nicht die des Hosts). Die Figur im Host-Stand trägt kein Questbuch; der temporäre Stand der Joinerin hält die Fest-Quest. Nicht gelaufen; mit dem offenen Fall „Laden über den Titel“ nachholen.
+
+## Messlatte (S06, Zweig v6/s06-messlatte): `tests/lab/inv.sh` und `tests/lab/perf-lagen.sh`
+
+Beide laufen mit der Laborumgebung (`MISTRIA_LAB`, `MISTRIA_LAB_HOME`, `MISTRIA_GAME`, `MISTRIA_LAB_PORT`, `MISTRIA_RELAY`) in jedem Labor; vorher das Labor sichern (`inv.sh --lab` ändert Stände und `assets.zip` des Labors, Letzteres stellt es mit SHA-256-Prüfung selbst zurück; `perf-lagen.sh` legt Spielstände an und verschiebt Zeit und Tag).
+`MISTRIA_RELAY` ist das Relay, das der Lauf misst: aus dem Baum bauen (`dotnet build relay/MistriaTogether.Relay -c Release -p:UseSharedCompilation=false`), nicht ein altes aus der `env.sh`. Der Bericht von `perf-lagen.sh` nennt Commit, Mod-Version, ob der Mod im Labor dem Baum gleicht und das Relay (Name, SHA-256).
+Offline-Tests der Urteilsteile: `python3 -I tests/lab/test_inv_check.py` (mit `labguard.sh`), `python3 -I tests/lab/test_perf_lagen.py` (auch über `inv.sh --selftest` bzw. `perf-lagen.sh --selftest`).
+Regeln: Immer nur EIN Lauf je Labor. Ein zweiter Lauf, während ein erster noch läuft (auch ein hängengebliebener, `pgrep -af perf-lagen` prüfen), schickt die Figur mitten in die Lage des anderen; die Befunde-Spalte fängt das als "Ort nicht erreicht" ab, die Zahlen sind dann wertlos. Skripte in den Hintergrund nur als eigener Prozess, nicht als `&` in einer Shell, die endet.
+
+### INV Invarianten-Lauf (`tests/lab/inv.sh [--lab] [--tree <Baum>] [--quick]`)
+- Ohne `--lab`: I1 `tools/gmlcheck.sh`, I2 `dotnet test` (relay), I3 `make -C native/net test tsan fuzz-smoke` (`--quick`: nur `make test`).
+- Mit `--lab` zuerst `labguard.sh` (Plan I6): alle fünf Variablen gesetzt, das Labor liegt unter `$HOME/.cache/mistria-lab*`, Spielordner nach Auflösung von Links im Labor, Port nicht 7777; sonst Abbruch mit Exit 2, bevor etwas angefasst wird. Dann (baut den Mod ins Labor, startet a und b mit `tools/lab-up.sh`, stoppt sie am Ende):
+  - I9-K1 Rollen host/join, beide verbunden. I9-K2 b geht und tritt wieder bei: genau eine Weltkopie angekommen, `mp_apply_world` weg, `adopted`. I9-K3 b läuft 1,5 s (Zelle ändert sich), ihr Abbild bei a wandert. I9-K4 Esc öffnet das Menü (`pause` ungleich 0), Esc schließt es. I9-K5 Szene `the_unusual_tree_pt_1` (SW9): a löst aus, beide spielen sie, Überspringen, danach bei beiden im Verlauf.
+  - I9-K1 setzt die Rollen über den Debug-Agenten, nicht über den Titel (Plan: "Beitritt über den Titel"). Offen: der Titel-Ablauf (Co-op, Join a farm, Lobby) wird in S51 umgebaut (B2: Titelkanal), ein Klickpfad dafür würde mit dem nächsten Merge brechen; TC9 (Klickpfad "Join a farm") ist in TESTS.md selbst noch offen. Er gehört in die Fälle LB1 ff. von S51.
+  - INV-SOLO (I4): beide Rolle off, `mp_lab_prof` 12 s: nur `f_chests`, `f_pre`, `f_role` laufen (`mt_frame` kehrt danach zurück), beide Profile müssen `f_role` enthalten (sonst lief die Schleife nicht, kein falsches Grün bei stummem Agenten), `out.json` unverändert, ein Speichern in der Zeit übt den Haken `save.game_saving` ohne Rolle (die Beidatei schreibt er auch in Solo, mit "keine Figuren", MpFarmhand.gml:989: Absicht, kein Solo-Kriterium; ein erster Entwurf des Falls hielt sie für einen Fund und wurde deshalb verworfen); danach Rollen zurück und verbunden. Nicht geprüft: die Haken (Guards, Filter) einzeln; ein frischer Solo-Start ohne je eine Sitzung.
+  - INV-ERROR: keine neue Fehlerzeile in `log.txt`, `mmapi.log`, `relay.out` (müssen vorhanden sein: eine fehlende Datei ist ein Befund) und im Modprotokoll von a und b; gezählt werden `ERROR`, `FATAL`, `panicked at`, `Unhandled exception`, `Traceback` und die gefangenen Fehler des Mods (`[MT] ... failed:`, `... error:`, `... exception`); dazu müssen die Fehlerzähler des Mods (`mp_lab_ver`, `errs`) leer sein. Erlaubt ist nur `steam.rs:46` (das Labor hat kein Steam).
+  - INV-NOMOD (I5): Beidatei durch `mp_lab_fh_on true` und Speichern (gezählt wird nur, was dieses Speichern neu angelegt hat; der Schalter geht danach wieder aus), beide Spiele aus, SHA-256 der Stände und Beidateien, `assets.zip` gegen die Kopie ohne Mod (`assets.bak.zip`), Start, Continue (Titel ohne Co-op-Eintrag: Klick bei y 340 statt 294). Erwartet: Stand lädt (`Finished load` im Log), Spiel lebt, der MMAPI-Debug-Agent antwortet nicht, keine ERROR-Zeile, Hashes vorher = nachher; `assets.zip` danach SHA-256-gleich zurück, die Kopie mit Mod wird dann gelöscht. Bis dahin steht ihr Pfad in `$MISTRIA_LAB/INV-ASSETS-TAUSCH` (Rettung nach hartem Abbruch: darüber `assets.zip` zurückkopieren).
+- Rote Gegenproben der Urteile: Offline in den Tests; an echten Daten: `inv_check.py solo` auf ein Profil einer Rolle-an-Lage nennt viele Jobs (rot), auf ein leeres, kaputtes oder `f_role`-loses Profil ebenfalls rot (vorher ein Traceback ohne Ausgabe und damit PASS); `inv_check.py errors` auf ein Log mit eingestreutem ERROR oder `[MT] ... failed:` meldet die Zeile, auf eine fehlende Datei ebenfalls; `labguard.sh` weist den echten Steam-Spielordner ab.
+
+### PERF Lagen (`tests/lab/perf-lagen.sh [--lagen a,b] [--seconds N] [--ignore-gate]`)
+- Regel: nie die Spielkonsole (`lab.sh cmd`) aus einem Messskript benutzen; sie bleibt nach Befehlen, die ein Menü öffnen, offen, und jede spätere Taste landet in ihrer Eingabezeile. Es gibt dafür `mp_lab_clock_jump`, `mp_lab_shop`, `mp_lab_mine_enter`, `mp_lab_monster`, `mp_lab_god`, `mp_lab_goto_name`, `mp_lab_at`, `mp_lab_find_field`, `mp_lab_tool_cycle`, `mp_lab_ver` (MpLab.gml). Und: `mp_lab_clock_stop true <Sekunden>` setzt die Uhr hart und zerstört die Tageszeit des Labors (das Labor lief danach mit Uhr über 26 h); `perf-lagen.sh` stoppt die Uhren nur und springt mit `mp_lab_clock_jump` (nur vorwärts).
+- Misst bei b (Joinerin, K3) und a: Tick-Mittel, 99. Perzentil (aus der Zählung `tick_hist` des Mods, Stufen zu 100 µs), Tick-Maximum, Bild-Maximum, drei teuerste Jobs (`mp_lab_prof`; die Behälter `t_tick`, `read_state`, `write_state`, `scan_grid`, `t_progress`, `t_world`, `t_marriage` stehen in einer eigenen Spalte), dazu Last, verfügbaren Speicher, Auslagerung. Bricht ab (Exit 3), wenn die Auslagerung über null liegt oder mehr als zwei weitere Labore aktiv sind: Spielprozesse anderer Labore (Linux über `XDG_DATA_HOME`, Wine/Proton über Präfix oder je Prozess), die Windows-VM (qemu), Fuzz- oder TSan-Läufe. `PERF_MAX_SWAP_KB` und `PERF_MAX_OTHER_LABS` dürfen nur senken; höhere Werte machen den Lauf "NICHT VERGLEICHBAR". Auslagerung während der Lagen (Seiten ausgelagert oder Swap am Lagenende über null) macht ihn ebenfalls "NICHT VERGLEICHBAR".
+- Aufbau-Prüfung je Lage (Sollwerte im Skript: `PLACE_`, `PAUSE_`, `MINOK_`): Ort am Ende (`mp_lab_at`), Pause (laufend, offen, egal) und wirksame Aktionen (werkzeug: Ernten, mindestens die halbe Sekundenzahl der Lage, wenigstens 10, nach einem Vorlauf, der das Feld mit mindestens 20 Pflanzen besät (mit 0,4 s Pause je Kachel: dichter säen nur 3 von 8 Aufrufen); mine: Fledermäuse; speichern: Stände; beitritt: wieder Joinerin und `adopted`; tageswechsel: Spielzeit über 18 Stunden weiter, Uhr am Vormittag). Weicht eine Lage ab, steht sie mit Befund im Bericht, der Lauf heißt "UNGÜLTIG" und endet mit Exit 4; fehlende Daten, ein Aufbau-Fehler oder ein stummer Agent zählen genauso. Offene Lagen (fest) stehen als "unvollständig" im Kopf.
+- Lagen: hof, stadt (Uhr 11 bis 14 Uhr, Dorfbewohner-Sync bei a und b an, b mitten in der Stadt, kleines Rechteck; der Südrand führt zum Hof zurück, im Nordosten liegt ein Szenenauslöser), werkzeug (b steht, wo die meisten Kacheln hackbar sind; je Kachel Gießen, Reifen, Ernten, Säen im Kreis, damit jeder Durchgang den Zustand ändert), menue (30 s), laden (`mp_lab_shop hayden`), szene (SW9), wasser (Näherung: Strand), mine (Näherung: Mine, alle 6 s eine Fledermaus, Laufen, unverwundbar), fest (offen: kein Festtag-Aufbau im Labor bekannt), tageswechsel (Host springt mit `mp_lab_clock_jump 25 58`, mindestens 90 s Fenster), beitritt (Rolle off und join), speichern (`mp_lab_save_here`, legt je Aufruf einen Stand an; Labor danach zurückspielen).
+- E21: "kein Tick über 8 ms" gilt nicht für tageswechsel und beitritt (Plan: außerhalb von Laden und Tageswechsel; "Laden" als Weltkopie laden gelesen, Annahme).
+- Bericht: `tests/lab/runs/<datum>-perf.md` (ein zweiter Lauf am selben Tag bekommt `-2`). K3 rot = Mittel bei b über 2 ms (Exit 1); p99 unter 4 ms und Maximum unter 8 ms stehen als E21 daneben.
 
 ## Regeln des Hosts (S51 Paket B1; Zweig v6/s51-lobby, Labor 3, Port 7780, Lauf 08.12.2026)
 Hilfen (MMAPI): `mp_lab_lobby` (Regeln hier, eigene und kopierte, Automat, gesendeter Block, Block des Partners roh und gelesen), `mp_lab_lobby_do rule <Schlüssel> <Wert>` (Host: wie die Zeile im Co-op-Reiter), `noblock true|state|false` (Verhalten eines älteren Hosts: true ohne Block und ohne Regeln im Kopf der Weltkopie, state nur ohne Block im Zustand), `fake <json>` (feindlicher Block, `"@big"` = 8192 Zeichen), `clear`; `mp_lab_scene_rule on|off` setzt jetzt die Regel des Hosts (nur als Host), ohne Argument liest es. Lauf: `tests/lab/runs/2026-12-08-s51.md`, Fotos `docs/v6/s51/`.
@@ -2360,6 +2418,122 @@ Hilfen (MMAPI): `mp_lab_lobby` (Regeln hier, eigene und kopierte, Automat, gesen
 - Erwartet: Host weg mitten in der Sitzung: b behält die Regeln seines letzten Blocks (`rule`, `scene_rule` an, „Play alone“ bleibt möglich). Neuer Beitritt ohne Host (kein Block je gelesen): `copy` leer, Vorgaben, `scene_rule` aus. Beides ist die Regel aus `docs/PLAN-LOBBY.md` 4.2; offline: `tests/gml/lobbyrun.test.js`.
 - Ergebnis 08.12.2026 (Labor 3, zwei echte Spiele): grün. Host weg: `partner_read` leer, `rule` und `scene_rule` bleiben an, `copy` = Regeln des Hosts. Rolle aus/join ohne Host: Automat `seek`, `copy` leer, `scene_rule` aus.
 - Nachlauf 08.12.2026 (LS1, LS2, LS4, LS5, LS8 auf dem Stand nach dem Review): grün. LS1 mit eigener Konfig von b beide Regeln aus, Host an: `rule` und `scene_rule` an. LS2 Wert bei der ersten Messung da, `seen` 3 = `seq` 3. LS4 vier feindliche Blöcke (Typen, `@big`, `"@@nan$$"`/`"@@infinity$$"`, `seq` -5, Liste als Regeln): nur Gültiges übernommen, keine neue Fehlerzeile bei b. LS5: Weltkopie nach `mp_lab_resync` angenommen, Log „rules from the world copy: npc=true scene_solo=true“, `sid` passt (Fenster „I overslept…“ vorher mit e schließen). LS8: Haken an, Notiz „Paused: the host's villager sync has stopped.“ (`ls8-joiner-coop-tab-paused-final.png`). I9 (teilweise): Beitritt über Rolle und Relay, Weltkopie einmal, Menü, Szene `repair_the_bridge_pt_2` auf beiden je einmal („starts on both“), keine ERROR-Zeile in beiden Logs. Kosten (Mittelwert in Mikrosekunden, 40 s, Labor 3, ein Lauf je Stand, release/1.0 `0ee298c` gegen Zweig): a `read_state` 100 gegen 103, `write_state` 119 gegen 144; b `read_state` 139 gegen 187, `write_state` 108 gegen 124, `t_tick` 297 gegen 349 (a: 387 gegen 361). Bei 20 Takten je Sekunde unter 0,1 Prozent eines Bildes, im Rauschen der Einzelläufe; keine Zwischenspeicherung gebaut.
+
+## Kanal auf dem Titel (S51 Paket B2; Zweig v6/s51-b2-titelkanal, Labor 4, Port 7781, Lauf 08.12.2026)
+Der Titel hat keinen MMAPI-Debug-Agenten (er steppt im Spiel). Die Laborhelfer für den Titel laufen deshalb über eine Datei: `lab_title.json` im `momi_mp`-Ordner, einmal je Sekunde vom Titel-Takt gelesen, Antwort in `lab_title_out.json` (`op`: `title host|join|off`, `noblock <bool>`, `role join`, `dump`); Aufruf `s51b2-t.sh <a|b> <op> [a]` im Laborordner. In der Welt: `mp_lab_lobby_do title|nofilter` und `mp_lab_lobby` (neu: `title_peer`, `has_partner`, `partner_title`, `gates` mit `day_end`, `bed`, `connected`, `ghosts`, `errs`). Lauf: `tests/lab/runs/2026-12-08-s51-b2.md`, Fotos `docs/v6/s51-b2/`.
+
+### LB8 Joinerin sitzt auf dem Titel, der Host in der Welt schläft
+- Schritte: a Continue und Host, b Rolle join, Relay, bleibt auf dem Titel; `title join` bei b. a: `nofilter true` (Stand vor dem Filter), dann `nofilter false`. Danach in der Welt `clock jump 25 55`, im Bett schlafen, Tageswechsel.
+- Erwartet: `global.mp_partner` bei a bleibt leer, Tagesende und Bett frei, kein Geist, keine Fehlerzeile.
+- Ergebnis 08.12.2026: rot mit `nofilter` (Stand von vor B2): `has_partner` true (Titel-Zustand von b), `connected` true, `day_end` false, `bed` false, drei Fehlerzeilen „progress ghost failed: no such field location_id“. Grün mit Filter: `has_partner` false, `title_peer` gefüllt, `day_end` true, `bed` true, `connected` false, `errs` leer. Echter Tageswechsel bei a mit b etwa fünf Minuten auf dem Titel: das Bett zeigt das Fenster des Spiels „Go to sleep?“ (nicht das „Waiting“ des Mods, `lb8-host-bed-vanilla-popup-joiner-on-title.png`), Schlafen, `cal` 2073600 auf 2160000 in 12 s, kein Warten. Szenen-Warten nur mittelbar: Es hängt an `global.mp_partner`, das leer ist (keine echte Szene gelaufen).
+
+### LB7 Gemischte Versionen
+- Schritte: (1) a `noblock true` vor dem Relay (alter Host: kein Block, kein `sid` im Kopf), b `title join`. (2) a neu, b `noblock true` und `title join` (alte Joinerin).
+- Erwartet: wie PLAN-LOBBY 1.5, keine Fehlerzeile.
+- Ergebnis 08.12.2026: grün. (1) b bleibt `seek` (nach dem Nachlauf B2: `legacy`, sobald sie den Zustand des Hosts ohne Block liest), `out.json` entsteht nicht, bei a `has_partner` false, `title_peer` leer, `errs` leer. (2) b schreibt nichts, a ebenso unberührt. Ein alter Partner in der Welt kann den Titel-Zustand nicht sehen (nur ein neuer Host bekommt einen); was geschähe, zeigt das rote LB8.
+
+### TT1 Titel gegen Titel (Nachlauf B2)
+- Schritte: beide Spiele auf dem Titel, a `role host` und `title host`, b `role join` und `title join` (`lab_title.json`), Relays an.
+- Erwartet: b liest den Block von a und geht von `seek` nach `gather`; a geht von `alone` nach `gather` (`here`).
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Relay von vorher (a `alone`, b `seek`, nach 12 s unverändert, `remote.json` von b leer); grün mit der Änderung in `RelayHost.PushToAll`: a `gather` mit `here`, b `gather` (`sid` des Hosts), `out.json` von b 123 Byte, `remote.json` von b mit dem Titel-Block des Hosts, nach 14 s.
+
+### LB7c Alte Joinerin in der Welt, neuer Host auf dem Titel (Nachlauf B2)
+- Schritte: b in der Welt mit `noblock true` und `nofilter true` (Stand von vorher), a Titel-Lobby, Relays an.
+- Erwartet: b zählt a nicht als Partner (Bett und Tagesende frei), keine Fehlerzeilen ohne Ende.
+- Ergebnis 08.12.2026 (Labor 5): rot mit dem Mod von `458b834`: `has_partner` wahr, `partner_title` wahr, Bett und Tagesende gesperrt, 687 Fehlerzeilen „progress ghost“ nach 25 s und weiter steigend. Grün mit `mt_lobby_peer_is_old`: a schreibt vier Zustände, bevor der erste Zustand von b gelesen ist, dann nichts mehr; b sieht a bis zur Stale-Zeit (15 s), 302 Fehlerzeilen, danach `has_partner` falsch, Bett und Tagesende frei, die Zahl steigt nicht mehr. Grenze: bis zu 15 s Sicht, ein Rückruf ist über das Relay nicht möglich.
+
+### TK1 Der Gruß (Fund B2)
+- Schritte: neuer Host in der Welt, b auf dem Titel mit `title join`, Relay verbunden, b hat noch nie geschrieben.
+- Erwartet: b liest den Block des Hosts und wechselt von `seek` nach `run`.
+- Ergebnis 08.12.2026: grün. b `seek` → `run`, `sid` = die des Hosts, `seen` = `seq`; `out.json` von b 124 bis 140 Byte (`ti`, `lb`), 20 ms für das Lesen des Kopfes der Kopie (1,1 MB), einmal je Kopie. Ohne den Gruß wäre es nie passiert: das Relay des Hosts schickt Zustände nur an eine Sitzung, die schon einen gesendet hat (Messung: `remote.json` von b blieb bei der Datei vom Vortag).
+
+### Rückfall B2 (Labor 4, beide Spiele in der Welt, Konfig von b: beide Regeln aus)
+- LS1 grün (b `rule` an, `own` aus, `copy` vom Host). LS2 grün (vier Umschaltungen, jedes Mal bei der ersten Messung nach 1 s `seen` = `seq`). LS7 grün (Regel aus: 30 s ohne Fenster; an: Fenster; „Play alone“: `solo` bei b, Szene `repair_the_bridge_pt_2` nur bei b: „Running mist scene“ b 1, a 0, `seen` und `fact` 1 auf beiden). Rauchtest I9: Beitritt über Rolle und Relay (nicht über die Titel-Knöpfe), Weltkopie angenommen (zweimal; auf `bbff798` ohne B2 ebenso, Stand des Labors einen Tag zurück), Laufen (`tx` 100 → 118), Menü, eine Szene, keine neue ERROR-Zeile (nur `steam.rs:46`), kein `[MT] progress`.
+
+Review B2 (08.12.2026): `lab_title.json` wird nur gelesen, wenn `debug_enabled` im Spiel gesetzt ist (offline `tests/gml/labtitle.test.js`: ohne Schalter weder lesen noch ausführen noch löschen; mit Schalter wird die Datei vor dem Parsen gelöscht). Im Spiel ohne Schalter nicht gefahren und im Labor nicht fahrbar: das Labor steuert über den Debug-Agenten, der denselben Schalter braucht (`tools/lab.sh start` setzt `debug_enabled`); belegt nur offline und durch den Code.
+
+## S15 Windows-VM: Setup, Prüfen, Reparieren, Rückbau (Stand 08.12.2026)
+
+Alle Fälle: **nicht gelaufen, VM** (Windows-VM belegt, Skripte `Setup.ps1`, `Setup-Shim.ps1`, „Koop reparieren“ und `Update-Einbauen.bat` noch nicht angepasst). Vorgabe für den Lauf: frische VM-Sicherung, Spiel einmal gestartet, Spiel geschlossen. Abnahme je Fall: spielbarer Zustand (Koop, oder solo mit klarem Hinweis), nie ein Spiel, das nicht startet. Linux-Gegenstück: `tests/tools/test_setup_linux.sh` (grün).
+
+### W1 Install
+- Schritte: `Setup.bat` im entpackten Paket. Danach Spiel starten, Koop-Menü öffnen.
+- Erwartet: Original-DLL als `steam_api64_orig.dll` gesichert, Proxy und Netzteil liegen da, altes Relay aus dem Autostart genommen (Datei bleibt, Tor E3), Importprüfung der EXE gegen `native/expected-imports.txt` grün, `shim_state` der laufenden pid zeigt `net=up`.
+- Ergebnis: nicht gelaufen, VM.
+
+### W2 Install wiederholt
+- Schritte: `Setup.bat` ein zweites Mal.
+- Erwartet: keine Änderung an Dateien, Original nicht ein zweites Mal „gesichert“ (Proxy nicht als Original).
+- Ergebnis: nicht gelaufen, VM.
+
+### W3 Check
+- Schritte: `Setup-Shim.ps1 -Action Check` bei heilem Einbau, dann nach Löschen des Proxys.
+- Erwartet: heil: „in Ordnung“, Ausgang 0; Proxy fehlt: klare Meldung mit „Koop reparieren“, Ausgang ungleich 0, Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W4 Repair („Koop reparieren“, `-Action Check -Repair`)
+- Schritte: „Dateien überprüfen“ in Steam (legt die Original-DLL zurück), Spiel starten (solo, Hinweis aus dem Mod), „Koop reparieren“ doppelklicken, Spiel starten.
+- Erwartet: Hinweis „Der Koop-Teil fehlt …“ im Mod; nach der Reparatur Proxy wieder da, `net=up`, Koop geht. Ohne `steam_api64_orig.dll` aber mit bekanntem Original: Reparatur baut aus dem Original neu.
+- Ergebnis: nicht gelaufen, VM.
+
+### W5 Uninstall
+- Schritte: `Uninstall.bat`; danach Dateivergleich mit dem Stand vor W1.
+- Erwartet: Original-DLL zurück (SHA gleich `known-originals.txt`), Proxy, `net\`, `.mpold` und Marker weg; Spiel startet solo. Notweg ohne Skript: „Dateien überprüfen“.
+- Ergebnis: nicht gelaufen, VM.
+
+### W6 Smart App Control 0 (aus)
+- Schritte: Registrierungswert `VerifiedAndReputablePolicyState` = 0 nachstellen, W1.
+- Erwartet: Install ohne Rückfrage.
+- Ergebnis: nicht gelaufen, VM.
+
+### W7 Smart App Control 1 (Erzwingen)
+- Schritte: Wert = 1 nachstellen, W1.
+- Erwartet: Install bricht vor jeder Änderung ab, Meldung: Koop braucht hier eine signierte DLL; Spiel unverändert, startet solo. Danach hängt Tor E3 (Zertifikat oder Relay) an S55.
+- Ergebnis: nicht gelaufen, VM.
+
+### W8 Smart App Control 2 (Auswertung)
+- Schritte: Wert = 2 nachstellen, W1, einmal „Nein“, einmal „Ja“.
+- Erwartet: Rückfrage mit Hinweis, dass Windows später von selbst auf Erzwingen wechseln kann und das Spiel dann nicht startet. Nein: nichts verändert. Ja: Install wie W1.
+- Ergebnis: nicht gelaufen, VM.
+
+### W9 Quarantäne nachgestellt
+- Schritte: W1; nach dem Kopieren innerhalb von 10 s die Proxy-DLL löschen (wie Defender), ebenso einmal das Netzteil.
+- Erwartet: Nachprüfung nach 10 s findet die Lücke, legt das Original zurück, meldet verständlich (Defender, Ausnahme eintragen oder solo spielen); Spiel startet solo.
+- Ergebnis: nicht gelaufen, VM.
+
+### W10 Spiel-Update und Update-Einbauen.bat
+- Schritte: unbekannte `steam_api64.dll` (SHA nicht in der Liste) unterlegen, W1; dann `Update-Einbauen.bat` mit einem neuen Paket.
+- Erwartet: Setup weigert sich, nennt die SHA zum Weitergeben, ändert nichts. Update-Einbauen.bat baut das neue Paket ein und lässt Spielstände unberührt.
+- Ergebnis: nicht gelaufen, VM.
+
+### W11 steam_api64_orig.dll verändert
+- Schritte: nach W1 die gesicherte `steam_api64_orig.dll` ändern; dann Check, Koop reparieren, Uninstall.
+- Erwartet: Zustand BROKEN; Check meldet es; Reparatur und Uninstall brechen mit klarem Satz ab und überschreiben das Original nicht.
+- Ergebnis: nicht gelaufen, VM.
+
+### W12 Koop reparieren bei Smart App Control 1
+- Schritte: W1 bei Wert 0, dann Wert = 1 nachstellen, Koop reparieren.
+- Erwartet: Der Wert wird vor dem Einbau neu gelesen; Reparatur bricht vor jeder Änderung ab wie W7.
+- Ergebnis: nicht gelaufen, VM.
+
+### W13 Spiel-EXE mit geänderten Importen
+- Schritte: EXE mit abweichender Importliste unterlegen (Plan 6.1), W1.
+- Erwartet: Setup bricht vor jeder Änderung ab, Spiel unverändert.
+- Ergebnis: nicht gelaufen, VM.
+
+## Ladeteil Linux im Labor (S09 Rest; Zweig v6/s09-lab, Labor 4, Port 7781)
+
+Skript: `tests/lab/ld1.sh [Läufe]` mit der Laborumgebung (`labguard.sh` prüft sie), nur Instanz a, kein Relay. Vorher das Labor sichern, danach zurückspielen (das Skript lässt die Testattrappe `mpnet-empty1.so` mit `net/current` aktiv im Labor liegen) und den Mod des Baums einbauen (`tools/deploy.sh`), dazu `make -C native/shim-spike libmpshim.so libmpshim_labfake.so libmpnet_empty.so`. Das Skript legt das leere Netzteil als `momi_mp/net/mpnet-empty1.so` mit `net/current` ab, startet über `tools/lab.sh` mit `MISTRIA_LAB_SHIM` und `MISTRIA_LAB_FAKE_STEAM=1` und beendet das Spiel nur über die eine Spiel-PID (aus `/proc`, über `XDG_DATA_HOME` des Labors bestimmt). Bericht: `$MISTRIA_LAB/ld1/report.md`.
+
+### LD1: 20 Starts und Enden mit Ladeteil und leerem Netzteil
+- Schritte: 20-mal: Start, warten bis zum Titel (`Main Theme` in `log.txt`), `shim_state` und Marker `net.running` lesen, Foto, SIGTERM an die Spiel-PID, Zeit bis zum Prozessende messen.
+- Erwartet: 20 von 20: `shim_state` nennt die eigene PID und `net=up netv=empty1`, der Marker liegt während des Laufs und ist nach dem Ende weg, `fakenet.log` hat je Lauf ein `start` und ein `stop`, das Spiel ist höchstens 5 s nach dem Signal weg (Hängen = über 15 s), `net/last_good` nennt `empty1`, keine neue ERROR-Zeile in `log.txt` und im Modprotokoll, keine Fehlerzeile in `shim.log`, `quit request given` im `log.txt` und kein Core-Dump der Spiel-PID (`coredumpctl`).
+- Ergebnis 08.12.2026: grün, 20 von 20 (dritte Serie mit Absturzprüfung nach den Reviews: Prozessende 275 bis 465 ms nach SIGTERM, Median 327 ms, Titel nach 9 bis 11 s; die zweite Serie war ebenfalls 20 von 20 mit 277 bis 372 ms, die erste prüfte das Modprotokoll nicht wirksam). Gegenproben rot, je ein Lauf: SIGABRT an die Spiel-PID -> `kein-Quit Absturz`; ERROR-Zeile in `log.txt` und Fehlerzeile im Modprotokoll -> `Fehlerzeilen`; `SLOW_MS=1` -> `langsam`; `HANG_MS=100` -> `HAENGT`; mit `ld1.sh --ld2`: Netzteil-Datei für die Gruppe schreibbar -> `net=load_failed`, alle vier Läufe rot. Bericht `tests/lab/runs/2026-12-08-s09-lab.md`.
+
+### LD2: Zwei frühe Abbrüche in Folge schalten auf inactive, danach Rückweg
+- Schritte: nach LD1 zweimal Start bis zum Titel und SIGKILL an die Spiel-PID (kein `Shutdown`), dritter Start, dann `make -C native/shim-spike shim-reset` mit dem `XDG_DATA_HOME` des Labors, vierter Start, SIGTERM.
+- Erwartet: Start 1 und 2 `net=up`, Marker bleibt mit Treffer 0, dann 1; Start 3 `net=inactive`, das Spiel kommt solo bis zum Titel, kein `start` in `fakenet.log`; nach `shim-reset` ist der Marker weg und Start 4 meldet `net=up`, Ende sauber.
+- Ergebnis 08.12.2026: grün (dreimal gelaufen, zuletzt mit Absturzprüfung). Fund daneben: `tools/lab.sh stop` beendet gamescope, nicht das Spiel; das Spiel ist erst nach 5,1 s weg, ohne `Shutdown`, der Marker bleibt. Zwei solche Enden unter 120 s schalten den dritten Start auf `inactive`; im Labor deshalb SIGTERM an die Spiel-PID oder den Marker des Labors löschen: `rm -f "$MISTRIA_LAB/a/data/FieldsOfMistria/momi_mp/net.running"` (für S17/S18). `make shim-reset` nur mit gesetztem `XDG_DATA_HOME` des Labors: ohne die Variable meint es den Ordner des echten Spiels.
 
 ## Testmatrix und Laufzeug (S37, Zweig v6/s37-matrix)
 
