@@ -1,3 +1,11 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: spieldaten\items\<vorwort ohne Unterstrich>\items.toml. Schneller: 7-Neu-anlegen, Art gegenstand.
+# Was du änderst: Kennung (mit Vorwort), name, description, icon_sprite, value, tags.
+# Typische Fehler:
+#   - Dem Gegenstand '...' fehlt '...' (R24): alle Zeilen der Vorlage sind Pflicht.
+#   - Die Kennung gibt es schon im Spiel oder doppelt (R34): Vorwort davor setzen.
+#   - icon_sprite unbekannt (R04): Kennung im Katalog (Spalte Bild) nachsehen.
+#
 # Gegenstände in spieldaten\items\<vorwort>\items.toml. Die Kennung in eckigen Klammern beginnt mit deinem Vorwort.
 [mein_dorf_apfelkuchen]
 	name = "Apfelkuchen"

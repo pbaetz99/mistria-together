@@ -1,3 +1,11 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: szenen\<name>.txt, dazu ein Eintrag [szenen.<name>] in tabellen\story.toml. Schneller: 7-Neu-anlegen, Art szene.
+# Was du änderst: Den Namen im Kopf [szene ...], ort (deine Karte!), die Punkte der figur-Zeilen, die Texte, den fakt.
+# Typische Fehler:
+#   - Den Punkt '...' gibt es in der Karte '...' nicht (R15): ort: stimmt nicht oder der Punkt fehlt in Tiled.
+#   - Die Szene '...' hat kein Drehbuch oder keine Zeile 'ort:' (R25).
+#   - Die Spielszene '...' (wie) gibt es nicht (R04): Kennung aus dem Katalog nehmen.
+#
 # Drehbuch einer Szene in szenen\*.txt (Kamera, Figuren, Text, Merker). Die Szene wird in tabellen\story.toml unter [szenen.<name>] angemeldet
 # (wie = eine Szene des Spiels als Vorlage, ausloeser = wann sie startet, ende = wo die Spielerin danach steht).
 [szene mein_dorf_ankunft]

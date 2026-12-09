@@ -1,3 +1,11 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: Zwei Teile: tabellen\laeden.toml (Stand und Öffnungszeiten) und spieldaten\stores.toml (Waren).
+# Was du änderst: Den Namen des Ladens (in beiden Dateien gleich), punkt, von, bis und die Waren.
+# Typische Fehler:
+#   - Der Laden '...' hat keine Warenliste (R35): Eintrag in stores.toml fehlt oder heißt anders.
+#   - Der Standardladen '...' hat keine Warenliste in spieldaten\stores.toml (R35).
+#   - Der Punkt des Standes fehlt in der Karte (R15): Objekt der Klasse Punkt in Tiled setzen.
+#
 # Laden in zwei Teilen. 1) tabellen\laeden.toml: wo der Stand steht und wann er offen ist.
 standard = "mein_dorf_baeckerei"        # Laden, den ein Stand öffnet, dem nichts anderes gesagt wurde
 [mein_dorf_baeckerei]                   # Name wie in stores.toml

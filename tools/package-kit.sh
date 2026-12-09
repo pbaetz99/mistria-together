@@ -21,6 +21,19 @@ done
 rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT/werkzeuge"
 cp "$KIT/LIES-MICH-ZUERST.txt" "$OUT/"
+cp "$KIT/ANLEITUNG.md" "$OUT/"
+# ANLEITUNG.html: dieselbe Anleitung zum Doppelklicken (markdown-it-py nur hier beim Packen, nicht beim Baukasten)
+python3 -I - "$KIT/ANLEITUNG.md" "$OUT/ANLEITUNG.html" <<'EOH' || { echo "markdown-it-py fehlt (pip install markdown-it-py) oder ANLEITUNG.md ist nicht lesbar" >&2; rm -rf "$OUT"; exit 2; }
+import sys
+from pathlib import Path
+from markdown_it import MarkdownIt
+kopf = ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<title>Anleitung zum Mistria-Together-Baukasten</title><style>body{font:17px/1.55 system-ui,sans-serif;max-width:46em;margin:2em auto;padding:0 1em;color:#222}'
+        'code,pre{background:#f3f0ea;border-radius:4px}code{padding:.1em .3em}pre{padding:.8em;overflow:auto}table{border-collapse:collapse;margin:1em 0}'
+        'td,th{border:1px solid #bbb;padding:.3em .6em;vertical-align:top}h2{margin-top:2.2em;border-top:2px solid #ddd;padding-top:.6em}</style></head><body>')
+html = MarkdownIt("commonmark").enable("table").render(Path(sys.argv[1]).read_text(encoding="utf-8"))
+Path(sys.argv[2]).write_text(kopf + html + "</body></html>", encoding="utf-8")
+EOH
 cp "$KIT"/starter/*.bat "$KIT"/starter/*.sh "$OUT/"
 cp -r "$KIT/werkzeuge/kit" "$OUT/werkzeuge/"
 cp "$KIT/werkzeuge/baukasten.py" "$KIT/werkzeuge/selbsttest.py" "$KIT/werkzeuge/starter.ps1" "$KIT/werkzeuge/kit.json" "$OUT/werkzeuge/"

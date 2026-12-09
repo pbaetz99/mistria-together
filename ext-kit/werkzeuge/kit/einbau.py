@@ -134,7 +134,7 @@ def ausprobieren(a, o):
             ok("Steam wurde gebeten, das Spiel zu starten.")
         except (OSError, AttributeError):
             achtung("Das Spiel ließ sich nicht automatisch starten. Starte es selbst über Steam.")
-    say("\nSo erkennst du, dass es geklappt hat: Im Spiel unter Mistria Together den Schalter 'Erweiterung (Test)' einschalten, danach liegt der neue Ort im Spiel.")
+    say("\nSo erkennst du, dass es geklappt hat: Im Spiel unter Einstellungen > Co-op den Schalter 'Extension (test)' einschalten (die Beschriftung ist englisch). Danach ist dein neuer Ort im Spiel.")
     return 0
 
 
@@ -321,7 +321,7 @@ def staende(a, o):
             say("Es gibt noch keine Sicherungen der Spielstände.")
         for p in alle:
             say(f"  {p.name}   ({sum(1 for _ in p.rglob('*') if _.is_file())} Dateien)")
-        say("Zurückspielen: staende --wiederherstellen <Name aus der Liste>")
+        say("Zurückspielen: Tippe den Namen aus der Liste ein (Linux: 9-spielstaende.sh --wiederherstellen <Name>).")
         return 0
     quelle = bk / wh
     if not quelle.is_dir() or quelle.parent != bk:

@@ -46,6 +46,11 @@ try {
         $name = Read-Host 'Name (nur a-z, 0-9 und _, zum Beispiel baecker)'
         $Rest = @($typ, $name)
     }
+    if ($Befehl -eq 'staende' -and -not $Rest) {
+        & $py[0] @arg -I -X utf8 $script staende $Arb
+        $sich = Read-Host 'Zum Zurueckspielen den Namen der Sicherung eintippen (leer lassen: nichts aendern)'
+        if ($sich) { $Rest = @('--wiederherstellen', $sich) } else { exit 0 }
+    }
     if ($Befehl -eq 'einbauen') {
         $zip = if ($Rest) { $Rest[0] } else { '' }
         if (-not $zip) {

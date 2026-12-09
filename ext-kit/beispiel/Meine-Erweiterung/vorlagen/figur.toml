@@ -1,3 +1,11 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: tabellen\figuren.toml (dort auch die Liste ids ganz oben ergänzen). Schneller: 7-Neu-anlegen, Art figur.
+# Was du änderst: Kennung und Abschnittsname, name, sprite, ort (deine Karte, sonst gilt home), plan (Stunden und Punkte), Geschenke.
+# Typische Fehler:
+#   - Den Punkt '...' gibt es in der Karte '...' nicht (R15): ort fehlt, oder der Punkt heißt in Tiled anders (Klasse Punkt).
+#   - In 'ids' steht '...', aber es gibt keine Tabelle [...] (R35): Name in ids und Abschnitt müssen gleich sein.
+#   - Figuren-Bild hat die falsche Größe oder fehlt (R17, R18): 7 PNG, 80x80, 320x80 und 592x180.
+#
 # Eine Dorfbewohnerin in tabellen\figuren.toml. Zuerst die Kennung in die Liste 'ids' ganz oben in der Datei eintragen.
 [baeckerin]                       # Kennung: a-z, 0-9, _
 name = "Bäckerin"                 # angezeigter Name

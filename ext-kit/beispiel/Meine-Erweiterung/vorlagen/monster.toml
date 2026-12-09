@@ -1,3 +1,10 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: spieldaten\monsters\<vorwort ohne Unterstrich>.toml; gesetzt wird es über tabellen\welt.toml (art = "monster").
+# Was du änderst: Kennung (mit Vorwort), hp, damage, drops. Die Bilder sind Bilder des Spiels, eigene gibt es nicht.
+# Typische Fehler:
+#   - Es fehlen Zustände in [...sprites] (walk, windup, attack, tired, hurt, dying ...): Beispiel spieldaten\monsters\sap.toml abschreiben.
+#   - Ein drops-Gegenstand ist unbekannt: Kennung im Katalog prüfen. Das Werkzeug prüft sie nicht.
+#
 # Monsterart in spieldaten\monsters\<vorwort>.toml. Die Bilder sind Bilder des Spiels (Kennungen im Katalog); eigene Monsterbilder sind nicht möglich.
 [mein_dorf_sapling]
 	hp = 6
