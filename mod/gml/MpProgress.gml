@@ -1343,28 +1343,38 @@ function mp_prog_on_manger(_ev) {
 // ---------------------------------------------------------------- farm expansion, house upgrades, decor
 
 // Bought at Ryis (obj_ryis_store.gml:110-125, 303-311) or placed (Decor.gml): no grid object the scan sees.
-function mp_prog_home_state() {
-    return { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true, vr: DECOR.variant,
-             wp: DECOR.serialize_wallpapers(), fl: DECOR.serialize_floorings() };
+// _pre: before her first world copy her look (variant, wallpapers, floorings) is her old save's, sessions behind the host: only
+// the size changes (fx, hu, uf) go out then, the look is absolute and would reset the host's newer one.
+function mp_prog_home_state(_pre = false) {
+    var _s = { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true };
+    if (!_pre) {
+        _s.vr = DECOR.variant;
+        _s.wp = DECOR.serialize_wallpapers();
+        _s.fl = DECOR.serialize_floorings();
+    }
+    return _s;
 }
 
-function mp_prog_home_poll() {
+function mp_prog_home_poll(_pre = false) {
     var _st = mp_progress_state();
-    var _sig = json_stringify(mp_prog_home_state());
+    var _sig = json_stringify(mp_prog_home_state(_pre));
     if (_st.home != undefined && _st.home != _sig) {
-        var _h = mp_prog_home_state();
+        var _h = mp_prog_home_state(_pre);
         _h.k = "p_hm";
         mp_emit_event(_h);
     }
     _st.home = _sig;
 }
 
+function mp_prog_home_poll_pre() { mp_prog_home_poll(true); } // GML closures do not capture arguments
+
 // The house polls on their own for the ticks the other polls wait (her world copy not applied yet, her rolled day). A baseline is
 // taken at once: a change before the first due poll would be the baseline.
-function mp_prog_home_tick(_st) {
+function mp_prog_home_tick(_st, _pre = false) {
     mp_prog_home_scalars(_st);
-    if (_st.home == undefined) { mp_prog_guarded("home", mp_prog_home_poll); return; }
-    mp_prog_run(_st, 6, "home", mp_prog_home_poll);
+    var _fn = _pre ? mp_prog_home_poll_pre : mp_prog_home_poll;
+    if (_st.home == undefined) { mp_prog_guarded("home", _fn); return; }
+    mp_prog_run(_st, 6, "home", _fn);
 }
 
 // _own: her own event, replayed onto a world copy (mp_world_replay_own): the data only, she saw it happen when she bought it.
@@ -1377,10 +1387,10 @@ function mp_prog_on_home(_ev, _own = false) {
     if (_ev.hu > DECOR.size_upgrade) { DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], _ev.hu); }
     if (_ev.uf) { DECOR.upper_floor = true; }
     if (_ev[$ "vr"] != undefined) { DECOR.variant = _ev.vr; } // the outside is drawn at the next room entry (Decor.gml:458)
-    DECOR.wallpapers = deserialize_wallpapers(_ev.wp);
-    DECOR.floorings = deserialize_floorings(_ev.fl);
+    if (_ev[$ "wp"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_ev.wp); } // absent: a size-only event (_pre)
+    if (_ev[$ "fl"] != undefined) { DECOR.floorings = deserialize_floorings(_ev.fl); }
     if !_own { mp_housing_on_home(_was, _ev); } // toast, recipe scroll, wallpaper and flooring of the room you stand in
-    mp_progress_state().home = json_stringify(mp_prog_home_state());
+    mp_progress_state().home = json_stringify(mp_prog_home_state(!mp_progress_state().ready)); // same shape as the poll that compares it
 }
 
 // ---------------------------------------------------------------- snapshot (host build / joiner apply)
@@ -1555,7 +1565,12 @@ function mp_progress_tick() {
     if (!_st.ready) {
         // Her save already holds the host's world: a house change before her copy is applied (menus open) goes out now, or the
         // copy's re-baseline (mp_progress_snapshot_apply) takes it as the host's state and it never leaves her.
-        if (global.mp_world_adopted) { _st.tc += 1; mp_prog_home_tick(_st); }
+        // Her gold too: the store takes it at once and the copy's balance would hand it back (mp_prog_snap_num).
+        if (global.mp_world_adopted) {
+            _st.tc += 1;
+            mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
+            mp_prog_home_tick(_st, true);
+        }
         return;
     }
     _st.tc += 1;

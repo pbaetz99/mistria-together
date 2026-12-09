@@ -36,7 +36,7 @@ function mp_housing_give_recipe(_recipe) {
 // The room you stand in gets its new wallpaper / flooring now instead of at the next entry. apply_* work on
 // CURRENT_LOCATION_ID (Decor.gml:212-214, 270-272); return=false keeps the old wallpaper from falling as an item.
 function mp_housing_show_look(_was, _ev) {
-    if !instance_exists(obj_ari) || !is_home_location(CURRENT_LOCATION_ID) { return; }
+    if !instance_exists(obj_ari) || !is_home_location(CURRENT_LOCATION_ID) || _ev[$ "wp"] == undefined { return; }
     var _k = location_id_to_string(CURRENT_LOCATION_ID);
     var _w = DECOR.wallpapers[$ _k];
     if _w != undefined && _ev.wp[$ _k] != undefined && json_stringify(_was.wp[$ _k]) != json_stringify(_ev.wp[$ _k]) {
