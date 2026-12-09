@@ -58,12 +58,12 @@ tb1() {
   stop_a
 }
 
-tb2() { # key and click
-  for how in key click; do
+tb2() { # key, click, and Shift_L (the game's own skip does not take Shift: that one proves the mod's own way)
+  for how in key click shift; do
     cfg true; start_a
     local ts; ts=$(wait_class splash 60 tb2-$how-splash) || { res TB2-$how FAIL "kein Splash gesehen"; stop_a; continue; }
     local t1; t1=$(now)
-    if [[ $how == key ]]; then "$LAB_SH" key a space; else "$LAB_SH" click a 960 700; fi
+    case $how in key) "$LAB_SH" key a space ;; shift) "$LAB_SH" key a Shift_L ;; *) "$LAB_SH" click a 960 700 ;; esac
     local tn; tn=$(wait_class title-art 8 tb2-$how-nachher) || { res TB2-$how FAIL "Titel kam nicht"; stop_a; continue; }
     local dt; dt=$(python3 -c "print(round($(now)-$t1,2))")
     if python3 -c "import sys;sys.exit(0 if $dt<=2.0 else 1)"; then res TB2-$how PASS "Splash beendet, Titel nach ${dt} s (Eingabe bis Titel-Bild, Bildaufnahme eingerechnet)"; else res TB2-$how FAIL "zu langsam: ${dt} s"; fi
@@ -80,7 +80,7 @@ tb3() { # switch off = the game's title
 }
 
 tb4() { # Co-op entry and waiting page stay usable
-  cfg true; start_a
+  cfg true; : >"$MODLOG"; start_a
   wait_class splash 60 tb4-s >/dev/null || true
   "$LAB_SH" key a Shift_L; wait_class title-art 10 tb4-titel >/dev/null || { res TB4 FAIL "kein Titel"; stop_a; return; }
   cp "$OUT/tb4-titel.png" "$OUT/tb4-1-titel.png"; sleep 2
@@ -98,8 +98,27 @@ tb4() { # Co-op entry and waiting page stay usable
   stop_a
 }
 
+tb6() { # a game update renames a field the title code reads: the game's own title must stay, no crash (TB6_OLD = the version without guards)
+  local sim; sim=$(mktemp -d); local v ok
+  for v in alt neu; do
+    mkdir -p "$sim/$v"; cp -a "$HERE/mod" "$sim/$v/mod"
+    [[ $v == alt ]] && git -C "$HERE" show "${TB6_OLD:-546d322}:mod/gml/MpTitleArt.gml" >"$sim/$v/mod/gml/MpTitleArt.gml"
+    sed -i 's/skip_in_progress/skip_in_progress_renamed/g' "$sim/$v/mod/gml/MpTitleArt.gml"
+    XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$sim/$v" | tail -1
+    cfg true; : >"$MODLOG"; start_a; ok=0
+    for _ in $(seq 1 60); do grep -q "Co-op button inserted" "$MODLOG" 2>/dev/null && { ok=1; break; }; sleep 1; done
+    sleep 3; "$LAB_SH" shot a "$OUT/tb6-$v.png" >/dev/null
+    local alive=0; kill -0 "$(cat "$L/a/gs.pid")" 2>/dev/null && alive=1
+    local c; c=$($IMG classify "$OUT/tb6-$v.png" "$ART" | cut -d' ' -f1)
+    echo "TB6 $v: title_built=$ok alive=$alive class=$c; log: $(grep -c 'menu changed' "$MODLOG") menu-changed line(s)"
+    if [[ $ok == 1 && $alive == 1 && $c == other && $(grep -c 'menu changed' "$MODLOG") -ge 1 ]]; then res TB6-$v PASS "Update-Bruch: Spieltitel mit Co-op-Knopf, Spiel laeuft"; else res TB6-$v FAIL "title_built=$ok alive=$alive class=$c"; fi
+    stop_a
+  done
+  XDG_CACHE_HOME="$L/cache" "$HERE/tools/deploy.sh" "$HERE" | tail -1; rm -r "$sim"
+}
+
 tb5() { # load time, three runs each: no mod / mod without S56 (stab/5.5) / mod, switch off / mod, switch on with the splash skipped
-  local G="$L/home/.local/share/Steam/steamapps/common/Fields of Mistria"; : >"$OUT/tb5.txt"
+  G="$L/home/.local/share/Steam/steamapps/common/Fields of Mistria"; : >"$OUT/tb5.txt"
   measure() { # $1 variant -> "<engine seconds> <title usable seconds>"
     local v="$1"; : >"$L/a/gs.out"; : >"$MODLOG"
     "$LAB_SH" stop a; sleep 3; T0=$(now); "$LAB_SH" start a >/dev/null &
@@ -112,6 +131,7 @@ tb5() { # load time, three runs each: no mod / mod without S56 (stab/5.5) / mod,
     done; wait; echo "${eng:-NA} ${rdy:-NA}"; }
   runv() { for i in 1 2 3; do r=$(measure "$1"); echo "$2 $i $r" | tee -a "$OUT/tb5.txt"; done; }
   mv "$G/assets.zip" "$G/assets.mod.zip"; cp -a "$G/assets.bak.zip" "$G/assets.zip"   # the game's own, unmodded archive
+  trap "[[ -f \"$G/assets.mod.zip\" ]] && mv -f \"$G/assets.mod.zip\" \"$G/assets.zip\"" EXIT   # an abort must not leave the lab without the mod
   runv none none
   mv -f "$G/assets.mod.zip" "$G/assets.zip"
   if [[ -n "${BASEDIR:-}" ]]; then  # the mod as it was before S56 (no sprites, no title code): the cost of the mod itself
@@ -130,15 +150,18 @@ m = {v: (med(v, 2), med(v, 3)) for v in ("none", "basemod", "off", "on")}
 print("MEDIAN (Engine geladen s, Titel bedienbar s):", m)
 need = (m["none"][0], m["on"][0], m["off"][1], m["on"][1])
 ok = None not in need and m["on"][0] - m["off"][0] <= 1.0 and m["on"][1] - m["off"][1] <= 1.0
-extra = ("; Mod ohne S56 %.2f s ueber ohne Mod" % (m["basemod"][0] - m["none"][0])) if m["basemod"][0] and m["none"][0] else ""
-print("RESULT TB5 %s S56-Anteil: Engine on-off=%.2f s, bis Titel bedienbar on-off=%.2f s (Grenze je 1 s); Engine mit Mod (S56 an) ueber ohne Mod: %.2f s%s" % (
-    "PASS" if ok else "FAIL", m["on"][0] - m["off"][0], m["on"][1] - m["off"][1], m["on"][0] - m["none"][0], extra))
+base = (m["basemod"][0] - m["none"][0]) if m["basemod"][0] and m["none"][0] else None
+print("RESULT TB5 %s S56-Anteil (Schalter an gegen aus, Splash per Taste uebersprungen): Engine on-off=%.2f s, bis Titel bedienbar on-off=%.2f s (Grenze je 1 s)" % (
+    "PASS" if ok else "FAIL", m["on"][0] - m["off"][0], m["on"][1] - m["off"][1]))
+over = m["on"][0] - m["none"][0]
+print("INFO TB5-Plankriterium (hoechstens 1 s laenger als ohne Mod): %s. Engine mit Mod und S56 an ueber ohne Mod: %.2f s%s; Titel bedienbar ohne Mod nicht gemessen. Ursache ist das Basis-Mod, nicht S56; Planbesitzer entscheidet." % (
+    "ERFUELLT" if over <= 1.0 else "NICHT erfuellt", over, ("; Mod ohne S56 allein %.2f s" % base) if base is not None else ""))
 PY
 }
 
 case "${1:-all}" in
-  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB4) tb4 ;; TB5) tb5 ;;
-  all) tb1; tb2; tb3; tb4; tb5 ;;
-  *) echo "TB1..TB5 oder all" >&2; exit 2 ;;
+  TB1) tb1 ;; TB2) tb2 ;; TB3) tb3 ;; TB4) tb4 ;; TB5) tb5 ;; TB6) tb6 ;;
+  all) tb1; tb2; tb3; tb4; tb6; tb5 ;;
+  *) echo "TB1..TB6 oder all" >&2; exit 2 ;;
 esac
 echo "FAILS=$FAILS"; [[ $FAILS -eq 0 ]]

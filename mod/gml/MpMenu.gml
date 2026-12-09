@@ -236,7 +236,7 @@ function mt_toggle_chat() { mt_rule_set("chat", !mt_rule("chat")); }
 function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
 function mt_npc_rule_paused() { return mt_role() == "join" && mt_rules_known() && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
 
-// Own title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
+// Custom title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
 function mt_title_art_enabled() {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
