@@ -4,7 +4,8 @@ Repo, ins Baukasten-Paket oder in ein Weitergabe-Paket."""
 import hashlib, html, posixpath, re, shutil, sys, time, tomllib, zipfile
 from pathlib import Path
 
-from . import spiel
+from . import bild as png, spiel
+from .pruefen import kurzer_pfad_tipp as pruefen_tipp
 from .common import Abbruch, achtung, leeren_ordner, ok, say, schritt, schreibe, MAX_PFAD
 
 import tiled_to_mistria as T  # noqa: E402  (png_bytes für Ersatzbilder)
@@ -71,7 +72,9 @@ def holen(a, ordner):
     lang = max(len(n) for n in infos)
     if len(str(ziel)) + lang > WINDOWS_MAX and (spiel.IST_WINDOWS or len(str(ziel)) > MAX_PFAD):
         raise Abbruch(f"Der Pfad '{ziel}' ist zu lang: Die Spielinhalte haben Dateipfade mit bis zu {lang} Zeichen, Windows erlaubt etwa {WINDOWS_MAX} insgesamt. "
-                      "Verschiebe den Baukasten-Ordner nach C:\\Mistria-Baukasten.")
+                      + pruefen_tipp())
+    if ziel.exists() and any(ziel.iterdir()) and not (ziel / "stand.txt").exists():
+        raise Abbruch(f"Der Ordner '{ziel}' existiert schon, stammt aber nicht von diesem Werkzeug (es fehlt stand.txt). Es wird nichts überschrieben. Benenne ihn um oder verschiebe ihn und starte noch einmal.")
     ziel.parent.mkdir(parents=True, exist_ok=True)
     frei = shutil.disk_usage(ziel.parent).free
     if frei < MIN_FREI:
@@ -102,7 +105,7 @@ def holen(a, ordner):
         bytes_gesamt += len(data)
         if rel.endswith(".png"):
             z_png += 1
-            prueffsummen.append(hashlib.sha1(data).hexdigest() + "\t" + rel)
+            prueffsummen.append(hashlib.sha1(data).hexdigest() + "\t" + png.inhalt_hash(data) + "\t" + rel)   # Datei- und Bildinhaltssumme: auch eine neu gespeicherte Kopie fällt auf
         else:
             z_tiled += 1
         if (z_tiled + z_png) % 5000 == 0:
@@ -145,7 +148,7 @@ def holen(a, ordner):
     figuren = {Path(n).stem: toml_zu(z, n) for n in namen_in("assets/fiddle/npcs/", ".toml")}
     mist = {Path(n).stem for n in namen_in("assets/mist_scripts/", ".mist")}
     sprites = {}
-    for r in (s.split("\t")[1] for s in prueffsummen):
+    for r in (s.split("\t")[2] for s in prueffsummen):
         sprites.setdefault(Path(r).stem, r)
     raeume = {}
     for n in namen_in("assets/tiled/rooms/", ".tmx"):
@@ -215,7 +218,10 @@ def holen(a, ordner):
              f"tile_sets={len(kachelsaetze)}\nobjekte={len(objekte)}\ngegenstaende={len(items)}\nkarten={len(raeume)}\nbilder={z_png}\ndauer_s={int(time.time() - t0)}\n")
     schreibe(neu / "stand.txt", stand)
     schreibe(neu / "LIES-MICH.txt", LIES_MICH.format(stand=time.strftime("%d.%m.%Y")))
-    leeren_ordner(ziel)
+    alt = ziel.parent / (ziel.name + ".alt")      # der vorige Stand bleibt einmal erhalten (falls du in spielinhalte\\ etwas gespeichert hattest)
+    leeren_ordner(alt)
+    if ziel.exists():
+        ziel.rename(alt)
     neu.rename(ziel)
     z.close()
     for m in meldungen:

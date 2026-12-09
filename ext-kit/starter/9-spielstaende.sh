@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # staende (Linux). Sucht Python 3.11+ und ruft werkzeuge/baukasten.py auf. Laedt nichts aus dem Internet.
+export PYTHONDONTWRITEBYTECODE=1
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for PY in "$HIER/werkzeuge/python/bin/python3" python3 python; do
   if command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then

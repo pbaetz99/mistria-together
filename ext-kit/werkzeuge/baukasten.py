@@ -111,12 +111,15 @@ def main(argv=None):
         return 130
     except Exception:
         log = Path(a.ordner or ".").resolve() / "Werkzeug-Fehler.txt"
-        try:
-            log.write_text(traceback.format_exc(), encoding="utf-8")
-        except OSError:
-            pass
+        for ziel in (log, KIT_ROOT / "Werkzeug-Fehler.txt"):     # ohne Arbeitsordner (zum Beispiel beim Einbau einer fremden Erweiterung) landet sie im Baukasten-Ordner
+            try:
+                ziel.write_text(traceback.format_exc(), encoding="utf-8")
+                log = ziel
+                break
+            except OSError:
+                continue
         say("\nDas Werkzeug ist auf einen unerwarteten Fehler gestoßen. Es wurde nichts am Spiel verändert.\n"
-            f"Schicke die Datei 'Werkzeug-Fehler.txt' aus deinem Arbeitsordner an die Entwicklerin ('{log.name}').")
+            f"Schicke die Datei 'Werkzeug-Fehler.txt' (sie liegt in {log.parent}) an die Person, die dir den Baukasten gegeben hat.")
         return 3
 
 

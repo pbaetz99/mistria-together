@@ -65,10 +65,21 @@ def halbtransparent(b):
     return sum(1 for line in rows for a in line[3::4] if 0 < a < 255)
 
 
+PIXEL_GRENZE = 16384   # Pixel: bis zu dieser Größe (128 x 128) zählt der reine Bildinhalt, egal wie das Bild gespeichert wurde (Filter, Kompression); größere Bilder zählen mit ihren entpackten Daten
+
+
 def inhalt_hash(b):
-    """Prüfsumme über Kopf und entpackte Bilddaten: gleich für dasselbe Bild, egal wie stark es komprimiert ist."""
+    """Prüfsumme über den Bildinhalt: gleich für dasselbe Bild, egal wie stark es komprimiert oder neu gespeichert wurde (kleine RGBA-Bilder: über die Pixel)."""
     h = hashlib.sha1()
     try:
+        k = kopf(b)
+        if k["breite"] * k["hoehe"] <= PIXEL_GRENZE:
+            rows = pixel_rgba(b)
+            if rows is not None:
+                h.update(b"px%d,%d:" % (k["breite"], k["hoehe"]))
+                for r in rows:
+                    h.update(r)
+                return h.hexdigest()
         for t, d in chunks(b):
             if t == b"IHDR":
                 h.update(d)

@@ -1,14 +1,16 @@
 """Einbauen in das Spiel (Ausprobieren), Weitergeben, Entfernen, Spielstände, Fehlerbericht, Einrichten.
 Regeln: Spiel muss zu sein; vor jedem Einbau werden die Spielstände gesichert; schlägt MOMI fehl, wird der alte Stand zurückgestellt;
 nichts wird gelöscht (das Alte wandert in einen Sicherungsordner außerhalb von mods); kein Download."""
-import hashlib, json, os, re, shutil, stat, subprocess, sys, time, zipfile
+import hashlib, json, os, re, shutil, stat, subprocess, sys, time, tomllib, zipfile
 from pathlib import Path
 
-from . import bauen, pruefen, spiel
-from .common import EXT_MOD_NAME, KIT_ROOT, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, say, schreibe, schritt, version_tuple
+from . import bauen, bild, pruefen, spiel
+from .common import EXT_MOD_NAME, KIT_ROOT, NAME_RE, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, say, schreibe, schritt, version_tuple
 
 ERLAUBTE_ENDUNGEN = {".toml", ".png", ".tmx", ".tsx", ".mist", ".json", ".txt"}
-ERLAUBTE_WURZELN = {"animations", "fiddle", "mist_scripts", "momi", "t2", "tiled"}
+# Orte, die das Bauwerkzeug befüllt (alles andere in einem Paket ist fremd)
+ERLAUBTE_PREFIXE = ("animations/MtArea/", "animations/NPCs/", "animations/MtItems/", "animations/MtTiles/", "fiddle/", "mist_scripts/", "momi/locations/",
+                    "t2/Conversations/", "t2/Cutscenes/", "tiled/rooms/MtArea/", "tiled/tile_sets/MtTiles/")
 ERLAUBTE_DATEIEN = {"manifest.json", "BAUKASTEN.txt"}
 MAX_PAKET_BYTES = 200 * 1024 * 1024
 MAX_RAND_BYTES = 1024 * 1024          # Platz für ERWEITERUNG.json, Prüfsummen, LIES-MICH
@@ -25,6 +27,16 @@ def _spiel_und_mods(a):
 
 def sicherungsordner():
     return spiel.app_dir() / "ext-sicherung"
+
+
+def neuer_sicherungsordner():
+    """<ext-sicherung>/<Zeit>, bei gleicher Sekunde mit Zähler (zwei Einbauten hintereinander dürfen sich nicht in die Quere kommen)."""
+    basis, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    ziel = sicherungsordner() / basis
+    while ziel.exists():
+        n += 1
+        ziel = sicherungsordner() / f"{basis}-{n}"
+    return ziel
 
 
 # ---------- Paket prüfen (Erlaubtliste) ----------
@@ -46,8 +58,8 @@ def paket_erlaubt(ordner):
             if rel.name not in ERLAUBTE_DATEIEN:
                 gruende.append(f"{rel}: Datei an dieser Stelle nicht erlaubt")
             continue
-        if rel.parts[0] not in ERLAUBTE_WURZELN:
-            gruende.append(f"{rel}: Ordner '{rel.parts[0]}' ist nicht erlaubt (erlaubt: {', '.join(sorted(ERLAUBTE_WURZELN))}; Programmcode gehört nicht in eine Erweiterung)")
+        if not rel.as_posix().startswith(ERLAUBTE_PREFIXE):
+            gruende.append(f"{rel}: Dieser Ort ist in einer Erweiterung nicht erlaubt (Programmcode und fremde Ordner gehören nicht hinein)")
         elif p.suffix.lower() not in ERLAUBTE_ENDUNGEN:
             gruende.append(f"{rel}: Dateityp '{p.suffix}' ist nicht erlaubt")
     if gesamt > MAX_PAKET_BYTES:
@@ -61,7 +73,7 @@ def installiere(paket, sp, mods, momi, log=None):
     -> (Sicherungsordner oder None). Wirft Abbruch bei Fehlern (nach dem Zurückstellen)."""
     mods, paket = Path(mods), Path(paket)
     ziel = mods / EXT_MOD_NAME
-    sich = sicherungsordner() / time.strftime("%Y%m%d-%H%M%S")
+    sich = neuer_sicherungsordner()
     alt = ziel.exists()
     log = log or spiel.app_dir() / "momi-log.txt"
     if alt:
@@ -70,6 +82,7 @@ def installiere(paket, sp, mods, momi, log=None):
     grund = None
     try:
         shutil.copytree(paket, ziel)
+        schreibe(ziel / "manifest.json", bauen.manifest_text())      # das Kopfblatt schreibt immer dieses Werkzeug, nie das fremde Paket
         grund = spiel.momi_lauf(momi, sp, log)
     except OSError as e:
         grund = f"Dateien ließen sich nicht kopieren ({e})"
@@ -150,7 +163,7 @@ def entfernen(a, o):
     schritt("1/2  Spielstände sichern")
     sichere_und_melde()
     schritt("2/2  Erweiterung aus dem Spiel nehmen")
-    sich = sicherungsordner() / time.strftime("%Y%m%d-%H%M%S")
+    sich = neuer_sicherungsordner()
     sich.mkdir(parents=True, exist_ok=True)
     shutil.move(str(ziel), str(sich / EXT_MOD_NAME))
     grund = spiel.momi_lauf(momi, sp, spiel.app_dir() / "momi-log.txt")
@@ -164,20 +177,33 @@ def entfernen(a, o):
 
 
 # ---------- Weitergeben ----------
-HANDOVER_README = """Erweiterung '{name}', Fassung {fassung} (Kennung {summe})
+HANDOVER_README = """Erweiterung '{name}', Fassung {fassung} (Paket-Prüfsumme {summe})
 
-Diese Datei enthält nur Daten (Bilder, Karten, Texte), kein Programm. Du baust sie mit DEINEM Baukasten ein (ein Schritt):
-  Windows: Ziehe die .zip-Datei auf 'Erweiterung-vom-Partner-einbauen.bat' (oder doppelklicke darauf und wähle die Datei aus).
+Diese Datei enthält nur Daten (Bilder, Karten, Texte), kein Programm. Du baust sie mit DEINEM Baukasten ein, in einem Schritt:
+  Windows: Doppelklicke auf 'Erweiterung-vom-Partner-einbauen.bat' im Baukasten-Ordner und wähle diese .zip-Datei aus.
   Linux:   'bash erweiterung-vom-partner-einbauen.sh <Pfad zur .zip>'.
-Du brauchst den Mistria-Together-Baukasten nur als Werkzeug; entpacken musst du diese Datei nicht.
+Du brauchst dafür den Mistria-Together-Baukasten (als Werkzeug, nicht zum Bauen) und Python 3.11 oder neuer (Anleitung im Baukasten, Kapitel Voraussetzungen).
+Entpacken musst du diese Datei nicht.
 
 Was passiert: Das Spiel muss zu sein. Deine Spielstände werden vorher gesichert. Das Werkzeug prüft die Datei (nur erlaubte Daten, Prüfsummen), baut
 sie ein (dazu läuft das Programm MOMI wie beim Einrichten von Mistria Together) und stellt den alten Stand zurück, wenn etwas schiefgeht.
 Es wird nichts aus dem Internet geladen. Ein Paket mit .bat, .ps1, .sh, .exe oder Programmcode lehnt das Werkzeug ab.
 
-Du brauchst Mistria Together ab Fassung {mod_min}. Beide Mitspielenden müssen dieselbe Kennung ({summe}) haben, sonst meldet das Spiel 'ext mismatch'.
+Du brauchst Mistria Together ab Fassung {mod_min}. Beide Mitspielenden müssen genau dieses Paket haben (Prüfsumme {summe}). Sonst meldet das Spiel
+'Your mod or game version doesn't match ...' und ihr spielt nicht zusammen.
 Wieder entfernen: '6-Erweiterung-entfernen' im Baukasten.
 """
+
+
+def keine_spielbilder(paket, o):
+    """Jedes Bild des Pakets gegen die Bilder des Spiels (Datei und Inhalt): ein Spielbild darf nie weitergegeben werden. Ohne die geholten Spielinhalte lässt sich das nicht prüfen."""
+    sums = pruefen.spielbild_summen(o)
+    if sums is None:
+        raise Abbruch("Zum Weitergeben müssen die Spielinhalte geholt sein: nur so kann das Werkzeug prüfen, dass kein Bild aus dem Spiel in deinem Paket steckt.\nDoppelklick auf '2-Spielinhalte-holen', danach noch einmal.")
+    treffer = [str(p.relative_to(paket)) for p in sorted(Path(paket).rglob("*.png")) if (lambda d: bild.inhalt_hash(d) in sums or hashlib.sha1(d).hexdigest() in sums)(p.read_bytes())]
+    if treffer:
+        raise Abbruch("Das Paket enthält Bilder, die aus dem Spiel stammen (auch neu gespeicherte Kopien zählen):\n  " + "\n  ".join(treffer[:6])
+                      + "\nSpielbilder werden nicht weitergegeben. Verweise stattdessen per Kennung auf das Spielbild oder zeichne ein eigenes.")
 
 
 def weitergeben(a, o):
@@ -189,6 +215,7 @@ def weitergeben(a, o):
     gruende = paket_erlaubt(r["paket"])
     if gruende:
         raise Abbruch("Das gebaute Paket enthält Unerlaubtes:\n  " + "\n  ".join(gruende[:5]))
+    keine_spielbilder(r["paket"], o)
     ki = kit_info()
     ordnername = f"Erweiterung-{r['name']}-{r['pruefsumme']}"
     wd = o / "_weitergabe"
@@ -206,7 +233,7 @@ def weitergeben(a, o):
         z.writestr(f"{ordnername}/SHA256SUMS.txt", "\n".join(sorted(summen)) + "\n")
         z.writestr(f"{ordnername}/LIES-MICH.txt", HANDOVER_README.format(name=r["name"], fassung=r["fassung"], summe=r["pruefsumme"], mod_min=info["mod_min"]))
     ok(f"Fertig: {zp}")
-    say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten und zieht die .zip auf 'Erweiterung-vom-Partner-einbauen' (oder doppelklickt darauf und wählt die Datei). Entpacken muss sie nichts.")
+    say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten, doppelklickt darauf 'Erweiterung-vom-Partner-einbauen' und wählt die Datei aus. Entpacken muss sie nichts.")
     return 0
 
 
@@ -258,6 +285,32 @@ def entpacke_sicher(zp, ziel):
     return ziel / wurzel.rstrip("/") if wurzel else ziel
 
 
+def paket_info(wurzel, paket):
+    """ERWEITERUNG.json und paket.toml eines Weitergabe-Pakets lesen und streng prüfen (Art der Werte, Format des Baukastens). Wirft Abbruch."""
+    def nein(grund):
+        return Abbruch(f"Dieses Paket wird nicht eingebaut: {grund}")
+    try:
+        info = json.loads((wurzel / "ERWEITERUNG.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise nein("ERWEITERUNG.json fehlt oder ist unlesbar.")
+    if not isinstance(info, dict) or not isinstance(info.get("name"), str) or not NAME_RE.match(info["name"]) or info["name"] == "none":
+        raise nein("ERWEITERUNG.json hat keinen gültigen Namen.")
+    if not isinstance(info.get("fassung"), int) or not isinstance(info.get("pruefsumme"), str) or not re.fullmatch(r"[0-9a-f]{12}", info["pruefsumme"]):
+        raise nein("ERWEITERUNG.json hat keine gültige Fassung oder Prüfsumme.")
+    if not isinstance(info.get("mod_min", "0"), str):
+        raise nein("ERWEITERUNG.json hat keine gültige Angabe zur nötigen Mistria-Together-Fassung.")
+    mein = kit_info().get("kit_format", 1)
+    if info.get("kit_format") != mein:
+        raise nein(f"Es wurde mit einem anderen Baukasten-Format gebaut ({info.get('kit_format')}), dein Baukasten kennt {mein}. Beide sollten dieselbe Baukasten-Fassung haben.")
+    try:
+        kopf = tomllib.loads((paket / "fiddle" / "mt_ext" / "paket.toml").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise nein("fiddle/mt_ext/paket.toml fehlt oder ist unlesbar.")
+    if kopf.get("format") != 1 or kopf.get("name") != info["name"]:
+        raise nein("paket.toml passt nicht zu ERWEITERUNG.json (Format oder Name).")
+    return info
+
+
 def einbauen(a, o):
     """Einbau eines Weitergabe-Pakets (Ordner oder .zip) auf diesem PC, mit denselben Schutzregeln wie das Ausprobieren."""
     quelle = Path(getattr(a, "paket", None) or "")
@@ -298,15 +351,11 @@ def einbauen(a, o):
         fehlerhaft += sorted(vorhanden - gelistet)       # Dateien ohne Prüfsumme sind nicht erlaubt
     if fehlerhaft:
         raise Abbruch("Das Paket ist beschädigt oder verändert worden (Prüfsumme stimmt nicht): " + ", ".join(fehlerhaft[:3]))
-    try:
-        info = json.loads((wurzel / "ERWEITERUNG.json").read_text(encoding="utf-8"))
-        info["name"], info["fassung"], info["pruefsumme"]
-    except (OSError, ValueError, KeyError):
-        raise Abbruch("Dieses Paket wird nicht eingebaut: ERWEITERUNG.json fehlt oder ist unlesbar.")
+    info = paket_info(wurzel, paket)
     pruef_vor_einbau(sp, mods, info)
     sichere_und_melde()
     sich = installiere(paket, sp, mods, momi)
-    ok(f"Erweiterung '{info['name']}' (Fassung {info['fassung']}, Kennung {info['pruefsumme']}) eingebaut.")
+    ok(f"Erweiterung '{info['name']}' (Fassung {info['fassung']}, Paket-Prüfsumme {info['pruefsumme']}) eingebaut.")
     shutil.rmtree(tmp, ignore_errors=True)
     return 0
 
@@ -324,8 +373,8 @@ def staende(a, o):
         say("Zurückspielen: Tippe den Namen aus der Liste ein (Linux: 9-spielstaende.sh --wiederherstellen <Name>).")
         return 0
     quelle = bk / wh
-    if not quelle.is_dir() or quelle.parent != bk:
-        raise Abbruch(f"Die Sicherung '{wh}' gibt es nicht.")
+    if not re.fullmatch(r"(saves|vor-wiederherstellen)-[0-9A-Za-z.-]+", wh) or ".." in wh or not quelle.is_dir():
+        raise Abbruch(f"Die Sicherung '{wh}' gibt es nicht. Tippe den Namen genau so ein, wie er in der Liste steht (er beginnt mit 'saves-').")
     sp = spiel.finde_spiel(getattr(a, "spiel", None))
     if spiel.spiel_laeuft(sp):
         raise Abbruch("Fields of Mistria läuft noch. Beende das Spiel ganz und versuche es dann noch einmal.")
@@ -361,7 +410,7 @@ def fehlerbericht(a, o):
             if p.exists():
                 z.writestr(n, _anonym(p.read_text(encoding="utf-8", errors="replace")))
     ok(f"Fehlerbericht: {ziel}")
-    say("Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Entwicklerin.")
+    say("Er enthält nur Protokolle und keine Spielstände; Benutzername und Pfade sind unkenntlich gemacht. Schicke die Datei an die Person, die dir den Baukasten gegeben hat.")
     return 0
 
 
@@ -395,7 +444,7 @@ def einrichten(a, o):
     except Abbruch as e:
         fehlt(str(e))
     if len(str(o)) > 90:
-        achtung(f"Der Pfad dieses Ordners ist {len(str(o))} Zeichen lang. Verschiebe den ganzen Baukasten-Ordner nach C:\\Mistria-Baukasten (kurzer Pfad).")
+        achtung(f"Der Pfad dieses Ordners ist {len(str(o))} Zeichen lang. {pruefen.kurzer_pfad_tipp()}")
     if re.search(r"(?i)onedrive|dropbox|google ?drive|proton", str(o)):
-        achtung("Dieser Ordner liegt in einem Cloud-Ordner (OneDrive o. Ä.). Das kann Dateien sperren und Tiled stören. Besser: C:\\Mistria-Baukasten.")
+        achtung("Dieser Ordner liegt in einem Cloud-Ordner (OneDrive o. Ä.). Das kann Dateien sperren und Tiled stören. " + pruefen.kurzer_pfad_tipp())
     return 0

@@ -1,10 +1,10 @@
 """Prüft den Arbeitsordner, bevor etwas ins Spiel geht. Meldungen auf Deutsch, mit Datei und (wo es geht) Zeile.
 FEHLER ("Das muss noch repariert werden") = ohne Reparatur wird das Paket ungültig oder das Spiel stürzt ab.
 HINWEIS ("Zur Information") = sieht unfertig aus, wird aber gebaut (fehlende Texte werden mit einem Platzhalter gefüllt)."""
-import hashlib, re
+import hashlib, os, re
 from pathlib import Path
 
-from . import bild, karten
+from . import bild, karten, tmx, typen
 from .arbeit import Arbeit, KIT_TABELLEN
 from .bauen import GESCHENK_ARTEN, TAGES_STUFEN, fehlende_gespraeche, FIGUR_TEILE
 from .common import Bericht, NAME_RE, ID_RE, MAX_PFAD, lies_text
@@ -20,8 +20,35 @@ REGELN = {  # Kennung -> Kurzbeschreibung (Selbsttest und Anleitung)
     "R26": "Bild stammt aus dem Spiel", "R27": "Bildformat oder halbdurchsichtige Pixel", "R28": "Datei nicht als UTF-8 gespeichert",
     "R29": "Name ohne Vorwort", "R30": "Pfad zu lang", "R31": "Kennung war schon eingebaut und fehlt jetzt", "R32": "Zustand unvollständig",
     "R33": "Auslöser unbekannt", "R34": "Kennung doppelt vergeben", "R35": "Tabelle verweist auf etwas, das fehlt",
+    "R36": "Name mit unerlaubten Zeichen", "R37": "Wert mit falscher Art (Text statt Zahl o. Ä.)", "R38": "Sprecher ist keine Figur des Spiels",
+    "R39": "Gegenstandsbild falsch benannt", "R40": "Mehrere Tore mit eigener Beschriftung im selben Ort",
 }
 FIGUR_GROESSEN = {"idle": (80, 80), "walk": (320, 80), "portrait": (592, 180)}
+
+
+def spielbild_summen(ordner):
+    """Prüfsummen der Spielbilder (Datei und Bildinhalt) aus den geholten Spielinhalten, sonst None."""
+    sp = Path(ordner) / "spielinhalte" / "ids" / "pruefsummen.txt"
+    if not sp.exists():
+        return None
+    return {w for z in sp.read_text(encoding="utf-8").splitlines() for w in z.split("\t")[:2] if z}
+
+
+def hashlib_sha1(b):
+    return hashlib.sha1(b).hexdigest()
+
+
+def spiel_liste(pfad):
+    """Welche Kennungsliste des Spiels gehört zu einer Datei unter spieldaten\\ (None: keine bekannte)."""
+    for pre, liste in (("items/", "gegenstaende"), ("stores.toml", "laeden"), ("fish.toml", "fische"), ("lights.toml", "lichter"), ("locations.toml", "orte"),
+                       ("monsters/", "monster"), ("object_prototypes/", "objekte")):
+        if pfad.startswith(pre):
+            return liste
+    return "quests" if "quest" in pfad else None
+
+
+def kurzer_pfad_tipp():
+    return "Verschiebe den Baukasten-Ordner (nicht kopieren) nach C:\\Mistria-Baukasten." if os.name == "nt" else "Verschiebe den Baukasten-Ordner (nicht kopieren) an eine Stelle mit kurzem Pfad, zum Beispiel ~/Mistria-Baukasten."
 
 
 def suche_zeile(pfad, nadel):
@@ -47,6 +74,8 @@ class Pruefer:
         self.punkte = {n: set(res[1]["punkte"]) | set(res[1]["start"]) for n, res in self.a.karten.items() if res}
 
     # ---- Hilfen ----
+    suche = staticmethod(suche_zeile)
+
     def bekannt(self, art, wert):
         """True/False; None, wenn die Spielinhalte nicht geholt sind (dann kann man nicht prüfen)."""
         gl = self.ids.get(art)
@@ -69,10 +98,15 @@ class Pruefer:
         self.stand()
         self.karten_regeln()
         self.rueckwege()
-        self.tabellen_regeln()
+        vorher = len(self.b.fehler)
+        typen.tabellen(self)
+        typfehler = len(self.b.fehler) > vorher          # erst die falschen Werte reparieren; die Verweisregeln rechnen mit ihnen und folgen im nächsten Lauf
+        if not typfehler:
+            self.tabellen_regeln()
         self.spieldaten_regeln()
         self.bilder_regeln()
-        self.texte_regeln()
+        if not typfehler:
+            self.texte_regeln()
         self.geloeschte_ids()
         self.pfad()
         return self.b
@@ -101,14 +135,20 @@ class Pruefer:
                 self.eigen_quests.add(name)
         gi = self.ordner / "bilder" / "gegenstaende"
         self.eigen_sprites |= {p.stem for p in gi.glob("*.png")} if gi.is_dir() else set()
-        # Doppelte Kennungen in zwei Dateien
+        # Doppelte Kennungen in zwei Dateien und Namen, die das Spiel oder der Mod schon vergeben hat (spieldaten\ darf nichts überschreiben)
         gesehen = {}
-        for pfad, name, v in self.a.spiel_tabellen("items/"):
-            if name in gesehen and gesehen[name] != pfad:
-                self.b.f("R34", self.ordner / "spieldaten" / pfad, f"Der Gegenstand '{name}' steht auch in {gesehen[name]}.", "Jede Kennung darf nur einmal vergeben werden.", zeile=suche_zeile(self.ordner / "spieldaten" / pfad, f"[{name}]"))
-            gesehen[name] = pfad
-            if self.ids.get("gegenstaende") is not None and name in self.ids["gegenstaende"]:
-                self.b.f("R34", self.ordner / "spieldaten" / pfad, f"'{name}' gibt es schon im Spiel.", "Nimm eine andere Kennung mit deinem Vorwort.", zeile=suche_zeile(self.ordner / "spieldaten" / pfad, f"[{name}]"))
+        for pfad, name, v in self.a.spiel_tabellen():
+            datei = self.ordner / "spieldaten" / pfad
+            if pfad.startswith(("mt_locale/", "mt_ext/")):
+                self.b.f("R34", datei, "Diese Datei gehört dem Mod Mistria Together. Eigene Texte stehen in tabellen\\ und gespraeche\\.", "Lösche die Datei aus spieldaten\\.")
+                continue
+            art = spiel_liste(pfad)
+            if art and (art, name) in gesehen and gesehen[(art, name)] != pfad:
+                self.b.f("R34", datei, f"'{name}' steht auch in {gesehen[(art, name)]}.", "Jede Kennung darf nur einmal vergeben werden.", zeile=suche_zeile(datei, f"[{name}]"))
+            gesehen[(art, name)] = pfad
+            liste = self.ids.get(art)
+            if liste is not None and name in liste:
+                self.b.f("R34", datei, f"'{name}' gibt es schon im Spiel. Mit dieser Datei würdest du es überschreiben, auch bei ausgeschalteter Erweiterung.", "Nimm eine andere Kennung mit deinem Vorwort.", zeile=suche_zeile(datei, f"[{name}]"))
 
     def stand(self):
         s = self.ordner / "spielinhalte" / "stand.txt"
@@ -140,6 +180,8 @@ class Pruefer:
                 self.b.f("R08", p, ("Es gibt keinen Startpunkt." if not info["start"] else f"Es gibt {len(info['start'])} Startpunkte."),
                          "Setze in Tiled genau ein Objekt der Klasse 'Startpunkt' (Name 'start') auf ein freies Feld nahe dem Eingang.")
             namen = [o for o in info["punkte"]] + list(info["start"]) + [n for n in info["doors"]] + list(info["bereiche"])
+            for n in sorted(set(namen)):
+                typen.kennung(self, p, "Karte", n, "Der Name eines Punkts, einer Tür oder eines Auslösers")
             doppelt = sorted({n for n in namen if namen.count(n) > 1 and n})
             for n in doppelt:
                 self.b.f("R12", p, f"Der Name '{n}' kommt in der Karte mehrfach vor.", "Jeder Punkt, jede Tür und jeder Auslöser braucht einen eigenen Namen.")
@@ -147,11 +189,15 @@ class Pruefer:
                 if not ziel or ziel == "bitte_waehlen":
                     self.b.f("R10", p, f"Die Tür '{tname}' hat noch kein Ziel.", "Wähle die Tür in Tiled und stelle rechts unter 'ziel' den Ort ein (Auswahlliste nach '3-Pruefen' neu laden: Tiled neu starten).")
                     continue
+                typen.kennung(self, p, f"Tür '{tname}'", ziel, "Das Ziel")
+                typen.kennung(self, p, f"Tür '{tname}'", key, "Der Schlüssel")
                 if ziel not in self.eigen_orte and self.bekannt("orte", ziel) is False:
                     self.b.f("R16", p, f"Die Tür '{tname}' führt nach '{ziel}'. Diesen Ort gibt es nicht.", "Wähle in Tiled ein Ziel aus der Liste.")
                 if d is None:
                     self.b.f("R10", p, f"Die Tür '{tname}' hat noch keine Blickrichtung.", "Stelle unter 'blick' ein, wohin man nach dem Durchgehen schaut. Ohne sie steht die Spielfigur nach dem Durchgehen in einer Wand.")
             for nm, fakt, a in info["zustaende"]:
+                typen.kennung(self, p, "Zustand", nm, "Der Name des Zustands", gross=True)
+                typen.kennung(self, p, f"Zustand '{nm}'", fakt, "Der Fakt")
                 if not fakt:
                     self.b.f("R32", p, f"Der Zustand '{nm}' hat keinen Fakt (Eigenschaft 'fakt'): Er weiß nicht, wann er sich ändert.", "Trage den Fakt ein, zum Beispiel mein_dorf_bruecke_fertig.")
                 for need, was in ((f"Zustand {nm} kaputt", "kaputt"), (f"Zustand {nm} repariert", "repariert"), (f"Zustand {nm} Sperre", "Sperre")):
@@ -200,6 +246,13 @@ class Pruefer:
             for k in ("bild_zu", "bild_offen"):
                 if d.get(k):
                     self.verweis("sprites", d[k], pf, f"Tür '{tid}' ({k})")
+        beschr = {}
+        for tid, d in tue.items():
+            if isinstance(d, dict) and d.get("bild_zu") and d.get("beschriftung"):
+                beschr.setdefault(d.get("ort") or self.a.home(), {})[tid] = d["beschriftung"]
+        for ort, bs in beschr.items():
+            if len(set(bs.values())) > 1:
+                self.b.h("R40", t / "tueren.toml", f"Im Ort '{ort}' haben mehrere Tore eine eigene Beschriftung ({', '.join(bs)}). Das Spiel zeigt für alle Tore des Ortes nur die erste.", "Nimm dieselbe Beschriftung oder lass sie bei den anderen weg.", zeile=suche_zeile(t / "tueren.toml", "beschriftung"))
         for fid in fig.get("ids", []):
             f = fig.get(fid)
             pf = t / "figuren.toml"
@@ -325,6 +378,9 @@ class Pruefer:
                         self.b.f("R24", datei, f"Dem Gegenstand '{name}' fehlt '{need}'.", f"Ergänze die Zeile {need} = ... (Vorlage: vorlagen\\gegenstand.toml).", zeile=suche_zeile(datei, f"[{name}]"))
                 if v.get("icon_sprite"):
                     self.verweis("sprites", v["icon_sprite"], datei, f"Gegenstand '{name}' (icon_sprite)")
+                if (v.get("restore") == "dish" or "baked_dish" in (v.get("tags") or [])) and not v.get("recipe"):
+                    self.b.f("R24", datei, f"Der Gegenstand '{name}' ist ein Gericht (restore = \"dish\"), hat aber kein Rezept (recipe). Das Spiel bricht dann beim Start ab.",
+                             "Ergänze das Rezept wie in vorlagen\\gegenstand.toml, oder nimm restore und die Tags eines Gegenstands ohne Rezept.", zeile=suche_zeile(datei, f"[{name}]"))
                 for r in v.get("recipe", []):
                     if isinstance(r, dict) and r.get("item"):
                         self.verweis("gegenstaende", r["item"], datei, f"Rezept von '{name}'")
@@ -371,10 +427,8 @@ class Pruefer:
 
     # ---- Bilder ----
     def bilder_regeln(self):
-        sums = None
-        sp = self.ordner / "spielinhalte" / "ids" / "pruefsummen.txt"
-        if sp.exists():
-            sums = {z.split("\t")[0] for z in sp.read_text(encoding="utf-8").splitlines() if z}
+        sums = spielbild_summen(self.ordner)
+        sprites = self.ids.get("sprites")
         fig = self.a.tab.get("figuren", {})
         for fid in fig.get("ids", []):
             f = fig.get(fid)
@@ -386,7 +440,8 @@ class Pruefer:
             for n, gr in teile:
                 p = d / (n + ".png")
                 if not p.exists():
-                    fehlt.append(n)
+                    if not (sprites and n in sprites):       # ein Bild, das das Spiel selbst hat, darf fehlen (Figur benutzt das Spielbild)
+                        fehlt.append(n)
                     continue
                 try:
                     k = bild.kopf(p.read_bytes())
@@ -395,7 +450,14 @@ class Pruefer:
                     continue
                 if (k["breite"], k["hoehe"]) != gr:
                     self.b.f("R18", p, f"Das Bild ist {k['breite']} x {k['hoehe']} Pixel groß, es muss {gr[0]} x {gr[1]} sein.", "Ändere die Bildgröße im Zeichenprogramm (Leinwandgröße, nicht Skalieren).")
-        for p in sorted((self.ordner / "bilder").rglob("*.png")) if (self.ordner / "bilder").is_dir() else []:
+            if fehlt:
+                pf = self.ordner / "tabellen" / "figuren.toml"
+                if len(fehlt) == len(teile):      # gar keine eigenen Bilder: das Spiel zeigt die Ersatzfigur, das ist gewollt möglich
+                    self.b.h("R17", pf, f"Die Figur '{fid}' hat noch keine eigenen Bilder (bilder\\figuren\\{sprite}). Im Spiel steht dafür eine Ersatzfigur.", "Für eigene Bilder: '7-Neu-anlegen' (Art figur) legt Platzhalter an.", zeile=suche_zeile(pf, f"[{fid}]"))
+                else:                              # halb fertig: einzelne Bilder fehlen, die Figur würde beim Gehen oder im Porträt aussehen wie ein Fehler
+                    self.b.f("R17", pf, f"Der Figur '{fid}' fehlen {len(fehlt)} von {len(teile)} Bildern im Ordner bilder\\figuren\\{sprite}, zum Beispiel {fehlt[0]}.png.", "Lege die fehlenden Bilder an (alle sieben, Größen siehe Kapitel Figuren) oder lösche den Ordner, dann steht eine Ersatzfigur da.", zeile=suche_zeile(pf, f"[{fid}]"))
+        bilder = [p for w in ("bilder", "kachelsaetze") for p in sorted((self.ordner / w).rglob("*.png"))] if (self.ordner / "bilder").is_dir() or (self.ordner / "kachelsaetze").is_dir() else []
+        for p in bilder:
             b = p.read_bytes()
             try:
                 k = bild.kopf(b)
@@ -408,13 +470,27 @@ class Pruefer:
                 n = bild.halbtransparent(b)
                 if n:
                     self.b.h("R27", p, f"{n} Pixel sind halbdurchsichtig. Figuren sind Pixelgrafik: jedes Pixel ganz durchsichtig oder ganz deckend.", "Benutze keinen weichen Pinsel, kein Weichzeichnen und keine Verläufe.")
-            if sums is not None and hashlib.sha1(b).hexdigest() in sums:
-                self.b.f("R26", p, "Dieses Bild ist byteweise identisch mit einem Bild aus dem Spiel. Spielbilder gehören nicht in eine Erweiterung, die du weitergibst.",
-                         "Verweise stattdessen per Kennung auf das Spielbild oder zeichne ein eigenes. (Die Prüfung erkennt nur unveränderte Kopien.)")
-        for pf in sorted(self.a.karten_pfade.values()):
-            res = self.a.karten.get(Path(pf).stem)
-            if res is None:
+            if sums is not None and (bild.inhalt_hash(b) in sums or hashlib_sha1(b) in sums):
+                self.b.f("R26", p, "Dieses Bild stammt aus dem Spiel (gleicher Bildinhalt wie ein Bild des Spiels, auch wenn es neu gespeichert wurde). Spielbilder gehören nicht in eine Erweiterung, die du weitergibst.",
+                         "Verweise stattdessen per Kennung auf das Spielbild oder zeichne ein eigenes.")
+        kd = self.ordner / "kachelsaetze"
+        for tp in sorted(kd.glob("*.tsx")) if kd.is_dir() else []:
+            try:
+                bildpfad = tmx.lies_tsx(tp)["image"]
+            except tmx.TmxFehler as e:
+                self.b.f("R13", tp, str(e), "Öffne den Kachelsatz in Tiled und speichere ihn neu.")
                 continue
+            if bildpfad is None or kd.resolve() not in bildpfad.parents:
+                self.b.f("R13", tp, "Das Bild dieses Kachelsatzes liegt nicht im Ordner kachelsaetze. Dort muss es liegen (neben der .tsx-Datei), sonst wird es nicht geprüft und nicht mitgegeben.", "Verschiebe das Bild in den Ordner kachelsaetze und stelle den Kachelsatz in Tiled neu ein.")
+        gi = self.ordner / "bilder" / "gegenstaende"
+        for p in sorted(gi.glob("*.png")) if gi.is_dir() else []:
+            if p.stem.endswith("_outline"):
+                continue
+            if not p.stem.startswith("spr_"):
+                self.b.f("R39", p, f"Ein eigenes Gegenstandsbild muss mit 'spr_' beginnen, sonst fehlt es im Spiel und das Spiel bricht beim Start ab. Das Bild heißt '{p.stem}'.",
+                         f"Benenne die Datei in spr_{p.stem}.png um und trage dasselbe bei icon_sprite ein.")
+            elif not (gi / (p.stem + "_outline.png")).exists():
+                self.b.h("R39", p, f"Zu '{p.stem}' fehlt '{p.stem}_outline.png' (der Rand um den Gegenstand in der Hand). Das Spiel läuft auch ohne, schreibt aber eine Warnung.", "Speichere eine Kopie mit weißem Umriss als _outline.png.")
 
     # ---- Texte ----
     def texte_regeln(self):
@@ -429,6 +505,13 @@ class Pruefer:
                 for st, _ in b["zeilen"]:
                     if st not in texte_stimmungen():
                         self.b.h("R21", self.ordner / "gespraeche" / dn, f"Die Stimmung '{st}' im Gespräch '{b['name']}' ist nicht erprobt (erprobt: neutral, happy, think). Das Spiel zeigt sonst kein Porträt.", zeile=b["zeile"])
+        for dn, bl in list(self.a.dialoge.items()) + list(self.a.szenen.items()):
+            for b in bl:
+                self.sprecher(self.ordner / ("gespraeche" if dn in self.a.dialoge else "szenen") / dn, b["name"], b["kopf"].get("sprecher"), b["zeile"])
+        for tp, d in self.a.dialog_raw.items():
+            for k, v in d.items():
+                if isinstance(v, dict) and "speaker" in v:
+                    self.sprecher(tp, k, v["speaker"], suche_zeile(tp, f"[{k}]"))
         for sn, bl in self.a.szenen.items():
             for b in bl:
                 pf = self.ordner / "szenen" / sn
@@ -440,6 +523,17 @@ class Pruefer:
                     self.b.f("R16", pf, f"Die Szene '{b['name']}' spielt im Ort '{ort}'. Den gibt es nicht.", zeile=b["zeile"])
                 for fn, bl2, punkt in b["figuren"]:
                     self.ort_punkt_ok(ort, punkt, pf, f"Szene '{b['name']}' (figur {fn})")
+
+    def sprecher(self, datei, name, wer, zeile):
+        """Sprecher im Gespräch: nur Figuren des Spiels (die Sprecherliste des Spiels kennt keine eigenen)."""
+        if not wer:
+            return
+        npcs = self.ids.get("figuren")
+        if npcs is not None and wer not in npcs:
+            self.b.f("R38", datei, f"'{name}': Der Sprecher '{wer}' ist keine Figur des Spiels. Nur Spielfiguren (zum Beispiel adeline) können sprechen, sonst bricht das Spiel ab.",
+                     "Nimm eine Figur aus dem Katalog (Seite Figuren) oder lass die Zeile 'sprecher:' weg.", zeile=zeile)
+        elif npcs is None and wer != "adeline":
+            self.b.h("R38", datei, f"'{name}': Ob '{wer}' eine Figur des Spiels ist, kann ohne die Spielinhalte nicht geprüft werden. Eine erfundene Figur lässt das Spiel abstürzen.", "Doppelklick auf '2-Spielinhalte-holen'.", zeile=zeile)
 
     def geloeschte_ids(self):
         f = self.ordner / "_bau" / "ids-eingebaut.txt"
@@ -454,7 +548,7 @@ class Pruefer:
     def pfad(self):
         if len(str(self.ordner.resolve())) > MAX_PFAD - 30:
             self.b.h("R30", None, f"Der Pfad des Arbeitsordners ist {len(str(self.ordner.resolve()))} Zeichen lang. Windows verträgt nur etwa 260 Zeichen für den ganzen Pfad, die Spielinhalte sind schon tief verschachtelt.",
-                     "Verschiebe den Baukasten-Ordner (nicht kopieren) nach C:\\Mistria-Baukasten.")
+                     kurzer_pfad_tipp())
 
 
 def texte_stimmungen():

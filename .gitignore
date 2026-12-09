@@ -9,6 +9,8 @@ dist/
 
 # Baukasten: nichts davon gehört ins Repo (Spielinhalte sind Dateien des Spiels, der Rest wird erzeugt)
 spielinhalte/
+spielinhalte.alt/
+**/.tiled-session
 ext-kit/**/_bau/
 ext-kit/**/_weitergabe/
 ext-kit/**/Sicherungen/

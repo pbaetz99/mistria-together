@@ -11,9 +11,10 @@ except ImportError:  # Python vor 3.11
 KIT_DIR = Path(__file__).resolve().parent.parent          # werkzeuge/
 KIT_ROOT = KIT_DIR.parent                                 # Baukasten-Ordner
 # Der Karten-Umwandler liegt im Repo unter tools/ und im gepackten Baukasten neben kit.py (eine Quelle, kein Doppel im Repo).
-for _p in (KIT_DIR, KIT_ROOT.parent / "tools"):
-    if (_p / "tiled_to_mistria.py").exists() and str(_p) not in sys.path:
+for _p in (KIT_DIR, KIT_ROOT.parent / "tools"):     # erst der eigene Ordner; ein fremdes tools\ neben dem Baukasten wird nur im Repo gebraucht, nie vorgezogen
+    if (_p / "tiled_to_mistria.py").exists():
         sys.path.insert(0, str(_p))
+        break
 STEAM_APP_ID = "2142790"
 EXT_MOD_NAME = "MistriaTogetherExt"
 NAME_RE = re.compile(r"^[a-z0-9_]{1,32}$")
@@ -119,7 +120,7 @@ class Bericht:
 
     def rel(self, datei):
         try:
-            return str(Path(datei).resolve().relative_to(self.ordner.resolve())).replace("/", "\\")
+            return str(Path(datei).resolve().relative_to(self.ordner.resolve()))
         except Exception:
             return str(datei)
 
@@ -158,7 +159,7 @@ class Bericht:
 
 # ---------- Sicherungen der eigenen Arbeit (H5) ----------
 SICHERUNG_BEHALTEN = 10
-AUSGENOMMEN = ("spielinhalte", "_bau")
+AUSGENOMMEN = ("spielinhalte", "spielinhalte.alt", "_bau")
 
 def sichere_arbeit(ordner, ziel):
     """Zip der Arbeit ohne spielinhalte und _bau nach <ziel>/Meine-Erweiterung-<Datum>.zip; die letzten 10 bleiben."""

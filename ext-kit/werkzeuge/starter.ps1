@@ -1,6 +1,7 @@
 # Starter der Baukasten-Werkzeuge (Windows PowerShell 5.1). Sucht Python, ruft werkzeuge\baukasten.py auf. Laedt nichts aus dem Internet.
 param([Parameter(Mandatory = $true)][string]$Befehl, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
 $ErrorActionPreference = 'Stop'
+$env:PYTHONDONTWRITEBYTECODE = '1'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $Werk = $PSScriptRoot
 $Root = Split-Path -Parent $Werk
@@ -16,7 +17,7 @@ function Finde-Python {
         try {
             $exe = $k[0]; $arg = @($k | Select-Object -Skip 1)
             $v = & $exe @arg -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $v -match '^(\d+)\.(\d+)$' -and ([int]$Matches[1] -gt 3 -or ([int]$Matches[1] -eq 3 -and [int]$Matches[2] -ge 11))) { return ,@($exe) + $arg }
+            if ($LASTEXITCODE -eq 0 -and $v -match '^(\d+)\.(\d+)$' -and ([int]$Matches[1] -gt 3 -or ([int]$Matches[1] -eq 3 -and [int]$Matches[2] -ge 11))) { return ,(@($exe) + $arg) }
         } catch { }
     }
     return $null

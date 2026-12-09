@@ -68,7 +68,7 @@ def fall_liste():
     f("R13", "Kachelsatz fehlt", [("karten/zz_mt_dorf_laden.tmx", sub(r'tile_main_exteriors_spring\.tsx', 'tile_gibt_es_nicht.tsx'))], "Kachelsatz")
     f("R14", "Eine Ebene mit zwei Kachelsätzen", [("karten/zz_mt_dorf_laden.tmx", sub(r'(<layer id="1" name="Boden".*?<data encoding="csv">\n)207', r"\g<1>4097"))], "Ebene")
     f("R15", "Unbekannter Punkt", [("tabellen/figuren.toml", sub(r'punkt = "figur_bau_stand", weg', 'punkt = "gibt_es_nicht", weg'))], "gibt_es_nicht")
-    f("R16", "Unbekannter Ort", [("tabellen/tueren.toml", sub(r'ziel = "zz_mt_dorf_laden"', 'ziel = "nirgendwo"'))], "nirgendwo")
+    f("R16", "Unbekannter Ort", [("tabellen/tueren.toml", sub(r'ziel = "zz_mt_dorf_laden"', 'ziel = "nirgendwo"'))], "nirgendwo", lab=True)
     f("R18", "Figurenbild falsch groß", [], "es muss 80 x 80 sein")  # wird unten besonders aufgebaut
     f("R19", "Gespräch fehlt", [("DEL", "gespraeche/mt_s1_figuren.txt")], "fehlt", hinweis=True)
     f("R20", "Quest ohne Start", [("spieldaten/mt_s1/quests.toml", lambda t: t + '\n[mt_s1_waise]\n\tname = "Placeholder"\n\tdescription = "x"\n\tstages = [ { objective_description = "x", queries = [{ manual = true }] } ]\n')], "wird von nichts gestartet", hinweis=True)
@@ -76,7 +76,7 @@ def fall_liste():
     f("R22", "Quest ohne Stufen", [("spieldaten/mt_s1/quests.toml", lambda t: t + '\n[mt_s1_leer]\n\tname = "x"\n\tdescription = "x"\n\tstages = []\n')], "keine Stufen")
     f("R24", "Gegenstand ohne Icon", [("spieldaten/items/zz_mt/items.toml", sub(r'\ticon_sprite = "spr_ui_item_crystal"\n', ''))], "icon_sprite")
     f("R25", "Szene ohne Ort", [("szenen/mt_s1_repair.txt", sub(r"ort: zz_mt_dorf\n", ""))], "ort", )
-    f("R26", "Spielbild im Paket", [], "Bild aus dem Spiel", lab=True)
+    f("R26", "Spielbild im Paket", [], "stammt aus dem Spiel", lab=True)
     f("R27", "Halbdurchsichtige Pixel", [], "halbdurchsichtig", hinweis=True)
     f("R28", "Datei nicht UTF-8", [("RAW", "gespraeche/mt_s1_dorf.txt")], "UTF-8", hinweis=True)
     f("R29", "Name ohne Vorwort", [("tabellen/story.toml", lambda t: t)], "", hinweis=True)   # unten ersetzt
@@ -85,6 +85,21 @@ def fall_liste():
     f("R32", "Zustand ohne Fakt", [("karten/zz_mt_dorf.tmx", sub(r'<property name="fakt" value="mt_s1_road_fixed"/>', '<property name="fakt" value=""/>'))], "keinen Fakt")
     f("R33", "Unbekannter Auslöser", [("spieldaten/mt_s1/dorf.toml", lambda t: t + '\n[mt_s1_x]\n\tname = "x"\n\tdescription = "x"\n\tstages = [ { objective_description = "x", queries = [{ cutscene = "a", location = "zz_mt_dorf", area = "@bereich:zz_mt_dorf/gibt_es_nicht" }] } ]\n')], "gibt_es_nicht")
     f("R34", "Gegenstand schon im Spiel", [("spieldaten/items/zz_mt/items.toml", sub(r"\[zz_mt_kristall\]", "[basic_wood]"))], "gibt es schon im Spiel", lab=True)
+    f("R17", "Figur mit halb fehlenden Bildern", [("DELBILD", "bilder/figuren/mt_bau/spr_npc_mt_bau_walk_east.png")], "fehlen 1 von 7")
+    f("R24", "Gericht ohne Rezept", [("spieldaten/items/zz_mt/items.toml", sub(r'(\[zz_mt_brot\].*?)\trecipe = \[.*?\n\t\]\n', r"\1"))], "kein Rezept")
+    f("R36", "Punktname mit &", [("karten/zz_mt_dorf.tmx", sub(r'name="brett"', 'name="b&amp;rett"'))], "nicht erlaubt")
+    f("R36", "Zustand mit Umlaut", [("karten/zz_mt_dorf.tmx", sub(r'<object id="40" name="Road"', '<object id="40" name="Brücke"'))], "Zustands")
+    f("R25", "Fakt in der Szene mit Sonderzeichen", [("szenen/mt_s1_repair.txt", lambda t: t.rstrip("\n") + '\nfakt: weg"); calc(\n')], "nicht erlaubt")
+    f("R37", "Stunde als Text", [("tabellen/laeden.toml", sub(r"von = 8\b", 'von = "8"'))], "muss eine Zahl")
+    f("R37", "Gesprächsregel keine Tabelle", [("tabellen/figuren.toml", sub(r'\{ wenn = \{ fakt = "mt_s1_road_fixed" \}, gespraech = "mt_s1_foreman_idle" \}', "7"))], "geschweiften")
+    f("R37", "Unbekannte Bedingung", [("tabellen/musik.toml", sub(r'wenn = \{ fakt = ', 'wenn = { faktum = '))], "kennt das Spiel nicht")
+    f("R38", "Sprecher erfunden", [("gespraeche/mt_s1_dorf.txt", sub(r"sprecher: adeline", "sprecher: baeckerin"))], "keine Figur des Spiels", lab=True)
+    f("R38", "Sprecher ohne Spielinhalte", [("gespraeche/mt_s1_dorf.txt", sub(r"sprecher: adeline", "sprecher: baeckerin"))], "nicht geprüft werden", hinweis=True)
+    f("R39", "Gegenstandsbild ohne spr_", [("NEUBILD", "bilder/gegenstaende/mein_apfel.png")], "mit 'spr_' beginnen")
+    f("R34", "Laden des Spiels überschrieben", [("spieldaten/stores.toml", lambda t: t + '\n[balor]\n\tname = "x"\n')], "gibt es schon im Spiel", lab=True)
+    f("R34", "Datei des Mods in spieldaten", [("NEU", "spieldaten/mt_locale/eng.toml", '[x]\na = "b"\n')], "gehört dem Mod")
+    f("R26", "Spielbild neu gespeichert als Kachelsatz", [("KACHEL_NEUSPEICHERN",)], "Bild des Spiels", lab=True)
+    f("R13", "Bild des Kachelsatzes außerhalb", [("karten/zz_mt_dorf.tmx", lambda t: t), ("KACHEL_AUSSEN",)], "nicht im Ordner")
     f("R35", "Figur ohne Tabelle", [("tabellen/figuren.toml", sub(r'ids = \["bau",', 'ids = ["geist", "bau",'))], "geist")
     return F
 
@@ -100,7 +115,7 @@ def laufen(a):
         say("1. Gutes Beispiel")
         w = kopie(tmp0 / "gut", lab) if (tmp0 / "gut").mkdir() is None else None
         b = pruefen.pruefen(w)
-        erlaubt = {"R05"} if not lab else set()
+        erlaubt = {"R05", "R17", "R30"} if not lab else {"R17", "R30"}
         pruefe("Beispiel besteht die Prüfung", not b.fehler, b.text(3))
         pruefe("Beispiel hat keine unerwarteten Hinweise", all(m["regel"] in erlaubt for m in b.hinweise), b.text(3))
         r = bauen.bauen(w)
@@ -108,6 +123,8 @@ def laufen(a):
         gleich = vergleiche_mit_scheibe1(r["paket"])
         pruefe("Gebautes Paket entspricht dem Paket der Scheibe 1 (Tabellen, Karten, Gespräche)", not gleich, "; ".join(gleich[:3]))
         pruefe("Gebautes Paket enthält nur erlaubte Dateien", not einbau.paket_erlaubt(r["paket"]), "; ".join(einbau.paket_erlaubt(r["paket"])[:2]))
+        kopf = tomllib.loads((r["paket"] / "fiddle/mt_ext/paket.toml").read_text(encoding="utf-8"))
+        pruefe("paket.toml trägt die Prüfsumme des ganzen Pakets (Mod hängt sie an die Erweiterungs-Kennung)", kopf.get("kennung") == r["pruefsumme"] and bauen.pruefsumme(r["paket"]) == r["pruefsumme"], str(kopf))
         r2 = bauen.bauen(w)
         pruefe("Zweimal bauen gibt dieselbe Kennung und Fassung", (r["pruefsumme"], r["fassung"]) == (r2["pruefsumme"], r2["fassung"]))
         aendere(w, "tabellen/figuren.toml", sub(r'name = "Grocer"', 'name = "Grocer2"'))
@@ -142,7 +159,7 @@ def laufen(a):
             d = tmp0 / f"f{n}"
             d.mkdir()
             n += 1
-            w = kopie(d, lab if regel != "R05" else None)
+            w = kopie(d, lab if regel != "R05" and "ohne Spielinhalte" not in name else None)
             try:
                 w = bau_fall(w, regel, name, edits) or w
             except AssertionError as e:
@@ -152,6 +169,8 @@ def laufen(a):
             pruefe(f"{regel} {name} -> {frag!r}", ok_, b.text(3) or "keine Meldung")
         say("\n3. Einbau, Zurückstellen und Schutz (mit Ersatz-MOMI, ohne Spiel)")
         einbau_tests(tmp0)
+        say("\n3a. Spielinhalte holen: nichts Fremdes überschreiben (Ersatzspiel mit winzigem Archiv)")
+        holen_tests(tmp0)
         say("\n3b. Windows-Starter (statische Prüfung, ohne Windows)")
         starter_pruefen()
         if getattr(a, "tiled", False):
@@ -164,6 +183,27 @@ def laufen(a):
 
 
 def bau_fall(w, regel, name, edits):
+    if name == "Spielbild neu gespeichert als Kachelsatz":
+        import tiled_to_mistria as T
+        png = next(q for q in (w / "spielinhalte" / "animations").rglob("spr_ui_item_*.png") if (bild.kopf(q.read_bytes())["tiefe"], bild.kopf(q.read_bytes())["farbtyp"]) == (8, 6))
+        zeilen = bild.pixel_rgba(png.read_bytes())
+        k = bild.kopf(png.read_bytes())
+        neu = T.png_bytes(k["breite"], k["hoehe"], [[tuple(z[i:i + 4]) for i in range(0, len(z), 4)] for z in zeilen])
+        assert neu != png.read_bytes()
+        (w / "kachelsaetze" / "sperre.png").write_bytes(neu)
+        return
+    if name == "Bild des Kachelsatzes außerhalb":
+        (w / "bilder").mkdir(exist_ok=True)
+        shutil.copyfile(w / "kachelsaetze" / "sperre.png", w / "bilder" / "sperre.png")
+        aendere(w, "kachelsaetze/sperre.tsx", lambda t: t.replace('source="sperre.png"', 'source="../bilder/sperre.png"'))
+        return
+    if regel == "R17" and edits and edits[0][0] == "DELBILD":
+        (w / edits[0][1]).unlink()
+        return
+    if name == "Gegenstandsbild ohne spr_":
+        (w / "bilder" / "gegenstaende").mkdir(parents=True, exist_ok=True)
+        (w / "bilder" / "gegenstaende" / "mein_apfel.png").write_bytes(bild_png(18, 18))
+        return
     if regel == "R26":
         lab = w / "spielinhalte" / "animations"
         png = next(p for p in lab.rglob("spr_ui_item_*.png"))
@@ -292,6 +332,24 @@ def einbau_tests(tmp0):
     pruefe("Nach dem Fehlschlag liegt nichts Fremdes in mods (MOMI würde es mitbauen)", sorted(p.name for p in mods.iterdir()) == ["MistriaTogetherExt", "Multiplayer"], str(sorted(p.name for p in mods.iterdir())))
     # Weitergeben und Einbau beim Partner
     A.paket = None
+    try:
+        einbau.weitergeben(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Weitergeben ohne geholte Spielinhalte bricht ab (sonst ließe sich ein Spielbild nicht ausschließen)", "Spielinhalte geholt" in text, text[:150])
+    (w / "spielinhalte" / "ids").mkdir(parents=True)
+    sums = w / "spielinhalte" / "ids" / "pruefsummen.txt"
+    sums.write_text("0" * 40 + "\t" + "1" * 40 + "\tanimations/x.png\n")
+    # ein Bild des Paketes steht in der Spielliste (zum Beispiel als neu gespeicherte Kopie): Abbruch, nichts wird gepackt
+    pk = bauen.bauen(w)["paket"]
+    png = next(pk.rglob("*.png"))
+    sums.write_text("0" * 40 + "\t" + bild.inhalt_hash(png.read_bytes()) + "\tanimations/x.png\n")
+    try:
+        einbau.weitergeben(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Weitergeben bricht ab, wenn ein Bild des Pakets dem Inhalt nach ein Spielbild ist", "aus dem Spiel stammen" in text and not (w / "_weitergabe").exists(), text[:150])
+    sums.write_text("0" * 40 + "\t" + "1" * 40 + "\tanimations/x.png\n")
     einbau.weitergeben(A, w)
     z = next((w / "_weitergabe").glob("*.zip"))
     import zipfile
@@ -323,6 +381,43 @@ def einbau_tests(tmp0):
             zout.writestr(n, zin.read(n))
         for n, d in extra:
             zout.writestr(n, d)
+    def zip_neu(zname, aendern):
+        """Wie z, aber Einträge verändert (dict Name -> Bytes) und SHA256SUMS.txt neu gerechnet: so geht nur noch die Paketprüfung des Einbaus dazwischen."""
+        out = Path(tmp0) / zname
+        with zipfile.ZipFile(z) as zin:
+            eintr = {n: zin.read(n) for n in zin.namelist()}
+        aendern(eintr)
+        eintr[f"{wurzel_n}/SHA256SUMS.txt"] = ("\n".join(sorted(f"{hashlib.sha256(d).hexdigest()}  {n.split('/', 1)[1]}" for n, d in eintr.items() if n.split("/", 1)[1].startswith("paket/"))) + "\n").encode()
+        with zipfile.ZipFile(out, "w") as zout:
+            for n, d in eintr.items():
+                zout.writestr(n, d)
+        return str(out)
+    def ablehnen(titel, zname, aendern, erwartet):
+        A.paket = zip_neu(zname, aendern)
+        vor = sorted(p.name for p in mods.iterdir())
+        try:
+            einbau.einbauen(A, w); text = ""
+        except Exception as e:
+            text = str(e)
+        pruefe(titel, erwartet in text and "unerwartet" not in text and sorted(p.name for p in mods.iterdir()) == vor, text[:200])
+    ablehnen("ERWEITERUNG.json als Liste wird mit deutscher Meldung abgelehnt", "j-liste.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", b"[1, 2]"), "gültigen Namen")
+    ablehnen("ERWEITERUNG.json mit Steuerzeichen im Namen wird abgelehnt", "j-name.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", json.dumps({"name": "a\u001b[31mb", "fassung": 1, "pruefsumme": "0" * 12}).encode()), "gültigen Namen")
+    ablehnen("Ein Paket mit anderem Baukasten-Format wird abgelehnt", "j-fmt.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", json.dumps({**json.loads(e[f"{wurzel_n}/ERWEITERUNG.json"]), "kit_format": 99}).encode()), "Baukasten-Format")
+    ablehnen("Ein Paket mit fremdem Mod-Format in paket.toml wird abgelehnt", "j-pt.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml", e[f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml"].replace(b"format = 1", b"format = 2")), "paket.toml passt nicht")
+    ablehnen("Ein Paket mit Dateien unter momi/ außerhalb von locations wird abgelehnt", "j-momi.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/momi/boese.toml", b"x = 1"), "nicht erlaubt")
+    # ein fremdes manifest.json (anderer Mod, requires_hooks) kommt nicht in mods an: das Werkzeug schreibt es selbst
+    A.paket = zip_neu("j-manifest.zip", lambda e: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/manifest.json", b'{"name": "Multiplayer", "requires_hooks": ["x"], "version": "9"}'))
+    einbau.einbauen(A, w)
+    mf = json.loads((mods / "MistriaTogetherExt" / "manifest.json").read_text())
+    pruefe("Das manifest.json eines Pakets wird beim Einbau vom Werkzeug neu geschrieben", mf.get("name") == "MistriaTogetherExt" and "requires_hooks" not in mf, str(mf))
+    s1 = einbau.neuer_sicherungsordner(); s1.mkdir(parents=True)
+    pruefe("Zwei Einbauten in derselben Sekunde bekommen verschiedene Sicherungsordner", einbau.neuer_sicherungsordner() != s1)
+    A.wiederherstellen = ".."
+    try:
+        einbau.staende(A, w); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Spielstände zurückspielen: '..' als Name wird abgelehnt", "gibt es nicht" in text, text[:100])
     lehnt_ab("bad-bat.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/Einbauen.bat", "@echo off\r\ncalc\r\n")]), "ausführbare", "Ein Paket mit .bat wird abgelehnt")
     lehnt_ab("bad-ps1.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/x.ps1", "x")]), "ausführbare", "Ein Paket mit .ps1 tief im Paket wird abgelehnt")
     lehnt_ab("bad-sh.zip", lambda zi, zo: zip_kopie(zi, zo, [(f"{wurzel_n}/einbauen.sh", "x")]), "ausführbare", "Ein Paket mit .sh wird abgelehnt")
@@ -404,6 +499,30 @@ def einbau_tests(tmp0):
     pruefe("Spielstände sind nach allem unverändert", (saves / "stand1.json").read_text() == "{}")
 
 
+def holen_tests(tmp0):
+    import types, zipfile
+    from kit import holen
+    g = Path(tmp0) / "ersatzspiel"
+    g.mkdir()
+    (g / "Maybe.toml").write_text("x\n")
+    with zipfile.ZipFile(g / "assets.zip", "w") as z:
+        z.writestr("assets/fiddle/items/a.toml", '[apfel]\nname = "x"\nicon_sprite = "spr_a"\n')
+    A = types.SimpleNamespace(spiel=str(g), nach=str(Path(tmp0) / "holen-ziel"))
+    ziel = Path(tmp0) / "holen-ziel"
+    ziel.mkdir()
+    (ziel / "meine-arbeit.txt").write_text("wichtig")
+    try:
+        holen.holen(A, tmp0); text = ""
+    except Exception as e:
+        text = str(e)
+    pruefe("Holen überschreibt keinen Ordner, der nicht vom Werkzeug stammt", "stammt aber nicht von diesem Werkzeug" in text and (ziel / "meine-arbeit.txt").exists(), text[:120])
+    (ziel / "meine-arbeit.txt").unlink()
+    holen.holen(A, tmp0)
+    (ziel / "kartenvorlage-bearbeitet.txt").write_text("meine Änderung in den Spielinhalten")
+    holen.holen(A, tmp0)
+    pruefe("Holen behält den vorigen Stand einmal als .alt", (Path(str(ziel) + ".alt") / "kartenvorlage-bearbeitet.txt").exists() and (ziel / "stand.txt").exists())
+
+
 def tiled_test(tmp0, lab=None):
     tiled = shutil.which("tiled")
     if not tiled:
@@ -436,6 +555,7 @@ def starter_pruefen():
         ok_ascii = p.read_bytes().isascii() or p.read_bytes().startswith(b"\xef\xbb\xbf")
         offen = [z for z in s.splitlines() if re.search(r"\b(Test-Path|Get-Content|Copy-Item|Move-Item|Remove-Item|Get-ChildItem|Get-FileHash|Set-Content)\b", z) and "-LiteralPath" not in z and "-Path" not in z and not z.lstrip().startswith("#") and "$(" not in z]
         pruefe(f"{p.name}: kein Syntax über PowerShell 5.1, Klammern ausgewogen, -LiteralPath, ASCII oder BOM", not schlecht and ok_klammern and ok_ascii and not offen, f"{schlecht} {offen[:2]}")
+        pruefe(f"{p.name}: Python-Suche liefert ein Feld (return ,(@($exe) + $arg))", "return ,@(" not in s)
         pruefe(f"{p.name}: kein Download-Befehl", not re.search(r"Invoke-WebRequest|Invoke-RestMethod|DownloadFile|Start-BitsTransfer", s))
     for d in dirs:
         for p in d.glob("*.sh"):

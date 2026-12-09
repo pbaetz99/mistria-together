@@ -60,6 +60,7 @@ def finde_spiel(hinweis=None):
             kand.append(lib / "steamapps" / "common" / d)
     for k in kand:
         if (k / "Maybe.toml").exists():
+            GEFUNDEN["spiel"] = k
             return k
     raise Abbruch("Fields of Mistria ist über Steam nicht installiert (oder noch nicht fertig geladen). Installiere es, starte es einmal und versuche es dann noch einmal."
                   + (f"\n(Der angegebene Ordner '{h}' ist kein Spielordner.)" if h else ""))
@@ -123,9 +124,15 @@ def momi_exe(hinweis=None):
     raise Abbruch("MOMI (das Programm, das Mods ins Spiel einbaut) wurde nicht gefunden. Richte zuerst Mistria Together mit Setup ein. Der Baukasten lädt nichts aus dem Internet.")
 
 
+GEFUNDEN = {"spiel": None}
+
+
 def save_root():
     if IST_WINDOWS:
         return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "FieldsOfMistria"
+    fp = Path.home() / ".var/app/com.valvesoftware.Steam"    # Flatpak-Steam: das Spiel sieht dort ein eigenes HOME, die Spielstände liegen darunter
+    if GEFUNDEN["spiel"] is not None and fp in Path(GEFUNDEN["spiel"]).parents:
+        return fp / ".local/share/FieldsOfMistria"
     return Path.home() / ".local/share/FieldsOfMistria"
 
 

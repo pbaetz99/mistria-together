@@ -93,6 +93,11 @@ def karte_lesen(ordner, tmx_pfad):
     if t["orientation"] != "orthogonal" or (t["tilewidth"], t["tileheight"]) != (16, 16):
         pb.append(("R06", f"Die Karte ist {t['orientation']} mit Kacheln {t['tilewidth']}x{t['tileheight']}. Erlaubt ist nur 'orthogonal' mit 16 x 16.", "Lege die Karte aus der Vorlage 'vorlage-aussen' oder 'vorlage-innen' an."))
         return None, pb
+    for k in ("kraeuter", "kaefer", "voegel_min", "voegel_max"):
+        try:
+            int(t["props"].get(k, 0))
+        except (TypeError, ValueError):
+            pb.append(("R37", f"Die Karteneigenschaft '{k}' muss eine ganze Zahl sein, steht aber als '{t['props'].get(k)}' da.", "Stelle sie in Tiled unter 'Karte > Karteneigenschaften' auf eine Zahl."))
     for lay in t["layers"]:
         if lay["type"] == "tilelayer" and lay["data"] is None:
             pb.append(("R06", f"Die Ebene '{lay['name']}' ist mit zstd gespeichert, das das Werkzeug nicht lesen kann.", "Mache die Karte aus der Vorlage (Datei, Speichern unter), nicht über 'Neue Karte'. Dort ist die Ebenenform richtig eingestellt."))
@@ -123,6 +128,9 @@ def karte_lesen(ordner, tmx_pfad):
             n = Path(src).stem
             key = "MtTiles/" + n + ".tsx"
             ti = tmx.lies_tsx(src)
+            kd = (Path(ordner) / "kachelsaetze").resolve()
+            if ti["image"] is None or kd not in ti["image"].parents:
+                raise KartenFehler(f"Das Bild des Kachelsatzes '{n}' liegt nicht im Ordner kachelsaetze. Eigene Kachelbilder gehören dorthin (neben die .tsx-Datei), sonst werden sie nicht geprüft und nicht mitgegeben.")
             if key in firstgids:
                 fg = firstgids[key]
             else:

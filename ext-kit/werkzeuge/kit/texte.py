@@ -14,7 +14,7 @@ Form der Szenen:
     (happy) Text ...
     fakt: mt_s1_road_fixed                      (wird nach der Szene gesetzt, beliebig oft)"""
 import re
-from .common import toml_str, HEX16
+from .common import toml_str, HEX16, ID_RE
 
 STIMMUNG_RE = re.compile(r"^\((\w+)\)\s*(.+)$")
 BLICK = {"rechts": "east", "links": "west", "oben": "north", "unten": "south"}
@@ -65,10 +65,16 @@ def lies_bloecke(text, art):
             p = v.split()
             if len(p) != 3 or p[1] not in BLICK:
                 raise TextFehler(nr, "Eine Figur in der Szene sieht so aus: figur: ari rechts szene_punkt (Blick: rechts, links, oben oder unten).")
+            if not (ID_RE.match(p[0]) and ID_RE.match(p[2])):
+                raise TextFehler(nr, "Der Name der Figur und der Punkt dürfen nur Kleinbuchstaben ohne Umlaute, Ziffern und _ enthalten. Das ist nicht erlaubt.")
             cur["figuren"].append((p[0], BLICK[p[1]], p[2]))
         elif k == "fakt" and art == "szene":
+            if not ID_RE.match(v):
+                raise TextFehler(nr, f"Der Fakt '{v}' ist nicht erlaubt. Erlaubt sind nur Kleinbuchstaben ohne Umlaute, Ziffern und _ (ohne Leerzeichen).")
             cur["fakten"].append(v)
         elif k in ("sprecher", "ort", "kamera"):
+            if not ID_RE.match(v):
+                raise TextFehler(nr, f"Bei '{k}:' sind nur Kleinbuchstaben ohne Umlaute, Ziffern und _ erlaubt ('{v}' ist nicht erlaubt).")
             cur["kopf"][k] = v
         else:
             raise TextFehler(nr, f"'{k}:' kenne ich hier nicht. Erlaubt sind sprecher, " + ("antwort." if art == "gespraech" else "ort, figur, kamera, fakt."))

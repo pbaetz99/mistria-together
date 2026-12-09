@@ -40,7 +40,7 @@ cp "$KIT/werkzeuge/baukasten.py" "$KIT/werkzeuge/selbsttest.py" "$KIT/werkzeuge/
 cp "$ROOT/tools/tiled_to_mistria.py" "$OUT/werkzeuge/"           # eine Quelle: der Umwandler liegt im Repo unter tools/
 cp -r "$KIT/beispiel/Meine-Erweiterung" "$OUT/Beispiel-Erweiterung"
 find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
-find "$OUT" \( -name '_bau' -o -name '_weitergabe' -o -name Sicherungen -o -name spielinhalte \) -prune -exec rm -rf {} +
+find "$OUT" \( -name '_bau' -o -name '_weitergabe' -o -name Sicherungen -o -name spielinhalte -o -name spielinhalte.alt -o -name '.tiled-session' \) -prune -exec rm -rf {} +
 if [[ -n "$EMBED" ]]; then
   [[ -f "$EMBED" ]] || { echo "Python-Archiv nicht gefunden: $EMBED" >&2; exit 2; }
   mkdir -p "$OUT/werkzeuge/python" && python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$EMBED" "$OUT/werkzeuge/python"
@@ -52,7 +52,7 @@ chmod +x "$OUT"/*.sh
 
 # ---- Sperren ----
 fail() { echo "SPERRE: $*" >&2; rm -rf "$OUT" "$OUT.zip"; exit 3; }
-[[ -z "$(find "$OUT" -type d -name 'spielinhalte' -print -quit)" ]] || fail "im Paket liegt ein Ordner spielinhalte"
+[[ -z "$(find "$OUT" -type d \( -name 'spielinhalte' -o -name 'spielinhalte.alt' \) -print -quit)" ]] || fail "im Paket liegt ein Ordner spielinhalte"
 # Download-Befehle (der Baukasten lädt nichts), außer in Texten, die sagen, wo man selbst herunterlädt
 if grep -rInE 'Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer|DownloadFile|DownloadString|urllib\.request|urlopen|requests\.|curl |wget ' "$OUT" --include='*.py' --include='*.ps1' --include='*.sh' --include='*.bat' --exclude=selbsttest.py >/dev/null 2>&1; then
   grep -rInE 'Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer|DownloadFile|DownloadString|urllib\.request|urlopen|requests\.|curl |wget ' "$OUT" --include='*.py' --include='*.ps1' --include='*.sh' --include='*.bat' --exclude=selbsttest.py | head -5 >&2

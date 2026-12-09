@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Baut eine Erweiterung ein, die dir jemand geschickt hat: erweiterung-vom-partner-einbauen.sh <Pfad zur .zip>. Laedt nichts aus dem Internet.
+export PYTHONDONTWRITEBYTECODE=1
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ZIP="${1:-}"
 if [ -z "$ZIP" ]; then read -r -p "Pfad der .zip-Datei (Datei hierher ziehen oder einfuegen): " ZIP; fi

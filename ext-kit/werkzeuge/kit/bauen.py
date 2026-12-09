@@ -157,9 +157,11 @@ def bauen(ordner, out_root=None, fassung_zaehlen=True):
         schreibe(d / (p.stem + ".meta.toml"), meta_anim(p.stem, (k["breite"], k["hoehe"]), atlas="UI", offset="mitte"))
 
     # 6. Manifest, Marker und Fassung
-    schreibe(out / "manifest.json", json.dumps({"name": EXT_MOD_NAME, "author": "Mistria Together", "version": ki.get("mod_min", "0.0.0"),
-                                                  "minInstallerVersion": "0.18.0", "manifestVersion": 1}, indent=4) + "\n")
+    schreibe(out / "manifest.json", manifest_text())
+    ausgabe_lesbar(out)
     summe = pruefsumme(out)
+    pt = out / "fiddle/mt_ext/paket.toml"
+    pt.write_bytes(pt.read_bytes() + f'kennung = "{summe}"\n'.encode())    # der Mod hängt sie an die Erweiterungs-Kennung: auch ein anderes Bild oder eine andere Karte gilt als andere Erweiterung
     fp = ordner / "_bau" / "fassung.txt"
     sp = ordner / "_bau" / "pruefsumme.txt"
     fassung = int(fp.read_text().strip()) if fp.exists() else 0
@@ -171,6 +173,24 @@ def bauen(ordner, out_root=None, fassung_zaehlen=True):
     schreibe(out / "BAUKASTEN.txt", f"Erweiterung {name}, Fassung {fassung}, Prüfsumme {summe}\nGebaut mit dem Mistria-Together-Baukasten (Format {ki.get('kit_format', 1)}).\n")
     (ordner / "_bau" / "kennung.txt").write_text(f"{name} Fassung {fassung} {summe}\n")
     return {"paket": out, "name": name, "fassung": fassung, "pruefsumme": summe, "ids": sorted(a.eigene_ids()), "dateien": sum(1 for p in out.rglob("*") if p.is_file())}
+
+
+def manifest_text():
+    return json.dumps({"name": EXT_MOD_NAME, "author": "Mistria Together", "version": kit_info().get("mod_min", "0.0.0"), "minInstallerVersion": "0.18.0", "manifestVersion": 1}, indent=4) + "\n"
+
+
+def ausgabe_lesbar(out):
+    """Letzte Sicherung: jede erzeugte .toml, .tmx und .tsx muss sich wieder lesen lassen. Sonst hätte ein Wert, den die Prüfung nicht kannte, das Paket zerstört."""
+    import xml.etree.ElementTree as ET, tomllib
+    for p in sorted(Path(out).rglob("*")):
+        try:
+            if p.suffix == ".toml":
+                tomllib.loads(p.read_text(encoding="utf-8"))
+            elif p.suffix in (".tmx", ".tsx"):
+                ET.parse(p)
+        except (tomllib.TOMLDecodeError, ET.ParseError, UnicodeDecodeError) as e:
+            raise Abbruch(f"Beim Bauen ist eine ungültige Datei entstanden: {p.relative_to(out)} ({e}). Das ist ein Fehler im Werkzeug oder ein Wert, den die Prüfung nicht erkannt hat. "
+                          "Schicke den Fehlerbericht (8-Fehlerbericht) an die Person, die dir den Baukasten gegeben hat.")
 
 
 def karten_tabellen():
@@ -200,12 +220,14 @@ def fehlende_gespraeche(a, vorhanden):
 
 
 def pruefsumme(paket):
-    """Inhaltssumme des Pakets (ohne BAUKASTEN.txt): Text mit LF, PNG über die entpackten Bilddaten. Gleich auf Windows und Linux."""
+    """Inhaltssumme des Pakets (ohne BAUKASTEN.txt und ohne die Zeile 'kennung' in paket.toml): Text mit LF, PNG über die Bildinhalte. Gleich auf Windows und Linux."""
     h = hashlib.sha1()
     for p in sorted(Path(paket).rglob("*")):
         if not p.is_file() or p.name == "BAUKASTEN.txt":
             continue
         h.update(str(p.relative_to(paket)).replace("\\", "/").encode() + b"\0")
         b = p.read_bytes()
+        if p.name == "paket.toml":
+            b = b"".join(z for z in b.replace(b"\r\n", b"\n").splitlines(True) if not z.startswith(b"kennung"))
         h.update(bild.inhalt_hash(b).encode() if p.suffix == ".png" else b.replace(b"\r\n", b"\n"))
     return h.hexdigest()[:12]
