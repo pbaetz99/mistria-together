@@ -28,6 +28,7 @@ row_chat               = "Allow chat"
 row_chat_send          = "Send a message (T)"
 row_port               = "Port"
 row_interval           = "Sync interval"
+row_title_art          = "Custom title screen"
 # Test lab only
 row_instance           = "Instance"
 row_sync_world         = "Sync world (Join)"
@@ -52,6 +53,8 @@ note_npc_sync_paused   = "Paused: the host's villager sync has stopped."
 note_scene_solo        = "Whoever waits at a scene can choose to play it alone."
 lobby_rules_locked     = "Only the host can change these."
 note_steam_locked      = "Address and port are not used over Steam."
+# Under "Custom title screen"
+note_title_art         = "Splash and artwork. Applies next time the title opens."
 
 # Value of a row that Play over Steam turns off (address, port)
 value_via_steam        = "via Steam"
