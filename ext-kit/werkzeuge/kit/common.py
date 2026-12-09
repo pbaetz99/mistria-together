@@ -169,7 +169,7 @@ def sichere_arbeit(ordner, ziel):
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(ordner.rglob("*")):
             rel = p.relative_to(ordner)
-            if p.is_file() and rel.parts[0] not in AUSGENOMMEN:
+            if p.is_file() and rel.parts[0] not in AUSGENOMMEN and ziel not in p.parents and p != zp:   # nie frühere Sicherungen und nicht die eigene Datei (sonst wächst sie ohne Ende)
                 z.write(p, str(rel).replace("\\", "/"))
     alle = sorted(ziel.glob("Meine-Erweiterung-*.zip"))
     for alt in alle[:-SICHERUNG_BEHALTEN]:
