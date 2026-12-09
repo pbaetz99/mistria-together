@@ -53,11 +53,17 @@ step '3/6  Mod bereitlegen'
 user_systemctl stop "$UNIT_NAME" 2>/dev/null || true
 if [[ -n "$kept" ]]; then
   ok "Hier ist schon eine neuere Version (Mod $kept). Sie bleibt, nichts wird zurückgestellt."
+  [[ " $* " != *" --ext "* ]] || note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.'
 else
   rm -rf "$MOD_DEST"
   mkdir -p "$(dirname "$MOD_DEST")"
   cp -a "$MOD_SRC" "$MOD_DEST"
   ok 'Mod kopiert.'
+  # Optional extension package (extras/): only with --ext, or refreshed when it is installed already.
+  EXT_SRC="$HERE/extras/MistriaTogetherExt"; EXT_DEST="$(dirname "$MOD_DEST")/MistriaTogetherExt"
+  if [[ -d "$EXT_SRC" && ( " $* " == *" --ext "* || -d "$EXT_DEST" ) ]]; then
+    rm -rf "$EXT_DEST"; cp -a "$EXT_SRC" "$EXT_DEST"; ok 'Erweiterungspaket kopiert.'
+  fi
 fi
 
 step '4/6  Mod ins Spiel einbauen (MOMI)'

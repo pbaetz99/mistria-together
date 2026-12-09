@@ -3,13 +3,26 @@
 # ~/.cache/mistria-lab/home (MOMI sucht Spiel und Mod-Ordner relativ zu HOME, darum läuft es mit HOME=Laborordner).
 # Das echte Steam-Spiel nur mit --prod. Vorher prüft tools/gmlcheck.sh alle GML-Dateien (Syntax per momi-gml-check, Funktionsaufrufe per gmlcalls.py).
 # Laufende Spiele des Ziels behalten die alten Assets bis zum Neustart.
-# Aufruf: deploy.sh [--prod] [checkout-pfad]
+# Das optionale Erweiterungspaket (mod-ext/, eigener Mod-Ordner MistriaTogetherExt) kommt nur mit --ext dazu; ohne --ext wird ein
+# vorhandener Ordner im Labor entfernt (genau der Stand eines Spielers ohne Paket); mit --prod bleibt ein vorhandenes Paket erhalten
+# und wird erneuert, sonst liessen sich damit gespeicherte Staende nicht mehr laden ("Invalid Save") und die Kennung wechselte still.
+# Aufruf: deploy.sh [--prod] [--ext] [checkout-pfad]
 set -euo pipefail
 
 TARGET_HOME="${MISTRIA_LAB_HOME:-$HOME/.cache/mistria-lab/home}"
-if [[ "${1:-}" == --prod ]]; then TARGET_HOME="$HOME"; shift; fi
+WITH_EXT=0
+PROD=0
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --prod) TARGET_HOME="$HOME"; PROD=1 ;;
+    --ext) WITH_EXT=1 ;;
+    *) echo "unbekannte Option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)}/mod/"
 DEST="$TARGET_HOME/mistria-mods/Multiplayer/"
+EXT_DEST="$TARGET_HOME/mistria-mods/MistriaTogetherExt/"
 GAME="$TARGET_HOME/.local/share/Steam/steamapps/common/Fields of Mistria"
 MOMI="${MOMI_CLI:-$HOME/.local/opt/momi/v0.18.0/ModsOfMistriaInstaller-cli-linux}"
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/mistria-deploy.log"
@@ -32,6 +45,12 @@ momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1
 "$(dirname "$0")/gmlcheck.sh" "${SRC%/mod/}"
 mkdir -p "$DEST"
 rsync -a --delete "$SRC" "$DEST"
+if [[ $WITH_EXT == 1 || ( $PROD == 1 && -d $EXT_DEST ) ]]; then
+  [[ -f "${SRC%mod/}mod-ext/manifest.json" ]] || { echo "kein Erweiterungspaket unter ${SRC%mod/}mod-ext/" >&2; exit 2; }
+  mkdir -p "$EXT_DEST"; rsync -a --delete "${SRC%mod/}mod-ext/" "$EXT_DEST"
+else
+  rm -rf "${EXT_DEST%/}"
+fi
 # MOMI wartet am Ende auf eine Taste und bricht mit umgeleitetem stdin ab (Exit 134) - das ist harmlos.
 ( cd "$(dirname "$MOMI")" && HOME="$TARGET_HOME" "$MOMI" </dev/null >"$LOG" 2>&1 ) || true
 

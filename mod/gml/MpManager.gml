@@ -364,13 +364,14 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_npc_sig(), mp_npc_host_sends()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
     var state = {
         player_id:   mp_client_id(),
         mver:        global[$ "mp_lab_mv"] ?? MT_VERSION,  // mp_lab_mv: lab test only
+        ext:         mp_ext_id(),  // extension capability next to mver (MpExt.gml)
         sv:          2,  // out.json format: 2 reads the path as lists and sends "ea", "evm" (see mp_out_path, mp_ev_ack)
         tibd:        mp_tibd_mine() ? 1 : 0,  // knows the turn-in box delta p_tibd (MpProgress.gml)
         name:        string(ARI.name),
@@ -419,6 +420,7 @@ function mp_write_sleep_state() {
     var _min = {
         player_id: mp_client_id(),
         mver:      MT_VERSION,
+        ext:       mp_ext_id(),
         sv:        2,
         tibd:      mp_tibd_mine() ? 1 : 0,
         name:      string(ARI.name),
@@ -473,6 +475,7 @@ function mp_clk_hold(_on) {
 }
 
 function mp_read_state() {
+    global.mp_ext_partner_ok = undefined; // every reading judges the partner again (MpExt.gml mp_ext_partner_ok); a verdict from an earlier partner must not stand
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
@@ -498,7 +501,7 @@ function mp_read_state() {
     var players = [];
     for (var i = 0; i < array_length(data.players); i++) {
         var _s = data.players[i];
-        if string(_s[$ "player_id"]) == mp_client_id() || !mp_state_is_stale(_s) { array_push(players, _s); }
+        if string(_s[$ "player_id"]) == mp_client_id() || (!mp_state_is_stale(_s) && mp_ext_partner_ok(_s)) { array_push(players, _s); } // another extension: not played with (MpExt.gml)
     }
     global.mp_partner = undefined;
     for (var i = 0; i < array_length(players); i++) {

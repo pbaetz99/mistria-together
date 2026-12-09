@@ -1,0 +1,32 @@
+# Slice 1 AP2: the figure kit. One table row per villager; MpExtFiguren.gml reads it with fiddle_get("mt_ext/figuren").
+# Inline arrays and tables only (fiddle merges mod files twice, [[x]] arrays would double).
+#   name      shown name (placeholder text), sprite = sprite set name (mod/animations/NPCs/<Dir>/spr_npc_<sprite>_*)
+#   plan      daily plan, sorted by hour ab (game clock, 6 = 6:00): punkt = point of zz_mt_dorf, innen = house (figure hidden once there),
+#             weg = extra path points on the way into this entry. Walking takes walk_min game minutes after ab.
+#   geliebt / gemocht / ungeliebt   gift preferences (item ids): loved +30, liked +20, other +10, disliked +0 hearts points (10 points = 1 heart)
+ids = ["bau", "kraemer", "aelteste"]
+walk_min = 30
+
+[bau]
+name = "Site Lead"
+sprite = "mt_bau"
+plan = [{ ab = 6, punkt = "figur_bau_haus", innen = true }, { ab = 8, punkt = "figur_bau_stand" }, { ab = 12, punkt = "figur_bau_platz", weg = ["weg_bau_1"] }, { ab = 17, punkt = "figur_bau_stand", weg = ["weg_bau_1"] }, { ab = 21, punkt = "figur_bau_haus", innen = true }]
+geliebt = ["ore_copper"]
+gemocht = ["basic_wood"]
+ungeliebt = ["daffodil"]
+
+[kraemer]
+name = "Grocer"
+sprite = "mt_kraemer"
+plan = [{ ab = 6, punkt = "figur_kraemer_haus", innen = true }, { ab = 9, punkt = "figur_kraemer_stand" }, { ab = 13, punkt = "figur_kraemer_teich" }, { ab = 18, punkt = "figur_kraemer_stand" }, { ab = 20, punkt = "figur_kraemer_haus", innen = true }]
+geliebt = ["tulip"]
+gemocht = ["daffodil"]
+ungeliebt = ["ore_stone"]
+
+[aelteste]
+name = "Elder"
+sprite = "mt_aelteste"
+plan = [{ ab = 7, punkt = "figur_aelteste_haus", innen = true }, { ab = 8, punkt = "figur_aelteste_platz" }, { ab = 13, punkt = "figur_aelteste_brett" }, { ab = 19, punkt = "figur_aelteste_haus", innen = true, weg = ["weg_aelteste_1"] }]
+geliebt = ["daffodil"]
+gemocht = ["fiber"]
+ungeliebt = ["basic_wood"]

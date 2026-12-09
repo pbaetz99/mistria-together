@@ -8,6 +8,11 @@ DIST="$ROOT/dist"
 MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
 grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
   || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
+# The extension package travels in the same folders (extras/): its version must be the mod's, or a stale package would be shipped.
+EXT_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod-ext/manifest.json")"
+[[ "$EXT_V" == "$MANIFEST_V" ]] || { echo "mod-ext/manifest.json ($EXT_V) passt nicht zu mod/manifest.json ($MANIFEST_V)" >&2; exit 1; }
+# PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
+! grep -nE '\$ext\b' "$ROOT/tools/windows/Setup.ps1" || { echo "Setup.ps1: Variable \$ext kollidiert mit dem Schalter \$Ext" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
@@ -27,6 +32,8 @@ cp "$ROOT/ANLEITUNG.md" "$DIST/"
 WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
+# The optional extension package goes NEXT TO the mod (extras/), never into the mods folder by itself, and not into the update bundle (publish-update.sh packs mod/ only).
+mkdir -p "$WIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$WIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
 cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"
 cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
@@ -40,6 +47,7 @@ printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
 LIN="$DIST/Mistria-Together-Linux"
 mkdir -p "$LIN/Multiplayer"
 cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
+mkdir -p "$LIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$LIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-linux/mt-relay" "$LIN/"
 cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"

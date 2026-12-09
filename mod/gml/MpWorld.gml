@@ -124,6 +124,7 @@ function mp_world_serialize() {
         has_farm_terrain: farm_terrain_saved,
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
         farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves mt_farm_lock)
+        ext:              mp_ext_id(),           // the copy names locations by number (MpExt.gml mp_ext_snapshot_ok)
     };
 
     var snapshot = {
@@ -272,6 +273,7 @@ function mp_apply_world_facts(snapshot) {
             if mp_is_personal_fact(_name) { continue; }
             T2R.write(_name, _wf.facts[$ _name]);
         }
+        if _wf.facts[$ MP_EXT_FACT_ON] == undefined { T2R.write(MP_EXT_FACT_ON, false); } // the host never switched it on: her own old "on" must not stay (MpExt.gml)
         if _wf[$ "expirator"] != undefined { T2R.schedule_deserialize_expirator(_wf.expirator); }
         T2R.update();
         show_debug_message("[MT] adopted host world facts (areas / milestones)");
@@ -707,7 +709,13 @@ function mp_world_tick() {
         var req = mp_dir() + "/mp_snap_request";
         // Keep the request while the host is in the end-of-day screen (no player object): answer afterwards.
         if file_exists(req) && instance_exists(obj_ari) {
+            // The copy names locations and items by number: only a partner of the same extension gets it (MpExt.gml). Until her state
+            // has been judged the request waits; for one with another extension (or none) it is dropped, she keeps her own world.
+            // A game without the package sends at once: a partner from 4.x to 5.5.1 writes no state to judge (a title joiner never), and her copy check (mp_ext_snapshot_ok) still guards.
+            var _ok = global[$ "mp_ext_partner_ok"] ?? !mp_ext_pkg();
             file_delete(req);
+            global.mp_ext_partner_ok = undefined;
+            if !_ok { show_debug_message("[MT] world copy not sent: the partner's extension is not ours '" + mp_ext_id() + "'"); return; }
             mp_world_serialize();
             save_json_file(mp_dir() + "/mp_snap_ready", { ok: true });
         }
@@ -723,6 +731,8 @@ function mp_world_tick() {
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {
             show_debug_message("[MT] apply: no world_snapshot.json in " + mp_dir());
+        } else if !mp_ext_snapshot_ok(snap) {
+            show_debug_message("[MT] apply: copy skipped, the host's extension is not ours '" + mp_ext_id() + "'");
         } else if mp_world_snapshot_stale(snap) {
             // A copy from before the host's night (received while she slept) would roll the joiner's morning back
             // for one fade; the day tick asks for a fresh one, and MP_RESYNC_RETRY_TICKS is the net when it already has.

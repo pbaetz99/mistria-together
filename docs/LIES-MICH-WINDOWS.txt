@@ -362,6 +362,23 @@ Bericht beim nächsten Verbinden raus. Er enthält deinen Windows-Benutzernamen 
 Spieleinstellungen, und er bleibt auf euren beiden PCs.
 
 
+Erweiterung (Test, freiwillig)
+------------------------------
+Nur wenn ihr die "Extension (test)" im Co-op-Menü ausprobieren wollt. Ohne sie ändert sich im Spiel nichts.
+Im Paket liegt neben dem Ordner Multiplayer ein Ordner extras\MistriaTogetherExt.
+1. Das Spiel schließen.
+2. Die Eingabeaufforderung im entpackten Paket öffnen und eingeben:  Setup.bat -Ext
+Beide PCs brauchen dieselben Pakete.
+Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen. Spätere Setup.bat-Läufe erneuern das Paket von selbst, solange es eingebaut ist.
+Wieder entfernen: im Spielordner den Ordner mods\MistriaTogetherExt löschen und Setup.bat doppelklicken
+(Uninstall.bat entfernt alles).
+Ein Spielstand, der mit dem Paket gespeichert wurde, lässt sich ohne das Paket nicht laden ("Invalid Save").
+Wer das Paket eingebaut hat, spielt nur noch mit Partnern, die es auch haben, auch bei ausgeschaltetem Schalter (das Spiel meldet das und trennt).
+Ein Partner mit Version 5.5.1 oder älter spielt nur mit Spielern ohne Paket. Beide sollten die Version 5.5.2 haben (der Dorfbewohner-Abgleich läuft nur mit gleicher Version).
+Hat der Host das Paket und die Partnerin noch 5.5.1, bekommt sie keinen Hinweis und bleibt bei "Waiting for your partner"; dann bei ihr auf 5.5.2 aktualisieren (dann kommt der klare Hinweis) und das Paket auf beiden einbauen, oder beim Host das Paket entfernen.
+Meldet Setup.bat nach einem Update von Fields of Mistria, dass ein Mod ausgelassen wurde: den Ordner MistriaTogetherExt löschen und noch einmal starten.
+
+
 Wenn es nicht klappt
 --------------------
 - "Co-op helper isn't running": Die Verknüpfung im Autostart-Ordner doppelklicken (Schritt 5).

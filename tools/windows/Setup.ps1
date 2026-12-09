@@ -1,5 +1,6 @@
 ﻿# Einrichtung für Fields of Mistria zu zweit (Windows). Wird von Setup.bat gestartet.
 # Spielstände werden nur gesichert (kopiert), nie verändert oder gelöscht.
+param([switch]$Ext)   # -Ext: optionales Erweiterungspaket (extras\MistriaTogetherExt) mit einbauen
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
 try {
@@ -60,16 +61,25 @@ try {
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
-        foreach ($ext in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$ext" -Force -ErrorAction SilentlyContinue }
+        foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
     New-Item -ItemType Directory -Force $modsDir | Out-Null
     Remove-ModBackups $game
     if ($kept) {
         Ok "Hier ist schon eine neuere Version vom automatischen Update (Mod $($kept.version)). Sie bleibt, nichts wird zurückgestellt."
+        if ($Ext) { Note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.' }
     } else {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
         Ok 'Mod kopiert.'
+        # Optionales Erweiterungspaket: nur mit -Ext, oder wird erneuert, wenn es schon eingebaut ist.
+        $extSrc = Join-Path (Join-Path $PSScriptRoot 'extras') 'MistriaTogetherExt'
+        $extDest = Join-Path $modsDir 'MistriaTogetherExt'
+        if ((Test-Path -LiteralPath $extSrc) -and ($Ext -or (Test-Path -LiteralPath $extDest))) {
+            if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
+            Copy-Item -LiteralPath $extSrc -Destination $extDest -Recurse
+            Ok 'Erweiterungspaket kopiert.'
+        }
     }
 
     Step '4/6  Mod ins Spiel einbauen (MOMI)'
