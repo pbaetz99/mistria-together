@@ -368,10 +368,11 @@ function mp_lab_pick(_cx, _cy) {
 }
 
 // P4.3 / CA11: craft _item once as the crafting menu pays (CraftingMenu.gml:979): bag first, then the chests of every room.
-function mp_lab_craft(_item) {
+// _stale true skips the check, as a menu that checked before the partner emptied the chest (craft-concurrent-chest-pay).
+function mp_lab_craft(_item, _stale = false) {
     var _r = ITEM_PROTOTYPES[string_to_item_id(_item)].recipe;
     if _r == undefined { return "no recipe"; }
-    if !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
+    if !_stale && !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
     pay_component_costs(_r.components, _r.item_id, 1, _r.context());
     ARI.give_item(_r.item_id, 1, false, false, false);
     return "crafted";
