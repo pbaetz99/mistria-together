@@ -7,7 +7,7 @@ from pathlib import Path
 from . import bild, karten, tmx, typen
 from .arbeit import Arbeit, KIT_TABELLEN
 from .bauen import GESCHENK_ARTEN, TAGES_STUFEN, fehlende_gespraeche, FIGUR_TEILE
-from .common import Bericht, NAME_RE, ID_RE, MAX_PFAD, lies_text
+from .common import Bericht, NAME_RE, ID_RE, MAX_PFAD, lies_text, praefix_grund
 
 REGELN = {  # Kennung -> Kurzbeschreibung (Selbsttest und Anleitung)
     "R01": "erweiterung.toml fehlt oder ist unvollständig", "R02": "Datei ist nicht lesbar (TOML)", "R03": "Liste mit doppelten eckigen Klammern",
@@ -119,8 +119,9 @@ class Pruefer:
         if not NAME_RE.match(n) or n == "none":
             self.b.f("R01", p, f"Der Name '{n}' ist nicht erlaubt. Erlaubt sind Kleinbuchstaben, Ziffern und _, höchstens 32 Zeichen, nicht 'none'.", "Ändere die Zeile name = ... in erweiterung.toml.", zeile=suche_zeile(p, "name"))
         pre = str(c.get("praefix", ""))
-        if not re.match(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*_$", pre):
-            self.b.f("R01", p, f"Das Vorwort '{pre}' ist nicht erlaubt. Es besteht aus Kleinbuchstaben und endet mit einem Unterstrich, zum Beispiel mein_dorf_.", "Ändere die Zeile praefix = ... in erweiterung.toml.", zeile=suche_zeile(p, "praefix"))
+        grund = praefix_grund(pre)
+        if grund:
+            self.b.f("R01", p, f"Das Vorwort '{pre}' ist nicht erlaubt. {grund}", "Ändere die Zeile praefix = ... in erweiterung.toml.", zeile=suche_zeile(p, "praefix"))
         h = str(c.get("home", ""))
         if h and h not in self.eigen_orte and self.bekannt("orte", h) is False:
             self.b.f("R16", p, f"Der Standardort '{h}' (home) ist weder eine deiner Karten noch ein Ort des Spiels.", "Nimm den Namen einer Karte aus dem Ordner karten (ohne .tmx).", zeile=suche_zeile(p, "home"))
@@ -396,7 +397,7 @@ class Pruefer:
                     if not v.get(k):
                         self.b.f("R22", datei, f"Der Quest '{name}' fehlt '{k}'.", "", zeile=suche_zeile(datei, f"[{name}]"))
                 if pre and not name.startswith(pre):
-                    self.b.h("R29", datei, f"Die Quest '{name}' beginnt nicht mit deinem Vorwort '{pre}'. Das kann mit Namen des Spiels oder anderer Erweiterungen kollidieren.", zeile=suche_zeile(datei, f"[{name}]"))
+                    self.b.h("R29", datei, f"Die Quest '{name}' beginnt nicht mit deinem Vorwort '{pre}'. Das kann mit Namen des Spiels oder anderer Erweiterungen kollidieren, und Mistria Together startet und befördert nur Quests mit deinem Vorwort.", zeile=suche_zeile(datei, f"[{name}]"))
             for rw in v.get("rewards", []) if isinstance(v.get("rewards"), list) else []:
                 if isinstance(rw, dict) and rw.get("item"):
                     self.verweis("gegenstaende", rw["item"], datei, f"Belohnung von '{name}'")

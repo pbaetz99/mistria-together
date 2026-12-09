@@ -133,7 +133,7 @@ function mp_exs_register() {
             LETTERS.insert(_lk[_i], {
                 name: _lk[_i], subject: local_wrap(string(_b.betreff)), npc_key: string(_b.von), npc: try_string_to_npc_id(string(_b.von)),
                 body_key: local_wrap(string(_b.text)),
-                can_repeat: false, items: _its, quest_to_start: _b[$ "startet"], quest_to_progress: undefined,
+                can_repeat: false, items: _its, quest_to_start: (_b[$ "startet"] != undefined && mp_exs_own_quest(_b.startet)) ? _b.startet : undefined, quest_to_progress: undefined,
                 requirements: parse_requirements(mp_exs_req(_b[$ "bedingung"])),
             });
             mp_exs_log("letter " + _lk[_i] + " registered");
@@ -147,7 +147,7 @@ function mp_exs_board_register() {
     if _x.board_reg || !_x.reg || REQUEST_BOARD_ENTRIES == undefined { return; }
     _x.board_reg = true;
     var _q = mp_ext_arr(_b[$ "quests"]);
-    for (var _i = 0; _i < array_length(_q); _i++) { REQUEST_BOARD_ENTRIES.insert(_q[_i], { randomly_selected: false, requirements: parse_requirements(mp_exs_req(mp_exs_cond_req(_b[$ "wenn"]))) }); }
+    for (var _i = 0; _i < array_length(_q); _i++) { if !mp_exs_own_quest(_q[_i]) { continue; } REQUEST_BOARD_ENTRIES.insert(_q[_i], { randomly_selected: false, requirements: parse_requirements(mp_exs_req(mp_exs_cond_req(_b[$ "wenn"]))) }); }
     mp_exs_log("board entries registered");
 }
 
@@ -157,7 +157,7 @@ function mp_exs_board_topup() {
     if REQUEST_BOARD == undefined || !mp_ext_cond(_b[$ "wenn"]) { return; }
     var _n = mp_ext_arr(_b[$ "quests"]);
     for (var _i = 0; _i < array_length(_n); _i++) {
-        if !mp_exs_has(_n[_i]) && REQUEST_BOARD.find_lazy(_n[_i]) == undefined { REQUEST_BOARD.push(_n[_i]); global.mp_exs.topped++; mp_exs_log("board top-up " + _n[_i]); }
+        if mp_exs_own_quest(_n[_i]) && !mp_exs_has(_n[_i]) && REQUEST_BOARD.find_lazy(_n[_i]) == undefined { REQUEST_BOARD.push(_n[_i]); global.mp_exs.topped++; mp_exs_log("board top-up " + _n[_i]); }
     }
 }
 
@@ -185,7 +185,11 @@ function mp_exs_speaker(_sp, _ctx) {
 
 function mp_exs_board_ok() { return global.mp_exs.board_ok && !global.mp_exs.fallback; }
 
+// A package starts only quests of its own prefix (the game's quests and other packages' are not its to start); same for a letter's quest.
+function mp_exs_own_quest(_q) { return string_pos(mp_ext_prefix(), string(_q)) == 1; }
+
 function mp_exs_start(_q) {
+    if !mp_exs_own_quest(_q) { mp_exs_log("quest outside the package prefix not started: " + string(_q)); return; }
     if mp_exs_has(_q) { return; }
     QUEST_LOG.start(_q);
     create_quest_popup(_q);

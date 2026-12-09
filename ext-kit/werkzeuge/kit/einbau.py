@@ -5,7 +5,7 @@ import getpass, hashlib, json, os, re, shutil, stat, subprocess, sys, time, toml
 from pathlib import Path
 
 from . import bauen, bild, pruefen, spiel
-from .common import EXT_MOD_NAME, KIT_ROOT, NAME_RE, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, say, schreibe, schritt, version_tuple
+from .common import EXT_MOD_NAME, KIT_ROOT, NAME_RE, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, praefix_grund, say, schreibe, schritt, version_tuple
 
 ERLAUBTE_ENDUNGEN = {".toml", ".png", ".tmx", ".tsx", ".mist", ".json", ".txt"}
 # Orte, die das Bauwerkzeug befüllt (alles andere in einem Paket ist fremd)
@@ -334,6 +334,9 @@ def paket_info(wurzel, paket):
         raise nein("fiddle/mt_ext/paket.toml fehlt oder ist unlesbar.")
     if kopf.get("format") != 1 or kopf.get("name") != info["name"]:
         raise nein("paket.toml passt nicht zu ERWEITERUNG.json (Format oder Name).")
+    grund = praefix_grund(kopf.get("praefix"))      # das Paket wählt sein Vorwort selbst: kein Vorwort des Spiels oder des Mods
+    if grund:
+        raise nein(f"Das Vorwort in paket.toml ('{kopf.get('praefix')}') ist nicht erlaubt. {grund}")
     # Beide Angaben werden neu gerechnet: SHA256SUMS.txt liegt im selben Paket und schützt nur vor Übertragungsfehlern. Die Kennung geht ins Spiel
     # (Gleichheitsprüfung der beiden Mitspielenden), ein Paket darf sich also nicht mit fremdem Inhalt unter einer anderen Kennung ausgeben.
     for p in sorted(paket.rglob("*")):
