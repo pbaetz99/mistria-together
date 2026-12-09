@@ -203,7 +203,7 @@ function mp_w_lab_register() {
 // ---------------------------------------------------------------- lab ops for the story of the example package (they know its names; the runtime does not)
 
 function mp_exs_lab_register() {
-    mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "example story: status / switch <0|1> / go <location> / start / done / reset / road / bridge / mail / pushmail / scene / fact / tp / xy / npc / plate / add / dep / board / fallback / sprite" });
+    mmapi_debug_register_fn("mp_lab_exs", mp_lab_exs, { description: "example story: status / switch <0|1> / music / go <location> / start / done / reset / road / bridge / mail / pushmail / scene / fact / tp / xy / npc / plate / add / dep / board / fallback / sprite" });
 }
 
 // Resets everything the example's quests and goals wrote.
@@ -226,6 +226,7 @@ function mp_lab_exs(_op = "status", _a = "", _b = 0) {
     try {
         if _op == "switch" { if mt_ext_test_enabled() != (_a == "1" || _a == 1) { mt_toggle_ext_test(); } _r = [mt_ext_test_enabled(), mp_ext_on()]; } // the menu's own switch (host or solo)
         if _op == "go" { goto_location_id(string_to_location_id(_a), true); _r = "ok"; } // _a = location name, like "town"
+        if _op == "music" { _r = mp_ext_music("game", {}); } // what the music rule table answers now (the game applies the filter in the dungeon branch only)
         if _op == "start" { QUEST_LOG.start(_a); create_quest_popup(_a); }
         if _op == "fallback" { _x.fallback = (_a == "1" || _a == 1); }
         if _op == "done" { if QUEST_LOG.active.contains_key(_a) { QUEST_LOG.active.remove(_a); } if !QUEST_LOG.completed.contains(_a) { QUEST_LOG.completed.insert(_a); } }
