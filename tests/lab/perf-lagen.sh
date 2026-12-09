@@ -27,6 +27,7 @@ ALL=(hof stadt werkzeug menue laden szene wasser mine fest tageswechsel beitritt
 SECS=120 OUT="" OUT_GIVEN=0 IGNORE=0 LAGEN=("${ALL[@]}") SELFTEST=0
 MAX_SWAP_KB="${PERF_MAX_SWAP_KB:-0}"   # Auslagerung über null bricht ab
 MAX_LABS="${PERF_MAX_OTHER_LABS:-2}"   # mehr als zwei weitere aktive Labore brechen ab
+SEED="${PERF_SEED:-seed_turnip}"       # Saat der Lage werkzeug, passend zur Jahreszeit des Labors (Rüben nur im Frühling; Sommer: seed_tomato)
 
 while (($#)); do
   case "$1" in
@@ -174,13 +175,13 @@ ende_stadt() { clear_dialogs; farm_both; }
 setup_werkzeug() {
   farm_both
   need "$([[ "$(mm b mp_lab_count hoe_worn)" -ge 1 && "$(mm b mp_lab_count watering_can_worn)" -ge 1 ]] && echo true || echo false)" "Hacke oder Gießkanne nicht im Beutel"
-  need "$([[ "$(mm b mp_lab_give seed_turnip 400)" -ge 1 ]] && echo true || echo false)" "Saat nicht im Beutel"
+  need "$([[ "$(mm b mp_lab_give "$SEED" 400)" -ge 1 ]] && echo true || echo false)" "Saat nicht im Beutel"
   local f n; f="$(mm b mp_lab_find_field 4)"; n="$(jq -r '.n // 0' <<<"$f" 2>/dev/null)"
   [[ "$n" =~ ^[0-9]+$ ]] && ((n >= 30)) || AUFBAU="${AUFBAU:-kein Feld gefunden (hackbare Kacheln im 9x9-Feld: ${n:-?})}"
   local dx dy c pass
   # Vorlauf (ungemessen): ein Aufruf hackt, der nächste sät. Dicht hintereinander (unter 0,5 s) säen nur 3 von 8 Aufrufen, darum Pause je Kachel.
   for pass in 1 2; do # zwei Läufe: Hacken, dann Säen (das dritte Argument 1 lässt Pflanzen stehen)
-    for dy in -4 -3 -2 -1 1 2 3 4; do for dx in -4 -3 -2 -1 1 2 3 4; do mm b mp_lab_tool_cycle "$dx" "$dy" 1 >/dev/null; sleep 0.4; done; done
+    for dy in -4 -3 -2 -1 1 2 3 4; do for dx in -4 -3 -2 -1 1 2 3 4; do mm b mp_lab_tool_cycle "$dx" "$dy" 1 "$SEED" >/dev/null; sleep 0.4; done; done
     sleep 2
     c="$(mm b mp_lab_crops_near 4)"; [[ "$c" =~ ^[0-9]+$ ]] && ((c >= 20)) && break
   done
@@ -191,7 +192,7 @@ act_werkzeug() {
   while (($(now) < end)); do
     for dy in -4 -3 -2 -1 1 2 3 4; do for dx in -4 -3 -2 -1 1 2 3 4; do
       (($(now) < end)) || return 0
-      r="$(mm b mp_lab_tool_cycle "$dx" "$dy")"
+      r="$(mm b mp_lab_tool_cycle "$dx" "$dy" 0 "$SEED")"
       if [[ "$r" == true ]]; then ACT_OK=$((ACT_OK + 1)); else ACT_FAIL=$((ACT_FAIL + 1)); fi
     done; done
   done

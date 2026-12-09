@@ -478,7 +478,7 @@ function mp_prog_on_quest_count(_ev) {
         var _need = _aq.blackboard.get(_row.key);
         if (!is_real(_d) || !(_d >= 1) || _need == undefined) { return; } // not NaN
         _aq.blackboard.insert(_row.key, max(_row.cur, _need - min(floor(_d), MP_QC_MAX_D))); // left never below 0
-        mp_hook_dirty("quests"); // the next poll sends what is left now
+        mp_hook_dirty("quests", MP_HOOK_PASSES, false); // the next poll sends what is left now; the partner's step wrote no grid here
         return;
     }
 }

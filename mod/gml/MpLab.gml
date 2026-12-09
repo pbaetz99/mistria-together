@@ -1012,7 +1012,7 @@ function mp_lab_crops_near(_r) {
 // One tool cycle on the tile _dx,_dy away (tests/lab/perf-lagen.sh, Lage werkzeug). A crop on it: water, grow ripe, harvest and sow again, true when the
 // harvest worked (_prep 1: a crop stays untouched, for the set-up pass). Bare soil: hoe it, or sow it once it is hoed (the game tills a frame later, so hoeing and sowing in one call sows nothing although the
 // call says "accepted"); false, the next pass harvests. Every step changes the grid like a swing. mp_lab_crops_near shows what grew.
-function mp_lab_tool_cycle(_dx, _dy, _prep = 0) {
+function mp_lab_tool_cycle(_dx, _dy, _prep = 0, _seed = "seed_turnip") { // _seed: a seed of the lab's season (turnips grow only in spring)
     if !mp_lab_ready() || !instance_exists(obj_ari) { return "not ready"; }
     var _c = mp_lab_cell(_dx, _dy);
     var _ni = GRID.try_node_index_for_cell(_c.x, _c.y);
@@ -1023,10 +1023,10 @@ function mp_lab_tool_cycle(_dx, _dy, _prep = 0) {
         mp_lab_use_item("watering_can_worn", _dx, _dy);
         mp_lab_crop_ripe(_dx, _dy);
         var _done = mp_lab_interact(_dx, _dy) == true;
-        mp_lab_use_item("seed_turnip", _dx, _dy);
+        mp_lab_use_item(_seed, _dx, _dy);
         return _done;
     }
-    if GRID.node_terrain_ground_kind[_ni] == 2 { mp_lab_use_item("seed_turnip", _dx, _dy); } else { mp_lab_use_item("hoe_worn", _dx, _dy); }
+    if GRID.node_terrain_ground_kind[_ni] == 2 { mp_lab_use_item(_seed, _dx, _dy); } else { mp_lab_use_item("hoe_worn", _dx, _dy); }
     return false;
 }
 
@@ -2095,6 +2095,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fh_reset", mp_lab_fh_reset_lab, { description: "S49: mt_fh_reset as the title does" });
         mp_lab_fh2_register(); // S49-2a: her figure on its way to the host (MpLabFh2.gml)
         mp_lab_npc2_register(); // S33a: villager sync review helpers (MpLabNpc2.gml)
+        mp_lab_grid_register(); // S24a: grid hooks and the cross-check (MpLabGrid.gml)
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
