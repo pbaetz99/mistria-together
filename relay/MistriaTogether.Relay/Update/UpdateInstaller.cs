@@ -156,13 +156,21 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         return null;
     }
 
-    InstallJournal Step(InstallJournal journal, string step)
+    const string NoJournal = "the install journal cannot be written (install.json next to the relay exe)";
+
+    /// <summary>
+    /// A step written before something is changed: null when the journal cannot be written. Then nothing may be changed, a rollback or a crash
+    /// recovery could not find out where the install stood.
+    /// </summary>
+    InstallJournal? Advance(InstallJournal journal, string step)
     {
         var next = journal with { Step = step };
         // A journal from the data folder goes back there: the 5.5.2 relay, when it is the one in place again, reads it there.
-        store.WriteJson(JournalHome, (JsonObject)JsonSerializer.SerializeToNode(next, JournalJson)!);
-        return next;
+        return store.WriteJson(JournalHome, (JsonObject)JsonSerializer.SerializeToNode(next, JournalJson)!) ? next : null;
     }
+
+    /// <summary>A step where nothing is left to change (rollback, final marks): the write is tried, a failure is logged by the store.</summary>
+    InstallJournal Step(InstallJournal journal, string step) => Advance(journal, step) ?? journal with { Step = step };
 
     /// <summary>
     /// Called by the new relay once it runs (restart_ok written): the install is final. Its own journal, and the one in the data
@@ -204,7 +212,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         var modChanged = UpdateBundle.ModTreeOfFolder(modDir) != manifest.ModTree;
         var needMomi = (modChanged || manifest.DryRun) && !momi.IsReady(manifest.Momi);
         var needed = 2 * new FileInfo(bundle).Length + Margin + (needMomi ? Margin : 0);
-        foreach (var dir in new[] { modsDir, Path.GetDirectoryName(exePath)!, store.Root })
+        foreach (var dir in new[] { modsDir, Path.GetDirectoryName(exePath)!, store.Root, store.Safe }) // Safe: the journal and the counter live there
             if (!CanWrite(dir))
                 return Fail(staged, $"cannot write to {dir}");
         // Only now: the earlier failures name their own cause (no game folder, no write access). What counts as installed is the relay's own counter.
@@ -220,9 +228,11 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         var journal = new InstallJournal(staged.Id, manifest.Seq, manifest.Version, "extracting", store.InstalledSeq,
             store.Installed?.Version ?? "", store.Installed?.Id ?? "", gameDir, exePath, null, NewDirOf(gameDir, manifest.Seq),
             modChanged, manifest.Momi);
+        if (Advance(journal, "extracting") is not { } started)
+            return Fail(staged, NoJournal);
+        journal = started;
         if (!manifest.DryRun)
             store.WriteStatus("installing", manifest.Seq, manifest.Version, modChanged);
-        journal = Step(journal, "extracting");
 
         // P1: unpack next to the targets, every file hashed while written.
         var (mainPath, windowedPath) = PathsOf(exePath);
@@ -284,7 +294,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // a rollback would put that half-deleted folder over the working mod.
             if (Directory.Exists(backup))
                 return Abandon(journal, staged, $"an old backup could not be removed: {Path.GetFileName(backup)}");
-            journal = Step(journal with { Backup = backup }, "mod_swapping");
+            if (Advance(journal with { Backup = backup }, "mod_swapping") is not { } swapping)
+                return Abandon(journal, staged, NoJournal);
+            journal = swapping;
             try
             {
                 Directory.CreateDirectory(backupDir);
@@ -297,7 +309,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             {
                 return await FailAsync(journal, staged, "could not swap the mod folder: " + ex.Message, ct);
             }
-            journal = Step(journal, "mod_swapped");
+            if (Advance(journal, "mod_swapped") is not { } swapped)
+                return await FailAsync(journal, staged, NoJournal, ct); // the rollback puts the backup back
+            journal = swapped;
             Say($"mod swapped (backup {Path.GetFileName(backup)})");
             foreach (var dir in new[] { modsDir, backupDir }) // mods\ too: where relays before beta 4 left theirs (MOMI would read them)
                 foreach (var old in Directory.GetDirectories(dir, "Multiplayer.bak-*"))
@@ -307,13 +321,17 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // P4: MOMI builds the mod into data.win. Not interrupted when the game starts meanwhile.
             if (game.Running())
                 return await DeferAsync(journal, "the game started", ct);
-            journal = Step(journal, "momi_running");
+            if (Advance(journal, "momi_running") is not { } running)
+                return await FailAsync(journal, staged, NoJournal, ct);
+            journal = running;
             var logFile = Path.Combine(store.Root, $"momi-{manifest.Seq}.log");
             var problem = await momi.RunAsync(manifest.Momi, gameDir, logFile, ct);
             gameStarted = game.Running();
             if (problem is not null)
                 return await FailAsync(journal, staged, problem, ct);
-            journal = Step(journal, "momi_done");
+            if (Advance(journal, "momi_done") is not { } built)
+                return await FailAsync(journal, staged, NoJournal, ct); // MOMI ran: the rollback runs it again for the old mod
+            journal = built;
             Say("MOMI ok (compile gate OK, mods installed)" + (gameStarted ? "; the game started meanwhile, restart it once" : ""));
         }
 
@@ -323,7 +341,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // Stale .old files go first: once the journal says exe_swapping, a .old is taken to be this install's.
             File.Delete(mainPath + ".old");
             File.Delete(windowedPath + ".old");
-            journal = Step(journal, "exe_swapping");
+            if (Advance(journal, "exe_swapping") is not { } swappingExe)
+                return await FailAsync(journal, staged, NoJournal, ct);
+            journal = swappingExe;
             if (mainThere)
                 SwapExe(mainPath);
             else
@@ -339,9 +359,11 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
         // P6: done. The journal stays "restarting" until the new relay is up (MarkDone).
         store.SetInstalled(new InstalledUpdate(manifest.Seq, manifest.Version, staged.Id));
+        // Without the "restarting" line a new relay that does not come up could not be rolled back: the exe swap is undone instead.
+        if (Advance(journal, "restarting") is null)
+            return await FailAsync(journal, staged, NoJournal, ct);
         store.WriteStatus("installed", manifest.Seq, manifest.Version, modChanged, gameStartedDuring: gameStarted);
         store.ClearStaged(staged.Id);
-        Step(journal, "restarting");
         Say($"installed seq {manifest.Seq} ({manifest.Version})");
         return new InstallOutcome(InstallResult.Installed, "", modChanged, gameStarted);
     }

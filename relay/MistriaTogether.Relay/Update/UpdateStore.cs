@@ -11,7 +11,8 @@ public sealed record InstalledUpdate(long Seq, string Version, string Id);
 /// <summary>
 /// What the update code keeps in &lt;mpDir&gt;/update: offer/, incoming/, staged/, installed.json, attempts.json, and the
 /// mp_update.json the mod reads (written atomically, only when it changes). Every mod in the game can write that folder, so what
-/// decides over deleting, moving and starting (the install journal, the installed counter) is kept in <see cref="Safe"/>.
+/// decides over deleting, moving and starting (the install journal, the installed counter) is kept in <see cref="Safe"/>. That place
+/// protects against a faulty mod, not against a malicious one (a mod's GML reaches it with ".."); the checks in <see cref="UpdateInstaller"/> are what holds.
 /// </summary>
 public sealed class UpdateStore
 {
@@ -31,7 +32,7 @@ public sealed class UpdateStore
 
     public string Root { get; }
 
-    /// <summary>Not in the game's data folder: the game (and so a mod in it) cannot write here.</summary>
+    /// <summary>Not in the game's data folder: a faulty mod does not land here by mistake. A malicious one can reach it with ".." (the game's file sandbox is a text prefix check).</summary>
     public string Safe { get; }
     public string OfferFile => Path.Combine(Root, "offer", "bundle.mmpu");
     public string IncomingDir => Path.Combine(Root, "incoming");
@@ -238,7 +239,8 @@ public sealed class UpdateStore
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
-    public void WriteJson(string path, JsonObject json)
+    /// <summary>False (and logged) when the file could not be written. Most callers do not need to care; the install journal does (<see cref="UpdateInstaller"/>).</summary>
+    public bool WriteJson(string path, JsonObject json)
     {
         try
         {
@@ -246,10 +248,12 @@ public sealed class UpdateStore
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, json.ToJsonString());
             File.Move(tmp, path, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             RelayLogger.Error($"[UPDATE] Could not write {Path.GetFileName(path)}: {ex.Message}");
+            return false;
         }
     }
 

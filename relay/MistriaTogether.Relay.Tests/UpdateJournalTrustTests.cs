@@ -596,6 +596,42 @@ public sealed class UpdateJournalTrustTests
     }
 
     [Fact]
+    public async Task WhenTheJournalCannotBeWrittenNothingIsInstalled()
+    {
+        using var rig = Rig();
+        Directory.CreateDirectory(Path.Combine(OwnDir(rig), "install.json")); // not a file: every write of the journal fails
+
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+
+        Assert.Equal(InstallResult.Failed, outcome.Result);
+        Assert.Contains("journal", outcome.Why);
+        Assert.Equal(0, rig.Momi.Runs);
+        Assert.Equal(0, rig.Swap.Calls);
+        rig.AssertOldState();
+    }
+
+    [Fact]
+    public async Task AJournalThatStopsBeingWritableMidInstallTurnsTheInstallBack()
+    {
+        using var rig = Rig();
+        var journal = Path.Combine(OwnDir(rig), "install.json");
+        rig.Momi.OnRun = _ => // MOMI is under way (mod swapped): from here every journal write fails
+        {
+            File.Delete(journal);
+            if (!Directory.Exists(journal))
+                Directory.CreateDirectory(journal);
+        };
+
+        var outcome = await rig.NewInstaller().InstallAsync(rig.StageNew(), default);
+
+        Assert.Equal(InstallResult.Failed, outcome.Result);
+        Assert.Contains("journal", outcome.Why);
+        Assert.Equal("old-relay", rig.Exe); // the relay exe was not replaced without a journal that could undo it
+        Assert.Equal(rig.OldTree, rig.ModTree());
+        Assert.NotEqual(2, rig.Store.InstalledSeq);
+    }
+
+    [Fact]
     public async Task ARealCounterOfTheInstalledModIsTakenOverAndThenNoLongerBelievedInTheDataFolder()
     {
         using var rig = Rig();

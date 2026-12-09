@@ -106,8 +106,11 @@ public static class UpdateRestart
     static string Quote(string arg) =>
         arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 
-    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) =>
-        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce, flag) });
+    /// <summary>Not through the shell: for an exe that cannot start it shows an error dialog, and the old relay would wait on it for ever (Windows W7b). Now Start throws and the rollback runs at once.</summary>
+    public static ProcessStartInfo StartInfo(string exePath, string[] args, string nonce, string flag = Flag) =>
+        new(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = false, Arguments = CommandLine(args, nonce, flag) };
+
+    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) => Process.Start(StartInfo(exePath, args, nonce, flag));
 
     public static void WriteOk(UpdateStore store, string nonce)
     {
