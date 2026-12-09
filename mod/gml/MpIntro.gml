@@ -572,7 +572,14 @@ function mp_scene_lockstep_tick() {
         if !_st.skipped { _st.skipped = true; mp_emit_event({ k: "iskip", sc: _sc }); }
         return;
     }
-    if _st.want_skip && mp_scene_can_skip() { _st.skipped = true; skip_current_cutscene(); return; }
+    if _st.want_skip && mp_scene_can_skip() {
+        _st.skipped = true;
+        // her own Skip? popup goes first: its Yes would start a second skip, and the game's second fade_out runs the first
+        // one's clean-up (runtime undefined) before its own callback ends the scene on nothing (Mist.gml:1239)
+        if MIST.skip_popup != undefined { MIST.skip_popup.close(); MIST.skip_popup = undefined; }
+        skip_current_cutscene();
+        return;
+    }
     var _drv = mp_scene_driver();
     var _line = (_drv != undefined) ? _drv[$ "current_line"] : undefined;
     if _line != undefined && _line.line_id != _st.line {
