@@ -17,6 +17,8 @@ import csv, json, os, re, signal, subprocess, sys, time, tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # python -I leaves the script folder out
+from inv_check import ERROR as FEHLER  # S06: the one definition of a new error line (game, mod, relay)
 REPO = HERE.parents[1]
 INV = HERE / "inventur"
 LABSH, MMAPI, LABUP = REPO / "tools/lab.sh", REPO / "tools/mmapi.py", REPO / "tools/lab-up.sh"
@@ -27,10 +29,16 @@ FREI_GB = 8             # GB available memory before the games start (swarm rule
 CHOICE_XY = (1360, 690) # last choice of a scene dialogue (measured 08.12.2026, full 1920x1080); a click there also advances
 BUSCH = {"wild_berries": (27, 26, 38, 3)}  # item: location, cell x, cell y, yield (TESTS.md, berry bush cases BB1 to BB4)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-FEHLER = re.compile(r"\bERROR\b|\[MT\].*\bfailed\b")
 # Errors of the original game seen in the lab without a mod cause (reports s05-lab, merge55: vanilla throws); they do not
 # make a case red. shortcut: matched by file:line only, when a mod change starts to cause one of them it hides; S43 rechecks.
 VANILLA = re.compile(r"Fish\.gml:370|Std\.gml:(403|272)|Archaeology\.gml:198|steam\.rs:46")
+MODRAHMEN = re.compile(r"mistria_together_multiplayer/(?!MpLab\.gml)")  # a frame of the mod (not the lab helper) in a backtrace
+TICK = re.compile(r"diag tick: .*")  # the mod's own report: a tick above MP_DIAG_TICK_MAX_US (MpDiag.gml), outside room change and new day
+NPCID = re.compile(r"Unexpected NpcId: (\w+)")
+# Plan traps and scenes of one player's own start: never through a lab helper (farm_introduction crashes the original game);
+# they run only in the full playthrough S41. MP_LOCAL_SCENES (MpWorld.gml) with a code start.
+SPERRE = {"farm_introduction", "prologue", "day_zero"}
+JE_SPIELER = re.compile(r"_(two|four|six)_hearts$|_date$")  # S27/E15(b): these flags and values stay with the one who triggers
 KERN = re.compile(r"(\S+\.(?:gml|rs):\d+)\S*\s+--\s+(.*)")
 SEITEN = ("a", "b")
 
@@ -46,7 +54,7 @@ def regel_fehler(neu):
     out = []
     for s in sorted(neu):
         seen = set()
-        for ln in (x.strip() for x in neu[s].splitlines() if FEHLER.search(x) and not VANILLA.search(x)):
+        for ln in (x.strip() for x in neu[s].splitlines() if FEHLER.search(x) and not (VANILLA.search(x) and not MODRAHMEN.search(x))):
             k = KERN.search(ln)
             k = k.groups() if k else ln  # gs.out and log.txt carry the same game line in two layouts: once
             if k not in seen:
@@ -73,20 +81,26 @@ def regel_warten(waits):
 
 
 def regel_stand(klasse, ausl, vor, nach, gold=None, etappe=None, ansehen=None):
-    """Quest state by class; gold (None: only equal on both) and renown (after a day change) counted once."""
+    """Quest state by class; gold (None: only equal on both; a tuple: one of these, with a gold requirement that may be
+    taken) and renown (after a day change) counted once. The purse is shared today (S29 splits it), so gold shows on both."""
     p = other(ausl)
-    if klasse == "persoenlich":
-        return [f"{p}: persoenliche Quest auch hier erledigt"] if nach[p].get("done") and not vor[p].get("done") else []
     out = []
-    qa, qb = (nach["a"].get("stage"), nach["a"].get("done")), (nach["b"].get("stage"), nach["b"].get("done"))
-    if qa != qb:
-        out.append(f"Quest-Stand ungleich: a {qa[0]}/{qa[1]}, b {qb[0]}/{qb[1]}")
+    if klasse == "persoenlich":
+        if nach[p].get("done") and not vor[p].get("done"):
+            out.append(f"{p}: persoenliche Quest auch hier erledigt")
+        if not nach[ausl].get("done"):
+            out.append(f"{ausl}: persoenliche Quest nicht erledigt")
+    else:
+        qa, qb = (nach["a"].get("stage"), nach["a"].get("done")), (nach["b"].get("stage"), nach["b"].get("done"))
+        if qa != qb:
+            out.append(f"Quest-Stand ungleich: a {qa[0]}/{qa[1]}, b {qb[0]}/{qb[1]}")
     dg = {s: nach[s]["gold"] - vor[s]["gold"] for s in SEITEN}
     if gold is None:
         if dg["a"] != dg["b"]:
             out.append(f"Gold ungleich: a {dg['a']:+d}, b {dg['b']:+d}")
     else:
-        out += [f"{s}: Gold {dg[s]:+d}, erwartet {gold:+d}" for s in SEITEN if dg[s] != gold]
+        ok = gold if isinstance(gold, tuple) else (gold,)
+        out += [f"{s}: Gold {dg[s]:+d}, erwartet {' oder '.join(f'{g:+d}' for g in ok)}" for s in SEITEN if dg[s] not in ok]
     if etappe is not None:
         out += [f"{s}: Etappe {nach[s].get('stage')}, erwartet {etappe}" for s in SEITEN if nach[s].get("stage") != etappe]
     if ansehen is not None:
@@ -103,6 +117,43 @@ def regel_ernte(gewinn, ertrag):
 def regel_belohnung(gewinn, n, klasse, ausl):
     soll = {s: (n if klasse != "persoenlich" or s == ausl else 0) for s in SEITEN}
     return [f"{s}: Belohnung {gewinn[s]} Stueck, erwartet {soll[s]}" for s in SEITEN if gewinn[s] != soll[s]]
+
+
+def regel_tick(neu):
+    """Tick maximum in the case: no 'diag tick' report of the mod (its threshold, its grace after room change and new day)."""
+    return [f"{s}: Tick ueber der Grenze des Mods: {m.group(0).strip()}" for s in sorted(neu) for m in TICK.finditer(neu[s])]
+
+
+def merker_soll(sc, klasse, ausl):
+    """Flag 'seen' per side after the scene: per player for 'allein' and for the 2/4/6 heart scenes and dates (S27, E15b)."""
+    je = klasse == "allein_je_spieler" or bool(JE_SPIELER.search(sc))
+    return {s: (s == ausl) if je else True for s in SEITEN}
+
+
+def herz_npc(sc):
+    m = re.match(r"(\w+?)_(two|four|six)_hearts$", sc)
+    return m.group(1) if m else None
+
+
+def regel_herzen(ausl, vor, nach):
+    p = other(ausl)
+    return [f"{p}: Herzpunkte {vor[p]} -> {nach[p]}, Zuschauerin bleibt gleich"] if vor[p] != nach[p] else []
+
+
+def sperre(r):
+    return r["id"] in SPERRE or r.get("art") == "debug"
+
+
+def wurf(text, wegpunkte):
+    """A throw when the case starts the scene: (result, reason). A waypoint of the scene that this room lacks means the
+    harness chose the room; a frame of the mod (not the lab helper) is a finding; otherwise the original game throws."""
+    m = NPCID.search(text)
+    kurz = text.split("\\n")[0][:200]
+    if m and m.group(1) in wegpunkte:
+        return "offen", f"Raum: Wegpunkt {m.group(1)} fehlt im Raum des Laufzeugs ({kurz})"
+    if MODRAHMEN.search(text):
+        return "rot", f"Wurf beim Start mit Rahmen des Mods: {kurz}"
+    return "offen", f"Originalspiel wirft beim Start: {kurz}"
 
 
 def regel_absturz(neu):
@@ -130,6 +181,10 @@ def braucht_tag(klasse, renown):
 
 class LabFehler(Exception):
     pass
+
+
+class BeitrittFehler(LabFehler):
+    """The joiner does not get back in although the lab was ready: plan rule 'same state after rejoin', a finding."""
 
 
 class Lab:
@@ -197,21 +252,24 @@ class Lab:
         time.sleep(2.5)
         self.frei(s, 10)  # the joiner's wake line ("overslept") shows in the first room she enters after loading
 
-    # logs: game stdout (mod and engine lines) and the game's log.txt of both sides
-    def marke(self):
-        return {s: {f: (self.dir / s / f if f == "gs.out" else self.fom(s) / f).stat().st_size for f in ("gs.out", "log.txt")}
-                for s in SEITEN}
+    # logs: game stdout (mod and engine lines), the game's log.txt and the relay's output of both sides
+    def logpfad(self, s, f):
+        return self.fom(s) / f if f == "log.txt" else self.dir / s / f
 
-    def neu(self, m, dateien=("gs.out", "log.txt")):
+    def marke(self):
+        return {s: {f: (self.logpfad(s, f).stat().st_size if self.logpfad(s, f).exists() else 0)
+                    for f in ("gs.out", "log.txt", "relay.out")} for s in SEITEN}
+
+    def neu(self, m, dateien=("gs.out", "log.txt", "relay.out")):
         out = {}
         for s in SEITEN:
             t = ""
             for f, n in m[s].items():
-                if f not in dateien:
+                p = self.logpfad(s, f)
+                if f not in dateien or not p.exists():
                     continue
-                p = self.dir / s / f if f == "gs.out" else self.fom(s) / f
                 with open(p, "rb") as fh:
-                    fh.seek(n)
+                    fh.seek(n if p.stat().st_size >= n else 0)  # a restarted relay writes relay.out anew
                     t += fh.read().decode("utf8", "replace")
             out[s] = ANSI.sub("", t)
         return out
@@ -256,10 +314,15 @@ class Lab:
     def trennen(self):
         pf = self.dir / "b/relay.pid"
         if pf.exists():
+            pid = int(pf.read_text().strip())
             try:
-                os.kill(int(pf.read_text().strip()), signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+                cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode("utf8", "replace")
+            except OSError:
+                cmd = ""  # gone already
+            if "relay" in cmd and str(self.fom("b")) in cmd:  # lab.sh starts it with --dir <lab>/b/.../momi_mp
+                os.kill(pid, signal.SIGTERM)  # exact PID, and only when it is this lab's relay (a stale file may name another program)
+            elif cmd:
+                raise LabFehler(f"relay.pid nennt PID {pid}, die nicht das Relay dieses Labors ist: {cmd[:80]}")
             pf.unlink()
         if not self.warte_auf(lambda: not self.partner("a"), 45, 2):
             raise LabFehler("Host sieht die Joinerin nach 45 s noch")
@@ -269,7 +332,7 @@ class Lab:
         m = self.marke()
         self.sh("relay", "b", "join")
         if not self.warte_auf(lambda: self.partner("a") and self.partner("b"), 120, 2):
-            raise LabFehler("Wiederbeitritt nach 120 s nicht verbunden")
+            raise BeitrittFehler("Wiederbeitritt nach 120 s nicht verbunden")
         # the world copy follows the link; its log line sits in block-buffered stdout, so wait for it at most 30 s
         self.warte_auf(lambda: "world applied" in self.neu(m, ("gs.out",))["b"], 30, 2)
         time.sleep(3)
@@ -328,7 +391,14 @@ class Lab:
             raise LabFehler("nach dem Laden keine Verbindung")
         for s in SEITEN:
             self.frei(s, 20)
-        self.p("Grundstand geladen, verbunden")
+            self.gesehen(s, "adeline_quest_board")
+        self.p("Grundstand geladen, verbunden, Ankunftsszene als gesehen")
+
+    def gesehen(self, s, sc):
+        """The town arrival scene of the base state otherwise starts on every entry into town, also in the middle of
+        another scene (F-probe-s37-16, review 09.12.2026); szene_fall unsees it again for its own case."""
+        self.call(s, "global.__mist.scene_history.insert", sc)
+        self.call(s, "mp_lab_fact_write", "cutscene_seen_" + sc, 1, "t2r")
 
     def bereit(self):
         try:
@@ -350,6 +420,40 @@ def ref_quest(q):
         if q in d and "stages" in d[q]:
             return d[q]
     return None
+
+
+_ORTE = {}
+
+
+def raum(sc, ort):
+    """The room a scene plays in: the inventory's place, else the game data: a location in cutscenes.toml (drops, removed
+    objects, trigger) or the trigger object that names the scene (obj_<location>_*.gml). Empty: unknown, the case uses town.
+    shortcut: talks and code starts without such data stay unknown; a waypoint throw then marks the case open (wurf)."""
+    if ort:
+        return ort
+    if not _ORTE:
+        _ORTE["locs"] = set(tomllib.loads((REF / "fiddle/locations.toml").read_text(encoding="utf8")))
+        _ORTE["cs"] = tomllib.loads((REF / "fiddle/cutscenes.toml").read_text(encoding="utf8"))
+    locs, c = _ORTE["locs"], _ORTE["cs"].get(sc, {})
+    hints = [x["location"].split("/")[0] for k in ("drop_items", "object_removals", "object_additions")
+             for x in c.get(k, []) or [] if isinstance(x, dict) and x.get("location")]
+    hints += [c["trigger"]["location"]] if isinstance(c.get("trigger"), dict) and c["trigger"].get("location") else []
+    for h in hints:
+        if h in locs:
+            return h
+    for f in sorted((REF / "gml/objects").glob("obj_*.gml")):
+        if f'"{sc}"' in f.read_text(encoding="utf8", errors="replace"):
+            name = f.stem[4:]
+            best = max((l for l in locs if name.startswith(l + "_")), key=len, default="")
+            if best:
+                return best
+    return ""
+
+
+def wegpunkte(sc):
+    """Walk targets in the scene's script: walk(npc, <waypoint>)."""
+    f = next(iter(sorted((REF / "mist_scripts").rglob(f"{sc}.mist"))), None)
+    return set(re.findall(r"walk\(\s*\w+\s*,\s*(\w+)", f.read_text(encoding="utf8", errors="replace"))) if f else set()
 
 
 def zeile(key):
@@ -393,16 +497,18 @@ def ausloesen(lab, s, sc, ausl, ort):
 
 def szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, verbunden):
     """Trigger sc on side t, resolve waits like a player would (the partner comes over, the joiner rejoins), play to
-    the end on both sides. Returns (runs per side, waits, joined_again, mark)."""
+    the end on both sides. Returns (runs per side, waits, joined_again, mark); runs None and waits (result, reason) when the
+    start throws."""
     p = other(t)
     m = lab.marke()
+    t0 = time.time()  # the wait limit counts from the trigger (quest_bereich: the goto is the trigger)
     try:
         due_loc = ausloesen(lab, t, sc, ausl, ort)
     except LabFehler as e:
-        if "Std.gml" not in str(e):
+        if "gml:" not in str(e):
             raise
-        return None, [], False, m  # the original game throws in the scene's first step (villager not in the room)
-    t0 = time.time()
+        lab.p(f"Wurf beim Start: {e}")  # the full text, so the sorting can be checked by hand
+        return None, wurf(str(e), wegpunkte(sc)), False, m
     waits, wait, geholt, beigetreten = [], None, False, False
     if due_loc is not None:
         wait = {"seit": t0, "bis_ausweg": None}
@@ -452,7 +558,10 @@ def szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, verbunden):
 
 
 def szene_fall(lab, r, konst):
-    sc, ausl, ort, klasse = r["id"], r["ausloeser"], r.get("ort", ""), r["klasse_e15"]
+    sc, ausl, klasse = r["id"], r["ausloeser"], r["klasse_e15"]
+    ort = raum(sc, r.get("ort", ""))
+    if sperre(r):
+        return "na", ["Plan-Falle oder Debug-Szene: nie per Laborhelfer, nur im Durchlauf S41"], []
     if ausl in ("traum", "unbekannt"):
         return "offen", [f"Ausloeser {ausl}: nur im Tageswechsel oder unbekannt, nicht einzeln ausloesbar"], []
     if ausl == "quest_bereich" and not ort:
@@ -488,11 +597,14 @@ def szene_fall(lab, r, konst):
     if konst == "F":
         lab.trennen()
     vor = {s: lab.stand(s, q, sc) for s in SEITEN}
+    npc = herz_npc(sc)
+    nid = lab.call("a", "string_to_npc_id", npc) if npc else None
+    h0 = {s: lab.call(s, "mp_lab_hearts", nid, 0) for s in SEITEN} if npc else {}
     laeufe, waits, beigetreten, m = szene_ablauf(lab, sc, ausl, ort, klasse, t, konst, konst != "F")
     if laeufe is None:
         if konst == "F":
             lab.beitreten()
-        return "offen", ["Spiel wirft beim Start selbst (Std.gml, Bewohner nicht im Raum): braucht einen Grundstand mit Bewohner"], []
+        return waits[0], [waits[1]], []
     lab.p(f"Laeufe {laeufe}, Warten {[round(w.get('bis_ausweg') or -1) for w in waits]}")
     if not sum(laeufe.values()) and not waits:
         if konst == "F":
@@ -502,10 +614,18 @@ def szene_fall(lab, r, konst):
         lab.beitreten()
     time.sleep(4)
     nach = {s: lab.stand(s, q, sc) for s in SEITEN}
-    g = regel_fehler(lab.neu(m)) + regel_szene(klasse, t, laeufe) + regel_warten(waits)
+    neu = lab.neu(m)
+    fehler = regel_fehler(neu)
+    wp = wegpunkte(sc)
+    falscher_raum = [x for x in fehler if (n := NPCID.search(x)) and n.group(1) in wp]
+    if falscher_raum:  # the scene walks to a waypoint this room lacks: the harness chose the room, not a finding
+        return "offen", [f"Raum: Wegpunkt fehlt im Raum {ort or 'town'} des Laufzeugs: {falscher_raum[0][:200]}"], waits
+    g = fehler + regel_tick(neu) + regel_szene(klasse, t, laeufe) + regel_warten(waits)
     g += regel_stand("gemeinsam", t, vor, nach, gold=None) if q else []
-    soll_seen = {s: klasse != "allein_je_spieler" or s == t for s in SEITEN}
+    soll_seen = merker_soll(sc, klasse, t)
     g += [f"{s}: Merker gesehen {nach[s].get('seen')}, erwartet {soll_seen[s]}" for s in SEITEN if nach[s].get("seen") != soll_seen[s]]
+    if npc:
+        g += regel_herzen(t, h0, {s: lab.call(s, "mp_lab_hearts", nid, 0) for s in SEITEN})
     if konst == "F":
         g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN}, klasse)
     return ("rot" if g else "gruen"), g, waits
@@ -596,10 +716,12 @@ def quest_fall(lab, typ, r, konst):
     if need_gold and lab.stand("a").get("gold", 0) < need_gold:
         lab.call("a", "global.__ari.modify_gold", need_gold)
         time.sleep(3)
+    lab.goto(t, "town")  # the constellation as in szene_fall: B in the same room, H and J the partner elsewhere
+    lab.goto(p, "town" if konst == "B" else "farm")
     if konst == "F":
         lab.trennen()
     vor = {s: lab.stand(s, q) for s in SEITEN}
-    c0 = {it: {s: lab.call(s, "mp_lab_count", it) for s in SEITEN if s == t or konst != "F"} for it in items}
+    c0 = {it: {s: lab.call(s, "mp_lab_count", it) for s in SEITEN} for it in items}  # F too: compared after she rejoins
     m = lab.marke()
     lab.cmd(t, f"quest start {q}")
     time.sleep(4)
@@ -614,8 +736,10 @@ def quest_fall(lab, typ, r, konst):
             sz = _csv("szenen.csv").get(sc, {})
             laeufe, w, beig, _ = szene_ablauf(lab, sc, "quest_bereich", cut[0].get("location", ""),
                                              sz.get("klasse_e15", "gemeinsam_wartet"), t, konst, konst != "F" or tag)
+            if laeufe is None:
+                return w[0], [f"Etappe {si}: {w[1]}"], waits
             waits += w
-            if laeufe is None or (not sum(laeufe.values()) and not w):
+            if not sum(laeufe.values()) and not w:
                 return "offen", [f"Etappe {si}: Szene {sc} startet nicht"], waits
             g += regel_szene(sz.get("klasse_e15", "gemeinsam_wartet"), t, laeufe) if konst != "F" else []
             continue
@@ -652,16 +776,15 @@ def quest_fall(lab, typ, r, konst):
         tag = True
     time.sleep(4)
     nach = {s: lab.stand(s, q) for s in SEITEN}
-    g += regel_fehler(lab.neu(m)) + regel_warten(waits)
-    g += regel_stand(klasse, t, vor, nach, gold=None if need_gold else gold, ansehen=renown if tag else None)
+    neu = lab.neu(m)
+    g += regel_fehler(neu) + regel_tick(neu) + regel_warten(waits)
+    g += regel_stand(klasse, t, vor, nach, gold=(gold, gold - need_gold) if need_gold else gold, ansehen=renown if tag else None)
     if klasse != "persoenlich" and not nach[t].get("done"):
         g.append(f"{t}: Quest nicht erledigt")
     if ernte:
         g += regel_ernte({s: ernte[s] for s in SEITEN}, ernte["ertrag"])
     for it, n in items.items():
-        gew = {s: lab.call(s, "mp_lab_count", it) - c0[it].get(s, 0) for s in SEITEN if s in c0[it]}
-        if len(gew) == 2:
-            g += regel_belohnung(gew, n, klasse, t)
+        g += regel_belohnung({s: lab.call(s, "mp_lab_count", it) - c0[it][s] for s in SEITEN}, n, klasse, t)
     if konst == "F":
         g += regel_beitritt({s: {k: nach[s].get(k) for k in ("gold", "stage", "done")} for s in SEITEN}, klasse)
     return ("rot" if g else "gruen:nur Konsole" if konsole else "gruen"), g, waits  # S38a: a console step is not a trigger
@@ -688,14 +811,15 @@ def schreiben(paket, key, konst, ergebnis, gruende, lab):
         w = csv.writer(f, lineterminator="\n")
         if neu:
             w.writerow(["key", "konst", "ergebnis", "fund", "zeit"])
-        w.writerow([key, konst, ergebnis if ergebnis != "offen" else "offen:" + (gruende[0] if gruende else ""), fund,
+        w.writerow([key, konst, ergebnis if ergebnis not in ("offen", "na") else f"{ergebnis}:" + (gruende[0] if gruende else ""), fund,
                     time.strftime("%Y-%m-%dT%H:%M")])
     return fund
 
 
 def git_head():
     r = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "mod"], capture_output=True, text=True).stdout
+    dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no", "mod", "tests/lab/fall.py", "tests/lab/paket.sh"],
+                           capture_output=True, text=True).stdout  # the mod and the harness itself: a result belongs to a commit
     return r.stdout.strip() + ("+lokal" if dirty.strip() else "")
 
 
@@ -725,13 +849,18 @@ def main(argv):
         erg, gruende, waits = szene_fall(lab, r, konst) if typ == "s" else quest_fall(lab, typ, r, konst)
     except (LabFehler, subprocess.TimeoutExpired) as e:
         lab.p(f"LABOR: {e}")
-        if absturz():  # a frozen game is a finding, not a lab failure
+        if absturz() or isinstance(e, BeitrittFehler):  # a frozen game or a failed rejoin is a finding, not a lab failure
             erg, gruende = "rot", absturz() + [f"Labor: {e}"]
             fund = schreiben(paket, key, konst, erg, gruende, lab) if paket else ""
             lab.p(f"ERGEBNIS {key} {konst}: {erg} {fund} ({time.time() - t0:.0f} s)" + "".join(f"\n  - {x}" for x in gruende))
             return 1
         if paket:
             schreiben(paket, key, konst, "offen", [f"Labor: {e}"], lab)
+        return 3
+    except Exception as e:  # a harness bug: a result row all the same (paket.sh runs it again), the games keep running
+        lab.p(f"LAUFZEUG: {type(e).__name__}: {e}")
+        if paket:
+            schreiben(paket, key, konst, "offen", [f"Labor: Laufzeug {type(e).__name__}: {e}"], lab)
         return 3
     if absturz():
         erg, gruende = "rot", gruende + absturz()

@@ -1,0 +1,14 @@
+# MX1 (a) seen gate off: the joiner plays the scene twice (SD1); case: fall.sh s:repair_the_beach_bridge_pt_1 J --frisch
+# apply in a temporary worktree only: git apply tests/lab/mx1/a-szene-doppelt.patch (never commit)
+diff --git a/mod/gml/MpIntro.gml b/mod/gml/MpIntro.gml
+index f057d95..6da0de1 100644
+--- a/mod/gml/MpIntro.gml
++++ b/mod/gml/MpIntro.gml
+@@ -150,7 +150,6 @@ function mp_scene_gate(_sc) {
+     // Played here already: a late quest check or a stale trigger must not start it again. The game's quest check
+     // asks without looking at the history (obj_ari.gml:1237-1281), and the joiner's quest stays on this task until
+     // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
+-    if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
+     var _p = mp_scene_partner();
+     if (_p != undefined && mp_scene_partner_here(_p, _sc)) { return "go"; } // she came after the click: both start
+     // her own choice, never a timer; but not while she stands in the room behind a window of hers (the scene starts on both when it closes)

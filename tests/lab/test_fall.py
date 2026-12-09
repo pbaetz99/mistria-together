@@ -175,5 +175,79 @@ class Matrix(unittest.TestCase):
             self.assertEqual(matrix.leere_zellen(m.values()), 18)
 
 
+class ReviewS37(unittest.TestCase):
+    """Rules added after the two reviews of 09.12.2026 (test first: red before fall.py changed)."""
+
+    def test_heart_scene_flag_only_for_the_trigger_side(self):
+        # E15(b) and S27: values and flags of the 2, 4, 6 heart scenes and dates change only for the one who triggers
+        self.assertEqual(fall.merker_soll("ryis_two_hearts", "partnerin_sieht_zu", "a"), {"a": True, "b": False})
+        self.assertEqual(fall.merker_soll("inn_meal_date", "partnerin_sieht_zu", "b"), {"a": False, "b": True})
+        self.assertEqual(fall.merker_soll("ryis_eight_hearts", "partnerin_sieht_zu", "a"), {"a": True, "b": True})
+        self.assertEqual(fall.merker_soll("crafting_tutorial", "gemeinsam_wartet", "a"), {"a": True, "b": True})
+        self.assertEqual(fall.merker_soll("x", "allein_je_spieler", "b"), {"a": False, "b": True})
+        self.assertEqual(fall.herz_npc("march_two_hearts"), "march")
+        self.assertIsNone(fall.herz_npc("march_ten_hearts"))
+
+    def test_watcher_hearts_stay(self):
+        self.assertEqual(fall.regel_herzen("a", {"a": 100, "b": 50}, {"a": 150, "b": 50}), [])
+        self.assertEqual(fall.regel_herzen("a", {"a": 100, "b": 50}, {"a": 150, "b": 80}), ["b: Herzpunkte 50 -> 80, Zuschauerin bleibt gleich"])
+
+    def test_plan_traps_are_not_applicable(self):
+        self.assertTrue(fall.sperre({"id": "farm_introduction", "art": "story", "ausloeser": "ausloeser_objekt"}))
+        self.assertTrue(fall.sperre({"id": "prologue", "art": "story", "ausloeser": "code_run"}))
+        self.assertTrue(fall.sperre({"id": "cutscene_basement", "art": "debug", "ausloeser": "code_objekt"}))
+        self.assertFalse(fall.sperre({"id": "crafting_tutorial", "art": "spiel", "ausloeser": "gespraech"}))
+
+    def test_room_from_game_data(self):
+        self.assertEqual(fall.raum("destroy_vines_eastern_road", ""), "eastern_road")  # trigger object obj_eastern_road_*
+        self.assertEqual(fall.raum("break_water_seal", ""), "water_seal")             # cutscenes.toml drop_items location
+        self.assertEqual(fall.raum("x", "beach"), "beach")
+        self.assertEqual(fall.raum("crafting_tutorial", ""), "")
+
+    def test_throw_at_start_is_sorted(self):
+        bt = "runtime error: Unexpected NpcId: destroy_vines_ari\\nVM backtrace:\\n 0: assets/gml/scripts/GameplaySystems/Mist/Std.gml:43\\n"
+        mod = bt + " 20: assets/gml/scripts/mistria_together_multiplayer/MpIntro.gml:93\\n"
+        lab = bt + " 9: assets/gml/scripts/mistria_together_multiplayer/MpLab.gml:900\\n"
+        self.assertEqual(fall.wurf(mod, {"destroy_vines_ari"})[0], "offen")   # waypoint of another room: the harness chose the room
+        self.assertEqual(fall.wurf(mod.replace("destroy_vines_ari", "ryis"), set())[0], "rot")  # a mod frame: a finding
+        self.assertEqual(fall.wurf(lab.replace("destroy_vines_ari", "ryis"), set())[0], "offen")  # only the lab helper: original game
+
+    def test_vanilla_line_with_a_mod_frame_counts(self):
+        neu = {"a": "ERROR Std.gml:403 -- no path; 3: assets/gml/scripts/mistria_together_multiplayer/MpNpc.gml:12\n", "b": ""}
+        self.assertEqual(len(fall.regel_fehler(neu)), 1)
+
+    def test_tick_report_of_the_mod_is_red(self):
+        self.assertEqual(fall.regel_tick({"a": "INFO [mistria_together] diag tick: frame avg 17 ms, tick max 195216 us\n", "b": "diag hitch: x\n"}),
+                         ["a: Tick ueber der Grenze des Mods: diag tick: frame avg 17 ms, tick max 195216 us"])
+
+    def test_personal_quest_done_and_paid_once(self):
+        v = {"a": {"gold": 100, "renown": 0, "stage": "none", "done": False}, "b": {"gold": 100, "renown": 0, "stage": "none", "done": False}}
+        n = {"a": dict(v["a"], gold=150), "b": dict(v["b"], gold=150)}
+        self.assertEqual(fall.regel_stand("persoenlich", "a", v, n, gold=50), ["a: persoenliche Quest nicht erledigt"])
+        n["a"]["done"] = True
+        self.assertEqual(fall.regel_stand("persoenlich", "a", v, n, gold=50), [])
+        n["a"]["gold"] = n["b"]["gold"] = 200
+        self.assertEqual(len(fall.regel_stand("persoenlich", "a", v, n, gold=50)), 2)
+
+    def test_gold_with_a_gold_requirement_once(self):
+        v = {s: {"gold": 1000, "renown": 0, "stage": "none", "done": False} for s in "ab"}
+        n = {s: dict(v[s], gold=1000 + 300 - 500, done=True) for s in "ab"}
+        self.assertEqual(fall.regel_stand("gemeinsam", "a", v, n, gold=(300, 300 - 500)), [])
+        n2 = {s: dict(v[s], gold=1000 + 600, done=True) for s in "ab"}
+        self.assertEqual(len(fall.regel_stand("gemeinsam", "a", v, n2, gold=(300, 300 - 500))), 2)
+
+    def test_newest_result_wins_in_the_matrix(self):
+        with tempfile.TemporaryDirectory() as d:
+            inv = Path(d)
+            (inv / "ergebnis").mkdir()
+            for name, e, z in (("paket-c1", "gruen", "2026-12-10T10:00"), ("probe-s37", "rot", "2026-12-09T03:00")):
+                with open(inv / "ergebnis" / f"{name}.csv", "w", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(matrix.ERGEBNIS_KOPF)
+                    w.writerow(["s:h1", "H", e, "", z])
+            m = matrix.mit_ergebnis([{"key": "s:h1"}], inv)
+            self.assertEqual(m[0]["H"], "gruen")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

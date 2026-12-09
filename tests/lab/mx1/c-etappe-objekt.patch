@@ -1,0 +1,15 @@
+# MX1 (c) stale quest object not checked: the open turn-in window pays a second time (TR1/TR3); case: fall.sh q:request_for_berries_gold H --frisch
+# apply in a temporary worktree only: git apply tests/lab/mx1/c-etappe-objekt.patch (never commit)
+diff --git a/mod/gml/MpHooks.gml b/mod/gml/MpHooks.gml
+index f07c75e..1c036cd 100644
+--- a/mod/gml/MpHooks.gml
++++ b/mod/gml/MpHooks.gml
+@@ -85,7 +85,7 @@ function mp_hook_quest_complete(_name) {
+ function mp_hook_quest_progress() {
+     // a turn-in popup holds the object from when it opened; if the partner moved the quest on meanwhile, the object is no longer
+     // the live one. Paying it would double the rewards or finish the quest again, so it does nothing (S25).
+-    if (QUEST_LOG.active.get(self.quest_name) != self) {
++    if (false) {
+         mp_probe("quest_stale");
+         if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) { create_notification(ANCHOR.wrap_for_local(mt_tr("quest_stale"))); }
+         return ProgressOutput.NextStage;

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Test matrix (S37): one row per quest and per scene from the S36 inventory, four result columns (H, J, B, F).
 
-    python3 -I tests/lab/matrix.py [--inv DIR]     writes DIR/matrix.csv and DIR/paket-*.txt, prints empty cells
+    python3 -I tests/lab/matrix.py [--inv DIR]     writes DIR/matrix.csv, DIR/paket-*.txt and DIR/../funde.md, prints empty cells
 
 Results come only from DIR/ergebnis/<paket>.csv (written by tests/lab/paket.sh, one file per packet so packet lanes run
-in parallel); matrix.csv is generated, never edited by hand. A later row for the same case wins (resume, rerun).
+in parallel); matrix.csv is generated, never edited by hand. The newest row (column zeit) for the same case wins, across packet files (resume, rerun).
 Cell values: gruen | rot:<F-number> | na:<reason> (not applicable, with reason) | offen:<reason> (not run automatically).
 """
 import argparse, csv
@@ -72,9 +72,10 @@ def mit_ergebnis(rows, inv=INV):
     res = {}
     for f in sorted((inv / "ergebnis").glob("*.csv")):
         for r in _read(f):
-            if r.get("konst") in KONST:
-                e = r["ergebnis"]
-                res[(r["key"], r["konst"])] = e + (":" + r["fund"] if r.get("fund") else "")
+            k = (r["key"], r["konst"])
+            if r.get("konst") in KONST and r.get("zeit", "") >= res.get(k, ("", ""))[0]:  # the newest run wins, in any file
+                res[k] = (r.get("zeit", ""), r["ergebnis"] + (":" + r["fund"] if r.get("fund") else ""))
+    res = {k: v[1] for k, v in res.items()}
     return [dict(r, **{k: res.get((r["key"], k), "") for k in KONST}) for r in rows]
 
 
@@ -99,6 +100,11 @@ def main(argv=None):
     # S39d checks the request board rule, not rows of its own: a sample of 30 board quests, spread over the file
     brett = [r["id"] for r in rows if r["typ"] == "quest" and "brett" in r["ausloeser"]]
     (a.inv / "paket-b4.txt").write_text("".join(f"brett:{q}\n" for q in brett[::max(1, len(brett) // 30)][:30]), encoding="utf8")
+    funde = sorted((a.inv.parent / "funde").glob("*.md"))
+    (a.inv.parent / "funde.md").write_text(
+        "# Funde (Verzeichnis)\n\nJe Paket eine Datei unter tests/lab/funde/, Nummern F-<paket>-<n>. Diese Datei listet nur die Dateien;"
+        " sie entsteht wie matrix.csv mit tests/lab/matrix.py nach dem Merge.\n\n"
+        + "".join(f"- funde/{f.name}: {f.read_text(encoding='utf8').count(chr(10) + '## F-')} Funde\n" for f in funde), encoding="utf8")
     print(f"matrix.csv: {len(rows)} Zeilen, {leere_zellen(rows)} leere Zellen; "
           + ", ".join(f"{p} {sum(r['paket'] == p for r in rows)}" for p in pakete))
 
