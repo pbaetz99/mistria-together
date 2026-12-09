@@ -171,6 +171,44 @@ function mp_items_double_place(_g, _o, _have) {
     }
 }
 
+// Both players took from the same chest slot before hearing of the other (lab 09.12.2026: one stack of 30 ore_copper, both got 30).
+// The event names the slot as the sender saw it before its change (fr). When this player changed the same slot just now and both
+// only took from it, the slot ends as fr minus both takes. A take that the stack could not cover twice is the joiner's, who gives
+// it back, like a stack picked up twice (mp_items_double_pickup). Anything else (a put, another item) stays last-writer-wins.
+function mp_chest_slot_race(_cur, _ev) {
+    var _t = global.mp_chest_touch[$ string(_ev.tx) + ":" + string(_ev.ty) + ":" + string(_ev.si)];
+    if !is_string(_ev[$ "fr"]) || _t == undefined || current_time() - _t > MP_PICKUP_RACE_MS { return _ev.sl; }
+    var _f = json_parse(_ev.fr);
+    if !is_struct(_f[$ "item"]) { return _ev.sl; }
+    var _id = _f.item.item_id;
+    var _nt = is_struct(_ev.sl.item) ? (_ev.sl.item.item_id == _id ? _ev.sl.count : -1) : 0;
+    var _nc = is_struct(_cur.item) ? (_cur.item.item_id == _id ? _cur.count : -1) : 0;
+    if _nt < 0 || _nc < 0 || _nt >= _f.count || _nc >= _f.count { return _ev.sl; } // not two takes of one item
+    var _theirs = _f.count - _nt;
+    var _left = _nc - _theirs;
+    if _left >= 0 {
+        if _left == 0 { _cur.item = undefined; }
+        _cur.count = _left;
+        return _cur;
+    }
+    if !mp_is_host() {
+        var _over = -_left;
+        var _iid = string_to_item_id(_id);
+        var _menu = ANCHOR.get_menu(Menu.Storage);
+        var _hand = (_menu == undefined || _menu[$ "left_menu"] == undefined) ? undefined : _menu.left_menu.hand.slot(0); // the stack she holds on the cursor, between the two clicks
+        if _hand != undefined && _hand.item != undefined && _hand.item.item_id == _iid {
+            var _h = min(_hand.count, _over);
+            _hand.remove(_h);
+            _over -= _h;
+        }
+        if _over > 0 { ARI.inventory.remove(_iid, _over); }
+        show_debug_message("[MT] host took the same chest stack; gave back " + string(-_left) + " " + _id);
+    }
+    _cur.item = undefined;
+    _cur.count = 0;
+    return _cur;
+}
+
 // Both harvested the same crop before hearing of the other (lab 06.12.2026: one tomato with count 1 gave two). The host wins, as with a
 // stack picked up twice: the host voids the partner's harvest drops it holds, its scan then sends their pickup and the partner's
 // double-pickup rule (mp_items_double_pickup) takes her copy back. A crop the harvest removes sends "gone", a regrowing one "cstate".
