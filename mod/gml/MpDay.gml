@@ -339,6 +339,10 @@ function mp_bed_wait_start(_node) {
 function mp_bed_wait_end() {
     global.mp_bed_wait = undefined;
     if !instance_exists(obj_ari) || obj_ari.fsm.current_state_id() != PlayerState.Dummy { return; }  // a scene may own the player now
+    // Back to the wake spot beside the bed: mp_bed_side_tick moved her onto the mattress, and standing up there leaves her wedged in it.
+    var _wp = player_wake_position();
+    obj_ari.x = _wp.pos.x;
+    obj_ari.y = _wp.pos.y;
     obj_ari.set_animation(AnimationName.Idle);
     obj_ari.fsm.change_state(PlayerState.Default);
 }
