@@ -19,6 +19,35 @@ STEAM_APP_ID = "2142790"
 EXT_MOD_NAME = "MistriaTogetherExt"
 NAME_RE = re.compile(r"^[a-z0-9_]{1,32}$")
 ID_RE = re.compile(r"^[a-z0-9_]+$")
+PRAEFIX_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*_$")
+PRAEFIX_MIN = 4
+# Das Vorwort bestimmt, welche Fakten und Quests ein Paket setzen und starten darf. Es darf keines sein, mit dem es Fakten oder Quests des Spiels trifft: gesperrt sind
+# das erste Wort jedes Fakts, jeder Quest und jeder Figur der Spielinhalte, "mp"/"s" und alles, was ein Anfang von mt_ext_on (dem Schalter des Mods) ist.
+# Dieselbe Liste und Regel stehen in mod/gml/MpExt.gml (mp_ext_prefix_ok); der Selbsttest vergleicht beide.
+SPERR_WOERTER = frozenset("""
+    a abandoned acquired adeline adelines aldaria all an apiaries aquatic baby balor balors batch bathhouse beach becoming beet bell bird blacksmith
+    breaking broke caldarus celine celines chief chocolate clinic closed collect complete completed cop crafting creating crispy crown crystal custom
+    cutscene darcy deep default defeated delivering dell dells disabled do donated dozy dragon dragonsworn dungeon earned earth eastern eiland eilands
+    eligible elsie elsies enchantern end errol errols essence extra farm festival find fire flame flying for friday general gold golden good gossip
+    green greet gryphon harvest has hayden haydens health held hemlock henrietta herb holt horsing in incredibly inn invert is jo jos josephine
+    juniper landen landens large lava lemonade life lost louis luc lucs malicious mana manor many maple maples march medium meet merri met mill mines
+    mini most mp museum mushroom narrows next nora olric omelet opened or perk pie player potions priestess procuring proposed quest reach reached
+    real received reina reinas renown repair repaired replenishing request rice rock rubber ruins ryis s saturday scene seen seridia seridias shield
+    shipped shooting shopping sleep small somethings speak spring staggering stamina stillwell stinky stone summit sunken supplied surprise tag
+    taliferro tall tea terithia terithias the tide town unlocked unlocking upgrade upper use valen veggie vera void water weather wedding western
+    whatever wheedle working world zorel
+""".split())
+
+
+def praefix_grund(pre):
+    """None, wenn das Vorwort eines Pakets erlaubt ist, sonst der Grund (kurzer deutscher Satz)."""
+    if not isinstance(pre, str) or not PRAEFIX_RE.match(pre):
+        return "Es besteht aus Kleinbuchstaben und Ziffern in Wörtern, getrennt und beendet durch einen Unterstrich, zum Beispiel mein_dorf_."
+    if len(pre) < PRAEFIX_MIN:
+        return f"Es hat mindestens {PRAEFIX_MIN} Zeichen (mit dem Unterstrich), zum Beispiel mein_dorf_."
+    if "mt_ext_on".startswith(pre) or pre.split("_", 1)[0] in SPERR_WOERTER:
+        return "Es beginnt mit einem Wort, das das Spiel oder Mistria Together selbst für Fakten und Quests benutzt. Nimm zum Beispiel den Namen deines Dorfes, mein_dorf_."
+    return None
 MAX_PFAD = 90          # Zeichen des Arbeitsordner-Pfads, darüber meckert Windows bei tiefen Spielpfaden
 HEX16 = lambda s: hashlib.sha1(s.encode()).hexdigest()[:16]
 

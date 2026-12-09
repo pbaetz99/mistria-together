@@ -222,7 +222,7 @@ home = "zz_mt_dorf"
 ```
 
 - `name`: der Name deiner Erweiterung (a-z, 0-9, `_`).
-- `praefix`: das Vorwort. Jeder Name, den du vergibst (Karte, Quest, Gespräch, Gegenstand), beginnt damit. So kollidiert nichts mit dem Spiel. Es besteht aus Kleinbuchstaben und endet mit einem Unterstrich.
+- `praefix`: das Vorwort. Jeder Name, den du vergibst (Karte, Quest, Gespräch, Gegenstand), beginnt damit. So kollidiert nichts mit dem Spiel. Es besteht aus Kleinbuchstaben und Ziffern in Wörtern, getrennt und beendet durch Unterstriche, hat mindestens 4 Zeichen (mit dem Unterstrich) und beginnt nicht mit einem Wort, das das Spiel selbst benutzt (zum Beispiel `adeline_`, `gold_`, `farm_`). Eine Quest, die nicht mit deinem Vorwort beginnt, startet die Erweiterung nicht.
 - `home`: der Ort, an dem Tabellen standardmäßig spielen.
 
 **Lass alle drei beim ersten Mal so.** Das Beispiel benutzt sie. Wenn du `praefix` änderst, stimmen die Namen der Beispiel-Gespräche nicht mehr, und die Prüfung meldet sie.
@@ -239,7 +239,7 @@ Du findest alle Dateien aus der Tabelle und weißt, wo etwas hingehört.
 **Typische Fehler**
 
 - "Die Datei erweiterung.toml fehlt. ..." (Regel R01) Du hast sie versehentlich verschoben oder gelöscht. Kopiere sie aus `Beispiel-Erweiterung`.
-- "Das Vorwort '...' ist nicht erlaubt. Es besteht aus Kleinbuchstaben und endet mit einem Unterstrich, zum Beispiel mein_dorf_." (R01)
+- "Das Vorwort '...' ist nicht erlaubt. ..." (R01) Nimm den Namen deines Dorfes, zum Beispiel mein_dorf_. Das Spiel nimmt Wörter wie `adeline_` oder `gold_` für eigene Fakten und Quests, die Erweiterung darf sie nicht treffen.
 - "Die Datei ... ist nicht als UTF-8 gespeichert." (R28) Speichere sie im Editor mit der Codierung UTF-8 neu.
 
 ---
@@ -826,6 +826,8 @@ Dann baut es ein und meldet: "[OK] Erweiterung '...' (Fassung N, Paket-Prüfsumm
 **Beide Seiten gleich:** Beide Spieler müssen **dieselbe** Erweiterung benutzen. Die Kennung im Spiel wird über alle Tabellen und die Prüfsumme des ganzen Pakets (auch Bilder und Karten) berechnet. Ändert eine Seite etwas, passen die Kennungen nicht mehr zusammen, und das Spiel meldet "Your mod or game version doesn't match ...". Dann schickst du die neue `.zip` oder ihr benutzt dieselbe.
 
 **Spielstand:** Auch dein Partner testet auf einem neuen Spiel, nie auf dem echten Hof.
+
+**Vertrauen:** Ein Paket enthält nur Daten, keine Programme: Das Werkzeug baut nichts Ausführbares ein. Szenen darin sind aber Skripte (`.mist`), und die dürfen im Spiel einiges, zum Beispiel Weltfakten setzen oder die Spielfigur versetzen. Baue deshalb nur Pakete von Leuten ein, die du kennst. Dein Vorwort (`praefix`) muss eigen sein: Quests und Fakten, die nicht damit beginnen, startet und setzt die Erweiterung nicht.
 
 **So erkennst du, dass es geklappt hat**
 

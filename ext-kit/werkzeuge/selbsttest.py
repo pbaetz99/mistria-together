@@ -4,7 +4,7 @@ Ohne --lab laufen nur die Tests ohne Spielinhalte; die Kennungsregeln (R04, R15 
 import json, re, shutil, subprocess, sys, tempfile, tomllib
 from pathlib import Path
 
-from kit import bauen, bild, pruefen, einbau, spiel, tmx
+from kit import bauen, bild, common, pruefen, einbau, spiel, tmx
 from kit.common import KIT_ROOT, beispiel_pfad, say
 
 BEISPIEL = beispiel_pfad()
@@ -52,6 +52,8 @@ def fall_liste():
     def f(regel, name, edits, frag, hinweis=False, lab=False):
         F.append((regel, name, edits, frag, hinweis, lab))
     f("R01", "Name mit Leerzeichen", [("erweiterung.toml", sub(r'name = "slice1"', 'name = "Mein Dorf"'))], "ist nicht erlaubt")
+    for vw in ("s_", "mt_", "mp_", "mt_ext_", "adeline_", "gold_is_", "a_b_", "Mein_dorf_", "mein__dorf_"):
+        f("R01", f"Vorwort {vw} ist nicht erlaubt", [("erweiterung.toml", sub(r'praefix = "mt_s1_"', f'praefix = "{vw}"'))], "Vorwort")
     f("R01", "Vorwort ohne Unterstrich", [("erweiterung.toml", sub(r'praefix = "mt_s1_"', 'praefix = "mt_s1"'))], "Vorwort")
     f("R02", "Tabelle mit Syntaxfehler", [("tabellen/figuren.toml", lambda t: t + "\nkaputt = [1, 2\n")], "figuren.toml")
     f("R03", "Doppelte eckige Klammern", [("tabellen/story.toml", lambda t: t + "\n[[x]]\na = 1\n")], "doppelten eckigen Klammern")
@@ -153,6 +155,7 @@ def laufen(a):
         say("\n1d. Sicherung beim Bauen")
         sicherung_test(tmp0)
         anonym_test()
+        praefix_regel_test()
         say("\n2. Je Regel ein kaputtes Beispiel")
         n = 0
         for regel, name, edits, frag, hinweis, braucht_lab in fall_liste():
@@ -464,6 +467,8 @@ def einbau_tests(tmp0):
         except Exception as e:
             text = str(e)
         pruefe(titel, erwartet in text and "unerwartet" not in text and sorted(p.name for p in mods.iterdir()) == vor, text[:200])
+    for vw in (b"s", b"s_", b"mt_", b"mt_ext_", b"adeline_", b"mein__dorf_"):
+        ablehnen(f"praefix = {vw.decode()} wird beim Einbau abgelehnt", "p-" + vw.decode() + ".zip", lambda e, vw=vw: e.__setitem__(f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml", e[f"{wurzel_n}/paket/MistriaTogetherExt/fiddle/mt_ext/paket.toml"].replace(b'praefix = "mt_s1_"', b'praefix = "' + vw + b'"')), "Vorwort")
     ablehnen("ERWEITERUNG.json als Liste wird mit deutscher Meldung abgelehnt", "j-liste.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", b"[1, 2]"), "gültigen Namen")
     ablehnen("ERWEITERUNG.json mit Steuerzeichen im Namen wird abgelehnt", "j-name.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", json.dumps({"name": "a\u001b[31mb", "fassung": 1, "pruefsumme": "0" * 12}).encode()), "gültigen Namen")
     ablehnen("Ein Paket mit anderem Baukasten-Format wird abgelehnt", "j-fmt.zip", lambda e: e.__setitem__(f"{wurzel_n}/ERWEITERUNG.json", json.dumps({**json.loads(e[f"{wurzel_n}/ERWEITERUNG.json"]), "kit_format": 99}).encode()), "Baukasten-Format")
@@ -623,6 +628,15 @@ def kennung_tests(tmp0):
     except bild.PngFehler as e:
         text = str(e)
     pruefe("Maße über der Grenze werden vor dem Entpacken abgelehnt", "zu groß" in text, text[:120])
+
+
+def praefix_regel_test():
+    """Eine Regel für Kit und Mod: die Sperrliste in common.py und in mod/gml/MpExt.gml (nur im Repo vorhanden) muss dieselbe sein."""
+    gml = KIT_ROOT.parent / "mod" / "gml" / "MpExt.gml"
+    if not gml.exists():
+        return
+    m = re.search(r'#macro MP_EXT_RESERVED\s+"([^"]*)"', gml.read_text(encoding="utf-8"))
+    pruefe("Sperrliste der Vorwörter in MpExt.gml gleicht der des Baukastens", bool(m) and m.group(1) == "," + ",".join(sorted(common.SPERR_WOERTER)) + ",")
 
 
 def anonym_test():

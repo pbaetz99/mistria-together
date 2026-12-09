@@ -39,7 +39,24 @@ function mp_ext_installed() {
     return _x.pkg;
 }
 
-// Usable: header of this kit format, a name of [a-z0-9_] up to 32 characters (not "none"), a home location.
+// The package picks its own prefix, and the prefix decides which facts it sets and which quests it starts: it must not hit the game's or the mod's. Same rule and
+// list as the kit (ext-kit/werkzeuge/kit/common.py praefix_grund; the kit self-test compares the list): words, each followed by "_", at least 4 characters, and
+// neither a start of the mod's own fact (mt_ext_on) nor a first word that the game uses for its facts, quests and villagers.
+#macro MP_EXT_PRAEFIX_MIN 4
+#macro MP_EXT_RESERVED ",a,abandoned,acquired,adeline,adelines,aldaria,all,an,apiaries,aquatic,baby,balor,balors,batch,bathhouse,beach,becoming,beet,bell,bird,blacksmith,breaking,broke,caldarus,celine,celines,chief,chocolate,clinic,closed,collect,complete,completed,cop,crafting,creating,crispy,crown,crystal,custom,cutscene,darcy,deep,default,defeated,delivering,dell,dells,disabled,do,donated,dozy,dragon,dragonsworn,dungeon,earned,earth,eastern,eiland,eilands,eligible,elsie,elsies,enchantern,end,errol,errols,essence,extra,farm,festival,find,fire,flame,flying,for,friday,general,gold,golden,good,gossip,green,greet,gryphon,harvest,has,hayden,haydens,health,held,hemlock,henrietta,herb,holt,horsing,in,incredibly,inn,invert,is,jo,jos,josephine,juniper,landen,landens,large,lava,lemonade,life,lost,louis,luc,lucs,malicious,mana,manor,many,maple,maples,march,medium,meet,merri,met,mill,mines,mini,most,mp,museum,mushroom,narrows,next,nora,olric,omelet,opened,or,perk,pie,player,potions,priestess,procuring,proposed,quest,reach,reached,real,received,reina,reinas,renown,repair,repaired,replenishing,request,rice,rock,rubber,ruins,ryis,s,saturday,scene,seen,seridia,seridias,shield,shipped,shooting,shopping,sleep,small,somethings,speak,spring,staggering,stamina,stillwell,stinky,stone,summit,sunken,supplied,surprise,tag,taliferro,tall,tea,terithia,terithias,the,tide,town,unlocked,unlocking,upgrade,upper,use,valen,veggie,vera,void,water,weather,wedding,western,whatever,wheedle,working,world,zorel,"
+function mp_ext_prefix_ok(_p) {
+    if !is_string(_p) || string_length(_p) < MP_EXT_PRAEFIX_MIN || string_char_at(_p, string_length(_p)) != "_" { return false; }
+    var _w = 0;   // letters/digits of the current word; a word starts with a letter in the first position only
+    for (var _i = 1; _i <= string_length(_p); _i++) {
+        var _c = ord(string_char_at(_p, _i)), _l = (_c >= 97 && _c <= 122), _d = (_c >= 48 && _c <= 57);
+        if _c == 95 { if _w == 0 { return false; } _w = 0; }
+        else if _l || (_d && _i > 1) { _w++; }
+        else { return false; }
+    }
+    return string_pos(_p, MP_EXT_FACT_ON) != 1 && string_pos("," + string_copy(_p, 1, string_pos("_", _p) - 1) + ",", MP_EXT_RESERVED) == 0;
+}
+
+// Usable: header of this kit format, a name of [a-z0-9_] up to 32 characters (not "none"), a home location, a prefix the package may own.
 function mp_ext_header_ok(_t) {
     var _x = global.mp_ext, _n = string(_t[$ "name"] ?? "");
     if _t[$ "format"] != MP_EXT_FORMAT { _x.why = "format " + string(_t[$ "format"]) + ", this mod reads " + string(MP_EXT_FORMAT); return false; }
@@ -50,6 +67,7 @@ function mp_ext_header_ok(_t) {
         if !((_c >= 97 && _c <= 122) || (_c >= 48 && _c <= 57) || _c == 95) { _x.why = "name has other characters than a-z 0-9 _"; return false; }
     }
     if !is_string(_t[$ "home"]) || _t.home == "" || !is_string(_t[$ "praefix"]) { _x.why = "home or praefix missing"; return false; }
+    if !mp_ext_prefix_ok(_t.praefix) { _x.why = "praefix not allowed: " + _t.praefix; return false; }
     return true;
 }
 
@@ -188,6 +206,7 @@ function mp_ext_stage_ok(_name) {
 
 // Progress a quest the way the game does (progress() always with handle_progress_output(): crash rule).
 function mp_ext_progress(_name) {
+    if string_pos(mp_ext_prefix(), string(_name)) != 1 { mp_ext_log("quest outside the package prefix not progressed: " + string(_name)); return false; }
     var _a = mp_ext_stage_ok(_name);
     if _a == undefined { return false; }
     _a.handle_progress_output(_a.progress());
