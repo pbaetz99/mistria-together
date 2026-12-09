@@ -1639,7 +1639,7 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 
 ### 09.12.2026 - stab/5.5 joiner-crash-obj-item-started-in-collision-after-lab-drop-home (Labor 8)
 - Ursache: Laborhelfer `mp_lab_drop cosmetic` baut ein `LiveItem(Cosmetic)` ohne Kosmetik-Daten; `obj_item.setup` wirft in `get_ui_icon` (`player_assets.get(undefined)`), bevor `started_in_collision` gesetzt ist, die halbfertige Instanz stürzt im nächsten Step ab. Kein Spielweg: echte Kosmetik-Stapel tragen `cosmetic`, der Mod überträgt sie unverändert (`LiveItem.serialize`), `MpProgress` setzt das Feld. Vanilla-Code (`drop_item`) ist derselbe Pfad; Ursache liegt allein im Laborhelfer.
-- Fix: `mp_lab_bare_item` in MpLab.gml, `mp_lab_drop` und `mp_lab_fly` lehnen Kosmetik, Tierkosmetik und Haustierkosmetik ab. Regel: kein `drop_item`/`setup` mit einem Gegenstand, der Zusatzdaten braucht, ohne sie zu setzen. Kein Absturz im Spiel, kein Datenverlust, hotfix=false.
+- Fix: `mp_lab_bare_item` in MpLab.gml, `mp_lab_drop` und `mp_lab_fly` lehnen Kosmetik, Tierkosmetik und Haustierkosmetik ab. Regel: kein `drop_item`/`setup` mit einem Gegenstand, der Zusatzdaten braucht, ohne sie zu setzen. Kein Absturz im Spiel, kein Datenverlust, hotfix=false. Nachtrag 9481038: dieselben Helfer lehnen auch Rezept- und Handwerksrollen ohne Gegenstandsdaten ab (gleicher halbgebauter Stapel).
 
 ### 09.12.2026 - stab/5.5 villager-proposal-two-wedding-calendars-different-dates (Labor 8)
 - Ursache: `process_proposal` (AriUtils.gml:623) läuft am Szenenende auf beiden Seiten und öffnet je einen Hochzeitskalender; der Mod kannte den Aufruf nicht, jede Seite wählte ein eigenes Datum in `ARI.wedding_date` (Host a 7, Joinerin b 8).
@@ -1660,3 +1660,12 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 - Befund 2 behoben (MpProgress.gml): rechnet der Host nach der Tatsache "fiance" einen eigenen Tag, sendet er ihn als `wdd`; die Joinerin übernimmt ihn, auch wenn Geburtstage die ersten freien Tage verschieden machen.
 - Befund 3 teilweise: Labor mit `mp_lab_propose` (Spieler-Szene nicht nachgestellt, die echte Antragsszene bleibt offen).
 - Befund 4 abgelehnt: ein Sicherheitsnetz am Morgen wäre ungeprüfter Code, 1 und 2 beheben die Ursache.
+
+### 09.12.2026 - int/5.5.3-stab Review-Nachlauf (Spur s553-stabfix, nur Code, kein Labor)
+- Befund 1 übernommen: 95f616e von stab/5.5 per cherry-pick (Ausnahme vom Einfrieren, Spielstand-Schaden: abweichende Hochzeitstage), ohne Konflikte; Hochzeitsfall im Labor 8 grün (siehe oben).
+- Befund 2 (gemischte Versionen im Rollout): `astate` sendet `pat`/`eat`/`out` wieder immer absolut (5.5.2 liest `ev.pat` mit Punkt und wirft bei fehlendem Feld), die geänderten Flags stehen zusätzlich in `ch` (MpMutations.gml, `mp_animal_tick` und `mp_apply_animal_state`); ohne `ch` (5.5.2-Sender) gelten alle drei als absolute Kopie. Hochzeitskalender: die Joinerin schließt ihren Kalender, und der Host sendet `wdd`, nur wenn `mver` des Partners gleich `MT_VERSION` ist (`mp_npc_partner_ok`, MpMarriage.gml, MpProgress.gml); sonst altes Verhalten (jede Seite wählt selbst, 5.5.2 kennt `wdd` nicht).
+- Befund 3: `mp_prog_adoption_yields` liest `source`, `idx`, `day` des Statistikeintrags mit `[$ ]` (MpProgress.gml).
+- Befund 4: der verspätete `sgo` einer Joinerin (`mp_scene_late_tick`) sendet `arbitrary_quest_to_progress` nur, wenn es sich seit `mp_scene_request` geändert hat (Wert in `late.a0` gemerkt, MpIntro.gml).
+- Befund 5 (Verhalten, keine Änderung): das Laden eines Ohnmacht-Spielstands springt beim Laden auf 10:00, die Rolle ist dann noch aus, wie im Solospiel.
+- deploy.sh: "DEPLOY FEHLGESCHLAGEN" trotz Einbau trat in Labor 5 auf, das zeitweise von drei Spuren zugleich belegt war. Ursache (wahrscheinlich): alle Einbauten schrieben ins selbe `mistria-deploy.log`, ein zweiter Lauf kürzte die Datei, der erste las ein Log mit Lücken ohne Summenzeile. Das Log trägt jetzt eine Kennung des Ziels. Nicht nachgestellt; in Labor 7 allein lief derselbe Befehl mit "DEPLOY OK".
+- Beobachtet ohne Mod-Code: einmaliger Absturz "expired instance" in `obj_pet.gml:647` (Haustier getragen, Labor-Uhrsprung auf 1:55); Spielcode, tritt ohne Mod auf, kein Eingriff.
