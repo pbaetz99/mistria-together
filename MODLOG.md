@@ -1375,3 +1375,8 @@ tests/lab/TESTS.md (HU1 bis HU12) stehen noch aus.
 - Ursache: das Ereignis `astate` trug alle Flags und die Herzpunkte absolut; `mp_apply_animal_state` ueberschrieb damit die eigene Aenderung. Streicheln durch die eine und Fuettern durch die andere Seite im selben Bild tauschte die Flags (je Seite nur die fremde Aktion), hp 5 statt 10, bis zum Tagesende.
 - Fix (MpMutations.gml): ein Flag geht nur noch hinaus, wenn diese Seite es geaendert hat; Herzpunkte gehen mit ihrem Ausgangswert (`bh`) hinaus. Beim Anwenden zaehlt der absolute Wert nur, wenn die eigene Zahl noch auf `bh` steht, sonst wird der fremde Zuwachs aufgeschlagen (Obergrenze Herzstufe 10). Der Stand der Abfrage (`mp_animal_prev`) ist jetzt ein Abbild (`mp_animal_snap`) statt nur der Pruefzeichenkette.
 - Regel Labor: gleichzeitige Aktionen sicher per `kill -STOP` auf das Relay des Joiners (genaue PID), beide Aufrufe, `kill -CONT`.
+
+### 09.12.2026 - stab/5.5 joiner-loses-morning-after-host-death (Labor 8)
+- Ursache: der Sprung auf 10:00 nach Tod oder Ohnmacht (AriUtils.gml:129) lief nur beim Host durch; die Uhr der Joinerin folgt der des Hosts, ihr eigener Sprung ging an der Host-Uhr verloren. Folge: Host stirbt, beide verlieren den Vormittag; Joinerin stirbt, keiner.
+- Fix (MpDay.gml, MpBoot.gml): Wächter vor `CLOCK.jump` (jede neue Uhr, NewDay.gml:49), verwirft den Sprung auf 10:00 bei gesetztem `end_of_day_status` und verbundenem Partner. Ohne Partner wie im Solospiel.
+- Regel Labor: `grep -q` auf /proc/PID/cmdline findet nichts (Binärdatei): mit `tr '\0' ' '` prüfen, dann per genauer PID beenden.
