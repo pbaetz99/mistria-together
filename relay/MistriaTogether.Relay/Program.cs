@@ -112,7 +112,9 @@ static class Program
         }
         Directory.CreateDirectory(mpDir);
         RelayFileStore.CleanupTemporaryFiles(mpDir);
-        var update = UpdateKit.For(mpDir, UpdateKeys.Public);
+        // The install journal and the installed counter live next to the exe: the game, and so any mod in it, cannot write there.
+        var update = UpdateKit.For(mpDir, UpdateKeys.Public, safeDir: Environment.ProcessPath is { } own && UpdateInstaller.IsRelayExe(own)
+            ? Path.Combine(Path.GetDirectoryName(own)!, "update") : null);
         // First actions after the lock, before anything new can fail: restart_ok, and (after an update only) the install is final.
         if (handoffNonce is not null)
         {

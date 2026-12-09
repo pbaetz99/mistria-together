@@ -43,6 +43,7 @@ try {
     # Programm schon neuer eingebaut: die bleiben (sonst stuft Setup still zurück), nur MOMI läuft noch einmal.
     $updDir   = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
+    $ownUpd   = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms liegen neben ihm, dort kann das Spiel nicht schreiben
     $modsDir  = Join-Path $game 'mods'
     $dest     = Join-Path $modsDir 'Multiplayer'
     $seqFile  = Join-Path $PSScriptRoot 'update-seq.txt'
@@ -60,6 +61,7 @@ try {
     # Relay-Start alles wieder "zurückrollen".
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $ownUpd 'install.json') -Force -ErrorAction SilentlyContinue
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
         foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
@@ -127,6 +129,8 @@ try {
     Ok 'Es startet ab jetzt mit Windows, unsichtbar im Hintergrund.'
 
     # The code above was just replaced by this package's, so installed.json must say exactly this package's update (none: delete it), never a newer or older one.
+    # The relay's own copy of the counter goes with the code Setup replaced; the relay takes installed.json over at its next start.
+    if (-not $kept) { Remove-Item -LiteralPath (Join-Path $ownUpd 'installed.json') -Force -ErrorAction SilentlyContinue }
     if ($kept) {
         # nothing was replaced: installed.json still names the auto-update that is in place
     } elseif ($seq -gt 0) {

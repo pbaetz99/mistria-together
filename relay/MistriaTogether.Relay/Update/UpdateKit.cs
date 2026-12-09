@@ -4,9 +4,10 @@ namespace MistriaTogether.Relay.Update;
 public sealed record UpdateKit(UpdateStore Store, OfferSource Source, byte[]? Key, Func<DateTime>? Clock = null)
 {
     /// <param name="clock">Only for tests that must not wait 15 real seconds.</param>
-    public static UpdateKit For(string mpDir, byte[]? key, Func<DateTime>? clock = null)
+    /// <param name="safeDir">See <see cref="UpdateStore.Safe"/>.</param>
+    public static UpdateKit For(string mpDir, byte[]? key, Func<DateTime>? clock = null, string? safeDir = null)
     {
-        var store = new UpdateStore(mpDir);
+        var store = new UpdateStore(mpDir, safeDir);
         return new UpdateKit(store, new OfferSource(store, key, clock), key, clock);
     }
 
