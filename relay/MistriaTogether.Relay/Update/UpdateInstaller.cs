@@ -135,7 +135,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         && Path.TrimEndingDirectorySeparator(x).Equals(Path.TrimEndingDirectorySeparator(y), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>A symbolic link or junction (also one that points nowhere). What cannot be looked at counts as one: it is not touched.</summary>
-    static bool IsLink(string path)
+    internal static bool IsLink(string path)
     {
         try
         {
@@ -598,7 +598,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             UpdateStore.TryDelete(target + ".new");
     }
 
-    static void TryDeleteDir(string path)
+    internal static void TryDeleteDir(string path)
     {
         try
         {

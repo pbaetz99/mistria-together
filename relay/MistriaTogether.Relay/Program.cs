@@ -299,7 +299,7 @@ static class Program
         if (restarted)
             notice.OnRestarted(kit.Store.Status);
         RelayLogger.Info($"[UPDATE] ready: key {Convert.ToHexString(UpdateKeys.Public)[..8]}, exe {exe}, game {GameLocator.Find(gameDir) ?? "not found"}, seq {kit.Store.InstalledSeq}.");
-        return (new UpdateService(kit.Store, installer, probe), installer, exe);
+        return (new UpdateService(kit.Store, installer, probe, ext: new ExtPackage(kit.Store, () => GameLocator.Find(gameDir), probe, momi)), installer, exe);
     }
 
     /// <summary>
