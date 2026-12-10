@@ -2,7 +2,9 @@
 
 ## 10.12.2026 – 5.5.5: Fenster "What's new" beim ersten Start nach einem Update (Zweig feat/changelog-popup ab int/5.5.5, Plan `plans/changelog-popup.md`)
 
-Nicht ausgerollt, Version in den Manifesten unverändert (der Integrator hebt sie auf 5.5.5; bis dahin meldet `tools/check-news.sh` `news_for` 5.5.5 gegen 5.5.4).
+In `int/5.5.5` mit Version 5.5.5 in beiden Manifesten und im Mod. Der Stand ist noch nicht ausgerollt.
+- Das Erweiterungspaket kommt im Auto-Update als Zip mit. Das Relay installiert es bei geschlossenem Spiel mit MOMI und stellt bei einem Fehler den vorherigen Paketstand wieder her. Eigene Baukasten-Pakete bleiben erhalten, auch mit der Kennung `slice1`.
+- Das Host-Relay zählt nur Spielprozesse aus dem installierten Spielordner. Eine Laborkopie hält das Auto-Update nicht mehr auf.
 - Neu: Auf dem Titelbild öffnet einmal je Version und PC ein Spiel-Popup "What's new in 5.5.5" mit OK-Knopf (`mt_changelog_tick` in MpTitle.gml). Es wartet 60 Bilder nach dem Intro, bis keine Taste, Maustaste oder Pad-Taste gedrückt ist, und kommt nie über einem anderen Popup, in Settings, Load, Credits oder während des Co-op-Ablaufs. Der Merker `changelog_seen.json` in `momi_mp` wird beim Öffnen geschrieben (Absturz ohne Dauerschleife); kaputter Merker = einmal zeigen; Neuinstallation (weder Merker noch `client_id.txt`) = still setzen, kein Fenster.
 - Text in `mod/fiddle/mt_locale/eng.toml` (`news_for`, `news_title`, `news_text`, `news_menu`), Spielersicht: breite Monitore (21:9, 32:9), Erweiterungspaket bei jedem Einbau und Update, Brief-Beutel zahlt einmal, gleichzeitiges Basteln aus einer Truhe, dazu der Steam-Hotfix von 5.5.4. Der Punkt "Works best when you both have …" fehlt bewusst (Zeilenbudget; die Fixes wirken je PC).
 - Wiederfinden: Eintrag "What's new" oben im Co-op-Menü der Einstellungen. Konfigschlüssel `news_popup` (im Labor ohne Schlüssel aus, sonst an).
