@@ -1,6 +1,10 @@
 # MODLOG – Mistria Together
 
-## 09.12.2026 – 5.5.3 (noch nicht live; Zweig int/5.5.3, ab release/5.5 e5e5130)
+## 10.12.2026 – 5.5.3 live (Update seq 17, Zweig release/5.5 8e0b51a)
+
+Live 10.12.2026 21:29 bis 21:40: Sicherung saves, mod_data, Bündel seq 16 und Relay-Binär unter `~/.local/share/MistriaMultiplayer/backups/vor-5.5.3-20261210-2129`; `tools/deploy.sh --prod` (Mod 5.5.3, 1 mod installed); `tools/publish-update.sh` seq 17, ID 06635815…2b52, 51 Dateien; Dienst `mistria-relay` auf neues `mt-relay` (alt als `mistria-relay-svc.5.5.2.bak`); `UPDATE_SEQ=17 tools/package.sh upload`, zurückgeholt: update-seq.txt 17 und VERSION.txt "Mod 5.5.3, Stand 8e0b51a" in beiden Ordnern. Zusätzlich übernommen: 3027673 (Absturz beim gleichzeitigen Basteln aus der Truhe, nur der Basteln-Teil; letter-purse geht nach 5.5.4), Platzhalter statt echter WLAN-Adresse in der LIES-MICH, `animal` in der Sperrliste. Host: `update/allow_weak_door` per tmpfiles-Regel dauerhaft (Nutzer: Code love_you muss immer passen). Kurzer Labortest von 3027673 auf rc nicht gefahren (Labor 8 auf stab belegt). Joinerin bekam um 21:30:54 das Angebot seq 17; Einbau bei ihr bis zum Eintrag nicht belegt. Rückweg: Bündel seq 16 und Relay-Binär aus der Sicherung, Mod aus e5e5130 per deploy; sie kommt nur mit seq >= 18 zurück.
+
+### Vorbereitung (09.12.2026, Zweig int/5.5.3, ab release/5.5 e5e5130)
 
 Vorbereitet, nicht ausgerollt, nichts hochgeladen, nichts gepusht. Gemergt mit `--no-ff` der Reihe nach: `feat/title-version` e935fc9, `fix/momi-foreign` 83be781, `fix/update-journal` 2d2e79b, `stab/5.5` e791323, `feat/ext-kit` 0694544. Version 5.5.3 in `mod/manifest.json`, `mod-ext/manifest.json` und `MT_VERSION`.
 
