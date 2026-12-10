@@ -16,6 +16,24 @@ public sealed class GameProcessTests
         Assert.False(GameProcess.IsInside(Path.Combine(game, "..", "lab", "FieldsOfMistria.exe"), game)); // no ".." tricks
     }
 
+    [Fact]
+    public void AGameFolderReachedThroughALinkIsTheSameFolder()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var root = Path.Combine(Path.GetTempPath(), "MistriaTogether.Relay.Tests", Guid.NewGuid().ToString("N"));
+        var real = Path.Combine(root, "disk2", "Fields of Mistria");
+        Directory.CreateDirectory(real);
+        Directory.CreateSymbolicLink(Path.Combine(root, "Steam"), Path.Combine(root, "disk2")); // a Steam library on another disk
+        try
+        {
+            Assert.True(GameProcess.IsInside(Path.Combine(real, "FieldsOfMistria"), Path.Combine(root, "Steam", "Fields of Mistria")));
+            Assert.True(GameProcess.IsInside(Path.Combine(root, "Steam", "Fields of Mistria", "FieldsOfMistria"), real));
+            Assert.False(GameProcess.IsInside(Path.Combine(root, "elsewhere", "FieldsOfMistria"), Path.Combine(root, "Steam", "Fields of Mistria")));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     /// <summary>A real process named like the game, started from a folder of our choice (copy of sleep; Linux only, where /proc/&lt;pid&gt;/exe is read).</summary>
     sealed class FakeGame : IDisposable
     {

@@ -23,6 +23,7 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     readonly IFileSwap _swap = swap ?? new FileSwap();
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] ext: " + text));
+    bool _undoSaid;
 
     sealed record Plan(IReadOnlyList<(string Path, long Size, string Sha)> Files, string Tree, string Kennung);
 
@@ -199,13 +200,14 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
             Say("waits: " + downloadProblem);
             return ExtResult.Deferred;
         }
-        store.AddAttempt("ext-" + plan.Tree);
         return await InstallAsync(gameDir, plan, pin, hadOld, ct);
     }
 
     async Task<ExtResult> InstallAsync(string gameDir, Plan plan, BundleMomi pin, bool hadOld, CancellationToken ct)
     {
         var (ext, fresh, backup) = (ExtDir(gameDir), NewDir(gameDir), BackupOf(gameDir));
+        if (UpdateInstaller.IsLink(UpdateInstaller.BackupDir(gameDir)) || UpdateInstaller.IsLink(fresh) || UpdateInstaller.IsLink(backup))
+            return Failed("a folder it needs is a link");
         if (!Write("extracting", plan.Tree, hadOld))
             return Failed("the extension journal cannot be written");
         try
@@ -222,6 +224,7 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         if (game.Running())
             return Defer(gameDir, plan, hadOld);
         UpdateInstaller.TryDeleteDir(backup);
+        store.AddAttempt("ext-" + plan.Tree); // counted from here: a game that showed up while unpacking costs no try
         if (Directory.Exists(backup) || !Write("swapping", plan.Tree, hadOld))
         {
             UpdateInstaller.TryDeleteDir(fresh);
@@ -252,8 +255,9 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         var problem = await momi.RunAsync(pin, gameDir, Path.Combine(store.Root, "momi-ext.log"), ct);
         if (problem is not null)
         {
-            await UndoAsync(gameDir, plan.Tree, hadOld, "momi", ct);
-            return Failed("MOMI: " + problem);
+            var undone = await UndoAsync(gameDir, plan.Tree, hadOld, "momi", ct);
+            Failed("MOMI: " + problem);
+            return undone ? ExtResult.Failed : ExtResult.Deferred; // not undone yet: the journal stays open and the next look finishes it
         }
         Write("done", plan.Tree, hadOld);
         UpdateInstaller.TryDeleteDir(backup);
@@ -277,6 +281,14 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
 
     // ---------------------------------------------------------------- undo
 
+    void Park(string dir, string parked, string gameDir)
+    {
+        UpdateInstaller.TryDeleteDir(parked);
+        Directory.CreateDirectory(UpdateInstaller.BackupDir(gameDir));
+        _swap.Move(dir, parked);
+        UpdateInstaller.TryDeleteDir(parked);
+    }
+
     /// <summary>At relay start: undoes an install the last run left half done. True when nothing is left open.</summary>
     public async Task<bool> RecoverAsync(CancellationToken ct)
     {
@@ -285,36 +297,35 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         if (findGame() is not { } gameDir)
             return false;
         var (tree, hadOld) = (journal["tree"]?.ToString() ?? "", journal["hadOld"]?.GetValue<bool>() ?? false);
-        if (store.AddAttempt("ext-undo-" + tree) > RelayLimits.MaxUpdateAttempts)
-        {
-            Write("rolled_back", tree, hadOld);
-            Say("the last package install was interrupted and could not be undone after several tries; giving up (Setup.bat repairs it)");
-            return true;
-        }
-        Say($"journal found at step {journal["step"]}, rolling back");
+        if (!_undoSaid)
+            Say($"journal found at step {journal["step"]}, rolling back");
+        _undoSaid = true;
         return await UndoAsync(gameDir, tree, hadOld, journal["step"]!.ToString(), ct);
     }
 
     /// <summary>Puts the old package (or none) back; MOMI runs again when it had run or may have. False when that has to wait (the game runs, MOMI failed).</summary>
     async Task<bool> UndoAsync(string gameDir, string tree, bool hadOld, string step, CancellationToken ct)
     {
-        var (ext, backup) = (ExtDir(gameDir), BackupOf(gameDir));
+        var (ext, backup, parked) = (ExtDir(gameDir), BackupOf(gameDir), Path.Combine(UpdateInstaller.BackupDir(gameDir), Name + ".failed"));
         UpdateInstaller.TryDeleteDir(NewDir(gameDir));
         try
         {
+            if (UpdateInstaller.IsLink(backup) || UpdateInstaller.IsLink(parked))
+                throw new IOException("a backup folder is a link");
             // What stands in mods\ is ours to remove only when it is what this journal installed; a folder she changed since stays.
+            // Removed by a rename, not in place: a delete that stops halfway (a file held by a virus scanner) would leave a broken package behind.
             var oursNow = Directory.Exists(ext) && !UpdateInstaller.IsLink(ext) && UpdateBundle.ModTreeOfFolder(ext) == tree;
-            if (Directory.Exists(backup))
+            if (hadOld && Directory.Exists(backup))
             {
                 if (oursNow)
-                    UpdateInstaller.TryDeleteDir(ext);
+                    Park(ext, parked, gameDir);
                 if (!Directory.Exists(ext))
                     _swap.Move(backup, ext);
                 else
                     Say($"mods\\{Name} is not what was installed; it stays, the old package is in {UpdateInstaller.BackupDir(gameDir)}");
             }
             else if (!hadOld && oursNow)
-                UpdateInstaller.TryDeleteDir(ext);
+                Park(ext, parked, gameDir);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -328,6 +339,13 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         }
         if (game.Running() || PinOf() is not { } pin)
             return false; // the journal stays at "momi": the next look runs MOMI for the restored state
+        // A MOMI that keeps failing must not be started every minute for ever. Only a run that really starts counts, not a wait.
+        if (store.AddAttempt("ext-undo-" + tree) > RelayLimits.MaxUpdateAttempts)
+        {
+            Write("rolled_back", tree, hadOld);
+            Say("the package was put back but MOMI could not rebuild after several tries; giving up (Setup.bat repairs it)");
+            return true;
+        }
         var problem = await momi.RunAsync(pin, gameDir, Path.Combine(store.Root, "momi-ext-undo.log"), ct);
         if (problem is not null)
         {

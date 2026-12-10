@@ -81,8 +81,27 @@ public static class GameProcess
     {
         if (RelayExeNames.FullPath(exe) is not { } file || RelayExeNames.FullPath(gameDir) is not { } dir)
             return false;
+        (file, dir) = (Resolved(file), Resolved(dir)); // /proc and the process list give the real path, a Steam library on another disk is often reached through a link
         var root = Path.TrimEndingDirectorySeparator(dir) + Path.DirectorySeparatorChar;
         return file.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    /// <summary>The path with every link on the way (a symbolic link, a junction) replaced by its target; an unreadable part stays as it is.</summary>
+    static string Resolved(string path)
+    {
+        var current = Path.GetPathRoot(path) ?? "";
+        foreach (var part in path[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            try
+            {
+                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+                if (info.LinkTarget is not null && info.ResolveLinkTarget(true) is { } target)
+                    current = target.FullName;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return current;
     }
 
     static string? ExeOf(Process process)

@@ -262,7 +262,7 @@ public sealed class ExtPackageTests : IDisposable
         var old = PutInstalled(salt: 1);
         PutPin();
         _rig.Momi.RunResult = "MOMI skipped the mod"; // the build fails, and so does the one for the old state
-        Assert.Equal(ExtResult.Failed, await Pkg().SyncAsync(default));
+        Assert.Equal(ExtResult.Deferred, await Pkg().SyncAsync(default)); // not settled: the next look finishes it
         Assert.Equal("momi", ExtJournalStep());
         Assert.Equal(old, UpdateBundle.ModTreeOfFolder(ExtDir));
 
@@ -355,6 +355,44 @@ public sealed class ExtPackageTests : IDisposable
 
         Assert.False(Directory.Exists(ExtDir));
         Assert.Equal(2, _rig.Momi.Runs);
+    }
+
+    [Fact]
+    public async Task WaitingForTheGameOrForMomiNeverUsesUpTheTriesOfTheUndo()
+    {
+        PutZip(salt: 2);
+        var old = PutInstalled(salt: 1);
+        PutPin();
+        _rig.Momi.OnRun = _ => throw new InvalidOperationException("simulated: the process died here");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Pkg().SyncAsync(default));
+        _rig.Momi.OnRun = null;
+        File.Delete(_rig.Store.JournalFile); // no MOMI named: nothing can run yet
+        for (var i = 0; i < 10; i++)
+            Assert.Equal(ExtResult.Deferred, await Pkg().SyncAsync(default));
+        Assert.Equal(1, _rig.Momi.Runs);
+
+        PutPin();
+        Assert.Equal(ExtResult.Nothing, await Pkg().SyncAsync(default));
+
+        Assert.Equal(2, _rig.Momi.Runs);
+        Assert.Equal("rolled_back", ExtJournalStep());
+        Assert.Equal(old, UpdateBundle.ModTreeOfFolder(ExtDir));
+    }
+
+    [Fact]
+    public async Task AStaleBackupDoesNotBringBackAPackageThatWasNotThereBefore()
+    {
+        PutZip();
+        PutPin();
+        Directory.CreateDirectory(Path.Combine(BackupDir, "MistriaTogetherExt.bak"));
+        File.WriteAllText(Path.Combine(BackupDir, "MistriaTogetherExt.bak", "manifest.json"), "{}");
+        _rig.Momi.OnRun = _ => throw new InvalidOperationException("simulated");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Pkg().SyncAsync(default));
+        _rig.Momi.OnRun = null;
+
+        await Pkg().RecoverAsync(default);
+
+        Assert.False(Directory.Exists(ExtDir));
     }
 
     [Fact]

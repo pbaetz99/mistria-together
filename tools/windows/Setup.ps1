@@ -63,6 +63,7 @@ try {
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $ownUpd 'install.json') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $ownUpd 'ext.json') -Force -ErrorAction SilentlyContinue   # Setup stellt auch das Paket neu her; ein altes Journal würde es beim nächsten Start wieder zurückrollen
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
         foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
