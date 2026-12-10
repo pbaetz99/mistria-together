@@ -318,7 +318,7 @@ Spiel starten. Neues Spiel mit deiner eigenen Figur anlegen (oder deinen Spielst
 Dann: Esc > Zahnrad (Einstellungen) > "Co-op". Dort:
 - Farm: anklicken und "Join a farm" wählen.
 - Ab 4.8 ist "Play over Steam" angehakt, und "Host's address" und "Port" sind dann gesperrt. Für eine Adresse zuerst das Häkchen entfernen.
-- Host's address: anklicken und  192.168.178.28  eintragen (seine Adresse im gemeinsamen WLAN). Bestätigen.
+- Host's address: anklicken und seine Adresse im gemeinsamen WLAN eintragen (sie sagt er dir, Form wie 192.168.x.y). Bestätigen.
   Seid ihr nicht im selben WLAN: seine Tailscale-Adresse, siehe unten.
 - Invite code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.
 Oben unter "Status" steht dann "On ...'s farm" mit seinem Namen. Seine Welt kommt nach spätestens 20 Sekunden.
