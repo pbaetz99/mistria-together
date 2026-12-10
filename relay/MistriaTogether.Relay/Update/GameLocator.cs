@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using MistriaTogether.Relay.Legacy;
 using MistriaTogether.Relay.Steam;
 
 namespace MistriaTogether.Relay.Update;
@@ -53,23 +54,51 @@ public static partial class GameLocator
     private static partial Regex InstallDir();
 }
 
-/// <summary>The real probe: a process named FieldsOfMistria*, or the game's own files in the mp folder written within the last 30 s.</summary>
-public sealed class GameProbe(string mpDir) : IGameProbe
+/// <summary>
+/// A process named FieldsOfMistri* (Windows; on Linux /proc cuts the name to 15 characters) whose exe lies in the game folder: a lab copy of
+/// the game elsewhere on the PC is not "the game is running" (it closed the update door, a download stopped at 50 %). Reading only, never ends one.
+/// </summary>
+public static class GameProcess
 {
-    readonly Func<bool> _files = SteamSetup.GameAlive(mpDir);
-
-    public bool Running()
+    public static bool Running(string? gameDir)
     {
-        if (_files())
-            return true;
         foreach (var process in Process.GetProcesses())
             using (process)
                 try
                 {
-                    if (process.ProcessName.StartsWith("FieldsOfMistri", StringComparison.OrdinalIgnoreCase))
+                    if (!process.ProcessName.StartsWith("FieldsOfMistri", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    // No game folder to compare with, or an exe path that cannot be read: it counts. Better to wait than to update under a running game.
+                    if (gameDir is null || ExeOf(process) is not { } exe || IsInside(exe, gameDir))
                         return true;
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { } // ended while we looked: not the game
         return false;
     }
+
+    /// <summary>Whether <paramref name="exe"/> lies in <paramref name="gameDir"/> or below it (compared as full paths; the folder "Fields of Mistria lab" is not inside "Fields of Mistria").</summary>
+    public static bool IsInside(string exe, string gameDir)
+    {
+        if (RelayExeNames.FullPath(exe) is not { } file || RelayExeNames.FullPath(gameDir) is not { } dir)
+            return false;
+        var root = Path.TrimEndingDirectorySeparator(dir) + Path.DirectorySeparatorChar;
+        return file.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    static string? ExeOf(Process process)
+    {
+        try
+        {
+            return OperatingSystem.IsLinux() ? File.ResolveLinkTarget($"/proc/{process.Id}/exe", false)?.FullName : process.MainModule?.FileName;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+    }
+}
+
+/// <summary>The real probe: a game process from the game's own folder, or the game's own files in the mp folder written within the last 30 s.</summary>
+public sealed class GameProbe(string mpDir, Func<string?>? findGame = null) : IGameProbe
+{
+    readonly Func<bool> _files = SteamSetup.GameAlive(mpDir);
+
+    public bool Running() => _files() || GameProcess.Running(findGame?.Invoke());
 }
