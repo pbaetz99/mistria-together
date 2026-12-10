@@ -7,6 +7,7 @@
 // methods the title's chain looks up when it runs can be replaced here: setup_background (after the studio logos) and setup_main_screen.
 
 #macro MT_ART_BG            "spr_mt_title_bg"
+#macro MT_ART_BG_BLUR       "spr_mt_title_bg_blur"
 #macro MT_ART_SPLASH        "spr_mt_title_splash"
 #macro MT_ART_LOGO          "spr_mt_title_logo"
 #macro MT_ART_SPLASH_US     2500000  // the whole splash, fades included (microseconds)
@@ -18,10 +19,12 @@
 function mt_titleart_attach(_menu) {
     if (_menu == undefined || _menu[$ "canvas"] == undefined || !mt_title_art_enabled()) { return; }
     try {
-        var _a = { bg: string_to_asset(MT_ART_BG), splash: string_to_asset(MT_ART_SPLASH), logo: string_to_asset(MT_ART_LOGO),
+        var _a = { bg: string_to_asset(MT_ART_BG), bg_blur: string_to_asset(MT_ART_BG_BLUR), splash: string_to_asset(MT_ART_SPLASH),
+                   logo: string_to_asset(MT_ART_LOGO),
                    canvas: undefined, splash_run: undefined };
         // a sprite the installer left out (or a game update that moved the atlas) must leave the game's own title alone
-        if (sprite_get_width(_a.bg) != 1920 || sprite_get_width(_a.splash) != 1920 || sprite_get_width(_a.logo) < 100) {
+        if (sprite_get_width(_a.bg) != 1920 || sprite_get_width(_a.bg_blur) != 960 || sprite_get_width(_a.splash) != 1920
+                || sprite_get_width(_a.logo) < 100) {
             mmapi_log_warn(MT_MOD, "title art: sprites missing; the game's own title stays");
             mmapi_log_flush(MT_MOD);
             return;
@@ -47,18 +50,20 @@ function mt_titleart_attach(_menu) {
     mmapi_log_flush(MT_MOD);
 }
 
-// A sprite node that covers the screen at its aspect (the art is 16:9, the canvas may be wider or narrower).
-function mt_titleart_cover(_node) {
+// Scales a sprite node to the screen. The art is 16:9 and the canvas may be wider (21:9, 32:9) or narrower: _cover fills the
+// screen and cuts the overhang (on 32:9 half the height), otherwise the whole picture shows and the rest stays to what lies behind.
+function mt_titleart_fit(_node, _cover) {
     var _t = ANCHOR.get_true_size();
-    var _s = max(_t.x / _node.spr_width, _t.y / _node.spr_height);
+    var _x = _t.x / _node.spr_width, _y = _t.y / _node.spr_height;
+    var _s = _cover ? max(_x, _y) : min(_x, _y);
     _node.set_scale(_s, _s);
     _node.cache_is_dirty = true; // set_scale does not mark it, and the width feeds the alignment
 }
 
-function mt_titleart_sprite(_parent, _sprite, _z) {
+function mt_titleart_sprite(_parent, _sprite, _z, _cover) {
     var _n = ANCHOR.sprite(_parent, _z).set_align(Align.Center, Align.Middle).set_sprite(_sprite);
-    _n.set_gui_resize_callback(mt_titleart_cover, [_n]);
-    mt_titleart_cover(_n);
+    _n.set_gui_resize_callback(mt_titleart_fit, [_n, _cover]);
+    mt_titleart_fit(_n, _cover);
     return _n;
 }
 
@@ -70,7 +75,8 @@ function mt_titleart_background() {
         var _canvas = ANCHOR.canvas(ANCHOR.screen_canvas, MT_ART_Z_BACK, AnchorLayer.Standard)
             .set_align(Align.Center, Align.Middle)
             .set_size_to_screen();
-        mt_titleart_sprite(_canvas, _a.bg, MT_ART_Z_BACK - 1);
+        mt_titleart_sprite(_canvas, _a.bg_blur, MT_ART_Z_BACK - 1, true); // fills the sides beside the whole picture in front
+        mt_titleart_sprite(_canvas, _a.bg, MT_ART_Z_BACK - 2, false);
         _a.canvas = _canvas;
     } catch (_e) {
         mmapi_log_warn(MT_MOD, "title art: background not set: " + string(_e)); // no canvas: the splash and the logo stay out too
@@ -88,7 +94,7 @@ function mt_titleart_main() {
         _a.splash_run = { black: undefined, image: undefined, t0: get_timer(), down: _any };
         try {
             _a.splash_run.black = ANCHOR.nine_slice(_a.canvas, MT_ART_Z_BACK - 10).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
-            _a.splash_run.image = mt_titleart_sprite(_a.canvas, _a.splash, MT_ART_Z_BACK - 20).set_alpha(0);
+            _a.splash_run.image = mt_titleart_sprite(_a.canvas, _a.splash, MT_ART_Z_BACK - 20, false).set_alpha(0); // whole, black bars
             self.chain.append(LinkId.Await, mt_titleart_splash_wait, [self]);
         } catch (_e) {
             mmapi_log_warn(MT_MOD, "title art: splash not shown: " + string(_e));
