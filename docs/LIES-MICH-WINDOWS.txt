@@ -24,7 +24,7 @@ Fehler gezählt, beim Entfernen bleiben sie unberührt). Das Auto-Update unter W
 Für Mod-Entwicklerinnen: die Laufzeit des Erweiterungs-Baukastens ist eingebaut; ohne Erweiterungspaket ändert sich
 nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (die Paketkennung trägt jetzt einen Hash:
 5.5.3 mit Paket passt nicht zu 5.5.2 mit Paket; ohne Paket spielen 5.5.2 und 5.5.3 zusammen).
-Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Auto-Update das 5.5.3-Paket neu ein (Setup.bat -Ext). Läuft 5.5.2 bei der einen und 5.5.3
+Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Auto-Update das 5.5.3-Paket neu ein (Setup.bat). Läuft 5.5.2 bei der einen und 5.5.3
 bei der anderen, gehen beim gleichzeitigen Streicheln und Füttern desselben Tiers einmal Herzen verloren, und die Hochzeitstage können
 auseinanderlaufen; am besten aktualisieren beide, bevor ihr zusammen spielt.
 Bekannte Grenze: Liegt die Mitspielerin gerade in der Bett-Wartezeit, folgt sie einem Rücksprung des Hosts auf einen älteren
@@ -377,20 +377,26 @@ Bericht beim nächsten Verbinden raus. Er enthält deinen Windows-Benutzernamen 
 Spieleinstellungen, und er bleibt auf euren beiden PCs.
 
 
-Erweiterung (Test, freiwillig)
-------------------------------
-Nur wenn ihr die "Extension (test)" im Co-op-Menü ausprobieren wollt. Ohne sie ändert sich im Spiel nichts.
-Im Paket liegt neben dem Ordner Multiplayer ein Ordner extras\MistriaTogetherExt.
-1. Das Spiel schließen.
-2. Die Eingabeaufforderung im entpackten Paket öffnen und eingeben:  Setup.bat -Ext
+Erweiterung (kommt seit 5.5.5 von selbst mit)
+---------------------------------------------
+Das Erweiterungspaket (der Ordner mods\MistriaTogetherExt im Spielordner) gehört seit 5.5.5 zum Spiel:
+- Setup.bat baut es mit ein (im Paket liegt es neben dem Ordner Multiplayer unter extras\MistriaTogetherExt).
+- Das Auto-Update bringt es mit und baut es selbst ein, sobald das Spiel 20 Sekunden zu ist. Das ist ein zweiter, kurzer
+  MOMI-Lauf nach dem Neustart des Programms; in relay.log stehen die Zeilen "[UPDATE] ext:". Schlägt er fehl, kommt das
+  alte Paket (oder keins) zurück und der Mod bleibt, wie er war.
+- Der Schalter "Extension (test)" im Co-op-Menü bleibt aus, bis ihr ihn einschaltet. Ohne ihn ändert sich im Spiel nichts.
+Ohne das Paket: die Eingabeaufforderung im entpackten Paket öffnen und  Setup.bat -NoExt  eingeben. Das gilt dann auch fürs Auto-Update (das Programm lässt eine Marke "no-ext" im Ordner
+update neben mt-relay.exe liegen; ein Setup.bat ohne -NoExt entfernt sie). Ein schon eingebautes Paket bleibt auch dann.
+Setup.bat -Ext (aus alten Anleitungen) tut nichts mehr und schadet nicht.
+Ein eigenes Paket (aus dem Baukasten gebaut, oder mit anderer Kennung) im Ordner mods\MistriaTogetherExt bleibt, wie es ist: weder
+Setup.bat noch das Auto-Update überschreiben es (das Relay schreibt eine Zeile ins Log).
 Beide PCs brauchen dieselben Pakete.
-Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen. Spätere Setup.bat-Läufe erneuern das Paket von selbst, solange es eingebaut ist.
-Wieder entfernen: im Spielordner den Ordner mods\MistriaTogetherExt löschen und Setup.bat doppelklicken
-(Uninstall.bat entfernt alles).
+Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen.
 Ein Spielstand, der mit dem Paket gespeichert wurde, lässt sich ohne das Paket nicht laden ("Invalid Save").
 Wer das Paket eingebaut hat, spielt nur noch mit Partnern, die es auch haben, auch bei ausgeschaltetem Schalter (das Spiel meldet das und trennt).
-Ein Partner mit Version 5.5.1 oder älter spielt nur mit Spielern ohne Paket. Beide sollten die Version 5.5.2 haben (der Dorfbewohner-Abgleich läuft nur mit gleicher Version).
-Hat der Host das Paket und die Partnerin noch 5.5.1, bekommt sie keinen Hinweis und bleibt bei "Waiting for your partner"; dann bei ihr auf 5.5.2 aktualisieren (dann kommt der klare Hinweis) und das Paket auf beiden einbauen, oder beim Host das Paket entfernen.
+Ein Partner mit Version 5.5.1 oder älter spielt nur mit Spielern ohne Paket. Beide sollten mindestens 5.5.5 haben.
+Zurück auf 5.5.3: Das Paket bleibt eingebaut (5.5.3 verträgt es). Soll es weg, im Spielordner den Ordner mods\MistriaTogetherExt
+löschen und Setup.bat -NoExt eingeben (Uninstall.bat entfernt alles).
 Meldet Setup.bat nach einem Update von Fields of Mistria, dass ein Mod ausgelassen wurde: den Ordner MistriaTogetherExt löschen und noch einmal starten.
 
 

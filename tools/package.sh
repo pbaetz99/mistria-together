@@ -9,6 +9,7 @@ MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))[
 grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
   || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 # The extension package travels in the same folders (extras/): its version must be the mod's, or a stale package would be shipped.
+# Since 5.5.5 Setup installs it unless -NoExt / --no-ext is given; the update bundle carries it too (publish-update.sh, as a zip inside the mod).
 EXT_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod-ext/manifest.json")"
 [[ "$EXT_V" == "$MANIFEST_V" ]] || { echo "mod-ext/manifest.json ($EXT_V) passt nicht zu mod/manifest.json ($MANIFEST_V)" >&2; exit 1; }
 # The "What's new" window: eng.toml must carry the text for this version (MT_NEWS_QUIET=1 = silent hotfix).
@@ -34,7 +35,7 @@ cp "$ROOT/ANLEITUNG.md" "$DIST/"
 WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
-# The optional extension package goes NEXT TO the mod (extras/), never into the mods folder by itself, and not into the update bundle (publish-update.sh packs mod/ only).
+# The extension package goes NEXT TO the mod (extras/), never into the mods folder by itself; Setup copies it over (not the bundle: publish-update.sh adds its own zip).
 mkdir -p "$WIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$WIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
 cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"

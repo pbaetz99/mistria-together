@@ -6,15 +6,17 @@ namespace MistriaTogether.Relay.Update;
 /// <summary>
 /// The background run that installs a staged update: only when the relay has run 30 s, the game has been closed for 20 s,
 /// the bundle is newer than what is installed and fewer than 3 tries failed. At start it first undoes an install the last run left half done.
+/// With no update to install it looks, once per start, at the extension package the last bundle brought (<see cref="ExtPackage"/>).
 /// </summary>
-public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null)
+public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null, ExtPackage? ext = null)
 {
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), RelayAge = TimeSpan.FromSeconds(30),
         GameClosedFor = TimeSpan.FromSeconds(20), RetryAfterFailure = TimeSpan.FromSeconds(60), RetryAfterNoNetwork = TimeSpan.FromMinutes(10);
     readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
     DateTime? _startedAt, _closedSince;
-    DateTime _nextTry = DateTime.MinValue;
+    DateTime _nextTry = DateTime.MinValue, _nextExt = DateTime.MinValue;
+    bool _extSettled;
 
     /// <summary>True after an install replaced the relay exe: the caller shuts down and restarts (UpdateRestart).</summary>
     public bool RestartWanted { get; private set; }
@@ -22,6 +24,8 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
     public async Task RunAsync(CancellationToken ct)
     {
         await installer.RecoverAsync(ct);
+        if (ext is not null)
+            await ext.RecoverAsync(ct);
         while (!ct.IsCancellationRequested && !RestartWanted)
         {
             try
@@ -57,7 +61,10 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
         if (now - _startedAt < RelayAge || now < _nextTry)
             return null;
         if (store.Staged is not { } staged || staged.Seq <= store.InstalledSeq || store.Attempts(staged.Id) >= RelayLimits.MaxUpdateAttempts)
+        {
+            await SyncExtAsync(now, ct);
             return null;
+        }
         _log($"game closed for {GameClosedFor.TotalSeconds:0} s, installing seq {staged.Seq}");
         var outcome = await installer.InstallAsync(staged, ct);
         if (outcome.Result == InstallResult.Failed)
@@ -66,6 +73,18 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
             _nextTry = now + RetryAfterNoNetwork;
         RestartWanted = outcome.Result == InstallResult.Installed;
         return outcome;
+    }
+
+    /// <summary>The package of the last bundle, once per start; a wait (game started, no network, no MOMI named yet) is looked at again later.</summary>
+    async Task SyncExtAsync(DateTime now, CancellationToken ct)
+    {
+        if (ext is null || _extSettled || now < _nextExt)
+            return;
+        var result = await ext.SyncAsync(ct);
+        if (result is ExtResult.Deferred or ExtResult.NoPin or ExtResult.NoNetwork)
+            _nextExt = now + (result == ExtResult.Deferred ? RetryAfterFailure : RetryAfterNoNetwork);
+        else
+            _extSettled = true;
     }
 }
 

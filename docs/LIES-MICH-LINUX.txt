@@ -18,7 +18,7 @@ Fehler gezählt, beim Entfernen bleiben sie unberührt). Das Auto-Update unter W
 Für Mod-Entwicklerinnen: die Laufzeit des Erweiterungs-Baukastens ist eingebaut; ohne Erweiterungspaket ändert sich
 nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (die Paketkennung trägt jetzt einen Hash:
 5.5.3 mit Paket passt nicht zu 5.5.2 mit Paket; ohne Paket spielen 5.5.2 und 5.5.3 zusammen).
-Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Update das 5.5.3-Paket neu ein (deploy.sh --ext). Läuft 5.5.2 bei der einen und 5.5.3
+Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Update das 5.5.3-Paket neu ein (setup.sh). Läuft 5.5.2 bei der einen und 5.5.3
 bei der anderen, gehen beim gleichzeitigen Streicheln und Füttern desselben Tiers einmal Herzen verloren, und die Hochzeitstage können
 auseinanderlaufen; am besten aktualisieren beide, bevor ihr zusammen spielt.
 Bekannte Grenze: Liegt die Mitspielerin gerade in der Bett-Wartezeit, folgt sie einem Rücksprung des Hosts auf einen älteren
@@ -95,19 +95,20 @@ Nach einem Update von Fields of Mistria selbst: setup.sh noch einmal starten. Da
 Immer den neuesten Ordner nehmen, nicht einen alten. setup.sh stellt eine neuere Version nicht zurück.
 
 
-Erweiterung (Test, freiwillig)
-------------------------------
-Nur wenn ihr die "Extension (test)" im Co-op-Menü ausprobieren wollt. Ohne sie ändert sich im Spiel nichts.
-Im Paket liegt neben dem Ordner Multiplayer ein Ordner extras/MistriaTogetherExt.
-1. Das Spiel schließen.
-2. Im entpackten Paket im Terminal starten:  bash setup.sh --ext
+Erweiterung (gehört seit 5.5.5 dazu)
+------------------------------------
+Das Erweiterungspaket (der Ordner MistriaTogetherExt neben dem Ordner Multiplayer) gehört seit 5.5.5 zum Spiel. setup.sh baut
+es mit ein (im Paket liegt es neben dem Ordner Multiplayer unter extras/MistriaTogetherExt). Der Schalter "Extension (test)" im
+Co-op-Menü bleibt aus, bis ihr ihn einschaltet; ohne ihn ändert sich im Spiel nichts.
+Ohne das Paket: bash setup.sh --no-ext (ein schon eingebautes bleibt dann, wie es ist). bash setup.sh --ext (aus alten
+Anleitungen) tut nichts mehr und schadet nicht. Ein eigenes Paket (aus dem Baukasten gebaut, oder mit anderer Kennung) im Ordner
+MistriaTogetherExt überschreibt setup.sh nie.
 Beide PCs brauchen dieselben Pakete.
-Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen. Spätere setup.sh-Läufe erneuern das Paket von selbst, solange es eingebaut ist.
-Wieder entfernen: den Ordner MistriaTogetherExt neben dem Ordner Multiplayer in ~/.local/share/MistriaMultiplayer/momi-home/mistria-mods löschen und setup.sh starten.
+Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen.
+Wieder entfernen: den Ordner MistriaTogetherExt neben dem Ordner Multiplayer in ~/.local/share/MistriaMultiplayer/momi-home/mistria-mods löschen und setup.sh --no-ext starten.
 Ein Spielstand, der mit dem Paket gespeichert wurde, lässt sich ohne das Paket nicht laden ("Invalid Save").
 Wer das Paket eingebaut hat, spielt nur noch mit Partnern, die es auch haben, auch bei ausgeschaltetem Schalter (das Spiel meldet das und trennt).
-Ein Partner mit Version 5.5.1 oder älter spielt nur mit Spielern ohne Paket. Beide sollten die Version 5.5.2 haben (der Dorfbewohner-Abgleich läuft nur mit gleicher Version).
-Hat der Host das Paket und die Partnerin noch 5.5.1, bekommt sie keinen Hinweis und bleibt bei "Waiting for your partner"; dann bei ihr auf 5.5.2 aktualisieren (dann kommt der klare Hinweis) und das Paket auf beiden einbauen, oder beim Host das Paket entfernen.
+Ein Partner mit Version 5.5.1 oder älter spielt nur mit Spielern ohne Paket. Beide sollten mindestens 5.5.5 haben.
 Meldet setup.sh nach einem Update von Fields of Mistria, dass ein Mod ausgelassen wurde: den Ordner MistriaTogetherExt löschen und noch einmal starten.
 
 
