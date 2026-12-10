@@ -69,7 +69,11 @@ function mt_config_ensure_loaded() {
     var _title_art = _src[$ "title_art"];
     if (typeof(_title_art) != "bool") { _title_art = !_lab; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art };
+    // "What's new" window on the title (MpTitle.gml): on unless switched off; in the lab a missing key means off (like title_art).
+    var _news_popup = _src[$ "news_popup"];
+    if (typeof(_news_popup) != "bool") { _news_popup = !_lab; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -91,6 +95,7 @@ function mt_config_ensure_loaded() {
     _rt.ext_test      = _ext_test;
     _rt.diag_reports  = _diag;
     _rt.title_art     = _title_art;
+    _rt.news_popup    = _news_popup;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -910,6 +915,9 @@ function mt_open_category() {
     var _role = mt_role();
 
     _menu.element(ANCHOR.wrap_for_local(mt_str("subtitle")), MT_NOTE_ROW, false);
+    if (mt_changelog_text() != undefined) {
+        _menu.element(ANCHOR.wrap_for_local(mt_str("news_menu")), MT_ROW, true).set_tap_callback(mt_changelog_open, []);
+    }
     mt_status_row(_menu);
     if _role != "off" { mt_status_row(_menu, "row_bond", mp_bond_text, MT_BOND_ROW); }
     mt_role_row(_menu);

@@ -7,6 +7,7 @@
 #macro MT_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
 #macro MT_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
 #macro MT_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
+#macro MT_CLOG_DELAY        60   // "What's new": frames after the title is ready before the window opens (the clicks that skip the splash must be over)
 #macro MT_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
 
 // Called when the title opens (mt_on_menu_opened). A fresh title is a fresh flow.
@@ -181,6 +182,7 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    mt_changelog_tick(_menu);
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     _f.fc += 1;
@@ -223,6 +225,60 @@ function mt_title_tick(_menu) {
             }
             break;
     }
+}
+
+// ---------------------------------------------------------------- "What's new" window
+
+// Text of the window (eng.toml: news_for, news_title, news_text); undefined while a key is missing or empty (no window, no menu row).
+function mt_changelog_text() {
+    var _ver  = mt_str("news_for");
+    var _body = mt_str("news_text");
+    if (_ver == "news_for" || _body == "news_text" || string_trim(_ver) == "" || string_trim(_body) == "") { return undefined; }
+    return { ver: _ver, title: mt_tr("news_title", [_ver]), body: _body };
+}
+
+// The version whose window was shown last on this PC (changelog_seen.json, only the mod writes it); undefined = none or unreadable.
+function mt_changelog_seen() {
+    var _d = try_read_json_file(mp_dir() + "/changelog_seen.json", undefined, false);
+    return (is_struct(_d) && is_string(_d[$ "version"])) ? _d.version : undefined;
+}
+
+// The game's own popup with one OK button (as "Update installed"); also behind the Co-op menu row "What's new".
+function mt_changelog_open() {
+    var _n = mt_changelog_text();
+    if (_n == undefined) { return; }
+    var _p = popup_creator(ANCHOR.wrap_for_local(_n.title), ANCHOR.wrap_for_local(_n.body));
+    _p.create_button("misc_local/ok");
+    _p.spawn();
+}
+
+// Once per version and PC, on the title once the splash is over, nothing is held down and no popup or Co-op flow is up.
+// The marker is written when the window opens, not at OK: a crash or a kill must not make it come back every start.
+function mt_changelog_tick(_menu) {
+    var _rt = __mt_runtime();
+    if (_rt[$ "clog_done"] == true || _menu[$ "allow_skipping"] != false) { return; }
+    _menu.mt_clog_t = (_menu[$ "mt_clog_t"] ?? 0) + 1;
+    if (_menu.mt_clog_t < MT_CLOG_DELAY) { return; }
+    if (keyboard_check(vk_anykey) || mouse_check_button(mb_any) || gamepad_check_any()) { return; }
+    if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
+        || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
+    _rt.clog_done = true; // one decision per session, whatever follows
+    try { mt_changelog_check(_rt); }
+    catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: " + string(_e)); }
+    mmapi_log_flush(MT_MOD);
+}
+
+function mt_changelog_check(_rt) {
+    mt_config_ensure_loaded();
+    if (_rt[$ "news_popup"] == false) { return; }
+    var _n = mt_changelog_text();
+    if (_n == undefined) { mmapi_log_warn(MT_MOD, "[mt] changelog: news_for or news_text missing"); return; }
+    if (mt_changelog_seen() == _n.ver) { return; }
+    var _file = mp_dir() + "/changelog_seen.json";
+    var _fresh = !file_exists(_file) && !file_exists(mp_dir() + "/client_id.txt"); // new install: nothing is new to them
+    try { save_text_file(_file, json_stringify({ version: _n.ver })); }
+    catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: marker not saved: " + string(_e)); }
+    if (!_fresh) { mt_changelog_open(); }
 }
 
 // ---------------------------------------------------------------- the flow
