@@ -6,7 +6,7 @@ using MistriaTogether.Relay.Models;
 
 namespace MistriaTogether.Relay.Update;
 
-public enum ExtResult { Nothing, Same, Installed, Foreign, Deferred, NoPin, Invalid, Failed, GaveUp }
+public enum ExtResult { Nothing, Same, Installed, Foreign, Deferred, NoPin, NoNetwork, Invalid, Failed, GaveUp }
 
 /// <summary>
 /// The extension package that rides in the update bundle as mods/Multiplayer/_pkg/MistriaTogetherExt.zip (a zip, not a folder: MOMI reads every
@@ -19,7 +19,9 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
     public const string Name = "MistriaTogetherExt";
     const string BackupName = Name + ".bak";
     const string NewName = "." + Name + ".new";
-    static readonly string[] Code = [".exe", ".dll", ".bat", ".cmd", ".ps1", ".sh", ".py", ".gml", ".js", ".vbs", ".msi", ".scr", ".com", ".lnk", ".jar", ".so", ".dylib"];
+    // Data only. What the package holds today; a new kind of file in mod-ext/ is refused until it is named here (a test packs the real mod-ext/).
+    static readonly string[] DataEndings = [".json", ".toml", ".png", ".tmx", ".tsx", ".mist"];
+    const string BaukastenMark = "BAUKASTEN.txt";   // every package the Baukasten builds carries it; the shipped one does not
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     readonly IFileSwap _swap = swap ?? new FileSwap();
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] ext: " + text));
@@ -43,14 +45,14 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         {
             using var zip = ZipFile.OpenRead(zipPath);
             var entries = zip.Entries.Where(e => !e.FullName.EndsWith('/')).ToList();
-            if (entries.Count is < 1 or > UpdateBundle.MaxFiles || entries.Sum(e => e.Length) > RelayLimits.MaxUpdateBundleBytes)
+            if (entries.Count is < 1 or > UpdateBundle.MaxFiles || entries.Any(e => e.Length > RelayLimits.MaxUpdateBundleBytes) || entries.Sum(e => e.Length) > RelayLimits.MaxUpdateBundleBytes)
                 return "the package has no files or too many or too big";
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var files = new List<(string, long, string)>();
             string? manifest = null, header = null;
             foreach (var entry in entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
             {
-                if (!UpdateBundle.IsAllowedPath(UpdateBundle.ModPrefix + entry.FullName) || Code.Contains(System.IO.Path.GetExtension(entry.FullName), StringComparer.OrdinalIgnoreCase))
+                if (!UpdateBundle.IsAllowedPath(UpdateBundle.ModPrefix + entry.FullName) || !DataEndings.Contains(System.IO.Path.GetExtension(entry.FullName), StringComparer.OrdinalIgnoreCase))
                     return $"entry not allowed: {entry.FullName}";
                 if (!seen.Add(entry.FullName))
                     return $"entry twice: {entry.FullName}";
@@ -108,12 +110,15 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
     [GeneratedRegex(@"^\s*name\s*=\s*""([a-z0-9_]{1,32})""\s*(#.*)?$", RegexOptions.Multiline)]
     private static partial Regex Kennung();
 
-    /// <summary>The folder is the package of this name: manifest and header agree. Anything else in mods\MistriaTogetherExt is the player's own.</summary>
+    /// <summary>
+    /// The folder is the shipped package: manifest and header agree on the name, and it is not one the Baukasten built (the Baukasten's default name is the
+    /// shipped one's, "slice1", so the name alone cannot tell them apart). Anything else in mods\MistriaTogetherExt is the player's own.
+    /// </summary>
     static bool IsOurs(string dir, string kennung)
     {
         try
         {
-            return NameIsOurs(File.ReadAllText(Path.Combine(dir, "manifest.json"))) && KennungIn(File.ReadAllText(Path.Combine(dir, "fiddle", "mt_ext", "paket.toml"))) == kennung;
+            return !File.Exists(Path.Combine(dir, BaukastenMark)) && NameIsOurs(File.ReadAllText(Path.Combine(dir, "manifest.json"))) && KennungIn(File.ReadAllText(Path.Combine(dir, "fiddle", "mt_ext", "paket.toml"))) == kennung;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -197,8 +202,14 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         }
         if (!momi.IsReady(pin) && await momi.DownloadAsync(pin, ct) is { } downloadProblem)
         {
-            Say("waits: " + downloadProblem);
-            return ExtResult.Deferred;
+            // No network is a wait; anything else (wrong checksum, too big) is a failed try, or it would be downloaded again every minute.
+            if (downloadProblem.StartsWith(MomiRunner.DownloadFailed, StringComparison.Ordinal))
+            {
+                Say("waits: " + downloadProblem);
+                return ExtResult.NoNetwork;
+            }
+            store.AddAttempt("ext-" + plan.Tree);
+            return Failed(downloadProblem);
         }
         return await InstallAsync(gameDir, plan, pin, hadOld, ct);
     }
@@ -213,6 +224,8 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
         try
         {
             UpdateInstaller.TryDeleteDir(fresh);
+            if (Directory.Exists(fresh)) // a file held by a virus scanner: what is left there would be built into the package
+                throw new IOException("a leftover folder could not be removed: " + NewName);
             Extract(ZipOf(gameDir), plan, fresh);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -296,7 +309,7 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
             return true;
         if (findGame() is not { } gameDir)
             return false;
-        var (tree, hadOld) = (journal["tree"]?.ToString() ?? "", journal["hadOld"]?.GetValue<bool>() ?? false);
+        var (tree, hadOld) = (journal["tree"]?.ToString() ?? "", journal["hadOld"] is JsonValue flag && flag.TryGetValue<bool>(out var was) && was);
         if (!_undoSaid)
             Say($"journal found at step {journal["step"]}, rolling back");
         _undoSaid = true;
@@ -314,7 +327,7 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
                 throw new IOException("a backup folder is a link");
             // What stands in mods\ is ours to remove only when it is what this journal installed; a folder she changed since stays.
             // Removed by a rename, not in place: a delete that stops halfway (a file held by a virus scanner) would leave a broken package behind.
-            var oursNow = Directory.Exists(ext) && !UpdateInstaller.IsLink(ext) && UpdateBundle.ModTreeOfFolder(ext) == tree;
+            var oursNow = Directory.Exists(ext) && !UpdateInstaller.IsLink(ext) && !File.Exists(Path.Combine(ext, BaukastenMark)) && UpdateBundle.ModTreeOfFolder(ext) == tree;
             if (hadOld && Directory.Exists(backup))
             {
                 if (oursNow)

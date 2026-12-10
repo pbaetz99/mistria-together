@@ -42,6 +42,8 @@ Seit 5.5.5 gehört auch das Erweiterungspaket (`MistriaTogetherExt`, Ordner nebe
 von selbst (`Setup.bat` / `setup.sh`; ohne: `-NoExt` / `--no-ext`, `-Ext` / `--ext` tun nichts mehr), mit `tools/deploy.sh --prod`
 auch (`--no-ext` lässt es aus). Von Hand: `mod-ext/` als Ordner `MistriaTogetherExt` neben `Multiplayer` kopieren. Im Spiel bleibt der
 Schalter „Extension (test)“ aus, bis ihr ihn einschaltet.
+Setup, `deploy.sh --prod` und das Auto-Update erhalten ein eigenes Paket mit anderer Kennung oder mit der Baukasten-Datei
+`BAUKASTEN.txt`. Das gilt auch für Baukasten-Pakete mit der voreingestellten Kennung `slice1`.
 
 ## 4. Relay starten
 

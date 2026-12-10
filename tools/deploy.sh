@@ -42,6 +42,9 @@ momi_ok() {
   line=$(grep -oE '[0-9]+ mod\(s\) installed(, [0-9]+ skipped)?' <<<"$1" | head -n1) || true
   [[ $line =~ ^0*[1-9][0-9]*\ mod ]] && ! [[ $line =~ ,\ 0*[1-9][0-9]*\ skipped ]]
 }
+ext_name() {
+  sed -nE 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"([a-z0-9_]{1,32})".*/\1/p' "$1/fiddle/mt_ext/paket.toml" 2>/dev/null | head -n1 || true
+}
 # Selbstprüfung der Regel, u. a. mit dem Log-Auszug aus dem Windows-VM-Test vom 06.12.2026.
 momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1 mod(s) installed, 0 skipped' &&
   ! momi_ok $'compile gate: OK\n0 mod(s) installed, 1 skipped' && ! momi_ok $'compile gate: OK\n0 mod(s) installed' &&
@@ -54,8 +57,16 @@ mkdir -p "$DEST"
 rsync -a --delete "$SRC" "$DEST"
 [[ $NO_EXT == 0 || $WITH_EXT == 0 ]] || { echo "--ext und --no-ext schliessen sich aus" >&2; exit 2; }
 if [[ $WITH_EXT == 1 || ( $PROD == 1 && $NO_EXT == 0 ) ]]; then
-  [[ -f "${SRC%mod/}mod-ext/manifest.json" ]] || { echo "kein Erweiterungspaket unter ${SRC%mod/}mod-ext/" >&2; exit 2; }
-  mkdir -p "$EXT_DEST"; rsync -a --delete "${SRC%mod/}mod-ext/" "$EXT_DEST"
+  EXT_SRC="${SRC%mod/}mod-ext/"
+  [[ -f "${EXT_SRC}manifest.json" ]] || { echo "kein Erweiterungspaket unter $EXT_SRC" >&2; exit 2; }
+  shipped_name=$(ext_name "$EXT_SRC")
+  if [[ $PROD == 1 && -d "$EXT_DEST" &&
+        ( -f "${EXT_DEST}BAUKASTEN.txt" || -z "$shipped_name" || "$(ext_name "$EXT_DEST")" != "$shipped_name" ) ]]; then
+    echo "Eigenes Erweiterungspaket unter $EXT_DEST bleibt installiert."
+  else
+    mkdir -p "$EXT_DEST"
+    rsync -a --delete "$EXT_SRC" "$EXT_DEST"
+  fi
 elif [[ $PROD == 0 ]]; then
   rm -rf "${EXT_DEST%/}"
 fi

@@ -77,11 +77,11 @@ try {
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
         Ok 'Mod kopiert.'
         # Erweiterungspaket: seit 5.5.5 immer dabei, außer mit -NoExt (ein schon eingebautes bleibt dann, wie es ist). Ein Paket mit
-        # anderer Kennung (eigenes aus dem Baukasten) wird nie überschrieben.
+        # anderer Kennung oder eines, das der Baukasten gebaut hat (BAUKASTEN.txt; seine Vorgabe-Kennung ist dieselbe wie die des mitgelieferten), wird nie überschrieben.
         $extSrc = Join-Path (Join-Path $PSScriptRoot 'extras') 'MistriaTogetherExt'
         $extDest = Join-Path $modsDir 'MistriaTogetherExt'
         if ((Test-Path -LiteralPath $extSrc) -and -not $NoExt) {
-            if ((Test-Path -LiteralPath $extDest) -and ((Get-ExtName $extDest) -ne (Get-ExtName $extSrc))) {
+            if ((Test-Path -LiteralPath $extDest) -and ((Get-ExtName $extDest) -ne (Get-ExtName $extSrc) -or (Test-Path -LiteralPath (Join-Path $extDest 'BAUKASTEN.txt')))) {
                 Warn 'In mods\MistriaTogetherExt liegt ein eigenes Erweiterungspaket. Es bleibt, wie es ist; das mitgelieferte wurde nicht eingebaut.'
             } else {
                 if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }

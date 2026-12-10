@@ -158,6 +158,36 @@ public sealed class ExtPackageTests : IDisposable
     }
 
     [Fact]
+    public async Task APackageBuiltWithTheDefaultNameIsLeftAlone()
+    {
+        PutZip();
+        PutInstalled();
+        File.WriteAllText(Path.Combine(ExtDir, "BAUKASTEN.txt"), "Baukasten");
+        var theirs = UpdateBundle.ModTreeOfFolder(ExtDir);
+        PutPin();
+
+        Assert.Equal(ExtResult.Foreign, await Pkg().SyncAsync(default));
+        Assert.Equal(theirs, UpdateBundle.ModTreeOfFolder(ExtDir));
+        Assert.Equal(0, _rig.Momi.Runs);
+    }
+
+    [Fact]
+    public async Task TheShippedExtensionCanBeInstalled()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "mod-ext")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        var source = Path.Combine(dir.FullName, "mod-ext");
+        Directory.CreateDirectory(Path.GetDirectoryName(Zip)!);
+        ZipFile.CreateFromDirectory(source, Zip);
+        PutPin();
+
+        Assert.Equal(ExtResult.Installed, await Pkg().SyncAsync(default));
+        Assert.Equal(UpdateBundle.ModTreeOfFolder(source), UpdateBundle.ModTreeOfFolder(ExtDir));
+    }
+
+    [Fact]
     public async Task NothingIsDoneWhileTheGameRuns()
     {
         PutZip();

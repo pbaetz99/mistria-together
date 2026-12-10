@@ -62,10 +62,10 @@ else
   cp -a "$MOD_SRC" "$MOD_DEST"
   ok 'Mod kopiert.'
   # Extension package (extras/): always since 5.5.5, except with --no-ext (one that is installed already then stays as it is; --ext does nothing any more,
-  # old instructions still name it). A package of another name (the player's own, from the Baukasten) is never overwritten.
+  # old instructions still name it). A package of another name, or one the Baukasten built (BAUKASTEN.txt; its default name is the shipped one's), is never overwritten.
   EXT_SRC="$HERE/extras/MistriaTogetherExt"; EXT_DEST="$(dirname "$MOD_DEST")/MistriaTogetherExt"
   if [[ -d "$EXT_SRC" && " $* " != *" --no-ext "* ]]; then
-    if [[ -d "$EXT_DEST" && "$(ext_name "$EXT_DEST")" != "$(ext_name "$EXT_SRC")" ]]; then
+    if [[ -d "$EXT_DEST" && ( "$(ext_name "$EXT_DEST")" != "$(ext_name "$EXT_SRC")" || -f "$EXT_DEST/BAUKASTEN.txt" ) ]]; then
       warn 'In mods/MistriaTogetherExt liegt ein eigenes Erweiterungspaket. Es bleibt, wie es ist; das mitgelieferte wurde nicht eingebaut.'
     else
       rm -rf "$EXT_DEST"; cp -a "$EXT_SRC" "$EXT_DEST"; ok 'Erweiterungspaket kopiert.'

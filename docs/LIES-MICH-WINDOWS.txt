@@ -388,7 +388,7 @@ Das Erweiterungspaket (der Ordner mods\MistriaTogetherExt im Spielordner) gehör
 Ohne das Paket: die Eingabeaufforderung im entpackten Paket öffnen und  Setup.bat -NoExt  eingeben. Das gilt dann auch fürs Auto-Update (das Programm lässt eine Marke "no-ext" im Ordner
 update neben mt-relay.exe liegen; ein Setup.bat ohne -NoExt entfernt sie). Ein schon eingebautes Paket bleibt auch dann.
 Setup.bat -Ext (aus alten Anleitungen) tut nichts mehr und schadet nicht.
-Ein eigenes Paket (aus dem Baukasten) mit anderer Kennung im Ordner mods\MistriaTogetherExt bleibt, wie es ist: weder
+Ein eigenes Paket (aus dem Baukasten gebaut, oder mit anderer Kennung) im Ordner mods\MistriaTogetherExt bleibt, wie es ist: weder
 Setup.bat noch das Auto-Update überschreiben es (das Relay schreibt eine Zeile ins Log).
 Beide PCs brauchen dieselben Pakete.
 Wer es nicht hat, sieht den Schalter grau; das Spiel meldet dann, dass Mod oder Spielversion nicht passen.
