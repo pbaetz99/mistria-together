@@ -190,9 +190,15 @@ Diese Datei einchecken und danach ein neues Windows-Paket bauen und ihr einmal v
 keine Updates mehr veröffentlichen.
 
 Danach bei jedem Stand:
-1. `tools/deploy.sh --prod` und den Mod in deinem Spiel prüfen.
-2. Alles committen (das Skript bricht bei unsauberem Arbeitsbaum ab).
-3. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
+1. `news_for` und `news_text` in `mod/fiddle/mt_locale/eng.toml` setzen (2 bis 6 Punkte, Spielersicht, Englisch, das Wichtigste zuerst,
+   höchstens 11 Zeilen). Das Fenster "What's new" zeigt den Text beim ersten Start nach dem Update einmal. Es gibt es nur, wenn eine
+   Spielerin etwas Neues sieht oder tut: sonst stiller Hotfix, `news_for` bleibt auf der Vorversion und der Befehl läuft mit
+   `MT_NEWS_QUIET=1`. Punkte des alten Texts, die für jemanden noch gelten, der die Vorversion übersprungen hat, übernehmen, soweit die
+   Zeilen reichen. Betrifft eine Änderung beide PCs, letzter Punkt: "Works best when you both have <Version>." `tools/check-news.sh`
+   prüft das (`package.sh` ruft es auf).
+2. `tools/deploy.sh --prod` und den Mod in deinem Spiel prüfen.
+3. Alles committen (das Skript bricht bei unsauberem Arbeitsbaum ab).
+4. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
 
 Es prüft `gmlcheck` und `dotnet test`, baut das Paket, signiert, prüft das Bündel mit dem eingebauten Schlüssel und legt es in
 `$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Dein Relay muss dafür laufen und dasselbe `momi_mp`
