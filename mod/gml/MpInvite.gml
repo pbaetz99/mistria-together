@@ -77,6 +77,16 @@ function mp_invite_ack_tick() {
     }
 }
 
+// Every MP_INVITE_ALIVE_MS: the relay keeps Steam only while this file (or out.json) is fresh. Role off: only with the Steam box
+// ticked. Role host or client: every frame (MpBoot.gml), so Steam stays up on the title screen too, where out.json is not written.
+function mp_alive_tick() {
+    var _rt = __mt_runtime();
+    var _now = current_time();
+    if (_now < (_rt[$ "inv_alive_at"] ?? 0)) { return; }
+    _rt.inv_alive_at = _now + MP_INVITE_ALIVE_MS;
+    save_json_file(mp_dir() + "/mp_alive", { t: _now });
+}
+
 // ---------------------------------------------------------------- guest: waiting for an invitation (role off)
 
 // Every frame while the role is off (mp_presence_off). Nothing happens unless the Steam box is ticked.
@@ -84,11 +94,8 @@ function mp_invite_off_tick() {
     var _rt = __mt_runtime();
     _rt.inv_wait = undefined;
     if (!mt_steam_enabled()) { return; }
+    mp_alive_tick();
     var _now = current_time();
-    if (_now >= (_rt[$ "inv_alive_at"] ?? 0)) {
-        _rt.inv_alive_at = _now + MP_INVITE_ALIVE_MS;
-        save_json_file(mp_dir() + "/mp_alive", { t: _now });
-    }
     if (_now < (_rt[$ "inv_poll_at"] ?? 0)) { return; }
     _rt.inv_poll_at = _now + MP_INVITE_POLL_MS;
     if (!instance_exists(obj_ari) || mp_presence_blocked()) { return; }
