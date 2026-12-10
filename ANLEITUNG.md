@@ -38,6 +38,11 @@ MOMI (Mods of Mistria Installer) ist ein Programm, das Mods ins Spiel einbaut. D
 
 Nach jedem Spiel-Update fehlt der Mod meistens. Dann MOMI erneut starten.
 
+Seit 5.5.5 gehört auch das Erweiterungspaket (`MistriaTogetherExt`, Ordner neben `Multiplayer`) dazu. Mit den Setup-Skripten kommt es
+von selbst (`Setup.bat` / `setup.sh`; ohne: `-NoExt` / `--no-ext`, `-Ext` / `--ext` tun nichts mehr), mit `tools/deploy.sh --prod`
+auch (`--no-ext` lässt es aus). Von Hand: `mod-ext/` als Ordner `MistriaTogetherExt` neben `Multiplayer` kopieren. Im Spiel bleibt der
+Schalter „Extension (test)“ aus, bis ihr ihn einschaltet.
+
 ## 4. Relay starten
 
 Das Relay ist ein kleines Hilfsprogramm. Es verbindet die beiden Spiele über das Netz. Es braucht keine
@@ -195,6 +200,8 @@ Danach bei jedem Stand:
 3. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
 
 Es prüft `gmlcheck` und `dotnet test`, baut das Paket, signiert, prüft das Bündel mit dem eingebauten Schlüssel und legt es in
-`$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Dein Relay muss dafür laufen und dasselbe `momi_mp`
+`$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Das Erweiterungspaket fährt als Zip im Mod mit
+(`mod/_pkg/MistriaTogetherExt.zip`); das neue Relay baut es nach dem Neustart selbst ein (ein Relay vor 5.5.5 tauscht nur den Mod-Ordner). Mit `--out <ordner>`
+wird das Bündel nur dorthin kopiert (Test), ohne eine Nummer zu verbrauchen. Dein Relay muss dafür laufen und dasselbe `momi_mp`
 benutzen. Sie lädt es im Hintergrund, sobald sie mit dir verbunden ist, und baut es ein, wenn ihr Spiel 20 Sekunden zu ist; im Spiel
 sieht sie zwei Meldungen. Der Ablauf steht in `docs/PLAN-AUTOUPDATE.md`, der Stand in `MODLOG.md`.

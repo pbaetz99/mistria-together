@@ -97,11 +97,18 @@ function Remove-ModBackups($game) {
     $mods = Join-Path $game 'mods'
     if (Test-Path -LiteralPath $mods) {
         Get-ChildItem -LiteralPath $mods -Directory -Force |
-            Where-Object { $_.Name -like 'Multiplayer.bak-*' -or $_.Name -like '.Multiplayer.new-*' } |
+            Where-Object { $_.Name -like 'Multiplayer.bak-*' -or $_.Name -like '.Multiplayer.new-*' -or $_.Name -eq '.MistriaTogetherExt.new' } |
             ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     }
     $bak = Join-Path $game 'momi-mp-backup'   # wie UpdateInstaller.BackupDir im Relay
     if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
+}
+
+# Die Kennung eines Erweiterungspakets (name in fiddle\mt_ext\paket.toml), sonst ''. Gleiche Regel wie ExtPackage im Relay.
+function Get-ExtName($dir) {
+    $toml = Get-Content -LiteralPath (Join-Path (Join-Path (Join-Path $dir 'fiddle') 'mt_ext') 'paket.toml') -Raw -ErrorAction SilentlyContinue
+    $m = [regex]::Match([string]$toml, '(?m)^\s*name\s*=\s*"([a-z0-9_]{1,32})"')
+    if ($m.Success) { $m.Groups[1].Value } else { '' }
 }
 
 function Assert-GameClosed {
