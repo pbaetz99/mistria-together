@@ -25,7 +25,7 @@ PRAEFIX_MIN = 4
 # das erste Wort jedes Fakts, jeder Quest und jeder Figur der Spielinhalte, "mp"/"s" und alles, was ein Anfang von mt_ext_on (dem Schalter des Mods) ist.
 # Dieselbe Liste und Regel stehen in mod/gml/MpExt.gml (mp_ext_prefix_ok); der Selbsttest vergleicht beide.
 SPERR_WOERTER = frozenset("""
-    a abandoned acquired adeline adelines aldaria all an apiaries aquatic ari baby balor balors batch bathhouse beach becoming beet bell bird
+    a abandoned acquired adeline adelines aldaria all an animal apiaries aquatic ari baby balor balors batch bathhouse beach becoming beet bell bird
     blacksmith breaking broke caldarus celine celines chief child chocolate clinic closed collect complete completed cop crafting creating crispy
     crown crystal custom cutscene darcy date deep default defeated delivering dell dells disabled do donated dozy dragon dragonsworn dungeon earned
     earth eastern eiland eilands eligible elsie elsies enchantern end errol errols essence extra farm festival find fire flame flying for friday gave
