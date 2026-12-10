@@ -486,7 +486,7 @@ function mp_update_tick() {
     else if (_state == "installed") {
         // Only a new mod is news, and only once it really runs; a game started during the install still has the old one.
         if (_u[$ "mod_changed"] != true) { _key = ""; }
-        else if (_u[$ "version"] == MT_VERSION) { _key = (mt_changelog_seen() == MT_VERSION) ? "" : "update_done"; _arg = MT_VERSION; } // "What's new" said it already
+        else if (_u[$ "version"] == MT_VERSION) { _key = "update_done"; _arg = MT_VERSION; }
         else if (_u[$ "game_started_during"] == true) { _key = "update_busy"; _state = "installing"; }
     }
     if (_key == undefined) { return; }
@@ -498,6 +498,7 @@ function mp_update_tick() {
         _rt.upd_seen = _seen;
     }
     if (_seen[$ _state] == _seq) { return; }
+    if (_key == "update_done" && mt_changelog_seen() == MT_VERSION) { _key = ""; } // "What's new" said it already
     if (_key != "") {
         var _p = popup_creator(ANCHOR.wrap_for_local(mt_str(_key + "_title")), ANCHOR.wrap_for_local(mt_tr(_key + "_body", [_arg])));
         _p.create_button("misc_local/ok");

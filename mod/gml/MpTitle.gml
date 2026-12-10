@@ -257,6 +257,12 @@ function mt_changelog_open() {
 function mt_changelog_tick(_menu) {
     var _rt = __mt_runtime();
     if (_rt[$ "clog_done"] == true || _menu[$ "allow_skipping"] != false) { return; }
+    if (_rt[$ "clog_fresh"] == undefined) { // before the gates: a new player who clicks through the title at once must not count as an old one next start
+        _rt.clog_fresh = true;
+        try { mt_changelog_mark_fresh(_rt); }
+        catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: " + string(_e)); mmapi_log_flush(MT_MOD); }
+        if (_rt[$ "clog_done"] == true) { return; }
+    }
     _menu.mt_clog_t = (_menu[$ "mt_clog_t"] ?? 0) + 1;
     if (_menu.mt_clog_t < MT_CLOG_DELAY) { return; }
     if (keyboard_check(vk_anykey) || mouse_check_button(mb_any) || gamepad_check_any()) { return; }
@@ -268,17 +274,25 @@ function mt_changelog_tick(_menu) {
     mmapi_log_flush(MT_MOD);
 }
 
+// New install (neither marker nor client_id.txt, which the Co-op flow creates first): nothing is new to them, set the marker silently.
+function mt_changelog_mark_fresh(_rt) {
+    mt_config_ensure_loaded();
+    var _n = mt_changelog_text();
+    var _file = mp_dir() + "/changelog_seen.json";
+    if (_rt[$ "news_popup"] == false || _n == undefined || file_exists(_file) || file_exists(mp_dir() + "/client_id.txt")) { return; }
+    save_text_file(_file, json_stringify({ version: _n.ver }));
+    _rt.clog_done = true;
+}
+
 function mt_changelog_check(_rt) {
     mt_config_ensure_loaded();
     if (_rt[$ "news_popup"] == false) { return; }
     var _n = mt_changelog_text();
     if (_n == undefined) { mmapi_log_warn(MT_MOD, "[mt] changelog: news_for or news_text missing"); return; }
     if (mt_changelog_seen() == _n.ver) { return; }
-    var _file = mp_dir() + "/changelog_seen.json";
-    var _fresh = !file_exists(_file) && !file_exists(mp_dir() + "/client_id.txt"); // new install: nothing is new to them
-    try { save_text_file(_file, json_stringify({ version: _n.ver })); }
+    try { save_text_file(mp_dir() + "/changelog_seen.json", json_stringify({ version: _n.ver })); }
     catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: marker not saved: " + string(_e)); }
-    if (!_fresh) { mt_changelog_open(); }
+    mt_changelog_open();
 }
 
 // ---------------------------------------------------------------- the flow
