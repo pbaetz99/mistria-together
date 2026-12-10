@@ -543,6 +543,7 @@ function mp_read_state() {
                     // game refuses Clock.set_time backwards; same as mp_joiner_day_tick). Without this the hold below lasts until he catches up.
                     CLOCK.time = s.clk;
                     mp_clk_hold(false);
+                    if global.mp_bed_wait != undefined && global.mp_bed_wait.seen { mp_bed_wait_end(); } // her wait was for the night of the world he left: she gets up
                 } else if s.clk > CLOCK.time {
                     // The host jumped (console, scene end, recipe): jump as the game does (Clock.gml:15, npcs_time_jump). Set directly, her
                     // villagers' brains walk the missed entries in a few frames and one spawned at a door walks a path from next door

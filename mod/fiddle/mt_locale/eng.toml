@@ -226,6 +226,7 @@ bond_married    = "Married to {}"
 version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
 
 # Toast when the other player's mod, extension package or game build differs (the id lists are numbered differently); the co-op session does not run then
+ext_bad_format         = "The extension package was made for another kit version and stays off. Build it again with the current kit."
 ext_mismatch           = "Your mod or game version doesn't match {}'s, so you can't play together. Install the same packages on both PCs."
 
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
@@ -246,6 +247,9 @@ title_wait_open_steam = "Can't see the farm yet. Your partner needs to choose Op
 xl_early = "Closed for now. Opens at {}."
 xl_late  = "Closed for today. Opens at {} tomorrow."
 xl_away  = "Nobody is here right now."
+
+# A table of the extension holds a value this mod cannot use (a text where a number belongs, an id that does not exist): the action is skipped, the details are in the log
+ext_table_bad = "Something in this extension's tables is not right, so this does not work. Check the extension with the kit (3-Check)."
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.

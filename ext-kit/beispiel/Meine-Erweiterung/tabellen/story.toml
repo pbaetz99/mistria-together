@@ -1,0 +1,83 @@
+# Kit format 1: the story of the package (mod/gml/MpExtStory.gml). Conditions ("wenn", "ausloeser", "offen") are written as in mod/gml/MpExt.gml:
+#   quest_fertig quest_aktiv quest_neu stufe stufe_ok ein_quest_neu fakt kein_fakt ort von_stunde bis_stunde herzen brett_fehlt
+# Counting of arrays: fiddle merges a mod file twice; the mod cuts arrays back (paket.toml probe). Keep arrays on the top level of a table and the tables small.
+
+# fiddle tables in the game's own quest format, registered with the game's quest parser
+quests_dateien = ["mt_s1/quests", "mt_s1/dorf"]
+
+# Cutscenes: made from a game cutscene (wie) with our script mist_scripts/<id>.mist and the conversation <id>.
+#   ende = "ort/punkt" the player stands at afterwards   ebenen_neu = the scene changes the map layers   sprecher = figure shown as the speaker
+#   ausloeser = condition under which every client asks for the scene (no ausloeser: only a quest, a rule or the lab starts it)
+[szenen.mt_s1_gate]
+	wie = "adeline_quest_board"
+
+[szenen.mt_s1_repair]
+	wie = "repair_the_bridge_pt_2"
+	ende = "zz_mt_dorf/szene_repair_end"
+	ebenen_neu = true
+	ausloeser = { quest_fertig = "mt_s1_road", kein_fakt = "mt_s1_road_fixed" }
+
+[szenen.mt_s1_herz_kraemer]
+	wie = "repair_the_bridge_pt_2"
+	ende = "zz_mt_dorf/szene_ankunft_1"
+	sprecher = "kraemer"
+	ausloeser = { ort = "zz_mt_dorf", von_stunde = 17, bis_stunde = 20, kein_fakt = "mt_s1_herz_done", herzen = "kraemer:20" }
+
+[szenen.mt_s1_herz_probe]
+	wie = "repair_the_bridge_pt_2"
+	ende = "zz_mt_dorf/szene_ankunft_1"
+	sprecher = "kraemer"
+
+# Letters: von = game NPC, startet = the quest it starts, gegenstaende = what is in the envelope, bedingung = the game's requirement syntax (mt_ext_on is added)
+[briefe.mt_s1_letter]
+	von = "adeline"
+	betreff = "Placeholder: An old road"
+	text = "Placeholder: Dear [Ari], I found an old road out of town, closed for years. Meet me at the gate at the edge of town."
+	startet = "mt_s1_road"
+	bedingung = { completed_quest = { quest = "repair_the_bridge", days_after = 3 } }
+
+[briefe.mt_s1_letter2]
+	von = "adeline"
+	betreff = "Welcome to the hamlet"
+	text = "Dear [Ari], thank you for opening the road. Please come by the hamlet and say hello to everyone. I have put two loaves from our oven in with this letter."
+	startet = "mt_s1_hello"
+	gegenstaende = [{ item = "zz_mt_brot", anzahl = 2 }]
+	bedingung = { completed_quest = { quest = "mt_s1_road", days_after = 1 } }
+
+# The request board: these quests are offered on the game's board once `wenn` holds (quest_fertig or fakt); ort + punkt = where the village's own board stands.
+[brett]
+	quests = ["mt_s1_herbs", "mt_s1_parcel"]
+	wenn = { quest_fertig = "mt_s1_road" }
+	ort = "zz_mt_dorf"
+	punkt = "brett"
+
+# Donation box that a quest stage writes at a point: a toast on every change. bedarf = item and amount, anzeige = shown name of an item.
+[kisten.strasse]
+	ort = "zz_mt_dorf"
+	punkt = "mt_road_box"
+	titel = "Placeholder: Road repair"
+	bedarf = { ore_stone = 20, basic_wood = 20 }
+	anzeige = { ore_stone = "stone", basic_wood = "wood" }
+
+# Goals the mod watches. art begruessen: the quest ends when every figure was talked to by either player (facts <fakt><figure>, then fertig_fakt).
+[ziele.hello]
+	art = "begruessen"
+	quest = "mt_s1_hello"
+	figuren = ["bau", "kraemer", "aelteste"]
+	fakt = "mt_s1_hello_"
+	fertig_fakt = "mt_s1_hello_done"
+	text = "Greeted {n} of {max}"
+
+# art platten: two plates (points <punkte>1 and <punkte>2), pressed together (one is enough on your own), held for `halten` polls
+[ziele.zusammen]
+	art = "platten"
+	quest = "mt_s1_together"
+	ort = "zz_mt_dorf"
+	punkte = "platte_"
+	radius = 22
+	halten = 4
+	bild_an = "spr_prop_empty_plate_wildberry_pie"
+	bild_aus = "spr_prop_empty_plate_green"
+	fertig_fakt = "mt_s1_done"
+	text_platten = "Plates pressed: {n} of {max}"
+	text_fertig = "The plates click. The old well is open."

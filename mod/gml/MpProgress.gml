@@ -44,6 +44,7 @@ function mp_prog_new_state() {
         vol:    {},
         animals: undefined,
         astat:  {},
+        apend:  {},   // animal idx -> current_time() its p_an went out (mp_prog_adoption_yields)
         manger: {},
         home:   undefined,
         hs:     undefined,  // home scalars (MpHooks.gml)
@@ -316,6 +317,16 @@ function mp_prog_erase_stage_boxes(_aq, _from, _to) {
 function mp_prog_board_drop(_q) {
     var _rb = (REQUEST_BOARD != undefined) ? REQUEST_BOARD.find_lazy(_q) : undefined;
     if (_rb != undefined) { REQUEST_BOARD.remove(_rb); }
+    mp_prog_board_menu_refresh(_q);
+}
+
+// A board menu open on this side lists the request just dropped, and its Accept callback removes it from the board
+// unchecked (QuestLogMenu.gml:385: List.remove(-1) aborts) and restarts the quest: rebuild the list like the game's own accept does.
+function mp_prog_board_menu_refresh(_q) {
+    var _m = ANCHOR.get_menu(Menu.QuestLog);
+    if (_m == undefined || _m.context == QuestLogContext.Journal || _m.left_scroller == undefined) { return; }
+    if (_m.active_quest == _q) { _m.reset_right_page(); _m.right_scroller = undefined; _m.active_quest = undefined; }
+    _m.setup_left_page(_m.left_scroller.get_current_y());
 }
 
 function mp_prog_on_quest_start(_ev) {
@@ -774,6 +785,7 @@ function mp_prog_on_tib(_ev) {
     for (var _si = 0; _si < _r.node.inventory.size(); _si++) {
         var _sl = _r.node.inventory.slot(_si);
         if (_sl.item == undefined) { _sl.count = 0; }
+        _sl.updates += 1; // deserialize leaves it: an open box menu redraws a slot only when its counter moves (InventorySubscriber)
     }
     _st.tib[$ _key] = mp_inventory_sig(_r.node.inventory);
     _st.tibb[$ _key] = { st: _aq.current_stage, a: _r.node.inventory.serialize() };
@@ -1050,11 +1062,14 @@ function mp_prog_on_facts(_ev) {
         // the other player watched a scene (Mist.gml:1222): live scene history both ways
         if (_v != undefined && string_copy(_nm, 1, 14) == "cutscene_seen_") { mp_adopt_scene(string_delete(_nm, 1, 14)); }
         // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
-        if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance"
-            && (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time)) {
-            ARI.proposal_date = CALENDAR.time;
-            ARI.wedding_date = CALENDAR.time;
-            while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
+        if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance") {
+            if (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time) {
+                ARI.proposal_date = CALENDAR.time;
+                ARI.wedding_date = CALENDAR.time;
+                while (!date_eligible_for_wedding(ARI.wedding_date)) { ARI.wedding_date += days(1); }
+            }
+            // also a day kept from an earlier engagement (still ahead): the joiner takes the host's day either way, birthdays differ per player
+            if mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
         }
         if (_st.facts != undefined) { _st.facts[$ _nm] = mp_prog_sig(_v); }
     }
@@ -1206,6 +1221,7 @@ function mp_prog_animal_poll() {
             var _care = json_stringify(mp_prog_animal_care(_an));
             if (_st.animals != undefined && _st.animals[$ _key] != _bk) {
                 mp_emit_event({ k: "p_an", bk: _bk, a: _an.serialize() });
+                _st.apend[$ _key] = current_time();
                 _st.astat[$ _key] = _care;
             } else if (_st.astat[$ _key] != undefined && _st.astat[$ _key] != _care) {
                 var _c = mp_prog_animal_care(_an);
@@ -1235,20 +1251,51 @@ function mp_prog_animal_poll() {
     _st.animals = _seen;
 }
 
+// Both players adopted into the last free place of one stable at once: each side dropped the other's animal and both paid.
+// The host's world is the truth, so the joiner takes back her own purchase (a moved or born animal is never undone) and gets
+// the price back. Her animal counts as "at once" while the host has not seen it: not sent yet, or sent within the last 15 s.
+function mp_prog_adoption_yields(_b) {
+    if (mp_is_host()) { return false; }
+    var _st = mp_progress_state();
+    if (_st.animals == undefined) { return false; }
+    for (var _si = 0; _si < _b.stable.stalls.count(); _si++) {
+        var _an = _b.stable.stalls.get(_si);
+        if (_an == undefined) { continue; }
+        var _key = string(_an.idx);
+        var _sent = _st.apend[$ _key];
+        if (_st.animals[$ _key] == mp_prog_bkey(_b) && (_sent == undefined || current_time() - _sent > 15000)) { continue; }
+        for (var _gi = 0; _gi < array_length(GAME_STATS.animals); _gi++) {
+            var _g = GAME_STATS.animals[_gi];
+            if (_g[$ "source"] != "adoption" || _g[$ "idx"] != _an.idx || _g[$ "day"] != total_days()) { continue; }
+            if (_an.instance != undefined) { instance_destroy(_an.instance); }
+            _b.stable.deregister(_an);
+            array_delete(GAME_STATS.animals, _gi, 1);
+            ARI.modify_gold(_g[$ "cost"] ?? 0);
+            struct_remove(_st.animals, _key);
+            struct_remove(_st.astat, _key);
+            struct_remove(_st.apend, _key);
+            mp_probe("adoption_yield");
+            show_debug_message("[MT] the host's animal took the last place; my adoption of " + _an.name + " is undone, " + string(_g[$ "cost"] ?? 0) + " back");
+            return true;
+        }
+    }
+    return false;
+}
+
 function mp_prog_on_animal_new(_ev) {
     var _b = mp_prog_find_building(_ev.bk);
     if (_b == undefined) { return; }
     var _have = find_animal(_ev.a.idx, true);
     if (_have != undefined) {
         if (!_have.in_daycare() && _have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
-        if (_b.stable.availability() <= 0) { return; }
+        if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
         if (_have.in_daycare()) { DAYCARE.remove(DAYCARE.find_lazy(_have)); }
         else if (_have.stable != undefined) { _have.stable.deregister(_have); }
     } else {
         _have = new PlayerAnimal(string_to_animal_kind(_ev.a.kind), _ev.a.variant, string_to_sex(_ev.a.sex), true);
         _have.deserialize(_ev.a);
     }
-    if (_b.stable.availability() <= 0) { return; }
+    if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
     _b.stable.register(_have, true);
     var _st = mp_progress_state();
     if (_st.animals != undefined) { _st.animals[$ string(_have.idx)] = _ev.bk; }
@@ -1296,23 +1343,42 @@ function mp_prog_on_manger(_ev) {
 // ---------------------------------------------------------------- farm expansion, house upgrades, decor
 
 // Bought at Ryis (obj_ryis_store.gml:110-125, 303-311) or placed (Decor.gml): no grid object the scan sees.
-function mp_prog_home_state() {
-    return { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true, vr: DECOR.variant,
-             wp: DECOR.serialize_wallpapers(), fl: DECOR.serialize_floorings() };
+// _pre: before her first world copy her look (variant, wallpapers, floorings) is her old save's, sessions behind the host: only
+// the size changes (fx, hu, uf) go out then, the look is absolute and would reset the host's newer one.
+function mp_prog_home_state(_pre = false) {
+    var _s = { fx: FARM_EXPANDED == true, hu: DECOR.size_upgrade, uf: DECOR.upper_floor == true };
+    if (!_pre) {
+        _s.vr = DECOR.variant;
+        _s.wp = DECOR.serialize_wallpapers();
+        _s.fl = DECOR.serialize_floorings();
+    }
+    return _s;
 }
 
-function mp_prog_home_poll() {
+function mp_prog_home_poll(_pre = false) {
     var _st = mp_progress_state();
-    var _sig = json_stringify(mp_prog_home_state());
+    var _sig = json_stringify(mp_prog_home_state(_pre));
     if (_st.home != undefined && _st.home != _sig) {
-        var _h = mp_prog_home_state();
+        var _h = mp_prog_home_state(_pre);
         _h.k = "p_hm";
         mp_emit_event(_h);
     }
     _st.home = _sig;
 }
 
-function mp_prog_on_home(_ev) {
+function mp_prog_home_poll_pre() { mp_prog_home_poll(true); } // GML closures do not capture arguments
+
+// The house polls on their own for the ticks the other polls wait (her world copy not applied yet, her rolled day). A baseline is
+// taken at once: a change before the first due poll would be the baseline.
+function mp_prog_home_tick(_st, _pre = false) {
+    mp_prog_home_scalars(_st);
+    var _fn = _pre ? mp_prog_home_poll_pre : mp_prog_home_poll;
+    if (_st.home == undefined) { mp_prog_guarded("home", _fn); return; }
+    mp_prog_run(_st, 6, "home", _fn);
+}
+
+// _own: her own event, replayed onto a world copy (mp_world_replay_own): the data only, she saw it happen when she bought it.
+function mp_prog_on_home(_ev, _own = false) {
     var _was = mp_prog_home_state(); // for the toast and the new look (MpHousing.gml)
     if (_ev.fx && FARM_EXPANDED != true) {
         expand_farm();
@@ -1321,10 +1387,10 @@ function mp_prog_on_home(_ev) {
     if (_ev.hu > DECOR.size_upgrade) { DECOR.apply_house_upgrade(GRIDS[LocationId.PlayerHome], _ev.hu); }
     if (_ev.uf) { DECOR.upper_floor = true; }
     if (_ev[$ "vr"] != undefined) { DECOR.variant = _ev.vr; } // the outside is drawn at the next room entry (Decor.gml:458)
-    DECOR.wallpapers = deserialize_wallpapers(_ev.wp);
-    DECOR.floorings = deserialize_floorings(_ev.fl);
-    mp_housing_on_home(_was, _ev); // toast, recipe scroll, wallpaper and flooring of the room you stand in
-    mp_progress_state().home = json_stringify(mp_prog_home_state());
+    if (_ev[$ "wp"] != undefined) { DECOR.wallpapers = deserialize_wallpapers(_ev.wp); } // absent: a size-only event (_pre)
+    if (_ev[$ "fl"] != undefined) { DECOR.floorings = deserialize_floorings(_ev.fl); }
+    if !_own { mp_housing_on_home(_was, _ev); } // toast, recipe scroll, wallpaper and flooring of the room you stand in
+    mp_progress_state().home = json_stringify(mp_prog_home_state(!mp_progress_state().ready)); // same shape as the poll that compares it
 }
 
 // ---------------------------------------------------------------- snapshot (host build / joiner apply)
@@ -1496,13 +1562,24 @@ function mp_progress_tick() {
     mp_hook_install(); // per object instance, see MpHooks.gml
     mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
-    if (!_st.ready) { return; }
+    if (!_st.ready) {
+        // Her save already holds the host's world: a house change before her copy is applied (menus open) goes out now, or the
+        // copy's re-baseline (mp_progress_snapshot_apply) takes it as the host's state and it never leaves her.
+        // Her gold too: the store takes it at once and the copy's balance would hand it back (mp_prog_snap_num).
+        if (global.mp_world_adopted) {
+            _st.tc += 1;
+            mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
+            mp_prog_home_tick(_st, true);
+        }
+        return;
+    }
     _st.tc += 1;
     mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
     mp_prog_guarded("renown", function() { mp_prog_num_tick("r"); });
     // Her rolled day (MpDay.gml:85) or own pass-out waits for the host world: its newborns, mangers and
     // facts are local guesses and must not reach the host. The snapshot apply re-baselines all polls.
     if (!mp_is_host() && (global.mp_resync_wait > 0 || (global.mp_host_cal != undefined && CALENDAR.time > global.mp_host_cal))) {
+        mp_prog_home_tick(_st); // her house is not a local guess: a purchase now must reach the host
         mp_prog_fact_abort(_st);
         mp_prog_dirty_clear(_st);
         return;

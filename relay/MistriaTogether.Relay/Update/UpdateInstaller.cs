@@ -70,24 +70,120 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     // ---------------------------------------------------------------- journal
 
     static readonly JsonSerializerOptions JournalJson = new(JsonSerializerDefaults.Web);
+    static readonly string[] OpenSteps = ["extracting", "mod_swapping", "mod_swapped", "momi_running", "momi_done", "exe_swapping", "restarting", "momi_pending"];
+    bool _legacy;   // the journal in hand is the one from the data folder (an install the 5.5.2 relay began)
+    bool _waitSaid;
 
-    InstallJournal? ReadJournal() => store.ReadJson(store.JournalFile)?.Deserialize<InstallJournal>(JournalJson);
+    string JournalHome => _legacy ? store.LegacyJournalFile : store.JournalFile;
 
-    InstallJournal Step(InstallJournal journal, string step)
+    /// <summary>
+    /// The journal another run left behind, or null. Nothing in an unfinished one is taken as read: the game folder is the one found
+    /// now, the folders are the ones this code chooses for that game folder and those counters, the exe is one of ours next to the
+    /// running one. A journal that says otherwise is put aside as install.json.bad, and nothing is deleted, moved or started for it.
+    /// </summary>
+    InstallJournal? ReadJournal()
     {
-        var next = journal with { Step = step };
-        store.WriteJson(store.JournalFile, (JsonObject)JsonSerializer.SerializeToNode(next, JournalJson)!);
-        return next;
+        if (store.ReadJournal(out _legacy) is not { } node)
+            return null;
+        InstallJournal? journal;
+        try
+        {
+            journal = node.Deserialize<InstallJournal>(JournalJson);
+        }
+        catch (JsonException) { journal = null; }
+        if (journal is { Step: "done" or "rolled_back" })
+            return journal; // finished: nothing is done with it
+        if (journal is null)
+            return PutAside(JournalHome, "it cannot be read");
+        if (findGame() is not { } gameDir)
+        {
+            if (!_waitSaid)
+                Say("an unfinished install is in the journal, but the game folder was not found; it waits until it is");
+            _waitSaid = true;
+            return null;
+        }
+        return Mismatch(journal, gameDir, out var own) is { } why ? PutAside(JournalHome, why) : own;
     }
 
-    /// <summary>Called by the new relay once it runs (restart_ok written): the install is final.</summary>
+    /// <summary>Null when the journal fits this install; <paramref name="own"/> then holds every path as computed here, none as written in the file.</summary>
+    string? Mismatch(InstallJournal journal, string gameDir, out InstallJournal own)
+    {
+        var newDir = NewDirOf(gameDir, journal.Seq);
+        var backup = BackupOf(gameDir, journal.OldSeq);
+        var exe = string.IsNullOrEmpty(journal.Exe) ? exePath : journal.Exe;
+        var ownDir = Path.GetDirectoryName(exePath)!;
+        own = journal with { GameDir = gameDir, NewDir = newDir, Backup = journal.Backup is null ? null : backup, Exe = Path.Combine(ownDir, Path.GetFileName(exe)) };
+        if (!UpdateIds.IsId(journal.Id) || journal.Seq < 1 || journal.OldSeq < 0 || !UpdateIds.IsVersion(journal.Version) || !OpenSteps.Contains(journal.Step))
+            return "it is not complete";
+        if (!SamePath(journal.GameDir, gameDir))
+            return "it names another game folder";
+        if (!SamePath(journal.NewDir, newDir))
+            return "it names another folder for the new mod";
+        if (journal.Backup is not null && !SamePath(journal.Backup, backup))
+            return "it names another backup folder";
+        if (!IsRelayExe(exe) || !SamePath(Path.GetDirectoryName(exe), ownDir))
+            return "it names another program";
+        if (IsLink(newDir) || IsLink(backup) || IsLink(BackupDir(gameDir)))
+            return "a folder it names is a link";
+        if (journal.Backup is not null && Directory.Exists(backup) && !IsOurMod(backup))
+            return "its backup is not the Multiplayer mod";
+        return null;
+    }
+
+    static bool SamePath(string? a, string? b) =>
+        RelayExeNames.FullPath(a ?? "") is { } x && RelayExeNames.FullPath(b ?? "") is { } y
+        && Path.TrimEndingDirectorySeparator(x).Equals(Path.TrimEndingDirectorySeparator(y), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    /// <summary>A symbolic link or junction (also one that points nowhere). What cannot be looked at counts as one: it is not touched.</summary>
+    static bool IsLink(string path)
+    {
+        try
+        {
+            var info = new DirectoryInfo(path);
+            return info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    InstallJournal? PutAside(string file, string why)
+    {
+        try
+        {
+            File.Move(file, file + ".bad", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { UpdateStore.TryDelete(file); }
+        Say($"the install journal {Path.GetFileName(file)} is not believed ({why}); it is put aside as {Path.GetFileName(file)}.bad, nothing was deleted, moved or started");
+        return null;
+    }
+
+    const string NoJournal = "the install journal cannot be written (install.json next to the relay exe)";
+
+    /// <summary>
+    /// A step written before something is changed: null when the journal cannot be written. Then nothing may be changed, a rollback or a crash
+    /// recovery could not find out where the install stood.
+    /// </summary>
+    InstallJournal? Advance(InstallJournal journal, string step)
+    {
+        var next = journal with { Step = step };
+        // A journal from the data folder goes back there: the 5.5.2 relay, when it is the one in place again, reads it there.
+        return store.WriteJson(JournalHome, (JsonObject)JsonSerializer.SerializeToNode(next, JournalJson)!) ? next : null;
+    }
+
+    /// <summary>A step where nothing is left to change (rollback, final marks): the write is tried, a failure is logged by the store.</summary>
+    InstallJournal Step(InstallJournal journal, string step) => Advance(journal, step) ?? journal with { Step = step };
+
+    /// <summary>
+    /// Called by the new relay once it runs (restart_ok written): the install is final. Its own journal, and the one in the data
+    /// folder when the 5.5.2 relay installed this relay; only that one word is changed.
+    /// </summary>
     public static void MarkDone(UpdateStore store)
     {
-        if (store.ReadJson(store.JournalFile) is { } node && node["step"]?.GetValue<string>() == "restarting")
-        {
-            node["step"] = "done";
-            store.WriteJson(store.JournalFile, node);
-        }
+        foreach (var file in new[] { store.JournalFile, store.LegacyJournalFile }.Distinct())
+            if (store.ReadJson(file) is { } node && node["step"]?.ToString() == "restarting")
+            {
+                node["step"] = "done";
+                store.WriteJson(file, node);
+            }
     }
 
     // ---------------------------------------------------------------- install
@@ -96,6 +192,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     {
         if (game.Running())
             return new InstallOutcome(InstallResult.Deferred, "the game is running");
+        SeedIfIdle(); // before the counter is read: a number a mod put in the data folder must not decide
         var bundle = store.StagedBundle(staged.Id);
 
         // P0: checks. Nothing is touched until all of them pass.
@@ -104,8 +201,8 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         if (UpdateBundle.VerifyFile(bundle, publicKey, out var header) is { } bad)
             return Fail(staged, "the staged bundle is not valid: " + bad);
         var manifest = header!.Manifest;
-        if (manifest.Seq != staged.Seq || manifest.Seq <= store.InstalledSeq)
-            return Fail(staged, "the staged bundle is not newer than what is installed");
+        if (manifest.Seq != staged.Seq)
+            return Fail(staged, "the staged bundle is not the one that was announced");
         if (findGame() is not { } gameDir)
             return Fail(staged, "Fields of Mistria was not found (start the relay with --game-dir <folder>)");
         var modsDir = Path.Combine(gameDir, "mods");
@@ -115,19 +212,27 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         var modChanged = UpdateBundle.ModTreeOfFolder(modDir) != manifest.ModTree;
         var needMomi = (modChanged || manifest.DryRun) && !momi.IsReady(manifest.Momi);
         var needed = 2 * new FileInfo(bundle).Length + Margin + (needMomi ? Margin : 0);
-        foreach (var dir in new[] { modsDir, Path.GetDirectoryName(exePath)!, store.Root })
+        foreach (var dir in new[] { modsDir, Path.GetDirectoryName(exePath)!, store.Root, store.Safe }) // Safe: the journal and the counter live there
             if (!CanWrite(dir))
                 return Fail(staged, $"cannot write to {dir}");
+        // Only now: the earlier failures name their own cause (no game folder, no write access). What counts as installed is the relay's own counter.
+        if (store.Safe != store.Root && !store.Seeded)
+            return Fail(staged, "this relay has no installed counter of its own yet (the counter in the data folder names another mod, or the file cannot be written); Setup repairs it");
+        if (manifest.Seq <= store.InstalledSeq)
+            return Fail(staged, "the staged bundle is not newer than what is installed");
         if (_free(modsDir) < needed || _free(store.Root) < needed)
             return Fail(staged, "not enough free disk space");
         Say($"preflight ok (write access exe/mods/update), installing seq {manifest.Seq}{(manifest.DryRun ? " (dry run)" : "")}");
 
+        _legacy = false; // this install's journal is our own
         var journal = new InstallJournal(staged.Id, manifest.Seq, manifest.Version, "extracting", store.InstalledSeq,
-            store.Installed?.Version ?? "", store.Installed?.Id ?? "", gameDir, exePath, null, Path.Combine(modsDir, $".Multiplayer.new-{manifest.Seq}"),
+            store.Installed?.Version ?? "", store.Installed?.Id ?? "", gameDir, exePath, null, NewDirOf(gameDir, manifest.Seq),
             modChanged, manifest.Momi);
+        if (Advance(journal, "extracting") is not { } started)
+            return Fail(staged, NoJournal);
+        journal = started;
         if (!manifest.DryRun)
             store.WriteStatus("installing", manifest.Seq, manifest.Version, modChanged);
-        journal = Step(journal, "extracting");
 
         // P1: unpack next to the targets, every file hashed while written.
         var (mainPath, windowedPath) = PathsOf(exePath);
@@ -183,13 +288,15 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         {
             // Not in mods\: MOMI reads every folder there and would see two mods named Multiplayer. Same drive, so a rename.
             var backupDir = BackupDir(gameDir);
-            var backup = Path.Combine(backupDir, $"Multiplayer.bak-{journal.OldSeq}");
+            var backup = BackupOf(gameDir, journal.OldSeq);
             TryDeleteDir(backup); // same name, same version as the working mod; older backups stay until the swap worked
             // A leftover that would not go (held by a virus scanner) must stop us before the journal names it as THE backup:
             // a rollback would put that half-deleted folder over the working mod.
             if (Directory.Exists(backup))
                 return Abandon(journal, staged, $"an old backup could not be removed: {Path.GetFileName(backup)}");
-            journal = Step(journal with { Backup = backup }, "mod_swapping");
+            if (Advance(journal with { Backup = backup }, "mod_swapping") is not { } swapping)
+                return Abandon(journal, staged, NoJournal);
+            journal = swapping;
             try
             {
                 Directory.CreateDirectory(backupDir);
@@ -202,7 +309,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             {
                 return await FailAsync(journal, staged, "could not swap the mod folder: " + ex.Message, ct);
             }
-            journal = Step(journal, "mod_swapped");
+            if (Advance(journal, "mod_swapped") is not { } swapped)
+                return await FailAsync(journal, staged, NoJournal, ct); // the rollback puts the backup back
+            journal = swapped;
             Say($"mod swapped (backup {Path.GetFileName(backup)})");
             foreach (var dir in new[] { modsDir, backupDir }) // mods\ too: where relays before beta 4 left theirs (MOMI would read them)
                 foreach (var old in Directory.GetDirectories(dir, "Multiplayer.bak-*"))
@@ -212,13 +321,17 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // P4: MOMI builds the mod into data.win. Not interrupted when the game starts meanwhile.
             if (game.Running())
                 return await DeferAsync(journal, "the game started", ct);
-            journal = Step(journal, "momi_running");
+            if (Advance(journal, "momi_running") is not { } running)
+                return await FailAsync(journal, staged, NoJournal, ct);
+            journal = running;
             var logFile = Path.Combine(store.Root, $"momi-{manifest.Seq}.log");
             var problem = await momi.RunAsync(manifest.Momi, gameDir, logFile, ct);
             gameStarted = game.Running();
             if (problem is not null)
                 return await FailAsync(journal, staged, problem, ct);
-            journal = Step(journal, "momi_done");
+            if (Advance(journal, "momi_done") is not { } built)
+                return await FailAsync(journal, staged, NoJournal, ct); // MOMI ran: the rollback runs it again for the old mod
+            journal = built;
             Say("MOMI ok (compile gate OK, mods installed)" + (gameStarted ? "; the game started meanwhile, restart it once" : ""));
         }
 
@@ -228,7 +341,9 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             // Stale .old files go first: once the journal says exe_swapping, a .old is taken to be this install's.
             File.Delete(mainPath + ".old");
             File.Delete(windowedPath + ".old");
-            journal = Step(journal, "exe_swapping");
+            if (Advance(journal, "exe_swapping") is not { } swappingExe)
+                return await FailAsync(journal, staged, NoJournal, ct);
+            journal = swappingExe;
             if (mainThere)
                 SwapExe(mainPath);
             else
@@ -244,9 +359,11 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
         // P6: done. The journal stays "restarting" until the new relay is up (MarkDone).
         store.SetInstalled(new InstalledUpdate(manifest.Seq, manifest.Version, staged.Id));
+        // Without the "restarting" line a new relay that does not come up could not be rolled back: the exe swap is undone instead.
+        if (Advance(journal, "restarting") is null)
+            return await FailAsync(journal, staged, NoJournal, ct);
         store.WriteStatus("installed", manifest.Seq, manifest.Version, modChanged, gameStartedDuring: gameStarted);
         store.ClearStaged(staged.Id);
-        Step(journal, "restarting");
         Say($"installed seq {manifest.Seq} ({manifest.Version})");
         return new InstallOutcome(InstallResult.Installed, "", modChanged, gameStarted);
     }
@@ -314,9 +431,24 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
         return await RunPendingMomiAsync(journal, ct);
     }
 
+    /// <summary>
+    /// The MOMI an undo runs. A journal in the data folder has no say in it: there it is the one the signed bundle names, or none.
+    /// </summary>
+    BundleMomi? MomiFor(InstallJournal journal) =>
+        !_legacy ? journal.Momi
+        : UpdateBundle.VerifyFile(store.StagedBundle(journal.Id), publicKey, out var header) is null && header!.Manifest.Seq == journal.Seq ? header.Manifest.Momi
+        : null;
+
     async Task<string?> RunPendingMomiAsync(InstallJournal journal, CancellationToken ct)
     {
-        var problem = await momi.RunAsync(journal.Momi, journal.GameDir, Path.Combine(store.Root, $"momi-{journal.Seq}-undo.log"), ct);
+        if (MomiFor(journal) is not { } pinned)
+        {
+            Step(journal, "rolled_back");
+            const string none = "MOMI was not run for the old mod, its signed bundle is gone (Setup.bat repairs it)";
+            Say(none);
+            return none;
+        }
+        var problem = await momi.RunAsync(pinned, journal.GameDir, Path.Combine(store.Root, $"momi-{journal.Seq}-undo.log"), ct);
         Step(journal, problem is null ? "rolled_back" : "momi_pending");
         Say(problem is null ? "old mod rebuilt by MOMI" : "MOMI could not rebuild the old mod: " + problem);
         return problem;
@@ -341,11 +473,38 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
     /// <summary>At relay start: undoes an install the last run left half done. A "restarting" journal means this relay is the healthy new one.</summary>
     public async Task RecoverAsync(CancellationToken ct)
     {
+        // Once this relay has state of its own, no relay of ours leaves an unfinished journal in the data folder.
+        if (store.Seeded && store.ReadJson(store.LegacyJournalFile)?["step"]?.ToString() is not (null or "done" or "rolled_back"))
+            PutAside(store.LegacyJournalFile, "this relay keeps its journal next to its exe");
+        await UndoHalfDoneAsync(ct);
+        SeedIfIdle();
+    }
+
+    /// <summary>With no install under way: takes over the counter of the data folder, once, if it names the installed mod (<see cref="UpdateStore.Seed"/>).</summary>
+    void SeedIfIdle()
+    {
+        if (store.JournalStep is null or "done" or "rolled_back")
+            store.Seed(findGame() is { } gameDir ? ModVersionOf(gameDir) : null);
+    }
+
+    static string? ModVersionOf(string gameDir)
+    {
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(Path.Combine(gameDir, "mods", "Multiplayer", "manifest.json")));
+            return node?["name"]?.GetValue<string>() == "Multiplayer" ? node["version"]?.GetValue<string>() : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+    }
+
+    async Task UndoHalfDoneAsync(CancellationToken ct)
+    {
         if (ReadJournal() is not { } journal || journal.Step is "done" or "rolled_back" or "momi_pending")
             return;
-        if (journal.Step == "restarting")
+        // The counter already at the journal's: both exes were swapped and only the last journal line is missing. Nothing is turned back.
+        if (journal.Step == "restarting" || store.InstalledSeq >= journal.Seq)
         {
-            MarkDone(store);
+            Step(journal, "done");
             return;
         }
         Say($"journal found at step {journal.Step}, rolling back");
@@ -368,6 +527,10 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
 
     /// <summary>Where the mod backup of an update lives: next to mods\, never inside it. Setup.ps1 and Uninstall.ps1 use the same name.</summary>
     public static string BackupDir(string gameDir) => Path.Combine(gameDir, "momi-mp-backup");
+
+    // The only two folders an install creates; a journal read back must name exactly these.
+    static string NewDirOf(string gameDir, long seq) => Path.Combine(gameDir, "mods", $".Multiplayer.new-{seq}");
+    static string BackupOf(string gameDir, long oldSeq) => Path.Combine(BackupDir(gameDir), $"Multiplayer.bak-{oldSeq}");
 
     InstallOutcome Fail(StagedUpdate staged, string why)
     {

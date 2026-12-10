@@ -122,6 +122,27 @@ function mt_title_insert(_menu) {
     mmapi_log_flush(MT_MOD);
 }
 
+// "Mistria Together v<version>" in the lower left corner, above the game's rows and, when MOMI's patch is in, above MOMI's line.
+// The corner's rows are 12 high: the game's version on row 0, "tools" and "asserts" above it when the runner has them on, then
+// MOMI's line (its patch in TitleMenu.gml). The row formula is the one of MOMI 0.18.0; a MOMI that picks its row differently needs it here too.
+function mt_title_version(_menu) {
+    _menu.mt_ver = false; // one try only
+    try {
+        var _row = 1;
+        try { _row = DEBUG_ASSERTIONS ? 3 : (DEBUG_TOOLS ? 2 : 1); } catch (_e) {} // runner constants, the row MOMI's patch takes
+        if (global[$ "__mmapi_installer_version"] != undefined) { _row += 1; }
+        _menu.mt_ver = ANCHOR.text(_menu.canvas)
+            .set_text("Mistria Together v" + MT_VERSION)
+            .set_align(Align.LeftIn, Align.BottomIn)
+            .set_xy(2, -12 * _row)
+            .set_lut(COMMON_LUT, CommonLutIndex.WhiteOnGreen)
+            .force_font(fnt_mistria_birdseed);
+    } catch (_e) {
+        mmapi_log_warn(MT_MOD, "title: version line not shown: " + string(_e));
+        mmapi_log_flush(MT_MOD);
+    }
+}
+
 // Seven buttons overflow the game's canvas (270 rows at 1080p, 240 at 720p and 1440p; Exit's lower edge left the screen). The
 // column hangs off the logo (TitleMenu.gml:350): lift the logo as far as its top margin allows, then close the gaps between
 // the buttons for the rest. Nothing moves when the column fits (no saves: five buttons).
@@ -152,6 +173,7 @@ function mt_title_fit(_menu, _pilot) {
 }
 
 function mt_title_tick(_menu) {
+    if (_menu[$ "mt_ver"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_version(_menu); } // sha_text: the main screen is built
     if (_menu[$ "mp_coop"] == undefined) {
         // Not before the intro is done: its eases bake in each button's position. allow_skipping is cleared by the last link
         // of the title's own chain (TitleMenu.gml:419), also after a skipped intro.

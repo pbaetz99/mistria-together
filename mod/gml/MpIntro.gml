@@ -35,6 +35,7 @@ function mp_scene_new_state() {
         wait: "", wait_loc: -1,
         in_req: false,
         go: undefined,
+        late: undefined,
         hold: undefined,
         skip_f: -9999,
     };
@@ -118,14 +119,28 @@ function mp_scene_request(_scene) {
         mp_prog_err("scene_gate", _e);
     }
     var _fresh = !mp_scene_played(_scene);
+    var _a0 = MIST.arbitrary_quest_to_progress; // what it was before this request: a late start sends the quest only if it changed meanwhile
     var _ok = mp_scene_start_raw(_scene);
     show_debug_message("[scene] " + (_ok ? "start " : "queue ") + _scene + (_gate == "go" ? " both" : " alone"));
     if _gate == "go" {
         var _due = mp_scene_due_find(_scene); // a due scene carries the quest its first request named
-        mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined) });
+        var _qn = (_q != undefined) ? _q.name : ((_due != undefined) ? _due.q : undefined);
+        // A joiner's seal offering names its quest only after this call returns (obj_seal_tablet.gml:87-88), and her hold drops it
+        // (mp_scene_hold_tick): the host, whose world is the truth, has to progress it, so the start goes out one tick later with it.
+        if _qn == undefined && !mp_is_host() { global.mp_scene.late = { sc: _scene, fresh: _fresh, a0: _a0 }; }
+        else { mp_emit_event({ k: "sgo", sc: _scene, fresh: _fresh, q: _qn }); }
         show_debug_message("[MT] scene " + _scene + " starts on both");
     }
     return _ok;
+}
+
+// Every frame, before the hold: the start held back by mp_scene_request goes out with the quest the game named meanwhile.
+function mp_scene_late_tick() {
+    var _l = global.mp_scene.late;
+    if _l == undefined { return; }
+    global.mp_scene.late = undefined;
+    var _a = MIST.arbitrary_quest_to_progress;
+    mp_emit_event({ k: "sgo", sc: _l.sc, fresh: _l.fresh, q: (_a != undefined && _a != _l.a0) ? _a.quest_name : undefined });
 }
 
 // "" = start as usual, "go" = start on both (partner is here), "wait" = hold back until the partner is here,
@@ -558,7 +573,14 @@ function mp_scene_lockstep_tick() {
         if !_st.skipped { _st.skipped = true; mp_emit_event({ k: "iskip", sc: _sc }); }
         return;
     }
-    if _st.want_skip && mp_scene_can_skip() { _st.skipped = true; skip_current_cutscene(); return; }
+    if _st.want_skip && mp_scene_can_skip() {
+        _st.skipped = true;
+        // her own Skip? popup goes first: its Yes would start a second skip, and the game's second fade_out runs the first
+        // one's clean-up (runtime undefined) before its own callback ends the scene on nothing (Mist.gml:1239)
+        if MIST.skip_popup != undefined { MIST.skip_popup.close(); MIST.skip_popup = undefined; }
+        skip_current_cutscene();
+        return;
+    }
     var _drv = mp_scene_driver();
     var _line = (_drv != undefined) ? _drv[$ "current_line"] : undefined;
     if _line != undefined && _line.line_id != _st.line {
@@ -711,6 +733,7 @@ function mp_intro_tick() {
         _st.f += 1;
         var _ti = get_timer();
         mp_scene_rearm();
+        mp_scene_late_tick();
         mp_scene_go_tick();
         mp_job_done("i_rearm_go", _ti); _ti = get_timer();
         mp_scene_lockstep_tick();

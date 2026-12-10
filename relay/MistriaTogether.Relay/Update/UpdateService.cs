@@ -106,13 +106,24 @@ public static class UpdateRestart
     static string Quote(string arg) =>
         arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 
-    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) =>
-        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce, flag) });
+    /// <summary>Not through the shell (UseShellExecute = false). This does NOT fix Windows W7b: an exe that cannot start still shows an error dialog and the old relay waits on it (VM 09.12.2026: dialog despite false, 3 min 21 s). Open, comes in 5.5.4: SetErrorMode / PE check.</summary>
+    public static ProcessStartInfo StartInfo(string exePath, string[] args, string nonce, string flag = Flag) =>
+        new(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = false, Arguments = CommandLine(args, nonce, flag) };
+
+    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) => Process.Start(StartInfo(exePath, args, nonce, flag));
 
     public static void WriteOk(UpdateStore store, string nonce)
     {
-        Directory.CreateDirectory(store.Root);
+        Directory.CreateDirectory(Path.GetDirectoryName(store.RestartOkFile)!);
         File.WriteAllText(store.RestartOkFile, nonce);
+        if (store.LegacyRestartOkFile == store.RestartOkFile)
+            return;
+        try
+        {
+            Directory.CreateDirectory(store.Root);
+            File.WriteAllText(store.LegacyRestartOkFile, nonce); // for the 5.5.2 relay that started this one; a mod can block it, then that relay rolls back
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Waits until restart_ok holds this nonce. A file with another nonce does not count.</summary>

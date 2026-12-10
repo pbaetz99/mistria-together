@@ -1,0 +1,5 @@
+# Kit format 1: music by condition (mod/gml/MpExtWelt.gml). One table per rule; the first rule (by key name) whose conditions hold sets the track.
+#   wenn   condition (mod/gml/MpExt.gml), e.g. { fakt = "mt_s1_mood" }       spur  the music track      ort  only in this location (optional)
+[stimmung]
+	wenn = { fakt = "mt_s1_mood" }
+	spur = "Music/Location Tracks/Bathhouse"

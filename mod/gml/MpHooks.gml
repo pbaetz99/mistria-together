@@ -67,6 +67,9 @@ function mp_hook_fact_forget(_name) {
 // ---------------------------------------------------------------- wrappers (self = the wrapped object)
 
 function mp_hook_quest_start(_name, _stage = 0) {
+    // start() replaces a running quest by a new ActiveQuest: its counters restart on this side only (a stale board or
+    // Tali/Stillwell menu offers it again). In a session the quest runs on, as the other player's copy does.
+    if (mt_role() != "off" && self.active.contains_key(_name)) { mp_probe("quest_restart_ignored"); return true; }
     mp_hook_dirty("quests");
     var _r = self.__mp_start(_name, _stage);
     try { mp_hook_wrap_aq(self.active.get(_name)); } catch (_e) { mp_prog_err("hook_wrap_aq", _e); }
@@ -291,8 +294,19 @@ function mp_hook_conversation(_ctx) {
 }
 
 // crafting.pay_component_costs is a guard (Recipe.gml:269): it pays from chests in every location, also other rooms.
+// The partner may have emptied the shared chest between this player's check and this payment (a menu checks at OK, pays when
+// its card closes); the vanilla payment then asserts "Failed to fulfill item component costs!" and the game ends.
+// Veto in that case: the craft completes unpaid for this player instead of crashing.
 function mp_hook_craft_guard(_ctx) {
     mp_hook_dirty("store");
+    var _comps = ITEM_PROTOTYPES[_ctx.item_id].recipe.components;
+    for (var _i = 0; _i < _comps.count(); _i++) {
+        var _c = _comps.get(_i);
+        if (_c.type == RecipeComponentType.Item && !can_fulfill_component(_c, _ctx.item_id, _ctx.quantity, _ctx.context)) {
+            mp_probe("craft_pay_short");
+            return false;
+        }
+    }
     return undefined;
 }
 

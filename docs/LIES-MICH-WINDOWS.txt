@@ -17,6 +17,21 @@ Auto-Update benennen die alten Dateien selbst um, Spielstände, Einstellungen un
 unten gelten für Stände vor 5.5.0 sinngemäß; die alte Datei heißt dort anders, und die Autostart-Verknüpfung muss
 danach auf mt-relay.exe zeigen. Einfacher: nur Setup.bat.
 
+Neu in 5.5.3: Unten links im Titelbild steht jetzt "Mistria Together v5.5.3". Fehlerbehebungen im gemeinsamen Spiel: Die
+Mitspielerin folgt dem Host, wenn er einen älteren Spielstand lädt; Bett-Wartezeit, doppelt genommene Kisten-Stapel und
+Szenenverlauf sind behoben. Setup und Update vertragen sich besser mit anderen Mods in MOMI (sie werden nicht mehr als
+Fehler gezählt, beim Entfernen bleiben sie unberührt). Das Auto-Update unter Windows prüft seine Aufzeichnungen jetzt streng.
+Für Mod-Entwicklerinnen: die Laufzeit des Erweiterungs-Baukastens ist eingebaut; ohne Erweiterungspaket ändert sich
+nichts. Mit Paket spielen nur Stände zusammen, deren Pakete übereinstimmen (die Paketkennung trägt jetzt einen Hash:
+5.5.3 mit Paket passt nicht zu 5.5.2 mit Paket; ohne Paket spielen 5.5.2 und 5.5.3 zusammen).
+Wer 5.5.2 mit Erweiterungspaket hatte, baut nach dem Auto-Update das 5.5.3-Paket neu ein (Setup.bat -Ext). Läuft 5.5.2 bei der einen und 5.5.3
+bei der anderen, gehen beim gleichzeitigen Streicheln und Füttern desselben Tiers einmal Herzen verloren, und die Hochzeitstage können
+auseinanderlaufen; am besten aktualisieren beide, bevor ihr zusammen spielt.
+Bekannte Grenze: Liegt die Mitspielerin gerade in der Bett-Wartezeit, folgt sie einem Rücksprung des Hosts auf einen älteren
+Stand erst nach dem Aufstehen oder neuem Laden (einmal beobachtet, nicht nachgestellt).
+Zur Sicherheit: Die Ablage des Auto-Updates neben dem Programm schützt vor fehlerhaften Mods, nicht vor böswilligen. Jeder Mod im Spiel ist
+ein Programm mit allen Rechten deines Benutzers, auch außerhalb des Spielordners. Installiere nur Mods aus Quellen, denen du traust.
+
 Neu in 5.5.1: eigenes Titelbild mit kurzem Startbild (mit Taste oder Klick überspringbar). Abschalten: Einstellungen >
 "Co-op" > "Custom title screen". Dazu Fehlerbehebungen im gemeinsamen Spiel und ein Autostart, der nach einem Update
 immer auf das neue mt-relay.exe zeigt.
@@ -303,7 +318,7 @@ Spiel starten. Neues Spiel mit deiner eigenen Figur anlegen (oder deinen Spielst
 Dann: Esc > Zahnrad (Einstellungen) > "Co-op". Dort:
 - Farm: anklicken und "Join a farm" wählen.
 - Ab 4.8 ist "Play over Steam" angehakt, und "Host's address" und "Port" sind dann gesperrt. Für eine Adresse zuerst das Häkchen entfernen.
-- Host's address: anklicken und  192.168.178.28  eintragen (seine Adresse im gemeinsamen WLAN). Bestätigen.
+- Host's address: anklicken und seine Adresse im gemeinsamen WLAN eintragen (sie sagt er dir, Form wie 192.168.x.y). Bestätigen.
   Seid ihr nicht im selben WLAN: seine Tailscale-Adresse, siehe unten.
 - Invite code: anklicken, den gemeinsamen Code eintragen, den er dir sagt. Confirm.
 Oben unter "Status" steht dann "On ...'s farm" mit seinem Namen. Seine Welt kommt nach spätestens 20 Sekunden.

@@ -1,0 +1,80 @@
+# Gespräche der Beispiel-Erweiterung. Pro Block ein Gespräch (siehe vorlagen\gespraech.txt).
+
+[gespraech mt_s1_bau_talk_h0]
+sprecher: adeline
+(neutral) Placeholder: I am the Site Lead. Mind the work.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Slow but steady. The road will not build itself.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I plan the work and keep the crew moving.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Mind your step.
+
+[gespraech mt_s1_bau_talk_h2]
+sprecher: adeline
+(neutral) Placeholder: Ah, you again! Welcome.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Better since you turned up. The crew likes you.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I once planned a bridge. It still stands.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Come by any time.
+
+[gespraech mt_s1_bau_talk_h4]
+sprecher: adeline
+(neutral) Placeholder: My friend! Just in time.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: We are ahead of schedule, thanks to you.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I would trust you with the blueprints.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: You are always welcome here.
+
+[gespraech mt_s1_kraemer_talk_h0]
+sprecher: adeline
+(neutral) Placeholder: Welcome. I sell what the valley grows.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Business is quiet. Quiet is fine.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I keep the stall and the shelves full.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Come again.
+
+[gespraech mt_s1_kraemer_talk_h2]
+sprecher: adeline
+(neutral) Placeholder: Back again? Good, I saved something.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Business is brisk, and you are good luck.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: My mother taught me to weigh honestly.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Do not be a stranger.
+
+[gespraech mt_s1_kraemer_talk_h4]
+sprecher: adeline
+(neutral) Placeholder: There you are! My best customer.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Best week in years. I owe you a discount.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: Between us: the pond has the sweetest reeds.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Take care, dear friend.
+
+[gespraech mt_s1_aelteste_talk_h0]
+sprecher: adeline
+(neutral) Placeholder: Greetings, young one. Sit if you wish.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: The valley is calm. May it stay so.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I have watched this valley for many years.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Walk gently.
+
+[gespraech mt_s1_aelteste_talk_h2]
+sprecher: adeline
+(neutral) Placeholder: Ah, a familiar step. Welcome.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: Calmer, now that you are here.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I will tell you the old tale of the road.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: Come back when the evening is long.
+
+[gespraech mt_s1_aelteste_talk_h4]
+sprecher: adeline
+(neutral) Placeholder: My dear friend! Come, sit.
+Antwort: Placeholder: How is it going? -> (happy) Placeholder: The valley sings when you pass. I mean it.
+Antwort: Placeholder: Tell me about yourself. -> (think) Placeholder: I have a secret or two for you, one day.
+Antwort: Placeholder: Goodbye. -> (neutral) Placeholder: You make an old heart glad.
+
+[gespraech mt_s1_gift_loved]
+sprecher: adeline
+(happy) Placeholder: This is my favourite! Thank you so much!
+
+[gespraech mt_s1_gift_liked]
+sprecher: adeline
+(happy) Placeholder: Oh, that is nice. Thank you.
+
+[gespraech mt_s1_gift_neutral]
+sprecher: adeline
+(neutral) Placeholder: Thank you. That will come in handy.
+
+[gespraech mt_s1_gift_disliked]
+sprecher: adeline
+(think) Placeholder: Hm. Not really my taste.

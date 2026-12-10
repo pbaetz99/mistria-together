@@ -368,10 +368,11 @@ function mp_lab_pick(_cx, _cy) {
 }
 
 // P4.3 / CA11: craft _item once as the crafting menu pays (CraftingMenu.gml:979): bag first, then the chests of every room.
-function mp_lab_craft(_item) {
+// _stale true skips the check, as a menu that checked before the partner emptied the chest (craft-concurrent-chest-pay).
+function mp_lab_craft(_item, _stale = false) {
     var _r = ITEM_PROTOTYPES[string_to_item_id(_item)].recipe;
     if _r == undefined { return "no recipe"; }
-    if !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
+    if !_stale && !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
     pay_component_costs(_r.components, _r.item_id, 1, _r.context());
     ARI.give_item(_r.item_id, 1, false, false, false);
     return "crafted";
@@ -416,6 +417,16 @@ function mp_lab_museum_basket(_name) {
     return _m.left.item_id_quantity(_id);
 }
 
+// The request board menu without walking to the board: "open", "list" (the board's quests), "pick <quest>" (its details on the right, like a click on its row).
+function mp_lab_board(_what, _quest = "") {
+    var _m = ANCHOR.get_menu(Menu.QuestLog);
+    if _what == "open" { if _m == undefined { spawn_request_board_menu(); } return "open"; }
+    if _what == "list" { return REQUEST_BOARD.to_array(); }
+    if _m == undefined { return "no menu"; }
+    if _what == "pick" { REQUEST_BOARD_READ_ENTRIES.insert(_quest); _m.setup_right_page(_quest); return _m.active_quest; }
+    return "unknown";
+}
+
 // Press Donate on the open museum menu: the steps of its tap callback (MuseumDonationMenu.gml:32-47).
 function mp_lab_museum_donate() {
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -437,6 +448,16 @@ function mp_lab_seal(_seal, _name, _count) {
     return mp_lab_inv(_inv);
 }
 
+// Offer at the seal tablet in this room as the Offer button does (obj_seal_tablet.gml:79): the box is empty, the seal storage
+// (mp_lab_seal) already holds what the recipe asks for, so the game requests the seal scene and names its quest.
+function mp_lab_seal_offer(_seal) {
+    var _sid = string_to_seal(_seal);
+    with obj_seal_tablet {
+        if self.seal_id == _sid { self.complete_donation({ close: function() {} }); return "offered"; }
+    }
+    return "no tablet here";
+}
+
 // Played-scene record, its fact (Mist.gml:1219-1222) and the post-seal personal rewards.
 function mp_lab_scene(_name) {
     return {
@@ -448,8 +469,10 @@ function mp_lab_scene(_name) {
 }
 
 // Lab: forget that a scene was played (the lab saves have seen most of them), so it can run again as a first time.
+// The fact goes too (Mist.gml:1222): left at 1, the scene's end writes no change and the other player never adopts it.
 function mp_lab_unsee(_sc) {
     MIST.scene_history.remove(_sc);
+    T2R.write("cutscene_seen_" + _sc, undefined);
     return MIST.scene_history.contains(_sc);
 }
 
@@ -610,6 +633,7 @@ function mp_lab_animal_buy(_bk, _kind, _sex, _cost) {
     ARI.modify_gold(-_cost);
     initialize_new_animal_for_ari(_an);
     _b.stable.register(_an);
+    array_push(GAME_STATS.animals, { source: "adoption", animal_kind: _kind, sex: _sex, variant: _an.variant, day: total_days(), cost: _cost, idx: _an.idx }); // as AdoptionMenu.gml:192
     return _an.idx;
 }
 
@@ -1478,7 +1502,11 @@ function mp_lab_conn(_ip, _code) {
 // Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
 // queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
 // one event without its damage field, and a ghost whose puppet is gone for one draw.
+// A cosmetic or scroll without its data (inner_item) makes obj_item.setup throw (LiveItem.get_ui_icon) after the instance exists: the half-built stack then
+// kills the game in its next step (missing field started_in_collision). The helpers below refuse such a bare item.
+function mp_lab_bare_item(_id) { return _id == ItemId.Cosmetic || _id == ItemId.AnimalCosmetic || _id == ItemId.PetCosmetic || _id == ItemId.RecipeScroll || _id == ItemId.CraftingScroll; }
 function mp_lab_drop(_name, _n, _dx) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its item data"; }
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
@@ -1502,6 +1530,7 @@ function mp_lab_lost(_loc, _name, _dyn = undefined) { // _dyn: a dynamic grid (s
 }
 // Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
 function mp_lab_fly(_name, _fx, _fy) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its item data"; }
     var _inst = instance_create_layer(obj_ari.x, obj_ari.y, "Instances", obj_item);
     _inst.final_x = _fx;
     _inst.final_y = _fy;
@@ -1609,9 +1638,11 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_tibd", mp_lab_tibd, { description: "turn-in box delta on/off (off: act like an older build)" });
         mmapi_debug_register_fn("mp_lab_box_put", mp_lab_box_put, { description: "move items between the bag and a quest turn-in box (negative: back to the bag)" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
+        mmapi_debug_register_fn("mp_lab_board", mp_lab_board, { description: "request board menu: open / list / pick <quest>" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
+        mmapi_debug_register_fn("mp_lab_seal_offer", mp_lab_seal_offer, { description: "offer at the seal tablet here (lab)" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });

@@ -37,7 +37,7 @@ Das Stehen-Bild ist ein einzelnes Bild von 80 × 80, ohne Streifen.
 
 ## 3. Raster, Ankerpunkt, Größen
 
-- Ein Bild der Figur ist **80 × 80 Pixel**. Die Figur selbst ist deutlich kleiner (unser Platzhalter füllt etwa 30 × 40 Pixel in der Mitte; die Figuren des Spiels sind ähnlich groß, nicht genau gemessen). **[Annahme]**
+- Ein Bild der Figur ist **80 × 80 Pixel**. Die Figur selbst ist deutlich kleiner. Gemessen an den 34 Dorfbewohnern des Spiels (Bild "idle south"): meist 28 bis 30 Pixel hoch und etwa 18 breit, die Sohlen enden in Zeile 54 (Adeline: 29 hoch). Unser Platzhalter ist 31 hoch und 21 breit. **[Spiel]**
 - Der **Ankerpunkt** (die Stelle der Füße auf dem Boden) liegt bei **x = 40, y = 54**. Zeichne die Füße so, dass die Sohlen bei Zeile 54 enden und die Figur waagerecht mittig bei Spalte 40 steht. **[Spiel]**
 - Eine Kachel der Welt ist 16 × 16 Pixel. **[Spiel]**
 - Das Porträt ist **296 × 180 pro Bild** (der Streifen also 592 × 180). Das Spiel zeigt es links im Bild über dem Textfeld, Schulter und Kopf wie bei den Dorfbewohnern. Im Labor wirkte ein Kopf, der das ganze Bild füllt, zu groß: lieber Kopf und Schultern etwas kleiner und unten bündig. **[Labor]**

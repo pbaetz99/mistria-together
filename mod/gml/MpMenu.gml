@@ -1003,6 +1003,7 @@ function mt_on_menu_opened(_ctx) {
         mt_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
+    if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_opened(_ctx[$ "menu"]); return; } // villager proposal: one wedding day, MpMarriage.gml
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] == Menu.Load) { mt_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml
     if (_ctx[$ "kind"] == Menu.Customization) { mt_farm_lock_attach(_ctx[$ "menu"]); return; } // the host's farm name, MpSaves.gml
@@ -1032,6 +1033,7 @@ function mt_on_menu_opened(_ctx) {
 function mt_on_menu_closed(_ctx) {
     if (!is_struct(_ctx)) { return; }
     mp_hook_menu_closed(_ctx); // MpHooks.gml: marks what the closed menu may have changed
+    if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_closed(); return; }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
     var _rt = __mt_runtime();
     _rt.menu = undefined;
@@ -1039,7 +1041,7 @@ function mt_on_menu_closed(_ctx) {
 
 function mt_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
-    var _ext = mp_extd_text(_ctx[$ "key"]); // extension placeholders (MpExtDorf.gml)
+    var _ext = mp_extd_text(_ctx[$ "key"]); // extension door label (MpExtTueren.gml)
     if (_ext != undefined) { return _ext; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return mt_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return mt_tr("bed_waiting", [mt_partner_name()]); }

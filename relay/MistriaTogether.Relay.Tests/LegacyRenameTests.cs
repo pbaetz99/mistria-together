@@ -173,6 +173,24 @@ public sealed class LegacyRestartFlagTests
         Assert.Equal("--dir x --renamed n2", UpdateRestart.CommandLine(["--dir", "x", "--restarted", "n1", "--renamed", "n0"], "n2", UpdateRestart.RenamedFlag));
         Assert.Equal("--dir x --restarted n2", UpdateRestart.CommandLine(["--dir", "x", "--renamed", "n0"], "n2"));
     }
+
+    [Fact]
+    public void TheNewRelayIsStartedWithoutTheShell()
+    {
+        // The shell shows an error dialog for an exe that cannot start (Windows, W7b) and the old relay hangs on it for ever; without it Start throws.
+        var info = UpdateRestart.StartInfo("/x/mt-relay", ["--dir", "x"], "n1");
+        Assert.False(info.UseShellExecute);
+        Assert.Equal("--dir x --restarted n1", info.Arguments);
+    }
+
+    [Fact]
+    public void AFileThatCannotBeStartedThrowsInsteadOfOpeningADialog()
+    {
+        using var dir = new UpdateFixture();
+        var broken = Path.Combine(dir.Dir("relay"), "mt-relay-broken");
+        File.WriteAllText(broken, "this is not a program");
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => UpdateRestart.Start(broken, [], "n1"));
+    }
 }
 
 public sealed class LegacyInstanceLockTests : IDisposable
@@ -692,6 +710,16 @@ public sealed class LegacySelfRenameTests : IDisposable
         _auto.ThrowOnRetarget = false;
         Assert.NotNull(renamer.Prepare(_rig.ExePath));
         Assert.Equal(1, renamer.Attempts);
+    }
+
+    [Fact]
+    public void ATryCounterWithANumberThatIsNoIntCountsAsNoTriesInsteadOfThrowing()
+    {
+        _rig.Store.SetInstalled(new InstalledUpdate(1, "5.5.0", "a"));
+        Directory.CreateDirectory(_rig.Store.Root);
+        File.WriteAllText(Path.Combine(_rig.Store.Root, "rename.json"), "{\"version\":\"1:5.5.0\",\"attempts\":1e99}");
+
+        Assert.Equal(0, Renamer().Attempts);
     }
 
     [Fact]

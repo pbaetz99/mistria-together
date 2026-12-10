@@ -39,10 +39,12 @@ try {
         Note 'Noch keine Spielstände vorhanden, nichts zu sichern.'
     }
 
-    # update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht in installed.json eine höhere, hat das Auto-Update Mod und
-    # Programm schon neuer eingebaut: die bleiben (sonst stuft Setup still zurück), nur MOMI läuft noch einmal.
+    # update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht im Zähler des Programms (update\installed.json NEBEN der Exe) eine höhere,
+    # hat das Auto-Update Mod und Programm schon neuer eingebaut: die bleiben (sonst stuft Setup still zurück), nur MOMI läuft noch einmal.
+    # Die Datei im Spiel-Datenordner zählt hier nie: jeder Mod im Spiel kann sie schreiben und so die Reparatur lahmlegen.
     $updDir   = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp') 'update'
     $instFile = Join-Path $updDir 'installed.json'
+    $ownUpd   = Join-Path $AppDir 'update'   # seit 5.5.3: Journal und Zähler des Programms liegen neben ihm; schützt vor einem fehlerhaften Mod, nicht vor einem böswilligen (der erreicht es per '..')
     $modsDir  = Join-Path $game 'mods'
     $dest     = Join-Path $modsDir 'Multiplayer'
     $seqFile  = Join-Path $PSScriptRoot 'update-seq.txt'
@@ -50,9 +52,9 @@ try {
     if (Test-Path -LiteralPath $seqFile) { if (-not [long]::TryParse((Get-Content -LiteralPath $seqFile -Raw).Trim(), [ref]$seq)) { $seq = 0 } }
     $kept = $null
     try {
-        $inst = Get-Content -LiteralPath $instFile -Raw | ConvertFrom-Json
+        $inst = Get-Content -LiteralPath (Join-Path $ownUpd 'installed.json') -Raw | ConvertFrom-Json
         if (([long]($inst.seq) -gt $seq) -and (Test-Path -LiteralPath (Join-Path $dest 'manifest.json')) -and ((Test-Path -LiteralPath $RelayExe) -or (Test-Path -LiteralPath $OldRelayExe))) { $kept = $inst }   # the exe may still carry its 4.x name
-    } catch { }   # kein oder kaputtes installed.json: es gilt der Stand dieses Pakets
+    } catch { }   # kein oder kaputter eigener Zähler: es gilt der Stand dieses Pakets
 
     Step '3/6  Mod in den Spielordner kopieren'
     # Setup stellt Mod, Programm und installed.json vollständig neu her (außer ein neuerer Auto-Update-Stand bleibt). Ein
@@ -60,6 +62,7 @@ try {
     # Relay-Start alles wieder "zurückrollen".
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $ownUpd 'install.json') -Force -ErrorAction SilentlyContinue
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
         foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
@@ -89,9 +92,10 @@ try {
     $log = Invoke-Momi $momi
     # MOMI may print some of its lines on stderr (Invoke-Momi keeps it in a second file): check both.
     $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
-    $why = Test-MomiLog $text $game
+    $why = Test-MomiLog $text $game (Test-Path -LiteralPath (Join-Path $modsDir 'MistriaTogetherExt'))
     if ($why) { throw "Der Einbau hat nicht geklappt: $why`n  Protokoll: $log" }
     Ok 'Mod eingebaut.'
+    foreach ($id in (Get-MomiForeign $text)) { Warn "MOMI hat den fremden Mod '$id' ausgelassen (nicht von uns; er passt nicht zu dieser Spielversion). Unser Mod ist davon nicht betroffen." }
 
     Step '5/6  Verbindungsprogramm einrichten'
     New-Item -ItemType Directory -Force $AppDir | Out-Null
@@ -126,6 +130,8 @@ try {
     Ok 'Es startet ab jetzt mit Windows, unsichtbar im Hintergrund.'
 
     # The code above was just replaced by this package's, so installed.json must say exactly this package's update (none: delete it), never a newer or older one.
+    # The relay's own copy of the counter goes with the code Setup replaced; the relay takes installed.json over at its next start.
+    if (-not $kept) { Remove-Item -LiteralPath (Join-Path $ownUpd 'installed.json') -Force -ErrorAction SilentlyContinue }
     if ($kept) {
         # nothing was replaced: installed.json still names the auto-update that is in place
     } elseif ($seq -gt 0) {

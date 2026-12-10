@@ -7,6 +7,7 @@ global.mp_evseq_by_pid = {};
 global.mp_evsess_by_pid = {};
 global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
+global.mp_chest_touch  = {};   // "tx:ty:slot" -> time this player last changed that chest slot (mp_chest_slot_race)
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
@@ -300,7 +301,8 @@ function mp_scan_node_state(snap, _bulk = true) {
         if prev == undefined || array_length(prev) != array_length(sigs) { continue; }
         for (var si = 0; si < array_length(sigs); si++) {
             if prev[si] != sigs[si] {
-                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si] });
+                global.mp_chest_touch[$ ckey + ":" + string(si)] = current_time();
+                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si], fr: prev[si] }); // fr: the slot as this change began, see mp_chest_slot_race
             }
         }
     }
@@ -560,6 +562,12 @@ function mp_crop_sig(node) {
          + string(node[$ "ctx"]);
 }
 
+// The fields of the animal poll under the animal's own names, so mp_animal_sig reads a snapshot like an animal.
+function mp_animal_snap(an) {
+    return { has_been_pat: an.has_been_pat, has_eaten: an.has_eaten, has_been_outside: an.has_been_outside,
+             heart_points: an.heart_points, production_days: an[$ "production_days"] };
+}
+
 function mp_animal_sig(an) {
     return string(an.has_been_pat) + "|" + string(an.has_eaten)
          + "|" + string(an.has_been_outside) + "|" + string(an.heart_points)
@@ -629,17 +637,24 @@ function mp_scan_animals() {
             if an == undefined { continue; }
             if !an.is_home() { b_out = true; }
             var key = string(b.top_left_x) + ":" + string(b.top_left_y) + ":" + string(an.idx);
-            var sig = mp_animal_sig(an);
-            if global.mp_animal_prev[$ key] == undefined {
-                global.mp_animal_prev[$ key] = sig;
-            } else if global.mp_animal_prev[$ key] != sig {
-                global.mp_animal_prev[$ key] = sig;
-                mp_emit_event({
+            var prev = global.mp_animal_prev[$ key];
+            if prev == undefined {
+                global.mp_animal_prev[$ key] = mp_animal_snap(an);
+            } else if mp_animal_sig(prev) != mp_animal_sig(an) {
+                // The flags always go out absolute (5.5.2 reads ev.pat, ev.eat, ev.out with a dot and throws on a missing one); "ch" names
+                // the ones this side changed, and hearts go with their base: the partner pets while we feed in the same moment, and each
+                // side must keep its own change on top of the other's instead of taking an absolute copy.
+                var _ev = {
                     k: "astate",
                     btlx: b.top_left_x, btly: b.top_left_y, oid: b.object_id, idx: an.idx,
-                    pat: an.has_been_pat, eat: an.has_eaten, out: an.has_been_outside,
-                    hpts: an.heart_points, prod: an[$ "production_days"],
-                });
+                    hpts: an.heart_points, bh: prev.heart_points, prod: an[$ "production_days"],
+                    pat: an.has_been_pat, eat: an.has_eaten, out: an.has_been_outside, ch: [],
+                };
+                if prev.has_been_pat != an.has_been_pat { array_push(_ev.ch, "pat"); }
+                if prev.has_eaten != an.has_eaten { array_push(_ev.ch, "eat"); }
+                if prev.has_been_outside != an.has_been_outside { array_push(_ev.ch, "out"); }
+                global.mp_animal_prev[$ key] = mp_animal_snap(an);
+                mp_emit_event(_ev);
             }
         }
 
@@ -680,13 +695,26 @@ function mp_apply_animal_state(ev) {
             var an = stalls.get(si);
             if an == undefined { continue; }
             if an.idx != ev.idx { continue; }
-            an.has_been_pat     = ev.pat;
-            an.has_eaten        = ev.eat;
-            an.has_been_outside = ev.out;
-            an.heart_points     = ev.hpts;
+            // Same action done on both sides at once (both pet, or both feed): its hearts count once, so keep the larger value.
+            // "ch" lists what the sender changed; a 5.5.2 sender has none and its flags are all absolute copies.
+            var _ch = is_array(ev[$ "ch"]) ? ev.ch : ["pat", "eat", "out"];
+            var _pat = ev[$ "pat"] != undefined && array_contains(_ch, "pat");
+            var _eat = ev[$ "eat"] != undefined && array_contains(_ch, "eat");
+            var _dup = (_pat && ev.pat == true && an.has_been_pat) || (_eat && ev.eat == true && an.has_eaten);
+            if _pat { an.has_been_pat = ev.pat; }
+            if _eat { an.has_eaten = ev.eat; }
+            if ev[$ "out"] != undefined && array_contains(_ch, "out") { an.has_been_outside = ev.out; }
+            // Hearts: his value when we stand on his base; else we gained meanwhile too (pet and feed at once), so add his gain.
+            if is_real(ev[$ "hpts"]) {
+                if is_real(ev[$ "bh"]) && an.heart_points != ev.bh {
+                    an.heart_points = _dup ? max(an.heart_points, ev.hpts) : clamp(an.heart_points + ev.hpts - ev.bh, 0, animal_heart_level_to_points(10));
+                } else {
+                    an.heart_points = ev.hpts;
+                }
+            }
             if ev[$ "prod"] != undefined { an.production_days = ev.prod; }
 
-            global.mp_animal_prev[$ (string(ev.btlx) + ":" + string(ev.btly) + ":" + string(ev.idx))] = mp_animal_sig(an);
+            global.mp_animal_prev[$ (string(ev.btlx) + ":" + string(ev.btly) + ":" + string(ev.idx))] = mp_animal_snap(an);
             return;
         }
     }
@@ -768,6 +796,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "wdd"    { mp_wed_on_date(ev); return false; } // the host's wedding day after a villager's proposal (MpMarriage.gml)
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
@@ -962,7 +991,7 @@ function mp_apply_event(grid, ev, is_current) {
         try {
             var arr = node.inventory.serialize();
             if ev.si < 0 || ev.si >= array_length(arr) { return false; }
-            arr[ev.si] = ev.sl;
+            arr[ev.si] = is_current ? mp_chest_slot_race(arr[ev.si], ev) : ev.sl;
             node.inventory.deserialize(arr);
             var sl = node.inventory.slot(ev.si);
             if sl.item == undefined { sl.count = 0; }
