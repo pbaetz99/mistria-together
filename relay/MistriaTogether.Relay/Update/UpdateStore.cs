@@ -42,6 +42,9 @@ public sealed class UpdateStore
     /// <summary>The journal of the extension package install (<see cref="ExtPackage"/>); next to the exe like the install journal.</summary>
     public string ExtJournalFile => Path.Combine(Safe, "ext.json");
 
+    /// <summary>Setup -NoExt leaves this mark: the package of a bundle is then not installed (a Setup without -NoExt removes it).</summary>
+    public string NoExtFile => Path.Combine(Safe, "no-ext");
+
     /// <summary>Where relays up to 5.5.2 kept the journal.</summary>
     public string LegacyJournalFile => Path.Combine(Root, "install.json");
     /// <summary>The new relay says it came up here; the relay that started it waits here. The data folder's copy is only for a 5.5.2 relay (<see cref="LegacyRestartOkFile"/>).</summary>

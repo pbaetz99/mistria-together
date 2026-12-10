@@ -78,6 +78,19 @@ public sealed class ExtPackageTests : IDisposable
     }
 
     [Fact]
+    public async Task SetupNoExtLeavesAMarkAndThenTheBundleBringsNoPackageIn()
+    {
+        PutZip();
+        PutPin();
+        File.WriteAllText(_rig.Store.NoExtFile, "no-ext");
+
+        Assert.Equal(ExtResult.Nothing, await Pkg().SyncAsync(default));
+
+        Assert.False(Directory.Exists(ExtDir));
+        Assert.Equal(0, _rig.Momi.Runs);
+    }
+
+    [Fact]
     public async Task APackageThatIsNotInstalledYetIsInstalledAndMomiRuns()
     {
         var tree = PutZip();

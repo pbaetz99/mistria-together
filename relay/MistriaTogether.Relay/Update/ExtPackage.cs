@@ -166,7 +166,7 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
             return ExtResult.Nothing;
         if (Open(Journal))
             return await RecoverAsync(ct) ? ExtResult.Nothing : ExtResult.Deferred;
-        if (!File.Exists(ZipOf(gameDir)))
+        if (!File.Exists(ZipOf(gameDir)) || File.Exists(store.NoExtFile))
             return ExtResult.Nothing;
         if (Read(ZipOf(gameDir), out var plan) is { } bad)
         {
