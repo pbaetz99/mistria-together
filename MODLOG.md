@@ -1,5 +1,15 @@
 # MODLOG – Mistria Together
 
+## 10.12.2026 – 5.5.4 Hotfix (Zweig hotfix/5.5.4 ab release/5.5 85bec15)
+
+Nur zwei Live-Funde vom Abend des 10.12. (Host-relay.log), per cherry-pick von stab/5.5 (c9c04e8, 4bcb70a), MODLOG-Konflikte: Release-Seite behalten, Einträge hier:
+- Steam auf dem Titelbild: das Relay ließ Steam 90 s nach dem Titelbild los ("The game is gone"), obwohl das Spiel lief; Steam-Beitritt und Einladungen gingen erst mit geladener Welt. Der Mod schreibt jetzt `mp_alive` alle 10 s, sobald eine Rolle gesetzt ist (`mp_alive_tick`, MpInvite.gml/MpBoot.gml). LAN/IP war nie betroffen.
+- Host-Relay: "Snapshot … failed: Cannot access a disposed object" nach Sitzungsende während einer Weltkopie; die beiden Sperren in `RelayHost.RunAsync` werden nicht mehr freigegeben. Nur eine Logzeile, kein Schaden.
+- Baukasten: `animal` auch in der Sperrliste des Baukastens (bfc005c), Selbsttest war auf release/5.5 sonst 171/1.
+- Version 5.5.4 (mod, mod-ext). Der bisher als 5.5.4 geplante Stand (`plans/v554.md`) heißt damit 5.5.5.
+- Prüfung: gmlcheck grün (41 Dateien), Relay Release-Build 0 Warnungen, Tests 720 + 18 grün, Baukasten-Selbsttest 172/0. Kein Labor (Steam-Fix ändert nur, wann eine Datei geschrieben wird).
+- Nicht enthalten: Kisten- und Brief-Fixes auf stab/5.5 (83096b8, 5cbaaff, 9e7c81d) kommen mit 5.5.5.
+
 ## 10.12.2026 – 5.5.3 live (Update seq 17, Zweig release/5.5 8e0b51a)
 
 Live 10.12.2026 21:29 bis 21:40: Sicherung saves, mod_data, Bündel seq 16 und Relay-Binär unter `~/.local/share/MistriaMultiplayer/backups/vor-5.5.3-20261210-2129`; `tools/deploy.sh --prod` (Mod 5.5.3, 1 mod installed); `tools/publish-update.sh` seq 17, ID 06635815…2b52, 51 Dateien; Dienst `mistria-relay` auf neues `mt-relay` (alt als `mistria-relay-svc.5.5.2.bak`); `UPDATE_SEQ=17 tools/package.sh upload`, zurückgeholt: update-seq.txt 17 und VERSION.txt "Mod 5.5.3, Stand 8e0b51a" in beiden Ordnern. Zusätzlich übernommen: 3027673 (Absturz beim gleichzeitigen Basteln aus der Truhe, nur der Basteln-Teil; letter-purse geht nach 5.5.4), Platzhalter statt echter WLAN-Adresse in der LIES-MICH, `animal` in der Sperrliste. Host: `update/allow_weak_door` per tmpfiles-Regel dauerhaft (Nutzer: Code love_you muss immer passen). Kurzer Labortest von 3027673 auf rc nicht gefahren (Labor 8 auf stab belegt). Joinerin bekam um 21:30:54 das Angebot seq 17; Einbau bei ihr bis zum Eintrag nicht belegt. Rückweg: Bündel seq 16 und Relay-Binär aus der Sicherung, Mod aus e5e5130 per deploy; sie kommt nur mit seq >= 18 zurück.
