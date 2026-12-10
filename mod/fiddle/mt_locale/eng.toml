@@ -95,6 +95,13 @@ update_done_body       = "You now have version {}."
 update_failed_title    = "The update did not work"
 update_failed_body     = "Your old version is kept. Please send relay.log."
 
+# "What's new" window on the title, once per version (tools/check-news.sh checks it at release). news_for = the version the text is for.
+# 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
+news_menu              = "What's new"
+news_title             = "What's new in {}"
+news_for               = "5.5.5"
+news_text              = "- The title screen fits wide monitors (21:9, 32:9).\n- The extension package now comes with every install and update.\n- A letter's purse pays once.\n- Crafting from a shared chest at the same time no longer duplicates items.\n- Steam stays connected on the title screen."
+
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
 quit_body              = "{} will be disconnected."

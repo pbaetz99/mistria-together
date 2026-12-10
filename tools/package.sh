@@ -11,6 +11,8 @@ grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
 # The extension package travels in the same folders (extras/): its version must be the mod's, or a stale package would be shipped.
 EXT_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod-ext/manifest.json")"
 [[ "$EXT_V" == "$MANIFEST_V" ]] || { echo "mod-ext/manifest.json ($EXT_V) passt nicht zu mod/manifest.json ($MANIFEST_V)" >&2; exit 1; }
+# The "What's new" window: eng.toml must carry the text for this version (MT_NEWS_QUIET=1 = silent hotfix).
+"$ROOT/tools/check-news.sh" "$ROOT"
 # PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
 ! grep -nE '\$ext\b' "$ROOT/tools/windows/Setup.ps1" || { echo "Setup.ps1: Variable \$ext kollidiert mit dem Schalter \$Ext" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"

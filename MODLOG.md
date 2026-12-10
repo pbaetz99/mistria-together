@@ -1,5 +1,17 @@
 # MODLOG – Mistria Together
 
+## 10.12.2026 – 5.5.5: Fenster "What's new" beim ersten Start nach einem Update (Zweig feat/changelog-popup ab int/5.5.5, Plan `plans/changelog-popup.md`)
+
+Nicht ausgerollt, Version in den Manifesten unverändert (der Integrator hebt sie auf 5.5.5; bis dahin meldet `tools/check-news.sh` `news_for` 5.5.5 gegen 5.5.4).
+- Neu: Auf dem Titelbild öffnet einmal je Version und PC ein Spiel-Popup "What's new in 5.5.5" mit OK-Knopf (`mt_changelog_tick` in MpTitle.gml). Es wartet 60 Bilder nach dem Intro, bis keine Taste, Maustaste oder Pad-Taste gedrückt ist, und kommt nie über einem anderen Popup, in Settings, Load, Credits oder während des Co-op-Ablaufs. Der Merker `changelog_seen.json` in `momi_mp` wird beim Öffnen geschrieben (Absturz ohne Dauerschleife); kaputter Merker = einmal zeigen; Neuinstallation (weder Merker noch `client_id.txt`) = still setzen, kein Fenster.
+- Text in `mod/fiddle/mt_locale/eng.toml` (`news_for`, `news_title`, `news_text`, `news_menu`), Spielersicht: breite Monitore (21:9, 32:9), Erweiterungspaket bei jedem Einbau und Update, Brief-Beutel zahlt einmal, gleichzeitiges Basteln aus einer Truhe, dazu der Steam-Hotfix von 5.5.4. Der Punkt "Works best when you both have …" fehlt bewusst (Zeilenbudget; die Fixes wirken je PC).
+- Wiederfinden: Eintrag "What's new" oben im Co-op-Menü der Einstellungen. Konfigschlüssel `news_popup` (im Labor ohne Schlüssel aus, sonst an).
+- Nach dem Changelog entfällt im Spiel "Update installed", wenn der Merker schon die laufende Version trägt (`mp_update_tick`).
+- Release: `tools/check-news.sh` (Selbsttest `--selftest`) prüft `news_for` gegen die Version, 2 bis 6 Punkte mit "- ", druckbares ASCII, höchstens 11 Zeilen bei etwa 29 Zeichen, Titel, keine Interna; `package.sh` ruft es auf, `MT_NEWS_QUIET=1` erlaubt den stillen Hotfix. Runbook: ANLEITUNG.md Abschnitt 10.
+- Labor 6 (1280x720, 1920x1080, 3840x1080 headless): Fenster einmal nach Versionswechsel (alter und kaputter Merker), nicht bei gleichem Merker, nicht bei Neuinstallation (Merker still gesetzt), nicht bei `news_popup` aus; Schließen per Maus-OK, E, Esc und Klick daneben (Titel danach bedienbar, kein Continue ausgelöst); Eintrag im Co-op-Menü öffnet es, Esc schließt nur das Fenster; ohne `news_text` kein Fenster, Warnung im Log; "Update installed" mit Merker = Version unterdrückt (Gegenprobe zeigt es). Fotos `docs/stab55/changelog-popup-*.png`. Bei 720p (240 Zeilen) füllt der Text mit 11 Zeilen das Bild fast aus: das ist die Obergrenze.
+- Befund: Enter schließt das Popup nicht (das Spiel bindet Enter nur in Textfeldern; alle Spiel-Popups verhalten sich so), E, Esc und Klick gehen. Pad nicht geprüft (ein virtuelles Pad per uinput wäre auch für das echte Spiel und Steam sichtbar).
+- Prüfung: gmlcheck grün (41 Dateien), `check-news.sh --selftest` grün.
+
 ## 10.12.2026 – 5.5.4 Hotfix (Zweig hotfix/5.5.4 ab release/5.5 85bec15)
 
 Nur zwei Live-Funde vom Abend des 10.12. (Host-relay.log), per cherry-pick von stab/5.5 (c9c04e8, 4bcb70a), MODLOG-Konflikte: Release-Seite behalten, Einträge hier:
