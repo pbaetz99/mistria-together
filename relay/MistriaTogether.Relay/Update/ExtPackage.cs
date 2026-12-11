@@ -192,7 +192,10 @@ public sealed partial class ExtPackage(UpdateStore store, Func<string?> findGame
                 return ExtResult.Same;
         }
         if (store.Attempts("ext-" + plan!.Tree) >= RelayLimits.MaxUpdateAttempts)
+        {
+            Say("gave up on this package after several failed tries; run Setup again to bring it in");
             return ExtResult.GaveUp;
+        }
         if (game.Running())
             return ExtResult.Deferred;
         if (PinOf() is not { } pin)

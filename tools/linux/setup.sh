@@ -53,6 +53,10 @@ fi
 step '3/6  Mod bereitlegen'
 # Ein laufendes Verbindungsprogramm hält seine Datei; es startet in Schritt 6 neu.
 user_systemctl stop "$UNIT_NAME" 2>/dev/null || true
+mkdir -p "$RELAY_DIR/update"
+rm -f "$RELAY_DIR/update/ext.json"   # Setup stellt auch das Paket neu her; ein altes Journal würde es beim nächsten Start wieder zurückrollen
+# --no-ext gilt auch fürs Auto-Update: solange diese Marke liegt, baut das Relay das Paket aus dem Bündel nicht ein (wie Setup.ps1).
+if [[ " $* " == *" --no-ext "* ]]; then echo no-ext > "$RELAY_DIR/update/no-ext"; else rm -f "$RELAY_DIR/update/no-ext"; fi
 if [[ -n "$kept" ]]; then
   ok "Hier ist schon eine neuere Version (Mod $kept). Sie bleibt, nichts wird zurückgestellt."
   [[ " $* " == *" --no-ext "* ]] || note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.'
