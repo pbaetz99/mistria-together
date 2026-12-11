@@ -393,12 +393,7 @@ public sealed class UpdateTransfer
             Abort(d, problem, countAttempt: true);
             return;
         }
-        Directory.CreateDirectory(_store.StagedDir);
-        if (_store.Staged is { } older && older.Id != d.Offer.Id)
-            _store.ClearStaged(older.Id);
-        File.Move(path, _store.StagedBundle(d.Offer.Id), overwrite: true);
-        _store.SetStaged(new StagedUpdate(d.Offer.Id, d.Offer.Seq, d.Offer.Version));
-        _store.WriteStatus("staged", d.Offer.Seq, d.Offer.Version);
+        _store.Stage(path, new StagedUpdate(d.Offer.Id, d.Offer.Seq, d.Offer.Version));
         _download = null;
         _offer = null;
         Say($"staged seq {d.Offer.Seq} ({LogText(d.Offer.Version)})");

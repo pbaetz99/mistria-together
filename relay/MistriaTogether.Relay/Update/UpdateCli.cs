@@ -7,7 +7,7 @@ namespace MistriaTogether.Relay.Update;
 /// </summary>
 public static class UpdateCli
 {
-    public static bool IsMode(string mode) => mode is "update-keygen" or "update-pack" or "update-verify";
+    public static bool IsMode(string mode) => mode is "update-keygen" or "update-pack" or "update-verify" or "update-fetch";
 
     public static int Run(string mode, string[] args, TextWriter output, TextWriter error)
     {
@@ -17,10 +17,12 @@ public static class UpdateCli
             {
                 "update-keygen" => Keygen(args, output),
                 "update-pack" => Pack(args, output),
+                "update-fetch" => Fetch(args, output),
                 _ => Verify(args, output, error),
             };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or FormatException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or FormatException
+            or HttpRequestException or OperationCanceledException)
         {
             error.WriteLine($"{mode}: {ex.Message}");
             return 1;
@@ -51,6 +53,15 @@ public static class UpdateCli
             Need(args, "--version"), Opt(args, "--commit") ?? "", args.Contains("--dry-run"), momi, Need(args, "--out"), newNames: args.Contains("--new-names"));
         output.WriteLine(id);
         return 0;
+    }
+
+    /// <summary>One GitHub check into a folder (tests, and by hand): update-fetch --dir &lt;mpDir&gt; [--from &lt;release download URL&gt;].</summary>
+    static int Fetch(string[] args, TextWriter output)
+    {
+        var store = new UpdateStore(Need(args, "--dir"));
+        var result = new GitHubUpdates(store, UpdateKeys.Public, Opt(args, "--from"), log: _ => { }).CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
+        output.WriteLine(result);
+        return result.StartsWith("staged", StringComparison.Ordinal) || result == "up to date" ? 0 : 1;
     }
 
     static int Verify(string[] args, TextWriter output, TextWriter error)

@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Updates von GitHub-Releases (Zweig feat/gh-update-558 ab int/5.5.8)
+
+- Relay (`Update/GitHubUpdates.cs`): Wo es installieren kann (Windows), fragt es 2 min nach dem Start und dann stündlich `https://github.com/pbaetz99/mistria-together/releases/latest/download/offer.mmph` ab, also ohne API und ohne Token. Diese Angebotsdatei ist der signierte Kopf des Bündels. Ist ihre seq höher als die installierte oder bereitgelegte, lädt es `bundle.mmpu` (Größe laut signiertem Kopf, höchstens 200 MB, 30 min Zeitlimit, Fortschritt in `mp_update.json`). Dann prüft es wie beim Host-Weg: gleicher Kopf, volle Signatur, seq neuer. Erst danach legt es das Bündel nach staged; Installer und Neustart sind unverändert. Der Host-Weg bleibt als Rückfall.
+- Sicherheit: Es lädt nur über HTTPS mit Standardport. Weiterleitungen folgt es nur zu github.com, objects.githubusercontent.com und release-assets.githubusercontent.com (dorthin leitet GitHub heute um, am 11.12.2026 geprüft). URLs mit signierten Parametern landen nicht im Log. Ein Bündel, das der Installer schon verworfen hat (Probelauf, 3 Fehlschläge), lädt es nicht stündlich neu. Über ein neueres bereitgelegtes Bündel legt es kein älteres. Während einer Installation fragt es nicht ab.
+- `tools/publish-update.sh --github`: Erzeugt nach dem Signieren und Hochzählen den Release `v<version>-seq<n>` mit Bündel, `offer.mmph` und den Zips aus `package.sh`. Mit `--out` entsteht nur ein Test-Release (Probelauf-Bündel, Vorabversion, nie „latest“). `package.sh` baut zusätzlich `Mistria-Together-Windows.zip` und `-Linux.zip` und bricht ab, wenn ein lokaler Pfad im Relay steckt (PathMap).
+- Neuer Befehl `mt-relay update-fetch --dir <mpDir> [--from <URL>]` für eine einzelne Abfrage.
+- Geprüft: 792+18 Relay-Tests (11 neu), Build ohne Warnungen, gmlcheck. Ende-zu-Ende unter Linux: Ein Test-Release (seq 22, Probelauf) wurde mit dem eigenständigen Linux-Relay geholt und als „staged“ gemeldet (86 MB in 45 s, Zertifikate aus dem System). Die bereitgelegte Datei war byteweise gleich, die zweite Abfrage meldete „up to date“. Danach wurde der Test-Release samt Tag gelöscht. Im Repo liegt nur ein README-Commit, ohne den GitHub keinen Release anlegt. Zähler unverändert 21.
+- security-reviewer und code-reviewer: Die Befunde hoch und mittel sind behoben. Offen bleiben: eine Statusanzeige „downloading“ nach einem Abbruch (wie beim Host-Weg) und der Tag des Releases, der auf den README-Commit zeigt (das Repo enthält keinen Quellcode). Windows ist nicht live geprüft.
+
 ## 11.12.2026 – Schritt A für 5.5.8: neue Bündel-Schlüssel, Altordner löschen (Zweig feat/step-a-558 ab release/5.5)
 
 Nicht gemergt, nichts veröffentlicht, Version unverändert (macht int/5.5.8). Plan: plans/rename-mistria-together.md 2.3 Punkt 3 und 3.5.

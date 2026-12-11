@@ -151,6 +151,8 @@ static class Program
             if (service.RestartWanted)
                 cts.Cancel(); // ends the relay; the restart follows below
         });
+        // Updates from GitHub releases where the relay can install them; the host's offer stays as fallback.
+        var gitHubTask = service is null ? Task.CompletedTask : Task.Run(() => new GitHubUpdates(update.Store, update.Key).RunAsync(cts.Token));
         // Mod data of the 4.x folder, rename to the new exe names, autostart care: in the background, every failure caught inside.
         var (upkeep, renamer) = StartUpkeep(update, mpDir, gameDir, exePath ?? Environment.ProcessPath, restartNonce is null && handoffNonce is null, diag);
         var upkeepTask = Task.Run(async () =>
@@ -225,7 +227,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask, upkeepTask);
+                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask, gitHubTask, upkeepTask);
             }
             catch { }
             reporter.TryDelete();

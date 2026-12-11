@@ -137,6 +137,32 @@ public sealed class UpdateStore
         }
     }
 
+    /// <summary>Downloads from GitHub land here, apart from incoming/ (a session download clears incoming/ of files not its own).</summary>
+    public string GitHubDir => Path.Combine(Root, "github");
+
+    /// <summary>
+    /// Moves a fully checked bundle file into staged/ (an older staged bundle goes) and tells the mod. False, and the file deleted,
+    /// when a bundle of the same or a higher seq got there first (host and GitHub download side by side).
+    /// </summary>
+    public bool Stage(string file, StagedUpdate value)
+    {
+        lock (_gate)
+        {
+            if (Staged is { } current && current.Seq >= value.Seq && current.Id != value.Id)
+            {
+                TryDelete(file);
+                return false;
+            }
+            Directory.CreateDirectory(StagedDir);
+            if (Staged is { } older && older.Id != value.Id)
+                ClearStaged(older.Id);
+            File.Move(file, StagedBundle(value.Id), overwrite: true);
+            SetStaged(value);
+            WriteStatus("staged", value.Seq, value.Version);
+            return true;
+        }
+    }
+
     public void SetStaged(StagedUpdate value) =>
         WriteJson(StagedFile, new JsonObject { ["id"] = value.Id, ["seq"] = value.Seq, ["version"] = value.Version });
 
