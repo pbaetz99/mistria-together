@@ -33,7 +33,6 @@ row_port               = "Port"
 row_interval           = "Sync interval"
 row_title_art          = "Custom title screen"
 row_news_popup         = "Show \"What's new\" after updates"
-row_diag               = "Send diagnostic reports"
 # Test lab only
 row_instance           = "Instance"
 row_sync_world         = "Sync world (Join)"
@@ -59,7 +58,6 @@ note_ext_test_missing  = "Needs the extension package (see the guide)."
 note_steam_locked      = "Address and port are not used over Steam."
 # Under "Custom title screen"
 note_title_art         = "Splash and artwork. Applies next time the title opens."
-note_diag              = "Error reports go to the host's PC to help fix bugs."
 
 # Value of a row that Play over Steam turns off (address, port)
 value_via_steam        = "via Steam"
