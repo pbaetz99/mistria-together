@@ -688,19 +688,24 @@ function mt_guest_popup(_host, _button, _cb) {
     return _p;
 }
 
-// The frame with role off (MpBoot): a guest save left without its session (Solo, version lock) shows the notice, then the title.
+// Every frame (MpBoot): a guest save outside a join session (Solo, Host, version lock) shows the notice, then the title.
 function mt_guest_off_tick() {
     var _rt = __mt_runtime();
     if (!instance_exists(obj_ari) || mt_guest_stays(global.mp_world_adopted, mt_role()) || _rt[$ "guest_out"] == true) { return; }
     if (mp_presence_blocked()) { return; }
     _rt.guest_out = true; // once; the title starts over (mt_title_attach)
-    mt_guest_popup(global[$ "mp_guest_host"], ANCHOR.wrap_for_local(mt_str("closed_back")), mt_guest_leave);
+    var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
+    mt_guest_popup((is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"], ANCHOR.wrap_for_local(mt_str("closed_back")), mt_guest_leave);
 }
 
 // Back to the title, her own progress saved first like the day-start save (MpDay.gml). A host who came back after all keeps her
 // in (the "can't reach" popup is closed then, which also runs this); a goodbye still counts as gone.
+// No save before the host's world is in (a New Game would become a solo farm), nor while a chest slot change waits for his ack
+// (her bag and his chest would both hold the items, as in mp_chest_save_tick): then she keeps her last save, as on any quit.
 function mt_guest_leave() {
     if (mt_role() == "join" && mp_partner_connected() && !mp_presence_state().bye) { return; }
-    if (instance_exists(obj_ari)) { mp_joiner_autosave(); }
+    var _q = global.mp_ev_queue, _due = instance_exists(obj_ari) && global.mp_world_adopted == true;
+    for (var _i = 0; _due && _i < array_length(_q); _i++) { if (_q[_i][$ "k"] == "cslot") { _due = false; } }
+    if (_due) { mp_joiner_autosave(); }
     mt_title_exit();
 }
