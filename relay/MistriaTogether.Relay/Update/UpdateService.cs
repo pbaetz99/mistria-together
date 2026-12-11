@@ -81,8 +81,9 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
         if (ext is null || _extSettled || now < _nextExt)
             return;
         var result = await ext.SyncAsync(ct);
-        if (result is ExtResult.Deferred or ExtResult.NoPin or ExtResult.NoNetwork)
-            _nextExt = now + (result == ExtResult.Deferred ? RetryAfterFailure : RetryAfterNoNetwork);
+        // Failed is tried again too (a scanner holding a file a moment); the attempt counter ends it with GaveUp.
+        if (result is ExtResult.Deferred or ExtResult.Failed or ExtResult.NoPin or ExtResult.NoNetwork)
+            _nextExt = now + (result is ExtResult.Deferred or ExtResult.Failed ? RetryAfterFailure : RetryAfterNoNetwork);
         else
             _extSettled = true;
     }

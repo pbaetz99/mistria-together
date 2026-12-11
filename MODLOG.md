@@ -1,5 +1,10 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5 Review-Fixes (fix/555-review)
+
+- Linux-Setup: `--no-ext` schreibt jetzt die Marke `update/no-ext` (sonst entfernt), und ein altes Erweiterungs-Journal `update/ext.json` wird gelöscht, wie in Setup.ps1. Vorher baute das Relay die Erweiterung trotz `--no-ext` ein, und ein offenes Journal konnte den Setup-Einbau zurückrollen.
+- Relay: Ein fehlgeschlagener Erweiterungs-Einbau wird nach der Wartezeit erneut versucht statt erst beim nächsten Relay-Start; beim Aufgeben steht ein Hinweis auf Setup im Log. Relay-Tests 760 + 18 grün.
+
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 
 Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
