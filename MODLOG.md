@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Update-Stand auf dem Titel: eigene Zeile
+
+Laborfund bei 16:9 (Labor 10, `tests/lab/runs/2026-12-11-wide-557.md`): „Mistria Together v5.5.7 - downloading update 42%“ bzw. „... update ready, close the game“ lief in der Versionszeile unter die Knopfspalte und wurde ab etwa dem 36. Zeichen verdeckt. Der Update-Stand steht jetzt in einer eigenen Zeile direkt über der Versionszeile („Downloading update N%“, „Update ready, close the game“), die Versionszeile bleibt unverändert. Nur `MpTitle.gml` (`mt_title_update_tick`, `mt_title_version` merkt die Zeile) und zwei Texte in `eng.toml`. 16:9 und 32:9 im Labor gespielt, `tools/gmlcheck.sh` grün.
+
 ## 11.12.2026 – Update-Stand auch auf dem Titel
 
 Auf Wunsch des Nutzers: Auf dem Titel zeigt die Versionszeile „downloading update N%“ bzw. „update ready, close the game“ (liest `mp_update.json` alle 2 s). Liegt ein Update bereit (`staged`), öffnet sich einmal je Start das Fenster „Install the update first“: Spiel schließen, etwa eine Minute warten, neu starten. In der Welt bleiben Fortschritts-Toast und „Update ready“-Fenster (MpPresence.gml). Im Spiel noch nicht geprüft.

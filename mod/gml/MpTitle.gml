@@ -132,6 +132,7 @@ function mt_title_version(_menu) {
         var _row = 1;
         try { _row = DEBUG_ASSERTIONS ? 3 : (DEBUG_TOOLS ? 2 : 1); } catch (_e) {} // runner constants, the row MOMI's patch takes
         if (global[$ "__mmapi_installer_version"] != undefined) { _row += 1; }
+        _menu.mt_ver_row = _row;
         _menu.mt_ver = ANCHOR.text(_menu.canvas)
             .set_text("Mistria Together v" + MT_VERSION)
             .set_align(Align.LeftIn, Align.BottomIn)
@@ -296,7 +297,7 @@ function mt_changelog_check(_rt) {
     mt_changelog_open();
 }
 
-// The relay's update state on the title (mp_update.json, read every MP_UPDATE_POLL_US): progress and "ready" in the version line,
+// The relay's update state on the title (mp_update.json, read every MP_UPDATE_POLL_US): progress and "ready" in the row above the version line,
 // and once per start a window that the update must be installed (game closed) before playing. In the world MpPresence.gml shows it.
 function mt_title_update_tick(_menu) {
     var _rt  = __mt_runtime();
@@ -305,10 +306,20 @@ function mt_title_update_tick(_menu) {
     _rt.tupd_t = _now;
     var _u = try_read_json_file(mp_dir() + "/mp_update.json", undefined, false);
     var _state = is_struct(_u) ? _u[$ "state"] : undefined;
-    var _line = "Mistria Together v" + MT_VERSION;
-    if (_state == "downloading") { _line += " - " + mt_tr("title_update_progress", [string(clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100))]); }
-    else if (_state == "staged" || _state == "installing") { _line += " - " + mt_str("title_update_ready"); }
-    if (is_struct(_menu[$ "mt_ver"])) { try { _menu.mt_ver.set_text(_line); } catch (_e) {} }
+    var _line = "";
+    if (_state == "downloading") { _line = mt_tr("title_update_progress", [string(clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100))]); }
+    else if (_state == "staged" || _state == "installing") { _line = mt_str("title_update_ready"); }
+    // Own row above the version line: appended to it, the text ran under the button column at 16:9 (about 36 characters fit).
+    if (_line != "" && is_struct(_menu[$ "mt_ver"]) && _menu[$ "mt_upd"] == undefined) {
+        try {
+            _menu.mt_upd = ANCHOR.text(_menu.canvas)
+                .set_align(Align.LeftIn, Align.BottomIn)
+                .set_xy(2, -12 * (_menu.mt_ver_row + 1))
+                .set_lut(COMMON_LUT, CommonLutIndex.WhiteOnGreen)
+                .force_font(fnt_mistria_birdseed);
+        } catch (_e) { _menu.mt_upd = false; }
+    }
+    if (is_struct(_menu[$ "mt_upd"])) { try { _menu.mt_upd.set_text(_line); } catch (_e) {} }
     if (_state != "staged" || _rt[$ "tupd_popup"] == true) { return; }
     if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
         || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
