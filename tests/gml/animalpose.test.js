@@ -18,19 +18,23 @@ const State = { Idle: 0, Wander: 1, Pathfinding: 2, Animate: 3, Eat: 4, Held: 5,
 // One stable at (8, 12) with one cow outside, the same objects on both screens (only one game in this test).
 function world() {
     // step is a static of the game's StateMachine: on the prototype, not the machine itself.
-    const fsm = Object.assign(Object.create({ step() { this.ran++; }, current_state_id() { return this.state; } }), { state: State.Wander, ran: 0 });
+    const fsm = Object.assign(Object.create({ step() { this.ran++; }, current_state_id() { return this.state; }, change_state(st) { this.state = st; } }), { state: State.Wander, ran: 0 });
     const inst = { x: 100, y: 50, move: { x: 0, y: 0 }, fsm, freed: 0, pathfinding_agent: { clear_all_reservations() { inst.freed++; } }, set_sprites(a) { cow.animation = a; }, update_bark_offset() {} };
     const cow = {
         idx: 7, animation: 'walk', cardinality: 2, instance: inst, is_home: () => false,
         set_cardinality(c) { this.cardinality = c; }, prototype: { animations: { contains_key: (a) => ['walk', 'idle', 'eat'].includes(a) } },
     };
-    return { fsm, inst, cow, buildings: list([{ top_left_x: 8, top_left_y: 12, stable: { stalls: list([cow]) } }]) };
+    const toy = { animal_count: 0, cardinal_index: 0, top_left_x: 10, top_left_y: 20, prototype: { animal_toy: { active_animation: 'swing' }, cardinal_data: [{ sprite: 'rest' }] },
+        renderer: { image_index: 0, image_speed: 1, sprite: 'rest', get sprite_index() { return this.sprite; }, set_sprite(s) { this.sprite = s; } } };
+    return { toy, fsm, inst, cow, buildings: list([{ top_left_x: 8, top_left_y: 12, stable: { stalls: list([cow]) } }]) };
 }
 
-function game(w, role) {
+function game(w, role, playback = 240) {
     const g = load(path.join(__dirname, '../../mod/gml/MpMutations.gml'), {
         mp_npc_sample_add: npc.mp_npc_sample_add, mp_npc_sample_play: npc.mp_npc_sample_play,
-        MP_NPC_PROBE_MS: 100, MP_NPC_PLAYBACK_MS: 160,
+        MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: playback, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_DROP_PX: 12,
+        point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+        mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined, GRIDS: { 3: {} }, ARI: { held_animal_id: undefined },
         abs: Math.abs, round: Math.round, json_stringify: JSON.stringify, is_array: Array.isArray,
@@ -38,12 +42,14 @@ function game(w, role) {
         get_buildings: () => w.buildings, mp_local_only: () => false,
         mp_is_host: () => role === 'host', mt_role: () => role,
         __mt_runtime: () => g.rt, current_time: () => g.now,
-        global: { mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_world_adopted: true,
+        global: { mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_animal_pose_off: undefined, mp_animal_pose_lt: undefined, mp_animal_pose_st: undefined, mp_animal_held: {}, mp_animal_dropped: {}, mp_animal_toys: {}, mp_world_adopted: true,
             mp_partner: { location_id: 3, di: -1, whost: role === 'join' } },
     }, ['mp_animal_pose_valid', 'mp_animal_pose_out', 'mp_animal_pose_local_ai', 'mp_animal_pose_local_action',
         'mp_animal_pose_remote_step', 'mp_animal_pose_lock', 'mp_animal_pose_unlock', 'mp_animal_pose_drop', 'mp_animal_pose_release',
-        'mp_animal_pose_read', 'mp_animal_pose_frame']);
+        'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop', 'mp_animal_toys_show']);
     g.rt = {};
+    g.events = [];
+    g.GRID = { try_node_index_for_cell: (x, y) => (x === 10 && y === 20) ? 0 : undefined, node_parent: [w.toy] };
     g.now = 1000;
     return g;
 }
@@ -89,7 +95,7 @@ test('the joiner plays the host walk back smoothly and pauses her own walking me
     assert.equal(w.inst.freed, 1, 'her reserved squares are freed once, when the host takes the animal');
 
     const xs = [];
-    for (let t = 1160; t <= 1360; t += 20) { join.now = t; join.mp_animal_pose_frame(); xs.push(w.inst.x); }
+    for (let t = 1240; t <= 1440; t += 20) { join.now = t; join.mp_animal_pose_frame(); xs.push(w.inst.x); }
     assert.deepEqual(xs, [200, 202, 204, 206, 208, 210, 212, 214, 216, 218, 220], 'one sample interval of host walk per 100 ms, no jump');
     assert.equal(w.cow.animation, 'idle');
     assert.equal(w.cow.cardinality, 3);
@@ -133,4 +139,124 @@ test('the joiner hands an animal back to its own AI when she holds it, or the ho
     join.mp_animal_pose_read(undefined); // partner gone
     assert.strictEqual(w.fsm.step, own);
     assert.equal(join.global.mp_animal_pose_t, undefined);
+});
+
+test('late and bunched arrivals do not make the animal stop: lists sit on the host clock, not on their arrival', () => {
+    const w = world();
+    const join = game(w, 'join');
+    const peer = join.global.mp_partner;
+    const send = (t, x) => { peer.anp = { t, p: [{ idx: 7, bx: 8, by: 12, x, y: 50, a: 'walk', c: 2 }] }; join.mp_animal_pose_read(peer); };
+    const at = (now) => { join.now = now; join.mp_animal_pose_frame(); return w.inst.x; };
+    // host lists at 5000, 5100, 5200 (10 px each); the one for 5100 comes 130 ms late, straight before the next one.
+    join.now = 1000; send(5000, 200);
+    join.now = 1100; at(1100);
+    assert.equal(at(1240), 200, 'play time 1000: the first list');
+    join.now = 1330; send(5100, 210);              // 130 ms late; play time is already 1090
+    assert.ok(at(1330) > 200 && at(1330) < 210, 'it picks up where the host was, no stand-still gap beyond the buffer');
+    join.now = 1335; send(5200, 220);
+    assert.ok(Math.abs(at(1340) - 210) < 1.5 && Math.abs(at(1440) - 220) < 1.5, 'and then follows the host walk on time');
+});
+
+test('an animal she puts down is sent to the host with its spot and stays there until his list shows it', () => {
+    const w = world();
+    const join = game(w, 'join');
+    const peer = join.global.mp_partner;
+    peer.anp = { t: 1, p: [{ idx: 7, bx: 8, by: 12, x: 200, y: 50, a: 'walk', c: 2 }] };
+    join.mp_animal_pose_read(peer);
+    join.mp_animal_pose_frame();
+    join.ARI.held_animal_id = 7;
+    join.mp_animal_pose_frame(); // in her arms
+    assert.deepEqual(join.events, []);
+    join.ARI.held_animal_id = undefined;
+    w.inst.x = 300; w.inst.y = 90;
+    join.mp_animal_pose_frame();
+    assert.deepEqual(plain(join.events), [{ k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 2, loc: 3 }]);
+    join.mp_animal_pose_frame();
+    assert.equal(join.events.length, 1, 'reported once');
+    // the host's old list still has it at 200: she keeps it at 300 until a list agrees.
+    peer.anp = { t: 2, p: [{ idx: 7, bx: 8, by: 12, x: 200, y: 50, a: 'walk', c: 2 }] };
+    join.now = 1100; join.mp_animal_pose_read(peer);
+    join.now = 1400; join.mp_animal_pose_frame();
+    assert.equal(w.inst.x, 300);
+    peer.anp = { t: 3, p: [{ idx: 7, bx: 8, by: 12, x: 302, y: 90, a: 'walk', c: 2 }] };
+    join.now = 1500; join.mp_animal_pose_read(peer);
+    assert.deepEqual(Object.keys(join.global.mp_animal_dropped), [], 'his list agrees: follow it again');
+});
+
+test('the host puts the animal where she set it down, and ignores a bad or late report', () => {
+    const w = world();
+    const host = game(w, 'host');
+    host.CURRENT_LOCATION_ID = 3;
+    const ev = { k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 3, loc: 3 };
+    host.mp_apply_animal_drop(ev);
+    assert.deepEqual([w.inst.x, w.inst.y, w.cow.cardinality, w.fsm.state], [300, 90, 3, State.Wander]);
+    assert.equal(w.inst.freed, 1);
+    host.mp_apply_animal_drop({ ...ev, x: 1e9 });
+    host.mp_apply_animal_drop({ ...ev, x: 6000 }); // off the walkable spots
+    host.mp_apply_animal_drop({ ...ev, loc: 5, x: 5 }); // put down in another room
+    host.mp_apply_animal_drop({ ...ev, idx: 99, x: 5 });
+    assert.equal(w.inst.x, 300);
+    w.fsm.state = State.Held;
+    host.mp_apply_animal_drop({ ...ev, x: 10 });
+    assert.equal(w.inst.x, 300, 'he holds it himself');
+});
+
+test('a toy the host\'s animal plays on swings on the joiner\'s screen on his frame, and rests when he leaves it', () => {
+    const w = world();
+    const host = game(w, 'host');
+    w.fsm.state = State.UsingToy;
+    w.fsm.current_state = () => ({ toy: w.toy });
+    w.toy.renderer.image_index = 3.6;
+    const out = plain(host.mp_animal_pose_out());
+    assert.deepEqual([out.p[0].tx, out.p[0].ty, out.p[0].ti], [10, 20, 3]);
+
+    const join = game(w, 'join');
+    const peer = join.global.mp_partner;
+    peer.anp = { t: 1, p: out.p };
+    join.mp_animal_pose_read(peer);
+    join.now = 1300;
+    join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.renderer.image_index, w.toy.renderer.image_speed, w.toy.animal_count], ['swing', 3, 0, 1]);
+    w.toy.renderer.sprite = 'rest'; w.toy.animal_count = 0; // a stop of her own animal on it, a tick later
+    join.now = 1310; join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.animal_count], ['swing', 1], 'set again every frame');
+    peer.anp = { t: 2, p: [{ ...out.p[0], tx: undefined, ty: undefined, ti: undefined }] };
+    join.now = 1500; join.mp_animal_pose_read(peer);
+    join.now = 1800; join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.renderer.image_speed, w.toy.animal_count], ['rest', 1, 0]);
+});
+
+// A host walk of 10 px per 100 ms list (1.6 px per 16 ms frame), lists arriving 0..130 ms late at random: the smallest and largest step per frame.
+function frameSteps(playbackMs, stampOnArrival) {
+    const w = world();
+    const join = game(w, 'join', playbackMs);
+    const peer = join.global.mp_partner;
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const arrivals = [];
+    for (let k = 0; k < 60; k++) arrivals.push({ k, at: 1000 + k * 100 + Math.floor(rnd() * 130) });
+    arrivals.sort((x, y) => x.at - y.at);
+    const steps = [];
+    let prevX, next = 0;
+    for (let now = 1000; now < 6900; now += 16) {
+        while (next < arrivals.length && arrivals[next].at <= now) {
+            const k = arrivals[next++].k;
+            join.now = arrivals[next - 1].at;
+            peer.anp = { t: 5000 + k * 100, p: [{ idx: 7, bx: 8, by: 12, x: 200 + k * 10, y: 50, a: 'walk', c: 2 }] };
+            join.mp_animal_pose_read(peer);
+            if (stampOnArrival) { const s = join.global.mp_animal_pose_recv['8:12:7'].samples; s[s.length - 1].t = join.now; }
+        }
+        join.now = now;
+        join.mp_animal_pose_frame();
+        if (now > 2500 && now < 6000) steps.push(Math.abs(w.inst.x - prevX));
+        prevX = w.inst.x;
+    }
+    return { min: Math.min(...steps), max: Math.max(...steps) };
+}
+
+test('with lists up to 130 ms late the animal walks evenly: steps stay near 1.6 px per frame (5.5.7 way: 0.9 to 11 px)', () => {
+    const now = frameSteps(240, false);
+    assert.ok(now.min > 1.3 && now.max < 2, JSON.stringify(now));
+    const old = frameSteps(160, true); // 5.5.7: stamped on arrival, 160 ms behind
+    assert.ok(old.min < 1.1 && old.max > 6, JSON.stringify(old));
 });
