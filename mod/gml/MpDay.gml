@@ -164,6 +164,7 @@ function mp_day_forget() {
 
 // Called when a world snapshot was adopted.
 function mp_day_on_world_applied() {
+    global.mp_copy_in = true; // a guest save is played only with this (MpTitle.gml mt_guest_off_tick)
     global.mp_synced_cal  = CALENDAR.time;
     global.mp_resync_wait = -1;
 }

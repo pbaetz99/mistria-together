@@ -29,10 +29,18 @@ function mt_saves_tagged(_tag) {
     return _out;
 }
 
-// Path of the joiner's newest Co-op guest save, or undefined.
-function mt_saves_newest_guest() {
-    var _guest = mt_saves_tagged("save_tag_guest");
-    return (array_length(_guest) > 0) ? _guest[0].path : undefined;
+// Path of the joiner's newest Co-op guest save of the host's farm _wid (sidecar "wid", MpMenu mt_modsave_data), or undefined.
+function mt_saves_newest_guest(_wid) {
+    var _rows = [], _tags = [], _wids = [], _cache = {};
+    for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
+        var _data = Setup.load_menu_data.get(_i);
+        array_push(_rows, _data);
+        array_push(_tags, mt_save_tag(_data, _cache));
+        var _d = _cache[$ mmapi_modsave_prefix(_data.path)];
+        array_push(_wids, is_struct(_d) ? string(_d[$ "wid"] ?? "") : "");
+    }
+    var _pick = mt_guest_pick(_rows, _tags, _wids, _wid);
+    return (_pick == undefined) ? undefined : _pick.path;
 }
 
 // The Co-op flow's Load Game list for the host's Continue: the Load menu builds its rows from Setup.load_menu_data

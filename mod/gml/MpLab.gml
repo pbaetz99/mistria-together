@@ -261,6 +261,24 @@ function mp_lab_role(_r) {
     return mt_role();
 }
 
+// Forced load past the Load list (guest-save gate, MpTitle.gml): back to the title, which then loads the _i-th newest save through
+// its enter_game (mp_lab_title_load). The MMAPI agent does not run on the title, so the result is in the mod log.
+function mp_lab_load_nth(_i) {
+    __mt_runtime().lab_load = _i;
+    mt_title_exit();
+    return "title, then save " + string(_i);
+}
+
+function mp_lab_title_load(_menu) {
+    var _i = __mt_runtime().lab_load;
+    __mt_runtime().lab_load = undefined;
+    var _path = Setup.save_manager.get_saves_ordered()[_i];
+    _menu.enter_game(LoadState.Load(Setup.save_manager.manifest.get(_path)));
+    mmapi_log_info(MT_MOD, "lab: forced load of " + _path + ", load sequence " + (LOAD_SEQUENCE.is_active() ? "started" : "not started")
+        + ", Load list " + string(Setup.load_menu_data.count()) + " of " + string(array_length(Setup.save_manager.get_saves_ordered())));
+    mmapi_log_flush(MT_MOD);
+}
+
 // Player position as location id and cell, for mp_lab_info on the other side.
 function mp_lab_where() {
     if !instance_exists(obj_ari) { return "no player"; }

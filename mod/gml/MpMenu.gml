@@ -393,6 +393,9 @@ function mt_modsave_data(_live = true) {
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
     var _host = (is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"]; // her guest save names its host for the title's notice (MpTitle.gml)
     if (_d.adopted && is_string(_host)) { _d.host = _host; }
+    var _wid = (mt_role() == "join") ? mp_world_id() : "";
+    if (_wid == "") { _wid = global[$ "mp_guest_wid"] ?? ""; }
+    if (_d.adopted && _wid != "") { _d.wid = _wid; } // the host's farm this guest save holds: the title starts it only for him (MpSaves)
     _d.hown = global.mp_hearts_migrate != true; // hearts per player: this save has its own (MpProgress.gml mp_prog_snap_hearts)
     return _d;
 }
@@ -412,6 +415,7 @@ function mt_modsave_load(_data) {
     // first join after the update replaces her own-farm backup with the host's world (MpMenu mt_hard_save).
     global.mp_world_adopted = mt_save_adopted(_data);
     global.mp_guest_host = is_struct(_data) && is_string(_data[$ "host"]) ? _data.host : undefined;
+    global.mp_guest_wid  = is_struct(_data) && is_string(_data[$ "wid"]) ? _data.wid : undefined;
     global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
@@ -1034,6 +1038,7 @@ function mt_on_menu_opened(_ctx) {
         global.mp_last_state = undefined;
         global.mp_world_adopted = false; // every load sets it again from its sidecar; New Game fires no game_loaded
         global.mp_guest_host = undefined;
+        global.mp_guest_wid  = undefined;
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         mp_pet_feed_load(undefined); // feed receipts belong to the save; New Game fires no game_loaded
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded

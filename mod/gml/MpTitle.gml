@@ -9,12 +9,15 @@
 #macro MT_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
 #macro MT_CLOG_DELAY        60   // "What's new": frames after the title is ready before the window opens (the clicks that skip the splash must be over)
 #macro MT_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
+#macro MT_GUEST_COPY_FRAMES 3600 // joiner in a guest save: frames (60 s) the connected host's world copy may take before she goes back to the title
 
 // Called when the title opens (mt_on_menu_opened). A fresh title is a fresh flow.
 function mt_title_attach(_menu) {
     var _rt = __mt_runtime();
     _rt.tflow = undefined;
     _rt.guest_out = undefined;
+    _rt.guest_wait = 0;
+    global.mp_copy_in = false; // set by the first world copy applied (MpDay.gml mp_day_on_world_applied)
     _rt.saves_all = undefined; // a new title has a new Setup with the full list
     mt_saves_filter_off(); // outside Join a farm the list holds no Co-op guest saves (MpSaves.gml)
     if (_menu == undefined || _menu[$ "canvas"] == undefined) {
@@ -189,6 +192,7 @@ function mt_title_tick(_menu) {
     var _rt = __mt_runtime();
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
+    if (_rt[$ "lab_load"] != undefined && !ANCHOR.popup_is_open()) { mp_lab_title_load(_menu); } // lab only (MpLab.gml mp_lab_load_nth)
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     _f.fc += 1;
@@ -501,6 +505,7 @@ function mt_title_host_verdict(_f) {
         var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
         if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
         _f.host_name = string(_s[$ "name"] ?? "");
+        _f.host_wid  = string(_s[$ "wid"] ?? ""); // his farm (save id, MpMarriage.gml mp_world_id): only her guest save of it starts
         return mp_partner_same(_s);
     }
     return undefined;
@@ -546,9 +551,10 @@ function mt_title_choose(_f) {
     mt_saves_filter_off(); // back from the host-only list (or a load that did not start); the joiner gets her guest saves back
     if (_f.role == "join" && !_f.started) {
         _f.started = true;
-        // Her newest save that already holds a host's world (Co-op guest); never her newest solo farm, which the copy would replace.
+        // Her newest save that holds this host's farm (Co-op guest, same farm id); never her newest solo farm, which the copy would replace,
+        // nor a guest save of another farm (12.12.2026: an old farm's save was played alone when the host's copy never came).
         // None: New Game (character creation, farm name locked to his), not Continue.
-        var _path = mt_saves_newest_guest();
+        var _path = mt_saves_newest_guest(_f[$ "host_wid"] ?? "");
         if (_path != undefined) {
             _f.picked = true;
             _f.stage  = "go";
@@ -641,9 +647,20 @@ function mt_guest_load_ok(_tag, _flow) {
     return _tag != "save_tag_guest" || (is_struct(_flow) && _flow[$ "role"] == "join");
 }
 
-// In the world: a guest save stays only in a join session.
-function mt_guest_stays(_adopted, _role) {
-    return _adopted != true || _role == "join";
+// In the world: a guest save stays only in a join session, and only while the connected host's world copy is in or still on its
+// way (_wait: frames in the world without one).
+function mt_guest_stays(_adopted, _role, _copy_in, _wait) {
+    if (_adopted != true) { return true; }
+    return _role == "join" && (_copy_in == true || _wait <= MT_GUEST_COPY_FRAMES);
+}
+
+// The first guest save (rows newest first, tags and farm ids at the same index) of the host's farm _wid; undefined if none or _wid is unknown.
+function mt_guest_pick(_rows, _tags, _wids, _wid) {
+    if (_wid == "") { return undefined; }
+    for (var _i = 0; _i < array_length(_rows); _i++) {
+        if (_tags[_i] == "save_tag_guest" && _wids[_i] == _wid) { return _rows[_i]; }
+    }
+    return undefined;
 }
 
 // The game's Continue loads the newest save of any kind (TitleMenu.gml:361); ours takes the newest of the list the title shows,
@@ -688,10 +705,14 @@ function mt_guest_popup(_host, _button, _cb) {
     return _p;
 }
 
-// Every frame (MpBoot): a guest save outside a join session (Solo, Host, version lock) shows the notice, then the title.
+// Every frame (MpBoot): a guest save outside a join session (Solo, Host, version lock) or without the host's world copy shows the
+// notice, then the title.
 function mt_guest_off_tick() {
     var _rt = __mt_runtime();
-    if (!instance_exists(obj_ari) || mt_guest_stays(global.mp_world_adopted, mt_role()) || _rt[$ "guest_out"] == true) { return; }
+    if (!instance_exists(obj_ari)) { return; }
+    var _copy = global[$ "mp_copy_in"] == true;
+    _rt.guest_wait = (_copy || mt_role() != "join") ? 0 : (_rt[$ "guest_wait"] ?? 0) + 1;
+    if (mt_guest_stays(global.mp_world_adopted, mt_role(), _copy, _rt.guest_wait) || _rt[$ "guest_out"] == true) { return; }
     if (mp_presence_blocked()) { return; }
     _rt.guest_out = true; // once; the title starts over (mt_title_attach)
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
@@ -700,11 +721,11 @@ function mt_guest_off_tick() {
 
 // Back to the title, her own progress saved first like the day-start save (MpDay.gml). A host who came back after all keeps her
 // in (the "can't reach" popup is closed then, which also runs this); a goodbye still counts as gone.
-// No save before the host's world is in (a New Game would become a solo farm), nor while a chest slot change waits for his ack
+// No save before this host's world copy is in (a New Game would become a solo farm, another farm's save would be written), nor while a chest slot change waits for his ack
 // (her bag and his chest would both hold the items, as in mp_chest_save_tick): then she keeps her last save, as on any quit.
 function mt_guest_leave() {
     if (mt_role() == "join" && mp_partner_connected() && !mp_presence_state().bye) { return; }
-    var _q = global.mp_ev_queue, _due = instance_exists(obj_ari) && global.mp_world_adopted == true;
+    var _q = global.mp_ev_queue, _due = instance_exists(obj_ari) && global.mp_world_adopted == true && global[$ "mp_copy_in"] == true;
     for (var _i = 0; _due && _i < array_length(_q); _i++) { if (_q[_i][$ "k"] == "cslot") { _due = false; } }
     if (_due) { mp_joiner_autosave(); }
     mt_title_exit();
