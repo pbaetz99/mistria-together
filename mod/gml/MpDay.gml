@@ -58,7 +58,8 @@ function mp_partner_lets_day_end() {
     var _p = global.mp_partner;
     if _p == undefined { return true; }
     if _p[$ "cal"] == undefined { return _p[$ "zz"] == true; }
-    return _p.cal > CALENDAR.time || (_p[$ "zz"] == true && _p.cal == CALENDAR.time);
+    if !(_p.cal > CALENDAR.time || (_p[$ "zz"] == true && _p.cal == CALENDAR.time)) { return false; }
+    return !(mp_joiner_active() && mp_eod_waiting_for_receipt(ANCHOR.get_menu(Menu.Eod), _p, CALENDAR.time, current_time()));
 }
 
 // Lock "Next Day" on the end-of-day screen until the partner sleeps too.
@@ -100,6 +101,7 @@ function mp_day_remember_host(_s) {
 }
 
 function mp_day_forget() {
+    mp_eod_reset();
     global.mp_host_cal    = undefined;
     global.mp_host_clk    = undefined;
     global.mp_synced_cal  = undefined;

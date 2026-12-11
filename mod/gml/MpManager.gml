@@ -175,6 +175,7 @@ function mp_tick() {
     mp_timed("npc", mp_npc_tick);
     mp_timed("write_state", mp_write_state);
     mp_timed("read_state", mp_read_state);
+    try { mp_eod_read(); } catch (_e) { mp_prog_err("eod_read", _e); }
     mp_timed("sleep_gate", mp_sleep_gate_tick);
     mp_timed("joiner_day", mp_joiner_day_tick);
 }
@@ -290,6 +291,7 @@ function mp_out_fill(_s) {
     struct_remove(_s, "pf");
     var _pf = mp_perf_due();
     if _pf != undefined { _s.pf = _pf; }
+    try { mp_eod_publish(_s); } catch (_e) { mp_prog_err("eod_publish", _e); }
     mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
 }
