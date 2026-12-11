@@ -12,7 +12,7 @@ public sealed record LegacyCopyResult(bool OldFolder, int Copied, int Pulled, in
 /// previous new one stays next to it as "name.pre-time". The age alone is not trusted: the game rewrites its config and its save files
 /// whenever it starts, so a 5.x start before the first round makes an untouched copy look newer than the 4.x change. The relay therefore
 /// remembers the content it last saw in sync (<see cref="StateFile"/>); a 4.x file that differs from that content, next to a new file
-/// that still has it, is a 4.x change the new side never made, and wins whatever the ages say. Nothing is ever deleted here, and logs
+/// that still has it, is a 4.x change the new side never made, and wins whatever the ages say. Run never deletes (only <see cref="DeleteOld"/> does), and logs
 /// are not copied. Runs only in the background, only while the game is closed; safe to run again.
 /// </summary>
 public static class LegacyModData
@@ -91,6 +91,70 @@ public static class LegacyModData
         if (dirty)
             WriteState(statePath, state);
         return new LegacyCopyResult(true, copied, pulled, failed);
+    }
+
+    /// <summary>
+    /// Step A (plan 2.3 point 3): removes the 4.x folder only when every file in it has a twin in the new folder with the same content or a
+    /// write time that is not older; its logs (*.log*) and half writes (.tmp) need none. Anything else, a link anywhere (the folder itself
+    /// included, on either side) or a file of unknown kind keeps the whole folder. True when it was removed. The caller makes sure the game is closed.
+    /// </summary>
+    public static bool DeleteOld(string dataRoot, Action<string>? log = null)
+    {
+        var modData = Path.Combine(dataRoot, "mod_data");
+        var oldDir = Path.Combine(modData, LegacyNames.ModDataFolder);
+        var newDir = Path.Combine(modData, NewFolder);
+        if (!Directory.Exists(oldDir) || IsLink(new DirectoryInfo(modData)) || IsLink(new DirectoryInfo(oldDir)) || IsLink(new DirectoryInfo(newDir)))
+            return false;
+        var pending = new Stack<string>([oldDir]);
+        while (pending.TryPop(out var dir))
+            foreach (var entry in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+            {
+                if (IsLink(entry))
+                    return Keep(log, $"{entry.FullName} is a link");
+                if (entry is DirectoryInfo sub)
+                {
+                    pending.Push(sub.FullName);
+                    continue;
+                }
+                var rel = Path.GetRelativePath(oldDir, entry.FullName);
+                if (rel.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (rel.StartsWith("logs" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                {
+                    if (!entry.Name.Contains(".log", StringComparison.OrdinalIgnoreCase))
+                        return Keep(log, $"{rel} is not a log");
+                    continue;
+                }
+                if (rel.StartsWith(LegacyNames.ModDataFolder + ".json", StringComparison.Ordinal))
+                    rel = NewFolder + rel[LegacyNames.ModDataFolder.Length..];
+                var twin = Path.Combine(newDir, rel);
+                if (!File.Exists(twin))
+                    return Keep(log, $"{rel} has no copy yet");
+                for (var at = twin; at.Length > newDir.Length; at = Path.GetDirectoryName(at)!) // a linked twin could be the old file itself
+                    if (IsLink(File.Exists(at) ? new FileInfo(at) : new DirectoryInfo(at)))
+                        return Keep(log, $"the copy of {rel} goes through a link");
+                if (File.GetLastWriteTimeUtc(entry.FullName) - File.GetLastWriteTimeUtc(twin) > Tolerance
+                    && (Hash(entry.FullName) is not { } mine || mine != Hash(twin)))
+                    return Keep(log, $"{rel} is newer than its copy");
+            }
+        try
+        {
+            Directory.Delete(oldDir, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Keep(log, ex.Message); // what is left still passes the same check next round
+        }
+        log?.Invoke("old 4.x mod data folder removed (every file had an up-to-date copy)");
+        return true;
+    }
+
+    static bool IsLink(FileSystemInfo info) => info.Exists && (info.LinkTarget is not null || info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+
+    static bool Keep(Action<string>? log, string why)
+    {
+        log?.Invoke($"old 4.x mod data folder kept: {why}");
+        return false;
     }
 
     static bool Remember(Dictionary<string, string> state, string rel, string? hash)
