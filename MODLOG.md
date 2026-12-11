@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.7 live (Update seq 21, release/5.5 dfe5763)
+
+Live 19:58–20:05 auf Wunsch des Nutzers: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.7-20261211-1958`; deploy --prod; Bündel seq 21, ID 04c39b2a…76b7f, 63 Dateien, Relay-Tests 760+18; Dienst neu (alt `.5.5.6.bak`); Proton-Paket seq 21 geprüft. Inhalt: Hoftiere draußen vom Host geführt (Hühner, Kühe, Schafe im Labor belegt, tests/lab/runs/2026-12-11-anim555.md). Grenze: Hochheben wirkt nur bei der Joinerin.
+
 ## 11.12.2026 – 5.5.7: Hoftiere draußen laufen bei beiden gleich (Zweig feat/animals-555 ab int/5.5.6)
 
 - Ursache: Jede Seite ließ die Tiere draußen mit eigener KI laufen (`AnimalFsm`), nur Kauf, Pflege und Glocke waren abgeglichen.
