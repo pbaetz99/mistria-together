@@ -8,10 +8,56 @@ Live 18:33–18:45: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5
 
 - `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
 
+## 11.12.2026 – Laborabnahme 5.5.6: Absturz beim Nachholen einer verpassten Szene (Zweig fix/556-lab ab int/5.5.6)
+
+Nicht gemergt. Fund im Labor 6 (a Host, b Joinerin), Fall W4: der Host spielte `post_earth_seal`, die Joinerin war in der Stadt. Beim Betreten der Farm startete die Szene bei ihr ueber den Spielausloeser, und ihr Spiel brach ab: `no such field "q"` in `MpIntro.gml:129`.
+- Ursache: `mp_scene_catchup_note` (`MpSceneCatchup.gml`) legte den Eintrag fuer die Nachhol-Szene ohne Feld `q` an. Der normale Anfragepfad (`mp_scene_request`) liest `_due.q`; ein GML-Struct kennt kein fehlendes Feld.
+- Fix: Eintrag mit `q: undefined`. Test: `tests/gml/scenecatchup.test.js` (ohne den Fix rot).
+- Geprueft: `tools/gmlcheck.sh` und `node --test tests/gml/*.test.js` gruen (11 Tests). Fall danach im Labor neu gespielt, Ergebnis im Bericht `tests/lab/runs/2026-12-11-abnahme-556.md`.
+
+## 11.12.2026 – Laborabnahme 5.5.6: Partner-Haustier erscheint nicht (Zweig fix/556-lab)
+
+- Fund im Labor 6: Im Haus sah keiner der beiden das Haustier der anderen. Diagnosebericht der Joinerin: `pet: type error, expected UserData, found <ip>`, tausendfach. Ursache: `mp_pet_remote` (`MpPet.gml`) rief `instance_exists` auf dem Ergebnis von `instance_find` auf; gibt es noch keine Puppe, ist das `undefined`, und `instance_exists(undefined)` wirft jedes Bild, die Puppe wird nie angelegt (und damit kein Streicheln).
+- Fix: wie `b770ad9` auf dem Zweig test/w1-w6-lab (dort gefunden, nach 5.5 nicht uebernommen): erst `instance_number(obj_mp_pet) > 0` pruefen. Kein Offline-Test: der Testlader (`tests/gml/gml.js`) liest dieses `if` ueber mehrere Zeilen nicht.
+
+## 11.12.2026 – Version 5.5.6 (int/5.5.6, Koop-Paket)
+
+Version 5.5.6 in mod/manifest.json, mod-ext/manifest.json, MT_VERSION; „What's new“ neu (6 Punkte, check-news OK). Inhalt: Port der Codex-Koop-Fixes (feat/port-coop), gemeinsames Aufwachen (fix/w10-wake-555), Karte/Pause/Host-Hinweis (fix/w12-ui-555), Museums-Belohnung und Fischfalle (fix/w11-rewards-555), dazu die 5.5.5-Review-Fixes. Offen vor Ausgabe: Labor zu zweit über alles.
+
+## 11.12.2026 – 5.5.5: Museumsbelohnung für beide, Fischfalle geteilt, Inventur der Tiere und Weltentitäten (Zweig fix/w11-rewards-555 ab int/5.5.5)
+
+Nichts gepusht oder hochgeladen. Aufträge W11 und W9 der Koop-Wunschliste.
+- W11: Schließt eine Spielerin einen Museumssatz ab, bekommt die andere dieselbe Belohnung (Kisten, Rollen, Kleidung), wenn ihre eigene Registrierung des Stücks den Satz schließt (`MpMuseum.gml`, `p_mu` trägt jetzt den Namen für den Hinweis). Teilfortschritt zahlt nichts, ein wiederholtes Ereignis zahlt nichts. Ein volles Gepäck legt den Rest vor ihre Füße, privat. Die anderen Meilensteinquellen (Ansehensstufen, Quests, Briefe) waren schon bei beiden; Siegel sind Weltfreischaltungen und zählen einmal. Inventar in `docs/entity-sync-inventur.md`.
+- W9: Fischfalle am Strand war nirgends abgeglichen (zwei Globals ohne Ereignis und ohne Weltkopie). Jetzt `p_ft` plus Weltkopie (`MpProgress.gml`). Die Inventur listet alle Entitätsarten mit Beleg; größte offene Lücke: Tiere draußen laufen je Seite eigen (begründet offen).
+- Prüfung: gmlcheck grün (42 Dateien). Labor 6 zu zweit: Museum 4 von 5 Stücken zahlt nichts, das fünfte legt der Partnerin Holzkiste und Kleidung vor die Füße (Gepäck voll), bei der Spenderin nichts auf dem Boden; Fischfalle A ködert, B sieht es nach 4 s, B leert, A sieht es; Weltkopie bei Wiederverbindung übernimmt den Stand. Labor 6 zurückgesetzt, keine Prozesse. Kein tests/gml auf der 5.5-Linie, die Offline-Tests liegen auf `fix/w11-rewards` (PROD 1).
+## 11.12.2026 – W12 Kartenname, W13 Pause, W7 Host-Hinweis auf 5.5 (Zweig fix/w12-ui-555 ab int/5.5.5, Labor 10)
+
+- W12 (`MpMap.gml`): Namensplatte mit der Maus ueber den Symbolen der Dorfbewohner, des Haustiers, der Kinder und der eigenen Figur (`mp_map_names`, gefunden ueber das Sprite des Symbols; unbekannte Dorfbewohner teilen das Fragezeichen und bleiben ohne Namen). Nur in einer Koop-Sitzung (wie ihr Marker), kein Hover am Pad (das Spiel hat keinen Pad-Cursor). `mp_map_plate` aus dem Marker herausgezogen.
+- W13 (`MpPause.gml`, neu): Oeffnet der Host sein Buch (Esc, Inventar, Karte; nicht in Szene), sendet er `pz`; die Joinerin setzt das Menue-Pausenflag, solange es gilt (nicht in Szene, Tagesende, Bett), der HUD-Punkt zeigt "<Name> paused the game". Ihr eigenes Menue pausiert nur ihre Figur (das Spiel koppelt die Figur an `PAUSE_STATUS`), nichts Gemeinsames; ihr Flag geht bei Ende der Pause, Verbindungsverlust oder Rolle aus zurueck, ausser ein eigenes pausierendes Menue ist offen. Labor-Probe `mp_lab_pause`.
+- W7: auf 5.5 gibt es keine `mt_rule`. Host-Einstellungen laufen ueber Konfig-Schluessel plus Statusfeld der Partnerin (`nsy`, `cha` von port555) und den Weltfakt (`ext_test`). host: Dorfbewohner synchron (`npc_sync3`), Truhen ueberall (`chests_anywhere`, port555), DLC/Erweiterung (`ext_test`). lokal: `show_status`, `title_art`, `sync_interval`, `port`, `host_ip`, `join_code`, `steam2`, `diag_reports`; Labor: `sync_world`, `instance`. Bei der Joinerin steht jetzt unter den Host-Zeilen "Set by the host. Only they can change these." (eine Notiz; die Zeile fuer Truhen ueberall bekommt sie, sobald port555 gemergt ist). Nicht gebaut: eine Regeltabelle (die gibt es erst mit der Lobby auf PROD 1).
+- Tests: `tests/gml` neu auf 5.5 (nur `gml.js`, `pause.test.js`, `mapnames.test.js`, 9 gruen), `gmlcheck.sh` gruen. Labor 10 (a Host, b Joinerin, Relay i555): Host-Esc -> b `pz` true, Flag, Punkt "pause"; Host zu -> frei; Esc der Joinerin -> Host unberuehrt; Host-Esc bei ihrem offenen Menue und Schliessen -> Flag bleibt bis sie schliesst. Karte: Name "Celine" beim Ueberfahren, unbekannter Dorfbewohner ohne Platte. Fotos `docs/stab55/w12-555-*.png`. Labor per `restore.sh 10` zurueckgesetzt.
+- Offen: Co-op-Tab zeigt die Notiz heute doppelt unter der Dorfbewohner-Zeile (bis die Truhen-Zeile da ist); Platte am oberen Kartenrand wird vom Seitenpfeil verdeckt.
 ## 11.12.2026 – 5.5.5 Review-Fixes (fix/555-review)
 
 - Linux-Setup: `--no-ext` schreibt jetzt die Marke `update/no-ext` (sonst entfernt), und ein altes Erweiterungs-Journal `update/ext.json` wird gelöscht, wie in Setup.ps1. Vorher baute das Relay die Erweiterung trotz `--no-ext` ein, und ein offenes Journal konnte den Setup-Einbau zurückrollen.
 - Relay: Ein fehlgeschlagener Erweiterungs-Einbau wird nach der Wartezeit erneut versucht statt erst beim nächsten Relay-Start; beim Aufgeben steht ein Hinweis auf Setup im Log. Relay-Tests 760 + 18 grün.
+## 11.12.2026 – W10: beide wachen gleichzeitig auf (Zweig fix/w10-wake-555 ab int/5.5.5, Labor 8)
+
+- Ursache: Jedes Spiel läuft nach „Next Day“ seine eigene Kette (Renown-Ablauf, Umbenennen-Fenster, Kalender) bis `EodMenu.end_sequence` (neuer Tag, Speichern, Aufwachen). Der Host spielt wegen seiner Verkäufe den Renown-Ablauf, die Joinerin nicht (ihr Behälter war leer) oder wer die Zusammenfassung überspringt ist früher durch. Das Tor am Knopf („Waiting for …“) gilt nur bis zum Tippen, danach liefen die Ketten ungebremst auseinander.
+- Behoben (`MpDay.gml`): `end_sequence` des Menüs wird beim ersten Bild der Endseite überschrieben (`mp_eod_end_hook`). Wer zuerst am Ketten-Ende ist und dessen Partner noch schläft (zz, gleicher Tag), wartet auf schwarzem Bild mit „Waiting for …“, bis der Partner dasselbe Ende meldet (`ew` im Zustand, `MpManager.gml`) oder schon im neuen Tag ist, höchstens 180 s (`MP_EOD_HOLD_MS`). Ohne Partner, getrennt oder allein läuft es sofort durch. Der Wartebildschirm wird auch freigegeben, wenn das Menü anders schließt.
+- Labor 8 (zwei echte Spiele, Host mit 10 Holz im Behälter): b tippt sofort, a liest die Zusammenfassung. b wartete 36 s mit „Waiting for Ari…“ (Protokoll `[MT] night: …`), danach beide `zz` aus und neuer Tag in derselben Sekunde (307,0 s im Messprotokoll). Labor zurückgesetzt, keine Prozesse.
+- Review (code-reviewer): keine KRITISCH/HOCH; MITTEL 1 (Wartebild bei Menü-Ende ohne Freigabe) behoben, nicht neu im Labor gespielt; MITTEL 2 (AFK-Partner hält 180 s) bewusst so.
+- W8 (Tageszusammenfassung gleich): der Host-Beleg (PROD 1 `24deae6`) kommt über den Port von `port555`. Hinzukommt eine Zeile, die bei PROD 1 fehlte: nach `build_receipt` muss die Seite bei der Joinerin geöffnet werden (`receipt_backplate.set_enabled(g != 0 || r != 0)`), sonst bleibt sie zu, während sie beim Host bei einem Verkauf von selbst aufgeht (PROD 1 `79f76b6`, im Labor gesehen: Joinerin zeigt die Host-Zeilen mit offener Seite). Der Renown-Ablauf beim „Next Day“ bleibt beim Host (die Joinerin bekommt keine Renown aus dem Host-Verkauf).
+- Offen: kein Offline-Test auf 5.5 (`tests/gml` fehlt dort); auf PROD 1 stehen 4 Tests (`daywake.test.js`, WIP-Zweig `fix/w10-wake`).
+## 11.12.2026 – 5.5.5: Koop-Fixes von Codex (PROD-1-Linie) übernommen (Zweig feat/port-coop ab int/5.5.5 0a5e02d)
+
+Je ein Commit je Codex-Commit, Inhalt sinngemäß auf den 5.5-Stand (Relay-Netz über out.json/remote.json, keine Lobby, kein tests/gml). Nichts gepusht oder hochgeladen.
+- W1 Werkzeuggeräusche (2ef24ac): `MpToolSound.gml`, Feld `snd` in out.json. W2 NPC flüssig (4ce9234): Proben mit Zeitstempel, Innenräume über `di`. W3 (d10fe6a): blockierte Szenenplätze verstecken die Partnerin statt sie zu teleportieren; Partner-Haustier als Puppe (`MpPet.gml`, `obj_mp_pet.gml`).
+- W4/W5 (bb75396, 60aa2ea): Lern-Quests `jos_cooking_class`, `crafting_tutorial` je Spielerin, Belohnungsszenen zählen erst nach eigenem Abschluss, fünf Szenen werden nachgeholt (`MpSceneCatchup.gml`, Ereignis `scene_done`). Festival-Quests bleiben bei der Spielerin auch über die Weltkopie.
+- W6 (205ced0): Host-Schalter "Allow chests anywhere" im Co-op-Menü, Konfigschlüssel `chests_anywhere`, Joinerin folgt dem Feld `cha` des Hosts (fehlt es: an). W8 (24deae6): Tagesbeleg des Hosts auf der Zusammenfassung der Joinerin, Prüfung der Netzdaten lokal statt über MpFarmhand. Tierpension (3707a2b) mit der 5.5-Adoptionsregel (`apend`). Haustier streicheln (5546ad3).
+- Ausgelassen: Füttern fremder Haustiere (d947fdd), es braucht die Speicherplatz-Dateien und Prüfer der v6-Linie (MpSaveSlot, mt_fh_*).
+- Laborfund: das Makro `obj_mp_pet` fehlte (gilt auch für die PROD-1-Linie), "installer failed" je Bild; behoben. Review: ein Fund (Feld `h` ungeprüft) behoben.
+- Prüfung: gmlcheck grün (46 Dateien), Baukasten-Selbsttest 172/0, Relay unberührt. Labor 4: Geräusch a nach b, Haustier-Puppe bei b sichtbar, kein Fehler im Log. Nicht live geprüft: W2 bis W8 einzeln.
 
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 

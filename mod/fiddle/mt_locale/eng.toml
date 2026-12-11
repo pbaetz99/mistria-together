@@ -1,6 +1,10 @@
 # Multiplayer - English.
 #
 # This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/mt_locale/<lang>.toml and translate the right-hand values.
+
+pet_feed_wait          = "Treat offered. Waiting for your partner's game."
+pet_feed_ok            = "Your partner's pet ate the treat."
+pet_feed_back          = "The pet couldn't eat the treat. It was returned to you."
 # <lang> is the game's language code: eng, spa, fra, jpn, kor, rus, zh-Hans,
 # zh-Hant, or any language code a mod has registered.
 #
@@ -23,6 +27,7 @@ row_steam_off          = "Get Steam invites"
 row_invite_friend      = "Invite a Steam friend"
 row_show_status        = "Show partner status"
 row_npc_sync           = "Sync villagers"
+row_chests_anywhere    = "Allow chests anywhere"
 row_ext_test           = "Extension (test)"
 row_port               = "Port"
 row_interval           = "Sync interval"
@@ -45,6 +50,7 @@ note_hard_save         = "A backup of your own farm is saved before you join."
 # Under "Sync villagers": the host's note, then the joiner's (only the host can switch it)
 note_npc_sync          = "New: villagers do the same on both screens."
 note_npc_sync_join     = "New: only the host can change this."
+lobby_rules_locked     = "Set by the host. Only they can change these."
 note_ext_test          = "Test only. Off by default."
 note_ext_test_join     = "Test only: the host decides."
 note_ext_test_missing  = "Needs the extension package (see the guide)."
@@ -99,8 +105,8 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "What's new in {}"
-news_for               = "5.5.5"
-news_text              = "- The title screen fits wide monitors (21:9, 32:9).\n- The extension package now comes with every install and update.\n- A letter's purse pays once.\n- Crafting from a shared chest at the same time no longer duplicates items.\n- Steam stays connected on the title screen."
+news_for               = "5.5.6"
+news_text              = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- Pet and feed your partner's pet."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
@@ -118,6 +124,9 @@ gift_received          = "{} gave you a gift!"
 
 # Toast when the other player turns in a quest and you get the same rewards ({} = their name)
 quest_loot             = "{} finished a quest. You get the rewards too!"
+
+# Toast when the other player completes a museum set: you get its reward too ({} = their name)
+museum_loot            = "{} completed a museum set. You get the reward too!"
 
 # Toasts when the other player takes on, moves on or finishes a shared quest ({} = their name, then the quest's name)
 quest_partner_start    = "{} took on a quest: {}"
@@ -195,6 +204,7 @@ ind_look               = "Looking for the farm..."
 ind_error              = "Can't connect"
 ind_bed                = "{} is waiting in bed"
 ind_scene              = "{} is in a cutscene"
+ind_pause              = "{} paused the game"
 # Toasts when the other player changes the house or the farm ({} = their name)
 house_upgraded         = "{} upgraded the house."
 house_upper            = "{} built the upper floor."
@@ -269,5 +279,6 @@ port          = "Port"
 sync_world    = "Sync world (Join)"
 sync_interval = "Sync interval (frames)"
 npc_sync3     = "Sync villagers"
+chests_anywhere = "Allow chests anywhere"
 ext_test      = "Extension (test)"
 diag_reports  = "Send diagnostic reports"

@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "5.5.5"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.6"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -67,9 +67,11 @@ function mt_frame() {
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
     mt_menu_redraw_tick();
+    try { mp_pause_tick(); } catch (_pe) { show_debug_message("[MT] pause tick failed: " + string(_pe)); try { mp_pause_release(); } catch (_pe2) {} } // the host's Esc menu pauses her too (MpPause.gml); also with the role off, to give the flag back
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
-    if (mt_role() == "off") { mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    if (mt_role() == "off") { mp_pet_clear(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    mp_tool_sound_install();
     mp_alive_tick(); // MpInvite.gml: keeps the relay's Steam up on the title screen (it let go after 90 s there)
 
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
@@ -146,6 +148,8 @@ function mt_register_callbacks() {
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
+    mmapi_on("save.game_loaded", mp_pet_feed_on_load);
+    mmapi_on("save.game_saving", mp_pet_feed_on_save);
     mmapi_register(mt_install);
     mp_lab_register();
 }

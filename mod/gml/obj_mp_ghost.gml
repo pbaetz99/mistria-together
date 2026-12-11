@@ -128,6 +128,8 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         if self.mp_pair != undefined && instance_exists(obj_ari) {
             // shared scene: walk beside the local player and copy its facing and pose
             var _po = mp_pair_offset(self);
+            self.visible = _po != undefined;
+            if _po == undefined { return; }
             var px = obj_ari.x + _po.x;
             var py = obj_ari.y + _po.y;
             moved = abs(px - ox) > 0.5 || abs(py - oy) > 0.5; // against last frame, not the buffered real position (else Walk forever)
@@ -138,6 +140,8 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             play_anim = obj_ari.par.base_animation();
         } else {
             self.mp_pair_off = undefined;
+            self.mp_pair_ax = undefined;
+            self.mp_pair_ay = undefined;
         }
         self.depth = get_instance_depth(self.y);
 

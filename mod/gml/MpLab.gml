@@ -454,6 +454,13 @@ function mp_lab_museum_donate() {
     return _types;
 }
 
+// Fish trap (obj_fish_trap.gml): _rarity "common"/"uncommon"/"rare" baits it now, "clear" empties it, "" only reads.
+function mp_lab_ftrap(_rarity = "") {
+    if _rarity == "clear" { FISH_TRAP_RARITY = undefined; FISH_TRAP_TIMESTAMP = undefined; }
+    else if _rarity != "" { FISH_TRAP_RARITY = _rarity; FISH_TRAP_TIMESTAMP = CALENDAR.time; }
+    return { r: FISH_TRAP_RARITY, t: FISH_TRAP_TIMESTAMP };
+}
+
 // Seal offering storage _seal ("water", "earth", ...): add _count of _name as an offer does (obj_seal_tablet.gml:79); 0 reads.
 function mp_lab_seal(_seal, _name, _count) {
     var _inv = SEAL_INVENTORIES[string_to_seal(_seal)];
@@ -1290,6 +1297,12 @@ function mp_lab_clk_frame(_c, _dt_us) {
     else { _c.fmax = max(_c.fmax, _d); }
 }
 
+// W13: the pause state of this player and what the partner says (MpPause.gml).
+function mp_lab_pause() {
+    var _p = global[$ "mp_partner"];
+    return { ps: PAUSE_STATUS, held: global[$ "mp_pz_held"] == true, host_menu: mp_pause_host_menu(), partner_pz: is_struct(_p) ? _p[$ "pz"] : undefined, kind: mp_indicator_kind(), clk: CLOCK.time, stopped: CLOCK[$ "time_stopped"] };
+}
+
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
 // Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
 // max cost of each periodic job (mp_job_done names) since the previous call.
@@ -1653,6 +1666,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
         mmapi_debug_register_fn("mp_lab_board", mp_lab_board, { description: "request board menu: open / list / pick <quest>" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
+        mmapi_debug_register_fn("mp_lab_ftrap", mp_lab_ftrap, { description: "fish trap: rarity baits, clear empties, empty arg reads" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
         mmapi_debug_register_fn("mp_lab_seal_offer", mp_lab_seal_offer, { description: "offer at the seal tablet here (lab)" });
@@ -1708,6 +1722,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
+        mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
         mmapi_debug_register_fn("mp_lab_diag", mp_lab_diag, { description: "diag report state" });
