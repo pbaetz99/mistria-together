@@ -55,6 +55,10 @@ cp "$DIST/relay-linux/mt-relay" "$LIN/"
 cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
+# cp -a only adds: a dist/ left from an older build keeps files the mod no longer has (rel550, 11.12.2026: 3 stale .gml, MOMI skipped the mod on duplicate functions). Stop instead of shipping them.
+for d in "$WIN" "$LIN" "$DIST"; do
+  diff -rq "$ROOT/mod" "$d/Multiplayer" >&2 || { echo "Reste von einem älteren Bau in $d/Multiplayer: dist/ erst entfernen und neu bauen" >&2; exit 1; }
+done
 # Names that must not ship (plan: plans/rename-mistria-together.md): only the legacy strings of the update bridge may be inside the binaries.
 "$ROOT/tools/check-names.sh" binary "$WIN/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe" "$LIN/mt-relay" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll  # single-file bundles are compressed: the dlls are the real check
 # The texts and file names inside the package folders (docs, scripts, mod) too, not only the binaries.
