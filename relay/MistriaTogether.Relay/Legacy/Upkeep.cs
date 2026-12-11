@@ -6,11 +6,12 @@ namespace MistriaTogether.Relay.Legacy;
 /// The background work of the rename release, never on the start path (plan: plans/rename-mistria-together.md, 3.3): copies the 4.x mod data,
 /// and, once the game has been closed for 20 s and no install is going on, either prepares the rename of a relay that still runs under a
 /// 4.x file name, or (under the new name) bends back autostart links that point to an old exe and, if started the plain way (not after an
-/// update restart or the rename handover), then deletes the old exe files. Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
+/// update restart or the rename handover), then deletes the old exe files and, with none left, the 4.x mod data folder (step A). Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
 /// </summary>
 public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, string exePath, bool plainStart, IAutostart? autostart, SelfRename? rename,
-    Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null)
+    Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null, Func<string?>? modVersion = null)
 {
+    public const string LinuxService = "mistria-relay-svc"; // tools/linux/common.sh RELAY_BIN
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), CopyEvery = TimeSpan.FromMinutes(1), CareEvery = TimeSpan.FromMinutes(5);
     readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[MT] " + text));
@@ -75,7 +76,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         {
             _copiedOnce = true;
             _nextCopy = now + CopyEvery;
-            Guarded("copy of the 4.x mod data", () => _copy = LegacyModData.Run(Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName, _clock, _log));
+            Guarded("copy of the 4.x mod data", () => _copy = LegacyModData.Run(DataRoot(), _clock, _log));
         }
         if (now - _closedSince < UpdateService.GameClosedFor || now - _startedAt < UpdateService.RelayAge)
             return;
@@ -84,10 +85,21 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             var family = RelayExeNames.Of(exePath);
             if (family == RelayExeNames.Old && rename is not null)
                 Guarded("rename", () => RenameReady = rename.Prepare(exePath));
-            else if (family == RelayExeNames.New && autostart is not null && now >= _nextCare)
+            else if ((family == RelayExeNames.New || Path.GetFileName(exePath) == LinuxService) && now >= _nextCare) // never under "dotnet"
             {
                 _nextCare = now + CareEvery;
-                Guarded("care", Care);
+                var exesBefore = OldExeLeft();
+                if (family == RelayExeNames.New && autostart is not null)
+                    Guarded("care", Care);
+                // Step A: no 4.x relay next to us (and none removed just now, an old Setup.bat may have put it back with its mod),
+                // a mod from the rename on (5.5) installed, and a fresh copy round that had nothing left to take.
+                if (plainStart && !exesBefore && !OldExeLeft() && Renamed(modVersion?.Invoke()))
+                    Guarded("removal of the 4.x mod data", () =>
+                    {
+                        _copy = LegacyModData.Run(DataRoot(), _clock, _log);
+                        if (_copy is { Copied: 0, Pulled: 0, Failed: 0 })
+                            LegacyModData.DeleteOld(DataRoot(), _log);
+                    });
             }
         }
     }
@@ -103,6 +115,17 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         var old = RelayExeNames.Old.In(Path.GetDirectoryName(exePath)!);
         var full = RelayExeNames.FullPath(path);
         return full is not null && (full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The mod writes to the new folder from 5.5.0 on; everything before (up to 5.2.0-beta4.x, the "4.x" of the plan) uses the old one.</summary>
+    static bool Renamed(string? mod) => Version.TryParse(mod?.Split('-')[0], out var v) && v >= new Version(5, 5);
+
+    string DataRoot() => Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName;
+
+    bool OldExeLeft()
+    {
+        var old = RelayExeNames.Old.In(Path.GetDirectoryName(exePath) ?? "");
+        return File.Exists(old.Main) || File.Exists(old.Windowed);
     }
 
     /// <summary>A leftover link to an old exe is the trace of an old Setup.bat or of a hand setup: the old relay would start next to this one. False when our exe is not there.</summary>
@@ -158,7 +181,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     void Report()
     {
         var family = RelayExeNames.Of(exePath) == RelayExeNames.Old ? "old" : "new";
-        var oldFolder = Directory.Exists(Path.Combine(Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName, "mod_data", LegacyNames.ModDataFolder));
+        var oldFolder = Directory.Exists(Path.Combine(DataRoot(), "mod_data", LegacyNames.ModDataFolder));
         var text = $"exe={family} old_folder={(oldFolder ? "yes" : "no")} in_sync={(_copy is null ? "unknown" : _copy.InSync ? "yes" : "no")} rename_tries={rename?.Attempts ?? 0} relinked={_relinked}";
         if (text == _lastNote)
             return;

@@ -33,6 +33,15 @@ if ((INIT)); then
 fi
 
 [[ -f "$KEY" ]] || die "kein Signierschlüssel unter $KEY (einmalig: tools/publish-update.sh --init)"
+# Schritt A (plans/rename-mistria-together.md 3.5): das Bündel trägt nur noch relay/mt-relay.exe, ein 4.x-Relay lehnt es ganz ab.
+# Darum nur veröffentlichen, wenn ihr Relay zuletzt als 5.5.x unter dem neuen Exe-Namen gemeldet hat (relay_state im Diagnose-Ordner
+# des Hosts). Ein --out-Testbündel geht an niemanden und braucht den Beleg nicht.
+if [[ -z "$OUT" ]]; then
+  STATE="$(ls -1 "$MP_DIR/diag_reports/"*-joiner-relay_state*.json 2>/dev/null | LC_ALL=C sort | tail -n 1 || true)"
+  [[ -n "$STATE" ]] && python3 -I -c 'import json,sys;sys.exit(0 if str(json.load(open(sys.argv[1])).get("sum","")).startswith("exe=new ") else 1)' "$STATE" \
+    || die "Schritt A: kein Beleg, dass ihr Relay schon mt-relay.exe ist (${STATE:-kein relay_state-Bericht in $MP_DIR/diag_reports}). Einmal verbinden, Diagnose an lassen, dann erneut."
+  echo "Schritt A: ihr Relay meldete zuletzt mt-relay.exe ($(basename "$STATE"))."
+fi
 git -C "$ROOT" ls-files --error-unmatch relay/MistriaTogether.Relay/Update/update-public.key >/dev/null 2>&1 \
   || die "update-public.key ist nicht eingecheckt (tools/publish-update.sh --init, dann einchecken)"
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || die "Arbeitsbaum nicht sauber, erst committen"
@@ -77,7 +86,7 @@ RELAY="$DIST/relay-linux/mt-relay"
 "$RELAY" update-pack --key "$KEY" --mod "$STAGE" --relay "$DIST/relay-windows/mt-relay.exe" \
   --relay-windowed "$DIST/relay-windows-fenster/mt-relay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
   --momi-version "$MOMI_VER" --momi-file "$MOMI_FILE" --momi-url "$MOMI_URL" --momi-sha256 "$MOMI_SHA" \
-  --out "$BUNDLE" "${DRY[@]}" >/dev/null
+  --out "$BUNDLE" --new-names "${DRY[@]}" >/dev/null
 # Names that must not ship: the mod files that went into the bundle, and the bundle itself (the legacy bundle keys are the only allowed strings).
 "$ROOT/tools/check-names.sh" text --tree "$STAGE"
 "$ROOT/tools/check-names.sh" names --tree "$STAGE"

@@ -274,7 +274,8 @@ static class Program
     {
         IAutostart? autostart = OperatingSystem.IsWindows() ? new WindowsAutostart() : null;
         var rename = autostart is null ? null : new SelfRename(kit.Store, autostart);
-        var upkeep = new Upkeep(mpDir, kit.Store, new GameProbe(mpDir, () => GameLocator.Find(gameDir)), exe ?? "", plainStart, autostart, rename, note: diag.ReportState);
+        var upkeep = new Upkeep(mpDir, kit.Store, new GameProbe(mpDir, () => GameLocator.Find(gameDir)), exe ?? "", plainStart, autostart, rename, note: diag.ReportState,
+            modVersion: () => GameLocator.Find(gameDir) is { } game ? UpdateInstaller.ModVersionOf(game) : null);
         return (upkeep, rename);
     }
 
