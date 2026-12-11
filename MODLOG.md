@@ -1,5 +1,15 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5: Koop-Fixes von Codex (PROD-1-Linie) übernommen (Zweig feat/port-coop ab int/5.5.5 0a5e02d)
+
+Je ein Commit je Codex-Commit, Inhalt sinngemäß auf den 5.5-Stand (Relay-Netz über out.json/remote.json, keine Lobby, kein tests/gml). Nichts gepusht oder hochgeladen.
+- W1 Werkzeuggeräusche (2ef24ac): `MpToolSound.gml`, Feld `snd` in out.json. W2 NPC flüssig (4ce9234): Proben mit Zeitstempel, Innenräume über `di`. W3 (d10fe6a): blockierte Szenenplätze verstecken die Partnerin statt sie zu teleportieren; Partner-Haustier als Puppe (`MpPet.gml`, `obj_mp_pet.gml`).
+- W4/W5 (bb75396, 60aa2ea): Lern-Quests `jos_cooking_class`, `crafting_tutorial` je Spielerin, Belohnungsszenen zählen erst nach eigenem Abschluss, fünf Szenen werden nachgeholt (`MpSceneCatchup.gml`, Ereignis `scene_done`). Festival-Quests bleiben bei der Spielerin auch über die Weltkopie.
+- W6 (205ced0): Host-Schalter "Allow chests anywhere" im Co-op-Menü, Konfigschlüssel `chests_anywhere`, Joinerin folgt dem Feld `cha` des Hosts (fehlt es: an). W8 (24deae6): Tagesbeleg des Hosts auf der Zusammenfassung der Joinerin, Prüfung der Netzdaten lokal statt über MpFarmhand. Tierpension (3707a2b) mit der 5.5-Adoptionsregel (`apend`). Haustier streicheln (5546ad3).
+- Ausgelassen: Füttern fremder Haustiere (d947fdd), es braucht die Speicherplatz-Dateien und Prüfer der v6-Linie (MpSaveSlot, mt_fh_*).
+- Laborfund: das Makro `obj_mp_pet` fehlte (gilt auch für die PROD-1-Linie), "installer failed" je Bild; behoben. Review: ein Fund (Feld `h` ungeprüft) behoben.
+- Prüfung: gmlcheck grün (46 Dateien), Baukasten-Selbsttest 172/0, Relay unberührt. Labor 4: Geräusch a nach b, Haustier-Puppe bei b sichtbar, kein Fehler im Log. Nicht live geprüft: W2 bis W8 einzeln.
+
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 
 Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
