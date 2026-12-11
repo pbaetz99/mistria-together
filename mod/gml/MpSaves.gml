@@ -47,16 +47,27 @@ function mt_saves_filter_on(_only) {
 }
 
 // A save deleted in the filtered list is gone from disk but still in the full one: those rows are dropped here.
+// Outside the joiner's Co-op flow the list then drops her Co-op guest saves again (MpTitle.gml mt_saves_visible).
 function mt_saves_filter_off() {
     var _rt  = __mt_runtime();
     var _all = _rt[$ "saves_all"];
-    if (_all == undefined) { return; }
-    _rt.saves_all = undefined;
-    var _list = List();
-    for (var _i = 0; _i < _all.count(); _i++) {
-        if (file_exists(_all.get(_i).path)) { _list.push(_all.get(_i)); }
+    if (_all != undefined) {
+        _rt.saves_all = undefined;
+        var _list = List();
+        for (var _i = 0; _i < _all.count(); _i++) {
+            if (file_exists(_all.get(_i).path)) { _list.push(_all.get(_i)); }
+        }
+        Setup.load_menu_data = _list;
     }
-    Setup.load_menu_data = _list;
+    var _f = _rt[$ "tflow"];
+    if (is_struct(_f) && _f.role == "join") { return; }
+    var _rows = [], _tags = [], _cache = {};
+    for (var _j = 0; _j < Setup.load_menu_data.count(); _j++) {
+        array_push(_rows, Setup.load_menu_data.get(_j));
+        array_push(_tags, mt_save_tag(_rows[_j], _cache));
+    }
+    var _keep = mt_saves_visible(_rows, _tags, false);
+    if (array_length(_keep) < array_length(_rows)) { mt_saves_filter_on(_keep); }
 }
 
 // Rows are scroller.root.children[i] in the order of Setup.load_menu_data (LoadMenu.gml:40-60). The tag hangs on the name

@@ -1,0 +1,43 @@
+// Offline test of the guest-save rule in mod/gml/MpTitle.gml (user 12.12.2026): her copy of the host's farm is played only with him.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { load, plain } = require('./gml');
+
+const FILE = path.join(__dirname, '../../mod/gml/MpTitle.gml');
+const g = load(FILE, {}, ['mt_saves_visible', 'mt_guest_load_ok', 'mt_guest_stays']);
+
+const rows = [{ n: 'guest new' }, { n: 'solo' }, { n: 'host' }, { n: 'guest old' }];
+const tags = ['save_tag_guest', undefined, 'save_tag_host', 'save_tag_guest'];
+
+test('outside Join a farm the list has no guest saves, newest first', () => {
+    assert.deepEqual(plain(g.mt_saves_visible(rows, tags, false)).map((r) => r.n), ['solo', 'host']);
+});
+
+test('Continue takes the newest solo farm when the newest save is a guest save', () => {
+    assert.equal(g.mt_saves_visible(rows, tags, false)[0].n, 'solo');
+});
+
+test('only guest saves: nothing to continue', () => {
+    assert.equal(g.mt_saves_visible([rows[0]], [tags[0]], false).length, 0);
+});
+
+test('Join a farm sees every save', () => {
+    assert.equal(g.mt_saves_visible(rows, tags, true).length, 4);
+});
+
+test('a guest save loads only in the joiner flow', () => {
+    assert.equal(g.mt_guest_load_ok('save_tag_guest', undefined), false);
+    assert.equal(g.mt_guest_load_ok('save_tag_guest', { role: 'host' }), false);
+    assert.equal(g.mt_guest_load_ok('save_tag_guest', { role: 'join' }), true);
+    assert.equal(g.mt_guest_load_ok(undefined, undefined), true);
+    assert.equal(g.mt_guest_load_ok('save_tag_host', undefined), true);
+});
+
+test('in the world a guest save without a join session goes back to the title', () => {
+    assert.equal(g.mt_guest_stays(true, 'off'), false);
+    assert.equal(g.mt_guest_stays(true, 'host'), false);
+    assert.equal(g.mt_guest_stays(true, 'join'), true);
+    assert.equal(g.mt_guest_stays(false, 'off'), true);
+});

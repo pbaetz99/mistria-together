@@ -120,9 +120,11 @@ quit_close             = "Close farm"
 quit_keep              = "Keep open"
 closed_title           = "{} closed the farm."
 gone_title             = "Can't reach {}'s farm anymore."
-closed_body            = "You can keep playing on your own."
+closed_body            = "Your progress is saved. Join again to keep playing."
 closed_back            = "Back to title"
-closed_alone           = "Keep playing alone"
+# Her copy of the host's farm, loaded or left without him ({} = the host's name, twice)
+guest_farm_title       = "This is {}'s co-op farm."
+guest_farm_body        = "Join {} to play it."
 
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
