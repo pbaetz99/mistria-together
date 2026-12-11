@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Andere Mod-Version spielt nicht mit
+
+Nutzerwunsch: Bei unterschiedlicher Mod-Version kein gemeinsames Spiel. `mp_partner_same` (MpExt.gml) prüft jetzt Erweiterung **und** `mver`; dieselbe Sperre wie bei anderer Erweiterung: Joinerin bekommt den Hinweis „Your mod or game version doesn't match…“, verlässt die Sitzung und spielt allein weiter; der Host ignoriert ihren Zustand und schickt keine Weltkopie. Auf dem Titel nimmt sie keine Weltkopie an. Das Relay verbindet weiter, damit Updates (Host-Weg) bei ihr ankommen. Offline-Test `tests/gml/versionlock.test.js`. Gemischte Versionen (hpp-Rückfall bei den Herzen) spielen damit nicht mehr zusammen.
+
 ## 11.12.2026 – Version 5.5.8
 
 Enthält: Herzen je Spielerin (feat/hearts-558), Schritt A neue Pfadnamen im Bündel und Altordner-Bereinigung (feat/step-a-558), Updates von GitHub-Releases (feat/gh-update-558), Update-Fortschritt im Spiel und auf dem Titel (Port Codex feat/update-door, fix/558-update-line), Hoftiere Absetzen/Spielzeug/Host-Uhr (feat/animals2-558), Codex-Fixes Fischfalle über Host (fix/w9-fishtrap-collect) und Pausenfreigabe (fix/w12-pause-release-556).

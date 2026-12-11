@@ -497,7 +497,7 @@ function mt_title_host_verdict(_f) {
         var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
         if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
         _f.host_name = string(_s[$ "name"] ?? "");
-        return mp_ext_same(string(_s[$ "ext"] ?? ""));
+        return mp_partner_same(_s);
     }
     return undefined;
 }
@@ -521,7 +521,7 @@ function mt_title_world_tick(_f) {
         if (_f[$ "bad"] == undefined) {
             var _n = _f[$ "host_name"] ?? "";
             _f.bad = mt_tr("ext_mismatch", [_n == "" ? mt_str("partner_unknown") : _n]);
-            show_debug_message("[MT] title: host ext differs, ours is '" + mp_ext_id() + "'");
+            show_debug_message("[MT] title: host ext or version differs, ours is '" + mp_ext_id() + "|" + MT_VERSION + "'");
             mt_set_role("off");
         }
         return;

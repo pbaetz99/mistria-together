@@ -166,6 +166,11 @@ function mp_ext_id() {
 
 // Does a partner's "ext" (read as "" when her state has none: 4.x, 5.5.0, 5.5.1) fit ours? Such a partner numbers the vanilla way, which is what a game
 // without the package ("none:...") does too, so they play together. A game with the package is no partner for her.
+// Same extension and same mod version (user 11.12.2026: other versions do not play together; the relay still links, so updates reach her).
+function mp_partner_same(_s) {
+    return mp_ext_same(string(_s[$ "ext"] ?? "")) && string(_s[$ "mver"] ?? "") == (global[$ "mp_lab_mv"] ?? MT_VERSION);
+}
+
 function mp_ext_same(_k) {
     var _me = mp_ext_id();
     return _k == _me || (_k == "" && string_pos("none:", _me) == 1);
@@ -219,14 +224,14 @@ function mp_ext_progress(_name) {
 // still the file of the last session (its counter has not moved yet, see mp_version_check) is ignored without a verdict.
 // The verdict is also kept in global.mp_ext_partner_ok (undefined: no partner state judged yet), for the host's world copy (mp_world_tick).
 function mp_ext_partner_ok(_s) {
-    var _k = string(_s[$ "ext"] ?? ""), _x = global.mp_ext;
-    if mp_ext_same(_k) { _x.noted = MP_EXT_NONE; global.mp_ext_partner_ok = true; return true; }
+    var _k = string(_s[$ "ext"] ?? "") + "|" + string(_s[$ "mver"] ?? ""), _x = global.mp_ext;
+    if mp_partner_same(_s) { _x.noted = MP_EXT_NONE; global.mp_ext_partner_ok = true; return true; }
     var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
     if _s[$ "t"] != undefined && (_e == undefined || !_e.moved) { return false; }
     global.mp_ext_partner_ok = false;
     if _x.noted != _k && ANCHOR.get_menu(Menu.InfoToasts) != undefined {
         _x.noted = _k;
-        show_debug_message("[MT] ext mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "'");
+        show_debug_message("[MT] ext/version mismatch: partner '" + _k + "', ours '" + mp_ext_id() + "|" + MT_VERSION + "'");
         var _n = string(_s[$ "name"] ?? "");
         create_notification(ANCHOR.wrap_for_local(mt_tr("ext_mismatch", [_n == "" ? mt_str("partner_unknown") : _n])));
         if mt_role() == "join" { mt_set_role("off"); }
