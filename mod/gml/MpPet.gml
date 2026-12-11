@@ -20,7 +20,8 @@ function mp_pet_packet() {
         v: PET.variant, c: PET.cosmetic ?? "", an: PET.animation, cd: PET.cardinality,
         x: round(_p.x * 4) / 4, y: round(_p.y * 4) / 4,
         f: floor(_p.image_index), h: _held, di: CURRENT_DYN_INDEX ?? -1,
-        pat: PET.has_been_pat, touch: !_held && _p.fsm.current_state_id() != PetState.UsingToy
+        pat: PET.has_been_pat, fed: PET.has_eaten, feed_farm: mp_ich_save_ident(),
+        touch: !_held && _p.fsm.current_state_id() != PetState.UsingToy
             && (!PET.job_active || PET.job == PetJob.None),
     };
 }

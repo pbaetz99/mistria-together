@@ -1028,6 +1028,7 @@ function mt_on_menu_opened(_ctx) {
         global.mp_last_state = undefined;
         global.mp_world_adopted = false; // every load sets it again from its sidecar; New Game fires no game_loaded
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
+        mp_pet_feed_load(undefined); // feed receipts belong to the save; New Game fires no game_loaded
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
