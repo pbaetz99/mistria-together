@@ -76,7 +76,7 @@ if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Togethe
   done
 fi
 # The zips are public: no build path (it holds the user name) may be in the relay. PathMap above maps it; this checks it.
-! grep -laF "$HOME" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll "$ROOT"/relay/MistriaTogether.Relay/obj/console/Release/net10.0/*/mt-relay.dll 2>/dev/null \
+! grep -laF "$HOME" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll "$ROOT"/relay/MistriaTogether.Relay/obj/console/mt-relay.dll \
   || { echo "Relay enthält einen lokalen Pfad" >&2; exit 1; }
 # Zips for the GitHub release (publish-update.sh --github). Mode bits stay, so mt-relay and setup.sh remain executable on Linux.
 for d in "$WIN" "$LIN"; do
