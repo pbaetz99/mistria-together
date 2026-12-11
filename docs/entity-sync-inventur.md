@@ -42,7 +42,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 
 | Entität | Heute synchron | Beleg / Bemerkung |
 |---|---|---|
-| **Fischfalle am Strand** (`obj_fish_trap`, zwei Globals) | **ja, neu in diesem Zweig** | vorher nein: weder Weltkopie noch Ereignis. Jetzt `p_ft` + Weltkopie: `MpProgress.gml:995`; Labor 6: A ködert, B sieht es nach 4 s; B leert, A sieht es; Weltkopie bei Wiederverbindung übernimmt den Stand |
+| **Fischfalle am Strand** (`obj_fish_trap`, zwei Globals) | **Zustand ja; Aktion im Kandidaten hostautoritativ** | Zustand: `p_ft` + Weltkopie (`MpProgress.gml:995`), Labor 6 belegt Ködern/Leeren und Wiederverbindung. Kandidat `fix/w9-fishtrap-collect` (`73848a0`, `c6d6187`, `e693824`, `596d134`) leitet Ködern und Leeren der Joinerin an den Host; Offline geprüft, noch kein Zwei-Spieler-Lauf mit diesem Stand |
 | Museum (Spenden) | ja | `p_mu`; **Belohnungen neu auch für die andere** (siehe W11) |
 | Siegel-Opfer | ja | `p_sl`: `MpProgress.gml:963` |
 | Quests und Questbeute | ja | `p_ql`: `MpProgress.gml:772` |
@@ -67,10 +67,11 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Siegel | Weltfreischaltung | einmal, geteilt (`p_sl`) |
 | Hühnerstatue, Wunschbrunnen | Zufallspreis | bewusst je Spielerin |
 
-## Gelöste Lücken in diesem Zweig
+## Gelöste Lücken in diesem Zweig und Kandidaten
 
 1. **Fischfalle** geteilt (`p_ft`, Weltkopie). Größter Spielwert der gefundenen Lücken: vorher köderten beide je eine eigene Falle (doppelter Ertrag, doppelter Köderverbrauch).
 2. **Museumsbelohnung für beide** (W11).
+3. **Fischfallen-Aktionen** im separaten W9-Kandidaten hostautoritativ. Der Host beansprucht einen Fallen-Zustand nur einmal; der Hook-Installer umfasst Öffnen und Ködern. Offline-Regressionen prüfen Claim, Anfragegrenzen und Hook-Installation. Laufzeitabnahme fehlt.
 
 ## Offen, mit Begründung
 
@@ -78,4 +79,4 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 - Brutkasten-Zwischenstand (nur Tageskopie), Reitzustand der Partnerin, Wettereffekte in Echtzeit: kein Spielwert, nicht angefasst.
 - Haustier auf 5.5: Aufgabe von port555.
 - Beim Beitritt gehen Museumsbelohnungen für Sätze, die schon vor dem Beitritt fertig waren, nicht nach; und was in einer Zeit ohne Verbindung fertig wurde, auch nicht (Weltkopie übernimmt nur den Stand). Absichtlich nicht mit Rückwirkung vergeben, damit kein neuer Beitritt einen Stapel Kisten auslöst; zur Entscheidung des Nutzers.
-- Gleichzeitiges Leeren der Fischfalle auf beiden Seiten: beide bekommen den Ertrag (letzter Schreiber gewinnt beim Zustand).
+- Gleichzeitiges Leeren (Host plus Joinerin) im echten Spiel noch nicht abgenommen; der W9-Kandidat führt die Aktion am Host aus und schützt denselben Fallen-Zustand mit einem einmaligen Claim.
