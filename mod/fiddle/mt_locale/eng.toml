@@ -268,7 +268,7 @@ chest_blocked = "Can't put a chest here."
 
 # Chest sorter (MpSorter.gml): the chest-icon button opens this list, the sort button sorts
 tools_title   = "Chest tools"
-tool_spread   = "Store my items in chests"
+tool_spread   = "Store items in this room's chests"
 tool_find     = "Find an item"
 tool_name     = "Name this chest"
 tool_icon     = "Change icon"
@@ -281,7 +281,7 @@ find_one      = "Found in 1 chest. It glows for a moment."
 find_many     = "Found in {} chests. They glow for a moment."
 find_none     = "No chest here holds that."
 label_bad     = "That name can't be used."
-chest_busy    = "{} has this chest open."
+chest_busy    = "{} has this chest open. Try again in a moment."
 
 # Co-op entry in the title menu (MpTitle.gml)
 title_coop      = "Co-op"
