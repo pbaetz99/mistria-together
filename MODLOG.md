@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.8: Herzen je Spielerin (Zweig feat/hearts-558 ab release/5.5)
+
+- Entscheidung des Nutzers vom 09.12.2026, Vorbild Stardew: Jede Spielerin hat eigene Herzen mit den Dorfbewohnern. Bisher glich `p_np` Herzpunkte, Geschenk- und Gesprächsflags ab, und der Snapshot setzte bei der Joinerin die Werte des Hosts.
+- Lösung: Beide Seiten melden `hpp` in out.json. Ist die Partnerin 5.5.8 (oder nicht verbunden), gilt der neue Modus `mp_hearts_own` (`MpProgress.gml`). Dann wird `p_np` weder gesendet noch angewandt, und der Snapshot setzt keine Herzen mehr. Die Fakten `*_heart_level`, `most_liked_*`, `most_special_human` und `cutscene_seen_<npc>_<n>_hearts` bleiben je Spielerin. Herz-Szenen laufen allein ohne Warten auf die Partnerin (`mp_scene_solo`). Szenen-Herzpunkte in einer gemeinsamen Szene behält die Joinerin. Gespeichert wird im eigenen Spielstand wie die Lernquests (`1f6ffcb`).
+- Gemeinsam bleiben `<npc>_status` (Dating, Verlobung, Ehe; bestehende Ehen und Romanzen unverändert), Quest- und Story-Fakten sowie die Historie der übrigen Szenen. Details stehen in `docs/PLAN-STARDEW-PARITY.md`.
+- Gemischte Versionen: Ohne `hpp` auf der anderen Seite gilt das alte, gemeinsame Verhalten.
+- Migration: Ein Koop-Stand der Joinerin ohne `hown` in der Mod-Datei übernimmt beim ersten Verbinden einmal die Herzen aus dem Snapshot des Hosts, also die bisherigen gemeinsamen. Danach behält sie ihre eigenen. Eine neue Joinerin startet mit ihren eigenen Herzen.
 ## 11.12.2026 – Proton-Paket bereinigt
 
 Auf Freigabe des Nutzers drei Altdateien (MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml, seit 09.12.) in Mistria-Together-Windows und -Linux in den Proton-Papierkorb verschoben (wiederherstellbar). Beide Pakete haben jetzt 50 gml wie mod/gml; Neuinstallation per Setup baut wieder ein.

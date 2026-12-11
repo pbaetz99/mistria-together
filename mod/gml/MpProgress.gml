@@ -87,15 +87,52 @@ function mp_prog_sig(_v) {
 
 // true = stays per player / per machine, never synced. Everything else is shared world state.
 // Remembered per name: the fact poll asks for every world fact and the rule below is ~30 string calls.
+// The class is remembered (0 shared, 1 personal, 2 hearts), not the answer: hearts are personal only in own mode.
 function mp_progress_is_personal_fact(_name) {
     if (global[$ "mp_prog_personal"] == undefined) { global.mp_prog_personal = {}; }
     var _hit = global.mp_prog_personal[$ _name];
     if (_hit == undefined) {
-        _hit = mp_prog_personal_rule(_name);
+        _hit = mp_prog_heart_fact(_name) ? 2 : (mp_prog_personal_rule(_name) ? 1 : 0);
         global.mp_prog_personal[$ _name] = _hit;
     }
-    return _hit;
+    return _hit == 1 || (_hit == 2 && mp_hearts_own());
 }
+
+// ---------------------------------------------------------------- hearts per player (5.5.8)
+// Each player has her own hearts with every villager, as in Stardew: talk, gifts (gift_flag, talk_flag, times_spoken_today,
+// gifts_given, known_gift_preferences), scene heart points and the heart scenes (<npc>_<n>_hearts) are hers. They live in
+// each player's own game save (NPCS), the joiner's included, so they never travel. Shared stays: <npc>_status (dating,
+// fiance, spouse: a villager has one partner in the world, the host's wedding scene), quest and story facts, the history
+// of the other scenes. A partner without "hpp" in out.json (5.5.7 or older) keeps the old shared hearts on both sides.
+function mp_hearts_own() {
+    var _p = global.mp_partner;
+    return _p == undefined || _p[$ "hpp"] == true;
+}
+
+function mp_scene_is_heart(_sc) {
+    return is_string(_sc) && string_ends_with(_sc, "_hearts");
+}
+
+// Facts the game derives from the own hearts (Npc.gml report_hearts, T2r.gml write_most_liked_npc) and the heart scenes seen.
+function mp_prog_heart_fact(_name) {
+    if (string_copy(_name, 1, 14) == "cutscene_seen_") { return mp_scene_is_heart(string_delete(_name, 1, 14)); }
+    return string_ends_with(_name, "_heart_level") || matches(_name, "most_liked_npc", "most_liked_dateable", "most_special_human");
+}
+
+// The host's villagers from a snapshot: with an older partner as before (his values win). In own mode only once, as
+// the start value of a joiner whose co-op save comes from before 5.5.8 (mt_modsave_load sets mp_hearts_migrate).
+function mp_prog_snap_hearts(_npcs) {
+    if (!is_array(_npcs)) { return; }
+    var _own = mp_hearts_own();
+    if (_own && global.mp_hearts_migrate != true) { return; }
+    for (var _n = 0; _n < array_length(_npcs); _n++) { mp_prog_npc_apply(_npcs[_n], true); }
+    if (_own) {
+        global.mp_hearts_migrate = false;
+        show_debug_message("[MT] hearts: the shared hearts are her start value, from now on each player keeps her own");
+    }
+}
+
+global.mp_hearts_migrate = false;
 
 function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
@@ -1187,7 +1224,7 @@ function mp_prog_npc_data(_i) {
 }
 
 function mp_prog_npc_poll() {
-    if (mp_scene_holding()) { return; } // hearts from a shared scene come from the host (MpIntro.gml)
+    if (mp_hearts_own() || mp_scene_holding()) { return; } // own hearts never travel; in a held shared scene they come from the host (MpIntro.gml)
     var _st = mp_progress_state();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _d = mp_prog_npc_data(_i);
@@ -1670,7 +1707,7 @@ function mp_progress_snapshot_apply(_snap) {
         if (is_struct(_p[$ "ftrap"])) { mp_prog_on_ftrap(_p.ftrap); }
     } catch (_e4) { mp_prog_err("snap_museum_seals", _e4); }
     try {
-        for (var _n = 0; _n < array_length(_p.npcs); _n++) { mp_prog_npc_apply(_p.npcs[_n], true); }
+        mp_prog_snap_hearts(_p[$ "npcs"]);
     } catch (_e5) { mp_prog_err("snap_npcs", _e5); }
 
     // rebuild baselines so nothing adopted here is echoed back. Museum baseline = host list only,
@@ -1726,7 +1763,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
         else if (_k == "p_ft")  { mp_prog_on_ftrap(_ev); }
         else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
-        else if (_k == "p_np")  { mp_prog_npc_apply(_ev, false); }
+        else if (_k == "p_np")  { if (!mp_hearts_own()) { mp_prog_npc_apply(_ev, false); } } // a 5.5.8 partner keeps her own
         else if (_k == "p_an")  { mp_prog_on_animal_new(_ev); }
         else if (_k == "p_ag")  { mp_prog_on_animal_gone(_ev); }
         else if (_k == "p_as")  { mp_prog_on_animal_care(_ev); }
