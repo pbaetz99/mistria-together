@@ -558,7 +558,8 @@ function mt_title_choose(_f) {
         // None: New Game (character creation, farm name locked to his), not Continue.
         var _snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, undefined, false); // his copy is here (wait page), its header names his farm
         var _h    = is_struct(_snap) ? _snap[$ "header"] : undefined;
-        var _path = mt_saves_newest_guest(_f[$ "host_wid"] ?? "", (is_struct(_h) ? mp_world_farm_name(_h[$ "farm_name"]) : undefined) ?? "");
+        var _path = mt_saves_newest_guest(_f[$ "host_wid"] ?? "", (is_struct(_h) ? mp_world_farm_name(_h[$ "farm_name"]) : undefined) ?? "",
+            _f[$ "host_name"] ?? "");
         if (_path != undefined) {
             _f.picked = true;
             _f.stage  = "go";
@@ -659,8 +660,9 @@ function mt_guest_stays(_adopted, _role, _ok, _wait) {
 }
 
 // The guest save to start for the host's farm (rows newest first; tags, farm ids and farm names at the same index): the newest
-// with his farm id _wid, else the newest without a farm id (saved before 5.5.9) whose farm name is exactly his _name; undefined if none.
-function mt_guest_pick(_rows, _tags, _wids, _names, _wid, _name) {
+// with his farm id _wid, else the newest without a farm id (saved before 5.5.9) whose farm name is exactly his _name and whose stored
+// host name (_hosts, "" = none stored) is not another player's than _host ("Mistgrove Farm" is the game's default); undefined if none.
+function mt_guest_pick(_rows, _tags, _wids, _names, _hosts, _wid, _name, _host) {
     if (_wid != "") {
         for (var _i = 0; _i < array_length(_rows); _i++) {
             if (_tags[_i] == "save_tag_guest" && _wids[_i] == _wid) { return _rows[_i]; }
@@ -668,7 +670,9 @@ function mt_guest_pick(_rows, _tags, _wids, _names, _wid, _name) {
     }
     if (_name == "") { return undefined; }
     for (var _j = 0; _j < array_length(_rows); _j++) {
-        if (_tags[_j] == "save_tag_guest" && _wids[_j] == "" && _names[_j] == _name) { return _rows[_j]; }
+        if (_tags[_j] != "save_tag_guest" || _wids[_j] != "" || _names[_j] != _name) { continue; }
+        if (_hosts[_j] != "" && _host != "" && _hosts[_j] != _host) { continue; }
+        return _rows[_j];
     }
     return undefined;
 }
@@ -739,7 +743,8 @@ function mt_guest_off_tick() {
 }
 
 // A guest save picked by its farm name (before 5.5.9 none had an id) gets the host's farm id in its sidecar at once, so the id
-// rule holds from now on (MpMenu mt_modsave_write, the file next to the save).
+// rule holds from now on (MpMenu mt_modsave_write, the file next to the save). It also takes this session's flags (hown) a little ahead
+// of her next save; a quit before that keeps her old shared hearts as her own, which is what the migration gives her anyway.
 function mt_guest_keep_wid() {
     var _w = mp_world_id();
     if (_w == "" || _w == (global[$ "mp_guest_wid"] ?? "")) { return; }
@@ -754,9 +759,10 @@ function mt_guest_keep_wid() {
 // No save before this host's world copy is in and he was seen connected (a New Game would become a solo farm, another farm's save would be written), nor while a chest slot change waits for his ack
 // (her bag and his chest would both hold the items, as in mp_chest_save_tick): then she keeps her last save, as on any quit.
 function mt_guest_leave() {
-    if (mt_role() == "join" && mp_partner_connected() && !mp_presence_state().bye) { return; }
+    var _rt = __mt_runtime();
+    if (mt_role() == "join" && mp_partner_connected() && !mp_presence_state().bye && global[$ "mp_copy_in"] == true && _rt[$ "guest_seen"] == true) { return; }
     var _q = global.mp_ev_queue, _due = instance_exists(obj_ari) && global.mp_world_adopted == true && global[$ "mp_copy_in"] == true
-        && __mt_runtime()[$ "guest_seen"] == true;
+        && _rt[$ "guest_seen"] == true;
     for (var _i = 0; _due && _i < array_length(_q); _i++) { if (_q[_i][$ "k"] == "cslot") { _due = false; } }
     if (_due) { mp_joiner_autosave(); }
     mt_title_exit();

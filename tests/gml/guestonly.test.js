@@ -52,17 +52,20 @@ test('a guest save goes back unless the host\'s copy is in and he was seen, coun
 test('the joiner starts only the guest save of the connected host\'s farm', () => {
     const wids = ['old', '', '', 'new'];
     const names = ['A', 'B', 'C', 'D'];
-    assert.equal(g.mt_guest_pick(rows, tags, wids, names, 'new', 'X').n, 'guest old');
-    assert.equal(g.mt_guest_pick(rows, tags, wids, names, 'other', 'X'), undefined); // another farm: New Game
-    assert.equal(g.mt_guest_pick(rows, tags, wids, names, '', ''), undefined);      // host's farm unknown
+    const hs = ['', '', '', ''];
+    assert.equal(g.mt_guest_pick(rows, tags, wids, names, hs, 'new', 'X', '').n, 'guest old');
+    assert.equal(g.mt_guest_pick(rows, tags, wids, names, hs, 'other', 'X', ''), undefined); // another farm: New Game
+    assert.equal(g.mt_guest_pick(rows, tags, wids, names, hs, '', '', ''), undefined);      // host's farm unknown
 });
 
 test('a guest save from before 5.5.9 (no farm id) starts when its farm name is the host\'s', () => {
     const t = ['save_tag_guest', 'save_tag_guest', 'save_tag_guest'];
     const r = [{ n: 'new other' }, { n: 'new same' }, { n: 'old same' }];
-    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Elsewhere', 'Mistgrove', 'Mistgrove'], 'w1', 'Mistgrove').n, 'new same');
-    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Elsewhere', 'Mistgrove', 'Mistgrove'], 'w1', 'Other'), undefined);
-    assert.equal(g.mt_guest_pick(r, t, ['w9', '', ''], ['Mistgrove', 'Elsewhere', 'Elsewhere'], 'w1', 'Mistgrove'), undefined); // its id says another farm
-    assert.equal(g.mt_guest_pick(r, t, ['', 'w1', ''], ['Mistgrove', 'Other', 'Mistgrove'], 'w1', 'Mistgrove').n, 'new same'); // the id wins
-    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Mistgrove', 'Mistgrove', 'Mistgrove'], 'w1', ''), undefined); // host's farm name unknown
+    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Elsewhere', 'Mistgrove', 'Mistgrove'], ['', '', ''], 'w1', 'Mistgrove', 'Ari').n, 'new same');
+    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Elsewhere', 'Mistgrove', 'Mistgrove'], ['', '', ''], 'w1', 'Other', 'Ari'), undefined);
+    assert.equal(g.mt_guest_pick(r, t, ['w9', '', ''], ['Mistgrove', 'Elsewhere', 'Elsewhere'], ['', '', ''], 'w1', 'Mistgrove', 'Ari'), undefined); // its id says another farm
+    assert.equal(g.mt_guest_pick(r, t, ['', 'w1', ''], ['Mistgrove', 'Other', 'Mistgrove'], ['', '', ''], 'w1', 'Mistgrove', 'Ari').n, 'new same'); // the id wins
+    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Mistgrove', 'Mistgrove', 'Mistgrove'], ['', '', ''], 'w1', '', 'Ari'), undefined); // host's farm name unknown
+    // same default farm name, but the save names another host: not his farm
+    assert.equal(g.mt_guest_pick(r, t, ['', '', ''], ['Mistgrove', 'Mistgrove', 'Mistgrove'], ['Bo', '', 'Ari'], 'w1', 'Mistgrove', 'Ari').n, 'new same');
 });

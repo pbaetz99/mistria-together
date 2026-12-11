@@ -30,9 +30,9 @@ function mt_saves_tagged(_tag) {
 }
 
 // Path of the joiner's Co-op guest save of the host's farm _wid (sidecar "wid", MpMenu mt_modsave_data), or of one saved before
-// 5.5.9 with his farm name _name (MpTitle.gml mt_guest_pick); undefined if none.
-function mt_saves_newest_guest(_wid, _name) {
-    var _rows = [], _tags = [], _wids = [], _names = [], _cache = {};
+// 5.5.9 with his farm name _name and no other host name than _host (MpTitle.gml mt_guest_pick); undefined if none.
+function mt_saves_newest_guest(_wid, _name, _host) {
+    var _rows = [], _tags = [], _wids = [], _names = [], _hosts = [], _cache = {};
     for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
         var _data = Setup.load_menu_data.get(_i);
         array_push(_rows, _data);
@@ -40,8 +40,9 @@ function mt_saves_newest_guest(_wid, _name) {
         var _d = _cache[$ mmapi_modsave_prefix(_data.path)];
         array_push(_wids, is_struct(_d) ? string(_d[$ "wid"] ?? "") : "");
         array_push(_names, mp_world_farm_name(_data[$ "farm_name"]) ?? "");
+        array_push(_hosts, is_struct(_d) ? string(_d[$ "host"] ?? "") : "");
     }
-    var _pick = mt_guest_pick(_rows, _tags, _wids, _names, _wid, _name);
+    var _pick = mt_guest_pick(_rows, _tags, _wids, _names, _hosts, _wid, _name, _host);
     return (_pick == undefined) ? undefined : _pick.path;
 }
 
