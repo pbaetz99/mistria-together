@@ -1,0 +1,98 @@
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+
+# Changelog
+
+What changed in each version of the 5.5 line, from the player's view. Newest first.
+
+## 5.5.10 (in progress)
+
+Not released yet. See [Roadmap](Roadmap.md#now-5510-in-progress).
+
+- The partner's guest copy of the shared farm can no longer be played alone. It opens only while joining its host, and only after the host's world has arrived.
+
+## 5.5.9
+
+- Extension Kit Studio: the kit's editor in your browser.
+- Hover over a villager to see their name.
+- *Send diagnostic reports* and *Show "What's new" after updates* are now in *Settings → Co-op*.
+- Fixed: the partner's game crashed after the host removed a barn the partner was standing in.
+- Steam invitations: *Join* needs a deliberate click.
+- Pets no longer stand inside each other; a pet's day plan is fixed after the clock is reset by the world copy.
+- Download package, readme and Setup messages in English.
+
+## 5.5.8
+
+- **You each earn your own hearts** with the villagers. Dating and marriage stay shared.
+- **Update progress shows in game** and on the title screen. "Update ready" asks you to close the game.
+- Animals stay where the partner sets them down.
+- Animals on toys look the same for both.
+- Fish trap: the partner's catch now lands at the partner's feet, and the host can be anywhere.
+- Fixed: the partner's own menu could be unpaused by the host's pause ending.
+- **Version lock:** different mod versions no longer play together.
+- Windows: updates can now come from this project's GitHub releases.
+
+## 5.5.7
+
+- **Farm animals outside walk the same on both screens.**
+- The bell brings them in for both of you.
+
+## 5.5.6
+
+- **You wake up together**, even if one player skips the day summary.
+- Hear your partner's tools.
+- **Museum sets reward both players.**
+- Only the host's pause pauses both games.
+- The map shows names when you hover over icons.
+- **See, pet and feed your partner's pet.**
+- Smoother villager movement, also inside buildings.
+- In scenes, a blocked spot hides the partner instead of teleporting them.
+- Missed reward scenes can be watched later; learning quests count per player.
+- New host setting: *Allow chests anywhere*. Partners see "Set by the host" under host-only settings.
+- The partner's day summary shows the host's shipping.
+- Animal boarding works for both.
+- Shared beach fish trap.
+
+## 5.5.5
+
+- The title screen fits wide monitors (21:9, 32:9).
+- The extension package now comes with every install and update.
+- A letter's purse pays once.
+- Crafting from a shared chest at the same time no longer duplicates items.
+- Steam stays connected on the title screen.
+- New: a "What's new" window after each update.
+
+## 5.5.4
+
+- Hotfix: Steam joining and invitations work on the title screen again (before, the helper let go of Steam too early).
+
+## 5.5.3
+
+- The mod version shows on the title screen.
+- If both buy the last animal spot in a barn at once, the host's animal stays and the partner gets the money back.
+- Petting and feeding the same animal at once counts correctly, and hearts are not counted twice.
+- Passing out no longer costs the shared morning.
+- The partner's last shrine offering moves the quest on.
+- Skipping a scene at the same time no longer crashes the partner.
+- Only the host picks the wedding day, so there is one wedding, not two.
+- Taking the same chest stack at the same time no longer duplicates it.
+- The partner follows when the host loads an older save.
+- Safer updater and Setup.
+- First version of the Extension Kit runtime (tables instead of a fixed example).
+
+## 5.5.2
+
+- An example extension behind the switch *Extension (test)*, off by default.
+
+## 5.5.1
+
+- **Own title screen** and splash, can be switched off (*Custom title screen*).
+- Fixes for crafting stations next to the partner, buildings and the partner's rain spell.
+- Fixed autostart of the helper after moving from an older version.
+
+## 5.5.0
+
+- First version under the name **Mistria Together**. Settings and data from the earlier version are carried over automatically.
+
+---
+
+<sub>Fields of Mistria is a trademark of NPC Studio. Mistria Together is an unofficial fan-made mod and is not affiliated with NPC Studio.</sub>

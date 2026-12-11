@@ -1,0 +1,61 @@
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · **FAQ** · [Roadmap](Roadmap.md)
+
+# FAQ
+
+### Do both players need the mod?
+Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you. See [Updates](Updates.md).
+
+### Do both players need to own the game?
+Yes. Each player needs their own copy of Fields of Mistria on Steam.
+
+### How many players?
+Two. More are not planned for now.
+
+### Whose save is used?
+The host's. Progress in the shared world is saved on the host's PC. The partner keeps their own character, and their game keeps a copy of the shared farm. See [Saves and backups](Saves-and-Backups.md).
+
+### Can the partner keep playing the shared farm alone?
+Not on purpose. Progress made alone on the partner's copy is replaced the next time they join. From 5.5.10 on, the copy only opens together with the host.
+
+### Can the host play the shared farm alone?
+Yes. It is the host's save.
+
+### Do we share money?
+Yes, one shared purse.
+
+### Do we share hearts with villagers?
+No, not since 5.5.8. Each player builds their own friendships. Dating and marriage status stay shared.
+
+### Do we share the mine?
+No. Each player has their own mine for now. A shared mine is planned for 1.0.
+
+### Who decides the settings?
+Each player sets their own connection and display settings. The host sets the rules that affect both: *Sync villagers*, *Allow chests anywhere* and *Extension (test)*. See [Settings](Settings.md).
+
+### Does pausing work?
+The host's pause (journal, inventory, map) pauses both games. The partner's menu only pauses the partner's character.
+
+### Do I need Steam invites, or can we play on our home network?
+Both work. Steam is the default. Without Steam, use the host's address and the invite code on a LAN or VPN.
+
+### The game updated and the mod is gone. What now?
+Run `Setup.bat` or `setup.sh` again. If the new game version is not supported yet, wait for the next Mistria Together update.
+
+### What does "Send diagnostic reports" do?
+When something goes wrong, a short error report goes from the partner's PC to the host's PC, never to anyone else. It helps fix bugs. You can switch it off under *Settings → Co-op*.
+
+### Is it safe?
+Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
+
+### Does the mod change my game files?
+No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game. `Uninstall.bat` / `uninstall.sh` rebuilds the game without it.
+
+### Can I make my own content?
+Yes, with the [Extension Kit](Extension-Kit.md): new places, villagers, dialogues and quests, without programming.
+
+### Is this an official mod?
+No. Mistria Together is an unofficial fan project. It is not made, endorsed or supported by NPC Studio.
+
+---
+
+<sub>Fields of Mistria is a trademark of NPC Studio. Mistria Together is an unofficial fan-made mod and is not affiliated with NPC Studio.</sub>

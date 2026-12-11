@@ -14,6 +14,8 @@
   <a href="https://github.com/pbaetz99/mistria-together/releases/latest"><b>Download the latest version</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="#faq">FAQ</a>
+  &nbsp;·&nbsp; <a href="docs/README.md">Full documentation</a>
+  &nbsp;·&nbsp; <a href="docs/Roadmap.md">Roadmap</a>
 </p>
 
 ---
@@ -111,6 +113,16 @@ When something goes wrong, a short error report goes from the partner's PC to th
 
 Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
 </details>
+
+## Documentation
+
+Everything in detail lives in [docs](docs/README.md):
+
+- [Features](docs/Features.md): every feature, who decides it, and its limits.
+- [Playing together](docs/Playing-Together.md), [Settings](docs/Settings.md), [Updates](docs/Updates.md), [Saves and backups](docs/Saves-and-Backups.md).
+- [Troubleshooting](docs/Troubleshooting.md) and the long [FAQ](docs/FAQ.md).
+- [Extension Kit](docs/Extension-Kit.md): build your own content packs, with the [Studio](docs/Extension-Kit-Studio.md) and the [reference](docs/Extension-Kit-Reference.md).
+- [How it works](docs/How-It-Works.md), [Roadmap](docs/Roadmap.md) and [Changelog](docs/Changelog.md).
 
 ## Good to know
 
