@@ -10,15 +10,20 @@ const g = load(path.join(__dirname, '../../mod/gml/MpMutations.gml'), {}, ['mp_r
 test('an interior we still stand in is kept, the others are dropped', () => {
     const a = { idx: 3, grid: 'g3' };
     const b = { idx: 5, grid: 'g5' };
-    assert.deepEqual(plain(g.mp_room_gone_split([a, b], 3)), { keep: [a], drop: [b] });
+    assert.deepEqual(plain(g.mp_room_gone_split([a, b], 3, undefined)), { keep: [a], drop: [b] });
 });
 
 test('once we are out nothing is kept', () => {
     const a = { idx: 3, grid: 'g3' };
-    assert.deepEqual(plain(g.mp_room_gone_split([a], undefined)), { keep: [], drop: [a] });
-    assert.deepEqual(plain(g.mp_room_gone_split([a], 2)), { keep: [], drop: [a] });
+    assert.deepEqual(plain(g.mp_room_gone_split([a], undefined, undefined)), { keep: [], drop: [a] });
+    assert.deepEqual(plain(g.mp_room_gone_split([a], 2, undefined)), { keep: [], drop: [a] });
 });
 
 test('an empty list stays empty', () => {
-    assert.deepEqual(plain(g.mp_room_gone_split([], 3)), { keep: [], drop: [] });
+    assert.deepEqual(plain(g.mp_room_gone_split([], 3, undefined)), { keep: [], drop: [] });
+});
+
+test('an interior we are on the way into is kept too', () => {
+    const a = { idx: 3, grid: 'g3' };
+    assert.deepEqual(plain(g.mp_room_gone_split([a], undefined, 3)), { keep: [a], drop: [] });
 });

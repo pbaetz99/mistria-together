@@ -1118,10 +1118,12 @@ function mp_erase_object_node(_grid, _ni) {
 
 // The partner removed a building (the game only lets a player remove an empty stable, obj_farm_plate.gml:31) while we stand in its
 // interior. Leaving a room reads DYNAMIC_GRIDS.get(GRID.dyn_index) (Game.gml:919-921) and erasing the building clears that entry
-// (GridUtils.gml:338), so the game stopped at the door with "bad object undefined". The entry stays until we are out.
+// (GridUtils.gml:361), so the game stopped at the door with "bad object undefined". The entry stays until we are out.
 function mp_room_gone_enter(_node) {
     if object_id_to_object_category(_node.object_id) != ObjectCategory.Building || _node[$ "dyn_index"] == undefined { return undefined; }
-    if _node.dyn_index != CURRENT_DYN_INDEX || DYNAMIC_GRIDS == undefined { return undefined; }
+    if DYNAMIC_GRIDS == undefined { return undefined; }
+    // standing in it, or on the way in (the room swap reads TAXI.itinerary.dyn_index, Game.gml:686)
+    if _node.dyn_index != CURRENT_DYN_INDEX && !(TAXI.is_traveling() && TAXI.itinerary.dyn_index == _node.dyn_index) { return undefined; }
     return { idx: _node.dyn_index, grid: DYNAMIC_GRIDS.get(_node.dyn_index) };
 }
 
@@ -1129,25 +1131,25 @@ function mp_room_gone_leave(_room) {
     if _room == undefined { return; }
     DYNAMIC_GRIDS.set(_room.idx, _room.grid);
     array_push(global.mp_room_gone, _room);
-    if !TAXI.is_traveling() { goto_location_id(LocationId.Farm, true); } // out through the door the partner's farm no longer has
 }
 
-// _pending: { idx, grid } entries; those whose interior we stand in are kept, the rest can go.
-function mp_room_gone_split(_pending, _current) {
+// _pending: { idx, grid } entries; those whose interior we stand in or travel to (_dest) are kept, the rest can go.
+function mp_room_gone_split(_pending, _current, _dest) {
     var _keep = [];
     var _drop = [];
     for (var _i = 0; _i < array_length(_pending); _i++) {
-        if _pending[_i].idx == _current { array_push(_keep, _pending[_i]); } else { array_push(_drop, _pending[_i]); }
+        if _pending[_i].idx == _current || _pending[_i].idx == _dest { array_push(_keep, _pending[_i]); } else { array_push(_drop, _pending[_i]); }
     }
     return { keep: _keep, drop: _drop };
 }
 
-// Every tick: once we are out, the interior of the removed building goes like it does on the partner's side. Only the grid we
-// kept (a new game may hold another one under the same index).
+// Every tick: while we stand in it (not travelling) we are sent out; once we are out, the interior of the removed building goes like it
+// does on the partner's side. Only the grid we kept (a new game may hold another one under the same index).
 function mp_room_gone_tick() {
     if array_length(global.mp_room_gone) == 0 { return; }
-    var _s = mp_room_gone_split(global.mp_room_gone, CURRENT_DYN_INDEX);
+    var _s = mp_room_gone_split(global.mp_room_gone, CURRENT_DYN_INDEX, TAXI.is_traveling() ? TAXI.itinerary.dyn_index : undefined);
     global.mp_room_gone = _s.keep;
+    if array_length(_s.keep) > 0 && !TAXI.is_traveling() { goto_location_id(LocationId.Farm, true); } // out of a room the farm no longer has a door to
     for (var _i = 0; _i < array_length(_s.drop); _i++) {
         var _e = _s.drop[_i];
         if DYNAMIC_GRIDS != undefined && _e.idx < DYNAMIC_GRIDS.count() && DYNAMIC_GRIDS.get(_e.idx) == _e.grid { DYNAMIC_GRIDS.set(_e.idx, undefined); }
