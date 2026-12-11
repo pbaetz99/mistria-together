@@ -1646,6 +1646,21 @@ function mp_lab_fly(_name, _fx, _fy) {
     _inst.setup(List(new LiveItem(string_to_item_id(_name))));
     return [obj_ari.x, obj_ari.y, _fx, _fy];
 }
+// Own pet and partner pet puppets in this room: place, look and the day plan (pets559).
+function mp_lab_pets() {
+    var _out = { loc: CURRENT_LOCATION_ID, clk: CLOCK.time, own: undefined, plan: undefined, puppets: [] };
+    if PET != undefined && PET.unlocked() { _out.plan = [PET.variant, PET.location_id, PET.management, PET.job_active, PET.has_been_pat, PET.has_eaten]; }
+    with obj_pet { _out.own = [round(self.x), round(self.y), self.visible]; }
+    with obj_mp_pet { array_push(_out.puppets, [round(self.x), round(self.y), self.visible, self.mp_pet.variant, self.mp_peer]); }
+    return _out;
+}
+
+// Put the own pet on a spot (both games' pets on one native spot: bed, dish, job post, door).
+function mp_lab_pet_put(_x, _y) {
+    with obj_pet { self.x = _x; self.y = _y; }
+    return mp_lab_pets();
+}
+
 function mp_lab_clock_stop(_stop, _set = undefined) {
     CLOCK.time_stopped = bool(_stop); // a long test round must not run into the 2 am day end
     if (_set != undefined) { CLOCK.time = int64(_set); }
@@ -1838,6 +1853,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
         mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
         mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
+        mmapi_debug_register_fn("mp_lab_pets", mp_lab_pets, { description: "own pet, its day plan and the partner pet puppets here" });
+        mmapi_debug_register_fn("mp_lab_pet_put", mp_lab_pet_put, { description: "put the own pet on a spot" });
         mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });

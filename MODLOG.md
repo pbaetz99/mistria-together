@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Haustiere stehen nicht mehr ineinander (Zweig fix/pets-559 ab int/5.5.9, Version unverändert)
+
+Live-Meldung 5.5.8: Haustiere „buggen ineinander“, wirken doppelt oder unsichtbar. Ursache: Beide Spiele setzen ihr eigenes Tier auf denselben festen Platz (Körbchen, Napf, Job-Platz, Farmtür; obj_pet.gml `default_initialization`), und die Puppe des Partner-Tiers steht genau dort. Bei gleicher Tierart sieht man dann nur eins. Fix: `mp_pet_apart` setzt die Puppe 20 px neben das eigene Tier, wenn sie näher steht. Die Reichweite beim Streicheln und Füttern berücksichtigt diesen Versatz. Außerdem plant `mp_pet_retime` den Tag des Haustiers neu, wenn die Weltkopie die Uhr zurückstellt. Sonst bleibt ihr Tier nach einem abends verlassenen eigenen Stand den ganzen Tag im Haus. Test `tests/gml/pet.test.js`, Laborhilfen `mp_lab_pets` und `mp_lab_pet_put`. Labor 10: `tests/lab/runs/2026-12-12-pets559.md` (Farm, Haus, neuer Tag, Neustart, gleicher Platz, Streicheln und Füttern grün). Echte Sitzung: Die Weltkopie fehlte zunächst (Host ohne Spielfigur, „no snapshot within 20s“), dazu die Spur guest559.
+
 ## 12.12.2026 – Steam-Einladung nur mit „Join“ (Zweig fix/invite-accept-559 ab int/5.5.9, Version unverändert)
 
 Meldung: Die Partnerin landete ohne Annehmen beim Host. Ursache: Das Fenster „Join {name}'s farm?“ (MpInvite.gml `mp_invite_off_tick`) springt mitten im Spiel auf, und das Spiel legt den rechten Knopf („Join“) auf Interact (E / Gamepad A, `PopupMenu.gml` create_button) und tippt den Knopf unter der Maus bei jedem Klick (`Anchor.gml` take_tap). Ein E für die Welt, ein Werkzeugklick oder der Klick, der das Spielfenster nach dem Annehmen im Steam-Fenster zurückholt, trat so bei. Relay und alle Steam-Wege (Overlay-Annahme und „Join Game“ = Callback 337, Start per Startzeile) schreiben nur `steam_invite.json`; beigetreten wird erst über `mp_invite_accept`.
