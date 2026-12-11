@@ -117,10 +117,10 @@ test('the joiner hands an animal back to its own AI when she holds it, or the ho
     assert.strictEqual(w.fsm.step, own);
     assert.deepEqual(Object.keys(join.global.mp_animal_pose_recv), []);
 
-    join.ARI.held_animal_id = undefined;
-    peer.anp = { t: 2, p: [{ idx: 7, bx: 8, by: 12, x: 200, y: 50, a: 'walk', c: 2 }] };
+    join.ARI.held_animal_id = undefined; // put down: the host's unchanged list takes it again
     join.mp_animal_pose_read(peer);
     join.mp_animal_pose_frame();
+    assert.notStrictEqual(w.fsm.step, own);
     peer.anp = { t: 3, p: [] }; // the cow went home on the host
     join.mp_animal_pose_read(peer);
     assert.strictEqual(w.fsm.step, own);

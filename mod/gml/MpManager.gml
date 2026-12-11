@@ -371,7 +371,7 @@ function mp_write_state() {
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _pz, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
-        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, _anp, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, (_anp == undefined) ? 0 : _anp.t, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out(), mp_pet_feed_wire()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }

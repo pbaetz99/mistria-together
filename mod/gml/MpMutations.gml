@@ -676,6 +676,7 @@ function mp_animal_pose_read(_s) {
     }
     if (_s.anp.t == global.mp_animal_pose_t) { return; }
     global.mp_animal_pose_t = _s.anp.t;
+    var _retry = false; // an animal she cannot follow yet (in her arms, instance not there): take the same list again next tick
     var _now = current_time();
     var _seen = {};
     var _buildings = get_buildings();
@@ -693,9 +694,9 @@ function mp_animal_pose_read(_s) {
                 if (_candidate != undefined && _candidate.idx == _p.idx) { _an = _candidate; break; }
             }
         }
-        if (_an == undefined || _an.instance == undefined || !instance_exists(_an.instance)
-            || !_an.prototype.animations.contains_key(_p.a)
-            || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) { continue; }
+        if (_an == undefined || !_an.prototype.animations.contains_key(_p.a)) { continue; }
+        if (_an.instance == undefined || !instance_exists(_an.instance)
+            || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) { _retry = true; continue; }
         _seen[$ _key] = true;
         var _track = global.mp_animal_pose_recv[$ _key];
         if (!is_struct(_track) || _track.inst != _an.instance) {
@@ -709,6 +710,7 @@ function mp_animal_pose_read(_s) {
     for (var _ki = 0; _ki < array_length(_keys); _ki++) {
         if (_seen[$ _keys[_ki]] == undefined) { mp_animal_pose_drop(_keys[_ki]); }
     }
+    if (_retry) { global.mp_animal_pose_t = undefined; }
 }
 
 // Joiner, every frame (MpBoot.gml): each followed animal onto the host's walk, MP_NPC_PLAYBACK_MS behind its arrival.
@@ -718,9 +720,14 @@ function mp_animal_pose_frame() {
     var _play = current_time() - MP_NPC_PLAYBACK_MS;
     for (var _i = 0; _i < array_length(_keys); _i++) {
         var _track = global.mp_animal_pose_recv[$ _keys[_i]];
-        if (!instance_exists(_track.inst)) { mp_animal_pose_drop(_keys[_i]); continue; }
-        var _state = _track.inst.fsm.current_state_id();
-        if (ARI.held_animal_id == _track.an.idx || _state == AnimalState.Held) { mp_animal_pose_drop(_keys[_i]); continue; } // in her arms: hers
+        var _state = instance_exists(_track.inst) ? _track.inst.fsm.current_state_id() : AnimalState.Held;
+        if (_state == AnimalState.Held || ARI.held_animal_id == _track.an.idx) { // gone, or in her arms: hers until the host's list takes it again
+            mp_animal_pose_drop(_keys[_i]);
+            global.mp_animal_pose_t = undefined;
+            continue;
+        }
+        // Toys are placed per screen at room start (Game.gml spawn_animal_toys): off hers, the host's walk shows where it plays.
+        if (_state == AnimalState.UsingToy) { _track.inst.fsm.change_state(AnimalState.Wander); }
         mp_animal_pose_lock(_track.fsm);
         var _pose = mp_npc_sample_play(_track.samples, _play);
         _track.inst.x = _pose.x;
