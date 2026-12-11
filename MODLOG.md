@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5 VM-Update-Test (fix/555-vm)
+
+- `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
+
 ## 11.12.2026 – 5.5.5 Review-Fixes (fix/555-review)
 
 - Linux-Setup: `--no-ext` schreibt jetzt die Marke `update/no-ext` (sonst entfernt), und ein altes Erweiterungs-Journal `update/ext.json` wird gelöscht, wie in Setup.ps1. Vorher baute das Relay die Erweiterung trotz `--no-ext` ein, und ein offenes Journal konnte den Setup-Einbau zurückrollen.
