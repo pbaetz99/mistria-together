@@ -106,7 +106,7 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 news_menu              = "What's new"
 news_title             = "What's new in {}"
 news_for               = "5.5.6"
-news_text              = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- See and pet your partner's pet."
+news_text              = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- Pet and feed your partner's pet."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
