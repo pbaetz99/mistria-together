@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Update-Fortschritt im Spiel (Port von Codex feat/update-door)
+
+Codex hatte es auf dem alten Zweig `feat/update-door` (vor der Umbenennung, nicht committet) gebaut. Übertragen auf 5.5.8: Während das Relay ein Update lädt (`mp_update.json` state downloading, progress), zeigt das Spiel einen Toast „Downloading update: N%“, beim Eintritt und dann je 10 %. Als Toast statt Popup, damit kein OK-Fenster je Schritt kommt. „Update ready“ sagt jetzt, dass sie das Spiel zum Installieren schließen soll, bevor sie weiterspielt. Im Spiel nicht geprüft.
+
 ## 11.12.2026 – Proton-Paket bereinigt
 
 Auf Freigabe des Nutzers drei Altdateien (MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml, seit 09.12.) in Mistria-Together-Windows und -Linux in den Proton-Papierkorb verschoben (wiederherstellbar). Beide Pakete haben jetzt 50 gml wie mod/gml; Neuinstallation per Setup baut wieder ein.
