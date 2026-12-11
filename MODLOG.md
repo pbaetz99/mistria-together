@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Stall abreißen: Joinerin im Innenraum stürzte ab (fix/barn-remove-559)
+
+Auftrag: „Reißt der Host einen Stall mit Tieren ab, zieht die Joinerin das nicht nach.“ Das Spiel verbietet den Abriss mit Tieren (`obj_farm_plate.gml:31`, Fenster „Building Occupied“); es zieht sie nicht um und löscht sie nicht. Im Labor 9 (11./12.12.2026) war das bei Host und Joinerin gleich: Abriss mit Tier wird verweigert, nach Verkauf oder Umzug des Tiers reißt der Host ab und das `gone`-Ereignis entfernt Gebäude, Innenraum und Bodenstapel auch bei der Joinerin, auch nach Wiederverbinden. Die gemeldete Abweichung war so nicht nachzustellen.
+
+Gefunden und behoben wurde stattdessen: Stand die Joinerin beim Abriss im Innenraum des leeren Stalls, löschte `erase_object_node_data` den Eintrag in `DYNAMIC_GRIDS` (`GridUtils.gml:361`), und ihr Spiel stürzte beim Verlassen ab (`Game.gml:921: bad object undefined`, Beleg `tests/lab/runs/2026-12-11-barn559/41-vorher-absturz.txt`). Jetzt hält `mp_room_gone_enter/leave` (`MpMutations.gml`) den Innenraum, solange man darin steht oder hineinfährt, `mp_room_gone_tick` schickt die Spielerin auf die Farm und löscht den Eintrag erst danach (nur dasselbe Grid, kein fremdes nach Neuspiel). Gilt in beide Richtungen (Host im Stall, Joinerin reißt ab). Offline `tests/gml/roomgone.test.js` (zuerst rot), `gmlcheck` und 55 Tests grün; Labor 9: Joinerin im Stall, Host reißt ab, sie steht auf der Farm, kein Fehler, Zustand gleich. code-reviewer: eine MEDIUM-Lücke (Hineinfahren im Moment des Abrisses) geschlossen, im Spiel nicht eigens gespielt. Labor-Hilfe: `mp_lab_animals` meldet `rooms_gone` und `dyn_live`.
+
+Nicht behoben, nur gesehen: Eine Joinerin mit Tier im Stall, das der Host nicht kennt (Ereignis noch unterwegs), könnte den Stall abreißen; `gone` löscht ihn dann beim Host samt Tier. Fenster ist ein Netz-Tick groß, nicht nachgestellt. Seitenfund (Labor 9, 12.12.): `MpMarriage.gml:66` warf einmal „bad binary op <callback> sub -100000“ beim Interagieren mit dem Geist des Partners (`60-seitenfund-marriage-error_log.json`), nicht untersucht.
 ## 12.12.2026 – Alles im Spiel einstellbar
 
 Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: Diagnoseberichte (`diag_reports`) und das „What's new“-Fenster (`news_popup`). Beide jetzt als Häkchen unter Einstellungen > Co-op (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.

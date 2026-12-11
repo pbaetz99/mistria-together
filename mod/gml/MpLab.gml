@@ -626,6 +626,13 @@ function mp_lab_qturnin(_q) {
 
 // ---------------------------------------------------------------- animals
 
+// Interiors still held in DYNAMIC_GRIDS (a removed building's slot is undefined).
+function mp_lab_dyn_live() {
+    var _n = 0;
+    for (var _i = 0; _i < DYNAMIC_GRIDS.count(); _i++) { if DYNAMIC_GRIDS.get(_i) != undefined { _n++; } }
+    return _n;
+}
+
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
 // clearing its footprint first. The host must stand on the farm so the build goes out as a bspawn event.
 function mp_lab_stable_build(_name, _cx, _cy) {
@@ -718,7 +725,7 @@ function mp_lab_animals() {
     };
     var _room = 0;
     with par_manger { _room += _cnt(self.inventory); }
-    var _out = { stables: [], daycare: [], room_manger: _room };
+    var _out = { stables: [], daycare: [], room_manger: _room, rooms_gone: array_length(global.mp_room_gone), dyn_live: mp_lab_dyn_live() };
     var _bs = mp_prog_stalls();
     for (var _i = 0; _i < array_length(_bs); _i++) {
         var _b = _bs[_i];
