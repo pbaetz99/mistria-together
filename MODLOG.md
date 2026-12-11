@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.7: Hoftiere draußen laufen bei beiden gleich (Zweig feat/animals-555 ab int/5.5.6)
+
+- Ursache: Jede Seite ließ die Tiere draußen mit eigener KI laufen (`AnimalFsm`), nur Kauf, Pflege und Glocke waren abgeglichen.
+- Lösung (`MpMutations.gml`): Der Host schreibt für die Tiere draußen auf der Farm Position, Richtung und Animation in out.json (`anp`), nur wenn sich etwas ändert, höchstens alle 100 ms und nur, wenn die Partnerin auch auf der Farm ist. Die Joinerin spielt sie jedes Bild leicht verzögert ab wie die Dorfbewohner (`mp_npc_sample_play`) und pausiert dabei ihr eigenes Laufen, Grasen und Stehen; Streicheln, Hochheben und Spielzeug laufen weiter lokal. Kein Partner oder anderer Raum: alles wie bisher. Grundlage war der Kandidat feat/animal-sync-556, umgebaut von Sprüngen je Sync-Takt auf Abspielen je Bild.
+- Laborfund behoben: Nach dem Loslassen hing der Automat der Joinerin in Pathfinding (Kopie der statischen `step`-Methode); jetzt wird die Überschreibung entfernt.
+- Prüfung: gmlcheck 50 Dateien, 22 Offline-Tests (neu `animalpose.test.js`), code-reviewer (drei MEDIUM behoben). Labor 10: dieselben Hühner höchstens 1,6 px auseinander, kein Sprung, Streicheln und Glocke rein/raus auf beiden Seiten; Bericht `tests/lab/runs/2026-12-11-anim555.md` im Projektordner.
+- Version 5.5.7 (manifest.json beider Mods, `MT_VERSION`, „What's new“, check-news OK). Nichts gemergt, nichts hochgeladen.
+
 ## 11.12.2026 – 5.5.5 VM-Update-Test (fix/555-vm)
 
 - `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
