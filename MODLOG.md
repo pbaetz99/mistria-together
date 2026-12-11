@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Version 5.5.8
+
+Enthält: Herzen je Spielerin (feat/hearts-558), Schritt A neue Pfadnamen im Bündel und Altordner-Bereinigung (feat/step-a-558), Updates von GitHub-Releases (feat/gh-update-558), Update-Fortschritt im Spiel und auf dem Titel (Port Codex feat/update-door, fix/558-update-line), Hoftiere Absetzen/Spielzeug/Host-Uhr (feat/animals2-558), Codex-Fixes Fischfalle über Host (fix/w9-fishtrap-collect) und Pausenfreigabe (fix/w12-pause-release-556).
+
 ## 11.12.2026 – 5.5.8-Kandidat: Hoftiere, Feinschliff (Zweig feat/animals2-558 ab release/5.5, Version unverändert)
 
 - Hochheben/Absetzen: Setzt die Joinerin ein Tier ab, meldet sie die Stelle als Ereignis `adrop` (Raum Farm, begehbare Stelle, Tier muss draußen sein); der Host stellt das Tier dorthin und schickt es in Wander. Bei ihr bleibt es bis zu 3 s (`MP_ANIMAL_DROP_MS`) dort stehen, bis seine Liste dieselbe Stelle zeigt (`MP_ANIMAL_DROP_PX`), statt zurückzuspringen. `adrop` steht in `mp_ev_person_once` (kein zweites Mal bei Weltkopie).
