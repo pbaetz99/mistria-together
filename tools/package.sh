@@ -23,13 +23,13 @@ for rid in win-x64 linux-x64; do
   # Windows: no console window (the relay runs from autostart in the background).
   [[ "$rid" == win-x64 ]] && out="$DIST/relay-windows" && winexe=(-p:OutputType=WinExe)
   dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r "$rid" --self-contained true \
-    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "${winexe[@]}" -o "$out" >/dev/null
+    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:PathMap="$ROOT=/src" "${winexe[@]}" -o "$out" >/dev/null
   echo "$out: $(ls "$out" | tr '\n' ' ')"
 done
 # Same relay with a console window (no -p:OutputType=WinExe) to watch it live; only for testing, never autostart.
 # Own obj folder, or the apphost of the WinExe build above is reused and this one stays windowless.
 dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r win-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:PathMap="$ROOT=/src" -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
 cp "$ROOT/ANLEITUNG.md" "$DIST/"
 # Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
 WIN="$DIST/Mistria-Together-Windows"
@@ -75,6 +75,9 @@ if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Togethe
     "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$d" /my-files
   done
 fi
+# The zips are public: no build path (it holds the user name) may be in the relay. PathMap above maps it; this checks it.
+! grep -laF "$HOME" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll "$ROOT"/relay/MistriaTogether.Relay/obj/console/Release/net10.0/*/mt-relay.dll 2>/dev/null \
+  || { echo "Relay enthält einen lokalen Pfad" >&2; exit 1; }
 # Zips for the GitHub release (publish-update.sh --github). Mode bits stay, so mt-relay and setup.sh remain executable on Linux.
 for d in "$WIN" "$LIN"; do
   python3 -I - "$d" "$d.zip" <<'PY'

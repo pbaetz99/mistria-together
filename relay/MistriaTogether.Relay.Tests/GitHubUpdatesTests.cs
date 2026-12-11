@@ -59,6 +59,46 @@ public sealed class GitHubUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task Does_not_fetch_a_bundle_again_that_the_installer_is_done_with()
+    {
+        var bundle = File.ReadAllBytes(_f.QuickBundle(5, dryRun: true));
+        var github = Make(HeaderOf(bundle), bundle);
+        await github.CheckAsync(default);
+        var id = _store.Staged!.Id;
+        _store.Exhaust(id); // what the installer does after a dry run
+        _store.ClearStaged(id);
+        _asked.Clear();
+
+        Assert.Contains("tried here already", await github.CheckAsync(default));
+        Assert.DoesNotContain(_asked, u => u.AbsolutePath.EndsWith(GitHubUpdates.BundleAsset));
+    }
+
+    [Fact]
+    public void Does_not_replace_a_newer_bundle_staged_meanwhile()
+    {
+        var newer = _f.QuickBundle(6);
+        var newerId = UpdateBundle.HashFile(newer);
+        Directory.CreateDirectory(_store.StagedDir);
+        File.Copy(newer, _store.StagedBundle(newerId));
+        _store.SetStaged(new StagedUpdate(newerId, 6, "9.0.0"));
+        var older = _f.QuickBundle(5);
+
+        Assert.False(_store.Stage(older, new StagedUpdate(UpdateBundle.HashFile(older), 5, "9.0.0")));
+        Assert.Equal(6, _store.Staged!.Seq);
+        Assert.False(File.Exists(older));
+    }
+
+    [Fact]
+    public async Task A_cut_download_is_not_staged_and_not_counted()
+    {
+        var bundle = File.ReadAllBytes(_f.QuickBundle(5));
+
+        await Assert.ThrowsAsync<IOException>(() => Make(HeaderOf(bundle), bundle[..^10]).CheckAsync(default));
+        Assert.Null(_store.Staged);
+        Assert.Equal(0, _store.Attempts("gh-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(HeaderOf(bundle)))));
+    }
+
+    [Fact]
     public async Task Refuses_an_offer_signed_with_another_key()
     {
         var bundle = File.ReadAllBytes(_f.QuickBundle(5, seed: _f.OtherSeed));

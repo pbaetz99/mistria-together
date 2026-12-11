@@ -25,6 +25,8 @@ while (($#)); do
   esac; shift
 done
 die() { echo "publish-update: $*" >&2; exit 1; }
+# Ein öffentliches Probelauf-Bündel als "latest" holten alle Relays jede Stunde neu; ein Test-Release ist dagegen immer Probelauf (nie installierbar).
+if ((GH)); then [[ -n "$OUT" ]] && DRY=(--dry-run) || ((${#DRY[@]} == 0)) || die "--github geht nicht mit --dry-run (nur mit --out als Test)"; fi
 
 if ((INIT)); then
   [[ -e "$KEY" ]] && die "Schlüssel $KEY gibt es schon, nichts überschrieben"
@@ -94,14 +96,18 @@ mkdir -p "$DEST"
 cp "$BUNDLE" "$DEST/bundle.mmpu.tmp" && mv "$DEST/bundle.mmpu.tmp" "$DEST/bundle.mmpu"
 
 # --github: Release mit Bündel, Angebotsdatei offer.mmph (der signierte Kopf des Bündels, den die Relays stündlich über
-# releases/latest/download abfragen) und den zwei Paket-Zips. Ein Test-Release (--out) ist Vorabversion, nie "latest", und wird danach gelöscht.
+# releases/latest/download abfragen) und den zwei Paket-Zips. Ein Test-Release (--out) ist ein Probelauf-Bündel als Vorabversion, nie "latest";
+# nach dem Test von Hand löschen (Befehl wird ausgegeben).
 gh_release() {
   local tag="$1" head="$DIST/update/offer.mmph" latest=(--latest)
+  rm -f "$head"
   python3 -I -c 'import struct,sys;b=open(sys.argv[1],"rb").read(12);n=12+struct.unpack("<I",b[8:12])[0]+64;open(sys.argv[2],"wb").write(open(sys.argv[1],"rb").read(n))' "$BUNDLE" "$head"
   [[ "$tag" == test-* ]] && latest=(--prerelease --latest=false)
   gh release create "$tag" -R pbaetz99/mistria-together --title "Mistria Together $VERSION (update $SEQ)" \
     --notes "Mistria Together $VERSION. Signed update bundle (seq $SEQ) and packages for Windows and Linux." "${latest[@]}" \
     "$BUNDLE" "$head" "$DIST/Mistria-Together-Windows.zip" "$DIST/Mistria-Together-Linux.zip"
+  [[ "$tag" == test-* ]] && echo "Test-Release $tag; danach löschen: gh release delete $tag -R pbaetz99/mistria-together --cleanup-tag --yes"
+  return 0
 }
 
 echo "$INFO"

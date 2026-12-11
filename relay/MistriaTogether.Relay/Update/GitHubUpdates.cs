@@ -84,6 +84,14 @@ public sealed class GitHubUpdates
         var mark = "gh-" + Convert.ToHexStringLower(SHA256.HashData(offer));
         if (_store.Attempts(mark) >= RelayLimits.MaxUpdateAttempts)
             return Say($"GitHub seq {seq} failed {RelayLimits.MaxUpdateAttempts} times before; ignored", once: true);
+        // The installer counts by bundle id and clears staged after a dry run or its last failure: without this, the same bundle came again every hour.
+        if (LastStaged(mark) is { } doneId && _store.Attempts(doneId) >= RelayLimits.MaxUpdateAttempts)
+        {
+            _store.Exhaust(mark);
+            return Say($"GitHub seq {seq} was tried here already; ignored", once: true);
+        }
+        if (_store.JournalStep is not (null or "done" or "rolled_back"))
+            return "an install is under way";
         if (header.TotalLength > RelayLimits.MaxUpdateBundleBytes)
             return Say($"GitHub seq {seq} refused: {header.TotalLength} bytes is too big");
         Directory.CreateDirectory(_store.GitHubDir);
@@ -104,13 +112,15 @@ public sealed class GitHubUpdates
                     if (_store.ProgressDue(percent, Environment.TickCount64))
                         _store.WriteStatus("downloading", seq, version, progress: percent);
                 }
-                if (!await FetchAsync(_base + BundleAsset, header.TotalLength, file, Progress, t.Token))
+                if (!await FetchAsync(_base + BundleAsset, header.TotalLength, file, Progress, t.Token, exact: true))
                     return Say($"GitHub has the offer for seq {seq} but no bundle");
             }
             problem = Check(part, offer, seq, out var id);
             if (problem is null)
             {
-                _store.Stage(part, new StagedUpdate(id!, seq, version));
+                if (!_store.Stage(part, new StagedUpdate(id!, seq, version)))
+                    return Say($"GitHub seq {seq} not staged: the same or a newer bundle is staged already");
+                _store.WriteJson(LastStagedFile, new System.Text.Json.Nodes.JsonObject { ["mark"] = mark, ["id"] = id });
                 return Say($"staged seq {seq} ({Logging.RelayLogger.Untrusted(version)}) from GitHub");
             }
         }
@@ -118,6 +128,12 @@ public sealed class GitHubUpdates
         _store.AddAttempt(mark);
         return Say($"GitHub bundle seq {seq} refused: {problem}");
     }
+
+    string LastStagedFile => Path.Combine(_store.Safe, "github.json");
+
+    /// <summary>The bundle id the offer <paramref name="mark"/> brought last time; null when it was another offer.</summary>
+    string? LastStaged(string mark) =>
+        _store.ReadJson(LastStagedFile) is { } node && node["mark"]?.ToString() == mark && node["id"]?.ToString() is { } id && UpdateIds.IsId(id) ? id : null;
 
     /// <summary>The same checks as a bundle from the host: it is the bundle the offer named (same signed header), whole, signed, and newer.</summary>
     string? Check(string path, byte[] offer, long seq, out string? id)
@@ -146,7 +162,7 @@ public sealed class GitHubUpdates
     /// GET over HTTPS to an allowed host only, redirects checked hop by hop, at most <paramref name="maxBytes"/> written.
     /// False on 404 (nothing published there). URLs are not logged: the redirect targets carry signed query strings.
     /// </summary>
-    async Task<bool> FetchAsync(string url, long maxBytes, Stream target, Action<long>? progress, CancellationToken ct)
+    async Task<bool> FetchAsync(string url, long maxBytes, Stream target, Action<long>? progress, CancellationToken ct, bool exact = false)
     {
         var uri = new Uri(url);
         for (var hop = 0; ; hop++)
@@ -178,6 +194,8 @@ public sealed class GitHubUpdates
                 await target.WriteAsync(buffer.AsMemory(0, n), ct);
                 progress?.Invoke(done);
             }
+            if (exact && done != maxBytes)
+                throw new IOException("the download ended early"); // a cut connection, not a bad bundle: not counted as a try
             return true;
         }
     }
