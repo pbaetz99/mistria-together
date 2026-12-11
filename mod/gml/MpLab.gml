@@ -862,6 +862,26 @@ function mp_lab_npc(_name) {
     };
 }
 
+// Villagers in this room with their spot on the 1920x1080 screen (for the mouse of lab.sh move) and the name tag state.
+function mp_lab_npc_screen() {
+    var _k = 1920 / CAMERA.view_width;
+    var _out = { mouse: [mouse_x(), mouse_y()], tag: __mt_runtime()[$ "ntag"] != undefined && __mt_runtime().ntag.on, npcs: [] };
+    with par_NPC { array_push(_out.npcs, { id: self.npc_id, sx: floor((self.x - CAMERA.cam_pos.x) * _k), sy: floor((self.y - 20 - CAMERA.cam_pos.y) * _k), x: self.x, y: self.y }); }
+    return _out;
+}
+
+// Put villager _name (body and data at one spot, else "Database mismatch") _dx, _dy px from the player, for the name tag run.
+function mp_lab_npc_put(_name, _dx, _dy) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    var _obj = npc_id_to_gm_obj_id(string_to_npc_id(_name));
+    if !instance_exists(_obj) { return "not here"; }
+    _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + _dx, obj_ari.y + _dy));
+    with (_obj) { x = obj_ari.x + _dx; y = obj_ari.y + _dy; }
+    _n.brain.ticks_until_run = 1000000; // stays where it stands
+    instance_find(_obj, 0).fsm.change_state(NpcState.Default);
+    return "put";
+}
+
 // Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
 function mp_lab_gift(_name, _item) {
     var _n = NPCS[string_to_npc_id(_name)];
@@ -1752,6 +1772,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_items", mp_lab_items, { description: "loose items in the room" });
         mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
+        mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
+        mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_off", mp_lab_npc_off, { description: "npc sync: switch it off like after repeated errors, returns nsy" });

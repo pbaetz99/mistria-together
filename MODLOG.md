@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Dorfbewohner-Name bei Maus (Zweig feat/npc-names-559 ab int/5.5.9, Version unverändert)
+
+Steht die Maus auf einem Dorfbewohner, zeigt das Spiel seinen Namen über dem Kopf (lokalisierter Name aus `NPC_PROTOTYPES[npc_id].name`), Solo und im Koop, nur lokal. Gleiches Schild wie beim Namen der Partnerin (Toastbox, eigene Schrift, gleiche Trefferbox `MP_NAMETAG_HOVER_*`); der Bau ist in `mp_nametag_make/_name/_at/_stale` herausgezogen und von beiden benutzt. `mp_npcname_tick` (MpPresence.gml, über `mp_npcname_safe` in MpBoot.gml, auch bei Rolle aus) macht je Bild einen einfachen Lauf über `par_NPC` mit Positionsvergleich; der vorderste Treffer (größtes y) gewinnt. Aus bei Pause (Menü, Dialog, Cutscene), gemeinsamer Szene, Gamepad und solange das Schild der Partnerin an ist (sie gewinnt). Kein Schalter: es gibt auch für ihr Schild keinen. Test `tests/gml/npcname.test.js`; Labor 10 allein: `tests/lab/runs/2026-12-11-names559.md`. Laborhilfen `mp_lab_npc_screen`, `mp_lab_npc_put`. Nicht im Koop gespielt.
+
 ## 11.12.2026 – 5.5.8 auf dem Host und in Proton Drive (Paket seq 22, release/5.5 4ad43f6)
 
 Live 23:40: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.8-20261211-2340` (saves, mod_data, Relay, Bündel seq 21); deploy --prod (50 Dateien); Dienst auf Relay 5.5.8 (alt `.5.5.7.bak`, meldet exe=new); `UPDATE_SEQ=22 tools/package.sh upload`, Proton geprüft (Windows und Linux: Mod 5.5.8, seq 22). Nutzer: Partnerin installiert von Hand aus Proton. Noch offen: ihr Diagnosebericht exe=new, dann `tools/publish-update.sh --github` (verbraucht seq 22, erstes GitHub-Release). Inhalt und Prüfung: Einträge darunter, Labor `tests/lab/runs/2026-12-11-abnahme-558.md`.
