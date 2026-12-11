@@ -27,15 +27,16 @@ test('a partner pet away from the own pet keeps its place', () => {
     assert.equal(g.mp_pet_apart(400, 340, 400, 300), 400);
 });
 
-test('after the world copy moves the clock, the pet plans its day for the new time as on load', () => {
+test('a world copy that turns the clock back plans the pet for the new time as on load', () => {
     const calls = [];
-    const pet = { unlocked: () => true, serialize: () => ({ variant: 'cat_tabby' }), deserialize: (d, t) => calls.push([d.variant, t]) };
-    const g = install({ PET: pet, CLOCK: { time: 24026 } });
-    g.mp_pet_retime();
+    const pet = { management: 2, unlocked: () => true, serialize: () => ({ variant: 'cat_tabby' }), deserialize: (d, t) => calls.push([d.variant, t]) };
+    const plan = (t) => t >= 68400 ? 2 : t >= 39600 ? 1 : 0; // Pet.gml time_to_pet_management
+    const g = install({ PET: pet, CLOCK: { time: 24026 }, time_to_pet_management: plan });
+    g.mp_pet_retime(); // her save was left at night, the host's morning: the game would keep the pet indoors all day
     assert.deepEqual(calls, [['cat_tabby', 24026]]);
-    const none = install({ PET: undefined, CLOCK: { time: 1 } });
-    none.mp_pet_retime(); // no pet yet: nothing to plan
-    const locked = install({ PET: { ...pet, unlocked: () => false }, CLOCK: { time: 1 } });
-    locked.mp_pet_retime();
+    install({ PET: { ...pet, management: 0 }, CLOCK: { time: 50129 }, time_to_pet_management: plan }).mp_pet_retime(); // forward: the game's tick does it
+    install({ PET: { ...pet, management: 2 }, CLOCK: { time: 70000 }, time_to_pet_management: plan }).mp_pet_retime(); // same plan
+    install({ PET: undefined, CLOCK: { time: 1 }, time_to_pet_management: plan }).mp_pet_retime(); // no pet yet
+    install({ PET: { ...pet, unlocked: () => false }, CLOCK: { time: 1 }, time_to_pet_management: plan }).mp_pet_retime();
     assert.equal(calls.length, 1);
 });

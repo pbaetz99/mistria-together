@@ -42,10 +42,13 @@ function mp_pet_apart(_x, _y, _ox, _oy) {
     return _x >= _ox ? _ox + MP_PET_APART : _ox - MP_PET_APART;
 }
 
-// The world copy sets the clock (MpWorld mp_world_apply); the pet's day plan still holds the time her own save was left at
-// (a save left at night keeps the pet indoors all day). Plan it for the new time as loading does (LoadGame.gml:447, Pet.gml deserialize).
+// The world copy sets the clock (MpWorld mp_world_apply); the pet's day plan still holds the time her own save was left at.
+// Forward the game's tick catches up itself (Game.gml pet_update_at_time, job rewards included); backward it never does
+// (a save left at night keeps the pet indoors all day): plan it for the new time as loading does (LoadGame.gml:447).
 function mp_pet_retime() {
-    if PET != undefined && PET.unlocked() { PET.deserialize(PET.serialize(), CLOCK.time); }
+    if PET != undefined && PET.unlocked() && time_to_pet_management(CLOCK.time) < PET.management {
+        PET.deserialize(PET.serialize(), CLOCK.time);
+    }
 }
 
 function mp_pet_clear() {
@@ -91,7 +94,7 @@ function mp_pet_pat_matches(_ev, _peer, _room, _interior, _day, _x, _y) {
     if (!is_struct(_peer) || _ev[$ "day"] != _day || _peer[$ "location_id"] != _room
         || _ev[$ "loc"] != _room || (_ev[$ "di"] ?? -1) != _interior || (_peer[$ "di"] ?? -1) != _interior
         || !is_real(_peer[$ "x"]) || !is_real(_peer[$ "y"])) { return false; }
-    return point_distance(_peer.x, _peer.y, _x, _y) <= MP_PET_PAT_REACH;
+    return point_distance(_peer.x, _peer.y, _x, _y) <= MP_PET_PAT_REACH + MP_PET_APART; // her puppet may stand aside (mp_pet_apart)
 }
 
 function mp_pet_on_pat(_ev, _pid) {
