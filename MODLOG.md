@@ -1,5 +1,35 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5 VM-Update-Test (fix/555-vm)
+
+- `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
+
+## 11.12.2026 – 5.5.5 Review-Fixes (fix/555-review)
+
+- Linux-Setup: `--no-ext` schreibt jetzt die Marke `update/no-ext` (sonst entfernt), und ein altes Erweiterungs-Journal `update/ext.json` wird gelöscht, wie in Setup.ps1. Vorher baute das Relay die Erweiterung trotz `--no-ext` ein, und ein offenes Journal konnte den Setup-Einbau zurückrollen.
+- Relay: Ein fehlgeschlagener Erweiterungs-Einbau wird nach der Wartezeit erneut versucht statt erst beim nächsten Relay-Start; beim Aufgeben steht ein Hinweis auf Setup im Log. Relay-Tests 760 + 18 grün.
+
+## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
+
+Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
+- Spike S1 (Labor 5, MOMI 0.18): MOMI liest einen Ordner `_pkg/MistriaTogetherExt` im Mod auch ohne `manifest.json` mit und baut dessen Animationen und TOML in den Mod ein (33 TOML-, 23 Animationszeilen mehr). Ein Zip dort übergeht es, das Log ist gleich. Darum fährt das Paket als `mod/_pkg/MistriaTogetherExt.zip` im Bündel mit (nicht als Ordner mit `manifest.pkg.json`).
+- Relay: `ExtPackage` (neu) packt das Zip nach dem Neustart neben den Mod (`mods/MistriaTogetherExt`), sobald das Spiel 20 s zu ist: Zip streng geprüft, Sicherung, Umbenennen, MOMI mit dem Pin des letzten fertigen Einbaus, Journal `update/ext.json`, Rückweg und Wiederaufnahme nach Absturz. Fremdes Paket (andere Kennung oder vom Baukasten gebaut, `BAUKASTEN.txt`) bleibt unberührt; Marke `update/no-ext` (Setup -NoExt) schaltet es ab.
+- Relay: `Running()` zählt nur ein Spiel, das aus dem gefundenen Spielordner läuft (Links aufgelöst); gleiche Änderung für Steam (`SteamSetup`). Ein Laborspiel hält die Update-Tür nicht mehr zu.
+- Werkzeuge: `publish-update.sh` packt das Zip; `--out` verbraucht keine Nummer mehr. `deploy.sh --prod` baut das Paket standardmäßig ein (`--no-ext`). `Setup.ps1`/`setup.sh`: Paket standardmäßig, `-NoExt`/`--no-ext`, `-Ext` ohne Wirkung. LIES-MICH und ANLEITUNG neu.
+- Prüfung: gmlcheck grün, Build 0 Warnungen, Tests 760 + 18 grün, Baukasten-Selbsttest 172/0. Bündel mit `--out` gebaut und mit dem eingebauten Schlüssel geprüft (seq 18, 54 Dateien, Zip-Hash stimmt). Labor: nur MOMI-Läufe (Mod plus entpacktes Paket: beide eingebaut). Nicht geprüft: Installation durch ein echtes 5.5.3-Relay (Windows, VM S8), Spielstart mit Paket. Review: code-reviewer und security-reviewer, alle HOCH/MITTEL behoben.
+## 10.12.2026 – 5.5.5: Fenster "What's new" beim ersten Start nach einem Update (Zweig feat/changelog-popup ab int/5.5.5, Plan `plans/changelog-popup.md`)
+
+In `int/5.5.5` mit Version 5.5.5 in beiden Manifesten und im Mod. Der Stand ist noch nicht ausgerollt.
+- Das Erweiterungspaket kommt im Auto-Update als Zip mit. Das Relay installiert es bei geschlossenem Spiel mit MOMI und stellt bei einem Fehler den vorherigen Paketstand wieder her. Eigene Baukasten-Pakete bleiben erhalten, auch mit der Kennung `slice1`.
+- Das Host-Relay zählt nur Spielprozesse aus dem installierten Spielordner. Eine Laborkopie hält das Auto-Update nicht mehr auf.
+- Neu: Auf dem Titelbild öffnet einmal je Version und PC ein Spiel-Popup "What's new in 5.5.5" mit OK-Knopf (`mt_changelog_tick` in MpTitle.gml). Es wartet 60 Bilder nach dem Intro, bis keine Taste, Maustaste oder Pad-Taste gedrückt ist, und kommt nie über einem anderen Popup, in Settings, Load, Credits oder während des Co-op-Ablaufs. Der Merker `changelog_seen.json` in `momi_mp` wird beim Öffnen geschrieben (Absturz ohne Dauerschleife); kaputter Merker = einmal zeigen; Neuinstallation (weder Merker noch `client_id.txt`) = still setzen, kein Fenster.
+- Text in `mod/fiddle/mt_locale/eng.toml` (`news_for`, `news_title`, `news_text`, `news_menu`), Spielersicht: breite Monitore (21:9, 32:9), Erweiterungspaket bei jedem Einbau und Update, Brief-Beutel zahlt einmal, gleichzeitiges Basteln aus einer Truhe, dazu der Steam-Hotfix von 5.5.4. Der Punkt "Works best when you both have …" fehlt bewusst (Zeilenbudget; die Fixes wirken je PC).
+- Wiederfinden: Eintrag "What's new" oben im Co-op-Menü der Einstellungen. Konfigschlüssel `news_popup` (im Labor ohne Schlüssel aus, sonst an).
+- Nach dem Changelog entfällt im Spiel "Update installed", wenn der Merker schon die laufende Version trägt (`mp_update_tick`).
+- Release: `tools/check-news.sh` (Selbsttest `--selftest`) prüft `news_for` gegen die Version, 2 bis 6 Punkte mit "- ", druckbares ASCII, höchstens 11 Zeilen bei etwa 29 Zeichen, Titel, keine Interna; `package.sh` ruft es auf, `MT_NEWS_QUIET=1` erlaubt den stillen Hotfix. Runbook: ANLEITUNG.md Abschnitt 10.
+- Labor 6 (1280x720, 1920x1080, 3840x1080 headless): Fenster einmal nach Versionswechsel (alter und kaputter Merker), nicht bei gleichem Merker, nicht bei Neuinstallation (Merker still gesetzt), nicht bei `news_popup` aus; Schließen per Maus-OK, E, Esc und Klick daneben (Titel danach bedienbar, kein Continue ausgelöst); Eintrag im Co-op-Menü öffnet es, Esc schließt nur das Fenster; ohne `news_text` kein Fenster, Warnung im Log; "Update installed" mit Merker = Version unterdrückt (Gegenprobe zeigt es). Fotos `docs/stab55/changelog-popup-*.png`. Bei 720p (240 Zeilen) füllt der Text mit 11 Zeilen das Bild fast aus: das ist die Obergrenze.
+- Befund: Enter schließt das Popup nicht (das Spiel bindet Enter nur in Textfeldern; alle Spiel-Popups verhalten sich so), E, Esc und Klick gehen. Pad nicht geprüft (ein virtuelles Pad per uinput wäre auch für das echte Spiel und Steam sichtbar).
+- Prüfung: gmlcheck grün (41 Dateien), `check-news.sh --selftest` grün.
 ## 11.12.2026 – 5.5.4 live (Update seq 18, Zweig release/5.5 6c2b0d7)
 
 Live 11.12.2026 13:14 bis 13:40: Sicherung saves, mod_data, Bündel seq 17 und Relay-Binär unter `~/.local/share/MistriaMultiplayer/backups/vor-5.5.4-20261210-2158`; `tools/deploy.sh --prod` (Mod 5.5.4, 1 mod installed); `tools/publish-update.sh` seq 18, ID be0983e9…9106, 51 Dateien; Dienst `mistria-relay` auf neues `mt-relay` (alt als `mistria-relay-svc.5.5.3.bak`), läuft; `UPDATE_SEQ=18 tools/package.sh upload`. Ein lokal am 10.12. 23:46 gebautes Paket (seq 18, nicht hochgeladen, nicht veröffentlicht) wurde dabei überschrieben. Rückweg: Bündel seq 17 und Relay aus der Sicherung, Mod aus 85bec15 per deploy; sie kommt nur mit seq >= 19 zurück. Nächstes Bündel: seq 19 (5.5.5).
@@ -1729,3 +1759,9 @@ Eigener Arbeitsbaum, Labor 6. Kraut, Erz, Monsterplatz, Ortsmusik, Licht, Fisch,
 
 ### 09.12.2026 - stab/5.5 craft-concurrent-chest-pay-crashes-second-crafter (Labor 8, Absturz-Ausnahme fuer 5.5.3)
 - craft-concurrent-chest-pay-crashes-second-crafter: `mp_hook_craft_guard` (guard `crafting.pay_component_costs`, Ctx `{context, item_id, quantity}`) legt ein Veto ein, wenn eine Item-Zutat nicht mehr zu bezahlen ist (Partnerin hat die geteilte Truhe zwischen OK und Schliessen der Ergebniskarte geleert); vorher Assertion "Failed to fulfill item component costs!" und Spielende. Folge: das Herstellen laeuft dann ohne Zahlung zu Ende (REFINE LATER: Rest bezahlen oder Ergebnis streichen). Absturz ja, Datenverlust nein; hotfix=true. Labor 8, rot/gruen in tests/lab/runs/2026-12-08-stab55.md.
+
+### 10.12.2026 - feat/title-wide: Titelbild und Startbild auf breiten Bildschirmen (für 5.5.4)
+- Befund (Nutzer, Monitor 5120x1440 = 32:9): Hintergrund und Startbild wurden auf volle Breite gezogen (`mt_titleart_cover`, max-Skalierung); bei 32:9 fehlte oben und unten je ein Viertel (Paar mit Laterne, Himmel, Schriftzug des Startbilds).
+- Fix (e52fd92): `mt_titleart_fit(_node, _cover)`. Hintergrund ganz (min-Skalierung), dahinter neues Bild `spr_mt_title_bg_blur` (960x540, unscharf, 55 % Helligkeit, aus `tools/make_title_art.py`) mit Füll-Skalierung für die Seiten; Startbild ganz mit schwarzen Balken. Fehlt das neue Bild, bleibt wie bei den anderen der Spieltitel. Bei 16:9 unverändert (min = max).
+- Labor 9, Instanz a, 2560x720 (`LAB_W`/`LAB_H` in `tools/lab.sh` neu): Startbild ganz mit Balken, Titel ganz mit unscharfen Seiten, Knöpfe und Logo mittig (Foto `docs/stab55/title-wide-32x9.png`). Nicht gefahren: 16:9 im Labor, 21:9, Windows.
+- Laborfalle: Das Host-Relay hält jedes laufende `FieldsOfMistria` (auch ein Laborspiel) für das eigene Spiel und schließt dann die Update-Tür; am 10.12. brach so ein Download der Joinerin bei 50 % ab (lief danach weiter). Während ein Partner lädt, kein Laborspiel auf dem Host-PC starten.

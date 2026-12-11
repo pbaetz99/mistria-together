@@ -8,6 +8,7 @@ global.mp_evsess_by_pid = {};
 global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_chest_prev   = {};
 global.mp_chest_touch  = {};   // "tx:ty:slot" -> time this player last changed that chest slot (mp_chest_slot_race)
+global.mp_craft_paid   = {};   // ingredient id -> { t, res, n, per } of the craft that last paid it (mp_chest_slot_race gives the results back)
 global.mp_animal_prev  = {};
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};

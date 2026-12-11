@@ -4,6 +4,7 @@ global.mp_recv_pickup = {};
 global.mp_picked_up   = {};
 global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for the double-pickup rule
 #macro MP_PICKUP_RACE_MS 10000
+#macro MP_CRAFT_SLOT_MS 3000 // a craft's payment and the scan that sees the chest slot change lie this close
 global.mp_my_places   = [];   // { loc, di, x, y, oid, t }: furniture this player put down from the hand, for the double-place rule
 
 function mp_local_pid() {
@@ -194,6 +195,16 @@ function mp_chest_slot_race(_cur, _ev) {
     if !mp_is_host() {
         var _over = -_left;
         var _iid = string_to_item_id(_id);
+        var _cr = global.mp_craft_paid[$ string(_iid)];
+        if _cr != undefined && abs(_t - _cr.t) <= MP_CRAFT_SLOT_MS { // her change of the slot was this craft's payment: the ingredient is gone, the results go back
+            var _had = ARI.inventory.item_id_quantity(_cr.res);
+            ARI.inventory.remove(_cr.res, min(_cr.n, ceil(_over / max(1, _cr.per))));
+            var _k = _had - ARI.inventory.item_id_quantity(_cr.res); // what really left the bag (a result she dropped or could not hold is not there)
+            _cr.n -= _k; // several slots of one payment each take back only their share
+            if _cr.n <= 0 { struct_remove(global.mp_craft_paid, string(_iid)); }
+            if _k * _cr.per > _over { ARI.give_item(_iid, _k * _cr.per - _over, false, false, false); } // the last result covered more than was doubled
+            _over = max(0, _over - _k * _cr.per); // the rest is taken from hand and bag as the ingredient
+        }
         var _menu = ANCHOR.get_menu(Menu.Storage);
         var _hand = (_menu == undefined || _menu[$ "left_menu"] == undefined) ? undefined : _menu.left_menu.hand.slot(0); // the stack she holds on the cursor, between the two clicks
         if _hand != undefined && _hand.item != undefined && _hand.item.item_id == _iid {

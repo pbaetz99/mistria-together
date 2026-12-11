@@ -38,6 +38,13 @@ MOMI (Mods of Mistria Installer) ist ein Programm, das Mods ins Spiel einbaut. D
 
 Nach jedem Spiel-Update fehlt der Mod meistens. Dann MOMI erneut starten.
 
+Seit 5.5.5 gehört auch das Erweiterungspaket (`MistriaTogetherExt`, Ordner neben `Multiplayer`) dazu. Mit den Setup-Skripten kommt es
+von selbst (`Setup.bat` / `setup.sh`; ohne: `-NoExt` / `--no-ext`, `-Ext` / `--ext` tun nichts mehr), mit `tools/deploy.sh --prod`
+auch (`--no-ext` lässt es aus). Von Hand: `mod-ext/` als Ordner `MistriaTogetherExt` neben `Multiplayer` kopieren. Im Spiel bleibt der
+Schalter „Extension (test)“ aus, bis ihr ihn einschaltet.
+Setup, `deploy.sh --prod` und das Auto-Update erhalten ein eigenes Paket mit anderer Kennung oder mit der Baukasten-Datei
+`BAUKASTEN.txt`. Das gilt auch für Baukasten-Pakete mit der voreingestellten Kennung `slice1`.
+
 ## 4. Relay starten
 
 Das Relay ist ein kleines Hilfsprogramm. Es verbindet die beiden Spiele über das Netz. Es braucht keine
@@ -190,11 +197,19 @@ Diese Datei einchecken und danach ein neues Windows-Paket bauen und ihr einmal v
 keine Updates mehr veröffentlichen.
 
 Danach bei jedem Stand:
-1. `tools/deploy.sh --prod` und den Mod in deinem Spiel prüfen.
-2. Alles committen (das Skript bricht bei unsauberem Arbeitsbaum ab).
-3. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
+1. `news_for` und `news_text` in `mod/fiddle/mt_locale/eng.toml` setzen (2 bis 6 Punkte, Spielersicht, Englisch, das Wichtigste zuerst,
+   höchstens 11 Zeilen). Das Fenster "What's new" zeigt den Text beim ersten Start nach dem Update einmal. Es gibt es nur, wenn eine
+   Spielerin etwas Neues sieht oder tut: sonst stiller Hotfix, `news_for` bleibt auf der Vorversion und der Befehl läuft mit
+   `MT_NEWS_QUIET=1`. Punkte des alten Texts, die für jemanden noch gelten, der die Vorversion übersprungen hat, übernehmen, soweit die
+   Zeilen reichen. Betrifft eine Änderung beide PCs, letzter Punkt: "Works best when you both have <Version>." `tools/check-news.sh`
+   prüft das (`package.sh` ruft es auf).
+2. `tools/deploy.sh --prod` und den Mod in deinem Spiel prüfen.
+3. Alles committen (das Skript bricht bei unsauberem Arbeitsbaum ab).
+4. `tools/publish-update.sh` (Probelauf ohne Einbau bei ihr: `--dry-run`).
 
 Es prüft `gmlcheck` und `dotnet test`, baut das Paket, signiert, prüft das Bündel mit dem eingebauten Schlüssel und legt es in
-`$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Dein Relay muss dafür laufen und dasselbe `momi_mp`
+`$MISTRIA_MP_DIR/update/offer` (Standard `~/.local/share/FieldsOfMistria/momi_mp`). Das Erweiterungspaket fährt als Zip im Mod mit
+(`mod/_pkg/MistriaTogetherExt.zip`); das neue Relay baut es nach dem Neustart selbst ein (ein Relay vor 5.5.5 tauscht nur den Mod-Ordner). Mit `--out <ordner>`
+wird das Bündel nur dorthin kopiert (Test), ohne eine Nummer zu verbrauchen. Dein Relay muss dafür laufen und dasselbe `momi_mp`
 benutzen. Sie lädt es im Hintergrund, sobald sie mit dir verbunden ist, und baut es ein, wenn ihr Spiel 20 Sekunden zu ist; im Spiel
 sieht sie zwei Meldungen. Der Ablauf steht in `docs/PLAN-AUTOUPDATE.md`, der Stand in `MODLOG.md`.

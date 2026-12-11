@@ -5,7 +5,7 @@
 # Aufruf: publish-update.sh [--init] [--dry-run] [--out <ordner>]
 #   --init       einmalig: Signierschlüssel erzeugen (nur auf diesem PC) und den öffentlichen Teil ins Repo schreiben
 #   --dry-run    Bündel prüft bei ihr nur alles bis zum Tausch, installiert aber nichts (Probelauf)
-#   --out <dir>  statt in den Anbieter-Ordner nur dorthin kopieren (Tests)
+#   --out <dir>  statt in den Anbieter-Ordner nur dorthin kopieren (Tests); verbraucht keine Nummer
 # Umgebung: MISTRIA_UPDATE_KEY (Schlüsseldatei), MISTRIA_MP_DIR (Anbieter-Ordner seines Relays)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -57,6 +57,22 @@ COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 mkdir -p "$DIST/update"; rm -f "$BUNDLE"
 # package.sh only adds to dist/Multiplayer; pack from a fresh copy so a deleted or renamed mod file cannot ride along.
 STAGE="$(mktemp -d)"; cp -a "$ROOT/mod/." "$STAGE/"; trap 'rm -rf "$STAGE"' EXIT
+# Die Erweiterung (mod-ext/) fährt als Zip im Mod mit: _pkg/MistriaTogetherExt.zip. Ein Ordner ginge nicht, MOMI liest jeden Ordner unterhalb des Mods
+# mit (Spike S1, 10.12.2026), ein Zip übergeht es. Das neue Relay packt es neben den Mod (mods/MistriaTogetherExt); ein 5.5.3-Relay tauscht nur den Mod-Ordner.
+# Feste Zeitstempel: gleiche Dateien, gleiche Bytes.
+"$ROOT/tools/check-names.sh" text --tree "$ROOT/mod-ext"; "$ROOT/tools/check-names.sh" names --tree "$ROOT/mod-ext"
+mkdir -p "$STAGE/_pkg"
+python3 -I - "$ROOT/mod-ext" "$STAGE/_pkg/MistriaTogetherExt.zip" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1:3]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, _, names in sorted(os.walk(src)):
+        for name in sorted(names):
+            path = os.path.join(root, name)
+            info = zipfile.ZipInfo(os.path.relpath(path, src).replace(os.sep, "/"), (1980, 1, 1, 0, 0, 0))
+            info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            z.writestr(info, open(path, "rb").read())
+PY
 RELAY="$DIST/relay-linux/mt-relay"
 "$RELAY" update-pack --key "$KEY" --mod "$STAGE" --relay "$DIST/relay-windows/mt-relay.exe" \
   --relay-windowed "$DIST/relay-windows-fenster/mt-relay.exe" --seq "$SEQ" --version "$VERSION" --commit "$COMMIT" \
@@ -75,9 +91,12 @@ DEST="${OUT:-$MP_DIR/update/offer}"
 mkdir -p "$DEST"
 cp "$BUNDLE" "$DEST/bundle.mmpu.tmp" && mv "$DEST/bundle.mmpu.tmp" "$DEST/bundle.mmpu"
 
+echo "$INFO"
+if [[ -n "$OUT" ]]; then  # ein Testlauf verbraucht keine Nummer und ändert den Stand "zuletzt veröffentlicht" nicht
+  echo "Nur nach $DEST kopiert (--out): Zähler und last-published.json unverändert, nichts angeboten."; exit 0
+fi
 mkdir -p "$CONF"
 echo "$SEQ" >"$CONF/update-seq.tmp" && mv "$CONF/update-seq.tmp" "$CONF/update-seq"
 printf '{"seq":%s,"version":"%s","commit":"%s","id":"%s","dryRun":%s}\n' "$SEQ" "$VERSION" "$COMMIT" "$ID" \
   "$([[ ${#DRY[@]} -gt 0 ]] && echo true || echo false)" >"$CONF/last-published.json"
-echo "$INFO"
 echo "Veröffentlicht: seq $SEQ, Version $VERSION, nach $DEST. Sie bekommt es, sobald sie das nächste Mal mit dir verbunden ist."

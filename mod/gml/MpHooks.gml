@@ -296,7 +296,7 @@ function mp_hook_conversation(_ctx) {
 // crafting.pay_component_costs is a guard (Recipe.gml:269): it pays from chests in every location, also other rooms.
 // The partner may have emptied the shared chest between this player's check and this payment (a menu checks at OK, pays when
 // its card closes); the vanilla payment then asserts "Failed to fulfill item component costs!" and the game ends.
-// Veto in that case: the craft completes unpaid for this player instead of crashing.
+// Veto in that case and hand out nothing: no crash, and nobody gets a result that was not paid for.
 function mp_hook_craft_guard(_ctx) {
     mp_hook_dirty("store");
     var _comps = ITEM_PROTOTYPES[_ctx.item_id].recipe.components;
@@ -304,8 +304,19 @@ function mp_hook_craft_guard(_ctx) {
         var _c = _comps.get(_i);
         if (_c.type == RecipeComponentType.Item && !can_fulfill_component(_c, _ctx.item_id, _ctx.quantity, _ctx.context)) {
             mp_probe("craft_pay_short");
+            // The menu hands out its results right after paying: nobody paid, so nothing is handed out (the partner took the ingredient).
+            var _menu = ANCHOR.get_menu(Menu.Crafting);
+            if (_menu != undefined) { _menu.item_lists.clear(); }
             return false;
         }
+    }
+    // Paid from a chest the partner may take from at the same moment: mp_chest_slot_race then takes the results back, not the ingredient.
+    for (var _i = 0; _i < _comps.count(); _i++) {
+        var _c = _comps.get(_i);
+        if (_c.type != RecipeComponentType.Item) { continue; }
+        var _per = get_modified_component_count(_c, _ctx.context, _ctx.item_id);
+        if ARI.inventory.item_id_quantity(_c.item_id) >= _per * _ctx.quantity { continue; } // paid from the bag, no chest slot changes
+        global.mp_craft_paid[$ string(_c.item_id)] = { t: current_time(), res: _ctx.item_id, n: _ctx.quantity, per: _per };
     }
     return undefined;
 }

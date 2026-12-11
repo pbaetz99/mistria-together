@@ -108,6 +108,9 @@ run_momi() {
   ( ulimit -c 0; cd "$(dirname "$MOMI")" && HOME="$MOMI_HOME" timeout 600 "$MOMI" </dev/null >"$MOMI_LOG" 2>&1 ) 2>/dev/null || true
 }
 
+# Die Kennung eines Erweiterungspakets (name in fiddle/mt_ext/paket.toml), sonst leer. Gleiche Regel wie ExtPackage im Relay.
+ext_name() { sed -nE 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"([a-z0-9_]{1,32})".*/\1/p' "$1/fiddle/mt_ext/paket.toml" 2>/dev/null | head -n1 || true; }
+
 # Erfolg wie momi_ok in tools/deploy.sh: "compile gate: OK" und mindestens ein eingebauter, kein ausgelassener Mod.
 momi_ok() {
   local line

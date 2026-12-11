@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "5.5.4"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.5"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -62,6 +62,7 @@ function mt_frame() {
     mp_exs_tick(); // extension story (MpExtStory.gml): registration, board, goals, scenes, donation boxes, Solo too
     mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
+    mp_letter_purses_tick(); // a letter's purse pays once in a session (MpProgress.gml), so Solo restores it here
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }

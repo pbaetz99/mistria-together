@@ -3,19 +3,22 @@
 # ~/.cache/mistria-lab/home (MOMI sucht Spiel und Mod-Ordner relativ zu HOME, darum läuft es mit HOME=Laborordner).
 # Das echte Steam-Spiel nur mit --prod. Vorher prüft tools/gmlcheck.sh alle GML-Dateien (Syntax per momi-gml-check, Funktionsaufrufe per gmlcalls.py).
 # Laufende Spiele des Ziels behalten die alten Assets bis zum Neustart.
-# Das optionale Erweiterungspaket (mod-ext/, eigener Mod-Ordner MistriaTogetherExt) kommt nur mit --ext dazu; ohne --ext wird ein
-# vorhandener Ordner im Labor entfernt (genau der Stand eines Spielers ohne Paket); mit --prod bleibt ein vorhandenes Paket erhalten
-# und wird erneuert, sonst liessen sich damit gespeicherte Staende nicht mehr laden ("Invalid Save") und die Kennung wechselte still.
-# Aufruf: deploy.sh [--prod] [--ext] [checkout-pfad]
+# Das Erweiterungspaket (mod-ext/, eigener Mod-Ordner MistriaTogetherExt) gehört seit 5.5.5 zum Spiel des Hosts: mit --prod wird es standardmäßig
+# mit eingebaut und erneuert, --no-ext lässt es aus (ein vorhandenes bleibt dann unberührt, sonst liessen sich damit gespeicherte Staende nicht mehr
+# laden ("Invalid Save") und die Kennung wechselte still). Im Labor (ohne --prod) kommt es nur mit --ext dazu; ohne --ext wird ein vorhandener
+# Ordner dort entfernt (genau der Stand eines Spielers ohne Paket).
+# Aufruf: deploy.sh [--prod] [--ext] [--no-ext] [checkout-pfad]
 set -euo pipefail
 
 TARGET_HOME="${MISTRIA_LAB_HOME:-$HOME/.cache/mistria-lab/home}"
 WITH_EXT=0
+NO_EXT=0
 PROD=0
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --prod) TARGET_HOME="$HOME"; PROD=1 ;;
     --ext) WITH_EXT=1 ;;
+    --no-ext) NO_EXT=1 ;;
     *) echo "unbekannte Option $1" >&2; exit 2 ;;
   esac
   shift
@@ -39,6 +42,9 @@ momi_ok() {
   line=$(grep -oE '[0-9]+ mod\(s\) installed(, [0-9]+ skipped)?' <<<"$1" | head -n1) || true
   [[ $line =~ ^0*[1-9][0-9]*\ mod ]] && ! [[ $line =~ ,\ 0*[1-9][0-9]*\ skipped ]]
 }
+ext_name() {
+  sed -nE 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"([a-z0-9_]{1,32})".*/\1/p' "$1/fiddle/mt_ext/paket.toml" 2>/dev/null | head -n1 || true
+}
 # Selbstprüfung der Regel, u. a. mit dem Log-Auszug aus dem Windows-VM-Test vom 06.12.2026.
 momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1 mod(s) installed, 0 skipped' &&
   ! momi_ok $'compile gate: OK\n0 mod(s) installed, 1 skipped' && ! momi_ok $'compile gate: OK\n0 mod(s) installed' &&
@@ -49,10 +55,19 @@ momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1
 "$(dirname "$0")/gmlcheck.sh" "${SRC%/mod/}"
 mkdir -p "$DEST"
 rsync -a --delete "$SRC" "$DEST"
-if [[ $WITH_EXT == 1 || ( $PROD == 1 && -d $EXT_DEST ) ]]; then
-  [[ -f "${SRC%mod/}mod-ext/manifest.json" ]] || { echo "kein Erweiterungspaket unter ${SRC%mod/}mod-ext/" >&2; exit 2; }
-  mkdir -p "$EXT_DEST"; rsync -a --delete "${SRC%mod/}mod-ext/" "$EXT_DEST"
-else
+[[ $NO_EXT == 0 || $WITH_EXT == 0 ]] || { echo "--ext und --no-ext schliessen sich aus" >&2; exit 2; }
+if [[ $WITH_EXT == 1 || ( $PROD == 1 && $NO_EXT == 0 ) ]]; then
+  EXT_SRC="${SRC%mod/}mod-ext/"
+  [[ -f "${EXT_SRC}manifest.json" ]] || { echo "kein Erweiterungspaket unter $EXT_SRC" >&2; exit 2; }
+  shipped_name=$(ext_name "$EXT_SRC")
+  if [[ $PROD == 1 && -d "$EXT_DEST" &&
+        ( -f "${EXT_DEST}BAUKASTEN.txt" || -z "$shipped_name" || "$(ext_name "$EXT_DEST")" != "$shipped_name" ) ]]; then
+    echo "Eigenes Erweiterungspaket unter $EXT_DEST bleibt installiert."
+  else
+    mkdir -p "$EXT_DEST"
+    rsync -a --delete "$EXT_SRC" "$EXT_DEST"
+  fi
+elif [[ $PROD == 0 ]]; then
   rm -rf "${EXT_DEST%/}"
 fi
 # MOMI wartet am Ende auf eine Taste und bricht mit umgeleitetem stdin ab (Exit 134) - das ist harmlos.

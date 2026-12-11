@@ -9,8 +9,11 @@ MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))[
 grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
   || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
 # The extension package travels in the same folders (extras/): its version must be the mod's, or a stale package would be shipped.
+# Since 5.5.5 Setup installs it unless -NoExt / --no-ext is given; the update bundle carries it too (publish-update.sh, as a zip inside the mod).
 EXT_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod-ext/manifest.json")"
 [[ "$EXT_V" == "$MANIFEST_V" ]] || { echo "mod-ext/manifest.json ($EXT_V) passt nicht zu mod/manifest.json ($MANIFEST_V)" >&2; exit 1; }
+# The "What's new" window: eng.toml must carry the text for this version (MT_NEWS_QUIET=1 = silent hotfix).
+"$ROOT/tools/check-news.sh" "$ROOT"
 # PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
 ! grep -nE '\$ext\b' "$ROOT/tools/windows/Setup.ps1" || { echo "Setup.ps1: Variable \$ext kollidiert mit dem Schalter \$Ext" >&2; exit 1; }
 mkdir -p "$DIST/Multiplayer"
@@ -32,7 +35,7 @@ cp "$ROOT/ANLEITUNG.md" "$DIST/"
 WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
-# The optional extension package goes NEXT TO the mod (extras/), never into the mods folder by itself, and not into the update bundle (publish-update.sh packs mod/ only).
+# The extension package goes NEXT TO the mod (extras/), never into the mods folder by itself; Setup copies it over (not the bundle: publish-update.sh adds its own zip).
 mkdir -p "$WIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$WIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
 cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"
@@ -52,6 +55,10 @@ cp "$DIST/relay-linux/mt-relay" "$LIN/"
 cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
+# cp -a only adds: a dist/ left from an older build keeps files the mod no longer has (rel550, 11.12.2026: 3 stale .gml, MOMI skipped the mod on duplicate functions). Stop instead of shipping them.
+for d in "$WIN" "$LIN" "$DIST"; do
+  diff -rq "$ROOT/mod" "$d/Multiplayer" >&2 || { echo "Reste von einem älteren Bau in $d/Multiplayer: dist/ erst entfernen und neu bauen" >&2; exit 1; }
+done
 # Names that must not ship (plan: plans/rename-mistria-together.md): only the legacy strings of the update bridge may be inside the binaries.
 "$ROOT/tools/check-names.sh" binary "$WIN/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe" "$LIN/mt-relay" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll  # single-file bundles are compressed: the dlls are the real check
 # The texts and file names inside the package folders (docs, scripts, mod) too, not only the binaries.

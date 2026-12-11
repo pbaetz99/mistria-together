@@ -498,6 +498,7 @@ function mp_update_tick() {
         _rt.upd_seen = _seen;
     }
     if (_seen[$ _state] == _seq) { return; }
+    if (_key == "update_done" && mt_changelog_seen() == MT_VERSION) { _key = ""; } // "What's new" said it already
     if (_key != "") {
         var _p = popup_creator(ANCHOR.wrap_for_local(mt_str(_key + "_title")), ANCHOR.wrap_for_local(mt_tr(_key + "_body", [_arg])));
         _p.create_button("misc_local/ok");

@@ -1,6 +1,6 @@
 ﻿# Einrichtung für Fields of Mistria zu zweit (Windows). Wird von Setup.bat gestartet.
 # Spielstände werden nur gesichert (kopiert), nie verändert oder gelöscht.
-param([switch]$Ext)   # -Ext: optionales Erweiterungspaket (extras\MistriaTogetherExt) mit einbauen
+param([switch]$NoExt, [switch]$Ext)   # -NoExt: das Erweiterungspaket (extras\MistriaTogetherExt) nicht einbauen; -Ext tut nichts mehr (steht noch in alten Anleitungen)
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
 try {
@@ -63,6 +63,7 @@ try {
     Stop-OwnRelay
     Remove-Item -LiteralPath (Join-Path $updDir 'install.json') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $ownUpd 'install.json') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $ownUpd 'ext.json') -Force -ErrorAction SilentlyContinue   # Setup stellt auch das Paket neu her; ein altes Journal würde es beim nächsten Start wieder zurückrollen
     foreach ($exe in @($RelayExe, $WindowedExe, $OldRelayExe, $OldWindowedExe)) {
         foreach ($suffix in '.old', '.new', '.bad') { Remove-Item -LiteralPath "$exe$suffix" -Force -ErrorAction SilentlyContinue }
     }
@@ -70,18 +71,23 @@ try {
     Remove-ModBackups $game
     if ($kept) {
         Ok "Hier ist schon eine neuere Version vom automatischen Update (Mod $($kept.version)). Sie bleibt, nichts wird zurückgestellt."
-        if ($Ext) { Note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.' }
+        if (-not $NoExt) { Note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.' }
     } else {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
         Ok 'Mod kopiert.'
-        # Optionales Erweiterungspaket: nur mit -Ext, oder wird erneuert, wenn es schon eingebaut ist.
+        # Erweiterungspaket: seit 5.5.5 immer dabei, außer mit -NoExt (ein schon eingebautes bleibt dann, wie es ist). Ein Paket mit
+        # anderer Kennung oder eines, das der Baukasten gebaut hat (BAUKASTEN.txt; seine Vorgabe-Kennung ist dieselbe wie die des mitgelieferten), wird nie überschrieben.
         $extSrc = Join-Path (Join-Path $PSScriptRoot 'extras') 'MistriaTogetherExt'
         $extDest = Join-Path $modsDir 'MistriaTogetherExt'
-        if ((Test-Path -LiteralPath $extSrc) -and ($Ext -or (Test-Path -LiteralPath $extDest))) {
-            if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
-            Copy-Item -LiteralPath $extSrc -Destination $extDest -Recurse
-            Ok 'Erweiterungspaket kopiert.'
+        if ((Test-Path -LiteralPath $extSrc) -and -not $NoExt) {
+            if ((Test-Path -LiteralPath $extDest) -and ((Get-ExtName $extDest) -ne (Get-ExtName $extSrc) -or (Test-Path -LiteralPath (Join-Path $extDest 'BAUKASTEN.txt')))) {
+                Warn 'In mods\MistriaTogetherExt liegt ein eigenes Erweiterungspaket. Es bleibt, wie es ist; das mitgelieferte wurde nicht eingebaut.'
+            } else {
+                if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
+                Copy-Item -LiteralPath $extSrc -Destination $extDest -Recurse
+                Ok 'Erweiterungspaket kopiert.'
+            }
         }
     }
 
@@ -140,6 +146,10 @@ try {
     } else {
         Remove-Item -LiteralPath $instFile -Force -ErrorAction SilentlyContinue
     }
+
+    # -NoExt gilt auch fürs Auto-Update: solange diese Marke neben dem Programm liegt, baut das Relay das Paket aus dem Bündel nicht ein. Ein Setup ohne -NoExt entfernt sie.
+    New-Item -ItemType Directory -Force $ownUpd | Out-Null
+    if ($NoExt) { Set-Content -LiteralPath (Join-Path $ownUpd 'no-ext') -Value 'no-ext' } else { Remove-Item -LiteralPath (Join-Path $ownUpd 'no-ext') -Force -ErrorAction SilentlyContinue }
 
     Step '6/6  Verbindungsprogramm starten'
     Start-Process -FilePath $RelayExe -WorkingDirectory $AppDir

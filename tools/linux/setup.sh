@@ -53,18 +53,27 @@ fi
 step '3/6  Mod bereitlegen'
 # Ein laufendes Verbindungsprogramm hält seine Datei; es startet in Schritt 6 neu.
 user_systemctl stop "$UNIT_NAME" 2>/dev/null || true
+mkdir -p "$RELAY_DIR/update"
+rm -f "$RELAY_DIR/update/ext.json"   # Setup stellt auch das Paket neu her; ein altes Journal würde es beim nächsten Start wieder zurückrollen
+# --no-ext gilt auch fürs Auto-Update: solange diese Marke liegt, baut das Relay das Paket aus dem Bündel nicht ein (wie Setup.ps1).
+if [[ " $* " == *" --no-ext "* ]]; then echo no-ext > "$RELAY_DIR/update/no-ext"; else rm -f "$RELAY_DIR/update/no-ext"; fi
 if [[ -n "$kept" ]]; then
   ok "Hier ist schon eine neuere Version (Mod $kept). Sie bleibt, nichts wird zurückgestellt."
-  [[ " $* " != *" --ext "* ]] || note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.'
+  [[ " $* " == *" --no-ext "* ]] || note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.'
 else
   rm -rf "$MOD_DEST"
   mkdir -p "$(dirname "$MOD_DEST")"
   cp -a "$MOD_SRC" "$MOD_DEST"
   ok 'Mod kopiert.'
-  # Optional extension package (extras/): only with --ext, or refreshed when it is installed already.
+  # Extension package (extras/): always since 5.5.5, except with --no-ext (one that is installed already then stays as it is; --ext does nothing any more,
+  # old instructions still name it). A package of another name, or one the Baukasten built (BAUKASTEN.txt; its default name is the shipped one's), is never overwritten.
   EXT_SRC="$HERE/extras/MistriaTogetherExt"; EXT_DEST="$(dirname "$MOD_DEST")/MistriaTogetherExt"
-  if [[ -d "$EXT_SRC" && ( " $* " == *" --ext "* || -d "$EXT_DEST" ) ]]; then
-    rm -rf "$EXT_DEST"; cp -a "$EXT_SRC" "$EXT_DEST"; ok 'Erweiterungspaket kopiert.'
+  if [[ -d "$EXT_SRC" && " $* " != *" --no-ext "* ]]; then
+    if [[ -d "$EXT_DEST" && ( "$(ext_name "$EXT_DEST")" != "$(ext_name "$EXT_SRC")" || -f "$EXT_DEST/BAUKASTEN.txt" ) ]]; then
+      warn 'In mods/MistriaTogetherExt liegt ein eigenes Erweiterungspaket. Es bleibt, wie es ist; das mitgelieferte wurde nicht eingebaut.'
+    else
+      rm -rf "$EXT_DEST"; cp -a "$EXT_SRC" "$EXT_DEST"; ok 'Erweiterungspaket kopiert.'
+    fi
   fi
 fi
 
