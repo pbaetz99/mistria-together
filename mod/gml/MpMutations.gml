@@ -637,7 +637,7 @@ function mp_animal_pose_local_action(_state) {
 // The FSM step while the host leads: her own walking, grazing and idling wait, a local reaction (petting, held, toy) runs.
 function mp_animal_pose_remote_step() {
     if (mp_animal_pose_local_ai(self.current_state_id())) { return; }
-    self.__mp_animal_pose_original_step();
+    method(self, self.__mp_animal_pose_original_step)(); // bound to this machine, not where the static was read from
 }
 
 function mp_animal_pose_lock(_fsm) {
@@ -648,7 +648,7 @@ function mp_animal_pose_lock(_fsm) {
 
 function mp_animal_pose_unlock(_fsm) {
     if (!is_struct(_fsm) || _fsm[$ "__mp_animal_pose_original_step"] == undefined) { return; }
-    _fsm.step = _fsm.__mp_animal_pose_original_step;
+    struct_remove(_fsm, "step"); // the machine's own static step again (StateMachine.gml), not a copy of it
     struct_remove(_fsm, "__mp_animal_pose_original_step");
 }
 

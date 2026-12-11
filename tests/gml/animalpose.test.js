@@ -17,7 +17,8 @@ const State = { Idle: 0, Wander: 1, Pathfinding: 2, Animate: 3, Eat: 4, Held: 5,
 
 // One stable at (8, 12) with one cow outside, the same objects on both screens (only one game in this test).
 function world() {
-    const fsm = { state: State.Wander, ran: 0, step() { this.ran++; }, current_state_id() { return this.state; } };
+    // step is a static of the game's StateMachine: on the prototype, not the machine itself.
+    const fsm = Object.assign(Object.create({ step() { this.ran++; }, current_state_id() { return this.state; } }), { state: State.Wander, ran: 0 });
     const inst = { x: 100, y: 50, move: { x: 0, y: 0 }, fsm, set_sprites(a) { cow.animation = a; }, update_bark_offset() {} };
     const cow = {
         idx: 7, animation: 'walk', cardinality: 2, instance: inst, is_home: () => false,
@@ -33,7 +34,7 @@ function game(w, role) {
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined, GRIDS: { 3: {} }, ARI: { held_animal_id: undefined },
         abs: Math.abs, round: Math.round, json_stringify: JSON.stringify, is_array: Array.isArray,
-        instance_exists: (i) => i !== undefined, method: (s, f) => () => { g.self = s; return f(); }, struct_remove: (v, k) => { delete v[k]; },
+        instance_exists: (i) => i !== undefined, method: (s, f) => () => { const prev = g.self; g.self = s; try { return f.call(s); } finally { g.self = prev; } }, struct_remove: (v, k) => { delete v[k]; },
         get_buildings: () => w.buildings, mp_local_only: () => false,
         mp_is_host: () => role === 'host', mt_role: () => role,
         __mt_runtime: () => g.rt, current_time: () => g.now,
@@ -115,6 +116,7 @@ test('the joiner hands an animal back to its own AI when she holds it, or the ho
     join.ARI.held_animal_id = 7;
     join.mp_animal_pose_frame();
     assert.strictEqual(w.fsm.step, own);
+    assert.equal(Object.hasOwn(w.fsm, 'step'), false, 'the static step again, no copy left on the machine');
     assert.deepEqual(Object.keys(join.global.mp_animal_pose_recv), []);
 
     join.ARI.held_animal_id = undefined; // put down: the host's unchanged list takes it again

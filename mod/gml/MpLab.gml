@@ -774,6 +774,25 @@ function mp_lab_animal_pose() {
     return _out;
 }
 
+// Pet animal _idx through its instance as the interaction does, without the player's animation (par_animal.gml pet_animal_interaction).
+function mp_lab_animal_pet(_idx) {
+    var _a = find_animal(_idx, true);
+    if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
+    _a.instance.pet_animal_interaction(false);
+    return _a.instance.fsm.check_state_inclusive(AnimalState.Animate);
+}
+
+// Ring every stable's bell (1 out, 0 in) as its menu does (obj_farm_bell.gml:56-60); the partner follows through the "bell" event.
+function mp_lab_bell(_out) {
+    var _n = 0;
+    with obj_farm_bell {
+        if self[$ "node"] == undefined || self.chain != undefined { continue; }
+        if _out == 1 { self.bell_out(); } else { self.bell_in(); }
+        _n++;
+    }
+    return _n;
+}
+
 // One feed item into the first free manger of this room, through the room object like the interaction (par_manger.gml:26).
 function mp_lab_manger_put() {
     var _done = false;
@@ -1720,6 +1739,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fetus", mp_lab_fetus, { description: "fetus due next day" });
         mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
         mmapi_debug_register_fn("mp_lab_animal_pose", mp_lab_animal_pose, { description: "host livestock pose packet and joiner position correction" });
+        mmapi_debug_register_fn("mp_lab_animal_pet", mp_lab_animal_pet, { description: "pet an animal through its instance" });
+        mmapi_debug_register_fn("mp_lab_bell", mp_lab_bell, { description: "ring the stable bells: 1 out, 0 in" });
         mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
         mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });
         mmapi_debug_register_fn("mp_lab_farm", mp_lab_farm, { description: "go to the farm" });
