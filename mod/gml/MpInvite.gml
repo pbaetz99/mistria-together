@@ -11,6 +11,7 @@
 #macro MP_INVITE_POLL_MS    1000   // role off: how often steam_invite.json is looked at
 #macro MP_INVITE_ALIVE_MS   10000  // role off: how often mp_alive is written (the relay counts a file younger than 30 s)
 #macro MP_INVITE_ARM_MS     1000   // "Join" stays locked until the game window had focus this long
+#macro MP_INVITE_GAP_MS     250    // a longer gap between two frames counts as lost focus
 
 function mp_invite_name(_name) {
     return string_copy(string(_name), 1, MP_INVITE_NAME_CHARS);
@@ -114,10 +115,13 @@ function mp_invite_off_tick() {
         mt_str("join_invite_yes"), _need_code ? mp_invite_ask_code : mp_invite_accept, [_f.seq]);
     // The game taps the right button on Interact (E / A) and on a click under the mouse (PopupMenu.gml create_button, Anchor.gml
     // take_tap): the popup pops up mid-play, so a press meant for the world, or the click that brings the window back from Steam,
-    // would join. Join waits until she had a moment to read it; "Not now", Esc and a click outside work at once.
+    // would join. Join takes no key (the gamepad cursor starts on "Not now") and waits until she had a moment to read it;
+    // "Not now", Esc and a click outside work at once.
     var _yes = _p.buttons.last();
+    _yes.remove_glyph();
     _yes.lock();
-    _rt.inv_arm = { btn: _yes, at: current_time() + MP_INVITE_ARM_MS };
+    var _now = current_time();
+    _rt.inv_arm = { p: _p, btn: _yes, at: _now + MP_INVITE_ARM_MS, seen: _now };
 }
 
 // When Join may open: MP_INVITE_ARM_MS of window focus without a break (a frame without focus starts the count again).
@@ -130,9 +134,12 @@ function mp_invite_arm_tick(_rt) {
     var _a = _rt[$ "inv_arm"];
     if (_a == undefined) { return; }
     var _now = current_time();
-    _a.at = mp_invite_arm_at(_a.at, _now, window_has_focus());
+    // A long gap between frames (window minimised, engine stalled) counts as time without focus.
+    _a.at = mp_invite_arm_at(_a.at, _now, window_has_focus() && _now - _a.seen < MP_INVITE_GAP_MS);
+    _a.seen = _now;
     if (_a.btn.marked_for_death) { _rt.inv_arm = undefined; return; }
-    if (_now < _a.at) { return; }
+    // Closing, or a game popup on top: unlock() would make Join tappable underneath, so wait.
+    if (_now < _a.at || !_a.p.canvas.is_unlocked()) { return; }
     _rt.inv_arm = undefined;
     _a.btn.unlock();
 }
