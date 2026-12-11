@@ -1,5 +1,8 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Release 5.5.9 (Hotfix: alles Fertige)
+
+Nutzerwunsch: alles Fertige sofort als Hotfix. Enthalten: Studio auf der 5.5-Linie, Namen über Dorfbewohnern, Einstellungen (Diagnose-Häkchen Standard an, What's new), Stall-Abriss-Absturz, Steam-Einladung nur per bewusstem Join, Haustiere nebeneinander und Tagesplan, englische Pakete. Nicht enthalten: Gast-Spielstand nur mit Host (feat/guest-only-559), kommt als 5.5.10.
 ## 12.12.2026 – Paket auf Englisch (Zweig feat/english-pkg-559 ab int/5.5.9, Version unverändert)
 
 Auftrag: Alles, was eine fremde Spielerin im Download-Paket liest oder sieht, ist englisch. Neu: `docs/README-WINDOWS.txt` und `docs/README-LINUX.txt` (kurz, aktuell, passend zur Projektseite; ohne 4.x/5.2-Verlauf) ersetzen `LIES-MICH-*.txt`; im Paket heißen sie `README.txt`. `ANLEITUNG.md` (intern, deutsch) kommt nicht mehr nach `dist/`. `Setup.ps1`, `Uninstall.ps1`, `Common.ps1`, `setup.sh`, `uninstall.sh`, `common.sh`: alle Ausgaben, Rückfragen und Fehlertexte englisch (auch die Beschreibung der systemd-Unit und `VERSION.txt`: „Mod x, build y, Datum“). Kommentare bleiben deutsch. Der Verweis in den Fehlertexten zeigt auf `README.txt`.
