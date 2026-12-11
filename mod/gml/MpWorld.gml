@@ -304,7 +304,7 @@ function mp_scene_has_personal_reward(_c) {
 }
 
 function mp_scene_completion_is_personal(_id) {
-    if array_contains(MP_LOCAL_SCENES, _id) || array_contains(MP_SOLO_SCENES, _id) || array_contains(MP_OWN_SCENES, _id) { return true; }
+    if array_contains(MP_LOCAL_SCENES, _id) || mp_scene_solo(_id) || array_contains(MP_OWN_SCENES, _id) { return true; }
     return CUTSCENES != undefined && mp_scene_has_personal_reward(CUTSCENES.get(_id));
 }
 

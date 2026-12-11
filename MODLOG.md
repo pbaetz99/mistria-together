@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.8: Herzen je Spielerin (Zweig feat/hearts-558 ab release/5.5)
+
+- Entscheidung des Nutzers vom 09.12.2026, Vorbild Stardew: Jede Spielerin hat eigene Herzen mit den Dorfbewohnern. Bisher glich `p_np` Herzpunkte, Geschenk- und Gesprächsflags ab, und der Snapshot setzte bei der Joinerin die Werte des Hosts.
+- Lösung: Beide Seiten melden `hpp` in out.json. Ist die Partnerin 5.5.8 (oder nicht verbunden), gilt der neue Modus `mp_hearts_own` (`MpProgress.gml`). Dann wird `p_np` weder gesendet noch angewandt, und der Snapshot setzt keine Herzen mehr. Die Fakten `*_heart_level`, `most_liked_*`, `most_special_human` und `cutscene_seen_<npc>_<n>_hearts` bleiben je Spielerin. Herz-Szenen laufen allein ohne Warten auf die Partnerin (`mp_scene_solo`). Szenen-Herzpunkte in einer gemeinsamen Szene behält die Joinerin. Gespeichert wird im eigenen Spielstand wie die Lernquests (`1f6ffcb`).
+- Gemeinsam bleiben `<npc>_status` (Dating, Verlobung, Ehe; bestehende Ehen und Romanzen unverändert), Quest- und Story-Fakten sowie die Historie der übrigen Szenen. Details stehen in `docs/PLAN-STARDEW-PARITY.md`.
+- Gemischte Versionen: Ohne `hpp` auf der anderen Seite gilt das alte, gemeinsame Verhalten.
+- Migration: Ein Koop-Stand der Joinerin ohne `hown` in der Mod-Datei übernimmt beim ersten Verbinden einmal die Herzen aus dem Snapshot des Hosts (die bisherigen gemeinsamen; der größere Wert gewinnt, damit nichts verloren geht). Danach behält sie ihre eigenen. Eine neue Joinerin startet mit ihren eigenen Herzen.
+- Prüfung: `gmlcheck` 50 Dateien, 30 Offline-Tests (neu `hearts.test.js`), code-reviewer (ein MEDIUM behoben: Modus bleibt bei Verbindungsabbruch, sonst verlor ein 5.5.7-Partner Herz-Fakten; dazu Migration mit Maximum und Rücksetzen auf dem Titel). Labor 9: Migration, A beschenkt und B bleibt, Neustart mit Wiederverbinden, alles grün. Bericht `tests/lab/runs/2026-12-11-hearts558.md` im Projektordner. Nicht im Labor: Herz-Szene allein, gemischte Versionen.
+- Version bleibt 5.5.7, die Integration in `int/5.5.8` hebt sie. Nichts gemergt, nichts ausgeliefert.
 ## 11.12.2026 – Updates von GitHub-Releases (Zweig feat/gh-update-558 ab int/5.5.8)
 
 - Relay (`Update/GitHubUpdates.cs`): Wo es installieren kann (Windows), fragt es 2 min nach dem Start und dann stündlich `https://github.com/pbaetz99/mistria-together/releases/latest/download/offer.mmph` ab, also ohne API und ohne Token. Diese Angebotsdatei ist der signierte Kopf des Bündels. Ist ihre seq höher als die installierte oder bereitgelegte, lädt es `bundle.mmpu` (Größe laut signiertem Kopf, höchstens 200 MB, 30 min Zeitlimit, Fortschritt in `mp_update.json`). Dann prüft es wie beim Host-Weg: gleicher Kopf, volle Signatur, seq neuer. Erst danach legt es das Bündel nach staged; Installer und Neustart sind unverändert. Der Host-Weg bleibt als Rückfall.

@@ -7,7 +7,7 @@
 
 function mp_pet_room_ok() {
     if !instance_exists(obj_ari) || CURRENT_LOCATION_ID == LocationId.Dungeon { return false; }
-    return !mp_local_only() && !array_contains(MP_SOLO_SCENES, mp_scene_id());
+    return !mp_local_only() && !mp_scene_solo(mp_scene_id());
 }
 
 function mp_pet_packet() {
