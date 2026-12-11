@@ -71,6 +71,8 @@ function mp_scene_install() {
     MIST.request_scene = method(MIST, mp_scene_request);
     MIST.__mp_run_scene = MIST.run_scene;
     MIST.run_scene = method(MIST, mp_scene_run);
+    MIST.__mp_mark_played = MIST.mark_scene_has_played;
+    MIST.mark_scene_has_played = method(MIST, mp_scene_mark_played);
     show_debug_message("[MT] scene gate on (request_scene wrapped)");
 }
 
@@ -447,8 +449,13 @@ function mp_scene_due_drop(_sc) {
 // The due scene of this room, or undefined.
 function mp_scene_due_here() {
     var _l = global.mp_due_box.l;
-    for (var _i = 0; _i < array_length(_l); _i++) { if _l[_i].loc == CURRENT_LOCATION_ID { return _l[_i]; } }
-    return undefined;
+    var _ready = undefined;
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _d = _l[_i];
+        if _d.loc != CURRENT_LOCATION_ID { _d.failed = false; continue; }
+        if _ready == undefined && _d[$ "failed"] != true { _ready = _d; }
+    }
+    return _ready;
 }
 
 function mp_scene_due_add(_sc) {
@@ -485,6 +492,9 @@ function mp_scene_due_fresh(_b) {
 // Every frame (MpBoot.gml, before the role check: solo play starts a due scene too).
 function mp_scene_due_tick() {
     var _b = global.mp_due_box;
+    if (mp_scene_catchup_active() && MIST != undefined && !MIST.is_running() && MIST.last_cutscene == undefined) {
+        global.mp_scene.replay = undefined;
+    }
     if (array_length(_b.l) == 0 && _b.fresh == undefined) || MIST == undefined || !instance_exists(obj_ari) { return; }
     try {
         if _b.fresh != undefined { mp_scene_due_fresh(_b); }
@@ -499,8 +509,13 @@ function mp_scene_due_step(_b) {
     }
     var _d = mp_scene_due_here();
     if _d == undefined { _b.told = ""; return; }
-    if mp_world_is_busy() || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined
+    if mp_world_is_busy() || MIST.last_cutscene != undefined || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined
         || obj_ari.fsm.current_state_id() != PlayerState.Default { return; }
+    if _d[$ "replay"] == true {
+        obj_ari.set_idle_simple();
+        if !mp_scene_catchup_start(_d.sc) { _d.failed = true; }
+        return;
+    }
     var _gate = (mt_role() == "off") ? "go" : mp_scene_gate(_d.sc);
     if _gate != "go" {
         if _gate == "wait" && _b.told != _d.sc { _b.told = _d.sc; mp_scene_wait_toast(); } // once per visit
@@ -527,7 +542,10 @@ function mp_scene_due_list() {
     var _l = global.mp_due_box.l;
     if array_length(_l) == 0 { return undefined; }
     var _out = [];
-    for (var _i = 0; _i < array_length(_l); _i++) { array_push(_out, { sc: _l[_i].sc, loc: _l[_i].loc, q: _l[_i].q }); }
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _d = _l[_i];
+        array_push(_out, { sc: _d.sc, loc: _d.loc, q: _d[$ "q"], replay: _d[$ "replay"] == true });
+    }
     return _out;
 }
 
@@ -546,7 +564,9 @@ function mp_scene_due_load(_data) {
         for (var _i = 0; _i < min(array_length(_in), MP_DUE_LOAD_MAX); _i++) {
             var _e = _in[_i];
             if !is_struct(_e) || !is_string(_e[$ "sc"]) || !CUTSCENES.contains_key(_e.sc) || !mt_is_number(_e[$ "loc"]) { continue; }
-            array_push(_l, { sc: _e.sc, loc: _e.loc, q: is_string(_e[$ "q"]) ? _e.q : undefined });
+            var _replay = _e[$ "replay"] == true;
+            if _replay && mp_scene_catchup_room(_e.sc) != _e.loc { continue; }
+            array_push(_l, { sc: _e.sc, loc: _e.loc, q: is_string(_e[$ "q"]) ? _e.q : undefined, replay: _replay });
         }
     }
     global.mp_due_box = { l: _l, fresh: undefined, told: "", f: 0, saved: undefined };
@@ -564,6 +584,7 @@ function mp_scene_can_skip() {
 function mp_scene_lockstep_tick() {
     var _st = global.mp_scene;
     var _sc = mp_scene_id();
+    if mp_scene_catchup_active() { _st.sc = ""; _st.pend = []; return; }
     // a scene that ended (not skipped) was closed by a tap past its last line, which is no line change: send it as one
     // more step, so the partner's box on the last line closes too (it waits in pend behind any steps she is still reading)
     if _st.sc != "" && _st.sc != _sc && _st.n > 0 && !_st.skipped { mp_emit_event({ k: "iadv", sc: _st.sc, n: _st.n + 1 }); }

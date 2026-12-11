@@ -285,7 +285,10 @@ function mp_apply_scene_history(snapshot) {
     var _sh = snapshot[$ "scene_history"];
     if !is_array(_sh) { return; }
     try {
-        for (var _i = 0; _i < array_length(_sh); _i++) { mp_adopt_scene(_sh[_i]); }
+        for (var _i = 0; _i < array_length(_sh); _i++) {
+            mp_adopt_scene(_sh[_i]);
+            mp_scene_catchup_note(_sh[_i]);
+        }
     } catch (_e) { show_debug_message("[MT] adopt scene history failed: " + string(_e)); }
 }
 

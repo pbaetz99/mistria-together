@@ -353,11 +353,11 @@ function mp_write_state() {
     var _bob  = mp_current_bobber();
     var _snd  = mp_tool_sound_batch();
     var _pet  = mp_pet_packet();
-    var _cs   = mp_scene_id();
+    var _cs   = mp_scene_catchup_active() ? "" : mp_scene_id();
     var _sw   = mp_scene_tp_waiting(); // MpSceneTp.gml: the scene we are held at for the partner, or ""
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
-    var _pw   = mp_scene_blocked(); // a window of hers is open: a scene cannot start here (MpIntro.gml mp_scene_partner_here)
+    var _pw   = mp_scene_catchup_active() || mp_scene_blocked(); // a window or a personal replay blocks a partnered start
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
     var _bond = global.mp_bond;
     var _n    = array_length(global.mp_samples);
@@ -609,7 +609,7 @@ function mp_update_ghost(state) {
     // Same scene on both sides: the scene puts both players on one spot, so the ghost stands beside the
     // local player (host left, joiner right). One player alone in a scene still sees the other's real position.
     var _cs = mp_scene_id();
-    var paired = _cs != "" && state[$ "cs"] == _cs;
+    var paired = !mp_scene_catchup_active() && _cs != "" && state[$ "cs"] == _cs;
     var same_location = paired || ((state.location_id == CURRENT_LOCATION_ID) && CURRENT_LOCATION_ID != LocationId.Dungeon);
     var ghost = mp_find_ghost(pid);
     if ghost == undefined && same_location && instance_exists(obj_ari) {
