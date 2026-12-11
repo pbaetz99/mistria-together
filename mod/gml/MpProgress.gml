@@ -14,6 +14,11 @@
 #macro MP_PROG_FACT_CHUNK  40
 #macro MP_PROG_FLAP_LIMIT  6
 #macro MP_PROG_FLAP_WINDOW 1800
+#macro MP_FTRAP_INTERACTION_REACH 96
+#macro MP_FTRAP_REQUEST_TIMEOUT_MS 6000
+
+global.mp_ftrap_open_claim = undefined;
+global.mp_ftrap_pending = undefined;
 
 function mp_prog_new_state() {
     return {
@@ -1019,6 +1024,93 @@ function mp_prog_on_ftrap(_ev) {
     mp_progress_state().ftrap = mp_prog_ftrap_sig(_v.r, _v.t); // what we adopted is not ours to send back
 }
 
+function mp_prog_ftrap_open_claim(_sig) {
+    if (!is_string(_sig) || _sig == "" || _sig == "|" || global.mp_ftrap_open_claim == _sig) { return false; }
+    global.mp_ftrap_open_claim = _sig;
+    return true;
+}
+
+function mp_prog_ftrap_callback() {
+    var _key = self[$ "local_key"];
+    if (_key == "misc_local/open" && mt_role() == "join" && is_struct(global.mp_partner)
+        && global.mp_partner[$ "whost"] == true && !mp_local_only()) {
+        var _pending = global.mp_ftrap_pending;
+        if (is_struct(_pending) && current_time() - _pending.at < MP_FTRAP_REQUEST_TIMEOUT_MS) { return; }
+        var _sid = global.mp_ev_session;
+        var _seq = global.mp_ev_seq + 1;
+        global.mp_ftrap_pending = { sid: _sid, q: _seq, at: current_time() };
+        mp_emit_event({ k: "ftrq", a: "open", sid: _sid, q: _seq });
+        mp_prog_ftrap_toast("fish_trap_wait");
+        return;
+    }
+    if (_key == "misc_local/open") {
+        if (FISH_TRAP_TIMESTAMP == undefined || CALENDAR.time - FISH_TRAP_TIMESTAMP < days(1)) { return; }
+        if (!mp_prog_ftrap_open_claim(mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP))) { return; }
+    }
+    try { self[$ "__mt_ftrap_original"](); }
+    catch (_e) { mp_prog_err("ftrap_interaction", _e); }
+}
+
+function mp_prog_ftrap_install() {
+    var _n = instance_number(obj_fish_trap);
+    for (var _i = 0; _i < _n; _i++) {
+        var _trap = instance_find(obj_fish_trap, _i);
+        if (_trap == undefined || _trap[$ "interactions"] == undefined) { continue; }
+        var _interactions = _trap.interactions;
+        for (var _j = 0; _j < _interactions.count(); _j++) {
+            var _interaction = _interactions.get(_j);
+            if (_interaction[$ "local_key"] != "misc_local/open" || _interaction[$ "__mt_ftrap_original"] != undefined) { continue; }
+            _interaction.__mt_ftrap_original = _interaction.callback;
+            _interaction.callback = method(_interaction, mp_prog_ftrap_callback);
+        }
+    }
+}
+
+function mp_prog_ftrap_toast(_key) {
+    if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) { create_notification(ANCHOR.wrap_for_local(mt_tr(_key))); }
+}
+
+function mp_prog_ftrap_request_ok(_ev, _pid, _peer, _room, _interior, _session) {
+    return is_struct(_peer) && _peer[$ "player_id"] == _pid && _peer[$ "whost"] != true
+        && _peer[$ "location_id"] == _room && _ev[$ "loc"] == _room
+        && is_string(_ev[$ "sid"]) && _ev.sid == _session
+        && mt_is_number(_ev[$ "q"]) && floor(_ev.q) == _ev.q && _ev.q == _ev[$ "s"]
+        && _ev[$ "a"] == "open" && _interior == undefined
+        && (_peer[$ "di"] == undefined || _peer.di == -1);
+}
+
+function mp_prog_ftrap_request(_ev, _pid) {
+    var _ok = false;
+    var _peer = global.mp_partner;
+    if (mp_is_host() && mp_prog_ftrap_request_ok(_ev, _pid, _peer, CURRENT_LOCATION_ID, CURRENT_DYN_INDEX,
+        global.mp_evsess_by_pid[$ _pid])) {
+        var _trap = instance_find(obj_fish_trap, 0);
+        if (_trap != undefined && point_distance(_peer.x, _peer.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH
+            && point_distance(obj_ari.x, obj_ari.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH) {
+            var _interactions = _trap.interactions;
+            for (var _i = 0; _i < _interactions.count(); _i++) {
+                var _interaction = _interactions.get(_i);
+                if (_interaction[$ "local_key"] != "misc_local/open" || !_interaction.can_interact_callback()) { continue; }
+                var _before = mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP);
+                _interaction.callback(); // the same guarded callback as a host interaction
+                _ok = _before != mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP);
+                break;
+            }
+        }
+    }
+    mp_emit_event({ k: "ftra", to: _pid, sid: _ev[$ "sid"], q: _ev[$ "q"], ok: _ok });
+}
+
+function mp_prog_ftrap_answer(_ev, _pid) {
+    var _peer = global.mp_partner;
+    var _pending = global.mp_ftrap_pending;
+    if (mt_role() != "join" || !is_struct(_peer) || _peer[$ "player_id"] != _pid || _peer[$ "whost"] != true
+        || _ev[$ "to"] != mp_client_id() || !is_struct(_pending) || _ev[$ "sid"] != _pending.sid || _ev[$ "q"] != _pending.q
+        || typeof(_ev[$ "ok"]) != "bool") { return; }
+    global.mp_ftrap_pending = undefined;
+    mp_prog_ftrap_toast(_ev.ok ? "fish_trap_done" : "fish_trap_not_ready");
+}
+
 // ---------------------------------------------------------------- live world facts
 
 function mp_prog_fact_sigs() {
@@ -1758,6 +1850,7 @@ function mp_progress_tick() {
         || T2R == undefined || GRIDS == undefined) { return; }
     var _tp = get_timer();
     mp_hook_install(); // per object instance, see MpHooks.gml
+    mp_prog_ftrap_install();
     mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
     if (!_st.ready) {

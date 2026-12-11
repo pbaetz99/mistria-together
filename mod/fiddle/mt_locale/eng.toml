@@ -124,6 +124,11 @@ quest_loot             = "{} finished a quest. You get the rewards too!"
 # Toast when the other player completes a museum set: you get its reward too ({} = their name)
 museum_loot            = "{} completed a museum set. You get the reward too!"
 
+# The joiner asks the host to collect the shared beach fish trap.
+fish_trap_wait          = "Asking the host to collect the fish trap..."
+fish_trap_done          = "The host collected the fish trap."
+fish_trap_not_ready     = "The fish trap is no longer ready."
+
 # Toasts when the other player takes on, moves on or finishes a shared quest ({} = their name, then the quest's name)
 quest_partner_start    = "{} took on a quest: {}"
 quest_partner_step     = "{} made progress on a quest: {}"
