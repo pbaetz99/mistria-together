@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5 live (Update seq 19, release/5.5 decc59c)
+
+Live 18:33–18:45: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.5-20261211-1833` (saves, mod_data, Bündel seq 18, Relay); alte dist-Paketordner gelöscht (sie trugen seit 09.12. MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml mit, die MOMI bei Neuinstallation scheitern ließen); `tools/deploy.sh --prod` (Mod + Erweiterung); `tools/publish-update.sh` seq 19, ID c77abcfa…3b3c, 54 Dateien; Dienst auf neues Relay (alt `.5.5.4.bak`); `UPDATE_SEQ=19 tools/package.sh upload`, Proton zeigt seq 19 / 5.5.5. Offen: die drei Altdateien liegen im Proton-Paket noch (Upload führt zusammen, löscht nicht), Papierkorb wartet auf Freigabe des Nutzers. Windows-VM: Update 5.5.4→5.5.5 belegt, Titel/What's new dort nicht (VM-GPU Code 43). Nächstes Bündel: seq 20 (5.5.6).
+
 ## 11.12.2026 – 5.5.5 VM-Update-Test (fix/555-vm)
 
 - `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
