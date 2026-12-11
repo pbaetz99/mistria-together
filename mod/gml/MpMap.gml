@@ -214,10 +214,11 @@ function mp_map_icon_under_mouse(_menu, _st) {
 // Every frame: one plate on the named icon under the mouse; built when the mouse arrives, freed when it leaves (or the page changed).
 // Its own error stop, like the pins.
 function mp_map_hover_think(_menu, _st) {
-    if _st.hover_failed || ON_GAMEPAD { return; }
+    if _st.hover_failed { return; }
     try {
+        if ON_GAMEPAD { mp_map_hover_free(_st); return; }
         var _h = _st.hover;
-        if _h != undefined && !_h.icon.marked_for_death && !_h.plate.marked_for_death && ANCHOR.point_in_node(_h.icon, MOUSE_GUI_X, MOUSE_GUI_Y) { return; }
+        if _h != undefined && !_h.icon.marked_for_death && !_h.icon.freed && !_h.plate.marked_for_death && ANCHOR.point_in_node(_h.icon, MOUSE_GUI_X, MOUSE_GUI_Y) { return; }
         mp_map_hover_free(_st);
         var _icon = mp_map_icon_under_mouse(_menu, _st);
         if _icon == undefined { return; }

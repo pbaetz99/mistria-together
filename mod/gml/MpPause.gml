@@ -35,7 +35,9 @@ function mp_pause_own_menu() {
 function mp_pause_wanted() {
     if (mt_role() != "join" || !instance_exists(obj_ari) || !is_world_room(room())) { return false; }
     if (!mp_pause_host_says(global[$ "mp_partner"]) || mp_presence_state().cur != 1) { return false; }
-    return !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) && ANCHOR.get_menu(Menu.Eod) == undefined && !mp_asleep();
+    // Not while her world copy is still on its way (a frozen game would stall it), nor in the end-of-day sequence.
+    return !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) && ANCHOR.get_menu(Menu.Eod) == undefined && !mp_asleep()
+        && !mp_world_apply_pending() && ARI.end_of_day_sequence == false && !LEAVING_EOD;
 }
 
 // Every frame, also with the role off (the flag must go then). Joiner: follows the host's pause. Cheap when nothing is held.
@@ -47,4 +49,11 @@ function mp_pause_tick() {
     var _r = mp_pause_next(PAUSE_STATUS, _want, _held, _held && !_want && mp_pause_own_menu());
     PAUSE_STATUS = _r.status;
     global.mp_pz_held = _r.held;
+}
+
+// Fail-safe when the tick threw: give the flag back, never hold a pause nobody can end.
+function mp_pause_release() {
+    if global[$ "mp_pz_held"] != true { return; }
+    global.mp_pz_held = false;
+    PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.MENU);
 }
