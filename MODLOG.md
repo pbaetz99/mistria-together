@@ -14,7 +14,7 @@ Gefunden und behoben wurde stattdessen: Stand die Joinerin beim Abriss im Innenr
 Nicht behoben, nur gesehen: Eine Joinerin mit Tier im Stall, das der Host nicht kennt (Ereignis noch unterwegs), könnte den Stall abreißen; `gone` löscht ihn dann beim Host samt Tier. Fenster ist ein Netz-Tick groß, nicht nachgestellt. Seitenfund (Labor 9, 12.12.): `MpMarriage.gml:66` warf einmal „bad binary op <callback> sub -100000“ beim Interagieren mit dem Geist des Partners (`60-seitenfund-marriage-error_log.json`), nicht untersucht.
 ## 12.12.2026 – Alles im Spiel einstellbar
 
-Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: das „What's new“-Fenster (`news_popup`), jetzt als Häkchen unter Einstellungen > Co-op. Diagnoseberichte sind auf Nutzerwunsch immer an, ohne Schalter (`mt_diag_enabled` gibt immer wahr, ein altes `diag_reports: false` zählt nicht) (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.
+Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: Diagnoseberichte (`diag_reports`) und das „What's new“-Fenster (`news_popup`). Beide jetzt als Häkchen unter Einstellungen > Co-op (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.
 
 ## 12.12.2026 – Dorfbewohner-Name bei Maus (Zweig feat/npc-names-559 ab int/5.5.9, Version unverändert)
 
