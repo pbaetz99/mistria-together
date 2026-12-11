@@ -1,11 +1,19 @@
-object_create("obj_mp_pet", undefined, {
+object_create("obj_mp_pet", object_reserve("par_interactable"), {
     sprite_index: undefined,
     create: function() {
+        event_inherit(ObjectEvent.Create);
+        mask_index = spr_pet_mask;
         self.mp_peer = "";
         self.mp_pose = undefined;
         self.mp_pet = new Pet();
         self.mp_look = "";
         self.mp_cosmetic = undefined;
+        self.mp_pat_retry = 0;
+        self.mp_was_pat = undefined;
+        self.mp_bark = new BarkEmitter(self, 0, -22);
+        self.register_interaction(InputId.SecondaryInteract, "misc_local/pet",
+            function() { mp_pet_pat(self); },
+            function() { return mp_pet_can_pat(self) && !mp_ghost_yields(self); });
         image_speed = 0;
     },
     step: function() {
@@ -51,6 +59,12 @@ object_create("obj_mp_pet", undefined, {
             }
         }
         image_index = _p.f;
+        self.mp_bark.on_step(0);
+        if self.mp_was_pat == false && _p[$ "pat"] == true {
+            self.mp_bark.emit(BarkId.Heart, BarkType.Thought);
+            if SETTINGS.get("sound_animals") { TANGO.play(self.mp_pet.positive_react_tango_event_name(), x, y); }
+        }
+        self.mp_was_pat = _p[$ "pat"];
     },
     draw: function() {
         if sprite_index == undefined { return; }
