@@ -30,8 +30,7 @@ done
 # Own obj folder, or the apphost of the WinExe build above is reused and this one stays windowless.
 dotnet publish "$ROOT/relay/MistriaTogether.Relay/MistriaTogether.Relay.csproj" -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:PathMap="$ROOT=/src" -p:IntermediateOutputPath=obj/console/ -o "$DIST/relay-windows-fenster" >/dev/null
-cp "$ROOT/ANLEITUNG.md" "$DIST/"
-# Ordner für sie (Windows): Mod, Relay, Setup-Skripte, Kurzanleitung, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
+# Ordner für sie (Windows): Mod, Relay, Setup-Skripte, README, Versionsstand. MOMI lädt Setup.ps1 selbst (über 100 MB).
 WIN="$DIST/Mistria-Together-Windows"
 mkdir -p "$WIN/Multiplayer"
 cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
@@ -39,11 +38,11 @@ cp -a "$ROOT/mod/." "$WIN/Multiplayer/"
 mkdir -p "$WIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$WIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-windows/mt-relay.exe" "$WIN/"
 cp "$DIST/relay-windows-fenster/mt-relay.exe" "$WIN/mt-relay-mit-Fenster.exe"
-cp "$ROOT/docs/LIES-MICH-WINDOWS.txt" "$WIN/LIES-MICH.txt"
+cp "$ROOT/docs/README-WINDOWS.txt" "$WIN/README.txt"
 # One-click setup (Setup.bat) and its undo; MOMI itself is downloaded by the script (over 100 MB).
 cp "$ROOT"/tools/windows/{Setup.bat,Setup.ps1,Uninstall.bat,Uninstall.ps1,Common.ps1} "$WIN/"
-printf 'Mod %s, Stand %s vom %s\n' "$MANIFEST_V" \
-  "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%d.%m.%Y %H:%M')" >"$WIN/VERSION.txt"
+printf 'Mod %s, build %s, %s\n' "$MANIFEST_V" \
+  "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M')" >"$WIN/VERSION.txt"
 # Update counter of the bundle published with this package (publish-update.sh sets it); 0 = none. Setup.ps1 turns it into installed.json.
 printf '%s\n' "${UPDATE_SEQ:-0}" >"$WIN/update-seq.txt"
 # Ordner für sie (Linux): dasselbe mit setup.sh/uninstall.sh; MOMI lädt setup.sh selbst.
@@ -52,7 +51,7 @@ mkdir -p "$LIN/Multiplayer"
 cp -a "$ROOT/mod/." "$LIN/Multiplayer/"
 mkdir -p "$LIN/extras/MistriaTogetherExt"; cp -a "$ROOT/mod-ext/." "$LIN/extras/MistriaTogetherExt/"
 cp "$DIST/relay-linux/mt-relay" "$LIN/"
-cp "$ROOT/docs/LIES-MICH-LINUX.txt" "$LIN/LIES-MICH.txt"
+cp "$ROOT/docs/README-LINUX.txt" "$LIN/README.txt"
 cp "$ROOT"/tools/linux/{setup.sh,uninstall.sh,common.sh} "$LIN/"
 cp "$WIN/VERSION.txt" "$WIN/update-seq.txt" "$LIN/"
 # cp -a only adds: a dist/ left from an older build keeps files the mod no longer has (rel550, 11.12.2026: 3 stale .gml, MOMI skipped the mod on duplicate functions). Stop instead of shipping them.

@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Paket auf Englisch (Zweig feat/english-pkg-559 ab int/5.5.9, Version unverändert)
+
+Auftrag: Alles, was eine fremde Spielerin im Download-Paket liest oder sieht, ist englisch. Neu: `docs/README-WINDOWS.txt` und `docs/README-LINUX.txt` (kurz, aktuell, passend zur Projektseite; ohne 4.x/5.2-Verlauf) ersetzen `LIES-MICH-*.txt`; im Paket heißen sie `README.txt`. `ANLEITUNG.md` (intern, deutsch) kommt nicht mehr nach `dist/`. `Setup.ps1`, `Uninstall.ps1`, `Common.ps1`, `setup.sh`, `uninstall.sh`, `common.sh`: alle Ausgaben, Rückfragen und Fehlertexte englisch (auch die Beschreibung der systemd-Unit und `VERSION.txt`: „Mod x, build y, Datum“). Kommentare bleiben deutsch. Der Verweis in den Fehlertexten zeigt auf `README.txt`.
+
+Relay: kein deutscher Nutzertext gefunden (Fenster und `relay.log` waren schon englisch); der Dateiname `mt-relay-mit-Fenster.exe` bleibt, weil er Teil des Update-Bündels ist. Verhalten, Pfade, Dateinamen und Update-Logik unverändert. Geprüft: Relay-Tests 793 + 18, GML-Tests 64, `gmlcheck` 50, `bash -n`, `tests/tools/momi-foreign-selftest.sh`, `tools/package.sh` (ohne upload): beide ZIPs ohne deutschen Nutzertext (nur Kommentare). Nicht geprüft: PowerShell-Skripte (kein `pwsh` hier), Setup-Lauf unter Windows/Linux.
+
 ## 12.12.2026 – Steam-Einladung nur mit „Join“ (Zweig fix/invite-accept-559 ab int/5.5.9, Version unverändert)
 
 Meldung: Die Partnerin landete ohne Annehmen beim Host. Ursache: Das Fenster „Join {name}'s farm?“ (MpInvite.gml `mp_invite_off_tick`) springt mitten im Spiel auf, und das Spiel legt den rechten Knopf („Join“) auf Interact (E / Gamepad A, `PopupMenu.gml` create_button) und tippt den Knopf unter der Maus bei jedem Klick (`Anchor.gml` take_tap). Ein E für die Welt, ein Werkzeugklick oder der Klick, der das Spielfenster nach dem Annehmen im Steam-Fenster zurückholt, trat so bei. Relay und alle Steam-Wege (Overlay-Annahme und „Join Game“ = Callback 337, Start per Startzeile) schreiben nur `steam_invite.json`; beigetreten wird erst über `mp_invite_accept`.

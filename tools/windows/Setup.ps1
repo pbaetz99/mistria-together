@@ -7,36 +7,36 @@ try {
     $modSrc   = Join-Path $PSScriptRoot 'Multiplayer'
     $relaySrc = Join-Path $PSScriptRoot 'mt-relay.exe'
     if (-not (Test-Path -LiteralPath (Join-Path $modSrc 'manifest.json')) -or -not (Test-Path -LiteralPath $relaySrc)) {
-        throw 'In diesem Ordner fehlen "Multiplayer" oder "mt-relay.exe". Bitte das ganze Paket entpacken (nicht aus dem ZIP heraus starten).'
+        throw '"Multiplayer" or "mt-relay.exe" is missing in this folder. Please unzip the whole package (do not start Setup from inside the ZIP).'
     }
     $version = (Get-Content -LiteralPath (Join-Path $modSrc 'manifest.json') -Raw | ConvertFrom-Json).version
 
-    Write-Host "Fields of Mistria zu zweit: Einrichtung (Mod $version)" -ForegroundColor Cyan
-    Write-Host 'Das dauert ein paar Minuten. Bitte das Fenster offen lassen.'
+    Write-Host "Mistria Together: Setup (mod $version)" -ForegroundColor Cyan
+    Write-Host 'This takes a few minutes. Please keep this window open.'
 
-    Step '1/6  Spiel suchen'
+    Step '1/6  Finding the game'
     Assert-GameClosed
     # Intelligente App-Steuerung (Windows 11) auf "Ein" (1) startet keine unsignierten Programme; ohne Signatur hilft hier nichts.
     # Auf "Evaluierung" (2) blockiert sie noch nicht, kann sich aber später selbst einschalten.
     $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
-    if ($sac -eq 2) { Warn 'Windows prüft gerade, ob es die Intelligente App-Steuerung einschaltet. Die Einrichtung läuft weiter. Falls das Verbindungsprogramm später blockiert wird: bitte Bescheid sagen.' }
+    if ($sac -eq 2) { Warn 'Windows is still evaluating Smart App Control. Setup continues. If the helper gets blocked later, please ask for help.' }
     if ($sac -eq 1) {
-        throw ("Die Intelligente App-Steuerung von Windows ist eingeschaltet. Sie lässt das Verbindungsprogramm nicht starten, " +
-            "weil es keine digitale Signatur hat. Es wurde nichts verändert.`n  Bitte sag Bescheid, bevor du etwas umstellst: " +
-            "Ausschalten geht unter Windows-Sicherheit > App- und Browsersteuerung, danach lässt sie sich aber nicht wieder einschalten.")
+        throw ("Smart App Control in Windows is switched on. It does not let the helper start, " +
+            "because the helper has no digital signature. Nothing was changed.`n  Please ask for help before you change anything: " +
+            "you can switch it off under Windows Security > App & browser control, but it cannot be switched on again afterwards.")
     }
     $game = Find-GameDir (Get-SteamPath)
-    Ok "Gefunden: $game"
+    Ok "Found: $game"
 
-    Step '2/6  Spielstände sichern'
+    Step '2/6  Backing up your saves'
     $saves = Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'saves'
     if (Test-Path -LiteralPath $saves) {
         $backup = Join-Path (Join-Path $AppDir 'backups') ('saves-' + (Get-Date -Format 'yyyyMMdd-HHmm'))
         New-Item -ItemType Directory -Force (Split-Path $backup) | Out-Null
         Copy-Item -LiteralPath $saves -Destination $backup -Recurse
-        Ok "Kopie liegt in: $backup"
+        Ok "Backup is in: $backup"
     } else {
-        Note 'Noch keine Spielstände vorhanden, nichts zu sichern.'
+        Note 'No saves yet, nothing to back up.'
     }
 
     # update-seq.txt: die Auto-Update-Nummer dieses Pakets. Steht im Zähler des Programms (update\installed.json NEBEN der Exe) eine höhere,
@@ -56,7 +56,7 @@ try {
         if (([long]($inst.seq) -gt $seq) -and (Test-Path -LiteralPath (Join-Path $dest 'manifest.json')) -and ((Test-Path -LiteralPath $RelayExe) -or (Test-Path -LiteralPath $OldRelayExe))) { $kept = $inst }   # the exe may still carry its 4.x name
     } catch { }   # kein oder kaputter eigener Zähler: es gilt der Stand dieses Pakets
 
-    Step '3/6  Mod in den Spielordner kopieren'
+    Step '3/6  Copying the mod into the game folder'
     # Setup stellt Mod, Programm und installed.json vollständig neu her (außer ein neuerer Auto-Update-Stand bleibt). Ein
     # laufendes Relay könnte sonst gleichzeitig MOMI starten, und das Journal eines abgebrochenen Updates würde beim nächsten
     # Relay-Start alles wieder "zurückrollen".
@@ -70,45 +70,45 @@ try {
     New-Item -ItemType Directory -Force $modsDir | Out-Null
     Remove-ModBackups $game
     if ($kept) {
-        Ok "Hier ist schon eine neuere Version vom automatischen Update (Mod $($kept.version)). Sie bleibt, nichts wird zurückgestellt."
-        if (-not $NoExt) { Note 'Das Erweiterungspaket wurde nicht eingebaut, weil der neuere Stand vom automatischen Update bleibt.' }
+        Ok "A newer version from the automatic update is already here (mod $($kept.version)). It stays; nothing is rolled back."
+        if (-not $NoExt) { Note 'The extension package was not installed because the newer state from the automatic update stays.' }
     } else {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
         Copy-Item -LiteralPath $modSrc -Destination $dest -Recurse
-        Ok 'Mod kopiert.'
+        Ok 'Mod copied.'
         # Erweiterungspaket: seit 5.5.5 immer dabei, außer mit -NoExt (ein schon eingebautes bleibt dann, wie es ist). Ein Paket mit
         # anderer Kennung oder eines, das der Baukasten gebaut hat (BAUKASTEN.txt; seine Vorgabe-Kennung ist dieselbe wie die des mitgelieferten), wird nie überschrieben.
         $extSrc = Join-Path (Join-Path $PSScriptRoot 'extras') 'MistriaTogetherExt'
         $extDest = Join-Path $modsDir 'MistriaTogetherExt'
         if ((Test-Path -LiteralPath $extSrc) -and -not $NoExt) {
             if ((Test-Path -LiteralPath $extDest) -and ((Get-ExtName $extDest) -ne (Get-ExtName $extSrc) -or (Test-Path -LiteralPath (Join-Path $extDest 'BAUKASTEN.txt')))) {
-                Warn 'In mods\MistriaTogetherExt liegt ein eigenes Erweiterungspaket. Es bleibt, wie es ist; das mitgelieferte wurde nicht eingebaut.'
+                Warn 'mods\MistriaTogetherExt holds a custom extension package. It stays as it is; the one in this package was not installed.'
             } else {
                 if (Test-Path -LiteralPath $extDest) { Remove-Item -LiteralPath $extDest -Recurse -Force }
                 Copy-Item -LiteralPath $extSrc -Destination $extDest -Recurse
-                Ok 'Erweiterungspaket kopiert.'
+                Ok 'Extension package copied.'
             }
         }
     }
 
-    Step '4/6  Mod ins Spiel einbauen (MOMI)'
+    Step '4/6  Installing the mod into the game (MOMI)'
     $momi = Get-Momi
-    Ok 'MOMI ist da, die Prüfsumme stimmt.'
-    Note 'Baue den Mod ein ...'
+    Ok 'MOMI is here, the checksum matches.'
+    Note 'Installing the mod ...'
     $log = Invoke-Momi $momi
     # MOMI may print some of its lines on stderr (Invoke-Momi keeps it in a second file): check both.
     $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
     $why = Test-MomiLog $text $game (Test-Path -LiteralPath (Join-Path $modsDir 'MistriaTogetherExt'))
-    if ($why) { throw "Der Einbau hat nicht geklappt: $why`n  Protokoll: $log" }
-    Ok 'Mod eingebaut.'
-    foreach ($id in (Get-MomiForeign $text)) { Warn "MOMI hat den fremden Mod '$id' ausgelassen (nicht von uns; er passt nicht zu dieser Spielversion). Unser Mod ist davon nicht betroffen." }
+    if ($why) { throw "Installing the mod did not work: $why`n  Log: $log" }
+    Ok 'Mod installed.'
+    foreach ($id in (Get-MomiForeign $text)) { Warn "MOMI skipped the other mod '$id' (not ours; it does not fit this game version). Our mod is not affected." }
 
-    Step '5/6  Verbindungsprogramm einrichten'
+    Step '5/6  Setting up the helper'
     New-Item -ItemType Directory -Force $AppDir | Out-Null
     Stop-OwnRelay
     Remove-OldStartupLinks   # first the entries, then the old exe files they may point to
     if ($kept) {
-        Note 'Das Verbindungsprogramm vom automatischen Update bleibt.'
+        Note 'The helper from the automatic update stays.'
         # Still under its 4.x name: it moves to the new one (never deleted before the new name exists), then the old leftovers go.
         foreach ($pair in @(@($OldRelayExe, $RelayExe), @($OldWindowedExe, $WindowedExe))) {
             if (-not (Test-Path -LiteralPath $pair[0])) { continue }
@@ -128,12 +128,12 @@ try {
         }
         Remove-RelayFiles @($OldRelayExe, $OldWindowedExe)   # one family on disk, so the autostart can only point to the current one
     }
-    if (-not (Test-Path -LiteralPath $RelayExe)) { throw "Das Verbindungsprogramm fehlt in $AppDir. Die Autostart-Verknüpfung wurde nicht angelegt." }
+    if (-not (Test-Path -LiteralPath $RelayExe)) { throw "The helper is missing in $AppDir. The autostart shortcut was not created." }
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink)
     $lnk.TargetPath = $RelayExe
     $lnk.WorkingDirectory = $AppDir
     $lnk.Save()
-    Ok 'Es startet ab jetzt mit Windows, unsichtbar im Hintergrund.'
+    Ok 'It now starts with Windows, invisibly in the background.'
 
     # The code above was just replaced by this package's, so installed.json must say exactly this package's update (none: delete it), never a newer or older one.
     # The relay's own copy of the counter goes with the code Setup replaced; the relay takes installed.json over at its next start.
@@ -151,19 +151,19 @@ try {
     New-Item -ItemType Directory -Force $ownUpd | Out-Null
     if ($NoExt) { Set-Content -LiteralPath (Join-Path $ownUpd 'no-ext') -Value 'no-ext' } else { Remove-Item -LiteralPath (Join-Path $ownUpd 'no-ext') -Force -ErrorAction SilentlyContinue }
 
-    Step '6/6  Verbindungsprogramm starten'
+    Step '6/6  Starting the helper'
     Start-Process -FilePath $RelayExe -WorkingDirectory $AppDir
     Start-Sleep -Seconds 2
-    if (Get-Process -Name 'mt-relay' -ErrorAction SilentlyContinue) { Ok 'Läuft.' }
-    else { Warn 'Das Verbindungsprogramm läuft noch nicht. Es startet beim nächsten Windows-Start, oder doppelklicke die Verknüpfung im Autostart-Ordner.' }
+    if (Get-Process -Name 'mt-relay' -ErrorAction SilentlyContinue) { Ok 'Running.' }
+    else { Warn 'The helper is not running yet. It starts with the next Windows start, or double-click its shortcut in the Startup folder.' }
 
     Write-Host ''
-    Write-Host 'Fertig. Starte jetzt Fields of Mistria über Steam: Esc > Einstellungen > "Co-op".' -ForegroundColor Green
-    Write-Host 'Nach einem Spiel-Update bitte Setup.bat noch einmal doppelklicken.'
+    Write-Host 'Done. Now start Fields of Mistria through Steam: Esc > Settings > "Co-op".' -ForegroundColor Green
+    Write-Host 'After a game update, double-click Setup.bat again.'
     exit 0
 } catch {
     Write-Host ''
-    Write-Host "Das hat leider nicht geklappt: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'Deine Spielstände sind nicht verändert. Die Schritte von Hand stehen in LIES-MICH.txt.'
+    Write-Host "Sorry, that did not work: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Your saves are unchanged. See README.txt for help.'
     exit 1
 }
