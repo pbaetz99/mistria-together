@@ -43,7 +43,7 @@ It is an unofficial fan project. It is not made, endorsed or supported by NPC St
 - **The host's pause pauses both.**
 
 ### Easy to live with
-- **Automatic updates.** New versions download in the background, signed and checked. Progress shows in the game.
+- **Automatic updates on Windows.** New versions download in the background, signed and checked. Progress shows in the game. On Linux, download the new zip and run `setup.sh` again.
 - **No version mix-ups.** Two different mod versions refuse to play together and tell you why, instead of breaking your save.
 - **Settings in the game.** Everything is under *Settings → Co-op*.
 - **Its own title screen**, with a "What's new" window after each update.
@@ -79,7 +79,7 @@ To remove everything, run `Uninstall.bat` (Windows) or `uninstall.sh` (Linux). Y
 <details>
 <summary><b>Do both players need the mod?</b></summary>
 
-Yes, and the same version. Updates arrive on their own, so this is usually automatic. If the versions differ, the game tells you who needs to update.
+Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you who needs to update.
 </details>
 
 <details>
