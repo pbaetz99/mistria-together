@@ -1,5 +1,10 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Steam-Einladung nur mit „Join“ (Zweig fix/invite-accept-559 ab int/5.5.9, Version unverändert)
+
+Meldung: Die Partnerin landete ohne Annehmen beim Host. Ursache: Das Fenster „Join {name}'s farm?“ (MpInvite.gml `mp_invite_off_tick`) springt mitten im Spiel auf, und das Spiel legt den rechten Knopf („Join“) auf Interact (E / Gamepad A, `PopupMenu.gml` create_button) und tippt den Knopf unter der Maus bei jedem Klick (`Anchor.gml` take_tap). Ein E für die Welt, ein Werkzeugklick oder der Klick, der das Spielfenster nach dem Annehmen im Steam-Fenster zurückholt, trat so bei. Relay und alle Steam-Wege (Overlay-Annahme und „Join Game“ = Callback 337, Start per Startzeile) schreiben nur `steam_invite.json`; beigetreten wird erst über `mp_invite_accept`.
+Fix: „Join“ ist beim Erscheinen gesperrt und öffnet erst, wenn das Spielfenster `MP_INVITE_ARM_MS` (1 s) am Stück Fokus hatte (`mp_invite_arm_at`/`mp_invite_arm_tick`). „Not now“, Esc und Klick daneben gehen sofort (kein Beitritt). Der Host erfährt eine Ablehnung weiterhin nicht (kein Weg vom wartenden Gast zum Host; Lobby kommt mit PROD 1). Tests: `tests/gml/invite.test.js` (vor dem Fix rot), Relay-Test `EveryWayInOnlyAsksTheGameAndJoinsNobodyUntilTheGameSaysJoin`. Kein Steam-Lauf im Labor, Bericht `tests/lab/runs/2026-12-12-invite559.md`.
+
 ## 12.12.2026 – Alles im Spiel einstellbar
 
 Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: Diagnoseberichte (`diag_reports`) und das „What's new“-Fenster (`news_popup`). Beide jetzt als Häkchen unter Einstellungen > Co-op (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.
