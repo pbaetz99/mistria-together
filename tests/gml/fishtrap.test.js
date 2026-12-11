@@ -11,7 +11,13 @@ const g = load(path.join(__dirname, '../../mod/gml/MpProgress.gml'), {
     CALENDAR: { time: 123 },
     FISH_TRAP_RARITY: undefined,
     FISH_TRAP_TIMESTAMP: undefined,
-}, ['mp_prog_ftrap_open_claim', 'mp_prog_ftrap_bait_rarity', 'mp_prog_ftrap_request_bait', 'mp_prog_ftrap_request_ok']);
+}, ['mp_prog_ftrap_open_claim', 'mp_prog_ftrap_bait_rarity', 'mp_prog_ftrap_request_bait', 'mp_prog_ftrap_request_ok', 'mp_prog_ftrap_interaction_key']);
+
+test('host routing wraps both fish trap opening and baiting interactions', () => {
+    assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/open'), true);
+    assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/add_bait'), true);
+    assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/unknown'), false);
+});
 
 test('one host opens a given fish trap state only once', () => {
     assert.equal(g.mp_prog_ftrap_open_claim('rare|1234'), true);

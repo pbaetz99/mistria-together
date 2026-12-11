@@ -1086,6 +1086,10 @@ function mp_prog_ftrap_callback() {
     catch (_e) { mp_prog_err("ftrap_interaction", _e); }
 }
 
+function mp_prog_ftrap_interaction_key(_key) {
+    return _key == "misc_local/open" || _key == "misc_local/add_bait";
+}
+
 function mp_prog_ftrap_install() {
     var _n = instance_number(obj_fish_trap);
     for (var _i = 0; _i < _n; _i++) {
@@ -1094,7 +1098,7 @@ function mp_prog_ftrap_install() {
         var _interactions = _trap.interactions;
         for (var _j = 0; _j < _interactions.count(); _j++) {
             var _interaction = _interactions.get(_j);
-            if (_interaction[$ "local_key"] != "misc_local/open" || _interaction[$ "__mt_ftrap_original"] != undefined) { continue; }
+            if (!mp_prog_ftrap_interaction_key(_interaction[$ "local_key"]) || _interaction[$ "__mt_ftrap_original"] != undefined) { continue; }
             _interaction.__mt_ftrap_original = _interaction.callback;
             _interaction.callback = method(_interaction, mp_prog_ftrap_callback);
         }
