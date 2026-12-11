@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Schritt A für 5.5.8: neue Bündel-Schlüssel, Altordner löschen (Zweig feat/step-a-558 ab release/5.5)
+
+Nicht gemergt, nichts veröffentlicht, Version unverändert (macht int/5.5.8). Plan: plans/rename-mistria-together.md 2.3 Punkt 3 und 3.5.
+- Bündel: `publish-update.sh` packt mit `--new-names` nur noch `relay/mt-relay.exe` und `-mit-Fenster.exe`. Relays ab 5.5.0 lesen beide Schlüssel, 4.x lehnt ab (Einbahnstraße). Der Ed25519-Signierschlüssel bleibt derselbe (Plan: nie neu erzeugen), `update-seq` unverändert.
+- Sperre: Ohne `--out` bricht das Skript ab, wenn der neueste `*-joiner-relay_state*.json` in `<mpDir>/diag_reports` nicht mit `exe=new ` beginnt. Hunks für den Merge mit feat/gh-update-558: ein Block nach der Schlüsselprüfung, `--new-names` in der `update-pack`-Zeile.
+- Relay (`LegacyModData.DeleteOld`, `Upkeep`): löscht `mod_data/<4.x-Name>`, wenn jede Datei einen Zwilling mit gleichem Inhalt oder nicht älterer Schreibzeit hat. Logs und .tmp brauchen keinen. Bedingungen: Start ohne Update-Neustart, Exe `mt-relay*` oder `mistria-relay-svc`, keine 4.x-Exe daneben (auch nicht in dieser Pflegerunde entfernt), eingebauter Mod ab 5.5 (die Altstände heißen 5.2.0-beta4.x), Spiel 20 s zu, kein Einbau, ein frischer Kopierlauf ohne Übernahme und Fehler. Jeder Link auf einer der beiden Seiten oder eine Nicht-Logdatei in `logs/` lässt den Ordner stehen. Meldung: `old_folder=no`.
+- Geprüft: 780 Relay- und 18 Integrationstests, Build ohne Warnungen, gmlcheck 50 Dateien, security- und code-reviewer (2 HIGH, 3 MEDIUM behoben, Nachprüfung der HIGH-Fixes). Testbündel mit `--out` (seq 22 nur im Bündel, Zähler bleibt 21) von 5.5.7 (laufend) und 5.5.6 (.bak) per `update-verify` angenommen, von 5.2b4.9 abgelehnt (`path not allowed`).
+
 ## 11.12.2026 – Proton-Paket bereinigt
 
 Auf Freigabe des Nutzers drei Altdateien (MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml, seit 09.12.) in Mistria-Together-Windows und -Linux in den Proton-Papierkorb verschoben (wiederherstellbar). Beide Pakete haben jetzt 50 gml wie mod/gml; Neuinstallation per Setup baut wieder ein.

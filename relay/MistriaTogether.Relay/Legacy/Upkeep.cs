@@ -92,8 +92,8 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
                 if (family == RelayExeNames.New && autostart is not null)
                     Guarded("care", Care);
                 // Step A: no 4.x relay next to us (and none removed just now, an old Setup.bat may have put it back with its mod),
-                // a 5.x mod installed, and a fresh copy round that had nothing left to take.
-                if (plainStart && !exesBefore && !OldExeLeft() && modVersion?.Invoke() is { } mod && !mod.StartsWith("4.", StringComparison.Ordinal))
+                // a mod from the rename on (5.5) installed, and a fresh copy round that had nothing left to take.
+                if (plainStart && !exesBefore && !OldExeLeft() && Renamed(modVersion?.Invoke()))
                     Guarded("removal of the 4.x mod data", () =>
                     {
                         _copy = LegacyModData.Run(DataRoot(), _clock, _log);
@@ -116,6 +116,9 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         var full = RelayExeNames.FullPath(path);
         return full is not null && (full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>The mod writes to the new folder from 5.5.0 on; everything before (up to 5.2.0-beta4.x, the "4.x" of the plan) uses the old one.</summary>
+    static bool Renamed(string? mod) => Version.TryParse(mod?.Split('-')[0], out var v) && v >= new Version(5, 5);
 
     string DataRoot() => Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName;
 

@@ -1167,6 +1167,7 @@ public sealed class LegacyUpkeepTests : IDisposable
     [InlineData("game")]
     [InlineData("dotnet")]
     [InlineData("mod-4x")]
+    [InlineData("mod-5.2")]
     [InlineData("mod-unknown")]
     public void TheOldDataFolderStaysWhileA4xRelayCouldStillComeBackOrTheGameRuns(string why)
     {
@@ -1175,7 +1176,7 @@ public sealed class LegacyUpkeepTests : IDisposable
             _auto.Run.Add("\"" + _rig.ExePath + "\""); // still started at login, so care keeps it
         else
             File.Delete(_rig.ExePath);
-        _mod = why switch { "mod-4x" => "4.8.0", "mod-unknown" => null, _ => _mod };
+        _mod = why switch { "mod-4x" => "4.8.0", "mod-5.2" => "5.2.0-beta4.9", "mod-unknown" => null, _ => _mod };
         var oldData = OldData();
         var exe = why switch { "old-name" => Old().In(_rig.RelayDir).Main, "dotnet" => Path.Combine(_rig.RelayDir, "dotnet"), _ => NewExe() };
         var upkeep = Make(exe, plainStart: why != "restarted");
