@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.7: Hoftiere draußen laufen bei beiden gleich (Zweig feat/animals-555 ab int/5.5.6)
+
+- Ursache: Jede Seite ließ die Tiere draußen mit eigener KI laufen (`AnimalFsm`), nur Kauf, Pflege und Glocke waren abgeglichen.
+- Lösung (`MpMutations.gml`): Der Host schreibt für die Tiere draußen auf der Farm Position, Richtung und Animation in out.json (`anp`), nur wenn sich etwas ändert, höchstens alle 100 ms und nur, wenn die Partnerin auch auf der Farm ist. Die Joinerin spielt sie jedes Bild leicht verzögert ab wie die Dorfbewohner (`mp_npc_sample_play`) und pausiert dabei ihr eigenes Laufen, Grasen und Stehen; Streicheln, Hochheben und Spielzeug laufen weiter lokal. Kein Partner oder anderer Raum: alles wie bisher. Grundlage war der Kandidat feat/animal-sync-556, umgebaut von Sprüngen je Sync-Takt auf Abspielen je Bild.
+- Laborfund behoben: Nach dem Loslassen hing der Automat der Joinerin in Pathfinding (Kopie der statischen `step`-Methode); jetzt wird die Überschreibung entfernt.
+- Nachprüfung Kühe/Schafe/Hochheben: Bei „Glocke rein“ blieb bei der Joinerin manchmal ein Tier hängen (2 von 3 Runden), weil ein pausiertes Tier noch Wegfelder reserviert hielt (`PathfindingMeddler`). Jetzt gibt die Joinerin die Reservierungen frei, wenn der Host ein Tier übernimmt; danach 4 von 4 Runden plus Hochheben grün.
+- Prüfung: gmlcheck 50 Dateien, 22 Offline-Tests (neu `animalpose.test.js`), code-reviewer (drei MEDIUM behoben). Labor 10: dieselben Hühner höchstens 1,6 px auseinander, kein Sprung, Streicheln und Glocke rein/raus auf beiden Seiten; Bericht `tests/lab/runs/2026-12-11-anim555.md` im Projektordner.
+- Version 5.5.7 (manifest.json beider Mods, `MT_VERSION`, „What's new“, check-news OK). Nichts gemergt, nichts hochgeladen.
 ## 11.12.2026 – 5.5.6 live (Update seq 20, release/5.5 e5c3c29)
 
 Live 18:59–19:10: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.6-20261211-1859`; `tools/deploy.sh --prod`; `tools/publish-update.sh` seq 20, ID 9501032b…39d2, 63 Dateien, Relay-Tests 760+18; Dienst auf neues Relay (alt `.5.5.5.bak`); `UPDATE_SEQ=20 tools/package.sh upload`. Inhalt: Koop-Paket W1–W13 und Haustier füttern. Labor: tests/lab/runs/2026-12-11-abnahme-556.md und -final-556.md. Offen: Altdateien im Proton-Paket (Freigabe), Hoftiere draußen.

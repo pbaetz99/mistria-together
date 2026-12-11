@@ -10,6 +10,8 @@ global.mp_chest_prev   = {};
 global.mp_chest_touch  = {};   // "tx:ty:slot" -> time this player last changed that chest slot (mp_chest_slot_race)
 global.mp_craft_paid   = {};   // ingredient id -> { t, res, n, per } of the craft that last paid it (mp_chest_slot_race gives the results back)
 global.mp_animal_prev  = {};
+global.mp_animal_pose_recv = {}; // joiner: "bx:by:idx" -> { an, inst, fsm, samples } of the host's animals outside (mp_animal_pose_read)
+global.mp_animal_pose_t    = undefined; // host clock of the last list taken in
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
 global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
@@ -573,6 +575,173 @@ function mp_animal_sig(an) {
     return string(an.has_been_pat) + "|" + string(an.has_eaten)
          + "|" + string(an.has_been_outside) + "|" + string(an.heart_points)
          + "|" + string(an[$ "production_days"]);
+}
+
+// Livestock outdoors: the host's animals walk on both screens. out.json "anp": { t: host clock of the list, p: [{ idx, bx, by, x, y, a, c }] },
+// new only when an animal moved or changed pose (MP_NPC_PROBE_MS apart at most). The joiner stamps each list on arrival and plays it back
+// every frame a little late, like the villagers (mp_npc_sample_play, MpNpc.gml); her own animal AI pauses meanwhile.
+function mp_animal_pose_valid(_p) {
+    return is_struct(_p) && mt_is_number(_p[$ "idx"]) && floor(_p.idx) == _p.idx && _p.idx >= 0 && _p.idx <= 2147483647
+        && mt_is_number(_p[$ "bx"]) && floor(_p.bx) == _p.bx && mt_is_number(_p[$ "by"]) && floor(_p.by) == _p.by
+        && mt_is_number(_p[$ "x"]) && abs(_p.x) < 1000000 && mt_is_number(_p[$ "y"]) && abs(_p.y) < 1000000
+        && is_string(_p[$ "a"]) && string_length(_p.a) <= 32
+        && array_contains([Cardinal.North, Cardinal.South, Cardinal.East, Cardinal.West], _p[$ "c"]);
+}
+
+// Host, on the farm outdoors with the partner there too: the list of animals outside, the same struct as long as nothing changed.
+function mp_animal_pose_out() {
+    var _rt = __mt_runtime();
+    var _p = global.mp_partner;
+    if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
+        || GRIDS == undefined || GRIDS[LocationId.Farm] == undefined
+        || !is_struct(_p) || _p[$ "location_id"] != LocationId.Farm || (_p[$ "di"] ?? -1) != -1) {
+        _rt.animal_pose_at = undefined;
+        _rt.animal_pose_sig = undefined;
+        _rt.animal_pose_out = undefined;
+        return undefined;
+    }
+    var _now = current_time();
+    if (_rt[$ "animal_pose_at"] != undefined && _now >= _rt.animal_pose_at && _now - _rt.animal_pose_at < MP_NPC_PROBE_MS) { return _rt.animal_pose_out; }
+    _rt.animal_pose_at = _now;
+    var _list = [];
+    var _buildings = get_buildings();
+    for (var _bi = 0; _bi < _buildings.count(); _bi++) {
+        var _b = _buildings.get(_bi);
+        if (_b == undefined || _b[$ "stable"] == undefined) { continue; }
+        var _stalls = _b.stable.stalls;
+        for (var _si = 0; _si < _stalls.count(); _si++) {
+            var _an = _stalls.get(_si);
+            if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)) { continue; }
+            array_push(_list, {
+                idx: _an.idx, bx: _b.top_left_x, by: _b.top_left_y,
+                x: round(_an.instance.x * 4) / 4, y: round(_an.instance.y * 4) / 4, a: _an.animation, c: _an.cardinality,
+            });
+        }
+    }
+    var _sig = json_stringify(_list);
+    if (_sig != _rt[$ "animal_pose_sig"]) {
+        _rt.animal_pose_sig = _sig;
+        _rt.animal_pose_out = { t: _now, p: _list };
+    }
+    return _rt.animal_pose_out;
+}
+
+function mp_animal_pose_local_ai(_state) {
+    return array_contains([AnimalState.Idle, AnimalState.Wander, AnimalState.Pathfinding, AnimalState.Eat, AnimalState.MoveDirected], _state);
+}
+
+function mp_animal_pose_local_action(_state) {
+    return array_contains([AnimalState.Animate, AnimalState.Held, AnimalState.UsingToy], _state);
+}
+
+// The FSM step while the host leads: her own walking, grazing and idling wait, a local reaction (petting, held, toy) runs.
+function mp_animal_pose_remote_step() {
+    if (mp_animal_pose_local_ai(self.current_state_id())) { return; }
+    method(self, self.__mp_animal_pose_original_step)(); // bound to this machine, not where the static was read from
+}
+
+function mp_animal_pose_lock(_fsm) {
+    if (!is_struct(_fsm) || _fsm[$ "__mp_animal_pose_original_step"] != undefined) { return; }
+    _fsm.__mp_animal_pose_original_step = _fsm.step;
+    _fsm.step = method(_fsm, mp_animal_pose_remote_step);
+}
+
+function mp_animal_pose_unlock(_fsm) {
+    if (!is_struct(_fsm) || _fsm[$ "__mp_animal_pose_original_step"] == undefined) { return; }
+    struct_remove(_fsm, "step"); // the machine's own static step again (StateMachine.gml), not a copy of it
+    struct_remove(_fsm, "__mp_animal_pose_original_step");
+}
+
+function mp_animal_pose_drop(_key) {
+    var _track = global.mp_animal_pose_recv[$ _key];
+    if (is_struct(_track)) { mp_animal_pose_unlock(_track[$ "fsm"]); }
+    struct_remove(global.mp_animal_pose_recv, _key);
+}
+
+// Every animal walks on its own again (partner gone, she or he left the farm).
+function mp_animal_pose_release() {
+    var _keys = struct_get_names(global.mp_animal_pose_recv);
+    for (var _i = 0; _i < array_length(_keys); _i++) { mp_animal_pose_drop(_keys[_i]); }
+    global.mp_animal_pose_t = undefined;
+}
+
+// Joiner, each sync tick: a new list of the host becomes one sample per animal; animals it no longer lists walk on their own.
+function mp_animal_pose_read(_s) {
+    if (mt_role() != "join" || mp_local_only() || !is_struct(_s) || _s[$ "whost"] != true
+        || _s[$ "location_id"] != LocationId.Farm || (_s[$ "di"] ?? -1) != -1
+        || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined || global.mp_world_adopted != true || GRIDS == undefined
+        || GRIDS[LocationId.Farm] == undefined || !is_struct(_s[$ "anp"]) || !mt_is_number(_s.anp[$ "t"]) || !is_array(_s.anp[$ "p"])) {
+        mp_animal_pose_release();
+        return;
+    }
+    if (_s.anp.t == global.mp_animal_pose_t) { return; }
+    global.mp_animal_pose_t = _s.anp.t;
+    var _retry = false; // an animal she cannot follow yet (in her arms, instance not there): take the same list again next tick
+    var _now = current_time();
+    var _seen = {};
+    var _buildings = get_buildings();
+    for (var _pi = 0; _pi < array_length(_s.anp.p); _pi++) {
+        var _p = _s.anp.p[_pi];
+        if (!mp_animal_pose_valid(_p)) { continue; }
+        var _key = string(_p.bx) + ":" + string(_p.by) + ":" + string(_p.idx);
+        var _an = undefined;
+        for (var _bi = 0; _bi < _buildings.count() && _an == undefined; _bi++) {
+            var _b = _buildings.get(_bi);
+            if (_b == undefined || _b[$ "stable"] == undefined || _b.top_left_x != _p.bx || _b.top_left_y != _p.by) { continue; }
+            var _stalls = _b.stable.stalls;
+            for (var _si = 0; _si < _stalls.count(); _si++) {
+                var _candidate = _stalls.get(_si);
+                if (_candidate != undefined && _candidate.idx == _p.idx) { _an = _candidate; break; }
+            }
+        }
+        if (_an == undefined || !_an.prototype.animations.contains_key(_p.a)) { continue; }
+        if (_an.instance == undefined || !instance_exists(_an.instance)
+            || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) { _retry = true; continue; }
+        _seen[$ _key] = true;
+        var _track = global.mp_animal_pose_recv[$ _key];
+        if (!is_struct(_track) || _track.inst != _an.instance) {
+            mp_animal_pose_drop(_key);
+            // Her own walk stops here: a square it had reserved would block the others' walks once it stands elsewhere (PathfindingMeddler.gml).
+            _an.instance.pathfinding_agent.clear_all_reservations();
+            _track = { an: _an, inst: _an.instance, fsm: _an.instance.fsm, samples: [] };
+            global.mp_animal_pose_recv[$ _key] = _track;
+        }
+        mp_npc_sample_add(_track.samples, { t: _now, x: _p.x, y: _p.y, c: _p.c, an: _p.a });
+    }
+    var _keys = struct_get_names(global.mp_animal_pose_recv);
+    for (var _ki = 0; _ki < array_length(_keys); _ki++) {
+        if (_seen[$ _keys[_ki]] == undefined) { mp_animal_pose_drop(_keys[_ki]); }
+    }
+    if (_retry) { global.mp_animal_pose_t = undefined; }
+}
+
+// Joiner, every frame (MpBoot.gml): each followed animal onto the host's walk, MP_NPC_PLAYBACK_MS behind its arrival.
+function mp_animal_pose_frame() {
+    var _keys = struct_get_names(global.mp_animal_pose_recv);
+    if (array_length(_keys) == 0) { return; }
+    var _play = current_time() - MP_NPC_PLAYBACK_MS;
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _track = global.mp_animal_pose_recv[$ _keys[_i]];
+        var _state = instance_exists(_track.inst) ? _track.inst.fsm.current_state_id() : AnimalState.Held;
+        if (_state == AnimalState.Held || ARI.held_animal_id == _track.an.idx) { // gone, or in her arms: hers until the host's list takes it again
+            mp_animal_pose_drop(_keys[_i]);
+            global.mp_animal_pose_t = undefined;
+            continue;
+        }
+        // Toys are placed per screen at room start (Game.gml spawn_animal_toys): off hers, the host's walk shows where it plays.
+        if (_state == AnimalState.UsingToy) { _track.inst.fsm.change_state(AnimalState.Wander); }
+        mp_animal_pose_lock(_track.fsm);
+        var _pose = mp_npc_sample_play(_track.samples, _play);
+        _track.inst.x = _pose.x;
+        _track.inst.y = _pose.y;
+        _track.inst.move.x = 0;
+        _track.inst.move.y = 0;
+        if (!mp_animal_pose_local_action(_state)) {
+            if (_pose.an != _track.an.animation) { _track.inst.set_sprites(_pose.an); }
+            if (_pose.c != _track.an.cardinality) { _track.an.set_cardinality(_pose.c); }
+        }
+        _track.inst.update_bark_offset();
+    }
 }
 
 // The essence machine on a base's child grid (ocarina statue on ocarina_sprite_statue_base, 2x2 cells), else undefined.
