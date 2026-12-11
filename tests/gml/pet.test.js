@@ -7,7 +7,7 @@ const file = path.join(__dirname, '../../mod/gml/MpPet.gml');
 
 function install(stubs = {}) {
     const apart = Number(require('node:fs').readFileSync(file, 'utf8').match(/#macro MP_PET_APART (\d+)/)[1]);
-    return load(file, { abs: Math.abs, MP_PET_APART: apart, ...stubs }, ['mp_pet_apart', 'mp_pet_retime']);
+    return load(file, { point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), MP_PET_APART: apart, ...stubs }, ['mp_pet_apart', 'mp_pet_retime']);
 }
 
 test('the partner pet steps aside when both games put their pet on the same native spot', () => {
@@ -17,6 +17,8 @@ test('the partner pet steps aside when both games put their pet on the same nati
     assert.ok(Math.abs(x - 400) >= g.MP_PET_APART);
     assert.ok(Math.abs(g.mp_pet_apart(405, 302, 400, 300) - 400) >= g.MP_PET_APART);
     assert.ok(Math.abs(g.mp_pet_apart(395, 302, 400, 300) - 400) >= g.MP_PET_APART);
+    // lab 10 in the rain: the two cats 10 px across and 13 px down from each other, half inside each other
+    assert.ok(Math.abs(g.mp_pet_apart(245, 232, 255, 219) - 255) >= g.MP_PET_APART);
 });
 
 test('a partner pet away from the own pet keeps its place', () => {

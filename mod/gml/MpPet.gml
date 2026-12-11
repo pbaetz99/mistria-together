@@ -38,7 +38,7 @@ function mp_pet_packet_ok(_p, _di) {
 // Both games put their pet on the same native spot (bed, dish, job post, farm door: obj_pet.gml default_initialization),
 // so the partner's pet would stand inside the own one: it steps aside, the own pet keeps the spot the game gave it.
 function mp_pet_apart(_x, _y, _ox, _oy) {
-    if abs(_x - _ox) >= MP_PET_APART || abs(_y - _oy) >= MP_PET_APART / 2 { return _x; }
+    if point_distance(_x, _y, _ox, _oy) >= MP_PET_APART { return _x; }
     return _x >= _ox ? _ox + MP_PET_APART : _ox - MP_PET_APART;
 }
 
