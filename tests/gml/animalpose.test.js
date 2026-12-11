@@ -19,7 +19,7 @@ const State = { Idle: 0, Wander: 1, Pathfinding: 2, Animate: 3, Eat: 4, Held: 5,
 function world() {
     // step is a static of the game's StateMachine: on the prototype, not the machine itself.
     const fsm = Object.assign(Object.create({ step() { this.ran++; }, current_state_id() { return this.state; } }), { state: State.Wander, ran: 0 });
-    const inst = { x: 100, y: 50, move: { x: 0, y: 0 }, fsm, set_sprites(a) { cow.animation = a; }, update_bark_offset() {} };
+    const inst = { x: 100, y: 50, move: { x: 0, y: 0 }, fsm, freed: 0, pathfinding_agent: { clear_all_reservations() { inst.freed++; } }, set_sprites(a) { cow.animation = a; }, update_bark_offset() {} };
     const cow = {
         idx: 7, animation: 'walk', cardinality: 2, instance: inst, is_home: () => false,
         set_cardinality(c) { this.cardinality = c; }, prototype: { animations: { contains_key: (a) => ['walk', 'idle', 'eat'].includes(a) } },
@@ -86,7 +86,7 @@ test('the joiner plays the host walk back smoothly and pauses her own walking me
     send(5000, 200);
     join.now += 100; send(5100, 210);
     join.now += 100; send(5200, 220, 'idle');
-    assert.notEqual(w.fsm.step, undefined);
+    assert.equal(w.inst.freed, 1, 'her reserved squares are freed once, when the host takes the animal');
 
     const xs = [];
     for (let t = 1160; t <= 1360; t += 20) { join.now = t; join.mp_animal_pose_frame(); xs.push(w.inst.x); }

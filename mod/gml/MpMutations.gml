@@ -701,6 +701,8 @@ function mp_animal_pose_read(_s) {
         var _track = global.mp_animal_pose_recv[$ _key];
         if (!is_struct(_track) || _track.inst != _an.instance) {
             mp_animal_pose_drop(_key);
+            // Her own walk stops here: a square it had reserved would block the others' walks once it stands elsewhere (PathfindingMeddler.gml).
+            _an.instance.pathfinding_agent.clear_all_reservations();
             _track = { an: _an, inst: _an.instance, fsm: _an.instance.fsm, samples: [] };
             global.mp_animal_pose_recv[$ _key] = _track;
         }

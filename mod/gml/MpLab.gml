@@ -756,11 +756,16 @@ function mp_lab_animal_pose() {
     };
     with obj_player_animal {
         if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
+        var _st = self.fsm.current_state();
+        var _ag = self.pathfinding_agent;
+        var _todo = (_ag.itinerary == undefined) ? undefined : _ag.todo_list();
         array_push(_out.local, {
             idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
             animation: self.me.animation, cardinal: self.me.cardinality,
             state: self.fsm.current_state_id(),
             host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
+            ptodo: (_todo == undefined) ? -1 : _todo.count(), pnext: (_todo == undefined) ? undefined : _todo.last(),
+            perr: _ag.err_response, pwait: _st[$ "wait_timer"], ppos: _st[$ "pos"],
         });
     }
     var _keys = struct_get_names(global.mp_animal_pose_recv);
