@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5 VM-Update-Test (fix/555-vm)
+
+- `tools/package.sh` bricht jetzt ab, wenn `Multiplayer` in `dist/` oder in den Paketordnern Dateien enthält, die `mod/` nicht (mehr) hat. Anlass: Im `dist/` von `release/5.5` lagen drei alte `.gml` vom 9.12.; `Setup.bat` aus diesem Paket baute den Mod in der Windows-VM nicht ein (MOMI übersprang ihn wegen doppelter Funktionen). Das Update-Bündel war nicht betroffen, es packt aus einer frischen Kopie.
+
 ## 11.12.2026 – Laborabnahme 5.5.6: Absturz beim Nachholen einer verpassten Szene (Zweig fix/556-lab ab int/5.5.6)
 
 Nicht gemergt. Fund im Labor 6 (a Host, b Joinerin), Fall W4: der Host spielte `post_earth_seal`, die Joinerin war in der Stadt. Beim Betreten der Farm startete die Szene bei ihr ueber den Spielausloeser, und ihr Spiel brach ab: `no such field "q"` in `MpIntro.gml:129`.
