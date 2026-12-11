@@ -1,5 +1,8 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Dorfbewohner-Name bei Maus (Zweig feat/npc-names-559 ab int/5.5.9, Version unverändert)
+
+Steht die Maus auf einem Dorfbewohner, zeigt das Spiel seinen Namen über dem Kopf (lokalisierter Name aus `NPC_PROTOTYPES[npc_id].name`), Solo und im Koop, nur lokal. Gleiches Schild wie beim Namen der Partnerin (Toastbox, eigene Schrift, gleiche Trefferbox `MP_NAMETAG_HOVER_*`); der Bau ist in `mp_nametag_make/_name/_at/_stale` herausgezogen und von beiden benutzt. `mp_npcname_tick` (MpPresence.gml, über `mp_npcname_safe` in MpBoot.gml, auch bei Rolle aus) macht je Bild einen einfachen Lauf über `par_NPC` mit Positionsvergleich; der vorderste Treffer (größtes y) gewinnt. Aus bei Pause (Menü, Dialog, Cutscene), gemeinsamer Szene, Gamepad und solange das Schild der Partnerin an ist (sie gewinnt). Kein Schalter: es gibt auch für ihr Schild keinen. Test `tests/gml/npcname.test.js`; Labor 10 allein: `tests/lab/runs/2026-12-11-names559.md`. Laborhilfen `mp_lab_npc_screen`, `mp_lab_npc_put`. Nicht im Koop gespielt.
 ## 11.12.2026 – DLC-Studio des Ext Kits auf 5.5 (Zweig feat/studio-559 ab int/5.5.9, Version unverändert)
 
 - Aus PROD 1 (`feat/dlc-builder`: 9ecbcc8, 586d4a2, 45c0818, 391eb1a) nur die Werkzeuge übernommen, kein Spielmod-Code: `kit/studio.py`, `kit/studiodateien.py`, `baue_geprueft` (bauen.py), `erstelle_weitergabe` (einbau.py), Befehl `baukasten.py studio`, Abschnitt „Studio im Browser“ in `ext-kit/ANLEITUNG.md`, Test `tests/studio/test_workflow.py`. Die 5.5-Fassungen der Kit-Dateien unterschieden sich von PROD 1 nur um genau diese Änderungen, daher 1:1 übernommen.
