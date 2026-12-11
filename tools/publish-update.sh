@@ -2,10 +2,11 @@
 # Veröffentlicht den aktuellen Stand als signiertes Update-Bündel (.mmpu) für ihr Relay (siehe docs/PLAN-AUTOUPDATE.md).
 # Reihenfolge: erst `tools/deploy.sh --prod` (Mod im eigenen Spiel testen), dann dieses Skript. Es lädt nichts hoch;
 # sein laufendes Relay bietet die Datei in <mpDir>/update/offer ihrem Relay an, sobald beide verbunden sind.
-# Aufruf: publish-update.sh [--init] [--dry-run] [--out <ordner>]
+# Aufruf: publish-update.sh [--init] [--dry-run] [--out <ordner>] [--github]
 #   --init       einmalig: Signierschlüssel erzeugen (nur auf diesem PC) und den öffentlichen Teil ins Repo schreiben
 #   --dry-run    Bündel prüft bei ihr nur alles bis zum Tausch, installiert aber nichts (Probelauf)
 #   --out <dir>  statt in den Anbieter-Ordner nur dorthin kopieren (Tests); verbraucht keine Nummer
+#   --github     zusätzlich GitHub-Release in pbaetz99/mistria-together (siehe gh_release unten); mit --out nur ein Test-Release
 # Umgebung: MISTRIA_UPDATE_KEY (Schlüsseldatei), MISTRIA_MP_DIR (Anbieter-Ordner seines Relays)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,12 +14,13 @@ KEY="${MISTRIA_UPDATE_KEY:-$HOME/.config/mistria-mp/update-signing.key}"
 CONF="$(dirname "$KEY")"
 PUB="$ROOT/relay/MistriaTogether.Relay/Update/update-public.key"
 MP_DIR="${MISTRIA_MP_DIR:-$HOME/.local/share/FieldsOfMistria/momi_mp}"
-INIT=0; DRY=(); OUT=""
+INIT=0; DRY=(); OUT=""; GH=0
 while (($#)); do
   case "$1" in
     --init) INIT=1 ;;
     --dry-run) DRY=(--dry-run) ;;
     --out) shift; OUT="${1:?--out braucht einen Ordner}" ;;
+    --github) GH=1 ;;
     *) echo "unbekannte Option: $1" >&2; exit 2 ;;
   esac; shift
 done
@@ -91,8 +93,20 @@ DEST="${OUT:-$MP_DIR/update/offer}"
 mkdir -p "$DEST"
 cp "$BUNDLE" "$DEST/bundle.mmpu.tmp" && mv "$DEST/bundle.mmpu.tmp" "$DEST/bundle.mmpu"
 
+# --github: Release mit Bündel, Angebotsdatei offer.mmph (der signierte Kopf des Bündels, den die Relays stündlich über
+# releases/latest/download abfragen) und den zwei Paket-Zips. Ein Test-Release (--out) ist Vorabversion, nie "latest", und wird danach gelöscht.
+gh_release() {
+  local tag="$1" head="$DIST/update/offer.mmph" latest=(--latest)
+  python3 -I -c 'import struct,sys;b=open(sys.argv[1],"rb").read(12);n=12+struct.unpack("<I",b[8:12])[0]+64;open(sys.argv[2],"wb").write(open(sys.argv[1],"rb").read(n))' "$BUNDLE" "$head"
+  [[ "$tag" == test-* ]] && latest=(--prerelease --latest=false)
+  gh release create "$tag" -R pbaetz99/mistria-together --title "Mistria Together $VERSION (update $SEQ)" \
+    --notes "Mistria Together $VERSION. Signed update bundle (seq $SEQ) and packages for Windows and Linux." "${latest[@]}" \
+    "$BUNDLE" "$head" "$DIST/Mistria-Together-Windows.zip" "$DIST/Mistria-Together-Linux.zip"
+}
+
 echo "$INFO"
 if [[ -n "$OUT" ]]; then  # ein Testlauf verbraucht keine Nummer und ändert den Stand "zuletzt veröffentlicht" nicht
+  ((GH)) && gh_release "test-v$VERSION-seq$SEQ-$(date +%Y%m%d%H%M%S)"
   echo "Nur nach $DEST kopiert (--out): Zähler und last-published.json unverändert, nichts angeboten."; exit 0
 fi
 mkdir -p "$CONF"
@@ -100,3 +114,7 @@ echo "$SEQ" >"$CONF/update-seq.tmp" && mv "$CONF/update-seq.tmp" "$CONF/update-s
 printf '{"seq":%s,"version":"%s","commit":"%s","id":"%s","dryRun":%s}\n' "$SEQ" "$VERSION" "$COMMIT" "$ID" \
   "$([[ ${#DRY[@]} -gt 0 ]] && echo true || echo false)" >"$CONF/last-published.json"
 echo "Veröffentlicht: seq $SEQ, Version $VERSION, nach $DEST. Sie bekommt es, sobald sie das nächste Mal mit dir verbunden ist."
+if ((GH)); then  # nach dem Zähler: scheitert der Upload, bleibt die Nummer verbraucht und nur dieser Schritt ist zu wiederholen
+  gh_release "v$VERSION-seq$SEQ" || die "GitHub-Release fehlgeschlagen; seq $SEQ ist vergeben, Bündel liegt in $BUNDLE. Release von Hand anlegen."
+  echo "GitHub-Release v$VERSION-seq$SEQ angelegt."
+fi

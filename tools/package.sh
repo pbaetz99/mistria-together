@@ -75,4 +75,21 @@ if [[ "${1:-}" == upload ]]; then  # nach Proton Drive /my-files/Mistria-Togethe
     "$HOME/.local/bin/proton-drive" fs upload -t -f create-new-revision -d merge "$d" /my-files
   done
 fi
+# Zips for the GitHub release (publish-update.sh --github). Mode bits stay, so mt-relay and setup.sh remain executable on Linux.
+for d in "$WIN" "$LIN"; do
+  python3 -I - "$d" "$d.zip" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1:3]
+with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, names in os.walk(src):
+        dirs.sort()
+        for name in sorted(names):
+            path = os.path.join(root, name)
+            info = zipfile.ZipInfo.from_file(path, os.path.join(os.path.basename(src), os.path.relpath(path, src)))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(path, "rb") as f:
+                z.writestr(info, f.read())
+os.replace(out + ".tmp", out)
+PY
+done
 du -sh "$DIST"/*
