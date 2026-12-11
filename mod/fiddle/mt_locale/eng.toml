@@ -101,8 +101,8 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "What's new in {}"
-news_for               = "5.5.5"
-news_text              = "- The title screen fits wide monitors (21:9, 32:9).\n- The extension package now comes with every install and update.\n- A letter's purse pays once.\n- Crafting from a shared chest at the same time no longer duplicates items.\n- Steam stays connected on the title screen."
+news_for               = "5.5.6"
+news_text              = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- See and pet your partner's pet."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"

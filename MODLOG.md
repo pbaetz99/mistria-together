@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Version 5.5.6 (int/5.5.6, Koop-Paket)
+
+Version 5.5.6 in mod/manifest.json, mod-ext/manifest.json, MT_VERSION; „What's new“ neu (6 Punkte, check-news OK). Inhalt: Port der Codex-Koop-Fixes (feat/port-coop), gemeinsames Aufwachen (fix/w10-wake-555), Karte/Pause/Host-Hinweis (fix/w12-ui-555), Museums-Belohnung und Fischfalle (fix/w11-rewards-555), dazu die 5.5.5-Review-Fixes. Offen vor Ausgabe: Labor zu zweit über alles.
+
 ## 11.12.2026 – 5.5.5: Museumsbelohnung für beide, Fischfalle geteilt, Inventur der Tiere und Weltentitäten (Zweig fix/w11-rewards-555 ab int/5.5.5)
 
 Nichts gepusht oder hochgeladen. Aufträge W11 und W9 der Koop-Wunschliste.
