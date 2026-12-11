@@ -1084,6 +1084,8 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "wdd"    { mp_wed_on_date(ev); return false; } // the host's wedding day after a villager's proposal (MpMarriage.gml)
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
+    if ev.k == "cuse"   { global.mt_claims = mt_sorter_claims_apply(global.mt_claims, ev, current_time()); return false; } // a chest the partner has open (MpSorter.gml)
+    if ev.k == "clabel" { mt_sorter_on_label(ev); return false; } // a chest name (MpSorter.gml), checked there again
     if ev.k == "scene_done" { mp_scene_catchup_note(ev[$ "sc"]); return false; }
     if ev.k == "pet_pat" { mp_pet_on_pat(ev, pid); return false; }
     if ev.k == "ftrq" { mp_prog_ftrap_request(ev, pid); return false; }

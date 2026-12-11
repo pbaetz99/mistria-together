@@ -53,6 +53,7 @@ function mt_frame() {
     if (_rt[$ "prof"] != undefined) { mp_prof_add("frame_dt", _dt_us); }
     if (_rt[$ "clkp"] != undefined) { mp_lab_clk_frame(_rt.clkp, _dt_us); }
     if (global[$ "mp_lab_rec"] != undefined) { mp_lab_rec_frame(); }
+    try { mt_sorter_tick(); } catch (_se) { show_debug_message("[MT] sorter tick failed: " + string(_se)); } // chest sorter, labels, search (MpSorter.gml): Solo too
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MT] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled

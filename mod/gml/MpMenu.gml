@@ -409,6 +409,8 @@ function mt_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
+    var _lbl = mt_sorter_save(); // MpSorter.gml: the chest names
+    if _lbl != undefined { _d.clabels = _lbl; }
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
@@ -440,6 +442,7 @@ function mt_modsave_load(_data) {
     global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
+    mt_sorter_load(_data); // MpSorter.gml
     mp_scene_due_load(_data); // MpIntro.gml
     if (!is_struct(_data) || mt_role() != "off") { return; }
     // An empty code in the file (cleared once, or written before the title's code prompt set one) must not undo the

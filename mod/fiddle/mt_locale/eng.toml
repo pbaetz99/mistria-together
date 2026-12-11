@@ -266,6 +266,23 @@ ext_mismatch           = "Your mod or game version doesn't match {}'s, so you ca
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
 
+# Chest sorter (MpSorter.gml): the chest-icon button opens this list, the sort button sorts
+tools_title   = "Chest tools"
+tool_spread   = "Store my items in chests"
+tool_find     = "Find an item"
+tool_name     = "Name this chest"
+tool_icon     = "Change icon"
+popup_label   = "Chest name"
+popup_find    = "Find in this room"
+spread_one    = "Stored your items in 1 chest."
+spread_many   = "Stored your items in {} chests."
+spread_none   = "No chest here holds what you carry."
+find_one      = "Found in 1 chest. It glows for a moment."
+find_many     = "Found in {} chests. They glow for a moment."
+find_none     = "No chest here holds that."
+label_bad     = "That name can't be used."
+chest_busy    = "{} has this chest open."
+
 # Co-op entry in the title menu (MpTitle.gml)
 title_coop      = "Co-op"
 title_back      = "Back"
