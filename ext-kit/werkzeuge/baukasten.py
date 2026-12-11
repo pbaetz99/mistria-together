@@ -12,7 +12,7 @@ try:
 except Exception:
     pass
 
-from kit.common import Abbruch, KIT_ROOT, say, schritt, ok, fehlt, achtung, sichere_arbeit  # noqa: E402
+from kit.common import Abbruch, KIT_ROOT, say, schritt, ok, fehlt, achtung  # noqa: E402
 
 
 def ordner_von(a):
@@ -40,15 +40,12 @@ def cmd_pruefen(a):
 
 
 def cmd_bauen(a):
-    from kit import bauen, pruefen
-    o = ordner_von(a)
-    b = pruefen.pruefen(o, a.geloescht_ok)
-    if b.fehler:
-        say(b.text())
-        say("\nGebaut wird erst, wenn die Prüfung keine Fehler mehr meldet.")
+    from kit.bauen import baue_geprueft
+    try:
+        r = baue_geprueft(ordner_von(a), a.geloescht_ok)
+    except Abbruch as fehler:
+        say(str(fehler))
         return 1
-    sichere_arbeit(o, o / "Sicherungen")
-    r = bauen.bauen(o)
     ok(f"Erweiterung '{r['name']}' gebaut: Fassung {r['fassung']}, {r['dateien']} Dateien (Kennung {r['pruefsumme']}).")
     return 0
 
@@ -67,6 +64,11 @@ def cmd_einrichten(a):
 def cmd_selbsttest(a):
     import selbsttest
     return selbsttest.laufen(a)
+
+
+def cmd_studio(a):
+    from kit import studio
+    return studio.starten(ordner_von(a), a.port, not a.ohne_browser)
 
 
 def lazy(modul, funktion, ohne_arbeitsordner=False):
@@ -100,6 +102,8 @@ def main(argv=None):
     add("einrichten", cmd_einrichten, (["--spiel"], {}), (["--mods"], {}), (["--momi"], {}))
     p = add("neu", cmd_neu); p.add_argument("typ", nargs="?"); p.add_argument("name", nargs="?")
     add("selbsttest", cmd_selbsttest, (["--lab"], {"help": "Ordner mit geholten Spielinhalten aus einer Laborinstallation"}), (["--tiled"], {"action": "store_true"}))
+    add("studio", cmd_studio, (["--port"], {"type": int, "default": 0}),
+        (["--ohne-browser"], {"action": "store_true"}))
     a = ap.parse_args(argv)
     try:
         return a.fn(a) or 0
