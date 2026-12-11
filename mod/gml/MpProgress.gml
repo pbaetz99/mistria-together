@@ -1225,6 +1225,24 @@ function mp_prog_animal_care(_an) {
     };
 }
 
+#macro MP_ANIMAL_DAYCARE "daycare"
+#macro MP_DAYCARE_MAX 4096
+
+function mp_prog_animal_record(_st, _seen, _an, _home) {
+    var _key = string(_an.idx);
+    _seen[$ _key] = _home;
+    var _care = json_stringify(mp_prog_animal_care(_an));
+    if (_st.animals != undefined && _st.animals[$ _key] != _home) {
+        mp_emit_event({ k: "p_an", bk: _home, a: _an.serialize() });
+        _st.apend[$ _key] = current_time();
+    } else if (_st.astat[$ _key] != undefined && _st.astat[$ _key] != _care) {
+        var _c = mp_prog_animal_care(_an);
+        _c.k = "p_as";
+        mp_emit_event(_c);
+    }
+    _st.astat[$ _key] = _care;
+}
+
 function mp_prog_manger_ser(_stable) {
     var _f = function(_arr) {
         var _o = array_create(array_length(_arr), undefined);
@@ -1265,20 +1283,7 @@ function mp_prog_animal_poll() {
         mp_hook_wrap_stable(_b.stable); // a barn built or loaded since the last poll gets its register/deregister hooks now
         for (var _si = 0; _si < _b.stable.stalls.count(); _si++) {
             var _an = _b.stable.stalls.get(_si);
-            if (_an == undefined) { continue; }
-            var _key = string(_an.idx);
-            _seen[$ _key] = _bk;
-            var _care = json_stringify(mp_prog_animal_care(_an));
-            if (_st.animals != undefined && _st.animals[$ _key] != _bk) {
-                mp_emit_event({ k: "p_an", bk: _bk, a: _an.serialize() });
-                _st.apend[$ _key] = current_time();
-                _st.astat[$ _key] = _care;
-            } else if (_st.astat[$ _key] != undefined && _st.astat[$ _key] != _care) {
-                var _c = mp_prog_animal_care(_an);
-                _c.k = "p_as";
-                mp_emit_event(_c);
-            }
-            _st.astat[$ _key] = _care;
+            if (_an != undefined) { mp_prog_animal_record(_st, _seen, _an, _bk); }
         }
         var _msig = json_stringify(mp_prog_manger_ser(_b.stable));
         if (_st.manger[$ _bk] != undefined && _st.manger[$ _bk] != _msig) {
@@ -1289,12 +1294,16 @@ function mp_prog_animal_poll() {
         }
         _st.manger[$ _bk] = _msig;
     }
+    for (var _i = 0; _i < DAYCARE.count(); _i++) {
+        mp_prog_animal_record(_st, _seen, DAYCARE.get(_i), MP_ANIMAL_DAYCARE);
+    }
     if (_st.animals != undefined) {
         var _old = struct_get_names(_st.animals);
         for (var _i = 0; _i < array_length(_old); _i++) {
             if (_seen[$ _old[_i]] == undefined) {
-                // still findable with daycare included = sent to daycare, not removed
-                mp_emit_event({ k: "p_ag", idx: real(_old[_i]), dc: (find_animal(real(_old[_i]), true) != undefined) });
+                mp_emit_event({ k: "p_ag", idx: real(_old[_i]), dc: false });
+                struct_remove(_st.astat, _old[_i]);
+                struct_remove(_st.apend, _old[_i]);
             }
         }
     }
@@ -1332,38 +1341,92 @@ function mp_prog_adoption_yields(_b) {
     return false;
 }
 
+function mp_prog_animal_id_ok(_id) {
+    return mt_is_number(_id) && _id >= 0 && _id <= 2147483647 && floor(_id) == _id;
+}
+
+function mp_prog_animal_make(_data) {
+    if (!is_struct(_data) || !mp_prog_animal_id_ok(_data[$ "idx"]) || !is_string(_data[$ "kind"])
+        || !is_string(_data[$ "variant"]) || !is_string(_data[$ "sex"])) { return undefined; }
+    var _kind = string_to_animal_kind(_data.kind);
+    var _proto = ANIMAL_PROTOTYPES[_kind];
+    if (_proto == undefined || !_proto.variants.contains_key(_data.variant)) { return undefined; }
+    var _animal = new PlayerAnimal(_kind, _data.variant, string_to_sex(_data.sex), true);
+    _animal.deserialize(_data);
+    return _animal;
+}
+
+function mp_prog_animal_apply_daycare(_rows) {
+    if (!is_array(_rows) || array_length(_rows) > MP_DAYCARE_MAX) { return; }
+    var _next = List();
+    var _ids = {};
+    for (var _i = 0; _i < array_length(_rows); _i++) {
+        var _an = mp_prog_animal_make(_rows[_i]);
+        if (_an == undefined || _ids[$ string(_an.idx)] != undefined || find_animal(_an.idx, false) != undefined) { return; }
+        _ids[$ string(_an.idx)] = true;
+        _next.push(_an);
+    }
+    DAYCARE = _next;
+}
+
+// The originating action already accounts for any refunded breeding treat.
+// Removing the replica from its old stall must not create another drop.
+function mp_prog_animal_unlink(_an) {
+    if (_an.in_daycare()) {
+        DAYCARE.remove(DAYCARE.find_lazy(_an));
+    } else if (_an.stable != undefined) {
+        var _mate = _an.breeding_with == undefined ? undefined : find_animal(_an.breeding_with, false);
+        if (_mate != undefined && !_mate.is_pet && _mate.breeding_with == _an.idx) { _mate.breeding_with = undefined; }
+        _an.breeding_with = undefined;
+        _an.ate_breeding_treat = false;
+        _an.stable.deregister(_an);
+    }
+}
+
 function mp_prog_on_animal_new(_ev) {
-    var _b = mp_prog_find_building(_ev.bk);
-    if (_b == undefined) { return; }
+    if (!is_struct(_ev[$ "a"]) || !mp_prog_animal_id_ok(_ev.a[$ "idx"])) { return; }
+    var _dc = _ev.bk == MP_ANIMAL_DAYCARE;
+    var _b = _dc ? undefined : mp_prog_find_building(_ev.bk);
+    if (!_dc && _b == undefined) { return; }
     var _have = find_animal(_ev.a.idx, true);
     if (_have != undefined) {
-        if (!_have.in_daycare() && _have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk) { return; }
-        if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
-        if (_have.in_daycare()) { DAYCARE.remove(DAYCARE.find_lazy(_have)); }
-        else if (_have.stable != undefined) { _have.stable.deregister(_have); }
+        if (_have.in_daycare() ? _dc : (_have.stable != undefined && mp_prog_bkey(_have.stable.building) == _ev.bk)) { return; }
     } else {
-        _have = new PlayerAnimal(string_to_animal_kind(_ev.a.kind), _ev.a.variant, string_to_sex(_ev.a.sex), true);
-        _have.deserialize(_ev.a);
+        _have = mp_prog_animal_make(_ev.a);
+        if (_have == undefined) { return; }
     }
-    if (_b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
-    _b.stable.register(_have, true);
+    if (!_dc && _b.stable.availability() <= 0 && !mp_prog_adoption_yields(_b)) { return; }
+    mp_prog_animal_unlink(_have);
+    if (_dc) {
+        if (_have.instance != undefined) { instance_destroy(_have.instance); }
+        if (ARI.held_animal_id == _have.idx) { ARI.held_animal_id = undefined; }
+        DAYCARE.push(_have);
+    } else {
+        _b.stable.register(_have, true);
+    }
     var _st = mp_progress_state();
     if (_st.animals != undefined) { _st.animals[$ string(_have.idx)] = _ev.bk; }
     _st.astat[$ string(_have.idx)] = json_stringify(mp_prog_animal_care(_have));
 }
 
 function mp_prog_on_animal_gone(_ev) {
+    if (!mp_prog_animal_id_ok(_ev[$ "idx"])) { return; }
     var _an = find_animal(_ev.idx, true);
-    if (_an == undefined || _an.in_daycare() || _an.stable == undefined) { return; }
+    if (_an == undefined || (_ev[$ "dc"] == true && _an.in_daycare())) { return; }
     if (_an.instance != undefined) { instance_destroy(_an.instance); }
-    _an.stable.deregister(_an);
+    if (ARI.held_animal_id == _an.idx) { ARI.held_animal_id = undefined; }
+    mp_prog_animal_unlink(_an);
     if (_ev[$ "dc"] == true) { DAYCARE.push(_an); }
     var _st = mp_progress_state();
-    if (_st.animals != undefined) { struct_remove(_st.animals, string(_ev.idx)); }
+    if (_st.animals != undefined) {
+        if (_ev[$ "dc"] == true) { _st.animals[$ string(_ev.idx)] = MP_ANIMAL_DAYCARE; }
+        else { struct_remove(_st.animals, string(_ev.idx)); }
+    }
     struct_remove(_st.astat, string(_ev.idx));
 }
 
 function mp_prog_on_animal_care(_ev) {
+    if (!mp_prog_animal_id_ok(_ev[$ "idx"])) { return; }
     var _an = find_animal(_ev.idx, true);
     if (_an == undefined) { return; }
     _an.name = _ev.nm;

@@ -139,6 +139,7 @@ function mp_world_serialize() {
         locations: locations,
         world_facts: mp_serialize_world_facts(),
         scene_history: MIST.scene_history.keys(),
+        daycare: DAYCARE != undefined ? serialize_daycare() : undefined,
     };
 
     mp_ev_hold(snapshot.ev_seq); // events after this one must stay in our list until the joiner has applied the copy
@@ -524,6 +525,8 @@ function mp_world_apply(snapshot) {
 
     if farm_buffer != undefined { buffer_delete(farm_buffer); }
     mp_forget_old_nodes(_old_grids);
+    global.__buildings = undefined;
+    try { mp_prog_animal_apply_daycare(snapshot[$ "daycare"]); } catch (_e) { mp_prog_err("snap_daycare", _e); }
 
     mp_apply_world_facts(snapshot);
     mp_apply_scene_history(snapshot);
