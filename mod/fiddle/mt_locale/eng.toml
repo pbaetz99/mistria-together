@@ -93,8 +93,8 @@ toast_went_to_bed      = "{} went to bed."
 
 # Update popups of the mod and the connection program, shown once each ({} = the new version)
 toast_update_progress  = "Downloading update: {}%"
-title_update_progress  = "downloading update {}%"
-title_update_ready     = "update ready, close the game"
+title_update_progress  = "Downloading update {}%"
+title_update_ready     = "Update ready, close the game"
 update_first_title     = "Install the update first"
 update_first_body      = "A new version is ready. Close the game, wait about a minute, then start it again to play."
 update_ready_title     = "Update ready"
