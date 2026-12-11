@@ -22,7 +22,7 @@ function mp_scene_catchup_note(_sc) {
         _d.replay = true;
         _d.q = undefined;
     } else if array_length(global.mp_due_box.l) < MP_DUE_LOAD_MAX {
-        array_push(global.mp_due_box.l, { sc: _sc, loc: _loc, replay: true });
+        array_push(global.mp_due_box.l, { sc: _sc, loc: _loc, q: undefined, replay: true }); // q: the normal request path reads it (MpIntro.gml)
     }
 }
 

@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Laborabnahme 5.5.6: Absturz beim Nachholen einer verpassten Szene (Zweig fix/556-lab ab int/5.5.6)
+
+Nicht gemergt. Fund im Labor 6 (a Host, b Joinerin), Fall W4: der Host spielte `post_earth_seal`, die Joinerin war in der Stadt. Beim Betreten der Farm startete die Szene bei ihr ueber den Spielausloeser, und ihr Spiel brach ab: `no such field "q"` in `MpIntro.gml:129`.
+- Ursache: `mp_scene_catchup_note` (`MpSceneCatchup.gml`) legte den Eintrag fuer die Nachhol-Szene ohne Feld `q` an. Der normale Anfragepfad (`mp_scene_request`) liest `_due.q`; ein GML-Struct kennt kein fehlendes Feld.
+- Fix: Eintrag mit `q: undefined`. Test: `tests/gml/scenecatchup.test.js` (ohne den Fix rot).
+- Geprueft: `tools/gmlcheck.sh` und `node --test tests/gml/*.test.js` gruen (11 Tests). Fall danach im Labor neu gespielt, Ergebnis im Bericht `tests/lab/runs/2026-12-11-abnahme-556.md`.
+
 ## 11.12.2026 – Version 5.5.6 (int/5.5.6, Koop-Paket)
 
 Version 5.5.6 in mod/manifest.json, mod-ext/manifest.json, MT_VERSION; „What's new“ neu (6 Punkte, check-news OK). Inhalt: Port der Codex-Koop-Fixes (feat/port-coop), gemeinsames Aufwachen (fix/w10-wake-555), Karte/Pause/Host-Hinweis (fix/w12-ui-555), Museums-Belohnung und Fischfalle (fix/w11-rewards-555), dazu die 5.5.5-Review-Fixes. Offen vor Ausgabe: Labor zu zweit über alles.
