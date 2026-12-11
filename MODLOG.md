@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Fischfalle: Fang landet bei der Joinerin
+
+Laborfund Abnahme 5.5.8: Leerte die Joinerin die gemeinsame Falle, führte der Host die Spielaktion aus und das Spiel legte den Fang ihm vor die Füße; zudem musste der Host selbst an der Falle stehen. Jetzt gibt der Host nur die Freigabe (Falle bereit, einmalige Freigabe je Zustand, leert den gemeinsamen Zustand) und schickt die Seltenheit mit; die Joinerin würfelt den Fang mit der Spiel-eigenen Aktion bei sich, er fällt ihr vor die Füße. Der Host darf woanders sein (nur ihr Ort Strand, draußen, ihre Nähe zur Falle wird geprüft). Ködern ebenso ohne Host vor Ort. Test `tests/gml/fishtrap-open.test.js`.
+
 ## 11.12.2026 – Andere Mod-Version spielt nicht mit
 
 Nutzerwunsch: Bei unterschiedlicher Mod-Version kein gemeinsames Spiel. `mp_partner_same` (MpExt.gml) prüft jetzt Erweiterung **und** `mver`; dieselbe Sperre wie bei anderer Erweiterung: Joinerin bekommt den Hinweis „Your mod or game version doesn't match…“, verlässt die Sitzung und spielt allein weiter; der Host ignoriert ihren Zustand und schickt keine Weltkopie. Auf dem Titel nimmt sie keine Weltkopie an. Das Relay verbindet weiter, damit Updates (Host-Weg) bei ihr ankommen. Offline-Test `tests/gml/versionlock.test.js`. Gemischte Versionen (hpp-Rückfall bei den Herzen) spielen damit nicht mehr zusammen.
