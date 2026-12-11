@@ -650,7 +650,7 @@ function mp_npc_sample_play(_samples, _now) {
     var _start = max(_a.t, _b.t - 2 * MP_NPC_PROBE_MS);
     if _now <= _start { return _a; }
     var _t = (_now - _start) / (_b.t - _start);
-    return { x: lerp(_a.x, _b.x, _t), y: lerp(_a.y, _b.y, _t), c: _a.c, an: _a.an };
+    return { x: lerp(_a.x, _b.x, _t), y: lerp(_a.y, _b.y, _t), c: _a.c, an: _a.an, tx: _a[$ "tx"], ty: _a[$ "ty"], ti: _a[$ "ti"] }; // tx, ty, ti: the livestock's toy (MpMutations.gml)
 }
 
 // Joiner, from mp_read_state: what the host's fresh state brings. Only on the host's calendar day (W6, like the clock in MpManager.gml).

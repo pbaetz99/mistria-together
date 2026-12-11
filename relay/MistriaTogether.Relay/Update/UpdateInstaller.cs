@@ -487,7 +487,7 @@ public sealed class UpdateInstaller(UpdateStore store, byte[]? publicKey, Func<s
             store.Seed(findGame() is { } gameDir ? ModVersionOf(gameDir) : null);
     }
 
-    static string? ModVersionOf(string gameDir)
+    internal static string? ModVersionOf(string gameDir)
     {
         try
         {

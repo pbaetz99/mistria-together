@@ -17,7 +17,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Streicheln, Füttern, Herzpunkte, Produktionstage | ja | `astate`: `MpMutations.gml:649`, Haken `animal.heart_points` (`MpBoot.gml:143`) |
 | Futtertrog (Manger) füllen/leeren | ja | `p_am`: `MpProgress.gml:1398` |
 | Stalltür, Glocke (Tiere raus/rein) | ja | `bell`: `MpMutations.gml:667` |
-| Tiere draußen: Laufen, Standort, Weide | ja (ab 5.5.7) | Host sendet Position, Richtung, Animation der Tiere draußen (`anp`, `MpMutations.gml` `mp_animal_pose_out`), Joinerin spielt je Bild ab und pausiert Laufen/Grasen/Stehen; Streicheln, Hochheben, Spielzeug bleiben lokal. Labor 11.12.2026 (Hühner, Kühe, Schafe): Abstand meist unter 2 px, höchstens 4,2 px, kein Sprung; Streicheln, Hochheben, Glocke rein/raus. Abgesetztes Tier springt zur Host-Position zurück (Hochheben bleibt lokal) |
+| Tiere draußen: Laufen, Standort, Weide | ja (ab 5.5.7) | Host sendet Position, Richtung, Animation der Tiere draußen (`anp`, `MpMutations.gml` `mp_animal_pose_out`), Joinerin spielt je Bild ab und pausiert Laufen/Grasen/Stehen; Streicheln bleibt lokal; Hochheben: die Joinerin meldet die Absetzstelle (`adrop`), der Host stellt das Tier dorthin (5.5.8); Spielzeug: Host-Tier auf dem Spielzeug lässt es bei der Joinerin im selben Bild schwingen (`tx`/`ty`/`ti`, 5.5.8); Zeitleiste auf der Host-Uhr mit Puffer `MP_ANIMAL_PLAYBACK_MS` (5.5.8). Labor 11.12.2026 (Hühner, Kühe, Schafe): Abstand meist unter 2 px, höchstens 4,2 px, kein Sprung; Streicheln, Hochheben, Glocke rein/raus. |
 | Tierprodukte (Eier, Milch) im Stall | teil | liegen als Bodenstapel im Stall-Raster (`MpWorld.gml:16` Weltkopie, Aufheben über `ipk`, `MpItems.gml:107`); Entstehung läuft auf dem Host im Tageswechsel |
 | Brut, Brutkasten (`obj_incubator`, `Stable.incubating_fetuses`) | teil | Embryo und Geburt entstehen im Host-Tageswechsel, Geburt kommt als `p_an`; der Brutkasten-Zustand selbst kommt nur mit der Tageskopie, keine Zwischenmeldung. Nicht im Labor geprüft |
 | Haustier (Katze/Hund, `PET`, `obj_pet`) | teilweise auf 5.5.6 | `port555` zeigt das Partner-Haustier (`MpPet.gml`, `obj_mp_pet.gml`) und leitet Streicheln an den Besitzer (`pet_pat`). Kandidat `feat/pet-feed-556` (`ff284c3`) leitet Füttern zum Besitzer und speichert Quittungen je Spielstand; offline geprüft, noch kein Zwei-Spieler-Lauf |
@@ -77,7 +77,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 
 ## Offen, mit Begründung
 
-- **Tiere draußen:** gelöst in 5.5.7. Offen nur: Hochheben durch die Joinerin wirkt nicht beim Host (sie setzt es ab, es springt an seinen Platz zurück); echte Netzlatenz nicht gemessen.
+- **Tiere draußen:** gelöst in 5.5.7. Hochheben, Spielzeug und Netzverzögerung in 5.5.8 (`feat/animals2-558`).
 - Brutkasten-Zwischenstand (nur Tageskopie), Reitzustand der Partnerin, Wettereffekte in Echtzeit: kein Spielwert, nicht angefasst.
 - Haustierfütterung auf 5.5.6: Kandidat vorhanden, echte Zwei-Spieler-Abnahme fehlt. Die PROD1-Version (`d947fdd`) bleibt unangetastet.
 - Beim Beitritt gehen Museumsbelohnungen für Sätze, die schon vor dem Beitritt fertig waren, nicht nach; und was in einer Zeit ohne Verbindung fertig wurde, auch nicht (Weltkopie übernimmt nur den Stand). Absichtlich nicht mit Rückwirkung vergeben, damit kein neuer Beitritt einen Stapel Kisten auslöst; zur Entscheidung des Nutzers.

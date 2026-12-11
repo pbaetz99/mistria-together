@@ -14,6 +14,10 @@
 #macro MP_PROG_FACT_CHUNK  40
 #macro MP_PROG_FLAP_LIMIT  6
 #macro MP_PROG_FLAP_WINDOW 1800
+#macro MP_FTRAP_INTERACTION_REACH 96
+
+global.mp_ftrap_open_claim = undefined;
+global.mp_ftrap_pending = undefined;
 
 function mp_prog_new_state() {
     return {
@@ -87,15 +91,56 @@ function mp_prog_sig(_v) {
 
 // true = stays per player / per machine, never synced. Everything else is shared world state.
 // Remembered per name: the fact poll asks for every world fact and the rule below is ~30 string calls.
+// The class is remembered (0 shared, 1 personal, 2 hearts), not the answer: hearts are personal only in own mode.
 function mp_progress_is_personal_fact(_name) {
     if (global[$ "mp_prog_personal"] == undefined) { global.mp_prog_personal = {}; }
     var _hit = global.mp_prog_personal[$ _name];
     if (_hit == undefined) {
-        _hit = mp_prog_personal_rule(_name);
+        _hit = mp_prog_heart_fact(_name) ? 2 : (mp_prog_personal_rule(_name) ? 1 : 0);
         global.mp_prog_personal[$ _name] = _hit;
     }
-    return _hit;
+    return _hit == 1 || (_hit == 2 && mp_hearts_own());
 }
+
+// ---------------------------------------------------------------- hearts per player (5.5.8)
+// Each player has her own hearts with every villager, as in Stardew: talk, gifts (gift_flag, talk_flag, times_spoken_today,
+// gifts_given, known_gift_preferences), scene heart points and the heart scenes (<npc>_<n>_hearts) are hers. They live in
+// each player's own game save (NPCS), the joiner's included, so they never travel. Shared stays: <npc>_status (dating,
+// fiance, spouse: a villager has one partner in the world, the host's wedding scene), quest and story facts, the history
+// of the other scenes. A partner without "hpp" in out.json (5.5.7 or older) keeps the old shared hearts on both sides.
+// A link drop keeps the last verdict: flipping to own and back would drop the heart facts at an older partner (fact net del)
+// and send stale p_np. Until the first partner of this save is read: own.
+function mp_hearts_own() {
+    var _p = global.mp_partner;
+    if (_p != undefined) { global.mp_hearts_last = (_p[$ "hpp"] == true); }
+    return global[$ "mp_hearts_last"] ?? true;
+}
+
+function mp_scene_is_heart(_sc) {
+    return is_string(_sc) && string_ends_with(_sc, "_hearts");
+}
+
+// Facts the game derives from the own hearts (Npc.gml report_hearts, T2r.gml write_most_liked_npc) and the heart scenes seen.
+function mp_prog_heart_fact(_name) {
+    if (string_copy(_name, 1, 14) == "cutscene_seen_") { return mp_scene_is_heart(string_delete(_name, 1, 14)); }
+    return string_ends_with(_name, "_heart_level") || matches(_name, "most_liked_npc", "most_liked_dateable", "most_special_human");
+}
+
+// The host's villagers from a snapshot: with an older partner as before (his values win). In own mode only once, as
+// the start value of a joiner whose co-op save comes from before 5.5.8 (mt_modsave_load sets mp_hearts_migrate).
+function mp_prog_snap_hearts(_npcs) {
+    if (!is_array(_npcs)) { return; }
+    var _own = mp_hearts_own();
+    if (_own && global.mp_hearts_migrate != true) { return; }
+    // migration takes the larger value (live path): hearts she gained alone before the first join stay
+    for (var _n = 0; _n < array_length(_npcs); _n++) { mp_prog_npc_apply(_npcs[_n], !_own); }
+    if (_own) {
+        global.mp_hearts_migrate = false;
+        show_debug_message("[MT] hearts: the shared hearts are her start value, from now on each player keeps her own");
+    }
+}
+
+global.mp_hearts_migrate = false;
 
 function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
@@ -1019,6 +1064,179 @@ function mp_prog_on_ftrap(_ev) {
     mp_progress_state().ftrap = mp_prog_ftrap_sig(_v.r, _v.t); // what we adopted is not ours to send back
 }
 
+function mp_prog_ftrap_open_claim(_sig) {
+    if (!is_string(_sig) || _sig == "" || _sig == "|" || global.mp_ftrap_open_claim == _sig) { return false; }
+    global.mp_ftrap_open_claim = _sig;
+    return true;
+}
+
+function mp_prog_ftrap_bait_rarity(_item) {
+    switch (_item) {
+        case ItemId.FishBaitCommon: return "common";
+        case ItemId.FishBaitUncommon: return "uncommon";
+        case ItemId.FishBaitRare: return "rare";
+    }
+    return "";
+}
+
+function mp_prog_ftrap_refund(_pending) {
+    if (!is_struct(_pending) || _pending[$ "item"] == undefined) { return; }
+    var _left = ARI.inventory.add(_pending.item, 1);
+    if (_left > 0) { drop_item(_pending.item, obj_ari.x, obj_ari.y); }
+    _pending.item = undefined;
+}
+
+function mp_prog_ftrap_callback() {
+    var _key = self[$ "local_key"];
+    if (mt_role() == "join" && is_struct(global.mp_ftrap_pending)) {
+        if (global.mp_ftrap_pending[$ "sid"] == global.mp_ev_session || !is_struct(global.mp_partner)
+            || global.mp_partner[$ "whost"] != true) { return; }
+        mp_prog_ftrap_refund(global.mp_ftrap_pending);
+        global.mp_ftrap_pending = undefined;
+    }
+    if (_key == "misc_local/open" && mt_role() == "join" && is_struct(global.mp_partner)
+        && global.mp_partner[$ "whost"] == true && !mp_local_only()) {
+        var _sid = global.mp_ev_session;
+        var _seq = global.mp_ev_seq + 1;
+        global.mp_ftrap_pending = { sid: _sid, q: _seq, at: current_time(), a: "open" };
+        mp_emit_event({ k: "ftrq", a: "open", sid: _sid, q: _seq });
+        mp_prog_ftrap_toast("fish_trap_wait");
+        return;
+    }
+    if (_key == "misc_local/add_bait" && mt_role() == "join" && is_struct(global.mp_partner)
+        && global.mp_partner[$ "whost"] == true && !mp_local_only()) {
+        var _bait = ARI.held_item();
+        if (_bait == undefined) { return; }
+        var _rarity = mp_prog_ftrap_bait_rarity(_bait.item_id);
+        if (_rarity == "") { return; }
+        var _slot = ARI.inventory.slot(ARI.held_item_index);
+        if (_slot.item == undefined || _slot.item.item_id != _bait.item_id || _slot.count <= 0) { return; }
+        var _reserved = _slot.pop();
+        var _sid = global.mp_ev_session;
+        var _seq = global.mp_ev_seq + 1;
+        global.mp_ftrap_pending = { sid: _sid, q: _seq, at: current_time(), a: "bait", b: _bait.item_id, item: _reserved };
+        mp_emit_event({ k: "ftrq", a: "bait", b: _bait.item_id, sid: _sid, q: _seq });
+        mp_prog_ftrap_toast("fish_trap_wait");
+        return;
+    }
+    if (_key == "misc_local/open") {
+        if (FISH_TRAP_TIMESTAMP == undefined || CALENDAR.time - FISH_TRAP_TIMESTAMP < days(1)) { return; }
+        if (!mp_prog_ftrap_open_claim(mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP))) { return; }
+    }
+    try { self[$ "__mt_ftrap_original"](); }
+    catch (_e) { mp_prog_err("ftrap_interaction", _e); }
+}
+
+function mp_prog_ftrap_interaction_key(_key) {
+    return _key == "misc_local/open" || _key == "misc_local/add_bait";
+}
+
+function mp_prog_ftrap_install() {
+    var _n = instance_number(obj_fish_trap);
+    for (var _i = 0; _i < _n; _i++) {
+        var _trap = instance_find(obj_fish_trap, _i);
+        if (_trap == undefined || _trap[$ "interactions"] == undefined) { continue; }
+        var _interactions = _trap.interactions;
+        for (var _j = 0; _j < _interactions.count(); _j++) {
+            var _interaction = _interactions.get(_j);
+            if (!mp_prog_ftrap_interaction_key(_interaction[$ "local_key"]) || _interaction[$ "__mt_ftrap_original"] != undefined) { continue; }
+            _interaction.__mt_ftrap_original = _interaction.callback;
+            _interaction.callback = method(_interaction, mp_prog_ftrap_callback);
+        }
+    }
+}
+
+function mp_prog_ftrap_toast(_key) {
+    if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) { create_notification(ANCHOR.wrap_for_local(mt_tr(_key))); }
+}
+
+function mp_prog_ftrap_request_ok(_ev, _pid, _peer, _room, _interior, _session) {
+    return is_struct(_peer) && _peer[$ "player_id"] == _pid && _peer[$ "whost"] != true
+        && _peer[$ "location_id"] == _room && _ev[$ "loc"] == _room
+        && is_string(_ev[$ "sid"]) && _ev.sid == _session
+        && mt_is_number(_ev[$ "q"]) && floor(_ev.q) == _ev.q && _ev.q == _ev[$ "s"]
+        && (_ev[$ "a"] == "open" || (_ev[$ "a"] == "bait" && mp_prog_ftrap_bait_rarity(_ev[$ "b"]) != ""))
+        && _interior == undefined
+        && (_peer[$ "di"] == undefined || _peer.di == -1);
+}
+
+function mp_prog_ftrap_request_bait(_ev) {
+    var _rarity = mp_prog_ftrap_bait_rarity(_ev[$ "b"]);
+    if (_rarity == "" || FISH_TRAP_TIMESTAMP != undefined) { return ""; }
+    FISH_TRAP_RARITY = _rarity;
+    FISH_TRAP_TIMESTAMP = CALENDAR.time;
+    return _rarity;
+}
+
+// Host: claim a ready trap for her (the trap's own guard and claim, as a host opening). Clears the shared state and
+// returns the rarity she rolls her catch with, or undefined. The catch is rolled in her game, at her feet (lab 11.12.2026:
+// the host's game dropped it at the host's feet).
+function mp_prog_ftrap_request_open() {
+    if (FISH_TRAP_TIMESTAMP == undefined || CALENDAR.time - FISH_TRAP_TIMESTAMP < days(1)) { return undefined; }
+    if (!mp_prog_ftrap_open_claim(mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP))) { return undefined; }
+    var _r = FISH_TRAP_RARITY;
+    FISH_TRAP_RARITY = undefined;
+    FISH_TRAP_TIMESTAMP = undefined;
+    return _r ?? "common";
+}
+
+// The host may be anywhere: the trap state is two globals, so only her place is checked (the beach, outdoors, and her
+// reach to the trap when the host's game has the trap loaded).
+function mp_prog_ftrap_request(_ev, _pid) {
+    var _ok = false, _r = undefined;
+    var _peer = global.mp_partner;
+    if (mp_is_host() && mp_prog_ftrap_request_ok(_ev, _pid, _peer, LocationId.Beach, undefined, global.mp_evsess_by_pid[$ _pid])) {
+        var _trap = (CURRENT_LOCATION_ID == LocationId.Beach) ? instance_find(obj_fish_trap, 0) : undefined;
+        if (_trap == undefined || point_distance(_peer.x, _peer.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH) {
+            if (_ev.a == "bait") {
+                _ok = mp_prog_ftrap_request_bait(_ev) != "";
+            } else {
+                _r = mp_prog_ftrap_request_open();
+                _ok = _r != undefined;
+            }
+        }
+    }
+    mp_emit_event({ k: "ftra", to: _pid, sid: _ev[$ "sid"], q: _ev[$ "q"], a: _ev[$ "a"], ok: _ok, r: _r });
+}
+
+// Her side of a granted opening: the trap's own callback with the host's rarity, so the catch drops at her feet.
+function mp_prog_ftrap_open_local(_r) {
+    var _trap = instance_find(obj_fish_trap, 0);
+    if (_trap == undefined || _trap[$ "interactions"] == undefined) { return false; }
+    var _interactions = _trap.interactions;
+    for (var _i = 0; _i < _interactions.count(); _i++) {
+        var _interaction = _interactions.get(_i);
+        if (_interaction[$ "local_key"] != "misc_local/open" || _interaction[$ "__mt_ftrap_original"] == undefined) { continue; }
+        FISH_TRAP_RARITY = _r;
+        FISH_TRAP_TIMESTAMP = CALENDAR.time - days(1);
+        try { _interaction.__mt_ftrap_original(); } catch (_e) { mp_prog_err("ftrap_open_local", _e); }
+        FISH_TRAP_RARITY = undefined;
+        FISH_TRAP_TIMESTAMP = undefined;
+        mp_progress_state().ftrap = mp_prog_ftrap_sig(undefined, undefined); // the host cleared it already: nothing to send back
+        return true;
+    }
+    return false;
+}
+
+function mp_prog_ftrap_answer(_ev, _pid) {
+    var _peer = global.mp_partner;
+    var _pending = global.mp_ftrap_pending;
+    if (mt_role() != "join" || !is_struct(_peer) || _peer[$ "player_id"] != _pid || _peer[$ "whost"] != true
+        || _ev[$ "to"] != mp_client_id() || !is_struct(_pending) || _ev[$ "sid"] != _pending.sid || _ev[$ "q"] != _pending.q
+        || _ev[$ "a"] != _pending.a || typeof(_ev[$ "ok"]) != "bool") { return; }
+    if (_pending.a == "bait") {
+        if (!_ev.ok) { mp_prog_ftrap_refund(_pending); }
+        else { _pending.item = undefined; TANGO.play("SoundEffects/Tools/SaplingPlant"); }
+    }
+    if (_pending.a == "open" && _ev.ok && array_contains(["common", "uncommon", "rare"], _ev[$ "r"]) && !mp_prog_ftrap_open_local(_ev.r)) { // any other rarity ends in the trap's impossible()
+        mmapi_log_warn(MT_MOD, "[mt] fish trap: granted, but the trap is not here any more; catch lost");
+    }
+    global.mp_ftrap_pending = undefined;
+    var _toast = _pending.a == "bait" ? (_ev.ok ? "fish_trap_baited" : "fish_trap_not_ready")
+        : (_ev.ok ? "fish_trap_done" : "fish_trap_not_ready");
+    mp_prog_ftrap_toast(_toast);
+}
+
 // ---------------------------------------------------------------- live world facts
 
 function mp_prog_fact_sigs() {
@@ -1127,6 +1345,7 @@ function mp_prog_fact_step() {
         var _gn = _fs.names[_d];
         if (_st.facts[$ _gn] == undefined || _fs.seen[$ _gn] != undefined || _fs.touched[$ _gn] != undefined) { continue; }
         struct_remove(_st.facts, _gn);
+        if (mp_progress_is_personal_fact(_gn)) { continue; } // became personal (hearts mode), not gone: no del to the partner
         if (mp_prog_flap_ok(_gn)) { array_push(_fs.del, _gn); array_push(_fs.names_found, _gn); }
     }
     if (_end < array_length(_fs.names)) { return; }
@@ -1187,7 +1406,7 @@ function mp_prog_npc_data(_i) {
 }
 
 function mp_prog_npc_poll() {
-    if (mp_scene_holding()) { return; } // hearts from a shared scene come from the host (MpIntro.gml)
+    if (mp_hearts_own() || mp_scene_holding()) { return; } // own hearts never travel; in a held shared scene they come from the host (MpIntro.gml)
     var _st = mp_progress_state();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _d = mp_prog_npc_data(_i);
@@ -1670,7 +1889,7 @@ function mp_progress_snapshot_apply(_snap) {
         if (is_struct(_p[$ "ftrap"])) { mp_prog_on_ftrap(_p.ftrap); }
     } catch (_e4) { mp_prog_err("snap_museum_seals", _e4); }
     try {
-        for (var _n = 0; _n < array_length(_p.npcs); _n++) { mp_prog_npc_apply(_p.npcs[_n], true); }
+        mp_prog_snap_hearts(_p[$ "npcs"]);
     } catch (_e5) { mp_prog_err("snap_npcs", _e5); }
 
     // rebuild baselines so nothing adopted here is echoed back. Museum baseline = host list only,
@@ -1726,7 +1945,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
         else if (_k == "p_ft")  { mp_prog_on_ftrap(_ev); }
         else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
-        else if (_k == "p_np")  { mp_prog_npc_apply(_ev, false); }
+        else if (_k == "p_np")  { if (!mp_hearts_own()) { mp_prog_npc_apply(_ev, false); } } // a 5.5.8 partner keeps her own
         else if (_k == "p_an")  { mp_prog_on_animal_new(_ev); }
         else if (_k == "p_ag")  { mp_prog_on_animal_gone(_ev); }
         else if (_k == "p_as")  { mp_prog_on_animal_care(_ev); }
@@ -1758,6 +1977,7 @@ function mp_progress_tick() {
         || T2R == undefined || GRIDS == undefined) { return; }
     var _tp = get_timer();
     mp_hook_install(); // per object instance, see MpHooks.gml
+    mp_prog_ftrap_install();
     mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
     if (!_st.ready) {

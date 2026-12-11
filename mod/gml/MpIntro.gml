@@ -28,6 +28,11 @@
 #macro MP_SCENE_GO_FRAMES  600   // how long a remote start may wait for a menu to close here
 #macro MP_SCENE_TOAST_DUCK 600   // the same waiting toast at most every 10 s (InfoToastsMenu.gml:20-25)
 
+// Played by one player alone: the list, and in own-hearts mode her heart scenes (MpProgress.gml mp_hearts_own).
+function mp_scene_solo(_sc) {
+    return array_contains(MP_SOLO_SCENES, _sc) || (mp_scene_is_heart(_sc) && mp_hearts_own());
+}
+
 function mp_scene_new_state() {
     return {
         f: 0, conn_f: 0, conn: false,
@@ -150,7 +155,7 @@ function mp_scene_late_tick() {
 // away or not connected means "wait" (mp_scene_wait picks how).
 function mp_scene_gate(_sc) {
     if mt_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
-    if array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return ""; }
+    if array_contains(MP_LOCAL_SCENES, _sc) || mp_scene_solo(_sc) || array_contains(MP_OWN_SCENES, _sc) { return ""; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return ""; } // dreams: the night starts with both in bed, each game plays its own
     // A festival result or festival date: every player has an own one, spawned by hand and never again
@@ -289,7 +294,7 @@ function mp_intro_on_go(_ev) {
     // only the host's word lifts the "played here" guard: a joiner who triggers a scene the host missed must not make him replay it
     // Trust boundary: a scene the gate would never hold back is never started by the partner either (and a non-string would throw every frame).
     var _sc = _ev[$ "sc"];
-    if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || array_contains(MP_SOLO_SCENES, _sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
+    if !is_string(_sc) || array_contains(MP_LOCAL_SCENES, _sc) || mp_scene_solo(_sc) || array_contains(MP_OWN_SCENES, _sc) { return; }
     var _c = CUTSCENES.get(_sc);
     if _c == undefined || _c.when_sleeping { return; }
     global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true && !mp_is_host(), t: MP_SCENE_GO_FRAMES, pin: false };
@@ -588,7 +593,7 @@ function mp_scene_lockstep_tick() {
     // a scene that ended (not skipped) was closed by a tap past its last line, which is no line change: send it as one
     // more step, so the partner's box on the last line closes too (it waits in pend behind any steps she is still reading)
     if _st.sc != "" && _st.sc != _sc && _st.n > 0 && !_st.skipped { mp_emit_event({ k: "iadv", sc: _st.sc, n: _st.n + 1 }); }
-    if _sc == "" || array_contains(MP_SOLO_SCENES, _sc) { _st.sc = ""; _st.pend = []; return; }
+    if _sc == "" || mp_scene_solo(_sc) { _st.sc = ""; _st.pend = []; return; }
     if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.skipped = false; _st.want_skip = false; _st.pend = []; }
     if MIST.skip_in_progress {
         if !_st.skipped { _st.skipped = true; mp_emit_event({ k: "iskip", sc: _sc }); }
@@ -659,7 +664,7 @@ function mp_intro_on_skip(_ev) {
 function mp_scene_hold_tick() {
     var _st = global.mp_scene;
     var _sc = mp_scene_id();
-    if array_contains(MP_SOLO_SCENES, _sc) {
+    if mp_scene_solo(_sc) {
         if _st.hold != undefined { mp_scene_hold_end(); }
         return;
     }
@@ -704,7 +709,7 @@ function mp_scene_hold_end() {
     var _h = global.mp_scene.hold;
     global.mp_scene.hold = undefined;
     var _st = mp_progress_state();
-    for (var _i = 0; _i < NpcId.LEN; _i++) {
+    for (var _i = 0; _i < NpcId.LEN && !mp_hearts_own(); _i++) { // own hearts: her scene hearts are hers to keep
         var _want = max(_h.hp0[_i], _h.hp[$ string(_i)] ?? _h.hp0[_i]);
         if NPCS[_i].heart_points != _want { NPCS[_i].heart_points = _want; NPCS[_i].report_hearts(); }
         _st.npcs[$ string(_i)] = json_stringify(mp_prog_npc_data(_i));

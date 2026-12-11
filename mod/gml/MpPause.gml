@@ -55,5 +55,7 @@ function mp_pause_tick() {
 function mp_pause_release() {
     if global[$ "mp_pz_held"] != true { return; }
     global.mp_pz_held = false;
-    PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.MENU);
+    var _own = false;
+    try { _own = mp_pause_own_menu(); } catch (_e) { _own = false; }
+    if (!_own) { PAUSE_STATUS = remove_flag(PAUSE_STATUS, PauseStatus.MENU); }
 }

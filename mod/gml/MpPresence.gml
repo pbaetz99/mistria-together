@@ -482,6 +482,17 @@ function mp_update_tick() {
     if (!is_string(_state) || !is_real(_seq)) { return; }
     var _key = undefined;
     var _arg = "";
+    if (_state == "downloading") {
+        // A toast, not a popup: the relay writes 5-point steps; show the value on entry, then each new 10% (port of Codex's feat/update-door).
+        var _pc = clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100);
+        var _last = _rt[$ "upd_pc_last"];
+        if (_rt[$ "upd_pc_seq"] != _seq || !is_real(_last) || floor(_pc / 10) > floor(_last / 10)) {
+            _rt.upd_pc_seq = _seq;
+            _rt.upd_pc_last = _pc;
+            mp_presence_toast_text(mt_tr("toast_update_progress", [string(_pc)]));
+        }
+        return;
+    }
     if (_state == "staged") { _key = "update_ready"; }
     else if (_state == "failed") { _key = "update_failed"; }
     else if (_state == "installing") { _key = "update_busy"; }

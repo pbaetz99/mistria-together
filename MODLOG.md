@@ -1,5 +1,60 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Fischfalle: Fang landet bei der Joinerin
+
+Laborfund Abnahme 5.5.8: Leerte die Joinerin die gemeinsame Falle, führte der Host die Spielaktion aus und das Spiel legte den Fang ihm vor die Füße; zudem musste der Host selbst an der Falle stehen. Jetzt gibt der Host nur die Freigabe (Falle bereit, einmalige Freigabe je Zustand, leert den gemeinsamen Zustand) und schickt die Seltenheit mit; die Joinerin würfelt den Fang mit der Spiel-eigenen Aktion bei sich, er fällt ihr vor die Füße. Der Host darf woanders sein (nur ihr Ort Strand, draußen, ihre Nähe zur Falle wird geprüft). Ködern ebenso ohne Host vor Ort. Test `tests/gml/fishtrap-open.test.js`.
+
+## 11.12.2026 – Andere Mod-Version spielt nicht mit
+
+Nutzerwunsch: Bei unterschiedlicher Mod-Version kein gemeinsames Spiel. `mp_partner_same` (MpExt.gml) prüft jetzt Erweiterung **und** `mver`; dieselbe Sperre wie bei anderer Erweiterung: Joinerin bekommt den Hinweis „Your mod or game version doesn't match…“, verlässt die Sitzung und spielt allein weiter; der Host ignoriert ihren Zustand und schickt keine Weltkopie. Auf dem Titel nimmt sie keine Weltkopie an. Das Relay verbindet weiter, damit Updates (Host-Weg) bei ihr ankommen. Offline-Test `tests/gml/versionlock.test.js`. Gemischte Versionen (hpp-Rückfall bei den Herzen) spielen damit nicht mehr zusammen.
+
+## 11.12.2026 – Version 5.5.8
+
+Enthält: Herzen je Spielerin (feat/hearts-558), Schritt A neue Pfadnamen im Bündel und Altordner-Bereinigung (feat/step-a-558), Updates von GitHub-Releases (feat/gh-update-558), Update-Fortschritt im Spiel und auf dem Titel (Port Codex feat/update-door, fix/558-update-line), Hoftiere Absetzen/Spielzeug/Host-Uhr (feat/animals2-558), Codex-Fixes Fischfalle über Host (fix/w9-fishtrap-collect) und Pausenfreigabe (fix/w12-pause-release-556).
+
+## 11.12.2026 – 5.5.8-Kandidat: Hoftiere, Feinschliff (Zweig feat/animals2-558 ab release/5.5, Version unverändert)
+
+- Hochheben/Absetzen: Setzt die Joinerin ein Tier ab, meldet sie die Stelle als Ereignis `adrop` (Raum Farm, begehbare Stelle, Tier muss draußen sein); der Host stellt das Tier dorthin und schickt es in Wander. Bei ihr bleibt es bis zu 3 s (`MP_ANIMAL_DROP_MS`) dort stehen, bis seine Liste dieselbe Stelle zeigt (`MP_ANIMAL_DROP_PX`), statt zurückzuspringen. `adrop` steht in `mp_ev_person_once` (kein zweites Mal bei Weltkopie).
+- Spielzeug (im Spiel geprüft, war kaputt): Lief ein Host-Tier auf einem Spielzeug (Wippe), stand die Wippe bei der Joinerin still und die Hühner schwebten daneben. Jetzt trägt die Pose `tx`, `ty`, `ti` (Spielzeugzelle, Bild); die Joinerin setzt das aktive Sprite und das Bild jedes Frame und lässt es ruhen, wenn kein Host-Tier mehr darauf ist (`mp_animal_toys_show`). Eigene Spielzeugnutzung der Joinerin wird wie bisher auf Wander gesetzt.
+- Netzverzögerung: Die Joinerin stempelte jede Liste mit ihrer Ankunftszeit; Verzögerungsschwankungen machten daraus ungleiche Schritte (Stocken, dann Aufholen). Jetzt liegt jede Liste auf der Host-Uhr (`anp.t` plus nachgeführter Versatz, wie `poffset` in MpNpc.gml) und der Puffer ist über `MP_ANIMAL_PLAYBACK_MS` (240 statt 160 ms) einstellbar. Eine Liste darf bis Puffer minus 100 ms Listenabstand zu spät kommen.
+- Prüfung: gmlcheck 50 Dateien, 27 Offline-Tests (neu: Absetzen, Spielzeug, Verzögerungsschwankung bis 130 ms: Schritt je Bild 1,57 bis 1,74 px statt 0,9 bis 11 px), code-reviewer (2 MEDIUM, 1 LOW behoben). Labor 7 mit `tc netem` nur auf Port 7784: Bericht `tests/lab/runs/2026-12-11-anim558.md` im Projektordner. Nichts gemergt, nichts ausgeliefert.
+## 11.12.2026 – 5.5.8: Herzen je Spielerin (Zweig feat/hearts-558 ab release/5.5)
+
+- Entscheidung des Nutzers vom 09.12.2026, Vorbild Stardew: Jede Spielerin hat eigene Herzen mit den Dorfbewohnern. Bisher glich `p_np` Herzpunkte, Geschenk- und Gesprächsflags ab, und der Snapshot setzte bei der Joinerin die Werte des Hosts.
+- Lösung: Beide Seiten melden `hpp` in out.json. Ist die Partnerin 5.5.8 (oder nicht verbunden), gilt der neue Modus `mp_hearts_own` (`MpProgress.gml`). Dann wird `p_np` weder gesendet noch angewandt, und der Snapshot setzt keine Herzen mehr. Die Fakten `*_heart_level`, `most_liked_*`, `most_special_human` und `cutscene_seen_<npc>_<n>_hearts` bleiben je Spielerin. Herz-Szenen laufen allein ohne Warten auf die Partnerin (`mp_scene_solo`). Szenen-Herzpunkte in einer gemeinsamen Szene behält die Joinerin. Gespeichert wird im eigenen Spielstand wie die Lernquests (`1f6ffcb`).
+- Gemeinsam bleiben `<npc>_status` (Dating, Verlobung, Ehe; bestehende Ehen und Romanzen unverändert), Quest- und Story-Fakten sowie die Historie der übrigen Szenen. Details stehen in `docs/PLAN-STARDEW-PARITY.md`.
+- Gemischte Versionen: Ohne `hpp` auf der anderen Seite gilt das alte, gemeinsame Verhalten.
+- Migration: Ein Koop-Stand der Joinerin ohne `hown` in der Mod-Datei übernimmt beim ersten Verbinden einmal die Herzen aus dem Snapshot des Hosts (die bisherigen gemeinsamen; der größere Wert gewinnt, damit nichts verloren geht). Danach behält sie ihre eigenen. Eine neue Joinerin startet mit ihren eigenen Herzen.
+- Prüfung: `gmlcheck` 50 Dateien, 30 Offline-Tests (neu `hearts.test.js`), code-reviewer (ein MEDIUM behoben: Modus bleibt bei Verbindungsabbruch, sonst verlor ein 5.5.7-Partner Herz-Fakten; dazu Migration mit Maximum und Rücksetzen auf dem Titel). Labor 9: Migration, A beschenkt und B bleibt, Neustart mit Wiederverbinden, alles grün. Bericht `tests/lab/runs/2026-12-11-hearts558.md` im Projektordner. Nicht im Labor: Herz-Szene allein, gemischte Versionen.
+- Version bleibt 5.5.7, die Integration in `int/5.5.8` hebt sie. Nichts gemergt, nichts ausgeliefert.
+## 11.12.2026 – Updates von GitHub-Releases (Zweig feat/gh-update-558 ab int/5.5.8)
+
+- Relay (`Update/GitHubUpdates.cs`): Wo es installieren kann (Windows), fragt es 2 min nach dem Start und dann stündlich `https://github.com/pbaetz99/mistria-together/releases/latest/download/offer.mmph` ab, also ohne API und ohne Token. Diese Angebotsdatei ist der signierte Kopf des Bündels. Ist ihre seq höher als die installierte oder bereitgelegte, lädt es `bundle.mmpu` (Größe laut signiertem Kopf, höchstens 200 MB, 30 min Zeitlimit, Fortschritt in `mp_update.json`). Dann prüft es wie beim Host-Weg: gleicher Kopf, volle Signatur, seq neuer. Erst danach legt es das Bündel nach staged; Installer und Neustart sind unverändert. Der Host-Weg bleibt als Rückfall.
+- Sicherheit: Es lädt nur über HTTPS mit Standardport. Weiterleitungen folgt es nur zu github.com, objects.githubusercontent.com und release-assets.githubusercontent.com (dorthin leitet GitHub heute um, am 11.12.2026 geprüft). URLs mit signierten Parametern landen nicht im Log. Ein Bündel, das der Installer schon verworfen hat (Probelauf, 3 Fehlschläge), lädt es nicht stündlich neu. Über ein neueres bereitgelegtes Bündel legt es kein älteres. Während einer Installation fragt es nicht ab.
+- `tools/publish-update.sh --github`: Erzeugt nach dem Signieren und Hochzählen den Release `v<version>-seq<n>` mit Bündel, `offer.mmph` und den Zips aus `package.sh`. Mit `--out` entsteht nur ein Test-Release (Probelauf-Bündel, Vorabversion, nie „latest“). `package.sh` baut zusätzlich `Mistria-Together-Windows.zip` und `-Linux.zip` und bricht ab, wenn ein lokaler Pfad im Relay steckt (PathMap).
+- Neuer Befehl `mt-relay update-fetch --dir <mpDir> [--from <URL>]` für eine einzelne Abfrage.
+- Geprüft: 792+18 Relay-Tests (11 neu), Build ohne Warnungen, gmlcheck. Ende-zu-Ende unter Linux: Ein Test-Release (seq 22, Probelauf) wurde mit dem eigenständigen Linux-Relay geholt und als „staged“ gemeldet (86 MB in 45 s, Zertifikate aus dem System). Die bereitgelegte Datei war byteweise gleich, die zweite Abfrage meldete „up to date“. Danach wurde der Test-Release samt Tag gelöscht. Im Repo liegt nur ein README-Commit, ohne den GitHub keinen Release anlegt. Zähler unverändert 21.
+- security-reviewer und code-reviewer: Die Befunde hoch und mittel sind behoben. Offen bleiben: eine Statusanzeige „downloading“ nach einem Abbruch (wie beim Host-Weg) und der Tag des Releases, der auf den README-Commit zeigt (das Repo enthält keinen Quellcode). Windows ist nicht live geprüft.
+
+## 11.12.2026 – Schritt A für 5.5.8: neue Bündel-Schlüssel, Altordner löschen (Zweig feat/step-a-558 ab release/5.5)
+
+Nicht gemergt, nichts veröffentlicht, Version unverändert (macht int/5.5.8). Plan: plans/rename-mistria-together.md 2.3 Punkt 3 und 3.5.
+- Bündel: `publish-update.sh` packt mit `--new-names` nur noch `relay/mt-relay.exe` und `-mit-Fenster.exe`. Relays ab 5.5.0 lesen beide Schlüssel, 4.x lehnt ab (Einbahnstraße). Der Ed25519-Signierschlüssel bleibt derselbe (Plan: nie neu erzeugen), `update-seq` unverändert.
+- Sperre: Ohne `--out` bricht das Skript ab, wenn der neueste `*-joiner-relay_state*.json` in `<mpDir>/diag_reports` nicht mit `exe=new ` beginnt. Hunks für den Merge mit feat/gh-update-558: ein Block nach der Schlüsselprüfung, `--new-names` in der `update-pack`-Zeile.
+- Relay (`LegacyModData.DeleteOld`, `Upkeep`): löscht `mod_data/<4.x-Name>`, wenn jede Datei einen Zwilling mit gleichem Inhalt oder nicht älterer Schreibzeit hat. Logs und .tmp brauchen keinen. Bedingungen: Start ohne Update-Neustart, Exe `mt-relay*` oder `mistria-relay-svc`, keine 4.x-Exe daneben (auch nicht in dieser Pflegerunde entfernt), eingebauter Mod ab 5.5 (die Altstände heißen 5.2.0-beta4.x), Spiel 20 s zu, kein Einbau, ein frischer Kopierlauf ohne Übernahme und Fehler. Jeder Link auf einer der beiden Seiten oder eine Nicht-Logdatei in `logs/` lässt den Ordner stehen. Meldung: `old_folder=no`.
+- Geprüft: 781 Relay- und 18 Integrationstests, Build ohne Warnungen, gmlcheck 50 Dateien, security- und code-reviewer (2 HIGH, 3 MEDIUM behoben, Nachprüfung der HIGH-Fixes). Testbündel mit `--out` (seq 22 nur im Bündel, Zähler bleibt 21) von 5.5.7 (laufend) und 5.5.6 (.bak) per `update-verify` angenommen, von 5.2b4.9 abgelehnt (`path not allowed`).
+## 11.12.2026 – Update-Stand auf dem Titel: eigene Zeile
+
+Laborfund bei 16:9 (Labor 10, `tests/lab/runs/2026-12-11-wide-557.md`): „Mistria Together v5.5.7 - downloading update 42%“ bzw. „... update ready, close the game“ lief in der Versionszeile unter die Knopfspalte und wurde ab etwa dem 36. Zeichen verdeckt. Der Update-Stand steht jetzt in einer eigenen Zeile direkt über der Versionszeile („Downloading update N%“, „Update ready, close the game“), die Versionszeile bleibt unverändert. Nur `MpTitle.gml` (`mt_title_update_tick`, `mt_title_version` merkt die Zeile) und zwei Texte in `eng.toml`. 16:9 und 32:9 im Labor gespielt, `tools/gmlcheck.sh` grün.
+
+## 11.12.2026 – Update-Stand auch auf dem Titel
+
+Auf Wunsch des Nutzers: Auf dem Titel zeigt die Versionszeile „downloading update N%“ bzw. „update ready, close the game“ (liest `mp_update.json` alle 2 s). Liegt ein Update bereit (`staged`), öffnet sich einmal je Start das Fenster „Install the update first“: Spiel schließen, etwa eine Minute warten, neu starten. In der Welt bleiben Fortschritts-Toast und „Update ready“-Fenster (MpPresence.gml). Im Spiel noch nicht geprüft.
+
+## 11.12.2026 – Update-Fortschritt im Spiel (Port von Codex feat/update-door)
+
+Codex hatte es auf dem alten Zweig `feat/update-door` (vor der Umbenennung, nicht committet) gebaut. Übertragen auf 5.5.8: Während das Relay ein Update lädt (`mp_update.json` state downloading, progress), zeigt das Spiel einen Toast „Downloading update: N%“, beim Eintritt und dann je 10 %. Als Toast statt Popup, damit kein OK-Fenster je Schritt kommt. „Update ready“ sagt jetzt, dass sie das Spiel zum Installieren schließen soll, bevor sie weiterspielt. Im Spiel nicht geprüft.
+
 ## 11.12.2026 – Proton-Paket bereinigt
 
 Auf Freigabe des Nutzers drei Altdateien (MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml, seit 09.12.) in Mistria-Together-Windows und -Linux in den Proton-Papierkorb verschoben (wiederherstellbar). Beide Pakete haben jetzt 50 gml wie mod/gml; Neuinstallation per Setup baut wieder ein.

@@ -399,6 +399,7 @@ function mp_write_state() {
         snd:         _snd,
         pet:         _pet,
         whost:       mp_is_host(),
+        hpp:         true, // hearts per player: this build keeps its own villager hearts (MpProgress.gml mp_hearts_own)
         nsy:         mp_npc_host_sends(), // the host's villager switch, the joiner follows it (MpMenu.gml)
         cha:         mp_chests_rule_out(), // the host's chests-anywhere switch, the joiner follows it (MpMenu.gml)
         zz:          _zz,
