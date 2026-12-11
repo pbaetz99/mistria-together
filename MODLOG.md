@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.8 auf dem Host und in Proton Drive (Paket seq 22, release/5.5 4ad43f6)
+
+Live 23:40: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.8-20261211-2340` (saves, mod_data, Relay, Bündel seq 21); deploy --prod (50 Dateien); Dienst auf Relay 5.5.8 (alt `.5.5.7.bak`, meldet exe=new); `UPDATE_SEQ=22 tools/package.sh upload`, Proton geprüft (Windows und Linux: Mod 5.5.8, seq 22). Nutzer: Partnerin installiert von Hand aus Proton. Noch offen: ihr Diagnosebericht exe=new, dann `tools/publish-update.sh --github` (verbraucht seq 22, erstes GitHub-Release). Inhalt und Prüfung: Einträge darunter, Labor `tests/lab/runs/2026-12-11-abnahme-558.md`.
+
 ## 11.12.2026 – Fischfalle: Fang landet bei der Joinerin
 
 Laborfund Abnahme 5.5.8: Leerte die Joinerin die gemeinsame Falle, führte der Host die Spielaktion aus und das Spiel legte den Fang ihm vor die Füße; zudem musste der Host selbst an der Falle stehen. Jetzt gibt der Host nur die Freigabe (Falle bereit, einmalige Freigabe je Zustand, leert den gemeinsamen Zustand) und schickt die Seltenheit mit; die Joinerin würfelt den Fang mit der Spiel-eigenen Aktion bei sich, er fällt ihr vor die Füße. Der Host darf woanders sein (nur ihr Ort Strand, draußen, ihre Nähe zur Falle wird geprüft). Ködern ebenso ohne Host vor Ort. Test `tests/gml/fishtrap-open.test.js`.
