@@ -17,7 +17,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Streicheln, Füttern, Herzpunkte, Produktionstage | ja | `astate`: `MpMutations.gml:649`, Haken `animal.heart_points` (`MpBoot.gml:143`) |
 | Futtertrog (Manger) füllen/leeren | ja | `p_am`: `MpProgress.gml:1398` |
 | Stalltür, Glocke (Tiere raus/rein) | ja | `bell`: `MpMutations.gml:667` |
-| Tiere draußen: Laufen, Standort, Weide | **nein; Kandidat vorhanden** | Jede Seite lässt Tiere lokal laufen (`obj_player_animal`, `AnimalFsm.gml`). Kandidat `feat/animal-sync-556` streamt Host-Posen und hält lokale KI der Joinerin an; offline geprüft, kein Zwei-Spieler-Lauf |
+| Tiere draußen: Laufen, Standort, Weide | ja (ab 5.5.7) | Host sendet Position, Richtung, Animation der Tiere draußen (`anp`, `MpMutations.gml` `mp_animal_pose_out`), Joinerin spielt je Bild ab und pausiert Laufen/Grasen/Stehen; Streicheln, Hochheben, Spielzeug bleiben lokal. Labor 11.12.2026 (Hühner, Kühe, Schafe): Abstand meist unter 2 px, höchstens 4,2 px, kein Sprung; Streicheln, Hochheben, Glocke rein/raus. Abgesetztes Tier springt zur Host-Position zurück (Hochheben bleibt lokal) |
 | Tierprodukte (Eier, Milch) im Stall | teil | liegen als Bodenstapel im Stall-Raster (`MpWorld.gml:16` Weltkopie, Aufheben über `ipk`, `MpItems.gml:107`); Entstehung läuft auf dem Host im Tageswechsel |
 | Brut, Brutkasten (`obj_incubator`, `Stable.incubating_fetuses`) | teil | Embryo und Geburt entstehen im Host-Tageswechsel, Geburt kommt als `p_an`; der Brutkasten-Zustand selbst kommt nur mit der Tageskopie, keine Zwischenmeldung. Nicht im Labor geprüft |
 | Haustier (Katze/Hund, `PET`, `obj_pet`) | teilweise auf 5.5.6 | `port555` zeigt das Partner-Haustier (`MpPet.gml`, `obj_mp_pet.gml`) und leitet Streicheln an den Besitzer (`pet_pat`). Kandidat `feat/pet-feed-556` (`ff284c3`) leitet Füttern zum Besitzer und speichert Quittungen je Spielstand; offline geprüft, noch kein Zwei-Spieler-Lauf |
@@ -72,12 +72,12 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 1. **Fischfalle** geteilt (`p_ft`, Weltkopie). Größter Spielwert der gefundenen Lücken: vorher köderten beide je eine eigene Falle (doppelter Ertrag, doppelter Köderverbrauch).
 2. **Museumsbelohnung für beide** (W11).
 3. **Fischfallen-Aktionen** im separaten W9-Kandidaten hostautoritativ; Offline-Regressionen prüfen Claim, Anfragegrenzen und Hooks. Laufzeitabnahme fehlt.
-4. **Nutztier-Posen draußen** (`feat/animal-sync-556`, bis `6a1f7cd`): Host-Positionsstrom und pausierte Joiner-KI; offline geprüft, Laufzeitabnahme fehlt.
+4. **Nutztier-Posen draußen** (`feat/animals-555`, 5.5.7): Host-Positionsstrom und pausierte Joiner-KI; im Zwei-Spieler-Labor abgenommen (`tests/lab/runs/2026-12-11-anim555.md` im Projektordner).
 5. **Haustierfütterung auf 5.5.6** (`feat/pet-feed-556`, `ff284c3`): Host prüft und füttert, Sender reserviert das Futter bis zur Quittung; Wiederholungen und Save-Generationen offline geprüft, Laufzeitabnahme fehlt.
 
 ## Offen, mit Begründung
 
-- **Tiere draußen laufen lassen (gleicher Standort auf beiden Seiten).** Kandidat vorhanden, aber Ruckeln, Weideverhalten, lokale Aktionen und mehrere Stalltiere sind noch nicht im Labor abgenommen.
+- **Tiere draußen:** gelöst in 5.5.7. Offen nur: Hochheben durch die Joinerin wirkt nicht beim Host (sie setzt es ab, es springt an seinen Platz zurück); echte Netzlatenz nicht gemessen.
 - Brutkasten-Zwischenstand (nur Tageskopie), Reitzustand der Partnerin, Wettereffekte in Echtzeit: kein Spielwert, nicht angefasst.
 - Haustierfütterung auf 5.5.6: Kandidat vorhanden, echte Zwei-Spieler-Abnahme fehlt. Die PROD1-Version (`d947fdd`) bleibt unangetastet.
 - Beim Beitritt gehen Museumsbelohnungen für Sätze, die schon vor dem Beitritt fertig waren, nicht nach; und was in einer Zeit ohne Verbindung fertig wurde, auch nicht (Weltkopie übernimmt nur den Stand). Absichtlich nicht mit Rückwirkung vergeben, damit kein neuer Beitritt einen Stapel Kisten auslöst; zur Entscheidung des Nutzers.
