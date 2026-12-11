@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – DLC-Studio des Ext Kits auf 5.5 (Zweig feat/studio-559 ab int/5.5.9, Version unverändert)
+
+- Aus PROD 1 (`feat/dlc-builder`: 9ecbcc8, 586d4a2, 45c0818, 391eb1a) nur die Werkzeuge übernommen, kein Spielmod-Code: `kit/studio.py`, `kit/studiodateien.py`, `baue_geprueft` (bauen.py), `erstelle_weitergabe` (einbau.py), Befehl `baukasten.py studio`, Abschnitt „Studio im Browser“ in `ext-kit/ANLEITUNG.md`, Test `tests/studio/test_workflow.py`. Die 5.5-Fassungen der Kit-Dateien unterschieden sich von PROD 1 nur um genau diese Änderungen, daher 1:1 übernommen.
+- Sicherheit: Server bindet nur `127.0.0.1`, Host- und Token-Prüfung, nur Quelldateien aus fester Liste (keine Symlinks, nichts Generiertes), kein Netzzugriff. security-reviewer: kein CRITICAL/HIGH; offen bleiben M1 (Token nur gegen CSRF, unter Windows `allow_reuse_address`), M2 (gültiges TOML mit falschem Typ lähmt die Seite) und kleine LOW-Punkte (`$` statt `\Z` in den Namensmustern, Symlink `_weitergabe`).
+- Geprüft: 2 HTTP-Tests über den echten Handler ohne Socket grün, Baukasten-Selbsttest 172/172, `tools/package-kit.sh` baut das ZIP (ohne `__pycache__`), Pyright ohne Befunde in den neuen Studio-Dateien (7 bestehende Befunde in bauen/einbau/baukasten, vor der Änderung identisch). Live im eingebauten Browser: Datei öffnen, ändern, speichern und prüfen, bauen, Weitergabe-ZIP (ohne Spielinhalte zu Recht abgelehnt, mit Prüfsummendatei erstellt und per Link geladen).
+
 ## 11.12.2026 – 5.5.8 auf dem Host und in Proton Drive (Paket seq 22, release/5.5 4ad43f6)
 
 Live 23:40: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.8-20261211-2340` (saves, mod_data, Relay, Bündel seq 21); deploy --prod (50 Dateien); Dienst auf Relay 5.5.8 (alt `.5.5.7.bak`, meldet exe=new); `UPDATE_SEQ=22 tools/package.sh upload`, Proton geprüft (Windows und Linux: Mod 5.5.8, seq 22). Nutzer: Partnerin installiert von Hand aus Proton. Noch offen: ihr Diagnosebericht exe=new, dann `tools/publish-update.sh --github` (verbraucht seq 22, erstes GitHub-Release). Inhalt und Prüfung: Einträge darunter, Labor `tests/lab/runs/2026-12-11-abnahme-558.md`.

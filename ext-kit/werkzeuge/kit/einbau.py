@@ -3,6 +3,7 @@ Regeln: Spiel muss zu sein; vor jedem Einbau werden die Spielstände gesichert; 
 nichts wird gelöscht (das Alte wandert in einen Sicherungsordner außerhalb von mods); kein Download."""
 import getpass, hashlib, json, os, re, shutil, stat, subprocess, sys, time, tomllib, zipfile
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from . import bauen, bild, pruefen, spiel
 from .common import EXT_MOD_NAME, KIT_ROOT, NAME_RE, Abbruch, achtung, beispiel_pfad, fehlt, kit_info, ok, praefix_grund, say, schreibe, schritt, version_tuple
@@ -227,11 +228,10 @@ def _eintrag(z, name, daten):
     z.writestr(info, daten.encode("utf-8") if isinstance(daten, str) else daten)
 
 
-def weitergeben(a, o):
+def erstelle_weitergabe(o: Path) -> Path:
     b = pruefen.pruefen(o)
     if b.fehler:
-        say(b.text())
-        raise Abbruch("Weitergegeben wird erst, wenn die Prüfung keine Fehler mehr meldet.")
+        raise Abbruch(b.voll() + "\n\nWeitergegeben wird erst, wenn die Prüfung keine Fehler mehr meldet.")
     r = bauen.bauen(o)
     gruende = paket_erlaubt(r["paket"])
     if gruende:
@@ -242,8 +242,19 @@ def weitergeben(a, o):
     wd = o / "_weitergabe"
     wd.mkdir(exist_ok=True)
     zp = wd / (ordnername + ".zip")
+    with NamedTemporaryFile(dir=wd, prefix="._weitergabe-", suffix=".tmp", delete=False) as datei:
+        tmp = Path(datei.name)
+    try:
+        _schreibe_weitergabe(tmp, ordnername, r, ki)
+        tmp.replace(zp)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return zp
+
+
+def _schreibe_weitergabe(datei, ordnername, r, ki):
     summen = []
-    with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(datei, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(r["paket"].rglob("*")):
             if p.is_file():
                 rel = str(p.relative_to(r["paket"])).replace("\\", "/")
@@ -259,6 +270,10 @@ def weitergeben(a, o):
         _eintrag(z, f"{ordnername}/ERWEITERUNG.json", (json.dumps(info, indent=2) + "\n").encode())
         _eintrag(z, f"{ordnername}/SHA256SUMS.txt", ("\n".join(sorted(summen)) + "\n").encode())
         _eintrag(z, f"{ordnername}/LIES-MICH.txt", HANDOVER_README.format(name=r["name"], fassung=r["fassung"], summe=r["pruefsumme"], mod_min=info["mod_min"]))
+
+
+def weitergeben(a, o):
+    zp = erstelle_weitergabe(o)
     ok(f"Fertig: {zp}")
     say("Schicke diese eine Datei (.zip) an deine Mitspielerin. Sie braucht den Baukasten, doppelklickt darauf 'Erweiterung-vom-Partner-einbauen' und wählt die Datei aus. Entpacken muss sie nichts.")
     return 0
