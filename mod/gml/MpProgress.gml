@@ -1228,7 +1228,7 @@ function mp_prog_ftrap_answer(_ev, _pid) {
         if (!_ev.ok) { mp_prog_ftrap_refund(_pending); }
         else { _pending.item = undefined; TANGO.play("SoundEffects/Tools/SaplingPlant"); }
     }
-    if (_pending.a == "open" && _ev.ok && is_string(_ev[$ "r"]) && !mp_prog_ftrap_open_local(_ev.r)) {
+    if (_pending.a == "open" && _ev.ok && array_contains(["common", "uncommon", "rare"], _ev[$ "r"]) && !mp_prog_ftrap_open_local(_ev.r)) { // any other rarity ends in the trap's impossible()
         mmapi_log_warn(MT_MOD, "[mt] fish trap: granted, but the trap is not here any more; catch lost");
     }
     global.mp_ftrap_pending = undefined;
