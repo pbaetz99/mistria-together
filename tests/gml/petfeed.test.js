@@ -111,6 +111,22 @@ test('pending item restoration rejects unknown item ids and mismatched serialize
     assert.equal(owner.g.mp_pet_feed_item({ item_id: 'cheese' }, 'cheese').item_id, 'cheese');
 });
 
+test('new game reset drops the previous save receipt and pending item reservation', () => {
+    const owner = install(OWNER);
+    owner.global.mp_pet_feed = {
+        channel: CHANNEL, seq: 1,
+        pending: { offer, item: { item_id: 'cheese' } },
+        decisions: { [`${GUEST}/${CHANNEL}`]: { to: GUEST, channel: CHANNEL, seq: 1, farm: '12345', ok: true } },
+    };
+
+    owner.g.mp_pet_feed_load(undefined);
+
+    assert.equal(owner.global.mp_pet_feed.channel, '');
+    assert.equal(owner.global.mp_pet_feed.seq, 0);
+    assert.equal(owner.global.mp_pet_feed.pending, undefined);
+    assert.deepEqual(plain(owner.global.mp_pet_feed.decisions), {});
+});
+
 test('the owner applies a supported treat once and refuses requests from a sleeping partner', () => {
     const feeds = [];
     const pet = {
