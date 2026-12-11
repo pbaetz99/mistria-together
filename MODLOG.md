@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – Update-Stand auch auf dem Titel
+
+Auf Wunsch des Nutzers: Auf dem Titel zeigt die Versionszeile „downloading update N%“ bzw. „update ready, close the game“ (liest `mp_update.json` alle 2 s). Liegt ein Update bereit (`staged`), öffnet sich einmal je Start das Fenster „Install the update first“: Spiel schließen, etwa eine Minute warten, neu starten. In der Welt bleiben Fortschritts-Toast und „Update ready“-Fenster (MpPresence.gml). Im Spiel noch nicht geprüft.
+
 ## 11.12.2026 – Update-Fortschritt im Spiel (Port von Codex feat/update-door)
 
 Codex hatte es auf dem alten Zweig `feat/update-door` (vor der Umbenennung, nicht committet) gebaut. Übertragen auf 5.5.8: Während das Relay ein Update lädt (`mp_update.json` state downloading, progress), zeigt das Spiel einen Toast „Downloading update: N%“, beim Eintritt und dann je 10 %. Als Toast statt Popup, damit kein OK-Fenster je Schritt kommt. „Update ready“ sagt jetzt, dass sie das Spiel zum Installieren schließen soll, bevor sie weiterspielt. Im Spiel nicht geprüft.

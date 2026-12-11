@@ -182,6 +182,7 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
@@ -293,6 +294,28 @@ function mt_changelog_check(_rt) {
     try { save_text_file(mp_dir() + "/changelog_seen.json", json_stringify({ version: _n.ver })); }
     catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: marker not saved: " + string(_e)); }
     mt_changelog_open();
+}
+
+// The relay's update state on the title (mp_update.json, read every MP_UPDATE_POLL_US): progress and "ready" in the version line,
+// and once per start a window that the update must be installed (game closed) before playing. In the world MpPresence.gml shows it.
+function mt_title_update_tick(_menu) {
+    var _rt  = __mt_runtime();
+    var _now = get_timer();
+    if (_now - (_rt[$ "tupd_t"] ?? -MP_UPDATE_POLL_US) < MP_UPDATE_POLL_US) { return; }
+    _rt.tupd_t = _now;
+    var _u = try_read_json_file(mp_dir() + "/mp_update.json", undefined, false);
+    var _state = is_struct(_u) ? _u[$ "state"] : undefined;
+    var _line = "Mistria Together v" + MT_VERSION;
+    if (_state == "downloading") { _line += " - " + mt_tr("title_update_progress", [string(clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100))]); }
+    else if (_state == "staged" || _state == "installing") { _line += " - " + mt_str("title_update_ready"); }
+    if (is_struct(_menu[$ "mt_ver"])) { try { _menu.mt_ver.set_text(_line); } catch (_e) {} }
+    if (_state != "staged" || _rt[$ "tupd_popup"] == true) { return; }
+    if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
+        || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
+    _rt.tupd_popup = true;
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("update_first_title")), ANCHOR.wrap_for_local(mt_str("update_first_body")));
+    _p.create_button("misc_local/ok");
+    _p.spawn();
 }
 
 // ---------------------------------------------------------------- the flow
