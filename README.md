@@ -1,3 +1,123 @@
-# Mistria Together
+<p align="center">
+  <img src="assets/banner.jpg" alt="Mistria Together: two farmers sit by a lantern and look over their shared farm and the village at sunset" width="100%">
+</p>
 
-Releases only: signed update bundles and the Windows and Linux packages of the Mistria Together co-op mod for Fields of Mistria. The relay checks every bundle against its built-in key before use.
+<h3 align="center">Play Fields of Mistria together. Two players, one farm, one village.</h3>
+
+<p align="center">
+  <a href="https://github.com/pbaetz99/mistria-together/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pbaetz99/mistria-together?label=latest&color=7a9e4b"></a>
+  <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-8a6a4a">
+  <img alt="Players: 2" src="https://img.shields.io/badge/players-2-d98a9b">
+</p>
+
+<p align="center">
+  <a href="https://github.com/pbaetz99/mistria-together/releases/latest"><b>Download the latest version</b></a>
+  &nbsp;·&nbsp; <a href="#install">How to install</a>
+  &nbsp;·&nbsp; <a href="#faq">FAQ</a>
+</p>
+
+---
+
+Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
+
+It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
+
+## Features
+
+### Play together
+- **One shared farm.** The host's save is the world. The partner joins with their own character, tools and inventory.
+- **Join through Steam.** Invite a Steam friend from the Co-op menu. They click *Join* in the window that pops up. A direct address and join code work too (LAN or VPN).
+- **See each other.** Smooth movement, a name plate over your partner, and their marker on the map.
+- **Pets and farm animals for both.** You see each other's pets and can pet them. Animals walk the same paths on both screens.
+
+### One world, not two copies
+- **Crops, chests, buildings and animals stay in sync.** The host's game decides, so nothing is counted twice.
+- **Villagers walk the same routes** and stand in the same spots for both players.
+- **Story scenes play together.** If one player is busy, the other sees *Waiting for…* instead of starting alone. Missed reward scenes play later.
+- **Museum, fish traps and shrine offerings are shared.**
+
+### Fair for both players
+- **Your own hearts.** Each player builds their own friendships with the villagers.
+- **Your own learning.** Personal quests and spells count for the player who earns them.
+- **Sleep and wake together.** The day ends when both are in bed. The next morning starts for both at once.
+- **The host's pause pauses both.**
+
+### Easy to live with
+- **Automatic updates.** New versions download in the background, signed and checked. Progress shows in the game.
+- **No version mix-ups.** Two different mod versions refuse to play together and tell you why, instead of breaking your save.
+- **Settings in the game.** Everything is under *Settings → Co-op*.
+- **Its own title screen**, with a "What's new" window after each update.
+
+<p align="center">
+  <img src="assets/logo.png" alt="Mistria Together logo" width="420">
+</p>
+
+## Install
+
+**Before you start:** both players own Fields of Mistria on Steam, have started it once, and closed it again. Make a copy of your saves folder, just in case.
+
+### Windows
+1. Download `Mistria-Together-Windows.zip` from the [latest release](https://github.com/pbaetz99/mistria-together/releases/latest).
+2. Unzip it to any folder.
+3. Double-click `Setup.bat`. It installs the mod loader, the mod and a small background helper that carries the connection.
+4. Start the game. The title screen now says *Mistria Together* and has a *Co-op* button.
+
+### Linux
+1. Download `Mistria-Together-Linux.zip` from the [latest release](https://github.com/pbaetz99/mistria-together/releases/latest).
+2. Unzip it and run `bash setup.sh` in that folder.
+3. Start the game.
+
+### Play
+1. **Host:** *Co-op → Open my farm*, then *Invite a Steam friend*.
+2. **Partner:** accept the invitation in Steam, then click *Join* in the game.
+3. The host's farm loads for both. Have fun.
+
+To remove everything, run `Uninstall.bat` (Windows) or `uninstall.sh` (Linux). Your saves stay.
+
+## FAQ
+
+<details>
+<summary><b>Do both players need the mod?</b></summary>
+
+Yes, and the same version. Updates arrive on their own, so this is usually automatic. If the versions differ, the game tells you who needs to update.
+</details>
+
+<details>
+<summary><b>Whose save is used?</b></summary>
+
+The host's. Progress in the world is saved on the host's PC. The partner keeps their own character, and a copy of the shared farm is kept on their side as a backup.
+</details>
+
+<details>
+<summary><b>Can the partner keep playing the shared farm alone?</b></summary>
+
+Not on purpose. The shared farm lives with the host. Progress made alone on the partner's copy is replaced the next time they join.
+</details>
+
+<details>
+<summary><b>The game updated and the mod is gone. What now?</b></summary>
+
+Run `Setup.bat` or `setup.sh` again. If the new game version is not supported yet, wait for the next Mistria Together update.
+</details>
+
+<details>
+<summary><b>What does "Send diagnostic reports" do?</b></summary>
+
+When something goes wrong, a short error report goes from the partner's PC to the host's PC, never to anyone else. It helps fix bugs. You can switch it off under *Settings → Co-op*.
+</details>
+
+<details>
+<summary><b>Is it safe?</b></summary>
+
+Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
+</details>
+
+## Good to know
+
+- Two players. More are not planned for now.
+- Tested on Windows and Linux with the Steam version of the game.
+- No game files are included or changed on disk. The mod is applied through the community mod loader.
+
+---
+
+<sub>Fields of Mistria is a trademark of NPC Studio. Mistria Together is an unofficial fan-made mod and is not affiliated with NPC Studio. Art on this page was made for Mistria Together.</sub>
