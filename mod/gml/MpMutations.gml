@@ -780,6 +780,7 @@ function mp_animal_drop_frame() {
 function mp_apply_animal_drop(_ev) {
     if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
         || !mp_animal_pose_valid({ idx: _ev[$ "idx"], bx: _ev[$ "btlx"], by: _ev[$ "btly"], x: _ev[$ "x"], y: _ev[$ "y"], a: "x", c: _ev[$ "c"] })) { return; }
+    if (_ev[$ "loc"] != LocationId.Farm || _ev[$ "di"] != undefined || !mp_npc_spot_ok(_ev.x, _ev.y)) { return; } // her put-down was on the farm, on a walkable spot
     var _an = mp_animal_find(_ev.btlx, _ev.btly, _ev.idx);
     if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)) { return; }
     var _inst = _an.instance;
@@ -790,7 +791,7 @@ function mp_apply_animal_drop(_ev) {
     _inst.move.y = 0;
     _inst.pathfinding_agent.clear_all_reservations();
     _an.set_cardinality(_ev.c);
-    if (mp_animal_pose_local_ai(_inst.fsm.current_state_id())) { _inst.fsm.change_state(AnimalState.Wander); } // its old walk led away from the old spot
+    if (mp_animal_pose_local_ai(_inst.fsm.current_state_id()) || _inst.fsm.current_state_id() == AnimalState.UsingToy) { _inst.fsm.change_state(AnimalState.Wander); } // its old walk led away from the old spot
     _inst.update_bark_offset();
 }
 
@@ -837,11 +838,10 @@ function mp_animal_toys_show(_now) {
         var _ni = GRID.try_node_index_for_cell(_t.tx, _t.ty);
         var _node = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
         if (_node == undefined || _node[$ "prototype"] == undefined || _node.prototype[$ "animal_toy"] == undefined || _node[$ "renderer"] == undefined || !instance_exists(_node.renderer)) { continue; }
-        if (global.mp_animal_toys[$ _keys[_i]] == undefined) {
-            global.mp_animal_toys[$ _keys[_i]] = _node;
-            _node.animal_count = 1;
-            _node.renderer.set_sprite(_node.prototype.animal_toy.active_animation);
-        }
+        global.mp_animal_toys[$ _keys[_i]] = _node;
+        // Every frame: a stop of her own animal on it (its UsingToy state ends one tick after the change to Wander) would put it to rest.
+        _node.animal_count = max(_node.animal_count, 1);
+        if (_node.renderer.sprite_index != _node.prototype.animal_toy.active_animation) { _node.renderer.set_sprite(_node.prototype.animal_toy.active_animation); }
         _node.renderer.image_speed = 0;
         _node.renderer.image_index = _t.ti;
     }

@@ -25,7 +25,7 @@ function world() {
         set_cardinality(c) { this.cardinality = c; }, prototype: { animations: { contains_key: (a) => ['walk', 'idle', 'eat'].includes(a) } },
     };
     const toy = { animal_count: 0, cardinal_index: 0, top_left_x: 10, top_left_y: 20, prototype: { animal_toy: { active_animation: 'swing' }, cardinal_data: [{ sprite: 'rest' }] },
-        renderer: { image_index: 0, image_speed: 1, sprite: 'rest', set_sprite(s) { this.sprite = s; } } };
+        renderer: { image_index: 0, image_speed: 1, sprite: 'rest', get sprite_index() { return this.sprite; }, set_sprite(s) { this.sprite = s; } } };
     return { toy, fsm, inst, cow, buildings: list([{ top_left_x: 8, top_left_y: 12, stable: { stalls: list([cow]) } }]) };
 }
 
@@ -34,7 +34,7 @@ function game(w, role) {
         mp_npc_sample_add: npc.mp_npc_sample_add, mp_npc_sample_play: npc.mp_npc_sample_play,
         MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: 240, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_DROP_PX: 12,
         point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
-        mp_emit_event: (e) => { g.events.push(e); },
+        mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined, GRIDS: { 3: {} }, ARI: { held_animal_id: undefined },
         abs: Math.abs, round: Math.round, json_stringify: JSON.stringify, is_array: Array.isArray,
@@ -170,7 +170,7 @@ test('an animal she puts down is sent to the host with its spot and stays there 
     join.ARI.held_animal_id = undefined;
     w.inst.x = 300; w.inst.y = 90;
     join.mp_animal_pose_frame();
-    assert.deepEqual(plain(join.events), [{ k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 2 }]);
+    assert.deepEqual(plain(join.events), [{ k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 2, loc: 3 }]);
     join.mp_animal_pose_frame();
     assert.equal(join.events.length, 1, 'reported once');
     // the host's old list still has it at 200: she keeps it at 300 until a list agrees.
@@ -187,11 +187,13 @@ test('the host puts the animal where she set it down, and ignores a bad or late 
     const w = world();
     const host = game(w, 'host');
     host.CURRENT_LOCATION_ID = 3;
-    const ev = { k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 3 };
+    const ev = { k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 3, loc: 3 };
     host.mp_apply_animal_drop(ev);
     assert.deepEqual([w.inst.x, w.inst.y, w.cow.cardinality, w.fsm.state], [300, 90, 3, State.Wander]);
     assert.equal(w.inst.freed, 1);
     host.mp_apply_animal_drop({ ...ev, x: 1e9 });
+    host.mp_apply_animal_drop({ ...ev, x: 6000 }); // off the walkable spots
+    host.mp_apply_animal_drop({ ...ev, loc: 5, x: 5 }); // put down in another room
     host.mp_apply_animal_drop({ ...ev, idx: 99, x: 5 });
     assert.equal(w.inst.x, 300);
     w.fsm.state = State.Held;
@@ -215,6 +217,9 @@ test('a toy the host\'s animal plays on swings on the joiner\'s screen on his fr
     join.now = 1300;
     join.mp_animal_pose_frame();
     assert.deepEqual([w.toy.renderer.sprite, w.toy.renderer.image_index, w.toy.renderer.image_speed, w.toy.animal_count], ['swing', 3, 0, 1]);
+    w.toy.renderer.sprite = 'rest'; w.toy.animal_count = 0; // a stop of her own animal on it, a tick later
+    join.now = 1310; join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.animal_count], ['swing', 1], 'set again every frame');
     peer.anp = { t: 2, p: [{ ...out.p[0], tx: undefined, ty: undefined, ti: undefined }] };
     join.now = 1500; join.mp_animal_pose_read(peer);
     join.now = 1800; join.mp_animal_pose_frame();
