@@ -1168,31 +1168,54 @@ function mp_prog_ftrap_request_bait(_ev) {
     return _rarity;
 }
 
+// Host: claim a ready trap for her (the trap's own guard and claim, as a host opening). Clears the shared state and
+// returns the rarity she rolls her catch with, or undefined. The catch is rolled in her game, at her feet (lab 11.12.2026:
+// the host's game dropped it at the host's feet).
+function mp_prog_ftrap_request_open() {
+    if (FISH_TRAP_TIMESTAMP == undefined || CALENDAR.time - FISH_TRAP_TIMESTAMP < days(1)) { return undefined; }
+    if (!mp_prog_ftrap_open_claim(mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP))) { return undefined; }
+    var _r = FISH_TRAP_RARITY;
+    FISH_TRAP_RARITY = undefined;
+    FISH_TRAP_TIMESTAMP = undefined;
+    return _r ?? "common";
+}
+
+// The host may be anywhere: the trap state is two globals, so only her place is checked (the beach, outdoors, and her
+// reach to the trap when the host's game has the trap loaded).
 function mp_prog_ftrap_request(_ev, _pid) {
-    var _ok = false;
+    var _ok = false, _r = undefined;
     var _peer = global.mp_partner;
-    if (mp_is_host() && mp_prog_ftrap_request_ok(_ev, _pid, _peer, CURRENT_LOCATION_ID, CURRENT_DYN_INDEX,
-        global.mp_evsess_by_pid[$ _pid])) {
-        var _trap = instance_find(obj_fish_trap, 0);
-        if (_trap != undefined && point_distance(_peer.x, _peer.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH
-            && point_distance(obj_ari.x, obj_ari.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH) {
+    if (mp_is_host() && mp_prog_ftrap_request_ok(_ev, _pid, _peer, LocationId.Beach, undefined, global.mp_evsess_by_pid[$ _pid])) {
+        var _trap = (CURRENT_LOCATION_ID == LocationId.Beach) ? instance_find(obj_fish_trap, 0) : undefined;
+        if (_trap == undefined || point_distance(_peer.x, _peer.y, _trap.x, _trap.y) <= MP_FTRAP_INTERACTION_REACH) {
             if (_ev.a == "bait") {
                 _ok = mp_prog_ftrap_request_bait(_ev) != "";
-                if (_ok) { TANGO.play("SoundEffects/Tools/SaplingPlant"); }
             } else {
-                var _interactions = _trap.interactions;
-                for (var _i = 0; _i < _interactions.count(); _i++) {
-                    var _interaction = _interactions.get(_i);
-                    if (_interaction[$ "local_key"] != "misc_local/open" || !_interaction.can_interact_callback()) { continue; }
-                    var _before = mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP);
-                    _interaction.callback(); // the same guarded callback as a host interaction
-                    _ok = _before != mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP);
-                    break;
-                }
+                _r = mp_prog_ftrap_request_open();
+                _ok = _r != undefined;
             }
         }
     }
-    mp_emit_event({ k: "ftra", to: _pid, sid: _ev[$ "sid"], q: _ev[$ "q"], a: _ev[$ "a"], ok: _ok });
+    mp_emit_event({ k: "ftra", to: _pid, sid: _ev[$ "sid"], q: _ev[$ "q"], a: _ev[$ "a"], ok: _ok, r: _r });
+}
+
+// Her side of a granted opening: the trap's own callback with the host's rarity, so the catch drops at her feet.
+function mp_prog_ftrap_open_local(_r) {
+    var _trap = instance_find(obj_fish_trap, 0);
+    if (_trap == undefined || _trap[$ "interactions"] == undefined) { return false; }
+    var _interactions = _trap.interactions;
+    for (var _i = 0; _i < _interactions.count(); _i++) {
+        var _interaction = _interactions.get(_i);
+        if (_interaction[$ "local_key"] != "misc_local/open" || _interaction[$ "__mt_ftrap_original"] == undefined) { continue; }
+        FISH_TRAP_RARITY = _r;
+        FISH_TRAP_TIMESTAMP = CALENDAR.time - days(1);
+        try { _interaction.__mt_ftrap_original(); } catch (_e) { mp_prog_err("ftrap_open_local", _e); }
+        FISH_TRAP_RARITY = undefined;
+        FISH_TRAP_TIMESTAMP = undefined;
+        mp_progress_state().ftrap = mp_prog_ftrap_sig(undefined, undefined); // the host cleared it already: nothing to send back
+        return true;
+    }
+    return false;
 }
 
 function mp_prog_ftrap_answer(_ev, _pid) {
@@ -1204,6 +1227,9 @@ function mp_prog_ftrap_answer(_ev, _pid) {
     if (_pending.a == "bait") {
         if (!_ev.ok) { mp_prog_ftrap_refund(_pending); }
         else { _pending.item = undefined; TANGO.play("SoundEffects/Tools/SaplingPlant"); }
+    }
+    if (_pending.a == "open" && _ev.ok && array_contains(["common", "uncommon", "rare"], _ev[$ "r"]) && !mp_prog_ftrap_open_local(_ev.r)) { // any other rarity ends in the trap's impossible()
+        mmapi_log_warn(MT_MOD, "[mt] fish trap: granted, but the trap is not here any more; catch lost");
     }
     global.mp_ftrap_pending = undefined;
     var _toast = _pending.a == "bait" ? (_ev.ok ? "fish_trap_baited" : "fish_trap_not_ready")
