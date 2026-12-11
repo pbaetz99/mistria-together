@@ -364,13 +364,14 @@ function mp_write_state() {
     var _pz   = mp_pause_host_menu(); // his Esc menu is open: the joiner pauses with him (MpPause.gml)
     var _pw   = mp_scene_catchup_active() || mp_scene_blocked(); // a window or a personal replay blocks a partnered start
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
+    var _anp  = mp_animal_pose_out();
     var _bond = global.mp_bond;
     var _n    = array_length(global.mp_samples);
     var _m    = (_n > 0) ? global.mp_samples[_n - 1] : { i: 0, x: 0, y: 0, z: 0, c: 0, an: 0 };
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _pz, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
-        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, _anp, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out(), mp_pet_feed_wire()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
@@ -406,6 +407,7 @@ function mp_write_state() {
         pw:          _pw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
+        anp:         _anp, // host outdoor livestock pose snapshots (MpMutations.gml)
         // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
         mdl:         (mp_is_host() || global.mp_world_adopted) ? MAXIMUM_REACHED_DUNGEON_LEVEL : undefined,
         appearance:  mp_appearance_cached(),
@@ -423,7 +425,7 @@ function mp_write_sleep_state() {
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.snd = undefined;
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.snd = undefined; _s.anp = undefined;
         mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
         _s.pet = undefined;
@@ -492,7 +494,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_pet_clear(); mp_tool_sound_read(undefined); mp_clk_hold(false); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; mp_pet_clear(); mp_animal_pose_read(undefined); mp_tool_sound_read(undefined); mp_clk_hold(false); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -532,6 +534,7 @@ function mp_read_state() {
     }
     try { mp_pet_remote(global.mp_partner); } catch (_e) { mp_pet_clear(); mp_prog_err("pet", _e); }
     try { mp_pet_feed_read(global.mp_partner); } catch (_e) { mp_prog_err("pet_feed", _e); }
+    try { mp_animal_pose_read(global.mp_partner); } catch (_e) { mp_animal_pose_release(); mp_prog_err("animal_pose", _e); }
     if (_fresh || global.mp_partner == undefined) {
         try { mp_tool_sound_read(global.mp_partner); } catch (_e) { mp_prog_err("tool_sfx_recv", _e); }
     }

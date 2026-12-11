@@ -743,6 +743,37 @@ function mp_lab_animals() {
     return _out;
 }
 
+// Position stream diagnostics for the farm two-player run (host packet, joiner corrections, and local FSM policy).
+function mp_lab_animal_pose() {
+    var _peer = global.mp_partner;
+    var _mine = global[$ "mp_last_state"];
+    var _out = {
+        role: mt_role(), room: CURRENT_LOCATION_ID, dyn: CURRENT_DYN_INDEX ?? -1,
+        adopted: global.mp_world_adopted == true,
+        own_pose: is_struct(_mine) ? _mine[$ "anp"] : undefined,
+        peer_pose: is_struct(_peer) ? _peer[$ "anp"] : undefined,
+        local: [], tracked: [],
+    };
+    with obj_player_animal {
+        if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
+        array_push(_out.local, {
+            idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
+            animation: self.me.animation, cardinal: self.me.cardinality,
+            state: self.fsm.current_state_id(),
+            host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
+        });
+    }
+    var _keys = struct_get_names(global.mp_animal_pose_recv);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _t = global.mp_animal_pose_recv[$ _keys[_i]];
+        if (!is_struct(_t)) { continue; }
+        var _n = array_length(_t.samples);
+        var _live = instance_exists(_t.inst);
+        array_push(_out.tracked, { key: _keys[_i], x: _live ? _t.inst.x : undefined, y: _live ? _t.inst.y : undefined, samples: _n, last: (_n > 0) ? _t.samples[_n - 1] : undefined });
+    }
+    return _out;
+}
+
 // One feed item into the first free manger of this room, through the room object like the interaction (par_manger.gml:26).
 function mp_lab_manger_put() {
     var _done = false;
@@ -1688,6 +1719,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });
         mmapi_debug_register_fn("mp_lab_fetus", mp_lab_fetus, { description: "fetus due next day" });
         mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
+        mmapi_debug_register_fn("mp_lab_animal_pose", mp_lab_animal_pose, { description: "host livestock pose packet and joiner position correction" });
         mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
         mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });
         mmapi_debug_register_fn("mp_lab_farm", mp_lab_farm, { description: "go to the farm" });
