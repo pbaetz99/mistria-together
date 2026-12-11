@@ -9,8 +9,9 @@ namespace MistriaTogether.Relay.Legacy;
 /// update restart or the rename handover), then deletes the old exe files and, with none left, the 4.x mod data folder (step A). Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
 /// </summary>
 public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, string exePath, bool plainStart, IAutostart? autostart, SelfRename? rename,
-    Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null)
+    Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null, Func<string?>? modVersion = null)
 {
+    public const string LinuxService = "mistria-relay-svc"; // tools/linux/common.sh RELAY_BIN
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), CopyEvery = TimeSpan.FromMinutes(1), CareEvery = TimeSpan.FromMinutes(5);
     readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[MT] " + text));
@@ -84,13 +85,21 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             var family = RelayExeNames.Of(exePath);
             if (family == RelayExeNames.Old && rename is not null)
                 Guarded("rename", () => RenameReady = rename.Prepare(exePath));
-            else if (family != RelayExeNames.Old && now >= _nextCare) // the new name, or the Linux service binary
+            else if ((family == RelayExeNames.New || Path.GetFileName(exePath) == LinuxService) && now >= _nextCare) // never under "dotnet"
             {
                 _nextCare = now + CareEvery;
+                var exesBefore = OldExeLeft();
                 if (family == RelayExeNames.New && autostart is not null)
                     Guarded("care", Care);
-                if (plainStart && !OldExeLeft()) // step A: with no 4.x relay left next to us, no 4.x mod can come back to the old folder
-                    Guarded("removal of the 4.x mod data", () => LegacyModData.DeleteOld(DataRoot(), _log));
+                // Step A: no 4.x relay next to us (and none removed just now, an old Setup.bat may have put it back with its mod),
+                // a 5.x mod installed, and a fresh copy round that had nothing left to take.
+                if (plainStart && !exesBefore && !OldExeLeft() && modVersion?.Invoke() is { } mod && !mod.StartsWith("4.", StringComparison.Ordinal))
+                    Guarded("removal of the 4.x mod data", () =>
+                    {
+                        _copy = LegacyModData.Run(DataRoot(), _clock, _log);
+                        if (_copy is { Copied: 0, Pulled: 0, Failed: 0 })
+                            LegacyModData.DeleteOld(DataRoot(), _log);
+                    });
             }
         }
     }

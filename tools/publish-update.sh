@@ -34,10 +34,14 @@ fi
 
 [[ -f "$KEY" ]] || die "kein Signierschlüssel unter $KEY (einmalig: tools/publish-update.sh --init)"
 # Schritt A (plans/rename-mistria-together.md 3.5): das Bündel trägt nur noch relay/mt-relay.exe, ein 4.x-Relay lehnt es ganz ab.
-# Darum nur packen, wenn ihr Relay zuletzt als 5.5.x unter dem neuen Exe-Namen gemeldet hat (relay_state im Diagnose-Ordner des Hosts).
-STATE="$(ls -1 "$MP_DIR/diag_reports/"*-joiner-relay_state*.json 2>/dev/null | sort | tail -n 1 || true)"
-[[ -n "$STATE" ]] && python3 -I -c 'import json,sys;sys.exit(0 if "exe=new" in json.load(open(sys.argv[1])).get("sum","") else 1)' "$STATE" \
-  || die "Schritt A: kein Beleg, dass ihr Relay schon mt-relay.exe ist (${STATE:-kein relay_state-Bericht in $MP_DIR/diag_reports}). Einmal verbinden, Diagnose an lassen, dann erneut."
+# Darum nur veröffentlichen, wenn ihr Relay zuletzt als 5.5.x unter dem neuen Exe-Namen gemeldet hat (relay_state im Diagnose-Ordner
+# des Hosts). Ein --out-Testbündel geht an niemanden und braucht den Beleg nicht.
+if [[ -z "$OUT" ]]; then
+  STATE="$(ls -1 "$MP_DIR/diag_reports/"*-joiner-relay_state*.json 2>/dev/null | LC_ALL=C sort | tail -n 1 || true)"
+  [[ -n "$STATE" ]] && python3 -I -c 'import json,sys;sys.exit(0 if str(json.load(open(sys.argv[1])).get("sum","")).startswith("exe=new ") else 1)' "$STATE" \
+    || die "Schritt A: kein Beleg, dass ihr Relay schon mt-relay.exe ist (${STATE:-kein relay_state-Bericht in $MP_DIR/diag_reports}). Einmal verbinden, Diagnose an lassen, dann erneut."
+  echo "Schritt A: ihr Relay meldete zuletzt mt-relay.exe ($(basename "$STATE"))."
+fi
 git -C "$ROOT" ls-files --error-unmatch relay/MistriaTogether.Relay/Update/update-public.key >/dev/null 2>&1 \
   || die "update-public.key ist nicht eingecheckt (tools/publish-update.sh --init, dann einchecken)"
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || die "Arbeitsbaum nicht sauber, erst committen"
