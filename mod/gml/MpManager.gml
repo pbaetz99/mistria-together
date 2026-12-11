@@ -295,6 +295,7 @@ function mp_out_fill(_s) {
     try { mp_eod_publish(_s); } catch (_e) { mp_prog_err("eod_publish", _e); }
     mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
+    mp_pet_feed_publish(_s);
 }
 
 // Is a write due? Only when the sig changed or MP_BEAT_MS passed since the last write (the heartbeat: "t" moves, the partner's
@@ -370,7 +371,7 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _pz, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out(), mp_pet_feed_wire()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -530,6 +531,7 @@ function mp_read_state() {
         mp_job_done("rs_events", _tg);
     }
     try { mp_pet_remote(global.mp_partner); } catch (_e) { mp_pet_clear(); mp_prog_err("pet", _e); }
+    try { mp_pet_feed_read(global.mp_partner); } catch (_e) { mp_prog_err("pet_feed", _e); }
     if (_fresh || global.mp_partner == undefined) {
         try { mp_tool_sound_read(global.mp_partner); } catch (_e) { mp_prog_err("tool_sfx_recv", _e); }
     }

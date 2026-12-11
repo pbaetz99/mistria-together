@@ -148,6 +148,8 @@ function mt_register_callbacks() {
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_modsave_register(MT_MOD, mt_modsave_data, mt_modsave_load);
     mmapi_on("save.game_loaded", mt_legacy_on_game_loaded); // MpLegacy.gml
+    mmapi_on("save.game_loaded", mp_pet_feed_on_load);
+    mmapi_on("save.game_saving", mp_pet_feed_on_save);
     mmapi_register(mt_install);
     mp_lab_register();
 }

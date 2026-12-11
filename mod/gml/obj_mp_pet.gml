@@ -14,6 +14,9 @@ object_create("obj_mp_pet", object_reserve("par_interactable"), {
         self.register_interaction(InputId.SecondaryInteract, "misc_local/pet",
             function() { mp_pet_pat(self); },
             function() { return mp_pet_can_pat(self) && !mp_ghost_yields(self); });
+        self.register_interaction(InputId.Interact, "misc_local/feed",
+            function() { mp_pet_feed_offer(self); },
+            function() { return mp_pet_can_feed(self) && !mp_ghost_yields(self); });
         image_speed = 0;
     },
     step: function() {
