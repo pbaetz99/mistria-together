@@ -25,6 +25,7 @@ function mp_prog_new_state() {
         quests: undefined,
         museum: undefined,
         seals:  undefined,
+        ftrap:  undefined,  // fish trap signature at the last poll
         tib:    {},
         tibb:   {},   // joiner: turn-in box "<quest>:<box>" -> { st, a } the box as last shared with the host (base of her delta)
         qc:     {},   // counted quest requirements: "<quest>:<stage>:<key>" -> { left } (host) or { cur } (joiner)
@@ -913,14 +914,22 @@ function mp_prog_museum_poll() {
     var _cur = mp_prog_museum_copy();
     if (_st.museum != undefined) {
         for (var _i = 0; _i < array_length(_cur); _i++) {
-            if (_cur[_i] && !_st.museum[_i]) { mp_emit_event({ k: "p_mu", i: _i }); }
+            if (_cur[_i] && !_st.museum[_i]) { mp_emit_event({ k: "p_mu", i: _i, from: string(ARI.name) }); }
         }
     }
     _st.museum = _cur;
 }
 
 function mp_prog_on_museum(_ev) {
-    if (MUSEUM_PROGRESS[_ev.i] != true) { register_item_to_museum(_ev.i); }
+    if (MUSEUM_PROGRESS[_ev.i] != true) {
+        register_item_to_museum(_ev.i);
+        // a set the partner completed pays us too (MpMuseum.gml); a replayed event finds the piece registered and pays nothing
+        try {
+            if (mp_museum_grant(_ev.i) > 0 && ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
+                create_notification(ANCHOR.wrap_for_local(mt_tr("museum_loot", [string(_ev[$ "from"] ?? "")])));
+            }
+        } catch (_eg) { mp_prog_err("museum_loot", _eg); }
+    }
     // An open donation basket took its limits when it opened (MuseumDonationMenu.gml:2-8); donating the item
     // from it again would pay the set reward twice. Block it there and hand it back. Recipe menus also limit.
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -978,6 +987,36 @@ function mp_prog_on_seal(_ev) {
         // Baseline moves by the received amount only: a local offering not yet polled is still sent.
         if (_st.seals != undefined) { _st.seals[_ev.sx][$ _ks[_j]] = (_st.seals[_ev.sx][$ _ks[_j]] ?? 0) + _n; }
     }
+}
+
+// ---------------------------------------------------------------- fish trap (W9)
+// The beach has one fish trap whose state is two globals (obj_fish_trap.gml): neither the world copy nor a mutation event carried
+// it, so each player baited and emptied her own trap. It travels as { r: rarity or "", t: bait time or -1 }; the last change wins.
+
+function mp_prog_ftrap_sig(_r, _t) { return string(_r ?? "") + "|" + string(_t ?? -1); }
+
+// The event's trap state, or undefined when it is not one the game could have made (trust boundary).
+function mp_prog_ftrap_parse(_ev) {
+    var _r = _ev[$ "r"], _t = _ev[$ "t"];
+    if (!is_string(_r) || !is_real(_t) || _t > 1000000000) { return undefined; }
+    if ((_r == "") != (_t < 0)) { return undefined; } // the game writes both together: opening an unbaited trap would throw
+    if (_r != "" && _r != "common" && _r != "uncommon" && _r != "rare") { return undefined; }
+    return { r: (_r == "") ? undefined : _r, t: (_t < 0) ? undefined : _t };
+}
+
+function mp_prog_ftrap_poll() {
+    var _st = mp_progress_state();
+    var _sig = mp_prog_ftrap_sig(FISH_TRAP_RARITY, FISH_TRAP_TIMESTAMP);
+    if (_st.ftrap != undefined && _st.ftrap != _sig) { mp_emit_event({ k: "p_ft", r: FISH_TRAP_RARITY ?? "", t: FISH_TRAP_TIMESTAMP ?? -1 }); }
+    _st.ftrap = _sig;
+}
+
+function mp_prog_on_ftrap(_ev) {
+    var _v = mp_prog_ftrap_parse(_ev);
+    if (_v == undefined) { return; }
+    FISH_TRAP_RARITY = _v.r;
+    FISH_TRAP_TIMESTAMP = _v.t;
+    mp_progress_state().ftrap = mp_prog_ftrap_sig(_v.r, _v.t); // what we adopted is not ours to send back
 }
 
 // ---------------------------------------------------------------- live world facts
@@ -1535,6 +1574,7 @@ function mp_progress_snapshot_build(_snap) {
             done_ts: _ts,
             museum:  _mus,
             seals:   _seals,
+            ftrap:   { r: FISH_TRAP_RARITY ?? "", t: FISH_TRAP_TIMESTAMP ?? -1 },
             boxes:   mp_collect_turn_in_boxes(),
             qleft:   mp_prog_qc_left_all(),
             npcs:    _npcs,
@@ -1627,6 +1667,7 @@ function mp_progress_snapshot_apply(_snap) {
             if (MUSEUM_PROGRESS[_p.museum[_m]] != true) { register_item_to_museum(_p.museum[_m]); }
         }
         for (var _s = 0; _s < Seal.LEN; _s++) { SEAL_INVENTORIES[_s].deserialize(_p.seals[_s]); }
+        if (is_struct(_p[$ "ftrap"])) { mp_prog_on_ftrap(_p.ftrap); }
     } catch (_e4) { mp_prog_err("snap_museum_seals", _e4); }
     try {
         for (var _n = 0; _n < array_length(_p.npcs); _n++) { mp_prog_npc_apply(_p.npcs[_n], true); }
@@ -1648,6 +1689,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.fscan = undefined; // a scan under way compares with the old world
         _st.facts = mp_prog_fact_sigs().sigs;
         _st.animals = undefined;
+        _st.ftrap = undefined;
         _st.astat = {};
         _st.manger = {};
         _st.home = undefined;
@@ -1682,6 +1724,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_tibr") { mp_prog_on_tibr(_ev); }
         else if (_k == "p_mu")  { mp_prog_on_museum(_ev); }
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
+        else if (_k == "p_ft")  { mp_prog_on_ftrap(_ev); }
         else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
         else if (_k == "p_np")  { mp_prog_npc_apply(_ev, false); }
         else if (_k == "p_an")  { mp_prog_on_animal_new(_ev); }
@@ -1747,6 +1790,7 @@ function mp_progress_tick() {
     mp_prog_run(_st, 1, "boxes", mp_prog_tib_poll);
     mp_prog_run(_st, 2, "museum", mp_prog_museum_poll);
     mp_prog_run(_st, 3, "seals", mp_prog_seal_poll);
+    mp_prog_run(_st, 3, "ftrap", mp_prog_ftrap_poll); // cheap string compare: shares the seals' slot
     // Without the NPC hooks (older MOMI) the NPC poll alone runs every MP_HOOK_NPC_NET frames.
     mp_prog_run(_st, 4, "npcs", mp_prog_npc_poll, !mp_hook_npc_ok() && _st.tc % mp_ticks(MP_HOOK_NPC_NET) == 0);
     mp_prog_run(_st, 5, "animals", mp_prog_animal_poll);
