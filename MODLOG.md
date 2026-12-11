@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Haustiere stehen nicht mehr ineinander (Zweig fix/pets-559 ab int/5.5.9, Version unverändert)
+
+Live-Meldung 5.5.8: Haustiere „buggen ineinander“, wirken doppelt oder unsichtbar. Ursache: Beide Spiele setzen ihr eigenes Tier auf denselben festen Platz (Körbchen, Napf, Job-Platz, Farmtür; obj_pet.gml `default_initialization`), und die Puppe des Partner-Tiers steht genau dort. Bei gleicher Tierart sieht man dann nur eins. Fix: `mp_pet_apart` setzt die Puppe 20 px neben das eigene Tier, wenn sie näher steht. Die Reichweite beim Streicheln und Füttern berücksichtigt diesen Versatz. Außerdem plant `mp_pet_retime` den Tag des Haustiers neu, wenn die Weltkopie die Uhr zurückstellt. Sonst bleibt ihr Tier nach einem abends verlassenen eigenen Stand den ganzen Tag im Haus. Test `tests/gml/pet.test.js`, Laborhilfen `mp_lab_pets` und `mp_lab_pet_put`. Labor 10: `tests/lab/runs/2026-12-12-pets559.md` (Farm, Haus, neuer Tag, Neustart, gleicher Platz, Streicheln und Füttern grün). Echte Sitzung: Die Weltkopie fehlte zunächst (Host ohne Spielfigur, „no snapshot within 20s“), dazu die Spur guest559.
+
 ## 12.12.2026 – Alles im Spiel einstellbar
 
 Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: Diagnoseberichte (`diag_reports`) und das „What's new“-Fenster (`news_popup`). Beide jetzt als Häkchen unter Einstellungen > Co-op (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.
