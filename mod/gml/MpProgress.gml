@@ -980,7 +980,8 @@ function mp_prog_ftrap_sig(_r, _t) { return string(_r ?? "") + "|" + string(_t ?
 // The event's trap state, or undefined when it is not one the game could have made (trust boundary).
 function mp_prog_ftrap_parse(_ev) {
     var _r = _ev[$ "r"], _t = _ev[$ "t"];
-    if (!is_string(_r) || !is_real(_t) || _t > 100000000) { return undefined; }
+    if (!is_string(_r) || !is_real(_t) || _t > 1000000000) { return undefined; }
+    if ((_r == "") != (_t < 0)) { return undefined; } // the game writes both together: opening an unbaited trap would throw
     if (_r != "" && _r != "common" && _r != "uncommon" && _r != "rare") { return undefined; }
     return { r: (_r == "") ? undefined : _r, t: (_t < 0) ? undefined : _t };
 }
