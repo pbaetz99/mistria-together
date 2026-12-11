@@ -408,7 +408,6 @@ function mt_modsave_load(_data) {
     // No "adopted" (file from 5.2.0-beta3.x or older): those restored a join save as adopted, so must we, or the
     // first join after the update replaces her own-farm backup with the host's world (MpMenu mt_hard_save).
     global.mp_world_adopted = mt_save_adopted(_data);
-    global.mp_hearts_last = undefined; // another save, maybe another partner (MpProgress.gml mp_hearts_own)
     global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
@@ -1033,6 +1032,8 @@ function mt_on_menu_opened(_ctx) {
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         mp_pet_feed_load(undefined); // feed receipts belong to the save; New Game fires no game_loaded
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded
+        global.mp_hearts_migrate = false; // a new farmhand starts with her own hearts; a load sets it from its sidecar
+        global.mp_hearts_last = undefined; // another save, maybe another partner (MpProgress.gml mp_hearts_own)
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or

@@ -442,7 +442,6 @@ function mp_world_apply(snapshot) {
     if !global.mp_world_adopted {
         mt_hard_save("client joining host — preserving original world", "join");
         global.mp_world_adopted = true;
-        global.mp_hearts_migrate = false; // a new co-op farmhand starts with her own hearts, not the host's
     }
 
     var _turn_in_boxes = [];
