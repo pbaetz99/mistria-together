@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Alles im Spiel einstellbar
+
+Nutzerwunsch: Jede Einstellung soll im Spiel erreichbar sein. Bisher nur per Konfigurationsdatei: Diagnoseberichte (`diag_reports`) und das „What's new“-Fenster (`news_popup`). Beide jetzt als Häkchen unter Einstellungen > Co-op (MpMenu.gml, gleiche Zeilen wie „Custom title screen“). `sync_world` bleibt bewusst nur im Labor. Im Spiel noch nicht gesehen.
+
 ## 12.12.2026 – Dorfbewohner-Name bei Maus (Zweig feat/npc-names-559 ab int/5.5.9, Version unverändert)
 
 Steht die Maus auf einem Dorfbewohner, zeigt das Spiel seinen Namen über dem Kopf (lokalisierter Name aus `NPC_PROTOTYPES[npc_id].name`), Solo und im Koop, nur lokal. Gleiches Schild wie beim Namen der Partnerin (Toastbox, eigene Schrift, gleiche Trefferbox `MP_NAMETAG_HOVER_*`); der Bau ist in `mp_nametag_make/_name/_at/_stale` herausgezogen und von beiden benutzt. `mp_npcname_tick` (MpPresence.gml, über `mp_npcname_safe` in MpBoot.gml, auch bei Rolle aus) macht je Bild einen einfachen Lauf über `par_NPC` mit Positionsvergleich; der vorderste Treffer (größtes y) gewinnt. Aus bei Pause (Menü, Dialog, Cutscene), gemeinsamer Szene, Gamepad und solange das Schild der Partnerin an ist (sie gewinnt). Kein Schalter: es gibt auch für ihr Schild keinen. Test `tests/gml/npcname.test.js`; Labor 10 allein: `tests/lab/runs/2026-12-11-names559.md`. Laborhilfen `mp_lab_npc_screen`, `mp_lab_npc_put`. Nicht im Koop gespielt.
