@@ -178,6 +178,7 @@ function mp_tick() {
     try { mp_eod_read(); } catch (_e) { mp_prog_err("eod_read", _e); }
     mp_timed("sleep_gate", mp_sleep_gate_tick);
     mp_timed("joiner_day", mp_joiner_day_tick);
+    mp_room_gone_tick();
 }
 
 // Running figures for "pf": sum, count and max of a measured cost (us, bytes) under a short key.
