@@ -700,9 +700,9 @@ function mt_title_guest_gate(_ls) {
 }
 
 // "This is <host>'s co-op farm. Join <host> to play it." with one button (_button: a text key or wrapped text); _cb runs on every close (button, Esc, click outside).
-function mt_guest_popup(_host, _button, _cb) {
+function mt_guest_popup(_host, _button, _cb, _body = "guest_farm_body") {
     var _n = (is_string(_host) && _host != "") ? _host : mt_str("partner_unknown");
-    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr("guest_farm_body", [_n, _n])));
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr(_body, [_n, _n])));
     _p.create_button(_button);
     _p.close_callback = _cb;
     _p.spawn();
@@ -721,7 +721,8 @@ function mt_guest_off_tick() {
     if (mp_presence_blocked()) { return; }
     _rt.guest_out = true; // once; the title starts over (mt_title_attach)
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
-    mt_guest_popup((is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"], ANCHOR.wrap_for_local(mt_str("closed_back")), mt_guest_leave);
+    mt_guest_popup((is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"], ANCHOR.wrap_for_local(mt_str("closed_back")), mt_guest_leave,
+        (mt_role() == "join") ? "guest_nocopy_body" : "guest_farm_body"); // joined, but his world copy never came
 }
 
 // Back to the title, her own progress saved first like the day-start save (MpDay.gml). A host who came back after all keeps her
