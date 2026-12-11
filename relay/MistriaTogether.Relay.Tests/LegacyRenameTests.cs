@@ -484,6 +484,69 @@ public sealed class LegacyModDataTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.tmp", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*", SearchOption.AllDirectories));
     }
+
+    [Fact]
+    public void TheOldFolderGoesWhenEveryFileHasATwinThatIsEqualOrNotOlder()
+    {
+        Put(_oldDir, "saves/1.json", "same", T0.AddHours(1)); // equal content counts whatever the age
+        Put(_oldDir, LegacyNames.ModDataFolder + ".json", "cfg-old");
+        Put(_oldDir, "logs/" + LegacyNames.ModLogFile, "log");
+        Put(_newDir, "saves/1.json", "same");
+        Put(_newDir, LegacyModData.NewFolder + ".json", "cfg-new", T0.AddMinutes(1));
+
+        Assert.True(LegacyModData.DeleteOld(_root));
+
+        Assert.False(Directory.Exists(_oldDir));
+        Assert.Equal("cfg-new", File.ReadAllText(Path.Combine(_newDir, LegacyModData.NewFolder + ".json")));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("older")]
+    [InlineData("foreign-log")]
+    public void TheOldFolderStaysWhenAnyFileHasNoEqualOrNewerTwin(string why)
+    {
+        Put(_oldDir, "a.json", "old", T0.AddHours(1));
+        if (why != "missing")
+            Put(_newDir, "a.json", why == "older" ? "new" : "old");
+        if (why == "foreign-log")
+            Put(_oldDir, "logs/notes.txt", "not ours");
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(Path.Combine(_oldDir, "a.json")));
+    }
+
+    [Fact]
+    public void TheOldFolderStaysWhenItHoldsALink()
+    {
+        var outside = Put(_f.Dir("elsewhere"), "keep.json", "keep");
+        Put(_oldDir, "a.json", "a");
+        Put(_newDir, "a.json", "a");
+        File.CreateSymbolicLink(Path.Combine(_oldDir, "link.json"), outside);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(outside));
+        Assert.True(File.Exists(Path.Combine(_oldDir, "a.json")));
+    }
+
+    [Fact]
+    public void AnOldFolderThatIsItselfALinkIsLeftAlone()
+    {
+        var real = _f.Dir("real-old");
+        Put(real, "a.json", "a");
+        Put(_newDir, "a.json", "a");
+        Directory.CreateDirectory(Path.GetDirectoryName(_oldDir)!);
+        Directory.CreateSymbolicLink(_oldDir, real);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(Path.Combine(real, "a.json")));
+    }
+
+    [Fact]
+    public void WithoutAnOldFolderThereIsNothingToDelete() => Assert.False(LegacyModData.DeleteOld(_root));
 }
 
 public sealed class LegacySelfRenameTests : IDisposable
@@ -993,6 +1056,58 @@ public sealed class LegacyUpkeepTests : IDisposable
         _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
         upkeep.Tick();
         Assert.True(File.Exists(old.Main));
+    }
+
+    string OldData(string rel = "a.json")
+    {
+        var path = Path.Combine(_dataRoot, "mod_data", LegacyNames.ModDataFolder, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "a");
+        return path;
+    }
+
+    void Quiet(Upkeep upkeep)
+    {
+        Settle(upkeep);
+        _clock.Advance(UpdateService.RelayAge);
+        upkeep.Tick();
+    }
+
+    [Fact]
+    public void UnderTheNewNameAfterAPlainStartTheOldDataFolderGoesOnceItWasCopied()
+    {
+        File.WriteAllText(NewExe(), "n");
+        var oldData = OldData();
+        var upkeep = Make(NewExe());
+
+        Quiet(upkeep);
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(oldData)));
+        Assert.Equal("a", File.ReadAllText(Path.Combine(_dataRoot, "mod_data", LegacyModData.NewFolder, "a.json")));
+        Assert.Contains("old_folder=no", _notes.Last());
+    }
+
+    [Theory]
+    [InlineData("old-exe")]
+    [InlineData("restarted")]
+    [InlineData("old-name")]
+    [InlineData("game")]
+    public void TheOldDataFolderStaysWhileA4xRelayCouldStillComeBackOrTheGameRuns(string why)
+    {
+        File.WriteAllText(NewExe(), "n");
+        if (why == "old-exe")
+        {
+            File.WriteAllText(Old().In(_rig.RelayDir).Main, "o");
+            _auto.Run.Add("\"" + Old().In(_rig.RelayDir).Main + "\""); // still started at login, so care keeps it
+        }
+        var oldData = OldData();
+        var upkeep = Make(why == "old-name" ? _rig.ExePath : NewExe(), plainStart: why != "restarted");
+        upkeep.Tick(); // first copy
+        _rig.Game.Value = why == "game";
+
+        Quiet(upkeep);
+
+        Assert.True(File.Exists(oldData));
     }
 
     [Fact]

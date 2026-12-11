@@ -6,7 +6,7 @@ namespace MistriaTogether.Relay.Legacy;
 /// The background work of the rename release, never on the start path (plan: plans/rename-mistria-together.md, 3.3): copies the 4.x mod data,
 /// and, once the game has been closed for 20 s and no install is going on, either prepares the rename of a relay that still runs under a
 /// 4.x file name, or (under the new name) bends back autostart links that point to an old exe and, if started the plain way (not after an
-/// update restart or the rename handover), then deletes the old exe files. Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
+/// update restart or the rename handover), then deletes the old exe files and, with none left, the 4.x mod data folder (step A). Every step is caught: whatever fails, the relay keeps running as it is. Nothing here is needed for co-op.
 /// </summary>
 public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, string exePath, bool plainStart, IAutostart? autostart, SelfRename? rename,
     Func<DateTime>? clock = null, Action<string>? log = null, Action<string>? note = null)
@@ -75,7 +75,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         {
             _copiedOnce = true;
             _nextCopy = now + CopyEvery;
-            Guarded("copy of the 4.x mod data", () => _copy = LegacyModData.Run(Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName, _clock, _log));
+            Guarded("copy of the 4.x mod data", () => _copy = LegacyModData.Run(DataRoot(), _clock, _log));
         }
         if (now - _closedSince < UpdateService.GameClosedFor || now - _startedAt < UpdateService.RelayAge)
             return;
@@ -84,10 +84,13 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
             var family = RelayExeNames.Of(exePath);
             if (family == RelayExeNames.Old && rename is not null)
                 Guarded("rename", () => RenameReady = rename.Prepare(exePath));
-            else if (family == RelayExeNames.New && autostart is not null && now >= _nextCare)
+            else if (family != RelayExeNames.Old && now >= _nextCare) // the new name, or the Linux service binary
             {
                 _nextCare = now + CareEvery;
-                Guarded("care", Care);
+                if (family == RelayExeNames.New && autostart is not null)
+                    Guarded("care", Care);
+                if (plainStart && !OldExeLeft()) // step A: with no 4.x relay left next to us, no 4.x mod can come back to the old folder
+                    Guarded("removal of the 4.x mod data", () => LegacyModData.DeleteOld(DataRoot(), _log));
             }
         }
     }
@@ -103,6 +106,14 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
         var old = RelayExeNames.Old.In(Path.GetDirectoryName(exePath)!);
         var full = RelayExeNames.FullPath(path);
         return full is not null && (full.Equals(old.Main, StringComparison.OrdinalIgnoreCase) || full.Equals(old.Windowed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    string DataRoot() => Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName;
+
+    bool OldExeLeft()
+    {
+        var old = RelayExeNames.Old.In(Path.GetDirectoryName(exePath) ?? "");
+        return File.Exists(old.Main) || File.Exists(old.Windowed);
     }
 
     /// <summary>A leftover link to an old exe is the trace of an old Setup.bat or of a hand setup: the old relay would start next to this one. False when our exe is not there.</summary>
@@ -158,7 +169,7 @@ public sealed class Upkeep(string mpDir, UpdateStore store, IGameProbe game, str
     void Report()
     {
         var family = RelayExeNames.Of(exePath) == RelayExeNames.Old ? "old" : "new";
-        var oldFolder = Directory.Exists(Path.Combine(Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mpDir)))!.FullName, "mod_data", LegacyNames.ModDataFolder));
+        var oldFolder = Directory.Exists(Path.Combine(DataRoot(), "mod_data", LegacyNames.ModDataFolder));
         var text = $"exe={family} old_folder={(oldFolder ? "yes" : "no")} in_sync={(_copy is null ? "unknown" : _copy.InSync ? "yes" : "no")} rename_tries={rename?.Attempts ?? 0} relinked={_relinked}";
         if (text == _lastNote)
             return;
