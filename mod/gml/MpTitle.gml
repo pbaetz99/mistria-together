@@ -17,6 +17,7 @@ function mt_title_attach(_menu) {
     _rt.tflow = undefined;
     _rt.guest_out = undefined;
     _rt.guest_wait = 0;
+    _rt.load_backup = false;
     global.mp_copy_in = false; // set by the first world copy applied (MpDay.gml mp_day_on_world_applied)
     _rt.saves_all = undefined; // a new title has a new Setup with the full list
     mt_saves_filter_off(); // outside Join a farm the list holds no Co-op guest saves (MpSaves.gml)
@@ -685,7 +686,10 @@ function mt_title_guest_gate(_ls) {
         var _b = _m.get(_keys[_i]);
         if (_b.loader != _ls.loader) { continue; }
         var _cache = {};
-        if (mt_guest_load_ok(mt_save_tag({ path: _keys[_i], load_bundle: _b }, _cache), __mt_runtime()[$ "tflow"])) { return true; }
+        var _tag = mt_save_tag({ path: _keys[_i], load_bundle: _b }, _cache);
+        // Her own-farm backup shares the guest save's sidecar (adopted, role join): in the world it is not a guest save (mt_guest_off_tick).
+        __mt_runtime().load_backup = (_tag == "save_tag_backup");
+        if (mt_guest_load_ok(_tag, __mt_runtime()[$ "tflow"])) { return true; }
         var _d = _cache[$ mmapi_modsave_prefix(_keys[_i])];
         mmapi_log_info(MT_MOD, "title: guest save not loaded without Join a farm");
         mmapi_log_flush(MT_MOD);
@@ -712,7 +716,8 @@ function mt_guest_off_tick() {
     if (!instance_exists(obj_ari)) { return; }
     var _copy = global[$ "mp_copy_in"] == true;
     _rt.guest_wait = (_copy || mt_role() != "join") ? 0 : (_rt[$ "guest_wait"] ?? 0) + 1;
-    if (mt_guest_stays(global.mp_world_adopted, mt_role(), _copy, _rt.guest_wait) || _rt[$ "guest_out"] == true) { return; }
+    var _adopted = global.mp_world_adopted == true && (_copy || _rt[$ "load_backup"] != true);
+    if (mt_guest_stays(_adopted, mt_role(), _copy, _rt.guest_wait) || _rt[$ "guest_out"] == true) { return; }
     if (mp_presence_blocked()) { return; }
     _rt.guest_out = true; // once; the title starts over (mt_title_attach)
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
