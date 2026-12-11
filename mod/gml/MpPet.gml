@@ -1,3 +1,5 @@
+#macro obj_mp_pet object("obj_mp_pet")
+
 // Each save owns its PET. The packet carries its current pose, while the
 // receiver resolves the art using a separate Pet that has no game instance.
 #macro MP_PET_PAT_REACH 56
