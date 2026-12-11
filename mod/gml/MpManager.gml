@@ -377,6 +377,7 @@ function mp_write_state() {
         tibd:        mp_tibd_mine() ? 1 : 0,  // knows the turn-in box delta p_tibd (MpProgress.gml)
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
+        di:          CURRENT_DYN_INDEX ?? -1,
         cs:          _cs,
         sw:          _sw,
         swd:         CURRENT_DYN_INDEX != undefined,
