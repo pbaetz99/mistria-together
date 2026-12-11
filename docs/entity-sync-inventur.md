@@ -1,4 +1,4 @@
-# Inventur: Tiere und Weltentitäten, was heute synchron ist (Stand 5.5.5, 11.12.2026)
+# Inventur: Tiere und Weltentitäten (Basis 5.5.5; Kandidatenstand 5.5.6, 11.12.2026)
 
 Grundlage: Spielcode (`assets/gml`, entpackt aus `assets.bak.zip`) und der Mod-Code dieses Zweigs (`mod/gml`). Belege sind Datei:Zeile im Mod
 (Zeilen gelten für `fix/w11-rewards-555`). "Heute synchron": **ja** = Ereignis oder Weltkopie trägt es, **teil** = nur tageweise (Weltkopie
@@ -17,10 +17,10 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Streicheln, Füttern, Herzpunkte, Produktionstage | ja | `astate`: `MpMutations.gml:649`, Haken `animal.heart_points` (`MpBoot.gml:143`) |
 | Futtertrog (Manger) füllen/leeren | ja | `p_am`: `MpProgress.gml:1398` |
 | Stalltür, Glocke (Tiere raus/rein) | ja | `bell`: `MpMutations.gml:667` |
-| Tiere draußen: Laufen, Standort, Weide | **nein** | jede Seite lässt ihre Tiere lokal laufen (`obj_player_animal`, Zufallsbewegung in `AnimalFsm.gml`); nur Streicheln und Fressen reisen. Lücke bewusst offen, siehe unten |
+| Tiere draußen: Laufen, Standort, Weide | **nein; Kandidat vorhanden** | Jede Seite lässt Tiere lokal laufen (`obj_player_animal`, `AnimalFsm.gml`). Kandidat `feat/animal-sync-556` streamt Host-Posen und hält lokale KI der Joinerin an; offline geprüft, kein Zwei-Spieler-Lauf |
 | Tierprodukte (Eier, Milch) im Stall | teil | liegen als Bodenstapel im Stall-Raster (`MpWorld.gml:16` Weltkopie, Aufheben über `ipk`, `MpItems.gml:107`); Entstehung läuft auf dem Host im Tageswechsel |
 | Brut, Brutkasten (`obj_incubator`, `Stable.incubating_fetuses`) | teil | Embryo und Geburt entstehen im Host-Tageswechsel, Geburt kommt als `p_an`; der Brutkasten-Zustand selbst kommt nur mit der Tageskopie, keine Zwischenmeldung. Nicht im Labor geprüft |
-| Haustier (Katze/Hund, `PET`, `obj_pet`) | nein auf 5.5 | portiert port555 (nicht Teil dieses Auftrags) |
+| Haustier (Katze/Hund, `PET`, `obj_pet`) | teilweise auf 5.5.6 | `port555` zeigt das Partner-Haustier (`MpPet.gml`, `obj_mp_pet.gml`) und leitet Streicheln an den Besitzer (`pet_pat`). Kandidat `feat/pet-feed-556` (`ff284c3`) leitet Füttern zum Besitzer und speichert Quittungen je Spielstand; offline geprüft, noch kein Zwei-Spieler-Lauf |
 | Reittier der Partnerin sichtbar | nein | der Geist (`obj_mp_ghost.gml`) kennt keinen Reitzustand; nur Ansicht, kein Spielwert |
 | Tierfeste, Festtiere | teil | Festtier-Stufe in `p_as`; Fest selbst ist PROD 1 (P2) |
 | Wildtiere/NPA (`obj_npa`, Vögel, Katzen im Dorf) | nein | rein Schmuck, kein Spielwert, eigene Zufallsbewegung |
@@ -42,7 +42,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 
 | Entität | Heute synchron | Beleg / Bemerkung |
 |---|---|---|
-| **Fischfalle am Strand** (`obj_fish_trap`, zwei Globals) | **ja, neu in diesem Zweig** | vorher nein: weder Weltkopie noch Ereignis. Jetzt `p_ft` + Weltkopie: `MpProgress.gml:995`; Labor 6: A ködert, B sieht es nach 4 s; B leert, A sieht es; Weltkopie bei Wiederverbindung übernimmt den Stand |
+| **Fischfalle am Strand** (`obj_fish_trap`, zwei Globals) | **Zustand ja; Aktion im Kandidaten hostautoritativ** | Zustand: `p_ft` + Weltkopie (`MpProgress.gml:995`), Labor 6 belegt Ködern/Leeren und Wiederverbindung. Kandidat `fix/w9-fishtrap-collect` (`73848a0`, `c6d6187`, `e693824`, `596d134`) leitet Ködern und Leeren der Joinerin an den Host; offline geprüft, kein Zwei-Spieler-Lauf mit diesem Stand |
 | Museum (Spenden) | ja | `p_mu`; **Belohnungen neu auch für die andere** (siehe W11) |
 | Siegel-Opfer | ja | `p_sl`: `MpProgress.gml:963` |
 | Quests und Questbeute | ja | `p_ql`: `MpProgress.gml:772` |
@@ -67,15 +67,18 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Siegel | Weltfreischaltung | einmal, geteilt (`p_sl`) |
 | Hühnerstatue, Wunschbrunnen | Zufallspreis | bewusst je Spielerin |
 
-## Gelöste Lücken in diesem Zweig
+## Gelöste Lücken in diesem Zweig und Kandidaten
 
 1. **Fischfalle** geteilt (`p_ft`, Weltkopie). Größter Spielwert der gefundenen Lücken: vorher köderten beide je eine eigene Falle (doppelter Ertrag, doppelter Köderverbrauch).
 2. **Museumsbelohnung für beide** (W11).
+3. **Fischfallen-Aktionen** im separaten W9-Kandidaten hostautoritativ; Offline-Regressionen prüfen Claim, Anfragegrenzen und Hooks. Laufzeitabnahme fehlt.
+4. **Nutztier-Posen draußen** (`feat/animal-sync-556`, bis `6a1f7cd`): Host-Positionsstrom und pausierte Joiner-KI; offline geprüft, Laufzeitabnahme fehlt.
+5. **Haustierfütterung auf 5.5.6** (`feat/pet-feed-556`, `ff284c3`): Host prüft und füttert, Sender reserviert das Futter bis zur Quittung; Wiederholungen und Save-Generationen offline geprüft, Laufzeitabnahme fehlt.
 
 ## Offen, mit Begründung
 
-- **Tiere draußen laufen lassen (gleicher Standort auf beiden Seiten).** Größte sichtbare Lücke bei Tieren, aber nur ein Host-Positionsstrom mit abgeschaltetem Lokalverhalten auf der Joinerin löst sie; das braucht Eingriffe in `AnimalFsm`, einen eigenen Takt (bis etwa 20 Tiere) und lange Laborläufe gegen Ruckeln. Ohne PROD-1-Netz (Takt, Platz im Paket) zu teuer für 5.5; für 1.0 vorgemerkt.
+- **Tiere draußen laufen lassen (gleicher Standort auf beiden Seiten).** Kandidat vorhanden, aber Ruckeln, Weideverhalten, lokale Aktionen und mehrere Stalltiere sind noch nicht im Labor abgenommen.
 - Brutkasten-Zwischenstand (nur Tageskopie), Reitzustand der Partnerin, Wettereffekte in Echtzeit: kein Spielwert, nicht angefasst.
-- Haustier auf 5.5: Aufgabe von port555.
+- Haustierfütterung auf 5.5.6: Kandidat vorhanden, echte Zwei-Spieler-Abnahme fehlt. Die PROD1-Version (`d947fdd`) bleibt unangetastet.
 - Beim Beitritt gehen Museumsbelohnungen für Sätze, die schon vor dem Beitritt fertig waren, nicht nach; und was in einer Zeit ohne Verbindung fertig wurde, auch nicht (Weltkopie übernimmt nur den Stand). Absichtlich nicht mit Rückwirkung vergeben, damit kein neuer Beitritt einen Stapel Kisten auslöst; zur Entscheidung des Nutzers.
-- Gleichzeitiges Leeren der Fischfalle auf beiden Seiten: beide bekommen den Ertrag (letzter Schreiber gewinnt beim Zustand).
+- Gleichzeitiges Leeren (Host plus Joinerin) im echten Spiel noch nicht abgenommen; der W9-Kandidat führt die Aktion am Host aus und schützt denselben Fallen-Zustand mit einem einmaligen Claim.
