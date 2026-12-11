@@ -61,7 +61,7 @@ function mt_config_ensure_loaded() {
     if (typeof(_ext_test) != "bool") { _ext_test = false; }
 
     var _diag = _src[$ "diag_reports"];
-    if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
+    if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); default on, Co-op menu row "Send diagnostic reports"
 
     // Own title screen (MpTitleArt.gml): on unless switched off. The test lab clicks the title at fixed spots and must not wait for a
     // splash, so there a missing key means off; a lab that tests the title sets it to true.
