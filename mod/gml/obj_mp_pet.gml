@@ -31,6 +31,7 @@ object_create("obj_mp_pet", object_reserve("par_interactable"), {
             _y = _owner.y - 16 + _owner.z;
         } else {
             visible = true;
+            if instance_exists(obj_pet) && obj_pet.visible { _x = mp_pet_apart(_x, _y, obj_pet.x, obj_pet.y); }
         }
 
         var _snap = point_distance(x, y, _x, _y) > 48 || _p.h == true;

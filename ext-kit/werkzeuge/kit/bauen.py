@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import bild, karten, texte, tmx
 from .arbeit import Arbeit
-from .common import EXT_MOD_NAME, Abbruch, HEX16, kit_info, leeren_ordner, lies_text, schreibe, toml_str
+from .common import EXT_MOD_NAME, Abbruch, HEX16, kit_info, leeren_ordner, lies_text, schreibe, sichere_arbeit, toml_str
 
 import tiled_to_mistria as T  # noqa: E402
 
@@ -60,6 +60,16 @@ def figuren_dateien(ordner, sprite, out):
         schreibe(dst / (name + ".meta.toml"), meta_anim(name, gr, fr, du, off, atlas))
         n += 1
     return n
+
+
+def baue_geprueft(ordner: Path, geloescht_ok: bool = False):
+    from . import pruefen
+
+    bericht = pruefen.pruefen(ordner, geloescht_ok)
+    if bericht.fehler:
+        raise Abbruch(bericht.voll() + "\n\nGebaut wird erst, wenn die Prüfung keine Fehler mehr meldet.")
+    sichere_arbeit(ordner, ordner / "Sicherungen")
+    return bauen(ordner)
 
 
 def bauen(ordner, out_root=None, fassung_zaehlen=True):

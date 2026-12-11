@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "5.5.8"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.9"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -70,7 +70,7 @@ function mt_frame() {
     try { mp_pause_tick(); } catch (_pe) { show_debug_message("[MT] pause tick failed: " + string(_pe)); try { mp_pause_release(); } catch (_pe2) {} } // the host's Esc menu pauses her too (MpPause.gml); also with the role off, to give the flag back
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
-    if (mt_role() == "off") { mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    if (mt_role() == "off") { mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
     mp_tool_sound_install();
     mp_alive_tick(); // MpInvite.gml: keeps the relay's Steam up on the title screen (it let go after 90 s there)
 
@@ -88,6 +88,7 @@ function mt_frame() {
     mp_clock_guard_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
+    mp_npcname_safe(); // after the partner's tag: it wins when the mouse is on both
     mp_indicator_tick();
     mp_job_done("f_tags", _t);
     _rt.fc += 1;

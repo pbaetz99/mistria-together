@@ -572,6 +572,8 @@ function mp_world_apply(snapshot) {
                 WEATHER.weather = _w;
                 WEATHER.set_atmosphere(weather_to_atmosphere(_w, CALENDAR.time));
             }
+            _hs = 12;
+            if header[$ "clk"] != undefined { mp_pet_retime(); } // after the weather: rain keeps the pet indoors (Pet.gml deserialize)
         } catch (e) {
             show_debug_message("[MT] apply: header failed at step " + string(_hs) + ": " + string(e));
         }

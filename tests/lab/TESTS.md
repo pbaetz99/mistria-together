@@ -2111,3 +2111,9 @@ Lauf: `source <Labor>/s56-env.sh; tests/lab/tb.sh <TB1..TB6|all> <label>`; Bilde
 ### TB6 Ein Spiel-Update bricht den Titelumbau: Spieltitel statt Absturz
 - Schritte: Das Mod wird mit umbenanntem Feld `skip_in_progress` (Spiel-Update simuliert) eingespielt, einmal mit dem Stand ohne Schutz (`TB6_OLD`, Standard 546d322) und einmal mit dem aktuellen, Spiel starten.
 - Erwartet: alt = rot (Absturzfenster "no such field", Titel nie gebaut); neu = Spieltitel mit Co-op-Knopf, Spiel laeuft, Protokollzeile "the game's title menu changed".
+
+## Dorfbewohner-Name bei Maus (12.12.2026)
+
+- Schritte (ein Spiel, Solo): Spiel a starten, Ort 84 (`mp_lab_goto 84`), `mp_lab_stand 147 117`, `mp_lab_npc_put elsie 40 -10` und `mp_lab_npc_put march -50 -10` (stehen still). `tools/lab.sh move a <sx> <sy>` auf die Bildschirmstelle aus `mp_lab_npc_screen` (sx, sy), `lab.sh shot a`. Dann Maus auf leeren Boden, dann Escape (Menü) bei Maus auf der Figur.
+- Erwartet: Schild mit dem Namen nur bei Maus auf der Figur (`tag` true), weder auf leerem Boden noch bei offenem Menü. Im Koop zusätzlich: Maus auf Partnerin und Dorfbewohner übereinander, nur das Schild der Partnerin.
+- Ergebnis 12.12.2026 (Labor 10, Solo): grün, siehe `runs/2026-12-11-names559.md`; Koop-Vorrang offen.

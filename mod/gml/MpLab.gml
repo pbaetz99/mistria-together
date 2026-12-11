@@ -626,6 +626,13 @@ function mp_lab_qturnin(_q) {
 
 // ---------------------------------------------------------------- animals
 
+// Interiors still held in DYNAMIC_GRIDS (a removed building's slot is undefined).
+function mp_lab_dyn_live() {
+    var _n = 0;
+    for (var _i = 0; _i < DYNAMIC_GRIDS.count(); _i++) { if DYNAMIC_GRIDS.get(_i) != undefined { _n++; } }
+    return _n;
+}
+
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
 // clearing its footprint first. The host must stand on the farm so the build goes out as a bspawn event.
 function mp_lab_stable_build(_name, _cx, _cy) {
@@ -718,7 +725,7 @@ function mp_lab_animals() {
     };
     var _room = 0;
     with par_manger { _room += _cnt(self.inventory); }
-    var _out = { stables: [], daycare: [], room_manger: _room };
+    var _out = { stables: [], daycare: [], room_manger: _room, rooms_gone: array_length(global.mp_room_gone), dyn_live: mp_lab_dyn_live() };
     var _bs = mp_prog_stalls();
     for (var _i = 0; _i < array_length(_bs); _i++) {
         var _b = _bs[_i];
@@ -860,6 +867,26 @@ function mp_lab_npc(_name) {
         wedding: ARI.wedding_date,
         cal: CALENDAR.time,
     };
+}
+
+// Villagers in this room with their spot on the 1920x1080 screen (for the mouse of lab.sh move) and the name tag state.
+function mp_lab_npc_screen() {
+    var _k = 1920 / CAMERA.view_width;
+    var _out = { mouse: [mouse_x(), mouse_y()], tag: __mt_runtime()[$ "ntag"] != undefined && __mt_runtime().ntag.on, npcs: [] };
+    with par_NPC { array_push(_out.npcs, { id: self.npc_id, sx: floor((self.x - CAMERA.cam_pos.x) * _k), sy: floor((self.y - 20 - CAMERA.cam_pos.y) * _k), x: self.x, y: self.y }); }
+    return _out;
+}
+
+// Put villager _name (body and data at one spot, else "Database mismatch") _dx, _dy px from the player, for the name tag run.
+function mp_lab_npc_put(_name, _dx, _dy) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    var _obj = npc_id_to_gm_obj_id(string_to_npc_id(_name));
+    if !instance_exists(_obj) { return "not here"; }
+    _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + _dx, obj_ari.y + _dy));
+    with (_obj) { x = obj_ari.x + _dx; y = obj_ari.y + _dy; }
+    _n.brain.ticks_until_run = 1000000; // stays where it stands
+    instance_find(_obj, 0).fsm.change_state(NpcState.Default);
+    return "put";
 }
 
 // Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
@@ -1619,6 +1646,21 @@ function mp_lab_fly(_name, _fx, _fy) {
     _inst.setup(List(new LiveItem(string_to_item_id(_name))));
     return [obj_ari.x, obj_ari.y, _fx, _fy];
 }
+// Own pet and partner pet puppets in this room: place, look and the day plan (pets559).
+function mp_lab_pets() {
+    var _out = { loc: CURRENT_LOCATION_ID, clk: CLOCK.time, own: undefined, plan: undefined, puppets: [] };
+    if PET != undefined && PET.unlocked() { _out.plan = [PET.variant, PET.location_id, PET.management, PET.job_active, PET.has_been_pat, PET.has_eaten]; }
+    with obj_pet { _out.own = [round(self.x), round(self.y), self.visible]; }
+    with obj_mp_pet { array_push(_out.puppets, [round(self.x), round(self.y), self.visible, self.mp_pet.variant, self.mp_peer]); }
+    return _out;
+}
+
+// Put the own pet on a spot (both games' pets on one native spot: bed, dish, job post, door).
+function mp_lab_pet_put(_x, _y) {
+    with obj_pet { self.x = _x; self.y = _y; }
+    return mp_lab_pets();
+}
+
 function mp_lab_clock_stop(_stop, _set = undefined) {
     CLOCK.time_stopped = bool(_stop); // a long test round must not run into the 2 am day end
     if (_set != undefined) { CLOCK.time = int64(_set); }
@@ -1752,6 +1794,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_items", mp_lab_items, { description: "loose items in the room" });
         mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
+        mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
+        mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_off", mp_lab_npc_off, { description: "npc sync: switch it off like after repeated errors, returns nsy" });
@@ -1809,6 +1853,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
         mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
         mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
+        mmapi_debug_register_fn("mp_lab_pets", mp_lab_pets, { description: "own pet, its day plan and the partner pet puppets here" });
+        mmapi_debug_register_fn("mp_lab_pet_put", mp_lab_pet_put, { description: "put the own pet on a spot" });
         mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });

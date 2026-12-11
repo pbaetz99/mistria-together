@@ -6,6 +6,18 @@ Diese Anleitung führt dich mit einem einzigen Beispiel durch alles: **Dein erst
 
 So liest du sie: Kapitel 0 bis 2 machst du der Reihe nach. Danach kannst du springen. Jedes Kapitel endet mit "So erkennst du, dass es geklappt hat" und "Typische Fehler". Meldungen des Baukastens stehen hier genau so, wie du sie auf dem Bildschirm siehst.
 
+### Studio im Browser
+
+`python werkzeuge/baukasten.py studio <Arbeitsordner>` öffnet den gewählten Arbeitsordner im lokalen Browser. Die Übersicht
+zeigt Karten, Gesprächsdateien und Szenen. „Arbeitsordner prüfen“ verwendet die Prüfregeln des Baukastens. Unter „Baustein
+anlegen“ legst du einen Eintrag aus einer vorhandenen Vorlage an. „Paket bauen“ legt die gebauten Dateien in `_bau/paket` ab.
+Mit „Weitergabe-ZIP erstellen“ kannst du das geprüfte Paket anschließend aus dem Studio herunterladen. Mit Strg+C beendest
+du das Studio im Terminal.
+
+Unter „Quelldateien bearbeiten“ öffnest du die Paketbeschreibung, TOML-Tabellen, Dialoge und Szenentexte. „Speichern und
+prüfen“ schreibt die Datei und zeigt die Prüfmeldungen an. Wenn du dieselbe Datei inzwischen außerhalb des Studios geändert
+hast, bleibt dein Entwurf im Formular. Lade die aktuelle Datei neu, bevor du beide Änderungen zusammenführst.
+
 Inhalt
 
 0. Das Wichtigste vorweg

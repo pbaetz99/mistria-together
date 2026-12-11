@@ -32,6 +32,8 @@ row_ext_test           = "Extension (test)"
 row_port               = "Port"
 row_interval           = "Sync interval"
 row_title_art          = "Custom title screen"
+row_news_popup         = "Show \"What's new\" after updates"
+row_diag               = "Send diagnostic reports"
 # Test lab only
 row_instance           = "Instance"
 row_sync_world         = "Sync world (Join)"
@@ -57,6 +59,7 @@ note_ext_test_missing  = "Needs the extension package (see the guide)."
 note_steam_locked      = "Address and port are not used over Steam."
 # Under "Custom title screen"
 note_title_art         = "Splash and artwork. Applies next time the title opens."
+note_diag              = "Error reports go to the host's PC to help fix bugs."
 
 # Value of a row that Play over Steam turns off (address, port)
 value_via_steam        = "via Steam"
@@ -110,8 +113,8 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "What's new in {}"
-news_for               = "5.5.8"
-news_text              = "- You each earn your own hearts.\n- Update progress shows in game.\n- Animals stay where you set them.\n- Animals on toys match for both.\n- Fish traps and pause fixed."
+news_for               = "5.5.9"
+news_text              = "- Both pets show side by side.\n- Steam invites need a click on Join.\n- Hover a villager to see their name.\n- New Co-op settings for reports and news.\n- Crash when a barn is removed fixed."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"

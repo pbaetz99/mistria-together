@@ -4,6 +4,7 @@
 // receiver resolves the art using a separate Pet that has no game instance.
 #macro MP_PET_PAT_REACH 56
 #macro MP_PET_PAT_RETRY_MS 1000
+#macro MP_PET_APART 20 // px: about one pet body
 
 function mp_pet_room_ok() {
     if !instance_exists(obj_ari) || CURRENT_LOCATION_ID == LocationId.Dungeon { return false; }
@@ -32,6 +33,22 @@ function mp_pet_packet_ok(_p, _di) {
         && is_real(_p[$ "cd"]) && _p.cd >= 0 && _p.cd <= 3 && floor(_p.cd) == _p.cd
         && is_real(_p[$ "x"]) && abs(_p.x) < 1000000 && is_real(_p[$ "y"]) && abs(_p.y) < 1000000
         && is_real(_p[$ "f"]) && _p.f >= 0 && _p.f < 1000;
+}
+
+// Both games put their pet on the same native spot (bed, dish, job post, farm door: obj_pet.gml default_initialization),
+// so the partner's pet would stand inside the own one: it steps aside, the own pet keeps the spot the game gave it.
+function mp_pet_apart(_x, _y, _ox, _oy) {
+    if point_distance(_x, _y, _ox, _oy) >= MP_PET_APART { return _x; }
+    return _x >= _ox ? _ox + MP_PET_APART : _ox - MP_PET_APART;
+}
+
+// The world copy sets the clock (MpWorld mp_world_apply); the pet's day plan still holds the time her own save was left at.
+// Forward the game's tick catches up itself (Game.gml pet_update_at_time, job rewards included); backward it never does
+// (a save left at night keeps the pet indoors all day): plan it for the new time as loading does (LoadGame.gml:447).
+function mp_pet_retime() {
+    if PET != undefined && PET.unlocked() && time_to_pet_management(CLOCK.time) < PET.management {
+        PET.deserialize(PET.serialize(), CLOCK.time);
+    }
 }
 
 function mp_pet_clear() {
@@ -77,7 +94,7 @@ function mp_pet_pat_matches(_ev, _peer, _room, _interior, _day, _x, _y) {
     if (!is_struct(_peer) || _ev[$ "day"] != _day || _peer[$ "location_id"] != _room
         || _ev[$ "loc"] != _room || (_ev[$ "di"] ?? -1) != _interior || (_peer[$ "di"] ?? -1) != _interior
         || !is_real(_peer[$ "x"]) || !is_real(_peer[$ "y"])) { return false; }
-    return point_distance(_peer.x, _peer.y, _x, _y) <= MP_PET_PAT_REACH;
+    return point_distance(_peer.x, _peer.y, _x, _y) <= MP_PET_PAT_REACH + MP_PET_APART; // her puppet may stand aside (mp_pet_apart)
 }
 
 function mp_pet_on_pat(_ev, _pid) {
