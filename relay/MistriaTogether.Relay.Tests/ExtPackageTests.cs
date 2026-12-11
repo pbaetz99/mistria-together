@@ -146,6 +146,50 @@ public sealed class ExtPackageTests : IDisposable
     }
 
     [Fact]
+    public async Task APackageTheBaukastenBuiltIsNotOursEvenWithTheSameName()
+    {
+        PutZip("slice1"); // the Baukasten's default name is the shipped one's
+        var theirs = PutInstalled("slice1", salt: 9);
+        File.WriteAllText(Path.Combine(ExtDir, "BAUKASTEN.txt"), "Erweiterung slice1, Fassung 3");
+        theirs = UpdateBundle.ModTreeOfFolder(ExtDir);
+        PutPin();
+
+        Assert.Equal(ExtResult.Foreign, await Pkg().SyncAsync(default));
+
+        Assert.Equal(theirs, UpdateBundle.ModTreeOfFolder(ExtDir));
+        Assert.Equal(0, _rig.Momi.Runs);
+    }
+
+    [Fact]
+    public async Task TheRealShippedPackageIsAcceptedAsItIs()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "mod-ext", "manifest.json")))
+            root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(Zip)!);
+        ZipFile.CreateFromDirectory(Path.Combine(root!, "mod-ext"), Zip);
+        PutPin();
+
+        Assert.Equal(ExtResult.Installed, await Pkg().SyncAsync(default));
+        Assert.Equal(UpdateBundle.ModTreeOfFolder(Path.Combine(root!, "mod-ext")), UpdateBundle.ModTreeOfFolder(ExtDir));
+    }
+
+    [Theory]
+    [InlineData("MOMI download failed: no route", ExtResult.NoNetwork)]
+    [InlineData("MOMI download does not match its checksum; not run", ExtResult.Failed)]
+    public async Task ADownloadThatIsNoNetworkWaitsAnyOtherProblemIsAFailedTry(string problem, ExtResult expected)
+    {
+        PutZip();
+        PutPin();
+        _rig.Momi.Ready = false;
+        _rig.Momi.DownloadResult = problem;
+
+        Assert.Equal(expected, await Pkg().SyncAsync(default));
+        Assert.False(Directory.Exists(ExtDir));
+    }
+
+    [Fact]
     public async Task AFolderWithoutHeaderIsNotOursEither()
     {
         PutZip();
