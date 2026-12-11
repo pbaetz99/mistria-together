@@ -1823,6 +1823,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
         mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
+        mmapi_debug_register_fn("mp_lab_load_nth", mp_lab_load_nth, { description: "title, then force-load the i-th newest save" });
         mmapi_debug_register_fn("mp_lab_drop", mp_lab_drop, { description: "drop items at the player's feet" });
         mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
         mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
