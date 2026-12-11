@@ -40,3 +40,31 @@ test('other flags stay as they are', () => {
     assert.equal(g.mp_pause_next(1, true, false, false).status, 1 | MENU);
     assert.equal(g.mp_pause_next(1 | MENU, false, true, false).status, 1);
 });
+
+test('the error release keeps a pause owned by the joiner\'s open menu', () => {
+    const state = {
+        global: { mp_pz_held: true },
+        PAUSE_STATUS: MENU,
+        PauseStatus: { MENU },
+        remove_flag: (value, flag) => value & ~flag,
+        mp_pause_own_menu: () => true,
+    };
+    const release = load(path.join(__dirname, '../../mod/gml/MpPause.gml'), state, ['mp_pause_release']);
+    release.mp_pause_release();
+    assert.equal(state.global.mp_pz_held, false);
+    assert.equal(release.PAUSE_STATUS, MENU);
+});
+
+test('the error release removes the host pause when the joiner has no pausing menu', () => {
+    const state = {
+        global: { mp_pz_held: true },
+        PAUSE_STATUS: MENU,
+        PauseStatus: { MENU },
+        remove_flag: (value, flag) => value & ~flag,
+        mp_pause_own_menu: () => false,
+    };
+    const release = load(path.join(__dirname, '../../mod/gml/MpPause.gml'), state, ['mp_pause_release']);
+    release.mp_pause_release();
+    assert.equal(state.global.mp_pz_held, false);
+    assert.equal(release.PAUSE_STATUS, 0);
+});
