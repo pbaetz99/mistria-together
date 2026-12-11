@@ -247,11 +247,32 @@ function mt_toggle_ext_test() {
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
-// Diag reports on (config key diag_reports, default true): MpDiag.gml. No menu row.
+// Diag reports on (config key diag_reports, default true): MpDiag.gml; the relay reads it from the control file.
 function mt_diag_enabled() {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
     return (_rt[$ "diag_reports"] != false);
+}
+
+function mt_toggle_diag() {
+    var _rt = __mt_runtime();
+    _rt.diag_reports        = !mt_diag_enabled();
+    _rt.config.diag_reports = _rt.diag_reports;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// "What's new" window once per version (config key news_popup, MpTitle.gml); the Co-op menu row "What's new" stays either way.
+function mt_news_popup_enabled() {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    return (_rt[$ "news_popup"] != false);
+}
+
+function mt_toggle_news_popup() {
+    var _rt = __mt_runtime();
+    _rt.news_popup        = !mt_news_popup_enabled();
+    _rt.config.news_popup = _rt.news_popup;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
 function mt_apply_interval(_text) {
@@ -986,6 +1007,9 @@ function mt_open_category() {
     mt_interval_row(_menu);
     mt_checkbox_row(_menu, "row_title_art", mt_title_art_enabled, mt_toggle_title_art);
     _menu.element(ANCHOR.wrap_for_local(mt_str("note_title_art")), MT_NOTE_ROW, false);
+    mt_checkbox_row(_menu, "row_news_popup", mt_news_popup_enabled, mt_toggle_news_popup);
+    mt_checkbox_row(_menu, "row_diag", mt_diag_enabled, mt_toggle_diag);
+    _menu.element(ANCHOR.wrap_for_local(mt_str("note_diag")), MT_NOTE_ROW, false);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
     if (_rt.lab) {
         mt_instance_row(_menu);
