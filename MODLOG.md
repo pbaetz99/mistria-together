@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
+
+Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
+- Spike S1 (Labor 5, MOMI 0.18): MOMI liest einen Ordner `_pkg/MistriaTogetherExt` im Mod auch ohne `manifest.json` mit und baut dessen Animationen und TOML in den Mod ein (33 TOML-, 23 Animationszeilen mehr). Ein Zip dort übergeht es, das Log ist gleich. Darum fährt das Paket als `mod/_pkg/MistriaTogetherExt.zip` im Bündel mit (nicht als Ordner mit `manifest.pkg.json`).
+- Relay: `ExtPackage` (neu) packt das Zip nach dem Neustart neben den Mod (`mods/MistriaTogetherExt`), sobald das Spiel 20 s zu ist: Zip streng geprüft, Sicherung, Umbenennen, MOMI mit dem Pin des letzten fertigen Einbaus, Journal `update/ext.json`, Rückweg und Wiederaufnahme nach Absturz. Fremdes Paket (andere Kennung oder vom Baukasten gebaut, `BAUKASTEN.txt`) bleibt unberührt; Marke `update/no-ext` (Setup -NoExt) schaltet es ab.
+- Relay: `Running()` zählt nur ein Spiel, das aus dem gefundenen Spielordner läuft (Links aufgelöst); gleiche Änderung für Steam (`SteamSetup`). Ein Laborspiel hält die Update-Tür nicht mehr zu.
+- Werkzeuge: `publish-update.sh` packt das Zip; `--out` verbraucht keine Nummer mehr. `deploy.sh --prod` baut das Paket standardmäßig ein (`--no-ext`). `Setup.ps1`/`setup.sh`: Paket standardmäßig, `-NoExt`/`--no-ext`, `-Ext` ohne Wirkung. LIES-MICH und ANLEITUNG neu.
+- Prüfung: gmlcheck grün, Build 0 Warnungen, Tests 760 + 18 grün, Baukasten-Selbsttest 172/0. Bündel mit `--out` gebaut und mit dem eingebauten Schlüssel geprüft (seq 18, 54 Dateien, Zip-Hash stimmt). Labor: nur MOMI-Läufe (Mod plus entpacktes Paket: beide eingebaut). Nicht geprüft: Installation durch ein echtes 5.5.3-Relay (Windows, VM S8), Spielstart mit Paket. Review: code-reviewer und security-reviewer, alle HOCH/MITTEL behoben.
+
 ## 10.12.2026 – 5.5.4 Hotfix (Zweig hotfix/5.5.4 ab release/5.5 85bec15)
 
 Nur zwei Live-Funde vom Abend des 10.12. (Host-relay.log), per cherry-pick von stab/5.5 (c9c04e8, 4bcb70a), MODLOG-Konflikte: Release-Seite behalten, Einträge hier:
