@@ -24,7 +24,9 @@ function world() {
         idx: 7, animation: 'walk', cardinality: 2, instance: inst, is_home: () => false,
         set_cardinality(c) { this.cardinality = c; }, prototype: { animations: { contains_key: (a) => ['walk', 'idle', 'eat'].includes(a) } },
     };
-    return { fsm, inst, cow, buildings: list([{ top_left_x: 8, top_left_y: 12, stable: { stalls: list([cow]) } }]) };
+    const toy = { animal_count: 0, cardinal_index: 0, top_left_x: 10, top_left_y: 20, prototype: { animal_toy: { active_animation: 'swing' }, cardinal_data: [{ sprite: 'rest' }] },
+        renderer: { image_index: 0, image_speed: 1, sprite: 'rest', set_sprite(s) { this.sprite = s; } } };
+    return { toy, fsm, inst, cow, buildings: list([{ top_left_x: 8, top_left_y: 12, stable: { stalls: list([cow]) } }]) };
 }
 
 function game(w, role) {
@@ -40,13 +42,14 @@ function game(w, role) {
         get_buildings: () => w.buildings, mp_local_only: () => false,
         mp_is_host: () => role === 'host', mt_role: () => role,
         __mt_runtime: () => g.rt, current_time: () => g.now,
-        global: { mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_animal_pose_off: undefined, mp_animal_pose_lt: undefined, mp_animal_pose_st: undefined, mp_animal_held: {}, mp_animal_dropped: {}, mp_world_adopted: true,
+        global: { mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_animal_pose_off: undefined, mp_animal_pose_lt: undefined, mp_animal_pose_st: undefined, mp_animal_held: {}, mp_animal_dropped: {}, mp_animal_toys: {}, mp_world_adopted: true,
             mp_partner: { location_id: 3, di: -1, whost: role === 'join' } },
     }, ['mp_animal_pose_valid', 'mp_animal_pose_out', 'mp_animal_pose_local_ai', 'mp_animal_pose_local_action',
         'mp_animal_pose_remote_step', 'mp_animal_pose_lock', 'mp_animal_pose_unlock', 'mp_animal_pose_drop', 'mp_animal_pose_release',
-        'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop']);
+        'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop', 'mp_animal_toys_show']);
     g.rt = {};
     g.events = [];
+    g.GRID = { try_node_index_for_cell: (x, y) => (x === 10 && y === 20) ? 0 : undefined, node_parent: [w.toy] };
     g.now = 1000;
     return g;
 }
@@ -194,4 +197,26 @@ test('the host puts the animal where she set it down, and ignores a bad or late 
     w.fsm.state = State.Held;
     host.mp_apply_animal_drop({ ...ev, x: 10 });
     assert.equal(w.inst.x, 300, 'he holds it himself');
+});
+
+test('a toy the host\'s animal plays on swings on the joiner\'s screen on his frame, and rests when he leaves it', () => {
+    const w = world();
+    const host = game(w, 'host');
+    w.fsm.state = State.UsingToy;
+    w.fsm.current_state = () => ({ toy: w.toy });
+    w.toy.renderer.image_index = 3.6;
+    const out = plain(host.mp_animal_pose_out());
+    assert.deepEqual([out.p[0].tx, out.p[0].ty, out.p[0].ti], [10, 20, 3]);
+
+    const join = game(w, 'join');
+    const peer = join.global.mp_partner;
+    peer.anp = { t: 1, p: out.p };
+    join.mp_animal_pose_read(peer);
+    join.now = 1300;
+    join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.renderer.image_index, w.toy.renderer.image_speed, w.toy.animal_count], ['swing', 3, 0, 1]);
+    peer.anp = { t: 2, p: [{ ...out.p[0], tx: undefined, ty: undefined, ti: undefined }] };
+    join.now = 1500; join.mp_animal_pose_read(peer);
+    join.now = 1800; join.mp_animal_pose_frame();
+    assert.deepEqual([w.toy.renderer.sprite, w.toy.renderer.image_speed, w.toy.animal_count], ['rest', 1, 0]);
 });
