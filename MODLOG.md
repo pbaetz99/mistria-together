@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.4 live (Update seq 18, Zweig release/5.5 6c2b0d7)
+
+Live 11.12.2026 13:14 bis 13:40: Sicherung saves, mod_data, Bündel seq 17 und Relay-Binär unter `~/.local/share/MistriaMultiplayer/backups/vor-5.5.4-20261210-2158`; `tools/deploy.sh --prod` (Mod 5.5.4, 1 mod installed); `tools/publish-update.sh` seq 18, ID be0983e9…9106, 51 Dateien; Dienst `mistria-relay` auf neues `mt-relay` (alt als `mistria-relay-svc.5.5.3.bak`), läuft; `UPDATE_SEQ=18 tools/package.sh upload`. Ein lokal am 10.12. 23:46 gebautes Paket (seq 18, nicht hochgeladen, nicht veröffentlicht) wurde dabei überschrieben. Rückweg: Bündel seq 17 und Relay aus der Sicherung, Mod aus 85bec15 per deploy; sie kommt nur mit seq >= 19 zurück. Nächstes Bündel: seq 19 (5.5.5).
+
 ## 10.12.2026 – 5.5.4 Hotfix (Zweig hotfix/5.5.4 ab release/5.5 85bec15)
 
 Nur zwei Live-Funde vom Abend des 10.12. (Host-relay.log), per cherry-pick von stab/5.5 (c9c04e8, 4bcb70a), MODLOG-Konflikte: Release-Seite behalten, Einträge hier:
