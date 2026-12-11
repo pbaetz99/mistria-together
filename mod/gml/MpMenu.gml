@@ -973,6 +973,8 @@ function mt_open_category() {
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), MT_NOTE_ROW, false);
         mt_checkbox_row(_menu, "row_chests_anywhere", mt_rule_chests_anywhere, mt_toggle_chests_anywhere, _role == "host");
     }
+    // Under every host rule row (the joiner's rows are locked); a later host rule (chests anywhere) goes inside the block above.
+    if (_role == "join") { _menu.element(ANCHOR.wrap_for_local(mt_str("lobby_rules_locked")), MT_NOTE_ROW, false); }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);
     }

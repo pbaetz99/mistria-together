@@ -1290,6 +1290,12 @@ function mp_lab_clk_frame(_c, _dt_us) {
     else { _c.fmax = max(_c.fmax, _d); }
 }
 
+// W13: the pause state of this player and what the partner says (MpPause.gml).
+function mp_lab_pause() {
+    var _p = global[$ "mp_partner"];
+    return { ps: PAUSE_STATUS, held: global[$ "mp_pz_held"] == true, host_menu: mp_pause_host_menu(), partner_pz: is_struct(_p) ? _p[$ "pz"] : undefined, kind: mp_indicator_kind(), clk: CLOCK.time, stopped: CLOCK[$ "time_stopped"] };
+}
+
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
 // Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
 // max cost of each periodic job (mp_job_done names) since the previous call.
@@ -1708,6 +1714,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
+        mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
         mmapi_debug_register_fn("mp_lab_diag", mp_lab_diag, { description: "diag report state" });
