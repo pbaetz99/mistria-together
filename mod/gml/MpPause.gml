@@ -1,0 +1,50 @@
+// Pause in co-op. Rule: the host's Esc menu (the journal book: Esc, inventory, map) pauses the game for both; her own menus
+// pause nothing shared (her clock follows the host's, MpManager.gml, and nothing of hers is sent). The host sends `pz` in his state
+// while the book is open; the joiner sets the game's own menu pause while it is, so her world and her figure stop as in his
+// game, and the HUD dot says why ("pause", MpPresence.gml). Shops, chests and popups of the host pause only himself, as before.
+// shortcut: her own menu still stops her local figure (the game ties the figure to PAUSE_STATUS, so it cannot be lifted without
+// letting her walk in the book); revisit if players ask for a world that keeps running behind her menu.
+
+// Host: his Esc menu is open (not during a scene, which has its own pause).
+function mp_pause_host_menu() {
+    return mt_role() == "host" && ANCHOR.get_menu(Menu.Journal) != undefined && !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
+}
+
+// The partner's state is the host's and says he paused.
+function mp_pause_host_says(_p) {
+    return is_struct(_p) && _p[$ "whost"] == true && _p[$ "pz"] == true;
+}
+
+// The pause status the joiner should have: _want = the host is paused, _held = we set the menu flag earlier, _own = a menu of hers
+// pauses by itself. Pure; returns { status, held }.
+function mp_pause_next(_status, _want, _held, _own) {
+    if (_want) { return { status: set_flag(_status, PauseStatus.MENU), held: true }; }
+    if (!_held) { return { status: _status, held: false }; }
+    return { status: _own ? _status : remove_flag(_status, PauseStatus.MENU), held: false };
+}
+
+// One of her open menus pauses the game by itself.
+function mp_pause_own_menu() {
+    for (var _i = 0; _i < ANCHOR.open_menus.count(); _i++) {
+        if (ANCHOR.open_menus.get(_i).data.pause == PauseStatus.MENU) { return true; }
+    }
+    return false;
+}
+
+// The host is paused and she should stand still with him: connected, in the world, not in a scene, not at the end of the day.
+function mp_pause_wanted() {
+    if (mt_role() != "join" || !instance_exists(obj_ari) || !is_world_room(room())) { return false; }
+    if (!mp_pause_host_says(global[$ "mp_partner"]) || mp_presence_state().cur != 1) { return false; }
+    return !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE) && ANCHOR.get_menu(Menu.Eod) == undefined && !mp_asleep();
+}
+
+// Every frame, also with the role off (the flag must go then). Joiner: follows the host's pause. Cheap when nothing is held.
+function mp_pause_tick() {
+    var _held = global[$ "mp_pz_held"] == true;
+    if (!_held && mt_role() != "join") { return; }
+    var _want = mp_pause_wanted();
+    if (!_want && !_held) { return; }
+    var _r = mp_pause_next(PAUSE_STATUS, _want, _held, _held && !_want && mp_pause_own_menu());
+    PAUSE_STATUS = _r.status;
+    global.mp_pz_held = _r.held;
+}
