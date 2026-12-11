@@ -42,9 +42,16 @@ fi
 # des Hosts). Ein --out-Testbündel geht an niemanden und braucht den Beleg nicht.
 if [[ -z "$OUT" ]]; then
   STATE="$(ls -1 "$MP_DIR/diag_reports/"*-joiner-relay_state*.json 2>/dev/null | LC_ALL=C sort | tail -n 1 || true)"
-  [[ -n "$STATE" ]] && python3 -I -c 'import json,sys;sys.exit(0 if str(json.load(open(sys.argv[1])).get("sum","")).startswith("exe=new ") else 1)' "$STATE" \
-    || die "Schritt A: kein Beleg, dass ihr Relay schon mt-relay.exe ist (${STATE:-kein relay_state-Bericht in $MP_DIR/diag_reports}). Einmal verbinden, Diagnose an lassen, dann erneut."
-  echo "Schritt A: ihr Relay meldete zuletzt mt-relay.exe ($(basename "$STATE"))."
+  # Second proof (12.12.2026: her relay sent no relay_state): the host relay logs "Partner: ... relay seq N (V), ..." on every join.
+  # A relay from 5.5.8 on only exists under the new names (Setup 5.5.8 and every later bundle ship only mt-relay*.exe).
+  HELLO="$(grep -a 'Partner: .*relay seq [0-9]* (' "$MP_DIR/relay.log" 2>/dev/null | tail -n 1 || true)"
+  if [[ -n "$STATE" ]] && python3 -I -c 'import json,sys;sys.exit(0 if str(json.load(open(sys.argv[1])).get("sum","")).startswith("exe=new ") else 1)' "$STATE"; then
+    echo "Schritt A: ihr Relay meldete zuletzt mt-relay.exe ($(basename "$STATE"))."
+  elif [[ -n "$HELLO" ]] && python3 -I -c 'import re,sys;m=re.search(r"relay seq \d+ \((\d+)\.(\d+)\.(\d+)",sys.argv[1]);sys.exit(0 if m and tuple(map(int,m.groups()))>=(5,5,8) else 1)' "$HELLO"; then
+    echo "Schritt A: ihr Relay meldete sich zuletzt als ab 5.5.8 (${HELLO##*Partner: })."
+  else
+    die "Schritt A: kein Beleg, dass ihr Relay schon mt-relay.exe ist (${STATE:-kein relay_state-Bericht}; letzte Partnermeldung: ${HELLO:-keine}). Einmal verbinden, dann erneut."
+  fi
 fi
 git -C "$ROOT" ls-files --error-unmatch relay/MistriaTogether.Relay/Update/update-public.key >/dev/null 2>&1 \
   || die "update-public.key ist nicht eingecheckt (tools/publish-update.sh --init, dann einchecken)"
