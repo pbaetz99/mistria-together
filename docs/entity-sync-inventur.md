@@ -20,7 +20,7 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Tiere draußen: Laufen, Standort, Weide | **nein** | jede Seite lässt ihre Tiere lokal laufen (`obj_player_animal`, Zufallsbewegung in `AnimalFsm.gml`); nur Streicheln und Fressen reisen. Lücke bewusst offen, siehe unten |
 | Tierprodukte (Eier, Milch) im Stall | teil | liegen als Bodenstapel im Stall-Raster (`MpWorld.gml:16` Weltkopie, Aufheben über `ipk`, `MpItems.gml:107`); Entstehung läuft auf dem Host im Tageswechsel |
 | Brut, Brutkasten (`obj_incubator`, `Stable.incubating_fetuses`) | teil | Embryo und Geburt entstehen im Host-Tageswechsel, Geburt kommt als `p_an`; der Brutkasten-Zustand selbst kommt nur mit der Tageskopie, keine Zwischenmeldung. Nicht im Labor geprüft |
-| Haustier (Katze/Hund, `PET`, `obj_pet`) | nein auf 5.5 | portiert port555 (nicht Teil dieses Auftrags) |
+| Haustier (Katze/Hund, `PET`, `obj_pet`) | teilweise auf 5.5.6 | `port555` zeigt das Partner-Haustier (`MpPet.gml`, `obj_mp_pet.gml`) und leitet Streicheln an den Besitzer (`pet_pat`). Das Tier selbst bleibt je Speicherstand lokal; Füttern der Partnerin ist auf 5.5.6 nicht portiert |
 | Reittier der Partnerin sichtbar | nein | der Geist (`obj_mp_ghost.gml`) kennt keinen Reitzustand; nur Ansicht, kein Spielwert |
 | Tierfeste, Festtiere | teil | Festtier-Stufe in `p_as`; Fest selbst ist PROD 1 (P2) |
 | Wildtiere/NPA (`obj_npa`, Vögel, Katzen im Dorf) | nein | rein Schmuck, kein Spielwert, eigene Zufallsbewegung |
@@ -77,6 +77,6 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 
 - **Tiere draußen laufen lassen (gleicher Standort auf beiden Seiten).** Größte sichtbare Lücke bei Tieren, aber nur ein Host-Positionsstrom mit abgeschaltetem Lokalverhalten auf der Joinerin löst sie; das braucht Eingriffe in `AnimalFsm`, einen eigenen Takt (bis etwa 20 Tiere) und lange Laborläufe gegen Ruckeln. Ohne PROD-1-Netz (Takt, Platz im Paket) zu teuer für 5.5; für 1.0 vorgemerkt.
 - Brutkasten-Zwischenstand (nur Tageskopie), Reitzustand der Partnerin, Wettereffekte in Echtzeit: kein Spielwert, nicht angefasst.
-- Haustier auf 5.5: Aufgabe von port555.
+- Haustierfütterung auf 5.5.6 fehlt noch. Die separate Fütterungs-Implementierung liegt auf PROD1 (`d947fdd`), das pausiert bleibt; für einen 5.5-Port muss der per-Speicherstand-Quittungsweg gegen `mmapi_modsave` geprüft werden.
 - Beim Beitritt gehen Museumsbelohnungen für Sätze, die schon vor dem Beitritt fertig waren, nicht nach; und was in einer Zeit ohne Verbindung fertig wurde, auch nicht (Weltkopie übernimmt nur den Stand). Absichtlich nicht mit Rückwirkung vergeben, damit kein neuer Beitritt einen Stapel Kisten auslöst; zur Entscheidung des Nutzers.
 - Gleichzeitiges Leeren (Host plus Joinerin) im echten Spiel noch nicht abgenommen; der W9-Kandidat führt die Aktion am Host aus und schützt denselben Fallen-Zustand mit einem einmaligen Claim.
