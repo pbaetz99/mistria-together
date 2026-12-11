@@ -287,6 +287,7 @@ function mp_out_fill(_s) {
     _s.t   = ++global.mp_out_t;
     _s.cal = CALENDAR.time;
     _s.clk = CLOCK.time;
+    _s.ew = mp_eod_reached() ? true : undefined; // we reached the last step of the night: the partner may wake with us (MpDay.gml)
     struct_remove(_s, "pf");
     var _pf = mp_perf_due();
     if _pf != undefined { _s.pf = _pf; }
@@ -406,7 +407,7 @@ function mp_write_state() {
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
     var _bond = global.mp_bond;
-    var _sig = mp_sig_of(["sleep", mp_asleep(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined]);
+    var _sig = mp_sig_of(["sleep", mp_asleep(), mp_eod_reached(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined]);
     if mp_out_due(_sig) < 0 { return; }
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];

@@ -65,6 +65,7 @@ function mp_partner_lets_day_end() {
 function mp_sleep_gate_tick() {
     var _eod = ANCHOR.get_menu(Menu.Eod);
     if _eod == undefined { global.mp_sleep_locked = false; global.mp_sleep_label = undefined; return; }
+    mp_eod_hold_tick(_eod);
     var _btn = _eod[$ "next_day_button"];
     if _btn == undefined { return; }
     if mp_partner_lets_day_end() {
@@ -80,6 +81,51 @@ function mp_sleep_gate_tick() {
     global.mp_sleep_locked = true;
     global.mp_sleep_label  = _btn.text_label.text;
     _btn.text_label.set_text(mt_tr("eod_waiting", [mt_partner_name()]));
+}
+
+// Wake together: each game's end-of-day chain ends in EodMenu.end_sequence (new_day, save, wake up), but the chains differ in
+// length (the host plays the renown sequence for what he sold, a rename popup takes as long as it takes). Whoever is early waits
+// on the black screen until the partner reached the same step ("ew" in the state), at most MP_EOD_HOLD_MS.
+#macro MP_EOD_HOLD_MS 180000
+
+function mp_eod_must_wait(_peer, _day, _waited) {
+    if _waited >= MP_EOD_HOLD_MS { return false; }
+    return is_struct(_peer) && _peer[$ "zz"] == true && _peer[$ "cal"] == _day && _peer[$ "ew"] != true;
+}
+
+// We reached the last step of the chain (kept in the state as "ew", MpManager.gml).
+function mp_eod_reached() {
+    var _m = ANCHOR.get_menu(Menu.Eod);
+    return _m != undefined && _m[$ "mp_end_at"] != undefined;
+}
+
+// Replaces end_sequence of the end-of-day menu (self = the menu).
+function mp_eod_end_hook() {
+    self.mp_end_at = current_time();
+    if mt_role() == "off" || !mp_partner_connected() || !mp_eod_must_wait(global.mp_partner, CALENDAR.time, 0) {
+        self.mp_end_orig();
+        return;
+    }
+    show_debug_message("[MT] night: at the end of the sequence, waiting for the partner");
+    var _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
+    ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
+    self.mp_end_canvas = _c;
+}
+
+// Every frame on the end-of-day screen: install the hook once, release the wait.
+function mp_eod_hold_tick(_eod) {
+    if _eod[$ "mp_end_orig"] == undefined {
+        _eod.mp_end_orig = _eod.end_sequence;
+        _eod.end_sequence = method(_eod, mp_eod_end_hook);
+    }
+    var _c = _eod[$ "mp_end_canvas"];
+    if _c == undefined { return; }
+    var _waited = current_time() - _eod.mp_end_at;
+    if mt_role() != "off" && mp_partner_connected() && mp_eod_must_wait(global.mp_partner, CALENDAR.time, _waited) { return; }
+    _eod.mp_end_canvas = undefined;
+    show_debug_message("[MT] night: both at the end of the sequence after " + string(_waited) + " ms");
+    ANCHOR.free_node(_c);
+    _eod.mp_end_orig();
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
