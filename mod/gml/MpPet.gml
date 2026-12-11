@@ -27,7 +27,7 @@ function mp_pet_packet() {
 
 function mp_pet_packet_ok(_p, _di) {
     if !is_struct(_p) { return false; }
-    return _p[$ "di"] == _di && is_bool(_p[$ "h"]) && is_string(_p[$ "v"]) && is_string(_p[$ "an"])
+    return _p[$ "di"] == _di && typeof(_p[$ "h"]) == "bool" && is_string(_p[$ "v"]) && is_string(_p[$ "an"])
         && is_real(_p[$ "cd"]) && _p.cd >= 0 && _p.cd <= 3 && floor(_p.cd) == _p.cd
         && is_real(_p[$ "x"]) && abs(_p.x) < 1000000 && is_real(_p[$ "y"]) && abs(_p.y) < 1000000
         && is_real(_p[$ "f"]) && _p.f >= 0 && _p.f < 1000;
