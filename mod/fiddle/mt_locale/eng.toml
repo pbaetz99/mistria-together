@@ -125,9 +125,10 @@ quest_loot             = "{} finished a quest. You get the rewards too!"
 museum_loot            = "{} completed a museum set. You get the reward too!"
 
 # The joiner asks the host to collect the shared beach fish trap.
-fish_trap_wait          = "Asking the host to collect the fish trap..."
+fish_trap_wait          = "Asking the host to use the fish trap..."
 fish_trap_done          = "The host collected the fish trap."
-fish_trap_not_ready     = "The fish trap is no longer ready."
+fish_trap_baited        = "The host set the fish trap."
+fish_trap_not_ready     = "The fish trap cannot be used right now."
 
 # Toasts when the other player takes on, moves on or finishes a shared quest ({} = their name, then the quest's name)
 quest_partner_start    = "{} took on a quest: {}"
