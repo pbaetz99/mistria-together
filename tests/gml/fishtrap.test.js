@@ -5,18 +5,46 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { load } = require('./gml');
 
+const openInteraction = { local_key: 'misc_local/open', callback: () => 'open' };
+const baitInteraction = { local_key: 'misc_local/add_bait', callback: () => 'bait' };
+const otherInteraction = { local_key: 'misc_local/other', callback: () => 'other' };
+const interactions = [openInteraction, baitInteraction, otherInteraction];
+const trap = { interactions: { count: () => interactions.length, get: (i) => interactions[i] } };
 const g = load(path.join(__dirname, '../../mod/gml/MpProgress.gml'), {
     global: { mp_ftrap_open_claim: undefined },
     ItemId: { FishBaitCommon: 11, FishBaitUncommon: 12, FishBaitRare: 13 },
     CALENDAR: { time: 123 },
+    obj_fish_trap: 1,
+    instance_number: () => 1,
+    instance_find: () => trap,
+    method: (_self, fn) => fn,
     FISH_TRAP_RARITY: undefined,
     FISH_TRAP_TIMESTAMP: undefined,
-}, ['mp_prog_ftrap_open_claim', 'mp_prog_ftrap_bait_rarity', 'mp_prog_ftrap_request_bait', 'mp_prog_ftrap_request_ok', 'mp_prog_ftrap_interaction_key']);
+}, ['mp_prog_ftrap_open_claim', 'mp_prog_ftrap_bait_rarity', 'mp_prog_ftrap_request_bait', 'mp_prog_ftrap_request_ok', 'mp_prog_ftrap_interaction_key', 'mp_prog_ftrap_callback', 'mp_prog_ftrap_install']);
 
 test('host routing wraps both fish trap opening and baiting interactions', () => {
     assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/open'), true);
     assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/add_bait'), true);
     assert.equal(g.mp_prog_ftrap_interaction_key('misc_local/unknown'), false);
+});
+
+test('the installer wraps both callbacks once and leaves other interactions alone', () => {
+    const originalOpen = openInteraction.callback;
+    const originalBait = baitInteraction.callback;
+    const originalOther = otherInteraction.callback;
+
+    g.mp_prog_ftrap_install();
+    const wrappedOpen = openInteraction.callback;
+    const wrappedBait = baitInteraction.callback;
+    assert.notEqual(wrappedOpen, originalOpen);
+    assert.notEqual(wrappedBait, originalBait);
+    assert.strictEqual(openInteraction.__mt_ftrap_original, originalOpen);
+    assert.strictEqual(baitInteraction.__mt_ftrap_original, originalBait);
+    assert.strictEqual(otherInteraction.callback, originalOther);
+
+    g.mp_prog_ftrap_install();
+    assert.strictEqual(openInteraction.__mt_ftrap_original, originalOpen);
+    assert.strictEqual(baitInteraction.__mt_ftrap_original, originalBait);
 });
 
 test('one host opens a given fish trap state only once', () => {
