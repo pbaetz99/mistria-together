@@ -47,12 +47,12 @@ function mp_pet_remote(_s) {
     }
 
     var _pid = string(_s[$ "player_id"]);
-    var _ghost = instance_find(obj_mp_pet, 0);
-    if instance_exists(_ghost) && _ghost.mp_peer != _pid {
+    var _ghost = instance_number(obj_mp_pet) > 0 ? instance_find(obj_mp_pet, 0) : undefined; // instance_find gives undefined, and instance_exists(undefined) throws
+    if _ghost != undefined && _ghost.mp_peer != _pid {
         instance_destroy(_ghost);
-        _ghost = noone;
+        _ghost = undefined;
     }
-    if !instance_exists(_ghost) {
+    if _ghost == undefined {
         _ghost = instance_create_depth(_p.x, _p.y, get_instance_depth(_p.y), obj_mp_pet);
         _ghost.mp_peer = _pid;
     }
