@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.6 live (Update seq 20, release/5.5 e5c3c29)
+
+Live 18:59–19:10: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.6-20261211-1859`; `tools/deploy.sh --prod`; `tools/publish-update.sh` seq 20, ID 9501032b…39d2, 63 Dateien, Relay-Tests 760+18; Dienst auf neues Relay (alt `.5.5.5.bak`); `UPDATE_SEQ=20 tools/package.sh upload`. Inhalt: Koop-Paket W1–W13 und Haustier füttern. Labor: tests/lab/runs/2026-12-11-abnahme-556.md und -final-556.md. Offen: Altdateien im Proton-Paket (Freigabe), Hoftiere draußen.
+
 ## 11.12.2026 – 5.5.5 live (Update seq 19, release/5.5 decc59c)
 
 Live 18:33–18:45: Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.5-20261211-1833` (saves, mod_data, Bündel seq 18, Relay); alte dist-Paketordner gelöscht (sie trugen seit 09.12. MpExtDorf.gml, obj_mp_dorf_gate.gml, obj_mp_foreman.gml mit, die MOMI bei Neuinstallation scheitern ließen); `tools/deploy.sh --prod` (Mod + Erweiterung); `tools/publish-update.sh` seq 19, ID c77abcfa…3b3c, 54 Dateien; Dienst auf neues Relay (alt `.5.5.4.bak`); `UPDATE_SEQ=19 tools/package.sh upload`, Proton zeigt seq 19 / 5.5.5. Offen: die drei Altdateien liegen im Proton-Paket noch (Upload führt zusammen, löscht nicht), Papierkorb wartet auf Freigabe des Nutzers. Windows-VM: Update 5.5.4→5.5.5 belegt, Titel/What's new dort nicht (VM-GPU Code 43). Nächstes Bündel: seq 20 (5.5.6).
