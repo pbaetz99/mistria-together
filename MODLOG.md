@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – W10: beide wachen gleichzeitig auf (Zweig fix/w10-wake-555 ab int/5.5.5, Labor 8)
+
+- Ursache: Jedes Spiel läuft nach „Next Day“ seine eigene Kette (Renown-Ablauf, Umbenennen-Fenster, Kalender) bis `EodMenu.end_sequence` (neuer Tag, Speichern, Aufwachen). Der Host spielt wegen seiner Verkäufe den Renown-Ablauf, die Joinerin nicht (ihr Behälter war leer) oder wer die Zusammenfassung überspringt ist früher durch. Das Tor am Knopf („Waiting for …“) gilt nur bis zum Tippen, danach liefen die Ketten ungebremst auseinander.
+- Behoben (`MpDay.gml`): `end_sequence` des Menüs wird beim ersten Bild der Endseite überschrieben (`mp_eod_end_hook`). Wer zuerst am Ketten-Ende ist und dessen Partner noch schläft (zz, gleicher Tag), wartet auf schwarzem Bild mit „Waiting for …“, bis der Partner dasselbe Ende meldet (`ew` im Zustand, `MpManager.gml`) oder schon im neuen Tag ist, höchstens 180 s (`MP_EOD_HOLD_MS`). Ohne Partner, getrennt oder allein läuft es sofort durch. Der Wartebildschirm wird auch freigegeben, wenn das Menü anders schließt.
+- Labor 8 (zwei echte Spiele, Host mit 10 Holz im Behälter): b tippt sofort, a liest die Zusammenfassung. b wartete 36 s mit „Waiting for Ari…“ (Protokoll `[MT] night: …`), danach beide `zz` aus und neuer Tag in derselben Sekunde (307,0 s im Messprotokoll). Labor zurückgesetzt, keine Prozesse.
+- Review (code-reviewer): keine KRITISCH/HOCH; MITTEL 1 (Wartebild bei Menü-Ende ohne Freigabe) behoben, nicht neu im Labor gespielt; MITTEL 2 (AFK-Partner hält 180 s) bewusst so.
+- W8 (Tageszusammenfassung gleich): der Host-Beleg (PROD 1 `24deae6`) kommt über den Port von `port555`. Hinzukommt eine Zeile, die bei PROD 1 fehlte: nach `build_receipt` muss die Seite bei der Joinerin geöffnet werden (`receipt_backplate.set_enabled(g != 0 || r != 0)`), sonst bleibt sie zu, während sie beim Host bei einem Verkauf von selbst aufgeht (PROD 1 `79f76b6`, im Labor gesehen: Joinerin zeigt die Host-Zeilen mit offener Seite). Der Renown-Ablauf beim „Next Day“ bleibt beim Host (die Joinerin bekommt keine Renown aus dem Host-Verkauf).
+- Offen: kein Offline-Test auf 5.5 (`tests/gml` fehlt dort); auf PROD 1 stehen 4 Tests (`daywake.test.js`, WIP-Zweig `fix/w10-wake`).
+
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 
 Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
