@@ -104,9 +104,12 @@ function mp_progress_is_personal_fact(_name) {
 // each player's own game save (NPCS), the joiner's included, so they never travel. Shared stays: <npc>_status (dating,
 // fiance, spouse: a villager has one partner in the world, the host's wedding scene), quest and story facts, the history
 // of the other scenes. A partner without "hpp" in out.json (5.5.7 or older) keeps the old shared hearts on both sides.
+// A link drop keeps the last verdict: flipping to own and back would drop the heart facts at an older partner (fact net del)
+// and send stale p_np. Until the first partner of this save is read: own.
 function mp_hearts_own() {
     var _p = global.mp_partner;
-    return _p == undefined || _p[$ "hpp"] == true;
+    if (_p != undefined) { global.mp_hearts_last = (_p[$ "hpp"] == true); }
+    return global[$ "mp_hearts_last"] ?? true;
 }
 
 function mp_scene_is_heart(_sc) {
@@ -125,7 +128,8 @@ function mp_prog_snap_hearts(_npcs) {
     if (!is_array(_npcs)) { return; }
     var _own = mp_hearts_own();
     if (_own && global.mp_hearts_migrate != true) { return; }
-    for (var _n = 0; _n < array_length(_npcs); _n++) { mp_prog_npc_apply(_npcs[_n], true); }
+    // migration takes the larger value (live path): hearts she gained alone before the first join stay
+    for (var _n = 0; _n < array_length(_npcs); _n++) { mp_prog_npc_apply(_npcs[_n], !_own); }
     if (_own) {
         global.mp_hearts_migrate = false;
         show_debug_message("[MT] hearts: the shared hearts are her start value, from now on each player keeps her own");
@@ -1164,6 +1168,7 @@ function mp_prog_fact_step() {
         var _gn = _fs.names[_d];
         if (_st.facts[$ _gn] == undefined || _fs.seen[$ _gn] != undefined || _fs.touched[$ _gn] != undefined) { continue; }
         struct_remove(_st.facts, _gn);
+        if (mp_progress_is_personal_fact(_gn)) { continue; } // became personal (hearts mode), not gone: no del to the partner
         if (mp_prog_flap_ok(_gn)) { array_push(_fs.del, _gn); array_push(_fs.names_found, _gn); }
     }
     if (_end < array_length(_fs.names)) { return; }

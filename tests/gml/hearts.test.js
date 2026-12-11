@@ -68,12 +68,21 @@ test('heart facts stay per player in own mode and are shared again with an older
     assert.equal(own.g.mp_progress_is_personal_fact('gold'), true);
 });
 
+test('a link drop keeps the last verdict, so an older partner does not flip to own and back', () => {
+    const { g, global } = setup({ mver: '5.5.7' });
+    assert.equal(g.mp_hearts_own(), false);
+    global.mp_partner = undefined;
+    assert.equal(g.mp_hearts_own(), false);
+    global.mp_partner = { hpp: true };
+    assert.equal(g.mp_hearts_own(), true);
+});
+
 test('a joiner who still waits for her migration takes the shared hearts once, then keeps her own', () => {
     const { g, global, applied } = setup({ hpp: true });
     global.mp_hearts_migrate = true;
     const snap = [{ n: 0, hp: 50 }, { n: 1, hp: 60 }];
     g.mp_prog_snap_hearts(snap);
-    assert.deepEqual(applied, [[0, true], [1, true]]);
+    assert.deepEqual(applied, [[0, false], [1, false]]); // the larger value wins
     assert.equal(global.mp_hearts_migrate, false);
     g.mp_prog_snap_hearts(snap); // the next join: the host's hearts are his, hers stay
     assert.equal(applied.length, 2);
