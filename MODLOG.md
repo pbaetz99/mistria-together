@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – 5.5.5: Museumsbelohnung für beide, Fischfalle geteilt, Inventur der Tiere und Weltentitäten (Zweig fix/w11-rewards-555 ab int/5.5.5)
+
+Nichts gepusht oder hochgeladen. Aufträge W11 und W9 der Koop-Wunschliste.
+- W11: Schließt eine Spielerin einen Museumssatz ab, bekommt die andere dieselbe Belohnung (Kisten, Rollen, Kleidung), wenn ihre eigene Registrierung des Stücks den Satz schließt (`MpMuseum.gml`, `p_mu` trägt jetzt den Namen für den Hinweis). Teilfortschritt zahlt nichts, ein wiederholtes Ereignis zahlt nichts. Ein volles Gepäck legt den Rest vor ihre Füße, privat. Die anderen Meilensteinquellen (Ansehensstufen, Quests, Briefe) waren schon bei beiden; Siegel sind Weltfreischaltungen und zählen einmal. Inventar in `docs/entity-sync-inventur.md`.
+- W9: Fischfalle am Strand war nirgends abgeglichen (zwei Globals ohne Ereignis und ohne Weltkopie). Jetzt `p_ft` plus Weltkopie (`MpProgress.gml`). Die Inventur listet alle Entitätsarten mit Beleg; größte offene Lücke: Tiere draußen laufen je Seite eigen (begründet offen).
+- Prüfung: gmlcheck grün (42 Dateien). Labor 6 zu zweit: Museum 4 von 5 Stücken zahlt nichts, das fünfte legt der Partnerin Holzkiste und Kleidung vor die Füße (Gepäck voll), bei der Spenderin nichts auf dem Boden; Fischfalle A ködert, B sieht es nach 4 s, B leert, A sieht es; Weltkopie bei Wiederverbindung übernimmt den Stand. Labor 6 zurückgesetzt, keine Prozesse. Kein tests/gml auf der 5.5-Linie, die Offline-Tests liegen auf `fix/w11-rewards` (PROD 1).
+
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 
 Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
