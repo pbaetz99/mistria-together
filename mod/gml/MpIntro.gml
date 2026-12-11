@@ -15,7 +15,7 @@
 //   the host's copy, which syncs them; doing them twice would count them twice.
 // Character creation (between prologue and day_zero) runs outside any scene, so it stays per player.
 
-#macro MP_SOLO_SCENES      ["pet_dream", "pet_arrival", "bathhouse"]  // own pet choice; a paid bath
+#macro MP_SOLO_SCENES      ["pet_dream", "pet_arrival", "bathhouse", "jos_cooking_class", "crafting_tutorial"]  // own pet choice; a paid bath; the learning quests' scenes
 // bed, pass-out, own wedding morning, own child, own animal judging: the bed, the wake-up and the turn-in start them and go on only
 // when they ran (the judging reads the turner's own animal, each player turns in her own)
 #macro MP_OWN_SCENES       ["sleep", "dying", "wedding", "player_delivery", "spouse_delivery", "stork_delivery", "the_animal_festival"]
@@ -638,8 +638,12 @@ function mp_intro_on_skip(_ev) {
 function mp_scene_hold_tick() {
     var _st = global.mp_scene;
     var _sc = mp_scene_id();
+    if array_contains(MP_SOLO_SCENES, _sc) {
+        if _st.hold != undefined { mp_scene_hold_end(); }
+        return;
+    }
     if _st.hold == undefined {
-        if mp_is_host() || _sc == "" || array_contains(MP_SOLO_SCENES, _sc) { return; }
+        if mp_is_host() || _sc == "" { return; }
         var _p = global.mp_partner;
         if _p == undefined || _p[$ "cs"] != _sc { return; }
         mp_scene_hold_begin();
@@ -667,8 +671,8 @@ function mp_scene_hold_copy() {
     var _cp = {};
     var _ks = struct_get_names(_c);
     for (var _k = 0; _k < array_length(_ks); _k++) { _cp[$ _ks[_k]] = _c[$ _ks[_k]]; }
-    // a festival quest is each player's own (not synced, MpProgress.gml), so her scene still advances it
-    if !(is_string(_c[$ "quest_to_progress"]) && mp_ql_is_festival(_c.quest_to_progress)) { _cp.quest_to_progress = undefined; }
+    // A personal quest is outside the shared book, so her scene still advances it.
+    if !mp_prog_personal_quest(_c[$ "quest_to_progress"]) { _cp.quest_to_progress = undefined; }
     _cp.mp_held = true;
     MIST.active_cutscene = _cp;
 }

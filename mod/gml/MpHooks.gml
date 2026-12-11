@@ -90,7 +90,7 @@ function mp_hook_quest_progress() {
     mp_hook_dirty("quests");
     var _its = [], _stage = self.current_stage, _skip = true;
     try {
-        _skip = (mt_role() == "off") || mp_ql_is_festival(self.quest_name);
+        _skip = (mt_role() == "off") || mp_prog_personal_quest(self.quest_name);
         if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
     } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
     try { if (!_skip) { mp_prog_qown_note(self); } } catch (_e) { mp_prog_err("qown_note", _e); } // one turn-in (MpProgress.gml)

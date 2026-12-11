@@ -104,6 +104,14 @@ function mp_prog_personal_rule(_name) {
     if (string_copy(_name, 1, 4) == "rjt_") { return true; }
     // each player judges her own animal: the name and kind the festival stand wrote are hers
     if (string_ends_with(_name, "_animal_festival_name") || string_ends_with(_name, "_animal_festival_type")) { return true; }
+    if (string_copy(_name, 1, 14) == "cutscene_seen_") {
+        return mp_scene_completion_is_personal(string_delete(_name, 1, 14));
+    }
+    // A personal quest's start and completion facts belong to the same player as its log.
+    if (string_copy(_name, 1, 6) == "quest_") {
+        if (string_ends_with(_name, "_in_progress")) { return mp_prog_personal_quest(string_copy(_name, 7, string_length(_name) - 18)); }
+        if (string_ends_with(_name, "_complete")) { return mp_prog_personal_quest(string_copy(_name, 7, string_length(_name) - 15)); }
+    }
     // NPC schedule simulation runs on each machine; do not overwrite it
     return string_ends_with(_name, "_eating")
         || string_ends_with(_name, "_drinking")
@@ -222,10 +230,13 @@ function mp_prog_quest_state() {
     var _out = { active: {}, done: {} };
     var _ks = QUEST_LOG.active.keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
-        _out.active[$ _ks[_i]] = QUEST_LOG.active.get(_ks[_i]).current_stage;
+        var _q = _ks[_i];
+        if (!mp_prog_personal_quest(_q)) { _out.active[$ _q] = QUEST_LOG.active.get(_q).current_stage; }
     }
     var _ds = QUEST_LOG.completed.keys();
-    for (var _j = 0; _j < array_length(_ds); _j++) { _out.done[$ _ds[_j]] = true; }
+    for (var _j = 0; _j < array_length(_ds); _j++) {
+        if (!mp_prog_personal_quest(_ds[_j])) { _out.done[$ _ds[_j]] = true; }
+    }
     return _out;
 }
 
@@ -291,7 +302,6 @@ function mp_prog_quest_poll() {
     var _names = struct_get_names(_cur.active);
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _q = _names[_i];
-        if (mp_ql_is_festival(_q)) { continue; } // each machine starts and ends its own (Festivals.gml:307, 356): a copy would lose her tiered reward
         var _old = _prev.active[$ _q];
         if (_old == undefined) {
             mp_emit_event({ k: "p_qs", q: _q, st: _cur.active[$ _q] });
@@ -301,7 +311,7 @@ function mp_prog_quest_poll() {
     }
     var _dn = struct_get_names(_cur.done);
     for (var _j = 0; _j < array_length(_dn); _j++) {
-        if (_prev.done[$ _dn[_j]] == undefined && !mp_ql_is_festival(_dn[_j])) { mp_emit_event({ k: "p_qd", q: _dn[_j] }); }
+        if (_prev.done[$ _dn[_j]] == undefined) { mp_emit_event({ k: "p_qd", q: _dn[_j] }); }
     }
 }
 
@@ -362,7 +372,7 @@ function mp_prog_board_menu_refresh(_q) {
 }
 
 function mp_prog_on_quest_start(_ev) {
-    if (mp_ql_is_festival(_ev.q)) { return; } // a 4.7 peer still sends them
+    if (mp_prog_personal_quest(_ev.q)) { return; } // a 4.7 peer still sends them
     if (QUEST_LOG.completed.contains(_ev.q) || QUEST_LOG.active.contains_key(_ev.q)) { return; }
     QUEST_LOG.start(_ev.q, 0);
     mp_prog_board_drop(_ev.q);
@@ -374,7 +384,7 @@ function mp_prog_on_quest_start(_ev) {
 
 // advance without rewards: the player who turned in already got them
 function mp_prog_on_quest_stage(_ev) {
-    if (mp_ql_is_festival(_ev.q)) { return; }
+    if (mp_prog_personal_quest(_ev.q)) { return; }
     mp_prog_qown_settle(_ev.q, _ev.st - 1);
     var _aq = QUEST_LOG.active.get(_ev.q);
     if (_aq == undefined) {
@@ -395,7 +405,7 @@ function mp_prog_on_quest_stage(_ev) {
 // complete without rewards and without a renown entry (renown is synced as a number)
 function mp_prog_on_quest_done(_ev) {
     var _q = _ev.q;
-    if (mp_ql_is_festival(_q)) { return; }
+    if (mp_prog_personal_quest(_q)) { return; }
     var _qd = QUESTS.get(_q);
     if (_qd != undefined) { mp_prog_qown_settle(_q, _qd.tasks.count() - 1); }
     if (QUEST_LOG.completed.contains(_q)) { return; }
@@ -423,10 +433,10 @@ function mp_prog_on_quest_done(_ev) {
 // ---------------------------------------------------------------- quests together: toasts, shared counters, one turn-in
 
 // The partner took on, moved on or finished a shared quest. Only from her live events: the world copy and the join
-// apply the quest book without a word. A festival quest is each player's own (mp_ql_is_festival).
+// Apply the quest book without a word. Personal quests do not produce a partner toast.
 function mp_prog_quest_toast(_key, _q) {
     var _qd = QUESTS.get(_q);
-    if (_qd == undefined || mp_ql_is_festival(_q) || ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
+    if (_qd == undefined || mp_prog_personal_quest(_q) || ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
     // "finished" right after "You get the rewards too!" (p_ql) would say the same thing twice
     if (_key == "quest_partner_done" && get_timer() - (global[$ "mp_ql_toast_t"] ?? -MP_QOWN_US) < 5000000) { return; }
     create_notification(ANCHOR.wrap_for_local(mt_tr(_key, [mt_partner_name_start(), local_get(_qd.name)])));
@@ -467,7 +477,7 @@ function mp_prog_qc_poll() {
     var _live = {};
     var _ks = QUEST_LOG.active.keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
-        if (mp_ql_is_festival(_ks[_i])) { continue; }
+        if (mp_prog_personal_quest(_ks[_i])) { continue; }
         var _aq = QUEST_LOG.active.get(_ks[_i]);
         var _rows = mp_prog_qc_rows(_aq);
         for (var _j = 0; _j < array_length(_rows); _j++) {
@@ -498,7 +508,7 @@ function mp_prog_qc_set_left(_aq, _row, _left) {
 // Trust boundary: only a counted requirement of the stage that runs here, bounded numbers.
 function mp_prog_on_quest_count(_ev) {
     var _aq = is_string(_ev[$ "q"]) ? QUEST_LOG.active.get(_ev.q) : undefined;
-    if (_aq == undefined || _ev[$ "st"] != _aq.current_stage || mp_ql_is_festival(_ev.q)) { return; }
+    if (_aq == undefined || _ev[$ "st"] != _aq.current_stage || mp_prog_personal_quest(_ev.q)) { return; }
     var _rows = mp_prog_qc_rows(_aq);
     for (var _j = 0; _j < array_length(_rows); _j++) {
         var _row = _rows[_j];
@@ -519,7 +529,7 @@ function mp_prog_qc_left_all() {
     var _ks = QUEST_LOG.active.keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _aq = QUEST_LOG.active.get(_ks[_i]);
-        var _rows = mp_ql_is_festival(_ks[_i]) ? [] : mp_prog_qc_rows(_aq);
+        var _rows = mp_prog_personal_quest(_ks[_i]) ? [] : mp_prog_qc_rows(_aq);
         if (array_length(_rows) == 0) { continue; }
         var _o = {};
         for (var _j = 0; _j < array_length(_rows); _j++) {
@@ -536,7 +546,7 @@ function mp_prog_qc_apply_left(_ql) {
     var _qs = struct_get_names(_ql);
     for (var _i = 0; _i < array_length(_qs); _i++) {
         var _aq = QUEST_LOG.active.get(_qs[_i]);
-        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]])) { continue; }
+        if (_aq == undefined || !is_struct(_ql[$ _qs[_i]]) || mp_prog_personal_quest(_qs[_i])) { continue; }
         var _rows = mp_prog_qc_rows(_aq);
         for (var _j = 0; _j < array_length(_rows); _j++) { mp_prog_qc_set_left(_aq, _rows[_j], _ql[$ _qs[_i]][$ _rows[_j].key]); }
     }
@@ -688,6 +698,12 @@ function mp_ql_is_festival(_q) {
     return false;
 }
 
+#macro MP_LEARNING_QUESTS ["jos_cooking_class", "crafting_tutorial"]
+
+function mp_prog_personal_quest(_q) {
+    return is_string(_q) && (array_contains(MP_LEARNING_QUESTS, _q) || mp_ql_is_festival(_q));
+}
+
 // What grant_quest_rewards would hand out as items: appends { it: serialized LiveItem, n: amount } to _out.
 function mp_ql_collect(_list, _out) {
     for (var _i = 0; _i < _list.count(); _i++) {
@@ -772,6 +788,8 @@ function mp_prog_on_quest_loot(_ev) {
     var _its = _ev[$ "its"];
     var _key = _ev[$ "key"];
     if (!is_array(_its) || array_length(_its) > MP_QL_MAX_ITEMS || !is_string(_key)) { return; }
+    var _colon = string_pos(":", _key);
+    if (_colon > 0 && mp_prog_personal_quest(string_copy(_key, 1, _colon - 1))) { return; }
     var _seen = global[$ "mp_ql_seen"];
     if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
     if (_seen[$ _key] != undefined) { mp_probe("ql_dup"); return; } // we turned the same in ourselves, or the event came twice
@@ -1471,6 +1489,44 @@ function mp_prog_snap_num(_k, _bal, _acks) {
     _n.last = mp_prog_num_get(_k);
 }
 
+// Her own quests (running objects, finished ones with their time), taken out of the quest book before the host's copy replaces it.
+function mp_prog_personal_quests_keep() {
+    var _out = { active: [], done: [] };
+    var _ks = QUEST_LOG.active.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (mp_prog_personal_quest(_ks[_i])) { array_push(_out.active, { q: _ks[_i], aq: QUEST_LOG.active.get(_ks[_i]) }); }
+    }
+    var _ds = QUEST_LOG.completed.keys();
+    for (var _j = 0; _j < array_length(_ds); _j++) {
+        if (mp_prog_personal_quest(_ds[_j])) { array_push(_out.done, { q: _ds[_j], ts: QUEST_LOG.completion_timestamps.get(_ds[_j]) }); }
+    }
+    return _out;
+}
+
+function mp_prog_personal_quests_restore(_own) {
+    for (var _i = 0; _i < array_length(_own.active); _i++) { QUEST_LOG.active.insert(_own.active[_i].q, _own.active[_i].aq); }
+    for (var _j = 0; _j < array_length(_own.done); _j++) {
+        QUEST_LOG.completed.insert(_own.done[_j].q);
+        QUEST_LOG.completion_timestamps.insert(_own.done[_j].q, _own.done[_j].ts);
+    }
+}
+
+function mp_prog_shared_board(_board) {
+    var _out = List();
+    for (var _i = 0; _i < array_length(_board); _i++) {
+        if (!mp_prog_personal_quest(_board[_i])) { _out.push(_board[_i]); }
+    }
+    var _learning = MP_LEARNING_QUESTS;
+    for (var _i = 0; _i < array_length(_learning); _i++) {
+        var _q = _learning[_i];
+        if (QUEST_LOG.active.contains_key(_q) || QUEST_LOG.completed.contains(_q)) { continue; }
+        var _entry = REQUEST_BOARD_ENTRIES.get(_q);
+        if ((_entry != undefined && requirements_pass(_entry.requirements))
+            || (REQUEST_BOARD != undefined && REQUEST_BOARD.find_lazy(_q) != undefined)) { _out.push(_q); }
+    }
+    return _out;
+}
+
 function mp_progress_snapshot_apply(_snap) {
     var _p = _snap[$ "progress"];
     if (_p == undefined || mp_is_host()) { return; }
@@ -1479,21 +1535,25 @@ function mp_progress_snapshot_apply(_snap) {
     try { mp_prog_snap_num("r", _p.renown, _p.acks.r); } catch (_e2) { mp_prog_err("snap_renown", _e2); }
     try {
         mp_strip_turn_in_boxes(); // before start(): stale boxes would trip initialize_requirements_on_task asserts
+        var _own = mp_prog_personal_quests_keep(); // each player's own quests survive application of the host's book
         QUEST_LOG.active.clear();
         QUEST_LOG.completed.clear();
         QUEST_LOG.completion_timestamps.clear();
+        mp_prog_personal_quests_restore(_own); // right after the clears: a broken snapshot must not cost personal quests
         for (var _d = 0; _d < array_length(_p.done); _d++) {
+            if (mp_prog_personal_quest(_p.done[_d])) { continue; }
             QUEST_LOG.completed.insert(_p.done[_d]);
             QUEST_LOG.completion_timestamps.insert(_p.done[_d], _p.done_ts[$ _p.done[_d]]);
         }
         var _an = struct_get_names(_p.active);
         for (var _a = 0; _a < array_length(_an); _a++) {
+            if (mp_prog_personal_quest(_an[_a])) { continue; }
             try { QUEST_LOG.start(_an[_a], _p.active[$ _an[_a]]); }
             catch (_qe) { mp_prog_err("snap_quest_start", _qe); }
         }
         mp_prog_qc_apply_left(_p[$ "qleft"]);
         // her board was rolled on its own (NewDay.gml:195): take the host's; a host build without it leaves hers
-        if (is_array(_p[$ "board"])) { REQUEST_BOARD = ListFromArray(_p.board); }
+        if (is_array(_p[$ "board"])) { REQUEST_BOARD = mp_prog_shared_board(_p.board); }
         for (var _b = 0; _b < array_length(_an); _b++) { mp_prog_board_drop(_an[_b]); }
         for (var _b = 0; _b < array_length(_p.done); _b++) { mp_prog_board_drop(_p.done[_b]); }
         mp_strip_turn_in_boxes();
