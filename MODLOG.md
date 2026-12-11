@@ -7,6 +7,11 @@ Nicht gemergt. Fund im Labor 6 (a Host, b Joinerin), Fall W4: der Host spielte `
 - Fix: Eintrag mit `q: undefined`. Test: `tests/gml/scenecatchup.test.js` (ohne den Fix rot).
 - Geprueft: `tools/gmlcheck.sh` und `node --test tests/gml/*.test.js` gruen (11 Tests). Fall danach im Labor neu gespielt, Ergebnis im Bericht `tests/lab/runs/2026-12-11-abnahme-556.md`.
 
+## 11.12.2026 – Laborabnahme 5.5.6: Partner-Haustier erscheint nicht (Zweig fix/556-lab)
+
+- Fund im Labor 6: Im Haus sah keiner der beiden das Haustier der anderen. Diagnosebericht der Joinerin: `pet: type error, expected UserData, found <ip>`, tausendfach. Ursache: `mp_pet_remote` (`MpPet.gml`) rief `instance_exists` auf dem Ergebnis von `instance_find` auf; gibt es noch keine Puppe, ist das `undefined`, und `instance_exists(undefined)` wirft jedes Bild, die Puppe wird nie angelegt (und damit kein Streicheln).
+- Fix: wie `b770ad9` auf dem Zweig test/w1-w6-lab (dort gefunden, nach 5.5 nicht uebernommen): erst `instance_number(obj_mp_pet) > 0` pruefen. Kein Offline-Test: der Testlader (`tests/gml/gml.js`) liest dieses `if` ueber mehrere Zeilen nicht.
+
 ## 11.12.2026 – Version 5.5.6 (int/5.5.6, Koop-Paket)
 
 Version 5.5.6 in mod/manifest.json, mod-ext/manifest.json, MT_VERSION; „What's new“ neu (6 Punkte, check-news OK). Inhalt: Port der Codex-Koop-Fixes (feat/port-coop), gemeinsames Aufwachen (fix/w10-wake-555), Karte/Pause/Host-Hinweis (fix/w12-ui-555), Museums-Belohnung und Fischfalle (fix/w11-rewards-555), dazu die 5.5.5-Review-Fixes. Offen vor Ausgabe: Labor zu zweit über alles.
