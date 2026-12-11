@@ -12,6 +12,11 @@ global.mp_craft_paid   = {};   // ingredient id -> { t, res, n, per } of the cra
 global.mp_animal_prev  = {};
 global.mp_animal_pose_recv = {}; // joiner: "bx:by:idx" -> { an, inst, fsm, samples } of the host's animals outside (mp_animal_pose_read)
 global.mp_animal_pose_t    = undefined; // host clock of the last list taken in
+global.mp_animal_pose_off  = undefined; // joiner: her clock minus the host's (ms), followed like the villagers' poffset (MpNpc.gml)
+global.mp_animal_pose_lt   = undefined; // host clock of the last list the offset was taken from, and the time it plays at on her clock
+global.mp_animal_pose_st   = undefined;
+global.mp_animal_held      = {}; // joiner: "bx:by:idx" -> { bx, by, an } of the animals in her arms; one put down is reported to the host
+global.mp_animal_dropped   = {}; // joiner: "bx:by:idx" -> { x, y, until } a put-down animal stays where she set it until the host's list agrees
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
 global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
@@ -577,6 +582,10 @@ function mp_animal_sig(an) {
          + "|" + string(an[$ "production_days"]);
 }
 
+#macro MP_ANIMAL_PLAYBACK_MS 240 // joiner: play the host's animals this far behind; a list may arrive up to this less the 100 ms spacing late (net jitter) before one stands still
+#macro MP_ANIMAL_DROP_MS 3000 // joiner: wait this long for the host to take over a put-down animal's spot
+#macro MP_ANIMAL_DROP_PX 12 // ... and call it taken over when his list is this close to it
+
 // Livestock outdoors: the host's animals walk on both screens. out.json "anp": { t: host clock of the list, p: [{ idx, bx, by, x, y, a, c }] },
 // new only when an animal moved or changed pose (MP_NPC_PROBE_MS apart at most). The joiner stamps each list on arrival and plays it back
 // every frame a little late, like the villagers (mp_npc_sample_play, MpNpc.gml); her own animal AI pauses meanwhile.
@@ -626,6 +635,21 @@ function mp_animal_pose_out() {
     return _rt.animal_pose_out;
 }
 
+// The animal idx of the stable whose top left is (_bx, _by), or undefined.
+function mp_animal_find(_bx, _by, _idx) {
+    var _buildings = get_buildings();
+    for (var _bi = 0; _bi < _buildings.count(); _bi++) {
+        var _b = _buildings.get(_bi);
+        if (_b == undefined || _b[$ "stable"] == undefined || _b.top_left_x != _bx || _b.top_left_y != _by) { continue; }
+        var _stalls = _b.stable.stalls;
+        for (var _si = 0; _si < _stalls.count(); _si++) {
+            var _c = _stalls.get(_si);
+            if (_c != undefined && _c.idx == _idx) { return _c; }
+        }
+    }
+    return undefined;
+}
+
 function mp_animal_pose_local_ai(_state) {
     return array_contains([AnimalState.Idle, AnimalState.Wander, AnimalState.Pathfinding, AnimalState.Eat, AnimalState.MoveDirected], _state);
 }
@@ -663,6 +687,10 @@ function mp_animal_pose_release() {
     var _keys = struct_get_names(global.mp_animal_pose_recv);
     for (var _i = 0; _i < array_length(_keys); _i++) { mp_animal_pose_drop(_keys[_i]); }
     global.mp_animal_pose_t = undefined;
+    global.mp_animal_pose_off = undefined;
+    global.mp_animal_pose_lt = undefined;
+    global.mp_animal_held = {};
+    global.mp_animal_dropped = {};
 }
 
 // Joiner, each sync tick: a new list of the host becomes one sample per animal; animals it no longer lists walk on their own.
@@ -678,35 +706,40 @@ function mp_animal_pose_read(_s) {
     global.mp_animal_pose_t = _s.anp.t;
     var _retry = false; // an animal she cannot follow yet (in her arms, instance not there): take the same list again next tick
     var _now = current_time();
+    if (_s.anp.t != global.mp_animal_pose_lt) { // the host's own clock places a list on the timeline: net jitter then only moves its arrival, not its time
+        var _gap = _now - _s.anp.t;
+        global.mp_animal_pose_off = (global.mp_animal_pose_off == undefined) ? _gap : global.mp_animal_pose_off + clamp(_gap - global.mp_animal_pose_off, -8, 2);
+        global.mp_animal_pose_lt = _s.anp.t;
+        global.mp_animal_pose_st = _s.anp.t + global.mp_animal_pose_off;
+    }
     var _seen = {};
-    var _buildings = get_buildings();
     for (var _pi = 0; _pi < array_length(_s.anp.p); _pi++) {
         var _p = _s.anp.p[_pi];
         if (!mp_animal_pose_valid(_p)) { continue; }
         var _key = string(_p.bx) + ":" + string(_p.by) + ":" + string(_p.idx);
-        var _an = undefined;
-        for (var _bi = 0; _bi < _buildings.count() && _an == undefined; _bi++) {
-            var _b = _buildings.get(_bi);
-            if (_b == undefined || _b[$ "stable"] == undefined || _b.top_left_x != _p.bx || _b.top_left_y != _p.by) { continue; }
-            var _stalls = _b.stable.stalls;
-            for (var _si = 0; _si < _stalls.count(); _si++) {
-                var _candidate = _stalls.get(_si);
-                if (_candidate != undefined && _candidate.idx == _p.idx) { _an = _candidate; break; }
-            }
-        }
+        var _an = mp_animal_find(_p.bx, _p.by, _p.idx);
         if (_an == undefined || !_an.prototype.animations.contains_key(_p.a)) { continue; }
         if (_an.instance == undefined || !instance_exists(_an.instance)
-            || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) { _retry = true; continue; }
+            || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) {
+            if (_an.instance != undefined && instance_exists(_an.instance)) { mp_animal_note_held(_key, _p.bx, _p.by, _an); }
+            _retry = true;
+            continue;
+        }
         _seen[$ _key] = true;
+        var _drop = global.mp_animal_dropped[$ _key];
+        if (is_struct(_drop)) { // put down by her: stay there until his list shows the spot, then follow it again
+            if (_now > _drop.until || point_distance(_p.x, _p.y, _drop.x, _drop.y) < MP_ANIMAL_DROP_PX) { struct_remove(global.mp_animal_dropped, _key); }
+            else { _p.x = _drop.x; _p.y = _drop.y; }
+        }
         var _track = global.mp_animal_pose_recv[$ _key];
         if (!is_struct(_track) || _track.inst != _an.instance) {
             mp_animal_pose_drop(_key);
             // Her own walk stops here: a square it had reserved would block the others' walks once it stands elsewhere (PathfindingMeddler.gml).
             _an.instance.pathfinding_agent.clear_all_reservations();
-            _track = { an: _an, inst: _an.instance, fsm: _an.instance.fsm, samples: [] };
+            _track = { an: _an, inst: _an.instance, fsm: _an.instance.fsm, samples: [], bx: _p.bx, by: _p.by };
             global.mp_animal_pose_recv[$ _key] = _track;
         }
-        mp_npc_sample_add(_track.samples, { t: _now, x: _p.x, y: _p.y, c: _p.c, an: _p.a });
+        mp_npc_sample_add(_track.samples, { t: global.mp_animal_pose_st, x: _p.x, y: _p.y, c: _p.c, an: _p.a });
     }
     var _keys = struct_get_names(global.mp_animal_pose_recv);
     for (var _ki = 0; _ki < array_length(_keys); _ki++) {
@@ -715,15 +748,54 @@ function mp_animal_pose_read(_s) {
     if (_retry) { global.mp_animal_pose_t = undefined; }
 }
 
-// Joiner, every frame (MpBoot.gml): each followed animal onto the host's walk, MP_NPC_PLAYBACK_MS behind its arrival.
+function mp_animal_note_held(_key, _bx, _by, _an) {
+    global.mp_animal_held[$ _key] = { bx: _bx, by: _by, an: _an };
+    struct_remove(global.mp_animal_dropped, _key);
+}
+
+// Joiner, every frame: an animal that left her arms goes to the host as "adrop" with its spot, and stays there until his list agrees.
+function mp_animal_drop_frame() {
+    var _keys = struct_get_names(global.mp_animal_held);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _h = global.mp_animal_held[$ _keys[_i]];
+        var _inst = _h.an.instance;
+        if (_inst == undefined || !instance_exists(_inst)) { struct_remove(global.mp_animal_held, _keys[_i]); continue; }
+        if (ARI.held_animal_id == _h.an.idx || _inst.fsm.current_state_id() == AnimalState.Held) { continue; }
+        struct_remove(global.mp_animal_held, _keys[_i]);
+        global.mp_animal_dropped[$ _keys[_i]] = { x: _inst.x, y: _inst.y, until: current_time() + MP_ANIMAL_DROP_MS };
+        mp_emit_event({ k: "adrop", btlx: _h.bx, btly: _h.by, idx: _h.an.idx, x: round(_inst.x * 4) / 4, y: round(_inst.y * 4) / 4, c: _h.an.cardinality });
+    }
+}
+
+// Host: the partner put an animal down at (x, y); it stands there on his screen too, and walks on from there.
+function mp_apply_animal_drop(_ev) {
+    if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
+        || !mp_animal_pose_valid({ idx: _ev[$ "idx"], bx: _ev[$ "btlx"], by: _ev[$ "btly"], x: _ev[$ "x"], y: _ev[$ "y"], a: "x", c: _ev[$ "c"] })) { return; }
+    var _an = mp_animal_find(_ev.btlx, _ev.btly, _ev.idx);
+    if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)) { return; }
+    var _inst = _an.instance;
+    if (ARI.held_animal_id == _an.idx || _inst.fsm.current_state_id() == AnimalState.Held) { return; } // he picked it up meanwhile: his
+    _inst.x = _ev.x;
+    _inst.y = _ev.y;
+    _inst.move.x = 0;
+    _inst.move.y = 0;
+    _inst.pathfinding_agent.clear_all_reservations();
+    _an.set_cardinality(_ev.c);
+    if (mp_animal_pose_local_ai(_inst.fsm.current_state_id())) { _inst.fsm.change_state(AnimalState.Wander); } // its old walk led away from the old spot
+    _inst.update_bark_offset();
+}
+
+// Joiner, every frame (MpBoot.gml): each followed animal onto the host's walk, MP_ANIMAL_PLAYBACK_MS behind the host's clock.
 function mp_animal_pose_frame() {
+    mp_animal_drop_frame();
     var _keys = struct_get_names(global.mp_animal_pose_recv);
     if (array_length(_keys) == 0) { return; }
-    var _play = current_time() - MP_NPC_PLAYBACK_MS;
+    var _play = current_time() - MP_ANIMAL_PLAYBACK_MS;
     for (var _i = 0; _i < array_length(_keys); _i++) {
         var _track = global.mp_animal_pose_recv[$ _keys[_i]];
         var _state = instance_exists(_track.inst) ? _track.inst.fsm.current_state_id() : AnimalState.Held;
         if (_state == AnimalState.Held || ARI.held_animal_id == _track.an.idx) { // gone, or in her arms: hers until the host's list takes it again
+            if (instance_exists(_track.inst)) { mp_animal_note_held(_keys[_i], _track.bx, _track.by, _track.an); }
             mp_animal_pose_drop(_keys[_i]);
             global.mp_animal_pose_t = undefined;
             continue;
@@ -949,7 +1021,7 @@ function mp_apply_player_events(state) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "adrop"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -966,6 +1038,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "adrop"  { mp_apply_animal_drop(ev); return false; } // the partner put a livestock animal down (above)
     if ev.k == "wdd"    { mp_wed_on_date(ev); return false; } // the host's wedding day after a villager's proposal (MpMarriage.gml)
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
