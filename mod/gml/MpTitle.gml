@@ -702,7 +702,7 @@ function mt_title_guest_gate(_ls) {
 // "This is <host>'s co-op farm. Join <host> to play it." with one button (_button: a text key or wrapped text); _cb runs on every close (button, Esc, click outside).
 function mt_guest_popup(_host, _button, _cb) {
     var _n = (is_string(_host) && _host != "") ? _host : mt_str("partner_unknown");
-    var _p = popup_creator(ANCHOR.wrap_for_local(mt_tr("guest_farm_title", [_n])), ANCHOR.wrap_for_local(mt_tr("guest_farm_body", [_n])));
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr("guest_farm_body", [_n, _n])));
     _p.create_button(_button);
     _p.close_callback = _cb;
     _p.spawn();

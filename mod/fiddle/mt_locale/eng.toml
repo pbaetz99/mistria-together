@@ -122,9 +122,9 @@ closed_title           = "{} closed the farm."
 gone_title             = "Can't reach {}'s farm anymore."
 closed_body            = "Your progress is saved. Join again to keep playing."
 closed_back            = "Back to title"
-# Her copy of the host's farm, loaded or left without him ({} = the host's name, twice)
-guest_farm_title       = "This is {}'s co-op farm."
-guest_farm_body        = "Join {} to play it."
+# Her copy of the host's farm, loaded or left without him (body: {} = the host's name, twice)
+guest_farm_title       = "Co-op farm"
+guest_farm_body        = "This is {}'s co-op farm. Join {} to play it."
 
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"
