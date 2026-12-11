@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 11.12.2026 – W12 Kartenname, W13 Pause, W7 Host-Hinweis auf 5.5 (Zweig fix/w12-ui-555 ab int/5.5.5, Labor 10)
+
+- W12 (`MpMap.gml`): Namensplatte mit der Maus ueber den Symbolen der Dorfbewohner, des Haustiers, der Kinder und der eigenen Figur (`mp_map_names`, gefunden ueber das Sprite des Symbols; unbekannte Dorfbewohner teilen das Fragezeichen und bleiben ohne Namen). Nur in einer Koop-Sitzung (wie ihr Marker), kein Hover am Pad (das Spiel hat keinen Pad-Cursor). `mp_map_plate` aus dem Marker herausgezogen.
+- W13 (`MpPause.gml`, neu): Oeffnet der Host sein Buch (Esc, Inventar, Karte; nicht in Szene), sendet er `pz`; die Joinerin setzt das Menue-Pausenflag, solange es gilt (nicht in Szene, Tagesende, Bett), der HUD-Punkt zeigt "<Name> paused the game". Ihr eigenes Menue pausiert nur ihre Figur (das Spiel koppelt die Figur an `PAUSE_STATUS`), nichts Gemeinsames; ihr Flag geht bei Ende der Pause, Verbindungsverlust oder Rolle aus zurueck, ausser ein eigenes pausierendes Menue ist offen. Labor-Probe `mp_lab_pause`.
+- W7: auf 5.5 gibt es keine `mt_rule`. Host-Einstellungen laufen ueber Konfig-Schluessel plus Statusfeld der Partnerin (`nsy`, `cha` von port555) und den Weltfakt (`ext_test`). host: Dorfbewohner synchron (`npc_sync3`), Truhen ueberall (`chests_anywhere`, port555), DLC/Erweiterung (`ext_test`). lokal: `show_status`, `title_art`, `sync_interval`, `port`, `host_ip`, `join_code`, `steam2`, `diag_reports`; Labor: `sync_world`, `instance`. Bei der Joinerin steht jetzt unter den Host-Zeilen "Set by the host. Only they can change these." (eine Notiz; die Zeile fuer Truhen ueberall bekommt sie, sobald port555 gemergt ist). Nicht gebaut: eine Regeltabelle (die gibt es erst mit der Lobby auf PROD 1).
+- Tests: `tests/gml` neu auf 5.5 (nur `gml.js`, `pause.test.js`, `mapnames.test.js`, 9 gruen), `gmlcheck.sh` gruen. Labor 10 (a Host, b Joinerin, Relay i555): Host-Esc -> b `pz` true, Flag, Punkt "pause"; Host zu -> frei; Esc der Joinerin -> Host unberuehrt; Host-Esc bei ihrem offenen Menue und Schliessen -> Flag bleibt bis sie schliesst. Karte: Name "Celine" beim Ueberfahren, unbekannter Dorfbewohner ohne Platte. Fotos `docs/stab55/w12-555-*.png`. Labor per `restore.sh 10` zurueckgesetzt.
+- Offen: Co-op-Tab zeigt die Notiz heute doppelt unter der Dorfbewohner-Zeile (bis die Truhen-Zeile da ist); Platte am oberen Kartenrand wird vom Seitenpfeil verdeckt.
+
 ## 11.12.2026 – 5.5.5: Erweiterung kommt mit dem Update (Zweig feat/ext-autoupdate ab int/5.5.5 0885704)
 
 Vorbereitet, nicht ausgerollt, nichts gepusht oder hochgeladen. Schritte S1, S3, S4 aus `plans/v554.md` (E1 Huckepack, E2 Schalter bleibt aus, E3 kein Schritt A).
