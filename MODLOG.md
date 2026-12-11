@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Gast-Spielstand nur mit dem Host (Zweig feat/guest-only-559 ab int/5.5.9, Version unverändert)
+
+Nutzerentscheidung: Die Joinerin spielt ihre Kopie der gemeinsamen Farm (Co-op-Gast-Spielstand, Sidecar `adopted`) nie allein. Eigene Solo-Farmen und die Host-Seite bleiben unverändert.
+- Titel ohne „Join a farm“: Load Game zeigt keine Gast-Spielstände (`mt_saves_filter_off` filtert `Setup.load_menu_data`, MpSaves.gml). Continue lädt den neuesten sichtbaren Stand (eigener Tap-Callback, MpTitle.gml `mt_title_continue_hook`); gibt es nur Gast-Stände, sperrt das Spiel Continue selbst. Ein trotzdem geladener Gast-Stand wird in `enter_game` abgewiesen (`mt_title_guest_gate`): Hinweis „This is <Host>'s co-op farm. Join <Host> to play it.“, nichts wird geladen oder geschrieben.
+- Beitritt: Sie startet nur den Gast-Stand der Farm des verbundenen Hosts (Sidecar-Feld `wid` = Spielstand-ID des Hosts, vom Titel aus seinem Zustand gelesen); sonst New Game. Anlass: Fall vom 12.12. 00:09 (Host auf neuer Farm schrieb keine Weltkopie, sie spielte allein in ihrem Gast-Stand einer alten Farm). Gast-Stände von vor 5.5.9 haben kein `wid` und werden beim Beitritt nicht mehr gestartet (einmal New Game, alter Stand bleibt auf der Platte).
+- In der Welt (`mt_guest_off_tick`, jedes Bild aus MpBoot): Gast-Stand mit Rolle Solo oder Host (Co-op-Tab, Versionssperre) oder ohne angewandte Weltkopie des Hosts nach 60 s → Hinweis, dann Titel. „Host closed the farm“/„Can't reach“ haben nur noch „Back to title“ (auch Esc führt dorthin); kommt der Host im 60-s-Fenster zurück, bleibt sie. Vor dem Titel ihr Fortschritt per `mp_joiner_autosave`, aber nur nach einer Weltkopie dieser Sitzung und ohne offene Truhen-Slot-Änderung (`cslot`). Ihr eigenes Join-Backup gilt in der Welt nicht als Gast-Stand.
+- Texte: `closed_alone` entfällt, `closed_body` = „Join again to keep playing.“, neu `guest_farm_title`, `guest_farm_body`, `guest_nocopy_body`. Sidecar: neu `host`, `wid`.
+- Geprüft: `tests/gml/guestonly.test.js` (rot vor der Änderung), 59/59 Offline-Tests, `tools/gmlcheck.sh` 50 Dateien, code-reviewer (H1 Rolle Host, M1 `cslot`, M2 Speichern vor der Weltkopie behoben). Labor 7 zu zweit: Bericht `tests/lab/runs/2026-12-12-guest559.md` im Projektordner. Lab-Helfer `mp_lab_load_nth`.
+
 ## 11.12.2026 – DLC-Studio des Ext Kits auf 5.5 (Zweig feat/studio-559 ab int/5.5.9, Version unverändert)
 
 - Aus PROD 1 (`feat/dlc-builder`: 9ecbcc8, 586d4a2, 45c0818, 391eb1a) nur die Werkzeuge übernommen, kein Spielmod-Code: `kit/studio.py`, `kit/studiodateien.py`, `baue_geprueft` (bauen.py), `erstelle_weitergabe` (einbau.py), Befehl `baukasten.py studio`, Abschnitt „Studio im Browser“ in `ext-kit/ANLEITUNG.md`, Test `tests/studio/test_workflow.py`. Die 5.5-Fassungen der Kit-Dateien unterschieden sich von PROD 1 nur um genau diese Änderungen, daher 1:1 übernommen.
