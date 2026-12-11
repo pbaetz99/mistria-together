@@ -175,6 +175,7 @@ function mp_tick() {
     mp_timed("npc", mp_npc_tick);
     mp_timed("write_state", mp_write_state);
     mp_timed("read_state", mp_read_state);
+    try { mp_eod_read(); } catch (_e) { mp_prog_err("eod_read", _e); }
     mp_timed("sleep_gate", mp_sleep_gate_tick);
     mp_timed("joiner_day", mp_joiner_day_tick);
 }
@@ -290,6 +291,7 @@ function mp_out_fill(_s) {
     struct_remove(_s, "pf");
     var _pf = mp_perf_due();
     if _pf != undefined { _s.pf = _pf; }
+    try { mp_eod_publish(_s); } catch (_e) { mp_prog_err("eod_publish", _e); }
     mp_npc_fill(_s); // villagers: the host's rows and probes, the joiner's acknowledgement (MpNpc.gml)
     mp_bond_publish(_s); // the bond (mb, mwd, mv, mpn) and the farm (wid), see MpMarriage.gml
 }
@@ -351,11 +353,13 @@ function mp_write_state() {
     var _ma   = mp_current_modifier();
     var _held = mp_current_held();
     var _bob  = mp_current_bobber();
-    var _cs   = mp_scene_id();
+    var _snd  = mp_tool_sound_batch();
+    var _pet  = mp_pet_packet();
+    var _cs   = mp_scene_catchup_active() ? "" : mp_scene_id();
     var _sw   = mp_scene_tp_waiting(); // MpSceneTp.gml: the scene we are held at for the partner, or ""
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
-    var _pw   = mp_scene_blocked(); // a window of hers is open: a scene cannot start here (MpIntro.gml mp_scene_partner_here)
+    var _pw   = mp_scene_catchup_active() || mp_scene_blocked(); // a window or a personal replay blocks a partnered start
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
     var _bond = global.mp_bond;
     var _n    = array_length(global.mp_samples);
@@ -363,8 +367,8 @@ function mp_write_state() {
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
-        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends()]);
+        _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -376,6 +380,7 @@ function mp_write_state() {
         tibd:        mp_tibd_mine() ? 1 : 0,  // knows the turn-in box delta p_tibd (MpProgress.gml)
         name:        string(ARI.name),
         location_id: CURRENT_LOCATION_ID,
+        di:          CURRENT_DYN_INDEX ?? -1,
         cs:          _cs,
         sw:          _sw,
         swd:         CURRENT_DYN_INDEX != undefined,
@@ -387,8 +392,11 @@ function mp_write_state() {
         att:         att,
         held:        _held,
         bob:         _bob,
+        snd:         _snd,
+        pet:         _pet,
         whost:       mp_is_host(),
         nsy:         mp_npc_host_sends(), // the host's villager switch, the joiner follows it (MpMenu.gml)
+        cha:         mp_chests_rule_out(), // the host's chests-anywhere switch, the joiner follows it (MpMenu.gml)
         zz:          _zz,
         zw:          _zw,
         pw:          _pw,
@@ -411,9 +419,10 @@ function mp_write_sleep_state() {
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false;
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.snd = undefined;
         mp_out_fill(_s);
         _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
+        _s.pet = undefined;
         mp_out_commit(_s, _sig);
         return;
     }
@@ -479,7 +488,7 @@ function mp_read_state() {
 
     var _remote = mp_dir() + "/remote.json";
     // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; mp_clk_hold(false); return; }
+    if !file_exists(_remote) { global.mp_partner = undefined; mp_pet_clear(); mp_tool_sound_read(undefined); mp_clk_hold(false); return; }
     var _t0  = get_timer();
     var _raw = "";
     try { _raw = read_text_file(_remote); } catch (_e0) { return; }
@@ -516,6 +525,10 @@ function mp_read_state() {
         mp_job_done("rs_ghost", _tg); _tg = get_timer();
         try { mp_apply_player_events(players[i]); } catch (_e) { mp_prog_err("events", _e); }
         mp_job_done("rs_events", _tg);
+    }
+    try { mp_pet_remote(global.mp_partner); } catch (_e) { mp_pet_clear(); mp_prog_err("pet", _e); }
+    if (_fresh || global.mp_partner == undefined) {
+        try { mp_tool_sound_read(global.mp_partner); } catch (_e) { mp_prog_err("tool_sfx_recv", _e); }
     }
     var _tn = get_timer();
     mp_version_check();
@@ -599,7 +612,7 @@ function mp_update_ghost(state) {
     // Same scene on both sides: the scene puts both players on one spot, so the ghost stands beside the
     // local player (host left, joiner right). One player alone in a scene still sees the other's real position.
     var _cs = mp_scene_id();
-    var paired = _cs != "" && state[$ "cs"] == _cs;
+    var paired = !mp_scene_catchup_active() && _cs != "" && state[$ "cs"] == _cs;
     var same_location = paired || ((state.location_id == CURRENT_LOCATION_ID) && CURRENT_LOCATION_ID != LocationId.Dungeon);
     var ghost = mp_find_ghost(pid);
     if ghost == undefined && same_location && instance_exists(obj_ari) {
@@ -611,7 +624,7 @@ function mp_update_ghost(state) {
     if ghost == undefined { return; }
 
     ghost.mp_last_update = 0;
-    ghost.visible = same_location;
+    ghost.visible = same_location && (!paired || ghost.mp_pair_off != undefined);
     ghost.mp_pair = paired ? (mp_is_host() ? MP_PAIR_DX : -MP_PAIR_DX) : undefined;
 
     if !same_location {

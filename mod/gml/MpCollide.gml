@@ -61,18 +61,18 @@ function mp_pair_solid_at(_x, _y) {
 }
 
 // Offset { x, y } from the local player for ghost _g. The default side (host sees her right, joiner left) first, then the other
-// side, behind, in front, then the same four twice as far. Nothing free: the default side as before the pick existed.
+// side, behind, in front, then the same four twice as far. An entirely blocked spot hides the ghost until there is room.
 // The pick stays while it is free; it is checked when the player moved and every 15th frame (a villager walking into it).
 function mp_pair_offset(_g) {
     var _ax = obj_ari.x, _ay = obj_ari.y;
     var _o = _g.mp_pair_off;
     _g.mp_pair_n++;
-    var _due = _g.mp_pair_ax != _ax || _g.mp_pair_ay != _ay || (_g.mp_pair_n mod 15) == 0;
+    var _due = _g.mp_pair_ax != _ax || _g.mp_pair_ay != _ay || (_g.mp_pair_n % 15) == 0;
     _g.mp_pair_ax = _ax;
     _g.mp_pair_ay = _ay;
-    if _o != undefined && (!_due || !(mp_pair_actor_at(_ax + _o.x, _ay + _o.y) || mp_pair_solid_at(_ax + _o.x, _ay + _o.y))) { return _o; }
+    if !_due { return _o; }
+    if _o != undefined && !(mp_pair_actor_at(_ax + _o.x, _ay + _o.y) || mp_pair_solid_at(_ax + _o.x, _ay + _o.y)) { return _o; }
     var _d = _g.mp_pair;
-    _o = { x: _d, y: 0 };
     for (var _m = 1; _m <= 2; _m++) {
         var _c = [[_d * _m, 0], [-_d * _m, 0], [0, -abs(_d) * _m], [0, abs(_d) * _m]];
         for (var _i = 0; _i < 4; _i++) {
@@ -82,6 +82,6 @@ function mp_pair_offset(_g) {
             }
         }
     }
-    _g.mp_pair_off = _o;
-    return _o;
+    _g.mp_pair_off = undefined;
+    return undefined;
 }

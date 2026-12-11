@@ -139,6 +139,7 @@ function mp_world_serialize() {
         locations: locations,
         world_facts: mp_serialize_world_facts(),
         scene_history: MIST.scene_history.keys(),
+        daycare: DAYCARE != undefined ? serialize_daycare() : undefined,
     };
 
     mp_ev_hold(snapshot.ev_seq); // events after this one must stay in our list until the joiner has applied the copy
@@ -285,17 +286,32 @@ function mp_apply_scene_history(snapshot) {
     var _sh = snapshot[$ "scene_history"];
     if !is_array(_sh) { return; }
     try {
-        for (var _i = 0; _i < array_length(_sh); _i++) { mp_adopt_scene(_sh[_i]); }
+        for (var _i = 0; _i < array_length(_sh); _i++) {
+            mp_adopt_scene(_sh[_i]);
+            mp_scene_catchup_note(_sh[_i]);
+        }
     } catch (_e) { show_debug_message("[MT] adopt scene history failed: " + string(_e)); }
 }
 
 // Played by each player on their own trigger (tutorial, dream, pet choice); adopting would block it (Mist.gml:288).
 #macro MP_LOCAL_SCENES ["prologue", "day_zero", "farm_introduction", "the_unusual_tree_pt_2", "pet_dream", "pet_arrival"]
 
-// Another player watched _id: count it here (unlocks read scene_history, Requirements.gml:246) and give this
-// player the personal part (Mist.gml:508-516, 1245). Quests, hearts, drops and ends_day sync elsewhere, not replayed.
+function mp_scene_has_personal_reward(_c) {
+    if !is_struct(_c) { return false; }
+    var _items = _c[$ "given_items"];
+    return _c[$ "spell_to_unlock"] != undefined || _c[$ "mana_to_set"] != undefined
+        || (is_array(_items) && array_length(_items) > 0);
+}
+
+function mp_scene_completion_is_personal(_id) {
+    if array_contains(MP_LOCAL_SCENES, _id) || array_contains(MP_SOLO_SCENES, _id) || array_contains(MP_OWN_SCENES, _id) { return true; }
+    return CUTSCENES != undefined && mp_scene_has_personal_reward(CUTSCENES.get(_id));
+}
+
+// Ordinary world milestones are reflected here. A scene that gives a spell,
+// mana or an item stays unwatched until this player's own scene completes.
 function mp_adopt_scene(_id) {
-    if array_contains(MP_LOCAL_SCENES, _id) { return; }
+    if mp_scene_completion_is_personal(_id) { return; }
     if MIST.scene_history.contains(_id) { return; }
     var _c = CUTSCENES.get(_id);
     if _c == undefined { return; }
@@ -304,12 +320,6 @@ function mp_adopt_scene(_id) {
     show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
     catch (_e) { show_debug_message("[MT] scene removals " + string(_id) + " failed: " + string(_e)); }
-    if _c.can_repeat { return; } // repeatable scenes play for each player anyway
-    if _c.spell_to_unlock != undefined { ARI.learn_spell(_c.spell_to_unlock); }
-    if _c.mana_to_set != undefined && ARI.mana_max < _c.mana_to_set { ARI.mana_max = _c.mana_to_set; ARI.set_mana(_c.mana_to_set); }
-    if instance_exists(obj_ari) {
-        mist_give_items_after_scene(_c.given_items, new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y)));
-    }
 }
 
 // Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).
@@ -515,6 +525,8 @@ function mp_world_apply(snapshot) {
 
     if farm_buffer != undefined { buffer_delete(farm_buffer); }
     mp_forget_old_nodes(_old_grids);
+    global.__buildings = undefined;
+    try { mp_prog_animal_apply_daycare(snapshot[$ "daycare"]); } catch (_e) { mp_prog_err("snap_daycare", _e); }
 
     mp_apply_world_facts(snapshot);
     mp_apply_scene_history(snapshot);
