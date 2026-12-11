@@ -73,7 +73,11 @@ function mt_config_ensure_loaded() {
     var _news_popup = _src[$ "news_popup"];
     if (typeof(_news_popup) != "bool") { _news_popup = !_lab; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup };
+    // Key chests_anywhere: the host's rule for new chests in extra rooms (MpChests.gml); on unless set to false.
+    var _chw = _src[$ "chests_anywhere"];
+    if (typeof(_chw) != "bool") { _chw = true; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, npc_sync3: _npc_sync, chests_anywhere: _chw, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup };
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -92,6 +96,7 @@ function mt_config_ensure_loaded() {
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.npc_sync      = _npc_sync;
+    _rt.chests_anywhere = _chw;
     _rt.ext_test      = _ext_test;
     _rt.diag_reports  = _diag;
     _rt.title_art     = _title_art;
@@ -189,6 +194,24 @@ function mt_toggle_npc_sync() {
     var _rt = __mt_runtime();
     _rt.npc_sync         = !mt_npc_sync_enabled();
     _rt.config.npc_sync3 = _rt.npc_sync;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// New chests outside the vanilla rooms (MpChests.gml). The host's switch counts for both (config key chests_anywhere, on unless set to
+// false); the joiner follows the host's "cha" (MpManager.gml), a host without the field counts as on.
+function mt_rule_chests_anywhere() {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    if (_rt.role == "join") { var _p = global[$ "mp_partner"]; return !(is_struct(_p) && _p[$ "cha"] == false); }
+    return (_rt[$ "chests_anywhere"] != false);
+}
+
+// Host only.
+function mt_toggle_chests_anywhere() {
+    if (mt_role() != "host") { return; }
+    var _rt = __mt_runtime();
+    _rt.chests_anywhere         = !mt_rule_chests_anywhere();
+    _rt.config.chests_anywhere  = _rt.chests_anywhere;
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
@@ -948,6 +971,7 @@ function mt_open_category() {
     if (_role != "off")  {
         mt_checkbox_row(_menu, "row_npc_sync", mt_npc_sync_enabled, mt_toggle_npc_sync, _role == "host");
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : "note_npc_sync_join")), MT_NOTE_ROW, false);
+        mt_checkbox_row(_menu, "row_chests_anywhere", mt_rule_chests_anywhere, mt_toggle_chests_anywhere, _role == "host");
     }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);
