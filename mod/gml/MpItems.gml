@@ -6,6 +6,10 @@ global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for th
 #macro MP_PICKUP_RACE_MS 10000
 #macro MP_CRAFT_SLOT_MS 3000 // a craft's payment and the scan that sees the chest slot change lie this close
 global.mp_my_places   = [];   // { loc, di, x, y, oid, t }: furniture this player put down from the hand, for the double-place rule
+global.mp_pick_ask    = {};   // joiner: gid -> time she asked the host for that stack (mp_item_chase)
+global.mp_pick_ok     = {};   // joiner: gid -> true once the host said the stack is hers
+global.mp_items_taken = {};   // host: gid -> { w, t }: who took that stack lately, "h" the host, "j" the joiner (mp_items_pick_request)
+#macro MP_PICK_ASK_MS 3000    // no answer for this long (a torn write, a reconnect): she asks again
 
 function mp_local_pid() {
     return mp_client_id();
@@ -59,7 +63,7 @@ function mp_scan_items() {
                 mp_emit_event({ k: "isp", g: self.mp_gid, x: self.x, y: self.y, its: mp_serialize_obj_item(self) });
             }
         }
-        if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; }
+        if self[$ "mp_gid"] != undefined && is_string(self.mp_gid) { taken[$ self.mp_gid] = true; mp_item_gate(self); }
     }
 
     with obj_item {
@@ -70,6 +74,8 @@ function mp_scan_items() {
             self.mp_gid = base + "#" + string(n);
             self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
+            mp_item_gate(self);
+            struct_remove(global.mp_items_taken, self.mp_gid); // a new stack on a spot where one was taken
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
                 global.mp_picked_up[$ self.mp_gid] = undefined;
@@ -104,6 +110,7 @@ function mp_scan_items() {
 
             if global.mp_recv_pickup[$ g] != undefined { continue; }
             if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }
+            else { global.mp_items_taken[$ g] = { w: "h", t: current_time() }; }
             mp_emit_event({ k: "ipk", g: g });
         }
     }
@@ -125,6 +132,68 @@ function mp_items_reset_on_location_change() {
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
     global.mp_my_pickups  = {};
+    global.mp_pick_ask    = {};
+    global.mp_pick_ok     = {};
+}
+
+// Joiner: a stack the host also has is hers only once the host says so, so one player gets it, nobody twice and nobody none
+// (lab 12.12.2026). The game's magnet (obj_ari player_collect_items) calls chase_player every frame she is near; it waits here.
+function mp_item_gate(_inst) {
+    if _inst[$ "mp_chase0"] != undefined { return; }
+    _inst.mp_chase0 = _inst.chase_player;
+    _inst.chase_player = method(_inst, mp_item_chase);
+}
+
+function mp_item_chase() {
+    var _g = self[$ "mp_gid"];
+    if !is_string(_g) || mt_role() != "join" || !mp_partner_connected() || global.mp_pick_ok[$ _g] == true { self.mp_chase0(); return; }
+    var _a = global.mp_pick_ask[$ _g];
+    if _a != undefined && current_time() - _a < MP_PICK_ASK_MS { return; }
+    global.mp_pick_ask[$ _g] = current_time();
+    mp_emit_event({ k: "ipq", g: _g });
+}
+
+// Host: her ask for stack g (event "ipq"). Hers unless the host picked it up first; it leaves the host's world as by her pickup
+// (the "ipk" path, which also keeps the host's scan from sending a pickup of his own). An ask again gets the same yes.
+function mp_items_pick_request(grid, ev, is_current) {
+    var _g = ev[$ "g"];
+    if !mp_is_host() || !is_string(_g) { return false; }
+    mp_items_prune_taken();
+    var _t = global.mp_items_taken[$ _g];
+    var _ok = _t == undefined || _t.w != "h";
+    if _t == undefined {
+        global.mp_items_taken[$ _g] = { w: "j", t: current_time() };
+        mp_apply_event(grid, { k: "ipk", g: _g }, is_current);
+    }
+    mp_emit_event({ k: "ipa", g: _g, ok: _ok, loc: ev[$ "loc"], di: ev[$ "di"] });
+    return false;
+}
+
+// Joiner: the host's answer. Yes: the stack goes into her bag now by the game's own pickup. No: the host has it, it leaves her ground.
+function mp_items_pick_answer(grid, ev, is_current) {
+    var _g = ev[$ "g"];
+    if mp_is_host() || !is_string(_g) || typeof(ev[$ "ok"]) != "bool" { return false; }
+    struct_remove(global.mp_pick_ask, _g);
+    if !ev.ok { mp_apply_event(grid, { k: "ipk", g: _g }, is_current); return false; }
+    global.mp_pick_ok[$ _g] = true;
+    if is_current { mp_items_take_now(_g); }
+    return false;
+}
+
+// The game's last step of a pickup (obj_item.gml kill_timer): a full bag leaves the stack lying, as without the mod.
+function mp_items_take_now(_g) {
+    if !instance_exists(obj_ari) { return; }
+    with obj_item {
+        if self[$ "mp_gid"] == _g && self.kill_timer == -1 { self.kill_timer = 5; self.kill_target = obj_ari; }
+    }
+}
+
+// Host pickups older than the race window: an ask comes within the trip there and back; the same id later is a new stack.
+function mp_items_prune_taken() {
+    var ks = struct_get_names(global.mp_items_taken);
+    for (var i = 0; i < array_length(ks); i++) {
+        if current_time() - global.mp_items_taken[$ ks[i]].t > MP_PICKUP_RACE_MS { struct_remove(global.mp_items_taken, ks[i]); }
+    }
 }
 
 // Both players picked up the same stack before hearing of the other: the host keeps it,

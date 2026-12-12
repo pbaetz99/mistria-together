@@ -1373,6 +1373,8 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "lon" { return mp_apply_lon(grid, ev, is_current); }
+    if kind == "ipq" { return mp_items_pick_request(grid, ev, is_current); } // MpItems.gml
+    if kind == "ipa" { return mp_items_pick_answer(grid, ev, is_current); }
 
     if kind == "estate" {
         var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
@@ -1454,6 +1456,7 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "isp" {
+        if is_string(ev[$ "g"]) { struct_remove(global.mp_items_taken, ev.g); } // a new stack where one was taken
         if !is_current {
             // Ids repeat when an item lands on the same spot again: a new spawn ends an old pickup mark.
             if global.mp_picked_up[$ ev.g] != undefined { global.mp_picked_up[$ ev.g] = undefined; }
@@ -1500,6 +1503,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
+        mp_item_gate(inst);
         mp_harvest_note_drop(ev, inst);
         return false;
     }
