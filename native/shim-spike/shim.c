@@ -144,7 +144,7 @@ static void lazy_init(void) {
         return;
     }
     marker_pending = 1;
-    active = 1;
+    __atomic_store_n(&active, 1, __ATOMIC_RELEASE);   /* read by the net thread (h_chan_take) */
     logline("active %s", mp_shim_version());
 }
 
@@ -283,6 +283,11 @@ static int h_cb_take(void *ctx, mpnet_cb *out) {
 
 static void h_log(void *ctx, int level, const char *line) { (void)ctx; logline("net[%d] %s", level, line); }
 
+/* the memory channel to the mod, as in ../shim-windows: it exists from the mod's first mp| call on (lazy_init); before that nothing
+ * comes and nothing is taken. The net part also looks at the files and follows the mod there (S16b, net/chan_dual.h). */
+static int h_chan_take(void *ctx, uint8_t *dst, uint32_t cap) { (void)ctx; return LOAD(active) ? mp_chan_take_out(dst, cap) : 0; }
+static int h_chan_put(void *ctx, const uint8_t *src, uint32_t len) { (void)ctx; return LOAD(active) ? mp_chan_put_in(src, len) : -1; }
+
 /* CallbackMsg_t of ManualDispatch (SteamFlat.cs): the user, the callback id, the bytes and their number */
 struct cbmsg { int32_t user, id; const void *param; int32_t size; };
 
@@ -380,7 +385,8 @@ static void net_spawn(void) {                                /* InitFlat hook, g
     memset(&host, 0, sizeof host);
     host.abi = MPNET_ABI; host.ctx = &host; host.steam_init = init_result; host.steam_sym = h_steam_sym;
     host.steam_enter = h_steam_enter; host.steam_leave = h_steam_leave; host.cb_take = h_cb_take;
-    host.log = (mp_log){ h_log, NULL, MP_LOG_INFO }; host.data_dir = dir;     /* no channel pair: files on Linux */
+    host.log = (mp_log){ h_log, NULL, MP_LOG_INFO }; host.data_dir = dir;
+    host.chan_take = h_chan_take; host.chan_put = h_chan_put; host.chan_msg_max = MP_CHAN_MSG_MAX;
     STORE(steam_dead, init_result != 0);
     STORE(net_state, N_LOADING);
     STORE(ring_on, 1);

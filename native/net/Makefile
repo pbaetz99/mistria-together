@@ -131,7 +131,7 @@ $(W)/mpnet.dll: $(WOBJ) $(WLIBS)
 $(W)/bin/%.exe: $(W)/tests/%.obj $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
 	@mkdir -p $(@D) && lld-link /subsystem:console /entry:mainCRTStartup $(WLD) /out:$@ $< $(WOBJ) $(WIOBJ) $(W)/test_rt.obj $(WLIBS)
 
-WTESTS = test_install test_zipcheck test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp test_files test_auto test_chan test_snapshot test_crash test_diag test_figure test_invite test_steam
+WTESTS = test_install test_zipcheck test_plat test_plat_fs test_bundle test_bundle_golden test_update test_minifmt test_rtwin loadtest test_base test_codec test_crypto test_handshake test_json test_guard test_lnl_chan test_udp test_files test_auto test_chan test_chan_dual test_snapshot test_crash test_diag test_figure test_invite test_steam
 $(W)/bin/loadtest.exe: $(W)/mpnet.dll
 # test_install (S20): fakemomi.exe stands in for MOMI; pe/ holds a program that imports three functions from steam_api64.dll,
 # a loader that exports them and one that lacks one (win/tests/pe_fix.c, never run)
