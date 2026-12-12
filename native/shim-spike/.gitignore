@@ -9,3 +9,4 @@ libmpshim_stable1.so
 libmpnet_fake.so
 libmpnet_empty.so
 libmomitrace.so
+libmtmeasure.so
