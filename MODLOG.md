@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Dorfbewohner bei der Joinerin: keine Sprünge mehr beim Loslassen, Betreten und Warten (Zweig fix/5513-npc-rooms ab int/5.5.12, Version unverändert)
+
+Rest aus 5.5.12 (R3, Sprung beim Betreten, Innenräume und Tageszeiten ungeprüft). Im Labor 10 mit `mp_lab_npc_rec` gemessen, jetzt mit den Schreibzugriffen des Syncs in `npc_ev.json`. Drei Ursachen:
+- **Sprung beim Loslassen (189, 482 px):** Beim Ende des Folgens blieb `simulated_distance_traveled` auf der Strecke des eigenen Weges davor (`interrupt_npc` setzt ihn nicht zurück). Der nächste Pfadwechsel setzt die Instanz um diese Strecke weiter (`PathfindingUtils.gml:52`). Fix: `mp_npc_setpos` und der Beginn des Folgens setzen ihn auf 0.
+- **Sprung beim Betreten (35 bis 132 px):** Ihr Bewohner und der des Hosts stehen auseinander, weil der Raum beim Host nur Daten war. Fix `mp_npc_glide`: zu Beginn des Folgens 4 px je Bild zur Stelle des Hosts (Lücken bis 240 px, größere werden gesetzt).
+- **R3 (Bewohner verschwindet oder springt vor ihren Augen):** Ihr Bewohner lief noch zum gleichen Ziel, die Datensimulation des Hosts meldete „angekommen“, nach 3 s (mit Host im Raum 0,3 s) wurde er per Drop und Platzieren gesetzt. Fix `mp_npc_walks`/`mp_npc_grace`: ungefolgt, nicht angekommen, gleicher Tagesplan, Instanz da: 45 s Frist (`MP_NPC_GRACE_WALK_MS`).
+- Geprüft: `tests/gml/npcplay.test.js` (zuerst rot), 160 Offline-Tests, `tools/gmlcheck.sh` 52 Dateien, code-reviewer ohne CRITICAL/HIGH (MEDIUM behoben). Labor 10 vorher/nachher: Sprünge über 6 px im Dorf morgens 2 bis 5 je Lauf → 0, Gasthaus 56 px → 0, abends 0; Bewohner per `PLACE` im Blick entfernt 1 bis 3 → 0. Bericht `tests/lab/runs/2026-12-12-npc-5513.md`.
+- Offen: Einige Bewohner ohne Instanz werden alle 0,85 s erneut gesetzt (unsichtbar, Ursache nicht gefunden); Gleiten ohne Hindernisprüfung; Läden außer dem Gasthaus nicht im Labor.
+
 ## 12.12.2026 – Version 5.5.12 (int/5.5.12)
 
 Enthält: gemeinsames Aufwachen und Kochzeit (`fix/5512-wake-cook`), Lampen/Kamine und Werfen/Aufheben (`fix/5512-items`), Dorfbewohner bei der Joinerin (`fix/5512-npc`), Bett lädt Energie und Leben (`fix/5512-bed-rest`), „… is cooking“ (`fix/5512-busy-label`), What's new mit OK und je verpasster Version (`fix/5512-news-chain`), Sortierkiste (`feat/5512-sort-chest`) samt Abbau-Fix, Truhen-Sperre (`fix/5512-chest-lock`), gemeinsame Freischaltungen als Host-Schalter (`feat/5512-shared-unlocks`), Relay-Absturz beim Loslassen von Steam (`fix/5512-relay-segv`). 154 GML-Tests, Relay 796+18, gmlcheck 52, check-news grün. Labor zu zweit über alles offen.
