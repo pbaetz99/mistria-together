@@ -63,8 +63,9 @@ function joiner(over = {}) {
         is_real: (x) => typeof x === 'number', mt_sortbox_toast: (e) => st.toasts.push(e.slp ? 'asleep' : 'result'),
         MT_SORTBOX_WAIT_MS: 15000, MT_SORTBOX_GRACE_MS: 1000, min: Math.min,
         Menu: { Storage: 1 }, ANCHOR: { get_menu: () => ({ close: () => st.toasts.push('closed') }) },
-        global: { mt_sortbox_wait: undefined, mt_sortbox_open: undefined, mt_sortbox: {}, mp_ev_queue: [], ...over },
-    }, ['mt_sortbox_tick', 'mt_sortbox_closed', 'mt_sortbox_on_result', 'mt_sortbox_drop_queued']);
+        global: { mt_sortbox_wait: undefined, mt_sortbox_open: undefined, mt_sortbox: {}, mt_sortbox_stale: {}, mp_ev_queue: [], ...over },
+        CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
+    }, ['mt_sortbox_tick', 'mt_sortbox_closed', 'mt_sortbox_on_result', 'mt_sortbox_drop_queued', 'mt_sorter_node_key']);
     const global2 = g2.global;
     return { g2, st, global2 };
 }

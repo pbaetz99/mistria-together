@@ -249,6 +249,7 @@ function mp_day_on_world_applied() {
     global.mp_copy_in = true; // a guest save is played only with this (MpTitle.gml mt_guest_off_tick)
     global.mp_synced_cal  = CALENDAR.time;
     global.mp_resync_wait = -1;
+    global.mt_sortbox_stale = {}; // the copy holds the host's chests: the sort chests with a lost answer open again (MpChests.gml)
 }
 
 // Where a save the mod writes starts: here only in a house, like the journal (Interact.gml:641-656), else at the bed like the

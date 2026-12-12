@@ -21,7 +21,9 @@ function glue() {
         ObjectId: { AutoFeeder: 8 },
         STORAGE_NODES: { items: [], count() { return this.items.length; }, get(i) { return this.items[i]; } },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
-        global: { mp_partner: { name: 'Mo' }, mt_claims: {} },
+        global: { mp_partner: { name: 'Mo' }, mt_claims: {}, mt_sortbox_stale: {} },
+        mp_world_apply_pending: () => false,
+        mt_str: (k) => k,
         menu: undefined,
         role: 'join',
         mt_role: () => st.role,
@@ -37,8 +39,8 @@ function glue() {
     st.ANCHOR = { get_menu: (k) => k === 1 ? st.menu : k === 2 ? {} : undefined, wrap_for_local: (t) => t };
     // the claims are MpSorter.gml's own functions; their context shares global, current_time and the room with this one
     const so = load(GML + 'MpSorter.gml', st, ['mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_toast', 'mt_sorter_node_key', 'mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']);
-    for (const f of ['mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']) { st[f] = so[f]; }
-    const g = load(GML + 'MpChests.gml', st, ['mp_chests_is_chest', 'mp_chest_lock_kind', 'mp_chest_lock_busy',
+    for (const f of ['mt_sorter_node_key', 'mt_sorter_node_busy', 'mt_sorter_chest_toast_busy', 'mt_sorter_toast']) { st[f] = so[f]; }
+    const g = load(GML + 'MpChests.gml', st, ['mp_chests_is_chest', 'mp_chest_lock_kind', 'mp_chest_lock_busy', 'mp_chest_lock_frozen',
         'mp_chest_lock_refuse', 'mp_chest_lock_tick', 'mp_chest_lock_menu_node']);
     return { g, st };
 }
