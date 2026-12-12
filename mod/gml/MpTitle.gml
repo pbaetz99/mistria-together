@@ -252,6 +252,8 @@ function mt_title_tick(_menu) {
 
 // ---------------------------------------------------------------- "What's new" window
 
+#macro MT_CLOG_MAX 5 // at most this many windows after a long break (the newest)
+
 // Text of the window (eng.toml: news_for, news_title, news_text); undefined while a key is missing or empty (no window, no menu row).
 function mt_changelog_text() {
     var _ver  = mt_str("news_for");
@@ -276,10 +278,11 @@ function mt_changelog_open() {
 }
 
 // Once per version and PC, on the title once the splash is over, nothing is held down and no popup or Co-op flow is up.
-// The marker is written when the window opens, not at OK: a crash or a kill must not make it come back every start.
+// The marker is written at OK (user 12.12.2026: news must be confirmed); a window closed otherwise comes back next start.
 function mt_changelog_tick(_menu) {
     var _rt = __mt_runtime();
-    if (_rt[$ "clog_done"] == true || _menu[$ "allow_skipping"] != false) { return; }
+    if (_rt[$ "clog_done"] == true) { mt_changelog_next(_rt, _menu); return; }
+    if (_menu[$ "allow_skipping"] != false) { return; }
     if (_rt[$ "clog_fresh"] == undefined) { // before the gates: a new player who clicks through the title at once must not count as an old one next start
         _rt.clog_fresh = true;
         try { mt_changelog_mark_fresh(_rt); }
@@ -312,10 +315,64 @@ function mt_changelog_check(_rt) {
     if (_rt[$ "news_popup"] == false) { return; }
     var _n = mt_changelog_text();
     if (_n == undefined) { mmapi_log_warn(MT_MOD, "[mt] changelog: news_for or news_text missing"); return; }
-    if (mt_changelog_seen() == _n.ver) { return; }
-    try { save_text_file(mp_dir() + "/changelog_seen.json", json_stringify({ version: _n.ver })); }
+    var _seen = mt_changelog_seen();
+    if (_seen == _n.ver) { return; }
+    // Every version she skipped gets its own window, oldest first (user 12.12.2026); without a marker only the current one.
+    var _vers = mt_changelog_missed(_seen, string_split(mt_str("news_past"), ",", true), _n.ver, MT_CLOG_MAX);
+    _rt.clog_q = [];
+    for (var _i = 0; _i < array_length(_vers); _i++) {
+        var _v = _vers[_i];
+        var _body = (_v == _n.ver) ? _n.body : mt_str("news_" + string_replace_all(_v, ".", "_"));
+        if (string_pos("news_", _body) == 1 || string_trim(_body) == "") { continue; } // no text kept for that version
+        array_push(_rt.clog_q, { ver: _v, title: mt_tr("news_title", [_v]), body: _body });
+    }
+    _rt.clog_wait = false;
+}
+
+// Opens the next queued window once nothing else is up; its OK saves that version as seen and lets the next one come.
+function mt_changelog_next(_rt, _menu) {
+    var _q = _rt[$ "clog_q"];
+    if (!is_array(_q) || array_length(_q) == 0 || _rt[$ "clog_wait"] == true) { return; }
+    if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
+        || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
+    var _n = _q[0];
+    _rt.clog_wait = true;
+    var _p = popup_creator(ANCHOR.wrap_for_local(_n.title), ANCHOR.wrap_for_local(_n.body));
+    _p.create_button("misc_local/ok", mt_changelog_ok, [_n.ver]);
+    _p.spawn();
+}
+
+function mt_changelog_ok(_ver) {
+    var _rt = __mt_runtime();
+    try { save_text_file(mp_dir() + "/changelog_seen.json", json_stringify({ version: _ver })); }
     catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: marker not saved: " + string(_e)); }
-    mt_changelog_open();
+    if (is_array(_rt[$ "clog_q"]) && array_length(_rt.clog_q) > 0) { array_delete(_rt.clog_q, 0, 1); }
+    _rt.clog_wait = false;
+}
+
+// Versions newer than _seen, oldest first: the kept list (news_past) plus the current one, at most _max (the newest). Pure.
+function mt_changelog_missed(_seen, _past, _cur, _max) {
+    if (_seen == undefined) { return [_cur]; }
+    var _out = [];
+    for (var _i = 0; _i < array_length(_past); _i++) {
+        var _v = string_trim(_past[_i]);
+        if (_v != "" && _v != _cur && mt_ver_newer(_v, _seen)) { array_push(_out, _v); }
+    }
+    array_push(_out, _cur);
+    while (array_length(_out) > _max) { array_delete(_out, 0, 1); }
+    return _out;
+}
+
+// "5.5.10" newer than "5.5.9": compared number by number; a missing part counts as 0. Pure.
+function mt_ver_newer(_a, _b) {
+    var _x = string_split(_a, "."), _y = string_split(_b, ".");
+    var _n = max(array_length(_x), array_length(_y));
+    for (var _i = 0; _i < _n; _i++) {
+        var _p = (_i < array_length(_x)) ? real(string_digits(_x[_i]) == "" ? "0" : string_digits(_x[_i])) : 0;
+        var _q = (_i < array_length(_y)) ? real(string_digits(_y[_i]) == "" ? "0" : string_digits(_y[_i])) : 0;
+        if (_p != _q) { return _p > _q; }
+    }
+    return false;
 }
 
 // The relay's update state on the title (mp_update.json, read every MP_UPDATE_POLL_US): progress and "ready" in the row above the version line,

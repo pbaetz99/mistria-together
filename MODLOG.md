@@ -1,5 +1,8 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – „What's new“ mit OK bestätigen, verpasste Versionen nacheinander (Zweig fix/5512-news-chain, für 5.5.12)
+
+Nutzerwunsch: „whats new muss bestätigt werden nach update … wenn mehrere updates hintereinander geskippt, mehrere whatsnew anzeigen“. Der Merker `changelog_seen.json` wird jetzt erst bei OK geschrieben (vorher beim Öffnen); anders geschlossen kommt das Fenster beim nächsten Start wieder. Jede verpasste Version bekommt ein eigenes Fenster, älteste zuerst, höchstens 5 (`MT_CLOG_MAX`). Texte alter Versionen in `eng.toml`: `news_past` (Liste) und `news_5_5_X`. **Beim Release:** alte `news_for`/`news_text` als `news_<ver>` sichern und die Version an `news_past` anhängen. Ohne Merker (alte Installation) nur die aktuelle. Test `tests/gml/newschain.test.js`, 89 Offline-Tests, gmlcheck grün; Labor offen.
 ## 12.12.2026 – Anzeige „… is cooking“ statt „… is in a cutscene“ (Zweig fix/5512-busy-label, für 5.5.12)
 
 Nutzerwunsch: „kochen usw.. wird immer als cutscene angezeigt soll als ... is cooking angezeigt werden“. Kochen, Schmieden und Holzarbeit laufen im Spiel als Szene `crafting` (`CraftingMenu.gml:963`), die Fertigkeit steht auf der Mist-Tafel (`skill`, Z. 959). Neu: Feld `csk` im Zustand (Fertigkeit während `crafting`), Anzeige „{} is cooking/smithing/woodworking/crafting“ (`mp_ind_craft_key`). Dazu: Die Pausen-Anzeige gilt jetzt für beide Richtungen (`pz` der Partnerin, passend zur Pause für beide). Test `tests/gml/craftlabel.test.js`, 87 Offline-Tests, gmlcheck grün; Labor offen.

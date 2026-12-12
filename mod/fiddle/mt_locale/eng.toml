@@ -115,6 +115,12 @@ news_menu              = "What's new"
 news_title             = "What's new in {}"
 news_for               = "5.5.11"
 news_text              = "- Invite a Steam friend from the title while you wait.\n- The shared farm copy opens only with the host.\n- Older farm copies keep your character."
+news_past              = "5.5.6,5.5.7,5.5.8,5.5.9,5.5.10"
+news_5_5_6             = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- Pet and feed your partner's pet."
+news_5_5_7             = "- Farm animals outside walk the same on both screens.\n- The bell brings them in for both of you."
+news_5_5_8             = "- You each earn your own hearts.\n- Update progress shows in game.\n- Animals stay where you set them.\n- Animals on toys match for both.\n- Fish traps and pause fixed."
+news_5_5_9             = "- Both pets show side by side.\n- Steam invites need a click on Join.\n- Hover a villager to see their name.\n- New Co-op settings for reports and news.\n- Crash when a barn is removed fixed."
+news_5_5_10            = "- Pause stops time for both, but both can still walk.\n- Waiting on the title keeps Steam connected."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
