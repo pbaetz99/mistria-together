@@ -7,7 +7,7 @@ const { load } = require('./gml');
 
 const H = 3600;
 const g = load(path.join(__dirname, '../../mod/gml/MpDay.gml'), { hours: (n) => n * H, min: Math.min },
-    ['mp_eod_must_wait', 'mp_wake_hold_done', 'mp_wake_ready_joiner', 'mp_cook_jump_target']);
+    ['mp_eod_must_wait', 'mp_wake_hold_done', 'mp_wake_ready_joiner', 'mp_cook_jump_target', 'mp_wake_lock_due', 'mp_wake_unlock_due']);
 
 const DAY = 86400 * 5;
 
@@ -60,4 +60,17 @@ test('the same request twice jumps once (idempotent)', () => {
     if (t1 !== undefined) { clk = t1; }
     assert.equal(g.mp_cook_jump_target(ev, DAY, clk), undefined);
     assert.equal(clk, 11 * H);
+});
+
+const DEFAULT = 0, DUMMY = 7;
+test('behind the morning screen a free player is held like in the bed wait', () => {
+    assert.equal(g.mp_wake_lock_due(false, DEFAULT, DEFAULT), true);
+    assert.equal(g.mp_wake_lock_due(true, DEFAULT, DEFAULT), false); // a remark or scene owns the player
+    assert.equal(g.mp_wake_lock_due(false, DUMMY, DEFAULT), false);  // already lying (wake-up) or held
+});
+
+test('only a hold that locked the player lets her go, and only from Dummy', () => {
+    assert.equal(g.mp_wake_unlock_due(true, DUMMY, DUMMY), true);
+    assert.equal(g.mp_wake_unlock_due(false, DUMMY, DUMMY), false); // the game's own wake-up Dummy is not ours
+    assert.equal(g.mp_wake_unlock_due(true, 3, DUMMY), false);      // a scene took over since
 });

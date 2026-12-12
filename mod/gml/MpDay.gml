@@ -140,10 +140,24 @@ function mp_wake_hold_start() {
     global.mp_wake = { c: _c, at: current_time(), ran: false };
 }
 
+// The player stands still behind the black screen, as in the bed wait (mp_bed_wait_start): only a free player is held,
+// never one a remark or scene owns, and only the hold that locked her lets her go.
+function mp_wake_lock_due(_show, _st, _default) {
+    return !_show && _st == _default;
+}
+
+function mp_wake_unlock_due(_locked, _st, _dummy) {
+    return _locked && _st == _dummy;
+}
+
 function mp_wake_hold_free() {
     var _w = global.mp_wake;
     if _w == undefined { return; }
     global.mp_wake = undefined;
+    try { GLYPH_GUIDE.canvas.enable(); } catch (_ge) {}
+    if instance_exists(obj_ari) && mp_wake_unlock_due(_w[$ "lk"] == true, obj_ari.fsm.current_state_id(), PlayerState.Dummy) {
+        obj_ari.fsm.change_state(PlayerState.Default);
+    }
     if _w.c == undefined { return; }
     try { ANCHOR.free_node(_w.c); } catch (_e) { show_debug_message("[MT] morning: overlay free failed: " + string(_e)); }
 }
@@ -190,6 +204,12 @@ function mp_wake_hold_tick() {
         // comes back after it until both are ready (her copy waits for it anyway, mp_world_game_is_busy).
         var _show = game_paused() || MIST.is_running();
         if _w.c != undefined { if _show { _w.c.disable(); } else { _w.c.enable(); } }
+        try { if _show { GLYPH_GUIDE.canvas.enable(); } else { GLYPH_GUIDE.canvas.disable(); } } catch (_ge) {} // "E Sleep" sat on the black screen
+        if instance_exists(obj_ari) && mp_wake_lock_due(_show, obj_ari.fsm.current_state_id(), PlayerState.Default) {
+            obj_ari.set_animation(AnimationName.Idle);
+            obj_ari.fsm.change_state(PlayerState.Dummy);
+            _w.lk = true;
+        }
         _free = !instance_exists(obj_ari) || mp_wake_hold_done(mp_wake_ready(), global.mp_partner, CALENDAR.time, true);
     }
     if !_free { return; }
