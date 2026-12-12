@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Version 5.5.13 (int/5.5.13)
+
+Enthält: Futterautomat gesperrt und Inhalt für beide gleich (`fix/5513-feeder-lock`), Tier hochheben bei der Joinerin gilt für beide (`fix/5513-animal-pickup`), Dorfbewohner ohne Springen/Verschwinden (`fix/5513-npc-rooms`), Restpunkte Neusetzen und Gleiten (`fix/5513-rest`). 174 GML-Tests, gmlcheck 52, check-news grün. Labor zu zweit über alles offen.
+
 ## 12.12.2026 – Restpunkte vor der Abnahme: Bewohner ohne Instanz, Gleiten, Rolle nach Join (Zweig fix/5513-rest ab int/5.5.13 3eaf8ea, Version unverändert)
 
 - **Bewohner ohne Instanz wurden alle 0,85 s neu gesetzt:** Blieb nach einem Place ein Unterschied zur Zeile des Hosts bestehen (angekommen am Zeitplanpunkt, aber in einem anderen Raum als beim Host), wiederholte `mp_npc_join_tick` den Place bei jedem Durchlauf. Fix: `mp_npc_state_sig`/`mp_npc_placed_same`, ein Place für dieselbe Zeile gilt als erledigt, solange ihr Bewohner genau so steht (nicht für gefolgte, R7a). Labor 10 in 30 s: 498 Sets vorher, 1 nachher (Zustände nicht Bild für Bild gleich, Bericht).
