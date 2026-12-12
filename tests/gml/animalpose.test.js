@@ -32,7 +32,7 @@ function world() {
 function game(w, role, playback = 240) {
     const g = load(path.join(__dirname, '../../mod/gml/MpMutations.gml'), {
         mp_npc_sample_add: npc.mp_npc_sample_add, mp_npc_sample_play: npc.mp_npc_sample_play,
-        MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: playback, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_DROP_PX: 12,
+        MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: playback, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_CLAIM_GRACE_MS: 3000, MP_ANIMAL_DROP_PX: 12,
         point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
         obj_ari: { par: {} }, PET_ID: 'pet', room_width: () => 2000, room_height: () => 1000, mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
@@ -347,4 +347,21 @@ test('an animal in her arms is let go of before its instance is destroyed (world
     join.mp_animal_hold_clear();
     assert.equal(join.ARI.held_animal_id, undefined);
     assert.equal(join.obj_ari.par.held_animal_render_callback, undefined);
+});
+
+test('a claim ends when her state no longer shows the animal in her arms, and stands while it does', () => {
+    const w = world();
+    const host = game(w, 'host');
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    host.now = 1000 + 2000;
+    host.mp_animal_claim_frame();
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), ['8:12:7'], 'state not there yet: grace');
+    host.now = 1000 + 4000;
+    host.global.mp_partner.ah = 7;
+    host.mp_animal_claim_frame();
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), ['8:12:7'], 'she holds it');
+    host.global.mp_partner.ah = undefined; // the world copy took it out of her arms
+    host.mp_animal_claim_frame();
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
+    assert.deepEqual([w.inst.x, w.inst.y], [100, 50], 'his animal is back where it stood');
 });

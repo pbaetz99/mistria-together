@@ -592,6 +592,7 @@ function mp_animal_sig(an) {
 
 #macro MP_ANIMAL_PLAYBACK_MS 240 // joiner: play the host's animals this far behind; a list may arrive up to this less the 100 ms spacing late (net jitter) before one stands still
 #macro MP_ANIMAL_DROP_MS 3000 // joiner: wait this long for the host to take over a put-down animal's spot
+#macro MP_ANIMAL_CLAIM_GRACE_MS 3000 // host: a claim needs her state to show the animal in her arms after this long
 #macro MP_ANIMAL_DROP_PX 12 // ... and call it taken over when his list is this close to it
 
 // Livestock outdoors: the host's animals walk on both screens. out.json "anp": { t: host clock of the list, p: [{ idx, bx, by, x, y, a, c }] },
@@ -825,7 +826,7 @@ function mp_apply_animal_hold(_ev) {
     if (_ok && global.mp_animal_claim[$ _key] == undefined) {
         _an.instance.pathfinding_agent.clear_all_reservations();
         if (_an.instance.fsm.current_state_id() == AnimalState.UsingToy) { _an.instance.fsm.change_state(AnimalState.Wander); } // frees the toy
-        global.mp_animal_claim[$ _key] = { bx: _ev.btlx, by: _ev.btly, idx: _ev.idx, x: _an.instance.x, y: _an.instance.y };
+        global.mp_animal_claim[$ _key] = { bx: _ev.btlx, by: _ev.btly, idx: _ev.idx, x: _an.instance.x, y: _an.instance.y, t: current_time() };
     }
     mp_emit_event({ k: "ahans", btlx: _ev.btlx, btly: _ev.btly, idx: _ev.idx, ok: _ok });
 }
@@ -875,6 +876,10 @@ function mp_animal_claim_frame() {
         if (ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) {
             mp_animal_claim_drop(_keys[_i], false);
             mp_emit_event({ k: "ahans", btlx: _c.bx, btly: _c.by, idx: _c.idx, ok: false });
+            continue;
+        }
+        if (current_time() - _c.t > MP_ANIMAL_CLAIM_GRACE_MS && (!is_struct(global.mp_partner) || global.mp_partner[$ "ah"] != _c.idx)) {
+            mp_animal_claim_drop(_keys[_i], true); // it left her arms without a put-down (world copy, sleep, menu): his again
             continue;
         }
         mp_animal_pose_lock(_an.instance.fsm);
