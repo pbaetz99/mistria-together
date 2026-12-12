@@ -530,6 +530,38 @@ public sealed class SteamTransportTests
         Assert.Empty(host.Connected);
     }
 
+    /// <summary>Security M2: a friend who got our Auth (one guess at the code) and then stays silent, says "full" or
+    /// hangs up counts like a wrong code; after three such attempts the joiner stops asking them.</summary>
+    [Theory]
+    [InlineData("silence")]
+    [InlineData("full")]
+    [InlineData("bye")]
+    public async Task AnEndAfterOurAuthCountsAsAWrongCode(string how)
+    {
+        var pair = new Pair();
+        var evil = new RawPeer(pair.Host, 2);
+        await using var transport = Client(pair.Joiner, connect: TimeSpan.FromMilliseconds(500));
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await using var link = transport.Open();
+            var connect = link.ConnectAsync(CancellationToken.None);
+            byte[]? hello;
+            do hello = await evil.NextAsync(); // skips the joiner's Bye of the last attempt
+            while (hello is not null && hello[0] != SteamWire.Hello);
+            var hs = new SteamHandshake.Host(Key, 2, 1, hello![1..]);
+            evil.Send(SteamHandshake.ChallengePacket(hs.Salt, hs.Public));
+            Assert.Equal(SteamWire.Auth, (await evil.NextAsync())![0]);
+            if (how == "full")
+                evil.Send(SteamWire.RejectPacket(RejectReason.SessionFull));
+            else if (how == "bye")
+                evil.Send(SteamWire.Control(SteamWire.Bye));
+            await Assert.ThrowsAsync<IOException>(() => connect);
+            Assert.Equal(attempt == 3, link.Final);
+            if (attempt == 3)
+                Assert.Equal("wrong_code", link.Failure); // the relay stops for good: the game must say "choose your farm again"
+        }
+    }
+
     [Fact]
     public async Task ManyFriendsGuessingLockTheWholeHostAndAProvenCodeEndsIt()
     {

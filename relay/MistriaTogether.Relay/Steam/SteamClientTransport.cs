@@ -118,7 +118,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
                         else if (_bestFailure is not null || AllBlocked(api))
                         {
                             _final = AllBlocked(api);
-                            End(_bestFailure ?? "wrong_code", "No Steam friend who plays the game knows our join code.");
+                            End(_final ? "wrong_code" : _bestFailure ?? "wrong_code", "No Steam friend who plays the game knows our join code.");
                             return;
                         }
                         else if (now > deadline)
@@ -177,7 +177,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         }
         if (_bestFailure is null || Rank(statusKey) > Rank(_bestFailure))
             _bestFailure = statusKey;
-        if (statusKey == "wrong_code")
+        if (statusKey == "wrong_code" || _stage == Stage.Auth) // our Auth was one guess at the code: any end now counts
             tally.Record(_peer!.Id);
         _tried.Add(_peer!.Id);
         _peer.Disconnect();
