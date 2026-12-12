@@ -356,3 +356,54 @@ function mp_ich_snapshot_apply(_snap) {
         } catch (_e) { show_debug_message("[MT] snapshot ichests " + _name + " failed: " + string(_e)); }
     }
 }
+
+// Chest lock, like Stardew (user 12.12.2026: items vanished while both had one chest open). Each side sends the chest it has open as
+// `ch` (MpManager.gml mp_write_state); a chest or shipping bin the partner has open does not open here, a hint comes instead. Slot
+// edits travel as whole slots (cslot), so two players filling one chest overwrote each other's slots. The lock falls with her `ch`:
+// close, another room, a dropped link or a stale state (mp_read_state leaves mp_partner undefined then). Both at once: the host keeps it.
+
+// Lock key of a chest menu's node: "" for none, and for the turn-in box (it syncs its own deltas, MpProgress.gml p_tibd).
+function mp_chest_lock_key(_loc, _di, _node) {
+    if !is_struct(_node) { return ""; }
+    var _proto = _node[$ "prototype"];
+    if !is_struct(_proto) || _proto[$ "interaction_chest"] == undefined || _node[$ "object_id"] == ObjectId.TurnInBox { return ""; }
+    return string(_loc) + ":" + string(_di) + ":" + string(_node[$ "top_left_x"]) + ":" + string(_node[$ "top_left_y"]);
+}
+
+// The partner (undefined when gone or stale) has the chest _key open.
+function mp_chest_lock_held(_p, _key) {
+    return _key != "" && is_struct(_p) && _p[$ "ch"] == _key;
+}
+
+// Both opened the same chest before hearing of each other: the host keeps it, the joiner closes.
+function mp_chest_lock_yields(_p, _key, _host) {
+    return !_host && mp_chest_lock_held(_p, _key);
+}
+
+// Our open chest menu's key, sent as `ch`.
+function mp_chest_lock_mine() {
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    return (_m == undefined) ? "" : mp_chest_lock_key(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX ?? -1, _m[$ "node"]);
+}
+
+function mp_chest_lock_toast() {
+    if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
+    create_notification(ANCHOR.wrap_for_local(mt_tr("chest_busy", [mt_partner_name_start()])));
+}
+
+// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
+function mp_chest_lock_refuse(_node) {
+    if mt_role() == "off" || !mp_chest_lock_held(global.mp_partner, mp_chest_lock_key(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX ?? -1, _node)) { return false; }
+    mp_chest_lock_toast();
+    return true;
+}
+
+// After each read of the partner's state (mp_read_state): we both opened it at once and we are the joiner, so our menu closes.
+function mp_chest_lock_tick() {
+    if mt_role() == "off" { return; }
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m == undefined || _m[$ "close_requested"] == true { return; } // the close takes a few frames: one close, one hint
+    if !mp_chest_lock_yields(global.mp_partner, mp_chest_lock_mine(), mp_is_host()) { return; }
+    _m.close();
+    mp_chest_lock_toast();
+}

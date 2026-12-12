@@ -449,6 +449,7 @@ function mp_partner_lets_bed_go() {
 // object.interact override: only beds, only while the partner is up.
 function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
+    if mp_chest_lock_refuse(_node) { return true; } // the partner has this chest open (MpChests.gml)
     var _proto = _node[$ "prototype"];
     if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
     if global.mp_sleep_go || mt_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
