@@ -31,7 +31,7 @@ sealed unsafe class SteamFlat
     /// <summary>GameRichPresenceJoinRequested_t: the friend's SteamID (8 bytes), then the connect string (char[256]).</summary>
     public const int JoinRequestedCallback = 337, JoinRequestedBytes = 264, JoinRequestedText = 8, RichPresenceValueChars = 256;
 
-    readonly IntPtr _library;
+    readonly Func<string, IntPtr> _export;
     readonly List<string> _asked = [];
     readonly List<string> _missing = [];
 
@@ -61,6 +61,7 @@ sealed unsafe class SteamFlat
     public readonly delegate* unmanaged<IntPtr, byte*, byte*, uint, int, int, int> MessagesSend;
     public readonly delegate* unmanaged<IntPtr, int, IntPtr*, int, int> MessagesReceive;
     public readonly delegate* unmanaged<IntPtr, byte*, byte> MessagesAccept;
+    public readonly delegate* unmanaged<IntPtr, byte*, byte> MessagesClose;
     public readonly delegate* unmanaged<IntPtr> Utils;
     public readonly delegate* unmanaged<IntPtr, void> UtilsInitRelay;
     public readonly delegate* unmanaged<IntPtr, byte*, int> UtilsRelayStatus;
@@ -69,9 +70,10 @@ sealed unsafe class SteamFlat
     public readonly delegate* unmanaged<byte*, ulong, void> IdentitySetSteamId;
     public readonly delegate* unmanaged<byte*, ulong> IdentityGetSteamId;
 
-    SteamFlat(IntPtr library)
+    /// <summary>Binds each function by name through <paramref name="export"/> (zero: missing); tests hand in their own.</summary>
+    internal SteamFlat(Func<string, IntPtr> export)
     {
-        _library = library;
+        _export = export;
         InitFlat = (delegate* unmanaged<byte*, int>)Fn("SteamAPI_InitFlat");
         Shutdown = (delegate* unmanaged<void>)Fn("SteamAPI_Shutdown");
         GetPipe = (delegate* unmanaged<int>)Fn("SteamAPI_GetHSteamPipe");
@@ -98,6 +100,7 @@ sealed unsafe class SteamFlat
         MessagesSend = (delegate* unmanaged<IntPtr, byte*, byte*, uint, int, int, int>)Fn("SteamAPI_ISteamNetworkingMessages_SendMessageToUser");
         MessagesReceive = (delegate* unmanaged<IntPtr, int, IntPtr*, int, int>)Fn("SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel");
         MessagesAccept = (delegate* unmanaged<IntPtr, byte*, byte>)Fn("SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser");
+        MessagesClose = (delegate* unmanaged<IntPtr, byte*, byte>)Fn("SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser");
         Utils = (delegate* unmanaged<IntPtr>)Fn("SteamAPI_SteamNetworkingUtils_SteamAPI_v004");
         UtilsInitRelay = (delegate* unmanaged<IntPtr, void>)Fn("SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess");
         UtilsRelayStatus = (delegate* unmanaged<IntPtr, byte*, int>)Fn("SteamAPI_ISteamNetworkingUtils_GetRelayNetworkStatus");
@@ -110,10 +113,10 @@ sealed unsafe class SteamFlat
     IntPtr Fn(string name)
     {
         _asked.Add(name);
-        if (NativeLibrary.TryGetExport(_library, name, out var address))
-            return address;
-        _missing.Add(name);
-        return IntPtr.Zero;
+        var address = _export(name);
+        if (address == IntPtr.Zero)
+            _missing.Add(name);
+        return address;
     }
 
     /// <summary>Every function the relay calls, with whether the library at <paramref name="libraryPath"/> exports it. Does not start Steam.</summary>
@@ -137,7 +140,8 @@ sealed unsafe class SteamFlat
     {
         try
         {
-            return new SteamFlat(NativeLibrary.Load(libraryPath));
+            var library = NativeLibrary.Load(libraryPath);
+            return new SteamFlat(name => NativeLibrary.TryGetExport(library, name, out var address) ? address : IntPtr.Zero);
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException)
         {
