@@ -182,6 +182,15 @@ function mt_title_fit(_menu, _pilot) {
     _menu.total_height -= (_rows - 1) * _d;
 }
 
+// A world copy left by an aborted join session must not reach a later solo load (lab 12.12.2026: her solo Continue loaded her
+// backup as a joiner and applied a copy from 08.12., then went back to the title).
+function mt_title_drop_stale_copy() {
+    var _p = mp_dir() + "/mp_apply_world";
+    if (!file_exists(_p)) { return; }
+    file_delete(_p);
+    show_debug_message("[MT] title: stale world copy dropped");
+}
+
 function mt_title_tick(_menu) {
     if (_menu[$ "mt_ver"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_version(_menu); } // sha_text: the main screen is built
     if (_menu[$ "mt_cont"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_continue_hook(_menu); }
@@ -192,6 +201,7 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    if (_menu[$ "mt_stale"] == undefined) { _menu.mt_stale = true; if (_rt[$ "tflow"] == undefined) { mt_title_drop_stale_copy(); } } // once per title, not inside a join
     if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
@@ -738,7 +748,8 @@ function mt_title_guest_gate(_ls) {
 // "This is <host>'s co-op farm. Join <host> to play it." with one button (_button: a text key or wrapped text); _cb runs on every close (button, Esc, click outside).
 function mt_guest_popup(_host, _button, _cb, _body = "guest_farm_body") {
     var _n = (is_string(_host) && _host != "") ? _host : mt_str("partner_unknown");
-    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr(_body, [_n, _n])));
+    var _n0 = (_body == "guest_nocopy_body" && _n == mt_str("partner_unknown")) ? mt_str("partner_unknown_cap") : _n; // starts the sentence
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr(_body, [_n0, _n])));
     _p.create_button(_button);
     _p.close_callback = _cb;
     _p.spawn();

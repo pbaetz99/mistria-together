@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
+
+Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).
+
+Version 5.5.11 gesetzt (5.5.10 ging als einzelner Hotfix von release/5.5). Enthält dazu Einladen im Titel (feat/title-invite-5510) und den Pause-Fix für beide (cherry-pick `da53b1e`).
+
 ## 12.12.2026 – Pause: Zeit steht für beide, beide laufen (5.5.10)
 
 Nutzerwunsch: Wer Esc drückt, hält die Zeit für beide an, die andere Figur bleibt beweglich. Beide senden `pz`, wenn ihr Esc-Menü offen ist (`mp_pause_menu_open`); der Host hält bei ihrem `pz` seine Uhr mit `mp_clk_hold` (wie die Joinerin bei ihm), ihre Uhr folgt seiner. Veraltete Partnerzustände zählen nicht (Filter in `mp_read_state`), ein Abbruch hält die Uhr nicht fest. Test `mp_pause_partner_says`, 68 Offline-Tests, gmlcheck grün; kein Labor (pausiert auf Nutzerwunsch).
@@ -20,7 +26,7 @@ Nutzerwunsch (Quick Fix): „pause the game soll NICHT BEIDE freezen“. `mp_pau
 
 Live-Fund: Host wählt im Titel „Open my farm“ und wartet auf die Partnerin; nach 90 s meldet das Relay „The game is gone; letting go of Steam“, weil im Titel weder out.json noch mp_alive geschrieben wird (`mt_frame` läuft dort nicht, `mp_alive_tick` nur in der Welt). Fix: `mt_title_tick` schreibt `mp_alive` alle 10 s, solange eine Rolle gewählt ist oder Steam an ist. Offline 76 Tests, gmlcheck grün; Labor im Rahmen der 5.5.10-Abnahme.
 
-## 12.12.2026 – Release 5.5.10 (Gast-Spielstand nur mit Host)
+## 12.12.2026 – Release 5.5.11 (Gast-Spielstand nur mit Host, Einladen im Titel)
 
 Enthält feat/guest-only-559: Gast-Spielstand startet nur beim Beitritt zum passenden Host (Farm-ID, alte Stände per exaktem Farmnamen übernommen), ohne Weltkopie nach 60 s zurück zum Titel ohne Speichern, kein Alleinspielen nach Verbindungsende. Labor 7 zu zweit grün (Bericht tests/lab/runs/2026-12-12-guest559.md).
 
