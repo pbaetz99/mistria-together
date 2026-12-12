@@ -892,8 +892,8 @@ function mp_lon_check(_e) {
     if _prev != undefined && _prev != _on { mp_emit_event({ k: "lon", tx: _e.tlx, ty: _e.tly, oid: _e.oid, on: _on }); }
 }
 
-// The partner switched one. The host has the last word: it sends its state back after each switch of the joiner, so two
-// switches at once end the same on both screens. is_on is saved with the node, so a world copy and a restart keep it.
+// The partner switched one. The host has the last word: after each switch of the joiner it sends the state it now has, which
+// reaches her after anything it sent before, so two switches at once end the same on both screens. is_on is saved with the node, so a world copy and a restart keep it.
 function mp_apply_lon(grid, ev, is_current) {
     var _ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
     var _n = (_ni == undefined) ? undefined : grid.node_parent[_ni];
@@ -1095,7 +1095,7 @@ function mp_apply_player_events(state) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ipq", "ipa"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -1456,7 +1456,7 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "isp" {
-        if is_string(ev[$ "g"]) { struct_remove(global.mp_items_taken, ev.g); } // a new stack where one was taken
+        if is_string(ev[$ "g"]) { mp_items_new_stack(ev.g); } // a new stack where one was taken
         if !is_current {
             // Ids repeat when an item lands on the same spot again: a new spawn ends an old pickup mark.
             if global.mp_picked_up[$ ev.g] != undefined { global.mp_picked_up[$ ev.g] = undefined; }

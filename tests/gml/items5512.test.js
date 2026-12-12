@@ -71,7 +71,7 @@ test('a switch for another object on that cell or without a state is ignored', (
 
 function items(role, connected = true) {
     const s = { now: 1000, evs: [], applied: [], taken: [], chased: 0,
-        global: { mp_pick_ask: {}, mp_pick_ok: {}, mp_items_taken: {} } };
+        global: { mp_pick_ask: {}, mp_pick_ok: {}, mp_items_taken: {}, mp_recv_pickup: {} } };
     const g = load(ITEMS, {
         global: s.global,
         current_time: () => s.now,
@@ -83,7 +83,7 @@ function items(role, connected = true) {
         mp_items_take_now: (gid) => s.taken.push(gid),
         struct_remove: (o, k) => { delete o[k]; },
         MP_PICKUP_RACE_MS: 10000,
-    }, ['mp_item_chase', 'mp_items_pick_request', 'mp_items_pick_answer', 'mp_items_prune_taken']);
+    }, ['mp_item_chase', 'mp_items_pick_request', 'mp_items_pick_answer', 'mp_items_prune_taken', 'mp_items_new_stack']);
     g.MP_PICK_ASK_MS = 3000;
     const stack = { mp_gid: '1.-1:8:8:1:wood#0', mp_chase0: () => { s.chased++; } };
     return { g, s, stack };
@@ -147,4 +147,11 @@ test('her answer: yes takes the stack now, no removes her copy', () => {
     assert.deepEqual(Object.keys(s.global.mp_pick_ask), []);
     g.mp_items_pick_answer('G', { k: 'ipa', g: 'c#0', ok: 'yes' }, true);
     assert.equal(s.taken.length, 1);
+});
+
+test('a new stack under a taken id starts fresh: the host asks again, his old pickup no longer counts', () => {
+    const { g, s } = items('join');
+    Object.assign(s.global, { mp_pick_ok: { 'x#0': true }, mp_pick_ask: { 'x#0': 1 }, mp_items_taken: { 'x#0': { w: 'h', t: 1 } }, mp_recv_pickup: { 'x#0': true } });
+    g.mp_items_new_stack('x#0');
+    assert.deepEqual([s.global.mp_pick_ok, s.global.mp_pick_ask, s.global.mp_items_taken, s.global.mp_recv_pickup].map((o) => Object.keys(o).length), [0, 0, 0, 0]);
 });

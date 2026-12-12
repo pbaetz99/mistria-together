@@ -75,7 +75,7 @@ function mp_scan_items() {
             self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
             mp_item_gate(self);
-            struct_remove(global.mp_items_taken, self.mp_gid); // a new stack on a spot where one was taken
+            mp_items_new_stack(self.mp_gid);
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
                 global.mp_picked_up[$ self.mp_gid] = undefined;
@@ -107,7 +107,8 @@ function mp_scan_items() {
         for (var i = 0; i < array_length(pkeys); i++) {
             var g = pkeys[i];
             if cur[$ g] != undefined { continue; }
-
+            struct_remove(global.mp_pick_ok, g); // the id is free for a new stack on this spot
+            struct_remove(global.mp_pick_ask, g);
             if global.mp_recv_pickup[$ g] != undefined { continue; }
             if !mp_is_host() { global.mp_my_pickups[$ g] = { items: global.mp_items_prev[$ g], t: current_time() }; }
             else { global.mp_items_taken[$ g] = { w: "h", t: current_time() }; }
@@ -117,6 +118,7 @@ function mp_scan_items() {
 
     global.mp_items_prev = cur;
     mp_items_prune_pickups();
+    mp_items_prune_taken();
 }
 
 // Forget own pickups older than the race window; only a fresh one can collide with the host's.
@@ -180,12 +182,21 @@ function mp_items_pick_answer(grid, ev, is_current) {
     return false;
 }
 
-// The game's last step of a pickup (obj_item.gml kill_timer): a full bag leaves the stack lying, as without the mod.
+// The game's last step of a pickup (obj_item.gml kill_timer), also when she stepped away meanwhile: the host's copy is gone, so the
+// stack must not stay on her ground alone (a world copy would drop it). A full bag leaves it lying, as without the mod.
 function mp_items_take_now(_g) {
     if !instance_exists(obj_ari) { return; }
     with obj_item {
         if self[$ "mp_gid"] == _g && self.kill_timer == -1 { self.kill_timer = 5; self.kill_target = obj_ari; }
     }
+}
+
+// A new stack under an id a taken one had (same item, count and spot): what was said about the old one does not hold for it.
+function mp_items_new_stack(_g) {
+    struct_remove(global.mp_items_taken, _g);
+    struct_remove(global.mp_pick_ok, _g);
+    struct_remove(global.mp_pick_ask, _g);
+    struct_remove(global.mp_recv_pickup, _g);
 }
 
 // Host pickups older than the race window: an ask comes within the trip there and back; the same id later is a new stack.
