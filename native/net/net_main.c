@@ -18,6 +18,7 @@
 #include "mp_err.h"
 #include "monocypher.h"
 #include "sess.h"
+#include "steam_flat.h"
 #include "udp_lnl.h"
 #include <string.h>
 
@@ -156,6 +157,7 @@ static void net_thread(void *arg)
     }
     if (n->locked)   /* never ran: remote.json is the old relay's */
         mp_sess_stop(&n->sess);
+    mp_steam_flat_stop();   /* S12b, after the transport: a session it never read is open too (steam_flat.h) */
     (void)mp_status_set(&n->files, "stopped", "off", 0, NULL);
     (void)mp_status_reason(&n->files, "net_stopped");
     (void)mp_status_write(&n->files);

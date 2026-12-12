@@ -120,6 +120,9 @@ sanitize tsan: %: libsteam_api_stub.so
 	    XDG_DATA_HOME=$$PWD/d/$$c LD_PRELOAD=$$PWD/libmpshim.so ./FieldsOfMistria $$c; done
 	@rm -rf $(T)/$*
 
+# everything above in one go (S12b)
+check-all: test sanitize tsan test-measure
+
 # Lift the crash marker on purpose (plan section 5) after the cause is fixed.
 shim-reset:
 	rm -f "$(DATA)/shim.starting" "$(DATA)/net.running"
@@ -127,4 +130,4 @@ shim-reset:
 clean:
 	$(RM) -r libmomitrace.so libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libmtmeasure.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
-.PHONY: all test test-measure test-channel check-hardening sanitize tsan shim-reset clean
+.PHONY: all check-all test test-measure test-channel check-hardening sanitize tsan shim-reset clean

@@ -8,6 +8,7 @@
  *   FAKENET_LOAD_DELAY_MS            sleep in DllMain, under the loader lock (the loader stays in "loading")
  *   FAKENET_START_DELAY_MS           sleep inside mpnet_start (the loader stays in "starting")
  *   FAKENET_HOLD_STEAM=1             the net thread takes steam_enter and never leaves (a thread that died holding steam_mu)
+ *   (hang: mpnet_stop neither enters Steam nor stops the thread, like a net part stuck elsewhere that still calls Steam)
  * The net thread ("mp-net" stand-in) does nothing until the harness switches it on with fakenet_set_work(). */
 #include "../net/mpnet.h"
 #include "../net/win/winapi.h"
@@ -19,6 +20,7 @@
 #define X __declspec(dllexport)
 #define WORK_TAKE  1                 /* loop cb_take */
 #define WORK_STEAM 2                 /* loop steam_enter / steam_leave */
+#define WORK_CALL  4                 /* loop steam_enter, one Steam call (the stub's GetFriendCount, STUB_CALL_MS long), steam_leave */
 IMP DWORD WINAPI GetEnvironmentVariableW(const WCHAR *, WCHAR *, DWORD);
 void mp_rt_init(void);
 
@@ -95,11 +97,15 @@ static DWORD WINAPI net_thread(void *arg)
     long long last_seq = -1;
     char hold[8];
     const mp_host *host = atomic_load(&host_p);
+    int (*call)(void *, int) = (int (*)(void *, int))host->steam_sym(host->ctx, "SteamAPI_ISteamFriends_GetFriendCount");
     if (env_a(u"FAKENET_HOLD_STEAM", hold, sizeof hold)) host->steam_enter(host->ctx);   /* and never leave */
     while (!atomic_load(&stop_req)) {
         int w = atomic_load(&work);
         if (w & WORK_STEAM) {
             if (host->steam_enter(host->ctx)) host->steam_leave(host->ctx); else atomic_fetch_add(&steam_denied, 1);
+        }
+        if ((w & WORK_CALL) && call) {
+            if (host->steam_enter(host->ctx)) { call(NULL, 4); host->steam_leave(host->ctx); } else atomic_fetch_add(&steam_denied, 1);
         }
         if (w & WORK_TAKE) {
             mpnet_cb cb;
@@ -141,11 +147,11 @@ X int mpnet_stop(uint32_t timeout_ms)
     const mp_host *host = atomic_load(&host_p);
     if (!host) return MP_E_STATE;
     if (atomic_load(&in_start)) note("overlap");
+    if (is_bad("hang")) { note("stop %s hang", file); Sleep(timeout_ms); return MP_E_TIMEOUT; }
     int e = host->steam_enter(host->ctx);
     if (e) host->steam_leave(host->ctx);
     note("stop %s enter=%d", file, e);
     atomic_store(&stop_req, 1);
-    if (is_bad("hang")) { Sleep(timeout_ms); return MP_E_TIMEOUT; }
     for (uint32_t waited = 0; !atomic_load(&thread_done); waited++) {
         if (waited >= timeout_ms) return MP_E_TIMEOUT;
         Sleep(1);

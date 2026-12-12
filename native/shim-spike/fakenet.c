@@ -10,6 +10,9 @@
  *   FAKENET_LOAD_DELAY_MS            sleep in the constructor (the loader stays in "loading")
  *   FAKENET_START_DELAY_MS           sleep inside mpnet_start (the loader stays in "starting")
  *   FAKENET_HOLD_STEAM=1             the net thread takes steam_enter and never leaves (a thread that died holding steam_mu)
+ *   FAKENET_WORK=<bits>              work from the start, without the harness (lab and S12b Abend B: 4 = WORK_CALL, Steam calls
+ *                                    from the net thread until the game quits)
+ *   (hang: mpnet_stop neither enters Steam nor stops the thread, like a net part stuck elsewhere that still calls Steam)
  * The net thread ("mp-net" stand-in) does nothing until the harness switches it on with fakenet_set_work().
  */
 #define _GNU_SOURCE
@@ -28,6 +31,7 @@
 #define EXPORT __attribute__((visibility("default")))
 #define WORK_TAKE  1                 /* loop cb_take */
 #define WORK_STEAM 2                 /* loop steam_enter / steam_leave */
+#define WORK_CALL  4                 /* loop steam_enter, one Steam call (the stub's GetFriendCount, STUB_CALL_MS long), steam_leave */
 
 static _Atomic(const mp_host *) host_p;                     /* release/acquire: the harness thread reads it while the loader thread sets it */
 static char file[256], logpath[1024];
@@ -69,11 +73,19 @@ static void *net_thread(void *arg) {
     (void)arg;
     long last_seq = -1;
     const mp_host *host = atomic_load(&host_p);
+    int (*call)(void *, int) = (int (*)(void *, int))host->steam_sym(host->ctx, "SteamAPI_ISteamFriends_GetFriendCount");
+    void *(*friends_f)(void) = (void *(*)(void))host->steam_sym(host->ctx, "SteamAPI_SteamFriends_v018");
+    void *friends = NULL;                                                 /* real Steam needs the interface, not NULL */
+    if (friends_f && host->steam_enter(host->ctx)) { friends = friends_f(); host->steam_leave(host->ctx); }
+    if (!friends) call = NULL;
     if (getenv("FAKENET_HOLD_STEAM")) host->steam_enter(host->ctx);           /* and never leave */
     while (!atomic_load(&stop_req)) {
         int w = atomic_load(&work);
         if (w & WORK_STEAM) {
             if (host->steam_enter(host->ctx)) host->steam_leave(host->ctx); else atomic_fetch_add(&steam_denied, 1);
+        }
+        if ((w & WORK_CALL) && call) {
+            if (host->steam_enter(host->ctx)) { call(friends, 4); host->steam_leave(host->ctx); } else atomic_fetch_add(&steam_denied, 1);
         }
         if (w & WORK_TAKE) {
             mpnet_cb cb;
@@ -101,6 +113,7 @@ EXPORT int mpnet_start(const mp_host *h) {
     snprintf(logpath, sizeof logpath, "%s/fakenet.log", h->data_dir);
     atomic_store(&host_p, h);
     note("start %s pid=%d", file, (int)getpid());
+    if (getenv("FAKENET_WORK")) atomic_store(&work, (int)env_ms("FAKENET_WORK"));
     sleep_ms(env_ms("FAKENET_START_DELAY_MS"));
     int r = is_bad("err") ? MP_E_FULL : pthread_create(&th, NULL, net_thread, NULL) ? MP_E_FULL : MP_OK;
     if (r == MP_OK) pthread_detach(th);                     /* like the real one: nobody joins at the end */
@@ -112,11 +125,11 @@ EXPORT int mpnet_stop(uint32_t timeout_ms) {
     const mp_host *host = atomic_load(&host_p);
     if (!host) return MP_E_STATE;
     if (atomic_load(&in_start)) note("overlap");
+    if (is_bad("hang")) { note("stop %s hang", file); sleep_ms(timeout_ms); return MP_E_TIMEOUT; }
     int e = host->steam_enter(host->ctx);
     if (e) host->steam_leave(host->ctx);
     note("stop %s enter=%d", file, e);
     atomic_store(&stop_req, 1);
-    if (is_bad("hang")) { sleep_ms(timeout_ms); return MP_E_TIMEOUT; }
     for (uint32_t waited = 0; !atomic_load(&thread_done); waited += 1) {
         if (waited >= timeout_ms) return MP_E_TIMEOUT;
         sleep_ms(1);
