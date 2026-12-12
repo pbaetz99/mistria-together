@@ -374,14 +374,10 @@ function mp_chest_lock_busy(_node) {
     return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
 }
 
-function mp_chest_lock_toast() {
-    mt_sorter_toast(mt_tr("chest_busy", [mt_partner_name_start()]));
-}
-
 // object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
 function mp_chest_lock_refuse(_node) {
     if !mp_chest_lock_busy(_node) { return false; }
-    mp_chest_lock_toast();
+    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
     return true;
 }
 
@@ -391,5 +387,5 @@ function mp_chest_lock_tick() {
     var _m = ANCHOR.get_menu(Menu.Storage);
     if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(_m[$ "node"]) { return; } // the close takes a few frames: one close, one hint
     _m.close();
-    mp_chest_lock_toast();
+    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
 }

@@ -27,16 +27,16 @@ function glue() {
         string_pos: (a, b) => b.indexOf(a) + 1,
         object_id_to_string: (id) => ({ 5: 'chest_wood', 6: 'shipping_bin', 7: 'turn_in_box' })[id],
         mt_tr: (k, a) => k + ':' + a.join(','),
-        mt_partner_name_start: () => 'Mo',
+        mt_partner_name: () => 'Mo',
         create_notification: (t) => { st.toasts.push(t); },
     };
     st.global.mp_chests_skip_names = [];
     st.ANCHOR = { get_menu: (k) => k === 1 ? st.menu : k === 2 ? {} : undefined, wrap_for_local: (t) => t };
     // the claims are MpSorter.gml's own functions; their context shares global, current_time and the room with this one
-    const so = load(GML + 'MpSorter.gml', st, ['mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_toast', 'mt_sorter_node_key', 'mt_sorter_node_busy']);
-    for (const f of ['mt_sorter_node_busy', 'mt_sorter_toast']) { st[f] = so[f]; }
+    const so = load(GML + 'MpSorter.gml', st, ['mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_toast', 'mt_sorter_node_key', 'mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']);
+    for (const f of ['mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']) { st[f] = so[f]; }
     const g = load(GML + 'MpChests.gml', st, ['mp_chests_is_chest', 'mp_chest_lock_kind', 'mp_chest_lock_busy',
-        'mp_chest_lock_toast', 'mp_chest_lock_refuse', 'mp_chest_lock_tick']);
+        'mp_chest_lock_refuse', 'mp_chest_lock_tick']);
     return { g, st };
 }
 const claim = (st, n, loc = 3) => { st.global.mt_claims = { [`${loc}.:${n.top_left_x}:${n.top_left_y}`]: NOW + 15000 }; };

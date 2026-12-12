@@ -145,9 +145,6 @@ quest_loot             = "{} finished a quest. You get the rewards too!"
 # Toast when the other player completes a museum set: you get its reward too ({} = their name)
 museum_loot            = "{} completed a museum set. You get the reward too!"
 
-# Hint when the other player has this chest or the shipping bin open; it does not open until they close it ({} = their name)
-chest_busy             = "{} is using this chest."
-
 # The joiner asks the host to collect the shared beach fish trap.
 fish_trap_wait          = "Asking the host to use the fish trap..."
 fish_trap_done          = "The host collected the fish trap."
