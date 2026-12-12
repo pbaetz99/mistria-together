@@ -67,7 +67,7 @@ function mp_sleep_gate_tick() {
     var _eod = ANCHOR.get_menu(Menu.Eod);
     if _eod == undefined {
         global.mp_sleep_locked = false; global.mp_sleep_label = undefined;
-        if global.mp_end_canvas != undefined { ANCHOR.free_node(global.mp_end_canvas); global.mp_end_canvas = undefined; } // menu closed while we waited
+        mp_wake_hold_tick();
         return;
     }
     mp_eod_hold_tick(_eod);
@@ -90,13 +90,33 @@ function mp_sleep_gate_tick() {
 
 // Wake together: each game's end-of-day chain ends in EodMenu.end_sequence (new_day, save, wake up), but the chains differ in
 // length (the host plays the renown sequence for what he sold, a rename popup takes as long as it takes). Whoever is early waits
-// on the black screen until the partner reached the same step ("ew" in the state), at most MP_EOD_HOLD_MS.
-#macro MP_EOD_HOLD_MS 180000
-global.mp_end_canvas = undefined;   // the waiting overlay, freed here if the menu closes without release
+// on the black screen until the partner reached the same step ("ew" in the state). After that both stay behind a black
+// "Waiting for ..." screen until the morning is ready on both sides ("wr" in the state): the host's new day, and for the joiner
+// the host's world copy of that day (before 5.5.12 she woke into her own copy and swapped worlds a few seconds later, while
+// the host already played). No time limit while the partner is connected; a lost connection ends the wait at once.
+global.mp_wake = undefined;   // { c: the black overlay, at: start (ms), ran: end_sequence ran }
 
-function mp_eod_must_wait(_peer, _day, _waited) {
-    if _waited >= MP_EOD_HOLD_MS { return false; }
+function mp_eod_must_wait(_peer, _day) {
     return is_struct(_peer) && _peer[$ "zz"] == true && _peer[$ "cal"] == _day && _peer[$ "ew"] != true;
+}
+
+// The hold after the night ends when both are ready for the same day, or at once without a partner.
+function mp_wake_hold_done(_own_ready, _peer, _day, _connected) {
+    if !_connected { return true; }
+    return _own_ready && is_struct(_peer) && _peer[$ "wr"] == _day;
+}
+
+// The joiner's morning is ready once the host's copy of this day is applied (mp_joiner_day_tick asks for it, mp_world_apply clears
+// mp_day_save_pending, the fade has ended).
+function mp_wake_ready_joiner(_synced, _day, _save_pending, _apply_pending) {
+    return _synced == _day && !_save_pending && !_apply_pending;
+}
+
+// "wr" in our state: the day whose morning we are ready to play (MpManager.gml mp_out_fill).
+function mp_wake_ready() {
+    if mp_asleep() || LEAVING_EOD || ARI.end_of_day_sequence != false { return false; }
+    if mp_is_host() { return true; }
+    return mp_wake_ready_joiner(global.mp_synced_cal, CALENDAR.time, global.mp_day_save_pending, mp_world_apply_pending());
 }
 
 // We reached the last step of the chain (kept in the state as "ew", MpManager.gml).
@@ -105,35 +125,67 @@ function mp_eod_reached() {
     return _m != undefined && _m[$ "mp_end_at"] != undefined;
 }
 
+// Black screen with "Waiting for ...", above the game's own fader (the load text and the wake-up run beneath it).
+function mp_wake_hold_start() {
+    if global.mp_wake != undefined { return; }
+    var _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
+    ANCHOR.nine_slice(_c, 10).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
+    ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
+    global.mp_wake = { c: _c, at: current_time(), ran: false };
+}
+
+function mp_wake_hold_free() {
+    var _w = global.mp_wake;
+    if _w == undefined { return; }
+    global.mp_wake = undefined;
+    try { ANCHOR.free_node(_w.c); } catch (_e) { show_debug_message("[MT] morning: overlay free failed: " + string(_e)); }
+}
+
 // Replaces end_sequence of the end-of-day menu (self = the menu).
 function mp_eod_end_hook() {
     self.mp_end_at = current_time();
-    if mt_role() == "off" || !mp_partner_connected() || !mp_eod_must_wait(global.mp_partner, CALENDAR.time, 0) {
+    if mt_role() == "off" || !mp_partner_connected() {
+        self.mp_end_orig();
+        return;
+    }
+    mp_wake_hold_start();
+    if !mp_eod_must_wait(global.mp_partner, CALENDAR.time) {
+        global.mp_wake.ran = true;
         self.mp_end_orig();
         return;
     }
     show_debug_message("[MT] night: at the end of the sequence, waiting for the partner");
-    var _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
-    ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
-    self.mp_end_canvas = _c;
-    global.mp_end_canvas = _c;
 }
 
-// Every frame on the end-of-day screen: install the hook once, release the wait.
+// Every frame on the end-of-day screen: install the hook once, run the end sequence once the partner is there too.
 function mp_eod_hold_tick(_eod) {
     if _eod[$ "mp_end_orig"] == undefined {
         _eod.mp_end_orig = _eod.end_sequence;
         _eod.end_sequence = method(_eod, mp_eod_end_hook);
     }
-    var _c = _eod[$ "mp_end_canvas"];
-    if _c == undefined { return; }
-    var _waited = current_time() - _eod.mp_end_at;
-    if mt_role() != "off" && mp_partner_connected() && mp_eod_must_wait(global.mp_partner, CALENDAR.time, _waited) { return; }
-    _eod.mp_end_canvas = undefined;
-    global.mp_end_canvas = undefined;
-    show_debug_message("[MT] night: both at the end of the sequence after " + string(_waited) + " ms");
-    ANCHOR.free_node(_c);
+    var _w = global.mp_wake;
+    if _w == undefined || _w.ran { return; }
+    if mt_role() != "off" && mp_partner_connected() && mp_eod_must_wait(global.mp_partner, CALENDAR.time) { return; }
+    show_debug_message("[MT] night: both at the end of the sequence after " + string(current_time() - _eod.mp_end_at) + " ms");
+    _w.ran = true;
     _eod.mp_end_orig();
+}
+
+// After the end-of-day menu closed: keep the black screen until both mornings are ready.
+function mp_wake_hold_tick() {
+    var _w = global.mp_wake;
+    if _w == undefined { return; }
+    var _free = !_w.ran || mt_role() == "off" || !mp_partner_connected(); // menu closed without its end (left the game), or alone now
+    if !_free {
+        if LEAVING_EOD || ARI.end_of_day_sequence != false { return; } // the game's own way back to bed
+        // Left the world, or the game wants us (a remark after fainting, a scene): never hold that behind a black screen.
+        _free = !instance_exists(obj_ari) || game_paused() || MIST.is_running()
+            || mp_wake_hold_done(mp_wake_ready(), global.mp_partner, CALENDAR.time, true);
+    }
+    if !_free { return; }
+    show_debug_message("[MT] morning: hold ended after " + string(current_time() - _w.at) + " ms (partner wr "
+        + string(global.mp_partner == undefined ? undefined : global.mp_partner[$ "wr"]) + ", day " + string(CALENDAR.time) + ")");
+    mp_wake_hold_free();
 }
 
 // Asleep, or the joiner between her own night and the host's world: what changes now is the game's own
@@ -457,9 +509,52 @@ function mp_clock_guard_tick() {
 }
 
 function mp_clock_jump(_time) { // self = CLOCK
+    // Her cooking moves the shared clock: the host jumps (mp_cook_jump_request), her clock follows his (mp_read_state).
+    if global.mp_cook_jump && !mp_is_host() && mt_role() != "off" && mp_partner_connected() {
+        mp_emit_event({ k: "cjmp", t: _time, cal: CALENDAR.time });
+        show_debug_message("[MT] cooking: asked the host to move the clock to " + string(_time));
+        return;
+    }
     if _time == OVERSLEEP_TIME_TARGET && ARI.end_of_day_status != undefined && mp_partner_connected() {
         show_debug_message("[MT] oversleep penalty: the clock stays, it is shared with " + mt_partner_name());
         return;
     }
     self.mp_jump_orig(_time);
+}
+
+// Cooking lets time pass (Recipe.gml pay_component_costs: CLOCK.jump for a Duration component, run from
+// CraftingMenu.run_post_sequence). Only cooking is shared; the other jumps are listed in the MODLOG (5.5.12).
+global.mp_cook_jump = false;   // true while the crafting menu pays a cooking recipe
+
+function mp_cook_hook_tick() {
+    var _m = ANCHOR.get_menu(Menu.Crafting);
+    if _m == undefined || _m[$ "mp_post_orig"] != undefined { return; }
+    _m.mp_post_orig = _m.run_post_sequence;
+    _m.run_post_sequence = method(_m, mp_cook_post);
+}
+
+function mp_cook_post() { // self = the crafting menu
+    global.mp_cook_jump = self.context == RecipeContext.Cooking;
+    try { self.mp_post_orig(); } catch (_e) { global.mp_cook_jump = false; throw _e; }
+    global.mp_cook_jump = false;
+}
+
+// The joiner's request "cjmp" { t: clock target, cal: her day }: taken for today and forward only, so a repeated or late
+// request does nothing (the event list delivers it until acked; the host's clock in his state is her receipt).
+function mp_cook_jump_target(_ev, _cal, _clk) {
+    var _t = _ev[$ "t"];
+    if !mt_is_number(_t) || _ev[$ "cal"] != _cal { return undefined; }
+    _t = min(_t, hours(26)); // Clock.set_time stops at 2:00 too
+    return _t > _clk ? _t : undefined;
+}
+
+function mp_cook_jump_request(_ev) {
+    if !mp_is_host() || mp_asleep() { return; }
+    var _t = mp_cook_jump_target(_ev, CALENDAR.time, CLOCK.time);
+    if _t == undefined {
+        show_debug_message("[MT] cooking: jump to " + string(_ev[$ "t"]) + " for day " + string(_ev[$ "cal"]) + " not taken (clock " + string(CLOCK.time) + ")");
+        return;
+    }
+    show_debug_message("[MT] cooking: " + mt_partner_name() + " cooked, clock " + string(CLOCK.time) + " -> " + string(_t));
+    CLOCK.jump(_t);
 }

@@ -71,7 +71,7 @@ function mt_frame() {
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
     mt_guest_off_tick(); // a guest save outside a join session (Solo, Host, version lock) goes to the title (MpTitle.gml)
-    if (mt_role() == "off") { mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    if (mt_role() == "off") { mp_wake_hold_free(); mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
     mp_tool_sound_install();
     mp_alive_tick(); // MpInvite.gml: keeps the relay's Steam up on the title screen (it let go after 90 s there)
 
@@ -87,6 +87,7 @@ function mt_frame() {
     mp_bed_side_tick();
     mp_bed_wait_tick();
     mp_clock_guard_tick();
+    mp_cook_hook_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
     mp_npcname_safe(); // after the partner's tag: it wins when the mouse is on both
