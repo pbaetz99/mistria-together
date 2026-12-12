@@ -106,10 +106,11 @@ test('glide: a gap over the limit is a relocation and is taken at once', () => {
 // R3 (5.5.13): a villager of hers that is still walking to the host's goal gets time to arrive instead of being dropped and placed in her view.
 const GRACE = { MP_NPC_GRACE_SHARED_MS: 300, MP_NPC_GRACE_SEEN_MS: 3000, MP_NPC_GRACE_HIDDEN_MS: 6000, MP_NPC_GRACE_WALK_MS: 45000 };
 
-test('grace: a walking villager in her sight keeps its own way longest, the host in the room sets at once', () => {
+test('grace: a walking villager in her sight keeps its own way longest, otherwise the host in the room sets at once', () => {
     const w = load(FILE, GRACE, ['mp_npc_grace']);
     assert.equal(w.mp_npc_grace(false, true, true), 45000);
     assert.equal(w.mp_npc_grace(false, true, false), 3000);
     assert.equal(w.mp_npc_grace(false, false, false), 6000);
-    assert.equal(w.mp_npc_grace(true, true, true), 300);
+    assert.equal(w.mp_npc_grace(true, true, true), 45000);
+    assert.equal(w.mp_npc_grace(true, true, false), 300);
 });

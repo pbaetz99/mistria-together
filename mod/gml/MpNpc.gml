@@ -512,8 +512,8 @@ function mp_npc_ingest(_st, _tok, _rows) {
 
 // How long a villager of hers that differs from the host's keeps its own way before the sync sets it.
 function mp_npc_grace(_shared, _seen, _walks) {
+    if _walks && _seen { return MP_NPC_GRACE_WALK_MS; } // also with the host in the room: its villager is not here, ours walks out
     if _shared { return MP_NPC_GRACE_SHARED_MS; }
-    if _walks && _seen { return MP_NPC_GRACE_WALK_MS; }
     return _seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS;
 }
 
@@ -548,7 +548,7 @@ function mp_npc_join_tick(_st, _p) {
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         // same schedule, ours has not arrived and walks here: the host's data simulation was just faster (lab 10, 12.12.2026: dropped after 18 s)
-        var _walks = _ar == 0 && !(_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) && instance_exists(npc_id_to_gm_obj_id(_i));
+        var _walks = _st.fol[_i] == undefined && _ar == 0 && !(_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) && instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = mp_npc_grace(_shared, _seen, _walks);
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
