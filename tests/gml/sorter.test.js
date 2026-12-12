@@ -10,16 +10,17 @@ const root = path.join(__dirname, '..', '..', 'mod', 'gml');
 const g = load(path.join(root, 'MpSorter.gml'), {
     I32_MAX: 2147483647, MT_SORT_CLAIM_MS: 15000, MT_LABEL_MAX: 20,
     is_real: (v) => typeof v === 'number', is_string: (v) => typeof v === 'string', is_struct: (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
-    min: Math.min, array_sort: (a, f) => { a.sort(f); }, array_create: (n, v) => Array(n).fill(v),
+    min: Math.min, ChestIcon: { Vegetable: 2, Fruit: 3, Flower: 4, Fishing: 5, Insects: 6, Mining: 7, Seashell: 13, Forage: 11 }, array_sort: (a, f) => { a.sort(f); }, array_create: (n, v) => Array(n).fill(v),
     string_alphanumeric_comparison: (a, b) => a.localeCompare(b, 'en', { numeric: true }),
     string_pos: (n, h) => h.indexOf(n) + 1, string_lower: (s) => s.toLowerCase(), string_trim: (s) => s.trim(),
     ord: (c) => c.codePointAt(0), string_char_at: (s, i) => [...s][i - 1] ?? '', struct_remove: (s, k) => { delete s[k]; },
 }, ['mt_sorter_cmp', 'mt_sorter_entries', 'mt_sorter_order', 'mt_sorter_apply', 'mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_claims_apply',
-    'mt_sorter_spread_into', 'mt_sorter_has', 'mt_sorter_labels_with', 'mt_sorter_labels_clean', 'mt_sorter_char_ok', 'mt_sorter_label_bad']);
+    'mt_sorter_spread_into', 'mt_sorter_has', 'mt_sorter_labels_with', 'mt_sorter_labels_clean', 'mt_sorter_char_ok', 'mt_sorter_label_bad',
+    'mt_sortbox_targets_for', 'mt_sortbox_move', 'mt_sortbox_icon_tag', 'mt_sortbox_marks_clean']);
 
 // A slot, an inventory and an item as far as the sorter uses them (Inventory.gml, InventorySlot in the game).
 const MAX = 10;
-const item = (id, name, use = 5, q = 0) => ({ item_id: id, prototype: { use, quality: q }, get_display_name: () => name });
+const item = (id, name, use = 5, q = 0, tags = []) => ({ item_id: id, prototype: { use, quality: q, tags: { contains: (t) => tags.includes(t) } }, get_display_name: () => name });
 class Slot {
     constructor(inv) { this.inv = inv; this.item = undefined; this.count = 0; this.updates = 0; }
     remove(n) { this.updates++; this.count -= n; if (this.count <= 0) { this.count = 0; this.item = undefined; } }
@@ -220,4 +221,77 @@ test('S5: both spread into the same chest at once: the one who sees the claim sk
     assert.equal(chest.total(1), 6);
     assert.equal(hers.total(1), 5);
     assert.equal(mine.total(1) + hers.total(1) + chest.total(1), 4 + 5 + 2);
+});
+
+// ---------------------------------------------------------------- sort chest (plans/sort-chest-5.5.md E1, E2)
+
+const ore = item(10, 'Copper Ore', 4, 0, ['ore']), carp = item(11, 'Carp', 6, 0, ['fishable']), rock = item(12, 'Stone', 4, 0, ['material']);
+const tgt = (inv, same = true, tag = undefined) => ({ inv, same, tag });
+
+test('E1: an item goes to the chest that already holds it; nothing new is made, nothing is lost', () => {
+    const src = new Inv(4, [[ore, 5], [carp, 2]]);
+    const ores = new Inv(4, [[ore, 1]]), fish = new Inv(4, [[carp, 1]]);
+    const r = plain(g.mt_sortbox_move(src, [tgt(ores), tgt(fish)]));
+    assert.deepEqual(r, { n: 7, c: 2, r: 0 });
+    assert.equal(ores.total(10), 6);
+    assert.equal(fish.total(11), 3);
+    assert.equal(src.total(10) + src.total(11), 0);
+});
+
+test('E1: same room first, then the biggest stack; a full chest passes the rest to the next one', () => {
+    const src = new Inv(2, [[ore, 10], [ore, 5]]);
+    const far = new Inv(1, [[ore, 9]]), near = new Inv(1, [[ore, 2]]), nearBig = new Inv(1, [[ore, 5]]);
+    assert.deepEqual(plain(g.mt_sortbox_targets_for([tgt(far, false), tgt(near), tgt(nearBig)], ore)), [2, 1, 0]);
+    const r = plain(g.mt_sortbox_move(src, [tgt(far, false), tgt(near), tgt(nearBig)]));
+    assert.equal(nearBig.total(10), 10, 'the bigger stack in this room fills first');
+    assert.equal(near.total(10), 10);
+    assert.equal(far.total(10), 10, 'the other room takes what is left');
+    assert.deepEqual(r, { n: 14, c: 3, r: 1 });
+    for (const t of [far, near, nearBig]) { assert.ok(t.total(10) <= 10 * t.size()); }
+});
+
+test('E1: what no chest takes stays in the sort chest, counted as the rest', () => {
+    const src = new Inv(3, [[ore, 4], [rock, 3]]);
+    const full = new Inv(1, [[ore, 10]]);
+    const r = plain(g.mt_sortbox_move(src, [tgt(full)]));
+    assert.deepEqual(r, { n: 0, c: 0, r: 7 });
+    assert.equal(src.total(10), 4);
+    assert.equal(src.total(12), 3);
+});
+
+test('E1: an empty sort chest or no chests at all moves nothing', () => {
+    assert.deepEqual(plain(g.mt_sortbox_move(new Inv(3), [tgt(new Inv(2, [[ore, 1]]))])), { n: 0, c: 0, r: 0 });
+    assert.deepEqual(plain(g.mt_sortbox_move(new Inv(2, [[ore, 2]]), [])), { n: 0, c: 0, r: 2 });
+});
+
+test('E1: sorting twice is harmless: the second run finds nothing to move (a repeated csort)', () => {
+    const src = new Inv(2, [[ore, 3]]), ores = new Inv(2, [[ore, 1]]);
+    g.mt_sortbox_move(src, [tgt(ores)]);
+    assert.deepEqual(plain(g.mt_sortbox_move(src, [tgt(ores)])), { n: 0, c: 0, r: 0 });
+    assert.equal(ores.total(10), 4);
+});
+
+test('E2: a chest icon takes items of its kind no chest holds yet; a chest that holds the item comes first', () => {
+    const src = new Inv(2, [[carp, 2], [ore, 1]]);
+    const fishBox = new Inv(2), oreBox = new Inv(2, [[ore, 1]]), mining = new Inv(2);
+    const r = plain(g.mt_sortbox_move(src, [tgt(mining, true, 'ore'), tgt(fishBox, false, 'fishable'), tgt(oreBox, false)]));
+    assert.equal(fishBox.total(11), 2, 'the fishing chest in another room takes the new fish');
+    assert.equal(oreBox.total(10), 2, 'the chest that holds ore wins over the mining icon');
+    assert.equal(mining.total(10), 0);
+    assert.deepEqual(r, { n: 3, c: 2, r: 0 });
+});
+
+test('E2: icon to item tag: known icons map, others (and no icon) take nothing', () => {
+    assert.equal(g.mt_sortbox_icon_tag(5), 'fishable');
+    assert.equal(g.mt_sortbox_icon_tag(6), 'bugs');
+    assert.equal(g.mt_sortbox_icon_tag(11), 'forageable');
+    assert.equal(g.mt_sortbox_icon_tag(2), 'crop');
+    assert.equal(g.mt_sortbox_icon_tag(7), 'ore');
+    assert.equal(g.mt_sortbox_icon_tag(13), undefined);
+    assert.equal(g.mt_sortbox_icon_tag(undefined), undefined);
+});
+
+test('E1: sort chest marks from a save or the host keep only the mark value', () => {
+    assert.deepEqual(plain(g.mt_sortbox_marks_clean({ '4.:1:2': '1', '4.:1:3': 'x', '4.:1:4': 1, '4.:1:5': '' })), { '4.:1:2': '1' });
+    assert.deepEqual(plain(g.mt_sortbox_marks_clean(undefined)), {});
 });

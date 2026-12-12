@@ -169,6 +169,84 @@ function mt_sorter_labels_clean(_raw) {
     return _out;
 }
 
+// ---------------------------------------------------------------- sort chest, pure (plans/sort-chest-5.5.md E1, E2)
+// A marked chest sorts itself on closing: every stack goes to the chests that already hold that item (same room first, then the
+// biggest stack), then to chests whose icon names its kind (E2, same room first). What no chest takes stays. Only the host moves.
+
+// The game's chest icon as an item tag (fiddle items: tags), undefined for icons without a clear kind.
+function mt_sortbox_icon_tag(_icon) {
+    switch (_icon) {
+        case ChestIcon.Vegetable: case ChestIcon.Fruit: return "crop";
+        case ChestIcon.Flower: return "flower";
+        case ChestIcon.Fishing: return "fishable";
+        case ChestIcon.Insects: return "bugs";
+        case ChestIcon.Mining: return "ore";
+        case ChestIcon.Forage: return "forageable";
+    }
+    return undefined;
+}
+
+// Indices of _targets ({ inv, same, tag }) that take _item, best first.
+function mt_sortbox_targets_for(_targets, _item) {
+    var _hold = [];
+    var _kind = [];
+    for (var _i = 0; _i < array_length(_targets); _i++) {
+        var _t = _targets[_i];
+        var _q = _t.inv.item_id_quantity(_item.item_id);
+        if (_q > 0) { array_push(_hold, { i: _i, same: _t.same, q: _q }); }
+        else if (_t.tag != undefined && _item.prototype.tags.contains(_t.tag)) { array_push(_kind, { i: _i, same: _t.same, q: 0 }); }
+    }
+    var _cmp = function(_a, _b) {
+        if (_a.same != _b.same) { return _a.same ? -1 : 1; }
+        if (_a.q != _b.q) { return _b.q - _a.q; }
+        return _a.i - _b.i;
+    };
+    array_sort(_hold, _cmp);
+    array_sort(_kind, _cmp);
+    var _out = [];
+    for (var _i = 0; _i < array_length(_hold); _i++) { array_push(_out, _hold[_i].i); }
+    for (var _i = 0; _i < array_length(_kind); _i++) { array_push(_out, _kind[_i].i); }
+    return _out;
+}
+
+// Moves the stacks of _src into _targets (the game's room_for_item / add / remove, as mt_sorter_spread_into). Returns
+// { n: items moved, c: chests that took some, r: items left in _src }. A second run on the same data moves nothing.
+function mt_sortbox_move(_src, _targets) {
+    var _used = array_create(array_length(_targets), false);
+    var _n = 0;
+    var _r = 0;
+    for (var _s = 0; _s < _src.size(); _s++) {
+        var _slot = _src.slot(_s);
+        if (_slot.count == 0 || _slot.item == undefined) { continue; }
+        var _order = mt_sortbox_targets_for(_targets, _slot.item);
+        for (var _k = 0; _k < array_length(_order) && _slot.count > 0; _k++) {
+            var _inv = _targets[_order[_k]].inv;
+            var _want = min(_slot.count, _inv.room_for_item(_slot.item));
+            if (_want <= 0) { continue; }
+            var _put = _want - _inv.add(_slot.item, _want);
+            if (_put <= 0) { continue; }
+            _slot.remove(_put);
+            _n += _put;
+            _used[_order[_k]] = true;
+        }
+        _r += _slot.count;
+    }
+    var _c = 0;
+    for (var _i = 0; _i < array_length(_used); _i++) { if (_used[_i]) { _c += 1; } }
+    return { n: _n, c: _c, r: _r };
+}
+
+// Marks from a save or the host: chest key -> "1" (the label helpers keep them, "" removes one).
+function mt_sortbox_marks_clean(_raw) {
+    var _out = {};
+    if (!is_struct(_raw)) { return _out; }
+    var _ks = struct_get_names(_raw);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        if (_raw[$ _ks[_i]] == "1") { _out[$ _ks[_i]] = "1"; }
+    }
+    return _out;
+}
+
 // ---------------------------------------------------------------- game side
 
 function mt_sorter_toast(_text) {
