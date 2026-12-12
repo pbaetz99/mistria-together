@@ -113,8 +113,8 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "What's new in {}"
-news_for               = "5.5.10"
-news_text              = "- Pause stops time for both, but both can still walk.\n- Waiting on the title keeps Steam connected."
+news_for               = "5.5.11"
+news_text              = "- Invite a Steam friend from the title while you wait.\n- The shared farm copy opens only with the host.\n- Older farm copies keep your character."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
@@ -123,9 +123,12 @@ quit_close             = "Close farm"
 quit_keep              = "Keep open"
 closed_title           = "{} closed the farm."
 gone_title             = "Can't reach {}'s farm anymore."
-closed_body            = "You can keep playing on your own."
+closed_body            = "Join again to keep playing."
 closed_back            = "Back to title"
-closed_alone           = "Keep playing alone"
+# Her copy of the host's farm, loaded or left without him (body: {} = the host's name, twice)
+guest_farm_title       = "Co-op farm"
+guest_farm_body        = "This is {}'s co-op farm. Join {} to play it."
+guest_nocopy_body      = "{}'s farm didn't arrive. Try joining {} again."
 
 # Toast when the other player gives you an item ({} = their name)
 gift_received          = "{} gave you a gift!"

@@ -9,12 +9,19 @@
 #macro MT_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
 #macro MT_CLOG_DELAY        60   // "What's new": frames after the title is ready before the window opens (the clicks that skip the splash must be over)
 #macro MT_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
+#macro MT_GUEST_COPY_FRAMES 3600 // joiner in a guest save: frames (60 s) the connected host's world copy may take before she goes back to the title
 
 // Called when the title opens (mt_on_menu_opened). A fresh title is a fresh flow.
 function mt_title_attach(_menu) {
     var _rt = __mt_runtime();
     _rt.tflow = undefined;
+    _rt.guest_out = undefined;
+    _rt.guest_wait = 0;
+    _rt.guest_seen = false;
+    _rt.load_backup = false;
+    global.mp_copy_in = false; // set by the first world copy applied (MpDay.gml mp_day_on_world_applied)
     _rt.saves_all = undefined; // a new title has a new Setup with the full list
+    mt_saves_filter_off(); // outside Join a farm the list holds no Co-op guest saves (MpSaves.gml)
     if (_menu == undefined || _menu[$ "canvas"] == undefined) {
         mmapi_log_warn(MT_MOD, "title: no menu or canvas in the hook; no Co-op button");
         mmapi_log_flush(MT_MOD);
@@ -34,6 +41,7 @@ function mt_title_attach(_menu) {
 // The title menu's enter_game (self). A save written by the mod outside the house (backup or joiner autosave up to
 // 5.2.0-beta4.1) would enter that room before the game exists and crash (mp_save_position): it starts in the house instead.
 function mt_title_enter_game(_ls) {
+    if (_ls.type == LoadStateId.Load && !mt_title_guest_gate(_ls)) { return; }
     try {
         if (_ls.type == LoadStateId.Load) { mt_title_home_start(_ls.loader); }
     } catch (_e) {
@@ -174,8 +182,18 @@ function mt_title_fit(_menu, _pilot) {
     _menu.total_height -= (_rows - 1) * _d;
 }
 
+// A world copy left by an aborted join session must not reach a later solo load (lab 12.12.2026: her solo Continue loaded her
+// backup as a joiner and applied a copy from 08.12., then went back to the title).
+function mt_title_drop_stale_copy() {
+    var _p = mp_dir() + "/mp_apply_world";
+    if (!file_exists(_p)) { return; }
+    file_delete(_p);
+    show_debug_message("[MT] title: stale world copy dropped");
+}
+
 function mt_title_tick(_menu) {
     if (_menu[$ "mt_ver"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_version(_menu); } // sha_text: the main screen is built
+    if (_menu[$ "mt_cont"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_continue_hook(_menu); }
     if (_menu[$ "mp_coop"] == undefined) {
         // Not before the intro is done: its eases bake in each button's position. allow_skipping is cleared by the last link
         // of the title's own chain (TitleMenu.gml:419), also after a skipped intro.
@@ -183,9 +201,11 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    if (_menu[$ "mt_stale"] == undefined) { _menu.mt_stale = true; if (_rt[$ "tflow"] == undefined) { mt_title_drop_stale_copy(); } } // once per title, not inside a join
     if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
+    if (_rt[$ "lab_load"] != undefined && !ANCHOR.popup_is_open()) { mp_lab_title_load(_menu); } // lab only (MpLab.gml mp_lab_load_nth)
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     _f.fc += 1;
@@ -389,12 +409,27 @@ function mt_title_route(_f) {
     _f.poll = MT_TITLE_POLL_FRAMES;
     var _text = mt_title_wait_state(_f).text;
     var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("title_coop")), ANCHOR.wrap_for_local(_text));
-    _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
+    var _back = _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
+    _rt.inv_note = undefined; // an answer from an earlier page
+    _rt.inv_wait = undefined; // and one still due for it (Back within the five seconds)
+    if (_f.role == "host" && mt_steam_enabled()) { mt_title_invite_button(_p, _back); }
     _p.spawn();
     _f.popup  = _p;
     _f.shown  = _text;
     _f.body_h = _p.body.get_height();
     _f.stage  = "wait";
+}
+
+// Host with Play over Steam: "Invite a Steam friend" right of Back, the same list as in Settings > Co-op (MpInvite.gml). Back stays first
+// (Esc / B, left); the page stays open under the list. Placed by hand: the game's +-40 px overlaps a label this long.
+function mt_title_invite_button(_p, _back) {
+    var _inv = _p.create_button(ANCHOR.wrap_for_local(mt_str("row_invite_friend")), mp_invite_open, [], undefined, undefined, false, false);
+    var _gap = 8;
+    var _wb  = _back.get_width();
+    var _wi  = _inv.get_width();
+    _back.set_x(-(_wi + _gap) div 2);
+    _inv.set_x((_wb + _gap) div 2);
+    _p.backplate.set_width(max(_p.backplate.get_width(), _wb + _gap + _wi + 24));
 }
 
 function mt_title_ask(_f, _title_key, _start, _apply) {
@@ -450,10 +485,15 @@ function mt_title_wait_state(_f) {
 
 function mt_title_wait_tick(_f) {
     if (_f.popup.close_requested) { mt_title_cancel(); return; } // Back, Esc, B or a click outside
+    // The friend list is open on top: only the top popup may be closed (PopupMenu on_close), and two popups draw interleaved
+    // (lab 12.12.2026: this page's text ran through the list), so the page steps aside until the list is gone.
+    if (!_f.popup.canvas.is_unlocked()) { _f.popup.canvas.set_alpha(0); _f.hid = true; return; }
+    if (_f[$ "hid"] == true) { _f.hid = false; _f.popup.canvas.set_alpha(1); }
     _f.poll -= 1;
     if (_f.poll > 0) { return; }
     _f.poll = MT_TITLE_POLL_FRAMES;
     mt_status_refresh();
+    if (_f.role == "host") { mp_invite_ack_tick(); } // MpInvite.gml; mt_frame does not run on the title
     var _s = mt_title_wait_state(_f);
     if (_f.role == "join") {
         mt_title_world_tick(_f);
@@ -467,9 +507,11 @@ function mt_title_wait_tick(_f) {
         _f.stage = "choose";
         return;
     }
-    if (_s.text != _f.shown) {
-        _f.shown = _s.text;
-        _f.popup.body_text.set_text(_s.text);
+    var _note = __mt_runtime()[$ "inv_note"];
+    var _text = (_note == undefined) ? _s.text : _s.text + "\n\n" + _note;
+    if (_text != _f.shown) {
+        _f.shown = _text;
+        _f.popup.body_text.set_text(_text);
         _f.popup.body.set_height(max(_f.body_h, _f.popup.body_text.measure().y + 12));
         _f.popup.refresh_backplate_height();
     }
@@ -498,6 +540,7 @@ function mt_title_host_verdict(_f) {
         var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
         if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
         _f.host_name = string(_s[$ "name"] ?? "");
+        _f.host_wid  = string(_s[$ "wid"] ?? ""); // his farm (save id, MpMarriage.gml mp_world_id): only her guest save of it starts
         return mp_partner_same(_s);
     }
     return undefined;
@@ -540,11 +583,16 @@ function mt_title_world_tick(_f) {
 // Joiner: no choice, she starts by herself, with her newest Co-op guest save or a new game. If that start fails the stage comes back here
 // with started set, and she gets the choice.
 function mt_title_choose(_f) {
+    mt_saves_filter_off(); // back from the host-only list (or a load that did not start); the joiner gets her guest saves back
     if (_f.role == "join" && !_f.started) {
         _f.started = true;
-        // Her newest save that already holds a host's world (Co-op guest); never her newest solo farm, which the copy would replace.
+        // Her newest save that holds this host's farm (Co-op guest, same farm id); never her newest solo farm, which the copy would replace,
+        // nor a guest save of another farm (12.12.2026: an old farm's save was played alone when the host's copy never came).
         // None: New Game (character creation, farm name locked to his), not Continue.
-        var _path = mt_saves_newest_guest();
+        var _snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, undefined, false); // his copy is here (wait page), its header names his farm
+        var _h    = is_struct(_snap) ? _snap[$ "header"] : undefined;
+        var _path = mt_saves_newest_guest(_f[$ "host_wid"] ?? "", (is_struct(_h) ? mp_world_farm_name(_h[$ "farm_name"]) : undefined) ?? "",
+            _f[$ "host_name"] ?? "");
         if (_path != undefined) {
             _f.picked = true;
             _f.stage  = "go";
@@ -555,7 +603,6 @@ function mt_title_choose(_f) {
         }
         return;
     }
-    mt_saves_filter_off(); // back from the host-only list (or a load that did not start)
     _f.stage  = "choosing";
     _f.picked = false;
     var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
@@ -618,4 +665,139 @@ function mt_title_cancel() {
     mt_saves_filter_off();
     if (_f != undefined && _f.popup != undefined && !_f.popup.close_requested) { _f.popup.close(); }
     if (mt_role() != "off") { mt_set_role("off"); }
+}
+
+// ---------------------------------------------------------------- Co-op guest saves (user 12.12.2026)
+// Her copy of the host's farm is played only while she joins him: hidden from Load Game and Continue outside Join a farm,
+// refused when loaded anyway, and left for the title when the session ends in the world. Her own solo farms are untouched.
+
+// Rows whose tag (same index in _tags) is not a Co-op guest save; _joining: every row. Order kept (newest first).
+function mt_saves_visible(_rows, _tags, _joining) {
+    var _out = [];
+    for (var _i = 0; _i < array_length(_rows); _i++) {
+        if (_joining || _tags[_i] != "save_tag_guest") { array_push(_out, _rows[_i]); }
+    }
+    return _out;
+}
+
+// A save with this tag may load now: a guest save only from the joiner's Co-op flow (_flow: the title flow or undefined).
+function mt_guest_load_ok(_tag, _flow) {
+    return _tag != "save_tag_guest" || (is_struct(_flow) && _flow[$ "role"] == "join");
+}
+
+// In the world: a guest save stays only in a join session, and only once the host's world copy is in and he was seen connected,
+// or while both may still come (_wait: frames since loading ended without them). Later drops are the presence's (MpPresence.gml).
+function mt_guest_stays(_adopted, _role, _ok, _wait) {
+    if (_adopted != true) { return true; }
+    return _role == "join" && (_ok == true || _wait <= MT_GUEST_COPY_FRAMES);
+}
+
+// The guest save to start for the host's farm (rows newest first; tags, farm ids and farm names at the same index): the newest
+// with his farm id _wid, else the newest without a farm id (saved before 5.5.9) whose farm name is exactly his _name and whose stored
+// host name (_hosts, "" = none stored) is not another player's than _host ("Mistgrove Farm" is the game's default); undefined if none.
+function mt_guest_pick(_rows, _tags, _wids, _names, _hosts, _wid, _name, _host) {
+    if (_wid != "") {
+        for (var _i = 0; _i < array_length(_rows); _i++) {
+            if (_tags[_i] == "save_tag_guest" && _wids[_i] == _wid) { return _rows[_i]; }
+        }
+    }
+    if (_name == "") { return undefined; }
+    for (var _j = 0; _j < array_length(_rows); _j++) {
+        if (_tags[_j] != "save_tag_guest" || _wids[_j] != "" || _names[_j] != _name) { continue; }
+        if (_hosts[_j] != "" && _host != "" && _hosts[_j] != _host) { continue; }
+        return _rows[_j];
+    }
+    return undefined;
+}
+
+// The game's Continue loads the newest save of any kind (TitleMenu.gml:361); ours takes the newest of the list the title shows,
+// so a guest save is never continued and only guest saves leave Continue locked (its own lock reads that list, TitleMenu.gml:369).
+function mt_title_continue_hook(_menu) {
+    _menu.mt_cont = false; // one try only
+    var _at = mt_title_find(_menu, "misc_local/continue");
+    if (_at == undefined) { return; }
+    _at.node.set_tap_callback(function(_menu) {
+        if (LOAD_SEQUENCE.is_active() || Setup.load_menu_data.is_empty()) { return; }
+        var _b = Setup.save_manager.manifest.get(Setup.load_menu_data.get(0).path);
+        if (_b != undefined) { _menu.enter_game(LoadState.Load(_b)); }
+    }, [_menu], true);
+    _menu.mt_cont = true;
+}
+
+// Title: false when the save is a guest save outside the joiner flow; then the notice comes and nothing is loaded or written.
+function mt_title_guest_gate(_ls) {
+    var _m = Setup.save_manager.manifest;
+    var _keys = _m.keys();
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _b = _m.get(_keys[_i]);
+        if (_b.loader != _ls.loader) { continue; }
+        var _cache = {};
+        var _tag = mt_save_tag({ path: _keys[_i], load_bundle: _b }, _cache);
+        // Her own-farm backup shares the guest save's sidecar (adopted, role join): in the world it is not a guest save (mt_guest_off_tick).
+        __mt_runtime().load_backup = (_tag == "save_tag_backup");
+        if (mt_guest_load_ok(_tag, __mt_runtime()[$ "tflow"])) { return true; }
+        var _d = _cache[$ mmapi_modsave_prefix(_keys[_i])];
+        mmapi_log_info(MT_MOD, "title: guest save not loaded without Join a farm");
+        mmapi_log_flush(MT_MOD);
+        mt_guest_popup(is_struct(_d) ? _d[$ "host"] : undefined, "misc_local/ok", undefined);
+        return false;
+    }
+    return true;
+}
+
+// "This is <host>'s co-op farm. Join <host> to play it." with one button (_button: a text key or wrapped text); _cb runs on every close (button, Esc, click outside).
+function mt_guest_popup(_host, _button, _cb, _body = "guest_farm_body") {
+    var _n = (is_string(_host) && _host != "") ? _host : mt_str("partner_unknown");
+    var _n0 = (_body == "guest_nocopy_body" && _n == mt_str("partner_unknown")) ? mt_str("partner_unknown_cap") : _n; // starts the sentence
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("guest_farm_title")), ANCHOR.wrap_for_local(mt_tr(_body, [_n0, _n])));
+    _p.create_button(_button);
+    _p.close_callback = _cb;
+    _p.spawn();
+    return _p;
+}
+
+// Every frame (MpBoot): a guest save outside a join session (Solo, Host, version lock) or without the host's world copy shows the
+// notice, then the title.
+function mt_guest_off_tick() {
+    var _rt = __mt_runtime();
+    if (!instance_exists(obj_ari)) { return; }
+    var _copy = global[$ "mp_copy_in"] == true;
+    var _join = mt_role() == "join";
+    if (_join && mp_partner_connected()) { _rt.guest_seen = true; } // a host who dropped while she loaded is never seen
+    var _ok = _copy && _rt[$ "guest_seen"] == true;
+    _rt.guest_wait = (_ok || !_join) ? 0 : (_rt[$ "guest_wait"] ?? 0) + 1; // counts from the first frame in the world
+    var _adopted = global.mp_world_adopted == true && (_copy || _rt[$ "load_backup"] != true);
+    if (_ok && _adopted) { mt_guest_keep_wid(); }
+    if (mt_guest_stays(_adopted, mt_role(), _ok, _rt.guest_wait) || _rt[$ "guest_out"] == true) { return; }
+    if (mp_presence_blocked()) { return; }
+    _rt.guest_out = true; // once; the title starts over (mt_title_attach)
+    var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
+    mt_guest_popup((is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"], ANCHOR.wrap_for_local(mt_str("closed_back")), mt_guest_leave,
+        _join ? "guest_nocopy_body" : "guest_farm_body"); // joined, but his world copy (or he) never came
+}
+
+// A guest save picked by its farm name (before 5.5.9 none had an id) gets the host's farm id in its sidecar at once, so the id
+// rule holds from now on (MpMenu mt_modsave_write, the file next to the save). It also takes this session's flags (hown) a little ahead
+// of her next save; a quit before that keeps her old shared hearts as her own, which is what the migration gives her anyway.
+function mt_guest_keep_wid() {
+    var _w = mp_world_id();
+    if (_w == "" || _w == (global[$ "mp_guest_wid"] ?? "")) { return; }
+    global.mp_guest_wid = _w;
+    mt_modsave_write();
+    mmapi_log_info(MT_MOD, "guest save: host farm id kept in its sidecar");
+    mmapi_log_flush(MT_MOD);
+}
+
+// Back to the title, her own progress saved first like the day-start save (MpDay.gml). A host who came back after all keeps her
+// in (the "can't reach" popup is closed then, which also runs this); a goodbye still counts as gone.
+// No save before this host's world copy is in and he was seen connected (a New Game would become a solo farm, another farm's save would be written), nor while a chest slot change waits for his ack
+// (her bag and his chest would both hold the items, as in mp_chest_save_tick): then she keeps her last save, as on any quit.
+function mt_guest_leave() {
+    var _rt = __mt_runtime();
+    if (mt_role() == "join" && mp_partner_connected() && !mp_presence_state().bye && global[$ "mp_copy_in"] == true && _rt[$ "guest_seen"] == true) { return; }
+    var _q = global.mp_ev_queue, _due = instance_exists(obj_ari) && global.mp_world_adopted == true && global[$ "mp_copy_in"] == true
+        && _rt[$ "guest_seen"] == true;
+    for (var _i = 0; _due && _i < array_length(_q); _i++) { if (_q[_i][$ "k"] == "cslot") { _due = false; } }
+    if (_due) { mp_joiner_autosave(); }
+    mt_title_exit();
 }

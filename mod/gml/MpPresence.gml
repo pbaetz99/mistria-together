@@ -193,19 +193,14 @@ function mp_presence_closed_popup(_s) {
     _s.closed = false;
     var _gone = _s.gone;
     _s.gone = false;
-    // Left (Esc) leaves, right (E) stays: a stray E while playing never throws her out of the game.
-    var _p = mp_presence_popup(
-        mt_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? mt_str("partner_unknown_cap")]), mt_str("closed_body"),
-        mt_str("closed_back"), mt_title_exit, undefined,
-        mt_str("closed_alone"), mp_presence_alone, undefined);
+    // Her copy of his farm is not played alone (user 12.12.2026): every close goes to the title (MpTitle.gml mt_guest_leave).
+    var _p = popup_creator(
+        ANCHOR.wrap_for_local(mt_tr(_gone ? "gone_title" : "closed_title", [mp_presence_name() ?? mt_str("partner_unknown_cap")])),
+        ANCHOR.wrap_for_local(mt_str("closed_body")));
+    _p.create_button(ANCHOR.wrap_for_local(mt_str("closed_back")));
+    _p.close_callback = mt_guest_leave;
+    _p.spawn();
     if (_gone) { _s.gone_popup = _p; }
-}
-
-// "Keep playing alone": the partner may have come back while the popup was open; then the session stays. A host who said goodbye
-// is still "connected" until his link times out; only a return after the goodbye (which clears bye) keeps the session.
-function mp_presence_alone() {
-    if (mp_partner_connected() && !mp_presence_state().bye) { mp_presence_toast("toast_back", false); return; }
-    mt_set_role("off");
 }
 
 // Two-button popup. The game spaces the buttons 80 px apart, which overlaps once both labels are wider than that:
@@ -438,7 +433,7 @@ function mp_indicator_kind() {
         var _p = global[$ "mp_partner"];
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
         if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
-        if (mp_pause_host_says(_p)) { return "pause"; } // he paused and so did we (MpPause.gml)
+        if (mp_pause_host_says(_p) || mp_pause_partner_says(_p)) { return "pause"; } // either Esc menu stops both clocks (MpPause.gml)
         // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise).
         return (is_struct(_p) && is_string(_p[$ "cs"]) && _p.cs != "") ? "scene" : "up";
     }
