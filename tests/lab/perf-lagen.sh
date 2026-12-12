@@ -256,7 +256,7 @@ post_beitritt() { # wieder verbunden und die Weltkopie angenommen
   local s; s="$(mm b mp_lab_session)"
   if [[ "$(jq -r '.role' <<<"$s" 2>/dev/null)" == join && "$(jq -r '.adopted' <<<"$s" 2>/dev/null)" == true ]]; then ACT_OK=1; else ACT_FAIL=1; fi
 }
-ende_beitritt() { :; }
+ende_beitritt() { mm b mp_lab_popup no >/dev/null; } # Gast-Hinweis aus der Rolle off (5.5.11) schließen, wie inv.sh K2
 
 # Speichern: alle 10 s ein Spielstand bei b und bei a (save_game läuft in einem Bild: Bild-Maximum und Tick-Maximum). Jeder Aufruf legt einen neuen Stand an.
 setup_speichern() { farm_both; }

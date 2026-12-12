@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - AP1 abgeschlossen: Nachmerge 5.5.11 und 5.5.12 in v6/merge-55 (Labor 7)
+
+- Merge `release/5.5` `678512b` (`328098c`): Gast-Stand nur mit Host, Rezepte und Kosmetik gemeinsam, Truhen-Sperre, Sortierkiste, Wecken und Kochen gemeinsam. Konflikte: `docs/v6/merge-55-konflikte.md` (Nachmerge).
+- „Share recipes and cosmetics“ ist die Lobby-Regel `unlocks` (Schlüssel `share_unlocks`, Standard an), das Feld `shu` in `out.json` entfällt (R2, wie `chests`). Truhen-Sperre bleibt fest (Host-Einstellungen 1.2).
+- Joinerin am Titel: erst ihr temporärer Stand dieses Hofs (S49), sonst der Gast-Stand nach Farm-ID (5.5.11).
+- I9-ERROR `mt_xf_herb`: alter Gast-Stand von b aus dem Erweiterungslauf vom 08.12., seit 5.5.11 lädt Continue ihn nicht mehr. inv.sh grün, Rauchfälle grün. Bericht `tests/lab/runs/2026-12-12-prod1-ap1.md`.
+- REGEL Labor: `mp_lab_role off` auf einem Gast-Stand öffnet seit 5.5.11 den Hinweis „This is <Host>'s co-op farm“; er bleibt nach dem Wiederbeitritt offen und schluckt Tasten (`mp_lab_popup no` schließt ihn). Geht der Host vor ihr aus der Sitzung, muss sie zum Titel.
+- REGEL Labor: nach `restore-*.sh` erst `tools/deploy.sh`, sonst läuft der Mod aus der Sicherung.
+
 ## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
 
 - `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).
