@@ -336,10 +336,7 @@ function mp_hook_menu_closed(_ctx) {
         if (_k == Menu.QuestLog || _k == Menu.Inbox) {
             mp_hook_dirty("quests");
         } else if (_k == Menu.Storage) {
-            mp_grid_heat();
-            // Our last slot edits go out now, with or before the `ch` that lets the partner open the chest (MpChests.gml): a hot tick
-            // takes chest signatures only every MP_GRID_HOT_SIG_FRAMES, so she could open it on stale slots and overwrite ours.
-            if (!mp_local_only() && CURRENT_LOCATION_ID != LocationId.Dungeon) { mp_grid_flush(); }
+            mp_grid_heat(); // slots moved in a chest: the last look comes within a few ticks
             mp_hook_dirty("boxes");
             mp_hook_dirty("museum");
             mp_hook_dirty("seals");

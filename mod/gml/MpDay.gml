@@ -446,7 +446,7 @@ function mp_partner_lets_bed_go() {
         || (_p[$ "cal"] != undefined && _p.cal > CALENDAR.time);
 }
 
-// object.interact override: only beds, only while the partner is up.
+// object.interact override: beds while the partner is up, and a chest the partner has open (mp_chest_lock_refuse).
 function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
     if mp_chest_lock_refuse(_node) { return true; } // the partner has this chest open (MpChests.gml)
