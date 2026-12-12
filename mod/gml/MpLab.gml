@@ -2277,3 +2277,9 @@ function mp_lab_chests() {
     }
     return _out;
 }
+
+// Enter the mine like the elevator does (5.5.15 acceptance: host in the mine while the joiner sorts).
+function mp_lab_mine_enter() {
+    enter_dungeon();
+    return "ok";
+}
