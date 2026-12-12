@@ -31,7 +31,7 @@ relay_state() { # prints "<enabled|disabled> <active|inactive>"
   echo "$e $a"
 }
 mod_version() { grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$1/manifest.json" 2>/dev/null | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' || true; }
-channel() { tr -cd '[:print:]' <"$SAVE_ROOT/momi_mp/channel" 2>/dev/null || true; }
+channel() { tr -cd '[:print:]' 2>/dev/null <"$SAVE_ROOT/momi_mp/channel" || true; }   # 2> first: a missing marker is no error
 
 # Overrides the German texts of common.sh.
 assert_game_closed() {
