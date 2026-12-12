@@ -191,7 +191,7 @@ check-momi-pin:
 check-all: test tsan win selftest-hardening-win test-win check-winapi check-momi-pin
 
 clean:
-	$(RM) -r $(B) libmpnet.so
+	$(RM) -r $(B) libmpnet.so libmpnet_lab.so
 
 .PHONY: all test check-hardening tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-momi-pin check-all clean
 .SECONDARY:

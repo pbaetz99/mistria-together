@@ -151,10 +151,17 @@ void mp_sess_wipe(mp_sess *s);
 
 /* sess_steam.c, for session.c only */
 void mp_sess_pin_load(mp_sess *s);
+/* the last Steam partner, both roles (the relay pins on the joiner's side only): a joiner asks her first, a host under
+ * "invite" lets her in without a token. One file for both roles: a host who later joins asks her last guest first (one round). */
 void mp_sess_pin_save(mp_sess *s, uint64_t id);
 void mp_sess_wait_tick(mp_sess *s);        /* role off with the Steam box: invitations from friends */
 void mp_sess_wait_end(mp_sess *s);         /* the wait ends: the shown invitation file goes */
 /* the invitation the game answers (mp_control.json "invite") while it has not run out: host and token, else 0 */
+/* session.c: RelayProtocol.KeyFor of a usable code into key (MP_SESS_KEY_MAX + 1); 0 = not usable */
+int  mp_sess_make_key(char *key, size_t *len, const char *code);
+/* sess_steam.c: the join's keys into s->key/s->spare (M2: an invitation's token first, the code only as spare, never the other
+ * way round) and s->target.steam_id of an invitation; 0 = no join, status and log already written */
+int  mp_sess_join_keys(mp_sess *s, const mp_auto_act *act);
 int  mp_sess_invite_take(mp_sess *s, int64_t seq, uint64_t *host, char token[MP_INVITE_TOKEN_CHARS + 1], int *has_token);
 void mp_sess_host_invites_tick(mp_sess *s);   /* host with the Steam door open: friends list, invitation requests */
 void mp_sess_host_invites_stop(mp_sess *s);   /* door closed: the three files go */

@@ -1,5 +1,6 @@
 /* See sess.h. Port of Modes/AutoRelay.cs, Modes/RelayHost.cs, Modes/RelayClient.cs, Networking/ClientSession.cs and
- * Networking/StateSendGate.cs on one thread. */
+ * Networking/StateSendGate.cs on one thread. Above the 800-line soft ceiling on purpose: host, joiner and the control are one
+ * state machine over the same mp_sess fields; what is only Steam (invitations, keys of an invited join) is in sess_steam.c. */
 #include "sess.h"
 #include "codec.h"
 #include "crypto.h"
@@ -76,7 +77,7 @@ static int ieq(const char *a, size_t n, const char *lit)
 
 /* RelayProtocol.IsUsableCode and KeyFor into key (MP_SESS_KEY_MAX + 1) and *len; 0 = not a usable code.
  * shortcut: Trim() of ASCII white space only, upgrade if a code with other space shows up */
-static int make_key(char *key, size_t *len, const char *code)
+int mp_sess_make_key(char *key, size_t *len, const char *code)
 {
     size_t a = 0, b = strlen(code);
     while (a < b && is_space(code[a]))
@@ -335,6 +336,8 @@ static void host_open(mp_sess *s, int32_t port)
         return;
     }
     mp_transport *t = s->steam ? s->cfg.steam : s->cfg.udp;
+    if (s->steam)
+        mp_sess_host_invites_stop(s);   /* files a crash left: an old request must not invite a row of the new list */
     mp_tr_target at;
     memset(&at, 0, sizeof at);
     if (!s->steam && plat_addr_parse("0.0.0.0", (uint16_t)port, &at.addr) != MP_OK)
@@ -360,32 +363,6 @@ static void join_attempt(mp_sess *s);
 
 /* the keys of a join: an invitation's token first and the code as spare (SteamSetup.Client with spareKey), never the other way
  * round (M2: only the long token may fail without a strike); else the code. 0 with the status set: no join */
-static int join_keys(mp_sess *s, const mp_auto_act *act)
-{
-    char tok[MP_INVITE_TOKEN_CHARS + 1];
-    int has_tok = 0;
-    if (act->want.invite > 0) {
-        if (!mp_sess_invite_take(s, act->want.invite, &s->target.steam_id, tok, &has_tok)) {
-            /* ten minutes passed or the game was restarted: say so instead of a join to nobody in particular */
-            mp_logf(LOG(s), MP_LOG_ERROR, "[STEAM] That invitation ran out before the join started.");
-            status(s, "error", "join", 0, "invite_expired");
-            return 0;
-        }
-        if (has_tok) {
-            s->key_len = mp_invite_key_for(s->key, tok);
-            crypto_wipe(tok, sizeof tok);
-            if (!make_key(s->spare, &s->spare_len, act->want.code))
-                s->spare_len = 0;
-            return 1;
-        }
-    }
-    if (make_key(s->key, &s->key_len, act->want.code))
-        return 1;
-    /* no code means anyone who can reach the port could join: do not connect at all */
-    mp_logf(LOG(s), MP_LOG_ERROR, "[CLIENT] No join code set; set an invite code in the Co-op menu.");
-    status(s, "error", "join", 0, "code_needed");
-    return 0;
-}
 
 static void start(mp_sess *s, const mp_auto_act *act)
 {
@@ -398,7 +375,7 @@ static void start(mp_sess *s, const mp_auto_act *act)
         return;
     }
     if (act->want.mode == MP_AUTO_HOST) {
-        if (!make_key(s->key, &s->key_len, act->want.code)) {
+        if (!mp_sess_make_key(s->key, &s->key_len, act->want.code)) {
             /* no code means anyone who can reach the port could join: do not listen at all */
             mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] No join code set; set an invite code in the Co-op menu.");
             status(s, "error", "host", 0, "code_needed");
@@ -411,7 +388,7 @@ static void start(mp_sess *s, const mp_auto_act *act)
         return;
     }
     memset(&s->target, 0, sizeof s->target);
-    if (!join_keys(s, act))
+    if (!mp_sess_join_keys(s, act))
         return;
     s->role = MP_SESS_JOIN;
     s->alive = 1;

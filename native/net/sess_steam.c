@@ -155,7 +155,12 @@ void mp_sess_wait_tick(mp_sess *s)
     const mp_steam_api *a = s->cfg.steam_api;
     if (s->now < s->wait_at)
         return;
+    if (!s->wait_at)
+        drop(s, "steam_invite.json");   /* one a crash left: it would show an invitation that can only run out */
     s->wait_at = s->now + MP_SESS_WAIT_POLL_MS;
+    for (unsigned i = 0; i < MP_SESS_INVITES; i++)
+        if (s->inv[i].seq && s->now >= s->inv[i].expires)
+            crypto_wipe(&s->inv[i], sizeof s->inv[i]);   /* a token that ran out stays nowhere */
     /* the game's status row: can an invitation arrive at all */
     const char *detail = a && a->my_id(a->ctx) ? "steam_waiting" : "steam_off";
     if (detail != s->wait_detail) {
@@ -230,7 +235,6 @@ static void publish_friends(mp_sess *s, const mp_steam_api *a)
     if (n > MP_STEAM_FRIENDS_MAX)
         n = MP_STEAM_FRIENDS_MAX;
     fr_row row[MP_SESS_FRIENDS_LIST];
-    memset(row, 0, sizeof row);   /* hashed whole below: no stray bytes */
     unsigned k = 0;
     for (int pass = 0; pass < 2; pass++)
         for (unsigned i = 0; i < n && k < MP_SESS_FRIENDS_LIST; i++) {
@@ -255,8 +259,15 @@ static void publish_friends(mp_sess *s, const mp_steam_api *a)
             row[j - 1] = tmp;
         }
     /* the list as the game sees it, ids included: unchanged means no new file and no new rev */
+    wr hw = { s->fbuf, 0, sizeof s->fbuf, 0 };   /* hashed field by field: no padding bytes in it */
+    for (unsigned i = 0; i < k; i++) {
+        w_u64(&hw, row[i].id);
+        w_str(&hw, row[i].playing ? "+" : "-");
+        w_str(&hw, row[i].name);
+        w_raw(&hw, "", 1);
+    }
     uint8_t h[32];
-    mp_sha256(h, row, k * sizeof row[0]);
+    mp_sha256(h, (const uint8_t *)s->fbuf, hw.n);
     if (s->fr_has && memcmp(h, s->fr_sha, sizeof h) == 0)
         return;
     wr w = { s->fbuf, 0, sizeof s->fbuf, 0 };
@@ -300,7 +311,9 @@ static void answer_request(mp_sess *s)
     if (path(s, "steam_invite_req.json", p) != MP_OK)
         return;
     long n = plat_file_read(p, buf, sizeof buf);
-    if (n < 0)
+    if (n == MP_E_LIMIT)
+        n = (long)sizeof buf;   /* too big: unreadable, removed below */
+    else if (n < 0)
         return;   /* no request */
     static const char *const names[3] = { "rev", "index", "seq" };
     mp_json_val f[3];
@@ -360,4 +373,37 @@ void mp_sess_host_invites_stop(mp_sess *s)
     s->fr_has = 0;
     s->fr_n = 0;
     s->fr_at = s->req_at = s->req_bad_since = 0;
+}
+
+/* ---------- the join's keys ---------- */
+
+int mp_sess_join_keys(mp_sess *s, const mp_auto_act *act)
+{
+    char tok[MP_INVITE_TOKEN_CHARS + 1];
+    int has_tok = 0;
+    if (act->want.invite > 0) {
+        if (!s->cfg.steam_api) {   /* no Steam here: no invitation could have come */
+            (void)mp_status_set(s->cfg.files, "error", "join", 0, "steam_off");
+            return 0;
+        }
+        if (!mp_sess_invite_take(s, act->want.invite, &s->target.steam_id, tok, &has_tok)) {
+            /* ten minutes passed or the game was restarted: say so instead of a join to nobody in particular */
+            mp_logf(LOG(s), MP_LOG_ERROR, "[STEAM] That invitation ran out before the join started.");
+            (void)mp_status_set(s->cfg.files, "error", "join", 0, "invite_expired");
+            return 0;
+        }
+        if (has_tok) {
+            s->key_len = mp_invite_key_for(s->key, tok);
+            crypto_wipe(tok, sizeof tok);
+            if (!mp_sess_make_key(s->spare, &s->spare_len, act->want.code))
+                s->spare_len = 0;
+            return 1;
+        }
+    }
+    if (mp_sess_make_key(s->key, &s->key_len, act->want.code))
+        return 1;
+    /* no code means anyone who can reach the port could join: do not connect at all */
+    mp_logf(LOG(s), MP_LOG_ERROR, "[CLIENT] No join code set; set an invite code in the Co-op menu.");
+    (void)mp_status_set(s->cfg.files, "error", "join", 0, "code_needed");
+    return 0;
 }

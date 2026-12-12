@@ -262,15 +262,15 @@ static void host_hello(st_state *st, uint64_t from, const st_link *l, const uint
 {
     mp_sender_key sk;
     sender_key(&sk, from);
+    /* an invited friend's token, not the join code, is their key while it is valid */
+    const char *tok = mp_tokens_for(&st->tokens, from, st->now);
+    if (st->invite_only && !tok && (!st->partner || from != st->partner)) {   /* the code alone is not enough: no answer, */
+        st->stats.uninvited++;                                                /* and none of the guard's budget spent */
+        return;
+    }
     /* rated per friend and for the whole host; a locked-out friend gets no answer (a reply would count as wrong_code) */
     if (mp_guard_begin(st->guard, &sk, st->now) != MP_GUARD_ALLOW) {
         st->stats.guard_drops++;
-        return;
-    }
-    /* an invited friend's token, not the join code, is their key while it is valid */
-    const char *tok = mp_tokens_for(&st->tokens, from, st->now);
-    if (st->invite_only && !tok && (!st->partner || from != st->partner)) {   /* the code alone is not enough: no answer */
-        st->stats.uninvited++;
         return;
     }
     if (!l && (!st->room || live_count(st) >= MP_MAX_REMOTE_PEERS)) {   /* before the Auth: "full" after it is a strike (M2) */

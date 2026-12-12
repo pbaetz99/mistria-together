@@ -229,6 +229,22 @@ static void test_invite_flow(void)
     MP_CHECK(UNTIL(h->files.peers == 0, 3000));
 }
 
+/* files a crash left behind: an old invitation is not shown, an old request invites nobody of the new list */
+static void test_stale_files(void)
+{
+    put(g, "steam_invite.json", "{\"seq\":7,\"from\":\"Host\",\"token\":true}");
+    control(g, "\"mode\":\"off\",\"steam\":true");
+    MP_CHECK(UNTIL(status_is(g, "idle", "steam_waiting") && !has(g, "steam_invite.json"), 2000));
+    put(h, "steam_invite_req.json", "{\"rev\":1,\"index\":0,\"seq\":9}");
+    control(h, "\"mode\":\"host\",\"steam\":true,\"join_code\":\"farm-code-77\",\"join\":\"invite\"");
+    MP_CHECK(UNTIL(status_is(h, "listening", NULL) && has(h, "steam_friends.json"), 2000));
+    RUN(600);
+    MP_CHECK(!has(h, "steam_invite_ack.json") && !has(g, "steam_invite.json"));
+    control(h, "\"mode\":\"off\"");
+    control(g, "\"mode\":\"off\"");
+    RUN(100);
+}
+
 /* LB12: under "invite" a third friend with the right code gets no answer; the pinned partner gets in with the code alone */
 static void test_invite_only(void)
 {
@@ -244,13 +260,28 @@ static void test_invite_only(void)
     MP_CHECK(UNTIL(status_is(g, "connected", NULL) && h->files.peers == 1, 5000));
     control(g, "\"mode\":\"off\"");
     MP_CHECK(UNTIL(h->files.peers == 0, 3000));
+    /* the pin comes from the file when the host starts: Other written there, Other gets in with the code alone */
+    control(h, "\"mode\":\"off\"");
+    RUN(100);
+    put(h, "steam_partner.txt", "3\n");
+    control(h, "\"mode\":\"host\",\"steam\":true,\"join_code\":\"farm-code-77\",\"join\":\"invite\"");
+    MP_CHECK(UNTIL(status_is(h, "listening", NULL), 2000));
+    control(t, "\"mode\":\"join\",\"steam\":true,\"join_code\":\"farm-code-77\"");
+    MP_CHECK(UNTIL(status_is(t, "connected", NULL) && h->files.peers == 1, 5000));
+    control(t, "\"mode\":\"off\"");
+    MP_CHECK(UNTIL(h->files.peers == 0, 3000));
     /* "friends": the third one gets in with the code; the change took effect without a restart of the host */
     control(h, "\"mode\":\"host\",\"steam\":true,\"join_code\":\"farm-code-77\",\"join\":\"friends\"");
     control(t, "\"mode\":\"join\",\"steam\":true,\"join_code\":\"farm-code-77\"");
     MP_CHECK(UNTIL(status_is(t, "connected", NULL) && h->files.peers == 1, 5000));
     MP_CHECK(UNTIL(file_has(h, "steam_partner.txt", "3"), 1000));
+    /* a stricter rule while she is in: it applies at the next join, she stays */
+    control(h, "\"mode\":\"host\",\"steam\":true,\"join_code\":\"farm-code-77\",\"join\":\"invite\"");
+    RUN(1500);
+    MP_CHECK(status_is(t, "connected", NULL) && h->files.peers == 1);
     control(t, "\"mode\":\"off\"");
     MP_CHECK(UNTIL(h->files.peers == 0, 3000));
+    control(h, "\"mode\":\"host\",\"steam\":true,\"join_code\":\"farm-code-77\",\"join\":\"friends\"");
 }
 
 /* the host started again (tokens void): the invitation's token fails, the code is the spare key and gets her in; the pin
@@ -308,6 +339,19 @@ static void test_udp_rule(void)
     control(h, UDP_HOST("friends"));
     MP_CHECK(UNTIL(status_is(h, "error", "invite_only"), 1000));
     MP_CHECK(mp_sess_socks(h->s, (plat_sock[4]){ 0 }, 4) == 0);
+    /* with someone inside a rule change puts nobody out; the door shuts once she leaves */
+    control(h, UDP_HOST("code"));
+    MP_CHECK(UNTIL(status_is(h, "listening", NULL), 1000));
+    char j[200];
+    snprintf(j, sizeof j, "\"mode\":\"join\",\"steam\":false,\"ip\":\"127.0.0.1\",\"port\":%d,\"join_code\":\"farm-code-77\"", port);
+    control(g, j);
+    MP_CHECK(UNTIL(status_is(g, "connected", NULL) && h->files.peers == 1, 5000));
+    control(h, UDP_HOST("invite"));
+    RUN(1500);
+    MP_CHECK(status_is(g, "connected", NULL) && h->files.peers == 1 && status_is(h, "listening", NULL));
+    control(g, "\"mode\":\"off\"");
+    MP_CHECK(UNTIL(status_is(h, "error", "invite_only"), 3000));
+    MP_CHECK(mp_sess_socks(h->s, (plat_sock[4]){ 0 }, 4) == 0);
     control(h, "\"mode\":\"off\"");
     RUN(50);
 }
@@ -324,7 +368,7 @@ static void test_wait_without_steam(void)
     control(&n, "\"mode\":\"join\",\"steam\":true,\"join_code\":\"x-code-1\",\"invite\":99");
     for (int i = 0; i < 5; i++)
         mp_sess_tick(n.s, plat_mono_ms() + 200u + 20u * (unsigned)i);
-    MP_CHECK(strcmp(n.files.state, "error") == 0);
+    MP_CHECK(status_is(&n, "error", "steam_off"));   /* not "ran out": no invitation could have come */
     node_close(&n);
 }
 
@@ -340,6 +384,7 @@ int main(void)
     node_open(h, H, "Host", hf, 2, 1);
     node_open(g, G, "Guest", gf, 1, 1);
     node_open(t, T, "Other", gf, 1, 1);
+    test_stale_files();
     test_invite_flow();
     test_invite_only();
     test_spare_code();
