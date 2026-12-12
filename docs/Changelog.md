@@ -4,6 +4,11 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first.
 
+## 5.5.14
+
+- The sort chest no longer doubles items when the host is in the mines, asleep, or the connection drops mid-sort.
+- Sorting while the host sleeps waits, with a short note.
+
 ## 5.5.13
 
 - The feed trough holds the same food for both players, and is busy for one while the other has it open.
