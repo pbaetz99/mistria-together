@@ -466,6 +466,7 @@ function mp_world_apply(snapshot) {
     var header = snapshot[$ "header"];
     mt_lobby_run_head_apply(header);
 
+    mp_animal_hold_clear();
     with obj_player_animal { instance_destroy(); }
 
     var farm_buffer = undefined;

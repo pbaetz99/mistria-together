@@ -16,7 +16,8 @@
 #macro MT_SORT_CLAIM_MS      15000  // a partner's "chest open" claim lives this long without a refresh
 #macro MT_SORT_REFRESH_MS    5000   // how often our own claim is repeated while the chest is open
 #macro MT_SORT_GLOW_MS       6000   // how long the chests found by the search glow
-#macro MT_SORTBOX_WAIT_MS   3000   // joiner: her sort chest stays shut this long after closing, or until the host answers
+#macro MT_SORTBOX_WAIT_MS   15000  // joiner: her sort chest stays shut after closing until the host answers, the link drops, or this long
+#macro MT_SORTBOX_GRACE_MS  1000   // ... and this long after the answer (the moved slots follow it by a tick or more)
 #macro MT_LABEL_MAX          20     // characters of a chest name
 #macro MT_LABEL_BOX_PX       160    // width of the name box in UI pixels
 #macro MT_LABEL_PAD_RANGE    24     // pad: a labelled chest this close to the player shows its name (px)
@@ -32,6 +33,7 @@ global.mt_sorter_ok    = false;     // the text box was confirmed (not Esc, not 
 global.mt_sortbox      = {};        // chest key -> "1": the sort chests (plans/sort-chest-5.5.md)
 global.mt_sortbox_open = undefined; // { n, loc, di }: the sort chest whose menu is open now
 global.mt_sortbox_wait = undefined; // joiner: { n, until }: her sort chest until the host's answer (no deposit into slots it is moving)
+global.mt_sortbox_stale = {};       // joiner: chest key -> true: a sort chest whose answer was lost, shut until the next world copy (MpChests.gml)
 global.mt_icon_seen    = undefined; // { n, ic }: the open chest's icon as last told to the partner
 
 // ---------------------------------------------------------------- pure (tests/gml/sorter.test.js)
@@ -439,7 +441,7 @@ function mt_sorter_claim_ev(_c, _on) {
 
 function mt_sorter_claim_tick() {
     var _m = ANCHOR.get_menu(Menu.Storage);
-    var _n = (_m != undefined && !_m.close_requested && mt_role() != "off" && mp_partner_connected()) ? _m[$ "node"] : undefined;
+    var _n = (_m != undefined && !_m.close_requested && mt_role() != "off" && mp_partner_connected()) ? mp_chest_lock_menu_node(_m) : undefined;
     if (_n != undefined && !mp_chest_lock_kind(_n.prototype)) { _n = undefined; } // the shipping bin too (MpChests.gml chest lock)
     var _mine = global.mt_claim_mine;
     if (_mine != undefined && _mine.n != _n) {
@@ -589,11 +591,24 @@ function mt_sortbox_menu_node() {
 function mt_sortbox_tick() {
     var _n = mt_sortbox_menu_node();
     var _w = global.mt_sortbox_wait;
-    if (_w != undefined && (current_time() >= _w.until || mt_role() != "join")) { global.mt_sortbox_wait = undefined; _w = undefined; }
-    if (_w != undefined && _n == _w.n) { // reopened before the host's slots came: her deposit could meet the host's move in one slot
+    if (_w != undefined && (current_time() >= _w.until || mt_role() != "join" || !mp_partner_connected())) {
+        if (!_w.ans) { // no answer: a late "csort" must not run on slots she edits from now on
+            mt_sortbox_drop_queued();
+            mt_sorter_toast(mt_str("sortbox_late"));
+        }
+        // the link is gone (also with the answer in): the host may have moved her items and the slots never come, only a world copy tells (MpChests.gml mp_chest_lock_frozen)
+        if (mp_joiner_active() && !mp_partner_connected()) { global.mt_sortbox_stale[$ mt_sorter_key(_w.loc, _w.di, _w.n.top_left_x, _w.n.top_left_y)] = true; }
+        global.mt_sortbox_wait = undefined; _w = undefined;
+    }
+    if (_w != undefined && _n != undefined) { // any chest opened before the host's slots came: her deposit could meet the host's move in one slot
         ANCHOR.get_menu(Menu.Storage).close();
         mt_sorter_toast(mt_str("sortbox_wait"));
         return;
+    }
+    // the link is back but nothing asks for a copy (a stall, not a relay drop): ask, the lost answer's chest opens with it
+    if (struct_names_count(global.mt_sortbox_stale) > 0 && mp_joiner_active() && mp_partner_connected() && !mp_world_apply_pending()) {
+        mp_request_world_resync();
+        global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
     }
     var _o = global.mt_sortbox_open;
     if (_o != undefined && _o.n != _n) {
@@ -607,14 +622,25 @@ function mt_sortbox_tick() {
 
 function mt_sortbox_closed(_o) {
     if (mt_role() == "join") {
+        if (!mp_partner_connected()) { mt_sorter_toast(mt_str("sortbox_late")); return; } // nobody to move her items: they stay
         mp_grid_flush(); // her own slot events first: the host must have her items before it sorts
         var _ev = { k: "csort", tx: _o.n.top_left_x, ty: _o.n.top_left_y, oid: _o.n.object_id, loc: _o.loc };
         if (_o.di != undefined) { _ev.di = _o.di; }
         mp_emit_event(_ev);
-        global.mt_sortbox_wait = { n: _o.n, until: current_time() + MT_SORTBOX_WAIT_MS };
+        global.mt_sortbox_wait = { n: _o.n, loc: _o.loc, di: _o.di, until: current_time() + MT_SORTBOX_WAIT_MS, ans: false };
         return;
     }
     mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));
+}
+
+// Her still unsent "csort" events leave the event list (they would run on a state she has changed since).
+function mt_sortbox_drop_queued() {
+    var _keep = [];
+    for (var _i = 0; _i < array_length(global.mp_ev_queue); _i++) {
+        var _e = global.mp_ev_queue[_i];
+        if (_e[$ "k"] != "csort") { array_push(_keep, _e); }
+    }
+    global.mp_ev_queue = _keep;
 }
 
 // The host (or Solo) sorts _src, a sort chest at _loc/_di. A chest the partner (claim) or this player (open menu) has open is no target;
@@ -644,6 +670,8 @@ function mt_sortbox_run(_src, _loc, _di) {
 
 // One toast for a result (own run or the host's "csortr"); an empty sort chest says nothing.
 function mt_sortbox_toast(_r) {
+    if (_r[$ "bad"] == true) { mt_sorter_toast(mt_str("sortbox_gone")); return; }
+    if (_r[$ "slp"] == true) { mt_sorter_toast(mt_tr("sortbox_asleep", [mt_partner_name()])); return; }
     if (_r.busy) { mt_sorter_chest_toast_busy(); return; }
     if (_r.n == 0 && _r.r == 0) { return; }
     var _n = mt_sortbox_items(_r.n);
@@ -660,12 +688,18 @@ function mt_sortbox_items(_k) {
 
 // Host: her "csort" (mp_apply_event, _grid is the sort chest's room). Checked again: the chest must be there and marked.
 function mt_sortbox_on_request(_grid, _ev) {
-    if (!mp_is_host() || !is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) || !is_real(_ev[$ "loc"])) { return; }
+    if (!mp_is_host()) { return; }
+    var _bad = { k: "csortr", n: 0, c: 0, r: 0, b: 0, busy: false, bad: true }; // she waits for an answer: a refusal comes at once
+    if (!is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) || !is_real(_ev[$ "loc"])) { mp_emit_event(_bad); return; }
     var _ni = _grid.try_node_index_for_cell(_ev.tx, _ev.ty);
     var _n = (_ni == undefined) ? undefined : _grid.node_parent[_ni];
-    if (_n == undefined || _n.object_id != _ev[$ "oid"] || _n[$ "inventory"] == undefined || !mp_chests_is_chest(_n.prototype)) { return; }
+    if (_n == undefined || _n.object_id != _ev[$ "oid"] || _n[$ "inventory"] == undefined || !mp_chests_is_chest(_n.prototype)) { mp_emit_event(_bad); return; }
     var _di = is_nullish(_ev[$ "di"]) ? undefined : _ev.di;
-    if (global.mt_sortbox[$ mt_sorter_key(_ev.loc, _di, _ev.tx, _ev.ty)] != "1") { return; }
+    if (global.mt_sortbox[$ mt_sorter_key(_ev.loc, _di, _ev.tx, _ev.ty)] != "1") { mp_emit_event(_bad); return; }
+    if (mp_local_only()) { // asleep: no chest scan runs, the moved slots would reach her late or never (the day change re-baselines them)
+        mp_emit_event({ k: "csortr", n: 0, c: 0, r: 0, b: 0, busy: true, slp: true });
+        return;
+    }
     var _r = mt_sortbox_run(_n, _ev.loc, _di);
     show_debug_message("[MT] sort chest for the partner: " + string(_r.n) + " moved, " + string(_r.r) + " left, busy " + string(_r.busy));
     mp_emit_event({ k: "csortr", n: _r.n, c: _r.c, r: _r.r, b: _r.b, busy: _r.busy });
@@ -674,7 +708,8 @@ function mt_sortbox_on_request(_grid, _ev) {
 // Joiner: the host's answer.
 function mt_sortbox_on_result(_ev) {
     if (mp_is_host() || !is_real(_ev[$ "n"]) || !is_real(_ev[$ "c"]) || !is_real(_ev[$ "r"]) || !is_real(_ev[$ "b"]) || (_ev[$ "busy"] != true && _ev[$ "busy"] != false)) { return; }
-    global.mt_sortbox_wait = undefined;
+    var _w = global.mt_sortbox_wait;
+    if (_w != undefined) { _w.ans = true; _w.until = min(_w.until, current_time() + MT_SORTBOX_GRACE_MS); } // the slots follow this answer
     mt_sortbox_toast(_ev);
 }
 

@@ -179,8 +179,8 @@ function mp_tick() {
         if CURRENT_LOCATION_ID != LocationId.Dungeon {  // the mine is per player: nothing there is shared
             mp_timed("scan_grid", mp_scan_grid);
             mp_timed("scan_items", mp_scan_items);
-            mp_timed("scan_storage", mp_scan_storage);
         }
+        mp_timed("scan_storage", mp_scan_storage); // also in the mine: chests elsewhere change there (crafting, her sort chest)
         mp_timed("scan_animals", mp_scan_animals);
     }
     mp_timed("npc", mp_npc_tick);
@@ -425,6 +425,7 @@ function mp_write_state() {
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
         anp:         _anp, // host outdoor livestock pose snapshots (MpMutations.gml)
+        ah:          (ARI.held_animal_id == PET_ID) ? undefined : ARI.held_animal_id, // the livestock animal in her arms: the host's claim ends when it is not hers any more
         // deepest mine floor: the elevator is shared, like the farm; her solo depth before adopting the host's world stays hers
         mdl:         (mp_is_host() || global.mp_world_adopted) ? MAXIMUM_REACHED_DUNGEON_LEVEL : undefined,
         appearance:  mp_appearance_cached(),

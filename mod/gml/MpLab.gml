@@ -290,6 +290,17 @@ function mp_lab_role(_r) {
     return mt_role();
 }
 
+// Guest save in a join session without the host's world copy (MpTitle.gml mt_guest_off_tick): the state of a copy that never came, so the
+// 60 s wait and the popup run as in play. _copy, _seen: whether a world copy is in and the host was seen connected. Returns [role, copy_in, seen].
+function mp_lab_guest(_copy, _seen) {
+    var _rt = __mt_runtime();
+    global.mp_copy_in = bool(_copy);
+    _rt.guest_seen = bool(_seen);
+    _rt.guest_wait = 0;
+    _rt.guest_out = undefined;
+    return [mt_role(), global.mp_copy_in, _rt.guest_seen];
+}
+
 // Forced load past the Load list (guest-save gate, MpTitle.gml): back to the title, which then loads the _i-th newest save through
 // its enter_game (mp_lab_title_load). The MMAPI agent does not run on the title, so the result is in the mod log.
 function mp_lab_load_nth(_i) {
@@ -1013,7 +1024,7 @@ function mp_lab_animal_pose() {
         adopted: global.mp_world_adopted == true,
         own_pose: is_struct(_mine) ? _mine[$ "anp"] : undefined,
         peer_pose: is_struct(_peer) ? _peer[$ "anp"] : undefined,
-        local: [], tracked: [],
+        local: [], tracked: [], claim: global.mp_animal_claim, held: struct_get_names(global.mp_animal_held), ari_held: ARI.held_animal_id,
     };
     with obj_player_animal {
         if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
@@ -1023,7 +1034,7 @@ function mp_lab_animal_pose() {
         array_push(_out.local, {
             idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
             animation: self.me.animation, cardinal: self.me.cardinality,
-            state: self.fsm.current_state_id(),
+            state: self.fsm.current_state_id(), vis: self.visible, alpha: self.image_alpha, dep: self.depth, sx: self.image_xscale,
             host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
             ptodo: (_todo == undefined) ? -1 : _todo.count(), pnext: (_todo == undefined) ? undefined : _todo.last(),
             perr: _ag.err_response, pwait: _st[$ "wait_timer"], ppos: _st[$ "pos"],
@@ -1046,6 +1057,15 @@ function mp_lab_animal_pet(_idx) {
     if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
     _a.instance.pet_animal_interaction(false);
     return _a.instance.fsm.check_state_inclusive(AnimalState.Animate);
+}
+
+// Pick an animal up (1) or put it down at the player's feet (0), as its interactions do (obj_player_animal.gml pick_up, put_down; AriFsm.gml drop_animal).
+function mp_lab_animal_hold(_idx, _on) {
+    var _a = find_animal(_idx, true);
+    if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
+    if _on == 1 { _a.instance.fsm.change_state(AnimalState.Held); }
+    else { _a.instance.x = obj_ari.x; _a.instance.y = obj_ari.y + 8; _a.instance.put_down(); }
+    return { held: ARI.held_animal_id, state: _a.instance.fsm.current_state_id(), x: _a.instance.x, y: _a.instance.y };
 }
 
 // Ring every stable's bell (1 out, 0 in) as its menu does (obj_farm_bell.gml:56-60); the partner follows through the "bell" event.
@@ -1332,6 +1352,32 @@ function mp_lab_npc_near(_name, _dx, _dy) {
     return "put";
 }
 
+// Glide check in this room's real grid (5.5.15): with no argument the first pair of free spots 60..200 px apart with a collideable cell
+// between them (searched along the rows), else the pair given. Returns the pair, the solid cells on the straight way, and what
+// mp_npc_glide_free and mp_npc_glide say about it.
+function mp_lab_glide_probe(_x0, _y0, _x1, _y1) {
+    var _solid = function(_x, _y) { var _n = GRID.try_node_index_for_room_position(_x, _y); return _n == undefined || GRID.node_collideable[_n]; };
+    var _cnt = function(_ax, _ay, _bx, _by) {
+        var _k = 0, _n = ceil(point_distance(_ax, _ay, _bx, _by) / 4);
+        for (var _i = 1; _i < _n; _i++) { if GRID.node_collideable[GRID.try_node_index_for_room_position(lerp(_ax, _bx, _i / _n), lerp(_ay, _by, _i / _n)) ?? 0] { _k++; } }
+        return _k;
+    };
+    if _x0 == undefined {
+        for (var _cy = 4; _cy < GRID.dims.y - 4 && _x0 == undefined; _cy += 2) {
+            for (var _cx = 4; _cx < GRID.dims.x - 30 && _x0 == undefined; _cx += 2) {
+                if _solid(_cx * 8 + 4, _cy * 8 + 4) { continue; }
+                for (var _w = 8; _w <= 24; _w += 2) {
+                    var _bx = (_cx + _w) * 8 + 4, _by = _cy * 8 + 4;
+                    if !_solid(_bx, _by) && _cnt(_cx * 8 + 4, _cy * 8 + 4, _bx, _by) > 0 { _x0 = _cx * 8 + 4; _y0 = _cy * 8 + 4; _x1 = _bx; _y1 = _by; break; }
+                }
+            }
+        }
+        if _x0 == undefined { return "no pair"; }
+    }
+    var _d = point_distance(_x0, _y0, _x1, _y1);
+    return { a: [_x0, _y0], b: [_x1, _y1], d: _d, a_solid: _solid(_x0, _y0), b_solid: _solid(_x1, _y1), solid_on_way: _cnt(_x0, _y0, _x1, _y1), free: mp_npc_glide_free(_x0, _y0, _x1, _y1, _d), step: mp_npc_glide(_x0, _y0, _x1, _y1), room: CURRENT_LOCATION_ID };
+}
+
 // Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
 function mp_lab_gift(_name, _item) {
     var _n = NPCS[string_to_npc_id(_name)];
@@ -1591,6 +1637,77 @@ function mp_lab_table_erase(_cx, _cy) {
 function mp_lab_write(_name, _cx, _cy) {
     var _n = GRID.write_node(_cx, _cy, string_to_object_id(_name), Cardinal.South);
     return _n == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y };
+}
+
+// Auto feeder on the platform of this room's large barn or coop (the game places it by hand; write_node checks the platform).
+function mp_lab_feeder_put() {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _n = GRID.node_parent[_ni];
+        if _n == undefined || _n.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _f = _n.child_grid.write_node(0, 0, ObjectId.AutoFeeder, Cardinal.South);
+        return _f == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y, inv: _f.inventory.size() };
+    }
+    return "no platform";
+}
+
+// Open the auto feeder of this room's platform through its renderer, like the player (put it first with mp_lab_feeder_put).
+function mp_lab_feeder_open() {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _p = GRID.node_parent[_ni];
+        if _p == undefined || _p.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _kids = mp_housing_children(_p.child_grid);
+        if array_length(_kids) == 0 || _kids[0][$ "renderer"] == undefined || !instance_exists(_kids[0].renderer) { return "no feeder"; }
+        var _n = _kids[0];
+        with (_n.renderer) { interact(_n); }
+        var _m = ANCHOR.get_menu(Menu.Storage);
+        if _m == undefined { return "refused"; }
+        return (mp_chest_lock_menu_node(_m) == _n) ? "open" : "other node";
+    }
+    return "no platform";
+}
+
+// A thing on the table at a cell (its child grid): _name at the local cell _sx,_sy (a lamp on a lemon table: 1,0).
+function mp_lab_table_put(_cx, _cy, _name, _sx, _sy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined || GRID.node_parent[_ni][$ "child_grid"] == undefined { return "no table"; }
+    var _k = GRID.node_parent[_ni].child_grid.write_node(_sx, _sy, string_to_object_id(_name), Cardinal.South);
+    return _k == undefined ? "failed" : "ok";
+}
+
+// Switchable things on the table at a cell: is_on and light; _i >= 0 switches the _i-th like the interact key (Interact.gml:569).
+function mp_lab_table_lamp(_cx, _cy, _i) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined || GRID.node_parent[_ni][$ "child_grid"] == undefined { return "no table"; }
+    var _kids = mp_housing_children(GRID.node_parent[_ni].child_grid), _out = [];
+    for (var _k = 0; _k < array_length(_kids); _k++) {
+        var _n = _kids[_k];
+        if _n.prototype[$ "interaction_turn_on"] == undefined { continue; }
+        if array_length(_out) == _i { interact(_n); }
+        array_push(_out, { o: object_id_to_string(_n.object_id), on: _n[$ "is_on"] == true, light: _n[$ "renderer"] != undefined && instance_exists(_n.renderer) && _n.renderer.light != undefined });
+    }
+    return { t: current_time(), l: _out };
+}
+
+// The auto feeder of this room: put _count of _name into slot _slot ("" empties it; _slot < 0 only reads), as a player moving items would.
+function mp_lab_feeder_set(_slot, _name, _count) {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _p = GRID.node_parent[_ni];
+        if _p == undefined || _p.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _kids = mp_housing_children(_p.child_grid);
+        if array_length(_kids) == 0 { return "no feeder"; }
+        var _inv = _kids[0].inventory, _out = [];
+        if _slot >= 0 {
+            var _sl = _inv.slot(_slot);
+            if _sl.count > 0 { _sl.remove(_sl.count); }
+            if _name != "" { _sl.add(string_to_item_id(_name), _count); }
+        }
+        for (var _i = 0; _i < _inv.size(); _i++) {
+            var _s = _inv.slot(_i);
+            if _s.item != undefined && _s.count > 0 { array_push(_out, string(_i) + ":" + item_id_to_string(_s.item.item_id) + "x" + string(_s.count)); }
+        }
+        return _out;
+    }
+    return "no platform";
 }
 
 function mp_lab_essence(_cx, _cy, _set) {
@@ -1997,11 +2114,12 @@ function mp_lab_npc_shut_count(_g, _st) {
 // row [i, x, y, animation, cardinal, state, followed 0|1, instances of its object]. "on" starts, "off" stops and writes the frames to
 // npc_rec.json in the sync folder (too large for the debug agent's answer), returns their count.
 function mp_lab_npc_rec(_cmd) {
-    if _cmd == "on" { global.mp_lab_nrec = { fr: [] }; return "recording"; }
+    if _cmd == "on" { global.mp_lab_nrec = { fr: [], ev: [] }; return "recording"; }
     var _r = global[$ "mp_lab_nrec"];
     global.mp_lab_nrec = undefined;
     if _r == undefined { return "not recording"; }
     save_text_file(mp_dir() + "/npc_rec.json", json_stringify(_r.fr));
+    save_text_file(mp_dir() + "/npc_ev.json", json_stringify(_r.ev)); // writes of the sync: [t, villager, op, phase, data x, data y]
     return array_length(_r.fr);
 }
 
@@ -2478,6 +2596,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
         mmapi_debug_register_fn("mp_lab_animal_pose", mp_lab_animal_pose, { description: "host livestock pose packet and joiner position correction" });
         mmapi_debug_register_fn("mp_lab_animal_pet", mp_lab_animal_pet, { description: "pet an animal through its instance" });
+        mmapi_debug_register_fn("mp_lab_animal_hold", mp_lab_animal_hold, { description: "pick an animal up (1) or put it down at the player (0)" });
         mmapi_debug_register_fn("mp_lab_bell", mp_lab_bell, { description: "ring the stable bells: 1 out, 0 in" });
         mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
         mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });
@@ -2491,6 +2610,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
         mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
         mmapi_debug_register_fn("mp_lab_npc_near", mp_lab_npc_near, { description: "put a villager of this room dx, dy px from the player" });
+        mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
+        mmapi_debug_register_fn("mp_lab_glide_probe", mp_lab_glide_probe, { description: "glide check in this room: a pair with a wall between, or the given pair" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_off", mp_lab_npc_off, { description: "npc sync: switch it off like after repeated errors, returns nsy" });
@@ -2520,6 +2641,11 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
+        mmapi_debug_register_fn("mp_lab_feeder_put", mp_lab_feeder_put, { description: "auto feeder on this room's platform" });
+        mmapi_debug_register_fn("mp_lab_feeder_open", mp_lab_feeder_open, { description: "open the auto feeder of this room" });
+        mmapi_debug_register_fn("mp_lab_table_put", mp_lab_table_put, { description: "put a thing on the table at a cell" });
+        mmapi_debug_register_fn("mp_lab_table_lamp", mp_lab_table_lamp, { description: "switchable things on the table at a cell" });
+        mmapi_debug_register_fn("mp_lab_feeder_set", mp_lab_feeder_set, { description: "set/read a slot of the auto feeder of this room" });
         mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
@@ -2530,6 +2656,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
         mmapi_debug_register_fn("mp_lab_fill_farm", mp_lab_fill_farm, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
+        mmapi_debug_register_fn("mp_lab_guest", mp_lab_guest, { description: "guest save: world copy in / host seen (60 s wait of mt_guest_off_tick)" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
         mmapi_debug_register_fn("mp_lab_marriage", mp_lab_marriage, { description: "bond, questions, ring, scroll" });

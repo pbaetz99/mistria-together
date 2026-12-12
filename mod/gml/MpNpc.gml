@@ -29,12 +29,15 @@
 #macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
 #macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
+#macro MP_NPC_GRACE_WALK_MS 45000 // ... in sight and still on its way to the host's goal: it arrives by itself, setting it is a jump or a vanishing in her view
 #macro MP_NPC_PLAYBACK_MS 160   // joiner: play between timestamped probes with time for the next one to arrive
 #macro MP_NPC_PLAYBACK_ROWS 8   // points retained per villager
 #macro MP_NPC_PLAY_FRAME_MS 16.7 // ... its first frame time (60 fps), so it does not start slow after a room change
 #macro MP_NPC_PLAY_EASE 0.1     // joiner: weight of one frame's time in the smoothed frame time of the playback clock
 #macro MP_NPC_PLAY_PULL_MS 2    // ... the clock is pulled towards the wall clock by at most this much a frame
 #macro MP_NPC_PLAY_SNAP_MS 120  // ... and set at once when it is further off (a hitch, a new room)
+#macro MP_NPC_GLIDE_PX 4        // joiner: a villager that starts being followed away from the host's spot crosses the gap this far a frame ...
+#macro MP_NPC_GLIDE_MAX_PX 240  // ... up to this gap (a longer one is a relocation, set at once)
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 #macro MP_NPC_WHO_FRAMES 600   // the invariant calls a villager's fault ours when we wrote it within this many frames
 #macro MP_NPC_TRAP_FRAMES 61   // lab checker: the game's trap teleport fades an instance for 59 frames before it destroys it
@@ -243,6 +246,10 @@ function mp_npc_do(_st, _i, _op, _a) {
     } else if _op == MP_NPC_OP_HOLD { _ok = mp_npc_hold_apply(_a, _ph); }
     else if _op == MP_NPC_OP_RELEASE { mp_npc_release(_a, _ph); _ok = true; }
     if _ok { _g.ops[_op]++; _g.lw[_i] = _op; _g.lwf[_i] = _g.fr; } else { _g.no[_op]++; }
+    if _ok && _op != MP_NPC_OP_FOLLOW && global[$ "mp_lab_nrec"] != undefined { // lab record (MpLab.gml): the writes beside the frames
+        var _rp = NPCS[_i].location_position.pos;
+        array_push(global.mp_lab_nrec.ev, [current_time(), _i, _op, _ph, round(_rp.x), round(_rp.y)]);
+    }
     if _ok && _g.chk && _op != MP_NPC_OP_FOLLOW { // lab trace (checker on): which write, in which phase, where the data is now
         var _lt = NPCS[_i].location_position;
         show_debug_message(format("[MT] npc do {} op {} phase {} -> {} {} {} inst {}", _i, _op, _ph, _lt.location_id, round(_lt.pos.x), round(_lt.pos.y),
@@ -542,6 +549,42 @@ function mp_npc_ingest(_st, _tok, _rows) {
     if _top != _st.kq { _st.kq = _top; _st.sv++; } // the acknowledgement goes out with the next write, not at the heartbeat
 }
 
+// Ours still walks to the host's goal: not followed, not arrived, same schedule, an instance in the room. It arrives by itself.
+function mp_npc_walks(_followed, _arrived, _other_schedule, _inst) {
+    return !_followed && _arrived == 0 && !_other_schedule && _inst;
+}
+
+// How long a villager of hers that differs from the host's keeps its own way before the sync sets it.
+function mp_npc_grace(_shared, _seen, _walks) {
+    if _walks { return MP_NPC_GRACE_WALK_MS; } // also with the host in the room: its villager is not here, ours walks out
+    if _shared { return MP_NPC_GRACE_SHARED_MS; }
+    return _seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS;
+}
+
+// How villager _i of hers differs from the host's row _w: dl (another place, not a roommate: a roommate's room comes from its routine, not the
+// schedule, each side walks it alone), ar (her arrived flag), dsch (another schedule, or arrived there and not yet here: the host's villager
+// is still walking and catches up, nothing to set, never jump back).
+function mp_npc_diff(_i, _w) {
+    var _lp = NPCS[_i].location_position;
+    var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
+    var _dl   = _dloc && !NPCS[_i].is_roommate();
+    var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
+    return { dl: _dl, ar: _ar, dsch: (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl)) };
+}
+
+// Her villager _i as the game holds it (place, arrival, schedule): the state a place leaves behind, kept in the host's row (_w.sig).
+function mp_npc_state_sig(_i) {
+    var _lp = NPCS[_i].location_position;
+    return string(_lp.location_id) + "|" + string(_lp.dyn_index) + "|" + string(T2R.schedule_current_action_has_arrived(_i)) + "|" + string(T2R.schedule_name(_i));
+}
+
+// A place for this host row that left her villager in this very state does not come out better the second time (a villager the game does not
+// keep where the host's data has it, e.g. arrived at a point of another room: lab 10, 12.12.2026, 17 sets a second). Set again only when it moves
+// on by itself or a new row comes.
+function mp_npc_placed_same(_w, _sig) {
+    return _w[$ "sig"] != undefined && _w.sig == _sig;
+}
+
 function mp_npc_join_tick(_st, _p) {
     if _st.kcal != CALENDAR.time { // her own new day (W6): rows of the old one go, the empty token makes the host send a full list
         if _st.kcal >= 0 {
@@ -561,21 +604,21 @@ function mp_npc_join_tick(_st, _p) {
         _st.vcur = (_i + 1) % NpcId.LEN;
         var _w = _st.want[_i];
         if _w == undefined || _g.pend[_i] != undefined { continue; }
-        var _lp = NPCS[_i].location_position;
-        if _lp == undefined { continue; }
-        var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
-        var _dl   = _dloc && !NPCS[_i].is_roommate(); // a roommate's room comes from its routine, not the schedule: each side walks it alone
-        var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
-        // Arrived here, not yet there: the host's villager is still walking and catches up, nothing to set (plan: never jump back).
-        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl));
+        if NPCS[_i].location_position == undefined { continue; }
+        var _d = mp_npc_diff(_i, _w);
+        var _dl = _d.dl, _ar = _d.ar, _dsch = _d.dsch;
         // R3: a place alone counts only when the host's villager stands (arrived); on the way both walk by time.
         if !_dsch && !(_dl && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
+        if mp_npc_placed_same(_w, mp_npc_state_sig(_i)) { continue; }
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
-        var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
+        // same schedule, ours has not arrived and walks here: the host's data simulation was just faster (lab 10, 12.12.2026: dropped after 18 s)
+        var _walks = mp_npc_walks(_st.fol[_i] != undefined, _ar, _w.nm != 0 && T2R.schedule_name(_i) != _w.nm, instance_exists(npc_id_to_gm_obj_id(_i)));
+        var _grace = mp_npc_grace(_shared, _seen, _walks);
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
             _w.since = -1;
+            if _st.fol[_i] == undefined { _w.sig = mp_npc_state_sig(_i); } // not R7a: that one only takes the state, the place itself comes when the following ends
             _st.n_adopt++;
             mp_pf_add("nd", 1);
         }
@@ -682,7 +725,7 @@ function mp_npc_ingest_p(_st, _np) {
             if PATHFINDING.get_local_position_is_taken(_r[1] div 8, _r[2] div 8) { mp_npc_note(mp_npc_g(), "sample on a taken cell ignored"); continue; }
             var _f = _st.fol[_r[0]];
             if _f == undefined {
-                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], an: undefined, iid: -1, loc: _room, di: _di, samples: [] };
+                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], gl: false, an: undefined, iid: -1, loc: _room, di: _di, samples: [] };
                 _st.fol[_r[0]] = _f;
                 _st.nfol++;
             }
@@ -794,7 +837,43 @@ function mp_npc_setpos(_i, _f) {
     _npc.location_position.pos.x = _f.bx;  _npc.location_position.pos.y = _f.by; // the brain starts from the host's last sample
     _in.x = _f.bx;  _in.y = _f.by;  _in.position.x = _f.bx;  _in.position.y = _f.by; // and the instance with it (PathfindingUtils.gml:7)
     _in.pathfinding_agent.clear_all_reservations();
+    // The brain's next walk starts at this spot: the distance our own walk had covered before the following must not carry over, or the
+    // new path snaps the instance that far along (PathfindingUtils.gml:52, lab 10: 189 and 482 px 40 ms after the end, 12.12.2026).
+    _npc.simulated_distance_traveled = 0;
     _npc.brain.ticks_until_run = 0;
+}
+
+// The straight way from (_ax, _ay) to (_x, _y), _d long, runs over free cells only: on the room's grid and not collideable (no wall, no
+// furniture, as the game's check_collision, Collision.gml:12-16), else it is no way to slide along. Its own cell and the target's are
+// no wall (a villager that sits on a chair).
+function mp_npc_glide_free(_ax, _ay, _x, _y, _d) {
+    var _n = ceil(_d / MP_NPC_GLIDE_PX);
+    var _from = GRID.try_node_index_for_room_position(_ax, _ay);
+    var _to = GRID.try_node_index_for_room_position(_x, _y);
+    for (var _k = 1; _k < _n; _k++) {
+        var _ni = GRID.try_node_index_for_room_position(lerp(_ax, _x, _k / _n), lerp(_ay, _y, _k / _n));
+        if _ni == undefined || (_ni != _from && _ni != _to && GRID.node_collideable[_ni]) { return false; }
+    }
+    return true;
+}
+
+// One frame towards (_x, _y) from where the villager was written last: exact when the gap is a frame's walk, in steps of
+// MP_NPC_GLIDE_PX up to MP_NPC_GLIDE_MAX_PX, past that, or when the way is not free, at once. Her villager and the host's stand apart when the host comes into the room
+// (the host's room had been data only), and a jump of that gap was the glitch. _free true: the way was free at the start, the host's spot
+// has moved on since (a corner turned): it is not asked again, or the glide would end in a jump of what is left.
+function mp_npc_glide(_ax, _ay, _x, _y, _free = false) {
+    var _d = point_distance(_ax, _ay, _x, _y);
+    if _d <= MP_NPC_GLIDE_PX || _d > MP_NPC_GLIDE_MAX_PX || (!_free && !mp_npc_glide_free(_ax, _ay, _x, _y, _d)) { return [_x, _y]; }
+    return [_ax + (_x - _ax) * MP_NPC_GLIDE_PX / _d, _ay + (_y - _ay) * MP_NPC_GLIDE_PX / _d];
+}
+
+// One frame of the glide of followed villager _f towards the host's spot _pose: where it is written next. The way is asked at the first
+// frame only (_f.glf set once a step was taken), a step off the grid arrives instead, and arriving ends the glide.
+function mp_npc_glide_step(_f, _pose) {
+    var _gl = mp_npc_glide(_f.ax, _f.ay, _pose.x, _pose.y, _f.glf);
+    if GRID.try_node_index_for_room_position(_gl[0], _gl[1]) == undefined { _gl = [_pose.x, _pose.y]; }
+    if _gl[0] == _pose.x && _gl[1] == _pose.y { _f.gl = false; } else { _f.glf = true; }
+    return _gl;
 }
 
 // The host's villager _i: our instance stands where the host's does (smoothed), looks where it looks and shows its animation. Our own
@@ -803,7 +882,8 @@ function mp_npc_setpos(_i, _f) {
 // position is: only host samples in this room, never a door or edge (R8). Only in RAUM (mp_npc_do): a walk in finishes by itself.
 function mp_npc_follow_one(_st, _f, _in, _npc) {
     if _f.iid != _in.id {
-        _f.iid = _in.id;  _f.ax = _f.bx;  _f.ay = _f.by;
+        _f.iid = _in.id;  _f.ax = _in.x;  _f.ay = _in.y;  _f.gl = true;  _f.glf = false; // from where hers stands, towards the host's (mp_npc_glide)
+        _npc.simulated_distance_traveled = 0; // the brain's next path starts from the data: no walked distance of ours from before (see mp_npc_setpos)
         // R10: out of its walk the way the game takes a villager out (npcs_time_jump, schedule swap), not only the path dropped: a brain
         // left inside its walk without a path logs "lost our path" once its instance is gone (her room change, lab 06.12.2026 S3) or
         // waits for an arrival that never comes; locked below, it starts over from the data when the following ends.
@@ -832,10 +912,12 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
         mp_npc_note(mp_npc_g(), "glide off the grid or on a taken cell: held");
         return;
     }
-    _f.ax = _pose.x; _f.ay = _pose.y;
+    // only the first frames glide: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
+    var _gl = _f.gl ? mp_npc_glide_step(_f, _pose) : [_pose.x, _pose.y];
+    _f.ax = _gl[0]; _f.ay = _gl[1];
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
-    // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk.
+    // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk; in the first frames (gl) on the way there.
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
     _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
@@ -1035,7 +1117,7 @@ function mp_lab_npcs(_which) {
         inst: (_in == undefined) ? undefined : { x: round(_in.x), y: round(_in.y), state: _in.fsm.current_state_id() },
         phase: mp_npc_phase(_st, _i), edge: mp_npc_on_edge(_n.location_position), pend: _g.pend[_i] != undefined, wait: _g.wait[_i],
         act: _act, spouse: _n.is_spouse(), roommate: _n.is_roommate(),
-        hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i],
+        hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i], diff: (_st.want[_i] != undefined) ? mp_npc_diff(_i, _st.want[_i]) : undefined,
         nsched: _n[$ "schedule_name"], ah: _n.activity_handler.state,
         fsched: T2R.read(format("{NpcId}_schedule", _i)), fstat: T2R.read(format("{NpcId}_status", _i)),
     };

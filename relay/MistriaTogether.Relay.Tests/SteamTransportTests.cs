@@ -557,6 +557,8 @@ public sealed class SteamTransportTests
                 evil.Send(SteamWire.Control(SteamWire.Bye));
             await Assert.ThrowsAsync<IOException>(() => connect);
             Assert.Equal(attempt == 3, link.Final);
+            if (attempt == 3)
+                Assert.Equal("wrong_code", link.Failure); // the relay stops for good: the game must say "choose your farm again"
         }
     }
 

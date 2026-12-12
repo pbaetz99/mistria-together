@@ -360,10 +360,25 @@ function mp_ich_snapshot_apply(_snap) {
 // here, a hint comes instead. Both at once: the host keeps it, the joiner's menu closes. The claim ends with her "cuse" off (close,
 // another room), and at once when she is gone or stale (mp_read_state leaves mp_partner undefined then).
 
-// A player chest (mp_chests_is_chest) or the shipping bin: what the claim and the lock cover.
+// A player chest (mp_chests_is_chest), the shipping bin or the auto feeder (a storage node without interaction_chest): what the
+// claim and the lock cover.
 function mp_chest_lock_kind(_proto) {
+    if is_struct(_proto) && _proto[$ "object_id"] == ObjectId.AutoFeeder { return true; }
     var _ic = is_struct(_proto) ? _proto[$ "interaction_chest"] : undefined;
     return _ic != undefined && (_ic[$ "shipping_bin"] == true || mp_chests_is_chest(_proto));
+}
+
+// The node behind an open Storage menu. Chests carry it (with_chest_node); the auto feeder's menu does not (Interact.gml spawns it with
+// set_inventories only), so that one is found by its inventory, once per menu.
+function mp_chest_lock_menu_node(_m) {
+    var _n = _m[$ "node"];
+    if _n != undefined || _m[$ "mt_feeder_seen"] == true { return _n ?? _m[$ "mt_feeder"]; }
+    _m.mt_feeder_seen = true;
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _f = STORAGE_NODES.get(_i);
+        if _f.object_id == ObjectId.AutoFeeder && _f.inventory == _m[$ "left"] { _m.mt_feeder = _f; return _f; }
+    }
+    return undefined;
 }
 
 // The partner is here and has _node open.
@@ -371,18 +386,28 @@ function mp_chest_lock_busy(_node) {
     return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
 }
 
-// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
+// Joiner: her chest edits do not reach the host (no world copy yet: mp_local_only sends nothing and the copy replaces the chests;
+// or a sort chest whose answer was lost), so the chest stays shut until the copy is in (mp_day_on_world_applied clears the lost ones).
+function mp_chest_lock_frozen(_node) {
+    if mt_role() != "join" || !is_struct(_node) || !mp_chest_lock_kind(_node[$ "prototype"]) { return false; }
+    return mp_world_apply_pending() || mp_local_only() || (mp_joiner_active() && global.mt_sortbox_stale[$ mt_sorter_node_key(_node)] == true);
+}
+
+// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open (or the joiner's copy is missing); the game's menu then does not open.
 function mp_chest_lock_refuse(_node) {
-    if !mp_chest_lock_busy(_node) { return false; }
-    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
-    return true;
+    if mp_chest_lock_busy(_node) { mt_sorter_chest_toast_busy(); return true; } // the sort chest's own hint (MpSorter.gml)
+    if mp_chest_lock_frozen(_node) { mt_sorter_toast(mt_str("chest_frozen")); return true; }
+    return false;
 }
 
 // Every frame after the claims (MpSorter.gml mt_sorter_tick): we both opened it at once and we are the joiner, so our menu closes.
 function mp_chest_lock_tick() {
     if mt_role() != "join" { return; }
     var _m = ANCHOR.get_menu(Menu.Storage);
-    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(_m[$ "node"]) { return; } // the close takes a few frames: one close, one hint
+    if _m == undefined || _m[$ "close_requested"] == true { return; } // the close takes a few frames: one close, one hint
+    var _n = mp_chest_lock_menu_node(_m);
+    var _busy = mp_chest_lock_busy(_n);
+    if !_busy && !mp_chest_lock_frozen(_n) { return; }
     _m.close();
-    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
+    if _busy { mt_sorter_chest_toast_busy(); } else { mt_sorter_toast(mt_str("chest_frozen")); } // the sort chest's own hints (MpSorter.gml)
 }
