@@ -65,6 +65,7 @@ int32_t SteamAPI_GetHSteamPipe(void) { return 7; }
 void SteamAPI_ManualDispatch_RunFrame(int32_t p) { (void)p; A_ADD(stub_runframe, 1); if (A_GET(shut_begun)) A_ADD(stub_late, 1); }
 void SteamAPI_ManualDispatch_FreeLastCallback(int32_t p) { (void)p; A_ADD(stub_free, 1); }
 Iface SteamAPI_SteamNetworkingMessages_SteamAPI_v002(void) { return &obj; }
+Iface SteamAPI_SteamFriends_v018(void) { return &obj; }
 bool SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser(Iface self, const void *identity) { (void)self; (void)identity; A_ADD(stub_closed, 1); return true; }
 int SteamAPI_ISteamFriends_GetFriendCount(Iface self, int flags) {   /* a Steam call of the net thread (fakenet WORK_CALL) */
     const char *ms = getenv("STUB_CALL_MS");
