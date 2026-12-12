@@ -1,5 +1,28 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Nachtrag: Figur steht hinter dem Morgenbild still (Zweig fix/5512-wake-cook, `801a10f`)
+
+- Solange „Waiting for …“ steht und das Spiel nichts zeigt, wird die Figur wie beim Bett-Warten auf `PlayerState.Dummy` gesetzt, aber nur aus `Default` (eine Bemerkung oder Szene behält sie). `mp_wake_hold_free` gibt sie auf jedem Ende-Weg frei (beide bereit, Abbruch, Solo, Rest der Vornacht), aber nur, wenn dieses Warten sie gesperrt hat und sie noch `Dummy` ist. Die Tastenhilfe unten links (`GLYPH_GUIDE.canvas`) ist dabei aus und kommt mit dem Ende oder einer Spielanzeige zurück.
+- Geprüft: 2 neue Offline-Tests (`mp_wake_lock_due`, `mp_wake_unlock_due`), 95/95 grün, gmlcheck 50. Labor 8: Bett zu zweit, beide Warten enden in 0,2 s. Bett plus Abbruch: Host im Warten, Taste rechts 1,5 s, keine Bewegung, keine Tastenhilfe. Nach dem Ende 122 px gelaufen. Danach restore.
+
+## 12.12.2026 – Gemeinsam aufwachen ohne Zeitlimit, Kochen-Zeitsprung für beide (Zweig fix/5512-wake-cook ab int/5.5.9, für 5.5.12)
+
+Nutzerwunsch: „waking up ist bei joinerin immernoch verzögert … gezwungenermassen gleichzeitig aufstehen und aufeinander warten“ und „cooking time skips booth“.
+- Ursache Wecken: W10 hält nur bis zum Ende der Tageskette (`ew`). Danach wacht die Joinerin in ihrer eigenen Kopie auf. Erst dann fordert `mp_joiner_day_tick` die Weltkopie des Hosts an, denn während des Tagesendes sperrt `mp_world_is_busy` das. Die Kopie kam im Labor rund 3 s später und lief hinter „Waking up…“ ein, während der Host schon spielte. Dazu ließ W10 nach 180 s allein weiterlaufen.
+- Fix (`MpDay.gml`): Ab `end_sequence` steht ein schwarzes „Waiting for …“ (`global.mp_wake`). Es bleibt nach dem Ende der Kette stehen, bis beide Morgen bereit sind. Neues Zustandsfeld `wr` (`MpManager.gml`) mit dem Tag, dessen Morgen bereit ist: beim Host der neue Tag, bei der Joinerin erst die angewandte Kopie dieses Tages. Ohne „Sync world“ ist sie sofort bereit.
+- Wann das Warten endet: Es gibt kein Zeitlimit, solange die Verbindung steht. Bei Abbruch, Rolle Solo, fehlendem Partnerzustand (andere Erweiterung) oder Verlassen der Welt endet es sofort. Zeigt das Spiel etwas (Bemerkung nach Ohnmacht, Szene, Esc-Menü), wird das Bild ausgeblendet und kommt danach wieder. Ein Rest aus der Vornacht wird ersetzt.
+- Kochen: `CraftingMenu.run_post_sequence` wird gewrappt (`mp_cook_hook_tick`, MpBoot). Bei Kochrezepten (`RecipeContext.Cooking`) springt die Joinerin nicht selbst, sondern sendet das Ereignis `cjmp {t, cal}` über die Ereignisliste (Quittung per `ea`, einmalig per `mp_ev_person_once`). Der Host springt nur am selben Tag, nur vorwärts und höchstens bis 2:00 (`mp_cook_jump_target`), also idempotent. Ihre Uhr folgt seiner. Kocht der Host, folgte sie schon vorher (unverändert). Ohne Partner springt sie lokal wie im Solo.
+- Andere lokale Zeitsprünge, nicht umgesetzt:
+  - Rezepte mit Dauer in anderen Werkstätten über denselben Pfad (`pay_component_costs`, falls dort eine Dauer steht)
+  - Szenen-Ende `end_time_jump` (Mist.gml:947, cutscenes.toml)
+  - Mist-Skriptfunktion `__clock_jump` (Std.gml:997)
+  - Verschlafen um 10:00 (wird mit Partner schon verworfen, `mp_clock_jump`)
+  - Laden eines Spielstands (`LoadGame.gml:59`)
+  - Debug-Konsole
+- Geprüft: Offline zuerst rot, danach 93/93 (`tests/gml/daywake.test.js` neu, 7 Tests), gmlcheck 50. `code-reviewer` meldete 1 HOCH (Joinerin ohne „Sync world“ blieb für immer schwarz) und 2 MITTEL (Rest-Hold blockiert die nächste Nacht; Partnerzustand fehlt), alle behoben. Eine Zeitgrenze für eine Kopie, die nie kommt, gibt es bewusst nicht (Nutzerwunsch): Ausweg sind Esc, Solo oder ein Abbruch.
+- Labor 8 (Bericht `tests/lab/runs/2026-12-12-wake-cook-5512.md`): Bett, Ohnmacht und Abbruch sind grün, beide Wartebilder enden in derselben 0,2-s-Abfrage. Kochen der Joinerin und des Hosts ist grün. Laborfund: Der Wartetext lag hinter der schwarzen Fläche, behoben in `bd06ba8`. restore OK.
+- Offen: nicht gemergt, Version unverändert. Hinweis-Glyphe und laufende Figur: erledigt im Nachtrag `801a10f`.
+
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
 Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).
