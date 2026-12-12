@@ -380,6 +380,44 @@ static void test_logring(void)
     free(r);
 }
 
+/* the old relay's instance lock (plan 1.3): Windows sees a mutex another thread holds as taken, Linux has none (always MP_OK) */
+typedef struct named_t { atomic_int took, release; } named_t;
+static void named_holder(void *arg)
+{
+    named_t *n = arg;
+    plat_named_lock l;
+    atomic_store(&n->took, plat_named_lock_take(&l, "Global\\mt-relay-PLATTEST0000001") == MP_OK ? 1 : -1);
+    while (!atomic_load(&n->release))
+        t_usleep(1000);
+    plat_named_lock_give(&l);
+    atomic_store(&n->took, 2);
+}
+
+static void test_named_lock(void)
+{
+    static named_t n;
+    plat_named_lock l;
+    MP_CHECK(plat_named_lock_take(NULL, "x") == MP_E_ARG);
+    MP_CHECK(plat_thread_start(named_holder, &n) == MP_OK);
+    for (int i = 0; i < 5000 && !atomic_load(&n.took); i++)
+        t_usleep(100);
+    MP_CHECK(atomic_load(&n.took) == 1);
+#ifdef _WIN32
+    MP_CHECK(plat_named_lock_take(&l, "Global\\mt-relay-PLATTEST0000001") == MP_E_STATE);
+#else
+    MP_CHECK(plat_named_lock_take(&l, "Global\\mt-relay-PLATTEST0000001") == MP_OK);
+    plat_named_lock_give(&l);
+#endif
+    atomic_store(&n.release, 1);
+    for (int i = 0; i < 5000 && atomic_load(&n.took) != 2; i++)
+        t_usleep(100);
+    MP_CHECK(plat_named_lock_take(&l, "Global\\mt-relay-PLATTEST0000001") == MP_OK);   /* given back: free again */
+    plat_named_lock_give(&l);
+    static void *m;   /* never given back: reachable, not a leak */
+    m = plat_mem_take(4096);
+    MP_CHECK(m && ((uintptr_t)m & 15u) == 0 && ((unsigned char *)m)[4095] == 0);
+}
+
 int main(void)
 {
     if (t_tmpdir(dir, sizeof dir) != 0) {
@@ -392,6 +430,7 @@ int main(void)
     test_files();
     test_udp();
     test_logring();
+    test_named_lock();
     t_rmdir(dir);
     return mp_test_done("test_plat");
 }

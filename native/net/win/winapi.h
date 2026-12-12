@@ -104,6 +104,13 @@ _Static_assert(sizeof(PROCESS_INFORMATION) == 24 && offsetof(PROCESS_INFORMATION
 #define PROC_THREAD_ATTRIBUTE_HANDLE_LIST 0x00020002ul   /* the child inherits the listed handles and no others */
 #define STILL_ACTIVE 259ul
 
+#define HEAP_ZERO_MEMORY 0x00000008ul
+#define WAIT_OBJECT_0 0x00000000ul
+#define WAIT_ABANDONED 0x00000080ul
+#define WAIT_TIMEOUT 0x00000102ul
+IMP HANDLE WINAPI CreateMutexW(void *attrs, BOOL initial_owner, const WCHAR *name);
+IMP DWORD WINAPI WaitForSingleObject(HANDLE h, DWORD ms);
+IMP BOOL WINAPI ReleaseMutex(HANDLE h);
 IMP HANDLE WINAPI CreateThread(void *attrs, size_t stack, LPTHREAD_START_ROUTINE fn, void *arg, DWORD flags, DWORD *id);
 IMP BOOL WINAPI CloseHandle(HANDLE);
 IMP HANDLE WINAPI GetProcessHeap(void);

@@ -859,3 +859,34 @@ int plat_logring_flush(plat_logring *r, const char *path)
     }
     return written;
 }
+
+void *plat_mem_take(size_t bytes) { return bytes ? HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, bytes) : NULL; }   /* 16-aligned on x64 */
+
+int plat_named_lock_take(plat_named_lock *l, const char *name)
+{
+    WCHAR w[WPATH_MAX];
+    if (!l || !name)
+        return MP_E_ARG;
+    l->h = 0;
+    if (to_wide(name, w, 0) != MP_OK)
+        return MP_E_ARG;
+    HANDLE h = CreateMutexW(NULL, 0, w);
+    if (!h)
+        return MP_E_IO;
+    DWORD r = WaitForSingleObject(h, 0);
+    if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) {   /* abandoned: the relay ended without letting go, ours now (like the relay) */
+        CloseHandle(h);
+        return r == WAIT_TIMEOUT ? MP_E_STATE : MP_E_IO;
+    }
+    l->h = (intptr_t)h;
+    return MP_OK;
+}
+
+void plat_named_lock_give(plat_named_lock *l)
+{
+    if (!l || !l->h)
+        return;
+    ReleaseMutex((HANDLE)l->h);
+    CloseHandle((HANDLE)l->h);
+    l->h = 0;
+}

@@ -5,6 +5,9 @@
 # Adding a DLL needs a plan decision: the allowed ones are KERNEL32, WS2_32, bcrypt.
 KERNEL32 CreateThread
 KERNEL32 CloseHandle
+KERNEL32 CreateMutexW
+KERNEL32 WaitForSingleObject
+KERNEL32 ReleaseMutex
 KERNEL32 GetProcessHeap
 KERNEL32 HeapAlloc
 KERNEL32 HeapFree

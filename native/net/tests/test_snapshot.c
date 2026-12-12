@@ -415,6 +415,21 @@ static void test_snapflow_golden(void)
     printf("diag.txt: %u snapflow lines checked against C#\n", lines);
 }
 
+/* S13 finding: a snap_done whose apply marker could not be written left the round open, so a second snap_done applied the
+ * same world again without a new copy; now the round ends either way */
+static void a_failed_apply_ends_the_round(void)
+{
+    static const uint8_t one[] = { 1 };
+    rx_new();
+    MP_CHECK(t_mkdir(P(MP, "mp_apply_world")) == 0);   /* the marker cannot be written over a folder */
+    begin(MP_SNAP_WORLD, 1, 1);
+    chunk(MP_SNAP_WORLD, 0, one, 1);
+    ctl(MP_MSG_SNAP_END, MP_SNAP_WORLD);
+    ctl(MP_MSG_SNAP_DONE, 0);
+    MP_CHECK(!mp_snap_rx_busy(&RX));
+    mp_snap_rx_close(&RX);
+}
+
 int main(void)
 {
     complete_snapshot_is_moved_into_place();
@@ -430,6 +445,7 @@ int main(void)
     a_world_of_64_mib_plus_one_byte_is_not_sent();
     a_link_that_takes_nothing_gets_the_same_packet_again();
     test_snapflow_golden();
+    a_failed_apply_ends_the_round();
     if (ROOT[0])
         (void)plat_fs_remove_tree(ROOT);
     return mp_test_done("test_snapshot");

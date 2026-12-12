@@ -600,3 +600,15 @@ int plat_logring_flush(plat_logring *r, const char *path)
     }
     return written;
 }
+
+void *plat_mem_take(size_t bytes) { return bytes ? calloc(1, bytes) : NULL; }   /* glibc: 16-aligned on x86-64 */
+
+/* the relay on Linux runs as a user service the installer stops; .NET's named mutexes are not reachable from here */
+int plat_named_lock_take(plat_named_lock *l, const char *name)
+{
+    if (!l || !name)
+        return MP_E_ARG;
+    l->h = 0;
+    return MP_OK;
+}
+void plat_named_lock_give(plat_named_lock *l) { (void)l; }
