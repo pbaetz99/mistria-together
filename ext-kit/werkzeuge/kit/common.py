@@ -82,7 +82,9 @@ class Abbruch(Exception):
 
 
 def version_tuple(v):
-    return tuple(int(x) for x in re.findall(r"\d+", str(v))[:4]) or (0,)
+    t = tuple(int(x) for x in re.findall(r"\d+", str(v))[:4]) or (0,)
+    # shortcut: same rule as mt_ver_newer (MpTitle.gml), the 1.0 line follows 5.5, so a leading 1 counts as 1000; revisit at 2.0.
+    return (1000,) + t[1:] if t[0] == 1 else t
 
 
 # ---------- Dateien lesen ----------
