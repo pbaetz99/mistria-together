@@ -16,12 +16,14 @@
 #macro MP_CHAN_TEST_EVERY_MS 500
 #macro MP_CHAN_CTL_EVERY_MS  1000   // the control again (it has no ack and the core may drop it)
 #macro MP_CHAN_DRAIN         8      // empty calls per pump at most while slots come back full
+#macro MP_CHAN_PIECES_MAX    64     // pieces of one partner side at most (1 MiB in 32 700-byte messages is 33)
+#macro MP_CHAN_BRIDGE_MS     2000   // after a fallback the last partner side stands this long while remote.json is not there yet
 
 global.mp_chan = undefined;
 
 function mp_chan_new(_now) {
     return { mode: "test", why: "", t0: _now, echo: "", echo_ok: false, echo_tried: false, test_at: 0,
-             seen_seq: -1, drop: -1, strikes: 0, stalls: 0, bad: 0, last_count: 0,
+             hb: -1, bridge_until: 0, seen_seq: -1, drop: -1, strikes: 0, stalls: 0, bad: 0, last_count: 0,
              out_seq: 0, out: undefined, pending: undefined,
              ctl: undefined, ctl_msg: "", ctl_at: 0,
              part: undefined, remote: undefined, acks: [] };
@@ -42,13 +44,19 @@ function mp_chan_forced_file() {
     return is_struct(_cfg) && _cfg[$ "chan_file"] == true;
 }
 
-// The net part runs in this game and has the memory channel (it writes "chan":"mem" until the mod's first state comes from a file).
-function mp_chan_net_mem() {
+// 1: the net part runs in this game and has the memory channel ("mem":true); 0: it runs without; -1: not known yet (no status,
+// the old relay's, or one whose heartbeat has not moved since the last look: a file left by an earlier run).
+function mp_chan_net_mem(_c) {
     var _st = try_read_json_file(mp_dir() + "/mp_status.json", undefined, false);
-    return is_struct(_st) && _st[$ "host"] == "inproc" && _st[$ "chan"] == "mem";
+    if (!is_struct(_st) || _st[$ "host"] != "inproc" || !mt_is_number(_st[$ "hb"])) { return -1; }
+    var _was = _c.hb;
+    _c.hb = _st.hb;
+    if (_was < 0 || _st.hb == _was) { return -1; }
+    return (_st[$ "mem"] == true) ? 1 : 0;
 }
 
-// "mem" or "file". While the self-test waits for the net part the answer is "file" without deciding; _force decides now.
+// "mem" or "file". While the self-test waits for the net part (up to MP_CHAN_TEST_MS) the answer is "file" without deciding; the net
+// part follows either way. _force: look now instead of waiting for the next MP_CHAN_TEST_EVERY_MS.
 function mp_chan_mode(_force) {
     var _c = mp_chan();
     if (_c.mode != "test") { return _c.mode; }
@@ -62,9 +70,11 @@ function mp_chan_mode(_force) {
             mp_chan_io(_c, "!echo " + _c.echo);
         }
         if (!_c.echo_ok) { mp_chan_pick(_c, "file", "no memory channel in this game (no loader)"); return _c.mode; }
-        if (mp_chan_net_mem()) { mp_chan_pick(_c, "mem", ""); return _c.mode; }
+        var _net = mp_chan_net_mem(_c);
+        if (_net == 1) { mp_chan_pick(_c, "mem", ""); return _c.mode; }
+        if (_net == 0) { mp_chan_pick(_c, "file", "the net part has no memory channel"); return _c.mode; }
     }
-    if (_force || _now - _c.t0 >= MP_CHAN_TEST_MS) { mp_chan_pick(_c, "file", "the net part does not offer the memory channel"); return _c.mode; }
+    if (_now - _c.t0 >= MP_CHAN_TEST_MS) { mp_chan_pick(_c, "file", "no net part in this game answered"); return _c.mode; }
     return "file";
 }
 
@@ -73,6 +83,7 @@ function mp_chan_pick(_c, _mode, _why) {
     _c.why = _why;
     if (_mode == "mem") {
         mp_chan_note("channel: memory");
+        mp_chan_file_clean(); // what the wait wrote must not lie there (the net part takes a control from either)
         if (_c.ctl != undefined) { mp_chan_ctl_msg(_c); }
         return;
     }
@@ -89,6 +100,8 @@ function mp_chan_fall(_c, _why) {
     _c.part = undefined;
     _c.acks = [];
     __mt_runtime().out_sig = undefined;
+    mp_chan_file_forget(); // a remote.json of an earlier run is not the partner; the net part writes a fresh one when it follows
+    _c.bridge_until = current_time() + MP_CHAN_BRIDGE_MS;
     if (_c.ctl != undefined) { mp_chan_file_put_control(_c.ctl); }
 }
 
@@ -149,7 +162,7 @@ function mp_chan_take(_c, _m) {
     var _b = array_length(_a) == 2 ? string_split(_a[1], "/") : [];
     if (array_length(_b) != 2) { _c.bad += 1; return; }
     var _seq = mp_chan_num(_a[0]), _i = mp_chan_num(_b[0]), _n = mp_chan_num(_b[1]);
-    if (_seq < 0 || _i < 0 || _n < 1 || _i >= _n) { _c.bad += 1; return; }
+    if (_seq < 0 || _i < 0 || _n < 1 || _i >= _n || _n > MP_CHAN_PIECES_MAX) { _c.part = undefined; _c.bad += 1; return; }
     var _bytes = string_copy(_m, _bar + 1, string_length(_m) - _bar);
     if (_n == 1) { _c.part = undefined; _c.remote = (_bytes == "") ? undefined : _bytes; return; } // no bytes: no partner any more
     if (_i == 0) { _c.part = { seq: _seq, n: _n, next: 0, text: "" }; }
@@ -245,9 +258,12 @@ function mp_chan_start(_c, _json, _now) {
 // Our state (out.json): the newest wins.
 function mp_chan_put_state(_json) {
     var _c = mp_chan();
-    if (mp_chan_mode(true) != "mem") { mp_chan_file_put_state(_json); return; }
-    if (_c.out != undefined) { _c.pending = _json; mp_chan_pump(); return; }
-    mp_chan_start(_c, _json, current_time());
+    if (mp_chan_mode(true) == "mem") {
+        if (_c.out != undefined) { _c.pending = _json; mp_chan_pump(); }
+        else { mp_chan_start(_c, _json, current_time()); }
+        if (_c.mode == "mem") { return; }
+    }
+    mp_chan_file_put_state(_json); // also the state whose sending found the memory channel broken
 }
 
 // No state of ours any more (leaving the title lobby): the file goes; the memory channel has nothing lying around.
@@ -269,9 +285,14 @@ function mp_chan_put_control(_ctrl) {
 // The partner's side as text (remote.json), undefined for no partner. A file caught mid-read throws, as read_text_file does.
 function mp_chan_remote() {
     var _c = mp_chan();
-    if (mp_chan_mode(true) != "mem") { return mp_chan_file_remote(); }
-    mp_chan_pump();
-    return _c.mode == "mem" ? _c.remote : mp_chan_file_remote();
+    if (mp_chan_mode(true) == "mem") {
+        mp_chan_pump();
+        if (_c.mode == "mem") { return _c.remote; }
+    }
+    var _t = mp_chan_file_remote();
+    if (_t == undefined && current_time() < _c.bridge_until) { return _c.remote; } // just fell back: the net part writes it in a moment
+    _c.bridge_until = 0;
+    return _t;
 }
 
 // The partner's side seen so far does not count (a new lobby): the next one the net part sends does.
@@ -287,4 +308,5 @@ function mp_chan_file_put_state(_json) { save_text_file(mp_dir() + "/out.json", 
 function mp_chan_file_drop_state() { var _f = mp_dir() + "/out.json"; if (file_exists(_f)) { file_delete(_f); } }
 function mp_chan_file_put_control(_ctrl) { save_json_file(mp_dir() + "/mp_control.json", _ctrl); }
 function mp_chan_file_remote() { var _f = mp_dir() + "/remote.json"; return file_exists(_f) ? read_text_file(_f) : undefined; }
+function mp_chan_file_clean() { mp_chan_file_drop_state(); var _f = mp_dir() + "/mp_control.json"; if (file_exists(_f)) { file_delete(_f); } }
 function mp_chan_file_forget() { var _f = mp_dir() + "/remote.json"; if (file_exists(_f)) { file_delete(_f); } }

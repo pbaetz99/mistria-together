@@ -39,8 +39,8 @@ static int f_take(void *ctx, uint8_t *dst, uint32_t cap)
 static int f_put(void *ctx, const uint8_t *src, uint32_t len)
 {
     (void)ctx;
-    if (len >= sizeof last_put)
-        return -1;
+    if (len >= sizeof last_put)   /* a piece of a long one: only its start is kept */
+        len = sizeof last_put - 1;
     memcpy(last_put, src, len);
     last_put[len] = 0;
     puts_n++;
@@ -89,7 +89,7 @@ static void setup(int with_mem)
 static void test_mem_default(void)
 {
     setup(1);
-    MP_CHECK(strcmp(ch.name, "mem") == 0 && status_chan_is("mem"));
+    MP_CHECK(strcmp(ch.name, "mem") == 0 && status_chan_is("mem") && t_strstr(got, "\"mem\":true"));
     game_says("s1.0/1|{\"t\":1}");
     game_says("c1.0/1|{\"mode\":\"host\",\"seq\":1}");
     tick();
@@ -117,6 +117,7 @@ static void test_fallback_running(void)
     tick();
     MP_CHECK(recv_is(MP_CH_STATE, "{\"t\":2}"));
     MP_CHECK(strcmp(ch.name, "file") == 0 && status_chan_is("file") && t_strstr(logged, "file") != NULL);
+    MP_CHECK(t_strstr(got, "\"mem\":true") != NULL);   /* the mod's self-test asks this, not "chan" */
     MP_CHECK(slurp("remote.json") && strcmp(got, "{\"players\":[7]}") == 0);
     MP_CHECK(send_text("{\"players\":[8]}") == MP_OK && slurp("remote.json") && strcmp(got, "{\"players\":[8]}") == 0);
     int before = puts_n;
@@ -147,10 +148,39 @@ static void test_file_then_mem(void)
 static void test_no_mem(void)
 {
     setup(0);
-    MP_CHECK(strcmp(ch.name, "file") == 0 && status_chan_is("file"));
+    MP_CHECK(strcmp(ch.name, "file") == 0 && status_chan_is("file") && t_strstr(got, "\"mem\"") == NULL);
     MP_CHECK(send_text("{\"players\":[]}") == MP_OK && slurp("remote.json") && strcmp(got, "{\"players\":[]}") == 0);
     MP_CHECK(mp_dual_ch_init(&DS, &ch, NULL, NULL, &F, &LOG) == MP_E_ARG);
     ch.ops->clear(&ch);
+}
+
+/* a switch whose first send does not go through (a long message still on its way) sends again at the next tick; a text over the
+ * limit leaves no older one behind to be sent on a switch */
+static void test_resend(void)
+{
+    static uint8_t big[MP_MAX_JSON_BYTES + 1];
+    setup(1);
+    MP_CHECK(put_file("out.json", "{\"t\":1}") == MP_OK);
+    tick();
+    MP_CHECK(recv_is(MP_CH_STATE, "{\"t\":1}") && strcmp(ch.name, "file") == 0);
+    memset(big, 'x', sizeof big);
+    big[0] = '"';
+    big[MP_MAX_JSON_BYTES - 1] = '"';
+    MP_CHECK(ch.ops->send(&ch, big, MP_MAX_JSON_BYTES) == MP_OK);   /* goes to remote.json */
+    MS.out_flight = MS.out_fresh = 1;                               /* the memory channel is busy with a long one */
+    game_says("s2.0/1|{\"t\":2}");
+    tick();
+    MP_CHECK(recv_is(MP_CH_STATE, "{\"t\":2}") && strcmp(ch.name, "mem") == 0);
+    int before = puts_n;
+    MS.out_flight = 0;
+    tick();
+    MP_CHECK(puts_n > before);   /* sent again (the first piece of it) */
+    MP_CHECK(ch.ops->send(&ch, big, MP_MAX_JSON_BYTES + 1) == MP_E_LIMIT && DS.has_last == 0);
+    MP_CHECK(put_file("out.json", "{\"t\":3}") == MP_OK);
+    before = puts_n;
+    tick();
+    MP_CHECK(recv_is(MP_CH_STATE, "{\"t\":3}") && strcmp(ch.name, "file") == 0);
+    MP_CHECK(plat_file_remove(path("out.json")) == MP_OK);
 }
 
 int main(void)
@@ -160,6 +190,7 @@ int main(void)
     test_fallback_running();
     test_file_then_mem();
     test_no_mem();
+    test_resend();
     MP_CHECK(plat_fs_remove_tree(root) == MP_OK);
     return mp_test_done("test_chan_dual");
 }

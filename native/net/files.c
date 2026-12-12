@@ -104,9 +104,9 @@ int mp_status_write(mp_files *f)
     if (f->version[0] && snprintf(inproc, sizeof inproc, ",\"host\":\"inproc\",\"version\":\"%s\",\"reason\":%s%s%s", f->version,
                                   f->reason[0] ? "\"" : "", f->reason[0] ? f->reason : "null", f->reason[0] ? "\"" : "") < 0)
         return MP_E_LIMIT;
-    int n = snprintf(text, sizeof text, "{\"hb\":%u,\"state\":\"%s\",\"role\":\"%s\",\"peers\":%u,\"detail\":%s%s%s,\"chan\":\"%s\"%s}",
+    int n = snprintf(text, sizeof text, "{\"hb\":%u,\"state\":\"%s\",\"role\":\"%s\",\"peers\":%u,\"detail\":%s%s%s,\"chan\":\"%s\"%s%s}",
                      (unsigned)f->hb, f->state, f->role, (unsigned)f->peers, f->detail[0] ? "\"" : "", f->detail[0] ? f->detail : "null",
-                     f->detail[0] ? "\"" : "", f->chan, inproc);
+                     f->detail[0] ? "\"" : "", f->chan, f->mem ? ",\"mem\":true" : "", inproc);
     if (n < 0 || (size_t)n >= sizeof text)
         return MP_E_LIMIT;
     int r = mp_files_path(f, "mp_status.json", "", path);

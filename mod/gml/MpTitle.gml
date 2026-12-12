@@ -203,7 +203,7 @@ function mt_title_tick(_menu) {
     }
     var _rt = __mt_runtime();
     if (_menu[$ "mt_stale"] == undefined) { _menu.mt_stale = true; if (_rt[$ "tflow"] == undefined) { mt_title_drop_stale_copy(); } } // once per title, not inside a join
-    mp_chan_pump(); // the memory channel (MpChannel.gml): mt_frame does not run on the title
+    try { mp_chan_pump(); } catch (_ce0) { show_debug_message("[MT] channel pump failed: " + string(_ce0)); } // the memory channel (MpChannel.gml): mt_frame does not run on the title
     if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);

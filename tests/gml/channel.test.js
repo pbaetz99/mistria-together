@@ -15,7 +15,7 @@ const SEP = '\x1e';
 // _o.shim: the loader is there; _o.status: what mp_status.json says (undefined = no file); _o.cfg: the mod's config
 function world(_o = {}) {
     const s = {
-        now: 1000, shim: _o.shim ?? true, status: 'status' in _o ? _o.status : { host: 'inproc', chan: 'mem' }, cfg: _o.cfg ?? {},
+        now: 1000, shim: _o.shim ?? true, status: 'status' in _o ? _o.status : { host: 'inproc', chan: 'mem', mem: true, hb: 1 }, cfg: _o.cfg ?? {},
         files: {}, steamCalls: [], toNet: [], toGame: [], seq: 0, drop: 0, env: undefined, notes: [], rt: {},
         brokenEnv: false, netTakes: true,
     };
@@ -28,7 +28,7 @@ function world(_o = {}) {
         mmapi_log_info: (_m, t) => s.notes.push(t),
         __mt_runtime: () => { s.rt.config = s.cfg; return s.rt; },
         mp_dir: () => '/mp',
-        try_read_json_file: (p) => (p === '/mp/mp_status.json' ? s.status : undefined),
+        try_read_json_file: (p) => { if (p !== '/mp/mp_status.json' || !s.status) { return undefined; } if (s.live !== false) { s.status.hb++; } return { ...s.status }; },
         save_text_file: (p, t) => { s.files[p] = t; },
         save_json_file: (p, v) => { s.files[p] = JSON.stringify(v); },
         read_text_file: (p) => s.files[p],
@@ -75,13 +75,14 @@ function world(_o = {}) {
         const step = Math.ceil(text.length / pieces);
         for (let i = 0; i < pieces; i++) { s.toGame.push(`r${seq}.${i}/${pieces}|${text.slice(i * step, (i + 1) * step)}`); }
     };
+    s.up = () => { g.mp_chan_pump(); s.now += MACROS.MP_CHAN_TEST_EVERY_MS; g.mp_chan_pump(); assert.equal(g.mp_chan_mode(false), 'mem'); };
     return { g, s };
 }
 
 test('default: the memory channel; no file is written, the partner side comes from the slot', () => {
     const { g, s } = world();
+    s.up();
     g.mp_chan_put_state('{"t":1}');
-    assert.equal(g.mp_chan_mode(false), 'mem');
     s.netTick();
     assert.deepEqual(s.net.states, ['{"t":1}']);
     assert.equal(s.files['/mp/out.json'], undefined);
@@ -94,7 +95,7 @@ test('default: the memory channel; no file is written, the partner side comes fr
 
 test('a long state goes in pieces of at most 32 660 bytes with a window of 4; a long partner side is put together and acked', () => {
     const { g, s } = world();
-    g.mp_chan_mode(true);
+    s.up();
     const big = JSON.stringify({ x: 'ä'.repeat(70000) }); // two bytes a character: cuts between characters
     g.mp_chan_put_state(big);
     assert.equal(s.toNet.length, MACROS.MP_CHAN_WINDOW);
@@ -113,11 +114,12 @@ test('the control waits for the self-test, then goes again every second and afte
     g.mp_chan_put_control({ mode: 'host', seq: 4 });
     assert.ok(s.files['/mp/mp_control.json']); // undecided: the file, the net part reads both
     assert.ok(!s.steamCalls.some((c) => c.startsWith('mp|io|c'))); // nothing like a control reached Steam before the self-test
-    s.status = { host: 'inproc', chan: 'mem' };
-    s.now += MACROS.MP_CHAN_TEST_EVERY_MS;
-    g.mp_chan_pump();
+    s.status = { host: 'inproc', chan: 'file', mem: true, hb: 1 }; // chan says the channel in use, mem that the memory channel is there
+    s.now += MACROS.MP_CHAN_TEST_EVERY_MS; g.mp_chan_pump(); // first look at the live status
+    s.now += MACROS.MP_CHAN_TEST_EVERY_MS; g.mp_chan_pump(); // its heartbeat moved: memory
     s.netTick();
     assert.deepEqual(s.net.controls.map((c) => c.seq), [4]);
+    assert.equal(s.files['/mp/mp_control.json'], undefined);
     s.now += 100; g.mp_chan_pump(); s.netTick();
     assert.equal(s.net.controls.length, 1);
     s.now += MACROS.MP_CHAN_CTL_EVERY_MS; g.mp_chan_pump(); s.netTick();
@@ -142,12 +144,13 @@ test('fallback at the start: no loader -> files, one echo only', () => {
 });
 
 test('fallback at the start: loader there, net part without the memory channel -> files after the wait or at the first state', () => {
-    const a = world({ status: { host: 'inproc', chan: 'file' } });
+    const a = world({ status: { host: 'inproc', chan: 'file', hb: 1 } });
     for (let k = 0; k * MACROS.MP_CHAN_TEST_EVERY_MS < MACROS.MP_CHAN_TEST_MS; k++) { a.g.mp_chan_pump(); a.s.now += MACROS.MP_CHAN_TEST_EVERY_MS; }
     a.g.mp_chan_pump();
     assert.equal(a.g.mp_chan_mode(false), 'file');
-    const b = world({ status: undefined });
-    b.g.mp_chan_put_state('{"t":1}');
+    const b = world({ status: { host: 'inproc', chan: 'file', mem: false, hb: 1 } }); // a net part without the memory channel says so
+    b.s.up = null;
+    b.g.mp_chan_pump(); b.s.now += MACROS.MP_CHAN_TEST_EVERY_MS; b.g.mp_chan_put_state('{"t":1}');
     assert.equal(b.g.mp_chan_mode(false), 'file');
     assert.equal(b.s.files['/mp/out.json'], '{"t":1}');
 });
@@ -163,6 +166,7 @@ test('the config key chan_file forces the files: no mp| call at all', () => {
 
 test('fallback while running: the slot breaks -> files, state due at once, control into its file, logged', () => {
     const { g, s } = world();
+    s.up();
     g.mp_chan_put_control({ mode: 'host', seq: 7 });
     g.mp_chan_put_state('{"t":1}');
     s.rt.out_sig = 'x';
@@ -180,6 +184,7 @@ test('fallback while running: the slot breaks -> files, state due at once, contr
 
 test('fallback while running: the net part takes nothing (slot seq stands still) -> files', () => {
     const { g, s } = world();
+    s.up();
     g.mp_chan_put_state('{"t":1}');
     s.netTakes = false;
     for (let k = 2; k <= 4; k++) { g.mp_chan_put_state(`{"t":${k}}`); }
@@ -190,7 +195,7 @@ test('fallback while running: the net part takes nothing (slot seq stands still)
 
 test('fallback while running: long states get no acks twice -> files', () => {
     const { g, s } = world();
-    g.mp_chan_mode(true);
+    s.up();
     const big = 'q'.repeat(200000);
     g.mp_chan_put_state(big);
     s.now += MACROS.MP_CHAN_STALL_MS; g.mp_chan_pump();
@@ -202,8 +207,54 @@ test('fallback while running: long states get no acks twice -> files', () => {
 
 test('a broken message from the net part does not throw and is counted', () => {
     const { g, s } = world();
-    g.mp_chan_mode(true);
+    s.up();
     s.toGame.push('rX.0/1|{}', 'r1.5/2|x', 'zzz', 'a.');
     assert.equal(g.mp_chan_remote(), undefined);
     assert.ok(g.mp_chan().bad >= 3);
+});
+
+test('a status file of an earlier run (heartbeat stands still) is no net part: files after the wait', () => {
+    const { g, s } = world();
+    s.live = false;
+    for (let k = 0; k * MACROS.MP_CHAN_TEST_EVERY_MS <= MACROS.MP_CHAN_TEST_MS; k++) { g.mp_chan_pump(); s.now += MACROS.MP_CHAN_TEST_EVERY_MS; }
+    assert.equal(g.mp_chan_mode(false), 'file');
+});
+
+test('the first state does not decide before the net part is up: files meanwhile, memory once its status comes', () => {
+    const { g, s } = world({ status: undefined });
+    g.mp_chan_put_state('{"t":1}');
+    assert.equal(s.files['/mp/out.json'], '{"t":1}');
+    assert.equal(g.mp_chan().mode, 'test');
+    s.status = { host: 'inproc', chan: 'file', mem: true, hb: 3 };
+    s.now += MACROS.MP_CHAN_TEST_EVERY_MS; g.mp_chan_pump();
+    s.now += MACROS.MP_CHAN_TEST_EVERY_MS; g.mp_chan_pump();
+    assert.equal(g.mp_chan_mode(false), 'mem');
+    assert.equal(s.files['/mp/out.json'], undefined); // the files of the wait go, so nothing old lies there
+    assert.equal(s.files['/mp/mp_control.json'], undefined);
+});
+
+test('fallback while running keeps the partner until remote.json comes (at most a moment), and the falling state goes to the file', () => {
+    const { g, s } = world();
+    s.up();
+    s.remote('{"players":[5]}');
+    assert.equal(g.mp_chan_remote(), '{"players":[5]}');
+    s.files['/mp/remote.json'] = '{"players":["old run"]}';
+    s.netTakes = false;
+    g.mp_chan_put_state('{"t":1}'); g.mp_chan_put_state('{"t":2}'); g.mp_chan_put_state('{"t":3}');
+    assert.equal(g.mp_chan_mode(false), 'file');
+    assert.equal(s.files['/mp/out.json'], '{"t":3}');
+    assert.equal(g.mp_chan_remote(), '{"players":[5]}'); // the old run's file went, ours is not there yet
+    s.files['/mp/remote.json'] = '{"players":[6]}';
+    assert.equal(g.mp_chan_remote(), '{"players":[6]}');
+    delete s.files['/mp/remote.json'];
+    s.now += 5000;
+    assert.equal(g.mp_chan_remote(), undefined);
+});
+
+test('a long partner side with too many pieces is dropped and counted', () => {
+    const { g, s } = world();
+    s.up();
+    s.toGame.push('r3.0/100000|x');
+    assert.equal(g.mp_chan_remote(), undefined);
+    assert.equal(g.mp_chan().part, undefined);
 });
