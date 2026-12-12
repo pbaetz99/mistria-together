@@ -11,7 +11,7 @@ const stubs = {
     set_flag: (v, f) => v | f,
     remove_flag: (v, f) => v & ~f,
 };
-const g = load(path.join(__dirname, '../../mod/gml/MpPause.gml'), stubs, ['mp_pause_host_says', 'mp_pause_next']);
+const g = load(path.join(__dirname, '../../mod/gml/MpPause.gml'), stubs, ['mp_pause_host_says', 'mp_pause_next', 'mp_pause_partner_says']);
 
 test('only the host\'s own pz counts as a pause', () => {
     assert.equal(g.mp_pause_host_says({ whost: true, pz: true }), true);
@@ -67,4 +67,12 @@ test('the error release removes the host pause when the joiner has no pausing me
     release.mp_pause_release();
     assert.equal(state.global.mp_pz_held, false);
     assert.equal(release.PAUSE_STATUS, 0);
+});
+
+test('the host stops his clock only on the joiner\'s own pz', () => {
+    assert.equal(g.mp_pause_partner_says({ whost: false, pz: true }), true);
+    assert.equal(g.mp_pause_partner_says({ pz: true }), true);
+    assert.equal(g.mp_pause_partner_says({ whost: true, pz: true }), false); // never his own state
+    assert.equal(g.mp_pause_partner_says({ whost: false, pz: false }), false);
+    assert.equal(g.mp_pause_partner_says(undefined), false);
 });

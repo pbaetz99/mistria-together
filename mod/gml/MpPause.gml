@@ -1,4 +1,5 @@
-// Pause in co-op. Since 12.12.2026 (user): the host's Esc menu pauses only him (mp_pause_wanted is off). Before: it paused both; her own menus
+// Pause in co-op. Since 12.12.2026 (user): an Esc menu stops time for both, but nobody else's figure (mp_pause_wanted is off;
+// the host holds his clock on her pz in mp_read_state, her clock follows his). Before: the host's menu paused both; her own menus
 // pause nothing shared (her clock follows the host's, MpManager.gml, and nothing of hers is sent). The host sends `pz` in his state
 // while the book is open; the joiner sets the game's own menu pause while it is, so her world and her figure stop as in his
 // game, and the HUD dot says why ("pause", MpPresence.gml). Shops, chests and popups of the host pause only himself, as before.
@@ -7,7 +8,17 @@
 
 // Host: his Esc menu is open (not during a scene, which has its own pause).
 function mp_pause_host_menu() {
-    return mt_role() == "host" && ANCHOR.get_menu(Menu.Journal) != undefined && !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
+    return mt_role() == "host" && mp_pause_menu_open();
+}
+
+// Our Esc menu is open (not during a scene): sent as `pz` by either player, so the other game stops the clock (user 12.12.2026).
+function mp_pause_menu_open() {
+    return ANCHOR.get_menu(Menu.Journal) != undefined && !has_flag(PAUSE_STATUS, PauseStatus.CUTSCENE);
+}
+
+// Host: the joiner's state says her Esc menu is open, so his clock stops while both can still walk (mp_clk_hold).
+function mp_pause_partner_says(_p) {
+    return is_struct(_p) && _p[$ "whost"] != true && _p[$ "pz"] == true;
 }
 
 // The partner's state is the host's and says he paused.

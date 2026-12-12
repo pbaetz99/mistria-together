@@ -114,7 +114,7 @@ update_failed_body     = "Your old version is kept. Please send relay.log."
 news_menu              = "What's new"
 news_title             = "What's new in {}"
 news_for               = "5.5.10"
-news_text              = "- The host's pause menu no longer freezes the partner.\n- Waiting on the title keeps Steam connected."
+news_text              = "- Pause stops time for both, but both can still walk.\n- Waiting on the title keeps Steam connected."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"

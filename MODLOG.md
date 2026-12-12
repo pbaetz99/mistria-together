@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Pause: Zeit steht für beide, beide laufen (5.5.10)
+
+Nutzerwunsch: Wer Esc drückt, hält die Zeit für beide an, die andere Figur bleibt beweglich. Beide senden `pz`, wenn ihr Esc-Menü offen ist (`mp_pause_menu_open`); der Host hält bei ihrem `pz` seine Uhr mit `mp_clk_hold` (wie die Joinerin bei ihm), ihre Uhr folgt seiner. Veraltete Partnerzustände zählen nicht (Filter in `mp_read_state`), ein Abbruch hält die Uhr nicht fest. Test `mp_pause_partner_says`, 68 Offline-Tests, gmlcheck grün; kein Labor (pausiert auf Nutzerwunsch).
+
 ## 12.12.2026 – Release 5.5.10 (Hotfix: Pause, Warten im Titel)
 
 Einzelner Hotfix auf Nutzerwunsch („Sofort einzeln“): nur die beiden Fixes darunter (Pause des Hosts friert die Joinerin nicht ein; Warten im Titel hält Steam wach). Gast-Spielstand und Einladen im Titel kommen als 5.5.11. Offline geprüft, kein Labor für diesen Stand.
