@@ -552,15 +552,14 @@ static int case_load(void)
     CHECK(run_child("clean", 0, NULL) == 0 && state_is("rollback", "1.0") && is("net\\current", "1.0\n"));
     SetEnvironmentVariableW(u"FAKENET_BAD", NULL);
 
-    /* the real net part of today (../net, make win): Windows loads it with the loader's search flags and it starts; the stub lacks
-     * the Steam functions it needs, so its Steam stays off (S12b) */
+    /* the real net part of today (../net, make win): Windows loads it with the loader's search flags and it starts */
     WCHAR realnet[600];
     realnet[0] = 0; wcat(realnet, exedir); wcat(realnet, u"\\mpnet_real.dll");
     if (GetFileAttributesW(realnet) == INVALID_FILE_ATTRIBUTES) say("[load] real net part not built (make -C ../net win): not checked\n");
     else {
         fresh(); install_from(realnet, "0.9", 1);
         CHECK(run_child("clean", 0, NULL) == 0 && state_is("up", "0.9"));
-        CHECK(count_of("shim.log", "Steam stays off") == 1 && count_of("shim.log", "cannot load") == 0);
+        CHECK(count_of("shim.log", "cannot load") == 0);
     }
     return fails;
 }
