@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Restpunkte vor der Abnahme: Bewohner ohne Instanz, Gleiten, Rolle nach Join (Zweig fix/5513-rest ab int/5.5.13 3eaf8ea, Version unverändert)
+
+- **Bewohner ohne Instanz wurden alle 0,85 s neu gesetzt:** Blieb nach einem Place ein Unterschied zur Zeile des Hosts bestehen (angekommen am Zeitplanpunkt, aber in einem anderen Raum als beim Host), wiederholte `mp_npc_join_tick` den Place bei jedem Durchlauf. Fix: `mp_npc_state_sig`/`mp_npc_placed_same`, ein Place für dieselbe Zeile gilt als erledigt, solange ihr Bewohner genau so steht (nicht für gefolgte, R7a). Labor 10 in 30 s: 498 Sets vorher, 1 nachher (Zustände nicht Bild für Bild gleich, Bericht).
+- **Gleiten durch Wände:** `mp_npc_glide` gleitet nur über freies Raster (`mp_npc_glide_free`), sonst wird direkt gesetzt wie vorher. Nur offline geprüft.
+- **Rolle `off` nach „Join a farm“:** kein Fehler. Die drei `control -> off`-Zeilen sind Schreibzugriffe der Adress- und Code-Fragen im Titel (nachgestellt); der 60-s-Fall ohne Weltkopie endet wie gedacht mit „Back to title“ (Rolle bis zum Klick `join`). Laborhilfe `mp_lab_guest`, kein Code-Fix.
+- Hilfen: `mp_npc_diff` (Unterschied zur Host-Zeile, aus `mp_npc_join_tick` herausgezogen, Verhalten gleich), Feld `diff` in `mp_lab_npcs`.
+- Geprüft: zwei neue Tests (zuerst rot), 174 Offline-Tests, gmlcheck 52 Dateien, code-reviewer ohne CRITICAL/HIGH, Labor 8 und 10, Bericht `tests/lab/runs/2026-12-12-rest-5513.md`.
+- Offen: der letzte Commit (kein Sig bei gefolgtem Bewohner) nur offline; ein Sprung mitten im Gleiten, wenn das Ziel hinter eine Ecke wandert; was im ersten Abnahmelauf b auf `off` brachte, bleibt unerklärt.
+
 ## 12.12.2026 – Dorfbewohner bei der Joinerin: keine Sprünge mehr beim Loslassen, Betreten und Warten (Zweig fix/5513-npc-rooms ab int/5.5.12, Version unverändert)
 
 Rest aus 5.5.12 (R3, Sprung beim Betreten, Innenräume und Tageszeiten ungeprüft). Im Labor 10 mit `mp_lab_npc_rec` gemessen, jetzt mit den Schreibzugriffen des Syncs in `npc_ev.json`. Drei Ursachen:
