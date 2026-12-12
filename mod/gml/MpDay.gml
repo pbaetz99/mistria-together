@@ -132,8 +132,8 @@ function mp_wake_hold_start() {
     var _c = undefined;
     try {
         _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
-        ANCHOR.nine_slice(_c, 10).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
-        ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
+        ANCHOR.nine_slice(_c).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
+        ANCHOR.text(_c, _c.z - 2).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
     } catch (_e) {
         show_debug_message("[MT] morning: overlay failed: " + string(_e)); // the wait still holds the end sequence, only unseen
     }
