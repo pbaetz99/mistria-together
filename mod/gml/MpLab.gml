@@ -864,7 +864,7 @@ function mp_lab_items() {
 function mp_lab_stacks() {
     var _out = [];
     with obj_item { array_push(_out, { id: item_id_to_string(self.items.get(0).item_id), n: self.items.count(), x: round(self.x), y: round(self.y), g: self[$ "mp_gid"], fly: self.move_x || self.move_y }); }
-    return { t: current_time(), s: _out, ask: struct_get_names(global.mp_pick_ask) };
+    return { t: current_time(), s: _out, ask: struct_get_names(global[$ "mp_pick_ask"] ?? {}) };
 }
 
 // Throw _n of _name from the hand as the throw key does (AriFsm.gml:640-653), facing _dir (0 east, 90 north, 180 west, 270 south).
