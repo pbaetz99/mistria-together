@@ -2,7 +2,7 @@
 # Legt Ladeteil und Netzteil für das Koop-Spiel ab und gibt die Startoption für Steam aus. Start: bash setup-shim.sh
 # Ändert nichts an Spiel, Spielständen oder Steam-Einstellungen. Wiederholbar: ein zweiter Lauf ändert nichts.
 # Das alte Verbindungsprogramm bleibt an, bis MISTRIA_SHIM_DISABLE_RELAY=1 gesetzt ist (erst ausliefern, wenn der Transport im Spielprozess Standard ist, S18).
-set -euo pipefail
+set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tools/linux/common.sh
 . "$HERE/common.sh"

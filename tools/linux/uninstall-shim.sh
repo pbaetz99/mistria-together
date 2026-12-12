@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Macht setup-shim.sh rückgängig. Spiel, Spielstände und Steam-Einstellungen bleiben unberührt. Start: bash uninstall-shim.sh
-set -euo pipefail
+set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tools/linux/common.sh
 . "$HERE/common.sh"

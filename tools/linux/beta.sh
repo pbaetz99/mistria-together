@@ -15,6 +15,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 open_terminal "${BASH_SOURCE[0]}" "$@"
 
 BETA_TEST="${MISTRIA_BETA_TEST:-0}"
+# The test knobs (skip MOMI, no systemctl) must never act on a real home folder.
+if [[ "$BETA_TEST" == 1 || "$TEST_MODE" == 1 ]] && [[ "$HOME" == "$(getent passwd "$(id -u)" | cut -d: -f6)" ]]; then
+  printf 'MISTRIA_BETA_TEST and MISTRIA_SETUP_NO_SERVICE are for the test only (throw-away HOME).\n' >&2; exit 2
+fi
 BK="" UNDO_ON=0 F_RELAY=0 F_SNAP=0 F_MOD=0 F_SHIM=0 F_MARK=0
 die() { printf '\n%sStopped: %s%s\n' "$C_ERR" "$1" "$C_END"; exit 1; }
 fail_at() { [[ "$BETA_TEST" == 1 && "${MISTRIA_BETA_FAIL_AT:-}" == "$1" ]] && die "test failure after $1" || return 0; }
@@ -27,7 +31,7 @@ relay_state() { # prints "<enabled|disabled> <active|inactive>"
   echo "$e $a"
 }
 mod_version() { grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$1/manifest.json" 2>/dev/null | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' || true; }
-channel() { cat "$SAVE_ROOT/momi_mp/channel" 2>/dev/null || true; }
+channel() { tr -cd '[:print:]' <"$SAVE_ROOT/momi_mp/channel" 2>/dev/null || true; }
 
 # Overrides the German texts of common.sh.
 assert_game_closed() {
@@ -55,7 +59,7 @@ make_backup() { # label
   while [[ -e "$BK" ]]; do sleep 1; BK="$APP_DIR/backups/$1-$(date +%Y%m%d-%H%M%S)"; done   # names have 1 s resolution
   mkdir -p "$BK"
   for d in saves momi_mp mod_data; do
-    if [[ -d "$SAVE_ROOT/$d" ]]; then cp -a "$SAVE_ROOT/$d" "$BK/$d" || die "Backup failed (disk full?). Nothing was changed."; fi
+    if [[ -d "$SAVE_ROOT/$d" ]]; then mkdir -p "$BK/$d" && cp -a "$SAVE_ROOT/$d/." "$BK/$d" || die "Backup failed (disk full?). Nothing was changed."; fi
   done
   if [[ -d "$MOD_DEST" ]]; then cp -a "$MOD_DEST" "$BK/mod" || die "Backup failed. Nothing was changed."; fi
   if [[ -f "$SHIM_DIR/libmpshim.so" ]]; then mkdir -p "$BK/shim_prev" && cp -a "$SHIM_DIR/libmpshim.so" "$BK/shim_prev/"; fi
@@ -66,7 +70,9 @@ make_backup() { # label
 
 # ---- undo: back to the state in $BK. Each part is safe to run when its step never started. ----
 undo_all() {
-  set +e; trap - ERR
+  local f
+  set +e; trap - ERR; trap '' INT TERM HUP   # an undo is never cut short
+  local bad=0
   warn "Undoing the changes ..."
   if (( F_MARK )); then
     if [[ -f "$BK/momi_mp/channel" ]]; then cp -a "$BK/momi_mp/channel" "$SAVE_ROOT/momi_mp/channel"; else rm -f "$SAVE_ROOT/momi_mp/channel"; fi
@@ -75,14 +81,16 @@ undo_all() {
     if [[ -f "$BK/shim_prev/libmpshim.so" ]]; then put_file "$BK/shim_prev/libmpshim.so" "$SHIM_DIR/libmpshim.so"; else rm -f "$SHIM_DIR/libmpshim.so"; rmdir "$SHIM_DIR" 2>/dev/null; fi
     rm -rf "$SAVE_ROOT/momi_mp/net"
     if [[ -d "$BK/momi_mp/net" ]]; then mkdir -p "$SAVE_ROOT/momi_mp" && cp -a "$BK/momi_mp/net" "$SAVE_ROOT/momi_mp/net"; fi
+    for f in shim_state net.running shim.starting; do   # crash strikes of the loader
+      if [[ -f "$BK/momi_mp/$f" ]]; then cp -a "$BK/momi_mp/$f" "$SAVE_ROOT/momi_mp/$f"; else rm -f "$SAVE_ROOT/momi_mp/$f"; fi
+    done
   fi
   if (( F_MOD )); then
     rm -rf "$MOD_DEST" "$MOD_DEST.new"
     if [[ -d "$BK/mod" ]]; then mkdir -p "$(dirname "$MOD_DEST")" && cp -a "$BK/mod" "$MOD_DEST"; fi
-    run_mod_build
+    ( run_mod_build ) || bad=1
   fi
   if (( F_SNAP )); then
-    local f
     for f in world_snapshot.json remote.json; do [[ -f "$BK/aside/$f" ]] && mv -f "$BK/aside/$f" "$SAVE_ROOT/momi_mp/$f"; done
   fi
   if (( F_RELAY )); then
@@ -90,7 +98,8 @@ undo_all() {
     if [[ "$was_e" == enabled ]]; then user_systemctl enable --quiet "$UNIT_NAME"; else user_systemctl disable "$UNIT_NAME"; fi
     if [[ "$was_a" == active ]]; then user_systemctl start "$UNIT_NAME"; else user_systemctl stop "$UNIT_NAME"; fi
   fi
-  warn "Undone. The previous channel is as it was."
+  if (( bad )); then warn "Undo incomplete (mod rebuild failed). Run this script again, or restore from $BK."
+  else warn "Undone. The previous channel is as it was."; fi
 }
 on_exit() {
   local rc=$?
@@ -159,7 +168,7 @@ cmd_on() {
   step "4/5  Beta mod"
   F_MOD=1; put_mod "$HERE/Multiplayer"; run_mod_build || die "The mod build failed."; fail_at on-mod
   step "5/5  Loader and net part"
-  F_SHIM=1; shim_put; fail_at on-shim
+  F_SHIM=1; rm -rf "$SAVE_ROOT/momi_mp/net"; shim_put; fail_at on-shim   # clean slate: no stale last_good or planted .so (old folder is in the backup)
   set_marker "beta $ver"; fail_at on-marker
   UNDO_ON=0
   printf '\n%sBeta %s is on.%s Last step, in Steam:\n' "$C_OK" "$ver" "$C_END"
@@ -171,7 +180,7 @@ cmd_on() {
 cmd_off() {
   step "Beta off: checking"
   lock; need_game
-  [[ "$(channel)" == beta* ]] || { ok "Not on beta."; return 0; }
+  [[ "$(channel)" == beta* || -f "$SHIM_DIR/libmpshim.so" ]] || { ok "Not on beta."; return 0; }
   [[ -f "$HERE/zurueck/setup.sh" ]] || die "zurueck/setup.sh (the 5.5 package) is missing. Nothing was changed."
   ok "Checks passed."
 
@@ -203,6 +212,8 @@ cmd_restore() {
   make_backup vor-restore
   for d in saves mod_data; do
     [[ -d "$src/$d" ]] || continue
+    # a run that died between the two renames left the live copy in .vorher
+    if [[ ! -d "$SAVE_ROOT/$d" && -d "$SAVE_ROOT/$d.vorher" ]]; then mv "$SAVE_ROOT/$d.vorher" "$SAVE_ROOT/$d"; fi
     rm -rf "$SAVE_ROOT/$d.restoring" "$SAVE_ROOT/$d.vorher"
     cp -a "$src/$d" "$SAVE_ROOT/$d.restoring" || die "Copy failed. Nothing was replaced."
     if [[ -d "$SAVE_ROOT/$d" ]]; then mv "$SAVE_ROOT/$d" "$SAVE_ROOT/$d.vorher"; fi

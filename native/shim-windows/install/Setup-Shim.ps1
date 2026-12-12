@@ -124,8 +124,13 @@ try {
                 Move-Item -LiteralPath $p.Orig -Destination $p.Dll -Force
                 Ok 'Das Original liegt wieder als steam_api64.dll im Spielordner.'
             } elseif (Test-Path -LiteralPath $p.Orig) {
-                Remove-Item -LiteralPath $p.Orig -Force   # Steam already restored the original; only our copy is left
-                Ok 'Steam hatte das Original schon zurückgelegt; die übrige Sicherung ist gelöscht.'
+                if (Test-Path -LiteralPath $p.Dll) {
+                    Remove-Item -LiteralPath $p.Orig -Force   # Steam already restored the original; only our copy is left
+                    Ok 'Steam hatte das Original schon zurückgelegt; die übrige Sicherung ist gelöscht.'
+                } else {
+                    Move-Item -LiteralPath $p.Orig -Destination $p.Dll   # the proxy is gone (Defender?): the original goes back
+                    Ok 'Der Proxy fehlte; das Original liegt wieder als steam_api64.dll im Spielordner.'
+                }
             } else {
                 Note 'Nichts zu entfernen.'
             }

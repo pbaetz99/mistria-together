@@ -14,7 +14,7 @@ param(
 )
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
-$Test      = ($env:MT_BETA_TEST -eq '1')
+$Test      = ($env:MT_BETA_TEST -eq '1' -and [bool]$env:MT_BETA_GAME)   # test knobs only together with a throw-away game folder
 $SaveRoot  = Join-Path $env:LOCALAPPDATA 'FieldsOfMistria'
 $Mp        = Join-Path $SaveRoot 'momi_mp'
 $NetDir    = Join-Path $AppDir 'net'
@@ -134,13 +134,13 @@ function Undo-All {
         $isProxy = (Test-Path -LiteralPath $script:Dll) -and (Test-IsProxy $script:Dll)
         try {
             if ($was.proxy -and -not $isProxy) { Invoke-ShimScript 'Install' }
-            if (-not $was.proxy -and $isProxy) { Invoke-ShimScript 'Uninstall' }
+            if (-not $was.proxy -and ($isProxy -or -not (Test-Path -LiteralPath $script:Dll))) { Invoke-ShimScript 'Uninstall' }
         } catch { Warn "Proxy undo: $($_.Exception.Message)" }
         if (Test-Path -LiteralPath $NetDir) { Remove-Item -LiteralPath $NetDir -Recurse -Force }
         if (Test-Path -LiteralPath (Join-Path $bk 'net')) { Copy-Item -LiteralPath (Join-Path $bk 'net') -Destination $NetDir -Recurse -Force }
     }
     if ($script:F.Mod) {
-        if (Test-Path -LiteralPath $script:ModDest) { Remove-Item -LiteralPath $script:ModDest -Recurse -Force }
+        foreach ($x in $script:ModDest, "$($script:ModDest).new") { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force } }
         if (Test-Path -LiteralPath (Join-Path $bk 'mod')) { Copy-Item -LiteralPath (Join-Path $bk 'mod') -Destination $script:ModDest -Recurse -Force }
         try { Invoke-ModBuild } catch { Warn "Mod rebuild: $($_.Exception.Message)" }
     }
@@ -171,7 +171,7 @@ function Test-ShimPackage {
     }
     if (-not (Test-Path -LiteralPath $ShimPs)) { Stop-Here 'Package incomplete: Setup-Shim.ps1 is missing.' }
     $ver = (Get-Content -LiteralPath (Join-Path $ShimSrc 'VERSION') -Raw).Trim()
-    if ($ver -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$') { Stop-Here 'shim\VERSION is not a valid version.' }
+    if ($ver -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}\z') { Stop-Here 'shim\VERSION is not a valid version.' }
     # the game DLL must be the proxy already or a known original, before anything is touched
     if (-not (Test-Path -LiteralPath $script:Dll)) { Stop-Here 'steam_api64.dll is missing in the game folder. Verify game files in Steam, then try again.' }
     if (-not (Test-IsProxy $script:Dll)) {
@@ -262,7 +262,7 @@ function Invoke-Restore {
         Get-ChildItem -LiteralPath $Backups -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^vor-(beta|55|restore)-' } | ForEach-Object { Write-Host "  $($_.Name)" }
         Stop-Here 'No time given.'
     }
-    if ($Stamp -notmatch '^(vor-(beta|55|restore)-)?\d{8}-\d{6}$') { Stop-Here 'Time must look like 20261212-153000.' }
+    if ($Stamp -notmatch '^(vor-(beta|55|restore)-)?[0-9]{8}-[0-9]{6}\z') { Stop-Here 'Time must look like 20261212-153000.' }
     $src = $null
     foreach ($n in @($Stamp, "vor-beta-$Stamp", "vor-55-$Stamp")) {
         $c = Join-Path $Backups $n
@@ -275,6 +275,7 @@ function Invoke-Restore {
         $from = Join-Path $src $d
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $dst = Join-Path $SaveRoot $d
+        if (-not (Test-Path -LiteralPath $dst) -and (Test-Path -LiteralPath "$dst.vorher")) { Move-Item -LiteralPath "$dst.vorher" -Destination $dst }   # an interrupted run left the live copy in .vorher
         foreach ($x in "$dst.restoring", "$dst.vorher") { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force } }
         Copy-Item -LiteralPath $from -Destination "$dst.restoring" -Recurse -Force
         if (Test-Path -LiteralPath $dst) { Move-Item -LiteralPath $dst -Destination "$dst.vorher" }
@@ -298,6 +299,7 @@ function Invoke-Status {
     Write-Host "Backups:  $n (Beta.ps1 -Action Restore)"
 }
 
+$rc = 0
 try {
     switch ($Action) {
         'On'      { Invoke-On }
@@ -305,12 +307,14 @@ try {
         'Restore' { Invoke-Restore }
         'Status'  { Invoke-Status }
     }
-    exit 0
 } catch {
     Write-Host ''
     Write-Host "Stopped: $($_.Exception.Message)" -ForegroundColor Red
+    $rc = 1
+} finally {
+    # finally (not catch): Ctrl-C also undoes
     if ($script:Undo) {
-        try { Undo-All } catch { Write-Host "Undo failed: $($_.Exception.Message). Backup: $($script:Bk). Run Beta-Ausschalten.bat or restore from the backup." -ForegroundColor Red }
+        try { Undo-All } catch { Write-Host "Undo failed: $($_.Exception.Message). Backup: $($script:Bk). Run the switch again, or restore from the backup." -ForegroundColor Red }
     }
-    exit 1
 }
+exit $rc
