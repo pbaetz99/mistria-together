@@ -19,7 +19,7 @@ BETA_TEST="${MISTRIA_BETA_TEST:-0}"
 if [[ "$BETA_TEST" == 1 || "$TEST_MODE" == 1 ]] && [[ "$HOME" == "$(getent passwd "$(id -u)" | cut -d: -f6)" ]]; then
   printf 'MISTRIA_BETA_TEST and MISTRIA_SETUP_NO_SERVICE are for the test only (throw-away HOME).\n' >&2; exit 2
 fi
-BK="" UNDO_ON=0 F_RELAY=0 F_SNAP=0 F_MOD=0 F_SHIM=0 F_MARK=0
+BK="" UNDO_ON=0 F_RELAY=0 F_SNAP=0 F_MOD=0 F_SHIM=0 F_MARK=0 UPGRADE=0
 die() { printf '\n%sStopped: %s%s\n' "$C_ERR" "$1" "$C_END"; exit 1; }
 fail_at() { [[ "$BETA_TEST" == 1 && "${MISTRIA_BETA_FAIL_AT:-}" == "$1" ]] && die "test failure after $1" || return 0; }
 rm_re() { sed 's/[][\.*^$+?(){}|/]/\\&/g' <<<"$1"; }
@@ -75,7 +75,9 @@ undo_all() {
   local bad=0
   warn "Undoing the changes ..."
   if (( F_MARK )); then
-    if [[ -f "$BK/momi_mp/channel" ]]; then cp -a "$BK/momi_mp/channel" "$SAVE_ROOT/momi_mp/channel"; else rm -f "$SAVE_ROOT/momi_mp/channel"; fi
+    for f in channel debug_console; do
+      if [[ -f "$BK/momi_mp/$f" ]]; then cp -a "$BK/momi_mp/$f" "$SAVE_ROOT/momi_mp/$f"; else rm -f "$SAVE_ROOT/momi_mp/$f"; fi
+    done
   fi
   if (( F_SHIM )); then
     if [[ -f "$BK/shim_prev/libmpshim.so" ]]; then put_file "$BK/shim_prev/libmpshim.so" "$SHIM_DIR/libmpshim.so"; else rm -f "$SHIM_DIR/libmpshim.so"; rmdir "$SHIM_DIR" 2>/dev/null; fi
@@ -139,16 +141,20 @@ aside() { # move the world copy files into the backup
 set_marker() { # text
   F_MARK=1; mkdir -p "$SAVE_ROOT/momi_mp"
   printf '%s\n' "$1" >"$SAVE_ROOT/momi_mp/channel.new" && mv -f "$SAVE_ROOT/momi_mp/channel.new" "$SAVE_ROOT/momi_mp/channel"
+  printf '1\n' >"$SAVE_ROOT/momi_mp/debug_console.new" && mv -f "$SAVE_ROOT/momi_mp/debug_console.new" "$SAVE_ROOT/momi_mp/debug_console"
 }
 
 cmd_on() {
   local ver rc
   step "Beta on: checking"
   lock; need_game
-  [[ "$(channel)" != beta* ]] || { ok "Already on beta ($(channel))."; return 0; }
   [[ -f "$HERE/Multiplayer/manifest.json" && -f "$HERE/zurueck/setup.sh" ]] ||
     die "Package incomplete: Multiplayer/ or zurueck/setup.sh is missing. Unpack the whole beta package."
   ver=$(mod_version "$HERE/Multiplayer"); [[ -n "$ver" ]] || die "Cannot read the beta version."
+  if [[ "$(channel)" == beta* ]]; then
+    if [[ "$(mod_version "$MOD_DEST")" == "$ver" ]]; then ok "Already on beta ($ver)."; return 0; fi
+    UPGRADE=1; ok "Updating beta $(mod_version "$MOD_DEST") -> $ver."
+  fi
   rc=0; shim_check_pkg || rc=$?
   (( rc != 1 )) || die "Package incomplete: shim/ (libmpshim.so, libmpnet.so, VERSION) is missing."
   (( rc != 2 )) || die "$SHIM_BAD needs a newer glibc than allowed ($GLIBC_MAX)."
@@ -164,7 +170,7 @@ cmd_on() {
 
   step "1/5  Backup"; make_backup vor-beta; UNDO_ON=1; fail_at on-backup
   step "2/5  Relay off"; relay_off; fail_at on-relay
-  step "3/5  World copy aside"; aside; fail_at on-aside
+  if (( ! UPGRADE )); then step "3/5  World copy aside"; aside; fail_at on-aside; fi
   step "4/5  Beta mod"
   F_MOD=1; put_mod "$HERE/Multiplayer"; run_mod_build || die "The mod build failed."; fail_at on-mod
   step "5/5  Loader and net part"
@@ -192,7 +198,7 @@ cmd_off() {
   step "3/4  Loader removed, world copy aside"
   F_SHIM=1; aside; shim_remove; fail_at off-shim
   step "4/4  Marker"
-  F_MARK=1; rm -f "$SAVE_ROOT/momi_mp/channel"; fail_at off-marker
+  F_MARK=1; rm -f "$SAVE_ROOT/momi_mp/channel" "$SAVE_ROOT/momi_mp/debug_console"; fail_at off-marker
   UNDO_ON=0
   printf '\n%sBack on 5.5.%s Clear the Steam launch option (Properties > General > Launch options).\n' "$C_OK" "$C_END"
   echo 'Start the game and check the title shows v5.5.x.'
@@ -231,6 +237,7 @@ cmd_status() {
   echo "Relay:    $(relay_state)$(relay_running && echo ' (process running)')"
   echo "Loader:   $([[ -f "$SHIM_DIR/libmpshim.so" ]] && echo present || echo absent); net part: $(cat "$SAVE_ROOT/momi_mp/net/current" 2>/dev/null || echo none)"
   echo "Mod:      $(mod_version "$MOD_DEST")"
+  echo "Debug:    $( [[ -f "$SAVE_ROOT/momi_mp/debug_console" ]] && echo 'terminal on' || echo 'terminal off' )"
   echo "Backups:  $(ls -1 "$APP_DIR/backups" 2>/dev/null | grep -cE '^vor-(beta|55|restore)-') (bash beta.sh restore)"
 }
 

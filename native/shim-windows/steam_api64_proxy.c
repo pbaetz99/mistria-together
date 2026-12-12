@@ -69,7 +69,7 @@ void mp_rt_init(void);                             /* rt_win.c: the /GS cookie *
 __declspec(dllexport) const char mp_shim_marker[] = "MPSHIM-PROXY-1";
 
 static mp_mutex_t g_init_mu, g_log_mu, g_ring_mu, g_steam_mu;
-static int g_init_done, g_active, g_marker_pending, g_dir_done;
+static int g_init_done, g_active, g_marker_pending, g_dir_done, g_debug_started;
 static char g_slot[MP_CHAN_SLOT_MAX + 1];
 static wchar16 g_wslot[MP_CHAN_SLOT_MAX + 1];
 static wchar16 g_dir[PATH_MAX_W];                 /* ...\FieldsOfMistria\momi_mp, empty if unknown */
@@ -180,6 +180,19 @@ static void logline(const char *fmt, ...) {                  /* one line into mo
     MP_MUTEX_LOCK(&g_log_mu);
     write_path(p, FILE_APPEND_DATA, OPEN_ALWAYS, line, (DWORD)n);
     MP_MUTEX_UNLOCK(&g_log_mu);
+}
+
+static void debug_log_terminal(void) {
+    if (__atomic_exchange_n(&g_debug_started, 1, __ATOMIC_ACQ_REL) || !file_there("debug_console")) return;
+    STARTUPINFOW si; PROCESS_INFORMATION pi;
+    WCHAR cmd[] = u"powershell.exe -NoProfile -NoExit -Command \"$ErrorActionPreference='Continue'; $Host.UI.RawUI.WindowTitle='Mistria Together beta logs'; $a=Join-Path $env:LOCALAPPDATA 'FieldsOfMistria\\momi_mp\\shim.log'; $b=Join-Path $env:LOCALAPPDATA 'FieldsOfMistria\\mod_data\\mistria_together\\logs\\mistria_together.log'; Write-Host 'Live loader, network and mod logs'; while (!(Test-Path -LiteralPath $a) -or !(Test-Path -LiteralPath $b)) { Start-Sleep -Milliseconds 500 }; Get-Content -LiteralPath $a,$b -Tail 40 -Wait\"";
+    memset(&si, 0, sizeof si); memset(&pi, 0, sizeof pi); si.cb = sizeof si;
+    if (CreateProcessW(0, cmd, 0, 0, 0, 0x00000010ul, 0, 0, &si, &pi)) {
+        CloseHandle(pi.thread); CloseHandle(pi.process);
+        logline("debug log terminal opened");
+    } else {
+        logline("debug log terminal failed: CreateProcessW error %u", (unsigned)GetLastError());
+    }
 }
 
 /* Called by channel.c under its mutex after each slot write. */
@@ -528,6 +541,7 @@ int SteamAPI_InitFlat(char *err_msg) {
         init_result = r;
         write_state("loading");
         logline("SteamAPI_InitFlat -> %d", r);
+        debug_log_terminal();
         net_spawn();
     }
     return r;

@@ -23,6 +23,7 @@ EnterCriticalSection
 LeaveCriticalSection
 TryEnterCriticalSection
 CreateThread
+CreateProcessW
 Sleep
 GetTickCount64
 GetSystemTimeAsFileTime

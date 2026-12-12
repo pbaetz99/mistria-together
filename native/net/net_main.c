@@ -25,7 +25,7 @@
 #include <string.h>
 
 #ifndef MP_NET_VERSION
-#define MP_NET_VERSION "1.0.0-beta1"
+#define MP_NET_VERSION "1.0.0-beta1.1"
 #endif
 #define NET_TICK_MS    10u     /* MP_FILES_POLL_MS: the file channel is looked at this often */
 #define LOCK_RETRY_MS  2000u

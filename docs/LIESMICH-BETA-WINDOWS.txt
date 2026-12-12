@@ -1,4 +1,4 @@
-Mistria Together 1.0 Beta (Windows)
+Mistria Together 1.0 Beta 1.1 (Windows)
 ====================================
 
 Das ist eine Beta, nur zum Testen. Spielt erst weiter, wenn ihr beide umgestellt habt.
@@ -12,7 +12,7 @@ Einschalten
    und richtet die Beta ein. Geht ein Schritt schief, wird alles zurückgestellt.
    Fragt Windows nach, ob die Datei ausgeführt werden darf: "Trotzdem ausführen".
 4. Warten, bis "Beta ... is on" dasteht, dann eine Taste drücken.
-5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.
+5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.1. Ein PowerShell-Fenster zeigt Loader- und Mod-Logs live.
 
 Zusammen spielen
 - Im Titel "Co-op" > "Join a farm", den Code des Hosts eingeben.
@@ -24,6 +24,7 @@ Wenn etwas nicht geht
 - Diese Dateien schicken (Windows-Taste + R, %LOCALAPPDATA%\FieldsOfMistria eingeben):
   momi_mp\shim.log, momi_mp\shim_state, momi_mp\mp_status.json
   und mod_data\mistria_together\logs\mistria_together.log
+- Das Log-Fenster ist nur zum Lesen. Schließen beendet die Anzeige, nicht das Spiel.
 
 Zurück zu 5.5
 1. Spiel schließen.

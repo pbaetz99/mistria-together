@@ -109,6 +109,7 @@ function Set-Marker($text) {
     $tmp = "$Marker.new"
     [IO.File]::WriteAllText($tmp, "$text`n", (New-Object Text.UTF8Encoding($false)))
     Move-Item -LiteralPath $tmp -Destination $Marker -Force
+    [IO.File]::WriteAllText((Join-Path $Mp 'debug_console'), "1`n", (New-Object Text.UTF8Encoding($false)))
 }
 function Set-NetPart($ver) {
     # net\current is one ASCII line without BOM, the proxy refuses anything else (README of shim-windows)
@@ -129,6 +130,8 @@ function Undo-All {
     if ($script:F.Mark) {
         $old = Join-Path (Join-Path $bk 'momi_mp') 'channel'
         if (Test-Path -LiteralPath $old) { Copy-Item -LiteralPath $old -Destination $Marker -Force } else { Remove-Item -LiteralPath $Marker -Force -ErrorAction SilentlyContinue }
+        $debug = Join-Path $Mp 'debug_console'; $oldDebug = Join-Path (Join-Path $bk 'momi_mp') 'debug_console'
+        if (Test-Path -LiteralPath $oldDebug) { Copy-Item -LiteralPath $oldDebug -Destination $debug -Force } else { Remove-Item -LiteralPath $debug -Force -ErrorAction SilentlyContinue }
     }
     if ($script:F.Shim) {
         $isProxy = (Test-Path -LiteralPath $script:Dll) -and (Test-IsProxy $script:Dll)
@@ -185,12 +188,16 @@ function Test-ShimPackage {
 function Invoke-On {
     Step 'Beta on: checking'
     Get-Lock; Set-Context
-    if ((Get-Channel) -like 'beta*') { Ok "Already on beta ($(Get-Channel))."; return }
+    $currentChannel = Get-Channel
+    $currentMod = Get-ModVersion (Join-Path (Join-Path $script:Game 'mods') 'Multiplayer')
     if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'Multiplayer') 'manifest.json')) -or -not (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'zurueck') 'Setup.ps1'))) {
         Stop-Here 'Package incomplete: Multiplayer\ or zurueck\Setup.ps1 is missing. Unpack the whole beta package.'
     }
     $betaVer = Get-ModVersion (Join-Path $PSScriptRoot 'Multiplayer')
     if (-not $betaVer) { Stop-Here 'Cannot read the beta version.' }
+    $upgrade = ($currentChannel -like 'beta*' -and $currentMod -ne $betaVer)
+    if ($currentChannel -like 'beta*' -and -not $upgrade) { Ok "Already on beta ($betaVer)."; return }
+    if ($upgrade) { Ok "Updating beta $currentMod -> $betaVer." }
     $netVer = Test-ShimPackage
     if (-not $Test) { Test-SmartAppControl; Get-Momi | Out-Null }
     Ok 'Checks passed.'
@@ -202,7 +209,7 @@ function Invoke-On {
     if (Test-Path -LiteralPath $StartupLink) { Remove-Item -LiteralPath $StartupLink -Force }
     if (Test-RelayRunning) { Stop-Here 'A relay is still running. Stop it, then try again. Nothing was changed.' }
     Fail-At 'on-relay'
-    Step '3/5  World copy aside'; Set-Aside; Fail-At 'on-aside'
+    if (-not $upgrade) { Step '3/5  World copy aside'; Set-Aside; Fail-At 'on-aside' }
     Step '4/5  Beta mod'
     $script:F.Mod = $true; Set-Mod (Join-Path $PSScriptRoot 'Multiplayer'); Invoke-ModBuild; Fail-At 'on-mod'
     Step '5/5  Proxy DLL and net part'
@@ -248,6 +255,7 @@ function Invoke-Off {
     Step '4/4  Marker'
     $script:F.Mark = $true
     Remove-Item -LiteralPath $Marker -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $Mp 'debug_console') -Force -ErrorAction SilentlyContinue
     Fail-At 'off-marker'
     $script:Undo = $false
     Write-Host ''
@@ -295,6 +303,7 @@ function Invoke-Status {
     Write-Host "Relay:    autostart $(if (Test-Path -LiteralPath $StartupLink) { 'on' } else { 'off' }), process $(if (Test-RelayRunning) { 'running' } else { 'not running' })"
     Write-Host "Proxy:    $(if ((Test-Path -LiteralPath $script:Dll) -and (Test-IsProxy $script:Dll)) { 'present' } else { 'absent' }); net part: $(if (Test-Path -LiteralPath (Join-Path $NetDir 'current')) { (Get-Content -LiteralPath (Join-Path $NetDir 'current') -Raw).Trim() } else { 'none' })"
     Write-Host "Mod:      $(Get-ModVersion $script:ModDest)"
+    Write-Host "Debug:    $(if (Test-Path -LiteralPath (Join-Path $Mp 'debug_console')) { 'terminal on' } else { 'terminal off' })"
     $n = @(Get-ChildItem -LiteralPath $Backups -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^vor-(beta|55|restore)-' }).Count
     Write-Host "Backups:  $n (Beta.ps1 -Action Restore)"
 }

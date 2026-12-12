@@ -37,6 +37,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <spawn.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -49,6 +50,8 @@
 #include "flat.h"
 #include "../common/channel.h"
 #include "../net/mpnet.h"
+
+extern char **environ;
 
 #ifndef MP_NET_STABLE_S
 #define MP_NET_STABLE_S 120                                   /* seconds up after which a start counts as clean (plan 1.4) */
@@ -131,6 +134,31 @@ static void logline(const char *fmt, ...) {
     FILE *f = fopen(p, "ae");
     if (f) { fprintf(f, "[pid %d] %s\n", (int)getpid(), line); fclose(f); }
     pthread_mutex_unlock(&log_mu);
+}
+
+static int debug_terminal_started;
+static int start_log_terminal(const char *term, char *const argv[]) {
+    pid_t pid;
+    return posix_spawnp(&pid, term, NULL, NULL, argv, environ) == 0;
+}
+static void debug_log_terminal(void) {
+    if (__atomic_exchange_n(&debug_terminal_started, 1, __ATOMIC_ACQ_REL) || !file_there("debug_console") || !*dir) return;
+    char game[512], shim[600], mod[700];
+    size_t n = strlen(dir);
+    if (n < 8 || strcmp(dir + n - 8, "/momi_mp") != 0) return;
+    memcpy(game, dir, n - 8); game[n - 8] = 0;
+    path_of(shim, sizeof shim, "shim.log");
+    snprintf(mod, sizeof mod, "%s/mod_data/mistria_together/logs/mistria_together.log", game);
+    char *ptyxis[] = { "ptyxis", "--", "tail", "-n", "40", "-F", "--", shim, mod, NULL };
+    char *gnome[] = { "gnome-terminal", "--wait", "--", "tail", "-n", "40", "-F", "--", shim, mod, NULL };
+    char *konsole[] = { "konsole", "--title", "Mistria Together beta logs", "-e", "tail", "-n", "40", "-F", "--", shim, mod, NULL };
+    char *xterm[] = { "xterm", "-T", "Mistria Together beta logs", "-e", "tail", "-n", "40", "-F", "--", shim, mod, NULL };
+    if (start_log_terminal("ptyxis", ptyxis) || start_log_terminal("gnome-terminal", gnome) ||
+        start_log_terminal("konsole", konsole) || start_log_terminal("xterm", xterm)) {
+        logline("debug log terminal opened");
+    } else {
+        logline("debug log terminal unavailable; see shim.log and mod_data/mistria_together/logs/mistria_together.log");
+    }
 }
 
 EXPORT const char *mp_shim_version(void) { return "mp-shim 3"; }
@@ -493,6 +521,7 @@ EXPORT int SteamAPI_InitFlat(char *err) {
         init_result = r;
         write_state("loading");
         logline("SteamAPI_InitFlat -> %d", r);
+        debug_log_terminal();
         net_spawn();
     }
     return r;
