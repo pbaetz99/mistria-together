@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Steam-Freund direkt aus dem Titel einladen (Zweig feat/title-invite-5510 ab int/5.5.9, Version unverändert)
+
+Nutzerwunsch: im Co-op-Titelmenü Spieler direkt einladen. Auf der Warteseite des Hosts („Waiting for your partner...“) steht mit „Play over Steam“ rechts neben „Back“ der Knopf „Invite a Steam friend“ (E/A). Er öffnet dieselbe Freundesliste wie Einstellungen → Co-op (`mp_invite_open`), die Wahl schreibt `steam_invite_req.json`.
+- Im Titel gibt es kein Toast-Menü (Game.gml legt es erst in der Welt an) und kein Einstellungsmenü: `mp_invite_note` zeigt Hinweise in der Welt weiter als Toast, im Titel als Zeile unter dem Wartetext; die Liste bekommt dort ihren eigenen Pilot. `mt_title_wait_tick` ruft für den Host `mp_invite_ack_tick` (mt_frame läuft im Titel nicht).
+- Laborfund: zwei Popups übereinander zeichnen sich verschränkt (Text der Warteseite lief durch die Liste). Die Warteseite blendet sich aus, solange die Liste oben liegt, und schließt sich erst danach (kommt die Partnerin währenddessen).
+- Ohne „Play over Steam“ kein Knopf. Steam nicht erreichbar (keine `steam_friends.json`): Hinweis `invite_no_steam` wie im Spiel. Keine neuen Texte.
+- Geprüft: `tests/gml/titleinvite.test.js` (zuerst rot), 83/83 Offline-Tests, `tools/gmlcheck.sh` 50 Dateien, code-reviewer (keine CRITICAL/HIGH; LOW: altes `inv_wait` nach Back behoben). Labor 10 nur Instanz a, Freundesliste und Antwort von Hand: Bericht `tests/lab/runs/2026-12-12-title-invite.md` im Projektordner. Kein echter Steam-Versand.
 ## 12.12.2026 – Pause des Hosts friert die Joinerin nicht mehr ein (für 5.5.10)
 
 Nutzerwunsch (Quick Fix): „pause the game soll NICHT BEIDE freezen“. `mp_pause_wanted` gibt immer falsch zurück, die Joinerin bekommt die Menüpause des Hosts nicht mehr. Ein schon gehaltenes Flag wird weiter zurückgegeben (Tick und `mp_pause_release` unverändert). Die Uhr der Joinerin folgt weiter der des Hosts; steht sie in seinem Esc-Menü still, läuft auch bei ihr keine Zeit, sie kann sich aber bewegen. Offline grün, kein eigener Laborlauf.
