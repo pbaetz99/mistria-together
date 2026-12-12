@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Lampen und Kamin für beide, Werfen und Aufheben ohne Verdopplung (Zweig fix/5512-items ab int/5.5.9, Version unverändert)
+
+Nutzerwünsche: „items status.. zb fireplace on off sync“, „item throw und pickup zwischen spielern verbessern“.
+- Gemessen vorher (Labor 4): Kamin wurde nicht abgeglichen. Ein geworfener Stapel kam erst nach der Landung beim Partner an, 1,3 bis 1,6 s nach dem Wurf, davon etwa 1 s Flugzeit, aber an derselben Stelle. Bei gleichzeitigem Aufheben bekamen ihn beide, der Joinerin wurde er danach wieder aus dem Rucksack genommen (Spiel-Log 3× „host picked up the same stack; gave back“).
+- Schaltbare Objekte: alle 119 Objekte mit `interaction_turn_on` (Lampen, Kamine, Öfen, Kerzen, Feuerschalen, Lichterketten, Fenster, Schneekugeln, Blasenmaschinen, Thron) haben dasselbe Feld `is_on`. Neues Ereignis `lon` (`mp_lon_check`, `mp_apply_lon`): der Renderer wird aus `is_on` neu aufgebaut (Licht, Feuerton), Schaltgeräusch beim Partner. Nach einem Schalten der Joinerin schickt der Host seinen Stand zurück, er hat das letzte Wort. Auf Tischen zählt `is_on` in `mp_housing_sub_sig`, das vorhandene `csub` trägt es. `is_on` speichert das Spiel mit dem Objekt, Weltkopie und Neustart behalten es.
+- Aufheben: Bei der Joinerin wartet der Magnet (`chase_player`) auf das Ja des Hosts (`ipq`/`ipa`). Der Host sagt nein, wenn er den Stapel selbst aufgehoben hat, sonst nimmt er seine Kopie weg wie bei ihrem Aufheben. Ein Stapel in der Luft bekommt die Kennung seines Landepunkts und geht sofort raus; prallt er ab, wird er an der echten Stelle neu gemeldet.
+- Geprüft: `tests/gml/items5512.test.js` (zuerst rot), 97 Offline-Tests, gmlcheck 50, code-reviewer (keine CRITICAL/HIGH, Befunde behoben). Labor 4: Kamin a→b und b→a ≤ 0,2 s, nach Neustart und Weltkopie aus; Wurf beim Partner 0,23 bis 0,44 s nach dem Wurfbefehl am selben Fleck; Aufheben in beide Richtungen; 8× gleichzeitiges Aufheben, je genau eine bekam den Stapel, keine Rücknahme. Bericht `tests/lab/runs/2026-12-12-items-5512.md` im Projektordner.
+
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
 Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).
