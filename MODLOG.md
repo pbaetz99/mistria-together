@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – „What's new“ mit OK bestätigen, verpasste Versionen nacheinander (Zweig fix/5512-news-chain, für 5.5.12)
+
+Nutzerwunsch: „whats new muss bestätigt werden nach update … wenn mehrere updates hintereinander geskippt, mehrere whatsnew anzeigen“. Der Merker `changelog_seen.json` wird jetzt erst bei OK geschrieben (vorher beim Öffnen); anders geschlossen kommt das Fenster beim nächsten Start wieder. Jede verpasste Version bekommt ein eigenes Fenster, älteste zuerst, höchstens 5 (`MT_CLOG_MAX`). Texte alter Versionen in `eng.toml`: `news_past` (Liste) und `news_5_5_X`. **Beim Release:** alte `news_for`/`news_text` als `news_<ver>` sichern und die Version an `news_past` anhängen. Ohne Merker (alte Installation) nur die aktuelle. Test `tests/gml/newschain.test.js`, 89 Offline-Tests, gmlcheck grün; Labor offen.
+
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
 Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).
