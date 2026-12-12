@@ -44,8 +44,11 @@ Crash-Marker, `dlopen`t sie und ruft `mpnet_start(&host)` (`../net/mpnet.h`, `MP
 - Rückrufe: `GetNextCallback` ruft zuerst das Original, dann werden 1251, 1252 und 337 (höchstens 312 Byte) in einen Ring von 16 Plätzen
   kopiert (eigener Mutex, nur für ein `memcpy`). Voll: verwerfen und zählen, nie warten.
 - `SteamAPI_Shutdown`: Zustand `loading/starting/up -> stopping` (atomar), so beginnt nach Shutdown kein `mpnet_start` mehr und
-  `mpnet_stop` überlappt keinen Start (höchstens 500 ms Wartezeit); danach `steam_mu` höchstens 200 ms, `steam_dead` setzen, erst
-  dann das echte `Shutdown`.
+  `mpnet_stop` überlappt keinen Start (höchstens 500 ms Wartezeit; das Netzteil stoppt dabei seinen Transport und schließt jede
+  Steam-Sitzung); danach `steam_dead` setzen (kein neuer Steam-Aufruf eines anderen Threads), `steam_mu` höchstens 200 ms (ein laufender
+  Aufruf endet), etwa 1 s Steam-Callbacks auf dem Spielthread (neue Sitzungsanfragen werden geschlossen), erst dann das echte `Shutdown`.
+  Ohne `steam_mu` in 200 ms bleibt das echte `Shutdown` aus (S23a A0.4: ein überlappender Aufruf stürzt in `steamclient.so` ab).
+  Prüfstelle: `sd-calls` (zehnmal Beenden, während ein Thread Steam aufruft) und `sd-slowcall` (Aufruf länger als 200 ms), ohne Sperre rot.
 - Absturzmarker `net.running` (`<Fassung> <Treffer>`): vor dem Laden geschrieben, nach sauberem `mpnet_stop` oder nach 120 s Laufzeit
   (`MP_NET_STABLE_S`) gelöscht. Liegt er beim Start: erster Treffer bei einer Fassung, die nicht `net/last_good` ist -> `net/current` zurück
   auf `last_good` (`net=rollback`); zweiter Treffer in Folge -> `net=inactive` bis `make shim-reset`. `net/last_good` schreibt der Lader
@@ -73,6 +76,7 @@ make test        # Shim, Attrappe, Stub und Prüfstelle bauen; Härtung (../chec
                  # gegen ../expected-imports.txt prüfen; Kanal-Test dreimal (ASan/UBSan, TSan, Windows-Grenze 32 700); Prüfstelle in acht Läufen
 make sanitize    # die vier Netzfälle (callbacks, shutdown, rollback, load) unter ASan/UBSan
 make tsan        # dieselben unter TSan
+make check-all   # test, sanitize, tsan, test-measure
 ```
 
 Die Prüfstelle `harness.c` wird zweimal gebaut: als `FieldsOfMistria` (der Shim hält sie für das Spiel) und als `harness`

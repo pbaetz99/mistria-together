@@ -462,12 +462,13 @@ static void drain_steam(void) {
     unsigned char (*close_f)(void *, const void *) = (unsigned char (*)(void *, const void *))__atomic_load_n(&real_close, __ATOMIC_ACQUIRE);
     if (!pipe_f || !run || !free_f || !next) return;
     int32_t pipe = pipe_f();
-    void *msgs = msgs_f ? msgs_f() : 0;
+    void *msgs = 0;                                          /* asked for only when a request comes */
     for (uint64_t t0 = GetTickCount64();;) {
         run(pipe);
         struct cbmsg m;
         for (int k = 0; k < 256 && next(pipe, &m); k++) {
-            if (m.id == MPNET_CB_SESSION_REQUEST && m.param && m.size >= 136 && msgs && close_f) close_f(msgs, m.param);
+            if (m.id == MPNET_CB_SESSION_REQUEST && m.param && m.size >= 136 && msgs_f && close_f && (msgs || (msgs = msgs_f())))
+                close_f(msgs, m.param);
             free_f(pipe);
         }
         if (GetTickCount64() - t0 >= DRAIN_MS) return;

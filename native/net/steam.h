@@ -6,10 +6,10 @@
  *
  * Steam itself sits behind mp_steam_api, the C form of ISteamApi. S12a has one implementation, the lab double
  * ../shim-spike/labfake_msgs.c (messages as AF_UNIX datagrams, the C# test ISteamApi in CNetSteamTests.cs speaks the same);
- * the one over the game's real flat API (steam_sym, under steam_enter/steam_leave, callbacks from cb_take) is S12b.
+ * the one over the game's real flat API (steam_sym, under steam_enter/steam_leave, callbacks from cb_take) is steam_flat.c (S12b).
  * Nothing waits on Steam: a full Steam send buffer means "next round", a link whose buffer stays full for 10 s is closed.
  * Nothing allocates after mp_steam_init; everything runs on the one net thread. SteamIDs and tokens never reach a log line.
- * Not wired into the session before S17: no effect until then. */
+ * net_main.c hands it to the session as mp_sess_cfg.steam when Steam came up (S12b); the session's Steam door is S17b. */
 #ifndef MP_STEAM_H
 #define MP_STEAM_H
 #include "guard.h"

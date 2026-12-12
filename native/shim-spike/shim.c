@@ -420,14 +420,15 @@ static void drain_steam(void) {
     bool (*close_f)(Iface, const void *) = real_close;
     if (!pipe_f || !run || !free_f || !next) return;
     int32_t pipe = pipe_f();
-    Iface msgs = msgs_f ? msgs_f() : NULL;
+    Iface msgs = NULL;                                       /* asked for only when a request comes (lab: no Steam behind it) */
     struct timespec t0, t;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (;;) {
         run(pipe);
         struct cbmsg m;
         for (int k = 0; k < 256 && next(pipe, &m); k++) {
-            if (m.id == MPNET_CB_SESSION_REQUEST && m.param && m.size >= 136 && msgs && close_f) close_f(msgs, m.param);
+            if (m.id == MPNET_CB_SESSION_REQUEST && m.param && m.size >= 136 && msgs_f && close_f && (msgs || (msgs = msgs_f())))
+                close_f(msgs, m.param);
             free_f(pipe);
         }
         clock_gettime(CLOCK_MONOTONIC, &t);
