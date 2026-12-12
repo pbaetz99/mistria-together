@@ -922,6 +922,28 @@ function mp_lab_lamps(_i) {
     return { t: current_time(), l: _out };
 }
 
+// Shared unlocks (MpUnlocks.gml). _op: "has" (is _key known), "learn" (_key the way the game learns it), "toggle" (host switch),
+// "free" (a few recipe and cosmetic keys this player lacks).
+function mp_lab_unl(_op, _key = "") {
+    if (_op == "toggle") { mt_toggle_share_unlocks(); }
+    var _s = mp_unl_split(_key);
+    if (_op == "learn" && _s != undefined) {
+        if (_s.t == "r") { ARI.unlock_recipe(real(_s.n), false); } else if (_s.t == "c") { ARI.cosmetic_unlocks.insert(_s.n); } else { mp_unl_add(_s); }
+    }
+    var _free = [];
+    if (_op == "free") {
+        for (var _i = 0; _i < ItemId.LEN && array_length(_free) < 3; _i++) {
+            if (ITEM_PROTOTYPES[_i].recipe != undefined && !ari_has_recipe_anywhere(_i) && _i != ItemId.EngagementRing) { array_push(_free, "r" + string(_i) + "=" + item_id_to_string(_i)); }
+        }
+        var _ks = PLAYER_ANIMATION_DATABASE.player_assets.keys();
+        for (var _j = 0; _j < array_length(_ks) && array_length(_free) < 6; _j++) {
+            if (!ARI.cosmetic_unlocks.contains(_ks[_j])) { array_push(_free, "c" + _ks[_j]); }
+        }
+    }
+    var _all = mp_unl_keys();
+    return { rule: mt_rule_share_unlocks(), n: array_length(struct_get_names(_all)), has: _all[$ _key] != undefined, free: _free, base: is_struct(mp_progress_state()[$ "unl"]) };
+}
+
 // Stand on the first loose item in the room; the game's own pickup takes it.
 function mp_lab_take_item() {
     if !instance_exists(obj_item) { return "none"; }
@@ -1902,6 +1924,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
         mmapi_debug_register_fn("mp_lab_stacks", mp_lab_stacks, { description: "loose stacks with place, id, count and the time" });
         mmapi_debug_register_fn("mp_lab_throw", mp_lab_throw, { description: "throw n of an item from slot 0 facing dir" });
+        mmapi_debug_register_fn("mp_lab_unl", mp_lab_unl, { description: "shared unlocks: has/learn/toggle/free a key" });
         mmapi_debug_register_fn("mp_lab_lamps", mp_lab_lamps, { description: "switchable objects here; i >= 0 switches the i-th" });
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
         mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
@@ -2039,9 +2062,10 @@ function mp_lab_ctrl(_what, _val) {
 }
 
 // Write a manual save with the player standing in the current room (the journal only saves at home), then Continue starts there.
-function mp_lab_save_here() {
+// _auto: into the farm's autosave instead, the file a joiner's guest join picks (MpSaves.gml mt_saves_newest_guest needs its sidecar).
+function mp_lab_save_here(_auto = false) {
     ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
-    save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
+    save_game(_auto ? exact_save_path(Game.unique_identifier, false) : exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
     return "saved at " + string(CURRENT_LOCATION_ID);
 }
 
