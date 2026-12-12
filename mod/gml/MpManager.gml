@@ -324,10 +324,11 @@ function mp_out_due(_sig) {
 
 // Stringify and write out.json, and remember what was written (sig, time) for mp_out_due.
 function mp_out_commit(_s, _sig) {
+    if global[$ "mp_lab_rtt"] != undefined { mp_lab_rtt_out(_s); } // lab only (MpLab.gml, S16b): ping fields
     var _t0   = get_timer();
     var _json = json_stringify(_s); // compact: save_json_file pretty-prints
     var _t1   = get_timer();
-    save_text_file(mp_dir() + "/out.json", _json);
+    mp_chan_put_state(_json); // memory channel or out.json (MpChannel.gml)
     var _t2   = get_timer();
     mp_job_done("ws_json", _t0); // the lab's job_us shows which part of write_state is the big one: stringify (here), file write, or the rest
     mp_job_done("ws_file", _t1);
@@ -512,12 +513,11 @@ function mp_clk_hold(_on) {
 function mp_read_state() {
     global.mp_ext_partner_ok = undefined; // every reading judges the partner again (MpExt.gml mp_ext_partner_ok); a verdict from an earlier partner must not stand
 
-    var _remote = mp_dir() + "/remote.json";
-    // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
-    if !file_exists(_remote) { global.mp_partner = undefined; global.mp_title_peer = undefined; mp_pet_clear(); mp_animal_pose_read(undefined); mp_tool_sound_read(undefined); mp_clk_hold(false); mt_lobby_run_peer(); return; }
     var _t0  = get_timer();
-    var _raw = "";
-    try { _raw = read_text_file(_remote); } catch (_e0) { return; }
+    var _raw = undefined;
+    try { _raw = mp_chan_remote(); } catch (_e0) { return; } // memory channel or remote.json (MpChannel.gml)
+    // The joining relay deletes remote.json when the link drops: no partner then, not the last one seen (her bin sale, B13).
+    if _raw == undefined { global.mp_partner = undefined; global.mp_title_peer = undefined; mp_pet_clear(); mp_animal_pose_read(undefined); mp_tool_sound_read(undefined); mp_clk_hold(false); mt_lobby_run_peer(); return; }
     mp_pf_add("rd", get_timer() - _t0);
     // The same text as at the last tick means the same data: parse only when it changed. A text that does not parse (the relay or
     // the game caught mid-write) leaves the last good data in place and is tried again next tick.
@@ -550,6 +550,7 @@ function mp_read_state() {
     for (var i = 0; i < array_length(players); i++) {
         if string(players[i][$ "player_id"]) != mp_client_id() {
             global.mp_partner = players[i];
+            if global[$ "mp_lab_rtt"] != undefined { mp_lab_rtt_in(players[i]); } // lab only (MpLab.gml, S16b)
             mp_ev_trim(players[i][$ "ea"]);
             mp_mine_depth_adopt(players[i][$ "mdl"]);
         }

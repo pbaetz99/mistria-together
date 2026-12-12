@@ -11,10 +11,10 @@ global.mp_title_peer  = global[$ "mp_title_peer"];   // the other player's title
 
 // The other player's state from remote.json, fresh ones only; undefined for nobody. Any kind of state: the automaton reads the block.
 function mt_lobby_peer() {
-    var _file = mp_dir() + "/remote.json";
-    if (!file_exists(_file)) { return undefined; }
-    var _d = undefined;
-    try { _d = json_parse(read_text_file(_file)); } catch (_e) { return undefined; } // caught mid-write: the next round reads it again
+    var _d = undefined, _raw = undefined;
+    try { _raw = mp_chan_remote(); } catch (_e) { return undefined; }
+    if (_raw == undefined) { return undefined; }
+    try { _d = json_parse(_raw); } catch (_e) { return undefined; } // caught mid-write: the next round reads it again
     if (!is_struct(_d) || !is_array(_d[$ "players"])) { return undefined; }
     var _me = mp_client_id();
     for (var _i = 0; _i < array_length(_d.players); _i++) {
@@ -31,8 +31,7 @@ function mt_lobby_title_open(_role) {
     _rt.tl_hdr = undefined;
     _rt.tl_hdr_read = false;
     _rt.tl_quiet_until = current_time() + MT_LOBBY_QUIET_MS; // a partner of an older build may be there; the first read of remote.json tells
-    var _f = mp_dir() + "/remote.json";
-    if (file_exists(_f)) { file_delete(_f); }
+    mp_chan_remote_forget();
     global.mp_lobby_title = mt_lobby_new(_role, floor(date_current_datetime() * 86400));
     return global.mp_lobby_title;
 }
@@ -104,6 +103,5 @@ function mt_lobby_title_close() {
     if (_rt[$ "tl_out"] != true) { return; }
     _rt.tl_out = false;
     _rt.out_sig = undefined; // the first state of the game is due at once
-    var _f = mp_dir() + "/out.json";
-    if (file_exists(_f)) { file_delete(_f); }
+    mp_chan_drop_state();
 }
