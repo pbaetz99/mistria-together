@@ -63,7 +63,7 @@ static mp_net *g_net;
 const mp_steam_api *mp_lab_steam(const mp_host *host);   /* ../shim-spike/labsteam.c, lab build only */
 static mp_net_steam_src g_steam_src = mp_lab_steam;
 #else
-static mp_net_steam_src g_steam_src;   /* second exception to README rule 4: set once before mpnet_start */
+static mp_net_steam_src g_steam_src = mp_steam_flat_source;   /* second exception to README rule 4: tests may replace it before mpnet_start */
 #endif
 
 void mp_net_steam_source(mp_net_steam_src src) { g_steam_src = src; }
