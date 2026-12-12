@@ -4,6 +4,13 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first.
 
+## 5.5.15
+
+- Chests stay closed for the joining player until the farm has arrived, so nothing is lost or doubled.
+- Villagers no longer slide through walls when they catch up.
+- Every failed join attempt after entering a code now counts.
+- The feeder in the barn is shared correctly between both players.
+
 ## 5.5.14
 
 - The sort chest no longer doubles items when the host is in the mines, asleep, or the connection drops mid-sort.

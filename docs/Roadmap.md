@@ -7,14 +7,24 @@ There are no dates here on purpose. Things are ready when they work for two play
 - **In progress**: being built or tested now.
 - **Planned**: decided, not started or still in early design.
 
-## Now: 5.5.15 (in progress)
+## Now: 5.5.16 (in progress)
+
+| Change | What it means for you |
+|---|---|
+| **Crafting right after joining** | Crafting from chests also waits until the farm has arrived. |
+
+## Just released: 5.5.15
+
+Released on 12 December 2026.
 
 | Change | What it means for you |
 |---|---|
 | **Chests right after joining** | Chests stay closed for the joining player until the farm has arrived, so nothing is lost or doubled. |
-| **Safer joining** | Wrong join attempts are counted more strictly. |
+| **Villagers and walls** | Villagers no longer slide through walls when they catch up. |
+| **Safer joining** | Every failed join attempt after entering a code now counts. |
+| **Feeder** | The feeder in the barn is shared correctly between both players. |
 
-## Just released: 5.5.14
+## Earlier: 5.5.14
 
 Released on 12 December 2026.
 
