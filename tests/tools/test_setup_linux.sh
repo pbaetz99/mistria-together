@@ -141,7 +141,7 @@ check "nachpatch nennt fehlenden und neuen Import" bash -c "grep -q SteamAPI_Neu
 bash "$UNINST" >/dev/null 2>&1; snap >"$T/b2"
 bash "$SETUP" >"$T/outs" 2>&1; rc=$?
 check "Setup bricht bei unbekanntem Binary ab" test "$rc" != 0
-check "Abbruch mit klarem Satz" has "$T/outs" "Das hat leider nicht geklappt"
+check "Abbruch mit klarem Satz" has "$T/outs" "Sorry, that did not work"
 check "Abbruch nennt: nichts veraendert" has "$T/outs" "nichts verändert"
 check "Abbruch laesst alles wie es war" diff -q "$T/b2" <(snap)
 # Fehlende Spieldatei
