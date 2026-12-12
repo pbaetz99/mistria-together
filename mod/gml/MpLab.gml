@@ -1301,6 +1301,28 @@ function mp_lab_table_lamp(_cx, _cy, _i) {
     return { t: current_time(), l: _out };
 }
 
+// The auto feeder of this room: put _count of _name into slot _slot ("" empties it; _slot < 0 only reads), as a player moving items would.
+function mp_lab_feeder_set(_slot, _name, _count) {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _p = GRID.node_parent[_ni];
+        if _p == undefined || _p.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _kids = mp_housing_children(_p.child_grid);
+        if array_length(_kids) == 0 { return "no feeder"; }
+        var _inv = _kids[0].inventory, _out = [];
+        if _slot >= 0 {
+            var _sl = _inv.slot(_slot);
+            if _sl.count > 0 { _sl.remove(_sl.count); }
+            if _name != "" { _sl.add(string_to_item_id(_name), _count); }
+        }
+        for (var _i = 0; _i < _inv.size(); _i++) {
+            var _s = _inv.slot(_i);
+            if _s.item != undefined && _s.count > 0 { array_push(_out, string(_i) + ":" + item_id_to_string(_s.item.item_id) + "x" + string(_s.count)); }
+        }
+        return _out;
+    }
+    return "no platform";
+}
+
 function mp_lab_essence(_cx, _cy, _set) {
     for (var _dy = -2; _dy <= 2; _dy++) {
         for (var _dx = -2; _dx <= 2; _dx++) {
@@ -2011,6 +2033,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_feeder_open", mp_lab_feeder_open, { description: "open the auto feeder of this room" });
         mmapi_debug_register_fn("mp_lab_table_put", mp_lab_table_put, { description: "put a thing on the table at a cell" });
         mmapi_debug_register_fn("mp_lab_table_lamp", mp_lab_table_lamp, { description: "switchable things on the table at a cell" });
+        mmapi_debug_register_fn("mp_lab_feeder_set", mp_lab_feeder_set, { description: "set/read a slot of the auto feeder of this room" });
         mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
