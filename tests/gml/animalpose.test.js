@@ -326,6 +326,10 @@ test('her put-down, or the partner leaving, ends the claim', () => {
 
     host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
     host.mp_animal_claim_frame();
+    host.mp_apply_animal_drop({ k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 6000, y: 90, c: 3, loc: 3 }); // refused spot
+    assert.deepEqual([w.inst.x, w.inst.y], [300, 90], 'his animal is not left off screen');
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    host.mp_animal_claim_frame();
     host.global.mp_partner = undefined; // connection gone
     host.mp_animal_pose_out();
     assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);

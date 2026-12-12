@@ -790,7 +790,7 @@ function mp_animal_drop_frame() {
 // Host: the partner put an animal down at (x, y); it stands there on his screen too, and walks on from there.
 function mp_apply_animal_drop(_ev) {
     if (mp_is_host() && mp_animal_ev_ok(_ev)) {
-        mp_animal_claim_drop(string(_ev.btlx) + ":" + string(_ev.btly) + ":" + string(_ev.idx), false); // she put it down: his copy is back, placed below
+        mp_animal_claim_drop(string(_ev.btlx) + ":" + string(_ev.btly) + ":" + string(_ev.idx), true); // she put it down: his copy is back (at its old spot if the put-down below is refused)
     }
     if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
         || !mp_animal_pose_valid({ idx: _ev[$ "idx"], bx: _ev[$ "btlx"], by: _ev[$ "btly"], x: _ev[$ "x"], y: _ev[$ "y"], a: "x", c: _ev[$ "c"] })) { return; }
@@ -825,6 +825,7 @@ function mp_apply_animal_hold(_ev) {
     var _ok = global.mp_animal_claim[$ _key] != undefined || !(ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held);
     if (_ok && global.mp_animal_claim[$ _key] == undefined) {
         _an.instance.pathfinding_agent.clear_all_reservations();
+        if (_an.instance.fsm.current_state_id() == AnimalState.UsingToy) { _an.instance.fsm.change_state(AnimalState.Wander); } // frees the toy
         global.mp_animal_claim[$ _key] = { bx: _ev.btlx, by: _ev.btly, idx: _ev.idx, x: _an.instance.x, y: _an.instance.y };
     }
     mp_emit_event({ k: "ahans", btlx: _ev.btlx, btly: _ev.btly, idx: _ev.idx, ok: _ok });
