@@ -8,7 +8,7 @@
 #   make test-win   build/win/bin/*.exe, run under Wine when there is one (else built, not run, said so)
 #   make check-winapi  win/winapi.h against Wine's copy of the real Windows headers (compile only)
 #   make check-momi-pin  the MOMI hash in install_win.c against tools/windows/Common.ps1
-#   make check-all  test, tsan, win, test-win, check-winapi, check-momi-pin
+#   make check-all  test, tsan, win, test-win, check-winapi, check-momi-pin, ../shim-windows test (Wine), fuzz-smoke
 #   make fuzz-smoke every fuzz/fuzz_*.c for FUZZ_SECONDS (seeds from fuzz/corpus/<name>/ if present; a finding is saved as build/fuzz/<name>-crash-*)
 SHELL = /bin/bash
 CC = clang
@@ -188,10 +188,14 @@ check-winapi: win/check_winapi.sh win/winapi.h
 check-momi-pin:
 	@sh win/check_momi_pin.sh
 
-check-all: test tsan win selftest-hardening-win test-win check-winapi check-momi-pin
+# the Windows loader (marker, shutdown, rollback, foreign) under Wine, TST-02; without Wine it only builds
+test-shim-win:
+	@$(MAKE) -C ../shim-windows test
+
+check-all: test tsan win selftest-hardening-win test-win check-winapi check-momi-pin test-shim-win fuzz-smoke
 
 clean:
 	$(RM) -r $(B) libmpnet.so libmpnet_lab.so
 
-.PHONY: all test check-hardening tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-momi-pin check-all clean
+.PHONY: all test check-hardening tsan fuzz-smoke win check-hardening-win selftest-hardening-win test-win check-winapi check-momi-pin test-shim-win check-all clean
 .SECONDARY:
