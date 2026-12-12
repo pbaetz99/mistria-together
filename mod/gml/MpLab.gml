@@ -1734,11 +1734,12 @@ function mp_lab_npc_shut_count(_g, _st) {
 // row [i, x, y, animation, cardinal, state, followed 0|1, instances of its object]. "on" starts, "off" stops and writes the frames to
 // npc_rec.json in the sync folder (too large for the debug agent's answer), returns their count.
 function mp_lab_npc_rec(_cmd) {
-    if _cmd == "on" { global.mp_lab_nrec = { fr: [] }; return "recording"; }
+    if _cmd == "on" { global.mp_lab_nrec = { fr: [], ev: [] }; return "recording"; }
     var _r = global[$ "mp_lab_nrec"];
     global.mp_lab_nrec = undefined;
     if _r == undefined { return "not recording"; }
     save_text_file(mp_dir() + "/npc_rec.json", json_stringify(_r.fr));
+    save_text_file(mp_dir() + "/npc_ev.json", json_stringify(_r.ev)); // writes of the sync: [t, villager, op, phase, data x, data y]
     return array_length(_r.fr);
 }
 

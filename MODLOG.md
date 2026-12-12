@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Dorfbewohner bei der Joinerin: keine Sprünge mehr beim Loslassen, Betreten und Warten (Zweig fix/5513-npc-rooms ab int/5.5.12, Version unverändert)
+
+Rest aus 5.5.12 (R3, Sprung beim Betreten, Innenräume und Tageszeiten ungeprüft). Im Labor 10 mit `mp_lab_npc_rec` gemessen, jetzt mit den Schreibzugriffen des Syncs in `npc_ev.json`. Drei Ursachen:
+- **Sprung beim Loslassen (189, 482 px):** Beim Ende des Folgens blieb `simulated_distance_traveled` auf der Strecke des eigenen Weges davor (`interrupt_npc` setzt ihn nicht zurück). Der nächste Pfadwechsel setzt die Instanz um diese Strecke weiter (`PathfindingUtils.gml:52`). Fix: `mp_npc_setpos` und der Beginn des Folgens setzen ihn auf 0.
+- **Sprung beim Betreten (35 bis 132 px):** Ihr Bewohner und der des Hosts stehen auseinander, weil der Raum beim Host nur Daten war. Fix `mp_npc_glide`: zu Beginn des Folgens 4 px je Bild zur Stelle des Hosts (Lücken bis 240 px, größere werden gesetzt).
+- **R3 (Bewohner verschwindet oder springt vor ihren Augen):** Ihr Bewohner lief noch zum gleichen Ziel, die Datensimulation des Hosts meldete „angekommen“, nach 3 s (mit Host im Raum 0,3 s) wurde er per Drop und Platzieren gesetzt. Fix `mp_npc_walks`/`mp_npc_grace`: ungefolgt, nicht angekommen, gleicher Tagesplan, Instanz da: 45 s Frist (`MP_NPC_GRACE_WALK_MS`).
+- Geprüft: `tests/gml/npcplay.test.js` (zuerst rot), 160 Offline-Tests, `tools/gmlcheck.sh` 52 Dateien, code-reviewer ohne CRITICAL/HIGH (MEDIUM behoben). Labor 10 vorher/nachher: Sprünge über 6 px im Dorf morgens 2 bis 5 je Lauf → 0, Gasthaus 56 px → 0, abends 0; Bewohner per `PLACE` im Blick entfernt 1 bis 3 → 0. Bericht `tests/lab/runs/2026-12-12-npc-5513.md`.
+- Offen: Einige Bewohner ohne Instanz werden alle 0,85 s erneut gesetzt (unsichtbar, Ursache nicht gefunden); Gleiten ohne Hindernisprüfung; Läden außer dem Gasthaus nicht im Labor.
 ## 12.12.2026 – Tier hochheben bei der Joinerin gilt für beide (Zweig fix/5513-animal-pickup ab int/5.5.12 678512b, Version unverändert)
 
 - **Ursache:** Hoftiere draußen laufen auf dem Host (`anp`). Hob die Joinerin eines hoch, sah das nur sie; beim Host lief das Tier weiter, und der Host konnte dasselbe Tier gleichzeitig hochheben. Das Absetzen (`adrop`, 5.5.8) setzte nur die Stelle.
