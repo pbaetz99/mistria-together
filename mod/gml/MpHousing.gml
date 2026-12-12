@@ -98,10 +98,15 @@ function mp_housing_rugs_kept(_b) {
     return _b[$ "rsig"] == undefined || json_stringify(GRID.node_rug_id) == _b.rsig;
 }
 
-// Which cells of the table hold something (the ids per cell). Changes when a thing is put on or taken off.
+// Which cells of the table hold something (the ids per cell). Changes when a thing is put on or taken off, or a lamp on it is
+// switched (is_on, mp_lon_check): the csub then carries it, the game saves is_on with the node.
 function mp_housing_sub_sig(_node) {
     var _cg = _node[$ "child_grid"];
-    return (_cg == undefined) ? "" : json_stringify(_cg.node_object_id);
+    if _cg == undefined { return ""; }
+    var _s = json_stringify(_cg.node_object_id);
+    var _kids = mp_housing_children(_cg);
+    for (var _i = 0; _i < array_length(_kids); _i++) { if _kids[_i].prototype[$ "interaction_turn_on"] != undefined { _s += (_kids[_i][$ "is_on"] == true) ? "1" : "0"; } }
+    return _s;
 }
 
 function mp_housing_emit_csub(_e) {
