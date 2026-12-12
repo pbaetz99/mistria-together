@@ -203,6 +203,16 @@ function mp_lab_chest_move(_cx, _cy, _slot, _name, _n) {
     return { chest: _node.inventory.item_id_quantity(_id), bag: ARI.inventory.item_id_quantity(_id) };
 }
 
+// Chest lock: open the chest on cell _cx,_cy as the player's interaction does (Interact.gml reads the renderer's object_id, so the
+// call runs on the renderer); "refused" when the game's menu did not open.
+function mp_lab_chest_open(_cx, _cy) {
+    var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    if _n == undefined || _n[$ "renderer"] == undefined || !instance_exists(_n.renderer) { return "no chest"; }
+    with (_n.renderer) { interact(_n); }
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    return (_m != undefined && _m[$ "node"] == _n) ? "open" : "refused";
+}
+
 // Chest lock state: the chest we claim, the partner's claims, the open Storage menu (closing or not).
 function mp_lab_chest_lock() {
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -1843,6 +1853,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_find_chest", mp_lab_find_chest, { description: "nearest chest cell" });
         mmapi_debug_register_fn("mp_lab_chest_set", mp_lab_chest_set, { description: "set a chest slot" });
         mmapi_debug_register_fn("mp_lab_chest_move", mp_lab_chest_move, { description: "chest lock: move items between bag and a chest slot" });
+        mmapi_debug_register_fn("mp_lab_chest_open", mp_lab_chest_open, { description: "chest lock: open a chest as the player does" });
         mmapi_debug_register_fn("mp_lab_chest_lock", mp_lab_chest_lock, { description: "chest lock: our ch, the partner's, the open storage menu" });
         mmapi_debug_register_fn("mp_lab_ichests", mp_lab_ichests, { description: "chests in unsaved rooms: standing, pending, kept, saved" });
         mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
