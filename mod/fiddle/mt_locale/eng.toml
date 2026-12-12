@@ -309,6 +309,8 @@ sortbox_rest     = "Sorted {}. {} stayed here (no matching chest)."
 sortbox_none     = "Nothing to sort: no chest holds these items yet."
 sortbox_busy     = "{} has a chest open. {} stayed here."
 sortbox_wait     = "Still sorting. Try again in a moment."
+sortbox_late     = "No answer from the host. Your items stay here."
+sortbox_asleep   = "{} is asleep. Sorting waits; your items stay here."
 items_one        = "1 item"
 items_many       = "{} items"
 

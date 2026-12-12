@@ -16,7 +16,8 @@
 #macro MT_SORT_CLAIM_MS      15000  // a partner's "chest open" claim lives this long without a refresh
 #macro MT_SORT_REFRESH_MS    5000   // how often our own claim is repeated while the chest is open
 #macro MT_SORT_GLOW_MS       6000   // how long the chests found by the search glow
-#macro MT_SORTBOX_WAIT_MS   3000   // joiner: her sort chest stays shut this long after closing, or until the host answers
+#macro MT_SORTBOX_WAIT_MS   15000  // joiner: her sort chest stays shut after closing until the host answers, the link drops, or this long
+#macro MT_SORTBOX_GRACE_MS  1000   // ... and this long after the answer (the moved slots follow it by a tick or more)
 #macro MT_LABEL_MAX          20     // characters of a chest name
 #macro MT_LABEL_BOX_PX       160    // width of the name box in UI pixels
 #macro MT_LABEL_PAD_RANGE    24     // pad: a labelled chest this close to the player shows its name (px)
@@ -589,7 +590,13 @@ function mt_sortbox_menu_node() {
 function mt_sortbox_tick() {
     var _n = mt_sortbox_menu_node();
     var _w = global.mt_sortbox_wait;
-    if (_w != undefined && (current_time() >= _w.until || mt_role() != "join")) { global.mt_sortbox_wait = undefined; _w = undefined; }
+    if (_w != undefined && (current_time() >= _w.until || mt_role() != "join" || !mp_partner_connected())) {
+        if (!_w.ans) { // no answer: a late "csort" must not run on slots she edits from now on
+            mt_sortbox_drop_queued(_w.n);
+            mt_sorter_toast(mt_str("sortbox_late"));
+        }
+        global.mt_sortbox_wait = undefined; _w = undefined;
+    }
     if (_w != undefined && _n == _w.n) { // reopened before the host's slots came: her deposit could meet the host's move in one slot
         ANCHOR.get_menu(Menu.Storage).close();
         mt_sorter_toast(mt_str("sortbox_wait"));
@@ -607,14 +614,25 @@ function mt_sortbox_tick() {
 
 function mt_sortbox_closed(_o) {
     if (mt_role() == "join") {
+        if (!mp_partner_connected()) { mt_sorter_toast(mt_str("sortbox_late")); return; } // nobody to move her items: they stay
         mp_grid_flush(); // her own slot events first: the host must have her items before it sorts
         var _ev = { k: "csort", tx: _o.n.top_left_x, ty: _o.n.top_left_y, oid: _o.n.object_id, loc: _o.loc };
         if (_o.di != undefined) { _ev.di = _o.di; }
         mp_emit_event(_ev);
-        global.mt_sortbox_wait = { n: _o.n, until: current_time() + MT_SORTBOX_WAIT_MS };
+        global.mt_sortbox_wait = { n: _o.n, until: current_time() + MT_SORTBOX_WAIT_MS, ans: false };
         return;
     }
     mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));
+}
+
+// Her still unsent "csort" for chest _n leaves the event list (it would run on a state she has changed since).
+function mt_sortbox_drop_queued(_n) {
+    var _keep = [];
+    for (var _i = 0; _i < array_length(global.mp_ev_queue); _i++) {
+        var _e = global.mp_ev_queue[_i];
+        if (_e[$ "k"] != "csort" || _e[$ "tx"] != _n.top_left_x || _e[$ "ty"] != _n.top_left_y) { array_push(_keep, _e); }
+    }
+    global.mp_ev_queue = _keep;
 }
 
 // The host (or Solo) sorts _src, a sort chest at _loc/_di. A chest the partner (claim) or this player (open menu) has open is no target;
@@ -644,6 +662,7 @@ function mt_sortbox_run(_src, _loc, _di) {
 
 // One toast for a result (own run or the host's "csortr"); an empty sort chest says nothing.
 function mt_sortbox_toast(_r) {
+    if (_r[$ "slp"] == true) { mt_sorter_toast(mt_tr("sortbox_asleep", [mt_partner_name()])); return; }
     if (_r.busy) { mt_sorter_chest_toast_busy(); return; }
     if (_r.n == 0 && _r.r == 0) { return; }
     var _n = mt_sortbox_items(_r.n);
@@ -667,7 +686,7 @@ function mt_sortbox_on_request(_grid, _ev) {
     var _di = is_nullish(_ev[$ "di"]) ? undefined : _ev.di;
     if (global.mt_sortbox[$ mt_sorter_key(_ev.loc, _di, _ev.tx, _ev.ty)] != "1") { return; }
     if (mp_local_only()) { // asleep: no chest scan runs, the moved slots would reach her late or never (the day change re-baselines them)
-        mp_emit_event({ k: "csortr", n: 0, c: 0, r: 0, b: 0, busy: true });
+        mp_emit_event({ k: "csortr", n: 0, c: 0, r: 0, b: 0, busy: true, slp: true });
         return;
     }
     var _r = mt_sortbox_run(_n, _ev.loc, _di);
@@ -678,7 +697,9 @@ function mt_sortbox_on_request(_grid, _ev) {
 // Joiner: the host's answer.
 function mt_sortbox_on_result(_ev) {
     if (mp_is_host() || !is_real(_ev[$ "n"]) || !is_real(_ev[$ "c"]) || !is_real(_ev[$ "r"]) || !is_real(_ev[$ "b"]) || (_ev[$ "busy"] != true && _ev[$ "busy"] != false)) { return; }
-    mt_sortbox_toast(_ev); // her lock stays until its timer ends: the moved slots follow this answer by a tick or more
+    var _w = global.mt_sortbox_wait;
+    if (_w != undefined) { _w.ans = true; _w.until = min(_w.until, current_time() + MT_SORTBOX_GRACE_MS); } // the slots follow this answer
+    mt_sortbox_toast(_ev);
 }
 
 // E2: the icon a player picks for the open chest goes to the partner (the host sorts by it); the world copy carries it already.
