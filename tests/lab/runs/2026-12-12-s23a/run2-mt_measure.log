@@ -1,0 +1,92 @@
+55 start v=1 utc=125933 a04_s=3600 a04_delay_s=10
+55 initflat r=0 dur_us=45354 main=0
+1055 hb s=1 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+2055 hb s=2 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+3055 hb s=3 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+4055 hb s=4 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+5055 hb s=5 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+6055 hb s=6 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+7055 hb s=7 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+8055 hb s=8 calls=0 got=0 gap_max_us=0 main=0 a04r=0 a04max_us=0
+8451 cbnew id=1040044 size=784
+8451 cbnew id=1040011 size=260
+8451 cbnew id=1040015 size=20
+9055 hb s=9 calls=5 got=4 gap_max_us=1094 main=1 a04r=0 a04max_us=0
+9947 gap us=1496138
+10055 hb s=10 calls=5 got=0 gap_max_us=1496138 main=1 a04r=0 a04max_us=0
+10060 a04 start s=3600 channel=7
+10062 a04 friends n=54 online=11
+10064 a04 rp set ok=1
+10968 gap us=1008279
+10968 cbnew id=1281 size=272
+10968 cbnew id=1222 size=260
+10969 cbnew id=703 size=16
+10969 cbnew id=336 size=12
+11055 hb s=11 calls=8 got=5 gap_max_us=1008279 main=1 a04r=10 a04max_us=5401
+11972 gap us=1002422
+12055 hb s=12 calls=5 got=2 gap_max_us=1002422 main=1 a04r=10 a04max_us=95
+12978 gap us=1001117
+13055 hb s=13 calls=5 got=2 gap_max_us=1001117 main=1 a04r=10 a04max_us=82
+13979 gap us=1001078
+14056 hb s=14 calls=5 got=2 gap_max_us=1001078 main=1 a04r=10 a04max_us=116
+14981 gap us=1000752
+15056 hb s=15 calls=3 got=0 gap_max_us=1000752 main=1 a04r=9 a04max_us=94
+15160 a04 rp delete ok=1
+15982 gap us=1000823
+16056 hb s=16 calls=3 got=0 gap_max_us=1000823 main=1 a04r=10 a04max_us=111
+16985 gap us=1001410
+17056 hb s=17 calls=3 got=0 gap_max_us=1001410 main=1 a04r=10 a04max_us=110
+17987 gap us=1001627
+18056 hb s=18 calls=3 got=0 gap_max_us=1001627 main=1 a04r=10 a04max_us=76
+18990 gap us=1001444
+19056 hb s=19 calls=3 got=0 gap_max_us=1001444 main=1 a04r=10 a04max_us=121
+19991 gap us=1001041
+20056 hb s=20 calls=4 got=1 gap_max_us=1001041 main=1 a04r=10 a04max_us=97
+20992 gap us=1000441
+21056 hb s=21 calls=3 got=0 gap_max_us=1000441 main=1 a04r=9 a04max_us=86
+21993 gap us=1000646
+22056 hb s=22 calls=3 got=0 gap_max_us=1000646 main=1 a04r=10 a04max_us=107
+22995 gap us=1001021
+23056 hb s=23 calls=3 got=0 gap_max_us=1001021 main=1 a04r=10 a04max_us=88
+23997 gap us=1001341
+24056 hb s=24 calls=3 got=0 gap_max_us=1001341 main=1 a04r=10 a04max_us=111
+24998 gap us=1000590
+25056 hb s=25 calls=3 got=0 gap_max_us=1000590 main=1 a04r=10 a04max_us=102
+26001 gap us=1001895
+26056 hb s=26 calls=3 got=0 gap_max_us=1001895 main=1 a04r=10 a04max_us=126
+27004 gap us=1002070
+27056 hb s=27 calls=3 got=0 gap_max_us=1002070 main=1 a04r=9 a04max_us=93
+28008 gap us=1002340
+28056 hb s=28 calls=3 got=0 gap_max_us=1002340 main=1 a04r=10 a04max_us=113
+29011 gap us=1001470
+29056 hb s=29 calls=3 got=0 gap_max_us=1001470 main=1 a04r=10 a04max_us=165
+30013 gap us=1001412
+30057 hb s=30 calls=3 got=0 gap_max_us=1001412 main=1 a04r=10 a04max_us=90
+31015 gap us=1001456
+31057 hb s=31 calls=3 got=0 gap_max_us=1001456 main=1 a04r=10 a04max_us=315
+32018 gap us=1001807
+32057 hb s=32 calls=3 got=0 gap_max_us=1001807 main=1 a04r=9 a04max_us=113
+33025 gap us=1005885
+33057 hb s=33 calls=3 got=0 gap_max_us=1005885 main=1 a04r=10 a04max_us=116
+34027 gap us=1001496
+34057 hb s=34 calls=3 got=0 gap_max_us=1001496 main=1 a04r=10 a04max_us=151
+35030 gap us=1001724
+35057 hb s=35 calls=3 got=0 gap_max_us=1001724 main=1 a04r=10 a04max_us=85
+36032 gap us=1001453
+36057 hb s=36 calls=3 got=0 gap_max_us=1001453 main=1 a04r=10 a04max_us=103
+37035 gap us=1001776
+37035 cbnew id=304 size=12
+37057 hb s=37 calls=4 got=1 gap_max_us=1001776 main=1 a04r=9 a04max_us=100
+38037 gap us=1001321
+38057 hb s=38 calls=3 got=0 gap_max_us=1001321 main=1 a04r=10 a04max_us=115
+39038 gap us=1000457
+39057 hb s=39 calls=3 got=0 gap_max_us=1000457 main=1 a04r=10 a04max_us=131
+40040 gap us=1000987
+40057 hb s=40 calls=3 got=0 gap_max_us=1000987 main=1 a04r=10 a04max_us=117
+41041 gap us=1000474
+41057 hb s=41 calls=3 got=0 gap_max_us=1000474 main=1 a04r=10 a04max_us=123
+42044 gap us=1001842
+42057 hb s=42 calls=3 got=0 gap_max_us=1001842 main=1 a04r=10 a04max_us=95
+43057 hb s=43 calls=0 got=0 gap_max_us=0 main=1 a04r=9 a04max_us=122
+43150 cbids 1040044=3 1040011=2 1040015=1 1281=4 1222=2 703=3 336=1 304=1
+43150 shutdown enter main=1 calls=119 got=17 cb1251=0 cb1252=0 cb337=0 a04=running

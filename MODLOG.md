@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - S23a: Gates A0.3/A0.4 unter Linux mit echtem Steam (Zweig v6/s23a-steam-gates, Host-PC, Labor 7)
+
+- Neu: Messteil `native/shim-spike/measure.c` (`libmtmeasure.so`, nur Log, kein Netzteil) und `make test-measure` (zuerst gebaut, dann Fälle normal/during, Zeichenprüfung des Logs). Direktstart `tools/s23a-start.sh` für das echte Spiel mit `LD_PRELOAD`, ohne Änderung am Spielordner und ohne Steam-Startoption.
+- Gemessen am echten Spiel (Freigabe E19): Callbacks über die Pumpe grün (Hauptthread, je Pumpe bis `false`), elf unbekannte IDs ohne Fehler, erste Pumpe 9 s nach `InitFlat`, minimiert 60/s. Zehn Minuten Steam aus einem zweiten Thread grün (längster Aufruf 6,2 ms). Beenden während laufender Aufrufe rot: SIGSEGV im zweiten Thread während des echten `SteamAPI_Shutdown`.
+- Nicht gemessen: 1251/1252/337 (kein Sender), Titel sichtbar, Pause, Overlay (am PC war kein Bildschirm aktiv; dann zeigt das Spiel 1 Bild/s und pumpt 1/s).
+- Rückbau: Spielordner (SHA256) und `saves/` unverändert, Relay unberührt; der Mod trug beim Start nur seinen neuen Standardschlüssel `share_unlocks` ein. Bericht `tests/lab/runs/2026-12-12-s23a.md`.
+- REGEL: Kein Steam-Aufruf eines Nicht-Spiel-Threads darf das echte `Shutdown` überlappen; die Sperre im Shutdown-Haken ist Pflicht (gemessen, nicht nur vorsichtig). Der Pumpen-Haken muss 1 s Lücke im Dauerbetrieb aushalten.
+- REGEL Messung: `pgrep -x FieldsOfMistria` trifft auch Laborkopien; das echte Spiel über `readlink /proc/PID/exe` erkennen.
+
 ## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
 
 - `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).
