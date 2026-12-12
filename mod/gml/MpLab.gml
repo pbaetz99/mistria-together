@@ -2489,6 +2489,40 @@ function mp_lab_shim_mirror(_on) {
     return _old;
 }
 
+// S16b: round trip of a ping through both games' channels and net parts. This game puts "lrt" (ping id) into its state, the partner
+// with the helper on answers "lre" = that id in its next state, the time from our write to the answer is one sample in ms. Both games
+// call mp_lab_chan_rtt (_n = samples to take here, 0 = only answer); every new ping or answer makes the state due at once.
+function mp_lab_chan_rtt(_n) {
+    global.mp_lab_rtt = { n: max(0, floor(_n ?? 0)), id: 0, t: 0, seen: -1, ms: [] };
+    return { chan: mp_chan_mode(false), why: mp_chan().why };
+}
+function mp_lab_rtt_out(_s) {
+    var _r = global.mp_lab_rtt;
+    if (_r.n > 0 && _r.t == 0) { _r.id += 1; _r.t = get_timer(); }
+    if (_r.t > 0) { _s.lrt = _r.id; }
+    if (_r.seen >= 0) { _s.lre = _r.seen; }
+}
+function mp_lab_rtt_in(_p) {
+    var _r = global.mp_lab_rtt;
+    var _q = _p[$ "lrt"];
+    if (_q != undefined && _q != _r.seen) { _r.seen = _q; __mt_runtime().out_sig = undefined; }
+    if (_r.t > 0 && _p[$ "lre"] == _r.id) {
+        array_push(_r.ms, (get_timer() - _r.t) / 1000);
+        _r.t = 0;
+        _r.n -= 1;
+        __mt_runtime().out_sig = undefined;
+    }
+}
+// Address and join code like the Co-op tab sets them (a save's sidecar may hold old ones): the lab's in-game net parts meet on them.
+function mp_lab_join_at(_ip, _code) { mt_apply_ip(_ip); mt_apply_join_code(_code); var _rt = __mt_runtime(); return string(_rt.host_ip) + " " + string(_rt.join_code); }
+// S16b lab case "fallback while running": what mp_chan_fall does when the slot breaks, without breaking it.
+function mp_lab_chan_fall() { mp_chan_fall(mp_chan(), "lab: forced"); return mp_chan_mode(false); }
+// The samples so far, the channel and why (mp_chan), the channel's bad message count.
+function mp_lab_chan_rtt_get() {
+    var _r = global[$ "mp_lab_rtt"];
+    return { left: (_r == undefined) ? -1 : _r.n, ms: (_r == undefined) ? [] : _r.ms, chan: mp_chan_mode(false), why: mp_chan().why, bad: mp_chan().bad };
+}
+
 // Report another extension id to the partner ("" = a build without the extension, "real" = back to the true one).
 function mp_lab_ext_fake(_v) { global.mp_lab_ext = (_v == undefined || string(_v) == "real") ? undefined : string(_v); return mp_ext_id(); }
 
@@ -2645,6 +2679,10 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_resync", mp_lab_resync, { description: "joiner: request the host world again" });
         mmapi_debug_register_fn("mp_lab_erase", mp_lab_erase, { description: "erase the object on a cell" });
         mmapi_debug_register_fn("mp_lab_ground", mp_lab_ground, { description: "units of an item on the ground here" });
+        mmapi_debug_register_fn("mp_lab_chan_rtt", mp_lab_chan_rtt, { description: "S16b: ping round trips through the channel (n samples, 0 = answer only)" });
+        mmapi_debug_register_fn("mp_lab_join_at", mp_lab_join_at, { description: "S16b: host address and join code" });
+        mmapi_debug_register_fn("mp_lab_chan_fall", mp_lab_chan_fall, { description: "S16b: fall back to the files now" });
+        mmapi_debug_register_fn("mp_lab_chan_rtt_get", mp_lab_chan_rtt_get, { description: "S16b: ping samples in ms, channel in use" });
         mmapi_debug_register_fn("mp_lab_bin", mp_lab_bin, { description: "fill/read shipping bin, value, purse" });
         mmapi_debug_register_fn("mp_lab_bin_add", mp_lab_bin_add, { description: "fill the shipping bin" });
         mmapi_debug_register_fn("mp_lab_blueprint", mp_lab_blueprint, { description: "place the small coop blueprint nearby" });

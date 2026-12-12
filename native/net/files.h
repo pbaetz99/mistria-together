@@ -23,6 +23,7 @@ typedef struct mp_files {
     uint8_t  status_written;
     char     state[MP_STATUS_TEXT_MAX], role[MP_STATUS_TEXT_MAX], detail[MP_STATUS_TEXT_MAX], chan[MP_STATUS_TEXT_MAX];
     char     version[MP_STATUS_TEXT_MAX], reason[MP_STATUS_TEXT_MAX];   /* the net part's own fields, plan 1.3; "" = not written */
+    uint8_t  mem;                                                    /* S16b: "mem":true, the memory channel is there (chan_dual.c) */
     /* snapshot request */
     int64_t  asked_ns;
 } mp_files;

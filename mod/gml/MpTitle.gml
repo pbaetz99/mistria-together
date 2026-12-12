@@ -203,6 +203,7 @@ function mt_title_tick(_menu) {
     }
     var _rt = __mt_runtime();
     if (_menu[$ "mt_stale"] == undefined) { _menu.mt_stale = true; if (_rt[$ "tflow"] == undefined) { mt_title_drop_stale_copy(); } } // once per title, not inside a join
+    try { mp_chan_pump(); } catch (_ce0) { show_debug_message("[MT] channel pump failed: " + string(_ce0)); } // the memory channel (MpChannel.gml): mt_frame does not run on the title
     if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
@@ -585,15 +586,16 @@ function mt_title_wait_tick(_f) {
 // "t" moves with every write, or the host does not trust the state (mp_state_is_stale).
 function mt_title_write_state() {
     var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: true, t: ++global.mp_out_t }; // zz: true, the host must not wait for her at "Next Day" (mp_partner_lets_day_end)
-    try { save_text_file(mp_dir() + "/out.json", json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
+    try { mp_chan_put_state(json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
 }
 
 // Joiner on the waiting page: the verdict on the host's state in remote.json, as the world reads it (mp_read_state): true same ext, false another
 // ext (a 4.x or 5.5.0 host sends none), undefined nothing to judge yet. A state whose counter has not moved is the file of the last session.
 function mt_title_host_verdict(_f) {
-    var _p = mp_dir() + "/remote.json", _d = undefined;
-    if (!file_exists(_p)) { return undefined; }
-    try { _d = json_parse(read_text_file(_p)); } catch (_e) { return undefined; }
+    var _d = undefined, _raw = undefined;
+    try { _raw = mp_chan_remote(); } catch (_e) { return undefined; }
+    if (_raw == undefined) { return undefined; }
+    try { _d = json_parse(_raw); } catch (_e) { return undefined; }
     var _all = is_struct(_d) ? _d[$ "players"] : undefined;
     if (!is_array(_all)) { return undefined; }
     for (var _i = 0; _i < array_length(_all); _i++) {

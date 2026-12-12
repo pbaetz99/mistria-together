@@ -69,6 +69,9 @@ function mt_config_ensure_loaded() {
     var _crash_save = _src[$ "crash_save"];
     if (typeof(_crash_save) != "bool") { _crash_save = true; } // emergency save on a crash (MpCrashSave.gml); config key only, no menu row
 
+    var _chan_file = _src[$ "chan_file"];
+    if (typeof(_chan_file) != "bool") { _chan_file = false; } // true: the files instead of the memory channel (MpChannel.gml, S16b); config key only, no menu row
+
     var _farmhand = _src[$ "farmhand"];
     if (typeof(_farmhand) != "bool") { _farmhand = false; } // her figure inside the host's save (MpFarmhand.gml, S49); config key only, off until the transport part is in
 
@@ -82,7 +85,7 @@ function mt_config_ensure_loaded() {
     var _news_popup = _src[$ "news_popup"];
     if (typeof(_news_popup) != "bool") { _news_popup = !_lab; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup, crash_save: _crash_save, farmhand: _farmhand, grid_hooks: _grid_hooks };
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup, crash_save: _crash_save, farmhand: _farmhand, grid_hooks: _grid_hooks, chan_file: _chan_file };
     mt_config_put_rules(_cfg, _rules); // npc_sync3, chests_anywhere and the other rules under their own keys (MpLobby.gml)
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
@@ -353,7 +356,7 @@ function mt_write_control() {
     };
     // An invitation accepted over Steam: the relay joins with the invitation's key (MpInvite.gml).
     if (_ctrl.mode == "join" && mt_is_number(_rt[$ "invite"])) { _ctrl.invite = _rt.invite; }
-    save_json_file(mp_dir() + "/mp_control.json", _ctrl);
+    mp_chan_put_control(_ctrl); // memory channel or mp_control.json (MpChannel.gml)
     mmapi_log_info(MT_MOD,
         "control -> " + _ctrl.mode + " " + _ctrl.ip + ":" + string(_ctrl.port)
         + " (seq " + string(_ctrl.seq) + ")");

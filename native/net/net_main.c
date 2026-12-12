@@ -18,6 +18,7 @@
 #include "crypto.h"
 #include "mp_err.h"
 #include "monocypher.h"
+#include "chan_dual.h"
 #include "sess.h"
 #include "steam_flat.h"
 #include "udp_lnl.h"
@@ -39,8 +40,8 @@ typedef struct mp_net {
     int locked, lock_told;
     uint64_t lock_at;
     mp_files files;
-    mp_ch ch;
-    union { mp_file_ch f; mp_mem_ch m; } chs;
+    mp_ch ch, ch_file, ch_mem;
+    struct { mp_file_ch f; mp_mem_ch m; mp_dual_ch d; } chs;   /* S16b: memory by default, the files as fallback (chan_dual.h) */
     mp_guard guard;
     mp_transport udp, steam;
     mp_report_env rep;
@@ -255,10 +256,15 @@ MPNET_EXPORT int mpnet_start(const mp_host *host)
     const char *chan = host->chan_take ? "mem" : "file";
     if (mp_files_init(&n->files, host->data_dir, plat_wall_ms(), chan) != MP_OK || mp_status_inproc(&n->files, MP_NET_VERSION) != MP_OK)
         return MP_E_ARG;
-    r = host->chan_take ? mp_mem_ch_init(&n->chs.m, &n->ch, host->ctx, host->chan_take, host->chan_put, host->chan_msg_max)
-                        : mp_file_ch_init(&n->chs.f, &n->ch, &n->files);
-    if (r != MP_OK)
+    if ((r = mp_file_ch_init(&n->chs.f, &n->ch_file, &n->files)) != MP_OK)
         return r;
+    int has_mem = host->chan_take &&
+              mp_mem_ch_init(&n->chs.m, &n->ch_mem, host->ctx, host->chan_take, host->chan_put, host->chan_msg_max) == MP_OK;
+    if (host->chan_take && !has_mem)
+        mp_logf(&host->log, MP_LOG_WARN, "[NET] The memory channel did not start: files only.");
+    if ((r = mp_dual_ch_init(&n->chs.d, &n->ch, &n->ch_file, has_mem ? &n->ch_mem : NULL, &n->files, &host->log)) != MP_OK)
+        return r;
+    chan = n->ch.name;
     uint64_t seed;
     if (plat_random(&seed, sizeof seed) != MP_OK)
         return MP_E_RANDOM;

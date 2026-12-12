@@ -17,6 +17,12 @@
 - REGEL Labor Netzteil im Spiel: vor jedem Start `shim.starting` und `net.running` löschen (`lab.sh stop` zählt als frühes Ende) und ein altes `mp_control.json` mit Port 7777 ersetzen.
 - Offen: Host-Einladung von der Titel-Warteseite, Einladungs-Popup beim Gast im Spiel, Lobby-Werte und Standard für `join`, echtes Steam (S12b).
 
+## 12.12.2026 - S16b Speicherkanal: `chan=mem` Standard, Datei nur Rückfall (Zweig v6/s16b-speicherkanal, Labor 8)
+
+- Mod und Netzteil sprechen über den Speicherkanal; Rückfall auf Dateien beim Start oder im Betrieb automatisch, als WARN im Modlog und `chan` im Status; `chan_file: true` erzwingt Dateien. Netzteil folgt dem Kanal des Mods (`chan_dual.c`), Linux-Ladeteil reicht das Kanalpaar weiter.
+- Labor 8 zu zweit grün: Beitritt, Weltkopie, Zustandsstrom, Trennen, Rückfall im Betrieb, Speicher nicht verfügbar → Datei (Relay). Rundreise mem 100/135 ms, file 101/135 ms (Median/p95, je 60). Beenden mit Netzteil 457 ms (Median frisch), nach langer Sitzung über 1 s auch ohne Netzteil.
+- Der Dateiweg ist abgegrenzt und fällt in 1.0.0 weg; Liste im Bericht `tests/lab/runs/2026-12-12-s16b.md`.
+
 ## 12.12.2026 - PROD 1 Welle 1 nach release/1.0 gemergt, Version 1.0.0-dev (r60)
 
 - Gemergt in dieser Reihenfolge: `v6/merge-55` (`1208f55`), `v6/s17a-sitzung-udp` (`44f95b2`), `v6/s12a-steam-attrappe` (`07f0e03`), `v6/s23a-steam-gates` (`ed03fef`), `v6/beta-kanal` (`521073c`). Konflikte nur in `MODLOG.md` (beide Einträge behalten).

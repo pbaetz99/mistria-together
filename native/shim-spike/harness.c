@@ -186,7 +186,9 @@ static int case_callbacks(void) {
     CHECK(h != NULL);
     if (!h) return fails;
     CHECK(h->abi == MPNET_ABI && h->steam_init == 0 && h->ctx && h->steam_sym && h->steam_enter && h->steam_leave && h->cb_take);
-    CHECK(h->chan_take == NULL && h->chan_put == NULL && h->chan_msg_max == 0 && h->reserved == 0);   /* file channel on Linux */
+    /* S16b: the memory channel on Linux too (the net part follows the mod onto the files, net/chan_dual.h) */
+    CHECK(h->chan_take && h->chan_put && h->chan_msg_max == MP_CHAN_MSG_MAX && h->reserved == 0);
+    { uint8_t b[16]; CHECK(h->chan_take(h->ctx, b, sizeof b) >= 0); }
     CHECK(h->data_dir && !strcmp(h->data_dir, dir) && h->log.sink && h->log.min_level == MP_LOG_INFO);
 
     /* steam_sym: the real library, never the shim, never what belongs to the game */
