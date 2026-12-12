@@ -106,11 +106,28 @@ test('glide: a gap over the limit is a relocation and is taken at once', () => {
 // R3 (5.5.13): a villager of hers that is still walking to the host's goal gets time to arrive instead of being dropped and placed in her view.
 const GRACE = { MP_NPC_GRACE_SHARED_MS: 300, MP_NPC_GRACE_SEEN_MS: 3000, MP_NPC_GRACE_HIDDEN_MS: 6000, MP_NPC_GRACE_WALK_MS: 45000 };
 
-test('grace: a walking villager in her sight keeps its own way longest, otherwise the host in the room sets at once', () => {
+test('walks: only an unfollowed, not arrived villager with its instance and the host\'s schedule', () => {
+    const w = load(FILE, {}, ['mp_npc_walks']);
+    assert.equal(w.mp_npc_walks(false, 0, false, true), true);
+    assert.equal(w.mp_npc_walks(true, 0, false, true), false);
+    assert.equal(w.mp_npc_walks(false, 1, false, true), false);
+    assert.equal(w.mp_npc_walks(false, 0, true, true), false);
+    assert.equal(w.mp_npc_walks(false, 0, false, false), false);
+});
+
+test('grace: a walking villager keeps its own way longest, otherwise the host in the room sets at once', () => {
     const w = load(FILE, GRACE, ['mp_npc_grace']);
     assert.equal(w.mp_npc_grace(false, true, true), 45000);
+    assert.equal(w.mp_npc_grace(true, true, true), 45000);
     assert.equal(w.mp_npc_grace(false, true, false), 3000);
     assert.equal(w.mp_npc_grace(false, false, false), 6000);
-    assert.equal(w.mp_npc_grace(true, true, true), 45000);
     assert.equal(w.mp_npc_grace(true, true, false), 300);
+});
+
+test('glide: edge cases, exactly one step and exactly the limit', () => {
+    const w = load(FILE, GLIDE, ['mp_npc_glide']);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 4, 0)), [4, 0]);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 240, 0))[0], 4);
+    const d = plain(w.mp_npc_glide(0, 0, 30, 40)); // diagonal, gap 50
+    assert.ok(Math.abs(Math.hypot(d[0], d[1]) - 4) < 1e-9);
 });

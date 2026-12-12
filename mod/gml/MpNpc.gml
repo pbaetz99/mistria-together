@@ -510,9 +510,14 @@ function mp_npc_ingest(_st, _tok, _rows) {
     if _top != _st.kq { _st.kq = _top; _st.sv++; } // the acknowledgement goes out with the next write, not at the heartbeat
 }
 
+// Ours still walks to the host's goal: not followed, not arrived, same schedule, an instance in the room. It arrives by itself.
+function mp_npc_walks(_followed, _arrived, _other_schedule, _inst) {
+    return !_followed && _arrived == 0 && !_other_schedule && _inst;
+}
+
 // How long a villager of hers that differs from the host's keeps its own way before the sync sets it.
 function mp_npc_grace(_shared, _seen, _walks) {
-    if _walks && _seen { return MP_NPC_GRACE_WALK_MS; } // also with the host in the room: its villager is not here, ours walks out
+    if _walks { return MP_NPC_GRACE_WALK_MS; } // also with the host in the room: its villager is not here, ours walks out
     if _shared { return MP_NPC_GRACE_SHARED_MS; }
     return _seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS;
 }
@@ -548,7 +553,7 @@ function mp_npc_join_tick(_st, _p) {
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         // same schedule, ours has not arrived and walks here: the host's data simulation was just faster (lab 10, 12.12.2026: dropped after 18 s)
-        var _walks = _st.fol[_i] == undefined && _ar == 0 && !(_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) && instance_exists(npc_id_to_gm_obj_id(_i));
+        var _walks = mp_npc_walks(_st.fol[_i] != undefined, _ar, _w.nm != 0 && T2R.schedule_name(_i) != _w.nm, instance_exists(npc_id_to_gm_obj_id(_i)));
         var _grace = mp_npc_grace(_shared, _seen, _walks);
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
@@ -652,7 +657,7 @@ function mp_npc_ingest_p(_st, _np) {
             if !mp_npc_spot_ok(_r[1], _r[2]) { mp_npc_guard(mp_npc_g(), _r[0], "sample on a door/edge/off-grid spot ignored"); continue; }
             var _f = _st.fol[_r[0]];
             if _f == undefined {
-                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], an: undefined, iid: -1, loc: _room, di: _di, samples: [] };
+                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], gl: false, an: undefined, iid: -1, loc: _room, di: _di, samples: [] };
                 _st.fol[_r[0]] = _f;
                 _st.nfol++;
             }
@@ -785,7 +790,8 @@ function mp_npc_glide(_ax, _ay, _x, _y) {
 // position is: only host samples in this room, never a door or edge (R8). Only in RAUM (mp_npc_do): a walk in finishes by itself.
 function mp_npc_follow_one(_st, _f, _in, _npc) {
     if _f.iid != _in.id {
-        _f.iid = _in.id;  _f.ax = _in.x;  _f.ay = _in.y; // from where hers stands, towards the host's (mp_npc_glide)
+        _f.iid = _in.id;  _f.ax = _in.x;  _f.ay = _in.y;  _f.gl = true; // from where hers stands, towards the host's (mp_npc_glide)
+        _npc.simulated_distance_traveled = 0; // the brain's next path starts from the data: no walked distance of ours from before (see mp_npc_setpos)
         // R10: out of its walk the way the game takes a villager out (npcs_time_jump, schedule swap), not only the path dropped: a brain
         // left inside its walk without a path logs "lost our path" once its instance is gone (her room change, lab 06.12.2026 S3) or
         // waits for an arrival that never comes; locked below, it starts over from the data when the following ends.
@@ -809,12 +815,16 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     var _pose = mp_npc_sample_play(_f.samples, _st.play);
     // The segment can cut a corner between two valid probes. Hold the last written position until the host's path comes back onto the grid.
     if GRID.try_node_index_for_room_position(_pose.x, _pose.y) == undefined { return; }
-    var _gl = mp_npc_glide(_f.ax, _f.ay, _pose.x, _pose.y);
-    if GRID.try_node_index_for_room_position(_gl[0], _gl[1]) == undefined { _gl = [_pose.x, _pose.y]; } // a step off the grid: arrive instead
+    var _gl = [_pose.x, _pose.y];
+    if _f.gl { // only the first frames: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
+        _gl = mp_npc_glide(_f.ax, _f.ay, _pose.x, _pose.y);
+        if GRID.try_node_index_for_room_position(_gl[0], _gl[1]) == undefined { _gl = [_pose.x, _pose.y]; } // a step off the grid: arrive instead
+        if _gl[0] == _pose.x && _gl[1] == _pose.y { _f.gl = false; }
+    }
     _f.ax = _gl[0]; _f.ay = _gl[1];
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
-    // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk.
+    // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk; in the first frames (gl) on the way there.
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
     _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
