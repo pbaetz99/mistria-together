@@ -192,6 +192,24 @@ function mp_lab_chest_set(_cx, _cy, _slot, _name, _count) {
     return mp_lab_chest_get(_cx, _cy);
 }
 
+// Chest lock (MpChests.gml): move _n of _name between bag and chest slot _slot as a menu click does (_n > 0 into the chest,
+// _n < 0 out of it); returns the chest's and the bag's count of _name.
+function mp_lab_chest_move(_cx, _cy, _slot, _name, _n) {
+    var _node = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    var _id = string_to_item_id(_name);
+    var _sl = _node.inventory.slot(_slot);
+    if _n > 0 { ARI.inventory.remove(_id, _n); _sl.add(_id, _n); }
+    else if _n < 0 { var _k = min(-_n, _sl.count); _sl.remove(_k); ARI.give_item(_id, _k, false, false, false); }
+    return { chest: _node.inventory.item_id_quantity(_id), bag: ARI.inventory.item_id_quantity(_id) };
+}
+
+// Chest lock state: our `ch`, the partner's, and the open Storage menu (closing or not).
+function mp_lab_chest_lock() {
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    var _p = global[$ "mp_partner"];
+    return { mine: mp_chest_lock_mine(), partner: is_struct(_p) ? (_p[$ "ch"] ?? "none") : "no partner", menu: _m != undefined, closing: _m != undefined && _m[$ "close_requested"] == true };
+}
+
 function mp_lab_chest_get(_cx, _cy) {
     var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
     var _out = [];
@@ -1823,6 +1841,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_find_hoe", mp_lab_find_hoe, { description: "nearest tillable tile offset" });
         mmapi_debug_register_fn("mp_lab_find_chest", mp_lab_find_chest, { description: "nearest chest cell" });
         mmapi_debug_register_fn("mp_lab_chest_set", mp_lab_chest_set, { description: "set a chest slot" });
+        mmapi_debug_register_fn("mp_lab_chest_move", mp_lab_chest_move, { description: "chest lock: move items between bag and a chest slot" });
+        mmapi_debug_register_fn("mp_lab_chest_lock", mp_lab_chest_lock, { description: "chest lock: our ch, the partner's, the open storage menu" });
         mmapi_debug_register_fn("mp_lab_ichests", mp_lab_ichests, { description: "chests in unsaved rooms: standing, pending, kept, saved" });
         mmapi_debug_register_fn("mp_lab_chest_get", mp_lab_chest_get, { description: "chest contents" });
         mmapi_debug_register_fn("mp_lab_hearts", mp_lab_hearts, { description: "add/read NPC heart points" });
