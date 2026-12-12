@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Futterautomat gesperrt, Pausen-Anzeige geklärt, Tischlampe und Abprall im Labor (Zweig fix/5513-feeder-lock ab int/5.5.12, Version unverändert)
+
+- **Futterautomat:** Wie Truhe und Verkaufskiste über die `cuse`-Ansprüche gesperrt (Hinweis `chest_busy`, gleichzeitig: Host behält, Joinerin schließt). `mp_chest_lock_kind` kennt `ObjectId.AutoFeeder`. Laborfund: Das Menü des Futterautomaten hat kein `node` (`Interact.gml` setzt nur `set_inventories`), die erste Fassung sperrte darum nicht. Neu `mp_chest_lock_menu_node` (`MpChests.gml`): `node` oder der Futterautomat aus `STORAGE_NODES` über `inventory == left`, einmal je Menü.
+- **Pausen-Anzeige:** kein Fehler. `pz` kommt nur vom offenen Tagebuch (`Menu.Journal`); im Truhenlabor lag die Truhe auf einem von der Laborsteuerung geöffneten Tagebuch. Keine Codeänderung.
+- **Labor 9:** Futterautomat F1–F3 grün, Tischlampe (`csub`) beide Richtungen und Wurf mit Abprall grün. Neue Laborhilfen `mp_lab_feeder_put/open`, `mp_lab_table_put/lamp`. Bericht `tests/lab/runs/2026-12-12-feeder-5513.md`.
+- **Offen:** Der Inhalt des Futterautomaten wird nach Codelage nicht live übertragen (Kindgitter der Plattform, kein `cslot`); nicht im Labor gemessen.
+- Geprüft: 156 Offline-Tests, gmlcheck 52, code-reviewer ohne CRITICAL/HIGH.
+
 ## 12.12.2026 – Version 5.5.12 (int/5.5.12)
 
 Enthält: gemeinsames Aufwachen und Kochzeit (`fix/5512-wake-cook`), Lampen/Kamine und Werfen/Aufheben (`fix/5512-items`), Dorfbewohner bei der Joinerin (`fix/5512-npc`), Bett lädt Energie und Leben (`fix/5512-bed-rest`), „… is cooking“ (`fix/5512-busy-label`), What's new mit OK und je verpasster Version (`fix/5512-news-chain`), Sortierkiste (`feat/5512-sort-chest`) samt Abbau-Fix, Truhen-Sperre (`fix/5512-chest-lock`), gemeinsame Freischaltungen als Host-Schalter (`feat/5512-shared-unlocks`), Relay-Absturz beim Loslassen von Steam (`fix/5512-relay-segv`). 154 GML-Tests, Relay 796+18, gmlcheck 52, check-news grün. Labor zu zweit über alles offen.
