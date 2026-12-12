@@ -8,7 +8,8 @@
  * Net-part cases (plan 1.2 to 1.4), the loader against libmpnet_fake.so (fakenet.c, path in FAKENET_SO) and the stub's scripted
  * callbacks; the cases that need a fresh process or a process that dies start themselves again (run_child):
  *   callbacks = the ring behind GetNextCallback, mp_host, steam_sym, a concurrent net thread (the TSan case)
- *   shutdown  = the Shutdown hook: clean, net part hangs, steam_mu held, Shutdown while loading and while starting
+ *   shutdown  = the Shutdown hook: clean, net part hangs, steam_mu held, Shutdown while loading and while starting, and ten quits
+ *               while a thread keeps calling Steam (sd-calls) plus one whose call outlasts the lock limit (sd-slowcall)
  *   rollback  = net.running marker, threshold two, net/current rollback to net/last_good, 120 s rule (STABLE_SHIM = 1 s build)
  *   load      = the other net= values: none, load_failed, abi_mismatch, refused files
  * Exit code = number of failed checks.
@@ -32,6 +33,7 @@
 #include "../net/mpnet.h"
 
 extern int stub_set, stub_get, stub_store, stub_init, stub_shutdown, stub_script_n, stub_script_pos;
+extern int stub_runframe, stub_free, stub_closed, stub_overlap, stub_late;
 extern long stub_stream, stub_stream_pos;
 extern struct stub_cb { int32_t id; int32_t size; uint8_t byte; int null_param; } stub_script[64];
 static int fails, checks;
@@ -274,9 +276,13 @@ static int sd_clean(void) {
     if (!h || !set_work || !denied) return fails;
     set_work(2);                                                              /* the net thread keeps taking steam_mu */
     sleep_ms(50);
+    stub_script[0] = (struct stub_cb){ MPNET_CB_SESSION_REQUEST, 136, 1, 0 };  /* the partner asks again while we let go */
+    stub_script_n = 1; stub_script_pos = 0;
     double ms = elapsed_shutdown();
-    CHECK(ms < 400);
+    CHECK(ms >= 950 && ms < 1600);                                            /* about 1 s of Steam callbacks before the real Shutdown */
     CHECK(stub_shutdown == 1);
+    CHECK(stub_runframe >= 20 && stub_late == 0 && stub_free >= 1);
+    CHECK(stub_closed == 1);                                                  /* that request was closed, not left open */
     CHECK(count_of("fakenet.log", "start mpnet-1.0.so") == 1 && count_of("fakenet.log", "stop mpnet-1.0.so enter=1") == 1);   /* stop came before steam_dead */
     CHECK(count_of("fakenet.log", "overlap") == 0);
     CHECK(h && dead_for_good(h));
@@ -292,7 +298,7 @@ static int sd_hang(void) {
     CHECK(state_is("up", "1.0"));
     const mp_host *h = fake_host("1.0");
     double ms = elapsed_shutdown();
-    CHECK(ms >= 450 && ms < 900);                                             /* waits its 500 ms, then goes on */
+    CHECK(ms >= 1400 && ms < 2100);                                           /* waits its 500 ms, then 1 s of callbacks */
     CHECK(stub_shutdown == 1);
     CHECK(h && dead_for_good(h));
     CHECK(there("net.running") && !there("net/last_good"));                   /* not a clean stop */
@@ -308,7 +314,8 @@ static int sd_held(void) {
     const mp_host *h = fake_host("1.0");
     double ms = elapsed_shutdown();
     CHECK(ms < 1000);                                                         /* neither the stop nor the hook wait for a dead holder */
-    CHECK(stub_shutdown == 1);
+    CHECK(stub_shutdown == 0 && stub_runframe == 0);                          /* the holder may sit in a Steam call: no real Shutdown */
+    CHECK(count_of("shim.log", "real Shutdown skipped") == 1);
     CHECK(h && dead_for_good(h));
     printf("[shutdown] held lock: hook took %.1f ms\n", ms);
     return fails;
@@ -332,14 +339,39 @@ static int sd_starting(void) {
     for (int i = 0; i < 300 && count_of("fakenet.log", "start") == 0; i++) sleep_ms(5);
     CHECK(count_of("fakenet.log", "start") == 1);                             /* mpnet_start is running now */
     double ms = elapsed_shutdown();
-    CHECK(ms > 100 && ms < 800 && stub_shutdown == 1);
+    CHECK(ms > 1100 && ms < 1900 && stub_shutdown == 1);
     CHECK(count_of("fakenet.log", "stop mpnet-1.0.so") == 1 && count_of("fakenet.log", "overlap") == 0);   /* stop only after start returned */
     CHECK(!there("net.running"));
     printf("[shutdown] while starting: hook took %.1f ms\n", ms);
     return fails;
 }
+/* A net part that does not stop (hang) while its thread keeps calling Steam: no call may overlap the real Shutdown (S23a A0.4, red
+ * without the lock). STUB_CALL_MS 30: the hook gets the lock between two calls and shuts Steam down; 1500 (longer than the
+ * 200 ms limit): it never gets it and leaves the real Shutdown out. */
+static int sd_calls_with(const char *call_ms, int want_shutdown) {
+    setenv("STUB_INIT", "0", 1); setenv("FAKENET_BAD", "hang@1.0", 1); setenv("STUB_CALL_MS", call_ms, 1); setenv("STUB_SHUTDOWN_MS", "100", 1);
+    fresh(); install("1.0", 1);
+    SteamAPI_InitFlat(NULL);
+    CHECK(state_is("up", "1.0"));
+    void (*set_work)(int) = (void (*)(int))fake_sym("1.0", "fakenet_set_work");
+    long (*denied)(void) = (long (*)(void))fake_sym("1.0", "fakenet_steam_denied");
+    CHECK(set_work && denied);
+    if (!set_work || !denied) return fails;
+    set_work(4);
+    sleep_ms(80);
+    double ms = elapsed_shutdown();
+    sleep_ms(atol(call_ms) + 300);                                            /* the thread keeps trying after the hook */
+    CHECK(stub_overlap == 0);
+    CHECK(stub_shutdown == want_shutdown);
+    CHECK(denied() > 0);
+    printf("[shutdown] calls of %s ms: hook took %.1f ms, real Shutdown %d, overlaps %d\n", call_ms, ms, stub_shutdown, stub_overlap);
+    return fails;
+}
+static int sd_calls(void) { return sd_calls_with("30", 1); }
+static int sd_slowcall(void) { return sd_calls_with("1500", 0); }
 static int case_shutdown(void) {
-    const char *subs[] = { "sd-clean", "sd-hang", "sd-held", "sd-loading", "sd-starting" };
+    const char *subs[] = { "sd-clean", "sd-hang", "sd-held", "sd-loading", "sd-starting", "sd-slowcall",
+                           "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls" };
     for (unsigned i = 0; i < sizeof subs / sizeof *subs; i++) {
         int f = run_sub(subs[i]);
         if (f) printf("FAIL %s: %d checks\n", subs[i], f);
@@ -437,6 +469,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; int (*fn)(void); } cases[] = {
         { "callbacks", case_callbacks }, { "shutdown", case_shutdown }, { "rollback", case_rollback }, { "load", case_load },
         { "sd-clean", sd_clean }, { "sd-hang", sd_hang }, { "sd-held", sd_held }, { "sd-loading", sd_loading }, { "sd-starting", sd_starting },
+        { "sd-calls", sd_calls }, { "sd-slowcall", sd_slowcall },
     };
     if (!strcmp(mode, "run")) return mode_run(argc > 2 ? argv[2] : "clean", argc > 3 ? atol(argv[3]) : 0);
     for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++)

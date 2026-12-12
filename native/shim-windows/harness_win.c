@@ -21,11 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* test-only kernel32 calls (Makefile: TEST_K32) */
-typedef struct { DWORD cb; WCHAR *r1, *desktop, *title; DWORD x, y, xs, ys, xc, yc, fill, flags; unsigned short show, r2; void *r3; HANDLE in, out, err; } STARTUPINFOW;
-typedef struct { HANDLE process, thread; DWORD pid, tid; } PROCESS_INFORMATION;
-_Static_assert(sizeof(STARTUPINFOW) == 104 && sizeof(PROCESS_INFORMATION) == 24, "CreateProcessW structs");
-IMP BOOL WINAPI CreateProcessW(const WCHAR *app, WCHAR *cmd, void *pa, void *ta, BOOL inherit, DWORD flags, void *env, const WCHAR *cwd, STARTUPINFOW *si, PROCESS_INFORMATION *pi);
+/* test-only kernel32 calls (Makefile: TEST_K32); CreateProcessW and its structs come from winapi.h (S20) */
 IMP DWORD WINAPI WaitForSingleObject(HANDLE, DWORD);
 IMP BOOL WINAPI GetExitCodeProcess(HANDLE, DWORD *);
 IMP BOOL WINAPI TerminateProcess(HANDLE, unsigned);
@@ -58,6 +54,7 @@ STEAM unsigned char SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck(void *self);
 
 struct stub_cb { int32_t id; int32_t size; uint8_t byte; int null_param; };
 static int *stub_set, *stub_get, *stub_store, *stub_init, *stub_shutdown, *stub_script_n, *stub_script_pos;
+static int *stub_runframe, *stub_free, *stub_closed, *stub_overlap, *stub_late;
 static int64_t *stub_stream, *stub_stream_pos;
 static struct stub_cb *stub_script;
 static HANDLE orig, proxy;
@@ -347,9 +344,13 @@ static int sd_clean(void)
     if (!h || !set_work) return fails;
     set_work(2);                                                               /* the net thread keeps taking steam_mu */
     Sleep(50);
+    *stub_script_n = 0; *stub_script_pos = 0;
+    stub_script[(*stub_script_n)++] = (struct stub_cb){ 1251, 136, 1, 0 };     /* the partner asks again while we let go */
     int ms = elapsed_shutdown();
-    CHECK(ms < 400);
+    CHECK(ms >= 950 && ms < 1700);                                             /* about 1 s of Steam callbacks before the real Shutdown */
     CHECK(*stub_shutdown == 1);
+    CHECK(*stub_runframe >= 20 && *stub_late == 0 && *stub_free >= 1);
+    CHECK(*stub_closed == 1);                                                  /* that request was closed, not left open */
     CHECK(count_of("fakenet.log", "start mpnet-1.0.dll") == 1 && count_of("fakenet.log", "stop mpnet-1.0.dll enter=1") == 1);   /* stop came before steam_dead */
     CHECK(count_of("fakenet.log", "overlap") == 0);
     CHECK(dead_for_good(h));
@@ -366,7 +367,7 @@ static int sd_hang(void)
     CHECK(state_is("up", "1.0"));
     const mp_host *h = fake_host("1.0");
     int ms = elapsed_shutdown();
-    CHECK(ms >= 450 && ms < 900);                                              /* waits its 500 ms, then goes on */
+    CHECK(ms >= 1400 && ms < 2200);                                            /* waits its 500 ms, then 1 s of callbacks */
     CHECK(*stub_shutdown == 1);
     CHECK(h && dead_for_good(h));
     CHECK(there("net\\running") && !there("net\\last_good"));                   /* not a clean stop */
@@ -383,7 +384,8 @@ static int sd_held(void)
     const mp_host *h = fake_host("1.0");
     int ms = elapsed_shutdown();
     CHECK(ms < 1000);                                                          /* neither the stop nor the hook wait for a dead holder */
-    CHECK(*stub_shutdown == 1);
+    CHECK(*stub_shutdown == 0 && *stub_runframe == 0);                         /* the holder may sit in a Steam call: no real Shutdown */
+    CHECK(count_of("shim.log", "real Shutdown skipped") == 1);
     CHECK(h && dead_for_good(h));
     say("[shutdown] held lock: hook took %d ms\n", ms);
     return fails;
@@ -413,15 +415,42 @@ static int sd_starting(void)
     for (int i = 0; i < 300 && count_of("fakenet.log", "start") == 0; i++) Sleep(5);
     CHECK(count_of("fakenet.log", "start") == 1);                              /* mpnet_start is running now */
     int ms = elapsed_shutdown();
-    CHECK(ms > 100 && ms < 800 && *stub_shutdown == 1);
+    CHECK(ms > 1100 && ms < 1900 && *stub_shutdown == 1);
     CHECK(count_of("fakenet.log", "stop mpnet-1.0.dll") == 1 && count_of("fakenet.log", "overlap") == 0);   /* stop only after start returned */
     CHECK(!there("net\\running"));
     say("[shutdown] while starting: hook took %d ms\n", ms);
     return fails;
 }
+/* A net part that does not stop (hang) while its thread keeps calling Steam: no call may overlap the real Shutdown (S23a A0.4, red
+ * without the lock). STUB_CALL_MS 30: the hook gets the lock between two calls and shuts Steam down; 1500 (longer than the
+ * 200 ms limit): it never gets it and leaves the real Shutdown out. */
+static int sd_calls_with(const WCHAR *call_ms, int call_n, int want_shutdown)
+{
+    SetEnvironmentVariableW(u"STUB_INIT", u"0"); SetEnvironmentVariableW(u"FAKENET_BAD", u"hang@1.0");
+    SetEnvironmentVariableW(u"STUB_CALL_MS", call_ms); SetEnvironmentVariableW(u"STUB_SHUTDOWN_MS", u"100");
+    fresh(); install("1.0", 1);
+    SteamAPI_InitFlat(NULL);
+    CHECK(state_is("up", "1.0"));
+    void (*set_work)(int) = (void (*)(int))fake_sym("1.0", "fakenet_set_work");
+    long long (*denied)(void) = (long long (*)(void))fake_sym("1.0", "fakenet_steam_denied");
+    CHECK(set_work && denied);
+    if (!set_work || !denied) return fails;
+    set_work(4);
+    Sleep(80);
+    int ms = elapsed_shutdown();
+    Sleep((DWORD)call_n + 300);                                                /* the thread keeps trying after the hook */
+    CHECK(*stub_overlap == 0);
+    CHECK(*stub_shutdown == want_shutdown);
+    CHECK(denied() > 0);
+    say("[shutdown] calls of %d ms: hook took %d ms, real Shutdown %d, overlaps %d\n", call_n, ms, *stub_shutdown, *stub_overlap);
+    return fails;
+}
+static int sd_calls(void) { return sd_calls_with(u"30", 30, 1); }
+static int sd_slowcall(void) { return sd_calls_with(u"1500", 1500, 0); }
 static int case_shutdown(void)
 {
-    const char *subs[] = { "sd-clean", "sd-hang", "sd-held", "sd-loading", "sd-starting" };
+    const char *subs[] = { "sd-clean", "sd-hang", "sd-held", "sd-loading", "sd-starting", "sd-slowcall",
+                           "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls", "sd-calls" };
     for (unsigned i = 0; i < sizeof subs / sizeof *subs; i++) {
         int f = run_sub(subs[i]);
         if (f) say("FAIL %s: %d checks\n", subs[i], f);
@@ -851,12 +880,15 @@ static int run(void)
     stub_script_n = GetProcAddress(orig, "stub_script_n"); stub_script_pos = GetProcAddress(orig, "stub_script_pos");
     stub_stream = GetProcAddress(orig, "stub_stream"); stub_stream_pos = GetProcAddress(orig, "stub_stream_pos");
     stub_script = GetProcAddress(orig, "stub_script");
+    stub_runframe = GetProcAddress(orig, "stub_runframe"); stub_free = GetProcAddress(orig, "stub_free");
+    stub_closed = GetProcAddress(orig, "stub_closed"); stub_overlap = GetProcAddress(orig, "stub_overlap"); stub_late = GetProcAddress(orig, "stub_late");
     if (!stub_set || !stub_get || !stub_store || !stub_init || !stub_shutdown || !stub_script_n || !stub_script_pos || !stub_stream
         || !stub_stream_pos || !stub_script) { say("steam_api64_orig.dll is not the test stub\n"); return 97; }
 
     static const struct { const char *name; int (*fn)(void); } cases[] = {
         { "callbacks", case_callbacks }, { "shutdown", case_shutdown }, { "rollback", case_rollback }, { "load", case_load },
         { "sd-clean", sd_clean }, { "sd-hang", sd_hang }, { "sd-held", sd_held }, { "sd-loading", sd_loading }, { "sd-starting", sd_starting },
+        { "sd-calls", sd_calls }, { "sd-slowcall", sd_slowcall },
         { "measure", case_measure }, { "ms-exit", ms_exit },
     };
     if (!strcmp(mode, "run")) {

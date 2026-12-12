@@ -11,8 +11,10 @@
  * - SteamAPI_ManualDispatch_GetNextCallback: the real call first, then callbacks 1251, 1252 and 337 are copied (at most
  *   MPNET_CB_DATA_MAX bytes) into a ring of 16 slots under its own lock, held for one memcpy. Full: dropped and counted, never waited for.
  * - SteamAPI_Shutdown: state loading -> starting -> up -> stopping (atomic) keeps mpnet_start from running after a Shutdown and
- *   mpnet_stop from overlapping it; waits at most 500 ms for the net thread, then takes steam_mu for at most 200 ms, sets steam_dead
- *   (steam_enter answers 0 from then on) and only then calls the real Shutdown. All waits run against GetTickCount64, not a count of
+ *   mpnet_stop from overlapping it; waits at most 500 ms for the net thread (it stops its transport and closes every Steam session),
+ *   sets steam_dead (no new Steam call of another thread starts), takes steam_mu for at most 200 ms (a call in flight ends), runs
+ *   Steam's callbacks for about 1 s if the net part ran (a partner's new session request is closed) and only then calls the real
+ *   Shutdown. No lock within 200 ms: a call may still be in flight, so the real Shutdown is left out (S23a A0.4). All waits run against GetTickCount64, not a count of
  *   Sleep(1): a Sleep(1) lasts up to 15.6 ms on Windows.
  * - SteamAPI_ISteamUserStats_SetAchievement hands names starting with "mp|" to ../common/channel.c and returns false; others are
  *   forwarded. The slot goes to the process environment with SetEnvironmentVariableW (UTF-8 -> UTF-16); GML reads it with
@@ -49,6 +51,8 @@ typedef WCHAR wchar16;                             /* UTF-16 code unit; u"" lite
 #define MP_NET_STRIKES  2                          /* early unclean ends in a row that switch the net part off */
 #define STOP_MS         500                        /* Shutdown hook: longest wait for the net thread (plan 1.3) */
 #define STEAM_LOCK_MS   200                        /* longest wait for steam_mu, hook and steam_enter alike */
+#define DRAIN_MS        1000                       /* Shutdown hook: Steam callbacks after the sessions were closed */
+#define DRAIN_STEP_MS   20
 #define VER_MAX         64
 #define RING_SLOTS      MPNET_CB_RING_SLOTS
 #define NET_LOAD_FLAGS  0x900ul                    /* LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32 (plan 1.3) */
@@ -102,6 +106,7 @@ static void *orig_fn(const char *name) {          /* lab build: never touches St
 }
 #endif
 static void *real_set, *real_next, *real_shut;
+static void *real_pipe, *real_run, *real_free, *real_msgs, *real_close;   /* the Shutdown hook's drain, resolved by InitFlat too */
 static void *real_once(void **slot, const char *name) {
     void *f = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
     if (!f) { f = orig_fn(name); __atomic_store_n(slot, f, __ATOMIC_RELEASE); }
@@ -446,6 +451,30 @@ unsigned char SteamAPI_ManualDispatch_GetNextCallback(int32_t pipe, void *msg) {
     return r;
 }
 
+/* The game thread in the Shutdown hook, holding steam_mu: about 1 s of Steam's callbacks (SteamworksApi.CloseSessions of the relay).
+ * A session request in that time is closed: a pending request is a session too when Steam is let go of. */
+static void drain_steam(void) {
+    int32_t (*pipe_f)(void) = (int32_t (*)(void))__atomic_load_n(&real_pipe, __ATOMIC_ACQUIRE);
+    void (*run)(int32_t) = (void (*)(int32_t))__atomic_load_n(&real_run, __ATOMIC_ACQUIRE);
+    void (*free_f)(int32_t) = (void (*)(int32_t))__atomic_load_n(&real_free, __ATOMIC_ACQUIRE);
+    unsigned char (*next)(int32_t, void *) = (unsigned char (*)(int32_t, void *))__atomic_load_n(&real_next, __ATOMIC_ACQUIRE);
+    void *(*msgs_f)(void) = (void *(*)(void))__atomic_load_n(&real_msgs, __ATOMIC_ACQUIRE);
+    unsigned char (*close_f)(void *, const void *) = (unsigned char (*)(void *, const void *))__atomic_load_n(&real_close, __ATOMIC_ACQUIRE);
+    if (!pipe_f || !run || !free_f || !next) return;
+    int32_t pipe = pipe_f();
+    void *msgs = msgs_f ? msgs_f() : 0;
+    for (uint64_t t0 = GetTickCount64();;) {
+        run(pipe);
+        struct cbmsg m;
+        for (int k = 0; k < 256 && next(pipe, &m); k++) {
+            if (m.id == MPNET_CB_SESSION_REQUEST && m.param && m.size >= 136 && msgs && close_f) close_f(msgs, m.param);
+            free_f(pipe);
+        }
+        if (GetTickCount64() - t0 >= DRAIN_MS) return;
+        Sleep(DRAIN_STEP_MS);
+    }
+}
+
 void SteamAPI_Shutdown(void) {
     typedef void (*fn)(void);
     int prev = __atomic_exchange_n(&net_state, N_STOPPING, __ATOMIC_ACQ_REL);   /* from now on no mpnet_start begins */
@@ -453,15 +482,17 @@ void SteamAPI_Shutdown(void) {
     if (prev != N_OFF && prev != N_STOPPING) {
         uint64_t t0 = GetTickCount64();
         while (prev == N_STARTING && LOAD(start_res) == S_RUNNING && GetTickCount64() - t0 < STOP_MS) Sleep(1);   /* never overlap start */
-        if (LOAD(start_res) == S_OK) {
+        int ran = LOAD(start_res) == S_OK;
+        if (ran) {
             uint64_t used = GetTickCount64() - t0;
             if (net_stop(used < STOP_MS ? (uint32_t)(STOP_MS - used) : 0) == MP_OK) net_proven();   /* TIMEOUT: the marker stays, nothing more to wait for */
             else logline("net: mpnet_stop did not finish in time");
         }
-        int got = steam_lock(STEAM_LOCK_MS);
-        STORE(steam_dead, 1);                                /* also without the lock, then steam_enter answers 0 */
+        STORE(steam_dead, 1);                                /* first: no Steam call of another thread begins from now on */
+        if (!steam_lock(STEAM_LOCK_MS)) { logline("net: steam_mu not free after %d ms, real Shutdown skipped", STEAM_LOCK_MS); return; }
+        if (ran && init_result == 0) drain_steam();
         if (f) f();
-        if (got) MP_MUTEX_UNLOCK(&g_steam_mu);
+        MP_MUTEX_UNLOCK(&g_steam_mu);
         return;
     }
     if (f) f();
@@ -480,6 +511,10 @@ int SteamAPI_InitFlat(char *err_msg) {
     if (is_game() && !LOAD(net_spawned)) {                   /* a second InitFlat changes nothing */
         real_once(&real_next, "SteamAPI_ManualDispatch_GetNextCallback"); real_once(&real_shut, "SteamAPI_Shutdown");
         real_once(&real_set, "SteamAPI_ISteamUserStats_SetAchievement");
+        real_once(&real_pipe, "SteamAPI_GetHSteamPipe"); real_once(&real_run, "SteamAPI_ManualDispatch_RunFrame");
+        real_once(&real_free, "SteamAPI_ManualDispatch_FreeLastCallback");
+        real_once(&real_msgs, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002");
+        real_once(&real_close, "SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser");
         MP_MUTEX_LOCK(&g_init_mu);
         find_dir();
         state_word = file_there("shim.starting") ? "inactive" : "loaded";
