@@ -595,9 +595,9 @@ function mt_sortbox_tick() {
         if (!_w.ans) { // no answer: a late "csort" must not run on slots she edits from now on
             mt_sortbox_drop_queued();
             mt_sorter_toast(mt_str("sortbox_late"));
-            // the link is gone: the host may have moved her items and the slots never come, only a world copy tells (MpChests.gml mp_chest_lock_frozen)
-            if (mp_joiner_active() && !mp_partner_connected()) { global.mt_sortbox_stale[$ mt_sorter_key(_w.loc, _w.di, _w.n.top_left_x, _w.n.top_left_y)] = true; }
         }
+        // the link is gone (also with the answer in): the host may have moved her items and the slots never come, only a world copy tells (MpChests.gml mp_chest_lock_frozen)
+        if (mp_joiner_active() && !mp_partner_connected()) { global.mt_sortbox_stale[$ mt_sorter_key(_w.loc, _w.di, _w.n.top_left_x, _w.n.top_left_y)] = true; }
         global.mt_sortbox_wait = undefined; _w = undefined;
     }
     if (_w != undefined && _n != undefined) { // any chest opened before the host's slots came: her deposit could meet the host's move in one slot

@@ -21,7 +21,7 @@ function glue() {
         string_pos: (a, b) => b.indexOf(a) + 1,
         object_id_to_string: (id) => ({ 5: 'chest_wood', 7: 'turn_in_box' })[id],
         mt_tr: (k, a) => k + ':' + a.join(','), mt_str: (k) => k, mt_partner_name: () => 'Mo',
-        mp_world_apply_pending: () => st.pending,
+        mp_world_apply_pending: () => st.pending, mp_local_only: () => st.localOnly === true, mp_joiner_active: () => st.syncOff !== true,
         create_notification: (t) => st.toasts.push(t),
     };
     st.ANCHOR = { get_menu: (k) => (k === 1 ? st.menu : {}), wrap_for_local: (t) => t };
@@ -40,6 +40,21 @@ test('joiner without the first world copy: chests do not open, with a hint', () 
     assert.deepEqual(st.toasts, ['chest_frozen']);
     assert.equal(g.mp_chest_lock_refuse(box), false); // the turn-in box is no chest
     st.pending = false;
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+});
+
+test('joiner one day ahead (local only, no copy asked): chests stay shut', () => {
+    const { g, st } = glue();
+    st.localOnly = true;
+    assert.equal(g.mp_chest_lock_refuse(chest), true);
+    st.localOnly = false;
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+});
+
+test('world sync off: a stale mark no longer locks the chest forever', () => {
+    const { g, st } = glue();
+    st.global.mt_sortbox_stale = { '3.:12:9': true };
+    st.syncOff = true;
     assert.equal(g.mp_chest_lock_refuse(chest), false);
 });
 
@@ -94,6 +109,14 @@ test('no answer and the link is gone: the sort chest is marked stale', () => {
     assert.deepEqual({ ...g.global.mt_sortbox_stale }, { '3.:12:9': true });
 });
 
+test('answer in, then the link drops inside the grace: stale too', () => {
+    const { g, st } = joiner(false);
+    g.global.mt_sortbox_wait.ans = true;
+    g.mt_sortbox_tick();
+    assert.deepEqual({ ...g.global.mt_sortbox_stale }, { '3.:12:9': true });
+    assert.deepEqual(st.toasts, []);
+});
+
 test('no answer within 15 s but connected: the slots follow as events, no stale lock', () => {
     const { g, st } = joiner(true);
     st.now = 3000; g.mt_sortbox_tick();
@@ -112,7 +135,6 @@ test('host: a request for a gone, unmarked or malformed chest is answered at onc
     }, ['mt_sortbox_on_request']);
     const grid = { try_node_index_for_cell: () => (found ? 0 : undefined), node_parent: [node] };
     const ev = { k: 'csort', tx: 5, ty: 6, oid: 7, loc: 3 };
-    const bad = (e) => sent.splice(0).map((s) => [s.k, s.bad === true, s.busy]).concat([[e]]);
     found = undefined; g.mt_sortbox_on_request(grid, ev);
     assert.deepEqual(sent.splice(0).map((s) => [s.k, s.bad]), [['csortr', true]]);
     found = node; g.mt_sortbox_on_request(grid, { ...ev, oid: 99 });

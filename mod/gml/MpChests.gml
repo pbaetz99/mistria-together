@@ -393,7 +393,7 @@ function mp_chest_lock_busy(_node) {
 // or a sort chest whose answer was lost), so the chest stays shut until the copy is in (mp_day_on_world_applied clears the lost ones).
 function mp_chest_lock_frozen(_node) {
     if mt_role() != "join" || !is_struct(_node) || !mp_chest_lock_kind(_node[$ "prototype"]) { return false; }
-    return mp_world_apply_pending() || global.mt_sortbox_stale[$ mt_sorter_node_key(_node)] == true;
+    return mp_world_apply_pending() || mp_local_only() || (mp_joiner_active() && global.mt_sortbox_stale[$ mt_sorter_node_key(_node)] == true);
 }
 
 // object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open (or the joiner's copy is missing); the game's menu then does not open.

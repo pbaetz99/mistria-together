@@ -22,7 +22,7 @@ function glue() {
         STORAGE_NODES: { items: [], count() { return this.items.length; }, get(i) { return this.items[i]; } },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
         global: { mp_partner: { name: 'Mo' }, mt_claims: {}, mt_sortbox_stale: {} },
-        mp_world_apply_pending: () => false,
+        mp_world_apply_pending: () => false, mp_local_only: () => false, mp_joiner_active: () => true,
         mt_str: (k) => k,
         menu: undefined,
         role: 'join',
