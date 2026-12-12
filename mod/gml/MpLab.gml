@@ -817,7 +817,7 @@ function mp_lab_animal_pose() {
         array_push(_out.local, {
             idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
             animation: self.me.animation, cardinal: self.me.cardinality,
-            state: self.fsm.current_state_id(), vis: self.visible, alpha: self.image_alpha, dep: self.depth, spr: sprite_get_name(self.sprite_index), sx: self.image_xscale,
+            state: self.fsm.current_state_id(), vis: self.visible, alpha: self.image_alpha, dep: self.depth, sx: self.image_xscale,
             host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
             ptodo: (_todo == undefined) ? -1 : _todo.count(), pnext: (_todo == undefined) ? undefined : _todo.last(),
             perr: _ag.err_response, pwait: _st[$ "wait_timer"], ppos: _st[$ "pos"],
