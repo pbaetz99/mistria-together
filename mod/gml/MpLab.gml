@@ -1887,6 +1887,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_craft_menu", mp_lab_craft_menu, { description: "pay and drain like the end of a crafting menu" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
+        mmapi_debug_register_fn("mp_lab_chests", mp_lab_chests, { description: "every chest: key, icon, sort mark, content" });
+        mmapi_debug_register_fn("mp_lab_sortbox", mp_lab_sortbox, { description: "sort chest on cell cx cy of this room: on/off" });
+        mmapi_debug_register_fn("mp_lab_chest_icon", mp_lab_chest_icon, { description: "icon of chest on cell cx cy (-1 none)" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
