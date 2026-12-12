@@ -87,6 +87,7 @@ function mt_lobby_write(_l) {
     var _hello = (_l.role == "join" && (_l.st == "seek" || _l.st == "legacy")) ? mt_lobby_copy_sid() : -1;
     var _s  = (_nb != undefined && _nb != false) ? undefined : mt_lobby_title_state(_l, __mt_runtime().rules, mp_client_id(), global[$ "mp_lab_mv"] ?? MT_VERSION, global.mp_out_t + 1, _hello);
     if (_s == undefined) { return; }
+    _s.ext = mp_ext_id(); // the partner's extension check (MpExt.gml mp_ext_partner_ok) runs before the title filter in mp_read_state
     var _sig = "ti|" + mt_lobby_sig_of(_s.lb);
     if (mp_out_due(_sig) < 0) { return; }
     global.mp_out_t += 1;

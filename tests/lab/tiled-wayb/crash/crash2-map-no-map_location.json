@@ -1,0 +1,406 @@
+{
+  "context": {
+    "app": {
+      "app_version": "1.0.8"
+    },
+    "display_state": {
+      "expansion": 0,
+      "is_fullscreen": false,
+      "output_size": "1920x1080",
+      "view_size": "480x270"
+    },
+    "game_state": {
+      "current_room": "rm_mt_testgebiet",
+      "date_time": "Day 25, Season spring, Year 0 @ 2:59pm (raw: 2127599)",
+      "day_time_speed": 0,
+      "in_game": true,
+      "npc_locations": [
+        "adeline: bathhouse: (264.00, 335.00)",
+        "balor: bathhouse_change_room: (114.00, 168.00)",
+        "caldarus: caldarus_house: (200.00, 199.00)",
+        "celine: general_store_store: (200.00, 180.00)",
+        "darcy: aldaria: (104.00, 120.00)",
+        "dell: dells_bedroom: (104.00, 160.00)",
+        "dozy: bathhouse: (168.00, 192.00)",
+        "eiland: museum_entry: (264.00, 223.00)",
+        "elsie: bathhouse: (318.00, 314.00)",
+        "errol: landens_house_f1: (253.00, 134.00)",
+        "hayden: inn: (328.00, 414.00)",
+        "hemlock: inn: (160.00, 375.00)",
+        "henrietta: haydens_house: (80.00, 152.00)",
+        "holt: general_store_store: (64.00, 140.00)",
+        "josephine: inn: (272.00, 368.00)",
+        "juniper: bathhouse: (298.00, 305.00)",
+        "landen: landens_house_f1: (281.00, 133.00)",
+        "louis: aldaria: (104.00, 120.00)",
+        "luc: dells_bedroom: (112.00, 176.00)",
+        "maple: dells_bedroom: (128.00, 160.00)",
+        "march: blacksmith_store: (168.00, 152.00)",
+        "merri: aldaria: (104.00, 120.00)",
+        "nora: holt_and_noras_bedroom: (175.00, 210.00)",
+        "olric: eastern_road: (8.00, 728.00)",
+        "reina: inn: (256.00, 252.00)",
+        "ryis: landens_house_f1: (359.00, 276.00)",
+        "seridia: seridias_chamber: (200.00, 182.00)",
+        "stillwell: aldaria: (104.00, 120.00)",
+        "taliferro: aldaria: (104.00, 120.00)",
+        "terithia: inn: (328.00, 360.00)",
+        "valen: general_store_store: (208.00, 208.00)",
+        "vera: aldaria: (104.00, 120.00)",
+        "wheedle: aldaria: (104.00, 120.00)",
+        "zorel: aldaria: (104.00, 120.00)"
+      ],
+      "weather_type": 2
+    },
+    "last_save_path": "<home>",
+    "player_state": {
+      "animation": "idle",
+      "cursor": {
+        "last_valid_position": "0x0",
+        "mouse_position": "384x267.5"
+      },
+      "health_current": 75.0,
+      "held_index": 0,
+      "items_in_inventory": [
+        "sword_worn",
+        "vegetable_soup",
+        "hoe_worn",
+        "watering_can_worn",
+        "seed_turnip",
+        "luna_moth",
+        "butterfly",
+        "axe_worn",
+        "ladybug",
+        "caterpillar",
+        "roly_poly",
+        "cicada",
+        "cricket",
+        "dragonfly",
+        "firefly",
+        "treasure_box_copper",
+        "cosmetic",
+        "rose_tea"
+      ],
+      "position": "620x461",
+      "stamina_current": 75.0,
+      "state": "default"
+    },
+    "runtime": {
+      "name": "maybe"
+    },
+    "settings": {
+      "amb_volume": 1,
+      "asymptote": true,
+      "bindings": {
+        "cast_pinned_spell": [
+          "c",
+          null,
+          "left_trigger",
+          null
+        ],
+        "confirm_text_input": [
+          "enter",
+          null,
+          "start",
+          null
+        ],
+        "down": [
+          "s",
+          "arrow_down",
+          "pad_down",
+          "left_stick_down"
+        ],
+        "furniture_down": [
+          null,
+          null,
+          "right_stick_down",
+          null
+        ],
+        "furniture_left": [
+          null,
+          null,
+          "right_stick_left",
+          null
+        ],
+        "furniture_right": [
+          null,
+          null,
+          "right_stick_right",
+          null
+        ],
+        "furniture_up": [
+          null,
+          null,
+          "right_stick_up",
+          null
+        ],
+        "interact": [
+          "e",
+          "mb_right",
+          "south_face",
+          null
+        ],
+        "jump": [
+          "space",
+          null,
+          "east_face",
+          null
+        ],
+        "last_preset": [
+          ",",
+          null,
+          null,
+          null
+        ],
+        "last_toolbar_tab": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "left": [
+          "a",
+          "arrow_left",
+          "pad_left",
+          "left_stick_left"
+        ],
+        "left_mouse": [
+          "mb_left",
+          null,
+          null,
+          null
+        ],
+        "menu_back": [
+          "escape",
+          null,
+          "east_face",
+          null
+        ],
+        "menu_tab_left": [
+          "[",
+          null,
+          "left_bumper",
+          null
+        ],
+        "menu_tab_right": [
+          "]",
+          null,
+          "right_bumper",
+          null
+        ],
+        "next_preset": [
+          ".",
+          null,
+          null,
+          null
+        ],
+        "next_toolbar_tab": [
+          "tab",
+          null,
+          "right_stick",
+          null
+        ],
+        "open_journal": [
+          "escape",
+          null,
+          "start",
+          null
+        ],
+        "open_map_menu": [
+          "m",
+          null,
+          "select",
+          null
+        ],
+        "pick_up_one": [
+          "mb_right",
+          null,
+          "west_face",
+          null
+        ],
+        "reset_controls": [
+          "backspace",
+          null,
+          "start",
+          null
+        ],
+        "ride": [
+          "+",
+          null,
+          "left_stick",
+          null
+        ],
+        "right": [
+          "d",
+          "arrow_right",
+          "pad_right",
+          "left_stick_right"
+        ],
+        "rotate_left": [
+          "q",
+          null,
+          null,
+          null
+        ],
+        "rotate_right": [
+          "r",
+          "mb_right",
+          "north_face",
+          null
+        ],
+        "secondary_interact": [
+          "q",
+          null,
+          "north_face",
+          null
+        ],
+        "select_toolbar_eight": [
+          "8",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_five": [
+          "5",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_four": [
+          "4",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_nine": [
+          "9",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_one": [
+          "1",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_seven": [
+          "7",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_six": [
+          "6",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_three": [
+          "3",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_two": [
+          "2",
+          null,
+          null,
+          null
+        ],
+        "select_toolbar_zero": [
+          "0",
+          null,
+          null,
+          null
+        ],
+        "throw": [
+          "g",
+          null,
+          "right_trigger",
+          null
+        ],
+        "toolbar_inc_down": [
+          "mb_wheel_up",
+          null,
+          "right_bumper",
+          null
+        ],
+        "toolbar_inc_up": [
+          "mb_wheel_down",
+          null,
+          "left_bumper",
+          null
+        ],
+        "up": [
+          "w",
+          "arrow_up",
+          "pad_up",
+          "left_stick_up"
+        ],
+        "use_tool_charged": [
+          "mb_left",
+          "t",
+          "west_face",
+          null
+        ],
+        "use_tool_repeated": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "walk": [
+          "control",
+          null,
+          null,
+          null
+        ]
+      },
+      "borderless_fullscreen": false,
+      "button_glyph_preference": "nintendo",
+      "can_burn_fruit_trees": true,
+      "frame_rate_cap": false,
+      "fscreen_expansion": 0,
+      "gamma_slider": 0.5,
+      "global_volume": 0,
+      "gp_cam_move": 1,
+      "high_res_in_cutscenes": true,
+      "language": "eng",
+      "low_spec_mode": true,
+      "menu_bounce": true,
+      "msc_volume": 1,
+      "native_cursor": true,
+      "one_stick_mode": false,
+      "open_fscreen": false,
+      "oversleep_penalty": true,
+      "pause_audio_on_unfocus": true,
+      "pause_on_unfocus": true,
+      "rumble": true,
+      "saturation_slider": 0.5,
+      "screen_flash": true,
+      "screenshake": true,
+      "scrolling_backgrounds": true,
+      "send_analytics": false,
+      "sfx_volume": 1,
+      "show_hud_numbers": false,
+      "show_tile_cursor": true,
+      "snap_frame_rate": false,
+      "sound_animals": true,
+      "sound_eating_drinking": true,
+      "sound_footsteps": true,
+      "sound_vocal_text": true,
+      "touch_screen": false,
+      "twenty_four_hour_clock": false,
+      "vsync": 1,
+      "weather_strength": "default",
+      "window_expansion": 0,
+      "window_x": 1920,
+      "window_y": 1080
+    },
+    "tick": {
+      "tick": "[69 | 2:59pm] "
+    }
+  },
+  "report": "runtime error: bad object `undefined`\nVM backtrace:\n   0: assets/gml/scripts/UI/Anchor/Menus/MapMenu.gml:64\n   1: assets/gml/scripts/UI/Anchor/Menus/MapMenu.gml:493\n   2: assets/gml/scripts/UI/Anchor/Anchor.gml:125\n   3: assets/gml/scripts/UI/Anchor/Anchor.gml:148\n   4: assets/gml/scripts/UI/Anchor/Menus/JournalMenu.gml:61\n   5: assets/gml/objects/characters/obj_ari.gml:243\n   6: assets/gml/scripts/Player/AriFsm.gml:111\n   7: assets/gml/scripts/GameplaySystems/Fsm/StateMachine.gml:150\n   8: assets/gml/objects/characters/obj_ari.gml:1782: bad object `undefined`"
+}

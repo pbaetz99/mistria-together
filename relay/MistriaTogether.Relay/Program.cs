@@ -112,7 +112,11 @@ static class Program
         }
         Directory.CreateDirectory(mpDir);
         RelayFileStore.CleanupTemporaryFiles(mpDir);
-        var update = UpdateKit.For(mpDir, UpdateKeys.Public);
+        // The install journal and the installed counter live next to the exe, not in the game's data folder: that keeps a faulty mod from damaging them by mistake.
+        // It is no wall against a malicious mod: GML reaches outside the data folder with "<data folder>/../.." (lab 2026-12-09, tests/lab/runs/2026-12-09-553-sandbox.md).
+        // What decides is what the relay checks (signature, own paths, own counter); a mod in the game runs with all rights of the user.
+        var update = UpdateKit.For(mpDir, UpdateKeys.Public, safeDir: Environment.ProcessPath is { } own && UpdateInstaller.IsRelayExe(own)
+            ? Path.Combine(Path.GetDirectoryName(own)!, "update") : null);
         // First actions after the lock, before anything new can fail: restart_ok, and (after an update only) the install is final.
         if (handoffNonce is not null)
         {
@@ -147,8 +151,10 @@ static class Program
             if (service.RestartWanted)
                 cts.Cancel(); // ends the relay; the restart follows below
         });
+        // Updates from GitHub releases where the relay can install them; the host's offer stays as fallback.
+        var gitHubTask = service is null ? Task.CompletedTask : Task.Run(() => new GitHubUpdates(update.Store, update.Key).RunAsync(cts.Token));
         // Mod data of the 4.x folder, rename to the new exe names, autostart care: in the background, every failure caught inside.
-        var (upkeep, renamer) = StartUpkeep(update, mpDir, exePath ?? Environment.ProcessPath, restartNonce is null && handoffNonce is null, diag);
+        var (upkeep, renamer) = StartUpkeep(update, mpDir, gameDir, exePath ?? Environment.ProcessPath, restartNonce is null && handoffNonce is null, diag);
         var upkeepTask = Task.Run(async () =>
         {
             await upkeep.RunAsync(cts.Token);
@@ -195,7 +201,7 @@ static class Program
             NewInvitedClient,
             // What the update door uses while the title has the role off: the session as it really ran (--port/--code win, as above).
             last => UpdateDoor.Remember(update.Store, last with { Port = portOverride ?? last.Port, Code = joinCode ?? last.Code }),
-            new UpdateDoor(update).RunAsync, new GameProbe(mpDir));
+            new UpdateDoor(update).RunAsync, new GameProbe(mpDir, () => GameLocator.Find(gameDir)));
 
         int exitCode = 0;
         bool errored = false;
@@ -221,7 +227,7 @@ static class Program
             cts.Cancel();
             try
             {
-                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask, upkeepTask);
+                await Task.WhenAll(statusTask, crashTask, diagTask, serviceTask, gitHubTask, upkeepTask);
             }
             catch { }
             reporter.TryDelete();
@@ -266,11 +272,12 @@ static class Program
     }
 
     /// <summary>The background upkeep. The rename only where it can work: Windows and a 4.x file name; the care only under the new one.</summary>
-    static (Upkeep Upkeep, SelfRename? Rename) StartUpkeep(UpdateKit kit, string mpDir, string? exe, bool plainStart, DiagReporter diag)
+    static (Upkeep Upkeep, SelfRename? Rename) StartUpkeep(UpdateKit kit, string mpDir, string? gameDir, string? exe, bool plainStart, DiagReporter diag)
     {
         IAutostart? autostart = OperatingSystem.IsWindows() ? new WindowsAutostart() : null;
         var rename = autostart is null ? null : new SelfRename(kit.Store, autostart);
-        var upkeep = new Upkeep(mpDir, kit.Store, new GameProbe(mpDir), exe ?? "", plainStart, autostart, rename, note: diag.ReportState);
+        var upkeep = new Upkeep(mpDir, kit.Store, new GameProbe(mpDir, () => GameLocator.Find(gameDir)), exe ?? "", plainStart, autostart, rename, note: diag.ReportState,
+            modVersion: () => GameLocator.Find(gameDir) is { } game ? UpdateInstaller.ModVersionOf(game) : null);
         return (upkeep, rename);
     }
 
@@ -288,14 +295,14 @@ static class Program
             return (null, null, null);
         }
         var momi = new MomiRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MistriaMultiplayer", "momi"));
-        var probe = new GameProbe(mpDir);
+        var probe = new GameProbe(mpDir, () => GameLocator.Find(gameDir));
         var installer = new UpdateInstaller(kit.Store, kit.Key, () => GameLocator.Find(gameDir), exe, probe, momi);
         var notice = new UpdateNotice(new WindowsDesktopNotice(), probe.Running);
         kit.Store.StatusWritten = notice.OnStatus;
         if (restarted)
             notice.OnRestarted(kit.Store.Status);
         RelayLogger.Info($"[UPDATE] ready: key {Convert.ToHexString(UpdateKeys.Public)[..8]}, exe {exe}, game {GameLocator.Find(gameDir) ?? "not found"}, seq {kit.Store.InstalledSeq}.");
-        return (new UpdateService(kit.Store, installer, probe), installer, exe);
+        return (new UpdateService(kit.Store, installer, probe, ext: new ExtPackage(kit.Store, () => GameLocator.Find(gameDir), probe, momi)), installer, exe);
     }
 
     /// <summary>

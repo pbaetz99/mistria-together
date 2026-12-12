@@ -1,0 +1,27 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: spieldaten\items\<vorwort ohne Unterstrich>\items.toml. Schneller: 7-Neu-anlegen, Art gegenstand.
+# Was du änderst: Kennung (mit Vorwort), name, description, icon_sprite, value, tags.
+# Typische Fehler:
+#   - Dem Gegenstand '...' fehlt '...' (R24): alle Zeilen der Vorlage sind Pflicht.
+#   - Die Kennung gibt es schon im Spiel oder doppelt (R34): Vorwort davor setzen.
+#   - icon_sprite unbekannt (R04): Kennung im Katalog (Spalte Bild) nachsehen.
+#
+# Gegenstände in spieldaten\items\<vorwort>\items.toml. Die Kennung in eckigen Klammern beginnt mit deinem Vorwort.
+[mein_dorf_apfelkuchen]
+	name = "Apfelkuchen"
+	description = "Ein warmer Apfelkuchen."
+	icon_sprite = "spr_ui_item_bread"          # Bild aus dem Spiel (Katalog, Spalte Bild) oder dein eigenes unter bilder\gegenstaende\<kennung>.png (18 x 18)
+	value = { bin = 120, store = 300 }          # bin = Verkaufspreis in der Kiste, store = Preis im Laden
+	edible = true
+	restore = "dish"                            # was Essen gibt: dish, small_common_fish_restore, medium_crop_restore ... (Beispiele in den Spieldaten)
+	stars = 1
+	tags = ["food", "baked_dish"]               # Gruppen: material, food, forageable, fishable ...
+	# Rezept (Kochen): Zutaten und Dauer. recipe_is_default = true: von Anfang an bekannt, sonst per Rezeptrolle im Laden.
+	recipe_is_default = true
+	crafting_level_requirement = 1
+	kitchen_tier_requirement = 1
+	recipe = [
+		{ count = 2, item = "sugar" },
+		{ hours = 0, minutes = 10 },
+	]
+# Sammelbares und Erz sind Gegenstände + eine Stelle in tabellen\welt.toml (vorlagen\welt.toml).

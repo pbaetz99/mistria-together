@@ -1,0 +1,231 @@
+# Placeholder dialogue of the slice 1 figure kit (MpExtFiguren.gml). The speaker is a stand-in NPC; the speaker filter shows the figure's name and portrait.
+[mt_s1_bau_talk_h0]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: I am the Site Lead. Mind the work."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_bau_talk_h0.a]
+portrait = "happy"
+local = "Placeholder: Slow but steady. The road will not build itself."
+
+[mt_s1_bau_talk_h0.b]
+portrait = "think"
+local = "Placeholder: I plan the work and keep the crew moving."
+
+[mt_s1_bau_talk_h0.c]
+portrait = "neutral"
+local = "Placeholder: Mind your step."
+
+[mt_s1_bau_talk_h2]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Ah, you again! Welcome."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_bau_talk_h2.a]
+portrait = "happy"
+local = "Placeholder: Better since you turned up. The crew likes you."
+
+[mt_s1_bau_talk_h2.b]
+portrait = "think"
+local = "Placeholder: I once planned a bridge. It still stands."
+
+[mt_s1_bau_talk_h2.c]
+portrait = "neutral"
+local = "Placeholder: Come by any time."
+
+[mt_s1_bau_talk_h4]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: My friend! Just in time."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_bau_talk_h4.a]
+portrait = "happy"
+local = "Placeholder: We are ahead of schedule, thanks to you."
+
+[mt_s1_bau_talk_h4.b]
+portrait = "think"
+local = "Placeholder: I would trust you with the blueprints."
+
+[mt_s1_bau_talk_h4.c]
+portrait = "neutral"
+local = "Placeholder: You are always welcome here."
+
+[mt_s1_kraemer_talk_h0]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Welcome. I sell what the valley grows."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_kraemer_talk_h0.a]
+portrait = "happy"
+local = "Placeholder: Business is quiet. Quiet is fine."
+
+[mt_s1_kraemer_talk_h0.b]
+portrait = "think"
+local = "Placeholder: I keep the stall and the shelves full."
+
+[mt_s1_kraemer_talk_h0.c]
+portrait = "neutral"
+local = "Placeholder: Come again."
+
+[mt_s1_kraemer_talk_h2]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Back again? Good, I saved something."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_kraemer_talk_h2.a]
+portrait = "happy"
+local = "Placeholder: Business is brisk, and you are good luck."
+
+[mt_s1_kraemer_talk_h2.b]
+portrait = "think"
+local = "Placeholder: My mother taught me to weigh honestly."
+
+[mt_s1_kraemer_talk_h2.c]
+portrait = "neutral"
+local = "Placeholder: Do not be a stranger."
+
+[mt_s1_kraemer_talk_h4]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: There you are! My best customer."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_kraemer_talk_h4.a]
+portrait = "happy"
+local = "Placeholder: Best week in years. I owe you a discount."
+
+[mt_s1_kraemer_talk_h4.b]
+portrait = "think"
+local = "Placeholder: Between us: the pond has the sweetest reeds."
+
+[mt_s1_kraemer_talk_h4.c]
+portrait = "neutral"
+local = "Placeholder: Take care, dear friend."
+
+[mt_s1_aelteste_talk_h0]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Greetings, young one. Sit if you wish."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_aelteste_talk_h0.a]
+portrait = "happy"
+local = "Placeholder: The valley is calm. May it stay so."
+
+[mt_s1_aelteste_talk_h0.b]
+portrait = "think"
+local = "Placeholder: I have watched this valley for many years."
+
+[mt_s1_aelteste_talk_h0.c]
+portrait = "neutral"
+local = "Placeholder: Walk gently."
+
+[mt_s1_aelteste_talk_h2]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Ah, a familiar step. Welcome."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_aelteste_talk_h2.a]
+portrait = "happy"
+local = "Placeholder: Calmer, now that you are here."
+
+[mt_s1_aelteste_talk_h2.b]
+portrait = "think"
+local = "Placeholder: I will tell you the old tale of the road."
+
+[mt_s1_aelteste_talk_h2.c]
+portrait = "neutral"
+local = "Placeholder: Come back when the evening is long."
+
+[mt_s1_aelteste_talk_h4]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: My dear friend! Come, sit."
+prompts = [
+	{ local = "Placeholder: How is it going?", next = "a" },
+	{ local = "Placeholder: Tell me about yourself.", next = "b" },
+	{ local = "Placeholder: Goodbye.", next = "c" }
+]
+
+[mt_s1_aelteste_talk_h4.a]
+portrait = "happy"
+local = "Placeholder: The valley sings when you pass. I mean it."
+
+[mt_s1_aelteste_talk_h4.b]
+portrait = "think"
+local = "Placeholder: I have a secret or two for you, one day."
+
+[mt_s1_aelteste_talk_h4.c]
+portrait = "neutral"
+local = "Placeholder: You make an old heart glad."
+
+[mt_s1_gift_loved]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Placeholder: This is my favourite! Thank you so much!"
+
+[mt_s1_gift_liked]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Placeholder: Oh, that is nice. Thank you."
+
+[mt_s1_gift_neutral]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "Placeholder: Thank you. That will come in handy."
+
+[mt_s1_gift_disliked]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "think"
+local = "Placeholder: Hm. Not really my taste."

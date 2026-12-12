@@ -60,8 +60,10 @@ public sealed class RelayHost
             RelayLogger.Error("[HOST] Warning: the join code is short or simple and easy to guess. Use a longer one (New code in the Co-op menu).");
         var states = new ConcurrentDictionary<string, JsonObject>();
         var sessions = new ConcurrentDictionary<ClientSession, byte>();
-        using var writeLock = new SemaphoreSlim(1, 1);
-        using var snapshotLock = new SemaphoreSlim(1, 1);
+        // Not disposed: snapshot and retry tasks outlive this method when the session ends (mode switch), and a disposed lock made
+        // them log "Cannot access a disposed object". Without AvailableWaitHandle a SemaphoreSlim holds nothing that needs disposing.
+        var writeLock = new SemaphoreSlim(1, 1);
+        var snapshotLock = new SemaphoreSlim(1, 1);
         var bindings = new PlayerBindings();
         // Host-wide, so a reconnect does not reset it (there is only one remote slot).
         var snapshotGate = new SnapshotRequestGate(RelayLimits.SnapshotRequestMinInterval);

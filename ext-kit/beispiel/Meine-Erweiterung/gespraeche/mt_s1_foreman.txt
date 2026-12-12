@@ -1,0 +1,13 @@
+# Gespräche der Beispiel-Erweiterung. Pro Block ein Gespräch (siehe vorlagen\gespraech.txt).
+
+[gespraech mt_s1_foreman_wait]
+(neutral) Placeholder: We need stone and wood for the landslide. Put it all into the donation box next to me.
+
+[gespraech mt_s1_foreman_done]
+(happy) Placeholder: That is everything we need. Stand back, we will clear the road now!
+
+[gespraech mt_s1_foreman_idle]
+(happy) Placeholder: The road is open again. Thank you both!
+
+[gespraech mt_s1_foreman_closed]
+(neutral) Placeholder: There is nothing to repair here yet.

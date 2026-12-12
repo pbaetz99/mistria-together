@@ -1,0 +1,19 @@
+# Kit format 1: shops (mod/gml/MpExtLaden.gml). The stock is the game's store format (stores.toml); this table says where a stand stands and when it is open.
+#   standard   the shop a stand opens when it is not told which
+#   one table per shop, named like its store in stores.toml:
+#     punkt      trellis point of the stand            ort       location of the stand (default: home of paket.toml)
+#     von, bis   opening hours in whole game hours, bis included (10 to 16 = 10:00 to 16:59)
+#     abwesend   world fact that is true while the merchant is away (a talk rule or a scene can write it); the shop is shut then
+standard = "zz_mt_kraemer"
+
+[zz_mt_kraemer]
+	punkt = "laden_kraemer"
+	von = 8
+	bis = 18
+	abwesend = "mt_s1_away_kraemer"
+
+[zz_mt_schmied]
+	punkt = "laden_schmied"
+	von = 10
+	bis = 16
+	abwesend = "mt_s1_away_schmied"

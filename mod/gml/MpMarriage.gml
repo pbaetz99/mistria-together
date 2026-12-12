@@ -297,6 +297,58 @@ function mp_mar_inq_tick() {
     }
 }
 
+// ---------------------------------------------------------------- villager proposal: one wedding day
+
+// process_proposal (AriUtils.gml:623) opens "Select Your Wedding Day" on both sides at the end of the shared scene. The date is
+// the host world's (ARI.wedding_date, the villager's status), so only the host picks: the joiner's calendar closes and she takes
+// the day the host's calendar ends with (event wdd). The day is kept until her own process_proposal has run, so an early or
+// resent wdd still lands; birthdays differ per player, so the first free day alone may differ by a day.
+global.mp_wed_own = false;   // mp_mar_open_calendar is spawning (the player-to-player wedding, MpMarriage.gml)
+global.mp_wed_cal = undefined; // the calendar seen open that may be the villager one
+global.mp_wed_wdd = undefined;  // joiner: { d: wedding day from the host, t: CALENDAR.time it arrived on }
+
+// ui.menu_opened for Menu.Calendar: the hook comes before with_banner, so the next tick decides what it is.
+function mp_wed_cal_opened(_menu) {
+    global.mp_wed_cal = (global.mp_wed_own || mt_role() == "off") ? undefined : { menu: _menu, mine: false };
+}
+
+// Every sync tick. A calendar with the wedding banner and no own spawn is the villager's.
+function mp_wed_cal_tick() {
+    mp_wed_apply_date();
+    var _w = global.mp_wed_cal;
+    if _w == undefined || _w.mine { return; }
+    var _m = _w.menu;
+    if ANCHOR.get_menu(Menu.Calendar) != _m { global.mp_wed_cal = undefined; return; }
+    if _m.text_for_banner != "misc_local/select_your_wedding_day" { global.mp_wed_cal = undefined; return; } // the journal's calendar
+    _w.mine = true;
+    if mt_role() == "join" && mp_partner_connected() && mp_npc_partner_ok() { _m.close(); } // a 5.5.2 host sends no wdd: she keeps her own calendar
+}
+
+// ui.menu_closed for Menu.Calendar: the host's calendar is done (confirmed day, or Escape on the first free day).
+function mp_wed_cal_closed() {
+    var _w = global.mp_wed_cal;
+    if _w == undefined || !_w.mine { return; }
+    global.mp_wed_cal = undefined;
+    if mt_role() == "host" && mp_npc_partner_ok() { mp_emit_event({ k: "wdd", d: ARI.wedding_date }); }
+}
+
+// Joiner: the host's wedding day, kept and applied as soon as she proposed today (her process_proposal has run), so it lands
+// whether wdd came before or after it. A copy from another day is dropped.
+function mp_wed_on_date(_ev) {
+    if mt_role() != "join" || !is_real(_ev[$ "d"]) { return; }
+    global.mp_wed_wdd = { d: _ev.d, t: CALENDAR.time };
+    mp_wed_apply_date();
+}
+
+function mp_wed_apply_date() {
+    var _p = global.mp_wed_wdd;
+    if _p == undefined { return; }
+    if _p.t != CALENDAR.time { global.mp_wed_wdd = undefined; return; }
+    if ARI.proposal_date != CALENDAR.time { return; }
+    ARI.wedding_date = _p.d;
+    global.mp_wed_wdd = undefined;
+}
+
 // ---------------------------------------------------------------- wedding day (calendar)
 
 // The game's own filter, with the proposal date set to today just for the call (AriUtils.gml:616 reads it).
@@ -312,18 +364,25 @@ function mp_mar_date_ok(_t) {
 function mp_mar_open_calendar() {
     var _t = CALENDAR.time + days(5);
     for (var _i = 0; _i < 60 && !mp_mar_date_ok(_t); _i++) { _t += days(1); }
-    spawn_calendar_ui(_t)
-        .with_filter(mp_mar_date_ok)
-        .with_today(CALENDAR.time)
-        .with_banner("misc_local/select_your_wedding_day")
-        .enable_selection(function(_ui) {
-            var _p = popup_creator("misc_local/confirmation",
-                ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false))));
-            _p.create_button("misc_local/no");
-            _p.create_button("misc_local/yes", mp_mar_set_date, [_ui]);
-            _p.spawn();
-        })
-        .build();
+    global.mp_wed_own = true; // ui.menu_opened fires inside spawn_calendar_ui: this one is ours, not a villager's
+    try {
+        spawn_calendar_ui(_t)
+            .with_filter(mp_mar_date_ok)
+            .with_today(CALENDAR.time)
+            .with_banner("misc_local/select_your_wedding_day")
+            .enable_selection(function(_ui) {
+                var _p = popup_creator("misc_local/confirmation",
+                    ANCHOR.wrap_for_local(format(local_get("misc_local/wedding_date_confirmation"), localize_date(_ui.time, false))));
+                _p.create_button("misc_local/no");
+                _p.create_button("misc_local/yes", mp_mar_set_date, [_ui]);
+                _p.spawn();
+            })
+            .build();
+    } catch (_e) {
+        global.mp_wed_own = false; // the build threw: a stuck flag would leave later villager calendars unsynced
+        throw _e;
+    }
+    global.mp_wed_own = false;
 }
 
 // The ring is spent only now, once the day is chosen; the recipe locks again as in the game (AriUtils.gml:641-642).
@@ -402,6 +461,7 @@ function mp_mar_scroll_tick() {
 // Called with the sync tick (MpBoot.gml), only while a role is on.
 function mp_marriage_tick() {
     if !instance_exists(obj_ari) { return; }
+    mp_wed_cal_tick();
     var _m = global.mp_mar;
     var _fc = mp_mar_fc();
     try { mp_mar_show_tick(); } catch (_es) { // a failing step must never leave the screen black or the player frozen

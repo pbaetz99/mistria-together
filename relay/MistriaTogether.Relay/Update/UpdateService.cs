@@ -6,15 +6,17 @@ namespace MistriaTogether.Relay.Update;
 /// <summary>
 /// The background run that installs a staged update: only when the relay has run 30 s, the game has been closed for 20 s,
 /// the bundle is newer than what is installed and fewer than 3 tries failed. At start it first undoes an install the last run left half done.
+/// With no update to install it looks, once per start, at the extension package the last bundle brought (<see cref="ExtPackage"/>).
 /// </summary>
-public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null)
+public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, IGameProbe game, Func<DateTime>? clock = null, Action<string>? log = null, ExtPackage? ext = null)
 {
     public static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5), RelayAge = TimeSpan.FromSeconds(30),
         GameClosedFor = TimeSpan.FromSeconds(20), RetryAfterFailure = TimeSpan.FromSeconds(60), RetryAfterNoNetwork = TimeSpan.FromMinutes(10);
     readonly Func<DateTime> _clock = clock ?? (() => DateTime.UtcNow);
     readonly Action<string> _log = log ?? (text => Logging.RelayLogger.Info("[UPDATE] " + text));
     DateTime? _startedAt, _closedSince;
-    DateTime _nextTry = DateTime.MinValue;
+    DateTime _nextTry = DateTime.MinValue, _nextExt = DateTime.MinValue;
+    bool _extSettled;
 
     /// <summary>True after an install replaced the relay exe: the caller shuts down and restarts (UpdateRestart).</summary>
     public bool RestartWanted { get; private set; }
@@ -22,6 +24,8 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
     public async Task RunAsync(CancellationToken ct)
     {
         await installer.RecoverAsync(ct);
+        if (ext is not null)
+            await ext.RecoverAsync(ct);
         while (!ct.IsCancellationRequested && !RestartWanted)
         {
             try
@@ -57,7 +61,10 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
         if (now - _startedAt < RelayAge || now < _nextTry)
             return null;
         if (store.Staged is not { } staged || staged.Seq <= store.InstalledSeq || store.Attempts(staged.Id) >= RelayLimits.MaxUpdateAttempts)
+        {
+            await SyncExtAsync(now, ct);
             return null;
+        }
         _log($"game closed for {GameClosedFor.TotalSeconds:0} s, installing seq {staged.Seq}");
         var outcome = await installer.InstallAsync(staged, ct);
         if (outcome.Result == InstallResult.Failed)
@@ -66,6 +73,19 @@ public sealed class UpdateService(UpdateStore store, UpdateInstaller installer, 
             _nextTry = now + RetryAfterNoNetwork;
         RestartWanted = outcome.Result == InstallResult.Installed;
         return outcome;
+    }
+
+    /// <summary>The package of the last bundle, once per start; a wait (game started, no network, no MOMI named yet) is looked at again later.</summary>
+    async Task SyncExtAsync(DateTime now, CancellationToken ct)
+    {
+        if (ext is null || _extSettled || now < _nextExt)
+            return;
+        var result = await ext.SyncAsync(ct);
+        // Failed is tried again too (a scanner holding a file a moment); the attempt counter ends it with GaveUp.
+        if (result is ExtResult.Deferred or ExtResult.Failed or ExtResult.NoPin or ExtResult.NoNetwork)
+            _nextExt = now + (result is ExtResult.Deferred or ExtResult.Failed ? RetryAfterFailure : RetryAfterNoNetwork);
+        else
+            _extSettled = true;
     }
 }
 
@@ -106,13 +126,24 @@ public static class UpdateRestart
     static string Quote(string arg) =>
         arg.Length > 0 && arg.All(c => !char.IsWhiteSpace(c) && c != '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 
-    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) =>
-        Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = true, Arguments = CommandLine(args, nonce, flag) });
+    /// <summary>Not through the shell (UseShellExecute = false). This does NOT fix Windows W7b: an exe that cannot start still shows an error dialog and the old relay waits on it (VM 09.12.2026: dialog despite false, 3 min 21 s). Open, comes in 5.5.4: SetErrorMode / PE check.</summary>
+    public static ProcessStartInfo StartInfo(string exePath, string[] args, string nonce, string flag = Flag) =>
+        new(exePath) { WorkingDirectory = Path.GetDirectoryName(exePath)!, UseShellExecute = false, Arguments = CommandLine(args, nonce, flag) };
+
+    public static Process? Start(string exePath, string[] args, string nonce, string flag = Flag) => Process.Start(StartInfo(exePath, args, nonce, flag));
 
     public static void WriteOk(UpdateStore store, string nonce)
     {
-        Directory.CreateDirectory(store.Root);
+        Directory.CreateDirectory(Path.GetDirectoryName(store.RestartOkFile)!);
         File.WriteAllText(store.RestartOkFile, nonce);
+        if (store.LegacyRestartOkFile == store.RestartOkFile)
+            return;
+        try
+        {
+            Directory.CreateDirectory(store.Root);
+            File.WriteAllText(store.LegacyRestartOkFile, nonce); // for the 5.5.2 relay that started this one; a mod can block it, then that relay rolls back
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Waits until restart_ok holds this nonce. A file with another nonce does not count.</summary>

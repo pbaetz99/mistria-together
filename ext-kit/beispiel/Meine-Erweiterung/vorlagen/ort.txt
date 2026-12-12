@@ -1,0 +1,22 @@
+Einen Ort zeichnen (Tiled)
+==========================
+Neue Karte: '7-Neu-anlegen' (ort-aussen oder ort-innen) kopiert die Vorlage nach karten\. Oder in Tiled: Datei > Speichern unter, mit der Vorlage aus vorlagen\ als Ausgangspunkt
+(nie 'Neue Karte': die Vorlage hat die richtigen Ebenen und Einstellungen).
+
+Karteneigenschaften (rechts, Klasse 'Ort'): anzeigename, draussen (an/aus), kartenseite ('eigene' = eigene Seite im Kartenmenü, sonst der Name einer anderen Karte), musik,
+kaefer, voegel_min, voegel_max, kraeuter.
+
+Ebenen (Kachelebenen): Boden (jedes Feld muss gefüllt sein), Boden 2, Boden 3, Deko unten, Über der Figur, Sperrfläche (rote Marke = nicht begehbar).
+Pro Ebene nur EIN Kachelsatz (sonst meldet 3-Pruefen es). Kachelsätze: aus spielinhalte\tiled\tile_sets (die des Spiels) oder eigene in kachelsaetze\ (Bild + .tsx, 16 x 16).
+Zustände (zum Beispiel eine Brücke, die später repariert ist): drei Ebenen 'Zustand <Name> kaputt', 'Zustand <Name> repariert', 'Zustand <Name> Sperre' und ein Objekt der Klasse Zustand mit dem Merker (fakt).
+
+Objekte (Klassen, aus der Vorlagenliste ziehen): Tür (ziel, blick), Startpunkt (genau einer), Punkt (Name; Ziel von Tagesplan, Szene, Kiste, Stand, Fundstelle), Auslöser (Rechteck, Name),
+Kartenpunkt (Platz des Symbols auf der Karte), Sperrfläche (Rechteck), Zustand (Rechteck, fakt).
+Namen: a-z, 0-9, _ . Jeder Name nur einmal pro Karte.
+
+Kurzanleitung
+-------------
+Wohin: karten\<vorwort><name>.tmx. Anlegen mit 7-Neu-anlegen (ort-aussen oder ort-innen), dann 0-Tiled-oeffnen.
+Was du änderst: Boden malen, Sperrfläche setzen, genau einen Startpunkt, Türen hin und zurück, Punkte für Figuren, Karteneigenschaft 'anzeigename'.
+Typische Fehler: 'Boden' hat Lücken (R07). Kein oder doppelter Startpunkt (R08). Tür ohne ziel oder blick (R10). Name in der Karte doppelt (R12).
+Kachelsatz nicht geholt (R13, dann 2-Spielinhalte-holen). Mehrere Kachelsätze in einer Ebene (R14). Nach 3-Pruefen Tiled neu starten, sonst fehlen neue Orte bei 'ziel'.

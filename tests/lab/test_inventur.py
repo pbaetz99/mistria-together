@@ -10,7 +10,7 @@ inv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inv)
 
 GATE = '''function mp_scene_gate(sc) {
-    if (array_contains(MP_LOCAL_SCENES, sc) || array_contains(MP_SOLO_SCENES, sc) || array_contains(MP_OWN_SCENES, sc)) return "";
+    if (array_contains(MP_LOCAL_SCENES, sc) || mp_scene_solo(sc) || array_contains(MP_OWN_SCENES, sc)) return "";
     if (sc.when_sleeping) return "";
     if (sc.manually_activated && !mp_scene_quest_hit(sc)) return "";
     if (end_of_day_status() || loc == LocationId.Dungeon) return "";

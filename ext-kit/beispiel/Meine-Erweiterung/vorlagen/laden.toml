@@ -1,0 +1,29 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: Zwei Teile: tabellen\laeden.toml (Stand und Öffnungszeiten) und spieldaten\stores.toml (Waren).
+# Was du änderst: Den Namen des Ladens (in beiden Dateien gleich), punkt, von, bis und die Waren.
+# Typische Fehler:
+#   - Der Laden '...' hat keine Warenliste (R35): Eintrag in stores.toml fehlt oder heißt anders.
+#   - Der Standardladen '...' hat keine Warenliste in spieldaten\stores.toml (R35).
+#   - Der Punkt des Standes fehlt in der Karte (R15): Objekt der Klasse Punkt in Tiled setzen.
+#
+# Laden in zwei Teilen. 1) tabellen\laeden.toml: wo der Stand steht und wann er offen ist.
+standard = "mein_dorf_baeckerei"        # Laden, den ein Stand öffnet, dem nichts anderes gesagt wurde
+[mein_dorf_baeckerei]                   # Name wie in stores.toml
+	punkt = "laden_baeckerei"           # Punkt des Standes in der Karte (Klasse Punkt)
+	von = 8                             # geöffnet ab (volle Stunde)
+	bis = 18                            # bis einschließlich (18 = bis 18:59)
+	abwesend = "mein_dorf_weg_baeckerin"   # optional: Merker; solange er gilt, ist der Laden zu
+
+# 2) spieldaten\stores.toml: die Waren (Format des Spiels).
+# [mein_dorf_baeckerei]
+# 	name = "Bäckerei"
+# 	[[mein_dorf_baeckerei.categories]]
+# 		icon = "spr_ui_store_category_icon_ingredients"
+# 		constant_stock = ["mein_dorf_apfelkuchen", "sugar"]
+# 	[[mein_dorf_baeckerei.categories]]
+# 		icon = "spr_ui_store_category_icon_seeds"
+# 		target_selections = 2                      # zwei zufällige pro Tag aus dieser Liste (gleich bei beiden Spielenden)
+# 		random_stock = ["seed_turnip", "seed_potato", "seed_cabbage"]
+# 	[[mein_dorf_baeckerei.categories]]
+# 		icon = "spr_ui_store_category_icon_cooking_recipes"
+# 		constant_stock = [{ recipe_scroll = "mein_dorf_apfelkuchen" }]      # Rezeptrolle

@@ -2727,3 +2727,9 @@ sofort (nur kalt), `mute true|false|<Liste>` schaltet das Anheizen aller oder ei
   füllt, b ändert Platz 1, b geht weg, a ändert Platz 2, b kommt zurück).
 - Erwartet: jeder Fall bei der anderen Seite unter 3 s, `grid_unmarked` 0 auf beiden Seiten.
 - Ergebnis 09.12.2026: grün (Tapete 334 ms, Tisch 850/2165 ms, CA17 117–218 ms). Die Interaktion mit dem Tisch nimmt nichts ab; Abnehmen = Aufheben.
+
+## Dorfbewohner-Name bei Maus (12.12.2026)
+
+- Schritte (ein Spiel, Solo): Spiel a starten, Ort 84 (`mp_lab_goto 84`), `mp_lab_stand 147 117`, `mp_lab_npc_near elsie 40 -10` und `mp_lab_npc_near march -50 -10` (stehen still). `tools/lab.sh move a <sx> <sy>` auf die Bildschirmstelle aus `mp_lab_npc_screen` (sx, sy), `lab.sh shot a`. Dann Maus auf leeren Boden, dann Escape (Menü) bei Maus auf der Figur.
+- Erwartet: Schild mit dem Namen nur bei Maus auf der Figur (`tag` true), weder auf leerem Boden noch bei offenem Menü. Im Koop zusätzlich: Maus auf Partnerin und Dorfbewohner übereinander, nur das Schild der Partnerin.
+- Ergebnis 12.12.2026 (Labor 10, Solo): grün, siehe `runs/2026-12-11-names559.md`; Koop-Vorrang offen.

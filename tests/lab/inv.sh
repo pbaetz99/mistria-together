@@ -116,6 +116,9 @@ farm_both
 n0="$(snapshots)"; mm b mp_lab_role off >/dev/null; sleep 3; mm b mp_lab_role join >/dev/null
 for _ in $(seq 20); do sleep 2; [[ ! -e "$(FOM b)/momi_mp/mp_apply_world" ]] && (($(snapshots) > n0)) && break; done
 sleep 4
+# Rolle off auf einem Gast-Stand zeigt seit 5.5.11 den Hinweis "This is <Host>'s co-op farm" (MpTitle.gml mt_guest_off_tick); er bleibt nach dem
+# Wiederbeitritt offen und schluckt Tasten. "Back" schließt ihn, mt_guest_leave lässt sie drin (verbunden, Kopie da).
+mm b mp_lab_popup no >/dev/null; sleep 1
 n1=$(($(snapshots) - n0)); adopted="$(mm b mp_lab_session | jq -r .adopted)"
 if ((n1 == 1)) && [[ "$adopted" == true && ! -e "$(FOM b)/momi_mp/mp_apply_world" ]]; then res PASS I9-K2 "Weltkopie genau einmal angekommen und angewendet"; else res FAIL I9-K2 "Weltkopien=$n1 adopted=$adopted apply-Datei=$([[ -e "$(FOM b)/momi_mp/mp_apply_world" ]] && echo da || echo weg)"; fi
 # K3: Laufen: b geht, ihre Spur bei a wandert
@@ -140,7 +143,8 @@ clear_dialogs; farm_both
 
 # I4 INV-SOLO: ohne Rolle läuft kein Job der Sitzung (MpBoot.gml: nach f_role kehrt mt_frame zurück); ein Speichern in der Zeit übt den Haken save.game_saving ohne Rolle.
 # (Die Beidatei schreibt der Haken auch in Solo, mit "keine Figuren": MpFarmhand.gml:989, Absicht; sie ist darum kein Solo-Kriterium.)
-mm a mp_lab_role off >/dev/null; mm b mp_lab_role off >/dev/null; sleep 3
+# b zuerst: geht der Host vor ihr aus der Sitzung, hört sie sein Tschüss und muss seit 5.5.11 zum Titel (Gast-Stand nur mit Host)
+mm b mp_lab_role off >/dev/null; sleep 3; mm a mp_lab_role off >/dev/null; sleep 3
 mm a mp_lab_prof on >/dev/null; mm b mp_lab_prof on >/dev/null
 ow0="$(stat -c %Y "$(FOM b)/momi_mp/out.json" 2>/dev/null || echo 0)"
 mm a mp_lab_save_here >/dev/null
@@ -154,6 +158,7 @@ else res FAIL I4-SOLO "a=[$va] b=[$vb], out.json $ow0 -> $ow1, Rollen a=$rolea b
 mm a mp_lab_prof off >/dev/null; mm b mp_lab_prof off >/dev/null
 mm a mp_lab_role host >/dev/null; mm b mp_lab_role join >/dev/null
 wait_connected 40 || res FAIL I4-SOLO-ZURUECK "nach dem Solo-Fall nicht wieder verbunden"
+mm b mp_lab_popup no >/dev/null; sleep 1 # der Gast-Hinweis aus der Rolle off (siehe K2), erst nach dem Wiederverbinden schließen: sonst geht sie zum Titel
 
 # Beidatei für INV-NOMOD: Schalter farmhand an, Stand speichern (Hook save.game_saving schreibt sie neben den Stand); gezählt werden nur Dateien,
 # die dieses Speichern angelegt hat (neuer als der Zeitstempel), danach der Schalter wieder aus (er steht sonst dauerhaft in der Konfiguration des Labors)

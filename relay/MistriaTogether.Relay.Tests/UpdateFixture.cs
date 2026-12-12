@@ -115,6 +115,8 @@ sealed class FakeMomi : IMomiRunner
     public bool Ready = true;
     public string? DownloadResult, RunResult;
     public int Downloads, Runs;
+    public BundleMomi? RanWith;
+    public string? RanIn;
     public Action<string>? OnRun;
     public bool IsReady(BundleMomi momi) => Ready;
 
@@ -129,6 +131,7 @@ sealed class FakeMomi : IMomiRunner
     public Task<string?> RunAsync(BundleMomi momi, string gameDir, string logFile, CancellationToken ct)
     {
         Runs++;
+        (RanWith, RanIn) = (momi, gameDir);
         OnRun?.Invoke(gameDir);
         return Task.FromResult(RunResult);
     }

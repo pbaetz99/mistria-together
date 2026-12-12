@@ -12,7 +12,7 @@ GAME="${MISTRIA_GAME:-$HOME/.cache/mistria-lab/home/.local/share/Steam/steamapps
 PORT="${MISTRIA_LAB_PORT:-7778}"
 RELAY="${MISTRIA_RELAY:-$(cd "$(dirname "$0")/.." && pwd)/relay/MistriaTogether.Relay/bin/Release/net10.0/mt-relay}"
 REAL_SETTINGS="$HOME/.local/share/FieldsOfMistria/settings.json"
-W=1920 H=1080
+W=${LAB_W:-1920} H=${LAB_H:-1080}  # LAB_W/LAB_H: other screen shapes (title art at 32:9)
 
 cmd="${1:?start|stop|shot|key|click|type|move|log|relay|win}"
 inst="${2:?Instanz a oder b}"

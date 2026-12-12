@@ -1,0 +1,33 @@
+# Kit format 1: doors (mod/gml/MpExtTueren.gml). One table per door. A door is a point of a location plus a destination location; with bild_zu it also has a body
+# (a gate you can use), without it it is only a way through (the frame is in the map).
+#   ort, punkt   location and trellis point the door hangs at (a point of an own map or of a game map)      dx, dy  px offset from the point
+#   ziel         the location it leads to                       richtung  how she faces on arrival: up down left right
+#   breite, hoehe  size of the way through in 16-px steps       ankunft   where she is put when she comes back: rechts links oben unten
+#   sichtbar, offen  conditions (mod/gml/MpExt.gml): the door exists / the way is open (default: always)
+#   bild_zu, bild_offen, text_zu, beschriftung   body: sprite shut / open, the notice when used shut, the interaction label
+[tor]
+	ort = "town"
+	punkt = "north_west_routine_entrance"
+	dx = 0
+	dy = -40
+	ziel = "zz_mt_dorf"
+	richtung = "right"
+	ankunft = "rechts"
+	breite = 2
+	hoehe = 2
+	offen = { fakt = "mt_s1_gate_open" }
+	bild_zu = "spr_prop_lumber_plank_horizontal_medium_spring"
+	bild_offen = "spr_decor_moon_gate_v1_spring"
+	text_zu = "Placeholder: The road is closed. Planks block the gate."
+	beschriftung = "Gate (placeholder)"
+
+[haus]
+	ort = "zz_mt_dorf"
+	punkt = "laden_haus"
+	dx = 0
+	dy = 40
+	ziel = "zz_mt_dorf_laden"
+	richtung = "up"
+	ankunft = "unten"
+	breite = 2
+	hoehe = 1

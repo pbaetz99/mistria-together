@@ -56,8 +56,12 @@ function mt_config_ensure_loaded() {
     // next write. Missing = the default of a new host (villagers on since the stress test of 07.12.2026, scene_solo on, E15); only a saved false switches off.
     var _rules = mt_rules_from_config(_src);
 
+    // Key ext_test: the extension (MpExt.gml) is a proof of work and stays off unless the player turns it on; the host decides.
+    var _ext_test = _src[$ "ext_test"];
+    if (typeof(_ext_test) != "bool") { _ext_test = false; }
+
     var _diag = _src[$ "diag_reports"];
-    if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); config key only, no menu row
+    if (typeof(_diag) != "bool") { _diag = true; } // debug reports to the relay (MpDiag.gml); default on, Co-op menu row "Send diagnostic reports"
 
     var _grid_hooks = _src[$ "grid_hooks"];
     if (typeof(_grid_hooks) != "bool") { _grid_hooks = true; } // grid scan only after a hook, cross-check every 10 s and on leaving a room (S24a, MpMutations.gml); false = the old 30-frame net; config key only, no menu row
@@ -74,8 +78,12 @@ function mt_config_ensure_loaded() {
     var _title_art = _src[$ "title_art"];
     if (typeof(_title_art) != "bool") { _title_art = !_lab; }
 
-    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, diag_reports: _diag, title_art: _title_art, crash_save: _crash_save, farmhand: _farmhand, grid_hooks: _grid_hooks };
-    mt_config_put_rules(_cfg, _rules);
+    // "What's new" window on the title (MpTitle.gml): on unless switched off; in the lab a missing key means off (like title_art).
+    var _news_popup = _src[$ "news_popup"];
+    if (typeof(_news_popup) != "bool") { _news_popup = !_lab; }
+
+    var _cfg = { host_ip: _ip, port: _port, join_code: _code, sync_world: _sync_world, sync_interval: _sync_interval, steam2: _steam, show_status: _show_status, ext_test: _ext_test, diag_reports: _diag, title_art: _title_art, news_popup: _news_popup, crash_save: _crash_save, farmhand: _farmhand, grid_hooks: _grid_hooks };
+    mt_config_put_rules(_cfg, _rules); // npc_sync3, chests_anywhere and the other rules under their own keys (MpLobby.gml)
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _cfg);
 
     var _iid    = "";
@@ -94,11 +102,13 @@ function mt_config_ensure_loaded() {
     _rt.sync_world    = _sync_world;
     _rt.sync_interval = _sync_interval;
     _rt.rules         = _rules;
+    _rt.ext_test      = _ext_test;
     _rt.diag_reports  = _diag;
     _rt.crash_save    = _crash_save;
     _rt.farmhand      = _farmhand;
     _rt.grid_hooks    = _grid_hooks;
     _rt.title_art     = _title_art;
+    _rt.news_popup    = _news_popup;
     _rt.role          = "off";
     _rt.instance_id   = mt_sanitize_instance(_iid);
     // Same gate as the MMAPI debug agent (mmapi_debug.gml:169-170): only the test lab turns it on.
@@ -240,6 +250,11 @@ function mt_toggle_chat() { mt_rule_set("chat", !mt_rule("chat")); }
 function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
 function mt_npc_rule_paused() { return mt_role() == "join" && mt_rules_known() && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
 
+// Recipes and cosmetics for both (MpUnlocks.gml): the host's rule "unlocks" (config key share_unlocks, row in the Co-op tab), the
+// joiner follows it through the rule block; a host without the rule counts as on.
+function mt_rule_share_unlocks() { return mt_rule("unlocks") != false; }
+function mt_toggle_share_unlocks() { mt_rule_set("unlocks", !mt_rule_share_unlocks()); }
+
 // Custom title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
 function mt_title_art_enabled() {
     var _rt = __mt_runtime();
@@ -254,11 +269,56 @@ function mt_toggle_title_art() {
     mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
-// Diag reports on (config key diag_reports, default true): MpDiag.gml. No menu row.
+// New chests outside the vanilla rooms (MpChests.gml): the host's rule "chests" (config key chests_anywhere, row in the Co-op tab), the
+// joiner follows it through the rule block; a host without the rule counts as on.
+function mt_rule_chests_anywhere() { return mt_rule("chests") != false; }
+function mt_toggle_chests_anywhere() { mt_rule_set("chests", !mt_rule_chests_anywhere()); }
+
+
+// Extension (test) (MpExt.gml): off unless set (config key ext_test). Solo and the host decide; the joiner shows what the host's world says.
+function mt_ext_test_enabled() {
+    if (!mp_ext_pkg()) { return false; } // the data is the optional package MistriaTogetherExt; without it the switch is dead
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    if (_rt.role == "join") { return mp_ext_on(); }
+    return (_rt[$ "ext_test"] == true);
+}
+
+// Not for the joiner: the host's switch counts. The world fact follows within half a second (mp_ext_tick).
+function mt_toggle_ext_test() {
+    if (mt_role() == "join") { return; }
+    var _rt = __mt_runtime();
+    _rt.ext_test         = !mt_ext_test_enabled();
+    _rt.config.ext_test  = _rt.ext_test;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// Diag reports on (config key diag_reports, default true): MpDiag.gml; the relay reads it from the control file.
 function mt_diag_enabled() {
     var _rt = __mt_runtime();
     mt_config_ensure_loaded();
     return (_rt[$ "diag_reports"] != false);
+}
+
+function mt_toggle_diag() {
+    var _rt = __mt_runtime();
+    _rt.diag_reports        = !mt_diag_enabled();
+    _rt.config.diag_reports = _rt.diag_reports;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
+}
+
+// "What's new" window once per version (config key news_popup, MpTitle.gml); the Co-op menu row "What's new" stays either way.
+function mt_news_popup_enabled() {
+    var _rt = __mt_runtime();
+    mt_config_ensure_loaded();
+    return (_rt[$ "news_popup"] != false);
+}
+
+function mt_toggle_news_popup() {
+    var _rt = __mt_runtime();
+    _rt.news_popup        = !mt_news_popup_enabled();
+    _rt.config.news_popup = _rt.news_popup;
+    mmapi_config_write(MT_MOD, MT_CONFIG_VERSION, _rt.config);
 }
 
 function mt_apply_interval(_text) {
@@ -397,11 +457,21 @@ function mt_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
+    var _lbl = mt_sorter_save(); // MpSorter.gml: the chest names
+    if _lbl != undefined { _d.clabels = _lbl; }
+    if struct_names_count(global.mt_sortbox) > 0 { _d.csbox = global.mt_sortbox; } // MpSorter.gml: the sort chests
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     var _es = global[$ "mp_es_extra"]; // the emergency slot's own chests and scenes (MpCrashSave.gml), kept by every later save
     if (is_struct(_es) && _es.ident == mp_ich_save_ident()) { _d.emergency = _es; }
     mt_fht_side(_d); // her temporary save (temp, farm) or the host's figure files (fh), MpFarmhandTitle.gml
+    var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
+    var _host = (is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"]; // her guest save names its host for the title's notice (MpTitle.gml)
+    if (_d.adopted && is_string(_host)) { _d.host = _host; }
+    var _wid = (mt_role() == "join") ? mp_world_id() : "";
+    if (_wid == "") { _wid = global[$ "mp_guest_wid"] ?? ""; }
+    if (_d.adopted && _wid != "") { _d.wid = _wid; } // the host's farm this guest save holds: the title starts it only for him (MpSaves)
+    _d.hown = global.mp_hearts_migrate != true; // hearts per player: this save has its own (MpProgress.gml mp_prog_snap_hearts)
     return _d;
 }
 
@@ -419,11 +489,15 @@ function mt_modsave_load(_data) {
     // No "adopted" (file from 5.2.0-beta3.x or older): those restored a join save as adopted, so must we, or the
     // first join after the update replaces her own-farm backup with the host's world (MpMenu mt_hard_save).
     global.mp_world_adopted = mt_save_adopted(_data);
+    global.mp_guest_host = is_struct(_data) && is_string(_data[$ "host"]) ? _data.host : undefined;
+    global.mp_guest_wid  = is_struct(_data) && is_string(_data[$ "wid"]) ? _data.wid : undefined;
+    global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     // The sidecar is one file per farm: the emergency slot has its own chests and scenes inside it (MpCrashSave.gml).
     var _es = is_struct(_data) ? _data[$ "emergency"] : undefined;
     global.mp_es_extra = is_struct(_es) ? _es : undefined;
     mp_ich_load(_data); // MpChests.gml
+    mt_sorter_load(_data); // MpSorter.gml
     mp_scene_due_load(_data); // MpIntro.gml
     mt_fht_side_load(_data); // MpFarmhandTitle.gml
     if (is_struct(_es) && mp_is_emergency_path(instance_exists(Game) ? Game.last_serde_path : undefined)) {
@@ -962,6 +1036,9 @@ function mt_open_category() {
     var _role = mt_role();
 
     _menu.element(ANCHOR.wrap_for_local(mt_str("subtitle")), MT_NOTE_ROW, false);
+    if (mt_changelog_text() != undefined) {
+        _menu.element(ANCHOR.wrap_for_local(mt_str("news_menu")), MT_ROW, true).set_tap_callback(mt_changelog_open, []);
+    }
     mt_status_row(_menu);
     if _role != "off" { mt_status_row(_menu, "row_bond", mp_bond_text, MT_BOND_ROW); }
     mt_role_row(_menu);
@@ -984,15 +1061,24 @@ function mt_open_category() {
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_invite_friend")), MT_ROW, true).set_tap_callback(mp_invite_open, []);
     }
     if (_role != "off")  { mt_checkbox_row(_menu, "row_show_status", mt_indicator_enabled, mt_toggle_indicator); }
+    // Also while playing solo; the joiner sees the host's choice and cannot change it.
+    // Greyed out with a hint while the package is not installed (MpExt.gml mp_ext_pkg).
+    var _ext_pkg = mp_ext_pkg();
+    mt_checkbox_row(_menu, "row_ext_test", mt_ext_test_enabled, mt_toggle_ext_test, _ext_pkg && _role != "join");
+    _menu.element(ANCHOR.wrap_for_local(mt_str(!_ext_pkg ? "note_ext_test_missing" : (_role == "join") ? "note_ext_test_join" : "note_ext_test")), MT_NOTE_ROW, false);
     if (_role != "off")  {
         // Farm rules: the host's choice, the joiner sees his value (locked row and a note that says so, not only the faded look).
         mt_checkbox_row(_menu, "row_npc_sync", mt_rule_npc, mt_toggle_npc_sync, _role == "host");
         _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : (mt_npc_rule_paused() ? "note_npc_sync_paused" : "note_npc_sync_join"))), MT_NOTE_ROW, false);
         mt_checkbox_row(_menu, "row_scene_solo", mt_rule_scene_solo, mt_toggle_scene_solo, _role == "host");
-        _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_scene_solo" : "lobby_rules_locked")), MT_NOTE_ROW, false);
+        if (_role == "host") { _menu.element(ANCHOR.wrap_for_local(mt_str("note_scene_solo")), MT_NOTE_ROW, false); } // the joiner's note follows the block
         mt_checkbox_row(_menu, "row_chat", mt_rule_chat, mt_toggle_chat, _role == "host"); // MpChat.gml
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_chat_send")), MT_ROW, true).set_tap_callback(mt_chat_open, []);
+        mt_checkbox_row(_menu, "row_chests_anywhere", mt_rule_chests_anywhere, mt_toggle_chests_anywhere, _role == "host");
+        mt_checkbox_row(_menu, "row_share_unlocks", mt_rule_share_unlocks, mt_toggle_share_unlocks, _role == "host");
     }
+    // Under every host rule row (the joiner's rows are locked); a later host rule (chests anywhere) goes inside the block above.
+    if (_role == "join") { _menu.element(ANCHOR.wrap_for_local(mt_str("lobby_rules_locked")), MT_NOTE_ROW, false); }
     if (_role != "host") {
         _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);
     }
@@ -1002,6 +1088,9 @@ function mt_open_category() {
     mt_interval_row(_menu);
     mt_checkbox_row(_menu, "row_title_art", mt_title_art_enabled, mt_toggle_title_art);
     _menu.element(ANCHOR.wrap_for_local(mt_str("note_title_art")), MT_NOTE_ROW, false);
+    mt_checkbox_row(_menu, "row_news_popup", mt_news_popup_enabled, mt_toggle_news_popup);
+    mt_checkbox_row(_menu, "row_diag", mt_diag_enabled, mt_toggle_diag);
+    _menu.element(ANCHOR.wrap_for_local(mt_str("note_diag")), MT_NOTE_ROW, false);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
     if (_rt.lab) {
         mt_instance_row(_menu);
@@ -1045,10 +1134,15 @@ function mt_on_menu_opened(_ctx) {
     if (_ctx[$ "kind"] == Menu.Title) {
         global.mp_last_state = undefined;
         global.mp_world_adopted = false; // every load sets it again from its sidecar; New Game fires no game_loaded
+        global.mp_guest_host = undefined;
+        global.mp_guest_wid  = undefined;
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
+        mp_pet_feed_load(undefined); // feed receipts belong to the save; New Game fires no game_loaded
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded
         mt_fh_reset(); // the figure store belongs to the save that was running (MpFarmhand.gml)
         mt_fht_reset(); // her temporary save and the creation fill too (MpFarmhandTitle.gml)
+        global.mp_hearts_migrate = false; // a new farmhand starts with her own hearts; a load sets it from its sidecar
+        global.mp_hearts_last = undefined; // another save, maybe another partner (MpProgress.gml mp_hearts_own)
         global.mp_fade = undefined; // the game was torn down, its fader and load sequence are new
         mp_qhold_release(); // the frame does not run on the title: a held quest-area scene would keep its target at -7777 for the next save
         // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or
@@ -1057,6 +1151,7 @@ function mt_on_menu_opened(_ctx) {
         mt_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
+    if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_opened(_ctx[$ "menu"]); return; } // villager proposal: one wedding day, MpMarriage.gml
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] == Menu.Load) { mt_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml
     if (_ctx[$ "kind"] == Menu.Customization) { mt_farm_lock_attach(_ctx[$ "menu"]); return; } // the host's farm name, MpSaves.gml
@@ -1086,6 +1181,7 @@ function mt_on_menu_opened(_ctx) {
 function mt_on_menu_closed(_ctx) {
     if (!is_struct(_ctx)) { return; }
     mp_hook_menu_closed(_ctx); // MpHooks.gml: marks what the closed menu may have changed
+    if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_closed(); return; }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
     var _rt = __mt_runtime();
     _rt.menu = undefined;
@@ -1093,6 +1189,8 @@ function mt_on_menu_closed(_ctx) {
 
 function mt_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
+    var _ext = mp_extd_text(_ctx[$ "key"]); // extension door label (MpExtTueren.gml)
+    if (_ext != undefined) { return _ext; }
     if (_ctx[$ "key"] == "misc_local/mp_bed_wait")        { return mt_str("bed_wait"); }
     if (_ctx[$ "key"] == "misc_local/mp_bed_waiting")     { return mt_tr("bed_waiting", [mt_partner_name()]); }
     if (_ctx[$ "key"] == "misc_local/mp_ask_out")         { return mt_str("ask_out"); }

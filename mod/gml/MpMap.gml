@@ -11,6 +11,9 @@
 // per map page (select_location frees the hubs on every page change) from goals read once when the map opens, so nothing
 // is allocated per frame. The tab of another page that holds a quest goal is tinted gold. Quests without a place (gather,
 // deliver, "manual" stages) get no pin, and a scene in an open outdoor area only tints its tab; nothing is guessed. These pins work in Solo too; only her marker needs a partner.
+// The game's own icons (villagers, the player, the pet, the children) get a name plate on mouse-over too, found by their sprite (the
+// game's icons carry no name); a villager not met yet shares one question-mark sprite and stays unnamed. The game has no pad cursor, so
+// there is no pad hover (her marker shows its plate always on a pad). In a co-op session only, like her marker.
 // Nothing runs outside the map menu.
 
 #macro MP_MAP_SLOT 11 // px: one icon slot of a hub (MapMenu.gml:201)
@@ -19,10 +22,12 @@
 
 // ui.menu_opened for Menu.Map: one watcher node on the map's grid; it lives and dies with the menu.
 function mp_map_on_opened(_menu) {
+    try { mp_wayb_map_links(_menu); } catch (_e) { show_debug_message("[MT] map links not set: " + string(_e)); } // pages of the extension, also in Solo
     if !is_struct(_menu) || _menu[$ "grid"] == undefined || _menu[$ "find_hub_for"] == undefined { return; }
     try {
+        var _coop = mt_role() != "off"; // the name plates of the game's icons only in a co-op session; pins and goal tint in Solo too
         ANCHOR.positional(_menu.grid).set_think_callback(mp_map_think, [_menu, { marker: undefined, plate: undefined, hub_node: undefined, tab_icon: undefined, tab_page: -1, shown: false, failed: false, pos: new LocationPosition(-1, Vec2(0, 0)),
-            items: mp_map_items(), pins: [], pins_gen: undefined, pins_failed: false }]);
+            items: mp_map_items(), pins: [], pins_gen: undefined, pins_failed: false, names: _coop ? mp_map_names() : {}, hover: undefined, hover_failed: !_coop }]);
     } catch (_e) {
         show_debug_message("[MT] map marker not installed: " + string(_e));
     }
@@ -158,6 +163,7 @@ function mp_map_tab_tint(_menu, _st, _p) {
 // so the map does not keep showing her at a stale hub.
 function mp_map_think(_menu, _st) {
     mp_map_pins_think(_menu, _st);
+    mp_map_hover_think(_menu, _st);
     if _st.failed { return; }
     try {
         var _p = mp_map_partner();
@@ -247,6 +253,28 @@ function mp_map_items() {
     return _out;
 }
 
+// ---- Names of the game's icons ----------------------------------------------------------------------------------------
+
+// The text of every icon the game puts on the map, by its sprite (string key), read once when the map opens. Villagers: only those
+// unlocked and met, as the game draws them (MapMenu.gml:98-107, 205-216).
+function mp_map_names() {
+    var _out = {};
+    try {
+        for (var _i = 0; _i < NpcId.LEN; _i++) {
+            try { if npc_is_unlocked(_i) && NPCS[_i].has_met() { _out[$ string(get_small_npc_icon(_i))] = local_get(NPC_PROTOTYPES[_i].name); } } catch (_e) { show_debug_message("[MT] map name skipped: " + string(_e)); }
+        }
+        _out[$ string(spr_ui_generic_icon_npc_small_player)] = string(ARI.name);
+        if PET.unlocked() { _out[$ string(PET_PROTOTYPE.variants.get(PET.variant).map_icon)] = string(PET.name); }
+        for (var _c = 0; _c < array_length(ARI.children); _c++) {
+            var _kid = ARI.children[_c];
+            if _kid != undefined { _out[$ string(_kid.get_small_icon())] = string(_kid.name); }
+        }
+    } catch (_e2) {
+        show_debug_message("[MT] map names incomplete: " + string(_e2));
+    }
+    return _out;
+}
+
 function mp_map_pin_free_all(_st) {
     for (var _i = 0; _i < array_length(_st.pins); _i++) {
         var _n = _st.pins[_i].node;
@@ -327,5 +355,46 @@ function mp_map_pins_think(_menu, _st) {
         _st.pins_failed = true;
         show_debug_message("[MT] map pins failed: " + string(_e));
         try { mp_map_pin_free_all(_st); } catch (_e2) { show_debug_message("[MT] map pins not freed: " + string(_e2)); }
+    }
+}
+
+function mp_map_hover_free(_st) {
+    var _h = _st.hover;
+    _st.hover = undefined;
+    if _h != undefined && !_h.plate.marked_for_death { ANCHOR.free_node(_h.plate); }
+}
+
+// The game's icon of the shown page under the mouse that has a name, or undefined. Her marker and our pins (tagged mt_map) have their own plates.
+function mp_map_icon_under_mouse(_menu, _st) {
+    var _hubs = MAP_HUBS[_menu.selected_location_id];
+    for (var _h = 0; _h < array_length(_hubs); _h++) {
+        var _node = _hubs[_h].node;
+        if _node == undefined { continue; }
+        for (var _k = 0; _k < array_length(_node.children); _k++) {
+            var _c = _node.children[_k];
+            if _c.marked_for_death || _c == _st.marker || _c.board_get("mt_map") != undefined { continue; }
+            if _st.names[$ string(_c.get_sprite())] != undefined && ANCHOR.point_in_node(_c, MOUSE_GUI_X, MOUSE_GUI_Y) { return _c; }
+        }
+    }
+    return undefined;
+}
+
+// Every frame: one plate on the named icon under the mouse; built when the mouse arrives, freed when it leaves (or the page changed).
+// Its own error stop, like the pins.
+function mp_map_hover_think(_menu, _st) {
+    if _st.hover_failed { return; }
+    try {
+        if ON_GAMEPAD { mp_map_hover_free(_st); return; }
+        var _h = _st.hover;
+        if _h != undefined && !_h.icon.marked_for_death && !_h.icon.freed && !_h.plate.marked_for_death && ANCHOR.point_in_node(_h.icon, MOUSE_GUI_X, MOUSE_GUI_Y) { return; }
+        mp_map_hover_free(_st);
+        var _icon = mp_map_icon_under_mouse(_menu, _st);
+        if _icon == undefined { return; }
+        _st.hover = { icon: _icon, plate: mp_map_plate(_icon, string_copy(_st.names[$ string(_icon.get_sprite())], 1, MP_NAMETAG_MAX_CHARS)) };
+        _st.hover.plate.set_enabled(true);
+    } catch (_e) {
+        _st.hover_failed = true;
+        show_debug_message("[MT] map hover failed: " + string(_e));
+        try { mp_map_hover_free(_st); } catch (_e2) { show_debug_message("[MT] map hover not freed: " + string(_e2)); }
     }
 }

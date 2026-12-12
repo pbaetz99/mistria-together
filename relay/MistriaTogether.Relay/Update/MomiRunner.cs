@@ -20,7 +20,7 @@ public interface IMomiRunner
 public static partial class MomiLog
 {
     /// <summary>Test-MomiLog of Common.ps1, line for line: null when MOMI built the mod into the right game folder.</summary>
-    public static string? Check(string text, string gameDir)
+    public static string? Check(string text, string gameDir, bool withExt = false)
     {
         static string Norm(string path) => path.Trim().TrimEnd('\\', '/').Replace('/', '\\');
         var m = GuessedLocation().Match(text);
@@ -34,7 +34,21 @@ public static partial class MomiLog
             return m.Success ? "MOMI reports no successful compile gate"
                 : $"MOMI did not find the game (no Guessed Location, no compile gate): it only looks in the usual Steam folders, not in {gameDir}";
         }
-        // MOMI skips a mod that does not compile and still prints "compile gate: OK", then "0 mod(s) installed, 1 skipped".
+        // MOMI skips a mod that does not compile and still prints "compile gate: OK". Judged per mod: only OUR mods count,
+        // a skipped foreign mod of the player is no failure. The total must still say that something was installed.
+        var skipped = SkippedIds(text);
+        var installing = InstallingNames(text);
+        if (skipped.Count > 0 || installing.Count > 0)
+        {
+            if (skipped.Exists(IsOurId))
+                return "MOMI skipped the mod (it does not compile with this game version)";
+            if (!installing.Contains("Multiplayer"))
+                return "MOMI reports no installed mods: no line for our mod";
+            if (withExt && !installing.Contains("MistriaTogetherExt"))
+                return "MOMI reports no installed mods: no line for the extension package";
+            return AboveZero(ModCount().Match(text).Groups[1].Value) ? null : "MOMI reports no installed mods";
+        }
+        // No per-mod lines at all: fall back to the totals.
         var count = ModCount().Match(text);
         if (AboveZero(count.Groups[2].Value))
             return "MOMI skipped the mod (it does not compile with this game version)";
@@ -42,6 +56,12 @@ public static partial class MomiLog
             return "MOMI reports no installed mods";
         return null;
     }
+
+    static bool IsOurId(string id) => id.StartsWith("mistria_together.", StringComparison.OrdinalIgnoreCase);
+
+    static List<string> SkippedIds(string text) => SkippedMod().Matches(text).Select(m => m.Groups[1].Value).ToList();
+
+    static HashSet<string> InstallingNames(string text) => InstallingMod().Matches(text).Select(m => m.Groups[1].Value).ToHashSet();
 
     static bool AboveZero(string digits) => digits.TrimStart('0').Length > 0;
 
@@ -51,6 +71,12 @@ public static partial class MomiLog
     // STATUS_DLL_NOT_FOUND: the game's VCRUNTIME140.dll is missing (Steam installs it on the first start of the game).
     [GeneratedRegex(@"-1073741515|0xC0000135", RegexOptions.IgnoreCase)]
     private static partial Regex MissingRuntime();
+
+    [GeneratedRegex(@"skipped mod '([^']+)'")]
+    private static partial Regex SkippedMod();
+
+    [GeneratedRegex(@"^\s*Installing (\S+) ", RegexOptions.Multiline)]
+    private static partial Regex InstallingMod();
 
     [GeneratedRegex(@"(\d+) mod\(s\) installed(?:, (\d+) skipped)?")]
     private static partial Regex ModCount();
@@ -184,7 +210,7 @@ public sealed class MomiRunner(string momiDir, HttpMessageHandler? handler = nul
         string text;
         lock (output)
             text = output.ToString();
-        return MomiLog.Check(text, gameDir);
+        return MomiLog.Check(text, gameDir, Directory.Exists(Path.Combine(gameDir, "mods", "MistriaTogetherExt")));
     }
 
     static void Save(string path, StringBuilder text)

@@ -1,0 +1,7 @@
+[zz_mt_road]
+	location_id = "zz_mt_dorf"
+	requirements.world_fact_is.mt_s1_road_fixed = true
+	collision_edit = { name = "Road_Fixed", replacement_area = [20,32,29,39] }
+	layer_additions = ["Level_0_Floor_D_details_Road_Fixed"]
+	layer_removals = ["Level_0_Floor_D_details_Road_Broken"]
+

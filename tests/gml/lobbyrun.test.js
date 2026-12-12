@@ -34,7 +34,7 @@ test('the joiner takes the rules of the host block, only as far as they are vali
     const env = game('join');
     env.g.global.mp_partner = partner(hostBlock({ npc: false, scene_solo: 'yes', admin: true }));
     env.g.mt_lobby_run_peer();
-    assert.deepEqual(rulesOf(env), { npc: false, join: 'code', scene_solo: false, chat: false });
+    assert.deepEqual(rulesOf(env), { npc: false, join: 'code', scene_solo: false, chat: false, chests: true, unlocks: true });
 });
 
 test('a host without a block leaves the joiner with no rules read (mt_rule then gives the defaults)', () => {
@@ -88,7 +88,7 @@ test('the head of a world copy: only a joiner takes its rules, and only from the
     assert.equal(env.g.global.mp_rules, undefined); // a host ignores it
     const j = game('join');
     j.g.mt_lobby_run_head_apply({ rules: { npc: false, scene_solo: true }, sid: SID });
-    assert.deepEqual(rulesOf(j), { npc: false, join: 'code', scene_solo: true, chat: false }); // before her first tick: no lobby id yet
+    assert.deepEqual(rulesOf(j), { npc: false, join: 'code', scene_solo: true, chat: false, chests: true, unlocks: true }); // before her first tick: no lobby id yet
     j.g.global.mp_partner = partner(hostBlock({ npc: true, scene_solo: false }, { sid: SID }));
     j.g.mt_lobby_run_peer();
     j.g.mt_lobby_run_head_apply({ rules: { npc: false, scene_solo: true }, sid: SID - 1000 }); // an older copy
@@ -101,7 +101,7 @@ test('the head of a world copy: only a joiner takes its rules, and only from the
 
 test('the head carries the host rules and the lobby id; the lab switch leaves it out', () => {
     const env = game('host', { npc: false, join: 'code', scene_solo: true });
-    assert.deepEqual(plain(env.g.mt_lobby_run_head()), { rules: { npc: false, join: 'code', scene_solo: true, chat: false }, sid: SID });
+    assert.deepEqual(plain(env.g.mt_lobby_run_head()), { rules: { npc: false, join: 'code', scene_solo: true, chat: false, chests: true, unlocks: true }, sid: SID });
     env.g.global.mp_lab_noblock = true;
     assert.equal(env.g.mt_lobby_run_head(), undefined);
 });

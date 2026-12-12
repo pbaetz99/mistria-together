@@ -1,0 +1,7 @@
+AP2 crash, host and joiner, 2026-12-08: both games closed with 'unrecoverable error: propery access on object without an instance'.
+Trigger: clock jump to 25:55 while standing in the test area; a vanilla night conversation of the quest giver started there (she is not in the area) and its script (Mist Std.gml:440) hit a missing object. Not a figure call.
+Rule: never run the day change (nextday) inside the test area; go to the farm first.
+runtime error: propery access on object without an instance
+VM backtrace:
+   0: assets/gml/scripts/GameplaySystems/Mist/Std.gml:440
+   1: <callback 0x5640070dc580>

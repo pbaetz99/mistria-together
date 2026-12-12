@@ -138,9 +138,15 @@ function mp_chests_guard(_c) {
     mp_grid_mark("place"); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
     mp_items_note_place(_c);
     var _m = _c.proto[$ "mp_chest"];
-    if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }
+    if _m == undefined || global.mp_chests_apply { return true; }
     var _g = _c.grid;
     if _g != GRID || !_g.is_setup { return true; }
+    // The prototypes stay patched (loading, the partner's chests); only a placement is judged by the host's current rule.
+    if mt_role() != "off" && !mt_rule_chests_anywhere() && !array_contains(_m.locs, _g.location_id) {
+        mp_chests_refuse();
+        return false;
+    }
+    if _c.stack_count > 0 { return true; }
     if mp_chests_blocked(_c, _m) {
         mp_chests_refuse();
         return false;
@@ -346,4 +352,37 @@ function mp_ich_snapshot_apply(_snap) {
             mp_ich_fill(_name, _g, is_array(_recs) ? _recs : []);
         } catch (_e) { show_debug_message("[MT] snapshot ichests " + _name + " failed: " + string(_e)); }
     }
+}
+
+// Chest lock, like Stardew (user 12.12.2026: items vanished while both had one chest open). Slot edits travel as whole slots (cslot,
+// MpMutations.gml), so two players filling one chest overwrote each other's slots. The open chest is already claimed with "cuse"
+// (MpSorter.gml mt_sorter_claim_tick, global.mt_claims); the shipping bin is claimed too. A chest the partner claims does not open
+// here, a hint comes instead. Both at once: the host keeps it, the joiner's menu closes. The claim ends with her "cuse" off (close,
+// another room), and at once when she is gone or stale (mp_read_state leaves mp_partner undefined then).
+
+// A player chest (mp_chests_is_chest) or the shipping bin: what the claim and the lock cover.
+function mp_chest_lock_kind(_proto) {
+    var _ic = is_struct(_proto) ? _proto[$ "interaction_chest"] : undefined;
+    return _ic != undefined && (_ic[$ "shipping_bin"] == true || mp_chests_is_chest(_proto));
+}
+
+// The partner is here and has _node open.
+function mp_chest_lock_busy(_node) {
+    return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
+}
+
+// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
+function mp_chest_lock_refuse(_node) {
+    if !mp_chest_lock_busy(_node) { return false; }
+    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
+    return true;
+}
+
+// Every frame after the claims (MpSorter.gml mt_sorter_tick): we both opened it at once and we are the joiner, so our menu closes.
+function mp_chest_lock_tick() {
+    if mt_role() != "join" { return; }
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(_m[$ "node"]) { return; } // the close takes a few frames: one close, one hint
+    _m.close();
+    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
 }

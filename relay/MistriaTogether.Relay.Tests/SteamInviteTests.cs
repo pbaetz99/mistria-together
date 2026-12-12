@@ -621,6 +621,32 @@ public sealed class SteamInviteTests
     }
 
     [Fact]
+    public async Task EveryWayInOnlyAsksTheGameAndJoinsNobodyUntilTheGameSaysJoin()
+    {
+        // Steam's overlay "Accept", "Join Game" in the friends list (both callback 337) and a cold start by Steam (launch line):
+        // each only writes the question for the game; the guest sends nothing to the host and no join starts on its own.
+        using var dir = new Scratch();
+        var w = new World();
+        w.Guest.LaunchLine = "-steam " + SteamInvite.Connect(Host, Token);
+        using var cts = new CancellationTokenSource();
+        var run = Listener(w.Guest, dir).RunAsync(cts.Token);
+        Assert.True(await WaitAsync(() => dir.Has(SteamInviteListener.FileName)));
+        w.Guest.RaiseJoinRequested(Host, SteamInvite.Connect(Host, Token));
+        w.Guest.RaiseJoinRequested(Host, SteamInvite.Connect(Host));
+        await Task.Delay(300);
+        await cts.CancelAsync();
+        await run;
+        Assert.DoesNotContain(w.Net.Wire, m => m.From == Guest);
+
+        await using var h = new AutoHarness();
+        var seq = 4242L;
+        await h.Write(new RelayControl { Mode = "off", Seq = 1, Steam = true, Invite = seq }, () => h.Waits == 1);
+        await h.Write(new RelayControl { Mode = "off", Seq = 2, Steam = true, Invite = seq }, null);
+        Assert.Empty(h.Invited);                                     // the number alone, without "join", joins nobody
+        Assert.Equal(0, h.Clients);
+    }
+
+    [Fact]
     public async Task StaleInvitationFileOfAnEarlierRunIsDroppedWhenTheWaitStarts()
     {
         using var dir = new Scratch();

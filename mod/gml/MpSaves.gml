@@ -46,11 +46,21 @@ function mt_saves_tagged(_tag) {
     return _out;
 }
 
-// Path of the joiner's start save (docs/PLAN-HOSTSAVE.md 6): her temporary save of the farm _farm, else her newest unmarked Co-op guest
-// save, else undefined. A temporary save of another farm never counts (MpFarmhandTitle.gml).
-function mt_saves_newest_guest(_farm = undefined) {
-    var _s = mt_fht_saves(_farm);
-    return (_s.temp != undefined) ? _s.temp.path : _s.guest;
+// Path of the joiner's Co-op guest save of the host's farm _wid (sidecar "wid", MpMenu mt_modsave_data), or of one saved before
+// 5.5.9 with his farm name _name and no other host name than _host (MpTitle.gml mt_guest_pick); undefined if none.
+function mt_saves_newest_guest(_wid, _name, _host) {
+    var _rows = [], _tags = [], _wids = [], _names = [], _hosts = [], _cache = {};
+    for (var _i = 0; _i < Setup.load_menu_data.count(); _i++) {
+        var _data = Setup.load_menu_data.get(_i);
+        array_push(_rows, _data);
+        array_push(_tags, mt_save_tag(_data, _cache));
+        var _d = _cache[$ mmapi_modsave_prefix(_data.path)];
+        array_push(_wids, is_struct(_d) ? string(_d[$ "wid"] ?? "") : "");
+        array_push(_names, mp_world_farm_name(_data[$ "farm_name"]) ?? "");
+        array_push(_hosts, is_struct(_d) ? string(_d[$ "host"] ?? "") : "");
+    }
+    var _pick = mt_guest_pick(_rows, _tags, _wids, _names, _hosts, _wid, _name, _host);
+    return (_pick == undefined) ? undefined : _pick.path;
 }
 
 // The Co-op flow's Load Game list for the host's Continue: the Load menu builds its rows from Setup.load_menu_data
@@ -65,16 +75,27 @@ function mt_saves_filter_on(_only) {
 }
 
 // A save deleted in the filtered list is gone from disk but still in the full one: those rows are dropped here.
+// Outside the joiner's Co-op flow the list then drops her Co-op guest saves again (MpTitle.gml mt_saves_visible).
 function mt_saves_filter_off() {
     var _rt  = __mt_runtime();
     var _all = _rt[$ "saves_all"];
-    if (_all == undefined) { return; }
-    _rt.saves_all = undefined;
-    var _list = List();
-    for (var _i = 0; _i < _all.count(); _i++) {
-        if (file_exists(_all.get(_i).path)) { _list.push(_all.get(_i)); }
+    if (_all != undefined) {
+        _rt.saves_all = undefined;
+        var _list = List();
+        for (var _i = 0; _i < _all.count(); _i++) {
+            if (file_exists(_all.get(_i).path)) { _list.push(_all.get(_i)); }
+        }
+        Setup.load_menu_data = _list;
     }
-    Setup.load_menu_data = _list;
+    var _f = _rt[$ "tflow"];
+    if (is_struct(_f) && _f.role == "join") { return; }
+    var _rows = [], _tags = [], _cache = {};
+    for (var _j = 0; _j < Setup.load_menu_data.count(); _j++) {
+        array_push(_rows, Setup.load_menu_data.get(_j));
+        array_push(_tags, mt_save_tag(_rows[_j], _cache));
+    }
+    var _keep = mt_saves_visible(_rows, _tags, false);
+    if (array_length(_keep) < array_length(_rows)) { mt_saves_filter_on(_keep); }
 }
 
 // Rows are scroller.root.children[i] in the order of Setup.load_menu_data (LoadMenu.gml:40-60). The tag hangs on the name

@@ -42,7 +42,7 @@ GRUND_UNBEKANNT = {  # Szenen ohne Spur in Daten und Code: warum das hier steht
                    "ein Gespraech (T2-Dateien liegen nicht in der Referenz)",
 }
 TURN_IN_RE = re.compile(r"_(?:pre_|post_)?turn_in$")
-GATE_MARKERS = ("MP_LOCAL_SCENES", "MP_SOLO_SCENES", "MP_OWN_SCENES", "when_sleeping", "manually_activated",
+GATE_MARKERS = ("MP_LOCAL_SCENES", "mp_scene_solo(", "MP_OWN_SCENES", "when_sleeping", "manually_activated",
                 "mp_scene_quest_hit", "end_of_day_status", "LocationId.Dungeon", '"seen"', '"go"', '"wait"')
 
 K_GEMEINSAM = "gemeinsam_wartet"   # Gate: startet auf beiden, sobald beide im Raum sind
@@ -209,6 +209,8 @@ def classify_scene(sid, c, links, lists, quest_scenes, run_only, date_scenes, du
     for name in ("MP_LOCAL_SCENES", "MP_SOLO_SCENES", "MP_OWN_SCENES"):
         if sid in lists[name]:
             return K_ALLEIN, "liste:" + name.lower()
+    if sid.endswith("_hearts"):  # mp_scene_solo: Herzen je Spielerin (5.5.8, mp_hearts_own), jede spielt ihre Herz-Szene allein
+        return K_ALLEIN, "herz_je_spielerin"
     if sid in DEBUG_SZENEN:
         return K_ALLEIN, "debug"
     if c.get("when_sleeping"):

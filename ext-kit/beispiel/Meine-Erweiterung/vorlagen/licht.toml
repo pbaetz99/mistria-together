@@ -1,0 +1,11 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: spieldaten\lights.toml. Das Licht selbst setzt du in Tiled als Lichtobjekt.
+# Was du änderst: Kennung (mit Vorwort), size. Die sprites sind Bilder des Spiels und bleiben so.
+# Typische Fehler:
+#   - Das Licht erscheint nicht: in Tiled fehlt das Lichtobjekt, oder die Kennung stimmt nicht.
+#   - Das Licht ist unsichtbar: Die Bilder (sprites) müssen Bilder des Spiels sein, Kennungen stehen im Katalog. Das Werkzeug prüft sie nicht.
+#
+# Licht in spieldaten\lights.toml. Gesetzt wird es in Tiled mit einem Lichtobjekt; die Bilder sind Bilder des Spiels.
+[mein_dorf_laterne]
+	sprites = ["spr_fx_light_circle_width_100_inner", "spr_fx_light_circle_width_100_middle", "spr_fx_light_circle_width_100_outer"]
+	size = 100

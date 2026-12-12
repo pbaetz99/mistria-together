@@ -1,0 +1,46 @@
+# Vorlage figuren.txt, ausgefuellt mit Scheibe 1 (Stand 08.12.2026). Ein Block je eigene Figur.
+# Ein Bild beschreibt sie nur, gemalt wird spaeter (Format: docs/ext-poc/FIGUREN-FORMAT.md).
+# Tagesablauf: Zeilen "ab <Stunde> Uhr: <Kartenpunkt>" (innen = Figur ist im Haus und nicht zu sehen). Weg: Zwischenpunkte.
+# Geschenke: liebt (+30 Herzpunkte), mag (+20), sonst +10, mag nicht +0; 10 Punkte = 1 Herz.
+# Wird zu fiddle/mt_ext/figuren.toml und stores.toml.
+
+# figur: bau
+Name: Site Lead (Bauleiterin)
+Beschreibung: Plant die Arbeit im Dorf und haelt die Mannschaft in Bewegung. Kurz angebunden, aber fair.
+Wo sie steht: am Dorfstand und am Platz, siehe Tagesablauf
+Gespraeche: mt_s1_bau_talk_h0, _h2, _h4; mt_s1_parcel_give
+Tagesablauf:
+- ab 6 Uhr: figur_bau_haus (innen)
+- ab 8 Uhr: figur_bau_stand
+- ab 12 Uhr: figur_bau_platz (Weg: weg_bau_1)
+- ab 17 Uhr: figur_bau_stand (Weg: weg_bau_1)
+- ab 21 Uhr: figur_bau_haus (innen)
+Geschenke: liebt Kupfererz (ore_copper); mag Holz (basic_wood); mag nicht Narzisse (daffodil)
+Laden: keiner
+
+# figur: kraemer
+Name: Grocer (Kraemerin)
+Beschreibung: Fuehrt den kleinen Laden des Dorfes und kocht gern Eintopf. Freundlich, redet viel.
+Wo sie steht: am Stand, mittags am Teich
+Gespraeche: mt_s1_kraemer_talk_h0, _h2, _h4; mt_s1_herbs_turn_in; Herzszene mt_s1_herz_kraemer (ab 2 Herzen)
+Tagesablauf:
+- ab 6 Uhr: figur_kraemer_haus (innen)
+- ab 9 Uhr: figur_kraemer_stand
+- ab 13 Uhr: figur_kraemer_teich
+- ab 18 Uhr: figur_kraemer_stand
+- ab 20 Uhr: figur_kraemer_haus (innen)
+Geschenke: liebt Tulpe (tulip); mag Narzisse (daffodil); mag nicht Stein (ore_stone)
+Laden: Kraut (zz_mt_kraut), Brot (zz_mt_brot), Zucker, wechselnde Saat (2 aus 4 je Tag), Rezeptrolle Eintopf (zz_mt_eintopf); geoeffnet, solange sie am Stand steht (9 bis 20 Uhr)
+
+# figur: aelteste
+Name: Elder (Aelteste)
+Beschreibung: Aelteste des Dorfes. Ruhig, vergibt die Aufgaben und ist am Questbrett zu finden.
+Wo sie steht: am Platz, nachmittags am Questbrett
+Gespraeche: mt_s1_aelteste_talk_h0, _h2, _h4; mt_s1_hello_offer; mt_s1_jobs_offer (nur wenn das Brett fehlt)
+Tagesablauf:
+- ab 7 Uhr: figur_aelteste_haus (innen)
+- ab 8 Uhr: figur_aelteste_platz
+- ab 13 Uhr: figur_aelteste_brett
+- ab 19 Uhr: figur_aelteste_haus (innen, Weg: weg_aelteste_1)
+Geschenke: liebt Narzisse (daffodil); mag Fasern (fiber); mag nicht Holz (basic_wood)
+Laden: keiner

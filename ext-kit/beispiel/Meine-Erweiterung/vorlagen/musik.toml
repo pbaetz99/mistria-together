@@ -1,0 +1,12 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: tabellen\musik.toml.
+# Was du änderst: Name der Regel, wenn (Bedingung), spur (Lied des Spiels aus ids\lieder.txt), ort.
+# Typische Fehler:
+#   - Es ist nichts zu hören: Die Regel wirkt nur im Dungeon. Draußen und drinnen nimmst du die Karteneigenschaft 'musik' in Tiled.
+#   - Das Lied wird nicht gespielt: Der Name muss genau so in spielinhalte\ids\lieder.txt oder in locations.toml des Spiels stehen. Das Werkzeug prüft ihn nicht.
+#
+# Musik nach Bedingung (tabellen\musik.toml). GRENZE: Das Spiel wertet diese Regel nur im Dungeon aus. Für Musik draußen schreibst du in Tiled bei der Karte die Eigenschaft 'musik'.
+[stimmung]
+	wenn = { fakt = "mein_dorf_fest" }
+	spur = "Music/Location Tracks/Bathhouse"
+	ort = "mein_dorf_wiese"
