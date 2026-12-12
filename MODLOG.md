@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Pause des Hosts friert die Joinerin nicht mehr ein (für 5.5.10)
+
+Nutzerwunsch (Quick Fix): „pause the game soll NICHT BEIDE freezen“. `mp_pause_wanted` gibt immer falsch zurück, die Joinerin bekommt die Menüpause des Hosts nicht mehr. Ein schon gehaltenes Flag wird weiter zurückgegeben (Tick und `mp_pause_release` unverändert). Die Uhr der Joinerin folgt weiter der des Hosts; steht sie in seinem Esc-Menü still, läuft auch bei ihr keine Zeit, sie kann sich aber bewegen. Offline grün, kein eigener Laborlauf.
+
 ## 12.12.2026 – Warten im Titel hält Steam wach (für 5.5.10)
 
 Live-Fund: Host wählt im Titel „Open my farm“ und wartet auf die Partnerin; nach 90 s meldet das Relay „The game is gone; letting go of Steam“, weil im Titel weder out.json noch mp_alive geschrieben wird (`mt_frame` läuft dort nicht, `mp_alive_tick` nur in der Welt). Fix: `mt_title_tick` schreibt `mp_alive` alle 10 s, solange eine Rolle gewählt ist oder Steam an ist. Offline 76 Tests, gmlcheck grün; Labor im Rahmen der 5.5.10-Abnahme.

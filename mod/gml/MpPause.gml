@@ -1,4 +1,4 @@
-// Pause in co-op. Rule: the host's Esc menu (the journal book: Esc, inventory, map) pauses the game for both; her own menus
+// Pause in co-op. Since 12.12.2026 (user): the host's Esc menu pauses only him (mp_pause_wanted is off). Before: it paused both; her own menus
 // pause nothing shared (her clock follows the host's, MpManager.gml, and nothing of hers is sent). The host sends `pz` in his state
 // while the book is open; the joiner sets the game's own menu pause while it is, so her world and her figure stop as in his
 // game, and the HUD dot says why ("pause", MpPresence.gml). Shops, chests and popups of the host pause only himself, as before.
@@ -33,6 +33,7 @@ function mp_pause_own_menu() {
 
 // The host is paused and she should stand still with him: connected, in the world, not in a scene, not at the end of the day.
 function mp_pause_wanted() {
+    return false; // user 12.12.2026: the host's pause must not freeze her too; the rest stays so a held flag is still given back
     if (mt_role() != "join" || !instance_exists(obj_ari) || !is_world_room(room())) { return false; }
     if (!mp_pause_host_says(global[$ "mp_partner"]) || mp_presence_state().cur != 1) { return false; }
     // Not while her world copy is still on its way (a frozen game would stall it), nor in the end-of-day sequence.
