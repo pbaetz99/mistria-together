@@ -850,9 +850,9 @@ function mt_new_code_row(_menu) {
 
 // The game's text box applies whatever is left in it on any close and blanks every key but Enter while it is open
 // (Anchor.gml:194-201), so a proposed code could not be declined: Esc, read in the frame, empties the box and closes it.
-function mt_text_popup(_title_key, _start, _callback, _args = []) {
+function mt_text_popup(_title_key, _start, _callback, _args = [], _width = 120) {
     var _rt = __mt_runtime();
-    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, 120, _callback, _args);
+    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, _width, _callback, _args); // _width: pixels, the box takes what fits
     _rt.tpopup_start = _start;
     _rt.tpopup_age = 0;
     return _rt.tpopup;

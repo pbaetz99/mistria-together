@@ -7,22 +7,15 @@ const path = require('node:path');
 const { load, plain } = require('./gml.js');
 
 const root = path.join(__dirname, '..', '..', 'mod', 'gml');
-const chat = load(path.join(root, 'MpChat.gml'), {
-    is_real: (v) => typeof v === 'number', is_array: Array.isArray, ord: (c) => c.codePointAt(0),
-    string_char_at: (s, i) => [...s][i - 1] ?? '', string_pos: (n, h) => h.indexOf(n) + 1,
-    string_copy: (s, i, n) => [...s].slice(i - 1, i - 1 + n).join(''), string_trim: (s) => s.trim(), string_lower: (s) => s.toLowerCase(),
-    array_delete: (a, i, n) => { a.splice(i, n); },
-});
-
 const g = load(path.join(root, 'MpSorter.gml'), {
     I32_MAX: 2147483647, MT_SORT_CLAIM_MS: 15000, MT_LABEL_MAX: 20,
     is_real: (v) => typeof v === 'number', is_string: (v) => typeof v === 'string', is_struct: (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
     min: Math.min, array_sort: (a, f) => { a.sort(f); }, array_create: (n, v) => Array(n).fill(v),
     string_alphanumeric_comparison: (a, b) => a.localeCompare(b, 'en', { numeric: true }),
     string_pos: (n, h) => h.indexOf(n) + 1, string_lower: (s) => s.toLowerCase(), string_trim: (s) => s.trim(),
-    mt_chat_bad: chat.mt_chat_bad, struct_remove: (s, k) => { delete s[k]; },
+    ord: (c) => c.codePointAt(0), string_char_at: (s, i) => [...s][i - 1] ?? '', struct_remove: (s, k) => { delete s[k]; },
 }, ['mt_sorter_cmp', 'mt_sorter_entries', 'mt_sorter_order', 'mt_sorter_apply', 'mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_claims_apply',
-    'mt_sorter_spread_into', 'mt_sorter_has', 'mt_sorter_labels_with', 'mt_sorter_labels_clean']);
+    'mt_sorter_spread_into', 'mt_sorter_has', 'mt_sorter_labels_with', 'mt_sorter_labels_clean', 'mt_sorter_char_ok', 'mt_sorter_label_bad']);
 
 // A slot, an inventory and an item as far as the sorter uses them (Inventory.gml, InventorySlot in the game).
 const MAX = 10;

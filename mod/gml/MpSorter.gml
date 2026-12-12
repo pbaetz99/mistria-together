@@ -136,6 +136,27 @@ function mt_sorter_labels_with(_labels, _key, _text) {
     return _out;
 }
 
+// A character the toast font draws (allow list, as the chat's, lab 08.12.2026): ASCII, Latin-1, Latin Extended-A, dashes, quotes, euro.
+function mt_sorter_char_ok(_c) {
+    if (_c >= 32 && _c <= 126) { return true; }
+    if (_c >= 160 && _c <= 383 && _c != 173) { return true; }
+    if (_c >= 8208 && _c <= 8230) { return true; }
+    return (_c == 8364);
+}
+
+// Why _s is not a name the box takes, "" when it is: "type", "empty", "long" or "char".
+function mt_sorter_label_bad(_s, _max) {
+    if (!is_string(_s)) { return "type"; }
+    var _n = string_length(_s);
+    if (_n > _max) { return "long"; }
+    if (string_trim(_s) == "") { return "empty"; }
+    if (string_pos("</", _s) > 0) { return "char"; } // the toast's text lookup turns any text with "</" into "MISSING" (lab 08.12.2026)
+    for (var _i = 1; _i <= _n; _i++) {
+        if (!mt_sorter_char_ok(ord(string_char_at(_s, _i)))) { return "char"; }
+    }
+    return "";
+}
+
 // Labels from a save or the host: only strings the name box would have taken.
 function mt_sorter_labels_clean(_raw) {
     var _out = {};
@@ -143,7 +164,7 @@ function mt_sorter_labels_clean(_raw) {
     var _ks = struct_get_names(_raw);
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _t = _raw[$ _ks[_i]];
-        if (is_string(_t) && mt_chat_bad(_t, MT_LABEL_MAX) == "") { _out[$ _ks[_i]] = _t; }
+        if (is_string(_t) && mt_sorter_label_bad(_t, MT_LABEL_MAX) == "") { _out[$ _ks[_i]] = _t; }
     }
     return _out;
 }
@@ -179,9 +200,9 @@ function mt_sorter_chest_toast_busy() {
     mt_sorter_toast(mt_tr("chest_busy", [mt_partner_name()]));
 }
 
-// What the grid scan has to find: slots changed in a chest (the same mark the closing chest menu sets, MpHooks.gml).
+// What the chest scan has to find: slots changed in chests of any room (the mark crafting from chests sets, MpHooks.gml; Solo: no-op).
 function mt_sorter_changed() {
-    if (mt_role() != "off") { mp_grid_mark("storage"); }
+    mp_hook_dirty("store");
 }
 
 // S1: the game's sort (it merges stacks), then our order.
@@ -231,7 +252,7 @@ function mt_sorter_ask_name(_m) {
 }
 
 function mt_sorter_label_done(_text, _args) {
-    if (_text != "" && mt_chat_bad(_text, MT_LABEL_MAX) != "") { mt_sorter_toast(mt_str("label_bad")); return; }
+    if (_text != "" && mt_sorter_label_bad(_text, MT_LABEL_MAX) != "") { mt_sorter_toast(mt_str("label_bad")); return; }
     var _n = _args[0];
     global.mt_labels = mt_sorter_labels_with(global.mt_labels, mt_sorter_node_key(_n), _text);
     if (mt_role() != "off") { mp_emit_event({ k: "clabel", tx: _n.top_left_x, ty: _n.top_left_y, oid: _n.object_id, t: _text }); }
@@ -240,7 +261,7 @@ function mt_sorter_label_done(_text, _args) {
 // A partner's "clabel" (mp_apply_one_event): checked again, the sender may be another build.
 function mt_sorter_on_label(_ev) {
     if (!is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) || !is_real(_ev[$ "loc"]) || !is_string(_ev[$ "t"])) { return; }
-    if (_ev.t != "" && mt_chat_bad(_ev.t, MT_LABEL_MAX) != "") { return; }
+    if (_ev.t != "" && mt_sorter_label_bad(_ev.t, MT_LABEL_MAX) != "") { return; }
     global.mt_labels = mt_sorter_labels_with(global.mt_labels, mt_sorter_key(_ev.loc, _ev[$ "di"], _ev.tx, _ev.ty), _ev.t);
 }
 
