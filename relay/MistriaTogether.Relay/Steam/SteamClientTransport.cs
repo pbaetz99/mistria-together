@@ -177,7 +177,7 @@ sealed class SteamClientLink(SteamRuntime runtime, string key, ISet<uint> appIds
         }
         if (_bestFailure is null || Rank(statusKey) > Rank(_bestFailure))
             _bestFailure = statusKey;
-        if (statusKey == "wrong_code")
+        if (statusKey == "wrong_code" || _stage == Stage.Auth) // our Auth was one guess at the code: any end now counts
             tally.Record(_peer!.Id);
         _tried.Add(_peer!.Id);
         _peer.Disconnect();

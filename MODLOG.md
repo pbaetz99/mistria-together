@@ -18,6 +18,21 @@
 - Tests zuerst rot: `test_session` (M1, Log-Flut, Label, Port, Wiederholung), `test_codec` (Stapelsonde, Produktbau), `test_plat` unter Wine (Golden-Hash, altes Relay mit `ö` im Pfad über `mpnet_start`). `make check-all` grün, Mischbetrieb C/C# in beiden Rollen grün, `dotnet test` 703 grün, `fuzz_json` 2 min ohne Fund. Zwei Reviews (code-reviewer, security-reviewer): keine CRITICAL/HIGH, Nachträge eingearbeitet. Bericht `tests/lab/runs/2026-12-12-prod1-ap3.md`.
 - Offen: S13-Funde b–d in `diag.c`, Rückschrittboden (Plan Z. 676), Großschreibung nur für Latein gegen echtes .NET belegt.
 
+## 12.12.2026 - Sicherheit M2: Abbruch nach dem Auth zählt als Fehlversuch (Zweig v6/s12a-steam-attrappe, kein Labor)
+
+- Die Joinerin zählt über Steam jeden Abbruch nach ihrem Auth als Fehlversuch beim Host (Schweigen bis zum Timeout, „full“, Version, Bye), nicht nur `wrong_code`. Vorher bekam ein bösartiger Freund je Beitrittsversuch einen Rateversuch am Code ohne Strike. Gleich in C (`joiner_give_up`) und C# (`GiveUp`); vorhandener Zähler, nach 3 ist Schluss.
+- Der C-Host sagt „full“ jetzt schon beim Hello, wenn der Platz belegt ist, nicht erst nach dem Auth (sonst sperrte sich eine Freundin mit richtigem Code nach drei Versuchen).
+- REGEL für S17: Der erste Schlüssel beim Beitritt ist das Einladungs-Token, der Ersatz der Code, nie umgekehrt; der Schlüsselwechsel nach `wrong_code` zählt nicht.
+- Bericht: Nachtrag in `tests/lab/runs/2026-12-12-prod1-ap2.md`, dort auch die Übertragung auf 5.5.
+
+## 12.12.2026 - AP2 S12a: Steam-Schicht ohne echtes Steam fertig (Zweig v6/s12a-steam-attrappe, kein Labor)
+
+- **Sitzungen schließen vor dem Shutdown (Lehre aus dem Relay-SEGV, `fix/5512-relay-segv`):** `mp_steam_api` hat jetzt `close` (CloseSessionWithUser). Der Transport merkt sich jede Gegenstelle, an die er gesendet oder von der er gelesen hat (höchstens 64, eine volle Liste schließt eine nicht mehr benutzte, nie Partner, offene Herausforderung oder laufenden Versuch), und schließt beim Stopp alle nach den Byes. Test `stop_closes_every_session` (zuerst rot: 67 Fehler ohne den Fix).
+- **C gegen C# über die Brücke:** `relay/MistriaTogether.Relay.Tests/CNetSteamTests.cs` (`BridgeSteamApi` spricht die Datagramme von `labfake_msgs.c`) gegen `SteamHostListener` und `SteamClientTransport` in beiden Rollen: 150–200 KB je Richtung, falscher Code in beide Richtungen, Verlassen. Start: `native/net/tests/interop_steam.sh`.
+- Testfix: Der Zwei-Prozess-Test stoppte den Host, bevor er das letzte Bye der Joinerin las (im Produktbau 21 von 30 Läufen ohne `CLOSED 1 0`); jetzt 300 ms Wartezeit.
+- REGEL für S12b: Der `SteamAPI_Shutdown`-Hook stoppt zuerst den Transport, schließt auch selbst angenommene Sitzungen und lässt Steams Callbacks etwa 1 s laufen, erst dann das echte Shutdown (`docs/v6-inprocess-c-shim.md`, `steam.h`).
+- Bericht `tests/lab/runs/2026-12-12-prod1-ap2.md`.
+
 ## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
 
 - `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).

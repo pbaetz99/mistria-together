@@ -1,7 +1,8 @@
 namespace MistriaTogether.Relay.Networking;
 
 /// <summary>
-/// How often each host (a SteamID, or 0 for the one UDP host) has said our join code is wrong. A joiner keeps one for its
+/// How often each host (a SteamID, or 0 for the one UDP host) has said our join code is wrong (over Steam also: ended the
+/// handshake in any way after our Auth, which gave them one guess at the code). A joiner keeps one for its
 /// whole session, so a friend or host that refused <see cref="Max"/> times is not asked again until the code is changed
 /// (a new code starts a new session and a new tally) or they accept us.
 /// </summary>
