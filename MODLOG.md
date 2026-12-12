@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Abgebaute Sortierkiste nimmt Markierung und Namen mit (int/5.5.12)
+
+Nutzerwunsch: Eine neue Truhe an der Stelle einer abgebauten Sortierkiste wurde wieder Sortierkiste (Markierung hing an der Zelle). Jetzt löscht der Grid-Scan beim „gone“ einer Truhe ihre Sortier-Markierung und ihren Namen (`mt_sorter_cell_gone`, `MpSorter.gml`) und schickt `csbox`/`clabel` aus an die Partnerin. Test `tests/gml/sortboxgone.test.js`; Labor offen (kommt mit der 5.5.12-Abnahme).
+
 ## 12.12.2026 – Truhen-Sperre wie in Stardew (Zweig fix/5512-chest-lock ab int/5.5.12, Version unverändert 5.5.11)
 
 Nutzermeldung: „zwei spieler können nie gleichzeitig verkaufstruhe bzw die gleiche chest öffnet... seems like items are disappearing“.

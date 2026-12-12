@@ -700,3 +700,20 @@ function mt_sortbox_on_icon(_grid, _ev) {
     _n.chest_icon = (_ic < 0) ? undefined : _ic;
     if (global.mt_icon_seen != undefined && global.mt_icon_seen.n == _n) { global.mt_icon_seen.ic = _n.chest_icon; } // no echo back
 }
+
+// A chest left this cell (picked up or broken, found by our grid scan, MpMutations.gml): its sort mark and its name go with it, here and
+// at the partner's, so a new chest placed there later starts plain (user 12.12.2026). _key is the scan's "tx:ty:oid".
+function mt_sorter_cell_gone(_key) {
+    var _p = string_split(_key, ":");
+    if (array_length(_p) < 2) { return; }
+    var _tx = real(_p[0]), _ty = real(_p[1]), _oid = (array_length(_p) > 2) ? real(_p[2]) : 0;
+    var _k = mt_sorter_key(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX, _tx, _ty);
+    if (global.mt_sortbox[$ _k] == "1") {
+        global.mt_sortbox = mt_sorter_labels_with(global.mt_sortbox, _k, "");
+        if (mt_role() != "off") { mp_emit_event({ k: "csbox", tx: _tx, ty: _ty, oid: _oid, on: false }); }
+    }
+    if (global.mt_labels[$ _k] != undefined) {
+        global.mt_labels = mt_sorter_labels_with(global.mt_labels, _k, "");
+        if (mt_role() != "off") { mp_emit_event({ k: "clabel", tx: _tx, ty: _ty, oid: _oid, t: "" }); }
+    }
+}

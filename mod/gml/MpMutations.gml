@@ -272,6 +272,7 @@ function mp_scan_grid(_force = false) {
             var p = prev_nodes[$ k];
             mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
             mp_harvest_note(p);
+            mt_sorter_cell_gone(k);
         }
     }
 
@@ -287,6 +288,7 @@ function mp_scan_grid(_force = false) {
         } else if p.oid != c.oid {
 
             mp_emit_event({ k: "gone",  cx: p.cx, cy: p.cy, oid: p.oid });
+            mt_sorter_cell_gone(k);
             mp_emit_spawn(c);
         } else if c.hp != undefined && p.hp != undefined && p.hp > c.hp {
             mp_emit_event({ k: "hit", cx: c.cx, cy: c.cy, oid: c.oid, dmg: p.hp - c.hp });
