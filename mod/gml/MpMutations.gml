@@ -841,6 +841,14 @@ function mp_apply_animal_hold_answer(_ev) {
     if (instance_exists(obj_ari)) { obj_ari.par.held_animal_render_callback = undefined; }
 }
 
+// An animal in her arms is about to lose its instance (world copy, new day, sold, to daycare): its draw callback on the player would
+// call an expired instance and end the game ("expired instance", lab 12.12.2026). Let go of it first.
+function mp_animal_hold_clear() {
+    if (ARI.held_animal_id == undefined || ARI.held_animal_id == PET_ID) { return; } // the pet's instance is not destroyed by these
+    ARI.held_animal_id = undefined;
+    if (instance_exists(obj_ari)) { obj_ari.par.held_animal_render_callback = undefined; }
+}
+
 // Host: his copy of an animal she holds comes back (where it stood, unless her put-down places it), his walk runs again.
 function mp_animal_claim_drop(_key, _restore) {
     var _c = global.mp_animal_claim[$ _key];

@@ -34,7 +34,7 @@ function game(w, role, playback = 240) {
         mp_npc_sample_add: npc.mp_npc_sample_add, mp_npc_sample_play: npc.mp_npc_sample_play,
         MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: playback, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_DROP_PX: 12,
         point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
-        obj_ari: { par: {} }, room_width: () => 2000, room_height: () => 1000, mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
+        obj_ari: { par: {} }, PET_ID: 'pet', room_width: () => 2000, room_height: () => 1000, mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined, GRIDS: { 3: {} }, ARI: { held_animal_id: undefined },
         abs: Math.abs, round: Math.round, json_stringify: JSON.stringify, is_array: Array.isArray,
@@ -47,7 +47,7 @@ function game(w, role, playback = 240) {
     }, ['mp_animal_pose_valid', 'mp_animal_pose_out', 'mp_animal_pose_local_ai', 'mp_animal_pose_local_action',
         'mp_animal_pose_remote_step', 'mp_animal_pose_lock', 'mp_animal_pose_unlock', 'mp_animal_pose_drop', 'mp_animal_pose_release',
         'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop', 'mp_animal_toys_show',
-        'mp_animal_ev_ok', 'mp_animal_claim_frame', 'mp_animal_claim_drop', 'mp_animal_claim_release', 'mp_apply_animal_hold', 'mp_apply_animal_hold_answer']);
+        'mp_animal_ev_ok', 'mp_animal_hold_clear', 'mp_animal_claim_frame', 'mp_animal_claim_drop', 'mp_animal_claim_release', 'mp_apply_animal_hold', 'mp_apply_animal_hold_answer']);
     g.rt = {};
     g.events = [];
     g.GRID = { try_node_index_for_cell: (x, y) => (x === 10 && y === 20) ? 0 : undefined, node_parent: [w.toy] };
@@ -337,4 +337,14 @@ test('her put-down, or the partner leaving, ends the claim', () => {
     assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
     assert.deepEqual([w.inst.x, w.inst.y], [300, 90], 'his animal is back where it was');
     assert.equal(w.fsm.__mp_animal_pose_original_step, undefined, 'and walks on its own');
+});
+
+test('an animal in her arms is let go of before its instance is destroyed (world copy), so no draw callback outlives it', () => {
+    const w = world();
+    const join = game(w, 'join');
+    join.obj_ari.par.held_animal_render_callback = () => {};
+    join.ARI.held_animal_id = 7;
+    join.mp_animal_hold_clear();
+    assert.equal(join.ARI.held_animal_id, undefined);
+    assert.equal(join.obj_ari.par.held_animal_render_callback, undefined);
 });

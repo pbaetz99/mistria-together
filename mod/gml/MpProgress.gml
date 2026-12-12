@@ -1661,7 +1661,7 @@ function mp_prog_on_animal_new(_ev) {
     mp_prog_animal_unlink(_have);
     if (_dc) {
         if (_have.instance != undefined) { instance_destroy(_have.instance); }
-        if (ARI.held_animal_id == _have.idx) { ARI.held_animal_id = undefined; }
+        if (ARI.held_animal_id == _have.idx) { mp_animal_hold_clear(); }
         DAYCARE.push(_have);
     } else {
         _b.stable.register(_have, true);
@@ -1676,7 +1676,7 @@ function mp_prog_on_animal_gone(_ev) {
     var _an = find_animal(_ev.idx, true);
     if (_an == undefined || (_ev[$ "dc"] == true && _an.in_daycare())) { return; }
     if (_an.instance != undefined) { instance_destroy(_an.instance); }
-    if (ARI.held_animal_id == _an.idx) { ARI.held_animal_id = undefined; }
+    if (ARI.held_animal_id == _an.idx) { mp_animal_hold_clear(); }
     mp_prog_animal_unlink(_an);
     if (_ev[$ "dc"] == true) { DAYCARE.push(_an); }
     var _st = mp_progress_state();
