@@ -283,6 +283,8 @@ test('her pick-up goes to the host once; he claims it, hides his copy and leaves
     w.inst.x = 100; w.inst.y = 50;
     host.mp_animal_claim_frame();
     assert.ok(w.inst.x < 0 && w.inst.y < 0, 'his copy is parked off screen');
+    host.mp_animal_pose_read(host.global.mp_partner); // the host's own tick runs the joiner's reader: it must not end his claims
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), ['8:12:7']);
     host.now = 5000; host.rt = {};
     assert.deepEqual(plain(host.mp_animal_pose_out().p), [], 'not in his list');
 });

@@ -708,7 +708,6 @@ function mp_animal_pose_release() {
     global.mp_animal_pose_lt = undefined;
     global.mp_animal_held = {};
     global.mp_animal_dropped = {};
-    mp_animal_claim_release();
     mp_animal_toys_show({});
 }
 
