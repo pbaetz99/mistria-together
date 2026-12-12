@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Truhen-Sperre wie in Stardew (Zweig fix/5512-chest-lock ab int/5.5.12, Version unverändert 5.5.11)
+
+Nutzermeldung: „zwei spieler können nie gleichzeitig verkaufstruhe bzw die gleiche chest öffnet... seems like items are disappearing“.
+- **Ursache (Labor belegt):** Truhenänderungen gehen als ganzer Slot (`cslot`, `MpMutations.gml`). `mp_chest_slot_race` fängt nur „beide nehmen vom selben Stapel“ ab. Legen beide gleichzeitig in denselben leeren Slot, überschreibt jede Seite den Slot der anderen. Beleg: a legt 5 Stein, b 5 Holz in Slot 2. Danach steht bei a Holz und bei b Stein, und a hat seine 5 Steine verloren. Bei offenen Truhen passiert das ständig, weil beide den ersten freien Slot füllen.
+- **Fix:** Eine Truhe oder Verkaufskiste, die die Partnerin offen hat, öffnet nicht. Stattdessen kommt der vorhandene Hinweis „{} has this chest open. Try again in a moment.“ (`chest_busy`). Auf Wunsch der Koordination ist das auf den `cuse`-Ansprüchen der Sortierkiste gebaut (`mt_claims`), es gibt kein zweites Feld. Neu ist: Der Anspruch deckt auch die Verkaufskiste ab (`mp_chest_lock_kind`). Die Sperre gilt nur, solange die Partnerin da ist, und fällt bei Trennung oder veraltetem Zustand sofort (`mp_partner` undefined), nicht erst nach 15 s. Öffnen beide gleichzeitig, behält der Host die Truhe und das Menü der Joinerin schließt (`mp_chest_lock_tick`). Vor dem Freigeben (`cuse` aus) wird der Truhen-Scan geleert (`mp_grid_flush`), damit die letzten Slots vor der Freigabe ankommen. Sonst könnte die Partnerin auf alten Slots öffnen, weil der heiße Scan Truhen nur alle 9 Bilder ansieht.
+- Geprüft: `tests/gml/chestlock.test.js` (zuerst rot), 147/147 Offline-Tests, gmlcheck 51 Dateien, code-reviewer zwei Runden ohne CRITICAL/HIGH (MEDIUM behoben: Flush-Reihenfolge, Fehler im Flush hält Freigabe und Sortierkiste nicht auf). Labor 8 zu zweit grün (Truhe und Verkaufskiste gesperrt, gleichzeitig: Host behält, nacheinander: Summen stimmen, Trennung: Sperre fällt). Bericht im Projektordner: `tests/lab/runs/2026-12-12-chestlock-5512.md`.
+- Offen: Futterautomat (Storage-Menü ohne Truhenknoten) ist nicht gesperrt. Basteln aus Truhen ohne Menü läuft weiter über `mp_chest_slot_race`.
 ## 12.12.2026 – Sortierkiste (Zweig feat/5512-sort-chest ab int/5.5.9, Version unverändert 5.5.11)
 
 Nutzerwunsch, Plan `plans/sort-chest-5.5.md` (E0–E2).
