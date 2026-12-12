@@ -2027,9 +2027,10 @@ function mp_lab_ctrl(_what, _val) {
 }
 
 // Write a manual save with the player standing in the current room (the journal only saves at home), then Continue starts there.
-function mp_lab_save_here() {
+// _auto: into the farm's autosave instead, the file a joiner's guest join picks (MpSaves.gml mt_saves_newest_guest needs its sidecar).
+function mp_lab_save_here(_auto = false) {
     ARI.save_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y));
-    save_game(exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
+    save_game(_auto ? exact_save_path(Game.unique_identifier, false) : exact_save_path(Game.unique_identifier, true, irandom(I32_MAX)));
     return "saved at " + string(CURRENT_LOCATION_ID);
 }
 
