@@ -1588,6 +1588,7 @@ function mp_prog_adoption_yields(_b) {
         for (var _gi = 0; _gi < array_length(GAME_STATS.animals); _gi++) {
             var _g = GAME_STATS.animals[_gi];
             if (_g[$ "source"] != "adoption" || _g[$ "idx"] != _an.idx || _g[$ "day"] != total_days()) { continue; }
+            if (ARI.held_animal_id == _an.idx) { mp_animal_hold_clear(); }
             if (_an.instance != undefined) { instance_destroy(_an.instance); }
             _b.stable.deregister(_an);
             array_delete(GAME_STATS.animals, _gi, 1);

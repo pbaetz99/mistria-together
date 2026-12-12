@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Tier hochheben bei der Joinerin gilt für beide (Zweig fix/5513-animal-pickup ab int/5.5.12 678512b, Version unverändert)
+
+- **Ursache:** Hoftiere draußen laufen auf dem Host (`anp`). Hob die Joinerin eines hoch, sah das nur sie; beim Host lief das Tier weiter, und der Host konnte dasselbe Tier gleichzeitig hochheben. Das Absetzen (`adrop`, 5.5.8) setzte nur die Stelle.
+- **Fix (`MpMutations.gml`):** Die Joinerin meldet das Hochheben als `ahold`. Der Host entscheidet wie bei `ipq`/`ipa`: hält er das Tier selbst, antwortet er `ahans ok:false` und sie setzt es wieder ab (ohne `adrop`). Sonst hält er einen Anspruch (`mp_animal_claim`): seine Kopie wartet außerhalb des Bildes (wie das Spiel ein Tier ohne Halter parkt), fehlt in seiner `anp`-Liste, und ein Spielzeug wird frei. Der Anspruch endet mit `adrop` (Tier steht bei beiden an der Absetzstelle), beim Wegfall der Verbindung, wenn ihr Zustand das Tier nicht mehr zeigt (neues Feld `ah` in out.json, 3 s Schonfrist) und beim Rollenwechsel; dann steht das Tier wieder an seiner alten Stelle. Hebt der Host dasselbe Tier im selben Augenblick, gewinnt er. Hält der Host ein Tier, sieht sie es wie bisher mit seiner Figur mitlaufen.
+- **Laborfund, behoben:** Verbindet sich die Joinerin neu, während sie ein Tier hält, zerstört die Weltkopie das Tier; der Zeichenaufruf am Spieler lief ins Leere („expired instance“, Spielabsturz). `mp_animal_hold_clear` lässt vorher los (Weltkopie, Tageswechsel, Tier verkauft/in die Pension, Adoption zurückgenommen).
+- Laborhilfen: `mp_lab_animal_hold` (hoch/ab), Pose-Ausgabe mit `claim`, `held`, `vis`. Neue Host-Regel gibt es nicht (keine neue Koop-Regel, nur Abgleich).
+- Prüfung: 160 Offline-Tests (neu 6 in `animalpose.test.js`, zuerst rot), gmlcheck 52, code-reviewer 2 Runden (ein HIGH: abgelehntes `adrop` ließ das Tier geparkt, behoben; danach keine CRITICAL/HIGH). Labor 7 zu zweit: Bericht `tests/lab/runs/2026-12-12-animpick-5513.md`.
+
 ## 12.12.2026 – Version 5.5.12 (int/5.5.12)
 
 Enthält: gemeinsames Aufwachen und Kochzeit (`fix/5512-wake-cook`), Lampen/Kamine und Werfen/Aufheben (`fix/5512-items`), Dorfbewohner bei der Joinerin (`fix/5512-npc`), Bett lädt Energie und Leben (`fix/5512-bed-rest`), „… is cooking“ (`fix/5512-busy-label`), What's new mit OK und je verpasster Version (`fix/5512-news-chain`), Sortierkiste (`feat/5512-sort-chest`) samt Abbau-Fix, Truhen-Sperre (`fix/5512-chest-lock`), gemeinsame Freischaltungen als Host-Schalter (`feat/5512-shared-unlocks`), Relay-Absturz beim Loslassen von Steam (`fix/5512-relay-segv`). 154 GML-Tests, Relay 796+18, gmlcheck 52, check-news grün. Labor zu zweit über alles offen.
