@@ -2002,3 +2002,18 @@ function mp_lab_evk(_k) {
     for (var _i = 0; _i < array_length(_q); _i++) { if _q[_i].k == _k { array_push(_out, string(_q[_i].s) + ":" + string(_q[_i][$ "g"])); } }
     return _out;
 }
+
+// ---------------------------------------------------------------- sort chest (plans/sort-chest-5.5.md)
+
+// Make the chest on cell _cx,_cy of this room a sort chest or not, as the "Chest tools" entry does; returns the marks.
+function mp_lab_sortbox(_cx, _cy) {
+    mt_sortbox_toggle({ node: GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)] });
+    return global.mt_sortbox;
+}
+
+// The icon of the chest on cell _cx,_cy of this room (-1: none), as the icon popup sets it; the partner hears it while the menu is open.
+function mp_lab_chest_icon(_cx, _cy, _ic) {
+    var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    _n.chest_icon = (_ic < 0) ? undefined : _ic;
+    return _n.chest_icon ?? -1;
+}
