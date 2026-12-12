@@ -807,7 +807,7 @@ function mp_lab_animal_pose() {
         adopted: global.mp_world_adopted == true,
         own_pose: is_struct(_mine) ? _mine[$ "anp"] : undefined,
         peer_pose: is_struct(_peer) ? _peer[$ "anp"] : undefined,
-        local: [], tracked: [],
+        local: [], tracked: [], claim: global.mp_animal_claim, held: struct_get_names(global.mp_animal_held), ari_held: ARI.held_animal_id,
     };
     with obj_player_animal {
         if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
