@@ -1,5 +1,15 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Rezepte und Kosmetik gemeinsam, als Host-Schalter (Zweig feat/5512-shared-unlocks ab int/5.5.12, Version unverändert)
+
+Nutzerwunsch: „rezepte und cosmetics etc sollen gemeinsam unlocked werden (schaltbar als host)“. Neue Zeile „Share recipes and cosmetics“ im Co-op-Menü, Standard an, gebaut wie „Allow chests anywhere“ (Konfig `share_unlocks`, Feld `shu` in out.json, die Joinerin folgt und sieht die Zeile gesperrt).
+- Geteilt werden: gelernte Rezepte (Kochen, Basteln, Möbel; `recipe_unlocks`), Kleidung und Kosmetik (`cosmetic_unlocks`), Tier-Kosmetik und Tiervarianten, Haustier-Kosmetik und -Fell, Lieder. Sie liegen im eigenen ARI jeder Spielerin (eigener Spielstand), die Weltkopie trägt sie nicht.
+- Weg (`MpUnlocks.gml`): Die Weltkopie trägt die Schlüssel des Hosts (`progress.unl`). Die Joinerin übernimmt sie und hält sie als Basis, ihre eigenen schickt sie mit der nächsten Abfrage (`p_ul`). Danach sendet jede Seite einmal je Sekunde, was neu ist. Mengen werden nur vereinigt, nie gekürzt. Schalter aus: keine Basis, kein Senden; wieder an: einmal alles in beide Richtungen.
+- Nicht geteilt: Herzen, Fertigkeiten, Perks, Zauber, Date-Orte (je Spielerin seit 5.5.8) und das Verlobungsring-Rezept (der Antrag sperrt es wieder, AriUtils.gml:642).
+- Doppelte Belohnungen: Die Spielprüfungen (`ari_has_recipe_anywhere`, `ari_has_cosmetic_anywhere` u. a.) sehen jetzt die gemeinsame Menge und geben keine zweite Rolle. Die Quest-Beute der Partnerin (`p_ql`) überspringt bekannte Rezeptrollen sowie Tier-, Haustier-, Fell- und Lied-Freischaltungen (`LiveItem.purchasable`).
+- Geprüft: `tests/gml/unlocks.test.js` (zuerst rot), 122/122 Offline-Tests, gmlcheck 51 Dateien, Locale-TOML gültig. code-reviewer: keine CRITICAL/HIGH; MEDIUM (Basis lief ohne Partner weiter, Gelerntes während eines Abrisses ging erst mit der nächsten Kopie raus) und LOW (Fell-Schlüssel ohne Obergrenze) behoben. Labor 10: Bericht `tests/lab/runs/2026-12-12-unlocks-5512.md` im Projektordner.
+- Laborhilfen: `mp_lab_unl` (has/learn/toggle/free), `mp_lab_save_here(true)` schreibt den Autosave, den der Gast-Beitritt lädt.
+
 ## 12.12.2026 – „What's new“ mit OK bestätigen, verpasste Versionen nacheinander (Zweig fix/5512-news-chain, für 5.5.12)
 
 Nutzerwunsch: „whats new muss bestätigt werden nach update … wenn mehrere updates hintereinander geskippt, mehrere whatsnew anzeigen“. Der Merker `changelog_seen.json` wird jetzt erst bei OK geschrieben (vorher beim Öffnen); anders geschlossen kommt das Fenster beim nächsten Start wieder. Jede verpasste Version bekommt ein eigenes Fenster, älteste zuerst, höchstens 5 (`MT_CLOG_MAX`). Texte alter Versionen in `eng.toml`: `news_past` (Liste) und `news_5_5_X`. **Beim Release:** alte `news_for`/`news_text` als `news_<ver>` sichern und die Version an `news_past` anhängen. Ohne Merker (alte Installation) nur die aktuelle. Test `tests/gml/newschain.test.js`, 89 Offline-Tests, gmlcheck grün; Labor offen.
