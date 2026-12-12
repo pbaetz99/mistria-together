@@ -1,0 +1,34 @@
+# Slice 1 AP5: story conversations of the village. The speaker is a stand-in NPC; the speaker filter (MpExtStory.gml, MpExtFiguren.gml) shows the figure's name.
+[mt_s1_hello_offer]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Welcome to the hamlet. The road is open again, and that is your doing."
+next = "1"
+
+[mt_s1_hello_offer.1]
+portrait = "neutral"
+local = "Say hello to the Site Lead and the Grocer, and then come back to me. Everyone here would like to meet you."
+
+[mt_s1_jobs_offer]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "There is work for you. The Grocer needs 3 herbs, and the Site Lead has a parcel for Adeline in town."
+
+[mt_s1_herbs_turn_in]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Herbs! These are fresh. The stew pot is saved, and here is the recipe."
+
+[mt_s1_parcel_give]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "neutral"
+local = "This parcel is for Adeline. Please take it to her in town, and keep it dry."
+
+[mt_s1_parcel_turn_in]
+kind = "gameplay_triggered"
+portrait = "happy"
+local = "A parcel from the hamlet? Thank you for bringing it all this way."

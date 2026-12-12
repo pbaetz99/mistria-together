@@ -173,6 +173,24 @@ public sealed class LegacyRestartFlagTests
         Assert.Equal("--dir x --renamed n2", UpdateRestart.CommandLine(["--dir", "x", "--restarted", "n1", "--renamed", "n0"], "n2", UpdateRestart.RenamedFlag));
         Assert.Equal("--dir x --restarted n2", UpdateRestart.CommandLine(["--dir", "x", "--renamed", "n0"], "n2"));
     }
+
+    [Fact]
+    public void TheNewRelayIsStartedWithoutTheShell()
+    {
+        // The shell shows an error dialog for an exe that cannot start (Windows, W7b) and the old relay hangs on it for ever; without it Start throws.
+        var info = UpdateRestart.StartInfo("/x/mt-relay", ["--dir", "x"], "n1");
+        Assert.False(info.UseShellExecute);
+        Assert.Equal("--dir x --restarted n1", info.Arguments);
+    }
+
+    [Fact]
+    public void AFileThatCannotBeStartedThrowsInsteadOfOpeningADialog()
+    {
+        using var dir = new UpdateFixture();
+        var broken = Path.Combine(dir.Dir("relay"), "mt-relay-broken");
+        File.WriteAllText(broken, "this is not a program");
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => UpdateRestart.Start(broken, [], "n1"));
+    }
 }
 
 public sealed class LegacyInstanceLockTests : IDisposable
@@ -363,6 +381,51 @@ public sealed class LegacyModDataTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*"));
     }
 
+    // The setup of both tests: 4.x was played after the copy and 5.x rewrote the same content later, so only the content rule can take the 4.x file.
+    string ChangedOn4xAndRewrittenOn5x()
+    {
+        Put(_oldDir, "a.json", "v1", T0);
+        LegacyModData.Run(_root);
+        var target = Path.Combine(_newDir, "a.json");
+        Put(_oldDir, "a.json", "played-on-4x", T0.AddMinutes(10));
+        File.WriteAllText(target, "v1");
+        File.SetLastWriteTimeUtc(target, T0.AddMinutes(20));
+        return target;
+    }
+
+    [Fact]
+    public void A4xChangeIsTakenInALaterRoundWhenTheTargetCouldNotBeReadInTheRoundThatSawIt()
+    {
+        var target = ChangedOn4xAndRewrittenOn5x();
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None)) // held: Hash(target) fails
+            Assert.Equal(0, LegacyModData.Run(_root, () => T0.AddHours(1)).Pulled); // nothing was decided about the 4.x file in this round
+
+        var result = LegacyModData.Run(_root, () => T0.AddHours(2));
+
+        Assert.Equal(1, result.Pulled); // the 4.x file was not "seen" while it was undecided
+        Assert.Equal("played-on-4x", File.ReadAllText(target));
+        Assert.Equal("v1", File.ReadAllText(target + ".pre-20261208-120000"));
+    }
+
+    [Fact]
+    public void A4xChangeIsTriedAgainWhenTheMoveToThePreCopyFailed()
+    {
+        var target = ChangedOn4xAndRewrittenOn5x();
+        var blocked = target + ".pre-20261208-110000";
+        Directory.CreateDirectory(blocked); // File.Move onto a directory fails
+        var failed = LegacyModData.Run(_root, () => T0.AddHours(1));
+        Assert.Equal(new LegacyCopyResult(true, 0, 0, 1), failed);
+        Directory.Delete(blocked);
+
+        var result = LegacyModData.Run(_root, () => T0.AddHours(2));
+
+        Assert.Equal(new LegacyCopyResult(true, 0, 1, 0), result); // "the next round tries again" holds
+        Assert.Equal("played-on-4x", File.ReadAllText(target));
+        Assert.Equal("v1", File.ReadAllText(target + ".pre-20261208-120000"));
+    }
+
+    // Linux note: FileOpen with FileShare.ReadWrite|Delete next to a writer also works with a plain File.OpenRead here, so this test proves the
+    // remembered hash only; the FileShare part of the read is provable on Windows only.
     [Fact]
     public void TheRememberedStateIsTheContentThatWasCopiedAndTheCopyIsHashedWithoutLockingOutTheGame()
     {
@@ -421,6 +484,92 @@ public sealed class LegacyModDataTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.tmp", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(_newDir, "*.pre-*", SearchOption.AllDirectories));
     }
+
+    [Fact]
+    public void TheOldFolderGoesWhenEveryFileHasATwinThatIsEqualOrNotOlder()
+    {
+        Put(_oldDir, "saves/1.json", "same", T0.AddHours(1)); // equal content counts whatever the age
+        Put(_oldDir, LegacyNames.ModDataFolder + ".json", "cfg-old");
+        Put(_oldDir, "logs/" + LegacyNames.ModLogFile, "log");
+        Put(_newDir, "saves/1.json", "same");
+        Put(_newDir, LegacyModData.NewFolder + ".json", "cfg-new", T0.AddMinutes(1));
+
+        Assert.True(LegacyModData.DeleteOld(_root));
+
+        Assert.False(Directory.Exists(_oldDir));
+        Assert.Equal("cfg-new", File.ReadAllText(Path.Combine(_newDir, LegacyModData.NewFolder + ".json")));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("older")]
+    [InlineData("foreign-log")]
+    public void TheOldFolderStaysWhenAnyFileHasNoEqualOrNewerTwin(string why)
+    {
+        Put(_oldDir, "a.json", "old", T0.AddHours(1));
+        if (why != "missing")
+            Put(_newDir, "a.json", why == "older" ? "new" : "old");
+        if (why == "foreign-log")
+            Put(_oldDir, "logs/notes.txt", "not ours");
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(Path.Combine(_oldDir, "a.json")));
+    }
+
+    [Fact]
+    public void TheOldFolderStaysWhenItHoldsALink()
+    {
+        var outside = Put(_f.Dir("elsewhere"), "keep.json", "keep");
+        Put(_oldDir, "a.json", "a");
+        Put(_newDir, "a.json", "a");
+        File.CreateSymbolicLink(Path.Combine(_oldDir, "link.json"), outside);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(outside));
+        Assert.True(File.Exists(Path.Combine(_oldDir, "a.json")));
+    }
+
+    [Fact]
+    public void AnOldFolderThatIsItselfALinkIsLeftAlone()
+    {
+        var real = _f.Dir("real-old");
+        Put(real, "a.json", "a");
+        Put(_newDir, "a.json", "a");
+        Directory.CreateDirectory(Path.GetDirectoryName(_oldDir)!);
+        Directory.CreateSymbolicLink(_oldDir, real);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(Path.Combine(real, "a.json")));
+    }
+
+    [Fact]
+    public void ANewFolderThatIsALinkToTheOldOneDeletesNothing()
+    {
+        Put(_oldDir, "a.json", "a");
+        Directory.CreateSymbolicLink(_newDir, _oldDir);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(Path.Combine(_oldDir, "a.json")));
+    }
+
+    [Fact]
+    public void ATwinThatIsALinkToTheOldFileDeletesNothing()
+    {
+        var old = Put(_oldDir, "saves/a.json", "a");
+        Directory.CreateDirectory(Path.Combine(_newDir, "saves"));
+        File.CreateSymbolicLink(Path.Combine(_newDir, "saves", "a.json"), old);
+
+        Assert.False(LegacyModData.DeleteOld(_root));
+
+        Assert.True(File.Exists(old));
+    }
+
+    [Fact]
+    public void WithoutAnOldFolderThereIsNothingToDelete() => Assert.False(LegacyModData.DeleteOld(_root));
 }
 
 public sealed class LegacySelfRenameTests : IDisposable
@@ -583,6 +732,51 @@ public sealed class LegacySelfRenameTests : IDisposable
     }
 
     [Fact]
+    public void LinksToAnOldExeInAnotherFolderAreBentTooWhenTheAutostartStartsThisRelay()
+    {
+        // Hand setup next to Setup.bat (lab case L13): a second link starts the 4.x exe of the unpacked package at every logon.
+        var elsewhere = _rig.F.Dir("downloads");
+        var own = Link("relay.lnk", _rig.ExePath);
+        var foreign = Link("by-hand.lnk", Path.Combine(elsewhere, RelayExeNames.Old.Main));
+        var foreignWindowed = Link("by-hand-window.lnk", Path.Combine(elsewhere, RelayExeNames.Old.Windowed));
+        var names = RelayExeNames.New.In(_rig.RelayDir);
+
+        var plan = Renamer().Prepare(_rig.ExePath);
+
+        Assert.NotNull(plan);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == own).Target);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == foreign).Target);
+        Assert.Equal(names.Main, _auto.Items.Single(l => l.Path == foreignWindowed).Target); // no windowed exe here: a target that exists
+        Renamer().Undo(plan!);
+        Assert.Equal(Path.Combine(elsewhere, RelayExeNames.Old.Main), _auto.Items.Single(l => l.Path == foreign).Target);
+    }
+
+    [Fact]
+    public void ARunValueForThisRelayCountsAsAutostartToo()
+    {
+        var foreign = Link("by-hand.lnk", Path.Combine(_rig.F.Dir("downloads"), RelayExeNames.Old.Main));
+        _auto.Run.Add("\"" + _rig.ExePath + "\"");
+
+        Assert.NotNull(Renamer().Prepare(_rig.ExePath));
+
+        Assert.Equal(RelayExeNames.New.In(_rig.RelayDir).Main, _auto.Items.Single(l => l.Path == foreign).Target);
+    }
+
+    [Fact]
+    public void ARelayStartedByHandDoesNotPullTheAutostartOverToItself()
+    {
+        // No link and no Run value starts this copy: the link belongs to the relay in the other folder.
+        var target = Path.Combine(_rig.F.Dir("installed"), RelayExeNames.Old.Main);
+        var link = Link("relay.lnk", target);
+
+        var plan = Renamer().Prepare(_rig.ExePath);
+
+        Assert.NotNull(plan);
+        Assert.Empty(plan!.Links);
+        Assert.Equal(target, _auto.Items.Single(l => l.Path == link).Target);
+    }
+
+    [Fact]
     public void TheTryCounterStartsOverForANewRelayVersion()
     {
         _auto.ThrowOnRetarget = true;
@@ -602,6 +796,16 @@ public sealed class LegacySelfRenameTests : IDisposable
         _auto.ThrowOnRetarget = false;
         Assert.NotNull(renamer.Prepare(_rig.ExePath));
         Assert.Equal(1, renamer.Attempts);
+    }
+
+    [Fact]
+    public void ATryCounterWithANumberThatIsNoIntCountsAsNoTriesInsteadOfThrowing()
+    {
+        _rig.Store.SetInstalled(new InstalledUpdate(1, "5.5.0", "a"));
+        Directory.CreateDirectory(_rig.Store.Root);
+        File.WriteAllText(Path.Combine(_rig.Store.Root, "rename.json"), "{\"version\":\"1:5.5.0\",\"attempts\":1e99}");
+
+        Assert.Equal(0, Renamer().Attempts);
     }
 
     [Fact]
@@ -637,8 +841,10 @@ public sealed class LegacyUpkeepTests : IDisposable
     public LegacyUpkeepTests() => _dataRoot = Directory.GetParent(_rig.MpDir)!.FullName;
     public void Dispose() => _rig.Dispose();
 
+    string? _mod = "5.5.8";
+
     Upkeep Make(string exe, bool plainStart = true, SelfRename? rename = null, IAutostart? autostart = null) =>
-        new(_rig.MpDir, _rig.Store, _rig.Game, exe, plainStart, autostart ?? _auto, rename, _clock.Read, _log.Add, _notes.Add);
+        new(_rig.MpDir, _rig.Store, _rig.Game, exe, plainStart, autostart ?? _auto, rename, _clock.Read, _log.Add, _notes.Add, () => _mod);
 
     void Settle(Upkeep upkeep)
     {
@@ -824,6 +1030,25 @@ public sealed class LegacyUpkeepTests : IDisposable
     }
 
     [Fact]
+    public void UnderTheNewNameALinkToAnOldExeInAnotherFolderIsBentOnlyWhenTheAutostartStartsThisRelay()
+    {
+        File.WriteAllText(NewExe(), "n");
+        var startup = _rig.F.Dir("startup");
+        var foreignTarget = Path.Combine(_rig.F.Dir("downloads"), Old().Main);
+        _auto.Items.Add(new StartupLink(Path.Combine(startup, "by-hand.lnk"), foreignTarget));
+        var upkeep = Make(NewExe());
+
+        Settle(upkeep);
+
+        Assert.Equal(foreignTarget, _auto.Items.Single().Target); // started by hand: not ours to take
+        _auto.Items.Add(new StartupLink(Path.Combine(startup, "relay.lnk"), NewExe()));
+        _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
+        upkeep.Tick();
+
+        Assert.All(_auto.Items, l => Assert.Equal(NewExe(), l.Target));
+    }
+
+    [Fact]
     public void ARelayThatWasNotStartedThePlainWayLeavesTheOldExesAlone()
     {
         File.WriteAllText(NewExe(), "n");
@@ -835,5 +1060,147 @@ public sealed class LegacyUpkeepTests : IDisposable
 
         Assert.True(File.Exists(old.Main));
         Assert.Equal(0, _auto.Retargets);
+    }
+
+    [Fact]
+    public void ARestartedRelayStillBendsALinkToTheOldExeBackToItselfButKeepsTheOldExes()
+    {
+        // 4.x relay took the 5.5.1 bundle in a session; the relay that comes up afterwards is --restarted (or --renamed), so not a plain start.
+        File.WriteAllText(NewExe(), "n");
+        var old = Old().In(_rig.RelayDir);
+        File.WriteAllText(old.Main, "o");
+        var link = Path.Combine(_rig.F.Dir("startup"), "relay.lnk");
+        _auto.Items.Add(new StartupLink(link, old.Main));
+        var upkeep = Make(NewExe(), plainStart: false);
+
+        Settle(upkeep);
+
+        Assert.Equal(NewExe(), _auto.Items.Single().Target);
+        Assert.True(File.Exists(old.Main)); // deleting old exes stays with the plain start
+        _auto.Items[0] = _auto.Items[0] with { Target = NewExe() };
+        _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
+        upkeep.Tick();
+        Assert.True(File.Exists(old.Main));
+    }
+
+    string OldData(string rel = "a.json")
+    {
+        var path = Path.Combine(_dataRoot, "mod_data", LegacyNames.ModDataFolder, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "a");
+        return path;
+    }
+
+    void Quiet(Upkeep upkeep)
+    {
+        Settle(upkeep);
+        _clock.Advance(UpdateService.RelayAge);
+        upkeep.Tick();
+    }
+
+    [Fact]
+    public void UnderTheNewNameAfterAPlainStartTheOldDataFolderGoesOnceItWasCopied()
+    {
+        File.Delete(_rig.ExePath);
+        File.WriteAllText(NewExe(), "n");
+        var oldData = OldData();
+        var upkeep = Make(NewExe());
+
+        Quiet(upkeep);
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(oldData)));
+        Assert.Equal("a", File.ReadAllText(Path.Combine(_dataRoot, "mod_data", LegacyModData.NewFolder, "a.json")));
+        Assert.Contains("old_folder=no", _notes.Last());
+    }
+
+    [Fact]
+    public void TheLinuxServiceBinaryRemovesTheOldDataFolderToo()
+    {
+        var oldData = OldData();
+        var upkeep = Make(Path.Combine(_rig.F.Dir("opt"), Upkeep.LinuxService), autostart: null);
+
+        Quiet(upkeep);
+
+        Assert.False(File.Exists(oldData));
+    }
+
+    [Fact]
+    public void AnOldExeTheCareRemovesKeepsTheFolderForThatRoundOnly()
+    {
+        File.WriteAllText(NewExe(), "n"); // the rig's 4.x exe is there, nothing starts it: care removes it in the first care round
+        var oldData = OldData();
+        var upkeep = Make(NewExe());
+
+        Settle(upkeep);
+        _clock.Advance(UpdateService.RelayAge);
+        upkeep.Tick();
+        Assert.False(File.Exists(_rig.ExePath));
+        Assert.True(File.Exists(oldData));
+
+        _clock.Advance(Upkeep.CareEvery + TimeSpan.FromSeconds(1));
+        upkeep.Tick();
+        Assert.False(File.Exists(oldData));
+    }
+
+    [Fact]
+    public void A4xChangeTheCopyHasNotTakenYetIsTakenBeforeTheFolderCanGo()
+    {
+        File.Delete(_rig.ExePath);
+        File.WriteAllText(NewExe(), "n");
+        var oldData = OldData();
+        var upkeep = Make(NewExe());
+        upkeep.Tick(); // first copy; the next regular one is a minute away
+        File.WriteAllText(oldData, "played-on-4x");
+        File.SetLastWriteTimeUtc(oldData, DateTime.UtcNow.AddMinutes(10));
+        _clock.Advance(UpdateService.RelayAge + TimeSpan.FromSeconds(1)); // quiet and old enough: the first care round, before that copy
+
+        upkeep.Tick();
+
+        Assert.Equal("played-on-4x", File.ReadAllText(Path.Combine(_dataRoot, "mod_data", LegacyModData.NewFolder, "a.json")));
+        Assert.True(File.Exists(oldData)); // pulled in this round: the folder goes in the next one at the earliest
+    }
+
+    [Theory]
+    [InlineData("old-exe")]
+    [InlineData("restarted")]
+    [InlineData("old-name")]
+    [InlineData("game")]
+    [InlineData("dotnet")]
+    [InlineData("mod-4x")]
+    [InlineData("mod-5.2")]
+    [InlineData("mod-unknown")]
+    public void TheOldDataFolderStaysWhileA4xRelayCouldStillComeBackOrTheGameRuns(string why)
+    {
+        File.WriteAllText(NewExe(), "n");
+        if (why == "old-exe")
+            _auto.Run.Add("\"" + _rig.ExePath + "\""); // still started at login, so care keeps it
+        else
+            File.Delete(_rig.ExePath);
+        _mod = why switch { "mod-4x" => "4.8.0", "mod-5.2" => "5.2.0-beta4.9", "mod-unknown" => null, _ => _mod };
+        var oldData = OldData();
+        var exe = why switch { "old-name" => Old().In(_rig.RelayDir).Main, "dotnet" => Path.Combine(_rig.RelayDir, "dotnet"), _ => NewExe() };
+        var upkeep = Make(exe, plainStart: why != "restarted");
+        upkeep.Tick(); // first copy
+        _rig.Game.Value = why == "game";
+
+        Quiet(upkeep);
+
+        Assert.True(File.Exists(oldData));
+    }
+
+    [Fact]
+    public void ARestartedRelayBendsALinkAtItsFirstTickEvenBeforeItsAge()
+    {
+        // The relay may be closed again within the first seconds: the link must be right before the quiet time is up.
+        File.WriteAllText(NewExe(), "n");
+        var old = Old().In(_rig.RelayDir);
+        File.WriteAllText(old.Main, "o");
+        _auto.Items.Add(new StartupLink(Path.Combine(_rig.F.Dir("startup"), "relay.lnk"), old.Main));
+        var upkeep = Make(NewExe(), plainStart: false);
+
+        upkeep.Tick();
+
+        Assert.Equal(NewExe(), _auto.Items.Single().Target);
+        Assert.True(File.Exists(old.Main));
     }
 }

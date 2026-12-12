@@ -28,7 +28,7 @@ public sealed class SelfRename(UpdateStore store, IAutostart autostart, Action<s
 
     System.Text.Json.Nodes.JsonNode? Counter() => store.ReadJson(CounterFile) is { } node && node["version"]?.ToString() == Version ? node : null;
 
-    public int Attempts => Counter()?["attempts"] is { } n && n.GetValueKind() == System.Text.Json.JsonValueKind.Number ? n.GetValue<int>() : 0;
+    public int Attempts => Counter()?["attempts"] is System.Text.Json.Nodes.JsonValue n && n.TryGetValue<int>(out var count) ? count : 0;
 
     /// <summary>Copies, bends the links, reads them back. Null when it is not time, the tries are used up, or a step failed (then everything is undone).</summary>
     public RenamePlan? Prepare(string exePath)
@@ -56,14 +56,11 @@ public sealed class SelfRename(UpdateStore store, IAutostart autostart, Action<s
             if (!File.Exists(plan.NewExe))
                 throw new IOException("the new exe is not there");
             var wanted = new List<(string Link, string Target)>();
-            foreach (var link in autostart.Links())
+            foreach (var link in autostart.LinksToOldExe(dir)) // a link without a file target (store app, installer link) is not among them
             {
-                var full = RelayExeNames.FullPath(link.Target); // a link without a file target (store app, installer link) is not ours
-                if (full is null)
-                    continue;
-                var target = full.Equals(from.Main, StringComparison.OrdinalIgnoreCase) ? to.Main : full.Equals(from.Windowed, StringComparison.OrdinalIgnoreCase) ? to.Windowed : null;
-                if (target is null)
-                    continue;
+                // The same kind where that exe exists here (a link from another folder may name one this folder never had), else the exe that takes over.
+                var same = Path.GetFileName(link.Target).Equals(RelayExeNames.Old.Windowed, StringComparison.OrdinalIgnoreCase) ? to.Windowed : to.Main;
+                var target = File.Exists(same) ? same : plan.NewExe;
                 plan.Links.Add((link.Path, link.Target)); // listed first: a half done retarget is undone as well
                 autostart.Retarget(link.Path, target);
                 wanted.Add((link.Path, target));

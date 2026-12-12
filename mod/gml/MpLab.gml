@@ -368,13 +368,27 @@ function mp_lab_pick(_cx, _cy) {
 }
 
 // P4.3 / CA11: craft _item once as the crafting menu pays (CraftingMenu.gml:979): bag first, then the chests of every room.
-function mp_lab_craft(_item) {
+// _stale true skips the check, as a menu that checked before the partner emptied the chest (craft-concurrent-chest-pay).
+function mp_lab_craft(_item, _stale = false) {
     var _r = ITEM_PROTOTYPES[string_to_item_id(_item)].recipe;
     if _r == undefined { return "no recipe"; }
-    if !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
+    if !_stale && !can_fulfill_costs(_r.components, _r.item_id, 1, _r.context()) { return "cannot pay"; }
     pay_component_costs(_r.components, _r.item_id, 1, _r.context());
     ARI.give_item(_r.item_id, 1, false, false, false);
     return "crafted";
+}
+
+// The end of a real crafting menu (CraftingMenu.gml:977): pays the recipe, then drains the results into the bag. No check at OK,
+// as a menu that checked before the partner took the ingredient (craft-simultaneous-chest-pay-duplicates-items).
+function mp_lab_craft_menu(_item) {
+    var _id = string_to_item_id(_item);
+    var _m = ANCHOR.get_menu(Menu.Crafting) ?? spawn_crafting_menu(COOKING_UI_DATA, undefined, undefined, ObjectId.AdeptKitchen);
+    _m.item = new LiveItem(_id);
+    _m.item_lists.clear();
+    _m.item_lists.push(List(new LiveItem(_id)));
+    _m.run_post_sequence();
+    _m.close();
+    return "menu crafted";
 }
 
 // A chest in any saved location (mp_lab_chest_get reads only the room the player is in).
@@ -416,6 +430,16 @@ function mp_lab_museum_basket(_name) {
     return _m.left.item_id_quantity(_id);
 }
 
+// The request board menu without walking to the board: "open", "list" (the board's quests), "pick <quest>" (its details on the right, like a click on its row).
+function mp_lab_board(_what, _quest = "") {
+    var _m = ANCHOR.get_menu(Menu.QuestLog);
+    if _what == "open" { if _m == undefined { spawn_request_board_menu(); } return "open"; }
+    if _what == "list" { return REQUEST_BOARD.to_array(); }
+    if _m == undefined { return "no menu"; }
+    if _what == "pick" { REQUEST_BOARD_READ_ENTRIES.insert(_quest); _m.setup_right_page(_quest); return _m.active_quest; }
+    return "unknown";
+}
+
 // Press Donate on the open museum menu: the steps of its tap callback (MuseumDonationMenu.gml:32-47).
 function mp_lab_museum_donate() {
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -430,11 +454,28 @@ function mp_lab_museum_donate() {
     return _types;
 }
 
+// Fish trap (obj_fish_trap.gml): _rarity "common"/"uncommon"/"rare" baits it now, "clear" empties it, "" only reads.
+function mp_lab_ftrap(_rarity = "") {
+    if _rarity == "clear" { FISH_TRAP_RARITY = undefined; FISH_TRAP_TIMESTAMP = undefined; }
+    else if _rarity != "" { FISH_TRAP_RARITY = _rarity; FISH_TRAP_TIMESTAMP = CALENDAR.time; }
+    return { r: FISH_TRAP_RARITY, t: FISH_TRAP_TIMESTAMP };
+}
+
 // Seal offering storage _seal ("water", "earth", ...): add _count of _name as an offer does (obj_seal_tablet.gml:79); 0 reads.
 function mp_lab_seal(_seal, _name, _count) {
     var _inv = SEAL_INVENTORIES[string_to_seal(_seal)];
     if _count > 0 { _inv.add(string_to_item_id(_name), _count); }
     return mp_lab_inv(_inv);
+}
+
+// Offer at the seal tablet in this room as the Offer button does (obj_seal_tablet.gml:79): the box is empty, the seal storage
+// (mp_lab_seal) already holds what the recipe asks for, so the game requests the seal scene and names its quest.
+function mp_lab_seal_offer(_seal) {
+    var _sid = string_to_seal(_seal);
+    with obj_seal_tablet {
+        if self.seal_id == _sid { self.complete_donation({ close: function() {} }); return "offered"; }
+    }
+    return "no tablet here";
 }
 
 // Played-scene record, its fact (Mist.gml:1219-1222) and the post-seal personal rewards.
@@ -448,8 +489,10 @@ function mp_lab_scene(_name) {
 }
 
 // Lab: forget that a scene was played (the lab saves have seen most of them), so it can run again as a first time.
+// The fact goes too (Mist.gml:1222): left at 1, the scene's end writes no change and the other player never adopts it.
 function mp_lab_unsee(_sc) {
     MIST.scene_history.remove(_sc);
+    T2R.write("cutscene_seen_" + _sc, undefined);
     return MIST.scene_history.contains(_sc);
 }
 
@@ -789,6 +832,13 @@ function mp_lab_qg_ev(_q, _st) {
 
 // ---------------------------------------------------------------- animals
 
+// Interiors still held in DYNAMIC_GRIDS (a removed building's slot is undefined).
+function mp_lab_dyn_live() {
+    var _n = 0;
+    for (var _i = 0; _i < DYNAMIC_GRIDS.count(); _i++) { if DYNAMIC_GRIDS.get(_i) != undefined { _n++; } }
+    return _n;
+}
+
 // Build a stable (e.g. "small_coop") on the farm at cell _cx,_cy like the debug full start (SetupFullStart.gml:112),
 // clearing its footprint first. The host must stand on the farm so the build goes out as a bspawn event.
 function mp_lab_stable_build(_name, _cx, _cy) {
@@ -816,6 +866,7 @@ function mp_lab_animal_buy(_bk, _kind, _sex, _cost) {
     ARI.modify_gold(-_cost);
     initialize_new_animal_for_ari(_an);
     _b.stable.register(_an);
+    array_push(GAME_STATS.animals, { source: "adoption", animal_kind: _kind, sex: _sex, variant: _an.variant, day: total_days(), cost: _cost, idx: _an.idx }); // as AdoptionMenu.gml:192
     return _an.idx;
 }
 
@@ -880,7 +931,7 @@ function mp_lab_animals() {
     };
     var _room = 0;
     with par_manger { _room += _cnt(self.inventory); }
-    var _out = { stables: [], daycare: [], room_manger: _room };
+    var _out = { stables: [], daycare: [], room_manger: _room, rooms_gone: array_length(global.mp_room_gone), dyn_live: mp_lab_dyn_live() };
     var _bs = mp_prog_stalls();
     for (var _i = 0; _i < array_length(_bs); _i++) {
         var _b = _bs[_i];
@@ -903,6 +954,61 @@ function mp_lab_animals() {
     }
     for (var _d = 0; _d < DAYCARE.count(); _d++) { array_push(_out.daycare, DAYCARE.get(_d).idx); }
     return _out;
+}
+
+// Position stream diagnostics for the farm two-player run (host packet, joiner corrections, and local FSM policy).
+function mp_lab_animal_pose() {
+    var _peer = global.mp_partner;
+    var _mine = global[$ "mp_last_state"];
+    var _out = {
+        role: mt_role(), room: CURRENT_LOCATION_ID, dyn: CURRENT_DYN_INDEX ?? -1,
+        adopted: global.mp_world_adopted == true,
+        own_pose: is_struct(_mine) ? _mine[$ "anp"] : undefined,
+        peer_pose: is_struct(_peer) ? _peer[$ "anp"] : undefined,
+        local: [], tracked: [],
+    };
+    with obj_player_animal {
+        if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
+        var _st = self.fsm.current_state();
+        var _ag = self.pathfinding_agent;
+        var _todo = (_ag.itinerary == undefined) ? undefined : _ag.todo_list();
+        array_push(_out.local, {
+            idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
+            animation: self.me.animation, cardinal: self.me.cardinality,
+            state: self.fsm.current_state_id(),
+            host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
+            ptodo: (_todo == undefined) ? -1 : _todo.count(), pnext: (_todo == undefined) ? undefined : _todo.last(),
+            perr: _ag.err_response, pwait: _st[$ "wait_timer"], ppos: _st[$ "pos"],
+        });
+    }
+    var _keys = struct_get_names(global.mp_animal_pose_recv);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _t = global.mp_animal_pose_recv[$ _keys[_i]];
+        if (!is_struct(_t)) { continue; }
+        var _n = array_length(_t.samples);
+        var _live = instance_exists(_t.inst);
+        array_push(_out.tracked, { key: _keys[_i], x: _live ? _t.inst.x : undefined, y: _live ? _t.inst.y : undefined, samples: _n, last: (_n > 0) ? _t.samples[_n - 1] : undefined });
+    }
+    return _out;
+}
+
+// Pet animal _idx through its instance as the interaction does, without the player's animation (par_animal.gml pet_animal_interaction).
+function mp_lab_animal_pet(_idx) {
+    var _a = find_animal(_idx, true);
+    if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
+    _a.instance.pet_animal_interaction(false);
+    return _a.instance.fsm.check_state_inclusive(AnimalState.Animate);
+}
+
+// Ring every stable's bell (1 out, 0 in) as its menu does (obj_farm_bell.gml:56-60); the partner follows through the "bell" event.
+function mp_lab_bell(_out) {
+    var _n = 0;
+    with obj_farm_bell {
+        if self[$ "node"] == undefined || self.chain != undefined { continue; }
+        if _out == 1 { self.bell_out(); } else { self.bell_in(); }
+        _n++;
+    }
+    return _n;
 }
 
 // One feed item into the first free manger of this room, through the room object like the interaction (par_manger.gml:26).
@@ -1102,6 +1208,26 @@ function mp_lab_npc(_name) {
         wedding: ARI.wedding_date,
         cal: CALENDAR.time,
     };
+}
+
+// Villagers in this room with their spot on the 1920x1080 screen (for the mouse of lab.sh move) and the name tag state.
+function mp_lab_npc_screen() {
+    var _k = 1920 / CAMERA.view_width;
+    var _out = { mouse: [mouse_x(), mouse_y()], tag: __mt_runtime()[$ "ntag"] != undefined && __mt_runtime().ntag.on, npcs: [] };
+    with par_NPC { array_push(_out.npcs, { id: self.npc_id, sx: floor((self.x - CAMERA.cam_pos.x) * _k), sy: floor((self.y - 20 - CAMERA.cam_pos.y) * _k), x: self.x, y: self.y }); }
+    return _out;
+}
+
+// Put villager _name (body and data at one spot, else "Database mismatch") _dx, _dy px from the player, for the name tag run.
+function mp_lab_npc_near(_name, _dx, _dy) {
+    var _n = NPCS[string_to_npc_id(_name)];
+    var _obj = npc_id_to_gm_obj_id(string_to_npc_id(_name));
+    if !instance_exists(_obj) { return "not here"; }
+    _n.location_position = new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x + _dx, obj_ari.y + _dy));
+    with (_obj) { x = obj_ari.x + _dx; y = obj_ari.y + _dy; }
+    _n.brain.ticks_until_run = 1000000; // stays where it stands
+    instance_find(_obj, 0).fsm.change_state(NpcState.Default);
+    return "put";
 }
 
 // Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
@@ -1596,6 +1722,12 @@ function mp_lab_clk_frame(_c, _dt_us) {
     else { _c.fmax = max(_c.fmax, _d); }
 }
 
+// W13: the pause state of this player and what the partner says (MpPause.gml).
+function mp_lab_pause() {
+    var _p = global[$ "mp_partner"];
+    return { ps: PAUSE_STATUS, held: global[$ "mp_pz_held"] == true, host_menu: mp_pause_host_menu(), partner_pz: is_struct(_p) ? _p[$ "pz"] : undefined, kind: mp_indicator_kind(), clk: CLOCK.time, stopped: CLOCK[$ "time_stopped"] };
+}
+
 // Role, calendars, day and save flags, event stream and registries (safe on the title screen).
 // Tick cost (µs): last tick, max and average since the previous call (both reset here), plus job_us:
 // max cost of each periodic job (mp_job_done names) since the previous call.
@@ -1855,7 +1987,11 @@ function mp_lab_conn(_ip, _code) {
 // Robustness lab (B1, B2, B21, SD2): drop _n of an item at the player's feet the game's way (isp events on the partner),
 // queue _n inert events that apply nowhere (loc -1) to push older ones out of the 320-entry list,
 // one event without its damage field, and a ghost whose puppet is gone for one draw.
+// A cosmetic or scroll without its data (inner_item) makes obj_item.setup throw (LiveItem.get_ui_icon) after the instance exists: the half-built stack then
+// kills the game in its next step (missing field started_in_collision). The helpers below refuse such a bare item.
+function mp_lab_bare_item(_id) { return _id == ItemId.Cosmetic || _id == ItemId.AnimalCosmetic || _id == ItemId.PetCosmetic || _id == ItemId.RecipeScroll || _id == ItemId.CraftingScroll; }
 function mp_lab_drop(_name, _n, _dx) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its item data"; }
     repeat (_n) { drop_item(string_to_item_id(_name), obj_ari.x + (_dx ?? 120), obj_ari.y + 24); } // out of pick-up reach
     return mp_lab_ground(_name);
 }
@@ -1879,6 +2015,7 @@ function mp_lab_lost(_loc, _name, _dyn = undefined) { // _dyn: a dynamic grid (s
 }
 // Lab: throw one _name from the player's feet so that it lands on the absolute spot _fx,_fy (a throw with a known landing cell).
 function mp_lab_fly(_name, _fx, _fy) {
+    if mp_lab_bare_item(string_to_item_id(_name)) { return "refused: " + _name + " needs its item data"; }
     var _inst = instance_create_layer(obj_ari.x, obj_ari.y, "Instances", obj_item);
     _inst.final_x = _fx;
     _inst.final_y = _fy;
@@ -1886,6 +2023,21 @@ function mp_lab_fly(_name, _fx, _fy) {
     _inst.setup(List(new LiveItem(string_to_item_id(_name))));
     return [obj_ari.x, obj_ari.y, _fx, _fy];
 }
+// Own pet and partner pet puppets in this room: place, look and the day plan (pets559).
+function mp_lab_pets() {
+    var _out = { loc: CURRENT_LOCATION_ID, clk: CLOCK.time, own: undefined, plan: undefined, puppets: [] };
+    if PET != undefined && PET.unlocked() { _out.plan = [PET.variant, PET.location_id, PET.management, PET.job_active, PET.has_been_pat, PET.has_eaten]; }
+    with obj_pet { _out.own = [round(self.x), round(self.y), self.visible]; }
+    with obj_mp_pet { array_push(_out.puppets, [round(self.x), round(self.y), self.visible, self.mp_pet.variant, self.mp_peer]); }
+    return _out;
+}
+
+// Put the own pet on a spot (both games' pets on one native spot: bed, dish, job post, door).
+function mp_lab_pet_put(_x, _y) {
+    with obj_pet { self.x = _x; self.y = _y; }
+    return mp_lab_pets();
+}
+
 function mp_lab_clock_stop(_stop, _set = undefined) {
     CLOCK.time_stopped = bool(_stop); // a long test round must not run into the 2 am day end
     if (_set != undefined) { CLOCK.time = int64(_set); }
@@ -2078,6 +2230,9 @@ function mp_lab_shim_mirror(_on) {
     return _old;
 }
 
+// Report another extension id to the partner ("" = a build without the extension, "real" = back to the true one).
+function mp_lab_ext_fake(_v) { global.mp_lab_ext = (_v == undefined || string(_v) == "real") ? undefined : string(_v); return mp_ext_id(); }
+
 function mp_lab_register() {
     try {
         mmapi_debug_register_fn("mp_lab_fh_on", mp_lab_fh_on, { description: "S49: switch the config key farmhand (true/false)" });
@@ -2096,6 +2251,9 @@ function mp_lab_register() {
         mp_lab_fh2_register(); // S49-2a: her figure on its way to the host (MpLabFh2.gml)
         mp_lab_npc2_register(); // S33a: villager sync review helpers (MpLabNpc2.gml)
         mp_lab_grid_register(); // S24a: grid hooks and the cross-check (MpLabGrid.gml)
+        mmapi_debug_register_fn("mp_lab_ext_fake", mp_lab_ext_fake, { description: "report another ext to the partner (\"\" = none, \"real\" = back)" });
+        mp_xf_lab_register();
+        mp_xl_lab_register();
         mmapi_debug_register_fn("mp_lab_clk", mp_lab_clk, { description: "clock trace: arg on / off / take (steps back, largest step, longest frame)" });
         mmapi_debug_register_fn("mp_lab_prof", mp_lab_prof, { description: "per-job cost profile: arg on / off / take (returns [avg us, max us, count, total ms] per job and resets)" });
         mmapi_debug_register_fn("mp_lab_savetime", mp_lab_savetime, { description: "n regular saves into a scratch slot, ms each (lab only)" });
@@ -2153,9 +2311,12 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_tibd", mp_lab_tibd, { description: "turn-in box delta on/off (off: act like an older build)" });
         mmapi_debug_register_fn("mp_lab_box_put", mp_lab_box_put, { description: "move items between the bag and a quest turn-in box (negative: back to the bag)" });
         mmapi_debug_register_fn("mp_lab_museum", mp_lab_museum, { description: "museum state of an item" });
+        mmapi_debug_register_fn("mp_lab_board", mp_lab_board, { description: "request board menu: open / list / pick <quest>" });
         mmapi_debug_register_fn("mp_lab_museum_basket", mp_lab_museum_basket, { description: "put an item into the museum basket" });
+        mmapi_debug_register_fn("mp_lab_ftrap", mp_lab_ftrap, { description: "fish trap: rarity baits, clear empties, empty arg reads" });
         mmapi_debug_register_fn("mp_lab_museum_donate", mp_lab_museum_donate, { description: "press Donate in the museum menu" });
         mmapi_debug_register_fn("mp_lab_seal", mp_lab_seal, { description: "add to/read a seal offering" });
+        mmapi_debug_register_fn("mp_lab_seal_offer", mp_lab_seal_offer, { description: "offer at the seal tablet here (lab)" });
         mmapi_debug_register_fn("mp_lab_scene", mp_lab_scene, { description: "scene history, fact and seal rewards" });
         mmapi_debug_register_fn("mp_lab_unsee", mp_lab_unsee, { description: "forget a played scene (lab)" });
         mmapi_debug_register_fn("mp_lab_intro", mp_lab_intro, { description: "scene lockstep, gate and hold state" });
@@ -2186,12 +2347,17 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_animal_do", mp_lab_animal_do, { description: "pet/feed/treat/daycare/sell an animal" });
         mmapi_debug_register_fn("mp_lab_fetus", mp_lab_fetus, { description: "fetus due next day" });
         mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
+        mmapi_debug_register_fn("mp_lab_animal_pose", mp_lab_animal_pose, { description: "host livestock pose packet and joiner position correction" });
+        mmapi_debug_register_fn("mp_lab_animal_pet", mp_lab_animal_pet, { description: "pet an animal through its instance" });
+        mmapi_debug_register_fn("mp_lab_bell", mp_lab_bell, { description: "ring the stable bells: 1 out, 0 in" });
         mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
         mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });
         mmapi_debug_register_fn("mp_lab_farm", mp_lab_farm, { description: "go to the farm" });
         mmapi_debug_register_fn("mp_lab_items", mp_lab_items, { description: "loose items in the room" });
         mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
+        mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
+        mmapi_debug_register_fn("mp_lab_npc_near", mp_lab_npc_near, { description: "put a villager of this room dx, dy px from the player" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_off", mp_lab_npc_off, { description: "npc sync: switch it off like after repeated errors, returns nsy" });
@@ -2220,6 +2386,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
+        mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
         mmapi_debug_register_fn("mp_lab_diag", mp_lab_diag, { description: "diag report state" });
@@ -2248,6 +2415,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fly", mp_lab_fly, { description: "throw one item to land on an absolute spot" });
         mmapi_debug_register_fn("mp_lab_plate", mp_lab_plate, { description: "stand below the nearest building name plate" });
         mmapi_debug_register_fn("mp_lab_lost", mp_lab_lost, { description: "stored ground of a location: units and entry ids" });
+        mmapi_debug_register_fn("mp_lab_pets", mp_lab_pets, { description: "own pet, its day plan and the partner pet puppets here" });
+        mmapi_debug_register_fn("mp_lab_pet_put", mp_lab_pet_put, { description: "put the own pet on a spot" });
         mmapi_debug_register_fn("mp_lab_clock_stop", mp_lab_clock_stop, { description: "freeze (1) or run (0) the game clock" });
         mmapi_debug_register_fn("mp_lab_gids", mp_lab_gids, { description: "ground item ids here: sync id, own id, position" });
         mmapi_debug_register_fn("mp_lab_ev_spam", mp_lab_ev_spam, { description: "queue inert events (event gap test)" });
@@ -2259,6 +2428,7 @@ function mp_lab_register() {
 
         mmapi_debug_register_fn("mp_lab_pick", mp_lab_pick, { description: "pick up the object on a cell (pickaxe)" });
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
+        mmapi_debug_register_fn("mp_lab_craft_menu", mp_lab_craft_menu, { description: "pay and drain like the end of a crafting menu" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_wayfail", mp_lab_wayfail, { description: "S07: send a villager on a walk without a map path: name loc x y" });

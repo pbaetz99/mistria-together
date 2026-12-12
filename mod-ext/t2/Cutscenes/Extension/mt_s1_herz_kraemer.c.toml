@@ -1,0 +1,15 @@
+[mt_s1_herz_kraemer]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "There you are. Do you have a moment? I wanted to say thank you."
+next = "1"
+
+[mt_s1_herz_kraemer.1]
+portrait = "neutral"
+local = "Since you came, the shop is busier than it has been in years."
+next = "2"
+
+[mt_s1_herz_kraemer.2]
+portrait = "happy"
+local = "Come by whenever you like. The first bowl of stew is on me."

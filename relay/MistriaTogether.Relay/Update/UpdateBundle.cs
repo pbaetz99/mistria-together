@@ -224,15 +224,14 @@ public static partial class UpdateBundle
             return "a bundle carries one relay name family, not both";
         if (!seen.Contains(RelayExe) && !seen.Contains(NewRelayExe))
             return "the relay exe is missing";
-        return CheckMomi(m.Momi);
+        return MomiAcceptable(m.Momi) ? null : "momi entry is not acceptable";
     }
 
-    static string? CheckMomi(BundleMomi momi) =>
-        momi.Url.Length > 300 || !momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) || !UpdateIds.IsId(momi.Sha256) ||
-        momi.File.Length is < 1 or > 100 || !momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || momi.File.StartsWith('.') ||
-        !UpdateIds.IsVersion(momi.Version)
-            ? "momi entry is not acceptable"
-            : null;
+    /// <summary>The rules for the MOMI entry of a bundle; also for the one read back from the relay's own install journal (<see cref="ExtPackage"/>).</summary>
+    public static bool MomiAcceptable(BundleMomi momi) =>
+        momi.Url.Length <= 300 && momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) && UpdateIds.IsId(momi.Sha256) &&
+        momi.File.Length is >= 1 and <= 100 && momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') && !momi.File.StartsWith('.') &&
+        UpdateIds.IsVersion(momi.Version);
 
     static string Shown(string value) => value.Length > 60 ? value[..60] + "…" : value;
 

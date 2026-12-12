@@ -124,6 +124,7 @@ function mp_world_serialize() {
         has_farm_terrain: farm_terrain_saved,
         max_dungeon:      MAXIMUM_REACHED_DUNGEON_LEVEL,
         farm_name:        string(ARI.farm_name), // the host decides it (joiner: MpSaves mt_farm_lock)
+        ext:              mp_ext_id(),           // the copy names locations by number (MpExt.gml mp_ext_snapshot_ok)
     };
     var _lh = mt_lobby_run_head(); // the host's rules and the id of his lobby: she has them before her first tick in the world
     if (is_struct(_lh)) { header.rules = _lh.rules; header.sid = _lh.sid; }
@@ -140,6 +141,7 @@ function mp_world_serialize() {
         locations: locations,
         world_facts: mp_serialize_world_facts(),
         scene_history: MIST.scene_history.keys(),
+        daycare: DAYCARE != undefined ? serialize_daycare() : undefined,
     };
 
     mp_ev_hold(snapshot.ev_seq); // events after this one must stay in our list until the joiner has applied the copy
@@ -276,6 +278,7 @@ function mp_apply_world_facts(snapshot) {
             if mp_is_personal_fact(_name) { continue; }
             T2R.write(_name, _wf.facts[$ _name]);
         }
+        if _wf.facts[$ MP_EXT_FACT_ON] == undefined { T2R.write(MP_EXT_FACT_ON, false); } // the host never switched it on: her own old "on" must not stay (MpExt.gml)
         if _wf[$ "expirator"] != undefined { T2R.schedule_deserialize_expirator(_wf.expirator); }
         T2R.update();
         show_debug_message("[MT] adopted host world facts (areas / milestones)");
@@ -287,17 +290,32 @@ function mp_apply_scene_history(snapshot) {
     var _sh = snapshot[$ "scene_history"];
     if !is_array(_sh) { return; }
     try {
-        for (var _i = 0; _i < array_length(_sh); _i++) { mp_adopt_scene(_sh[_i]); }
+        for (var _i = 0; _i < array_length(_sh); _i++) {
+            mp_adopt_scene(_sh[_i]);
+            mp_scene_catchup_note(_sh[_i]);
+        }
     } catch (_e) { show_debug_message("[MT] adopt scene history failed: " + string(_e)); }
 }
 
 // Played by each player on their own trigger (tutorial, dream, pet choice); adopting would block it (Mist.gml:288).
 #macro MP_LOCAL_SCENES ["prologue", "day_zero", "farm_introduction", "the_unusual_tree_pt_2", "pet_dream", "pet_arrival"]
 
-// Another player watched _id: count it here (unlocks read scene_history, Requirements.gml:246) and give this
-// player the personal part (Mist.gml:508-516, 1245). Quests, hearts, drops and ends_day sync elsewhere, not replayed.
+function mp_scene_has_personal_reward(_c) {
+    if !is_struct(_c) { return false; }
+    var _items = _c[$ "given_items"];
+    return _c[$ "spell_to_unlock"] != undefined || _c[$ "mana_to_set"] != undefined
+        || (is_array(_items) && array_length(_items) > 0);
+}
+
+function mp_scene_completion_is_personal(_id) {
+    if array_contains(MP_LOCAL_SCENES, _id) || mp_scene_solo(_id) || array_contains(MP_OWN_SCENES, _id) { return true; }
+    return CUTSCENES != undefined && mp_scene_has_personal_reward(CUTSCENES.get(_id));
+}
+
+// Ordinary world milestones are reflected here. A scene that gives a spell,
+// mana or an item stays unwatched until this player's own scene completes.
 function mp_adopt_scene(_id) {
-    if array_contains(MP_LOCAL_SCENES, _id) { return; }
+    if mp_scene_completion_is_personal(_id) { return; }
     if MIST.scene_history.contains(_id) { return; }
     var _c = CUTSCENES.get(_id);
     if _c == undefined { return; }
@@ -306,12 +324,6 @@ function mp_adopt_scene(_id) {
     show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
     catch (_e) { show_debug_message("[MT] scene removals " + string(_id) + " failed: " + string(_e)); }
-    if _c.can_repeat { return; } // repeatable scenes play for each player anyway
-    if _c.spell_to_unlock != undefined { ARI.learn_spell(_c.spell_to_unlock); }
-    if _c.mana_to_set != undefined && ARI.mana_max < _c.mana_to_set { ARI.mana_max = _c.mana_to_set; ARI.set_mana(_c.mana_to_set); }
-    if instance_exists(obj_ari) {
-        mist_give_items_after_scene(_c.given_items, new LocationPosition(CURRENT_LOCATION_ID, Vec2(obj_ari.x, obj_ari.y)));
-    }
 }
 
 // Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).
@@ -380,14 +392,20 @@ function mp_world_joiner_sess() {
 }
 
 // Joiner, right after the copy is in place: her own queued grid events above _ack go onto the new grids (data only, the room
-// is rebuilt afterwards). Other kinds (gifts, scenes, progress) are not world state and stay with the host.
+// is rebuilt afterwards). The house and farm changes (p_hm, absolute values) go on too: the copy's header just set the host's
+// older ones. Other kinds (gifts, scenes, progress) are not world state and stay with the host.
 function mp_world_replay_own(_ack) {
     var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "tgk", "tw", "isp", "ipk"];
     var _q = global.mp_ev_queue;
     var _n = 0;
     for (var _i = 0; _i < array_length(_q); _i++) {
         var ev = _q[_i];
-        if ev.s <= _ack || !array_contains(_grid_kinds, ev.k) { continue; }
+        if ev.s <= _ack { continue; }
+        if ev.k == "p_hm" {
+            try { mp_prog_on_home(ev, true); _n++; } catch (_he) { show_debug_message("[MT] replay p_hm failed: " + string(_he)); }
+            continue;
+        }
+        if !array_contains(_grid_kinds, ev.k) { continue; }
         var eloc = ev[$ "loc"];
         if !is_real(eloc) || eloc < 0 || eloc >= array_length(GRIDS) { continue; }
         var edi = ev[$ "di"];
@@ -521,6 +539,8 @@ function mp_world_apply(snapshot) {
 
     if farm_buffer != undefined { buffer_delete(farm_buffer); }
     mp_forget_old_nodes(_old_grids);
+    global.__buildings = undefined;
+    try { mp_prog_animal_apply_daycare(snapshot[$ "daycare"]); } catch (_e) { mp_prog_err("snap_daycare", _e); }
 
     mp_apply_world_facts(snapshot);
     mp_apply_scene_history(snapshot);
@@ -567,6 +587,8 @@ function mp_world_apply(snapshot) {
                 WEATHER.weather = _w;
                 WEATHER.set_atmosphere(weather_to_atmosphere(_w, CALENDAR.time));
             }
+            _hs = 12;
+            if header[$ "clk"] != undefined { mp_pet_retime(); } // after the weather: rain keeps the pet indoors (Pet.gml deserialize)
         } catch (e) {
             show_debug_message("[MT] apply: header failed at step " + string(_hs) + ": " + string(e));
         }
@@ -722,7 +744,13 @@ function mp_world_tick() {
         var req = mp_dir() + "/mp_snap_request";
         // Keep the request while the host is in the end-of-day screen (no player object): answer afterwards.
         if file_exists(req) && instance_exists(obj_ari) {
+            // The copy names locations and items by number: only a partner of the same extension gets it (MpExt.gml). Until her state
+            // has been judged the request waits; for one with another extension (or none) it is dropped, she keeps her own world.
+            // A game without the package sends at once: a partner from 4.x to 5.5.1 writes no state to judge (a title joiner never), and her copy check (mp_ext_snapshot_ok) still guards.
+            var _ok = global[$ "mp_ext_partner_ok"] ?? !mp_ext_pkg();
             file_delete(req);
+            global.mp_ext_partner_ok = undefined;
+            if !_ok { show_debug_message("[MT] world copy not sent: the partner's extension is not ours '" + mp_ext_id() + "'"); return; }
             mp_world_serialize();
             save_json_file(mp_dir() + "/mp_snap_ready", { ok: true });
         }
@@ -738,6 +766,8 @@ function mp_world_tick() {
         var snap = try_read_json_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE);
         if snap == undefined {
             show_debug_message("[MT] apply: no world_snapshot.json in " + mp_dir());
+        } else if !mp_ext_snapshot_ok(snap) {
+            show_debug_message("[MT] apply: copy skipped, the host's extension is not ours '" + mp_ext_id() + "'");
         } else if mp_world_snapshot_stale(snap) {
             // A copy from before the host's night (received while she slept) would roll the joiner's morning back
             // for one fade; the day tick asks for a fresh one, and MP_RESYNC_RETRY_TICKS is the net when it already has.

@@ -138,9 +138,15 @@ function mp_chests_guard(_c) {
     mp_grid_mark("place"); // a placement is about to happen: the grid scan looks every tick for a while (MpMutations.gml)
     mp_items_note_place(_c);
     var _m = _c.proto[$ "mp_chest"];
-    if _m == undefined || _c.stack_count > 0 || global.mp_chests_apply { return true; }
+    if _m == undefined || global.mp_chests_apply { return true; }
     var _g = _c.grid;
     if _g != GRID || !_g.is_setup { return true; }
+    // The prototypes stay patched (loading, the partner's chests); only a placement is judged by the host's current rule.
+    if mt_role() != "off" && !mt_rule_chests_anywhere() && !array_contains(_m.locs, _g.location_id) {
+        mp_chests_refuse();
+        return false;
+    }
+    if _c.stack_count > 0 { return true; }
     if mp_chests_blocked(_c, _m) {
         mp_chests_refuse();
         return false;

@@ -22,7 +22,7 @@ und der Test auf zwei PCs mit Windows steht aus. Deshalb ist der erste Schritt k
 4. **Die Dorfbewohner stehen und laufen bei beiden gleich.** Heute kann Elsie bei ihr woanders stehen als bei ihm. Das ist der größte Unterschied zu Stardew (`feat/npcsync`, nur Plan).
 5. **Festivals gehen zu zweit.** Heute unbekannt, ob sie überhaupt sauber laufen.
 
-**Was bewusst anders ist:** ein gemeinsamer Beutel, ein Haus für beide, Menüs pausieren beide, Herzen und Szenen gemeinsam (Abschnitt „Bewusst anders“).
+**Was bewusst anders ist:** ein gemeinsamer Beutel, ein Haus für beide, Menüs pausieren beide, Story-Szenen gemeinsam (Abschnitt „Bewusst anders“).
 **Was nicht geht:** ein zweites Farmhaus, Split-Screen, Kinder, die eingebaute Hochzeitsszene mit Spieler als Ehepartner (Abschnitt „Geht nicht“).
 
 ---
@@ -144,7 +144,7 @@ Reihenfolge ist Bau-Reihenfolge. Hier entsteht kein neues Feature, nur Integrati
 - **Beide müssen schlafen**, damit der Tag endet.
 - **Menüs pausieren beide wie solo.** Stardew lässt die Zeit im Menü laufen. Hier gilt die Entscheidung vom 05.12.2026 (PLAN-NATIVE.md); Preis: Wer im Inventar bleibt, stoppt die andere. Pause beim Fensterwechsel ist in der Sitzung aus.
 - **Szenen sehen beide gemeinsam, die Story wartet auf beide** (`iadv`, `iskip`, `sgo`), statt privater Ereignisse je Spieler.
-- **Herzen und Beziehungen gemeinsam, ein Ehepartner je Spielstand.** Zeitplan-Fakten der Bewohner bleiben je Spieler, bis NPC-Sync gebaut ist.
+- **Herzen je Spielerin wie in Stardew (ab 5.5.8), der Beziehungsstatus bleibt aber gemeinsam.** Jede sammelt eigene Herzen durch Gespräch, Geschenk und Szenen-Herzpunkte. Ihre Herz-Szenen (`<npc>_<n>_hearts`) sieht sie allein. Die Werte liegen im eigenen Spielstand, auch bei der Joinerin. Gemeinsam bleiben `<npc>_status` (Dating, Verlobung, Ehe: ein Bewohner hat einen Partner je Welt, die Hochzeit läuft beim Host), Quest- und Story-Fakten sowie die übrigen gesehenen Szenen. Bei einer Partnerin mit 5.5.7 oder älter gilt das alte Verhalten mit gemeinsamen Herzen. Eine Joinerin mit Koop-Stand von vor 5.5.8 bekommt beim ersten Verbinden einmal die bisherigen gemeinsamen Herzen als Startwert (`hown` in der Mod-Datei je Spielstand).
 - **Ein Haus für beide** statt einer Hütte je Gast.
 - **Minen je Spieler.**
 - **Verbindung nur über LAN, VPN (Tailscale/WireGuard) oder Steam und das Relay**, kein offener Server.

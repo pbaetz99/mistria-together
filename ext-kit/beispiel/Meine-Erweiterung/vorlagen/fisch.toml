@@ -1,0 +1,15 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: spieldaten\fish.toml; der Gegenstand dazu in items.toml (tags = ["fishable"]).
+# Was du änderst: Kennung (mit Vorwort), item, locations (Karte oder Ort des Spiels), size, rarity.
+# Typische Fehler:
+#   - Der Fisch wird nie gefangen: Der Gegenstand fehlt in items.toml oder hat nicht tags = ["fishable"]. Das Werkzeug prüft es nicht.
+#   - Der Ort in locations ist falsch geschrieben: Er muss eine deiner Karten oder ein Ort des Spiels sein (ids\orte.txt).
+#
+# Fisch in spieldaten\fish.toml (der Gegenstand dazu in items.toml mit tags = ["fishable"]).
+[mein_dorf_karpfen]
+	item = "mein_dorf_karpfen"
+	water_type = ["river", "pond"]
+	locations = ["mein_dorf_wiese"]     # wo man ihn fängt (deine Karte oder ein Ort des Spiels)
+	size = "small"
+	rarity = "common"
+	retrieval = "fishing"

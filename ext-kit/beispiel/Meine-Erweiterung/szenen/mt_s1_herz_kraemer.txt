@@ -1,0 +1,11 @@
+# Szene der Beispiel-Erweiterung (siehe vorlagen\szene.txt).
+
+[szene mt_s1_herz_kraemer]
+ort: zz_mt_dorf
+figur: ari rechts szene_herz_ari
+kamera: ari
+sprecher: adeline
+(happy) There you are. Do you have a moment? I wanted to say thank you.
+(neutral) Since you came, the shop is busier than it has been in years.
+(happy) Come by whenever you like. The first bowl of stew is on me.
+fakt: mt_s1_herz_done

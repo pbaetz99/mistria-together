@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "5.5.0"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.10"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -58,16 +58,24 @@ function mt_frame() {
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
+    mp_ext_tick(); // extension (MpExt.gml): figures and world day step, Solo too
+    mp_extt_step(); // extension doors (MpExtTueren.gml), every frame, Solo too
+    mp_exs_tick(); // extension story (MpExtStory.gml): registration, board, goals, scenes, donation boxes, Solo too
+    mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
+    mp_letter_purses_tick(); // a letter's purse pays once in a session (MpProgress.gml), so Solo restores it here
     mt_text_popup_tick(); // Esc on the Co-op tab's text boxes (MpMenu.gml), Solo too
     mt_fhn_tick(); // her figure on its way to the host, the host's journal save waiting for it (MpFarmhandNet.gml)
     mt_fh_tick(); // the figure file of the loaded save once the load is done, a New Game, a bad figure's leave, the retry (MpFarmhand.gml)
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
     mt_menu_redraw_tick();
+    try { mp_pause_tick(); } catch (_pe) { show_debug_message("[MT] pause tick failed: " + string(_pe)); try { mp_pause_release(); } catch (_pe2) {} } // the host's Esc menu pauses her too (MpPause.gml); also with the role off, to give the flag back
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
-    if (mt_role() == "off") { mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    if (mt_role() == "off") { mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    mp_tool_sound_install();
+    mp_alive_tick(); // MpInvite.gml: keeps the relay's Steam up on the title screen (it let go after 90 s there)
 
     _rt.pf_fs = (_rt[$ "pf_fs"] ?? 0) + _dt_us;
     _rt.pf_fn = (_rt[$ "pf_fn"] ?? 0) + 1;
@@ -81,13 +89,16 @@ function mt_frame() {
     mp_job_done("f_sample", _t); _t = get_timer();
     mp_bed_side_tick();
     mp_bed_wait_tick();
+    mp_clock_guard_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
+    mp_npcname_safe(); // after the partner's tag: it wins when the mouse is on both
     mp_indicator_tick();
     mp_job_done("f_tags", _t);
     _rt.fc += 1;
     _t = get_timer();
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
+    try { mp_animal_pose_frame(); } catch (_e) { mp_animal_pose_release(); mp_prog_err("animal_pose", _e); } // livestock outside on the host's walk (MpMutations.gml), every frame
     mp_job_done("f_npc", _t); _t = get_timer();
     if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
@@ -151,6 +162,8 @@ function mt_register_callbacks() {
     mmapi_on("save.game_saving", mt_fh_on_saving);  // MpFarmhand.gml: the joiner's figure next to the host's save
     mmapi_on("save.game_loaded", mt_fh_on_loaded);
     mmapi_on("save.game_saving", mt_fhn_on_saving); // MpFarmhandNet.gml: which save her morning figure belongs to
+    mmapi_on("save.game_loaded", mp_pet_feed_on_load);
+    mmapi_on("save.game_saving", mp_pet_feed_on_save);
     mmapi_register(mt_install);
     mp_lab_register();
 }

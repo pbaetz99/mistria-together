@@ -1,0 +1,27 @@
+# Kit format 1: the world of the package (mod/gml/MpExtWelt.gml). One table per group; the points are trellis points of the map.
+#   art       sammeln = a forageable crop, written at each day change   objekt = any object (ore ...), written at each day change
+#             monster = a monster at each point, once a day            vogel = a perch for birds at each point
+#   punkte    prefix of the points (<punkte>1 ... <punkte>N)           anzahl  N         ort  location (default: home of paket.toml)
+#   objekt    object id (sammeln, objekt)                              monster  monster id (monster)
+[kraut]
+	art = "sammeln"
+	punkte = "kraut_"
+	anzahl = 6
+	objekt = "zz_mt_kraut"
+
+[erz]
+	art = "objekt"
+	punkte = "erz_"
+	anzahl = 2
+	objekt = "zz_mt_erz"
+
+[sapling]
+	art = "monster"
+	punkte = "monster_"
+	anzahl = 2
+	monster = "zz_mt_sapling"
+
+[voegel]
+	art = "vogel"
+	punkte = "vogel_"
+	anzahl = 2

@@ -1,0 +1,28 @@
+[2026-12-09 10:44:28] [UPDATE] game closed for 20 s, installing seq 19
+[2026-12-09 10:44:28] [UPDATE] preflight ok (write access exe/mods/update), installing seq 19
+[2026-12-09 10:44:28] [UPDATE] Could not write install.json: Access to the path is denied.
+[2026-12-09 10:44:28] [UPDATE] failed: the install journal cannot be written (install.json next to the relay exe)
+[2026-12-09 10:44:30] [UPDATE] No update link (unreachable); next try in 2 min.
+[2026-12-09 10:45:30] [UPDATE] offer seq 20 (5.5.5-lab) from the partner, 10907942 bytes: accepted
+[2026-12-09 10:46:28] [UPDATE] staged seq 20 (5.5.5-lab)
+[2026-12-09 10:47:33] [UPDATE] game closed for 20 s, installing seq 20
+[2026-12-09 10:47:33] [UPDATE] preflight ok (write access exe/mods/update), installing seq 20
+[2026-12-09 10:47:33] [UPDATE] extracted to .Multiplayer.new-20
+[2026-12-09 10:47:33] [UPDATE] mod swapped (backup Multiplayer.bak-18)
+[2026-12-09 10:47:33] [UPDATE] desktop notice raised: found, SetWindowPos ok, topmost style False
+[2026-12-09 10:47:36] [UPDATE] No update link (unreachable); next try in 2 min.
+[2026-12-09 10:47:48] [UPDATE] MOMI ok (compile gate OK, mods installed)
+[2026-12-09 10:47:48] [UPDATE] relay exe replaced (old one kept as .old)
+[2026-12-09 10:47:48] [UPDATE] installed seq 20 (5.5.5-lab)
+[2026-12-09 10:47:53] [MT] Stopped.
+[2026-12-09 10:47:53] [UPDATE] restarting with the new relay.
+[2026-12-09 10:51:14] [UPDATE] could not start the new relay: An error occurred trying to start process 'C:\Users\tester\AppData\Local\MistriaMultiplayer\mt-relay.exe' with working directory 'C:\Users\tester\AppData\Local\MistriaMultiplayer'. The specified executable is not a valid application for this OS platform.
+[2026-12-09 10:51:14] [UPDATE] restart_ok missing; going back to the old version.
+[2026-12-09 10:51:30] [UPDATE] old mod rebuilt by MOMI
+[2026-12-09 10:51:30] [UPDATE] restart_ok written (relay restarted after an update, seq 18).
+[2026-12-09 10:51:30] [MT] Relay started: mode auto, port 7777, dir C:\Users\tester\AppData\Local\FieldsOfMistria\momi_mp, pid 3440.
+[2026-12-09 10:51:30] [UPDATE] ready: key D53D78C5, exe C:\Users\tester\AppData\Local\MistriaMultiplayer\mt-relay.exe, game c:\program files (x86)\steam\steamapps\common\Fields of Mistria, seq 18.
+[2026-12-09 10:51:30] [UPDATE] desktop notice raised: found, SetWindowPos ok, topmost style True
+[2026-12-09 10:51:30] [MT] state: exe=new old_folder=no in_sync=yes rename_tries=0 relinked=0
+[2026-12-09 10:51:30] [UPDATE] offer seq 20 (5.5.5-lab) from the partner, 10907942 bytes: accepted
+[2026-12-09 10:51:56] [UPDATE] No update link (unreachable); next try in 2 min.

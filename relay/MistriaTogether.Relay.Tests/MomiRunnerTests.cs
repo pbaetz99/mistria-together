@@ -38,6 +38,42 @@ public sealed class MomiLogTests
         Assert.Null(MomiLog.Check("compile gate: OK\n1 mod(s) installed, 0 skipped", "x"));
     }
 
+    const string Foreign = "Guessed Location: x\n! skipped mod 'someone.cooltrees' v1.0: Compile Error … foo.gml:3: parse error\ncompile gate: OK\n";
+
+    [Fact]
+    public void ASkippedForeignModIsNoFailureWhenOurModWasInstalled()
+    {
+        var log = Foreign + "Installing Multiplayer 5.5.3 ...\n1 mod(s) installed, 1 skipped\n";
+        Assert.Null(MomiLog.Check(log, "x"));
+    }
+
+    [Fact]
+    public void ALineForOurModWithoutAnInstalledModInTheTotalIsAFailure() =>
+        Assert.Contains("no installed mods", MomiLog.Check("compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n0 mod(s) installed\n", "x")!);
+
+    [Fact]
+    public void OurModSkippedIsAFailureEvenIfForeignModsWereInstalled()
+    {
+        var log = "Guessed Location: x\n! skipped mod 'mistria_together.multiplayer' v5.5.3: Compile Error\ncompile gate: OK\n" +
+            "Installing CoolTrees 1.0 ...\n1 mod(s) installed, 1 skipped\n";
+        Assert.Contains("skipped the mod", MomiLog.Check(log, "x")!);
+    }
+
+    [Fact]
+    public void ALogWithoutALineForOurModIsAFailure() =>
+        Assert.Contains("no line for our mod", MomiLog.Check("compile gate: OK\nInstalling CoolTrees 1.0 ...\n1 mod(s) installed\n", "x")!);
+
+    [Fact]
+    public void TheExtensionPackageIsRequiredOnlyWhenItShouldBeBuiltIn()
+    {
+        var log = "compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n1 mod(s) installed\n";
+        Assert.Null(MomiLog.Check(log, "x"));
+        Assert.Contains("extension package", MomiLog.Check(log, "x", withExt: true)!);
+        Assert.Null(MomiLog.Check(log + "Installing MistriaTogetherExt 5.5.3 ...\n", "x", withExt: true));
+        var extSkipped = "! skipped mod 'mistria_together.mistriatogetherext' v5.5.3: Compile Error\n" + log;
+        Assert.Contains("skipped the mod", MomiLog.Check(extSkipped, "x")!);
+    }
+
     [Fact]
     public void AMissingVisualCppRuntimeSaysStartTheGameOnceFromSteam()
     {

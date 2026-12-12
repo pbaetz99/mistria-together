@@ -1,0 +1,10 @@
+# Szene der Beispiel-Erweiterung (siehe vorlagen\szene.txt).
+
+[szene mt_s1_gate]
+ort: town
+figur: ari links north_west_routine_entrance
+kamera: ari
+sprecher: adeline
+(neutral) Placeholder: Here it is, the old gate. The road behind it has been closed for years.
+(happy) Placeholder: The planks are off now. Let us have a look at what lies beyond.
+fakt: mt_s1_gate_open

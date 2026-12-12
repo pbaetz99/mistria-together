@@ -1,0 +1,21 @@
+# Gespräche der Beispiel-Erweiterung. Pro Block ein Gespräch (siehe vorlagen\gespraech.txt).
+
+[gespraech mt_s1_hello_offer]
+sprecher: adeline
+(happy) Welcome to the hamlet. The road is open again, and that is your doing.
+(neutral) Say hello to the Site Lead and the Grocer, and then come back to me. Everyone here would like to meet you.
+
+[gespraech mt_s1_jobs_offer]
+sprecher: adeline
+(neutral) There is work for you. The Grocer needs 3 herbs, and the Site Lead has a parcel for Adeline in town.
+
+[gespraech mt_s1_herbs_turn_in]
+sprecher: adeline
+(happy) Herbs! These are fresh. The stew pot is saved, and here is the recipe.
+
+[gespraech mt_s1_parcel_give]
+sprecher: adeline
+(neutral) This parcel is for Adeline. Please take it to her in town, and keep it dry.
+
+[gespraech mt_s1_parcel_turn_in]
+(happy) A parcel from the hamlet? Thank you for bringing it all this way.

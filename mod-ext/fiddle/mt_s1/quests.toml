@@ -1,0 +1,12 @@
+# Example package, road to the village: quest file in the game's own quest format (story.toml, quests_dateien; registered with quest_parse_file).
+# Arrays inline only: a [[table]] array arrives doubled in the game (fiddle merges mod files twice). Amounts and the box point are repeated in story.toml (kisten) for the progress toast.
+# Stage 1 area (8-px cells) is the strip at the town gate (doors table, tor).
+[mt_s1_road]
+	name = "Placeholder: The Road to the Hamlet"
+	npc_for_icon = "adeline"
+	description = "Placeholder: Adeline has found an old road out of town. It is blocked by a landslide, and the hamlet beyond needs help."
+	rewards = [{ renown = 10 }]
+	stages = [
+		{ objective_description = "Placeholder: Meet Adeline at the road gate at the edge of town.", queries = [{ cutscene = "mt_s1_gate", location = "town", area = [10, 124, 24, 140] }] },
+		{ objective_description = "Placeholder: Put 20 Stone and 20 Wood into the Donation Box at the landslide, then talk to the Foreman.", requirements = { supplied_items = { items = { ore_stone = 20, basic_wood = 20 }, point = "zz_mt_dorf/mt_road_box" } }, queries = [{ manual = true }] },
+	]

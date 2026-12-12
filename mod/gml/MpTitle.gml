@@ -7,6 +7,7 @@
 #macro MT_TITLE_NO_RELAY    180  // frames without a matching relay status before the page says the helper is off
 #macro MT_TITLE_GO_FRAMES   30   // quiet frames after Continue / New Game before the choice comes back (the save did not load)
 #macro MT_TITLE_ASK_FRAMES 1620 // joiner: frames between asks for the host's world; above 25 s (his relay waits 20 s per ask, then 5 s gap), else an ask queues there and he answers it too: a second copy after she has started
+#macro MT_CLOG_DELAY        60   // "What's new": frames after the title is ready before the window opens (the clicks that skip the splash must be over)
 #macro MT_TITLE_GRACE       10   // text input: frames the popup's own callback gets after it closed
 
 // Called when the title opens (mt_on_menu_opened). A fresh title is a fresh flow.
@@ -122,6 +123,28 @@ function mt_title_insert(_menu) {
     mmapi_log_flush(MT_MOD);
 }
 
+// "Mistria Together v<version>" in the lower left corner, above the game's rows and, when MOMI's patch is in, above MOMI's line.
+// The corner's rows are 12 high: the game's version on row 0, "tools" and "asserts" above it when the runner has them on, then
+// MOMI's line (its patch in TitleMenu.gml). The row formula is the one of MOMI 0.18.0; a MOMI that picks its row differently needs it here too.
+function mt_title_version(_menu) {
+    _menu.mt_ver = false; // one try only
+    try {
+        var _row = 1;
+        try { _row = DEBUG_ASSERTIONS ? 3 : (DEBUG_TOOLS ? 2 : 1); } catch (_e) {} // runner constants, the row MOMI's patch takes
+        if (global[$ "__mmapi_installer_version"] != undefined) { _row += 1; }
+        _menu.mt_ver_row = _row;
+        _menu.mt_ver = ANCHOR.text(_menu.canvas)
+            .set_text("Mistria Together v" + MT_VERSION)
+            .set_align(Align.LeftIn, Align.BottomIn)
+            .set_xy(2, -12 * _row)
+            .set_lut(COMMON_LUT, CommonLutIndex.WhiteOnGreen)
+            .force_font(fnt_mistria_birdseed);
+    } catch (_e) {
+        mmapi_log_warn(MT_MOD, "title: version line not shown: " + string(_e));
+        mmapi_log_flush(MT_MOD);
+    }
+}
+
 // Seven buttons overflow the game's canvas (270 rows at 1080p, 240 at 720p and 1440p; Exit's lower edge left the screen). The
 // column hangs off the logo (TitleMenu.gml:350): lift the logo as far as its top margin allows, then close the gaps between
 // the buttons for the rest. Nothing moves when the column fits (no saves: five buttons).
@@ -153,6 +176,7 @@ function mt_title_fit(_menu, _pilot) {
 
 function mt_title_tick(_menu) {
     mt_lobby_tick(); // the lobby channel (MpLobbyUi.gml): does nothing unless the lobby of the title is open
+    if (_menu[$ "mt_ver"] == undefined && _menu[$ "sha_text"] != undefined) { mt_title_version(_menu); } // sha_text: the main screen is built
     if (_menu[$ "mp_coop"] == undefined) {
         // Not before the intro is done: its eases bake in each button's position. allow_skipping is cleared by the last link
         // of the title's own chain (TitleMenu.gml:419), also after a skipped intro.
@@ -160,6 +184,9 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
+    mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
+    mt_changelog_tick(_menu);
     var _f  = _rt[$ "tflow"];
     if (_f == undefined) { return; }
     _f.fc += 1;
@@ -205,6 +232,106 @@ function mt_title_tick(_menu) {
             }
             break;
     }
+}
+
+// ---------------------------------------------------------------- "What's new" window
+
+// Text of the window (eng.toml: news_for, news_title, news_text); undefined while a key is missing or empty (no window, no menu row).
+function mt_changelog_text() {
+    var _ver  = mt_str("news_for");
+    var _body = mt_str("news_text");
+    if (_ver == "news_for" || _body == "news_text" || string_trim(_ver) == "" || string_trim(_body) == "") { return undefined; }
+    return { ver: _ver, title: mt_tr("news_title", [_ver]), body: _body };
+}
+
+// The version whose window was shown last on this PC (changelog_seen.json, only the mod writes it); undefined = none or unreadable.
+function mt_changelog_seen() {
+    var _d = try_read_json_file(mp_dir() + "/changelog_seen.json", undefined, false);
+    return (is_struct(_d) && is_string(_d[$ "version"])) ? _d.version : undefined;
+}
+
+// The game's own popup with one OK button (as "Update installed"); also behind the Co-op menu row "What's new".
+function mt_changelog_open() {
+    var _n = mt_changelog_text();
+    if (_n == undefined) { return; }
+    var _p = popup_creator(ANCHOR.wrap_for_local(_n.title), ANCHOR.wrap_for_local(_n.body));
+    _p.create_button("misc_local/ok");
+    _p.spawn();
+}
+
+// Once per version and PC, on the title once the splash is over, nothing is held down and no popup or Co-op flow is up.
+// The marker is written when the window opens, not at OK: a crash or a kill must not make it come back every start.
+function mt_changelog_tick(_menu) {
+    var _rt = __mt_runtime();
+    if (_rt[$ "clog_done"] == true || _menu[$ "allow_skipping"] != false) { return; }
+    if (_rt[$ "clog_fresh"] == undefined) { // before the gates: a new player who clicks through the title at once must not count as an old one next start
+        _rt.clog_fresh = true;
+        try { mt_changelog_mark_fresh(_rt); }
+        catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: " + string(_e)); mmapi_log_flush(MT_MOD); }
+        if (_rt[$ "clog_done"] == true) { return; }
+    }
+    _menu.mt_clog_t = (_menu[$ "mt_clog_t"] ?? 0) + 1;
+    if (_menu.mt_clog_t < MT_CLOG_DELAY) { return; }
+    if (keyboard_check(vk_anykey) || mouse_check_button(mb_any) || gamepad_check_any()) { return; }
+    if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
+        || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
+    _rt.clog_done = true; // one decision per session, whatever follows
+    try { mt_changelog_check(_rt); }
+    catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: " + string(_e)); }
+    mmapi_log_flush(MT_MOD);
+}
+
+// New install (neither marker nor client_id.txt, which the Co-op flow creates first): nothing is new to them, set the marker silently.
+function mt_changelog_mark_fresh(_rt) {
+    mt_config_ensure_loaded();
+    var _n = mt_changelog_text();
+    var _file = mp_dir() + "/changelog_seen.json";
+    if (_rt[$ "news_popup"] == false || _n == undefined || file_exists(_file) || file_exists(mp_dir() + "/client_id.txt")) { return; }
+    save_text_file(_file, json_stringify({ version: _n.ver }));
+    _rt.clog_done = true;
+}
+
+function mt_changelog_check(_rt) {
+    mt_config_ensure_loaded();
+    if (_rt[$ "news_popup"] == false) { return; }
+    var _n = mt_changelog_text();
+    if (_n == undefined) { mmapi_log_warn(MT_MOD, "[mt] changelog: news_for or news_text missing"); return; }
+    if (mt_changelog_seen() == _n.ver) { return; }
+    try { save_text_file(mp_dir() + "/changelog_seen.json", json_stringify({ version: _n.ver })); }
+    catch (_e) { mmapi_log_warn(MT_MOD, "[mt] changelog: marker not saved: " + string(_e)); }
+    mt_changelog_open();
+}
+
+// The relay's update state on the title (mp_update.json, read every MP_UPDATE_POLL_US): progress and "ready" in the row above the version line,
+// and once per start a window that the update must be installed (game closed) before playing. In the world MpPresence.gml shows it.
+function mt_title_update_tick(_menu) {
+    var _rt  = __mt_runtime();
+    var _now = get_timer();
+    if (_now - (_rt[$ "tupd_t"] ?? -MP_UPDATE_POLL_US) < MP_UPDATE_POLL_US) { return; }
+    _rt.tupd_t = _now;
+    var _u = try_read_json_file(mp_dir() + "/mp_update.json", undefined, false);
+    var _state = is_struct(_u) ? _u[$ "state"] : undefined;
+    var _line = "";
+    if (_state == "downloading") { _line = mt_tr("title_update_progress", [string(clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100))]); }
+    else if (_state == "staged" || _state == "installing") { _line = mt_str("title_update_ready"); }
+    // Own row above the version line: appended to it, the text ran under the button column at 16:9 (about 36 characters fit).
+    if (_line != "" && is_struct(_menu[$ "mt_ver"]) && _menu[$ "mt_upd"] == undefined) {
+        try {
+            _menu.mt_upd = ANCHOR.text(_menu.canvas)
+                .set_align(Align.LeftIn, Align.BottomIn)
+                .set_xy(2, -12 * (_menu.mt_ver_row + 1))
+                .set_lut(COMMON_LUT, CommonLutIndex.WhiteOnGreen)
+                .force_font(fnt_mistria_birdseed);
+        } catch (_e) { _menu.mt_upd = false; }
+    }
+    if (is_struct(_menu[$ "mt_upd"])) { try { _menu.mt_upd.set_text(_line); } catch (_e) {} }
+    if (_state != "staged" || _rt[$ "tupd_popup"] == true) { return; }
+    if (_menu.menu_target != Menu.Title || _menu.top_menu != undefined || _rt[$ "tflow"] != undefined
+        || ANCHOR.popup_is_open() || LOAD_SEQUENCE.is_active()) { return; }
+    _rt.tupd_popup = true;
+    var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("update_first_title")), ANCHOR.wrap_for_local(mt_str("update_first_body")));
+    _p.create_button("misc_local/ok");
+    _p.spawn();
 }
 
 // ---------------------------------------------------------------- the flow
@@ -332,7 +459,13 @@ function mt_title_wait_tick(_f) {
     _f.poll = MT_TITLE_POLL_FRAMES;
     mt_status_refresh();
     var _s = mt_title_wait_state(_f);
-    if (_f.role == "join") { mt_title_world_tick(_f); }
+    if (_f.role == "join") {
+        mt_title_world_tick(_f);
+        // She starts only on a host she has judged to run the same extension (a copy that is already here may be from another one);
+        // after a mismatch the page keeps its text until she goes Back.
+        if (_f[$ "bad"] != undefined) { _s = { text: _f.bad, ready: false }; }
+        else if (_s.ready && _f[$ "host_ok"] != true) { _s = { text: mt_str("title_wait_start"), ready: false }; }
+    }
     if (_s.ready) {
         _f.popup.close();
         _f.stage = "choose";
@@ -344,6 +477,34 @@ function mt_title_wait_tick(_f) {
         _f.popup.body.set_height(max(_f.body_h, _f.popup.body_text.measure().y + 12));
         _f.popup.refresh_backplate_height();
     }
+}
+
+// Joiner on the waiting page: the smallest state the host can judge (player_id, mver, ext, t; no ARI, the game is not in a world). His game
+// answers a world request only after it has judged her ext (mp_world_tick); without a state from her both would wait for each other.
+// "t" moves with every write, or the host does not trust the state (mp_state_is_stale).
+function mt_title_write_state() {
+    var _s = { player_id: mp_client_id(), mver: global[$ "mp_lab_mv"] ?? MT_VERSION, ext: mp_ext_id(), sv: 2, name: "", location_id: -1, x: 0, y: 0, path: [], whost: false, zz: true, t: ++global.mp_out_t }; // zz: true, the host must not wait for her at "Next Day" (mp_partner_lets_day_end)
+    try { save_text_file(mp_dir() + "/out.json", json_stringify(_s)); } catch (_e) { show_debug_message("[MT] title state not written: " + string(_e)); }
+}
+
+// Joiner on the waiting page: the verdict on the host's state in remote.json, as the world reads it (mp_read_state): true same ext, false another
+// ext (a 4.x or 5.5.0 host sends none), undefined nothing to judge yet. A state whose counter has not moved is the file of the last session.
+function mt_title_host_verdict(_f) {
+    var _p = mp_dir() + "/remote.json", _d = undefined;
+    if (!file_exists(_p)) { return undefined; }
+    try { _d = json_parse(read_text_file(_p)); } catch (_e) { return undefined; }
+    var _all = is_struct(_d) ? _d[$ "players"] : undefined;
+    if (!is_array(_all)) { return undefined; }
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _s = _all[_i];
+        if (!is_struct(_s) || string(_s[$ "player_id"]) == mp_client_id()) { continue; }
+        if (mp_state_is_stale(_s)) { return undefined; }
+        var _e = global.mp_seen_t[$ string(_s[$ "player_id"])];
+        if (_s[$ "t"] != undefined && (_e == undefined || !_e.moved)) { return undefined; }
+        _f.host_name = string(_s[$ "name"] ?? "");
+        return mp_partner_same(_s);
+    }
+    return undefined;
 }
 
 // Joiner on the waiting page: ask the host's relay for the world again every few seconds (the file mp_resync, as in the world;
@@ -358,6 +519,20 @@ function mt_title_world_tick(_f) {
         _f.ask = MT_TITLE_ASK_FRAMES; // the relay's own request on connecting is the first ask
         return;
     }
+    var _v = mt_title_host_verdict(_f);
+    if (_v == false) { // another extension or mod version: no copy is taken (a late one too), the helper is let go once (as in the world, MpExt.gml)
+        var _cp = mp_dir() + "/mp_apply_world";
+        if (file_exists(_cp)) { file_delete(_cp); }
+        if (_f[$ "bad"] == undefined) {
+            var _n = _f[$ "host_name"] ?? "";
+            _f.bad = mt_tr("ext_mismatch", [_n == "" ? mt_str("partner_unknown") : _n]);
+            show_debug_message("[MT] title: host ext or version differs, ours is '" + mp_ext_id() + "|" + MT_VERSION + "'");
+            mt_set_role("off");
+        }
+        return;
+    }
+    if (_v == true) { _f.host_ok = true; }
+    mt_title_write_state();
     _f.ask -= MT_TITLE_POLL_FRAMES;
     if (_f.ask > 0) { return; }
     _f.ask = MT_TITLE_ASK_FRAMES;

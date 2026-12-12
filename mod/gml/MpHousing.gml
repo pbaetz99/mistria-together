@@ -36,7 +36,7 @@ function mp_housing_give_recipe(_recipe) {
 // The room you stand in gets its new wallpaper / flooring now instead of at the next entry. apply_* work on
 // CURRENT_LOCATION_ID (Decor.gml:212-214, 270-272); return=false keeps the old wallpaper from falling as an item.
 function mp_housing_show_look(_was, _ev) {
-    if !instance_exists(obj_ari) || !is_home_location(CURRENT_LOCATION_ID) { return; }
+    if !instance_exists(obj_ari) || !is_home_location(CURRENT_LOCATION_ID) || _ev[$ "wp"] == undefined { return; }
     var _k = location_id_to_string(CURRENT_LOCATION_ID);
     var _w = DECOR.wallpapers[$ _k];
     if _w != undefined && _ev.wp[$ _k] != undefined && json_stringify(_was.wp[$ _k]) != json_stringify(_ev.wp[$ _k]) {
@@ -110,15 +110,21 @@ function mp_housing_emit_csub(_e) {
     mp_emit_event({ k: "csub", cx: _e.cx, cy: _e.cy, oid: _e.oid, sub: create_grid_serialization_data(_cg) });
 }
 
-// Objects of the full scan (mp_scan_grid, something came or went): rugs and tables against the last snapshot.
+// Rugs that left (mp_scan_grid, before the objects that came): a building replaces its blueprint's filler rugs, and the
+// building only fits on the partner's grid once those are gone there too (can_write_object_on_node, GridUtils.gml:80-82).
+function mp_housing_diff_gone(_prev, _cur) {
+    if _prev[$ "rsig"] == _cur.rsig { return; }
+    var _pk = struct_get_names(_prev.rugs);
+    for (var _i = 0; _i < array_length(_pk); _i++) {
+        var _p = _prev.rugs[$ _pk[_i]];
+        var _c = _cur.rugs[$ _pk[_i]];
+        if _c == undefined || _c.oid != _p.oid { mp_emit_event({ k: "rgone", cx: _p.cx, cy: _p.cy, oid: _p.oid }); }
+    }
+}
+
+// Objects of the full scan (mp_scan_grid, something came or went): rugs that came and tables against the last snapshot.
 function mp_housing_diff(_prev, _cur) {
     if _prev[$ "rsig"] != _cur.rsig {
-        var _pk = struct_get_names(_prev.rugs);
-        for (var _i = 0; _i < array_length(_pk); _i++) {
-            var _p = _prev.rugs[$ _pk[_i]];
-            var _c = _cur.rugs[$ _pk[_i]];
-            if _c == undefined || _c.oid != _p.oid { mp_emit_event({ k: "rgone", cx: _p.cx, cy: _p.cy, oid: _p.oid }); }
-        }
         var _ck = struct_get_names(_cur.rugs);
         for (var _j = 0; _j < array_length(_ck); _j++) {
             var _q = _prev.rugs[$ _ck[_j]];

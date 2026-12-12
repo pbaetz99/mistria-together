@@ -329,8 +329,7 @@ function mp_nametag_wanted(_rt, _g) {
 function mp_nametag_tick() {
     var _rt = __mt_runtime();
     var _t  = _rt[$ "tag"];
-    // Left over from before the Anchor was rebuilt: drop it, never free it (freeing an unknown node crashes, Anchor.gml:1692).
-    if (_t != undefined && (_t.anchor != ANCHOR || _t.canvas.freed || _t.canvas.marked_for_death)) { _t = undefined; _rt.tag = undefined; }
+    if (mp_nametag_stale(_t)) { _t = undefined; _rt.tag = undefined; }
     var _g  = undefined;
     var _name = undefined;
     if (instance_exists(obj_ari) && instance_exists(obj_mp_ghost) && is_struct(global[$ "mp_partner"])
@@ -345,31 +344,85 @@ function mp_nametag_tick() {
         if (_t != undefined && _t.on) { _t.canvas.disable(); _t.on = false; }
         return;
     }
-    if (_t == undefined) {
-        var _c = ANCHOR.canvas(ANCHOR.screen_canvas, 100, AnchorLayer.WorldSpace)
-            .set_align(Align.Center, Align.Middle)
-            .set_size_to_screen();
-        var _plate = ANCHOR.nine_slice(_c)
-            .set_sprite(spr_ui_hud_quest_toast_box)
-            .set_align(Align.Center, Align.Middle);
-        var _txt = ANCHOR.text(_plate)
-            .set_lut(COMMON_LUT)
-            .set_align(Align.Center, Align.Middle);
-        _t = { anchor: ANCHOR, canvas: _c, plate: _plate, text: _txt, name: undefined, on: true };
-        _rt.tag = _t;
-    }
-    if (_t.name != _name) {
-        _t.name = _name;
-        var _shown = string_copy(_name, 1, MP_NAMETAG_MAX_CHARS);
-        _t.text.set_text(_shown);
-        // Sized as the game sizes its toasts (InfoToastsMenu.gml:33-37): the font's own string size, not a node measured before its first layout.
-        draw_set_font(ANCHOR.get_text_font());
-        _t.plate.set_size(string_width(_shown) + 10, string_height(_shown) + 6);
-    }
+    if (_t == undefined) { _t = mp_nametag_make(); _rt.tag = _t; }
+    mp_nametag_name(_t, _name);
     if (!_t.on) { _t.canvas.enable(); _t.on = true; }
+    mp_nametag_at(_t, _g.x, _g.y + _g.z);
+}
+
+// The tag nodes: toast box, own font, centred; kept by mp_nametag_tick (the partner) and mp_npcname_tick (villager under the mouse).
+function mp_nametag_make() {
+    var _c = ANCHOR.canvas(ANCHOR.screen_canvas, 100, AnchorLayer.WorldSpace)
+        .set_align(Align.Center, Align.Middle)
+        .set_size_to_screen();
+    var _plate = ANCHOR.nine_slice(_c)
+        .set_sprite(spr_ui_hud_quest_toast_box)
+        .set_align(Align.Center, Align.Middle);
+    var _txt = ANCHOR.text(_plate)
+        .set_lut(COMMON_LUT)
+        .set_align(Align.Center, Align.Middle);
+    return { anchor: ANCHOR, canvas: _c, plate: _plate, text: _txt, name: undefined, on: true };
+}
+
+// Text and size only when the name changed.
+function mp_nametag_name(_t, _name) {
+    if (_t.name == _name) { return; }
+    _t.name = _name;
+    var _shown = string_copy(_name, 1, MP_NAMETAG_MAX_CHARS);
+    _t.text.set_text(_shown);
+    // Sized as the game sizes its toasts (InfoToastsMenu.gml:33-37): the font's own string size, not a node measured before its first layout.
+    draw_set_font(ANCHOR.get_text_font());
+    _t.plate.set_size(string_width(_shown) + 10, string_height(_shown) + 6);
+}
+
+// Over the feet at world _x, _y.
+function mp_nametag_at(_t, _x, _y) {
     _t.plate.set_xy(
-        floor(_g.x - CAMERA.cam_pos.x - CAMERA.view_width / 2),
-        floor(_g.y + _g.z - CAMERA.cam_pos.y - CAMERA.view_height / 2 + MP_NAMETAG_DY));
+        floor(_x - CAMERA.cam_pos.x - CAMERA.view_width / 2),
+        floor(_y - CAMERA.cam_pos.y - CAMERA.view_height / 2 + MP_NAMETAG_DY));
+}
+
+// A tag left over from before the Anchor was rebuilt: drop it, never free it (freeing an unknown node crashes, Anchor.gml:1692).
+function mp_nametag_stale(_t) {
+    return _t != undefined && (_t.anchor != ANCHOR || _t.canvas.freed || _t.canvas.marked_for_death);
+}
+
+// ---------------------------------------------------------------- villager name under the mouse
+
+// Is the villager at _x, _y (feet) under the mouse _mx, _my, and in front of the best so far (_best_y)? Same box as the partner's tag.
+function mp_npcname_beats(_mx, _my, _x, _y, _best_y) {
+    var _dy = _my - _y;
+    return abs(_mx - _x) <= MP_NAMETAG_HOVER_HALF_W && _dy >= -MP_NAMETAG_HOVER_UP && _dy <= MP_NAMETAG_HOVER_DOWN && _y > _best_y;
+}
+
+function mp_npcname_safe() {
+    try { mp_npcname_tick(); } catch (_e) { show_debug_message("[MT] villager name failed: " + string(_e)); }
+}
+
+// Every frame, Solo too: the name of the villager the mouse is on (the game's own localised name), over his head.
+// Not in a pause (menu, dialogue, cutscene), not in a shared scene, and never together with the partner's tag.
+function mp_npcname_tick() {
+    var _rt = __mt_runtime();
+    var _t  = _rt[$ "ntag"];
+    if (mp_nametag_stale(_t)) { _t = undefined; _rt.ntag = undefined; }
+    var _hit = undefined;
+    var _ptag = _rt[$ "tag"];
+    if (instance_exists(obj_ari) && !ON_GAMEPAD && !game_paused() && mp_scene_id() == "" && !(_ptag != undefined && _ptag.on)) {
+        var _mx = mouse_x();
+        var _my = mouse_y();
+        var _by = -infinity;
+        with (par_NPC) {
+            if (self.visible && mp_npcname_beats(_mx, _my, self.x, self.y, _by)) { _by = self.y; _hit = self; }
+        }
+    }
+    if (_hit == undefined) {
+        if (_t != undefined && _t.on) { _t.canvas.disable(); _t.on = false; }
+        return;
+    }
+    if (_t == undefined) { _t = mp_nametag_make(); _rt.ntag = _t; }
+    mp_nametag_name(_t, local_get(NPC_PROTOTYPES[_hit.npc_id].name));
+    if (!_t.on) { _t.canvas.enable(); _t.on = true; }
+    mp_nametag_at(_t, _hit.x, _hit.y);
 }
 
 // ---------------------------------------------------------------- connection indicator
@@ -388,6 +441,7 @@ function mp_indicator_kind() {
         var _p = global[$ "mp_partner"];
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
         if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
+        if (mp_pause_host_says(_p)) { return "pause"; } // he paused and so did we (MpPause.gml)
         // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise).
         return (is_struct(_p) && is_string(_p[$ "cs"]) && _p.cs != "") ? "scene" : "up";
     }
@@ -397,7 +451,7 @@ function mp_indicator_kind() {
 }
 
 function mp_indicator_color(_kind) {
-    if (_kind == "up" || _kind == "bed" || _kind == "scene") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
+    if (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "pause") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
     if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
     if (_kind == "error") { return make_color_rgb(255, 82, 72); }  // gold lost, InfoHudMenu.gml:363
     return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
@@ -437,7 +491,7 @@ function mp_indicator_tick() {
         _ind = mp_indicator_build(_hud);
         _rt.ind = _ind;
     }
-    var _name = (_kind == "up" || _kind == "bed" || _kind == "scene") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    var _name = (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "pause") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
     if (_ind.kind == _kind && _ind.name == _name) { return; }
     _ind.kind = _kind;
     _ind.name = _name;
@@ -446,6 +500,7 @@ function mp_indicator_tick() {
     if (_kind == "up")       { _ind.text.set_text(_shown); }
     else if (_kind == "bed") { _ind.text.set_text(mt_tr("ind_bed", [_shown])); }
     else if (_kind == "scene") { _ind.text.set_text(mt_tr("ind_scene", [_shown])); }
+    else if (_kind == "pause") { _ind.text.set_text(mt_tr("ind_pause", [_shown])); }
     else                     { _ind.text.set_text(mt_str("ind_" + _kind)); }
     var _c = mp_indicator_color(_kind);
     _ind.dot_h.set_color(_c);
@@ -483,6 +538,17 @@ function mp_update_tick() {
     if (!is_string(_state) || !is_real(_seq)) { return; }
     var _key = undefined;
     var _arg = "";
+    if (_state == "downloading") {
+        // A toast, not a popup: the relay writes 5-point steps; show the value on entry, then each new 10% (port of Codex's feat/update-door).
+        var _pc = clamp(floor(real(_u[$ "progress"] ?? 0)), 0, 100);
+        var _last = _rt[$ "upd_pc_last"];
+        if (_rt[$ "upd_pc_seq"] != _seq || !is_real(_last) || floor(_pc / 10) > floor(_last / 10)) {
+            _rt.upd_pc_seq = _seq;
+            _rt.upd_pc_last = _pc;
+            mp_presence_toast_text(mt_tr("toast_update_progress", [string(_pc)]));
+        }
+        return;
+    }
     if (_state == "staged") { _key = "update_ready"; }
     else if (_state == "failed") { _key = "update_failed"; }
     else if (_state == "installing") { _key = "update_busy"; }
@@ -501,6 +567,7 @@ function mp_update_tick() {
         _rt.upd_seen = _seen;
     }
     if (_seen[$ _state] == _seq) { return; }
+    if (_key == "update_done" && mt_changelog_seen() == MT_VERSION) { _key = ""; } // "What's new" said it already
     if (_key != "") {
         var _p = popup_creator(ANCHOR.wrap_for_local(mt_str(_key + "_title")), ANCHOR.wrap_for_local(mt_tr(_key + "_body", [_arg])));
         _p.create_button("misc_local/ok");

@@ -1,0 +1,25 @@
+# KURZANLEITUNG (diese Datei wird nie gebaut)
+# Wohin: tabellen\tueren.toml. Zwischen deinen Karten brauchst du das nicht: dort reicht ein Objekt der Klasse Tür in Tiled.
+# Was du änderst: Name des Eintrags, ort und punkt (wo sie im Spiel hängt), dx und dy, ziel, richtung, ankunft.
+# Typische Fehler:
+#   - Tür '...': Das Ziel '...' gibt es nicht (R16): Name der Karte oder des Ortes prüfen.
+#   - Der Punkt fehlt im Ort (R15): Name aus ids\punkte-<ort>.txt nehmen.
+#   - Zwei Türen am selben Punkt stören sich: nimm einen anderen Punkt.
+#
+# Türen. Zwischen deinen eigenen Orten genügt in Tiled ein Objekt der Klasse Tür (Eigenschaften ziel und blick). Diese Tabelle (tabellen\tueren.toml) ist für Türen am Hauptspiel
+# und für Tore mit Bild, die sich öffnen.
+[tor]
+	ort = "town"                        # Ort (Karte des Spiels oder deine) und Punkt, an dem die Tür hängt
+	punkt = "north_west_routine_entrance"
+	dx = 0                              # Verschiebung in Pixeln
+	dy = -40
+	ziel = "mein_dorf_wiese"            # wohin sie führt
+	richtung = "right"                  # wohin man danach schaut: up down left right
+	ankunft = "rechts"                  # wo man steht, wenn man zurückkommt: rechts links oben unten
+	breite = 2                          # Größe des Durchgangs in 16-Pixel-Schritten
+	hoehe = 2
+	offen = { fakt = "mein_dorf_tor_auf" }      # Bedingung: wann der Weg offen ist (ohne: immer)
+	bild_zu = "spr_prop_lumber_plank_horizontal_medium_spring"    # optional: Bild des geschlossenen Tores (Katalog)
+	bild_offen = "spr_decor_moon_gate_v1_spring"
+	text_zu = "Der Weg ist versperrt."
+	beschriftung = "Tor"

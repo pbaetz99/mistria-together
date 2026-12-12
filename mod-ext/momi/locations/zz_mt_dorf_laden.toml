@@ -1,0 +1,9 @@
+[zz_mt_dorf_laden]
+	name = "Placeholder Shop"
+	outdoor = false
+	serializable = true
+	map_location = "zz_mt_dorf"
+	forageables = 0
+	bugs = 0
+	reset_every_night = true
+	safe_position = [112, 152]

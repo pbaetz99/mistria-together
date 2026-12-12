@@ -88,7 +88,7 @@ public static partial class UpdateBundle
             return "mod/manifest.json is missing";
         if (m.Files.Any(f => f.Path == ModPrefix + "manifest.json" && f.Size > MaxModManifestBytes))
             return "mod/manifest.json is too big";
-        return CheckMomi(m.Momi);
+        return MomiAcceptable(m.Momi) ? null : "momi entry is not acceptable";
     }
 
     static string NativeManifestJson(BundleManifest m, int abi)

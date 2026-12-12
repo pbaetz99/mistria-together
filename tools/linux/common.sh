@@ -29,7 +29,7 @@ step() { printf '\n%s%s%s\n' "$C_STEP" "$1" "$C_END"; }
 ok()   { printf '  %s%s%s\n' "$C_OK" "$1" "$C_END"; }
 note() { printf '  %s\n' "$1"; }
 warn() { printf '  %s%s%s\n' "$C_WARN" "$1" "$C_END"; }
-die()  { printf '\n%sDas hat leider nicht geklappt: %s%s\n' "$C_ERR" "$1" "$C_END"; exit 1; }
+die()  { printf '\n%sSorry, that did not work: %s%s\n' "$C_ERR" "$1" "$C_END"; exit 1; }
 
 # Per Doppelklick oder "Ausführen" gestartet: in einem Terminalfenster neu starten, damit die Meldungen zu sehen sind.
 open_terminal() {
@@ -45,7 +45,7 @@ open_terminal() {
   done
 }
 # Im eigenen Fenster: offen lassen, bis Enter gedrückt wird.
-pause_at_end() { [[ -n "${MISTRIA_IN_TERM:-}" ]] && read -rp $'\nEnter drücken zum Schließen ... ' _ || true; }
+pause_at_end() { [[ -n "${MISTRIA_IN_TERM:-}" ]] && read -rp $'\nPress Enter to close ... ' _ || true; }
 
 # Setzt GAME (Spielordner) und SAVE_ROOT (Ordner FieldsOfMistria mit saves/ und momi_mp/). Sucht in den Steam-Ordnern
 # (nativ und Flatpak) und in allen Bibliotheken aus deren libraryfolders.vdf, wie Find-GameDir in Common.ps1.
@@ -78,7 +78,7 @@ find_game() {
 assert_game_closed() {
   local pid
   for pid in $(pgrep -x FieldsOfMistria || true); do
-    [[ /proc/$pid/exe -ef "$GAME/FieldsOfMistria" ]] && die "Fields of Mistria läuft noch. Bitte das Spiel beenden und dann noch einmal starten."
+    [[ /proc/$pid/exe -ef "$GAME/FieldsOfMistria" ]] && die "Fields of Mistria is still running. Please close the game, then run this again."
   done
   return 0
 }
@@ -88,12 +88,12 @@ get_momi() {
   MOMI="$APP_DIR/momi/$MOMI_ASSET"
   mkdir -p "$APP_DIR/momi"
   if [[ -f "$MOMI" ]] && sha256sum "$MOMI" | grep -q "^$MOMI_SHA256 "; then chmod 755 "$MOMI"; return 0; fi
-  note 'Lade MOMI v0.18.0 von GitHub (etwa 150 MB, das dauert ein paar Minuten) ...'
+  note 'Downloading MOMI v0.18.0 from GitHub (about 150 MB, this takes a few minutes) ...'
   curl -fL --proto '=https' --retry 3 -sS -o "$MOMI.part" "$MOMI_URL" ||
-    { rm -f "$MOMI.part"; die 'MOMI ließ sich nicht von GitHub laden. Bitte die Internetverbindung prüfen und noch einmal starten.'; }
+    { rm -f "$MOMI.part"; die 'MOMI could not be downloaded from GitHub. Please check your internet connection and run this again.'; }
   if ! sha256sum "$MOMI.part" | grep -q "^$MOMI_SHA256 "; then
     rm -f "$MOMI.part"
-    die 'Die geladene MOMI-Datei stimmt nicht mit der erwarteten Prüfsumme überein. Aus Sicherheitsgründen wird sie nicht ausgeführt.'
+    die 'The downloaded MOMI file does not match the expected checksum. For safety it is not run.'
   fi
   chmod 755 "$MOMI.part" && mv -f "$MOMI.part" "$MOMI"
 }
@@ -105,8 +105,11 @@ run_momi() {
   mkdir -p "$(dirname "$MOMI_GAME_LINK")" "$MOMI_HOME/mistria-mods"
   ln -sfn "$GAME" "$MOMI_GAME_LINK"
   # 2>/dev/null: sonst meldet bash das erwartete Abbrechen am Ende ("Aborted"), das verunsichert nur.
-  ( cd "$(dirname "$MOMI")" && HOME="$MOMI_HOME" timeout 600 "$MOMI" </dev/null >"$MOMI_LOG" 2>&1 ) 2>/dev/null || true
+  ( ulimit -c 0; cd "$(dirname "$MOMI")" && HOME="$MOMI_HOME" timeout 600 "$MOMI" </dev/null >"$MOMI_LOG" 2>&1 ) 2>/dev/null || true
 }
+
+# Die Kennung eines Erweiterungspakets (name in fiddle/mt_ext/paket.toml), sonst leer. Gleiche Regel wie ExtPackage im Relay.
+ext_name() { sed -nE 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"([a-z0-9_]{1,32})".*/\1/p' "$1/fiddle/mt_ext/paket.toml" 2>/dev/null | head -n1 || true; }
 
 # Erfolg wie momi_ok in tools/deploy.sh: "compile gate: OK" und mindestens ein eingebauter, kein ausgelassener Mod.
 momi_ok() {
@@ -117,20 +120,58 @@ momi_ok() {
 }
 momi_ok $'compile gate: OK\n1 mod(s) installed' && momi_ok $'compile gate: OK\n1 mod(s) installed, 0 skipped' &&
   ! momi_ok $'compile gate: OK\n0 mod(s) installed, 1 skipped' && ! momi_ok $'compile gate: OK\n0 mod(s) installed' &&
-  ! momi_ok $'1 mod(s) installed' || { echo "Selbstprüfung momi_ok fehlgeschlagen" >&2; exit 3; }
+  ! momi_ok $'1 mod(s) installed' || { echo "Self-check momi_ok failed" >&2; exit 3; }
+
+# Je Mod urteilen: leer = UNSER Mod ist eingebaut, sonst der Grund. Ein ausgelassener fremder Mod ist kein Fehlschlag
+# (momi_foreign nennt ihn). $1 = Protokolltext, $2 = 1, wenn auch das Erweiterungspaket eingebaut sein soll.
+# Ohne Zeilen je Mod gelten die Summen (momi_ok).
+momi_check() {
+  local t=$1 ext=${2:-0}
+  grep -q 'compile gate: OK' <<<"$t" || { echo 'MOMI reports no successful install.'; return; }
+  if grep -qE "skipped mod '|^[[:space:]]*Installing [^ ]+ " <<<"$t"; then
+    grep -qiE "skipped mod 'mistria_together\." <<<"$t" &&
+      { echo 'MOMI skipped the mod because it does not fit this game version. Please ask for help; a matching update will follow.'; return; }
+    grep -qE '^[[:space:]]*Installing Multiplayer ' <<<"$t" || { echo 'MOMI did not install our mod.'; return; }
+    [[ $ext != 1 ]] || grep -qE '^[[:space:]]*Installing MistriaTogetherExt ' <<<"$t" || { echo 'MOMI did not install the extension package.'; return; }
+    # Die Summe muss trotzdem mindestens einen eingebauten Mod nennen (eine Zeile "Installing" kommt vor dem Schreiben).
+    grep -qE '(^|[^0-9])0*[1-9][0-9]* mod\(s\) installed' <<<"$t" || echo 'MOMI reports no successful install.'
+    return
+  fi
+  grep -qE '[0-9]+ mod\(s\) installed, 0*[1-9][0-9]* skipped' <<<"$t" &&
+    { echo 'MOMI skipped the mod because it does not fit this game version. Please ask for help; a matching update will follow.'; return; }
+  momi_ok "$t" || echo 'MOMI reports no successful install.'
+}
+# Fremde Mods, die MOMI ausgelassen hat (je Zeile eine Kennung).
+momi_foreign() { grep -oE "skipped mod '[^']+'" <<<"$1" | sed -E "s/^skipped mod '(.*)'$/\1/" | grep -viE '^mistria_together\.' || true; }
+_t=$'compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n1 mod(s) installed'
+_f=$'! skipped mod \'a.b\' v1: Compile Error\n'
+[[ -z $(momi_check "$_f$_t, 1 skipped") && $(momi_foreign "$_f$_t") == a.b && -z $(momi_check "$_t") ]] &&
+  [[ -n $(momi_check $'! skipped mod \'mistria_together.multiplayer\' v1: x\n'"$_t") && -n $(momi_check $'compile gate: OK\nInstalling Cool 1 ...\n1 mod(s) installed') ]] &&
+  [[ -n $(momi_check "$_t" 1) && -z $(momi_check "$_t"$'\nInstalling MistriaTogetherExt 5.5.3 ...' 1) ]] &&
+  [[ -n $(momi_check $'compile gate: OK\n0 mod(s) installed, 1 skipped') && -n $(momi_check $'compile gate: OK\nInstalling Multiplayer 5.5.3 ...\n0 mod(s) installed') ]] || { echo "Self-check momi_check failed" >&2; exit 3; }
 
 # Leer = eingebaut, sonst der Grund (wie Test-MomiLog in Common.ps1).
 momi_why() {
-  local text; text=$(cat "$1" 2>/dev/null || true)
-  grep -qF "Guessed Location: $MOMI_GAME_LINK" <<<"$text" || { echo 'MOMI hat den Spielordner nicht gefunden oder einen anderen gewählt.'; return; }
-  grep -qE '[0-9]+ mod\(s\) installed, 0*[1-9][0-9]* skipped' <<<"$text" &&
-    { echo 'MOMI hat den Mod ausgelassen, weil er nicht zu dieser Spielversion passt. Bitte sag Bescheid, dann kommt ein passendes Update.'; return; }
-  momi_ok "$text" || echo 'MOMI meldet keinen erfolgreichen Einbau.'
+  local text ext=0; text=$(cat "$1" 2>/dev/null || true)
+  grep -qF "Guessed Location: $MOMI_GAME_LINK" <<<"$text" || { echo 'MOMI did not find the game folder or picked a different one.'; return; }
+  [[ -d "$(dirname "$MOD_DEST")/MistriaTogetherExt" ]] && ext=1
+  momi_check "$text" "$ext"
+}
+
+# Das private MOMI-HOME aufräumen, aber nur Eigenes: den Spielordner-Link und leere Ordner. Liegen dort fremde Mods,
+# Ledger oder Profile, bleibt alles stehen; die Meldung dazu steht in MOMI_LEFT (leer = alles weg).
+clean_momi_home() {
+  MOMI_LEFT=""
+  [[ -d "$MOMI_HOME" ]] || return 0
+  rm -f "$MOMI_GAME_LINK"
+  find "$MOMI_HOME" -depth -type d -empty -delete
+  [[ -e "$MOMI_HOME" ]] || return 0
+  MOMI_LEFT="$MOMI_HOME ($(find "$MOMI_HOME" -mindepth 1 \( -type f -o -type l \) | wc -l) files, including: $(ls -A "$MOMI_HOME/mistria-mods" 2>/dev/null | head -n3 | paste -sd, -))"
 }
 
 # systemctl --user, im Testmodus nur angesagt.
 user_systemctl() {
-  if [[ "$TEST_MODE" == 1 ]]; then note "(Testmodus, nicht ausgeführt: systemctl --user $*)"; return 0; fi
+  if [[ "$TEST_MODE" == 1 ]]; then note "(Test mode, not run: systemctl --user $*)"; return 0; fi
   systemctl --user "$@"
 }
 

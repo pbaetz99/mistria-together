@@ -1,0 +1,6 @@
+# Lab only (Q6 risk test): the same scene with a vanilla actor placed in the village. Never requested by the mod itself.
+[mt_s1_herz_probe]
+kind = "gameplay_triggered"
+speaker = "adeline"
+portrait = "happy"
+local = "Probe: a vanilla actor stands in the village."

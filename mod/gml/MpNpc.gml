@@ -29,7 +29,8 @@
 #macro MP_NPC_GRACE_SHARED_MS 300 // joiner: a villager that differs from the host's this long is set (host in the same room)
 #macro MP_NPC_GRACE_SEEN_MS 3000  // ... in a room she can see, host elsewhere
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
-#macro MP_NPC_SMOOTH_MS 100     // joiner: a followed villager closes in on the host's position with this time constant
+#macro MP_NPC_PLAYBACK_MS 160   // joiner: play between timestamped probes with time for the next one to arrive
+#macro MP_NPC_PLAYBACK_ROWS 8   // points retained per villager
 #macro MP_NPC_SNAP_PX 40        // joiner: further than this from the host's position, set it at once
 #macro MP_NPC_WHO_FRAMES 600   // the invariant calls a villager's fault ours when we wrote it within this many frames
 #macro MP_NPC_TRAP_FRAMES 61   // lab checker: the game's trap teleport fades an instance for 59 frames before it destroys it
@@ -52,7 +53,7 @@
 #macro MP_NPC_OP_LEN 5
 
 function mp_npc_new() {
-    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, n_out: 0, nb_n: 0, k: 1 };
+    var _st = { live: false, off: false, fails: 0, holds: [], talk: -1, n_hold: 0, n_adopt: 0, n_reset: 0, n_out: 0, nb_n: 0 };
     mp_npc_clear(_st);
     return _st;
 }
@@ -61,10 +62,11 @@ function mp_npc_new() {
 function mp_npc_clear(_st) {
     _st.tok = "";  _st.tcal = -1;  _st.q = 0;  _st.out = [];  _st.cur = 0;  _st.ok = false;  _st.full_at = -MP_NPC_FULL_GAP_MS;  _st.sv = 0; // host: S
     _st.cache = array_create(NpcId.LEN, undefined);
-    _st.np = [];  _st.npat = [];  _st.pc = 0;  _st.probe_at = 0;  _st.pfull_at = 0;  _st.proom = -1; // host: P
+    _st.np = [];  _st.npat = [];  _st.pc = 0;  _st.probe_at = 0;  _st.pfull_at = 0;  _st.proom = -1; _st.proom_di = -1; // host: P
     _st.plast = array_create(NpcId.LEN, undefined);
     _st.ktok = "";  _st.kq = 0;  _st.vcur = 0;  _st.kcal = -1;  _st.want = array_create(NpcId.LEN, undefined); // joiner: S
-    _st.kpc = -1;  _st.ploc = -1;  _st.pat = 0;  _st.fat = 0;  _st.nfol = 0;  _st.room = -1; // joiner: P
+    _st.kpc = -1;  _st.ploc = -1;  _st.pat = 0;  _st.nfol = 0;  _st.room = -1; _st.room_di = -1; // joiner: P
+    _st.poffset = undefined; _st.play = undefined;
     _st.fol = array_create(NpcId.LEN, undefined);
 }
 
@@ -152,7 +154,7 @@ function mp_npc_on_edge(_lp) {
 
 function mp_npc_spot_ok(_x, _y) {
     return GRID.try_node_index_for_room_position(_x, _y) != undefined
-        && !mp_npc_on_edge(new LocationPosition(CURRENT_LOCATION_ID, Vec2(_x, _y)));
+        && !mp_npc_on_edge(new LocationPosition(CURRENT_LOCATION_ID, Vec2(_x, _y), CURRENT_DYN_INDEX));
 }
 
 // R2a: a path from _lp to _to would start in another room (the brain "jumps", PathfindingSubTree.gml:36; with an instance that never
@@ -225,12 +227,12 @@ function mp_npc_do(_st, _i, _op, _a) {
     var _ok = false;
     if _op == MP_NPC_OP_PLACE { _ok = mp_npc_do_place(_st, _g, _i, _ph, _a); }
     else if _op == MP_NPC_OP_FOLLOW {
-        if _ph == MP_NPC_RAUM && _a.loc == CURRENT_LOCATION_ID {
+        if _ph == MP_NPC_RAUM && _a.loc == CURRENT_LOCATION_ID && _a.di == (CURRENT_DYN_INDEX ?? -1) {
             mp_npc_follow_one(_st, _a, instance_find(npc_id_to_gm_obj_id(_i), 0), NPCS[_i]);
             _ok = true;
         }
     } else if _op == MP_NPC_OP_SETPOS {
-        if _ph == MP_NPC_RAUM && _a.loc == CURRENT_LOCATION_ID {
+        if _ph == MP_NPC_RAUM && _a.loc == CURRENT_LOCATION_ID && _a.di == (CURRENT_DYN_INDEX ?? -1) {
             if mp_npc_start_ok(_a.bx, _a.by) { mp_npc_setpos(_i, _a); _ok = true; }
             else { mp_npc_guard(_g, _i, "end of following on a door/edge/off-grid/taken spot"); }
         }
@@ -520,6 +522,7 @@ function mp_npc_ingest(_st, _tok, _rows) {
     if _tok != _st.ktok { // another host session: forget what we had from the old one
         mp_npc_follow_end(_st, true);
         _st.ktok = _tok;  _st.kq = 0;  _st.kpc = -1;
+        _st.poffset = undefined; _st.play = undefined;
         _st.want = array_create(NpcId.LEN, undefined);
     }
     var _top = _st.kq;
@@ -575,14 +578,14 @@ function mp_npc_join_tick(_st, _p) {
 }
 
 // ---- P: positions in the shared room, host to joiner ------------------------------------------------------------------
-// out.json "np": [token, host's room, probes]; probe [counter, full 0|1, rows, room]; row [i, x, y, cardinal] and the animation name
+// out.json "np": [token, host's room, probes]; probe [counter, full 0|1, rows, room, clock, interior]; row [i, x, y, cardinal] and the animation name
 // when it changed. Probes come every MP_NPC_PROBE_MS, only with villagers that moved or changed; the last two ride along for
 // MP_NPC_PROBE_KEEP_MS. Only villagers whose data is in the room and that walk or stand (no Dummy but our own hold): a door wait or a
 // walk in or out stands on a door or outside the room, nowhere a path may start (R4, W1).
 
 function mp_npc_probe_one(_st, _rows, _full, _i, _x, _y, _me) {
-    var _rx = round(_x);
-    var _ry = round(_y);
+    var _rx = round(_x * 4) / 4;
+    var _ry = round(_y * 4) / 4;
     var _c  = _me.cardinality;
     var _an = _me.animation;
     var _l  = _st.plast[_i];
@@ -596,19 +599,21 @@ function mp_npc_probe_one(_st, _rows, _full, _i, _x, _y, _me) {
 function mp_npc_probe_tick(_st, _p, _now) {
     while array_length(_st.np) > 0 && _now - _st.npat[0] > MP_NPC_PROBE_KEEP_MS { array_delete(_st.np, 0, 1); array_delete(_st.npat, 0, 1); }
     var _room = CURRENT_LOCATION_ID;
-    if !_st.ok || _p[$ "location_id"] != _room { _st.proom = -1; return; } // nobody to show them to: the next shared moment starts with a full probe
-    var _full = (_st.proom != _room) || (_now - _st.pfull_at >= MP_NPC_PROBE_FULL_MS);
+    var _di = CURRENT_DYN_INDEX ?? -1;
+    if !_st.ok || _p[$ "location_id"] != _room || (_p[$ "di"] ?? -1) != _di { _st.proom = -1; return; }
+    var _full = (_st.proom != _room) || (_st.proom_di != _di) || (_now - _st.pfull_at >= MP_NPC_PROBE_FULL_MS);
     if !_full && _now - _st.probe_at < MP_NPC_PROBE_MS { return; }
     _st.probe_at = _now;
-    if _full { _st.pfull_at = _now; _st.proom = _room; _st.plast = array_create(NpcId.LEN, undefined); }
+    if _full { _st.pfull_at = _now; _st.proom = _room; _st.proom_di = _di; _st.plast = array_create(NpcId.LEN, undefined); }
     var _rows = [];
     with (par_NPC) {
-        if me.location_position.location_id == _room && (fsm.current_state_id() != NpcState.Dummy || mp_npc_held(_st, npc_id)) {
+        if me.location_position.location_id == _room && (me.location_position.dyn_index ?? -1) == _di
+            && (fsm.current_state_id() != NpcState.Dummy || mp_npc_held(_st, npc_id)) {
             mp_npc_probe_one(_st, _rows, _full, npc_id, x, y, me);
         }
     }
     if array_length(_rows) == 0 && !_full { return; }
-    array_push(_st.np, [++_st.pc, _full ? 1 : 0, _rows, _room]);
+    array_push(_st.np, [++_st.pc, _full ? 1 : 0, _rows, _room, _now, _di]);
     array_push(_st.npat, _now);
     if array_length(_st.np) > 2 { array_delete(_st.np, 0, 1); array_delete(_st.npat, 0, 1); }
     _st.sv++;
@@ -622,12 +627,24 @@ function mp_npc_ingest_p(_st, _np) {
     if _st.ploc != CURRENT_LOCATION_ID { mp_npc_follow_end(_st, true); return; }
     var _now = current_time();
     var _probes = _np[2];
+    if array_length(_probes) == 0 { return; }
+    var _latest = _probes[array_length(_probes) - 1];
+    if is_array(_latest) && array_length(_latest) >= 5 && _latest[0] > _st.kpc && mt_is_number(_latest[4]) {
+        var _offset = _now - _latest[4];
+        if _st.poffset == undefined {
+            _st.poffset = _offset;
+        } else {
+            _st.poffset += clamp(_offset - _st.poffset, -8, 2);
+        }
+    }
     for (var _k = 0; _k < array_length(_probes); _k++) {
         var _pr = _probes[_k];
         if !is_array(_pr) || array_length(_pr) < 3 || _pr[0] <= _st.kpc { continue; }
         _st.kpc = _pr[0];
         var _room = (array_length(_pr) > 3) ? _pr[3] : _np[1];
-        if _room != CURRENT_LOCATION_ID { continue; } // W4: a probe from the room before
+        var _di = array_length(_pr) > 5 ? _pr[5] : -1;
+        if _room != CURRENT_LOCATION_ID || _di != (CURRENT_DYN_INDEX ?? -1) { continue; } // W4: a probe from the room before
+        var _at = array_length(_pr) > 4 && mt_is_number(_pr[4]) ? _pr[4] : _now - (array_length(_probes) - 1 - _k) * MP_NPC_PROBE_MS;
         _st.pat = _now;
         var _seen = (_pr[1] == 1) ? array_create(NpcId.LEN, false) : undefined;
         for (var _j = 0; _j < array_length(_pr[2]); _j++) {
@@ -644,17 +661,42 @@ function mp_npc_ingest_p(_st, _np) {
             if PATHFINDING.get_local_position_is_taken(_r[1] div 8, _r[2] div 8) { mp_npc_note(mp_npc_g(), "sample on a taken cell ignored"); continue; }
             var _f = _st.fol[_r[0]];
             if _f == undefined {
-                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], c: _r[3], an: undefined, iid: -1, loc: _room };
+                _f = { ax: _r[1], ay: _r[2], bx: _r[1], by: _r[2], an: undefined, iid: -1, loc: _room, di: _di, samples: [] };
                 _st.fol[_r[0]] = _f;
                 _st.nfol++;
             }
-            _f.bx = _r[1];  _f.by = _r[2];  _f.c = _r[3];
-            if array_length(_r) > 4 { _f.an = _r[4]; }
+            var _an = array_length(_r) > 4 ? _r[4] : _f.an;
+            if mp_npc_sample_add(_f.samples, { t: _at, x: _r[1], y: _r[2], c: _r[3], an: _an }) {
+                _f.bx = _r[1]; _f.by = _r[2]; _f.an = _an;
+            }
         }
         if _seen != undefined { // a full probe: whoever it does not list is not in the room any more
             for (var _i = 0; _i < NpcId.LEN; _i++) { if _st.fol[_i] != undefined && !_seen[_i] { mp_npc_unfollow(_st, _i, true); } }
         }
     }
+}
+
+function mp_npc_sample_add(_samples, _sample) {
+    var _n = array_length(_samples);
+    if _n > 0 && _sample.t <= _samples[_n - 1].t { return false; }
+    if _n >= MP_NPC_PLAYBACK_ROWS { array_delete(_samples, 0, 1); }
+    array_push(_samples, _sample);
+    return true;
+}
+
+function mp_npc_sample_play(_samples, _now) {
+    while (array_length(_samples) > 1 && _samples[1].t <= _now) { array_delete(_samples, 0, 1); }
+    var _a = _samples[0];
+    if array_length(_samples) == 1 || _a.t >= _now { return _a; }
+    var _b = _samples[1];
+    var _gap = point_distance(_a.x, _a.y, _b.x, _b.y);
+    if _gap > MP_NPC_SNAP_PX { return _a; } // a real relocation: hold until its frame
+    // The host sends changes only. A long pause before the next change must
+    // not make a villager walk gradually throughout that whole pause.
+    var _start = max(_a.t, _b.t - 2 * MP_NPC_PROBE_MS);
+    if _now <= _start { return _a; }
+    var _t = (_now - _start) / (_b.t - _start);
+    return { x: lerp(_a.x, _b.x, _t), y: lerp(_a.y, _b.y, _t), c: _a.c, an: _a.an, tx: _a[$ "tx"], ty: _a[$ "ty"], ti: _a[$ "ti"] }; // tx, ty, ti: the livestock's toy (MpMutations.gml)
 }
 
 // Joiner, from mp_read_state: what the host's fresh state brings. Only on the host's calendar day (W6, like the clock in MpManager.gml).
@@ -761,26 +803,23 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
         _st.n_reset++;
         mp_pf_add("nr", 1);
     }
-    var _d = point_distance(_f.ax, _f.ay, _f.bx, _f.by);
-    if _d > MP_NPC_SNAP_PX || _d < 0.5 { _f.ax = _f.bx; _f.ay = _f.by; } // the sample passed mp_npc_spot_ok where it came in
-    else {
-        _f.ax += (_f.bx - _f.ax) * _st.k;  _f.ay += (_f.by - _f.ay) * _st.k;
-        // Between two samples a glide cuts corners: off the grid or onto a cell the game counts as taken, the sample. An end without a
-        // write (her room, a scene, a new day) leaves the data here, and a walk from a taken cell ends the game (par_NPC.gml:503 "failed to
-        // build fallback path", lab S33a S8).
-        if GRID.try_node_index_for_room_position(_f.ax, _f.ay) == undefined || PATHFINDING.get_local_position_is_taken(_f.ax div 8, _f.ay div 8) {
-            _f.ax = _f.bx;  _f.ay = _f.by;
-            mp_npc_note(mp_npc_g(), "glide off the grid or on a taken cell: the sample");
-        }
+    var _pose = mp_npc_sample_play(_f.samples, _st.play);
+    // The segment can cut a corner between two valid probes. Hold the last written position until the host's path comes back onto the grid
+    // and off cells the game counts as taken: an end without a write leaves the data there, and a walk from a taken cell ends the game
+    // (par_NPC.gml:503 "failed to build fallback path", lab S33a S8).
+    if GRID.try_node_index_for_room_position(_pose.x, _pose.y) == undefined || PATHFINDING.get_local_position_is_taken(_pose.x div 8, _pose.y div 8) {
+        mp_npc_note(mp_npc_g(), "glide off the grid or on a taken cell: held");
+        return;
     }
+    _f.ax = _pose.x; _f.ay = _pose.y;
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
     // The spot lies between two host samples less than MP_NPC_SNAP_PX apart, on the host villager's walk.
     _in.x = _f.ax;  _in.y = _f.ay;
     _in.position.x = _f.ax;  _in.position.y = _f.ay;
     _npc.location_position.pos.x = _f.ax;  _npc.location_position.pos.y = _f.ay;
-    if _f.c != _npc.cardinality { _npc.set_cardinality(_f.c); }
-    if _f.an != undefined && _f.an != _npc.animation { _npc.animation = _f.an; _in.update_animation(); }
+    if _pose.c != _npc.cardinality { _npc.set_cardinality(_pose.c); }
+    if _pose.an != undefined && _pose.an != _npc.animation { _npc.animation = _pose.an; _in.update_animation(); }
 }
 
 // Every frame (MpBoot.gml).
@@ -833,18 +872,23 @@ function mp_npc_frame() {
     }
     if _st == undefined || !_st.live || mp_is_host() { if _g.chk { mp_npc_check(_st, _g); } return; }
     var _now = current_time();
-    var _dt  = _now - _st.fat;
-    _st.fat  = _now;
-    if _st.room != CURRENT_LOCATION_ID { mp_npc_follow_end(_st, false); _st.room = CURRENT_LOCATION_ID; } // W4: her room changed
+    var _di = CURRENT_DYN_INDEX ?? -1;
+    if _st.room != CURRENT_LOCATION_ID || _st.room_di != _di {
+        mp_npc_follow_end(_st, false);
+        _st.room = CURRENT_LOCATION_ID;
+        _st.room_di = _di;
+        _st.play = undefined;
+    }
     if _st.nfol > 0 && !mp_npc_scene() { // W5: in a scene only forgetting (mp_npc_stop), no ends queued
         var _p = global.mp_partner; // the host left this room: nobody drives the villagers any more, they must not stand still for the 8 s of "no probe"
-        if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
+        if _p == undefined || _p[$ "location_id"] != CURRENT_LOCATION_ID || (_p[$ "di"] ?? -1) != _di || _st.ploc != CURRENT_LOCATION_ID || _now - _st.pat > MP_NPC_PROBE_LOST_MS {
             mp_npc_follow_end(_st, true);
         }
     }
     if _st.nfol > 0 && mp_npc_open(_st) {
         var _t0 = get_timer();
-        _st.k = clamp(_dt / MP_NPC_SMOOTH_MS, 0.1, 1);
+        var _at = _now - (_st.poffset ?? 0) - MP_NPC_PLAYBACK_MS;
+        _st.play = max(_st.play ?? _at, _at);
         try {
             for (var _i = 0; _i < NpcId.LEN; _i++) {
                 var _f = _st.fol[_i];

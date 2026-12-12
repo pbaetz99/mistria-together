@@ -1,6 +1,10 @@
 # Multiplayer - English.
 #
 # This is the full list of every string the Multiplayer mod shows. To translate the Multiplayer mod, copy this file to fiddle/mt_locale/<lang>.toml and translate the right-hand values.
+
+pet_feed_wait          = "Treat offered. Waiting for your partner's game."
+pet_feed_ok            = "Your partner's pet ate the treat."
+pet_feed_back          = "The pet couldn't eat the treat. It was returned to you."
 # <lang> is the game's language code: eng, spa, fra, jpn, kor, rus, zh-Hans,
 # zh-Hant, or any language code a mod has registered.
 #
@@ -29,6 +33,10 @@ row_chat_send          = "Send a message (T)"
 row_port               = "Port"
 row_interval           = "Sync interval"
 row_title_art          = "Custom title screen"
+row_chests_anywhere    = "Allow chests anywhere"
+row_ext_test           = "Extension (test)"
+row_news_popup         = "Show \"What's new\" after updates"
+row_diag               = "Send diagnostic reports"
 # Test lab only
 row_instance           = "Instance"
 row_sync_world         = "Sync world (Join)"
@@ -51,10 +59,14 @@ note_npc_sync_join     = "New: only the host can change this."
 note_npc_sync_paused   = "Paused: the host's villager sync has stopped."
 # Under "Allow Play alone": the host's note, then the joiner's (farm rules are the host's to change)
 note_scene_solo        = "Whoever waits at a scene can choose to play it alone."
-lobby_rules_locked     = "Only the host can change these."
+lobby_rules_locked     = "Set by the host. Only they can change these."
+note_ext_test          = "Test only. Off by default."
+note_ext_test_join     = "Test only: the host decides."
+note_ext_test_missing  = "Needs the extension package (see the guide)."
 note_steam_locked      = "Address and port are not used over Steam."
 # Under "Custom title screen"
 note_title_art         = "Splash and artwork. Applies next time the title opens."
+note_diag              = "Error reports go to the host's PC to help fix bugs."
 
 # Value of a row that Play over Steam turns off (address, port)
 value_via_steam        = "via Steam"
@@ -92,14 +104,26 @@ toast_back             = "Back with {}."
 toast_went_to_bed      = "{} went to bed."
 
 # Update popups of the mod and the connection program, shown once each ({} = the new version)
+toast_update_progress  = "Downloading update: {}%"
+title_update_progress  = "Downloading update {}%"
+title_update_ready     = "Update ready, close the game"
+update_first_title     = "Install the update first"
+update_first_body      = "A new version is ready. Close the game, wait about a minute, then start it again to play."
 update_ready_title     = "Update ready"
-update_ready_body      = "It installs when you close the game. Takes about a minute."
+update_ready_body      = "Close the game to install it before playing again. Takes about a minute."
 update_busy_title      = "Update is being installed"
 update_busy_body       = "Please close the game and wait about a minute."
 update_done_title      = "Update installed"
 update_done_body       = "You now have version {}."
 update_failed_title    = "The update did not work"
 update_failed_body     = "Your old version is kept. Please send relay.log."
+
+# "What's new" window on the title, once per version (tools/check-news.sh checks it at release). news_for = the version the text is for.
+# 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
+news_menu              = "What's new"
+news_title             = "What's new in {}"
+news_for               = "5.5.10"
+news_text              = "- Pause stops time for both, but both can still walk.\n- Waiting on the title keeps Steam connected."
 
 # Closing the farm: the host is asked, the guest is told ({} = the partner's name)
 quit_title             = "Close the farm?"
@@ -136,6 +160,15 @@ fh_ask_new             = "A new character"
 
 # Toast when the other player turns in a quest and you get the same rewards ({} = their name)
 quest_loot             = "{} finished a quest. You get the rewards too!"
+
+# Toast when the other player completes a museum set: you get its reward too ({} = their name)
+museum_loot            = "{} completed a museum set. You get the reward too!"
+
+# The joiner asks the host to collect the shared beach fish trap.
+fish_trap_wait          = "Asking the host to use the fish trap..."
+fish_trap_done          = "The host collected the fish trap."
+fish_trap_baited        = "The host set the fish trap."
+fish_trap_not_ready     = "The fish trap cannot be used right now."
 
 # Toasts when the other player takes on, moves on or finishes a shared quest ({} = their name, then the quest's name)
 quest_partner_start    = "{} took on a quest: {}"
@@ -224,6 +257,7 @@ ind_look               = "Looking for the farm..."
 ind_error              = "Can't connect"
 ind_bed                = "{} is waiting in bed"
 ind_scene              = "{} is in a cutscene"
+ind_pause              = "{} paused the game"
 # Toasts when the other player changes the house or the farm ({} = their name)
 house_upgraded         = "{} upgraded the house."
 house_upper            = "{} built the upper floor."
@@ -261,6 +295,10 @@ bond_married    = "Married to {}"
 # Toast when the other player has a different version of the co-op mod ({} = their name, or "your partner")
 version_mismatch       = "Your co-op mod doesn't match {}'s. Install the same package on both PCs."
 
+# Toast when the other player's mod, extension package or game build differs (the id lists are numbered differently); the co-op session does not run then
+ext_bad_format         = "The extension package was made for another kit version and stays off. Build it again with the current kit."
+ext_mismatch           = "Your mod or game version doesn't match {}'s, so you can't play together. Install the same packages on both PCs."
+
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
 
@@ -292,6 +330,13 @@ map_quest_more = "{} (+{})"
 
 # Title of the place list on the journal map (MpMapList.gml)
 map_places = "Places"
+# Shop stands of the extension area: closed before opening time ({} = the opening hour), after closing time, or the merchant is away
+xl_early = "Closed for now. Opens at {}."
+xl_late  = "Closed for today. Opens at {} tomorrow."
+xl_away  = "Nobody is here right now."
+
+# A table of the extension holds a value this mod cannot use (a text where a number belongs, an id that does not exist): the action is skipped, the details are in the log
+ext_table_bad = "Something in this extension's tables is not right, so this does not work. Check the extension with the kit (3-Check)."
 
 # Setting names shown in the Mod Configs menu.
 # This section must stay at the end of the file.
@@ -306,4 +351,6 @@ sync_interval = "Sync interval (frames)"
 npc_sync3     = "Sync villagers"
 scene_solo    = "Allow Play alone"
 chat          = "Allow chat"
+chests_anywhere = "Allow chests anywhere"
+ext_test      = "Extension (test)"
 diag_reports  = "Send diagnostic reports"

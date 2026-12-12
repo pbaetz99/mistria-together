@@ -1,0 +1,25 @@
+# Vorlage szenen.txt, ausgefuellt mit Scheibe 1 (Stand 08.12.2026). Ein Block je Szene, wie ein Drehbuch.
+# Ort: Name des Ortes. Wer steht wo: Punktnamen der Karte (Ebene Triggers). Regiezeilen in eckigen Klammern.
+# Textzeilen wie in dialoge.txt. Danach gilt: Fakt oder Zustand, der nach der Szene stimmt. Wird zu mod/mist_scripts/*.mist.
+# In einer Sitzung laeuft jede Szene fuer beide: wer zuerst ankommt, sieht "Waiting for ..." und die Szene beginnt, sobald die andere da ist.
+
+# szene: mt_s1_herz_kraemer
+Ort: Dorf (zz_mt_dorf)
+Wann: ab 2 Herzen bei der Kraemerin, zwischen 17 und 20 Uhr, wenn jemand das Dorf betritt; laeuft einmal
+Wer steht wo: Ari = szene_herz_ari (Blick nach Osten); die Kraemerin spricht aus dem Bildrand (nur Kamera und Text)
+[Blende ein, 2 s]
+Kraemerin (happy): There you are. Do you have a moment? I wanted to say thank you.
+Kraemerin (neutral): Since you came, the shop is busier than it has been in years.
+Kraemerin (happy): Come by whenever you like. The first bowl of stew is on me.
+[Blende aus, 2 s]
+Danach gilt: Fakt mt_s1_herz_done (die Szene laeuft nicht noch einmal)
+
+# szene: mt_s1_repair
+Ort: Dorf (zz_mt_dorf), Westteil an der Baustelle
+Wann: nach dem Einlegen von 20 Stein und 20 Holz und dem Gespraech mit der Bauleiterin
+Wer steht wo: Ari = szene_repair_ari (Blick nach Osten), Kamera auf Ari
+[Blende ein, 2 s]
+Adeline (happy): The landslide is cleared. The road is open!
+Adeline (neutral): The hamlet is just ahead. Let us go and meet them.
+[Blende aus, 2 s]
+Danach gilt: Strasse ist repariert (Fakt mt_s1_road_fixed), Quest mt_s1_road erledigt

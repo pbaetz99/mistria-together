@@ -1,0 +1,33 @@
+# Slice 1 AP5: the four village quests. Example texts, registered at runtime by MpExtStory.gml with the game's own quest_parse_file.
+# Chain: letter 2 / the Elder -> hello -> (reward) together; herbs and parcel come from the village board (or the Elder when the board is missing).
+# Counts per quest must match MPS_QUESTS in MpExtStory.gml (fiddle merges the mod file twice, the arrays arrive doubled and are cut back there).
+[mt_s1_hello]
+name = "Say Hello"
+npc_for_icon = "adeline"
+description = "The Elder asks you to greet the three people who keep the hamlet running."
+rewards = [{ gold = 50 }, { item = "zz_mt_kristall", count = 1 }, { quest = "mt_s1_together" }]
+stages = [{ objective_description = "Talk to the Site Lead, the Grocer and the Elder. It counts when either of you does.", queries = [{ manual = true }] }]
+
+[mt_s1_herbs]
+name = "Herbs for the Grocer"
+npc_for_icon = "adeline"
+description = "The Grocer has run out of herbs for the stew pot."
+rewards = [{ gold = 80 }, { recipe_scroll = "zz_mt_eintopf" }]
+stages = [{ objective_description = "Bring 3 Herbs to the Grocer. They grow around the village.", requirements = { has_item = { zz_mt_kraut = 3 } }, queries = [{ manual = true }] }]
+
+[mt_s1_parcel]
+name = "A Parcel for Adeline"
+npc_for_icon = "adeline"
+description = "The Site Lead has a parcel that has to reach Adeline in town."
+rewards = [{ gold = 60 }, { renown = 5 }]
+stages = [
+  { objective_description = "Collect the parcel from the Site Lead.", rewards = [{ item = "zz_mt_brot", count = 1 }], queries = [{ manual = true }] },
+  { objective_description = "Take the parcel to Adeline in town.", requirements = { has_item = { zz_mt_brot = 1 } }, queries = [{ npc = "adeline", npc_conversation = "mt_s1_parcel_turn_in" }] },
+]
+
+[mt_s1_together]
+name = "Together at the Well"
+npc_for_icon = "adeline"
+description = "The old well only opens for two."
+rewards = [{ gold = 300 }, { renown = 10 }, { item = "zz_mt_kristall", count = 2 }]
+stages = [{ objective_description = "Stand on one plate each at the well. On your own, one plate is enough.", queries = [{ manual = true }] }]

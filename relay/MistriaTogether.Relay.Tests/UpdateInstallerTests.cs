@@ -27,7 +27,7 @@ sealed class InstallRig : IDisposable
         (ExePath, WindowedPath) = (family ?? RelayExeNames.Old).In(RelayDir);
         File.WriteAllText(ExePath, "old-relay");
         MpDir = F.Dir("mp");
-        Store = new UpdateStore(MpDir);
+        Store = new UpdateStore(MpDir, Path.Combine(RelayDir, "update")); // journal and counter next to the exe, as the relay does it
         FindGame = () => GameDir;
     }
 
