@@ -47,6 +47,8 @@ typedef struct fnode {
     char join_connect[8][300];
     unsigned njoin;
     char launch[300];
+    uint64_t closed[8];
+    unsigned nclosed;
 } fnode;
 
 static fnode net[FN];
@@ -229,9 +231,22 @@ static size_t f_launch(void *c, char *out, size_t cap)
     return l;
 }
 
+static void f_close(void *c, uint64_t id)
+{
+    fnode *n = c;
+    for (unsigned i = 0; i < n->naccepted; i++)
+        if (n->accepted[i] == id) {
+            n->accepted[i] = n->accepted[--n->naccepted];
+            break;
+        }
+    if (n->nclosed < 8)
+        n->closed[n->nclosed] = id;
+    n->nclosed++;
+}
+
 static mp_steam_api api_of(fnode *n)
 {
-    mp_steam_api a = { n, f_my_id, f_send, f_recv, f_friends, f_is_friend, f_name_of, f_presence, f_invite, f_join, f_launch };
+    mp_steam_api a = { n, f_my_id, f_send, f_recv, f_friends, f_is_friend, f_name_of, f_presence, f_invite, f_join, f_launch, f_close };
     return a;
 }
 
@@ -724,6 +739,59 @@ static void join_requests_are_checked(void)
     (void)S;
 }
 
+/* Steam's networking thread outlives SteamAPI_Shutdown: every session must be closed before (relay SEGV 12.12.2026) */
+static unsigned many_next, many_closed[200];
+static long many_recv(void *c, uint64_t *from, uint8_t *buf, uint32_t cap)
+{
+    (void)c; (void)cap;
+    if (many_next >= 100)
+        return MP_E_AGAIN;
+    *from = 100 + many_next++;
+    buf[0] = MP_STEAM_PING;
+    return 1;
+}
+static int many_friend(void *c, uint64_t id) { (void)c; (void)id; return 1; }
+static void many_close(void *c, uint64_t id) { (void)c; if (id >= 100 && id < 200) many_closed[id - 100]++; }
+
+static void stop_closes_every_session(void)
+{
+    net_reset();
+    fnode *H = add(1, "Host", GAME), *J = add(2, "J", GAME);
+    befriend(H, J);
+    end h, j;
+    host_up(&h, H, 1);
+    open_end(&j, J, 0);
+    join(&j, 0, KEY);
+    run(&h, &j, 300);
+    MP_CHECK(h.nconn == 1 && j.nconn == 1 && H->nclosed == 0 && J->nclosed == 0);
+    close_end(&j);   /* the game closes on the joiner's side: Bye, then the session is closed */
+    MP_CHECK(J->nclosed == 1 && J->closed[0] == 1);
+    run(&h, NULL, 30);
+    MP_CHECK(h.nclosed == 1 && h.why == MP_WHY_REMOTE);
+    h.t.ops->stop(&h.t);
+    MP_CHECK(H->nclosed == 1 && H->closed[0] == 2);
+    close_end(&h);   /* a second stop closes nothing twice */
+    MP_CHECK(H->nclosed == 1);
+
+    /* a hundred friends write to the host: at most ST_TOUCHED are kept, the rest closed at once, each exactly once in all */
+    net_reset();
+    H = add(1, "Host", GAME);
+    host_up(&h, H, 1);
+    h.api.recv = many_recv;
+    h.api.is_friend = many_friend;
+    h.api.close = many_close;
+    many_next = 0;
+    memset(many_closed, 0, sizeof many_closed);
+    run(&h, NULL, 20);
+    unsigned during = 0;
+    for (unsigned i = 0; i < 100; i++)
+        during += many_closed[i];
+    MP_CHECK(many_next == 100 && during == 36);
+    close_end(&h);
+    for (unsigned i = 0; i < 100; i++)
+        MP_CHECK(many_closed[i] == 1);
+}
+
 static void setup_errors(void)
 {
     net_reset();
@@ -739,6 +807,9 @@ static void setup_errors(void)
     MP_CHECK(mp_steam_init(&t, mem, need - 16, &cfg) == MP_E_FULL);
     MP_CHECK(mp_steam_init(&t, (uint8_t *)mem + 8, need, &cfg) == MP_E_ARG);
     a.invite = NULL;
+    MP_CHECK(mp_steam_init(&t, mem, need, &cfg) == MP_E_ARG);
+    a = api_of(H);
+    a.close = NULL;
     MP_CHECK(mp_steam_init(&t, mem, need, &cfg) == MP_E_ARG);
     a = api_of(H);
     MP_CHECK(mp_steam_init(&t, mem, need, &cfg) == MP_OK && t.kind == MP_TR_STEAM && t.throttles_states == 1 &&
@@ -1007,6 +1078,7 @@ static int pair(const char *dir, char *const *host_args, char *const *join_args,
     msleep(200);
     pid_t j = spawn(join_args, jo);
     int jr = j ? wait_exit(j, 30) : 97;
+    msleep(300);   /* the host reads the joiner's last Bye before it is stopped */
     if (h) {
         kill(h, SIGTERM);
         wait_exit(h, 5);
@@ -1114,6 +1186,7 @@ int main(int argc, char **argv)
     full_buffer_and_stall();
     invitation_with_token();
     join_requests_are_checked();
+    stop_closes_every_session();
     net_reset();
 #ifndef _WIN32
     two_processes();

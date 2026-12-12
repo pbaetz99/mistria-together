@@ -41,6 +41,10 @@ typedef struct mp_steam_api {
      * cut at cap), 0 when none is waiting. */
     int  (*join_request)(void *ctx, uint64_t *friend_id, char *connect, size_t cap);
     size_t (*launch_line)(void *ctx, char *out, size_t cap);               /* the command line Steam started the game with */
+    /* CloseSessionWithUser. Steam's networking thread outlives SteamAPI_Shutdown and crashes on a session still open then
+     * (relay SEGV, 12.12.2026): the transport closes every session it had on stop, and whoever shuts Steam down (S12b) stops the
+     * transport first and runs Steam's callbacks for about 1 s before SteamAPI_Shutdown. */
+    void (*close)(void *ctx, uint64_t id);
 } mp_steam_api;
 
 typedef struct mp_steam_cfg {

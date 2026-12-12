@@ -48,7 +48,7 @@ typedef struct mp_labfake {
     char launch[256];
     uint64_t join_from[LF_JOINS];
     char join_connect[LF_JOINS][MP_INVITE_MAX_CHARS + 1];
-    unsigned njoin;
+    unsigned njoin, closes;
     /* the message being put together, or ready to be taken (ready = 1) */
     uint64_t m_from;
     uint32_t m_total, m_have;
@@ -266,6 +266,17 @@ static size_t lf_launch(void *c, char *out, size_t cap)
     return n;
 }
 
+static void lf_close(void *c, uint64_t id)   /* CloseSessionWithUser: a non-friend must open the session again */
+{
+    mp_labfake *lf = c;
+    for (unsigned i = 0; i < lf->naccepted; i++)
+        if (lf->accepted[i] == id) {
+            lf->accepted[i] = lf->accepted[--lf->naccepted];
+            break;
+        }
+    lf->closes++;
+}
+
 /* Opens this node: binds <dir>/<id> (an old socket file of the same node is replaced) and fills *api. MP_OK, MP_E_ARG, MP_E_IO. */
 static int mp_labfake_open(mp_labfake *lf, const char *dir, uint64_t id, const char *name, uint32_t app,
                            const mp_labfake_friend *fr, unsigned nfr, mp_steam_api *api)
@@ -295,7 +306,7 @@ static int mp_labfake_open(mp_labfake *lf, const char *dir, uint64_t id, const c
         lf->fd = -1;
         return MP_E_IO;
     }
-    mp_steam_api x = { lf, lf_my_id, lf_send, lf_recv, lf_friends, lf_is_friend, lf_name_of, lf_presence, lf_invite, lf_join, lf_launch };
+    mp_steam_api x = { lf, lf_my_id, lf_send, lf_recv, lf_friends, lf_is_friend, lf_name_of, lf_presence, lf_invite, lf_join, lf_launch, lf_close };
     *api = x;
     return MP_OK;
 }

@@ -15,6 +15,8 @@
 #define ST_RX_BUDGET 256u      /* messages taken per round */
 #define ST_FIND_MS   500u      /* FindEveryMs */
 #define ST_KEY_MAX   (MP_INVITE_KEY_MAX + 1u)
+#define ST_TOUCHED   64u       /* Steam sessions we may have open: closed on stop (steam.h, close) */
+_Static_assert(ST_TOUCHED > ST_PEERS + ST_PENDING + 1u, "a full touched list always has one not in use");
 
 enum { ROLE_IDLE = 0, ROLE_HOST, ROLE_JOINER };
 enum { J_NONE = 0, J_HELLO, J_AUTH, J_ACCEPTED };
@@ -51,6 +53,8 @@ typedef struct st_state {
     uint64_t now, me, stall_since, preferred;   /* preferred: the partner who proved the code last (SteamPartnerPin) */
     uint32_t next_handle, rx_budget, ev_head, ev_count;
     mp_guard *guard;
+    unsigned ntouched;
+    uint64_t touched[ST_TOUCHED];
     st_link  link[ST_PEERS];
     st_pending pend[ST_PENDING];
     struct {                  /* the joiner's current attempt (SteamClientLink) */
@@ -128,8 +132,41 @@ static void rings_reset(st_state *st)
 }
 
 /* ---------------------------------------------------------------- small helpers */
+static st_link *link_by_id(st_state *st, uint64_t id);
+static st_pending *pend_find(st_state *st, uint64_t id);
+
+/* Remembers a Steam session (we sent to them or they to us). A full list closes one that is no longer in use. */
+static void touch(st_state *st, uint64_t id)
+{
+    if (!id)
+        return;
+    for (unsigned i = 0; i < st->ntouched; i++)
+        if (st->touched[i] == id)
+            return;
+    if (st->ntouched < ST_TOUCHED) {
+        st->touched[st->ntouched++] = id;
+        return;
+    }
+    for (unsigned i = 0; i < ST_TOUCHED; i++) {
+        uint64_t old = st->touched[i];
+        if (!link_by_id(st, old) && !pend_find(st, old) && old != st->j.id) {
+            st->api->close(st->api->ctx, old);
+            st->touched[i] = id;
+            return;
+        }
+    }
+}
+
+static void close_sessions(st_state *st)
+{
+    for (unsigned i = 0; i < st->ntouched; i++)
+        st->api->close(st->api->ctx, st->touched[i]);
+    st->ntouched = 0;
+}
+
 static int raw(st_state *st, uint64_t to, const uint8_t *d, uint32_t n)
 {
+    touch(st, to);
     return st->api->send(st->api->ctx, to, d, n);
 }
 
@@ -719,6 +756,7 @@ static void op_stop(mp_transport *t)
     } else if (st->role == ROLE_JOINER && st->j.id) {
         control(st, st->j.id, MP_STEAM_BYE);
     }
+    close_sessions(st);   /* after the Byes went to Steam */
     for (unsigned i = 0; i < ST_PENDING; i++)
         pend_free(&st->pend[i]);
     memset(st->link, 0, sizeof st->link);
@@ -786,6 +824,7 @@ static int op_next(mp_transport *t, mp_tr_event *ev)
         }
         if (n <= 0 || (size_t)n > sizeof st->rx)
             continue;
+        touch(st, from);
         st->stats.received++;
         int pkt = st->role == ROLE_HOST ? host_msg(st, from, (uint32_t)n) : joiner_msg(st, from, (uint32_t)n);
         if (pkt) {
@@ -879,7 +918,7 @@ int mp_steam_init(mp_transport *t, void *mem, size_t mem_size, const mp_steam_cf
         return MP_E_ARG;
     const mp_steam_api *a = cfg->api;
     if (!a->my_id || !a->send || !a->recv || !a->friends || !a->is_friend || !a->name_of || !a->presence || !a->invite ||
-        !a->join_request || !a->launch_line)
+        !a->join_request || !a->launch_line || !a->close)
         return MP_E_ARG;
     if (mem_size < need)
         return MP_E_FULL;
