@@ -596,7 +596,7 @@ function mt_sortbox_tick() {
             mt_sortbox_drop_queued();
             mt_sorter_toast(mt_str("sortbox_late"));
             // the link is gone: the host may have moved her items and the slots never come, only a world copy tells (MpChests.gml mp_chest_lock_frozen)
-            if (mt_role() == "join" && !mp_partner_connected()) { global.mt_sortbox_stale[$ mt_sorter_node_key(_w.n)] = true; }
+            if (mp_joiner_active() && !mp_partner_connected()) { global.mt_sortbox_stale[$ mt_sorter_key(_w.loc, _w.di, _w.n.top_left_x, _w.n.top_left_y)] = true; }
         }
         global.mt_sortbox_wait = undefined; _w = undefined;
     }
@@ -604,6 +604,11 @@ function mt_sortbox_tick() {
         ANCHOR.get_menu(Menu.Storage).close();
         mt_sorter_toast(mt_str("sortbox_wait"));
         return;
+    }
+    // the link is back but nothing asks for a copy (a stall, not a relay drop): ask, the lost answer's chest opens with it
+    if (struct_names_count(global.mt_sortbox_stale) > 0 && mp_joiner_active() && mp_partner_connected() && !mp_world_apply_pending()) {
+        mp_request_world_resync();
+        global.mp_resync_wait = MP_RESYNC_RETRY_TICKS;
     }
     var _o = global.mt_sortbox_open;
     if (_o != undefined && _o.n != _n) {
@@ -622,7 +627,7 @@ function mt_sortbox_closed(_o) {
         var _ev = { k: "csort", tx: _o.n.top_left_x, ty: _o.n.top_left_y, oid: _o.n.object_id, loc: _o.loc };
         if (_o.di != undefined) { _ev.di = _o.di; }
         mp_emit_event(_ev);
-        global.mt_sortbox_wait = { n: _o.n, until: current_time() + MT_SORTBOX_WAIT_MS, ans: false };
+        global.mt_sortbox_wait = { n: _o.n, loc: _o.loc, di: _o.di, until: current_time() + MT_SORTBOX_WAIT_MS, ans: false };
         return;
     }
     mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));

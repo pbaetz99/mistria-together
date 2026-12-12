@@ -74,17 +74,17 @@ test('a sort chest with a lost answer stays shut, link or no link, until the cop
 });
 
 function joiner(partner) {
-    const st = { now: 1000, partner, toasts: [] };
+    const st = { now: 1000, partner, toasts: [], asked: 0, pending: false };
     const g = load(GML + 'MpSorter.gml', {
-        mt_role: () => 'join', mp_partner_connected: () => st.partner, current_time: () => st.now,
+        mt_role: () => 'join', mp_joiner_active: () => true, mp_world_apply_pending: () => st.pending, mp_request_world_resync: () => st.asked++, MP_RESYNC_RETRY_TICKS: 1200, struct_names_count: (o) => Object.keys(o).length, mp_partner_connected: () => st.partner, current_time: () => st.now,
         mt_sorter_toast: (t) => st.toasts.push(t), mt_str: (k) => k,
         mt_sortbox_menu_node: () => undefined, mt_sorter_key: (l, d, x, y) => `${l}.:${x}:${y}`,
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
         MT_SORTBOX_WAIT_MS: 15000, MT_SORTBOX_GRACE_MS: 1000,
         Menu: { Storage: 1 }, ANCHOR: { get_menu: () => ({}) },
-        global: { mt_sortbox_wait: { n: { top_left_x: 12, top_left_y: 9 }, until: 2000, ans: false }, mt_sortbox_open: undefined,
+        global: { mp_resync_wait: -1, mt_sortbox_wait: { n: { top_left_x: 12, top_left_y: 9 }, loc: 3, di: undefined, until: 2000, ans: false }, mt_sortbox_open: undefined,
             mt_sortbox: {}, mt_sortbox_stale: {}, mp_ev_queue: [] },
-    }, ['mt_sortbox_tick', 'mt_sortbox_drop_queued', 'mt_sorter_node_key']);
+    }, ['mt_sortbox_tick', 'mt_sortbox_drop_queued']);
     return { g, st };
 }
 
@@ -130,4 +130,22 @@ test('her toast for a bad answer says the chest is gone, not busy', () => {
     const g = load(GML + 'MpSorter.gml', { mt_sorter_toast: (x) => t.push(x), mt_tr: (k) => k, mt_str: (k) => k, mt_partner_name: () => 'Ari' }, ['mt_sortbox_toast']);
     g.mt_sortbox_toast({ n: 0, c: 0, r: 0, b: 0, busy: false, bad: true });
     assert.deepEqual(t, ['sortbox_gone']);
+});
+
+test('the stale key is the room she closed it in, not the one she stands in at expiry', () => {
+    const { g, st } = joiner(false);
+    g.global.mt_sortbox_wait.loc = 4; // CURRENT_LOCATION_ID is 3 in this test
+    st.now = 3000; g.mt_sortbox_tick();
+    assert.deepEqual({ ...g.global.mt_sortbox_stale }, { '4.:12:9': true });
+});
+
+test('stale and the link is back, no copy on its way: one request; none while it is pending', () => {
+    const { g, st } = joiner(false);
+    st.now = 3000; g.mt_sortbox_tick(); // stale now
+    assert.equal(st.asked, 0);
+    st.partner = true; g.mt_sortbox_tick();
+    assert.equal(st.asked, 1);
+    assert.equal(g.global.mp_resync_wait, 1200);
+    st.pending = true; g.mt_sortbox_tick();
+    assert.equal(st.asked, 1);
 });
