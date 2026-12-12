@@ -31,6 +31,7 @@
 #macro MP_NPC_GRACE_HIDDEN_MS 6000 // ... out of sight
 #macro MP_NPC_PLAYBACK_MS 160   // joiner: play between timestamped probes with time for the next one to arrive
 #macro MP_NPC_PLAYBACK_ROWS 8   // points retained per villager
+#macro MP_NPC_PLAY_FRAME_MS 16.7 // ... its first frame time (60 fps), so it does not start slow after a room change
 #macro MP_NPC_PLAY_EASE 0.1     // joiner: weight of one frame's time in the smoothed frame time of the playback clock
 #macro MP_NPC_PLAY_PULL_MS 2    // ... the clock is pulled towards the wall clock by at most this much a frame
 #macro MP_NPC_PLAY_SNAP_MS 120  // ... and set at once when it is further off (a hitch, a new room)
@@ -212,7 +213,7 @@ function mp_npc_do(_st, _i, _op, _a) {
     return _ok;
 }
 
-// PLACE in each phase: WEG at once; RAUM after a drop, unless followed or held (R7); RAUS/REIN after MP_NPC_WAIT_FRAMES (R1, W3);
+// PLACE in each phase: WEG at once; RAUM after a drop, unless held (R7) or followed (schedule as state only, R7a); RAUS/REIN after MP_NPC_WAIT_FRAMES (R1, W3);
 // HALT and SPIEL never.
 function mp_npc_do_place(_st, _g, _i, _ph, _w) {
     if _ph == MP_NPC_HALT || _ph == MP_NPC_SPIEL { return false; }
@@ -534,7 +535,7 @@ function mp_npc_join_tick(_st, _p) {
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         var _grace = _shared ? MP_NPC_GRACE_SHARED_MS : (_seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS);
         if _now - _w.since < _grace { continue; }
-        if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // followed or held: refused, applied once that ends (R7)
+        if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
             _w.since = -1;
             _st.n_adopt++;
             mp_pf_add("nd", 1);
@@ -797,7 +798,7 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
 // MP_NPC_PLAY_SNAP_MS, never back.
 function mp_npc_play_tick(_st, _now) {
     var _at = _now - (_st.poffset ?? 0) - MP_NPC_PLAYBACK_MS;
-    var _dt = clamp(_now - (_st.pnow ?? _now), 0, MP_NPC_PLAY_SNAP_MS);
+    var _dt = (_st.pnow == undefined) ? MP_NPC_PLAY_FRAME_MS : clamp(_now - _st.pnow, 0, MP_NPC_PLAY_SNAP_MS);
     _st.pnow = _now;
     _st.pdt = (_st.pdt == undefined) ? _dt : lerp(_st.pdt, _dt, MP_NPC_PLAY_EASE);
     if _st.play == undefined || abs(_at - _st.play) > MP_NPC_PLAY_SNAP_MS { _st.play = max(_st.play ?? _at, _at); return; }

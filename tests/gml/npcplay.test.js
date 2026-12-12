@@ -9,7 +9,7 @@ const FILE = path.join(__dirname, '../../mod/gml/MpNpc.gml');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 test('playback clock moves evenly when the frames come unevenly (33 ms, 3 ms, ...)', () => {
-    const npc = load(FILE, { clamp, lerp: (a, b, t) => a + (b - a) * t, abs: Math.abs, MP_NPC_PLAYBACK_MS: 160, MP_NPC_PLAY_SNAP_MS: 120, MP_NPC_PLAY_PULL_MS: 2, MP_NPC_PLAY_EASE: 0.1 }, ['mp_npc_play_tick']);
+    const npc = load(FILE, { clamp, lerp: (a, b, t) => a + (b - a) * t, abs: Math.abs, MP_NPC_PLAYBACK_MS: 160, MP_NPC_PLAY_SNAP_MS: 120, MP_NPC_PLAY_PULL_MS: 2, MP_NPC_PLAY_EASE: 0.1, MP_NPC_PLAY_FRAME_MS: 16.7 }, ['mp_npc_play_tick']);
     const st = { play: undefined, pnow: undefined, pdt: undefined, poffset: 1000 };
     let now = 10000;
     const steps = [];
@@ -17,7 +17,7 @@ test('playback clock moves evenly when the frames come unevenly (33 ms, 3 ms, ..
         now += (k % 2) ? 3 : 33; // lab 10, 12.12.2026: the step clock of a 60 fps game
         const before = st.play;
         npc.mp_npc_play_tick(st, now);
-        if (k > 300) { steps.push(st.play - before); }
+        if (k > 0) { steps.push(st.play - before); } // from the second frame on: no slow start (review)
     }
     assert.ok(Math.min(...steps) > 12, `no frame stands still: ${Math.min(...steps)}`);
     assert.ok(Math.max(...steps) < 24, `no frame jumps double: ${Math.max(...steps)}`);
@@ -25,7 +25,7 @@ test('playback clock moves evenly when the frames come unevenly (33 ms, 3 ms, ..
 });
 
 test('playback clock never runs back and catches up a long stop at once', () => {
-    const npc = load(FILE, { clamp, lerp: (a, b, t) => a + (b - a) * t, abs: Math.abs, MP_NPC_PLAYBACK_MS: 160, MP_NPC_PLAY_SNAP_MS: 120, MP_NPC_PLAY_PULL_MS: 2, MP_NPC_PLAY_EASE: 0.1 }, ['mp_npc_play_tick']);
+    const npc = load(FILE, { clamp, lerp: (a, b, t) => a + (b - a) * t, abs: Math.abs, MP_NPC_PLAYBACK_MS: 160, MP_NPC_PLAY_SNAP_MS: 120, MP_NPC_PLAY_PULL_MS: 2, MP_NPC_PLAY_EASE: 0.1, MP_NPC_PLAY_FRAME_MS: 16.7 }, ['mp_npc_play_tick']);
     const st = { play: undefined, pnow: undefined, pdt: undefined, poffset: 0 };
     npc.mp_npc_play_tick(st, 1000);
     assert.equal(st.play, 840);
