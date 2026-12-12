@@ -1,5 +1,8 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Im Bett warten lädt Energie und Leben (Zweig fix/5512-bed-rest, für 5.5.12)
+
+Nutzerwunsch: „alleine schlafen läd energie und level balken langsam auf wie in stardew“. Wer im Bett auf die Partnerin wartet, bekommt alle 2 s 2 % der maximalen Energie und des Lebens (mindestens 1), voll in unter 2 Minuten (`mp_bed_rest`, `MpDay.gml`). Direkt geschrieben statt über `set_stamina`/`set_health`, damit kein Heil-Blitz mit Ton alle 2 s; die Vitalsleiste wird mitgezogen. Test `tests/gml/bedrest.test.js`, 87 Offline-Tests, gmlcheck grün; Labor offen.
 ## 12.12.2026 – Dorfbewohner bei der Joinerin: kein Ruckeln, kein Hängen an Türen, kein Sprung beim Loslassen (Zweig fix/5512-npc ab int/5.5.9, Version unverändert)
 
 Nutzermeldung: „npcs glitchen noch bei joiner etwas“. Im Labor 10 Bild für Bild gemessen, mit der neuen Laborhilfe `mp_lab_npc_rec` (schreibt `npc_rec.json`). Drei Ursachen:
