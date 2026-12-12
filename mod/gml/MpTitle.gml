@@ -183,6 +183,7 @@ function mt_title_tick(_menu) {
         return;
     }
     var _rt = __mt_runtime();
+    if (mt_role() != "off" || mt_steam_enabled()) { mp_alive_tick(); } // the relay keeps Steam up while she waits on the title (it let go after 90 s: mt_frame does not run here)
     mt_title_update_tick(_menu); // before the changelog: a waiting update is the more urgent window
     mt_changelog_tick(_menu);
     var _f  = _rt[$ "tflow"];
