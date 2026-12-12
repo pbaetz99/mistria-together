@@ -1,84 +1,89 @@
-// Offline tests of the chest lock in mod/gml/MpChests.gml: a chest or shipping bin the partner has open does not open here
-// (user 12.12.2026: items vanished when both had the same chest open), both at once: the host keeps it.
+// Offline tests of the chest lock in mod/gml/MpChests.gml: a chest or shipping bin the partner has open ("cuse" claim, MpSorter.gml)
+// does not open here (user 12.12.2026: items vanished when both had the same chest open); both at once: the host keeps it.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { load } = require('./gml');
 
-const FILE = path.join(__dirname, '../../mod/gml/MpChests.gml');
-const TURN_IN_BOX = 77;
-const chest = { object_id: 5, top_left_x: 12, top_left_y: 9, prototype: { interaction_chest: { shipping_bin: false } } };
-const bin   = { object_id: 6, top_left_x: 40, top_left_y: 3, prototype: { interaction_chest: { shipping_bin: true } } };
+const GML = path.join(__dirname, '../../mod/gml/');
+const ic = (bin) => ({ interaction_chest: { shipping_bin: bin, belongs_to_ari: true } });
+const chest = { object_id: 5, top_left_x: 12, top_left_y: 9, prototype: ic(false) };
+const bin   = { object_id: 6, top_left_x: 40, top_left_y: 3, prototype: ic(true) };
+const box   = { object_id: 7, top_left_x: 2, top_left_y: 2, prototype: { interaction_chest: { shipping_bin: false, belongs_to_ari: false } } };
+const NOW = 100000;
 
-function glue(over = {}) {
+function glue() {
     const st = {
         toasts: [], closed: 0,
-        ObjectId: { TurnInBox: TURN_IN_BOX },
         Menu: { Storage: 1, InfoToasts: 2 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
-        global: { mp_partner: undefined },
+        global: { mp_partner: { name: 'Mo' }, mt_claims: {} },
         menu: undefined,
         role: 'join',
         mt_role: () => st.role,
-        mp_is_host: () => st.role === 'host',
+        current_time: () => NOW,
+        is_real: (v) => typeof v === 'number',
+        string_pos: (a, b) => b.indexOf(a) + 1,
+        object_id_to_string: (id) => ({ 5: 'chest_wood', 6: 'shipping_bin', 7: 'turn_in_box' })[id],
         mt_tr: (k, a) => k + ':' + a.join(','),
         mt_partner_name_start: () => 'Mo',
         create_notification: (t) => { st.toasts.push(t); },
-        ...over,
     };
-    st.ANCHOR = {
-        get_menu: (k) => k === 1 ? st.menu : k === 2 ? {} : undefined,
-        wrap_for_local: (t) => t,
-    };
-    const g = load(FILE, st, ['mp_chest_lock_key', 'mp_chest_lock_held', 'mp_chest_lock_yields', 'mp_chest_lock_mine',
+    st.global.mp_chests_skip_names = [];
+    st.ANCHOR = { get_menu: (k) => k === 1 ? st.menu : k === 2 ? {} : undefined, wrap_for_local: (t) => t };
+    // the claims are MpSorter.gml's own functions; their context shares global, current_time and the room with this one
+    const so = load(GML + 'MpSorter.gml', st, ['mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_toast', 'mt_sorter_node_key', 'mt_sorter_node_busy']);
+    for (const f of ['mt_sorter_node_busy', 'mt_sorter_toast']) { st[f] = so[f]; }
+    const g = load(GML + 'MpChests.gml', st, ['mp_chests_is_chest', 'mp_chest_lock_kind', 'mp_chest_lock_busy',
         'mp_chest_lock_toast', 'mp_chest_lock_refuse', 'mp_chest_lock_tick']);
     return { g, st };
 }
+const claim = (st, n, loc = 3) => { st.global.mt_claims = { [`${loc}.:${n.top_left_x}:${n.top_left_y}`]: NOW + 15000 }; };
 const storage = (st, node) => ({ node, close_requested: false, close() { this.close_requested = true; st.closed++; } });
 
-test('a chest and the shipping bin get a key from room and cell, the turn-in box and other things none', () => {
+test('chests and the shipping bin are locked, the turn-in box is not', () => {
     const { g } = glue();
-    assert.equal(g.mp_chest_lock_key(3, -1, chest), '3:-1:12:9');
-    assert.equal(g.mp_chest_lock_key(3, 2, bin), '3:2:40:3');
-    assert.equal(g.mp_chest_lock_key(3, -1, { ...chest, object_id: TURN_IN_BOX }), '');
-    assert.equal(g.mp_chest_lock_key(3, -1, { object_id: 9, prototype: {} }), '');
-    assert.equal(g.mp_chest_lock_key(3, -1, undefined), '');
+    assert.equal(g.mp_chest_lock_kind(chest.prototype), true);
+    assert.equal(g.mp_chest_lock_kind(bin.prototype), true);
+    assert.equal(g.mp_chest_lock_kind(box.prototype), false);
+    assert.equal(g.mp_chest_lock_kind({}), false);
+    assert.equal(g.mp_chest_lock_kind(undefined), false);
 });
 
-test('the partner\'s open chest does not open here and the hint names her', () => {
+test('a chest the partner claims does not open here and the hint names her', () => {
     const { g, st } = glue();
-    st.global.mp_partner = { name: 'Mo', ch: '3:-1:12:9' };
+    claim(st, chest);
     assert.equal(g.mp_chest_lock_refuse(chest), true);
     assert.deepEqual(st.toasts, ['chest_busy:Mo']);
     assert.equal(g.mp_chest_lock_refuse(bin), false); // another chest is free
 });
 
-test('the lock falls when she closes, leaves, drops out or goes stale', () => {
+test('the shipping bin she has open does not open either', () => {
     const { g, st } = glue();
-    for (const p of [{ ch: '' }, { ch: '4:-1:12:9' }, {}, undefined]) { // closed, other room, older build, gone or stale (mp_read_state)
-        st.global.mp_partner = p;
-        assert.equal(g.mp_chest_lock_refuse(chest), false);
-    }
-    st.role = 'off';
-    st.global.mp_partner = { ch: '3:-1:12:9' };
-    assert.equal(g.mp_chest_lock_refuse(chest), false);
-    assert.equal(st.toasts.length, 0);
+    claim(st, bin);
+    assert.equal(g.mp_chest_lock_refuse(bin), true);
 });
 
-test('our open chest menu is sent as its key, nothing without a menu', () => {
+test('the lock falls when her claim ends, is elsewhere, or she is gone or stale', () => {
     const { g, st } = glue();
-    assert.equal(g.mp_chest_lock_mine(), '');
-    st.menu = storage(st, chest);
-    assert.equal(g.mp_chest_lock_mine(), '3:-1:12:9');
-    st.menu = storage(st, undefined); // museum basket, seal tablet: no node
-    assert.equal(g.mp_chest_lock_mine(), '');
+    st.global.mt_claims = { '3.:12:9': NOW - 1 }; // expired
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+    claim(st, chest, 4); // another room
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+    claim(st, chest);
+    st.global.mp_partner = undefined; // link dropped or state stale (mp_read_state): at once, not after the claim's 15 s
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+    st.global.mp_partner = { name: 'Mo' };
+    st.role = 'off';
+    assert.equal(g.mp_chest_lock_refuse(chest), false);
+    assert.equal(st.toasts.length, 0);
 });
 
 test('both opened the same chest at once: the joiner closes once with the hint, the host keeps it', () => {
     const { g, st } = glue();
     st.menu = storage(st, chest);
-    st.global.mp_partner = { ch: '3:-1:12:9' };
+    claim(st, chest);
     g.mp_chest_lock_tick();
     g.mp_chest_lock_tick(); // the close takes a few frames: no second close, no second hint
     assert.equal(st.closed, 1);
@@ -87,16 +92,18 @@ test('both opened the same chest at once: the joiner closes once with the hint, 
     const h = glue();
     h.st.role = 'host';
     h.st.menu = storage(h.st, chest);
-    h.st.global.mp_partner = { ch: '3:-1:12:9' };
+    claim(h.st, chest);
     h.g.mp_chest_lock_tick();
     assert.equal(h.st.closed, 0);
     assert.equal(h.st.toasts.length, 0);
 });
 
-test('different chests open at the same time stay open', () => {
+test('different chests open at the same time stay open, a menu without a chest too', () => {
     const { g, st } = glue();
+    claim(st, chest);
     st.menu = storage(st, bin);
-    st.global.mp_partner = { ch: '3:-1:12:9' };
+    g.mp_chest_lock_tick();
+    st.menu = storage(st, undefined); // museum basket, seal tablet
     g.mp_chest_lock_tick();
     assert.equal(st.closed, 0);
 });

@@ -203,11 +203,12 @@ function mp_lab_chest_move(_cx, _cy, _slot, _name, _n) {
     return { chest: _node.inventory.item_id_quantity(_id), bag: ARI.inventory.item_id_quantity(_id) };
 }
 
-// Chest lock state: our `ch`, the partner's, and the open Storage menu (closing or not).
+// Chest lock state: the chest we claim, the partner's claims, the open Storage menu (closing or not).
 function mp_lab_chest_lock() {
     var _m = ANCHOR.get_menu(Menu.Storage);
-    var _p = global[$ "mp_partner"];
-    return { mine: mp_chest_lock_mine(), partner: is_struct(_p) ? (_p[$ "ch"] ?? "none") : "no partner", menu: _m != undefined, closing: _m != undefined && _m[$ "close_requested"] == true };
+    var _c = global.mt_claim_mine;
+    return { mine: (_c == undefined) ? "" : mt_sorter_node_key(_c.n), claims: global.mt_claims, now: current_time(), partner: global[$ "mp_partner"] != undefined,
+        menu: _m != undefined, closing: _m != undefined && _m[$ "close_requested"] == true };
 }
 
 function mp_lab_chest_get(_cx, _cy) {

@@ -377,10 +377,6 @@ function mp_write_state() {
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_chests_rule_out(), mp_pet_feed_wire(), mp_wake_ready()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
-    // Our chest just closed: its last slot edits go out in this write, with the `ch` that lets the partner open it. A hot tick takes
-    // chest signatures only every MP_GRID_HOT_SIG_FRAMES, so she could open it on stale slots and overwrite ours (MpChests.gml).
-    var _lst = global[$ "mp_last_state"];
-    if _ch == "" && is_struct(_lst) && (_lst[$ "ch"] ?? "") != "" && !mp_local_only() && CURRENT_LOCATION_ID != LocationId.Dungeon { mp_grid_flush(); }
 
     var state = {
         player_id:   mp_client_id(),

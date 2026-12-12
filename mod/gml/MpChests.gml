@@ -357,53 +357,39 @@ function mp_ich_snapshot_apply(_snap) {
     }
 }
 
-// Chest lock, like Stardew (user 12.12.2026: items vanished while both had one chest open). Each side sends the chest it has open as
-// `ch` (MpManager.gml mp_write_state); a chest or shipping bin the partner has open does not open here, a hint comes instead. Slot
-// edits travel as whole slots (cslot), so two players filling one chest overwrote each other's slots. The lock falls with her `ch`:
-// close, another room, a dropped link or a stale state (mp_read_state leaves mp_partner undefined then). Both at once: the host keeps it.
+// Chest lock, like Stardew (user 12.12.2026: items vanished while both had one chest open). Slot edits travel as whole slots (cslot,
+// MpMutations.gml), so two players filling one chest overwrote each other's slots. The open chest is already claimed with "cuse"
+// (MpSorter.gml mt_sorter_claim_tick, global.mt_claims); the shipping bin is claimed too. A chest the partner claims does not open
+// here, a hint comes instead. Both at once: the host keeps it, the joiner's menu closes. The claim ends with her "cuse" off (close,
+// another room), and at once when she is gone or stale (mp_read_state leaves mp_partner undefined then).
 
-// Lock key of a chest menu's node: "" for none, and for the turn-in box (it syncs its own deltas, MpProgress.gml p_tibd).
-function mp_chest_lock_key(_loc, _di, _node) {
-    if !is_struct(_node) { return ""; }
-    var _proto = _node[$ "prototype"];
-    if !is_struct(_proto) || _proto[$ "interaction_chest"] == undefined || _node[$ "object_id"] == ObjectId.TurnInBox { return ""; }
-    return string(_loc) + ":" + string(_di) + ":" + string(_node[$ "top_left_x"]) + ":" + string(_node[$ "top_left_y"]);
+// A player chest (mp_chests_is_chest) or the shipping bin: what the claim and the lock cover.
+function mp_chest_lock_kind(_proto) {
+    var _ic = is_struct(_proto) ? _proto[$ "interaction_chest"] : undefined;
+    return _ic != undefined && (_ic[$ "shipping_bin"] == true || mp_chests_is_chest(_proto));
 }
 
-// The partner (undefined when gone or stale) has the chest _key open.
-function mp_chest_lock_held(_p, _key) {
-    return _key != "" && is_struct(_p) && _p[$ "ch"] == _key;
-}
-
-// Both opened the same chest before hearing of each other: the host keeps it, the joiner closes.
-function mp_chest_lock_yields(_p, _key, _host) {
-    return !_host && mp_chest_lock_held(_p, _key);
-}
-
-// Our open chest menu's key, sent as `ch`.
-function mp_chest_lock_mine() {
-    var _m = ANCHOR.get_menu(Menu.Storage);
-    return (_m == undefined) ? "" : mp_chest_lock_key(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX ?? -1, _m[$ "node"]);
+// The partner is here and has _node open.
+function mp_chest_lock_busy(_node) {
+    return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
 }
 
 function mp_chest_lock_toast() {
-    if ANCHOR.get_menu(Menu.InfoToasts) == undefined { return; }
-    create_notification(ANCHOR.wrap_for_local(mt_tr("chest_busy", [mt_partner_name_start()])));
+    mt_sorter_toast(mt_tr("chest_busy", [mt_partner_name_start()]));
 }
 
 // object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
 function mp_chest_lock_refuse(_node) {
-    if mt_role() == "off" || !mp_chest_lock_held(global.mp_partner, mp_chest_lock_key(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX ?? -1, _node)) { return false; }
+    if !mp_chest_lock_busy(_node) { return false; }
     mp_chest_lock_toast();
     return true;
 }
 
-// After each read of the partner's state (mp_read_state): we both opened it at once and we are the joiner, so our menu closes.
+// Every frame after the claims (MpSorter.gml mt_sorter_tick): we both opened it at once and we are the joiner, so our menu closes.
 function mp_chest_lock_tick() {
-    if mt_role() == "off" { return; }
+    if mt_role() != "join" { return; }
     var _m = ANCHOR.get_menu(Menu.Storage);
-    if _m == undefined || _m[$ "close_requested"] == true { return; } // the close takes a few frames: one close, one hint
-    if !mp_chest_lock_yields(global.mp_partner, mp_chest_lock_mine(), mp_is_host()) { return; }
+    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(_m[$ "node"]) { return; } // the close takes a few frames: one close, one hint
     _m.close();
     mp_chest_lock_toast();
 }

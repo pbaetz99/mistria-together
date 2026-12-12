@@ -440,9 +440,12 @@ function mt_sorter_claim_ev(_c, _on) {
 function mt_sorter_claim_tick() {
     var _m = ANCHOR.get_menu(Menu.Storage);
     var _n = (_m != undefined && !_m.close_requested && mt_role() != "off" && mp_partner_connected()) ? _m[$ "node"] : undefined;
-    if (_n != undefined && !mp_chests_is_chest(_n.prototype)) { _n = undefined; }
+    if (_n != undefined && !mp_chest_lock_kind(_n.prototype)) { _n = undefined; } // the shipping bin too (MpChests.gml chest lock)
     var _mine = global.mt_claim_mine;
     if (_mine != undefined && _mine.n != _n) {
+        // Our last slot edits go out before the release: a hot tick takes chest signatures only every MP_GRID_HOT_SIG_FRAMES, so
+        // the partner could open the chest on stale slots and overwrite ours (MpChests.gml chest lock).
+        if (!mp_local_only() && CURRENT_LOCATION_ID != LocationId.Dungeon && CURRENT_LOCATION_ID == _mine.loc) { mp_grid_flush(); }
         mt_sorter_claim_ev(_mine, false);
         global.mt_claim_mine = undefined;
         _mine = undefined;
@@ -523,6 +526,7 @@ function mt_label_tick() {
 function mt_sorter_tick() {
     mt_sorter_attach();
     mt_sorter_claim_tick();
+    mp_chest_lock_tick(); // MpChests.gml
     mt_sortbox_tick(); // after the claim: her "cuse" off goes out before her "csort"
     mt_sortbox_icon_tick();
     mt_sorter_glow_tick();
