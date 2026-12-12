@@ -56,14 +56,16 @@ test("the host's answer does not lift her reopen lock (the moved slots come afte
 function joiner(over = {}) {
     const st = { toasts: [], sent: [], now: 1000, partner: true, role: 'join', menu: undefined };
     const g2 = load(path.join(__dirname, '../../mod/gml/MpSorter.gml'), {
-        mt_role: () => st.role, mp_partner_connected: () => st.partner, current_time: () => st.now,
+        mt_role: () => st.role, mp_joiner_active: () => st.role === 'join', mp_world_apply_pending: () => false,
+        mp_request_world_resync: () => {}, MP_RESYNC_RETRY_TICKS: 1200, struct_names_count: (o) => Object.keys(o).length, mp_partner_connected: () => st.partner, current_time: () => st.now,
         mp_grid_flush: () => {}, mp_emit_event: (e) => { st.sent.push(e); global2.mp_ev_queue.push(e); },
         mt_sorter_toast: (t) => st.toasts.push(t), mt_str: (k) => k, mt_tr: (k) => k,
         mt_sortbox_menu_node: () => st.menu, mt_sorter_key: () => 'k', mp_is_host: () => false,
         is_real: (x) => typeof x === 'number', mt_sortbox_toast: (e) => st.toasts.push(e.slp ? 'asleep' : 'result'),
         MT_SORTBOX_WAIT_MS: 15000, MT_SORTBOX_GRACE_MS: 1000, min: Math.min,
         Menu: { Storage: 1 }, ANCHOR: { get_menu: () => ({ close: () => st.toasts.push('closed') }) },
-        global: { mt_sortbox_wait: undefined, mt_sortbox_open: undefined, mt_sortbox: {}, mp_ev_queue: [], ...over },
+        global: { mt_sortbox_wait: undefined, mt_sortbox_open: undefined, mt_sortbox: {}, mt_sortbox_stale: {}, mp_ev_queue: [], ...over },
+        CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
     }, ['mt_sortbox_tick', 'mt_sortbox_closed', 'mt_sortbox_on_result', 'mt_sortbox_drop_queued']);
     const global2 = g2.global;
     return { g2, st, global2 };

@@ -389,18 +389,28 @@ function mp_chest_lock_busy(_node) {
     return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
 }
 
-// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open; the game's menu then does not open.
+// Joiner: her chest edits do not reach the host (no world copy yet: mp_local_only sends nothing and the copy replaces the chests;
+// or a sort chest whose answer was lost), so the chest stays shut until the copy is in (mp_day_on_world_applied clears the lost ones).
+function mp_chest_lock_frozen(_node) {
+    if mt_role() != "join" || !is_struct(_node) || !mp_chest_lock_kind(_node[$ "prototype"]) { return false; }
+    return mp_world_apply_pending() || global.mt_sortbox_stale[$ mt_sorter_node_key(_node)] == true;
+}
+
+// object.interact (MpDay.gml mp_bed_interact): true when the partner has this chest open (or the joiner's copy is missing); the game's menu then does not open.
 function mp_chest_lock_refuse(_node) {
-    if !mp_chest_lock_busy(_node) { return false; }
-    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
-    return true;
+    if mp_chest_lock_busy(_node) { mt_sorter_chest_toast_busy(); return true; } // the sort chest's own hint (MpSorter.gml)
+    if mp_chest_lock_frozen(_node) { mt_sorter_toast(mt_str("chest_frozen")); return true; }
+    return false;
 }
 
 // Every frame after the claims (MpSorter.gml mt_sorter_tick): we both opened it at once and we are the joiner, so our menu closes.
 function mp_chest_lock_tick() {
     if mt_role() != "join" { return; }
     var _m = ANCHOR.get_menu(Menu.Storage);
-    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(mp_chest_lock_menu_node(_m)) { return; } // the close takes a few frames: one close, one hint
+    if _m == undefined || _m[$ "close_requested"] == true { return; } // the close takes a few frames: one close, one hint
+    var _n = mp_chest_lock_menu_node(_m);
+    var _busy = mp_chest_lock_busy(_n);
+    if !_busy && !mp_chest_lock_frozen(_n) { return; }
     _m.close();
-    mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
+    if _busy { mt_sorter_chest_toast_busy(); } else { mt_sorter_toast(mt_str("chest_frozen")); } // the sort chest's own hints (MpSorter.gml)
 }
