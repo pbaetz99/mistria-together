@@ -9,6 +9,7 @@
 
 #macro MP_UNL_MAX_KEYS 4096
 #macro MP_UNL_MAX_LEN  128
+#macro MP_UNL_MAX_SKINS 256
 
 // Keys in _cur that _base lacks; without a baseline (switch was off) all of them.
 function mp_unl_new(_cur, _base) {
@@ -117,15 +118,19 @@ function mp_unl_add(_s) {
         if (!array_contains(ARI.song_unlocks, _n)) { array_push(ARI.song_unlocks, _n); }
         return true;
     }
-    // "k": pet skin keys are free-form in the pet data (Pet.gml:560); an unknown one unlocks nothing
+    // "k": pet skin keys are free-form in the pet data (Pet.gml:560); an unknown one unlocks nothing, the cap keeps a bad partner from
+    // bloating the save
+    if (array_length(ARI.pet_skin_unlocks) >= MP_UNL_MAX_SKINS) { return false; }
     if (!array_contains(ARI.pet_skin_unlocks, _n)) { array_push(ARI.pet_skin_unlocks, _n); }
     return true;
 }
 
-// Progress poll (MpProgress.gml). Without a partner the baseline just follows: the next world copy joins the sets.
+// Progress poll (MpProgress.gml). Without a partner the baseline stays: what she learns meanwhile goes out after the reconnect
+// (a world copy sets her baseline anew).
 function mp_unl_poll() {
     var _st = mp_progress_state();
     if (!mt_rule_share_unlocks()) { _st.unl = undefined; return; }
+    if (global.mp_partner == undefined && _st.unl != undefined) { return; }
     var _cur = mp_unl_keys();
     if (global.mp_partner != undefined) {
         var _add = mp_unl_new(_cur, _st.unl);
