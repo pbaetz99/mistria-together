@@ -401,6 +401,7 @@ function mt_title_route(_f) {
     var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("title_coop")), ANCHOR.wrap_for_local(_text));
     var _back = _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
     _rt.inv_note = undefined; // an answer from an earlier page
+    _rt.inv_wait = undefined; // and one still due for it (Back within the five seconds)
     if (_f.role == "host" && mt_steam_enabled()) { mt_title_invite_button(_p, _back); }
     _p.spawn();
     _f.popup  = _p;
