@@ -168,8 +168,8 @@ function mp_tick() {
         if CURRENT_LOCATION_ID != LocationId.Dungeon {  // the mine is per player: nothing there is shared
             mp_timed("scan_grid", mp_scan_grid);
             mp_timed("scan_items", mp_scan_items);
-            mp_timed("scan_storage", mp_scan_storage);
         }
+        mp_timed("scan_storage", mp_scan_storage); // also in the mine: chests elsewhere change there (crafting, her sort chest)
         mp_timed("scan_animals", mp_scan_animals);
     }
     mp_timed("npc", mp_npc_tick);

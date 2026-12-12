@@ -666,6 +666,10 @@ function mt_sortbox_on_request(_grid, _ev) {
     if (_n == undefined || _n.object_id != _ev[$ "oid"] || _n[$ "inventory"] == undefined || !mp_chests_is_chest(_n.prototype)) { return; }
     var _di = is_nullish(_ev[$ "di"]) ? undefined : _ev.di;
     if (global.mt_sortbox[$ mt_sorter_key(_ev.loc, _di, _ev.tx, _ev.ty)] != "1") { return; }
+    if (mp_local_only()) { // asleep: no chest scan runs, the moved slots would reach her late or never (the day change re-baselines them)
+        mp_emit_event({ k: "csortr", n: 0, c: 0, r: 0, b: 0, busy: true });
+        return;
+    }
     var _r = mt_sortbox_run(_n, _ev.loc, _di);
     show_debug_message("[MT] sort chest for the partner: " + string(_r.n) + " moved, " + string(_r.r) + " left, busy " + string(_r.busy));
     mp_emit_event({ k: "csortr", n: _r.n, c: _r.c, r: _r.r, b: _r.b, busy: _r.busy });
