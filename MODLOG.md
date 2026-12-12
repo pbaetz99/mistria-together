@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Inhalt des Futterautomaten bei der Partnerin (Zweig fix/5513-feeder-lock, Version unverändert)
+
+- **Gemessen (Labor 9, rot):** Einlegen beim Host kam bei der Joinerin nicht an und umgekehrt. Der Futterautomat liegt im Kindgitter der Plattform; weder `mp_scan_grid` noch `mp_scan_storage` (`mp_node_home` findet ihn nicht) noch `csub` (nur Objekt-Ids) trugen seine Slots.
+- **Fix im vorhandenen Weg:** Die Truhenschleife von `mp_scan_node_state` ist jetzt `mp_chest_scan`; für Plattformen schickt sie die Slots des Futterautomaten als `cslot` mit `sub: true` (tx/ty/oid der Plattform, wie `estate` bei der Ocarina-Statue). Der Empfang ist `mp_apply_cslot` (aus `mp_apply_event` herausgezogen, Truhen unverändert) und leitet bei `sub` über `mp_feeder_child` um. Der Host behält das letzte Wort wie bei Truhen: die Sperre hält beide aus dem Menü, `mp_chest_slot_race` löst Entnahme-Rennen, Einlegen ist last-writer-wins.
+- **Labor 9 grün:** Einlegen a→b, b→a, Entnehmen beider Seiten, Neustart beider (Host aus Spielstand, Joinerin aus Weltkopie): gleicher Inhalt. Bericht `tests/lab/runs/2026-12-12-feeder-5513.md`.
+- Geprüft: 160 Offline-Tests (`feeder5513.test.js`, zuerst rot), gmlcheck 52, code-reviewer APPROVE (Filter auf die Plattform übernommen).
+
 ## 12.12.2026 – Futterautomat gesperrt, Pausen-Anzeige geklärt, Tischlampe und Abprall im Labor (Zweig fix/5513-feeder-lock ab int/5.5.12, Version unverändert)
 
 - **Futterautomat:** Wie Truhe und Verkaufskiste über die `cuse`-Ansprüche gesperrt (Hinweis `chest_busy`, gleichzeitig: Host behält, Joinerin schließt). `mp_chest_lock_kind` kennt `ObjectId.AutoFeeder`. Laborfund: Das Menü des Futterautomaten hat kein `node` (`Interact.gml` setzt nur `set_inventories`), die erste Fassung sperrte darum nicht. Neu `mp_chest_lock_menu_node` (`MpChests.gml`): `node` oder der Futterautomat aus `STORAGE_NODES` über `inventory == left`, einmal je Menü.

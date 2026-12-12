@@ -340,6 +340,7 @@ function mp_scan_node_state(snap, _bulk = true) {
     // the auto feeder sits on its platform's child grid (Furniture.gml:624), looked up each tick like the statue: its slots go as cslot with sub
     for (var i = 0; _bulk && i < array_length(snap.subs); i++) {
         var fc = snap.subs[i];
+        if fc.oid != ObjectId.AutoFeederPlatform { continue; }
         var fd = mp_feeder_child(fc.node);
         if fd != undefined { mp_chest_scan(fc.tlx, fc.tly, fc.oid, fd, true); }
     }
