@@ -576,6 +576,7 @@ static void ends_after_auth_count_as_misses(void)
                 f_send(M, 2, bye, sizeof bye);
             run(&j, NULL, MP_STEAM_CONNECT_TIMEOUT_MS + 1000);   /* how 0: silence until the timeout */
             MP_CHECK(j.nclosed == k && j.nconn == 0 && j.final == (k == 3));
+            MP_CHECK(k < 3 || j.why == MP_WHY_WRONG_CODE);   /* the final stop says "choose your farm again" (C# 5.5.15) */
         }
         close_end(&j);
     }

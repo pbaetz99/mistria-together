@@ -568,7 +568,7 @@ static void joiner_tick(st_state *st)
         } else if (st->j.best || all_blocked(st, nf)) {
             int final = all_blocked(st, nf);
             mp_logf(st->cfg.log, MP_LOG_WARN, "steam: no Steam friend who plays the game knows our join code");
-            joiner_end(st, st->j.best ? st->j.best : MP_WHY_WRONG_CODE, final, 0);
+            joiner_end(st, final || !st->j.best ? MP_WHY_WRONG_CODE : st->j.best, final, 0);   /* final: "choose your farm again" (C# GiveUp) */
         } else if (st->now > st->j.deadline) {
             mp_logf(st->cfg.log, MP_LOG_WARN, "steam: no Steam friend is playing the game");
             joiner_end(st, MP_WHY_NO_PARTNER, 0, 0);
