@@ -186,9 +186,11 @@ function mp_wake_hold_tick() {
     var _free = !_w.ran || mt_role() == "off" || !mp_partner_connected() || global.mp_partner == undefined;
     if !_free {
         if LEAVING_EOD || ARI.end_of_day_sequence != false { return; } // the game's own way back to bed
-        // Left the world, or the game wants us (a remark after fainting, a scene): never hold that behind a black screen.
-        _free = !instance_exists(obj_ari) || game_paused() || MIST.is_running()
-            || mp_wake_hold_done(mp_wake_ready(), global.mp_partner, CALENDAR.time, true);
+        // The game wants us (the remark after fainting, a scene, the Esc menu): show it, never answer it blind; the black screen
+        // comes back after it until both are ready (her copy waits for it anyway, mp_world_game_is_busy).
+        var _show = game_paused() || MIST.is_running();
+        if _w.c != undefined { if _show { _w.c.disable(); } else { _w.c.enable(); } }
+        _free = !instance_exists(obj_ari) || mp_wake_hold_done(mp_wake_ready(), global.mp_partner, CALENDAR.time, true);
     }
     if !_free { return; }
     show_debug_message("[MT] morning: hold ended after " + string(current_time() - _w.at) + " ms (partner wr "
