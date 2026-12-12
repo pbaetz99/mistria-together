@@ -30,7 +30,7 @@ typedef struct mp_steam_api {
      * try again next round); MP_E_IO (failed: the message is gone). */
     int  (*send)(void *ctx, uint64_t to, const uint8_t *data, uint32_t len);
     /* One message that arrived from a friend (Steam accepts sessions of friends only): its length >= 1 and the sender;
-     * MP_E_AGAIN when there is none; MP_E_LIMIT when it was longer than cap (it is dropped). */
+     * MP_E_AGAIN when there is none; MP_E_LIMIT when it was longer than cap (it is dropped, *from still says who sent it). */
     long (*recv)(void *ctx, uint64_t *from, uint8_t *buf, uint32_t cap);
     unsigned (*friends)(void *ctx, mp_steam_friend *out, unsigned cap);    /* how many were written */
     int  (*is_friend)(void *ctx, uint64_t id);
@@ -43,7 +43,8 @@ typedef struct mp_steam_api {
     size_t (*launch_line)(void *ctx, char *out, size_t cap);               /* the command line Steam started the game with */
     /* CloseSessionWithUser. Steam's networking thread outlives SteamAPI_Shutdown and crashes on a session still open then
      * (relay SEGV, 12.12.2026): the transport closes every session it had on stop, and whoever shuts Steam down (S12b) stops the
-     * transport first and runs Steam's callbacks for about 1 s before SteamAPI_Shutdown. */
+     * transport first, closes every session it accepted itself (the transport never sees one whose messages it did not read),
+     * and runs Steam's callbacks for about 1 s before SteamAPI_Shutdown. */
     void (*close)(void *ctx, uint64_t id);
 } mp_steam_api;
 

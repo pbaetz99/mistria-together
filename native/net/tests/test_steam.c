@@ -148,6 +148,7 @@ static long f_recv(void *c, uint64_t *from, uint8_t *buf, uint32_t cap)
         }
         if (m.len > cap) {
             free(m.d);
+            *from = m.from;
             return MP_E_LIMIT;
         }
         memcpy(buf, m.d, m.len);
@@ -743,15 +744,20 @@ static void join_requests_are_checked(void)
 static unsigned many_next, many_closed[200];
 static long many_recv(void *c, uint64_t *from, uint8_t *buf, uint32_t cap)
 {
-    (void)c; (void)cap;
     if (many_next >= 100)
-        return MP_E_AGAIN;
+        return f_recv(c, from, buf, cap);
     *from = 100 + many_next++;
     buf[0] = MP_STEAM_PING;
     return 1;
 }
 static int many_friend(void *c, uint64_t id) { (void)c; (void)id; return 1; }
-static void many_close(void *c, uint64_t id) { (void)c; if (id >= 100 && id < 200) many_closed[id - 100]++; }
+static void many_close(void *c, uint64_t id)
+{
+    if (id >= 100 && id < 200)
+        many_closed[id - 100]++;
+    else
+        f_close(c, id);
+}
 
 static void stop_closes_every_session(void)
 {
@@ -773,23 +779,36 @@ static void stop_closes_every_session(void)
     close_end(&h);   /* a second stop closes nothing twice */
     MP_CHECK(H->nclosed == 1);
 
-    /* a hundred friends write to the host: at most ST_TOUCHED are kept, the rest closed at once, each exactly once in all */
+    /* with a partner connected, a hundred more friends write to the host: at most ST_TOUCHED are kept, the rest closed at
+     * once, each exactly once in all, and never the live partner */
     net_reset();
     H = add(1, "Host", GAME);
+    J = add(2, "J", GAME);
+    befriend(H, J);
     host_up(&h, H, 1);
+    open_end(&j, J, 0);
+    join(&j, 0, KEY);
+    run(&h, &j, 300);
+    MP_CHECK(h.nconn == 1 && j.nconn == 1);
     h.api.recv = many_recv;
     h.api.is_friend = many_friend;
     h.api.close = many_close;
     many_next = 0;
     memset(many_closed, 0, sizeof many_closed);
-    run(&h, NULL, 20);
+    run(&h, &j, 20);
     unsigned during = 0;
     for (unsigned i = 0; i < 100; i++)
         during += many_closed[i];
-    MP_CHECK(many_next == 100 && during == 36);
+    MP_CHECK(many_next == 100 && during == 37 && H->nclosed == 0);   /* 64 kept: the partner and 63 of the hundred */
+    uint8_t p[3] = { MP_PKT_JSON, '{', '}' };
+    MP_CHECK(j.t.ops->send(&j.t, j.peer, MP_SEND_STATE, p, 3) == MP_OK);
+    run(&h, &j, 30);
+    MP_CHECK(h.npkt == 1 && h.nclosed == 0);
     close_end(&h);
     for (unsigned i = 0; i < 100; i++)
         MP_CHECK(many_closed[i] == 1);
+    MP_CHECK(H->nclosed == 1 && H->closed[0] == 2);
+    close_end(&j);
 }
 
 static void setup_errors(void)

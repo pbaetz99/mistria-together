@@ -187,6 +187,7 @@ static long lf_recv(void *c, uint64_t *from, uint8_t *buf, uint32_t cap)
     if (!lf->ready)
         return MP_E_AGAIN;
     lf->ready = 0;
+    *from = lf->m_from;
     if (lf->too_big || lf->m_total > cap)
         return MP_E_LIMIT;
     memcpy(buf, lf->m, lf->m_total);

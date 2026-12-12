@@ -94,8 +94,14 @@ public sealed class CNetSteamTests : IDisposable
 
         public void Dispose()
         {
-            if (!_p.HasExited)
+            try
+            {
                 _p.Kill();
+            }
+            catch (InvalidOperationException)
+            {
+                // it exited by itself
+            }
             _p.WaitForExit(3000);
             _p.Dispose();
         }
@@ -104,7 +110,15 @@ public sealed class CNetSteamTests : IDisposable
     async Task<CPeer> C(string role, string key, params string[] more)
     {
         var peer = new CPeer(["--peer", role, _dir, CId.ToString(), "CNode", key, "--friend", $"{CsId}:CsNode:{SteamWire.GameAppId}", "--seconds", "30", .. more]);
-        await peer.Expect("READY");
+        try
+        {
+            await peer.Expect("READY");
+        }
+        catch
+        {
+            peer.Dispose();
+            throw;
+        }
         return peer;
     }
 
@@ -131,7 +145,7 @@ public sealed class CNetSteamTests : IDisposable
         public async ValueTask DisposeAsync()
         {
             await _cts.CancelAsync();
-            await _run;
+            await _run; // a second call finds it done
         }
     }
 
@@ -176,7 +190,7 @@ public sealed class CNetSteamTests : IDisposable
     public async Task RelayHost_CJoiner_connects_and_packets_flow_both_ways()
     {
         var greet = Message(150_000, 3);
-        var host = new Host(Cs(), Key, greet);
+        await using var host = new Host(Cs(), Key, greet);
         var pkt = Path.Combine(_dir, "pkt");
         var mine = Message(70_000, 5);
         await File.WriteAllBytesAsync(pkt, mine);

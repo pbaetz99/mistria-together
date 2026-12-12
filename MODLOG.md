@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - AP2 S12a: Steam-Schicht ohne echtes Steam fertig (Zweig v6/s12a-steam-attrappe, kein Labor)
+
+- **Sitzungen schließen vor dem Shutdown (Lehre aus dem Relay-SEGV, `fix/5512-relay-segv`):** `mp_steam_api` hat jetzt `close` (CloseSessionWithUser). Der Transport merkt sich jede Gegenstelle, an die er gesendet oder von der er gelesen hat (höchstens 64, eine volle Liste schließt eine nicht mehr benutzte, nie Partner, offene Herausforderung oder laufenden Versuch), und schließt beim Stopp alle nach den Byes. Test `stop_closes_every_session` (zuerst rot: 67 Fehler ohne den Fix).
+- **C gegen C# über die Brücke:** `relay/MistriaTogether.Relay.Tests/CNetSteamTests.cs` (`BridgeSteamApi` spricht die Datagramme von `labfake_msgs.c`) gegen `SteamHostListener` und `SteamClientTransport` in beiden Rollen: 150–200 KB je Richtung, falscher Code in beide Richtungen, Verlassen. Start: `native/net/tests/interop_steam.sh`.
+- Testfix: Der Zwei-Prozess-Test stoppte den Host, bevor er das letzte Bye der Joinerin las (im Produktbau 21 von 30 Läufen ohne `CLOSED 1 0`); jetzt 300 ms Wartezeit.
+- REGEL für S12b: Der `SteamAPI_Shutdown`-Hook stoppt zuerst den Transport, schließt auch selbst angenommene Sitzungen und lässt Steams Callbacks etwa 1 s laufen, erst dann das echte Shutdown (`docs/v6-inprocess-c-shim.md`, `steam.h`).
+- Bericht `tests/lab/runs/2026-12-12-prod1-ap2.md`.
+
 ## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
 
 - `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).

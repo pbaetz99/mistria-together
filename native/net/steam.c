@@ -819,6 +819,7 @@ static int op_next(mp_transport *t, mp_tr_event *ev)
         if (n == MP_E_AGAIN)
             break;
         if (n == MP_E_LIMIT) {   /* the C# side never sends more than 512 KiB in one message */
+            touch(st, from);
             st->stats.too_big++;
             continue;
         }
