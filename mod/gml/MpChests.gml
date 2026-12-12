@@ -363,8 +363,10 @@ function mp_ich_snapshot_apply(_snap) {
 // here, a hint comes instead. Both at once: the host keeps it, the joiner's menu closes. The claim ends with her "cuse" off (close,
 // another room), and at once when she is gone or stale (mp_read_state leaves mp_partner undefined then).
 
-// A player chest (mp_chests_is_chest) or the shipping bin: what the claim and the lock cover.
+// A player chest (mp_chests_is_chest), the shipping bin or the auto feeder (a storage node without interaction_chest): what the
+// claim and the lock cover.
 function mp_chest_lock_kind(_proto) {
+    if is_struct(_proto) && _proto[$ "object_id"] == ObjectId.AutoFeeder { return true; }
     var _ic = is_struct(_proto) ? _proto[$ "interaction_chest"] : undefined;
     return _ic != undefined && (_ic[$ "shipping_bin"] == true || mp_chests_is_chest(_proto));
 }

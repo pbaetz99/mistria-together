@@ -11,12 +11,14 @@ const ic = (bin) => ({ interaction_chest: { shipping_bin: bin, belongs_to_ari: t
 const chest = { object_id: 5, top_left_x: 12, top_left_y: 9, prototype: ic(false) };
 const bin   = { object_id: 6, top_left_x: 40, top_left_y: 3, prototype: ic(true) };
 const box   = { object_id: 7, top_left_x: 2, top_left_y: 2, prototype: { interaction_chest: { shipping_bin: false, belongs_to_ari: false } } };
+const feeder = { object_id: 8, top_left_x: 6, top_left_y: 4, prototype: { object_id: 8 } }; // the auto feeder has no interaction_chest
 const NOW = 100000;
 
 function glue() {
     const st = {
         toasts: [], closed: 0,
         Menu: { Storage: 1, InfoToasts: 2 },
+        ObjectId: { AutoFeeder: 8 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
         global: { mp_partner: { name: 'Mo' }, mt_claims: {} },
         menu: undefined,
@@ -106,4 +108,15 @@ test('different chests open at the same time stay open, a menu without a chest t
     st.menu = storage(st, undefined); // museum basket, seal tablet
     g.mp_chest_lock_tick();
     assert.equal(st.closed, 0);
+});
+
+test('the auto feeder is locked like a chest', () => {
+    const { g, st } = glue();
+    assert.equal(g.mp_chest_lock_kind(feeder.prototype), true);
+    claim(st, feeder);
+    assert.equal(g.mp_chest_lock_refuse(feeder), true);
+    assert.deepEqual(st.toasts, ['chest_busy:Mo']);
+    st.role = 'join'; st.menu = storage(st, feeder);
+    g.mp_chest_lock_tick();
+    assert.equal(st.closed, 1);
 });
