@@ -221,3 +221,31 @@ put_file() { # quelle ziel
   rm -f "$2.new"   # kein Schreiben durch einen Symlink
   cp -f "$1" "$2.new" && chmod 755 "$2.new" && mv -f "$2.new" "$2"
 }
+
+# Paket prüfen und Version lesen. Setzt VERSION (und SHIM_BAD). Rückgabe 0 = ok, 1 = Paketordner unvollständig, 2 = Datei braucht zu neue glibc.
+shim_check_pkg() {
+  local f
+  VERSION=$(tr -d '[:space:]' <"$SHIM_SRC/VERSION" 2>/dev/null || true); SHIM_BAD=""
+  [[ -f "$SHIM_SRC/libmpshim.so" && -f "$SHIM_SRC/libmpnet.so" && "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] || return 1
+  for f in libmpshim.so libmpnet.so; do glibc_ok "$SHIM_SRC/$f" || { SHIM_BAD=$f; return 2; }; done
+}
+# Ladeteil und Netzteil ablegen (nach shim_check_pkg). Setzt NET_DIR. Ein zweiter Lauf ändert nichts.
+shim_put() {
+  NET_DIR="$SAVE_ROOT/momi_mp/net"
+  put_file "$SHIM_SRC/libmpshim.so" "$SHIM_DIR/libmpshim.so"
+  put_file "$SHIM_SRC/libmpnet.so" "$NET_DIR/mpnet-$VERSION.so"
+  if [[ "$(cat "$NET_DIR/current" 2>/dev/null)" != "$VERSION" ]]; then
+    rm -f "$NET_DIR/current.new"; printf '%s' "$VERSION" >"$NET_DIR/current.new" && mv -f "$NET_DIR/current.new" "$NET_DIR/current"
+  fi
+  # Neues Einrichten hebt eine Sperre nach früheren Abstürzen auf (Marker des Ladeteils).
+  rm -f "$SAVE_ROOT/momi_mp/net.running" "$SAVE_ROOT/momi_mp/shim.starting"
+}
+# Ladeteil und Netzteil entfernen (shim.log bleibt als Diagnose).
+shim_remove() {
+  local mp="$SAVE_ROOT/momi_mp"
+  rm -f "$SHIM_DIR/libmpshim.so"
+  rmdir "$SHIM_DIR" 2>/dev/null || true
+  rm -rf "$mp/net"
+  rm -f "$mp/shim_state" "$mp/shim.starting" "$mp/net.running"
+  rmdir "$mp" 2>/dev/null || true
+}
