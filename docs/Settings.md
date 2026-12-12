@@ -27,6 +27,7 @@ Changes are saved right away.
 | **Extension (test)** | Everyone | Turns an installed extension package on. **Set by the host** in co-op. Greyed out with "Needs the extension package (see the guide)." when no package is installed. Notes: "Test only. Off by default." / "Test only: the host decides." | Off |
 | **Sync villagers** | Host, partner | Villagers do the same on both screens. **Set by the host.** When off, each game moves its villagers on its own. | On |
 | **Allow chests anywhere** | Host, partner | Lets players put new chests in more rooms than the game usually allows. **Set by the host.** | On |
+| **Share recipes and cosmetics** | Host, partner | Recipes, clothes, animal and pet cosmetics, fur and songs are unlocked for both players. **Set by the host.** See [Shared unlocks](Features.md#shared-unlocks). | On |
 | *Note* | Solo, partner | "A backup of your own farm is saved before you join." | – |
 | **Port** | Everyone | The network port for play without Steam. For the partner with *Play over Steam* it shows *via Steam*. | 7777 |
 | **Sync interval** | Everyone | How often the game sends changes, in frames (1 to 30). Lower is snappier, higher is lighter. Leave it unless asked. | 3 |
@@ -42,8 +43,8 @@ Changes are saved right away.
 |---|---|
 | Sync villagers | Invite code, address, port |
 | Allow chests anywhere | Play over Steam / Get Steam invites |
-| Extension (test) | Show partner status |
-| | Sync interval |
+| Share recipes and cosmetics | Show partner status |
+| Extension (test) | Sync interval |
 | | Custom title screen |
 | | Show "What's new" after updates |
 | | Send diagnostic reports |

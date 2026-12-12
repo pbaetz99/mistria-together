@@ -7,14 +7,30 @@ There are no dates here on purpose. Things are ready when they work for two play
 - **In progress**: being built or tested now.
 - **Planned**: decided, not started or still in early design.
 
-## Now: 5.5.10 (in progress)
+## Now: 5.5.13 (in progress)
 
 | Change | What it means for you |
 |---|---|
-| **Guest copy not playable alone** | The partner's copy of the shared farm only opens together with the host. This protects the shared farm from progress that would be lost anyway. |
-| **Older guest copies keep working** | A guest copy from before 5.5.10 is matched to the host's farm by its name, so the partner keeps their character. |
+| **Feed trough for both** | What is in the feed trough is the same for both players. It is locked while the other player has it open, like chests. |
+| **Picking up an animal** | When your partner picks up an animal, it counts for both screens. |
+| **Villagers for the partner** | Villagers no longer jump or vanish on the partner's screen. |
 
-## Just released: 5.5.9
+## Just released: 5.5.12
+
+Released on 12 December 2026.
+
+| Change | What it means for you |
+|---|---|
+| **Sort chest** | Make any chest a sort chest in *Chest tools*. When you close it, its items move to the chests that already hold them or whose icon matches. |
+| **Shared recipes and cosmetics** | Recipes, clothes, animal and pet cosmetics, fur and songs are unlocked for both. The host can switch it off. |
+| **Busy chests** | A chest or shipping box your partner has open does not open for you, so items no longer vanish. |
+| **Waking up and cooking** | You wake up together, cooking time passes for both, and your partner shows as "… is cooking". Resting in bed refills energy and health. |
+| **What's new** | Waits for OK and shows every update you skipped. |
+| **Relay crash fixed** | The helper no longer crashes when Steam closes while your partner is connected. |
+
+Also released since 5.5.9: **5.5.11** (invite a Steam friend from the title screen; the guest copy opens only with its host) and **5.5.10** (pause stops time for both, both can walk). See the [Changelog](Changelog.md).
+
+## Earlier: 5.5.9
 
 Released on 12 December 2026.
 
@@ -56,6 +72,11 @@ Released on 12 December 2026.
 - Like farmhands in other farm games: the **host's save holds the partner's character too**.
 - The partner no longer needs a copy of the shared farm. A one-time move brings today's partner character into the host's save.
 
+### Co-op rules as host settings (planned)
+
+- The rules of your co-op game become **host or lobby settings, set per farm**, instead of being fixed.
+- For example: chests from anywhere, hearts shared or per player, pause for both or never.
+
 ### Automatic updates on Linux (planned)
 
 - The helper (or its successor) checks for new versions, installs them while the game is closed and restarts by itself, like on Windows.
@@ -78,7 +99,7 @@ See [Extension Kit](Extension-Kit.md#planned-for-10).
 
 - **Festivals** made for two: as a team or against each other, with places 1 to 3 for either player, and waiting for the partner when entering the festival.
 - **All scenes and dialogues** checked and adapted for two players. Every quest and cutscene played through in co-op.
-- A better **item sorter** and chest management.
+- More **chest tools** on top of the sort chest.
 
 ---
 

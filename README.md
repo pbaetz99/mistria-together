@@ -37,12 +37,15 @@ It is an unofficial fan project. It is not made, endorsed or supported by NPC St
 - **Villagers walk the same routes** and stand in the same spots for both players.
 - **Story scenes play together.** If one player is busy, the other sees *Waiting for…* instead of starting alone. Missed reward scenes play later.
 - **Museum, fish traps and shrine offerings are shared.**
+- **Recipes and cosmetics are unlocked for both.** The host can switch this off.
+- **Sort chest.** Make any chest a sort chest: close it and its items move to the matching chests.
 
 ### Fair for both players
 - **Your own hearts.** Each player builds their own friendships with the villagers.
 - **Your own learning.** Personal quests and spells count for the player who earns them.
 - **Sleep and wake together.** The day ends when both are in bed. The next morning starts for both at once.
-- **The host's pause pauses both.**
+- **Pause stops time for both**, and both can still walk.
+- **A chest your partner has open is busy for you**, so items never vanish when you both fill it.
 
 ### Easy to live with
 - **Automatic updates on Windows.** New versions download in the background, signed and checked. Progress shows in the game. On Linux, download the new zip and run `setup.sh` again.

@@ -33,7 +33,7 @@ No. Each player has their own mine for now. A shared mine is planned for 1.0.
 Each player sets their own connection and display settings. The host sets the rules that affect both: *Sync villagers*, *Allow chests anywhere* and *Extension (test)*. See [Settings](Settings.md).
 
 ### Does pausing work?
-The host's pause (journal, inventory, map) pauses both games. The partner's menu only pauses the partner's character.
+When either player opens the journal, inventory, map or menu, the clock stops for both. Both characters can still walk.
 
 ### Do I need Steam invites, or can we play on our home network?
 Both work. Steam is the default. Without Steam, use the host's address and the invite code on a LAN or VPN.

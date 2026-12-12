@@ -13,9 +13,9 @@ This page lists what Mistria Together does, area by area. Each feature says **wh
 - **Stable**: in a released version and tested with two games.
 - **New in 5.5.x**: added in that version and tested with two games, unless the limits say otherwise.
 - **Experimental**: released, but not yet fully tested with two players. Tell us how it goes.
-- **New in 5.5.9**: in the newest release.
+- **New in 5.5.12**: in the newest release.
 
-Current release: **5.5.8**.
+Current release: **5.5.12**.
 
 ---
 
@@ -28,6 +28,9 @@ Current release: **5.5.8**.
 | Address and invite code | Join by address (LAN or VPN) plus invite code, without Steam. | Host sets the code | Stable |
 | Strong invite codes | *New invite code* makes a code like `k7m2-q9xr-t4vw`. A short or simple code gets a tip. Without a code the farm does not open. | Host | Stable |
 | Invite code is never sent | Both sides prove they know the code without sending it. Repeated wrong guesses are slowed down and locked out for a while. | Automatic | Stable |
+| Invite from the title screen | While you wait in the Co-op menu on the title screen, *Invite a Steam friend* works there too. | Host | New in 5.5.11 |
+| Waiting keeps Steam connected | Waiting for your partner on the title screen no longer drops the Steam connection. | Automatic | New in 5.5.10 |
+| Guest copy only with the host | The partner's copy of the shared farm opens only while joining its host, and only after the host's world has arrived. Older guest copies are matched to the host's farm by name, so your character is kept. | Automatic | New in 5.5.11 |
 | Reconnect | After a short drop the game waits for the partner and catches up with the host's farm when they return. | Automatic | Stable |
 | Two players only | A third player is turned away. | Automatic | Stable |
 
@@ -45,6 +48,8 @@ Current release: **5.5.8**.
 | Personal learning quests | The cooking class and the crafting tutorial count for each player separately. Festival quests stay with the player who did them. | Each player | New in 5.5.6 |
 | House and farm | Upgrades, the upper floor, a new house look and farm expansion reach both, with a message. | Host | Stable |
 | Gifts between players | Give your partner an item ("… gave you a gift!"). Recipe scrolls can be shared. | Each player | Stable |
+| Lamps and fires | Lamps, fireplaces and other things you can switch on or off match on both screens. | Host | New in 5.5.12 |
+| Throwing and picking up | Thrown items reach your partner sooner. If both reach for the same item, only one gets it. | Host | New in 5.5.12 |
 | Weather | Comes with the world copy. | Host | Stable |
 
 **Limits:** Some things only arrive with the nightly world copy, not live: overnight growth, new grass and forageables, dig sites, eggs and milk appearing, the incubator. The Saturday market comes with the new day. Wishing well, world fountains, the chicken statue and lost-and-found stay per player on purpose.
@@ -84,9 +89,10 @@ Current release: **5.5.8**.
 |---|---|---|---|
 | Same villagers | Villagers walk the same routes and stand in the same places for both players, also inside buildings. Movement is smooth. | Host | Stable (smoother since 5.5.6) |
 | Switch | *Sync villagers* can be switched off by the host. | Host | Stable |
+| Smoother for the partner | Villagers no longer stutter on the partner's screen or stand at doors before disappearing. | Host | New in 5.5.12 |
 | Villager names | Hover the mouse over a villager to see their name above their head. | Local | New in 5.5.9 |
 
-**Limits:** Names on hover do not show with a gamepad, during menus, dialogues or scenes. Tested in solo play so far.
+**Limits:** Names on hover do not show with a gamepad, during menus, dialogues or scenes. Tested in solo play so far. In some cases a villager can still jump on the partner's screen; this is being worked on (see [Roadmap](Roadmap.md)).
 
 ## Scenes and quests
 
@@ -116,6 +122,17 @@ Current release: **5.5.8**.
 | Feature | What it does | Who decides | Status |
 |---|---|---|---|
 | Ask out, propose, wedding | The two players can date, get engaged and marry each other. The host picks the wedding day. Married partners leave each other a small gift once a day. | Both agree | Experimental |
+
+## Shared unlocks
+
+| Feature | What it does | Who decides | Status |
+|---|---|---|---|
+| Recipes | Cooking, crafting and furniture recipes one player learns are learned by the other too. | Host switch | New in 5.5.12 |
+| Cosmetics | Clothes and looks, animal and pet cosmetics, animal variants, pet fur and songs are unlocked for both. | Host switch | New in 5.5.12 |
+| Switch | *Share recipes and cosmetics* in *Settings → Co-op*, on by default. The partner sees it greyed out. | Host | New in 5.5.12 |
+| No double rewards | A recipe scroll or cosmetic you already have through your partner is not given a second time. | Automatic | New in 5.5.12 |
+
+**Not shared:** hearts, skills, perks, spells, date places and the engagement ring recipe. When the switch is turned on again, everything learned so far is shared once.
 
 ## Museum
 
@@ -147,7 +164,10 @@ Current release: **5.5.8**.
 | Quest boxes | Donation boxes for quests lose nothing when both put items in at once. | Host | Stable |
 | Allow chests anywhere | Lets players place new chests in more rooms. The host's switch counts for both. | Host | New in 5.5.6 |
 
-**Limits:** A chest cannot go where it does not fit (walls, doorways, dig sites): "Can't put a chest here."
+| Sort chest | In a chest's *Chest tools*, pick *Make sort chest*. Put items in and close it: they go to the chests that already hold them (same room first), or to a chest whose icon matches. What nothing takes stays in the sort chest, and a message tells you what happened. *Stop sorting* turns it back into a normal chest. | Host moves the items | New in 5.5.12 |
+| Busy chest | A chest or shipping box your partner has open does not open for you ("… has this chest open. Try again in a moment."). If you open it at the same moment, the host keeps it. The lock ends when the partner closes it or disconnects. | Host | New in 5.5.12 |
+
+**Limits:** A chest cannot go where it does not fit (walls, doorways, dig sites): "Can't put a chest here." The feed trough is not locked yet and its contents can differ between players (planned, see [Roadmap](Roadmap.md)). A sort chest does not put items into a chest your partner has open.
 
 ## Day and sleep
 
@@ -155,19 +175,22 @@ Current release: **5.5.8**.
 |---|---|---|---|
 | Shared clock | Both play on the same time and day. | Host | Stable |
 | Sleep together | The night starts when both are in bed. You can get up again while you wait. | Both | Stable |
-| Wake up together | Both start the new day at the same moment. | Both | New in 5.5.6 |
+| Wake up together | Both start the new day at the same moment. The morning picture says "Waiting for …" until both are ready. | Both | New in 5.5.6, no time limit in 5.5.12 |
+| Resting in bed | While you wait in bed for your partner, energy and health slowly refill. | Local | New in 5.5.12 |
+| Cooking time | Cooking moves the clock for both players, whoever cooks. | Host | New in 5.5.12 |
+| "… is cooking" | The partner status shows what your partner is doing: cooking, smithing, woodworking or crafting, instead of "in a cutscene". | Local | New in 5.5.12 |
 | Host's shipping on the summary | The partner's day summary shows the host's shipping. | Host | New in 5.5.6 |
 | Passing out | Fainting or being knocked out no longer skips the shared morning. | Host | Stable |
 | Mines | Each player has their own mine. The day change waits while someone is down there. | Each player | Stable |
 
-**Limits:** If the partner is idle at the end of the day, the wake-up waits at most 3 minutes.
+**Limits:** The wake-up waits for the partner as long as you are connected. If the partner is away, open the menu with Esc, or switch to solo play.
 
 ## Pause
 
 | Feature | What it does | Who decides | Status |
 |---|---|---|---|
-| Host's pause pauses both | When the host opens the journal, inventory or map, the partner's game pauses too ("… paused the game"). | Host | New in 5.5.6 |
-| Partner's menu | The partner's own menu only pauses the partner's character. Nothing shared stops. | Each player | New in 5.5.6 |
+| Pause stops time for both | When either player opens the journal, inventory, map or menu, the clock stops for both ("… paused the game"). The hint shows on both screens. | Each player | New in 5.5.10 |
+| Both can still walk | While time is stopped, both characters stay movable. | Automatic | New in 5.5.10 |
 | Window in the background | While the partner is connected, putting the game window in the background does not stop the clock. | Automatic | Stable |
 
 ## Map and name plates
@@ -189,7 +212,8 @@ Current release: **5.5.8**.
 | Own title screen | Mistria Together splash, background and logo. Works on wide monitors (21:9, 32:9). Can be switched off. | Local | Stable |
 | Co-op button | Open or join a farm right from the title. | Host decides what to load | Stable |
 | Version line | The mod version shows at the bottom left. | Local | Stable |
-| What's new | Once per version, a window lists what changed. It can be opened again under *Settings → Co-op → What's new*. | Local | New in 5.5.5 |
+| What's new | Once per version, a window lists what changed. It stays until you press OK. It can be opened again under *Settings → Co-op → What's new*. | Local | New in 5.5.5 |
+| Several missed versions | If you skipped updates, each version gets its own window, oldest first (up to five). | Local | New in 5.5.12 |
 | Save tags | *Load Game* marks saves as *Co-op host*, *Co-op guest* or *Backup*. | Local | Stable |
 
 ## Updates

@@ -4,11 +4,33 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first.
 
-## 5.5.10 (in progress)
+## 5.5.12
 
-Not released yet. See [Roadmap](Roadmap.md#now-5510-in-progress).
+- **Sort chest:** open a chest, *Chest tools* → *Make sort chest*. When you close it, its items go to the chests that already hold them or whose icon matches.
+- **Share recipes and cosmetics:** new host switch, on by default. Recipes, clothes, animal and pet cosmetics, fur and songs are unlocked for both.
+- **An open chest is busy for the other player.** The chest or shipping box your partner has open does not open; items no longer vanish when you both fill the same chest.
+- **You wake up together**, and the morning waits for both of you with no time limit while you are connected.
+- **Cooking time passes for both.**
+- **"… is cooking"** shows above your partner instead of "in a cutscene" (also for smithing, woodworking and crafting).
+- **Resting in bed** while you wait slowly refills energy and health.
+- Lamps, fires and other switches match on both screens.
+- Thrown items reach your partner sooner, and two players picking up the same item no longer both get it.
+- Villagers move more smoothly for the partner and no longer stand at doors.
+- **What's new** waits for OK and shows every update you skipped, oldest first.
+- Fixed: the relay could crash when Steam closed while your partner was connected.
 
-- The partner's guest copy of the shared farm can no longer be played alone. It opens only while joining its host, and only after the host's world has arrived.
+## 5.5.11
+
+- **Invite a Steam friend from the title screen** while you wait in the Co-op menu.
+- **The partner's guest copy of the shared farm opens only together with its host.** Loading it alone by mistake is no longer possible.
+- Older guest copies are matched to the host's farm by name, so your character is kept.
+- A leftover copy from an old session no longer turns a solo game into a guest game.
+- The pause hint shows on both screens, whoever opened the menu.
+
+## 5.5.10
+
+- **Pause stops time for both players, but both can still walk.**
+- Waiting on the title screen for your partner keeps Steam connected.
 
 ## 5.5.9
 
