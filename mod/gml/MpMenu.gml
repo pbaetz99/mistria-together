@@ -411,6 +411,7 @@ function mt_modsave_data(_live = true) {
     if _ich != undefined { _d.ichests = _ich; }
     var _lbl = mt_sorter_save(); // MpSorter.gml: the chest names
     if _lbl != undefined { _d.clabels = _lbl; }
+    if struct_names_count(global.mt_sortbox) > 0 { _d.csbox = global.mt_sortbox; } // MpSorter.gml: the sort chests
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;

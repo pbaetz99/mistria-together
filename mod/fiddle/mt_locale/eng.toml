@@ -283,6 +283,18 @@ find_none     = "No chest here holds that."
 label_bad     = "That name can't be used."
 chest_busy    = "{} has this chest open. Try again in a moment."
 
+# Sort chest (MpSorter.gml): a marked chest sorts its items into the other chests when its menu closes
+tool_sortbox_on  = "Make this the sort chest"
+tool_sortbox_off = "Stop sorting here"
+sortbox_plate    = "Sort chest"
+sortbox_on       = "Close this chest to sort its items."
+sortbox_off      = "This chest no longer sorts."
+sortbox_one      = "Sorted {} items into 1 chest."
+sortbox_done     = "Sorted {} items into {} chests."
+sortbox_rest     = "Sorted {} items. {} stayed here: no chest takes them."
+sortbox_none     = "Nothing to sort: no chest holds these items yet."
+sortbox_busy     = "{} has a chest open. {} items stayed here."
+
 # Co-op entry in the title menu (MpTitle.gml)
 title_coop      = "Co-op"
 title_back      = "Back"

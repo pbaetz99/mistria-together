@@ -1063,7 +1063,7 @@ function mp_apply_player_events(state) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "csortr"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -1086,6 +1086,8 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
     if ev.k == "cuse"   { global.mt_claims = mt_sorter_claims_apply(global.mt_claims, ev, current_time()); return false; } // a chest the partner has open (MpSorter.gml)
     if ev.k == "clabel" { mt_sorter_on_label(ev); return false; } // a chest name (MpSorter.gml), checked there again
+    if ev.k == "csbox"  { mt_sortbox_on_mark(ev); return false; } // a chest made sort chest or not (MpSorter.gml)
+    if ev.k == "csortr" { mt_sortbox_on_result(ev); return false; } // the host's sort chest result (MpSorter.gml)
     if ev.k == "scene_done" { mp_scene_catchup_note(ev[$ "sc"]); return false; }
     if ev.k == "pet_pat" { mp_pet_on_pat(ev, pid); return false; }
     if ev.k == "ftrq" { mp_prog_ftrap_request(ev, pid); return false; }
@@ -1195,6 +1197,8 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "rspawn" || kind == "rgone" || kind == "csub" { return mp_housing_apply(grid, ev, is_current); } // MpHousing.gml
+    if kind == "csort" { mt_sortbox_on_request(grid, ev); return false; } // MpSorter.gml, host only
+    if kind == "cicon" { mt_sortbox_on_icon(grid, ev); return false; }    // MpSorter.gml
 
     if kind == "hit" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);

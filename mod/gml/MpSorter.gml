@@ -28,6 +28,9 @@ global.mt_claim_mine   = undefined; // { n, loc, di, at }: the chest we told the
 global.mt_glow         = [];        // { n, until }: chests found by the search
 global.mt_find_last    = "";        // the last search text, as the box's start text
 global.mt_sorter_ok    = false;     // the text box was confirmed (not Esc, not a gamepad back)
+global.mt_sortbox      = {};        // chest key -> "1": the sort chests (plans/sort-chest-5.5.md)
+global.mt_sortbox_open = undefined; // { n, loc, di }: the sort chest whose menu is open now
+global.mt_icon_seen    = undefined; // { n, ic }: the open chest's icon as last told to the partner
 
 // ---------------------------------------------------------------- pure (tests/gml/sorter.test.js)
 
@@ -395,6 +398,8 @@ function mt_sorter_tap_tools(_m) {
     _mc.option(ANCHOR.wrap_for_local(mt_str("tool_spread")), mt_sorter_spread, []);
     _mc.option(ANCHOR.wrap_for_local(mt_str("tool_find")), mt_sorter_ask_find, [_m]);
     _mc.option(ANCHOR.wrap_for_local(mt_str("tool_name")), mt_sorter_ask_name, [_m]);
+    var _sb = global.mt_sortbox[$ mt_sorter_node_key(_m.node)] == "1";
+    _mc.option(ANCHOR.wrap_for_local(mt_str(_sb ? "tool_sortbox_off" : "tool_sortbox_on")), mt_sortbox_toggle, [_m]);
     _mc.option(ANCHOR.wrap_for_local(mt_str("tool_icon")), mt_sorter_tap_icon, [_m]);
     _mc.option("misc_local/close", undefined, undefined);
 }
@@ -450,7 +455,7 @@ function mt_sorter_claim_tick() {
 // S3 on screen: the name plate over the chest the mouse is on (pad: the nearest labelled chest at the player). The plate is the
 // partner's name tag recipe (MpPresence.gml): Anchor text in world space on the toast box.
 function mt_label_target() {
-    if (struct_names_count(global.mt_labels) == 0 || !instance_exists(obj_ari) || GRID == undefined) { return undefined; }
+    if (struct_names_count(global.mt_labels) + struct_names_count(global.mt_sortbox) == 0 || !instance_exists(obj_ari) || GRID == undefined) { return undefined; }
     var _cx = mouse_x() div 8;
     var _cy = mouse_y() div 8;
     var _best = undefined;
@@ -463,7 +468,7 @@ function mt_label_target() {
             var _ni = GRID.try_node_index_for_cell(_cx + _dx, _cy + _dy);
             var _n = (_ni == undefined) ? undefined : GRID.node_parent[_ni];
             if (_n == undefined || _n[$ "inventory"] == undefined) { continue; }
-            if (global.mt_labels[$ mt_sorter_node_key(_n)] == undefined) { continue; }
+            if (mt_label_name(_n) == undefined) { continue; }
             var _d = point_distance(obj_ari.x, obj_ari.y, _n.top_left_x * 8, _n.top_left_y * 8);
             if (_pad && _d > MT_LABEL_PAD_RANGE + 8) { continue; }
             if (_d < _bd) { _bd = _d; _best = _n; }
@@ -472,10 +477,16 @@ function mt_label_target() {
     return _best;
 }
 
+// The plate's text: the chest's own name, else "Sort chest" for a sort chest.
+function mt_label_name(_n) {
+    var _k = mt_sorter_node_key(_n);
+    return global.mt_labels[$ _k] ?? ((global.mt_sortbox[$ _k] == "1") ? mt_str("sortbox_plate") : undefined);
+}
+
 function mt_label_tick() {
     var _id = mp_ich_save_ident();
     if (_id != global.mt_labels_ident) { // another save: the names of the old one must not follow (New Game fires no load)
-        if (global.mt_labels_ident != undefined) { global.mt_labels = {}; }
+        if (global.mt_labels_ident != undefined) { global.mt_labels = {}; global.mt_sortbox = {}; }
         global.mt_labels_ident = _id;
     }
     var _rt = __mt_runtime();
@@ -493,7 +504,7 @@ function mt_label_tick() {
         _t = { anchor: ANCHOR, canvas: _c, plate: _plate, text: _txt, name: undefined, on: true };
         _rt.lbl = _t;
     }
-    var _name = global.mt_labels[$ mt_sorter_node_key(_n)];
+    var _name = mt_label_name(_n);
     if (_t.name != _name) {
         _t.name = _name;
         _t.text.set_text(_name);
@@ -510,6 +521,8 @@ function mt_label_tick() {
 function mt_sorter_tick() {
     mt_sorter_attach();
     mt_sorter_claim_tick();
+    mt_sortbox_tick(); // after the claim: her "cuse" off goes out before her "csort"
+    mt_sortbox_icon_tick();
     mt_sorter_glow_tick();
     mt_label_tick();
 }
@@ -524,14 +537,142 @@ function mt_sorter_save() {
 function mt_sorter_load(_data) {
     global.mt_labels_ident = mp_ich_save_ident();
     global.mt_labels = mt_sorter_labels_clean(is_struct(_data) ? _data[$ "clabels"] : undefined);
+    global.mt_sortbox = mt_sortbox_marks_clean(is_struct(_data) ? _data[$ "csbox"] : undefined);
     global.mt_claims = {};
 }
 
 // World copy: the host's names replace ours, like her rooms (an older host sends none: ours stay).
 function mt_sorter_snapshot_build(_snap) {
     _snap.clabels = global.mt_labels;
+    _snap.csbox = global.mt_sortbox;
 }
 
 function mt_sorter_snapshot_apply(_snap) {
     if (is_struct(_snap[$ "clabels"])) { global.mt_labels = mt_sorter_labels_clean(_snap.clabels); }
+    if (is_struct(_snap[$ "csbox"])) { global.mt_sortbox = mt_sortbox_marks_clean(_snap.csbox); }
+}
+
+// ---------------------------------------------------------------- sort chest, game side (plans/sort-chest-5.5.md E1, E2)
+// Co-op: only the host moves stacks. Her closing sends "csort" after her own slot events (mp_grid_flush), the host sorts and
+// answers "csortr" for her toast; the slot changes reach her as "cslot" through the usual chest scans, in any room.
+
+function mt_sortbox_toggle(_m) {
+    var _n = _m.node;
+    var _on = global.mt_sortbox[$ mt_sorter_node_key(_n)] != "1";
+    global.mt_sortbox = mt_sorter_labels_with(global.mt_sortbox, mt_sorter_node_key(_n), _on ? "1" : "");
+    if (mt_role() != "off") { mp_emit_event({ k: "csbox", tx: _n.top_left_x, ty: _n.top_left_y, oid: _n.object_id, on: _on }); }
+    mt_sorter_toast(mt_str(_on ? "sortbox_on" : "sortbox_off"));
+}
+
+// A partner's "csbox" (mp_apply_one_event), checked again.
+function mt_sortbox_on_mark(_ev) {
+    if (!is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) || !is_real(_ev[$ "loc"]) || (_ev[$ "on"] != true && _ev[$ "on"] != false)) { return; }
+    global.mt_sortbox = mt_sorter_labels_with(global.mt_sortbox, mt_sorter_key(_ev.loc, _ev[$ "di"], _ev.tx, _ev.ty), _ev.on ? "1" : "");
+}
+
+// The chest a menu has open now (a player chest, the menu not closing), else undefined.
+function mt_sortbox_menu_node() {
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    var _n = (_m != undefined && !_m.close_requested) ? _m[$ "node"] : undefined;
+    return (_n != undefined && mp_chests_is_chest(_n.prototype)) ? _n : undefined;
+}
+
+// Every frame: a sort chest's menu that was open and is gone now sorts that chest.
+function mt_sortbox_tick() {
+    var _n = mt_sortbox_menu_node();
+    var _o = global.mt_sortbox_open;
+    if (_o != undefined && _o.n != _n) {
+        global.mt_sortbox_open = undefined;
+        if (global.mt_sortbox[$ mt_sorter_key(_o.loc, _o.di, _o.n.top_left_x, _o.n.top_left_y)] == "1") { mt_sortbox_closed(_o); }
+    }
+    if (_n != undefined && global.mt_sortbox_open == undefined && global.mt_sortbox[$ mt_sorter_node_key(_n)] == "1") {
+        global.mt_sortbox_open = { n: _n, loc: CURRENT_LOCATION_ID, di: CURRENT_DYN_INDEX };
+    }
+}
+
+function mt_sortbox_closed(_o) {
+    if (mt_role() == "join") {
+        mp_grid_flush(); // her own slot events first: the host must have her items before it sorts
+        var _ev = { k: "csort", tx: _o.n.top_left_x, ty: _o.n.top_left_y, oid: _o.n.object_id, loc: _o.loc };
+        if (_o.di != undefined) { _ev.di = _o.di; }
+        mp_emit_event(_ev);
+        return;
+    }
+    mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));
+}
+
+// The host (or Solo) sorts _src, a sort chest at _loc/_di. A chest the partner (claim) or this player (open menu) has open is no target;
+// the sort chest itself open there: nothing moves (busy).
+function mt_sortbox_run(_src, _loc, _di) {
+    var _mine = mt_sortbox_menu_node();
+    var _now = current_time();
+    if (_mine == _src || mt_sorter_busy(global.mt_claims, mt_sorter_key(_loc, _di, _src.top_left_x, _src.top_left_y), _now)) {
+        return { n: 0, c: 0, r: 0, b: 0, busy: true };
+    }
+    var _targets = [];
+    var _b = 0;
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _n = STORAGE_NODES.get(_i);
+        if (_n == _src || !mp_chests_is_chest(_n.prototype)) { continue; }
+        var _home = mp_node_home(_n);
+        if (_home == undefined) { continue; }
+        var _k = mt_sorter_key(_home.loc, _home[$ "di"], _n.top_left_x, _n.top_left_y);
+        if (global.mt_sortbox[$ _k] == "1") { continue; } // sort chests do not feed each other
+        if (_n == _mine || mt_sorter_busy(global.mt_claims, _k, _now)) { _b += 1; continue; }
+        array_push(_targets, { inv: _n.inventory, same: _home.loc == _loc && _home[$ "di"] == _di, tag: mt_sortbox_icon_tag(_n[$ "chest_icon"]) });
+    }
+    var _r = mt_sortbox_move(_src.inventory, _targets);
+    if (_r.n > 0) { mt_sorter_changed(); }
+    return { n: _r.n, c: _r.c, r: _r.r, b: _b, busy: false };
+}
+
+// One toast for a result (own run or the host's "csortr"); an empty sort chest says nothing.
+function mt_sortbox_toast(_r) {
+    if (_r.busy) { mt_sorter_chest_toast_busy(); return; }
+    if (_r.n == 0 && _r.r == 0) { return; }
+    if (_r.r > 0 && _r.b > 0) { mt_sorter_toast(mt_tr("sortbox_busy", [mt_partner_name(), _r.r])); return; }
+    if (_r.n == 0) { mt_sorter_toast(mt_str("sortbox_none")); return; }
+    if (_r.r > 0) { mt_sorter_toast(mt_tr("sortbox_rest", [_r.n, _r.r])); return; }
+    mt_sorter_toast(_r.c == 1 ? mt_tr("sortbox_one", [_r.n]) : mt_tr("sortbox_done", [_r.n, _r.c]));
+}
+
+// Host: her "csort" (mp_apply_event, _grid is the sort chest's room). Checked again: the chest must be there and marked.
+function mt_sortbox_on_request(_grid, _ev) {
+    if (!mp_is_host() || !is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) || !is_real(_ev[$ "loc"])) { return; }
+    var _ni = _grid.try_node_index_for_cell(_ev.tx, _ev.ty);
+    var _n = (_ni == undefined) ? undefined : _grid.node_parent[_ni];
+    if (_n == undefined || _n.object_id != _ev[$ "oid"] || _n[$ "inventory"] == undefined || !mp_chests_is_chest(_n.prototype)) { return; }
+    var _di = is_nullish(_ev[$ "di"]) ? undefined : _ev.di;
+    if (global.mt_sortbox[$ mt_sorter_key(_ev.loc, _di, _ev.tx, _ev.ty)] != "1") { return; }
+    var _r = mt_sortbox_run(_n, _ev.loc, _di);
+    show_debug_message("[MT] sort chest for the partner: " + string(_r.n) + " moved, " + string(_r.r) + " left, busy " + string(_r.busy));
+    mp_emit_event({ k: "csortr", n: _r.n, c: _r.c, r: _r.r, b: _r.b, busy: _r.busy });
+}
+
+// Joiner: the host's answer.
+function mt_sortbox_on_result(_ev) {
+    if (mp_is_host() || !is_real(_ev[$ "n"]) || !is_real(_ev[$ "c"]) || !is_real(_ev[$ "r"]) || !is_real(_ev[$ "b"]) || (_ev[$ "busy"] != true && _ev[$ "busy"] != false)) { return; }
+    mt_sortbox_toast(_ev);
+}
+
+// E2: the icon a player picks for the open chest goes to the partner (the host sorts by it); the world copy carries it already.
+function mt_sortbox_icon_tick() {
+    var _n = (mt_role() != "off") ? mt_sortbox_menu_node() : undefined;
+    if (_n == undefined) { global.mt_icon_seen = undefined; return; }
+    var _seen = global.mt_icon_seen;
+    var _ic = _n[$ "chest_icon"];
+    if (_seen == undefined || _seen.n != _n) { global.mt_icon_seen = { n: _n, ic: _ic }; return; }
+    if (_seen.ic == _ic) { return; }
+    _seen.ic = _ic;
+    mp_emit_event({ k: "cicon", tx: _n.top_left_x, ty: _n.top_left_y, oid: _n.object_id, ic: _ic ?? -1 });
+}
+
+// A partner's "cicon" (mp_apply_event): -1 is no icon.
+function mt_sortbox_on_icon(_grid, _ev) {
+    var _ic = _ev[$ "ic"];
+    if (!is_real(_ic) || _ic != floor(_ic) || _ic < -1 || _ic >= ChestIcon.LEN || !is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"])) { return; }
+    var _ni = _grid.try_node_index_for_cell(_ev.tx, _ev.ty);
+    var _n = (_ni == undefined) ? undefined : _grid.node_parent[_ni];
+    if (_n == undefined || _n.object_id != _ev[$ "oid"] || !mp_chests_is_chest(_n.prototype)) { return; }
+    _n.chest_icon = (_ic < 0) ? undefined : _ic;
 }
