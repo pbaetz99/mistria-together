@@ -290,6 +290,17 @@ function mp_lab_role(_r) {
     return mt_role();
 }
 
+// Guest save in a join session without the host's world copy (MpTitle.gml mt_guest_off_tick): the state of a copy that never came, so the
+// 60 s wait and the popup run as in play. _copy, _seen: whether a world copy is in and the host was seen connected. Returns [role, copy_in, seen].
+function mp_lab_guest(_copy, _seen) {
+    var _rt = __mt_runtime();
+    global.mp_copy_in = bool(_copy);
+    _rt.guest_seen = bool(_seen);
+    _rt.guest_wait = 0;
+    _rt.guest_out = undefined;
+    return [mt_role(), global.mp_copy_in, _rt.guest_seen];
+}
+
 // Forced load past the Load list (guest-save gate, MpTitle.gml): back to the title, which then loads the _i-th newest save through
 // its enter_game (mp_lab_title_load). The MMAPI agent does not run on the title, so the result is in the mod log.
 function mp_lab_load_nth(_i) {
@@ -2055,6 +2066,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_ground_all", mp_lab_ground_all, { description: "all item stacks on the ground in this room" });
         mmapi_debug_register_fn("mp_lab_fill_farm", mp_lab_fill_farm, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
+        mmapi_debug_register_fn("mp_lab_guest", mp_lab_guest, { description: "guest save: world copy in / host seen (60 s wait of mt_guest_off_tick)" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
         mmapi_debug_register_fn("mp_lab_marriage", mp_lab_marriage, { description: "bond, questions, ring, scroll" });

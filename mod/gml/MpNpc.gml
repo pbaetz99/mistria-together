@@ -522,6 +522,17 @@ function mp_npc_grace(_shared, _seen, _walks) {
     return _seen ? MP_NPC_GRACE_SEEN_MS : MP_NPC_GRACE_HIDDEN_MS;
 }
 
+// How villager _i of hers differs from the host's row _w: dl (another place, not a roommate: a roommate's room comes from its routine, not the
+// schedule, each side walks it alone), ar (her arrived flag), dsch (another schedule, or arrived there and not yet here: the host's villager
+// is still walking and catches up, nothing to set, never jump back).
+function mp_npc_diff(_i, _w) {
+    var _lp = NPCS[_i].location_position;
+    var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
+    var _dl   = _dloc && !NPCS[_i].is_roommate();
+    var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
+    return { dl: _dl, ar: _ar, dsch: (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl)) };
+}
+
 function mp_npc_join_tick(_st, _p) {
     if _st.kcal != CALENDAR.time { // her own new day (W6): rows of the old one go, the empty token makes the host send a full list
         if _st.kcal >= 0 {
@@ -541,13 +552,9 @@ function mp_npc_join_tick(_st, _p) {
         _st.vcur = (_i + 1) % NpcId.LEN;
         var _w = _st.want[_i];
         if _w == undefined || _g.pend[_i] != undefined { continue; }
-        var _lp = NPCS[_i].location_position;
-        if _lp == undefined { continue; }
-        var _dloc = _lp.location_id != _w.loc || (is_real(_lp.dyn_index) ? _lp.dyn_index : -1) != (is_real(_w.di) ? _w.di : -1);
-        var _dl   = _dloc && !NPCS[_i].is_roommate(); // a roommate's room comes from its routine, not the schedule: each side walks it alone
-        var _ar   = T2R.schedule_current_action_has_arrived(_i) ? 1 : 0;
-        // Arrived here, not yet there: the host's villager is still walking and catches up, nothing to set (plan: never jump back).
-        var _dsch = (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl));
+        if NPCS[_i].location_position == undefined { continue; }
+        var _d = mp_npc_diff(_i, _w);
+        var _dl = _d.dl, _ar = _d.ar, _dsch = _d.dsch;
         // R3: a place alone counts only when the host's villager stands (arrived); on the way both walk by time.
         if !_dsch && !(_dl && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
         if _w.since < 0 { _w.since = _now; continue; }
@@ -995,7 +1002,7 @@ function mp_lab_npcs(_which) {
         inst: (_in == undefined) ? undefined : { x: round(_in.x), y: round(_in.y), state: _in.fsm.current_state_id() },
         phase: mp_npc_phase(_st, _i), edge: mp_npc_on_edge(_n.location_position), pend: _g.pend[_i] != undefined, wait: _g.wait[_i],
         act: _act, spouse: _n.is_spouse(), roommate: _n.is_roommate(),
-        hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i],
+        hold: mp_npc_held(_st, _i), follow: _st.fol[_i], want: _st.want[_i], cache: _st.cache[_i], diff: (_st.want[_i] != undefined) ? mp_npc_diff(_i, _st.want[_i]) : undefined,
         nsched: _n[$ "schedule_name"], ah: _n.activity_handler.state,
         fsched: T2R.read(format("{NpcId}_schedule", _i)), fstat: T2R.read(format("{NpcId}_status", _i)),
     };
