@@ -1,0 +1,34 @@
+Mistria Together 1.0 Beta (Linux)
+==================================
+
+Das ist eine Beta, nur zum Testen. Spielt erst weiter, wenn ihr beide umgestellt habt.
+Ihr müsst beide dieselbe Version haben (beide Beta oder beide 5.5).
+
+Einschalten
+1. Spiel schließen.
+2. Diesen Ordner entpacken (alles, auch "zurueck" und "shim").
+3. Im Terminal in diesem Ordner:   bash beta.sh on
+   Das Skript sichert zuerst Spielstände und Mod, schaltet das alte Relay aus
+   und richtet die Beta ein. Geht ein Schritt schief, wird alles zurückgestellt.
+4. Am Ende zeigt das Skript eine Startoption. In Steam:
+   Rechtsklick auf Fields of Mistria > Eigenschaften > Allgemein > Startoptionen,
+   die Zeile dort einfügen.
+5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.
+
+Zusammen spielen
+- Host lädt den Hof und lädt über Steam ein (Koop-Menü).
+- Die andere nimmt die Steam-Einladung an.
+- Geht das nicht: Beitritt mit Code wie bisher.
+
+Wenn etwas nicht geht
+- Spiel schließen, dann:   bash beta.sh status
+- Diese Dateien schicken (Ordner ~/.local/share/FieldsOfMistria/):
+  momi_mp/shim.log, momi_mp/shim_state, momi_mp/mp_status.json
+  und mod_data/mistria_together/logs/mistria_together.log
+
+Zurück zu 5.5
+1. Spiel schließen.
+2. bash beta.sh off
+3. In Steam die Startoption wieder leeren.
+Die Sicherungen liegen unter ~/.local/share/MistriaMultiplayer/backups/ (vor-beta-...).
+Spielstand von vor der Beta zurückholen:   bash beta.sh restore <Zeit>

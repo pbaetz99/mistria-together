@@ -16,6 +16,66 @@ EXT_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["vers
 "$ROOT/tools/check-news.sh" "$ROOT"
 # PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
 ! grep -nE '\$ext\b' "$ROOT/tools/windows/Setup.ps1" || { echo "Setup.ps1: Variable \$ext kollidiert mit dem Schalter \$Ext" >&2; exit 1; }
+# Zip a package folder; mode bits stay, so the .sh files and mt-relay remain executable on Linux.
+zip_dir() {
+  python3 -I - "$1" "$1.zip" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1:3]
+with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, names in os.walk(src):
+        dirs.sort()
+        for name in sorted(names):
+            path = os.path.join(root, name)
+            info = zipfile.ZipInfo.from_file(path, os.path.join(os.path.basename(src), os.path.relpath(path, src)))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(path, "rb") as f:
+                z.writestr(info, f.read())
+os.replace(out + ".tmp", out)
+PY
+}
+# Beta channel (plans/prod1-beta1.md 2.2): tools/package.sh --beta <dist folder of the last 5.5 package>
+# No relay, no update seq, no upload: a beta package never enters the 5.5 update channel. The 5.5 package goes in as zurueck/.
+if [[ "${1:-}" == --beta ]]; then
+  BACK="${2:-}"
+  [[ -f "$BACK/Mistria-Together-Linux/setup.sh" && -f "$BACK/Mistria-Together-Windows/Setup.ps1" ]] \
+    || { echo "Aufruf: tools/package.sh --beta <dist-Ordner des 5.5-Pakets> (mit Mistria-Together-Linux/ und -Windows/)" >&2; exit 2; }
+  grep -qE '^Mod 5\.5\.[0-9]+,' "$BACK/Mistria-Together-Linux/VERSION.txt" || { echo "$BACK ist kein 5.5-Paket (VERSION.txt)" >&2; exit 1; }
+  [[ "$MANIFEST_V" == *-beta* ]] || { echo "Version $MANIFEST_V ist keine Beta" >&2; exit 1; }
+  make -s -C "$ROOT/native/net" libmpnet.so win
+  make -s -C "$ROOT/native/shim-spike" libmpshim.so
+  make -s -C "$ROOT/native/shim-windows" build/steam_api64.dll
+  # product builds only: the lab Steam double and the fake-Steam proxy must never ship
+  ! nm -D "$ROOT/native/net/libmpnet.so" | grep -qE 'mp_lab_|labfake' || { echo "libmpnet.so ist ein Laborbau" >&2; exit 1; }
+  ! grep -qaE 'MT_LAB_STEAM|fake_steam' "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/build/steam_api64.dll" \
+    || { echo "Windows-Bau enthält Laborteile" >&2; exit 1; }
+  # "Channel beta" marks the package for the later beta update channel (Beta 2)
+  STAMP="$(printf 'Channel beta, mod %s, build %s, %s' "$MANIFEST_V" "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M')")"
+  BW="$DIST/Mistria-Together-Beta-Windows" BL="$DIST/Mistria-Together-Beta-Linux"
+  rm -rf "$BW" "$BL" "$BW.zip" "$BL.zip"   # own build output only: a stale tree would ship old files
+  for d in "$BW" "$BL"; do
+    mkdir -p "$d/shim" "$d/Multiplayer"; cp -a "$ROOT/mod/." "$d/Multiplayer/"
+    printf '%s\n' "$MANIFEST_V" >"$d/shim/VERSION"
+    printf '%s\n' "$STAMP" >"$d/VERSION.txt"
+  done
+  cp "$ROOT"/tools/windows/{Beta.ps1,Common.ps1,Beta-Einschalten.bat,Beta-Ausschalten.bat} "$ROOT/native/shim-windows/install/Setup-Shim.ps1" "$BW/"
+  cp "$ROOT/native/shim-windows/build/steam_api64.dll" "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/install/known-originals.txt" "$BW/shim/"
+  cp -a "$BACK/Mistria-Together-Windows" "$BW/zurueck"
+  cp "$ROOT/docs/LIESMICH-BETA-WINDOWS.txt" "$BW/LIESMICH.txt"
+  cp "$ROOT"/tools/linux/{beta.sh,common.sh} "$ROOT/native/expected-imports.txt" "$BL/"
+  cp "$ROOT/native/shim-spike/libmpshim.so" "$ROOT/native/net/libmpnet.so" "$BL/shim/"
+  cp -a "$BACK/Mistria-Together-Linux" "$BL/zurueck"
+  cp "$ROOT/docs/LIESMICH-BETA-LINUX.txt" "$BL/LIESMICH.txt"
+  for d in "$BW" "$BL"; do
+    "$ROOT/tools/check-names.sh" text --tree "$d"
+    "$ROOT/tools/check-names.sh" names --tree "$d"
+    # nothing private in the zips: no home path, no user name, no key file
+    ! grep -rlaF -e "$HOME" -e "$(id -un)" "$d" || { echo "Privater Pfad oder Name in $d" >&2; exit 1; }
+    ! find "$d" \( -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Schlüsseldatei in $d" >&2; exit 1; }
+    zip_dir "$d"
+  done
+  (cd "$DIST" && sha256sum "${BW##*/}.zip" "${BL##*/}.zip")
+  exit 0
+fi
 mkdir -p "$DIST/Multiplayer"
 cp -a "$ROOT/mod/." "$DIST/Multiplayer/"
 for rid in win-x64 linux-x64; do
@@ -77,21 +137,6 @@ fi
 # The zips are public: no build path (it holds the user name) may be in the relay. PathMap above maps it; this checks it.
 ! grep -laF "$HOME" "$ROOT"/relay/MistriaTogether.Relay/obj/Release/net10.0/*/mt-relay.dll "$ROOT"/relay/MistriaTogether.Relay/obj/console/mt-relay.dll \
   || { echo "Relay enthält einen lokalen Pfad" >&2; exit 1; }
-# Zips for the GitHub release (publish-update.sh --github). Mode bits stay, so mt-relay and setup.sh remain executable on Linux.
-for d in "$WIN" "$LIN"; do
-  python3 -I - "$d" "$d.zip" <<'PY'
-import os, sys, zipfile
-src, out = sys.argv[1:3]
-with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
-    for root, dirs, names in os.walk(src):
-        dirs.sort()
-        for name in sorted(names):
-            path = os.path.join(root, name)
-            info = zipfile.ZipInfo.from_file(path, os.path.join(os.path.basename(src), os.path.relpath(path, src)))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            with open(path, "rb") as f:
-                z.writestr(info, f.read())
-os.replace(out + ".tmp", out)
-PY
-done
+# Zips for the GitHub release (publish-update.sh --github).
+for d in "$WIN" "$LIN"; do zip_dir "$d"; done
 du -sh "$DIST"/*

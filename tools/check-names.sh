@@ -20,7 +20,7 @@ TEXT_EXCEPT=(
   '^relay/[^/]+/Legacy/LegacyNames\.cs$'
   '^relay/[^/]+\.Tests/Legacy[A-Za-z]*Tests\.cs$'
   '^relay/[^/]+\.Tests/(UpdateBundle|UpdateInstaller|InstanceLock|DiagReport)[A-Za-z]*Tests\.cs$'
-  '^(tools/windows/)?Common\.ps1$'  # also as it lies in a package folder (--tree)
+  '^(tools/windows/|zurueck/)?(Common|Beta)\.ps1$'  # also as it lies in a package folder (--tree, beta: zurueck/); they stop relays of the old names
   '^tools/check-names\.sh$'
   '^tools/rename-mt\.sh$'
 )

@@ -1,0 +1,33 @@
+Mistria Together 1.0 Beta (Windows)
+====================================
+
+Das ist eine Beta, nur zum Testen. Spielt erst weiter, wenn ihr beide umgestellt habt.
+Ihr müsst beide dieselbe Version haben (beide Beta oder beide 5.5).
+
+Einschalten
+1. Spiel schließen.
+2. Die Zip-Datei ganz entpacken (Rechtsklick > Alle extrahieren). Nicht aus der Zip heraus starten.
+3. Doppelklick auf "Beta-Einschalten.bat".
+   Das Fenster sichert zuerst Spielstände und Mod, beendet das alte Relay
+   und richtet die Beta ein. Geht ein Schritt schief, wird alles zurückgestellt.
+   Fragt Windows nach, ob die Datei ausgeführt werden darf: "Trotzdem ausführen".
+4. Warten, bis "Beta ... is on" dasteht, dann eine Taste drücken.
+5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.
+
+Zusammen spielen
+- Der Host lädt den Hof und lädt dich über Steam ein.
+- Die Steam-Einladung annehmen.
+- Geht das nicht: Beitritt mit Code wie bisher.
+
+Wenn etwas nicht geht
+- Spiel schließen.
+- Diese Dateien schicken (Windows-Taste + R, %LOCALAPPDATA%\FieldsOfMistria eingeben):
+  momi_mp\shim.log, momi_mp\shim_state, momi_mp\mp_status.json
+  und mod_data\mistria_together\logs\mistria_together.log
+
+Zurück zu 5.5
+1. Spiel schließen.
+2. Doppelklick auf "Beta-Ausschalten.bat".
+3. Spiel starten, im Titel steht wieder v5.5.x.
+Notweg, wenn das nicht klappt: In Steam Rechtsklick auf das Spiel > Eigenschaften >
+Installierte Dateien > "Dateien auf Fehler überprüfen", danach im Ordner "zurueck" Setup.bat.
