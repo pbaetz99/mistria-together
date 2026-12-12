@@ -621,6 +621,8 @@ static void the_key_and_the_salt_of_the_host_save_are_removed(void)
     /* a key that only stands at a word start once the name or the code before it is gone */
     MP_CHECK(scrub_is(USER "s:0123456789abcdef sesam-7c:0123456789abcdef", "<user><key> <code><key>", NULL, "sesam-7"));
     MP_CHECK(scrub_is("s:" HEX32 "/" HOME "a b/c", "<key>/~/c", NULL, NULL));
+    /* SEC-18 (fuzz_diag): keys glued to each other; each one stands at a word start once the one before is gone */
+    MP_CHECK(scrub_is("c:0123456789abcdef012s:0123456789abcdef012345s:0123456789abcdef0123456789\"]}", "<key><key><key>\"]}", NULL, NULL));
     /* nothing of it survives a report, in the sum, deeper down or in a log line */
     fresh_d();
     control("{\"mode\":\"join\"}");

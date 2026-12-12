@@ -300,10 +300,14 @@ int mp_diag_scrub(uint8_t *dst, uint8_t *tmp, size_t cap, const uint8_t *src, si
     for (unsigned i = 0; i < sizeof step / sizeof step[0] && k >= 0; i++) {
         if (step[i].lit && (!step[i].arg || units_of(step[i].arg) < 3))   /* a name of one or two characters would eat the text */
             continue;
-        k = (size_t)k > cap ? -1 : pass(a, cap, in, (size_t)k, step[i].m, step[i].arg, step[i].rep);
-        in = a;
-        a = b;
-        b = (uint8_t *)in;
+        long was;
+        do {   /* the last pass again while it still finds one: a key glued to the one before stands at a word start once that is gone (SEC-18) */
+            was = k;
+            k = (size_t)k > cap ? -1 : pass(a, cap, in, (size_t)k, step[i].m, step[i].arg, step[i].rep);
+            in = a;
+            a = b;
+            b = (uint8_t *)in;
+        } while (i + 1 == sizeof step / sizeof step[0] && k >= 0 && k < was);
     }
     if (k < 0) {
         memcpy(dst, "<scrubbed>", 10);
