@@ -16,6 +16,7 @@
 #macro MT_SORT_CLAIM_MS      15000  // a partner's "chest open" claim lives this long without a refresh
 #macro MT_SORT_REFRESH_MS    5000   // how often our own claim is repeated while the chest is open
 #macro MT_SORT_GLOW_MS       6000   // how long the chests found by the search glow
+#macro MT_SORTBOX_WAIT_MS   3000   // joiner: her sort chest stays shut this long after closing, or until the host answers
 #macro MT_LABEL_MAX          20     // characters of a chest name
 #macro MT_LABEL_BOX_PX       160    // width of the name box in UI pixels
 #macro MT_LABEL_PAD_RANGE    24     // pad: a labelled chest this close to the player shows its name (px)
@@ -30,6 +31,7 @@ global.mt_find_last    = "";        // the last search text, as the box's start 
 global.mt_sorter_ok    = false;     // the text box was confirmed (not Esc, not a gamepad back)
 global.mt_sortbox      = {};        // chest key -> "1": the sort chests (plans/sort-chest-5.5.md)
 global.mt_sortbox_open = undefined; // { n, loc, di }: the sort chest whose menu is open now
+global.mt_sortbox_wait = undefined; // joiner: { n, until }: her sort chest until the host's answer (no deposit into slots it is moving)
 global.mt_icon_seen    = undefined; // { n, ic }: the open chest's icon as last told to the partner
 
 // ---------------------------------------------------------------- pure (tests/gml/sorter.test.js)
@@ -580,6 +582,13 @@ function mt_sortbox_menu_node() {
 // Every frame: a sort chest's menu that was open and is gone now sorts that chest.
 function mt_sortbox_tick() {
     var _n = mt_sortbox_menu_node();
+    var _w = global.mt_sortbox_wait;
+    if (_w != undefined && (current_time() >= _w.until || mt_role() != "join")) { global.mt_sortbox_wait = undefined; _w = undefined; }
+    if (_w != undefined && _n == _w.n) { // reopened before the host's slots came: her deposit could meet the host's move in one slot
+        ANCHOR.get_menu(Menu.Storage).close();
+        mt_sorter_toast(mt_str("sortbox_wait"));
+        return;
+    }
     var _o = global.mt_sortbox_open;
     if (_o != undefined && _o.n != _n) {
         global.mt_sortbox_open = undefined;
@@ -596,6 +605,7 @@ function mt_sortbox_closed(_o) {
         var _ev = { k: "csort", tx: _o.n.top_left_x, ty: _o.n.top_left_y, oid: _o.n.object_id, loc: _o.loc };
         if (_o.di != undefined) { _ev.di = _o.di; }
         mp_emit_event(_ev);
+        global.mt_sortbox_wait = { n: _o.n, until: current_time() + MT_SORTBOX_WAIT_MS };
         return;
     }
     mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));
@@ -630,10 +640,16 @@ function mt_sortbox_run(_src, _loc, _di) {
 function mt_sortbox_toast(_r) {
     if (_r.busy) { mt_sorter_chest_toast_busy(); return; }
     if (_r.n == 0 && _r.r == 0) { return; }
-    if (_r.r > 0 && _r.b > 0) { mt_sorter_toast(mt_tr("sortbox_busy", [mt_partner_name(), _r.r])); return; }
+    var _n = mt_sortbox_items(_r.n);
+    var _rest = mt_sortbox_items(_r.r);
+    if (_r.r > 0 && _r.b > 0) { mt_sorter_toast(mt_tr("sortbox_busy", [mt_partner_name(), _rest])); return; }
     if (_r.n == 0) { mt_sorter_toast(mt_str("sortbox_none")); return; }
-    if (_r.r > 0) { mt_sorter_toast(mt_tr("sortbox_rest", [_r.n, _r.r])); return; }
-    mt_sorter_toast(_r.c == 1 ? mt_tr("sortbox_one", [_r.n]) : mt_tr("sortbox_done", [_r.n, _r.c]));
+    if (_r.r > 0) { mt_sorter_toast(mt_tr("sortbox_rest", [_n, _rest])); return; }
+    mt_sorter_toast(_r.c == 1 ? mt_tr("sortbox_one", [_n]) : mt_tr("sortbox_done", [_n, _r.c]));
+}
+
+function mt_sortbox_items(_k) {
+    return (_k == 1) ? mt_str("items_one") : mt_tr("items_many", [_k]);
 }
 
 // Host: her "csort" (mp_apply_event, _grid is the sort chest's room). Checked again: the chest must be there and marked.
@@ -652,6 +668,7 @@ function mt_sortbox_on_request(_grid, _ev) {
 // Joiner: the host's answer.
 function mt_sortbox_on_result(_ev) {
     if (mp_is_host() || !is_real(_ev[$ "n"]) || !is_real(_ev[$ "c"]) || !is_real(_ev[$ "r"]) || !is_real(_ev[$ "b"]) || (_ev[$ "busy"] != true && _ev[$ "busy"] != false)) { return; }
+    global.mt_sortbox_wait = undefined;
     mt_sortbox_toast(_ev);
 }
 
@@ -675,4 +692,5 @@ function mt_sortbox_on_icon(_grid, _ev) {
     var _n = (_ni == undefined) ? undefined : _grid.node_parent[_ni];
     if (_n == undefined || _n.object_id != _ev[$ "oid"] || !mp_chests_is_chest(_n.prototype)) { return; }
     _n.chest_icon = (_ic < 0) ? undefined : _ic;
+    if (global.mt_icon_seen != undefined && global.mt_icon_seen.n == _n) { global.mt_icon_seen.ic = _n.chest_icon; } // no echo back
 }
