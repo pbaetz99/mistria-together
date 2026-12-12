@@ -76,3 +76,17 @@ test('the host stops his clock only on the joiner\'s own pz', () => {
     assert.equal(g.mp_pause_partner_says({ whost: false, pz: false }), false);
     assert.equal(g.mp_pause_partner_says(undefined), false);
 });
+
+// The HUD dot (mp_indicator_kind, MpPresence.gml) says "paused" on both sides: her Esc menu stops his clock too (lab 5.5.11).
+const ind = load(path.join(__dirname, '../../mod/gml/MpPresence.gml'), {
+    mt_indicator_enabled: () => true, instance_exists: () => true, obj_ari: 1, has_flag: () => false, PAUSE_STATUS: 0, PauseStatus: { CUTSCENE: 1 },
+    mp_presence_state: () => ({ cur: 1 }), global: {},
+    mp_pause_host_says: g.mp_pause_host_says, mp_pause_partner_says: g.mp_pause_partner_says,
+}, ['mp_indicator_kind']);
+const kind = (p) => { ind.global.mp_partner = p; return ind.mp_indicator_kind(); };
+
+test('the dot says paused when either player has the Esc menu open', () => {
+    assert.equal(kind({ whost: true, pz: true }), 'pause');  // she sees his pause
+    assert.equal(kind({ whost: false, pz: true }), 'pause'); // he sees hers
+    assert.equal(kind({ whost: false, pz: false }), 'up');
+});

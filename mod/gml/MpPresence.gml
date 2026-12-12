@@ -433,7 +433,7 @@ function mp_indicator_kind() {
         var _p = global[$ "mp_partner"];
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
         if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
-        if (mp_pause_host_says(_p)) { return "pause"; } // he paused and so did we (MpPause.gml)
+        if (mp_pause_host_says(_p) || mp_pause_partner_says(_p)) { return "pause"; } // either Esc menu stops both clocks (MpPause.gml)
         // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise).
         return (is_struct(_p) && is_string(_p[$ "cs"]) && _p.cs != "") ? "scene" : "up";
     }
