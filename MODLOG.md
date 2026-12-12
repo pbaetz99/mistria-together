@@ -1,26 +1,16 @@
 # MODLOG – Mistria Together
 
-## 12.12.2026 – Pause des Hosts friert die Joinerin nicht mehr ein (für 5.5.10)
+## 12.12.2026 – Release 5.5.10 (Hotfix: Pause, Warten im Titel)
+
+Einzelner Hotfix auf Nutzerwunsch („Sofort einzeln“): nur die beiden Fixes darunter (Pause des Hosts friert die Joinerin nicht ein; Warten im Titel hält Steam wach). Gast-Spielstand und Einladen im Titel kommen als 5.5.11. Offline geprüft, kein Labor für diesen Stand.
+
+## 12.12.2026 – Pause des Hosts friert die Joinerin nicht mehr ein (5.5.10)
 
 Nutzerwunsch (Quick Fix): „pause the game soll NICHT BEIDE freezen“. `mp_pause_wanted` gibt immer falsch zurück, die Joinerin bekommt die Menüpause des Hosts nicht mehr. Ein schon gehaltenes Flag wird weiter zurückgegeben (Tick und `mp_pause_release` unverändert). Die Uhr der Joinerin folgt weiter der des Hosts; steht sie in seinem Esc-Menü still, läuft auch bei ihr keine Zeit, sie kann sich aber bewegen. Offline grün, kein eigener Laborlauf.
 
 ## 12.12.2026 – Warten im Titel hält Steam wach (für 5.5.10)
 
 Live-Fund: Host wählt im Titel „Open my farm“ und wartet auf die Partnerin; nach 90 s meldet das Relay „The game is gone; letting go of Steam“, weil im Titel weder out.json noch mp_alive geschrieben wird (`mt_frame` läuft dort nicht, `mp_alive_tick` nur in der Welt). Fix: `mt_title_tick` schreibt `mp_alive` alle 10 s, solange eine Rolle gewählt ist oder Steam an ist. Offline 76 Tests, gmlcheck grün; Labor im Rahmen der 5.5.10-Abnahme.
-
-## 12.12.2026 – Release 5.5.10 (Gast-Spielstand nur mit Host)
-
-Enthält feat/guest-only-559: Gast-Spielstand startet nur beim Beitritt zum passenden Host (Farm-ID, alte Stände per exaktem Farmnamen übernommen), ohne Weltkopie nach 60 s zurück zum Titel ohne Speichern, kein Alleinspielen nach Verbindungsende. Labor 7 zu zweit grün (Bericht tests/lab/runs/2026-12-12-guest559.md).
-
-## 12.12.2026 – Gast-Spielstand nur mit dem Host (Zweig feat/guest-only-559 ab int/5.5.9, Version unverändert)
-
-Nutzerentscheidung: Die Joinerin spielt ihre Kopie der gemeinsamen Farm (Co-op-Gast-Spielstand, Sidecar `adopted`) nie allein. Eigene Solo-Farmen und die Host-Seite bleiben unverändert.
-- Titel ohne „Join a farm“: Load Game zeigt keine Gast-Spielstände (`mt_saves_filter_off` filtert `Setup.load_menu_data`, MpSaves.gml). Continue lädt den neuesten sichtbaren Stand (eigener Tap-Callback, MpTitle.gml `mt_title_continue_hook`); gibt es nur Gast-Stände, sperrt das Spiel Continue selbst. Ein trotzdem geladener Gast-Stand wird in `enter_game` abgewiesen (`mt_title_guest_gate`): Hinweis „This is <Host>'s co-op farm. Join <Host> to play it.“, nichts wird geladen oder geschrieben.
-- Beitritt: Sie startet nur den Gast-Stand der Farm des verbundenen Hosts (Sidecar-Feld `wid` = Spielstand-ID des Hosts, vom Titel aus seinem Zustand gelesen); sonst New Game. Anlass: Fall vom 12.12. 00:09 (Host auf neuer Farm schrieb keine Weltkopie, sie spielte allein in ihrem Gast-Stand einer alten Farm). Gast-Stände von vor 5.5.9 haben kein `wid`: Beim Beitritt startet der neueste davon, dessen Farmname genau dem Farmnamen des Hosts entspricht (aus dem Kopf seiner Weltkopie) und dessen Sidecar keinen anderen Host-Namen nennt; sobald Kopie und Host da sind, trägt `mt_guest_keep_wid` die Farm-ID sofort ins Sidecar, ab dann gilt die ID-Regel. Kein Treffer → New Game (Entscheidung Hauptsitzung 12.12.: ihre Figur steckt im Gast-Stand).
-- In der Welt (`mt_guest_off_tick`, jedes Bild aus MpBoot): Gast-Stand mit Rolle Solo oder Host (Co-op-Tab, Versionssperre) oder ohne angewandte Weltkopie des Hosts, oder ohne dass der Host nach ihrem Laden je verbunden war, nach 60 s ab dem ersten Weltbild → Hinweis, dann Titel, ohne Speichern. „Host closed the farm“/„Can't reach“ haben nur noch „Back to title“ (auch Esc führt dorthin); kommt der Host im 60-s-Fenster zurück, bleibt sie. Vor dem Titel ihr Fortschritt per `mp_joiner_autosave`, aber nur nach einer Weltkopie dieser Sitzung und ohne offene Truhen-Slot-Änderung (`cslot`). Ihr eigenes Join-Backup gilt in der Welt nicht als Gast-Stand.
-- Texte: `closed_alone` entfällt, `closed_body` = „Join again to keep playing.“, neu `guest_farm_title`, `guest_farm_body`, `guest_nocopy_body`. Sidecar: neu `host`, `wid`.
-- Geprüft: `tests/gml/guestonly.test.js` (rot vor der Änderung), 59/59 Offline-Tests, `tools/gmlcheck.sh` 50 Dateien, code-reviewer (H1 Rolle Host, M1 `cslot`, M2 Speichern vor der Weltkopie behoben). Labor 7 zu zweit: Bericht `tests/lab/runs/2026-12-12-guest559.md` im Projektordner. Lab-Helfer `mp_lab_load_nth`.
-- Nachtrag (`c17f923`, `0cb530f`): Farmnamen-Übernahme und „Host beim Laden weg“; Test zuerst rot (2 Fehlschläge), danach 60/60 Offline-Tests, gmlcheck 50, code-reviewer (HIGH: Hinweis ohne Weltkopie blieb bei verbundenem Host wirkungslos; MEDIUM: gleicher Standard-Farmname bei fremdem Host) behoben. Labor 7: alter Gast-Stand startet mit ihrer Figur und bekommt `wid`; Host beim Laden weg → Hinweis, Titel, 79 Gast-Dateien byte-gleich.
 
 ## 12.12.2026 – Release 5.5.9 (Hotfix: alles Fertige)
 
