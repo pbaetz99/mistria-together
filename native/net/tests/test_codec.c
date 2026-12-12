@@ -401,6 +401,33 @@ static void test_messages(void)
     MP_CHECK(mp_control_parse(NULL, 0, NULL) == MP_E_ARG);
 }
 
+/* Review S17a, L5: the join code must not stay behind in mp_control_parse's own stack frame (README rule 6; the caller wipes its
+ * copy). Like test_handshake.c only meaningful in the prod run of make test, where the stack is real. */
+static const char ctl_code[] = "zq-probe-code-41";
+
+static __attribute__((noinline)) void stack_ctl_parse(void)
+{
+    static const char json[] = "{\"mode\":\"join\",\"ip\":\"192.0.2.1\",\"join_code\":\"zq-probe-code-41\",\"seq\":1}";
+    mp_control ctl;
+    MP_CHECK(mp_control_parse((const uint8_t *)json, sizeof json - 1, &ctl) == MP_OK && strcmp(ctl.join_code, ctl_code) == 0);
+    for (size_t i = 0; i < sizeof ctl; i++)
+        ((volatile uint8_t *)&ctl)[i] = 0;
+}
+
+static __attribute__((noinline)) int stack_ctl_hits(void)
+{
+    /* uninitialized: the product flags (-ftrivial-auto-var-init=zero) would zero it and blind the probe */
+    volatile uint8_t below[8192] __attribute__((uninitialized));
+    int hits = 0;
+    for (size_t i = 0; i + sizeof ctl_code - 1 <= sizeof below; i++) {
+        size_t k = 0;
+        while (k < sizeof ctl_code - 1 && below[i + k] == (uint8_t)ctl_code[k])
+            k++;
+        hits += k == sizeof ctl_code - 1;
+    }
+    return hits;
+}
+
 int main(void)
 {
     test_codec_golden();
@@ -408,5 +435,7 @@ int main(void)
     test_control_golden();
     test_codec_limits();
     test_messages();
+    stack_ctl_parse();
+    MP_CHECK(stack_ctl_hits() == 0);
     return mp_test_done("test_codec");
 }

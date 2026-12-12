@@ -1,0 +1,131 @@
+/* The session core of the net part (plan S17, AP15b; docs/PLAN-V6-INPROCESS.md 1.2): what the relay's AutoRelay, RelayHost,
+ * RelayClient, ClientSession and StateSendGate did, on one thread over the transports of session.h. It reads the mod's state and
+ * control from the channel (chan.h), starts and ends the host or the join (auto.h), binds player ids (guard.h), passes states
+ * between the two players, writes mp_status.json (files.h), and hands the data packets to their modules by role: world copy
+ * (snapshot.h: rx only as joiner, tx only as host), crash and diag reports (crash.h, diag.h: the joiner sends, the host takes
+ * them behind mp_intake_accept), update (update.h, both roles).
+ *
+ * Differences from the relay, on purpose:
+ * - Rule 2 of plan step S17: the UDP listener is bound only while "Play over Steam" is off. A host whose Steam box changes
+ *   switches doors with all its peers (the relay kept its UDP peers when only the Steam box moved).
+ * - No hello packet (the relay only logs it), no figure parts (kind 6 is dropped; S49 flow, open for S12/S17b), no update door,
+ *   no Steam invitation wait: those need the Steam transport (S12), which plugs in as cfg.steam.
+ * - The host's players packet is the checked state bytes put together, not System.Text.Json output: same content, other bytes
+ *   (plan section 2, "Host-Umschlag").
+ * - States are compared by length and SHA-256 instead of by text (StateSendGate), so no copy of the last text is kept.
+ *
+ * README rules: no malloc (mp_sess is about 3 MiB, the owner allocates it once), no recursion, bounded loops, mp_err.h codes,
+ * one thread (the net thread). Secrets: the join code lives in mp_auto and in key[]; mp_sess_wipe clears both. */
+#ifndef MP_SESS_H
+#define MP_SESS_H
+#include "auto.h"
+#include "chan.h"
+#include "crash.h"
+#include "diag.h"
+#include "files.h"
+#include "guard.h"
+#include "session.h"
+#include "snapshot.h"
+#include "update.h"
+
+#define MP_SESS_DEFAULT_PORT   7777        /* Program.DefaultPort of the relay */
+#define MP_SESS_STEAM_GAP_MS   100u        /* StateSendGate on the Steam path: at most 10 states a second */
+#define MP_SESS_RETRY_MIN_MS   1000u       /* RelayClient: first reconnect delay, doubled up to the max */
+#define MP_SESS_RETRY_MAX_MS   10000u
+#define MP_SESS_KEY_MAX        (8u + 255u) /* "momi-mp/" + the trimmed code */
+#define MP_SESS_EVENTS_PER_TICK 4096u      /* events taken from one transport per tick: a 64 MiB world is ~75 000 pieces */
+#define MP_SESS_LOG_GAP_MS     60000u      /* a log line a peer can cause per packet: at most once a minute */
+#define MP_SESS_OFFER_RETRY_MS 1000u       /* remote.json could not be written (MP_E_IO): the next try */
+
+/* StateSendGate: a state goes out only when it changed and min_gap ms passed since the last one that went. */
+typedef struct mp_state_gate {
+    uint32_t min_gap, len;
+    uint8_t  has, sha[32];
+    uint64_t sent_at;
+} mp_state_gate;
+void mp_state_gate_init(mp_state_gate *g, uint32_t min_gap_ms);
+int  mp_state_gate_pass(mp_state_gate *g, const uint8_t *raw, size_t len, uint64_t now_ms);   /* 1 = send it */
+
+typedef struct mp_sess_cfg {
+    const mp_log *log;           /* may be NULL */
+    mp_files *files;             /* mp_status.json and the snapshot files */
+    mp_ch *ch;                   /* the mod's channel */
+    mp_transport *udp;           /* the UDP transport (udp_lnl.h), its guard is the session's */
+    mp_transport *steam;         /* NULL until S12: a Steam host or join reports steam_off */
+    mp_update *upd;              /* NULL: no update exchange; its env.send/bound/busy must be mp_sess_upd_* with ctx = the session */
+    mp_crash_rep *crash;         /* NULL: no own crash reports */
+    mp_diag *diag;               /* NULL: no own diag reports */
+    const mp_report_env *rep;    /* where a partner's crash and diag reports are saved; NULL: they are dropped */
+    uint8_t *diag_work;          /* MP_DIAG_PARTNER_WORK bytes of scratch for a partner's diag report */
+    int32_t default_port;        /* 0: MP_SESS_DEFAULT_PORT */
+} mp_sess_cfg;
+
+enum { MP_SESS_OFF = 0, MP_SESS_HOST, MP_SESS_JOIN };
+enum { MP_SESS_LOG_REBOUND = 0, MP_SESS_LOG_DUPLICATE, MP_SESS_LOG_FULL, MP_SESS_LOG_OFFER, MP_SESS_LOG_BIG, MP_SESS_LOG_KINDS };
+
+typedef struct mp_sess_peer {
+    uint8_t  used, has_pid, mismatch_logged, push_due;
+    uint32_t h;                  /* the transport's handle */
+    mp_transport *t;
+    char     pid[MP_PB_ID_MAX];
+    uint32_t pid_len, state_len; /* the partner's state, in state[] of mp_sess */
+    mp_state_gate gate;
+    mp_gate  crash_gate, diag_gate;
+} mp_sess_peer;
+
+typedef struct mp_sess {
+    mp_sess_cfg cfg;
+    mp_auto  autom;
+    mp_bindings bind;
+    mp_snap_tx tx;
+    mp_snap_rx rx;
+    mp_intake crash_in, diag_in;
+    mp_gate  log_gate[MP_SESS_LOG_KINDS];   /* per session, not per peer: a peer that comes back starts no new minute */
+    int      role, alive, steam;           /* steam: the Steam box of the running host or join */
+    mp_transport *t;                       /* joiner: the transport of the attempt or link; host: the door that is open */
+    uint64_t now;
+    /* joiner */
+    uint32_t link;                         /* 0: not connected */
+    uint8_t  trying, state_sent, own_due, remote_due;
+    uint64_t retry_at;
+    uint32_t retry_ms;
+    mp_tr_target target;
+    mp_state_gate own_gate;
+    mp_gate  join_crash_gate;
+    /* host */
+    mp_sess_peer peer[MP_MAX_REMOTE_PEERS];
+    uint8_t  host_has, host_remote_due;
+    char     host_pid[MP_PB_ID_MAX];
+    uint32_t host_pid_len;
+    const char *detail;                    /* the host's standing detail (steam_off), NULL for none */
+    /* what was last handed to the mod: length and hash of the remote text */
+    uint8_t  remote_sent, remote_sha[32];
+    uint32_t remote_sent_len;
+    uint64_t offer_retry_at;               /* no write of remote.json before this (after MP_E_IO) */
+    size_t   key_len;
+    char     key[MP_SESS_KEY_MAX + 1];     /* the join code proof key: wiped at every start and in mp_sess_wipe */
+    uint32_t own_len, remote_len;
+    uint8_t  own[MP_MAX_JSON_BYTES];       /* this side's newest state, kept: the channel hands a message out once */
+    uint8_t  state[MP_MAX_JSON_BYTES];     /* host: the joiner's state */
+    uint8_t  remote[MP_MAX_JSON_BYTES];    /* joiner: the host's players text; host: built players text */
+    uint8_t  pkt[MP_MAX_UDP_MESSAGE_BYTES];
+} mp_sess;
+
+/* MP_OK, MP_E_ARG (files, ch or udp missing). cfg is copied. The status starts as idle/off. */
+int  mp_sess_init(mp_sess *s, const mp_sess_cfg *cfg);
+/* One round of bounded work: channel, transports, modules, status. now_ms: plat_mono_ms(). */
+void mp_sess_tick(mp_sess *s, uint64_t now_ms);
+/* Sockets the net thread waits on (all open doors). */
+unsigned mp_sess_socks(mp_sess *s, plat_sock *out, unsigned cap);
+/* Ends what runs (Bye to the peers), clears the mod's remote side and wipes the join code from the session, mp_auto and the
+ * channel's control buffer is the caller's (chan.h). The status is left to the caller. */
+void mp_sess_stop(mp_sess *s);
+/* Secrets out of memory: key, mp_auto, the last control parsed. Call after mp_sess_stop. */
+void mp_sess_wipe(mp_sess *s);
+
+/* The update module's env callbacks (ctx = the session). */
+int  mp_sess_upd_send(void *ctx, const uint8_t *pkt, size_t len);
+int  mp_sess_upd_bound(void *ctx);
+int  mp_sess_upd_busy(void *ctx);
+
+#endif

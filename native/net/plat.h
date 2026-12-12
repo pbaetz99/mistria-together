@@ -97,6 +97,20 @@ long plat_udp_recv(const plat_sock *s, plat_addr *from, void *buf, size_t cap);
  * 0 = timeout; MP_E_ARG (n > PLAT_WAIT_MAX_SOCKS), MP_E_IO (also: a socket in socks was already closed). */
 int  plat_udp_wait(const plat_sock *socks, unsigned n, uint32_t timeout_ms);
 
+/* --- memory: the one block mpnet_start takes (README rule 3), zeroed, 16-aligned, never given back. NULL: none left. */
+void *plat_mem_take(size_t bytes);
+
+/* --- a named lock between processes (InstanceLock.cs of the relay, plan 1.3 "Altes Relay läuft noch"). Windows: the named
+ * mutex name (ASCII, e.g. "Global\mt-relay-<sha16>"), taken without waiting; an abandoned one counts as taken by us. Linux: no
+ * such lock (the installer stops the relay service), always MP_OK. MP_OK (held, give it back with plat_named_lock_give on the
+ * same thread), MP_E_STATE (another process holds it), MP_E_IO, MP_E_ARG. */
+typedef struct plat_named_lock { intptr_t h; } plat_named_lock;
+/* UTF-8 text upper-cased like .NET's ToUpperInvariant (the relay's lock name); MP_OK, MP_E_LIMIT (out too small or in too long),
+ * MP_E_FORMAT (not UTF-8). Linux: ASCII letters only, there is no named lock there to match. */
+int  plat_upper_invariant(const char *in, char *out, size_t cap);
+int  plat_named_lock_take(plat_named_lock *l, const char *name);
+void plat_named_lock_give(plat_named_lock *l);
+
 /* --- log ring: an mp_log sink any thread may call (lock held for one copy); the net thread empties it into a file. */
 typedef struct plat_log_line { uint64_t wall_ms; int level; char text[MP_LOG_LINE_MAX]; } plat_log_line;
 typedef struct plat_logring {

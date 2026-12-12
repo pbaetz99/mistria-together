@@ -107,6 +107,7 @@ static void on_done(mp_snap_rx *r)
     }
     if (mp_snap_apply(r->files) != MP_OK) {
         mp_logf(r->log, MP_LOG_ERROR, "[CLIENT] snap_done: cannot write mp_apply_world.");
+        cleanup(r, 0);   /* the round ends here too: a repeated snap_done must not apply this world without a new copy */
         return;
     }
     mp_logf(r->log, MP_LOG_INFO, "[CLIENT] World snapshot complete -> apply requested.");

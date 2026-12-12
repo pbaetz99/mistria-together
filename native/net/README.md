@@ -193,8 +193,7 @@ Weltkopie (`mp_snap_*`: Anfrage und Antwort über `mp_snap_request`/`mp_snap_rea
 Sitzung bleibt, nur die Steam-Tür bewegt wird oder neu gestartet wird. Nichts davon ist vor S17 eingebunden.
 
 - **Speicher**: `mp_file_ch` rund 2 MiB, `mp_mem_ch` rund 2,2 MiB, je einmal aus dem Block von `mpnet_start`; danach keine Belegung.
-- **Nicht gebaut**: die Mod-Seite (S16b), das Einhängen in die Sitzung (S17), die Felder `host`, `version` und `reason` in
-  `mp_status.json` (kommen mit S17, das Version und Gründe kennt), der Spiel-läuft-Fühler und die Update-Tür aus `AutoRelay.cs`
+- **Nicht gebaut**: die Mod-Seite (S16b), der Spiel-läuft-Fühler und die Update-Tür aus `AutoRelay.cs`
   (im Spielprozess ist das Spiel nie weg), der nicht atomare Notweg von `WriteRemoteLockedAsync`.
 - **Prüfung**: `tests/test_files.c` (Fälle aus `OutFileWatcherTests.cs`, `RemoteWriteTests.cs`, `StatusReporterTests.cs`,
   `RelayFileStoreTests.cs`), `tests/test_auto.c` (AutoRelay-Fälle aus `SteamPartsTests.cs`, `SteamInviteTests.cs`,
@@ -304,6 +303,36 @@ Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in 
   Snapshot > Update. Die SteamID steht nur in `peer_id` und wird nie geloggt. Daten eines Ereignisses gelten nur bis zum
   nächsten Aufruf irgendeiner Funktion desselben Transports.
 
+## Sitzung (`sess.h`, `session.c`, `net_main.c`; Plan S17a)
+
+`session.c` ist `RelayHost.cs`, `RelayClient.cs`/`ClientSession.cs` und `AutoRelay.cs` über der Naht `session.h`: Steuerung aus
+dem Kanal (`chan.h`), Host und Joiner, Weltkopie (`mp_snap_*`), Partnerbindung (`mp_bindings`), Update (`mp_update`, Senden über
+`mp_sess_upd_*`), Absturz- und Diagnoseberichte (`mp_crash_*`, `mp_diag_*`, Partnerpakete nur beim Host gespeichert).
+`net_main.c` setzt `mpnet.h` um: ein Block aus `plat_mem_take`, ein Netz-Thread mit 10-ms-Takt, `mpnet_stop` wartet mit Frist.
+Steam ist nur Naht: `mp_sess_cfg.steam` bleibt `NULL`, bis S12 einen Transport einhängt.
+
+- **Regeln aus Plan S17**: (1) Ein altes Relay hält `Global\MomiMpRelay-<sha16>` oder `Global\mt-relay-<sha16>` (sha16 = SHA-256
+  des groß geschriebenen Pfads, wie `ToUpperInvariant`: Windows über `LCMapStringEx` mit invarianter Locale, also auch Umlaute);
+  dann `reason:"old_relay_running"`, eine Logzeile und neuer Versuch alle 2 s (Linux: kein Mutex, immer frei). Ohne Sperre fasst
+  der Stopp `remote.json` nicht an (sie gehört dem alten Relay).
+  (2) Der UDP-Port ist nur gebunden, solange „Play over Steam“ aus ist; Steam an ohne Steam-Transport meldet `steam_off`.
+- **Status**: `mp_status.json` trägt jetzt `host:"inproc"`, `version` und `reason` (`old_relay_running`, `net_stopped`), nur wenn
+  eine Version gesetzt ist; das Relay schreibt die Felder nicht.
+- **Zustände**: Joiner sendet `out.json` nur bei Änderung (`mp_state_gate`, Steam höchstens alle 100 ms), Host schickt
+  `{"players":[...]}` ohne den eigenen Eintrag des Empfängers, auch an einen Partner ohne `player_id` (MODLOG Z. 71). Ein eigenes
+  `out.json`, das kein Zustand mit `player_id` ist, ersetzt den letzten guten nicht. Was der Ausgang nicht nimmt, geht im nächsten
+  Takt erneut; ein Schreibfehler von `remote.json` wird nach 1 s wiederholt. Zeilen, die der Partner je Paket auslösen kann
+  (`player_id` gewechselt oder belegt, Ausgang voll, Paket zu groß), stehen höchstens einmal je Minute im Log.
+- **Abweichungen vom Relay** (stehen in `sess.h`): kein Hello, keine Figur-Teile (`fh_in`/`fh_out`, S49/S12), keine Update-Tür
+  und kein Steam-Warten; nur IPv4 und nur Ziffernadressen (ein Hostname meldet `unreachable`); schaltet der Host Steam um,
+  schließt er die andere Tür samt Partnern. Update hängt mit `pub = NULL` (aus) bis zur S14-Probe; der Rückschrittboden
+  (Plan Z. 676) bleibt mit der „Sperre für S17“ offen.
+- **Prüfung**: `tests/test_session.c` (Fälle aus `RelayHostTests.cs`, `ClientLoopTests.cs`, `StateSendGate`,
+  `HostSendsItsStateToAJoinerWhoHasSentNone`; eine volle Sitzung zwischen zwei Prozessen über echtes UDP auf Loopback mit
+  Beitritt, Weltkopie, Zuständen, Trennen, Wiederbeitritt, falschem Code und dem Socket-Nachweis für Regel 2),
+  `tests/interop_session.sh` (Mischbetrieb gegen `RelayHost` und `RelayClient`, `CNetSessionTests.cs`). Hilfsmodus:
+  `test_session --net DIR` (Netzteil auf DIR, bis `DIR/stop` existiert).
+
 ## UDP-Transport (`udp_lnl.c`, `udp_rx.c`, `udp_hs.c`, `lnl_chan.c`, `lnl_ring.c`)
 
 Die Teilmenge von LiteNetLib, die das C#-Relay braucht, in C und auf dem Draht kompatibel in beiden Rollen (Host und
@@ -354,8 +383,7 @@ darum mit `__attribute__((uninitialized))` (Gegenprobe: ohne die Wipes schlägt 
 ## Windows-Bau (AP3, `plat_win.c`)
 
 `make win` baut `build/win/mpnet.dll` freistehend: `clang --target=x86_64-pc-windows-msvc`, `lld-link`, keine CRT, kein
-`windows.h`, keine Windows-SDK auf dem Bau-Rechner. Die DLL hat noch keine Exporte (`mpnet_start` und `mpnet_stop` kommen mit
-dem Baustein, der `mpnet.h` umsetzt); gebaut und geprüft wird, was es heute gibt: Plattformschicht, Codecs, Handshake, Krypto.
+`windows.h`, keine Windows-SDK auf dem Bau-Rechner. Die DLL exportiert genau `mpnet_start` und `mpnet_stop` (`net_main.c`, S17a).
 
 | Datei | Inhalt |
 |---|---|

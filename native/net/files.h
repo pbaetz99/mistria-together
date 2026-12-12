@@ -22,6 +22,7 @@ typedef struct mp_files {
     uint32_t hb, peers;
     uint8_t  status_written;
     char     state[MP_STATUS_TEXT_MAX], role[MP_STATUS_TEXT_MAX], detail[MP_STATUS_TEXT_MAX], chan[MP_STATUS_TEXT_MAX];
+    char     version[MP_STATUS_TEXT_MAX], reason[MP_STATUS_TEXT_MAX];   /* the net part's own fields, plan 1.3; "" = not written */
     /* snapshot request */
     int64_t  asked_ns;
 } mp_files;
@@ -33,10 +34,15 @@ int mp_files_init(mp_files *f, const char *dir, uint64_t start_wall_ms, const ch
 /* "<dir>/<name><suffix>" into out (PLAT_PATH_MAX bytes). MP_OK or MP_E_LIMIT. */
 int mp_files_path(const mp_files *f, const char *name, const char *suffix, char *out);
 
-/* ---- mp_status.json: {"hb":n,"state":"..","role":"..","peers":n,"detail":".."|null,"chan":"mem"|"file"} ---- */
+/* ---- mp_status.json: {"hb":n,"state":"..","role":"..","peers":n,"detail":".."|null,"chan":"mem"|"file"} plus, in the game,
+ *      "host":"inproc","version":"..","reason":".."|null ---- */
 /* StatusReporter.Set. The texts are fixed keys: lower-case letters, digits and '_' only, shorter than MP_STATUS_TEXT_MAX;
  * detail may be NULL. MP_OK or MP_E_ARG (nothing changes). */
 int  mp_status_set(mp_files *f, const char *state, const char *role, uint32_t peers, const char *detail);
+/* The net part in the game (plan 2, "Präsenz, Status"): adds "host":"inproc" and "version" (digits, letters, '.', '+', '-').
+ * reason: a fixed key (old_relay_running, net_stopped) or NULL for none. MP_OK or MP_E_ARG. */
+int  mp_status_inproc(mp_files *f, const char *version);
+int  mp_status_reason(mp_files *f, const char *reason);
 int  mp_status_write(mp_files *f);                    /* WriteOnceAsync: hb goes up by one. MP_OK or MP_E_IO */
 void mp_status_tick(mp_files *f, uint64_t now_ms);    /* RunAsync: writes at the first call, then every MP_STATUS_EVERY_MS */
 void mp_status_remove(mp_files *f);                   /* TryDelete */

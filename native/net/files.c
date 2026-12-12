@@ -68,15 +68,45 @@ int mp_status_set(mp_files *f, const char *state, const char *role, uint32_t pee
     return MP_OK;
 }
 
+int mp_status_inproc(mp_files *f, const char *version)
+{
+    size_t n = 0;
+    if (!f || !version)
+        return MP_E_ARG;
+    for (; n < MP_STATUS_TEXT_MAX && version[n]; n++) {
+        char c = version[n];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '-'))
+            return MP_E_ARG;
+    }
+    if (n == 0 || n >= MP_STATUS_TEXT_MAX)
+        return MP_E_ARG;
+    memcpy(f->version, version, n + 1);
+    return MP_OK;
+}
+
+int mp_status_reason(mp_files *f, const char *reason)
+{
+    if (!f || (reason && !key_ok(reason)))
+        return MP_E_ARG;
+    f->reason[0] = 0;
+    if (reason)
+        set_key(f->reason, reason);
+    return MP_OK;
+}
+
 int mp_status_write(mp_files *f)
 {
-    char path[PLAT_PATH_MAX], text[5 * MP_STATUS_TEXT_MAX + 96];
+    char path[PLAT_PATH_MAX], text[8 * MP_STATUS_TEXT_MAX + 160], inproc[3 * MP_STATUS_TEXT_MAX + 64];
     if (!f)
         return MP_E_ARG;
     f->hb++;
-    int n = snprintf(text, sizeof text, "{\"hb\":%u,\"state\":\"%s\",\"role\":\"%s\",\"peers\":%u,\"detail\":%s%s%s,\"chan\":\"%s\"}",
+    inproc[0] = 0;
+    if (f->version[0] && snprintf(inproc, sizeof inproc, ",\"host\":\"inproc\",\"version\":\"%s\",\"reason\":%s%s%s", f->version,
+                                  f->reason[0] ? "\"" : "", f->reason[0] ? f->reason : "null", f->reason[0] ? "\"" : "") < 0)
+        return MP_E_LIMIT;
+    int n = snprintf(text, sizeof text, "{\"hb\":%u,\"state\":\"%s\",\"role\":\"%s\",\"peers\":%u,\"detail\":%s%s%s,\"chan\":\"%s\"%s}",
                      (unsigned)f->hb, f->state, f->role, (unsigned)f->peers, f->detail[0] ? "\"" : "", f->detail[0] ? f->detail : "null",
-                     f->detail[0] ? "\"" : "", f->chan);
+                     f->detail[0] ? "\"" : "", f->chan, inproc);
     if (n < 0 || (size_t)n >= sizeof text)
         return MP_E_LIMIT;
     int r = mp_files_path(f, "mp_status.json", "", path);

@@ -15,7 +15,7 @@ enum { MP_AUTO_OFF = 0, MP_AUTO_HOST = 1, MP_AUTO_JOIN = 2 };
 typedef struct mp_auto_want {
     uint8_t mode;          /* MP_AUTO_* */
     uint8_t waits;         /* off with the Steam box ticked: listen for Steam invitations */
-    int32_t port;          /* the control file's, or the default when that is not above 0 */
+    int32_t port;          /* the control file's, or the default when that is not in 1..65535 */
     int64_t invite;        /* join: the invitation this join answers, 0 for none */
     char    where[256];    /* join: the address without white space around it, or MP_AUTO_STEAM_ADDR; else "" */
     char    code[256];

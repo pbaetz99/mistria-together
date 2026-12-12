@@ -85,6 +85,7 @@ _Static_assert(sizeof(PROCESS_INFORMATION) == 24 && offsetof(PROCESS_INFORMATION
 #define MB_ERR_INVALID_CHARS 0x8ul
 #define WC_ERR_INVALID_CHARS 0x80ul
 #define CP_UTF8 65001u
+#define LCMAP_UPPERCASE 0x00000200ul
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFul
 #define ERROR_FILE_NOT_FOUND 2ul
 #define ERROR_PATH_NOT_FOUND 3ul
@@ -104,6 +105,13 @@ _Static_assert(sizeof(PROCESS_INFORMATION) == 24 && offsetof(PROCESS_INFORMATION
 #define PROC_THREAD_ATTRIBUTE_HANDLE_LIST 0x00020002ul   /* the child inherits the listed handles and no others */
 #define STILL_ACTIVE 259ul
 
+#define HEAP_ZERO_MEMORY 0x00000008ul
+#define WAIT_OBJECT_0 0x00000000ul
+#define WAIT_ABANDONED 0x00000080ul
+#define WAIT_TIMEOUT 0x00000102ul
+IMP HANDLE WINAPI CreateMutexW(void *attrs, BOOL initial_owner, const WCHAR *name);
+IMP DWORD WINAPI WaitForSingleObject(HANDLE h, DWORD ms);
+IMP BOOL WINAPI ReleaseMutex(HANDLE h);
 IMP HANDLE WINAPI CreateThread(void *attrs, size_t stack, LPTHREAD_START_ROUTINE fn, void *arg, DWORD flags, DWORD *id);
 IMP BOOL WINAPI CloseHandle(HANDLE);
 IMP HANDLE WINAPI GetProcessHeap(void);
@@ -142,6 +150,8 @@ IMP BOOL WINAPI CreateDirectoryW(const WCHAR *, void *);
 IMP BOOL WINAPI RemoveDirectoryW(const WCHAR *);
 IMP DWORD WINAPI GetFileAttributesW(const WCHAR *);
 IMP int WINAPI WideCharToMultiByte(unsigned cp, DWORD flags, const WCHAR *w, int wn, char *s, int n, const char *def, int *used);
+/* the relay's lock name (ToUpperInvariant): locale L"" is LOCALE_NAME_INVARIANT; version is an NLSVERSIONINFO pointer, unused */
+IMP int WINAPI LCMapStringEx(const WCHAR *locale, DWORD flags, const WCHAR *src, int n, WCHAR *dst, int dn, void *version, void *reserved, intptr_t param);
 IMP BOOL WINAPI GetDiskFreeSpaceExW(const WCHAR *dir, uint64_t *avail, uint64_t *total, uint64_t *total_free);
 IMP BOOL WINAPI CreateProcessW(const WCHAR *app, WCHAR *cmd, SECURITY_ATTRIBUTES *psa, SECURITY_ATTRIBUTES *tsa, BOOL inherit, DWORD flags,
                                void *env, const WCHAR *cwd, STARTUPINFOW *si, PROCESS_INFORMATION *pi);

@@ -859,3 +859,50 @@ int plat_logring_flush(plat_logring *r, const char *path)
     }
     return written;
 }
+
+void *plat_mem_take(size_t bytes) { return bytes ? HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, bytes) : NULL; }   /* 16-aligned on x64 */
+
+int plat_named_lock_take(plat_named_lock *l, const char *name)
+{
+    WCHAR w[WPATH_MAX];
+    if (!l || !name)
+        return MP_E_ARG;
+    l->h = 0;
+    if (to_wide(name, w, 0) != MP_OK)
+        return MP_E_ARG;
+    HANDLE h = CreateMutexW(NULL, 0, w);
+    if (!h)
+        return MP_E_IO;
+    DWORD r = WaitForSingleObject(h, 0);
+    if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) {   /* abandoned: the relay ended without letting go, ours now (like the relay) */
+        CloseHandle(h);
+        return r == WAIT_TIMEOUT ? MP_E_STATE : MP_E_IO;
+    }
+    l->h = (intptr_t)h;
+    return MP_OK;
+}
+
+void plat_named_lock_give(plat_named_lock *l)
+{
+    if (!l || !l->h)
+        return;
+    ReleaseMutex((HANDLE)l->h);
+    CloseHandle((HANDLE)l->h);
+    l->h = 0;
+}
+
+/* ToUpperInvariant through the invariant locale: simple case mapping, one UTF-16 unit stays one (ß stays ß, like .NET) */
+int plat_upper_invariant(const char *in, char *out, size_t cap)
+{
+    WCHAR w[WPATH_MAX], u[WPATH_MAX];
+    if (!in || !out || cap == 0)
+        return MP_E_ARG;
+    int r = to_wide(in, w, 0);
+    if (r != MP_OK)
+        return r;
+    int n = LCMapStringEx(u"", LCMAP_UPPERCASE, w, -1, u, WPATH_MAX, NULL, NULL, 0);
+    if (n <= 0)
+        return MP_E_IO;
+    n = WideCharToMultiByte(CP_UTF8, 0, u, -1, out, cap > 0x7fffffff ? 0x7fffffff : (int)cap, NULL, NULL);
+    return n > 0 ? MP_OK : MP_E_LIMIT;
+}
