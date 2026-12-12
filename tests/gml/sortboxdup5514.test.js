@@ -62,7 +62,7 @@ function joiner(over = {}) {
         mt_sortbox_menu_node: () => st.menu, mt_sorter_key: () => 'k', mp_is_host: () => false,
         is_real: (x) => typeof x === 'number', mt_sortbox_toast: (e) => st.toasts.push(e.slp ? 'asleep' : 'result'),
         MT_SORTBOX_WAIT_MS: 15000, MT_SORTBOX_GRACE_MS: 1000, min: Math.min,
-        ANCHOR: { get_menu: () => ({ close: () => st.toasts.push('closed') }) },
+        Menu: { Storage: 1 }, ANCHOR: { get_menu: () => ({ close: () => st.toasts.push('closed') }) },
         global: { mt_sortbox_wait: undefined, mt_sortbox_open: undefined, mt_sortbox: {}, mp_ev_queue: [], ...over },
     }, ['mt_sortbox_tick', 'mt_sortbox_closed', 'mt_sortbox_on_result', 'mt_sortbox_drop_queued']);
     const global2 = g2.global;
@@ -121,4 +121,14 @@ test('asleep host: its own hint key, not the chest-open one', () => {
     }, ['mt_sortbox_toast']);
     h.mt_sortbox_toast({ n: 0, c: 0, r: 0, b: 0, busy: true, slp: true });
     assert.deepEqual(t, ['sortbox_asleep']);
+});
+
+test('while she waits, no chest opens (a second sort chest cannot overwrite the lock)', () => {
+    const { g2, st, global2 } = joiner();
+    g2.mt_sortbox_closed(opened);
+    st.menu = { top_left_x: 9, top_left_y: 9, object_id: 7 };
+    st.toasts.length = 0;
+    g2.mt_sortbox_tick();
+    assert.deepEqual(st.toasts, ['closed', 'sortbox_wait']);
+    assert.notEqual(global2.mt_sortbox_wait, undefined);
 });

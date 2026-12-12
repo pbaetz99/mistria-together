@@ -592,12 +592,12 @@ function mt_sortbox_tick() {
     var _w = global.mt_sortbox_wait;
     if (_w != undefined && (current_time() >= _w.until || mt_role() != "join" || !mp_partner_connected())) {
         if (!_w.ans) { // no answer: a late "csort" must not run on slots she edits from now on
-            mt_sortbox_drop_queued(_w.n);
+            mt_sortbox_drop_queued();
             mt_sorter_toast(mt_str("sortbox_late"));
         }
         global.mt_sortbox_wait = undefined; _w = undefined;
     }
-    if (_w != undefined && _n == _w.n) { // reopened before the host's slots came: her deposit could meet the host's move in one slot
+    if (_w != undefined && _n != undefined) { // any chest opened before the host's slots came: her deposit could meet the host's move in one slot
         ANCHOR.get_menu(Menu.Storage).close();
         mt_sorter_toast(mt_str("sortbox_wait"));
         return;
@@ -625,12 +625,12 @@ function mt_sortbox_closed(_o) {
     mt_sortbox_toast(mt_sortbox_run(_o.n, _o.loc, _o.di));
 }
 
-// Her still unsent "csort" for chest _n leaves the event list (it would run on a state she has changed since).
-function mt_sortbox_drop_queued(_n) {
+// Her still unsent "csort" events leave the event list (they would run on a state she has changed since).
+function mt_sortbox_drop_queued() {
     var _keep = [];
     for (var _i = 0; _i < array_length(global.mp_ev_queue); _i++) {
         var _e = global.mp_ev_queue[_i];
-        if (_e[$ "k"] != "csort" || _e[$ "tx"] != _n.top_left_x || _e[$ "ty"] != _n.top_left_y) { array_push(_keep, _e); }
+        if (_e[$ "k"] != "csort") { array_push(_keep, _e); }
     }
     global.mp_ev_queue = _keep;
 }
