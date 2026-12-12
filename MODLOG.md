@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - S12b echtes Steam im Spielprozess: Sperre beim Beenden, Steam-Quelle (Zweig v6/s12b-steam-echt, Labor 7)
+
+- Shutdown-Hook (Linux und Windows): Netzteil stoppen, `steam_dead` setzen, `steam_mu` höchstens 200 ms, etwa 1 s Steam-Callbacks (neue Sitzungsanfragen geschlossen), dann echtes `SteamAPI_Shutdown`. Ohne `steam_mu` bleibt das echte Shutdown aus; ein zweites Shutdown erreicht Steam nie. Beenden dauert etwa 1 s länger.
+- Neu `native/net/steam_flat.c`: Steam-Quelle über die Flat-API des Spiels, Callbacks aus dem Ring des Laders. Nur Steam-Freunde bekommen eine Sitzung. `net_main.c` schließt nach dem Transport die Sitzungen des Adapters; die Quelle hängt der S17b-Block ein (beim Merge eine Zeile: `g_steam_src = mp_steam_flat_source`).
+- Tests zuerst rot: Harness `sd-calls`/`sd-slowcall` (Beenden während Aufrufen), `test_steam_flat` (Ring beim Stopp, 1252). check-all net und shim-spike, Wine, dotnet 843+20, Brücke 4/4, Fuzz 10 min, Labor 7 LD1 10/10 grün, Merge-Probe gegen S17b ohne Konflikt. code- und security-reviewer ohne CRITICAL/HIGH. Bericht `tests/lab/runs/2026-12-12-s12b.md` mit Ablaufzettel Abend B.
+- Offen: echtes Steam (Abend B), Windows nur unter Wine.
+
 ## 12.12.2026 - PROD 1 Welle 1 nach release/1.0 gemergt, Version 1.0.0-dev (r60)
 
 - Gemergt in dieser Reihenfolge: `v6/merge-55` (`1208f55`), `v6/s17a-sitzung-udp` (`44f95b2`), `v6/s12a-steam-attrappe` (`07f0e03`), `v6/s23a-steam-gates` (`ed03fef`), `v6/beta-kanal` (`521073c`). Konflikte nur in `MODLOG.md` (beide Einträge behalten).

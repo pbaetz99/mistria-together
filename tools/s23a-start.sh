@@ -8,7 +8,7 @@
 set -euo pipefail
 OUT="${1:?outdir}"; A04="${2:-0}"; DELAY="${3:-10}"
 GAME="${MISTRIA_REAL_GAME:-$HOME/.local/share/Steam/steamapps/common/Fields of Mistria}"
-LIB="$(cd "$(dirname "$0")/../native/shim-spike" && pwd)/libmtmeasure.so"
+LIB="${MT_PRELOAD_LIB:-$(cd "$(dirname "$0")/../native/shim-spike" && pwd)/libmtmeasure.so}"   # S12b Abend B: MT_PRELOAD_LIB=.../libmpshim.so
 OVL="$HOME/.local/share/Steam/ubuntu12_64/gameoverlayrenderer.so"
 [[ "$A04$DELAY" =~ ^[0-9]+$ ]] || { echo "seconds must be numbers" >&2; exit 2; }
 [[ -f "$LIB" ]] || { echo "first: make -C native/shim-spike libmtmeasure.so" >&2; exit 1; }
