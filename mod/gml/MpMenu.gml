@@ -409,6 +409,9 @@ function mt_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
+    var _lbl = mt_sorter_save(); // MpSorter.gml: the chest names
+    if _lbl != undefined { _d.clabels = _lbl; }
+    if struct_names_count(global.mt_sortbox) > 0 { _d.csbox = global.mt_sortbox; } // MpSorter.gml: the sort chests
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
@@ -440,6 +443,7 @@ function mt_modsave_load(_data) {
     global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     mp_ich_load(_data); // MpChests.gml
+    mt_sorter_load(_data); // MpSorter.gml
     mp_scene_due_load(_data); // MpIntro.gml
     if (!is_struct(_data) || mt_role() != "off") { return; }
     // An empty code in the file (cleared once, or written before the title's code prompt set one) must not undo the
@@ -847,9 +851,9 @@ function mt_new_code_row(_menu) {
 
 // The game's text box applies whatever is left in it on any close and blanks every key but Enter while it is open
 // (Anchor.gml:194-201), so a proposed code could not be declined: Esc, read in the frame, empties the box and closes it.
-function mt_text_popup(_title_key, _start, _callback, _args = []) {
+function mt_text_popup(_title_key, _start, _callback, _args = [], _width = 120) {
     var _rt = __mt_runtime();
-    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, 120, _callback, _args);
+    _rt.tpopup = text_input_popup(ANCHOR.wrap_for_local(mt_str(_title_key)), _start, _width, _callback, _args); // _width: pixels, the box takes what fits
     _rt.tpopup_start = _start;
     _rt.tpopup_age = 0;
     return _rt.tpopup;

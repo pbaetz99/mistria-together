@@ -276,6 +276,38 @@ ext_mismatch           = "Your mod or game version doesn't match {}'s, so you ca
 # Toast when a chest is put down where it does not fit (collision, doorway, dig site)
 chest_blocked = "Can't put a chest here."
 
+# Chest sorter (MpSorter.gml): the chest-icon button opens this list, the sort button sorts
+tools_title   = "Chest tools"
+tool_spread   = "Store bag items"
+tool_find     = "Find an item"
+tool_name     = "Name this chest"
+tool_icon     = "Change icon"
+popup_label   = "Chest name"
+popup_find    = "Find in this room"
+spread_one    = "Stored your items in 1 chest."
+spread_many   = "Stored your items in {} chests."
+spread_none   = "No chest here holds what you carry."
+find_one      = "Found in 1 chest. It glows for a moment."
+find_many     = "Found in {} chests. They glow for a moment."
+find_none     = "No chest here holds that."
+label_bad     = "That name can't be used."
+chest_busy    = "{} has this chest open. Try again in a moment."
+
+# Sort chest (MpSorter.gml): a marked chest sorts its items into the other chests when its menu closes
+tool_sortbox_on  = "Make sort chest"
+tool_sortbox_off = "Stop sorting"
+sortbox_plate    = "Sort chest"
+sortbox_on       = "Close this chest to sort its items."
+sortbox_off      = "This chest no longer sorts."
+sortbox_one      = "Sorted {} into 1 chest."
+sortbox_done     = "Sorted {} into {} chests."
+sortbox_rest     = "Sorted {}. {} stayed here (no matching chest)."
+sortbox_none     = "Nothing to sort: no chest holds these items yet."
+sortbox_busy     = "{} has a chest open. {} stayed here."
+sortbox_wait     = "Still sorting. Try again in a moment."
+items_one        = "1 item"
+items_many       = "{} items"
+
 # Co-op entry in the title menu (MpTitle.gml)
 title_coop      = "Co-op"
 title_back      = "Back"

@@ -1948,6 +1948,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_craft", mp_lab_craft, { description: "craft an item, paying from bag and chests" });
         mmapi_debug_register_fn("mp_lab_craft_menu", mp_lab_craft_menu, { description: "pay and drain like the end of a crafting menu" });
         mmapi_debug_register_fn("mp_lab_chest_at", mp_lab_chest_at, { description: "chest contents in any location" });
+        mmapi_debug_register_fn("mp_lab_chests", mp_lab_chests, { description: "every chest: key, icon, sort mark, content" });
+        mmapi_debug_register_fn("mp_lab_sortbox", mp_lab_sortbox, { description: "sort chest on cell cx cy of this room: on/off" });
+        mmapi_debug_register_fn("mp_lab_chest_icon", mp_lab_chest_icon, { description: "icon of chest on cell cx cy (-1 none)" });
         mmapi_debug_register_fn("mp_lab_mappath", mp_lab_mappath, { description: "map path house -> town through the hook: x0 y0 x1 y1" });
         mmapi_debug_register_fn("mp_lab_npc_walk", mp_lab_npc_walk, { description: "stand a villager next to the player and send her to a spot in another room: name loc x y (map path hook, wedding-day crash)" });
         mmapi_debug_register_fn("mp_lab_hp", mp_lab_hp, { description: "F1: map path l0 x0 y0 l1 x1 y1" });
@@ -2061,5 +2064,34 @@ function mp_lab_evhold() {
 function mp_lab_evk(_k) {
     var _out = [], _q = global.mp_ev_queue;
     for (var _i = 0; _i < array_length(_q); _i++) { if _q[_i].k == _k { array_push(_out, string(_q[_i].s) + ":" + string(_q[_i][$ "g"])); } }
+    return _out;
+}
+
+// ---------------------------------------------------------------- sort chest (plans/sort-chest-5.5.md)
+
+// Make the chest on cell _cx,_cy of this room a sort chest or not, as the "Chest tools" entry does; returns the marks.
+function mp_lab_sortbox(_cx, _cy) {
+    mt_sortbox_toggle({ node: GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)] });
+    return global.mt_sortbox;
+}
+
+// The icon of the chest on cell _cx,_cy of this room (-1: none), as the icon popup sets it; the partner hears it while the menu is open.
+function mp_lab_chest_icon(_cx, _cy, _ic) {
+    var _n = GRID.node_parent[GRID.node_index_for_cell(_cx, _cy)];
+    _n.chest_icon = (_ic < 0) ? undefined : _ic;
+    return _n.chest_icon ?? -1;
+}
+
+// Every player chest of the save: room, interior, cell, icon (-1 none), sort mark and content.
+function mp_lab_chests() {
+    var _out = [];
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _n = STORAGE_NODES.get(_i);
+        if !mp_chests_is_chest(_n.prototype) { continue; }
+        var _h = mp_node_home(_n);
+        if _h == undefined { continue; }
+        var _k = mt_sorter_key(_h.loc, _h[$ "di"], _n.top_left_x, _n.top_left_y);
+        array_push(_out, { k: _k, ic: _n[$ "chest_icon"] ?? -1, sb: global.mt_sortbox[$ _k] == "1", inv: mp_lab_inv(_n.inventory) });
+    }
     return _out;
 }

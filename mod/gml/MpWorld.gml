@@ -146,6 +146,7 @@ function mp_world_serialize() {
     global.mp_snap_jack = snapshot.joiner_ack; // and hers after her mark in her list (mp_ev_ack)
     mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     mp_ich_snapshot_build(snapshot);      // chests in rooms the game does not save (MpChests.gml)
+    mt_sorter_snapshot_build(snapshot);   // chest names (MpSorter.gml)
     save_text_file(mp_dir() + MP_WORLD_SNAPSHOT_FILE, json_stringify(snapshot)); // compact, as out.json: save_json_file pretty-prints 2 MB on the main thread
     show_debug_message("[MT] world snapshot written: "
         + string(array_length(locations)) + " locations, "
@@ -391,7 +392,7 @@ function mp_world_joiner_sess() {
 // is rebuilt afterwards). The house and farm changes (p_hm, absolute values) go on too: the copy's header just set the host's
 // older ones. Other kinds (gifts, scenes, progress) are not world state and stay with the host.
 function mp_world_replay_own(_ack) {
-    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk"];
+    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk", "cicon"];
     var _q = global.mp_ev_queue;
     var _n = 0;
     for (var _i = 0; _i < array_length(_q); _i++) {
@@ -534,6 +535,7 @@ function mp_world_apply(snapshot) {
     mp_strip_turn_in_boxes();
     mp_reinsert_turn_in_boxes(_turn_in_boxes);
     mp_ich_snapshot_apply(snapshot);
+    mt_sorter_snapshot_apply(snapshot);
     mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
 
     if header != undefined {
