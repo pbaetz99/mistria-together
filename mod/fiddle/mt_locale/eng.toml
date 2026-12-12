@@ -261,6 +261,10 @@ status_invite_expired  = "That invitation ran out. Ask your friend to invite you
 status_steam_no_partner = "Can't find your partner on Steam. They need to be your Steam friend, with the game open."
 status_port_busy       = "Another program is using the co-op port. Close it, or change the port in Settings > Co-op, then open your farm again."
 status_error           = "Something went wrong. Trying again..."
+status_old_relay_running = "The old co-op helper is still running. Close it, and co-op starts by itself."
+status_net_stopped     = "Co-op stopped. Restart the game to play together again."
+status_net_missing     = "The co-op part of the beta isn't loaded. Run the beta setup again, then restart the game."
+status_invite_only     = "Only invited players may join, and that needs Steam. Tick Play over Steam, or let anyone with the code join."
 # Partner status in the HUD (a dot and these words; when connected: their name, or "Partner" before it has arrived)
 ind_partner            = "Partner"
 ind_lost               = "Reconnecting..."

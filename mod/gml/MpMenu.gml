@@ -348,6 +348,7 @@ function mt_write_control() {
         join_code: string(_rt[$ "join_code"] ?? ""),
         steam: mt_steam_enabled(),
         diag: mt_diag_enabled(), // the relay's report sender (DiagReporter) reads this
+        join: mt_rule("join"),    // who may join this host; only the net part in the game enforces it (S17b), the relay ignores it
         seq:  _rt.control_seq,
     };
     // An invitation accepted over Steam: the relay joins with the invitation's key (MpInvite.gml).
@@ -762,7 +763,8 @@ function mt_status_refresh() {
     var _path = mp_dir() + "/mp_status.json";
 
     if (!file_exists(_path)) {
-        _rt.status_text     = mt_str("status_relay_off");
+        // In the beta the net part in the game writes the status; no file there means it never started.
+        _rt.status_text     = mt_str(file_exists(mp_dir() + "/channel") ? "status_net_missing" : "status_relay_off");
         _rt.status_data     = undefined;
         _rt.status_prev_hb  = undefined;
         _rt.status_stale    = 0;
@@ -802,6 +804,9 @@ function mt_status_format(_data) {
     _peers = floor(real(_peers));
 
     var _d = _data[$ "detail"];
+    // The net part in the game says why co-op is off as a whole (mp_status.json "reason", S17a).
+    var _why = _data[$ "reason"];
+    if (_why == "old_relay_running" || _why == "net_stopped") { return mt_str("status_" + _why); }
     if (_state == "idle" && mt_role() == "off") {
         // Waiting for Steam invites (SteamInviteListener): ready, or Steam is not there.
         if (_d == "steam_waiting") { return mt_str("status_steam_waiting"); }
@@ -819,7 +824,7 @@ function mt_status_format(_data) {
     if (_state == "error") {
         // The relay reports a fixed reason (RelayListener.StatusKeyFor); anything else gets the general text.
         if (_d == "code_needed") { return mt_str("status_code_needed_" + mt_role()); }
-        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam" || _d == "invite_expired" || _d == "version_mismatch") { return mt_str("status_" + _d); }
+        if (_d == "wrong_code" || _d == "unreachable" || _d == "session_full" || _d == "steam_off" || _d == "steam_no_partner" || _d == "port_busy" || _d == "unreachable_steam" || _d == "invite_expired" || _d == "version_mismatch" || _d == "invite_only") { return mt_str("status_" + _d); }
         return mt_str("status_error");
     }
     return mt_str("status_idle");
