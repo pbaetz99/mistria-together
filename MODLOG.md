@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - PROD 1 Welle 2 nach release/1.0 gemergt, dazu B-01 und B-14 (r60)
+
+- Gemergt: `release/5.5` `afc69e6` (5.5.13 bis 5.5.15, `5412e66`), `v6/s12b-steam-echt` (`0a77939`), `v6/s17b-sitzung-steam` (`fa48717`), dann die Steam-Quelle `mp_steam_flat_source` im Produktbau (`c94d513`), `v6/s16b-speicherkanal` (`68e1b13`). Version bleibt `1.0.0-dev`, `news_past` bis 5.5.15.
+- Konflikte: `mp_ev_person_once` als Vereinigung (`chat`, `ahold`, `ahans`); Dorfbewohner behalten die 1.0-Sperre auf belegten Zellen und gleiten wie 5.5.15, ein Gleitschritt auf eine belegte Zelle beendet das Gleiten (Review). `mp_scan_storage` läuft auch in der Mine.
+- C-Netzteil meldet beim endgültigen Steam-Stopp `wrong_code` wie das Relay (5.5.15). SEC-18: Diagnose-Bereinigung entfernt verklebte Schlüssel, auch vor dem Kürzen; `check-all` enthält jetzt `fuzz-smoke` und den Windows-Lader unter Wine. `test_setup_linux.sh` erwartet den englischen Abbruchsatz.
+- Geprüft: check-all grün (net mit Fuzz und Wine, shim-spike), dotnet 843+20, 417 GML-Tests, gmlcheck, check-news; Labor 7 `inv.sh --lab --quick` grün und Sortierkiste mit Host in der Mine ohne Verdopplung. Reviews ohne offene CRITICAL/HIGH. Bericht `tests/lab/runs/2026-12-12-prod1-merge-welle2.md`.
+- Offen: Shutdown-Haken ruft nach Zeitüberschreitung von `net_stop` trotzdem das echte Shutdown (MEDIUM), echtes Steam (Abend B).
+
 ## 12.12.2026 - S12b echtes Steam im Spielprozess: Sperre beim Beenden, Steam-Quelle (Zweig v6/s12b-steam-echt, Labor 7)
 
 - Shutdown-Hook (Linux und Windows): Netzteil stoppen, `steam_dead` setzen, `steam_mu` höchstens 200 ms, etwa 1 s Steam-Callbacks (neue Sitzungsanfragen geschlossen), dann echtes `SteamAPI_Shutdown`. Ohne `steam_mu` bleibt das echte Shutdown aus; ein zweites Shutdown erreicht Steam nie. Beenden dauert etwa 1 s länger.
