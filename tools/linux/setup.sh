@@ -99,7 +99,8 @@ fi
 # Gleiche Unit wie beim Gastgeber. Flatpak-Steam: Das Relay läuft außerhalb und findet den Spielstand-Ordner über XDG_DATA_HOME.
 env_line=""
 if [[ "$SAVE_ROOT" != "$HOME/.local/share/FieldsOfMistria" ]]; then
-  env_line="Environment=XDG_DATA_HOME=%h${SAVE_ROOT#"$HOME"}"
+  if [[ "$SAVE_ROOT" == "$HOME"/* ]]; then env_line="Environment=XDG_DATA_HOME=%h${SAVE_ROOT#"$HOME"}"
+  else env_line="Environment=XDG_DATA_HOME=$SAVE_ROOT"; fi   # XDG_DATA_HOME outside the home folder (common.sh)
   env_line="${env_line%/FieldsOfMistria}"$'\n'
 fi
 cat >"$UNIT_FILE" <<EOF

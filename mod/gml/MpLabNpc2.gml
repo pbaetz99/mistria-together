@@ -22,11 +22,12 @@ function mp_lab_npc_feed(_kind, _json) {
         }
         else if _kind == "nps" {
             var _f = undefined;
+            var _t0 = current_time() - 1000; // two samples 1 s apart; play at the first, then half way along the glide (mp_npc_sample_play)
             for (var _k = 0; _k < 2; _k++) {
-                mp_npc_ingest_p(_st, [_st.ktok, CURRENT_LOCATION_ID, [[_st.kpc + 1, 0, [[_v[0], _v[1 + 2 * _k], _v[2 + 2 * _k], _v[5]]], CURRENT_LOCATION_ID]]]);
+                mp_npc_ingest_p(_st, [_st.ktok, CURRENT_LOCATION_ID, [[_st.kpc + 1, 0, [[_v[0], _v[1 + 2 * _k], _v[2 + 2 * _k], _v[5]]], CURRENT_LOCATION_ID, _t0 + 1000 * _k]]]);
                 _f = _st.fol[_v[0]];
                 if _f == undefined { return "sample refused (guard " + mp_npc_g().gwhy + ")"; }
-                _st.k = (_k == 0) ? 1 : 0.5;
+                _st.play = (_k == 0) ? _t0 : (max(_t0, _t0 + 1000 - 2 * MP_NPC_PROBE_MS) + _t0 + 1000) / 2;
                 if !mp_npc_do(_st, _v[0], MP_NPC_OP_FOLLOW, _f) { return "follow refused (phase " + string(mp_npc_phase(_st, _v[0])) + ")"; }
             }
             var _p = NPCS[_v[0]].location_position.pos;

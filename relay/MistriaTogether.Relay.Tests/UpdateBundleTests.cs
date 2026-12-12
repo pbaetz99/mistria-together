@@ -229,6 +229,13 @@ public sealed class UpdateBundleTests : IDisposable
     }
 
     [Fact]
+    public void MomiWithAMissingFieldIsNotAcceptable() // a journal read back from disk may lack fields (ExtPackage)
+    {
+        Assert.False(UpdateBundle.MomiAcceptable(new BundleMomi("1.0", "MOMI.exe", null!, new string('a', 64))));
+        Assert.False(UpdateBundle.MomiAcceptable(new BundleMomi(null!, "MOMI.exe", "https://github.com/x/y/MOMI.exe", new string('a', 64))));
+    }
+
+    [Fact]
     public void ModManifestMustNameTheMultiplayerModInTheBundlesVersion()
     {
         var wrongName = _f.MakeMod("a", "1.0");

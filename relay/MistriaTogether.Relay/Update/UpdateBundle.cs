@@ -229,6 +229,7 @@ public static partial class UpdateBundle
 
     /// <summary>The rules for the MOMI entry of a bundle; also for the one read back from the relay's own install journal (<see cref="ExtPackage"/>).</summary>
     public static bool MomiAcceptable(BundleMomi momi) =>
+        momi is { Url: not null, File: not null, Sha256: not null, Version: not null } && // a journal read back may lack fields
         momi.Url.Length <= 300 && momi.Url.StartsWith("https://github.com/", StringComparison.Ordinal) && UpdateIds.IsId(momi.Sha256) &&
         momi.File.Length is >= 1 and <= 100 && momi.File.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') && !momi.File.StartsWith('.') &&
         UpdateIds.IsVersion(momi.Version);

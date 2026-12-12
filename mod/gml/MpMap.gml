@@ -15,9 +15,6 @@
 // game's icons carry no name); a villager not met yet shares one question-mark sprite and stays unnamed. The game has no pad cursor, so
 // there is no pad hover (her marker shows its plate always on a pad). In a co-op session only, like her marker.
 // Nothing runs outside the map menu.
-// The game's own icons (villagers, the player, the pet, the children) get a name plate on mouse-over too, found by their sprite (the
-// game's icons carry no name); a villager not met yet shares one question-mark sprite and stays unnamed. The game has no pad cursor, so
-// there is no pad hover (her marker shows its plate always on a pad). In a co-op session only, like her marker.
 
 #macro MP_MAP_SLOT 11 // px: one icon slot of a hub (MapMenu.gml:201)
 #macro MP_MAP_GOAL_TINT make_color_rgb(235, 175, 40) // tab icon of a page that holds a quest goal (the partner's tab is green)
