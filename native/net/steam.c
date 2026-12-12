@@ -47,10 +47,11 @@ typedef struct st_event {
 typedef struct st_state {
     mp_steam_cfg cfg;
     const mp_steam_api *api;
-    uint8_t  role, room, off_shown, announced, fresh;
+    uint8_t  role, room, off_shown, announced, fresh, invite_only;
     const uint8_t *key, *spare;
     size_t   key_len, spare_len;
     uint64_t now, me, stall_since, preferred;   /* preferred: the partner who proved the code last (SteamPartnerPin) */
+    uint64_t partner;                           /* host, invite_only: the partner who joined last, let in without a token */
     uint32_t next_handle, rx_budget, ev_head, ev_count;
     mp_guard *guard;
     unsigned ntouched;
@@ -266,6 +267,12 @@ static void host_hello(st_state *st, uint64_t from, const st_link *l, const uint
         st->stats.guard_drops++;
         return;
     }
+    /* an invited friend's token, not the join code, is their key while it is valid */
+    const char *tok = mp_tokens_for(&st->tokens, from, st->now);
+    if (st->invite_only && !tok && (!st->partner || from != st->partner)) {   /* the code alone is not enough: no answer */
+        st->stats.uninvited++;
+        return;
+    }
     if (!l && (!st->room || live_count(st) >= MP_MAX_REMOTE_PEERS)) {   /* before the Auth: "full" after it is a strike (M2) */
         reject(st, from, MP_REJECT_SESSION_FULL);
         return;
@@ -279,8 +286,6 @@ static void host_hello(st_state *st, uint64_t from, const st_link *l, const uint
         return;
     }
     pend_free(p);
-    /* an invited friend's token, not the join code, is their key while it is valid */
-    const char *tok = mp_tokens_for(&st->tokens, from, st->now);
     char tkey[ST_KEY_MAX];
     const void *key = st->key;
     size_t key_len = st->key_len;
@@ -729,6 +734,16 @@ static int op_connect(mp_transport *t, const mp_tr_target *to, const void *key, 
     st->key = key;
     st->key_len = key_len;
     st->fresh = 1;
+    return MP_OK;
+}
+
+int mp_steam_host_rule(mp_transport *t, int invite_only, uint64_t partner)
+{
+    if (!t || !t->state)
+        return MP_E_ARG;
+    st_state *st = S(t);
+    st->invite_only = invite_only ? 1 : 0;
+    st->partner = partner;
     return MP_OK;
 }
 
