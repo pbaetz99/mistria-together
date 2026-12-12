@@ -453,7 +453,11 @@ EXPORT void SteamAPI_Shutdown(void) {
         int ran = LOAD(start_res) == S_OK;
         if (ran) {
             if (net_stop((uint32_t)(STOP_MS - waited)) == MP_OK) net_proven();   /* TIMEOUT: the marker stays, nothing more to wait for */
-            else logline("net: mpnet_stop did not finish in time");
+            else {                                           /* its sessions may still be open: never shut Steam down under them */
+                STORE(steam_dead, 1);
+                logline("net: mpnet_stop did not finish in time, real Shutdown skipped");
+                return;
+            }
         }
         STORE(steam_dead, 1);                                /* first: no Steam call of another thread begins from now on */
         int got = 0;

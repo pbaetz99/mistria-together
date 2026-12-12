@@ -300,8 +300,8 @@ static int sd_hang(void) {
     CHECK(state_is("up", "1.0"));
     const mp_host *h = fake_host("1.0");
     double ms = elapsed_shutdown();
-    CHECK(ms >= 1400 && ms < 2100);                                           /* waits its 500 ms, then 1 s of callbacks */
-    CHECK(stub_shutdown == 1);
+    CHECK(ms >= 450 && ms < 900);                                             /* waits its 500 ms, no callbacks after that */
+    CHECK(stub_shutdown == 0);                                                /* a net part still running keeps its sessions: Steam is left to the process end */
     CHECK(h && dead_for_good(h));
     CHECK(there("net.running") && !there("net/last_good"));                   /* not a clean stop */
     printf("[shutdown] hang: hook took %.1f ms\n", ms);
@@ -348,8 +348,8 @@ static int sd_starting(void) {
     return fails;
 }
 /* A net part that does not stop (hang) while its thread keeps calling Steam: no call may overlap the real Shutdown (S23a A0.4, red
- * without the lock). STUB_CALL_MS 30: the hook gets the lock between two calls and shuts Steam down; 1500 (longer than the
- * 200 ms limit): it never gets it and leaves the real Shutdown out. */
+ * without the lock). Since the net part did not stop, the real Shutdown stays out either way (its sessions may still be open);
+ * steam_dead still denies the thread every later call. */
 static int sd_calls_with(const char *call_ms, int want_shutdown) {
     setenv("STUB_INIT", "0", 1); setenv("FAKENET_BAD", "hang@1.0", 1); setenv("STUB_CALL_MS", call_ms, 1); setenv("STUB_SHUTDOWN_MS", "100", 1);
     fresh(); install("1.0", 1);
@@ -369,7 +369,7 @@ static int sd_calls_with(const char *call_ms, int want_shutdown) {
     printf("[shutdown] calls of %s ms: hook took %.1f ms, real Shutdown %d, overlaps %d\n", call_ms, ms, stub_shutdown, stub_overlap);
     return fails;
 }
-static int sd_calls(void) { return sd_calls_with("30", 1); }
+static int sd_calls(void) { return sd_calls_with("30", 0); }
 static int sd_slowcall(void) { return sd_calls_with("1500", 0); }
 static int case_shutdown(void) {
     const char *subs[] = { "sd-clean", "sd-hang", "sd-held", "sd-loading", "sd-starting", "sd-slowcall",

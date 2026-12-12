@@ -367,8 +367,8 @@ static int sd_hang(void)
     CHECK(state_is("up", "1.0"));
     const mp_host *h = fake_host("1.0");
     int ms = elapsed_shutdown();
-    CHECK(ms >= 1400 && ms < 2200);                                            /* waits its 500 ms, then 1 s of callbacks */
-    CHECK(*stub_shutdown == 1);
+    CHECK(ms >= 450 && ms < 1000);                                             /* waits its 500 ms, no callbacks after that */
+    CHECK(*stub_shutdown == 0);                                                /* a net part still running keeps its sessions: Steam is left to the process end */
     CHECK(h && dead_for_good(h));
     CHECK(there("net\\running") && !there("net\\last_good"));                   /* not a clean stop */
     say("[shutdown] hang: hook took %d ms\n", ms);
@@ -422,8 +422,8 @@ static int sd_starting(void)
     return fails;
 }
 /* A net part that does not stop (hang) while its thread keeps calling Steam: no call may overlap the real Shutdown (S23a A0.4, red
- * without the lock). STUB_CALL_MS 30: the hook gets the lock between two calls and shuts Steam down; 1500 (longer than the
- * 200 ms limit): it never gets it and leaves the real Shutdown out. */
+ * without the lock). Since the net part did not stop, the real Shutdown stays out either way (its sessions may still be open);
+ * steam_dead still denies the thread every later call. */
 static int sd_calls_with(const WCHAR *call_ms, int call_n, int want_shutdown)
 {
     SetEnvironmentVariableW(u"STUB_INIT", u"0"); SetEnvironmentVariableW(u"FAKENET_BAD", u"hang@1.0");
@@ -445,7 +445,7 @@ static int sd_calls_with(const WCHAR *call_ms, int call_n, int want_shutdown)
     say("[shutdown] calls of %d ms: hook took %d ms, real Shutdown %d, overlaps %d\n", call_n, ms, *stub_shutdown, *stub_overlap);
     return fails;
 }
-static int sd_calls(void) { return sd_calls_with(u"30", 30, 1); }
+static int sd_calls(void) { return sd_calls_with(u"30", 30, 0); }
 static int sd_slowcall(void) { return sd_calls_with(u"1500", 1500, 0); }
 static int case_shutdown(void)
 {

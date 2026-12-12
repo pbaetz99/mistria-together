@@ -488,7 +488,11 @@ void SteamAPI_Shutdown(void) {
         if (ran) {
             uint64_t used = GetTickCount64() - t0;
             if (net_stop(used < STOP_MS ? (uint32_t)(STOP_MS - used) : 0) == MP_OK) net_proven();   /* TIMEOUT: the marker stays, nothing more to wait for */
-            else logline("net: mpnet_stop did not finish in time");
+            else {                                           /* its sessions may still be open: never shut Steam down under them */
+                STORE(steam_dead, 1);
+                logline("net: mpnet_stop did not finish in time, real Shutdown skipped");
+                return;
+            }
         }
         STORE(steam_dead, 1);                                /* first: no Steam call of another thread begins from now on */
         if (!steam_lock(STEAM_LOCK_MS)) { logline("net: steam_mu not free after %d ms, real Shutdown skipped", STEAM_LOCK_MS); return; }
