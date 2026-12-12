@@ -612,3 +612,17 @@ int plat_named_lock_take(plat_named_lock *l, const char *name)
     return MP_OK;
 }
 void plat_named_lock_give(plat_named_lock *l) { (void)l; }
+
+int plat_upper_invariant(const char *in, char *out, size_t cap)
+{
+    size_t k = 0;
+    if (!in || !out || cap == 0)
+        return MP_E_ARG;
+    for (; in[k]; k++) {
+        if (k + 1 >= cap)
+            return MP_E_LIMIT;
+        out[k] = in[k] >= 'a' && in[k] <= 'z' ? (char)(in[k] - 'a' + 'A') : in[k];
+    }
+    out[k] = 0;
+    return MP_OK;
+}

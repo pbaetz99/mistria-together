@@ -312,12 +312,17 @@ dem Kanal (`chan.h`), Host und Joiner, Weltkopie (`mp_snap_*`), Partnerbindung (
 Steam ist nur Naht: `mp_sess_cfg.steam` bleibt `NULL`, bis S12 einen Transport einhängt.
 
 - **Regeln aus Plan S17**: (1) Ein altes Relay hält `Global\MomiMpRelay-<sha16>` oder `Global\mt-relay-<sha16>` (sha16 = SHA-256
-  des groß geschriebenen Pfads); dann `reason:"old_relay_running"` und neuer Versuch alle 2 s (Linux: kein Mutex, immer frei).
+  des groß geschriebenen Pfads, wie `ToUpperInvariant`: Windows über `LCMapStringEx` mit invarianter Locale, also auch Umlaute);
+  dann `reason:"old_relay_running"`, eine Logzeile und neuer Versuch alle 2 s (Linux: kein Mutex, immer frei). Ohne Sperre fasst
+  der Stopp `remote.json` nicht an (sie gehört dem alten Relay).
   (2) Der UDP-Port ist nur gebunden, solange „Play over Steam“ aus ist; Steam an ohne Steam-Transport meldet `steam_off`.
 - **Status**: `mp_status.json` trägt jetzt `host:"inproc"`, `version` und `reason` (`old_relay_running`, `net_stopped`), nur wenn
   eine Version gesetzt ist; das Relay schreibt die Felder nicht.
 - **Zustände**: Joiner sendet `out.json` nur bei Änderung (`mp_state_gate`, Steam höchstens alle 100 ms), Host schickt
-  `{"players":[...]}` ohne den eigenen Eintrag des Empfängers, auch an einen Partner ohne `player_id` (MODLOG Z. 71).
+  `{"players":[...]}` ohne den eigenen Eintrag des Empfängers, auch an einen Partner ohne `player_id` (MODLOG Z. 71). Ein eigenes
+  `out.json`, das kein Zustand mit `player_id` ist, ersetzt den letzten guten nicht. Was der Ausgang nicht nimmt, geht im nächsten
+  Takt erneut; ein Schreibfehler von `remote.json` wird nach 1 s wiederholt. Zeilen, die der Partner je Paket auslösen kann
+  (`player_id` gewechselt oder belegt, Ausgang voll, Paket zu groß), stehen höchstens einmal je Minute im Log.
 - **Abweichungen vom Relay** (stehen in `sess.h`): kein Hello, keine Figur-Teile (`fh_in`/`fh_out`, S49/S12), keine Update-Tür
   und kein Steam-Warten; nur IPv4 und nur Ziffernadressen (ein Hostname meldet `unreachable`); schaltet der Host Steam um,
   schließt er die andere Tür samt Partnern. Update hängt mit `pub = NULL` (aus) bis zur S14-Probe; der Rückschrittboden

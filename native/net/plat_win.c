@@ -890,3 +890,19 @@ void plat_named_lock_give(plat_named_lock *l)
     CloseHandle((HANDLE)l->h);
     l->h = 0;
 }
+
+/* ToUpperInvariant through the invariant locale: simple case mapping, one UTF-16 unit stays one (ß stays ß, like .NET) */
+int plat_upper_invariant(const char *in, char *out, size_t cap)
+{
+    WCHAR w[WPATH_MAX], u[WPATH_MAX];
+    if (!in || !out || cap == 0)
+        return MP_E_ARG;
+    int r = to_wide(in, w, 0);
+    if (r != MP_OK)
+        return r;
+    int n = LCMapStringEx(u"", LCMAP_UPPERCASE, w, -1, u, WPATH_MAX, NULL, NULL, 0);
+    if (n <= 0)
+        return MP_E_IO;
+    n = WideCharToMultiByte(CP_UTF8, 0, u, -1, out, cap > 0x7fffffff ? 0x7fffffff : (int)cap, NULL, NULL);
+    return n > 0 ? MP_OK : MP_E_LIMIT;
+}

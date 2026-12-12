@@ -57,6 +57,7 @@ KERNEL32 CreateDirectoryW
 KERNEL32 RemoveDirectoryW
 KERNEL32 GetFileAttributesW
 KERNEL32 WideCharToMultiByte
+KERNEL32 LCMapStringEx
 KERNEL32 GetDiskFreeSpaceExW
 KERNEL32 CreateProcessW install
 KERNEL32 InitializeProcThreadAttributeList install

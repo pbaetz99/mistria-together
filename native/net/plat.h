@@ -105,6 +105,9 @@ void *plat_mem_take(size_t bytes);
  * such lock (the installer stops the relay service), always MP_OK. MP_OK (held, give it back with plat_named_lock_give on the
  * same thread), MP_E_STATE (another process holds it), MP_E_IO, MP_E_ARG. */
 typedef struct plat_named_lock { intptr_t h; } plat_named_lock;
+/* UTF-8 text upper-cased like .NET's ToUpperInvariant (the relay's lock name); MP_OK, MP_E_LIMIT (out too small or in too long),
+ * MP_E_FORMAT (not UTF-8). Linux: ASCII letters only, there is no named lock there to match. */
+int  plat_upper_invariant(const char *in, char *out, size_t cap);
 int  plat_named_lock_take(plat_named_lock *l, const char *name);
 void plat_named_lock_give(plat_named_lock *l);
 

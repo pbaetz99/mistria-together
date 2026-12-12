@@ -106,10 +106,15 @@ static uint32_t host_peers(const mp_sess *s)
 
 static void host_refresh(mp_sess *s) { status(s, "listening", "host", host_peers(s), s->detail); }
 
+/* a line a peer could cause once per packet goes to the log at most once a minute */
+static int log_due(mp_sess *s, int kind) { return mp_gate_pass(&s->log_gate[kind], s->now, MP_SESS_LOG_GAP_MS); }
+
 /* hands a text of the partner's side to the mod once; MP_E_AGAIN: offer it again next round */
 static int offer_remote(mp_sess *s, const uint8_t *text, uint32_t len)
 {
     uint8_t h[32];
+    if (s->now < s->offer_retry_at)
+        return MP_E_AGAIN;
     mp_sha256(h, text, len);
     if (s->remote_sent && s->remote_sent_len == len && memcmp(h, s->remote_sha, sizeof h) == 0)
         return MP_OK;
@@ -118,10 +123,14 @@ static int offer_remote(mp_sess *s, const uint8_t *text, uint32_t len)
         memcpy(s->remote_sha, h, sizeof h);
         s->remote_sent_len = len;
         s->remote_sent = 1;
-    } else if (r != MP_E_AGAIN) {
+    } else if (r != MP_E_AGAIN && log_due(s, MP_SESS_LOG_OFFER)) {
         mp_logf(LOG(s), MP_LOG_ERROR, "[RELAY] Could not hand the partner's state to the game (%d).", r);
     }
-    return r;
+    /* a file held open (Windows sharing): again in a second, like RelayHost's lastRemote that is set only on success */
+    if (r != MP_E_IO)
+        return r;
+    s->offer_retry_at = s->now + MP_SESS_OFFER_RETRY_MS;
+    return MP_E_AGAIN;
 }
 
 static void clear_remote(mp_sess *s)
@@ -129,6 +138,7 @@ static void clear_remote(mp_sess *s)
     s->cfg.ch->ops->clear(s->cfg.ch);
     s->remote_sent = 0;
     s->remote_due = s->host_remote_due = 0;
+    s->offer_retry_at = 0;
 }
 
 /* ---------- sending to the partner ---------- */
@@ -141,6 +151,9 @@ static int send_to(mp_transport *t, uint32_t h, int cls, const uint8_t *pkt, siz
         return MP_E_LIMIT;
     return t->ops->send(t, h, cls, pkt, (uint32_t)len);
 }
+
+/* state[], partner_send, build_players and mp_sess_upd_bound know one remote peer only */
+_Static_assert(MP_MAX_REMOTE_PEERS == 1u, "the session holds one remote peer");
 
 /* the partner of this side: the joiner's link, or the host's one peer */
 static int partner_send(mp_sess *s, int cls, const uint8_t *pkt, size_t len)
@@ -235,14 +248,20 @@ static void push_all(mp_sess *s, int throttled_only)
         s->pkt[0] = MP_PKT_JSON;
         long n = build_players(s, s->pkt + 1, MP_MAX_JSON_BYTES, p->has_pid ? p->pid : NULL, p->pid_len);
         if (n < 0) {
-            mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] The players packet is over %u bytes; not sent.", (unsigned)MP_MAX_JSON_BYTES);
+            if (log_due(s, MP_SESS_LOG_BIG))
+                mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] The players packet is over %u bytes; not sent.", (unsigned)MP_MAX_JSON_BYTES);
             p->push_due = 0;
             continue;
         }
         int g = mp_state_gate_pass(&p->gate, s->pkt + 1, (size_t)n, s->now);
         p->push_due = g < 0;
-        if (g == 1 && send_to(p->t, p->h, MP_SEND_STATE, s->pkt, (size_t)n + 1) != MP_OK)
-            mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] Outbox full; state update dropped.");
+        int r = g == 1 ? send_to(p->t, p->h, MP_SEND_STATE, s->pkt, (size_t)n + 1) : MP_OK;
+        if (r == MP_E_FULL || r == MP_E_AGAIN) {
+            p->gate.len = 0;   /* not sent: the gate must not take it for the last one, it goes again next round */
+            p->push_due = 1;
+        }
+        if (r != MP_OK && log_due(s, MP_SESS_LOG_FULL))
+            mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] State update not sent (%d); a full outbox is tried again.", r);
     }
 }
 
@@ -283,11 +302,12 @@ static void end_session(mp_sess *s)
     s->role = MP_SESS_OFF;
     s->alive = 0;
     s->detail = NULL;
+    s->host_has = 0;   /* a new host session takes its own state anew from own[] */
     crypto_wipe(s->key, sizeof s->key);
     s->key_len = 0;
 }
 
-static void host_take_own(mp_sess *s);
+static void host_take_own(mp_sess *s, const uint8_t *src, uint32_t len);
 
 /* the host's door: UDP while the Steam box is off, Steam while it is on (plan S17 rule 2) */
 static void host_open(mp_sess *s, int32_t port)
@@ -341,7 +361,7 @@ static void start(mp_sess *s, const mp_auto_act *act)
     if (act->want.mode == MP_AUTO_HOST) {
         s->role = MP_SESS_HOST;
         host_open(s, act->want.port);
-        host_take_own(s);
+        host_take_own(s, s->own, s->own_len);
         return;
     }
     s->role = MP_SESS_JOIN;
@@ -413,16 +433,19 @@ static mp_sess_peer *host_peer(mp_sess *s, uint32_t h)
     return NULL;
 }
 
-/* the host's own state, from own[] (the newest out.json) */
-static void host_take_own(mp_sess *s)
+/* the host's own state (the newest out.json): into own[] only when it is a state with a usable player_id, else the last good
+ * one stays (RelayHost keeps its state when PlayerState.Parse fails). src may be own[] itself. */
+static void host_take_own(mp_sess *s, const uint8_t *src, uint32_t len)
 {
     mp_msg m;
     char pid[MP_PB_ID_MAX];
-    if (s->role != MP_SESS_HOST || !s->own_len || mp_msg_parse(s->own, s->own_len, &m) != MP_OK || m.kind != MP_MSG_STATE)
+    if (s->role != MP_SESS_HOST || !len || mp_msg_parse(src, len, &m) != MP_OK || m.kind != MP_MSG_STATE)
         return;
-    int n = mp_json_str(s->own, &m.player_id, pid, sizeof pid);
+    int n = mp_json_str(src, &m.player_id, pid, sizeof pid);
     if (n <= 0 || mp_bindings_bind_local(&s->bind, HOST_OWNER, pid, (size_t)n) != MP_BIND_OK)
         return;
+    memmove(s->own, src, len);
+    s->own_len = len;
     memcpy(s->host_pid, pid, (size_t)n);
     s->host_pid_len = (uint32_t)n;
     s->host_has = 1;
@@ -441,6 +464,11 @@ static void host_connected(mp_sess *s, const mp_tr_event *ev)
         s->t->ops->close(s->t, ev->peer, MP_REJECT_SESSION_FULL);
         return;
     }
+    /* first: the event's data lives only until the next call on the transport (session.h), set_room is one */
+    char label[MP_TR_LABEL_MAX + 1];
+    uint32_t k = !ev->data ? 0 : ev->len < MP_TR_LABEL_MAX ? ev->len : MP_TR_LABEL_MAX;
+    memcpy(label, ev->data ? (const char *)ev->data : "", k);
+    label[k] = 0;
     memset(p, 0, sizeof *p);
     p->used = 1;
     p->h = ev->peer;
@@ -450,10 +478,6 @@ static void host_connected(mp_sess *s, const mp_tr_event *ev)
         s->t->ops->set_room(s->t, 0);
     mp_update_session_start(s->cfg.upd);
     host_refresh(s);
-    char label[MP_TR_LABEL_MAX + 1];
-    uint32_t k = !ev->data ? 0 : ev->len < MP_TR_LABEL_MAX ? ev->len : MP_TR_LABEL_MAX;
-    memcpy(label, ev->data ? (const char *)ev->data : "", k);
-    label[k] = 0;
     mp_logf(LOG(s), MP_LOG_INFO, "[HOST] + %s", label);
 }
 
@@ -463,9 +487,11 @@ static void host_state(mp_sess *s, mp_sess_peer *p, const uint8_t *json, uint32_
     int n = mp_json_str(json, &m->player_id, pid, sizeof pid);
     int r = n > 0 ? mp_bindings_bind(&s->bind, p->h, pid, (size_t)n) : MP_BIND_INVALID;
     if (r == MP_BIND_REBOUND) {
-        mp_logf(LOG(s), MP_LOG_INFO, "[HOST] The joiner switched player_id.");
+        if (log_due(s, MP_SESS_LOG_REBOUND))
+            mp_logf(LOG(s), MP_LOG_INFO, "[HOST] The joiner switched player_id.");
     } else if (r == MP_BIND_DUPLICATE) {
-        mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] Rejected the joiner: player_id is already in use.");
+        if (log_due(s, MP_SESS_LOG_DUPLICATE))
+            mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] Rejected the joiner: player_id is already in use.");
         p->t->ops->close(p->t, p->h, 0);
         return;
     } else if (r != MP_BIND_OK) {
@@ -661,9 +687,14 @@ static void join_tick(mp_sess *s)
         int g = mp_state_gate_pass(&s->own_gate, s->own, s->own_len, s->now);
         mp_msg m;
         s->own_due = g < 0;
-        if (g == 1 && mp_msg_parse(s->own, s->own_len, &m) == MP_OK && m.kind == MP_MSG_STATE &&
-            send_json(s, s->t, s->link, MP_SEND_STATE, s->own, s->own_len) == MP_OK)
-            s->state_sent = 1;
+        if (g == 1 && mp_msg_parse(s->own, s->own_len, &m) == MP_OK && m.kind == MP_MSG_STATE) {
+            int r = send_json(s, s->t, s->link, MP_SEND_STATE, s->own, s->own_len);
+            s->state_sent |= r == MP_OK;
+            if (r == MP_E_FULL || r == MP_E_AGAIN) {
+                s->own_gate.len = 0;   /* not sent: it goes again next round */
+                s->own_due = 1;
+            }
+        }
     }
     if (s->remote_due && offer_remote(s, s->remote, s->remote_len) != MP_E_AGAIN)
         s->remote_due = 0;
@@ -722,11 +753,13 @@ void mp_sess_tick(mp_sess *s, uint64_t now_ms)
     if ((n = ch->ops->recv(ch, MP_CH_CONTROL, &m)) > 0)
         on_control(s, m, (size_t)n);
     if ((n = ch->ops->recv(ch, MP_CH_STATE, &m)) > 0 && (size_t)n <= sizeof s->own) {
-        memcpy(s->own, m, (size_t)n);
-        s->own_len = (uint32_t)n;
-        if (s->role == MP_SESS_HOST)
-            host_take_own(s);
-        s->own_due = 1;
+        if (s->role == MP_SESS_HOST) {
+            host_take_own(s, m, (uint32_t)n);   /* checked before it goes into own[] */
+        } else {
+            memcpy(s->own, m, (size_t)n);
+            s->own_len = (uint32_t)n;
+            s->own_due = 1;
+        }
     }
     if (s->t) {
         s->t->ops->tick(s->t, now_ms);

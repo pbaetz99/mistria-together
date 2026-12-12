@@ -54,7 +54,7 @@ int mp_auto_step(mp_auto *a, const mp_control *c, int alive, mp_auto_act *act)
 
     mp_auto_want *w = &act->want;
     w->mode = strcmp(c->mode, "host") == 0 ? MP_AUTO_HOST : strcmp(c->mode, "join") == 0 ? MP_AUTO_JOIN : MP_AUTO_OFF;
-    w->port = c->port > 0 ? c->port : a->default_port;
+    w->port = c->port > 0 && c->port <= 65535 ? c->port : a->default_port;   /* above 65535 a cast would make it 0: any port */
     _Static_assert(sizeof w->code == sizeof c->join_code, "the code is copied whole");
     memcpy(w->code, c->join_code, sizeof w->code);   /* taken as written, spaces and all */
     if (w->mode == MP_AUTO_JOIN) {

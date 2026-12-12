@@ -418,6 +418,90 @@ static void test_named_lock(void)
     MP_CHECK(m && ((uintptr_t)m & 15u) == 0 && ((unsigned char *)m)[4095] == 0);
 }
 
+#ifdef _WIN32
+#include "../crypto.h"
+#include "../mpnet.h"
+
+/* Review S17a M2: the relay names its lock from Path.GetFullPath(dir).ToUpperInvariant() (InstanceLock.cs); a folder with
+ * letters outside ASCII (a user named Jörg) must give the same name. Golden value from .NET: SHA-256 of the upper-cased UTF-8. */
+static void test_upper_golden(void)
+{
+    static const char in[] = "C:\\Users\\J\xc3\xb6rg\\AppData\\Local\\FieldsOfMistria\\momi_mp";
+    static const uint8_t want[8] = { 0xA4, 0x33, 0xF5, 0x60, 0xA6, 0x16, 0xD7, 0x9F };
+    char out[256];
+    uint8_t h[MP_SHA256_BYTES];
+    MP_CHECK(plat_upper_invariant(in, out, sizeof out) == MP_OK);
+    mp_sha256(h, out, strlen(out));
+    MP_CHECK(memcmp(h, want, sizeof want) == 0);
+    MP_CHECK(plat_upper_invariant("c:\\users\\jos\xc3\xa9", out, sizeof out) == MP_OK && strcmp(out, "C:\\USERS\\JOS\xc3\x89") == 0);
+}
+
+typedef struct relay_t { char name[64]; atomic_int took, release; } relay_t;
+static void relay_holder(void *arg)
+{
+    relay_t *n = arg;
+    plat_named_lock l;
+    atomic_store(&n->took, plat_named_lock_take(&l, n->name) == MP_OK ? 1 : -1);
+    while (!atomic_load(&n->release))
+        t_usleep(1000);
+    plat_named_lock_give(&l);
+}
+
+static void *no_sym(void *c, const char *n) { (void)c; (void)n; return NULL; }
+static int no_enter(void *c) { (void)c; return 0; }
+static void no_leave(void *c) { (void)c; }
+static int no_cb(void *c, mpnet_cb *o) { (void)c; (void)o; return 0; }
+
+/* M2 and L3 through mpnet_start: an "old relay" holds the lock of a folder with an ö in its name. The net part must see it (say
+ * old_relay_running) and, stopped while it never had the lock, must leave the relay's remote.json alone. */
+static void test_old_relay(void)
+{
+    static relay_t n;
+    static mp_host h;
+    char d[600], up[600], p[700], buf[512];
+    snprintf(d, sizeof d, "%s/j\xc3\xb6rg", dir);
+    MP_CHECK(t_mkdir(d) == 0);
+    /* the oracle, independent of plat_upper_invariant: ASCII up, ö (C3 B6) to Ö (C3 96), / to \ */
+    size_t k = 0;
+    for (; d[k]; k++) {
+        char c = d[k] == '/' ? '\\' : d[k];
+        up[k] = c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c;
+        if (k > 0 && (uint8_t)d[k - 1] == 0xC3 && (uint8_t)d[k] == 0xB6)
+            up[k] = (char)0x96;
+    }
+    uint8_t hash[MP_SHA256_BYTES];
+    mp_sha256(hash, up, k);
+    int w = snprintf(n.name, sizeof n.name, "Global\\mt-relay-");
+    for (unsigned b = 0; b < 8; b++)
+        w += snprintf(n.name + w, sizeof n.name - (size_t)w, "%02X", hash[b]);
+    MP_CHECK(plat_thread_start(relay_holder, &n) == MP_OK);
+    for (int i = 0; i < 5000 && !atomic_load(&n.took); i++)
+        t_usleep(100);
+    MP_CHECK(atomic_load(&n.took) == 1);
+    snprintf(p, sizeof p, "%s/remote.json", d);
+    MP_CHECK(plat_file_write_atomic(p, "{\"players\":[]}", 14, 0) == MP_OK);
+    h.abi = MPNET_ABI;
+    h.steam_init = 1;
+    h.steam_sym = no_sym, h.steam_enter = no_enter, h.steam_leave = no_leave, h.cb_take = no_cb;
+    h.data_dir = d;
+    MP_CHECK(mpnet_start(&h) == MP_OK);
+    snprintf(p, sizeof p, "%s/mp_status.json", d);
+    int seen = 0;
+    for (int t = 0; t < 3000 && !seen; t += 20) {
+        long r = plat_file_read(p, buf, sizeof buf - 1);
+        buf[r > 0 ? r : 0] = 0;
+        for (long i = 0; r > 0 && i + 17 <= r && !seen; i++)   /* no strstr in the freestanding runtime */
+            seen = memcmp(buf + i, "old_relay_running", 17) == 0;
+        t_usleep(20000);
+    }
+    MP_CHECK(seen);
+    MP_CHECK(mpnet_stop(2000) == MP_OK);
+    snprintf(p, sizeof p, "%s/remote.json", d);
+    MP_CHECK(t_exists(p));
+    atomic_store(&n.release, 1);
+}
+#endif
+
 int main(void)
 {
     if (t_tmpdir(dir, sizeof dir) != 0) {
@@ -431,6 +515,10 @@ int main(void)
     test_udp();
     test_logring();
     test_named_lock();
+#ifdef _WIN32
+    test_upper_golden();
+    test_old_relay();
+#endif
     t_rmdir(dir);
     return mp_test_done("test_plat");
 }

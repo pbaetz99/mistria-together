@@ -58,7 +58,7 @@ static void newdir(char *out, const char *name)
 typedef struct sent_rec { uint32_t peer; int cls; uint32_t len; uint8_t *d; } sent_rec;
 typedef struct fake {
     mp_transport t;
-    int listens, connects, stops, room, listen_rc, connect_rc, closes, close_reject;
+    int listens, connects, stops, room, listen_rc, connect_rc, closes, close_reject, send_rc;
     uint32_t close_peer;
     mp_tr_target at;
     char key[300];
@@ -66,6 +66,7 @@ typedef struct fake {
     uint8_t *qd[FQ];
     unsigned qh, qt;
     uint8_t *cur;
+    uint32_t cur_len;
     unsigned nsent;
     sent_rec sent[FQ];
 } fake;
@@ -100,12 +101,15 @@ static int f_next(mp_transport *t, mp_tr_event *ev)
     unsigned i = f->qh++ % FQ;
     *ev = f->q[i];
     f->cur = f->qd[i];
+    f->cur_len = ev->len;
     ev->data = f->cur;
     return 1;
 }
 static int f_send(mp_transport *t, uint32_t peer, int cls, const uint8_t *pkt, uint32_t len)
 {
     fake *f = t->state;
+    if (f->send_rc != MP_OK)
+        return f->send_rc;   /* e.g. MP_E_FULL: an outbox that takes nothing, nothing recorded */
     if (f->nsent < FQ) {
         sent_rec *r = &f->sent[f->nsent++];
         r->peer = peer, r->cls = cls, r->len = len;
@@ -122,7 +126,14 @@ static void f_close(mp_transport *t, uint32_t peer, int reject)
     f->close_peer = peer;
     f->close_reject = reject;
 }
-static void f_room(mp_transport *t, int r) { ((fake *)t->state)->room = r; }
+/* session.h: an event's data lives only until the next call on the transport; this one makes that visible */
+static void f_room(mp_transport *t, int r)
+{
+    fake *f = t->state;
+    f->room = r;
+    if (f->cur)
+        memset(f->cur, 'X', f->cur_len);
+}
 static unsigned f_socks(mp_transport *t, plat_sock *o, unsigned c) { (void)t; (void)o; (void)c; return 0; }
 static const mp_transport_ops fake_ops = { f_listen, f_connect, f_stop, f_tick, f_next, f_send, f_close, f_room, f_socks };
 
@@ -191,7 +202,32 @@ typedef struct rig {
     mp_sess *s;
     uint64_t now;
     int seq;
+    mp_log log;
+    size_t loglen;
+    char logbuf[1 << 16];
 } rig;
+
+/* the session's log lines, one per line in logbuf */
+static void rig_sink(void *ctx, int level, const char *line)
+{
+    rig *r = ctx;
+    (void)level;
+    size_t k = strlen(line);
+    if (r->loglen + k + 2 < sizeof r->logbuf) {
+        memcpy(r->logbuf + r->loglen, line, k);
+        r->loglen += k;
+        r->logbuf[r->loglen++] = '\n';
+        r->logbuf[r->loglen] = 0;
+    }
+}
+
+static int log_count(const rig *r, const char *needle)
+{
+    int n = 0;
+    for (const char *p = r->logbuf; (p = strstr(p, needle)); p++)
+        n++;
+    return n;
+}
 
 static void rig_init(rig *r, const char *name, int with_steam)
 {
@@ -208,6 +244,8 @@ static void rig_init(rig *r, const char *name, int with_steam)
     c.ch = &r->ch;
     c.udp = &r->udp.t;
     c.steam = with_steam ? &r->steam.t : NULL;
+    r->log.sink = rig_sink, r->log.ctx = r, r->log.min_level = MP_LOG_DEBUG;
+    c.log = &r->log;
     MP_CHECK(mp_sess_init(r->s, &c) == MP_OK);
     r->now = 100000;
 }
@@ -559,6 +597,161 @@ static __attribute__((noinline)) void test_wipe(void)
     rig_free(&r);
 }
 
+/* Review S17a, M1: an out.json that is no state (another message, cut off mid-write) never goes into the players packet; the last
+ * good state stays (RelayHost keeps it when PlayerState.Parse fails). A host started again does not carry an old own state. */
+static __attribute__((noinline)) void test_host_bad_own(void)
+{
+    static rig r;
+    rig_init(&r, "badown", 0);
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":1}");
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 11, "192.0.2.5:5000", 14, 0, 0);
+    ev_json(&r.udp, 11, "{\"player_id\":\"joinB\",\"t\":7}");
+    tick(&r, 20);
+    put(r.dir, "out.json", "{\"mp_msg\":\"snap_req\"}");
+    tick(&r, 20);
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":");
+    tick(&r, 20);
+    ev_json(&r.udp, 11, "{\"player_id\":\"joinB\",\"t\":8}");
+    tick(&r, 20);
+    MP_CHECK(count_with(&r.udp, "snap_req") == 0 && count_with(&r.udp, "\"t\":]") == 0);
+    MP_CHECK(count_with(&r.udp, "\"players\":[{\"player_id\":\"hostA\",\"t\":1}]") >= 1);
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":3}");
+    tick(&r, 20);
+    MP_CHECK(count_with(&r.udp, "\"players\":[{\"player_id\":\"hostA\",\"t\":3}]") == 1);
+    /* off, a broken out.json, host again: the new session has no own state to send */
+    control(&r, "\"mode\":\"off\"");
+    put(r.dir, "out.json", "{\"mp_msg\":\"snap_req\"}");
+    tick(&r, 20);
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 12, "192.0.2.5:5001", 14, 0, 0);
+    ev_json(&r.udp, 12, "{\"player_id\":\"joinB\",\"t\":9}");
+    tick(&r, 20);
+    MP_CHECK(count_with(&r.udp, "snap_req") == 0);
+    rig_free(&r);
+}
+
+/* Review S17a, M3: a bound peer cannot make the host log once per packet (switching ids, a taken id, a full outbox) */
+static __attribute__((noinline)) void test_log_flood(void)
+{
+    static rig r;
+    rig_init(&r, "flood", 0);
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":1}");
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 11, "192.0.2.5:5000", 14, 0, 0);
+    for (int i = 0; i < 50; i++)
+        ev_json(&r.udp, 11, i % 2 ? "{\"player_id\":\"p1\"}" : "{\"player_id\":\"p2\"}");
+    tick(&r, 20);
+    MP_CHECK(log_count(&r, "switched player_id") == 1);
+    r.udp.send_rc = MP_E_FULL;
+    for (int i = 0; i < 30; i++) {
+        char st[64];
+        snprintf(st, sizeof st, "{\"player_id\":\"hostA\",\"t\":%d}", i + 10);
+        put(r.dir, "out.json", st);
+        tick(&r, 20);
+    }
+    MP_CHECK(log_count(&r, "State update not sent") == 1);
+    r.udp.send_rc = MP_OK;
+    for (int k = 0; k < 5; k++) {   /* a peer that comes back with the host's id, again and again */
+        ev(&r.udp, MP_EV_CLOSED, 11u + (uint32_t)k, NULL, 0, MP_WHY_REMOTE, 0);
+        ev(&r.udp, MP_EV_CONNECTED, 12u + (uint32_t)k, "192.0.2.5:5000", 14, 0, 0);
+        for (int i = 0; i < 10; i++)
+            ev_json(&r.udp, 12u + (uint32_t)k, "{\"player_id\":\"hostA\"}");
+        tick(&r, 20);
+    }
+    MP_CHECK(log_count(&r, "already in use") == 1);
+    /* a minute later the next one is logged again */
+    tick(&r, 61000);
+    ev_json(&r.udp, 16, "{\"player_id\":\"p1\"}");
+    ev_json(&r.udp, 16, "{\"player_id\":\"p2\"}");
+    tick(&r, 20);
+    MP_CHECK(log_count(&r, "switched player_id") == 2);
+    rig_free(&r);
+    /* second review: an own state just under 1 MiB makes every players packet too big; each joiner state must not log it */
+    rig_init(&r, "flood-big", 0);
+    static char big[MP_MAX_JSON_BYTES];
+    size_t k = (size_t)snprintf(big, sizeof big, "{\"player_id\":\"hostA\",\"pad\":\"");
+    memset(big + k, 'x', MP_MAX_JSON_BYTES - 6 - k);
+    memcpy(big + MP_MAX_JSON_BYTES - 6, "\"}", 3);
+    put(r.dir, "out.json", big);
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 11, "192.0.2.5:5000", 14, 0, 0);
+    for (int i = 0; i < 20; i++) {
+        char st[64];
+        snprintf(st, sizeof st, "{\"player_id\":\"joinB\",\"t\":%d}", i);
+        ev_json(&r.udp, 11, st);
+    }
+    tick(&r, 20);
+    MP_CHECK(log_count(&r, "players packet is over") == 1);
+    rig_free(&r);
+}
+
+/* Review S17a, L1: the connect label is read before any other call on the transport (session.h: the data lives until then) */
+static __attribute__((noinline)) void test_label_first(void)
+{
+    static rig r;
+    rig_init(&r, "label", 0);
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 11, "192.0.2.5:5000", 14, 0, 0);
+    tick(&r, 20);
+    MP_CHECK(log_count(&r, "[HOST] + 192.0.2.5:5000") == 1);
+    rig_free(&r);
+}
+
+/* Review S17a, L2: a port above 65535 is not cut to 16 bits (65536 would be port 0, any port): the default port is used */
+static __attribute__((noinline)) void test_port_range(void)
+{
+    static rig r;
+    rig_init(&r, "port", 0);
+    control(&r, "\"mode\":\"host\",\"port\":65536,\"join_code\":\"host-code-1\"");
+    MP_CHECK(r.udp.listens == 1 && r.udp.at.addr.port == MP_SESS_DEFAULT_PORT);
+    MP_CHECK(log_count(&r, ":65536") == 0);
+    control(&r, "\"mode\":\"join\",\"ip\":\"192.0.2.9\",\"port\":70000,\"join_code\":\"abc\"");
+    MP_CHECK(r.udp.connects == 1 && r.udp.at.addr.port == MP_SESS_DEFAULT_PORT);
+    rig_free(&r);
+}
+
+/* Review S17a, L4: a write of remote.json that failed (a file held open on Windows) and a state the outbox did not take are
+ * tried again, not dropped until the next change */
+static __attribute__((noinline)) void test_retry(void)
+{
+    static rig r;
+    char p[1024], buf[512];
+    rig_init(&r, "retry", 0);
+    path_of(p, r.dir, "remote.json");
+    MP_CHECK(t_mkdir(p) == 0);   /* a folder where remote.json goes: every write fails with MP_E_IO */
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":1}");
+    control(&r, "\"mode\":\"host\",\"join_code\":\"host-code-1\"");
+    ev(&r.udp, MP_EV_CONNECTED, 11, "192.0.2.5:5000", 14, 0, 0);
+    ev_json(&r.udp, 11, "{\"player_id\":\"joinB\",\"t\":7}");
+    tick(&r, 20);
+    tick(&r, 20);
+    MP_CHECK(rmdir(p) == 0);
+    tick(&r, 20);
+    MP_CHECK(!has(r.dir, "remote.json"));   /* a failed write waits a second, not one try per round */
+    tick(&r, 1000);
+    MP_CHECK(get(r.dir, "remote.json", buf, sizeof buf) > 0 && strstr(buf, "joinB"));
+    /* host: the players packet the outbox refused goes when it has room again */
+    r.udp.send_rc = MP_E_FULL;
+    put(r.dir, "out.json", "{\"player_id\":\"hostA\",\"t\":2}");
+    tick(&r, 20);
+    r.udp.send_rc = MP_OK;
+    tick(&r, 20);
+    MP_CHECK(count_with(&r.udp, "\"t\":2}") == 1);
+    rig_free(&r);
+    /* joiner: her state the outbox refused goes on the next round */
+    rig_init(&r, "retry-join", 0);
+    put(r.dir, "out.json", "{\"player_id\":\"j1\",\"v\":1}");
+    control(&r, "\"mode\":\"join\",\"ip\":\"192.0.2.10\",\"join_code\":\"abc\"");
+    r.udp.send_rc = MP_E_FULL;
+    ev(&r.udp, MP_EV_CONNECTED, 9, "x", 1, 0, 0);
+    tick(&r, 20);
+    r.udp.send_rc = MP_OK;
+    tick(&r, 20);
+    MP_CHECK(count_with(&r.udp, "\"v\":1") == 1);
+    rig_free(&r);
+}
+
 /* ---------- two processes of this binary: the net part over real UDP ---------- */
 
 static void sink(void *ctx, int level, const char *line)
@@ -798,6 +991,11 @@ int main(int argc, char **argv)
     test_steam_rule();
     test_join_reconnect();
     test_wipe();
+    test_host_bad_own();
+    test_log_flood();
+    test_label_first();
+    test_port_range();
+    test_retry();
     test_start_args();
     if (!getenv("MP_SESSION_NO_PROCS"))
         test_two_processes(argv[0]);

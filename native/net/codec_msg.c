@@ -4,6 +4,7 @@
 #include "codec.h"
 #include "mp_err.h"
 #include "mp_limits.h"
+#include "monocypher.h"
 #include <string.h>
 
 enum { F_MP_MSG, F_PLAYER_ID, F_PLAYERS, F_NAME, F_CHUNKS, F_BYTES, F_ID, F_SEQ, F_VERSION, F_SIZE, F_FROM, F_COUNT, F_N };
@@ -255,22 +256,22 @@ int mp_control_parse(const uint8_t *json, size_t n, mp_control *out)
     int r = mp_json_check(json, n, 0, ctl_fields, C_N, f);
     if (r != MP_OK)
         return r;
-    mp_control c;
-    memset(&c, 0, sizeof c);
-    if ((r = rd_text(json, &f[C_MODE], c.mode, sizeof c.mode, "off")) != MP_OK ||
-        (r = rd_text(json, &f[C_IP], c.ip, sizeof c.ip, "127.0.0.1")) != MP_OK)
+    /* straight into *out, no copy on this stack: the join code is the caller's to wipe (README rule 6) */
+    mp_control *c = out;
+    if ((r = rd_text(json, &f[C_MODE], c->mode, sizeof c->mode, "off")) != MP_OK ||
+        (r = rd_text(json, &f[C_IP], c->ip, sizeof c->ip, "127.0.0.1")) != MP_OK ||
+        (f[C_JOIN_CODE].type == MP_JSON_STRING && (r = mp_json_str(json, &f[C_JOIN_CODE], c->join_code, sizeof c->join_code)) < 0)) {
+        crypto_wipe(out, sizeof *out);   /* as before: a failed parse leaves *out empty */
         return r;
-    if (f[C_JOIN_CODE].type == MP_JSON_STRING && (r = mp_json_str(json, &f[C_JOIN_CODE], c.join_code, sizeof c.join_code)) < 0)
-        return r;
+    }
     int64_t v = 0;
     /* a number in any spelling counts, cut toward zero; every other type is 0 (ReadInt/ReadLong) */
     if (mp_json_trunc(json, &f[C_PORT], INT32_MIN, INT32_MAX, &v) == MP_OK)
-        c.port = (int32_t)v;
+        c->port = (int32_t)v;
     if (mp_json_trunc(json, &f[C_SEQ], INT64_MIN, INT64_MAX, &v) == MP_OK)
-        c.seq = v;
+        c->seq = v;
     if (mp_json_trunc(json, &f[C_INVITE], INT64_MIN, INT64_MAX, &v) == MP_OK && v > 0)
-        c.invite = v;
-    c.steam = f[C_STEAM].type == MP_JSON_TRUE || mp_json_nonzero(json, &f[C_STEAM]);
-    *out = c;
+        c->invite = v;
+    c->steam = f[C_STEAM].type == MP_JSON_TRUE || mp_json_nonzero(json, &f[C_STEAM]);
     return MP_OK;
 }

@@ -34,7 +34,7 @@ typedef struct mp_net {
     plat_cond cv;
     int stop, done;                        /* under mu */
     plat_named_lock lock[2];
-    int locked;
+    int locked, lock_told;
     uint64_t lock_at;
     mp_files files;
     mp_ch ch;
@@ -83,22 +83,24 @@ static void user_from_dir(const char *dir, char *out)
 }
 
 /* InstanceLock: "Global\<prefix>-" + the first 16 upper-case hex characters of SHA-256 of the full folder path, upper-cased on
- * Windows. shortcut: only ASCII letters are upper-cased (ToUpperInvariant does all), a folder with other letters gets another
- * name and the old relay is not seen; upgrade with a table if such a folder shows up. */
+ * Windows (ToUpperInvariant: plat_upper_invariant). shortcut: the path is not made full (no "..", 8.3 names): the loader hands an
+ * absolute data_dir, upgrade if a relative one shows up. */
 static void lock_names(mp_net *n, const char *dir)
 {
     static const char *const prefix[2] = { "Global\\MomiMpRelay-", "Global\\mt-relay-" };
     static const char hex[] = "0123456789ABCDEF";
-    char path[MPNET_DATA_DIR_MAX + 1];
+    char raw[MPNET_DATA_DIR_MAX + 1], path[3 * MPNET_DATA_DIR_MAX + 1];   /* upper case may take more UTF-8 bytes */
     uint8_t h[MP_SHA256_BYTES];
     size_t k = 0;
-    for (; dir[k] && k < MPNET_DATA_DIR_MAX; k++) {
-        char c = dir[k] == '/' ? '\\' : dir[k];
-        path[k] = c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c;
-    }
-    while (k > 0 && path[k - 1] == '\\')
+    for (; dir[k] && k < MPNET_DATA_DIR_MAX; k++)
+        raw[k] = dir[k] == '/' ? '\\' : dir[k];
+    while (k > 0 && raw[k - 1] == '\\')
         k--;
-    mp_sha256(h, path, k);
+    raw[k] = 0;
+    if (plat_upper_invariant(raw, path, sizeof path) != MP_OK)
+        for (size_t i = 0; i <= k; i++)   /* too long or not UTF-8: ASCII letters only, as before */
+            path[i] = raw[i] >= 'a' && raw[i] <= 'z' ? (char)(raw[i] - 'a' + 'A') : raw[i];
+    mp_sha256(h, path, strlen(path));
     for (unsigned i = 0; i < 2; i++) {
         size_t p = strlen(prefix[i]);
         memcpy(n->lock_name[i], prefix[i], p);
@@ -140,8 +142,9 @@ static void net_thread(void *arg)
             n->locked = take_locks(n);
             n->lock_at = now + LOCK_RETRY_MS;
             (void)mp_status_reason(&n->files, n->locked ? NULL : "old_relay_running");
-            if (!n->locked)
+            if (!n->locked && !n->lock_told)   /* once, not every LOCK_RETRY_MS */
                 mp_logf(&n->host->log, MP_LOG_INFO, "[NET] An old relay is running for this folder; co-op stays off until it ends.");
+            n->lock_told = !n->locked;
         }
         if (n->locked) {
             mp_sess_tick(&n->sess, now);
@@ -151,7 +154,8 @@ static void net_thread(void *arg)
         }
         (void)plat_udp_wait(socks, k, NET_TICK_MS);
     }
-    mp_sess_stop(&n->sess);
+    if (n->locked)   /* never ran: remote.json is the old relay's */
+        mp_sess_stop(&n->sess);
     (void)mp_status_set(&n->files, "stopped", "off", 0, NULL);
     (void)mp_status_reason(&n->files, "net_stopped");
     (void)mp_status_write(&n->files);

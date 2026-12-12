@@ -1,5 +1,14 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - S17a Sitzungskern UDP: Review-Funde behoben, Abnahme (Zweig v6/s17a-sitzung-udp, kein Labor)
+
+- Host nimmt ein eigenes `out.json` nur, wenn es ein Zustand mit gültiger `player_id` ist; sonst bleibt der letzte gute (wie `RelayHost`). Ein neuer Host-Start trägt keinen alten Zustand mit (`host_has` wird beim Ende gelöscht).
+- Altes Relay auch bei Ordnern mit Umlauten erkannt: `plat_upper_invariant` (Windows `LCMapStringEx`, invariante Locale, neuer KERNEL32-Import), Golden-Wert aus .NET (`A433F560A616D79F` für `C:\Users\Jörg\…\momi_mp`). Stopp ohne Sperre löscht `remote.json` des alten Relays nicht mehr; die Zeile „old relay is running“ kommt einmal.
+- Log-Flut durch den Partner gebremst: „switched player_id“, „already in use“, „State update not sent“, „players packet is over“, „Could not hand the partner's state“ höchstens einmal je Minute.
+- Wiederholung: vom Ausgang abgelehnter Zustand (beide Rollen) geht im nächsten Takt erneut, fehlgeschlagenes Schreiben von `remote.json` nach 1 s. Port über 65535 fällt auf den Standardport (vorher abgeschnitten, 65536 = beliebiger Port). Verbindungs-Text wird vor `set_room` kopiert. `mp_control_parse` hält den Join-Code nicht mehr in einer eigenen Stapelkopie. `_Static_assert` auf einen Partner.
+- Tests zuerst rot: `test_session` (M1, Log-Flut, Label, Port, Wiederholung), `test_codec` (Stapelsonde, Produktbau), `test_plat` unter Wine (Golden-Hash, altes Relay mit `ö` im Pfad über `mpnet_start`). `make check-all` grün, Mischbetrieb C/C# in beiden Rollen grün, `dotnet test` 703 grün, `fuzz_json` 2 min ohne Fund. Zwei Reviews (code-reviewer, security-reviewer): keine CRITICAL/HIGH, Nachträge eingearbeitet. Bericht `tests/lab/runs/2026-12-12-prod1-ap3.md`.
+- Offen: S13-Funde b–d in `diag.c`, Rückschrittboden (Plan Z. 676), Großschreibung nur für Latein gegen echtes .NET belegt.
+
 ## 09.12.2026 - S24a Raster: Haken statt Abfrage (Zweig v6/s24a-raster, Labor 6)
 
 - `scan_grid` läuft nur noch nach einem Haken (`mp_grid_mark` heizt 180 Bilder) plus ein abschließender Vollscan; das 30-Bilder-Netz ist weg. Kalt alle 10 s eine Gegenprobe (`mp_grid_check`, schwerlastgetaktet, nicht in Pausen) und ein Vollscan vor jedem Raumwechsel (`game.room_transition_pre`); ihre Treffer sind Funde (`grid_unmarked`, Logzeile `[MT] grid … found`).

@@ -34,6 +34,8 @@
 #define MP_SESS_RETRY_MAX_MS   10000u
 #define MP_SESS_KEY_MAX        (8u + 255u) /* "momi-mp/" + the trimmed code */
 #define MP_SESS_EVENTS_PER_TICK 4096u      /* events taken from one transport per tick: a 64 MiB world is ~75 000 pieces */
+#define MP_SESS_LOG_GAP_MS     60000u      /* a log line a peer can cause per packet: at most once a minute */
+#define MP_SESS_OFFER_RETRY_MS 1000u       /* remote.json could not be written (MP_E_IO): the next try */
 
 /* StateSendGate: a state goes out only when it changed and min_gap ms passed since the last one that went. */
 typedef struct mp_state_gate {
@@ -59,6 +61,7 @@ typedef struct mp_sess_cfg {
 } mp_sess_cfg;
 
 enum { MP_SESS_OFF = 0, MP_SESS_HOST, MP_SESS_JOIN };
+enum { MP_SESS_LOG_REBOUND = 0, MP_SESS_LOG_DUPLICATE, MP_SESS_LOG_FULL, MP_SESS_LOG_OFFER, MP_SESS_LOG_BIG, MP_SESS_LOG_KINDS };
 
 typedef struct mp_sess_peer {
     uint8_t  used, has_pid, mismatch_logged, push_due;
@@ -77,6 +80,7 @@ typedef struct mp_sess {
     mp_snap_tx tx;
     mp_snap_rx rx;
     mp_intake crash_in, diag_in;
+    mp_gate  log_gate[MP_SESS_LOG_KINDS];   /* per session, not per peer: a peer that comes back starts no new minute */
     int      role, alive, steam;           /* steam: the Steam box of the running host or join */
     mp_transport *t;                       /* joiner: the transport of the attempt or link; host: the door that is open */
     uint64_t now;
@@ -97,6 +101,7 @@ typedef struct mp_sess {
     /* what was last handed to the mod: length and hash of the remote text */
     uint8_t  remote_sent, remote_sha[32];
     uint32_t remote_sent_len;
+    uint64_t offer_retry_at;               /* no write of remote.json before this (after MP_E_IO) */
     size_t   key_len;
     char     key[MP_SESS_KEY_MAX + 1];     /* the join code proof key: wiped at every start and in mp_sess_wipe */
     uint32_t own_len, remote_len;
