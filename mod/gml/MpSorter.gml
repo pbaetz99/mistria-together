@@ -678,8 +678,7 @@ function mt_sortbox_on_request(_grid, _ev) {
 // Joiner: the host's answer.
 function mt_sortbox_on_result(_ev) {
     if (mp_is_host() || !is_real(_ev[$ "n"]) || !is_real(_ev[$ "c"]) || !is_real(_ev[$ "r"]) || !is_real(_ev[$ "b"]) || (_ev[$ "busy"] != true && _ev[$ "busy"] != false)) { return; }
-    global.mt_sortbox_wait = undefined;
-    mt_sortbox_toast(_ev);
+    mt_sortbox_toast(_ev); // her lock stays until its timer ends: the moved slots follow this answer by a tick or more
 }
 
 // E2: the icon a player picks for the open chest goes to the partner (the host sorts by it); the world copy carries it already.

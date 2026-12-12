@@ -41,3 +41,12 @@ test('the chest scan runs in the mine too (the host sorts there for her)', () =>
     assert.ok(!mine.includes('mp_scan_storage'));
     assert.ok(tick.includes('mp_scan_storage'));
 });
+
+test("the host's answer does not lift her reopen lock (the moved slots come after it)", () => {
+    const h = load(path.join(__dirname, '../../mod/gml/MpSorter.gml'), {
+        mp_is_host: () => false, is_real: (x) => typeof x === 'number', mt_sortbox_toast: () => {},
+        global: { mt_sortbox_wait: { n: 1, until: 9 } },
+    }, ['mt_sortbox_on_result']);
+    h.mt_sortbox_on_result({ k: 'csortr', n: 1, c: 1, r: 0, b: 0, busy: false });
+    assert.notEqual(h.global.mt_sortbox_wait, undefined);
+});
