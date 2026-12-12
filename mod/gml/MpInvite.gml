@@ -19,6 +19,12 @@ function mp_invite_name(_name) {
 
 // ---------------------------------------------------------------- host: "Invite a Steam friend"
 
+// A toast in the world; on the title (no toast menu there, Game.gml spawns it) a line on the host's waiting page (MpTitle.gml mt_title_wait_tick).
+function mp_invite_note(_key, _args) {
+    if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) { mp_mar_toast(_key, _args); return; }
+    __mt_runtime().inv_note = mt_tr(_key, _args);
+}
+
 // The row's label of the list's value: the popup passes the row number (as text) back to us.
 function mp_invite_label(_v) {
     var _e = __mt_runtime()[$ "inv_rows"][$ _v];
@@ -41,8 +47,8 @@ function mp_invite_open() {
         }
     }
     // No file: the relay has not reached Steam (it writes the list, even an empty one, as soon as Steam is up).
-    if (!is_struct(_f)) { mp_mar_toast("invite_no_steam", []); return; }
-    if (array_length(_ids) == 0) { mp_mar_toast("invite_none", []); return; }
+    if (!is_struct(_f)) { mp_invite_note("invite_no_steam", []); return; }
+    if (array_length(_ids) == 0) { mp_invite_note("invite_none", []); return; }
     _rt.inv_rows = _rows;
     _rt.inv_rev  = _f.rev;
     create_options_popup(
@@ -50,7 +56,7 @@ function mp_invite_open() {
         ListFromArray(_ids),
         mp_invite_label,
         mp_invite_pick,
-        _rt.menu.new_pilot(),
+        (_rt[$ "menu"] == undefined) ? undefined : _rt.menu.new_pilot(), // title: no Settings menu, the popup makes its own
         2);
 }
 
@@ -60,11 +66,12 @@ function mp_invite_pick(_v) {
     if (!is_struct(_e)) { return; }
     var _seq = max(floor(current_time()), (_rt[$ "inv_seq"] ?? 0) + 1); // never repeats, also after a restart of the game
     _rt.inv_seq  = _seq;
+    _rt.inv_note = undefined;
     _rt.inv_wait = { seq: _seq, until: current_time() + MP_INVITE_ACK_MS, name: _e.name };
     save_json_file(mp_dir() + "/steam_invite_req.json", { rev: _rt.inv_rev, index: real(_v), seq: _seq });
 }
 
-// Every 30 frames while a role is on (mp_presence_poll): the relay's answer to the last invitation, or silence after five seconds.
+// Every 30 frames while a role is on (mp_presence_poll), and on the host's waiting page of the title (mt_title_wait_tick): the relay's answer to the last invitation, or silence after five seconds.
 function mp_invite_ack_tick() {
     var _rt = __mt_runtime();
     var _w  = _rt[$ "inv_wait"];
@@ -72,10 +79,10 @@ function mp_invite_ack_tick() {
     var _a = try_read_json_file(mp_dir() + "/steam_invite_ack.json", undefined, false);
     if (is_struct(_a) && _a[$ "seq"] == _w.seq) {
         _rt.inv_wait = undefined;
-        mp_mar_toast((_a[$ "ok"] == true) ? "invite_sent" : ((_a[$ "why"] == "stale") ? "invite_stale" : "invite_failed"), [_w.name]);
+        mp_invite_note((_a[$ "ok"] == true) ? "invite_sent" : ((_a[$ "why"] == "stale") ? "invite_stale" : "invite_failed"), [_w.name]);
     } else if (current_time() >= _w.until) {
         _rt.inv_wait = undefined;
-        mp_mar_toast("invite_failed", [_w.name]);
+        mp_invite_note("invite_failed", [_w.name]);
     }
 }
 

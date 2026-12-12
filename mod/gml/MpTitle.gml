@@ -399,12 +399,26 @@ function mt_title_route(_f) {
     _f.poll = MT_TITLE_POLL_FRAMES;
     var _text = mt_title_wait_state(_f).text;
     var _p = popup_creator(ANCHOR.wrap_for_local(mt_str("title_coop")), ANCHOR.wrap_for_local(_text));
-    _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
+    var _back = _p.create_button(ANCHOR.wrap_for_local(mt_str("title_back")));
+    _rt.inv_note = undefined; // an answer from an earlier page
+    if (_f.role == "host" && mt_steam_enabled()) { mt_title_invite_button(_p, _back); }
     _p.spawn();
     _f.popup  = _p;
     _f.shown  = _text;
     _f.body_h = _p.body.get_height();
     _f.stage  = "wait";
+}
+
+// Host with Play over Steam: "Invite a Steam friend" right of Back, the same list as in Settings > Co-op (MpInvite.gml). Back stays first
+// (Esc / B, left); the page stays open under the list. Placed by hand: the game's +-40 px overlaps a label this long.
+function mt_title_invite_button(_p, _back) {
+    var _inv = _p.create_button(ANCHOR.wrap_for_local(mt_str("row_invite_friend")), mp_invite_open, [], undefined, undefined, false, false);
+    var _gap = 8;
+    var _wb  = _back.get_width();
+    var _wi  = _inv.get_width();
+    _back.set_x(-(_wi + _gap) div 2);
+    _inv.set_x((_wb + _gap) div 2);
+    _p.backplate.set_width(max(_p.backplate.get_width(), _wb + _gap + _wi + 24));
 }
 
 function mt_title_ask(_f, _title_key, _start, _apply) {
@@ -460,10 +474,15 @@ function mt_title_wait_state(_f) {
 
 function mt_title_wait_tick(_f) {
     if (_f.popup.close_requested) { mt_title_cancel(); return; } // Back, Esc, B or a click outside
+    // The friend list is open on top: only the top popup may be closed (PopupMenu on_close), and two popups draw interleaved
+    // (lab 12.12.2026: this page's text ran through the list), so the page steps aside until the list is gone.
+    if (!_f.popup.canvas.is_unlocked()) { _f.popup.canvas.set_alpha(0); _f.hid = true; return; }
+    if (_f[$ "hid"] == true) { _f.hid = false; _f.popup.canvas.set_alpha(1); }
     _f.poll -= 1;
     if (_f.poll > 0) { return; }
     _f.poll = MT_TITLE_POLL_FRAMES;
     mt_status_refresh();
+    if (_f.role == "host") { mp_invite_ack_tick(); } // MpInvite.gml; mt_frame does not run on the title
     var _s = mt_title_wait_state(_f);
     if (_f.role == "join") {
         mt_title_world_tick(_f);
@@ -477,9 +496,11 @@ function mt_title_wait_tick(_f) {
         _f.stage = "choose";
         return;
     }
-    if (_s.text != _f.shown) {
-        _f.shown = _s.text;
-        _f.popup.body_text.set_text(_s.text);
+    var _note = __mt_runtime()[$ "inv_note"];
+    var _text = (_note == undefined) ? _s.text : _s.text + "\n\n" + _note;
+    if (_text != _f.shown) {
+        _f.shown = _text;
+        _f.popup.body_text.set_text(_text);
         _f.popup.body.set_height(max(_f.body_h, _f.popup.body_text.measure().y + 12));
         _f.popup.refresh_backplate_height();
     }
