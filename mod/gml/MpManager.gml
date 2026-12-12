@@ -406,6 +406,7 @@ function mp_write_state() {
         zz:          _zz,
         zw:          _zw,
         pz:          _pz,
+        csk:         (_cs == "crafting" && MIST != undefined) ? MIST.get_from_runtime_blackboard("skill") : undefined, // what she crafts (MpPresence.gml)
         pw:          _pw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,
