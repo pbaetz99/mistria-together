@@ -207,9 +207,9 @@ sealed unsafe class SteamworksApi : ISteamApi
         lock (_lock)
             fixed (byte* bytes = data)
             {
+                result = _shutDown ? 2 : _f.MessagesSend(_messages, identity, bytes, (uint)data.Length, SendFlags, Channel);
                 if (!_shutDown)
                     _peers.Add(to);
-                result = _shutDown ? 2 : _f.MessagesSend(_messages, identity, bytes, (uint)data.Length, SendFlags, Channel);
             }
         switch (result)
         {
@@ -270,7 +270,11 @@ sealed unsafe class SteamworksApi : ISteamApi
                             _f.MessagesAccept(_messages, identity);
                         }
                         else
+                        {
+                            // Closed, not left to lapse: a pending request is a session too when Steam is let go of.
+                            _f.MessagesClose(_messages, identity);
                             RelayLogger.Info($"[STEAM] Ignored a session request from {id}: not a Steam friend.");
+                        }
                         break;
                     case SteamFlat.SessionFailedCallback:
                         RelayLogger.Error($"[STEAM] Session with {_f.IdentityGetSteamId(identity)} failed: end reason {*(int*)(identity + SteamFlat.FailedEndReason)} ({Text(identity + SteamFlat.FailedEndText)})");
@@ -324,16 +328,22 @@ sealed unsafe class SteamworksApi : ISteamApi
                 return;
             if (_presenceSet)
                 _f.FriendsClearRichPresence(_friends); // a farm that is gone must not keep its "Join Game"
-            CloseSessions();
-            _shutDown = true;
-            _f.Shutdown();
+            try
+            {
+                CloseSessions();
+            }
+            finally
+            {
+                _shutDown = true;
+                _f.Shutdown();
+            }
         }
     }
 
     /// <summary>
     /// Steam's networking thread outlives SteamAPI_Shutdown: a session still open then is torn down against objects the
     /// shutdown freed, and steamclient.so crashes the relay (SEGV, 12.12.2026). So every session is closed first, and its
-    /// close is let through (callbacks run, nothing accepted) while the pipe is still there.
+    /// close is let through (callbacks run, new requests closed) while the pipe is still there.
     /// </summary>
     void CloseSessions()
     {
@@ -353,7 +363,11 @@ sealed unsafe class SteamworksApi : ISteamApi
         {
             _f.DispatchRunFrame(_pipe);
             while (_f.DispatchNext(_pipe, &callback) != 0)
+            {
+                if (callback.Id == SteamFlat.SessionRequestCallback) // the partner, still sending, asks again
+                    _f.MessagesClose(_messages, (byte*)callback.Param);
                 _f.DispatchFree(_pipe);
+            }
             Thread.Sleep(CloseDrainStepMs);
         }
         while (Environment.TickCount64 < until);
