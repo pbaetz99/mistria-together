@@ -7,7 +7,15 @@ There are no dates here on purpose. Things are ready when they work for two play
 - **In progress**: being built or tested now.
 - **Planned**: decided, not started or still in early design.
 
-## Now: 5.5.13 (in progress)
+## Now: 5.5.14 (in progress)
+
+| Change | What it means for you |
+|---|---|
+| **Sort chest fix** | Fixes a case where items could be doubled when the partner used the sort chest while the host was in another area, such as the mines. Until then, use the sort chest while both of you are on the farm. |
+
+## Just released: 5.5.13
+
+Released on 12 December 2026.
 
 | Change | What it means for you |
 |---|---|
@@ -15,7 +23,7 @@ There are no dates here on purpose. Things are ready when they work for two play
 | **Picking up an animal** | When your partner picks up an animal, it counts for both screens. |
 | **Villagers for the partner** | Villagers no longer jump or vanish on the partner's screen. |
 
-## Just released: 5.5.12
+## Earlier: 5.5.12
 
 Released on 12 December 2026.
 

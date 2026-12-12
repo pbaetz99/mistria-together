@@ -4,6 +4,12 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first.
 
+## 5.5.13
+
+- The feed trough holds the same food for both players, and is busy for one while the other has it open.
+- Picking up an animal counts for both screens; it stays where it is set down.
+- Villagers no longer jump or vanish on the partner's screen, also indoors.
+
 ## 5.5.12
 
 - **Sort chest:** open a chest, *Chest tools* → *Make sort chest*. When you close it, its items go to the chests that already hold them or whose icon matches.
