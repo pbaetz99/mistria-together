@@ -5,8 +5,6 @@
  * The shim's dlsym(RTLD_NEXT) then finds these definitions instead of the real libsteam_api.so. Never in the Steam start option.
  */
 #include "flat.h"
-#include <stdlib.h>
-#include <time.h>
 
 #define EXPORT __attribute__((visibility("default")))
 static char dummy[256];   /* every interface pointer; the game only passes it back */
@@ -22,15 +20,6 @@ EXPORT bool SteamAPI_ManualDispatch_GetAPICallResult(int32_t p, uint64_t c, void
     (void)p; (void)c; (void)d; (void)s; (void)e; (void)f; return false;
 }
 EXPORT Iface SteamAPI_SteamApps_v009(void) { return dummy; }
-EXPORT Iface SteamAPI_SteamFriends_v018(void) { return dummy; }
-/* the lab's stand-in for a Steam call of the net thread (libmpnet_fake.so with FAKENET_WORK=4): LABFAKE_CALL_MS long */
-EXPORT int SteamAPI_ISteamFriends_GetFriendCount(Iface self, int flags) {
-    const char *ms = getenv("LABFAKE_CALL_MS");
-    struct timespec t = { 0, (ms ? atol(ms) : 30) % 1000 * 1000000L };
-    (void)self; (void)flags;
-    nanosleep(&t, NULL);
-    return 0;
-}
 EXPORT Iface SteamAPI_SteamUserStats_v013(void) { return dummy; }
 EXPORT Iface SteamAPI_SteamUtils_v010(void) { return dummy; }
 EXPORT Iface SteamAPI_SteamScreenshots_v003(void) { return dummy; }
