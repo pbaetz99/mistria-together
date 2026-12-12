@@ -1252,6 +1252,32 @@ function mp_lab_write(_name, _cx, _cy) {
     return _n == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y };
 }
 
+// Auto feeder on the platform of this room's large barn or coop (the game places it by hand; write_node checks the platform).
+function mp_lab_feeder_put() {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _n = GRID.node_parent[_ni];
+        if _n == undefined || _n.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _f = _n.child_grid.write_node(0, 0, ObjectId.AutoFeeder, Cardinal.South);
+        return _f == undefined ? "failed" : { cx: _n.top_left_x, cy: _n.top_left_y, inv: _f.inventory.size() };
+    }
+    return "no platform";
+}
+
+// Open the auto feeder of this room's platform through its renderer, like the player (put it first with mp_lab_feeder_put).
+function mp_lab_feeder_open() {
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _p = GRID.node_parent[_ni];
+        if _p == undefined || _p.object_id != ObjectId.AutoFeederPlatform { continue; }
+        var _kids = mp_housing_children(_p.child_grid);
+        if array_length(_kids) == 0 || _kids[0][$ "renderer"] == undefined || !instance_exists(_kids[0].renderer) { return "no feeder"; }
+        var _n = _kids[0];
+        with (_n.renderer) { interact(_n); }
+        var _m = ANCHOR.get_menu(Menu.Storage);
+        return (_m != undefined && _m[$ "node"] == _n) ? "open" : "refused";
+    }
+    return "no platform";
+}
+
 function mp_lab_essence(_cx, _cy, _set) {
     for (var _dy = -2; _dy <= 2; _dy++) {
         for (var _dx = -2; _dx <= 2; _dx++) {
@@ -1958,6 +1984,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_table_erase", mp_lab_table_erase, { description: "erase the first thing on a table" });
         mmapi_debug_register_fn("mp_lab_essence", mp_lab_essence, { description: "set/read essence of a nearby machine" });
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
+        mmapi_debug_register_fn("mp_lab_feeder_put", mp_lab_feeder_put, { description: "auto feeder on this room's platform" });
+        mmapi_debug_register_fn("mp_lab_feeder_open", mp_lab_feeder_open, { description: "open the auto feeder of this room" });
         mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
