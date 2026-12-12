@@ -860,6 +860,38 @@ function mp_lab_items() {
     return _out;
 }
 
+// Loose stacks here with place, id and count, and the time in ms (for the delay between the two games).
+function mp_lab_stacks() {
+    var _out = [];
+    with obj_item { array_push(_out, { id: item_id_to_string(self.items.get(0).item_id), n: self.items.count(), x: round(self.x), y: round(self.y), g: self[$ "mp_gid"], fly: self.move_x || self.move_y }); }
+    return { t: current_time(), s: _out, ask: struct_get_names(global.mp_pick_ask) };
+}
+
+// Throw _n of _name from the hand as the throw key does (AriFsm.gml:640-653), facing _dir (0 east, 90 north, 180 west, 270 south).
+function mp_lab_throw(_name, _n, _dir) {
+    if !instance_exists(obj_ari) { return "no player"; }
+    obj_ari.face_dir(_dir);
+    ARI.held_item_index = 0;
+    var _slot = ARI.inventory.slot(0);
+    if _slot.item == undefined || item_id_to_string(_slot.item.item_id) != _name { _slot.drain(); _slot.add(new LiveItem(string_to_item_id(_name)), _n); }
+    obj_ari.fsm.blackboard.set("items_thrown", _slot.drain());
+    obj_ari.fsm.change_state(PlayerState.ThrowItem);
+    return { t: current_time(), x: round(obj_ari.x), y: round(obj_ari.y) };
+}
+
+// Switchable objects in this room (Interact.gml:569): name, top-left cell, is_on. _i >= 0 switches the _i-th as the interact key does.
+function mp_lab_lamps(_i) {
+    var _out = [], _seen = [];
+    for (var _ni = 0; _ni < array_length(GRID.node_parent); _ni++) {
+        var _n = GRID.node_parent[_ni];
+        if _n == undefined || array_contains(_seen, _n) || _n.prototype[$ "interaction_turn_on"] == undefined { continue; }
+        array_push(_seen, _n);
+        if array_length(_seen) - 1 == _i { interact(_n); }
+        array_push(_out, { o: object_id_to_string(_n.object_id), cx: _n.top_left_x, cy: _n.top_left_y, on: _n[$ "is_on"] == true, light: _n[$ "renderer"] != undefined && instance_exists(_n.renderer) && _n.renderer.light != undefined });
+    }
+    return { t: current_time(), l: _out };
+}
+
 // Stand on the first loose item in the room; the game's own pickup takes it.
 function mp_lab_take_item() {
     if !instance_exists(obj_item) { return "none"; }
