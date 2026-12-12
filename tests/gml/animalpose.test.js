@@ -34,7 +34,7 @@ function game(w, role, playback = 240) {
         mp_npc_sample_add: npc.mp_npc_sample_add, mp_npc_sample_play: npc.mp_npc_sample_play,
         MP_NPC_PROBE_MS: 100, MP_ANIMAL_PLAYBACK_MS: playback, MP_ANIMAL_DROP_MS: 3000, MP_ANIMAL_DROP_PX: 12,
         point_distance: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1), clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
-        mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
+        obj_ari: { par: {} }, room_width: () => 2000, room_height: () => 1000, mp_emit_event: (e) => { g.events.push({ ...e, loc: 3 }); }, mp_npc_spot_ok: (x, y) => x < 5000,
         Cardinal: { North: 0, South: 1, East: 2, West: 3 }, AnimalState: State, LocationId: { Farm: 3 },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined, GRIDS: { 3: {} }, ARI: { held_animal_id: undefined },
         abs: Math.abs, round: Math.round, json_stringify: JSON.stringify, is_array: Array.isArray,
@@ -42,11 +42,12 @@ function game(w, role, playback = 240) {
         get_buildings: () => w.buildings, mp_local_only: () => false,
         mp_is_host: () => role === 'host', mt_role: () => role,
         __mt_runtime: () => g.rt, current_time: () => g.now,
-        global: { mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_animal_pose_off: undefined, mp_animal_pose_lt: undefined, mp_animal_pose_st: undefined, mp_animal_held: {}, mp_animal_dropped: {}, mp_animal_toys: {}, mp_world_adopted: true,
+        global: { mp_animal_claim: {}, mp_animal_pose_recv: {}, mp_animal_pose_t: undefined, mp_animal_pose_off: undefined, mp_animal_pose_lt: undefined, mp_animal_pose_st: undefined, mp_animal_held: {}, mp_animal_dropped: {}, mp_animal_toys: {}, mp_world_adopted: true,
             mp_partner: { location_id: 3, di: -1, whost: role === 'join' } },
     }, ['mp_animal_pose_valid', 'mp_animal_pose_out', 'mp_animal_pose_local_ai', 'mp_animal_pose_local_action',
         'mp_animal_pose_remote_step', 'mp_animal_pose_lock', 'mp_animal_pose_unlock', 'mp_animal_pose_drop', 'mp_animal_pose_release',
-        'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop', 'mp_animal_toys_show']);
+        'mp_animal_pose_read', 'mp_animal_pose_frame', 'mp_animal_find', 'mp_animal_note_held', 'mp_animal_drop_frame', 'mp_apply_animal_drop', 'mp_animal_toys_show',
+        'mp_animal_ev_ok', 'mp_animal_claim_frame', 'mp_animal_claim_drop', 'mp_animal_claim_release', 'mp_apply_animal_hold', 'mp_apply_animal_hold_answer']);
     g.rt = {};
     g.events = [];
     g.GRID = { try_node_index_for_cell: (x, y) => (x === 10 && y === 20) ? 0 : undefined, node_parent: [w.toy] };
@@ -166,7 +167,8 @@ test('an animal she puts down is sent to the host with its spot and stays there 
     join.mp_animal_pose_frame();
     join.ARI.held_animal_id = 7;
     join.mp_animal_pose_frame(); // in her arms
-    assert.deepEqual(join.events, []);
+    assert.deepEqual(plain(join.events), [{ k: 'ahold', btlx: 8, btly: 12, idx: 7, loc: 3 }]);
+    join.events.length = 0;
     join.ARI.held_animal_id = undefined;
     w.inst.x = 300; w.inst.y = 90;
     join.mp_animal_pose_frame();
@@ -259,4 +261,74 @@ test('with lists up to 130 ms late the animal walks evenly: steps stay near 1.6 
     assert.ok(now.min > 1.3 && now.max < 2, JSON.stringify(now));
     const old = frameSteps(160, true); // 5.5.7: stamped on arrival, 160 ms behind
     assert.ok(old.min < 1.1 && old.max > 6, JSON.stringify(old));
+});
+
+test('her pick-up goes to the host once; he claims it, hides his copy and leaves it out of his list', () => {
+    const w = world();
+    const join = game(w, 'join');
+    const peer = join.global.mp_partner;
+    peer.anp = { t: 1, p: [{ idx: 7, bx: 8, by: 12, x: 200, y: 50, a: 'walk', c: 2 }] };
+    join.mp_animal_pose_read(peer);
+    join.mp_animal_pose_frame();
+    join.ARI.held_animal_id = 7;
+    join.mp_animal_pose_frame();
+    join.mp_animal_pose_frame();
+    assert.deepEqual(plain(join.events), [{ k: 'ahold', btlx: 8, btly: 12, idx: 7, loc: 3 }], 'asked once');
+
+    const host = game(w, 'host');
+    host.mp_apply_animal_hold(join.events[0]);
+    assert.deepEqual(plain(host.events), [{ k: 'ahans', btlx: 8, btly: 12, idx: 7, ok: true, loc: 3 }]);
+    host.mp_apply_animal_hold(join.events[0]);
+    assert.equal(host.events[1].ok, true, 'asked again: the same yes');
+    w.inst.x = 100; w.inst.y = 50;
+    host.mp_animal_claim_frame();
+    assert.ok(w.inst.x < 0 && w.inst.y < 0, 'his copy is parked off screen');
+    host.now = 5000; host.rt = {};
+    assert.deepEqual(plain(host.mp_animal_pose_out().p), [], 'not in his list');
+});
+
+test('he holds it first: she is told no and must put it down without reporting a drop', () => {
+    const w = world();
+    const host = game(w, 'host');
+    host.ARI.held_animal_id = 7;
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    assert.equal(host.events[0].ok, false);
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
+
+    const join = game(w, 'join');
+    join.global.mp_animal_held['8:12:7'] = { bx: 8, by: 12, an: w.cow };
+    join.ARI.held_animal_id = 7; w.fsm.state = State.Held;
+    join.mp_apply_animal_hold_answer({ k: 'ahans', btlx: 8, btly: 12, idx: 7, ok: false });
+    assert.equal(join.ARI.held_animal_id, undefined);
+    assert.equal(w.fsm.state, State.Wander);
+    join.mp_animal_pose_frame();
+    assert.deepEqual(join.events, [], 'no adrop');
+});
+
+test('he picks it up in the same moment her claim stands: his, she is told no', () => {
+    const w = world();
+    const host = game(w, 'host');
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    host.ARI.held_animal_id = 7;
+    host.mp_animal_claim_frame();
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
+    assert.equal(host.events.at(-1).ok, false);
+});
+
+test('her put-down, or the partner leaving, ends the claim', () => {
+    const w = world();
+    const host = game(w, 'host');
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    host.mp_animal_claim_frame();
+    host.mp_apply_animal_drop({ k: 'adrop', btlx: 8, btly: 12, idx: 7, x: 300, y: 90, c: 3, loc: 3 });
+    assert.deepEqual([w.inst.x, w.inst.y], [300, 90]);
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
+
+    host.mp_apply_animal_hold({ k: 'ahold', btlx: 8, btly: 12, idx: 7 });
+    host.mp_animal_claim_frame();
+    host.global.mp_partner = undefined; // connection gone
+    host.mp_animal_pose_out();
+    assert.deepEqual(Object.keys(host.global.mp_animal_claim), []);
+    assert.deepEqual([w.inst.x, w.inst.y], [300, 90], 'his animal is back where it was');
+    assert.equal(w.fsm.__mp_animal_pose_original_step, undefined, 'and walks on its own');
 });
