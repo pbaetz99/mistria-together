@@ -439,7 +439,7 @@ function mt_sorter_claim_ev(_c, _on) {
 
 function mt_sorter_claim_tick() {
     var _m = ANCHOR.get_menu(Menu.Storage);
-    var _n = (_m != undefined && !_m.close_requested && mt_role() != "off" && mp_partner_connected()) ? _m[$ "node"] : undefined;
+    var _n = (_m != undefined && !_m.close_requested && mt_role() != "off" && mp_partner_connected()) ? mp_chest_lock_menu_node(_m) : undefined;
     if (_n != undefined && !mp_chest_lock_kind(_n.prototype)) { _n = undefined; } // the shipping bin too (MpChests.gml chest lock)
     var _mine = global.mt_claim_mine;
     if (_mine != undefined && _mine.n != _n) {

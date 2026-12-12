@@ -1273,7 +1273,8 @@ function mp_lab_feeder_open() {
         var _n = _kids[0];
         with (_n.renderer) { interact(_n); }
         var _m = ANCHOR.get_menu(Menu.Storage);
-        return (_m != undefined && _m[$ "node"] == _n) ? "open" : "refused";
+        if _m == undefined { return "refused"; }
+        return (mp_chest_lock_menu_node(_m) == _n) ? "open" : "other node";
     }
     return "no platform";
 }

@@ -19,6 +19,7 @@ function glue() {
         toasts: [], closed: 0,
         Menu: { Storage: 1, InfoToasts: 2 },
         ObjectId: { AutoFeeder: 8 },
+        STORAGE_NODES: { items: [], count() { return this.items.length; }, get(i) { return this.items[i]; } },
         CURRENT_LOCATION_ID: 3, CURRENT_DYN_INDEX: undefined,
         global: { mp_partner: { name: 'Mo' }, mt_claims: {} },
         menu: undefined,
@@ -38,7 +39,7 @@ function glue() {
     const so = load(GML + 'MpSorter.gml', st, ['mt_sorter_key', 'mt_sorter_busy', 'mt_sorter_toast', 'mt_sorter_node_key', 'mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']);
     for (const f of ['mt_sorter_node_busy', 'mt_sorter_chest_toast_busy']) { st[f] = so[f]; }
     const g = load(GML + 'MpChests.gml', st, ['mp_chests_is_chest', 'mp_chest_lock_kind', 'mp_chest_lock_busy',
-        'mp_chest_lock_refuse', 'mp_chest_lock_tick']);
+        'mp_chest_lock_refuse', 'mp_chest_lock_tick', 'mp_chest_lock_menu_node']);
     return { g, st };
 }
 const claim = (st, n, loc = 3) => { st.global.mt_claims = { [`${loc}.:${n.top_left_x}:${n.top_left_y}`]: NOW + 15000 }; };
@@ -116,7 +117,19 @@ test('the auto feeder is locked like a chest', () => {
     claim(st, feeder);
     assert.equal(g.mp_chest_lock_refuse(feeder), true);
     assert.deepEqual(st.toasts, ['chest_busy:Mo']);
-    st.role = 'join'; st.menu = storage(st, feeder);
+});
+
+test('the feeder menu has no node: it is found by its inventory, so the joiner who opened it at once closes it', () => {
+    const { g, st } = glue();
+    const inv = {};
+    const own = { object_id: 8, inventory: inv, top_left_x: 6, top_left_y: 4, prototype: feeder.prototype };
+    st.STORAGE_NODES.items.push({ object_id: 5, inventory: {} }, own);
+    claim(st, own);
+    const m = { node: undefined, left: inv, close_requested: false, close() { this.close_requested = true; st.closed++; } };
+    st.menu = m;
+    assert.equal(g.mp_chest_lock_menu_node(m), own);
     g.mp_chest_lock_tick();
     assert.equal(st.closed, 1);
+    st.STORAGE_NODES.items.length = 0; // another menu without a node (a shop box): no lock
+    assert.equal(g.mp_chest_lock_menu_node({ node: undefined, left: {} }), undefined);
 });

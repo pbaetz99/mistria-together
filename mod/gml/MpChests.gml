@@ -371,6 +371,19 @@ function mp_chest_lock_kind(_proto) {
     return _ic != undefined && (_ic[$ "shipping_bin"] == true || mp_chests_is_chest(_proto));
 }
 
+// The node behind an open Storage menu. Chests carry it (with_chest_node); the auto feeder's menu does not (Interact.gml spawns it with
+// set_inventories only), so that one is found by its inventory, once per menu.
+function mp_chest_lock_menu_node(_m) {
+    var _n = _m[$ "node"];
+    if _n != undefined || _m[$ "mt_feeder_seen"] == true { return _n ?? _m[$ "mt_feeder"]; }
+    _m.mt_feeder_seen = true;
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _f = STORAGE_NODES.get(_i);
+        if _f.object_id == ObjectId.AutoFeeder && _f.inventory == _m[$ "left"] { _m.mt_feeder = _f; return _f; }
+    }
+    return undefined;
+}
+
 // The partner is here and has _node open.
 function mp_chest_lock_busy(_node) {
     return mt_role() != "off" && global.mp_partner != undefined && is_struct(_node) && mp_chest_lock_kind(_node[$ "prototype"]) && mt_sorter_node_busy(_node);
@@ -387,7 +400,7 @@ function mp_chest_lock_refuse(_node) {
 function mp_chest_lock_tick() {
     if mt_role() != "join" { return; }
     var _m = ANCHOR.get_menu(Menu.Storage);
-    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(_m[$ "node"]) { return; } // the close takes a few frames: one close, one hint
+    if _m == undefined || _m[$ "close_requested"] == true || !mp_chest_lock_busy(mp_chest_lock_menu_node(_m)) { return; } // the close takes a few frames: one close, one hint
     _m.close();
     mt_sorter_chest_toast_busy(); // the sort chest's own hint (MpSorter.gml)
 }
