@@ -301,24 +301,47 @@ function mp_scan_grid(_force = false) {
     global.mp_grid_base = cur;
 }
 
+// The slots of node _np against their last signatures; changed ones go as cslot. _sub: _np is the feeder on the platform at _tlx,_tly.
+function mp_chest_scan(_tlx, _tly, _oid, _np, _sub) {
+    var ckey = string(_tlx) + ":" + string(_tly);
+    var slots = _np.inventory.serialize();
+    var sigs  = mp_slot_sigs(slots);
+    var prev  = global.mp_chest_prev[$ ckey];
+    global.mp_chest_prev[$ ckey] = sigs;
+    if prev == undefined || array_length(prev) != array_length(sigs) { return; }
+    for (var si = 0; si < array_length(sigs); si++) {
+        if prev[si] != sigs[si] {
+            global.mp_chest_touch[$ ckey + ":" + string(si)] = current_time();
+            var ev = { k: "cslot", tx: _tlx, ty: _tly, oid: _oid, si: si, sl: slots[si], fr: prev[si] }; // fr: the slot as this change began, see mp_chest_slot_race
+            if _sub { ev.sub = true; }
+            mp_emit_event(ev);
+        }
+    }
+}
+
+// The auto feeder on a platform's child grid (the ocarina statue's way, mp_ess_child), else undefined.
+function mp_feeder_child(_base) {
+    var _cg = (_base == undefined) ? undefined : _base[$ "child_grid"];
+    if _cg == undefined { return undefined; }
+    for (var _i = 0; _i < array_length(_cg.node_parent); _i++) {
+        var _c = _cg.node_parent[_i];
+        if _c != undefined && _c.object_id == ObjectId.AutoFeeder && _c[$ "inventory"] != undefined { return _c; }
+    }
+    return undefined;
+}
+
 // Chest slots and crop states of the snapshot's nodes against their last signatures. _bulk false (hot tick without the signatures):
 // only the cheap supply checks; chest and crop signatures cost 0.1 ms per chest/crop and run once per MP_GRID_HOT_SIG_FRAMES.
 function mp_scan_node_state(snap, _bulk = true) {
     for (var i = 0; _bulk && i < array_length(snap.chests); i++) {
         var cc = snap.chests[i];
-        var np = cc.node;
-        var ckey = string(cc.tlx) + ":" + string(cc.tly);
-        var slots = np.inventory.serialize();
-        var sigs  = mp_slot_sigs(slots);
-        var prev  = global.mp_chest_prev[$ ckey];
-        global.mp_chest_prev[$ ckey] = sigs;
-        if prev == undefined || array_length(prev) != array_length(sigs) { continue; }
-        for (var si = 0; si < array_length(sigs); si++) {
-            if prev[si] != sigs[si] {
-                global.mp_chest_touch[$ ckey + ":" + string(si)] = current_time();
-                mp_emit_event({ k: "cslot", tx: cc.tlx, ty: cc.tly, oid: cc.oid, si: si, sl: slots[si], fr: prev[si] }); // fr: the slot as this change began, see mp_chest_slot_race
-            }
-        }
+        mp_chest_scan(cc.tlx, cc.tly, cc.oid, cc.node, false);
+    }
+    // the auto feeder sits on its platform's child grid (Furniture.gml:624), looked up each tick like the statue: its slots go as cslot with sub
+    for (var i = 0; _bulk && i < array_length(snap.subs); i++) {
+        var fc = snap.subs[i];
+        var fd = mp_feeder_child(fc.node);
+        if fd != undefined { mp_chest_scan(fc.tlx, fc.tly, fc.oid, fd, true); }
     }
 
     // Essence put into a sprinkler or statue (Interact.gml:850) changes no object id: compare the supply like a chest slot.
@@ -894,6 +917,37 @@ function mp_lon_check(_e) {
     if _prev != undefined && _prev != _on { mp_emit_event({ k: "lon", tx: _e.tlx, ty: _e.tly, oid: _e.oid, on: _on }); }
 }
 
+// A slot of the partner's chest (or auto feeder, sub). Returns false: nothing here needs the room rebuilt.
+function mp_apply_cslot(grid, ev, is_current) {
+    if ev[$ "sl"] == undefined { return false; }
+    var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
+    if ni == undefined { return false; }
+    var node = grid.node_parent[ni];
+    if node == undefined { return false; }
+    if node.object_id != ev.oid { return false; }
+    if ev[$ "sub"] == true { node = mp_feeder_child(node); } // the auto feeder: tx/ty/oid name its platform
+    if node == undefined || node[$ "inventory"] == undefined { return false; }
+    try {
+        var arr = node.inventory.serialize();
+        if ev.si < 0 || ev.si >= array_length(arr) { return false; }
+        arr[ev.si] = is_current ? mp_chest_slot_race(arr[ev.si], ev) : ev.sl;
+        node.inventory.deserialize(arr);
+        var sl = node.inventory.slot(ev.si);
+        if sl.item == undefined { sl.count = 0; }
+        sl.updates += 1; // deserialize leaves it: an open chest menu redraws a slot only when its counter moves (InventorySubscriber)
+
+        if is_current {
+            global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sigs(node.inventory);
+        }
+        for (var ri = 0; ri < array_length(global.mp_store_ref); ri++) { // no echo from mp_scan_storage
+            if global.mp_store_ref[ri] == node { global.mp_store_sig[ri] = mp_inventory_sigs(node.inventory); break; }
+        }
+    } catch (e) {
+        show_debug_message("[MT] cslot failed: " + string(e));
+    }
+    return false;
+}
+
 // The partner switched one. The host has the last word: after each switch of the joiner it sends the state it now has, which
 // reaches her after anything it sent before, so two switches at once end the same on both screens. is_on is saved with the node, so a world copy and a restart keep it.
 function mp_apply_lon(grid, ev, is_current) {
@@ -1352,34 +1406,7 @@ function mp_apply_event(grid, ev, is_current) {
         return true;
     }
 
-    if kind == "cslot" {
-        if ev[$ "sl"] == undefined { return false; }
-        var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
-        if ni == undefined { return false; }
-        var node = grid.node_parent[ni];
-        if node == undefined { return false; }
-        if node[$ "inventory"] == undefined { return false; }
-        if node.object_id != ev.oid { return false; }
-        try {
-            var arr = node.inventory.serialize();
-            if ev.si < 0 || ev.si >= array_length(arr) { return false; }
-            arr[ev.si] = is_current ? mp_chest_slot_race(arr[ev.si], ev) : ev.sl;
-            node.inventory.deserialize(arr);
-            var sl = node.inventory.slot(ev.si);
-            if sl.item == undefined { sl.count = 0; }
-            sl.updates += 1; // deserialize leaves it: an open chest menu redraws a slot only when its counter moves (InventorySubscriber)
-
-            if is_current {
-                global.mp_chest_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_inventory_sigs(node.inventory);
-            }
-            for (var ri = 0; ri < array_length(global.mp_store_ref); ri++) { // no echo from mp_scan_storage
-                if global.mp_store_ref[ri] == node { global.mp_store_sig[ri] = mp_inventory_sigs(node.inventory); break; }
-            }
-        } catch (e) {
-            show_debug_message("[MT] cslot failed: " + string(e));
-        }
-        return false;
-    }
+    if kind == "cslot" { return mp_apply_cslot(grid, ev, is_current); }
 
     if kind == "lon" { return mp_apply_lon(grid, ev, is_current); }
     if kind == "ipq" { return mp_items_pick_request(grid, ev, is_current); } // MpItems.gml
