@@ -17,10 +17,11 @@ function mp_local_pid() {
 
 // From where the stack lies, not final_x: a rebound changes final_x after landing (obj_item.gml:235), and a world copy or a
 // room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
-function mp_item_gid(inst) {
+// _fly: a stack still in the air, from where it will land (final_x is floored in setup and x ends on it, obj_item.gml).
+function mp_item_gid(inst, _fly = false) {
     return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(inst.x)) + ":"
-         + string(floor(inst.y)) + ":"
+         + string(floor(_fly ? inst.final_x : inst.x)) + ":"
+         + string(floor(_fly ? inst.final_y : inst.y)) + ":"
          + string(inst.items.count()) + ":"
          + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
 }
@@ -67,13 +68,17 @@ function mp_scan_items() {
     }
 
     with obj_item {
-        if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && !self.move_x && !self.move_y { // a stack still flying gets its id where it lands
-            var base = mp_item_gid(self);
+        var _fly = self.move_x || self.move_y;
+        // A stack in the air (thrown, dropped) gets the id of where it lands and goes to the partner at once, not after its flight
+        // (lab 12.12.2026: seen 1.3 to 1.6 s after the throw, 1 s of it the flight). One pulled to a player waits: its target moves.
+        if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && (!_fly || (self.chase_player_counter == 0 && self.kill_timer == -1)) {
+            var base = mp_item_gid(self, _fly);
             var n = 0;
             while (taken[$ base + "#" + string(n)] != undefined) { n++; }
             self.mp_gid = base + "#" + string(n);
             self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
+            self.mp_land = _fly ? [floor(self.final_x), floor(self.final_y)] : undefined;
             mp_item_gate(self);
             mp_items_new_stack(self.mp_gid);
 
@@ -85,14 +90,25 @@ function mp_scan_items() {
                 mp_emit_event({
                     k:   "isp",
                     g:   self.mp_gid,
-                    x:   self.x,
-                    y:   self.y,
+                    x:   _fly ? self.final_x : self.x,
+                    y:   _fly ? self.final_y : self.y,
                     its: its,
                 });
                 cur[$ self.mp_gid] = self.items;
             }
-        } else if (is_string(self[$ "mp_gid"])) { // a stack still flying has no id yet
-            cur[$ self.mp_gid] = self.items;
+        } else if (is_string(self[$ "mp_gid"])) {
+            var _land = self[$ "mp_land"];
+            if _land != undefined && !_fly && (floor(self.x) != _land[0] || floor(self.y) != _land[1]) {
+                // It bounced off something on the way: gone from where the partner has it, the next scan sends it where it lies.
+                mp_emit_event({ k: "ipk", g: self.mp_gid });
+                global.mp_recv_pickup[$ self.mp_gid] = true;
+                self.mp_gid = undefined;
+                self.items.mp_gid = undefined;
+                self.mp_land = undefined;
+            } else {
+                if !_fly { self.mp_land = undefined; }
+                cur[$ self.mp_gid] = self.items;
+            }
         }
     }
 

@@ -155,3 +155,11 @@ test('a new stack under a taken id starts fresh: the host asks again, his old pi
     g.mp_items_new_stack('x#0');
     assert.deepEqual([s.global.mp_pick_ok, s.global.mp_pick_ask, s.global.mp_items_taken, s.global.mp_recv_pickup].map((o) => Object.keys(o).length), [0, 0, 0, 0]);
 });
+
+test('a stack in the air gets the id of where it lands, one on the ground of where it lies', () => {
+    const g = load(ITEMS, { CURRENT_LOCATION_ID: 32, CURRENT_DYN_INDEX: undefined }, ['mp_item_gid']);
+    const one = { count: () => 3, get: () => ({ item_id: 228 }) };
+    const inst = { x: 1604.4, y: 620.7, final_x: 1604, final_y: 654, items: one };
+    assert.equal(g.mp_item_gid(inst, true), '32.undefined:1604:654:3:228');
+    assert.equal(g.mp_item_gid(inst), '32.undefined:1604:620:3:228');
+});
