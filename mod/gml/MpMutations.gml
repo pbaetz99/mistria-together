@@ -18,6 +18,7 @@ global.mp_animal_pose_lt   = undefined; // host clock of the last list the offse
 global.mp_animal_pose_st   = undefined;
 global.mp_animal_toys      = {}; // joiner: "tx:ty" -> toy node she has set to "in use" because the host's animal plays on it
 global.mp_animal_held      = {}; // joiner: "bx:by:idx" -> { bx, by, an } of the animals in her arms; one put down is reported to the host
+global.mp_animal_claim     = {}; // host: "bx:by:idx" -> { bx, by, idx, x, y } of his animals she holds in her arms; his copy waits off screen
 global.mp_animal_dropped   = {}; // joiner: "bx:by:idx" -> { x, y, until } a put-down animal stays where she set it until the host's list agrees
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
@@ -615,6 +616,7 @@ function mp_animal_sig(an) {
 
 #macro MP_ANIMAL_PLAYBACK_MS 240 // joiner: play the host's animals this far behind; a list may arrive up to this less the 100 ms spacing late (net jitter) before one stands still
 #macro MP_ANIMAL_DROP_MS 3000 // joiner: wait this long for the host to take over a put-down animal's spot
+#macro MP_ANIMAL_CLAIM_GRACE_MS 3000 // host: a claim needs her state to show the animal in her arms after this long
 #macro MP_ANIMAL_DROP_PX 12 // ... and call it taken over when his list is this close to it
 
 // Livestock outdoors: the host's animals walk on both screens. out.json "anp": { t: host clock of the list, p: [{ idx, bx, by, x, y, a, c }] },
@@ -640,6 +642,7 @@ function mp_animal_pose_out() {
         _rt.animal_pose_at = undefined;
         _rt.animal_pose_sig = undefined;
         _rt.animal_pose_out = undefined;
+        mp_animal_claim_release();
         return undefined;
     }
     var _now = current_time();
@@ -653,7 +656,8 @@ function mp_animal_pose_out() {
         var _stalls = _b.stable.stalls;
         for (var _si = 0; _si < _stalls.count(); _si++) {
             var _an = _stalls.get(_si);
-            if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)) { continue; }
+            if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)
+                || global.mp_animal_claim[$ string(_b.top_left_x) + ":" + string(_b.top_left_y) + ":" + string(_an.idx)] != undefined) { continue; }
             var _pose = {
                 idx: _an.idx, bx: _b.top_left_x, by: _b.top_left_y,
                 x: round(_an.instance.x * 4) / 4, y: round(_an.instance.y * 4) / 4, a: _an.animation, c: _an.cardinality,
@@ -788,6 +792,7 @@ function mp_animal_pose_read(_s) {
 }
 
 function mp_animal_note_held(_key, _bx, _by, _an) {
+    if (global.mp_animal_held[$ _key] == undefined) { mp_emit_event({ k: "ahold", btlx: _bx, btly: _by, idx: _an.idx }); } // the host decides who has it
     global.mp_animal_held[$ _key] = { bx: _bx, by: _by, an: _an };
     struct_remove(global.mp_animal_dropped, _key);
 }
@@ -808,6 +813,9 @@ function mp_animal_drop_frame() {
 
 // Host: the partner put an animal down at (x, y); it stands there on his screen too, and walks on from there.
 function mp_apply_animal_drop(_ev) {
+    if (mp_is_host() && mp_animal_ev_ok(_ev)) {
+        mp_animal_claim_drop(string(_ev.btlx) + ":" + string(_ev.btly) + ":" + string(_ev.idx), true); // she put it down: his copy is back (at its old spot if the put-down below is refused)
+    }
     if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
         || !mp_animal_pose_valid({ idx: _ev[$ "idx"], bx: _ev[$ "btlx"], by: _ev[$ "btly"], x: _ev[$ "x"], y: _ev[$ "y"], a: "x", c: _ev[$ "c"] })) { return; }
     if (_ev[$ "loc"] != LocationId.Farm || _ev[$ "di"] != undefined || !mp_npc_spot_ok(_ev.x, _ev.y)) { return; } // her put-down was on the farm, on a walkable spot
@@ -825,9 +833,91 @@ function mp_apply_animal_drop(_ev) {
     _inst.update_bark_offset();
 }
 
+// An animal event (ahold, ahans, adrop) names its animal by stable corner and idx.
+function mp_animal_ev_ok(_ev) {
+    return mp_animal_pose_valid({ idx: _ev[$ "idx"], bx: _ev[$ "btlx"], by: _ev[$ "btly"], x: 0, y: 0, a: "x", c: Cardinal.South });
+}
+
+// Host: she picked up one of his animals outside (event "ahold"). His if he holds it himself, else hers: his copy waits off screen
+// (like the game parks an animal when its holder is gone, obj_player_animal.gml) and leaves his list until her "adrop". An ask again gets the same yes.
+function mp_apply_animal_hold(_ev) {
+    if (!mp_is_host() || mp_local_only() || CURRENT_LOCATION_ID != LocationId.Farm || CURRENT_DYN_INDEX != undefined
+        || !mp_animal_ev_ok(_ev)) { return; }
+    var _an = mp_animal_find(_ev.btlx, _ev.btly, _ev.idx);
+    if (_an == undefined || _an.is_home() || _an.instance == undefined || !instance_exists(_an.instance)) { return; }
+    var _key = string(_ev.btlx) + ":" + string(_ev.btly) + ":" + string(_ev.idx);
+    var _ok = global.mp_animal_claim[$ _key] != undefined || !(ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held);
+    if (_ok && global.mp_animal_claim[$ _key] == undefined) {
+        _an.instance.pathfinding_agent.clear_all_reservations();
+        if (_an.instance.fsm.current_state_id() == AnimalState.UsingToy) { _an.instance.fsm.change_state(AnimalState.Wander); } // frees the toy
+        global.mp_animal_claim[$ _key] = { bx: _ev.btlx, by: _ev.btly, idx: _ev.idx, x: _an.instance.x, y: _an.instance.y, t: current_time() };
+    }
+    mp_emit_event({ k: "ahans", btlx: _ev.btlx, btly: _ev.btly, idx: _ev.idx, ok: _ok });
+}
+
+// Joiner: the host's "no" (he holds it): hers goes back to walking and is not reported as put down. A yes needs nothing.
+function mp_apply_animal_hold_answer(_ev) {
+    if (mp_is_host() || typeof(_ev[$ "ok"]) != "bool" || _ev.ok || !mp_animal_ev_ok(_ev)) { return; }
+    struct_remove(global.mp_animal_held, string(_ev.btlx) + ":" + string(_ev.btly) + ":" + string(_ev.idx));
+    var _an = mp_animal_find(_ev.btlx, _ev.btly, _ev.idx);
+    if (_an == undefined || _an.instance == undefined || !instance_exists(_an.instance) || ARI.held_animal_id != _an.idx) { return; }
+    _an.instance.fsm.change_state(AnimalState.Wander); // what the game's put_down does (obj_player_animal.gml)
+    ARI.held_animal_id = undefined;
+    if (instance_exists(obj_ari)) { obj_ari.par.held_animal_render_callback = undefined; }
+}
+
+// An animal in her arms is about to lose its instance (world copy, new day, sold, to daycare): its draw callback on the player would
+// call an expired instance and end the game ("expired instance", lab 12.12.2026). Let go of it first.
+function mp_animal_hold_clear() {
+    if (ARI.held_animal_id == undefined || ARI.held_animal_id == PET_ID) { return; } // the pet's instance is not destroyed by these
+    ARI.held_animal_id = undefined;
+    if (instance_exists(obj_ari)) { obj_ari.par.held_animal_render_callback = undefined; }
+}
+
+// Host: his copy of an animal she holds comes back (where it stood, unless her put-down places it), his walk runs again.
+function mp_animal_claim_drop(_key, _restore) {
+    var _c = global.mp_animal_claim[$ _key];
+    if (!is_struct(_c)) { return; }
+    struct_remove(global.mp_animal_claim, _key);
+    var _an = mp_animal_find(_c.bx, _c.by, _c.idx);
+    if (_an == undefined || _an.instance == undefined || !instance_exists(_an.instance)) { return; }
+    mp_animal_pose_unlock(_an.instance.fsm);
+    if (_restore) { _an.instance.x = _c.x; _an.instance.y = _c.y; }
+}
+
+function mp_animal_claim_release() {
+    var _keys = struct_get_names(global.mp_animal_claim);
+    for (var _i = 0; _i < array_length(_keys); _i++) { mp_animal_claim_drop(_keys[_i], true); }
+}
+
+// Host, every frame: the claimed animals stand parked and still. If he got one in his arms in the same moment, it is his and she is told no.
+function mp_animal_claim_frame() {
+    var _keys = struct_get_names(global.mp_animal_claim);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _c = global.mp_animal_claim[$ _keys[_i]];
+        var _an = mp_animal_find(_c.bx, _c.by, _c.idx);
+        if (_an == undefined || _an.instance == undefined || !instance_exists(_an.instance)) { struct_remove(global.mp_animal_claim, _keys[_i]); continue; }
+        if (ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) {
+            mp_animal_claim_drop(_keys[_i], false);
+            mp_emit_event({ k: "ahans", btlx: _c.bx, btly: _c.by, idx: _c.idx, ok: false });
+            continue;
+        }
+        if (current_time() - _c.t > MP_ANIMAL_CLAIM_GRACE_MS && (!is_struct(global.mp_partner) || global.mp_partner[$ "ah"] != _c.idx)) {
+            mp_animal_claim_drop(_keys[_i], true); // it left her arms without a put-down (world copy, sleep, menu): his again
+            continue;
+        }
+        mp_animal_pose_lock(_an.instance.fsm);
+        _an.instance.x = -room_width();
+        _an.instance.y = -room_height();
+        _an.instance.move.x = 0;
+        _an.instance.move.y = 0;
+    }
+}
+
 // Joiner, every frame (MpBoot.gml): each followed animal onto the host's walk, MP_ANIMAL_PLAYBACK_MS behind the host's clock.
 function mp_animal_pose_frame() {
     mp_animal_drop_frame();
+    mp_animal_claim_frame();
     var _keys = struct_get_names(global.mp_animal_pose_recv);
     if (array_length(_keys) == 0) { mp_animal_toys_show({}); return; }
     var _toys = {};
@@ -1152,7 +1242,7 @@ function mp_apply_player_events(state) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "cjmp", "ipq", "ipa", "csortr"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ahold", "ahans", "cjmp", "ipq", "ipa", "csortr"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -1169,6 +1259,8 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
     if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "ahold"  { mp_apply_animal_hold(ev); return false; } // she picked a livestock animal up / the host's answer
+    if ev.k == "ahans"  { mp_apply_animal_hold_answer(ev); return false; }
     if ev.k == "adrop"  { mp_apply_animal_drop(ev); return false; } // the partner put a livestock animal down (above)
     if ev.k == "wdd"    { mp_wed_on_date(ev); return false; } // the host's wedding day after a villager's proposal (MpMarriage.gml)
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either

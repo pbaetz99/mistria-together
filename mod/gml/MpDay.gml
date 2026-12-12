@@ -387,6 +387,7 @@ function mp_joiner_day_tick() {
     // joiner who was away long does not roll hundreds of days behind a loading screen.
     if global.mp_host_cal > CALENDAR.time {
         try {
+            mp_animal_hold_clear();
             with par_animal { instance_destroy(); }
             ARI.end_of_day_sequence = true;
             var _n = clamp((global.mp_host_cal - CALENDAR.time) div days(1), 1, 7); // CALENDAR.time counts seconds (Calendar.gml:36)

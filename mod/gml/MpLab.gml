@@ -807,7 +807,7 @@ function mp_lab_animal_pose() {
         adopted: global.mp_world_adopted == true,
         own_pose: is_struct(_mine) ? _mine[$ "anp"] : undefined,
         peer_pose: is_struct(_peer) ? _peer[$ "anp"] : undefined,
-        local: [], tracked: [],
+        local: [], tracked: [], claim: global.mp_animal_claim, held: struct_get_names(global.mp_animal_held), ari_held: ARI.held_animal_id,
     };
     with obj_player_animal {
         if self[$ "me"] == undefined || self.me.stable == undefined { continue; }
@@ -817,7 +817,7 @@ function mp_lab_animal_pose() {
         array_push(_out.local, {
             idx: self.me.idx, home: self.me.is_home(), x: self.x, y: self.y,
             animation: self.me.animation, cardinal: self.me.cardinality,
-            state: self.fsm.current_state_id(),
+            state: self.fsm.current_state_id(), vis: self.visible, alpha: self.image_alpha, dep: self.depth, sx: self.image_xscale,
             host_controlled: self.fsm[$ "__mp_animal_pose_original_step"] != undefined,
             ptodo: (_todo == undefined) ? -1 : _todo.count(), pnext: (_todo == undefined) ? undefined : _todo.last(),
             perr: _ag.err_response, pwait: _st[$ "wait_timer"], ppos: _st[$ "pos"],
@@ -840,6 +840,15 @@ function mp_lab_animal_pet(_idx) {
     if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
     _a.instance.pet_animal_interaction(false);
     return _a.instance.fsm.check_state_inclusive(AnimalState.Animate);
+}
+
+// Pick an animal up (1) or put it down at the player's feet (0), as its interactions do (obj_player_animal.gml pick_up, put_down; AriFsm.gml drop_animal).
+function mp_lab_animal_hold(_idx, _on) {
+    var _a = find_animal(_idx, true);
+    if _a == undefined || _a.instance == undefined || !instance_exists(_a.instance) { return "no instance"; }
+    if _on == 1 { _a.instance.fsm.change_state(AnimalState.Held); }
+    else { _a.instance.x = obj_ari.x; _a.instance.y = obj_ari.y + 8; _a.instance.put_down(); }
+    return { held: ARI.held_animal_id, state: _a.instance.fsm.current_state_id(), x: _a.instance.x, y: _a.instance.y };
 }
 
 // Ring every stable's bell (1 out, 0 in) as its menu does (obj_farm_bell.gml:56-60); the partner follows through the "bell" event.
@@ -1987,6 +1996,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_animals", mp_lab_animals, { description: "stables, animals, mangers, products" });
         mmapi_debug_register_fn("mp_lab_animal_pose", mp_lab_animal_pose, { description: "host livestock pose packet and joiner position correction" });
         mmapi_debug_register_fn("mp_lab_animal_pet", mp_lab_animal_pet, { description: "pet an animal through its instance" });
+        mmapi_debug_register_fn("mp_lab_animal_hold", mp_lab_animal_hold, { description: "pick an animal up (1) or put it down at the player (0)" });
         mmapi_debug_register_fn("mp_lab_bell", mp_lab_bell, { description: "ring the stable bells: 1 out, 0 in" });
         mmapi_debug_register_fn("mp_lab_manger_put", mp_lab_manger_put, { description: "feed into the room's manger" });
         mmapi_debug_register_fn("mp_lab_enter", mp_lab_enter, { description: "enter a stable" });

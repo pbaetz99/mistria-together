@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Tier hochheben bei der Joinerin gilt für beide (Zweig fix/5513-animal-pickup ab int/5.5.12 678512b, Version unverändert)
+
+- **Ursache:** Hoftiere draußen laufen auf dem Host (`anp`). Hob die Joinerin eines hoch, sah das nur sie; beim Host lief das Tier weiter, und der Host konnte dasselbe Tier gleichzeitig hochheben. Das Absetzen (`adrop`, 5.5.8) setzte nur die Stelle.
+- **Fix (`MpMutations.gml`):** Die Joinerin meldet das Hochheben als `ahold`. Der Host entscheidet wie bei `ipq`/`ipa`: hält er das Tier selbst, antwortet er `ahans ok:false` und sie setzt es wieder ab (ohne `adrop`). Sonst hält er einen Anspruch (`mp_animal_claim`): seine Kopie wartet außerhalb des Bildes (wie das Spiel ein Tier ohne Halter parkt), fehlt in seiner `anp`-Liste, und ein Spielzeug wird frei. Der Anspruch endet mit `adrop` (Tier steht bei beiden an der Absetzstelle), beim Wegfall der Verbindung, wenn ihr Zustand das Tier nicht mehr zeigt (neues Feld `ah` in out.json, 3 s Schonfrist) und beim Rollenwechsel; dann steht das Tier wieder an seiner alten Stelle. Hebt der Host dasselbe Tier im selben Augenblick, gewinnt er. Hält der Host ein Tier, sieht sie es wie bisher mit seiner Figur mitlaufen.
+- **Laborfund, behoben:** Verbindet sich die Joinerin neu, während sie ein Tier hält, zerstört die Weltkopie das Tier; der Zeichenaufruf am Spieler lief ins Leere („expired instance“, Spielabsturz). `mp_animal_hold_clear` lässt vorher los (Weltkopie, Tageswechsel, Tier verkauft/in die Pension, Adoption zurückgenommen).
+- Laborhilfen: `mp_lab_animal_hold` (hoch/ab), Pose-Ausgabe mit `claim`, `held`, `vis`. Neue Host-Regel gibt es nicht (keine neue Koop-Regel, nur Abgleich).
+- Prüfung: 160 Offline-Tests (neu 6 in `animalpose.test.js`, zuerst rot), gmlcheck 52, code-reviewer 2 Runden (ein HIGH: abgelehntes `adrop` ließ das Tier geparkt, behoben; danach keine CRITICAL/HIGH). Labor 7 zu zweit: Bericht `tests/lab/runs/2026-12-12-animpick-5513.md`.
 ## 12.12.2026 – Inhalt des Futterautomaten bei der Partnerin (Zweig fix/5513-feeder-lock, Version unverändert)
 
 - **Gemessen (Labor 9, rot):** Einlegen beim Host kam bei der Joinerin nicht an und umgekehrt. Der Futterautomat liegt im Kindgitter der Plattform; weder `mp_scan_grid` noch `mp_scan_storage` (`mp_node_home` findet ihn nicht) noch `csub` (nur Objekt-Ids) trugen seine Slots.
