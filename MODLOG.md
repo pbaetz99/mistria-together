@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 - PROD 1 Welle 1 nach release/1.0 gemergt, Version 1.0.0-dev (r60)
+
+- Gemergt in dieser Reihenfolge: `v6/merge-55` (`1208f55`), `v6/s17a-sitzung-udp` (`44f95b2`), `v6/s12a-steam-attrappe` (`07f0e03`), `v6/s23a-steam-gates` (`ed03fef`), `v6/beta-kanal` (`521073c`). Konflikte nur in `MODLOG.md` (beide Einträge behalten).
+- `MT_VERSION` und beide `manifest.json` auf `1.0.0-dev`; `mt_ver_newer` und `version_tuple` (Baukasten) zählen eine führende 1 als 1000; `news_for` 1.0.0-dev, der 5.5.12-Text wanderte nach `news_5_5_12`.
+- Geprüft: check-all, dotnet 843+20, 355 GML-Tests, Labor 7 inv.sh --lab --quick grün. Bericht `tests/lab/runs/2026-12-12-prod1-merge-welle1.md`. Offen: `Upkeep.Renamed()` kennt 1.0 nicht.
+
 ## 12.12.2026 - AP1 abgeschlossen: Nachmerge 5.5.11 und 5.5.12 in v6/merge-55 (Labor 7)
 
 - Merge `release/5.5` `678512b` (`328098c`): Gast-Stand nur mit Host, Rezepte und Kosmetik gemeinsam, Truhen-Sperre, Sortierkiste, Wecken und Kochen gemeinsam. Konflikte: `docs/v6/merge-55-konflikte.md` (Nachmerge).
