@@ -8,6 +8,8 @@ Nutzerwunsch: Wer Esc drückt, hält die Zeit für beide an, die andere Figur bl
 
 Einzelner Hotfix auf Nutzerwunsch („Sofort einzeln“): nur die beiden Fixes darunter (Pause des Hosts friert die Joinerin nicht ein; Warten im Titel hält Steam wach). Gast-Spielstand und Einladen im Titel kommen als 5.5.11. Offline geprüft, kein Labor für diesen Stand.
 
+Live 01:56: GitHub-Release `v5.5.10-seq24` (Latest) und Proton vor dem Host-Einspielen (Nutzerwunsch); Sicherung `~/.local/share/MistriaMultiplayer/backups/vor-5.5.10-20261212-0155`, deploy --prod, Relay-Dienst getauscht (alt `.5.5.9.bak`). Inhalt zusätzlich: Pause hält die Zeit für beide an, beide laufen (`da53b1e`).
+
 ## 12.12.2026 – Pause des Hosts friert die Joinerin nicht mehr ein (5.5.10)
 
 Nutzerwunsch (Quick Fix): „pause the game soll NICHT BEIDE freezen“. `mp_pause_wanted` gibt immer falsch zurück, die Joinerin bekommt die Menüpause des Hosts nicht mehr. Ein schon gehaltenes Flag wird weiter zurückgegeben (Tick und `mp_pause_release` unverändert). Die Uhr der Joinerin folgt weiter der des Hosts; steht sie in seinem Esc-Menü still, läuft auch bei ihr keine Zeit, sie kann sich aber bewegen. Offline grün, kein eigener Laborlauf.
