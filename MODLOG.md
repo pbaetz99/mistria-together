@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Fehlversuch-Regel im Steam-Beitritt (Zweig fix/5515-strike ab release/5.5 10e0c3d)
+
+- Wer als Steam-Gastgeber auftritt, bekam mit der Auth der Joinerin einen Online-Versuch auf den Beitrittscode und konnte danach schweigen, „voll“ melden oder auflegen, ohne dass es zählte. Jetzt zählt jedes Ende nach der Auth (`_stage == Stage.Auth` in `GiveUp`) wie ein falscher Code; drei Fehlversuche beenden wie bisher, ein bewiesener Accept löscht. Eigenes Steam weg und Abbruch durch die Spielerin laufen über `End`/`_stop`, zählen nicht.
+- „Voll“ meldet der 5.5-Host schon beim Hello (`SteamHostListener`), also vor der Auth: zählt nicht. Nur der Wettlauf (Platz zwischen Hello und Auth vergeben) meldet „voll“ nach der Auth und zählt einmal.
+- Test `AnEndAfterOurAuthCountsAsAWrongCode` (Schweigen, voll, Bye) zuerst rot, dann grün; Relay 799 + 18 grün. Version unverändert, nicht gemergt.
+
 ## 12.12.2026 – Hotfix 5.5.14: Sortierkiste verdoppelte Gegenstände (Zweig fix/5514-sortbox-dup ab release/5.5 78d2bf6)
 
 - **Ursache (im Labor belegt, rot):** Der Host verschiebt die Stapel der Sortierkiste beim `csort` der Joinerin, aber `mp_tick` rief `mp_scan_storage` in der Mine (`LocationId.Dungeon`) nicht auf. Die geänderten Slots (Sortierkiste und Zieltruhen in anderen Räumen) gingen nie als `cslot` an die Joinerin: Host 22 Rüben in der Zieltruhe, bei ihr noch 21 in der Kiste (+1), sie nahm sie heraus, 22 doppelt. Gleiches gilt für den schlafenden Host (`mp_local_only`, der Tageswechsel setzt die Signaturen zurück).
