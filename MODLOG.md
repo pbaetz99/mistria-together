@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Warten im Titel hält Steam wach (für 5.5.10)
+
+Live-Fund: Host wählt im Titel „Open my farm“ und wartet auf die Partnerin; nach 90 s meldet das Relay „The game is gone; letting go of Steam“, weil im Titel weder out.json noch mp_alive geschrieben wird (`mt_frame` läuft dort nicht, `mp_alive_tick` nur in der Welt). Fix: `mt_title_tick` schreibt `mp_alive` alle 10 s, solange eine Rolle gewählt ist oder Steam an ist. Offline 76 Tests, gmlcheck grün; Labor im Rahmen der 5.5.10-Abnahme.
+
 ## 12.12.2026 – Release 5.5.10 (Gast-Spielstand nur mit Host)
 
 Enthält feat/guest-only-559: Gast-Spielstand startet nur beim Beitritt zum passenden Host (Farm-ID, alte Stände per exaktem Farmnamen übernommen), ohne Weltkopie nach 60 s zurück zum Titel ohne Speichern, kein Alleinspielen nach Verbindungsende. Labor 7 zu zweit grün (Bericht tests/lab/runs/2026-12-12-guest559.md).
