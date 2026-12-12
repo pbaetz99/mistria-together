@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Version 5.5.12 (int/5.5.12)
+
+Enthält: gemeinsames Aufwachen und Kochzeit (`fix/5512-wake-cook`), Lampen/Kamine und Werfen/Aufheben (`fix/5512-items`), Dorfbewohner bei der Joinerin (`fix/5512-npc`), Bett lädt Energie und Leben (`fix/5512-bed-rest`), „… is cooking“ (`fix/5512-busy-label`), What's new mit OK und je verpasster Version (`fix/5512-news-chain`), Sortierkiste (`feat/5512-sort-chest`) samt Abbau-Fix, Truhen-Sperre (`fix/5512-chest-lock`), gemeinsame Freischaltungen als Host-Schalter (`feat/5512-shared-unlocks`), Relay-Absturz beim Loslassen von Steam (`fix/5512-relay-segv`). 154 GML-Tests, Relay 796+18, gmlcheck 52, check-news grün. Labor zu zweit über alles offen.
+
 ## 12.12.2026 – Relay stürzt beim Loslassen von Steam ab (SEGV), Zweig fix/5512-relay-segv ab int/5.5.12, Version unverändert
 
 Live-Befund: `mistria-relay` (5.5.10) heute fünfmal mit `status=11/SEGV` beendet (00:11, 01:33, 01:55, 01:58, 04:01), systemd startete neu.
