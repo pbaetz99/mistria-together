@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Im Bett warten lädt Energie und Leben (Zweig fix/5512-bed-rest, für 5.5.12)
+
+Nutzerwunsch: „alleine schlafen läd energie und level balken langsam auf wie in stardew“. Wer im Bett auf die Partnerin wartet, bekommt alle 2 s 2 % der maximalen Energie und des Lebens (mindestens 1), voll in unter 2 Minuten (`mp_bed_rest`, `MpDay.gml`). Direkt geschrieben statt über `set_stamina`/`set_health`, damit kein Heil-Blitz mit Ton alle 2 s; die Vitalsleiste wird mitgezogen. Test `tests/gml/bedrest.test.js`, 87 Offline-Tests, gmlcheck grün; Labor offen.
+
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
 Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).

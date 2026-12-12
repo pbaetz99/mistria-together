@@ -406,6 +406,27 @@ function mp_bed_wait_end() {
 }
 
 // Every frame: get up, or go to sleep for real once the partner is in bed too.
+#macro MP_BED_REST_FRAMES 120 // every 2 s in bed: +2 % of max energy and health, full in under 2 minutes (user 12.12.2026, like Stardew)
+
+// One rest step: 2 % of the maximum, at least 1, never above the maximum. Pure.
+function mp_bed_rest_step(_cur, _max) {
+    return min(_max, _cur + max(1, round(_max * 0.02)));
+}
+
+// Lying in bed waiting for the partner slowly refills energy and health. Written directly, not via set_stamina/set_health,
+// so no heal flash and sound every two seconds under the blanket (Ari.gml:178, :206); the vitals bar is updated the same way.
+function mp_bed_rest() {
+    var _ms = ARI.get_max_stamina(), _mh = ARI.get_max_health();
+    if ARI.stamina_current >= _ms && ARI.health_current >= _mh { return; }
+    ARI.stamina_current = max(ARI.stamina_current, mp_bed_rest_step(ARI.stamina_current, _ms));
+    ARI.health_current  = max(ARI.health_current,  mp_bed_rest_step(ARI.health_current, _mh));
+    var _menu = ANCHOR.get_menu(Menu.Vitals);
+    if _menu != undefined {
+        _menu.set_stamina(ARI.stamina_current, _ms);
+        _menu.set_health(ARI.health_current, _mh);
+    }
+}
+
 function mp_bed_wait_tick() {
     var _pzw = global.mp_partner != undefined && (global.mp_partner[$ "zw"] == true || global.mp_partner[$ "zz"] == true);
     var _was = global.mp_partner_zw;
@@ -433,6 +454,7 @@ function mp_bed_wait_tick() {
         return;
     }
     if game_paused() || MIST.is_running() || _w.f % 10 != 0 { return; }
+    if _w.seen && _w.f % MP_BED_REST_FRAMES == 0 { mp_bed_rest(); }
     if mp_partner_lets_bed_go() || CLOCK.time >= hours(25) + minutes(50) {
         var _node = _w.node;
         mp_bed_wait_end();
