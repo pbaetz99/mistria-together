@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – 5.5.15 zusammengeführt und abgenommen (Zweig int/5.5.15 ab release/5.5 10e0c3d)
+
+- Gemergt: `fix/5515-chest`, `fix/5515-strike`, `fix/5515-feeder-npc` (Konflikt nur in MODLOG), Version 5.5.15 (`bc3587b`, `news_text` mit drei Zeilen, 5.5.14 in `news_past`).
+- Review der Truhen-Folgecommits (code-reviewer und security-reviewer, Gesamtdiff): keine CRITICAL/HIGH. Behoben in `0738d04`, je mit Test: Truhe auch bei `mp_local_only()` zu (Joinerin einen Tag voraus), „stale“ auch wenn `csortr` kam und danach die Verbindung abbricht, „stale“ sperrt nicht mehr, wenn der Weltabgleich aus ist.
+- Offen aus dem Review (bestand schon vorher): Herstellen aus Truhen prüft die ausstehende Kopie nicht (`mp_hook_craft_guard`); `mt_sortbox_stale` je Truhe statt ein Flag; Antwort `bad` fehlt bei fehlendem Raster/Mine.
+- Geprüft: 202 GML-Tests, gmlcheck 52, check-names, check-news, `dotnet test` 799 + 18. Labor 9 zu zweit, Bericht `tests/lab/runs/2026-12-12-abnahme-5515.md`. Laborhelfer `mp_lab_mine_enter`.
+
 ## 12.12.2026 – Fehlversuch-Regel im Steam-Beitritt (Zweig fix/5515-strike ab release/5.5 10e0c3d)
 
 - Wer als Steam-Gastgeber auftritt, bekam mit der Auth der Joinerin einen Online-Versuch auf den Beitrittscode und konnte danach schweigen, „voll“ melden oder auflegen, ohne dass es zählte. Jetzt zählt jedes Ende nach der Auth (`_stage == Stage.Auth` in `GiveUp`) wie ein falscher Code; drei Fehlversuche beenden wie bisher, ein bewiesener Accept löscht. Eigenes Steam weg und Abbruch durch die Spielerin laufen über `End`/`_stop`, zählen nicht.
