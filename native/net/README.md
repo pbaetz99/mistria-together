@@ -309,13 +309,23 @@ Beide Header teilen sich mehrere Bausteine. Wer einen davon ändert, tut das in 
 dem Kanal (`chan.h`), Host und Joiner, Weltkopie (`mp_snap_*`), Partnerbindung (`mp_bindings`), Update (`mp_update`, Senden über
 `mp_sess_upd_*`), Absturz- und Diagnoseberichte (`mp_crash_*`, `mp_diag_*`, Partnerpakete nur beim Host gespeichert).
 `net_main.c` setzt `mpnet.h` um: ein Block aus `plat_mem_take`, ein Netz-Thread mit 10-ms-Takt, `mpnet_stop` wartet mit Frist.
-Steam ist nur Naht: `mp_sess_cfg.steam` bleibt `NULL`, bis S12 einen Transport einhängt.
+Steam (S17b): `net_main.c` holt die Steam-API über `mp_net_steam_source` (zweite Ausnahme zu Regel 4: einmal vor `mpnet_start`
+gesetzt; S12b liefert die echte, Tests und Labor die Attrappe `../shim-spike/labsteam.c`); ohne Quelle meldet Steam `steam_off`.
 
 - **Regeln aus Plan S17**: (1) Ein altes Relay hält `Global\MomiMpRelay-<sha16>` oder `Global\mt-relay-<sha16>` (sha16 = SHA-256
   des groß geschriebenen Pfads, wie `ToUpperInvariant`: Windows über `LCMapStringEx` mit invarianter Locale, also auch Umlaute);
   dann `reason:"old_relay_running"`, eine Logzeile und neuer Versuch alle 2 s (Linux: kein Mutex, immer frei). Ohne Sperre fasst
   der Stopp `remote.json` nicht an (sie gehört dem alten Relay).
   (2) Der UDP-Port ist nur gebunden, solange „Play over Steam“ aus ist; Steam an ohne Steam-Transport meldet `steam_off`.
+- **Steam-Sitzung (`sess_steam.c`, Plan S17b)**: Warten auf Einladungen bei Rolle `off` mit Steam an (`steam_waiting`/`steam_off`,
+  `steam_invite.json` wie `SteamInviteListener`, Einladungen 10 min im Speicher, nie mit Token in einer Datei), Einladen beim
+  Steam-Host (`steam_friends.json`, `steam_invite_req.json`, `steam_invite_ack.json` wie `SteamInviteHost`), Beitritt über
+  `invite` mit dem Token als erstem Schlüssel und dem Code nur als Ersatz (M2, nie umgekehrt), Partner-Pin `steam_partner.txt`
+  für beide Rollen. Liegengebliebene Dateien eines Absturzes werden beim Start des Wartens bzw. der Steam-Tür entfernt.
+- **Beitrittsrecht** (`mp_control.json` Feld `join`, AP2-Anforderung F4/B7): `code` (Standard, auch ohne Feld), `friends`,
+  `invite` (jeder andere Wert, auch das alte `partner`). Unter `invite` beantwortet die Steam-Tür nur eingeladene Freunde und die
+  gemerkte Partnerin (`mp_steam_host_rule`); die UDP-Tür öffnet nur unter `code`, sonst `error`/`invite_only`. Ein Wechsel gilt
+  ab dem nächsten Beitritt und wirft niemanden hinaus; die UDP-Tür schließt, sobald die Partnerin gegangen ist.
 - **Status**: `mp_status.json` trägt jetzt `host:"inproc"`, `version` und `reason` (`old_relay_running`, `net_stopped`), nur wenn
   eine Version gesetzt ist; das Relay schreibt die Felder nicht.
 - **Zustände**: Joiner sendet `out.json` nur bei Änderung (`mp_state_gate`, Steam höchstens alle 100 ms), Host schickt
@@ -323,15 +333,17 @@ Steam ist nur Naht: `mp_sess_cfg.steam` bleibt `NULL`, bis S12 einen Transport e
   `out.json`, das kein Zustand mit `player_id` ist, ersetzt den letzten guten nicht. Was der Ausgang nicht nimmt, geht im nächsten
   Takt erneut; ein Schreibfehler von `remote.json` wird nach 1 s wiederholt. Zeilen, die der Partner je Paket auslösen kann
   (`player_id` gewechselt oder belegt, Ausgang voll, Paket zu groß), stehen höchstens einmal je Minute im Log.
-- **Abweichungen vom Relay** (stehen in `sess.h`): kein Hello, keine Figur-Teile (`fh_in`/`fh_out`, S49/S12), keine Update-Tür
-  und kein Steam-Warten; nur IPv4 und nur Ziffernadressen (ein Hostname meldet `unreachable`); schaltet der Host Steam um,
+- **Abweichungen vom Relay** (stehen in `sess.h`): kein Hello, keine Figur-Teile (`fh_in`/`fh_out`, S49/S12), keine Update-Tür; nur IPv4 und nur Ziffernadressen (ein Hostname meldet `unreachable`); schaltet der Host Steam um,
   schließt er die andere Tür samt Partnern. Update hängt mit `pub = NULL` (aus) bis zur S14-Probe; der Rückschrittboden
   (Plan Z. 676) bleibt mit der „Sperre für S17“ offen.
 - **Prüfung**: `tests/test_session.c` (Fälle aus `RelayHostTests.cs`, `ClientLoopTests.cs`, `StateSendGate`,
   `HostSendsItsStateToAJoinerWhoHasSentNone`; eine volle Sitzung zwischen zwei Prozessen über echtes UDP auf Loopback mit
   Beitritt, Weltkopie, Zuständen, Trennen, Wiederbeitritt, falschem Code und dem Socket-Nachweis für Regel 2),
   `tests/interop_session.sh` (Mischbetrieb gegen `RelayHost` und `RelayClient`, `CNetSessionTests.cs`). Hilfsmodus:
-  `test_session --net DIR` (Netzteil auf DIR, bis `DIR/stop` existiert).
+  `test_session --net DIR` (Netzteil auf DIR, bis `DIR/stop` existiert; mit `MT_LAB_STEAM` über die Attrappe).
+  S17b: `tests/test_sess_steam.c` (drei Knoten über die Attrappe: Einladen, Annehmen, Token zuerst, Ersatzcode, Beitrittsrecht,
+  Pin, liegengebliebene Dateien, UDP-Tür je Regel), Mischbetrieb über Steam in beiden Rollen in `CNetSessionTests.cs`.
+  Laborbau: `make libmpnet_lab.so` (Attrappe statt Steam, `MT_LAB_STEAM=<dir>|<id>|<name>|<id>:<name>:<app>,...`), nie ausliefern.
 
 ## UDP-Transport (`udp_lnl.c`, `udp_rx.c`, `udp_hs.c`, `lnl_chan.c`, `lnl_ring.c`)
 

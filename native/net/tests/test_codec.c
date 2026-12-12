@@ -392,6 +392,14 @@ static void test_messages(void)
     MP_CHECK(mp_control_parse(S("{\"ip\":\"127.0.0.1\",\"mode\":\"host\",\"port\":7777.0,\"seq\":2}"), &ctl) == MP_OK);
     MP_CHECK(!strcmp(ctl.ip, "127.0.0.1") && !strcmp(ctl.mode, "host") && ctl.port == 7777 && ctl.seq == 2);
     MP_CHECK(mp_control_parse(S("{}"), &ctl) == MP_OK && !strcmp(ctl.mode, "off") && !strcmp(ctl.ip, "127.0.0.1") && ctl.port == 0);
+    /* join right (PLAN-LOBBY F4): absent or null is code, an unknown text fails closed to invite */
+    MP_CHECK(ctl.join == MP_JOIN_CODE);
+    MP_CHECK(mp_control_parse(S("{\"join\":null}"), &ctl) == MP_OK && ctl.join == MP_JOIN_CODE);
+    MP_CHECK(mp_control_parse(S("{\"join\":\"code\"}"), &ctl) == MP_OK && ctl.join == MP_JOIN_CODE);
+    MP_CHECK(mp_control_parse(S("{\"join\":\"friends\"}"), &ctl) == MP_OK && ctl.join == MP_JOIN_FRIENDS);
+    MP_CHECK(mp_control_parse(S("{\"join\":\"invite\"}"), &ctl) == MP_OK && ctl.join == MP_JOIN_INVITE);
+    MP_CHECK(mp_control_parse(S("{\"join\":\"partner\"}"), &ctl) == MP_OK && ctl.join == MP_JOIN_INVITE);
+    MP_CHECK(mp_control_parse(S("{\"join\":3}"), &ctl) == MP_OK && ctl.join == MP_JOIN_INVITE);
     static char longcode[400];
     int k = snprintf(longcode, sizeof longcode, "{\"join_code\":\"");
     memset(longcode + k, 'x', 300);

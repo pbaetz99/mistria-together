@@ -7,6 +7,16 @@
 - Tests zuerst rot: Harness `sd-calls`/`sd-slowcall` (Beenden während Aufrufen), `test_steam_flat` (Ring beim Stopp, 1252). check-all net und shim-spike, Wine, dotnet 843+20, Brücke 4/4, Fuzz 10 min, Labor 7 LD1 10/10 grün, Merge-Probe gegen S17b ohne Konflikt. code- und security-reviewer ohne CRITICAL/HIGH. Bericht `tests/lab/runs/2026-12-12-s12b.md` mit Ablaufzettel Abend B.
 - Offen: echtes Steam (Abend B), Windows nur unter Wine.
 
+## 12.12.2026 - S17b Sitzung über Steam (Zweig v6/s17b-sitzung-steam, Labor 10, nicht gemergt)
+
+- Netzteil im Spiel kann jetzt über Steam: Steam-Tür beim Host, Warten auf Einladungen (`steam_waiting`/`steam_off`), Einladen über `steam_friends.json`/`steam_invite_req.json`/`steam_invite_ack.json`, Annehmen mit `invite`. Dateiformate wie im Relay (`SteamInviteHost`, `SteamInviteListener`), neuer Teil `native/net/sess_steam.c`.
+- Beitrittsrecht über das Feld `join` in `mp_control.json`: `code` (Standard), `friends`, `invite` (auch das alte `partner`). Unter `invite` antwortet die Steam-Tür nur Eingeladenen und der gemerkten Partnerin (`mp_steam_host_rule`); die UDP-Tür öffnet nur bei `code`, sonst `invite_only`. Wechsel gilt beim nächsten Beitritt.
+- REGEL M2 bleibt: bei einer Einladung ist das Token der erste Schlüssel, der Join-Code nur Ersatz.
+- Mod: Statustexte für altes Relay, gestopptes und fehlendes Netzteil („Koop-Teil fehlt“) und `invite_only`; Laborhilfen `mp_lab_invite`, `mp_lab_accept`.
+- Geprüft: `test_sess_steam` 131 (zuerst rot), check-all, Mischbetrieb C/C# über die Attrappe in beiden Rollen, dotnet 843, 355 GML-Tests, Labor 10 zu zweit (Beitritt, Trennen, Einladen, Annehmen, Wiederbeitritt). code-reviewer und security-reviewer ohne CRITICAL/HIGH. Bericht `tests/lab/runs/2026-12-12-s17b.md`.
+- REGEL Labor Netzteil im Spiel: vor jedem Start `shim.starting` und `net.running` löschen (`lab.sh stop` zählt als frühes Ende) und ein altes `mp_control.json` mit Port 7777 ersetzen.
+- Offen: Host-Einladung von der Titel-Warteseite, Einladungs-Popup beim Gast im Spiel, Lobby-Werte und Standard für `join`, echtes Steam (S12b).
+
 ## 12.12.2026 - PROD 1 Welle 1 nach release/1.0 gemergt, Version 1.0.0-dev (r60)
 
 - Gemergt in dieser Reihenfolge: `v6/merge-55` (`1208f55`), `v6/s17a-sitzung-udp` (`44f95b2`), `v6/s12a-steam-attrappe` (`07f0e03`), `v6/s23a-steam-gates` (`ed03fef`), `v6/beta-kanal` (`521073c`). Konflikte nur in `MODLOG.md` (beide Einträge behalten).

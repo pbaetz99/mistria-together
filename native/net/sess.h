@@ -8,8 +8,11 @@
  * Differences from the relay, on purpose:
  * - Rule 2 of plan step S17: the UDP listener is bound only while "Play over Steam" is off. A host whose Steam box changes
  *   switches doors with all its peers (the relay kept its UDP peers when only the Steam box moved).
- * - No hello packet (the relay only logs it), no figure parts (kind 6 is dropped; S49 flow, open for S12/S17b), no update door,
- *   no Steam invitation wait: those need the Steam transport (S12), which plugs in as cfg.steam.
+ * - No hello packet (the relay only logs it), no figure parts (kind 6 is dropped; S49 flow, open), no update door.
+ * - Steam (S17b, sess_steam.c): the invitation wait (SteamInviteListener), the host's friends list and invitations
+ *   (SteamInviteHost) and the partner pin (SteamPartnerPin) over cfg.steam_api, with the same files as the relay. New: the join
+ *   right "join" of mp_control.json (PLAN-LOBBY F4/B7): invite lets in only invited friends and the pinned partner over Steam,
+ *   and keeps the UDP door shut (no identity there but the code); friends and code are what the relay did, UDP only with code.
  * - The host's players packet is the checked state bytes put together, not System.Text.Json output: same content, other bytes
  *   (plan section 2, "Host-Umschlag").
  * - States are compared by length and SHA-256 instead of by text (StateSendGate), so no copy of the last text is kept.
@@ -26,6 +29,7 @@
 #include "guard.h"
 #include "session.h"
 #include "snapshot.h"
+#include "steam.h"
 #include "update.h"
 
 #define MP_SESS_DEFAULT_PORT   7777        /* Program.DefaultPort of the relay */
@@ -36,6 +40,13 @@
 #define MP_SESS_EVENTS_PER_TICK 4096u      /* events taken from one transport per tick: a 64 MiB world is ~75 000 pieces */
 #define MP_SESS_LOG_GAP_MS     60000u      /* a log line a peer can cause per packet: at most once a minute */
 #define MP_SESS_OFFER_RETRY_MS 1000u       /* remote.json could not be written (MP_E_IO): the next try */
+#define MP_SESS_INVITES        8u          /* InviteStore.Keep: invitations a guest holds at once */
+#define MP_SESS_FRIENDS_LIST   30u         /* SteamInviteHost.MaxFriends: rows of steam_friends.json */
+#define MP_SESS_WAIT_POLL_MS   100u        /* SteamInviteListener.PumpMs */
+#define MP_SESS_LIST_EVERY_MS  15000u      /* SteamInviteHost.ListEveryMs */
+#define MP_SESS_REQ_EVERY_MS   250u        /* SteamInviteHost.RequestEveryMs */
+#define MP_SESS_REQ_GRACE_MS   1000u       /* SteamInviteHost.UnreadableGraceMs */
+#define MP_SESS_REQ_MAX        512u        /* SteamInviteHost.MaxRequestBytes */
 
 /* StateSendGate: a state goes out only when it changed and min_gap ms passed since the last one that went. */
 typedef struct mp_state_gate {
@@ -51,7 +62,8 @@ typedef struct mp_sess_cfg {
     mp_files *files;             /* mp_status.json and the snapshot files */
     mp_ch *ch;                   /* the mod's channel */
     mp_transport *udp;           /* the UDP transport (udp_lnl.h), its guard is the session's */
-    mp_transport *steam;         /* NULL until S12: a Steam host or join reports steam_off */
+    mp_transport *steam;         /* the Steam transport (steam.h) over steam_api; NULL: a Steam host or join reports steam_off */
+    const mp_steam_api *steam_api;   /* the same API the Steam transport uses, for the wait and the invitations; NULL with steam */
     mp_update *upd;              /* NULL: no update exchange; its env.send/bound/busy must be mp_sess_upd_* with ctx = the session */
     mp_crash_rep *crash;         /* NULL: no own crash reports */
     mp_diag *diag;               /* NULL: no own diag reports */
@@ -102,8 +114,22 @@ typedef struct mp_sess {
     uint8_t  remote_sent, remote_sha[32];
     uint32_t remote_sent_len;
     uint64_t offer_retry_at;               /* no write of remote.json before this (after MP_E_IO) */
-    size_t   key_len;
-    char     key[MP_SESS_KEY_MAX + 1];     /* the join code proof key: wiped at every start and in mp_sess_wipe */
+    size_t   key_len, spare_len;
+    char     key[MP_SESS_KEY_MAX + 1];     /* the join code proof key, or an invitation's token key: wiped at every start and in mp_sess_wipe */
+    char     spare[MP_SESS_KEY_MAX + 1];   /* an invited join: the code key, tried after the token key (never the other way round, M2) */
+    /* Steam (sess_steam.c) */
+    int      join_rule, waits, launch_seen;   /* MP_JOIN_* of the last control; role off waiting for invitations */
+    uint64_t pin;                          /* the partner who joined last over Steam (steam_partner.txt); never logged, never to GML */
+    const char *wait_detail;               /* steam_waiting or steam_off while waiting */
+    uint64_t wait_at;
+    int64_t  inv_last, inv_shown;          /* guest: the last invitation number, the one in steam_invite.json (0: none) */
+    struct { int64_t seq; uint64_t host, expires; uint8_t has_token; char token[MP_INVITE_TOKEN_CHARS + 1]; } inv[MP_SESS_INVITES];
+    int64_t  fr_rev;                       /* host: steam_friends.json */
+    uint32_t fr_n;
+    uint8_t  fr_has, fr_sha[32];
+    uint64_t fr_at, req_at, req_bad_since, fr_ids[MP_SESS_FRIENDS_LIST];
+    mp_steam_friend friends[MP_STEAM_FRIENDS_MAX];
+    char     fbuf[12288];                  /* steam_friends.json and the other small files */
     uint32_t own_len, remote_len;
     uint8_t  own[MP_MAX_JSON_BYTES];       /* this side's newest state, kept: the channel hands a message out once */
     uint8_t  state[MP_MAX_JSON_BYTES];     /* host: the joiner's state */
@@ -122,6 +148,30 @@ unsigned mp_sess_socks(mp_sess *s, plat_sock *out, unsigned cap);
 void mp_sess_stop(mp_sess *s);
 /* Secrets out of memory: key, mp_auto, the last control parsed. Call after mp_sess_stop. */
 void mp_sess_wipe(mp_sess *s);
+
+/* sess_steam.c, for session.c only */
+void mp_sess_pin_load(mp_sess *s);
+/* the last Steam partner, both roles (the relay pins on the joiner's side only): a joiner asks her first, a host under
+ * "invite" lets her in without a token. One file for both roles: a host who later joins asks her last guest first (one round). */
+void mp_sess_pin_save(mp_sess *s, uint64_t id);
+void mp_sess_wait_tick(mp_sess *s);        /* role off with the Steam box: invitations from friends */
+void mp_sess_wait_end(mp_sess *s);         /* the wait ends: the shown invitation file goes */
+/* the invitation the game answers (mp_control.json "invite") while it has not run out: host and token, else 0 */
+/* session.c: RelayProtocol.KeyFor of a usable code into key (MP_SESS_KEY_MAX + 1); 0 = not usable */
+int  mp_sess_make_key(char *key, size_t *len, const char *code);
+/* sess_steam.c: the join's keys into s->key/s->spare (M2: an invitation's token first, the code only as spare, never the other
+ * way round) and s->target.steam_id of an invitation; 0 = no join, status and log already written */
+int  mp_sess_join_keys(mp_sess *s, const mp_auto_act *act);
+int  mp_sess_invite_take(mp_sess *s, int64_t seq, uint64_t *host, char token[MP_INVITE_TOKEN_CHARS + 1], int *has_token);
+void mp_sess_host_invites_tick(mp_sess *s);   /* host with the Steam door open: friends list, invitation requests */
+void mp_sess_host_invites_stop(mp_sess *s);   /* door closed: the three files go */
+
+/* net_main.c: where the Steam API comes from. S12b sets the one over the game's flat API (mp_host.steam_sym); the tests and the
+ * lab build (-DMP_LAB_STEAM, ../shim-spike/labsteam.c) set the lab double. Called by mpnet_start; NULL means no Steam
+ * transport (a Steam host or join reports steam_off). Set it before mpnet_start. */
+struct mp_host;
+typedef const mp_steam_api *(*mp_net_steam_src)(const struct mp_host *host);
+void mp_net_steam_source(mp_net_steam_src src);
 
 /* The update module's env callbacks (ctx = the session). */
 int  mp_sess_upd_send(void *ctx, const uint8_t *pkt, size_t len);

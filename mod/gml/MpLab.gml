@@ -285,6 +285,21 @@ function mp_lab_legacy() {
 }
 
 // Set the multiplayer role like the menu does (off/host/join).
+// S17b, lab only: the host invites row _i of steam_friends.json (what a click in the Invite popup does).
+function mp_lab_invite(_i) {
+    mp_invite_open();
+    mp_invite_pick(string(_i));
+    return __mt_runtime()[$ "inv_wait"] ?? "no list";
+}
+
+// S17b, lab only: the guest says yes to the invitation shown now (what the Join button of the invitation popup does).
+function mp_lab_accept() {
+    var _f = try_read_json_file(mp_dir() + "/steam_invite.json", undefined, false);
+    if (!is_struct(_f)) { return "no invitation"; }
+    mp_invite_accept(_f.seq);
+    return _f.seq;
+}
+
 function mp_lab_role(_r) {
     mt_set_role(_r);
     return mt_role();
@@ -707,7 +722,7 @@ function mp_lab_title_poll() {
     file_delete(_f); // before the parse: a broken file must not throw again every second
     var _c = json_parse(_txt);
     var _op  = string(_c[$ "op"]);
-    var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? ""));
+    var _res = (_op == "dump") ? "dump" : ((_op == "role") ? mp_lab_role(string(_c[$ "a"])) : ((_op == "accept") ? mp_lab_accept() : mp_lab_lobby_do(_op, _c[$ "a"] ?? "", _c[$ "b"] ?? "")));
     save_text_file(mp_dir() + "/lab_title_out.json", json_stringify({ op: _op, result: _res, role: mt_role(), title: global[$ "mp_lobby_title"],
         peer: mp_lab_brief(global[$ "mp_title_peer"]), nofilter: global[$ "mp_lab_nofilter"], noblock: global[$ "mp_lab_noblock"] }));
 }
@@ -2657,6 +2672,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_fill_farm", mp_lab_fill_farm, { description: "load-test farm: chests, sown crops, ground stacks around the player (chests, crops, items, radius in tiles)" });
         mmapi_debug_register_fn("mp_lab_role", mp_lab_role, { description: "set off/host/join" });
         mmapi_debug_register_fn("mp_lab_guest", mp_lab_guest, { description: "guest save: world copy in / host seen (60 s wait of mt_guest_off_tick)" });
+        mmapi_debug_register_fn("mp_lab_invite", mp_lab_invite, { description: "invite row i of the Steam friends list" });
+        mmapi_debug_register_fn("mp_lab_accept", mp_lab_accept, { description: "join the invitation shown now" });
         mmapi_debug_register_fn("mp_lab_partner_give", mp_lab_partner_give, { description: "give toolbar slot item to the partner" });
         mmapi_debug_register_fn("mp_lab_partner_kiss", mp_lab_partner_kiss, { description: "kiss the partner" });
         mmapi_debug_register_fn("mp_lab_marriage", mp_lab_marriage, { description: "bond, questions, ring, scroll" });

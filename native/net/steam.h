@@ -62,6 +62,7 @@ typedef struct mp_steam_stats {
     uint32_t received, strangers;             /* messages taken; from someone who is not a friend (dropped) */
     uint32_t too_big, ignored;                /* longer than the transport takes; not understood or out of turn */
     uint32_t guard_drops, pending_full;       /* Hellos not answered: the guard said no / every pending slot is taken */
+    uint32_t uninvited;                       /* Hellos not answered: invited players only, and this friend is not one */
     uint32_t send_full[MP_SEND_CLASSES];      /* send() calls answered MP_E_FULL */
     uint32_t steam_full, steam_failed;        /* Steam answered LimitExceeded / failed (message dropped) */
     uint32_t peers, pending;
@@ -74,6 +75,11 @@ size_t mp_steam_mem_bytes(const mp_steam_cfg *cfg);
  * MP_OK, MP_E_ARG, MP_E_FULL (memory too small). */
 int    mp_steam_init(mp_transport *t, void *mem, size_t mem_size, const mp_steam_cfg *cfg);
 void   mp_steam_stats_get(const mp_transport *t, mp_steam_stats *out);
+
+/* Host, after listen and whenever the rule changes (join right, PLAN-LOBBY F4/B7): with invite_only a Hello is answered only for
+ * a friend with a valid invitation token or for partner (the one who joined last; 0 = none); anyone else gets no answer, like a
+ * locked-out sender. Takes effect at the next Hello, nobody connected is dropped. MP_OK, MP_E_ARG. */
+int    mp_steam_host_rule(mp_transport *t, int invite_only, uint64_t partner);
 
 /* Joiner, before connect: the partner who proved the code last time (asked first, 0 = none) and a second key for the same
  * host (an invited guest's join code: tried once when the host refuses the token key). spare stays the caller's until stop,

@@ -1,0 +1,21 @@
+[pid 1543103] net[1] [NET] lab Steam double up (no real Steam)
+[pid 1543103] net[1] [NET] Net part 1.0.0-dev started (file channel).
+[pid 1543103] net[1] [CRASH] An own crash report from before the restart is still unsent; holding it.
+[pid 1543103] net[1] [DIAG] own report game_warn: [17 | 6:00am]  WARN assets/gml/scripts/GameplaySystems/Locations/Taxi.gml:257 -- Could not find any transition. Dropping player at the center of the room...
+[pid 1543103] net[1] [HOST] Listening on :7787 (Steam)
+[pid 1543103] net[1] steam: waiting for friends over Steam
+[pid 1543103] net[1] steam: invited Guest to the farm
+[pid 1543103] net[2] steam: turned away Guest: wrong join code
+[pid 1543103] net[1] [HOST] + steam:Guest
+[pid 1543103] net[1] [CRASH] partner crash report saved: partner-20261212-150116.json
+[pid 1543103] net[1] [DIAG] partner report game_warn: [FD | 6:30am]  WARN assets/gml/scripts/GameplaySystems/Locations/Taxi.gml:257 -- Could not find any transition. Dropping player at the center of the room...
+[pid 1543103] net[1] [HOST] Snapshot request came within 5 s of the last one; dropped for now, served once the gap has passed.
+[pid 1543103] net[3] [HOST] The game did not write a snapshot within 20 s; the partner gets no world this time.
+[pid 1543103] net[1] [HOST] Snapshot request came within 5 s of the last one; dropped for now, served once the gap has passed.
+[pid 1543103] net[1] [DIAG] own report hitch: frame avg 18.7 ms/5 s (usual 16.7), max 362 ms; tick avg 7343 us, max 354382 us; top f_all 324/1600 us, t_tick 437/860 us
+[pid 1543103] net[1] [DIAG] own report tick: frame avg 18.6 ms/5 s (usual 16.7), max 362 ms; tick avg 7288 us, max 354382 us; top f_all 304/1168 us, t_tick 440/972 us
+[pid 1543103] net[1] [HOST] The joiner disconnected (closed).
+[pid 1543103] net[1] steam: invited Guest to the farm
+[pid 1543103] net[1] [HOST] + steam:Guest
+[pid 1543103] net[1] [DIAG] partner report hitch: frame avg 19.6 ms/5 s (usual 16.7), max 370.1 ms; tick avg 782 us, max 3116 us; top f_all 550/2420 us, t_tick 708/935 us
+[pid 1543103] net[1] [DIAG] partner report frame: frame avg 23.9 ms/5 s (usual 16.7), max 555 ms; tick avg 1074 us, max 5279 us; top f_all 953/2432 us, t_tick 1452/1800 us
