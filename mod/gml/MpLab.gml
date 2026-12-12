@@ -1011,6 +1011,32 @@ function mp_lab_npc_put(_name, _dx, _dy) {
     return "put";
 }
 
+// Glide check in this room's real grid (5.5.15): with no argument the first pair of free spots 60..200 px apart with a collideable cell
+// between them (searched along the rows), else the pair given. Returns the pair, the solid cells on the straight way, and what
+// mp_npc_glide_free and mp_npc_glide say about it.
+function mp_lab_glide_probe(_x0, _y0, _x1, _y1) {
+    var _solid = function(_x, _y) { var _n = GRID.try_node_index_for_room_position(_x, _y); return _n == undefined || GRID.node_collideable[_n]; };
+    var _cnt = function(_ax, _ay, _bx, _by) {
+        var _k = 0, _n = ceil(point_distance(_ax, _ay, _bx, _by) / 4);
+        for (var _i = 1; _i < _n; _i++) { if GRID.node_collideable[GRID.try_node_index_for_room_position(lerp(_ax, _bx, _i / _n), lerp(_ay, _by, _i / _n)) ?? 0] { _k++; } }
+        return _k;
+    };
+    if _x0 == undefined {
+        for (var _cy = 4; _cy < GRID.dims.y - 4 && _x0 == undefined; _cy += 2) {
+            for (var _cx = 4; _cx < GRID.dims.x - 30 && _x0 == undefined; _cx += 2) {
+                if _solid(_cx * 8 + 4, _cy * 8 + 4) { continue; }
+                for (var _w = 8; _w <= 24; _w += 2) {
+                    var _bx = (_cx + _w) * 8 + 4, _by = _cy * 8 + 4;
+                    if !_solid(_bx, _by) && _cnt(_cx * 8 + 4, _cy * 8 + 4, _bx, _by) > 0 { _x0 = _cx * 8 + 4; _y0 = _cy * 8 + 4; _x1 = _bx; _y1 = _by; break; }
+                }
+            }
+        }
+        if _x0 == undefined { return "no pair"; }
+    }
+    var _d = point_distance(_x0, _y0, _x1, _y1);
+    return { a: [_x0, _y0], b: [_x1, _y1], d: _d, a_solid: _solid(_x0, _y0), b_solid: _solid(_x1, _y1), solid_on_way: _cnt(_x0, _y0, _x1, _y1), free: mp_npc_glide_free(_x0, _y0, _x1, _y1, _d), step: mp_npc_glide(_x0, _y0, _x1, _y1), room: CURRENT_LOCATION_ID };
+}
+
 // Give NPC _name one _item, refused like the give interaction once today's gift is used (par_NPC.gml:1275).
 function mp_lab_gift(_name, _item) {
     var _n = NPCS[string_to_npc_id(_name)];
@@ -2022,6 +2048,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
         mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
         mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
+        mmapi_debug_register_fn("mp_lab_glide_probe", mp_lab_glide_probe, { description: "glide check in this room: a pair with a wall between, or the given pair" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npc_off", mp_lab_npc_off, { description: "npc sync: switch it off like after repeated errors, returns nsy" });

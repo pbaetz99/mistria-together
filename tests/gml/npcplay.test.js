@@ -88,7 +88,7 @@ test('end of following starts the brain\'s walk from the data spot: walked dista
 
 // A villager of hers that stands elsewhere than the host's when following starts glides there instead of jumping.
 const GLIDE = { MP_NPC_GLIDE_PX: 4, MP_NPC_GLIDE_MAX_PX: 240, point_distance: (a, b, c, d) => Math.hypot(c - a, d - b), ceil: Math.ceil, lerp: (a, b, t) => a + (b - a) * t,
-    GRID: { try_node_index_for_room_position: () => 0 } };
+    GRID: { try_node_index_for_room_position: () => 0, node_collideable: [] } };
 
 test('glide: a gap of one frame\'s walk is exact, a larger one is crossed in steps', () => {
     const w = load(FILE, GLIDE, ['mp_npc_glide', 'mp_npc_glide_free']);
@@ -128,9 +128,52 @@ test('grace: a walking villager keeps its own way longest, otherwise the host in
 // 5.5.13: the way to the host's spot must be free; a wall (or any spot off the grid) on it means no sliding through, the villager is set at once as before.
 test('glide: a blocked way is not slid along, the villager is set at once', () => {
     const wall = (x) => (x >= 48 && x <= 56) ? undefined : 0;
-    const w = load(FILE, { ...GLIDE, GRID: { try_node_index_for_room_position: wall } }, ['mp_npc_glide', 'mp_npc_glide_free']);
+    const w = load(FILE, { ...GLIDE, GRID: { try_node_index_for_room_position: wall, node_collideable: [] } }, ['mp_npc_glide', 'mp_npc_glide_free']);
     assert.deepEqual(plain(w.mp_npc_glide(0, 0, 100, 0)), [100, 0]);
     assert.deepEqual(plain(w.mp_npc_glide(0, 0, 40, 0)), [4, 0]); // the same room side: still glides
+});
+
+// 5.5.15 (lab 10, 12.12.2026: Hemlock slid 230 px through 15 solid samples of the inn): the way must be free of collideable cells too,
+// as the game's own check_collision sees it (Collision.gml:12-16). The cells of its own spot and of the host's spot (a chair, a counter) are no wall.
+const CELLS = { try_node_index_for_room_position: (x) => Math.floor(x / 8) };
+const solidAt = (...cells) => { const c = []; for (const i of cells) { c[i] = true; } return c; };
+
+test('glide: a collideable cell on the way (a wall, furniture) is no way to slide along, the villager is set at once', () => {
+    const w = load(FILE, { ...GLIDE, GRID: { ...CELLS, node_collideable: solidAt(6) } }, ['mp_npc_glide', 'mp_npc_glide_free']);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 100, 0)), [100, 0]);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 40, 0)), [4, 0]); // the wall is not on this way: still glides
+});
+
+test('glide: the cell it stands in and the cell of the host\'s spot do not block (a villager that sits on a chair)', () => {
+    const w = load(FILE, { ...GLIDE, GRID: { ...CELLS, node_collideable: solidAt(0, 12) } }, ['mp_npc_glide', 'mp_npc_glide_free']);
+    assert.deepEqual(plain(w.mp_npc_glide(2, 0, 98, 0)), [6, 0]);
+});
+
+test('glide: a way that was free at the start is not asked again while the host\'s spot moves on', () => {
+    const w = load(FILE, { ...GLIDE, GRID: { ...CELLS, node_collideable: solidAt(6) } }, ['mp_npc_glide', 'mp_npc_glide_free']);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 100, 0, true)), [4, 0]);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 100, 0, false)), [100, 0]);
+});
+
+test('glide step: the way is asked at the first frame only, a corner turned later does not end the glide in a jump', () => {
+    const w = load(FILE, { ...GLIDE, GRID: { ...CELLS, node_collideable: solidAt() } }, ['mp_npc_glide_step', 'mp_npc_glide', 'mp_npc_glide_free']);
+    const f = { gl: true, glf: false, ax: 0, ay: 0 };
+    assert.deepEqual(plain(w.mp_npc_glide_step(f, { x: 100, y: 0 })), [4, 0]);
+    assert.equal(f.glf, true);
+    w.GRID.node_collideable[6] = true; // the host's villager went round a corner: the straight way is blocked now
+    f.ax = 4;
+    assert.deepEqual(plain(w.mp_npc_glide_step(f, { x: 100, y: 0 })), [8, 0]);
+    assert.equal(f.gl, true);
+});
+
+test('glide step: a blocked way at the first frame arrives at once and ends the glide; arriving ends it too', () => {
+    const w = load(FILE, { ...GLIDE, GRID: { ...CELLS, node_collideable: solidAt(6) } }, ['mp_npc_glide_step', 'mp_npc_glide', 'mp_npc_glide_free']);
+    const f = { gl: true, glf: false, ax: 0, ay: 0 };
+    assert.deepEqual(plain(w.mp_npc_glide_step(f, { x: 100, y: 0 })), [100, 0]);
+    assert.equal(f.gl, false);
+    const g = { gl: true, glf: true, ax: 98, ay: 0 };
+    assert.deepEqual(plain(w.mp_npc_glide_step(g, { x: 100, y: 0 })), [100, 0]);
+    assert.equal(g.gl, false);
 });
 
 test('glide: edge cases, exactly one step and exactly the limit', () => {

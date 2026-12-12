@@ -1,0 +1,15 @@
+Labor 9 (Port 7786), Mod = fnpc5515 (release/5.5 10e0c3d), Relay bin5513. Spiele neu aufgesetzt, Scheune (large_barn 100:52:1107), Futterautomat.
+
+FALL 1 (Tageswechsel)
+Start: Futterautomat 0:hayx12, 1:quality_hayx4 (beide gleich), Manger 0, keine Tiere.
+V1 a in Mine (loc 1), b auf Farm, a laesst die Uhr auf 1:55 springen, beide kippen um, Tag fertig (3 Tage durchgelaufen, weil mein e-Takt weiterlief):
+   danach Manger a=12, b=12; Futterautomat a=b=["1:quality_hayx4"] (12 Heu in den Manger gewandert, bei beiden gleich).
+Tagsueber (2 Kuehe adoptiert, a in Mine, b in der Scheune, 120 s): Manger a=10, b=10 (beide gleich, eat true/true), Futterautomat nicht angefasst (der Automat fuellt nur in Stable.on_new_day den Manger).
+V2 a in Mine, b in der Scheune, Tageswechsel: Manger a=b=12 (+2), Futterautomat a=b=["1:quality_hayx2"] (quality 4->2).
+
+FALL 2 (Trennung bei offenem Futterautomaten, b = Joinerin, Relay b mit kill beendet)
+ b oeffnet: a sieht Anspruch "45.0:0:0" (bis now+13 s, wiederholt).
+ t=0 Relay b weg; t=4 b: mine "" (Anspruch weg, Menue bleibt offen); t=6 a: partner=false -> a darf oeffnen; Anspruch bei a stirbt von selbst (Ablauf 11 s nach Verlust).
+ Offline: a oeffnet (Labor "open"), a setzt Slot 5, b setzt Slot 4 (anderer Slot), Relay b neu: nach 3 s beide ["1:quality_hayx2","4:hayx3","5:deluxe_hayx2"] gleich, b's Menue ist zu (beide offen: Joinerin schliesst), a hat Anspruch.
+ Gleicher Slot offline (a Slot 2 hay x1, b Slot 2 quality_hay x6), Relay b neu: a=["...2:quality_hayx6"], b=["...2:hayx1"] -> VERTAUSCHT und bleibt so (25 s beobachtet) = ROT: Zustand laeuft auseinander.
+ Gegenprobe mit chest5515 bd04899 (git archive, nur gelesen): gleiche Abfolge -> a=b=["1:quality_hayx2","2:quality_hayx6"] nach 4 s, b's Menue zu. Dort behoben (Welt-Kopie bei Rueckkehr).
