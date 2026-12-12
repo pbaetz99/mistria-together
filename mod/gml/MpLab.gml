@@ -1843,6 +1843,9 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_farm", mp_lab_farm, { description: "go to the farm" });
         mmapi_debug_register_fn("mp_lab_items", mp_lab_items, { description: "loose items in the room" });
         mmapi_debug_register_fn("mp_lab_take_item", mp_lab_take_item, { description: "step onto the first loose item" });
+        mmapi_debug_register_fn("mp_lab_stacks", mp_lab_stacks, { description: "loose stacks with place, id, count and the time" });
+        mmapi_debug_register_fn("mp_lab_throw", mp_lab_throw, { description: "throw n of an item from slot 0 facing dir" });
+        mmapi_debug_register_fn("mp_lab_lamps", mp_lab_lamps, { description: "switchable objects here; i >= 0 switches the i-th" });
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
         mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
         mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
