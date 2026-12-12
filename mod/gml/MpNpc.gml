@@ -579,7 +579,7 @@ function mp_npc_join_tick(_st, _p) {
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
             _w.since = -1;
-            _w.sig = mp_npc_state_sig(_i);
+            if _st.fol[_i] == undefined { _w.sig = mp_npc_state_sig(_i); } // not R7a: that one only takes the state, the place itself comes when the following ends
             _st.n_adopt++;
             mp_pf_add("nd", 1);
         }
