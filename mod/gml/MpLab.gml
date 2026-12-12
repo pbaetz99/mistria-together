@@ -2017,3 +2017,17 @@ function mp_lab_chest_icon(_cx, _cy, _ic) {
     _n.chest_icon = (_ic < 0) ? undefined : _ic;
     return _n.chest_icon ?? -1;
 }
+
+// Every player chest of the save: room, interior, cell, icon (-1 none), sort mark and content.
+function mp_lab_chests() {
+    var _out = [];
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _n = STORAGE_NODES.get(_i);
+        if !mp_chests_is_chest(_n.prototype) { continue; }
+        var _h = mp_node_home(_n);
+        if _h == undefined { continue; }
+        var _k = mt_sorter_key(_h.loc, _h[$ "di"], _n.top_left_x, _n.top_left_y);
+        array_push(_out, { k: _k, ic: _n[$ "chest_icon"] ?? -1, sb: global.mt_sortbox[$ _k] == "1", inv: mp_lab_inv(_n.inventory) });
+    }
+    return _out;
+}
