@@ -232,8 +232,8 @@ int mp_msg_encode(uint8_t *dst, size_t cap, const mp_msg *m)
 
 /* ---- mp_control.json ---- */
 
-enum { C_MODE, C_IP, C_JOIN_CODE, C_PORT, C_SEQ, C_STEAM, C_INVITE, C_N };
-static const char *const ctl_fields[C_N] = { "mode", "ip", "join_code", "port", "seq", "steam", "invite" };
+enum { C_MODE, C_IP, C_JOIN_CODE, C_PORT, C_SEQ, C_STEAM, C_INVITE, C_JOIN, C_N };
+static const char *const ctl_fields[C_N] = { "mode", "ip", "join_code", "port", "seq", "steam", "invite", "join" };
 
 /* mode and ip: a string, or the default for absent or null; any other type makes C# throw */
 static int rd_text(const uint8_t *p, const mp_json_val *v, char *dst, size_t cap, const char *def)
@@ -273,5 +273,8 @@ int mp_control_parse(const uint8_t *json, size_t n, mp_control *out)
     if (mp_json_trunc(json, &f[C_INVITE], INT64_MIN, INT64_MAX, &v) == MP_OK && v > 0)
         c->invite = v;
     c->steam = f[C_STEAM].type == MP_JSON_TRUE || mp_json_nonzero(json, &f[C_STEAM]);
+    if (f[C_JOIN].type != MP_JSON_NONE && f[C_JOIN].type != MP_JSON_NULL)
+        c->join = mp_json_str_eq(json, &f[C_JOIN], "code") ? MP_JOIN_CODE
+                : mp_json_str_eq(json, &f[C_JOIN], "friends") ? MP_JOIN_FRIENDS : MP_JOIN_INVITE;
     return MP_OK;
 }

@@ -94,7 +94,11 @@ typedef struct mp_control {
     int64_t seq;
     int steam;              /* true or a non-zero number */
     int64_t invite;         /* > 0, or 0 for none */
+    int join;               /* MP_JOIN_*: who may join this host (PLAN-LOBBY F4); the relay never read it */
 } mp_control;
+
+/* "join": absent or null is code (a mod from before the rule); "code", "friends"; any other text is invite (fail closed) */
+enum { MP_JOIN_CODE = 0, MP_JOIN_FRIENDS, MP_JOIN_INVITE };
 
 /* MP_OK, or MP_E_FORMAT where C# throws (not an object, mode or ip neither string nor null), MP_E_LIMIT for a text longer than
  * its field above and MP_E_FORMAT for one holding U+0000 (C# would take both; the mod never writes them). Duplicate keys: the

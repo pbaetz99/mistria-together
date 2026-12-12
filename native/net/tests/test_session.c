@@ -4,12 +4,14 @@
  * processes of this binary (--net DIR: the net part via mpnet_start over real UDP on loopback) with this process playing both
  * games through the files. Linux only (fork, /proc). Modes:
  *   test_session                 every case
- *   test_session --net DIR       the net part on DIR until DIR/stop exists (the C# mixed test, CNetSessionTests, uses it) */
+ *   test_session --net DIR       the net part on DIR until DIR/stop exists (the C# mixed test, CNetSessionTests, uses it); with
+ *                                MT_LAB_STEAM set (../../shim-spike/labsteam.c) its Steam is the lab double */
 #define _GNU_SOURCE
 #include "../mpnet.h"
 #include "../sess.h"
 #include "mp_test.h"
 #include "t_os.h"
+#include "../../shim-spike/labsteam.c"
 #include <dirent.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -773,6 +775,8 @@ static int run_net(const char *dir)
     h.steam_sym = no_sym, h.steam_enter = no_enter, h.steam_leave = no_leave, h.cb_take = no_cb;
     h.log.sink = sink, h.log.ctx = (void *)dir, h.log.min_level = MP_LOG_INFO;
     h.data_dir = dir;
+    if (getenv("MT_LAB_STEAM"))
+        mp_net_steam_source(mp_lab_steam);
     int r = mpnet_start(&h);
     if (r != MP_OK) {
         fprintf(stderr, "mpnet_start: %d\n", r);

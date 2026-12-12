@@ -9,8 +9,9 @@
  * LOCK_RETRY_MS, so a relay in its guard state (S44: it read shim_state and let go) does not hold it up.
  *
  * The update module is hooked in with no key (env.pub = NULL: nothing is fetched or offered) until the live probe of S14 is
- * green (README "Update im Spiel"); the install step is not hooked in (README "Sperre für S17"). The Steam transport (S12)
- * plugs in as mp_sess_cfg.steam; until then a Steam host or join reports steam_off.
+ * green (README "Update im Spiel"); the install step is not hooked in (README "Sperre für S17"). The Steam transport (steam.c)
+ * runs over the API mp_net_steam_source names (S12b: the game's flat API; tests and lab: the lab double); without one a Steam
+ * host or join reports steam_off.
  *
  * README rule 4 has one exception here: g_net, the pointer mpnet_stop needs (the export has no context argument). */
 #include "mpnet.h"
@@ -40,7 +41,7 @@ typedef struct mp_net {
     mp_ch ch;
     union { mp_file_ch f; mp_mem_ch m; } chs;
     mp_guard guard;
-    mp_transport udp;
+    mp_transport udp, steam;
     mp_report_env rep;
     mp_diag_env denv;
     mp_update upd;
@@ -56,6 +57,15 @@ typedef struct mp_net {
 } mp_net;
 
 static mp_net *g_net;
+
+#ifdef MP_LAB_STEAM
+const mp_steam_api *mp_lab_steam(const mp_host *host);   /* ../shim-spike/labsteam.c, lab build only */
+static mp_net_steam_src g_steam_src = mp_lab_steam;
+#else
+static mp_net_steam_src g_steam_src;   /* second exception to README rule 4: set once before mpnet_start */
+#endif
+
+void mp_net_steam_source(mp_net_steam_src src) { g_steam_src = src; }
 
 /* the OS user name as the home path shows it ("/home/<u>/", "\Users\<u>\"): what crash and diag reports remove (I8);
  * shortcut: taken from the data folder, not asked of the OS; a folder outside the home leaves it empty (home rules still apply) */
@@ -259,6 +269,18 @@ MPNET_EXPORT int mpnet_start(const mp_host *host)
     void *mem = um ? plat_mem_take(um) : NULL;
     if (!mem || mp_udp_init(&n->udp, mem, um, &uc) != MP_OK)
         return MP_E_FULL;
+    const mp_steam_api *api = g_steam_src ? g_steam_src(host) : NULL;
+    if (api) {
+        mp_steam_cfg stc;
+        mp_steam_cfg_default(&stc);
+        stc.log = &host->log;
+        stc.api = api;
+        stc.guard = &n->guard;
+        size_t sm = mp_steam_mem_bytes(&stc);
+        void *smem = sm ? plat_mem_take(sm) : NULL;
+        if (!smem || mp_steam_init(&n->steam, smem, sm, &stc) != MP_OK)
+            api = NULL;   /* co-op over the network still works; Steam reports steam_off */
+    }
     start_modules(n, host);
     mp_sess_cfg sc;
     memset(&sc, 0, sizeof sc);
@@ -266,6 +288,8 @@ MPNET_EXPORT int mpnet_start(const mp_host *host)
     sc.files = &n->files;
     sc.ch = &n->ch;
     sc.udp = &n->udp;
+    sc.steam = api ? &n->steam : NULL;
+    sc.steam_api = api;
     sc.upd = n->has_upd ? &n->upd : NULL;
     sc.crash = n->has_crash ? &n->crash : NULL;
     sc.diag = n->has_diag ? &n->diag : NULL;

@@ -74,8 +74,9 @@ static int ieq(const char *a, size_t n, const char *lit)
     return 1;
 }
 
-/* RelayProtocol.IsUsableCode and KeyFor: shortcut: Trim() of ASCII white space only, upgrade if a code with other space shows up */
-static int make_key(mp_sess *s, const char *code)
+/* RelayProtocol.IsUsableCode and KeyFor into key (MP_SESS_KEY_MAX + 1) and *len; 0 = not a usable code.
+ * shortcut: Trim() of ASCII white space only, upgrade if a code with other space shows up */
+static int make_key(char *key, size_t *len, const char *code)
 {
     size_t a = 0, b = strlen(code);
     while (a < b && is_space(code[a]))
@@ -84,10 +85,10 @@ static int make_key(mp_sess *s, const char *code)
         b--;
     if (b == a || ieq(code + a, b - a, CONNECTION_KEY))
         return 0;
-    memcpy(s->key, CONNECTION_KEY "/", 8);
-    memcpy(s->key + 8, code + a, b - a);
-    s->key_len = 8 + (b - a);
-    s->key[s->key_len] = 0;
+    memcpy(key, CONNECTION_KEY "/", 8);
+    memcpy(key + 8, code + a, b - a);
+    *len = 8 + (b - a);
+    key[*len] = 0;
     return 1;
 }
 
@@ -282,6 +283,8 @@ static void close_door(mp_sess *s)
 {
     if (s->t)
         s->t->ops->stop(s->t);
+    if (s->role == MP_SESS_HOST)
+        mp_sess_host_invites_stop(s);
     for (unsigned i = 0; i < MP_MAX_REMOTE_PEERS; i++)
         if (s->peer[i].used)
             host_drop_peer(s, &s->peer[i]);
@@ -303,8 +306,12 @@ static void end_session(mp_sess *s)
     s->alive = 0;
     s->detail = NULL;
     s->host_has = 0;   /* a new host session takes its own state anew from own[] */
+    if (s->waits)
+        mp_sess_wait_end(s);
+    s->waits = 0;
     crypto_wipe(s->key, sizeof s->key);
-    s->key_len = 0;
+    crypto_wipe(s->spare, sizeof s->spare);
+    s->key_len = s->spare_len = 0;
 }
 
 static void host_take_own(mp_sess *s, const uint8_t *src, uint32_t len);
@@ -318,6 +325,13 @@ static void host_open(mp_sess *s, int32_t port)
         mp_logf(LOG(s), MP_LOG_INFO, "[HOST] Play over Steam is on, but there is no Steam here; the farm is not open.");
         host_refresh(s);
         s->alive = 1;
+        return;
+    }
+    if (!s->steam && s->join_rule != MP_JOIN_CODE) {
+        /* the UDP door knows nobody but by the code: under "invite" or "friends" it stays shut (AP2 point 3) */
+        mp_logf(LOG(s), MP_LOG_INFO, "[HOST] Only invited players or friends may join; that needs Play over Steam. The farm is not open on the network.");
+        status(s, "error", "host", 0, "invite_only");
+        s->alive = 1;   /* a rule change to "code" opens it */
         return;
     }
     mp_transport *t = s->steam ? s->cfg.steam : s->cfg.udp;
@@ -334,6 +348,8 @@ static void host_open(mp_sess *s, int32_t port)
         return;
     }
     t->ops->set_room(t, 1);
+    if (s->steam)
+        (void)mp_steam_host_rule(t, s->join_rule == MP_JOIN_INVITE, s->pin);
     s->t = t;
     s->alive = 1;
     host_refresh(s);
@@ -342,35 +358,69 @@ static void host_open(mp_sess *s, int32_t port)
 
 static void join_attempt(mp_sess *s);
 
+/* the keys of a join: an invitation's token first and the code as spare (SteamSetup.Client with spareKey), never the other way
+ * round (M2: only the long token may fail without a strike); else the code. 0 with the status set: no join */
+static int join_keys(mp_sess *s, const mp_auto_act *act)
+{
+    char tok[MP_INVITE_TOKEN_CHARS + 1];
+    int has_tok = 0;
+    if (act->want.invite > 0) {
+        if (!mp_sess_invite_take(s, act->want.invite, &s->target.steam_id, tok, &has_tok)) {
+            /* ten minutes passed or the game was restarted: say so instead of a join to nobody in particular */
+            mp_logf(LOG(s), MP_LOG_ERROR, "[STEAM] That invitation ran out before the join started.");
+            status(s, "error", "join", 0, "invite_expired");
+            return 0;
+        }
+        if (has_tok) {
+            s->key_len = mp_invite_key_for(s->key, tok);
+            crypto_wipe(tok, sizeof tok);
+            if (!make_key(s->spare, &s->spare_len, act->want.code))
+                s->spare_len = 0;
+            return 1;
+        }
+    }
+    if (make_key(s->key, &s->key_len, act->want.code))
+        return 1;
+    /* no code means anyone who can reach the port could join: do not connect at all */
+    mp_logf(LOG(s), MP_LOG_ERROR, "[CLIENT] No join code set; set an invite code in the Co-op menu.");
+    status(s, "error", "join", 0, "code_needed");
+    return 0;
+}
+
 static void start(mp_sess *s, const mp_auto_act *act)
 {
     end_session(s);
     status(s, act->state, act->role, 0, NULL);
     s->steam = act->steam;
     if (act->want.mode == MP_AUTO_OFF) {
-        s->alive = 1;   /* idle: the Steam invitation wait (waits) needs the Steam transport (S12) */
-        return;
-    }
-    const char *role = act->want.mode == MP_AUTO_HOST ? "host" : "join";
-    if (!make_key(s, act->want.code)) {
-        /* no code means anyone who can reach the port could join: do not listen or connect at all */
-        mp_logf(LOG(s), MP_LOG_ERROR, "[%s] No join code set; set an invite code in the Co-op menu.", act->want.mode == MP_AUTO_HOST ? "HOST" : "CLIENT");
-        status(s, "error", role, 0, "code_needed");
+        s->alive = 1;
+        s->waits = act->want.waits;   /* the invitation wait runs in mp_sess_wait_tick */
         return;
     }
     if (act->want.mode == MP_AUTO_HOST) {
+        if (!make_key(s->key, &s->key_len, act->want.code)) {
+            /* no code means anyone who can reach the port could join: do not listen at all */
+            mp_logf(LOG(s), MP_LOG_ERROR, "[HOST] No join code set; set an invite code in the Co-op menu.");
+            status(s, "error", "host", 0, "code_needed");
+            return;
+        }
         s->role = MP_SESS_HOST;
+        mp_sess_pin_load(s);
         host_open(s, act->want.port);
         host_take_own(s, s->own, s->own_len);
         return;
     }
+    memset(&s->target, 0, sizeof s->target);
+    if (!join_keys(s, act))
+        return;
     s->role = MP_SESS_JOIN;
     s->alive = 1;
     s->retry_ms = MP_SESS_RETRY_MIN_MS;
     s->retry_at = s->now;
-    memset(&s->target, 0, sizeof s->target);
-    int steam = strcmp(act->want.where, MP_AUTO_STEAM_ADDR) == 0;
+    int steam = act->want.invite > 0 || strcmp(act->want.where, MP_AUTO_STEAM_ADDR) == 0;   /* an invitation came over Steam */
     s->t = steam ? s->cfg.steam : s->cfg.udp;
+    if (steam)
+        mp_sess_pin_load(s);
     if (steam && !s->t) {
         status(s, "error", "join", 0, "steam_off");
         s->alive = 0;
@@ -397,6 +447,21 @@ static void start(mp_sess *s, const mp_auto_act *act)
     join_attempt(s);
 }
 
+/* The join right changed or a peer left: it takes effect at the next join, nobody is put out (AP2 point 1). */
+static void host_rule_apply(mp_sess *s)
+{
+    if (s->role != MP_SESS_HOST || s->steam)
+        return;
+    if (s->t && s->join_rule != MP_JOIN_CODE) {
+        if (host_peers(s))
+            s->t->ops->set_room(s->t, 0);   /* the one inside stays; the door shuts when she leaves */
+        else
+            close_door(s), host_open(s, s->autom.running.port);
+    } else if (!s->t && s->alive && s->join_rule == MP_JOIN_CODE) {
+        host_open(s, s->autom.running.port);   /* it was shut by the rule */
+    }
+}
+
 /* ---------- the control (mp_control.json) ---------- */
 
 static void on_control(mp_sess *s, const uint8_t *raw, size_t n)
@@ -411,6 +476,8 @@ static void on_control(mp_sess *s, const uint8_t *raw, size_t n)
         return;
     }
     int what = mp_auto_step(&s->autom, &c, s->alive, &act);
+    int rule_moved = c.join != s->join_rule;
+    s->join_rule = c.join;
     crypto_wipe(&c, sizeof c);
     if (what == MP_AUTO_START) {
         start(s, &act);
@@ -419,6 +486,10 @@ static void on_control(mp_sess *s, const uint8_t *raw, size_t n)
         close_door(s);
         s->steam = act.steam;
         host_open(s, act.want.port);
+    } else if (rule_moved && s->role == MP_SESS_HOST) {
+        if (s->t && s->t == s->cfg.steam)
+            (void)mp_steam_host_rule(s->t, s->join_rule == MP_JOIN_INVITE, s->pin);
+        host_rule_apply(s);
     }
     crypto_wipe(&act, sizeof act);
 }
@@ -479,6 +550,8 @@ static void host_connected(mp_sess *s, const mp_tr_event *ev)
     mp_update_session_start(s->cfg.upd);
     host_refresh(s);
     mp_logf(LOG(s), MP_LOG_INFO, "[HOST] + %s", label);
+    if (s->t->kind == MP_TR_STEAM)
+        mp_sess_pin_save(s, ev->peer_id);   /* the partner a later "invite" lets in without a token */
 }
 
 static void host_state(mp_sess *s, mp_sess_peer *p, const uint8_t *json, uint32_t len, const mp_msg *m)
@@ -556,6 +629,7 @@ static void host_event(mp_sess *s, const mp_tr_event *ev)
         if (s->t)
             s->t->ops->set_room(s->t, 1);
         host_refresh(s);
+        host_rule_apply(s);
         mp_logf(LOG(s), MP_LOG_INFO, "[HOST] The joiner disconnected (%s).", why_key(ev->why, s->t) ? why_key(ev->why, s->t) : "closed");
     } else if (ev->type == MP_EV_STATUS) {
         s->detail = ev->why == MP_WHY_LOCAL ? NULL : why_key(ev->why, s->t);
@@ -565,6 +639,7 @@ static void host_event(mp_sess *s, const mp_tr_event *ev)
 
 static void host_tick(mp_sess *s)
 {
+    mp_sess_host_invites_tick(s);
     mp_snap_tx_tick(&s->tx);
     push_all(s, 1);
     if (s->host_remote_due && s->host_has) {
@@ -578,6 +653,8 @@ static void host_tick(mp_sess *s)
 
 static void join_attempt(mp_sess *s)
 {
+    if (s->t->kind == MP_TR_STEAM)   /* the transport forgets them at every stop */
+        (void)mp_steam_join_opts(s->t, s->pin, s->spare_len ? s->spare : NULL, s->spare_len);
     int r = s->target.addr.family || s->t->kind == MP_TR_STEAM ? s->t->ops->connect(s->t, &s->target, s->key, s->key_len) : MP_E_FORMAT;
     if (r == MP_OK) {
         s->trying = 1;
@@ -597,6 +674,8 @@ static void join_connected(mp_sess *s, const mp_tr_event *ev)
     s->retry_ms = MP_SESS_RETRY_MIN_MS;
     status(s, "connected", "join", 1, NULL);
     mp_logf(LOG(s), MP_LOG_INFO, "[CLIENT] Connected!");
+    if (s->t->kind == MP_TR_STEAM)
+        mp_sess_pin_save(s, ev->peer_id);
     s->state_sent = 0;
     s->own_due = 1;   /* the gate is new: the newest state goes again */
     mp_state_gate_init(&s->own_gate, s->t->throttles_states ? MP_SESS_STEAM_GAP_MS : 0);
@@ -769,6 +848,8 @@ void mp_sess_tick(mp_sess *s, uint64_t now_ms)
         host_tick(s);
     else if (s->role == MP_SESS_JOIN)
         join_tick(s);
+    else if (s->waits)
+        mp_sess_wait_tick(s);
     if (s->cfg.upd)
         mp_update_tick(s->cfg.upd);
     if (s->cfg.crash)
@@ -791,6 +872,9 @@ void mp_sess_stop(mp_sess *s)
 void mp_sess_wipe(mp_sess *s)
 {
     crypto_wipe(s->key, sizeof s->key);
+    crypto_wipe(s->spare, sizeof s->spare);
+    crypto_wipe(s->inv, sizeof s->inv);   /* invitation tokens */
+    s->spare_len = 0;
     crypto_wipe(&s->autom, sizeof s->autom);
     s->key_len = 0;
 }

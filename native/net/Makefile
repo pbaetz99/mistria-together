@@ -63,6 +63,11 @@ $(foreach f,prod asan tsan fuzz,$(eval $(call FLAVOR,$(f))))
 libmpnet.so: $(B)/prod/libnet.a
 	$(CC) -shared -pthread -Wl,--no-undefined $(LDHARD) -o $@ -Wl,--whole-archive $< -Wl,--no-whole-archive
 
+# LAB ONLY (S17b): the net part with the lab Steam double (../shim-spike/labsteam.c, set up by MT_LAB_STEAM) for two lab games
+# over the shim; never shipped. net_main.c is built again with -DMP_LAB_STEAM, the archive's copy is then not pulled in.
+libmpnet_lab.so: $(B)/prod/libnet.a net_main.c ../shim-spike/labsteam.c ../shim-spike/labfake_msgs.c $(HDR)
+	$(CC) $(CF_prod) $(WARN) -DMP_LAB_STEAM -shared -pthread -Wl,--no-undefined $(LDHARD) -o $@ net_main.c ../shim-spike/labsteam.c $<
+
 $(B)/fuzz/fz/%: fuzz/%.c $(B)/fuzz/libnet.a $(HDR)
 	@mkdir -p $(@D) && $(CC) $(DBG) $(WARN) $(ASAN) -fsanitize=fuzzer $< $(B)/fuzz/libnet.a -o $@
 
