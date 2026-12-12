@@ -445,7 +445,9 @@ function mt_sorter_claim_tick() {
     if (_mine != undefined && _mine.n != _n) {
         // Our last slot edits go out before the release: a hot tick takes chest signatures only every MP_GRID_HOT_SIG_FRAMES, so
         // the partner could open the chest on stale slots and overwrite ours (MpChests.gml chest lock).
-        if (!mp_local_only() && CURRENT_LOCATION_ID != LocationId.Dungeon && CURRENT_LOCATION_ID == _mine.loc) { mp_grid_flush(); }
+        if (!mp_local_only() && CURRENT_LOCATION_ID != LocationId.Dungeon && CURRENT_LOCATION_ID == _mine.loc && CURRENT_DYN_INDEX == _mine.di) {
+            try { mp_grid_flush(); } catch (_fe) { show_debug_message("[MT] chest flush failed: " + string(_fe)); } // the release must still go out
+        }
         mt_sorter_claim_ev(_mine, false);
         global.mt_claim_mine = undefined;
         _mine = undefined;
@@ -526,7 +528,7 @@ function mt_label_tick() {
 function mt_sorter_tick() {
     mt_sorter_attach();
     mt_sorter_claim_tick();
-    mp_chest_lock_tick(); // MpChests.gml
+    try { mp_chest_lock_tick(); } catch (_le) { show_debug_message("[MT] chest lock failed: " + string(_le)); } // MpChests.gml; must not stop the sort chest
     mt_sortbox_tick(); // after the claim: her "cuse" off goes out before her "csort"
     mt_sortbox_icon_tick();
     mt_sorter_glow_tick();
