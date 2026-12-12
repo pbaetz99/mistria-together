@@ -266,7 +266,7 @@ static void host_hello(st_state *st, uint64_t from, const st_link *l, const uint
         st->stats.guard_drops++;
         return;
     }
-    if (!l && !st->room) {
+    if (!l && (!st->room || live_count(st) >= MP_MAX_REMOTE_PEERS)) {   /* before the Auth: "full" after it is a strike (M2) */
         reject(st, from, MP_REJECT_SESSION_FULL);
         return;
     }
@@ -470,12 +470,13 @@ static void joiner_end(st_state *st, int why, int final, int bye)
 static void joiner_give_up(st_state *st, int why)
 {
     control(st, st->j.id, MP_STEAM_BYE);
-    if (why == MP_WHY_WRONG_CODE && st->spare && !st->j.on_spare) {   /* same host, the other key; not marked as tried */
+    /* same host, the other key; not marked as tried. Free only while the first key is the long invite token, never the code (M2) */
+    if (why == MP_WHY_WRONG_CODE && st->spare && !st->j.on_spare) {
         st->j.on_spare = 1;
     } else {
         if (rank(why) > rank(st->j.best))
             st->j.best = (uint8_t)why;
-        if (why == MP_WHY_WRONG_CODE)
+        if (why == MP_WHY_WRONG_CODE || st->j.stage == J_AUTH)   /* our Auth was one guess at the code: any end now counts */
             mp_tally_record(&st->tally, st->j.id);
         if (st->j.ntried < ST_TRIED)
             st->j.tried[st->j.ntried++] = st->j.id;

@@ -546,6 +546,70 @@ static long raw_next(fnode *me, uint64_t from, uint8_t *buf, uint32_t cap)
     return 0;
 }
 
+/* Security M2: a friend who got our Auth (one guess at the code) and then stays silent, says "full" or hangs up
+ * is counted like a wrong code; three such attempts and the joiner stops asking them */
+static void ends_after_auth_count_as_misses(void)
+{
+    for (int how = 0; how < 3; how++) {
+        net_reset();
+        fnode *M = add(1, "M", GAME), *J = add(2, "J", GAME);
+        befriend(M, J);
+        end j;
+        open_end(&j, J, 0);
+        for (unsigned k = 1; k <= 3; k++) {
+            uint8_t buf[600], ch[MP_HS_CHALLENGE_BYTES], rnd[MP_HS_HOST_RANDOM_BYTES] = { 3 };
+            mp_hs_host hs;
+            static mp_srp_work w;
+            while (raw_next(M, 2, buf, sizeof buf))   /* the joiner's Bye of the last attempt */
+                ;
+            join(&j, 0, KEY);
+            run(&j, NULL, 20);
+            MP_CHECK(raw_next(M, 2, buf, sizeof buf) == MP_HS_HELLO_BYTES);
+            MP_CHECK(mp_hs_host_start(&hs, &w, KEY, strlen(KEY), 2, 1, buf, MP_HS_HELLO_BYTES, rnd, ch) == MP_OK);
+            f_send(M, 2, ch, sizeof ch);
+            run(&j, NULL, 20);
+            MP_CHECK(raw_next(M, 2, buf, sizeof buf) == MP_HS_AUTH_BYTES);
+            uint8_t full[2] = { MP_STEAM_REJECT, MP_REJECT_SESSION_FULL }, bye[1] = { MP_STEAM_BYE };
+            if (how == 1)
+                f_send(M, 2, full, sizeof full);
+            else if (how == 2)
+                f_send(M, 2, bye, sizeof bye);
+            run(&j, NULL, MP_STEAM_CONNECT_TIMEOUT_MS + 1000);   /* how 0: silence until the timeout */
+            MP_CHECK(j.nclosed == k && j.nconn == 0 && j.final == (k == 3));
+        }
+        close_end(&j);
+    }
+}
+
+/* a real host whose one place is taken says "full" at Hello, before the Auth, so a friend with the right code is not locked out */
+static void full_host_refuses_before_the_auth(void)
+{
+    net_reset();
+    fnode *H = add(1, "Host", GAME), *A = add(2, "A", GAME), *B = add(3, "B", GAME);
+    befriend(H, A);
+    befriend(H, B);
+    end h, a, b;
+    host_up(&h, H, 1);   /* the session left room at 1 */
+    open_end(&a, A, 0);
+    join(&a, 1, KEY);
+    run(&h, &a, 300);
+    MP_CHECK(h.nconn == 1 && a.nconn == 1);
+    open_end(&b, B, 0);
+    for (unsigned k = 1; k <= 3; k++) {
+        join(&b, 1, KEY);
+        for (unsigned t = 0; t < 1000; t += 10) {
+            clock_ms += 10;
+            drain(&h);
+            drain(&a);
+            drain(&b);
+        }
+        MP_CHECK(b.nclosed == k && b.nconn == 0 && b.why == MP_WHY_SESSION_FULL && b.final == 0);
+    }
+    close_end(&a);
+    close_end(&b);
+    close_end(&h);
+}
+
 static void strangers_replays_and_early_data(void)
 {
     net_reset();
@@ -1201,6 +1265,8 @@ int main(int argc, char **argv)
     friends_are_tried_in_turn();
     no_partner_and_explicit_partner();
     steam_off();
+    ends_after_auth_count_as_misses();
+    full_host_refuses_before_the_auth();
     strangers_replays_and_early_data();
     full_buffer_and_stall();
     invitation_with_token();

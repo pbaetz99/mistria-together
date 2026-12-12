@@ -53,7 +53,7 @@ uint32_t mp_guard_senders(const mp_guard *g);
 #define MP_TALLY_MAX   3u
 typedef struct mp_tally { uint64_t host[MP_TALLY_SLOTS]; uint8_t count[MP_TALLY_SLOTS]; } mp_tally;   /* count 0 = free */
 void mp_tally_init(mp_tally *t);
-int  mp_tally_record(mp_tally *t, uint64_t host);     /* counts one more refusal; 1 once the host reached MP_TALLY_MAX */
+int  mp_tally_record(mp_tally *t, uint64_t host);     /* counts one more refusal (Steam: any end after our Auth); 1 once the host reached MP_TALLY_MAX */
 int  mp_tally_blocked(const mp_tally *t, uint64_t host);
 void mp_tally_clear(mp_tally *t, uint64_t host);
 
