@@ -44,3 +44,33 @@ nicht berührt.
 
 `feat/guest-only-559` (Gast-Stand nur mit Host) ist nicht Vorfahr von `release/5.5` 6c6efa7, also nicht live. Der Fahrplan nennt es als
 5.5.10-Verhalten; es kommt mit dem Nachmerge, sobald es auf `release/5.5` liegt.
+
+# Nachmerge `release/5.5` (678512b, 5.5.11 und 5.5.12) in `v6/merge-55` (10ed7ae), 12.12.2026
+
+Merge-Basis `6c6efa7` (der erste Merge). 87 Commits, 9 Dateien mit zusammen 13 Konfliktstellen, dazu 4 Folgestellen. Regeln wie oben (R1–R4).
+`MpSorter.gml` (Sortierer aus `feat/p1-sorter`, auf 5.5 angepasst) kommt als neue Datei; `release/1.0` hat keinen Sortierer, also kein
+doppelter Port (R4).
+
+| Datei | Gewählt | Grund |
+|---|---|---|
+| `MODLOG.md` | beide | Einträge beider Linien |
+| `mod/fiddle/mt_locale/eng.toml` | beide | Zeilen `row_scene_solo`, `row_chat`, `row_chat_send` (v6) und `row_share_unlocks` (5.5.12); doppelte `row_chests_anywhere`/`row_ext_test` entfernt (TOML lehnt doppelte Schlüssel ab, `check-news` brach ab) |
+| `mod/gml/MpLab.gml` (1) | beide | Laborhelfer beider Linien (Figur, Karte aus v6; Sortierkiste, Truhen, Lampen, Wurf, Freischaltungen aus 5.5) |
+| `mod/gml/MpManager.gml` (2) | v6 + `mp_wake_ready()` | Signatur: v6 ohne `mp_chests_rule_out` (R2), dazu `mp_wake_ready()` (5.5.12, gemeinsam aufwachen). Feld `shu` entfällt wie `cha` (R2, siehe Folgestellen) |
+| `mod/gml/MpMenu.gml` (3) | v6, Beidatei beide | Konfiguration über `mt_rules_from_config` (R2) statt eigener Schlüssel `chests_anywhere`/`share_unlocks`; `mt_modsave_data`: Notspeicher und Figur-Beidatei (v6) und `host`/`wid` des Gast-Stands (5.5.11, R1) |
+| `mod/gml/MpMutations.gml` (2) | beide | Ereignisliste je Person: `chat` (v6) und `cjmp`, `ipq`, `ipa`, `csortr` (5.5.12); Handler `chat` (v6) und `cuse`, `clabel`, `csbox`, `csortr` (5.5.12) |
+| `mod/gml/MpSaves.gml` (1) | 5.5 | `mt_saves_newest_guest(_wid, _name, _host)`: Gast-Stand nur mit dem Hof des Hosts (5.5.11, R1). Der temporäre Stand aus v6 (S49) wählt jetzt der Aufrufer in `MpTitle.gml` |
+| `mod/gml/MpTitle.gml` (1) | gemischt | Joinerin: erst ihr temporärer Stand dieses Hofs (`_f.fht`, v6 S49, R2), sonst der Gast-Stand dieses Hofs nach Farm-ID, Hofname und Host (5.5.11, R1), sonst New Game |
+| `mod/gml/MpWorld.gml` (1) | beide | Weltkopie: Figur der Joinerin (v6 S49) und Truhennamen (`mt_sorter_snapshot_build`, 5.5.12) |
+
+## Folgestellen ohne Konfliktmarker
+
+| Datei | Änderung | Grund |
+|---|---|---|
+| `mod/gml/MpLobby.gml` | neue Regel `unlocks` (`def`/`hdef` an, Konfigurationsschlüssel `share_unlocks`) | R2 und `plans/prod1-host-einstellungen.md` 1.1: „Share recipes and cosmetics“ ist eine Lobby-Regel wie `chests`. Verhalten wie 5.5.12: Standard an, die Joinerin folgt dem Host, ein Host ohne Regel zählt als an. Die Zwei-Werte-Form `own`/`shared` aus dem Plan bleibt für H1/H3 |
+| `mod/gml/MpMenu.gml` | `mt_rule_share_unlocks`/`mt_toggle_share_unlocks` über `mt_rule("unlocks")`/`mt_rule_set` | wie `mt_rule_chests_anywhere` |
+| `mod/gml/MpUnlocks.gml` | `mp_unl_rule` und `mp_unl_rule_out` entfallen | ersetzt durch die Regel; `shu` steht nicht mehr in `out.json` |
+| `tests/gml/lobby*.test.js`, `tests/gml/unlocks.test.js` | erwartete Regeln mit `unlocks: true`, ein Fall `share_unlocks: false`; der Test von `mp_unl_rule` entfällt | neue Regel |
+
+Bewusst ohne Schalter: Truhen-Sperre (5.5.12, `cuse`-Ansprüche). `plans/prod1-host-einstellungen.md` 1.2 führt sie als fest, weil Abschalten
+Gegenstände verdoppelt. Gemeinsam aufwachen und Kochzeit für beide ebenso (1.2).

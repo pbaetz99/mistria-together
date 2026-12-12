@@ -254,6 +254,10 @@ Unterscheiden lassen sich die Phasen mit `fsm.current_state_id()`, `fsm.current_
 - **R7 Kein Zeitplanwechsel unter einem gefolgten Bewohner.** Unterschiede bei Name oder `ar` werden gemerkt und erst bei
   `unfollow` oder `WEG` angewandt, wie das Spiel `swap_schedule_request` aufschiebt (behebt L-N6). Solange gefolgt wird, bestimmt
   ohnehin die Host-Probe die Position.
+  Nachtrag 12.12.2026 (5.5.12, R7a): Ein gefolgter Bewohner übernimmt Name und `ar` des Hosts sofort als Zustand
+  (`schedule_reload`, kein Platz, keine Aktion), auch wenn der Host-Bewohner noch läuft. Sein Gehirn ist gesperrt und ohne Weg
+  (R10). Vorher wurde der gemerkte Unterschied im Moment des Loslassens als Drop und Platzieren quer durch den Raum angewandt
+  (Labor 10: 40 bis 487 px Sprung). Gehaltene Bewohner bleiben bei R7.
 - **R8 Die Gehirn-Sperre ist kein Schutz, die Datenposition schon.** Mit R4 ist die Datenposition eines gefolgten Bewohners immer
   begehbar und im Raum. Startet das Gehirn trotz Sperre (G10, L-N5), ist der Weg gültig; `follow_one` setzt im nächsten Bild zurück.
   Zusätzlich beim Folgen `activity_handler.reset()` einmal beim Beginn (G8, L-N7).

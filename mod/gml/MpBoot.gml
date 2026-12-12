@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "5.5.10"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "5.5.12"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -54,6 +54,7 @@ function mt_frame() {
     if (_rt[$ "prof"] != undefined) { mp_prof_add("frame_dt", _dt_us); }
     if (_rt[$ "clkp"] != undefined) { mp_lab_clk_frame(_rt.clkp, _dt_us); }
     if (global[$ "mp_lab_rec"] != undefined) { mp_lab_rec_frame(); }
+    try { mt_sorter_tick(); } catch (_se) { show_debug_message("[MT] sorter tick failed: " + string(_se)); } // chest sorter, labels, search (MpSorter.gml): Solo too
     try { mp_chests_tick(); } catch (_ce) { show_debug_message("[MT] chests tick failed: " + string(_ce)); } // chests anywhere (MpChests.gml): Solo too, before the role check; an error must never stop the sync below
     mp_job_done("f_chests", _t); _t = get_timer();
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
@@ -73,7 +74,8 @@ function mt_frame() {
     try { mp_pause_tick(); } catch (_pe) { show_debug_message("[MT] pause tick failed: " + string(_pe)); try { mp_pause_release(); } catch (_pe2) {} } // the host's Esc menu pauses her too (MpPause.gml); also with the role off, to give the flag back
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
-    if (mt_role() == "off") { mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
+    mt_guest_off_tick(); // a guest save outside a join session (Solo, Host, version lock) goes to the title (MpTitle.gml)
+    if (mt_role() == "off") { mp_wake_hold_free(); mp_npcname_safe(); mp_pet_clear(); mp_animal_pose_release(); mp_clk_hold(false); mp_npc_off(); mp_presence_off(); mp_mar_show_end(true); mp_mar_restore_tick(); return; } // Solo in the middle of a ceremony: give the screen back
     mp_tool_sound_install();
     mp_alive_tick(); // MpInvite.gml: keeps the relay's Steam up on the title screen (it let go after 90 s there)
 
@@ -90,6 +92,7 @@ function mt_frame() {
     mp_bed_side_tick();
     mp_bed_wait_tick();
     mp_clock_guard_tick();
+    mp_cook_hook_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();
     mp_npcname_safe(); // after the partner's tag: it wins when the mouse is on both
@@ -100,6 +103,7 @@ function mt_frame() {
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
     try { mp_animal_pose_frame(); } catch (_e) { mp_animal_pose_release(); mp_prog_err("animal_pose", _e); } // livestock outside on the host's walk (MpMutations.gml), every frame
     mp_job_done("f_npc", _t); _t = get_timer();
+    if (global[$ "mp_lab_nrec"] != undefined) { mp_lab_npc_rec_frame(); } // lab villager record (MpLab.gml, set only by the debug agent)
     if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     mp_job_done("f_intro", _t); _t = get_timer();

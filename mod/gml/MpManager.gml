@@ -302,6 +302,7 @@ function mp_out_fill(_s) {
     _s.cal = CALENDAR.time;
     _s.clk = CLOCK.time;
     _s.ew = mp_eod_reached() ? true : undefined; // we reached the last step of the night: the partner may wake with us (MpDay.gml)
+    _s.wr = mp_wake_ready() ? CALENDAR.time : undefined; // our morning of this day is ready: the partner's black wait may end (MpDay.gml)
     struct_remove(_s, "pf");
     var _pf = mp_perf_due();
     if _pf != undefined { _s.pf = _pf; }
@@ -387,7 +388,7 @@ function mp_write_state() {
     // with the next write, at the latest with the heartbeat.
     var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, att, _zz, _zw, _pw, _pz, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, (_anp == undefined) ? 0 : _anp.t, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
-        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_pet_feed_wire(), mt_lobby_run_sig()]);
+        global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_pet_feed_wire(), mp_wake_ready(), mt_lobby_run_sig()]);
     var _due = mp_out_due(_sig);
     if _due < 0 { return; }
 
@@ -419,6 +420,7 @@ function mp_write_state() {
         zz:          _zz,
         zw:          _zw,
         pz:          _pz,
+        csk:         (_cs == "crafting" && MIST != undefined) ? MIST.get_from_runtime_blackboard("skill") : undefined, // what she crafts (MpPresence.gml)
         pw:          _pw,
         wthr:        _wthr,
         wfc:         (WEATHER != undefined) ? WEATHER.forecast  : undefined,

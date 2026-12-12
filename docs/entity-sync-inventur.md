@@ -36,7 +36,8 @@ baut sie neu), im Lauf des Tages tragen Ereignisse (`mp_emit_event`) die Änderu
 | Boden: bearbeitet, gegossen | ja | `tgk` `:134`, `tw` `:143` |
 | Truhen, Bastelstationen (Inhalt, Fortschritt), Sprinkler-Essenz | ja | `cslot` `:306`, `cstate` `:331`, `estate` `:596` |
 | Gras, Wuchs über Nacht, neue Sammelobjekte, Grabstellen | teil | entstehen im Host-Tageswechsel, Joinerin bekommt die Tageskopie (`MpWorld.gml:160` setzt die Grabstellenlisten zurück) |
-| Gegenstände am Boden | ja | `isp` `MpItems.gml:59`, `ipk` `:107`; private Stapel (Questbeute, Belohnungen) bleiben bei der Besitzerin |
+| Gegenstände am Boden | ja | `isp`/`ipk` (`MpItems.gml` `mp_scan_items`); ein Stapel in der Luft geht schon mit seinem Landepunkt raus (5.5.12). Die Joinerin hebt einen Stapel nur nach Ja des Hosts auf (`ipq`/`ipa`, `mp_item_chase`), gleichzeitiges Aufheben ohne Verdopplung (Labor 4, 12.12.2026). Private Stapel (Questbeute, Belohnungen) bleiben bei der Besitzerin |
+| Lampen, Kamine, Öfen, Kerzen, Fenster, Schneekugeln (119 Objekte mit `interaction_turn_on`, Zustand `is_on`) | ja (5.5.12) | `lon` (`MpMutations.gml` `mp_lon_check`/`mp_apply_lon`), Host antwortet mit seinem Stand; auf Tischen über `csub` (`mp_housing_sub_sig`). `is_on` steht im Spielstand und in der Weltkopie. Kamin im Labor 4 in beide Richtungen und nach Neustart belegt |
 | Wetter (Regen, Sturm, Schnee) | teil | Weltkopie: `MpWorld.gml:115`; Wechsel im Lauf des Tages zählt als Rasteränderung, keine eigene Meldung. Blitze und Tropfen sind Schmuck |
 
 ## Weltzustand, Fallen, Orte

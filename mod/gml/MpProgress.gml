@@ -29,6 +29,7 @@ function mp_prog_new_state() {
         quests: undefined,
         museum: undefined,
         seals:  undefined,
+        unl:    undefined,  // shared unlocks at the last poll, undefined while the switch is off (MpUnlocks.gml)
         ftrap:  undefined,  // fish trap signature at the last poll
         tib:    {},
         tibb:   {},   // joiner: turn-in box "<quest>:<box>" -> { st, a } the box as last shared with the host (base of her delta)
@@ -861,6 +862,9 @@ function mp_prog_on_quest_loot(_ev) {
             _total += floor(_n);
             if (_total > MP_QL_MAX_TOTAL) { break; }
             if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
+            // a recipe scroll or animal/pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward
+            if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockAnimalCosmetic, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
+                && !_li.purchasable()) { continue; }
             var _snap = mp_ql_snap();
             ARI.give_item(_li, floor(_n));
             mp_ql_mark(_snap);
@@ -1807,6 +1811,7 @@ function mp_progress_snapshot_build(_snap) {
             boxes:   mp_collect_turn_in_boxes(),
             qleft:   mp_prog_qc_left_all(),
             npcs:    _npcs,
+            unl:     mp_unl_snapshot(), // MpUnlocks.gml, undefined while the switch is off
             board:   (REQUEST_BOARD != undefined) ? REQUEST_BOARD.to_array() : undefined, // one board for both, like one farm (NewDay.gml:195 rolls it per save)
         };
     } catch (_e) { mp_prog_err("snapshot_build", _e); }
@@ -1901,6 +1906,8 @@ function mp_progress_snapshot_apply(_snap) {
     try {
         mp_prog_snap_hearts(_p[$ "npcs"]);
     } catch (_e5) { mp_prog_err("snap_npcs", _e5); }
+    var _unl = undefined;
+    try { _unl = mp_unl_snapshot_apply(_p[$ "unl"]); } catch (_e7) { mp_prog_err("snap_unl", _e7); }
 
     // rebuild baselines so nothing adopted here is echoed back. Museum baseline = host list only,
     // so donations the joiner already had are sent to the host on the next poll (union).
@@ -1911,6 +1918,7 @@ function mp_progress_snapshot_apply(_snap) {
         for (var _h = 0; _h < array_length(_p.museum); _h++) { _hm[_p.museum[_h]] = true; }
         _st.museum = _hm;
         _st.seals = mp_prog_seal_counts();
+        _st.unl = _unl; // host keys only: her extras go out with the next poll (union)
         _st.tib = {};
         _st.tibb = {};
         _st.qc = {};   // her counters may have come with the copy: the next poll only sets the base
@@ -1953,6 +1961,7 @@ function mp_progress_apply_event(_ev) {
         else if (_k == "p_tibr") { mp_prog_on_tibr(_ev); }
         else if (_k == "p_mu")  { mp_prog_on_museum(_ev); }
         else if (_k == "p_sl")  { mp_prog_on_seal(_ev); }
+        else if (_k == "p_ul")  { mp_unl_on(_ev); }
         else if (_k == "p_ft")  { mp_prog_on_ftrap(_ev); }
         else if (_k == "p_fc")  { mp_prog_on_facts(_ev); }
         else if (_k == "p_np")  { if (!mp_hearts_own()) { mp_prog_npc_apply(_ev, false); } } // a 5.5.8 partner keeps her own
@@ -2019,6 +2028,7 @@ function mp_progress_tick() {
     mp_prog_run(_st, 0, "quests", mp_prog_quest_poll);
     mp_prog_run(_st, 1, "boxes", mp_prog_tib_poll);
     mp_prog_run(_st, 2, "museum", mp_prog_museum_poll);
+    mp_prog_run(_st, 2, "unlocks", mp_unl_poll); // a few thousand reads: shares the museum's slot
     mp_prog_run(_st, 3, "seals", mp_prog_seal_poll);
     mp_prog_run(_st, 3, "ftrap", mp_prog_ftrap_poll); // cheap string compare: shares the seals' slot
     // Without the NPC hooks (older MOMI) the NPC poll alone runs every MP_HOOK_NPC_NET frames.

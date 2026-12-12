@@ -15,6 +15,7 @@ sealed unsafe class SteamworksApi : ISteamApi
     const int ResultOk = 1, ResultLimitExceeded = 25; // EResult
     const int FriendFlagImmediate = 4; // EFriendFlags
     const int ConfigSendRateMin = 10, ConfigSendRateMax = 11, ScopeGlobal = 1, TypeInt32 = 1; // ESteamNetworkingConfig*
+    const int CloseDrainMs = 1000, CloseDrainStepMs = 20;
 
     // Everything below runs under this lock: Steam's API is not meant to be called from two threads at once.
     readonly object _lock = new();
@@ -23,6 +24,7 @@ sealed unsafe class SteamworksApi : ISteamApi
     readonly IntPtr _user, _friends, _apps, _messages, _utils;
     const int MaxEarlyJoins = 4;
     readonly HashSet<int> _traced = [];
+    readonly HashSet<ulong> _peers = []; // everyone we may have a session with; closed before Steam is let go of
     readonly int _pipe;
     bool _shutDown, _presenceSet; // _presenceSet: we set rich presence, so we clear it before letting go
 
@@ -62,9 +64,10 @@ sealed unsafe class SteamworksApi : ISteamApi
         }
     }
 
-    public static ISteamApi Create(string libraryPath, uint appId)
+    public static ISteamApi Create(string libraryPath, uint appId) => Create(SteamFlat.Load(libraryPath), appId);
+
+    internal static ISteamApi Create(SteamFlat flat, uint appId)
     {
-        var flat = SteamFlat.Load(libraryPath);
         SteamLibrary.SetAppId(appId);
         var error = stackalloc byte[1024];
         var result = flat.InitFlat(error);
@@ -203,7 +206,11 @@ sealed unsafe class SteamworksApi : ISteamApi
         int result;
         lock (_lock)
             fixed (byte* bytes = data)
+            {
                 result = _shutDown ? 2 : _f.MessagesSend(_messages, identity, bytes, (uint)data.Length, SendFlags, Channel);
+                if (!_shutDown)
+                    _peers.Add(to);
+            }
         switch (result)
         {
             case ResultOk:
@@ -232,7 +239,9 @@ sealed unsafe class SteamworksApi : ISteamApi
                         var message = (byte*)received[i];
                         var bytes = new byte[*(int*)(message + SteamFlat.MessageSize)];
                         Marshal.Copy(*(IntPtr*)message, bytes, 0, bytes.Length);
-                        inbound.Add(new SteamInbound(_f.IdentityGetSteamId(message + SteamFlat.MessageIdentity), bytes));
+                        var from = _f.IdentityGetSteamId(message + SteamFlat.MessageIdentity);
+                        _peers.Add(from);
+                        inbound.Add(new SteamInbound(from, bytes));
                         _f.MessageRelease(received[i]);
                     }
                     if (count < ReceiveBatch)
@@ -256,9 +265,16 @@ sealed unsafe class SteamworksApi : ISteamApi
                         // Only friends get a session; for anyone else the request lapses and their messages are dropped.
                         var id = _f.IdentityGetSteamId(identity);
                         if (_f.FriendsHasFriend(_friends, id, FriendFlagImmediate) != 0)
+                        {
+                            _peers.Add(id);
                             _f.MessagesAccept(_messages, identity);
+                        }
                         else
+                        {
+                            // Closed, not left to lapse: a pending request is a session too when Steam is let go of.
+                            _f.MessagesClose(_messages, identity);
                             RelayLogger.Info($"[STEAM] Ignored a session request from {id}: not a Steam friend.");
+                        }
                         break;
                     case SteamFlat.SessionFailedCallback:
                         RelayLogger.Error($"[STEAM] Session with {_f.IdentityGetSteamId(identity)} failed: end reason {*(int*)(identity + SteamFlat.FailedEndReason)} ({Text(identity + SteamFlat.FailedEndText)})");
@@ -312,8 +328,48 @@ sealed unsafe class SteamworksApi : ISteamApi
                 return;
             if (_presenceSet)
                 _f.FriendsClearRichPresence(_friends); // a farm that is gone must not keep its "Join Game"
-            _shutDown = true;
-            _f.Shutdown();
+            try
+            {
+                CloseSessions();
+            }
+            finally
+            {
+                _shutDown = true;
+                _f.Shutdown();
+            }
         }
+    }
+
+    /// <summary>
+    /// Steam's networking thread outlives SteamAPI_Shutdown: a session still open then is torn down against objects the
+    /// shutdown freed, and steamclient.so crashes the relay (SEGV, 12.12.2026). So every session is closed first, and its
+    /// close is let through (callbacks run, new requests closed) while the pipe is still there.
+    /// </summary>
+    void CloseSessions()
+    {
+        if (_peers.Count == 0)
+            return;
+        var identity = stackalloc byte[SteamFlat.IdentityBytes];
+        foreach (var peer in _peers)
+        {
+            _f.IdentitySetSteamId(identity, peer);
+            _f.MessagesClose(_messages, identity);
+        }
+        RelayLogger.Info($"[STEAM] Closed {_peers.Count} session(s) before letting go of Steam.");
+        _peers.Clear();
+        var until = Environment.TickCount64 + CloseDrainMs;
+        SteamFlat.CallbackMsg callback;
+        do
+        {
+            _f.DispatchRunFrame(_pipe);
+            while (_f.DispatchNext(_pipe, &callback) != 0)
+            {
+                if (callback.Id == SteamFlat.SessionRequestCallback) // the partner, still sending, asks again
+                    _f.MessagesClose(_messages, (byte*)callback.Param);
+                _f.DispatchFree(_pipe);
+            }
+            Thread.Sleep(CloseDrainStepMs);
+        }
+        while (Environment.TickCount64 < until);
     }
 }

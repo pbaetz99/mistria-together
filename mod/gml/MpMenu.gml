@@ -250,6 +250,11 @@ function mt_toggle_chat() { mt_rule_set("chat", !mt_rule("chat")); }
 function mt_rule_npc() { return mt_rules_known() ? (mt_rule("npc") == true) : mt_npc_sync_enabled(); }
 function mt_npc_rule_paused() { return mt_role() == "join" && mt_rules_known() && mt_rule("npc") == true && !mt_npc_sync_enabled(); }
 
+// Recipes and cosmetics for both (MpUnlocks.gml): the host's rule "unlocks" (config key share_unlocks, row in the Co-op tab), the
+// joiner follows it through the rule block; a host without the rule counts as on.
+function mt_rule_share_unlocks() { return mt_rule("unlocks") != false; }
+function mt_toggle_share_unlocks() { mt_rule_set("unlocks", !mt_rule_share_unlocks()); }
+
 // Custom title screen (MpTitleArt.gml), config key title_art. Read when the title opens, so a change counts from the next opening.
 function mt_title_art_enabled() {
     var _rt = __mt_runtime();
@@ -452,11 +457,20 @@ function mt_modsave_data(_live = true) {
     if _bonds != undefined { _d.bonds = _bonds; }
     var _ich = mp_ich_data(_live); // MpChests.gml
     if _ich != undefined { _d.ichests = _ich; }
+    var _lbl = mt_sorter_save(); // MpSorter.gml: the chest names
+    if _lbl != undefined { _d.clabels = _lbl; }
+    if struct_names_count(global.mt_sortbox) > 0 { _d.csbox = global.mt_sortbox; } // MpSorter.gml: the sort chests
     var _due = mp_scene_due_save(_live); // MpIntro.gml: scenes that still wait for both players
     if _due != undefined { _d.due = _due; }
     var _es = global[$ "mp_es_extra"]; // the emergency slot's own chests and scenes (MpCrashSave.gml), kept by every later save
     if (is_struct(_es) && _es.ident == mp_ich_save_ident()) { _d.emergency = _es; }
     mt_fht_side(_d); // her temporary save (temp, farm) or the host's figure files (fh), MpFarmhandTitle.gml
+    var _pn = is_struct(global[$ "mp_partner"]) ? global.mp_partner[$ "name"] : undefined;
+    var _host = (is_string(_pn) && _pn != "") ? _pn : global[$ "mp_guest_host"]; // her guest save names its host for the title's notice (MpTitle.gml)
+    if (_d.adopted && is_string(_host)) { _d.host = _host; }
+    var _wid = (mt_role() == "join") ? mp_world_id() : "";
+    if (_wid == "") { _wid = global[$ "mp_guest_wid"] ?? ""; }
+    if (_d.adopted && _wid != "") { _d.wid = _wid; } // the host's farm this guest save holds: the title starts it only for him (MpSaves)
     _d.hown = global.mp_hearts_migrate != true; // hearts per player: this save has its own (MpProgress.gml mp_prog_snap_hearts)
     return _d;
 }
@@ -475,12 +489,15 @@ function mt_modsave_load(_data) {
     // No "adopted" (file from 5.2.0-beta3.x or older): those restored a join save as adopted, so must we, or the
     // first join after the update replaces her own-farm backup with the host's world (MpMenu mt_hard_save).
     global.mp_world_adopted = mt_save_adopted(_data);
+    global.mp_guest_host = is_struct(_data) && is_string(_data[$ "host"]) ? _data.host : undefined;
+    global.mp_guest_wid  = is_struct(_data) && is_string(_data[$ "wid"]) ? _data.wid : undefined;
     global.mp_hearts_migrate = global.mp_world_adopted && _data[$ "hown"] != true; // a co-op save from before 5.5.8: shared hearts once
     mp_bond_load(_data);
     // The sidecar is one file per farm: the emergency slot has its own chests and scenes inside it (MpCrashSave.gml).
     var _es = is_struct(_data) ? _data[$ "emergency"] : undefined;
     global.mp_es_extra = is_struct(_es) ? _es : undefined;
     mp_ich_load(_data); // MpChests.gml
+    mt_sorter_load(_data); // MpSorter.gml
     mp_scene_due_load(_data); // MpIntro.gml
     mt_fht_side_load(_data); // MpFarmhandTitle.gml
     if (is_struct(_es) && mp_is_emergency_path(instance_exists(Game) ? Game.last_serde_path : undefined)) {
@@ -1058,6 +1075,7 @@ function mt_open_category() {
         mt_checkbox_row(_menu, "row_chat", mt_rule_chat, mt_toggle_chat, _role == "host"); // MpChat.gml
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_chat_send")), MT_ROW, true).set_tap_callback(mt_chat_open, []);
         mt_checkbox_row(_menu, "row_chests_anywhere", mt_rule_chests_anywhere, mt_toggle_chests_anywhere, _role == "host");
+        mt_checkbox_row(_menu, "row_share_unlocks", mt_rule_share_unlocks, mt_toggle_share_unlocks, _role == "host");
     }
     // Under every host rule row (the joiner's rows are locked); a later host rule (chests anywhere) goes inside the block above.
     if (_role == "join") { _menu.element(ANCHOR.wrap_for_local(mt_str("lobby_rules_locked")), MT_NOTE_ROW, false); }
@@ -1116,6 +1134,8 @@ function mt_on_menu_opened(_ctx) {
     if (_ctx[$ "kind"] == Menu.Title) {
         global.mp_last_state = undefined;
         global.mp_world_adopted = false; // every load sets it again from its sidecar; New Game fires no game_loaded
+        global.mp_guest_host = undefined;
+        global.mp_guest_wid  = undefined;
         mp_bond_load(undefined); // the next save brings its own bond (or none); a running ceremony ends first
         mp_pet_feed_load(undefined); // feed receipts belong to the save; New Game fires no game_loaded
         mp_scene_due_load(undefined); // due scenes belong to the save they were written for; New Game fires no game_loaded

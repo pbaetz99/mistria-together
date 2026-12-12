@@ -34,6 +34,9 @@ if news_for != ver:
         print(f"kein Fenster für {ver}, Spielerinnen sehen weiter den Text von {news_for}")
     else:
         err.append(f"news_for ({news_for}) passt nicht zu manifest.json ({ver}); stiller Hotfix nur mit MT_NEWS_QUIET=1")
+for v in [x.strip() for x in loc.get("news_past", "").split(",") if x.strip()]:   # each skipped version shows its own window (MpTitle.gml)
+    if not str(loc.get("news_" + v.replace(".", "_"), "")).strip():
+        err.append(f"news_past nennt {v}, aber news_{v.replace('.', '_')} fehlt")
 points = text.split("\n")
 if not MIN_POINTS <= len(points) <= MAX_POINTS:
     err.append(f"{len(points)} Punkte, erlaubt sind {MIN_POINTS} bis {MAX_POINTS}")

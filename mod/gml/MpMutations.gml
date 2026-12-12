@@ -22,6 +22,7 @@ global.mp_animal_dropped   = {}; // joiner: "bx:by:idx" -> { x, y, until } a put
 global.mp_bldg_out     = {};
 global.mp_crop_prev    = {};
 global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
+global.mp_lon_prev     = {};   // switchable objects (lamps, fireplaces, windows): is_on by top-left cell (mp_lon_check)
 global.mp_store_ref    = [];   // STORAGE_NODES as last scanned, and their slot signatures
 global.mp_store_sig    = [];
 global.mp_store_cal    = undefined;
@@ -52,7 +53,7 @@ global.mp_trim_until   = 0;
 // Objects of the current grid by top-left cell; those with hit points, an inventory or a crop also in lists.
 // Plus copies of the terrain arrays and JSON signatures of the object ids and the terrain (native, cheap).
 function mp_grid_snapshot() {
-    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], ess: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
+    var snap = { nodes: {}, hps: [], chests: [], crops: [], subs: [], ess: [], lon: [], rugs: {}, rsig: undefined, gk: undefined, w: undefined, osig: undefined, tsig: undefined };
     if !instance_exists(obj_ari) { return snap; }
     if GRID == undefined { return snap; }
 
@@ -91,6 +92,7 @@ function mp_grid_snapshot() {
             if mp_is_crop_like(p.object_id) { array_push(snap.crops, e); }
             if p[$ "child_grid"] != undefined { array_push(snap.subs, e); } // tables and shelves, MpHousing.gml
             if p.prototype[$ "essence_machine"] != undefined { array_push(snap.ess, e); }
+            if p.prototype[$ "interaction_turn_on"] != undefined { array_push(snap.lon, e); } // Interact.gml:569, 119 objects
         }
     }
 
@@ -343,6 +345,7 @@ function mp_scan_grid(_force = false) {
             var p = prev_nodes[$ k];
             mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
             mp_harvest_note(p);
+            mt_sorter_cell_gone(k);
         }
     }
 
@@ -358,6 +361,7 @@ function mp_scan_grid(_force = false) {
         } else if p.oid != c.oid {
 
             mp_emit_event({ k: "gone",  cx: p.cx, cy: p.cy, oid: p.oid });
+            mt_sorter_cell_gone(k);
             mp_emit_spawn(c);
         } else if c.hp != undefined && p.hp != undefined && p.hp > c.hp {
             mp_emit_event({ k: "hit", cx: c.cx, cy: c.cy, oid: c.oid, dmg: p.hp - c.hp });
@@ -400,6 +404,7 @@ function mp_scan_node_state(snap, _bulk = true) {
         var sc = snap.subs[i];
         mp_ess_check(sc.tlx, sc.tly, mp_ess_child(sc.node), true);
     }
+    for (var i = 0; i < array_length(snap.lon); i++) { mp_lon_check(snap.lon[i]); }
 
     for (var i = 0; _bulk && i < array_length(snap.crops); i++) {
         var pc = snap.crops[i];
@@ -953,10 +958,38 @@ function mp_ess_check(_tx, _ty, _node, _sub) {
     }
 }
 
+// A lamp, fireplace, window or anything else the game switches by interaction_turn_on (Interact.gml:569): is_on against the last look.
+function mp_lon_check(_e) {
+    var _key = string(_e.tlx) + ":" + string(_e.tly);
+    var _on = _e.node[$ "is_on"] == true;
+    var _prev = global.mp_lon_prev[$ _key];
+    global.mp_lon_prev[$ _key] = _on;
+    if _prev != undefined && _prev != _on { mp_emit_event({ k: "lon", tx: _e.tlx, ty: _e.tly, oid: _e.oid, on: _on }); }
+}
+
+// The partner switched one. The host has the last word: after each switch of the joiner it sends the state it now has, which
+// reaches her after anything it sent before, so two switches at once end the same on both screens. is_on is saved with the node, so a world copy and a restart keep it.
+function mp_apply_lon(grid, ev, is_current) {
+    var _ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
+    var _n = (_ni == undefined) ? undefined : grid.node_parent[_ni];
+    if _n == undefined || _n.object_id != ev.oid || _n.prototype[$ "interaction_turn_on"] == undefined || typeof(ev[$ "on"]) != "bool" { return false; }
+    if is_current { global.mp_lon_prev[$ string(ev.tx) + ":" + string(ev.ty)] = ev.on; }
+    if mp_is_host() { mp_emit_event({ k: "lon", tx: ev.tx, ty: ev.ty, oid: ev.oid, on: ev.on, loc: ev.loc, di: ev[$ "di"] }); }
+    if (_n[$ "is_on"] == true) == ev.on { return false; }
+    _n.is_on = ev.on;
+    if !is_current || _n[$ "renderer"] == undefined || !instance_exists(_n.renderer) { return false; }
+    var _snd = ev.on ? _n.prototype.interaction_turn_on.turn_on_sound : _n.prototype.interaction_turn_on.turn_off_sound;
+    if _snd != undefined { TANGO.play(_snd, _n.renderer.x, _n.renderer.y); }
+    instance_destroy(_n.renderer); // the renderer is set up from is_on: sprite, light, fire sound (Furniture.gml:1074); destroy frees the old ones
+    grid.initialize_node_renderer(_n);
+    return false;
+}
+
 function mp_node_state_baseline_from(nodes) {
     global.mp_chest_prev = {};
     global.mp_crop_prev  = {};
     global.mp_ess_prev   = {};
+    global.mp_lon_prev   = {};
     var keys = struct_get_names(nodes);
     for (var i = 0; i < array_length(keys); i++) {
         var c = nodes[$ keys[i]];
@@ -968,6 +1001,7 @@ function mp_node_state_baseline_from(nodes) {
         if mp_is_crop_like(p.object_id) {
             global.mp_crop_prev[$ (string(c.tlx) + ":" + string(c.tly))] = mp_crop_sig(p);
         }
+        if p.prototype[$ "interaction_turn_on"] != undefined { global.mp_lon_prev[$ (string(c.tlx) + ":" + string(c.tly))] = p[$ "is_on"] == true; }
         if p.prototype[$ "essence_machine"] != undefined {
             global.mp_ess_prev[$ (string(c.tlx) + ":" + string(c.tly))] = p.essence_supply;
         } else if p[$ "child_grid"] != undefined {
@@ -1136,7 +1170,7 @@ function mp_apply_player_events(state) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop"], _ev.k) { return true; }
+    if !array_contains(["mpg", "mpk", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "cjmp", "ipq", "ipa", "csortr"], _ev.k) { return true; }
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -1158,9 +1192,14 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "mpbye"  { mp_presence_on_bye(ev); return false; } // leaving the farm (MpPresence.gml), no "p_" prefix either
     if ev.k == "npt"    { mp_npc_on_hold(ev, pid); return false; } // a villager is being talked to (MpNpc.gml), no "p_" prefix either
     if ev.k == "chat"   { mt_chat_on_event(ev, pid); return false; } // a message from the partner (MpChat.gml), checked there again
+    if ev.k == "cuse"   { global.mt_claims = mt_sorter_claims_apply(global.mt_claims, ev, current_time()); return false; } // a chest the partner has open (MpSorter.gml)
+    if ev.k == "clabel" { mt_sorter_on_label(ev); return false; } // a chest name (MpSorter.gml), checked there again
+    if ev.k == "csbox"  { mt_sortbox_on_mark(ev); return false; } // a chest made sort chest or not (MpSorter.gml)
+    if ev.k == "csortr" { mt_sortbox_on_result(ev); return false; } // the host's sort chest result (MpSorter.gml)
     if ev.k == "scene_done" { mp_scene_catchup_note(ev[$ "sc"]); return false; }
     if ev.k == "pet_pat" { mp_pet_on_pat(ev, pid); return false; }
     if ev.k == "ftrq" { mp_prog_ftrap_request(ev, pid); return false; }
+    if ev.k == "cjmp" { mp_cook_jump_request(ev); return false; }
     if ev.k == "ftra" { mp_prog_ftrap_answer(ev, pid); return false; }
     if mp_partner_on_event(ev, pid) { return false; } // gifts and kisses, MpPartner.gml
     if mp_marriage_on_event(ev, pid) { return false; } // asking, proposing, the wedding, MpMarriage.gml
@@ -1267,6 +1306,8 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "rspawn" || kind == "rgone" || kind == "csub" { return mp_housing_apply(grid, ev, is_current); } // MpHousing.gml
+    if kind == "csort" { mt_sortbox_on_request(grid, ev); return false; } // MpSorter.gml, host only
+    if kind == "cicon" { mt_sortbox_on_icon(grid, ev); return false; }    // MpSorter.gml
 
     if kind == "hit" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
@@ -1414,6 +1455,10 @@ function mp_apply_event(grid, ev, is_current) {
         return false;
     }
 
+    if kind == "lon" { return mp_apply_lon(grid, ev, is_current); }
+    if kind == "ipq" { return mp_items_pick_request(grid, ev, is_current); } // MpItems.gml
+    if kind == "ipa" { return mp_items_pick_answer(grid, ev, is_current); }
+
     if kind == "estate" {
         var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
         if ni == undefined || !is_real(ev[$ "es"]) { return false; }
@@ -1494,6 +1539,7 @@ function mp_apply_event(grid, ev, is_current) {
     }
 
     if kind == "isp" {
+        if is_string(ev[$ "g"]) { mp_items_new_stack(ev.g); } // a new stack where one was taken
         if !is_current {
             // Ids repeat when an item lands on the same spot again: a new spawn ends an old pickup mark.
             if global.mp_picked_up[$ ev.g] != undefined { global.mp_picked_up[$ ev.g] = undefined; }
@@ -1540,6 +1586,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.final_x = ev.x;
         inst.final_y = ev.y;
         inst.setup(live_list);
+        mp_item_gate(inst);
         mp_harvest_note_drop(ev, inst);
         return false;
     }
