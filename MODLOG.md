@@ -1,5 +1,10 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Pause: Zeit steht für beide, beide laufen (5.5.10)
+
+Nutzerwunsch: Wer Esc drückt, hält die Zeit für beide an, die andere Figur bleibt beweglich. Beide senden `pz`, wenn ihr Esc-Menü offen ist (`mp_pause_menu_open`); der Host hält bei ihrem `pz` seine Uhr mit `mp_clk_hold` (wie die Joinerin bei ihm), ihre Uhr folgt seiner. Veraltete Partnerzustände zählen nicht (Filter in `mp_read_state`), ein Abbruch hält die Uhr nicht fest. Test `mp_pause_partner_says`, 68 Offline-Tests, gmlcheck grün; kein Labor (pausiert auf Nutzerwunsch).
+
+## 12.12.2026 – Release 5.5.10 (Hotfix: Pause, Warten im Titel)
 ## 12.12.2026 – Steam-Freund direkt aus dem Titel einladen (Zweig feat/title-invite-5510 ab int/5.5.9, Version unverändert)
 
 Nutzerwunsch: im Co-op-Titelmenü Spieler direkt einladen. Auf der Warteseite des Hosts („Waiting for your partner...“) steht mit „Play over Steam“ rechts neben „Back“ der Knopf „Invite a Steam friend“ (E/A). Er öffnet dieselbe Freundesliste wie Einstellungen → Co-op (`mp_invite_open`), die Wahl schreibt `steam_invite_req.json`.

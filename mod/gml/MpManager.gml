@@ -362,7 +362,7 @@ function mp_write_state() {
     var _sw   = mp_scene_tp_waiting(); // MpSceneTp.gml: the scene we are held at for the partner, or ""
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
-    var _pz   = mp_pause_host_menu(); // his Esc menu is open: the joiner pauses with him (MpPause.gml)
+    var _pz   = mp_pause_menu_open(); // our Esc menu is open: time stops for both (MpPause.gml)
     var _pw   = mp_scene_catchup_active() || mp_scene_blocked(); // a window or a personal replay blocks a partnered start
     var _wthr = (WEATHER != undefined) ? WEATHER.weather : undefined;
     var _anp  = mp_animal_pose_out();
@@ -579,7 +579,7 @@ function mp_read_state() {
             break;
         }
         if !_follow { mp_clk_hold(false); }
-    } else { mp_clk_hold(false); }
+    } else { mp_clk_hold(mp_pause_partner_says(global.mp_partner) && !mp_asleep()); } // her Esc menu stops his clock (MpPause.gml)
 
     if !mp_is_host() && WEATHER != undefined {
         for (var i = 0; i < array_length(players); i++) {
