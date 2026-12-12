@@ -2659,7 +2659,6 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc", mp_lab_npc, { description: "NPC hearts, flags, status" });
         mmapi_debug_register_fn("mp_lab_npc_screen", mp_lab_npc_screen, { description: "villagers in the room with screen spot, mouse world spot, name tag on" });
         mmapi_debug_register_fn("mp_lab_npc_near", mp_lab_npc_near, { description: "put a villager of this room dx, dy px from the player" });
-        mmapi_debug_register_fn("mp_lab_npc_put", mp_lab_npc_put, { description: "put a villager of this room dx, dy px from the player" });
         mmapi_debug_register_fn("mp_lab_glide_probe", mp_lab_glide_probe, { description: "glide check in this room: a pair with a wall between, or the given pair" });
         mmapi_debug_register_fn("mp_lab_npc_all", mp_lab_npc_all, { description: "all villagers: loc, schedule, arrived, x, y, state, flags (npc sync)" });
         mmapi_debug_register_fn("mp_lab_npcs", mp_lab_npcs, { description: "one villager by name or number in full (npc sync)" });

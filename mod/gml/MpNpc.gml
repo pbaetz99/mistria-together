@@ -914,6 +914,8 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     }
     // only the first frames glide: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
     var _gl = _f.gl ? mp_npc_glide_step(_f, _pose) : [_pose.x, _pose.y];
+    // a step onto a taken cell (another villager on the way) ends the glide like a blocked way: set at once onto the checked spot
+    if _f.gl && PATHFINDING.get_local_position_is_taken(_gl[0] div 8, _gl[1] div 8) { _f.gl = false; _gl = [_pose.x, _pose.y]; }
     _f.ax = _gl[0]; _f.ay = _gl[1];
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
