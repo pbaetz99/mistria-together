@@ -403,7 +403,7 @@ function mt_sorter_tap_tools(_m) {
     var _sb = global.mt_sortbox[$ mt_sorter_node_key(_m.node)] == "1";
     _mc.option(ANCHOR.wrap_for_local(mt_str(_sb ? "tool_sortbox_off" : "tool_sortbox_on")), mt_sortbox_toggle, [_m]);
     _mc.option(ANCHOR.wrap_for_local(mt_str("tool_icon")), mt_sorter_tap_icon, [_m]);
-    _mc.option("misc_local/close", undefined, undefined);
+    _mc.option("misc_local/close", function() {}); // the game passes the callback on unchecked (Interact.gml:276): never undefined
 }
 
 function mt_sorter_tap_icon(_m) {

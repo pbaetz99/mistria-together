@@ -268,7 +268,7 @@ chest_blocked = "Can't put a chest here."
 
 # Chest sorter (MpSorter.gml): the chest-icon button opens this list, the sort button sorts
 tools_title   = "Chest tools"
-tool_spread   = "Store items in this room's chests"
+tool_spread   = "Store bag items"
 tool_find     = "Find an item"
 tool_name     = "Name this chest"
 tool_icon     = "Change icon"
@@ -284,8 +284,8 @@ label_bad     = "That name can't be used."
 chest_busy    = "{} has this chest open. Try again in a moment."
 
 # Sort chest (MpSorter.gml): a marked chest sorts its items into the other chests when its menu closes
-tool_sortbox_on  = "Make this the sort chest"
-tool_sortbox_off = "Stop sorting here"
+tool_sortbox_on  = "Make sort chest"
+tool_sortbox_off = "Stop sorting"
 sortbox_plate    = "Sort chest"
 sortbox_on       = "Close this chest to sort its items."
 sortbox_off      = "This chest no longer sorts."
