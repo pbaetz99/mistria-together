@@ -2106,6 +2106,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_stand", mp_lab_stand, { description: "stand below a cell" });
         mmapi_debug_register_fn("mp_lab_use_item", mp_lab_use_item, { description: "use the slot holding an item on a nearby cell" });
         mmapi_debug_register_fn("mp_lab_mine", mp_lab_mine, { description: "mine floor, deepest floor, health, stamina, monsters" });
+        mmapi_debug_register_fn("mp_lab_mine_enter", mp_lab_mine_enter, { description: "enter the mine like the elevator" });
         mmapi_debug_register_fn("mp_lab_give", mp_lab_give, { description: "give an item to this player" });
         mmapi_debug_register_fn("mp_lab_ctrl", mp_lab_ctrl, { description: "confirm the Co-op menu address (ip) or invite code (code)" });
         mmapi_debug_register_fn("mp_lab_save_here", mp_lab_save_here, { description: "manual save with the player in the current room" });
