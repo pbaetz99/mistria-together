@@ -87,10 +87,11 @@ test('end of following starts the brain\'s walk from the data spot: walked dista
 });
 
 // A villager of hers that stands elsewhere than the host's when following starts glides there instead of jumping.
-const GLIDE = { MP_NPC_GLIDE_PX: 4, MP_NPC_GLIDE_MAX_PX: 240, point_distance: (a, b, c, d) => Math.hypot(c - a, d - b) };
+const GLIDE = { MP_NPC_GLIDE_PX: 4, MP_NPC_GLIDE_MAX_PX: 240, point_distance: (a, b, c, d) => Math.hypot(c - a, d - b), ceil: Math.ceil, lerp: (a, b, t) => a + (b - a) * t,
+    GRID: { try_node_index_for_room_position: () => 0 } };
 
 test('glide: a gap of one frame\'s walk is exact, a larger one is crossed in steps', () => {
-    const w = load(FILE, GLIDE, ['mp_npc_glide']);
+    const w = load(FILE, GLIDE, ['mp_npc_glide', 'mp_npc_glide_free']);
     assert.deepEqual(plain(w.mp_npc_glide(10, 10, 10.5, 10.5)), [10.5, 10.5]);
     let p = [0, 0], n = 0;
     while (p[0] !== 100 && n < 100) { p = plain(w.mp_npc_glide(p[0], p[1], 100, 0)); n++; }
@@ -99,7 +100,7 @@ test('glide: a gap of one frame\'s walk is exact, a larger one is crossed in ste
 });
 
 test('glide: a gap over the limit is a relocation and is taken at once', () => {
-    const w = load(FILE, GLIDE, ['mp_npc_glide']);
+    const w = load(FILE, GLIDE, ['mp_npc_glide', 'mp_npc_glide_free']);
     assert.deepEqual(plain(w.mp_npc_glide(0, 0, 500, 0)), [500, 0]);
 });
 
@@ -124,8 +125,16 @@ test('grace: a walking villager keeps its own way longest, otherwise the host in
     assert.equal(w.mp_npc_grace(true, true, false), 300);
 });
 
+// 5.5.13: the way to the host's spot must be free; a wall (or any spot off the grid) on it means no sliding through, the villager is set at once as before.
+test('glide: a blocked way is not slid along, the villager is set at once', () => {
+    const wall = (x) => (x >= 48 && x <= 56) ? undefined : 0;
+    const w = load(FILE, { ...GLIDE, GRID: { try_node_index_for_room_position: wall } }, ['mp_npc_glide', 'mp_npc_glide_free']);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 100, 0)), [100, 0]);
+    assert.deepEqual(plain(w.mp_npc_glide(0, 0, 40, 0)), [4, 0]); // the same room side: still glides
+});
+
 test('glide: edge cases, exactly one step and exactly the limit', () => {
-    const w = load(FILE, GLIDE, ['mp_npc_glide']);
+    const w = load(FILE, GLIDE, ['mp_npc_glide', 'mp_npc_glide_free']);
     assert.deepEqual(plain(w.mp_npc_glide(0, 0, 4, 0)), [4, 0]);
     assert.deepEqual(plain(w.mp_npc_glide(0, 0, 240, 0))[0], 4);
     const d = plain(w.mp_npc_glide(0, 0, 30, 40)); // diagonal, gap 50

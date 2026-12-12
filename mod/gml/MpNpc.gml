@@ -775,12 +775,21 @@ function mp_npc_setpos(_i, _f) {
     _npc.brain.ticks_until_run = 0;
 }
 
+// The straight way from (_ax, _ay) to (_x, _y), _d long, runs over the room's grid only (no wall, no furniture): else it is no way to slide along.
+function mp_npc_glide_free(_ax, _ay, _x, _y, _d) {
+    var _n = ceil(_d / MP_NPC_GLIDE_PX);
+    for (var _k = 1; _k < _n; _k++) {
+        if GRID.try_node_index_for_room_position(lerp(_ax, _x, _k / _n), lerp(_ay, _y, _k / _n)) == undefined { return false; }
+    }
+    return true;
+}
+
 // One frame towards (_x, _y) from where the villager was written last: exact when the gap is a frame's walk, in steps of
-// MP_NPC_GLIDE_PX up to MP_NPC_GLIDE_MAX_PX, past that at once. Her villager and the host's stand apart when the host comes into the room
+// MP_NPC_GLIDE_PX up to MP_NPC_GLIDE_MAX_PX, past that, or when the way is not free, at once. Her villager and the host's stand apart when the host comes into the room
 // (the host's room had been data only), and a jump of that gap was the glitch.
 function mp_npc_glide(_ax, _ay, _x, _y) {
     var _d = point_distance(_ax, _ay, _x, _y);
-    if _d <= MP_NPC_GLIDE_PX || _d > MP_NPC_GLIDE_MAX_PX { return [_x, _y]; }
+    if _d <= MP_NPC_GLIDE_PX || _d > MP_NPC_GLIDE_MAX_PX || !mp_npc_glide_free(_ax, _ay, _x, _y, _d) { return [_x, _y]; }
     return [_ax + (_x - _ax) * MP_NPC_GLIDE_PX / _d, _ay + (_y - _ay) * MP_NPC_GLIDE_PX / _d];
 }
 
