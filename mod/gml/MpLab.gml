@@ -401,6 +401,7 @@ function mp_lab_craft(_item, _stale = false) {
 function mp_lab_craft_menu(_item) {
     var _id = string_to_item_id(_item);
     var _m = ANCHOR.get_menu(Menu.Crafting) ?? spawn_crafting_menu(COOKING_UI_DATA, undefined, undefined, ObjectId.AdeptKitchen);
+    mp_cook_hook_tick(); // a real menu gets the cooking hook one frame after it opens (MpBoot.gml)
     _m.item = new LiveItem(_id);
     _m.item_lists.clear();
     _m.item_lists.push(List(new LiveItem(_id)));
