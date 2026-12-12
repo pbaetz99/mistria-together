@@ -1,0 +1,8 @@
+124627 start
+125007 minimize
+125037 restore
+125049 overlay shift+tab
+125110 overlay shift+tab close
+125903 close (WM_DELETE)
+125933 start run2
+130014 close during a04 (WM_DELETE)
