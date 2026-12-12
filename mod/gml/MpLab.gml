@@ -2380,6 +2380,10 @@ function mp_lab_rtt_in(_p) {
         __mt_runtime().out_sig = undefined;
     }
 }
+// Address and join code like the Co-op tab sets them (a save's sidecar may hold old ones): the lab's in-game net parts meet on them.
+function mp_lab_join_at(_ip, _code) { mt_apply_ip(_ip); mt_apply_join_code(_code); var _rt = __mt_runtime(); return string(_rt.host_ip) + " " + string(_rt.join_code); }
+// S16b lab case "fallback while running": what mp_chan_fall does when the slot breaks, without breaking it.
+function mp_lab_chan_fall() { mp_chan_fall(mp_chan(), "lab: forced"); return mp_chan_mode(false); }
 // The samples so far, the channel and why (mp_chan), the channel's bad message count.
 function mp_lab_chan_rtt_get() {
     var _r = global[$ "mp_lab_rtt"];
@@ -2540,6 +2544,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_erase", mp_lab_erase, { description: "erase the object on a cell" });
         mmapi_debug_register_fn("mp_lab_ground", mp_lab_ground, { description: "units of an item on the ground here" });
         mmapi_debug_register_fn("mp_lab_chan_rtt", mp_lab_chan_rtt, { description: "S16b: ping round trips through the channel (n samples, 0 = answer only)" });
+        mmapi_debug_register_fn("mp_lab_join_at", mp_lab_join_at, { description: "S16b: host address and join code" });
+        mmapi_debug_register_fn("mp_lab_chan_fall", mp_lab_chan_fall, { description: "S16b: fall back to the files now" });
         mmapi_debug_register_fn("mp_lab_chan_rtt_get", mp_lab_chan_rtt_get, { description: "S16b: ping samples in ms, channel in use" });
         mmapi_debug_register_fn("mp_lab_bin", mp_lab_bin, { description: "fill/read shipping bin, value, purse" });
         mmapi_debug_register_fn("mp_lab_bin_add", mp_lab_bin_add, { description: "fill the shipping bin" });

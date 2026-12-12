@@ -25,7 +25,7 @@ function world(_o = {}) {
         MT_MOD: 'mt',
         current_time: () => s.now,
         show_debug_message: () => {},
-        mmapi_log_info: (_m, t) => s.notes.push(t),
+        mmapi_log_info: (_m, t) => s.notes.push(t), mmapi_log_warn: (_m, t) => s.notes.push("WARN " + t), mmapi_log_flush: () => { s.flushes = (s.flushes ?? 0) + 1; },
         __mt_runtime: () => { s.rt.config = s.cfg; return s.rt; },
         mp_dir: () => '/mp',
         try_read_json_file: (p) => { if (p !== '/mp/mp_status.json' || !s.status) { return undefined; } if (s.live !== false) { s.status.hb++; } return { ...s.status }; },
@@ -161,7 +161,7 @@ test('the config key chan_file forces the files: no mp| call at all', () => {
     g.mp_chan_pump();
     assert.equal(g.mp_chan_mode(false), 'file');
     assert.equal(s.steamCalls.length, 0);
-    assert.ok(s.notes.some((n) => n.includes('forced')));
+    assert.ok(s.notes.some((n) => n.includes('forced') && !n.startsWith('WARN'))); // chosen, not a fault
 });
 
 test('fallback while running: the slot breaks -> files, state due at once, control into its file, logged', () => {
@@ -177,7 +177,8 @@ test('fallback while running: the slot breaks -> files, state due at once, contr
     assert.equal(g.mp_chan_mode(false), 'file');
     assert.equal(s.rt.out_sig, undefined);
     assert.equal(JSON.parse(s.files['/mp/mp_control.json']).seq, 7);
-    assert.ok(s.notes.some((n) => n.includes('slot')));
+    assert.ok(s.notes.some((n) => n.startsWith('WARN channel: files') && n.includes('slot')));
+    assert.ok(s.flushes > 0); // in the log at once
     g.mp_chan_put_state('{"t":2}');
     assert.equal(s.files['/mp/out.json'], '{"t":2}');
 });

@@ -34,9 +34,10 @@ function mp_chan() {
     return global.mp_chan;
 }
 
-function mp_chan_note(_text) {
+function mp_chan_note(_text, _warn = false) {
     show_debug_message("[MT] " + _text);
-    mmapi_log_info(MT_MOD, _text);
+    if (_warn) { mmapi_log_warn(MT_MOD, _text); } else { mmapi_log_info(MT_MOD, _text); }
+    mmapi_log_flush(MT_MOD); // the switch shows in the log at once, not at the next flush of someone else
 }
 
 function mp_chan_forced_file() {
@@ -87,7 +88,7 @@ function mp_chan_pick(_c, _mode, _why) {
         if (_c.ctl != undefined) { mp_chan_ctl_msg(_c); }
         return;
     }
-    mp_chan_note("channel: files (" + _why + ")");
+    mp_chan_note("channel: files (" + _why + ")", _why != "forced by config chan_file");
 }
 
 // The memory channel broke while the game runs: the files from now on, the game goes on. Our state is due at once, the control
