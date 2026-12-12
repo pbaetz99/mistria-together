@@ -4,6 +4,7 @@
 
 - Wer als Steam-Gastgeber auftritt, bekam mit der Auth der Joinerin einen Online-Versuch auf den Beitrittscode und konnte danach schweigen, „voll“ melden oder auflegen, ohne dass es zählte. Jetzt zählt jedes Ende nach der Auth (`_stage == Stage.Auth` in `GiveUp`) wie ein falscher Code; drei Fehlversuche beenden wie bisher, ein bewiesener Accept löscht. Eigenes Steam weg und Abbruch durch die Spielerin laufen über `End`/`_stop`, zählen nicht.
 - „Voll“ meldet der 5.5-Host schon beim Hello (`SteamHostListener`), also vor der Auth: zählt nicht. Nur der Wettlauf (Platz zwischen Hello und Auth vergeben) meldet „voll“ nach der Auth und zählt einmal.
+- Review-Fund M1: nach drei Enden sagte das Spiel „nicht erreichbar“ und das Relay versuchte nichts mehr; jetzt meldet das gesperrte Ende `wrong_code` („Farm neu wählen“).
 - Test `AnEndAfterOurAuthCountsAsAWrongCode` (Schweigen, voll, Bye) zuerst rot, dann grün; Relay 799 + 18 grün. Version unverändert, nicht gemergt.
 
 ## 12.12.2026 – Hotfix 5.5.14: Sortierkiste verdoppelte Gegenstände (Zweig fix/5514-sortbox-dup ab release/5.5 78d2bf6)
