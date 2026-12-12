@@ -111,7 +111,9 @@ static void open_log(void) {
         mkdir(p, 0755);
         strncat(p, "/mt_measure.log", sizeof p - strlen(p) - 1);
     }
-    logfd = open(p, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW, 0600);
+    logfd = open(p, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+    struct stat st;
+    if (logfd >= 0 && (fstat(logfd, &st) || !S_ISREG(st.st_mode))) { close(logfd); logfd = -1; }   /* never a FIFO or device */
 }
 
 __attribute__((constructor)) static void ctor(void) { t0_ns = mono_ns(); }
@@ -133,7 +135,7 @@ static int resolve(void) {
         "SteamAPI_SteamNetworkingMessage_t_Release" };
     void *f[8];
     for (int i = 0; i < 8; i++)
-        if (!(f[i] = dlsym(RTLD_DEFAULT, names[i]))) { logline("a04 off missing=%s", names[i]); return 0; }
+        if (!(f[i] = dlsym(RTLD_DEFAULT, names[i]))) { logline("a04 off missing=%d", i);   /* index into names[]: the log keeps to small letters */ return 0; }
     S.friends = (acc_fn)f[0]; S.msgs = (acc_fn)f[1]; S.count = (count_fn)f[2]; S.byidx = (byidx_fn)f[3];
     S.state = (state_fn)f[4]; S.rp = (rp_fn)f[5]; S.recv = (recv_fn)f[6]; S.rel = (rel_fn)f[7];
     return 1;
@@ -234,7 +236,8 @@ static const char *a04_word(void) { static const char *w[] = { "off", "waiting",
 EXPORT int SteamAPI_InitFlat(char *err) {
     static int started;
     uint64_t t = now_us();
-    int r = ((int (*)(char *))dlsym(RTLD_NEXT, "SteamAPI_InitFlat"))(err);
+    int (*real)(char *) = (int (*)(char *))dlsym(RTLD_NEXT, "SteamAPI_InitFlat");
+    int r = real ? real(err) : 1;
     if (XCHG(started, 1) || !is_game()) return r;
     open_log();
     if (logfd < 0) return r;
