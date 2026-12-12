@@ -13,12 +13,7 @@ if find_game; then assert_game_closed
 else SAVE_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/FieldsOfMistria"; warn 'Das Spiel wurde nicht gefunden. Es werden nur die abgelegten Koop-Dateien entfernt.'; fi
 
 step '1/2  Dateien entfernen'
-MP="$SAVE_ROOT/momi_mp"
-rm -f "$SHIM_DIR/libmpshim.so"
-rmdir "$SHIM_DIR" 2>/dev/null || true
-rm -rf "$MP/net"
-rm -f "$MP/shim_state" "$MP/shim.starting" "$MP/net.running"   # shim.log bleibt als Diagnose
-rmdir "$MP" 2>/dev/null || true
+shim_remove
 ok 'Ladeteil und Netzteil sind weg.'
 
 step '2/2  Steam-Startoption'
