@@ -391,7 +391,7 @@ function mp_world_joiner_sess() {
 // is rebuilt afterwards). The house and farm changes (p_hm, absolute values) go on too: the copy's header just set the host's
 // older ones. Other kinds (gifts, scenes, progress) are not world state and stay with the host.
 function mp_world_replay_own(_ack) {
-    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "tgk", "tw", "isp", "ipk"];
+    var _grid_kinds = ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk"];
     var _q = global.mp_ev_queue;
     var _n = 0;
     for (var _i = 0; _i < array_length(_q); _i++) {
