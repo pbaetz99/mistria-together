@@ -16,9 +16,10 @@ Einschalten
 5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.
 
 Zusammen spielen
-- Host lädt den Hof und lädt über Steam ein (Koop-Menü).
-- Die andere nimmt die Steam-Einladung an.
-- Geht das nicht: Beitritt mit Code wie bisher.
+- Host: im Titel "Co-op" > "Open my farm", Code ausdenken und sagen,
+  auf der Warteseite "Invite a Steam friend".
+- Gast: im Titel "Co-op" > "Join a farm", denselben Code eingeben.
+- Die Steam-Einladung ("Join ...'s farm?") erscheint nur im Spiel auf dem eigenen Hof.
 
 Wenn etwas nicht geht
 - Spiel schließen, dann:   bash beta.sh status

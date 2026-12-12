@@ -15,9 +15,9 @@ Einschalten
 5. Spiel über Steam starten. Im Titel steht v1.0.0-beta1.
 
 Zusammen spielen
-- Der Host lädt den Hof und lädt dich über Steam ein.
-- Die Steam-Einladung annehmen.
-- Geht das nicht: Beitritt mit Code wie bisher.
+- Im Titel "Co-op" > "Join a farm", den Code des Hosts eingeben.
+- Die Steam-Einladung ("Join ...'s farm?" > "Join") erscheint nur im Spiel,
+  wenn du allein auf deinem eigenen Hof bist.
 
 Wenn etwas nicht geht
 - Spiel schließen.
