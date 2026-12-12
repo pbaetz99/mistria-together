@@ -44,6 +44,28 @@ libmpshim_labfake.so: labfake.c flat.h
 libmpgates.so: gates.c flat.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -shared -o $@ gates.c -ldl
 
+# S23a only (gates A0.3/A0.4 on Linux with real Steam, tools/s23a-start.sh), not part of `all`, never a release or start option
+libmtmeasure.so: measure.c flat.h
+	$(CC) $(CFLAGS) $(HARD) -fvisibility=hidden -shared $(LDHARD) -o $@ measure.c -ldl
+
+# test-measure: the log holds only numbers and fixed words, every character is checked, runs of 16 digits (SteamIDs) fail.
+test-measure: libmtmeasure.so libsteam_api_stub.so
+	@rm -rf $(T)/m && mkdir -p $(T)/m
+	$(CC) $(CFLAGS) -rdynamic -o $(T)/m/FieldsOfMistria measure_test.c -L. -lsteam_api_stub -Wl,-rpath,$(CURDIR)
+	@cp $(T)/m/FieldsOfMistria $(T)/m/other
+	@set -e; cd $(T)/m; P=$(CURDIR)/libmtmeasure.so; \
+	  STUB_INIT=0 MT_MEASURE_LOG=$$PWD/n.log MT_MEASURE_A04_S=1 MT_MEASURE_A04_DELAY_S=0 LD_PRELOAD=$$P ./FieldsOfMistria normal; \
+	  STUB_INIT=0 STUB_SHUTDOWN_MS=300 MT_MEASURE_LOG=$$PWD/d.log MT_MEASURE_A04_S=60 MT_MEASURE_A04_DELAY_S=0 LD_PRELOAD=$$P ./FieldsOfMistria during; \
+	  STUB_INIT=0 MT_MEASURE_LOG=$$PWD/o.log MT_MEASURE_A04_S=1 LD_PRELOAD=$$P ./other normal >/dev/null || true; \
+	  [ ! -e o.log ] || { echo "FAIL foreign process wrote a log"; exit 1; }; \
+	  for f in n.log d.log; do ! LC_ALL=C grep -nE '[^a-z0-9_ =.:-]|[0-9]{16}' $$f || { echo "FAIL $$f: character outside the allowed set"; exit 1; }; done; \
+	  for w in 'start v=1' 'initflat r=0' 'hb s=1 ' 'gap us=' 'cb id=337 ' 'a04 start' 'a04 friends n=3 online=' 'a04 rp set ok=1' 'a04 end ' \
+	           'cbids 337=5' 'shutdown enter' 'shutdown done' 'exit since_shutdown_ms='; do grep -q "$$w" n.log || { echo "FAIL n.log lacks: $$w"; exit 1; }; done; \
+	  grep -q 'shutdown enter .*a04=done' n.log || { echo "FAIL normal: A0.4 should be done before the quit"; exit 1; }; \
+	  grep -q 'shutdown enter .*a04=running' d.log && grep -qE 'shutdown done .* during=[1-9]' d.log || { echo "FAIL during: no calls during Shutdown"; exit 1; }; \
+	  echo "test-measure: ok"
+	@[ -n "$$KEEP" ] || rm -rf $(T)/m
+
 libsteam_api_stub.so: libsteam_api_stub.c flat.h
 	$(CC) $(CFLAGS) -shared -o $@ libsteam_api_stub.c
 
@@ -103,6 +125,6 @@ shim-reset:
 	rm -f "$(DATA)/shim.starting" "$(DATA)/net.running"
 
 clean:
-	$(RM) -r libmomitrace.so libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libsteam_api_stub.so FieldsOfMistria harness $(T)
+	$(RM) -r libmomitrace.so libmpshim.so libmpshim_stable1.so libmpnet_fake.so libmpnet_empty.so libmpshim_labfake.so libmpgates.so libmtmeasure.so libsteam_api_stub.so FieldsOfMistria harness $(T)
 
-.PHONY: all test test-channel check-hardening sanitize tsan shim-reset clean
+.PHONY: all test test-measure test-channel check-hardening sanitize tsan shim-reset clean

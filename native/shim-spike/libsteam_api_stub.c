@@ -3,6 +3,7 @@
  * with a running number in the first 4 bytes. STUB_INIT=0 in the environment lets InitFlat succeed ("Steam is up"). */
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "flat.h"
 
@@ -21,7 +22,11 @@ int SteamAPI_InitFlat(char *err) {
     if (err) strcpy(err, "stub: no steam");
     return 1;
 }
-void SteamAPI_Shutdown(void) { stub_shutdown++; }
+void SteamAPI_Shutdown(void) {                                 /* STUB_SHUTDOWN_MS: a slow Shutdown (measure_test.c, case during) */
+    const char *ms = getenv("STUB_SHUTDOWN_MS");
+    stub_shutdown++;
+    if (ms) { struct timespec t = { 0, atol(ms) % 1000 * 1000000L }; nanosleep(&t, NULL); }
+}
 Iface SteamAPI_SteamUserStats_v013(void) { return &obj; }
 Iface SteamAPI_SteamApps_v009(void) { return &obj; }
 Iface SteamAPI_SteamUtils_v010(void) { return &obj; }
