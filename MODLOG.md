@@ -1,5 +1,15 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Sortierkiste (Zweig feat/5512-sort-chest ab int/5.5.9, Version unverändert 5.5.11)
+
+Nutzerwunsch, Plan `plans/sort-chest-5.5.md` (E0–E2).
+- E0: Sortierer aus `feat/p1-sorter` (`a0343c6`, `06af9c5`) übernommen. Konflikte in `MpMutations`/`MpWorld` nur auf die Sortierer-Zeilen gelöst (Chat und Farmhand gibt es auf 5.5 nicht). Eigene Namensprüfung `mt_sorter_label_bad` statt `mt_chat_bad`, Truhen-Scan per `mp_hook_dirty("store")` statt `mp_grid_mark`, `mt_text_popup` mit optionaler Breite.
+- E1: In „Chest tools“ steht „Make this the sort chest“ bzw. „Stop sorting here“. Beim Schließen verteilt die Sortierkiste ihren Inhalt auf die Truhen aller Räume, die den Gegenstand schon enthalten (erst gleicher Raum, dann größter Stapel). Volle Truhen geben an die nächste weiter, der Rest bleibt in der Kiste. Sortierkisten füllen sich nicht gegenseitig. Kern `mt_sortbox_move`/`mt_sortbox_targets_for` mit Offline-Tests (zuerst rot).
+- Koop: Nur der Host verschiebt. Die Joinerin schickt `csort` nach `mp_grid_flush`, damit ihre eigenen `cslot` zuerst ankommen. Der Host antwortet mit `csortr` für ihren Hinweis. Eine Truhe, die jemand offen hat (`cuse` oder das eigene Menü), ist kein Ziel. Ist die Kiste selbst offen, gilt „busy“. Ihre Kiste bleibt bis zur Antwort (höchstens 3 s) zu (Review-Fund: Einlage und Verschiebung im selben Slot). Markierung über `csbox`, Weltkopie und Sidecar (`csbox`), Namensschild „Sort chest“.
+- E2: Das Truhensymbol gilt als Kategorie (Vegetable/Fruit → `crop`, Flower, Fishing → `fishable`, Insects → `bugs`, Mining → `ore`, Forage → `forageable`), nach den Truhen, die den Gegenstand schon haben. Das Symbol geht als `cicon` zur Partnerin, die Weltkopie trägt es schon (Spiel-Serialisierung).
+- Hinweise nur in `eng.toml`: „Sorted 24 items into 3 chests.“, Rest, nichts zu sortieren, Partnerin hat eine Truhe offen. Eine leere Kiste bleibt still.
+- Geprüft: 110 Offline-Tests, gmlcheck 51 Dateien, code-reviewer (keine CRITICAL/HIGH; MEDIUM Icon-Echo und Wiederöffnen behoben). Labor: siehe Bericht `tests/lab/runs/2026-12-12-sortchest-5512.md`.
+
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
 Laborfund 5.5.10-Abnahme (Fund 1): Solo-Continue lud ihr Backup als Joinerin und wandte ein `mp_apply_world` vom 08.12. aus einer abgebrochenen Sitzung an, danach nach 60 s zurück zum Titel. Fix: `mt_title_drop_stale_copy` löscht die Kopie einmal beim Aufbau des Titels, wenn kein Join-Ablauf läuft. Nebenbefund: „Your partner's farm didn't arrive“ beginnt jetzt groß. Test `tests/gml/stalecopy.test.js` (zuerst rot), 86 Offline-Tests, gmlcheck grün; Labor offen (pausiert).
