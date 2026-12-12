@@ -115,7 +115,8 @@ function mp_wake_ready_joiner(_synced, _day, _save_pending, _apply_pending) {
 // "wr" in our state: the day whose morning we are ready to play (MpManager.gml mp_out_fill).
 function mp_wake_ready() {
     if mp_asleep() || LEAVING_EOD || ARI.end_of_day_sequence != false { return false; }
-    if mp_is_host() { return true; }
+    if mp_is_host() || !mp_joiner_active() { return true; } // without "Sync world" no copy comes
+    if global.mp_synced_cal != CALENDAR.time { return false; } // cheap first: the file check below runs at every state write
     return mp_wake_ready_joiner(global.mp_synced_cal, CALENDAR.time, global.mp_day_save_pending, mp_world_apply_pending());
 }
 
@@ -127,10 +128,15 @@ function mp_eod_reached() {
 
 // Black screen with "Waiting for ...", above the game's own fader (the load text and the wake-up run beneath it).
 function mp_wake_hold_start() {
-    if global.mp_wake != undefined { return; }
-    var _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
-    ANCHOR.nine_slice(_c, 10).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
-    ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
+    mp_wake_hold_free(); // a hold left from the last night (she went to bed again behind it) must not block this one
+    var _c = undefined;
+    try {
+        _c = ANCHOR.canvas(ANCHOR.screen_canvas).set_layer(AnchorLayer.AboveFader).set_align(Align.Center, Align.Middle).set_size_to_screen();
+        ANCHOR.nine_slice(_c, 10).set_sprite(spr_pixel).set_size_to_screen().set_color(c_black);
+        ANCHOR.text(_c).set_text(mt_tr("eod_waiting", [mt_partner_name()])).set_align(Align.Center, Align.Middle).set_lut(COMMON_LUT);
+    } catch (_e) {
+        show_debug_message("[MT] morning: overlay failed: " + string(_e)); // the wait still holds the end sequence, only unseen
+    }
     global.mp_wake = { c: _c, at: current_time(), ran: false };
 }
 
@@ -138,6 +144,7 @@ function mp_wake_hold_free() {
     var _w = global.mp_wake;
     if _w == undefined { return; }
     global.mp_wake = undefined;
+    if _w.c == undefined { return; }
     try { ANCHOR.free_node(_w.c); } catch (_e) { show_debug_message("[MT] morning: overlay free failed: " + string(_e)); }
 }
 
@@ -175,7 +182,8 @@ function mp_eod_hold_tick(_eod) {
 function mp_wake_hold_tick() {
     var _w = global.mp_wake;
     if _w == undefined { return; }
-    var _free = !_w.ran || mt_role() == "off" || !mp_partner_connected(); // menu closed without its end (left the game), or alone now
+    // Menu closed without its end (left the game), alone now, or no partner state we play with (another extension: no copy comes).
+    var _free = !_w.ran || mt_role() == "off" || !mp_partner_connected() || global.mp_partner == undefined;
     if !_free {
         if LEAVING_EOD || ARI.end_of_day_sequence != false { return; } // the game's own way back to bed
         // Left the world, or the game wants us (a remark after fainting, a scene): never hold that behind a black screen.
