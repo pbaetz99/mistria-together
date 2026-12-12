@@ -281,6 +281,7 @@ static int h_cb_take(void *ctx, mpnet_cb *out) {
     if (!ring_n) { pthread_mutex_unlock(&ring_mu); return 0; }
     *out = ring[ring_head];
     out->dropped = ring_dropped;
+    memset(&ring[ring_head], 0, sizeof ring[ring_head]);   /* a join text carries the host's token */
     ring_head = (ring_head + 1) % RING_SLOTS;
     ring_n--;
     pthread_mutex_unlock(&ring_mu);
@@ -418,7 +419,7 @@ static void drain_steam(void) {
     bool (*next)(int32_t, void *) = real_next;
     Iface (*msgs_f)(void) = real_msgs;
     bool (*close_f)(Iface, const void *) = real_close;
-    if (!pipe_f || !run || !free_f || !next) return;
+    if (!pipe_f || !run || !free_f || !next) { logline("net: Steam lacks a dispatch function, no callbacks before Shutdown"); return; }
     int32_t pipe = pipe_f();
     Iface msgs = NULL;                                       /* asked for only when a request comes (lab: no Steam behind it) */
     struct timespec t0, t;
@@ -463,7 +464,7 @@ EXPORT void SteamAPI_Shutdown(void) {
         pthread_mutex_unlock(&steam_mu);
         return;
     }
-    if (f) f();
+    if (prev != N_STOPPING && f) f();   /* a second Shutdown never reaches Steam: the first may still drain, or skipped it on purpose */
 }
 
 EXPORT int SteamAPI_InitFlat(char *err) {

@@ -440,12 +440,41 @@ static void a_library_without_one_function(void)
     MP_CHECK(mp_steam_flat_init(NULL, &N[0].host, &LOG, &api) == MP_E_ARG);
 }
 
+/* review M1: a request the game's pump put into the ring after the transport's last recv is closed at stop, never accepted;
+ * L1: a session Steam ended (1252) frees its slot in the accepted list */
+static void requests_left_in_the_ring_are_closed_at_stop(void)
+{
+    reset();
+    mp_steam_flat f;
+    mp_steam_api api;
+    MP_CHECK(mp_steam_flat_init(&f, &N[0].host, &LOG, &api) == MP_OK);
+    uint64_t from;
+    uint8_t buf[64], failed[184] = { 0 };
+    post_request(&N[0], IDC);
+    frame(&N[0]);
+    MP_CHECK(api.recv(api.ctx, &from, buf, sizeof buf) == MP_E_AGAIN && f.naccepted == 1);
+    id_put(failed, IDC);
+    post(&N[0], MPNET_CB_SESSION_FAILED, failed, sizeof failed);
+    frame(&N[0]);
+    MP_CHECK(api.recv(api.ctx, &from, buf, sizeof buf) == MP_E_AGAIN && f.naccepted == 0);
+
+    unsigned accepts = N[0].accepts;
+    post_request(&N[0], IDC);   /* a friend, idle transport: nobody calls recv before the stop */
+    post_request(&N[0], IDB);
+    frame(&N[0]);
+    mp_steam_flat_close_all(&f);
+    MP_CHECK(N[0].rn == 0 && N[0].accepts == accepts);
+    MP_CHECK(has(N[0].closed, N[0].nclosed, IDC) && has(N[0].closed, N[0].nclosed, IDB) && N[0].nopen == 0);
+    MP_CHECK(N[0].outside == 0 && N[0].nested == 0);
+}
+
 int main(void)
 {
     connects_with_one_frame_a_second_and_closes_everything();
     callbacks_reach_the_adapter();
     dead_steam_is_never_called();
     a_library_without_one_function();
+    requests_left_in_the_ring_are_closed_at_stop();
     reset();
     return mp_test_done("test_steam_flat");
 }

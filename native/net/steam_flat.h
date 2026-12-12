@@ -32,6 +32,7 @@ typedef struct mp_steam_flat {
     char join_connect[MP_STEAM_FLAT_JOINS][MP_INVITE_MAX_CHARS + 1];
     unsigned njoin;
     uint32_t cb_dropped;                           /* the ring's count of lost callbacks, last seen */
+    int closing;                                   /* close_all ran: every session request is closed, none accepted */
 } mp_steam_flat;
 
 /* Looks every function up through host->steam_sym and fills *api (ctx = f). MP_OK; MP_E_ARG; MP_E_IO (the game's Steam

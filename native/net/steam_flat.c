@@ -2,6 +2,7 @@
  * as in SteamFlat.cs (checked there against Steamworks.NET 2024.8.0, same SDK headers), x64 only. */
 #include "steam_flat.h"
 #include "mp_err.h"
+#include "monocypher.h"
 #include <string.h>
 
 #define FRIEND_FLAG_IMMEDIATE  4       /* EFriendFlags */
@@ -93,34 +94,43 @@ static int enter(mp_steam_flat *f)
 }
 static void leave(mp_steam_flat *f) { f->host->steam_leave(f->host->ctx); }
 
+static void forget(mp_steam_flat *f, uint64_t id)
+{
+    for (unsigned i = 0; i < f->naccepted; i++)
+        if (f->accepted[i] == id) {
+            f->accepted[i] = f->accepted[--f->naccepted];
+            return;
+        }
+}
+
 static void close_id(mp_steam_flat *f, uint64_t id)   /* under the lock */
 {
     uint8_t ident[IDENTITY_BYTES];
     FN(f, F_ID_SET, fn_id_set)(ident, id);
     FN(f, F_CLOSE, fn_session)(f->msgs, ident);
-    for (unsigned i = 0; i < f->naccepted; i++)
-        if (f->accepted[i] == id) {
-            f->accepted[i] = f->accepted[--f->naccepted];
-            break;
-        }
+    forget(f, id);
 }
 
 static void on_request(mp_steam_flat *f, const mpnet_cb *cb)
 {
     if (cb->len < IDENTITY_BYTES)
         return;
-    uint64_t id = FN(f, F_ID_GET, fn_id_get)(cb->data);
+    uint64_t ident[IDENTITY_BYTES / 8];   /* cb->data is only 4-aligned, the identity holds a uint64 */
+    memcpy(ident, cb->data, IDENTITY_BYTES);
+    uint64_t id = FN(f, F_ID_GET, fn_id_get)(ident);
     int known = 0;
     for (unsigned i = 0; i < f->naccepted; i++)
         known |= f->accepted[i] == id;
-    if (id && FN(f, F_HAS, fn_has)(f->friends, id, FRIEND_FLAG_IMMEDIATE) && (known || f->naccepted < MP_STEAM_FLAT_ACCEPTED)) {
+    int is_friend = id && !f->closing && FN(f, F_HAS, fn_has)(f->friends, id, FRIEND_FLAG_IMMEDIATE);
+    if (is_friend && (known || f->naccepted < MP_STEAM_FLAT_ACCEPTED)) {
         if (!known)
             f->accepted[f->naccepted++] = id;
-        FN(f, F_ACCEPT, fn_session)(f->msgs, cb->data);
+        FN(f, F_ACCEPT, fn_session)(f->msgs, ident);
         return;
     }
-    FN(f, F_CLOSE, fn_session)(f->msgs, cb->data);   /* closed, not left to lapse: a pending request is a session too at Shutdown */
-    mp_logf(f->log, MP_LOG_INFO, "steam: closed a session request%s", id && f->naccepted == MP_STEAM_FLAT_ACCEPTED ? " (too many open)" : " from someone who is not a Steam friend");
+    FN(f, F_CLOSE, fn_session)(f->msgs, ident);   /* closed, not left to lapse: a pending request is a session too at Shutdown */
+    mp_logf(f->log, MP_LOG_INFO, "steam: closed a session request%s",
+            f->closing ? " (stopping)" : is_friend ? " (too many open)" : " from someone who is not a Steam friend");
 }
 
 static void on_join(mp_steam_flat *f, const mpnet_cb *cb)
@@ -152,9 +162,13 @@ static void take_callbacks(mp_steam_flat *f)
             on_join(f, &cb);
         else if (cb.id == MPNET_CB_SESSION_FAILED && cb.len >= FAILED_END_REASON + 4) {
             int32_t why;
+            uint64_t ident[IDENTITY_BYTES / 8];
             memcpy(&why, cb.data + FAILED_END_REASON, 4);
+            memcpy(ident, cb.data, IDENTITY_BYTES);   /* SteamNetConnectionInfo_t starts with the remote identity */
+            forget(f, FN(f, F_ID_GET, fn_id_get)(ident));   /* Steam ended it: its slot is free again */
             mp_logf(f->log, MP_LOG_WARN, "steam: a Steam session failed, end reason %d", (int)why);
         }
+        crypto_wipe(&cb, sizeof cb);   /* a join text carries the host's token */
     }
 }
 
@@ -303,6 +317,7 @@ static int fl_join(void *c, uint64_t *friend_id, char *connect, size_t cap)
     memmove(f->join_from, f->join_from + 1, (f->njoin - 1) * sizeof *f->join_from);
     memmove(f->join_connect, f->join_connect + 1, (f->njoin - 1) * sizeof *f->join_connect);
     f->njoin--;
+    crypto_wipe(f->join_connect[f->njoin], sizeof f->join_connect[0]);
     return 1;
 }
 
@@ -348,13 +363,16 @@ int mp_steam_flat_init(mp_steam_flat *f, const mp_host *host, const mp_log *log,
 
 void mp_steam_flat_close_all(mp_steam_flat *f)
 {
-    if (!f || !f->naccepted || !enter(f))
+    if (!f || !enter(f))
         return;
+    f->closing = 1;
+    take_callbacks(f);   /* requests still in the loader's ring: closed, or they are pending sessions at Shutdown */
     unsigned n = f->naccepted;
     while (f->naccepted)
         close_id(f, f->accepted[f->naccepted - 1]);
     leave(f);
-    mp_logf(f->log, MP_LOG_INFO, "steam: closed %u accepted Steam session(s)", n);
+    if (n)
+        mp_logf(f->log, MP_LOG_INFO, "steam: closed %u accepted Steam session(s)", n);
 }
 
 static mp_steam_flat g_flat;

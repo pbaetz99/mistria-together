@@ -305,6 +305,7 @@ static int h_cb_take(void *ctx, mpnet_cb *out) {
     if (!ring_n) { MP_MUTEX_UNLOCK(&g_ring_mu); return 0; }
     *out = ring[ring_head];
     out->dropped = ring_dropped;
+    memset(&ring[ring_head], 0, sizeof ring[ring_head]);   /* a join text carries the host's token */
     ring_head = (ring_head + 1) % RING_SLOTS;
     ring_n--;
     MP_MUTEX_UNLOCK(&g_ring_mu);
@@ -460,7 +461,7 @@ static void drain_steam(void) {
     unsigned char (*next)(int32_t, void *) = (unsigned char (*)(int32_t, void *))__atomic_load_n(&real_next, __ATOMIC_ACQUIRE);
     void *(*msgs_f)(void) = (void *(*)(void))__atomic_load_n(&real_msgs, __ATOMIC_ACQUIRE);
     unsigned char (*close_f)(void *, const void *) = (unsigned char (*)(void *, const void *))__atomic_load_n(&real_close, __ATOMIC_ACQUIRE);
-    if (!pipe_f || !run || !free_f || !next) return;
+    if (!pipe_f || !run || !free_f || !next) { logline("net: Steam lacks a dispatch function, no callbacks before Shutdown"); return; }
     int32_t pipe = pipe_f();
     void *msgs = 0;                                          /* asked for only when a request comes */
     for (uint64_t t0 = GetTickCount64();;) {
@@ -496,7 +497,7 @@ void SteamAPI_Shutdown(void) {
         MP_MUTEX_UNLOCK(&g_steam_mu);
         return;
     }
-    if (f) f();
+    if (prev != N_STOPPING && f) f();   /* a second Shutdown never reaches Steam: the first may still drain, or skipped it on purpose */
 }
 
 int SteamAPI_InitFlat(char *err_msg) {
