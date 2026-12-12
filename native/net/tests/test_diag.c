@@ -12,6 +12,7 @@
 #include "golden.h"
 #include "../crypto.h"
 #include "../diag.h"
+#include "../diag_int.h"
 #include "../json.h"
 
 #define USER    "Zed Qux"   /* the OS user of these tests: a name with a space */
@@ -623,6 +624,11 @@ static void the_key_and_the_salt_of_the_host_save_are_removed(void)
     MP_CHECK(scrub_is("s:" HEX32 "/" HOME "a b/c", "<key>/~/c", NULL, NULL));
     /* SEC-18 (fuzz_diag): keys glued to each other; each one stands at a word start once the one before is gone */
     MP_CHECK(scrub_is("c:0123456789abcdef012s:0123456789abcdef012345s:0123456789abcdef0123456789\"]}", "<key><key><key>\"]}", NULL, NULL));
+    {   /* the same before a cut (mp_dg_secrets): a key left standing could be cut below 16 hex and then pass the scrub */
+        uint8_t g[] = "c:0123456789abcdef012s:0123456789abcdef012345s:0123456789abcdef0123456789\"]}";
+        size_t m = mp_dg_secrets(g, sizeof g - 1);
+        MP_CHECK(m == 18 && memcmp(g, "<key><key><key>\"]}", m) == 0);
+    }
     /* nothing of it survives a report, in the sum, deeper down or in a log line */
     fresh_d();
     control("{\"mode\":\"join\"}");

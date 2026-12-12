@@ -281,7 +281,11 @@ int mp_dg_steam_id(const uint8_t *s, size_t n) { return n == 17 && m_steam(s, n,
  * at the byte before its start, which is still the original one. */
 size_t mp_dg_secrets(uint8_t *p, size_t n)
 {
-    long k = pass(p, n, p, n, m_key, NULL, "<key>");
+    long k = (long)n, was;
+    do {   /* again while it finds one: a key glued to the one before stands at a word start once that is gone (SEC-18) */
+        was = k;
+        k = pass(p, (size_t)k, p, (size_t)k, m_key, NULL, "<key>");
+    } while (k >= 0 && k < was);
     return k < 0 ? 0 : (size_t)pass(p, (size_t)k, p, (size_t)k, m_salt, NULL, "<salt>");
 }
 
