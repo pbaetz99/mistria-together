@@ -14,8 +14,8 @@ OVL="$HOME/.local/share/Steam/ubuntu12_64/gameoverlayrenderer.so"
 [[ -f "$LIB" ]] || { echo "first: make -C native/shim-spike libmtmeasure.so" >&2; exit 1; }
 [[ -x "$GAME/FieldsOfMistria" ]] || { echo "no game at $GAME" >&2; exit 1; }
 pgrep -f '[s]teamrt64/steam' >/dev/null || { echo "Steam is not running" >&2; exit 1; }
-for p in $(pgrep -x FieldsOfMistria || true); do                      # any running game, however it was started
-  echo "a game runs already (pid $p, cwd $(readlink "/proc/$p/cwd" || true))" >&2; exit 1
+for p in $(pgrep -x FieldsOfMistria || true); do                      # the real game, however it was started (lab copies may run)
+  [[ "$(readlink "/proc/$p/exe" || true)" == "$(realpath -- "$GAME")/FieldsOfMistria" ]] && { echo "the game runs already (pid $p)" >&2; exit 1; }
 done
 OUT="$(realpath -m -- "$OUT")"                                        # absolute: the redirections below run inside the game folder
 case "$OUT/" in "$(realpath -- "$GAME")"/*) echo "outdir must not lie in the game folder" >&2; exit 2 ;; esac
