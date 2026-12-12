@@ -98,6 +98,7 @@ function mt_frame() {
     mp_npc_frame(); // villagers the same on both screens (MpNpc.gml), every frame
     try { mp_animal_pose_frame(); } catch (_e) { mp_animal_pose_release(); mp_prog_err("animal_pose", _e); } // livestock outside on the host's walk (MpMutations.gml), every frame
     mp_job_done("f_npc", _t); _t = get_timer();
+    if (global[$ "mp_lab_nrec"] != undefined) { mp_lab_npc_rec_frame(); } // lab villager record (MpLab.gml, set only by the debug agent)
     if (global[$ "mp_lab_hop"] != undefined) { mp_lab_npc_hop_frame(); } // lab room-change loop (MpLab.gml, set only by the debug agent)
     mp_intro_tick(); // scenes together (MpIntro.gml), every frame
     mp_job_done("f_intro", _t); _t = get_timer();

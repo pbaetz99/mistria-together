@@ -1599,6 +1599,30 @@ function mp_lab_npc_shut_count(_g, _st) {
     _g.closed[$ _why] = (_g.closed[$ _why] ?? 0) + 1;
 }
 
+// Villager glitch record (lab only, run each frame from MpBoot.gml after mp_npc_frame): per frame [t ms, play ms or -1, room, rows],
+// row [i, x, y, animation, cardinal, state, followed 0|1, instances of its object]. "on" starts, "off" stops and writes the frames to
+// npc_rec.json in the sync folder (too large for the debug agent's answer), returns their count.
+function mp_lab_npc_rec(_cmd) {
+    if _cmd == "on" { global.mp_lab_nrec = { fr: [] }; return "recording"; }
+    var _r = global[$ "mp_lab_nrec"];
+    global.mp_lab_nrec = undefined;
+    if _r == undefined { return "not recording"; }
+    save_text_file(mp_dir() + "/npc_rec.json", json_stringify(_r.fr));
+    return array_length(_r.fr);
+}
+
+function mp_lab_npc_rec_frame() {
+    var _r = global[$ "mp_lab_nrec"];
+    if _r == undefined || array_length(_r.fr) >= 3600 { return; }
+    var _st = global[$ "mp_npc"];
+    var _rows = [];
+    with par_NPC {
+        array_push(_rows, [npc_id, round(x * 4) / 4, round(y * 4) / 4, me.animation, me.cardinality, fsm.current_state_id(),
+            (_st != undefined && _st.fol[npc_id] != undefined) ? 1 : 0, instance_number(object_index)]);
+    }
+    array_push(_r.fr, [current_time(), (_st != undefined && _st[$ "play"] != undefined) ? round(_st.play) : -1, CURRENT_LOCATION_ID, _rows]);
+}
+
 // Room-change loop (lab only, run each frame from MpBoot.gml): every _frames frames to the other of the rooms _a and _b (names or numbers), _n times (S3, S8). With _npc: instead,
 // the frame that villager's data enters _a or _b (and it is not here), go there (S4, W4: right behind it). No argument: the loop's state.
 function mp_lab_npc_hop(_a, _b, _frames, _n, _npc) {
@@ -1856,6 +1880,7 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_npc_stats", mp_lab_npc_stats, { description: "npc sync state and counters" });
         mmapi_debug_register_fn("mp_lab_npt", mp_lab_npt, { description: "send the partner a villager talk begin (1) or end (0)" });
         mmapi_debug_register_fn("mp_lab_npc_check", mp_lab_npc_check, { description: "npc sync checker per frame: on/off/reset, counters (stress test)" });
+        mmapi_debug_register_fn("mp_lab_npc_rec", mp_lab_npc_rec, { description: "per-frame villager record: on / off (returns the frames)" });
         mmapi_debug_register_fn("mp_lab_npc_hop", mp_lab_npc_hop, { description: "room-change loop between two rooms, or behind a villager (stress test)" });
         mmapi_debug_register_fn("mp_lab_npc_assume", mp_lab_npc_assume, { description: "npc sync Rust assumptions A1, A3, A4 along a walk (stress test)" });
         mmapi_debug_register_fn("mp_lab_npc_reload", mp_lab_npc_reload, { description: "npc sync Rust assumption A2: reload against schedule swap (stress test)" });

@@ -1,5 +1,13 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Dorfbewohner bei der Joinerin: kein Ruckeln, kein Hängen an Türen, kein Sprung beim Loslassen (Zweig fix/5512-npc ab int/5.5.9, Version unverändert)
+
+Nutzermeldung: „npcs glitchen noch bei joiner etwas“. Im Labor 10 Bild für Bild gemessen, mit der neuen Laborhilfe `mp_lab_npc_rec` (schreibt `npc_rec.json`). Drei Ursachen:
+- **Ruckeln:** Der Wiedergabetakt lief nach der rohen Schrittuhr des Spiels, und die kommt ungleichmäßig (33 ms, dann 3 ms). Die Bewohner des Hosts bewegen sich pro Bild gleich weit. Bei der Joinerin standen gefolgte Bewohner deshalb ein Bild still und machten im nächsten einen Doppelschritt, rund 99 Mal je 1000 Laufbilder (Host 0 bis 2). Fix `mp_npc_play_tick`: Der Takt läuft mit der geglätteten Bildzeit und wird höchstens 2 ms pro Bild zur Wanduhr gezogen. Ab 120 ms Abstand wird er sofort gesetzt.
+- **Hängen an Türen:** Geht ein Bewohner des Hosts in eine Tür oder über den Rand, schickt der Host ihn nicht mehr. Bei ihr blieb er mit Laufanimation auf dem letzten Punkt stehen, bis die nächste volle Probe kam (gemessen 1,1 bis 3,9 s). Fix `mp_npc_probe_gone`: Fehlt ein vorher gesendeter Bewohner, wird die Probe sofort voll.
+- **Sprung beim Loslassen:** Unterschied sich der Tagesplan, solange ein Bewohner gefolgt wurde und der Bewohner des Hosts lief, wurde das Setzen abgelehnt und gemerkt. Im Moment, in dem der Host den Raum verließ, wurde es als Drop und Platzieren nachgeholt, also als Sprung quer durch den Raum (gemessen 40, 72 und 487 px). Fix R7a: Ein gefolgter Bewohner übernimmt den Tagesplan des Hosts jetzt immer als reinen Zustand, auch wenn dessen Bewohner läuft (`docs/PLAN-NPCSYNC2-ROOTCAUSE.md` R7, Nachtrag).
+- Geprüft: `tests/gml/npcplay.test.js` (zuerst rot), 91/91 Offline-Tests, `tools/gmlcheck.sh` 50 Dateien, code-reviewer ohne CRITICAL/HIGH (MEDIUM Anlaufphase des Takts behoben). Labor 10 vorher/nachher: Bericht `tests/lab/runs/2026-12-12-npc-5512.md` im Projektordner.
+- Offen: Ein Bewohner in ihrem Raum, den keiner führt (Host woanders), wird nach 3 s Abweichung weiter wie bisher gesetzt, sichtbar als Sprung (R3). Betritt der Host ihren Raum, springen dort ihre eigenen Bewohner auf seine Stelle, wenn ihre Tätigkeiten auseinanderliefen (gemessen bis 323 px).
 ## 12.12.2026 – Lampen und Kamin für beide, Werfen und Aufheben ohne Verdopplung (Zweig fix/5512-items ab int/5.5.9, Version unverändert)
 
 Nutzerwünsche: „items status.. zb fireplace on off sync“, „item throw und pickup zwischen spielern verbessern“.
