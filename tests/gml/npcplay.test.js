@@ -140,3 +140,19 @@ test('glide: edge cases, exactly one step and exactly the limit', () => {
     const d = plain(w.mp_npc_glide(0, 0, 30, 40)); // diagonal, gap 50
     assert.ok(Math.abs(Math.hypot(d[0], d[1]) - 4) < 1e-9);
 });
+
+// 5.5.13: a place that came out as it was before is not repeated for the same host row (lab 10: 17 sets a second for villagers the game
+// does not leave where the host's data has them, e.g. arrived at a point whose room is not the one the host's villager stands in).
+test('placed: the same row is set once while her villager stays as the last set left it', () => {
+    const npc = { location_position: { location_id: 37, dyn_index: undefined }, arrived: true, name: 'summer_monday' };
+    const w = load(FILE, { NPCS: [npc], T2R: { schedule_current_action_has_arrived: () => npc.arrived, schedule_name: () => npc.name } },
+        ['mp_npc_state_sig', 'mp_npc_placed_same']);
+    const row = {};
+    assert.equal(w.mp_npc_placed_same(row, w.mp_npc_state_sig(0)), false); // never set for this row
+    row.sig = w.mp_npc_state_sig(0); // set: the game left her villager here
+    assert.equal(w.mp_npc_placed_same(row, w.mp_npc_state_sig(0)), true); // same state again: do not set again
+    npc.location_position = { location_id: 38, dyn_index: undefined }; // her villager moved on by itself
+    assert.equal(w.mp_npc_placed_same(row, w.mp_npc_state_sig(0)), false);
+    npc.location_position = { location_id: 37, dyn_index: undefined }; npc.arrived = false; // or has not arrived any more
+    assert.equal(w.mp_npc_placed_same(row, w.mp_npc_state_sig(0)), false);
+});

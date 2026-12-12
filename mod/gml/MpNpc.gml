@@ -533,6 +533,19 @@ function mp_npc_diff(_i, _w) {
     return { dl: _dl, ar: _ar, dsch: (_w.nm != 0 && T2R.schedule_name(_i) != _w.nm) || (_ar != _w.ar && (_ar == 0 || _dl)) };
 }
 
+// Her villager _i as the game holds it (place, arrival, schedule): the state a place leaves behind, kept in the host's row (_w.sig).
+function mp_npc_state_sig(_i) {
+    var _lp = NPCS[_i].location_position;
+    return string(_lp.location_id) + "|" + string(_lp.dyn_index) + "|" + string(T2R.schedule_current_action_has_arrived(_i)) + "|" + string(T2R.schedule_name(_i));
+}
+
+// A place for this host row that left her villager in this very state does not come out better the second time (a villager the game does not
+// keep where the host's data has it, e.g. arrived at a point of another room: lab 10, 12.12.2026, 17 sets a second). Set again only when it moves
+// on by itself or a new row comes.
+function mp_npc_placed_same(_w, _sig) {
+    return _w[$ "sig"] != undefined && _w.sig == _sig;
+}
+
 function mp_npc_join_tick(_st, _p) {
     if _st.kcal != CALENDAR.time { // her own new day (W6): rows of the old one go, the empty token makes the host send a full list
         if _st.kcal >= 0 {
@@ -557,6 +570,7 @@ function mp_npc_join_tick(_st, _p) {
         var _dl = _d.dl, _ar = _d.ar, _dsch = _d.dsch;
         // R3: a place alone counts only when the host's villager stands (arrived); on the way both walk by time.
         if !_dsch && !(_dl && _w.ar == 1) { _w.since = -1; _g.wait[_i] = -1; continue; }
+        if mp_npc_placed_same(_w, mp_npc_state_sig(_i)) { continue; }
         if _w.since < 0 { _w.since = _now; continue; }
         var _seen  = _w.loc == CURRENT_LOCATION_ID || instance_exists(npc_id_to_gm_obj_id(_i));
         // same schedule, ours has not arrived and walks here: the host's data simulation was just faster (lab 10, 12.12.2026: dropped after 18 s)
@@ -565,6 +579,7 @@ function mp_npc_join_tick(_st, _p) {
         if _now - _w.since < _grace { continue; }
         if mp_npc_do(_st, _i, MP_NPC_OP_PLACE, _w) { // held: refused, applied once that ends (R7); followed: schedule as state (R7a)
             _w.since = -1;
+            _w.sig = mp_npc_state_sig(_i);
             _st.n_adopt++;
             mp_pf_add("nd", 1);
         }
