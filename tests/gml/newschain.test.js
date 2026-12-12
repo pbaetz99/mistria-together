@@ -33,5 +33,8 @@ test('the 1.0 line is newer than every 5.5.x, also as a pre-release', () => {
     assert.equal(g.mt_ver_newer('1.0.0', '5.5.12'), true);
     assert.equal(g.mt_ver_newer('5.5.12', '1.0.0-dev'), false);
     assert.equal(g.mt_ver_newer('1.0.1', '1.0.0'), true);
+    assert.equal(g.mt_ver_newer('1.0.0-beta1', '5.5.15'), true);
+    assert.equal(g.mt_ver_newer('5.5.15', '1.0.0-beta1'), false);
+    assert.deepEqual([...g.mt_changelog_missed('5.5.15', [], '1.0.0-beta1', 5)], ['1.0.0-beta1']);
     assert.deepEqual([...g.mt_changelog_missed('5.5.12', [], '1.0.0-dev', 5)], ['1.0.0-dev']);
 });
