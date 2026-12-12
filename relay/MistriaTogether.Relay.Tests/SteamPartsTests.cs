@@ -328,7 +328,7 @@ public sealed class SteamPartsTests
         Assert.NotEmpty(functions);
         Assert.All(functions, f => Assert.False(f.Present));
         Assert.Contains("SteamAPI_InitFlat", functions.Select(f => f.Name));
-        Assert.Contains("lacks 33", ex.Message);
+        Assert.Contains("lacks 34", ex.Message);
         Assert.Contains("steam-exports", ex.Message);
     }
 
