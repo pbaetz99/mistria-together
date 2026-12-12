@@ -1,5 +1,12 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Relay stürzt beim Loslassen von Steam ab (SEGV), Zweig fix/5512-relay-segv ab int/5.5.12, Version unverändert
+
+Live-Befund: `mistria-relay` (5.5.10) heute fünfmal mit `status=11/SEGV` beendet (00:11, 01:33, 01:55, 01:58, 04:01), systemd startete neu.
+- **Ursache (Beleg aus Kern und Journal):** Der abstürzende Thread ist bei allen fünf ein Thread von `steamclient.so` (gleicher Stapel `+0x1958…` ← `+0x2edc3b7`), nicht der Relay-Code. Er ruft eine virtuelle Methode auf einem schon freigegebenen Objekt auf (Kern 04:01: Objekt liegt in einem freien glibc-tcache-Block, Schlüssel 1398-mal im Kern). Jeder Absturz kam höchstens 1,5 s nach `SteamAPI_Shutdown` („letting go of Steam“ oder „Steam door closed“), während eine Steam-Sitzung mit der Partnerin offen war oder gerade aufgebaut wurde. 25 Shutdowns ohne Sitzung: kein Absturz. Zwei weitere mit Sitzung: Steam-Assertions „Invalid pipe handle“/„PostConnectionStateMsg failed“, also derselbe Netz-Thread nach dem Shutdown.
+- **Fix:** `SteamworksApi` merkt sich jede Gegenstelle (Senden, angenommene Anfrage, Empfang). Vor `SteamAPI_Shutdown` schließt es jede Sitzung (`CloseSessionWithUser`, neue Pflicht-Funktion, in Linux- und Windows-Bibliothek des Spiels vorhanden) und lässt Steam 1 s lang Frames laufen; neue Sitzungsanfragen in dieser Zeit und Anfragen von Nicht-Freunden werden geschlossen statt liegen gelassen. Shutdown läuft auch, wenn das Schließen scheitert.
+- Geprüft: `SteamShutdownTests` (3, mit falscher Flat-API, zuerst rot), 796 + 18 Tests grün, Release-Bau linux-x64 und win-x64 ohne Warnungen, code-reviewer (keine CRITICAL/HIGH) und security-reviewer (HIGH „Anfrage während des Schließens“ behoben). Bericht im Projektordner: `tests/lab/runs/2026-12-12-relay-segv.md`.
+- Offen: kein Nachstellen mit echter Steam-Sitzung (braucht zweites Steam-Konto, Nutzer spielte). Abnahme: Spiel mit verbundener Partnerin mehrmals schließen bzw. Steam-Häkchen abwählen, Journal auf SEGV und Assertions prüfen. Die 1 s ist geschätzt; ist die Partnerin nicht erreichbar, kann Steam länger nachlaufen.
 ## 12.12.2026 – Truhen-Sperre wie in Stardew (Zweig fix/5512-chest-lock ab int/5.5.12, Version unverändert 5.5.11)
 
 Nutzermeldung: „zwei spieler können nie gleichzeitig verkaufstruhe bzw die gleiche chest öffnet... seems like items are disappearing“.
