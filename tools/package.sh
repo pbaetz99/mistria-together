@@ -45,9 +45,9 @@ if [[ "${1:-}" == --beta ]]; then
   make -s -C "$ROOT/native/shim-spike" libmpshim.so
   make -s -C "$ROOT/native/shim-windows" build/steam_api64.dll
   # product builds only: the lab Steam double and the fake-Steam proxy must never ship
-  ! nm -D "$ROOT/native/net/libmpnet.so" | grep -qE 'mp_lab_|labfake' || { echo "libmpnet.so ist ein Laborbau" >&2; exit 1; }
-  ! grep -qaE 'MT_LAB_STEAM|fake_steam' "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/build/steam_api64.dll" \
-    || { echo "Windows-Bau enthält Laborteile" >&2; exit 1; }
+  # (markers checked against the real lab builds libmpnet_lab.so and build/lab/steam_api64.dll: symbols are hidden, strings are not)
+  ! grep -qaE 'MT_LAB_STEAM|MP_LAB_FAKE_STEAM|fake steam' "$ROOT/native/net/libmpnet.so" "$ROOT/native/shim-spike/libmpshim.so" \
+    "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/build/steam_api64.dll" || { echo "Laborbau im Paket" >&2; exit 1; }
   # "Channel beta" marks the package for the later beta update channel (Beta 2)
   STAMP="$(printf 'Channel beta, mod %s, build %s, %s' "$MANIFEST_V" "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M')")"
   BW="$DIST/Mistria-Together-Beta-Windows" BL="$DIST/Mistria-Together-Beta-Linux"
@@ -70,7 +70,9 @@ if [[ "${1:-}" == --beta ]]; then
     "$ROOT/tools/check-names.sh" names --tree "$d"
     # nothing private in the zips: no home path, no user name, no key file
     ! grep -rlaF -e "$HOME" -e "$(id -un)" "$d" || { echo "Privater Pfad oder Name in $d" >&2; exit 1; }
-    ! find "$d" \( -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Schlüsseldatei in $d" >&2; exit 1; }
+    ! find "$d" \( -type l -o -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Symlink oder Schlüsseldatei in $d" >&2; exit 1; }
+    KEY="$HOME/.config/mistria-mp/update-signing.key"   # the signing key's content must be in no file (its value is never printed)
+    [[ ! -s "$KEY" ]] || ! grep -rqaF -f "$KEY" "$d" || { echo "Signierschlüssel in $d" >&2; exit 1; }
     zip_dir "$d"
   done
   (cd "$DIST" && sha256sum "${BW##*/}.zip" "${BL##*/}.zip")
