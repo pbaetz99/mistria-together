@@ -1,5 +1,10 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Nachtrag: Figur steht hinter dem Morgenbild still (Zweig fix/5512-wake-cook, `801a10f`)
+
+- Solange „Waiting for …“ steht und das Spiel nichts zeigt, wird die Figur wie beim Bett-Warten auf `PlayerState.Dummy` gesetzt, aber nur aus `Default` (eine Bemerkung oder Szene behält sie). `mp_wake_hold_free` gibt sie auf jedem Ende-Weg frei (beide bereit, Abbruch, Solo, Rest der Vornacht), aber nur, wenn dieses Warten sie gesperrt hat und sie noch `Dummy` ist. Die Tastenhilfe unten links (`GLYPH_GUIDE.canvas`) ist dabei aus und kommt mit dem Ende oder einer Spielanzeige zurück.
+- Geprüft: 2 neue Offline-Tests (`mp_wake_lock_due`, `mp_wake_unlock_due`), 95/95 grün, gmlcheck 50. Labor 8: Bett zu zweit, beide Warten enden in 0,2 s. Bett plus Abbruch: Host im Warten, Taste rechts 1,5 s, keine Bewegung, keine Tastenhilfe. Nach dem Ende 122 px gelaufen. Danach restore.
+
 ## 12.12.2026 – Gemeinsam aufwachen ohne Zeitlimit, Kochen-Zeitsprung für beide (Zweig fix/5512-wake-cook ab int/5.5.9, für 5.5.12)
 
 Nutzerwunsch: „waking up ist bei joinerin immernoch verzögert … gezwungenermassen gleichzeitig aufstehen und aufeinander warten“ und „cooking time skips booth“.
@@ -16,7 +21,7 @@ Nutzerwunsch: „waking up ist bei joinerin immernoch verzögert … gezwungener
   - Debug-Konsole
 - Geprüft: Offline zuerst rot, danach 93/93 (`tests/gml/daywake.test.js` neu, 7 Tests), gmlcheck 50. `code-reviewer` meldete 1 HOCH (Joinerin ohne „Sync world“ blieb für immer schwarz) und 2 MITTEL (Rest-Hold blockiert die nächste Nacht; Partnerzustand fehlt), alle behoben. Eine Zeitgrenze für eine Kopie, die nie kommt, gibt es bewusst nicht (Nutzerwunsch): Ausweg sind Esc, Solo oder ein Abbruch.
 - Labor 8 (Bericht `tests/lab/runs/2026-12-12-wake-cook-5512.md`): Bett, Ohnmacht und Abbruch sind grün, beide Wartebilder enden in derselben 0,2-s-Abfrage. Kochen der Joinerin und des Hosts ist grün. Laborfund: Der Wartetext lag hinter der schwarzen Fläche, behoben in `bd06ba8`. restore OK.
-- Offen: nicht gemergt, Version unverändert. Die Hinweis-Glyphe bleibt über dem Wartebild sichtbar.
+- Offen: nicht gemergt, Version unverändert. Hinweis-Glyphe und laufende Figur: erledigt im Nachtrag `801a10f`.
 
 ## 12.12.2026 – Alte Weltkopie blockiert Solo nicht mehr (für 5.5.11)
 
