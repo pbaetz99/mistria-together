@@ -27,3 +27,11 @@ test('no marker shows only the current one, a long break only the newest few', (
     assert.deepEqual([...g.mt_changelog_missed(undefined, past, '5.5.11', 5)], ['5.5.11']);
     assert.deepEqual([...g.mt_changelog_missed('5.5.1', past, '5.5.11', 3)], ['5.5.9', '5.5.10', '5.5.11']);
 });
+
+test('the 1.0 line is newer than every 5.5.x, also as a pre-release', () => {
+    assert.equal(g.mt_ver_newer('1.0.0-dev', '5.5.12'), true);
+    assert.equal(g.mt_ver_newer('1.0.0', '5.5.12'), true);
+    assert.equal(g.mt_ver_newer('5.5.12', '1.0.0-dev'), false);
+    assert.equal(g.mt_ver_newer('1.0.1', '1.0.0'), true);
+    assert.deepEqual([...g.mt_changelog_missed('5.5.12', [], '1.0.0-dev', 5)], ['1.0.0-dev']);
+});

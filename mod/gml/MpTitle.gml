@@ -374,6 +374,8 @@ function mt_ver_newer(_a, _b) {
     for (var _i = 0; _i < _n; _i++) {
         var _p = (_i < array_length(_x)) ? real(string_digits(_x[_i]) == "" ? "0" : string_digits(_x[_i])) : 0;
         var _q = (_i < array_length(_y)) ? real(string_digits(_y[_i]) == "" ? "0" : string_digits(_y[_i])) : 0;
+        // shortcut: the 1.0 line (1.0.0-dev, 1.0.0) follows the 5.5 line, so a leading 1 counts as 1000; 2 to 4 never existed, revisit at 2.0.
+        if (_i == 0) { if (_p == 1) { _p = 1000; } if (_q == 1) { _q = 1000; } }
         if (_p != _q) { return _p > _q; }
     }
     return false;
