@@ -797,22 +797,37 @@ function mp_npc_setpos(_i, _f) {
     _npc.brain.ticks_until_run = 0;
 }
 
-// The straight way from (_ax, _ay) to (_x, _y), _d long, runs over the room's grid only (no wall, no furniture): else it is no way to slide along.
+// The straight way from (_ax, _ay) to (_x, _y), _d long, runs over free cells only: on the room's grid and not collideable (no wall, no
+// furniture, as the game's check_collision, Collision.gml:12-16), else it is no way to slide along. Its own cell and the target's are
+// no wall (a villager that sits on a chair).
 function mp_npc_glide_free(_ax, _ay, _x, _y, _d) {
     var _n = ceil(_d / MP_NPC_GLIDE_PX);
+    var _from = GRID.try_node_index_for_room_position(_ax, _ay);
+    var _to = GRID.try_node_index_for_room_position(_x, _y);
     for (var _k = 1; _k < _n; _k++) {
-        if GRID.try_node_index_for_room_position(lerp(_ax, _x, _k / _n), lerp(_ay, _y, _k / _n)) == undefined { return false; }
+        var _ni = GRID.try_node_index_for_room_position(lerp(_ax, _x, _k / _n), lerp(_ay, _y, _k / _n));
+        if _ni == undefined || (_ni != _from && _ni != _to && GRID.node_collideable[_ni]) { return false; }
     }
     return true;
 }
 
 // One frame towards (_x, _y) from where the villager was written last: exact when the gap is a frame's walk, in steps of
 // MP_NPC_GLIDE_PX up to MP_NPC_GLIDE_MAX_PX, past that, or when the way is not free, at once. Her villager and the host's stand apart when the host comes into the room
-// (the host's room had been data only), and a jump of that gap was the glitch.
-function mp_npc_glide(_ax, _ay, _x, _y) {
+// (the host's room had been data only), and a jump of that gap was the glitch. _free true: the way was free at the start, the host's spot
+// has moved on since (a corner turned): it is not asked again, or the glide would end in a jump of what is left.
+function mp_npc_glide(_ax, _ay, _x, _y, _free = false) {
     var _d = point_distance(_ax, _ay, _x, _y);
-    if _d <= MP_NPC_GLIDE_PX || _d > MP_NPC_GLIDE_MAX_PX || !mp_npc_glide_free(_ax, _ay, _x, _y, _d) { return [_x, _y]; }
+    if _d <= MP_NPC_GLIDE_PX || _d > MP_NPC_GLIDE_MAX_PX || (!_free && !mp_npc_glide_free(_ax, _ay, _x, _y, _d)) { return [_x, _y]; }
     return [_ax + (_x - _ax) * MP_NPC_GLIDE_PX / _d, _ay + (_y - _ay) * MP_NPC_GLIDE_PX / _d];
+}
+
+// One frame of the glide of followed villager _f towards the host's spot _pose: where it is written next. The way is asked at the first
+// frame only (_f.glf set once a step was taken), a step off the grid arrives instead, and arriving ends the glide.
+function mp_npc_glide_step(_f, _pose) {
+    var _gl = mp_npc_glide(_f.ax, _f.ay, _pose.x, _pose.y, _f.glf);
+    if GRID.try_node_index_for_room_position(_gl[0], _gl[1]) == undefined { _gl = [_pose.x, _pose.y]; }
+    if _gl[0] == _pose.x && _gl[1] == _pose.y { _f.gl = false; } else { _f.glf = true; }
+    return _gl;
 }
 
 // The host's villager _i: our instance stands where the host's does (smoothed), looks where it looks and shows its animation. Our own
@@ -821,7 +836,7 @@ function mp_npc_glide(_ax, _ay, _x, _y) {
 // position is: only host samples in this room, never a door or edge (R8). Only in RAUM (mp_npc_do): a walk in finishes by itself.
 function mp_npc_follow_one(_st, _f, _in, _npc) {
     if _f.iid != _in.id {
-        _f.iid = _in.id;  _f.ax = _in.x;  _f.ay = _in.y;  _f.gl = true; // from where hers stands, towards the host's (mp_npc_glide)
+        _f.iid = _in.id;  _f.ax = _in.x;  _f.ay = _in.y;  _f.gl = true;  _f.glf = false; // from where hers stands, towards the host's (mp_npc_glide)
         _npc.simulated_distance_traveled = 0; // the brain's next path starts from the data: no walked distance of ours from before (see mp_npc_setpos)
         // R10: out of its walk the way the game takes a villager out (npcs_time_jump, schedule swap), not only the path dropped: a brain
         // left inside its walk without a path logs "lost our path" once its instance is gone (her room change, lab 06.12.2026 S3) or
@@ -846,12 +861,8 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     var _pose = mp_npc_sample_play(_f.samples, _st.play);
     // The segment can cut a corner between two valid probes. Hold the last written position until the host's path comes back onto the grid.
     if GRID.try_node_index_for_room_position(_pose.x, _pose.y) == undefined { return; }
-    var _gl = [_pose.x, _pose.y];
-    if _f.gl { // only the first frames: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
-        _gl = mp_npc_glide(_f.ax, _f.ay, _pose.x, _pose.y);
-        if GRID.try_node_index_for_room_position(_gl[0], _gl[1]) == undefined { _gl = [_pose.x, _pose.y]; } // a step off the grid: arrive instead
-        if _gl[0] == _pose.x && _gl[1] == _pose.y { _f.gl = false; }
-    }
+    // only the first frames glide: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
+    var _gl = _f.gl ? mp_npc_glide_step(_f, _pose) : [_pose.x, _pose.y];
     _f.ax = _gl[0]; _f.ay = _gl[1];
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).

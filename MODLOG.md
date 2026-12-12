@@ -1,5 +1,11 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – 5.5.15 Futterautomat und Dorfbewohner im Labor (Zweig fix/5515-feeder-npc ab release/5.5 10e0c3d)
+
+- **Futterautomat:** Tageswechsel mit Host in der Mine und Verbindungsabbruch bei offenem Menü gemessen, grün (Sperre fällt nach 6 s). Same-Slot-Abweichung nach Offline-Änderung bleibt rot, ist aber Truhen-Spur (dort mit `bd04899` behoben), hier kein Eingriff.
+- **Dorfbewohner:** Gleiten ging durch Wände (bis 230 px, 15 kollidierbare Zellen). Jetzt prüft `mp_npc_glide_free` `GRID.node_collideable` (Start- und Zielzelle ausgenommen), Entscheidung einmal beim Start (`glf`), neue `mp_npc_glide_step`; Laborhilfe `mp_lab_glide_probe`. Sprünge über 240 px am Dorfeingang nicht reproduziert, im Design.
+- Geprüft: 189 GML-Tests, gmlcheck 52, code-reviewer ohne CRITICAL/HIGH, Labor 9/10. Bericht `tests/lab/runs/2026-12-12-feeder-npc-5515.md`. Version unverändert, nicht gemergt.
+
 ## 12.12.2026 – Hotfix 5.5.14: Sortierkiste verdoppelte Gegenstände (Zweig fix/5514-sortbox-dup ab release/5.5 78d2bf6)
 
 - **Ursache (im Labor belegt, rot):** Der Host verschiebt die Stapel der Sortierkiste beim `csort` der Joinerin, aber `mp_tick` rief `mp_scan_storage` in der Mine (`LocationId.Dungeon`) nicht auf. Die geänderten Slots (Sortierkiste und Zieltruhen in anderen Räumen) gingen nie als `cslot` an die Joinerin: Host 22 Rüben in der Zieltruhe, bei ihr noch 21 in der Kiste (+1), sie nahm sie heraus, 22 doppelt. Gleiches gilt für den schlafenden Host (`mp_local_only`, der Tageswechsel setzt die Signaturen zurück).
