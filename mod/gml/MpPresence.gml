@@ -434,8 +434,10 @@ function mp_indicator_kind() {
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
         if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
         if (mp_pause_host_says(_p) || mp_pause_partner_says(_p)) { return "pause"; } // either Esc menu stops both clocks (MpPause.gml)
-        // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise).
-        return (is_struct(_p) && is_string(_p[$ "cs"]) && _p.cs != "") ? "scene" : "up";
+        // In a cutscene: her figure stands still meanwhile, so say why (cs is the scene id she is in, "" otherwise). Crafting (cooking,
+        // smithing, woodworking) is a cutscene too, but says what she does (csk = the skill, user 12.12.2026).
+        if (!is_struct(_p) || !is_string(_p[$ "cs"]) || _p.cs == "") { return "up"; }
+        return is_string(_p[$ "csk"]) ? "craft" : "scene";
     }
     if (_s.err != undefined) { return "error"; }
     if (_s.lost) { return "lost"; }
@@ -443,7 +445,7 @@ function mp_indicator_kind() {
 }
 
 function mp_indicator_color(_kind) {
-    if (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "pause") { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
+    if (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "pause" || string_pos("ind_craft", _kind) == 1) { return make_color_rgb(92, 201, 123); }  // stamina flash, fiddle/misc.toml perk_vfx
     if (_kind == "lost") { return make_color_rgb(255, 206, 74); }  // gold gained, InfoHudMenu.gml:362
     if (_kind == "error") { return make_color_rgb(255, 82, 72); }  // gold lost, InfoHudMenu.gml:363
     return make_color_rgb(145, 121, 138);                          // settings divider, SettingsMenu.gml:94
@@ -483,7 +485,8 @@ function mp_indicator_tick() {
         _ind = mp_indicator_build(_hud);
         _rt.ind = _ind;
     }
-    var _name = (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "pause") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    var _name = (_kind == "up" || _kind == "bed" || _kind == "scene" || _kind == "craft" || _kind == "pause") ? (mp_presence_name() ?? "") : ""; // as received: no string is built while nothing changed
+    if (_kind == "craft") { _kind = mp_ind_craft_key(global.mp_partner[$ "csk"]); } // one text per skill, so a new skill redraws
     if (_ind.kind == _kind && _ind.name == _name) { return; }
     _ind.kind = _kind;
     _ind.name = _name;
@@ -492,6 +495,7 @@ function mp_indicator_tick() {
     if (_kind == "up")       { _ind.text.set_text(_shown); }
     else if (_kind == "bed") { _ind.text.set_text(mt_tr("ind_bed", [_shown])); }
     else if (_kind == "scene") { _ind.text.set_text(mt_tr("ind_scene", [_shown])); }
+    else if (string_pos("ind_craft", _kind) == 1) { _ind.text.set_text(mt_tr(_kind, [_shown])); }
     else if (_kind == "pause") { _ind.text.set_text(mt_tr("ind_pause", [_shown])); }
     else                     { _ind.text.set_text(mt_str("ind_" + _kind)); }
     var _c = mp_indicator_color(_kind);
@@ -568,4 +572,12 @@ function mp_update_tick() {
     _seen[$ _state] = _seq;
     try { save_text_file(_file, json_stringify(_seen)); }
     catch (_e) { show_debug_message("[MT] could not save update_seen.json: " + string(_e)); }
+}
+
+// The indicator text for the partner's crafting scene by its skill (the game's skill_to_string, CraftingMenu.gml:959). Pure.
+function mp_ind_craft_key(_skill) {
+    if (_skill == "cooking")       { return "ind_craft_cooking"; }
+    if (_skill == "blacksmithing") { return "ind_craft_smithing"; }
+    if (_skill == "woodcrafting")  { return "ind_craft_woodworking"; }
+    return "ind_craft";
 }

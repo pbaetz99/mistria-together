@@ -1,5 +1,8 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Anzeige „… is cooking“ statt „… is in a cutscene“ (Zweig fix/5512-busy-label, für 5.5.12)
+
+Nutzerwunsch: „kochen usw.. wird immer als cutscene angezeigt soll als ... is cooking angezeigt werden“. Kochen, Schmieden und Holzarbeit laufen im Spiel als Szene `crafting` (`CraftingMenu.gml:963`), die Fertigkeit steht auf der Mist-Tafel (`skill`, Z. 959). Neu: Feld `csk` im Zustand (Fertigkeit während `crafting`), Anzeige „{} is cooking/smithing/woodworking/crafting“ (`mp_ind_craft_key`). Dazu: Die Pausen-Anzeige gilt jetzt für beide Richtungen (`pz` der Partnerin, passend zur Pause für beide). Test `tests/gml/craftlabel.test.js`, 87 Offline-Tests, gmlcheck grün; Labor offen.
 ## 12.12.2026 – Im Bett warten lädt Energie und Leben (Zweig fix/5512-bed-rest, für 5.5.12)
 
 Nutzerwunsch: „alleine schlafen läd energie und level balken langsam auf wie in stardew“. Wer im Bett auf die Partnerin wartet, bekommt alle 2 s 2 % der maximalen Energie und des Lebens (mindestens 1), voll in unter 2 Minuten (`mp_bed_rest`, `MpDay.gml`). Direkt geschrieben statt über `set_stamina`/`set_health`, damit kein Heil-Blitz mit Ton alle 2 s; die Vitalsleiste wird mitgezogen. Test `tests/gml/bedrest.test.js`, 87 Offline-Tests, gmlcheck grün; Labor offen.
