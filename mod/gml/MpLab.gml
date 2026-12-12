@@ -1279,6 +1279,28 @@ function mp_lab_feeder_open() {
     return "no platform";
 }
 
+// A thing on the table at a cell (its child grid): _name at the local cell _sx,_sy (a lamp on a lemon table: 1,0).
+function mp_lab_table_put(_cx, _cy, _name, _sx, _sy) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined || GRID.node_parent[_ni][$ "child_grid"] == undefined { return "no table"; }
+    var _k = GRID.node_parent[_ni].child_grid.write_node(_sx, _sy, string_to_object_id(_name), Cardinal.South);
+    return _k == undefined ? "failed" : "ok";
+}
+
+// Switchable things on the table at a cell: is_on and light; _i >= 0 switches the _i-th like the interact key (Interact.gml:569).
+function mp_lab_table_lamp(_cx, _cy, _i) {
+    var _ni = GRID.try_node_index_for_cell(_cx, _cy);
+    if _ni == undefined || GRID.node_parent[_ni] == undefined || GRID.node_parent[_ni][$ "child_grid"] == undefined { return "no table"; }
+    var _kids = mp_housing_children(GRID.node_parent[_ni].child_grid), _out = [];
+    for (var _k = 0; _k < array_length(_kids); _k++) {
+        var _n = _kids[_k];
+        if _n.prototype[$ "interaction_turn_on"] == undefined { continue; }
+        if array_length(_out) == _i { interact(_n); }
+        array_push(_out, { o: object_id_to_string(_n.object_id), on: _n[$ "is_on"] == true, light: _n[$ "renderer"] != undefined && instance_exists(_n.renderer) && _n.renderer.light != undefined });
+    }
+    return { t: current_time(), l: _out };
+}
+
 function mp_lab_essence(_cx, _cy, _set) {
     for (var _dy = -2; _dy <= 2; _dy++) {
         for (var _dx = -2; _dx <= 2; _dx++) {
@@ -1987,6 +2009,8 @@ function mp_lab_register() {
         mmapi_debug_register_fn("mp_lab_write", mp_lab_write, { description: "write furniture at a cell of this room" });
         mmapi_debug_register_fn("mp_lab_feeder_put", mp_lab_feeder_put, { description: "auto feeder on this room's platform" });
         mmapi_debug_register_fn("mp_lab_feeder_open", mp_lab_feeder_open, { description: "open the auto feeder of this room" });
+        mmapi_debug_register_fn("mp_lab_table_put", mp_lab_table_put, { description: "put a thing on the table at a cell" });
+        mmapi_debug_register_fn("mp_lab_table_lamp", mp_lab_table_lamp, { description: "switchable things on the table at a cell" });
         mmapi_debug_register_fn("mp_lab_pause", mp_lab_pause, { description: "W13: pause flags, the host's pz and the indicator kind" });
         mmapi_debug_register_fn("mp_lab_session", mp_lab_session, { description: "session, day and event-stream state" });
         mmapi_debug_register_fn("mp_lab_diag_eval", mp_lab_diag_eval, { description: "diag detection on artificial takes (one string fa,ta,fm,n,base)" });
