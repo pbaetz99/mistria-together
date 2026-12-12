@@ -1,5 +1,9 @@
 # MODLOG – Mistria Together
 
+## 12.12.2026 – Release 5.5.10 (Gast-Spielstand nur mit Host)
+
+Enthält feat/guest-only-559: Gast-Spielstand startet nur beim Beitritt zum passenden Host (Farm-ID, alte Stände per exaktem Farmnamen übernommen), ohne Weltkopie nach 60 s zurück zum Titel ohne Speichern, kein Alleinspielen nach Verbindungsende. Labor 7 zu zweit grün (Bericht tests/lab/runs/2026-12-12-guest559.md).
+
 ## 12.12.2026 – Gast-Spielstand nur mit dem Host (Zweig feat/guest-only-559 ab int/5.5.9, Version unverändert)
 
 Nutzerentscheidung: Die Joinerin spielt ihre Kopie der gemeinsamen Farm (Co-op-Gast-Spielstand, Sidecar `adopted`) nie allein. Eigene Solo-Farmen und die Host-Seite bleiben unverändert.
