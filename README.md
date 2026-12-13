@@ -16,6 +16,7 @@
   &nbsp;·&nbsp; <a href="#faq">FAQ</a>
   &nbsp;·&nbsp; <a href="docs/README.md">Full documentation</a>
   &nbsp;·&nbsp; <a href="docs/Roadmap.md">Roadmap</a>
+  &nbsp;·&nbsp; <a href="docs/Beta.md">Beta 1.0</a>
 </p>
 
 ---
@@ -23,6 +24,29 @@
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
 
 It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
+
+## Highlights
+
+What Mistria Together adds to the base game. Items marked **Beta** are in the [1.0 beta](docs/Beta.md) only; the stable 5.5 release does not have them yet.
+
+<table>
+<tr>
+<td width="50%"><img src="screenshots/lobby.png" alt="Co-op lobby: the farm rules list, the partner's ready state and the note that an invite was sent"><br><b>Lobby and invites</b> (Beta). Invite your partner from the title screen, both press <i>I'm ready</i>, the host sets the farm rules.</td>
+<td width="50%"><img src="screenshots/self-update.png" alt="Title screen message: new version downloaded, it installs by itself when you close the game and start it again"><br><b>Updates itself</b> (Beta). A new beta downloads in the background and installs on the next start.</td>
+</tr>
+<tr>
+<td><img src="screenshots/romance.png" alt="The player stands at the manor door with the prompt Kiss shown"><br><b>Romance for each player.</b> Every player builds their own hearts and dates with the villagers.</td>
+<td><img src="screenshots/wedding.png" alt="Wedding scene at the chapel: the two players stand at the altar with the villagers as guests"><br><b>Marry each other</b> (Beta), with the full wedding scene for both players.</td>
+</tr>
+<tr>
+<td><img src="screenshots/children.png" alt="Inside the farmhouse with a crib next to the bed and the message Ellie was born"><br><b>Children</b> (Beta). Raise a family together in the shared house.</td>
+<td><img src="screenshots/mine.png" alt="A player in the mines next to the ladder up"><br><b>Mine together</b> (Beta). Both players explore the mines in the same world.</td>
+</tr>
+<tr>
+<td><img src="screenshots/map-places.png" alt="The map with a dropdown list of all places: farm, home, clinic, inn, general store and more"><br><b>Places list on the map</b> (Beta). Pick any place from a list to turn the map to it. The picture shows the dropdown of the next beta; Beta 2 has the list as a side panel.</td>
+<td><b>Also new for co-op:</b> one shared farm and village, villagers, animals and pets in sync on both screens, shared museum, fish traps and shrine, sort chests, sleeping and pausing together.<br><br><b>Coming soon:</b> a second house for the joining player, a folder for custom sprites, festivals played competitively or as a team.</td>
+</tr>
+</table>
 
 ## Features
 
@@ -57,7 +81,13 @@ It is an unofficial fan project. It is not made, endorsed or supported by NPC St
   <img src="assets/logo.png" alt="Mistria Together logo" width="420">
 </p>
 
+## Beta: Mistria Together 1.0
+
+A **beta of Mistria Together 1.0** (now **1.0.0-beta2**) is out for testing: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. How to switch and back: **[Beta guide](docs/Beta.md)**.
+
 ## Install
+
+The steps below install the stable version (5.5).
 
 **Before you start:** both players own Fields of Mistria on Steam, have started it once, and closed it again. Make a copy of your saves folder, just in case.
 
@@ -126,6 +156,7 @@ Everything in detail lives in [docs](docs/README.md):
 - [Troubleshooting](docs/Troubleshooting.md) and the long [FAQ](docs/FAQ.md).
 - [Extension Kit](docs/Extension-Kit.md): build your own content packs, with the [Studio](docs/Extension-Kit-Studio.md) and the [reference](docs/Extension-Kit-Reference.md).
 - [How it works](docs/How-It-Works.md), [Roadmap](docs/Roadmap.md) and [Changelog](docs/Changelog.md).
+- [Beta guide](docs/Beta.md): the 1.0 beta, switching to it and back, its updates and rules.
 
 ## Good to know
 

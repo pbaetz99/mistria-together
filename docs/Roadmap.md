@@ -1,4 +1,4 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · **Roadmap**
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · **Roadmap** · [Beta](Beta.md)
 
 # Roadmap
 
@@ -6,6 +6,10 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 - **In progress**: being built or tested now.
 - **Planned**: decided, not started or still in early design.
+
+## Beta: Mistria Together 1.0
+
+**1.0.0-beta2** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true) for testing ([Beta guide](Beta.md)). Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
 ## Now: 5.5.16 (in progress)
 

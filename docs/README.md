@@ -1,4 +1,4 @@
-**Docs home** · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+**Docs home** · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 <p align="center">
   <img src="../assets/banner.jpg" alt="Two farmers sit by a lantern and look over their shared farm at sunset" width="100%">
@@ -22,6 +22,7 @@ New here? Read the pages in this order: **Installation**, then **Playing togethe
 | [Saves and backups](Saves-and-Backups.md) | Where your saves are, what gets backed up, the partner's copy of the farm, moving progress over. |
 | [Troubleshooting](Troubleshooting.md) | Common problems and how to fix them. Where to find `relay.log`. |
 | [FAQ](FAQ.md) | Short answers to common questions. |
+| [Beta](Beta.md) | **Beta:** the 1.0 beta. Switch to it and back on Windows and Linux, updates, lobby, farm rules, romance and children, known gaps. |
 
 ## For creators
 
@@ -36,8 +37,8 @@ New here? Read the pages in this order: **Installation**, then **Playing togethe
 | Page | What you find there |
 |---|---|
 | [How it works](How-It-Works.md) | The technical overview: mod, helper, host authority, signed updates. |
-| [Roadmap](Roadmap.md) | What is being built now (5.5.10) and what is planned for Mistria Together 1.0. |
-| [Changelog](Changelog.md) | What changed in each 5.5 version. |
+| [Roadmap](Roadmap.md) | What is being built now for 5.5 and the 1.0 beta, and what is planned for Mistria Together 1.0. |
+| [Changelog](Changelog.md) | What changed in each 5.5 version and in each 1.0 beta. |
 
 ## Quick facts
 

@@ -1,6 +1,8 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Troubleshooting
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 First look at the **Status** row in *Settings → Co-op*. It usually says what is wrong.
 

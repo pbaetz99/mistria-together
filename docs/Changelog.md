@@ -1,8 +1,25 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Changelog
 
-What changed in each version of the 5.5 line, from the player's view. Newest first.
+What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
+
+## 1.0.0-beta2 (Beta)
+
+**Beta, for testing only.** See [Beta](Beta.md) for switching to it and back. Since 1.0.0-beta1.1:
+- The beta updates itself from now on: "Update ready, restart the game", then restart. A failed update rolls back by itself.
+- Lobby on the title screen with Ready, farm rules and Steam invites; new hosts let people in by invite only (code and friends possible).
+- Farm rules for the host, saved per farm: pause, waiting in scenes, scene travel offer, rest in bed, hearts own or shared, cuddling in bed.
+- Romance per player; the players can marry each other, end an engagement and divorce; children for both kinds of marriage.
+- Mines together (same floor, ladder together, shared rocks and monsters, loot per player). Bugs and fish match in the same room.
+- Shops, inn, gossip, story props, renown reward and the lost and found follow the host.
+- The partner's character shows tools, spells, mount and effects; scenes have a spot for the second player.
+- Chests, sort chest, farm animals, fish trap and picking up items: nothing lost or doubled after a drop.
+- Everything from 5.5.15.
+
+## 1.0.0-beta1 and beta1.1 (Beta)
+
+- First beta of 1.0: the co-op part runs inside the game, no helper program. Join by Steam invite or code. Beta 1.1 added a live log window.
 
 ## 5.5.15
 

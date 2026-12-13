@@ -1,10 +1,12 @@
-[Docs home](README.md) · [Install](Installation.md) · **Play together** · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · **Play together** · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 <p align="center">
   <img src="../assets/farm.jpg" alt="A shared farm in Fields of Mistria" width="80%">
 </p>
 
 # Playing together
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 ## Host and partner
 

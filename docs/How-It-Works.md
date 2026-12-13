@@ -1,6 +1,8 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # How it works
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 A technical overview for the curious. You do not need any of this to play.
 

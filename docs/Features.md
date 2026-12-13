@@ -1,6 +1,8 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · **Features** · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · **Features** · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Features
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 This page lists what Mistria Together does, area by area. Each feature says **who decides** and lists **known limits**.
 
@@ -108,6 +110,8 @@ Current release: **5.5.12**.
 **Limits:** Not every one of the game's many scenes has been played through in co-op yet. Festivals are not specially adapted for two players yet (planned, see [Roadmap](Roadmap.md)).
 
 ## Hearts per player
+
+<img src="../screenshots/romance.png" alt="The player stands at the manor door with the prompt Kiss shown" width="480">
 
 | Feature | What it does | Who decides | Status |
 |---|---|---|---|

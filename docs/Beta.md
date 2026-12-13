@@ -1,0 +1,116 @@
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · **Beta**
+
+# Beta: Mistria Together 1.0
+
+> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta2**). The stable version is still 5.5 (see [Installation](Installation.md)); the rest of these docs describe 5.5 unless they say *Beta*.
+
+The 1.0 beta runs the co-op part **inside the game**: no separate helper program. It is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never the "latest" release, so 5.5 players do not get it by accident.
+
+**Before you switch**
+- Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
+- Back up your saves. The switch also makes its own backup.
+- You can go back to 5.5 at any time (below).
+
+## Switch to the beta (once, by hand)
+
+Do this with the game **closed**, from 5.5 or from an older beta (1.0.0-beta1 or beta1.1). After this, the beta updates itself.
+
+### Windows
+1. Download `Mistria-Together-Beta-Windows.zip` from the [newest beta release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true).
+2. Unpack it fully (right-click → *Extract all*). Do not start anything from inside the zip.
+3. Double-click `Beta-Einschalten.bat`. If Windows asks whether the file may run, choose *Run anyway*.
+4. Wait for "Beta … is on", then press a key.
+5. Start the game through Steam. The title shows **v1.0.0-beta2**. A read-only log window opens next to the game; closing it does not close the game.
+
+### Linux
+1. Download `Mistria-Together-Beta-Linux.zip` from the [newest beta release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true).
+2. Unpack it with `unzip` and run `bash beta.sh on` in that folder.
+3. Coming from 5.5: the script prints a launch option. In Steam: right-click Fields of Mistria → *Properties* → *General* → *Launch options*, paste it. Coming from an older beta, the launch option is already there.
+4. Start the game through Steam. The title shows **v1.0.0-beta2**.
+
+Check on Linux at any time: `bash beta.sh status`.
+
+## Back to 5.5
+
+1. Close the game.
+2. Windows: double-click `Beta-Ausschalten.bat`. Linux: `bash beta.sh off`, then clear the launch option in Steam.
+3. Start the game; the title shows v5.5.x again. The 5.5.15 package travels inside the beta zip (`zurueck/`).
+
+Backups made by the switch are in the Mistria Together data folder under `backups/` (`vor-beta-…`, `vor-55-…`, `vor-update-…`). On Linux, `bash beta.sh restore <time>` brings back the saves of such a backup. The switch keeps the newest three of its own backups and never touches other backups.
+
+## Updates in the beta
+
+<img src="../screenshots/self-update.png" alt="Title screen message: new version downloaded, it installs by itself when you close the game and start it again" width="480">
+
+From 1.0.0-beta2 on, the beta updates itself:
+1. About 20 seconds after the game starts, it looks for a newer beta on GitHub (a fixed pre-release called `beta-channel`). The package is signed; anything with a wrong signature, another channel or an older version is thrown away.
+2. When it is downloaded, the game says **"Update ready, restart the game"**.
+3. Close the game and start it again.
+   - **Linux:** the update installs at the next start, before the game window appears (usually under a minute). Do not start the game a second time meanwhile.
+   - **Windows:** the update installs right after you close the game. Wait about a minute before starting again.
+4. If the game then fails to start properly twice, the previous version comes back by itself and that update is not tried again.
+
+The beta never switches you to 5.5 on its own, and 5.5 never installs a beta.
+
+## Lobby, invites and who may join
+
+<img src="../screenshots/lobby.png" alt="Co-op lobby: the farm rules list, the partner's ready state and the note that an invite was sent" width="480">
+
+- **Host:** title screen → *Co-op* → *Open my farm*. The lobby shows you, your partner with **Ready** / **Not ready**, and the farm rules. *Start game* unlocks when your partner is ready (or nobody is there); then choose Continue, New or Load.
+- **Options** in the lobby: *Farm rules*, *Invite a Steam friend*, *Remove* (sends the guest away; with "invite only" they need a new invitation), *New invite code*.
+- **Partner:** accept the Steam invitation, or *Co-op* → *Join a farm* and enter the code. The invitation window ("Join …'s farm?") also appears on the title screen. In the lobby press *I'm ready*. The host's rules are shown read-only; a note appears when they change.
+- **Who may join** (host rule *Join*): *invite* (default for new hosts: only people you invited), *friends* (Steam friends with the code), *code* (anyone with the code, also by address on a LAN or VPN).
+- Reports to the developer go out only if you agree (asked once, the first time you start co-op).
+
+## Farm rules (host)
+
+Set in the lobby (*Options* → *Farm rules*) or in *Settings → Co-op*. The partner sees them, marked "Set by the host". Rules are saved with the host's farm, so each farm keeps its own.
+
+| Rule | Values | What it does |
+|---|---|---|
+| Pause | any / host | *any*: every Esc menu stops the clock for both. *host*: only the host's menus stop it. |
+| Wait in scenes | on / off | Off: a shared story scene starts for whoever is there. |
+| Scene travel offer | on / off | Off: only a hint, no offer to travel to a scene. |
+| Rest in bed while waiting | on / off | Lying in bed while waiting for the other restores energy and health. |
+| Hearts | own / shared | For **new** farms: each player earns their own hearts and romance, or everything is shared as in 5.5. Fixed once the farm runs. |
+| Cuddling in bed | on / off (default off) | Married players can cuddle up at night if both say yes. |
+| Festival mode | competitive / team | Saved already; festivals together come in a later beta. |
+
+Chest locking, waking up together and cooking time stay fixed: switching them off would lose or double items.
+
+## Romance, marriage, divorce, children
+
+<img src="../screenshots/wedding.png" alt="Wedding scene at the chapel: the two players stand at the altar with the villagers as guests" width="480">
+
+<img src="../screenshots/children.png" alt="Inside the farmhouse with a crib next to the bed and the message Ellie was born" width="480">
+
+- **Per player** (hearts rule *own*): dates, engagement and marriage with villagers are yours. You cannot date, propose to or marry your partner's date, fiancé(e) or spouse; the game shows a short hint. Both spouses can live in the farmhouse.
+- **Marry each other:** ask out, propose and marry as with villagers. A player who is engaged or married to a villager cannot also marry the partner, and the other way round.
+- **End an engagement or divorce** (both kinds): *Settings → Co-op* → *End engagement* / *Divorce*, with a question first. Between players the host decides; a host can also divorce a partner who is away, the partner gets it on the next join. Children stay.
+- **Children:** with a villager spouse as in the game, per player. Married players can ask for a child in *Settings → Co-op* (carried by you, by your partner, or the stork); the other says yes or no. The child is born after 13 days and belongs to both. At most two children.
+
+## Also new in the beta
+
+<img src="../screenshots/mine.png" alt="A player in the mines next to the ladder up" width="480">
+
+<img src="../screenshots/map-places.png" alt="The map with a dropdown list of all places: farm, home, clinic, inn, general store and more" width="480">
+
+- **Mines together:** the same floor for both, go down the ladder together, shared rocks and monsters, loot per player.
+- **Bugs and fish** in the same room are the same for both.
+- **The world follows the host:** shop stock, the inn, gossip, story props, the renown reward (once per farm) and the lost and found.
+- **Your partner's character** shows tools, spells, mount, effects and what she carries. Scenes have a spot for the second player.
+- **Places list on the map:** pick a place from a list and the map turns to its page and points at it. Beta 2 shows the list as a side panel; the picture shows the dropdown planned for the next beta.
+- **Nothing lost or doubled** with chests, the sort chest, farm animals, the fish trap and picking up items, also after a connection drop.
+
+## Known gaps
+
+- Festivals together are not in the beta yet.
+- In the mines the other player does not see projectiles, bombs or knockback yet.
+- Windows: the switch only accepts the known `steam_api64.dll` of the current game build. After a game update, run `Beta-Einschalten.bat` again; another build stops the switch without changes.
+- Windows: Defender or Smart App Control may ask once about the beta files.
+- More gaps are listed in the release notes of each beta.
+
+## If something goes wrong
+
+Close the game, then send these files (Linux: `~/.local/share/FieldsOfMistria/`, Windows: `%LOCALAPPDATA%\FieldsOfMistria`):
+`momi_mp/shim.log`, `momi_mp/shim_state`, `momi_mp/mp_status.json`, `momi_mp/update/install-log.txt` (if there) and `mod_data/mistria_together/logs/mistria_together.log`. On Linux, `bash beta.sh status` shows the state of the switch.

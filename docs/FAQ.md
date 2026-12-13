@@ -1,6 +1,11 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · **FAQ** · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · **FAQ** · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # FAQ
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
+
+### What is the beta?
+A test version of Mistria Together 1.0 (now 1.0.0-beta2) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
 Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you. See [Updates](Updates.md).

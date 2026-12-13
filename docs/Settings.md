@@ -1,6 +1,8 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · **Settings** · [FAQ](FAQ.md) · [Roadmap](Roadmap.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · **Settings** · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Settings
+
+> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 All co-op settings are in the game: **Settings → Co-op** ("Play on one farm together."). Which rows you see depends on the **Farm** row: *Solo*, *Open my farm* (host) or *Join a farm* (partner).
 
