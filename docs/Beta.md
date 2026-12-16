@@ -15,7 +15,7 @@ Fields of Mistria was updated to **1.0.9** on 15 December 2026. **Mistria Togeth
 - The beta downloads its own, modified build of the installer (0.18.0-mt.1, GPL-3.0). It is **not** the official installer, so do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer). A fix for the official installer was offered upstream as [pull request 251](https://github.com/Garethp/Mods-of-Mistria-Installer/pull/251).
 - If you stay on 5.5, wait until the game is supported again; the game itself runs normally without the mod.
 
-**How well is it tested?** Beta6 was tested on Linux with two players on game 1.0.9, in many separate tests and one longer run. The same code line also ran Windows against Linux in a Windows test machine; it has not been run on a real Windows PC yet, and the two-hour test has not been repeated for beta6. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
+**How well is it tested?** Beta6 was tested on Linux with two players on game 1.0.9, in many separate tests and one longer run. The same code line also ran Windows against Linux in a Windows test machine; it has not been run on a real Windows PC yet, and beta6 did not pass the two-hour test: the game ran for the full time without a crash, but it repaired a small part of the farm once by itself, and we do not know why yet. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
 
 **Before you switch**
 - Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
@@ -122,7 +122,7 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - Festivals together are not in the beta yet.
 - On the wedding day some farm entries can differ between the two screens until the next day.
 - If both players dig the same spot or pick the same crop at the same moment, the find can very rarely come twice.
-- The picture can freeze for a few seconds, seen most often for the joining player in town (longest in our tests: 15 s).
+- The picture can freeze for a few seconds. In our tests both games froze at the same time (longest: 15 s). The cause is not known yet.
 - After three wrong join codes, restart the game before you try the right one.
 - Own wardrobe pictures work again on game 1.0.9, but are little tested.
 - Windows: beta6 has not been run on a real Windows PC yet.
