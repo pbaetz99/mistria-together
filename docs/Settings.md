@@ -2,7 +2,7 @@
 
 # Settings
 
-> **Beta:** a 1.0 beta (1.0.0-beta5) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta:** a 1.0 beta (1.0.0-beta6) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 All co-op settings are in the game: **Settings → Co-op** ("Play on one farm together."). Which rows you see depends on the **Farm** row: *Solo*, *Open my farm* (host) or *Join a farm* (partner).
 

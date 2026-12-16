@@ -4,6 +4,17 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta6 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta6. See [Beta](Beta.md).
+- Children grow up, help on the farm and can change clothes (farm rule, on by default).
+- You see and hear more of what your partner does: doors, trees, item flights, running, mount, mine effects.
+- Joining while the host is on the end-of-day screen waits quietly and then works.
+- Fixed: the seal scene never started, the beach scene could crash the host, villagers wore the wrong clothes after joining.
+- Fixed: a ripe crop picked by both, or a machine asked by both, gives its item once.
+- Conversation lines you already heard stay with your character.
+- Own wardrobe pictures work again on game 1.0.9 (little tested).
+
 ## 1.0.0-beta5 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. See [Beta](Beta.md) for switching to it and back.

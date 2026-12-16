@@ -2,10 +2,10 @@
 
 # FAQ
 
-> **Beta:** a 1.0 beta (1.0.0-beta5) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta:** a 1.0 beta (1.0.0-beta6) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 ### What is the beta?
-A test version of Mistria Together 1.0 (now 1.0.0-beta5) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
+A test version of Mistria Together 1.0 (now 1.0.0-beta6) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
 Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you. See [Updates](Updates.md).

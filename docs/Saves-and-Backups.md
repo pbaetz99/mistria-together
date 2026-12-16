@@ -2,7 +2,7 @@
 
 # Saves and backups
 
-> **Beta:** a 1.0 beta (1.0.0-beta5) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta:** a 1.0 beta (1.0.0-beta6) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 ## Whose save is the shared farm?
 
