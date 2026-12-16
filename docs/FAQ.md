@@ -2,10 +2,10 @@
 
 # FAQ
 
-> **Beta:** a 1.0 beta (1.0.0-beta2) is out for testing, with its own install steps. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta:** a 1.0 beta (1.0.0-beta5) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
 
 ### What is the beta?
-A test version of Mistria Together 1.0 (now 1.0.0-beta2) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
+A test version of Mistria Together 1.0 (now 1.0.0-beta5) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
 Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you. See [Updates](Updates.md).
@@ -45,6 +45,8 @@ Both work. Steam is the default. Without Steam, use the host's address and the i
 
 ### The game updated and the mod is gone. What now?
 Run `Setup.bat` or `setup.sh` again. If the new game version is not supported yet, wait for the next Mistria Together update.
+
+Fields of Mistria 1.0.9 (15 December 2026) is such a case for the stable 5.5: co-op does not work on it. The [1.0 beta](Beta.md) does.
 
 ### What does "Send diagnostic reports" do?
 When something goes wrong, a short error report goes from the partner's PC to the host's PC, never to anyone else. It helps fix bugs. You can switch it off under *Settings → Co-op*.

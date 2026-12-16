@@ -4,6 +4,16 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta5 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. See [Beta](Beta.md) for switching to it and back.
+- Works with game 1.0.9, with its own installer (a modified build of MOMI, see [Beta](Beta.md)).
+- Hear your partner's hoe and shovel.
+- A clear note if the two game versions differ.
+- A note if a locked file blocks the update.
+- Your character keeps her facts and scenes on a new PC.
+- Own pictures (custom sprites) do not work on game 1.0.9 yet.
+
 ## 1.0.0-beta2 (Beta)
 
 **Beta, for testing only.** See [Beta](Beta.md) for switching to it and back. Since 1.0.0-beta1.1:
