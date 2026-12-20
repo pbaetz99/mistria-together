@@ -15,7 +15,7 @@ Fields of Mistria was updated to **1.0.9** on 15 December 2026. **Mistria Togeth
 - The beta downloads its own, modified build of the installer (0.18.0-mt.1, GPL-3.0). It is **not** the official installer, so do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer). A fix for the official installer was offered upstream as [pull request 251](https://github.com/Garethp/Mods-of-Mistria-Installer/pull/251).
 - If you stay on 5.5, wait until the game is supported again; the game itself runs normally without the mod.
 
-**How well is it tested?** Beta7 passed all automatic tests, and the package and the update from beta6 were checked on Linux. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The two-hour test is not passed yet: the farm sometimes repairs a small part of itself, and we do not know why yet. The fixes in beta7 were not yet tried by two players in a real game. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
+**How well is it tested?** Beta7 passed all automatic tests, and the package and the update from beta6 were checked on Linux. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The same code passed the two-hour test with two players in our test lab (no differences, no repairs). The fixes in beta7 were not yet tried by two players in a real game. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
 
 **Before you switch**
 - Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
@@ -126,7 +126,7 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - After three wrong join codes, restart the game before you try the right one.
 - Own wardrobe pictures work again on game 1.0.9, but are little tested.
 - Windows: joining from a real Windows PC works (beta6). Hosting from a real Windows PC and the update on Windows are not tested yet.
-- The farm sometimes repairs a small part of itself when nothing visible differs. The cause is not known yet.
+- In earlier test runs the farm sometimes repaired a small part of itself when nothing visible differed. The cause is not known yet.
 - The very first join can wait up to 20 seconds without a world; if it gives up, join again.
 - Breaking the Water Seal together is not checked yet.
 - Windows: the switch only accepts the known `steam_api64.dll` of the current game build. After a game update, run `Beta-Einschalten.bat` again; another build stops the switch without changes.
