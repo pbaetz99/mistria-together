@@ -4,6 +4,16 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta7 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta7. See [Beta](Beta.md).
+- The joining player no longer freezes for half a second after using chests: the save waits for a safe moment.
+- Long freezes are always reported in the co-op log, so we can find their cause.
+- Fixed: the backup of the joining player's save could fail, and their character then counted as new.
+- Married players get a cradle for their baby.
+- Story scenes in the mines wait for both players and show a lasting "Waiting for ..." hint.
+- More exact log lines when the two farms differ.
+
 ## 1.0.0-beta6 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta6. See [Beta](Beta.md).

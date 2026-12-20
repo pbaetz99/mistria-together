@@ -23,7 +23,7 @@
 
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
 
-> **Game update 1.0.9 (15 December 2026):** the stable Mistria Together 5.5 does not work on Fields of Mistria 1.0.9, so co-op is missing after the update. The official mod installer cannot install mods on 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). **The [1.0 beta](docs/Beta.md) (1.0.0-beta6) works with game 1.0.9.** Both players switch to it and use the same game version. Back up your saves first.
+> **Game update 1.0.9 (15 December 2026):** the stable Mistria Together 5.5 does not work on Fields of Mistria 1.0.9, so co-op is missing after the update. The official mod installer cannot install mods on 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). **The [1.0 beta](docs/Beta.md) (1.0.0-beta7) works with game 1.0.9.** Both players switch to it and use the same game version. Back up your saves first.
 
 It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
 
@@ -85,7 +85,7 @@ What Mistria Together adds to the base game. Items marked **Beta** are in the [1
 
 ## Beta: Mistria Together 1.0
 
-A **beta of Mistria Together 1.0** (now **1.0.0-beta6**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). Beta5 was tested on Linux with two players; the Windows package has not been run on a real Windows PC yet, and own pictures (custom sprites) do not work on game 1.0.9 yet. Back up your saves first. How to switch and back: **[Beta guide](docs/Beta.md)**.
+A **beta of Mistria Together 1.0** (now **1.0.0-beta7**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch and back: **[Beta guide](docs/Beta.md)**.
 
 ## Install
 
@@ -163,7 +163,7 @@ Everything in detail lives in [docs](docs/README.md):
 ## Good to know
 
 - Two players. More are not planned for now.
-- 5.5 was tested on Windows and Linux with the Steam version of the game. The beta on game 1.0.9 was tested on Linux and in a Windows test machine, not on a real Windows PC yet.
+- 5.5 was tested on Windows and Linux with the Steam version of the game. The beta on game 1.0.9 was tested on Linux, in a Windows test machine, and with a joining player on a real Windows PC.
 - No game files are included or changed on disk. The mod is applied through the community mod loader.
 
 ---
