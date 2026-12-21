@@ -166,6 +166,10 @@ When something goes wrong, a short error report goes from the partner's PC to th
 Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
 </details>
 
+## Source code
+
+The C code behind the native files in the release zips (`libmpnet.so`, `libmpshim.so`, `mpnet.dll`, `steam_api64.dll`) is public in [`native/`](native/) under the GPL-3.0 (see [LICENSE](LICENSE)). It is the network part, the update check with signature, the installer step and the loaders that start it. Build steps and how to compare your build with a release: [native/BUILD.md](native/BUILD.md).
+
 ## Documentation
 
 Everything in detail lives in [docs](docs/README.md):
