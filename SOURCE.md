@@ -41,3 +41,7 @@ Then, from a git checkout:
 
 This builds the native files, strips and checks the mod, and writes `dist/Mistria-Together-Beta-Linux.zip` and
 `dist/Mistria-Together-Beta-Windows.zip`. `--stable` builds the stable package from a version without `-beta`.
+
+## Generated tables
+
+`mod/fiddle/mt_timed.toml`, `mt_heard.toml`, `mt_say_auto.toml`, `mt_scene_spots.toml` and parts of `mt_scenes.toml` are generated from your own game install (names of conversations, rooms and positions, no game text). The generators are not part of this repository; the tables are shipped as built.

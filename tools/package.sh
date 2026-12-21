@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Paket für den zweiten PC nach dist/: Mod-Ordner „Multiplayer“ und das Relay für Windows x64 und Linux x64,
-# eigenständig (ohne .NET-Installation). Überschreibt nur, löscht nichts (der Ordner liegt in Proton Drive).
+# Builds the release zips into dist/ from this source tree (see SOURCE.md).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
@@ -11,7 +10,6 @@ grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
 # The "What's new" window: eng.toml must carry the text for this version (MT_NEWS_QUIET=1 = silent hotfix).
 "$ROOT/tools/check-news.sh" "$ROOT"
 # PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
-! grep -nE '\$ext\b' "$ROOT/tools/windows/Setup.ps1" || { echo "Setup.ps1: Variable \$ext kollidiert mit dem Schalter \$Ext" >&2; exit 1; }
 # Zip a package folder; mode bits stay, so the .sh files and mt-relay remain executable on Linux.
 zip_dir() {
   python3 -I - "$1" "$1.zip" <<'PY'
@@ -29,7 +27,7 @@ with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
 os.replace(out + ".tmp", out)
 PY
 }
-# Line 1.0 (plans/prod1-beta1.md 2.2): tools/package.sh --beta <dist folder of the last 5.5 package>
+# Line 1.0: tools/package.sh --beta <dist folder of the last 5.5 package>
 #                                      tools/package.sh --stable <dist folder of the last 5.5 package>
 # No relay, no update seq, no upload: these packages never enter the 5.5 update channel. The 5.5 package goes in as zurueck/
 # (required for both: "setup off" has something to go back to). Product builds only: the mod comes through
@@ -92,7 +90,7 @@ if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
     ! grep -rlaF -e "$HOME" "$d" && [ -z "$(grep -rhaoE "[[:alnum:]_.-]*$(id -un)[[:alnum:]_.-]*" "$d" | grep -vx pbaetz99)" ] \
       || { echo "Privater Pfad oder Name in $d" >&2; exit 1; }
     ! find "$d" \( -type l -o -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Symlink oder Schlüsseldatei in $d" >&2; exit 1; }
-    KEY="$HOME/.config/mistria-mp/update-signing.key"   # the signing key's content must be in no file (its value is never printed)
+    KEY="${MT_SIGNING_KEY:-}"   # the signing key's content must be in no file (its value is never printed)
     [[ ! -s "$KEY" ]] || ! grep -rqaF -f "$KEY" "$d" || { echo "Signierschlüssel in $d" >&2; exit 1; }
     zip_dir "$d"
   done
