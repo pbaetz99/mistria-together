@@ -14,7 +14,7 @@ Version 5.5 had a helper program that did this on Windows only. 5.5 is outdated 
 
 ## After an update of Fields of Mistria
 
-When Steam updates the game itself, the mod is usually gone. Run `Setup.bat` (Windows) or `bash setup.sh` (Linux) from your newest package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
+When Steam updates the game itself, the mod is usually gone. Run `Beta-Einschalten.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
 
 Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
 

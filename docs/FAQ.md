@@ -55,7 +55,7 @@ When something goes wrong, a short error report goes from the partner's PC to th
 Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
 
 ### Does the mod change my game files?
-No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game. `Uninstall.bat` / `uninstall.sh` rebuilds the game without it.
+No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game. `Beta-Ausschalten.bat` / `bash beta.sh off` turns it off again.
 
 ### Can I make my own content?
 Yes, with the [Extension Kit](Extension-Kit.md): new places, villagers, dialogues and quests, without programming.

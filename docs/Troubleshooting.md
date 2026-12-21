@@ -12,10 +12,6 @@ First look at the **Status** row in *Settings → Co-op*. It usually says what i
 - Fields of Mistria was probably updated by Steam. Run `Beta-Einschalten.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat.
 - If the new game version is not supported yet, wait for the next Mistria Together update.
 
-**"Co-op helper isn't running"**
-- **Windows:** press Win+R, type `shell:startup` and double-click the shortcut *Mistria Co-op Helper*. Or double-click `mt-relay.exe` in the package folder.
-- **Linux:** check the service with `systemctl --user status mistria-relay`. If it does not say "active (running)", run `setup.sh` again.
-
 ## No connection
 
 | Status message | What to do |
@@ -75,7 +71,7 @@ If you report a bug, the host can send the matching reports along with `relay.lo
 
 - **Setup can't find the game:** your Steam library may be in an unusual place. Ask for help and send Setup's log.
 - **Windows says "Windows protected your PC":** click *More info*, then *Run anyway*.
-- **Smart App Control blocks Setup:** see [Installation](Installation.md#windows).
+- **Smart App Control or Defender blocks the beta:** see [Beta](Beta.md).
 
 ---
 
