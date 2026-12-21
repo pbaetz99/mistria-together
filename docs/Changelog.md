@@ -4,6 +4,16 @@
 
 What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## Unreleased (in development, not in any download yet)
+
+None of this is in a download yet. It is built and still being tested, so it may change or be left out of the next beta.
+
+- **Emotes:** press B to show one of 8 of the game's speech bubbles over your character. Your partner sees it.
+- **Co-op cutscenes:** villagers greet both players by name in shared scenes and when your partner is in the same room. This works in English; other languages get names added automatically where the grammar fits. Romance, dates, marriage and children stay personal.
+- **Your partner in scenes:** they face whoever is speaking and join in on shared reactions (smiles, surprise), but never copy personal ones. Friendship heart scenes (2 to 8 hearts) can be watched together, and scene rewards go to both players.
+- **Fixes since beta7:** the joining player no longer crashes on mine floors with a rock stack; the arena ends for both players; a cradle placed by the host shows up for the joining player right away; the joining player keeps their own timed conversation lines across day changes; the first join waits for the world copy.
+- **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
+
 ## 1.0.0-beta7 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta7. See [Beta](Beta.md).

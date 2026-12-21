@@ -87,6 +87,16 @@ What Mistria Together adds to the base game. Items marked **Beta** are in the [1
 
 A **beta of Mistria Together 1.0** (now **1.0.0-beta7**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch and back: **[Beta guide](docs/Beta.md)**.
 
+### In development for 1.0
+
+None of this is in a download yet. It is built and still being tested, so it may change or be left out of the next beta.
+
+- **Emotes:** press B to show one of 8 of the game's speech bubbles over your character. Your partner sees it.
+- **Co-op cutscenes:** villagers greet both players by name in shared scenes and when your partner is in the same room. This works in English; other languages get names added automatically where the grammar fits. Romance, dates, marriage and children stay personal.
+- **Your partner in scenes:** they face whoever is speaking and join in on shared reactions (smiles, surprise), but never copy personal ones. Friendship heart scenes (2 to 8 hearts) can be watched together, and scene rewards go to both players.
+- **Fixes since beta7:** the joining player no longer crashes on mine floors with a rock stack; the arena ends for both players; a cradle placed by the host shows up for the joining player right away; the joining player keeps their own timed conversation lines across day changes; the first join waits for the world copy.
+- **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
+
 ## Install
 
 The steps below install the stable version (5.5). It does not work on Fields of Mistria 1.0.9; for that game version, use the [beta](docs/Beta.md).
