@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "1.0.0-beta8"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "1.0.0-beta9"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -183,7 +183,9 @@ function mt_register_callbacks() {
     mmapi_filter("items.give", mt_give_filter);                       // Ari.gml give_item head: what a full bag drops stays hers (MpItems.gml)
     mmapi_filter("tool.targets", mp_hook_tool_targets);               // AriFsm.gml Tool state: charge and swing (S24a grid hooks)
     mmapi_guard("player.sword_swing_guard", mp_hook_sword);           // AriFsm.gml Sword state next_swing() top
-    mmapi_on("spells.cast_done", mp_hook_spell);                      // Spells.gml cast_spell end (S24a grid hooks)
+    mmapi_filter("combat.tarball_grid", mp_hook_tarball);             // obj_damage_tarball.gml: a tar ball or bomb breaks grid objects (GM-W05)
+    mmapi_on("resource.node_picked", mp_hook_node_picked);            // Pick.gml pick_node: a rock broken without a swing (Resonance, GM-W05)
+    mmapi_on("spells.cast_done", mp_hook_spell);                     // Spells.gml cast_spell end (S24a grid hooks)
     mmapi_on("game.room_transition_pre", mp_hook_room_leave);         // Taxi.gml taxi_player, before the room changes (S24a)
     // The mine together (MpMine.gml, MpMineMon.gml)
     mmapi_on("dungeon.runner_created", mt_mine_on_runner);            // enter_dungeon.gml: the host's run, the joiner on his floor

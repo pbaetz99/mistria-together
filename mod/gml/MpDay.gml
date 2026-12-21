@@ -309,7 +309,8 @@ function mp_chest_save_tick(_now = false) {
     // save_game writes every place: 0.6 s on a real farm (diag reports 15.12.2026, t_world with no copy in play). Her bag is at the host as
     // well (mt_fhn_kick sends it with every chest edit, MpFarmhandNet.gml) and a rejoin takes it from there, so this save only has to
     // reach her own file before an orderly end (_now: mp_presence_say_bye; the day save and mt_guest_leave save too). It runs with the
-    // journal open (the world stands still; save_game reads no menu or pause state), else after MP_CHEST_SAVE_WAIT_MS in plain view.
+    // journal open (the world stands still; save_game reads no menu or pause state) or a dark screen after a room change, else after
+    // MP_CHEST_SAVE_WAIT_MS in plain view.
     // Without a figure at the host (farmhand2 off, no key, stale epoch: "none") her file is the only copy: no waiting. While the host builds her
     // bag ("building") the first edit saves at once and follow-ups wait MP_CHEST_SAVE_UNCOVERED_MS (17.12.2026: 8 of 8 long frames were this save).
     var _hide = _now || mp_chest_save_hidden();
@@ -323,9 +324,11 @@ function mp_chest_save_tick(_now = false) {
     var _t = get_timer();
     // save_game empties this room's ground list (SaveGame.gml:45), as in the day-start save (MpWorld.gml)
     var _items = ListFromArray(GRID.lost_items.to_array());
+    var _why = _now ? "leave" : (_hide ? ("hidden, fade " + string(SCREEN_FADER == undefined ? 0 : SCREEN_FADER.fade_alpha) + ", pause " + string(PAUSE_STATUS)) : "in view");
     mp_joiner_autosave();
     GRID.lost_items = _items;
     mp_job_done("chest_save", _t);
+    show_debug_message("[MT] chest save " + string(round((get_timer() - _t) / 1000)) + " ms (" + _why + ", scene " + (MIST.is_running() ? mp_scene_id() : "none") + ")"); // once per chest edit: when it ran, and its cost
 }
 
 // A slot edit of hers the host has not acked yet: her bag and his chest would both hold the item, so no save of hers now.
@@ -349,10 +352,15 @@ function mt_fhn_cover_state() {
 }
 
 #macro MP_CHEST_SAVE_WAIT_MS 180000 // her bag is saved this long after a chest edit at the latest
+#macro MP_CHEST_SAVE_DARK 0.5 // fade alpha from which the screen counts as dark (ScreenFaderMenu.gml fade_alpha, 1 = black)
 #macro MP_CHEST_SAVE_UNCOVERED_MS 60000 // while the host builds her bag: the first edit saves at once, follow-ups at most this often
 
 // Only the journal is open (nothing else pauses, no chest, shop or popup): a freeze of the save is not seen in a paused world.
+// Or the screen is mostly black: the fade-in after a room change (Taxi.gml arrive: 30 frames, travel already over) sits right after the
+// room load's own hitch. The fade-out before the swap is still travel (mp_world_game_is_busy). KERN-19 run 11: all 12 ran in plain view.
 function mp_chest_save_hidden() {
+    // only an unpaused world: a cutscene or menu fade to black must never save (scenes never save)
+    if PAUSE_STATUS == PauseStatus.EMPTY && SCREEN_FADER != undefined && SCREEN_FADER.fade_alpha >= MP_CHEST_SAVE_DARK { return true; }
     return PAUSE_STATUS == PauseStatus.MENU && ANCHOR.get_menu(Menu.Journal) != undefined
         && ANCHOR.get_menu(Menu.Storage) == undefined && ANCHOR.get_menu(Menu.Store) == undefined && ANCHOR.get_menu(Menu.Popup) == undefined;
 }

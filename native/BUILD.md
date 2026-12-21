@@ -1,6 +1,6 @@
 # Building the native parts
 
-This folder is the C source of the native files in the Mistria Together release zips. Snapshot: release `1.0.0-beta8`
+This folder is the C source of the native files in the Mistria Together release zips. Snapshot: release `1.0.0-beta9`
 (`MP_NET_VERSION` in `net/net_main.c`). Licence: GPL-3.0 (`../LICENSE`); `third_party/` keeps its own licences
 (BearSSL: MIT, Monocypher: BSD-2-Clause or CC0), both GPL-compatible. No game code or game assets are in here. Most
 code comments and the folder READMEs are in English or German; the code is the reference.
@@ -45,7 +45,7 @@ Windows DLLs carry a PE build timestamp, so compare after zeroing the 4-byte `Ti
 
 ## Reproducibility, honestly
 
-Checked on 2026-12-21 against the `1.0.0-beta8` zips, building this tree with clang 23.1.7 and gcc 16.2.1:
+Checked on 2026-12-21 against the `1.0.0-beta8` zips, building the beta8 tree (not repeated for beta9) with clang 23.1.7 and gcc 16.2.1:
 
 - `libmpnet.so` and `libmpshim.so`: bit-identical to the release files.
 - `mpnet.dll` and `steam_api64.dll` (with `DEPOT`): identical except the 4-byte PE timestamp, which changes with every build.

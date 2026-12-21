@@ -2,7 +2,7 @@
 
 # Beta: Mistria Together 1.0
 
-> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta8**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
+> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta9**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
 
 The 1.0 beta runs the co-op part **inside the game**: no separate helper program. It is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel); there is no "latest" release.
 
@@ -10,12 +10,12 @@ The 1.0 beta runs the co-op part **inside the game**: no separate helper program
 
 Fields of Mistria was updated to **1.0.9** on 15 December 2026. **Mistria Together 5.5.15 and the betas up to 1.0.0-beta4 do not work on game 1.0.9**: the official Mods of Mistria Installer 0.18.0 cannot install mods on it ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). If co-op is gone since the game update, that is why.
 
-**1.0.0-beta8 works with game 1.0.9.** What to do:
+**1.0.0-beta9 works with game 1.0.9.** What to do:
 - Both players switch to the beta (below) and have the **same game version**.
 - The beta downloads its own, modified build of the installer (0.18.0-mt.1, GPL-3.0). It is **not** the official installer, so do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer). A fix for the official installer was offered upstream as [pull request 251](https://github.com/Garethp/Mods-of-Mistria-Installer/pull/251).
 - 5.5 is no longer offered and does not work on game 1.0.9; without the beta the game runs normally, but without the mod.
 
-**How well is it tested?** Beta8 passed all automatic tests and a two-hour two-player lab run, and the package and the update from beta7 were checked on Linux. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The same code passed the two-hour test with two players in our test lab (no differences, no repairs). The fixes in beta7 and beta8 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
+**How well is it tested?** Beta9 passed all automatic tests and a two-hour two-player lab run (no differences, no repairs). The package was built and checked on Linux; the update from beta8 was not run in a lab and nothing was tried on real PCs. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The fixes in beta7, beta8 and beta9 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
 
 **Before you switch**
 - Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
@@ -31,13 +31,13 @@ Do this with the game **closed**, from 5.5 or from an older beta. After this, th
 2. Unpack it fully (right-click → *Extract all*). Do not start anything from inside the zip.
 3. Double-click `Beta-Einschalten.bat`. If Windows asks whether the file may run, choose *Run anyway*.
 4. Wait for "Beta … is on", then press a key.
-5. Start the game through Steam. The title shows **v1.0.0-beta8**. A read-only log window opens next to the game; closing it does not close the game.
+5. Start the game through Steam. The title shows **v1.0.0-beta9**. A read-only log window opens next to the game; closing it does not close the game.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it with `unzip` and run `bash beta.sh on` in that folder.
 3. Coming from 5.5: the script prints a launch option. In Steam: right-click Fields of Mistria → *Properties* → *General* → *Launch options*, paste it. Coming from an older beta, the launch option is already there.
-4. Start the game through Steam. The title shows **v1.0.0-beta8**.
+4. Start the game through Steam. The title shows **v1.0.0-beta9**.
 
 Check on Linux at any time: `bash beta.sh status`.
 

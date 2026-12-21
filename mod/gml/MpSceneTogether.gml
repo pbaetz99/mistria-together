@@ -29,6 +29,9 @@
 #macro MP_ST_WALK_SPD      1.5  // px a frame on a walk cue
 #macro MP_ST_SAY_FRAMES    180  // her speech bubble, about 3 s
 #macro MP_ST_SAY_MAX_CHARS 48
+#macro MP_ST_SAY_EDGE_X    64   // px her bubble's centre keeps from the view's side
+#macro MP_ST_SAY_EDGE_Y    12   // px from the view's top
+#macro MP_ST_SAY_LOW       56   // px below the view's centre at most: above the game's text box
 #macro MP_ST_KEY_PREFIX    "misc_local/mp_st/"
 #macro MP_ST_PAIR_KEY      "pair_both"   // "{} and {}": [Ari] and the partner
 #macro MP_ST_WEDDING       "Cutscenes/Heart Events/Wedding/"   // the players' wedding has texts of its own (MpWeddingScene.gml)
@@ -487,6 +490,12 @@ function mp_st_copy_ari(_g) {
     _g.mp_held_key = "mp_st";
 }
 
+// Her bubble's offset from the view's centre for her feet _dx, _dy from it: over her head, held inside the view and above the text
+// box when the scene's camera looks elsewhere (break_water_seal pans to the priestess, both players stay out of frame).
+function mp_st_say_off(_dx, _dy, _vw, _vh) {
+    return [clamp(_dx, -_vw / 2 + MP_ST_SAY_EDGE_X, _vw / 2 - MP_ST_SAY_EDGE_X), clamp(_dy + MP_NAMETAG_DY, -_vh / 2 + MP_ST_SAY_EDGE_Y, MP_ST_SAY_LOW)];
+}
+
 // Every frame (MpBoot.gml): her speech bubble from a say cue over her figure, never a text box (the scene's lines stay in step).
 function mp_st_say_tick() {
     var _rt = __mt_runtime();
@@ -502,7 +511,8 @@ function mp_st_say_tick() {
     if _t == undefined { _t = mp_nametag_make(); _rt.st_say = _t; }
     mp_nametag_name(_t, _s.t, MP_ST_SAY_MAX_CHARS);
     if !_t.on { _t.canvas.enable(); _t.on = true; }
-    mp_nametag_at(_t, _g.x, _g.y + _g.z);
+    var _o = mp_st_say_off(_g.x - CAMERA.cam_pos.x - CAMERA.view_width / 2, _g.y + _g.z - CAMERA.cam_pos.y - CAMERA.view_height / 2, CAMERA.view_width, CAMERA.view_height);
+    _t.plate.set_xy(floor(_o[0]), floor(_o[1]));
 }
 
 // dialogue.line filter (ConversationDriver.gml deliver_line): _value is the line's text key. A line that names both gets a

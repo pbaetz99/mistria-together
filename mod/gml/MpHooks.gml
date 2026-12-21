@@ -61,6 +61,20 @@ function mp_hook_sword(_ctx) {
     return undefined;
 }
 
+// combat.tarball_grid: each frame a tar ball or bomb can hurt (obj_damage_tarball.gml), before it picks, chops or slashes the grid without a
+// swing (GM-W05: unmarked, a break by both at once doubled its drop, MpItems.gml mp_harvest_race). A shot that cannot touch the grid stays cold.
+function mp_hook_tarball(_t, _ctx) {
+    try {
+        if (mt_role() != "off" && (_t[$ "can_pick_grid_objects"] == true || _t[$ "can_chop_grid_objects"] == true || _t[$ "can_destroy_grid_objects"] == true)) { mp_grid_mark("bomb"); }
+    } catch (_e) { mp_prog_err("hook_tarball", _e); }
+    return undefined;
+}
+
+// resource.node_picked (Pick.gml pick_node, rock or dig site, any caller): the Resonance perk breaks a rock after a monster death (MonsterUtils.gml).
+function mp_hook_node_picked(_ctx) {
+    try { if (mt_role() != "off") { mp_grid_mark("pick"); } } catch (_e) { mp_prog_err("hook_pick", _e); }
+}
+
 // spells.cast_done (Spells.gml cast_spell end, also the pinned-spell key without a menu): Growth levels crops, grass, trees and bushes
 // around, SummonRain waters the whole grid (Weather.gml water_all). FireBreath mows while fire_breath_time (frames) runs: heated that long too.
 function mp_hook_spell(_spell) {

@@ -565,19 +565,33 @@ function mp_harvest_note(_p) {
 // A perk's extra ore comes out of a poof (item_from_critical_poof, Pick.gml:193-205, AriUtils.gml:196-240) whose stacks appear only at its
 // image index 4 (obj_animation_effect.gml:31), maybe after this note: its drop_bundle is noted by item, the race settles it later.
 // shortcut: a note taken after the poof popped sees the poof's stacks as the newest step and misses the bundle before it; upgrade if a lab shows it.
+// A bomb breaks several objects in one step and the scan notes each (lab 12 gaps12b: the race over one rock voided all 11 stacks): a stack
+// or poof near two of them belongs to the nearest break only. Field _f ("i" stack, "e" poof) value _v at distance _d from this break: true if
+// this break is nearer than its noted one (that note goes) or it is not noted yet.
+function mp_harvest_own_take(_l, _f, _v, _d) {
+    for (var _j = array_length(_l) - 1; _j >= 0; _j--) {
+        if _l[_j][$ _f] != _v { continue; }
+        if _l[_j].d <= _d { return false; }
+        array_delete(_l, _j, 1);
+    }
+    return true;
+}
+
 function mp_harvest_note_own(_k, _px, _py) {
     var _l = global.mp_harvest_own;
     while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
     var _w = MP_HARVEST_FRESH_STEPS - 50;
     with obj_item { if self.wait_time < _w && point_distance(self.x, self.y, _px, _py) <= MP_HARVEST_RADIUS { _w = self.wait_time; } }
     with obj_item { // none if she rolled no drop
-        if self.wait_time == _w && _w < MP_HARVEST_FRESH_STEPS - 50 && point_distance(self.x, self.y, _px, _py) <= MP_HARVEST_RADIUS {
-            array_push(_l, { k: _k, i: self.id, id: self.item_id, n: self.items.count(), t: current_time() });
+        var _d = point_distance(self.x, self.y, _px, _py);
+        if self.wait_time == _w && _w < MP_HARVEST_FRESH_STEPS - 50 && _d <= MP_HARVEST_RADIUS && mp_harvest_own_take(_l, "i", self.id, _d) {
+            array_push(_l, { k: _k, i: self.id, id: self.item_id, n: self.items.count(), t: current_time(), d: _d });
         }
     }
     with obj_animation_effect {
-        if self.image_idx_func != undefined && is_array(self[$ "drop_bundle"]) && point_distance(self.x, self.y, _px, _py) <= MP_HARVEST_RADIUS {
-            for (var _j = 0; _j < array_length(self.drop_bundle); _j++) { array_push(_l, { k: _k, e: self.id, id: self.drop_bundle[_j].item_id, n: 1, t: current_time() }); }
+        var _d = point_distance(self.x, self.y, _px, _py);
+        if self.image_idx_func != undefined && is_array(self[$ "drop_bundle"]) && _d <= MP_HARVEST_RADIUS && mp_harvest_own_take(_l, "e", self.id, _d) {
+            for (var _j = 0; _j < array_length(self.drop_bundle); _j++) { array_push(_l, { k: _k, e: self.id, id: self.drop_bundle[_j].item_id, n: 1, t: current_time(), d: _d }); }
         }
     }
 }
