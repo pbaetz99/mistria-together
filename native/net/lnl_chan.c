@@ -1,4 +1,5 @@
 /* The reliable ordered channel of LiteNetLib 2.0.0 (ReliableChannel.cs), see lnl_chan.h. */
+/* Follows LiteNetLib 2.0.0, Copyright (c) 2020 Ruslan Pyrch, MIT license; see native/THIRD_PARTY_NOTICES.md. */
 #include "lnl_chan.h"
 #include <string.h>
 

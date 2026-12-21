@@ -67,6 +67,7 @@ static uint32_t adler32_of(const uint8_t *p, size_t n)
 }
 
 /* ---------------------------------------------------------------- inflate (RFC 1951, after zlib's puff.c): one call, output bounded */
+/* Adapted from puff.c, Copyright (C) 2002-2013 Mark Adler, zlib license; modified. See native/THIRD_PARTY_NOTICES.md. */
 
 typedef struct { const uint8_t *in; size_t inlen, incnt; uint32_t bitbuf; int bitcnt; uint8_t *out; size_t outlen, outcnt; } inf;
 typedef struct { uint16_t count[16], symbol[288]; } huff;
