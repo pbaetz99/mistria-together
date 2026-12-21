@@ -10,7 +10,7 @@ code comments and the folder READMEs are in English or German; the code is the r
 | Folder | What it does | Release file |
 |---|---|---|
 | `net/` | The network part, loaded into the game process: encrypted connection to your partner (Steam or direct UDP), world sync, update check (downloads a bundle from GitHub, verifies an Ed25519 signature with the public key in `net/update.c`, stages it), the install step, crash/diagnostic scrubbing. No private data is sent anywhere else. | `libmpnet.so` (Linux), `mpnet.dll` (Windows) |
-| `shim-spike/` | Linux loader. Sits where the game expects `libsteam_api.so`, forwards to the real one and loads `libmpnet.so`, with a crash marker and rollback if the net part misbehaves. (The folder name is historical; also holds lab-only test helpers that are never shipped.) | `libmpshim.so` |
+| `shim-spike/` | Linux loader. Sits where the game expects `libsteam_api.so`, forwards to the real one and loads `libmpnet.so`, with a crash marker and rollback if the net part misbehaves. (The folder name is historical.) | `libmpshim.so` |
 | `shim-windows/` | Windows loader: a proxy `steam_api64.dll` that forwards every Steam call to the original and loads `mpnet.dll`. | `steam_api64.dll` |
 | `common/` | Shared channel code between loader and net part. | linked in |
 | `third_party/` | BearSSL subset (TLS for the update download), Monocypher (crypto). | linked in |
@@ -32,9 +32,9 @@ Windows files are cross-built on Linux with clang and lld-link (freestanding, no
 The proxy takes its export list from the game's own `steam_api64.dll` (`DEPOT`), which is not redistributed here. Without
 `DEPOT` it builds with a 26-name stand-in list that is enough to test but not the shipped file.
 
-`make -C native/net test` runs the unit tests with ASan/UBSan, `make tsan` with TSan, `make fuzz-smoke` the fuzzers.
-`check-update-key` and a few Windows test targets refer to the C# relay in the author's private tree and are not runnable
-from this repository alone.
+Tests, fuzzers and lab helpers are not part of this repository; only what the four release files need is here. The
+`test`, `tsan`, `fuzz-smoke` and the `check-*` targets (except `check-hardening-win`, part of `make win`) therefore do not
+run from this tree.
 
 ## Compare with a release
 
