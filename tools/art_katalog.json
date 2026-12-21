@@ -1,0 +1,240 @@
+{
+ "prefix": "mtb_",
+ "max_farben": 255,
+ "max_datei_kb": 4096,
+ "teile": {
+  "haare": {
+   "slot": "hair",
+   "kategorien": [
+    "long_hair",
+    "medium_hair",
+    "short_hair"
+   ],
+   "ersatz": "hair_straight_long_fringed",
+   "symbol": "hair_straight_long_fringed",
+   "bilder": {
+    "hair_mid": [
+     40,
+     40,
+     49
+    ],
+    "hair_back": [
+     40,
+     40,
+     49
+    ]
+   }
+  },
+  "oberteil": {
+   "slot": "top",
+   "kategorien": [
+    "top_misc",
+    "dress",
+    "robe",
+    "suit",
+    "long_sleeve",
+    "sleeveless",
+    "short_sleeve",
+    "jacket"
+   ],
+   "ersatz": "overalls_skirt",
+   "symbol": "overalls_skirt",
+   "bilder": {
+    "torso": [
+     32,
+     32,
+     14
+    ],
+    "sleeve_left": [
+     32,
+     32,
+     49
+    ],
+    "sleeve_right": [
+     32,
+     32,
+     57
+    ]
+   }
+  },
+  "unterteil": {
+   "slot": "bottom",
+   "kategorien": [
+    "pants",
+    "bottom_misc",
+    "shorts",
+    "skirt"
+   ],
+   "ersatz": "pants_basic",
+   "symbol": "pants_basic",
+   "bilder": {
+    "waist": [
+     32,
+     32,
+     48
+    ],
+    "legs": [
+     32,
+     32,
+     48
+    ],
+    "legs_top": [
+     32,
+     32,
+     48
+    ]
+   }
+  },
+  "schuhe": {
+   "slot": "feet",
+   "kategorien": [
+    "shoes",
+    "boots",
+    "feet_misc",
+    "sandals"
+   ],
+   "ersatz": "shoes_boots",
+   "symbol": "shoes_boots",
+   "bilder": {
+    "feet": [
+     32,
+     32,
+     41
+    ]
+   }
+  },
+  "kopf": {
+   "slot": "head_gear",
+   "kategorien": [
+    "hat",
+    "crown",
+    "head_gear_misc",
+    "hair_accessory",
+    "helmet"
+   ],
+   "ersatz": "",
+   "symbol": "head_baseball_cap",
+   "bilder": {
+    "head_gear": [
+     32,
+     32,
+     18
+    ],
+    "head_gear_back": [
+     32,
+     32,
+     18
+    ]
+   }
+  },
+  "gesicht": {
+   "slot": "face_gear",
+   "kategorien": [
+    "face_accessory",
+    "ear_accessory",
+    "glasses"
+   ],
+   "ersatz": "",
+   "symbol": "face_gear_glasses",
+   "bilder": {
+    "face_gear": [
+     32,
+     32,
+     20
+    ]
+   }
+  },
+  "augen": {
+   "slot": "eyes",
+   "kategorien": [
+    "eyes"
+   ],
+   "ersatz": "eyes_default",
+   "symbol": "eyes_default",
+   "bilder": {
+    "eyes": [
+     16,
+     16,
+     13
+    ]
+   }
+  },
+  "ruecken": {
+   "slot": "back",
+   "kategorien": [
+    "capes",
+    "backpacks",
+    "back_gear_misc"
+   ],
+   "ersatz": "",
+   "symbol": "back_gear_basic_cape",
+   "bilder": {
+    "back_gear": [
+     32,
+     32,
+     59
+    ]
+   }
+  }
+ },
+ "koerper": {
+  "lut": "spr_player_base_lut",
+  "bilder": {
+   "base_arm_left": [
+    32,
+    32,
+    49
+   ],
+   "base_arm_right": [
+    32,
+    32,
+    57
+   ],
+   "base_chest": [
+    32,
+    32,
+    6
+   ],
+   "base_head": [
+    16,
+    16,
+    14
+   ],
+   "base_legs": [
+    32,
+    32,
+    51
+   ]
+  }
+ },
+ "kinder": {
+  "bild": [
+   80,
+   80
+  ],
+  "looks": [
+   "ellie",
+   "sterling",
+   "tephra",
+   "rowan",
+   "astrid",
+   "wilder",
+   "rune",
+   "fray",
+   "cedar",
+   "kam",
+   "brid",
+   "torin"
+  ]
+ },
+ "portraets": {
+  "portraet": [
+   296,
+   180
+  ],
+  "foto": [
+   226,
+   166
+  ]
+ }
+}

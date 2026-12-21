@@ -1,0 +1,13 @@
+# Looks of the players' own children (MpChildren.gml, AP-17). This file is the asset slot: no code change is needed for new pictures.
+# looks: the order in which a new child gets a look (the first one no child of the farm has yet). The names are the game's
+#   child looks (fiddle/children.toml of the game), drawn with the game's own baby sprites.
+# own: own pictures (later: fal or drawn by hand). Put the PNG with its .meta.toml into mod/animations/UI/MistriaTogether/Kinder/
+#   (like the title art: asset_kind "Animation", atlas "UI"), add a row here and its key to looks:
+#   [own.sunny]
+#   sprite = "spr_mt_kid_sunny"   # the asset name of the PNG (file name without .png)
+#   name   = "Sunny"              # the child's first name
+# favs: gifts a child loves (item ids as in the game's items table): double happiness (AP-41, MpKidsCare.gml). Empty: every gift counts once.
+favs = []
+looks = ["ellie", "sterling", "tephra", "rowan", "astrid", "wilder", "rune", "fray", "cedar", "kam", "brid", "torin"]
+
+[own]

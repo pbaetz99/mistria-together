@@ -1,0 +1,8 @@
+# AP-34: the blueprint of her house, sold by the carpenter while the host rule "house2" is on and the farm has none
+# (MpHouse2.gml mt_h2_store). Like the coop and barn blueprints (fiddle items/other/misc.toml).
+[zz_mt_haus2_blueprint]
+	name = "Second House Blueprint"
+	description = "Use this to place a construction site for a second house on your farm, with a living room, a bedroom and a nursery. Requirements: 150 Wood, 125 Stone, 20 Hard Wood."
+	icon_sprite = "spr_ui_item_mini_museum"
+	value = { store = 10000 }
+	blueprint = { variant = 0, blueprint = "zz_mt_haus2_in_progress", preview_sprite = "spr_placeable_mini_museum_preview" }

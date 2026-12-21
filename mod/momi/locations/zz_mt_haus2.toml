@@ -1,0 +1,41 @@
+# AP-34: her own house, three home locations like the farmhouse's upper floor (fiddle locations.toml player_home_upper_*), so the
+# game's bed, wake, spouse and cradle scans see them (Location.gml is_home_location). Rooms: mod/tiled/rooms/MtHouse (game art:
+# copies of the upper floor; own art later through the sprites folder, AP-40 catalog ids haus2_*). The hub's door leads to the farm.
+[zz_mt_haus2]
+	name = "Her House"
+	outdoor = false
+	serializable = true
+	map_location = "farm"
+	building = "player_home"
+	lost_and_found = false
+	wall_shadows = 104
+	forageables = 0
+	bugs = 0
+	music = "Music/Location Tracks/Player Home Day"
+	safe_position = [184, 260]
+
+[zz_mt_haus2_schlaf]
+	name = "Her House, Bedroom"
+	outdoor = false
+	serializable = true
+	map_location = "farm"
+	building = "player_home"
+	lost_and_found = false
+	wall_shadows = 104
+	forageables = 0
+	bugs = 0
+	music = "Music/Location Tracks/Player Home Day"
+	safe_position = [272, 200]
+
+[zz_mt_haus2_kind]
+	name = "Her House, Nursery"
+	outdoor = false
+	serializable = true
+	map_location = "farm"
+	building = "player_home"
+	lost_and_found = false
+	wall_shadows = 104
+	forageables = 0
+	bugs = 0
+	music = "Music/Location Tracks/Player Home Day"
+	safe_position = [88, 200]

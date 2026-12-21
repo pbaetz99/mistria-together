@@ -1,0 +1,8 @@
+# Own pictures of the players for the players' wedding (MpWeddingPortrait.gml, AP-33). Without a row here a player's live
+# figure is drawn instead. Key: the player's name as the game shows it. Both installs need the same pictures.
+# Put the PNG with its .meta.toml into mod/animations/UI/MistriaTogether/Portraits/ (asset_kind "Animation", atlas "UI"),
+# details and sizes in docs/PORTRAETS.md. Example:
+#   [own.Mia]
+#   portrait = "spr_mt_portrait_mia"   # text boxes of the wedding scene
+#   photo    = "spr_mt_photo_mia"      # the wedding photo (optional: without it the portrait is used)
+[own]

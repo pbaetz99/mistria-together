@@ -1,0 +1,3 @@
+# Mistria Together, rus. Only what differs from English: every other key falls back to mt_locale/eng.toml (MpLocale.gml mt_resolve).
+# Lines that name both players (MpSceneTogether.gml): [Ari] and the partner.
+pair_both = "{} и {}"

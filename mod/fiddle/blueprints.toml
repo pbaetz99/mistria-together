@@ -1,0 +1,28 @@
+# AP-34: the construction site of her house, like the mini museum's (fiddle blueprints.toml mini_museum_in_progress): the blueprint
+# item from the carpenter places it, materials go into the box, "Build" on the table puts the house up (Interact.gml StableCraftingTable).
+# Materials and price between the medium barn and the house upgrade (player_home.toml). Inline arrays only: MOMI doubles [[...]] tables.
+[zz_mt_haus2_in_progress]
+	size = [14, 8]
+	collision = "2"
+	rule_grid = "F"
+	building_on_finish = "zz_mt_haus2"
+	turn_in_box_recipe = { ore_stone = 125, basic_wood = 150, hard_wood = 20 }
+	objects = [
+		{ pos = [0, 0], object_id = "mini_museum_construction_dropcloth", parameters = { destructable = false } },
+		{ pos = [7, 6], object_id = "turn_in_box", parameters = { destructable = false, building_box = true } },
+		{ pos = [2, 5], object_id = "stable_crafting_table", parameters = { destructable = false, turn_in_box_offset_x = 5, turn_in_box_offset_y = 1 } },
+		{ pos = [2, 2], object_id = "mini_museum_construction", parameters = { destructable = false } },
+		{ pos = [0, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [2, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [4, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [6, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [8, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [10, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [12, 0], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [0, 2], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [0, 4], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [0, 6], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [12, 2], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [12, 4], object_id = "construction_fence", parameters = { destructable = false } },
+		{ pos = [12, 6], object_id = "construction_fence", parameters = { destructable = false } }
+	]

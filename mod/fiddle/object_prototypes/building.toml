@@ -1,0 +1,22 @@
+# AP-34: the outside of her house on the farm, a copy of the mini museum (fiddle object_prototypes/building.toml mini_museum) whose
+# interior is her house location. Inline arrays only: MOMI doubles [[...]] tables of a mod.
+[zz_mt_haus2]
+	size = [14, 8]
+	collision_grid = "2"
+	door_hides_on_open = true
+	blueprints = ["zz_mt_haus2_blueprint"]
+	transition_offset = [-16, -14]
+	farm_plate = { sprite = "spr_placeable_mini_museum_placard_spring", offset = [33, 1] }
+	name = "Second House"
+	location_id = "zz_mt_haus2"
+	offset = [56, 61]
+	door_offset = [0, -1]
+	light_bottom_offset = [0, -46]
+	light_top_offset = [0, -2]
+	door_closed = ["spr_placeable_mini_museum_door_spring_closed"]
+	open_door = true
+	doorway_floor = ["spr_placeable_mini_museum_door_doorwayfloor_closed"]
+	entrance_offset = [0, -18]
+	transparency_boxes = [{ offset = [8, -34], size = [96, 34] }, { offset = [20, -45], size = [72, 11] }, { offset = [40, -56], size = [32, 11] }]
+	mini_museum = {}
+	sprites = { spring = ["spr_placeable_mini_museum_spring"], winter = ["spr_placeable_mini_museum_winter"] }

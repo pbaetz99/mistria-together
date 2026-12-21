@@ -1,0 +1,44 @@
+Mistria Together 1.0 (Linux)
+============================
+
+Ihr müsst beide dieselbe Version haben.
+
+Einrichten
+1. Spiel schließen.
+2. Diesen Ordner entpacken (alles, auch "shim").
+3. Im Terminal in diesem Ordner:   bash setup.sh
+   Das Skript sichert zuerst Spielstände und Mod, schaltet ein altes Relay aus
+   und richtet Mistria Together ein. Geht ein Schritt schief, wird alles zurückgestellt.
+   Es geht auch von 5.5 oder von einer Beta aus. Eine ältere Version als die installierte nimmt es nicht.
+4. Am Ende zeigt das Skript eine Startoption. In Steam:
+   Rechtsklick auf Fields of Mistria > Eigenschaften > Allgemein > Startoptionen,
+   die Zeile dort einfügen.
+5. Spiel über Steam starten. Im Titel steht v1.0.x.
+
+Updates
+- Neue Versionen holt das Spiel selbst von GitHub. Steht im Spiel "Update ready, restart the game",
+  das Spiel schließen und neu starten. Der Einbau läuft beim Start: das Spielfenster erscheint erst danach (meist unter einer Minute), nicht noch einmal starten.
+  Startet das Spiel danach zweimal nicht richtig, kommt die vorige Version von selbst zurück.
+- Wer vorher die Beta hatte, bleibt nach diesem Setup auf diesem Kanal und geht nicht von allein zurück zur Beta.
+
+Zusammen spielen
+- Host: im Titel "Co-op" > "Open my farm". In der Lobby "Options" > "Invite a Steam friend".
+  "Start game" geht, sobald die Partnerin "I'm ready" gedrückt hat.
+- Gast: die Steam-Einladung ("Join ...'s farm?" > "Join") annehmen, im Titel oder allein auf dem eigenen Hof.
+  Oder im Titel "Co-op" > "Join a farm" und den Code des Hosts eingeben (Regel "Join" beim Host: code oder friends).
+  In der Lobby "I'm ready" drücken.
+
+Wenn etwas nicht geht
+- Spiel schließen, dann:   bash setup.sh status
+- Diese Dateien schicken (Ordner ~/.local/share/FieldsOfMistria/):
+  momi_mp/shim.log, momi_mp/shim_state, momi_mp/mp_status.json
+  und mod_data/mistria_together/logs/mistria_together.log
+
+Spielstand zurückholen
+Die Sicherungen liegen unter ~/.local/share/MistriaMultiplayer/backups/ (vor-beta-... heißen sie auch hier).
+Spielstand von vor dem Setup zurückholen:   bash setup.sh restore <Zeit>
+
+Zurück zu 5.5 (der Ordner "zurueck" ist im Paket)
+1. Spiel schließen.
+2. bash setup.sh off
+3. In Steam die Startoption wieder leeren.

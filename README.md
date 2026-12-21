@@ -168,7 +168,13 @@ Updates are signed, and the helper only installs packages with the right signatu
 
 ## Source code
 
-The C code behind the native files in the release zips (`libmpnet.so`, `libmpshim.so`, `mpnet.dll`, `steam_api64.dll`) is public in [`native/`](native/) under the GPL-3.0 (see [LICENSE](LICENSE)). It is the network part, the update check with signature, the installer step and the loaders that start it. Build steps and how to compare your build with a release: [native/BUILD.md](native/BUILD.md).
+The source of the mod is public in this repository under the GPL-3.0 (see [LICENSE](LICENSE)):
+
+- [`mod/`](mod/): the mod itself (GML, its own tables and texts, title art), shipped as `Multiplayer/` in the zips.
+- [`tools/`](tools/): the installer scripts for Linux and Windows, the own-pictures builder and `package.sh`, which builds the release zips.
+- [`native/`](native/): the C code of the native files (`libmpnet.so`, `libmpshim.so`, `mpnet.dll`, `steam_api64.dll`): network part, update check with signature, installer step and the loaders. Build steps and how to compare your build with a release: [native/BUILD.md](native/BUILD.md).
+
+How to build the release zips, and what is left out: [SOURCE.md](SOURCE.md). Game text, game assets and game code belong to NPC Studio and are not included.
 
 ## Documentation
 

@@ -1,0 +1,44 @@
+Mistria Together 1.0 (Windows)
+==============================
+
+Ihr müsst beide dieselbe Version haben.
+
+Einrichten
+1. Spiel schließen.
+2. Die Zip-Datei ganz entpacken (Rechtsklick > Alle extrahieren). Nicht aus der Zip heraus starten.
+3. Doppelklick auf "Setup.bat".
+   Das Fenster sichert zuerst Spielstände und Mod, beendet ein altes Relay
+   und richtet Mistria Together ein. Geht ein Schritt schief, wird alles zurückgestellt.
+   Es geht auch von 5.5 oder von einer Beta aus. Eine ältere Version als die installierte nimmt es nicht.
+   Fragt Windows nach, ob die Datei ausgeführt werden darf: "Trotzdem ausführen".
+4. Warten, bis "Mistria Together ... is on" dasteht, dann eine Taste drücken.
+5. Spiel über Steam starten. Im Titel steht v1.0.x.
+
+Updates
+- Neue Versionen holt das Spiel selbst von GitHub. Steht im Spiel "Update ready, restart the game",
+  das Spiel schließen und neu starten. Der Einbau läuft nach dem Schließen im Hintergrund, etwa eine Minute warten.
+  Startet das Spiel danach zweimal nicht richtig, kommt die vorige Version von selbst zurück.
+- Wer vorher die Beta hatte, bleibt nach diesem Setup auf diesem Kanal und geht nicht von allein zurück zur Beta.
+
+Zusammen spielen
+- Host: im Titel "Co-op" > "Open my farm". In der Lobby "Options" > "Invite a Steam friend".
+  "Start game" geht, sobald die Partnerin "I'm ready" gedrückt hat.
+- Gast: die Steam-Einladung ("Join ...'s farm?" > "Join") annehmen, im Titel oder allein auf dem eigenen Hof.
+  Oder im Titel "Co-op" > "Join a farm" und den Code des Hosts eingeben (Regel "Join" beim Host: code oder friends).
+  In der Lobby "I'm ready" drücken.
+
+Wenn etwas nicht geht
+- Spiel schließen.
+- Diese Dateien schicken (Windows-Taste + R, %LOCALAPPDATA%\FieldsOfMistria eingeben):
+  momi_mp\shim.log, momi_mp\shim_state, momi_mp\mp_status.json
+  und mod_data\mistria_together\logs\mistria_together.log
+
+Spielstand zurückholen
+Die Sicherungen liegen unter %LOCALAPPDATA%\MistriaMultiplayer\backups\ (vor-beta-... heißen sie auch hier).
+Zurückholen: PowerShell in diesem Ordner, dann
+  powershell -ExecutionPolicy Bypass -File Setup.ps1 -Action Restore -Stamp <Zeit>
+
+Zurück zu 5.5 (der Ordner "zurueck" ist im Paket)
+1. Spiel schließen.
+2. powershell -ExecutionPolicy Bypass -File Setup.ps1 -Action Off
+3. Spiel starten, im Titel steht wieder v5.5.x.
