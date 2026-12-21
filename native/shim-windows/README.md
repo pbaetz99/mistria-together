@@ -148,5 +148,4 @@ stehen in `docs/v6-gates-2026-12-06.md`, Abschnitt „S54“.
   Kosten je Aufruf dort (unter Wine gemessen, Werte in `docs/v6-gates-2026-12-06.md`).
 - Aufruf von `Setup-Shim.ps1 -Action Check` bei jedem Start (Starter-Verknüpfung oder Verbindungsprogramm) ist nicht verdrahtet.
 - Defender/SmartScreen-Verhalten bei einer unsignierten DLL ist offen; Weitergabe nur der eigenen DLL, nie von Spieldateien.
-  Die EULA verbietet dem Wortlaut nach Modifikation ohne Zustimmung (Recherche), eine Rückfrage bei NPC Studio steht aus.
 - Zwei Threads im Spiel: ob Steam-Builtins nur vom Hauptthread kommen, ist unbelegt; der Kanal sperrt deshalb kurz.
