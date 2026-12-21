@@ -2,7 +2,7 @@
 
 # Installation
 
-> **Beta:** a 1.0 beta (1.0.0-beta8) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta8), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 Installing takes about 10 minutes per PC. **Both players** install the mod, and both need the **same version**.
 
@@ -11,76 +11,25 @@ Installing takes about 10 minutes per PC. **Both players** install the mod, and 
 - Both players own **Fields of Mistria on Steam**.
 - Start the game once until the title screen appears, then close it again. Setup needs the files the game creates on its first start.
 - Make a copy of your saves folder, just in case. Setup also makes one (see [Saves and backups](Saves-and-Backups.md)).
-- Download the package for your system from the [latest release](https://github.com/pbaetz99/mistria-together/releases/latest):
-  - `Mistria-Together-Windows.zip`
-  - `Mistria-Together-Linux.zip`
+- Download the beta package for your system from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel):
+  - `Mistria-Together-Beta-Windows.zip`
+  - `Mistria-Together-Beta-Linux.zip`
+
+The steps are the same as in the [Beta guide](Beta.md#switch-to-the-beta-once-by-hand). Version 5.5 (with `Setup.bat`, `setup.sh` and a helper program) is outdated and no longer offered; if you have it, this switches you to the beta.
 
 ## Windows
 
-### What is in the package
-
-| File | What it is |
-|---|---|
-| `Setup.bat` | Installs everything. Double-click it once. |
-| `Uninstall.bat` | Removes everything again. Your saves stay. |
-| `Multiplayer` | The mod. |
-| `mt-relay.exe` | A small helper that carries the connection. It runs in the background. |
-| `mt-relay-mit-Fenster.exe` | The same helper with a window. Only needed when you are asked to watch what it does. |
-| `VERSION.txt` | The version of this package. |
-| `README.txt` | Short instructions. |
-
-### Steps
-
-1. **Unzip** the whole package: right-click the ZIP, then *Extract All*. Do not start `Setup.bat` from inside the ZIP.
-2. **Double-click `Setup.bat`** and keep the window open. It explains each step. It:
-   - copies your saves to a backup folder (`%LOCALAPPDATA%\MistriaMultiplayer\backups`),
-   - downloads the community mod loader **MOMI** (about 130 MB) from its official GitHub page and checks the file,
-   - installs the mod,
-   - starts the helper and lets it start with Windows.
-3. When it says **Done**, start the game through Steam. The title screen now says *Mistria Together* and has a **Co-op** button.
-
-Setup does not touch Windows Defender, SmartScreen or the firewall, and changes nothing outside your user account.
-
-### Windows warnings
-
-- **"Windows protected your PC"**: click *More info*, then *Run anyway*.
-- **Smart App Control** (Windows 11): if it is switched on, Setup stops at the start and tells you. Nothing is changed. The helper is not signed with a paid certificate, so Smart App Control would block it. Think carefully before you switch Smart App Control off: Windows cannot switch it on again later.
+1. **Unpack** the whole zip (right-click, *Extract All*). Do not start anything from inside the zip.
+2. **Double-click `Beta-Einschalten.bat`.** If Windows asks whether the file may run, choose *Run anyway*. It makes a backup of your saves first.
+3. Wait for "Beta ... is on", then start the game through Steam. The title shows **v1.0.0-beta8** and a **Co-op** button.
 
 ## Linux
 
 Works on Bazzite, CachyOS and other Linux systems with Steam, including Steam as a Flatpak.
 
-### What is in the package
-
-| File | What it is |
-|---|---|
-| `setup.sh` | Installs everything. Safe to run again. |
-| `uninstall.sh` | Removes everything again. Your saves stay. |
-| `common.sh` | Belongs to the two scripts. Do not start it. |
-| `Multiplayer` | The mod. |
-| `mt-relay` | The helper that carries the connection. |
-| `VERSION.txt` | The version of this package. |
-
-### Steps
-
-1. Unzip the whole package.
-2. Open a terminal in the unzipped folder and run:
-
-   ```
-   bash setup.sh
-   ```
-
-   Setup explains each step. It:
-   - copies your saves to a backup folder (`~/.local/share/MistriaMultiplayer/backups`),
-   - finds the game, also in other Steam libraries and in Steam as Flatpak,
-   - downloads the mod loader **MOMI** (about 150 MB) from its official GitHub page and checks the file,
-   - installs the mod,
-   - starts the helper as a background service for your user (`mistria-relay`).
-
-   It needs no admin password and changes nothing outside your user account.
-3. When it says **Done**, start the game through Steam.
-
-**Bazzite:** Steam is usually a Flatpak there. Setup notices this by itself. Start the game once before running Setup.
+1. Unpack the zip and run `bash beta.sh on` in that folder.
+2. The script prints a launch option. In Steam: right-click Fields of Mistria, *Properties*, *General*, *Launch options*, paste it.
+3. Start the game through Steam. Check any time with `bash beta.sh status`.
 
 ### Firewall (host only, and only without Steam)
 
@@ -99,21 +48,15 @@ Go on with [Playing together](Playing-Together.md).
 
 ## Updating
 
-- **Windows:** updates arrive on their own. See [Updates](Updates.md).
-- **Linux:** download the newest package, unzip it and run `bash setup.sh` again.
-- **After an update of Fields of Mistria itself:** run `Setup.bat` or `setup.sh` again. It is safe to repeat.
-- Always use the newest package. Setup never goes back to an older version.
+The beta updates itself, see [Updates](Updates.md). After an update of Fields of Mistria itself, run `Beta-Einschalten.bat` or `bash beta.sh on` again.
 
 ## Uninstall
 
-- **Windows:** double-click `Uninstall.bat`. It removes the helper, the mod and the autostart entry, and rebuilds the game without the mod.
-- **Linux:** in the package folder, run `bash uninstall.sh`. It stops and removes the helper, removes the mod and rebuilds the game without it.
-
-Your saves and the backups stay in both cases.
+Close the game, then run `Beta-Ausschalten.bat` (Windows) or `bash beta.sh off` (Linux, then clear the launch option in Steam). Your saves and the backups stay.
 
 ## Good to know
 
-- No game files are shipped with the mod. MOMI applies the mod to your own copy of the game.
+- No game files are shipped with the mod. A modified build of the mod loader MOMI applies the mod to your own copy of the game.
 - Mods run with the rights of your user, like any program. The updater only accepts signed packages, but only install mods from sources you trust.
 
 ---

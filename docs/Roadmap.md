@@ -9,7 +9,7 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 ## Beta: Mistria Together 1.0
 
-**1.0.0-beta8** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
+**1.0.0-beta8** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
 ## New in beta8
 

@@ -8,7 +8,7 @@ The Extension Kit lets you build your own content for Mistria Together: new plac
 
 The result is an **extension package**: one `.zip` with data only. Both players install the same package and play it together.
 
-> **Status: experimental.** The kit works on the 5.5 line, but it is a test feature. The in-game switch is called *Extension (test)* and is off by default.
+> **Status: experimental.** The kit worked on the 5.5 line, which is outdated and no longer offered; it has not been checked against the beta. It is a test feature. The in-game switch is called *Extension (test)* and is off by default.
 > The kit's tools, messages and full guide are currently **in German**. Labels in the game are English.
 > The kit is a separate download and is not part of the normal release zips.
 

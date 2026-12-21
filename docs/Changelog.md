@@ -2,7 +2,7 @@
 
 # Changelog
 
-What changed in each version of the 5.5 line, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
+Older versions are no longer offered for download: only the latest 1.0 beta is available (see [Beta](Beta.md)). The entries for 5.5 stay as history. What changed in each version, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
 ## 1.0.0-beta8 (Beta)
 

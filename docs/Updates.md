@@ -2,50 +2,28 @@
 
 # Updates
 
-> **Beta:** a 1.0 beta (1.0.0-beta8) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta8), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 Both players always need the **same version** of Mistria Together. This page explains how new versions reach you.
 
-## Windows: automatic
+## The beta updates itself
 
-The helper (`mt-relay.exe`) takes care of updates in the background.
+New betas come from the fixed [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) on GitHub. The game looks for one shortly after it starts. The update is a signed package; anything with a wrong signature or an older version is thrown away. When it is downloaded the game says "Update ready, restart the game"; close the game and start it again. Details, and what happens if an update fails: [Beta guide](Beta.md#updates-in-the-beta).
 
-1. **It looks for a new version.** About two minutes after it starts and then once an hour, it checks this project's [GitHub releases](https://github.com/pbaetz99/mistria-together/releases) (since 5.5.8). A host whose game has a newer version can also pass it on to the partner when they connect.
-2. **It downloads and checks.** The update is a signed package. The helper only accepts it if the signature is right and the version is newer than the one you have. Anything else is thrown away.
-3. **You see the progress in the game.** While playing: "Downloading update: N%" in steps of 10 %. On the title screen a line shows "Downloading update N%".
-4. **It asks you to close the game.** When the update is ready: "Update ready. Close the game to install it before playing again. Takes about a minute." On the title: "Update ready, close the game" and, once per start, "Install the update first".
-5. **It installs while the game is closed.** Wait about a minute after closing the game. The helper makes a backup of the old mod, installs the new one with the mod loader and restarts itself.
-6. **Start the game again.** You see "Update installed. You now have version …" or the "What's new" window.
-
-If something goes wrong, the helper puts the old version back: "The update did not work. Your old version is kept. Please send relay.log." See [Troubleshooting](Troubleshooting.md).
-
-The update also brings the example extension package along (since 5.5.5). Extension packages you built yourself with the [Extension Kit](Extension-Kit.md) are left alone.
-
-**Restart needed:** an update never changes a running game. Close the game when it asks you to.
-
-## Linux: by hand
-
-On Linux the helper does not install updates yet.
-
-1. Download the newest `Mistria-Together-Linux.zip` from the [latest release](https://github.com/pbaetz99/mistria-together/releases/latest).
-2. Unzip it and run `bash setup.sh` in that folder.
-3. Start the game.
-
-Automatic updates on Linux are planned for Mistria Together 1.0 (see [Roadmap](Roadmap.md)).
+Version 5.5 had a helper program that did this on Windows only. 5.5 is outdated and no longer offered.
 
 ## After an update of Fields of Mistria
 
 When Steam updates the game itself, the mod is usually gone. Run `Setup.bat` (Windows) or `bash setup.sh` (Linux) from your newest package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
 
-Fields of Mistria 1.0.9 (15 December 2026) is such a case for the stable 5.5: co-op does not work on it. Use the [1.0 beta](Beta.md), which does.
+Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
 
 ## Version lock
 
-Since 5.5.8, two different versions do not play together:
+Two different versions do not play together:
 
 - If the mod versions differ, the partner sees "Your mod or game version doesn't match …'s, so you can't play together. Install the same packages on both PCs." The session does not start, and the partner can keep playing alone.
 - The same happens with different extension packages or different builds of the game.
-- The helpers still talk to each other, so an update can still reach the partner.
 
 Why so strict? Mixed versions can understand the shared world differently. A lock is better than a damaged save.
 
@@ -53,7 +31,7 @@ Why so strict? Mixed versions can understand the shared world differently. A loc
 
 - Setup never installs an older version over a newer one.
 - The updater only accepts packages that are newer than the installed one.
-- Always use the newest package from the release page.
+- Always use the newest beta package from the [release page](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 
 ---
 

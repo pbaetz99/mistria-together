@@ -2,7 +2,7 @@
 
 # How it works
 
-> **Beta:** a 1.0 beta (1.0.0-beta8) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta8), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 A technical overview for the curious. You do not need any of this to play.
 

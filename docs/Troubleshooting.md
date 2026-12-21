@@ -2,14 +2,14 @@
 
 # Troubleshooting
 
-> **Beta:** a 1.0 beta (1.0.0-beta8) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta8), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 First look at the **Status** row in *Settings → Co-op*. It usually says what is wrong.
 
 ## The mod is missing
 
 **No *Co-op* button on the title screen, or the title looks like the normal game.**
-- Fields of Mistria was probably updated by Steam. Run `Setup.bat` (Windows) or `bash setup.sh` (Linux) from your newest package again. It is safe to repeat.
+- Fields of Mistria was probably updated by Steam. Run `Beta-Einschalten.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat.
 - If the new game version is not supported yet, wait for the next Mistria Together update.
 
 **"Co-op helper isn't running"**
@@ -40,7 +40,7 @@ On the title screen, "Can't see the farm yet. Your partner needs to choose Open 
 
 - Both players need the same Mistria Together version. Compare the version line at the bottom left of the title screen.
 - **Windows:** start the game once and wait. An update may already be downloading. Close the game when it asks you to.
-- **Linux:** install the newest package with `setup.sh`.
+- **Linux:** the beta updates itself; if it does not, run `bash beta.sh on` from the newest beta zip.
 - Both need the same extension package, and the same build of Fields of Mistria (let Steam update both games).
 - "The extension package was made for another kit version and stays off." The extension must be rebuilt with the current kit.
 
@@ -75,7 +75,7 @@ If you report a bug, the host can send the matching reports along with `relay.lo
 
 - **Setup can't find the game:** your Steam library may be in an unusual place. Ask for help and send Setup's log.
 - **Windows says "Windows protected your PC":** click *More info*, then *Run anyway*.
-- **Smart App Control blocks Setup:** see [Installation](Installation.md#windows-warnings).
+- **Smart App Control blocks Setup:** see [Installation](Installation.md#windows).
 
 ---
 

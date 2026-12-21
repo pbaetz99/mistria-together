@@ -44,7 +44,7 @@ und entpackt es in einen Ordner `staged-<seq>/`. Das Partner-Update (Angebot und
 die Sitzung verwirft Pakete der Art 4 und `upd_offer/get/gone`; das Leitungsformat in `codec.c` bleibt (gemeinsame Goldens mit C#).
 **Installieren gehört nicht hierher**: das liest `staged.json` (Windows: der nächste Abschnitt, im Helfer nach Spielende; Linux:
 `../shim-spike/install.sh`, im Ladeteil vor dem Spielstart, AP-23).
-- Kanäle (U-1, U-2): `stable` holt `releases/latest/download/`, `beta` das feste Vorab-Release `releases/download/beta-channel/`
+- Kanäle (U-1, U-2): `stable` holt `releases/latest/download/` (derzeit gibt es kein Release dafür, 5.x ist zurückgezogen), `beta` das feste Vorab-Release `releases/download/beta-channel/`
   (`update.h`). Der Kanal steht signiert im Manifest (`"channel"`, fehlt = stable); ein Bündel des anderen Kanals wird nie genommen,
   auch nicht im Einbau. `seq` zählt je Kanal (`installed.json` und `staged.json` tragen den Kanal; fehlt er, ist es stable). Der
   Kanal kommt aus `momi_mp/channel_want` (Schalter im Mod-Menü), sonst aus dem Marker `momi_mp/channel` der Beta-Skripte, sonst stable.

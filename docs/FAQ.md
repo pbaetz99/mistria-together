@@ -2,13 +2,13 @@
 
 # FAQ
 
-> **Beta:** a 1.0 beta (1.0.0-beta8) is out for testing, with its own install steps. It is the only version that works with Fields of Mistria 1.0.9, which 5.5 does not. See [Beta](Beta.md). This page describes the stable 5.5 version.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta8), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 ### What is the beta?
 A test version of Mistria Together 1.0 (now 1.0.0-beta8) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
-Yes, and the same version. On Windows updates arrive on their own; on Linux, install the new zip. If the versions differ, the game tells you. See [Updates](Updates.md).
+Yes, and the same version. The beta updates itself. If the versions differ, the game tells you. See [Updates](Updates.md).
 
 ### Do both players need to own the game?
 Yes. Each player needs their own copy of Fields of Mistria on Steam.
@@ -44,9 +44,9 @@ When either player opens the journal, inventory, map or menu, the clock stops fo
 Both work. Steam is the default. Without Steam, use the host's address and the invite code on a LAN or VPN.
 
 ### The game updated and the mod is gone. What now?
-Run `Setup.bat` or `setup.sh` again. If the new game version is not supported yet, wait for the next Mistria Together update.
+Run `Beta-Einschalten.bat` or `bash beta.sh on` from the beta package again. If the new game version is not supported yet, wait for the next beta.
 
-Fields of Mistria 1.0.9 (15 December 2026) is such a case for the stable 5.5: co-op does not work on it. The [1.0 beta](Beta.md) does.
+Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
 
 ### What does "Send diagnostic reports" do?
 When something goes wrong, a short error report goes from the partner's PC to the host's PC, never to anyone else. It helps fix bugs. You can switch it off under *Settings → Co-op*.
