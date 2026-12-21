@@ -57,7 +57,6 @@ When you ask for help, please send `relay.log`. It is the helper's log.
 
 Also useful:
 - Setup's own log: `%LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt` (Windows) or `~/.local/share/MistriaMultiplayer/momi-log.txt` (Linux).
-- Linux helper output: `journalctl --user -u mistria-relay`.
 
 Before you share a log publicly, look through it. Logs can contain your user name in file paths.
 
