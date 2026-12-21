@@ -23,7 +23,7 @@
 
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
 
-> **Game update 1.0.9 (15 December 2026):** the stable Mistria Together 5.5 does not work on Fields of Mistria 1.0.9, so co-op is missing after the update. The official mod installer cannot install mods on 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). **The [1.0 beta](docs/Beta.md) (1.0.0-beta7) works with game 1.0.9.** Both players switch to it and use the same game version. Back up your saves first.
+> **Game update 1.0.9 (15 December 2026):** the stable Mistria Together 5.5 does not work on Fields of Mistria 1.0.9, so co-op is missing after the update. The official mod installer cannot install mods on 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). **The [1.0 beta](docs/Beta.md) (1.0.0-beta8) works with game 1.0.9.** Both players switch to it and use the same game version. Back up your saves first.
 
 It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
 
@@ -85,16 +85,23 @@ What Mistria Together adds to the base game. Items marked **Beta** are in the [1
 
 ## Beta: Mistria Together 1.0
 
-A **beta of Mistria Together 1.0** (now **1.0.0-beta7**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch and back: **[Beta guide](docs/Beta.md)**.
+A **beta of Mistria Together 1.0** (now **1.0.0-beta8**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true), never "latest", and does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch and back: **[Beta guide](docs/Beta.md)**.
 
-### In development for 1.0
+### New in beta8
 
-None of this is in a download yet. It is built and still being tested, so it may change or be left out of the next beta.
+- Story scenes talk to both players: shared lines name both, also in talks when your partner stands near. Romance, dates, marriage and children stay personal.
+- Your partner takes part in shared scenes: stands next to you, faces the speaker and joins the gestures. Friendship heart scenes can be watched together.
+- Emotes: press B, pick a bubble, and both players see it. No controller button yet.
+- Items from shared scenes go to both players, once each.
+- One egg hatches one chick (before, a night could hatch two).
+- Breaking the same rock, barrel or crate at the same time gives one drop, not two (also in the mines).
+- Fixed crashes for the joining player in the mines: rock stacks, the arena and monsters taken over from the host.
+- The first join waits for the host's world instead of giving up after 20 seconds.
+- Seals: an offering by your partner completes and breaks the seal; offering at the same time cannot overfill it.
+- Rejoining on the same day after being knocked out: you wake up with 75 % health, not 0.
 
-- **Emotes:** press B to show one of 8 of the game's speech bubbles over your character. Your partner sees it.
-- **Co-op cutscenes:** villagers greet both players by name in shared scenes and when your partner is in the same room. This works in English; other languages get names added automatically where the grammar fits. Romance, dates, marriage and children stay personal.
-- **Your partner in scenes:** they face whoever is speaking and join in on shared reactions (smiles, surprise), but never copy personal ones. Friendship heart scenes (2 to 8 hearts) can be watched together, and scene rewards go to both players.
-- **Fixes since beta7:** the joining player no longer crashes on mine floors with a rock stack; the arena ends for both players; a cradle placed by the host shows up for the joining player right away; the joining player keeps their own timed conversation lines across day changes; the first join waits for the world copy.
+Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; on the wedding day some farm entries can differ until the next day. The fixes were not yet tried on real PCs.
+
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 
 ## Install

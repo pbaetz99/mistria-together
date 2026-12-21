@@ -9,16 +9,23 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 ## Beta: Mistria Together 1.0
 
-**1.0.0-beta7** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
+**1.0.0-beta8** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases?q=beta&expanded=true) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
-## In development for 1.0
+## New in beta8
 
-None of this is in a download yet. It is built and still being tested, so it may change or be left out of the next beta.
+- Story scenes talk to both players: shared lines name both, also in talks when your partner stands near. Romance, dates, marriage and children stay personal.
+- Your partner takes part in shared scenes: stands next to you, faces the speaker and joins the gestures. Friendship heart scenes can be watched together.
+- Emotes: press B, pick a bubble, and both players see it. No controller button yet.
+- Items from shared scenes go to both players, once each.
+- One egg hatches one chick (before, a night could hatch two).
+- Breaking the same rock, barrel or crate at the same time gives one drop, not two (also in the mines).
+- Fixed crashes for the joining player in the mines: rock stacks, the arena and monsters taken over from the host.
+- The first join waits for the host's world instead of giving up after 20 seconds.
+- Seals: an offering by your partner completes and breaks the seal; offering at the same time cannot overfill it.
+- Rejoining on the same day after being knocked out: you wake up with 75 % health, not 0.
 
-- **Emotes:** press B to show one of 8 of the game's speech bubbles over your character. Your partner sees it.
-- **Co-op cutscenes:** villagers greet both players by name in shared scenes and when your partner is in the same room. This works in English; other languages get names added automatically where the grammar fits. Romance, dates, marriage and children stay personal.
-- **Your partner in scenes:** they face whoever is speaking and join in on shared reactions (smiles, surprise), but never copy personal ones. Friendship heart scenes (2 to 8 hearts) can be watched together, and scene rewards go to both players.
-- **Fixes since beta7:** the joining player no longer crashes on mine floors with a rock stack; the arena ends for both players; a cradle placed by the host shows up for the joining player right away; the joining player keeps their own timed conversation lines across day changes; the first join waits for the world copy.
+Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; on the wedding day some farm entries can differ until the next day. The fixes were not yet tried on real PCs.
+
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 
 ## Now: 5.5.16 (in progress)
