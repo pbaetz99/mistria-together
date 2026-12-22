@@ -9,7 +9,6 @@ Older versions are no longer offered for download: only the latest 1.0 beta is a
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta11. See [Beta](Beta.md).
 
 - Private heart scenes no longer overlap when both of you are in the room: one plays, the other waits, then gets their own.
-- If you watched your partner's friendship heart scene, your own copy starts on a later day, not right after it.
 - The game no longer crashes when you take "Go there" while a scene is waiting.
 - The joining player no longer crashes in Elsie's dating tutorial. The dating and engagement tutorials play only for the player whose romance it is.
 - Jo's cooking class is now played together.
@@ -18,7 +17,7 @@ Older versions are no longer offered for download: only the latest 1.0 beta is a
 - The short stop when the joining player's chests are saved happens behind a dark screen or an open menu.
 - The download is in English: the Windows installer is `Install-Beta.bat` (before: `Beta-Einschalten.bat`), the read-me in the zips is `README.txt` (before: `LIESMICH.txt`).
 
-Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs, and the "Go there" fix and the rule for a watched heart scene were only checked with automatic tests.
+Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs. New known problems we already have fixes for (next beta): if you watch your partner's friendship heart scene, your own copy does not start afterwards (missed scenes come back with the next beta); after a morning on which the joining player's child is born, sleep one more night before you quit; in about 15 story scenes the second figure stands or sits in an odd place; one dream of the joining player plays during the day.
 
 ## 1.0.0-beta10 (Beta)
 

@@ -14,14 +14,13 @@ There are no dates here on purpose. Things are ready when they work for two play
 ## New in beta11
 
 - Private heart scenes no longer overlap when both of you are in the room.
-- If you watched your partner's friendship heart scene, your own copy starts on a later day.
 - No more crash when you take "Go there" while a scene is waiting, or in Elsie's dating tutorial.
 - Jo's cooking class is now played together.
 - Digging up the same spot at the same moment gives one find, not two.
 - Changes in an open chest now reach your partner right away instead of only when you close it.
 - The download is in English: the Windows installer is `Install-Beta.bat`, the read-me in the zips is `README.txt`.
 
-Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs, and the "Go there" fix and the rule for a watched heart scene were only checked with automatic tests. Since beta10 the zip no longer contains a way back to 5.5.
+Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs. New known problems we already have fixes for (next beta): if you watch your partner's friendship heart scene, your own copy does not start afterwards (missed scenes come back with the next beta); after a morning on which the joining player's child is born, sleep one more night before you quit; in about 15 story scenes the second figure stands or sits in an odd place; one dream of the joining player plays during the day. Since beta10 the zip no longer contains a way back to 5.5.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 
