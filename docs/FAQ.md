@@ -2,10 +2,10 @@
 
 # FAQ
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta9), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta10), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 ### What is the beta?
-A test version of Mistria Together 1.0 (now 1.0.0-beta9) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
+A test version of Mistria Together 1.0 (now 1.0.0-beta10) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
 Yes, and the same version. The beta updates itself. If the versions differ, the game tells you. See [Updates](Updates.md).
@@ -55,7 +55,7 @@ When something goes wrong, a short error report goes from the partner's PC to th
 Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
 
 ### Does the mod change my game files?
-No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game. `Beta-Ausschalten.bat` / `bash beta.sh off` turns it off again.
+No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game.
 
 ### Can I make my own content?
 Yes, with the [Extension Kit](Extension-Kit.md): new places, villagers, dialogues and quests, without programming.

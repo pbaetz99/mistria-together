@@ -370,6 +370,12 @@ function mp_items_award_apply(_aw) {
 // the joiner gives her copy back, so nothing is duplicated.
 function mp_items_double_pickup(g) {
     var mine = global.mp_my_pickups[$ g];
+    // Hers by his yes, taken before her scan noted it, then voided by his race (GM-W09 races r5: two finds): a double pickup too.
+    if mine == undefined && !mp_is_host() && global.mp_pick_ok[$ g] == true && is_struct(global.mp_items_prev) && global.mp_items_prev[$ g] != undefined {
+        var _on = false;
+        with obj_item { if (self[$ "mp_gid"] ?? self.items[$ "mp_gid"]) == g { _on = true; } } // still on her ground: the "ipk" handler destroys it
+        if !_on { mine = { items: global.mp_items_prev[$ g], t: current_time() }; struct_remove(global.mp_items_prev, g); } // her scan sends no pickup of it
+    }
     if mine == undefined { return; }
     global.mp_my_pickups[$ g] = undefined;
     if mp_is_host() || current_time() - mine.t > MP_PICKUP_RACE_MS { return; }
@@ -644,6 +650,8 @@ function mp_harvest_note_regrow(_key, _old_sig, _node) {
     // regrow_cycle is a boolean (Crops.gml:252): his second harvest of a regrowing crop leaves it true, only the day count falls to 0
     // (GM-W03: that was missed and both got the yield). Growing a day raises the day count, never lowers it.
     if array_length(_parts) > 2 && (_parts[2] != string(_node[$ "regrow_cycle"]) || (_node[$ "day_count"] == 0 && _parts[1] != "0")) { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
+    // a managed wild patch (Crops.gml:247, 267) keeps stage and day count; its harvest only starts the regrow timer (GM-W08: both got the yield)
+    if array_length(_parts) > 3 && _parts[3] == "undefined" && _node[$ "managed_timer"] != undefined { global.mp_harvest_cut[$ "r" + _key] = current_time(); }
 }
 
 // The partner's harvest of a crop we harvested ourselves just now (her "gone" finds it gone here, her "cstate" finds the same state):
@@ -691,6 +699,7 @@ function mp_harvest_race(_k, _oid, _px, _py) {
             // Gone here (or she took it): her copy goes, or her double-pickup rule gives it back. Sent here, not by the scan,
             // which never saw a drop that came and went in one batch.
             if is_struct(global.mp_items_prev) { struct_remove(global.mp_items_prev, _d.g); }
+            mp_items_award_ack(_d.g); // given to her by his yes: taken back, no copy awards it
             mp_emit_event({ k: "ipk", g: _d.g });
         } else {
             var _rm = _dig ? try_string_to_item_id(_d.id) : _h; // a find: the item she dug up, by its own name

@@ -38,7 +38,4 @@ Die Sicherungen liegen unter %LOCALAPPDATA%\MistriaMultiplayer\backups\ (vor-bet
 Zurückholen: PowerShell in diesem Ordner, dann
   powershell -ExecutionPolicy Bypass -File Setup.ps1 -Action Restore -Stamp <Zeit>
 
-Zurück zu 5.5 (der Ordner "zurueck" ist im Paket)
-1. Spiel schließen.
-2. powershell -ExecutionPolicy Bypass -File Setup.ps1 -Action Off
-3. Spiel starten, im Titel steht wieder v5.5.x.
+Kein Weg zurück zu 5.5 mehr (5.x ist veraltet, seit Beta 10 nicht mehr im Paket).

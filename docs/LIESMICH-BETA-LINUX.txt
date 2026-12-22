@@ -1,19 +1,19 @@
-Mistria Together 1.0 Beta 2 (Linux)
+Mistria Together 1.0 Beta (Linux)
 ==================================
 
 Das ist eine Beta, nur zum Testen. Spielt erst weiter, wenn ihr beide umgestellt habt.
-Ihr müsst beide dieselbe Version haben (beide Beta oder beide 5.5).
+Ihr müsst beide dieselbe Version haben.
 
 Einschalten
 1. Spiel schließen.
-2. Diesen Ordner entpacken (alles, auch "zurueck" und "shim").
+2. Diesen Ordner entpacken (alles, auch "shim").
 3. Im Terminal in diesem Ordner:   bash beta.sh on
    Das Skript sichert zuerst Spielstände und Mod, schaltet das alte Relay aus
    und richtet die Beta ein. Geht ein Schritt schief, wird alles zurückgestellt.
 4. Am Ende zeigt das Skript eine Startoption. In Steam:
    Rechtsklick auf Fields of Mistria > Eigenschaften > Allgemein > Startoptionen,
    die Zeile dort einfügen.
-5. Spiel über Steam starten. Im Titel steht v1.0.0-beta2. Ein Terminal zeigt Loader- und Mod-Logs live. Falls kein Fenster erscheint, fehlt ein unterstütztes Terminalprogramm (Ptyxis, GNOME Terminal, Konsole oder xterm); die Logs liegen weiterhin in momi_mp/shim.log und mod_data/mistria_together/logs/mistria_together.log.
+5. Spiel über Steam starten. Im Titel steht die Beta-Version (v1.0.0-beta...). Ein Terminal zeigt Loader- und Mod-Logs live. Falls kein Fenster erscheint, fehlt ein unterstütztes Terminalprogramm (Ptyxis, GNOME Terminal, Konsole oder xterm); die Logs liegen weiterhin in momi_mp/shim.log und mod_data/mistria_together/logs/mistria_together.log.
 
 Updates
 - Von Beta 1 oder 1.1 einmal von Hand umsteigen: wie oben "Einschalten" (Spiel geschlossen).
@@ -35,9 +35,7 @@ Wenn etwas nicht geht
   und mod_data/mistria_together/logs/mistria_together.log
 - Das Log-Terminal ist nur zum Lesen. Schließen beendet die Anzeige, nicht das Spiel.
 
-Zurück zu 5.5
-1. Spiel schließen.
-2. bash beta.sh off
-3. In Steam die Startoption wieder leeren.
+Spielstand von vor der Beta
+Kein Weg zurück zu 5.5 mehr (5.x ist veraltet, seit Beta 10 nicht mehr im Paket).
 Die Sicherungen liegen unter ~/.local/share/MistriaMultiplayer/backups/ (vor-beta-...).
-Spielstand von vor der Beta zurückholen:   bash beta.sh restore <Zeit>
+Zurückholen (Spiel geschlossen):   bash beta.sh restore <Zeit>

@@ -7,7 +7,7 @@
 #   restore  put saves and mod_data back from a backup (<time> like 20261212-153000)
 #   status   show channel, relay, loader, backups
 # Never a step back: an installed version newer than the package, or a stable installation under a beta package, stops "on" (nothing changed).
-# Package layout (next to this script): Multiplayer/, shim/ (libmpshim.so, libmpnet.so, VERSION), zurueck/ (the 5.5 package; optional in stable).
+# Package layout (next to this script): Multiplayer/, shim/ (libmpshim.so, libmpnet.so, VERSION), zurueck/ (the 5.5 package; only in packages before Beta 10).
 # Every switch is all-or-nothing: if a step fails, everything done so far is undone and the previous channel is left whole.
 # Net part lives in momi_mp/net (the Linux loader, shim.c, reads only that path); Windows uses %LOCALAPPDATA%\MistriaMultiplayer\net.
 # Test only (MISTRIA_BETA_TEST=1): MISTRIA_BETA_FAIL_AT=<name> stops after that step, MOMI is skipped.
@@ -169,8 +169,8 @@ cmd_on() {
   local ver rc cur
   step "$LABEL on: checking"
   lock; need_game
-  [[ -f "$HERE/Multiplayer/manifest.json" ]] && { [[ "$CH" == stable ]] || [[ -f "$HERE/zurueck/setup.sh" ]]; } ||
-    die "Package incomplete: Multiplayer/ (or zurueck/setup.sh of a beta package) is missing. Unpack the whole package."
+  [[ -f "$HERE/Multiplayer/manifest.json" ]] ||
+    die "Package incomplete: Multiplayer/ is missing. Unpack the whole package."
   ver=$(mod_version "$HERE/Multiplayer"); [[ -n "$ver" ]] || die "Cannot read the version of this package."
   if [[ "$CH" == stable ]]; then [[ "$ver" != *-* ]] || die "This is a stable package but version $ver is a pre-release. Nothing was changed."
   else [[ "$ver" == *-* ]] || die "This is a beta package but version $ver is a release. Nothing was changed."; fi

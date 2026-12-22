@@ -1,6 +1,6 @@
 # Building the release zips from source
 
-Snapshot: release `1.0.0-beta9`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
+Snapshot: release `1.0.0-beta10`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
 
 ## What is where
 
@@ -22,7 +22,6 @@ Snapshot: release `1.0.0-beta9`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
   - The three rooms of the second house (`mod/tiled/rooms/MtHouse/*.tmx`) are copies of the game's own farmhouse rooms. Only their `.meta.toml` files are here; a package built without the `.tmx` files lacks the second house.
   - The co-op versions of villager lines (`two_*` keys in `mod/fiddle/mt_locale/eng.toml`) are rewritten game dialogue and are left out. Without them the game shows its own line (`mod/fiddle/mt_scenes.toml` still names the keys).
 - The test lab (`MpLab*.gml`, tests, fixtures). `strip.sh` removes these files from a package anyway.
-- The 5.5 package that the beta zips carry as `zurueck/` (the way back to 5.5). It is the published 5.5.15 release, not built from this tree.
 
 ## Build
 
@@ -33,11 +32,10 @@ Needs Linux with `bash`, `python3` (3.11+), `make`, `clang`, `gcc`, `lld`, `llvm
   `$MISTRIA_REF_DIR/build-25915137/assets/gml` and `$MISTRIA_REF_DIR/build-27421739/assets/gml`
   (default `~/.cache/mistria-ref`), and MOMI's GML in `MOMI_GML`.
 - `DEPOT` = folder with the game's original `steam_api64.dll` (see [native/BUILD.md](native/BUILD.md)).
-- The unpacked 5.5 release (folders `Mistria-Together-Linux/` and `Mistria-Together-Windows/`) as `<5.5 dist>`.
 
 Then, from a git checkout:
 
-    DEPOT=<folder> tools/package.sh --beta <5.5 dist>
+    DEPOT=<folder> tools/package.sh --beta
 
 This builds the native files, strips and checks the mod, and writes `dist/Mistria-Together-Beta-Linux.zip` and
 `dist/Mistria-Together-Beta-Windows.zip`. `--stable` builds the stable package from a version without `-beta`.

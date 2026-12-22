@@ -4,6 +4,16 @@
 
 Older versions are no longer offered for download: only the latest 1.0 beta is available (see [Beta](Beta.md)). The entries for 5.5 stay as history. What changed in each version, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta10 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta10. See [Beta](Beta.md).
+
+- Harvesting the same wild patch together gives one yield, not two.
+- A quest scene starts for both of you when your partner already waits there.
+- The zip no longer contains the old 5.5 package (`zurueck/`) and `Beta-Ausschalten.bat`: 5.x is outdated.
+
+Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; digging up the same spot at the same moment can still give two finds. The fixes were not yet tried on real PCs.
+
 ## 1.0.0-beta9 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta9. See [Beta](Beta.md).

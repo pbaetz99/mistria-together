@@ -238,7 +238,12 @@ function mp_scene_gate(_sc) {
     // the host's progress arrives. A talk is left alone (its NPC would stay frozen).
     if mp_scene_played(_sc) && (mp_scene_trigger_here(_sc) || mp_scene_quest_free(_sc)) { return "seen"; }
     var _p = mp_scene_partner();
-    if (_p != undefined && mp_scene_partner_here(_p, _sc)) { return "go"; } // she came after the click: both start
+    if (_p != undefined && mp_scene_partner_here(_p, _sc)) {
+        // She waits here for this quest-area scene and we do not: hers, her start ("sgo") brings it here and we watch. Our own area check
+        // came first and took it (lab gaps13b/c 21.12.2026, celine_two_hearts: the heart scene became the arriving partner's); the skip holds our area.
+        if _p[$ "sw"] == _sc && mp_scene_tp_waiting() != _sc && mp_scene_quest_hit(_sc) != undefined { return "seen"; }
+        return "go"; // she came after the click: both start
+    }
     // her own choice, never a timer; but not while she stands in the room behind a window of hers (the scene starts on both when it closes)
     return (mp_scene_solo_is(_sc) && !(_p != undefined && mp_scene_partner_window_here(_p))) ? "" : "wait";
 }

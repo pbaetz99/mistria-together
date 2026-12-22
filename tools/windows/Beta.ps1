@@ -7,7 +7,7 @@
 #   Restore  put saves and mod_data back from a backup
 # Never a step back: an installed version newer than the package, or a stable installation under a beta package, stops On (nothing changed).
 # Package layout (next to this script): Common.ps1, Setup-Shim.ps1, Multiplayer\, shim\ (steam_api64.dll, mpnet.dll,
-# known-originals.txt, VERSION), zurueck\ (the 5.5 package with Setup.ps1; optional in stable).
+# known-originals.txt, VERSION), zurueck\ (the 5.5 package with Setup.ps1; only in packages before Beta 10).
 # Every switch is all-or-nothing: if a step fails, everything done so far is undone and the previous channel is left whole.
 # Net part lives in %LOCALAPPDATA%\MistriaMultiplayer\net (where the proxy reads it, native/shim-windows/README.md).
 # Test only (MT_BETA_TEST=1): MT_BETA_FAIL_AT=<name> stops after that step, MOMI is skipped; MT_BETA_GAME overrides the game folder.
@@ -217,8 +217,8 @@ function Invoke-On {
     $currentChannel = Get-Channel
     $currentMod = Get-ModVersion (Join-Path (Join-Path $script:Game 'mods') 'Multiplayer')
     $has55 = Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'zurueck') 'Setup.ps1')
-    if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'Multiplayer') 'manifest.json')) -or ($Channel -eq 'beta' -and -not $has55)) {
-        Stop-Here 'Package incomplete: Multiplayer\ (or zurueck\Setup.ps1 of a beta package) is missing. Unpack the whole package.'
+    if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $PSScriptRoot 'Multiplayer') 'manifest.json'))) {
+        Stop-Here 'Package incomplete: Multiplayer\ is missing. Unpack the whole package.'
     }
     $betaVer = Get-ModVersion (Join-Path $PSScriptRoot 'Multiplayer')
     if (-not $betaVer) { Stop-Here 'Cannot read the version of this package.' }
@@ -264,7 +264,7 @@ function Invoke-On {
     $script:Undo = $false
     Write-Host ''
     Write-Host "$Label $betaVer is on." -ForegroundColor Green
-    if ($has55) { Write-Host "Back to 5.5 any time: $(if ($Channel -eq 'beta') { 'Beta-Ausschalten.bat' } else { "$Self -Action Off" })" }
+    if ($has55) { Write-Host "Back to 5.5 any time: $Self -Action Off" }
     Show-ExtraMods $script:Game
 }
 

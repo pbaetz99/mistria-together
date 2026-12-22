@@ -9,14 +9,14 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 ## Beta: Mistria Together 1.0
 
-**1.0.0-beta9** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
+**1.0.0-beta10** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
-## New in beta9
+## New in beta10
 
-- A bomb and a tool hitting the same rock now give one drop, and you keep your other finds.
-- Your speech bubble stays in view when a scene camera pans away.
+- Harvesting the same wild patch together gives one yield, not two.
+- A quest scene starts for both of you when your partner already waits there.
 
-Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs.
+Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; digging up the same spot at the same moment can still give two finds. The fixes were not yet tried on real PCs. Since beta10 the zip no longer contains a way back to 5.5.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 

@@ -1,8 +1,8 @@
-Mistria Together 1.0 Beta 2 (Windows)
+Mistria Together 1.0 Beta (Windows)
 ====================================
 
 Das ist eine Beta, nur zum Testen. Spielt erst weiter, wenn ihr beide umgestellt habt.
-Ihr müsst beide dieselbe Version haben (beide Beta oder beide 5.5).
+Ihr müsst beide dieselbe Version haben.
 
 Einschalten
 1. Spiel schließen.
@@ -12,7 +12,7 @@ Einschalten
    und richtet die Beta ein. Geht ein Schritt schief, wird alles zurückgestellt.
    Fragt Windows nach, ob die Datei ausgeführt werden darf: "Trotzdem ausführen".
 4. Warten, bis "Beta ... is on" dasteht, dann eine Taste drücken.
-5. Spiel über Steam starten. Im Titel steht v1.0.0-beta2. Ein PowerShell-Fenster zeigt Loader- und Mod-Logs live.
+5. Spiel über Steam starten. Im Titel steht die Beta-Version (v1.0.0-beta...). Ein PowerShell-Fenster zeigt Loader- und Mod-Logs live.
 
 Updates
 - Von Beta 1 oder 1.1 einmal von Hand umsteigen: wie oben "Einschalten" (Spiel geschlossen).
@@ -34,9 +34,8 @@ Wenn etwas nicht geht
   und mod_data\mistria_together\logs\mistria_together.log
 - Das Log-Fenster ist nur zum Lesen. Schließen beendet die Anzeige, nicht das Spiel.
 
-Zurück zu 5.5
-1. Spiel schließen.
-2. Doppelklick auf "Beta-Ausschalten.bat".
-3. Spiel starten, im Titel steht wieder v5.5.x.
-Notweg, wenn das nicht klappt: In Steam Rechtsklick auf das Spiel > Eigenschaften >
-Installierte Dateien > "Dateien auf Fehler überprüfen", danach im Ordner "zurueck" Setup.bat.
+Spielstand von vor der Beta
+Kein Weg zurück zu 5.5 mehr (5.x ist veraltet, seit Beta 10 nicht mehr im Paket).
+Die Sicherungen liegen unter %LOCALAPPDATA%\MistriaMultiplayer\backups\ (vor-beta-...).
+Zurückholen (Spiel geschlossen): PowerShell in diesem Ordner, dann
+  powershell -ExecutionPolicy Bypass -File Beta.ps1 -Action Restore -Stamp <Zeit>

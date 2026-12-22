@@ -2,7 +2,7 @@
 
 # Features
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta9), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta10), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 This page lists what Mistria Together does, area by area. Each feature says **who decides** and lists **known limits**.
 

@@ -27,18 +27,15 @@ with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
 os.replace(out + ".tmp", out)
 PY
 }
-# Line 1.0: tools/package.sh --beta <dist folder of the last 5.5 package>
-#                                      tools/package.sh --stable <dist folder of the last 5.5 package>
-# No relay, no update seq, no upload: these packages never enter the 5.5 update channel. The 5.5 package goes in as zurueck/
-# (required for both: "setup off" has something to go back to). Product builds only: the mod comes through
+# Line 1.0: tools/package.sh --beta | --stable
+# No relay, no update seq, no upload: these packages never enter the 5.5 update channel. Since Beta 10 no 5.5 package
+# goes in (zurueck/; 5.x is outdated). Product builds only: the mod comes through
 # tools/lab-off (lab files out, stubs in, gate), and the native parts must carry no lab markers.
-# --stable builds dist/Mistria-Together-{Windows,Linux}(.zip), the names publish-update.sh --channel stable ships; the 5.5 folders there are replaced
-# (the 5.5 dist given as <dist folder> is copied first, so it may be dist/ itself). The scripts of the beta package are the installer: setup.sh / Setup.ps1.
+# --stable builds dist/Mistria-Together-{Windows,Linux}(.zip), the names publish-update.sh --channel stable ships.
+# The scripts of the beta package are the installer: setup.sh / Setup.ps1.
 if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
-  KIND="${1#--}"; BACK="${2:-}"
-  [[ -f "$BACK/Mistria-Together-Linux/setup.sh" && -f "$BACK/Mistria-Together-Windows/Setup.ps1" ]] \
-    || { echo "Aufruf: tools/package.sh --beta | --stable <dist-Ordner des 5.5-Pakets> (mit Mistria-Together-Linux/ und -Windows/)" >&2; exit 2; }
-  grep -qE '^Mod 5\.5\.[0-9]+,' "$BACK/Mistria-Together-Linux/VERSION.txt" || { echo "$BACK ist kein 5.5-Paket (VERSION.txt)" >&2; exit 1; }
+  KIND="${1#--}"
+  [[ $# -eq 1 ]] || { echo "Aufruf: tools/package.sh --beta | --stable (ohne 5.5-Ordner seit Beta 10)" >&2; exit 2; }
   if [[ "$KIND" == beta ]]; then [[ "$MANIFEST_V" == *-beta* ]] || { echo "Version $MANIFEST_V ist keine Beta" >&2; exit 1; }
   else [[ "$MANIFEST_V" != *-* ]] || { echo "Version $MANIFEST_V ist keine stabile Version (kein Zusatz nach der Nummer)" >&2; exit 1; }; fi
   make -s -C "$ROOT/native/net" libmpnet.so win
@@ -55,7 +52,6 @@ if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
   WORK="$(mktemp -d)"; trap 'find "$WORK" -delete' EXIT
   "$ROOT/tools/lab-off/strip.sh" "$ROOT/mod" "$WORK/Multiplayer"
   "$ROOT/tools/lab-off/gate.sh" "$WORK/Multiplayer" || { echo "Der Mod ohne Labor besteht das Tor nicht" >&2; exit 1; }
-  mkdir "$WORK/zw" "$WORK/zl"; cp -a "$BACK/Mistria-Together-Windows/." "$WORK/zw/"; cp -a "$BACK/Mistria-Together-Linux/." "$WORK/zl/"
   # "Channel ..." marks the package for the update channel of its kind
   STAMP="$(printf 'Channel %s, mod %s, build %s, %s' "$KIND" "$MANIFEST_V" "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M')")"
   if [[ "$KIND" == beta ]]; then BW="$DIST/Mistria-Together-Beta-Windows" BL="$DIST/Mistria-Together-Beta-Linux"
@@ -74,13 +70,12 @@ if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
   cp "$ROOT"/tools/{art_build.py,art_katalog.json} "$BL/"   # own pictures (AP-37, common.sh build_images)
   cp "$ROOT/native/shim-spike/libmpshim.so" "$ROOT/native/net/libmpnet.so" "$BL/shim/"
   if [[ "$KIND" == beta ]]; then
-    cp "$ROOT"/tools/windows/{Beta.ps1,Beta-Einschalten.bat,Beta-Ausschalten.bat} "$BW/"; cp "$ROOT/docs/LIESMICH-BETA-WINDOWS.txt" "$BW/LIESMICH.txt"
+    cp "$ROOT"/tools/windows/{Beta.ps1,Beta-Einschalten.bat} "$BW/"; cp "$ROOT/docs/LIESMICH-BETA-WINDOWS.txt" "$BW/LIESMICH.txt"
     cp "$ROOT/tools/linux/beta.sh" "$BL/"; cp "$ROOT/docs/LIESMICH-BETA-LINUX.txt" "$BL/LIESMICH.txt"
   else   # the same scripts, under the names of the installer
     cp "$ROOT/tools/windows/Beta.ps1" "$BW/Setup.ps1"; cp "$ROOT/tools/windows/Setup.bat" "$BW/"; cp "$ROOT/docs/LIESMICH-WINDOWS.txt" "$BW/LIESMICH.txt"
     cp "$ROOT/tools/linux/beta.sh" "$BL/setup.sh"; cp "$ROOT/docs/LIESMICH-LINUX.txt" "$BL/LIESMICH.txt"
   fi
-  cp -a "$WORK/zw" "$BW/zurueck"; cp -a "$WORK/zl" "$BL/zurueck"
   for d in "$BW" "$BL"; do
     # the packaged mod is the stripped one, and the scripts agree with the channel they were built for
     [[ "$(cat "$d/CHANNEL")" == "$KIND" ]] && diff -rq "$WORK/Multiplayer" "$d/Multiplayer" >&2 || { echo "Paketinhalt in $d passt nicht zum gestrippten Mod" >&2; exit 1; }
@@ -97,4 +92,4 @@ if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
   (cd "$DIST" && sha256sum "${BW##*/}.zip" "${BL##*/}.zip")
   exit 0
 fi
-echo "Aufruf: tools/package.sh --beta | --stable <dist-Ordner des 5.5-Pakets>" >&2; exit 2
+echo "Aufruf: tools/package.sh --beta | --stable" >&2; exit 2
