@@ -4,7 +4,7 @@
 SHELL = /bin/bash
 CC ?= gcc
 CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -pthread
-# Product build hardening (net/README.md, "Härtung des Produktbaus"); checked by `make check-hardening`
+# Product build hardening (net/README.md, "Hardening of the product build"); checked by `make check-hardening`
 HARD = -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ftrivial-auto-var-init=zero
 LDHARD = -Wl,-z,relro,-z,now
 GLIBC_MAX = 2.34# the shim gets by with 2.34 (measured); the game itself needs 2.39, the Steam Linux Runtime container has 2.41, the host more

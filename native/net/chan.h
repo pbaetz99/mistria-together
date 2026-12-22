@@ -1,4 +1,4 @@
-/* The channel between the mod and the net part (plan docs/PLAN-V6-INPROCESS.md 1.2 and section 2 "Dateikanal", AP15a and AP22):
+/* The channel between the mod and the net part (plan docs/PLAN-V6-INPROCESS.md 1.2 and section 2 "File channel", AP15a and AP22):
  * what the relay did with out.json, mp_control.json and remote.json. Two channels behind one interface:
  *   "file"  files.c: the mod's files in its data folder, looked at every MP_FILES_POLL_MS, remote.json written atomically
  *   "mem"   chan.c:  the loader's memory channel (mp_host.chan_take / chan_put, ../common/channel.h), long messages in pieces

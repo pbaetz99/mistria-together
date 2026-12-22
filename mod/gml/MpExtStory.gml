@@ -14,7 +14,7 @@
 // Only the host (or a solo player) decides what is shared: completing a goal, writing its fact. Quests and scenes are registered always (a save load drops the ones it does not know);
 // the runtime parts run only while mp_ext_on().
 #macro MPS_POLL       15
-#macro obj_mp_platte  object("obj_mp_platte")
+#macro obj_mp_plate  object("obj_mp_plate")
 
 global.mp_exs = global[$ "mp_exs"] ?? { reg: false, board_reg: false, f: 0, err: [], hooked: false, labreg: false, board_ok: false, fallback: false, pts: {}, gs: {}, topped: 0, seen: {}, boxseen: {}, quests: [], dead: {} };
 
@@ -181,7 +181,7 @@ function mp_exs_speaker(_sp, _ctx) {
     } catch (_e) { mp_exs_log("speaker", _e); return undefined; }
 }
 
-// ---------------------------------------------------------------- talks (called from mp_exfg_talk, MpExtFiguren.gml)
+// ---------------------------------------------------------------- talks (called from mp_exfg_talk, MpExtFigures.gml)
 
 function mp_exs_board_ok() { return global.mp_exs.board_ok && !global.mp_exs.fallback; }
 
@@ -264,7 +264,7 @@ function mp_exs_plate_at(_d, _x, _y) {
 }
 
 function mp_exs_plate_inst(_k, _i) {
-    for (var _n = 0; _n < instance_number(obj_mp_platte); _n++) { var _o = instance_find(obj_mp_platte, _n); if _o.idx == _i && _o.goal == _k { return _o; } }
+    for (var _n = 0; _n < instance_number(obj_mp_plate); _n++) { var _o = instance_find(obj_mp_plate, _n); if _o.idx == _i && _o.goal == _k { return _o; } }
     return undefined;
 }
 
@@ -279,7 +279,7 @@ function mp_exs_plates_step(_k, _d) {
         var _o = mp_exs_plate_inst(_k, _i);
         if _o == undefined {
             var _p = mp_exs_pt(mp_exs_ort(_d), string(_d.punkte) + string(_i + 1));
-            _o = instance_create_layer(_p.x, _p.y, "Instances", obj_mp_platte);
+            _o = instance_create_layer(_p.x, _p.y, "Instances", obj_mp_plate);
             _o.idx = _i; _o.goal = _k;
         }
         var _sp = mp_exfg_asset(string((_own == _i || _par == _i) ? _d.bild_an : _d.bild_aus));

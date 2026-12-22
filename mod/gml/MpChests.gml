@@ -416,7 +416,7 @@ function mp_chest_lock_tick() {
     if _busy { mt_sorter_chest_toast_busy(); } else { mt_sorter_toast(mt_str("chest_frozen")); } // the sort chest's own hints (MpSorter.gml)
 }
 
-// Her chest lid (AP-44, user 14.12.2026: "chest open animation geht bei anderen nicht"). Her "cuse" event (MpSorter.gml) already says
+// Her chest lid (AP-44, user 14.12.2026: "the chest open animation does not work for others"). Her "cuse" event (MpSorter.gml) already says
 // which chest she opens and closes; here it also plays the game's own lid: Interact.gml sets the opening sprite forwards and the open
 // sound, StorageMenu.gml on_close backwards with the close sound. Display only: no claim, no slots. The refresh (on every few seconds)
 // finds the lid open and does nothing; a rebuilt renderer (other room, back again) is opened again, without the sound. Her expired

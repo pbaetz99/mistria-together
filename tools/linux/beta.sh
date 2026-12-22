@@ -42,7 +42,7 @@ channel() { tr -cd '[:print:]' 2>/dev/null <"$SAVE_ROOT/momi_mp/channel" || true
 # installed.json counts only while a 1.0 marker exists: after "off" (no marker) it is a leftover and must not lock the way to the beta.
 is_stable_install() { local c; c=$(channel); [[ "$c" == stable* ]] || { [[ "$c" == beta* ]] && grep -qE '"channel"[[:space:]]*:[[:space:]]*"stable"' "$SAVE_ROOT/momi_mp/update/installed.json" 2>/dev/null; }; }
 
-# Overrides the German texts of common.sh.
+# Overrides assert_game_closed of common.sh with a shorter text.
 assert_game_closed() {
   local pid
   for pid in $(pgrep -x FieldsOfMistria || true); do

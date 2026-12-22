@@ -608,7 +608,7 @@ function mp_update_remind_due(_seq, _seen_seq, _last_us, _now_us, _title_new) {
     return _last_us != undefined && _now_us - _last_us >= MP_UPDATE_REMIND_US;
 }
 
-// AP-56: the one "Update ready" window (user 14.12.2026: a popup plus a corner line, "das checkt so keiner"). The version in its
+// AP-56: the one "Update ready" window (user 14.12.2026: a popup plus a corner line, "nobody gets it like this"). The version in its
 // title, that both need it; on the title one click updates ("Update now"), in the world only OK: a session never ends without its
 // save and goodbye. Pure but for mt_tr/mt_str.
 function mp_update_ready_text(_ver, _title) {

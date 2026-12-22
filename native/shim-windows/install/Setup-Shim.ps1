@@ -1,10 +1,10 @@
-﻿# Proxy-DLL für den schnellen Kanal (Windows). Ersetzt steam_api64.dll im Spielordner durch unseren Proxy und legt das
-# Original als steam_api64_orig.dll daneben. Läuft wie Setup.ps1 aus dem Paketordner (Common.ps1 liegt daneben);
-# der Ordner "shim" daneben enthält steam_api64.dll (Proxy) und known-originals.txt (erlaubte SHA256 der Original-DLL).
-#   Setup-Shim.ps1                       einrichten (Standard)
-#   Setup-Shim.ps1 -Action Check         Zustand prüfen, bei Bedarf Reparatur anbieten (-Repair: ohne Rückfrage)
-#   Setup-Shim.ps1 -Action Uninstall     Original zurücklegen
-# Rückfall: ohne Proxy läuft der Mod über den Dateikanal, nichts hier ist für das Spiel Pflicht.
+﻿# Proxy DLL for the fast channel (Windows). Replaces steam_api64.dll in the game folder with our proxy and puts the
+# original next to it as steam_api64_orig.dll. Runs from the package folder like Setup.ps1 (Common.ps1 is next to it);
+# the folder "shim" next to it holds steam_api64.dll (proxy) and known-originals.txt (allowed SHA256 of the original DLL).
+#   Setup-Shim.ps1                       install (default)
+#   Setup-Shim.ps1 -Action Check         check the state, offer a repair if needed (-Repair: without asking)
+#   Setup-Shim.ps1 -Action Uninstall     put the original back
+# Fallback: without the proxy the mod runs over the file channel, nothing here is required for the game.
 param(
     [ValidateSet('Install', 'Check', 'Uninstall')][string]$Action = 'Install',
     [switch]$Repair
@@ -25,7 +25,7 @@ function Test-IsProxy($path) {
 }
 
 function Get-KnownOriginals {
-    if (-not (Test-Path -LiteralPath $KnownFile)) { throw 'In diesem Paket fehlt shim\known-originals.txt.' }
+    if (-not (Test-Path -LiteralPath $KnownFile)) { throw 'shim\known-originals.txt is missing in this package.' }
     @(Get-Content -LiteralPath $KnownFile | ForEach-Object { if ($_ -match '^\s*([0-9A-Fa-f]{64})\b') { $Matches[1].ToUpper() } })
 }
 
@@ -56,17 +56,17 @@ function Get-ShimState($p) {
 }
 
 function Install-Shim($p) {
-    if (-not (Test-Path -LiteralPath $ProxySrc)) { throw 'In diesem Paket fehlt shim\steam_api64.dll.' }
-    if (-not (Test-Path -LiteralPath $p.Dll)) { throw 'steam_api64.dll fehlt im Spielordner. Steam > Spieldateien überprüfen, dann noch einmal.' }
+    if (-not (Test-Path -LiteralPath $ProxySrc)) { throw 'shim\steam_api64.dll is missing in this package.' }
+    if (-not (Test-Path -LiteralPath $p.Dll)) { throw 'steam_api64.dll is missing in the game folder. Steam > Verify integrity of game files, then try again.' }
     if (Test-IsProxy $p.Dll) {
-        if (-not (Test-Path -LiteralPath $p.Orig)) { throw 'Der Proxy liegt schon da, aber steam_api64_orig.dll fehlt. Steam > Spieldateien überprüfen (stellt das Original zurück), dann noch einmal.' }
+        if (-not (Test-Path -LiteralPath $p.Orig)) { throw 'The proxy is already there, but steam_api64_orig.dll is missing. Steam > Verify integrity of game files (puts the original back), then try again.' }
     } else {
         $sha = Get-Sha $p.Dll
         if ((Get-KnownOriginals) -notcontains $sha) {
-            throw "Diese steam_api64.dll kennt der Proxy nicht (SHA256 $sha). Wahrscheinlich ein Spiel-Update. Es wurde nichts verändert, der Mod läuft über den Dateikanal. Der Proxy muss für die neue Version neu gebaut werden."
+            throw "The proxy does not know this steam_api64.dll (SHA256 $sha). Probably a game update. Nothing was changed, the mod runs over the file channel. The proxy must be built again for the new version."
         }
         Copy-Item -LiteralPath $p.Dll -Destination $p.Orig -Force
-        if ((Get-Sha $p.Orig) -ne $sha) { throw 'Die Sicherung des Originals ist nicht identisch (Datenträger voll?). Es wurde nichts verändert.' }
+        if ((Get-Sha $p.Orig) -ne $sha) { throw 'The backup of the original is not identical (disk full?). Nothing was changed.' }
     }
     $tmp = "$($p.Dll).new"
     Copy-Item -LiteralPath $ProxySrc -Destination $tmp -Force
@@ -79,60 +79,60 @@ function Install-Shim($p) {
 try {
     switch ($Action) {
         'Install' {
-            Write-Host 'Fields of Mistria zu zweit: schneller Kanal (Proxy-DLL) einrichten' -ForegroundColor Cyan
+            Write-Host 'Mistria Together: Set up the fast channel (proxy DLL)' -ForegroundColor Cyan
             Assert-GameClosed
             $p = Get-Paths
-            Step '1/2  Original sichern und Proxy einsetzen'
+            Step '1/2  Backing up the original and putting the proxy in place'
             Install-Shim $p
-            Ok "Original gesichert als steam_api64_orig.dll (SHA256 $((Read-State).origSha256))."
-            Step '2/2  Prüfen'
+            Ok "Original backed up as steam_api64_orig.dll (SHA256 $((Read-State).origSha256))."
+            Step '2/2  Checking'
             $s = Get-ShimState $p
-            if ($s -ne 'OK') { throw "Nach dem Einrichten ist der Zustand $s statt OK." }
-            Ok 'Der Proxy ist eingesetzt. Nach "Spieldateien überprüfen" oder einem Spiel-Update: Setup-Shim.ps1 -Action Check.'
+            if ($s -ne 'OK') { throw "After the setup the state is $s instead of OK." }
+            Ok 'The proxy is in place. After "Verify integrity of game files" or a game update: Setup-Shim.ps1 -Action Check.'
         }
         'Check' {
             $p = Get-Paths
             $s = Get-ShimState $p
             $msg = @{
-                OK           = 'Alles in Ordnung: der Proxy ist eingesetzt, das Original ist unverändert.'
-                OUTDATED     = 'Der eingesetzte Proxy ist älter als der im Paket.'
-                RESTORED     = 'Steam hat das Original zurückgelegt (Spieldateien überprüfen oder Update). Der Proxy fehlt.'
-                UPDATED      = 'Ein Spiel-Update hat eine andere steam_api64.dll gebracht. Der Proxy fehlt.'
-                BROKEN       = 'Proxy und gesichertes Original passen nicht zusammen (steam_api64_orig.dll fehlt oder wurde verändert).'
-                NOTINSTALLED = 'Der Proxy ist nicht eingerichtet.'
-                MISSING      = 'steam_api64.dll fehlt im Spielordner.'
+                OK           = 'All is well: the proxy is in place, the original is unchanged.'
+                OUTDATED     = 'The proxy in place is older than the one in the package.'
+                RESTORED     = 'Steam put the original back (file verification or update). The proxy is missing.'
+                UPDATED      = 'A game update brought another steam_api64.dll. The proxy is missing.'
+                BROKEN       = 'The proxy and the backed-up original do not match (steam_api64_orig.dll is missing or was changed).'
+                NOTINSTALLED = 'The proxy is not set up.'
+                MISSING      = 'steam_api64.dll is missing in the game folder.'
             }[$s]
             if ($s -eq 'OK') { Ok $msg; exit 0 }
             Warn $msg
             if ($s -eq 'BROKEN' -or $s -eq 'MISSING') {
-                Warn 'Reparatur: Steam > Spieldateien überprüfen, danach Setup-Shim.ps1 noch einmal. Bis dahin läuft der Mod über den Dateikanal.'
+                Warn 'Repair: Steam > Verify integrity of game files, then run Setup-Shim.ps1 again. Until then the mod runs over the file channel.'
                 exit 1
             }
             if (-not $Repair) {
-                if ((Read-Host '  Jetzt reparieren? (j/n)') -notmatch '^[jJyY]') { exit 1 }
+                if ((Read-Host '  Repair now? (y/n)') -notmatch '^[yY]') { exit 1 }
             }
             Assert-GameClosed
             Install-Shim $p
-            Ok 'Repariert.'
+            Ok 'Repaired.'
         }
         'Uninstall' {
-            Write-Host 'Fields of Mistria zu zweit: Proxy-DLL entfernen' -ForegroundColor Cyan
+            Write-Host 'Mistria Together: Remove the proxy DLL' -ForegroundColor Cyan
             Assert-GameClosed
             $p = Get-Paths
             if ((Test-Path -LiteralPath $p.Dll) -and (Test-IsProxy $p.Dll)) {
-                if (-not (Test-Path -LiteralPath $p.Orig)) { throw 'steam_api64_orig.dll fehlt. Steam > Spieldateien überprüfen stellt das Original zurück.' }
+                if (-not (Test-Path -LiteralPath $p.Orig)) { throw 'steam_api64_orig.dll is missing. Steam > Verify integrity of game files puts the original back.' }
                 Move-Item -LiteralPath $p.Orig -Destination $p.Dll -Force
-                Ok 'Das Original liegt wieder als steam_api64.dll im Spielordner.'
+                Ok 'The original is back in the game folder as steam_api64.dll.'
             } elseif (Test-Path -LiteralPath $p.Orig) {
                 if (Test-Path -LiteralPath $p.Dll) {
                     Remove-Item -LiteralPath $p.Orig -Force   # Steam already restored the original; only our copy is left
-                    Ok 'Steam hatte das Original schon zurückgelegt; die übrige Sicherung ist gelöscht.'
+                    Ok 'Steam had already put the original back; the leftover backup is deleted.'
                 } else {
                     Move-Item -LiteralPath $p.Orig -Destination $p.Dll   # the proxy is gone (Defender?): the original goes back
-                    Ok 'Der Proxy fehlte; das Original liegt wieder als steam_api64.dll im Spielordner.'
+                    Ok 'The proxy was missing; the original is back in the game folder as steam_api64.dll.'
                 }
             } else {
-                Note 'Nichts zu entfernen.'
+                Note 'Nothing to remove.'
             }
             if (Test-Path -LiteralPath $StateFile) { Remove-Item -LiteralPath $StateFile -Force }
         }
@@ -140,7 +140,7 @@ try {
     exit 0
 } catch {
     Write-Host ''
-    Write-Host "Das hat leider nicht geklappt: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'Das Spiel selbst bleibt unverändert nutzbar; im Zweifel Steam > Spieldateien überprüfen.'
+    Write-Host "Sorry, that did not work: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'The game itself still works as before; if in doubt: Steam > Verify integrity of game files.'
     exit 1
 }

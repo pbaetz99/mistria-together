@@ -1,6 +1,6 @@
 # Building the release zips from source
 
-Snapshot: release `1.0.0-beta10`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
+Snapshot: release `1.0.0-beta11`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
 
 ## What is where
 
@@ -12,7 +12,7 @@ Snapshot: release `1.0.0-beta10`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
 | `tools/linux/`, `tools/windows/` | Installer scripts (`beta.sh`, `common.sh`, `Beta.ps1`, `Common.ps1`, the `.bat` starters). | top level of the zip |
 | `tools/art_build.py`, `tools/art_katalog.json` | Builds the optional own-pictures mod from the player's sprites folder. | top level of the zip |
 | `tools/check-news.sh` | Checks the "What's new" text before a release. | - |
-| `docs/LIESMICH-*.txt` | The read-me in the zips. | `LIESMICH.txt` |
+| `docs/README-*.txt` | The read-me in the zips. | `README.txt` |
 | `native/` | The C code of the four native files, see [native/BUILD.md](native/BUILD.md). | `shim/` |
 | `tools/package.sh` | Puts it all together. | - |
 

@@ -2,7 +2,7 @@
 
 # Beta: Mistria Together 1.0
 
-> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta10**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
+> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta11**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
 
 The 1.0 beta runs the co-op part **inside the game**: no separate helper program. It is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel); there is no "latest" release.
 
@@ -10,12 +10,12 @@ The 1.0 beta runs the co-op part **inside the game**: no separate helper program
 
 Fields of Mistria was updated to **1.0.9** on 15 December 2026. **Mistria Together 5.5.15 and the betas up to 1.0.0-beta4 do not work on game 1.0.9**: the official Mods of Mistria Installer 0.18.0 cannot install mods on it ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). If co-op is gone since the game update, that is why.
 
-**1.0.0-beta10 works with game 1.0.9.** What to do:
+**1.0.0-beta11 works with game 1.0.9.** What to do:
 - Both players switch to the beta (below) and have the **same game version**.
 - The beta downloads its own, modified build of the installer (0.18.0-mt.1, GPL-3.0). It is **not** the official installer, so do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer). A fix for the official installer was offered upstream as [pull request 251](https://github.com/Garethp/Mods-of-Mistria-Installer/pull/251).
 - 5.5 is no longer offered and does not work on game 1.0.9; without the beta the game runs normally, but without the mod.
 
-**How well is it tested?** Beta10 passed all automatic tests and a two-hour two-player lab run (no differences, no repairs). The package was built and checked on Linux; nothing was tried on real PCs. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The fixes in beta7 to beta10 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
+**How well is it tested?** Beta11 passed all automatic tests; the two-hour two-player lab run: GATE_RESULT. The package was built and checked on Linux; nothing was tried on real PCs. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The fixes in beta7 to beta11 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
 
 **Before you switch**
 - Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
@@ -29,15 +29,15 @@ Do this with the game **closed**, from 5.5 or from an older beta. After this, th
 ### Windows
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click → *Extract all*). Do not start anything from inside the zip.
-3. Double-click `Beta-Einschalten.bat`. If Windows asks whether the file may run, choose *Run anyway*.
+3. Double-click `Install-Beta.bat` (up to beta10 it was called `Beta-Einschalten.bat`). If Windows asks whether the file may run, choose *Run anyway*.
 4. Wait for "Beta … is on", then press a key.
-5. Start the game through Steam. The title shows **v1.0.0-beta10**. A read-only log window opens next to the game; closing it does not close the game.
+5. Start the game through Steam. The title shows **v1.0.0-beta11**. A read-only log window opens next to the game; closing it does not close the game.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it with `unzip` and run `bash beta.sh on` in that folder.
 3. Coming from 5.5: the script prints a launch option. In Steam: right-click Fields of Mistria → *Properties* → *General* → *Launch options*, paste it. Coming from an older beta, the launch option is already there.
-4. Start the game through Steam. The title shows **v1.0.0-beta10**.
+4. Start the game through Steam. The title shows **v1.0.0-beta11**.
 
 Check on Linux at any time: `bash beta.sh status`.
 
@@ -45,7 +45,7 @@ Check on Linux at any time: `bash beta.sh status`.
 
 5.5 is outdated and no longer offered, and it does not work on game 1.0.9. Since beta10 the zip no longer contains the old 5.5 package (`zurueck/`) or `Beta-Ausschalten.bat`, so there is no way back to 5.5.
 
-Backups made by the switch are in the Mistria Together data folder under `backups/` (`vor-beta-…`, `vor-55-…`, `vor-update-…`). With the game closed, `bash beta.sh restore <time>` (Linux) or `powershell -ExecutionPolicy Bypass -File Beta.ps1 -Action Restore -Stamp <time>` (Windows, in the unpacked folder) brings back the saves of such a backup. The switch keeps the newest three of its own backups and never touches other backups.
+Backups made by the switch are in the Mistria Together data folder under `backups/` (`vor-beta-…`, `vor-55-…`, `vor-update-…`; "vor" means "before"). With the game closed, `bash beta.sh restore <time>` (Linux) or `powershell -ExecutionPolicy Bypass -File Beta.ps1 -Action Restore -Stamp <time>` (Windows, in the unpacked folder) brings back the saves of such a backup. The switch keeps the newest three of its own backups and never touches other backups.
 
 ## Updates in the beta
 
@@ -117,7 +117,9 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 
 - Festivals together are not in the beta yet.
 - On the wedding day some farm entries can differ between the two screens until the next day.
-- If both players dig the same spot or pick the same crop at the same moment, the find can very rarely come twice.
+- If both players pick the same crop at the same moment, the yield can very rarely come twice.
+- 18 story scenes are still not checked with two players in our test lab. If a scene hangs, tell us its name.
+- If you both had a romance with the same villager and joining gives it to the host, a child that is on the way could crash the game on the birth morning. We only saw this in the code, not in a test.
 - The picture can freeze for a few seconds. In our tests both games froze at the same time (longest: 15 s). The cause is not known yet.
 - After three wrong join codes, restart the game before you try the right one.
 - Own wardrobe pictures work again on game 1.0.9, but are little tested.
@@ -125,7 +127,7 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - In earlier test runs the farm sometimes repaired a small part of itself when nothing visible differed. The cause is not known yet.
 - The very first join can wait up to 20 seconds without a world; if it gives up, join again.
 - Breaking the Water Seal together is not checked yet.
-- Windows: the switch only accepts the known `steam_api64.dll` of the current game build. After a game update, run `Beta-Einschalten.bat` again; another build stops the switch without changes.
+- Windows: the switch only accepts the known `steam_api64.dll` of the current game build. After a game update, run `Install-Beta.bat` again; another build stops the switch without changes.
 - Windows: Defender or Smart App Control may ask once about the beta files.
 - More gaps are listed in the release notes of each beta.
 

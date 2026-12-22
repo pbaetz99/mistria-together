@@ -1,4 +1,4 @@
-// AP-51 (user 14.12.2026: "nur die Changes", "Full Syncs nur nach Schlaf"): the partial world copy. The digest (MpDigest.gml) names the
+// AP-51 (user 14.12.2026: "only the changes", "full syncs only after sleep"): the partial world copy. The digest (MpDigest.gml) names the
 // differing buckets; the host answers her request with only the places, chests, facts and purse behind them, she puts them in place
 // without a fade. The full copy (MpWorld.gml) stays for her join and her day change.
 

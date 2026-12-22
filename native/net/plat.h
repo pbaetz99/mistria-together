@@ -105,7 +105,7 @@ int  plat_udp_wait(const plat_sock *socks, unsigned n, uint32_t timeout_ms);
 /* --- memory: the one block mpnet_start takes (README rule 3), zeroed, 16-aligned, never given back. NULL: none left. */
 void *plat_mem_take(size_t bytes);
 
-/* --- a named lock between processes (InstanceLock.cs of the relay, plan 1.3 "Altes Relay läuft noch"). Windows: the named
+/* --- a named lock between processes (InstanceLock.cs of the relay, plan 1.3 "Old relay still running"). Windows: the named
  * mutex name (ASCII, e.g. "Global\mt-relay-<sha16>"), taken without waiting; an abandoned one counts as taken by us. Linux: no
  * such lock (the installer stops the relay service), always MP_OK. MP_OK (held, give it back with plat_named_lock_give on the
  * same thread), MP_E_STATE (another process holds it), MP_E_IO, MP_E_ARG. */

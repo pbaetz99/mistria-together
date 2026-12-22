@@ -1,6 +1,6 @@
 /* install.h: the install step for Windows (plan 5.4, AP17, S20). Only plat.h, plat_fs.h and the update store are used, no
  * Win32 call of its own; it is a Windows file because only Windows installs from inside the game (plat_process_start).
- * Never run on a real Windows yet (tests: win/tests/test_install.c under Wine). See README.md "Einbau unter Windows". */
+ * Never run on a real Windows yet (tests: win/tests/test_install.c under Wine). See README.md "Install on Windows". */
 #include "install.h"
 #include "json.h"
 #include "mp_err.h"
@@ -164,7 +164,7 @@ static void idle(mp_install *in)
     in->tried = 1;
 }
 
-/* The hand way (plan 5.5): nothing more is tried for this bundle by itself; the mod points at Update-Einbauen.bat. */
+/* The hand way (plan 5.5): nothing more is tried for this bundle by itself; the mod points at a manual update script (not built). */
 static void manual(mp_install *in, const char *why)
 {
     IWARN(in, "seq %lld is not installed here: %s", (long long)in->j.seq, why);

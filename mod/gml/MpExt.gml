@@ -2,8 +2,8 @@
 // under fiddle/mt_ext/. This mod knows no name, point or id of a package; it reads them:
 //   paket    marker and header: format, name, home (the default location of figures, shops and world spots), praefix (of the facts and conversations the
 //            package owns), probe (one entry; two would mean fiddle doubles inline arrays, see mp_ext_arr)
-//   tueren   doors between locations (MpExtTueren.gml)       figuren  villagers, hearts, talk rules (MpExtFiguren.gml)    laeden  shops (MpExtLaden.gml)
-//   welt     herbs, ore, monsters, birds (MpExtWelt.gml)     musik    music by fact (MpExtWelt.gml)                        story   quests, letters, scenes, board, goals (MpExtStory.gml)
+//   tueren   doors between locations (MpExtDoors.gml)       figuren  villagers, hearts, talk rules (MpExtFigures.gml)    laeden  shops (MpExtShops.gml)
+//   welt     herbs, ore, monsters, birds (MpExtWorld.gml)     musik    music by fact (MpExtWorld.gml)                        story   quests, letters, scenes, board, goals (MpExtStory.gml)
 //   ext     "<name>:<Location>.<Item>.<Object>.<Store>.<hash>" in the state next to mver: capability, size of the lists the world copy numbers, and a hash of every
 //           kit table: a partner with another value is not played with (mp_ext_partner_ok), so no event names a location the other game numbers differently, and
 //           no two different tables play together. A partner without the field (4.x to 5.5.1) counts as "same" for a game without the package (mp_ext_same).

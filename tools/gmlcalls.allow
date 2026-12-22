@@ -1,8 +1,8 @@
-# Mod-Aufrufe, die weder die Mod definiert noch Spiel/MMAPI-GML je benutzt, aber bewusst erlaubt sind. Jede Zeile: name  # Begruendung.
-time_source_create  # nur MpLab.gml (Labor: mp_lab_ghost_rec, mp_lab_npc_hop), in try/catch, Fehler landet im Ergebnis; nie im Spielbetrieb
-time_source_start   # wie time_source_create
-time_source_destroy # wie time_source_create
-tallies_from_game_stats @25915137 # nur Spiel 1.0.9 hat sie (Tallies.gml); MpFarmhand.gml ruft sie nur hinter mt_has_tallies() auf, das auf 1.0.8 falsch ist
-record_income @25915137 # nur Spiel 1.0.9 hat sie (Tallies.gml); nur MpLab.gml mp_lab_income, hinter mt_has_tallies()
-vault_can_start_new_game @25915137 # nur Spiel 1.0.9 (Rust-Seite, TitleMenu.gml); nur MpLab.gml mp_lab_vault (Labor) und MpTitle.gml (Warnung bei voller Liste)
-vault_can_make_manual_save @25915137 # wie vault_can_start_new_game; nur MpLab.gml mp_lab_vault
+# Calls of the mod that neither the mod defines nor the game's or MMAPI's GML ever uses, but that are allowed on purpose. Each line: name  # reason.
+time_source_create  # only MpLab.gml (lab: mp_lab_ghost_rec, mp_lab_npc_hop), in try/catch, an error ends up in the result; never while playing
+time_source_start   # like time_source_create
+time_source_destroy # like time_source_create
+tallies_from_game_stats @25915137 # only game 1.0.9 has it (Tallies.gml); MpFarmhand.gml calls it only behind mt_has_tallies(), which is false on 1.0.8
+record_income @25915137 # only game 1.0.9 has it (Tallies.gml); only MpLab.gml mp_lab_income, behind mt_has_tallies()
+vault_can_start_new_game @25915137 # only game 1.0.9 (Rust side, TitleMenu.gml); only MpLab.gml mp_lab_vault (lab) and MpTitle.gml (warning when the list is full)
+vault_can_make_manual_save @25915137 # like vault_can_start_new_game; only MpLab.gml mp_lab_vault

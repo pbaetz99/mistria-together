@@ -1,6 +1,6 @@
 /* plat.h on Windows (AP3, S10a). Freestanding like ../shim-windows (no CRT, no windows.h): win/winapi.h declares what is
  * called, imports come from KERNEL32, WS2_32 and bcrypt only (win/allowed-imports.txt). Same behaviour as plat_linux.c; the
- * differences are marked "Windows:". Never run on a real Windows yet: see README.md "Windows-Bau". Paths are UTF-8 on the
+ * differences are marked "Windows:". Never run on a real Windows yet: see README.md "Windows build". Paths are UTF-8 on the
  * plat.h side and UTF-16 for Win32; '/' works as separator. */
 #include "plat.h"
 #include "mp_err.h"

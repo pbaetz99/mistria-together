@@ -1,5 +1,5 @@
 /* The install helper on Windows (AP-23 part 2, items 1 and 3). The install step does not run in the game: the game holds
- * assets.zip, mods\ and steam_api64.dll (README "Sperre für S17"). When the game ends with a staged bundle, or when two starts
+ * assets.zip, mods\ and steam_api64.dll (README "Blocker for S17"). When the game ends with a staged bundle, or when two starts
  * after an install ended early, the loader starts (../shim-windows/steam_api64_proxy.c, spawn_helper)
  *   rundll32.exe "<net>\mpnet-<version>.dll",mpnet_install <mode>|<momi_mp>|<net dir>|<game dir>
  * rundll32 calls mpnet_installW with the command line as UTF-16. The helper waits until the game has ended (the loader takes

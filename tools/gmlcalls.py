@@ -5,8 +5,8 @@ Why: this engine lacks some GML builtins (variable_struct_names_count killed the
 syntax). A builtin that the game's own code never calls is treated as missing until someone proved it works (tools/gmlcalls.allow).
 Comments and strings are stripped first; calls after a dot (x.foo()) are methods of values we cannot type, so they are skipped.
 Limit: calls inside $"...{}" templated strings are stripped with the string and not checked.
-Allow-Eintrag "name @25915137  # warum": gilt nur, wenn gegen die Referenz dieses Builds geprueft wird (der Mod ruft ihn nur auf dem anderen Build auf).
-Aufruf: gmlcalls.py [checkout-pfad]  (Referenz: MISTRIA_GAME_GML; gmlcheck.sh prueft nacheinander beide Builds)
+Allow entry "name @25915137  # why": counts only when checked against the reference of this build (the mod calls it only on the other build).
+Usage: gmlcalls.py [checkout path]  (reference: MISTRIA_GAME_GML; gmlcheck.sh checks both builds one after the other)
 """
 import os, re, sys, pathlib
 
@@ -32,14 +32,14 @@ def read(path):
 def main():
     for r in REFS:
         if not r.is_dir():
-            print(f"gmlcalls: Referenz-GML fehlt: {r} (MISTRIA_GAME_GML / MOMI_GML setzen)", file=sys.stderr); return 2
+            print(f"gmlcalls: reference GML is missing: {r} (set MISTRIA_GAME_GML / MOMI_GML)", file=sys.stderr); return 2
     allowed = set()
     if ALLOW.exists():
         for n, line in enumerate(ALLOW.read_text().splitlines(), 1):
             if not line.strip() or line.lstrip().startswith("#"): continue
             name, _, why = line.partition("#")
             if not why.strip():
-                print(f"gmlcalls.allow:{n}: Eintrag ohne Begruendung (# warum)", file=sys.stderr); return 2
+                print(f"gmlcalls.allow:{n}: entry without a reason (# why)", file=sys.stderr); return 2
             name, _, build = name.strip().partition("@")  # "name @25915137": allowed only against the reference folder of that build (a call the mod guards for the other build)
             if not build.strip() or build.strip() in REFS[0].parts or "build-" + build.strip() in REFS[0].parts: allowed.add(name.strip())  # whole folder name, not a substring
     mod = {p: read(p) for p in sorted((ROOT / "mod" / "gml").glob("*.gml"))}
@@ -61,16 +61,16 @@ def main():
         for n, line in enumerate(text.split("\n"), 1):
             for name in BARE.findall(line):
                 if name in only_called and not LOCAL.fullmatch(name):
-                    bad.append(f"{p.relative_to(ROOT)}:{n}: {name} ohne ()")
+                    bad.append(f"{p.relative_to(ROOT)}:{n}: {name} without ()")
             for name in CALL.findall(line):
                 if name not in known and name not in KEYWORDS and not LOCAL.fullmatch(name):
                     bad.append(f"{p.relative_to(ROOT)}:{n}: {name}()")
     if bad:
-        print("GML-Aufrufe ohne Definition in Mod, Spiel oder MMAPI (fehlt dem Spiel diese Funktion?):", file=sys.stderr)
+        print("GML calls without a definition in the mod, the game or MMAPI (does the game lack this function?):", file=sys.stderr)
         print("\n".join(bad), file=sys.stderr)
-        print("Beweis erbringen, dass die Funktion im Spiel existiert, dann mit Begruendung in tools/gmlcalls.allow eintragen.", file=sys.stderr)
+        print("Prove that the function exists in the game, then add it with a reason to tools/gmlcalls.allow.", file=sys.stderr)
         return 1
-    print(f"GML-Aufrufe OK: {sum(len(t) > 0 for t in mod.values())} Dateien gegen Spiel und MMAPI")
+    print(f"GML calls OK: {sum(len(t) > 0 for t in mod.values())} files against the game and MMAPI")
     return 0
 
 sys.exit(main())

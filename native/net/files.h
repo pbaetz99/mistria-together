@@ -1,4 +1,4 @@
-/* The mod's data folder as the relay used it (plan section 2 "Dateikanal", "Präsenz, Status", AP15a): the file channel behind
+/* The mod's data folder as the relay used it (plan section 2 "File channel", "Presence, status", AP15a): the file channel behind
  * chan.h (out.json, mp_control.json, remote.json; RelayFileStore.cs, OutFileWatcher.cs), mp_status.json (StatusReporter.cs) and
  * the snapshot files and flags (RelayHost.SendSnapshot, RelayClient, SnapshotReceiver.cs). Status and snapshots are files with
  * either channel. Net thread only. Writes go through <name>.tmp and a rename (plat_file_write_atomic), snapshot parts through
@@ -42,7 +42,7 @@ int mp_files_path(const mp_files *f, const char *name, const char *suffix, char 
 /* StatusReporter.Set. The texts are fixed keys: lower-case letters, digits and '_' only, shorter than MP_STATUS_TEXT_MAX;
  * detail may be NULL. MP_OK or MP_E_ARG (nothing changes). */
 int  mp_status_set(mp_files *f, const char *state, const char *role, uint32_t peers, const char *detail);
-/* The net part in the game (plan 2, "Präsenz, Status"): adds "host":"inproc" and "version" (digits, letters, '.', '+', '-').
+/* The net part in the game (plan 2, "Presence, status"): adds "host":"inproc" and "version" (digits, letters, '.', '+', '-').
  * reason: a fixed key (old_relay_running, net_stopped) or NULL for none. MP_OK or MP_E_ARG. */
 int  mp_status_inproc(mp_files *f, const char *version);
 int  mp_status_reason(mp_files *f, const char *reason);

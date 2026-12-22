@@ -9,7 +9,6 @@ global.mp_host_clk       = undefined;
 global.mp_clk_held       = false;       // her clock stands for the host's (mp_clk_hold, MpManager.gml)
 global.mp_synced_cal     = undefined;   // host calendar of the last world we adopted
 global.mp_day_save_pending = false;
-global.mp_chest_save_at  = 0;     // current_time when it became due (mp_chest_save_tick)
 global.mp_chest_save_last = undefined;  // current_time of her last autosave (mp_joiner_autosave)
 global.mp_chest_save_due = false;      // she moved items in or out of a chest: her own save follows once the host has them
 global.mp_resync_wait    = -1;          // ticks until a lost resync is requested again
@@ -309,14 +308,14 @@ function mp_chest_save_tick(_now = false) {
     // save_game writes every place: 0.6 s on a real farm (diag reports 15.12.2026, t_world with no copy in play). Her bag is at the host as
     // well (mt_fhn_kick sends it with every chest edit, MpFarmhandNet.gml) and a rejoin takes it from there, so this save only has to
     // reach her own file before an orderly end (_now: mp_presence_say_bye; the day save and mt_guest_leave save too). It runs with the
-    // journal open (the world stands still; save_game reads no menu or pause state) or a dark screen after a room change, else after
-    // MP_CHEST_SAVE_WAIT_MS in plain view.
+    // journal open (the world stands still; save_game reads no menu or pause state) or a dark screen after a room change, never in plain
+    // view while the host holds her bag (KERN-19 run 14: 9 of 14 such saves froze 336-394 ms in view; save_game has no partial save).
     // Without a figure at the host (farmhand2 off, no key, stale epoch: "none") her file is the only copy: no waiting. While the host builds her
     // bag ("building") the first edit saves at once and follow-ups wait MP_CHEST_SAVE_UNCOVERED_MS (17.12.2026: 8 of 8 long frames were this save).
     var _hide = _now || mp_chest_save_hidden();
     var _cv = mt_fhn_cover_state();
     var _ago = (global.mp_chest_save_last == undefined) ? infinity : current_time() - global.mp_chest_save_last;
-    if !_hide && _cv == "held" && current_time() - global.mp_chest_save_at < MP_CHEST_SAVE_WAIT_MS { return; }
+    if !_hide && _cv == "held" { return; }
     if !_hide && _cv == "building" && _ago < MP_CHEST_SAVE_UNCOVERED_MS { return; }
     if global.mp_fade != undefined || mp_world_game_is_busy(_hide) { return; }
     if mp_chest_slot_queued() { return; }
@@ -343,15 +342,14 @@ function mp_chest_slot_queued() {
 // What the host holds of her bag (MpFarmhandNet.gml mt_fhn_lost sets _j.held): "none" = no figure can exist there (farmhand2 off, no transport,
 // stale epoch): her file is the only copy. "building" = the host has no complete bag of hers, or took fewer parts than she handed out
 // (new figure still on its way, refused, lost). "held" = it holds a complete bag: it knew her at the join, or counted every part since.
-// Parts of the kick after this chest edit may still be in flight in "held": the host's bag is then one step old, which the wait below
-// (longer than their trip, orderly ends save with _now) accepts; a gap that stays after the ack time is "building" again.
+// Parts of the kick after this chest edit may still be in flight in "held": the host's bag is then one step old, which the chest save
+// accepts (it runs only hidden or at an orderly end, both later than their trip); a gap that stays after the ack time is "building" again.
 function mt_fhn_cover_state() {
     var _j = mt_fhn_join();
     if (!mt_fhn_join_ready()) { return "none"; }
     return _j.held ? "held" : "building";
 }
 
-#macro MP_CHEST_SAVE_WAIT_MS 180000 // her bag is saved this long after a chest edit at the latest
 #macro MP_CHEST_SAVE_DARK 0.5 // fade alpha from which the screen counts as dark (ScreenFaderMenu.gml fade_alpha, 1 = black)
 #macro MP_CHEST_SAVE_UNCOVERED_MS 60000 // while the host builds her bag: the first edit saves at once, follow-ups at most this often
 

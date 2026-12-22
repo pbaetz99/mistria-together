@@ -147,8 +147,8 @@ update_loader_ro_body  = "A game file is write-protected, so the co-op update co
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "New in {}"
-news_for               = "1.0.0-beta10"
-news_text              = "- Harvesting the same wild patch together gives one yield.\n- A quest scene starts for both of you when your partner waits there.\n- Back up your save first."
+news_for               = "1.0.0-beta11"
+news_text              = "- Private heart scenes no longer overlap when both of you are in the room.\n- The game no longer crashes when you take \"Go there\" while a scene is waiting, or in Elsie's dating tutorial.\n- Jo's cooking class is now played together.\n- Back up your save first."
 news_past              = "5.5.6,5.5.7,5.5.8,5.5.9,5.5.10,5.5.11,5.5.12,5.5.13,5.5.14,5.5.15"
 news_5_5_6             = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- Pet and feed your partner's pet."
 news_5_5_7             = "- Farm animals outside walk the same on both screens.\n- The bell brings them in for both of you."

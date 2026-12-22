@@ -2,14 +2,14 @@
 
 # Troubleshooting
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta10), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta11), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 First look at the **Status** row in *Settings → Co-op*. It usually says what is wrong.
 
 ## The mod is missing
 
 **No *Co-op* button on the title screen, or the title looks like the normal game.**
-- Fields of Mistria was probably updated by Steam. Run `Beta-Einschalten.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat.
+- Fields of Mistria was probably updated by Steam. Run `Install-Beta.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat.
 - If the new game version is not supported yet, wait for the next Mistria Together update.
 
 ## No connection

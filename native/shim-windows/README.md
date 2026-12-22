@@ -1,151 +1,151 @@
-# Windows-Ladeteil: steam_api64.dll als Proxy
+# Windows loader: steam_api64.dll as a proxy
 
-Zweck: Auf Windows lädt der Proxy das Netzteil in den Spielprozess und gibt dem Mod den Speicherkanal dorthin, ohne Datei-Umweg
-(`docs/PLAN-V6-INPROCESS.md` 1.1 bis 1.4, `docs/PLAN-V6-NETCODE.md`). Er ist das Gegenstück zum Linux-Ladeteil `../shim-spike/shim.c`.
-Gleicher Kanal wie unter Linux (`../common/channel.h`): `steam_unlock_achievement("mp|io|...")` landet in
-`SteamAPI_ISteamUserStats_SetAchievement`, der Proxy gibt den Namen an `../common/channel.c` und `false` zurück; die Antwort
-steht danach in der Umgebungsvariable `MOMI_MP_IN`, die der Proxy per `SetEnvironmentVariableW` setzt (UTF-8 nach UTF-16 mit
-`MultiByteToWideChar`). Grenze je Nachricht 32 700 Byte, weil eine Umgebungsvariable unter Windows höchstens 32 767 Zeichen
-fasst (Microsoft-Doku, Plan Abschnitt 3 und 11). `SteamAPI_InitFlat` lädt das Original lazy und schreibt im Spielprozess
-`%LOCALAPPDATA%\FieldsOfMistria\momi_mp\shim_state`. Lazy-Init beim ersten `mp|`-Aufruf nur in `FieldsOfMistria.exe`, mit
-Crash-Marker `shim.starting` und Slot-Selbsttest. Alle übrigen Exporte, auch `GetAchievement`, sind reine Forwarder auf
-`steam_api64_orig.dll`. Fehlt der Proxy oder besteht der Selbsttest nicht, nutzt der Mod weiter den Dateikanal.
+Purpose: on Windows the proxy loads the net part into the game process and gives the mod the memory channel to it, with no file detour
+(`docs/PLAN-V6-INPROCESS.md` 1.1 to 1.4, `docs/PLAN-V6-NETCODE.md`). It is the counterpart of the Linux loader `../shim-spike/shim.c`.
+Same channel as on Linux (`../common/channel.h`): `steam_unlock_achievement("mp|io|...")` ends up in
+`SteamAPI_ISteamUserStats_SetAchievement`, the proxy hands the name to `../common/channel.c` and returns `false`; the reply
+then sits in the environment variable `MOMI_MP_IN`, which the proxy sets with `SetEnvironmentVariableW` (UTF-8 to UTF-16 with
+`MultiByteToWideChar`). The limit per message is 32,700 bytes, because an environment variable on Windows holds at most 32,767
+characters (Microsoft docs, plan sections 3 and 11). `SteamAPI_InitFlat` loads the original lazily and writes
+`%LOCALAPPDATA%\FieldsOfMistria\momi_mp\shim_state` in the game process. Lazy init on the first `mp|` call, only in `FieldsOfMistria.exe`, with
+the crash marker `shim.starting` and a slot self-test. All other exports, including `GetAchievement`, are plain forwarders to
+`steam_api64_orig.dll`. If the proxy is missing or the self-test fails, the mod keeps using the file channel.
 
-Netzteil (S10b, 08.12.2026), dieselben vier Haken und dieselben Regeln wie unter Linux:
+Net part (S10b, 2026-12-08), the same four hooks and the same rules as on Linux:
 
-- `SteamAPI_InitFlat`: nach dem echten Aufruf `shim_state` (`loaded|inactive pid=<p> init=<r> net=<n> [netv=<version>]`, `n` =
-  `loading`, dann `none`, `up`, `rollback`, `inactive`, `abi_mismatch` oder `load_failed`) und Start des Ladethreads. Der liest
-  `%LOCALAPPDATA%\MistriaMultiplayer\net\current`, lädt von dort `mpnet-<version>.dll` mit vollem Pfad (`LoadLibraryExW`, Suche nur in diesem Ordner und
-  System32) und ruft `mpnet_start` (`../net/mpnet.h`). `DllMain` setzt nur den Stapel-Cookie und legt die Sperren an: kein Thread,
-  keine Datei, kein Laden unter der Ladesperre.
-- `SteamAPI_ManualDispatch_GetNextCallback`: echter Aufruf zuerst, dann Callbacks 1251, 1252, 337 in einen Ring mit 16 Plätzen.
-- `SteamAPI_Shutdown`: wartet höchstens 500 ms auf `mpnet_stop`, nimmt `steam_mu` höchstens 200 ms, erst dann das echte `Shutdown`.
-  Die Haken rufen nach `InitFlat` nie `GetProcAddress` (das wartet auf die Ladesperre, die das Laden des Netzteils hält).
-- Marker `net\running` mit Schwelle zwei, Rückroll von `net\current` auf `net\last_good`: wie in `../shim-spike/README.md`,
-  nur liegt der Marker unter Windows neben `net\current` in `%LOCALAPPDATA%\MistriaMultiplayer\net\` und nicht in `momi_mp\`.
-  Eine Datei `momi_mp\net.running` im Datenbaum des Spiels liest der Ladeteil nie (Harness-Fall `rollback`).
-  Aufheben eines gesperrten Netzteils: `MistriaMultiplayer\net\running` löschen (gehört in die Reparatur von S15 Windows).
-- Rückroll hat keine Untergrenze im Ladeteil: Ein frühes unsauberes Ende stellt `net\current` auf `net\last_good` zurück.
-  Pflicht für den Updater (S17): Ein Update, das nicht rückgängig gemacht werden darf (Sicherheitsfix), löscht `net\last_good`
-  und die alte `mpnet-<alt>.dll`. Dann bleibt der Ladeteil auf der neuen Version, nach zwei frühen Enden ist das Netzteil aus
-  statt auf der alten Version (Harness-Fall `rollback`).
-- Update (AP-23): Beim sauberen Shutdown mit `momi_mp\update\staged.json` startet der Ladeteil den Einbau-Helfer
-  (`rundll32 ...mpnet-<v>.dll,mpnet_install`), der nach dem Spielende einbaut; ein neues Spiel wartet bis 200 s auf die Sperre
-  `Local\MistriaTogetherGame`. `update\installed.pending` zählt Starts nach einem Einbau, der dritte ohne Bewährung startet `undo`.
-- Das Netzteil bekommt den Speicherkanal über `mp_host.chan_take`/`chan_put` (`chan_msg_max` 32 700). Vor dem ersten `mp|`-Aufruf
-  des Mods kommt dort nichts und wird nichts angenommen.
-- Ordner des Netzteils: `%LOCALAPPDATA%\MistriaMultiplayer\net\` (`current`, `last_good`, `mpnet-<version>.dll`), wie in Plan 1.1,
-  also außerhalb des Datenbaums des Spiels (`FieldsOfMistria\`): Dorthin schreiben die Dateifunktionen des Spiels und später das
-  Netzteil ungeprüfte Bytes des Partners (`momi_mp\update\`). Ein `momi_mp\net\` wird nie gelesen (Harness-Fall `load`). Der Ladeteil
-  legt den Ordner nicht an, das macht das Setup. `shim_state` und `shim.log` bleiben in `momi_mp\`: Sie steuern nichts.
-- Für das Setup (S15, S20): `net\current` ist eine Zeile ASCII ohne BOM (`[IO.File]::WriteAllText` mit `UTF8Encoding($false)`).
-  Mit BOM oder in UTF-16 lehnt der Ladeteil den Namen ab (`net=load_failed`), das Spiel läuft dann ohne Netzteil.
-- Abweichung von Linux: keine Prüfung von Besitzer und Rechten der Netzteil-Datei (bräuchte advapi32), nur „normale Datei, keine
-  Verknüpfung“. Der Linux-Ladeteil liest weiter `momi_mp/net/` (S09, S15); ob er umzieht, ist offen.
+- `SteamAPI_InitFlat`: after the real call, `shim_state` (`loaded|inactive pid=<p> init=<r> net=<n> [netv=<version>]`, `n` =
+  `loading`, then `none`, `up`, `rollback`, `inactive`, `abi_mismatch` or `load_failed`) and the start of the loader thread. That thread
+  reads `%LOCALAPPDATA%\MistriaMultiplayer\net\current`, loads `mpnet-<version>.dll` from there with the full path (`LoadLibraryExW`, search only in that folder and
+  System32) and calls `mpnet_start` (`../net/mpnet.h`). `DllMain` only sets the stack cookie and creates the locks: no thread,
+  no file, no loading under the loader lock.
+- `SteamAPI_ManualDispatch_GetNextCallback`: real call first, then callbacks 1251, 1252, 337 into a ring with 16 slots.
+- `SteamAPI_Shutdown`: waits at most 500 ms for `mpnet_stop`, takes `steam_mu` for at most 200 ms, and only then calls the real `Shutdown`.
+  After `InitFlat`, the hooks never call `GetProcAddress` (it waits for the loader lock, which loading the net part holds).
+- Marker `net\running` with threshold two, rollback of `net\current` to `net\last_good`: as in `../shim-spike/README.md`,
+  except that on Windows the marker sits next to `net\current` in `%LOCALAPPDATA%\MistriaMultiplayer\net\` and not in `momi_mp\`.
+  The loader never reads a file `momi_mp\net.running` in the game's data tree (harness case `rollback`).
+  To lift a locked net part: delete `MistriaMultiplayer\net\running` (belongs in the Windows repair of S15).
+- The rollback has no lower bound in the loader: an early unclean end puts `net\current` back to `net\last_good`.
+  Duty for the updater (S17): an update that must not be rolled back (a security fix) deletes `net\last_good`
+  and the old `mpnet-<old>.dll`. Then the loader stays on the new version, and after two early ends the net part is off
+  instead of on the old version (harness case `rollback`).
+- Update (AP-23): on a clean shutdown with `momi_mp\update\staged.json`, the loader starts the installer helper
+  (`rundll32 ...mpnet-<v>.dll,mpnet_install`), which installs after the game ends; a new game waits up to 200 s for the lock
+  `Local\MistriaTogetherGame`. `update\installed.pending` counts starts after an install; the third one without proving itself starts `undo`.
+- The net part gets the memory channel through `mp_host.chan_take`/`chan_put` (`chan_msg_max` 32,700). Before the mod's first `mp|` call
+  nothing arrives there and nothing is accepted.
+- Folder of the net part: `%LOCALAPPDATA%\MistriaMultiplayer\net\` (`current`, `last_good`, `mpnet-<version>.dll`), as in plan 1.1,
+  so outside the game's data tree (`FieldsOfMistria\`): the game's file functions write there, and later the net part writes unchecked
+  bytes from the partner (`momi_mp\update\`). A `momi_mp\net\` is never read (harness case `load`). The loader
+  does not create the folder; the setup does. `shim_state` and `shim.log` stay in `momi_mp\`: they control nothing.
+- For the setup (S15, S20): `net\current` is one line of ASCII without a BOM (`[IO.File]::WriteAllText` with `UTF8Encoding($false)`).
+  With a BOM or in UTF-16, the loader rejects the name (`net=load_failed`), and the game then runs without the net part.
+- Difference from Linux: no check of owner and permissions of the net part file (that would need advapi32), only "regular file, no
+  link". The Linux loader still reads `momi_mp/net/` (S09, S15); whether it moves is open.
 
-Unter Wine belegt (Proton-Labor, S54, 08.12.2026): `environment_get_variable` der Windows-EXE sieht den Slot, den der Proxy
-mit `SetEnvironmentVariableW` setzt, bis 32 700 Byte. Auf echtem Windows bleibt das offen (S23b).
+Confirmed under Wine (Proton lab, S54, 2026-12-08): `environment_get_variable` of the Windows EXE sees the slot that the proxy
+sets with `SetEnvironmentVariableW`, up to 32,700 bytes. On real Windows this stays open (S23b).
 
-Stand 08.12.2026 (S10b): gebaut mit `make` (clang + lld-link, freistehend, gehärtet wie das Netzteil), `make test` grün unter Wine
-(Harness mit Platzhaltern für Original und Netzteil; alle 1 050 Forwarder lösen sich gegen die echte Depot-DLL auf). Im Proton-Labor
-lief die normale DLL mit `steam_api64_orig.dll` bis zum Titel und die Labor-Variante mit sauberem `Shutdown`
-(`docs/v6-gates-2026-12-06.md`, Abschnitte „S54“ und „S10b“). **Nie unter Windows gelaufen** (VM: S21). Der Kanal ist auf dem
-Host getestet (`../common/test_channel.c`, auch mit der Windows-Grenze).
+State 2026-12-08 (S10b): built with `make` (clang + lld-link, freestanding, hardened like the net part), `make test` green under Wine
+(harness with placeholders for the original and the net part; all 1,050 forwarders resolve against the real depot DLL). In the Proton lab,
+the normal DLL ran with `steam_api64_orig.dll` up to the title screen and the lab variant ran with a clean `Shutdown`
+(`docs/v6-gates-2026-12-06.md`, sections "S54" and "S10b"). **Never run under Windows** (VM: S21). The channel is tested on the
+host (`../common/test_channel.c`, also with the Windows limit).
 
-## Dateien
+## Files
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `../common/channel.c`, `channel.h` | Kanal-Kern, C11, ohne libc, Mutex per Makro (pthread oder CRITICAL_SECTION); Protokoll im Kopf von `channel.h` |
-| `../common/test_channel.c` | Host-Test (gcc, ASan/UBSan, ein Thread-Lauf) |
-| `steam_api64_proxy.c` | Proxy: die vier Haken, Ladethread, Marker und Rückroll, `shim_state`, Slot per `SetEnvironmentVariableW`, Marker `MPSHIM-PROXY-1` |
-| `Makefile` | `make` (Produkt- und Labor-DLL, Prüfung), `make check`, `make test` (Harness unter Wine) |
-| `check_exports.sh` | Exportliste gegen `../expected-imports.txt` und die Depot-DLL; die Härtung prüft `../net/win/check_hardening.sh` |
-| `measure_proxy.c` | Mess-Variante für den Zwei-PC-Termin S23b: dieselben Bau-Schalter und dieselbe Exportliste, schreibt nur `mt_measure.log`, kein Netzteil, kein Kanal (Abschnitt „Mess-Variante“) |
-| `harness_win.c`, `stub_orig.c`, `fakenet_win.c` | nur Test: Spiel-Platzhalter, Platzhalter für das Original und für das Netzteil (Fälle wie `../shim-spike/harness.c`) |
-| `gen_def.py` | schreibt `steam_api64.def` (Forwarder) aus PE-DLL, ELF-`.so` oder einer älteren `.def` |
-| `test_gen_def.py` | Selbsttest für `gen_def.py` |
-| `fake_steam.c`, `fake_exports.txt` | nur Labor-Variante: Attrappen für 22 Steam-Funktionen (dazu die vier Haken des Proxys) |
-| `kernel32_imports.def` | die erlaubten Importe (nur KERNEL32); daraus entsteht die Importbibliothek, ein anderer Aufruf lässt sich nicht binden |
-| `build.md` | Bauen und Prüfen, andere Bauwege |
-| `ci/shim-windows.yml` | GitHub-Workflow, nicht aktiv |
-| `install/Setup-Shim.ps1`, `install/known-originals.txt` | Einrichtung auf dem Laptop |
+| `../common/channel.c`, `channel.h` | Channel core, C11, no libc, mutex through a macro (pthread or CRITICAL_SECTION); protocol in the header of `channel.h` |
+| `../common/test_channel.c` | Host test (gcc, ASan/UBSan, one thread run) |
+| `steam_api64_proxy.c` | Proxy: the four hooks, loader thread, marker and rollback, `shim_state`, slot through `SetEnvironmentVariableW`, marker `MPSHIM-PROXY-1` |
+| `Makefile` | `make` (product and lab DLL, check), `make check`, `make test` (harness under Wine) |
+| `check_exports.sh` | Export list against `../expected-imports.txt` and the depot DLL; hardening is checked by `../net/win/check_hardening.sh` |
+| `measure_proxy.c` | Measurement variant for the two-PC session S23b: same build switches and same export list, writes only `mt_measure.log`, no net part, no channel (section "Measurement variant") |
+| `harness_win.c`, `stub_orig.c`, `fakenet_win.c` | test only: game placeholder, placeholder for the original and for the net part (cases like `../shim-spike/harness.c`) |
+| `gen_def.py` | writes `steam_api64.def` (forwarders) from a PE DLL, an ELF `.so` or an older `.def` |
+| `test_gen_def.py` | Self-test for `gen_def.py` |
+| `fake_steam.c`, `fake_exports.txt` | lab variant only: stand-ins for 22 Steam functions (plus the proxy's four hooks) |
+| `kernel32_imports.def` | the allowed imports (KERNEL32 only); the import library is built from it, so no other call can be bound |
+| `build.md` | Building and checking, other build routes |
+| `ci/shim-windows.yml` | GitHub workflow, not active |
+| `install/Setup-Shim.ps1`, `install/known-originals.txt` | Setup on the laptop |
 
-Paketlayout (muss `tools/package.sh` später so zusammenstellen): neben `Setup.ps1` und `Common.ps1` liegt
-`Setup-Shim.ps1`, dazu der Ordner `shim\` mit `steam_api64.dll` (der gebaute Proxy) und `known-originals.txt`.
-`Setup-Shim.ps1` nutzt die vorhandenen Helfer aus `tools/windows/Common.ps1` (Find-GameDir, Assert-GameClosed, Step/Ok/Warn).
+Package layout (`tools/package.sh` must assemble it this way later): next to `Setup.ps1` and `Common.ps1` sits
+`Setup-Shim.ps1`, plus the folder `shim\` with `steam_api64.dll` (the built proxy) and `known-originals.txt`.
+`Setup-Shim.ps1` uses the existing helpers from `tools/windows/Common.ps1` (Find-GameDir, Assert-GameClosed, Step/Ok/Warn).
 
-## Einrichtung auf dem Laptop
+## Setup on the laptop
 
 ```
-Setup-Shim.ps1                      einrichten: Original sichern (steam_api64_orig.dll, SHA256 in %LOCALAPPDATA%\MistriaMultiplayer\shim-state.json), Proxy einsetzen
-Setup-Shim.ps1 -Action Check        Zustand prüfen und Reparatur anbieten (-Repair: ohne Rückfrage)
-Setup-Shim.ps1 -Action Uninstall    Original zurücklegen
+Setup-Shim.ps1                      set up: back up the original (steam_api64_orig.dll, SHA256 in %LOCALAPPDATA%\MistriaMultiplayer\shim-state.json), insert the proxy
+Setup-Shim.ps1 -Action Check        check the state and offer a repair (-Repair: without asking)
+Setup-Shim.ps1 -Action Uninstall    put the original back
 ```
 
-Check erkennt: OK, RESTORED (Steam hat nach "Spieldateien überprüfen" das Original zurückgelegt), UPDATED (Spiel-Update
-mit anderer DLL), OUTDATED (älterer Proxy), BROKEN (Original fehlt oder verändert), NOTINSTALLED, MISSING.
-Eine DLL, deren SHA256 nicht in `known-originals.txt` steht, wird nie angefasst. `Setup-Shim.ps1` ist **nicht
-ausgeführt und nicht einmal auf Syntax geprüft** (kein pwsh/powershell auf diesem PC); Stil und Aufbau folgen
-`Setup.ps1`, aber vor dem ersten Lauf muss es auf dem Laptop (oder mit `pwsh`) einmal geparst werden.
+Check detects: OK, RESTORED (Steam put the original back after "Verify integrity of game files"), UPDATED (game update
+with a different DLL), OUTDATED (older proxy), BROKEN (original missing or changed), NOTINSTALLED, MISSING.
+A DLL whose SHA256 is not in `known-originals.txt` is never touched. `Setup-Shim.ps1` has **not been
+run and not even syntax-checked** (no pwsh/powershell on this PC); style and structure follow
+`Setup.ps1`, but before the first run it must be parsed once on the laptop (or with `pwsh`).
 
-## Mess-Variante für S23b (nur Log)
+## Measurement variant for S23b (log only)
 
-`make` baut zusätzlich `build/measure/steam_api64.dll` aus `measure_proxy.c`: freistehend, gehärtet und geprüft wie der Proxy
-(`make check`: Härtung, 19 Importe nur aus KERNEL32, Exportliste gleich der des Proxys), aber ohne Netzteil, ohne Kanal und ohne
-eine Datei des Ladeteils. `mp|`-Aufrufe des Mods gehen unverändert an das Original. Sie schreibt `mt_measure.log` neben die EXE des
-Spiels: Callbacks 1251, 1252 und 337 mit Abständen (nie deren Bytes), die Abstände der Aufrufe des `GetNextCallback`-Hakens je
-Sekunde, Handles und gemappte Sichten auf `assets.zip` eine Sekunde nach dem Laden der DLL (A0.7) und die Reihenfolge von
-`Shutdown`-Haken, Thread-Ende und `DLL_PROCESS_DETACH`. Das Format steht im Kopf der Quelldatei. Das Log enthält nur Kleinbuchstaben,
-Ziffern und `= _ . , -`, also keinen Pfad, keinen Namen und keine SteamID (Harness-Fall `measure`, 30 Prüfungen unter Wine, darunter „keine Ziffernfolge ab 16 Stellen“). Die Abfrage zu `assets.zip` läuft bis zum
-Beenden weiter (alle 5 s, je Sekunde solange etwas offen ist) und schreibt nur Änderungen. In einem fremden Prozess, etwa dem Relay der
-Live-Version, das die DLL aus dem Spielordner lädt, reicht sie nur durch und schreibt nichts (`harness.exe foreign` im Ordner `measure`).
-Anleitung für den Termin: `docs/v6/s23b/ANLEITUNG.md`. Die DLL trägt den Marker `MPSHIM-PROXY-1 measure`: `Setup-Shim.ps1` hält
-sie nie für das Original. **Nie unter Windows gelaufen**, nie Teil eines Pakets.
+`make` also builds `build/measure/steam_api64.dll` from `measure_proxy.c`: freestanding, hardened and checked like the proxy
+(`make check`: hardening, 19 imports from KERNEL32 only, export list equal to the proxy's), but without the net part, without the channel and without
+any file of the loader. The mod's `mp|` calls pass through to the original unchanged. It writes `mt_measure.log` next to the game's EXE:
+callbacks 1251, 1252 and 337 with their intervals (never their bytes), the intervals of the calls of the `GetNextCallback` hook per
+second, handles and mapped views on `assets.zip` one second after the DLL loads (A0.7), and the order of the
+`Shutdown` hook, thread end and `DLL_PROCESS_DETACH`. The format is in the header of the source file. The log contains only lowercase letters,
+digits and `= _ . , -`, so no path, no name and no SteamID (harness case `measure`, 30 checks under Wine, including "no digit run of 16 or more digits"). The query about `assets.zip` keeps running until
+exit (every 5 s, every second as long as something is open) and writes only changes. In a foreign process, such as the relay of the
+live version, which loads the DLL from the game folder, it just passes through and writes nothing (`harness.exe foreign` in the folder `measure`).
+Instructions for the session: `docs/v6/s23b/ANLEITUNG.md`. The DLL carries the marker `MPSHIM-PROXY-1 measure`: `Setup-Shim.ps1` never takes
+it for the original. **Never run under Windows**, never part of a package.
 
-## Nachpatch nach einem Spiel-Update
+## Re-patching after a game update
 
-1. Neue Build-ID in `appmanifest_2142790.acf` lesen; Windows-Depot 2142791 mit der neuen Manifest-ID in der Steam-Konsole laden
+1. Read the new build ID in `appmanifest_2142790.acf`; load the Windows depot 2142791 with the new manifest ID in the Steam console
    (`download_depot 2142790 2142791 <manifest>`).
-2. SHA256 der neuen `steam_api64.dll` bilden. Steht sie schon in `install/known-originals.txt`, ist nichts zu bauen:
-   weiter bei 7.
-3. Sonst: `python3 -I gen_def.py <neue>/steam_api64.dll -o steam_api64.def` und den Unterschied zur alten `.def` lesen
-   (neue oder fehlende Namen). Der Kopf der `.def` nennt Quelle und SHA256.
-4. Prüfen, dass die neue EXE die zwei abgefangenen Funktionen noch importiert und noch `steam_api64.dll` lädt:
-   `llvm-readobj --coff-imports <neue>/FieldsOfMistria.exe | grep -E "steam_api64|Achievement"`.
-5. Proxy neu bauen und prüfen: `make test DEPOT=<Ordner mit der neuen steam_api64.dll>` (`build.md`), dazu der Kanal-Test.
-6. SHA256 der neuen DLL mit Build-ID und Datum an `known-originals.txt` anhängen (alte Zeilen bleiben, falls die
-   Mitspielerin noch nicht aktualisiert hat).
-7. Proton-Labor-Test (unten), danach Paket neu bauen.
-8. Laptop: `Setup-Shim.ps1 -Action Check -Repair`. Solange der Proxy nicht passt, läuft der Mod über den Dateikanal.
+2. Compute the SHA256 of the new `steam_api64.dll`. If it is already in `install/known-originals.txt`, there is nothing to build:
+   continue at 7.
+3. Otherwise: `python3 -I gen_def.py <new>/steam_api64.dll -o steam_api64.def` and read the difference to the old `.def`
+   (new or missing names). The header of the `.def` names the source and the SHA256.
+4. Check that the new EXE still imports the two intercepted functions and still loads `steam_api64.dll`:
+   `llvm-readobj --coff-imports <new>/FieldsOfMistria.exe | grep -E "steam_api64|Achievement"`.
+5. Rebuild and check the proxy: `make test DEPOT=<folder with the new steam_api64.dll>` (`build.md`), plus the channel test.
+6. Append the SHA256 of the new DLL, with build ID and date, to `known-originals.txt` (old lines stay, in case the
+   other player has not updated yet).
+7. Proton lab test (below), then rebuild the package.
+8. Laptop: `Setup-Shim.ps1 -Action Check -Repair`. As long as the proxy does not fit, the mod runs over the file channel.
 
-## Proton-Labor-Test (nur Labor, gelaufen 08.12.2026)
+## Proton lab test (lab only, run 2026-12-08)
 
-Voraussetzung: Windows-Depot geladen. Alles in einem eigenen Ordner unter `~/.cache` (am 08.12. `~/.cache/mistria-lab-proton`),
-nichts in `~/.local/share/FieldsOfMistria` oder der echten Steam-Installation. Startzeile, Beenden, Ordneraufbau und Messwerte
-stehen in `docs/v6-gates-2026-12-06.md`, Abschnitt „S54“.
+Prerequisite: Windows depot loaded. Everything in a folder of its own under `~/.cache` (on 12-08 `~/.cache/mistria-lab-proton`),
+nothing in `~/.local/share/FieldsOfMistria` or the real Steam install. Start line, shutdown, folder layout and measured values
+are in `docs/v6-gates-2026-12-06.md`, section "S54".
 
-1. Depot-Kopie nach `<Labor>/home/.local/share/Steam/steamapps/common/Fields of Mistria/` kopieren; dort `steam_api64.dll` in
-   `steam_api64_orig.dll` umbenennen und die **Labor-Variante** des Proxys (`build/lab/steam_api64.dll` aus `make`) als
-   `steam_api64.dll` ablegen. Mod mit `MISTRIA_LAB_HOME=<Labor>/home tools/deploy.sh` einbauen (MOMI nimmt die Windows-Kopie an).
-2. Start mit dem `proton`-Skript einer Kopie von Proton-GE, ohne `umu-run` und ohne Steam-Runtime-Container (kein Download),
-   in der gamescope-Hülle von `tools/lab.sh`. `MP_LAB_FAKE_STEAM=1` gehört nur in diese Zeile: Ohne Steam würde die echte DLL
-   beim Start scheitern, das Spiel hätte keinen Steam-Client und die `steam_*`-Builtins täten nichts.
-3. Prüfen in einer Welt: `MISTRIA_LAB=<Labor> python3 -I tools/mmapi.py a mp_lab_shim_io 1000 20000 32700` (dritter Wert: Grenze
-   je Nachricht, ohne ihn gilt die Linux-Grenze 65 524 B und `limit_ok` ist unter Windows falsch).
-4. Wie unter Linux: kein echtes Steam, kein Konto, kein Join-Code im Labor.
+1. Copy the depot copy to `<lab>/home/.local/share/Steam/steamapps/common/Fields of Mistria/`; there rename `steam_api64.dll` to
+   `steam_api64_orig.dll` and put the **lab variant** of the proxy (`build/lab/steam_api64.dll` from `make`) in as
+   `steam_api64.dll`. Install the mod with `MISTRIA_LAB_HOME=<lab>/home tools/deploy.sh` (MOMI accepts the Windows copy).
+2. Start with the `proton` script of a copy of Proton-GE, without `umu-run` and without the Steam runtime container (no download),
+   in the gamescope wrapper of `tools/lab.sh`. `MP_LAB_FAKE_STEAM=1` belongs only on this line: without Steam, the real DLL would fail
+   at start, the game would have no Steam client and the `steam_*` builtins would do nothing.
+3. Check in a world: `MISTRIA_LAB=<lab> python3 -I tools/mmapi.py a mp_lab_shim_io 1000 20000 32700` (third value: limit
+   per message; without it the Linux limit of 65,524 B applies and `limit_ok` is wrong on Windows).
+4. As on Linux: no real Steam, no account, no join code in the lab.
 
-## Offene Punkte
+## Open points
 
-- Proxy nie unter Windows gelaufen, Skript nie ausgeführt (VM: S21, Setup: S15). Unter Wine belegt: Forwarder, Haken, Laden des
-  Netzteils, Marker, Rückroll. Offen auf echtem Windows: Laden mit CFG, `MoveFileExW` gegen einen Leser ohne `FILE_SHARE_DELETE`
-  (der Proxy versucht es 100 ms lang), Verhalten von `ExitProcess`, wenn der Netz-Thread noch lebt.
-- Depot vom 06.12.2026: Die EXE lädt `steam_api64.dll` statisch, hat keine `.bind`-Sektion, die DLL exportiert 1 054 Namen.
-- Das echte Netzteil (`../net`, `make win`) hat noch kein `mpnet_start`; der Ladeteil lädt es und meldet `load_failed` (Harness-Fall
-  `load`). Mit echtem Steam lief der Proxy nie (S23a/S23b); im Labor ohne Steam ruft das Spiel kein `Shutdown`, der Marker
-  `net\running` bleibt dann bis zum nächsten sauberen Ende oder 120 s Laufzeit liegen (so geplant, Plan 1.2).
-- `environment_get_variable` der Windows-EXE und `SetEnvironmentVariableW` auf echtem Windows (unter Wine belegt, siehe oben);
-  Kosten je Aufruf dort (unter Wine gemessen, Werte in `docs/v6-gates-2026-12-06.md`).
-- Aufruf von `Setup-Shim.ps1 -Action Check` bei jedem Start (Starter-Verknüpfung oder Verbindungsprogramm) ist nicht verdrahtet.
-- Defender/SmartScreen-Verhalten bei einer unsignierten DLL ist offen; Weitergabe nur der eigenen DLL, nie von Spieldateien.
-- Zwei Threads im Spiel: ob Steam-Builtins nur vom Hauptthread kommen, ist unbelegt; der Kanal sperrt deshalb kurz.
+- Proxy never run under Windows, script never executed (VM: S21, setup: S15). Confirmed under Wine: forwarders, hooks, loading of the
+  net part, marker, rollback. Open on real Windows: loading with CFG, `MoveFileExW` against a reader without `FILE_SHARE_DELETE`
+  (the proxy retries for 100 ms), behavior of `ExitProcess` while the net thread is still alive.
+- Depot of 2026-12-06: the EXE loads `steam_api64.dll` statically, has no `.bind` section, the DLL exports 1,054 names.
+- The real net part (`../net`, `make win`) does not have a `mpnet_start` yet; the loader loads it and reports `load_failed` (harness case
+  `load`). The proxy never ran with real Steam (S23a/S23b); in the lab without Steam the game does not call `Shutdown`, so the marker
+  `net\running` stays until the next clean end or 120 s of run time (as planned, plan 1.2).
+- `environment_get_variable` of the Windows EXE and `SetEnvironmentVariableW` on real Windows (confirmed under Wine, see above);
+  cost per call there (measured under Wine, values in `docs/v6-gates-2026-12-06.md`).
+- Calling `Setup-Shim.ps1 -Action Check` at every start (starter shortcut or connection program) is not wired up.
+- The behavior of Defender/SmartScreen with an unsigned DLL is open; pass on only our own DLL, never game files.
+- Two threads in the game: whether Steam builtins come only from the main thread is unconfirmed; the channel therefore locks briefly.

@@ -1,4 +1,4 @@
-// Shop stand (MpExtLaden.gml): interact opens the Store named in .store (default: the table's "standard") that fiddle/stores.toml adds, or says why it is shut.
+// Shop stand (MpExtShops.gml): interact opens the Store named in .store (default: the table's "standard") that fiddle/stores.toml adds, or says why it is shut.
 object_create("obj_mp_xf_stand", object_reserve("par_interactable"), {
     sprite_index: spr_town_signpost_spring,
     create: function() {

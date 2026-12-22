@@ -1,6 +1,6 @@
 /* Freestanding runtime of the Windows build (no CRT): the libc functions the net part and the compiler call, the stack
  * protector cookie (/GS), __chkstk, and the Control Flow Guard hooks with the load configuration lld needs for /guard:cf.
- * Everything here is OS-independent code except mp_rt_init and DllMain. See ../README.md "Windows-Bau". */
+ * Everything here is OS-independent code except mp_rt_init and DllMain. See ../README.md "Windows build". */
 #include "winapi.h"
 #include <stdarg.h>
 #include <stdio.h>

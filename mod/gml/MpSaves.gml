@@ -1,5 +1,5 @@
 // Co-op in the game's own save screens: Load Game marks co-op saves, the Co-op flow puts the host's cursor on his newest co-op
-// save, and the joiner's farm name field is locked (the host decides it). docs/PLAN-TITLE-COOP.md, Umsetzung.
+// save, and the joiner's farm name field is locked (the host decides it). docs/PLAN-TITLE-COOP.md, section "Umsetzung" (implementation).
 
 // The sidecar of the save's farm (read once per pass), or undefined when there is none usable.
 function mt_save_sidecar(_data, _cache) {

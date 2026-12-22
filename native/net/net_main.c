@@ -9,7 +9,7 @@
  * LOCK_RETRY_MS, so a relay in its guard state (S44: it read shim_state and let go) does not hold it up.
  *
  * The update module looks at GitHub at the start and every 15 minutes in its own thread (update.h, AP-23) in the channel of this installation or
- * the one the menu asks for; the install step runs after the game ended in a helper the loader starts (install_helper_win.c, README "Einbau unter Windows"). The Steam transport (steam.c)
+ * the one the menu asks for; the install step runs after the game ended in a helper the loader starts (install_helper_win.c, README "Install on Windows"). The Steam transport (steam.c)
  * runs over the API mp_net_steam_source names (S12b: the game's flat API; tests and lab: the lab double); without one a Steam
  * host or join reports steam_off.
  *
@@ -29,7 +29,7 @@
 #endif
 
 #ifndef MP_NET_VERSION
-#define MP_NET_VERSION "1.0.0-beta10"
+#define MP_NET_VERSION "1.0.0-beta11"
 #endif
 #define NET_TICK_MS    10u     /* MP_FILES_POLL_MS: the file channel is looked at this often */
 #define LOCK_RETRY_MS  2000u

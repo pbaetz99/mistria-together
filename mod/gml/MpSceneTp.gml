@@ -104,9 +104,16 @@ function mp_scene_tp_go() {
     var _p = global[$ "mp_partner"];
     if (!is_struct(_p) || !is_string(_p[$ "sw"]) || _p.sw == "" || !mp_scene_tp_can_go(_p) || mp_scene_partner_in_room(_p)
         || TAXI.is_traveling() || MIST.is_running()) { return; }
-    goto_location_id(_p.location_id, false)
+    global.mp_scene_tp.trip = goto_location_id(_p.location_id, false)
         .set_exact_position(_p.x, _p.y)
         .set_arrival_callback(mp_scene_tp_arrive, [_p.x, _p.y]);
+}
+
+// Her "Go there" taxi is still on its way (arrive() clears TAXI.itinerary). A scene started meanwhile fires the taxi's fade at once and
+// asks for its own taxi inside the arrival, which arrive() drops: Taxi.gml:322 (lab scenes2e). The gate refuses scenes until then.
+function mp_scene_tp_underway() {
+    var _trip = global.mp_scene_tp[$ "trip"];
+    return _trip != undefined && TAXI.itinerary == _trip;
 }
 
 // The room is built and the new grid is in place: stand beside her on a free tile. Her spot outside this room's grid
@@ -153,6 +160,7 @@ function mp_scene_solo_tick() {
     var _pp = mp_scene_partner();
     // she is here, or in the room behind a window of hers: the scene starts on both, nothing to ask (leaving the room stays the way out)
     if _sc != "" && _pp != undefined && (mp_scene_partner_here(_pp, _sc) || mp_scene_partner_window_here(_pp)) { _sc = ""; }
+    if mp_scene_private(_sc) { _sc = ""; } // a private heart scene waits for its villager, not for her: nothing to choose (lab fixrep)
     if _sc != _t.sc {
         if _t.p != undefined { _t.p.close(); _t.p = undefined; } // the wait ended or moved on
         _t.sc = _sc;

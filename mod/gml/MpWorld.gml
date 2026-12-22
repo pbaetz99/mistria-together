@@ -862,7 +862,7 @@ function mp_world_snapshot_stale(_snap) {
 }
 
 // Joiner: ask the host for a world copy (the net part sends the request). _part: her digest's partial ask, echoed by the host (AP-51).
-// A full copy only at the join and at a day change (user 14.12.2026: "Full Syncs nur nach Schlaf"): asked for in the day, it waits for the next
+// A full copy only at the join and at a day change (user 14.12.2026: "full syncs only after sleep"): asked for in the day, it waits for the next
 // morning's copy, which every day change asks for anyway (MpDay.gml); _why goes to the log once. _join: a follow-up of her join (the copy
 // lacked her figure or its epoch, MpFarmhand*.gml, bounded by their own counts) goes out at once. Returns true when the request went out.
 function mp_request_world_resync(_part = false, _why = "", _join = false) {

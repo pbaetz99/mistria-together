@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "1.0.0-beta10"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "1.0.0-beta11"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -64,9 +64,9 @@ function mt_frame() {
     mp_update_tick(); // update popups (MpPresence.gml): Solo too, before the role check, self-throttled
     mp_qhold_tick(); // a held quest-area scene (MpIntro.gml) must end with role off or leaving, so before the role check
     mp_ext_tick(); // extension (MpExt.gml): figures and world day step, Solo too
-    mp_extt_step(); // extension doors (MpExtTueren.gml), every frame, Solo too
+    mp_extt_step(); // extension doors (MpExtDoors.gml), every frame, Solo too
     mp_exs_tick(); // extension story (MpExtStory.gml): registration, board, goals, scenes, donation boxes, Solo too
-    mp_xl_tick(); // extension shop stands (MpExtLaden.gml), Solo too
+    mp_xl_tick(); // extension shop stands (MpExtShops.gml), Solo too
     mp_scene_due_tick(); // a due scene (MpIntro.gml) starts in solo play too, so before the role check
     try { mp_wsc_date_tick(); } catch (_we) { mp_prog_err("wedding_date", _we); } // the game's wedding day for the players' wedding, gone in solo play (MpWeddingScene.gml)
     try { mp_wsc_frame(); } catch (_we) { mp_prog_err("wedding_scene", _we); } // the players' wedding scene, also after a switch to Solo: its veto to the end

@@ -30,7 +30,7 @@ WARN = -Wall -Wextra -Werror -Wshadow -Wvla -Wframe-larger-than=16384
 DBG = -std=c11 -O1 -g -fno-omit-frame-pointer -pthread $(INC)
 ASAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 
-# product hardening (README.md "Härtung des Produktbaus"); ../check-hardening.sh checks the result in the ELF. -U first: some distros
+# product hardening (README.md "Hardening of the product build"); ../check-hardening.sh checks the result in the ELF. -U first: some distros
 # define _FORTIFY_SOURCE themselves and a second definition is an error. -ftrivial-auto-var-init=zero: an uninitialised local reads
 # as zero, not as what an earlier call left on the stack.
 HARD = -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ftrivial-auto-var-init=zero
@@ -111,7 +111,7 @@ WCC = $(CC) --target=x86_64-pc-windows-msvc
 WINSTALL =
 WSRC = $(filter-out %_linux.c,$(wildcard *.c))
 WINC = -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include -Iwin/include $(INC)
-# product hardening (README, Haertung des Produktbaus): /GS cookie (win/rt_win.c supplies it), CFG checks, zeroed locals
+# product hardening (README, Hardening of the product build): /GS cookie (win/rt_win.c supplies it), CFG checks, zeroed locals
 WCF = -ffreestanding -fno-builtin -fshort-wchar -std=c11 -O2 $(WINC) -fstack-protector-strong -ftrivial-auto-var-init=zero -Xclang -cfguard
 WLD = /nodefaultlib /dynamicbase /nxcompat /highentropyva /largeaddressaware /guard:cf
 WLIBS = $(addprefix $(W)/imp/,KERNEL32.lib WS2_32.lib bcrypt.lib WINHTTP.lib)

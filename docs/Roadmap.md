@@ -9,14 +9,19 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 ## Beta: Mistria Together 1.0
 
-**1.0.0-beta10** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
+**1.0.0-beta11** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
-## New in beta10
+## New in beta11
 
-- Harvesting the same wild patch together gives one yield, not two.
-- A quest scene starts for both of you when your partner already waits there.
+- Private heart scenes no longer overlap when both of you are in the room.
+- If you watched your partner's friendship heart scene, your own copy starts on a later day.
+- No more crash when you take "Go there" while a scene is waiting, or in Elsie's dating tutorial.
+- Jo's cooking class is now played together.
+- Digging up the same spot at the same moment gives one find, not two.
+- Changes in an open chest now reach your partner right away instead of only when you close it.
+- The download is in English: the Windows installer is `Install-Beta.bat`, the read-me in the zips is `README.txt`.
 
-Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; digging up the same spot at the same moment can still give two finds. The fixes were not yet tried on real PCs. Since beta10 the zip no longer contains a way back to 5.5.
+Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs, and the "Go there" fix and the rule for a watched heart scene were only checked with automatic tests. Since beta10 the zip no longer contains a way back to 5.5.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 

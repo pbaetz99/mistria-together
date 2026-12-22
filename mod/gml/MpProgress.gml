@@ -168,7 +168,9 @@ function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
                 "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
-                "has_ever_fainted", "location", "year_time", "quest_last_started_at_time")) { return true; } // location: where she stands; year_time: the clock, read a frame apart (KERN-19 run 2)
+                "has_ever_fainted", "location", "year_time", "quest_last_started_at_time", "npc")) { return true; } // location: where she stands; year_time: the clock, read a frame apart (KERN-19 run 2)
+    // npc: no table declares it (t2.meta.toml) and no GML writes it; the engine sets it to the villager of the last T2R.request_conversation,
+    // which each machine calls for the villagers near its own player (par_NPC.gml update_talk_status, obj_dragonshrine.gml): lobby join f:npc
     if (string_copy(_name, 1, 4) == "rjt_" || string_copy(_name, 1, 9) == "mt_given_") { return true; } // mt_given_: items of a watched scene (MpSceneCatchup.gml)
     // A heard line: the engine writes the conversation's own path when it plays (its "refresh" timer), not through T2R.write. No quest, scene
     // or schedule of the game's tables reads one, so each player hears the villagers for herself (KERN-19 run 4).
@@ -851,7 +853,8 @@ function mp_ql_is_festival(_q) {
     return false;
 }
 
-#macro MP_LEARNING_QUESTS ["jos_cooking_class", "crafting_tutorial"]
+// jos_cooking_class is shared since 22.12.2026: its recipe scroll reaches both through p_ql and shared unlocks (MpUnlocks.gml)
+#macro MP_LEARNING_QUESTS ["crafting_tutorial"]
 
 function mp_prog_personal_quest(_q) {
     return is_string(_q) && (array_contains(MP_LEARNING_QUESTS, _q) || mp_ql_is_festival(_q));

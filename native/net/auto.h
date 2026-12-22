@@ -1,4 +1,4 @@
-/* The rule of the relay's auto mode (Modes/AutoRelay.cs, plan section 2 "Modi"): what a new mp_control.json means for the
+/* The rule of the relay's auto mode (Modes/AutoRelay.cs, plan section 2 "modes"): what a new mp_control.json means for the
  * running session. The mod rewrites the file (new seq) on every tick of a box and when it restores its role on load; unless
  * mode, target, port, code, invitation or the wait changed, the partner must not be dropped for that. Pure: no files, no clock.
  * Not ported: the "game away" probe and the update door (in the game's own process the game is never away).

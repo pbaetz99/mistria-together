@@ -8,6 +8,7 @@ global.mp_my_pickups  = {};   // gid -> { items, t }: own recent pickups, for th
 global.mp_my_places   = [];   // { loc, di, x, y, oid, t }: furniture this player put down from the hand, for the double-place rule
 global.mp_pick_ask    = {};   // joiner: gid -> time she asked the host for that stack (mp_item_chase)
 global.mp_pick_ok     = {};   // joiner: gid -> true once the host said the stack is hers
+global.mp_items_moved = {};   // gid -> the new gid of that stack after it bounced (mp_scan_items): the host's "ipk" of the old one is meant for it
 global.mp_items_taken = {};   // host: gid -> { w, t }: who took that stack lately, "h" the host, "j" the joiner (mp_items_pick_request)
 global.mp_ipk_hit     = false;  // host: the items of the stack the last "ipk" applied found in his world, else false (mp_items_pick_request)
 global.mp_cgive_got   = {};   // joiner: cid -> time she settled that chest race (live or from a copy: once)
@@ -115,6 +116,7 @@ function mp_scan_items() {
             self.mp_land = _fly ? [floor(self.final_x), floor(self.final_y)] : undefined;
             mp_item_gate(self);
             mp_items_new_stack(self.mp_gid);
+            if is_string(self[$ "mp_was"]) { global.mp_items_moved[$ self.mp_was] = self.mp_gid; self.mp_was = undefined; }
 
             if global.mp_picked_up[$ self.mp_gid] != undefined {
                 global.mp_picked_up[$ self.mp_gid] = undefined;
@@ -138,6 +140,7 @@ function mp_scan_items() {
                 // It bounced off something on the way: gone from where the partner has it, the next scan sends it where it lies.
                 mp_emit_event({ k: "ipk", g: self.mp_gid });
                 global.mp_recv_pickup[$ self.mp_gid] = true;
+                self.mp_was = self.mp_gid; // the host's race may still void it by this id (GM-W09, mp_items_moved_ipk)
                 self.mp_gid = undefined;
                 self.items.mp_gid = undefined;
                 self.mp_land = undefined;
@@ -189,6 +192,7 @@ function mp_items_reset_on_location_change() {
     global.mp_my_pickups  = {};
     global.mp_pick_ask    = {};
     global.mp_pick_ok     = {};
+    global.mp_items_moved = {};
 }
 
 // Joiner: a stack the host also has is hers only once the host says so, so one player gets it, nobody twice and nobody none
@@ -209,6 +213,7 @@ function mp_item_gate(_inst) {
 
 function mp_item_chase() {
     var _g = self[$ "mp_gid"];
+    if !is_string(_g) && is_string(self[$ "mp_was"]) && mt_role() == "join" { return; } // bounced: waits for its new id (next scan), then asks
     if !is_string(_g) || mt_role() != "join" || global.mp_pick_ok[$ _g] == true { self.mp_chase0(); return; }
     if !mp_partner_connected() { return; } // no host to ask: a shared stack waits; taken now, the copy after the reconnect brings it back (AP-24 chaos run)
     // It flies to her as in the game while the host decides (AP-50); only the pickup (kill_timer, obj_item.gml:164) waits for his yes.
@@ -298,6 +303,19 @@ function mp_items_new_stack(_g) {
     struct_remove(global.mp_pick_ok, _g);
     struct_remove(global.mp_pick_ask, _g);
     struct_remove(global.mp_recv_pickup, _g);
+    struct_remove(global.mp_items_moved, _g);
+}
+
+// Joiner: the host's "ipk" of _g (MpMutations.gml). Her stack that bounced left that id (mp_scan_items): the host's race voids her find by the id
+// he knows, so it goes under its new id, from her ground or her bag (mp_items_double_pickup), and from his world (GM-W09, lab scenes2a r1/r3).
+function mp_items_moved_ipk(grid, _g, is_current) {
+    if mp_is_host() { return; }
+    with obj_item { if self[$ "mp_gid"] == undefined && self[$ "mp_was"] == _g { instance_destroy(); } } // no new id yet: never sent again
+    var _mv = global.mp_items_moved[$ _g];
+    if !is_string(_mv) { return; }
+    struct_remove(global.mp_items_moved, _g);
+    mp_apply_event(grid, { k: "ipk", g: _mv }, is_current);
+    mp_emit_event({ k: "ipk", g: _mv });
 }
 
 // Host pickups older than the race window: an ask comes within the trip there and back; the same id later is a new stack.

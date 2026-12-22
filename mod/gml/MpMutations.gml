@@ -226,7 +226,7 @@ function mp_grid_scan_due() {
     global.mp_grid_paused = _pz;
     if mp_grid_is_hot() { global.mp_grid_was_hot = true; mp_probe("grid_hot_scan"); return true; }
     if mp_grid_hooks_on() {
-        if _pz { return false; } // a menu or scene: its end heats, the closing scan follows that
+        if _pz { mp_chest_scan_open(); return false; } // a menu or scene: its end heats, the closing scan follows that
         if global.mp_grid_was_hot { global.mp_grid_full = 1; return true; }
         if __mt_runtime().fc >= global.mp_grid_chk_fc { global.mp_grid_full = 2; return true; }
         return false;
@@ -401,6 +401,24 @@ function mp_chest_scan(_tlx, _tly, _oid, _np, _sub) {
             if _sub { ev.sub = true; }
             mp_emit_event(ev);
         }
+    }
+}
+
+// The chest whose menu we have open (our claim, MpSorter.gml mt_sorter_claim_tick), every tick of the pause: its edits waited for the menu
+// to close, the partner's chest was stale that long and her digest asked for a repair (KERN-19 run 16, 22.12.2026: c:88:34:1624 twice).
+function mp_chest_scan_open() {
+    var _c = global[$ "mt_claim_mine"];
+    var _b = global[$ "mp_grid_base"];
+    if _c == undefined || _b == undefined || _b[$ "chests"] == undefined { return; }
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    if _m != undefined && _m[$ "left_menu"] != undefined && _m.left_menu.hand.slot(0).count != 0 { return; } // on the cursor: in no bag yet, a crash would lose it
+    for (var i = 0; i < array_length(_b.chests); i++) {
+        var cc = _b.chests[i];
+        if cc.node == _c.n { mp_chest_scan(cc.tlx, cc.tly, cc.oid, cc.node, false); return; }
+    }
+    for (var i = 0; i < array_length(_b.subs); i++) { // on a table, or the auto feeder on its platform (mp_scan_node_state)
+        var fc = _b.subs[i];
+        if mp_feeder_child(fc.node) == _c.n { mp_chest_scan(fc.tlx, fc.tly, fc.oid, _c.n, true); return; }
     }
 }
 
@@ -603,7 +621,7 @@ function mp_ev_trim(_ea) {
 }
 
 function mp_emit_event(ev) {
-    if ev[$ "k"] == "cslot" && mt_role() == "join" { if !global.mp_chest_save_due { global.mp_chest_save_at = current_time(); } global.mp_chest_save_due = true; } // mp_chest_save_tick (MpDay.gml)
+    if ev[$ "k"] == "cslot" && mt_role() == "join" { global.mp_chest_save_due = true; } // mp_chest_save_tick (MpDay.gml)
     global.mp_ev_seq++;
     ev.s = global.mp_ev_seq;
 
@@ -1886,6 +1904,7 @@ function mp_apply_event(grid, ev, is_current) {
         }
         mp_items_double_pickup(ev.g);
         if mp_is_host() { mp_items_award_ack(ev.g); } // her pickup of a stack he gave her (MpItems.gml)
+        mp_items_moved_ipk(grid, ev.g, is_current); // her stack that bounced carries a new id (MpItems.gml)
 
         if is_current {
 

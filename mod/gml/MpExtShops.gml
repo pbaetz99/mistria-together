@@ -56,7 +56,7 @@ function mp_xl_visit(_store) {
     } catch (_e) { mp_ext_bad_note("shop " + string(_store), _e); }
 }
 
-// The stands live in their shop's location only (the house door is a door of fiddle/mt_ext/tueren.toml, MpExtTueren.gml). Instances go with the room
+// The stands live in their shop's location only (the house door is a door of fiddle/mt_ext/tueren.toml, MpExtDoors.gml). Instances go with the room
 // and a room can restart without game.room_changed (a new day synced from the host reloads the area under the joiner), so mt_frame polls this instead of waiting for an event.
 function mp_xl_pt(_shop) { var _d = mp_xl_shops()[$ _shop]; return trellis_point_location_position(_d.ort + "/" + _d.pt).pos; }
 

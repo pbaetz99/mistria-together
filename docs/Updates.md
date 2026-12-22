@@ -2,7 +2,7 @@
 
 # Updates
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta10), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta11), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 Both players always need the **same version** of Mistria Together. This page explains how new versions reach you.
 
@@ -14,7 +14,7 @@ Version 5.5 had a helper program that did this on Windows only. 5.5 is outdated 
 
 ## After an update of Fields of Mistria
 
-When Steam updates the game itself, the mod is usually gone. Run `Beta-Einschalten.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
+When Steam updates the game itself, the mod is usually gone. Run `Install-Beta.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
 
 Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
 

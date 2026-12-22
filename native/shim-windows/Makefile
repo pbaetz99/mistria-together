@@ -17,7 +17,7 @@ DEPOT ?= $(HOME)/.cache/mistria-lab/windows-depot
 ORIG_DLL = $(wildcard $(DEPOT)/steam_api64.dll)
 WINE ?= $(shell command -v wine)
 
-# the flags of ../net/Makefile (WCF, WLD; README there, "Härtung des Produktbaus"): /GS cookie, CFG checks, zeroed locals; ASLR, DEP
+# the flags of ../net/Makefile (WCF, WLD; README there, "Hardening of the product build"): /GS cookie, CFG checks, zeroed locals; ASLR, DEP
 WCC = $(CC) --target=x86_64-pc-windows-msvc
 WCF = -ffreestanding -fno-builtin -fshort-wchar -std=c11 -O2 -nostdinc -isystem $(shell $(CC) -print-resource-dir)/include -I$(N)/win/include \
       -fstack-protector-strong -ftrivial-auto-var-init=zero -Xclang -cfguard -Wall -Wextra -Werror -Wshadow -Wvla

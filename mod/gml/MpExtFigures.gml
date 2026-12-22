@@ -10,7 +10,7 @@
 //   gift      Throw on the figure: points by liking; once a day and player; flags hold the DAY NUMBER (total_days()), never a bool; conversation <praefix>gift_<kind>
 // Limits (kept on purpose): one neutral portrait for every mood, the voice stays the stand-in speaker's.
 #macro MPG_POLL    10
-#macro obj_mt_figur object("obj_mt_figur")
+#macro obj_mt_figure object("obj_mt_figure")
 
 global.mp_exfg = global[$ "mp_exfg"] ?? { tab: undefined, pts: {}, sprs: {}, err: [], bad: {}, f: 0, hooked: false, labreg: false, talk: undefined, last: undefined, face: undefined };
 
@@ -225,7 +225,7 @@ function mp_exfg_gift(_fid, _inst = undefined) {
 // ---------------------------------------------------------------- spawn / despawn (polled)
 
 function mp_exfg_inst(_fid) {
-    for (var _i = 0; _i < instance_number(obj_mt_figur); _i++) { var _o = instance_find(obj_mt_figur, _i); if _o.fid == _fid { return _o; } }
+    for (var _i = 0; _i < instance_number(obj_mt_figure); _i++) { var _o = instance_find(obj_mt_figure, _i); if _o.fid == _fid { return _o; } }
     return undefined;
 }
 
@@ -246,7 +246,7 @@ function mp_exfg_spawn_step() {
         try {
             var _s = mp_exfg_state(mp_exfg_fig(_fid), mp_exfg_now()), _o = mp_exfg_inst(_fid);
             if _o == undefined && !_s.hidden {
-                _o = instance_create_layer(_s.x, _s.y, "Instances", obj_mt_figur);
+                _o = instance_create_layer(_s.x, _s.y, "Instances", obj_mt_figure);
                 _o.fid = _fid;
                 mp_exfg_log("placed " + _fid);
             } else if _o != undefined && _s.hidden && global.mp_exfg.talk == undefined { instance_destroy(_o); }

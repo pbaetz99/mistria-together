@@ -1,4 +1,4 @@
-# Channel switch and installer of the 1.0 line (Windows). Run through Beta-Einschalten.bat / Beta-Ausschalten.bat, or:
+# Channel switch and installer of the 1.0 line (Windows). Run through Install-Beta.bat, or:
 #   Beta.ps1 -Action On | Off | Restore -Stamp 20261212-153000 | Status
 # The same script is the beta switch (Beta.ps1) and, as Setup.ps1 in the "stable" package (started by Setup.bat), the installer of 1.0:
 # the file CHANNEL next to it says which ("beta", or "stable"; none is beta). A stable package installs when no -Action is given.

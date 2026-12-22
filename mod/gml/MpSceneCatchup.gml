@@ -69,7 +69,7 @@ function mp_scene_clean_up() {
     try { self.__mp_clean_up(); } catch (_e) { _err = _e; }
     _st.watching = false;
     if _keep != undefined { _c.given_items = _keep; }
-    if _watch { try { mp_scene_watch_end(); } catch (_e) { mp_prog_err("scene_watch", _e); } }
+    if _watch { try { _st.watched = { sc: _sc, d: mp_w_today() }; mp_scene_watch_end(); } catch (_e) { mp_prog_err("scene_watch", _e); } }
     if _err != undefined { throw _err; }
 }
 

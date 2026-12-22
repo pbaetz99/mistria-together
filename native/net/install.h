@@ -22,7 +22,7 @@
  * (net\current, assets.zip, the mod folder, the loader last): after the rollback the state is the old one or the new one, never
  * a mix, except that assets.zip stays as it is when a Steam update replaced it since the backup was made (the backup is of the old
  * build): judged by assets.zip itself once MOMI is done, by FieldsOfMistria.exe before that; a journal of an older loader by the exe
- * being newer than the journal. A file that cannot be looked at (the exe missing) is no answer: the rollback waits for the next start. Between a hard end and that rollback the folder is mixed and the game starts with it: README, "Sperre für S17".
+ * being newer than the journal. A file that cannot be looked at (the exe missing) is no answer: the rollback waits for the next start. Between a hard end and that rollback the folder is mixed and the game starts with it: README, "Blocker for S17".
  * A rollback costs the bundle one try.
  *
  * mp_install is about 1.3 MB: the owner allocates it once, never on a stack. No malloc, no recursion, no global state.

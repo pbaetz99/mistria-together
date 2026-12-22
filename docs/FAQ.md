@@ -2,10 +2,10 @@
 
 # FAQ
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta10), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta11), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 ### What is the beta?
-A test version of Mistria Together 1.0 (now 1.0.0-beta10) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
+A test version of Mistria Together 1.0 (now 1.0.0-beta11) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
 
 ### Do both players need the mod?
 Yes, and the same version. The beta updates itself. If the versions differ, the game tells you. See [Updates](Updates.md).
@@ -44,7 +44,7 @@ When either player opens the journal, inventory, map or menu, the clock stops fo
 Both work. Steam is the default. Without Steam, use the host's address and the invite code on a LAN or VPN.
 
 ### The game updated and the mod is gone. What now?
-Run `Beta-Einschalten.bat` or `bash beta.sh on` from the beta package again. If the new game version is not supported yet, wait for the next beta.
+Run `Install-Beta.bat` or `bash beta.sh on` from the beta package again. If the new game version is not supported yet, wait for the next beta.
 
 Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
 

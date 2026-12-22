@@ -1,6 +1,6 @@
-// Generic figure of the kit (MpExtFiguren.gml): a mod object without NpcId. Which figure it is comes from `fid`, set right after creation;
+// Generic figure of the kit (MpExtFigures.gml): a mod object without NpcId. Which figure it is comes from `fid`, set right after creation;
 // position and looks follow the table and the clock in every step (docs/ext-poc/FIGUREN-FORMAT.md for the sprite format).
-object_create("obj_mt_figur", object_reserve("par_interactable"), {
+object_create("obj_mt_figure", object_reserve("par_interactable"), {
     sprite_index: spr_npc_mask,
     create: function() {
         event_inherit(ObjectEvent.Create);

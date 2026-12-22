@@ -1,4 +1,4 @@
-// AP-33 Nachtrag: in the players' wedding the partner shows her own face, never the stand-in's (Juniper).
+// AP-33 addition: in the players' wedding the partner shows her own face, never the stand-in's (Juniper).
 // Text boxes (MpWeddingScene.gml mp_wsc_speaker) and the wedding photo (Dates.gml spawn_date_photo, opened the morning after):
 //   own picture from fiddle/mt_portraits.toml if there is one for her name, else her live figure (the look she sends in out.json,
 //   drawn by the game's own ANCHOR.create_ari_node like the customization page), scaled into the frame.

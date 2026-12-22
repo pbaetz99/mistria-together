@@ -1,7 +1,7 @@
 /* plat_fs.h on Windows (S14): the same contract as plat_fs_linux.c, in the freestanding build (win/winapi.h, no CRT, no heap).
  * Paths are UTF-8 and become UTF-16 with backslashes. A link (symbolic link or junction) is never followed at the last path
  * element: files are opened with FILE_FLAG_OPEN_REPARSE_POINT and refused when they turn out to be one, remove_tree deletes
- * a link itself and never walks into it. Errors are mp_err.h codes. See ../README.md "Windows-Bau". */
+ * a link itself and never walks into it. Errors are mp_err.h codes. See ../README.md "Windows build". */
 #include "mp_err.h"
 #include "plat_fs.h"
 #include "win/winapi.h"
@@ -200,7 +200,7 @@ int plat_fs_mkdir(const char *path)
     return MP_E_IO;
 }
 
-/* shortcut: Windows cannot flush a folder on its own (README, "Verzeichnis flushen"); durability comes from the file flushes and
+/* shortcut: Windows cannot flush a folder on its own (README, "Flushing a directory"); durability comes from the file flushes and
  * MOVEFILE_WRITE_THROUGH. This only checks that it is a folder, like the Linux call fails on a missing one or a file. */
 int plat_fs_sync_dir(const char *path)
 {

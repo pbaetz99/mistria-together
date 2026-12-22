@@ -6,10 +6,9 @@ DIST="$ROOT/dist"
 # The version the mod sends to the partner must be the one in manifest.json, or every pair would see a mismatch.
 MANIFEST_V="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mod/manifest.json")"
 grep -q "#macro MT_VERSION \"$MANIFEST_V\"" "$ROOT/mod/gml/MpBoot.gml" \
-  || { echo "MT_VERSION in MpBoot.gml passt nicht zu manifest.json ($MANIFEST_V)" >&2; exit 1; }
+  || { echo "MT_VERSION in MpBoot.gml does not match manifest.json ($MANIFEST_V)" >&2; exit 1; }
 # The "What's new" window: eng.toml must carry the text for this version (MT_NEWS_QUIET=1 = silent hotfix).
 "$ROOT/tools/check-news.sh" "$ROOT"
-# PowerShell variables ignore case: a loop variable $ext would overwrite the -Ext switch of Setup.ps1 (Setup.bat then broke in step 3).
 # Zip a package folder; mode bits stay, so the .sh files and mt-relay remain executable on Linux.
 zip_dir() {
   python3 -I - "$1" "$1.zip" <<'PY'
@@ -35,23 +34,23 @@ PY
 # The scripts of the beta package are the installer: setup.sh / Setup.ps1.
 if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
   KIND="${1#--}"
-  [[ $# -eq 1 ]] || { echo "Aufruf: tools/package.sh --beta | --stable (ohne 5.5-Ordner seit Beta 10)" >&2; exit 2; }
-  if [[ "$KIND" == beta ]]; then [[ "$MANIFEST_V" == *-beta* ]] || { echo "Version $MANIFEST_V ist keine Beta" >&2; exit 1; }
-  else [[ "$MANIFEST_V" != *-* ]] || { echo "Version $MANIFEST_V ist keine stabile Version (kein Zusatz nach der Nummer)" >&2; exit 1; }; fi
+  [[ $# -eq 1 ]] || { echo "Usage: tools/package.sh --beta | --stable (no 5.5 folder since Beta 10)" >&2; exit 2; }
+  if [[ "$KIND" == beta ]]; then [[ "$MANIFEST_V" == *-beta* ]] || { echo "Version $MANIFEST_V is not a beta" >&2; exit 1; }
+  else [[ "$MANIFEST_V" != *-* ]] || { echo "Version $MANIFEST_V is not a stable version (no suffix after the number)" >&2; exit 1; }; fi
   make -s -C "$ROOT/native/net" libmpnet.so win
   make -s -C "$ROOT/native/shim-spike" libmpshim.so
   make -s -C "$ROOT/native/shim-windows" build/steam_api64.dll
-  grep -q "#define MP_NET_VERSION \"$MANIFEST_V\"" "$ROOT/native/net/net_main.c" || { echo "MP_NET_VERSION passt nicht zu $MANIFEST_V" >&2; exit 1; }
+  grep -q "#define MP_NET_VERSION \"$MANIFEST_V\"" "$ROOT/native/net/net_main.c" || { echo "MP_NET_VERSION does not match $MANIFEST_V" >&2; exit 1; }
   # the Linux loader asks the installed net part to check a staged update; without the export no later update installs
-  objdump -T "$ROOT/native/net/libmpnet.so" | grep -qw mpnet_verify_staged || { echo "libmpnet.so ohne mpnet_verify_staged" >&2; exit 1; }
+  objdump -T "$ROOT/native/net/libmpnet.so" | grep -qw mpnet_verify_staged || { echo "libmpnet.so without mpnet_verify_staged" >&2; exit 1; }
   # product builds only: the lab Steam double and the fake-Steam proxy must never ship
   # (markers checked against the real lab builds libmpnet_lab.so and build/lab/steam_api64.dll: symbols are hidden, strings are not)
   ! grep -qaE 'MT_LAB_STEAM|MP_LAB_FAKE_STEAM|fake steam|MT_LAB_UPDATE_BASE' "$ROOT/native/net/libmpnet.so" "$ROOT/native/shim-spike/libmpshim.so" \
-    "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/build/steam_api64.dll" || { echo "Laborbau im Paket" >&2; exit 1; }
+    "$ROOT/native/net/build/win/mpnet.dll" "$ROOT/native/shim-windows/build/steam_api64.dll" || { echo "Lab build in the package" >&2; exit 1; }
   # the mod without the lab (tools/lab-off): the lab files out, stubs in, and a gate that fails on any lab code, the old file channel, or an unresolved call
   WORK="$(mktemp -d)"; trap 'find "$WORK" -delete' EXIT
   "$ROOT/tools/lab-off/strip.sh" "$ROOT/mod" "$WORK/Multiplayer"
-  "$ROOT/tools/lab-off/gate.sh" "$WORK/Multiplayer" || { echo "Der Mod ohne Labor besteht das Tor nicht" >&2; exit 1; }
+  "$ROOT/tools/lab-off/gate.sh" "$WORK/Multiplayer" || { echo "The mod without the lab does not pass the gate" >&2; exit 1; }
   # "Channel ..." marks the package for the update channel of its kind
   STAMP="$(printf 'Channel %s, mod %s, build %s, %s' "$KIND" "$MANIFEST_V" "$(git -C "$ROOT" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M')")"
   if [[ "$KIND" == beta ]]; then BW="$DIST/Mistria-Together-Beta-Windows" BL="$DIST/Mistria-Together-Beta-Linux"
@@ -70,26 +69,26 @@ if [[ "${1:-}" == --beta || "${1:-}" == --stable ]]; then
   cp "$ROOT"/tools/{art_build.py,art_katalog.json} "$BL/"   # own pictures (AP-37, common.sh build_images)
   cp "$ROOT/native/shim-spike/libmpshim.so" "$ROOT/native/net/libmpnet.so" "$BL/shim/"
   if [[ "$KIND" == beta ]]; then
-    cp "$ROOT"/tools/windows/{Beta.ps1,Beta-Einschalten.bat} "$BW/"; cp "$ROOT/docs/LIESMICH-BETA-WINDOWS.txt" "$BW/LIESMICH.txt"
-    cp "$ROOT/tools/linux/beta.sh" "$BL/"; cp "$ROOT/docs/LIESMICH-BETA-LINUX.txt" "$BL/LIESMICH.txt"
+    cp "$ROOT"/tools/windows/{Beta.ps1,Install-Beta.bat} "$BW/"; cp "$ROOT/docs/README-BETA-WINDOWS.txt" "$BW/README.txt"
+    cp "$ROOT/tools/linux/beta.sh" "$BL/"; cp "$ROOT/docs/README-BETA-LINUX.txt" "$BL/README.txt"
   else   # the same scripts, under the names of the installer
-    cp "$ROOT/tools/windows/Beta.ps1" "$BW/Setup.ps1"; cp "$ROOT/tools/windows/Setup.bat" "$BW/"; cp "$ROOT/docs/LIESMICH-WINDOWS.txt" "$BW/LIESMICH.txt"
-    cp "$ROOT/tools/linux/beta.sh" "$BL/setup.sh"; cp "$ROOT/docs/LIESMICH-LINUX.txt" "$BL/LIESMICH.txt"
+    cp "$ROOT/tools/windows/Beta.ps1" "$BW/Setup.ps1"; cp "$ROOT/tools/windows/Setup.bat" "$BW/"; cp "$ROOT/docs/README-WINDOWS.txt" "$BW/README.txt"
+    cp "$ROOT/tools/linux/beta.sh" "$BL/setup.sh"; cp "$ROOT/docs/README-LINUX.txt" "$BL/README.txt"
   fi
   for d in "$BW" "$BL"; do
     # the packaged mod is the stripped one, and the scripts agree with the channel they were built for
-    [[ "$(cat "$d/CHANNEL")" == "$KIND" ]] && diff -rq "$WORK/Multiplayer" "$d/Multiplayer" >&2 || { echo "Paketinhalt in $d passt nicht zum gestrippten Mod" >&2; exit 1; }
-    "$ROOT/tools/lab-off/gate.sh" "$d/Multiplayer" || { echo "Tor im Paket $d rot" >&2; exit 1; }
+    [[ "$(cat "$d/CHANNEL")" == "$KIND" ]] && diff -rq "$WORK/Multiplayer" "$d/Multiplayer" >&2 || { echo "The package content in $d does not match the stripped mod" >&2; exit 1; }
+    "$ROOT/tools/lab-off/gate.sh" "$d/Multiplayer" || { echo "The gate failed in the package $d" >&2; exit 1; }
     # nothing private in the zips: no home path, no user name, no key file
     # the public GitHub account (update URL in the net part) contains the user name and is allowed
     ! grep -rlaF -e "$HOME" "$d" && [ -z "$(grep -rhaoE "[[:alnum:]_.-]*$(id -un)[[:alnum:]_.-]*" "$d" | grep -vx pbaetz99)" ] \
-      || { echo "Privater Pfad oder Name in $d" >&2; exit 1; }
-    ! find "$d" \( -type l -o -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Symlink oder Schlüsseldatei in $d" >&2; exit 1; }
+      || { echo "Private path or name in $d" >&2; exit 1; }
+    ! find "$d" \( -type l -o -name '*.pem' -o -name '*.key' -o -iname '*key*.bin' -o -name 'update-key*' \) | grep -q . || { echo "Symlink or key file in $d" >&2; exit 1; }
     KEY="${MT_SIGNING_KEY:-}"   # the signing key's content must be in no file (its value is never printed)
-    [[ ! -s "$KEY" ]] || ! grep -rqaF -f "$KEY" "$d" || { echo "Signierschlüssel in $d" >&2; exit 1; }
+    [[ ! -s "$KEY" ]] || ! grep -rqaF -f "$KEY" "$d" || { echo "Signing key in $d" >&2; exit 1; }
     zip_dir "$d"
   done
   (cd "$DIST" && sha256sum "${BW##*/}.zip" "${BL##*/}.zip")
   exit 0
 fi
-echo "Aufruf: tools/package.sh --beta | --stable" >&2; exit 2
+echo "Usage: tools/package.sh --beta | --stable" >&2; exit 2

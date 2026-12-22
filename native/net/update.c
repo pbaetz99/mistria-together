@@ -665,7 +665,7 @@ void mp_update_tick(mp_update *u)
     case MP_UPD_IDLE:
     case MP_UPD_DONE:
         if (!u->env.pub || !u->env.fetch) {
-            u->phase = MP_UPD_DONE;   /* no key or no way to fetch: off (README "Aus/An") */
+            u->phase = MP_UPD_DONE;   /* no key or no way to fetch: off (README "Off/on") */
             return;
         }
         if (u->hold || __atomic_load_n(&u->cancel, __ATOMIC_ACQUIRE) || mp_upd_now(u) < u->next_at)

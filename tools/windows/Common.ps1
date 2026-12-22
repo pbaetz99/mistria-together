@@ -1,12 +1,12 @@
-﻿# Gemeinsame Teile von Setup.ps1 und Uninstall.ps1. Nichts hier schaltet Windows-Schutz ab, ändert die Firewall,
-# Steam-Startoptionen oder etwas außerhalb von HKCU. Registry wird nur gelesen, mit einer Ausnahme: HKCU-Run-Werte, die ein
-# Relay starten, entfernt Remove-OldStartupLinks.
+﻿# Shared parts of Setup.ps1, Uninstall.ps1 and Beta.ps1. Nothing here switches off Windows protection or changes the firewall,
+# Steam launch options or anything outside HKCU. The registry is only read, with one exception: HKCU Run values that start a
+# relay are removed by Remove-OldStartupLinks.
 $ErrorActionPreference = 'Stop'
 
 $SteamAppId = '2142790'
-# Unser geänderter MOMI 0.18.0-mt.1 (Fork von Garethp/Mods-of-Mistria-Installer, GPL-3.0; nötig seit Spiel 1.0.9, siehe
-# docs/THIRD-PARTY.md), Windows-CLI. Hash aus dist/SHA256SUMS des Forks. Ein schon geladener offizieller 0.18.0 hat einen
-# anderen Hash und wird deshalb beim nächsten Setup ersetzt (Get-Momi).
+# Our modified MOMI 0.18.0-mt.1 (fork of Garethp/Mods-of-Mistria-Installer, GPL-3.0; needed since game 1.0.9, see
+# docs/THIRD-PARTY.md), Windows CLI. Hash from dist/SHA256SUMS of the fork. An official 0.18.0 that is already downloaded has
+# another hash and is therefore replaced at the next setup (Get-Momi).
 $MomiAsset  = 'ModsOfMistriaInstaller-cli.exe'
 $MomiUrl    = "https://github.com/pbaetz99/Mods-of-Mistria-Installer/releases/download/v0.18.0-mt.1/$MomiAsset"
 $MomiSha256 = '856a66b7e8f4d044faa4fbb10dd1aabfe323a637a4ddb483ef6e3a0761239b3f'
@@ -57,7 +57,7 @@ function Get-SteamPath {
     return $p
 }
 
-# Spielordner über die Steam-Bibliotheken (libraryfolders.vdf) und das Manifest der App. Steam schreibt beide als UTF-8 ohne BOM.
+# The game folder, through the Steam libraries (libraryfolders.vdf) and the manifest of the app. Steam writes both as UTF-8 without BOM.
 function Find-GameDir($steam) {
     $libs = @($steam)
     $vdf = Join-Path (Join-Path $steam 'steamapps') 'libraryfolders.vdf'
@@ -86,9 +86,9 @@ function Stop-OwnRelay {
         Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
-# Alte, von Hand angelegte Autostart-Einträge auf eine mt-relay*.exe oder MomiMpRelay*.exe (Verknüpfungen im Autostart-Ordner und
-# HKCU-Run-Werte): sonst startet bei der Anmeldung ein zweites, altes Relay neben unserem, oder der Eintrag zeigt nach dem Löschen
-# der alten Exe ins Leere. Gelöscht wird nur der Eintrag, nie das Programm, auf das er zeigt. Vor Remove-RelayFiles aufrufen.
+# Old autostart entries made by hand for an mt-relay*.exe or MomiMpRelay*.exe (shortcuts in the Startup folder and
+# HKCU Run values): otherwise a second, old relay starts next to ours at login, or the entry points to nothing after the old
+# exe is deleted. Only the entry is deleted, never the program it points to. Call before Remove-RelayFiles.
 function Remove-OldStartupLinks {
     $shell = New-Object -ComObject WScript.Shell
     $removed = 0
@@ -120,8 +120,8 @@ function Remove-RelayFiles([string[]]$exes) {
     }
 }
 
-# Sicherungen und halbe Entpackungen des Auto-Updates. In mods\ liest MOMI sie als zweiten Mod "Multiplayer". Setup und
-# Uninstall stellen den Mod selbst vollständig her, die Sicherung wird danach nicht mehr gebraucht.
+# Backups and half-finished unpacking of the auto-update. In mods\ MOMI reads them as a second mod "Multiplayer". Setup and
+# Uninstall put the whole mod in place themselves, so the backup is not needed after that.
 function Remove-ModBackups($game) {
     $mods = Join-Path $game 'mods'
     if (Test-Path -LiteralPath $mods) {
@@ -129,14 +129,14 @@ function Remove-ModBackups($game) {
             Where-Object { $_.Name -like 'Multiplayer.bak-*' -or $_.Name -like '.Multiplayer.new-*' -or $_.Name -eq '.MistriaTogetherExt.new' } |
             ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     }
-    $bak = Join-Path $game 'momi-mp-backup'   # wie UpdateInstaller.BackupDir im Relay
+    $bak = Join-Path $game 'momi-mp-backup'   # like UpdateInstaller.BackupDir in the relay
     if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
 }
 
-# AP-43: ein Mod-Ordner neben unserem (ein Erweiterungspaket wie MistriaTogetherExt) ändert das Spiel nur auf diesem PC; Koop braucht
-# auf beiden PCs dieselben. Ein gelöschter Ordner bleibt im Spiel, bis MOMI wieder läuft (Setup oder Beta einschalten).
-# $own: Ordner, die dieser Schritt selbst einbaut (Setup: MistriaTogetherExt, beide PCs bekommen es aus demselben Paket); Reste eines
-# Mod-Tauschs (.new, .bak) sind keine Mods.
+# AP-43: a mod folder next to ours (an extension package such as MistriaTogetherExt) changes the game on this PC only; co-op needs
+# the same ones on both PCs. A deleted folder stays in the game until MOMI runs again (setup or beta on).
+# $own: folders this step installs itself (setup: MistriaTogetherExt, both PCs get it from the same package); leftovers of a
+# mod swap (.new, .bak) are no mods.
 function Show-ExtraMods($game, [string[]]$own = @()) {
     $mods = Join-Path $game 'mods'
     $extra = @(Get-ChildItem -LiteralPath $mods -Directory -ErrorAction SilentlyContinue |
@@ -147,7 +147,7 @@ function Show-ExtraMods($game, [string[]]$own = @()) {
     Warn 'Your partner needs exactly the same ones, or co-op will not connect. To remove one: delete its folder, then run this again so the game is rebuilt.'
 }
 
-# Die Kennung eines Erweiterungspakets (name in fiddle\mt_ext\paket.toml), sonst ''. Gleiche Regel wie ExtPackage im Relay.
+# The id of an extension package (name in fiddle\mt_ext\paket.toml), else ''. Same rule as ExtPackage in the relay.
 function Get-ExtName($dir) {
     $toml = Get-Content -LiteralPath (Join-Path (Join-Path (Join-Path $dir 'fiddle') 'mt_ext') 'paket.toml') -Raw -ErrorAction SilentlyContinue
     $m = [regex]::Match([string]$toml, '(?m)^\s*name\s*=\s*"([a-z0-9_]{1,32})"')
@@ -160,7 +160,7 @@ function Assert-GameClosed {
     }
 }
 
-# MOMI (Windows-CLI) laden und gegen den festen SHA256 prüfen; ein schon geladenes, passendes bleibt liegen.
+# Download MOMI (Windows CLI) and check it against the fixed SHA256; a matching one that is already there stays.
 function Get-Momi {
     $dir = Join-Path $AppDir 'momi'
     $exe = Join-Path $dir $MomiAsset
@@ -169,7 +169,7 @@ function Get-Momi {
     Note 'Downloading the modified MOMI 0.18.0-mt.1 from GitHub (about 130 MB, this takes a few minutes) ...'
     $part = "$exe.part"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'   # sonst ist Invoke-WebRequest in Windows PowerShell 5.1 sehr langsam
+    $ProgressPreference = 'SilentlyContinue'   # otherwise Invoke-WebRequest is very slow in Windows PowerShell 5.1
     try { Invoke-WebRequest -Uri $MomiUrl -OutFile $part -UseBasicParsing }
     catch {
         Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
@@ -183,8 +183,8 @@ function Get-Momi {
     return $exe
 }
 
-# MOMI ohne Fenster-Eingabe laufen lassen (am Ende wartet es auf eine Taste; mit umgeleiteter Eingabe endet es mit
-# einem harmlosen Fehler wie unter Linux). Gibt den Pfad des Protokolls zurück.
+# Run MOMI without input in a window (at the end it waits for a key; with redirected input it ends with a harmless
+# error, as on Linux). Returns the path of the log.
 function Invoke-Momi($exe) {
     $log = Join-Path $AppDir 'momi-log.txt'
     $in  = Join-Path $AppDir 'momi-in.txt'
@@ -195,7 +195,7 @@ function Invoke-Momi($exe) {
     return $log
 }
 
-# $null = MOMI hat den Mod eingebaut (gleiche Erfolgszeilen wie tools/deploy.sh), sonst der Grund.
+# $null = MOMI installed the mod (same success lines as tools/deploy.sh), else the reason.
 function Test-MomiLog($text, $game, [bool]$withExt = $false) {
     $text = [string]$text
     $m = [regex]::Match($text, 'Guessed Location:\s*(.+)')
@@ -206,25 +206,25 @@ function Test-MomiLog($text, $game, [bool]$withExt = $false) {
     # A game update MOMI's seam catalog does not know (1.0.9 changed the archive layout): fails closed, the game stays vanilla.
     if ($text -match 'seam staging failed|seam target not found in pristine source') { return 'This game version is newer than the installer supports. The game runs normally without co-op; co-op returns with a mod update.' }
     if ($text -notmatch 'compile gate: OK') {
-        # 0xC0000135 (DLL fehlt): dem Spiel fehlt VCRUNTIME140.dll, Steam installiert sie beim ersten Spielstart.
+        # 0xC0000135 (DLL missing): the game lacks VCRUNTIME140.dll, Steam installs it at the first game start.
         if ($text -match '-1073741515|0xC0000135') { return 'The game cannot start on this PC yet because a Windows component is missing. Please start Fields of Mistria once through Steam and close it again, then double-click Setup.bat again.' }
-        # MOMI liest libraryfolders.vdf nicht: Liegt die Steam-Bibliothek nicht an einem üblichen Ort, fehlt die Zeile ganz.
+        # MOMI does not read libraryfolders.vdf: if the Steam library is not in a usual place, the line is missing entirely.
         if (-not $m.Success) { return "MOMI cannot find the game. It only looks in the usual Steam places, but your game is in: $game`n  Please ask for help; README.txt says how." }
         return 'MOMI reports no successful check run (compile gate).'
     }
-    # MOMI lässt einen Mod aus, der sich nicht übersetzen lässt, und schreibt trotzdem "compile gate: OK". Je Mod urteilen:
-    # nur UNSERE Mods zählen, ein ausgelassener fremder Mod ist kein Fehlschlag (Get-MomiForeign nennt ihn).
+    # MOMI skips a mod that does not compile and still writes "compile gate: OK". Judge per mod:
+    # only OUR mods count, a skipped mod of someone else is no failure (Get-MomiForeign names it).
     $skipped = @([regex]::Matches($text, "skipped mod '([^']+)'") | ForEach-Object { $_.Groups[1].Value })
     $installing = @([regex]::Matches($text, '(?m)^\s*Installing (\S+) ') | ForEach-Object { $_.Groups[1].Value })
     if ($skipped.Count -gt 0 -or $installing.Count -gt 0) {
         if (@($skipped | Where-Object { $_ -like 'mistria_together.*' }).Count -gt 0) { return 'MOMI skipped the mod because it does not fit this game version. Please ask for help; a matching update will follow.' }
         if ($installing -cnotcontains 'Multiplayer') { return 'MOMI did not install our mod.' }
         if ($withExt -and ($installing -cnotcontains 'MistriaTogetherExt')) { return 'MOMI did not install the extension package.' }
-        # Die Summe muss trotzdem mindestens einen eingebauten Mod nennen (eine Zeile "Installing" kommt vor dem Schreiben).
+        # The total must still name at least one installed mod (a line "Installing" comes before the writing).
         if ([regex]::Match($text, '(\d+) mod\(s\) installed').Groups[1].Value -notmatch '[1-9]') { return 'MOMI reports no installed mods.' }
         return $null
     }
-    # Keine Zeilen je Mod: die Summen.
+    # No lines per mod: the totals.
     $n = [regex]::Match($text, '(\d+) mod\(s\) installed(?:, (\d+) skipped)?')
     if ($n.Groups[2].Value -match '[1-9]') { return 'MOMI skipped the mod because it does not fit this game version. Please ask for help; a matching update will follow.' }
     if ($n.Groups[1].Value -notmatch '[1-9]') { return 'MOMI reports no installed mods.' }
@@ -232,8 +232,8 @@ function Test-MomiLog($text, $game, [bool]$withExt = $false) {
 }
 
 # Own pictures (AP-37): %LOCALAPPDATA%\MistriaMultiplayer\sprites becomes the second mod mods\MistriaTogetherBilder (art_build.py next
-# to this script, Python 3.11+ like the Baukasten), checked strictly before MOMI. MOMI fails a whole install on one broken mod and leaves
-# the game without any mod (AP-36 Rot 1): if it fails with the pictures, it runs once more without them.
+# to this script, Python 3.11+ like the extension kit), checked strictly before MOMI. MOMI fails a whole install on one broken mod and leaves
+# the game without any mod (AP-36 failure 1): if it fails with the pictures, it runs once more without them.
 function Find-Python {
     foreach ($k in @(@('py', '-3'), @('python'))) {
         try {
@@ -249,7 +249,7 @@ function Find-Python {
 function Build-Images($game) {
     $src = Join-Path $AppDir 'sprites'
     $dest = Join-Path (Join-Path $game 'mods') 'MistriaTogetherBilder'
-    $report = Join-Path $AppDir 'bilder-log.txt'
+    $report = Join-Path $AppDir 'pictures-log.txt'
     $clear = { foreach ($d in @($dest, "$dest.new", "$dest.old")) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } } }
     # AP-38: the checked set is packed for the partner (the net part sends it); a set the partner sent is built in, hers winning
     $mp = Join-Path (Join-Path $env:LOCALAPPDATA 'FieldsOfMistria') 'momi_mp'
@@ -301,9 +301,9 @@ function Invoke-MomiImages($exe, $game, [bool]$withExt = $false) {
     $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
     $why = Test-MomiLog $text $game $withExt
     if ($why -and (Test-Path -LiteralPath $dest)) {
-        Copy-Item -LiteralPath $log -Destination "$log.bilder" -Force -ErrorAction SilentlyContinue
+        Copy-Item -LiteralPath $log -Destination "$log.pictures" -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $dest -Recurse -Force
-        $note = "MOMI failed with your own pictures in, so it ran once more without them (log of the failed run: $log.bilder)."
+        $note = "MOMI failed with your own pictures in, so it ran once more without them (log of the failed run: $log.pictures)."
         $log = Invoke-Momi $exe
         $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
         $why = Test-MomiLog $text $game $withExt
@@ -317,7 +317,7 @@ function Invoke-MomiImages($exe, $game, [bool]$withExt = $false) {
     return @{ log = $log; text = $text; why = $why }
 }
 
-# Fremde Mods (nicht von uns), die MOMI ausgelassen hat: je Kennung ein Eintrag.
+# Mods of others (not ours) that MOMI skipped: one entry per id.
 function Get-MomiForeign($text) {
     @([regex]::Matches([string]$text, "skipped mod '([^']+)'") | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notlike 'mistria_together.*' })
 }

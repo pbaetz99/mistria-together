@@ -23,7 +23,7 @@
 
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
 
-> **Beta only:** Mistria Together is available as the [1.0 beta](docs/Beta.md) (1.0.0-beta10), a pre-release for testing. It works with Fields of Mistria 1.0.9 (15 December 2026). Version 5.5 is outdated, no longer offered and does not work on game 1.0.9. Both players use the beta and the same game version. Back up your saves first.
+> **Beta only:** Mistria Together is available as the [1.0 beta](docs/Beta.md) (1.0.0-beta11), a pre-release for testing. It works with Fields of Mistria 1.0.9 (15 December 2026). Version 5.5 is outdated, no longer offered and does not work on game 1.0.9. Both players use the beta and the same game version. Back up your saves first.
 
 It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
 
@@ -85,14 +85,19 @@ What Mistria Together adds to the base game. Items marked **Beta** are in the [1
 
 ## Beta: Mistria Together 1.0
 
-A **beta of Mistria Together 1.0** (now **1.0.0-beta10**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) and the only version on offer; it does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch: **[Beta guide](docs/Beta.md)**.
+A **beta of Mistria Together 1.0** (now **1.0.0-beta11**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) and the only version on offer; it does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch: **[Beta guide](docs/Beta.md)**.
 
-### New in beta10
+### New in beta11
 
-- Harvesting the same wild patch together gives one yield, not two.
-- A quest scene starts for both of you when your partner already waits there.
+- Private heart scenes no longer overlap when both of you are in the room.
+- If you watched your partner's friendship heart scene, your own copy starts on a later day.
+- No more crash when you take "Go there" while a scene is waiting, or in Elsie's dating tutorial.
+- Jo's cooking class is now played together.
+- Digging up the same spot at the same moment gives one find, not two.
+- Changes in an open chest now reach your partner right away instead of only when you close it.
+- The download is in English: the Windows installer is `Install-Beta.bat`, the read-me in the zips is `README.txt`.
 
-Known problems: about 140 story scenes have not been played with two players in our test lab yet (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC; digging up the same spot at the same moment can still give two finds. The fixes were not yet tried on real PCs. Since beta10 the zip no longer contains a way back to 5.5.
+Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs, and the "Go there" fix and the rule for a watched heart scene were only checked with automatic tests. Since beta10 the zip no longer contains a way back to 5.5.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 
@@ -105,8 +110,8 @@ Only the [beta](docs/Beta.md) is available. Version 5.5 is outdated and no longe
 ### Windows
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click, *Extract all*).
-3. Double-click `Beta-Einschalten.bat`. If Windows asks whether the file may run, choose *Run anyway*.
-4. Start the game through Steam. The title shows *v1.0.0-beta10* and a *Co-op* button.
+3. Double-click `Install-Beta.bat`. If Windows asks whether the file may run, choose *Run anyway*.
+4. Start the game through Steam. The title shows *v1.0.0-beta11* and a *Co-op* button.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
@@ -143,7 +148,7 @@ Not on purpose. The shared farm lives with the host. Progress made alone on the 
 <details>
 <summary><b>The game updated and the mod is gone. What now?</b></summary>
 
-Start the game once with the [beta](docs/Beta.md) switched on; if the mod is still gone, run `Beta-Einschalten.bat` or `bash beta.sh on` again. If the new game version is not supported yet, wait for the next beta.
+Start the game once with the [beta](docs/Beta.md) switched on; if the mod is still gone, run `Install-Beta.bat` or `bash beta.sh on` again. If the new game version is not supported yet, wait for the next beta.
 </details>
 
 <details>

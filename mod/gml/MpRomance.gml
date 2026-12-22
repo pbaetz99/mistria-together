@@ -49,6 +49,8 @@ function mp_rom_fact(_name) {
 function mp_rom_scene(_sc) {
     if (!is_string(_sc)) { return false; }
     if (string_ends_with(_sc, "_proposal") || _sc == "great_bird_0" || _sc == "great_bird_1") { return true; } // the dreams of her spouse's child (MpChildren.gml)
+    // the tutorials of her own date and engagement: their text names her partner (TextboxMenu.gml:127-133 crashes without one)
+    if (_sc == "elsie_dating_tutorial" || _sc == "engagement_tutorial") { return true; }
     var _c = global.mp_rom_scenes;
     if (_c == undefined) {
         if (DATES == undefined || NPC_PROTOTYPES == undefined) { return false; } // before the game data: asked again later

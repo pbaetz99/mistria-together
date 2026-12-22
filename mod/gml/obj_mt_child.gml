@@ -7,7 +7,7 @@ object_create("obj_mt_child", object_reserve("par_interactable"), {
         event_inherit(ObjectEvent.Create);
         mask_index = spr_npc_mask;
         z = 0;
-        self.interactable_mode = InteractableMode.Circle; // like obj_mt_figur: a circle around it, not the small foot mask
+        self.interactable_mode = InteractableMode.Circle; // like obj_mt_figure: a circle around it, not the small foot mask
         self.circle_size = fiddle_get("interaction/npcs").circle_size;
         self.kid = { k: "" };
         self.par = undefined;     // AP-41 the body (mt_kl_par_sync), undefined: the picture

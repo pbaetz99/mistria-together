@@ -1348,7 +1348,7 @@ function mt_on_menu_closed(_ctx) {
 
 function mt_local_missing(_value, _ctx) {
     if (!is_struct(_ctx)) { return undefined; }
-    var _ext = mp_extd_text(_ctx[$ "key"]); // extension door label (MpExtTueren.gml)
+    var _ext = mp_extd_text(_ctx[$ "key"]); // extension door label (MpExtDoors.gml)
     if (_ext != undefined) { return _ext; }
     var _h2l = mt_h2_label(_ctx[$ "key"]); // her house (MpHouse2.gml)
     if (_h2l != undefined) { return _h2l; }

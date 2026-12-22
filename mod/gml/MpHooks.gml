@@ -312,7 +312,7 @@ function mp_hook_install() {
 
 // Pathfinding.gml:112 crashes the game when the Rust map graph has no route. The graph has no link from player_home or the
 // farm to the town (lab 4.5 F1), and it refuses blocked or off-grid cells: a villager sent there made the game stop, on the
-// joiner's screen (S07 rot 1 to 3: "cannot get to their destination", "bad object undefined").
+// joiner's screen (S07 failures 1 to 3: "cannot get to their destination", "bad object undefined").
 // Without a route the villager does not walk (K4, docs/v6-hooks-spike.md): in the room the player stands in it stays where
 // it is (itinerary item start, start, 0; the schedule counts it as arrived, the next schedule step or the host's rows put it
 // right), outside the room it is simply there (item end, end, 0: no instance sees the jump; an item from one place to

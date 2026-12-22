@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-rem Die Ausfuehrungsrichtlinie wird nur fuer diesen einen Aufruf umgangen, nichts bleibt veraendert.
+rem The execution policy is bypassed for this one call only, nothing stays changed.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup.ps1" %*
 echo.
 pause

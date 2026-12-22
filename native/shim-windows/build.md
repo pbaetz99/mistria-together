@@ -1,97 +1,97 @@
-# Bauen der Proxy-DLL (Windows)
+# Building the proxy DLL (Windows)
 
-Quellen: `steam_api64_proxy.c`, `../common/channel.c`, `../net/mp_err.c`, `../net/win/rt_win.c` (plus `fake_steam.c` nur für die
-Labor-Variante). Der Code ist freestanding (kein CRT, keine `windows.h`); er importiert nur KERNEL32-Funktionen aus
-`kernel32_imports.def` (heute 28).
+Sources: `steam_api64_proxy.c`, `../common/channel.c`, `../net/mp_err.c`, `../net/win/rt_win.c` (plus `fake_steam.c` only for the
+lab variant). The code is freestanding (no CRT, no `windows.h`); it imports only KERNEL32 functions from
+`kernel32_imports.def` (28 today).
 
-Alle Wege brauchen zuerst die Exportweiterleitung für die **echte** `steam_api64.dll` des Spiels (das Makefile macht das selbst):
+Every route first needs the export forwarding for the game's **real** `steam_api64.dll` (the Makefile does this itself):
 
 ```sh
-python3 -I gen_def.py <Spielordner>/steam_api64.dll -o steam_api64.def          # normale DLL
-python3 -I gen_def.py steam_api64.def -o steam_api64.lab.def --code-file fake_exports.txt   # Labor-DLL
+python3 -I gen_def.py <game folder>/steam_api64.dll -o steam_api64.def          # normal DLL
+python3 -I gen_def.py steam_api64.def -o steam_api64.lab.def --code-file fake_exports.txt   # lab DLL
 ```
 
-Ohne das Windows-Depot geht zum Üben die Liste der 26 Spiel-Importe als Ersatz (gleiche Namen, aber nicht die
-vollständige Exportliste der DLL; so in P1 offline gebaut):
+Without the Windows depot, the list of the 26 game imports works as a stand-in for practice (same names, but not the
+full export list of the DLL; this is how it was built offline in P1):
 
 ```sh
 grep -v '^#' ../expected-imports.txt | sed 's/^/  /' | (echo EXPORTS; cat) > /tmp/imports26.def
 python3 -I gen_def.py /tmp/imports26.def -o steam_api64.def
 ```
 
-Die Labor-Variante (`MP_FAKE_STEAM`) ersetzt 22 Steam-Funktionen durch Attrappen (die vier Haken des Proxys bleiben seine) und lässt `SteamAPI_InitFlat` nur
-mit `MP_LAB_FAKE_STEAM=1` gelingen. Nie auf einem PC mit echtem Steam einsetzen.
+The lab variant (`MP_FAKE_STEAM`) replaces 22 Steam functions with stand-ins (the proxy's four hooks stay its own) and lets `SteamAPI_InitFlat` succeed only
+with `MP_LAB_FAKE_STEAM=1`. Never use it on a PC with real Steam.
 
-## 0. clang + lld-link über das Makefile (auf diesem PC vorhanden, ohne Freigabe)
+## 0. clang + lld-link through the Makefile (available on this PC, no approval needed)
 
-Der Weg, der gebaut, geprüft und unter Wine gelaufen ist (S10b, 08.12.2026). Freistehend wie das Netzteil (`../net`, `make win`):
-kein CRT, kein `windows.h`; die libc-Teilmenge, der `/GS`-Cookie und die CFG-Haken kommen aus `../net/win/rt_win.c`.
+The route that has been built, checked and run under Wine (S10b, 2026-12-08). Freestanding like the net part (`../net`, `make win`):
+no CRT, no `windows.h`; the libc subset, the `/GS` cookie and the CFG hooks come from `../net/win/rt_win.c`.
 
 ```sh
 cd native/shim-windows
-make                 # build/steam_api64.dll, build/lab/steam_api64.dll, build/measure/steam_api64.dll (Mess-Variante S23b), danach make check
-make check           # Härtung und Importe (../net/win/check_hardening.sh), Exporte (check_exports.sh)
-make test            # check, test_gen_def.py, Harness unter Wine (ohne Wine: gebaut, nicht gelaufen, wird gesagt)
-make DEPOT=<Ordner>  # Ordner mit der echten steam_api64.dll; Vorgabe ~/.cache/mistria-lab/windows-depot
+make                 # build/steam_api64.dll, build/lab/steam_api64.dll, build/measure/steam_api64.dll (measurement variant S23b), then make check
+make check           # hardening and imports (../net/win/check_hardening.sh), exports (check_exports.sh)
+make test            # check, test_gen_def.py, harness under Wine (without Wine: built, not run, and it says so)
+make DEPOT=<folder>  # folder with the real steam_api64.dll; default ~/.cache/mistria-lab/windows-depot
 ```
 
-- Härtung wie das Netzteil (S10a): `-fstack-protector-strong`, `-ftrivial-auto-var-init=zero`, `-Xclang -cfguard`; Linker
-  `/dynamicbase /nxcompat /highentropyva /guard:cf`. `make check` liest sie aus der fertigen DLL (Kennzeichen, Cookie, CFG-Tabellen,
-  CFG-Zeiger in einer schreibgeschützten Sektion) und lässt nur KERNEL32-Funktionen aus `kernel32_imports.def` zu.
-- `check_exports.sh`: `DllMain` ist Einstiegspunkt (sonst bleiben die Sperren uninitialisiert und das Spiel hängt in
-  `SteamAPI_InitFlat`; nie `/noentry`); Code sind genau die vier Haken und `mp_shim_marker`; jeder andere Export leitet auf
-  `steam_api64_orig.<Name>` weiter; alle 26 Namen aus `../expected-imports.txt` sind exportiert; mit Depot: die Namen decken sich mit
-  der echten DLL. Ohne Depot sagt die Ausgabe, dass nur gegen die 26 Importe geprüft wurde (reicht nicht zum Ausliefern).
-- `make test` läuft in `build/t/` (Spielordner-Platzhalter). Auf Windows dieselben Dateien von Hand starten:
+- Hardening like the net part (S10a): `-fstack-protector-strong`, `-ftrivial-auto-var-init=zero`, `-Xclang -cfguard`; linker
+  `/dynamicbase /nxcompat /highentropyva /guard:cf`. `make check` reads it from the finished DLL (flags, cookie, CFG tables,
+  CFG pointers in a read-only section) and allows only KERNEL32 functions from `kernel32_imports.def`.
+- `check_exports.sh`: `DllMain` is the entry point (otherwise the locks stay uninitialized and the game hangs in
+  `SteamAPI_InitFlat`; never `/noentry`); exactly the four hooks and `mp_shim_marker` are code; every other export forwards to
+  `steam_api64_orig.<name>`; all 26 names from `../expected-imports.txt` are exported; with a depot: the names match
+  the real DLL. Without a depot the output says that the check ran only against the 26 imports (not enough to ship).
+- `make test` runs in `build/t/` (game folder placeholder). On Windows, start the same files by hand:
   `FieldsOfMistria.exe real|marker|callbacks|shutdown|rollback|load`, `harness.exe foreign`, `lab\FieldsOfMistria.exe fake`,
-  `measure\harness.exe foreign`, `measure\FieldsOfMistria.exe measure`, `depot\harness.exe forwarders`; Rückgabewert = Zahl der fehlgeschlagenen Prüfungen.
+  `measure\harness.exe foreign`, `measure\FieldsOfMistria.exe measure`, `depot\harness.exe forwarders`; return value = number of failed checks.
 
-## 1. mingw-w64 (ungetestet, Stand vor S10b)
+## 1. mingw-w64 (untested, state before S10b)
 
-Seit S10b braucht der Proxy zusätzlich `../net/mp_err.c`, `../net/win/rt_win.c` (mit `-DDllMain=mp_rt_unused_dllmain`), die Header aus
-`../net/win/include` und die Härtungsschalter aus dem Makefile. Die Zeilen unten und in Abschnitt 2 und 3 sind dafür nicht nachgezogen.
+Since S10b the proxy also needs `../net/mp_err.c`, `../net/win/rt_win.c` (with `-DDllMain=mp_rt_unused_dllmain`), the headers from
+`../net/win/include` and the hardening switches from the Makefile. The lines below and in sections 2 and 3 have not been updated for this.
 
-Installieren (braucht sudo, Freigabe nötig): `sudo pacman -S mingw-w64-gcc` (Arch/CachyOS).
+Install (needs sudo, approval required): `sudo pacman -S mingw-w64-gcc` (Arch/CachyOS).
 
 ```sh
 x86_64-w64-mingw32-gcc -std=c11 -O2 -Wall -Wextra -ffreestanding -fno-builtin -nostdlib -shared \
   -Wl,-e,DllMain -o steam_api64.dll steam_api64_proxy.c ../common/channel.c steam_api64.def -lkernel32
 ```
 
-Die `.def` wird wie eine Objektdatei übergeben. Meldet der Linker den Einstiegspunkt nicht: `-nostdlib` und
-`-Wl,-e,DllMain` weglassen, dann nimmt er das CRT (Datei wird größer, läuft genauso).
-Labor-Variante: `-DMP_FAKE_STEAM`, `fake_steam.c` dazu, `steam_api64.lab.def`.
+The `.def` is passed like an object file. If the linker does not report the entry point: drop `-nostdlib` and
+`-Wl,-e,DllMain`, then it uses the CRT (the file gets bigger, works the same).
+Lab variant: add `-DMP_FAKE_STEAM`, `fake_steam.c` and `steam_api64.lab.def`.
 
-## 2. zig cc (ungetestet, Stand vor S10b)
+## 2. zig cc (untested, state before S10b)
 
-Installieren (Freigabe nötig): `sudo pacman -S zig`.
+Install (approval required): `sudo pacman -S zig`.
 
 ```sh
 zig cc --target=x86_64-windows-gnu -std=c11 -O2 -ffreestanding -fno-builtin -nostdlib -shared \
   -Wl,/entry:DllMain -o steam_api64.dll steam_api64_proxy.c ../common/channel.c steam_api64.def -lkernel32
 ```
 
-Nimmt zig die `.def` so nicht an: `-Wl,/def:steam_api64.def` statt der Dateiangabe. Fällt der Einstieg aus
-(`-nostdlib`): beide Optionen weglassen und das mitgelieferte mingw-CRT benutzen.
+If zig does not accept the `.def` this way: use `-Wl,/def:steam_api64.def` instead of passing the file. If the entry point
+is lost (`-nostdlib`): drop both options and use the bundled mingw CRT.
 
-## 3. GitHub Actions, windows-latest (nicht aktiviert, Stand vor S10b)
+## 3. GitHub Actions, windows-latest (not enabled, state before S10b)
 
-Workflow: `ci/shim-windows.yml`. Zum Aktivieren nach `.github/workflows/shim-windows.yml` kopieren (Push ins
-öffentliche Repo, Freigabe nötig). Er prüft auf Linux Kanal und `gen_def.py` und baut auf Windows mit dem
-vorinstallierten clang/lld nach dem Weg 0. Weil das Runner-Image die Original-DLL nicht hat, liest er die
-**eingecheckte** `steam_api64.def` (nur Exportnamen). Sie muss vorher mit `gen_def.py` aus dem Depot erzeugt
-und committet werden. Ob `lld-link` und `llvm-dlltool` im Image liegen, ist nicht belegt.
-Die Artefakte sind die DLL(s) zum Herunterladen; Release-Anhang erst nach Freigabe.
+Workflow: `ci/shim-windows.yml`. To enable it, copy it to `.github/workflows/shim-windows.yml` (a push to the
+public repo, approval required). On Linux it checks the channel and `gen_def.py`, and on Windows it builds with the
+preinstalled clang/lld following route 0. Because the runner image does not have the original DLL, it reads the
+**checked-in** `steam_api64.def` (export names only). That file must first be generated from the depot with `gen_def.py`
+and committed. Whether `lld-link` and `llvm-dlltool` are in the image is not confirmed.
+The artifacts are the DLL(s) for download; attach them to a release only after approval.
 
-## Welche Freigabe?
+## Which approval?
 
-| Weg | Freigabe nötig | Stand |
+| Route | Approval needed | State |
 |---|---|---|
-| 0 clang + lld-link (Makefile) | keine | gebaut, geprüft, unter Wine und im Proton-Labor gelaufen, nie unter Windows |
-| 1 mingw-w64 | Paketinstallation mit sudo | ungetestet, nicht nachgezogen |
-| 2 zig | Paketinstallation mit sudo | ungetestet, nicht nachgezogen |
-| 3 GitHub Actions | Push ins öffentliche Repo, Workflow einschalten | nicht gelaufen, nicht nachgezogen |
+| 0 clang + lld-link (Makefile) | none | built, checked, run under Wine and in the Proton lab, never under Windows |
+| 1 mingw-w64 | package install with sudo | untested, not updated |
+| 2 zig | package install with sudo | untested, not updated |
+| 3 GitHub Actions | push to the public repo, enable the workflow | not run, not updated |
 
-Empfehlung: Weg 0 weiter benutzen, bis der Proxy im Windows-Test lief. Weg 3 nur für reproduzierbare Release-Builds.
-mingw oder zig lohnen sich erst, wenn die Mod-DLL selbst (Sockets, Threads) CRT braucht; mit llvm-dlltool und
-Handdeklarationen geht aber auch das.
+Recommendation: keep using route 0 until the proxy has run in a Windows test. Use route 3 only for reproducible release builds.
+mingw or zig only pay off once the mod DLL itself (sockets, threads) needs the CRT; with llvm-dlltool and
+hand-written declarations, that works too.

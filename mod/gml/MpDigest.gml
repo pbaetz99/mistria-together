@@ -319,7 +319,7 @@ function mp_dg_compare(_d, _r, _p) {
 }
 
 // ---------------------------------------------------------------- AP-51 partial repair
-// User 14.12.2026: "nur die Changes". The joiner names the differing buckets in her state ("dgw": n, b, f), the host echoes n ("dgr"),
+// User 14.12.2026: "only the changes". The joiner names the differing buckets in her state ("dgw": n, b, f), the host echoes n ("dgr"),
 // only then she asks for a copy (mp_request_world_resync(true)): the host's answer to that request is the partial copy n, built from his
 // keys of those buckets (mp_dg_part_plan, MpWorld.gml mp_world_serialize_part). No new message on the wire: the same request, the same files.
 

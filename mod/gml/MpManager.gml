@@ -514,14 +514,16 @@ function mp_write_state() {
 // On the end-of-day screen there is no player object; the partner still needs to see that we sleep.
 function mp_write_sleep_state() {
     var _bond = global.mp_bond;
-    var _sig = mp_sig_of(["sleep", mp_asleep(), mp_eod_reached(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, mt_lobby_run_sig()]);
+    var _sig = mp_sig_of(["sleep", mp_asleep(), mp_eod_reached(), mp_scene_id(), _bond.b, _bond.wd, _bond.v, _bond.pn, global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, mt_lobby_run_sig()]);
     if mp_out_due(_sig) < 0 { return; }
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
         _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.snd = undefined; _s.anp = undefined;
         mp_out_fill(_s);
-        _s.cs = "";  // no scene runs on the end-of-day screen; a stale id would pair or gate the partner
+        // No scene on the end-of-day screen (a stale id would pair or gate the partner); a scene that changes room keeps its id: for a moment
+        // there is no player object (lab fixrep eiland_eight_hearts: cs "" let the host start his copy of her private scene)
+        _s.cs = (mp_asleep() || mp_scene_catchup_active()) ? "" : mp_scene_id();
         _s.lb = mt_lobby_run_block();
         _s.pet = undefined;
         mp_out_commit(_s, _sig);
@@ -771,7 +773,7 @@ function mp_update_ghost(state) {
     if ghost == undefined { return; }
 
     ghost.mp_last_update = 0;
-    ghost.visible = same_location && (!paired || ghost.mp_pair_off != undefined || mp_wsc_follow(mp_wsc_on(), global.mp_wsc.si) != undefined); // the spouse's spot in the players' wedding
+    ghost.visible = same_location && !mp_scene_private(_cs) && (!paired || ghost.mp_pair_off != undefined || mp_wsc_follow(mp_wsc_on(), global.mp_wsc.si) != undefined); // the spouse's spot in the players' wedding; none in a private heart scene
     ghost.mp_pair = paired ? (mp_is_host() ? MP_PAIR_DX : -MP_PAIR_DX) : undefined;
     mp_ghost_pref(ghost, paired ? (mp_st_cue_spot_now() ?? mp_st_spot_here(_cs, mp_is_host())) : undefined); // a cue's spot, else the table's (MpSceneTogether.gml)
 

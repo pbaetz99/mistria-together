@@ -9,7 +9,7 @@
 //     bild_zu, bild_offen, text_zu, beschriftung   with bild_zu the door has a body: that sprite while shut, bild_offen while open, text_zu is the notice when she uses it
 //                    shut, beschriftung its interaction label. Without bild_zu the door is only a way through (a house door whose frame is in the map).
 //   A door exists only while the extension is on and, with a partner, both games carry the same extension (mp_extd_compat). The way through exists only while open.
-#macro obj_mp_tuer object("obj_mp_tuer")
+#macro obj_mp_door object("obj_mp_door")
 #macro MP_EXTT_LABEL "misc_local/mt_ext_door"
 
 global.mp_extt = global[$ "mp_extt"] ?? { loc: -2, ids: [], tr: {}, pt: {}, arrived: false, err: [], hooked: false, dead: {} };
@@ -68,7 +68,7 @@ function mp_extt_pt(_id) {
 }
 
 function mp_extt_gate(_id) {
-    for (var _i = 0; _i < instance_number(obj_mp_tuer); _i++) { var _o = instance_find(obj_mp_tuer, _i); if _o.door == _id { return _o; } }
+    for (var _i = 0; _i < instance_number(obj_mp_door); _i++) { var _o = instance_find(obj_mp_door, _i); if _o.door == _id { return _o; } }
     return undefined;
 }
 
@@ -99,7 +99,7 @@ function mp_extt_door(_id, _d) {
     var _tr = _x.tr[$ _id], _have_tr = _tr != undefined && instance_exists(_tr);
     if _d[$ "bild_zu"] != undefined {
         var _g = mp_extt_gate(_id);
-        if _vis && _g == undefined { var _p = mp_extt_pt(_id); _g = instance_create_layer(_p.x, _p.y, "Instances", obj_mp_tuer); _g.door = _id; mp_extt_log("gate " + _id + " placed " + string(_p.x) + "," + string(_p.y)); }
+        if _vis && _g == undefined { var _p = mp_extt_pt(_id); _g = instance_create_layer(_p.x, _p.y, "Instances", obj_mp_door); _g.door = _id; mp_extt_log("gate " + _id + " placed " + string(_p.x) + "," + string(_p.y)); }
         if !_vis && _g != undefined { instance_destroy(_g); _g = undefined; }
         if _g == undefined { if _have_tr { instance_destroy(_tr); } return; }
         var _want = mp_exfg_asset(string(_open ? (_d[$ "bild_offen"] ?? _d.bild_zu) : _d.bild_zu));

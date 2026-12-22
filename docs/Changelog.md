@@ -4,6 +4,22 @@
 
 Older versions are no longer offered for download: only the latest 1.0 beta is available (see [Beta](Beta.md)). The entries for 5.5 stay as history. What changed in each version, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta11 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta11. See [Beta](Beta.md).
+
+- Private heart scenes no longer overlap when both of you are in the room: one plays, the other waits, then gets their own.
+- If you watched your partner's friendship heart scene, your own copy starts on a later day, not right after it.
+- The game no longer crashes when you take "Go there" while a scene is waiting.
+- The joining player no longer crashes in Elsie's dating tutorial. The dating and engagement tutorials play only for the player whose romance it is.
+- Jo's cooking class is now played together.
+- Digging up the same spot at the same moment gives one find, not two.
+- Changes in an open chest now reach your partner right away instead of only when you close it.
+- The short stop when the joining player's chests are saved happens behind a dark screen or an open menu.
+- The download is in English: the Windows installer is `Install-Beta.bat` (before: `Beta-Einschalten.bat`), the read-me in the zips is `README.txt` (before: `LIESMICH.txt`).
+
+Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs, and the "Go there" fix and the rule for a watched heart scene were only checked with automatic tests.
+
 ## 1.0.0-beta10 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta10. See [Beta](Beta.md).

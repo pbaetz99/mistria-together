@@ -29,10 +29,10 @@ ld_writable() { # a write, not test -w: the container's sh may check only mode b
 swap_in() { # source -> target folder: copied beside, then swapped
   rm -rf "$2.new" && cp -a "$1" "$2.new" && rm -rf "$2" && mv "$2.new" "$2"
 }
-momi() { # MOMI with the mods that are now in place; without the pictures mod once more if it failed with it (AP-36 Rot 1)
+momi() { # MOMI with the mods that are now in place; without the pictures mod once more if it failed with it (AP-36 failure 1)
   momi_once && return 0
   [ -n "${MT_IMG_DEST:-}" ] && [ -d "$MT_IMG_DEST" ] || return 1
-  rm -rf "$MT_IMG_DEST"; cp -f "$U/momi-log.txt" "$U/momi-log-bilder.txt"; log "MOMI failed with the pictures mod; once more without it"
+  rm -rf "$MT_IMG_DEST"; cp -f "$U/momi-log.txt" "$U/momi-log-pictures.txt"; log "MOMI failed with the pictures mod; once more without it"
   momi_once
 }
 momi_once() { # MOMI with the mod that is now in MT_MOD_DEST; 0: it built our mod into the game
@@ -63,16 +63,16 @@ mkdir -p "$U" || exit 1
 # names the set tried (art_rx.sha of the net part), written first: a set that breaks the build is never tried again, and the mod
 # promises nothing for it (MpLooks.gml). A set that fails costs only itself: her own pictures are built again without it.
 A=$MP/art_rx.zip
-art() { timeout 120 python3 -I "$MT_ART_BUILD" "$MT_IMG_SRC" "$MT_IMG_DEST" --game "$MT_GAME" --pack "$MP/art_set.zip" "$@" >>"$U/bilder-log.txt" 2>&1; }
+art() { timeout 120 python3 -I "$MT_ART_BUILD" "$MT_IMG_SRC" "$MT_IMG_DEST" --game "$MT_GAME" --pack "$MP/art_set.zip" "$@" >>"$U/pictures-log.txt" 2>&1; }
 if [ -f "$A" ] && [ ! -L "$A" ] && [ "$A" -nt "$MP/art_rx.built" ] && [ ! -f "$U/installing" ] && [ ! -f "$U/staged.json" ]; then
   cat "$MP/art_rx.sha" >"$MP/art_rx.built" 2>/dev/null || : >"$MP/art_rx.built"
-  : >"$U/bilder-log.txt"
+  : >"$U/pictures-log.txt"
   if [ -z "${MT_ART_BUILD:-}" ] || [ ! -f "$MT_ART_BUILD" ] || [ ! -f "$MT_MOD_DEST/gml/MpLooks.gml" ]; then
     : >"$MP/art_rx.setup"; log "pictures: the partner's set waits for the setup to run once more"   # the mod says so (MpLooks.gml)
-  elif art --received "$A" && ! grep -q '^LEFT OUT received set refused' "$U/bilder-log.txt" && momi_once; then
+  elif art --received "$A" && ! grep -q '^LEFT OUT received set refused' "$U/pictures-log.txt" && momi_once; then
     log "pictures: the partner's set is built in"
   else
-    log "pictures: the partner's set could not be used (bilder-log.txt); her own pictures only"
+    log "pictures: the partner's set could not be used (pictures-log.txt); her own pictures only"
     art || rm -rf "$MT_IMG_DEST" "$MT_IMG_DEST.new" "$MT_IMG_DEST.old"
     momi || log "pictures: MOMI failed even without the pictures mod: run the setup"
   fi
