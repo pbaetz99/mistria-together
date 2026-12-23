@@ -118,9 +118,9 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - Festivals together are not in the beta yet.
 - On the wedding day some farm entries can differ between the two screens until the next day.
 - If both players pick the same crop at the same moment, the yield can very rarely come twice.
-- Do not finish two farm buildings in the very same moment. The joining player's building and its material are then gone the next day.
+- Finish farm buildings only while you are connected, and one after the other. If both players finish one in the very same moment or while the connection is down, the joining player's building and its material are gone.
+- If the joining player finishes a building while the connection is down, the host can be stuck on "Waiting for partner" after reconnecting. Restart the joining player's game; building and chest contents stay.
 - If the connection drops while both have goods in the shipping bin and you both sleep apart, those goods are paid twice.
-- 13 quests, among them the four festivals, are not yet proven with two players in our test lab. If a scene hangs, tell us its name.
 - When your child is born, a click next to the naming window closes it without a name and the scene never ends. Always click inside the window and type a name.
 - Goods the joining player puts in the shipping bin after the host went to sleep are sold one night later. Nothing is lost.
 - In one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player.
