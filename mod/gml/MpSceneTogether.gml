@@ -15,6 +15,7 @@
 
 #macro MP_ST_SPOT_MAX      48   // px from Ari, at most
 #macro MP_ST_OWN_CHAIR     4    // px: a chair this close to Ari is her own
+#macro MP_ST_BY_NEAR       12   // px: Ari this close to a station of the table (by) is there
 #macro MP_ST_GESTURE_MIN   30
 #macro MP_ST_GESTURE_MAX   300
 #macro MP_ST_GESTURE_DEF   90   // frames a gesture holds
@@ -32,6 +33,7 @@
 #macro MP_ST_SAY_EDGE_X    64   // px her bubble's centre keeps from the view's side
 #macro MP_ST_SAY_EDGE_Y    12   // px from the view's top
 #macro MP_ST_SAY_LOW       56   // px below the view's centre at most: above the game's text box
+#macro MP_ST_HINT_FRAMES   300  // the choice hint is on screen this long (hud_menus.toml info_toasts: 240 and 30 in, 30 out)
 #macro MP_ST_KEY_PREFIX    "misc_local/mp_st/"
 #macro MP_ST_PAIR_KEY      "pair_both"   // "{} and {}": [Ari] and the partner
 #macro MP_ST_WEDDING       "Cutscenes/Heart Events/Wedding/"   // the players' wedding has texts of its own (MpWeddingScene.gml)
@@ -54,8 +56,9 @@ function mp_st_xy(_e, _k, _seat, _fixed, _host) {
 }
 
 // The table's spot for scene _sc in location _loc (location_id_to_string): { x, y, seat, f (cardinal or undefined), alt (the
-// fallback spot or undefined), seats (the location's chairs [[x, y], ...] in room px, or undefined) }, or undefined = the
-// default side. On the mirrored spot (the joiner) she looks the way the tool worked out from there (face_mirror), if any.
+// fallback spot or undefined), seats (the location's chairs [[x, y, facing, table], ...] in room px, or undefined), by (her spots
+// while Ari stands at a station of the room, mp_st_by, or undefined) }, or undefined = the default side. On the mirrored spot
+// (the joiner) she looks the way the tool worked out from there (face_mirror), if any.
 function mp_st_spot(_tbl, _sc, _loc, _host) {
     var _s = is_struct(_tbl) ? _tbl[$ _sc] : undefined;
     var _e = is_struct(_s) ? _s[$ _loc] : undefined;
@@ -66,21 +69,86 @@ function mp_st_spot(_tbl, _sc, _loc, _host) {
     _p.alt = mp_st_xy(_e, "alt", "alt_seat", "alt_fixed", _host);
     var _ch = is_struct(_tbl[$ "_seats"]) ? _tbl._seats[$ _loc] : undefined;
     _p.seats = is_array(_ch) ? _ch : undefined;
+    _p.by = mp_st_by(_e[$ "by"], _p.alt, _host);
     return _p;
 }
 
-// The nearest chair of _seats (Manhattan, as tools/scene_spots.py) beside Ari at _ax, _ay: not her own, at most MP_ST_SPOT_MAX
-// away, nobody on it (_busy(x, y)). { x, y, seat: true } from Ari, or undefined.
+// The table's stations _by ([{ ari = [x, y] in room px, at, fixed, over, face }]) as [{ ax, ay, spot }], each with the entry's fallback
+// _alt; broken ones are left out, undefined = none.
+function mp_st_by(_by, _alt, _host) {
+    var _out = [];
+    for (var _i = 0; is_array(_by) && _i < array_length(_by); _i++) {
+        var _b = _by[_i];
+        var _a = is_struct(_b) ? _b[$ "ari"] : undefined;
+        if !is_array(_a) || array_length(_a) != 2 || !mt_is_number(_a[0]) || !mt_is_number(_a[1]) { continue; }
+        var _s = mp_st_xy(_b, "at", "seat", "fixed", _host);
+        if _s == undefined { continue; }
+        _s.f = mp_st_cardinal(_b[$ "face"]);
+        _s.alt = _alt;
+        _s.over = _b[$ "over"] == true;
+        array_push(_out, { ax: _a[0], ay: _a[1], spot: _s });
+    }
+    return (array_length(_out) == 0) ? undefined : _out;
+}
+
+// The spot of _pref that counts with Ari at _ax, _ay on her way to _gx, _gy (standing: the same place): her nearest station's
+// within MP_ST_BY_NEAR, else _pref itself. A station she only walks past does not count: her way ends there too, or its spot
+// is the one that counted last (_now: she is just leaving it).
+function mp_st_spot_by(_pref, _ax, _ay, _gx, _gy, _now) {
+    var _by = (_pref == undefined) ? undefined : _pref[$ "by"];
+    if _by == undefined { return _pref; }
+    var _best = _pref, _bd = MP_ST_BY_NEAR;
+    for (var _i = 0; _i < array_length(_by); _i++) {
+        var _b = _by[_i];
+        var _d = point_distance(_ax, _ay, _b.ax, _b.ay);
+        if _d <= _bd && (_b.spot == _now || point_distance(_gx, _gy, _b.ax, _b.ay) <= MP_ST_BY_NEAR) { _best = _b.spot; _bd = _d; }
+    }
+    return _best;
+}
+
+// Her offset [x, y] from Ari this frame: spot _po, but with stations in the table she walks over from the last one (_g.mp_pair_gl)
+// instead of jumping (shortcut: a straight line, also past Ari; no path around her).
+function mp_st_glide(_g, _po) {
+    var _pf = _g[$ "mp_pair_pref"];
+    var _gl = (_pf == undefined || _pf[$ "by"] == undefined || _po[$ "seat"] == true) ? undefined : _g[$ "mp_pair_gl"];
+    _g.mp_pair_gl = (_gl == undefined) ? [_po.x, _po.y] : mp_st_walk_step(_gl[0], _gl[1], _po.x, _po.y, MP_ST_WALK_SPD);
+    return _g.mp_pair_gl;
+}
+
+// Her depth in a shared scene: her own _own, but before the black of a vision (_black, FIRE_SEAL_BLACK_OVERLAY_DEPTH) as soon as the
+// scene draws Ari (_ari, undefined = not paired) there; _front: she stands before Ari.
+function mp_st_ghost_depth(_own, _ari, _front, _black) {
+    if _ari == undefined || _ari > _black { return _own; }
+    return min(_ari + (_front ? -1 : 1), _black - 1);
+}
+
+// The table of Ari's own chair among _seats, or undefined: she sits on none of them.
+function mp_st_own_table(_seats, _ax, _ay) {
+    for (var _i = 0; _i < array_length(_seats); _i++) {
+        var _c = _seats[_i];
+        if is_array(_c) && array_length(_c) > 3 && abs(_c[0] - _ax) <= MP_ST_OWN_CHAIR && abs(_c[1] - _ay) <= MP_ST_OWN_CHAIR { return _c[3]; }
+    }
+    return undefined;
+}
+
+// The nearest chair of _seats (Manhattan, as tools/scene_spots.py) beside Ari at _ax, _ay: at her own table if she sits at one, not
+// her own, at most MP_ST_SPOT_MAX away, nobody on it (_busy(x, y)). { x, y, seat: true, f (its facing) } from Ari, or undefined.
 function mp_st_seat_near(_seats, _ax, _ay, _busy) {
     if !is_array(_seats) { return undefined; }
     var _best = undefined, _bd = 0;
+    var _own = mp_st_own_table(_seats, _ax, _ay);
     for (var _i = 0; _i < array_length(_seats); _i++) {
         var _c = _seats[_i];
-        if !is_array(_c) || array_length(_c) != 2 || !mt_is_number(_c[0]) || !mt_is_number(_c[1]) { continue; }
+        if !is_array(_c) || array_length(_c) < 2 || !mt_is_number(_c[0]) || !mt_is_number(_c[1]) { continue; }
+        if _own != undefined && (array_length(_c) < 4 || _c[3] != _own) { continue; }
         var _dx = _c[0] - _ax, _dy = _c[1] - _ay;
         if (abs(_dx) <= MP_ST_OWN_CHAIR && abs(_dy) <= MP_ST_OWN_CHAIR) || abs(_dx) > MP_ST_SPOT_MAX || abs(_dy) > MP_ST_SPOT_MAX { continue; }
         var _d = abs(_dx) + abs(_dy);
-        if (_best == undefined || _d < _bd) && !_busy(_c[0], _c[1]) { _best = { x: _dx, y: _dy, seat: true }; _bd = _d; }
+        if (_best == undefined || _d < _bd) && !_busy(_c[0], _c[1]) {
+            _best = { x: _dx, y: _dy, seat: true };
+            if array_length(_c) > 2 { _best.f = _c[2]; }
+            _bd = _d;
+        }
     }
     return _best;
 }
@@ -91,10 +159,10 @@ function mp_st_face_now(_spot, _anim) {
     return _spot[$ "f"];
 }
 
-// Her pose for Ari's _anim at offset _off: on a chair she sits with Ari, elsewhere she stands while Ari sits; else Ari's.
+// Her pose for Ari's _anim at offset _off: on a chair she sits, elsewhere she stands while Ari sits; else Ari's.
 function mp_st_pose(_off, _anim) {
-    if _anim != AnimationName.Sit { return _anim; }
-    return (_off != undefined && _off[$ "seat"] == true) ? _anim : AnimationName.Idle;
+    if _off != undefined && _off[$ "seat"] == true { return AnimationName.Sit; }
+    return (_anim == AnimationName.Sit) ? AnimationName.Idle : _anim;
 }
 
 // The ghost's cardinal (0 east, 1 north, 2 west, 3 south) for a facing name, or undefined.
@@ -221,7 +289,16 @@ function mp_st_has_text(_table, _lang, _key) {
 
 function mp_st_same_spot(_a, _b) {
     if _a == undefined || _b == undefined { return _a == _b; }
-    return _a.x == _b.x && _a.y == _b.y && _a.seat == _b.seat && _a[$ "f"] == _b[$ "f"] && _a[$ "walk"] == _b[$ "walk"] && mp_st_same_spot(_a[$ "alt"], _b[$ "alt"]);
+    return _a.x == _b.x && _a.y == _b.y && _a.seat == _b.seat && _a[$ "f"] == _b[$ "f"] && _a[$ "walk"] == _b[$ "walk"] && mp_st_same_spot(_a[$ "alt"], _b[$ "alt"]) && mp_st_same_by(_a[$ "by"], _b[$ "by"]);
+}
+
+function mp_st_same_by(_a, _b) {
+    if _a == undefined || _b == undefined { return _a == _b; }
+    if array_length(_a) != array_length(_b) { return false; }
+    for (var _i = 0; _i < array_length(_a); _i++) {
+        if _a[_i].ax != _b[_i].ax || _a[_i].ay != _b[_i].ay || !mp_st_same_spot(_a[_i].spot, _b[_i].spot) { return false; }
+    }
+    return true;
 }
 
 // A name never carries markup into the text box.
@@ -561,7 +638,8 @@ function mp_st_free(_tb) {
 }
 
 // The partner started this scene and we are in it too: our boxes with answers do not take our click, the answer comes from her
-// (mp_scene_drain_adv still applies it). Every frame from mp_scene_lockstep_tick; says once who is choosing.
+// (mp_scene_drain_adv still applies it). Every frame from mp_scene_lockstep_tick; says once a question who is choosing, never two
+// hints at a time. Only while we hold the box: her answer opens it, but it still asks for a frame when the next line is current.
 function mp_st_choice_tick(_sc) {
     var _st = global.mp_scene;
     var _tb = ANCHOR.get_menu(Menu.Textbox);
@@ -571,8 +649,9 @@ function mp_st_choice_tick(_sc) {
     var _toast = ANCHOR.get_menu(Menu.InfoToasts) != undefined;
     if !mp_st_choice_locked(_st.own, global[$ "mp_partner"], _sc) || mp_scene_partner() == undefined { mp_st_unlock(_tb); return; }
     if !_tb.interacted { _tb.interacted = true; _tb.mp_locked = true; }
-    if _toast && _st.ask_told != _st.n {
+    if _toast && _tb[$ "mp_locked"] == true && _st.ask_told != _st.n && _st.f - _st.ask_f >= MP_ST_HINT_FRAMES {
         _st.ask_told = _st.n;
+        _st.ask_f = _st.f;
         create_notification(ANCHOR.wrap_for_local(mt_tr("scene_choice_wait", [mt_partner_name()])), MP_SCENE_TOAST_DUCK);
     }
 }

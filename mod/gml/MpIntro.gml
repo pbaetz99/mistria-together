@@ -39,13 +39,13 @@ function mp_scene_heart_own(_sc) {
 
 // Played by one player alone: the list, and her own heart scenes except the friendship ones the partner watches (MpWorld.gml).
 function mp_scene_solo(_sc) {
-    var _solo = array_contains(MP_SOLO_SCENES, _sc) || (mp_scene_heart_own(_sc) && !mp_scene_friend_heart(_sc));
-    return mp_wsc_solo(_solo, _sc, _sc == "wedding" && (mp_wsc_on() || global.mp_wsc.want != -1)); // MpWeddingScene.gml: let start or running
+    return array_contains(MP_SOLO_SCENES, _sc) || mp_scene_private(_sc);
 }
 
-// A heart scene one player sees alone: own hearts, not a friendship one (8 and 10 hearts; user 21.12.2026, MpWorld.gml).
+// A heart scene one player sees alone: own hearts, not a friendship one (8 and 10 hearts; user 21.12.2026, MpWorld.gml), and never the
+// players' own wedding, let start or running (MpWeddingScene.gml): it runs on both.
 function mp_scene_private(_sc) {
-    return is_string(_sc) && _sc != "" && mp_scene_heart_own(_sc) && !mp_scene_friend_heart(_sc);
+    return is_string(_sc) && _sc != "" && mp_wsc_solo(mp_scene_heart_own(_sc) && !mp_scene_friend_heart(_sc), _sc, mp_wsc_on() || global.mp_wsc.want != -1);
 }
 
 // The partner's scene _psc has _sc's villager: the same scene, or a heart scene of the same villager (<npc>_<n>_hearts).
@@ -84,7 +84,7 @@ function mp_scene_new_state() {
         wait: "", wait_loc: -1,
         solo: "", solo_loc: -1, // "Play alone" chosen by the waiting player (MpSceneTp.gml): this scene, this room, starts for her alone
         in_req: false,
-        both: false, both_f: 0, own: undefined, gest: undefined, ask_told: -1, // MpSceneTogether.gml: runs on both, she started it (true) or the partner did (false), her gesture
+        both: false, both_f: 0, own: undefined, gest: undefined, ask_told: -1, ask_f: -9999, // MpSceneTogether.gml: runs on both, she started it (true) or the partner did (false), her gesture, the last choice hint (line, frame)
         cue_sc: undefined, cue_seen: undefined, cue_at: undefined, cue_npc: undefined, say: undefined, cue_now: false, // MpSceneTogether.gml cue player
         go: undefined,
         watch: undefined, watching: false, // the partner's friendship heart scene we watch: our hearts at its start; in its clean-up (MpSceneCatchup.gml)
@@ -196,7 +196,7 @@ function mp_scene_request(_scene) {
     if _scene == "wedding" { // the players' wedding or the short ceremony (MpWeddingScene.gml)
         var _wgo = true;
         try { _wgo = mp_wsc_request(); } catch (_e) { mp_prog_err("wedding_req", _e); }
-        if !_wgo { return false; }
+        if !_wgo { mp_scene_due_drop(_scene); return false; } // a due one (Beta 11 saves) would be asked for every second for good
     }
     // MpRomance.gml; a quest area is held, not asked each frame. A due copy leaves the queue unmarked (one hint, not one per poll; lab
     // fixrep 22.12.2026): the partner's romance from her 8-heart scene took the villager, the scene may come again once it ends.
@@ -266,13 +266,16 @@ function mp_scene_gate(_sc) {
     if mt_role() == "off" || MIST.is_running() || !instance_exists(obj_ari) { return ""; } // running: queued chain, both have it
     var _fw = mt_fest_gate(_sc); // festivals (MpFest.gml): a placement waits for the verdict, the judging scene is the turn-in
     if _fw != "" { return _fw; }
+    var _c = CUTSCENES.get(_sc);
+    // dreams: the night starts with both in bed, each game plays its own. Before the private gate: her dream of a child (great_bird_0/1)
+    // settled there, became due and came by day (lab fix12 22.12.2026).
+    if _c != undefined && _c.when_sleeping { return ""; }
     if mp_scene_private(_sc) { return mp_scene_private_gate(_sc); }
     if array_contains(MP_LOCAL_SCENES, _sc) || mp_scene_solo(_sc) || array_contains(MP_OWN_SCENES, _sc) { return ""; }
-    var _c = CUTSCENES.get(_sc);
-    if _c == undefined || _c.when_sleeping { return ""; } // dreams: the night starts with both in bed, each game plays its own
+    if _c == undefined { return ""; }
     // A festival result or festival date: every player has an own one, spawned by hand and never again
-    // (Festivals.gml:222-250). With a quest area it is a story scene (repair_haydens_barn_pt_1) and waits.
-    if _c.trigger != undefined && _c.trigger.manually_activated && mp_scene_quest_hit(_sc) == undefined { return ""; }
+    // (Festivals.gml:222-250). With a quest area it is a story scene (repair_haydens_barn_pt_1) and waits. So does an owed heart scene, its quest over.
+    if _c.trigger != undefined && _c.trigger.manually_activated && mp_scene_quest_hit(_sc) == undefined && !mp_scene_friend_heart(_sc) { return ""; }
     // The mine is shared since AP-18 (both on one floor): a story scene waits like anywhere else. Per player only while the mine is not shared (asleep, other day).
     if ARI.end_of_day_status != undefined || (CURRENT_LOCATION_ID == LocationId.Dungeon && mt_mine_local()) { return ""; }
     // Played here already: a late quest check or a stale trigger must not start it again. The game's quest check
@@ -446,6 +449,18 @@ function mp_intro_on_go(_ev) {
     global.mp_scene.go = { sc: _ev.sc, loc: _ev[$ "loc"], run: _ev[$ "run"], mf: _ev[$ "mf"], q: _ev[$ "q"], fresh: _ev[$ "fresh"] == true && !mp_is_host(), t: MP_SCENE_GO_FRAMES, pin: false };
 }
 
+// Both started _sc at once: each gate said "go" before the other start ("sgo") arrived, so both owned it (lab scenes2g 22.12.2026,
+// eiland_six_hearts). The host's word: the joiner's running copy becomes the watched one, as if his start had come first. Nothing waits
+// for this: without his start (lost link, he left) hers stays hers. A copy of hers that has run longer is no crossing.
+// Her own heart scene comes another day (mp_scene_owed_poll).
+function mp_scene_start_crossed(_sc) {
+    var _st = global.mp_scene;
+    if mp_is_host() || _st.own != true || _st.f - _st.both_f > MP_HEART_SETTLE_FRAMES { return; }
+    _st.own = false;
+    _st.watch = mp_scene_watching(_sc) ? mp_scene_hearts_now() : undefined;
+    show_debug_message("[MT] scene " + _sc + " started on both sides at once: the partner's");
+}
+
 // The partner started a scene here: start it too, as soon as no menu, talk or room change is in the way.
 function mp_scene_go_tick() {
     var _st = global.mp_scene;
@@ -457,8 +472,9 @@ function mp_scene_go_tick() {
     if _p != undefined && _p[$ "cs"] == _g.sc { _g.pin = true; }
     var _gone = _p == undefined || (_g.pin && _p[$ "cs"] != _g.sc);
     if !mp_scene_blocked() { _g.t -= 1; }
-    if _gone || _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && (CURRENT_LOCATION_ID != _g.loc
-        || (CURRENT_LOCATION_ID == LocationId.Dungeon && !(mt_mine_here() && mt_mine_ev_here(_g, mt_mine_st().run, DUNGEON_RUNNER.current_floor, true))))) { // the mine: same run and floor
+    if (_gone || _g.t <= 0 || mp_scene_id() == _g.sc || (instance_exists(obj_ari) && (CURRENT_LOCATION_ID != _g.loc
+        || (CURRENT_LOCATION_ID == LocationId.Dungeon && !(mt_mine_here() && mt_mine_ev_here(_g, mt_mine_st().run, DUNGEON_RUNNER.current_floor, true)))))) { // the mine: same run and floor
+        if !_gone && mp_scene_id() == _g.sc { mp_scene_start_crossed(_g.sc); }
         show_debug_message("[scene] skip " + _g.sc + " partner start, " + (_gone ? "partner left it" : (_g.t <= 0 ? "timed out" : (mp_scene_id() == _g.sc ? "running here" : "other room"))));
         _st.go = undefined;
         return;
@@ -475,6 +491,11 @@ function mp_scene_go_tick() {
     with obj_cutscene_trigger { if self.cutscene == _g.sc { instance_destroy(); } } // would play it again afterwards
     mp_qhold_release(); // the partner's start replaces our own wait for this scene
     obj_ari.set_idle_simple();
+    // The scene walks her from where she stands; without a way to the partner (beach_secret's islet, lab scenes18 22.12.2026) that walk throws
+    // and she only gets the seen mark: she starts beside the partner, as after "Go there".
+    if mp_scene_partner_in_room(_p) && mp_scene_tp_can_go(_p) && PATHFINDING.calculate_local_path(obj_ari.x, obj_ari.y, _p.x, _p.y, true) == undefined {
+        mp_scene_tp_arrive(_p.x, _p.y);
+    }
     mp_scene_mark_both(true, false);
     mp_scene_start_raw(_g.sc);
     if _st.fail { return; }
@@ -636,6 +657,11 @@ function mp_scene_due_drop(_sc) {
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) { if _l[_i].sc == _sc { array_delete(_l, _i, 1); } }
 }
 
+// Its start threw. An owed heart scene (mp_scene_owed_poll) would be listed again at once: it waits for her next visit instead.
+function mp_scene_due_fail(_d) {
+    if _d[$ "owed"] == true { _d.failed = true; } else { mp_scene_due_drop(_d.sc); }
+}
+
 // The due scene of this room, or undefined.
 function mp_scene_due_here() {
     var _l = global.mp_due_box.l;
@@ -707,6 +733,7 @@ function mp_scene_due_step(_b) {
         return;
     }
     var _gate = (mt_role() == "off") ? "go" : mp_scene_gate(_d.sc);
+    if _gate == "seen" { return; } // watched today (mp_scene_watched_today): another day
     // a private heart scene: only the gate, "Play alone" or scene_wait off must not start it while its villager is in the partner's scene
     if _gate != "go" && !(mp_scene_private(_d.sc) ? _gate == "" : mp_scene_solo_is(_d.sc)) {
         if _gate == "wait" && _b.told != _d.sc { _b.told = _d.sc; mp_scene_wait_toast(); } // once per visit
@@ -717,12 +744,12 @@ function mp_scene_due_step(_b) {
     try { _started = MIST.request_scene(_d.sc); } // through the gate: "go" tells the partner
     catch (_e) {
         // It would throw again every poll and hold the player in a scene that never runs: drop it, undo the half start.
-        mp_scene_due_drop(_d.sc);
+        mp_scene_due_fail(_d);
         mp_scene_start_abort();
         mp_prog_err("scene_due_start", _e);
         return;
     }
-    if global.mp_scene.fail { mp_scene_due_drop(_d.sc); return; } // the start threw inside the wrapper (caught there): it would throw again every poll
+    if global.mp_scene.fail { mp_scene_due_fail(_d); return; } // the start threw inside the wrapper (caught there): it would throw again every poll
     if !_started { return; }
     var _q = is_string(_d.q) ? QUEST_LOG.active.get(_d.q) : undefined;
     if _q != undefined && MIST.arbitrary_quest_to_progress == undefined { MIST.arbitrary_quest_to_progress = _q; }
@@ -786,7 +813,7 @@ function mp_scene_lockstep_tick() {
         if _sc == "" && _st.f - _st.both_f > 5 && _st.both { _st.both = false; _st.own = undefined; _st.gest = undefined; } // the frames cover a start that is still being set up
         return;
     }
-    if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.skipped = false; _st.want_skip = false; _st.pend = []; }
+    if _st.sc != _sc { _st.sc = _sc; _st.line = undefined; _st.n = 0; _st.ask = false; _st.ask_told = -1; _st.skipped = false; _st.want_skip = false; _st.pend = []; }
     if MIST.skip_in_progress {
         if !_st.skipped { _st.skipped = true; mp_emit_event({ k: "iskip", sc: _sc }); }
         return;
@@ -884,6 +911,7 @@ function mp_scene_hold_tick() {
 function mp_scene_hold_begin() {
     var _hp = array_create(NpcId.LEN, 0);
     for (var _i = 0; _i < NpcId.LEN; _i++) { _hp[_i] = NPCS[_i].heart_points; }
+    if mp_progress_state().ready { mp_prog_num_tick("g"); mp_prog_num_tick("r"); } // earned before the scene (the night's renown): unsent once the hold is on
     global.mp_scene.hold = { hp0: _hp, hp: {} };
     show_debug_message("[MT] scene " + mp_scene_id() + " runs on both: shared changes come from the host");
 }

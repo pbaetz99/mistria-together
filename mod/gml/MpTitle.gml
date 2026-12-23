@@ -692,9 +692,11 @@ function mt_title_eod_gate(_was, _zz) {
 }
 
 // World, joiner: frames since loading ended without the host's copy. His end of day restarts the count (he cannot answer; the window
-// "farm didn't arrive" would freeze her day change, lab 16.12.2026).
-function mt_guest_wait_next(_wait, _ok, _join, _host_eod) {
-    return (_ok || !_join || _host_eod) ? 0 : _wait + 1;
+// "farm didn't arrive" would freeze her day change, lab 16.12.2026). _busy: a window or scene of hers holds the copy up (mp_world_tick), the
+// count stands still (lab wedday12: the wedding photo open for over a minute ended in the title).
+function mt_guest_wait_next(_wait, _ok, _join, _host_eod, _busy = false) {
+    if (_ok || !_join || _host_eod) { return 0; }
+    return _busy ? _wait : _wait + 1;
 }
 
 function mt_title_eod_text(_f) {
@@ -770,7 +772,7 @@ function mt_title_choose(_f) {
     }
     _f.stage  = "choosing";
     _f.picked = false;
-    var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str(_f.role == "host" ? "title_joined" : "title_connected")), undefined);
+    var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str(_f.role != "host" ? "title_connected" : (mt_fht_linked(__mt_runtime()[$ "status_data"]) ? "title_joined" : "lobby_hint_alone"))), undefined);
     var _keys  = ["misc_local/continue", "misc_local/new_game", "misc_local/load_game"];
     var _saves = Setup.load_menu_data.count();
     var _hosts = (_f.role == "host") ? array_length(mt_saves_tagged("save_tag_host")) : 0;
@@ -968,7 +970,7 @@ function mt_guest_off_tick() {
     if (_join && mp_partner_connected()) { _rt.guest_seen = true; } // a host who dropped while she loaded is never seen
     var _ok = _copy && _rt[$ "guest_seen"] == true;
     var _ps = global[$ "mp_partner"];
-    _rt.guest_wait = mt_guest_wait_next(_rt[$ "guest_wait"] ?? 0, _ok, _join, mt_host_at_eod(_ps)); // counts from the first frame in the world
+    _rt.guest_wait = mt_guest_wait_next(_rt[$ "guest_wait"] ?? 0, _ok, _join, mt_host_at_eod(_ps), mp_world_game_is_busy()); // counts from the first frame in the world
     var _adopted = global.mp_world_adopted == true && (_copy || _rt[$ "load_backup"] != true);
     if (_ok && _adopted) { mt_guest_keep_wid(); }
     if (mt_guest_stays(_adopted, mt_role(), _ok, _rt.guest_wait) || _rt[$ "guest_out"] == true) { return; }

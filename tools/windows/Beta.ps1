@@ -336,7 +336,8 @@ function Invoke-Status {
     $script:Game = Get-Game
     $script:Dll = Join-Path $script:Game 'steam_api64.dll'
     $script:ModDest = Join-Path (Join-Path $script:Game 'mods') 'Multiplayer'
-    $c = Get-Channel; if (-not $c) { $c = '5.5 (no marker)' }
+    $c = ((Get-Channel) -split ' ')[0]   # not the marker's version: an auto-update leaves it at the setup's, "Mod:" has the installed one
+    if (-not $c) { $c = '5.5 (no marker)' }
     Write-Host "Channel:  $c"
     Write-Host "Game:     $($script:Game)"
     Write-Host "Relay:    autostart $(if (Test-Path -LiteralPath $StartupLink) { 'on' } else { 'off' }), process $(if (Test-RelayRunning) { 'running' } else { 'not running' })"

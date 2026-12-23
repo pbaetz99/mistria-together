@@ -5,12 +5,17 @@
 #macro MP_EV_GRID_KINDS ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk", "cicon"]
 
 // AP-51: after a partial copy only the events of what it replaced come again: grid events of its places (not of a building's inside, which
-// it never carries), slot edits when it carried chests, facts, and the purse when it carried that (_r: { locs, any }). Everything else was
-// applied once and would come twice (a second sale, a second gift).
+// it never carries), facts, and the purse when it carried that (_r: { locs, any }). Everything else was applied once and would come twice (a
+// second sale, a second gift). A slot edit is a difference (mp_chest_slot_race): again only for a chest whose slots are his now, one of its
+// "chests" (_r.got) or an object that is new since (not in _r.had), not for one she kept (review 23.12.2026: 0 instead of 8, 32 instead of 16).
 // AP-52: a section ({ loc, s, w }) replaced only its chunks: a grid event of that place comes again when its cell lies in one of them
 // (shortcut: by the event's cell, an object reaching into a chunk from outside is not counted; the digest asks again if that was wrong).
 function mp_ev_redo_skip(_r, _ev) {
     if array_contains(_r.any, _ev.k) { return false; }
+    if _ev.k == "cslot" {
+        var _n = mp_cslot_home(_ev);
+        return _n == undefined || (array_contains(_r.had, _n) && !array_contains(_r.got, _n));
+    }
     if !array_contains(MP_EV_GRID_KINDS, _ev.k) || _ev[$ "di"] != undefined { return true; }
     if array_contains(_r.locs, _ev[$ "loc"]) { return false; }
     var _sc = _r[$ "sect"] ?? [];
@@ -75,6 +80,7 @@ function mp_sect_rugs(_g, _starts) {
 // Same file, same request, same transfer as the full copy; the farm's ground file is removed when the farm is not in it, so the net part
 // does not send the old one along. Event marks as in the full copy: she replays what came after it onto the places it replaces.
 function mp_world_serialize_part(_t) {
+    mp_chest_scan_open(true); // as mp_world_serialize
     var _tb = get_timer();
     var _pl = _t.plan;
     var _locs = [];
@@ -293,6 +299,7 @@ function mp_world_apply_part(snapshot) {
         show_debug_message("[MT] partial copy " + string(snapshot[$ "part"]) + " dropped: not the one asked for");
         return false;
     }
+    if !mp_local_only() { mp_grid_flush("part"); } // her changes no scan has sent yet (a chest just closed) would go under with what the copy replaces
     var _t0 = get_timer();
     var _tp = _t0; // sub-timers wp_*: which step of a partial copy costs (diag reports)
     var _w = _d.want;
@@ -307,6 +314,8 @@ function mp_world_apply_part(snapshot) {
     var _here = GRID != undefined && GRID.dyn_index == undefined && array_contains(_locs, GRID.location_id);
     var _dn = 0;
 
+    var _had = [], _got = []; // the chests she has now, those of them that take his slots (mp_ev_redo_skip)
+    for (var _h = 0; _h < STORAGE_NODES.count(); _h++) { array_push(_had, STORAGE_NODES.get(_h)); }
     var _tib = [];
     try { _tib = mp_collect_turn_in_boxes(_locs); } catch (_te) {}
     var _private = [];
@@ -367,6 +376,7 @@ function mp_world_apply_part(snapshot) {
                 var _his = mp_dg_canon(_ch[_j].i);
                 if _mine != _his { _dn = mp_dg_diff_log(_dn, _ck, string_copy(_his, 1, 300), string_copy(_mine, 1, 300)); }
                 _s.inventory.deserialize(_ch[_j].i);
+                array_push(_got, _s);
             } catch (_ce) { mp_prog_err("part_chest", _ce); }
             break;
         }
@@ -406,8 +416,7 @@ function mp_world_apply_part(snapshot) {
     global.mp_resync_live = false;
     mp_world_reset_baselines();
     global.mp_store_ref = []; // the chest scan takes the new contents as its base (mp_scan_storage), nothing goes back
-    var _redo = { locs: _locs, any: ["p_fc"], sect: _sredo };
-    if array_length(_ch) > 0 { array_push(_redo.any, "cslot"); }
+    var _redo = { locs: _locs, any: ["p_fc"], sect: _sredo, had: _had, got: _got };
     if is_struct(_pg) { array_push(_redo.any, "p_nd", "p_nb"); }
     var _ja = snapshot[$ "joiner_ack"];
     if snapshot[$ "joiner_sess"] != global.mp_ev_session || !is_real(_ja) { _ja = 0; }

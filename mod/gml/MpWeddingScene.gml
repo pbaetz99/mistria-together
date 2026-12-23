@@ -164,6 +164,12 @@ function mp_wsc_date_tick() {
     show_debug_message("[MT] wedding scene: game wedding day " + ((_day == undefined) ? "cleared" : ("set to day " + string(_day))));
 }
 
+function mp_wsc_kind_now() {
+    var _rdy = mp_bond_ready();
+    var _b = _rdy ? global.mp_bond : mp_bond_new();
+    return mp_wsc_kind({ fiance: ARI.fiance() != undefined, role: mt_role(), conn: _rdy && mp_partner_connected(), b: _b.b, wd: _b.wd, day: mp_mar_day_of(CALENDAR.time) });
+}
+
 // The wake-up asks for "wedding" (mp_scene_request, MpIntro.gml). false: not ours to run; the morning goes on as a normal one.
 function mp_wsc_request() {
     if ARI.fiance() != undefined { return true; } // a villager wedding: the game's own
@@ -171,9 +177,7 @@ function mp_wsc_request() {
     var _day = mp_mar_day_of(CALENDAR.time);
     var _k = "err";
     try {
-        var _rdy = mp_bond_ready();
-        var _b = _rdy ? global.mp_bond : mp_bond_new();
-        _k = mp_wsc_kind({ fiance: false, role: mt_role(), conn: _rdy && mp_partner_connected(), b: _b.b, wd: _b.wd, day: _day });
+        _k = mp_wsc_kind_now();
     } catch (_e) { mp_prog_err("wedding_scene", _e); }
     if _k == "go" {
         _w.want = _day;
@@ -216,7 +220,11 @@ function mp_wsc_frame() {
     var _run = mp_scene_id() == "wedding";
     if !_w.on {
         if mp_wsc_want_lost(_w.want, _w.want_f, mp_mar_fc()) { _w.want = -1; show_debug_message("[MT] wedding scene start lost: the short ceremony stays"); }
-        if !_run || _w.want != mp_mar_day_of(CALENDAR.time) { return; }
+        if !_run { return; }
+        if _w.want != mp_mar_day_of(CALENDAR.time) { // not let start here: a save loaded on the wedding morning starts it before the scene gate is on (Taxi.gml:151)
+            if mp_wsc_kind_now() != "go" { return; }
+            mp_scene_mark_both(true, mp_is_host());
+        }
         _w.on = true;
         _w.want = -1;
         show_debug_message("[MT] wedding scene runs");

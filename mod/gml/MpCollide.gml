@@ -62,27 +62,40 @@ function mp_pair_solid_at(_x, _y) {
 }
 
 // A spot { x, y, seat } from the local player at _ax, _ay is free: a chair only while she sits (it is solid in the grid, the
-// seat marker is the place), anything else on free ground; no scene actor in either.
+// seat marker is the place), anything else on free ground unless the table puts her over it (over); no scene actor in either.
 function mp_pair_spot_ok(_ax, _ay, _o, _sit) {
     if mp_pair_actor_at(_ax + _o.x, _ay + _o.y) { return false; }
-    return (_o[$ "seat"] == true) ? _sit : !mp_pair_solid_at(_ax + _o.x, _ay + _o.y);
+    return (_o[$ "seat"] == true) ? _sit : _o[$ "over"] == true || !mp_pair_solid_at(_ax + _o.x, _ay + _o.y);
+}
+
+// Where Ari is going: the end of her scene walk (AriFsm.gml Pathfind, its list of points runs backwards), else where she stands.
+function mp_pair_goal() {
+    var _st = obj_ari.fsm.current_state();
+    if _st.state_id != PlayerState.Pathfind { return obj_ari; }
+    var _l = _st.pathfinding_agent.todo_list();
+    return _l.is_empty() ? obj_ari : _l.get(0);
 }
 
 // Offset { x, y, seat } from the local player for ghost _g. The scene table's spot (mp_pair_pref, MpSceneTogether.gml) first:
-// a chair spot is the nearest free chair of the room beside Ari while she sits (found again when she changes chairs), else not
-// used; a blocked spot is kept MP_PAIR_HOLD_MS, then its fallback; then the kept pick while it is free, then the default side
-// (host sees her right, joiner left), the other side, behind, in front, then the same four twice as far. An entirely blocked
-// spot hides the ghost until there is room. Checked when the player moved and every 15th frame (a villager walking into it).
+// of its stations the one Ari stands at or is about to (by, kept in mp_pair_now); a chair spot is the nearest free chair at Ari's
+// table while she sits (found again when she changes chairs; kept while she eats there, a standing animation), else not used; a
+// blocked spot is kept MP_PAIR_HOLD_MS, then its fallback; then the kept pick while it is free, then the default side (host sees
+// her right, joiner left), the other side, behind, in front, then the same four twice as far. An entirely blocked spot hides the
+// ghost until there is room. Checked when the player moved and every 15th frame (a villager walking into it).
 function mp_pair_offset(_g) {
     var _ax = obj_ari.x, _ay = obj_ari.y;
     var _o = _g.mp_pair_off;
     _g.mp_pair_n++;
-    var _due = _g.mp_pair_ax != _ax || _g.mp_pair_ay != _ay || (_g.mp_pair_n % 15) == 0;
+    var _moved = _g.mp_pair_ax != _ax || _g.mp_pair_ay != _ay;
+    var _due = _moved || (_g.mp_pair_n % 15) == 0;
+    if _g.mp_pair_ax == undefined || abs(_g.mp_pair_ax - _ax) > MP_COLLIDE_MAX_STEP || abs(_g.mp_pair_ay - _ay) > MP_COLLIDE_MAX_STEP { _g.mp_pair_gl = undefined; } // a cut: no walk to the new spot
     _g.mp_pair_ax = _ax;
     _g.mp_pair_ay = _ay;
     if !_due { return _o; }
-    var _sit = obj_ari.par.base_animation() == AnimationName.Sit;
-    var _pf = _g.mp_pair_pref;
+    var _sit = obj_ari.par.base_animation() == AnimationName.Sit || (!_moved && _o != undefined && _o[$ "seat"] == true);
+    var _to = mp_pair_goal();
+    var _pf = mp_st_spot_by(_g.mp_pair_pref, _ax, _ay, _to.x, _to.y, _g[$ "mp_pair_now"]);
+    _g.mp_pair_now = _pf;
     if _pf != undefined {
         var _p = undefined;
         if _pf.seat { _p = _sit ? mp_st_seat_near(_pf[$ "seats"], _ax, _ay, mp_pair_actor_at) : undefined; }
@@ -90,6 +103,7 @@ function mp_pair_offset(_g) {
         if _p != undefined {
             _g.mp_pair_blk = undefined;
             _g.mp_pair_off = { x: _p.x, y: _p.y, seat: _p.seat, pref: true };
+            if _p.seat && _p[$ "f"] != undefined { _g.mp_pair_off.f = _p.f; }
             return _g.mp_pair_off;
         }
         // blocked, not just unused (a chair spot while Ari stands): keep the table spot a moment before the fallback

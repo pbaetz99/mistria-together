@@ -483,6 +483,7 @@ function mt_set_role(_new_role, _restoring = false) {
     mp_day_forget();
     // Sync baselines belong to the save and role they were taken in (same reset as mp_world_apply).
     global.mp_prog        = undefined;
+    global.mp_ql_seen     = undefined; // quest rewards had in that world (MpProgress.gml mp_ql_key)
     global.mp_grid_loc    = -1;
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
@@ -1310,6 +1311,7 @@ function mt_on_menu_opened(_ctx) {
         mt_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
+    if (_ctx[$ "kind"] == Menu.Eod) { mp_bin_leave_to_host(); return; } // before its init(): after a dream or a scene that ends the day the screen is black and it sells at once
     if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_opened(_ctx[$ "menu"]); return; } // villager proposal: one wedding day, MpMarriage.gml
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] == Menu.Load) { mt_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml

@@ -192,6 +192,11 @@ function mp_tick() {
         if CURRENT_LOCATION_ID == LocationId.Dungeon && mt_mine_scan_on() { mp_timed("scan_grid", mp_scan_grid); }
         else { global.mp_grid_loc = -1; }  // scans start from a fresh baseline afterwards: nothing local is sent
         global.mp_store_ref = [];
+        // no scan here: the stacks of her room wait like the shared ones (mp_item_chase); loot in the mine is each one's, as below
+        if mt_role() == "join" && CURRENT_LOCATION_ID != LocationId.Dungeon {
+            mt_give_flush(); // what her full bag just dropped is hers: only so it outlives his copy (mp_world_keep_private)
+            with obj_item { mp_item_gate(self); }
+        }
         global.mp_items_prev = undefined; // her day roll sweeps her room's stacks into her lost and found (NewDay.gml:96): no pickups
     } else {
         if CURRENT_LOCATION_ID != LocationId.Dungeon || mt_mine_scan_on() { mp_timed("scan_grid", mp_scan_grid); } // the mine: a floor we share (MpMine.gml)
@@ -750,7 +755,7 @@ function mp_attachment_ok(_a) {
 
 // Her spot in a shared scene changed: picked again next frame (mp_pair_offset).
 function mp_ghost_pref(_g, _pref) {
-    if !mp_st_same_spot(_pref, _g.mp_pair_pref) { _g.mp_pair_pref = _pref; _g.mp_pair_off = undefined; _g.mp_pair_n = -1; _g.mp_pair_blk = undefined; } // -1: due next frame
+    if !mp_st_same_spot(_pref, _g.mp_pair_pref) { _g.mp_pair_pref = _pref; _g.mp_pair_off = undefined; _g.mp_pair_gl = undefined; _g.mp_pair_n = -1; _g.mp_pair_blk = undefined; } // -1: due next frame
 }
 
 function mp_update_ghost(state) {

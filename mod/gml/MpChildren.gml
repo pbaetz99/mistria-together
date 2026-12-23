@@ -30,6 +30,7 @@ function mt_kq_new() { return { out: undefined, inq: undefined, hand: undefined,
 global.mt_kids = mt_kids_new();
 global.mt_kq = mt_kq_new();
 global.mt_kids_other = []; // the partner's villager children (her out.json "kv")
+global.mt_kids_bad = []; // entries of the save that did not check out, as they were: back into the file with every save
 
 // ---------------------------------------------------------------- checks (pure)
 
@@ -53,12 +54,17 @@ function mt_kids_names(_src) {
     return _pa;
 }
 
-function mt_kids_clean_list(_l) {
+// _bad (only from the save, mt_kids_salvage): a child that does not check out goes there as it is and the others stay; without it the list is dropped whole.
+function mt_kids_clean_list(_l, _bad = undefined) {
     if !is_array(_l) || array_length(_l) > MT_KIDS_LIST_MAX { return undefined; }
     var _o = [];
     for (var _i = 0; _i < array_length(_l); _i++) {
         var _c = mt_kid_clean(_l[_i]);
-        if _c == undefined { return undefined; }
+        if _c == undefined {
+            if _bad == undefined { return undefined; }
+            array_push(_bad, _l[_i]);
+            continue;
+        }
         array_push(_o, _c);
     }
     return _o;
@@ -75,6 +81,25 @@ function mt_kids_clean(_d) {
         if !is_real(_p[$ "due"]) || !mt_kids_str(_p[$ "u"], 40) { return undefined; }
         _o.p = { due: _p.due, u: _p.u, pa: mt_kids_names(_p[$ "pa"]) };
     }
+    return _o;
+}
+
+// The farm's list from his save: what does not check out never costs the rest. It goes into _bad as it is and stays in the file (kids_bad).
+function mt_kids_salvage(_d, _bad) {
+    if _d == undefined { return mt_kids_new(); }
+    var _o = mt_kids_clean(_d);
+    if _o != undefined {
+        if _o.v <= 0 && (array_length(_o.l) > 0 || _o.p != undefined) { array_push(_bad, _d); _o.v = 1; } // a list with 0 is not saved (mt_kids_save): the children stay, the damaged entry too
+        return _o;
+    }
+    _o = mt_kids_new();
+    var _l = is_struct(_d) ? mt_kids_clean_list(_d[$ "l"], _bad) : undefined;
+    if _l == undefined { array_push(_bad, _d); return _o; }
+    _o.l = _l;
+    _o.cr = _d[$ "cr"] == true;
+    _o.v = is_real(_d[$ "v"]) ? max(1, _d.v) : 1; // as above
+    var _p = mt_kids_clean({ v: 1, l: [], p: _d[$ "p"] });
+    if _p == undefined { array_push(_bad, _d.p); } else { _o.p = _p.p; }
     return _o;
 }
 
@@ -357,8 +382,18 @@ function mt_kids_rebuild() {
 // Children without a villager spouse would crash the next new day (NewDay.gml:184 NPCS[spouse]). With romance per player they
 // are hers: they go to the farm's list like at a divorce. On a shared-romance farm they are a copy of the host's (his divorce put
 // them in the farm's list): only cleared.
+// A child on the way goes: its birth and the dream before it ask for spouse() and crash without one (Std.gml:918). The game has no divorce;
+// its one path that takes a spouse away clears pending_child too (BuggerInitialize.gml set_spouse).
 function mt_kids_orphans() {
-    if ARI.spouse() != undefined || array_length(ARI.children) == 0 { return; }
+    if ARI.spouse() != undefined { return; }
+    if ARI.pending_child != undefined || T2R.read("pending_stork_visit") == true {
+        show_debug_message("[MT] kids: a child on the way without a spouse dropped");
+        ARI.pending_child = undefined;
+        T2R.write("pending_stork_visit", undefined);
+        T2R.write("utero_choice", undefined);
+        report_children_facts();
+    }
+    if array_length(ARI.children) == 0 { return; }
     if mp_hearts_own() { mt_kids_keep_villager(); return; }
     show_debug_message("[MT] kids: children without a spouse dropped from this game");
     ARI.children = [];
@@ -552,15 +587,20 @@ function mt_kids_tick() {
 function mt_kids_save(_d) {
     if mt_role() != "join" && global.mt_kids.v > 0 { _d.kids = global.mt_kids; } // the host's farm, also saved while he plays solo
     if mt_role() == "join" && global.mt_kq.hand != undefined { _d.kh = global.mt_kq.hand; }
+    if array_length(global.mt_kids_bad) > 0 { _d.kids_bad = global.mt_kids_bad; }
 }
 
-// Also resets (title, another save). A list that does not check out is dropped.
+// Also resets (title, another save). What does not check out is kept aside, never dropped (mt_kids_salvage).
 function mt_kids_load(_data) {
-    global.mt_kids = mt_kids_clean(is_struct(_data) ? _data[$ "kids"] : undefined) ?? mt_kids_new();
+    var _bad = is_struct(_data) ? _data[$ "kids_bad"] : undefined;
+    _bad = is_array(_bad) ? array_concat([], _bad) : []; // a copy: the same data may be loaded twice (MpLegacy.gml)
+    global.mt_kids = mt_kids_salvage(is_struct(_data) ? _data[$ "kids"] : undefined, _bad);
     var _tab = global.mt_kq.tab;
     global.mt_kq = mt_kq_new();
     global.mt_kq.tab = _tab;
-    global.mt_kq.hand = mt_kids_clean_list(is_struct(_data) ? _data[$ "kh"] : undefined);
+    global.mt_kq.hand = mt_kids_clean_list(is_struct(_data) ? _data[$ "kh"] : undefined, _bad);
+    global.mt_kids_bad = _bad;
+    if array_length(_bad) > 0 { show_debug_message("[MT] kids: " + string(array_length(_bad)) + " damaged entries of the save kept aside (kids_bad)"); }
     global.mt_kids_other = [];
 }
 

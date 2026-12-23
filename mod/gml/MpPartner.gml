@@ -179,6 +179,12 @@ function mp_partner_on_kiss_hold(_ph, _pid) {
     global.mp_kiss_in = { ph: _ph, pid: (_ph == 0) ? undefined : _pid };
 }
 
+// The day of the last daily gift that came in. A personal fact, so it lies in the same save as the bag that holds the gift: the host's own file, for the
+// joiner her figure's section "inv" (MpFarmhand.gml). In a file of its own it was ahead of the bag after a load, and the gift was gone (lab fixload 23.12.2026).
+function mp_gift_day() {
+    return mt_fh_fact_value("mt_given_daily", T2R.read("mt_given_daily")) ?? global.mp_bond[$ "gr"] ?? -1; // gr: a sidecar from before the fact
+}
+
 // true when _ev was a romance event (handled or not meant for us).
 function mp_partner_on_event(_ev, _pid) {
     if _ev.k != "mpg" && _ev.k != "mpk" && _ev.k != "mpkh" { return false; }
@@ -192,10 +198,10 @@ function mp_partner_on_event(_ev, _pid) {
             var _daily = (_ev[$ "dg"] == true);
             if _daily && !mp_bond_married() { return true; } // the daily gift is for married partners only (MpMarriageShow.gml)
             if _daily {
-                // The sender repeats its event list until acked; a restart or a replayed list must not hand the gift out twice.
+                // The partner sends it until our state says we have it (mp_mar_gift_tick): never twice a day, and not into a bag his first copy still replaces.
                 var _today = mp_mar_day_of(CALENDAR.time);
-                if global.mp_bond[$ "gr"] == _today { return true; }
-                global.mp_bond.gr = _today;
+                if mp_gift_day() == _today || (mt_role() == "join" && global[$ "mp_synced_cal"] == undefined) { return true; }
+                T2R.write("mt_given_daily", _today);
             }
             ARI.give_item(deserialize_live_item(_ev.it), 1); // a full inventory drops it at her/his feet
             if ANCHOR.get_menu(Menu.InfoToasts) != undefined {

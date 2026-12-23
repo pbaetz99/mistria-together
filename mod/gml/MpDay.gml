@@ -120,10 +120,12 @@ function mp_eod_must_wait(_peer, _day) {
     return is_struct(_peer) && _peer[$ "zz"] == true && _peer[$ "cal"] == _day && _peer[$ "ew"] != true;
 }
 
-// The hold after the night ends when both are ready for the same day, or at once without a partner.
+// The hold after the night ends when both are ready for the same day, or at once without a partner. A partner whose day is over already (a
+// wedding with a villager plays at wake-up and ends the day, Mist.gml:926) lies in the night screen of this very day and is never "ready" for
+// it, and that night waits for us: no wait for her, the day is ours until we sleep too.
 function mp_wake_hold_done(_own_ready, _peer, _day, _connected) {
     if !_connected { return true; }
-    return _own_ready && is_struct(_peer) && _peer[$ "wr"] == _day;
+    return _own_ready && is_struct(_peer) && (_peer[$ "wr"] == _day || mp_eod_must_wait(_peer, _day));
 }
 
 // The joiner's morning is ready once the host's copy of this day is applied (mp_joiner_day_tick asks for it, mp_world_apply clears
@@ -170,12 +172,20 @@ function mp_wake_unlock_due(_locked, _st, _dummy) {
     return _locked && _st == _dummy;
 }
 
+// The state she is in or about to be in: change_state only notes it, it holds from her next step on, later still while the game is paused
+// (StateMachine.gml next_state). Who gives her back must see a lock that has not landed yet, or it lands afterwards and nobody opens it (lab
+// b12-night w5: the first copy's room swap made a new figure, the hold locked it and ended in the same pass; she could not move all day).
+function mp_ari_state() {
+    var _n = obj_ari.fsm.next_state;
+    return (_n == undefined) ? obj_ari.fsm.current_state_id() : _n.state_id;
+}
+
 function mp_wake_hold_free() {
     var _w = global.mp_wake;
     if _w == undefined { return; }
     global.mp_wake = undefined;
     try { GLYPH_GUIDE.canvas.enable(); } catch (_ge) {}
-    if instance_exists(obj_ari) && mp_wake_unlock_due(_w[$ "lk"] == true, obj_ari.fsm.current_state_id(), PlayerState.Dummy) {
+    if instance_exists(obj_ari) && mp_wake_unlock_due(_w[$ "lk"] == true, mp_ari_state(), PlayerState.Dummy) {
         obj_ari.fsm.change_state(PlayerState.Default);
     }
     if _w.c == undefined { return; }
@@ -201,6 +211,7 @@ function mp_eod_end_hook() {
 // Every frame on the end-of-day screen: install the hook once, run the end sequence once the partner is there too.
 function mp_eod_hold_tick(_eod) {
     if _eod[$ "mp_end_orig"] == undefined {
+        mp_wake_hold_free(); // our own wedding ended the day behind the last night's hold: its black screen must not lie over this one
         _eod.mp_end_orig = _eod.end_sequence;
         _eod.end_sequence = method(_eod, mp_eod_end_hook);
     }
@@ -225,7 +236,7 @@ function mp_wake_hold_tick() {
         var _show = game_paused() || MIST.is_running();
         if _w.c != undefined { if _show { _w.c.disable(); } else { _w.c.enable(); } }
         try { if _show { GLYPH_GUIDE.canvas.enable(); } else { GLYPH_GUIDE.canvas.disable(); } } catch (_ge) {} // "E Sleep" sat on the black screen
-        if instance_exists(obj_ari) && mp_wake_lock_due(_show, obj_ari.fsm.current_state_id(), PlayerState.Default) {
+        if instance_exists(obj_ari) && mp_wake_lock_due(_show, mp_ari_state(), PlayerState.Default) {
             obj_ari.set_animation(AnimationName.Idle);
             obj_ari.fsm.change_state(PlayerState.Dummy);
             _w.lk = true;
@@ -449,6 +460,25 @@ function mp_resync_retry_tick() {
     global.mp_resync_wait = _again ? MP_RESYNC_RETRY_TICKS : -1;
 }
 
+// The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the same items again. Called as her night screen
+// opens (MpMenu.gml) and every tick behind it: her sale runs 240 frames after the menu opens (EodMenu.gml:63), at once on a black screen (after a
+// dream; lab b12cases a: sold twice, +10 gold). Without a host in the session nobody else sells: the bin stays (false), her sale runs as in solo.
+function mp_bin_leave_to_host() {
+    var _p = global[$ "mp_partner"];
+    // A host who sleeps this night (zz), already slept it (cal ahead) or is still here awake (he sells when he sleeps) sells;
+    // one who said goodbye (mpbye) before her end of day does not, even while his state is still fresh.
+    if !mp_joiner_active() || !is_struct(_p) || _p[$ "whost"] != true { return false; }
+    var _sells = _p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time) || (mp_partner_connected() && !mp_presence_state().bye);
+    if !_sells { return false; }
+    var _bins = shipping_bins();
+    var _n = 0;
+    for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
+    if _n > 0 { show_debug_message("[MT] shipping bin left to the host: " + string(_n) + " items"); }
+    global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
+    global.mp_store_ref = [];
+    return true;
+}
+
 function mp_joiner_day_tick() {
     if !mp_joiner_active() { return; }
     if global.mp_roommate_due && !mp_world_is_busy() {
@@ -456,22 +486,7 @@ function mp_joiner_day_tick() {
         mp_roommate_reconcile();
     }
 
-    // The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the
-    // same items again. Her sale runs 240 frames after the menu opens (EodMenu.gml:63). Without a host in the
-    // session nobody else sells, so the bin stays and her own sale runs as in solo.
-    var _p = global[$ "mp_partner"];
-    // A host who sleeps this night (zz), already slept it (cal ahead) or is still here awake (he sells when he sleeps) sells;
-    // one who said goodbye (mpbye) before her end of day does not, even while his state is still fresh.
-    if ANCHOR.get_menu(Menu.Eod) != undefined && is_struct(_p) && _p[$ "whost"] == true
-        && (_p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time)
-            || (mp_partner_connected() && !mp_presence_state().bye)) {
-        var _bins = shipping_bins();
-        var _n = 0;
-        for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
-        if _n > 0 { show_debug_message("[MT] shipping bin left to the host: " + string(_n) + " items"); }
-        global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
-        global.mp_store_ref = [];
-    } else if ANCHOR.get_menu(Menu.Eod) != undefined && ARI.end_of_day_sequence != false {
+    if ANCHOR.get_menu(Menu.Eod) != undefined && !mp_bin_leave_to_host() && ARI.end_of_day_sequence != false {
         // Only after her sale: the game sets this in the fade callback right before selling (EodMenu.gml:70/94).
         mp_ev_drop_bin_slots();
     }
@@ -487,6 +502,8 @@ function mp_joiner_day_tick() {
     var _rewound = global.mp_synced_cal != undefined && global.mp_host_cal < global.mp_synced_cal;
     if global.mp_host_cal < CALENDAR.time && !_rewound { return; }
     if mp_world_is_busy() { return; }
+    // His day ended while she was only waking up into it (his wedding): his clock stands at 2:00 and would make her faint at once.
+    var _own_clk = global.mp_host_cal == CALENDAR.time && mp_eod_must_wait(global.mp_partner, CALENDAR.time);
 
     // Host is a day (or, after she slept several nights alone, several days) ahead: roll our own character's day
     // (mail, stamina, perks) once per missed day, then take the host's world and clock. Capped at a week so a
@@ -513,7 +530,7 @@ function mp_joiner_day_tick() {
         ARI.end_of_day_sequence = false;
     }
     CALENDAR.time = global.mp_host_cal;
-    CLOCK.time    = global.mp_host_clk;
+    if !_own_clk { CLOCK.time = global.mp_host_clk; }
     mp_client_reset_watered();
     if !_rewound { mp_joiner_autosave(); } // her rolled day is safe even if the host's snapshot never comes (a rewind rolled none)
 
@@ -597,7 +614,7 @@ function mp_bed_wait_start(_node) {
 function mp_bed_wait_end() {
     global.mp_bed_wait = undefined;
     mp_bed_love_clear(); // got up or fell asleep: an open question goes nowhere
-    if !instance_exists(obj_ari) || obj_ari.fsm.current_state_id() != PlayerState.Dummy { return; }  // a scene may own the player now
+    if !instance_exists(obj_ari) || mp_ari_state() != PlayerState.Dummy { return; }  // a scene may own the player now
     // Back to the wake spot beside the bed: mp_bed_side_tick moved her onto the mattress, and standing up there leaves her wedged in it.
     var _wp = player_wake_position();
     if _wp.location_id == CURRENT_LOCATION_ID { // no bed node: the fallback spot may lie in another room

@@ -70,7 +70,7 @@ function mp_progress_state() {
 }
 
 function mp_prog_num_new() {
-    return { last: undefined, seq: 0, pend: [], hlast: {}, bsig: "" };
+    return { last: undefined, seq: 0, pend: [], hlast: {}, bsig: "", cut: {} }; // cut: host, joiner session id -> gold of her debits the purse could not cover
 }
 
 function mp_prog_copy(_v) {
@@ -168,7 +168,7 @@ function mp_prog_personal_rule(_name) {
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
                 "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
-                "has_ever_fainted", "location", "year_time", "quest_last_started_at_time", "npc")) { return true; } // location: where she stands; year_time: the clock, read a frame apart (KERN-19 run 2)
+                "has_ever_fainted", "location", "year_time", "quest_last_started_at_time", "npc", "building", "is_inside")) { return true; } // location, building, is_inside: where she stands; year_time: the clock, read a frame apart (KERN-19 run 2)
     // npc: no table declares it (t2.meta.toml) and no GML writes it; the engine sets it to the villager of the last T2R.request_conversation,
     // which each machine calls for the villagers near its own player (par_NPC.gml update_talk_status, obj_dragonshrine.gml): lobby join f:npc
     if (string_copy(_name, 1, 4) == "rjt_" || string_copy(_name, 1, 9) == "mt_given_") { return true; } // mt_given_: items of a watched scene (MpSceneCatchup.gml)
@@ -236,17 +236,19 @@ function mp_prog_num_get(_k) { return (_k == "g") ? ARI.gold : ARI.renown; }
 // she sends the joiner is the purse minus the debt.
 function mp_prog_gold_debt() { return mp_progress_state().num.g[$ "debt"] ?? 0; }
 
-// A joiner's debit never takes the host's purse below 0 (no debt to be run up from outside): the rest of it is dropped and logged.
+// A joiner's debit never takes the host's purse below 0 (no debt to be run up from outside). Returns what the purse could not cover:
+// it comes off her own next income (mp_prog_on_num_delta), so a payment taken back later gives back only what it took.
 function mp_prog_num_host_add(_k, _d) {
-    if (_k != "g") { ARI.modify_renown(_d); return; }
-    if (_d < -ARI.gold) {
+    if (_k != "g") { ARI.modify_renown(_d); return 0; }
+    var _cut = max(0, -_d - ARI.gold);
+    if (_cut > 0) {
         if (current_time() - (global[$ "mp_num_cut_log"] ?? -MP_NUM_CUT_LOG_MS) >= MP_NUM_CUT_LOG_MS) { // one line a minute, a flood of debits cannot fill the log
             global.mp_num_cut_log = current_time();
             show_debug_message("[MT] progress: a debit of " + string(-_d) + " gold is cut to the purse of " + string(ARI.gold));
         }
-        _d = -ARI.gold;
     }
-    ARI.modify_gold(_d);
+    ARI.modify_gold(_d + _cut);
+    return _cut;
 }
 
 function mp_prog_num_client_set(_k, _v) {
@@ -338,7 +340,8 @@ function mp_prog_on_num_delta(_ev) {
             continue;
         }
         if (_it.q <= _last) { continue; }
-        mp_prog_num_host_add(_ev.n, _it.d);
+        var _owed = _n.cut[$ _ev.sid] ?? 0, _pay = max(0, min(_it.d, _owed));
+        _n.cut[$ _ev.sid] = _owed - _pay + mp_prog_num_host_add(_ev.n, _it.d - _pay);
         _last = _it.q;
     }
     _n.hlast[$ _ev.sid] = _last;
@@ -348,6 +351,7 @@ function mp_prog_on_num_delta(_ev) {
 // from before were counted into its saved purse or lost with it: sent again they would count twice, so they are dropped.
 function mp_prog_num_epoch(_n, _ep) {
     if (!is_string(_ep)) { return; }
+    if (is_string(_n[$ "hep"]) && _n.hep != _ep) { global.mp_ql_seen = undefined; } // the same request can be turned in again on the same day (mp_ql_key)
     if (is_string(_n[$ "hep"]) && _n.hep != _ep && array_length(_n.pend) > 0) {
         show_debug_message("[MT] progress: the host started again, " + string(array_length(_n.pend)) + " unacknowledged deltas of hers are dropped");
         _n.pend = [];
@@ -361,6 +365,7 @@ function mp_prog_on_num_balance(_ev) {
     var _st = mp_progress_state();
     var _n = _st.num[$ _ev.n];
     if (_n == undefined) { return; }
+    mp_prog_num_tick(_ev.n); // what she earned since her last tick goes out first, or his number replaces it (the night's renown: no tick while no player object is there)
     mp_prog_num_epoch(_n, _ev[$ "ep"]);
     var _ack = (_ev.ak[$ _st.sid] == undefined) ? 0 : _ev.ak[$ _st.sid];
     mp_prog_pend_ack(_n, _ack);
@@ -961,8 +966,10 @@ function mp_prog_on_quest_loot(_ev) {
             _total += floor(_n);
             if (_total > MP_QL_MAX_TOTAL) { break; }
             if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
-            // a recipe scroll or animal/pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward
-            if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockAnimalCosmetic, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
+            // A recipe she knows or an animal/pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward. For a scroll
+            // not purchasable(): that also says no for one she only saw, the partner's (recipes_created, obj_item.gml:66).
+            if (_li.prototype.use == ItemUse.LearnRecipe && _li[$ "inner_item"] != undefined) { if (ARI.recipe_unlocks[_li.inner_item]) { continue; } }
+            else if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockAnimalCosmetic, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
                 && !_li.purchasable()) { continue; }
             var _snap = mp_ql_snap();
             ARI.give_item(_li, floor(_n));
@@ -1185,18 +1192,36 @@ function mp_prog_seal_ready(_st) {
     if (instance_exists(obj_ari) && !MIST.is_running() && !mp_scene_blocked() && global.mp_scene.go == undefined
         && (mp_is_host() || _p == undefined || !mp_scene_partner_in_room(_p))) {
         with obj_seal_tablet {
-            // not the final seal: the game asks there first (final_seal_confirmation, obj_seal_tablet.gml:128-135), so its own Offer press starts it
-            if (self.cutscene != undefined && self.cutscene != "dragon_tablet_pt_4" && self.quest_at_donation_stage() && self.can_be_completed() && !mp_scene_played(self.cutscene)
-                && mp_scene_due_find(self.cutscene) == undefined && (_p == undefined || _p[$ "cs"] != self.cutscene)) { _hit = self; }
+            if (self[$ "mp_asked"] != true && self.quest_at_donation_stage() && self.can_be_completed() && (self.cutscene == undefined || (!mp_scene_played(self.cutscene)
+                && mp_scene_due_find(self.cutscene) == undefined && (_p == undefined || _p[$ "cs"] != self.cutscene)))) { _hit = self; }
         }
     }
     if (_hit == undefined) { _st.seal_f = undefined; return; }
     if (_st[$ "seal_f"] == undefined || _f < _st.seal_f) { _st.seal_f = _f; }
     if (_f - _st.seal_f < MP_SEAL_READY_FRAMES) { return; }
     _st.seal_f = undefined;
-    show_debug_message("[MT] seal " + _hit.cutscene + " complete from the partner's offering");
-    MIST.request_scene(_hit.cutscene);
-    MIST.arbitrary_quest_to_progress = QUEST_LOG.active.get(_hit.quest);
+    show_debug_message("[MT] seal " + string(_hit.cutscene ?? _hit.quest) + " complete from the partner's offering");
+    if (_hit.cutscene == "dragon_tablet_pt_4") { // the final seal: the game asks first (obj_seal_tablet.gml:128-135); "not yet" holds until the next visit
+        _hit.mp_asked = true;
+        var _q = popup_creator("misc_local/turn_in_items", "misc_local/final_seal_confirmation");
+        _q.create_button("misc_local/not_yet");
+        _q.create_button("misc_local/yes", mp_prog_seal_break, [_hit]);
+        _q.spawn();
+        return;
+    }
+    mp_prog_seal_break(_hit);
+}
+
+// What the game's Offer press does with a full seal (obj_seal_tablet.gml:84-95).
+function mp_prog_seal_break(_tab) {
+    if (!_tab.quest_at_donation_stage()) { return; } // the partner's step came while the question was open
+    if (_tab.cutscene == undefined) { // the priestess tablet: no scene, one seed for the farm on the shared ground
+        QUEST_LOG.active.get(_tab.quest).progress();
+        drop_item(ItemId.SeedMagicKey, obj_ari.x, obj_ari.y);
+        return;
+    }
+    MIST.request_scene(_tab.cutscene);
+    MIST.arbitrary_quest_to_progress = QUEST_LOG.active.get(_tab.quest);
 }
 
 // ---------------------------------------------------------------- fish trap (W9)
@@ -1586,7 +1611,11 @@ function mp_prog_on_fact(_st, _nm, _v) {
     if (_st.fscan != undefined) { _st.fscan.touched[$ _nm] = true; }
     // the other player watched a scene (Mist.gml:1222 writes 1.0): live scene history both ways. A 0 is a reset, not a played scene:
     // adopted, it dropped her waiting seal scene for good (mp_scene_due_step, GM-S09).
-    if (string_copy(_nm, 1, 14) == "cutscene_seen_" && (mt_is_number(_v) ? _v != 0 : _v == true)) { mp_adopt_scene(string_delete(_nm, 1, 14)); }
+    if (string_copy(_nm, 1, 14) == "cutscene_seen_" && (mt_is_number(_v) ? _v != 0 : _v == true)) {
+        var _sc = string_delete(_nm, 1, 14);
+        // only here, live: a world copy adopts the host's whole history at every join
+        if (mp_adopt_scene(_sc) == true) { mp_scene_give_drops(CUTSCENES.get(_sc).drop_items); }
+    }
     // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
     if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance") {
         if (ARI.wedding_date == undefined || ARI.wedding_date < CALENDAR.time) {
@@ -2092,6 +2121,7 @@ function mp_progress_snapshot_build(_snap) {
 function mp_prog_snap_num(_k, _bal, _acks, _ep = undefined) {
     var _st = mp_progress_state();
     var _n = _st.num[$ _k];
+    mp_prog_num_tick(_k); // as in mp_prog_on_num_balance
     mp_prog_num_epoch(_n, _ep);
     var _ack = _acks[$ _st.sid];
     if (_ack != undefined) { mp_prog_pend_ack(_n, _ack); } // no acknowledgement of hers yet: her deltas are still on their way, keep them

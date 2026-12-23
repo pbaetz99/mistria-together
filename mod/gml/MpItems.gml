@@ -24,17 +24,40 @@ function mp_local_pid() {
 // room start rebuilds the stack from x/y (mp_world_lost_items, restore_lost_items), so only x/y give both players one id.
 // _fly: a stack still in the air, from where it will land (final_x is floored in setup and x ends on it, obj_item.gml).
 function mp_item_gid(inst, _fly = false) {
-    return string(CURRENT_LOCATION_ID) + "." + string(CURRENT_DYN_INDEX) + ":"
-         + string(floor(_fly ? inst.final_x : inst.x)) + ":"
-         + string(floor(_fly ? inst.final_y : inst.y)) + ":"
-         + string(inst.items.count()) + ":"
-         + (inst.items.count() > 0 ? string(inst.items.get(0).item_id) : "");
+    return mp_stack_gid(CURRENT_LOCATION_ID, CURRENT_DYN_INDEX, _fly ? inst.final_x : inst.x, _fly ? inst.final_y : inst.y, inst.items);
+}
+
+function mp_stack_gid(_loc, _di, _x, _y, _items) {
+    return string(_loc) + "." + string(_di) + ":"
+         + string(floor(_x)) + ":"
+         + string(floor(_y)) + ":"
+         + string(_items.count()) + ":"
+         + (_items.count() > 0 ? string(_items.get(0).item_id) : "");
 }
 
 // The id of a stored ground entry: on the entry (a replayed isp) or on its item list, which the game keeps when it stores
 // and restores the stack (Items.gml:687-707), so the id survives a room change where the entry itself is rebuilt.
 function mp_lost_gid(e) {
     return e[$ "mp_gid"] ?? e.items[$ "mp_gid"];
+}
+
+// Host, before a copy of _grid: a stored stack no scan has seen (a dream's gift that fell at the bed while he stood elsewhere, Mist.gml:1280, an
+// animal product of the day roll) gets its id here. Without one each player names it for herself, and a home room moves stacks (Grid.gml:520) or
+// the host is in a scene there: her "isp" then laid a second one into his world (lab b12cases c4: one feather, two in her bag).
+function mp_lost_name(_grid) {
+    var _taken = {};
+    var _l = _grid.lost_items;
+    for (var _i = 0; _i < _l.count(); _i++) { var _g = mp_lost_gid(_l.get(_i)); if is_string(_g) { _taken[$ _g] = true; } }
+    if _grid == GRID { with obj_item { if is_string(self[$ "mp_gid"]) { _taken[$ self.mp_gid] = true; } } }
+    for (var _i = 0; _i < _l.count(); _i++) {
+        var _e = _l.get(_i);
+        if is_string(mp_lost_gid(_e)) || (_e.items[$ "mp_private"] ?? false) { continue; }
+        var _base = mp_stack_gid(_grid.location_id, _grid.dyn_index, _e.x, _e.y, _e.items);
+        var _n = 0;
+        while (_taken[$ _base + "#" + string(_n)] != undefined || global.mp_items_taken[$ _base + "#" + string(_n)] != undefined) { _n++; }
+        _e.items.mp_gid = _base + "#" + string(_n);
+        _taken[$ _e.items.mp_gid] = true;
+    }
 }
 
 // Two stacks of the same item on one tile share a base; the #n suffix keeps them apart.
@@ -57,6 +80,11 @@ function mp_serialize_obj_item(inst) {
 #macro MT_GIVE_PRIVATE_MS 1000 // a note older than this is no overflow of the give any more
 global.mt_give_snap = undefined; // { s: ground before the give, at }
 
+// The photo of the wedding is given once, the morning after (AriUtils.gml wake_up_sequence). Loaded on the wedding morning, that is before the first
+// copy of the session, whose figure (his save, from before the wedding) replaces her bag (labs wedday12, b12-night: lost 2 of 2). Noted here,
+// given again after that copy unless she has it (mt_photo_after_copy). Only the photo: everything else comes again from what the figure brings back.
+global.mt_photo_due = undefined;
+
 function mt_give_overflow(_room, _count) {
     return _room < _count;
 }
@@ -64,6 +92,7 @@ function mt_give_overflow(_room, _count) {
 // Filter items.give (the head of give_item): _ctx.item, _ctx.count. Hands the call on unchanged.
 function mt_give_filter(_ctx) {
     try {
+        if (mt_role() == "join" && global[$ "mp_fh_ep_applied"] == undefined && _ctx.item[$ "date_photo"] != undefined) { global.mt_photo_due = _ctx.item.clone(); }
         if (mt_role() != "off" && instance_exists(obj_ari) && mt_give_overflow(ARI.inventory.room_for_item(_ctx.item), _ctx.count)) {
             var _g = global.mt_give_snap; // keep an older note: its ground does not yet hold the first drop of this frame
             if _g == undefined || current_time() - _g.at > MT_GIVE_PRIVATE_MS { global.mt_give_snap = { s: mp_ql_snap(), at: current_time() }; }
@@ -80,6 +109,34 @@ function mt_give_flush() {
     try { mp_ql_mark(_g.s); } catch (_e) { mp_prog_err("give_mark", _e); }
 }
 
+// After a world copy, on the new ground (mp_world_apply). _kept: her private stacks, already there. Into the bag, not by give_item: a drop would
+// lie in the room that is left now. It goes to the host as her morning state (MpFarmhandNet.gml), in the bag or on the ground, so his night save has it like after any other wedding.
+function mt_photo_after_copy(_kept) {
+    var _p = global.mt_photo_due;
+    if _p == undefined || global[$ "mp_fh_ep_applied"] == undefined { return; } // her figure still comes with a later copy
+    global.mt_photo_due = undefined;
+    ARI.quest_artifacts.try_take("wedding_photo_index"); // filed after the wedding, his figure brings the game's note back: a second photo tomorrow
+    global.mp_chest_save_due = true; // no day save follows this copy: her file would still hold the note and give the photo again after a load
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _it = ARI.inventory.slot(_i).item;
+        if _it != undefined && _it.item_id == _p.item_id && _it.date_photo == _p.date_photo { return; }
+    }
+    var _j2 = mt_fhn_join();
+    if _j2 != undefined { _j2.synced = CALENDAR.time - days(1); }
+    for (var _j = 0; _j < array_length(_kept); _j++) {
+        var _k = _kept[_j].items.first();
+        if _k != undefined && _k.item_id == _p.item_id && _k.date_photo == _p.date_photo { return; }
+    }
+    show_debug_message("[MT] the wedding photo from before the copy is given again");
+    if ARI.inventory.can_add(_p) {
+        ARI.inventory.add(_p);
+        return;
+    }
+    var _l = List();
+    _l.push(_p);
+    mt_priv_lay(_l);
+}
+
 function mp_scan_items() {
     if !instance_exists(obj_ari) { return; }
     mt_give_flush();
@@ -89,6 +146,8 @@ function mp_scan_items() {
 
     var taken = {};
     with obj_item {
+        // The script's own drop (mist_id) and the big egg (chicken statue): each game's copy of the scene makes one, each player keeps hers.
+        if (self[$ "mist_id"] != undefined || self.item_id == ItemId.BigEgg) { self.items.mp_private = true; }
         if (self.items[$ "mp_private"] ?? false) { self.mp_private = true; } // a private stack the game stored and restored (quest loot)
         // A stack rebuilt from the host's world copy or from her own replayed event keeps the id it came with: it is no new drop.
         if self[$ "mp_gid"] == undefined && is_string(self.items[$ "mp_gid"]) {
@@ -212,6 +271,9 @@ function mp_item_gate(_inst) {
 }
 
 function mp_item_chase() {
+    // Before the host's morning is in, her room is her own night's copy of it: a stack taken here is still in his world, comes again with his copy
+    // (lab b12cases c: one feather, three in her bag) and lies in his night save next to a bag that has it. It waits for the copy; her own private ones do not.
+    if mt_role() == "join" && mp_partner_connected() && (mp_local_only() || global[$ "mp_fade"] != undefined) && !(self.items[$ "mp_private"] ?? false) { return; }
     var _g = self[$ "mp_gid"];
     if !is_string(_g) && is_string(self[$ "mp_was"]) && mt_role() == "join" { return; } // bounced: waits for its new id (next scan), then asks
     if !is_string(_g) || mt_role() != "join" || global.mp_pick_ok[$ _g] == true { self.mp_chase0(); return; }
@@ -267,7 +329,7 @@ function mp_items_pick_answer(grid, ev, is_current) {
         return false;
     }
     global.mp_pick_ok[$ _g] = true;
-    if is_current { mp_items_take_now(_g); }
+    if is_current && !mp_local_only() { mp_items_take_now(_g); } // she fell asleep meanwhile: it comes with his copy (mp_items_award_apply), not twice
     return false;
 }
 

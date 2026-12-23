@@ -129,9 +129,9 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - After three wrong join codes, restart the game before you try the right one.
 - Own wardrobe pictures work again on game 1.0.9, but are little tested.
 - Windows: joining from a real Windows PC works (beta6). Hosting from a real Windows PC and the update on Windows are not tested yet.
+- If a player is not connected when the partner turns in a quest or breaks a seal, that player does not get the reward item later.
 - In earlier test runs the farm sometimes repaired a small part of itself when nothing visible differed. The cause is not known yet.
 - The very first join can wait up to 20 seconds without a world; if it gives up, join again.
-- Breaking the Water Seal together is not checked yet.
 - Windows: the switch only accepts the known `steam_api64.dll` of the current game build. After a game update, run `Install-Beta.bat` again; another build stops the switch without changes.
 - Windows: Defender or Smart App Control may ask once about the beta files.
 - More gaps are listed in the release notes of each beta.

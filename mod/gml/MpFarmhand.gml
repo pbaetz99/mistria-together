@@ -77,7 +77,7 @@ function mt_fh_rules(_sec) {
         case "id":    return { name: "name", birthday: "num", pronouns: "pron" };
         case "look":  return { presets: "presets", preset_index_selected: "num" };
         case "core":  return { stats: "stats" };
-        case "inv":   return { inventory: "bag", armor: "armor" };
+        case "inv":   return { inventory: "bag", armor: "armor", priv: "inv", gift: "num" }; // priv: her stacks on the ground, gift: day of the partner's last daily gift
         case "mail":  return { inbox: "mail" };
         case "day":   return {
             ate_soup: "any", world_fountains: "names:location", used_wishing_well: "any", festival_date_partner: "opt:npc",
@@ -783,6 +783,8 @@ function mt_fh_fact_names() {
         array_push(_o, npc_id_to_string(_i) + "_was_last_spoken_to");
         array_push(_o, "gave_" + npc_id_to_string(_i) + "_good_birthday_gift");
     }
+    var _sc = CUTSCENES.keys(); // what she got watching the partner's scene (MpSceneCatchup.gml)
+    for (var _s = 0; _s < array_length(_sc); _s++) { if (mp_scene_has_personal_reward(CUTSCENES.get(_sc[_s]))) { array_push(_o, "mt_given_" + _sc[_s]); } }
     array_sort(_o, true);
     return _o;
 }
@@ -1031,7 +1033,7 @@ function mt_fh_read_section(_sn) {
             struct_remove(_st, "renown"); // shared (number sync "r")
             return { stats: _st };
         }
-        case "inv":   return { inventory: ARI.inventory.serialize(), armor: ARI.armor.serialize() };
+        case "inv":   return { inventory: ARI.inventory.serialize(), armor: ARI.armor.serialize(), priv: mt_priv_read(), gift: mp_gift_day() };
         case "mail":  return { inbox: ARI.inbox.serialize() };
         case "home":  return { last_bed_used: opt_and_then(ARI.last_bed_used, function(v) {
                                    return { location_id: location_id_to_string(v.location_id), ni: v.ni };
@@ -1179,6 +1181,7 @@ function mt_fh_apply_section(_sn, _d) {
             ARI.armor.deserialize(_d.armor);
             mt_fh_touch(ARI.inventory);   // deserialize does not bump slot.updates, and the hotbar and armor menus only redraw on that
             mt_fh_touch(ARI.armor);
+            if (_d[$ "gift"] != undefined) { T2R.write("mt_given_daily", max(0, _d.gift)); } // with the bag: the gift and its note come from one save (MpPartner.gml)
             break;
         case "mail":
             ARI.inbox.contents.clear();
@@ -1369,8 +1372,26 @@ function mt_fh_apply(_fig) {
             break; // the rest would sit on a half figure
         }
     }
-    if (array_length(_out.failed) > 0) { _out.undone = mt_fh_undo(_own, _out.applied, _out.failed); }
+    if (array_length(_out.failed) > 0) { _out.undone = mt_fh_undo(_own, _out.applied, _out.failed); return _out; }
+    if (_chk.sec[$ "inv"] != undefined) { _out.priv = _chk.sec.inv[$ "priv"]; } // laid down once the copy's ground is in (MpWorld.gml mt_priv_after_copy)
+    try { mt_fh_forget_ahead(_chk.sec); } catch (_fe) { mp_prog_err("figure_ahead", _fe); }
     return _out;
+}
+
+// Her own file can be ahead of the figure: she left after a scene's gift and saved, he quit without saving. The bag goes back to his save, so the
+// notes "had it" go back too, or the gift is gone for good. Only scenes with a reward of hers, only against a figure that names all of them (gift: written since 1.0 beta 12).
+function mt_fh_forget_ahead(_sec) {
+    if (_sec[$ "inv"] == undefined || _sec.inv[$ "gift"] == undefined || _sec[$ "facts"] == undefined || _sec[$ "scenes"] == undefined) { return; }
+    var _ks = CUTSCENES.keys();
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _sc = _ks[_i];
+        if (!mp_scene_has_personal_reward(CUTSCENES.get(_sc))) { continue; }
+        if (_sec.facts.f[$ "mt_given_" + _sc] == undefined && T2R.read("mt_given_" + _sc) == true) { T2R.write("mt_given_" + _sc, false); }
+        if (array_contains(_sec.scenes.played, _sc) || !MIST.scene_history.contains(_sc) || !mp_scene_mine(_sc) || (MIST.is_running() && MIST.active_cutscene.id == _sc)) { continue; }
+        MIST.scene_history.remove(_sc);
+        T2R.write("cutscene_seen_" + _sc, false);
+        show_debug_message("[MT] figure: scene " + _sc + " is not in the host's save yet, she can see it again");
+    }
 }
 
 // Put her own sections back (best effort, each in its own try).
@@ -1630,6 +1651,7 @@ function mt_fh_reset() {
     global.mp_fh_ep = undefined;
     global.mp_fh_cands = undefined;
     global.mp_fh_ep_applied = undefined;
+    global.mt_photo_due = undefined;   // MpItems.gml
     global.mp_fh_retry = undefined;
     global.mp_fh_leave = undefined;
     global.mp_fh_ident = undefined;
@@ -1716,12 +1738,37 @@ function mt_fh_tick() {
     if (_r.n >= MT_FH_RETRY_MAX) { // the host never learned who she is: stay with her own figure, do not ask again for this epoch
         global.mp_fh_ep_applied = _r.ep;
         global.mp_fh_retry = undefined;
+        global.mt_photo_due = undefined; // no figure replaces her bag any more
         show_debug_message("[MT] figure: the host did not know who asked, own figure kept");
         return;
     }
     _r.n += 1;
     _r.due = get_timer() + MT_FH_RETRY_US;
     if (mp_request_world_resync(false, "her figure", true)) { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
+}
+
+// The quest find_the_magic_key has one seed. A load that finds none gives the farm a new one (LoadGame.gml "softlock"), but it cannot look into
+// her bag, which waits in the figure file (lab b12-rewards: two after a reload). So the first copy of a load that hands her a figure with the seed takes
+// his spare away, from the ground or else his bag. Not at the load itself: as long as she stays away the farm needs that one.
+function mt_fh_seed_spare(_sec) {
+    if (global[$ "mp_fh_seed_ep"] == mt_fh_epoch()) { return; }
+    global.mp_fh_seed_ep = mt_fh_epoch();
+    var _bag = is_struct(_sec[$ "inv"]) ? _sec.inv[$ "inventory"] : undefined, _hers = false;
+    for (var _i = 0; is_array(_bag) && _i < array_length(_bag); _i++) {
+        if (is_struct(_bag[_i][$ "item"]) && _bag[_i].item[$ "item_id"] == "seed_magic_key") { _hers = true; }
+    }
+    if (!_hers) { return; }
+    show_debug_message("[MT] figure: she carries the magic key's seed, a spare one here goes");
+    with obj_item { if (self.item_id == ItemId.SeedMagicKey) { instance_destroy(self); return; } }
+    for (var _l = 0; _l < LocationId.LEN; _l++) {
+        if (GRIDS[_l] == undefined) { continue; }
+        var _lost = GRIDS[_l].lost_items;
+        for (var _j = 0; _j < _lost.count(); _j++) {
+            var _first = _lost.get(_j).items.first();
+            if (_first != undefined && _first.item_id == ItemId.SeedMagicKey) { _lost.remove(_j); return; }
+        }
+    }
+    ARI.inventory.remove(ItemId.SeedMagicKey, 1);
 }
 
 // Host: the figure for the joiner in the world copy, or undefined. The key is the one the transport bound to her connection (S49 (i));
@@ -1766,6 +1813,7 @@ function mt_fh_snapshot_part() {
                     _part.fig = _en.sec;
                     _part.cal = _en[$ "cal"]; // her day, for the rest rule (MpFarmhandTitle.gml)
                     _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)
+                    try { mt_fh_seed_spare(_en.sec); } catch (_se) { mp_prog_err("seed_spare", _se); }
                     break;
                 }
             }

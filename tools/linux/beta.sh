@@ -268,7 +268,7 @@ cmd_restore() {
 
 cmd_status() {
   find_game || die "Fields of Mistria was not found in Steam."
-  local c; c=$(channel)
+  local c; c=$(channel); c=${c%% *}   # not the marker's version: an auto-update leaves it at the setup's, "Mod:" has the installed one
   echo "Channel:  ${c:-5.5 (no marker)}"
   echo "Game:     $GAME"
   echo "Relay:    $(relay_state)$(relay_running && echo ' (process running)')"

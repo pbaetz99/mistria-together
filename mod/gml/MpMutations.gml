@@ -8,7 +8,7 @@ global.mp_evsess_by_pid = {};
 global.mp_evpers_by_pid = {}; // per partner: [session, seq] of the newest gift, kiss or marriage event applied (mp_ev_person_once)
 global.mp_ev_diverged  = 0;    // her events that could not be applied or were lost in a gap: both sides may differ until a world copy (mp_ev_diverge)
 global.mp_ev_dropped   = 0;    // her events for a room we do not have (mp_apply_one_event); a growing count is a finding, not a failure
-global.mp_ev_redo      = undefined; // joiner: { pid, upto, locs, any } after a partial copy (AP-51, MpWorld.gml mp_world_apply_part)
+global.mp_ev_redo      = undefined; // joiner: { pid, upto, locs, any, sect, had, got } after a partial copy (AP-51, MpWorld.gml mp_world_apply_part)
 global.mp_ev_div_t     = -999999; // joiner: time of the last copy request made for a divergence (mp_ev_diverge)
 global.mp_ev_cut       = false; // host: her list had a gap; goes out as "cut" in our state until a copy is built (mp_ev_hold)
 global.mt_fspawn_wait   = [];   // { loc, di, ev, t } of the partner's furniture someone stood on here (mt_fspawn_wait_tick)
@@ -386,8 +386,18 @@ function mp_scan_grid(_force = false) {
     global.mp_grid_base = cur;
 }
 
+// A stack is on the cursor of the open chest menu: in no bag and no chest, so a crash would lose it once its emptied slot is sent. The chest scan
+// waits until it is put down; not once the menu closes, the emptied slot goes out before the chest is released (mt_sorter_claim_tick), and
+// not when the partner changed that chest (mp_apply_cslot).
+function mp_chest_on_cursor() {
+    var _m = ANCHOR.get_menu(Menu.Storage);
+    return _m != undefined && !_m.close_requested && _m[$ "left_menu"] != undefined && _m.left_menu.hand.slot(0).count != 0;
+}
+
 // The slots of node _np against their last signatures; changed ones go as cslot. _sub: _np is the feeder on the platform at _tlx,_tly.
-function mp_chest_scan(_tlx, _tly, _oid, _np, _sub) {
+// _held: also with a stack on the cursor (mp_apply_cslot).
+function mp_chest_scan(_tlx, _tly, _oid, _np, _sub, _held = false) {
+    if !_held && mp_chest_on_cursor() { return; }
     var ckey = string(_tlx) + ":" + string(_tly);
     var slots = _np.inventory.serialize();
     var sigs  = mp_slot_sigs(slots);
@@ -406,20 +416,36 @@ function mp_chest_scan(_tlx, _tly, _oid, _np, _sub) {
 
 // The chest whose menu we have open (our claim, MpSorter.gml mt_sorter_claim_tick), every tick of the pause: its edits waited for the menu
 // to close, the partner's chest was stale that long and her digest asked for a repair (KERN-19 run 16, 22.12.2026: c:88:34:1624 twice).
-function mp_chest_scan_open() {
+// _held: also with a stack on the cursor: the host's copy carries the emptied slot, his put-back must be a change after it (MpWorld.gml, MpWorldPart.gml).
+function mp_chest_scan_open(_held = false) {
+    var _o = mp_chest_open_cell();
+    if _o != undefined { mp_chest_scan(_o.c.tlx, _o.c.tly, _o.c.oid, _o.n, _o.sub, _held); }
+}
+
+// { n, c, sub }: the chest whose menu we have open and its entry of the scan (sub: the table or platform it stands on), else undefined.
+function mp_chest_open_cell() {
     var _c = global[$ "mt_claim_mine"];
     var _b = global[$ "mp_grid_base"];
-    if _c == undefined || _b == undefined || _b[$ "chests"] == undefined { return; }
-    var _m = ANCHOR.get_menu(Menu.Storage);
-    if _m != undefined && _m[$ "left_menu"] != undefined && _m.left_menu.hand.slot(0).count != 0 { return; } // on the cursor: in no bag yet, a crash would lose it
+    if _c == undefined || _b == undefined || _b[$ "chests"] == undefined { return undefined; }
     for (var i = 0; i < array_length(_b.chests); i++) {
-        var cc = _b.chests[i];
-        if cc.node == _c.n { mp_chest_scan(cc.tlx, cc.tly, cc.oid, cc.node, false); return; }
+        if _b.chests[i].node == _c.n { return { n: _c.n, c: _b.chests[i], sub: false }; }
     }
     for (var i = 0; i < array_length(_b.subs); i++) { // on a table, or the auto feeder on its platform (mp_scan_node_state)
-        var fc = _b.subs[i];
-        if mp_feeder_child(fc.node) == _c.n { mp_chest_scan(fc.tlx, fc.tly, fc.oid, _c.n, true); return; }
+        if mp_feeder_child(_b.subs[i].node) == _c.n { return { n: _c.n, c: _b.subs[i], sub: true }; }
     }
+    return undefined;
+}
+
+// The slots of chest _node as the partner knows them while a stack on the cursor holds its changes back (mp_chest_scan), else undefined. The digest
+// sums these (MpDigest.gml): the live ones differ from the partner's for as long as the stack is held (KERN-19 run 19, c:24:13:194).
+function mp_chest_sent(_node) {
+    if !mp_chest_on_cursor() { return undefined; }
+    var _o = mp_chest_open_cell();
+    var _p = (_o != undefined && _o.n == _node) ? global.mp_chest_prev[$ string(_o.c.tlx) + ":" + string(_o.c.tly)] : undefined;
+    if !is_array(_p) { return undefined; }
+    var _out = [];
+    for (var i = 0; i < array_length(_p); i++) { array_push(_out, json_parse(_p[i])); }
+    return _out;
 }
 
 // The storage on a base's child grid (the ocarina statue's way, mp_ess_child): the auto feeder on its platform, and (AP-52) a chest on a
@@ -1134,18 +1160,32 @@ function mp_cslot_ok(_sl) {
     return is_string(_it[$ "item_id"]) && try_string_to_item_id(_it.item_id) != undefined;
 }
 
+// The chest of a cslot event in _grid, else undefined.
+function mp_cslot_node(_grid, _ev) {
+    var _ni = _grid.try_node_index_for_cell(_ev.tx, _ev.ty);
+    var _b = (_ni == undefined) ? undefined : _grid.node_parent[_ni];
+    if _b == undefined || _b.object_id != _ev[$ "oid"] { return undefined; }
+    return (_ev[$ "sub"] == true) ? mp_feeder_child(_b) : _b; // the auto feeder or a chest on a table: tx/ty/oid name its base
+}
+
+// The same from the event alone, in whatever place it names.
+function mp_cslot_home(_ev) {
+    var _l = _ev[$ "loc"], _di = _ev[$ "di"];
+    if !is_real(_l) || _l < 0 || _l >= array_length(GRIDS) || !is_real(_ev[$ "tx"]) || !is_real(_ev[$ "ty"]) { return undefined; }
+    var _g = (_di == undefined) ? GRIDS[_l] : DYNAMIC_GRIDS.try_get(_di);
+    return (_g == undefined || _g.location_id != _l) ? undefined : mp_cslot_node(_g, _ev);
+}
+
 // A slot of the partner's chest (or auto feeder, sub). Returns false: nothing here needs the room rebuilt.
 function mp_apply_cslot(grid, ev, is_current) {
     if ev[$ "sl"] == undefined { return false; }
     if !is_real(ev[$ "si"]) || !is_real(ev[$ "tx"]) || !is_real(ev[$ "ty"]) || !mp_cslot_ok(ev.sl) { mp_probe("cslot_bad"); return false; }
-    var ni = grid.try_node_index_for_cell(ev.tx, ev.ty);
-    if ni == undefined { return false; }
-    var node = grid.node_parent[ni];
-    if node == undefined { return false; }
-    if node.object_id != ev.oid { return false; }
-    if ev[$ "sub"] == true { node = mp_feeder_child(node); } // the auto feeder or a chest on a table: tx/ty/oid name its base
+    var node = mp_cslot_node(grid, ev);
     if node == undefined || node[$ "inventory"] == undefined { return false; }
     try {
+        // His craft pays from a chest we have open: our emptied slot goes out before his becomes the baseline, else both takes count as one (3 of 10 wood twice).
+        // Here, not in mp_grid_flush: that one rests when the scan already ran this frame.
+        if is_current && mp_chest_on_cursor() { mp_chest_scan(ev.tx, ev.ty, ev.oid, node, ev[$ "sub"] == true, true); }
         var arr = node.inventory.serialize();
         if ev.si < 0 || ev.si >= array_length(arr) { return false; }
         var _before = json_stringify(arr[ev.si]);
@@ -1873,9 +1913,7 @@ function mp_apply_event(grid, ev, is_current) {
                 already = true;
             }
         }
-        var _cl = grid.lost_items; // the partner may have put this stack away in a scene: it comes back with the same id
-        for (var _ci = 0; _ci < _cl.count() && !already; _ci++) { if mp_lost_gid(_cl.get(_ci)) == to_find { already = true; } }
-        if already { return false; }
+        if already || mp_items_lost_known(grid.lost_items, ev) { return false; } // put away here in a scene: it comes back with this id
 
         var live_list = List();
         for (var i = 0; i < array_length(ev.its); i++) {

@@ -144,7 +144,8 @@ function mp_dg_step(_r, _n) {
             if (_r.pos >= STORAGE_NODES.count()) { _r.ph = 2; _r.pos = 0; continue; }
             var _s = STORAGE_NODES.get(_r.pos);
             if (is_struct(_s) && _s[$ "inventory"] != undefined && _s[$ "object_id"] != ObjectId.TurnInBox) { // her boxes stay through a copy (above)
-                var _txt = mp_dg_chest_txt(_s.inventory);
+                var _sent = mp_chest_sent(_s); // a stack on the cursor: what the partner knows of the chest, not what lies in it now
+                var _txt = (_sent == undefined) ? mp_dg_chest_txt(_s.inventory) : mp_dg_canon(_sent);
                 mp_dg_put(_r, "c:" + string(_s.top_left_x) + ":" + string(_s.top_left_y) + ":" + string(_s.object_id), _txt);
                 _n -= string_length(_txt);
             }

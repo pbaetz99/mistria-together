@@ -273,6 +273,7 @@ function mp_rom_clear(_npc) {
     T2R.write(_k, undefined);
     NPCS[string_to_npc_id(_npc)].report_relationship();
     global.mp_roommate_due = true;
+    mt_kids_orphans(); // it was the spouse: born children go to the farm's list, one on the way goes (MpChildren.gml)
 }
 
 // Host, once per farm: split the statuses of the shared time by heart points. Her heart points come with her figure on this farm
@@ -335,6 +336,7 @@ function mp_romance_tick() {
             global.mp_roommate_due = false;
             mp_roommate_reconcile();
         }
+        mp_scene_owed_poll(); // her own heart scenes whose shared quest the partner finished (MpSceneCatchup.gml)
     } catch (_e) { mp_prog_err("romance", _e); }
 }
 

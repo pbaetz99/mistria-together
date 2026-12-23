@@ -99,7 +99,7 @@ function mp_mar_restore_screen(_r) {
         }
     } catch (_e1) { show_debug_message("[MT] ceremony fade restore failed: " + string(_e1)); }
     try {
-        if _r.frozen && instance_exists(obj_ari) && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
+        if _r.frozen && instance_exists(obj_ari) && mp_ari_state() == PlayerState.Cutscene {
             obj_ari.fsm.change_state(PlayerState.Default); // as the game ends a scene (Mist.gml:1115-1117)
             obj_ari.par.set_animation(AnimationName.Idle);
             obj_ari.par.set_base_loop();
@@ -212,7 +212,7 @@ function mp_mar_show_tick() {
             break;
         case "kiss": // the Kissing state ends itself (AriFsm.gml:1280-1290)
             if (_age > 10 && obj_ari.fsm.current_state_id() != PlayerState.Kissing) || _age > MP_SHOW_STEP_FRAMES * 2 {
-                if _s.frozen && obj_ari.fsm.current_state_id() == PlayerState.Cutscene {
+                if _s.frozen && mp_ari_state() == PlayerState.Cutscene {
                     obj_ari.fsm.change_state(PlayerState.Default);  // a heart instead of a kiss: free the player now
                 }
                 _s.frozen = false;
@@ -228,14 +228,17 @@ function mp_mar_show_tick() {
 // ---------------------------------------------------------------- the daily gift
 
 // Once a day each married player leaves a small gift for the partner, from the pool of the game's spouse gifts.
-// The day is kept in the bond record (gd), so a restart on the same day sends nothing twice.
+// Sent until the partner's state says it is there (mgd, mp_gift_day): a load that took it out of a bag brings it again. The receiver takes one a day.
+#macro MP_MAR_GIFT_AGAIN_MS 20000
 function mp_mar_gift_tick(_day) {
     var _o = global.mp_bond;
     var _pid = mp_mar_pid();
-    if _o.gd == _day || _pid == undefined { return; }
+    if _pid == undefined || global.mp_partner[$ "mgd"] == _day { return; }
+    if _o.gd == _day && current_time() - global.mp_mar.gift_at < MP_MAR_GIFT_AGAIN_MS { return; }
     var _pool = global.mp_gift_pool;
     var _id = try_string_to_item_id(_pool[(_day + (mp_is_host() ? 0 : 4)) mod array_length(_pool)]);
     if _id == undefined { return; }
     _o.gd = _day;
+    global.mp_mar.gift_at = current_time();
     mp_emit_event({ k: "mpg", to: _pid, from: string(ARI.name), it: new LiveItem(_id).serialize(), dg: true });
 }

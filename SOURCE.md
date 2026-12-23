@@ -1,6 +1,6 @@
 # Building the release zips from source
 
-Snapshot: release `1.0.0-beta11`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
+Snapshot: release `1.0.0-beta12`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
 
 ## What is where
 

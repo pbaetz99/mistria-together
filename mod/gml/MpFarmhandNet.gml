@@ -20,7 +20,7 @@
 #macro MT_FHN_SAVE_WAIT_US 2000000   // the host's journal save waits this long for her figure
 #macro MT_FHN_MORN_QUIET_US 1500000  // her morning parts are written once none came for this long
 #macro MT_FHN_LATE_US 10000000       // a journal save that ran out of time takes her answer this long after it
-#macro MT_FHN_MORN_MAX_US 60000000   // her morning figure belongs to the night save this long after it (lab: 7 s), later parts are the new day's
+#macro MT_FHN_MORN_MAX_US 60000000   // her morning figure belongs to the night save until this long after she is ready for that day (mt_fhn_morn_window), later parts are the new day's
 #macro MT_FHN_ACK_US 5000000         // parts the host has not counted this long after her last list left are sent again
 #macro MT_FHN_AGAIN_MAX 5            // that often per epoch
 #macro MT_FHN_NEW_MAX 2              // figures of new players filed per epoch (a partner who changes her id cannot fill the store)
@@ -167,9 +167,9 @@ function mt_fhn_host_part(_h, _p) {
             // Her morning figure belongs to the night save only while nothing else of the new day came since: any other part closes
             // that save's file, after what her morning brought so far went in. Parts of her day before (cal) may still be on the way.
             var _sv = global[$ "mp_fhn_saved"];
-            var _night = (is_struct(_sv) && _sv.open && _sv.night && _sv.ep == _h.ep);
+            var _night = (is_struct(_sv) && _sv.open && _sv.night && _sv.ep == _h.ep && _r.cal >= _sv.cal);
             if (_night && _r.f == "morn" && get_timer() - _sv.t0 < MT_FHN_MORN_MAX_US) { _h.morn_at = get_timer(); }
-            else if (_night && (_r.f == "morn" || _r.cal >= _sv.cal)) { // also a "morn" after the minute: she cannot hold the file open
+            else if (_night) { // also a "morn" after the minute: she cannot hold the file open
                 if (_h.morn_at != undefined) { mt_fhn_morn_write(); } else { _sv.open = false; }
             }
             var _why = (_r.put != undefined) ? mt_fhn_put(_h, _r) : "";
@@ -531,20 +531,31 @@ function mt_fhn_join_tick() {
         _j.asks += 1;
         if (mp_request_world_resync(false, "stale figure epoch", true)) { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
     }
+    // synced: the day of the host's world up to which he heard of everything she did. Gone the moment she can change something he does not have
+    // in his next night save: without the link, or with him on another day than hers (not behind the morning's black screen, mp_wake). An open
+    // chest or the mine counts; a scene, a line of text or bed does not: a scene that only runs on through the break is still her morning.
+    var _hc = global[$ "mp_host_cal"];
+    var _apart = (_hc != undefined && _hc != CALENDAR.time);
+    if (_j != undefined && (!mp_partner_connected() || (_apart && global[$ "mp_wake"] == undefined))
+        && !mp_world_game_is_busy(true, true) && ANCHOR.get_menu(Menu.Textbox) == undefined) { _j.synced = undefined; }
     if (!mt_fhn_join_ready() || !mp_partner_connected()) { return; }
     _j.frames += 1;
     mt_fhn_write(_j);
+    // Back with him on the day of her last copy, also already in bed: his night save is still to come and has what she did alone. A day behind
+    // him it has not, whatever keeps her there (a menu, the mine, bed): no morning then, her parts go on as those of the day before.
+    if (_j.synced == undefined && !_apart && global.mp_synced_cal == CALENDAR.time) { _j.synced = global.mp_synced_cal; }
     // The night is hers alone until the morning state: asleep, and awake in her own new day before the host's world is in
     // (mp_local_only). Parts sent in between would reach the host before her morning and close the night save's file (lab, HS6).
     if (mp_local_only() || mp_world_apply_pending() || global[$ "mp_fade"] != undefined) { return; }
     // The morning: her own day change and the host's new world are in.
-    if (_j.synced != global.mp_synced_cal) {
-        var _was = _j.synced;
+    if (mt_fhn_new_day(_j.synced, global.mp_synced_cal)) {
         _j.synced = global.mp_synced_cal;
-        if (mt_fhn_new_day(_was, _j.synced)) { mt_fhn_flush(_j, "morn"); return; }
+        mt_fhn_flush(_j, "morn");
+        return;
     }
     // A figure the host does not hold yet goes out whole at once: the host files a new figure only when it is whole (mt_fhn_put).
     if (_j.fresh != undefined && !_j.whole) { _j.whole = true; mt_fhn_flush(_j, ""); return; }
+    if (_j[$ "all"] == true && !mp_world_game_is_busy()) { _j.all = false; mt_fhn_flush(_j, ""); return; } // a scene gave her something (MpSceneCatchup.gml)
     // The host saves at the journal and asks for her state.
     var _p = global.mp_partner;
     var _q = is_struct(_p) ? _p[$ "fhq"] : undefined;
@@ -606,7 +617,16 @@ function mt_fhn_fill(_s) {
     } catch (_e) { show_debug_message("[MT] figure part: state fields failed: " + string(_e)); }
 }
 
+// The night save's minute (MT_FHN_MORN_MAX_US) stands still until she is ready for that day ("wr" in her state, MpDay.gml mp_wake_ready):
+// a birth or wedding, a line she leaves open, the host's own scene before his copy, a broken link take as long as they take (lab fix12
+// 22.12.2026: births of 84-98 s, her morning never reached the disk). Nobody waits here: the file only stays open for her.
+function mt_fhn_morn_window() {
+    var _sv = global[$ "mp_fhn_saved"], _p = global[$ "mp_partner"];
+    if (is_struct(_sv) && _sv.open && _sv.night && (!is_struct(_p) || _p[$ "wr"] != _sv.cal)) { _sv.t0 = get_timer(); }
+}
+
 function mt_fhn_host_tick() {
+    mt_fhn_morn_window();
     var _n = global[$ "mp_fhn_n"] ?? 0;
     global.mp_fhn_n = _n + 1;
     if (_n % MT_FHN_POLL_FRAMES == 0 || mp_asleep()) { mt_fhn_host_poll(); } // every frame on the end-of-day screen: the night waits for her

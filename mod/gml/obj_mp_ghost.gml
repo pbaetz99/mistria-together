@@ -37,6 +37,9 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
         self.mp_remote_ba         = -1;
         self.mp_pair              = undefined;  // x offset beside the local player in a shared scene
         self.mp_pair_pref         = undefined;  // spot the scene table asks for, { x, y, seat, f, alt } from the local player (mp_st_spot)
+        self.mp_pair_now          = undefined;  // the part of it that counts where Ari stands (mp_st_spot_by)
+        self.mp_pair_gl           = undefined;  // her offset [x, y] on the way to it (mp_st_glide)
+        self.mp_ari_depth         = undefined;  // Ari's depth when last drawn (mp_st_ghost_depth)
         self.mp_pair_off          = undefined;  // spot picked from it, { x, y, seat, pref } from the local player (mp_pair_offset)
         self.mp_pair_blk          = undefined;  // current_time() since the table spot is blocked (mp_pair_offset)
         self.mp_pair_ax           = undefined;  // local player at the last check
@@ -172,8 +175,9 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             var _po = mp_pair_offset(self);
             self.visible = _po != undefined;
             if _po == undefined { return; }
-            var px = obj_ari.x + _po.x;
-            var py = obj_ari.y + _po.y;
+            var _of = mp_st_glide(self, _po);
+            var px = obj_ari.x + _of[0];
+            var py = obj_ari.y + _of[1];
             // a walk cue to her spot: a step a frame from where she stood (shortcut: straight line, no path around things)
             var _walk = _po[$ "pref"] == true && self.mp_pair_pref[$ "walk"] == true;
             if _walk { var _ws = mp_st_walk_step(ox, oy, px, py, MP_ST_WALK_SPD); px = _ws[0]; py = _ws[1]; }
@@ -184,10 +188,12 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             var _an = obj_ari.par.base_animation();
             _gen = mp_st_generic_here();
             var _still = _an == AnimationName.Idle || _an == AnimationName.Sit;
-            // walking to a cue spot she looks where she goes; else the speaker while Ari stands or sits, the table's facing, Ari's
-            cur_c = (_walk && moved) ? mp_st_face_to(px - ox, py - oy) : undefined;
+            // walking to a cue spot or a station she looks where she goes; on a chair the chair's way; else the speaker while Ari stands or
+            // sits, the table's facing, Ari's
+            _walk = _walk || _of[0] != _po.x || _of[1] != _po.y;
+            cur_c = (_walk && moved) ? mp_st_face_to(px - ox, py - oy) : _po[$ "f"];
             if cur_c == undefined && _gen && _still { try { cur_c = mp_st_speaker_face(self); } catch (_esp) { mp_prog_err("scene_face", _esp); } }
-            cur_c = cur_c ?? mp_st_face_now(self.mp_pair_pref, _an) ?? obj_ari.cardinal;
+            cur_c = cur_c ?? mp_st_face_now(self.mp_pair_now, _an) ?? obj_ari.cardinal;
             play_anim = mp_st_gesture_now() ?? mp_st_pose(_po, _gen ? mp_st_anim_kept(_an) : _an);          // the cue's gesture on its line, else her pose (MpSceneTogether.gml)
             try {
                 if _gen { mp_st_copy_ari(self); }
@@ -195,10 +201,11 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
             } catch (_est) { mp_prog_err("scene_stage", _est); }
         } else {
             self.mp_pair_off = undefined;
+            self.mp_pair_gl = undefined;
             self.mp_pair_ax = undefined;
             self.mp_pair_ay = undefined;
         }
-        self.depth = get_instance_depth(self.y);
+        self.depth = mp_st_ghost_depth(get_instance_depth(self.y), (self.mp_pair == undefined) ? undefined : self.mp_ari_depth, instance_exists(obj_ari) && self.y > obj_ari.y, FIRE_SEAL_BLACK_OVERLAY_DEPTH);
 
         if instance_exists(obj_ari) {
             self.par_offset           = mt_pf_shake(self.mt_pf, obj_ari.default_par_offset); // hers, not ours: riding shifts it (mt_pf_mount_step), a shock shakes it
@@ -263,6 +270,7 @@ object_create("obj_mp_ghost", object_reserve("par_interactable"), {
     draw: function() {
 
         if !instance_exists(obj_ari) { return; }
+        self.mp_ari_depth = obj_ari.depth; // a vision raises Ari in its renderer's step_end, after every step: here it is this frame's
 
         if self.mp_render_broken || mt_pf_hidden(self.mt_pf) { return; }
 

@@ -16,6 +16,7 @@ global.mp_world_adopted = false;
 // Items on the ground of a grid: the stored ones plus, for the current room's grid, the live ones
 // (the game stores those only when the room ends, Items.gml:687). A building interior is not its template.
 function mp_world_lost_items(_grid) {
+    if mp_is_host() { mp_lost_name(_grid); }
     var _shared = List(); // a private stack (quest loot) stays with its owner, also while stored
     var _gids = [];
     for (var _i = 0; _i < _grid.lost_items.count(); _i++) {
@@ -80,7 +81,10 @@ function mp_world_loc_entry(i) {
 function mp_world_serialize() {
     if GRIDS == undefined { return -1; }
     if !instance_exists(obj_ari) { return -1; }
+    mp_chest_scan_open(true); // a stack on his cursor: its emptied slot counts as sent, or putting it back would be no change and she keeps it empty
     var _tb = get_timer(); // the build, the stringify and the write of the copy, each in the diag reports (AP-46: 0.33 s on the host)
+
+    var _fh = mt_fh_snapshot_part();      // her figure from the host's file, only with the config key farmhand (MpFarmhand.gml); first: it may clear a spare seed off the ground
 
     var locations = [];
     var farm_terrain_saved = false;
@@ -163,7 +167,6 @@ function mp_world_serialize() {
     global.mp_snap_jack = snapshot.joiner_ack; // and hers after her mark in her list (mp_ev_ack)
     mp_progress_snapshot_build(snapshot); // MP_PROGRESS_HOOK
     mp_ich_snapshot_build(snapshot);      // chests in rooms the game does not save (MpChests.gml)
-    var _fh = mt_fh_snapshot_part();      // her figure from the host's file, only with the config key farmhand (MpFarmhand.gml)
     if (_fh != undefined) { snapshot.farmhand = _fh; }
     mt_sorter_snapshot_build(snapshot);   // chest names (MpSorter.gml)
     mt_wr_snapshot_build(snapshot);       // story props (MpWorldRolls.gml)
@@ -191,10 +194,11 @@ function mp_initialize_grid(_loc, _dyn = undefined) {
 
 // The joiner's private stacks (quest loot overflow) are in no sync list, so the host's world would wipe them. Taken before the
 // copy: the ones lying in this room (loc -1) and the stored ones of every room; put back after it by mp_world_restore_private.
+// The tag on the item list counts: at wake-up the game has just restored them and no scan has tagged the instance yet.
 function mp_world_keep_private() {
     var _out = [];
     with obj_item {
-        if (self[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items }); }
+        if (self.items[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items }); }
     }
     if (GRIDS == undefined) { return _out; }
     for (var _i = 0; _i < LocationId.LEN; _i++) {
@@ -217,6 +221,44 @@ function mp_world_restore_private(_kept, _room_cleared) {
         else if (GRIDS[_k.loc] != _k.grid) { _g = GRIDS[_k.loc]; }
         if (_g != undefined) { _g.lost_items.push({ x: _k.x, y: _k.y, items: _k.items }); }
     }
+}
+
+// Her private stacks as slots of the figure's section "inv": bag and ground are one state, so a load brings both back or neither (lab fixload 23.12.2026:
+// a photo picked up after the morning state was gone, 4 of 4). shortcut: at most MT_FH_SLOTS_MAX stacks, and none in a barn or coop (as mp_world_keep_private).
+function mt_priv_read() {
+    var _out = [], _l = mp_world_keep_private();
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _n = _l[_i].items.count();
+        if (_n < 1) { continue; }
+        var _it = _l[_i].items.first(), _max = clamp(_it.prototype.max_stack ?? 999, 1, 999);
+        while (_n > 0 && array_length(_out) < MT_FH_SLOTS_MAX) {
+            array_push(_out, { required_tags: [], item: _it.serialize(), count: min(_n, _max) });
+            _n -= _max;
+        }
+    }
+    return _out;
+}
+
+// A stack of hers at her feet, stored: the room is entered again right after the copy.
+function mt_priv_lay(_items) {
+    _items.mp_private = true;
+    GRID.lost_items.push({ x: obj_ari.x, y: obj_ari.y, items: _items });
+}
+
+// After a world copy, on its ground. _kept: what lay there as hers before. _fig: the applied figure's "priv" (mt_fh_apply), undefined: no figure came,
+// or one from before it had them: _kept goes back. Else the figure's stacks replace hers like its bag does. Returns what lies there now.
+function mt_priv_after_copy(_kept, _fig, _room_cleared) {
+    if (_fig == undefined) { mp_world_restore_private(_kept, _room_cleared); return _kept; }
+    with obj_item { if (self.items[$ "mp_private"] ?? false) { instance_destroy(self); } }
+    var _out = [];
+    for (var _i = 0; _i < array_length(_fig); _i++) {
+        if (_fig[_i][$ "item"] == undefined) { continue; }
+        var _l = List();
+        for (var _n = 0; _n < _fig[_i].count; _n++) { _l.push(deserialize_live_item(_fig[_i].item)); }
+        mt_priv_lay(_l);
+        array_push(_out, { items: _l });
+    }
+    return _out;
 }
 
 // _locs: only these places (a partial copy, AP-51); undefined: all.
@@ -442,7 +484,7 @@ function mp_scene_mine(_id) {
 }
 
 // Ordinary world milestones are reflected here. A scene that gives a spell,
-// mana or an item stays unwatched until this player's own scene completes.
+// mana or an item stays unwatched until this player's own scene completes. true: adopted now.
 function mp_adopt_scene(_id) {
     if mp_scene_completion_is_personal(_id) { return; }
     if MIST.scene_history.contains(_id) { return; }
@@ -453,6 +495,7 @@ function mp_adopt_scene(_id) {
     show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
     catch (_e) { show_debug_message("[MT] scene removals " + string(_id) + " failed: " + string(_e)); }
+    return true;
 }
 
 // Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).
@@ -669,7 +712,7 @@ function mp_world_apply(snapshot) {
     mt_sorter_snapshot_apply(snapshot);
     mt_wf_snapshot_apply(snapshot);       // the lost and found (MpWorldFacts.gml)
     mp_progress_snapshot_apply(snapshot); // MP_PROGRESS_HOOK
-    mp_world_apply_figure(snapshot);      // her figure from the host's save, after the shared gold and renown are in (MpFarmhand.gml)
+    var _fig = mp_world_apply_figure(snapshot); // her figure from the host's save, after the shared gold and renown are in (MpFarmhand.gml)
 
     mp_job_done("wa_state", _ta); _ta = get_timer();
     if header != undefined {
@@ -678,7 +721,7 @@ function mp_world_apply(snapshot) {
             _hs = 1;
             if header[$ "cal"] != undefined { CALENDAR.time = header.cal; }
             _hs = 2;
-            if header[$ "clk"] != undefined { CLOCK.time = header.clk; }
+            if header[$ "clk"] != undefined && !(global.mp_day_save_pending && mp_eod_must_wait(global.mp_partner, CALENDAR.time)) { CLOCK.time = header.clk; } // his day is over already: hers goes on by her clock (mp_joiner_day_tick)
             _hs = 3;
             if header[$ "farm_expanded"] != undefined { FARM_EXPANDED = header.farm_expanded; }
             _hs = 4;
@@ -722,7 +765,8 @@ function mp_world_apply(snapshot) {
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
     if _has_lost { with obj_item { instance_destroy(); } }
-    try { mp_world_restore_private(_private_stacks, _has_lost); } catch (_pse2) { show_debug_message("[MT] restore private stacks failed: " + string(_pse2)); }
+    try { _private_stacks = mt_priv_after_copy(_private_stacks, is_struct(_fig) ? _fig[$ "priv"] : undefined, _has_lost); } catch (_pse2) { show_debug_message("[MT] restore private stacks failed: " + string(_pse2)); }
+    try { mt_photo_after_copy(_private_stacks); } catch (_pe) { mp_prog_err("photo", _pe); }
     mp_day_on_world_applied();
     if global.mp_day_save_pending {
         global.mp_day_save_pending = false;
