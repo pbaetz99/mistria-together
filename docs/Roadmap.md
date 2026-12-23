@@ -9,18 +9,23 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 ## Beta: Mistria Together 1.0
 
-**1.0.0-beta11** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
+**1.0.0-beta12** is out as a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) for testing ([Beta guide](Beta.md)). It is the version that works with Fields of Mistria 1.0.9. Next in the beta: festivals together, more of the mines, and fixes from testing. 1.0.0 comes when every co-op area works for two players on real PCs.
 
-## New in beta11
+## New in beta12
 
-- Private heart scenes no longer overlap when both of you are in the room.
-- No more crash when you take "Go there" while a scene is waiting, or in Elsie's dating tutorial.
-- Jo's cooking class is now played together.
-- Digging up the same spot at the same moment gives one find, not two.
-- Changes in an open chest now reach your partner right away instead of only when you close it.
-- The download is in English: the Windows installer is `Install-Beta.bat`, the read-me in the zips is `README.txt`.
+- Weddings between the two players play on both screens again. After a wedding with a villager the game no longer hangs.
+- Nothing is doubled over the night any more: the item next to the bed, the shared shipping bin and the wedding photo count once.
+- If you load the wedding morning, the joining player can move again and keeps the photo.
+- Friendship heart scenes your partner watched are not lost: yours comes later.
+- When the joining player's child is born, that morning is saved with the night.
+- Scene rewards arrive once for each player, also with a full bag.
+- Your partner stands in a better place in many scenes.
+- Wedding photo, dream gift and your partner's daily gift are no longer lost if you quit without saving and load again.
+- Quests: 83 of 374 were played in full by two players in our test lab. For most of the rest, one quest of the same kind was played.
 
-Known problems: 18 story scenes are still not checked with two players in our test lab (if a scene hangs, tell us its name); Windows as the host has not been tested on a real PC. The fixes were not yet tried on real PCs. New known problems we already have fixes for (next beta): if you watch your partner's friendship heart scene, your own copy does not start afterwards (missed scenes come back with the next beta); after a morning on which the joining player's child is born, sleep one more night before you quit; in about 15 story scenes the second figure stands or sits in an odd place; one dream of the joining player plays during the day. Since beta10 the zip no longer contains a way back to 5.5.
+Tested in our lab: two hours with two players, 8 day changes, no differences between the farms, no crashes.
+
+Known problems: do not finish two farm buildings in the very same moment (the joining player's building and its material are gone the next day); if the connection drops while both have goods in the shipping bin and you both sleep apart, those goods are paid twice; 13 quests, among them the four festivals, are not yet proven with two players; when your child is born, a click next to the naming window closes it without a name and the scene never ends, so always click inside it and type a name; goods the joining player puts in the shipping bin after the host went to sleep are sold one night later (nothing is lost); in one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player, and in three more the place was only worked out, not watched; Windows as the host has not been tested on a real PC. Most fixes were played with two players in our test lab, some only checked by automatic tests; none were tried on real PCs. Since beta10 the zip no longer contains a way back to 5.5.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 

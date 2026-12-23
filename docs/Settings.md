@@ -2,7 +2,7 @@
 
 # Settings
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta11), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta12), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 All co-op settings are in the game: **Settings → Co-op** ("Play on one farm together."). Which rows you see depends on the **Farm** row: *Solo*, *Open my farm* (host) or *Join a farm* (partner).
 

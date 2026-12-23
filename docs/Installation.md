@@ -2,7 +2,7 @@
 
 # Installation
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta11), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta12), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
 
 Installing takes about 10 minutes per PC. **Both players** install the mod, and both need the **same version**.
 
@@ -21,7 +21,7 @@ The steps are the same as in the [Beta guide](Beta.md#switch-to-the-beta-once-by
 
 1. **Unpack** the whole zip (right-click, *Extract All*). Do not start anything from inside the zip.
 2. **Double-click `Install-Beta.bat`.** If Windows asks whether the file may run, choose *Run anyway*. It makes a backup of your saves first.
-3. Wait for "Beta ... is on", then start the game through Steam. The title shows **v1.0.0-beta11** and a **Co-op** button.
+3. Wait for "Beta ... is on", then start the game through Steam. The title shows **v1.0.0-beta12** and a **Co-op** button.
 
 ## Linux
 
