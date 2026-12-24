@@ -33,7 +33,7 @@ What changed in each version, from the player's view. Newest first. Only the new
 - A stack you throw at a chest without a connection stays yours. A chest your partner has open no longer takes thrown items either.
 - With a full bag, a farm copy no longer costs you items, for example fish trap bait or an item you gave to a machine.
 - In rare cases a stack on the ground got lost between the two games. This is fixed.
-- If your partner takes a toy a farm animal is playing on, the animal gets off first.
+- If your partner takes a toy a farm animal is playing on, the animal gets off first. In beta13 this could close the host's game.
 
 **Still being checked, may come later:**
 - Did your partner turn in a quest while you were not connected? You get your reward the next time you join, exactly once.

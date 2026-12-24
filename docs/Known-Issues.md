@@ -27,6 +27,7 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | What you can do | Fix |
 |---|---|---|
+| The joining player takes an animal toy, for example the seesaw, while one of the host's animals plays on it: the host's game can close with an error. | Leave toys in place while an animal is on them. | In testing |
 | The joining player picks the crop the host's child is walking to: the child can stop moving. Nothing is lost. | Let the child finish its row. | In testing |
 | The joining player picks another floor in the mine elevator: the same floor loads again, without a message. | Let the host use the elevator. | None yet |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
