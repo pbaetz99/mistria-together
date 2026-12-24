@@ -1,6 +1,6 @@
 # Building the release zips from source
 
-Snapshot: release `1.0.0-beta13`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
+Snapshot: release `1.0.0-beta13`. Licence: GPL-3.0 ([LICENSE](LICENSE)). Step by step with every command: [docs/Building.md](docs/Building.md).
 
 ## What is where
 
@@ -27,7 +27,7 @@ Snapshot: release `1.0.0-beta13`. Licence: GPL-3.0 ([LICENSE](LICENSE)).
 
 Needs Linux with `bash`, `python3` (3.11+), `make`, `clang`, `gcc`, `lld`, `llvm`, and:
 
-- `momi-gml-check` from the MOMI command line tool (found under `~/.net`, or set `MOMI_GML_CHECK`).
+- `momi-gml-check` from the MOMI command line tool (found under `~/.net` once it is executable, or set `MOMI_GML_CHECK`).
 - The GML of your own game install, extracted, for both game builds the mod supports:
   `$MISTRIA_REF_DIR/build-25915137/assets/gml` and `$MISTRIA_REF_DIR/build-27421739/assets/gml`
   (default `~/.cache/mistria-ref`), and MOMI's GML in `MOMI_GML`.

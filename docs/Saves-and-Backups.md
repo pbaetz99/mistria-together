@@ -1,12 +1,24 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Saves and backups
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+For the 1.0 beta (1.0.0-beta13). It is a test version, so make your own copy of the saves folder now and then.
 
 ## Whose save is the shared farm?
 
-**The host's.** Everything that happens in the shared world is saved on the host's PC. The partner keeps their own character, tools, inventory, skills and hearts.
+**The host's.** It holds everything:
+
+- the shared world: farm, village, story, money, quests, farm rules,
+- the host's character,
+- the **joining player's character**: look, bag, tools, skills, hearts, letters, mount, pet and more.
+
+So the host's save is the one to back up.
+
+**How the joining player is recognized:** by the Steam account. That means:
+- On a new PC, the character is still there when you join over Steam.
+- When you [join by address](Playing-Together.md#join-by-address-home-network-or-vpn), there is no Steam account to go by, and the character is **not** kept in the host's save.
+
+Status: **Works** in our lab with a Steam stand-in; not checked over real Steam yet. Moving a character from one shared farm to another is not possible.
 
 ## Where the saves are
 
@@ -16,56 +28,78 @@
 | Linux (Steam) | `~/.local/share/FieldsOfMistria/saves` |
 | Linux (Steam as Flatpak) | `~/.var/app/com.valvesoftware.Steam/.local/share/FieldsOfMistria/saves` |
 
+The joining player's character is in the folder `mod_data/mistria_together/saves`, next to `saves`. **If you copy a shared farm by hand, copy both folders.**
+
 On Windows, paste the path into the Explorer address bar. On Linux, folders that start with a dot are hidden; in most file managers Ctrl+H shows them.
-
-## What gets backed up
-
-| When | What | Where |
-|---|---|---|
-| Every time you run Setup | A copy of your saves folder | Windows: `%LOCALAPPDATA%\MistriaMultiplayer\backups`<br>Linux: `~/.local/share/MistriaMultiplayer/backups` |
-| Before the partner joins | The partner's game saves a backup of their own farm before the host's world replaces it | In the game: *Load Game*, tag **Backup** |
-| Before an update installs (Windows) | The old mod, so a failed update can be undone | Handled by the helper |
-| Extension Kit, before building into the game | Your saves | See [Extension Kit](Extension-Kit.md) |
-
-Making your own copy of the saves folder before big changes never hurts.
 
 ## Save tags in *Load Game*
 
 | Tag | Meaning |
 |---|---|
-| **Co-op host** | A shared farm that you host. *Continue* in the co-op flow loads these. |
-| **Co-op guest** | Your copy of a farm that someone else hosts. |
-| **Backup** | A backup the mod made, for example before you joined. |
+| **Co-op host** | A shared farm that you host. |
+| **Co-op visit** | Your temporary save of a farm that someone else hosts. |
+| **Co-op guest** | The same, from an older version. Normally hidden in the list. |
+| **Backup** | A backup of your own farm that the mod made before co-op. |
+| **Emergency** | Saved in the moment the game hit an error. |
 | *(none)* | A normal solo save. |
 
-## The partner's copy of the shared farm
+## The joining player's copy
 
-When you join, your game keeps a copy of the host's farm as a **Co-op guest** save. It exists so your character and your own progress have a home.
+- Your game keeps a temporary copy of the shared farm, the *Co-op visit* save.
+- It is only for playing **together with the host**. What you do there alone does not count. If you open it without the host, the game takes you back to the title.
+- Each time you join, you get the host's world and your character from the host's save.
+- Join from the **title screen**: your solo farms are then not touched. If you join while your own farm is open, **that farm turns into the visit copy**. The game saves a *Backup* first; load that to get your farm back.
 
-- Each time you join, the host's current world replaces the world in that copy. Your character, inventory and hearts stay yours.
-- Progress made **alone** on that copy (crops, chests, quests in the shared world) is lost the next time you join.
-- **From 5.5.10 on (in progress):** a guest copy can no longer be played alone. It opens only together with the host. The host can still play the shared farm alone.
+Do you have a *Co-op guest* save from 5.5? When you join that farm again, your character moves into the host's save. The old save is kept as a backup.
 
-## Moving the partner's solo progress to the shared farm
+**Your save list is full?** Then you cannot join. Delete a farm you no longer need, or move it out of the saves folder.
 
-Sometimes the partner has played the shared farm alone and the host wants to keep that progress. The idea: the partner's world becomes the world for one session, and the usual host's game saves a copy of it.
+## What gets backed up
 
-1. Close the game on both PCs and **make a copy of both saves folders**.
-2. The partner hosts: *Co-op → Open my farm*, then *Load Game* and the save with the progress.
-3. The usual host joins that farm.
-4. Play until evening, go to bed together and sleep through one night. The new day is saved on both PCs.
-5. The usual host's game now has that world, with the usual host's own character, as a **Co-op guest** save.
+| When | What | Where |
+|---|---|---|
+| Installing the beta by hand | Saves, mod and mod data | `backups` folder, name `vor-beta-<time>` |
+| An update on Linux | Saves and mod | `backups` folder, name `vor-update-<version>-<time>` |
+| An update on Windows | The old mod, **not** your saves | Handled by the updater |
+| Before co-op | The farm you have open: once when you first host it, and each time you join from your own farm | *Load Game*, tag **Backup** |
+| The game hits an error | The farm as it was at that moment. Only for the host and in solo play. | *Load Game*, tag **Emergency** |
 
-From here you have two simple options:
+"vor" is German for "before". The `backups` folder is here:
 
-- **Keep it this way:** the partner stays the host from now on.
-- **Switch back:** the usual host wants to host this world again. Turning a guest copy into a host save is not a button in the game yet. Ask for help (see [Troubleshooting](Troubleshooting.md)) and keep your backups.
+| System | Backups folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\MistriaMultiplayer\backups` |
+| Linux | `~/.local/share/MistriaMultiplayer/backups` |
 
-Shared money follows the host of that session, so the result has the money of the world you loaded.
+The installer keeps its newest three backups and deletes older ones of its own. It never touches other files there. Want to keep one for good? Copy it somewhere else.
+
+An emergency save cannot be made when the game freezes, or during a day change or a story scene.
+
+## Bring a backup back
+
+This puts back **all** saves and mod data from that time, also your solo farms. The state from before is saved first.
+
+1. Close the game.
+2. Open a terminal (Windows: PowerShell) in the unpacked beta folder.
+3. Without a time, the command only lists the backups. Then run it again with the time you want.
+
+**Windows**
+```
+powershell -ExecutionPolicy Bypass -File Beta.ps1 -Action Restore
+powershell -ExecutionPolicy Bypass -File Beta.ps1 -Action Restore -Stamp 20261224-153000
+```
+
+**Linux**
+```
+bash beta.sh restore
+bash beta.sh restore 20261224-153000
+```
+
+This works for the `vor-beta-…` backups. From a `vor-update-…` backup, copy the `saves` folder back by hand. It does not contain the joining player's character. Use a `vor-beta-…` backup if you need that too.
 
 ## Extensions and saves
 
-A save made with an extension package switched on needs that package to load. See [Extension Kit](Extension-Kit.md). Always test extensions on a new farm, never on your real one.
+Extension packages are not part of the beta. A save made with one needs that package to load, see [Extension Kit](Extension-Kit.md).
 
 ---
 

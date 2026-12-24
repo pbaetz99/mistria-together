@@ -1,10 +1,12 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 **Extension Kit:** [Overview](Extension-Kit.md) · [Studio](Extension-Kit-Studio.md) · **Reference**
 
 # Extension Kit: Reference
 
-Technical reference for the 5.5 line. File, folder and key names are German, exactly as the kit uses them. The full German guide (`ANLEITUNG.md` / `ANLEITUNG.html` in the kit) has every detail and a worked example.
+> **Status: Partly.** Experimental, made for the older 5.5, **not part of the 1.0 beta**, no download at the moment, not checked with beta13. See the [overview](Extension-Kit.md).
+
+File, folder and key names are German, exactly as the kit uses them. The full German guide (`ANLEITUNG.md` / `ANLEITUNG.html` in the kit) has every detail and a worked example.
 
 ## Work folder
 
@@ -106,6 +108,7 @@ Seven PNGs per villager in `bilder\figuren\<name>\`, plus `.meta` files. A villa
 | Rule | Checks |
 |---|---|
 | R01 | name, prefix, home; `erweiterung.toml` present |
+| R02 | tables readable; unknown table files (note) |
 | R03 | no `[[…]]` arrays |
 | R04 | references to unknown game ids |
 | R05 | pulled game content missing or outdated (note) |

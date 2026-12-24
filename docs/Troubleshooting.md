@@ -1,76 +1,116 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Troubleshooting
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+For the 1.0 beta (1.0.0-beta13). Two places to look first:
 
-First look at the **Status** row in *Settings → Co-op*. It usually says what is wrong.
+1. The **Status** row in *Settings > Co-op*. It usually says what is wrong.
+2. [Known issues](Known-Issues.md): maybe we know the problem and there is a way around it.
+
+On this page: [The mod is missing](#the-mod-is-missing) · [No connection](#no-connection) · [Versions](#versions-dont-match) · [While playing](#while-playing) · [Updates](#update-problems) · [Installing](#install-problems) · [Files to send](#which-files-to-send) · [Diagnostic reports](#diagnostic-reports)
 
 ## The mod is missing
 
-**No *Co-op* button on the title screen, or the title looks like the normal game.**
-- Fields of Mistria was probably updated by Steam. Run `Install-Beta.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat.
-- If the new game version is not supported yet, wait for the next Mistria Together update.
+**There is no *Co-op* button on the title screen.**
+
+- Steam probably updated the game. Follow the steps in [After a game update](Updates.md#after-an-update-of-fields-of-mistria). Running the same installer again is not enough: it only says "Already on beta".
+- **Linux:** check that the launch option is still in Steam (right-click the game > *Properties* > *General*). `bash beta.sh on` prints it when it installs.
+- The installer does not know the new game version? Then it changes nothing. Wait for the next beta.
+
+**The Co-op tab says "The co-op part isn't loaded."** Install again with the steps in [After a game update](Updates.md#after-an-update-of-fields-of-mistria), then restart the game. On Linux, check the launch option first.
 
 ## No connection
 
 | Status message | What to do |
 |---|---|
-| Set an invite code first. Tap New invite code, or type your own. | Host: set a code. Without one the farm does not open. |
-| Set an invite code first. Ask the host for theirs. | Partner: enter the host's code. |
-| Invite code or co-op version doesn't match. … | Check the code letter by letter. Also check that both have the same version. |
-| Can't reach the farm. Check the address and that the host's game is open. | Address play: check the address, and that the host chose *Open my farm*. Check the host's firewall (UDP 7777). |
-| Can't reach your partner's farm. Their game must be open with Play over Steam ticked, … | Steam play: both need *Play over Steam* ticked, and the host's game must be open. |
-| Can't find your partner on Steam. … | You need to be Steam friends, and the host's game must be open. |
-| Can't reach Steam. … | Start Steam, or untick *Play over Steam* and use the address. |
-| That invitation ran out. … | Ask your friend to invite you again. |
-| This farm already has a guest. … | Only two players can play together. |
-| Another program is using the co-op port. … | Close the other program, or change *Port* in *Settings → Co-op*, then open the farm again. |
-| Something went wrong. Trying again... | Wait a moment. If it stays, restart the game and send `relay.log`. |
+| Set an invite code first. … | **Host:** press *New invite code*. **Joining player:** ask the host for the code. |
+| The invite code doesn't match the host's. … | Check the code letter by letter. After three wrong codes, restart the game. |
+| This farm lets in invited friends only. … | Ask the host for a Steam invitation. Or the host changes *Rules* > *Who can join*. |
+| The host invited you over Steam. … | Click *Join* on the invitation in Steam. |
+| That invitation ran out. … | Ask for a new one. An unused invitation lasts 10 minutes. |
+| Can't reach your partner's farm over Steam yet. … | Both need *Play over Steam* ticked, and the host must have opened the farm. The game keeps trying. |
+| Can't find your partner on Steam. … | You must be Steam friends, and the host's game must be open. |
+| Can't reach Steam. … | Start Steam. |
+| Can't reach the farm. Check the address … | Joining by address: check the address, *Who can join*, and the host's [firewall](Installation.md#firewall-host-only-and-only-without-steam). |
+| This farm already has a guest. … | Only two can play together. |
+| Another program is using the co-op port. … | Close it, or change *Port* in *Settings > Co-op*, then open the farm again. |
+| Co-op stopped. Restart the game … | Restart the game. If it comes back, [send us the files](#which-files-to-send). |
+| Something went wrong. Trying again... | Wait a moment. If it stays, restart the game. |
 
-On the title screen, "Can't see the farm yet. Your partner needs to choose Open my farm …" means the host has not opened the farm yet, or the address is wrong.
+On the title screen, "Can't see the farm yet" means that the host has not opened the farm, or that the address is wrong.
+
+**The very first join takes long?** The host's world is copied then. Give it a moment.
 
 ## Versions don't match
 
-"Your co-op mod doesn't match the host's. Install the same package on both PCs." or "Your mod or game version doesn't match …'s, so you can't play together."
+- **Mistria Together:** compare the version at the bottom left of the title screen. Both need the same one. Restart the game and [update](Updates.md), or run the installer from the newest zip.
+- **Fields of Mistria:** let Steam update the game on both PCs. The same message comes up if only one of you has another mod that adds items, places or shops.
+- **Extension package:** both need the same one, or none.
 
-- Both players need the same Mistria Together version. Compare the version line at the bottom left of the title screen.
-- **Windows:** start the game once and wait. An update may already be downloading. Close the game when it asks you to.
-- **Linux:** the beta updates itself; if it does not, run `bash beta.sh on` from the newest beta zip.
-- Both need the same extension package, and the same build of Fields of Mistria (let Steam update both games).
-- "The extension package was made for another kit version and stays off." The extension must be rebuilt with the current kit.
+## While playing
+
+| What you see | What to do |
+|---|---|
+| "Reconnecting..." | Keep playing or wait. After a minute the joining player goes back to the title and can join again. |
+| "A change did not come through. The farm syncs again." | Nothing. The game repairs that part of the farm by itself. |
+| "… has this chest open. Try again in a moment." | Your partner is using that chest. Wait until it is closed. |
+| "Chests open once the host's farm has arrived." | Wait a moment after joining. It also shows while the connection is down: chests open again when it is back. |
+| "Waiting for … to arrive..." | A story scene waits for both. Come together, or choose *Play alone*. |
+| Something looks different on the two screens | Wait about a minute. If it stays, sleep one night: the joining player then gets a new copy of the farm. |
+| "Villager sync stopped after repeated errors." | Villagers move on their own for the rest of the session. Restart both games, and please send us the files. |
+| A scene hangs | Wait a moment, then the joining player leaves and joins again. Please tell us which scene it was. |
 
 ## Update problems
 
-- **"The update did not work"**: your old version is kept. Send `relay.log`.
-- **Update stays at "ready"**: close the game completely and wait about a minute before starting it again.
+- **"The update did not work":** your old version is kept. The window asks for `relay.log`; that file no longer exists. Please send the [files below](#which-files-to-send) instead.
+- **"The update was not installed. A game file is write-protected …":** run `bash beta.sh on` from the newest package.
+- **"Update ready" comes back after a restart:** close the game completely, wait a minute, start it again. If it stays, download the newest package and run the installer.
+- **The game did not open again after *Update now*:** start it by hand.
 
-## Where to find relay.log
+## Install problems
 
-When you ask for help, please send `relay.log`. It is the helper's log.
-
-| System | Location |
+| Message | What to do |
 |---|---|
-| Windows | `%LOCALAPPDATA%\FieldsOfMistria\momi_mp\relay.log` (paste the folder into the Explorer address bar) |
-| Linux (Steam) | `~/.local/share/FieldsOfMistria/momi_mp/relay.log` |
-| Linux (Flatpak) | `~/.var/app/com.valvesoftware.Steam/.local/share/FieldsOfMistria/momi_mp/relay.log` |
+| Windows protected your PC | *More info* > *Run anyway*. |
+| Smart App Control is on … | Windows would block the mod. The installer changes nothing. See [Installation](Installation.md#windows). |
+| … was removed or changed right after install (Windows Defender?) | Defender took a file away. Everything was put back. Look at *Protection history* in Windows Security, then try again. |
+| Fields of Mistria is running. … | Close the game completely, then try again. |
+| Fields of Mistria was not found in Steam. | Start the game once through Steam, then try again. |
+| This game version is not known to the beta … | Wait for the next beta. Nothing was changed. |
+| Version … is installed; this package … is older. | You already have a newer version. Download the newest zip. |
+| Missing nm/objdump (binutils) … (Linux) | Install the package `binutils` of your system, then try again. |
+| Package incomplete | Unpack the **whole** zip into a new folder. |
 
-Also useful:
-- Setup's own log: `%LOCALAPPDATA%\MistriaMultiplayer\momi-log.txt` (Windows) or `~/.local/share/MistriaMultiplayer/momi-log.txt` (Linux).
+## Which files to send
 
-Before you share a log publicly, look through it. Logs can contain your user name in file paths.
+Close the game first, then take these from the game's data folder:
+
+| System | Data folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\FieldsOfMistria` (paste it into the Explorer address bar) |
+| Linux (Steam) | `~/.local/share/FieldsOfMistria` |
+| Linux (Flatpak) | `~/.var/app/com.valvesoftware.Steam/.local/share/FieldsOfMistria` |
+
+- `momi_mp/shim.log`
+- `momi_mp/shim_state`
+- `momi_mp/mp_status.json`
+- `momi_mp/update/install-log.txt` (Linux) or `install-helper.log` (Windows), and `momi-log.txt` in the same folder, if they are there
+- `mod_data/mistria_together/logs/mistria_together.log`
+
+Did the **installation** fail? Then also `momi-log.txt` from `%LOCALAPPDATA%\MistriaMultiplayer` (Windows) or `~/.local/share/MistriaMultiplayer` (Linux).
+
+**Before you post a log publicly, look through it.** Logs can contain your user name in file paths, and names or addresses.
+
+Report problems [on GitHub](https://github.com/pbaetz99/mistria-together/issues).
 
 ## Diagnostic reports
 
-With *Send diagnostic reports* on (default), the mod writes a short report when the game stutters for a long time, the mod runs slowly, or the mod hits an error. The partner's reports are sent to the host's PC only. Reports leave out the invite code, addresses and paths. They are stored in the `diag_reports` folder next to `relay.log`.
+When the game freezes for a moment, crashes, or the mod hits an error, it can write a short report.
 
-If you report a bug, the host can send the matching reports along with `relay.log`. You can switch reports off under *Settings → Co-op* (from 5.5.9) or in the mod's settings.
-
-## Setup problems
-
-- **Setup can't find the game:** your Steam library may be in an unusual place. Ask for help and send Setup's log.
-- **Windows says "Windows protected your PC":** click *More info*, then *Run anyway*.
-- **Smart App Control or Defender blocks the beta:** see [Beta](Beta.md).
+- **It asks first,** once, the first time you use co-op. You can change it in *Settings > Co-op*.
+- The joining player's reports go to the **host's PC** and nowhere else. **Nothing is ever sent to the developer or to a server.**
+- Your user name, file paths, addresses, Steam account and invite code are removed.
+- The reports are in `momi_mp/diag_reports` on the host's PC, at most 50. If you report a bug, you can add the matching ones yourself.
 
 ---
 

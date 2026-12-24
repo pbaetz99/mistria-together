@@ -1,37 +1,74 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Updates
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+Both players always need the **same version** of Mistria Together. The beta updates itself, on Windows and on Linux.
 
-Both players always need the **same version** of Mistria Together. This page explains how new versions reach you.
+| | Status |
+|---|---|
+| Update on Linux | Works |
+| Update on Windows | Works, lightly tested. It has never run on a real Windows PC. |
 
-## The beta updates itself
+## How an update works
 
-New betas come from the fixed [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) on GitHub. The game looks for one shortly after it starts. The update is a signed package; anything with a wrong signature or an older version is thrown away. When it is downloaded the game says "Update ready, restart the game"; close the game and start it again. Details, and what happens if an update fails: [Beta guide](Beta.md#updates-in-the-beta).
+<img src="../screenshots/update-ready.png" alt="Window on the title screen: Update ready, with the buttons Later and Update now" width="480">
 
-Version 5.5 had a helper program that did this on Windows only. 5.5 is outdated and no longer offered.
+1. About 20 seconds after the game starts, and then every 15 minutes, the game looks for a newer beta on [GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
+2. It downloads the update while you play, but never while the farm is being copied.
+3. The window **"Update ready"** appears.
+   - **On the title screen:** choose *Update now* or *Later*. With *Update now* the game closes and opens again.
+   - **While you play:** choose *OK*, and go back to the title when it suits you both. The reminder comes back every 30 minutes.
+4. The update installs:
+   - **Linux:** at the next start, before the game window appears. This usually takes less than a minute. Do not start the game a second time.
+   - **Windows:** right after the game closes. Wait about a minute.
+
+**The game does not open again by itself?** Start it by hand through Steam. The update still installs.
+
+After an update, the "What's new" window shows once on the title screen.
+
+## If an update goes wrong
+
+- If the game fails to start properly twice after an update, the **previous version comes back by itself**.
+- If installing the same update fails three times, the game stops trying. Install it by hand: download the newest package and run `Install-Beta.bat` or `bash beta.sh on`.
+- "The update was not installed. A game file is write-protected": run `bash beta.sh on` from the newest package once.
+- More: [Troubleshooting](Troubleshooting.md#update-problems).
+
+## Same version for both
+
+| What differs | What happens |
+|---|---|
+| **Mod version** | You cannot play together. Both games say which versions they have. |
+| **Extension package** | You cannot play together. |
+| **Game version** (1.0.8 and 1.0.9) | A warning. You stay connected, but it is not supported: let Steam update both games. If the content of the two versions differs, co-op does not start. |
+
+Why so strict? Two versions can understand the shared farm differently. Not playing is better than a damaged save.
 
 ## After an update of Fields of Mistria
 
-When Steam updates the game itself, the mod is usually gone. Run `Install-Beta.bat` (Windows) or `bash beta.sh on` (Linux) from the beta package again. It is safe to repeat. If the new game version is not supported yet, wait for the next Mistria Together update.
+When Steam updates the game itself, the mod is usually gone.
 
-Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
+1. Close the game.
+2. **Is there a newer beta?** Download it and run its installer (`Install-Beta.bat` or `bash beta.sh on`). That is all.
+3. **Same beta as before?** The installer would only say "Already on beta" and change nothing. First delete the mod's folder, then run the installer:
+   - Windows: `mods\Multiplayer` in the game folder
+   - Linux: `~/.local/share/MistriaMultiplayer/momi-home/mistria-mods/Multiplayer`
+4. If the installer says it does not know this game version, wait for the next beta.
 
-## Version lock
+## Beta or Stable
 
-Two different versions do not play together:
+*Settings > Co-op > Updates* has two choices.
 
-- If the mod versions differ, the partner sees "Your mod or game version doesn't match …'s, so you can't play together. Install the same packages on both PCs." The session does not start, and the partner can keep playing alone.
-- The same happens with different extension packages or different builds of the game.
+- **Beta** is the right one today.
+- **Stable** has nothing to offer yet, because there is no stable version. Once you have a stable version, the game does not go back to the beta by itself.
 
-Why so strict? Mixed versions can understand the shared world differently. A lock is better than a damaged save.
+## Is it safe?
 
-## Never backwards
+- Every update is **signed**. The game refuses anything with a wrong signature.
+- It only installs versions that are **newer** than yours.
+- Downloads come only from GitHub.
+- Before it installs, it keeps a copy of the old version and, on Linux, of your saves.
 
-- Setup never installs an older version over a newer one.
-- The updater only accepts packages that are newer than the installed one.
-- Always use the newest beta package from the [release page](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
+To switch automatic updates off, see [Install, update and remove by hand](Manual-Install.md#turn-automatic-updates-off).
 
 ---
 

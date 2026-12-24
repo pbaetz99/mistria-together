@@ -1,90 +1,96 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # How it works
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
-
-A technical overview for the curious. You do not need any of this to play.
+A technical overview of the 1.0 beta for the curious. You do not need any of this to play.
 
 ## The parts
 
 ```
- Host's PC                                      Partner's PC
-┌──────────────────────┐                      ┌──────────────────────┐
-│ Fields of Mistria     │                      │ Fields of Mistria     │
-│  + Mistria Together   │                      │  + Mistria Together   │
-│    mod (GML)          │                      │    mod (GML)          │
-│        │ files        │                      │        │ files        │
-│        ▼              │   Steam Networking   │        ▼              │
-│ helper (mt-relay)  ◄──┼──────── or UDP ──────┼──► helper (mt-relay)  │
-└──────────────────────┘                      └──────────────────────┘
+ Host's PC                                  Joining player's PC
+┌──────────────────────────┐              ┌──────────────────────────┐
+│ Fields of Mistria        │              │ Fields of Mistria        │
+│                          │              │                          │
+│   mod (GML)              │              │   mod (GML)              │
+│      │ shared memory     │              │      │ shared memory     │
+│      ▼                   │    Steam     │      ▼                   │
+│   network part (C)  ◄────┼──── or UDP ──┼───►  network part (C)    │
+└──────────────────────────┘              └──────────────────────────┘
 ```
 
-- **The mod** is written in GML, the game's own scripting language. The community mod loader **MOMI** compiles it into your copy of the game. No game files are shipped.
-- **The helper** (`mt-relay`, a small .NET program) runs in the background. The mod and the helper talk through small files in the game's data folder (`momi_mp`). The helper carries the data to the other PC.
-- **Transport:** over **Steam Networking** (default, no ports to open) or over **UDP** on port 7777 for LAN or VPN play.
+- **The mod** is written in GML, the game's own scripting language. The mod installer **MOMI** builds it into your copy of the game. No game files are shipped.
+- **The network part** is a small library written in C. It runs **inside the game**, so there is no extra program. The mod and the network part talk through shared memory.
+- **The loader** starts the network part together with the game. On Windows it is a `steam_api64.dll` that passes everything on to the original one. On Linux it is a library named in the Steam launch option.
+- **Transport:** Steam's own networking (the default, no open ports), or UDP on port 7777 for a home network or VPN.
+
+Up to 5.5 the network part was a separate helper program (`mt-relay`). It is gone in 1.0.
 
 ## The host is in charge
 
-The host's game is the **authority** over the shared world. This is what keeps both screens the same and stops anything from counting twice.
+Both players change the world freely. When two things happen at once, the host's game decides. This keeps both screens the same and stops things from counting twice.
 
 ### World copy
 
-When the partner joins, and after each night, the host's game sends a **copy of the whole world**: farm, buildings, animals, chests, quests, facts, clock, weather and so on. The partner's game replaces its world with it. The partner's own character, inventory, skills and hearts are kept.
-
-Before the first copy replaces anything, the partner's game saves a backup of the partner's own farm.
+When you join, and after each night, the host's game sends a **copy of the shared world**: farm, buildings, animals, chests, quests, clock, weather and so on. Your own character is not part of it.
 
 ### Events
 
-While you play, every change becomes a small **event**: a tile was watered, a crop harvested, a chest slot changed, an animal fed, a quest moved on. Events travel both ways, and each side applies the other's events to its world. Movement (players, villagers, animals outside) is sent as a stream of timestamped positions and played back smoothly a little behind real time.
+While you play, every change is a small **event**: a tile was watered, a crop harvested, a chest slot changed. Events travel both ways. Movement is sent as a stream of positions and played back a little behind real time, so it looks smooth.
 
-### Request and receipt
+### Who gets it?
 
-Some actions must happen exactly once, even if both players act at the same moment. For these, the partner's game does not act on its own. It **asks** the host's game, and the host answers with a **receipt**:
+Some things must happen exactly once, even when both act in the same moment.
 
-- **Fish trap:** the partner asks to empty the trap. The host checks that the trap is ready and that the partner is next to it, marks the trap empty once, and lets the partner's game roll the catch. A second request for the same trap state gets nothing.
-- **Feeding the partner's pet:** the treat is held back until the owner's game says yes. If the answer is no, the treat comes back.
-- **Same quest step at once:** the host's turn-in counts; the partner gets items and gold back.
-- **Last animal spot in a barn:** the host's purchase wins; the partner is refunded.
-- **The same chest stack, a quest box, shrine offerings:** merged by the host, nothing doubles or disappears.
+| Situation | What happens |
+|---|---|
+| Both pick the same crop, dig the same spot, break the same rock | One yield. The host's game decides who gets it. |
+| Both grab the same item from the ground | One gets it. |
+| Fish trap, bee house and other machines | The joining player's game asks, the host's game answers. |
+| Both turn in the same quest step | The host's counts. The other gets items and gold back. |
+| Both buy the last animal spot, or the same house upgrade | One purchase counts. The other gets the money back. |
+| Both open the same chest | The host keeps it. The other sees a short note. |
 
-Repeated or late messages are recognized and ignored, so a slow or reconnecting network does not pay out twice.
+Repeated or late messages are recognized and ignored.
 
-### Per player on purpose
+### Compare and repair
 
-Some things belong to each player and are never copied over: inventory, tools, skills, hearts with villagers (since 5.5.8), learning quests, the mines, wishing well and fountain rewards.
+The two games compare short checksums of the shared farm about every 15 seconds. If a part stays different, only **that part** is sent again. A full copy is only used at joining, in the morning, and when very much differs.
+
+### After a lost connection
+
+Both games go on. Changes made in the meantime are kept in a list and sent when the connection is back. A few cases can still go wrong, see [Known issues](Known-Issues.md).
+
+## What belongs to each player
+
+Bag, tools, skills, hearts (by default), seen scenes, dreams, dates, the shrine perks, the wishing well and similar things are your own. The joining player's character is kept with the host's save (in a folder next to it), recognized by the Steam account. See [Saves and backups](Saves-and-Backups.md).
 
 ## Connecting safely
 
-- **Invite code:** the host's farm only opens with a code. The code itself is never sent; both sides prove they know it with a password-based handshake (SRP-6a).
-- **Guessing is slowed down:** few attempts per second, and repeated wrong codes lock the sender out for growing times.
-- **Steam friends only:** over Steam, only your Steam friends can reach your farm.
-- Play by address on your home network or over a VPN. Do not open the co-op port to the internet.
+- **The invite code is never sent.** Both sides prove that they know it (a password-based handshake in the style of SRP).
+- **Guessing is slowed down** and locked out after repeated wrong codes.
+- **Over Steam,** the connection is encrypted by Steam. **Over UDP,** the game encrypts what you play itself.
+- **By default only invited friends** get in, and joining by address is closed.
+- Play by address on your home network or over a VPN. Do not open the port to the internet.
 
 ## Version checks
 
-Both games send their mod version, extension identity and game build with every state update. If they differ, the session does not start (since 5.5.8). The helpers keep talking so that an update can still arrive.
+Both games tell each other their versions. A different mod version or extension package stops the session. A different game version gives a warning, or stops the session if its content differs. See [Updates](Updates.md#same-version-for-both).
 
 ## Signed updates
 
-- Every update is a package **signed** with the project's private key. The helper has the matching public key built in.
-- Each package carries a **sequence number**. The helper only installs a package that is signed correctly and newer than what it has, so nobody can push an old or fake version.
-- Packages come from this project's GitHub releases (since 5.5.8) or from the host's helper.
-- Installing happens only while the game is closed. The helper keeps a journal and a backup of the old mod; if anything fails, it rolls back.
-- Downloads from GitHub use HTTPS and only follow redirects to GitHub's own servers.
-
-On Linux the helper does not install updates yet; you run `setup.sh` with the new package.
+- Every update is a package **signed** with the project's private key (Ed25519). The game has the matching public key built in.
+- Each package has a **number**. Only a higher number than the installed one is accepted, so nobody can push an old version.
+- Downloads use HTTPS and only GitHub's own servers.
+- Installing happens while the game is closed: on Linux in the loader before the game starts, on Windows in a small helper that runs after the game closes.
+- If the game then fails to start properly twice, the previous version comes back.
 
 ## Diagnostics
 
-The mod watches its own performance with figures it collects anyway: long frames, slow mod ticks, its own errors. At most one report per kind every two minutes, and none in the first minute or right after a room change. The helper adds log excerpts and versions, removes private data (invite code, addresses, paths) and stores the report. The partner's helper sends its reports to the host only. Switch it off under *Settings → Co-op*.
+The mod watches for long freezes, crashes and its own errors. If you agreed to it, it writes a short report. User name, paths, addresses, Steam account and invite code are removed. The joining player's reports go to the host's PC. There is no upload to any server. See [Diagnostic reports](Troubleshooting.md#diagnostic-reports).
 
-## Logs
+## Source code
 
-- `relay.log`: the helper's log, in the `momi_mp` folder of the game's data folder.
-- Setup's log: `momi-log.txt` in the `MistriaMultiplayer` folder.
-
-See [Troubleshooting](Troubleshooting.md) for the exact paths.
+The source of the mod, the network part and the installer scripts is in this repository, under GPL-3.0. How to build it, and what is left out: [SOURCE.md](../SOURCE.md). Where the logs are: [Which files to send](Troubleshooting.md#which-files-to-send).
 
 ---
 

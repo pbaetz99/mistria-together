@@ -1,60 +1,82 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · **Settings** · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · **Settings** · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Settings
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+For the 1.0 beta (1.0.0-beta13). There are two kinds of settings:
 
-All co-op settings are in the game: **Settings → Co-op** ("Play on one farm together."). Which rows you see depends on the **Farm** row: *Solo*, *Open my farm* (host) or *Join a farm* (partner).
+- **[Farm rules](#farm-rules)** count for both players. Only the **host** can change them.
+- **[Your own settings](#your-own-settings)** count only for you, on your PC.
 
-Rows marked **Set by the host** can only be changed by the host. The partner sees them greyed out with the note "Set by the host. Only they can change these."
+Your own settings are saved right away. A farm rule works right away and is stored with the farm the next time the farm is saved.
 
-Changes are saved right away.
+## Farm rules
 
-## Rows from top to bottom
+The host sets them in two places:
+- in the **lobby**: *Co-op* > *Open my farm* > *Rules*,
+- in the game: *Settings > Co-op*.
+
+The joining player sees the same list with the note "Set by the host. Only they can change these."
+
+Rules are saved with the farm, so each farm keeps its own. *Who can join* is different: it belongs to the host and is the same for all farms.
+
+| Rule | Choices | Default | What it does |
+|---|---|---|---|
+| **Who can join** | Invited friends only / Steam friends with code / Code (Steam or address) | Invited friends only | Who gets in, see [Join with a code](Playing-Together.md#join-with-a-code). **Lobby only.** |
+| **Sync villagers** | On / Off | On | Villagers do the same on both screens. Off: each game moves its villagers on its own. |
+| **Allow Play alone** | On / Off | On | Whoever waits at a story scene can choose to play it alone. |
+| **Allow chat** | On / Off | On | Messages between you (key T). |
+| **Allow chests anywhere** | On / Off | On | You can place new chests in more places than the game allows, for example in villagers' houses. |
+| **Share recipes and cosmetics** | On / Off | On | Recipes, clothes, animal and pet cosmetics and songs are unlocked for both. |
+| **Romance** | Each player's own / Shared | Each player's own | Hearts, dates and marriage with villagers. **Fixed when the farm is made.** In *Settings > Co-op* the row is called *New farms: shared romance*. |
+| **Allow cuddling in bed** | On / Off | **Off** | Players who are married to each other can cuddle up at night, if both say yes. |
+| **Menu pauses time** | Either player's menu / Only the host's menu | Either player's menu | Whose journal or Esc menu stops the clock. |
+| **Scenes wait for both players** | On / Off | On | Off: a shared scene starts for whoever is there. |
+| **Offer a trip to a waiting partner** | On / Off | On | The "Go there" offer when your partner waits at a scene. Off: only a hint. |
+| **Rest in bed while waiting** | On / Off | On | Waiting in bed slowly refills energy and health. |
+| **Time passes while crafting** | On / Off | On | Cooking and crafting move the clock for both. Off: the clock does not move for either of you. |
+| **Festivals** | Against each other / As a team | Against each other | How the spring and harvest contests and the animal show are judged. **Lobby only.** |
+| **Carpenter sells a second house** | On / Off | On | A second house on the farm, with living room, bedroom and nursery. |
+| **Children grow up and help on the farm** | On / Off | On | Off: growing stops, and the children are shown at the cradle. |
+
+Good to know:
+- Changing a rule in the lobby resets your partner's *I'm ready*, so nobody starts with rules they have not seen.
+- *Sync villagers* switches itself off for the session if it hits several errors in a row.
+- All rules were switched on and off in our lab, and both copies stayed equal. Not every rule was played through on both sides.
+- A rule for the **length of the day** does not exist yet. It is planned for after 1.0.
+
+## Your own settings
+
+In the game: **Settings > Co-op**. Which rows you see depends on the **Farm** row: *Solo*, *Open my farm* (host) or *Join a farm*.
 
 | Row | Shown for | What it does | Default |
 |---|---|---|---|
-| **What's new** | Everyone | Opens the "What's new" window for this version again. | – |
-| **Status** | Everyone | What the connection is doing right now, for example "On your farm with …", "Farm open, waiting for your partner" or a hint what to fix. See [Troubleshooting](Troubleshooting.md). | – |
-| **Partner** | Host, partner | Your relationship with the other player: *Not together*, *Dating …*, *Engaged to …* or *Married to …*. | – |
-| **Farm** | Everyone | How you play: *Solo*, *Open my farm* or *Join a farm*. | Solo |
-| **Host's address** | Partner | The host's address for joining without Steam. While *Play over Steam* is ticked it shows *via Steam* and cannot be changed ("Address and port are not used over Steam."). | – |
-| **Invite code** | Host, partner | The code both players need. The host tells it to the partner; the partner enters the host's code. Without a code the host's farm does not open. Up to 32 characters. | not set |
-| **New invite code** | Host | Suggests a new strong code like `k7m2-q9xr-t4vw`. Confirm the popup to use it, Esc to keep the old one. | – |
-| **Tip** | Host | Shown only for a weak code: "This code is easy to guess. Tap New invite code for a stronger one." Fewer than 10 characters, or fewer than 5 different ones, count as weak. | – |
-| **Play over Steam** | Host, partner | Connect through Steam instead of address and port. The partner must be the host's Steam friend. | On |
-| **Get Steam invites** | Solo | The same switch while you play solo: it lets Steam invitations reach you. | On |
-| **Invite a Steam friend** | Host, with Steam | Opens your list of online Steam friends. Pick one to send an invitation. | – |
-| **Show partner status** | Host, partner | The small dot with your partner's state in the corner of the screen. | On |
-| **Extension (test)** | Everyone | Turns an installed extension package on. **Set by the host** in co-op. Greyed out with "Needs the extension package (see the guide)." when no package is installed. Notes: "Test only. Off by default." / "Test only: the host decides." | Off |
-| **Sync villagers** | Host, partner | Villagers do the same on both screens. **Set by the host.** When off, each game moves its villagers on its own. | On |
-| **Allow chests anywhere** | Host, partner | Lets players put new chests in more rooms than the game usually allows. **Set by the host.** | On |
-| **Share recipes and cosmetics** | Host, partner | Recipes, clothes, animal and pet cosmetics, fur and songs are unlocked for both players. **Set by the host.** See [Shared unlocks](Features.md#shared-unlocks). | On |
-| *Note* | Solo, partner | "A backup of your own farm is saved before you join." | – |
-| **Port** | Everyone | The network port for play without Steam. For the partner with *Play over Steam* it shows *via Steam*. | 7777 |
-| **Sync interval** | Everyone | How often the game sends changes, in frames (1 to 30). Lower is snappier, higher is lighter. Leave it unless asked. | 3 |
-| **Custom title screen** | Everyone | The Mistria Together splash and artwork on the title. Applies the next time the title opens. | On |
-| **Show "What's new" after updates** | Everyone | Shows the "What's new" window once after each update. The *What's new* row at the top works either way. | On |
-| **Send diagnostic reports** | Everyone | "Error reports go to the host's PC to help fix bugs." Reports from the partner go only to the host's PC. | On |
+| **What's new** | Everyone | Opens the "What's new" window of this version again. | – |
+| **Status** | Everyone | What the connection is doing, or a hint what to fix. See [Troubleshooting](Troubleshooting.md#no-connection). | – |
+| **Partner** | Host, joining player | Your bond with the other player: *Not together*, *Dating*, *Engaged* or *Married*. | – |
+| **End engagement / Divorce** | When there is one | Ends it, after a question. | – |
+| **Wish for a child** (3 rows) | Players married to each other | You carry it, your partner carries it, or the stork brings it. Your partner has to agree. | – |
+| **…'s chore** | With a grown-up child | What the child does each day: nothing, watering, ranching, harvesting, chopping, mining or foraging. | Nothing |
+| **Farm** | Everyone | *Solo*, *Open my farm* or *Join a farm*. | Solo |
+| **Host's address** | Joining player | For joining without Steam. With *Play over Steam* it shows *via Steam*. | 127.0.0.1 |
+| **Invite code** | Host, joining player | The host's code. Up to 32 characters. | not set |
+| **New invite code** | Host | Makes a strong code like `k7m2-q9xr-t4vw`. | – |
+| **Tip** | Host | Only shown when the code is easy to guess. | – |
+| **Play over Steam** / **Get Steam invites** | Everyone | Connect over Steam instead of address and port. In solo play it lets invitations reach you. | On |
+| **Invite a Steam friend** | Host, with Steam | Opens your list of Steam friends. | – |
+| **Show partner status** | Host, joining player | The small sign in the corner with your partner's name and state. | On |
+| **Black screen while the farm syncs** | Solo, joining player | On: the screen goes dark while a part of the farm is updated. Off: it updates in place. | Off |
+| **Extension (test)** | Everyone, set by the host | Greyed out: extension packages are not part of the beta, see [Extension Kit](Extension-Kit.md). | Off |
+| **Send a message (T)** | Host, joining player | Opens the chat box. | – |
+| **Port** | Everyone | Network port (UDP) for play without Steam. | 7777 |
+| **Sync interval** | Everyone | How often changes are sent, in frames (1 to 30). Leave it unless we ask you to change it. | 3 |
+| **Custom title screen** | Everyone | Mistria Together artwork on the title. Applies the next time the title opens. | On |
+| **Show "What's new" after updates** | Everyone | Shows the window once after each update. | On |
+| **Send diagnostic reports** | Everyone | Error reports go to the **host's PC**, never to us. Nothing is sent before you agree; the game asks once. See [Diagnostic reports](Troubleshooting.md#diagnostic-reports). | Asks once |
+| **Updates** | Everyone | *Beta* or *Stable*. Leave it on *Beta*: there is no stable version yet. See [Updates](Updates.md#beta-or-stable). | Beta |
 
-**New in 5.5.9:** *Show "What's new" after updates* and *Send diagnostic reports* are rows in this tab. In 5.5.8 and earlier they exist only in the mod's settings file.
+The host's farm rules are in the same tab, below *Extension (test)*.
 
-## Who sets what
-
-| Set by the host (counts for both) | Your own (each player) |
-|---|---|
-| Sync villagers | Invite code, address, port |
-| Allow chests anywhere | Play over Steam / Get Steam invites |
-| Share recipes and cosmetics | Show partner status |
-| Extension (test) | Sync interval |
-| | Custom title screen |
-| | Show "What's new" after updates |
-| | Send diagnostic reports |
-
-## Other places with settings
-
-- The community mod loader's **Mod Configs** menu shows several of the same settings by name (*Host's address*, *Invite code*, *Play over Steam* and so on).
-- A few rows exist only in the developers' test setup and are not shown in normal games.
+**Without a row in the menu:** the place list on the map is always on. The [emergency save](Saves-and-Backups.md#what-gets-backed-up) after a crash and keeping the joining player's character in the host's save are on too, and can only be changed in the mod's settings file. There is no reason to switch them off.
 
 ---
 

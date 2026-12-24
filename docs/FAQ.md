@@ -1,67 +1,121 @@
-[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · **FAQ** · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · **FAQ** · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # FAQ
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+Short answers for the 1.0 beta (1.0.0-beta13).
 
-### What is the beta?
-A test version of Mistria Together 1.0 (now 1.0.0-beta13) that runs without the helper program and updates itself. It does not play with 5.5, so both players switch together. See [Beta](Beta.md).
+## Getting started
+
+### Which version should I use?
+The [1.0 beta](Beta.md). It is the only one on offer. Version 5.5 is outdated and does not work on game 1.0.9.
+
+### Is there a finished version 1.0?
+Not yet. Before 1.0 we still want to fix the open problems and play through it on real PCs. See the [Roadmap](Roadmap.md).
 
 ### Do both players need the mod?
-Yes, and the same version. The beta updates itself. If the versions differ, the game tells you. See [Updates](Updates.md).
+Yes, in the same version. The beta [updates itself](Updates.md).
 
 ### Do both players need to own the game?
-Yes. Each player needs their own copy of Fields of Mistria on Steam.
+Yes. Each player needs an own copy of Fields of Mistria on Steam.
 
 ### How many players?
-Two. More are not planned for now.
+Two. More are not planned.
+
+### Which systems?
+Windows and Linux. Windows and Linux players can play together. Windows as the host has not been tried on a real PC yet. The Steam Deck is not tested, and macOS is not supported.
+
+### Do I have to start an extra program?
+No. The co-op part runs inside the game.
+
+### Do I need Steam invitations, or can we play on our home network?
+Both work. Steam is the easy way. For your home network or a VPN, see [Join by address](Playing-Together.md#join-by-address-home-network-or-vpn).
+
+## Saves
 
 ### Whose save is used?
-The host's. Progress in the shared world is saved on the host's PC. The partner keeps their own character, and their game keeps a copy of the shared farm. See [Saves and backups](Saves-and-Backups.md).
-
-### Can the partner keep playing the shared farm alone?
-Not on purpose. Progress made alone on the partner's copy is replaced the next time they join. From 5.5.10 on, the copy only opens together with the host.
+The host's. It also holds the joining player's character. See [Saves and backups](Saves-and-Backups.md).
 
 ### Can the host play the shared farm alone?
 Yes. It is the host's save.
 
+### Can the joining player play the shared farm alone?
+No. The copy is only for playing together with the host; anything done there alone does not count.
+
+### Can I use my existing farm?
+Yes. The host can load any save. The joining player starts with a character for that farm. Make a backup first.
+
+### Can my save break?
+It is a beta, so keep backups. The installer makes one. If you join while your own farm is open, the mod backs that farm up too, see [Saves and backups](Saves-and-Backups.md#the-joining-players-copy).
+
+## Playing
+
 ### Do we share money?
-Yes, one shared purse.
+Yes, one purse.
 
 ### Do we share hearts with villagers?
-No, not since 5.5.8. Each player builds their own friendships. Dating and marriage status stay shared.
+No, not by default. Each player has own hearts, dates and marriage. The host can choose *Shared* for a **new** farm.
+
+### Can we marry each other?
+Yes, with a wedding on both screens. You can also have children, who grow up and help on the farm.
+
+### Can we both marry the same villager?
+No. A villager has only one partner.
 
 ### Do we share the mine?
-No. Each player has their own mine for now. A shared mine is planned for 1.0.
+Yes: the same floor, rocks and monsters. Each player gets own loot. A few special cases have not been played with two players yet, see [Features](Features.md).
 
-### Who decides the settings?
-Each player sets their own connection and display settings. The host sets the rules that affect both: *Sync villagers*, *Allow chests anywhere* and *Extension (test)*. See [Settings](Settings.md).
+### Can we celebrate festivals together?
+Yes. The contests in spring and at the harvest festival and the animal show are for two, against each other or as a team.
 
 ### Does pausing work?
-When either player opens the journal, inventory, map or menu, the clock stops for both. Both characters can still walk.
+When either player opens the journal or the Esc menu, the clock stops for both, and the other can still walk. The host can change that.
 
-### Do I need Steam invites, or can we play on our home network?
-Both work. Steam is the default. Without Steam, use the host's address and the invite code on a LAN or VPN.
+### What happens when the connection drops?
+You both keep playing, and the farm catches up. After a minute the joining player goes back to the title and can join again. See [When the connection drops](Playing-Together.md#when-the-connection-drops).
+
+### Can we chat?
+Yes. **T** writes a message, **B** shows an emote. There is no voice chat.
+
+### Does it work with a gamepad?
+Mostly. Emotes have no gamepad button yet, and the lobby was not checked in depth with a gamepad.
+
+### Who decides the settings?
+The host sets the [farm rules](Settings.md#farm-rules). Everything else is up to each player.
+
+### Which languages?
+The mod's own texts are in English. The rest of the game stays in your language.
+
+### Can I use other mods too?
+It is not supported yet. If only one of you has a mod that adds items, places or shops, you cannot connect, and the message wrongly speaks of different game versions. Other differences are not noticed. Use none, or exactly the same ones. Support is planned for after 1.0.
+
+## Problems and safety
 
 ### The game updated and the mod is gone. What now?
-Run `Install-Beta.bat` or `bash beta.sh on` from the beta package again. If the new game version is not supported yet, wait for the next beta.
+Install the newest beta. If you already have it, there is one extra step, see [After a game update](Updates.md#after-an-update-of-fields-of-mistria). If the installer does not know the new game version, wait for the next beta.
 
-Fields of Mistria 1.0.9 (15 December 2026) was such a case for 5.5, which does not work on it. The [1.0 beta](Beta.md) does.
+### What does not work yet?
+See [Known issues](Known-Issues.md).
 
 ### What does "Send diagnostic reports" do?
-When something goes wrong, a short error report goes from the partner's PC to the host's PC, never to anyone else. It helps fix bugs. You can switch it off under *Settings → Co-op*.
+Error reports of the joining player go to the host's PC, never to us or anyone else. The game asks first. See [Diagnostic reports](Troubleshooting.md#diagnostic-reports).
 
 ### Is it safe?
-Updates are signed, and the helper only installs packages with the right signature. Like every game mod, the mod runs with your user's rights. Only install mods from sources you trust.
+It runs native code on your PC with the rights of your user, and it connects to the internet. Use it with care, download it only from the official page (<https://github.com/pbaetz99/mistria-together>), never from re-uploads, and only play with people you trust. Updates are signed, and the game only installs packages with the right signature. The [source code](../SOURCE.md) is public, and you can [build it yourself](Building.md).
 
 ### Does the mod change my game files?
-No game files are shipped. The community mod loader MOMI applies the mod to your own copy of the game.
+Yes, on your PC only: MOMI builds the mod into your own copy of the game. No game files are shipped with the mod. To undo it, see [Remove everything](Manual-Install.md#remove-everything).
+
+### Why does the beta use its own version of the mod installer?
+The official stable version cannot install mods on game 1.0.9 yet. See [Game versions](Beta.md#fields-of-mistria-109).
 
 ### Can I make my own content?
-Yes, with the [Extension Kit](Extension-Kit.md): new places, villagers, dialogues and quests, without programming.
+Not with the beta. The [Extension Kit](Extension-Kit.md) was made for 5.5.
 
 ### Is this an official mod?
 No. Mistria Together is an unofficial fan project. It is not made, endorsed or supported by NPC Studio.
+
+### Is this connected to other projects called "Mistria Together"?
+No. This project is not affiliated with any other mod, website, server or group called "Mistria Together" or something similar. The only official source is <https://github.com/pbaetz99/mistria-together>.
 
 ---
 

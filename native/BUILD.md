@@ -38,6 +38,9 @@ run from this tree.
 
 ## Compare with a release
 
+Build with `LC_ALL=en_US.UTF-8 make ...` in a fresh clone (`locale -a` must list `en_US.utf8`). Another system language changes the
+order inside `libmpnet.so`, and with it its checksum (`libmpshim.so` is the same in every language).
+
     sha256sum native/net/libmpnet.so native/shim-spike/libmpshim.so
     unzip -p Mistria-Together-Beta-Linux.zip 'Mistria-Together-Beta-Linux/shim/libmpnet.so' | sha256sum   # same for libmpshim.so
 
@@ -45,9 +48,9 @@ Windows DLLs carry a PE build timestamp, so compare after zeroing the 4-byte `Ti
 
 ## Reproducibility, honestly
 
-Checked on 2026-12-21 against the `1.0.0-beta8` zips, building the beta8 tree (not repeated since) with clang 23.1.7 and gcc 16.2.1:
+Checked on 2026-12-24 against the `1.0.0-beta13` zips, building a fresh copy of this tree with clang 23.1.7 and gcc 16.2.1:
 
-- `libmpnet.so` and `libmpshim.so`: bit-identical to the release files.
+- `libmpnet.so` and `libmpshim.so`: bit-identical to the release files (built with `LC_ALL=en_US.UTF-8`).
 - `mpnet.dll` and `steam_api64.dll` (with `DEPOT`): identical except the 4-byte PE timestamp, which changes with every build.
 
 Not guaranteed: a different compiler or linker version can give different bytes with the same behaviour. Builds are not

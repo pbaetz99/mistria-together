@@ -1,46 +1,78 @@
-[Docs home](README.md) · **Install** · [Play together](Playing-Together.md) · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · **Install** · [Play together](Playing-Together.md) · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 # Installation
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+This installs the 1.0 beta (**1.0.0-beta13**) for **Fields of Mistria 1.0.9**. It takes about 10 minutes per PC. **Both players** install it, and both need the **same version**.
 
-Installing takes about 10 minutes per PC. **Both players** install the mod, and both need the **same version**.
+It is the same whether you start fresh, come from an older beta or from 5.5.
+
+> [!WARNING]
+> **This mod runs code on your computer.** Mistria Together is not just game data. Its loader and network part are native programs that run inside the game with the same rights as your user account, and they connect to the internet. Use it with care and at your own risk.
+>
+> - **Download it only from the official page:** <https://github.com/pbaetz99/mistria-together>. Do not use re-uploads, mirrors, "fixed" versions or files someone sends you in a chat. They can contain anything.
+> - Only play with people you trust, and never post your invite code in public.
+> - Back up your saves first.
+> - You do not have to take our word for it: the source code is public and you can [build it yourself](Building.md).
 
 ## Before you start
 
 - Both players own **Fields of Mistria on Steam**.
-- Start the game once until the title screen appears, then close it again. Setup needs the files the game creates on its first start.
-- Make a copy of your saves folder, just in case. Setup also makes one (see [Saves and backups](Saves-and-Backups.md)).
-- Download the beta package for your system from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel):
+- Let Steam finish game updates. Start the game once until the title screen appears, then **close it**.
+- **Windows:** if your Steam library has an unusual folder name, the installer may not find the game. Then see [by hand](Manual-Install.md).
+- **Linux:** you need the package `binutils`.
+- Copy your saves folder somewhere safe. The installer makes a backup too, see [Saves and backups](Saves-and-Backups.md).
+- Download the package for your system from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel):
   - `Mistria-Together-Beta-Windows.zip`
   - `Mistria-Together-Beta-Linux.zip`
 
-The steps are the same as in the [Beta guide](Beta.md#switch-to-the-beta-once-by-hand). Version 5.5 (with `Setup.bat`, `setup.sh` and a helper program) is outdated and no longer offered; if you have it, this switches you to the beta.
+You need an internet connection: the installer also downloads our own build of the mod installer MOMI ([why?](Beta.md#fields-of-mistria-109)).
+
+| System | State |
+|---|---|
+| Linux with Steam | Tested in our lab. The installer also finds Steam as a Flatpak. |
+| Windows | One player joined from a real Windows PC with beta6. Windows as the host has not been tried on a real PC. |
+| Steam Deck | Not tested. |
+| macOS | Not supported. |
 
 ## Windows
 
 1. **Unpack** the whole zip (right-click, *Extract All*). Do not start anything from inside the zip.
-2. **Double-click `Install-Beta.bat`.** If Windows asks whether the file may run, choose *Run anyway*. It makes a backup of your saves first.
-3. Wait for "Beta ... is on", then start the game through Steam. The title shows **v1.0.0-beta13** and a **Co-op** button.
+2. **Double-click `Install-Beta.bat`.** If Windows asks whether the file may run, choose *Run anyway*.
+3. The window makes a backup, then installs. Wait for **"Beta 1.0.0-beta13 is on."**, then press a key.
+4. Start the game through Steam. The title shows **v1.0.0-beta13** at the bottom left and a **Co-op** button.
+
+A log window opens next to the game. It is only for reading. Closing it does not close the game.
+
+If a step fails, the installer puts everything back.
+
+**Smart App Control (Windows 11):** if it is switched on, the installer stops and changes nothing, because Windows would block the mod's files. Windows may not let you switch Smart App Control on again once it is off, so think about it first.
 
 ## Linux
 
-Works on Bazzite, CachyOS and other Linux systems with Steam, including Steam as a Flatpak.
+1. Unpack the zip and open a terminal in the unpacked folder.
+2. Run:
 
-1. Unpack the zip and run `bash beta.sh on` in that folder.
-2. The script prints a launch option. In Steam: right-click Fields of Mistria, *Properties*, *General*, *Launch options*, paste it.
-3. Start the game through Steam. Check any time with `bash beta.sh status`.
+   ```
+   bash beta.sh on
+   ```
+
+3. At the end the script prints a **launch option**. In Steam: right-click Fields of Mistria > *Properties* > *General* > *Launch options*, and paste the line. If you had an older beta, it is already there.
+4. Start the game through Steam. The title shows **v1.0.0-beta13** at the bottom left and a **Co-op** button.
+
+If Ptyxis, GNOME Terminal, Konsole or xterm is installed, a terminal with the logs opens next to the game. It is only for reading.
+
+If a step fails, the script puts everything back. Check the state at any time with `bash beta.sh status`.
 
 ### Firewall (host only, and only without Steam)
 
-Joining a farm and Steam invitations need nothing. If you **host** a farm over LAN or VPN (by address instead of Steam), allow UDP port 7777:
+Playing over Steam needs no open port. Only if you **host by address** (home network or VPN), your UDP port 7777 must be reachable for your partner:
 
 ```
-sudo firewall-cmd --add-port=7777/udp      # Bazzite
+sudo firewall-cmd --add-port=7777/udp      # systems with firewalld, for example Bazzite
 sudo ufw allow 7777/udp                    # systems with ufw
 ```
 
-On Windows the host's port 7777 (UDP) must also be reachable for address-based play.
+On Windows, the firewall must let UDP port 7777 through too. Do not open the port to the internet.
 
 ## After installing
 
@@ -48,16 +80,20 @@ Go on with [Playing together](Playing-Together.md).
 
 ## Updating
 
-The beta updates itself, see [Updates](Updates.md). After an update of Fields of Mistria itself, run `Install-Beta.bat` or `bash beta.sh on` again.
+- **The mod** updates itself, see [Updates](Updates.md).
+- **The game** was updated by Steam and the mod is gone? See [After a game update](Updates.md#after-an-update-of-fields-of-mistria).
 
 ## Uninstall
 
-Since beta10 the zip has no off switch (the way back to 5.5 was removed, 5.x is outdated). Your saves and the backups stay; see [Beta](Beta.md#back-to-55).
+The zip has no "off" switch. The steps to remove everything by hand are in [Install, update and remove by hand](Manual-Install.md#remove-everything). Your saves stay.
 
 ## Good to know
 
-- No game files are shipped with the mod. A modified build of the mod loader MOMI applies the mod to your own copy of the game.
-- Mods run with the rights of your user, like any program. The updater only accepts signed packages, but only install mods from sources you trust.
+- **By hand instead of the script:** [Install, update and remove by hand](Manual-Install.md) explains what goes where.
+- **Other mods:** the installer lists other mods it finds. They are not supported yet. If only one of you has a mod that adds items, places or shops, you cannot connect, and the message wrongly speaks of different game versions. Other differences are not noticed. Use none, or exactly the same ones.
+- **Own wardrobe pictures:** the installer can build your own pictures into the game. This is little tested on game 1.0.9.
+- No game files are shipped with the mod. MOMI applies the mod to your own copy of the game.
+- Like any program, a mod runs with the rights of your user. Only install mods from sources you trust.
 
 ---
 

@@ -1,4 +1,4 @@
-[Docs home](README.md) · [Install](Installation.md) · **Play together** · [Features](Features.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
+[Docs home](README.md) · [Install](Installation.md) · **Play together** · [Features](Features.md) · [Known issues](Known-Issues.md) · [Settings](Settings.md) · [FAQ](FAQ.md) · [Roadmap](Roadmap.md) · [Beta](Beta.md)
 
 <p align="center">
   <img src="../assets/farm.jpg" alt="A shared farm in Fields of Mistria" width="80%">
@@ -6,97 +6,147 @@
 
 # Playing together
 
-> **Beta only:** the only version on offer is the 1.0 beta (1.0.0-beta13), see [Beta](Beta.md). Version 5.5 is outdated and no longer available. This page was written for 5.5; parts about the helper program, `Setup.bat`/`setup.sh` and 5.5 version numbers no longer apply.
+For the 1.0 beta (1.0.0-beta13). New here? [Install](Installation.md) it on both PCs first.
 
-## Host and partner
+On this page: [Host and joining player](#host-and-joining-player) · [Start a session](#start-a-session) · [Invite over Steam](#invite-over-steam) · [Join with a code](#join-with-a-code) · [Join by address](#join-by-address-home-network-or-vpn) · [Keys](#keys) · [Sleeping](#sleeping-and-waking-up) · [Story scenes](#story-scenes) · [Lost connection](#when-the-connection-drops) · [Closing the farm](#closing-the-farm)
 
-- The **host** opens their farm. The host's save is the shared world: farm, village, story, money and quests.
-- The **partner** joins with their own character. Their tools, inventory, skills and hearts with villagers stay their own.
-- Only two players. A farm with a guest turns a third player away ("This farm already has a guest. Only two can play together.").
+## Host and joining player
 
-## Start a session from the title screen
+| | Host | Joining player |
+|---|---|---|
+| **World** | The host's save is the shared world: farm, village, story, money, quests. | Gets a copy of it when joining. |
+| **Character** | In the host's save, as always. | Has an own character with own bag, tools, skills and hearts. It is kept **in the host's save** too. |
+| **Rules** | Sets the [farm rules](Settings.md#farm-rules). | Sees them, cannot change them. |
 
-The title screen has a **Co-op** button.
+Only two players. A third player is turned away.
 
-1. **Host:** *Co-op → Open my farm*. The game waits for the partner ("Waiting for your partner...").
-2. **Partner:** *Co-op → Join a farm* (or accept a Steam invitation, see below). The game looks for the farm ("Looking for the farm...").
-3. When both are connected, **the host decides** what to play:
-   - **Continue** loads the host's newest *Co-op host* save. With several co-op saves, the Load Game list opens and shows only those.
+## Start a session
+
+Everything starts with the **Co-op** button on the title screen.
+
+1. **Host:** *Co-op* > *Open my farm*. The first time, the game asks you to set an invite code. Then the **lobby** opens.
+2. **Joining player:** accept the Steam invitation, or *Co-op* > *Join a farm*, which may ask for the host's invite code.
+3. **Joining player:** press *I'm ready* in the lobby. If the host changes a rule after that, a note appears; look at *Rules* and press *I'm ready* again.
+4. **Host:** press *Start game* and choose:
+   - **Continue** loads your co-op farm. If you host several, you pick one.
    - **New Game** starts a new shared farm. The host picks the farm name.
-   - **Load Game** picks any save.
-4. The partner's game follows by itself: it loads the partner's newest *Co-op guest* save, or starts character creation if there is none. In character creation the farm name is locked to the host's.
+   - **Load Game** picks a save.
+5. The joining player's game follows by itself. The first time on a farm it opens character creation; later your character comes from the host's save.
 
-You can also open the co-op tab inside the game: *Settings → Co-op*, row **Farm**, then *Open my farm* or *Join a farm*. See [Settings](Settings.md).
+The host can also start alone. Your partner can join later, while the farm is running.
+
+**Lobby buttons**
+
+| Button | For | What it does |
+|---|---|---|
+| *Rules* | Both | The farm rules. Only the host can change them. |
+| *Options* > *Invite a Steam friend* | Host | Opens your list of Steam friends. |
+| *Options* > *Remove your partner* | Host | Sends your partner back to the title screen. |
+| *Options* > *New invite code* | Host | Makes a new code. |
+| *I'm ready* / *Not ready* | Joining player | The host can start once you are ready. |
+
+The first time you use co-op, the game asks if it may send [diagnostic reports](Troubleshooting.md#diagnostic-reports). They only go to the host's PC.
 
 ## Invite over Steam
 
-Steam is the easiest way and is switched on by default (*Play over Steam*).
+Steam is the easiest way and is on by default (*Play over Steam*). You must be Steam friends.
 
 **Host**
 1. Open your farm.
-2. Set an invite code once: *Settings → Co-op → New invite code* makes a strong one. Without a code the farm does not open.
-3. Choose **Invite a Steam friend** and pick a friend from the list. Friends who are in the game are marked "(in game)".
+2. *Options* > *Invite a Steam friend* and pick a friend. Friends who are in the game are marked "(in game)". The same button is in *Settings > Co-op*.
 
-**Partner**
-1. Steam shows the invitation. Accept it in Steam.
-2. In the game a window opens: **"Join …'s farm?"** with **Not now** and **Join**.
-3. Click **Join** to load the host's farm. *Not now*, Esc or a click outside the window close it without joining.
+**Joining player**
+1. Accept the invitation in Steam.
+2. A window opens in the game: **"Join …'s farm?"** with *Not now* and *Join*.
+3. Click **Join**. The button unlocks after about one second, and a gamepad starts on *Not now*, so nobody joins by accident.
 
-If the invitation carries no code (for example when you used *Join Game* in Steam), the game asks for the host's invite code first.
+- An invitation runs out after 10 minutes if it is not used. After your partner has joined once, it lasts until the host closes the game.
+- *Join Game* in the Steam friends list is not an invitation from the game. It asks for the invite code. With the default rule, the code alone does not let you in, unless you were the last partner.
+- The host is not told when you choose *Not now*.
 
-**New in 5.5.9:** *Join* only works with a deliberate click. It has no key, the gamepad cursor starts on *Not now*, and the button unlocks only after the game window has had focus for about a second. This stops a key press or the click that brings the game back from Steam from joining by accident. In 5.5.8 and earlier, the Interact key could press *Join*.
+## Join with a code
 
-The host is not told when the partner says *Not now*. Ask your friend to invite you again if you closed the window by mistake. An invitation can also run out ("That invitation ran out. Ask your friend to invite you again.").
+By default only invited friends can join. To let your partner in with a code, the host changes *Rules* > *Who can join*:
 
-## Join by address and invite code (LAN or VPN)
+| Who can join | Who gets in |
+|---|---|
+| **Invited friends only** (default) | Steam friends you invited, and the partner who joined last. |
+| **Steam friends with code** | Your Steam friends who have the invite code. |
+| **Code (Steam or address)** | Anyone with the code, also by address. |
 
-Without Steam, connect directly:
+The code is in *Settings > Co-op* > *Invite code*. *New invite code* makes a strong one like `k7m2-q9xr-t4vw`. Keep it private.
 
-1. Both untick **Play over Steam** in *Settings → Co-op*.
-2. The host opens the farm and tells the partner:
-   - the host's address on your network (for example a LAN or VPN address),
-   - the invite code shown in the Co-op tab.
-3. The partner chooses *Co-op → Join a farm* and enters both.
-4. The host's UDP port 7777 must be reachable (see [Installation](Installation.md#firewall-host-only-and-only-without-steam)).
+After three wrong codes the joining player has to restart the game before trying again.
 
-Use this on your home network or over a VPN. Do not open the port to the whole internet.
+## Join by address (home network or VPN)
 
-## What happens when the partner joins
+This way works without Steam's connection. Status: **Works, lightly tested**.
 
-- **First, a backup.** Before the host's world replaces anything, the partner's game saves a backup of the partner's own farm. It shows up in *Load Game* with the tag *Backup*.
-- **The world copy.** The host's game sends its whole world. The partner sees "Joining …'s farm..." and then stands in the host's world.
-- **Live changes.** From then on, every change (crops, chests, buildings, animals, quests, money and more) travels between the two games while you play.
-- **The partner's copy.** The partner's game keeps a copy of the shared farm as a *Co-op guest* save. It is replaced by the host's world each time they join. See [Saves and backups](Saves-and-Backups.md).
+1. The host sets *Who can join* to **Code (Steam or address)**.
+2. Both untick **Play over Steam** in *Settings > Co-op*.
+3. The host opens the farm and tells your partner the address of the PC in your network, and the invite code.
+4. The joining player chooses *Co-op* > *Join a farm* and enters both.
+5. The host's UDP port 7777 must be reachable, see [Firewall](Installation.md#firewall-host-only-and-only-without-steam).
 
-While you play, a small dot in the corner shows your partner's state: their name, *Reconnecting...*, *Waiting for partner*, "… is waiting in bed", "… is in a cutscene" or "… paused the game". You can switch it off with *Show partner status*.
+Use this at home or over a VPN. Do not open the port to the internet.
 
-Short messages tell you when the partner joins, leaves, loses the connection or comes back. After a short connection loss the game waits for them ("Lost connection to …. Waiting for them to come back...") and catches up when they return ("Catching up with …'s farm...").
+**Limit:** by address, the joining player's character is **not** kept in the host's save, because there is no Steam account to recognize it by.
+
+## When your partner joins
+
+- **If you join while your own farm is open,** the game first saves a backup of it (tag *Backup* in *Load Game*). Joining from the title screen is the safer way, see [Saves and backups](Saves-and-Backups.md#the-joining-players-copy).
+- **Then the copy:** the host's world is copied once. You see "Joining …'s farm...".
+- **After that only changes travel:** crops, chests, buildings, animals, quests, money and more, both ways, while you play.
+- **A check in the background:** the two games compare the farm about every 15 seconds. If something differs, only that part is sent again.
+
+A small sign in the corner shows how your partner is doing, for example "Reconnecting...", "… is waiting in bed", "… is cooking" or "… paused the game". You can switch it off with [Show partner status](Settings.md#your-own-settings).
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| **T** | Write a message to your partner (up to 120 characters). |
+| **B** | Pick an emote: heart, surprised, question, cute, "...", phew, music, blush. No controller button yet. |
+| **Interact** on your partner | With empty hands *Ask Out*; with an engagement ring, propose. |
+| **Q** or the top gamepad button, on the map | Opens the list of places. |
+
+Opening the journal or the Esc menu stops the clock for both. The other player can still walk around. The host can change this to "only the host's menu".
 
 ## Sleeping and waking up
 
-- **The night starts when you're both in bed.** If you lie down first, you can wait in bed ("Waiting for… Interact or move to get up.").
-- At the end of the day the *Next Day* button shows "Waiting for …" until the partner is in bed too.
-- If one player is still awake at 2:00, they pass out as usual and the day ends.
-- **You wake up together** (since 5.5.6): whoever finishes the day summary first waits on a dark screen with "Waiting for …" until the other has finished too. The wait ends after at most 3 minutes, so an idle partner cannot block you forever.
-- The day summary of the partner also shows the host's shipping results (since 5.5.6).
-- The day change waits while someone is in the mines. Each player has their own mine.
+<img src="../screenshots/sleeping-together.png" alt="Both players lie in the same bed in the farmhouse" width="420">
 
-## Story scenes and "Waiting for…"
+- **The night starts when you're both in bed.** You can get up again while you wait. Resting in bed slowly refills energy and health.
+- **You wake up together.** Whoever is done with the day summary first waits for the other.
+- Anyone still awake at 2:00 passes out, wherever they are, also in the mines. You both wake up at home.
+- If your partner is not connected, nobody waits.
 
-Story scenes play **together**:
+## Story scenes
 
-- If a scene would start while your partner is elsewhere, you see "Waiting for … to arrive..." instead of starting alone. If the partner is not connected: "… is not connected. This scene waits until you're both here."
-- The free player gets an offer: "… is waiting for you at …" with **Go there** or **Later**.
-- **Heart scenes** with villagers play for one player alone (since 5.5.8), because hearts are per player.
-- **Own scenes** like a wedding or a birth: the other player sees "… is in a scene of their own. The day goes on when it is over."
-- **Missed reward scenes:** if a scene's reward was earned while one player was away, that player can watch it later at the right place (since 5.5.6). Shared rewards are not paid twice.
+- **Shared scenes wait for both.** You see "Waiting for … to arrive...". You are not held: walk on, or wait.
+- Your partner gets an offer: **Go there** or **Later**.
+- **Play alone** starts the scene without your partner. Your partner will not see it.
+- **At a question** in a scene, the player who started it answers. The other sees "… is choosing...".
+- **Friendship heart scenes** (2, 4 and 6 hearts) can be watched together. Your own copy of a scene you only watched comes on a later day, when your own hearts are high enough.
+- **Private scenes** (8 and 10 hearts, dates, a wedding or birth with a villager) belong to one player. For some of them the other sees "… is in a scene of their own."
+- **Your own wedding** plays on both screens.
+
+The host can change waiting, the trip offer and *Play alone* in the [farm rules](Settings.md#farm-rules).
+
+## When the connection drops
+
+- The game notices after about 5 to 10 seconds and shows "Reconnecting...".
+- **You can both keep playing.** When the connection is back, the farm catches up. Until then, chests stay closed for the joining player.
+- **After one minute** it counts as leaving. The host sees "… left the farm." and plays on. The joining player gets a window and goes back to the title screen; join again from there.
+- If the connection comes back while that window is open, it closes by itself.
+
+While you are apart, avoid these few things, because they can still go wrong: building on the same spot, throwing items into chests or on the ground, clearing the same rocks or dig sites, and turning in quests. Details: [Known issues](Known-Issues.md).
 
 ## Closing the farm
 
-- When the **host** chooses *Back to title* while the partner is connected, the host is asked first: "Close the farm? … will be disconnected." (*Close farm* or *Keep open*). Quitting to the desktop says goodbye to the partner first.
-- The partner then sees "… closed the farm." (or "Can't reach …'s farm anymore.") and can go **Back to title** or **Keep playing alone**.
-
-Note: playing on alone after the host left only continues the partner's guest copy. That progress is replaced the next time they join. From 5.5.10 on, a guest copy cannot be played alone at all (see [Saves and backups](Saves-and-Backups.md)).
+- When the **host** goes back to the title, the game asks first: "Close the farm?".
+- The joining player sees "… closed the farm." and goes back to the title screen.
+- The **host** can play the shared farm alone at any time. The joining player cannot: anything done alone on the copy does not count. See [Saves and backups](Saves-and-Backups.md).
 
 ---
 
