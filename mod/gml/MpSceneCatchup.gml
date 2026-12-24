@@ -82,7 +82,7 @@ function mp_scene_clean_up() {
     if _keep != undefined { _c.given_items = _keep; }
     if _drops != undefined {
         _c.drop_items = _drops;
-        try { if !_had { mp_scene_give_drops(_drops); } } catch (_e) { mp_prog_err("scene_drops", _e); }
+        try { if !_had { mp_scene_give_drops(_sc); } } catch (_e) { mp_prog_err("scene_drops", _e); }
     }
     if _watch { try { _st.watched = { sc: _sc, d: mp_w_today() }; mp_scene_watch_end(); } catch (_e) { mp_prog_err("scene_watch", _e); } }
     var _j = (array_length(_c.given_items) > 0 || _drops != undefined) ? mt_fhn_join() : undefined;
@@ -90,9 +90,45 @@ function mp_scene_clean_up() {
     if _err != undefined { throw _err; }
 }
 
-// _drops: drop_items of a scene. What a full bag drops stays hers (MpItems.gml mt_give_filter).
-function mp_scene_give_drops(_drops) {
-    for (var _i = 0; _i < array_length(_drops); _i++) { ARI.give_item(_drops[_i].item_id, 1, true, false); }
+// The ground rewards of a scene (drop_items), noted as had (mt_given_<scene>, it travels in her figure with the bag: both or neither
+// reach the host's save). What a full bag drops stays hers (MpItems.gml mt_give_filter). _copy: inside a world copy give_item's drop would lie
+// in the room that is left now (as mt_photo_after_copy), so it is laid on the new ground.
+function mp_scene_give_drops(_sc, _copy = false) {
+    var _drops = CUTSCENES.get(_sc).drop_items;
+    if array_length(_drops) == 0 { return; }
+    // No figure and no copy keeps her stacks on the ground of a barn, a coop (mt_priv_read) or the mine: with a full bag there it waits, without a note, for
+    // the next copy (mp_scene_drops_settle; it settles nothing while the host keeps no figure of hers). Lab pickup13 24.12.2026: gone after the night.
+    if mt_role() == "join" && (GRID.dyn_index != undefined || GRID.location_id == LocationId.Dungeon) && !ARI.inventory.can_add(_drops[0].item_id) && (mt_fhn_join() != undefined || !mt_fh_enabled()) { return; }
+    T2R.write("mt_given_" + _sc, true);
+    for (var _i = 0; _i < array_length(_drops); _i++) {
+        var _id = _drops[_i].item_id;
+        if !_copy || ARI.inventory.can_add(_id) { ARI.give_item(_id, 1, true, false); continue; }
+        var _l = List();
+        _l.push(new LiveItem(_id));
+        mt_priv_lay(_l);
+    }
+    var _j = mt_fhn_join();
+    if _j != undefined { _j.all = true; }
+}
+
+// Joiner, after a full copy and her figure: a scene in the host's history (_sh) whose ground reward she has no note of. Her game was gone or
+// without a link when he played it to its end (lab 11, 23.12.2026: her heart crystal was lost for good), so she gets it now.
+// mt_given_drops: her notes are complete for this farm. Without it (a figure from before the notes, or a player new to this farm,
+// mt_fh_snapshot_apply) what is in his history counts as had. _p: the copy's part "farmhand".
+function mp_scene_drops_settle(_sh, _p) {
+    if mt_role() != "join" || !is_array(_sh) { return; }
+    var _j = mt_fhn_join();
+    if mt_fh_enabled() && (_j == undefined || !is_struct(_p) || _j.ep != _p.ep) { return; } // the host still chooses her figure (the next copy tells) or keeps none
+    var _new = T2R.read("mt_given_drops") != true;
+    for (var _i = 0; _i < array_length(_sh); _i++) {
+        var _sc = _sh[_i], _c = CUTSCENES.get(_sc);
+        // not in her history: hers to play (the fire seal) or running right now, its own end gives
+        if _c == undefined || _c.can_repeat || array_length(_c[$ "drop_items"] ?? []) == 0 || !MIST.scene_history.contains(_sc) || T2R.read("mt_given_" + _sc) == true { continue; }
+        if _new { T2R.write("mt_given_" + _sc, true); continue; }
+        mp_scene_give_drops(_sc, true);
+        if T2R.read("mt_given_" + _sc) == true { show_debug_message("[scene] " + _sc + ": played to its end by the host, its ground reward is given now"); }
+    }
+    if _new { T2R.write("mt_given_drops", true); }
 }
 
 // Joiner, a scene in the night: what does not fit her bag goes to the bed as the game puts it (Mist.gml mist_give_items_after_scene, past

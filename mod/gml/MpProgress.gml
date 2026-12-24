@@ -342,6 +342,7 @@ function mp_prog_on_num_delta(_ev) {
         if (_it.q <= _last) { continue; }
         var _owed = _n.cut[$ _ev.sid] ?? 0, _pay = max(0, min(_it.d, _owed));
         _n.cut[$ _ev.sid] = _owed - _pay + mp_prog_num_host_add(_ev.n, _it.d - _pay);
+        if (_ev.n == "r") { mt_fhn_renown_in(); } // MpFarmhandNet.gml
         _last = _it.q;
     }
     _n.hlast[$ _ev.sid] = _last;
@@ -1613,8 +1614,8 @@ function mp_prog_on_fact(_st, _nm, _v) {
     // adopted, it dropped her waiting seal scene for good (mp_scene_due_step, GM-S09).
     if (string_copy(_nm, 1, 14) == "cutscene_seen_" && (mt_is_number(_v) ? _v != 0 : _v == true)) {
         var _sc = string_delete(_nm, 1, 14);
-        // only here, live: a world copy adopts the host's whole history at every join
-        if (mp_adopt_scene(_sc) == true) { mp_scene_give_drops(CUTSCENES.get(_sc).drop_items); }
+        // live; a world copy, which adopts the host's whole history at every join, asks her notes (mp_scene_drops_settle)
+        if (mp_adopt_scene(_sc) == true && T2R.read("mt_given_" + _sc) != true) { mp_scene_give_drops(_sc); }
     }
     // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
     if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance") {

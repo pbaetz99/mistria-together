@@ -26,7 +26,13 @@ function mp_ev_redo_skip(_r, _ev) {
         var _y = _ev[$ "cy"] ?? _ev[$ "ty"] ?? (is_struct(_o) ? _o[$ "top_left_y"] : undefined);
         if !is_real(_x) || !is_real(_y) { return false; } // no cell: as for a whole place
         var _c = _y * _sc[_i].w + _x;
-        for (var _j = 0; _j < array_length(_sc[_i].s); _j++) { if _c >= _sc[_i].s[_j] && _c < _sc[_i].s[_j] + MP_DG_CHUNK { return false; } }
+        for (var _j = 0; _j < array_length(_sc[_i].s); _j++) {
+            if _c < _sc[_i].s[_j] || _c >= _sc[_i].s[_j] + MP_DG_CHUNK { continue; }
+            // A blow is a difference too: never again onto a tree or rock she kept; one that is new since is not in "kept".
+            if _ev.k != "hit" || _sc[_i][$ "kept"] == undefined { return false; }
+            var _np = GRIDS[_ev.loc].node_parent;
+            return _c < array_length(_np) && array_contains(_sc[_i].kept, _np[_c]);
+        }
     }
     return true;
 }
@@ -217,7 +223,8 @@ function mp_world_apply_sect(_e, _dn, _redo) {
     var _l = _e[$ "loc"];
     if !is_real(_l) || _l < 0 || _l >= LocationId.LEN || _l == LocationId.Dungeon || GRIDS[_l] == undefined || !is_array(_e[$ "s"]) || !is_array(_e[$ "k"]) || !is_array(_e[$ "o"]) { return _r; }
     var _g = GRIDS[_l];
-    array_push(_redo, { loc: _l, s: _e.s, w: _g.dims.x }); // before any edit: a throw half way still replays her events of these cells
+    var _sec = { loc: _l, s: _e.s, w: _g.dims.x };
+    array_push(_redo, _sec); // before any edit: a throw half way still replays her events of these cells
     var _cur = _g == GRID;
     var _w = _g.dims.x;
     var _gks = _e[$ "gk"];
@@ -256,6 +263,8 @@ function mp_world_apply_sect(_e, _dn, _redo) {
     var _mk = [];
     for (var _m = 0; _m < array_length(_ns.n); _m++) { array_push(_mk, mp_sect_key(_ns.n[_m])); }
     var _d = mp_sect_diff(_mk, _e.k);
+    _sec.kept = [];
+    for (var _v = 0; _v < array_length(_ns.n); _v++) { if !array_contains(_d.drop, _v) { array_push(_sec.kept, _ns.n[_v]); } }
     for (var _a = 0; _a < array_length(_d.drop); _a++) {
         var _n = _ns.n[_d.drop[_a]];
         var _at = string(_l) + ":" + string(_n.top_left_x) + "," + string(_n.top_left_y);
@@ -309,7 +318,7 @@ function mp_world_apply_part(snapshot) {
     var _locs = [];
     for (var _i = 0; _i < array_length(_ls); _i++) { array_push(_locs, _ls[_i].loc); }
     var _keys = is_array(snapshot[$ "keys"]) ? snapshot.keys : [];
-    var _dk = _w.ks; // her keys of those buckets, his in "keys": a chunk sits in different buckets on the two sides when it differs
+    var _dk = _w.ks; // her keys of those buckets, his in "keys": an entry only one side has is in one of the two lists
     for (var _k = 0; _k < array_length(_keys); _k++) { array_push(_dk, _keys[_k]); }
     var _here = GRID != undefined && GRID.dyn_index == undefined && array_contains(_locs, GRID.location_id);
     var _dn = 0;

@@ -1,6 +1,6 @@
 # Building the native parts
 
-This folder is the C source of the native files in the Mistria Together release zips. Snapshot: release `1.0.0-beta12`
+This folder is the C source of the native files in the Mistria Together release zips. Snapshot: release `1.0.0-beta13`
 (`MP_NET_VERSION` in `net/net_main.c`). Licence: GPL-3.0 (`../LICENSE`); `third_party/` keeps its own licences
 (BearSSL: MIT, Monocypher: BSD-2-Clause or CC0), both GPL-compatible. No game code or game assets are in here. Code comments
 and the folder READMEs are in English; the code is the reference.

@@ -1308,10 +1308,13 @@ function mt_on_menu_opened(_ctx) {
         // A fresh start still finds the last run's mode in mp_control.json: without this the relay keeps the farm open (or
         // joined) behind the title, and the title's Co-op page shows "connected" before anyone chose Open my farm.
         if (mt_role() != "off") { mt_set_role("off"); } else { mt_write_control(); }
+        mp_bin_hold_end(); // no tick with the role off (MpDay.gml)
         mt_title_attach(_ctx[$ "menu"]); // the Co-op button (MpTitle.gml)
         return;
     }
     if (_ctx[$ "kind"] == Menu.Eod) { mp_bin_leave_to_host(); return; } // before its init(): after a dream or a scene that ends the day the screen is black and it sells at once
+    // The name window of a birth: a click beside it closed it and the scene waited for the name for ever (Children.gml sets naming_done on Confirm only).
+    if (_ctx[$ "kind"] == Menu.Popup) { if (string_ends_with(mp_scene_id(), "_delivery")) { _ctx.menu.manual_exit_listening = false; } return; }
     if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_opened(_ctx[$ "menu"]); return; } // villager proposal: one wedding day, MpMarriage.gml
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
     if (_ctx[$ "kind"] == Menu.Load) { mt_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml

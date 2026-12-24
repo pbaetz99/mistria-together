@@ -17,7 +17,7 @@
 #macro MP_NAMETAG_HOVER_UP    40        // px above the feet (head), the mouse still counts
 #macro MP_NAMETAG_HOVER_DOWN  4         // px below the feet
 #macro MP_NAMETAG_NEAR        64        // px: a gamepad player only gets the interact check for a partner this close
-#macro MP_IND_DY              2         // px between the gold plate and the indicator under it
+#macro MP_IND_DY              22        // px between the gold plate and the indicator under it: the "+gold" text rests there, 8 to 20 px down (InfoHudMenu.gml GoldAnimator)
 #macro MP_IND_TEXT_X          15        // px from the plate's left edge to the text (the dot sits in the first 10)
 
 // Presence state of the current role and relay session (role|join code, the same key that restarts the relay and resets the

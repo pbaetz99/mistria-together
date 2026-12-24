@@ -73,7 +73,11 @@ function mt_cl_end(_why) {
 
 // The remembering lists, at an edge and once a day.
 function mt_list_tidy() {
-    global.mp_chest_touch = mt_list_cap(mt_list_fresh(global.mp_chest_touch, current_time(), MP_PICKUP_RACE_MS), MT_LIST_MAX);
+    // As long as a settlement of the host can still come: after an outage it asks which craft a slot paid (mp_chest_slot_give_back). The
+    // race itself looks at the age (mp_chest_slot_race); a list too long keeps just that window.
+    var _t = mt_list_fresh(global.mp_chest_touch, current_time(), MP_AWARD_MS);
+    if (struct_names_count(_t) > MT_LIST_MAX) { _t = mt_list_fresh(_t, current_time(), MP_PICKUP_RACE_MS); }
+    global.mp_chest_touch = mt_list_cap(_t, MT_LIST_MAX);
     global.mp_wayfail_seen = {};
     var _c = global.mt_crit;
     if (_c != undefined) { _c.claimed = {}; _c.bgone = mt_list_cap(_c.bgone, MT_LIST_MAX); _c.fgone = mt_list_cap(_c.fgone, MT_LIST_MAX); }

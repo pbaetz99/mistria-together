@@ -783,8 +783,9 @@ function mt_fh_fact_names() {
         array_push(_o, npc_id_to_string(_i) + "_was_last_spoken_to");
         array_push(_o, "gave_" + npc_id_to_string(_i) + "_good_birthday_gift");
     }
-    var _sc = CUTSCENES.keys(); // what she got watching the partner's scene (MpSceneCatchup.gml)
-    for (var _s = 0; _s < array_length(_sc); _s++) { if (mp_scene_has_personal_reward(CUTSCENES.get(_sc[_s]))) { array_push(_o, "mt_given_" + _sc[_s]); } }
+    array_push(_o, "mt_given_drops");
+    var _sc = CUTSCENES.keys(); // what she got watching the partner's scene, and the ground rewards (MpSceneCatchup.gml)
+    for (var _s = 0; _s < array_length(_sc); _s++) { if (mp_scene_has_note(CUTSCENES.get(_sc[_s]))) { array_push(_o, "mt_given_" + _sc[_s]); } }
     array_sort(_o, true);
     return _o;
 }
@@ -1382,10 +1383,11 @@ function mt_fh_apply(_fig) {
 // notes "had it" go back too, or the gift is gone for good. Only scenes with a reward of hers, only against a figure that names all of them (gift: written since 1.0 beta 12).
 function mt_fh_forget_ahead(_sec) {
     if (_sec[$ "inv"] == undefined || _sec.inv[$ "gift"] == undefined || _sec[$ "facts"] == undefined || _sec[$ "scenes"] == undefined) { return; }
+    if (_sec.facts.f[$ "mt_given_drops"] == undefined && T2R.read("mt_given_drops") == true) { T2R.write("mt_given_drops", false); }
     var _ks = CUTSCENES.keys();
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _sc = _ks[_i];
-        if (!mp_scene_has_personal_reward(CUTSCENES.get(_sc))) { continue; }
+        if (!mp_scene_has_note(CUTSCENES.get(_sc))) { continue; }
         if (_sec.facts.f[$ "mt_given_" + _sc] == undefined && T2R.read("mt_given_" + _sc) == true) { T2R.write("mt_given_" + _sc, false); }
         if (array_contains(_sec.scenes.played, _sc) || !MIST.scene_history.contains(_sc) || !mp_scene_mine(_sc) || (MIST.is_running() && MIST.active_cutscene.id == _sc)) { continue; }
         MIST.scene_history.remove(_sc);
@@ -1850,7 +1852,11 @@ function mt_fh_snapshot_apply(_snap) {
     mt_fh_timed_clear();
     if (_p[$ "state"] == "bad") { global.mp_fh_leave = "fh_leave"; return undefined; } // broken at the host: she sends nothing over it
     if (is_string(_p[$ "farm"]) && _p.farm != "" && string_length(_p.farm) <= MT_FH_STR_MAX) { global.mp_fht_temp = { farm: _p.farm }; } // her save is now a visit
-    if (_p[$ "state"] != "known") { mt_fhn_on_epoch(_p); return undefined; } // the host holds none: hers is the first
+    if (_p[$ "state"] != "known") { // the host holds none: hers is the first
+        if (T2R.read("mt_given_drops") == true) { T2R.write("mt_given_drops", false); } // notes of another farm (mp_scene_drops_settle)
+        mt_fhn_on_epoch(_p);
+        return undefined;
+    }
     if (!is_struct(_p[$ "fig"])) { return undefined; }
     var _r = undefined;
     try {

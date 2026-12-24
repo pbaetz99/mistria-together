@@ -6,8 +6,9 @@
 // What goes in (only what the world copy carries): the farm's terrain, object ids and rugs of each saved static location in chunks of MP_DG_CHUNK cells with the plants' stage, the lamps' is_on and
 // what stands on tables (the same signatures the scans watch), chests (fields in name order), livestock flags, purse and renown,
 // shared world facts (mp_prog_fact_sigs leaves the personal ones out). Not in: the mine (per player), her figure, hearts, the cells' watered
-// flag (reset by each side's own new day), where animals stand. One item = a hash of its key and value; its low byte picks the bucket,
-// bits 8-23 are added into it, so the sum does not depend on the order (shortcut: 16 bit per bucket and a plain polynomial hash, a clash
+// flag (reset by each side's own new day), where animals stand. The hash of an item's key picks its bucket, so an entry that
+// differs lies in the same bucket on both sides (lab 13, 23.12.2026: it hung on the value, too, and his copy lacked the chest she asked for);
+// bits 8-23 of the hash of key and value are added into it, so the sum does not depend on the order (shortcut: 16 bit per bucket and a plain polynomial hash, a clash
 // hides one change in 65536; a plant sig or a table sig that one side builds differently only costs one copy, then `stuck`; the game has no md5/crc builtin, only ord and string_char_at are proven, tools/gmlcalls.py).
 // The work is budgeted: MP_DG_STEP units per tick (a cell counts 2, a character 1; one item may overrun it), so a farm of several hundred
 // thousand cells takes a round of some seconds, never one pass over the arrays. Nothing here changes the world: a failed round only counts
@@ -20,7 +21,7 @@
 #macro MP_DG_KEYS_MAX 40     // keys named in a dump
 #macro MP_DG_PERSIST_MS 15000 // a bucket counts once it differed with the same values this long: longer than the slowest net (grid cross-check 10 s, AP-45)
 
-#macro MP_DG_PART_MAX 32     // more buckets than this differ: a full copy (AP-51; one difference moves two buckets, its key hashes with its value)
+#macro MP_DG_PART_MAX 32     // more buckets than this differ: a full copy (AP-51)
 #macro MP_DG_PART_FACTS 64   // her fact names sent with a partial ask: the host deletes what he lacks (AP-51)
 #macro MP_DG_PART_WAIT_MS 30000 // her partial ask is dropped when its copy has not come by then (AP-51)
 #macro MP_DG_DL_MAX 24      // entries of the diag report's "dl" (15.12.2026: the real PCs named buckets, never the entry)
@@ -29,10 +30,11 @@
 #macro MP_DG_DIFF_LOG 40     // "digest diff" lines per repair; each entry once per session (AP-51)
 #macro MP_DG_ZERO_MAX 8      // keys named when a repair wrote no "digest diff" line (KERN-19 run 9)
 #macro MP_DG_STEP_US  2500   // and a tick stops after this long (us), whichever comes first (measured: 800 us = about 6000 units)
-// asked_b: buckets a copy was asked for this session (never asked again); known: those logged as staying different
+// asked_b: divergences ("bucket:difference of the sums") a copy was asked for this session (never asked again); known: those logged as staying different.
+// The difference, not the two sums: what changes alike on both sides in the same bucket leaves it as it is.
 // hkh: host, hash per key of his last round (mp_dg_key_view)
-// prev: bucket -> { v: "host value/own value", t: first seen } of the buckets that differed in the last round; a bucket counts once v stayed MP_DG_PERSIST_MS
-// AP-51 partial repair: want (joiner: {n, b, f, ks, asked}), wn (her counter), part_b (buckets a partial repair was asked for this session),
+// prev: bucket -> { v: its divergence, t: first seen } of the buckets that differed in the last round; a bucket counts once v stayed MP_DG_PERSIST_MS
+// AP-51 partial repair: want (joiner: {n, b, f, ks, asked}), wn (her counter), part_b (divergences a partial repair was asked for this session),
 // parts/fulls (asks of each kind), why (reason of the last full copy); hks (host: keys per bucket of his last round), hw (her ask as he sees it),
 // wseen (the n he echoes as "dgr"), served (the n he built a partial copy for); logged (diff lines already written), diffs (their count);
 // due (joiner: why a full copy waits for the next day change, MpWorld.gml mp_request_world_resync)
@@ -43,6 +45,12 @@ function mp_dg_hex4(_v) {
     var _d = "0123456789abcdef";
     return string_char_at(_d, floor(_v / 4096) % 16 + 1) + string_char_at(_d, floor(_v / 256) % 16 + 1)
          + string_char_at(_d, floor(_v / 16) % 16 + 1) + string_char_at(_d, _v % 16 + 1);
+}
+
+function mp_dg_unhex4(_t) {
+    var _v = 0;
+    for (var _i = 1; _i <= 4; _i++) { _v = _v * 16 + string_pos(string_char_at(_t, _i), "0123456789abcdef") - 1; }
+    return _v;
 }
 
 function mp_dg_round(_keys) { // _keys: keep the key names (the joiner's dump)
@@ -56,10 +64,12 @@ function mp_dg_str(_h, _s) {
     return _h;
 }
 
-// The item _key with hash _h (made over its key and value) goes into its bucket.
-function mp_dg_add(_r, _key, _h) {
+// The item _key goes into the bucket of _kh, the hash of its key; _h: the hash made over its key and value.
+function mp_dg_add(_r, _key, _kh, _h) {
     _h = (_h * 48271) % MP_DG_MOD;
-    var _i = _h % 256;
+    var _lo = _h % 65536;
+    _h = (_h + _lo * _lo) % MP_DG_MOD; // squared: else 40 -> 39 and 39 -> 38 move the sum by the same amount, and two divergences look like one
+    var _i = (_kh * 48271) % MP_DG_MOD % 256;
     _r.b[_i] = (_r.b[_i] + floor(_h / 256) % 65536) % 65536;
     if (_r.keys) {
         if (_r.ks[_i] == undefined) { _r.ks[_i] = []; }
@@ -69,7 +79,10 @@ function mp_dg_add(_r, _key, _h) {
     }
 }
 
-function mp_dg_put(_r, _key, _val) { mp_dg_add(_r, _key, mp_dg_str(mp_dg_str(7, _key + "="), _val)); }
+function mp_dg_put(_r, _key, _val) {
+    var _kh = mp_dg_str(7, _key + "=");
+    mp_dg_add(_r, _key, _kh, mp_dg_str(_kh, _val));
+}
 
 // The value as text with the fields of every struct in name order: both sides build a slot's fields in the order their own code did.
 function mp_dg_canon(_v) {
@@ -120,7 +133,8 @@ function mp_dg_step(_r, _n) {
             var _w  = _g.dims.x;
             var _to = min(array_length(_gk), _r.pos + MP_DG_CHUNK);
             var _key = "g:" + string(_r.loc) + ":" + string(_r.pos);
-            var _h = mp_dg_str(7, _key + "=");
+            var _kh = mp_dg_str(7, _key + "=");
+            var _h = _kh;
             for (var _c = _r.pos; _c < _to; _c++) {
                 if (_farm) { _h = (_h * 31 + ((_gk[_c] == undefined) ? 0 : _gk[_c] + 1)) % MP_DG_MOD; }
                 // her own turn-in boxes stay through every copy (MpWorld.gml mp_reinsert_turn_in_boxes): such a cell counts as empty (Beta 2.1)
@@ -137,7 +151,7 @@ function mp_dg_step(_r, _n) {
                     }
                 }
             }
-            mp_dg_add(_r, _key, _h);
+            mp_dg_add(_r, _key, _kh, _h);
             _n -= 2 * (_to - _r.pos);
             _r.pos = _to;
         } else if (_r.ph == 1) { // chests, one per item
@@ -267,9 +281,9 @@ function mp_dg_compare(_d, _r, _p) {
         var _m = string_copy(_mine, _i * 4 + 1, 4);
         var _h = string_copy(_r.host, _i * 4 + 1, 4);
         if (_m == _h) { continue; }
-        // a change that keeps coming (play, or her round reaching a chunk after his) moves one of the two values; a divergence leaves both,
-        // and for longer than a change on its way takes (a slow net, AP-45): the time the pair was first seen stays with it
-        var _v = _h + "/" + _m;
+        // a change that keeps coming (play, or her round reaching a chunk after his) moves the difference of the two sums; a divergence leaves it,
+        // and for longer than a change on its way takes (a slow net, AP-45): the time it was first seen stays with it
+        var _v = string(_i) + ":" + string((mp_dg_unhex4(_h) - _r.b[_i] + 65536) % 65536);
         var _pv = _d.prev[$ string(_i)];
         var _t0 = (is_struct(_pv) && _pv.v == _v) ? _pv.t : current_time();
         _diff[$ string(_i)] = { v: _v, t: _t0 };
@@ -286,18 +300,19 @@ function mp_dg_compare(_d, _r, _p) {
     _d.last = { r: _d.seen, buckets: _both, keys: _keys };
     show_debug_message("[MT] digest: " + string(array_length(_both)) + " bucket(s) differ from the host's: " + string(_both));
     mp_diag_digest(_d.last);
-    // buckets a copy was asked for are not worth another one for the rest of the session, even when they were equal for a round between
+    // divergences a copy was asked for are not worth another one for the rest of the session, even when they were equal for a round between
     // (Beta 2.1, 14.12.2026: her game wrote the grid back after the copy, a copy every ~80 s); they must not hide a new divergence
     var _new = 0;
     var _again = 0;
     for (var _a = 0; _a < array_length(_both); _a++) {
-        if (!array_contains(_d.asked_b, _both[_a])) {
+        var _dv = _diff[$ string(_both[_a])].v;
+        if (!array_contains(_d.asked_b, _dv)) {
             _new++;
-            if (array_contains(_d.part_b, _both[_a])) { _again++; }
+            if (array_contains(_d.part_b, _dv)) { _again++; }
             continue;
         }
-        if (_d.known[$ string(_both[_a])] == true) { continue; }
-        _d.known[$ string(_both[_a])] = true;
+        if (_d.known[$ _dv] == true) { continue; }
+        _d.known[$ _dv] = true;
         show_debug_message("[MT] digest: bucket " + string(_both[_a]) + " stays different after a copy, not asked again: " + string(_r.ks[_both[_a]] ?? []));
     }
     if (_new == 0) { _d.stuck++; return; }
@@ -310,11 +325,12 @@ function mp_dg_compare(_d, _r, _p) {
     if (_why == undefined) { mp_ev_ask_copy(_p, "digest", mp_dg_want_new(_d, _r, _both)); } else { mp_ev_ask_copy(_p, _why); }
     if (global.mp_ev_div_t != _t) { // asked (not held back by the rate limit, which looks again at the next round)
         _d.asked++;
-        if (_why == undefined) {
-            _d.wl = []; // its places went with this ask
-            for (var _w = 0; _w < array_length(_both); _w++) { if (!array_contains(_d.part_b, _both[_w])) { array_push(_d.part_b, _both[_w]); } }
+        if (_why == undefined) { _d.wl = []; } // its places went with this ask
+        var _list = (_why == undefined) ? _d.part_b : _d.asked_b;
+        for (var _w = 0; _w < array_length(_both); _w++) {
+            var _dw = _diff[$ string(_both[_w])].v;
+            if (!array_contains(_list, _dw)) { array_push(_list, _dw); }
         }
-        else { for (var _w = 0; _w < array_length(_both); _w++) { if (!array_contains(_d.asked_b, _both[_w])) { array_push(_d.asked_b, _both[_w]); } } }
         _d.prev = {};
     }
 }

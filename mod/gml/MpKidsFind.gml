@@ -114,6 +114,7 @@ function mt_kf_take(_f, _card) {
         if (GRID.node_parent[_f.ni] != _n || !instance_exists(_n.renderer) || !can_interact(_n) || !has_flag(_n.ctx, CropFlag.FORAGEABLE)) { return undefined; }
         var _out = [];
         for (var _c = max(1, _n.prototype.count); _c > 0; _c--) { array_push(_out, new LiveItem(_n.prototype.harvest).serialize()); }
+        mp_harvest_by_hand(_n); // MpItems.gml: with the joiner's pick of the same plant one yield
         process_crop_harvest(_n, _card); // the game's harvest: the plant goes (his grid scan tells the joiner)
         return _out;
     }

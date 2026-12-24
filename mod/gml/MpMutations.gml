@@ -11,9 +11,12 @@ global.mp_ev_dropped   = 0;    // her events for a room we do not have (mp_apply
 global.mp_ev_redo      = undefined; // joiner: { pid, upto, locs, any, sect, had, got } after a partial copy (AP-51, MpWorld.gml mp_world_apply_part)
 global.mp_ev_div_t     = -999999; // joiner: time of the last copy request made for a divergence (mp_ev_diverge)
 global.mp_ev_cut       = false; // host: her list had a gap; goes out as "cut" in our state until a copy is built (mp_ev_hold)
+global.mp_ev_cut_asked = false; // joiner: she asked for a copy for the "cut" the host shows now
+global.mp_ev_acked     = undefined; // the newest event of ours the partner has applied; undefined: nobody has heard this session of ours yet
 global.mt_fspawn_wait   = [];   // { loc, di, ev, t } of the partner's furniture someone stood on here (mt_fspawn_wait_tick)
 global.mt_fspawn_try_t  = 0;
 global.mp_room_gone    = [];   // { idx, grid } of interiors whose building the partner removed while we stood inside (mp_room_gone_tick)
+global.mp_dyn_alias    = {};   // host: interior number in her events -> the number the same building has here (mp_dyn_same)
 global.mp_chest_prev   = {};
 global.mp_chest_touch  = {};   // "loc.di:tx:ty:slot" (mt_sorter_key + slot) -> time this player last changed that chest slot (mp_chest_slot_race)
 global.mp_ev_replay    = false; // mp_world_replay_own runs: her own events go onto the host's copy (mp_chest_slot_race)
@@ -53,7 +56,8 @@ global.mp_grid_mute    = false;   // lab only (mp_lab_grid_check): marks do not 
 #macro MP_GRID_CHECK_FRAMES 600 // cold: a full cross-check once per this many frames (10 s), its finds are what no hook marked (S24a)
 #macro MP_STORE_COLD_FRAMES 120  // chests in other rooms: one look at each per this many frames while nothing is marked (30 while hot)
 
-#macro MP_EV_HISTORY 320
+#macro MP_EV_HISTORY 320       // most events in one out.json (mp_ev_out): a state over Steam is at most 512 KiB (MP_STEAM_MAX_MESSAGE_BYTES), a larger one is never sent
+#macro MP_EV_KEEP_MAX 4000     // most events kept for a partner who has heard us before: an outage's work goes over in several states
 #macro MP_EV_DIVERGE_MS 300000 // least time between two world copy requests made for a divergence (mp_ev_diverge); Beta 2.1: a copy every ~80 s, at most one per 5 min
 #macro MP_SNAP_HOLD_MS 60000   // after a world copy was built, acks cut the event list only up to its mark for this long (mp_ev_hold)
 #macro MT_FSPAWN_TRY_MS 1000    // the partner's furniture someone of ours stands on: tried again this often (mt_fspawn_wait_tick)
@@ -355,8 +359,10 @@ function mp_scan_grid(_force = false) {
         var k = prev_keys[i];
         if cur.nodes[$ k] == undefined {
             var p = prev_nodes[$ k];
-            mp_emit_event({ k: "gone", cx: p.cx, cy: p.cy, oid: p.oid });
-            mp_harvest_note(p);
+            var _gv = { k: "gone", cx: p.cx, cy: p.cy, oid: p.oid };
+            if mp_harvest_hand_take(string(p.tlx) + ":" + string(p.tly)) { _gv.hv = true; } // picked by hand (MpItems.gml mp_harvest_race)
+            mp_emit_event(_gv);
+            mp_harvest_note(p, _gv[$ "hv"] == true ? global.mp_ev_seq : undefined);
             mt_sorter_cell_gone(k);
         }
     }
@@ -494,13 +500,16 @@ function mp_scan_node_state(snap, _bulk = true) {
         var pkey = string(pc.tlx) + ":" + string(pc.tly);
         var psig = mp_crop_sig(pn);
         if global.mp_crop_prev[$ pkey] != psig {
-            mp_harvest_note_regrow(pkey, global.mp_crop_prev[$ pkey], pn);
+            var _hv = mp_harvest_hand_take(pkey);
+            mp_harvest_note_regrow(pkey, global.mp_crop_prev[$ pkey], pn, _hv ? global.mp_ev_seq + 1 : undefined); // the number of the "cstate" below
             global.mp_crop_prev[$ pkey] = psig;
             if object_id_to_object_category(pc.oid) == ObjectCategory.Bush { // a berry bush has only the day count (Interact.gml:229 sets 0)
-                mp_emit_event({ k: "cstate", tx: pc.tlx, ty: pc.tly, oid: pc.oid, dc: pn.day_count });
+                var _bv = { k: "cstate", tx: pc.tlx, ty: pc.tly, oid: pc.oid, dc: pn.day_count };
+                if _hv { _bv.hv = true; }
+                mp_emit_event(_bv);
                 continue;
             }
-            mp_emit_event({
+            var _cv = {
                 k:  "cstate",
                 tx: pc.tlx, ty: pc.tly, oid: pc.oid,
                 st: pn.stage,
@@ -508,7 +517,9 @@ function mp_scan_node_state(snap, _bulk = true) {
                 rc: pn.regrow_cycle,
                 mt: (pn[$ "managed_timer"] == undefined) ? -1 : pn.managed_timer,
                 cf: pn.ctx,
-            });
+            };
+            if _hv { _cv.hv = true; }
+            mp_emit_event(_cv);
         }
     }
 }
@@ -598,17 +609,29 @@ function mp_events_reset() {
     global.mp_evsess_by_pid = {};
     global.mp_evpers_by_pid = {};
     global.mp_ev_cut        = false;
+    global.mp_ev_acked      = undefined;
+    global.mp_harvest_cut   = {}; // its event numbers are the old stream's
+    global.mp_dyn_alias     = {};
     global.mp_trim_until    = 0;
     mp_npc_reset();
 }
 
-// What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays).
+// What out.json carries as "evs": the list while the partner is there to read it, else nothing (the list itself stays). At most
+// MP_EV_HISTORY: the newest, or from the oldest one the partner has not applied yet when an outage left more; the rest follows its acks.
 // A partner of another ext is no partner (mp_read_state leaves global.mp_partner undefined), so she gets no events: they name locations and items by number.
 function mp_ev_out() {
-    return (global.mp_partner == undefined) ? [] : global.mp_ev_queue;
+    if global.mp_partner == undefined { return []; }
+    var _q = global.mp_ev_queue;
+    var _i = array_length(_q) - MP_EV_HISTORY;
+    if _i <= 0 { return _q; }
+    while (_i > 0 && is_real(global.mp_ev_acked) && _q[_i - 1].s > global.mp_ev_acked) { _i--; }
+    var _out = array_create(MP_EV_HISTORY, undefined);
+    array_copy(_out, 0, _q, _i, MP_EV_HISTORY);
+    return _out;
 }
 
-// "ea" of out.json: how far we have applied the partner's events, [session, seq]; the partner drops what we have.
+// "ea" of out.json: how far we have applied the partner's events, [session, seq, applied]; the partner drops its events up to seq and
+// sends on from applied (above seq only for a host who just built a copy).
 // Undefined: nothing known yet, or a world copy is on its way: it sets this mark back to the copy's own (mp_world_apply),
 // which may lie below what we applied to the old world, so those events must stay in the partner's list until then.
 function mp_ev_ack() {
@@ -619,8 +642,8 @@ function mp_ev_ack() {
     if _n == undefined { return undefined; }
     // Host, after building a copy: she replays her events above its mark onto it (mp_world_replay_own), so she must still have them.
     var _jk = global[$ "mp_snap_jack"];
-    if mp_is_host() && is_real(_jk) && current_time() < global.mp_trim_until { _n = min(_n, _jk); }
-    return [global.mp_evsess_by_pid[$ _pid], _n];
+    var _keep = (mp_is_host() && is_real(_jk) && current_time() < global.mp_trim_until) ? min(_n, _jk) : _n;
+    return [global.mp_evsess_by_pid[$ _pid], _keep, _n];
 }
 
 // A world copy was built at event _seq. Its joiner may apply it much later (the relay asks for a copy on every reconnect, the game
@@ -634,7 +657,9 @@ function mp_ev_hold(_seq) {
 
 // The partner's "ea" (see mp_ev_ack): drop our events it has applied. Another session or an older (lower) mark cuts nothing.
 function mp_ev_trim(_ea) {
-    if !is_array(_ea) || array_length(_ea) < 2 || string(_ea[0]) != global.mp_ev_session { return; }
+    if !is_array(_ea) || array_length(_ea) < 3 || string(_ea[0]) != global.mp_ev_session { return; }
+    global.mp_ev_acked = _ea[2];
+    if is_real(_ea[2]) { mp_harvest_heard(_ea[2]); } // before her events of the same state are applied
     // A joiner with a copy on its way keeps her list whole: the host acks events its copy was built without, and the copy
     // replays them (mp_world_replay_own) only if they are still here when it is applied.
     if mp_world_apply_pending() { return; }
@@ -657,7 +682,7 @@ function mp_emit_event(ev) {
     }
     mt_mine_tag_ev(ev); // made in the mine: its run and floor (MpMine.gml floor guard)
     array_push(global.mp_ev_queue, ev);
-    while (array_length(global.mp_ev_queue) > MP_EV_HISTORY) {
+    while (array_length(global.mp_ev_queue) > (is_real(global.mp_ev_acked) ? MP_EV_KEEP_MAX : MP_EV_HISTORY)) {
         array_delete(global.mp_ev_queue, 0, 1);
     }
 }
@@ -1383,13 +1408,19 @@ function mp_apply_player_events(state) {
         return;
     }
 
-    // The sender's list loses its oldest entries past MP_EV_HISTORY even when we never saw them (a long wait with a world copy
+    if state[$ "cut"] != true { global.mp_ev_cut_asked = false; }
+    // The sender's list loses its oldest entries past MP_EV_KEEP_MAX even when we never saw them (a long wait with a world copy
     // pending). A first entry above our mark + 1 is such a gap: the joiner asks the host for a fresh copy, the host sets "cut" (mp_ev_diverge).
     if array_length(evs) > 0 && is_struct(evs[0]) && is_real(evs[0][$ "s"]) && evs[0].s > global.mp_evseq_by_pid[$ pid] + 1 {
         show_debug_message("[MT] event gap from " + pid + ": " + string(global.mp_evseq_by_pid[$ pid]) + " -> " + string(evs[0].s));
         global.mp_evseq_by_pid[$ pid] = evs[0].s - 1;
         mp_ev_diverge(state);
-    } else if state[$ "cut"] == true { mp_ev_ask_copy(state, "the host's list of her events had a gap"); } // the host's list of her events had a gap: only a copy makes both farms equal
+    } else if state[$ "cut"] == true && !global.mp_ev_cut_asked { // the host's list of her events had a gap: only a copy makes both farms equal
+        // once: in the day that copy waits for the morning and "cut" stands until then; asking again and again kept the digest's partial repairs out
+        var _dt = global.mp_ev_div_t;
+        mp_ev_ask_copy(state, "the host's list of her events had a gap");
+        global.mp_ev_cut_asked = (global.mp_ev_div_t != _dt);
+    }
 
     var applied_current = false;
     for (var i = 0; i < array_length(evs); i++) {
@@ -1404,7 +1435,8 @@ function mp_apply_player_events(state) {
         }
         // One bad event (a field the handler expects is missing) must not take the rest of the packet and the frame with it.
         try {
-            if mp_apply_one_event(ev, pid, fallback_loc) { applied_current = true; }
+            if ev.k == "lost" { if mp_ev_person_once(ev, pid) { mp_ev_diverge(state); } } // the partner could not send it (mp_ev_drop_bad)
+            else if mp_apply_one_event(ev, pid, fallback_loc) { applied_current = true; }
         } catch (_e) {
             mp_prog_err("ev_" + ev.k, _e);
             mp_ev_diverge(state); // the event stays seen (a broken one must not come every tick), but the farms differ now
@@ -1447,7 +1479,7 @@ function mp_ev_ask_copy(_state, _why = "events", _part = undefined) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if (!array_contains(["mpg", "mpk", "mpkh", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ahold", "ahans", "cjmp", "ipq", "ipa", "mgq", "mga", "csortr", "bcq", "bca", "bspq", "fgo", "mdv", "mbq", "mbr", "mkq", "mkr", "kcq", "kcr", "kgv", "kta", "mdq", "mflq", "mfl", "mhit", "mdie", "mchest", "malt", "mtake", "mpjh", "lfq", "lfa", "lfc", "lfo", "lfk", "cgive", "rspl", "fen", "fvd", "h2m"], _ev.k) && _ev[$ "loc"] != LocationId.Dungeon) { return true; } // the mine is no part of the world copy: its grid events come once too
+    if (!array_contains(["mpg", "mpk", "mpkh", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ahold", "ahans", "cjmp", "ipq", "ipa", "mgq", "mga", "csortr", "bcq", "bca", "bspq", "fgo", "mdv", "mbq", "mbr", "mkq", "mkr", "kcq", "kcr", "kgv", "kta", "mdq", "mflq", "mfl", "mhit", "mdie", "mchest", "malt", "mtake", "mpjh", "lfq", "lfa", "lfc", "lfo", "lfk", "cgive", "rspl", "fen", "fvd", "h2m", "lost"], _ev.k) && _ev[$ "loc"] != LocationId.Dungeon) { return true; } // the mine is no part of the world copy: its grid events come once too
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
     if is_array(_m) && _m[0] == _sess && _ev.s <= _m[1] { return false; }
@@ -1463,6 +1495,8 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
         if (_lab.mode == "drop") { return false; }
         mp_apply_one_event(ev, pid, fallback_loc);
     }
+    var _al = global.mp_dyn_alias[$ string(ev[$ "di"])];
+    if _al != undefined { ev.di = _al; } // sent before she took over our number for that building (mp_dyn_same)
     if ev.k == "astate" { mp_apply_animal_state(ev); return false; }
     if !mp_ev_person_once(ev, pid) { return false; }
     // scenes together (MpIntro.gml); no "p_" prefix: mp_progress_apply_event drops those before her first snapshot
@@ -1563,6 +1597,102 @@ function mp_room_gone_tick() {
     }
 }
 
+// A new building gets the next number in DYNAMIC_GRIDS (RoomServiceUtils.gml reserve_dynamic_room, the only place that gives one). Two put up at the same moment, or
+// while the link was down, got the same, each side refused the other's and hers was gone the next day (lab 14, 23.12.2026). So the host's next number is always
+// even and hers odd: the skipped one is an empty entry like the one a removed building leaves (GridUtils.gml:361), which the game saves and loads. Every tick.
+function mp_dyn_turn() {
+    if DYNAMIC_GRIDS == undefined || (!mp_is_host() && global.mp_world_adopted != true) { return; }
+    if mp_is_host() == (DYNAMIC_GRIDS.count() % 2 == 1) { DYNAMIC_GRIDS.push(undefined); }
+}
+
+#macro MP_DYN_AHEAD_MAX 64 // empty entries one event may add: about 32 buildings put up while the link was down
+
+// Does a building on the farm have interior _idx?
+function mp_dyn_taken(_idx) {
+    if DYNAMIC_GRIDS.try_get(_idx) == undefined { return false; }
+    global.__buildings = undefined;
+    var _bs = get_buildings();
+    for (var _i = 0; _i < _bs.count(); _i++) { if _bs.get(_i).dyn_index == _idx { return true; } }
+    return false;
+}
+
+// Can a building be put at interior number _idx here?
+function mp_dyn_free(_idx) {
+    return is_real(_idx) && _idx >= 0 && floor(_idx) == _idx && _idx <= DYNAMIC_GRIDS.count() + MP_DYN_AHEAD_MAX && !mp_dyn_taken(_idx);
+}
+
+// Both confirmed the same site at the same moment, or each while the link was down: one building on both farms (_node here) under two
+// numbers (mp_dyn_turn), _idx is the partner's. The host's counts: she moves hers there with all that is in it. The host only notes her
+// number: what she sent before she moved still finds the room.
+function mp_dyn_same(_node, _idx) {
+    if _node.dyn_index == _idx { return; }
+    var _from = _node.dyn_index;
+    var _room = DYNAMIC_GRIDS.try_get(_from);
+    if _room == undefined || !mp_dyn_free(_idx) { mp_bspawn_missed("dyn index " + string(_idx) + " is not free here"); return; }
+    if mp_is_host() { global.mp_dyn_alias[$ string(_idx)] = _from; return; }
+    mp_chest_scan_open(true); // as mp_world_serialize: the flush leaves out a chest with a stack on the cursor
+    mp_grid_flush(); // she may stand in it: the new number starts a new baseline
+    while (DYNAMIC_GRIDS.count() <= _idx) { DYNAMIC_GRIDS.push(undefined); }
+    _room.dyn_index = _idx;
+    DYNAMIC_GRIDS.set(_idx, _room);
+    DYNAMIC_GRIDS.set(_from, undefined);
+    _node.dyn_index = _idx;
+    for (var _i = 0; _i < instance_number(obj_roomtransition); _i++) {
+        var _door = instance_find(obj_roomtransition, _i);
+        if _door.dyn_index == _from { _door.dyn_index = _idx; }
+    }
+    var _as = get_all_animals(true);
+    for (var _i = 0; _i < _as.count(); _i++) {
+        var _lp = _as.get(_i).location_position;
+        if _lp != undefined && _lp.dyn_index == _from { _lp.dyn_index = _idx; }
+    }
+    mp_dyn_follow(_from, _idx);
+    show_debug_message("[MT] our building took the host's interior number: " + string(_from) + " -> " + string(_idx));
+}
+
+// Joiner: whatever else names the interior _from now names _to: her unapplied events, the room she stands in or is on the way to or from,
+// an open building choice, songs, chest names and marks.
+function mp_dyn_follow(_from, _to) {
+    var _q = global.mp_ev_queue;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        if _q[_i][$ "di"] == _from { _q[_i].di = _to; }
+        if _q[_i].k == "bspawn" && is_struct(_q[_i][$ "dyn"]) && _q[_i].dyn.dyn_index == _from { _q[_i].dyn.dyn_index = _to; _q[_i].obj.dyn_index = _to; }
+    }
+    if GRID != undefined && GRID.dyn_index == _from { GRID.dyn_index = _to; }
+    if TAXI.index_last == _from { TAXI.index_last = _to; }
+    if TAXI.is_traveling() && TAXI.itinerary.dyn_index == _from { TAXI.itinerary.dyn_index = _to; }
+    var _m = ANCHOR.get_menu(Menu.FarmBuildingSelection);
+    if _m != undefined {
+        if _m.output_building_idx == _from { _m.output_building_idx = _to; }
+        if _m.player_start_pos != undefined && _m.player_start_pos.dyn_index == _from { _m.player_start_pos.dyn_index = _to; }
+    }
+    var _open = [global.mt_claim_mine, global.mt_sortbox_open, global.mt_sortbox_wait];
+    for (var _i = 0; _i < array_length(_open); _i++) { if _open[_i] != undefined && _open[_i].di == _from { _open[_i].di = _to; } }
+    var _song = ARI.dyn_song_overrides[$ string(_from)];
+    if _song != undefined { ARI.dyn_song_overrides[$ string(_to)] = _song; struct_remove(ARI.dyn_song_overrides, string(_from)); }
+    var _maps = [global.mt_labels, global.mt_sortbox];
+    for (var _i = 0; _i < 2; _i++) {
+        var _ks = struct_get_names(_maps[_i]);
+        for (var _j = 0; _j < array_length(_ks); _j++) {
+            var _nk = string_replace_all(_ks[_j], "." + string(_from) + ":", "." + string(_to) + ":"); // "loc.di:tx:ty" (mt_sorter_key)
+            if _nk != _ks[_j] { _maps[_i][$ _nk] = _maps[_i][$ _ks[_j]]; struct_remove(_maps[_i], _ks[_j]); }
+        }
+    }
+}
+
+// Joiner, a full copy is in place: her building (_was: those of her farm before it) stands in it too, under the host's number (mp_dyn_same).
+// The copy carries that room; what she did in hers since comes from her events (mp_world_replay_own).
+function mp_dyn_follow_copy(_was) {
+    var _farm = GRIDS[LocationId.Farm];
+    for (var _i = 0; _i < _was.count(); _i++) {
+        var _b = _was.get(_i);
+        var _ni = _farm.try_node_index_for_cell(_b.top_left_x, _b.top_left_y);
+        var _n = (_ni == undefined) ? undefined : _farm.node_parent[_ni];
+        if _n == undefined || _n.object_id != _b.object_id || _n.top_left_x != _b.top_left_x || _n.top_left_y != _b.top_left_y || _n.dyn_index == _b.dyn_index { continue; }
+        mp_dyn_follow(_b.dyn_index, _n.dyn_index);
+    }
+}
+
 // A partner's building could not be put in place here: only a world copy makes both farms (and interior lists) equal again.
 function mp_bspawn_missed(_why) {
     show_debug_message("[MT] bspawn: " + _why + ", asking for a world copy");
@@ -1657,8 +1787,8 @@ function mt_fspawn_wait_tick() {
 
 // The partner picked a bush (day count 0) or it grew: take her count and redraw the bush like Interact.gml:223 / Bushes.gml:150 do.
 // Both picked it before hearing of the other: on the host the harvest race voids her drops (the host wins), as with crops.
-function mp_apply_bush_state(node, ev, is_current) {
-    if is_current && node.day_count == 0 && ev.dc == 0 { mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8); }
+function mp_apply_bush_state(grid, node, ev, is_current) {
+    if (is_current || ev[$ "hv"] == true) && node.day_count < node.prototype.regrow_days && ev.dc == 0 { mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8, ev[$ "hv"] == true, grid); }
     node.day_count = ev.dc;
     if is_current {
         global.mp_crop_prev[$ (string(ev.tx) + ":" + string(ev.ty))] = mp_crop_sig(node);
@@ -1708,7 +1838,7 @@ function mp_apply_event(grid, ev, is_current) {
         if ni == undefined { return false; }
         if grid.node_object_id[ni] == undefined {
             mt_fspawn_wait_drop(grid, ev[$ "oid"]); // the partner took away what still waits here (mt_fspawn_wait_tick)
-            if is_current { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8); }
+            if is_current || ev[$ "hv"] == true { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8, ev[$ "hv"] == true, grid); }
             return false;
         }
         var node = grid.node_parent[ni];
@@ -1716,9 +1846,12 @@ function mp_apply_event(grid, ev, is_current) {
 
         if node.object_id != ev.oid {
             // Her dig of a site we dug ourselves just now: the cell holds the dug site, not nothing (GM-W09). One find stays.
-            if is_current && object_id_to_object_category(ev.oid) == ObjectCategory.DigSite { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev.oid, ev.cx * 8, ev.cy * 8); }
+            // Her plant that we picked too and planted another crop since: one yield stays.
+            if ev[$ "hv"] == true || (is_current && object_id_to_object_category(ev.oid) == ObjectCategory.DigSite) { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev.oid, ev.cx * 8, ev.cy * 8, ev[$ "hv"] == true, grid); }
             return false;
         }
+        // Both picked the same plant: the one that stands here he planted since. Ripe again it is hers, a second yield (as with a regrowing one below). Her own event replayed onto his copy leaves his seedling too.
+        if ev[$ "hv"] == true && !can_interact(node) && (global.mp_ev_replay || mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev.oid, ev.cx * 8, ev.cy * 8, true, grid)) { return false; }
         // The acting player already dropped the contents (Pick.gml:506, GridUtils.gml:287).
         if node[$ "inventory"] != undefined { node.inventory.drain(); }
         var _room = mp_room_gone_enter(node);
@@ -1755,28 +1888,39 @@ function mp_apply_event(grid, ev, is_current) {
         var ni = grid.try_node_index_for_cell(ev.obj.top_left_x, ev.obj.top_left_y);
         if ni == undefined { return false; }
         var boid = is_string(ev.obj[$ "object_id"]) ? try_string_to_object_id(ev.obj.object_id) : ev.obj[$ "object_id"];
+        if DYNAMIC_GRIDS == undefined { return false; }
+        var _hers = is_struct(ev[$ "dyn"]) ? ev.dyn[$ "dyn_index"] : undefined;
+        if _hers != undefined { struct_remove(global.mp_dyn_alias, string(_hers)); } // a new building of hers: the number is its own again
         if grid.node_object_id[ni] != undefined {
-            // Already standing (a replay after a copy) is fine; anything else in its place means the farms differ.
-            if grid.node_object_id[ni] != boid { mp_bspawn_missed("its cell holds something else"); }
+            // Already standing (a replay after a copy, or both built it) is fine; anything else in its place means the farms differ.
+            var _st = grid.node_parent[ni];
+            if grid.node_object_id[ni] != boid || _st.top_left_x != ev.obj.top_left_x || _st.top_left_y != ev.obj.top_left_y { mp_bspawn_missed("its cell holds something else"); }
+            else if _hers != undefined && !global.mp_ev_replay { mp_dyn_same(_st, _hers); }
             return false;
         }
-        if DYNAMIC_GRIDS == undefined { return false; }
         try {
 
+            var _made = undefined;
             if ev[$ "dyn"] != undefined && ev.dyn != undefined {
                 var dloc    = string_to_location_id(ev.dyn.location_id);
                 // The interior must get the sender's index: both sides address it by dyn_index in later events and in
-                // the save. A different count here means our list already diverged; only a world copy can mend that.
+                // the save. Each side has its own numbers (mp_dyn_turn); one that another building has here means the lists
+                // differ, only a world copy can mend that.
                 var new_dyn = ev.dyn[$ "dyn_index"];
                 if !is_real(new_dyn) { new_dyn = DYNAMIC_GRIDS.count(); }
-                if new_dyn != DYNAMIC_GRIDS.count() {
-                    mp_bspawn_missed("dyn index " + string(new_dyn) + " but we hold " + string(DYNAMIC_GRIDS.count()) + " interiors");
+                if !mp_dyn_free(new_dyn) {
+                    mp_bspawn_missed("dyn index " + string(new_dyn) + " is not free here");
                     return false;
                 }
-                var dg      = mp_initialize_grid(dloc, new_dyn);
-                DYNAMIC_GRIDS.push(dg);
-                dg.load(ev.dyn);
-                dg.is_setup = true;
+                while (DYNAMIC_GRIDS.count() <= new_dyn) { DYNAMIC_GRIDS.push(undefined); }
+                // A partial copy brought the farm without her building, not the insides: hers is still there, newer than the event.
+                if !(global.mp_ev_replay && DYNAMIC_GRIDS.get(new_dyn) != undefined) {
+                    var dg = mp_initialize_grid(dloc, new_dyn);
+                    DYNAMIC_GRIDS.set(new_dyn, dg);
+                    _made = new_dyn;
+                    dg.load(ev.dyn);
+                    dg.is_setup = true;
+                }
                 ev.obj.dyn_index = new_dyn;
             }
 
@@ -1790,7 +1934,11 @@ function mp_apply_event(grid, ev, is_current) {
             grid.load_objects([ev.obj], binvs);
             global.__buildings = undefined;
             // load_objects leaves a building out whose footprint is not free here (the farms differ): the copy brings it.
-            if grid.node_object_id[ni] != boid { mp_bspawn_missed("it does not fit here"); return false; }
+            if grid.node_object_id[ni] != boid {
+                if _made != undefined { DYNAMIC_GRIDS.set(_made, undefined); }
+                mp_bspawn_missed("it does not fit here");
+                return false;
+            }
         } catch (e) {
             show_debug_message("[MT] bspawn failed: " + string(e));
             return false;
@@ -1834,9 +1982,10 @@ function mp_apply_event(grid, ev, is_current) {
         var node = grid.node_parent[ni];
         if node == undefined { return false; }
         if node.object_id != ev.oid { return false; }
-        if object_id_to_object_category(ev.oid) == ObjectCategory.Bush { mp_apply_bush_state(node, ev, is_current); return false; }
-        if is_current && node[$ "regrow_cycle"] == ev.rc && node[$ "stage"] == ev.st { // harvested here too just now?
-            mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8);
+        if object_id_to_object_category(ev.oid) == ObjectCategory.Bush { mp_apply_bush_state(grid, node, ev, is_current); return false; }
+        // Harvested here too and not ripe again since (a managed patch keeps stage and cycle, only its timer tells)?
+        if (is_current || ev[$ "hv"] == true) && node[$ "regrow_cycle"] == ev.rc && node[$ "stage"] == ev.st && (ev.mt == -1 || node[$ "managed_timer"] != undefined) {
+            mp_harvest_race("r" + string(ev.tx) + ":" + string(ev.ty), ev.oid, ev.tx * 8, ev.ty * 8, ev[$ "hv"] == true, grid);
         }
         node.stage         = ev.st;
         node.day_count     = ev.dc;
@@ -1892,7 +2041,7 @@ function mp_apply_event(grid, ev, is_current) {
             // Ids repeat when an item lands on the same spot again: a new spawn ends an old pickup mark.
             if global.mp_picked_up[$ ev.g] != undefined { global.mp_picked_up[$ ev.g] = undefined; }
             var llst = grid.lost_items;
-            if mp_items_lost_known(llst, ev) { return false; } // MpItems.gml
+            if mp_items_lost_known(llst, ev) || mp_harvest_note_drop(ev, undefined, grid) { return false; } // MpItems.gml
             var abs_list = List();
             for (var ai = 0; ai < array_length(ev.its); ai++) {
                 abs_list.push(deserialize_live_item(ev.its[ai]));
@@ -1930,7 +2079,7 @@ function mp_apply_event(grid, ev, is_current) {
         inst.setup(live_list);
         mp_item_rest_exact(inst, ev.x, ev.y);
         mp_item_gate(inst);
-        mp_harvest_note_drop(ev, inst);
+        mp_harvest_note_drop(ev, inst, grid);
         if _st != undefined { try { mt_wv_item_sound("SoundEffects/Inventory/ItemDrop", _st[0], _st[1]); } catch (_se) { show_debug_message("[MT] drop sound failed"); } } // a thrown or dropped stack
         return false;
     }
@@ -1940,9 +2089,11 @@ function mp_apply_event(grid, ev, is_current) {
         if (ev[$ "g"] == undefined || !is_string(ev.g)) {
             return false;
         }
-        mp_items_double_pickup(ev.g);
+        if !global.mp_ev_replay { // her own pickup, replayed onto a world copy, is no race with the host's (lab 24.12.2026: 6 of 6 clay gone)
+            mp_items_double_pickup(ev.g);
+            mp_items_moved_ipk(grid, ev.g, is_current); // her stack that bounced carries a new id (MpItems.gml)
+        }
         if mp_is_host() { mp_items_award_ack(ev.g); } // her pickup of a stack he gave her (MpItems.gml)
-        mp_items_moved_ipk(grid, ev.g, is_current); // her stack that bounced carries a new id (MpItems.gml)
 
         if is_current {
 

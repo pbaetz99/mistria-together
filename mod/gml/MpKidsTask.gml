@@ -320,6 +320,7 @@ function mt_kt_pick(_t, _forage) {
     if (GRID.node_parent[_t.ni] != _n || !instance_exists(_n.renderer) || !mt_kt_fits(_forage ? "forage" : "harvest", _n)) { return false; }
     var _store = mt_kt_store_pick(!_forage, _t.x, _t.y);
     if (_store == undefined) { return false; }
+    mp_harvest_by_hand(_n); // MpItems.gml: with the joiner's pick of the same plant one yield
     if (object_id_to_object_category(_n.object_id) == ObjectCategory.Bush) { // Interact.gml:223-232 without the player's parts
         _n.day_count = 0;
         _n.renderer.set_sprite(_n.prototype.sprites[CALENDAR.season()][0]);

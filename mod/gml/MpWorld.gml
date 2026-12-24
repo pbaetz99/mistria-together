@@ -198,7 +198,7 @@ function mp_initialize_grid(_loc, _dyn = undefined) {
 function mp_world_keep_private() {
     var _out = [];
     with obj_item {
-        if (self.items[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items }); }
+        if (self.items[$ "mp_private"] ?? false) { array_push(_out, { loc: -1, x: self.x, y: self.y, items: self.items, scene: self[$ "mist_id"] != undefined }); }
     }
     if (GRIDS == undefined) { return _out; }
     for (var _i = 0; _i < LocationId.LEN; _i++) {
@@ -229,7 +229,7 @@ function mt_priv_read() {
     var _out = [], _l = mp_world_keep_private();
     for (var _i = 0; _i < array_length(_l); _i++) {
         var _n = _l[_i].items.count();
-        if (_n < 1) { continue; }
+        if (_n < 1 || _l[_i][$ "scene"] == true) { continue; } // a running scene's own drop: its end gives it (mp_scene_clean_up), saved here the scene played again would give a second one
         var _it = _l[_i].items.first(), _max = clamp(_it.prototype.max_stack ?? 999, 1, 999);
         while (_n > 0 && array_length(_out) < MT_FH_SLOTS_MAX) {
             array_push(_out, { required_tags: [], item: _it.serialize(), count: min(_n, _max) });
@@ -447,6 +447,11 @@ function mp_scene_has_personal_reward(_c) {
         || (is_array(_items) && array_length(_items) > 0);
 }
 
+// A scene with a note mt_given_<scene> in her figure: a reward of hers, or a ground reward (mp_scene_give_drops).
+function mp_scene_has_note(_c) {
+    return mp_scene_has_personal_reward(_c) || (is_struct(_c) && array_length(_c[$ "drop_items"] ?? []) > 0);
+}
+
 function mp_scene_completion_is_personal(_id) {
     if array_contains(MP_LOCAL_SCENES, _id) || mp_scene_solo(_id) || mp_scene_heart_own(_id) || array_contains(MP_OWN_SCENES, _id) { return true; }
     return CUTSCENES != undefined && mp_scene_has_personal_reward(CUTSCENES.get(_id));
@@ -587,7 +592,8 @@ function mp_world_replay_own(_ack, _part = undefined) {
         var egrid = (edi == undefined) ? GRIDS[eloc] : DYNAMIC_GRIDS.try_get(edi);
         if egrid == undefined || egrid.location_id != eloc { continue; }
         global.mp_ev_replay = true;
-        try { if mp_apply_event(egrid, ev, false) { _n++; } } catch (_e) { show_debug_message("[MT] replay " + ev.k + " failed: " + string(_e)); }
+        // a copy: Grid.load puts live inventories into what it is given, and her event must still go out as JSON
+        try { if mp_apply_event(egrid, mp_prog_copy(ev), false) { _n++; } } catch (_e) { show_debug_message("[MT] replay " + ev.k + " failed: " + string(_e)); }
         global.mp_ev_replay = false;
     }
     if _n > 0 { show_debug_message("[MT] replayed " + string(_n) + " own events onto the world copy"); }
@@ -657,6 +663,7 @@ function mp_world_apply(snapshot) {
     // fresh new-game farm stands in spring (lab 12, 16.12.2026: six summer tomatoes failed in the first copy until a repair brought them).
     if (header != undefined && header[$ "cal"] != undefined) { CALENDAR.time = header.cal; }
 
+    var _was = _first ? undefined : get_buildings(); // her own farm's before the first copy are not the host's
     var _old_grids = [];
     if snapshot[$ "dyn_grids"] != undefined {
         var dgs    = snapshot.dyn_grids;
@@ -761,6 +768,7 @@ function mp_world_apply(snapshot) {
     mt_wr_snapshot_apply(snapshot); // after his day is in: story props and the inn stock of his roll (MpWorldRolls.gml)
 
     mp_job_done("wa_header", _ta); _ta = get_timer();
+    if _was != undefined { try { mp_dyn_follow_copy(_was); } catch (_dfe) { mp_prog_err("dyn_follow", _dfe); } } // before the room is swapped: she may stand in it
     var _sw = mp_world_grid_swap();
     // The host's list already holds the items lying here; drop the local copies before the room is
     // re-entered, or leaving the room would store them a second time (Game.gml:966).
@@ -785,6 +793,7 @@ function mp_world_apply(snapshot) {
     mp_world_replay_own(_ja);
     try { mp_cgive_copy(snapshot[$ "cgv"]); } catch (_ce) { show_debug_message("[MT] chest settlements failed: " + string(_ce)); }
     try { mp_items_award_apply(snapshot[$ "iaw"]); } catch (_ae) { show_debug_message("[MT] awarded stacks failed: " + string(_ae)); }
+    try { mp_scene_drops_settle(snapshot[$ "scene_history"], snapshot[$ "farmhand"]); } catch (_de) { mp_prog_err("scene_owed", _de); }
     try { mp_prog_ftrap_copy(snapshot[$ "ftd"], _ja, snapshot[$ "joiner_sess"]); } catch (_fe) { show_debug_message("[MT] fish trap ask failed: " + string(_fe)); }
     // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
     var _hp = snapshot[$ "host_pid"];

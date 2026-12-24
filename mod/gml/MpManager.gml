@@ -217,6 +217,7 @@ function mp_tick() {
     mp_timed("worldfacts", mt_wf_tick); // the lost and found (MpWorldFacts.gml)
     mp_timed("fest", mt_fest_tick); // festival contests (MpFest.gml)
     mp_room_gone_tick();
+    mp_dyn_turn(); // after read_state: the partner's new building counts too (MpMutations.gml)
     mt_fspawn_wait_tick(); // the partner's furniture that waits for its cells (MpMutations.gml)
 }
 
@@ -355,11 +356,32 @@ function mp_out_due(_sig) {
     return _beat ? 1 : 0;
 }
 
+// An event of ours that is no JSON (a live inventory or function got into it) stopped every state, hers and ours, until the game was restarted
+// (labs 11 and 13, 23.12.2026). Just that one goes: a "lost" with its number stays in its place and has the partner ask for the repair.
+// Only looked at once a state failed. true: something was dropped.
+function mp_ev_drop_bad() {
+    var _q = global.mp_ev_queue, _hit = false;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        try { json_stringify(_q[_i]); } catch (_e) {
+            _hit = true;
+            show_debug_message("[MT] event " + string(_q[_i].s) + " (" + string(_q[_i].k) + ") is no JSON, dropped: " + string(_e));
+            mp_prog_err("ev_no_json", _e);
+            _q[_i] = { s: _q[_i].s, k: "lost", loc: _q[_i][$ "loc"] };
+        }
+    }
+    return _hit;
+}
+
 // Stringify and write out.json, and remember what was written (sig, time) for mp_out_due.
 function mp_out_commit(_s, _sig) {
     if global[$ "mp_lab_rtt"] != undefined { mp_lab_rtt_out(_s); } // lab only (MpLab.gml, S16b): ping fields
     var _t0   = get_timer();
-    var _json = json_stringify(_s); // compact: save_json_file pretty-prints
+    var _json; // compact: save_json_file pretty-prints
+    try { _json = json_stringify(_s); } catch (_e) {
+        if !mp_ev_drop_bad() { throw _e; }
+        _s.evs = mp_ev_out();
+        _json = json_stringify(_s);
+    }
     var _t1   = get_timer();
     mp_chan_put_state(_json); // memory channel or out.json (MpChannel.gml)
     var _t2   = get_timer();
@@ -609,6 +631,12 @@ function mp_clk_hold(_on) {
     if !mp_asleep() { CLOCK.time_stopped = false; }
 }
 
+// Host: his clock stands while her Esc menu is open (MpPause.gml) and behind the morning screen, or her open photo window costs him the morning
+// (lab fixload: 10:58 after 190 s).
+function mp_clk_host_held() {
+    return !mp_asleep() && (global.mp_wake != undefined || mp_pause_partner_says(global.mp_partner));
+}
+
 function mp_read_state() {
     global.mp_ext_partner_ok = undefined; // every reading judges the partner again (MpExt.gml mp_ext_partner_ok); a verdict from an earlier partner must not stand
 
@@ -713,7 +741,7 @@ function mp_read_state() {
             break;
         }
         if !_follow { mp_clk_hold(false); }
-    } else { mp_clk_hold(mp_pause_partner_says(global.mp_partner) && !mp_asleep()); } // her Esc menu stops his clock (MpPause.gml)
+    } else { mp_clk_hold(mp_clk_host_held()); }
 
     if !mp_is_host() && WEATHER != undefined {
         for (var i = 0; i < array_length(players); i++) {

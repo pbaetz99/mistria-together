@@ -245,11 +245,29 @@ function mt_fhn_on_saving(_ctx) {
         var _id = mt_fh_ident(_ctx.save_path);
         var _night = (string_copy(_id, string_length(_id) - 7, 8) == "autosave");
         global.mp_fhn_saved = { path: _ctx.save_path, ep: mt_fh_epoch(), open: true, night: _night, cal: CALENDAR.time,
-            q: _night ? undefined : global[$ "mp_fhn_late"], t0: get_timer() };
+            q: _night ? undefined : global[$ "mp_fhn_late"], t0: get_timer(), rl: undefined };
         global.mp_fhn_late = undefined;
+        var _b = _night ? mt_fhn_renown_list() : undefined;
+        if (_b != undefined && array_length(_b.pending_renown_entries) > 0) { global.mp_fhn_saved.rl = _b.pending_renown_entries; }
         var _h = global[$ "mp_fhn_h"];
         if (_h != undefined) { _h.morn_at = undefined; }
     } catch (_e) { show_debug_message("[MT] figure part: save not noted: " + string(_e)); }
+}
+
+// Her renown of the day (gifts to the museum, quests) waits in her figure's list until her new day turns it into the shared number, which reaches the host as
+// "p_nd". Her morning figure has the list empty, his night save may have been written without the number: loaded again, it was gone. So the list in her filed
+// figure stands for what his number has not got yet: it goes with the number (mt_fhn_renown_in), and what his night save still held stays in that save's file.
+function mt_fhn_renown_list() {
+    var _h = global[$ "mp_fhn_h"];
+    if (_h == undefined || _h.ep != mt_fh_epoch()) { return undefined; }
+    var _b = (mt_fhn_entry(_h.key) ?? { sec: {} }).sec[$ "book"];
+    return (is_struct(_b) && is_array(_b[$ "pending_renown_entries"])) ? _b : undefined;
+}
+
+// Host, her renown has just been added to his (MpProgress.gml mp_prog_on_num_delta).
+function mt_fhn_renown_in() {
+    var _b = mt_fhn_renown_list();
+    if (_b != undefined) { _b.pending_renown_entries = []; }
 }
 
 // mt_fh_reset: a load, a New Game, the title. The save written before is not this game's.
@@ -272,7 +290,11 @@ function mt_fhn_morn_write() {
     var _main = mt_fh_file(_path, 0), _tmp = mt_fh_file(_path, 2);
     var _d = mt_fh_read_file(_main);
     if (_d == undefined) { return false; }
-    save_json_file(_tmp, { ver: MT_FH_VER, fp: _d[$ "fp"], figs: mt_fh_store() });
+    var _b = (_sv.rl != undefined) ? mt_fhn_renown_list() : undefined, _now = undefined, _err = undefined;
+    if (_b != undefined) { _now = _b.pending_renown_entries; _b.pending_renown_entries = _sv.rl; } // for this file only
+    try { save_json_file(_tmp, { ver: MT_FH_VER, fp: _d[$ "fp"], figs: mt_fh_store() }); } catch (_e) { _err = _e; }
+    if (_b != undefined) { _b.pending_renown_entries = _now; }
+    if (_err != undefined) { throw _err; }
     if (mt_fh_read_file(_tmp) == undefined) { return false; } // never give up the main file for a tmp file that does not read
     file_delete(_main); // a crash here leaves the tmp file, which the next load reads first (mt_fh_load_all)
     file_rename(_tmp, _main);

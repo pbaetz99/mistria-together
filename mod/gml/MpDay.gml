@@ -142,10 +142,30 @@ function mp_wake_ready() {
     return mp_wake_ready_joiner(global.mp_synced_cal, CALENDAR.time, global.mp_day_save_pending, mp_world_apply_pending());
 }
 
-// We reached the last step of the chain (kept in the state as "ew", MpManager.gml).
+// We reached the last step of the chain (kept in the state as "ew", MpManager.gml). Not while the partner is still up in this day: her morning
+// screen ends on a partner who sleeps and is not there yet (mp_wake_hold_done).
 function mp_eod_reached() {
     var _m = ANCHOR.get_menu(Menu.Eod);
-    return _m != undefined && _m[$ "mp_end_at"] != undefined;
+    return _m != undefined && _m[$ "mp_end_at"] != undefined && (_m[$ "mp_end_ran"] == true || mp_partner_lets_day_end());
+}
+
+// The last step waits for the partner's, and for her to go to bed at all: "Next Day" is locked by a tick (mp_sleep_gate_tick), a key in the frames
+// before it goes through (after our own wedding the screen opens at once; lab b12-night n: she was in the next day alone).
+function mp_eod_held() {
+    return mt_role() != "off" && mp_partner_connected() && (mp_eod_must_wait(global.mp_partner, CALENDAR.time) || !mp_partner_lets_day_end());
+}
+
+// What she put into the bin after his own sale (his day ended first, she played on) is sold before his new day, not a night later (lab b12-night m).
+// shortcut: gold and renown only, neither night screen lists it; the receipt was drawn when his opened.
+function mp_eod_run_end(_eod) {
+    try {
+        var _late = shipping_bins().any(function(_b) { return !_b.inventory.is_empty(); });
+        if mp_is_host() && _late {
+            show_debug_message("[MT] night: late goods in the shipping bin sold for " + string(sell_shipping_bin_items().gold_earned));
+        }
+    } catch (_e) { mp_prog_err("late_sale", _e); }
+    _eod.mp_end_ran = true; // the new day starts while this screen still closes: "ew" stays
+    _eod.mp_end_orig();
 }
 
 // Black screen with "Waiting for ...", above the game's own fader (the load text and the wake-up run beneath it).
@@ -196,13 +216,13 @@ function mp_wake_hold_free() {
 function mp_eod_end_hook() {
     self.mp_end_at = current_time();
     if mt_role() == "off" || !mp_partner_connected() {
-        self.mp_end_orig();
+        mp_eod_run_end(self);
         return;
     }
     mp_wake_hold_start();
-    if !mp_eod_must_wait(global.mp_partner, CALENDAR.time) {
+    if !mp_eod_held() {
         global.mp_wake.ran = true;
-        self.mp_end_orig();
+        mp_eod_run_end(self);
         return;
     }
     show_debug_message("[MT] night: at the end of the sequence, waiting for the partner");
@@ -217,10 +237,10 @@ function mp_eod_hold_tick(_eod) {
     }
     var _w = global.mp_wake;
     if _w == undefined || _w.ran { return; }
-    if mt_role() != "off" && mp_partner_connected() && mp_eod_must_wait(global.mp_partner, CALENDAR.time) { return; }
+    if mp_eod_held() { return; }
     show_debug_message("[MT] night: both at the end of the sequence after " + string(current_time() - _eod.mp_end_at) + " ms");
     _w.ran = true;
-    _eod.mp_end_orig();
+    mp_eod_run_end(_eod);
 }
 
 // After the end-of-day menu closed: keep the black screen until both mornings are ready.
@@ -374,26 +394,6 @@ function mp_chest_save_hidden() {
         && ANCHOR.get_menu(Menu.Storage) == undefined && ANCHOR.get_menu(Menu.Store) == undefined && ANCHOR.get_menu(Menu.Popup) == undefined;
 }
 
-// She sells her bin alone: what she put in while the host could not hear it is sold now (the purse delta reaches him on
-// reconnect), so the queued slot events must not also put those items into his bin, or he sells them a second time.
-function mp_ev_drop_bin_slots() {
-    var _bins = shipping_bins();
-    var _q = global.mp_ev_queue;
-    var _keep = [];
-    for (var _i = 0; _i < array_length(_q); _i++) {
-        var _ev = _q[_i];
-        var _bin = false;
-        if _ev[$ "k"] == "cslot" {
-            for (var _b = 0; _b < _bins.count() && !_bin; _b++) {
-                var _n = _bins.get(_b);
-                _bin = _n.top_left_x == _ev[$ "tx"] && _n.top_left_y == _ev[$ "ty"] && _n.object_id == _ev[$ "oid"];
-            }
-        }
-        if !_bin { array_push(_keep, _ev); }
-    }
-    if array_length(_keep) != array_length(_q) { global.mp_ev_queue = _keep; }
-}
-
 // A villager who is the joiner's spouse or roommate but still walks a normal schedule (the host's status fact came after her own
 // day roll: npcs_on_new_day, NpcDatabase.gml:321, chose by the status of that moment). Her instance then stands on the roommate spot
 // while the schedule sends her to town, and the path search throws (Pathfinding.gml:135). Start her on the roommate schedule as the
@@ -460,35 +460,36 @@ function mp_resync_retry_tick() {
     global.mp_resync_wait = _again ? MP_RESYNC_RETRY_TICKS : -1;
 }
 
-// The host sells the shared shipping bin (EodMenu.gml:96); her own end of day must not sell the same items again. Called as her night screen
-// opens (MpMenu.gml) and every tick behind it: her sale runs 240 frames after the menu opens (EodMenu.gml:63), at once on a black screen (after a
-// dream; lab b12cases a: sold twice, +10 gold). Without a host in the session nobody else sells: the bin stays (false), her sale runs as in solo.
+// The shared shipping bin is the host's to sell (EodMenu.gml:96), also while the link is down: his bin holds what she had put in before, and what came after
+// reaches him with her slot events, as a difference (mp_chest_slot_race). If both slept alone, both sold what both had seen (lab 14, 23.12.2026: gold and renown
+// twice). So in the host's world her night screen finds no bin; the goods stay in it until his copy comes, nothing goes unpaid. Called as the screen opens
+// (MpMenu.gml): its sale runs 240 frames later (EodMenu.gml:63), at once on a black screen (after a dream; lab b12cases a). In her own farm she sells as in solo.
+global.mp_bin_held = []; // the interaction_chest prototypes that are no shipping bin for the length of her sale
 function mp_bin_leave_to_host() {
-    var _p = global[$ "mp_partner"];
-    // A host who sleeps this night (zz), already slept it (cal ahead) or is still here awake (he sells when he sleeps) sells;
-    // one who said goodbye (mpbye) before her end of day does not, even while his state is still fresh.
-    if !mp_joiner_active() || !is_struct(_p) || _p[$ "whost"] != true { return false; }
-    var _sells = _p[$ "zz"] == true || (is_real(_p[$ "cal"]) && _p.cal > CALENDAR.time) || (mp_partner_connected() && !mp_presence_state().bye);
-    if !_sells { return false; }
+    if !mp_joiner_active() || !global.mp_world_adopted { return; }
     var _bins = shipping_bins();
-    var _n = 0;
-    for (var _i = 0; _i < _bins.count(); _i++) { _n += _bins.get(_i).inventory.drain().count(); }
-    if _n > 0 { show_debug_message("[MT] shipping bin left to the host: " + string(_n) + " items"); }
-    global.mp_grid_loc  = -1; // re-baseline the chest scans: the emptying is not sent
-    global.mp_store_ref = [];
-    return true;
+    for (var _i = 0; _i < _bins.count(); _i++) {
+        var _c = _bins.get(_i).prototype.interaction_chest;
+        _c.shipping_bin = false;
+        array_push(global.mp_bin_held, _c);
+    }
+}
+
+// Every tick, and on the title: her sale is over (the night screen has its list) or the screen is gone.
+function mp_bin_hold_end() {
+    if array_length(global.mp_bin_held) == 0 { return; }
+    var _eod = ANCHOR.get_menu(Menu.Eod);
+    if _eod != undefined && _eod[$ "items_sold"] == undefined { return; }
+    for (var _i = 0; _i < array_length(global.mp_bin_held); _i++) { global.mp_bin_held[_i].shipping_bin = true; }
+    global.mp_bin_held = [];
 }
 
 function mp_joiner_day_tick() {
+    mp_bin_hold_end();
     if !mp_joiner_active() { return; }
     if global.mp_roommate_due && !mp_world_is_busy() {
         global.mp_roommate_due = false;
         mp_roommate_reconcile();
-    }
-
-    if ANCHOR.get_menu(Menu.Eod) != undefined && !mp_bin_leave_to_host() && ARI.end_of_day_sequence != false {
-        // Only after her sale: the game sets this in the fade callback right before selling (EodMenu.gml:70/94).
-        mp_ev_drop_bin_slots();
     }
 
     mp_resync_retry_tick();
@@ -579,6 +580,7 @@ function mp_partner_lets_bed_go() {
 function mp_bed_interact(_node) {
     mp_hook_dirty("subs"); // every grid interaction passes here: taking a thing off a table is one (MpHooks.gml)
     if mp_chest_lock_refuse(_node) { return true; } // the partner has this chest open (MpChests.gml)
+    mp_harvest_by_hand(_node); // MpItems.gml
     var _proto = _node[$ "prototype"];
     if _proto == undefined || _proto[$ "bed_kind"] == undefined { return undefined; }
     if global.mp_sleep_go || mt_role() == "off" || !is_home_location(CURRENT_LOCATION_ID) { return undefined; }
