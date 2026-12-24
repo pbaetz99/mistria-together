@@ -4,6 +4,24 @@
 
 Older versions are no longer offered for download: only the latest 1.0 beta is available (see [Beta](Beta.md)). The entries for 5.5 stay as history. What changed in each version, from the player's view. Newest first. The 1.0 betas are listed first and marked **Beta**.
 
+## 1.0.0-beta13 (Beta)
+
+**Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta13. See [Beta](Beta.md).
+
+- Items on the ground no longer vanish when the joining player reconnects while standing on them.
+- Farm buildings stay when both players finish one in the same moment or while the connection is down.
+- Goods in the shared shipping bin are paid once, also after a night without a connection.
+- A crop both of you pick while the connection is down gives one yield.
+- Long outages no longer lose changes, and a chest that differs between the two farms is repaired the same day.
+- The seal crystal reaches the joining player also after a crash in the scene or with a full bag.
+- Your partner's name plate no longer hides the "+gold" text.
+- A click next to the naming window after a birth no longer locks both players.
+- Quests: 96 of 374 were played in full by two players in our test lab. For all but one of the rest, one quest of the same kind was played.
+
+Tested in our lab: two hours with two players, 8 day changes, no differences between the farms, no crashes. A second round cut the connection on purpose: 37 of 37 crops picked by both gave one yield.
+
+Known problems: if the joining player picks the crop the host's child is walking to, the child can stop moving; if both of you put different buildings on the same spot while the connection is down, only the host's stays; if the connection drops at night and the joining player throws a stack into a chest, that stack can be lost; dig sites, rocks and barrels that both of you clear while the connection is down can give their items twice; in one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player, and in three more the place was only worked out, not watched; Windows as the host has not been tested on a real PC. The fixes were played with two players in our test lab, none were tried on real PCs.
+
 ## 1.0.0-beta12 (Beta)
 
 **Beta, for testing only.** Works with Fields of Mistria 1.0.9. Both players need beta12. See [Beta](Beta.md).

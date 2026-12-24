@@ -23,7 +23,7 @@
 
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with their own character. You plant, fish, shop, go to festivals and watch the story together, in one shared world.
 
-> **Beta only:** Mistria Together is available as the [1.0 beta](docs/Beta.md) (1.0.0-beta12), a pre-release for testing. It works with Fields of Mistria 1.0.9 (15 December 2026). Version 5.5 is outdated, no longer offered and does not work on game 1.0.9. Both players use the beta and the same game version. Back up your saves first.
+> **Beta only:** Mistria Together is available as the [1.0 beta](docs/Beta.md) (1.0.0-beta13), a pre-release for testing. It works with Fields of Mistria 1.0.9 (15 December 2026). Version 5.5 is outdated, no longer offered and does not work on game 1.0.9. Both players use the beta and the same game version. Back up your saves first.
 
 It is an unofficial fan project. It is not made, endorsed or supported by NPC Studio. Each player needs their own copy of the game.
 
@@ -85,23 +85,23 @@ What Mistria Together adds to the base game. Items marked **Beta** are in the [1
 
 ## Beta: Mistria Together 1.0
 
-A **beta of Mistria Together 1.0** (now **1.0.0-beta12**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) and the only version on offer; it does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch: **[Beta guide](docs/Beta.md)**.
+A **beta of Mistria Together 1.0** (now **1.0.0-beta13**) is out for testing and is the version that works with Fields of Mistria 1.0.9: no extra helper program, a lobby on the title screen, farm rules for the host, romance per player, marriage between the players, children, mines together, and updates that install themselves. It is a [pre-release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) and the only version on offer; it does not play with 5.5. It downloads its own modified build of the mod installer (0.18.0-mt.1, not the official one; [source](https://github.com/pbaetz99/Mods-of-Mistria-Installer)). The beta was tested on Linux with two players, and a beta6 player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. Back up your saves first. How to switch: **[Beta guide](docs/Beta.md)**.
 
-### New in beta12
+### New in beta13
 
-- Weddings between the two players play on both screens again. After a wedding with a villager the game no longer hangs.
-- Nothing is doubled over the night any more: the item next to the bed, the shared shipping bin and the wedding photo count once.
-- If you load the wedding morning, the joining player can move again and keeps the photo.
-- Friendship heart scenes your partner watched are not lost: yours comes later.
-- When the joining player's child is born, that morning is saved with the night.
-- Scene rewards arrive once for each player, also with a full bag.
-- Your partner stands in a better place in many scenes.
-- Wedding photo, dream gift and your partner's daily gift are no longer lost if you quit without saving and load again.
-- Quests: 83 of 374 were played in full by two players in our test lab. For most of the rest, one quest of the same kind was played.
+- Items on the ground no longer vanish when the joining player reconnects while standing on them.
+- Farm buildings stay when both players finish one in the same moment or while the connection is down.
+- Goods in the shared shipping bin are paid once, also after a night without a connection.
+- A crop both of you pick while the connection is down gives one yield.
+- Long outages no longer lose changes, and a chest that differs between the two farms is repaired the same day.
+- The seal crystal reaches the joining player also after a crash in the scene or with a full bag.
+- Your partner's name plate no longer hides the "+gold" text.
+- A click next to the naming window after a birth no longer locks both players.
+- Quests: 96 of 374 were played in full by two players in our test lab. For all but one of the rest, one quest of the same kind was played.
 
-Tested in our lab: two hours with two players, 8 day changes, no differences between the farms, no crashes.
+Tested in our lab: two hours with two players, 8 day changes, no differences between the farms, no crashes. A second round cut the connection on purpose: 37 of 37 crops picked by both gave one yield.
 
-Known problems: finish farm buildings only while you are connected, and one after the other (if both players finish one in the very same moment or while the connection is down, the joining player's building and its material are gone; if the host then stays on "Waiting for partner", restart the joining player's game); if the connection drops while both have goods in the shipping bin and you both sleep apart, those goods are paid twice; when your child is born, a click next to the naming window closes it without a name and the scene never ends, so always click inside it and type a name; goods the joining player puts in the shipping bin after the host went to sleep are sold one night later (nothing is lost); in one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player, and in three more the place was only worked out, not watched; Windows as the host has not been tested on a real PC. Most fixes were played with two players in our test lab, some only checked by automatic tests; none were tried on real PCs. Since beta10 the zip no longer contains a way back to 5.5.
+Known problems: if the joining player picks the crop the host's child is walking to, the child can stop moving; if both of you put different buildings on the same spot while the connection is down, only the host's stays; if the connection drops at night and the joining player throws a stack into a chest, that stack can be lost; dig sites, rocks and barrels that both of you clear while the connection is down can give their items twice; in one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player, and in three more the place was only worked out, not watched; Windows as the host has not been tested on a real PC. The fixes were played with two players in our test lab, none were tried on real PCs.
 
 - **Planned:** support for other mods installed with the Mods of Mistria Installer next to Mistria Together, and a way to switch back to the official installer.
 
@@ -115,7 +115,7 @@ Only the [beta](docs/Beta.md) is available. Version 5.5 is outdated and no longe
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click, *Extract all*).
 3. Double-click `Install-Beta.bat`. If Windows asks whether the file may run, choose *Run anyway*.
-4. Start the game through Steam. The title shows *v1.0.0-beta12* and a *Co-op* button.
+4. Start the game through Steam. The title shows *v1.0.0-beta13* and a *Co-op* button.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).

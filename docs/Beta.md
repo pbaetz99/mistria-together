@@ -2,7 +2,7 @@
 
 # Beta: Mistria Together 1.0
 
-> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta12**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
+> **Beta, for testing only.** Everything on this page is about the **1.0 beta** (now **1.0.0-beta13**). The beta is the only version on offer. Version 5.5 is outdated and no longer available; the rest of these docs were written for 5.5 and still apply except for downloads, helper program and version numbers.
 
 The 1.0 beta runs the co-op part **inside the game**: no separate helper program. It is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel); there is no "latest" release.
 
@@ -10,12 +10,12 @@ The 1.0 beta runs the co-op part **inside the game**: no separate helper program
 
 Fields of Mistria was updated to **1.0.9** on 15 December 2026. **Mistria Together 5.5.15 and the betas up to 1.0.0-beta4 do not work on game 1.0.9**: the official Mods of Mistria Installer 0.18.0 cannot install mods on it ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). If co-op is gone since the game update, that is why.
 
-**1.0.0-beta12 works with game 1.0.9.** What to do:
+**1.0.0-beta13 works with game 1.0.9.** What to do:
 - Both players switch to the beta (below) and have the **same game version**.
 - The beta downloads its own, modified build of the installer (0.18.0-mt.1, GPL-3.0). It is **not** the official installer, so do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer). A fix for the official installer was offered upstream as [pull request 251](https://github.com/Garethp/Mods-of-Mistria-Installer/pull/251).
 - 5.5 is no longer offered and does not work on game 1.0.9; without the beta the game runs normally, but without the mod.
 
-**How well is it tested?** Beta12 passed all automatic tests; the two-hour two-player lab run passed too (no differences, no crashes). The package was built and checked on Linux; nothing was tried on real PCs. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The fixes in beta7 to beta12 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
+**How well is it tested?** Beta13 passed all automatic tests; the two-hour two-player lab run passed too (no differences, no crashes). The package was built and checked on Linux; nothing was tried on real PCs. Most of the beta was tested on Linux with two players on game 1.0.9. With beta6, a player joined from a real Windows PC; Windows as the host has not been tested on a real PC yet. The fixes in beta7 to beta13 were not yet tried on real PCs. Back up your saves first (the switch makes a backup too). Own wardrobe pictures work again on 1.0.9, but are little tested.
 
 **Before you switch**
 - Both players switch together. **Beta and 5.5 do not play with each other.** Both need the same beta version.
@@ -31,13 +31,13 @@ Do this with the game **closed**, from 5.5 or from an older beta. After this, th
 2. Unpack it fully (right-click → *Extract all*). Do not start anything from inside the zip.
 3. Double-click `Install-Beta.bat` (up to beta10 it was called `Beta-Einschalten.bat`). If Windows asks whether the file may run, choose *Run anyway*.
 4. Wait for "Beta … is on", then press a key.
-5. Start the game through Steam. The title shows **v1.0.0-beta12**. A read-only log window opens next to the game; closing it does not close the game.
+5. Start the game through Steam. The title shows **v1.0.0-beta13**. A read-only log window opens next to the game; closing it does not close the game.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it with `unzip` and run `bash beta.sh on` in that folder.
 3. Coming from 5.5: the script prints a launch option. In Steam: right-click Fields of Mistria → *Properties* → *General* → *Launch options*, paste it. Coming from an older beta, the launch option is already there.
-4. Start the game through Steam. The title shows **v1.0.0-beta12**.
+4. Start the game through Steam. The title shows **v1.0.0-beta13**.
 
 Check on Linux at any time: `bash beta.sh status`.
 
@@ -107,7 +107,7 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 - **Mines together:** the same floor for both, go down the ladder together, shared rocks and monsters, loot per player.
 - **Bugs and fish** in the same room are the same for both.
 - **The world follows the host:** shop stock, the inn, gossip, story props, the renown reward (once per farm) and the lost and found.
-- **Your partner's character** shows tools, spells, mount, effects and what she carries. Scenes have a spot for the second player.
+- **Your partner's character** shows tools, spells, mount, effects and what they carry. Scenes have a spot for the second player.
 - **Places list on the map:** pick a place from a list and the map turns to its page and points at it. Beta 2 shows the list as a side panel; the picture shows the dropdown planned for the next beta.
 - **Nothing lost or doubled** with chests, the sort chest, farm animals, the fish trap and picking up items, also after a connection drop.
 
@@ -117,12 +117,10 @@ Chest locking, waking up together and cooking time stay fixed: switching them of
 
 - Festivals together are not in the beta yet.
 - On the wedding day some farm entries can differ between the two screens until the next day.
-- If both players pick the same crop at the same moment, the yield can very rarely come twice.
-- Finish farm buildings only while you are connected, and one after the other. If both players finish one in the very same moment or while the connection is down, the joining player's building and its material are gone.
-- If the joining player finishes a building while the connection is down, the host can be stuck on "Waiting for partner" after reconnecting. Restart the joining player's game; building and chest contents stay.
-- If the connection drops while both have goods in the shipping bin and you both sleep apart, those goods are paid twice.
-- When your child is born, a click next to the naming window closes it without a name and the scene never ends. Always click inside the window and type a name.
-- Goods the joining player puts in the shipping bin after the host went to sleep are sold one night later. Nothing is lost.
+- If both players pick the same crop at the same moment, the yield can very rarely come twice. Dig sites, rocks and barrels that both of you clear while the connection is down can give their items twice.
+- If the joining player picks the crop that the host's child is walking to, the child can stop moving. Nothing is lost.
+- If both of you put different buildings on the same spot while the connection is down, only the host's building stays.
+- If the connection drops at night and the joining player throws a stack into a chest, that stack can be lost.
 - In one story scene (the second part of breaking the ruins seal) the second figure stands right behind the other player.
 - If you both had a romance with the same villager and joining gives it to the host, a child that is on the way could crash the game on the birth morning. We only saw this in the code, not in a test.
 - The picture can freeze for a few seconds. In our tests both games froze at the same time (longest: 15 s). The cause is not known yet.
