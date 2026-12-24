@@ -194,8 +194,12 @@ function mt_kt_target(_a, _x, _y, _skip, _k) {
 // which want the picture (sprite change, sway, destroy), so the picture of the target is woken for this frame; the next cull takes it back.
 function mt_kt_wake(_t) {
     var _n = _t[$ "node"];
-    if (_n != undefined && !instance_exists(_n.renderer)) { instance_activate_region(_t.x - MT_KT_WAKE, _t.y - MT_KT_WAKE, MT_KT_WAKE * 2, MT_KT_WAKE * 2); }
+    if (_n != undefined && _n[$ "renderer"] != undefined && !mt_kt_drawn(_n)) { instance_activate_region(_t.x - MT_KT_WAKE, _t.y - MT_KT_WAKE, MT_KT_WAKE * 2, MT_KT_WAKE * 2); }
 }
+
+// Node _n has a live picture. The partner's change clears the field (mp_erase_object_node), and instance_exists(undefined) throws
+// (lab 24.12.2026: the joiner took the plant the child walked to, the child stood still until the host left the room).
+function mt_kt_drawn(_n) { return _n[$ "renderer"] != undefined && instance_exists(_n.renderer); }
 
 // Do it on target _t if it is still to do. true: done (counts).
 function mt_kt_apply(_a, _t, _o) {
@@ -317,7 +321,7 @@ function mt_kt_fits(_a, _n) {
 // Harvest or forage on target _t: the crop goes through the game's own harvest (a regrowing one stays), the yield into the store.
 function mt_kt_pick(_t, _forage) {
     var _n = _t.node;
-    if (GRID.node_parent[_t.ni] != _n || !instance_exists(_n.renderer) || !mt_kt_fits(_forage ? "forage" : "harvest", _n)) { return false; }
+    if (GRID.node_parent[_t.ni] != _n || !mt_kt_drawn(_n) || !mt_kt_fits(_forage ? "forage" : "harvest", _n)) { return false; }
     var _store = mt_kt_store_pick(!_forage, _t.x, _t.y);
     if (_store == undefined) { return false; }
     mp_harvest_by_hand(_n); // MpItems.gml: with the joiner's pick of the same plant one yield
@@ -335,7 +339,7 @@ function mt_kt_pick(_t, _forage) {
 // Wood and stone on target _t: the node goes with the game's drop table, the goods into the nearest chest.
 function mt_kt_break(_t, _a) {
     var _n = _t.node;
-    if (GRID.node_parent[_t.ni] != _n || !instance_exists(_n.renderer) || !mt_kt_fits(_a, _n)) { return false; }
+    if (GRID.node_parent[_t.ni] != _n || !mt_kt_drawn(_n) || !mt_kt_fits(_a, _n)) { return false; }
     var _store = mt_kt_store_pick(false, _t.x, _t.y);
     if (_store == undefined) { return false; }
     var _items = _n.prototype.drop_bundle.choose_drop().to_array();

@@ -6,7 +6,7 @@
 
 The **Mistria Together Studio** is the kit's editor in your web browser. It runs on your own PC and uses the same checks as the numbered helper files.
 
-> **Status: Partly.** This is an experimental first version, made for the older 5.5. It is **not part of the 1.0 beta**, there is no download for it at the moment, and it has not been checked with beta13. The page is in German, like the rest of the kit. A full builder is an idea, not a decision, see [Roadmap](Roadmap.md#ideas-not-decided).
+> **Status: Partly.** This is an experimental first version, made for the older 5.5. It is **not part of the 1.0 beta**, there is no download for it at the moment, and it has not been checked with beta14. The page is in German, like the rest of the kit. A full builder is an idea, not a decision, see [Roadmap](Roadmap.md#ideas-not-decided).
 
 ## Start the Studio
 

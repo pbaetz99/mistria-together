@@ -385,6 +385,28 @@ function mt_toggle_update_channel() {
     save_text_file(mp_dir() + "/channel_want", _rt.upd_channel + "\n");
 }
 
+// Automatic updates: the net part reads momi_mp/updates_want while the game runs (net_main.c, update.c mp_update_off): "off" ends checks
+// and downloads and takes back what waits for the next start. No file or a damaged one is on.
+function mt_updates_enabled() {
+    var _rt = __mt_runtime();
+    if (_rt[$ "upd_auto"] == undefined) {
+        var _f = mp_dir() + "/updates_want";
+        _rt.upd_auto = true;
+        if (file_exists(_f)) {
+            try { // an empty file may throw; the same rule as mp_update_off_wanted (update.c), its 256 bytes too
+                var _t = read_text_file(_f);
+                _rt.upd_auto = string_length(_t) > 256 || string_lower(string_trim(_t)) != "off";
+            } catch (_e) { _rt.upd_auto = true; }
+        }
+    }
+    return _rt.upd_auto;
+}
+function mt_toggle_updates() {
+    var _rt = __mt_runtime();
+    _rt.upd_auto = !mt_updates_enabled();
+    save_text_file(mp_dir() + "/updates_want", _rt.upd_auto ? "on\n" : "off\n");
+}
+
 // "What's new" window once per version (config key news_popup, MpTitle.gml); the Co-op menu row "What's new" stays either way.
 function mt_news_popup_enabled() {
     var _rt = __mt_runtime();
@@ -483,6 +505,8 @@ function mt_set_role(_new_role, _restoring = false) {
     mp_day_forget();
     // Sync baselines belong to the save and role they were taken in (same reset as mp_world_apply).
     global.mp_prog        = undefined;
+    // Open again in the running world: his marks of her events and money are gone, so her game is not continued. She takes the figure he holds.
+    if (_old_role == "host") { global.mp_fh_ep = undefined; }
     global.mp_ql_seen     = undefined; // quest rewards had in that world (MpProgress.gml mp_ql_key)
     global.mp_grid_loc    = -1;
     global.mp_items_prev  = undefined;
@@ -1246,6 +1270,8 @@ function mt_open_category() {
     mt_checkbox_row(_menu, "row_news_popup", mt_news_popup_enabled, mt_toggle_news_popup);
     mt_checkbox_row(_menu, "row_diag", mt_diag_enabled, mt_toggle_diag);
     _menu.element(ANCHOR.wrap_for_local(mt_str("note_diag")), MT_NOTE_ROW, false);
+    mt_checkbox_row(_menu, "row_updates_auto", mt_updates_enabled, mt_toggle_updates);
+    _menu.element(ANCHOR.wrap_for_local(mt_str("note_updates_auto")), MT_NOTE_ROW, false);
     mt_update_channel_row(_menu);
     _menu.element(ANCHOR.wrap_for_local(mt_str("note_update_channel")), MT_NOTE_ROW, false);
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).

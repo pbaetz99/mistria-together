@@ -2,7 +2,7 @@
 
 # Settings
 
-For the 1.0 beta (1.0.0-beta13). There are two kinds of settings:
+For the 1.0 beta (1.0.0-beta14). There are two kinds of settings:
 
 - **[Farm rules](#farm-rules)** count for both players. Only the **host** can change them.
 - **[Your own settings](#your-own-settings)** count only for you, on your PC.
@@ -63,6 +63,7 @@ In the game: **Settings > Co-op**. Which rows you see depends on the **Farm** ro
 | **Tip** | Host | Only shown when the code is easy to guess. | – |
 | **Play over Steam** / **Get Steam invites** | Everyone | Connect over Steam instead of address and port. In solo play it lets invitations reach you. | On |
 | **Invite a Steam friend** | Host, with Steam | Opens your list of Steam friends. | – |
+| **Automatic updates** | Everyone | Off: nothing downloads or installs. You then [update by hand](Manual-Install.md#update-by-hand), both of you at the same time. | On |
 | **Show partner status** | Host, joining player | The small sign in the corner with your partner's name and state. | On |
 | **Black screen while the farm syncs** | Solo, joining player | On: the screen goes dark while a part of the farm is updated. Off: it updates in place. | Off |
 | **Extension (test)** | Everyone, set by the host | Greyed out: extension packages are not part of the beta, see [Extension Kit](Extension-Kit.md). | Off |

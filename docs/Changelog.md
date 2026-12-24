@@ -8,7 +8,8 @@ What changed in each version, from the player's view. Newest first. Only the new
 
 | Version | Date (2026) | In short |
 |---|---|---|
-| [1.0.0-beta14](#coming-next-beta14-in-testing-not-released) | not released | Late rewards, fewer lost items |
+| [Next beta](#coming-next-in-testing-not-released) | not released | Mine elevator, building at the same spot |
+| [1.0.0-beta14](#100-beta14) | 24 December | Late rewards, fewer lost items, a switch for updates |
 | [1.0.0-beta13](#100-beta13) | 24 December | Lost connections no longer cost buildings, goods or crops |
 | [1.0.0-beta12](#100-beta12) | 23 December | Weddings on both screens, nothing doubled over the night |
 | [1.0.0-beta11](#100-beta11) | 22 December | Heart scenes, cooking class together, everything in English |
@@ -25,19 +26,29 @@ What changed in each version, from the player's view. Newest first. Only the new
 | [1.0.0-beta1 and 1.1](#100-beta1-and-beta11) | 12 December | First beta, runs inside the game |
 | [5.5](#version-55-history) | before that | The old version, history only |
 
-## Coming next: beta14 (in testing, not released)
+## Coming next (in testing, not released)
 
-**You cannot get this yet, and it can still change.** So far most of it was only checked by automatic tests.
+**You cannot get this yet, and it can still change.** So far it was only checked by automatic tests, not in the game.
 
-- The host's child keeps working when the joining player takes the crop it is walking to.
-- A stack you throw at a chest without a connection stays yours. A chest your partner has open no longer takes thrown items either.
+- When the joining player picks a floor in the mine elevator, both players go there.
+- If you both put different buildings on the same spot while disconnected, the joining player gets the cost of theirs back.
+- A divorce counts at the first try. Before, it could have no effect once.
+- A stack thrown into a chest shows for your partner at once, not up to 10 seconds later.
+- On Windows, an update that was interrupted is finished later.
+
+## 1.0.0-beta14
+
+*24 December 2026. Late rewards and fewer lost items.*
+
+- **Late rewards:** if your partner turns in a quest while you are not connected, you get your reward the next time you join, exactly once.
+- **A switch for automatic updates** in *Settings > Co-op*.
+- **Crash fixed:** if the joining player took an animal toy while one of the host's animals played on it, the host's game could close. Now the animal gets off first.
+- A stack you throw at a chest or on the ground without a connection stays yours. A chest your partner has open no longer takes thrown items either.
 - With a full bag, a farm copy no longer costs you items, for example fish trap bait or an item you gave to a machine.
 - In rare cases a stack on the ground got lost between the two games. This is fixed.
-- If your partner takes a toy a farm animal is playing on, the animal gets off first. In beta13 this could close the host's game.
+- The host's child keeps working when the joining player takes the crop it is walking to.
 
-**Still being checked, may come later:**
-- Did your partner turn in a quest while you were not connected? You get your reward the next time you join, exactly once.
-- A switch to turn automatic updates off.
+**Tested:** two hours with two linked games in our lab, 8 day changes, no differences between the two farms, no crashes. Rewards were checked with cut connections, full bags, nights and restarts. Not on real PCs.
 
 ## 1.0.0-beta13
 

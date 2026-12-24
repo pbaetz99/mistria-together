@@ -554,6 +554,7 @@ function mp_update_tick() {
     var _arg = "";
     if (_state == "downloading") { return; } // AP-56: no toasts while it downloads, the one window says it once it is ready
     if (_state == "staged") {
+        if (!mt_updates_enabled()) { return; } // switched off in the menu: the net part takes the bundle back within a second
         if (_u[$ "version"] == MT_VERSION) { return; } // already running it (a stale file after the Windows 2.1 helper)
         if (_rt[$ "upd_pop_at"] == undefined) { _rt.upd_pop_at = _now; } // shown in an earlier run and no title visit yet: the 30 minutes start now
         if (mp_update_remind_due(_seq, mp_update_seen(_rt)[$ "staged"], _rt[$ "upd_pop_at"], _now, false)) { mp_update_ready_popup(_u, _seq, false); }

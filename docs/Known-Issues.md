@@ -2,7 +2,7 @@
 
 # Known issues
 
-What does not work yet, or only partly, in **1.0.0-beta13**. *In testing* means: a fix is built and is planned for the next beta. It is not in your game yet.
+What does not work yet, or only partly, in **1.0.0-beta14**. *In testing* means: a fix is built and is planned for the next beta. It is not in your game yet.
 
 **The most important one:** almost everything was tested in our lab, with two games on one Linux PC. That is not the same as two real PCs. **Back up your saves first.**
 
@@ -14,22 +14,17 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | What you can do | Fix |
 |---|---|---|
-| The connection drops during the night, and the joining player wakes up alone and throws a stack into a chest or on the ground: the stack is lost. | Keep your things in your bag until you are connected again. Chests stay closed for the joining player during that time. | In testing |
-| Your partner turns in a quest while you are not connected: you do not get the reward item later. | Turn in quests only when you are both there. | In testing |
-| You both put different buildings on the same spot while disconnected: only the host's stays. | Build while you are connected. | None planned for the next beta |
+| You both put different buildings on the same spot while disconnected: only the host's stays. | Build while you are connected. | In testing |
 | You both clear the same dig site, rock or barrel while disconnected: the items can come twice. | Nothing to do. We chose doubled over lost. | None planned for the next beta |
 | The host holds an item from a chest while the joining player crafts from the same chest: the crafted item disappears. The host keeps the material. | Put the item down before your partner crafts. | None yet |
-| A full bag while the farm is being copied: bait or an item given to a machine can be lost, in rare cases. | Keep a free slot in your bag. | In testing |
 | You buy a house upgrade or a farm expansion: the recipe scroll and the part lie on the ground, and your partner can take them. If you both buy the expansion at once, there is only one scroll. | Pick them up right away. | None yet |
-| A seal crystal that was already lost in beta12 or earlier does not come back. | – | None planned |
+| A quest reward missed before beta14, or a seal crystal lost in beta12 or earlier, does not come back. | – | None planned |
 
 ## Something gets stuck
 
 | Problem | What you can do | Fix |
 |---|---|---|
-| The joining player takes an animal toy, for example the seesaw, while one of the host's animals plays on it: the host's game can close with an error. | Leave toys in place while an animal is on them. | In testing |
-| The joining player picks the crop the host's child is walking to: the child can stop moving. Nothing is lost. | Let the child finish its row. | In testing |
-| The joining player picks another floor in the mine elevator: the same floor loads again, without a message. | Let the host use the elevator. | None yet |
+| The joining player picks another floor in the mine elevator: the same floor loads again, without a message. | Let the host use the elevator. | In testing |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
 | After about a minute without a connection, the joining player is sent back to the title. | Join again. The farm is kept. | Works as intended |
@@ -40,6 +35,7 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | Fix |
 |---|---|
+| Long notes in *Settings > Co-op* run over the edge of their row. | None yet |
 | In the second part of breaking the ruins seal, the second figure stands right behind the other player. | None planned for the next beta |
 | In three more scenes (the ruins seal parts 1 and 3, the secret in the Narrows) the place of the second figure was worked out, but not watched. | None planned for the next beta |
 | If the joining player stands close to the host during a harvest, the crop can land in the joining player's bag. Nothing is lost. | None yet |
@@ -64,7 +60,7 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | Villager names | Show with the mouse only, not with a gamepad. |
 | Join by address | Your character is not kept in the host's save. Use Steam if you can. |
 | Own pictures | Not played with two players on game 1.0.9, never built on a real Windows PC. Only the host's pictures are sent. |
-| Extension Kit | Experimental, made for the older 5.5, not part of the beta download, not checked with beta13. |
+| Extension Kit | Experimental, made for the older 5.5, not part of the beta download, not checked with beta14. |
 | Languages | The mod's own texts are in English only. |
 
 ## Not there yet
@@ -81,7 +77,8 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | **Windows as the host** | Never tried on a real PC. |
 | **The update on Windows** | Never tried on a real PC. |
 | Windows as the joining player | Tried on a real PC with some early betas and beta6, nothing newer. |
-| The fixes in beta7 to beta13 | Played in our lab, some only checked by automatic tests. None were tried on real PCs. |
+| The fixes in beta7 to beta14 | Played in our lab, some only checked by automatic tests. None were tried on real PCs. |
+| Late quest rewards | Played for quests turned in with a villager. Turning in by letter or at the board, festival quests and clothes as a reward were not tried. |
 | Steam invitations | Used on real PCs in early betas, which showed problems. The fixes were only tested with a stand-in for Steam. |
 | Slow or unstable internet | Not measured. Our lab only cuts the connection completely. |
 | Long evenings on real PCs | Two hours passed in our lab. Not done on real PCs. |

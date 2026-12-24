@@ -76,10 +76,10 @@ function mp_mreq_done(_grid, _ev) {
 }
 
 // The ask ends without an answer (MpClaims.gml): the item comes back. No player yet: next frame.
-function mp_mreq_end() {
+function mp_mreq_end(_left = false) { // _left as in mp_prog_ftrap_refund
     var _p = global.mp_mreq_pending;
     if (!is_struct(_p) || !instance_exists(obj_ari)) { return; }
-    mp_prog_ftrap_refund(_p);
+    mp_prog_ftrap_refund(_p, _left);
     global.mp_mreq_pending = undefined;
 }
 

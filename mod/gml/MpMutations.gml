@@ -1552,9 +1552,27 @@ function mp_erase_object_node(_grid, _ni) {
     var _node = _grid.node_parent[_ni];
     var _m = ANCHOR.get_menu(Menu.Storage);
     if _m != undefined && _node != undefined && _m[$ "node"] == _node { _m.close(true); }
+    if _node != undefined && is_struct(_node[$ "prototype"]) && _node.prototype[$ "animal_toy"] != undefined { mp_toy_free(_node); }
     var _done = erase_object_node(_grid, _ni);
     if _node != undefined { _node.renderer = undefined; }
     return _done;
+}
+
+// Whoever plays on this toy here gets off while its picture still stands, as when a player stops it (Interact.gml:813-836), but at once: the
+// state's stop and every step write to that picture. The game never lets a toy in use go; the partner's game does not see who plays on it here.
+function mp_toy_free(_node) {
+    with obj_player_animal {
+        if self.fsm.current_state_id() == AnimalState.UsingToy && self.fsm.current_state().toy == _node {
+            self.y = _node.renderer.y;
+            self.fsm.change_state_instant(AnimalState.Wander);
+        }
+    }
+    with obj_pet {
+        if self.fsm.current_state_id() == PetState.UsingToy && self.fsm.current_state().toy == _node {
+            self.y = _node.renderer.y;
+            self.fsm.change_state_instant(PetState.Wander);
+        }
+    }
 }
 
 // The partner removed a building (the game only lets a player remove an empty stable, obj_farm_plate.gml:31) while we stand in its

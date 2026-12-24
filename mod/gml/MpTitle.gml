@@ -419,7 +419,7 @@ function mt_title_update_tick(_menu) {
     var _now = get_timer();
     if (_now - (_rt[$ "tupd_t"] ?? -MP_UPDATE_POLL_US) < MP_UPDATE_POLL_US) { return; }
     _rt.tupd_t = _now;
-    var _u = try_read_json_file(mp_dir() + "/mp_update.json", undefined, false);
+    var _u = mt_updates_enabled() ? try_read_json_file(mp_dir() + "/mp_update.json", undefined, false) : undefined; // off: no line, no window
     var _state = is_struct(_u) ? _u[$ "state"] : undefined;
     var _line = mt_title_update_line(_u);
     // Own row above the version line: appended to it, the text ran under the button column at 16:9 (about 36 characters fit).

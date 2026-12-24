@@ -430,9 +430,9 @@ function mp_world_apply_part(snapshot) {
     var _ja = snapshot[$ "joiner_ack"];
     if snapshot[$ "joiner_sess"] != global.mp_ev_session || !is_real(_ja) { _ja = 0; }
     mp_world_replay_own(_ja, _redo);
-    try { mp_cgive_copy(snapshot[$ "cgv"]); } catch (_ce2) { show_debug_message("[MT] chest settlements failed: " + string(_ce2)); }
-    try { mp_items_award_apply(snapshot[$ "iaw"]); } catch (_ae) { show_debug_message("[MT] awarded stacks failed: " + string(_ae)); }
-    try { mp_prog_ftrap_copy(snapshot[$ "ftd"], _ja, snapshot[$ "joiner_sess"]); } catch (_fe2) { show_debug_message("[MT] fish trap ask failed: " + string(_fe2)); }
+    try { mp_cgive_copy(snapshot[$ "cgv"], _here); } catch (_ce2) { show_debug_message("[MT] chest settlements failed: " + string(_ce2)); }
+    try { mp_items_award_apply(snapshot[$ "iaw"], _here); } catch (_ae) { show_debug_message("[MT] awarded stacks failed: " + string(_ae)); }
+    try { mp_prog_ftrap_copy(snapshot[$ "ftd"], _ja, snapshot[$ "joiner_sess"], _here); } catch (_fe2) { show_debug_message("[MT] fish trap ask failed: " + string(_fe2)); }
     // the host's events after the copy was built come again, but only those of what it replaced (mp_ev_redo_skip)
     var _hp = snapshot[$ "host_pid"];
     if _hp != undefined && is_real(snapshot[$ "ev_seq"]) && global.mp_evsess_by_pid[$ string(_hp)] == snapshot[$ "ev_sess"] {

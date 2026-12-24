@@ -63,7 +63,7 @@ function mt_cl_end(_why) {
         if (ARI.held_animal_id != _h.an.idx || _h.an.instance == undefined || !instance_exists(_h.an.instance)) { continue; } // gone: mp_animal_drop_frame
         mp_emit_event({ k: "ahold", btlx: _h.bx, btly: _h.by, idx: _h.an.idx, ce: mt_cl_tok() });
     }
-    mp_mreq_end(); // a machine give still unanswered: her item comes back (MpMachineReq.gml)
+    mp_mreq_end(_why == "copy applied"); // a machine give still unanswered: her item comes back (MpMachineReq.gml), a full copy left her room
     global.mp_pick_ask = {};           // joiner: stacks she asked for are asked again; a yes from before counts no more
     global.mp_pick_ok  = {};
     mt_mon_release();

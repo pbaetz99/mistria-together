@@ -85,7 +85,7 @@ function mt_kf_look(_x, _y) {
             var _ni = GRID.node_index_for_cell(_i, _j), _oid = GRID.node_object_id[_ni];
             if (_oid == undefined || object_id_to_object_category(_oid) != ObjectCategory.Crop) { continue; }
             var _n = GRID.node_parent[_ni];
-            if (_n == undefined || !has_flag(_n.ctx, CropFlag.FORAGEABLE) || !can_interact(_n) || !instance_exists(_n.renderer)) { continue; }
+            if (_n == undefined || !has_flag(_n.ctx, CropFlag.FORAGEABLE) || !can_interact(_n) || !mt_kt_drawn(_n)) { continue; }
             var _d = point_distance(_x, _y, _n.renderer.x, _n.renderer.y);
             if (_d < _bd) { _bd = _d; _best = { node: _n, ni: _ni, x: _n.renderer.x, y: _n.renderer.y }; }
         }
@@ -111,7 +111,7 @@ function mt_kf_take(_f, _card) {
     if (_f[$ "node"] != undefined) {
         var _n = _f.node;
         // still the plant it saw: a harvested node keeps its struct (only the renderer and the cells go), can_interact alone says yes
-        if (GRID.node_parent[_f.ni] != _n || !instance_exists(_n.renderer) || !can_interact(_n) || !has_flag(_n.ctx, CropFlag.FORAGEABLE)) { return undefined; }
+        if (GRID.node_parent[_f.ni] != _n || !mt_kt_drawn(_n) || !can_interact(_n) || !has_flag(_n.ctx, CropFlag.FORAGEABLE)) { return undefined; }
         var _out = [];
         for (var _c = max(1, _n.prototype.count); _c > 0; _c--) { array_push(_out, new LiveItem(_n.prototype.harvest).serialize()); }
         mp_harvest_by_hand(_n); // MpItems.gml: with the joiner's pick of the same plant one yield

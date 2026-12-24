@@ -168,7 +168,8 @@ function mp_scan_items() {
         if self[$ "mp_gid"] == undefined && !(self[$ "mp_private"] ?? false) && (!_fly || (self.chase_player_counter == 0 && self.kill_timer == -1)) {
             var base = mp_item_gid(self, _fly);
             var n = 0;
-            while (taken[$ base + "#" + string(n)] != undefined) { n++; }
+            // Host: not the id of a stack taken lately either (as mp_lost_name). Her "ipk" of that one may still be on its way and would take this one.
+            while (taken[$ base + "#" + string(n)] != undefined || global.mp_items_taken[$ base + "#" + string(n)] != undefined) { n++; }
             self.mp_gid = base + "#" + string(n);
             self.items.mp_gid = self.mp_gid; // a copy of the world taken while the host is elsewhere still carries it
             taken[$ self.mp_gid] = true;
@@ -374,6 +375,7 @@ function mp_items_new_stack(_g) {
     struct_remove(global.mp_pick_ask, _g);
     struct_remove(global.mp_recv_pickup, _g);
     struct_remove(global.mp_items_moved, _g);
+    if !global.mp_ev_replay { struct_remove(global.mp_pick_got, _g); } // her own old drop, replayed onto a copy, is no new stack: that copy may still award it
 }
 
 // Joiner: the host's "ipk" of _g (MpMutations.gml). Her stack that bounced left that id (mp_scan_items): the host's race voids her find by the id
@@ -436,7 +438,8 @@ function mp_items_award_out() {
 
 // Joiner, after a world copy: a stack the host gave her whose yes the copy overtook is in neither world now. It goes to her once
 // (into the bag, a full bag drops it at her feet: give_item), unless she picked it up already; her "ipk" tells the host.
-function mp_items_award_apply(_aw) {
+// _left: the copy replaced her room, it is entered again right after (mp_copy_lay).
+function mp_items_award_apply(_aw, _left = false) {
     if !is_struct(_aw) { return; }
     var ks = struct_get_names(_aw);
     for (var i = 0; i < array_length(ks); i++) {
@@ -444,15 +447,36 @@ function mp_items_award_apply(_aw) {
         if global.mp_pick_got[$ _g] != undefined || !is_array(_its) { continue; }
         global.mp_pick_got[$ _g] = current_time();
         with obj_item { if self[$ "mp_gid"] == _g { instance_destroy(); } } // a partial copy keeps her room: the stack still lies there, or flies to her by his yes
+        var _rest = undefined;
         for (var k = 0; k < array_length(_its); k++) {
             try {
                 var _it = deserialize_live_item(_its[k]);
                 if _it.auto_use { if _it[$ "gold_to_gain"] != undefined { ARI.modify_gold(_it.gold_to_gain); } } // a coin is gold (use_item.gml:52)
+                else if _left && ARI.inventory.room_for_item(_it) < 1 { _rest = _rest ?? List(); _rest.push(_it); }
                 else { ARI.give_item(_it, 1); }
             } catch (_e) { show_debug_message("[MT] awarded stack " + _g + ": an item did not load: " + string(_e)); }
         }
+        if _rest != undefined { mp_copy_lay(_rest); }
         mp_emit_event({ k: "ipk", g: _g });
     }
+}
+
+// Joiner, inside a copy that replaced her room: what her full bag cannot take lies at her feet on the new ground. give_item would drop it into
+// the room that is left now (mp_world_retaxi), gone. Hers (mt_priv_lay); in a barn or coop, where no copy keeps private stacks, a shared one:
+// the next scan names it and tells the host.
+function mp_copy_lay(_items) {
+    if GRID.dyn_index == undefined { mt_priv_lay(_items); return; }
+    GRID.lost_items.push({ x: obj_ari.x, y: obj_ari.y, items: _items });
+}
+
+// _n of item _iid for her bag, without a toast. _left as in mp_items_award_apply.
+function mp_chest_give(_iid, _n, _left) {
+    var _fit = _left ? min(_n, ARI.inventory.room_for_item(_iid)) : _n;
+    if _fit > 0 { ARI.give_item(_iid, _fit, false, false, false); }
+    if _fit >= _n { return; }
+    var _rest = List();
+    for (var i = _fit; i < _n; i++) { _rest.push(new LiveItem(_iid)); }
+    mp_copy_lay(_rest);
 }
 
 // Both players picked up the same stack before hearing of the other: the host keeps it,
@@ -552,8 +576,8 @@ function mp_chest_slot_race(_cur, _ev, _replay = false) {
 }
 
 // Joiner: the host settled a chest race ("cgive", a once-only person event): her item back into the bag (a full one drops it at her
-// feet), or a stack she took twice given back.
-function mp_chest_give_apply(_ev) {
+// feet), or a stack she took twice given back. _left as in mp_items_award_apply.
+function mp_chest_give_apply(_ev, _left = false) {
     if mp_is_host() || !is_array(_ev[$ "g"]) || array_length(_ev.g) > 3 { return; } // a race leaves at most 3 items
     var _cid = _ev[$ "cid"];
     if is_string(_cid) {
@@ -564,8 +588,8 @@ function mp_chest_give_apply(_ev) {
         var _e = _ev.g[i];
         if !is_array(_e) || array_length(_e) != 2 || !is_string(_e[0]) || !is_real(_e[1]) || floor(_e[1]) != _e[1] || abs(_e[1]) > MP_SLOT_COUNT_MAX { continue; }
         if try_string_to_item_id(_e[0]) == undefined { continue; }
-        if _e[1] > 0 { ARI.give_item(string_to_item_id(_e[0]), _e[1], false, false, false); }
-        else { mp_chest_slot_give_back(_e[0], -_e[1], is_string(_ev[$ "ky"]) ? global.mp_chest_touch[$ _ev.ky] : undefined); } // her craft paid from that slot
+        if _e[1] > 0 { mp_chest_give(string_to_item_id(_e[0]), _e[1], _left); }
+        else { mp_chest_slot_give_back(_e[0], -_e[1], is_string(_ev[$ "ky"]) ? global.mp_chest_touch[$ _ev.ky] : undefined, _left); } // her craft paid from that slot
     }
 }
 
@@ -577,9 +601,9 @@ function mp_cgive_out() {
 }
 
 // Joiner, applying a copy: each settlement it carries, once (mp_chest_give_apply keeps the cid).
-function mp_cgive_copy(_cgv) {
+function mp_cgive_copy(_cgv, _left = false) {
     if !is_array(_cgv) { return; }
-    for (var i = 0; i < min(array_length(_cgv), MT_LIST_MAX); i++) { if is_struct(_cgv[i]) { mp_chest_give_apply(_cgv[i]); } }
+    for (var i = 0; i < min(array_length(_cgv), MT_LIST_MAX); i++) { if is_struct(_cgv[i]) { mp_chest_give_apply(_cgv[i], _left); } }
 }
 
 // _base with the change _fr -> _to on top (per item); a slot holds one item: two left keep _to's, a count below 0 is 0.
@@ -609,7 +633,7 @@ function mp_chest_slot_pending(_ev) {
 }
 
 // Joiner: _over of _id she took that the host took too; her craft paid with it gives its results back first, then hand and bag.
-function mp_chest_slot_give_back(_id, _over, _t) {
+function mp_chest_slot_give_back(_id, _over, _t, _left = false) {
     var _iid = string_to_item_id(_id);
     var _cr = global.mp_craft_paid[$ string(_iid)];
     if _cr != undefined && _t != undefined && abs(_t - _cr.t) <= MP_CRAFT_SLOT_MS { // her change of the slot was this craft's payment: the ingredient is gone, the results go back
@@ -618,7 +642,7 @@ function mp_chest_slot_give_back(_id, _over, _t) {
         var _k = _had - ARI.inventory.item_id_quantity(_cr.res); // what really left the bag (a result she dropped or could not hold is not there)
         _cr.n -= _k; // several slots of one payment each take back only their share
         if _cr.n <= 0 { struct_remove(global.mp_craft_paid, string(_iid)); }
-        if _k * _cr.per > _over { ARI.give_item(_iid, _k * _cr.per - _over, false, false, false); } // the last result covered more than was doubled
+        if _k * _cr.per > _over { mp_chest_give(_iid, _k * _cr.per - _over, _left); } // the last result covered more than was doubled
         _over = max(0, _over - _k * _cr.per); // the rest is taken from hand and bag as the ingredient
     }
     var _menu = ANCHOR.get_menu(Menu.Storage);

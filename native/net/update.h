@@ -98,7 +98,8 @@ typedef struct mp_update {
     uint64_t next_at;                   /* AP-53: when the next check starts (UINT64_MAX: never, updates are off) */
     int errors;                         /* checks in a row that did not reach GitHub: the backoff */
     int hold;                           /* 1 while a world copy is in transfer: no check starts, no unpacking (mp_update_hold) */
-    int stop;                           /* (atomic) the fetch's cancel flag: bit 1 a world copy (hold), bit 2 cancel */
+    int stop;                           /* (atomic) the fetch's cancel flag: bit 1 a world copy (hold), bit 2 cancel, bit 4 updates off */
+    int off;                            /* "Automatic updates" (mp_update_off): 0 on, 1 off and still clearing up, 2 off */
     int held;                           /* the running fetch was cut by a world copy: it comes again without backoff */
     int cuts;                           /* such cuts in this run: only the first one tries again at once */
     char fail_id[MP_UPD_ID_HEX + 1];    /* the head of a bundle that failed after its whole download: not again in this run */
@@ -130,6 +131,13 @@ void mp_update_tick(mp_update *u);
 /* AP-53: 1 while a world copy is in transfer (the session, every tick): no check starts and no unpacking runs meanwhile; a
  * download under way is cut and starts again after the copy. Net thread. */
 void mp_update_hold(mp_update *u, int hold);
+/* The menu's switch "Automatic updates", said again every second. off: no check starts, a download is cut, and what is staged is
+ * withdrawn, so that the next start installs nothing (staged.json goes first: it is what the loaders look at). Off to on: the next
+ * check comes at once. Net thread. */
+void mp_update_off(mp_update *u, int off);
+/* 1 when <mp_dir>/updates_want (written by the mod's menu) says "off" (blanks around it do not matter); no such file, an
+ * empty or a damaged one: 0, updates are on. mt_updates_enabled in MpMenu.gml has the same rule. */
+int mp_update_off_wanted(const char *mp_dir);
 /* 1 while a bundle is being fetched or unpacked. */
 int mp_update_downloading(const mp_update *u);
 /* The net part stops: the update thread ends its download (at the next piece, or the stall time at most). Any thread. */

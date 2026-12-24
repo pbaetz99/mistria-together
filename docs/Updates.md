@@ -68,7 +68,17 @@ When Steam updates the game itself, the mod is usually gone.
 - Downloads come only from GitHub.
 - Before it installs, it keeps a copy of the old version and, on Linux, of your saves.
 
-To switch automatic updates off, see [Install, update and remove by hand](Manual-Install.md#turn-automatic-updates-off).
+## Turn automatic updates off
+
+*Settings > Co-op > Automatic updates*, new in beta14. It is on by default.
+
+- **Off:** the game does not look for updates and installs nothing. An update that is already waiting is thrown away.
+- **On again:** the game looks for an update right away, without a restart.
+- Both of you need the same version. If you turn it off, do it on both PCs, and [update by hand](Manual-Install.md#update-by-hand) at the same time.
+
+Tested in the game on Linux. On Windows it was only checked by automatic tests.
+
+Without starting the game: see [Install, update and remove by hand](Manual-Install.md#turn-automatic-updates-off).
 
 ---
 

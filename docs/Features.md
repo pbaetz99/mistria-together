@@ -2,7 +2,7 @@
 
 # Features
 
-Everything Mistria Together does in **1.0.0-beta13**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
+Everything Mistria Together does in **1.0.0-beta14**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
 
 **Jump to:** [Joining](#joining-and-connection) · [Lobby and rules](#lobby-and-farm-rules) · [Fields and nature](#fields-and-nature) · [Buildings and home](#buildings-furniture-and-home) · [Chests and items](#chests-and-items) · [Money and shops](#money-shops-and-machines) · [Animals and pets](#animals-and-pets) · [Fishing and bugs](#fishing-and-bugs) · [Mines](#mines) · [Museum and seals](#museum-and-seals) · [Time and sleep](#time-sleep-and-weather) · [Villagers](#villagers-hearts-and-romance) · [Story and quests](#story-scenes-and-quests) · [Festivals](#festivals) · [Marriage](#marriage-between-the-two-players) · [Children](#children) · [Partner on screen](#your-partner-on-screen) · [Map and title](#map-and-title-screen) · [Saves](#saves-and-characters) · [Updates](#updates-and-reports) · [For creators](#for-creators)
 
@@ -136,7 +136,6 @@ All rules were switched on and off in a running lab session. We did not replay t
 
 **Limits**
 
-- If the connection drops during the night and the joining player wakes up alone, a stack thrown into a chest or on the ground is lost. A fix is in testing.
 - If the host holds an item from a chest while the joining player crafts from the same chest, the crafted item disappears. The host keeps the material.
 - Not shared: skills, perks, spells and the engagement ring recipe.
 
@@ -264,7 +263,7 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 
 **Limits**
 
-- If you are **not connected** when your partner turns in a quest, you do not get the reward later. A fix is in testing.
+- If you are **not connected** when your partner turns in a quest, you get your reward the next time you join, exactly once (new in beta14). Rewards missed before beta14 do not come back.
 - There is no trip offer into the mines or the seal rooms. Walk there.
 - In a few scenes the second figure stands in an odd place.
 - Some scenes stay personal: the intro, dreams, choosing your pet, the paid bath, the crafting tutorial, weddings with a villager and births.
@@ -316,7 +315,6 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 **Limits**
 
 - Chores happen only while the host is on the farm.
-- If the joining player picks the crop the host's child is walking to, the child can stop. Nothing is lost. A fix is in testing.
 - When the two of you have a child together, there is no birth scene and you cannot choose the name yet. Both are planned for after 1.0.
 
 ## Your partner on screen
@@ -369,6 +367,7 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 |---|---|---|---|
 | Updates itself on Linux | New betas download in the background and install at the next start. | Each player | Works |
 | Updates itself on Windows | The same, but it installs when you close the game. | Each player | Works, lightly tested (never on a real Windows PC) |
+| Automatic updates on or off | *Settings > Co-op > Automatic updates*. Off: nothing downloads or installs. | Each player | Works on Linux; on Windows only checked by automatic tests |
 | Safe updates | Only signed, newer versions are accepted. If the game fails to start twice, the old version comes back. | Automatic | Works |
 | What's new | A short window after each update. | Your screen | Works |
 | Diagnostic reports | Error reports go from your partner's PC to the host's PC, and to nobody else. You are asked first. | Each player | Works, lightly tested |
@@ -379,7 +378,7 @@ More in [Updates](Updates.md).
 
 | Feature | What you get | Status |
 |---|---|---|
-| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta13 |
+| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta14 |
 | Own pictures | Put your own clothes or body pictures in a folder. If you are the host, they are sent to your partner. | Partly: not played with two players on game 1.0.9, never built on a real Windows PC |
 | Other mods next to this one | Not synced. A mod that adds items, objects, places or shops must be on both PCs, or co-op does not start. | Not yet |
 

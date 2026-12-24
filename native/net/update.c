@@ -621,6 +621,84 @@ void mp_update_hold(mp_update *u, int hold)
         __atomic_fetch_and(&u->stop, ~1, __ATOMIC_ACQ_REL);
 }
 
+static int is_blank(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+
+/* the same rule as mt_updates_enabled in MpMenu.gml: "off", blanks around it, 256 bytes at most */
+int mp_update_off_wanted(const char *mp_dir)
+{
+    char p[PLAT_PATH_MAX], t[256];
+    long i = 0, n = snprintf(p, sizeof p, "%s/updates_want", mp_dir) < (int)sizeof p ? plat_file_read(p, t, sizeof t) : -1;
+    while (i < n && is_blank(t[i]))
+        i++;
+    while (n > i && is_blank(t[n - 1]))
+        n--;
+    return n - i == 3 && (t[i] | 32) == 'o' && (t[i + 1] | 32) == 'f' && (t[i + 2] | 32) == 'f';
+}
+
+/* Windows: an install that ended between its backup and its end (journal of install_win.c), or was done but for its last steps
+ * (staged.json still names it). Only the helper puts the backup back or finishes, and the loader starts it only for staged.json. */
+static int install_cut(const mp_update *u)
+{
+    char p[PLAT_PATH_MAX];
+    uint8_t buf[1024];
+    static const char *const names[] = { "step", "seq" };
+    mp_json_val v[2];
+    int64_t seq;
+    long n;
+    if (mp_upd_path_of(p, u, "install.json") != MP_OK || (n = plat_file_read(p, buf, sizeof buf)) <= 0 || mp_json_check(buf, (size_t)n, 0, names, 2, v) != MP_OK)
+        return 0;
+    if (mp_json_str_eq(buf, &v[0], "done"))
+        return mp_json_int(buf, &v[1], 1, MP_BUNDLE_MAX_SEQ, &seq) == MP_OK && seq == u->staged_seq;
+    return !mp_json_str_eq(buf, &v[0], "rolled_back");
+}
+
+/* 1 when nothing of an update is left; 0: again at the next look (the update thread still ends, or a file is held) */
+static int withdraw(mp_update *u)
+{
+    char p[PLAT_PATH_MAX];
+    const int cut = install_cut(u);
+    if (!cut && (mp_upd_path_of(p, u, "staged.json") != MP_OK || plat_file_remove(p) != MP_OK))
+        return 0;
+    if (u->phase == MP_UPD_FETCH && !__atomic_load_n(&u->fx_done, __ATOMIC_ACQUIRE))
+        return 0;
+    const int said = u->staged_seq != 0 || u->has_progress;   /* here: until fx_done has_progress is the update thread's */
+    if (!cut) {   /* else it stays staged, and off once more has to see that again */
+        u->staged_seq = 0;
+        u->staged_id[0] = 0;
+    }
+    if (u->phase == MP_UPD_VERIFY || (u->phase == MP_UPD_FETCH && u->fx_result == MP_OK)) {
+        dl_abort(u, "updates are switched off", 0);
+        u->fail_id[0] = 0;   /* nothing wrong with it: on again fetches it again */
+    }
+    if (u->phase == MP_UPD_FETCH)
+        u->phase = MP_UPD_DONE;
+    if (!cut)
+        (void)plat_fs_list(u->dir, sweep_cb, u);
+    if (said)
+        mp_upd_status_write(u, "idle", 0, "", 0, 0);
+    return 1;
+}
+
+void mp_update_off(mp_update *u, int off)
+{
+    if (!u || (!off && !u->off))
+        return;
+    if (!u->off) {
+        SAY(u, "switched off: no checks, nothing waits for the next start");
+        u->off = 1;
+        __atomic_fetch_or(&u->stop, 4, __ATOMIC_ACQ_REL);
+    }
+    if (u->off == 1 && withdraw(u))
+        u->off = 2;
+    if (off || u->off == 1)
+        return;
+    SAY(u, "switched on");
+    __atomic_fetch_and(&u->stop, ~4, __ATOMIC_ACQ_REL);
+    uint64_t now = mp_upd_now(u), first = u->started_at + MP_UPDATE_START_DELAY_MS;
+    u->off = u->held = u->errors = 0;
+    u->next_at = now > first ? now : first;
+}
+
 /* a fresh check: what the last one left behind is cleared, then its thread starts */
 static void check_start(mp_update *u)
 {
@@ -659,7 +737,7 @@ static void plan_next(mp_update *u, int r)
 
 void mp_update_tick(mp_update *u)
 {
-    if (!u)
+    if (!u || u->off)
         return;
     switch (u->phase) {
     case MP_UPD_IDLE:

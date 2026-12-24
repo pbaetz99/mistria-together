@@ -292,7 +292,7 @@ function mt_fhn_morn_write() {
     if (_d == undefined) { return false; }
     var _b = (_sv.rl != undefined) ? mt_fhn_renown_list() : undefined, _now = undefined, _err = undefined;
     if (_b != undefined) { _now = _b.pending_renown_entries; _b.pending_renown_entries = _sv.rl; } // for this file only
-    try { save_json_file(_tmp, { ver: MT_FH_VER, fp: _d[$ "fp"], figs: mt_fh_store() }); } catch (_e) { _err = _e; }
+    try { save_json_file(_tmp, { ver: MT_FH_VER, fp: _d[$ "fp"], figs: mt_owed_saved_figs() }); } catch (_e) { _err = _e; }
     if (_b != undefined) { _b.pending_renown_entries = _now; }
     if (_err != undefined) { throw _err; }
     if (mt_fh_read_file(_tmp) == undefined) { return false; } // never give up the main file for a tmp file that does not read

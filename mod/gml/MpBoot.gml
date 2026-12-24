@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "1.0.0-beta13"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "1.0.0-beta14"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -76,6 +76,7 @@ function mt_frame() {
     mt_fhn_tick(); // her figure on its way to the host, the host's journal save waiting for it (MpFarmhandNet.gml)
     try { mt_looks_tick(); } catch (_lke) { show_debug_message("[MT] looks tick failed: " + string(_lke)); } // own pictures (MpLooks.gml): body, unlock, stand-ins; Solo too
     mt_fh_tick(); // the figure file of the loaded save once the load is done, a New Game, a bad figure's leave, the retry (MpFarmhand.gml)
+    mp_hook_solo_quests(); // Solo on a shared farm: turn-ins are noted for her (MpHooks.gml)
     mp_job_done("f_pre", _t); _t = get_timer();
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
     mt_menu_redraw_tick();

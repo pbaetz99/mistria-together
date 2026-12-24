@@ -112,10 +112,23 @@ int mp_update_verify_staged(const char *upd_dir, int64_t seq, const uint8_t *pub
 }
 
 #ifndef _WIN32
-/* for the Linux loader: momi_mp/update/staged-<seq> against the product key. MP_OK or a negative mp_err.h code. */
+/* for the Linux loader: momi_mp/update/staged-<seq> against the product key. MP_OK or a negative mp_err.h code.
+ * Updates are switched off, but no game saw it (killed, or updates_want written by hand): staged.json goes here, so install.sh finds
+ * nothing to install and counts no try. A staged.json that does not go is refused all the same. */
 MPNET_EXPORT int mpnet_verify_staged(const char *upd_dir, long long seq)
 {
-    mp_verify_work *w = plat_mem_take(sizeof *w);   /* once per game start, in the loader's constructor: never given back */
-    return !upd_dir ? MP_E_ARG : !w ? MP_E_FULL : mp_update_verify_staged(upd_dir, seq, mp_update_key, w);
+    static mp_verify_work *w;   /* once per game start, in the loader's constructor: never given back */
+    char p[PLAT_PATH_MAX];
+    if (!upd_dir)
+        return MP_E_ARG;
+    if (snprintf(p, sizeof p, "%s/..", upd_dir) < (int)sizeof p && mp_update_off_wanted(p)) {
+        if (snprintf(p, sizeof p, "%s/staged.json", upd_dir) < (int)sizeof p && plat_file_remove(p) == MP_OK
+            && snprintf(p, sizeof p, "%s/../mp_update.json", upd_dir) < (int)sizeof p)
+            (void)plat_file_remove(p);   /* it said "staged": no "Update ready" when updates are switched on again */
+        return MP_E_STATE;
+    }
+    if (!w)
+        w = plat_mem_take(sizeof *w);
+    return !w ? MP_E_FULL : mp_update_verify_staged(upd_dir, seq, mp_update_key, w);
 }
 #endif

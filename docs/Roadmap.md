@@ -6,15 +6,15 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 | Step | What it is | State |
 |---|---|---|
-| [Now](#now-100-beta13) | 1.0.0-beta13 | Out, for testing |
-| [Next](#coming-next-in-testing) | 1.0.0-beta14 | In testing, not released |
+| [Now](#now-100-beta14) | 1.0.0-beta14 | Out, for testing |
+| [Next](#coming-next-in-testing) | The next beta | In testing, not released |
 | [Then](#before-100) | 1.0.0 | Needs proof on two real PCs |
 | [Later](#after-100-decided) | After 1.0 | Decided, not started |
 | [Maybe](#ideas-not-decided) | Ideas | Not decided |
 
-## Now: 1.0.0-beta13
+## Now: 1.0.0-beta14
 
-The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. It is mostly about lost connections: buildings, shipped goods, crops and items on the ground now survive them.
+The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Missed quest rewards now arrive at the next join, a lost connection costs fewer items, and automatic updates have a switch.
 
 - Everything it can do: [Features](Features.md)
 - What does not work yet: [Known issues](Known-Issues.md)
@@ -22,20 +22,13 @@ The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/bet
 
 ## Coming next (in testing)
 
-Beta14 is being tested in our lab. It is **not released**, and the list can still change.
+Built and checked by automatic tests, not yet played in the lab. It is **not released**, and the list can still change.
 
-**Built, being tested**
-
-- The host's child keeps working when the joining player takes the crop it is walking to.
-- Items thrown at a chest or on the ground while the connection is down stay yours.
-- A full bag no longer loses items when the farm is copied, for example bait for the fish trap or an item for a machine.
-- In rare cases a stack on the ground could get lost between the two games. This is fixed.
-- If your partner takes a toy an animal is playing on, the animal gets off first.
-
-**Still being checked**
-
-- **Late rewards:** if your partner turns in a quest while you are not connected, you get your reward the next time you join, exactly once.
-- **A setting to turn automatic updates off.**
+- When the joining player picks a floor in the mine elevator, both players go there.
+- If you both put different buildings on the same spot while disconnected, the joining player gets the cost of theirs back.
+- A divorce counts at the first try. Before, it could have no effect once.
+- A stack thrown into a chest shows for your partner at once, not up to 10 seconds later.
+- On Windows, an update that was interrupted is finished later.
 
 ## Before 1.0.0
 
@@ -54,7 +47,7 @@ Apart from small settings, no new features are added until then. Only fixes, tes
 | The rest of the second house | Buying it the normal way, moving out. |
 | More scenes and quests in full | 96 of 374 quests were played in full. |
 
-There may be more betas after beta14 until all of this is done.
+There may be more betas until all of this is done.
 
 ## After 1.0.0 (decided)
 

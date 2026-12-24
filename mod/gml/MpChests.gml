@@ -400,6 +400,43 @@ function mp_chest_lock_refuse(_node) {
     return false;
 }
 
+// The chest's own Throw key ("store item", "ship item", Furniture.gml) puts the held stack in without opening it, past object.interact. Behind the
+// lock it stays in her hand: before her world copy the next one replaces the chest, and the stack with it. Bound to its interaction (as mp_mreq_callback).
+function mp_chest_throw_callback() {
+    if mp_chest_lock_refuse(self.__mt_node) { return; }
+    var _orig = self.__mt_throw_original;
+    _orig();
+}
+
+function mp_chest_throw_install() {
+    for (var _i = 0; _i < STORAGE_NODES.count(); _i++) {
+        var _n = STORAGE_NODES.get(_i), _r = _n[$ "renderer"];
+        if _r == undefined || !instance_exists(_r) || _r[$ "interactions"] == undefined { continue; }
+        for (var _j = 0; _j < _r.interactions.count(); _j++) {
+            var _it = _r.interactions.get(_j);
+            if (_it.local_key != "misc_local/store_item" && _it.local_key != "misc_local/ship_item") || _it[$ "__mt_throw_original"] != undefined { continue; }
+            _it.__mt_node = _n;
+            _it.__mt_throw_original = _it.callback;
+            _it.callback = method(_it, mp_chest_throw_callback);
+        }
+    }
+}
+
+// Every frame (MpSorter.gml mt_sorter_tick). A stack she throws from further away falls into a chest it touches (obj_item.gml, five frames of
+// kill_timer): behind the lock it comes back to her bag instead. Thrown while her world waits for a copy it is told to nobody: hers, so it
+// outlives that copy on the ground (mp_world_keep_private).
+function mp_chest_throw_tick() {
+    with obj_item {
+        if self.thrown_by_ari {
+            if mt_role() == "join" && mp_local_only() && self[$ "mp_gid"] == undefined && CURRENT_LOCATION_ID != LocationId.Dungeon { self.items.mp_private = true; }
+            if self.kill_timer > 0 && instance_exists(self.kill_target) && self.kill_target.object_index == obj_node_renderer && mp_chest_lock_refuse(self.kill_target.node) {
+                self.thrown_by_ari = false; // no second try at the same chest when the bag is full
+                self.kill_target = obj_ari;
+            }
+        }
+    }
+}
+
 // Every frame after the claims (MpSorter.gml mt_sorter_tick): we both opened it at once and we are the joiner, so our menu closes.
 function mp_chest_lock_tick() {
     var _m = ANCHOR.get_menu(Menu.Storage);

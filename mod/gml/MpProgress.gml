@@ -35,7 +35,8 @@ function mp_prog_new_state() {
         tib:    {},
         tibb:   {},   // joiner: turn-in box "<quest>:<box>" -> { st, a } the box as last shared with the host (base of her delta)
         qc:     {},   // counted quest requirements: "<quest>:<stage>:<key>" -> { left } (host) or { cur } (joiner)
-        qown:   {},   // joiner: quest -> her own turn-in a moment ago (mp_prog_qown_note)
+        qown:   {},   // joiner: turn-in key (mp_ql_key) -> her own turn-in since the last copy (mp_prog_qown_note)
+        qcut:   undefined, // joiner: the same while a copy is applied (mp_owed_copy)
         npcs:   {},
         nphp:   {},   // villager id -> {hp, cd}: hearts last sent or applied, and the day (the base of a heart delta)
         facts:  undefined,
@@ -715,9 +716,10 @@ function mp_prog_qc_apply_left(_ql) {
 
 // One turn-in. Both players can turn in the same stage before they hear of each other: both pay, both are paid, the
 // shared purse gets the gold twice. The host's turn-in is the one that counts. The joiner notes her own turn-in
-// before the game runs it (mp_hook_quest_progress); when the host's event for the same stage arrives within
-// MP_QOWN_US she takes hers back: her items and gold return, the gold the stage paid her goes back, her renown entry
-// goes. Reward items stay, each player has them once (p_ql drops the second copy by its key).
+// before the game runs it (mp_hook_quest_progress); when the host's event for the same stage arrives, or his copy names
+// it (mp_owed_copy), she takes hers back: her items and gold return, the gold the stage paid her goes back, her renown
+// goes. Reward items stay, each player has them once (p_ql drops the second copy by its key). However long they were
+// apart, as long as her bag is of the host's running game; without a figure to tell that, within MP_QOWN_US.
 #macro MP_QOWN_US 60000000
 
 function mp_prog_reward_gold(_list) {
@@ -730,34 +732,48 @@ function mp_prog_reward_gold(_list) {
 
 // gold > 0: she gets it back (what she paid minus what she was paid).
 function mp_prog_qown_note(_aq) {
-    if (mp_is_host() || _aq.current_stage >= _aq.quest.tasks.count()) { return; }
+    if (mt_role() != "join" || _aq.current_stage >= _aq.quest.tasks.count()) { return; }
     var _task = _aq.quest.tasks.get(_aq.current_stage);
     var _last = _aq.current_stage + 1 >= _aq.quest.tasks.count();
-    var _rec = { st: _aq.current_stage, t: get_timer(), items: [], last: _last,
+    var _rec = { q: _aq.quest_name, st: _aq.current_stage, t: get_timer(), ep: global[$ "mp_fh_ep_applied"], items: [], last: _last,
         gold: (_task.requirements[Requirement.HasGold] ?? 0) - mp_prog_reward_gold(_task.reward_list)
             - (_last ? mp_prog_reward_gold(_aq.quest.reward_list) : 0) };
     var _hi = _task.requirements[Requirement.HasItem];
     for (var _j = 0; _hi != undefined && _j < array_length(_hi); _j++) { array_push(_rec.items, [_hi[_j][0], _hi[_j][1]]); }
-    mp_progress_state().qown[$ _aq.quest_name] = _rec;
+    mp_progress_state().qown[$ mp_ql_key(_aq.quest_name, _last ? "d" : _aq.current_stage)] = _rec;
 }
 
 // The host turned in stage _stage of _q (his p_qg or p_qd arrived).
 function mp_prog_qown_settle(_q, _stage) {
-    var _st = mp_progress_state();
-    var _rec = is_string(_q) ? _st.qown[$ _q] : undefined;
+    var _st = mp_progress_state(), _qd = is_string(_q) ? QUESTS.get(_q) : undefined;
+    if (_qd == undefined || mp_is_host()) { return; }
+    var _key = mp_ql_key(_q, _stage >= _qd.tasks.count() - 1 ? "d" : _stage), _rec = _st.qown[$ _key];
     if (_rec == undefined) { return; }
-    struct_remove(_st.qown, _q);
-    if (mp_is_host() || _rec.st != _stage || get_timer() - _rec.t > MP_QOWN_US) { return; }
-    for (var _i = 0; _i < array_length(_rec.items); _i++) { ARI.give_item(_rec.items[_i][0], _rec.items[_i][1]); }
+    struct_remove(_st.qown, _key);
+    var _same = _rec.ep != undefined && _rec.ep == global[$ "mp_fh_ep_applied"] && !mt_fhn_stale(_rec.ep, mt_fhn_host_ep()); // he did not load a save since
+    if (!_same && get_timer() - _rec.t > MP_QOWN_US) { return; }
+    mp_prog_qown_back(_rec);
+}
+
+// _copy: inside a world copy, a full bag's rest goes onto the new ground (mp_chest_give).
+function mp_prog_qown_back(_rec, _copy = false) {
+    var _q = _rec.q;
+    for (var _i = 0; _i < array_length(_rec.items); _i++) {
+        if (_copy) { mp_chest_give(_rec.items[_i][0], _rec.items[_i][1], true); } else { ARI.give_item(_rec.items[_i][0], _rec.items[_i][1]); }
+    }
     if (_rec.gold != 0) { ARI.modify_gold(_rec.gold); }
     if (_rec.last) { // the quest's renown is counted from the host's entry
-        var _pe = ARI.pending_renown_entries;
+        var _pe = ARI.pending_renown_entries, _open = false;
         for (var _j = _pe.count() - 1; _j >= 0; _j--) {
-            if (_pe.get(_j).type == RenownEntryType.Quest && _pe.get(_j).quest_key == _q) { _pe.remove(_j); break; }
+            if (_pe.get(_j).type == RenownEntryType.Quest && _pe.get(_j).quest_key == _q) { _pe.remove(_j); _open = true; break; }
+        }
+        if (!_open) { // a night apart has paid it out already (Ari.gml on_new_day)
+            var _rl = QUESTS.get(_q).reward_list;
+            for (var _r = 0; _r < _rl.count(); _r++) { if (_rl.get(_r).type == QuestRewardType.Renown) { ARI.modify_renown(-_rl.get(_r).value); } }
         }
     }
     mp_probe("qown_settle");
-    show_debug_message("[MT] quest " + _q + " stage " + string(_stage) + " turned in by both: the host's counts, hers is taken back");
+    show_debug_message("[MT] quest " + _q + " stage " + string(_rec.st) + " turned in by both: the host's counts, hers is taken back");
     // the notice promises items and gold back: a stage without either (a scene or a letter both ran) has nothing to say
     if ((array_length(_rec.items) > 0 || _rec.gold != 0) && ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
         create_notification(ANCHOR.wrap_for_local(mt_tr("quest_both", [mt_partner_name_start()])));
@@ -846,7 +862,7 @@ function mp_prog_tib_poll() {
 // The player who turns in a quest gets the rewards from the game (grant_quest_rewards, QuestLog.gml:333); the other one gets the
 // same items from this event. Her own appliers (p_qg, p_qd) grant nothing, so nothing is granted twice. Gold and renown are
 // shared numbers (p_nd, p_nb), a follow-up quest starts through p_qs, a LookupKey prize (festival animals) stays with the turner.
-// A full inventory: ARI.give_item drops what does not fit at the player's feet, on either side.
+// A full inventory: ARI.give_item drops what does not fit at the player's feet, on either side. What the joiner does not hear waits in her figure (MpOwed.gml).
 #macro MP_QL_MAX_ITEMS  24    // entries per event (a quest has a handful)
 #macro MP_QL_MAX_AMOUNT 99    // stack size per entry (the game's largest quest amount is 10)
 #macro MP_QL_MAX_TOTAL  200   // items per event, all entries together
@@ -920,15 +936,41 @@ function mp_ql_mark(_s, _ids = undefined) {
     }
 }
 
-// key = quest, stage (or "d" for the final rewards) and day: the same turn-in seen on both sides is granted once.
-function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage) + ":" + string(total_days()); }
+// key = quest and stage (or "d" for the final rewards): the same turn-in seen on both sides is granted once. No day in it: no quest is offered again
+// once it is done (RequestBoard.gml), and two who turn it in apart may do so on two days. A load forgets what was had (mt_fh_reset, mp_owed_copy).
+function mp_ql_key(_q, _stage) { return string(_q) + ":" + string(_stage); }
+
+// Did this player have the reward of that turn-in since the game was loaded, or in the bag of her figure (mp_owed_own)? _mark: now yes.
+function mp_ql_had(_key, _mark = false) {
+    if (global[$ "mp_ql_seen"] == undefined) { global.mp_ql_seen = {}; }
+    if (_mark) { global.mp_ql_seen[$ _key] = true; }
+    return global.mp_ql_seen[$ _key] != undefined || array_contains(mp_owed_own(), _key);
+}
+
+// Trust boundary: the items of a turn-in from OUR quest data, as the sender's hooks collect them (MpHooks.gml): a stage's own rewards, for ":d" the last
+// stage's and the final ones. undefined: no quest or stage of this game, or a personal quest.
+// shortcut: Tiers takes our own tier. The game has Tiers only in festival quests, which are never sent; an extension's quest would need the sender's.
+function mp_ql_of_key(_key) {
+    var _q = string_copy(_key, 1, string_pos(":", _key) - 1), _qd = (_q == "") ? undefined : QUESTS.get(_q);
+    if (_qd == undefined || mp_prog_personal_quest(_q)) { return undefined; }
+    var _out = [], _last = _qd.tasks.count() - 1;
+    for (var _i = 0; _i <= _last; _i++) {
+        if (_key != mp_ql_key(_q, _i == _last ? "d" : _i)) { continue; }
+        mp_ql_collect(_qd.tasks.get(_i).reward_list, _out);
+        if (_i == _last) { mp_ql_collect(_qd.reward_list, _out); }
+        return _out;
+    }
+    return undefined;
+}
 
 function mp_ql_send(_key, _its) {
-    if (array_length(_its) == 0 || mt_role() == "off") { return; }
-    var _seen = global[$ "mp_ql_seen"];
-    if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
-    _seen[$ _key] = true;
-    mp_emit_event({ k: "p_ql", key: _key, from: string(ARI.name), its: _its });
+    var _n = mt_owed_add(_key, _its); // MpOwed.gml, the host's only, also in Solo
+    if (mt_role() == "off" || (array_length(_its) == 0 && _n == undefined)) { return; }
+    mp_ql_had(_key, true);
+    mp_owed_own_note(_key);
+    var _ev = { k: "p_ql", key: _key, from: string(ARI.name), its: _its };
+    if (_n != undefined) { _ev.n = _n; }
+    mp_emit_event(_ev);
     mp_probe("ql_sent");
 }
 
@@ -945,46 +987,81 @@ function mp_ql_item_sane(_li) {
     return true;
 }
 
-// The partner turned in: the same items for us, validated (trust boundary: known item ids, sane amounts, bounded list).
+// The partner turned in: the same items for us. A number on it (_ev.n) is the host's owed entry: only the one after her note counts, a gap or a full bag
+// in a barn waits for the copy that brings the list (mp_owed_copy).
 function mp_prog_on_quest_loot(_ev) {
     var _its = _ev[$ "its"];
     var _key = _ev[$ "key"];
-    if (!is_array(_its) || array_length(_its) > MP_QL_MAX_ITEMS || !is_string(_key)) { return; }
-    var _colon = string_pos(":", _key);
-    if (_colon > 0 && mp_prog_personal_quest(string_copy(_key, 1, _colon - 1))) { return; }
-    var _seen = global[$ "mp_ql_seen"];
-    if (_seen == undefined) { global.mp_ql_seen = {}; _seen = global.mp_ql_seen; }
-    if (_seen[$ _key] != undefined) { mp_probe("ql_dup"); return; } // we turned the same in ourselves, or the event came twice
-    _seen[$ _key] = true;
-    var _got = 0, _total = 0;
+    var _own = is_string(_key) ? mp_ql_of_key(_key) : undefined;
+    if (!is_array(_its) || _own == undefined) { return; }
+    if (array_length(_its) == 0 && mt_role() != "join") { return; } // only the host sends one without items; filed here, it would stand in for his own turn-in
+    _its = (array_length(_its) == 0) ? [] : _own; // what the event lists is never read, only that it lists something: the host's number reply does not
+    var _n = (mt_role() == "join" && mt_fhn_join() != undefined) ? _ev[$ "n"] : undefined, _had = mp_ql_had(_key); // we turned the same in ourselves, or the event came twice
+    if (_n != undefined && (_n != mp_owed_note() + 1 || (!_had && mp_owed_must_wait(_its)))) { mp_probe("ql_wait"); return; }
+    if (_had) { mp_probe("ql_dup"); }
+    else {
+        mp_ql_had(_key, true);
+        if (mp_ql_give(_its) > 0) { mp_ql_notice(string(_ev[$ "from"] ?? "")); }
+        var _an = mt_owed_add(_key, _its, true); // the host: hers gets its number, she hears it
+        if (_an != undefined) { mp_emit_event({ k: "p_ql", key: _key, from: string(ARI.name), its: [], n: _an }); }
+    }
+    if (_n != undefined) { mp_owed_note_set(_n, _key); }
+}
+
+// The items of a turn-in, rebuilt (trust boundary: known item ids, known fields only, sane amounts, bounded list).
+function mp_ql_clean(_its) {
+    var _out = [], _total = 0;
+    if (array_length(_its) > MP_QL_MAX_ITEMS) { return _out; }
     for (var _i = 0; _i < array_length(_its); _i++) {
         try {
-            var _e = _its[_i];
-            var _n = _e[$ "n"];
-            if (!is_struct(_e[$ "it"]) || !is_string(_e.it[$ "item_id"]) || !is_real(_n) || _n < 1 || _n > MP_QL_MAX_AMOUNT) { continue; }
-            var _li = deserialize_live_item(_e.it);
-            if (_li.item_id == ItemId.UnknownItem || !mp_ql_item_sane(_li)) { continue; }
+            var _e = _its[_i], _n = is_struct(_e) ? _e[$ "n"] : undefined;
+            if (!is_real(_n) || !(_n >= 1 && _n <= MP_QL_MAX_AMOUNT)) { continue; } // NaN too
+            var _it = mt_fh_item(_e[$ "it"], mt_fh_has, []).v;
+            if (_it == undefined || !mp_ql_item_sane(deserialize_live_item(_it))) { continue; }
             _total += floor(_n);
             if (_total > MP_QL_MAX_TOTAL) { break; }
+            array_push(_out, { it: _it, n: floor(_n) });
+        } catch (_e2) { mp_prog_err("ql_item", _e2); }
+    }
+    return _out;
+}
+
+// Give the items of a turn-in. _copy: inside a world copy, what a full bag cannot take goes onto the new ground (mp_copy_lay). Returns how many entries
+// she got.
+function mp_ql_give(_its, _copy = false) {
+    _its = mp_ql_clean(_its); // the list of a file or a copy comes here unchecked
+    var _got = 0;
+    for (var _i = 0; _i < array_length(_its); _i++) {
+        try {
+            var _e = _its[_i], _n = _e.n, _li = deserialize_live_item(_e.it);
             if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
             // A recipe she knows or an animal/pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward. For a scroll
             // not purchasable(): that also says no for one she only saw, the partner's (recipes_created, obj_item.gml:66).
             if (_li.prototype.use == ItemUse.LearnRecipe && _li[$ "inner_item"] != undefined) { if (ARI.recipe_unlocks[_li.inner_item]) { continue; } }
             else if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockAnimalCosmetic, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
                 && !_li.purchasable()) { continue; }
-            var _snap = mp_ql_snap();
-            ARI.give_item(_li, floor(_n));
-            mp_ql_mark(_snap);
+            var _fit = _copy ? min(_n, ARI.inventory.room_for_item(_li)) : _n;
+            if (_fit > 0) {
+                var _snap = mp_ql_snap();
+                ARI.give_item(_li, _fit);
+                mp_ql_mark(_snap);
+            }
+            if (_fit < _n) {
+                var _rest = List();
+                for (var _r = _fit; _r < _n; _r++) { _rest.push(deserialize_live_item(_e.it)); }
+                mp_copy_lay(_rest);
+            }
             _got++;
         } catch (_e2) { mp_prog_err("ql_item", _e2); }
     }
-    if (_got > 0) {
-        mp_probe("ql_got", _got);
-        if (ANCHOR.get_menu(Menu.InfoToasts) != undefined) {
-            create_notification(ANCHOR.wrap_for_local(mt_tr("quest_loot", [string(_ev[$ "from"] ?? "")])));
-            global.mp_ql_toast_t = get_timer();
-        }
-    }
+    if (_got > 0) { mp_probe("ql_got", _got); }
+    return _got;
+}
+
+function mp_ql_notice(_from) {
+    if (ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
+    create_notification(ANCHOR.wrap_for_local(mt_tr("quest_loot", [_from])));
+    global.mp_ql_toast_t = get_timer();
 }
 
 function mp_prog_on_tib(_ev) {
@@ -1270,18 +1347,24 @@ function mp_prog_ftrap_bait_rarity(_item) {
     return "";
 }
 
-function mp_prog_ftrap_refund(_pending) {
+// _left: inside a copy that replaced her room (as mp_items_award_apply), so what her full bag cannot take lies on the new ground.
+function mp_prog_ftrap_refund(_pending, _left = false) {
     if (!is_struct(_pending) || _pending[$ "item"] == undefined) { return; }
-    var _left = ARI.inventory.add(_pending.item, 1);
-    if (_left > 0) { drop_item(_pending.item, obj_ari.x, obj_ari.y); }
+    if (ARI.inventory.add(_pending.item, 1) > 0) {
+        if (_left) {
+            var _rest = List();
+            _rest.push(_pending.item);
+            mp_copy_lay(_rest);
+        } else { drop_item(_pending.item, obj_ari.x, obj_ari.y); }
+    }
     _pending.item = undefined;
 }
 
 // Her ask ends without an answer (MpClaims.gml: the host's session changed, his list with the answer is gone): the reserved bait comes
 // back, a late "ftra" finds no ask with its q and changes nothing.
-function mp_prog_ftrap_end() {
+function mp_prog_ftrap_end(_left = false) {
     if (!is_struct(global.mp_ftrap_pending) || !instance_exists(obj_ari)) { return; } // no player to give the bait to: next frame
-    mp_prog_ftrap_refund(global.mp_ftrap_pending);
+    mp_prog_ftrap_refund(global.mp_ftrap_pending, _left);
     global.mp_ftrap_pending = undefined;
 }
 
@@ -1292,7 +1375,7 @@ function mp_prog_ftrap_callback() {
         && global.mp_partner[$ "whost"] == true && !mp_local_only()) {
         var _sid = global.mp_ev_session;
         var _seq = global.mp_ev_seq + 1;
-        global.mp_ftrap_pending = { sid: _sid, q: _seq, at: current_time(), a: "open" };
+        global.mp_ftrap_pending = { sid: _sid, q: _seq, at: current_time(), a: "open", f: method({}, self[$ "__mt_ftrap_original"]) }; // f: the roll outlives the trap's room
         mp_emit_event({ k: "ftrq", a: "open", sid: _sid, q: _seq });
         mp_prog_ftrap_toast("fish_trap_wait");
         return;
@@ -1410,35 +1493,36 @@ function mp_prog_ftrap_request(_ev, _pid) {
 
 // Joiner, after a world copy (MpWorld.gml): her open ask settles by the host's kept answer; without one it comes back when it can never
 // reach him (her list was reset, he has seen up to it, or it was cut from her list); else it is still on its way and she waits.
-function mp_prog_ftrap_copy(_done, _ja, _jsess) {
+function mp_prog_ftrap_copy(_done, _ja, _jsess, _left = false) {
     var _p = global.mp_ftrap_pending;
     if (!is_struct(_p)) { return; }
     var _d = is_struct(_done) ? _done[$ string(_p.sid) + "." + string(_p.q)] : undefined;
-    if (is_struct(_d) && typeof(_d[$ "ok"]) == "bool") { global.mp_ftrap_pending = undefined; mp_prog_ftrap_resolve(_p, _d); return; }
+    if (is_struct(_d) && typeof(_d[$ "ok"]) == "bool") { global.mp_ftrap_pending = undefined; mp_prog_ftrap_resolve(_p, _d, _left); return; }
     var _in = false;
     for (var _i = 0; _i < array_length(global.mp_ev_queue); _i++) {
         if (global.mp_ev_queue[_i].s == _p.q && global.mp_ev_queue[_i][$ "k"] == "ftrq") { _in = true; break; }
     }
-    if (_p.sid != global.mp_ev_session || (_jsess == _p.sid && is_real(_ja) && _ja >= _p.q) || !_in) { mp_prog_ftrap_end(); }
+    if (_p.sid != global.mp_ev_session || (_jsess == _p.sid && is_real(_ja) && _ja >= _p.q) || !_in) { mp_prog_ftrap_end(_left); }
 }
 
-// Her side of a granted opening: the trap's own callback with the host's rarity, so the catch drops at her feet.
-function mp_prog_ftrap_open_local(_r) {
-    var _trap = instance_find(obj_fish_trap, 0);
-    if (_trap == undefined || _trap[$ "interactions"] == undefined) { return false; }
-    var _interactions = _trap.interactions;
-    for (var _i = 0; _i < _interactions.count(); _i++) {
-        var _interaction = _interactions.get(_i);
-        if (_interaction[$ "local_key"] != "misc_local/open" || _interaction[$ "__mt_ftrap_original"] == undefined) { continue; }
-        FISH_TRAP_RARITY = _r;
-        FISH_TRAP_TIMESTAMP = CALENDAR.time - days(1);
-        try { _interaction.__mt_ftrap_original(); } catch (_e) { mp_prog_err("ftrap_open_local", _e); }
-        FISH_TRAP_RARITY = undefined;
-        FISH_TRAP_TIMESTAMP = undefined;
-        mp_progress_state().ftrap = mp_prog_ftrap_sig(undefined, undefined); // the host cleared it already: nothing to send back
-        return true;
+// Her side of a granted opening: the trap's own callback (_roll, kept with her ask: it reads no trap, and she may have left the beach) with the
+// host's rarity, so the catch drops at her feet. _left as in mp_prog_ftrap_refund: from there into the bag, or it is gone with the room.
+function mp_prog_ftrap_open_local(_r, _roll, _left) {
+    var _s = mp_ql_snap();
+    FISH_TRAP_RARITY = _r;
+    FISH_TRAP_TIMESTAMP = CALENDAR.time - days(1);
+    try { _roll(); } catch (_e) { mp_prog_err("ftrap_open_local", _e); }
+    FISH_TRAP_RARITY = undefined;
+    FISH_TRAP_TIMESTAMP = undefined;
+    mp_progress_state().ftrap = mp_prog_ftrap_sig(undefined, undefined); // the host cleared it already: nothing to send back
+    if (!_left) { return; }
+    with obj_item {
+        if (_s[$ string(self.id)] == undefined) {
+            var _it = self.items.first(); // the trap drops each item alone
+            if (ARI.inventory.room_for_item(_it) > 0) { ARI.give_item(_it, 1); } else { mp_copy_lay(self.items); }
+            instance_destroy();
+        }
     }
-    return false;
 }
 
 function mp_prog_ftrap_answer(_ev, _pid) {
@@ -1452,14 +1536,12 @@ function mp_prog_ftrap_answer(_ev, _pid) {
 }
 
 // Her ask settled by the host's answer (_ev: a, ok, r): bait used or back, an opening rolls its catch here.
-function mp_prog_ftrap_resolve(_pending, _ev) {
+function mp_prog_ftrap_resolve(_pending, _ev, _left = false) {
     if (_pending.a == "bait") {
-        if (!_ev.ok) { mp_prog_ftrap_refund(_pending); }
+        if (!_ev.ok) { mp_prog_ftrap_refund(_pending, _left); }
         else { _pending.item = undefined; TANGO.play("SoundEffects/Tools/SaplingPlant"); }
     }
-    if (_pending.a == "open" && _ev.ok && array_contains(["common", "uncommon", "rare"], _ev[$ "r"]) && !mp_prog_ftrap_open_local(_ev.r)) { // any other rarity ends in the trap's impossible()
-        mmapi_log_warn(MT_MOD, "[mt] fish trap: granted, but the trap is not here any more; catch lost");
-    }
+    if (_pending.a == "open" && _ev.ok && array_contains(["common", "uncommon", "rare"], _ev[$ "r"])) { mp_prog_ftrap_open_local(_ev.r, _pending.f, _left); } // any other rarity ends in the trap's impossible()
     var _toast = _pending.a == "bait" ? (_ev.ok ? "fish_trap_baited" : "fish_trap_not_ready")
         : (_ev.ok ? "fish_trap_done" : "fish_trap_not_ready");
     mp_prog_ftrap_toast(_toast);
@@ -2226,6 +2308,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.tib = {};
         _st.tibb = {};
         _st.qc = {};   // her counters may have come with the copy: the next poll only sets the base
+        _st.qcut = _st.qown; // for mp_owed_copy, when the new ground is there
         _st.qown = {};
         _st.fscan = undefined; // a scan under way compares with the old world
         _st.facts = mp_prog_fact_sigs().sigs;
@@ -2302,6 +2385,7 @@ function mp_progress_tick() {
     mp_hook_install(); // per object instance, see MpHooks.gml
     mp_prog_ftrap_install();
     mp_mreq_install();
+    mp_chest_throw_install();
     mp_job_done("p_install", _tp);
     if (mp_is_host()) { _st.ready = true; }
     if (!_st.ready) {

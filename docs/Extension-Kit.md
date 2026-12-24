@@ -8,7 +8,7 @@ The Extension Kit is a set of tools to build your own content for Mistria Togeth
 
 The result is an **extension package**: one `.zip` with data only. Both players install the same package and play it together.
 
-> **Status: Partly.** The kit is experimental and was made for the older 5.5. It is **not part of the 1.0 beta**, there is **no download** for it at the moment, and it has not been checked with beta13. This page shows what the kit is and how it works, not what you can do today.
+> **Status: Partly.** The kit is experimental and was made for the older 5.5. It is **not part of the 1.0 beta**, there is **no download** for it at the moment, and it has not been checked with beta14. This page shows what the kit is and how it works, not what you can do today.
 >
 > The kit's tools, messages and full guide are **in German**. Labels in the game are English.
 

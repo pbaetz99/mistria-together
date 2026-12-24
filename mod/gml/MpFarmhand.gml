@@ -77,7 +77,7 @@ function mt_fh_rules(_sec) {
         case "id":    return { name: "name", birthday: "num", pronouns: "pron" };
         case "look":  return { presets: "presets", preset_index_selected: "num" };
         case "core":  return { stats: "stats" };
-        case "inv":   return { inventory: "bag", armor: "armor", priv: "inv", gift: "num" }; // priv: her stacks on the ground, gift: day of the partner's last daily gift
+        case "inv":   return { inventory: "bag", armor: "armor", priv: "inv", gift: "num", owed: "num", qown: "slist" }; // priv: her stacks on the ground, gift: day of the partner's last daily gift, owed, qown: the quest rewards she has (MpOwed.gml)
         case "mail":  return { inbox: "mail" };
         case "day":   return {
             ate_soup: "any", world_fountains: "names:location", used_wishing_well: "any", festival_date_partner: "opt:npc",
@@ -1034,7 +1034,7 @@ function mt_fh_read_section(_sn) {
             struct_remove(_st, "renown"); // shared (number sync "r")
             return { stats: _st };
         }
-        case "inv":   return { inventory: ARI.inventory.serialize(), armor: ARI.armor.serialize(), priv: mt_priv_read(), gift: mp_gift_day() };
+        case "inv":   return { inventory: ARI.inventory.serialize(), armor: ARI.armor.serialize(), priv: mt_priv_read(), gift: mp_gift_day(), owed: mp_owed_note(), qown: mp_owed_own() };
         case "mail":  return { inbox: ARI.inbox.serialize() };
         case "home":  return { last_bed_used: opt_and_then(ARI.last_bed_used, function(v) {
                                    return { location_id: location_id_to_string(v.location_id), ni: v.ni };
@@ -1183,6 +1183,8 @@ function mt_fh_apply_section(_sn, _d) {
             mt_fh_touch(ARI.inventory);   // deserialize does not bump slot.updates, and the hotbar and armor menus only redraw on that
             mt_fh_touch(ARI.armor);
             if (_d[$ "gift"] != undefined) { T2R.write("mt_given_daily", max(0, _d.gift)); } // with the bag: the gift and its note come from one save (MpPartner.gml)
+            T2R.write("mt_given_quests", max(0, _d[$ "owed"] ?? 0)); // the same for quest rewards; none in a figure from before them (MpOwed.gml)
+            global.mp_owed_own = _d[$ "qown"] ?? [];
             break;
         case "mail":
             ARI.inbox.contents.clear();
@@ -1457,9 +1459,10 @@ function mt_fh_read_file(_path) {
             if (!is_string(_e.keys[_k]) || string_length(_e.keys[_k]) > MT_FH_STR_MAX) { return undefined; }
             array_push(_keys, _e.keys[_k]);
         }
+        var _ow = mt_owed_read(_e);
         array_push(_figs, { keys: _keys, name: is_string(_e[$ "name"]) ? _e.name : "", rev: mt_fh_isnum(_e[$ "rev"]) ? _e.rev : 1,
                             cal: mt_fh_isnum(_e[$ "cal"]) ? _e.cal : 0, gv: is_string(_e[$ "gv"]) ? _e.gv : "", mv: is_string(_e[$ "mv"]) ? _e.mv : "",
-                            sec: _e.sec });
+                            sec: _e.sec, on: _ow.on, os: _ow.on, owed: _ow.owed });
     }
     _d.figs = _figs;
     return _d;
@@ -1640,7 +1643,7 @@ function mt_fh_mig_write() {
     var _dir = mmapi_mod_data_dir(MT_MOD) + "/saves";
     if (!directory_exists(_dir)) { directory_create(_dir); }
     var _tmp = mt_fh_file(_path, 2);
-    save_json_file(_tmp, { ver: MT_FH_VER, fp: _fp, figs: mt_fh_store() });
+    save_json_file(_tmp, { ver: MT_FH_VER, fp: _fp, figs: mt_owed_saved_figs() });
     if (mt_fh_read_file(_tmp) == undefined) { return false; } // never give up the main file for a tmp file that does not read
     if (file_exists(_main)) { file_delete(_main); } // a crash here leaves the tmp file, which the next load reads first (mt_fh_load_all)
     file_rename(_tmp, _main);
@@ -1664,6 +1667,8 @@ function mt_fh_reset() {
     global.mp_fht_ask = undefined;     // the host's question and its answers belong to this save (MpFarmhandTitle.gml)
     global.mp_fht_said_new = {};
     global.mp_fht_said = {};
+    global.mp_ql_seen = undefined;     // quest rewards had in that world (MpProgress.gml mp_ql_key)
+    global.mp_owed_own = [];           // MpOwed.gml
     mt_fh_timed_clear();
     mt_fhn_reset(); // which save her morning figure belongs to (MpFarmhandNet.gml)
 }
@@ -1676,6 +1681,7 @@ function mt_fh_on_saving(_ctx) {
         if (global[$ "mp_fh_cands"] != undefined) { mt_fh_settle(); } // a save on the very first frame must not replace the file with an empty store
         var _t = get_timer();
         mt_fh_write(_ctx.save_path, mt_fh_store());
+        mt_owed_saved();
         global.mp_fh_fp0 = mt_fh_fingerprint(); // the world as last written: mt_fh_mig_write stamps the file of this save with it
         global.mp_fh_last_write_us = get_timer() - _t;
     } catch (_e) {
@@ -1784,7 +1790,7 @@ function mt_fh_snapshot_part() {
         var _p = global[$ "mp_partner"] ?? global[$ "mp_title_peer"]; // on the title she says who she is with a title state (MpFarmhandTitle.gml)
         var _stt = global[$ "mp_fh_state"] ?? { state: "none", stale: false, gen: -1 };
         // A New Game has no save path yet: the farm is the save it will be written to (SerdeUtils.gml exact_save_path).
-        _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? exact_save_path(Game.unique_identifier, false)), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false };
+        _part = { farm: mmapi_modsave_prefix(Game.last_serde_path ?? exact_save_path(Game.unique_identifier, false)), ep: mt_fh_epoch(), state: _stt.state, stale: _stt.stale, seen: false, on: mt_owed_top("on") };
         if (_part.state == "none" && global[$ "mp_fh_loaded"] != true) { _part.state = "new"; } // a fresh farm: nothing of hers to carry over
         var _cid = is_struct(_p) ? _p[$ "player_id"] : undefined;
         // The key read fresh: the status poll may still hold the partner before her (AP-06 review M1); unreadable = nobody bound.
@@ -1812,6 +1818,8 @@ function mt_fh_snapshot_part() {
                     }
                     if (array_length(_chk.warns) > 0) { mt_fht_once("fh_warn_host"); }
                     _part.state = "known";
+                    mt_owed_trim(_en);
+                    _part.owed = _en.owed; // MpOwed.gml
                     _part.fig = _en.sec;
                     _part.cal = _en[$ "cal"]; // her day, for the rest rule (MpFarmhandTitle.gml)
                     _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)
@@ -1854,6 +1862,8 @@ function mt_fh_snapshot_apply(_snap) {
     if (is_string(_p[$ "farm"]) && _p.farm != "" && string_length(_p.farm) <= MT_FH_STR_MAX) { global.mp_fht_temp = { farm: _p.farm }; } // her save is now a visit
     if (_p[$ "state"] != "known") { // the host holds none: hers is the first
         if (T2R.read("mt_given_drops") == true) { T2R.write("mt_given_drops", false); } // notes of another farm (mp_scene_drops_settle)
+        T2R.write("mt_given_quests", mt_fh_isnum(_p[$ "on"]) ? _p.on : 0); // the farm's past is not hers
+        global.mp_owed_own = [];
         mt_fhn_on_epoch(_p);
         return undefined;
     }

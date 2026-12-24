@@ -6,7 +6,7 @@
 
 # Playing together
 
-For the 1.0 beta (1.0.0-beta13). New here? [Install](Installation.md) it on both PCs first.
+For the 1.0 beta (1.0.0-beta14). New here? [Install](Installation.md) it on both PCs first.
 
 On this page: [Host and joining player](#host-and-joining-player) · [Start a session](#start-a-session) · [Invite over Steam](#invite-over-steam) · [Join with a code](#join-with-a-code) · [Join by address](#join-by-address-home-network-or-vpn) · [Keys](#keys) · [Sleeping](#sleeping-and-waking-up) · [Story scenes](#story-scenes) · [Lost connection](#when-the-connection-drops) · [Closing the farm](#closing-the-farm)
 

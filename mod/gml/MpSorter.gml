@@ -647,7 +647,7 @@ function mt_label_tick() {
 function mt_sorter_tick() {
     mt_sorter_attach();
     mt_sorter_claim_tick();
-    try { mp_chest_lock_tick(); } catch (_le) { show_debug_message("[MT] chest lock failed: " + string(_le)); } // MpChests.gml; must not stop the sort chest
+    try { mp_chest_lock_tick(); mp_chest_throw_tick(); } catch (_le) { show_debug_message("[MT] chest lock failed: " + string(_le)); } // MpChests.gml; must not stop the sort chest
     mt_sortbox_tick(); // after the claim: her "cuse" off goes out before her "csort"
     mt_sortbox_icon_tick();
     mt_sorter_glow_tick();

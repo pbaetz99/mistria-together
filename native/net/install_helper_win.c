@@ -157,6 +157,10 @@ int mp_install_helper_run(int undo, int again, const char *data_dir, const char 
     if (r == MP_OK) {
         ie.upd = u;
         r = mp_install_init(in, &ie);
+        if (mp_update_off_wanted(data_dir)) {   /* after it: an install that was cut off is still finished or put back */
+            mp_update_off(u, 1);
+            u->staged_seq = 0;   /* also when staged.json does not go (held open, read-only): nothing new starts */
+        }
     }
     if (r == MP_OK && undo && !still_pending(upd)) {   /* the game it waited for proved the install (net_proven removed the count) */
         mp_logf(&log, MP_LOG_INFO, "[INSTALL] undo not needed: the install proved itself meanwhile");

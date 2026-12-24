@@ -4,7 +4,7 @@
 
 # Extension Kit: Reference
 
-> **Status: Partly.** Experimental, made for the older 5.5, **not part of the 1.0 beta**, no download at the moment, not checked with beta13. See the [overview](Extension-Kit.md).
+> **Status: Partly.** Experimental, made for the older 5.5, **not part of the 1.0 beta**, no download at the moment, not checked with beta14. See the [overview](Extension-Kit.md).
 
 File, folder and key names are German, exactly as the kit uses them. The full German guide (`ANLEITUNG.md` / `ANLEITUNG.html` in the kit) has every detail and a worked example.
 

@@ -29,10 +29,11 @@
 #endif
 
 #ifndef MP_NET_VERSION
-#define MP_NET_VERSION "1.0.0-beta13"
+#define MP_NET_VERSION "1.0.0-beta14"
 #endif
 #define NET_TICK_MS    10u     /* MP_FILES_POLL_MS: the file channel is looked at this often */
 #define LOCK_RETRY_MS  2000u
+#define OFF_LOOK_MS    1000u   /* the menu's switch "Automatic updates" (updates_want) is looked at this often */
 #define USER_MAX       128u
 
 typedef struct mp_net {
@@ -42,7 +43,7 @@ typedef struct mp_net {
     int stop, done;                        /* under mu */
     plat_named_lock lock[2];
     int locked, lock_told;
-    uint64_t lock_at;
+    uint64_t lock_at, off_at;
     mp_files files;
     mp_ch ch, ch_file, ch_mem;
     struct { mp_file_ch f; mp_mem_ch m; mp_dual_ch d; } chs;   /* S16b: memory by default, the files as fallback (chan_dual.h) */
@@ -163,6 +164,10 @@ static void net_thread(void *arg)
             n->lock_told = !n->locked;
         }
         if (n->locked) {
+            if (n->has_upd && now >= n->off_at) {
+                mp_update_off(&n->upd, mp_update_off_wanted(n->host->data_dir));
+                n->off_at = now + OFF_LOOK_MS;
+            }
             mp_sess_tick(&n->sess, now);
             k = mp_sess_socks(&n->sess, socks, PLAT_WAIT_MAX_SOCKS);
         } else {
@@ -170,6 +175,8 @@ static void net_thread(void *arg)
         }
         (void)plat_udp_wait(socks, k, NET_TICK_MS);
     }
+    if (n->locked && n->has_upd)   /* switched off right before the game ended: the loader looks at staged.json next */
+        mp_update_off(&n->upd, mp_update_off_wanted(n->host->data_dir));
     if (n->locked)   /* never ran: remote.json is the old relay's */
         mp_sess_stop(&n->sess);
     mp_steam_flat_stop();   /* S12b, after the transport: a session it never read is open too (steam_flat.h) */

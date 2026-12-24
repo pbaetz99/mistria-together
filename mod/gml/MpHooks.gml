@@ -159,7 +159,7 @@ function mp_hook_quest_progress() {
     mp_hook_dirty("quests");
     var _its = [], _stage = self.current_stage, _skip = true;
     try {
-        _skip = (mt_role() == "off") || mp_prog_personal_quest(self.quest_name);
+        _skip = (mt_role() == "off" && array_length(mt_fh_store()) == 0) || mp_prog_personal_quest(self.quest_name); // Solo on a farm with a stored figure: she is owed it (MpOwed.gml)
         if (!_skip) { mp_ql_collect(self.quest.tasks.get(_stage).reward_list, _its); }
     } catch (_e) { mp_prog_err("ql_stage", _e); _skip = true; }
     try { if (!_skip) { mp_prog_qown_note(self); } } catch (_e) { mp_prog_err("qown_note", _e); } // one turn-in (MpProgress.gml)
@@ -272,17 +272,27 @@ function mp_hook_wrap_stable(_stable) {
     mp_probe("install_stable");
 }
 
+function mp_hook_install_quests() {
+    if (QUEST_LOG == undefined || QUEST_LOG[$ "__mp_start"] != undefined) { return; }
+    QUEST_LOG.__mp_start = QUEST_LOG.start;
+    QUEST_LOG.start = method(QUEST_LOG, mp_hook_quest_start);
+    QUEST_LOG.__mp_complete = QUEST_LOG.complete;
+    QUEST_LOG.complete = method(QUEST_LOG, mp_hook_quest_complete);
+    mp_hook_sweep_quests();
+    mp_probe("install_quest");
+}
+
+// Every frame (MpBoot.gml): the host plays a shared farm in Solo. Only the quest hooks, only with a figure in the save: what he turns in is owed to her.
+function mp_hook_solo_quests() {
+    try {
+        if (mt_role() == "off" && array_length(mt_fh_store()) > 0) { mp_hook_install_quests(); }
+    } catch (_e) { mp_prog_err("hook_solo", _e); }
+}
+
 // Once per object instance. Called from every progress tick, cheap when everything is wrapped.
 function mp_hook_install() {
     try {
-        if (QUEST_LOG != undefined && QUEST_LOG[$ "__mp_start"] == undefined) {
-            QUEST_LOG.__mp_start = QUEST_LOG.start;
-            QUEST_LOG.start = method(QUEST_LOG, mp_hook_quest_start);
-            QUEST_LOG.__mp_complete = QUEST_LOG.complete;
-            QUEST_LOG.complete = method(QUEST_LOG, mp_hook_quest_complete);
-            mp_hook_sweep_quests();
-            mp_probe("install_quest");
-        }
+        mp_hook_install_quests();
         if (T2R != undefined && T2R[$ "__mp_write"] == undefined) {
             T2R.__mp_write = T2R.write;
             T2R.write = method(T2R, mp_hook_t2_write);

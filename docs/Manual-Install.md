@@ -2,7 +2,7 @@
 
 # Install, update and remove by hand
 
-For version **1.0.0-beta13**. This page does without the installer script what the script does for you.
+For version **1.0.0-beta14**. This page does without the installer script what the script does for you.
 
 > [!WARNING]
 > **This mod runs code on your computer.** Mistria Together is not just game data. Its loader and network part are native programs that run inside the game with the same rights as your user account, and they connect to the internet. Use it with care and at your own risk.
@@ -42,15 +42,15 @@ Two small text files belong to it:
 
 | File | Content | What it is for |
 |---|---|---|
-| `current`, next to the network part | the version, for example `1.0.0-beta13` | tells the loader which network part to load |
-| `channel`, in `FieldsOfMistria/momi_mp` | `beta 1.0.0-beta13` | tells the updater that you play the beta |
+| `current`, next to the network part | the version, for example `1.0.0-beta14` | tells the loader which network part to load |
+| `channel`, in `FieldsOfMistria/momi_mp` | `beta 1.0.0-beta14` | tells the updater that you play the beta |
 
 The mod installer (MOMI) builds the mod into the game's `assets.zip`. It keeps the untouched file next to it as `assets.bak.zip`.
 
 ## Before you start
 
 - Start Fields of Mistria once through Steam, then **close it**.
-- Let Steam finish updates of the game. Beta13 is made for game 1.0.9.
+- Let Steam finish updates of the game. Beta14 is made for game 1.0.9.
 - Both players do this, with the **same version** of the mod.
 - You need about 2 GB of free disk space.
 
@@ -151,7 +151,7 @@ Use **PowerShell**: press the Windows key, type `PowerShell`, press Enter. No ad
     Select-String "$app\momi-log.txt" -Pattern "Guessed Location", "compile gate: OK", "Installing Multiplayer", "mod\(s\) installed"
     ```
 
-    **Four lines must be there:** `Guessed Location:` with **your** game folder, `compile gate: OK`, `Installing Multiplayer 1.0.0-beta13 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
+    **Four lines must be there:** `Guessed Location:` with **your** game folder, `compile gate: OK`, `Installing Multiplayer 1.0.0-beta14 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
 
 15. Keep the game's original Steam file. **Do this only if step 7 said `True`.**
 
@@ -310,7 +310,7 @@ You need `curl` and `unzip`. Use one terminal window for all steps; the short na
     grep -E "compile gate: OK|Installing Multiplayer|mod\(s\) installed" "$APP/momi-log.txt"
     ```
 
-    **Three lines must be there:** `compile gate: OK`, `Installing Multiplayer 1.0.0-beta13 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
+    **Three lines must be there:** `compile gate: OK`, `Installing Multiplayer 1.0.0-beta14 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
 
 16. Copy the loader.
 
@@ -350,7 +350,7 @@ If you also want the read-only log window that the script switches on, make an e
 
 ## Check that it worked
 
-1. The title screen shows **v1.0.0-beta13** and a **Co-op** button. Then the mod is in.
+1. The title screen shows **v1.0.0-beta14** and a **Co-op** button. Then the mod is in.
 2. With the game still open, look at the loader's state.
 
    Windows:
@@ -365,7 +365,7 @@ If you also want the read-only log window that the script switches on, make an e
    cat ~/.local/share/FieldsOfMistria/momi_mp/shim_state
    ```
 
-3. It should contain `net=up` and `netv=1.0.0-beta13`. Then the loader and the network part work.
+3. It should contain `net=up` and `netv=1.0.0-beta14`. Then the loader and the network part work.
 
 | You see | Meaning |
 |---|---|
@@ -398,71 +398,29 @@ Or use the script: it can update an installation made by hand.
 
 ## Turn automatic updates off
 
-**Beta13 has no switch for this.** A switch in *Settings > Co-op* is being built and is planned for the next beta.
-
-Until then there is a simple trick. The updater keeps its downloads in a folder called `incoming`. If a **file** with that name is there instead, the updater cannot start: it does not ask GitHub and downloads nothing. Everything else keeps working.
-
-> We tested this with the released loader and network part of beta13 on Linux, in a small test program instead of the real game. The same update code was tested in a Windows test program under Wine, not on a real Windows PC. It is a workaround, not a feature: a later version may ignore it. Once you have a beta with the switch, delete the file and use the switch.
+In the game: *Settings > Co-op > Automatic updates*. This works on the title screen too. The switch is new in beta14.
 
 **Before you do this:** both players always need the **same version**. If one PC updates and the other does not, you cannot play together until both match again. So do this on **both PCs**, and update both [by hand](#update-by-hand) at the same time.
 
-### Windows
+You can also set it without starting the game. The switch is a small text file called `updates_want`; the word `off` in it turns updates off. Close the game first, then:
 
-1. Close the game and open PowerShell. Wait at least a minute, then run this. Go on only when it prints nothing. (An update may still be installing, and two programs must not write the game's `assets.zip` at the same time.)
+**Windows** (PowerShell)
 
-   ```powershell
-   Get-Process ModsOfMistriaInstaller-cli -ErrorAction SilentlyContinue
-   ```
+```powershell
+Set-Content -NoNewline -Encoding ascii "$env:LOCALAPPDATA\FieldsOfMistria\momi_mp\updates_want" "off"
+```
 
-   Was the PC switched off, or did the game crash, during an update? Then start the game once, close it, and wait as above before you go on. Otherwise the repair that the next start needs is lost when you delete `staged.json` in step 3.
-2. Make the update folder.
+**Linux** (with Steam as a Flatpak, put `~/.var/app/com.valvesoftware.Steam/` in place of `~/`)
 
-   ```powershell
-   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\FieldsOfMistria\momi_mp\update"
-   ```
+```bash
+printf 'off\n' > ~/.local/share/FieldsOfMistria/momi_mp/updates_want
+```
 
-3. Remove an update that is already waiting. (Nothing happens if there is none.)
+- **Updates on again:** use the switch in the game, or delete the file.
+- **Check it:** start the game, wait a minute, then open `shim.log` in the folder `FieldsOfMistria/momi_mp`. It says that updates are switched off.
+- **Did you use the old trick from beta13?** Then delete the **file** called `incoming` in `momi_mp/update`, and use the switch. While that file is there, no update can download.
 
-   ```powershell
-   $mp = "$env:LOCALAPPDATA\FieldsOfMistria\momi_mp"; Remove-Item "$mp\mp_update.json", "$mp\update\staged.json", "$mp\update\incoming" -Recurse -Force -ErrorAction SilentlyContinue
-   ```
-
-4. Put the file there.
-
-   ```powershell
-   New-Item -ItemType File "$env:LOCALAPPDATA\FieldsOfMistria\momi_mp\update\incoming"
-   ```
-
-### Linux
-
-With Steam as a Flatpak, put `~/.var/app/com.valvesoftware.Steam/` in place of `~/` in these commands.
-
-1. Close the game.
-2. Make the update folder.
-
-   ```bash
-   mkdir -p ~/.local/share/FieldsOfMistria/momi_mp/update
-   ```
-
-3. Remove an update that is already waiting. (Nothing happens if there is none.)
-
-   ```bash
-   cd ~/.local/share/FieldsOfMistria/momi_mp && rm -rf mp_update.json update/staged.json update/incoming
-   ```
-
-4. Put the file there.
-
-   ```bash
-   touch ~/.local/share/FieldsOfMistria/momi_mp/update/incoming
-   ```
-
-### Check it, and switch updates on again
-
-- **Check:** start the game, wait a minute, then open `shim.log` in the folder `FieldsOfMistria/momi_mp`. After the newest `Net part … started` line there must be **no** line with `[UPDATE]`.
-- **Updates on again:** close the game and delete the file `incoming`. The next start looks for updates as before.
-- The file stays when you update by hand, so updates stay off.
-
-What does **not** work: deleting the `channel` file does not switch updates off, it only makes the updater look in another place.
+We tested the switch in the game on Linux. On Windows it was only checked by automatic tests, not on a real PC.
 
 ## Remove everything
 

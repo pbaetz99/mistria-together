@@ -791,10 +791,11 @@ function mp_world_apply(snapshot) {
     var _ja = snapshot[$ "joiner_ack"];
     if snapshot[$ "joiner_sess"] != global.mp_ev_session || !is_real(_ja) { _ja = 0; }
     mp_world_replay_own(_ja);
-    try { mp_cgive_copy(snapshot[$ "cgv"]); } catch (_ce) { show_debug_message("[MT] chest settlements failed: " + string(_ce)); }
-    try { mp_items_award_apply(snapshot[$ "iaw"]); } catch (_ae) { show_debug_message("[MT] awarded stacks failed: " + string(_ae)); }
+    try { mp_cgive_copy(snapshot[$ "cgv"], true); } catch (_ce) { show_debug_message("[MT] chest settlements failed: " + string(_ce)); }
+    try { mp_items_award_apply(snapshot[$ "iaw"], true); } catch (_ae) { show_debug_message("[MT] awarded stacks failed: " + string(_ae)); }
     try { mp_scene_drops_settle(snapshot[$ "scene_history"], snapshot[$ "farmhand"]); } catch (_de) { mp_prog_err("scene_owed", _de); }
-    try { mp_prog_ftrap_copy(snapshot[$ "ftd"], _ja, snapshot[$ "joiner_sess"]); } catch (_fe) { show_debug_message("[MT] fish trap ask failed: " + string(_fe)); }
+    try { mp_owed_copy(snapshot, _fig); } catch (_oe) { mp_prog_err("owed_copy", _oe); } // quest rewards from while she was away (MpOwed.gml)
+    try { mp_prog_ftrap_copy(snapshot[$ "ftd"], _ja, snapshot[$ "joiner_sess"], true); } catch (_fe) { show_debug_message("[MT] fish trap ask failed: " + string(_fe)); }
     // Host events applied to the old world after the snapshot was built are replayed from the host's queue.
     var _hp = snapshot[$ "host_pid"];
     if _hp != undefined && snapshot[$ "ev_seq"] != undefined

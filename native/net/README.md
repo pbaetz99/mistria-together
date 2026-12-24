@@ -48,6 +48,13 @@ the session drops packets of kind 4 and `upd_offer/get/gone`; the wire format in
   (`update.h`). The channel is in the signed manifest (`"channel"`, missing = stable); a bundle of the other channel is never taken,
   not even in the install. `seq` counts per channel (`installed.json` and `staged.json` carry the channel; if missing, it is stable). The
   channel comes from `momi_mp/channel_want` (switch in the mod menu), otherwise from the marker `momi_mp/channel` of the beta scripts, otherwise stable.
+- Switch "Automatic updates" (`momi_mp/updates_want`, written by the mod menu, `off` or `on`; blanks around it do not
+  matter, at most 256 bytes, missing, empty or damaged = on; the mod reads it by the same rule), looked at every second
+  and once more when the game ends (`mp_update_off`): off means no check, a running download is cut and `staged.json` with its folder goes, so
+  the loaders find nothing to install. While a cut-off Windows install is not put back yet, or a done one lacks its last steps (`install.json`),
+  `staged.json` stays: the loader starts the helper for it, which puts the backup back or finishes and, with updates off, installs nothing
+  new. On Linux `mpnet_verify_staged`, which the loader asks before an install, looks at the switch too: a file written by hand while the
+  game is closed, or a game killed right after the click, stops an update that is already staged.
 - Flow: fetch `offer.mmph` (only the signed head), check signature, channel, `seq` above the floor, version newer than the running one
   (`mp_update_ver_newer`, rule of `mt_ver_newer`), at most three failed attempts per head, space; then `bundle.mmpu` with exactly the
   announced length, whose head must match the offer's head byte for byte; then scan and storage in the net thread as before.
