@@ -10,11 +10,13 @@ What does not work yet, or only partly, in **1.0.0-beta15**. *In work* means: a 
 
 ## Items can get lost or doubled
 
-Most of these need a lost connection. **If "Reconnecting..." shows, keep your things in your bag, and leave buildings and quests alone until your partner is back.** That avoids nearly all of them.
+Many of these need a lost connection. **If "Reconnecting..." shows, keep your things in your bag, and leave buildings and quests alone until your partner is back.** That avoids those.
 
 | Problem | What you can do | Fix |
 |---|---|---|
 | Items that only the joining player can see on the farm (dropped because the bag was full, for example) are gone after the night from Sunday to Monday. | Pick them up before you sleep. | In work for the next beta |
+| You both press Buy at the same moment and the shared gold is only enough for one: both of you get the goods. The missing gold is taken from what the joining player earns later, without a message. | Buy one after the other when gold is short. | In work for the next beta |
+| You both donate the same new item to the museum at the same moment: both pieces are used up, but it counts once. | Donate one after the other. | In work for the next beta |
 | You both build on the same spot while disconnected: the host's building stays. The joining player gets the blueprint, the material and what was stored inside back, but not the animals, furniture and chests. | Build while you are connected. | None planned |
 | You both clear the same dig site, rock or barrel while disconnected: the items can come twice. A monster you both kill then counts twice for a quest. | Nothing to do. We chose doubled over lost. | None planned for the next beta |
 | You buy a house upgrade or a farm expansion: the recipe scroll and the part lie on the ground, and your partner can take them. If you both buy the expansion at once, there is only one scroll. | Pick them up right away. | None yet |
@@ -37,6 +39,7 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | Fix |
 |---|---|
+| Harvest festival: if you both ask a villager to dance at the same moment, the wrong partner can appear in the dance. The hearts go to the right villager. | In work for the next beta |
 | A long invite code runs over the edge of its row in *Settings > Co-op*. | In work for the next beta |
 | After a farm copy, the joining player can still see a wish on a machine that is already filled. It goes away with the next copy. | In work for the next beta |
 | In the second part of breaking the ruins seal, the second figure stands right behind the other player. | None planned for the next beta |
@@ -51,7 +54,7 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Feature | What is missing |
 |---|---|
-| Festivals | Contests and the animal show work. Joining late on a festival day worked in most tries, but once it ended on the title screen. The stands and the dance were not played with two players. |
+| Festivals | Contests and the animal show work. Joining late on a festival day worked in all 8 tries in our last test, but once before it ended on the title screen. The stand at the harvest festival was not played with two players. |
 | Mines | The arena, mimics, altars and bombs were played with two players in our lab. If you both hit a monster, the player it follows gets the credit. Long stays without a connection were not tried. |
 | Dates with villagers | The date scenes ran in our lab. The invitation, the reward and the photos were not checked. |
 | Museum | The reward for a full set goes to both. The partner's part was seen on an older version and not checked again since. |
