@@ -24,6 +24,8 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | What you can do | Fix |
 |---|---|---|
+| **The host's game closes** when the joining player crafts something that takes time (cooking, for example) while the host is watching a scene with a villager. The day is lost. The other way round is probably affected too. | Do not craft or cook while your partner is in a scene. | In work for the next beta |
+| In the mine, a mimic that was fed or woken can stay standing for one of you. In a fight room it can keep the ladder closed. | The joining player leaves the floor; the ladder then opens for the host. | In work for the next beta |
 | The joining player picks another floor in the mine elevator: the same floor loads again, without a message. | Let the host use the elevator. | In testing |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
