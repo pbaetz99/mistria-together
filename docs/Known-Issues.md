@@ -22,8 +22,12 @@ Most of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 ## Something gets stuck
 
+**Two of these can cost the host a day.** If the host's game hangs, everything since the last save is lost. If the joining player's game hangs, close it and join again; in our lab nothing was lost that way.
+
 | Problem | What you can do | Fix |
 |---|---|---|
+| **Mines:** one of you dies, and at the same moment the other takes the ladder. The game of the player who died hangs. | If your partner is low on health, do not take the ladder. If it hangs, close that game and start it again. | In work for the next beta |
+| **Going to sleep:** only if you are both married to villagers and both couples live in the farmhouse. If the two spouses stand on the same spot, the sleep scene may never end. | We know no safe way around it yet. If it hangs, close that game and start it again. | In work for the next beta |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
 | After about a minute without a connection, the joining player is sent back to the title. | Join again. The farm is kept. | Works as intended |
