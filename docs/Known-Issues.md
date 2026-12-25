@@ -17,6 +17,8 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | Items that only the joining player can see on the farm (dropped because the bag was full, for example) are gone after the night from Sunday to Monday. | Pick them up before you sleep. | In work for the next beta |
 | You both press Buy at the same moment and the shared gold is only enough for one: both of you get the goods. The missing gold is taken from what the joining player earns later, without a message. | Buy one after the other when gold is short. | In work for the next beta |
 | You both donate the same new item to the museum at the same moment: both pieces are used up, but it counts once. | Donate one after the other. | In work for the next beta |
+| You both remove the same building at the same moment: the blueprint, the material and the contents of its chests come twice. | Let one of you do it. | In work for the next beta |
+| At a building site, one of you finishes the building while the other still has the window open and clicks Remove: the finished building is gone and the material is lost. | Close the window before your partner builds. | In work for the next beta |
 | You both build on the same spot while disconnected: the host's building stays. The joining player gets the blueprint, the material and what was stored inside back, but not the animals, furniture and chests. | Build while you are connected. | None planned |
 | You both clear the same dig site, rock or barrel while disconnected: the items can come twice. A monster you both kill then counts twice for a quest. | Nothing to do. We chose doubled over lost. | None planned for the next beta |
 | You buy a house upgrade or a farm expansion: the recipe scroll and the part lie on the ground, and your partner can take them. If you both buy the expansion at once, there is only one scroll. | Pick them up right away. | None yet |
@@ -24,10 +26,11 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 ## Something gets stuck
 
-**Two of these can cost the host a day.** If the host's game hangs, everything since the last save is lost. If the joining player's game hangs, close it and join again; in our lab nothing was lost that way.
+**The first three can cost the host a day.** If the host's game hangs or crashes, everything since the last save can be lost. If it happens to the joining player, start the game and join again; in our lab nothing was lost that way.
 
 | Problem | What you can do | Fix |
 |---|---|---|
+| **Animals and buildings:** one of you has a window open for an animal or building (selling, adopting, daycare, animal page, name plate). If the other sells that animal, takes the last place in the stable or removes the building, the game with the open window crashes at the next click. | Tell each other before you buy, sell or remove. Only one of you at a time. | In work for the next beta |
 | **Mines:** one of you dies, and at the same moment the other takes the ladder. The game of the player who died hangs. | If your partner is low on health, do not take the ladder. If it hangs, close that game and start it again. | In work for the next beta |
 | **Going to sleep:** only if you are both married to villagers and both couples live in the farmhouse. If the two spouses stand on the same spot, the sleep scene may never end. | We know no safe way around it yet. If it hangs, close that game and start it again. | In work for the next beta |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
