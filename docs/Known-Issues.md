@@ -26,7 +26,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 ## Something gets stuck
 
-**The first three can cost the host a day.** If the host's game hangs or crashes, everything since the last save can be lost. If it happens to the joining player, start the game and join again; in our lab nothing was lost that way.
+**The first three can cost the host a day.** If the host's game hangs or crashes, everything since the last save can be lost. If it happens to the joining player, start the game and join again; we saw no loss that way in our lab, but did not count every bag and chest.
 
 | Problem | What you can do | Fix |
 |---|---|---|
