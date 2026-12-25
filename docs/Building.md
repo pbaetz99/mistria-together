@@ -143,7 +143,7 @@ Download the release zip of the same version into the source folder first. Build
    unzip -p Mistria-Together-Beta-Linux.zip '*/shim/libmpshim.so' | sha256sum
    ```
 
-For beta14 we built all four files from a fresh copy of this source (24 December 2026). The two Linux files were identical to the release (built with `LC_ALL=en_US.UTF-8`). The two Windows files were identical too, except for the build time that is stored inside. With other compiler versions the bytes can differ although nothing is wrong. How to compare the Windows files: [native/BUILD.md](../native/BUILD.md#compare-with-a-release).
+For beta15 we built all four files from a fresh copy of this source (25 December 2026). The two Linux files were identical to the release (built with `LC_ALL=en_US.UTF-8`). The two Windows files were identical too, except for the build time that is stored inside. With other compiler versions the bytes can differ although nothing is wrong. How to compare the Windows files: [native/BUILD.md](../native/BUILD.md#compare-with-a-release).
 
 ## What is missing in the public source
 

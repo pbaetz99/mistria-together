@@ -2,7 +2,7 @@
 
 # Saves and backups
 
-For the 1.0 beta (1.0.0-beta14). It is a test version, so make your own copy of the saves folder now and then.
+For the 1.0 beta (1.0.0-beta15). It is a test version, so make your own copy of the saves folder now and then.
 
 ## Whose save is the shared farm?
 

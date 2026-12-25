@@ -2,7 +2,7 @@
 
 # Installation
 
-This installs the 1.0 beta (**1.0.0-beta14**) for **Fields of Mistria 1.0.9**. It takes about 10 minutes per PC. **Both players** install it, and both need the **same version**.
+This installs the 1.0 beta (**1.0.0-beta15**) for **Fields of Mistria 1.0.9**. It takes about 10 minutes per PC. **Both players** install it, and both need the **same version**.
 
 It is the same whether you start fresh, come from an older beta or from 5.5.
 
@@ -38,8 +38,8 @@ You need an internet connection: the installer also downloads our own build of t
 
 1. **Unpack** the whole zip (right-click, *Extract All*). Do not start anything from inside the zip.
 2. **Double-click `Install-Beta.bat`.** If Windows asks whether the file may run, choose *Run anyway*.
-3. The window makes a backup, then installs. Wait for **"Beta 1.0.0-beta14 is on."**, then press a key.
-4. Start the game through Steam. The title shows **v1.0.0-beta14** at the bottom left and a **Co-op** button.
+3. The window makes a backup, then installs. Wait for **"Beta 1.0.0-beta15 is on."**, then press a key.
+4. Start the game through Steam. The title shows **v1.0.0-beta15** at the bottom left and a **Co-op** button.
 
 A log window opens next to the game. It is only for reading. Closing it does not close the game.
 
@@ -57,7 +57,7 @@ If a step fails, the installer puts everything back.
    ```
 
 3. At the end the script prints a **launch option**. In Steam: right-click Fields of Mistria > *Properties* > *General* > *Launch options*, and paste the line. If you had an older beta, it is already there.
-4. Start the game through Steam. The title shows **v1.0.0-beta14** at the bottom left and a **Co-op** button.
+4. Start the game through Steam. The title shows **v1.0.0-beta15** at the bottom left and a **Co-op** button.
 
 If Ptyxis, GNOME Terminal, Konsole or xterm is installed, a terminal with the logs opens next to the game. It is only for reading.
 

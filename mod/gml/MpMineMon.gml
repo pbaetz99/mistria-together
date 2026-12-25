@@ -3,8 +3,8 @@
 // it. The host numbers them per floor and owns them first; one standing clearly closer to her (MT_MON_HYST_PX, at most every
 // MT_MON_HYST_MS) goes to her and back the same way, each hand-over with a new epoch.
 // - "mop" in the state: { t, p: [[mid, monster, x, y, z, state, dir, hp, alpha, ep, flash]], o: [[mid, ep]] } with the rows of the monsters
-//   this side owns; the host's "o" lists the ones he gave her. The other side keeps a copy that only follows the rows (its state machine
-//   stopped, its damage receiver invulnerable).
+//   this side owns; the host's "o" lists the ones he gave her, hers says that list back (the hand-overs she knows
+//   of). The other side keeps a copy that only follows the rows (its state machine stopped, its damage receiver invulnerable).
 // - A hit on a copy goes to the owner as "mhit" (once per swing) with where it came from; the owner deals it through the game
 //   (mmapi_deal_damage, knockback away from that spot, MpMineShot.gml mt_shot_anchor). The copy flashes at once, and with the owner's row.
 // - The owner's monster dies the game's way and says "mdie"; the other side lets its copy die the game's way too (her own loot, essence
@@ -136,8 +136,9 @@ function mt_mon_die(_o) {
 // Game glue --------------------------------------------------------------------------------------------------------------------------
 
 function mt_mon_st() {
-    // own: host, mid -> { o: "h"/"j", ep, t }; n: last mid; dead: mids gone on this floor; out/at: our last list; pt: partner list seen
-    if (global.mt_mon == undefined) { global.mt_mon = { n: 0, own: {}, dead: {}, out: undefined, at: undefined, pt: undefined, live: false }; }
+    // own: host, mid -> { o: "h"/"j", ep, t }; n: last mid; dead: mids gone on this floor; out/at: our last list; pt: partner list seen;
+    // got: joiner, the "o" of the host's list she read last
+    if (global.mt_mon == undefined) { global.mt_mon = { n: 0, own: {}, dead: {}, out: undefined, at: undefined, pt: undefined, got: undefined, live: false }; }
     return global.mt_mon;
 }
 
@@ -278,7 +279,7 @@ function mt_mon_out() {
         }
         if (_w.o == "j") { array_push(_give, [_m.__mt_mid, _w.ep]); } else { array_push(_rows, mt_mon_row(_m, _w.ep)); }
     }
-    var _l = { p: _rows, o: _host ? _give : undefined };
+    var _l = { p: _rows, o: _host ? _give : _c.got };
     if (_c.out == undefined || json_stringify(_l) != json_stringify({ p: _c.out.p, o: _c.out.o })) { _c.out = { t: _now, p: _rows, o: _l.o }; }
     return _c.out;
 }
@@ -323,22 +324,33 @@ function mt_mon_spare_top(_o) {
     _h.fsm = undefined; _h.skip_destroy_logic = true; instance_destroy(_h); _o.homie = undefined;
 }
 
-// A copy the owner no longer lists (it went without a death we heard of) goes quietly; the host still counts her monster's points.
+// A copy the owner no longer lists (it went without a death we heard of) goes quietly; the host still counts her monster's points, but
+// none for a mimic: the game gives none (obj_monster_mimic.gml destroy).
 function mt_mon_drop(_o) {
     if (_o[$ "__mt_pup"] != true || _o[$ "__mt_dying"] == true) { return; }
     _o.skip_destroy_logic = true;
     mt_mon_st().dead[$ string(_o.__mt_mid)] = true;
-    if (mp_is_host()) { DUNGEON_RUNNER.on_monster_destroy(_o.x div 8, _o.y div 8); }
+    if (mp_is_host() && _o.object_index != obj_monster_mimic) { DUNGEON_RUNNER.on_monster_destroy(_o.x div 8, _o.y div 8); }
     instance_destroy(_o);
 }
 
-// Copies of the other side's monsters (_theirs: mid -> true) not in its rows (_seen) for MT_MON_GONE_MS go.
-function mt_mon_gone_tick(_idx, _seen, _theirs, _now) {
+// A new list of the owner's: copies of the other side's monsters (_theirs: mid -> true) not in its rows (_seen) are missing from _now on.
+function mt_mon_gone_mark(_idx, _seen, _theirs, _now) {
     var _ks = struct_get_names(_idx);
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _o = _idx[$ _ks[_i]];
-        if (_o[$ "__mt_pup"] != true || _seen[$ _ks[_i]] != undefined || _theirs[$ _ks[_i]] == undefined) { continue; }
-        if (_o[$ "__mt_gone"] == undefined) { _o.__mt_gone = _now; } else if (_now - _o.__mt_gone > MT_MON_GONE_MS) { mt_mon_drop(_o); }
+        if (_o[$ "__mt_pup"] == true && _seen[$ _ks[_i]] == undefined && _theirs[$ _ks[_i]] != undefined && _o[$ "__mt_gone"] == undefined) { _o.__mt_gone = _now; }
+    }
+}
+
+// Every read, also of the same list again (an owner whose last monster went sends no other one): copies missing for MT_MON_GONE_MS go.
+// What the last list has is never marked, so a stalled link alone takes no monster away.
+function mt_mon_gone_tick(_now) {
+    var _idx = mt_mon_index();
+    var _ks = struct_get_names(_idx);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _o = _idx[$ _ks[_i]];
+        if (_o[$ "__mt_gone"] != undefined && _now - _o.__mt_gone > MT_MON_GONE_MS) { mt_mon_drop(_o); }
     }
 }
 
@@ -348,10 +360,11 @@ function mt_mon_read(_p) {
     var _c = mt_mon_st();
     _c.live = true;
     var _l = _p[$ "mop"];
-    if (!is_struct(_l) || _l[$ "t"] == _c.pt || !is_array(_l[$ "p"])) { return; }
+    if (!is_struct(_l) || !is_array(_l[$ "p"])) { return; }
+    var _now = current_time();
+    if (_l[$ "t"] == _c.pt) { mt_mon_gone_tick(_now); return; }
     _c.pt = _l.t;
     var _idx = mt_mon_index();
-    var _now = current_time();
     var _rows = [];
     for (var _i = 0; _i < min(array_length(_l.p), MT_MON_ROWS_MAX); _i++) { if (mt_mon_row_ok(_l.p[_i], MonsterId.LEN)) { array_push(_rows, _l.p[_i]); } }
     var _seen = {};
@@ -362,13 +375,16 @@ function mt_mon_read(_p) {
             _seen[$ _k] = true;
             mt_mon_target(_idx[$ _k], _rows[_i]);
         }
-        var _hers = {}; // hers by a hand-over older than a round trip
+        var _got = mt_mon_owned_map(_l[$ "o"]);
+        var _hers = {}; // hers by a hand-over she knew of when she made this list: before that its rows cannot have the monster
         var _ok = struct_get_names(_c.own);
-        for (var _i = 0; _i < array_length(_ok); _i++) { var _w = _c.own[$ _ok[_i]]; if (_w.o == "j" && _now - _w.t > 2 * MT_MON_GONE_MS) { _hers[$ _ok[_i]] = true; } }
-        mt_mon_gone_tick(_idx, _seen, _hers, _now);
+        for (var _i = 0; _i < array_length(_ok); _i++) { var _w = _c.own[$ _ok[_i]]; if (_w.o == "j" && _got[$ _ok[_i]] == _w.ep) { _hers[$ _ok[_i]] = true; } }
+        mt_mon_gone_mark(_idx, _seen, _hers, _now);
+        mt_mon_gone_tick(_now);
         return;
     }
     var _mine = mt_mon_owned_map(_l[$ "o"]);
+    _c.got = _l[$ "o"];
     var _ks = struct_get_names(_idx);
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _o = _idx[$ _ks[_i]];
@@ -394,7 +410,8 @@ function mt_mon_read(_p) {
     for (var _i = 0; _i < array_length(_made); _i++) { mt_mon_spare_top(_made[_i]); } // after the whole list: his top may come after his bottom
     var _his = {};
     for (var _i = 0; _i < array_length(_ks); _i++) { if (_mine[$ _ks[_i]] == undefined) { _his[$ _ks[_i]] = true; } }
-    mt_mon_gone_tick(_idx, _seen, _his, _now);
+    mt_mon_gone_mark(_idx, _seen, _his, _now);
+    mt_mon_gone_tick(_now);
 }
 
 // A copy of a mimic was woken or fed here (its stopped machine has a state to go to): it is ours now, the host gives it (mtake) or, as the

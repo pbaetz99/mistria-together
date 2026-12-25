@@ -1,7 +1,7 @@
 // The mine together, phase 1 (AP-14, plan mine-kaefer-fische.md section 2; user decisions E1 descend only together, E2 loot per player).
 // - The run belongs to the host: his state carries "run" (an id per mine visit), "df" (his floor) and "dlv" (impl, room, biome of it).
 //   The joiner follows him: entering the mine she lands on his floor of his run (dungeon.runner_created), and when his floor changes she
-//   jumps there (DungeonRunner.jump_to) with his room for it. Her ladder down asks him ("mdq"): he goes down, she follows.
+//   jumps there (DungeonRunner.jump_to) with his room for it. Her ladder down and her elevator ask him ("mdq"): he goes, she follows.
 // - On a standard floor (and ladder choice) the content is his: her build makes no monsters, she asks "mflq", and his node list "mfl"
 //   replaces the rocks, ores and the like her build rolled; then grid changes go both ways as on the farm ("hit", "gone" with run and f, mt_mine_tag_ev), only the
 //   host rolls the ladder and she gets it from his state ("mlad"). Monsters: MpMineMon.gml.
@@ -335,6 +335,29 @@ function mt_mine_ladder_down_guard(_ctx) {
     return false;
 }
 
+// ui.menu_opened, Menu.Elevator (MpMenu.gml mt_on_menu_opened): the game's button starts a run of her own, and that lands on his floor, the one
+// she stands on (lab 14, 23.12.2026: the same floor again, no message). With the host on her floor it asks him like her ladder.
+function mt_mine_elev_opened(_menu) {
+    if (mp_is_host() || !mt_mine_with()) { return; }
+    var _l = _menu.backplate.children;
+    for (var _i = 0; _i < array_length(_l); _i++) {
+        var _cb = _l[_i].event_callbacks.tap;
+        if (_cb != undefined) { _l[_i].set_tap_callback(mt_mine_elev_tap, [_menu, _cb.func, _cb.arg_array[0], _cb.arg_array[1]], true); }
+    }
+}
+
+// _flr, _cur: the button's floor and the current one as the menu counts them (0: the surface, that is each one's own; 5: floor 4 of the run).
+function mt_mine_elev_tap(_menu, _func, _flr, _cur) {
+    if (_flr == 0 || _flr == _cur || !mt_mine_with()) { _func(_flr, _cur); return; }
+    _menu.close();
+    mp_emit_event({ k: "mdq", el: _flr - 1 });
+}
+
+// Host: a floor the elevator offers him (ElevatorMenu.gml), other than _f, the one he is on.
+function mt_mine_elev_ok(_el, _f) {
+    return mt_mine_floor_ok(_el) && _el != _f && _el <= MAXIMUM_REACHED_DUNGEON_LEVEL && dungeon_level_contains_elevator(_el);
+}
+
 function mt_mine_ladder_open() {
     for (var _i = 0; _i < instance_number(obj_dungeon_ladder_down); _i++) {
         var _l = instance_find(obj_dungeon_ladder_down, _i);
@@ -457,8 +480,16 @@ function mt_mine_on_event(_ev, _pid) {
     }
     if (!mp_is_host() || !mt_mine_ev_here(_ev, _c.run, _f, mt_mine_shared_floor() || (_k == "mdq" && mt_mine_with()))) { return true; }
     if (_k == "mflq") { if (!TAXI.is_traveling()) { mp_emit_event({ k: "mfl", n: mt_mine_nodes() }); } return true; } // she asks again
-    // mdq: her ladder takes both down, if his ladder is open and he is free to go
-    if (TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari) || !mt_mine_ladder_open()) { return true; }
+    // mdq: her ladder takes both down, her elevator (el) takes both to that floor, if he is free to go and his ladder is open or he may go there
+    if (TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari)) { return true; }
+    if (_ev[$ "el"] != undefined) {
+        if (!mt_mine_elev_ok(_ev.el, _f)) { return true; }
+        TANGO.play("SoundEffects/Entrances/ElevatorUse"); // as ElevatorMenu.gml
+        ARI.used_elevator = true;
+        enter_dungeon(_ev.el);
+        return true;
+    }
+    if (!mt_mine_ladder_open()) { return true; }
     TANGO.play("SoundEffects/Entrances/LadderDescend");
     DUNGEON_RUNNER.proceed();
     if (TAXI.is_traveling()) { obj_ari.fsm.change_state(PlayerState.Dummy); } // as par_ladder.gml; not on the last floor (no travel)

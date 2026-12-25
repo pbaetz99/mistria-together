@@ -430,13 +430,16 @@ function mp_hook_craft_guard(_ctx) {
             return false;
         }
     }
-    // Paid from a chest the partner may take from at the same moment: mp_chest_slot_race then takes the results back, not the ingredient.
+    // Paid from a chest the partner may take from at the same moment: mp_chest_slot_give_back then takes the results back, not the ingredient.
+    var _cr = { t: current_time(), res: _ctx.item_id, n: _ctx.quantity, pay: [], es: 0 }; // one for all ingredients of the craft: pay [item id, count per result], es essence per result
     for (var _i = 0; _i < _comps.count(); _i++) {
         var _c = _comps.get(_i);
+        if (_c.type == RecipeComponentType.Essence) { _cr.es = _c.count; }
         if (_c.type != RecipeComponentType.Item) { continue; }
         var _per = get_modified_component_count(_c, _ctx.context, _ctx.item_id);
+        array_push(_cr.pay, [_c.item_id, _per]);
         if ARI.inventory.item_id_quantity(_c.item_id) >= _per * _ctx.quantity { continue; } // paid from the bag, no chest slot changes
-        global.mp_craft_paid[$ string(_c.item_id)] = { t: current_time(), res: _ctx.item_id, n: _ctx.quantity, per: _per };
+        global.mp_craft_paid[$ string(_c.item_id)] = _cr;
     }
     return undefined;
 }

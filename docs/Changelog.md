@@ -8,7 +8,8 @@ What changed in each version, from the player's view. Newest first. Only the new
 
 | Version | Date (2026) | In short |
 |---|---|---|
-| [Next beta](#coming-next-in-testing-not-released) | not released | Mine elevator, building at the same spot |
+| [Next beta](#coming-next-in-testing-not-released) | not released | Three small fixes |
+| [1.0.0-beta15](#100-beta15) | 25 December | No crash while crafting, mine elevator for both |
 | [1.0.0-beta14](#100-beta14) | 24 December | Late rewards, fewer lost items, a switch for updates |
 | [1.0.0-beta13](#100-beta13) | 24 December | Lost connections no longer cost buildings, goods or crops |
 | [1.0.0-beta12](#100-beta12) | 23 December | Weddings on both screens, nothing doubled over the night |
@@ -28,13 +29,27 @@ What changed in each version, from the player's view. Newest first. Only the new
 
 ## Coming next (in testing, not released)
 
-**You cannot get this yet, and it can still change.** So far it was only checked by automatic tests, not in the game.
+**You cannot get this yet, and it can still change.** Work on it has just started.
 
-- When the joining player picks a floor in the mine elevator, both players go there.
-- If you both put different buildings on the same spot while disconnected, the joining player gets the cost of theirs back.
+- Items that only the joining player can see on the farm survive the night from Sunday to Monday.
+- A wish on a machine that is already filled goes away at once.
+- A long invite code stays inside its row in *Settings > Co-op*.
+
+## 1.0.0-beta15
+
+*25 December 2026. No more crash while crafting, better mines.*
+
+- **Crash fixed:** if one of you crafted something that takes time while the other was in a scene with a villager, that game could close and the day was lost. Now the clock waits for the end of the scene.
+- **Mine elevator:** when the joining player picks a floor, both of you go there.
+- **Mine fights:** a mimic or a dead monster no longer stays standing for one of you, so a fight room opens its ladder again. An electric monster shocks your partner too. Kill quests keep the same count after a farm copy.
+- **Building while disconnected:** if you both build on the same spot, the joining player gets the blueprint, the material and what was stored inside back.
+- **Crafting from a chest while the host holds an item from it:** if the craft is undone, the joining player gets all ingredients back.
+- After a restart of the host's game, items from the lost and found and fish trap bait are no longer lost or doubled.
 - A divorce counts at the first try. Before, it could have no effect once.
 - A stack thrown into a chest shows for your partner at once, not up to 10 seconds later.
-- On Windows, an update that was interrupted is finished later.
+- On Windows, an update that was interrupted is finished later (automatic tests only).
+
+**Tested:** two hours with two linked games in our lab, 8 day changes, no differences between the two farms, no crashes. The fixes were played one by one in two more rounds. Not on real PCs.
 
 ## 1.0.0-beta14
 

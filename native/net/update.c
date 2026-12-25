@@ -135,6 +135,8 @@ int64_t mp_update_have_seq(const mp_update *u)
     return f > u->staged_seq ? f : u->staged_seq;
 }
 
+static int install_cut(const mp_update *u);
+
 static void staged_load(mp_update *u)
 {
     char p[PLAT_PATH_MAX], id[MP_UPD_ID_HEX + 2], folder[PLAT_PATH_MAX], version[66];
@@ -149,20 +151,27 @@ static void staged_load(mp_update *u)
         !mp_upd_is_id(id) || mp_json_int(buf, &v[1], 1, MP_BUNDLE_MAX_SEQ, &seq) != MP_OK)
         return;
     /* another channel's bundle (the switch in the menu) is not staged for this one; one this version already runs was installed
-     * by the beta package: either way staged.json goes (its folder goes in the sweep) and so does the "staged" the mod shows */
+     * by the beta package: either way staged.json goes (its folder goes in the sweep) and so does the "staged" the mod shows.
+     * Windows: not when the helper died before the end of its install. This version then runs from net\current already, and
+     * without staged.json the helper never came back to write installed.json and installed.pending (or to roll back). */
     int other = !same_channel(u, buf, &v[2]);
     int has_ver = mp_json_str(buf, &v[3], version, sizeof version) > 0 && strlen(version) < sizeof u->staged_version;
     int done = !other && u->env.running_version && has_ver && !mp_update_ver_newer(version, u->env.running_version);
-    if (other || done) {
+    u->staged_seq = seq;   /* install_cut compares it */
+    u->staged_rest = done && install_cut(u);
+    if (done)
+        mp_upd_status_write(u, "idle", 0, "", 0, 0);
+    if (other || (done && !u->staged_rest)) {
+        u->staged_seq = 0;
         (void)plat_file_remove(p);
-        if (done)
-            mp_upd_status_write(u, "idle", 0, "", 0, 0);
         return;
     }
-    if (staged_path(folder, u, seq, "") != MP_OK || !plat_fs_is_dir(folder))
+    if (staged_path(folder, u, seq, "") != MP_OK || !plat_fs_is_dir(folder)) {
+        if (!u->staged_rest)
+            u->staged_seq = 0;
         return;
+    }
     memcpy(u->staged_id, id, sizeof u->staged_id);
-    u->staged_seq = seq;
     if (has_ver)
         memcpy(u->staged_version, version, strlen(version) + 1);
 }
@@ -170,7 +179,7 @@ static void staged_load(mp_update *u)
 /* mp_update.json after a check that staged nothing new: what is staged stays said (AP-53: the popup reads it), else idle */
 static void status_rest(mp_update *u)
 {
-    if (u->staged_seq != 0)
+    if (u->staged_seq != 0 && !u->staged_rest)
         mp_upd_status_write(u, "staged", u->staged_seq, u->staged_version, 0, 0);
     else
         mp_upd_status_write(u, "idle", 0, "", 0, 0);
@@ -555,6 +564,7 @@ static void finish(mp_update *u)
     }
     memcpy(u->staged_id, u->dl.id, sizeof u->staged_id);
     u->staged_seq = seq;
+    u->staged_rest = 0;
     memcpy(u->staged_version, version, sizeof u->staged_version);
     if (older != 0 && older != seq && staged_path(old, u, older, "") == MP_OK)
         (void)plat_fs_remove_tree(old);

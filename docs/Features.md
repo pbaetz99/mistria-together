@@ -2,7 +2,7 @@
 
 # Features
 
-Everything Mistria Together does in **1.0.0-beta14**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
+Everything Mistria Together does in **1.0.0-beta15**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
 
 **Jump to:** [Joining](#joining-and-connection) · [Lobby and rules](#lobby-and-farm-rules) · [Fields and nature](#fields-and-nature) · [Buildings and home](#buildings-furniture-and-home) · [Chests and items](#chests-and-items) · [Money and shops](#money-shops-and-machines) · [Animals and pets](#animals-and-pets) · [Fishing and bugs](#fishing-and-bugs) · [Mines](#mines) · [Museum and seals](#museum-and-seals) · [Time and sleep](#time-sleep-and-weather) · [Villagers](#villagers-hearts-and-romance) · [Story and quests](#story-scenes-and-quests) · [Festivals](#festivals) · [Marriage](#marriage-between-the-two-players) · [Children](#children) · [Partner on screen](#your-partner-on-screen) · [Map and title](#map-and-title-screen) · [Saves](#saves-and-characters) · [Updates](#updates-and-reports) · [For creators](#for-creators)
 
@@ -136,7 +136,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 
 **Limits**
 
-- If the host holds an item from a chest while the joining player crafts from the same chest, the crafted item disappears. The host keeps the material.
+- Items that only the joining player can see on the farm are gone after the night from Sunday to Monday. Pick them up before you sleep.
 - Not shared: skills, perks, spells and the engagement ring recipe.
 
 ## Money, shops and machines
@@ -190,12 +190,12 @@ All rules were switched on and off in a running lab session. We did not replay t
 | One mine for both | The same floor, rocks and monsters. When the host goes down, you go down together. | Host | Works |
 | Fighting together | Monsters attack both of you. Each kill counts once. Loot and experience are your own. | Host, loot per player | Works |
 | Ladder down | Whoever takes it, you both go down. | Each player | Works |
-| Elevator | The host's choice of floor takes you both there. | Host picks the floor | Partly: if the joining player picks another floor, the same floor loads again without a message |
+| Elevator | Whoever picks a floor, you both go there. | Each player | Works |
 | Way out | Going back up to the exit moves only the player who does it. | Each player | Works |
-| Arena, treasure and ritual floors | You share the room. Chests and altars give each of you your own roll. | Host, loot per player | Partly: mimic bites, hand-thrown bombs and altars reached by normal play were not tested with two players |
+| Arena, treasure and ritual floors | You share the room. Chests and altars give each of you your own roll. | Host, loot per player | Works |
 | Passing out | At 2:00 you both pass out, also in the mines, and wake up at home together. | Automatic | Works |
 
-**Limits:** you do not share the mine while one of you is asleep. Who gets the credit when you both hit a monster is not settled yet.
+**Limits:** you do not share the mine while one of you is asleep. If you both hit a monster, the player it follows gets the credit; a shared kill quest counts it once for both.
 
 ## Museum and seals
 
@@ -378,7 +378,7 @@ More in [Updates](Updates.md).
 
 | Feature | What you get | Status |
 |---|---|---|
-| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta14 |
+| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta15 |
 | Own pictures | Put your own clothes or body pictures in a folder. If you are the host, they are sent to your partner. | Partly: not played with two players on game 1.0.9, never built on a real Windows PC |
 | Other mods next to this one | Not synced. A mod that adds items, objects, places or shops must be on both PCs, or co-op does not start. | Not yet |
 

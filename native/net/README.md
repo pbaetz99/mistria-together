@@ -94,7 +94,8 @@ effective after that game. **Never run on a real Windows yet** (A0.5: Defender/S
   and back up `assets.zip`, swap the mod folder, MOMI as a child process, swap the loader, switch the net part, `done`.
 - **Journal** `update/install.json` (`step`: `extracting`, `mod_swapping`, `momi_running`, `momi_done`, `loader_swapping`,
   `net_switching`, `done`, `rolled_back`), written before the step changes anything in the game. `done` is the commit point;
-  `installed.json`, cleanup and emptying `staged.json` afterwards are caught up at the next start. Everything before it is
+  `installed.json`, cleanup and emptying `staged.json` afterwards are caught up at the next start. That holds when the bundle's own net part
+  already runs, too: `staged_load` keeps `staged.json` as long as the journal names it (`staged_rest`), the mod hears of nothing staged. Everything before it is
   rolled back, in the same run or at the next `mp_install_init`. **After the rollback** it is the old or the new state,
   never a mix. That does not hold for the time between a hard end and the rollback at the next start: for that long
   the game folder is mixed, and the game starts with it (below, "Blocker for S17").

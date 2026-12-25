@@ -37,7 +37,7 @@ Mistria Together is a co-op mod for **Fields of Mistria**. One player opens thei
   <br><sub>One farmhouse, seen on each player's screen.</sub>
 </p>
 
-> **This is a beta, for testing.** The current version is **1.0.0-beta14** for Fields of Mistria **1.0.9**.
+> **This is a beta, for testing.** The current version is **1.0.0-beta15** for Fields of Mistria **1.0.9**.
 > - Almost everything was tested in our lab: two games on one Linux PC. **That is not the same as two real PCs.**
 > - A player on a real Windows PC has joined, last with beta6. **Windows as the host was never tried on a real PC.**
 > - Both players need the same beta and the same game version.
@@ -94,28 +94,28 @@ Details, who decides what, and how well each part is tested: **[Features](docs/F
 The five most important points. The full list with workarounds: **[Known issues](docs/Known-Issues.md)**.
 
 1. **Windows as the host** and **the update on Windows** were never tried on a real PC.
-2. **Building while disconnected:** if you both put different buildings on the same spot, only the host's stays. *A fix is in testing.*
+2. **Sunday night:** items that only the joining player can see on the farm are gone on Monday. Pick them up before you sleep. *A fix is in work.*
 3. **Clearing while disconnected:** a dig site, rock or barrel that you both clear can give its items twice.
-4. **The mine elevator:** it only works when the host uses it. *A fix is in testing.*
-5. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the mines and festivals are still open.
+4. **Building while disconnected:** on the same spot only the host's building stays. The joining player gets the cost back, but not animals and furniture.
+5. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the festivals are still open.
 
 ## What is planned
 
 No dates, on purpose. More on the **[Roadmap](docs/Roadmap.md)**.
 
-- **Next beta (in testing):** the mine elevator for both players, building costs back when you both build on the same spot, smaller fixes.
+- **Next beta (being built):** items on the farm survive the night to Monday, two small display fixes.
 - **Before 1.0.0:** no new features, only fixes, and a full test on two real PCs with Linux and Windows.
 - **After 1.0.0:** a bigger family life (birth scene, names, a room for each child, village life), romance scenes for the two of you, support for other mods.
 
 ## Latest changes
 
-**1.0.0-beta14:**
+**1.0.0-beta15:**
 
-- Your partner turned in a quest without you? You get your reward the next time you join.
-- Automatic updates can be switched off in *Settings > Co-op*.
-- The host's game no longer closes when the joining player takes a toy an animal is playing on.
-- Thrown items and a full bag no longer cost you items when the connection drops.
-- The host's child keeps working when a crop is taken.
+- Crafting while your partner is in a scene no longer closes your partner's game.
+- The mine elevator takes both of you, whoever uses it.
+- Mimics and dead monsters no longer stay standing for one of you.
+- Fewer lost items after a lost connection or a restart of the host's game.
+- A divorce counts at the first try.
 
 In our lab, two linked games ran for two hours under test scripts, over 8 day changes: no differences between the farms, no crashes. All versions: **[Changelog](docs/Changelog.md)**.
 
@@ -127,7 +127,7 @@ In our lab, two linked games ran for two hours under test scripts, over 8 day ch
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click, *Extract all*).
 3. Double-click `Install-Beta.bat`. If Windows asks whether the file may run, choose *Run anyway*.
-4. Start the game through Steam. The title shows *v1.0.0-beta14* and a *Co-op* button.
+4. Start the game through Steam. The title shows *v1.0.0-beta15* and a *Co-op* button.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).

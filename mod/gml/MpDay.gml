@@ -813,6 +813,34 @@ function mp_clock_jump(_time) { // self = CLOCK
     self.mp_jump_orig(_time);
 }
 
+// A jump removes every villager of the room (NpcDatabase.gml npcs_time_jump), in a scene for good: its next line for one of them ends the
+// game (lab 25.12.2026, Std.gml:496). A conversation or a window opened at a villager goes on by the villager removed (par_NPC.gml).
+function mp_clock_busy() {
+    return mp_world_game_is_busy(true, true) || ANCHOR.get_menu(Menu.Textbox) != undefined || ANCHOR.get_menu(Menu.Popup) != undefined;
+}
+
+// The partner's time for our clock: at once, or when the scene (a jump: also the conversation) here is over (mp_clock_due_tick,
+// every frame). The latest time counts. Kept on CLOCK: a new day or a load brings a new one, so an owed time never outlives its day.
+function mp_clock_to(_t) {
+    var _d = CLOCK[$ "mp_due"];
+    if _d == undefined || _d.cal != CALENDAR.time || _d.t < _t { CLOCK.mp_due = { t: _t, cal: CALENDAR.time }; }
+    mp_clock_due_tick();
+}
+
+function mp_clock_due_tick() {
+    var _d = (CLOCK != undefined) ? CLOCK[$ "mp_due"] : undefined;
+    if _d == undefined { return; }
+    // The host jumped (console, scene end, recipe): jump as the game does (Clock.gml:15, npcs_time_jump). Set directly, her
+    // villagers' brains walk the missed entries in a few frames and one spawned at a door walks a path from next door
+    // (lab 5, 07.12.2026: holt store -> town -> store, 'Location database mismatch', joiner crash).
+    // A small step removes nobody and rests only in a scene: 20 s of held steps in a conversation would add up to a jump at its end.
+    var _jump = mp_is_host() || _d.t > CLOCK.time + MP_CLOCK_JUMP;
+    if (_jump ? mp_clock_busy() : MIST.is_running()) { return; }
+    CLOCK.mp_due = undefined; // before the jump: once only, whatever it throws
+    if _d.cal != CALENDAR.time || _d.t <= CLOCK.time { return; } // she went back to the host's earlier day, or our clock is past it
+    if _jump { CLOCK.jump(_d.t); } else { CLOCK.time = _d.t; }
+}
+
 // Crafting lets time pass (Recipe.gml pay_component_costs: CLOCK.jump for a Duration component, run from
 // CraftingMenu.run_post_sequence, every RecipeContext: cooking, smithing, woodcrafting, milling, refining). The only other
 // CLOCK.jump callers are sleep/pass-out, cutscenes, story scripts and debug tools, not ours.
@@ -855,5 +883,5 @@ function mp_cook_jump_request(_ev) {
         return;
     }
     show_debug_message("[MT] cooking: " + mt_partner_name() + " cooked, clock " + string(CLOCK.time) + " -> " + string(_t));
-    CLOCK.jump(_t);
+    mp_clock_to(_t);
 }

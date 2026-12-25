@@ -55,7 +55,8 @@ function mt_shot_plan(_have, _rows, _max) {
 function mt_shot_hit_ok(_ev) {
     return mt_is_number(_ev[$ "dmg"]) && _ev.dmg > 0 && _ev.dmg <= MT_MON_DMG_MAX
         && mt_is_number(_ev[$ "fl"]) && floor(_ev.fl) == _ev.fl && _ev.fl >= 0 && _ev.fl <= 2147483647
-        && (_ev[$ "kb"] == undefined || mt_mon_kb_ok(_ev.kb));
+        && (_ev[$ "kb"] == undefined || mt_mon_kb_ok(_ev.kb))
+        && (_ev[$ "ek"] == undefined || _ev.ek == ElectrocuteKind.Yellow || _ev.ek == ElectrocuteKind.Blue);
 }
 
 // Game glue --------------------------------------------------------------------------------------------------------------------------
@@ -216,7 +217,7 @@ function mt_shot_stand_tick() {
         var _tb = _d.tarball;
         var _src = (_tb[$ "parent_id"] != undefined && instance_exists(_tb.parent_id)) ? _tb.parent_id : _tb;
         mp_emit_event({ k: "mpjh", dmg: _tb.damage, fl: _tb.flags, cr: _tb[$ "critical"] == true, hv: _tb[$ "heavy"] == true,
-            kb: mt_mon_kb(_tb, round(_src.x), round(_src.y)) });
+            kb: mt_mon_kb(_tb, round(_src.x), round(_src.y)), ek: _tb[$ "electrocute_kind"] });
     }
 }
 
@@ -241,7 +242,7 @@ function mt_shot_on_event(_ev) {
     if (_ev.k != "mpjh") { return false; }
     if (!mt_mine_ev_here(_ev, mt_mine_st().run, mt_mine_here() ? DUNGEON_RUNNER.current_floor : undefined, mt_mine_content())
         || !mt_shot_hit_ok(_ev) || !instance_exists(obj_ari)) { return true; }
-    var _opt = { critical: _ev[$ "cr"] == true, heavy: _ev[$ "hv"] == true, flags: _ev.fl };
+    var _opt = { critical: _ev[$ "cr"] == true, heavy: _ev[$ "hv"] == true, flags: _ev.fl, electrocute_kind: _ev[$ "ek"] };
     if (_ev[$ "kb"] != undefined) { _opt.knockback = { force_min: _ev.kb[0], force_max: _ev.kb[1], radius: _ev.kb[2] }; _opt.source = mt_shot_anchor(_ev.kb[3], _ev.kb[4]); }
     mmapi_deal_damage_player(_ev.dmg, _opt);
     return true;

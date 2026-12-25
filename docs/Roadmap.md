@@ -6,15 +6,15 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 | Step | What it is | State |
 |---|---|---|
-| [Now](#now-100-beta14) | 1.0.0-beta14 | Out, for testing |
-| [Next](#coming-next-in-testing) | The next beta | In testing, not released |
+| [Now](#now-100-beta15) | 1.0.0-beta15 | Out, for testing |
+| [Next](#coming-next-in-testing) | The next beta | Being built, not released |
 | [Then](#before-100) | 1.0.0 | Needs proof on two real PCs |
 | [Later](#after-100-decided) | After 1.0 | Decided, not started |
 | [Maybe](#ideas-not-decided) | Ideas | Not decided |
 
-## Now: 1.0.0-beta14
+## Now: 1.0.0-beta15
 
-The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Missed quest rewards now arrive at the next join, a lost connection costs fewer items, and automatic updates have a switch.
+The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Crafting during a scene no longer closes a game, the mine elevator works for both of you, and mine fights end the same way on both screens.
 
 - Everything it can do: [Features](Features.md)
 - What does not work yet: [Known issues](Known-Issues.md)
@@ -22,13 +22,11 @@ The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/bet
 
 ## Coming next (in testing)
 
-Built and checked by automatic tests, not yet played in the lab. It is **not released**, and the list can still change.
+Work on it has just started. It is **not released**, and the list can still change.
 
-- When the joining player picks a floor in the mine elevator, both players go there.
-- If you both put different buildings on the same spot while disconnected, the joining player gets the cost of theirs back.
-- A divorce counts at the first try. Before, it could have no effect once.
-- A stack thrown into a chest shows for your partner at once, not up to 10 seconds later.
-- On Windows, an update that was interrupted is finished later.
+- Items that only the joining player can see on the farm survive the night from Sunday to Monday.
+- A wish on a machine that is already filled goes away at once.
+- A long invite code stays inside its row in *Settings > Co-op*.
 
 ## Before 1.0.0
 
@@ -43,7 +41,6 @@ Apart from small settings, no new features are added until then. Only fixes, tes
 | The update on Windows | Never tried on a real PC. |
 | A new farm from day 1, for many hours | Only the first three days were played together from a new game. |
 | Late join on a festival day, stands and dance | Joining late once ended on the title screen, cause open. The stands and the dance were not played with two players. |
-| The rest of the mines | Mimics, altars, hand-thrown bombs, credit for a kill. |
 | The rest of the second house | Buying it the normal way, moving out. |
 | More scenes and quests in full | 96 of 374 quests were played in full. |
 

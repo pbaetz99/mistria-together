@@ -44,15 +44,20 @@ function mp_mreq_request(_grid, _ev) {
         } catch (_e) { _ok = false; mp_prog_err("machine_reward", _e); }
     }
     if (_ok) { mp_mreq_clear(_node); }
-    mp_emit_event({ k: "mga", ok: _ok, rw: _rw, hc: _hc, tx: _ev[$ "tx"], ty: _ev[$ "ty"], oid: _ev[$ "oid"], loc: _ev[$ "loc"], di: _ev[$ "di"], ce: _ev[$ "ce"] });
+    mp_emit_event({ k: "mga", ok: _ok, rw: _rw, hc: _hc, req: _ev[$ "req"], tx: _ev[$ "tx"], ty: _ev[$ "ty"], oid: _ev[$ "oid"], loc: _ev[$ "loc"], di: _ev[$ "di"], ce: _ev[$ "ce"] });
     return false;
 }
 
 // Joiner: the host's answer. Yes: the item is spent, the reward he rolled drops at the machine. No: the item comes back.
+// A yes to an ask that ended meanwhile (a world copy built before it): her item is back already, only the wish he cleared goes here too.
 function mp_mreq_answer(_grid, _ev) {
     var _p = global.mp_mreq_pending;
-    if (mp_is_host() || !is_struct(_p) || typeof(_ev[$ "ok"]) != "bool" || !mt_cl_answer_ok(_ev, _p.tok)
-        || _ev[$ "tx"] != _p.tx || _ev[$ "ty"] != _p.ty || _ev[$ "oid"] != _p.oid) { return false; }
+    if (mp_is_host() || typeof(_ev[$ "ok"]) != "bool") { return false; }
+    if (!is_struct(_p) || !mt_cl_answer_ok(_ev, _p.tok) || _ev[$ "tx"] != _p.tx || _ev[$ "ty"] != _p.ty || _ev[$ "oid"] != _p.oid) {
+        var _old = _ev.ok ? mp_mreq_node(_grid, _ev) : undefined;
+        if (_old != undefined && _old[$ "production_request"] != undefined && _old.production_request == _ev[$ "req"]) { mp_mreq_clear(_old); }
+        return false;
+    }
     global.mp_mreq_pending = undefined;
     if (!_ev.ok || !mt_is_number(_ev[$ "rw"]) || _ev.rw < 0 || _ev.rw >= array_length(ITEM_PROTOTYPES)) { mp_prog_ftrap_refund(_p); mp_mreq_toast("machine_not_ready"); return false; }
     _p.item = undefined;

@@ -714,6 +714,7 @@ function mp_read_state() {
             // she played alone) only puts HER clock ahead of his text, and then her hold waits for him.
             var _hostback = is_numeric(s[$ "clk"]) && global[$ "mp_host_clk_seen"] != undefined && s.clk < global.mp_host_clk_seen - MP_CLOCK_BACK;
             if is_numeric(s[$ "clk"]) { global.mp_host_clk_seen = s.clk; }
+            if _hostback && CLOCK != undefined { CLOCK.mp_due = undefined; } // owed from the world he left
             // Calendar changes are handled by mp_joiner_day_tick(); between days the clock follows the host.
             // While the host sleeps his clock jumps to 2:00 (EodMenu.gml): her own clock keeps running then.
             // Her clock goes back only with the host's load of an earlier save (_hostback), else never (the game refuses that itself,
@@ -730,10 +731,7 @@ function mp_read_state() {
                     mp_clk_hold(false);
                     if global.mp_bed_wait != undefined && global.mp_bed_wait.seen { mp_bed_wait_end(); } // her wait was for the night of the world he left: she gets up
                 } else if s.clk > CLOCK.time {
-                    // The host jumped (console, scene end, recipe): jump as the game does (Clock.gml:15, npcs_time_jump). Set directly, her
-                    // villagers' brains walk the missed entries in a few frames and one spawned at a door walks a path from next door
-                    // (lab 5, 07.12.2026: holt store -> town -> store, 'Location database mismatch', joiner crash).
-                    if s.clk > CLOCK.time + MP_CLOCK_JUMP { CLOCK.jump(s.clk); } else { CLOCK.time = s.clk; }
+                    mp_clock_to(s.clk); // a jump as the game does it, never into a scene or conversation of hers (MpDay.gml)
                     mp_clk_hold(false);
                     if (__mt_runtime()[$ "clkp"] != undefined) { __mt_runtime().clkp.sets++; }
                 } else { mp_clk_hold(true); }

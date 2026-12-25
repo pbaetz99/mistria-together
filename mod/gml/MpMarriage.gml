@@ -132,7 +132,9 @@ function mp_bond_married() { return mp_bond_ready() && global.mp_bond.b == "marr
 function mp_bond_apply(_b, _wd, _v, _quiet) {
     if !array_contains(["none", "dating", "engaged", "married"], _b) || !is_real(_v) || !mp_bond_ready() { return false; }
     var _o = global.mp_bond;
-    if (_o.b == "married" && _b != "none") || _v <= _o.v { return false; }
+    if _v <= _o.v { return false; }
+    // Married stays married, but its counter follows: below hers, his divorce was no news to her, and her state then married him again (lab 11, 16.12.2026).
+    if _o.b == "married" && _b != "none" { _o.v = _v; return false; }
     mp_bond_set(_o, _b, _wd, _v, _quiet);
     return true;
 }

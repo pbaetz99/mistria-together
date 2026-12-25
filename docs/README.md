@@ -8,7 +8,7 @@
 
 Mistria Together is a co-op mod for **Fields of Mistria**. One player opens their farm, the other joins with an own character. You share one farm, one village and one story.
 
-These pages describe the **1.0 beta** (1.0.0-beta14, for game 1.0.9). It is the only version on offer.
+These pages describe the **1.0 beta** (1.0.0-beta15, for game 1.0.9). It is the only version on offer.
 
 **New here?** Read [Installation](Installation.md), then [Playing together](Playing-Together.md). Everything else is for when you need it.
 

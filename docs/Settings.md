@@ -2,7 +2,7 @@
 
 # Settings
 
-For the 1.0 beta (1.0.0-beta14). There are two kinds of settings:
+For the 1.0 beta (1.0.0-beta15). There are two kinds of settings:
 
 - **[Farm rules](#farm-rules)** count for both players. Only the **host** can change them.
 - **[Your own settings](#your-own-settings)** count only for you, on your PC.

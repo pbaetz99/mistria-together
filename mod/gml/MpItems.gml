@@ -469,14 +469,14 @@ function mp_copy_lay(_items) {
     GRID.lost_items.push({ x: obj_ari.x, y: obj_ari.y, items: _items });
 }
 
-// _n of item _iid for her bag, without a toast. _left as in mp_items_award_apply.
-function mp_chest_give(_iid, _n, _left) {
+// _n of item _iid for her bag, without a toast. _left as in mp_items_award_apply. _bld: the cost of a building that cannot stay (mp_bld_lay).
+function mp_chest_give(_iid, _n, _left, _bld = false) {
     var _fit = _left ? min(_n, ARI.inventory.room_for_item(_iid)) : _n;
     if _fit > 0 { ARI.give_item(_iid, _fit, false, false, false); }
     if _fit >= _n { return; }
     var _rest = List();
     for (var i = _fit; i < _n; i++) { _rest.push(new LiveItem(_iid)); }
-    mp_copy_lay(_rest);
+    if _bld { mp_bld_lay(_rest, true); } else { mp_copy_lay(_rest); }
 }
 
 // Both players picked up the same stack before hearing of the other: the host keeps it,
@@ -575,20 +575,29 @@ function mp_chest_slot_race(_cur, _ev, _replay = false) {
     return { required_tags: _tags, item: _src.item, count: _n[$ _keep] };
 }
 
+#macro MP_BLD_COST_MAX 8 // most kinds of item one building costs: its blueprint and the recipe (the game's have 4 at most)
+
 // Joiner: the host settled a chest race ("cgive", a once-only person event): her item back into the bag (a full one drops it at her
 // feet), or a stack she took twice given back. _left as in mp_items_award_apply.
 function mp_chest_give_apply(_ev, _left = false) {
-    if mp_is_host() || !is_array(_ev[$ "g"]) || array_length(_ev.g) > 3 { return; } // a race leaves at most 3 items
+    var _bk = _ev[$ "bk"]; // the cost of a building of hers that could not stand (MpMutations.gml mp_bld_back)
+    if mp_is_host() || !is_array(_ev[$ "g"]) || array_length(_ev.g) > (is_string(_bk) ? MP_BLD_COST_MAX : 3) { return; } // a race leaves at most 3 items
     var _cid = _ev[$ "cid"];
     if is_string(_cid) {
         if global.mp_cgive_got[$ _cid] != undefined { return; }
         global.mp_cgive_got[$ _cid] = current_time();
     }
+    if is_string(_bk) {
+        if is_real(_ev[$ "bs"]) && (global.mp_bld_off[$ _bk] ?? 0) > _ev.bs { return; } // she took it away again herself since
+        mt_sorter_toast(mt_str("build_back"));
+        mp_bld_empty(_ev, _left);
+        _left = _left || CURRENT_LOCATION_ID != LocationId.Farm; // what a full bag cannot take must not drop in her building: the "gone" is next
+    }
     for (var i = 0; i < array_length(_ev.g); i++) {
         var _e = _ev.g[i];
         if !is_array(_e) || array_length(_e) != 2 || !is_string(_e[0]) || !is_real(_e[1]) || floor(_e[1]) != _e[1] || abs(_e[1]) > MP_SLOT_COUNT_MAX { continue; }
         if try_string_to_item_id(_e[0]) == undefined { continue; }
-        if _e[1] > 0 { mp_chest_give(string_to_item_id(_e[0]), _e[1], _left); }
+        if _e[1] > 0 { mp_chest_give(string_to_item_id(_e[0]), _e[1], _left, is_string(_bk)); }
         else { mp_chest_slot_give_back(_e[0], -_e[1], is_string(_ev[$ "ky"]) ? global.mp_chest_touch[$ _ev.ky] : undefined, _left); } // her craft paid from that slot
     }
 }
@@ -633,17 +642,24 @@ function mp_chest_slot_pending(_ev) {
 }
 
 // Joiner: _over of _id she took that the host took too; her craft paid with it gives its results back first, then hand and bag.
+// Whatever else an undone craft took comes back; if the host held that too, his next settlement finds it in her bag.
 function mp_chest_slot_give_back(_id, _over, _t, _left = false) {
     var _iid = string_to_item_id(_id);
     var _cr = global.mp_craft_paid[$ string(_iid)];
-    if _cr != undefined && _t != undefined && abs(_t - _cr.t) <= MP_CRAFT_SLOT_MS { // her change of the slot was this craft's payment: the ingredient is gone, the results go back
+    if _cr != undefined && _cr.n > 0 && _t != undefined && abs(_t - _cr.t) <= MP_CRAFT_SLOT_MS { // her change of the slot was this craft's payment: the ingredient is gone, the results go back
+        var _per = 1;
+        for (var i = 0; i < array_length(_cr.pay); i++) { if _cr.pay[i][0] == _iid { _per = max(1, _cr.pay[i][1]); } }
         var _had = ARI.inventory.item_id_quantity(_cr.res);
-        ARI.inventory.remove(_cr.res, min(_cr.n, ceil(_over / max(1, _cr.per))));
+        ARI.inventory.remove(_cr.res, min(_cr.n, ceil(_over / _per)));
         var _k = _had - ARI.inventory.item_id_quantity(_cr.res); // what really left the bag (a result she dropped or could not hold is not there)
         _cr.n -= _k; // several slots of one payment each take back only their share
-        if _cr.n <= 0 { struct_remove(global.mp_craft_paid, string(_iid)); }
-        if _k * _cr.per > _over { mp_chest_give(_iid, _k * _cr.per - _over, _left); } // the last result covered more than was doubled
-        _over = max(0, _over - _k * _cr.per); // the rest is taken from hand and bag as the ingredient
+        if _k * _per > _over { mp_chest_give(_iid, _k * _per - _over, _left); } // the last result covered more than was doubled
+        _over = max(0, _over - _k * _per); // the rest is taken from hand and bag as the ingredient
+        if _k > 0 {
+            for (var i = 0; i < array_length(_cr.pay); i++) { if _cr.pay[i][0] != _iid { mp_chest_give(_cr.pay[i][0], _k * _cr.pay[i][1], _left); } }
+            if _cr.es > 0 { ARI.modify_essence(_k * _cr.es); }
+            mt_sorter_toast(mt_str("craft_back"));
+        }
     }
     var _menu = ANCHOR.get_menu(Menu.Storage);
     var _hand = (_menu == undefined || _menu[$ "left_menu"] == undefined) ? undefined : _menu.left_menu.hand.slot(0); // the stack she holds on the cursor, between the two clicks
@@ -652,7 +668,26 @@ function mp_chest_slot_give_back(_id, _over, _t, _left = false) {
         _hand.remove(_h);
         _over -= _h;
     }
-    if _over > 0 { ARI.inventory.remove(_iid, _over); }
+    if _over <= 0 { return; }
+    var _in = ARI.inventory.item_id_quantity(_iid);
+    ARI.inventory.remove(_iid, _over);
+    if _over > _in { mp_chest_ground_take(_iid, _over - _in); }
+}
+
+// _n of _iid off the ground here, from stacks only this player has: what an undone craft gave back to her full bag (mp_chest_give).
+function mp_chest_ground_take(_iid, _n) {
+    with obj_item {
+        if self[$ "mp_gid"] != undefined || self.item_id != _iid { continue; }
+        while (_n > 0 && !self.items.is_empty()) { self.items.pop(); _n--; }
+        if self.items.is_empty() { instance_destroy(); }
+    }
+    var _l = GRID.lost_items; // inside a copy (mp_copy_lay)
+    for (var i = _l.count() - 1; i >= 0; i--) {
+        var _s = _l.get(i).items;
+        if !(_s[$ "mp_private"] ?? false) || _s.is_empty() || _s.first().item_id != _iid { continue; }
+        while (_n > 0 && !_s.is_empty()) { _s.pop(); _n--; }
+        if _s.is_empty() { _l.remove(i); }
+    }
 }
 
 // Both harvested the same crop before hearing of the other (lab 06.12.2026: one tomato with count 1 gave two). The host wins, as with a

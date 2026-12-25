@@ -596,6 +596,7 @@ function mp_world_replay_own(_ack, _part = undefined) {
         try { if mp_apply_event(egrid, mp_prog_copy(ev), false) { _n++; } } catch (_e) { show_debug_message("[MT] replay " + ev.k + " failed: " + string(_e)); }
         global.mp_ev_replay = false;
     }
+    global.mp_bld_kept = {}; // what stands again has it: a later copy's replay must not give it once more (MpMutations.gml mp_bld_keep)
     if _n > 0 { show_debug_message("[MT] replayed " + string(_n) + " own events onto the world copy"); }
 }
 
@@ -623,7 +624,25 @@ function mp_world_apply_figure(snapshot) {
     var _r = mt_fh_snapshot_apply(snapshot);
     var _p = snapshot[$ "progress"];
     if (_r != undefined && is_struct(_p)) { mp_prog_qc_apply_left(_p[$ "qleft"]); }
+    if (_r != undefined) { mp_world_open_drop(); }
     return _r;
+}
+
+// Joiner: her bag is the one his save holds now (he started again, or she did). What she did and he never heard is undone in it, so nothing of that may
+// still go out or come back: it would be doubled or gone (lab money15: lost and found, fish trap). As the purse does (mp_prog_num_epoch).
+function mp_world_open_drop() {
+    var _st = mp_progress_state();
+    global.mt_lf_ops = [];                // MpWorldFacts.gml: her steps in the lost and found
+    global.mp_ftrap_pending = undefined;  // MpProgress.gml: the bait she asked with
+    global.mp_pick_got = {};              // MpItems.gml: a stack that lies there again has the id it had
+    _st.bought = {};                      // his later purchase of the same is no double one
+    var _del = [];
+    for (var _i = 0; _st.museum != undefined && _i < array_length(MUSEUM_PROGRESS); _i++) { // the copy just set his list as her base
+        if (MUSEUM_PROGRESS[_i] != true || _st.museum[_i]) { continue; }
+        MUSEUM_PROGRESS[_i] = false; // the piece is in her bag again
+        array_push(_del, "museum_donated_" + item_id_to_string(_i));
+    }
+    if (array_length(_del) > 0) { mp_prog_on_facts({ f: {}, del: _del }); }
 }
 
 function mp_world_apply(snapshot) {
@@ -644,6 +663,7 @@ function mp_world_apply(snapshot) {
 
     var _turn_in_boxes = [];
     try { _turn_in_boxes = mp_collect_turn_in_boxes(); } catch (_tibe) {}
+    try { mp_bld_empty_copy(snapshot[$ "cgv"]); mp_bld_keep(); } catch (_bee) { mp_prog_err("bld_empty", _bee); } // before her private stacks are taken up
     var _private_stacks = [];
     try { _private_stacks = mp_world_keep_private(); } catch (_pse) { show_debug_message("[MT] keep private stacks failed: " + string(_pse)); }
 

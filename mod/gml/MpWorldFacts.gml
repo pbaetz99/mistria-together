@@ -200,11 +200,13 @@ function mt_lf_op(_o, _it, _n) {
 function mt_lf_send_ops() {
     var _p = global.mp_partner;
     if (!is_struct(_p) || _p[$ "whost"] != true) { return; }
+    // he started again (or she did): his copy may replace her bag, and with it these steps (mp_world_open_drop)
+    if (mt_fh_enabled() && mt_fhn_stale(global[$ "mp_fh_ep_applied"], mt_fhn_host_ep())) { return; }
     for (var _i = 0; _i < array_length(global.mt_lf_ops); _i++) {
         var _op = global.mt_lf_ops[_i];
         if (_op.at != undefined && current_time() - _op.at < MT_LF_RESEND_MS) { continue; }
         _op.at = current_time();
-        mp_emit_event({ k: "lfo", id: _op.id, o: _op.o, it: _op.it, n: _op.n });
+        mp_emit_event({ k: "lfo", id: _op.id, o: _op.o, it: _op.it, n: _op.n, ep: global[$ "mp_fh_ep_applied"] });
     }
 }
 
@@ -213,6 +215,7 @@ function mt_lf_send_ops() {
 function mt_lf_on_op(_ev, _pid) {
     var _p = global.mp_partner;
     if (!is_struct(_p) || _p[$ "player_id"] != _pid || _p[$ "whost"] == true || !is_string(_ev[$ "id"])) { return; }
+    if (is_string(_ev[$ "ep"]) && _ev.ep != mt_fh_epoch()) { return; } // sent to his previous start, as "he" of the purse (mp_prog_on_num_delta)
     var _n = _ev[$ "n"];
     if (!mt_is_number(_n) || floor(_n) != _n || _n <= 0 || (_ev[$ "o"] != "take" && _ev[$ "o"] != "put")
         || !mp_cslot_ok({ item: _ev[$ "it"], count: _n }) || !is_struct(_ev[$ "it"])) { mp_probe("lf_bad"); return; }

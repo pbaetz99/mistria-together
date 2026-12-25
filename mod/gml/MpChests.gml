@@ -406,6 +406,7 @@ function mp_chest_throw_callback() {
     if mp_chest_lock_refuse(self.__mt_node) { return; }
     var _orig = self.__mt_throw_original;
     _orig();
+    if mt_role() != "off" { mp_grid_mark("throw"); } // no menu closes here: unmarked, the partner saw it up to 10 s later (lab 13, 24.12.2026)
 }
 
 function mp_chest_throw_install() {
@@ -429,9 +430,11 @@ function mp_chest_throw_tick() {
     with obj_item {
         if self.thrown_by_ari {
             if mt_role() == "join" && mp_local_only() && self[$ "mp_gid"] == undefined && CURRENT_LOCATION_ID != LocationId.Dungeon { self.items.mp_private = true; }
-            if self.kill_timer > 0 && instance_exists(self.kill_target) && self.kill_target.object_index == obj_node_renderer && mp_chest_lock_refuse(self.kill_target.node) {
-                self.thrown_by_ari = false; // no second try at the same chest when the bag is full
-                self.kill_target = obj_ari;
+            if self.kill_timer > 0 && instance_exists(self.kill_target) && self.kill_target.object_index == obj_node_renderer {
+                if mp_chest_lock_refuse(self.kill_target.node) {
+                    self.thrown_by_ari = false; // no second try at the same chest when the bag is full
+                    self.kill_target = obj_ari;
+                } else if mt_role() != "off" { mp_grid_mark("throw"); } // it falls in within five frames, the scan stays hot longer
             }
         }
     }

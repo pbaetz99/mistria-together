@@ -327,6 +327,7 @@ function mp_world_apply_part(snapshot) {
     for (var _h = 0; _h < STORAGE_NODES.count(); _h++) { array_push(_had, STORAGE_NODES.get(_h)); }
     var _tib = [];
     try { _tib = mp_collect_turn_in_boxes(_locs); } catch (_te) {}
+    try { mp_bld_empty_copy(snapshot[$ "cgv"]); } catch (_bee) { mp_prog_err("bld_empty", _bee); } // before her private stacks are taken up
     var _private = [];
     try { _private = mp_world_keep_private(); } catch (_pe) { show_debug_message("[MT] keep private stacks failed: " + string(_pe)); }
     if _here { mp_animal_hold_clear(); with obj_player_animal { instance_destroy(); } }

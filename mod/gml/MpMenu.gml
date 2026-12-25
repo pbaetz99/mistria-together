@@ -2,7 +2,7 @@
 #macro MT_CONFIG_VERSION 1
 #macro MT_CATEGORY       "multiplayer"
 #macro MT_ROW            33
-#macro MT_NOTE_ROW       24
+#macro MT_NOTE_ROW       24   // the least, mt_note_row grows it to the text
 #macro MT_STATUS_ROW     52   // label line plus up to three lines of status hint
 #macro MT_BOND_ROW       34   // label line plus up to two lines of bond text
 
@@ -1186,6 +1186,13 @@ function mt_status_row(_menu, _label_key = "row_status", _text_fn = mt_status_te
     }, [_value, _text_fn, _element, _menu.option_scroller]);
 }
 
+// A note under a row: at least MT_NOTE_ROW, else as tall as its text with the game's margin (InboxMenu.gml:206-211).
+function mt_note_row(_menu, _key) {
+    var _element = _menu.element(ANCHOR.wrap_for_local(mt_str(_key)), MT_NOTE_ROW, false);
+    var _more = _element.text_label.measure().y + 8 - _element.get_height();
+    if (_more > 0) { _menu.option_scroller.add_height_to_element(_element, _more); }
+}
+
 function mt_open_category() {
     var _rt   = __mt_runtime();
     var _menu = _rt.menu;
@@ -1194,7 +1201,7 @@ function mt_open_category() {
     mt_config_ensure_loaded();
     var _role = mt_role();
 
-    _menu.element(ANCHOR.wrap_for_local(mt_str("subtitle")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, "subtitle");
     if (mt_changelog_text() != undefined) {
         _menu.element(ANCHOR.wrap_for_local(mt_str("news_menu")), MT_ROW, true).set_tap_callback(mt_changelog_open, []);
     }
@@ -1220,33 +1227,33 @@ function mt_open_category() {
     }
     // Also while playing solo: the box is what lets Steam invitations arrive (MpInvite.gml).
     mt_checkbox_row(_menu, (_role == "off") ? "row_steam_off" : "row_steam", mt_steam_enabled, mt_toggle_steam);
-    if (_role == "join" && _steam) { _menu.element(ANCHOR.wrap_for_local(mt_str("note_steam_locked")), MT_NOTE_ROW, false); }
+    if (_role == "join" && _steam) { mt_note_row(_menu, "note_steam_locked"); }
     if (_role == "host" && _steam) {
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_invite_friend")), MT_ROW, true).set_tap_callback(mp_invite_open, []);
     }
     if (_role != "off")  { mt_checkbox_row(_menu, "row_show_status", mt_indicator_enabled, mt_toggle_indicator); }
     if (_role != "host") { // only the joiner takes a world copy (AP-51)
         mt_checkbox_row(_menu, "row_sync_fade", mt_sync_fade_enabled, mt_toggle_sync_fade);
-        _menu.element(ANCHOR.wrap_for_local(mt_str("note_sync_fade")), MT_NOTE_ROW, false);
+        mt_note_row(_menu, "note_sync_fade");
     }
     // Also while playing solo; the joiner sees the host's choice and cannot change it.
     // Greyed out with a hint while the package is not installed (MpExt.gml mp_ext_pkg).
     var _ext_pkg = mp_ext_pkg();
     mt_checkbox_row(_menu, "row_ext_test", mt_ext_test_enabled, mt_toggle_ext_test, _ext_pkg && _role != "join");
-    _menu.element(ANCHOR.wrap_for_local(mt_str(!_ext_pkg ? "note_ext_test_missing" : (_role == "join") ? "note_ext_test_join" : "note_ext_test")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, !_ext_pkg ? "note_ext_test_missing" : (_role == "join") ? "note_ext_test_join" : "note_ext_test");
     if (_role != "off")  {
         // Farm rules: the host's choice, the joiner sees his value (locked row and a note that says so, not only the faded look).
         mt_checkbox_row(_menu, "row_npc_sync", mt_rule_npc, mt_toggle_npc_sync, _role == "host");
-        _menu.element(ANCHOR.wrap_for_local(mt_str((_role == "host") ? "note_npc_sync" : (mt_npc_rule_paused() ? "note_npc_sync_paused" : "note_npc_sync_join"))), MT_NOTE_ROW, false);
+        mt_note_row(_menu, (_role == "host") ? "note_npc_sync" : (mt_npc_rule_paused() ? "note_npc_sync_paused" : "note_npc_sync_join"));
         mt_checkbox_row(_menu, "row_scene_solo", mt_rule_scene_solo, mt_toggle_scene_solo, _role == "host");
-        if (_role == "host") { _menu.element(ANCHOR.wrap_for_local(mt_str("note_scene_solo")), MT_NOTE_ROW, false); } // the joiner's note follows the block
+        if (_role == "host") { mt_note_row(_menu, "note_scene_solo"); } // the joiner's note follows the block
         mt_checkbox_row(_menu, "row_chat", mt_rule_chat, mt_toggle_chat, _role == "host"); // MpChat.gml
         _menu.element(ANCHOR.wrap_for_local(mt_str("row_chat_send")), MT_ROW, true).set_tap_callback(mt_chat_open, []);
         mt_checkbox_row(_menu, "row_chests_anywhere", mt_rule_chests_anywhere, mt_toggle_chests_anywhere, _role == "host");
         mt_checkbox_row(_menu, "row_share_unlocks", mt_rule_share_unlocks, mt_toggle_share_unlocks, _role == "host");
         mt_checkbox_row(_menu, "row_bed", mt_rule_bed, mt_toggle_bed, _role == "host"); // married players' bed option (MpDay.gml)
         mt_checkbox_row(_menu, "row_pause_any", mt_rule_pause_any, mt_toggle_pause, _role == "host"); // MpPause.gml
-        if (_role == "host") { _menu.element(ANCHOR.wrap_for_local(mt_str("note_pause")), MT_NOTE_ROW, false); }
+        if (_role == "host") { mt_note_row(_menu, "note_pause"); }
         mt_checkbox_row(_menu, "row_scene_wait", mt_rule_scene_wait, mt_toggle_scene_wait, _role == "host"); // MpIntro.gml
         mt_checkbox_row(_menu, "row_scene_tp", mt_rule_scene_tp, mt_toggle_scene_tp, _role == "host"); // MpSceneTp.gml
         mt_checkbox_row(_menu, "row_bed_rest", mt_rule_bed_rest, mt_toggle_bed_rest, _role == "host"); // MpDay.gml
@@ -1254,26 +1261,26 @@ function mt_open_category() {
         mt_checkbox_row(_menu, "row_house2", mt_rule_house2, mt_toggle_house2, _role == "host"); // MpHouse2.gml
         mt_checkbox_row(_menu, "row_kids_grow", mt_rule_kids_grow, mt_toggle_kids_grow, _role == "host"); // MpKidsGrow.gml
         if (_role == "host") { mt_checkbox_row(_menu, "row_hearts_shared", mt_rule_hearts_shared, mt_toggle_hearts_shared); } // for new farms (MpRomance.gml)
-        _menu.element(ANCHOR.wrap_for_local(mt_str(mp_rom_shared() ? "note_hearts_shared" : "note_hearts_own")), MT_NOTE_ROW, false);
+        mt_note_row(_menu, mp_rom_shared() ? "note_hearts_shared" : "note_hearts_own");
     }
     // Under every host rule row (the joiner's rows are locked); a later host rule (chests anywhere) goes inside the block above.
-    if (_role == "join") { _menu.element(ANCHOR.wrap_for_local(mt_str("lobby_rules_locked")), MT_NOTE_ROW, false); }
+    if (_role == "join") { mt_note_row(_menu, "lobby_rules_locked"); }
     if (_role != "host") {
-        _menu.element(ANCHOR.wrap_for_local(mt_str("note_hard_save")), MT_NOTE_ROW, false);
+        mt_note_row(_menu, "note_hard_save");
     }
 
     _rt.advanced_node = undefined; // no "Advanced" toggle any more: port and sync interval are always shown
     if (_role == "join" && _steam) { mt_locked_row(_menu, "row_port"); } else { mt_port_row(_menu); }
     mt_interval_row(_menu);
     mt_checkbox_row(_menu, "row_title_art", mt_title_art_enabled, mt_toggle_title_art);
-    _menu.element(ANCHOR.wrap_for_local(mt_str("note_title_art")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, "note_title_art");
     mt_checkbox_row(_menu, "row_news_popup", mt_news_popup_enabled, mt_toggle_news_popup);
     mt_checkbox_row(_menu, "row_diag", mt_diag_enabled, mt_toggle_diag);
-    _menu.element(ANCHOR.wrap_for_local(mt_str("note_diag")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, "note_diag");
     mt_checkbox_row(_menu, "row_updates_auto", mt_updates_enabled, mt_toggle_updates);
-    _menu.element(ANCHOR.wrap_for_local(mt_str("note_updates_auto")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, "note_updates_auto");
     mt_update_channel_row(_menu);
-    _menu.element(ANCHOR.wrap_for_local(mt_str("note_update_channel")), MT_NOTE_ROW, false);
+    mt_note_row(_menu, "note_update_channel");
     // Test lab only: a second game on one PC, and joining without taking over the host's world (breaks the day sync).
     if (_rt.lab) {
         mt_instance_row(_menu);
@@ -1343,6 +1350,7 @@ function mt_on_menu_opened(_ctx) {
     if (_ctx[$ "kind"] == Menu.Popup) { if (string_ends_with(mp_scene_id(), "_delivery")) { _ctx.menu.manual_exit_listening = false; } return; }
     if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_opened(_ctx[$ "menu"]); return; } // villager proposal: one wedding day, MpMarriage.gml
     if (_ctx[$ "kind"] == Menu.Map) { mp_map_on_opened(_ctx[$ "menu"]); return; } // the partner on the map, MpMap.gml
+    if (_ctx[$ "kind"] == Menu.Elevator) { mt_mine_elev_opened(_ctx[$ "menu"]); return; } // her elevator takes both, MpMine.gml
     if (_ctx[$ "kind"] == Menu.Load) { mt_saves_attach(_ctx[$ "menu"]); return; } // Co-op tags, MpSaves.gml
     if (_ctx[$ "kind"] == Menu.Customization) { mt_farm_lock_attach(_ctx[$ "menu"]); return; } // the host's farm name, MpSaves.gml
     if (_ctx[$ "kind"] != Menu.Settings) { return; }

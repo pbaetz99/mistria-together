@@ -2,7 +2,7 @@
 
 # Install, update and remove by hand
 
-For version **1.0.0-beta14**. This page does without the installer script what the script does for you.
+For version **1.0.0-beta15**. This page does without the installer script what the script does for you.
 
 > [!WARNING]
 > **This mod runs code on your computer.** Mistria Together is not just game data. Its loader and network part are native programs that run inside the game with the same rights as your user account, and they connect to the internet. Use it with care and at your own risk.
@@ -42,15 +42,15 @@ Two small text files belong to it:
 
 | File | Content | What it is for |
 |---|---|---|
-| `current`, next to the network part | the version, for example `1.0.0-beta14` | tells the loader which network part to load |
-| `channel`, in `FieldsOfMistria/momi_mp` | `beta 1.0.0-beta14` | tells the updater that you play the beta |
+| `current`, next to the network part | the version, for example `1.0.0-beta15` | tells the loader which network part to load |
+| `channel`, in `FieldsOfMistria/momi_mp` | `beta 1.0.0-beta15` | tells the updater that you play the beta |
 
 The mod installer (MOMI) builds the mod into the game's `assets.zip`. It keeps the untouched file next to it as `assets.bak.zip`.
 
 ## Before you start
 
 - Start Fields of Mistria once through Steam, then **close it**.
-- Let Steam finish updates of the game. Beta14 is made for game 1.0.9.
+- Let Steam finish updates of the game. Beta15 is made for game 1.0.9.
 - Both players do this, with the **same version** of the mod.
 - You need about 2 GB of free disk space.
 
@@ -151,7 +151,7 @@ Use **PowerShell**: press the Windows key, type `PowerShell`, press Enter. No ad
     Select-String "$app\momi-log.txt" -Pattern "Guessed Location", "compile gate: OK", "Installing Multiplayer", "mod\(s\) installed"
     ```
 
-    **Four lines must be there:** `Guessed Location:` with **your** game folder, `compile gate: OK`, `Installing Multiplayer 1.0.0-beta14 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
+    **Four lines must be there:** `Guessed Location:` with **your** game folder, `compile gate: OK`, `Installing Multiplayer 1.0.0-beta15 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
 
 15. Keep the game's original Steam file. **Do this only if step 7 said `True`.**
 
@@ -310,7 +310,7 @@ You need `curl` and `unzip`. Use one terminal window for all steps; the short na
     grep -E "compile gate: OK|Installing Multiplayer|mod\(s\) installed" "$APP/momi-log.txt"
     ```
 
-    **Three lines must be there:** `compile gate: OK`, `Installing Multiplayer 1.0.0-beta14 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
+    **Three lines must be there:** `compile gate: OK`, `Installing Multiplayer 1.0.0-beta15 …` and `1 mod(s) installed` (a higher number if you use other mods or own pictures). If not, stop here and see [Common mistakes](#common-mistakes). (The file also holds thousands of lines that say "is not namespaced". They are harmless.)
 
 16. Copy the loader.
 
@@ -350,7 +350,7 @@ If you also want the read-only log window that the script switches on, make an e
 
 ## Check that it worked
 
-1. The title screen shows **v1.0.0-beta14** and a **Co-op** button. Then the mod is in.
+1. The title screen shows **v1.0.0-beta15** and a **Co-op** button. Then the mod is in.
 2. With the game still open, look at the loader's state.
 
    Windows:
@@ -365,7 +365,7 @@ If you also want the read-only log window that the script switches on, make an e
    cat ~/.local/share/FieldsOfMistria/momi_mp/shim_state
    ```
 
-3. It should contain `net=up` and `netv=1.0.0-beta14`. Then the loader and the network part work.
+3. It should contain `net=up` and `netv=1.0.0-beta15`. Then the loader and the network part work.
 
 | You see | Meaning |
 |---|---|

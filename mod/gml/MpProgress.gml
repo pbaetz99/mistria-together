@@ -2097,7 +2097,8 @@ function mp_prog_home_ok(_ev) {
         && typeof(_ev[$ "fx"]) == "bool" && typeof(_ev[$ "uf"]) == "bool";
 }
 
-// Gives back what the double purchase took (obj_ryis_store.gml:101-117 and 303-311): the gold and the items.
+// Gives back what the double purchase took (obj_ryis_store.gml:101-117 and 303-311): the gold and the items. It counts as the partner's from here
+// on, so she gets her scroll as from his (MpHousing.gml): the ledger closed second drops none once the other's scroll was seen (:332-339).
 function mp_prog_home_refund(_key) {
     var _cost = (_key == "fx") ? { gold: EXPANSION_COST.gold, items: EXPANSION_COST.items, q: "count" }
         : (_key == "uf") ? { gold: DECOR.upper_floor_sell_data.gold_cost, items: DECOR.upper_floor_sell_data.requirements, q: "quantity" }
@@ -2108,6 +2109,8 @@ function mp_prog_home_refund(_key) {
         ARI.give_item(_d.item_id, _d[$ _cost.q], false, false, false);
     }
     mp_housing_toast("home_refund");
+    if (_key == "fx") { mp_housing_give_recipe(ItemId.FarmBridge); }
+    if (_key == "uf") { mp_housing_give_recipe(ItemId.Stairs); }
 }
 
 function mp_prog_home_poll(_pre = false) {

@@ -106,6 +106,7 @@ typedef struct mp_update {
     /* what is staged (staged.json and its folder) */
     char staged_id[MP_UPD_ID_HEX + 1];
     int64_t staged_seq;
+    int staged_rest;                    /* 1: this version already runs, only the end of its install is missing (staged_load) */
     char staged_version[65];            /* for mp_update.json: "staged" is said again after a failed later download */
     mp_update_dl dl;
     mp_update_ext ext;

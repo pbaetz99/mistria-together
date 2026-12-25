@@ -693,7 +693,7 @@ static void join_closed(mp_sess *s, const mp_tr_event *ev)
     status(s, problem ? "error" : "connecting", "join", 0, problem);
     if (ev->final) {
         /* every host we may ask has said the code is wrong a few times: asking on would only be guessing */
-        mp_logf(LOG(s), MP_LOG_ERROR, "[CLIENT] The join code was refused several times; not trying again. Fix the code, then choose your farm again.");
+        mp_logf(LOG(s), MP_LOG_ERROR, "[CLIENT] The join code was refused several times; not trying again. Enter the right code, restart the game, then join again.");
         s->alive = 0;
         return;
     }

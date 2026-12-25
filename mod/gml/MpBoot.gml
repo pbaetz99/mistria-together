@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "1.0.0-beta14"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "1.0.0-beta15"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -105,6 +105,7 @@ function mt_frame() {
     mp_bed_side_tick();
     mp_bed_wait_tick();
     mp_clock_guard_tick();
+    mp_clock_due_tick(); // the partner's time that waited for a scene or conversation (MpDay.gml)
     mp_cook_hook_tick();
     mp_job_done("f_bed", _t); _t = get_timer();
     mp_nametag_tick();

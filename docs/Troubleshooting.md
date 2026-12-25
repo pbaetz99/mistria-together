@@ -2,7 +2,7 @@
 
 # Troubleshooting
 
-For the 1.0 beta (1.0.0-beta14). Two places to look first:
+For the 1.0 beta (1.0.0-beta15). Two places to look first:
 
 1. The **Status** row in *Settings > Co-op*. It usually says what is wrong.
 2. [Known issues](Known-Issues.md): maybe we know the problem and there is a way around it.
