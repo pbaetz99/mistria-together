@@ -37,7 +37,7 @@ Mistria Together is a co-op mod for **Fields of Mistria**. One player opens thei
   <br><sub>One farmhouse, seen on each player's screen.</sub>
 </p>
 
-> **This is a beta, for testing.** The current version is **1.0.0-beta15** for Fields of Mistria **1.0.9**.
+> **This is a beta, for testing.** The current version is **1.0.0-beta15.1** for Fields of Mistria **1.0.9**.
 > - Almost everything was tested in our lab: two games on one Linux PC. **That is not the same as two real PCs.**
 > - A player on a real Windows PC has joined, last with beta6. **Windows as the host was never tried on a real PC.**
 > - Both players need the same beta and the same game version.
@@ -109,6 +109,8 @@ No dates, on purpose. More on the **[Roadmap](docs/Roadmap.md)**.
 
 ## Latest changes
 
+**1.0.0-beta15.1 (hotfix):** the mine elevator no longer closes the joining player's game when the host is on a floor without an elevator.
+
 **1.0.0-beta15:**
 
 - Crafting while your partner is in a scene no longer closes your partner's game.
@@ -127,7 +129,7 @@ In our lab, two linked games ran for two hours under test scripts, over 8 day ch
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click, *Extract all*).
 3. Double-click `Install-Beta.bat`. If Windows asks whether the file may run, choose *Run anyway*.
-4. Start the game through Steam. The title shows *v1.0.0-beta15* and a *Co-op* button.
+4. Start the game through Steam. The title shows *v1.0.0-beta15.1* and a *Co-op* button.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).

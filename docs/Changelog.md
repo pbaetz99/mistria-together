@@ -9,6 +9,7 @@ What changed in each version, from the player's view. Newest first. Only the new
 | Version | Date (2026) | In short |
 |---|---|---|
 | [Next beta](#coming-next-in-testing-not-released) | not released | Three small fixes |
+| [1.0.0-beta15.1](#100-beta151) | 27 December | Hotfix: crash in the mine elevator |
 | [1.0.0-beta15](#100-beta15) | 25 December | No crash while crafting, mine elevator for both |
 | [1.0.0-beta14](#100-beta14) | 24 December | Late rewards, fewer lost items, a switch for updates |
 | [1.0.0-beta13](#100-beta13) | 24 December | Lost connections no longer cost buildings, goods or crops |
@@ -34,6 +35,15 @@ What changed in each version, from the player's view. Newest first. Only the new
 - Items that only the joining player can see on the farm survive the night from Sunday to Monday.
 - A wish on a machine that is already filled goes away at once.
 - A long invite code stays inside its row in *Settings > Co-op*.
+
+## 1.0.0-beta15.1
+
+*27 December 2026. A hotfix for a crash in the mine elevator.*
+
+- **Crash fixed:** if the joining player took the mine elevator from the entrance while the host stood on a floor without an elevator, the joining player's game closed with "property access on object without an instance". Now the ride ends next to the ladder on the host's floor.
+- Crash reports from your partner are saved again if the host keeps the report folder behind a link (Linux).
+
+**Tested:** automated tests and a code review only. The hotfix has not been played yet.
 
 ## 1.0.0-beta15
 

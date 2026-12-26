@@ -2,7 +2,7 @@
 
 # Features
 
-Everything Mistria Together does in **1.0.0-beta15**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
+Everything Mistria Together does in **1.0.0-beta15.1**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
 
 **Jump to:** [Joining](#joining-and-connection) · [Lobby and rules](#lobby-and-farm-rules) · [Fields and nature](#fields-and-nature) · [Buildings and home](#buildings-furniture-and-home) · [Chests and items](#chests-and-items) · [Money and shops](#money-shops-and-machines) · [Animals and pets](#animals-and-pets) · [Fishing and bugs](#fishing-and-bugs) · [Mines](#mines) · [Museum and seals](#museum-and-seals) · [Time and sleep](#time-sleep-and-weather) · [Villagers](#villagers-hearts-and-romance) · [Story and quests](#story-scenes-and-quests) · [Festivals](#festivals) · [Marriage](#marriage-between-the-two-players) · [Children](#children) · [Partner on screen](#your-partner-on-screen) · [Map and title](#map-and-title-screen) · [Saves](#saves-and-characters) · [Updates](#updates-and-reports) · [For creators](#for-creators)
 

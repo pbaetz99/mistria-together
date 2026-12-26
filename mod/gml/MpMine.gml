@@ -249,6 +249,9 @@ function mt_mine_on_runner(_ctx) {
     if (_t == undefined || !mt_mine_level_set(_ctx.runner, _t)) { return; }
     _ctx.runner.current_floor = _t.f; // enter_dungeon goes to the runner's current level after this hook
     _c.run = _t.run;
+    // The elevator ride became a ride to his floor, and most floors have no elevator: the arrival would read obj_dungeon_elevator.x without
+    // one and end the game (Taxi.gml:194-198; real round 26.12.2026). Without the mark she arrives at the ladder, as after a jump of his.
+    ARI.used_elevator = false;
 }
 
 // The anchor cells of the nodes the mine builder writes on our grid.

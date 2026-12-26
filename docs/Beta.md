@@ -2,7 +2,7 @@
 
 # The 1.0 beta
 
-> **The beta is the only version on offer.** Current version: **1.0.0-beta15** (beta update 25, 25 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
+> **The beta is the only version on offer.** Current version: **1.0.0-beta15.1** (beta update 26, 27 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
 
 The co-op part runs **inside the game**. There is no extra program to start. The download is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) that is updated in place; there is no "latest" release yet.
 
@@ -14,9 +14,9 @@ On this page: [How well is it tested?](#how-well-is-it-tested) · [What works to
 
 | Where | What was done |
 |---|---|
-| **Lab**, beta15 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. Two more rounds played the new fixes one by one, with cut connections and restarts. |
+| **Lab**, beta15 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. Two more rounds played the new fixes one by one, with cut connections and restarts. The hotfix beta15.1 is checked with automated tests and a code review only. |
 | **Lab**, quests | 96 of 374 quests played in full by two players. For all but one of the rest, one quest of the same kind was played. |
-| **Real PCs** | Some early betas, and one evening with **beta6** over Steam: a Linux host and a Windows player. Joining and playing worked. We also saw short freezes and farm differences; we fixed the causes we found, but have not checked again on real PCs. |
+| **Real PCs** | Some early betas, and one evening with **beta6** over Steam: a Linux host and a Windows player. Joining and playing worked. We also saw short freezes and farm differences; we fixed the causes we found, but have not checked again on real PCs. One evening with **beta15** over Steam, also a Linux host and a Windows player: it found the elevator crash that beta15.1 fixes. |
 | **Not tried on real PCs yet** | Everything new in beta7 to beta15, Windows as the host, the automatic update on Windows, the fixes for Steam invitations, a two-hour session, delay over the internet. |
 
 These docs use four words for the state of a feature:

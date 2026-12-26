@@ -1,6 +1,6 @@
 # Building the release zips from source
 
-Snapshot: release `1.0.0-beta15`. Licence: GPL-3.0 ([LICENSE](LICENSE)). Step by step with every command: [docs/Building.md](docs/Building.md).
+Snapshot: release `1.0.0-beta15.1`. Licence: GPL-3.0 ([LICENSE](LICENSE)). Step by step with every command: [docs/Building.md](docs/Building.md).
 
 ## What is where
 

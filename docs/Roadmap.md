@@ -6,13 +6,13 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 | Step | What it is | State |
 |---|---|---|
-| [Now](#now-100-beta15) | 1.0.0-beta15 | Out, for testing |
+| [Now](#now-100-beta151) | 1.0.0-beta15.1 | Out, for testing |
 | [Next](#coming-next-in-testing) | The next beta | Being built, not released |
 | [Then](#before-100) | 1.0.0 | Needs proof on two real PCs |
 | [Later](#after-100-decided) | After 1.0 | Decided, not started |
 | [Maybe](#ideas-not-decided) | Ideas | Not decided |
 
-## Now: 1.0.0-beta15
+## Now: 1.0.0-beta15.1
 
 The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Crafting during a scene no longer closes a game, the mine elevator works for both of you, and mine fights end the same way on both screens.
 

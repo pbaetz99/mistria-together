@@ -2,7 +2,7 @@
 
 # Known issues
 
-What does not work yet, or only partly, in **1.0.0-beta15**. *In work* means: a fix is planned for the next beta. It is not in your game yet.
+What does not work yet, or only partly, in **1.0.0-beta15.1**. *In work* means: a fix is planned for the next beta. It is not in your game yet.
 
 **The most important one:** almost everything was tested in our lab, with two games on one Linux PC. That is not the same as two real PCs. **Back up your saves first.**
 
@@ -33,6 +33,8 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | **Animals and buildings:** one of you has a window open for an animal or building (selling, adopting, daycare, animal page, name plate). If the other sells that animal, takes the last place in the stable or removes the building, the game with the open window crashes at the next click. | Tell each other before you buy, sell or remove. Only one of you at a time. | In work for the next beta |
 | **Mines:** one of you dies, and at the same moment the other takes the ladder. The game of the player who died hangs. | If your partner is low on health, do not take the ladder. If it hangs, close that game and start it again. | In work for the next beta |
 | **Going to sleep:** only if you are both married to villagers and both couples live in the farmhouse. If the two spouses stand on the same spot, the sleep scene may never end. | We know no safe way around it yet. If it hangs, close that game and start it again. | In work for the next beta |
+| The joining player rings the stable bell to bring the animals in while the host is not on the farm: the animals can stay outside. | The host goes to the farm and rings the bell. | In work for the next beta |
+| The host waits for a scene in a seal room of the mines: your partner gets no *Go there* button, only the message. | Your partner takes the mine elevator to that floor. | In work for the next beta |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
 | After about a minute without a connection, the joining player is sent back to the title. | Join again. The farm is kept. | Works as intended |

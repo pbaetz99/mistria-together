@@ -199,7 +199,10 @@ int mp_crash_save(const mp_report_env *env, const char *prefix, const uint8_t *e
     name[0] = 0;
     if (mp_rp_path(dir, sizeof dir, env->mp_dir, MP_CRASH_DIR) != MP_OK)
         return MP_E_LIMIT;
-    if (plat_fs_mkdir(dir) != MP_OK || mp_rp_time_name(env, wall_ms, at) != MP_OK)
+    /* MP_E_STATE: it is there but no plain folder. A player's own link to a folder (a momi_mp in /dev/shm keeps its reports on disk that
+     * way) is fine, the partner's report was lost there (26.12.2026); anything else fails at the write below. */
+    int made = plat_fs_mkdir(dir);
+    if ((made != MP_OK && made != MP_E_STATE) || mp_rp_time_name(env, wall_ms, at) != MP_OK)
         return MP_E_IO;
     if (snprintf(stem, sizeof stem, "%s-%s", prefix, at) >= (int)sizeof stem)
         return MP_E_ARG;
