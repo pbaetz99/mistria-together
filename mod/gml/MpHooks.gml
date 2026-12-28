@@ -90,6 +90,7 @@ function mp_hook_spell(_spell) {
 
 // game.room_transition_pre (Taxi.gml taxi_player, still in the old room): a full scan sends what changed here since the last one, so a
 // change no hook marked is not lost with the room's baseline; on a cold grid each hit counts as a find (mp_grid_found "leave").
+// What the animals of the farm eat after it goes out from the next room (MpMutations.gml mp_grid_grazed).
 function mp_hook_room_leave(_ctx) {
     try {
         if (mt_role() == "off" || mp_local_only() || CURRENT_LOCATION_ID == LocationId.Dungeon || !mp_grid_hooks_on()) { return; }
@@ -282,10 +283,14 @@ function mp_hook_install_quests() {
     mp_probe("install_quest");
 }
 
-// Every frame (MpBoot.gml): the host plays a shared farm in Solo. Only the quest hooks, only with a figure in the save: what he turns in is owed to her.
+// Every frame (MpBoot.gml): the host plays a shared farm in Solo. Only the quest hooks and the scene gate, only with a figure in the save:
+// what he turns in is owed to her, and her heart scenes are not his (MpIntro.gml mp_scene_gate).
 function mp_hook_solo_quests() {
     try {
-        if (mt_role() == "off" && array_length(mt_fh_store()) > 0) { mp_hook_install_quests(); }
+        if (mt_role() == "off" && array_length(mt_fh_store()) > 0) {
+            mp_hook_install_quests();
+            if (MIST != undefined) { mp_scene_install(); }
+        }
     } catch (_e) { mp_prog_err("hook_solo", _e); }
 }
 
@@ -440,6 +445,18 @@ function mp_hook_craft_guard(_ctx) {
         array_push(_cr.pay, [_c.item_id, _per]);
         if ARI.inventory.item_id_quantity(_c.item_id) >= _per * _ctx.quantity { continue; } // paid from the bag, no chest slot changes
         global.mp_craft_paid[$ string(_c.item_id)] = _cr;
+    }
+    return undefined;
+}
+
+// input.take_press fires when a key is pressed at a thing in the room, before the game reads its callback. A room built again (entered, a world copy)
+// has the game's own callbacks until the next sync tick wraps them: a press in that gap gave twice (lab money16, masch4, 26.12.2026). So wrap here too.
+function mp_hook_press(_ctx) {
+    if (mt_role() == "off") { return undefined; }
+    var _fns = [mp_mreq_install, mp_prog_ftrap_install, mp_chest_throw_install, mt_lf_install, mp_rom_install];
+    for (var _i = 0; _i < array_length(_fns); _i++) {
+        var _fn = _fns[_i];
+        try { _fn(); } catch (_e) { mp_prog_err("hook_press", _e); }
     }
     return undefined;
 }

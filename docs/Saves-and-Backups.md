@@ -2,7 +2,7 @@
 
 # Saves and backups
 
-For the 1.0 beta (1.0.0-beta15.1). It is a test version, so make your own copy of the saves folder now and then.
+For the 1.0 beta (1.0.0-beta16). It is a test version, so make your own copy of the saves folder now and then.
 
 ## Whose save is the shared farm?
 
@@ -73,7 +73,7 @@ Do you have a *Co-op guest* save from 5.5? When you join that farm again, your c
 
 The installer keeps its newest three backups and deletes older ones of its own. It never touches other files there. Want to keep one for good? Copy it somewhere else.
 
-An emergency save cannot be made when the game freezes, or during a day change or a story scene.
+An emergency save cannot be made when the game freezes, during a day change or a story scene, or in the second after you chose a stable for an animal.
 
 ## Bring a backup back
 

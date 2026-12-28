@@ -2,7 +2,7 @@
 
 # FAQ
 
-Short answers for the 1.0 beta (1.0.0-beta15.1).
+Short answers for the 1.0 beta (1.0.0-beta16).
 
 ## Getting started
 
@@ -53,7 +53,7 @@ It is a beta, so keep backups. The installer makes one. If you join while your o
 Yes, one purse.
 
 ### Do we share hearts with villagers?
-No, not by default. Each player has own hearts, dates and marriage. The host can choose *Shared* for a **new** farm.
+No, not by default. Each player has own hearts, dates and marriage. The host can choose *Shared* for a **new** farm. With own hearts, each of you also sees only your own heart scenes.
 
 ### Can we marry each other?
 Yes, with a wedding on both screens. You can also have children, who grow up and help on the farm.
@@ -62,13 +62,13 @@ Yes, with a wedding on both screens. You can also have children, who grow up and
 No. A villager has only one partner.
 
 ### Do we share the mine?
-Yes: the same floor, rocks and monsters. Each player gets own loot. A few special cases have not been played with two players yet, see [Features](Features.md).
+Yes: the same floor, rocks and monsters. Each player gets own loot. A ladder down takes you both once you have both used one; the host can switch that off. A few special cases have not been played with two players yet, see [Features](Features.md).
 
 ### Can we celebrate festivals together?
 Yes. The contests in spring and at the harvest festival and the animal show are for two, against each other or as a team.
 
 ### Does pausing work?
-When either player opens the journal or the Esc menu, the clock stops for both, and the other can still walk. The host can change that.
+When either player opens the journal or the Esc menu, the clock stops for both, villagers and animals stand still, and the other can still walk. The host can change that.
 
 ### What happens when the connection drops?
 You both keep playing, and the farm catches up. After a minute the joining player goes back to the title and can join again. See [When the connection drops](Playing-Together.md#when-the-connection-drops).

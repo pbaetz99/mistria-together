@@ -22,14 +22,32 @@ function mp_scene_tp_waiting() {
     return (_d != undefined && global.mp_due_box.told == _d.sc) ? _d.sc : "";
 }
 
-// Place the button may lead to: a known, ordinary overworld or indoor location (no mine, no dynamic interior, no locked area).
+// The mine floor (as the elevator counts) of a seal room, the priestess' quarters or Seridia's chamber (enter_dungeon.gml,
+// create_dungeon_itinerary); undefined for every other place. The void behind the ruins seal is no floor: its portal leads there.
+function mp_scene_tp_floor(_loc) {
+    switch (_loc) {
+        case LocationId.WaterSeal: return 20;
+        case LocationId.EarthSeal: return 40;
+        case LocationId.FireSeal: return 60;
+        case LocationId.RuinsSeal: return 80;
+        case LocationId.PriestessQuarters: return 90;
+        case LocationId.SeridiasChamber: return 100;
+    }
+    return undefined;
+}
+
+// Place the button may lead to: a known, ordinary overworld or indoor location (no dynamic interior, no locked area), or a special mine
+// room under the elevator's own rules: a floor she may ride to (ElevatorMenu.gml), no animal in her arms (obj_dungeon_elevator.gml).
 // The partner's numbers are checked here, before they reach the taxi.
 function mp_scene_tp_can_go(_p) {
     var _loc = _p[$ "location_id"];
     if (!mt_is_number(_loc) || frac(_loc) != 0 || _loc < 0 || _loc >= LocationId.LEN || LOCATIONS[_loc] == undefined) { return false; }
     if (!mt_is_number(_p[$ "x"]) || !mt_is_number(_p[$ "y"])
         || _p.x < 0 || _p.y < 0 || _p.x > MP_SCENETP_COORD_MAX || _p.y > MP_SCENETP_COORD_MAX) { return false; }
-    if (_p[$ "swd"] == true || _loc == LocationId.Dungeon || is_dungeon_room(LOCATIONS[_loc].gm_room)) { return false; }
+    if (_p[$ "swd"] == true) { return false; }
+    var _f = mp_scene_tp_floor(_loc);
+    if (_f != undefined) { return MAXIMUM_REACHED_DUNGEON_LEVEL + 1 >= _f && ARI.held_animal_id == undefined; }
+    if (_loc == LocationId.Dungeon || is_dungeon_room(LOCATIONS[_loc].gm_room)) { return false; }
     return !(_loc == LocationId.DeepWoods && !world_mod_enabled(WorldMod.ThornyStairs));
 }
 
@@ -50,7 +68,7 @@ function mp_scene_tp_place(_loc) {
 function mp_scene_tp_tick() {
     var _t = global.mp_scene_tp;
     var _p = global[$ "mp_partner"];
-    var _on = mt_role() != "off" && is_struct(_p) && is_string(_p[$ "sw"]) && _p.sw != "" && _p[$ "zz"] != true
+    var _on = mt_role() != "off" && is_struct(_p) && is_string(_p[$ "sw"]) && _p.sw != "" && !mp_scene_private(_p.sw) && _p[$ "zz"] != true // her own heart scene waits for its villager, not for us
         && mt_is_number(_p[$ "location_id"]) && !mp_scene_partner_in_room(_p);
     if (!_on) {
         if (_t.p != undefined) { _t.p.close(); _t.p = undefined; } // her wait ended, or she left
@@ -60,10 +78,13 @@ function mp_scene_tp_tick() {
         return;
     }
     if (_t.p != undefined) { return; }
-    if (!mp_mar_idle() || mp_presence_blocked() || mp_asleep()) { _t.since = undefined; return; }
+    // On a mine floor too (lab 13, 27.12.2026: it never came there). Monsters keep hitting her: a hit or a swing does not start the five seconds
+    // again there, the window only waits until she stands free (never over a throw, whose stack would stay behind on the floor).
+    var _idle = mp_mar_idle(true);
+    if (mp_presence_blocked(true) || mp_asleep() || mp_ari_leaving() || (!_idle && !mt_mine_here())) { _t.since = undefined; return; }
     var _now = get_timer();
     if (_t.since == undefined) { _t.since = _now; }
-    if (_now - _t.since < MP_SCENETP_DEBOUNCE_US || _now < _t.quiet_until) { return; }
+    if (!_idle || _now - _t.since < MP_SCENETP_DEBOUNCE_US || _now < _t.quiet_until) { return; }
     _t.quiet_until = _now + MP_SCENETP_REMIND_US;
     // A popup pauses the game (and so her clock, MpManager), so it opens once per wait; the reminders are toasts.
     if (_t.shown || mt_rule("scene_tp") == false || !mp_scene_tp_can_go(_p)) { // the host's rule scene_tp off: the hint only
@@ -78,6 +99,7 @@ function mp_scene_tp_tick() {
         mt_str("scene_tp_go"), mp_scene_tp_go, undefined);
     // Esc closes the popup without calling a button (AnchorMenu.gml:178): the close hook frees the slot, as for the solo popup below.
     _t.p.close_callback = function() { global.mp_scene_tp.p = undefined; };
+    mp_popup_arm(_t.p);
 }
 
 // Every 30 frames (mp_presence_poll): what the waiting player reads while her scene waits: the HUD dot says "Waiting for {} to arrive..."
@@ -86,7 +108,7 @@ function mp_scene_wait_ind_tick() {
     var _sc = (mt_role() != "off") ? mp_scene_tp_waiting() : "";
     var _p = mp_scene_partner();
     var _k = "";
-    if (_sc != "" && !mp_scene_solo_is(_sc)) {
+    if (_sc != "" && !mp_scene_private(_sc) && !mp_scene_solo_is(_sc)) {
         if (_p == undefined) { _k = "wait"; } // short text for the dot (ind_wait); the toast keeps the long one
         else if (!mp_scene_partner_here(_p, _sc)) { _k = mp_scene_partner_window_here(_p) ? "scene_waiting_window" : "scene_waiting"; }
     }
@@ -103,10 +125,19 @@ function mp_scene_tp_go() {
     global.mp_scene_tp.p = undefined;
     var _p = global[$ "mp_partner"];
     if (!is_struct(_p) || !is_string(_p[$ "sw"]) || _p.sw == "" || !mp_scene_tp_can_go(_p) || mp_scene_partner_in_room(_p)
-        || TAXI.is_traveling() || MIST.is_running()) { return; }
-    global.mp_scene_tp.trip = goto_location_id(_p.location_id, false)
+        || TAXI.is_traveling() || MIST.is_running() || mp_ari_leaving()) { return; } // MpDay.gml: the game is taking her away
+    var _f = mp_scene_tp_floor(_p.location_id);
+    var _trip = undefined;
+    if (_f == undefined) {
+        _trip = goto_location_id(_p.location_id, false);
+    } else {
+        enter_dungeon(_f - 1); // a mine room needs a run on its floor; the host is not in LocationId.Dungeon, so mt_mine_on_runner keeps it
+        _trip = TAXI.itinerary;
+    }
+    global.mp_scene_tp.trip = _trip
         .set_exact_position(_p.x, _p.y)
         .set_arrival_callback(mp_scene_tp_arrive, [_p.x, _p.y]);
+    if (mt_mine_here()) { mt_mine_hold(); } // she may stand among monsters
 }
 
 // Her "Go there" taxi is still on its way (arrive() clears TAXI.itinerary). A scene started meanwhile fires the taxi's fade at once and
@@ -182,6 +213,7 @@ function mp_scene_solo_tick() {
         mt_str("scene_solo_go"), mp_scene_solo_go, undefined);
     // Esc can close the popup without its button callback (seen in the lab, mouse-pointer mode): the close hook frees the slot.
     _t.p.close_callback = function() { global.mp_scene_solo.p = undefined; };
+    mp_popup_arm(_t.p);
 }
 
 function mp_scene_solo_keep() {

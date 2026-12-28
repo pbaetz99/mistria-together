@@ -2,7 +2,7 @@
 // differing buckets; the host answers her request with only the places, chests, facts and purse behind them, she puts them in place
 // without a fade. The full copy (MpWorld.gml) stays for her join and her day change.
 
-#macro MP_EV_GRID_KINDS ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk", "cicon"]
+#macro MP_EV_GRID_KINDS ["rspawn", "rgone", "csub", "hit", "gone", "spawn", "fspawn", "bspawn", "cslot", "cstate", "estate", "lon", "tgk", "tw", "isp", "ipk", "cicon", "mga", "mgd"]
 
 // AP-51: after a partial copy only the events of what it replaced come again: grid events of its places (not of a building's inside, which
 // it never carries), facts, and the purse when it carried that (_r: { locs, any }). Everything else was applied once and would come twice (a
@@ -16,6 +16,7 @@ function mp_ev_redo_skip(_r, _ev) {
         var _n = mp_cslot_home(_ev);
         return _n == undefined || (array_contains(_r.had, _n) && !array_contains(_r.got, _n));
     }
+    if _ev.k == "bell" || _ev.k == "ahome" { return !array_contains(_r.locs, LocationId.Farm); } // only a farm that came whole brought other animals
     if !array_contains(MP_EV_GRID_KINDS, _ev.k) || _ev[$ "di"] != undefined { return true; }
     if array_contains(_r.locs, _ev[$ "loc"]) { return false; }
     var _sc = _r[$ "sect"] ?? [];
@@ -345,6 +346,7 @@ function mp_world_apply_part(snapshot) {
     mp_forget_old_nodes(_old);
     if array_contains(_locs, LocationId.Farm) {
         global.__buildings = undefined;
+        global.mp_bell_due = {}; // as the full copy
         try { setup_expansion_blockers(GRIDS[LocationId.Farm]); } catch (_xe) { show_debug_message("[MT] partial: expansion blockers failed: " + string(_xe)); } // as the full copy (Game.gml:339)
     }
     try { mp_strip_turn_in_boxes(_locs); mp_reinsert_turn_in_boxes(_tib); } catch (_be) { show_debug_message("[MT] partial: turn-in boxes failed: " + string(_be)); }

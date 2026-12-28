@@ -2,7 +2,7 @@
 
 # Features
 
-Everything Mistria Together does in **1.0.0-beta15.1**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
+Everything Mistria Together does in **1.0.0-beta16**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
 
 **Jump to:** [Joining](#joining-and-connection) · [Lobby and rules](#lobby-and-farm-rules) · [Fields and nature](#fields-and-nature) · [Buildings and home](#buildings-furniture-and-home) · [Chests and items](#chests-and-items) · [Money and shops](#money-shops-and-machines) · [Animals and pets](#animals-and-pets) · [Fishing and bugs](#fishing-and-bugs) · [Mines](#mines) · [Museum and seals](#museum-and-seals) · [Time and sleep](#time-sleep-and-weather) · [Villagers](#villagers-hearts-and-romance) · [Story and quests](#story-scenes-and-quests) · [Festivals](#festivals) · [Marriage](#marriage-between-the-two-players) · [Children](#children) · [Partner on screen](#your-partner-on-screen) · [Map and title](#map-and-title-screen) · [Saves](#saves-and-characters) · [Updates](#updates-and-reports) · [For creators](#for-creators)
 
@@ -15,7 +15,7 @@ Everything Mistria Together does in **1.0.0-beta15.1**, area by area. What does 
 | **Partly** | Works with a limit. The limit is named. |
 | **Not yet** | Does not work, or is not built. |
 
-> **Lab tests are not real-PC tests.** Our lab runs two games on one Linux PC, with a stand-in for Steam. Some early betas and beta6 were played on two real PCs (Linux host, Windows partner), nothing newer. Nothing on this page has its final check on real PCs yet.
+> **Lab tests are not real-PC tests.** Our lab runs two games on one Linux PC, with a stand-in for Steam. Some early betas, beta6 and beta15 were played on two real PCs (Linux host, Windows partner), nothing newer. Nothing on this page has its final check on real PCs yet.
 
 **Who decides**
 
@@ -59,10 +59,10 @@ Everything Mistria Together does in **1.0.0-beta15.1**, area by area. What does 
 |---|---|---|---|
 | Lobby on the title screen | *Co-op*, then *Open my farm* or *Join a farm*. You see each other, and the joining player presses *I'm ready*. | Host starts | Works |
 | Continue, New or Load | The host picks the farm. The joining player's game follows. | Host | Works |
-| Farm rules | 16 rules, saved with the farm. The joining player sees them, but cannot change them. | Host | Works |
+| Farm rules | 17 rules, saved with the farm. The joining player sees them, but cannot change them. | Host | Works |
 | Rules changed | If the host changes a rule in the lobby, the joining player has to press *I'm ready* again. | Automatic | Works |
 
-**The 16 rules** (default for a new farm)
+**The 17 rules** (default for a new farm)
 
 | Rule | Default | What it does |
 |---|---|---|
@@ -77,6 +77,7 @@ Everything Mistria Together does in **1.0.0-beta15.1**, area by area. What does 
 | Menu pauses time | either player's menu | Or only the host's menu. |
 | Scenes wait for both players | on | Off: a scene starts for whoever is there. |
 | Offer a trip to a waiting partner | on | The "Go there" offer. |
+| Mine ladders wait for both players | on | A ladder down takes you both once you have both used one. |
 | Rest in bed while waiting | on | Waiting in bed refills energy and health. |
 | Time passes while crafting | on | Cooking and crafting move the clock for both. |
 | Festivals | against each other | Or as a team. Only in the lobby. |
@@ -107,16 +108,17 @@ All rules were switched on and off in a running lab session. We did not replay t
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
 | Barns and coops | You both see the blueprint, the building site and the finished building. Two buildings finished in the same moment both stay. | Each player | Works |
-| Removing a barn | A player who is inside is moved out first. | Each player | Works |
+| Removing a barn | A player who is inside is moved out first. If your partner has a window open for it, that window closes. | Each player | Works |
 | Furniture and decoration | Placed and removed for both, also things on tables and shelves. | Each player | Works |
 | Lamps, fireplaces | On or off for both. | Each player | Works, lightly tested |
 | House upgrades, farm expansion | Reach both of you. If you both buy at once, one payment comes back. | Whoever buys | Works |
 | Upper floor | Reaches both of you. | Whoever buys | Works, lightly tested |
-| Second house | The carpenter sells a house for the joining player: living room, bedroom, nursery. You both can enter and furnish it. | Host rule | Partly: buying it the normal way and moving out were not fully played; it borrows its outside picture from the game |
+| Second house | The carpenter sells a house for the joining player: living room, bedroom, nursery. You both can enter and furnish it. | Host rule | Partly: after moving out with *Family stays*, the joining player's spouse can stand in a different house on each screen; it borrows its outside picture from the game |
 
 **Limits**
 
 - If you put different buildings on the same spot while the connection is down, only the host's stays.
+- If one of you confirms *Build* and the other *Remove* at a building site within about half a second, both can happen.
 - As in the solo game, a building with animals in it cannot be removed.
 
 ## Chests and items
@@ -136,7 +138,6 @@ All rules were switched on and off in a running lab session. We did not replay t
 
 **Limits**
 
-- Items that only the joining player can see on the farm are gone after the night from Sunday to Monday. Pick them up before you sleep.
 - Not shared: skills, perks, spells and the engagement ring recipe.
 
 ## Money, shops and machines
@@ -144,6 +145,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
 | One purse | Shared gold and shared renown. | Host | Works |
+| Town rank rewards | The gold purse and the furniture come once per farm, to the host. Clothes and the stamina potion go to both of you. | Host | Works |
 | Shipping bin | One bin for both. It pays once, and you both see the summary. | Host | Works |
 | Shops, inn, market | The same goods for both. | Host | Works |
 | Lost and found | One shared box. | Host | Works, lightly tested |
@@ -159,7 +161,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 | Petting, feeding, hearts | Count once, whoever does it. | Host | Works |
 | Eggs, milk, wool | Wait in the barn. Whoever picks them up keeps them. | Host | Works |
 | Breeding and hatching | Births and chicks are the same for both. You both see the naming window. | Host | Works |
-| Outside and bell | Animals walk the same paths on both screens. The bell works for both. | Host | Works |
+| Outside and bell | Animals walk the same paths on both screens. The bell works for both, wherever you are. | Host | Works |
 | Carrying, toys | You see your partner carry an animal, and animals on the seesaw. | Host | Works |
 | Trough and auto feeder | The same food for both. | Host | Works |
 | Daycare | Dropping off and picking up reaches both. | Host | Works, lightly tested |
@@ -187,9 +189,9 @@ All rules were switched on and off in a running lab session. We did not replay t
 
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
-| One mine for both | The same floor, rocks and monsters. When the host goes down, you go down together. | Host | Works |
+| One mine for both | The same floor, rocks and monsters. You go down together. | Host | Works |
 | Fighting together | Monsters attack both of you. Each kill counts once. Loot and experience are your own. | Host, loot per player | Works |
-| Ladder down | Whoever takes it, you both go down. | Each player | Works |
+| Ladder down | You both go down once you have both used a ladder. If your partner is not on your floor, you do not wait. | Host rule | Works |
 | Elevator | Whoever picks a floor, you both go there. | Each player | Works |
 | Way out | Going back up to the exit moves only the player who does it. | Each player | Works |
 | Arena, treasure and ritual floors | You share the room. Chests and altars give each of you your own roll. | Host, loot per player | Works |
@@ -218,7 +220,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 | Sleep together | The night starts when you are both in bed. You can get up again. | Both | Works |
 | Wake up together | The morning waits until you are both ready. | Both | Works |
 | Rest in bed | Waiting in bed refills energy and health. | Host rule | Works |
-| Pause | If one of you opens the menu, the clock stops for both. The other can still walk. | Host rule | Works |
+| Pause | If one of you opens the menu, the clock stops for both, and villagers and animals stand still. The other can still walk, and monsters still move for that player. | Host rule | Works |
 | Weather and forecast | The same for both. A rain spell rains on both screens. | Host | Works |
 
 If your partner is not connected, nobody waits, and you can sleep alone.
@@ -247,12 +249,11 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
 | Scenes wait for both | "Waiting for … to arrive". You can walk on in the meantime. This also holds while your partner is not connected; choose *Play alone* then. | Host rule | Works |
-| Go there | The free player is offered a trip to the waiting partner. | Host rule | Works |
+| Go there | The free player is offered a trip to the waiting partner, also to the seal rooms. | Host rule | Works |
 | Play alone | The waiting player can play the scene alone. | Host rule | Works |
-| Your partner is in the scene | About 160 of 189 scenes have a checked place for the second player. In the others your partner stands nearby. | Automatic | Works |
+| Your partner is in the scene | In shared scenes you are both there. About 160 of 189 scenes have a checked place for the second player. In the others your partner stands nearby. | Automatic | Works |
 | Lines for two | Many lines address both of you by name. A choice belongs to the player who started the scene. | Automatic | Works |
-| Friendship heart scenes | Your partner can watch. Your partner's own copy comes later, when their hearts are high enough. | Each player | Works |
-| Private heart scenes | The 8-heart and 10-heart scenes play for one player alone. | Each player | Works |
+| Heart scenes | You see your own, once, when your own hearts are high enough. Your partner does not watch and can keep playing. With shared hearts, the friendship scenes play for both. | Each player | Works |
 | Scene rewards | Once for each player, also with a full bag. | Each player | Works |
 | Shared quests | One quest book. If one of you turns in a quest, you both get the reward. | Host | Works |
 | Request board | The same requests for both, reward for both. | Host | Works |
@@ -264,7 +265,8 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 **Limits**
 
 - If you are **not connected** when your partner turns in a quest, you get your reward the next time you join, exactly once (new in beta14). Rewards missed before beta14 do not come back.
-- There is no trip offer into the mines or the seal rooms. Walk there.
+- The trip offer does not lead to ordinary mine floors. For a seal room it does not come while you carry an animal.
+- On ordinary mine floors, the *Play alone* window does not come up.
 - In a few scenes the second figure stands in an odd place.
 - Some scenes stay personal: the intro, dreams, choosing your pet, the paid bath, the crafting tutorial, weddings with a villager and births.
 - The texts of the mod are in English only.
@@ -279,7 +281,7 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 | As a team | One entry for the farm. The prize comes once. | Host rule | Works, lightly tested |
 | Shooting-star festival | Each of you has your own evening, there is no contest. | Each player | Works, lightly tested |
 
-**Limits:** joining late on a festival day worked in most tries, but once it ended on the title screen. The stands and the dance were not played with two players. Your partner cannot be your dance partner yet (planned for after 1.0).
+**Limits:** joining late on a festival day worked in most tries, but once it ended on the title screen. The stand at the harvest festival was not played with two players. Your partner cannot be your dance partner yet (planned for after 1.0).
 
 ## Marriage between the two players
 
@@ -378,7 +380,7 @@ More in [Updates](Updates.md).
 
 | Feature | What you get | Status |
 |---|---|---|
-| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta15 |
+| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta16 |
 | Own pictures | Put your own clothes or body pictures in a folder. If you are the host, they are sent to your partner. | Partly: not played with two players on game 1.0.9, never built on a real Windows PC |
 | Other mods next to this one | Not synced. A mod that adds items, objects, places or shops must be on both PCs, or co-op does not start. | Not yet |
 

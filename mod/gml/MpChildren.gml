@@ -542,6 +542,7 @@ function mt_kids_show_wish(_q) {
         _p.create_button("misc_local/no", mt_kids_answer, [false]);
         _p.create_button("misc_local/yes", mt_kids_answer, [true]);
         _p.spawn();
+        mp_popup_arm(_p);
         _q.pop = _p;
     } catch (_e) {
         show_debug_message("[MT] kids question failed: " + string(_e));

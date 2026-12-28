@@ -312,6 +312,8 @@ function mt_rule_house2() { return mt_rule("house2") != false; }
 function mt_toggle_house2() { mt_rule_set("house2", !mt_rule_house2()); }
 function mt_rule_kids_grow() { return mt_rule("kids_grow") != false; }
 function mt_toggle_kids_grow() { mt_rule_set("kids_grow", !mt_rule_kids_grow()); }
+function mt_rule_mine_down() { return mt_rule("mine_down") != false; }
+function mt_toggle_mine_down() { mt_rule_set("mine_down", !mt_rule_mine_down()); }
 // Festivals as a team (MpFest.gml reads this, AP-20); default against each other.
 function mt_rule_fest_team() { return mt_rule("fest") == "team"; }
 
@@ -512,7 +514,7 @@ function mt_set_role(_new_role, _restoring = false) {
     global.mp_items_prev  = undefined;
     global.mp_recv_pickup = {};
     global.mp_animal_prev = {};
-    global.mp_bldg_out    = {};
+    global.mp_bell_due    = {};
     // Ask again until a world arrives (a lost ask or link; his relay waits while his game is outside its world).
     if (_new_role == "join") { global.mp_resync_wait = MP_RESYNC_RETRY_TICKS; }
 
@@ -999,6 +1001,12 @@ function mt_role_row(_menu) {
     }, [_value]);
 }
 
+// A value of three or more lines (a long invite code or host address) makes its row taller; MT_ROW holds two. From the value's think callback, once its text is set.
+function mt_row_fit(_value, _element, _scroller) {
+    var _more = _value.measure().y + 7 - _element.get_height();
+    if (_more > 0) { _scroller.add_height_to_element(_element, _more); }
+}
+
 function mt_ip_row(_menu) {
     var _element = _menu.element(ANCHOR.wrap_for_local(mt_str("row_host_ip")), MT_ROW, true)
         .set_tap_callback(function() {
@@ -1012,9 +1020,10 @@ function mt_ip_row(_menu) {
         .set_x(-7)
         .set_lut(COMMON_LUT)
         .set_max_width(84);
-    _value.set_think_callback(function(_value) {
+    _value.set_think_callback(function(_value, _element, _scroller) {
         _value.set_text(string(__mt_runtime().host_ip));
-    }, [_value]);
+        mt_row_fit(_value, _element, _scroller);
+    }, [_value, _element, _menu.option_scroller]);
 }
 
 // A row the player cannot use right now (the address and port while Play over Steam is on): dimmed, not selectable, no tap.
@@ -1057,10 +1066,11 @@ function mt_join_code_row(_menu) {
         .set_x(-7)
         .set_lut(COMMON_LUT)
         .set_max_width(84);
-    _value.set_think_callback(function(_value) {
+    _value.set_think_callback(function(_value, _element, _scroller) {
         var _c = string(__mt_runtime()[$ "join_code"] ?? "");
         _value.set_text(_c == "" ? mt_str("join_code_empty") : _c);
-    }, [_value]);
+        mt_row_fit(_value, _element, _scroller);
+    }, [_value, _element, _menu.option_scroller]);
 }
 
 // Host only: opens the code popup with a fresh, strong code filled in; confirming the popup is what sets it.
@@ -1256,6 +1266,7 @@ function mt_open_category() {
         if (_role == "host") { mt_note_row(_menu, "note_pause"); }
         mt_checkbox_row(_menu, "row_scene_wait", mt_rule_scene_wait, mt_toggle_scene_wait, _role == "host"); // MpIntro.gml
         mt_checkbox_row(_menu, "row_scene_tp", mt_rule_scene_tp, mt_toggle_scene_tp, _role == "host"); // MpSceneTp.gml
+        mt_checkbox_row(_menu, "row_mine_down", mt_rule_mine_down, mt_toggle_mine_down, _role == "host"); // MpMine.gml
         mt_checkbox_row(_menu, "row_bed_rest", mt_rule_bed_rest, mt_toggle_bed_rest, _role == "host"); // MpDay.gml
         mt_checkbox_row(_menu, "row_craft_time", mt_rule_craft_time, mt_toggle_craft_time, _role == "host"); // MpDay.gml
         mt_checkbox_row(_menu, "row_house2", mt_rule_house2, mt_toggle_house2, _role == "host"); // MpHouse2.gml

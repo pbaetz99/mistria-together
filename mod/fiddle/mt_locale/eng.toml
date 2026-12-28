@@ -38,6 +38,7 @@ row_pause_any          = "Either player's menu pauses time"
 note_pause             = "Off: only the host's menu pauses time."
 row_scene_wait         = "Scenes wait for both players"
 row_scene_tp           = "Offer a trip to a waiting partner"
+row_mine_down          = "Mine ladders wait for both players"
 row_bed_rest           = "Rest in bed while waiting"
 row_craft_time         = "Time passes while crafting"
 row_house2             = "Carpenter sells a second house"
@@ -149,8 +150,8 @@ update_loader_ro_body  = "A game file is write-protected, so the co-op update co
 # 2 to 6 points starting with "- ", the player's view, the most important first, plain printable ASCII.
 news_menu              = "What's new"
 news_title             = "New in {}"
-news_for               = "1.0.0-beta15.1"
-news_text              = "- The mine elevator no longer crashes the game when your partner is on another floor.\n- Crash reports from your partner are saved again."
+news_for               = "1.0.0-beta16"
+news_text              = "- Mine ladders wait until you both use one.\n- Heart scenes play only for the player they belong to.\n- The stable bell works for both, wherever you are.\n- \"Go there\" also leads to seal rooms.\n- Machine wishes pay once."
 news_past              = "5.5.6,5.5.7,5.5.8,5.5.9,5.5.10,5.5.11,5.5.12,5.5.13,5.5.14,5.5.15"
 news_5_5_6             = "- You wake up together.\n- Hear your partner's tools.\n- Museum sets reward both.\n- Only the host's Esc pauses.\n- The map shows names.\n- Pet and feed your partner's pet."
 news_5_5_7             = "- Farm animals outside walk the same on both screens.\n- The bell brings them in for both of you."
@@ -206,8 +207,14 @@ fh_moved               = "Your character now lives in the host's save. Your old 
 # Toast when the other player turns in a quest and you get the same rewards ({} = their name)
 quest_loot             = "{} finished a quest. You get the rewards too!"
 
+# Toast when the town rank went up and its reward is one each player gets (the stamina potion, a cosmetic)
+rank_loot              = "Your town rank went up. You get the reward too!"
+
 # Toast when the other player completes a museum set: you get its reward too ({} = their name)
 museum_loot            = "{} completed a museum set. You get the reward too!"
+
+# Toast when both bought at the same moment and the shared purse covered only one ({} = the missing gold)
+purse_short            = "The shared purse was {} gold short. It comes out of your next earnings."
 
 # The joiner asks the host to collect the shared beach fish trap.
 fish_trap_wait          = "Asking the host to use the fish trap..."
@@ -225,6 +232,8 @@ quest_partner_done     = "{} finished a quest: {}"
 quest_both             = "{} turned in the same quest step just now. Your items and gold are back."
 # Toast when a turn-in window was open while the quest moved on; nothing is handed in
 quest_stale            = "This quest step is already done. Nothing was handed in."
+# Toast when Build or Remove was clicked on a building site the other player has just removed or finished; nothing is built or removed
+site_stale             = "Your partner already changed this building site. Nothing was done."
 
 # Steam invites. Host: the friend list and what happened to the invitation ({} = a friend's name).
 invite_in_game         = "{} (in game)"
@@ -252,6 +261,11 @@ instance_main          = "main"
 scene_waiting          = "Waiting for {} to arrive..."
 # Same, while the other player is in the room with a menu or window open ({} = their name)
 scene_waiting_window   = "Waiting for {} to close their window..."
+# A ladder down in the mine takes both players once both used one: the dot of the one who waits, the dot of the other, then their toasts
+scene_waiting_ladder     = "Waiting for {}..."
+scene_waiting_ladder_ask = "{} wants to go down"
+mine_down_wait         = "Waiting for {} to use the ladder too."
+mine_down_ask          = "{} wants to go down. Use the ladder to go together."
 # Same, while the other player is not connected ({} = their name, or "Your partner")
 scene_waiting_off      = "{} is not connected. This scene waits until you're both here."
 # Toast in a scene the other player started, at a question: the answer is theirs, you see it when they pick ({} = their name)
@@ -723,6 +737,7 @@ hearts          = "Hearts and romance on new farms (own or shared)"
 pause_rule      = "Menu pauses time (any or host)"
 scene_wait      = "Scenes wait for both players"
 scene_tp        = "Offer a trip to a waiting partner"
+mine_down       = "Mine ladders wait for both players"
 bed_rest        = "Rest in bed while waiting"
 house2          = "Carpenter sells a second house"
 craft_time      = "Time passes while cooking and crafting"

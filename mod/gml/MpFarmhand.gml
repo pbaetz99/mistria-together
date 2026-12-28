@@ -782,9 +782,11 @@ function mt_fh_fact_names() {
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         array_push(_o, npc_id_to_string(_i) + "_was_last_spoken_to");
         array_push(_o, "gave_" + npc_id_to_string(_i) + "_good_birthday_gift");
+        array_push(_o, "shooting_star_" + npc_id_to_string(_i) + "_attended");
+        array_push(_o, "has_been_to_shooting_star_festival_with_" + npc_id_to_string(_i));
     }
     array_push(_o, "mt_given_drops");
-    var _sc = CUTSCENES.keys(); // what she got watching the partner's scene, and the ground rewards (MpSceneCatchup.gml)
+    var _sc = CUTSCENES.keys(); // what she got watching the partner's scene up to Beta 15, and the ground rewards (MpSceneCatchup.gml)
     for (var _s = 0; _s < array_length(_sc); _s++) { if (mp_scene_has_note(CUTSCENES.get(_sc[_s]))) { array_push(_o, "mt_given_" + _sc[_s]); } }
     array_sort(_o, true);
     return _o;
@@ -1378,6 +1380,8 @@ function mt_fh_apply(_fig) {
     if (array_length(_out.failed) > 0) { _out.undone = mt_fh_undo(_own, _out.applied, _out.failed); return _out; }
     if (_chk.sec[$ "inv"] != undefined) { _out.priv = _chk.sec.inv[$ "priv"]; } // laid down once the copy's ground is in (MpWorld.gml mt_priv_after_copy)
     try { mt_fh_forget_ahead(_chk.sec); } catch (_fe) { mp_prog_err("figure_ahead", _fe); }
+    var _hud = ANCHOR.get_menu(Menu.InfoHud); // the game draws the number only in set_essence (Ari.gml); after all parts: it shows only once its scene was seen
+    if (_hud != undefined) { try { _hud.update_essence(); } catch (_he) { mp_prog_err("figure_hud", _he); } }
     return _out;
 }
 
@@ -1462,7 +1466,7 @@ function mt_fh_read_file(_path) {
         var _ow = mt_owed_read(_e);
         array_push(_figs, { keys: _keys, name: is_string(_e[$ "name"]) ? _e.name : "", rev: mt_fh_isnum(_e[$ "rev"]) ? _e.rev : 1,
                             cal: mt_fh_isnum(_e[$ "cal"]) ? _e.cal : 0, gv: is_string(_e[$ "gv"]) ? _e.gv : "", mv: is_string(_e[$ "mv"]) ? _e.mv : "",
-                            sec: _e.sec, on: _ow.on, os: _ow.on, owed: _ow.owed });
+                            sec: _e.sec, on: _ow.on, os: _ow.on, owed: _ow.owed, gd: _ow.gd, gs: _ow.gd });
     }
     _d.figs = _figs;
     return _d;

@@ -130,6 +130,8 @@ function mt_wr_prop_despawn(_n) {
 
 // ARI.set_renown: on the joiner the tier reward (chest items, the overflow stack in town, Ari.gml:403-411) is taken back; the host's
 // game delivers it once for the farm when her delta reaches him. The number, quests and stats of the tier stay as the game set them.
+// Host (also in Solo): what is bound to a player goes out to the other one as well (MpProgress.gml mp_ql_renown). A rank pays once per farm: the number
+// can fall again (a quest both turned in, hers is taken back, MpProgress.gml mp_prog_qown_back), so the game starts above the ranks it has paid.
 function mt_wr_set_renown(_v) {
     var _keep = undefined;
     if (mt_role() == "join") {
@@ -137,7 +139,19 @@ function mt_wr_set_renown(_v) {
         try { _keep.inv = RENOWN_REWARD_INVENTORY.serialize(); } catch (_e) { mp_prog_err("world_renown_keep_inv", _e); }
         try { _keep.lost = GRIDS[LocationId.Town].lost_items.count(); } catch (_e) { mp_prog_err("world_renown_keep_town", _e); }
     }
+    if (_keep == undefined) {
+        try { ARI.renown = max(ARI.renown, min(_v, renown_level_total_cost(mt_wr_paid_level()))); } catch (_e) { mp_prog_err("world_renown_paid", _e); }
+    }
+    var _was = renown_to_level(ARI.renown);
     var _r = ARI.__mt_wr_set_renown(_v);
+    if (_keep == undefined) {
+        try {
+            for (var _l = _was; _l < min(renown_to_level(ARI.renown), RENOWN.rewards.count()); _l++) {
+                var _its = mp_ql_renown_bound(_l);
+                if (array_length(_its) > 0) { mp_ql_send(mp_ql_key("renown", _l), _its); }
+            }
+        } catch (_e) { mp_prog_err("renown_bound", _e); }
+    }
     if (_keep != undefined) {
         try { if (_keep[$ "inv"] != undefined) { RENOWN_REWARD_INVENTORY.deserialize(_keep.inv); } } catch (_e) { mp_prog_err("world_renown_undo_inv", _e); }
         try {
@@ -148,6 +162,13 @@ function mt_wr_set_renown(_v) {
         } catch (_e) { mp_prog_err("world_renown_undo_town", _e); }
     }
     return _r;
+}
+
+// The highest rank the farm was paid for: the game's own list, in the same save as the number and the box (Ari.gml:390).
+function mt_wr_paid_level() {
+    var _ups = GAME_STATS.renown_level_ups, _top = 0;
+    for (var _i = 0; _i < array_length(_ups); _i++) { _top = max(_top, _ups[_i].level); }
+    return _top;
 }
 
 // Host, world copy: the props of each location as trellis point names.

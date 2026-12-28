@@ -9,6 +9,7 @@ What changed in each version, from the player's view. Newest first. Only the new
 | Version | Date (2026) | In short |
 |---|---|---|
 | [Next beta](#coming-next-in-testing-not-released) | not released | Three small fixes |
+| [1.0.0-beta16](#100-beta16) | 28 December | Mine ladders wait for both, own heart scenes, fewer crashes |
 | [1.0.0-beta15.1](#100-beta151) | 27 December | Hotfix: crash in the mine elevator |
 | [1.0.0-beta15](#100-beta15) | 25 December | No crash while crafting, mine elevator for both |
 | [1.0.0-beta14](#100-beta14) | 24 December | Late rewards, fewer lost items, a switch for updates |
@@ -30,11 +31,52 @@ What changed in each version, from the player's view. Newest first. Only the new
 
 ## Coming next (in testing, not released)
 
-**You cannot get this yet, and it can still change.** Work on it has just started.
+**You cannot get this yet, and it can still change.**
 
+- If you both click *Build* or *Remove* at a building site in the same moment, only one click counts.
+- A crash right after choosing a stable for an animal writes the emergency save.
+- The co-op lobby offers *Continue* also after the host has played the shared farm alone.
+
+## 1.0.0-beta16
+
+*28 December 2026. Mine ladders wait for both, heart scenes for one, fewer crashes and hangs.*
+
+**Mines and seals**
+- **Ladders down wait for both of you.** When you are both on the same floor, you go down only once you have both used a ladder. Until then you see "Waiting for … to use the ladder too." The host can switch this off with the new farm rule [Mine ladders wait for both players](Settings.md#farm-rules). The elevator works as before.
+- ***Go there* also leads to the seal rooms** when your partner waits there for a scene, from the farm and from a mine floor.
+- **Hang fixed:** if one of you died in the mines while the other changed floors, the game of the player who died could hang.
+
+**Villagers and scenes**
+- **Heart scenes belong to one player.** You see your own, once, when your own hearts are high enough. Your partner no longer watches and can keep playing. On farms with shared hearts nothing changes.
+- **Hang fixed:** if you were both married to villagers and both couples lived in the farmhouse, the sleep scene could never end.
+- Harvest festival: if you both ask a villager to dance at the same moment, each of you dances with the right partner.
+- After you watched a scene alone, the place it changes (a bridge, for example) changes for your partner at once.
+
+**Farm, animals and buildings**
+- **The stable bell counts for both of you,** wherever the other one is. So does an animal you carry in or out.
+- **When a menu stops the clock, villagers and animals stand still on both screens.** The player without a menu can still walk, and monsters still move for that player.
+- **Crash fixed:** if your partner sold an animal or removed a building while you had a window open for it, your game could close at the next click. Now the window closes first, in most cases with a short note.
+- If you both remove the same finished building at the same moment, the blueprint, the material and the contents of its chests come once.
+- The carpenter no longer sells a second blueprint for the second house while one of you carries one.
+- Grass and crops an animal eats just as a player leaves the farm are gone for both, also when that player goes straight into the mines or a seal room.
+
+**Items, money and rewards**
 - Items that only the joining player can see on the farm survive the night from Sunday to Monday.
-- A wish on a machine that is already filled goes away at once.
-- A long invite code stays inside its row in *Settings > Co-op*.
+- A stack you throw at the moment a farm copy arrives is no longer lost.
+- A wish on a machine pays once, also after a farm copy or a lost connection, and a filled wish goes away at once.
+- Town rank: the gold purse pays once per farm. Clothes and the stamina potion go to both of you.
+- If you both donate the same new item to the museum at the same moment, one of the two comes back.
+- If the shared gold was too short for two purchases, a message tells the joining player.
+- Recipe letters for shipped goods reach both of you.
+
+**Joining and windows**
+- If the very first session on a farm ended before the first save, the host could keep only half of the joining player's character. Now it is kept only when it is complete.
+- Windows that open by themselves, like *Go there* or *Update ready*, ignore E, Esc and clicks for the first half second. Pressing E at that moment no longer picks an answer.
+- A farm no longer waits at the title because the joining player still has the rules list open.
+- A long invite code or host address stays inside its row in *Settings > Co-op*.
+- Diagnostic reports are saved again if the report folder is behind a link (Linux).
+
+**Tested:** Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. In more lab rounds we played the new rules and most of the fixes one by one, with cut connections, farm copies and swapped roles. A few were checked by automatic tests only. Not on real PCs.
 
 ## 1.0.0-beta15.1
 

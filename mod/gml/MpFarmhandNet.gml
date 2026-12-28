@@ -24,6 +24,7 @@
 #macro MT_FHN_ACK_US 5000000         // parts the host has not counted this long after her last list left are sent again
 #macro MT_FHN_AGAIN_MAX 5            // that often per epoch
 #macro MT_FHN_NEW_MAX 2              // figures of new players filed per epoch (a partner who changes her id cannot fill the store)
+#macro MT_FHN_WHOLE_US 30000000      // a new player's figure is filed without its last sections after this long (a section the check refuses must not keep her out)
 #macro MT_FHN_STALE_ASKS 5           // world copies she asks for after the host changed its epoch
 
 function mt_fhn_flags() { return ["", "eod", "morn", "bye", "new"]; }
@@ -110,8 +111,13 @@ function mt_fhn_host(_key) {
 
 // File what passed. The sections are the checker's rebuilt structs, never what arrived. Returns "" or why not (the caller counts
 // that like a bad part, the sections before stay). A new player's figure waits in _h until it has what every later join needs
-// (id, look, bag and stats); a figure with less would end each of her joins (mt_fh_snapshot_apply).
+// (id, look, bag and stats); a figure with less would end each of her joins (mt_fh_snapshot_apply). And until "scenes", which goes out last
+// of what every game sends (mt_fhn_round): the file is written once here and next with the host's save. A session that ended before that
+// save left 4 of 15 sections as her figure: a new game, old scenes again, her hearts and skills gone (lab 12, 27.12.2026). Ends it before
+// she is whole, the host never knew her and she joins as the first time.
 function mt_fhn_put(_h, _r) {
+    // "id" opens her first round: what an earlier game of hers left half (the host played on) must not make this one whole.
+    if (_r.f == "new" && _r.put[$ "id"] != undefined) { _h.wait = undefined; _h.wait_at = undefined; }
     var _en = mt_fhn_entry(_h.key);
     var _newfig = (_en == undefined);
     if (_newfig) {
@@ -141,6 +147,8 @@ function mt_fhn_put(_h, _r) {
     _en.rev = _r.rev; _en.cal = _r.cal; _en.eod = (_r.f == "eod");
     if (!_newfig) { return ""; }
     _h.wait = _en;
+    _h.wait_at = _h[$ "wait_at"] ?? get_timer();
+    if (_en.sec[$ "scenes"] == undefined && get_timer() - _h.wait_at < MT_FHN_WHOLE_US) { return ""; }
     if (_en.sec[$ "id"] == undefined || _en.sec[$ "look"] == undefined || _en.sec[$ "inv"] == undefined || _en.sec[$ "core"] == undefined) { return ""; }
     _h.wait = undefined;
     array_push(mt_fh_store(), _en);

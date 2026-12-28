@@ -46,7 +46,8 @@ static int save(const mp_report_env *env, const char *role, unsigned kind, const
     name[0] = 0;
     if (mp_rp_path(dir, sizeof dir, env->mp_dir, MP_DIAG_DIR) != MP_OK)
         return MP_E_LIMIT;
-    if (plat_fs_mkdir(dir) != MP_OK || mp_rp_time_name(env, wall_ms, at) != MP_OK)
+    int made = plat_fs_mkdir(dir);   /* MP_E_STATE: a player's own link to a folder is fine, see mp_crash_save; a file fails at the write below */
+    if ((made != MP_OK && made != MP_E_STATE) || mp_rp_time_name(env, wall_ms, at) != MP_OK)
         return MP_E_IO;
     snprintf(stem, sizeof stem, "%s-%s-%s", at, role, KINDS[kind]);
     int r = mp_rp_free_name(dir, stem, base, sizeof base);

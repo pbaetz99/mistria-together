@@ -375,7 +375,7 @@ function mp_st_shared() {
     return global.mp_scene.both && mp_scene_id() != "" && !mp_scene_catchup_active() && mp_scene_partner() != undefined;
 }
 
-// Heart, date and proposal scenes belong to one player (user 21.12.2026): no staging there. The friendship ones are watched (MpWorld.gml).
+// Heart, date and proposal scenes belong to one player: no staging there. The friendship ones run on both with shared hearts (MpWorld.gml).
 function mp_st_personal(_sc) {
     return (mp_scene_is_heart(_sc) && !mp_scene_friend_heart(_sc)) || mp_rom_scene(_sc);
 }

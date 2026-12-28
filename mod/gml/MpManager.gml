@@ -441,6 +441,7 @@ function mp_write_state() {
     var _zz   = mp_asleep();
     var _zw   = global.mp_bed_wait != undefined;
     var _pz   = mp_pause_menu_open(); // our Esc menu is open: time stops for both (MpPause.gml)
+    var _ps   = mp_pause_menu_any();  // any menu pauses our game: what it runs stands on the other screen too (MpPause.gml)
     var _pw   = mp_scene_catchup_active() || mp_scene_blocked(); // a window or a personal replay blocks a partnered start
     var _wthr = (WEATHER != undefined) ? mt_wv_wthr_out(WEATHER.weather, WEATHER[$ "under_spell"], WEATHER[$ "forecast"], CALENDAR.day()) : undefined; // not the spell's storm: that is "rspl" in its room (MpWorldVis.gml)
     var _anp  = mp_animal_pose_out();
@@ -455,9 +456,9 @@ function mp_write_state() {
     var _m    = (_n > 0) ? global.mp_samples[_n - 1] : { i: 0, x: 0, y: 0, z: 0, c: 0, an: 0 };
     // Not in the sig: t, clk, cal, pf, the path before its newest frame, appearance, wfc, the events' acknowledgement. They ride along
     // with the next write, at the latest with the heartbeat.
-    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, _mb, _fb, att, mt_pf_sig(_pl), _zz, _zw, _pw, _pz, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
+    var _sig = mp_sig_of([CURRENT_LOCATION_ID, _cs, _sw, ba, _ma, _mb, _fb, att, mt_pf_sig(_pl), _zz, _zw, _pw, _pz, _ps, _wthr, mp_is_host(), _bond.b, _bond.wd, _bond.v, _bond.pn,
         _m[$ "ex"], _held.on, _held[$ "s"], _held[$ "idx"], _held[$ "fl"], _bob, _pet, (_anp == undefined) ? 0 : _anp.t, (_bgl == undefined) ? 0 : _bgl.t, (_fsl == undefined) ? 0 : _fsl.t, (_fml == undefined) ? 0 : _fml.t,
-        (_mine == undefined) ? 0 : _mine.run, (_mine == undefined) ? -1 : _mine.df, (_mine == undefined || _mine.mop == undefined) ? 0 : _mine.mop.t, (_mine == undefined) ? 0 : _mine.mlad, (_mine == undefined || _mine.mpj == undefined) ? 0 : _mine.mpj.t, _mine != undefined && _mine.aen, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
+        (_mine == undefined) ? 0 : _mine.run, (_mine == undefined) ? -1 : _mine.df, (_mine == undefined || _mine.mop == undefined) ? 0 : _mine.mop.t, (_mine == undefined) ? 0 : _mine.mlad, (_mine == undefined) ? 0 : _mine.ldq, (_mine == undefined || _mine.mpj == undefined) ? 0 : _mine.mpj.t, _mine != undefined && _mine.aen, __mt_runtime()[$ "tool_sound_seq"], _m.x, _m.y, _m.z, _m.c, _m.an,
         global.mp_ev_seq, global.mp_ev_session, global.mp_partner != undefined, mt_kids_back_mine(), global[$ "mp_lab_mv"] ?? MT_VERSION, mp_ext_id(), mp_npc_sig(), mp_npc_host_sends(), mp_pet_feed_wire(), mp_wake_ready(), mt_lobby_run_sig(), mt_kl_sig()]);
     var _due = mp_out_due(_sig);
     // Her mount's frame is in the path (mt_pf_mt_now), not in the sig: a standing rider whose mount only changes its frame writes at most every
@@ -507,6 +508,7 @@ function mp_write_state() {
         zz:          _zz,
         zw:          _zw,
         pz:          _pz,
+        ps:          _ps,
         csk:         (_cs == "crafting" && MIST != undefined) ? MIST.get_from_runtime_blackboard("skill") : undefined, // what she crafts (MpPresence.gml)
         pw:          _pw,
         wthr:        _wthr,
@@ -515,11 +517,12 @@ function mp_write_state() {
         bgl:         _bgl, // host: bugs of the room we share (MpCritters.gml)
         fsl:         _fsl, // host: fish, schools and dive spots of the room we share (MpCritters.gml)
         fml:         _fml, // host: where the swimming fish are now (PF-04)
-        caps:        (global[$ "mp_lab_nocaps"] == true) ? [] : [MT_CRIT_CAP, MT_MINE_CAP], // parts this build shares only when both have them (bugs and fish: MpCritters.gml; mine: MpMine.gml)
+        caps:        (global[$ "mp_lab_nocaps"] == true) ? [] : [MT_CRIT_CAP, MT_MINE_CAP, MT_MINE_DOWN_CAP], // parts this build shares only when both have them (bugs and fish: MpCritters.gml; mine: MpMine.gml)
         run:         (_mine == undefined) ? undefined : _mine.run,  // the mine: the host's visit she follows, our floor, his room of it,
         df:          (_mine == undefined) ? undefined : _mine.df,   // his ladder there and the monsters we run (MpMine.gml, MpMineMon.gml)
         dlv:         (_mine == undefined) ? undefined : _mine.dlv,
         mlad:        (_mine == undefined) ? undefined : _mine.mlad,
+        ldq:         (_mine == undefined) ? undefined : _mine.ldq,  // she used a ladder down and waits for the partner to; false: dying (MpMine.gml mt_mine_out)
         mop:         (_mine == undefined) ? undefined : _mine.mop,
         mpj:         (_mine == undefined) ? undefined : _mine.mpj,  // shots on our side, our arena done (MpMineShot.gml, MpMine.gml)
         aen:         (_mine == undefined) ? undefined : _mine.aen,
@@ -546,7 +549,7 @@ function mp_write_sleep_state() {
     // Keep showing where and how we lay down (in bed: SleepLoop), so the partner sees us sleeping.
     var _s = global[$ "mp_last_state"];
     if _s != undefined {
-        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.snd = undefined; _s.anp = undefined;
+        _s.path = []; _s.zz = mp_asleep(); _s.zw = false; _s.pw = false; _s.ps = false; _s.snd = undefined; _s.anp = undefined;
         mp_out_fill(_s);
         // No scene on the end-of-day screen (a stale id would pair or gate the partner); a scene that changes room keeps its id: for a moment
         // there is no player object (lab fixrep eiland_eight_hearts: cs "" let the host start his copy of her private scene)

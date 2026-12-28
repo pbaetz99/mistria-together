@@ -654,6 +654,7 @@ function mp_npc_join_tick(_st, _p) {
         _st.vcur = (_i + 1) % NpcId.LEN;
         var _w = _st.want[_i];
         if _w == undefined || _g.pend[_i] != undefined { continue; }
+        if mp_pause_still() { _w.since = -1; continue; } // hers stand still too (MpPause.gml): the time to get there by itself starts after it
         if NPCS[_i].location_position == undefined { continue; }
         var _d = mp_npc_diff(_i, _w);
         var _dl = _d.dl, _ar = _d.ar, _dsch = _d.dsch;
@@ -840,7 +841,9 @@ function mp_npc_apply(_fresh) {
 // Following of _i is over, nothing written.
 function mp_npc_forget(_st, _i) {
     _st.pk[_i] = undefined;
-    if _st.fol[_i] == undefined { return; }
+    var _f = _st.fol[_i];
+    if _f == undefined { return; }
+    if _f[$ "still"] == true && instance_exists(npc_id_to_gm_obj_id(_i)) { instance_find(npc_id_to_gm_obj_id(_i), 0).anim_speed = 1; } // stood for a pause (mp_npc_legs)
     _st.fol[_i] = undefined;
     _st.nfol--;
 }
@@ -869,7 +872,7 @@ function mp_npc_follow_end(_st, _write) {
 // Runs also after the sync stopped (W5).
 function mp_npc_pend_tick() {
     var _g = mp_npc_g();
-    if _g.npend <= 0 || NPCS == undefined { return; }
+    if _g.npend <= 0 || NPCS == undefined || mp_pause_still() { return; } // held: a write would start the brain (mp_npc_setpos)
     var _st = mp_npc_st();
     if !mp_npc_open(_st) { return; }
     try {
@@ -933,6 +936,14 @@ function mp_npc_glide_step(_f, _pose) {
     return _gl;
 }
 
+// The legs of followed villager _f: they stand with it while the shared clock is held (MpPause.gml mp_still_legs). A kiss sets its own speed.
+function mp_npc_legs(_f, _in, _moved) {
+    if _in[$ "kissing"] == true { _f.still = false; return; }
+    var _was = _f[$ "still"] == true;
+    _f.still = mp_still_legs(_was, _moved, mp_pause_still());
+    if _f.still { _in.anim_speed = 0; } else if _was { _in.anim_speed = 1; }
+}
+
 // The host's villager _i: our instance stands where the host's does (smoothed), looks where it looks and shows its animation. Our own
 // walking is stopped before it starts: a villager that begins to path-find, or is about to (the state changes at the next tick, the
 // itinerary must not be gone by then), is put back to Default, its itinerary dropped. The brain lock is not a guard (G10); the data
@@ -949,7 +960,12 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
         _in.pathfinding_agent.clear_all_reservations();
         if !_npc.is_roommate() { _npc.activity_handler.reset(); } // R8, G8: no activity of ours pulls the brain while we follow; a roommate keeps its routine (only the game sets it)
     }
-    _npc.itinerary = undefined;
+    if _npc.itinerary != undefined {
+        // The brain planned a walk while the villager's own step was held (mp_still_fsm, the frame a talk of the host ends): the state is not
+        // Pathfinding, so the check below does not see it, and the brain would wait for an arrival for good (KERN-19 run 25, "lost our path").
+        interrupt_npc(_npc);
+        _npc.brain.blackboard.set("instance", _in.id);
+    }
     _npc.brain.ticks_until_run = max(_npc.brain.ticks_until_run, 30);
     if _in.fsm.check_state_inclusive(NpcState.Pathfinding) {
         // R10 also here: the brain started a walk past the lock (G10, L-N5). Out of it again, or the itinerary dropped below leaves
@@ -967,12 +983,14 @@ function mp_npc_follow_one(_st, _f, _in, _npc) {
     // (par_NPC.gml:503 "failed to build fallback path", lab S33a S8).
     if GRID.try_node_index_for_room_position(_pose.x, _pose.y) == undefined || PATHFINDING.get_local_position_is_taken(_pose.x div 8, _pose.y div 8) {
         mp_npc_note(mp_npc_g(), "glide off the grid or on a taken cell: held");
+        mp_npc_legs(_f, _in, false);
         return;
     }
     // only the first frames glide: later gaps between host samples are the host's own relocations (MP_NPC_SNAP_PX), taken at once
     var _gl = _f.gl ? mp_npc_glide_step(_f, _pose) : [_pose.x, _pose.y];
     // a step onto a taken cell (another villager on the way) ends the glide like a blocked way: set at once onto the checked spot
     if _f.gl && PATHFINDING.get_local_position_is_taken(_gl[0] div 8, _gl[1] div 8) { _f.gl = false; _gl = [_pose.x, _pose.y]; }
+    mp_npc_legs(_f, _in, _gl[0] != _f.ax || _gl[1] != _f.ay);
     _f.ax = _gl[0]; _f.ay = _gl[1];
     // R11 (G2): data and instance on the same spot in every frame, so an end of following that writes nothing (scene, her room or day)
     // leaves no "Database mismatch" (PathfindingUtils.gml:8, more than 1.4 px apart) for the brain's next path (lab S11 josephine).
@@ -1006,7 +1024,7 @@ function mp_npc_play_tick(_st, _now) {
 // itinerary undefined, instance destroyed; the sync places the villager again from the host's row. Counted by state and by who wrote
 // last (mp_npc_do, op number, or the game itself when no write of ours lies within MP_NPC_WHO_FRAMES).
 function mp_npc_inv(_g) {
-    if NPCS == undefined || mp_npc_scene() || game_paused() { return; } // paused: the game's trap does not count either, so neither do we
+    if NPCS == undefined || mp_npc_scene() || game_paused() || mp_pause_still() { return; } // paused or held: the game's trap does not count either, so neither do we
     var _t0 = get_timer();
     for (var _i = 0; _i < NpcId.LEN; _i++) {
         var _obj = npc_id_to_gm_obj_id(_i);
@@ -1037,7 +1055,7 @@ function mp_npc_inv(_g) {
 function mp_npc_frame() {
     var _g  = mp_npc_g();
     var _st = global[$ "mp_npc"];
-    if mp_npc_open(_st) { _g.fr++; } else if _g.chk { mp_lab_npc_shut_count(_g, _st); }
+    if mp_npc_open(_st) { if !mp_pause_still() { _g.fr++; } } else if _g.chk { mp_lab_npc_shut_count(_g, _st); }
     // a room change (the 2:00 pass-out) ends a talk between two sync ticks: let the partner go now, not a tick later (S8/S9 round 3)
     if _st != undefined && _st.live && _st.talk >= 0 && !instance_exists(npc_id_to_gm_obj_id(_st.talk)) {
         try { mp_npc_talk_poll(_st); } catch (_e) { mp_npc_fail(_st, _e); }
@@ -1061,13 +1079,17 @@ function mp_npc_frame() {
             mp_npc_follow_end(_st, true);
         }
     }
+    if game_paused() { _st.shut = true; } // the host's villagers may go on behind a menu of hers
     if _st.nfol > 0 && mp_npc_open(_st) {
         var _t0 = get_timer();
+        var _back = _st[$ "shut"] == true;
+        _st.shut = false;
         mp_npc_play_tick(_st, _now);
         try {
             for (var _i = 0; _i < NpcId.LEN; _i++) {
                 var _f = _st.fol[_i];
                 if _f == undefined { continue; }
+                if _back { _f.gl = true; _f.glf = false; } // her menu closed: over the gap like at the start of following, no jump
                 var _ph = mp_npc_phase(_st, _i);
                 if _ph == MP_NPC_RAUS { mp_npc_forget(_st, _i); _st.n_out++; continue; } // walking out on its own: the game leads, its path stays
                 if _ph == MP_NPC_RAUM { mp_npc_do(_st, _i, MP_NPC_OP_FOLLOW, _f); } // REIN finishes by itself (no E22), HALT/SPIEL are not ours

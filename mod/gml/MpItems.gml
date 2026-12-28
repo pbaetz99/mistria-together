@@ -696,6 +696,7 @@ function mp_chest_ground_take(_iid, _n) {
 #macro MP_HARVEST_RACE_MS 3000
 #macro MP_HARVEST_RADIUS 64 // drops scatter up to ~50 px from a bush (lab 07.12.2026: 50.6)
 #macro MP_HARVEST_BUNDLE_MAX 8 // most items of one breakable or rock the race gives back (a bundle is random, her count is unknown to the host)
+#macro MP_HARVEST_BLD_MAX 200 // most stacks of one removed building: its materials, its blueprint, every slot of the chests in it
 global.mp_harvest_cut  = {};  // host: own crop removals, mp_harvest_key -> { t, s, h }: time, h: a plant picked by hand, s: the number of the event that tells her of it, until she has heard it
 global.mp_harvest_hand = {};  // mp_harvest_key of a ripe plant this player just picked -> true, until the scan sends it (mp_harvest_by_hand)
 global.mp_harvest_drop = [];  // host: the partner's recent drops, { g, x, y, id, t, r, loc, di } (r: the room, mp_harvest_key)
@@ -740,7 +741,10 @@ function mp_harvest_note(_p, _s = undefined) {
     var _cat = object_id_to_object_category(_p.oid);
     // a dug site is the same race (GM-W09), so is a barrel, crate or rock (GM-W05: Slash.gml:44, Pick.gml:171 drop their bundle once for whoever breaks it)
     var _mine = CURRENT_LOCATION_ID == LocationId.Dungeon; // there the joiner runs the race (above)
-    if mp_is_host() == _mine || (_cat != ObjectCategory.Crop && _cat != ObjectCategory.DigSite && _cat != ObjectCategory.Breakable && _cat != ObjectCategory.Rock) { return; }
+    // a building both removed gave its materials, its blueprint and its chests' contents twice (obj_farm_plate.gml:67-136, lab gaps16 25.12.2026)
+    var _bld = _cat == ObjectCategory.Building;
+    if mp_is_host() == _mine || (!_bld && _cat != ObjectCategory.Crop && _cat != ObjectCategory.DigSite && _cat != ObjectCategory.Breakable && _cat != ObjectCategory.Rock) { return; }
+    if _bld { _s = global.mp_ev_seq; } // our "gone" for it, just sent: it counts until she has heard of it, however slow the link (mp_harvest_heard)
     var _k = string(_p.cx) + ":" + string(_p.cy);
     global.mp_harvest_cut[$ mp_harvest_key(GRID, _k)] = { t: current_time(), s: _s, h: _s != undefined };
     if _mine { mp_harvest_note_own(_k, _p.cx * 8, _p.cy * 8); }
@@ -811,7 +815,8 @@ function mp_harvest_note_drop(_ev, _inst, _grid = undefined) {
     // bounce in one scan. mp_items_moved_ipk does the same at hers, but only while no world copy came between.
     var _w = is_string(_ev[$ "was"]) ? global.mp_items_taken[$ _ev.was] : undefined;
     if _w != undefined && _w.w == "h" { mp_harvest_void_drop(_ev, _inst); return true; }
-    if !is_array(_ev[$ "its"]) || array_length(_ev.its) != 1 { return false; } // a yield falls one item to a stack (drop_item.gml): a larger stack is none
+    if !is_array(_ev[$ "its"]) || array_length(_ev.its) < 1 { return false; }
+    var _one = array_length(_ev.its) == 1; // a yield falls one item to a stack (drop_item.gml): a larger stack is none, only a removed building gives those
     var _r = mp_harvest_key(_grid ?? GRID, "");
     var _it = _ev.its[0];
     var _id = is_struct(_it) ? _it[$ "item_id"] : undefined; // LiveItem.serialize (LiveItem.gml:307)
@@ -820,7 +825,7 @@ function mp_harvest_note_drop(_ev, _inst, _grid = undefined) {
     var _v = global.mp_harvest_void;
     while array_length(_v) > 0 && current_time() - _v[0].t > MP_HARVEST_RACE_MS { array_delete(_v, 0, 1); }
     for (var _i = 0; _i < array_length(_v); _i++) {
-        if _v[_i].r != _r || (_v[_i].id != undefined && _v[_i].id != _id) || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > MP_HARVEST_RADIUS { continue; }
+        if _v[_i].r != _r || (!_one && _v[_i][$ "b"] != true) || (_v[_i].id != undefined && _v[_i].id != _id) || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > MP_HARVEST_RADIUS { continue; }
         _v[_i].n -= 1; // only as many as that crop yields: a neighbour she harvests next is hers
         if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
         mp_harvest_void_drop(_ev, _inst);
@@ -830,7 +835,9 @@ function mp_harvest_note_drop(_ev, _inst, _grid = undefined) {
     var _l = global.mp_harvest_drop;
     while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) { if _l[_i].g == _ev[$ "was"] { array_delete(_l, _i, 1); } } // it bounced: one drop, not two
-    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time(), r: _r, loc: _ev[$ "loc"], di: _ev[$ "di"] });
+    var _d = { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time(), r: _r, loc: _ev[$ "loc"], di: _ev[$ "di"] };
+    if !_one { _d.m = true; } // a larger stack: only a removed building takes it back
+    array_push(_l, _d);
     return false;
 }
 
@@ -860,9 +867,12 @@ function mp_harvest_race(_k, _oid, _px, _py, _hv = false, _grid = undefined) {
     // of hers can be taken back instead of her find (the host's own find always stays); upgrade by matching the item to what the site yields (GM-W09, MODLOG).
     // shortcut: a breakable or rock gives back up to MP_HARVEST_BUNDLE_MAX of her drops near it, so a neighbour she breaks within MP_HARVEST_RACE_MS
     // loses its drop too; upgrade by counting the items the host's own break dropped (GM-W05).
+    // shortcut: for a removed building every stack she drops within MP_HARVEST_RADIUS of its middle counts until MP_HARVEST_RACE_MS after the race
+    // (up to MP_HARVEST_BLD_MAX), also one she throws there or harvests beside it; upgrade by matching her stacks to what the host's own removal gave.
     var _cat = is_real(_oid) ? object_id_to_object_category(_oid) : undefined;
     var _bundle = _cat == ObjectCategory.Breakable || _cat == ObjectCategory.Rock;
-    var _dig = _bundle || _cat == ObjectCategory.DigSite; // any item, no prototype harvest
+    var _bld = _cat == ObjectCategory.Building; // all she dropped at its middle: any item, any stack (mp_harvest_note)
+    var _dig = _bundle || _bld || _cat == ObjectCategory.DigSite; // any item, no prototype harvest
     var _mine = _grid == GRID && CURRENT_LOCATION_ID == LocationId.Dungeon;
     if mp_is_host() == _mine || !is_real(_oid) || (!_dig && !mp_is_crop_like(_oid)) { return false; }
     var _ck = mp_harvest_key(_grid, _k);
@@ -889,13 +899,14 @@ function mp_harvest_race(_k, _oid, _px, _py, _hv = false, _grid = undefined) {
     if !_dig && _h == undefined { return false; }
     var _r = mp_harvest_key(_grid, "");
     var _name = _dig ? undefined : item_id_to_string(_h);
-    var _yield = _bundle ? MP_HARVEST_BUNDLE_MAX : _dig ? 1 : (NODE_PROTOTYPES[_oid][$ "count"] ?? 1);
+    var _yield = _bld ? MP_HARVEST_BLD_MAX : _bundle ? MP_HARVEST_BUNDLE_MAX : _dig ? 1 : (NODE_PROTOTYPES[_oid][$ "count"] ?? 1);
+    if _bld { _px += NODE_PROTOTYPES[_oid].size.x * 4; _py += NODE_PROTOTYPES[_oid].size.y * 4; } // from its corner to its middle, where the game drops it all
     var _l = global.mp_harvest_drop;
     while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); } // old drops of hers are not this harvest
     var _n = 0;
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
         var _d = _l[_i];
-        if _n >= _yield || _d.r != _r || (_name != undefined && _d.id != _name) || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
+        if _n >= _yield || _d.r != _r || (_d[$ "m"] == true && !_bld) || (_name != undefined && _d.id != _name) || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
         var _found = false;
         if _grid == GRID { with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } } }
         for (var _j = _grid.lost_items.count() - 1; _j >= 0; _j--) { if mp_lost_gid(_grid.lost_items.get(_j)) == _d.g { _grid.lost_items.remove(_j); _found = true; } }
@@ -905,14 +916,18 @@ function mp_harvest_race(_k, _oid, _px, _py, _hv = false, _grid = undefined) {
             if is_struct(global.mp_items_prev) { struct_remove(global.mp_items_prev, _d.g); }
             global.mp_items_taken[$ _d.g] = { w: "h", t: current_time() }; // his now, also what he had said yes to: no copy awards it, no second yes, and it goes if it bounced
             mp_emit_event({ k: "ipk", g: _d.g, loc: _d.loc, di: _d.di });
-        } else {
+        } else if !_bld { // shortcut: a building's stack that is neither here nor known as picked up stays (its count is not known); upgrade if a lab shows one
             var _rm = _dig ? try_string_to_item_id(_d.id) : _h; // a find: the item she dug up, by its own name
             if _rm != undefined { ARI.inventory.remove(_rm, 1); } // we took her drop already: our own harvest stays
         }
         _n++;
         array_delete(_l, _i, 1);
     }
-    if _n < _yield { array_push(global.mp_harvest_void, { x: _px, y: _py, id: _name, t: current_time(), n: _yield - _n, r: _r }); }
+    if _n < _yield {
+        var _vd = { x: _px, y: _py, id: _name, t: current_time(), n: _yield - _n, r: _r };
+        if _bld { _vd.b = true; } // her larger stacks too (mp_harvest_note_drop)
+        array_push(global.mp_harvest_void, _vd);
+    }
     show_debug_message("[MT] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
     return true;
 }

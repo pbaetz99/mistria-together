@@ -1,7 +1,9 @@
 // The mine together, phase 1 (AP-14, plan mine-kaefer-fische.md section 2; user decisions E1 descend only together, E2 loot per player).
 // - The run belongs to the host: his state carries "run" (an id per mine visit), "df" (his floor) and "dlv" (impl, room, biome of it).
 //   The joiner follows him: entering the mine she lands on his floor of his run (dungeon.runner_created), and when his floor changes she
-//   jumps there (DungeonRunner.jump_to) with his room for it. Her ladder down and her elevator ask him ("mdq"): he goes, she follows.
+//   jumps there (DungeonRunner.jump_to) with his room for it. Her elevator asks him ("mdq"): he goes, she follows.
+// - A ladder down takes both down once both used one (host rule mine_down, user decision 27.12.2026; mt_mine_down_tick). Rule off: whoever uses
+//   it takes both, hers asks him like her elevator. Every ladder of a floor leads to the same next one (DungeonRunner.proceed), so any confirms.
 // - On a standard floor (and ladder choice) the content is his: her build makes no monsters, she asks "mflq", and his node list "mfl"
 //   replaces the rocks, ores and the like her build rolled; then grid changes go both ways as on the farm ("hit", "gone" with run and f, mt_mine_tag_ev), only the
 //   host rolls the ladder and she gets it from his state ("mlad"). Monsters: MpMineMon.gml.
@@ -11,10 +13,13 @@
 //   Leaving (ladder up, death, passing out) is each one's; alone down there the floor is hers again.
 // Only with "mine1" in both states (caps); else each has her own mine as before.
 #macro MT_MINE_CAP "mine1"
+#macro MT_MINE_DOWN_CAP "mdown1" // this build knows "ldq"; without it at the partner a ladder down works as with the rule off
 #macro MT_MINE_FOLLOW_MS 2000  // joiner: jump to the host's floor again after this long when she did not arrive
 #macro MT_MINE_NODES_MAX 4096  // joiner: takes at most this many rows of his node list
 #macro MT_MINE_CELL_MAX 4096   // a grid cell index on either axis stays below this
 #macro MT_MINE_POS_MAX 32768   // a room position in pixels stays below this
+#macro MT_MINE_DOWN_NEAR 64    // px: her wish to go down stands while she is this close to the ladder she used (room for a fight beside it)
+#macro MT_MINE_DOWN_AGAIN_MS 10000 // HUD dot switched off: the waiting text comes again as a toast after this long (as MP_SCENE_TOAST_DUCK)
 
 global.mt_mine = undefined; // see mt_mine_st
 
@@ -125,7 +130,8 @@ function mt_mine_st() {
     // run: the host's id of this mine visit (joiner: the one of his she follows, undefined in her own); ready: joiner has his node
     // list of this floor; fat: joiner's last jump to his floor; qat: when she last asked (every field is set here: a missing struct field throws)
     // ahold: the joiner holds her arena end (mt_mine_arena_tick); lad_wait: she saw this floor without his ladder, so its reveal is still to come
-    if (global.mt_mine == undefined) { global.mt_mine = { run: undefined, ready: false, fat: undefined, qat: undefined, ahold: false, lad_wait: false }; }
+    // down: the ladder we want to go down ({ x, y }), told as "ldq"; his: the partner wants to; ind: the dot's text for it (mp_indicator_kind); tat: its last toast
+    if (global.mt_mine == undefined) { global.mt_mine = { run: undefined, ready: false, fat: undefined, qat: undefined, ahold: false, lad_wait: false, down: undefined, his: false, ind: "", tat: 0 }; }
     return global.mt_mine;
 }
 
@@ -193,7 +199,8 @@ function mt_mine_out() {
     if (_host && _c.run == undefined) { _c.run = mt_mine_new_run(); } // the session began while he was down there
     var _lv = DUNGEON_RUNNER.current_level();
     var _o = { run: _c.run, df: DUNGEON_RUNNER.current_floor, dlv: [_lv.impl, asset_to_string(_lv.gm_room), _lv.biome], mlad: undefined, mop: mt_mon_out(),
-        mpj: mt_shot_out(), aen: _lv.impl == DungeonImpl.Enemy && DUNGEON_RUNNER.finished_enemy_floor == EnemyFloorState.Finished };
+        mpj: mt_shot_out(), aen: _lv.impl == DungeonImpl.Enemy && DUNGEON_RUNNER.finished_enemy_floor == EnemyFloorState.Finished,
+        ldq: mp_ari_leaving() ? false : ((_c.down != undefined) ? true : undefined) }; // false: dying or passing out, before "cs" or "zz" say so
     if (_host) {
         if (mt_mine_content() && instance_exists(obj_dungeon_ladder_down)) {
             var _l = instance_find(obj_dungeon_ladder_down, 0);
@@ -216,8 +223,8 @@ function mt_mine_level_set(_r, _t) {
 
 // Joiner, on each partner state: the host went to another floor (ladder, elevator, a new visit): she goes there too (E1).
 function mt_mine_follow(_p) {
-    if (!mt_mine_here() || mt_mine_local() || TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari)
-        || mp_scene_id() != "" || ANCHOR.get_menu(Menu.Textbox) != undefined) { return; } // not out of a talk (floor 10) or a scene
+    if (!mt_mine_here() || mt_mine_local() || TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari) || mp_ari_leaving()
+        || mp_scene_id() != "" || ANCHOR.get_menu(Menu.Textbox) != undefined) { return; } // not out of a talk (floor 10), a scene or her own death (MpDay.gml)
     var _c = mt_mine_st();
     var _t = mt_mine_follow_target(_p, LocationId.Dungeon, _c.run, DUNGEON_RUNNER.current_floor, mt_mine_room());
     if (_t == undefined || (_c.fat != undefined && current_time() - _c.fat < MT_MINE_FOLLOW_MS)) { return; }
@@ -225,6 +232,19 @@ function mt_mine_follow(_p) {
     _c.fat = current_time();
     _c.run = _t.run;
     DUNGEON_RUNNER.jump_to(_t.f);
+    mt_mine_hold();
+}
+
+// A floor change of ours has started: held like on the game's ladder (par_ladder.gml:176), the Dummy state takes no hit (AriFsm.gml:4082).
+// A lethal hit during the taxi's fade ended it early, the arrival's fade-in then dropped the start of "dying" and the scene never ran
+// (ScreenFaderMenu.gml:13-28). The state alone does not hold: unlike at the ladder she may be in a swing, a throw or a jump attack, whose
+// end puts her back into Default before the fade is over (AriFsm.gml:3301, obj_ari.gml:1808), and a menu of hers keeps it from starting.
+// god_mode drops every hit in any state, from this frame on (obj_ari.gml:2004). Only with a travel under way: neither ends by itself,
+// both go with the figure at the room swap (obj_ari.gml:45, Game.gml:704).
+function mt_mine_hold() {
+    if (!TAXI.is_traveling()) { return; }
+    obj_ari.fsm.change_state(PlayerState.Dummy);
+    obj_ari.god_mode = true;
 }
 
 // Partner state read (MpManager.gml mp_read_state).
@@ -311,6 +331,7 @@ function mt_mine_on_floor_built(_ctx) {
     _c.qat = undefined;
     _c.lad_wait = false;
     global.mt_mon_build = false;
+    if (!mp_local_only()) { try { mp_grid_grazed(); } catch (_e) { mp_prog_err("grid_grazed", _e); } } // straight from the farm ("Go there"): the scan that asks is still to come
     global.mp_grid_loc = -1; // a new floor in the same location: the grid scan takes a fresh baseline
     mt_mon_floor();
 }
@@ -331,9 +352,68 @@ function mt_mine_ladder_spawn_guard(_ctx) {
     return undefined;
 }
 
-// Guard interact.ladder_down_action: with the host on her floor, her ladder takes him down; she follows (mt_mine_follow).
+// A ladder down needs both now: the host's rule is on, and the partner is on our floor, connected, up (not passed out or dying there) and
+// on a build that knows the rule.
+function mt_mine_down_both() {
+    if (mt_rule("mine_down") == false || !mt_mine_with()) { return false; }
+    var _p = mp_scene_partner();
+    return _p != undefined && _p[$ "zz"] != true && _p[$ "cs"] != "dying" && _p[$ "ldq"] != false && array_contains(_p.caps, MT_MINE_DOWN_CAP);
+}
+
+// Joiner: the host _p went down into the special room (seal, chamber) below our floor. His state has no floor to follow there.
+function mt_mine_down_special(_p) {
+    if (mp_is_host() || !is_struct(_p) || !mt_mine_here() || mt_mine_local()) { return false; }
+    var _l = DUNGEON_RUNNER.itinerary;
+    var _n = DUNGEON_RUNNER.current_floor + 1;
+    return _p[$ "location_id"] != LocationId.Dungeon && _n < _l.count() && gm_room_to_location_id(_l.get(_n).gm_room) == _p[$ "location_id"];
+}
+
+// Every frame, both sides: our wish to go down ends when we walk away, travel, die, a scene starts or the partner is gone; the partner's is
+// shown (toast once, then the dot) and opens our trapdoor, on a lever floor each side has her own. Both stand: the host goes, the joiner
+// follows his floor (mt_mine_follow), into a special room by her own ladder.
+function mt_mine_down_tick() {
+    var _c = mt_mine_st();
+    var _both = mt_mine_down_both();
+    var _busy = !instance_exists(obj_ari) || TAXI.is_traveling() || mp_scene_id() != "" || mp_ari_leaving();
+    if (_c.down != undefined && (_busy || point_distance(obj_ari.x, obj_ari.y, _c.down.x, _c.down.y) > MT_MINE_DOWN_NEAR)) { _c.down = undefined; }
+    if (_c.down != undefined && !_both) {
+        _c.down = undefined;
+        if (mt_mine_down_special(mp_scene_partner())) { mt_mine_descend(); }
+    }
+    var _his = _both && global.mp_partner[$ "ldq"] == true;
+    if (_his && !_c.his && _c.down == undefined) { mp_presence_toast("mine_down_ask", true); }
+    _c.his = _his;
+    if (_his) { with obj_dungeon_ladder_down { self.try_open(); } } // par_ladder.gml: only a shut one does something
+    _c.ind = _busy ? "" : ((_c.down != undefined) ? "scene_waiting_ladder" : (_his ? "scene_waiting_ladder_ask" : ""));
+    if (_c.ind == "" || mt_indicator_enabled()) { _c.tat = current_time(); }
+    else if (current_time() - _c.tat >= MT_MINE_DOWN_AGAIN_MS) {
+        _c.tat = current_time();
+        mp_presence_toast((_c.down != undefined) ? "mine_down_wait" : "mine_down_ask", _c.down == undefined);
+    }
+    if (!mp_is_host() || _c.down == undefined || !_his) { return; }
+    _c.down = undefined; // on the last floor no travel starts: once per use
+    mt_mine_descend();
+}
+
+// Host: down as on the game's ladder, she follows. Joiner: only into a special room (mt_mine_down_special).
+function mt_mine_descend() {
+    TANGO.play("SoundEffects/Entrances/LadderDescend");
+    DUNGEON_RUNNER.proceed();
+    mt_mine_hold(); // not on the last floor (no travel)
+}
+
+// Guard interact.ladder_down_action: both needed, using it is the wish to go down. Else the host's own ladder is the game's, and hers with
+// the host on her floor takes him down; she follows (mt_mine_follow).
 function mt_mine_ladder_down_guard(_ctx) {
-    if (mp_is_host() || room() == rm_mines_entry || !mt_mine_with()) { return undefined; }
+    if (room() == rm_mines_entry || !mt_mine_with()) { return undefined; }
+    if (mt_mine_down_both()) {
+        var _c = mt_mine_st();
+        var _again = _c.down != undefined; // she waits already: said once, then the dot
+        _c.down = { x: _ctx.subject.x, y: _ctx.subject.y };
+        if (!_again && global.mp_partner[$ "ldq"] != true) { mp_presence_toast("mine_down_wait", false); }
+        return false;
+    }
+    if (mp_is_host()) { return undefined; }
     mp_emit_event({ k: "mdq" });
     return false;
 }
@@ -436,6 +516,7 @@ function mt_mine_altar_tick() {
 // Every frame (MpBoot.gml).
 function mt_mine_frame() {
     global.mt_mon_build = false; // a build that threw ends here too
+    mt_mine_down_tick();
     mt_mine_ask_tick();
     mt_mine_ladder_tick();
     mt_mine_arena_tick();
@@ -483,18 +564,17 @@ function mt_mine_on_event(_ev, _pid) {
     }
     if (!mp_is_host() || !mt_mine_ev_here(_ev, _c.run, _f, mt_mine_shared_floor() || (_k == "mdq" && mt_mine_with()))) { return true; }
     if (_k == "mflq") { if (!TAXI.is_traveling()) { mp_emit_event({ k: "mfl", n: mt_mine_nodes() }); } return true; } // she asks again
-    // mdq: her ladder takes both down, her elevator (el) takes both to that floor, if he is free to go and his ladder is open or he may go there
-    if (TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari)) { return true; }
+    // mdq: her ladder (rule mine_down off) takes both down, her elevator (el) takes both to that floor, if he is free to go and his ladder is open or he may go there
+    if (TAXI.is_traveling() || MIST.is_running() || !instance_exists(obj_ari) || mp_ari_leaving()) { return true; } // dying: her ladder is hers again once he is gone
     if (_ev[$ "el"] != undefined) {
         if (!mt_mine_elev_ok(_ev.el, _f)) { return true; }
         TANGO.play("SoundEffects/Entrances/ElevatorUse"); // as ElevatorMenu.gml
         ARI.used_elevator = true;
         enter_dungeon(_ev.el);
+        mt_mine_hold(); // he may stand among monsters, not at the elevator
         return true;
     }
-    if (!mt_mine_ladder_open()) { return true; }
-    TANGO.play("SoundEffects/Entrances/LadderDescend");
-    DUNGEON_RUNNER.proceed();
-    if (TAXI.is_traveling()) { obj_ari.fsm.change_state(PlayerState.Dummy); } // as par_ladder.gml; not on the last floor (no travel)
+    if (!mt_mine_ladder_open() || mt_mine_down_both()) { return true; } // both needed: only her "ldq" counts (she had not read the rule yet)
+    mt_mine_descend();
     return true;
 }

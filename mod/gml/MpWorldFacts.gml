@@ -65,7 +65,24 @@ function mt_lf_callback() {
     self[$ "__mt_lf_original"]();
 }
 
+// The joiner's Monday sweep (NewDay.gml:64-107) asks the box for each stack on the ground: one only she has (mp_private) stays lying there, as in any
+// other night. In her box it was gone: the host never had it, and his copy brings his box (mt_wf_snapshot_apply; lab 13, 25.12.2026, bau8m).
+// shortcut: looks through every stack on the ground for each one asked about; fine once a week behind the night screen.
+function mt_lf_can_add(_item, _count = 1) { // self = LOST_AND_FOUND
+    if (mt_role() == "join" && is_struct(_item)) {
+        try { // inside the game's own new day: an error here must not end it
+            var _l = mp_world_keep_private();
+            for (var _i = 0; _i < array_length(_l); _i++) { if (_l[_i].items.first() == _item) { return false; } }
+        } catch (_e) { mp_prog_err("lost_found", _e); }
+    }
+    return method(self, self.__mt_can_add)(_item, _count); // a static of Inventory: bound to this box, as mp_animal_pose_remote_step
+}
+
 function mt_lf_install() {
+    if (LOST_AND_FOUND[$ "__mt_can_add"] == undefined) { // a loaded or new game makes a new box (Game.gml:40)
+        LOST_AND_FOUND.__mt_can_add = LOST_AND_FOUND.can_add;
+        LOST_AND_FOUND.can_add = method(LOST_AND_FOUND, mt_lf_can_add);
+    }
     var _n = instance_number(obj_lost_and_found);
     for (var _i = 0; _i < _n; _i++) {
         var _box = instance_find(obj_lost_and_found, _i);

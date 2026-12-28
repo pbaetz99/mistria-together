@@ -133,7 +133,7 @@ function mt_lobby_title_close() {
 // A rule's name: the row of the Co-op tab where it has one, else rule_<key> (a later rule adds that text with its line in mt_rules_spec).
 function mt_rule_label(_k) {
     var _rows = { npc: "row_npc_sync", scene_solo: "row_scene_solo", chat: "row_chat", chests: "row_chests_anywhere", unlocks: "row_share_unlocks", bed: "row_bed",
-        scene_wait: "row_scene_wait", scene_tp: "row_scene_tp", bed_rest: "row_bed_rest", house2: "row_house2", craft_time: "row_craft_time", kids_grow: "row_kids_grow" };
+        scene_wait: "row_scene_wait", scene_tp: "row_scene_tp", bed_rest: "row_bed_rest", house2: "row_house2", craft_time: "row_craft_time", kids_grow: "row_kids_grow", mine_down: "row_mine_down" };
     return mt_str(_rows[$ _k] ?? ("rule_" + _k));
 }
 
@@ -301,7 +301,9 @@ function mt_lobby_rules_open() {
     var _host  = (mt_role() == "host");
     var _items = mt_rules_keys();
     array_push(_items, _host ? "save" : "back");
-    create_options_popup(ANCHOR.wrap_for_local(mt_str(_host ? "lobby_rules" : "lobby_rules_by_host")), ListFromArray(_items), mt_lobby_rules_label, _host ? mt_lobby_rules_pick : mt_lobby_rules_none, undefined, 2) // 10 rows in one column are taller than the screen: the popup sits off-screen and the mouse areas shift;
+    var _p = create_options_popup(ANCHOR.wrap_for_local(mt_str(_host ? "lobby_rules" : "lobby_rules_by_host")), ListFromArray(_items), mt_lobby_rules_label, _host ? mt_lobby_rules_pick : mt_lobby_rules_none, undefined, 2); // 10 rows in one column are taller than the screen: the popup sits off-screen and the mouse areas shift
+    var _f = __mt_runtime()[$ "tflow"];
+    if (!_host && is_struct(_f)) { _f.rules = _p; } // the page under it goes on with the join and closes it (MpTitle.gml mt_title_wait_tick)
 }
 
 function mt_lobby_rules_none(_k) {}

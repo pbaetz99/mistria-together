@@ -106,9 +106,10 @@ function mt_shot_out() {
             var _vx = clamp(round((_s.x - _s.__mt_px) / _fr * 4) / 4, -MT_SHOT_V_MAX, MT_SHOT_V_MAX);
             var _vy = clamp(round((_s.y - _s.__mt_py) / _fr * 4) / 4, -MT_SHOT_V_MAX, MT_SHOT_V_MAX);
             _s.__mt_px = _s.x; _s.__mt_py = _s.y; _s.__mt_pt = _now;
-            array_push(_rows, [_s.__mt_sid, _k, asset_to_string(_s.sprite_index), round(_s.x * 4) / 4, round(_s.y * 4) / 4, round(_s[$ "draw_y_offset"] ?? 0),
+            var _row = [_s.__mt_sid, _k, asset_to_string(_s.sprite_index), round(_s.x * 4) / 4, round(_s.y * 4) / 4, round(_s[$ "draw_y_offset"] ?? 0),
                 floor(_s.image_index), _s.image_xscale, round(_s.image_angle), _vx, _vy,
-                clamp(round(_s.image_alpha * 100) / 100, 0, 1), clamp(round(_s.image_speed * 100) / 100, 0, 16)]);
+                clamp(round(_s.image_alpha * 100) / 100, 0, 1), clamp(round(_s.image_speed * 100) / 100, 0, 16)];
+            if (mt_shot_row_ok(_row, array_length(_kinds))) { array_push(_rows, _row); } // as mt_mon_row_add: a value that is no number costs only this row
         }
     }
     if (_c.out == undefined || json_stringify(_rows) != json_stringify(_c.out.p)) { _c.out = { t: _now, p: _rows }; }

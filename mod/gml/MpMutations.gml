@@ -33,7 +33,7 @@ global.mp_animal_toys      = {}; // joiner: "tx:ty" -> toy node she has set to "
 global.mp_animal_held      = {}; // joiner: "bx:by:idx" -> { bx, by, an } of the animals in her arms; one put down is reported to the host
 global.mp_animal_claim     = {}; // host: "bx:by:idx" -> { bx, by, idx, x, y } of his animals she holds in her arms; his copy waits off screen
 global.mp_animal_dropped   = {}; // joiner: "bx:by:idx" -> { x, y, until } a put-down animal stays where she set it until the host's list agrees
-global.mp_bldg_out     = {};
+global.mp_bell_due     = {};   // "bx:by" -> the partner's bell that waits for ours of that stable to end (mp_apply_bell)
 global.mp_crop_prev    = {};
 global.mp_ess_prev     = {};   // essence machines (sprinkler, ocarina statue): essence_supply by top-left cell
 global.mp_lon_prev     = {};   // switchable objects (lamps, fireplaces, windows): is_on by top-left cell (mp_lon_check)
@@ -289,6 +289,30 @@ function mp_grid_found(_why, _s0) {
     } catch (_e) { mp_prog_err("grid_found", _e); }
 }
 
+// We left the farm: what our animals ate there after the last scan. One that eats or walks to its food finishes the meal at once in the
+// game's room_end (Game.gml:948), after the scan of mp_hook_room_leave, so the partner kept that grass or crop until the digest found it.
+function mp_grid_grazed() {
+    var _b = global.mp_grid_base;
+    if global.mp_grid_loc != LocationId.Farm || _b == undefined || global.mp_grid_cal != CALENDAR.time { return; } // a new day grew the farm: his copy brings it
+    var _g = GRIDS[LocationId.Farm];
+    var _w = _g.dims.x;
+    var _ks = struct_get_names(_b.nodes);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _e = _b.nodes[$ _ks[_i]];
+        if _g.node_object_id[_e.cy * _w + _e.cx] != undefined { continue; }
+        var _cat = object_id_to_object_category(_e.oid);
+        if _cat == ObjectCategory.Grass || _cat == ObjectCategory.Crop { mp_emit_event({ k: "gone", cx: _e.cx, cy: _e.cy, oid: _e.oid, loc: LocationId.Farm }); }
+    }
+    for (var _j = 0; _j < array_length(_b.crops); _j++) { // a crop that grows back stays, only its state fell
+        var _c = _b.crops[_j];
+        if (_g.node_parent[_c.cy * _w + _c.cx] != _c.node || object_id_to_object_category(_c.oid) != ObjectCategory.Crop
+            || global.mp_crop_prev[$ (string(_c.tlx) + ":" + string(_c.tly))] == mp_crop_sig(_c.node)) { continue; }
+        var _ev = mp_crop_ev(_c);
+        _ev.loc = LocationId.Farm;
+        mp_emit_event(_ev);
+    }
+}
+
 function mp_scan_grid(_force = false) {
     if !instance_exists(obj_ari) { return; }
     if GRID == undefined { return; }
@@ -297,6 +321,7 @@ function mp_scan_grid(_force = false) {
     // two barns of one kind share a location id; the dyn index tells them apart
     var _gl = CURRENT_LOCATION_ID + 1000 * ((CURRENT_DYN_INDEX ?? -1) + 1);
     if global.mp_grid_loc != _gl {
+        try { mp_grid_grazed(); } catch (_e) { mp_prog_err("grid_grazed", _e); }
         global.mp_grid_loc = _gl;
         global.mp_grid_base = mp_grid_snapshot();
         mp_node_state_baseline_from(global.mp_grid_base.nodes);
@@ -471,6 +496,20 @@ function mp_feeder_child(_base) {
     return undefined;
 }
 
+// The "cstate" event of a crop in the snapshot.
+function mp_crop_ev(_c) {
+    var _n = _c.node;
+    return {
+        k:  "cstate",
+        tx: _c.tlx, ty: _c.tly, oid: _c.oid,
+        st: _n.stage,
+        dc: _n.day_count,
+        rc: _n.regrow_cycle,
+        mt: (_n[$ "managed_timer"] == undefined) ? -1 : _n.managed_timer,
+        cf: _n.ctx,
+    };
+}
+
 // Chest slots and crop states of the snapshot's nodes against their last signatures. _bulk false (hot tick without the signatures):
 // only the cheap supply checks; chest and crop signatures cost 0.1 ms per chest/crop and run once per MP_GRID_HOT_SIG_FRAMES.
 function mp_scan_node_state(snap, _bulk = true) {
@@ -513,15 +552,7 @@ function mp_scan_node_state(snap, _bulk = true) {
                 mp_emit_event(_bv);
                 continue;
             }
-            var _cv = {
-                k:  "cstate",
-                tx: pc.tlx, ty: pc.tly, oid: pc.oid,
-                st: pn.stage,
-                dc: pn.day_count,
-                rc: pn.regrow_cycle,
-                mt: (pn[$ "managed_timer"] == undefined) ? -1 : pn.managed_timer,
-                cf: pn.ctx,
-            };
+            var _cv = mp_crop_ev(pc);
             if _hv { _cv.hv = true; }
             mp_emit_event(_cv);
         }
@@ -768,7 +799,7 @@ function mp_crop_sig(node) {
 // The fields of the animal poll under the animal's own names, so mp_animal_sig reads a snapshot like an animal.
 function mp_animal_snap(an) {
     return { has_been_pat: an.has_been_pat, has_eaten: an.has_eaten, has_been_outside: an.has_been_outside,
-             heart_points: an.heart_points, production_days: an[$ "production_days"] };
+             heart_points: an.heart_points, production_days: an[$ "production_days"], home: an.is_home() };
 }
 
 function mp_animal_sig(an) {
@@ -871,6 +902,7 @@ function mp_animal_pose_remote_step() {
 
 function mp_animal_pose_lock(_fsm) {
     if (!is_struct(_fsm) || _fsm[$ "__mp_animal_pose_original_step"] != undefined) { return; }
+    mp_still_fsm_free(_fsm); // the step kept here is the machine's own, not the one of a pause (MpPause.gml)
     _fsm.__mp_animal_pose_original_step = _fsm.step;
     _fsm.step = method(_fsm, mp_animal_pose_remote_step);
 }
@@ -883,7 +915,10 @@ function mp_animal_pose_unlock(_fsm) {
 
 function mp_animal_pose_drop(_key) {
     var _track = global.mp_animal_pose_recv[$ _key];
-    if (is_struct(_track)) { mp_animal_pose_unlock(_track[$ "fsm"]); }
+    if (is_struct(_track)) {
+        mp_animal_pose_unlock(_track[$ "fsm"]);
+        if (_track[$ "inst"] != undefined && instance_exists(_track.inst)) { mp_still_sprite(_track.inst, false); } // stood for a pause (mp_still_legs)
+    }
     struct_remove(global.mp_animal_pose_recv, _key);
 }
 
@@ -925,6 +960,8 @@ function mp_animal_pose_read(_s) {
         var _key = string(_p.bx) + ":" + string(_p.by) + ":" + string(_p.idx);
         var _an = mp_animal_find(_p.bx, _p.by, _p.idx);
         if (_an == undefined || !_an.prototype.animations.contains_key(_p.a)) { continue; }
+        // sent home here, he has not heard it yet: held on his walk it would never reach the door and our bell would never end (obj_farm_bell.gml:256)
+        if (_an.is_home()) { _retry = true; continue; }
         if (_an.instance == undefined || !instance_exists(_an.instance)
             || ARI.held_animal_id == _an.idx || _an.instance.fsm.current_state_id() == AnimalState.Held) {
             if (_an.instance != undefined && instance_exists(_an.instance)) { mp_animal_note_held(_key, _p.bx, _p.by, _an); }
@@ -942,6 +979,11 @@ function mp_animal_pose_read(_s) {
             mp_animal_pose_drop(_key);
             // Her own walk stops here: a square it had reserved would block the others' walks once it stands elsewhere (PathfindingMeddler.gml).
             _an.instance.pathfinding_agent.clear_all_reservations();
+            // Her own meal too, his animal has one: left in it, hers would eat a second plant when she leaves the farm (Game.gml:948, mp_grid_grazed).
+            if (_an.instance[$ "wants_to_eat"] != undefined || _an.instance.fsm.check_state_inclusive(AnimalState.Eat)) {
+                _an.eat_data = undefined;
+                _an.instance.fsm.change_state(AnimalState.Idle);
+            }
             _track = { an: _an, inst: _an.instance, fsm: _an.instance.fsm, samples: [], bx: _p.bx, by: _p.by };
             global.mp_animal_pose_recv[$ _key] = _track;
         }
@@ -1085,6 +1127,12 @@ function mp_animal_pose_frame() {
     mp_animal_claim_frame();
     var _keys = struct_get_names(global.mp_animal_pose_recv);
     if (array_length(_keys) == 0) { mp_animal_toys_show({}); return; }
+    if (non_cutscene_pause()) { // a menu of hers: they stand like everything on her screen, and go over the gap after it
+        for (var _i = 0; _i < array_length(_keys); _i++) { global.mp_animal_pose_recv[$ _keys[_i]].mt_gl = true; }
+        var _tk = struct_get_names(global.mp_animal_toys);
+        for (var _i = 0; _i < array_length(_tk); _i++) { var _tn = global.mp_animal_toys[$ _tk[_i]]; if (_tn[$ "renderer"] != undefined && instance_exists(_tn.renderer)) { _tn.renderer.image_speed = 0; } }
+        return;
+    }
     var _toys = {};
     var _play = current_time() - MP_ANIMAL_PLAYBACK_MS;
     for (var _i = 0; _i < array_length(_keys); _i++) {
@@ -1100,8 +1148,11 @@ function mp_animal_pose_frame() {
         if (_state == AnimalState.UsingToy) { _track.inst.fsm.change_state(AnimalState.Wander); }
         mp_animal_pose_lock(_track.fsm);
         var _pose = mp_npc_sample_play(_track.samples, _play);
-        _track.inst.x = _pose.x;
-        _track.inst.y = _pose.y;
+        var _to = mp_still_glide(_track, _track.inst.x, _track.inst.y, _pose.x, _pose.y);
+        _track.still = mp_still_legs(_track[$ "still"] == true, _to[0] != _track.inst.x || _to[1] != _track.inst.y, mp_pause_still());
+        mp_still_sprite(_track.inst, _track.still);
+        _track.inst.x = _to[0];
+        _track.inst.y = _to[1];
         _track.inst.move.x = 0;
         _track.inst.move.y = 0;
         if (!mp_animal_pose_local_action(_state)) {
@@ -1130,7 +1181,7 @@ function mp_animal_toys_show(_now) {
         var _r = _node.renderer;
         var _swap = _r.sprite_index != _node.prototype.animal_toy.active_animation;
         if (_swap) { _r.set_sprite(_node.prototype.animal_toy.active_animation); }
-        _r.image_speed = 1;
+        _r.image_speed = mp_pause_still() ? 0 : 1;
         var _fr = mp_pet_frame(_r.image_index, sprite_get_number(_r.sprite_index), _t.ti, _t.ti, 0);
         if (_swap || _fr.set != undefined) { _r.image_index = _t.ti; }
     }
@@ -1291,19 +1342,33 @@ function mp_scan_animals() {
     if GRIDS == undefined { return; }
     if GRIDS[LocationId.Farm] == undefined { return; }
 
+    var _due = struct_get_names(global.mp_bell_due);
+    for (var _d = 0; _d < array_length(_due); _d++) { mp_apply_bell(global.mp_bell_due[$ _due[_d]]); }
+    // The ring itself is sent, not the change it made here: with our animals home already it still brings in the ones the partner has outside.
+    var _rung = {};
+    with obj_farm_bell {
+        if (self[$ "node"] == undefined || self.chain == undefined || self[$ "__mt_chain"] == self.chain) { continue; }
+        self.__mt_chain = self.chain;
+        _rung[$ string(self.node.top_left_x) + ":" + string(self.node.top_left_y)] = true;
+    }
+
     var buildings = get_buildings();
     for (var bi = 0; bi < buildings.count(); bi++) {
         var b = buildings.get(bi);
         if b == undefined { continue; }
         if b[$ "stable"] == undefined { continue; }
+        var bkey   = string(b.top_left_x) + ":" + string(b.top_left_y);
         var stalls = b.stable.stalls;
         var b_out  = false;
+        var b_n    = 0; // the animals a bell of ours sends: not the one in our arms (obj_farm_bell.gml:148)
         for (var si = 0; si < stalls.count(); si++) {
             var an = stalls.get(si);
             if an == undefined { continue; }
-            if !an.is_home() { b_out = true; }
-            var key = string(b.top_left_x) + ":" + string(b.top_left_y) + ":" + string(an.idx);
+            var _home = an.is_home();
+            if ARI.held_animal_id != an.idx { b_n++; if !_home { b_out = true; } }
+            var key = bkey + ":" + string(an.idx);
             var prev = global.mp_animal_prev[$ key];
+            var _moved = prev != undefined && prev.home != _home;
             if prev == undefined {
                 global.mp_animal_prev[$ key] = mp_animal_snap(an);
             } else if mp_animal_sig(prev) != mp_animal_sig(an) {
@@ -1322,29 +1387,86 @@ function mp_scan_animals() {
                 global.mp_animal_prev[$ key] = mp_animal_snap(an);
                 mp_emit_event(_ev);
             }
+            if _moved { // no bell: carried through the stable's door
+                global.mp_animal_prev[$ key].home = _home;
+                if _rung[$ bkey] == undefined { mp_emit_event({ k: "ahome", btlx: b.top_left_x, btly: b.top_left_y, idx: an.idx, out: !_home, loc: LocationId.Farm }); }
+            }
         }
 
-        var bkey = string(b.top_left_x) + ":" + string(b.top_left_y);
-        if global.mp_bldg_out[$ bkey] == undefined {
-            global.mp_bldg_out[$ bkey] = b_out;
-        } else if global.mp_bldg_out[$ bkey] != b_out {
-            global.mp_bldg_out[$ bkey] = b_out;
-            mp_emit_event({ k: "bell", btlx: b.top_left_x, btly: b.top_left_y, oid: b.object_id, out: b_out });
+        if _rung[$ bkey] != undefined && b_n > 0 { // after the feeding above: the partner's bell must not feed them again
+            struct_remove(global.mp_bell_due, bkey); // ours is the newer word
+            mp_emit_event({ k: "bell", btlx: b.top_left_x, btly: b.top_left_y, oid: b.object_id, out: b_out, loc: LocationId.Farm });
         }
     }
 }
 
+// The building of the stable whose top left is (_bx, _by), or undefined.
+function mp_stable_at(_bx, _by) {
+    var _buildings = get_buildings();
+    for (var _i = 0; _i < _buildings.count(); _i++) {
+        var _b = _buildings.get(_i);
+        if (_b != undefined && _b[$ "stable"] != undefined && _b.top_left_x == _bx && _b.top_left_y == _by) { return _b; }
+    }
+    return undefined;
+}
+
+// One animal of the stable building _b home or outside in the data, as the bell does at its first step (obj_farm_bell.gml:80, :153): the next
+// visit shows it there. Where we stand it comes or goes at once (_spawn: this room runs on the grid of _b).
+function mp_animal_put(_b, _an, _out, _bell, _spawn) {
+    if (_out) {
+        _an.location_position = new LocationPosition(LocationId.Farm, Vec2(building_send_animal_in_x(_b), building_send_animal_in_y(_b)));
+        _an.liminal = _bell; // the game finds it grass or a place on the next visit
+    } else { _an.send_to_stall_point(); }
+    var _there = _an.instance != undefined && instance_exists(_an.instance);
+    if (!_an.is_present()) {
+        if (_there) {
+            _an.instance.can_update_location_position = false; // else its Wander state writes this room back as it goes (AnimalFsm.gml:104)
+            instance_destroy(_an.instance);
+        }
+    }
+    else if (!_there && _spawn) { spawn_animal(_an); }
+}
+
+// The partner's bell ("bell": all animals of a stable) or one animal carried through its door ("ahome", idx). On the farm our own bell of that stable
+// rings, anywhere else only the data moves: a bell stands in the farm's room only, and without this the animals stayed outside for the one who was away.
+// What is where it should be stays, so a ring that comes twice does nothing. The host answers with what he did: of two rings at once his order counts.
 function mp_apply_bell(ev) {
+    var _key = string(ev[$ "btlx"]) + ":" + string(ev[$ "btly"]);
+    var _bell = ev.k == "bell";
+    if (_bell) { struct_remove(global.mp_bell_due, _key); }
+    if (typeof(ev[$ "out"]) != "bool" || GRIDS == undefined || GRIDS[LocationId.Farm] == undefined) { return; }
+    var _b = mp_stable_at(ev[$ "btlx"], ev[$ "btly"]);
+    if (_b == undefined) { return; }
+    var _stalls = _b.stable.stalls, _todo = [], _arms = []; // _arms: stall and animal in a player's arms, it goes where its holder goes
+    for (var _i = 0; _i < _stalls.count(); _i++) {
+        var _an = _stalls.get(_i);
+        if (_an == undefined || (!_bell && _an.idx != ev[$ "idx"])) { continue; }
+        if (ARI.held_animal_id == _an.idx || (_bell && is_struct(global.mp_partner) && global.mp_partner[$ "ah"] == _an.idx)) { array_push(_arms, [_i, _an]); }
+        else if (_an.is_home() == ev.out) { array_push(_todo, _an); }
+    }
+    var _here = false, _rang = false;
     with obj_farm_bell {
-        if self[$ "node"] == undefined || self.node == undefined { continue; }
-        if self.node.top_left_x != ev.btlx || self.node.top_left_y != ev.btly { continue; }
-        if self.chain != undefined { continue; }
+        if (self[$ "node"] == undefined || self.node[$ "stable"] != _b.stable) { continue; } // also one of the grid a world copy just replaced
+        _here = true;
+        if (!_bell || array_length(_todo) == 0) { continue; }
+        if (self.chain != undefined || non_cutscene_pause()) { global.mp_bell_due[$ _key] = ev; continue; } // mp_scan_animals asks again
+        for (var _j = 0; _j < array_length(_arms); _j++) { _stalls.set(_arms[_j][0], undefined); }
         try {
             if ev.out { self.bell_out(); } else { self.bell_in(); } // with the ringing and the bell sound, as for the one who rang it
         } catch (e) {
             show_debug_message("[MT] bell failed: " + string(e));
         }
+        for (var _j = 0; _j < array_length(_arms); _j++) { _stalls.set(_arms[_j][0], _arms[_j][1]); }
+        self.__mt_chain = self.chain; // hers, not sent back as ours (mp_scan_animals)
+        _rang = true;
     }
+    if (global.mp_bell_due[$ _key] == ev) { return; }
+    for (var _i = 0; _i < array_length(_todo); _i++) {
+        if (!_rang) { mp_animal_put(_b, _todo[_i], ev.out, _bell, _here || !ev.out); }
+        var _pv = global.mp_animal_prev[$ _key + ":" + string(_todo[_i].idx)];
+        if (_pv != undefined) { _pv.home = _todo[_i].is_home(); }
+    }
+    if (mp_is_host()) { mp_emit_event({ k: ev.k, btlx: ev.btlx, btly: ev.btly, oid: _b.object_id, idx: ev[$ "idx"], out: ev.out, loc: LocationId.Farm }); }
 }
 
 function mp_apply_animal_state(ev) {
@@ -1366,10 +1488,12 @@ function mp_apply_animal_state(ev) {
             var _ch = is_array(ev[$ "ch"]) ? ev.ch : ["pat", "eat", "out"];
             var _pat = ev[$ "pat"] != undefined && array_contains(_ch, "pat");
             var _eat = ev[$ "eat"] != undefined && array_contains(_ch, "eat");
-            var _dup = (_pat && ev.pat == true && an.has_been_pat) || (_eat && ev.eat == true && an.has_eaten);
+            var _out = ev[$ "out"] != undefined && array_contains(_ch, "out");
+            var _dup = (_pat && ev.pat == true && an.has_been_pat) || (_eat && ev.eat == true && an.has_eaten)
+                || (_out && ev.out == true && an.has_been_outside); // the bell let it out on both screens (obj_player_animal.gml:380)
             if _pat { an.has_been_pat = ev.pat; }
             if _eat { an.has_eaten = ev.eat; }
-            if ev[$ "out"] != undefined && array_contains(_ch, "out") { an.has_been_outside = ev.out; }
+            if _out { an.has_been_outside = ev.out; }
             // Hearts: his value when we stand on his base; else we gained meanwhile too (pet and feed at once), so add his gain.
             if is_real(ev[$ "hpts"]) {
                 if is_real(ev[$ "bh"]) && an.heart_points != ev.bh {
@@ -1431,13 +1555,17 @@ function mp_apply_player_events(state) {
     for (var i = 0; i < array_length(evs); i++) {
         var ev = evs[i];
         if !is_struct(ev) || !is_real(ev[$ "s"]) || !is_string(ev[$ "k"]) { continue; } // another mod build or a torn write: never a throw
+        if ev.k == "mga" && ev.s <= global.mp_evseq_by_pid[$ pid] { mp_mreq_late(ev); } // a copy built after his yes set the mark past it, unread: her ask ended with that copy
         if ev.s <= global.mp_evseq_by_pid[$ pid] { continue; }
-        global.mp_evseq_by_pid[$ pid] = ev.s;
+        // A game window of ours holds what it takes away (MpWindows.gml): it and all of hers after it stay unseen, so she keeps them (mp_ev_ack) and
+        // the next read finds them again. The window is being closed; a world copy in between carries them like any unseen event.
+        // Not asked for one that comes again only to be skipped: it changes nothing, so it closes nothing.
         var _rd = global.mp_ev_redo; // after a partial copy only the events of what it replaced come again (MpWorld.gml mp_world_apply_part)
-        if _rd != undefined && _rd.pid == pid {
-            if ev.s > _rd.upto { global.mp_ev_redo = undefined; }
-            else if mp_ev_redo_skip(_rd, ev) { continue; }
-        }
+        var _old = _rd != undefined && _rd.pid == pid && ev.s <= _rd.upto && mp_ev_redo_skip(_rd, ev);
+        if !_old && mp_win_hold(ev) { break; }
+        global.mp_evseq_by_pid[$ pid] = ev.s;
+        if _rd != undefined && _rd.pid == pid && ev.s > _rd.upto { global.mp_ev_redo = undefined; }
+        if _old { continue; }
         // One bad event (a field the handler expects is missing) must not take the rest of the packet and the frame with it.
         try {
             if ev.k == "lost" { if mp_ev_person_once(ev, pid) { mp_ev_diverge(state); } } // the partner could not send it (mp_ev_drop_bad)
@@ -1484,7 +1612,7 @@ function mp_ev_ask_copy(_state, _why = "events", _part = undefined) {
 // sets the event mark back to replay world changes onto the new grids (mp_world_apply); these must not come twice (a second
 // item, a stale "I do" window, a scene queued again, a "host closed the farm" popup while the host is still there).
 function mp_ev_person_once(_ev, _pid) {
-    if (!array_contains(["mpg", "mpk", "mpkh", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ahold", "ahans", "cjmp", "ipq", "ipa", "mgq", "mga", "csortr", "bcq", "bca", "bspq", "fgo", "mdv", "mbq", "mbr", "mkq", "mkr", "kcq", "kcr", "kgv", "kta", "mdq", "mflq", "mfl", "mhit", "mdie", "mchest", "malt", "mtake", "mpjh", "lfq", "lfa", "lfc", "lfo", "lfk", "cgive", "rspl", "fen", "fvd", "h2m", "lost"], _ev.k)
+    if (!array_contains(["mpg", "mpk", "mpkh", "mpq", "mpr", "mpb", "mps", "iadv", "iskip", "sgo", "mpbye", "npt", "p_ql", "p_nc", "p_tibr", "chat", "scene_done", "pet_pat", "ftrq", "ftra", "adrop", "ahold", "ahans", "cjmp", "ipq", "ipa", "mgq", "csortr", "bcq", "bca", "bspq", "fgo", "mdv", "mbq", "mbr", "mkq", "mkr", "kcq", "kcr", "kgv", "kta", "mdq", "mflq", "mfl", "mhit", "mdie", "mchest", "malt", "mtake", "mpjh", "lfq", "lfa", "lfc", "lfo", "lfk", "cgive", "rspl", "fen", "fvd", "h2m", "lost"], _ev.k)
         && (_ev[$ "loc"] != LocationId.Dungeon || string_copy(_ev.k, 1, 2) == "p_")) { return true; } // the mine is no part of the world copy: its grid events come once too, but progress made down there is (a kill quest's count)
     var _sess = global.mp_evsess_by_pid[$ _pid];
     var _m = global.mp_evpers_by_pid[$ _pid];
@@ -1509,7 +1637,7 @@ function mp_apply_one_event(ev, pid, fallback_loc) {
     if ev.k == "iadv"   { mp_intro_on_adv(ev); return false; }
     if ev.k == "iskip"  { mp_intro_on_skip(ev); return false; }
     if ev.k == "sgo"    { mp_intro_on_go(ev); return false; }
-    if ev.k == "bell"   { mp_apply_bell(ev); return false; }
+    if ev.k == "bell" || ev.k == "ahome" { mp_apply_bell(ev); return false; }
     if ev.k == "ahold"  { mp_apply_animal_hold(ev); return false; } // she picked a livestock animal up / the host's answer
     if ev.k == "ahans"  { mp_apply_animal_hold_answer(ev); return false; }
     if ev.k == "adrop"  { mp_apply_animal_drop(ev); return false; } // the partner put a livestock animal down (above)
@@ -1614,7 +1742,7 @@ function mp_room_gone_tick() {
     if array_length(global.mp_room_gone) == 0 { return; }
     var _s = mp_room_gone_split(global.mp_room_gone, CURRENT_DYN_INDEX, TAXI.is_traveling() ? TAXI.itinerary.dyn_index : undefined);
     global.mp_room_gone = _s.keep;
-    if array_length(_s.keep) > 0 && !TAXI.is_traveling() { goto_location_id(LocationId.Farm, true); } // out of a room the farm no longer has a door to
+    if array_length(_s.keep) > 0 && !TAXI.is_traveling() && !mp_ari_leaving() { goto_location_id(LocationId.Farm, true); } // out of a room the farm no longer has a door to; not out of her own death or faint (MpDay.gml)
     for (var _i = 0; _i < array_length(_s.drop); _i++) {
         var _e = _s.drop[_i];
         if DYNAMIC_GRIDS != undefined && _e.idx < DYNAMIC_GRIDS.count() && DYNAMIC_GRIDS.get(_e.idx) == _e.grid { DYNAMIC_GRIDS.set(_e.idx, undefined); }
@@ -1982,7 +2110,9 @@ function mp_apply_event(grid, ev, is_current) {
         if ni == undefined { return false; }
         if grid.node_object_id[ni] == undefined {
             mt_fspawn_wait_drop(grid, ev[$ "oid"]); // the partner took away what still waits here (mt_fspawn_wait_tick)
-            if is_current || ev[$ "hv"] == true { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8, ev[$ "hv"] == true, grid); }
+            // a building both removed: also when he has left the farm since (MpItems.gml mp_harvest_note)
+            var _bld = is_real(ev[$ "oid"]) && object_id_to_object_category(ev.oid) == ObjectCategory.Building;
+            if is_current || ev[$ "hv"] == true || _bld { mp_harvest_race(string(ev.cx) + ":" + string(ev.cy), ev[$ "oid"], ev.cx * 8, ev.cy * 8, ev[$ "hv"] == true, grid); }
             return false;
         }
         var node = grid.node_parent[ni];

@@ -79,6 +79,7 @@ function mt_list_tidy() {
     if (struct_names_count(_t) > MT_LIST_MAX) { _t = mt_list_fresh(_t, current_time(), MP_PICKUP_RACE_MS); }
     global.mp_chest_touch = mt_list_cap(_t, MT_LIST_MAX);
     global.mp_wayfail_seen = {};
+    global.mp_mreq_ended = mt_list_cap(global.mp_mreq_ended, MT_LIST_MAX);
     var _c = global.mt_crit;
     if (_c != undefined) { _c.claimed = {}; _c.bgone = mt_list_cap(_c.bgone, MT_LIST_MAX); _c.fgone = mt_list_cap(_c.fgone, MT_LIST_MAX); }
 }

@@ -599,8 +599,13 @@ function mt_title_wait_tick(_f) {
     if (_f.popup.close_requested) { mt_title_cancel(); return; } // Back, Esc, B or a click outside
     // The friend list is open on top: only the top popup may be closed (PopupMenu on_close), and two popups draw interleaved
     // (lab 12.12.2026: this page's text ran through the list), so the page steps aside until the list is gone.
-    if (!_f.popup.canvas.is_unlocked()) { _f.popup.canvas.set_alpha(0); _f.hid = true; return; }
-    if (_f[$ "hid"] == true) { _f.hid = false; _f.popup.canvas.set_alpha(1); }
+    // The joiner's Rules list is only to read: the join goes on under it (lab 25.12.2026: with the list open she asked for no farm and stayed out).
+    var _under = !_f.popup.canvas.is_unlocked();
+    if (_under) {
+        _f.popup.canvas.set_alpha(0);
+        _f.hid = true;
+        if (_f[$ "rules"] == undefined || _f.rules.close_requested) { return; }
+    } else if (_f[$ "hid"] == true) { _f.hid = false; _f.popup.canvas.set_alpha(1); }
     _f.poll -= 1;
     if (_f.poll > 0) { return; }
     _f.poll = MT_TITLE_POLL_FRAMES;
@@ -609,7 +614,10 @@ function mt_title_wait_tick(_f) {
     var _s = mt_title_wait_state(_f);
     var _l = global[$ "mp_lobby_title"];
     var _lobby = is_struct(_l) && (_f.role == "host" || (_l.st != "seek" && _l.st != "legacy")); // her lobby shows once she read his block
-    if (is_struct(_l) && _l.st == "removed") { mt_lobby_removed(); return; }
+    if (is_struct(_l) && _l.st == "removed") {
+        if (_under) { _f.rules.close(); } else { mt_lobby_removed(); }
+        return;
+    }
     if (_f.role == "join") {
         mp_invite_join_tick(); // MpInvite.gml: an invitation accepted in Steam while she waits here
         mt_title_world_tick(_f);
@@ -617,6 +625,10 @@ function mt_title_wait_tick(_f) {
         // only on a copy of this lobby once he started (LB13); after a mismatch the page keeps its text until she goes Back.
         if (_f[$ "bad"] != undefined) { _s = { text: _f.bad, ready: false }; _lobby = false; }
         else if (_s.ready && (_f[$ "host_ok"] != true || !mt_lobby_copy_ok(_l))) { _s = { text: mt_str("title_wait_start"), ready: false }; }
+    }
+    if (_under) {
+        if (_s.ready) { _f.rules.close(); } // then the page itself, with its next poll
+        return;
     }
     // The host goes on only with Start game (mt_lobby_start_tap); without a lobby (lab) as before.
     if (_s.ready && (_f.role == "join" || !is_struct(_l))) {

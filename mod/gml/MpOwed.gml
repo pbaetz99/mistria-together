@@ -5,6 +5,7 @@
 // ("inv"): items and note reach the host's save together or not at all. No gold and no renown in here: both are shared numbers.
 // Her own turn-ins get a number too, when the host hears of them: his save can have the finished quest before it has her bag with the reward. Until
 // she hears that number their keys stand beside the note ("qown"), so a bag that has the reward is not given it again.
+// "gd" beside them: gold she owes the shared purse (MpProgress.gml mp_prog_on_num_delta), "gs": the same as of the last save.
 
 #macro MT_OWED_MAX 256 // turn-ins kept per figure (shortcut: beyond it the oldest is lost for a player who stays away that long, heard ones first)
 
@@ -58,7 +59,7 @@ function mt_owed_add(_key, _its, _heard = false) {
 // The store has just been saved (mt_fh_on_saving).
 function mt_owed_saved() {
     var _st = mt_fh_store();
-    for (var _i = 0; _i < array_length(_st); _i++) { if (is_struct(_st[_i])) { _st[_i].os = _st[_i][$ "on"] ?? 0; } }
+    for (var _i = 0; _i < array_length(_st); _i++) { if (is_struct(_st[_i])) { _st[_i].os = _st[_i][$ "on"] ?? 0; _st[_i].gs = _st[_i][$ "gd"] ?? 0; } }
 }
 
 // The figures for a write outside a save (mt_fh_mig_write, mt_fhn_morn_write): that file belongs to the quest book of the last save, which does not
@@ -71,6 +72,7 @@ function mt_owed_saved_figs() {
         var _en = {}, _ks = struct_get_names(_st[_i]), _keep = [], _had = [], _all = _st[_i][$ "owed"] ?? [];
         for (var _k = 0; _k < array_length(_ks); _k++) { _en[$ _ks[_k]] = _st[_i][$ _ks[_k]]; }
         _en.on = _en[$ "os"] ?? 0;
+        _en.gd = _en[$ "gs"] ?? 0; // that save's purse too
         var _inv = is_struct(_en[$ "sec"]) ? _en.sec[$ "inv"] : undefined, _note = is_struct(_inv) ? _inv[$ "owed"] : undefined;
         for (var _j = 0; _j < array_length(_all); _j++) {
             if (_all[_j].n <= _en.on) { array_push(_keep, _all[_j]); }
@@ -96,7 +98,7 @@ function mt_owed_read(_e) {
         array_push(_out, { n: _o.n, key: _o.key, its: _o.its, hd: _o[$ "hd"] == true }); // hd: a full list drops the same entry as before the load (mt_owed_add)
         _last = _o.n;
     }
-    return { on: _on, owed: _out };
+    return { on: _on, owed: _out, gd: (mt_fh_isnum(_e[$ "gd"]) && _e.gd > 0) ? floor(_e.gd) : 0 };
 }
 
 // ---------------------------------------------------------------- joiner
@@ -149,6 +151,7 @@ function mp_owed_copy(_snap, _fig) {
         global.mp_ql_seen = undefined; // what she had by event is not in this bag: only its note counts, and what it says she turned in (mp_owed_own)
     } else if (_snap[$ "joiner_sess"] == global.mp_ev_session && is_real(_snap[$ "joiner_ack"])) {
         mp_owed_replay(_snap.joiner_ack);
+        try { mp_museum_copy(_snap); } catch (_e) { mp_prog_err("museum_copy", _e); }
     }
     var _p = _snap[$ "farmhand"], _j = mt_fhn_join();
     if (_j == undefined || !is_struct(_p) || _j.ep != _p.ep || !mt_fh_isnum(_p[$ "on"])) { return; }
@@ -158,7 +161,7 @@ function mp_owed_copy(_snap, _fig) {
         return;
     }
     global.mp_fh_retry = undefined;
-    var _all = is_array(_p[$ "owed"]) ? _p.owed : [], _got = 0, _wait = false;
+    var _all = is_array(_p[$ "owed"]) ? _p.owed : [], _got = 0, _wait = false, _what = "";
     for (var _i = 0; _i < array_length(_all); _i++) {
         var _o = _all[_i], _rec = (_o[$ "hd"] == true) ? undefined : _own[$ _o.key]; // hd: her own turn-in, that one stands
         if (_rec != undefined) {
@@ -168,7 +171,8 @@ function mp_owed_copy(_snap, _fig) {
         if (_o.n <= mp_owed_note()) { continue; }
         if (_rec == undefined && !mp_ql_had(_o.key)) {
             if (mp_owed_must_wait(_o.its)) { _wait = true; break; }
-            _got += mp_ql_give(_o.its, true);
+            var _g = mp_ql_give(_o.its, true);
+            if (_g > 0) { _got += _g; _what = _o.key; }
             mp_ql_had(_o.key, true);
         }
         mp_owed_note_set(_o.n, _o.key);
@@ -177,7 +181,7 @@ function mp_owed_copy(_snap, _fig) {
     if (!_wait && _p.on > mp_owed_note()) { mp_owed_note_set(_p.on); } // from before her first figure
     if (_got > 0) {
         show_debug_message("[MT] owed: " + string(_got) + " quest reward(s) from while she was away");
-        mp_ql_notice(mt_partner_name_start());
+        mp_ql_notice(mt_partner_name_start(), _what);
     }
 }
 

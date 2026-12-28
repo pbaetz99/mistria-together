@@ -47,7 +47,7 @@ object_create("obj_mt_child", object_reserve("par_interactable"), {
     },
     step: function() {
         self.bark_emitter.on_step(self.z);
-        if self.par != undefined { try { mt_kl_step(self); } catch (_e) { show_debug_message("[MT] child step failed: " + string(_e)); self.par = undefined; } }
+        if self.par != undefined && !non_cutscene_pause() && !mp_pause_still() { try { mt_kl_step(self); } catch (_e) { show_debug_message("[MT] child step failed: " + string(_e)); self.par = undefined; } }
     },
     draw: function() {
         if self.par == undefined || !instance_exists(obj_ari) { draw_self(); return; }

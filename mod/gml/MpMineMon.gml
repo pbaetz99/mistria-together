@@ -208,6 +208,12 @@ function mt_mon_unfreeze(_o) {
     if (_o[$ "__mt_pup"] != true) { _o.__mt_pup = false; return; }
     _o.__mt_pup = false;
     _o.__mt_gone = undefined;
+    mp_still_sprite(_o, false); // its owner was in a menu: ours runs
+    if (_o[$ "mt_gl"] == true && is_array(_o[$ "__mt_smp"]) && array_length(_o.__mt_smp) > 0) { // it stood behind a menu of ours: ours starts where its owner had it
+        var _last = _o.__mt_smp[array_length(_o.__mt_smp) - 1];
+        _o.x = _last.x; _o.y = _last.y; _o.z = _last.z;
+    }
+    _o.mt_gl = false;
     var _f = _o[$ "fsm"];
     if (is_struct(_f)) { struct_remove(_f, "step"); struct_remove(_f, "new_tick"); struct_remove(_f, "anim_end"); } // the machine's own static ones again (StateMachine.gml)
     _o.__mt_smp = [];
@@ -246,6 +252,14 @@ function mt_mon_row(_m, _ep) {
         clamp(round(_m.image_alpha * 100) / 100, 0, 1), _ep, ((_m[$ "show_damage"] ?? 0) > 0) ? 1 : 0];
 }
 
+// Into our list only as the reader takes it (mt_mon_row_ok). The game's knockback divides by zero for a monster hit while it stands exactly on the
+// figure (obj_monster_clod.gml:727, Vec2.gml:256); its values are no numbers from then on, and one such row cost the list and the whole mine part of
+// our state with every build (errs.mine_out). Left out, her copy of it goes after MT_MON_GONE_MS.
+function mt_mon_row_add(_rows, _m, _ep) {
+    var _r = mt_mon_row(_m, _ep);
+    if (mt_mon_row_ok(_r, MonsterId.LEN)) { array_push(_rows, _r); }
+}
+
 // Our list for the state (MpMine.gml mt_mine_out); the host also decides who owns what.
 function mt_mon_out() {
     var _c = mt_mon_st();
@@ -262,7 +276,7 @@ function mt_mon_out() {
         var _m = instance_find(par_monster, _i);
         if (_m[$ "__mt_dying"] == true) { continue; }
         if (!_host) {
-            if (_m[$ "__mt_pup"] == false && _m[$ "__mt_mid"] != undefined) { array_push(_rows, mt_mon_row(_m, _m[$ "__mt_ep"] ?? 0)); }
+            if (_m[$ "__mt_pup"] == false && _m[$ "__mt_mid"] != undefined) { mt_mon_row_add(_rows, _m, _m[$ "__mt_ep"] ?? 0); }
             continue;
         }
         if (_m[$ "__mt_mid"] == undefined) { _m.__mt_mid = ++_c.n; }
@@ -277,7 +291,7 @@ function mt_mon_out() {
             _w.o = _next; _w.ep++; _w.t = _now;
             if (_next == "j") { mt_mon_freeze(_m); } else { mt_mon_unfreeze(_m); }
         }
-        if (_w.o == "j") { array_push(_give, [_m.__mt_mid, _w.ep]); } else { array_push(_rows, mt_mon_row(_m, _w.ep)); }
+        if (_w.o == "j") { array_push(_give, [_m.__mt_mid, _w.ep]); } else { mt_mon_row_add(_rows, _m, _w.ep); }
     }
     var _l = { p: _rows, o: _host ? _give : _c.got };
     if (_c.out == undefined || json_stringify(_l) != json_stringify({ p: _c.out.p, o: _c.out.o })) { _c.out = { t: _now, p: _rows, o: _l.o }; }
@@ -432,9 +446,12 @@ function mt_mon_frame() {
     var _c = global.mt_mon;
     if (_c == undefined || !_c.live) { return; }
     var _now = current_time();
+    var _own = non_cutscene_pause(); // a menu of ours: the copies stand like our own ones, and go over the gap after it
+    var _theirs = mp_pause_partner_menu(global.mp_partner); // a menu of the owner's: its monsters stand, no walk or swing over and over on the spot
     for (var _i = 0; _i < instance_number(par_monster); _i++) {
         var _o = instance_find(par_monster, _i);
         if (_o[$ "__mt_pup"] != true || _o[$ "__mt_dying"] == true) { continue; }
+        if (_own) { _o.mt_gl = true; continue; }
         if (_o.object_index == obj_monster_mimic && is_struct(_o[$ "fsm"]) && _o.fsm[$ "next_state"] != undefined) {
             // the copy's own machine stays Idle (rows only set its sprite): a wake while the owner's is up already is dropped; a feed
             // never (obj_item.gml gobble took her item already, her machine gives it back or rolls her treasure)
@@ -445,7 +462,10 @@ function mt_mon_frame() {
         // takes the claim (mhit), a monster that hits her is always one she owns (the copy runs no attack), so the delay costs nobody a hit.
         if (is_array(_o[$ "__mt_smp"]) && array_length(_o.__mt_smp) > 0) {
             var _pl = mp_npc_sample_play(_o.__mt_smp, _now - MT_MON_PLAYBACK_MS);
-            _o.x = _pl.x; _o.y = _pl.y; _o.z = _pl.z;
+            var _to = mp_still_glide(_o, _o.x, _o.y, _pl.x, _pl.y);
+            _o.__mt_ls = mp_still_legs(_o[$ "__mt_ls"] == true, _to[0] != _o.x || _to[1] != _o.y || _pl.z != _o.z, _theirs);
+            mp_still_sprite(_o, _o.__mt_ls);
+            _o.x = _to[0]; _o.y = _to[1]; _o.z = _pl.z;
             mt_mon_look(_o, _pl);
         }
         if (_o[$ "move"] != undefined) { _o.move.set_zero(); }

@@ -2,7 +2,7 @@
 
 # Settings
 
-For the 1.0 beta (1.0.0-beta15.1). There are two kinds of settings:
+For the 1.0 beta (1.0.0-beta16). There are two kinds of settings:
 
 - **[Farm rules](#farm-rules)** count for both players. Only the **host** can change them.
 - **[Your own settings](#your-own-settings)** count only for you, on your PC.
@@ -29,9 +29,10 @@ Rules are saved with the farm, so each farm keeps its own. *Who can join* is dif
 | **Share recipes and cosmetics** | On / Off | On | Recipes, clothes, animal and pet cosmetics and songs are unlocked for both. |
 | **Romance** | Each player's own / Shared | Each player's own | Hearts, dates and marriage with villagers. **Fixed when the farm is made.** In *Settings > Co-op* the row is called *New farms: shared romance*. |
 | **Allow cuddling in bed** | On / Off | **Off** | Players who are married to each other can cuddle up at night, if both say yes. |
-| **Menu pauses time** | Either player's menu / Only the host's menu | Either player's menu | Whose journal or Esc menu stops the clock. |
+| **Menu pauses time** | Either player's menu / Only the host's menu | Either player's menu | Whose journal or Esc menu stops the clock. Villagers and animals then stand still for both of you. |
 | **Scenes wait for both players** | On / Off | On | Off: a shared scene starts for whoever is there. |
-| **Offer a trip to a waiting partner** | On / Off | On | The "Go there" offer when your partner waits at a scene. Off: only a hint. |
+| **Offer a trip to a waiting partner** | On / Off | On | The "Go there" offer when your partner waits at a scene, also in a seal room. Off: only a hint. |
+| **Mine ladders wait for both players** | On / Off | On | A ladder down in the mines takes you both only after you have both used one. Off: whoever uses a ladder takes both of you down. The elevator is not affected. |
 | **Rest in bed while waiting** | On / Off | On | Waiting in bed slowly refills energy and health. |
 | **Time passes while crafting** | On / Off | On | Cooking and crafting move the clock for both. Off: the clock does not move for either of you. |
 | **Festivals** | Against each other / As a team | Against each other | How the spring and harvest contests and the animal show are judged. **Lobby only.** |

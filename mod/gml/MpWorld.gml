@@ -365,8 +365,13 @@ function mt_exp_pieces(_t) {
     return _out;
 }
 
-// The expirator a world copy sets: the host's entries of every kind (world WriteBacks, Actions), except those for her personal conversation facts
-// (Conversations/*), plus hers for them.
+// Facts with an expiry that are each player's own: the heard lines and her festival invitation (MpProgress.gml mp_prog_fest_fact).
+function mt_exp_hers(_lhs) {
+    return string_pos(MT_FH_HEARD_PREFIX, _lhs) == 1 || mp_prog_fest_fact(_lhs);
+}
+
+// The expirator a world copy sets: the host's entries of every kind (world WriteBacks, Actions), except those for her personal facts
+// (mt_exp_hers), plus hers for them.
 // The host's entry would unset her fact at his time, and hers would be lost with the replaced list (the mod's own stamps, MpFarmhand.gml, only
 // take a fact back, they never set it). Text that is not the proven shape stays as the host sent it. shortcut: when nothing would be left the host
 // text stays whole (the engine's text for an empty list is not proven; his "[]" is taken as one only to keep hers).
@@ -374,9 +379,9 @@ function mt_exp_merge(_host, _own) {
     var _sep = "}}],[", _h = (is_string(_host) && _host == "[]") ? [] : mt_exp_pieces(_host); // an empty list of his still keeps hers
     if (_h == undefined) { return _host; }
     var _o = mt_exp_pieces(_own), _keep = [];
-    for (var _i = 0; _i < array_length(_h); _i++) { if (string_pos(MT_FH_HEARD_PREFIX, mt_exp_lhs(_h[_i])) != 1) { array_push(_keep, _h[_i]); } }
+    for (var _i = 0; _i < array_length(_h); _i++) { if (!mt_exp_hers(mt_exp_lhs(_h[_i]))) { array_push(_keep, _h[_i]); } }
     if (_o != undefined) {
-        for (var _j = 0; _j < array_length(_o); _j++) { if (string_pos(MT_FH_HEARD_PREFIX, mt_exp_lhs(_o[_j])) == 1) { array_push(_keep, _o[_j]); } }
+        for (var _j = 0; _j < array_length(_o); _j++) { if (mt_exp_hers(mt_exp_lhs(_o[_j]))) { array_push(_keep, _o[_j]); } }
     }
     if (array_length(_keep) == 0) { return _host; }
     var _s = _keep[0];
@@ -459,9 +464,9 @@ function mp_scene_completion_is_personal(_id) {
 
 #macro MP_HEART_FRIEND_WORDS ["two", "four", "six", "eight"]
 
-// A friendship heart scene the partner watches (user 21.12.2026, plans/coop-szenen-texte-1.0.md decision 4): <npc>_<two..eight>_hearts
-// without the game's dating choice. The game marks that choice with romantic_choice_warning (Mist.gml:557-571, it writes <npc>_status);
-// in build 27421739 every 8-heart scene has it, so 2, 4 and 6 hearts are watched, 8 and 10 stay one player's. _c: CUTSCENES.get(_sc).
+// A friendship heart scene: <npc>_<two..eight>_hearts without the game's dating choice. On a farm with shared hearts it is staged for two
+// (MpSceneTogether.gml mp_st_personal); with own hearts no partner is in it (MpIntro.gml mp_scene_private). The game marks the choice with
+// romantic_choice_warning (Mist.gml:557-571, it writes <npc>_status); in build 27421739 every 8-heart scene has it. _c: CUTSCENES.get(_sc).
 function mp_heart_friend_scene(_sc, _c) {
     if !is_string(_sc) || !is_struct(_c) || _c[$ "romantic_choice_warning"] != undefined { return false; }
     var _w = MP_HEART_FRIEND_WORDS;
@@ -477,7 +482,7 @@ function mp_scene_friend_heart(_sc) {
 
 // give_both (decision 5): a scene's items reach each player once. Withheld when she had them: the scene is in her history (a replay on
 // rejoin, the host's fresh start or a catch-up; the game gives again, give_items_once is false, Mist.gml:606) or she got them watching
-// the partner's heart scene (_had: mt_given_<scene>). A repeating scene (a festival morning) gives each time, as in the game.
+// the partner's heart scene up to Beta 15 (_had: mt_given_<scene>). A repeating scene (a festival morning) gives each time, as in the game.
 function mp_scene_give_withheld(_c, _seen, _had) {
     return is_struct(_c) && !_c.can_repeat && (_seen || _had);
 }
@@ -490,17 +495,43 @@ function mp_scene_mine(_id) {
 
 // Ordinary world milestones are reflected here. A scene that gives a spell,
 // mana or an item stays unwatched until this player's own scene completes. true: adopted now.
-function mp_adopt_scene(_id) {
+// _live: the partner has just watched it; the room she stands in shows at once what it changed (a copy enters the room again anyway).
+function mp_adopt_scene(_id, _live = false) {
     if mp_scene_completion_is_personal(_id) { return; }
     if MIST.scene_history.contains(_id) { return; }
     var _c = CUTSCENES.get(_id);
     if _c == undefined { return; }
     if MIST.is_running() && MIST.active_cutscene.id == _id { return; } // playing it right now: vanilla grants
+    // what the room shows before and after: an error there (a game update that changes the world mods) must not keep the scene out of the history
+    var _mods = undefined;
+    if (_live) { try { _mods = mp_room_mods(); } catch (_em) { mp_prog_err("room_mods", _em); } }
     MIST.scene_history.insert(_id);
     show_debug_message("[scene] adopt " + _id + " played by the partner");
     try { trigger_scene_object_removals(_id); } // idempotent, Mist.gml:1302
     catch (_e) { show_debug_message("[MT] scene removals " + string(_id) + " failed: " + string(_e)); }
+    if (_mods != undefined) { try { if (mp_room_mods() != _mods) { mp_room_refresh(); } } catch (_em) { mp_prog_err("room_mods", _em); } }
     return true;
+}
+
+// What seen scenes have changed for good in this room (the game's world mods: bridge, refinery, shop fronts), as one text.
+function mp_room_mods() {
+    var _s = "";
+    for (var _i = 0; _i < WorldMod.LEN; _i++) {
+        if WORLD_MODS[_i].location_id == CURRENT_LOCATION_ID && world_mod_enabled(_i) { _s += string(_i) + ","; }
+    }
+    return _s;
+}
+
+// The room as the game rebuilds it at the end of such a scene (Mist.gml, refreshes_room_layers).
+// shortcut: in a scene of her own it stays as it is until she comes in again; the rebuild would undo what that scene shows.
+function mp_room_refresh() {
+    if MIST.is_running() || TAXI.is_traveling() || !instance_exists(obj_ari) || GRID != GRIDS[CURRENT_LOCATION_ID] { return; }
+    try {
+        var _free = !mp_room_pos_has_object(obj_ari.x, obj_ari.y);
+        setup_room();
+        var _p = (_free && mp_room_pos_has_object(obj_ari.x, obj_ari.y)) ? mp_safe_room_position_near(obj_ari.x, obj_ari.y) : undefined; // a new wall where she stands
+        if _p != undefined { obj_ari.x = _p.x; obj_ari.y = _p.y; }
+    } catch (_e) { mp_prog_err("room_refresh", _e); }
 }
 
 // Blocked = outside the grid, an object, or a collision node such as a wall (game check: Combat/Collision.gml:16).
@@ -585,6 +616,10 @@ function mp_world_replay_own(_ack, _part = undefined) {
             try { mp_prog_on_home(ev, true); _n++; } catch (_he) { show_debug_message("[MT] replay p_hm failed: " + string(_he)); }
             continue;
         }
+        if ev.k == "bell" || ev.k == "ahome" {
+            try { mp_apply_bell(ev); _n++; } catch (_be) { show_debug_message("[MT] replay " + ev.k + " failed: " + string(_be)); }
+            continue;
+        }
         if !array_contains(MP_EV_GRID_KINDS, ev.k) { continue; }
         var eloc = ev[$ "loc"];
         if !is_real(eloc) || eloc < 0 || eloc >= array_length(GRIDS) || eloc == LocationId.Dungeon { continue; } // the mine is no part of the copy
@@ -607,7 +642,6 @@ function mp_world_reset_baselines() {
     global.mp_recv_pickup = {};
     global.mp_picked_up   = {};
     global.mp_animal_prev = {};
-    global.mp_bldg_out    = {};
 }
 
 // The host's farm name from his copy (trust boundary: his game's data): a non-empty string without line breaks, 40 characters
@@ -624,7 +658,11 @@ function mp_world_apply_figure(snapshot) {
     var _r = mt_fh_snapshot_apply(snapshot);
     var _p = snapshot[$ "progress"];
     if (_r != undefined && is_struct(_p)) { mp_prog_qc_apply_left(_p[$ "qleft"]); }
+    // once more behind her figure: its mail section emptied her inbox and loaded the saved one, without his letters for shipped crops
+    if (_r != undefined && is_struct(_p)) { try { mp_prog_ship_letters_take(_p[$ "mail"]); } catch (_e) { mp_prog_err("snap_mail", _e); } }
     if (_r != undefined) { mp_world_open_drop(); }
+    // a stack in the throw is in the bag of his save, if that one is hers now (a failed figure is taken back)
+    if (_r != undefined && _r.ok && array_length(_r.failed) == 0 && array_contains(_r.applied, "inv")) { mp_world_throw_take(); }
     return _r;
 }
 
@@ -643,6 +681,15 @@ function mp_world_open_drop() {
         array_push(_del, "museum_donated_" + item_id_to_string(_i));
     }
     if (array_length(_del) > 0) { mp_prog_on_facts({ f: {}, del: _del }); }
+}
+
+// Her clock with a full copy: its build time. A copy that waited (a scene of hers) is older than his time now: on the same day her clock stays between the
+// two, a step back would show the old time and send her villagers through a jump again (lab 25.12.2026, 15:06 to 10:56 to 15:07). His time comes from the
+// state we have now (none without a link), so an earlier save he loaded takes her back. Never forward past the build time here: that way is mp_clock_to.
+function mp_world_clock(_header) {
+    var _p = global.mp_partner;
+    if !is_struct(_p) || _p[$ "whost"] != true || _p[$ "cal"] != _header[$ "cal"] || !mt_is_number(_p[$ "clk"]) { return _header.clk; }
+    return clamp(CLOCK.time, _header.clk, max(_header.clk, _p.clk));
 }
 
 function mp_world_apply(snapshot) {
@@ -672,6 +719,7 @@ function mp_world_apply(snapshot) {
 
     mp_animal_hold_clear();
     with obj_player_animal { instance_destroy(); }
+    global.mp_bell_due = {}; // the copy has it, or it comes again behind it
 
     var farm_buffer = undefined;
     if header != undefined && header[$ "has_farm_terrain"] == true {
@@ -748,7 +796,7 @@ function mp_world_apply(snapshot) {
             _hs = 1;
             if header[$ "cal"] != undefined { CALENDAR.time = header.cal; }
             _hs = 2;
-            if header[$ "clk"] != undefined && !(global.mp_day_save_pending && mp_eod_must_wait(global.mp_partner, CALENDAR.time)) { CLOCK.time = header.clk; } // his day is over already: hers goes on by her clock (mp_joiner_day_tick)
+            if header[$ "clk"] != undefined && !(global.mp_day_save_pending && mp_eod_must_wait(global.mp_partner, CALENDAR.time)) { CLOCK.time = mp_world_clock(header); } // his day is over already: hers goes on by her clock (mp_joiner_day_tick)
             _hs = 3;
             if header[$ "farm_expanded"] != undefined { FARM_EXPANDED = header.farm_expanded; }
             _hs = 4;
@@ -882,6 +930,22 @@ function mp_world_grid_swap() {
     return { old: _old_grid, di: _di, gone: _interior_gone };
 }
 
+// The stack of a throw she has begun: out of her bag, not on the ground yet (AriFsm.gml:640-654, state ThrowItem), else undefined. The throw goes on
+// empty. Not a stack a chest took by its own key: that throw only shows it (Furniture.gml, do_not_make_item).
+function mp_world_throw_take() {
+    var _f = obj_ari.fsm, _l = undefined, _shown = false;
+    if _f.current_state_id() == PlayerState.ThrowItem {
+        var _s = _f.current_state();
+        if _s.has_items && !_s.item_has_been_thrown { _l = _s.items_thrown; _shown = _s.do_not_make_item; }
+        _s.has_items = false;
+    } else {
+        _l = _f.blackboard.try_take("items_thrown");
+        _shown = _f.blackboard.try_take("do_not_make_item", false);
+        if _l != undefined { _f.next_state = undefined; } // the state's start would miss its stack and end the game
+    }
+    return _shown ? undefined : _l;
+}
+
 // The room is entered again on the new grid, the player where she stood (or next to it when a host object stands there).
 function mp_world_retaxi(snapshot, _sw) {
     var keep_x   = obj_ari.x;
@@ -897,8 +961,8 @@ function mp_world_retaxi(snapshot, _sw) {
         var _moved = false;
         if snapshot[$ "host_pid"] != undefined {
             var _hg = mp_find_ghost(string(snapshot.host_pid));
-            if _hg != undefined && instance_exists(_hg) && _hg.visible
-                && !mp_room_pos_has_object(_hg.x, _hg.y) {
+            if (_hg != undefined && instance_exists(_hg) && _hg.visible
+                && !mp_room_pos_has_object(_hg.x, _hg.y)) {
                 target_x = _hg.x;
                 target_y = _hg.y;
                 _moved = true;
@@ -915,6 +979,14 @@ function mp_world_retaxi(snapshot, _sw) {
                       : "FAILED (no clear tile; kept original)"));
     }
 
+    // The ride ends a throw, its stack would stay in the old room (lab w1a, 27.12.2026): back into her bag, the rest at her feet on the new ground.
+    var _thrown = mp_world_throw_take();
+    if _thrown != undefined {
+        var _rest = List();
+        for (var i = 0; i < _thrown.count(); i++) { if ARI.inventory.add(_thrown.get(i)) > 0 { _rest.push(_thrown.get(i)); } }
+        if _rest.count() > 0 { mp_copy_lay(_rest); }
+    }
+
     if !_sw.gone { GRID = _sw.old; }
     var itin = TaxiItinerary(location_id_to_gm_room(CURRENT_LOCATION_ID), _sw.di);
     itin.set_instant(true);
@@ -926,6 +998,8 @@ function mp_world_retaxi(snapshot, _sw) {
         obj_ari.face_dir(kdir);
     }, [target_x, target_y, keep_dir]);
     TAXI.taxi_player(itin);
+    // No new throw in the old room until the swap: held as at the game's own doors (the figure is made anew there).
+    if matches(obj_ari.fsm.current_state_id(), PlayerState.Default, PlayerState.ThrowItem) { obj_ari.fsm.change_state(PlayerState.Dummy); }
     global.mp_roommate_due = true;
 }
 
@@ -981,7 +1055,6 @@ function mp_client_reset_watered() {
             // new_day() changed crops/animals/stables locally; re-baseline so no stale absolute events go out
             mp_node_state_baseline_from(_post.nodes);
             global.mp_animal_prev = {};
-            global.mp_bldg_out    = {};
         }
     } catch (_e) { show_debug_message("[MT] reset watered retile failed: " + string(_e)); }
 }

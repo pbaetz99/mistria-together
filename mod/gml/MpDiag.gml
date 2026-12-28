@@ -211,6 +211,7 @@ function mp_diag_ask() {
     var _yes = _p.buttons.last();
     _yes.remove_glyph();
     _yes.lock();
+    mp_popup_arm(_p, true);
     __mt_runtime().diag_arm = { p: _p, btn: _yes, at: current_time() + MP_DIAG_ARM_MS };
 }
 

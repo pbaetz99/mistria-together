@@ -2,7 +2,7 @@
 
 # Troubleshooting
 
-For the 1.0 beta (1.0.0-beta15.1). Two places to look first:
+For the 1.0 beta (1.0.0-beta16). Two places to look first:
 
 1. The **Status** row in *Settings > Co-op*. It usually says what is wrong.
 2. [Known issues](Known-Issues.md): maybe we know the problem and there is a way around it.
@@ -56,6 +56,10 @@ On the title screen, "Can't see the farm yet" means that the host has not opened
 | "… has this chest open. Try again in a moment." | Your partner is using that chest. Wait until it is closed. |
 | "Chests open once the host's farm has arrived." | Wait a moment after joining. It also shows while the connection is down: chests open again when it is back. |
 | "Waiting for … to arrive..." | A story scene waits for both. Come together, or choose *Play alone*. |
+| "Waiting for … to use the ladder too." | In the mines, a ladder down needs both of you. Your partner uses a ladder on the same floor too, or the host switches off *Mine ladders wait for both players*. |
+| "The list changed. Open it again." | Your partner changed an animal or a building while you had its window open. Open the window again. |
+| "Your partner already changed this building site. Nothing was done." | Your partner built or removed it first. Nothing was taken from you. |
+| The lobby has no *Continue* | Choose *Load Game* and pick the farm there. |
 | Something looks different on the two screens | Wait about a minute. If it stays, sleep one night: the joining player then gets a new copy of the farm. |
 | "Villager sync stopped after repeated errors." | Villagers move on their own for the rest of the session. Restart both games, and please send us the files. |
 | A scene hangs | Wait a moment, then the joining player leaves and joins again. Please tell us which scene it was. |

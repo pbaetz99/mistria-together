@@ -75,8 +75,8 @@ function mp_mar_npc_taken() {
 }
 
 // No scene, menu, popup or end-of-day screen, and the player stands free (hud_should_show: Ari/anchor_utils.gml:174).
-function mp_mar_idle() {
-    return instance_exists(obj_ari) && !mp_world_is_busy() && hud_should_show()
+function mp_mar_idle(_mine_ok = false) {
+    return instance_exists(obj_ari) && !mp_world_is_busy(_mine_ok) && hud_should_show()
         && obj_ari.fsm.current_state_id() == PlayerState.Default
         && ANCHOR.get_menu(Menu.Popup) == undefined && ANCHOR.get_menu(Menu.Calendar) == undefined
         && ANCHOR.get_menu(Menu.Settings) == undefined;
@@ -310,6 +310,7 @@ function mp_mar_show(_q) {
         _p.create_button(_wed ? "misc_local/mp_vow_no"  : "misc_local/no",  mp_mar_answer, [_q.q, false]);
         _p.create_button(_wed ? "misc_local/mp_vow_yes" : "misc_local/yes", mp_mar_answer, [_q.q, true]);
         _p.spawn();
+        mp_popup_arm(_p);
         _q.pop = _p;
     } catch (_e) {
         show_debug_message("[MT] marriage question failed: " + string(_e));

@@ -128,6 +128,7 @@ function mp_invite_off_tick(_title = false) {
     var _yes = _p.buttons.last();
     _yes.remove_glyph();
     _yes.lock();
+    mp_popup_arm(_p, true);
     var _now = current_time();
     _rt.inv_arm = { p: _p, btn: _yes, at: _now + MP_INVITE_ARM_MS, seen: _now };
 }

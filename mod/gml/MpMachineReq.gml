@@ -1,13 +1,16 @@
 // Machine requests (GM-W16): a factory node (apiary, terrarium...) wants one item (production_request); giving it pops the item, drops a
 // reward and clears the request (Furniture.gml give_item). The host decides, like the fish trap and item pickup: her give is an ask
-// ("mgq", claim token ce), the host rolls the reward, clears his node and answers ("mga"); the item she popped is held until then and
+// ("mgq", claim token ce plus a number of its own), the host rolls the reward, clears his node and answers ("mga"); the item she popped is held until then and
 // goes back on a no, a drop of the link or a world copy (mt_cl_end). His own give tells her node ("mgd"). The request itself comes with the
 // world copy (create_grid_serialization_data: production_request, production_tier, every grid), so a new day and a rejoin carry it.
-// shortcut: an answer lost to an edge gives her item back and the host's reward goes unclaimed; the request is gone for both, never doubled.
+// An ask that ended before his yes (item back) is kept: the yes, when it comes, takes the item again and pays the reward, once (mp_mreq_late).
+// shortcut: no such item in her bag by then (sold, given away, on the ground): the reward goes unclaimed; the request is gone for both, never doubled.
 
 #macro MT_MREQ_MS 30000 // an ask without an answer ends here (MpClaims.gml mt_cl_frame)
 
 global.mp_mreq_pending = undefined; // joiner: { tok, tx, ty, oid, req, item, at }
+global.mp_mreq_ended = {}; // joiner: tok -> item id of her asks that ended without his answer (mp_mreq_late)
+global.mp_mreq_n = 0; // joiner: her asks so far. A partial copy ends no claim, so the claim token alone is the same for two asks
 
 function mp_mreq_toast(_key) { mp_prog_ftrap_toast(_key); }
 
@@ -49,17 +52,19 @@ function mp_mreq_request(_grid, _ev) {
 }
 
 // Joiner: the host's answer. Yes: the item is spent, the reward he rolled drops at the machine. No: the item comes back.
-// A yes to an ask that ended meanwhile (a world copy built before it): her item is back already, only the wish he cleared goes here too.
+// A yes to an ask that ended meanwhile (a world copy built before it): the wish he cleared goes here too, and mp_mreq_late pays it.
+// It comes again after a copy built before it (no once-only event, MpMutations.gml mp_ev_person_once; lab masch3): the first time settled the ask, so only the wish goes.
 function mp_mreq_answer(_grid, _ev) {
     var _p = global.mp_mreq_pending;
     if (mp_is_host() || typeof(_ev[$ "ok"]) != "bool") { return false; }
     if (!is_struct(_p) || !mt_cl_answer_ok(_ev, _p.tok) || _ev[$ "tx"] != _p.tx || _ev[$ "ty"] != _p.ty || _ev[$ "oid"] != _p.oid) {
         var _old = _ev.ok ? mp_mreq_node(_grid, _ev) : undefined;
         if (_old != undefined && _old[$ "production_request"] != undefined && _old.production_request == _ev[$ "req"]) { mp_mreq_clear(_old); }
+        mp_mreq_late(_ev);
         return false;
     }
     global.mp_mreq_pending = undefined;
-    if (!_ev.ok || !mt_is_number(_ev[$ "rw"]) || _ev.rw < 0 || _ev.rw >= array_length(ITEM_PROTOTYPES)) { mp_prog_ftrap_refund(_p); mp_mreq_toast("machine_not_ready"); return false; }
+    if (!mp_mreq_paid(_ev)) { mp_prog_ftrap_refund(_p); mp_mreq_late(_p[$ "late"]); mp_mreq_toast("machine_not_ready"); return false; }
     _p.item = undefined;
     var _node = mp_mreq_node(_grid, _ev);
     var _r = (_node != undefined) ? _node[$ "renderer"] : undefined;
@@ -69,7 +74,30 @@ function mp_mreq_answer(_grid, _ev) {
     drop_item(_ev.rw, _x, _y);
     if (_ev[$ "hc"] == true) { drop_item(ItemId.Honeycomb, _x, _y); }
     TANGO.play("SoundEffects/Inventory/RewardDropAddition");
+    mp_mreq_late(_p[$ "late"]);
     return false;
+}
+
+// A yes with a reward the game has (trust boundary: partner data).
+function mp_mreq_paid(_ev) {
+    return _ev[$ "ok"] == true && mt_is_number(_ev[$ "rw"]) && _ev.rw >= 0 && _ev.rw < array_length(ITEM_PROTOTYPES);
+}
+
+// Joiner: his answer to an ask that has ended. A yes is paid now: her item is taken again, the reward goes into her bag. Also for a yes the
+// copy's mark has passed (MpMutations.gml mp_apply_player_events). The entry goes with it, so it counts once. _left as in mp_prog_ftrap_refund.
+function mp_mreq_late(_ev, _left = false) {
+    if (mp_is_host() || !is_struct(_ev) || !is_string(_ev[$ "ce"]) || !instance_exists(obj_ari)) { return; }
+    var _req = global.mp_mreq_ended[$ _ev.ce];
+    if (_req == undefined) { return; }
+    var _has = ARI.inventory.item_id_quantity(_req) > 0;
+    var _p = global.mp_mreq_pending;
+    if (!_has && is_struct(_p) && _p.req == _req) { _p.late = _ev; return; } // her last one is held for a second ask: when that ends
+    struct_remove(global.mp_mreq_ended, _ev.ce);
+    if (!_has || !mp_mreq_paid(_ev)) { return; }
+    ARI.inventory.remove(_req, 1);
+    mp_chest_give(_ev.rw, 1, _left);
+    if (_ev[$ "hc"] == true) { mp_chest_give(ItemId.Honeycomb, 1, _left); }
+    TANGO.play("SoundEffects/Inventory/RewardDropAddition");
 }
 
 // Joiner: the host gave it himself. Her node follows; a give of hers in flight then gets a no and the item back.
@@ -86,6 +114,8 @@ function mp_mreq_end(_left = false) { // _left as in mp_prog_ftrap_refund
     if (!is_struct(_p) || !instance_exists(obj_ari)) { return; }
     mp_prog_ftrap_refund(_p, _left);
     global.mp_mreq_pending = undefined;
+    global.mp_mreq_ended[$ _p.tok] = _p.req;
+    mp_mreq_late(_p[$ "late"], _left);
 }
 
 // The registered "misc_local/give_item" callback, bound to its interaction (mp_mreq_install).
@@ -105,7 +135,7 @@ function mp_mreq_callback() {
         || _node[$ "production_request"] == undefined || _held.item_id != _node.production_request) { mp_mreq_toast("machine_not_ready"); return; } // without the host her own give would pay twice
     var _slot = ARI.inventory.slot(ARI.held_item_index);
     if (_slot.item == undefined || _slot.item.item_id != _held.item_id || _slot.count <= 0) { return; }
-    var _tok = mt_cl_tok();
+    var _tok = mt_cl_tok() + "." + string(++global.mp_mreq_n); // the host only echoes it
     global.mp_mreq_pending = { tok: _tok, tx: _node.top_left_x, ty: _node.top_left_y, oid: _node.object_id, req: _held.item_id, item: _slot.pop(), at: current_time() };
     mp_emit_event({ k: "mgq", tx: _node.top_left_x, ty: _node.top_left_y, oid: _node.object_id, req: _held.item_id, ce: _tok });
     mp_mreq_toast("machine_wait");

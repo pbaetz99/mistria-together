@@ -106,6 +106,10 @@ function mp_eod_total(_box, _sprite, _amount) {
 }
 
 function mp_eod_show_receipt(_menu, _r) {
+    if _r.gold == 0 && _r.renown == 0 { // nothing to show, as vanilla (EodMenu.gml:317); built on a page that is off, the frame of its list stayed on the screen
+        _menu.receipt_backplate.set_enabled(false);
+        return;
+    }
     var _sold = _menu.items_sold;
     var _renown = ARI.pending_renown_entries;
     var _pilot = ANCHOR.get_active_pilot();
@@ -117,7 +121,7 @@ function mp_eod_show_receipt(_menu, _r) {
     _menu.items_sold = _sold;
     if _pilot == undefined { ANCHOR.release_active_pilot(); } else { ANCHOR.set_active_pilot(_pilot); }
     if _error != undefined { mp_prog_err("eod_receipt", _error); return; }
-    _menu.receipt_backplate.set_enabled(_r.gold != 0 || _r.renown != 0); // her bin was empty: vanilla opens the page only for a sale (EodMenu.gml:317)
+    _menu.receipt_backplate.set_enabled(true); // her bin was empty: vanilla left the page off
     mp_eod_total(_menu[$ "gold_box"], spr_ui_eod_summary_icon_tesserae, _r.gold);
     mp_eod_total(_menu[$ "renown_box"], spr_ui_eod_summary_icon_renown, _r.renown);
 }

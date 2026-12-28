@@ -604,7 +604,7 @@ function mt_pf_ex_now() {
         if _fi < _st.fi { _st.rs += 1; }
     }
     _st.fi = _fi;
-    var _h = obj_ari.par_anim_spd == 0;
+    var _h = obj_ari.par_anim_spd == 0 || (non_cutscene_pause() && ANCHOR.get_menu(Menu.Textbox) == undefined); // a menu stops her swing, as in obj_ari.gml step_begin
     if !_h && !_e { _st.rs = 0; }
     var _b = instance_exists(obj_bobber);
     return mt_pf_ex_of(_h, _e, _st.rs, _b ? obj_bobber.x : undefined, _b ? obj_bobber.y : undefined);

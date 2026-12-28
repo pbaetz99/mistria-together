@@ -2,7 +2,7 @@
 
 # The 1.0 beta
 
-> **The beta is the only version on offer.** Current version: **1.0.0-beta15.1** (beta update 26, 27 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
+> **The beta is the only version on offer.** Current version: **1.0.0-beta16** (beta update 27, 28 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
 
 The co-op part runs **inside the game**. There is no extra program to start. The download is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) that is updated in place; there is no "latest" release yet.
 
@@ -14,10 +14,10 @@ On this page: [How well is it tested?](#how-well-is-it-tested) · [What works to
 
 | Where | What was done |
 |---|---|
-| **Lab**, beta15 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. Two more rounds played the new fixes one by one, with cut connections and restarts. The hotfix beta15.1 is checked with automated tests and a code review only. |
+| **Lab**, beta16 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. More rounds played the new rules and most of the fixes one by one, with cut connections, farm copies and swapped roles. |
 | **Lab**, quests | 96 of 374 quests played in full by two players. For all but one of the rest, one quest of the same kind was played. |
-| **Real PCs** | Some early betas, and one evening with **beta6** over Steam: a Linux host and a Windows player. Joining and playing worked. We also saw short freezes and farm differences; we fixed the causes we found, but have not checked again on real PCs. One evening with **beta15** over Steam, also a Linux host and a Windows player: it found the elevator crash that beta15.1 fixes. |
-| **Not tried on real PCs yet** | Everything new in beta7 to beta15, Windows as the host, the automatic update on Windows, the fixes for Steam invitations, a two-hour session, delay over the internet. |
+| **Real PCs** | Some early betas, and one evening with **beta6** over Steam: a Linux host and a Windows player. Joining and playing worked. We also saw short freezes and farm differences; we fixed the causes we found, but have not checked again on real PCs. One evening with **beta15** over Steam, also a Linux host and a Windows player: it found the elevator crash that beta15.1 fixes, and that the stable bell and *Go there* did not work everywhere, which beta16 fixes. |
+| **Not tried on real PCs yet** | Everything new in beta16, the fixes in beta7 to beta15 one by one, Windows as the host, the automatic update on Windows, the fixes for Steam invitations, a two-hour session, delay over the internet. |
 
 These docs use four words for the state of a feature:
 
@@ -38,15 +38,15 @@ The short version. [Features](Features.md) has every detail.
 | Shared money, shipping bin, shops, lost and found | Works | One purse for both. |
 | Farm animals and pets | Works | Played with a few animal kinds, not all. |
 | Villagers the same on both screens | Works | |
-| Story scenes together | Works | In a few scenes the second figure stands in an odd place. |
+| Story scenes together | Works | In a few scenes the second figure stands in an odd place. Heart scenes belong to one player. |
 | Shared quests, request board, seals | Partly | A reward you missed while not connected comes at your next join. Not every way to turn in a quest was tried. |
-| Mines together | Works | Shared floors, elevator, monsters, arena and loot. |
+| Mines together | Works | Shared floors, elevator, monsters, arena and loot. Ladders down wait for both of you. |
 | Fishing and bugs together | Works | |
-| Festivals together | Partly | The spring and harvest contests and the animal show work, against each other or as a team. Joining late on a festival day once ended on the title screen. The stands and the dance are not played by two yet. |
+| Festivals together | Partly | The spring and harvest contests and the animal show work, against each other or as a team. Joining late on a festival day once ended on the title screen. The stand at the harvest festival was not played by two yet. |
 | Hearts, dates and marriage with villagers, per player | Partly | Hearts and marriage work, and the date scenes ran. The date invitation, the reward and the photos were not checked. |
 | Marry each other, wedding on both screens | Works | |
 | Children who grow up and help | Works | Married players cannot choose the name yet. |
-| Second house | Partly | It works, but buying it the normal way and moving out were not fully played. |
+| Second house | Partly | It works. After moving out, the joining player's spouse can stand in a different house on each screen. |
 | Cuddling in bed | Works, lightly tested | Off by default. |
 | Emotes (B) | Works | No controller button yet. |
 | Chat (T) | Works, lightly tested | |
@@ -55,7 +55,7 @@ The short version. [Features](Features.md) has every detail.
 | Automatic update on Linux | Works | |
 | Automatic update on Windows | Works, lightly tested | Never run on a real Windows PC. |
 | Own pictures | Partly | Only the host's pictures are sent. Not played with two players on game 1.0.9. |
-| Extension packages | Partly | Made for the older 5.5, not part of the beta download, not checked with beta15. See [Extension Kit](Extension-Kit.md). |
+| Extension packages | Partly | Made for the older 5.5, not part of the beta download, not checked with beta16. See [Extension Kit](Extension-Kit.md). |
 
 <img src="../screenshots/mine.png" alt="A player in the mines next to the ladder up" width="480">
 
@@ -72,7 +72,7 @@ Every step is on the [Installation](Installation.md) page. It is the same if you
 
 ## Fields of Mistria 1.0.9
 
-- Beta15 is made for game **1.0.9**. It also accepts 1.0.8, but both players need the **same** game version.
+- Beta16 is made for game **1.0.9**. It also accepts 1.0.8, but both players need the **same** game version.
 - The official stable version 0.18.0 of the Mods of Mistria Installer cannot install mods on game 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). The official answer is version 0.19.0, which is still a beta. Until it is stable, our beta downloads **our own modified build** (0.18.0-mt.1, GPL-3.0).
 - It is not the official installer. Please do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer).
 

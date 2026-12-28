@@ -1,5 +1,5 @@
 #macro obj_mp_ghost object("obj_mp_ghost")
-#macro MT_VERSION "1.0.0-beta15.1"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
+#macro MT_VERSION "1.0.0-beta16"  // same as manifest.json "version" (tools/package.sh checks); sent as "mver" with every state ("mv" is the marriage bond counter)
 
 function __mt_runtime() {
     if (global[$ "__mt"] == undefined) {
@@ -81,6 +81,7 @@ function mt_frame() {
     if (instance_exists(obj_ari)) { mt_restore_role(); mt_backup_due(); }
     mt_menu_redraw_tick();
     try { mp_pause_tick(); } catch (_pe) { show_debug_message("[MT] pause tick failed: " + string(_pe)); try { mp_pause_release(); } catch (_pe2) {} } // the host's Esc menu pauses her too (MpPause.gml); also with the role off, to give the flag back
+    try { mp_still_tick(); } catch (_ste) { mp_still_fail(_ste); } // villagers and animals stand while a partner's menu holds the clock (MpPause.gml); before the role check: Solo holds nothing
     mp_world_fade_tick(); // also after a role switch to off: never leave the screen black
     mp_job_done("f_role", _t);
     try { mt_cl_frame(); } catch (_ce) { mp_prog_err("claims", _ce); } // claims end at the same edges, lists stay short (MpClaims.gml); before the role check: a switch to off is an edge
@@ -97,6 +98,7 @@ function mt_frame() {
     _t = get_timer();
     try { mt_chat_tick(); } catch (_che) { show_debug_message("[MT] chat tick failed"); } // MpChat.gml: key T, waiting toasts; no exception text (it could quote a line)
     try { mt_emote_tick(); } catch (_eme) { mp_prog_err("emote", _eme); } // MpEmote.gml: key B, the emote picker
+    try { mp_win_site_step(); } catch (_wse) { mp_prog_err("win_site", _wse); } // MpWindows.gml: a building site's window asks at the click
     mp_collide_tick(); // before mp_sample: the partner never gets the step that was undone
     mp_job_done("f_collide", _t); _t = get_timer();
     mp_sample();
@@ -181,6 +183,7 @@ function mt_register_callbacks() {
     mmapi_filter("dialogue.speaker", mp_wsc_speaker);                 // T2 Speaker action: the stand-in spouse speaks as the partner (MpWeddingScene.gml)
     mmapi_filter("local.get", mp_wsc_title_filter);                   // the wedding photo's title names the partner (MpWeddingScene.gml)
     mmapi_guard("crafting.pay_component_costs", mp_hook_craft_guard); // Recipe.gml pay_component_costs top
+    mmapi_guard("input.take_press", mp_hook_press);                   // par_interactable.gml attempt_interact, before it reads the callback
     mmapi_guard("items.use_guard", mp_hook_use_guard);                // use_item() top
     mmapi_filter("items.give", mt_give_filter);                       // Ari.gml give_item head: what a full bag drops stays hers (MpItems.gml)
     mmapi_filter("tool.targets", mp_hook_tool_targets);               // AriFsm.gml Tool state: charge and swing (S24a grid hooks)
@@ -194,7 +197,7 @@ function mt_register_callbacks() {
     mmapi_on("dungeon.room_build_begin", mt_mine_on_build_begin);    // enter_dungeon.gml: her build makes no monsters on a shared floor
     mmapi_on("dungeon.floor_built", mt_mine_on_floor_built);          // enter_dungeon.gml on_dungeon_enter, after build_dungeon_room
     mmapi_guard("dungeon.ladder_spawn", mt_mine_ladder_spawn_guard);  // DungeonRunner.spawn_ladder: only the host rolls the ladder
-    mmapi_guard("interact.ladder_down_action", mt_mine_ladder_down_guard); // par_ladder.gml: her ladder takes both down
+    mmapi_guard("interact.ladder_down_action", mt_mine_ladder_down_guard); // par_ladder.gml: a ladder down needs both (rule mine_down)
     mmapi_filter("monster.spawn", mt_mon_spawn_filter);               // Monsters.gml spawn_monster: her floor's monsters come from his list
     mmapi_filter("combat.damage", mt_mon_damage_filter);              // obj_damage_receiver.gml: a hit on a copy goes to its owner
     mmapi_on("monster.death", mt_mon_on_death);                       // MonsterUtils.gml monster_death_poof: the owner says so

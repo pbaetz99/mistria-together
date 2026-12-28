@@ -447,22 +447,26 @@ function mt_crit_frame() {
         var _o = _c.bugs[$ _ids[_i]];
         if (!instance_exists(_o)) { array_push(_bl, _ids[_i]); continue; }
         _o.image_xscale = _o.__mt_xs;
+        if (non_cutscene_pause()) { _o.mt_gl = true; continue; } // a menu of hers: it stands with its wings, and goes over the gap after it
         if (is_array(_o[$ "__mt_smp"])) { // the host's rows played between, a little late (the rows only set the ends)
             var _pl = mp_npc_sample_play(_o.__mt_smp, current_time() - MT_CRIT_PLAYBACK_MS);
-            _o.x = _pl.x; _o.y = _pl.y; _o.z = _pl.z; _o.image_xscale = _pl.c;
+            var _to = mp_still_glide(_o, _o.x, _o.y, _pl.x, _pl.y);
+            _o.x = _to[0]; _o.y = _to[1]; _o.z = _pl.z; _o.image_xscale = _pl.c;
         }
     }
     var _fids = struct_get_names(_c.fish);
     for (var _i = 0; _i < array_length(_fids); _i++) {
         var _o = _c.fish[$ _fids[_i]];
         if (!instance_exists(_o)) { array_push(_fl, _fids[_i]); continue; }
+        if (non_cutscene_pause()) { _o.mt_gl = true; continue; }
         if (mt_crit_fish_holds(_o) && is_array(_o[$ "__mt_smp"])) {
             var _pl = mp_npc_sample_play(_o.__mt_smp, current_time() - MT_CRIT_FISH_PLAYBACK_MS, MT_CRIT_FM_MS);
-            var _dx = _pl.x - _o.x;
-            var _dy = _pl.y - _o.y;
+            var _to = mp_still_glide(_o, _o.x, _o.y, _pl.x, _pl.y);
+            var _dx = _to[0] - _o.x;
+            var _dy = _to[1] - _o.y;
             _o.__mt_mv = (_dx * _dx + _dy * _dy) >= MT_CRIT_FISH_MOVE_PX * MT_CRIT_FISH_MOVE_PX;
             if (_o.__mt_mv) { _o.__mt_dir = point_direction(0, 0, _dx, _dy); } // it swims where it goes; standing keeps its facing
-            _o.x = _pl.x; _o.y = _pl.y;
+            _o.x = _to[0]; _o.y = _to[1];
         }
     }
     for (var _i = 0; _i < array_length(_bl); _i++) {

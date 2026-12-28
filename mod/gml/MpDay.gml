@@ -30,8 +30,9 @@ global.mp_eod_left_at = undefined; // current_time of the last frame she was in 
 
 // True while rebuilding the world or rolling the day would collide with a menu,
 // cutscene, room change or the end-of-day sequence.
-function mp_world_is_busy() {
-    return global.mp_fade != undefined || mp_world_game_is_busy(); // our own fade and room swap (MpWorld.gml)
+// _mine_ok: a mine floor alone is no reason (nothing of the day or the world is touched).
+function mp_world_is_busy(_mine_ok = false) {
+    return global.mp_fade != undefined || mp_world_game_is_busy(false, _mine_ok); // our own fade and room swap (MpWorld.gml)
 }
 
 // Same without our own fade: the game itself is in the way (checked again when the screen is black).
@@ -51,6 +52,13 @@ function mp_world_game_is_busy(_paused_ok = false, _mine_ok = false) {
     // the game (T2r.gml:54). It happens once she is back up or passes out (vanilla).
     if CURRENT_LOCATION_ID == LocationId.Dungeon && !_mine_ok { return true; }
     return false;
+}
+
+// The game takes her to the clinic, the night screen or her bed: health 0, or its own mark of death, passing out and sleep (obj_ari.gml:1391
+// and 1436, Mist.gml:927). After the mark it only fades and starts its scene later (obj_ari.gml:1456-1461): no scene runs and no taxi
+// travels yet, so nothing of ours may move her to another room or floor now (lab newfarm16, 25.12.2026: "dying" never ended).
+function mp_ari_leaving() {
+    return ARI.end_of_day_status != undefined || ARI.get_health() <= 0;
 }
 
 // Every frame (mp_sleep_gate_tick): the early returns above must not skip the stamp, or it ages while nobody asks.
@@ -434,6 +442,21 @@ function mp_roommate_reconcile() {
     }
 }
 
+// The sleep scene walks our spouse to the bed and waits for the end of that walk (sleep.mist, std.mist walk). A square belongs to the
+// villager who stepped on it last (Pathfinding.gml:190). A walker whose own square is another one's is "blocked by a villager" on every
+// step; the game skips that square because it is her own, finds the same path again and stands, without a log line, for good
+// (par_NPC.gml:410-481). With both couples in the farmhouse the two spouses share the roommate spots: whoever's spouse came to the spot
+// first never saw the end of the scene (lab fest16, 25.12.2026, 2 of 2). So while it runs our spouse holds her own square and no other
+// villager in the room holds one: she walks through them, as the game lets a blocked villager do in the end. Every frame (MpIntro.gml
+// mp_scene_due_tick): the host's pose may put one on her square while the scene runs. The room start of the morning clears all squares.
+function mp_sleep_walk_free() {
+    if mp_scene_id() != "sleep" { return; }
+    with par_NPC {
+        if self.me.is_spouse() { self.pathfinding_agent.reserve_new_square(self); }
+        else { self.pathfinding_agent.clear_all_reservations(); }
+    }
+}
+
 // A copy she asked for that has not come is asked for again (every sync tick of mp_joiner_day_tick).
 function mp_resync_retry_tick() {
     if global.mp_resync_wait <= 0 { return; }
@@ -736,6 +759,7 @@ function mp_bed_love_on_ask() {
     _p.create_button("misc_local/no", mp_bed_love_reply, [false]);
     _p.create_button("misc_local/yes", mp_bed_love_reply, [true]);
     _p.spawn();
+    mp_popup_arm(_p);
     global.mp_bed_love = { st: "asked", f: mp_mar_fc(), pop: _p };
 }
 

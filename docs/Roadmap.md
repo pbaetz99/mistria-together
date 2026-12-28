@@ -6,15 +6,15 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 | Step | What it is | State |
 |---|---|---|
-| [Now](#now-100-beta151) | 1.0.0-beta15.1 | Out, for testing |
+| [Now](#now-100-beta16) | 1.0.0-beta16 | Out, for testing |
 | [Next](#coming-next-in-testing) | The next beta | Being built, not released |
 | [Then](#before-100) | 1.0.0 | Needs proof on two real PCs |
 | [Later](#after-100-decided) | After 1.0 | Decided, not started |
 | [Maybe](#ideas-not-decided) | Ideas | Not decided |
 
-## Now: 1.0.0-beta15.1
+## Now: 1.0.0-beta16
 
-The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Crafting during a scene no longer closes a game, the mine elevator works for both of you, and mine fights end the same way on both screens.
+The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Mine ladders wait for both of you, heart scenes belong to one player, the stable bell works wherever you are, and two hangs and a crash are fixed.
 
 - Everything it can do: [Features](Features.md)
 - What does not work yet: [Known issues](Known-Issues.md)
@@ -22,11 +22,11 @@ The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/bet
 
 ## Coming next (in testing)
 
-Work on it has just started. It is **not released**, and the list can still change.
+It is **not released**, and the list can still change.
 
-- Items that only the joining player can see on the farm survive the night from Sunday to Monday.
-- A wish on a machine that is already filled goes away at once.
-- A long invite code stays inside its row in *Settings > Co-op*.
+- If you both click *Build* or *Remove* at a building site in the same moment, only one click counts.
+- A crash right after choosing a stable for an animal writes the emergency save.
+- The co-op lobby offers *Continue* also after the host has played the shared farm alone.
 
 ## Before 1.0.0
 
@@ -39,9 +39,9 @@ Apart from small settings, no new features are added until then. Only fixes, tes
 | A test round on two real PCs | About 130 co-op areas count for 1.0. They work in our lab, fully or in part, but none has its final check on real PCs. |
 | Windows as the host | Never tried on a real PC. |
 | The update on Windows | Never tried on a real PC. |
-| A new farm from day 1, for many hours | Only the first three days were played together from a new game. |
-| Late join on a festival day, stands and dance | Joining late once ended on the title screen, cause open. The stands and the dance were not played with two players. |
-| The rest of the second house | Buying it the normal way, moving out. |
+| A new farm from day 1, for many hours | In our lab, the first 17 days were played together from a new game, with beta15. Not done on real PCs. |
+| Late join on a festival day, harvest stand | Joining late once ended on the title screen, cause open; the last 8 tries worked. The stand at the harvest festival was not played with two players. |
+| The rest of the second house | After moving out, the joining player's spouse can stand in a different house on each screen. |
 | More scenes and quests in full | 96 of 374 quests were played in full. |
 
 There may be more betas until all of this is done.
@@ -58,6 +58,10 @@ Decided, but not started. The order can change.
 - A room with a bed for each child, also in the second house.
 - Talks that fit the child's age, and own pictures for each age.
 - Children in village life. As adults they get work and relationships of their own, can move out, and you can visit them.
+
+**Separate mine floors**
+
+- Each of you can be on a different mine floor, for example one on 14 and the other on 21. Until then you share a floor.
 
 **Romance scenes for the two of you**
 

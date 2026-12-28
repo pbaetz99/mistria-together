@@ -32,6 +32,7 @@ function mt_rules_spec() {
         craft_time: { def: true,  hdef: true,  cfg: "craft_time" },             // time passes while cooking and crafting (MpDay.gml); off: no clock moves for either player
         fest:       { def: "competitive", hdef: "competitive", cfg: "fest", opts: ["competitive", "team"] }, // festivals against each other or as a team (AP-20)
         house2:     { def: true,  hdef: true,  cfg: "house2" },                 // the carpenter sells a second house (MpHouse2.gml, AP-34)
+        mine_down:  { def: true,  hdef: true,  cfg: "mine_down" },              // a ladder down in the mine needs both players (MpMine.gml); off: whoever uses it takes both
         kids_grow:  { def: true,  hdef: true,  cfg: "kids_grow" },              // the farm's children grow up, need care, help (MpKidsGrow.gml, AP-41)
     };
 }

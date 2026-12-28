@@ -7,6 +7,7 @@ object_create("obj_mp_pet", object_reserve("par_interactable"), {
         self.mp_pose = undefined;
         self.mp_smp = [];  // her pet's packets as samples (MpPet.gml mp_pet_note)
         self.mp_hold = 0;
+        self.mp_still = false; // it stands: a menu pauses its owner's game (MpPause.gml mp_still_legs)
         self.mp_pet = new Pet();
         self.mp_look = "";
         self.mp_cosmetic = undefined;
@@ -57,13 +58,14 @@ object_create("obj_mp_pet", object_reserve("par_interactable"), {
             if instance_exists(obj_pet) && obj_pet.visible { _x = mp_pet_apart(_x, _y, obj_pet.x, obj_pet.y); }
         }
 
-        var _an = _p.an, _cd = _p.cd, _fp = _p.f;
+        var _an = _p.an, _cd = _p.cd, _fp = _p.f, _mv = false;
         if _p.h == true {
             x = _x; y = _y;
             depth = _owner.depth - 1;
         } else {
             var _pl = mp_npc_sample_play(self.mp_smp, current_time() - MP_PET_PLAYBACK_MS); // a walk between her packets, not a chase of the newest
             _an = _pl.an; _cd = _pl.c; _fp = _pl.ti;
+            _mv = _pl.x != _p.x || _pl.y != _p.y; // still on its way to the newest packet
             x = _pl.x; y = _pl.y;
             if instance_exists(obj_pet) && obj_pet.visible { x = mp_pet_apart(x, y, obj_pet.x, obj_pet.y); }
             depth = get_instance_depth(y);
@@ -87,8 +89,9 @@ object_create("obj_mp_pet", object_reserve("par_interactable"), {
             self.mp_sprites = _sprites;
             self.mp_paint(self.highlighter.highlight_this_frame);
         }
+        self.mp_still = mp_still_legs(self.mp_still, _mv, mp_pause_partner_menu(global.mp_partner));
         if sprite_index != undefined {
-            var _fr = mp_pet_frame(image_index, sprite_get_number(sprite_index), _fp, _p.f, self.mp_hold);
+            var _fr = mp_pet_frame(image_index, sprite_get_number(sprite_index), _fp, _p.f, self.mp_still ? MP_PET_HOLD : self.mp_hold);
             image_speed = _fr.run ? 1 : 0;
             if _fr.set != undefined { image_index = _fr.set; }
         }

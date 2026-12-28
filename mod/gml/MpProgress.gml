@@ -71,7 +71,7 @@ function mp_progress_state() {
 }
 
 function mp_prog_num_new() {
-    return { last: undefined, seq: 0, pend: [], hlast: {}, bsig: "", cut: {} }; // cut: host, joiner session id -> gold of her debits the purse could not cover
+    return { last: undefined, seq: 0, pend: [], hlast: {}, bsig: "", cut: {} }; // cut: host, joiner session id -> gold of her debits the purse could not cover (without a figure)
 }
 
 function mp_prog_copy(_v) {
@@ -166,13 +166,14 @@ global.mp_hearts_migrate = false;
 // (In the function, not a macro: the answer is kept per name by mp_progress_is_personal_fact, so the list is built rarely.)
 
 function mp_prog_personal_rule(_name) {
+    if (mp_prog_fest_fact(_name)) { return true; }
     if (matches(_name, "gold", "essence", "health", "health_percent", "mana", "mana_percent",
                 "stamina", "stamina_percent", "held_item", "slept_last_minute", "date", "date_time",
                 "day_time", "ari_birthday", "ari_name", "is_ari_birthday", "gift_given", "gift_desire",
                 "has_ever_fainted", "location", "year_time", "quest_last_started_at_time", "npc", "building", "is_inside")) { return true; } // location, building, is_inside: where she stands; year_time: the clock, read a frame apart (KERN-19 run 2)
     // npc: no table declares it (t2.meta.toml) and no GML writes it; the engine sets it to the villager of the last T2R.request_conversation,
     // which each machine calls for the villagers near its own player (par_NPC.gml update_talk_status, obj_dragonshrine.gml): lobby join f:npc
-    if (string_copy(_name, 1, 4) == "rjt_" || string_copy(_name, 1, 9) == "mt_given_") { return true; } // mt_given_: items of a watched scene (MpSceneCatchup.gml)
+    if (string_copy(_name, 1, 4) == "rjt_" || string_copy(_name, 1, 9) == "mt_given_") { return true; } // mt_given_: a scene's items she had (MpSceneCatchup.gml)
     // A heard line: the engine writes the conversation's own path when it plays (its "refresh" timer), not through T2R.write. No quest, scene
     // or schedule of the game's tables reads one, so each player hears the villagers for herself (KERN-19 run 4).
     if (string_copy(_name, 1, 14) == "Conversations/") { return true; }
@@ -203,13 +204,23 @@ function mp_prog_personal_rule(_name) {
         || string_ends_with(_name, "_location");
 }
 
+// Whom a player asked to a festival and went with (par_NPC.gml, Festivals.gml, the t2 lines of the harvest dance and the shooting star): each player
+// asks for herself, on every farm. The dance scene reads harvest_festival_dance_partner; the other player's, arriving in the fade before it, gave her
+// the wrong partner. harvest_festival_attended is the festival's own scene, seen by both: shared.
+function mp_prog_fest_fact(_name) {
+    return matches(_name, "harvest_festival_dance_partner", "shooting_star_date_status") || string_ends_with(_name, "_date_partner")
+        || (string_copy(_name, 1, 14) == "shooting_star_" && string_ends_with(_name, "_attended")) || string_copy(_name, 1, 12) == "has_been_to_";
+}
+
 // B1 (docs/PLAN-HOSTSAVE.md): the personal facts that travel in the joiner's figure (section "facts"): what only her own play writes and
 // nothing re-derives. Not here: the derived ones (levels, had_item_*, perks, quest_*_in_progress/_complete: the game rewrites them from her
 // save every morning), schedule and transient facts. The heard lines (Conversations/*) travel in their own section "heard" (MpFarmhand.gml,
 // the generated list mod/fiddle/mt_heard.toml), not here.
 // shortcut: a fixed list; a new personal fact of a game update needs one line here.
 // Names: has_ever_fainted (Patches.gml), quest_last_started_at_time (QuestLog.gml), <size>_animal_festival_name/type (AnimalUtils.gml, sizes
-// small and large), good_gifts_given, has_given_any_hated_gift, gave_<npc>_good_birthday_gift (Npc.gml), <npc>_was_last_spoken_to (t2).
+// small and large), good_gifts_given, has_given_any_hated_gift, gave_<npc>_good_birthday_gift (Npc.gml), <npc>_was_last_spoken_to (t2),
+// shooting_star_<npc>_attended (t2), has_been_to_shooting_star_festival_with_<npc> (Festivals.gml, the brooch at home). Not the other facts of
+// mp_prog_fest_fact: they run out, and their expiry does not travel.
 function mp_prog_kept_fixed() {
     return ["has_ever_fainted", "quest_last_started_at_time", "small_animal_festival_name", "small_animal_festival_type",
             "large_animal_festival_name", "large_animal_festival_type", "good_gifts_given", "has_given_any_hated_gift"];
@@ -224,6 +235,10 @@ function mp_prog_fact_kept(_name) {
         _ok = mt_fh_has("npc", string_copy(_name, 1, string_length(_name) - string_length(_last)));
     } else if (!_ok && string_copy(_name, 1, 5) == "gave_" && string_ends_with(_name, _gift)) {
         _ok = mt_fh_has("npc", string_copy(_name, 6, string_length(_name) - 5 - string_length(_gift)));
+    } else if (!_ok && string_copy(_name, 1, 14) == "shooting_star_" && string_ends_with(_name, "_attended")) {
+        _ok = mt_fh_has("npc", string_copy(_name, 15, string_length(_name) - 23));
+    } else if (!_ok && string_copy(_name, 1, 40) == "has_been_to_shooting_star_festival_with_") {
+        _ok = mt_fh_has("npc", string_delete(_name, 1, 40));
     }
     return _ok && mp_progress_is_personal_fact(_name);
 }
@@ -334,6 +349,9 @@ function mp_prog_on_num_delta(_ev) {
     if (_n == undefined) { return; }
     if (_n.hlast[$ _ev.sid] == undefined && array_length(struct_get_names(_n.hlast)) >= MP_NUM_SESSIONS_MAX) { return; } // hlast goes out with every balance
     var _last = (_n.hlast[$ _ev.sid] == undefined) ? 0 : _n.hlast[$ _ev.sid];
+    // What she owes stands in her figure ("gd", MpOwed.gml): her restart, his Solo play and his saved game keep it. Before her first figure by session.
+    var _en = (_ev.n == "g") ? mt_fhn_entry(global[$ "mp_fhn_peer"] ?? "") : undefined, _short = 0;
+    if (_en != undefined) { _en.gd = (_en[$ "gd"] ?? 0) + (_n.cut[$ _ev.sid] ?? 0); struct_remove(_n.cut, _ev.sid); }
     for (var _i = 0; _i < array_length(_ev.it); _i++) {
         var _it = _ev.it[_i];
         if (!mp_prog_delta_ok(_it, _ev.n)) { // refused, but acknowledged when its number is sound: she then shows the host's balance, not one with it in
@@ -341,12 +359,21 @@ function mp_prog_on_num_delta(_ev) {
             continue;
         }
         if (_it.q <= _last) { continue; }
-        var _owed = _n.cut[$ _ev.sid] ?? 0, _pay = max(0, min(_it.d, _owed));
-        _n.cut[$ _ev.sid] = _owed - _pay + mp_prog_num_host_add(_ev.n, _it.d - _pay);
+        var _owed = (_en != undefined) ? _en.gd : (_n.cut[$ _ev.sid] ?? 0), _pay = max(0, min(_it.d, _owed));
+        var _cut = mp_prog_num_host_add(_ev.n, _it.d - _pay);
+        if (_en != undefined) { _en.gd = _owed - _pay + _cut; } else { _n.cut[$ _ev.sid] = _owed - _pay + _cut; }
+        _short += _cut;
         if (_ev.n == "r") { mt_fhn_renown_in(); } // MpFarmhandNet.gml
         _last = _it.q;
     }
     _n.hlast[$ _ev.sid] = _last;
+    if (_short > 0) { mp_emit_event({ k: "p_nc", sid: _ev.sid, d: _short }); }
+}
+
+// Joiner: both bought before they heard of each other, the purse did not cover hers. She hears that the rest comes off her next earnings.
+function mp_prog_on_num_short(_ev) {
+    if (mp_is_host() || _ev[$ "sid"] != mp_progress_state().sid || !is_real(_ev[$ "d"]) || ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
+    create_notification(ANCHOR.wrap_for_local(mt_tr("purse_short", [string(floor(_ev.d))])));
 }
 
 // The host's session id changes with every start of its game, and its acknowledgements (hlast) start empty. Deltas she still holds
@@ -440,6 +467,27 @@ function mp_letter_purses_cut() {
         if (_kept.count() != _l.items.count()) { _cut[$ _ks[_i]] = _l.items; _l.items = _kept; }
     }
     return _cut;
+}
+
+// The farm's bin sells in the host's night and only his game counts what was shipped (EodMenu.gml items_sold), so the letters with a recipe for a
+// shipped crop come only to him. Their only requirement is the crop: his copy names them, she gets those she has not had. Her own count stays as it
+// is, it feeds the shipping quests both work on (mp_prog_qc_poll).
+function mp_prog_ship_letter(_name) {
+    var _l = is_string(_name) ? LETTERS.get(_name) : undefined;
+    return _l != undefined && _l.requirements[Requirement.ShippedItem] != undefined;
+}
+
+function mp_prog_ship_letters() {
+    var _out = [], _c = ARI.inbox.contents;
+    for (var _i = 0; _i < _c.count(); _i++) { if (mp_prog_ship_letter(_c.get(_i).name)) { array_push(_out, _c.get(_i).name); } }
+    return _out;
+}
+
+function mp_prog_ship_letters_take(_names) {
+    if (!is_array(_names)) { return; } // a host build without it
+    for (var _i = 0; _i < array_length(_names); _i++) {
+        if (mp_prog_ship_letter(_names[_i]) && !ARI.inbox.contains(_names[_i])) { ARI.inbox.push_mail(_names[_i]); }
+    }
 }
 
 function mp_prog_quest_poll() {
@@ -951,6 +999,7 @@ function mp_ql_had(_key, _mark = false) {
 // stage's and the final ones. undefined: no quest or stage of this game, or a personal quest.
 // shortcut: Tiers takes our own tier. The game has Tiers only in festival quests, which are never sent; an extension's quest would need the sender's.
 function mp_ql_of_key(_key) {
+    if (string_copy(_key, 1, 7) == "renown:") { return mp_ql_renown(string_delete(_key, 1, 7)); }
     var _q = string_copy(_key, 1, string_pos(":", _key) - 1), _qd = (_q == "") ? undefined : QUESTS.get(_q);
     if (_qd == undefined || mp_prog_personal_quest(_q)) { return undefined; }
     var _out = [], _last = _qd.tasks.count() - 1;
@@ -958,12 +1007,40 @@ function mp_ql_of_key(_key) {
         if (_key != mp_ql_key(_q, _i == _last ? "d" : _i)) { continue; }
         mp_ql_collect(_qd.tasks.get(_i).reward_list, _out);
         if (_i == _last) { mp_ql_collect(_qd.reward_list, _out); }
-        return _out;
+        return array_concat(_out, mp_ql_talk(_key));
     }
     return undefined;
 }
 
+// Items the hand-in talk itself gives (T2r.gml process_t2_action): it runs only at the one who turns in, so they go along for the other.
+// shortcut: the game's only such talk (both builds, t2/Cutscenes); a game update that adds one needs a line here.
+function mp_ql_talk(_key) {
+    if (_key != "replenishing_mistrias_food_reserves_1:d") { return []; }
+    var _it = new LiveItem(string_to_item_id("seed_turnip"));
+    return [{ it: _it.serialize(), n: 10 }];
+}
+
+// The reward of a town rank level comes once for the farm, into the host's chest (MpWorldRolls.gml mt_wr_set_renown). What is bound to a player (the
+// stamina potion, a cosmetic) he cannot hand over, so the other gets one too, as a quest reward with the key "renown:<level>". _level: text, at her from
+// the network. The host takes no such claim (undefined): only his own game raises the farm's rank.
+function mp_ql_renown(_level) {
+    if (mt_role() == "host" || _level == "" || string_digits(_level) != _level || real(_level) >= RENOWN.rewards.count()) { return undefined; }
+    return mp_ql_renown_bound(real(_level));
+}
+
+// Not what pays gold, though it is bound too: the purse (user decision 27.12.2026) and the golden box of levels 96 and 98 (coins, AriFsm.gml:2520-2560).
+// The gold goes into the one purse of the farm, so a second one would pay the farm twice.
+function mp_ql_renown_bound(_level) {
+    var _out = [], _list = consume_reward(RENOWN.rewards.get(_level));
+    for (var _i = 0; _i < _list.count(); _i++) {
+        var _it = _list.get(_i);
+        if (_it.prototype.soulbind != undefined && !matches(_it.item_id, ItemId.Purse, ItemId.TreasureBoxGold)) { array_push(_out, { it: _it.serialize(), n: 1 }); }
+    }
+    return _out;
+}
+
 function mp_ql_send(_key, _its) {
+    _its = array_concat(_its, mp_ql_talk(_key));
     var _n = mt_owed_add(_key, _its); // MpOwed.gml, the host's only, also in Solo
     if (mt_role() == "off" || (array_length(_its) == 0 && _n == undefined)) { return; }
     mp_ql_had(_key, true);
@@ -1001,7 +1078,7 @@ function mp_prog_on_quest_loot(_ev) {
     if (_had) { mp_probe("ql_dup"); }
     else {
         mp_ql_had(_key, true);
-        if (mp_ql_give(_its) > 0) { mp_ql_notice(string(_ev[$ "from"] ?? "")); }
+        if (mp_ql_give(_its) > 0) { mp_ql_notice(string(_ev[$ "from"] ?? ""), _key); }
         var _an = mt_owed_add(_key, _its, true); // the host: hers gets its number, she hears it
         if (_an != undefined) { mp_emit_event({ k: "p_ql", key: _key, from: string(ARI.name), its: [], n: _an }); }
     }
@@ -1026,6 +1103,18 @@ function mp_ql_clean(_its) {
     return _out;
 }
 
+// A cosmetic (also an animal's) this player has unlocked or has in the bag. Not the game's ari_has_cosmetic_anywhere or purchasable(): they search every
+// chest and the ground of every place too, where the partner's lies, and she would never get hers.
+function mp_ql_has_clothes(_li) {
+    var _a = _li[$ "animal_cosmetic"];
+    if (_li.cosmetic == undefined && _a == undefined) { return false; }
+    for (var _i = 0; _i < ARI.inventory.size(); _i++) {
+        var _it = ARI.inventory.slot(_i).item;
+        if (_it != undefined && _it.partial_eq(_li)) { return true; }
+    }
+    return (_a == undefined) ? ARI.cosmetic_unlocks.contains(_li.cosmetic) : ARI.animal_cosmetic_unlocks[_a.animal].contains(_a.cosmetic);
+}
+
 // Give the items of a turn-in. _copy: inside a world copy, what a full bag cannot take goes onto the new ground (mp_copy_lay). Returns how many entries
 // she got.
 function mp_ql_give(_its, _copy = false) {
@@ -1034,11 +1123,11 @@ function mp_ql_give(_its, _copy = false) {
     for (var _i = 0; _i < array_length(_its); _i++) {
         try {
             var _e = _its[_i], _n = _e.n, _li = deserialize_live_item(_e.it);
-            if (_li.cosmetic != undefined && ari_has_cosmetic_anywhere(_li.cosmetic)) { continue; } // as the game does for the turner
-            // A recipe she knows or an animal/pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward. For a scroll
+            if (mp_ql_has_clothes(_li)) { continue; }
+            // A recipe she knows or a pet/skin/song unlock she already has (perhaps shared, MpUnlocks.gml) is no second reward. For a scroll
             // not purchasable(): that also says no for one she only saw, the partner's (recipes_created, obj_item.gml:66).
             if (_li.prototype.use == ItemUse.LearnRecipe && _li[$ "inner_item"] != undefined) { if (ARI.recipe_unlocks[_li.inner_item]) { continue; } }
-            else if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockAnimalCosmetic, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
+            else if (matches(_li.prototype.use, ItemUse.LearnRecipe, ItemUse.UnlockPetCosmetic, ItemUse.UnlockPetSkin, ItemUse.UnlockSong)
                 && !_li.purchasable()) { continue; }
             var _fit = _copy ? min(_n, ARI.inventory.room_for_item(_li)) : _n;
             if (_fit > 0) {
@@ -1058,9 +1147,9 @@ function mp_ql_give(_its, _copy = false) {
     return _got;
 }
 
-function mp_ql_notice(_from) {
+function mp_ql_notice(_from, _key) {
     if (ANCHOR.get_menu(Menu.InfoToasts) == undefined) { return; }
-    create_notification(ANCHOR.wrap_for_local(mt_tr("quest_loot", [_from])));
+    create_notification(ANCHOR.wrap_for_local(mt_tr(string_copy(_key, 1, 7) == "renown:" ? "rank_loot" : "quest_loot", [_from])));
     global.mp_ql_toast_t = get_timer();
 }
 
@@ -1164,7 +1253,8 @@ function mp_prog_museum_poll() {
 }
 
 function mp_prog_on_museum(_ev) {
-    if (MUSEUM_PROGRESS[_ev.i] != true) {
+    var _had = (MUSEUM_PROGRESS[_ev.i] == true);
+    if (!_had) {
         register_item_to_museum(_ev.i);
         // a set the partner completed pays us too (MpMuseum.gml); a replayed event finds the piece registered and pays nothing
         try {
@@ -1172,7 +1262,7 @@ function mp_prog_on_museum(_ev) {
                 create_notification(ANCHOR.wrap_for_local(mt_tr("museum_loot", [string(_ev[$ "from"] ?? "")])));
             }
         } catch (_eg) { mp_prog_err("museum_loot", _eg); }
-    }
+    } else if (!mp_is_host()) { mp_museum_both(_ev.i); }
     // An open donation basket took its limits when it opened (MuseumDonationMenu.gml:2-8); donating the item
     // from it again would pay the set reward twice. Block it there and hand it back. Recipe menus also limit.
     var _m = ANCHOR.get_menu(Menu.Storage);
@@ -1181,8 +1271,10 @@ function mp_prog_on_museum(_ev) {
         var _n = _m.left.item_id_quantity(_ev.i);
         if (_n > 0) { _m.left.remove(_ev.i, _n); ARI.give_item(_ev.i, _n, false, false); }
     }
+    // The host had it already: maybe his own donation of this moment, which his look (mp_prog_museum_poll) has not told her yet. Marked here it
+    // never would, and her piece and her renown would not come back (mp_museum_both at hers). A piece he has told her of is marked already.
     var _st = mp_progress_state();
-    if (_st.museum != undefined) { _st.museum[_ev.i] = true; }
+    if (_st.museum != undefined && !(_had && mp_is_host())) { _st.museum[_ev.i] = true; }
 }
 
 // Seal offerings only grow (obj_seal_tablet.gml:79). Each side sends what it added since its baseline and
@@ -1697,7 +1789,7 @@ function mp_prog_on_fact(_st, _nm, _v) {
     if (string_copy(_nm, 1, 14) == "cutscene_seen_" && (mt_is_number(_v) ? _v != 0 : _v == true)) {
         var _sc = string_delete(_nm, 1, 14);
         // live; a world copy, which adopts the host's whole history at every join, asks her notes (mp_scene_drops_settle)
-        if (mp_adopt_scene(_sc) == true && T2R.read("mt_given_" + _sc) != true) { mp_scene_give_drops(_sc); }
+        if (mp_adopt_scene(_sc, true) == true && T2R.read("mt_given_" + _sc) != true) { mp_scene_give_drops(_sc); }
     }
     // She proposed (AriUtils.gml:624): only the host wakes up into the wedding (AriUtils.gml:85), so it takes a date.
     if (mp_is_host() && string_ends_with(_nm, "_status") && is_string(_v) && _v == "fiance") {
@@ -2183,6 +2275,8 @@ function mp_progress_snapshot_build(_snap) {
         for (var _s = 0; _s < Seal.LEN; _s++) { array_push(_seals, SEAL_INVENTORIES[_s].serialize()); }
         var _npcs = [];
         for (var _n = 0; _n < NpcId.LEN; _n++) { array_push(_npcs, mp_prog_npc_data(_n)); }
+        var _mail = undefined; // on its own: an error in it (a letter the game no longer knows) costs her the letters, not the whole part
+        try { _mail = mp_prog_ship_letters(); } catch (_em) { mp_prog_err("snapshot_mail", _em); }
         _snap.progress = {
             ver:     1,
             gold:    ARI.gold - mp_prog_gold_debt(),
@@ -2196,6 +2290,7 @@ function mp_progress_snapshot_build(_snap) {
             seals:   _seals,
             ftrap:   { r: FISH_TRAP_RARITY ?? "", t: FISH_TRAP_TIMESTAMP ?? -1 },
             boxes:   mp_collect_turn_in_boxes(),
+            mail:    _mail, // undefined: she takes none, as from a host build without it (mp_prog_ship_letters_take)
             qleft:   mp_prog_qc_left_all(),
             npcs:    _npcs,
             unl:     mp_unl_snapshot(), // MpUnlocks.gml, undefined while the switch is off
@@ -2298,6 +2393,8 @@ function mp_progress_snapshot_apply(_snap) {
     var _unl = undefined;
     try { _unl = mp_unl_snapshot_apply(_p[$ "unl"]); } catch (_e7) { mp_prog_err("snap_unl", _e7); }
 
+    try { mp_prog_ship_letters_take(_p[$ "mail"]); } catch (_e8) { mp_prog_err("snap_mail", _e8); }
+
     // rebuild baselines so nothing adopted here is echoed back. Museum baseline = host list only,
     // so donations the joiner already had are sent to the host on the next poll (union).
     global.__buildings = undefined;
@@ -2341,6 +2438,7 @@ function mp_progress_apply_event(_ev) {
     try {
         if      (_k == "p_nd")  { mp_prog_on_num_delta(_ev); }
         else if (_k == "p_nb")  { mp_prog_on_num_balance(_ev); }
+        else if (_k == "p_nc")  { mp_prog_on_num_short(_ev); }
         else if (_k == "p_qs")  { if (mp_prog_on_quest_start(_ev) == true) { mp_prog_quest_toast("quest_partner_start", _ev.q); } }
         else if (_k == "p_qg")  { if (mp_prog_on_quest_stage(_ev) == true) { mp_prog_quest_toast("quest_partner_step", _ev.q); } }
         else if (_k == "p_qd")  { if (mp_prog_on_quest_done(_ev) == true) { mp_prog_quest_toast("quest_partner_done", _ev.q); } }

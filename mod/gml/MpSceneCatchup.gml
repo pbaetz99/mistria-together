@@ -27,7 +27,6 @@ function mp_scene_catchup_note(_sc) {
 }
 
 function mp_scene_mark_played(_sc) {
-    if global.mp_scene[$ "watching"] == true { show_debug_message("[scene] watched " + string(_sc) + ": stays the partner's, not marked here"); return undefined; }
     var _r = self.__mp_mark_played(_sc);
     try {
         if mt_role() != "off" && global.mp_scene[$ "replay"] != _sc && mp_scene_catchup_room(_sc) != undefined {
@@ -37,29 +36,15 @@ function mp_scene_mark_played(_sc) {
     return _r;
 }
 
-// The partner's friendship heart scene we watch (own hearts, she started it): her hearts and her history, items for both (MpWorld.gml).
-function mp_scene_watching(_sc) {
-    var _st = global.mp_scene;
-    return _st.both && _st.own == false && mp_hearts_own() && mp_scene_friend_heart(_sc);
-}
-
-function mp_scene_hearts_now() {
-    var _hp = array_create(NpcId.LEN, 0);
-    for (var _i = 0; _i < NpcId.LEN; _i++) { _hp[_i] = NPCS[_i].heart_points; }
-    return _hp;
-}
-
 // The game's clean_up_scene (Mist.gml:603) with give_both: it reads given_items from CUTSCENES itself (Mist.gml:710), not from the
-// running copy, so an item list she had already is emptied for this one call and put back. A watched scene is not marked played here
-// (mp_scene_mark_played), its items are noted as hers (mt_given_<scene>) and our hearts go back to their value at its start.
+// running copy, so an item list she had already is emptied for this one call and put back (mt_given_<scene>: up to Beta 15 she
+// got a friendship heart scene's items while watching the partner's).
 // Its ground rewards (drop_items, the heart crystals) go into her bag: each game's copy laid one on the shared ground and one player took
 // both (lab scenes18 22.12.2026). What the script dropped already (Std.gml drop_item, it sets mist_id) goes with them.
 function mp_scene_clean_up() {
-    var _st = global.mp_scene;
     var _sc = self.active_cutscene.id;
-    var _c = CUTSCENES.get(_sc), _keep = undefined, _watch = false, _drops = undefined, _had = false;
+    var _c = CUTSCENES.get(_sc), _keep = undefined, _drops = undefined, _had = false;
     try {
-        _watch = mp_scene_watching(_sc);
         _had = mp_scene_give_withheld(_c, self.scene_history.contains(_sc), T2R.read("mt_given_" + _sc) == true);
         if mt_role() != "off" && array_length(_c[$ "drop_items"] ?? []) > 0 {
             _drops = _c.drop_items;
@@ -73,18 +58,15 @@ function mp_scene_clean_up() {
         } else if mt_role() == "join" && (_c[$ "when_sleeping"] == true || _c[$ "ends_day"] == true) && array_length(_c.given_items) > 0 {
             _keep = _c.given_items;
             _c.given_items = mp_scene_gift_bed(_keep);
-        } else if _watch && !_c.can_repeat && array_length(_c.given_items) > 0 { T2R.write("mt_given_" + _sc, true); }
+        }
     } catch (_e) { mp_prog_err("scene_give", _e); }
-    _st.watching = _watch;
     var _err = undefined;
     try { self.__mp_clean_up(); } catch (_e) { _err = _e; }
-    _st.watching = false;
     if _keep != undefined { _c.given_items = _keep; }
     if _drops != undefined {
         _c.drop_items = _drops;
         try { if !_had { mp_scene_give_drops(_sc); } } catch (_e) { mp_prog_err("scene_drops", _e); }
     }
-    if _watch { try { _st.watched = { sc: _sc, d: mp_w_today() }; mp_scene_watch_end(); } catch (_e) { mp_prog_err("scene_watch", _e); } }
     var _j = (array_length(_c.given_items) > 0 || _drops != undefined) ? mt_fhn_join() : undefined;
     if _j != undefined { _j.all = true; } // gift and "seen" are two sections of her figure: they go to the host together (MpFarmhandNet.gml)
     if _err != undefined { throw _err; }
@@ -150,16 +132,6 @@ function mp_scene_gift_bed(_its) {
     return _left;
 }
 
-// Our hearts back to their value at the start of her scene (T2 heart points ran in both games, T2r.gml:1034-1039): hers alone.
-function mp_scene_watch_end() {
-    var _hp = global.mp_scene.watch;
-    global.mp_scene.watch = undefined;
-    if !is_array(_hp) { return; }
-    for (var _i = 0; _i < NpcId.LEN; _i++) {
-        if NPCS[_i].heart_points != _hp[_i] { NPCS[_i].heart_points = _hp[_i]; NPCS[_i].report_hearts(); }
-    }
-}
-
 function mp_scene_catchup_active() {
     return global.mp_scene[$ "replay"] != undefined;
 }
@@ -199,8 +171,8 @@ function mp_scene_catchup_start(_sc) {
 // the second player's only trigger (labs 22.12.2026: quest done, scene not seen). Her own copy is owed: due in its room (MpIntro.gml) once
 // her own hearts reach it, from the day after the quest was completed (its time is in the save), the lower scenes of that villager first.
 // Read from the book and her history, so it also mends older saves. The quest is over: no second reward, and items had while watching
-// are not given again (mp_scene_give_withheld). The private 8-heart
-// scenes too (mp_scene_owed_free). Not in it, having no quest: march_eight_hearts (its own trigger on the farm), 10 hearts (the ring).
+// up to Beta 15 are not given again (mp_scene_give_withheld). The 8-heart scenes only while free (mp_scene_owed_free).
+// Not in it, having no quest: march_eight_hearts (its own trigger on the farm), 10 hearts (the ring).
 global.mp_scene_owed = undefined; // the table { sc, npc, h, q, loc }, read once from the quests
 
 function mp_scene_owed_rows() {

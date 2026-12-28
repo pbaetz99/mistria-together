@@ -194,8 +194,8 @@ function mp_presence_on_bye(_ev) {
 }
 
 // Something (menu, scene, mine, sleep, another popup) is in the way of a window of ours.
-function mp_presence_blocked() {
-    return mp_world_is_busy() || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined;
+function mp_presence_blocked(_mine_ok = false) {
+    return mp_world_is_busy(_mine_ok) || mp_scene_id() != "" || global.mp_bed_wait != undefined || ANCHOR.get_menu(Menu.Popup) != undefined;
 }
 
 // Guest: the host closed the farm. Waits until nothing else is in the way.
@@ -234,6 +234,34 @@ function mp_presence_popup(_title, _body, _l, _lcb, _largs, _r, _rcb, _rargs) {
     }
     _p.spawn();
     return _p;
+}
+
+#macro MP_POPUP_ARM_US 500000   // the right button of a window nobody asked for takes nothing until E and the mouse rested this long
+
+// For a window that comes up mid-play: its right button sits on Interact and the game takes that press from the first frame on, so an E
+// meant for the ladder went "Go there" (lab 12, 27.12.2026: 10 of 10). Locked until E and the mouse were left alone for a moment; until then
+// E / A, the left mouse button (her tool) and Back (B jumps on a gamepad) are swallowed too: left to the game they are a click beside the window
+// (Anchor.gml take_tap), the left button or a close, and each is an unread No. Call it after spawn(): nodes think newest first, so ours sees the press before all others.
+// _own: the window locks its button itself (MpInvite.gml, MpDiag.gml), the keys are only swallowed.
+function mp_popup_arm(_p, _own = false) {
+    var _yes = _own ? undefined : _p.buttons.last();
+    if (_yes != undefined) { _yes.lock(); }
+    ANCHOR.positional(_p.canvas).set_think_callback(mp_popup_arm_think, [_p, _yes, { at: get_timer() + MP_POPUP_ARM_US, done: false }]);
+}
+
+function mp_popup_arm_think(_p, _yes, _st) {
+    if (_st.done) { return; }
+    var _now = get_timer();
+    // canvas locked: closing, or another window on top; an unlock would open the button under it (Node.gml set_unlocked)
+    if (!_p.canvas.is_unlocked() || INPUT.check(InputId.Interact) || INPUT.pressed(InputId.Interact) || INPUT.check(InputId.LeftMouse) || INPUT.pressed(InputId.LeftMouse)) {
+        _st.at = _now + MP_POPUP_ARM_US;
+    }
+    if (_now < _st.at) { // each lasts for this frame (Input.gml begin_frame)
+        INPUT.override_input(InputId.Interact); INPUT.override_input(InputId.LeftMouse); INPUT.override_input(InputId.MenuBack);
+        return;
+    }
+    _st.done = true;
+    if (_yes != undefined) { _yes.unlock(); }
 }
 
 // The game's own way to the title (SettingsMenu.gml:1183-1196).
@@ -447,6 +475,8 @@ function mp_indicator_kind() {
     // a scene waits for the partner (MpSceneTp.gml), also while she is away; the red and gold connection states stay
     if (_s.err == undefined && !_s.lost && is_struct(_w) && is_string(_w[$ "ind"]) && _w.ind != "") { return _w.ind; }
     if (_s.cur == 1) {
+        var _m = global[$ "mt_mine"]; // a ladder down in the mine waits for one of us (MpMine.gml mt_mine_down_tick)
+        if (is_struct(_m) && is_string(_m[$ "ind"]) && _m.ind != "") { return _m.ind; }
         var _p = global[$ "mp_partner"];
         // In bed waiting, or already on the end-of-day screen (passed out, or sent home from the clinic): she waits for us.
         if (is_struct(_p) && (_p[$ "zw"] == true || _p[$ "zz"] == true)) { return "bed"; }
@@ -628,7 +658,7 @@ function mp_update_ready_popup(_u, _seq, _title) {
     var _rt = __mt_runtime();
     var _t = mp_update_ready_text(_u[$ "version"], _title);
     if (_title) {
-        mp_presence_popup(_t.title, _t.body, _t.left, undefined, undefined, _t.right, mp_update_now, []);
+        mp_popup_arm(mp_presence_popup(_t.title, _t.body, _t.left, undefined, undefined, _t.right, mp_update_now, []));
     } else {
         var _p = popup_creator(ANCHOR.wrap_for_local(_t.title), ANCHOR.wrap_for_local(_t.body));
         _p.create_button(ANCHOR.wrap_for_local(_t.left));

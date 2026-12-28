@@ -6,9 +6,9 @@
 
 # Playing together
 
-For the 1.0 beta (1.0.0-beta15.1). New here? [Install](Installation.md) it on both PCs first.
+For the 1.0 beta (1.0.0-beta16). New here? [Install](Installation.md) it on both PCs first.
 
-On this page: [Host and joining player](#host-and-joining-player) · [Start a session](#start-a-session) · [Invite over Steam](#invite-over-steam) · [Join with a code](#join-with-a-code) · [Join by address](#join-by-address-home-network-or-vpn) · [Keys](#keys) · [Sleeping](#sleeping-and-waking-up) · [Story scenes](#story-scenes) · [Lost connection](#when-the-connection-drops) · [Closing the farm](#closing-the-farm)
+On this page: [Host and joining player](#host-and-joining-player) · [Start a session](#start-a-session) · [Invite over Steam](#invite-over-steam) · [Join with a code](#join-with-a-code) · [Join by address](#join-by-address-home-network-or-vpn) · [Keys](#keys) · [Sleeping](#sleeping-and-waking-up) · [Story scenes](#story-scenes) · [In the mines](#in-the-mines) · [Lost connection](#when-the-connection-drops) · [Closing the farm](#closing-the-farm)
 
 ## Host and joining player
 
@@ -28,7 +28,7 @@ Everything starts with the **Co-op** button on the title screen.
 2. **Joining player:** accept the Steam invitation, or *Co-op* > *Join a farm*, which may ask for the host's invite code.
 3. **Joining player:** press *I'm ready* in the lobby. If the host changes a rule after that, a note appears; look at *Rules* and press *I'm ready* again.
 4. **Host:** press *Start game* and choose:
-   - **Continue** loads your co-op farm. If you host several, you pick one.
+   - **Continue** loads your co-op farm. If you host several, you pick one. It can be missing after you played the farm alone; use *Load Game* then.
    - **New Game** starts a new shared farm. The host picks the farm name.
    - **Load Game** picks a save.
 5. The joining player's game follows by itself. The first time on a farm it opens character creation; later your character comes from the host's save.
@@ -110,7 +110,7 @@ A small sign in the corner shows how your partner is doing, for example "Reconne
 | **Interact** on your partner | With empty hands *Ask Out*; with an engagement ring, propose. |
 | **Q** or the top gamepad button, on the map | Opens the list of places. |
 
-Opening the journal or the Esc menu stops the clock for both. The other player can still walk around. The host can change this to "only the host's menu".
+Opening the journal or the Esc menu stops the clock for both. So does a chest, a shop or a talk of the host. Villagers and animals stand still on both screens; the other player can still walk around. The host can change this to *Only the host's menu*.
 
 ## Sleeping and waking up
 
@@ -124,14 +124,25 @@ Opening the journal or the Esc menu stops the clock for both. The other player c
 ## Story scenes
 
 - **Shared scenes wait for both.** You see "Waiting for … to arrive...". You are not held: walk on, or wait.
-- Your partner gets an offer: **Go there** or **Later**.
+- Your partner gets an offer: **Go there** or **Later**. It also leads to the seal rooms in the mines, but not while you carry an animal; then you only see the message.
 - **Play alone** starts the scene without your partner. Your partner will not see it.
 - **At a question** in a scene, the player who started it answers. The other sees "… is choosing...".
-- **Friendship heart scenes** (2, 4 and 6 hearts) can be watched together. Your own copy of a scene you only watched comes on a later day, when your own hearts are high enough.
-- **Private scenes** (8 and 10 hearts, dates, a wedding or birth with a villager) belong to one player. For some of them the other sees "… is in a scene of their own."
+- **Heart scenes** belong to one player. You see your own, once, when your own hearts are high enough. Your partner does not watch and can keep playing. Only on a farm with [shared hearts](Settings.md#farm-rules) do you see the friendship scenes together.
+- **Other private scenes** (dates, a wedding or birth with a villager) belong to one player too. For some of them the other sees "… is in a scene of their own."
 - **Your own wedding** plays on both screens.
 
 The host can change waiting, the trip offer and *Play alone* in the [farm rules](Settings.md#farm-rules).
+
+## In the mines
+
+- You share the same floor, rocks and monsters.
+- **A ladder down needs both of you.** Use it, and your partner sees "… wants to go down." You go down together once your partner has used a ladder too. Walk away from the ladder to change your mind.
+- If your partner is on another floor, asleep or not connected, you do not wait.
+- **The elevator** takes both of you as soon as one of you picks a floor.
+- Going up and out of the mines moves only the player who does it.
+- **A menu does not protect your partner.** If you open one, monsters still move for the player without a menu.
+
+The host can switch the waiting off: [Mine ladders wait for both players](Settings.md#farm-rules).
 
 ## When the connection drops
 

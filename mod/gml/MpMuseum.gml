@@ -43,3 +43,30 @@ function mp_museum_grant(_item) {
     }
     return _got;
 }
+
+// Joiner: both donated the same new piece before they heard of each other. The host's counts; hers comes back and its renown goes. Her list of the day
+// tells that she donated it herself (only the game's own donation writes it, Museum.gml). A set reward stays, each player has it once.
+// shortcut: once her night has paid the list out nothing is taken back.
+function mp_museum_both(_item, _copy = false) {
+    var _pe = ARI.pending_renown_entries;
+    for (var _i = _pe.count() - 1; _i >= 0; _i--) {
+        var _e = _pe.get(_i);
+        if (_e.type != RenownEntryType.MuseumDonation || _e.item_id != _item) { continue; }
+        _pe.remove(_i);
+        if (_copy) { mp_chest_give(_item, 1, true); } else { ARI.give_item(_item, 1, false, false); }
+        show_debug_message("[MT] museum: both donated " + item_id_to_string(_item) + ", the host's counts, hers is back");
+        return;
+    }
+}
+
+// The same after a cut (mp_owed_copy, on the new ground): the copy has a piece whose donation by her he had not heard of, so it is his.
+// A piece of hers the copy has not got is still on its way to him in her list. The copy set his list as her base (mp_progress_snapshot_apply), so her
+// look would tell it a second time, and a second copy close behind, with the piece from her first word, would take that for his own donation.
+function mp_museum_copy(_snap) {
+    var _q = global.mp_ev_queue, _m = _snap.progress.museum, _base = mp_progress_state().museum;
+    for (var _i = 0; _i < array_length(_q); _i++) {
+        if (_q[_i].k != "p_mu" || _q[_i].s <= _snap.joiner_ack) { continue; }
+        if (array_contains(_m, _q[_i].i)) { mp_museum_both(_q[_i].i, true); }
+        else if (_base != undefined) { _base[_q[_i].i] = true; }
+    }
+}

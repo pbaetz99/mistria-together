@@ -53,9 +53,24 @@ function mt_h2_decor_fill(_wp, _fl, _key) {
 
 // ---- the carpenter ----
 
-// The blueprint is for sale: the host's rule is on (an older farm without it: on) and the farm has no house, no site and she carries
-// no blueprint yet (_have: how many).
-function mt_h2_offer(_rule, _built, _site, _have) { return _rule != false && !_built && !_site && _have <= 0; }
+// The blueprint is for sale: the host's rule is on (an older farm without it: on) and the farm has no house, no site and neither
+// player carries a blueprint yet (_have: how many we carry; _theirs: the other player's mark, mt_h2_bp_step).
+function mt_h2_offer(_rule, _built, _site, _have, _theirs) { return _rule != false && !_built && !_site && _have <= 0 && _theirs != 1; }
+
+// World facts "mt_h2_bp_h" / "mt_h2_bp_j" (1, else 0 or none): the host / the joiner carries the blueprint. The carpenter looked only
+// into the bag in front of him, so both could buy one and build two houses (lab fest16, find 4). Each side writes only its own mark
+// from its own bag, on a change; it travels like any fact. A blueprint already bought stays in its bag and can be built.
+// shortcut: bags only; a blueprint put into a chest is not counted, and building is not refused while a house stands.
+function mt_h2_bp_key(_join) { return _join ? "mt_h2_bp_j" : "mt_h2_bp_h"; }
+
+function mt_h2_bp_step() {
+    var _item = try_string_to_item_id(MT_H2_ITEM), _join = (mt_role() == "join");
+    // Before this session's copy of the host's world her bag and facts are her save's (mp_world_adopted is true from the load on for a
+    // returning joiner), and the bag stays her save's while the host has not told who she is (mp_fh_retry, MpFarmhand.gml mt_fh_snapshot_apply).
+    if (_item == undefined || (_join && (global[$ "mp_copy_in"] != true || global[$ "mp_fh_retry"] != undefined))) { return; }
+    var _k = mt_h2_bp_key(_join), _v = (ARI.inventory.item_id_quantity(_item) > 0) ? 1 : 0;
+    if (((T2R.read(_k) == 1) ? 1 : 0) != _v) { T2R.write(_k, _v); }
+}
 
 // Puts _item into the store category whose icon is _icon (Stores.gml create_store_stock: { icon, items }), when _offer.
 function mt_h2_store_add(_cats, _icon, _item, _offer) {
@@ -99,7 +114,7 @@ function mt_h2_store(_stock, _store) {
     if (_store != Store.Carpenter || mt_h2_loc() == undefined) { return _stock; }
     var _item = try_string_to_item_id(MT_H2_ITEM);
     if (_item == undefined) { return _stock; }
-    var _offer = mt_h2_offer(mt_rule("house2"), mt_h2_built(), mt_h2_site(), ARI.inventory.item_id_quantity(_item));
+    var _offer = mt_h2_offer(mt_rule("house2"), mt_h2_built(), mt_h2_site(), ARI.inventory.item_id_quantity(_item), T2R.read(mt_h2_bp_key(mt_role() != "join")));
     var _cats = [];
     for (var _i = 0; _i < _stock.count(); _i++) { array_push(_cats, _stock.get(_i)); }
     mt_h2_store_add(_cats, spr_ui_store_category_icon_buildings, new LiveItem(_item), _offer);
@@ -217,6 +232,7 @@ function mt_h2_frame() {
         mt_h2_cradles_step();
         mt_h2_wake_step();
         mt_h2_spot_step();
+        mt_h2_bp_step();
     }
     if (CURRENT_LOCATION_ID != LocationId.Farm) { return; }
     var _doors = [];
@@ -308,10 +324,14 @@ function mt_h2_ask() {
     }
     var _fam = ARI.spouse() != undefined || array_length(ARI.children) > 0, _c = mt_h2_choices(_fam);
     var _mc = new MultipleChoicePopup(ANCHOR.wrap_for_local(mt_str("h2_out_title")), undefined);
+    var _w = 97; // the game's width of these buttons (anchor_utils.gml MultipleChoicePopup), too narrow for "Family comes along"; the popup has 180
     for (var _i = 0; _i < array_length(_c); _i++) {
-        _mc.option(ANCHOR.wrap_for_local(mt_str(_c[_i] == 1 ? "h2_out_stay" : (_fam ? "h2_out_along" : "h2_out_go"))), mt_h2_move, [_c[_i]]);
+        var _t = mt_str(_c[_i] == 1 ? "h2_out_stay" : (_fam ? "h2_out_along" : "h2_out_go"));
+        _w = max(_w, ANCHOR.width_for_text_container(_t, 18)); // the padding of the game's own buttons (PopupMenu.gml create_button)
+        _mc.option(ANCHOR.wrap_for_local(_t), mt_h2_move, [_c[_i]]);
     }
     _mc.option("misc_local/close", function() {});
+    for (var _j = 0; _j < _mc.buttons.count(); _j++) { _mc.buttons.get(_j).set_width(_w); }
 }
 
 // Interaction labels (MpMenu.gml mt_local_missing): undefined for any other key.

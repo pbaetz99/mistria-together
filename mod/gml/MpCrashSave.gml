@@ -19,8 +19,40 @@ function mp_emergency_blocker() {
     if (ANCHOR.get_menu(Menu.Customization) != undefined) { return "character creator"; }
     if (TAXI.is_traveling() || MIST.is_running()) { return "scene or script running"; }
     if (mp_world_inbound()) { return "world copy being applied"; }
-    if (mp_world_fade_blocked()) { return "fade or scene start"; }
+    if (mp_world_fade_blocked() && !mp_emergency_choice_whole()) { return "fade or scene start"; }
     return "";
+}
+
+// The stable choice fades back into the room it came from (FarmBuildingSelectionMenu.gml:99) and runs what it ends with while the screen is still
+// dark. A crash there wrote no save and the host's day was gone (lab gaps16, 25.12.2026, three of eight). That fade is no scene and no load, the
+// room stands (travel, a scene, a load and a world copy are asked before this). true while nothing is half done: no adoption with a stable chosen
+// (it pays before it places the animal, AdoptionMenu.gml:175-189) and the animal of the journal or the daycare stands in as many places as it
+// should. A move takes it out of its stable before it places it (AnimalMenu.gml:411), a return from daycare places it before it takes it off the
+// daycare list (DaycareMenu.gml:134), and what the partner did to it while we chose comes on top: fetched by her into one stable and placed by us
+// in another it stands in two stalls with one stable in its own field (review 25.12.2026: saved twice, Stable.gml:647 writes every stall).
+function mp_emergency_choice_whole() {
+    var _sel = ANCHOR.get_menu(Menu.FarmBuildingSelection);
+    if (_sel == undefined || global.mp_scene.go != undefined) { return false; }
+    if (_sel.output_building_idx == undefined) { return true; } // Back: nobody acts on it
+    if (ANCHOR.get_menu(Menu.Adoption) != undefined) { return false; }
+    var _am = ANCHOR.get_menu(Menu.Animal);
+    var _an = (_am != undefined) ? _am[$ "selected_animal"] : ((ANCHOR.get_menu(Menu.Daycare) != undefined) ? _sel.end_callback_args[0] : undefined);
+    if (_an == undefined) { return true; }
+    // Ours as of the last look at the stables; her sale takes it off that list (mp_prog_on_animal_gone). One she sold has no place and the move
+    // threw at its first line (AnimalMenu.gml:405): whole. Before the first look and without a session (no look runs) it counts as ours.
+    var _seen = mp_progress_state().animals;
+    var _ours = !mp_is_host() || _seen == undefined || _seen[$ string(_an.idx)] != undefined;
+    return mp_emergency_homes(_an) == (_ours ? 1 : 0);
+}
+
+// In how many places the animal stands: every stall of every stable, and the daycare.
+function mp_emergency_homes(_an) {
+    var _n = _an.in_daycare() ? 1 : 0, _bs = mp_prog_stalls();
+    for (var _i = 0; _i < array_length(_bs); _i++) {
+        var _stalls = _bs[_i].stable.stalls;
+        for (var _j = 0; _j < _stalls.count(); _j++) { if (_stalls.get(_j) == _an) { _n++; } }
+    }
+    return _n;
 }
 
 // Returns the log text "emergency save written: <slot>" or "emergency save skipped: <why>". Never throws.
